@@ -34,6 +34,12 @@ extends RefCounted
 ## component already drawn (a layer list compacted, a biome's ground replaced) recomputes it
 ## whole.
 
+## A held Paint stroke's settled write (TerraBridge.land_held_paint, card terraform-p3-surfaces):
+## the document's planes now equal what these maps, the tint and the zone maps took from
+## held_surfaces during the stroke, so no ground_edited follows; only readers of the document's own
+## planes have work (PainterSurfaces' path slots: it connects while it reads held_surfaces).
+signal held_written
+
 ## Rows of the shader's routing table and its accent entries.
 const ROWS := GroundLayers.MAX_BIOMES
 const ACCENT_ENTRIES := GroundLayers.MAX_BIOMES * GroundLayers.ACCENTS_PER_BIOME

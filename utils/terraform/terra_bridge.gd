@@ -528,13 +528,25 @@ func _land_held_paint() -> bool:
 	return true
 
 
-## The end of a held Paint stroke (TerraPaint.end_stroke): the held frames' rect (_held_paint) into
-## the document and the ground as a settled landing writes it (surfaces_only, _land_paint), now when
-## the session is free; while a derive runs, its landing writes it.
+## The end of a held Paint stroke (TerraPaint.end_stroke), now when the session is free (while a
+## derive runs, its landing writes it): the held frames' rect (_held_paint) into the document
+## (surfaces_only). The ground's paint maps, its tint and the zone maps hold those planes already,
+## so only the document's readers hear of it (GroundLayerBinding.held_written: the path slots); a
+## re-landing (_land_paint) redid the ground and the zone maps over the stroke's whole rect, 9 to 14
+## ms of the release frame (card terraform-p3-surfaces). A frame the held path did not land (its
+## derive came late) lands that way first; when it cannot, or the surface table moved, the whole
+## rect lands as a settled landing does.
 func land_held_paint() -> void:
 	if not _held_paint.has_area() or session == null or not session.is_ready():
 		return
+	var shown := _land_held_paint()
+	var terrain: AuthoredTerrain = _held_terrain.get_ref() if _held_terrain != null else null
+	var held := _held_paint
 	var painted := surfaces_only()
+	if shown and not _ids_moved and is_instance_valid(terrain) and held.encloses(painted):
+		if painted.has_area():
+			terrain.layer_binding().held_written.emit()
+		return
 	if painted.has_area() or _ids_moved:
 		_land_paint(painted, false)
 

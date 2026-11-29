@@ -673,10 +673,12 @@ func _rebuild_zone() -> void:
 	elif _zones.building():
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
 	elif _zone_dirty.has_area() and _terrain.layer_binding().held_surfaces.is_valid():
-		# A held paint stroke on the terrain core (card terraform-p3-surfaces): the document's planes
-		# wait for its settled write, so the rect reads the derive's (a whole build on a worker over
-		# its whole planes); the settled write marks the stroke's rect again.
-		if _zones.update_from(doc, _zone_dirty, _terrain.layer_binding().held_surfaces):
+		# A held paint stroke on the terrain core (card terraform-p3-surfaces): the rect reads the
+		# derive's planes; its settled write (held_written) leaves the maps for the path slots' rebuild.
+		var binding := _terrain.layer_binding()
+		if not binding.held_written.is_connected(_queue_zone):
+			binding.held_written.connect(_queue_zone, CONNECT_ONE_SHOT)
+		if _zones.update_from(doc, _zone_dirty, binding.held_surfaces):
 			_zone_dirty = Rect2i()
 			if _zones.building():
 				_watch_zone_build()

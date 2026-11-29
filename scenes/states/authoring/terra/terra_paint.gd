@@ -36,6 +36,9 @@ var last_frame_usec := 0
 var last_land_usec := 0
 ## Landings handed to land() (tests).
 var landings := 0
+## Microseconds of the last end_stroke()'s parts (the bench): its flush, the held frames' landing,
+## the gesture's record and the scatter request.
+var last_end_parts: Dictionary = {}
 
 var _editor_ref: WeakRef = null
 var _terra_ref: WeakRef = null
@@ -141,20 +144,30 @@ func flush() -> void:
 func end_stroke() -> bool:
 	if not _active:
 		return false
+	var t0 := Time.get_ticks_usec()
 	flush()
+	var t1 := Time.get_ticks_usec()
 	# The held frames landed from the derive's planes: the document takes them now (card
 	# terraform-p3-surfaces), inside the stroke, so their rect joins it.
 	var s := _terra().session()
 	if s != null and s.bridge != null:
 		s.bridge.call("land_held_paint")
+	var t2 := Time.get_ticks_usec()
 	_active = false
 	var terra := _terra()
 	if not terra.is_open():
 		return false
 	var g := terra.end_gesture(_label, {}, false)
+	var t3 := Time.get_ticks_usec()
 	if g.is_empty():
 		return false
 	_regrow(_rect)
+	last_end_parts = {
+		"e_flush": t1 - t0,
+		"e_held": t2 - t1,
+		"e_gesture": t3 - t2,
+		"e_regrow": Time.get_ticks_usec() - t3,
+	}
 	return true
 
 
