@@ -13,6 +13,12 @@ extends RefCounted
 ## that already match and rebuilds the rest under new ids, at the place of the first one it drops
 ## (at the end of the document when there was none), so the derive re-sets as little as it can.
 ## TerraEditor.sync_walls applies it inside the wall edit's history group.
+##
+## At load (card terraform-p2-gaps, GAP-B1): mirror(doc) applies the same splice to the document
+## itself, outside any history, before the session's first derive
+## (MapSourceLoader.add_terra_session, so the host's open and a late joiner's load alike). A map
+## whose walls were made with the switch off, or a landform village, opens on the pads the next
+## wall edit would have made: update equals build.
 
 
 ## The wall primitive's floats for `wall`, or an empty array for a row (or a line too short).
@@ -78,6 +84,20 @@ static func sync(doc: MapDocument) -> Dictionary:
 		insert.append({"id": next, "kind": TerraCore.WALL, "flags": 0, "data": want[k]})
 		next += 1
 	return {"op": "splice", "remove": remove, "insert": insert, "at": at, "next_id": next}
+
+
+## Makes `doc.terra`'s wall primitives mirror `doc.walls` in place (sync()'s splice, see the
+## header), with no history entry. True when it changed the document; false when they already
+## did, or the splice is refused whole as TerraSession.apply refuses it (a kind layout or a cap).
+static func mirror(doc: MapDocument) -> bool:
+	var change := sync(doc)
+	if change.is_empty():
+		return false
+	for q: Dictionary in change["insert"]:
+		if TerraKinds.problem(TerraCore.WALL, q["data"]) != "":
+			return false
+	var terra := doc.terra as TerraDoc
+	return terra.splice(change["remove"], change["insert"], int(change["at"]), int(change["next_id"]))
 
 
 static func _same(prim: Dictionary, data: PackedFloat32Array) -> bool:
