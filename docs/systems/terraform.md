@@ -563,7 +563,20 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 11 path seams` (card terraform-p2-path-seam):
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 12 chute banks` (card chute-bank): a chute's
+banks hold its water. The ramp stands up to its drop over the lower reach's level, and the carve's smooth minimum,
+gated on that level, ran at full strength at the ramp's waterline and cut the bank edge up to `BANK_SOFT` / 4 (0.11 m)
+under the chute's surface; beside the top of the corpus ramp the ground also stood up to 0.10 m under it past the
+fill's 0.36 m levee. WaterField spilled a calm sheet onto that bank (144 samples up to 0.12 m deep beside the corpus
+chute: the owner's "glassy patch"). Beside a ramp the smooth minimum is now gated on the ramp's line, and beside a
+ramp and over `CHUTE_SHOULDER_M` (1.25 m) of arc above it the bank's fill holds the line plus 0.08 m out to 1.25 m
+past the water (the field's bank reach, `WaterGeometry.RIVER_BANK_M`, and a quarter metre); a moved chute line
+dirties that much more arc above it. Bank spill beside the corpus chute, the 0.15 slope's four and the bent
+river's four is now at most 0.016 m at the waterline (`test_no_water_lies_on_a_chute_s_banks`,
+`test_a_chute_s_bank_shoulder_stands_over_its_water`). H1, Hp, H2, SL, HB, CV and CT moved in all six golden cases
+(each holds the corpus chute); H0, WL and falls did not.
+
+`terra 11 path seams` (card terraform-p2-path-seam):
 where a path bends back on itself, a sample in reach of two of its stretches no longer takes its height from the
 nearest one alone (a ragged seam with a 0.4-0.8 m jump where the two shoulders met). Each stretch is a local
 minimum of the distance along the line, counted by its prominence; with two or more in reach their targets blend

@@ -149,7 +149,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 11 path seams";
+	return "terra 12 chute banks";
 }
 
 Dictionary TerraDerive::grid() const {
@@ -433,7 +433,12 @@ void TerraDerive::solve_water(Pass &ps) {
 		if (k0 >= 0) {
 			river_moved[ri] = level_moved ? 1 : river_moved[ri];
 			double x0 = 1e30, z0 = 1e30, x1 = -1e30, z1 = -1e30;
-			for (int k = std::max(0, k0 - 1); k <= std::min(r.l.n() - 1, k1 + 1); k++) {
+			// The bank's chute shoulder reaches CHUTE_SHOULDER_M of arc above the line it follows.
+			int kb = std::max(0, k0 - 1);
+			while (kb > 0 && r.l.s[k0] - r.l.s[kb] <= CHUTE_SHOULDER_M) {
+				kb--;
+			}
+			for (int k = kb; k <= std::min(r.l.n() - 1, k1 + 1); k++) {
 				x0 = std::min(x0, r.l.x[k]);
 				x1 = std::max(x1, r.l.x[k]);
 				z0 = std::min(z0, r.l.z[k]);

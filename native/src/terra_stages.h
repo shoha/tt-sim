@@ -69,6 +69,18 @@ constexpr double CHUTE_SLOPE = 0.3;
 inline double chute_run(double drop, double room) {
 	return std::min(drop / CHUTE_SLOPE, room);
 }
+// A chute's banks hold its water (card chute-bank). The ramp stands up to its drop over the lower
+// reach's level, so the bank's smooth minimum, gated on that level, ran at full strength at the
+// ramp's waterline and cut the bank edge up to BANK_SOFT / 4 (0.11 m) under the chute's surface, and
+// beside the top of the corpus ramp the ground stood up to 0.10 m under it past the fill's 0.36 m
+// levee: WaterField spilled a calm sheet onto the bank (the glassy lobe). Beside a ramp the smooth
+// minimum is gated on the ramp's line, and beside a ramp and over CHUTE_SHOULDER_M of arc above it
+// (the bend's downhill bank stood 0.10 m under the upper level there) the bank's fill holds a
+// shoulder at the line plus 0.08 m out to CHUTE_SHOULDER_M past the water (WaterGeometry
+// .RIVER_BANK_M, the field's bank reach, plus a quarter metre) before it falls away; elsewhere the
+// fill's shoulder stays BANK_SHOULDER_M. A moved chute line dirties that much more arc above it.
+constexpr double BANK_SHOULDER_M = 0.25;
+constexpr double CHUTE_SHOULDER_M = 1.25;
 constexpr double POND_REACH = 6.0;
 constexpr double POND_FREEBOARD = 0.1;
 
