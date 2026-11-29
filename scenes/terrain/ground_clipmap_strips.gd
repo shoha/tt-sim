@@ -66,8 +66,11 @@ func make(owner: Node, terrain: AuthoredTerrain, measure: bool) -> void:
 		var pair: Array = []
 		for p in 2:
 			var vp := _viewport("ClipStrip%d%d" % [kind, p], size)
-			for cell in terrain.chunk_cells():
-				var src := terrain.get_chunk(cell)
+			# The chunks, or the displaced grid's tiles under the core's switch (the bake's copy of
+			# the material holds the grid's uniforms, so its vertex() displaces them the same way).
+			var nodes := GroundGrid.ground_nodes(terrain)
+			for cell: Vector2i in nodes:
+				var src: MeshInstance3D = nodes[cell]
 				if src == null or src.mesh == null:
 					continue
 				var mi := MeshInstance3D.new()
@@ -110,8 +113,9 @@ func sync_inputs(terrain: AuthoredTerrain) -> void:
 		var value: Variant = source.get_shader_parameter(uniform_name)
 		for mat in materials:
 			mat.set_shader_parameter(uniform_name, value)
+	var nodes := GroundGrid.ground_nodes(terrain)
 	for mi: MeshInstance3D in copies:
-		var src := terrain.get_chunk(mi.get_meta("cell"))
+		var src: MeshInstance3D = nodes.get(mi.get_meta("cell"), null)
 		if src != null and src.mesh != null and mi.mesh != src.mesh:
 			mi.mesh = src.mesh
 

@@ -43,6 +43,19 @@ enum ArrayId : int {
 	A_PI,
 	A_PW,
 	A_CT,
+	// The Painted stages (terra_painted.h): their plan and the wet dressing are inputs, the rest
+	// document-grid arrays and the skirt's record.
+	A_PAINTED_PLAN,
+	A_WET,
+	A_SHB,
+	A_SHS,
+	A_SHG,
+	A_SHT,
+	A_SHD,
+	A_RF,
+	A_ZN,
+	A_ZC,
+	A_SK,
 	A_COUNT
 };
 
@@ -50,6 +63,9 @@ enum ArrayKind : int {
 	K_INPUT = 0, // changed where the pending edits seeded it
 	K_SAMPLES, // one value a sample; changed where a stage's output differs bit for bit
 	K_RECORD, // a solved record; changed over the samples its change can reach
+	// One value a DOCUMENT sample (derive sample (2a, 2b)), on the document grid; changed, in derive
+	// samples, where a stage's output differs bit for bit.
+	K_DOC,
 };
 
 struct ArrayDef {
@@ -62,6 +78,7 @@ enum StageShape : int {
 	SHAPE_RECT = 0, // a per-sample pure function over each dirty tile's rect
 	SHAPE_GRAPH, // a solve over whole bodies, read at exact points (reads_hit), no rect
 	SHAPE_LINE_RECT, // a solve along each line, then a rect
+	SHAPE_EDGE, // the map's boundary samples inside each dirty tile's rect (the skirt)
 };
 
 enum StageId : int {
@@ -76,8 +93,19 @@ enum StageId : int {
 	S_LOOK,
 	S_PAINT,
 	S_RULES,
+	S_SHADE_BLUR,
+	S_SHADE_SMOOTH,
+	S_SHADE_GRADIENT,
+	S_SHADE_STEEP,
+	S_SHADE_PACK,
+	S_RULE_FIELDS,
+	S_ZONE,
+	S_SKIRT,
 	S_COUNT
 };
+
+/// The first Painted stage: from here on a stage runs only once the plan is set.
+constexpr int S_PAINTED_FIRST = S_SHADE_BLUR;
 
 /// A graph stage's halo: it reads exact points, not a neighbourhood of samples.
 constexpr int HALO_READ_POINTS = -1;
@@ -86,15 +114,18 @@ struct StageDef {
 	int id;
 	const char *name;
 	int shape;
-	uint32_t reads, writes; // bits of ArrayId
+	uint64_t reads, writes; // bits of ArrayId
 	int halo; // samples the per-sample reads are grown by; HALO_READ_POINTS for a graph stage
 	// Metres past a body's half width (a wall's thickness) that a change of its solved line can
 	// reach, for the stages whose solve seeds its own region (0: none).
 	double reach_m;
+	// The region is snapped to whole tiles: the body's bits depend on where its rect starts (the
+	// rule fields' sliding sums), so it always runs over a tile's whole rect.
+	bool snap = false;
 };
 
-constexpr uint32_t bit(int a) {
-	return 1u << a;
+constexpr uint64_t bit(int a) {
+	return uint64_t(1) << a;
 }
 
 // Stage parameters in samples: each body's reach, which its row below makes its halo.
@@ -117,6 +148,14 @@ constexpr double BANK_REACH = 5.0;
 constexpr double CARVE_REACH_M = BANK_REACH + 0.5;
 constexpr double PATH_REACH_M = 1.7;
 constexpr double PAD_REACH_M = 2.0;
+// The Painted stages' reaches in DOCUMENT samples (two derive samples each; the rows declare them in
+// derive samples): GroundShadeField's blur taps 2, its differences 1; the rule fields' box radius at
+// the finest document grid (TerrainRules.radius_samples of an eighth of a metre; the plan's radius
+// may be smaller, never larger) plus their central difference; the zone map's blur.
+constexpr int SHADE_BLUR_R = 2;
+constexpr int SHADE_DIFF_R = 1;
+constexpr int RULE_R_MAX = 12;
+constexpr int ZONE_BLUR_R = 1;
 
 constexpr int max_of(int a, int b) {
 	return a > b ? a : b;
@@ -149,6 +188,17 @@ inline constexpr ArrayDef ARRAYS[A_COUNT] = {
 	{ "PI", K_SAMPLES, 4 },
 	{ "PW", K_SAMPLES, 4 },
 	{ "CT", K_SAMPLES, 4 },
+	{ "painted plan", K_INPUT, 0 },
+	{ "wet dressing", K_INPUT, 0 },
+	{ "SHB", K_DOC, 4 }, // GroundShadeField's first blur of the raw heights
+	{ "SHS", K_DOC, 4 }, // the second (the band-limited heights)
+	{ "SHG", K_DOC, 12 }, // their gradient x, z and the normal's y
+	{ "SHT", K_DOC, 4 }, // the raw heights' steepest one-sample step, as 1 - n.y
+	{ "SHD", K_DOC, 8 }, // the shade texels: four half floats
+	{ "RF", K_DOC, 8 }, // the rule fields: curvature, steep
+	{ "ZN", K_DOC, 4 }, // the zone map, RGBA8
+	{ "ZC", K_DOC, 1 }, // the char map, R8 (zero without an ash surface)
+	{ "SK", K_RECORD, 0 }, // the skirt's vertex mirror
 };
 
 // clang-format off
@@ -171,6 +221,22 @@ inline constexpr StageDef STAGES[S_COUNT] = {
 			bit(A_H2) | bit(A_WL) | bit(A_SL) | bit(A_DW) | bit(A_DP) | bit(A_DF) | bit(A_PW) | bit(A_PM) | bit(A_PI) |
 					bit(A_CV) | bit(A_RULE_TABLE),
 			bit(A_CT), 0, 0.0 },
+	// The Painted stages (terra_painted.h), on the document grid; halos in derive samples. The ground's
+	// chunk streams or H2 tile textures will go here too (phase 3 card 0 chose the displaced grid:
+	// its tile exports are tile_bytes kinds, not stages).
+	{ S_SHADE_BLUR, "shade_blur", SHAPE_RECT, bit(A_H2) | bit(A_PAINTED_PLAN), bit(A_SHB), 2 * SHADE_BLUR_R, 0.0 },
+	{ S_SHADE_SMOOTH, "shade_smooth", SHAPE_RECT, bit(A_SHB) | bit(A_PAINTED_PLAN), bit(A_SHS), 2 * SHADE_BLUR_R,
+			0.0 },
+	{ S_SHADE_GRADIENT, "shade_gradient", SHAPE_RECT, bit(A_SHS) | bit(A_PAINTED_PLAN), bit(A_SHG),
+			2 * SHADE_DIFF_R, 0.0 },
+	{ S_SHADE_STEEP, "shade_steep", SHAPE_RECT, bit(A_H2) | bit(A_PAINTED_PLAN), bit(A_SHT), 2 * SHADE_DIFF_R, 0.0 },
+	{ S_SHADE_PACK, "shade_pack", SHAPE_RECT, bit(A_SHG) | bit(A_SHT) | bit(A_PAINTED_PLAN), bit(A_SHD),
+			2 * SHADE_DIFF_R, 0.0 },
+	{ S_RULE_FIELDS, "rule_fields", SHAPE_RECT, bit(A_H2) | bit(A_PAINTED_PLAN), bit(A_RF), 2 * (RULE_R_MAX + 1),
+			0.0, true },
+	{ S_ZONE, "zone", SHAPE_RECT, bit(A_PI) | bit(A_PW) | bit(A_WET) | bit(A_PAINTED_PLAN), bit(A_ZN) | bit(A_ZC),
+			2 * ZONE_BLUR_R, 0.0 },
+	{ S_SKIRT, "skirt", SHAPE_EDGE, bit(A_H2) | bit(A_PAINTED_PLAN), bit(A_SK), 0, 0.0 },
 };
 // clang-format on
 
@@ -178,7 +244,7 @@ inline constexpr StageDef STAGES[S_COUNT] = {
 /// every non-input array is written by exactly one stage, no stage writes an input, and a stage
 /// is a graph exactly when its halo is HALO_READ_POINTS.
 constexpr bool table_ok() {
-	uint32_t written = 0;
+	uint64_t written = 0;
 	for (int s = 0; s < S_COUNT; s++) {
 		const StageDef &d = STAGES[s];
 		if (d.id != s || (d.shape == SHAPE_GRAPH) != (d.halo == HALO_READ_POINTS)) {
@@ -205,7 +271,7 @@ constexpr bool table_ok() {
 	return true;
 }
 static_assert(table_ok(), "the stage table reads an array before a stage writes it");
-static_assert(A_COUNT <= 32, "the read and write masks are 32 bits");
+static_assert(A_COUNT <= 64, "the read and write masks are 64 bits");
 
 /// A stage's region: its per-sample reads' change grown by its halo, plus its input and record
 /// reads' change (already in samples), plus `own` (the seeds its solve added). Rect stages only.

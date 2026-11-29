@@ -81,6 +81,10 @@ var _record_current := false
 var _changed := Rect2i()
 ## The same union for the paint planes (take_paint_changed()).
 var _paint_changed := Rect2i()
+## The same union for the Painted stages' rule fields, in DOCUMENT samples (take_fields_changed()).
+var _fields_changed := Rect2i()
+## True once set_painted() turned the derive's Painted stages on.
+var _painted := false
 ## True while apply_held() runs: a free derive is told and derived synchronously.
 var _held := false
 ## Stages cut() held back, oldest first: [{"id", "changes": Array[Callable]}].
@@ -284,6 +288,33 @@ func take_paint_changed() -> Rect2i:
 	return out
 
 
+## As take_changed(), for the Painted stages' rule fields (RF), in document samples: what the
+## displaced grid's field layers re-upload (GroundGrid.upload). Empty before set_painted().
+func take_fields_changed() -> Rect2i:
+	var out := _fields_changed
+	_fields_changed = Rect2i()
+	return out
+
+
+## Turns the derive's Painted stages on with the document's plan as it is now
+## (TerraCore.set_painted: the rule fields, skirt, shade and zone stages; card terraform-p3-grid)
+## and derives them at once,
+## so they answer before the next edit. Called when the ground is built on the displaced grid and
+## again when the plan's inputs move (TerraBridge: a new surface table). False, and nothing changed,
+## while the session is not ready or when the plan is refused.
+func set_painted() -> bool:
+	if not is_ready() or not TerraCore.set_painted(_derive, doc):
+		return false
+	_painted = true
+	_note(_derive.call("derive"))
+	return true
+
+
+## True once set_painted() turned the Painted stages on.
+func painted_on() -> bool:
+	return _painted
+
+
 ## Ends a stage (see the header): while a derive is in flight or a stage is held back, the edits
 ## from now on are told to the derive only after the session has settled on the ones before.
 ## Nothing while is_ready(): the next edit derives at once anyway.
@@ -458,6 +489,9 @@ func _note(result: Dictionary) -> void:
 	var p: Rect2i = result.get("paint_rect", Rect2i())
 	if p.has_area():
 		_paint_changed = p if not _paint_changed.has_area() else _paint_changed.merge(p)
+	var f: Rect2i = (result.get("painted", {}) as Dictionary).get("RF", Rect2i())
+	if f.has_area():
+		_fields_changed = f if not _fields_changed.has_area() else _fields_changed.merge(f)
 
 
 func _start() -> void:

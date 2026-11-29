@@ -535,3 +535,13 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   we should swing big on exploration, and we can tailor it and refine if after. it's easier to rein in a
   big change than it is to nudge a safe design towards new options". UI directions may break the verdicts
   above; each one that does says which, and the owner decides.
+- **2026-11-29** UI direction: The Table (board item 49; the owner chose "A: The Table" over Painted Light and
+  Pebbles, note verbatim: "I think this is a fun direction to explore. If we go this route, we'd want to ensure that
+  the textures of the UI feel rich and textured to match the aesthetic of the game. The toyetic feel of the tokens on
+  the shelf is a nice touch. The tricky part will be finding the balance between visual metaphor and functionality,
+  along with visual clarity. Research other similarly themed UIs and principles of skeuomorphic design to inform your
+  direction."). So The Table is explored next, starting with research into similarly themed UIs and skeuomorphic
+  design. Its surfaces are richly textured in the Painted maps' own painterly hand (the mock's flat brown rim is the
+  counter-example); the figurines on the shelf are the toyetic note to keep and extend; a metaphor never costs a
+  function its clarity (an object that is hard to recognise or find has failed, however charming). Painted Light and
+  Pebbles stay on branch `ui-look-variants`, unmerged.

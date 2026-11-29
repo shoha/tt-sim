@@ -1,0 +1,263 @@
+extends GutTest
+## The derive's Painted stages (card terraform-p3-painted-native; native/src/terra_painted.h): on
+## the bridged document (MapDocument.heights and surface_weights written from the derive, as
+## TerraBridge writes them), each stage's bytes equal today's GDScript pass, after a build and after
+## a held raise over a river: the shade texels (GroundShadeField), the rule fields
+## (TerrainRules.sample_fields over each tile's document block, and the whole grid's), the zone and
+## char maps (PainterZoneMaps) and the skirt's vertex mirror (skirt_vertex_mirror). The incremental
+## derive of the raise equals a fresh whole-map one for every digest, old and new; the tile exports
+## the displaced grid reads (tile_bytes kinds 4 and 5, tile_range) agree with the arrays they copy.
+
+## Surfaces with every role the zone maps read (path, rock, shore, char, floor), so the corpus's
+## paint and path slots move every channel.
+const SURFACES := ["path_dirt", "rock_grey", "sand", "ash_burnt", "forest_floor", "gravel_path"]
+## The digests the Painted stages add (TerraDerive.digests()).
+const PAINTED := ["SHB", "SHS", "SHG", "SHT", "SHD", "RF", "ZN", "ZC", "SKP", "SKN"]
+const TILE := 64
+
+
+func _corpus() -> TerraCorpus:
+	var c := TerraCorpus.build()
+	c.map_doc.surface_ids = PackedStringArray(SURFACES)
+	c.map_doc.water_dressing = _wet(c.map_doc, 0)
+	return c
+
+
+## A wet dressing with a shore band (bytes 0 and 1 a sample) whose place moves with `shift`.
+func _wet(doc: MapDocument, shift: int) -> PackedByteArray:
+	var w := doc.samples_x()
+	var h := doc.samples_z()
+	var out := PackedByteArray()
+	out.resize(w * h * 4)
+	for b in h:
+		for a in range(w / 3 + shift, w / 3 + shift + 12):
+			var i := (b * w + a) * 4
+			out[i] = (a * 37 + b * 11) % 256
+			out[i + 1] = (a * 5 + b * 53) % 256
+	return out
+
+
+func _painted(c: TerraCorpus) -> RefCounted:
+	var n := c.make_derive()
+	assert_true(TerraCore.set_painted(n, c.map_doc), "the derive takes the plan")
+	return n
+
+
+## What TerraBridge writes into the document from the derive.
+func _bridge(n: RefCounted, doc: MapDocument) -> void:
+	doc.heights = n.call("doc_heights")
+	doc.surface_weights = n.call("doc_surfaces", Rect2i())
+
+
+func _fields_bytes(curvature: PackedFloat32Array, steep: PackedFloat32Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(curvature.size() * 8)
+	for k in curvature.size():
+		out.encode_float(k * 8, curvature[k])
+		out.encode_float(k * 8 + 4, steep[k])
+	return out
+
+
+## sample_fields in GDScript over each derive tile's document block, the stage's partition.
+func _block_fields(n: RefCounted, doc: MapDocument) -> PackedByteArray:
+	var w := doc.samples_x()
+	var h := doc.samples_z()
+	var curvature := PackedFloat32Array()
+	var steep := PackedFloat32Array()
+	curvature.resize(w * h)
+	steep.resize(w * h)
+	var half := TILE / 2
+	for ty in int(n.call("tiles_y")):
+		for tx in int(n.call("tiles_x")):
+			var block := Rect2i(tx * half, ty * half, half, half).intersection(Rect2i(0, 0, w, h))
+			var f := TerrainRules.sample_fields_gdscript(
+				doc.heights, w, h, doc.sample_step(), block
+			)
+			TerrainRules.store_fields(f, w, curvature, steep)
+	return _fields_bytes(curvature, steep)
+
+
+## Every Painted output of `n` against the GDScript passes on the bridged `doc`.
+func _check_bytes(n: RefCounted, doc: MapDocument, label: String) -> void:
+	_bridge(n, doc)
+	var shade := GroundShadeField.new()
+	shade.bake(doc)
+	assert_true(n.call("painted_bytes", "SHD", Rect2i()) == shade.bytes(), "%s: shade" % label)
+	var fields: Dictionary = n.call("painted_fields", Rect2i())
+	var native_fields := _fields_bytes(fields["curvature"], fields["steep"])
+	assert_true(native_fields == _block_fields(n, doc), "%s: rule fields per tile block" % label)
+	# The whole grid's call (grid_fields, the game's build) starts its sliding sums at the map's
+	# corner, so it differs from the blocks in the last bits only (the sums are not exact); the game's
+	# own edits (settle_heights over the dirty rect) differ from it the same way.
+	var grid := TerrainMeshBuilder.grid_fields(doc)
+	var whole := _fields_bytes(grid["curvature"], grid["steep"])
+	assert_eq(native_fields.size(), whole.size(), "%s: rule fields cover the grid" % label)
+	var differ := 0
+	var worst := 0.0
+	for k in mini(whole.size(), native_fields.size()) / 4:
+		if whole.decode_u32(k * 4) != native_fields.decode_u32(k * 4):
+			differ += 1
+			worst = maxf(worst, absf(whole.decode_float(k * 4) - native_fields.decode_float(k * 4)))
+	gut.p(
+		(
+			"%s: rule fields against grid_fields: %d of %d floats differ, at most %.10f"
+			% [label, differ, whole.size() / 4, worst]
+		)
+	)
+	assert_lt(worst, 1e-5, "%s: rule fields equal the whole grid's but for the last bits" % label)
+	var zone := PainterZoneMaps.zone_image(doc)
+	assert_true(n.call("painted_bytes", "ZN", Rect2i()) == zone.get_data(), "%s: zone" % label)
+	var char_map := PainterZoneMaps.char_image(doc)
+	assert_not_null(char_map, "%s: the plan names an ash surface" % label)
+	if char_map != null:
+		assert_true(n.call("painted_bytes", "ZC", Rect2i()) == char_map.get_data(), "%s: char" % label)
+	var mirror := TerrainMeshBuilder.skirt_vertex_mirror(
+		doc, AuthoredTerrain.skirt_width_m(), AuthoredTerrain.SKIRT_FADE_M
+	)
+	var skirt: Dictionary = n.call("painted_skirt")
+	assert_eq(skirt["count"], mirror["count"], "%s: skirt loop" % label)
+	assert_true(skirt["positions"] == mirror["positions"], "%s: skirt positions" % label)
+	assert_true(skirt["normals"] == mirror["normals"], "%s: skirt normals" % label)
+
+
+func _check_same(n: RefCounted, c: TerraCorpus, label: String) -> void:
+	var fresh := _painted(c)
+	fresh.call("derive_full")
+	var da: Dictionary = n.call("digests")
+	var db: Dictionary = fresh.call("digests")
+	var bad: Array = []
+	for k in db:
+		if da.get(k) != db[k]:
+			bad.append(k)
+	assert_eq(bad, [], "%s: digests that differ from a full build" % label)
+	for k: String in PAINTED:
+		assert_true(db.has(k), "%s: digest %s" % [label, k])
+
+
+## Per Painted stage: [microseconds, tiles] summed over `results`.
+func _cost(results: Array) -> Dictionary:
+	var out := {}
+	for r: Dictionary in results:
+		for s: String in r["work"]:
+			if not s.begins_with("shade") and not s in ["rule_fields", "zone", "skirt"]:
+				continue
+			var acc: Array = out.get(s, [0, 0])
+			out[s] = [acc[0] + int(r["usec"][s]), acc[1] + int(r["work"][s])]
+	return out
+
+
+## Per stage: microseconds a tile run (tiles run), and a derive's mean over `derives`.
+func _print_cost(label: String, cost: Dictionary, derives: int) -> void:
+	var parts: Array = []
+	var total := 0
+	for s: String in cost:
+		var tiles: int = cost[s][1]
+		total += int(cost[s][0])
+		parts.append(
+			(
+				"%s %.1f us/tile (%d tiles, %.0f us/derive)"
+				% [s, float(cost[s][0]) / maxi(tiles, 1), tiles, float(cost[s][0]) / derives]
+			)
+		)
+	gut.p("painted %s: %.0f us/derive; %s" % [label, float(total) / derives, ", ".join(parts)])
+
+
+func test_build_equals_the_game() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var c := _corpus()
+	var n := _painted(c)
+	var built: Dictionary = n.call("derive_full")
+	_print_cost("build", _cost([built]), 1)
+	_check_bytes(n, c.map_doc, "build")
+
+
+func test_held_raise_over_a_river() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var c := _corpus()
+	var n := _painted(c)
+	n.call("derive_full")
+	# A held raise, one dab per derive, across the tributary and the main river.
+	var a := c.at(20.0, 22.0)
+	var data := PackedFloat32Array([a.x, a.y, 2.0, 0.15, 0])
+	var stroke := c.add(TerraCore.STROKE, data)
+	n.call("set_prim", stroke, TerraCore.STROKE, data)
+	var results: Array = [n.call("derive")]
+	for k in 40:
+		var p := c.at(20.0 + k * 0.35, 22.0 + k * 0.2)
+		var dab := PackedFloat32Array([p.x, p.y, 2.0, 0.15, 0])
+		c.append(stroke, dab)
+		n.call("append_dabs", stroke, dab)
+		results.append(n.call("derive"))
+	_print_cost("held raise", _cost(results), results.size())
+	# The wet dressing moves too (a landing's shore), through the input alone.
+	c.map_doc.water_dressing = _wet(c.map_doc, 5)
+	n.call("set_wet", c.map_doc.water_dressing)
+	var landed: Dictionary = n.call("derive")
+	var zone_rect: Rect2i = landed["painted"]["ZN"]
+	assert_true(zone_rect.has_area(), "a moved shore changes the zone map")
+	assert_false(Rect2i(landed["painted"]["SHD"]).has_area(), "and not the shade")
+	_check_bytes(n, c.map_doc, "held raise over a river")
+	_check_same(n, c, "held raise over a river")
+
+
+func test_tile_exports() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var c := _corpus()
+	var n := _painted(c)
+	n.call("derive_full")
+	var g: Dictionary = n.call("grid")
+	var w: int = g["w"]
+	var h2: PackedByteArray = n.call("array_bytes", "H2")
+	var rf: PackedByteArray = n.call("painted_bytes", "RF", Rect2i())
+	var dw := (w - 1) / 2 + 1
+	var dh := (int(g["h"]) - 1) / 2 + 1
+	var tx: int = n.call("tiles_x")
+	for t: int in [0, tx + 1, int(n.call("tiles_y")) * tx - 1]:
+		var heights: PackedByteArray = n.call("tile_bytes", t, 4)
+		assert_eq(heights.size(), 66 * 66 * 4, "kind 4 is 66 x 66 R32F")
+		var ground: PackedByteArray = n.call("tile_bytes", t, 0)
+		for k in 66 * 66:
+			if heights.decode_u32(k * 4) != ground.decode_u32(k * 8):
+				fail_test("tile %d: kind 4 is kind 0's ground" % t)
+				break
+		var fields: PackedByteArray = n.call("tile_bytes", t, 5)
+		assert_eq(fields.size(), 34 * 34 * 8, "kind 5 is 34 x 34 RGF")
+		var ox := (t % tx) * 32 - 1
+		var oy := (t / tx) * 32 - 1
+		var same := true
+		for ly in 34:
+			var y := clampi(oy + ly, 0, dh - 1)
+			for lx in 34:
+				var x := clampi(ox + lx, 0, dw - 1)
+				var at := (ly * 34 + lx) * 8
+				if fields.slice(at, at + 8) != rf.slice((y * dw + x) * 8, (y * dw + x) * 8 + 8):
+					same = false
+		assert_true(same, "tile %d: kind 5 is the rule fields of its document block" % t)
+		var span: Dictionary = n.call("tile_collision", t, 2)
+		var r: Vector2 = n.call("tile_range", t, 2)
+		assert_eq(r, Vector2(span["min"], span["max"]), "tile %d: tile_range is tile_collision's" % t)
+	assert_eq(h2.size(), w * int(g["h"]) * 4)
+
+
+func test_off_until_a_plan() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var c := _corpus()
+	var n := c.make_derive()
+	var r: Dictionary = n.call("derive_full")
+	assert_eq(int(r["work"]["shade_blur"]), 0, "no plan: the Painted stages wait")
+	assert_eq(PackedByteArray(n.call("painted_bytes", "SHD", Rect2i())).size(), 0)
+	var plan := TerraCore.painted_plan(c.map_doc)
+	plan["rule_r"] = 99
+	assert_false(n.call("set_painted_plan", plan), "a radius past RULE_R_MAX is refused")
+	assert_true(TerraCore.set_painted(n, c.map_doc))
+	var on: Dictionary = n.call("derive")
+	assert_eq(int(on["work"]["shade_blur"]), int(n.call("tiles_x")) * int(n.call("tiles_y")))
+	assert_true(Rect2i(on["painted"]["SHD"]).has_area(), "the plan runs them whole")
