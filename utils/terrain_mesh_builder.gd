@@ -269,6 +269,16 @@ static func _local_fields(doc: MapDocument, rect: Rect2i) -> Dictionary:
 	return {"curvature": curvature, "steep": steep}
 
 
+## Vector2(min, max) of the heights in a chunk_vertex_mirror()'s positions.
+static func mirror_span(mirror: Dictionary) -> Vector2:
+	var positions: PackedFloat32Array = mirror.positions
+	var span := Vector2(INF, -INF)
+	for i in range(1, positions.size(), 3):
+		span.x = minf(span.x, positions[i])
+		span.y = maxf(span.y, positions[i])
+	return span
+
+
 ## The vertex stream of a chunk as ArrayMesh stores it, kept on the CPU so a height edit can
 ## rewrite only the rows it touched with ArrayMesh.surface_update_vertex_region() instead
 ## of rebuilding the chunk. Layout (Godot 4.7, uncompressed vertex + normal + UV + index

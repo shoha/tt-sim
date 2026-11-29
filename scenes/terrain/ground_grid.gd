@@ -1,0 +1,335 @@
+class_name GroundGrid
+extends Node3D
+
+## The authored ground drawn as a displaced grid (card terraform-p3-grid; phase 3 card 0a's probe
+## made production; docs/systems/authored_terrain.md "The displaced grid"). Under the terraforming
+## core's switch, on a map with a terrain section, AuthoredTerrain draws its ground with this node
+## instead of CPU-built chunk meshes (AuthoredTerrain.use_grid): one static grid mesh per derive
+## tile (64 x 64 derive samples, a vertex at every second one, so the document's resolution), whose
+## UV holds each vertex's global derive sample. The vertex shader (shaders/ground_grid.gdshaderinc,
+## in the Classic ground's include, the painted ground's body and the back-face caster) moves each
+## vertex to its height and normal from the derive's tiles, held in two Texture2DArrays with a
+## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 R32F) and the rule fields
+## the chunks carried in UV2 (kind 5, 34 x 34 RGF on the document grid).
+##
+## A landing (TerraBridge.heights_only: a held frame or a settle) re-uploads only the layers of the
+## tiles whose heights or rule fields changed (upload(): Image.create_from_data and
+## Texture2DArray.update_layer, about 15 us a layer) and moves those tiles' custom AABBs to the
+## derive's min and max over their vertices (TerraDerive.tile_range at stride 2), so no vertex is
+## written on the CPU, no settling rebuild is needed and every bound is exact at once. The meshes'
+## own AABBs stay flat: the bounds walks read height_range() and world_bounds() instead
+## (the tiles carry Constants.BOUNDS_EXEMPT_META). A tile flatter than FLAT_M casts nothing, as a
+## flat chunk does (AuthoredTerrain.chunk_shadow_casting).
+##
+## Every material that draws a tile takes the grid's uniforms (bind()): the terrain's own (Classic,
+## whichever variant GroundClipmap or the look sets, and its bake copies), the painted ground's
+## (PainterSurfaces) and the grid's back-face caster (TerrainBackCaster, the Painted look's
+## shadows). The textures are shared by reference, so a layer upload reaches every one of them.
+
+const NAME := "GroundGrid"
+const TILE_PREFIX := "GridTile"
+## Derive samples per tile side, and the uploaded layer's side with its one-sample apron.
+const TILE := 64
+const APRON := TILE + 2
+## The rule fields' layer side (document samples, with an apron).
+const FIELDS_APRON := TILE / 2 + 2
+const KIND_HEIGHTS := 4
+const KIND_FIELDS := 5
+## AuthoredTerrain.FLAT_CHUNK_M: a tile flatter than this casts nothing.
+const FLAT_M := 0.02
+const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
+
+## False draws the switch-on ground with chunks as before the grid (MapSourceLoader reads it at
+## the load): only for A/B looks and benches (tools/render_jobs), never set by the game.
+static var enabled := true
+
+## Layers uploaded since build (both kinds) and the microseconds and layers of the last upload().
+var layers_uploaded := 0
+var last_upload_usec := 0
+var last_layers := 0
+
+var _heights: Texture2DArray = null
+var _fields: Texture2DArray = null
+## The image each layer holds now, per kind (the bytes the law test compares).
+var _height_images: Array[Image] = []
+var _field_images: Array[Image] = []
+var _caster: ShaderMaterial = null
+var _tiles: Dictionary[int, MeshInstance3D] = {}
+## Per tile: Vector2(min, max) of its vertices' heights (tile_range at stride 2).
+var _ranges := PackedVector2Array()
+var _back := false
+var _tx := 0
+var _ty := 0
+var _w := 0
+var _h := 0
+var _step := Vector2.ONE
+var _origin := Vector2.ZERO
+
+
+## A grid for `derive` (a TerraDerive whose Painted stages are on: the rule fields), every tile
+## drawn with `material` (the terrain's ground material, which bind() points at the grid).
+static func create(derive: RefCounted, material: ShaderMaterial) -> GroundGrid:
+	var grid := GroundGrid.new()
+	grid.name = NAME
+	grid._build(derive, material)
+	return grid
+
+
+## Draws `terrain`'s ground (built without chunks: AuthoredTerrain.build's with_chunks false) with a
+## grid on `derive`, bound to the terrain's material, added as its child and set as
+## terrain.ground_grid (an earlier grid is freed). The terrain keeps collision, skirt and layers.
+static func attach(terrain: AuthoredTerrain, derive: RefCounted) -> GroundGrid:
+	if terrain.ground_grid != null:
+		terrain.ground_grid.free()
+	var grid := create(derive, terrain.get_material())
+	terrain.ground_grid = grid
+	terrain.add_child(grid)
+	return grid
+
+
+## The meshes that draw `terrain`'s ground, by key: its grid's tiles (Vector2i(tile, -1)) or its
+## chunks (their cells). What the clipmap's bake copies.
+static func ground_nodes(terrain: AuthoredTerrain) -> Dictionary:
+	var out := {}
+	if terrain.ground_grid != null:
+		var tiles := terrain.ground_grid.tiles()
+		for t in tiles:
+			out[Vector2i(t, -1)] = tiles[t]
+		return out
+	for cell in terrain.chunk_cells():
+		out[cell] = terrain.get_chunk(cell)
+	return out
+
+
+## Points `material` at `grid`'s textures (ground_grid on and every grid uniform), or turns the grid
+## off on it when `grid` is null (a material reused for a map drawn by chunks).
+static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
+	if material == null:
+		return
+	var on := grid != null and grid._heights != null
+	material.set_shader_parameter(&"ground_grid", on)
+	if not on:
+		return
+	material.set_shader_parameter(&"grid_h2", grid._heights)
+	material.set_shader_parameter(&"grid_rf", grid._fields)
+	material.set_shader_parameter(&"grid_tiles_x", grid._tx)
+	material.set_shader_parameter(&"grid_size", Vector2i(grid._w, grid._h))
+	material.set_shader_parameter(&"grid_step", grid._step)
+	material.set_shader_parameter(&"grid_origin", grid._origin)
+
+
+## Every tile's node, by tile index (a tile with no area has none).
+func tiles() -> Dictionary[int, MeshInstance3D]:
+	return _tiles
+
+
+## The derive's tiles per axis.
+func tile_counts() -> Vector2i:
+	return Vector2i(_tx, _ty)
+
+
+## The bytes layer `tile` of `kind` (KIND_HEIGHTS or KIND_FIELDS) holds now; empty for none.
+func layer_bytes(tile: int, kind: int) -> PackedByteArray:
+	var images := _height_images if kind == KIND_HEIGHTS else _field_images
+	if tile < 0 or tile >= images.size():
+		return PackedByteArray()
+	return images[tile].get_data()
+
+
+## Vector2(min, max) of tile `tile`'s vertex heights (map frame), as its AABB holds them.
+func tile_span(tile: int) -> Vector2:
+	return _ranges[tile] if tile >= 0 and tile < _ranges.size() else Vector2.ZERO
+
+
+## The lowest and highest ground height over every tile (map frame): exact at every landing.
+func height_range() -> Vector2:
+	if _tiles.is_empty():
+		return Vector2.ZERO
+	var span := Vector2(INF, -INF)
+	for t in _tiles:
+		span.x = minf(span.x, _ranges[t].x)
+		span.y = maxf(span.y, _ranges[t].y)
+	return span
+
+
+## The ground's box in world space: the map's XZ and height_range() (the bounds walks read it in
+## place of the tiles' flat mesh AABBs).
+func world_bounds() -> AABB:
+	var span := height_range()
+	var low := Vector3(_origin.x, span.x, _origin.y)
+	var size := Vector3((_w - 1) * _step.x, span.y - span.x, (_h - 1) * _step.y)
+	return global_transform * AABB(low, size) if is_inside_tree() else AABB(low, size)
+
+
+## Casts the tiles' shadows with their back faces only (TerrainBackCaster, the Painted look) or by
+## themselves.
+func set_back_caster(on: bool) -> void:
+	_back = on
+	for t in _tiles:
+		_cast(t)
+
+
+## A landing: re-uploads the height layer of every tile `h2_rect` (derive samples) touches and the
+## rule-field layer of every tile `fields_rect` (document samples) touches, from `derive`, and
+## bounds the tiles whose heights moved. Returns the layers uploaded.
+func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted) -> int:
+	var started := Time.get_ticks_usec()
+	var layers := 0
+	# Grown by the apron: a sample on a tile's border is also in its neighbour's layer.
+	for t in _tiles_in(h2_rect.grow(1) if h2_rect.has_area() else h2_rect, TILE):
+		_set_layer(derive, t, KIND_HEIGHTS)
+		_bound(t, derive)
+		layers += 1
+	for t in _tiles_in(fields_rect.grow(1) if fields_rect.has_area() else fields_rect, TILE / 2):
+		_set_layer(derive, t, KIND_FIELDS)
+		layers += 1
+	layers_uploaded += layers
+	last_layers = layers
+	last_upload_usec = Time.get_ticks_usec() - started
+	return layers
+
+
+func _build(derive: RefCounted, material: ShaderMaterial) -> void:
+	var g: Dictionary = derive.call("grid")
+	_w = int(g.w)
+	_h = int(g.h)
+	_step = g.step
+	_origin = g.origin
+	_tx = int(derive.call("tiles_x"))
+	_ty = int(derive.call("tiles_y"))
+	_ranges.resize(_tx * _ty)
+	for t in _tx * _ty:
+		_height_images.append(_image(derive, t, KIND_HEIGHTS))
+		_field_images.append(_image(derive, t, KIND_FIELDS))
+	_heights = Texture2DArray.new()
+	_heights.create_from_images(_height_images)
+	_fields = Texture2DArray.new()
+	_fields.create_from_images(_field_images)
+	_caster = ShaderMaterial.new()
+	_caster.shader = load(CASTER_SHADER) as Shader
+	bind(material, self)
+	bind(_caster, self)
+	for t in _tx * _ty:
+		var tile := _make_tile(t, material)
+		if tile != null:
+			_tiles[t] = tile
+			_bound(t, derive)
+
+
+func _image(derive: RefCounted, t: int, kind: int) -> Image:
+	var bytes: PackedByteArray = derive.call("tile_bytes", t, kind)
+	if kind == KIND_HEIGHTS:
+		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RF, bytes)
+	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes)
+
+
+func _set_layer(derive: RefCounted, t: int, kind: int) -> void:
+	var image := _image(derive, t, kind)
+	if kind == KIND_HEIGHTS:
+		_height_images[t] = image
+		_heights.update_layer(image, t)
+	else:
+		_field_images[t] = image
+		_fields.update_layer(image, t)
+
+
+## The tiles `rect` touches on a grid of `side` samples a tile (none for an empty rect).
+func _tiles_in(rect: Rect2i, side: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if not rect.has_area():
+		return out
+	var t0 := Vector2i(
+		clampi(rect.position.x / side, 0, _tx - 1), clampi(rect.position.y / side, 0, _ty - 1)
+	)
+	var t1 := Vector2i(
+		clampi((rect.end.x - 1) / side, 0, _tx - 1), clampi((rect.end.y - 1) / side, 0, _ty - 1)
+	)
+	for ty in range(t0.y, t1.y + 1):
+		for tx in range(t0.x, t1.x + 1):
+			out.append(ty * _tx + tx)
+	return out
+
+
+## The tile's static grid: a vertex at every second derive sample of [64 tx, 64 tx + 64] per axis
+## (clipped at the grid), its global derive sample in UV; the map position is only the flat start
+## (the shader replaces it). Null for a tile with no area (the last column of a grid 64 k + 1 wide).
+func _make_tile(t: int, material: ShaderMaterial) -> MeshInstance3D:
+	var i0 := (t % _tx) * TILE
+	var j0 := (t / _tx) * TILE
+	var i1 := mini(i0 + TILE, _w - 1)
+	var j1 := mini(j0 + TILE, _h - 1)
+	if i1 <= i0 or j1 <= j0:
+		return null
+	var columns := (i1 - i0) / 2 + 1
+	var rows := (j1 - j0) / 2 + 1
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	vertices.resize(columns * rows)
+	normals.resize(columns * rows)
+	uvs.resize(columns * rows)
+	for row in rows:
+		var gz := mini(j0 + row * 2, j1)
+		for column in columns:
+			var gx := mini(i0 + column * 2, i1)
+			var i := row * columns + column
+			vertices[i] = Vector3(_origin.x + gx * _step.x, 0.0, _origin.y + gz * _step.y)
+			normals[i] = Vector3.UP
+			uvs[i] = Vector2(gx, gz)
+	var indices := PackedInt32Array()
+	indices.resize((columns - 1) * (rows - 1) * 6)
+	var k := 0
+	for row in rows - 1:
+		for column in columns - 1:
+			var a := row * columns + column
+			indices[k] = a
+			indices[k + 1] = a + 1
+			indices[k + 2] = a + columns
+			indices[k + 3] = a + 1
+			indices[k + 4] = a + columns + 1
+			indices[k + 5] = a + columns
+			k += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	# Zeros the shader replaces: the chunks' vertex layout (GroundClipmapStrips.WARM_LAYOUT), so the
+	# tiles draw on the pipelines PainterWarmup compiled for them.
+	var fields := PackedVector2Array()
+	fields.resize(uvs.size())
+	arrays[Mesh.ARRAY_TEX_UV2] = fields
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, material)
+	var node := MeshInstance3D.new()
+	node.name = "%s%d" % [TILE_PREFIX, t]
+	node.mesh = mesh
+	node.set_meta(Constants.BOUNDS_EXEMPT_META, true)
+	add_child(node)
+	return node
+
+
+## The tile's custom AABB from the derive's min and max over its vertices, and its casting.
+func _bound(t: int, derive: RefCounted) -> void:
+	var node: MeshInstance3D = _tiles.get(t, null)
+	if node == null:
+		return
+	var span: Vector2 = derive.call("tile_range", t, 2)
+	_ranges[t] = span
+	var flat := node.mesh.get_aabb()
+	(node.mesh as ArrayMesh).custom_aabb = AABB(
+		Vector3(flat.position.x, span.x, flat.position.z),
+		Vector3(flat.size.x, span.y - span.x, flat.size.z)
+	)
+	_cast(t)
+
+
+func _cast(t: int) -> void:
+	var casting := (
+		GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		if _ranges[t].y - _ranges[t].x > FLAT_M
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	)
+	TerrainBackCaster.apply(_tiles[t], casting, _back, _caster)

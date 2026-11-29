@@ -25,9 +25,13 @@ const SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 static var _material: ShaderMaterial = null
 
 
-## Makes `chunk` cast as `casting` says: by itself, or with `back` through its back-face twin.
+## Makes `chunk` cast as `casting` says: by itself, or with `back` through its back-face twin, drawn
+## with `material` when given (GroundGrid's caster, which displaces the grid) or the shared one.
 static func apply(
-	chunk: MeshInstance3D, casting: GeometryInstance3D.ShadowCastingSetting, back: bool
+	chunk: MeshInstance3D,
+	casting: GeometryInstance3D.ShadowCastingSetting,
+	back: bool,
+	material: ShaderMaterial = null
 ) -> void:
 	var twin := chunk.get_node_or_null(NAME) as MeshInstance3D
 	if not back:
@@ -47,6 +51,7 @@ static func apply(
 		twin.material_override = _caster_material()
 		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 		chunk.add_child(twin, false, Node.INTERNAL_MODE_BACK)
+	twin.material_override = material if material != null else _caster_material()
 	twin.mesh = chunk.mesh
 	twin.visible = true
 

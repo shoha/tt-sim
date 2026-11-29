@@ -309,14 +309,23 @@ func _tune_wind_materials(materials: Array, category: String, overrides: Diction
 static func compute_map_bounds(root: Node) -> AABB:
 	var bounds := AABB()
 	var found := false
-	for mesh_inst: MeshInstance3D in _mesh_instances(root):
+	var grids: Array[GroundGrid] = []
+	for mesh_inst: MeshInstance3D in _mesh_instances(root, [], grids):
 		var world_aabb := mesh_inst.global_transform * mesh_inst.mesh.get_aabb()
 		bounds = world_aabb if not found else bounds.merge(world_aabb)
+		found = true
+	# The displaced grid's tiles are flat meshes (exempt): the grid's own box, from its tiles' ranges.
+	for grid in grids:
+		bounds = grid.world_bounds() if not found else bounds.merge(grid.world_bounds())
 		found = true
 	return bounds
 
 
-static func _mesh_instances(node: Node, out: Array[MeshInstance3D] = []) -> Array[MeshInstance3D]:
+static func _mesh_instances(
+	node: Node, out: Array[MeshInstance3D] = [], grids: Array[GroundGrid] = []
+) -> Array[MeshInstance3D]:
+	if node is GroundGrid:
+		grids.append(node)
 	if (
 		node is MeshInstance3D
 		and (node as MeshInstance3D).mesh
@@ -324,7 +333,7 @@ static func _mesh_instances(node: Node, out: Array[MeshInstance3D] = []) -> Arra
 	):
 		out.append(node)
 	for child in node.get_children():
-		_mesh_instances(child, out)
+		_mesh_instances(child, out, grids)
 	return out
 
 

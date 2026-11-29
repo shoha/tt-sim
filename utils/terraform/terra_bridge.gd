@@ -153,6 +153,9 @@ func land(is_held: bool) -> Rect2i:
 		_queue(rect, is_held)
 	if not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
+		if _ids_moved and session.painted_on():
+			# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
+			session.set_painted()
 		if painted.has_area() or _ids_moved:
 			_land_paint(painted, is_held)
 	if not is_held:
@@ -197,6 +200,13 @@ func heights_only() -> Rect2i:
 	if derive == null:
 		return Rect2i()
 	var changed := session.take_changed()
+	# The displaced grid (GroundGrid) takes the derive's tiles that changed, heights and rule
+	# fields, before (and whether or not) the document's heights are written.
+	var terrain := _terrain()
+	var grid := terrain.ground_grid if terrain != null else null
+	var fields := session.take_fields_changed()
+	if grid != null:
+		grid.upload(changed, fields, derive)  # Its own timers: last_upload_usec, last_layers.
 	if not changed.has_area():
 		return Rect2i()
 	var doc := session.doc

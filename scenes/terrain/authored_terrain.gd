@@ -18,15 +18,14 @@ extends Node3D
 ## lands on its document world position.
 ##
 ## Sculpting (phase 3) edits doc.heights in place and hands the changed sample rectangle to
-## queue_heights(). process_heights() then brings the chunks up to date within a
-## per-frame budget: live, it rewrites only the edited vertex rows of each chunk in place
-## (ArrayMesh.surface_update_vertex_region over a CPU copy of the chunk's vertex stream,
-## TerrainMeshBuilder.chunk_vertex_mirror), which is several times cheaper than rebuilding
-## whole chunks (docs/PERFORMANCE.md "Sculpting"); after settle_heights() (stroke end, undo)
-## it rebuilds each edited chunk once more so the mesh's own AABB, which the bounds walks
-## read and an in-place update cannot change, is exact again. update_collision_region() pushes
-## the heights of an edit into the collision tiles it touched (update_collision() into all of
-## them); refresh_skirt() follows an edit on the map edge.
+## queue_heights(). process_heights() then rewrites only the edited vertex rows of each chunk in
+## place within a per-frame budget (surface_update_vertex_region over a CPU copy of the chunk's
+## vertex stream, TerrainMeshBuilder.chunk_vertex_mirror; docs/PERFORMANCE.md "Sculpting"); after
+## settle_heights() (stroke end, undo) it rebuilds each edited chunk once more so the mesh's own
+## AABB, which the bounds walks read, is exact again. Under the core's switch `ground_grid`
+## (GroundGrid) draws the ground from the derive's tiles instead, and no chunk is built or queued.
+## update_collision_region() pushes an edit's heights into the collision tiles it touched
+## (update_collision() into all); refresh_skirt() follows an edit on the map edge.
 ##
 ## Ground layers (ground layers card G3; phase 3's eight-slot table before it). Every surface
 ## the map uses is a layer of the ground's Texture2DArrays, the base at layer 0, and the
@@ -122,6 +121,8 @@ var last_heights_chunks: int = 0
 var last_skirt_usec: int = 0
 var last_fields_usec: int = 0
 var height_version: int = 0  ## Bumped per height texture refresh (GroundHeightField follows).
+## The displaced grid drawing the ground in place of chunks (GroundGrid.attach), or null.
+var ground_grid: GroundGrid = null
 
 var _material: ShaderMaterial = null
 var _back_caster := false
@@ -239,6 +240,9 @@ func build(
 	palette_root = root
 	for chunk in _chunks.values():
 		chunk.free()
+	if ground_grid != null:
+		ground_grid.free()
+	ground_grid = null
 	_chunks.clear()
 	_mirrors.clear()
 	_dirty_heights.clear()
@@ -282,6 +286,8 @@ func get_material() -> ShaderMaterial:
 ## Painted look's way, set by PainterSurfaces while it paints this terrain.
 func set_back_caster(on: bool) -> void:
 	_back_caster = on
+	if ground_grid != null:
+		ground_grid.set_back_caster(on)
 	for cell in _chunks:
 		var chunk := _chunks[cell]
 		TerrainBackCaster.apply(chunk, TerrainBackCaster.casting(chunk), on)
@@ -753,7 +759,8 @@ func queue_heights(sample_rect: Rect2i) -> void:
 	if not grown.has_area():
 		return
 	var world := MaskBrush.sample_rect_to_world(document, grown).grow(maxf(step.x, step.y))
-	for cell in ScatterGenerator.cells_in_bounds(world):
+	# Under the grid (GroundGrid) no chunk is queued: the bridge uploads the derive's tiles.
+	for cell in ScatterGenerator.cells_in_bounds(world) if ground_grid == null else []:
 		var rect := TerrainMeshBuilder.chunk_sample_rect(document, cell)
 		if rect.size == Vector2i.ZERO:
 			continue
@@ -865,8 +872,10 @@ func settle_heights() -> void:
 
 ## The lowest and highest ground height (Vector2(min, max), map frame) over every chunk:
 ## exact after a rebuild, and never below the truth during a stroke (in-place edits only
-## widen it). Vector2.ZERO for a terrain without chunks.
+## widen it); the grid's tiles' (exact at every landing) when it draws. Vector2.ZERO for neither.
 func height_range() -> Vector2:
+	if ground_grid != null:
+		return ground_grid.height_range()
 	if _chunk_heights.is_empty():
 		return Vector2.ZERO
 	var span := Vector2(INF, -INF)
@@ -925,7 +934,7 @@ func _update_chunk_in_place(cell: Vector2i, part: Rect2i) -> void:
 		_mirrors[cell] = mirror
 		rect = mirror.rect
 		last_row = int(mirror.rows) - 1
-		span = _mirror_span(mirror)
+		span = TerrainMeshBuilder.mirror_span(mirror)
 	else:
 		rect = mirror.rect
 		span = TerrainMeshBuilder.write_vertex_region(document, mirror, part)
@@ -947,15 +956,6 @@ func _update_chunk_in_place(cell: Vector2i, part: Rect2i) -> void:
 	)
 	if widened.y - widened.x > FLAT_CHUNK_M:
 		TerrainBackCaster.apply(chunk, GeometryInstance3D.SHADOW_CASTING_SETTING_ON, _back_caster)
-
-
-static func _mirror_span(mirror: Dictionary) -> Vector2:
-	var positions: PackedFloat32Array = mirror.positions
-	var span := Vector2(INF, -INF)
-	for i in range(1, positions.size(), 3):
-		span.x = minf(span.x, positions[i])
-		span.y = maxf(span.y, positions[i])
-	return span
 
 
 ## Shadow casting for a chunk mesh: off when the chunk is flat. A flat chunk can only

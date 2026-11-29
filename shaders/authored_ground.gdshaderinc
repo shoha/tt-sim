@@ -530,6 +530,11 @@ const float CLIP_FULL = 0.5;
 uniform int bake_pass = 0;
 #endif
 
+#ifndef GROUND_SKIRT
+// The displaced grid's inputs (GroundGrid; off for the chunks).
+#include "res://shaders/ground_grid.gdshaderinc"
+#endif
+
 // Map-frame normal, position and the per-vertex rule fields (UV2: curvature, steepness).
 varying vec3 v_normal;
 varying vec3 v_position;
@@ -1557,6 +1562,20 @@ vec3 clip_to_linear(vec3 c) {
 #endif
 
 void vertex() {
+#ifndef GROUND_SKIRT
+	if (ground_grid) {
+		// The displaced grid (see the include): the vertex, its normal, the map XZ the chunks carry
+		// in UV and their rule fields in UV2, from the derive's tiles.
+		ivec2 grid_g = ivec2(UV + 0.5);
+		vec3 grid_pos;
+		vec3 grid_nrm;
+		grid_vertex(grid_g, grid_pos, grid_nrm);
+		VERTEX = grid_pos;
+		NORMAL = grid_nrm;
+		UV = grid_pos.xz;
+		UV2 = grid_fields(grid_g);
+	}
+#endif
 	v_normal = NORMAL;
 	v_position = VERTEX;
 	v_fields = UV2;

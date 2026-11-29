@@ -39,6 +39,8 @@
 // The persistent ground fire's bake and constants (fire.md "The ground"): the terrain's fire_present,
 // fire_sim_map and fire_sim_rect are mirrored onto this material (FireLook.mirror_glow).
 #include "res://shaders/fire_glow.gdshaderinc"
+// The displaced grid's inputs (GroundGrid; off for the chunks, the skirt and the dabs).
+#include "res://shaders/ground_grid.gdshaderinc"
 
 // The token ghost's ground mark (TokenGhost.GROUND_STENCIL, ghost-feet 2026-11-23): the painted
 // ground and its dabs write stencil 1 where they are the nearest surface, and token_ghost.gdshader
@@ -721,6 +723,18 @@ vec2 dab_value_of(vec2 p, float site) {
 #endif
 
 void vertex() {
+#ifndef PAINTER_DAB
+	if (ground_grid && !skirt) {
+		// The displaced grid (shaders/ground_grid.gdshaderinc; GroundGrid): the vertex and its
+		// normal from the derive's tiles, and UV the map XZ the chunks carry.
+		vec3 grid_pos;
+		vec3 grid_nrm;
+		grid_vertex(ivec2(UV + 0.5), grid_pos, grid_nrm);
+		VERTEX = grid_pos;
+		NORMAL = grid_nrm;
+		UV = grid_pos.xz;
+	}
+#endif
 	v_n = world_frame ? normalize(mat3(MODEL_MATRIX) * NORMAL) : NORMAL;
 #ifdef PAINTER_DAB
 	// A dab's vertex: its slot for the pixels, and the ground's own point.
