@@ -531,9 +531,10 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   `utils/rock_keep.gd`) works out on a worker which drawn rock-role instances
   (`ScatterGround.ROLE_ROCK`: boulders, rocks, stones; not logs, which are deadwood and
   would bridge a drop) the stroke's regeneration would remove, whatever the rule (slope,
-  cliff, scree, footing, relations): `RockKeep.removed_keys` generates the rock species of
+  cliff, scree, footing, relations): `RockKeep.start_removed` generates the rock species of
   the affected cells on the start and the end heights and keeps the keys the end lacks (about
-  0.15 to 0.35 s of worker time for a tier through a boulder field). The stroke's
+  0.15 to 0.35 s of worker time for a tier through a boulder field), one low-priority group item
+  per biome and side that waits for nothing, dispatched from the main thread. The stroke's
   regeneration is requested only once that lands, so no rock shrinks meanwhile; the survivors
   then leave the scatter and join the props, both unanimated (10 ms headless, 25 to 40 ms in
   the running game, once per stroke). Props are the store because generation is a pure

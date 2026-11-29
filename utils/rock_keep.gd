@@ -19,9 +19,10 @@ extends RefCounted
 ## twice, on the heights at the stroke's start and at its end, and returns the rows the first
 ## has and the second lacks: exactly the rocks the stroke's regeneration removes, whatever the
 ## rule. Only rows drawn at the stroke's end are converted, so a rock that was never there is
-## never kept. It runs on a worker (about 170 ms for nine cells of alpine meadow, headless;
-## the conversion on the main thread about 12 ms), and AuthoringEditor requests the stroke's
-## regeneration only when it lands, so no rock shrinks in the meantime.
+## never kept. It runs on workers, one group item per biome and side that waits for nothing
+## (start_removed; about 170 ms for nine cells of alpine meadow, headless; the conversion on
+## the main thread about 12 ms), and AuthoringEditor requests the stroke's regeneration only
+## when it lands, so no rock shrinks in the meantime.
 ##
 ## How they stand (kept_row). As during the stroke: on the new ground normal, keeping yaw and
 ## lean, but never tilted more than MAX_TILT_RAD off vertical (capped_rotation), so no rock
@@ -147,7 +148,8 @@ static func kept_row(
 ## in their heights): the rock species of every biome in `species_by_biome` (biome id ->
 ## Array[Dictionary], PaletteLibrary.species) generated on both, keys present before and
 ## absent after. `built` and `cliff` name the palette surfaces with those roles
-## (ScatterGenerator.document_fields).
+## (ScatterGenerator.document_fields). Serial, on the calling thread; start_removed() is the
+## same work as a group task.
 static func removed_keys(
 	before: MapDocument,
 	after: MapDocument,
@@ -156,13 +158,70 @@ static func removed_keys(
 	built: PackedStringArray,
 	cliff: PackedStringArray
 ) -> Dictionary:
-	var out := {}
-	if cells.is_empty():
-		return out
-	# Each biome's generation before and after runs as one item of a group task (card noblock6:
-	# about 0.4 s on one worker after a river on the 320 ft hilltop, the most of the wait a press
-	# made after it had); the keys are then joined in the order the serial loop joined them.
+	var jobs := removed_work(species_by_biome, cells)
+	var sides: Array[Dictionary] = []
+	for i in jobs.size() * 2:
+		sides.append(removed_side(jobs, i, before, after, built, cliff))
+	return removed_join(jobs, sides)
+
+
+## removed_keys() as a group task that waits for nothing (card noblock6-fix): item 2k generates
+## job k's biome on `before`, 2k + 1 on `after`, and the item that finishes last joins them, so
+## the group is complete only once the answer is in. Returns {"group": the group id, or -1 when
+## no biome has a rock species, "result": {}}; once the group is complete, result holds
+## "removed" (removed_keys' value) and "usec" (from this call to the join). The caller waits for
+## the group once (WorkerThreadPool.wait_for_group_task_completion), after
+## is_group_task_completed() or to finish now, never from a pool task.
+##
+## Why no item waits. The items are low priority, and a pool has few low-priority slots (one on
+## a 4-thread pool, CI's runners; 7 on 24 threads, at the default ratio 0.3): a pool task that
+## waited for this group would hold a slot the group's items queue for, and on one slot it never
+## returns (noblock6 did that and hung CI's live tests, measured with
+## threading/worker_pool/max_threads=4). On one slot the items run one after another, as the
+## serial loop did; with more they overlap (the rock wait after a river on the 320 ft hilltop,
+## 24 threads: about 100 frames serial, 60 in the group; noblock6's bench).
+static func start_removed(
+	before: MapDocument,
+	after: MapDocument,
+	species_by_biome: Dictionary,
+	cells: Array[Vector2i],
+	built: PackedStringArray,
+	cliff: PackedStringArray
+) -> Dictionary:
+	var result := {}
+	var jobs := removed_work(species_by_biome, cells)
+	if jobs.is_empty():
+		result.merge({"removed": {}, "usec": 0})
+		return {"group": -1, "result": result}
+	var sides: Array[Dictionary] = []
+	for i in jobs.size() * 2:
+		sides.append({})
+	var left := [sides.size()]
+	var lock := Mutex.new()
+	var started := Time.get_ticks_usec()
+	var item := func(i: int) -> void:
+		sides[i].merge(removed_side(jobs, i, before, after, built, cliff))
+		lock.lock()
+		left[0] -= 1
+		var last: bool = left[0] == 0
+		lock.unlock()
+		if last:
+			var removed := removed_join(jobs, sides)
+			result.merge({"removed": removed, "usec": Time.get_ticks_usec() - started})
+	var group := WorkerThreadPool.add_group_task(
+		item, sides.size(), -1, false, "Rocks kept: generation before and after"
+	)
+	return {"group": group, "result": result}
+
+
+## The work of removed_keys(): one entry {"biome", "species", "cells" (per species: `cells` for
+## a rock species, none for the rest), "rect" (the cells' map rectangle)} per biome of
+## `species_by_biome` with a rock species. Cheap: no generation.
+static func removed_work(species_by_biome: Dictionary, cells: Array[Vector2i]) -> Array[Dictionary]:
 	var jobs: Array[Dictionary] = []
+	if cells.is_empty():
+		return jobs
+	var rect := _cells_rect(cells)
 	for biome_id in species_by_biome:
 		var species: Array[Dictionary] = []
 		species.assign(species_by_biome[biome_id])
@@ -174,40 +233,41 @@ static func removed_keys(
 				list = cells.duplicate()
 				rocks = true
 			cells_by_species.append(list)
-		if not rocks:
-			continue
-		var plan := ScatterPlan.build(biome_id, species, after.map_seed)
-		var depth := 0.0
-		var reach := ScatterGenerator.species_reach(plan)
-		for s in species.size():
-			if is_rock(species[s]):
-				depth = maxf(depth, reach[s])
-		var step := after.sample_step()
-		var window := _cells_rect(cells).grow(depth + 2.0 * maxf(step.x, step.y))
-		jobs.append(
-			{
-				"biome": biome_id,
-				"species": species,
-				"cells": cells_by_species,
-				"window": window,
-			}
-		)
-	# Item 2k is job k's generation on `before`, 2k + 1 on `after`; each fills its own dictionary.
-	var sides: Array[Dictionary] = []
-	for i in jobs.size() * 2:
-		sides.append({})
-	var side := func(i: int) -> void:
-		var job: Dictionary = jobs[i >> 1]
-		var species: Array[Dictionary] = job.species
-		var doc := before if i % 2 == 0 else after
-		sides[i].merge(
-			_generate(doc, job.biome, species, job.cells, job.window, built, cliff)
-		)
-	if not sides.is_empty():
-		var group := WorkerThreadPool.add_group_task(
-			side, sides.size(), -1, false, "Rocks kept: generation before and after"
-		)
-		WorkerThreadPool.wait_for_group_task_completion(group)
+		if rocks:
+			jobs.append(
+				{"biome": biome_id, "species": species, "cells": cells_by_species, "rect": rect}
+			)
+	return jobs
+
+
+## Item `i` of removed_work's `jobs`: job i / 2's rock species generated on `before` (even i) or
+## `after` (odd i) over the cells grown by the species' reach (asset id -> rows). Pure.
+static func removed_side(
+	jobs: Array[Dictionary],
+	i: int,
+	before: MapDocument,
+	after: MapDocument,
+	built: PackedStringArray,
+	cliff: PackedStringArray
+) -> Dictionary:
+	var job: Dictionary = jobs[i >> 1]
+	var species: Array[Dictionary] = job.species
+	var plan := ScatterPlan.build(job.biome, species, after.map_seed)
+	var depth := 0.0
+	var reach := ScatterGenerator.species_reach(plan)
+	for s in species.size():
+		if is_rock(species[s]):
+			depth = maxf(depth, reach[s])
+	var step := after.sample_step()
+	var window := (job.rect as Rect2).grow(depth + 2.0 * maxf(step.x, step.y))
+	var doc := before if i % 2 == 0 else after
+	return _generate(doc, job.biome, species, job.cells, window, built, cliff)
+
+
+## removed_keys()'s answer from the generated `sides` (removed_side's results, item order) of
+## `jobs`: the keys each job had before and lacks after, joined in job order.
+static func removed_join(jobs: Array[Dictionary], sides: Array[Dictionary]) -> Dictionary:
+	var out := {}
 	for k in jobs.size():
 		var was: Dictionary = sides[2 * k]
 		var now: Dictionary = sides[2 * k + 1]
