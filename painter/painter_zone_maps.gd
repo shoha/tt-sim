@@ -128,16 +128,44 @@ func update(doc: MapDocument, rect: Rect2i) -> void:
 	_write_region(doc, p, rect.grow(PainterSurfaces.ZONE_BLUR).intersection(grid))
 
 
+## update() of `rect` with the painted surfaces read from `planes` instead of the document's (card
+## terraform-p3-surfaces: a held paint stroke on the terrain core, whose document planes wait for
+## the stroke's settled write): `planes` gives the planes of a document rect (TerraDerive
+## .doc_surfaces' form, an empty rect for the whole map; empty when it cannot now). A change that
+## builds whole starts the worker build over a snapshot holding the whole planes `planes` gives
+## (building() then; the caller watches it). False, with nothing written, when a build is in flight
+## or `planes` gave nothing: the caller keeps the edit.
+func update_from(doc: MapDocument, rect: Rect2i, planes: Callable) -> bool:
+	if building():
+		return false
+	if wants_whole(doc, rect) or PainterSurfaces.ZONE_BLUR != 1:
+		var whole: PackedByteArray = planes.call(Rect2i())
+		if whole.is_empty():
+			return false
+		build_async(doc, whole)
+		return true
+	var grid := Rect2i(0, 0, _plan["sx"], _plan["sz"])
+	var out := rect.grow(PainterSurfaces.ZONE_BLUR).intersection(grid)
+	var block: PackedByteArray = planes.call(_source(_plan, out))
+	if not out.has_area() or block.is_empty():
+		return false
+	_write_region(doc, _plan, out, block)
+	return true
+
+
 ## Writes the texels of the region `out` (grid coordinates) of `doc` on plan `p`, the maps' own
-## plan, into the kept images and uploads them.
-func _write_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> void:
+## plan, into the kept images and uploads them; `block`, when given, the planes of the samples
+## `out` reads (update_from).
+func _write_region(
+	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray()
+) -> void:
 	last_whole = false
 	last_rect = out
 	if not out.has_area():
 		return
-	_blit(zone, Image.FORMAT_RGBA8, zone_region(doc, p, out), out)
+	_blit(zone, Image.FORMAT_RGBA8, zone_region(doc, p, out, block), out)
 	if char_map != null:
-		_blit(char_map, Image.FORMAT_R8, char_region(doc, p, out), out)
+		_blit(char_map, Image.FORMAT_R8, char_region(doc, p, out, block), out)
 	if biome != null:
 		_blit(biome, Image.FORMAT_RGBA8, biome_region(doc, p, out), out)
 	_upload()
@@ -158,9 +186,10 @@ func wants_whole(doc: MapDocument, rect: Rect2i) -> bool:
 ## Starts a whole build of `doc` as it is now on a worker (the class header's "The worker build");
 ## the kept images and textures stay until poll() or finish() lands it. A build already in flight
 ## is dropped first (cancel()).
-func build_async(doc: MapDocument) -> void:
+## `weights`, when given, stands for the document's surface weights in the snapshot (update_from).
+func build_async(doc: MapDocument, weights := PackedByteArray()) -> void:
 	var p := plan(doc)
-	_start(doc, p, Rect2i(0, 0, p["sx"], p["sz"]), true)
+	_start(doc, p, Rect2i(0, 0, p["sx"], p["sz"]), true, weights)
 
 
 ## Whether update() of `rect` is large enough to run on a worker (update_async()): the region grown
@@ -192,15 +221,17 @@ func update_async(doc: MapDocument, rect: Rect2i) -> void:
 
 
 ## Starts the worker job over the region `out` of `doc` on plan `p` (`whole`: a whole build).
-func _start(doc: MapDocument, p: Dictionary, out: Rect2i, whole: bool) -> void:
+func _start(
+	doc: MapDocument, p: Dictionary, out: Rect2i, whole: bool, weights := PackedByteArray()
+) -> void:
 	cancel()
 	# Copies (about 0.7 MB on a 200 ft map, well under a millisecond): a packed array is shared by
 	# assignment in GDScript, so a kept reference would see, mid-read, an edit made meanwhile
-	# (test_painter_zone_worker.gd caught it).
+	# (test_painter_zone_worker.gd caught it). `weights` is already a fresh array of its own.
 	var snapshot := MapDocument.new()
 	snapshot.biome_slots = doc.biome_slots.duplicate()
 	snapshot.biome_density = doc.biome_density.duplicate()
-	snapshot.surface_weights = doc.surface_weights.duplicate()
+	snapshot.surface_weights = weights if not weights.is_empty() else doc.surface_weights.duplicate()
 	snapshot.water_dressing = doc.water_dressing.duplicate()
 	@warning_ignore("integer_division")
 	var count := clampi(out.size.y / BAND_ROWS, 1, MAX_BANDS)
@@ -572,7 +603,9 @@ static func biome_zone_image(doc: MapDocument) -> Image:
 ## (a property read on the document costs more than the arithmetic it feeds). A channel no sample
 ## of the region moved off the base is one flat value, and a flat plane blurs to itself (the base
 ## is 0 or 1, which the three taps keep exactly).
-static func zone_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedByteArray:
+static func zone_region(
+	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray()
+) -> PackedByteArray:
 	var sx: int = p["sx"]
 	var n: int = p["n"]
 	var src := _source(p, out)
@@ -592,6 +625,11 @@ static func zone_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedB
 	var biome_count := biome_channel.size()
 	var surface_count := surface_channel.size()
 	var m := w * src.size.y
+	# A block (the source rect's planes, _block_ok) is read by the sample's place in the rect.
+	var local := not block.is_empty()
+	if local:
+		weights = block
+		n = m
 	var plane_r := PackedFloat32Array()
 	var plane_g := PackedFloat32Array()
 	var plane_b := PackedFloat32Array()
@@ -615,10 +653,11 @@ static func zone_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedB
 						v[channel] = lerpf(v[channel], biome_target[slot - 1], pull)
 						touched[channel] = 1
 			if has_surfaces:
+				var q := j if local else i
 				for e in 4:
-					var wt := weights[n * 4 + i * 4 + e] / 255.0
+					var wt := weights[n * 4 + q * 4 + e] / 255.0
 					if wt > 0.0:
-						var at := weights[i * 4 + e]
+						var at := weights[q * 4 + e]
 						if at < surface_count and surface_channel[at] >= 0:
 							var channel := surface_channel[at]
 							v[channel] = lerpf(v[channel], surface_target[at], wt)
@@ -647,7 +686,9 @@ static func zone_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedB
 
 
 ## The char map's bytes over `out` (R8), as zone_region reads its region.
-static func char_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedByteArray:
+static func char_region(
+	doc: MapDocument, p: Dictionary, out: Rect2i, block := PackedByteArray()
+) -> PackedByteArray:
 	var sx: int = p["sx"]
 	var n: int = p["n"]
 	var src := _source(p, out)
@@ -656,10 +697,14 @@ static func char_region(doc: MapDocument, p: Dictionary, out: Rect2i) -> PackedB
 	var has_surfaces: bool = p["has_surfaces"]
 	var plane := PackedFloat32Array()
 	plane.resize(src.size.x * src.size.y)
+	var local := not block.is_empty()
+	if local:
+		weights = block
+		n = src.size.x * src.size.y
 	var j := 0
 	for z in range(src.position.y, src.end.y):
 		for x in range(src.position.x, src.end.x):
-			var i := z * sx + x
+			var i := j if local else z * sx + x
 			var v := 0.0
 			if has_surfaces:
 				for e in 4:

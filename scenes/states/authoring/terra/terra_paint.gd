@@ -142,6 +142,11 @@ func end_stroke() -> bool:
 	if not _active:
 		return false
 	flush()
+	# The held frames landed from the derive's planes: the document takes them now (card
+	# terraform-p3-surfaces), inside the stroke, so their rect joins it.
+	var s := _terra().session()
+	if s != null and s.bridge != null:
+		s.bridge.call("land_held_paint")
 	_active = false
 	var terra := _terra()
 	if not terra.is_open():
@@ -330,6 +335,31 @@ func land(rect: Rect2i, is_held: bool) -> void:
 		_rect = MaskBrush.merge_rect(_rect, rect)
 	elif not is_held:
 		_regrow(rect)
+
+
+## A held frame's paint landing from the derive's own planes (TerraBridge, card
+## terraform-p3-surfaces): the ground's paint maps and broad tint over document rect `rect` from
+## `block` (TerraDerive.doc_surfaces of `rect`; GroundLayerBinding.update_paint_block), then
+## AuthoredTerrain.ground_edited over the rect grown by one, as update_ground_region() emits (its
+## followers read the planes from the binding's held_surfaces); the document's planes are left for
+## the stroke's settled write, which lands through land(). False when the ground cannot take it so
+## (the caller writes the document and calls land()).
+func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
+	var e := _editor()
+	if e == null or not is_instance_valid(e.terrain):
+		return false
+	var started := Time.get_ticks_usec()
+	if not e.terrain.layer_binding().update_paint_block(rect, block):
+		return false
+	var doc := e.document
+	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	e.terrain.ground_edited.emit(rect.grow(1).intersection(grid))
+	last_land_usec = Time.get_ticks_usec() - started
+	landings += 1
+	e.ground_updates += 1
+	if _active:
+		_rect = MaskBrush.merge_rect(_rect, rect)
+	return true
 
 
 ## Requests the scatter over document rect `rect` when a surface of the table changes what grows

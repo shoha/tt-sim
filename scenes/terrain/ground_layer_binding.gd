@@ -63,11 +63,20 @@ var biome_tints := PackedColorArray()
 var paint_tints := PackedColorArray()
 var tint_mirror: Image = null
 var broad_texture: ImageTexture = null
-## Microseconds the last broad refresh took.
+## Microseconds the last broad refresh took, and the last update_region()'s retable (0 when none
+## ran) and index maps.
 var last_broad_usec: int = 0
+var last_retable_usec: int = 0
+var last_index_usec: int = 0
 
 ## Microseconds the last prepare_step() took.
 var last_prep_usec: int = 0
+## While a Paint stroke on the terrain core holds (card terraform-p3-surfaces; TerraBridge sets it
+## and clears it at the stroke's settled write): the paint planes of a document rect as the derive
+## has them (TerraDerive.doc_surfaces' form, an empty rect for the whole map; empty while it is
+## busy), since the document's wait for that write. Followers of AuthoredTerrain.ground_edited that
+## read the planes read them from here meanwhile (PainterSurfaces' zone maps). Invalid otherwise.
+var held_surfaces := Callable()
 
 var _tint_stale: bool = true
 ## Surfaces waiting to be bound ahead of their first use (prepare()), the first one being
@@ -120,9 +129,14 @@ func needs_retable(water: bool) -> bool:
 ## the tint was rebuilt whole, so the ground may have changed outside `rect` too (a retable only
 ## appends layers and routes each sample as before, so nothing else draws differently).
 func update_region(rect: Rect2i, water: bool) -> bool:
+	var start := Time.get_ticks_usec()
+	last_retable_usec = 0
 	if needs_retable(water):
 		retable(water)
+		last_retable_usec = Time.get_ticks_usec() - start
+	start = Time.get_ticks_usec()
 	upload_index()
+	last_index_usec = Time.get_ticks_usec() - start
 	var size := Vector2i(document.samples_x(), document.samples_z())
 	if _tint_stale or tint_mirror == null or tint_mirror.get_size() != size:
 		_build_broad()
@@ -130,6 +144,97 @@ func update_region(rect: Rect2i, water: bool) -> bool:
 	if rect.has_area():
 		_update_broad(rect)
 	return false
+
+
+## A held paint frame from the terrain core (card terraform-p3-surfaces): the paint planes of the
+## samples in `rect` (clipped to the grid by the caller) as `block` (TerraDerive.doc_surfaces of
+## `rect`: the rect's index rows, then its weight rows) written into the kept paint index and weight
+## maps by region and uploaded, and the broad tint of `rect` from the same bytes; the document's
+## planes are not read, so they may lag until the stroke's settled write, which update_region()
+## then lands as before. The bindings end as update_region() over the document holding `block` at
+## `rect` would leave them (test_terra_surface_law.gd). False, with nothing changed, when this
+## cannot stand for update_region(): a rect off the grid, a table to re-plan (the water as last
+## planned: water lands at a settled write, through update_region), a tint to rebuild whole, or maps
+## not yet painted (the caller then writes the document and updates as before).
+func update_paint_block(rect: Rect2i, block: PackedByteArray) -> bool:
+	var size := Vector2i(document.samples_x(), document.samples_z())
+	var area := rect.size.x * rect.size.y * MapDocument.SURFACE_CHANNELS
+	var index: Image = _index_images.get("paint_index_map")
+	var weight: Image = _index_images.get("paint_weight_map")
+	if (
+		not rect.has_area()
+		or not Rect2i(Vector2i.ZERO, size).encloses(rect)
+		or block.size() != area * 2
+		or needs_retable(_planned_water)
+		or not document.has_surface_entries()
+		or index == null
+		or weight == null
+		or index.get_size() != size
+		or _tint_stale
+		or tint_mirror == null
+		or tint_mirror.get_size() != size
+	):
+		return false
+	var start := Time.get_ticks_usec()
+	last_retable_usec = 0
+	var whole := Rect2i(Vector2i.ZERO, rect.size)
+	var w := rect.size.x
+	var h := rect.size.y
+	var fmt := Image.FORMAT_RGBA8
+	var index_rows := Image.create_from_data(w, h, false, fmt, block.slice(0, area))
+	var weight_rows := Image.create_from_data(w, h, false, fmt, block.slice(area))
+	index.blit_rect(index_rows, whole, rect.position)
+	weight.blit_rect(weight_rows, whole, rect.position)
+	(_index["paint_index_map"] as ImageTexture).update(index)
+	(_index["paint_weight_map"] as ImageTexture).update(weight)
+	material.set_shader_parameter("paint_present", 1)
+	last_index_usec = Time.get_ticks_usec() - start
+	start = Time.get_ticks_usec()
+	var plane := GroundBroadTint.tint_plane(document, biome_tints, paint_tints, rect, block)
+	var region := GroundBroadTint.plane_image(rect.size, plane)
+	tint_mirror.blit_rect(region, whole, rect.position)
+	broad_texture.update(GroundBroadTint.broad_image(tint_mirror))
+	last_broad_usec = Time.get_ticks_usec() - start
+	return true
+
+
+## The tight rect inside `rect` whose planes `block` (update_paint_block's form) differ from the
+## kept paint maps, or an empty rect when none do: a derive's changed rect is whole tiles (a coat's
+## first frame re-ran tiles it left equal, 12 ms of tint and 38 ms of zone maps over them), so a
+## held frame lands only the samples that moved. `rect` itself when the maps are not kept.
+func paint_changed(rect: Rect2i, block: PackedByteArray) -> Rect2i:
+	var index: Image = _index_images.get("paint_index_map")
+	var weight: Image = _index_images.get("paint_weight_map")
+	if index == null or weight == null or not Rect2i(Vector2i.ZERO, index.get_size()).encloses(rect):
+		return rect
+	var kept := index.get_region(rect).get_data() + weight.get_region(rect).get_data()
+	if kept == block:
+		return Rect2i()
+	var row := rect.size.x * MapDocument.SURFACE_CHANNELS
+	var area := row * rect.size.y
+	var lo := row
+	var hi := -1
+	var z0 := -1
+	var z1 := -1
+	for z in rect.size.y:
+		for at in [z * row, area + z * row]:
+			if block.slice(at, at + row) == kept.slice(at, at + row):
+				continue
+			var first := 0
+			while block[at + first] == kept[at + first]:
+				first += 1
+			var last := row - 1
+			while block[at + last] == kept[at + last]:
+				last -= 1
+			lo = mini(lo, first)
+			hi = maxi(hi, last)
+			z0 = z if z0 < 0 else z0
+			z1 = z
+	@warning_ignore("integer_division")
+	var x0 := lo / MapDocument.SURFACE_CHANNELS
+	@warning_ignore("integer_division")
+	var x1 := hi / MapDocument.SURFACE_CHANNELS + 1
+	return Rect2i(rect.position.x + x0, rect.position.y + z0, x1 - x0, z1 - z0 + 1)
 
 
 ## Recomputes the layer list (appending to the bound one), the routing table and the broad
