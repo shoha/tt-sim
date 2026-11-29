@@ -4,11 +4,12 @@ extends RefCounted
 ## sitting in the ground, two arms beside today's look (painter_water.gdshader "Painted body probe",
 ## painter_ground_body.gdshaderinc p_wet_arm). Nothing here runs unless a job calls it, so today's
 ## look is the default. step.action:
-##   arm {arm, at, size, tpm, screen}  0 today's look; 1 arm A (shader only: no lap outside a
+##   arm {arm, at, size, tpm, screen, dbg}  0 today's look; 1 arm A (shader only: no lap outside a
 ##                             fall's zone, the bed under thin water, the far-bank band in the
 ##                             bank's own colour read from the screen by the P_BODY_SCR variant,
-##                             `screen` false for round 1's flat colour, the wider wet line on
-##                             the ground); 2 arm B (A's wet line and no lap, and the wash of one
+##                             `screen` false for round 1's flat colour, `dbg` 1-9 one of the far
+##                             band's gates as a grey view, the wider wet line on the ground);
+##                             2 arm B (A's wet line and no lap, and the wash of one
 ##                             tile of `size` m (32) centred on `at` [x, z] read from a canvas
 ##                             painted here on the CPU at `tpm` texels per metre (16); with no
 ##                             `at` the canvas bound last is kept).
@@ -32,8 +33,9 @@ const SHORE_CELL_M := 0.55
 const FLOW_CELL_M := 1.3
 const STILL_CELL_M := 5.0
 
-## Arm A's shader variant (P_BODY_SCR), built on first use.
-static var _scr_shader: Shader = null
+## Arm A's shader variants by their defines (P_BODY_SCR, and DBG_BODY for a debug view), each built
+## on first use.
+static var _scr_shaders: Dictionary = {}
 
 
 static func run(base: Node, step: Dictionary) -> String:
@@ -51,7 +53,7 @@ static func _arm(base: Node, step: Dictionary) -> String:
 		return "not painted"
 	var arm := int(step.get("arm", 0))
 	var wm := (pw as Object).call("water_material") as ShaderMaterial
-	wm.shader = _body_shader(arm, bool(step.get("screen", true)))
+	wm.shader = _body_shader(arm, bool(step.get("screen", true)), int(step.get("dbg", 0)))
 	wm.set_shader_parameter(&"p_body", arm)
 	var lpc: Variant = base.get("_level_play_controller")
 	var surfaces: Variant = lpc.get_environment_manager().get("_surfaces")
@@ -88,15 +90,21 @@ static func _arm(base: Node, step: Dictionary) -> String:
 ## The water shader an arm draws with: arm 1 the variant with P_BODY_SCR defined at the shader's
 ## //ABL_DEFS marker (its far band reads the bank's colour from the screen; `screen` false keeps
 ## round 1's flat p_refl), every other arm the shipped shader, so today's look and cost are exact.
-## The variant is built once and kept, so switching arms does not recompile it.
-static func _body_shader(arm: int, screen: bool) -> Shader:
+## `dbg` above 0 also defines DBG_BODY to it: the far band's gates as grey values on the water
+## (painter_water.gdshader "DBG_BODY"). Each variant is built once and kept, so switching arms does
+## not recompile it.
+static func _body_shader(arm: int, screen: bool, dbg: int = 0) -> Shader:
 	if arm != 1 or not screen:
 		return load(PainterWater.SHADER) as Shader
-	if _scr_shader == null:
-		_scr_shader = Shader.new()
+	var defs := "#define P_BODY_SCR"
+	if dbg > 0:
+		defs += "\n#define DBG_BODY %d" % dbg
+	if not _scr_shaders.has(defs):
+		var sh := Shader.new()
 		var text := FileAccess.get_file_as_string(PainterWater.SHADER)
-		_scr_shader.code = text.replace("//ABL_DEFS", "#define P_BODY_SCR")
-	return _scr_shader
+		sh.code = text.replace("//ABL_DEFS", defs)
+		_scr_shaders[defs] = sh
+	return _scr_shaders[defs]
 
 
 ## The canvas as a PNG at `path`: its colour over a mid grey by its alpha, sRGB-encoded.
