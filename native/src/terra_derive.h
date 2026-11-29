@@ -25,6 +25,7 @@
 #include <godot_cpp/variant/vector2.hpp>
 #include <godot_cpp/variant/vector3.hpp>
 
+#include "terra_painted.h"
 #include "terra_stages.h"
 
 namespace terra {
@@ -55,6 +56,14 @@ class TerraDerive : public RefCounted {
 	terra::Water water;
 	std::vector<terra::PathL> paths;
 	std::vector<terra::Wall> walls;
+	// The Painted stages (terra_painted.h): their plan, the wet dressing (document grid, 4 bytes a
+	// sample, or empty), their document-grid arrays and the skirt's vertex mirror.
+	terra::PaintedPlan pplan;
+	std::vector<uint8_t> wet;
+	std::vector<float> SHB, SHS, SHG, SHT, RF;
+	std::vector<uint8_t> SHD, ZN, ZC;
+	std::vector<float> sk_pos;
+	std::vector<int32_t> sk_nrm;
 	// Pending change per array: the edits' seeds on the inputs, and debug_set_sample's samples.
 	terra::Dirty seeds[terra::A_COUNT];
 	bool seed_rules = false;
@@ -82,7 +91,11 @@ class TerraDerive : public RefCounted {
 	void paint_items(terra::Pass &ps);
 	void rect_body(int stage, const terra::Rect &r, const terra::Pass &ps);
 	int run_rect(const terra::StageDef &s, const terra::Dirty &region, terra::Pass &ps);
+	// The skirt: each dirty tile's boundary samples, diffed per sample of the loop.
+	int run_edge(const terra::Dirty &region, terra::Pass &ps);
+	terra::PaintedIn painted_in() const;
 	uint8_t *array_data(int a);
+	const uint8_t *array_data_c(int a) const { return const_cast<TerraDerive *>(this)->array_data(a); }
 
 protected:
 	static void _bind_methods();
@@ -91,7 +104,8 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 12 chute banks": TerraCore.NATIVE_VERSION must equal it (a stale library fails its tests).
+	/// "terra 13 painted stages": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// tests).
 	String version() const;
 	/// Allocates a w x h sample grid over a map of `extent` metres, centred on the origin (sample
 	/// (0, 0) at -extent / 2), and forgets the document. TerraCore passes 2 (n - 1) + 1 per axis of
@@ -137,7 +151,10 @@ public:
 	int64_t tiles_y() const;
 	/// One tile layer, (64 + 2) squared with a one-sample apron: kind 0 RGF heights (ground,
 	/// water), 1 RGBA8 control, 2 RGBA8 fields (water, path, foot distances, slope), 3 RGF look
-	/// (band-limited height, convexity).
+	/// (band-limited height, convexity), 4 R32F ground (H2 alone, the displaced grid's heights).
+	/// Kind 5 is on the document grid: the tile's rule fields (RGF curvature, steep) over document
+	/// samples [32 tx - 1, 32 tx + 33) per axis, (32 + 2) squared, clamped at the map (zero before a
+	/// Painted plan).
 	PackedByteArray tile_bytes(int64_t tile, int64_t kind) const;
 	bool tile_has_water(int64_t tile) const;
 	double height_at(double x, double z) const;
@@ -192,6 +209,29 @@ public:
 	/// rect for the whole map) in SurfaceStroke.read_block's form: the rect's index rows (4 bytes a
 	/// sample), then its weight rows. Over the whole map that is MapDocument.surface_weights.
 	PackedByteArray doc_surfaces(const Rect2i &rect) const;
+
+	/// The Painted stages (terra_painted.h; card terraform-p3-painted-native): sets their whole-map
+	/// inputs (TerraCore.painted_plan: "step", "extent", "rule_r", "start_cos", "end_cos", "zone",
+	/// "base", "channel", "target", "char", "skirt_fall", "skirt_rings") and turns them on; the
+	/// next derive() runs them over the whole map. A rule radius over RULE_R_MAX or a plan of
+	/// another grid than this derive's document grid is refused (false, nothing changed).
+	bool set_painted_plan(const Dictionary &plan);
+	/// The wet dressing the zone map reads (MapDocument.water_dressing: 4 bytes a document sample,
+	/// or empty for none); the next derive() re-runs the zone texels the change reaches.
+	void set_wet(const PackedByteArray &bytes);
+	/// A document-grid array ("SHD" shade texels, "RF" rule fields, "ZN" zone, "ZC" char, or an
+	/// intermediate) over document rect `rect` (clipped; an empty rect for the whole map), row-major:
+	/// the texture's bytes for that rect. Empty for another name or before a plan.
+	PackedByteArray painted_bytes(const String &name, const Rect2i &rect) const;
+	/// The rule fields over document rect `rect` (an empty rect for the whole map) in
+	/// TerrainRules.sample_fields' form: {"rect" (the clipped rect), "curvature", "steep"}.
+	Dictionary painted_fields(const Rect2i &rect) const;
+	/// The skirt's vertex mirror in TerrainMeshBuilder.skirt_vertex_mirror's form: {"count",
+	/// "positions", "normals"}.
+	Dictionary painted_skirt() const;
+	/// A tile's height range over every `stride`-th sample of [64 tx, 64 tx + 65) per axis (the
+	/// samples tile_collision reads), without building its heights: Vector2(min, max).
+	Vector2 tile_range(int64_t tile, int64_t stride) const;
 
 	/// C++ only: every derived array and record, for stages built on this derive.
 	terra::DerivedView derived() const;

@@ -84,9 +84,16 @@ static func make_record(terra: TerraDoc, doc: MapDocument, derive: RefCounted) -
 	}
 
 
-## Every digest of `derive` (DIGESTS): {name: int}.
+## Every digest of `derive` the record holds (DIGESTS): {name: int}. The Painted stages' digests
+## (TerraDerive.digests() since card terraform-p3-painted-native) are left out: they are display
+## inputs made from the game's own constants, not what peers must agree on, and the golden fixture
+## pins them instead.
 static func digests_of(derive: RefCounted) -> Dictionary:
-	var out: Dictionary = (derive.call("digests") as Dictionary).duplicate()
+	var all: Dictionary = derive.call("digests")
+	var out := {}
+	for name: String in DIGESTS:
+		if all.has(name):
+			out[name] = all[name]
 	out["water"] = water_digest(derive.call("water_records"))
 	return out
 

@@ -22,7 +22,7 @@ const CLASS_NAME := "TerraDerive"
 ## The project setting that turns the core on for loaded maps (default false).
 const SWITCH_SETTING := "tt_sim/terrain/core"
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 12 chute banks"
+const NATIVE_VERSION := "terra 13 painted stages"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -100,6 +100,57 @@ static func make_derive_grid(size: Vector2i, extent: Vector2) -> RefCounted:
 	n.call("setup", size.x, size.y, extent)
 	n.call("set_rules", load_rules())
 	return n
+
+
+## The whole-map inputs of the derive's Painted stages for `doc` (card terraform-p3-painted-native;
+## docs/systems/terraform.md "The stage chain"), as TerraDerive.set_painted_plan reads them: the
+## document grid's step and extent, the rule fields' constants (TerrainRules), the zone map's plan
+## (PainterZoneMaps.plan; the zone stage runs only for a map without biomes) and the skirt's fall
+## and ring distances (TerrainMeshBuilder.skirt_vertex's, with AuthoredTerrain's width and fade).
+## Every value is the one the game's own pass computes, so the stages' bytes are the game's.
+static func painted_plan(doc: MapDocument) -> Dictionary:
+	var step := doc.sample_step()
+	var zone := PainterZoneMaps.plan(doc)
+	var base: Vector4 = zone["base"]
+	# Loaded by path, as TerrainMeshBuilder does: naming AuthoredTerrain would put the terrain node
+	# on this class's graph.
+	var terrain: Variant = load("res://scenes/terrain/authored_terrain.gd")
+	var width: float = terrain.skirt_width_m()
+	var fade: float = terrain.SKIRT_FADE_M
+	var rings := PackedFloat64Array()
+	for ring in TerrainMeshBuilder.SKIRT_RINGS + 1:
+		rings.append(
+			(
+				width
+				* pow(
+					float(ring) / TerrainMeshBuilder.SKIRT_RINGS,
+					TerrainMeshBuilder.SKIRT_RING_SPACING_POWER
+				)
+			)
+		)
+	return {
+		"step": step,
+		"extent": doc.extent_m(),
+		"rule_r": TerrainRules.radius_samples(minf(step.x, step.y)),
+		"start_cos": TerrainRules.cliff_start_cos(),
+		"end_cos": TerrainRules.cliff_end_cos(),
+		"zone": not zone["has_biomes"],
+		"base": PackedFloat32Array([base.x, base.y, base.z, base.w]),
+		"channel": zone["surface_channel"],
+		"target": zone["surface_target"],
+		"char": zone["surface_char"],
+		"skirt_fall": fade if fade > 0.0 else width,
+		"skirt_rings": rings,
+	}
+
+
+## Turns on the Painted stages of `derive` for `doc`: its plan and its wet dressing. The next derive
+## runs them over the whole map; false when the derive refuses the plan.
+static func set_painted(derive: RefCounted, doc: MapDocument) -> bool:
+	if not derive.call("set_painted_plan", painted_plan(doc)):
+		return false
+	derive.call("set_wet", doc.water_dressing)
+	return true
 
 
 ## The ground table from ground_rules.json, packed as TerraDerive.set_rules reads it: per row

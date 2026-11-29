@@ -190,6 +190,38 @@ each read is an input or an earlier stage's write, and each array has one writer
 | 5c | look | rect | H2 | HB, CV | `LOOK_WIDE` 14 |
 | 5d | paint | rect | paint prims | PI, PW | 0 |
 | 6 | rules | rect | H2 WL SL DW DP DF PW PM PI CV, ground table | CT | 0 |
+| 7a | shade_blur | rect (doc) | H2, painted plan | SHB | 4 (`SHADE_BLUR_R` 2 doc samples) |
+| 7b | shade_smooth | rect (doc) | SHB, plan | SHS | 4 |
+| 7c | shade_gradient | rect (doc) | SHS, plan | SHG | 2 (`SHADE_DIFF_R` 1) |
+| 7d | shade_steep | rect (doc) | H2, plan | SHT | 2 |
+| 7e | shade_pack | rect (doc) | SHG, SHT, plan | SHD | 2 |
+| 7f | rule_fields | rect (doc), snapped to tiles | H2, plan | RF | 26 (`RULE_R_MAX` 12 + 1 doc samples) |
+| 7g | zone | rect (doc) | PI, PW, wet dressing, plan | ZN, ZC | 2 (`ZONE_BLUR_R` 1) |
+| 7h | skirt | edge | H2, plan | SK (record) | 0 |
+
+The Painted stages (card terraform-p3-painted-native, 2026-11-29; `terra_painted.{h,cpp}`) make the
+inputs the Painted ground reads, which the game still makes in GDScript from the bridged document;
+phase 3's later cards switch the consumers. They run on the DOCUMENT grid (kind `doc`: one value a
+document sample, derive sample (2a, 2b)), read H2, PI and PW there at stride 2, and keep their change
+in derive samples, so the loop and the halos are the same; each row's halo is twice its reach in
+document samples. Each body is a line-for-line port of the game's pass, bytes equal
+(`test_terra_painted_native.gd`): `GroundShadeField` (SHD its texels, the rest its intermediates),
+`TerrainRules.sample_fields` (RF, curvature and steep), `PainterZoneMaps.zone_region` and
+`char_region` for a map without biomes (ZN RGBA8, ZC R8) and `TerrainMeshBuilder.write_skirt_region`
+(SK, the skirt's vertex mirror per boundary sample and ring). The rule fields' sliding sums start at
+their rect's corner and are not exact, so their bits depend on the rect: the stage computes each
+tile's document block as one `sample_fields` rect (the row is `snap`ped: its region grows to whole
+tiles), which equals the GDScript over those blocks bit for bit and the game's whole-grid
+`grid_fields` to 1e-10 (about a fifth of the floats differ in their last bits; the game's own
+`settle_heights` over a dirty rect differs from its build the same way). Their whole-map inputs are
+the painted plan (`TerraCore.painted_plan(doc)`: the document step and extent, the rule constants,
+the zone plan, the skirt's fall and ring distances, each the value the game's own pass computes,
+`pow` and `cos` included) and the wet dressing (`set_wet`); they wait until a plan is set
+(`TerraCore.set_painted`), so a derive without one costs nothing. Cost (200 ft corpus, headless):
+1.46 ms for all eight over the whole map; a 41-dab held raise over the rivers 0.18 ms a derive (shade
+about 5 us a tile a pass, rule fields 7 us a tile). The ground's chunk streams or H2 tile textures
+would be stages here too: phase 3 card 0 chose the displaced grid, whose tile exports are
+`tile_bytes` kinds 4 (R32F H2) and 5 (the tile's rule fields) and `tile_range`, not stages.
 
 `derive()` returns `usec` and `work` (tiles run) per stage name, `work.water_solved` (bodies
 solved), and the changed tiles per layer. Card 2 kept every body as it was; the regions follow the
@@ -227,7 +259,11 @@ C++ stages built on a derive read `derived()`, a view of every array. For tests 
 doc: `stages()` (the table: name, shape, reads, writes, halo, reach_m), `arrays()` (name, kind,
 bytes a sample), `array_bytes(name)` (a per-sample array's whole-map bytes) and
 `debug_set_sample(name, i, j, value, dirty_all)` (sets one sample outside the chain and marks it,
-or the whole array, changed for the next `derive()`). The registry: `kinds()` (per kind id, name,
+or the whole array, changed for the next `derive()`). The Painted stages: `set_painted_plan(plan)`,
+`set_wet(bytes)`, `painted_bytes(name, doc_rect)` (a document-grid array's bytes over a rect, the
+texture's), `painted_fields(doc_rect)` (`sample_fields`' form), `painted_skirt()`
+(`skirt_vertex_mirror`'s form) and `derive()`'s `"painted"` (each output's changed document rect);
+the displaced grid's `tile_bytes` kinds 4 and 5 and `tile_range(tile, stride)`. The registry: `kinds()` (per kind id, name,
 stage, shape, header, stride, ascending id), `kind_bounds(kind, floats)` (a primitive's world box),
 `kind_conflicts()` and `debug_kinds_in_order(order)`.
 
@@ -563,7 +599,9 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 12 chute banks` (card chute-bank): a chute's
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 13 painted stages` (card
+terraform-p3-painted-native: the Painted stages, "The stage chain"; they add digests and move none). Before it,
+`terra 12 chute banks` (card chute-bank): a chute's
 banks hold its water. The ramp stands up to its drop over the lower reach's level, and the carve's smooth minimum,
 gated on that level, ran at full strength at the ramp's waterline and cut the bank edge up to `BANK_SOFT` / 4 (0.11 m)
 under the chute's surface; beside the top of the corpus ramp the ground also stood up to 0.10 m under it past the
@@ -628,7 +666,8 @@ treats as a failure.
 | `test_terra_editor.gd` | a scripted add / append / remove / splice gesture is one entry whose undo and redo return `TerraDoc.digest()` and every derived digest (and the bridged heights) to their before and after values; a redo pressed before the undo lands queues and lands after it; the inverse builder and the splice restore the encoded section exactly, and a refused splice changes nothing; switch off on a map with a section: every ground tool refuses naming the switch and the fingerprint is unchanged; without a section today's routes; switch on, each route refuses until its card |
 | `test_terra_live_edits.gd` | host and peer through bytes: after the gesture, a second gesture, both undos and a redo, equal documents, digests and `MapFingerprint`, and the peer's own check agrees; a `terra_check` op agrees, and a wrong digest is reported naming H2; malformed `terra` ops (unknown op, NaN, a short or unknown kind, a reserved flag, bad ids, next_id, digests, arity, direction) and a map without a section are refused |
 | `test_terra_noblock.gd` | two walls placed in one frame, and a wall, its undo and a second wall with the first pad deriving: no call waits (`TerraEditor.waits` 0, the derive still in flight on return, each call under 50 ms), each landing lands in order on the digests a serial run lands on, the final digests and heights equal a fresh build, and a peer following the entries through bytes matches every check, the digests and `MapFingerprint` |
-| `test_terra_stage_table.gd` | the table's order (each read an input or an earlier write, one writer per array); halo honesty: one H2 sample (then one FM sample) of a built map set outside the chain, every downstream stage re-run over the whole map, and each array changes only within the reach the table declares from it (the halos summed along the way), with the incremental derive giving the same bytes. A halo one sample short fails it (checked 2026-11-22 with the look row at 13) |
+| `test_terra_stage_table.gd` | the table's order (each read an input or an earlier write, one writer per array); halo honesty: one H2 sample (then one FM sample) of a built map set outside the chain, every downstream stage re-run over the whole map, and each array changes only within the reach the table declares from it (the halos summed along the way, a tile more past a snapped row; the Painted document-grid arrays too), with the incremental derive giving the same bytes. A halo one sample short fails it (checked 2026-11-22 with the look row at 13) |
+| `test_terra_painted_native.gd` | the Painted stages on the bridged corpus document after a build and after a 41-dab held raise over the rivers and a moved wet dressing: the shade texels equal `GroundShadeField.bake`, the rule fields `sample_fields_gdscript` over each tile's document block (and `grid_fields` to 1e-10), the zone and char maps `PainterZoneMaps`, the skirt `skirt_vertex_mirror`, bit for bit; the incremental derive equals a fresh one for every digest; `tile_bytes` kinds 4 and 5 and `tile_range` copy H2, RF and `tile_collision`'s range; no plan, no work |
 
 `tests/unit/terra_corpus.gd` (`TerraCorpus`) is the spike's test scene placed on a map document's
 frame; `tests/unit/terra_rig.gd` (`TerraRig`) loads it through `MapSourceLoader` with an editor over it.

@@ -149,7 +149,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 12 chute banks";
+	return "terra 13 painted stages";
 }
 
 Dictionary TerraDerive::grid() const {
@@ -189,6 +189,16 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 	water = Water();
 	paths.clear();
 	walls.clear();
+	// The Painted stages wait for a plan on the new grid.
+	pplan = PaintedPlan();
+	wet.clear();
+	for (std::vector<float> *a : { &SHB, &SHS, &SHG, &SHT, &RF, &sk_pos }) {
+		a->clear();
+	}
+	for (std::vector<uint8_t> *a : { &SHD, &ZN, &ZC }) {
+		a->clear();
+	}
+	sk_nrm.clear();
 	for (Dirty &d : seeds) {
 		d.init(g);
 	}
@@ -658,6 +668,22 @@ uint8_t *TerraDerive::array_data(int a) {
 			return PW.data();
 		case A_CT:
 			return CT.data();
+		case A_SHB:
+			return reinterpret_cast<uint8_t *>(SHB.data());
+		case A_SHS:
+			return reinterpret_cast<uint8_t *>(SHS.data());
+		case A_SHG:
+			return reinterpret_cast<uint8_t *>(SHG.data());
+		case A_SHT:
+			return reinterpret_cast<uint8_t *>(SHT.data());
+		case A_SHD:
+			return SHD.data();
+		case A_RF:
+			return reinterpret_cast<uint8_t *>(RF.data());
+		case A_ZN:
+			return ZN.data();
+		case A_ZC:
+			return ZC.data();
 		default:
 			return nullptr;
 	}
@@ -704,33 +730,145 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 			rules_rect(rules, g, r, in, CT.data());
 			break;
 		}
-		default:
+		default: {
+			// The Painted stages, over the document samples of the derive rect.
+			const Rect d = doc_rect(r).clip(pplan.w, pplan.h);
+			const PaintedIn pin = painted_in();
+			switch (stage) {
+				case S_SHADE_BLUR:
+					shade_blur_raw(pplan, pin, d, SHB.data());
+					break;
+				case S_SHADE_SMOOTH:
+					shade_blur(pplan, SHB.data(), d, SHS.data());
+					break;
+				case S_SHADE_GRADIENT:
+					shade_gradient(pplan, SHS.data(), d, SHG.data());
+					break;
+				case S_SHADE_STEEP:
+					shade_steep(pplan, pin, d, SHT.data());
+					break;
+				case S_SHADE_PACK:
+					shade_pack(pplan, SHG.data(), SHT.data(), d, SHD.data());
+					break;
+				case S_RULE_FIELDS:
+					rule_fields_block(pplan, pin, d, RF.data());
+					break;
+				case S_ZONE:
+					if (pplan.zone) {
+						zone_rect(pplan, pin, d, ZN.data(), ZC.data());
+					}
+					break;
+				default:
+					break;
+			}
 			break;
+		}
 	}
+}
+
+PaintedIn TerraDerive::painted_in() const {
+	PaintedIn in;
+	in.H2 = H2.data();
+	in.PI = PI.data();
+	in.PW = PW.data();
+	in.pitch = g.w;
+	in.wet = &wet;
+	return in;
 }
 
 int TerraDerive::run_rect(const StageDef &s, const Dirty &region, Pass &ps) {
 	std::vector<int> outs;
 	for (int a = 0; a < A_COUNT; a++) {
-		if ((s.writes & bit(a)) && ARRAYS[a].kind == K_SAMPLES) {
+		if ((s.writes & bit(a)) && (ARRAYS[a].kind == K_SAMPLES || ARRAYS[a].kind == K_DOC)) {
 			outs.push_back(a);
 			ps.changed[a].init(g);
 		}
 	}
+	// A document-grid array is snapshot and diffed over the document samples of the rect, on the
+	// document grid; its change goes back in derive samples.
+	Grid dg;
+	dg.w = pplan.w;
+	dg.h = pplan.h;
 	std::vector<int> tiles = region.tiles();
 	pool->run(int(tiles.size()), [&](int k) {
 		int t = tiles[k];
 		const Rect &r = region.t[t];
+		const Rect d = doc_rect(r).clip(pplan.w, pplan.h);
 		std::vector<std::vector<uint8_t>> old(outs.size());
 		for (size_t q = 0; q < outs.size(); q++) {
-			snap_bytes(array_data(outs[q]), ARRAYS[outs[q]].bytes, g, r, old[q]);
+			const bool doc = ARRAYS[outs[q]].kind == K_DOC;
+			if (!doc || !d.empty()) {
+				snap_bytes(array_data(outs[q]), ARRAYS[outs[q]].bytes, doc ? dg : g, doc ? d : r, old[q]);
+			}
 		}
 		rect_body(s.id, r, ps);
 		for (size_t q = 0; q < outs.size(); q++) {
-			ps.changed[outs[q]].t[t] = diff_bytes(array_data(outs[q]), ARRAYS[outs[q]].bytes, g, r, old[q]);
+			const int a = outs[q];
+			if (ARRAYS[a].kind != K_DOC) {
+				ps.changed[a].t[t] = diff_bytes(array_data(a), ARRAYS[a].bytes, g, r, old[q]);
+			} else if (!d.empty()) {
+				ps.changed[a].t[t] = derive_rect(diff_bytes(array_data(a), ARRAYS[a].bytes, dg, d, old[q]));
+			}
 		}
 	});
 	return int(tiles.size());
+}
+
+int TerraDerive::run_edge(const Dirty &region, Pass &ps) {
+	ps.changed[A_SK].init(g);
+	const int count = skirt_count(pplan);
+	const PaintedIn pin = painted_in();
+	std::vector<int> tiles = region.tiles();
+	int ran = 0;
+	for (int t : tiles) {
+		const Rect d = doc_rect(region.t[t]).clip(pplan.w, pplan.h);
+		ran += (d.x0 == 0 || d.y0 == 0 || d.x1 == pplan.w || d.y1 == pplan.h) ? 1 : 0;
+	}
+	pool->run(int(tiles.size()), [&](int k) {
+		const int t = tiles[k];
+		const Rect d = doc_rect(region.t[t]).clip(pplan.w, pplan.h);
+		float pos[(SKIRT_RINGS + 1) * 3];
+		int32_t nrm[(SKIRT_RINGS + 1) * 2];
+		Rect c{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
+		auto visit = [&](int a, int b) {
+			const int i = skirt_index(pplan, a, b);
+			if (i < 0) {
+				return;
+			}
+			skirt_sample(pplan, pin, a, b, pos, 3, nrm, 2);
+			bool moved = false;
+			for (int ring = 0; ring <= SKIRT_RINGS; ring++) {
+				float *op = &sk_pos[(int64_t(ring) * count + i) * 3];
+				int32_t *on = &sk_nrm[(int64_t(ring) * count + i) * 2];
+				if (std::memcmp(op, pos + ring * 3, 12) != 0 || std::memcmp(on, nrm + ring * 2, 8) != 0) {
+					std::memcpy(op, pos + ring * 3, 12);
+					std::memcpy(on, nrm + ring * 2, 8);
+					moved = true;
+				}
+			}
+			if (moved) {
+				// The sentinel is empty, so the first unite takes the sample's rect.
+				c = c.unite(Rect{ 2 * a, 2 * b, 2 * a + 1, 2 * b + 1 });
+			}
+		};
+		// Only the boundary rows and columns of the rect: the rest is not on the loop.
+		for (int b = d.y0; b < d.y1; b++) {
+			if (b == 0 || b == pplan.h - 1) {
+				for (int a = d.x0; a < d.x1; a++) {
+					visit(a, b);
+				}
+			} else {
+				if (d.x0 == 0) {
+					visit(0, b);
+				}
+				if (d.x1 == pplan.w) {
+					visit(pplan.w - 1, b);
+				}
+			}
+		}
+		ps.changed[A_SK].t[t] = c.x0 > c.x1 ? Rect{} : c;
+	});
+	return ran;
 }
 
 Dictionary TerraDerive::derive() {
@@ -769,6 +907,17 @@ Dictionary TerraDerive::derive() {
 	Dictionary usec, work;
 	for (const StageDef &s : STAGES) {
 		Clock::time_point t0 = Clock::now();
+		if (s.id >= S_PAINTED_FIRST && !pplan.on) {
+			// No plan yet: the Painted stages wait (set_painted_plan re-runs them whole).
+			work[s.name] = 0;
+			usec[s.name] = 0;
+			continue;
+		}
+		if (s.shape == SHAPE_EDGE) {
+			work[s.name] = run_edge(ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g), ps);
+			usec[s.name] = us_since(t0);
+			continue;
+		}
 		if (s.shape != SHAPE_RECT) {
 			ps.hit = stage_read_change(s, ps.changed, g);
 		}
@@ -869,6 +1018,17 @@ Dictionary TerraDerive::derive() {
 			}
 		}
 		out["paint_rect"] = pu.empty() ? Rect2i() : Rect2i(pu.x0, pu.y0, pu.x1 - pu.x0, pu.y1 - pu.y0);
+		// The Painted outputs' changed rects, in DOCUMENT samples (what their consumers update).
+		Dictionary painted;
+		for (int a : { int(A_SHD), int(A_RF), int(A_ZN), int(A_ZC), int(A_SK) }) {
+			Rect u;
+			for (const Rect &c : ps.changed[a].t) {
+				u = u.unite(c);
+			}
+			const Rect d = doc_rect(u);
+			painted[ARRAYS[a].name] = d.empty() ? Rect2i() : Rect2i(d.x0, d.y0, d.x1 - d.x0, d.y1 - d.y0);
+		}
+		out["painted"] = painted;
 	}
 	usec["total"] = us_since(t_all);
 	out["usec"] = usec;
@@ -896,6 +1056,25 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 	if (tile < 0 || tile >= g.ntiles()) {
 		return out;
 	}
+	if (kind == 5) {
+		// The tile's rule fields on the document grid, (32 + 2) squared with a one-sample apron.
+		constexpr int D = TILE / 2 + 2;
+		out.resize(D * D * 8);
+		std::memset(out.ptrw(), 0, size_t(out.size()));
+		if (RF.empty()) {
+			return out;
+		}
+		uint8_t *w = out.ptrw();
+		int ox = int(tile % g.tx) * (TILE / 2) - 1, oy = int(tile / g.tx) * (TILE / 2) - 1;
+		for (int ly = 0; ly < D; ly++) {
+			int y = std::clamp(oy + ly, 0, pplan.h - 1);
+			for (int lx = 0; lx < D; lx++) {
+				int x = std::clamp(ox + lx, 0, pplan.w - 1);
+				std::memcpy(w + (ly * D + lx) * 8, &RF[(int64_t(y) * pplan.w + x) * 2], 8);
+			}
+		}
+		return out;
+	}
 	int bpp = kind == 0 || kind == 3 ? 8 : 4;
 	out.resize(L * L * bpp);
 	uint8_t *w = out.ptrw();
@@ -911,6 +1090,8 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 				std::memcpy(p + 4, &WL[o], 4);
 			} else if (kind == 1) {
 				std::memcpy(p, &CT[o * 4], 4);
+			} else if (kind == 4) {
+				std::memcpy(p, &H2[o], 4);
 			} else if (kind == 3) {
 				std::memcpy(p, &HB[o], 4);
 				std::memcpy(p + 4, &CV[o], 4);
@@ -1008,7 +1189,7 @@ Array TerraDerive::walls_out() const {
 	return out;
 }
 
-static PackedStringArray array_names(uint32_t mask) {
+static PackedStringArray array_names(uint64_t mask) {
 	PackedStringArray out;
 	for (int a = 0; a < A_COUNT; a++) {
 		if (mask & bit(a)) {
@@ -1028,7 +1209,7 @@ static int array_id(const String &name) {
 }
 
 Array TerraDerive::stages() const {
-	static const char *SHAPES[] = { "rect", "graph", "line_rect" };
+	static const char *SHAPES[] = { "rect", "graph", "line_rect", "edge" };
 	Array out;
 	for (const StageDef &s : STAGES) {
 		Dictionary d;
@@ -1038,13 +1219,14 @@ Array TerraDerive::stages() const {
 		d["writes"] = array_names(s.writes);
 		d["halo"] = s.halo;
 		d["reach_m"] = s.reach_m;
+		d["snap"] = s.snap;
 		out.push_back(d);
 	}
 	return out;
 }
 
 Array TerraDerive::arrays() const {
-	static const char *KINDS[] = { "input", "samples", "record" };
+	static const char *KINDS[] = { "input", "samples", "record", "doc" };
 	Array out;
 	for (const ArrayDef &a : ARRAYS) {
 		Dictionary d;
@@ -1110,6 +1292,9 @@ Array TerraDerive::debug_kinds_in_order(const PackedInt32Array &order) const {
 PackedByteArray TerraDerive::array_bytes(const String &name) {
 	PackedByteArray out;
 	int a = array_id(name);
+	if (a >= 0 && ARRAYS[a].kind == K_DOC) {
+		return painted_bytes(name, Rect2i());
+	}
 	if (a < 0 || ARRAYS[a].kind != K_SAMPLES || g.w <= 0) {
 		return out;
 	}
@@ -1169,6 +1354,17 @@ Dictionary TerraDerive::digests() const {
 	add("WM", WM);
 	add("PI", PI);
 	add("CT", CT);
+	// The Painted stages' arrays (empty, so the empty hash, before a plan).
+	add("SHB", SHB);
+	add("SHS", SHS);
+	add("SHG", SHG);
+	add("SHT", SHT);
+	add("SHD", SHD);
+	add("RF", RF);
+	add("ZN", ZN);
+	add("ZC", ZC);
+	add("SKP", sk_pos);
+	add("SKN", sk_nrm);
 	std::vector<uint64_t> h(jobs.size());
 	auto hash = [&](int k) { h[k] = fnv(jobs[k].data, jobs[k].bytes); };
 	// An async derive owns the pool (and is writing the arrays): hash on the caller alone then.
@@ -1199,9 +1395,13 @@ int64_t TerraDerive::memory_bytes() const {
 	for (const std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
 		n += int64_t(a->capacity()) * 4;
 	}
-	for (const std::vector<uint8_t> *a : { &PM, &FM, &WM, &PI, &PW, &CT }) {
+	for (const std::vector<uint8_t> *a : { &PM, &FM, &WM, &PI, &PW, &CT, &SHD, &ZN, &ZC, &wet }) {
 		n += int64_t(a->capacity());
 	}
+	for (const std::vector<float> *a : { &SHB, &SHS, &SHG, &SHT, &RF, &sk_pos }) {
+		n += int64_t(a->capacity()) * 4;
+	}
+	n += int64_t(sk_nrm.capacity()) * 4;
 	for (const Prim &p : prims) {
 		n += int64_t(p.d.capacity()) * 4 + int64_t(sizeof(Prim));
 	}
@@ -1289,6 +1489,12 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_heights"), &TerraDerive::doc_heights);
 	ClassDB::bind_method(D_METHOD("doc_heights_diff", "heights", "doc_w", "rect"), &TerraDerive::doc_heights_diff);
 	ClassDB::bind_method(D_METHOD("doc_surfaces", "rect"), &TerraDerive::doc_surfaces);
+	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
+	ClassDB::bind_method(D_METHOD("set_wet", "bytes"), &TerraDerive::set_wet);
+	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);
+	ClassDB::bind_method(D_METHOD("painted_fields", "rect"), &TerraDerive::painted_fields);
+	ClassDB::bind_method(D_METHOD("painted_skirt"), &TerraDerive::painted_skirt);
+	ClassDB::bind_method(D_METHOD("tile_range", "tile", "stride"), &TerraDerive::tile_range);
 	ClassDB::bind_method(
 			D_METHOD("debug_set_sample", "name", "i", "j", "value", "dirty_all"), &TerraDerive::debug_set_sample);
 }
