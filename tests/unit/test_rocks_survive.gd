@@ -11,11 +11,19 @@ extends GutTest
 const BIOME := "alpine_meadow_summer_s1"
 ## The painted band the strokes run through (map XZ metres).
 const PAINTED := Rect2(-11.0, -8.0, 22.0, 16.0)
+## The small-pool test's bound: the keeping lands in well under a second on one slot; a wait
+## for low-priority work never does.
+const SMALL_POOL_BOUND_MS := 20000
+## How long the seat tasks get to take the low-priority slots, and how long one holds at most.
+const SEATED_MS := 150
+const SEAT_MS := 60000
 
 var _map: Node3D = null
 var _history: AuthoringHistory = null
 var _doc: MapDocument = null
 var _rocks: Dictionary = {}
+## The held low-priority slots of the small-pool test, or {}.
+var _seats: Dictionary = {}
 
 
 func before_each() -> void:
@@ -37,6 +45,10 @@ func before_each() -> void:
 	_doc.biome_slots = slots
 	_doc.biome_density = density
 	_rocks = RockKeep.rock_assets(_doc.biome_ids, PaletteLibrary.DEFAULT_ROOT)
+
+
+func after_each() -> void:
+	_let_go()
 
 
 func _editor() -> AuthoringEditor:
@@ -325,6 +337,103 @@ func test_the_keeping_lands_over_frames_and_holds_the_regeneration_until_then() 
 	assert_false(editor.has_height_work(), "landed in %d frames" % frames)
 	assert_gt(_count(editor.props.rows_by_asset()), 0, "rocks kept")
 	await _settle(editor)
+
+
+## The keeping on the smallest pool (card noblock6-fix). A pool gives low-priority tasks only a
+## share of its threads (one on a 4-thread pool, CI's runners; seven on 24 threads), and
+## noblock6's keeping waited for its low-priority group inside a low-priority task: on one slot
+## the items queued behind the task that waited for them, and CI's live tests hung for 900 s.
+## RockKeep.start_removed's items wait for nothing, so the keeping lands with one free slot.
+## Every low-priority slot but one is held here, so a wait like that fails on any core count, on
+## the bound rather than by hanging (the seats let go before any assert).
+func test_the_keeping_lands_with_one_free_low_priority_slot() -> void:
+	var editor := _editor()
+	_seats = _hold_all_low_priority_slots_but_one()
+	_tier(editor)
+	assert_true(editor.rock_keeper.is_running(), "worked out on the pool")
+	var begin := Time.get_ticks_msec()
+	var frames := 0
+	while editor.has_height_work() and Time.get_ticks_msec() - begin < SMALL_POOL_BOUND_MS:
+		await wait_process_frames(1)
+		editor.step_height_work()
+		frames += 1
+	var landed := not editor.has_height_work()
+	var took := Time.get_ticks_msec() - begin
+	var held: int = _seats.state.keep
+	_let_go()
+	gut.p("one free low-priority slot (%d held): landed in %d frames, %d ms" % [held, frames, took])
+	assert_true(landed, "landed within %d ms with one free low-priority slot" % SMALL_POOL_BOUND_MS)
+	assert_gt(_count(editor.props.rows_by_asset()), 0, "rocks kept")
+	await _settle(editor)
+
+
+## The group form (RockKeep.start_removed, the keeper's) answers what the serial removed_keys
+## does, key for key.
+func test_the_group_keeping_answers_as_the_serial_one() -> void:
+	var editor := _editor()
+	var start_heights := _doc.heights.duplicate()
+	_tier(editor)
+	await _settle(editor)
+	var was := RockKeep.snapshot(_doc, start_heights)
+	var now := RockKeep.snapshot(_doc, _doc.heights)
+	var species := {BIOME: PaletteLibrary.species(BIOME)}
+	var cells := ScatterGenerator.cells_in_bounds(Rect2(-8.0, -3.0, 16.0, 4.0))
+	var built := PackedStringArray(PaletteLibrary.surfaces_with_role("built"))
+	var cliff := PackedStringArray(PaletteLibrary.surfaces_with_role("cliff"))
+	var serial := RockKeep.removed_keys(was, now, species, cells, built, cliff)
+	var work := RockKeep.start_removed(was, now, species, cells, built, cliff)
+	assert_gte(int(work.group), 0, "a group went out")
+	if int(work.group) >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(work.group)
+	assert_gt(serial.size(), 0, "the tier removes some rocks")
+	assert_true(work.result.get("removed", {}) == serial, "the same keys as the serial loop")
+
+
+## Holds every low-priority pool slot but one: more seat tasks than the pool has threads start as
+## slots allow, and once the first ones sit (SEATED_MS) all but one of them stay seated and the
+## rest return as they start. {"ids", "state"} for _let_go; each seat also lets go by itself
+## after SEAT_MS, so nothing can hold the pool past the test.
+func _hold_all_low_priority_slots_but_one() -> Dictionary:
+	var state := {"lock": Mutex.new(), "started": 0, "keep": -1, "release": false}
+	var ids := PackedInt64Array()
+	for i in OS.get_processor_count() + 1:
+		ids.append(WorkerThreadPool.add_task(_seat.bind(state), false, "test low-priority seat"))
+	OS.delay_msec(SEATED_MS)
+	var lock: Mutex = state.lock
+	lock.lock()
+	state.keep = int(state.started) - 1
+	lock.unlock()
+	return {"ids": ids, "state": state}
+
+
+## Releases the seats of _hold_all_low_priority_slots_but_one and waits for them (they return
+## within a few milliseconds).
+func _let_go() -> void:
+	if _seats.is_empty():
+		return
+	var lock: Mutex = _seats.state.lock
+	lock.lock()
+	_seats.state.release = true
+	lock.unlock()
+	for id in _seats.ids:
+		WorkerThreadPool.wait_for_task_completion(id)
+	_seats = {}
+
+
+static func _seat(state: Dictionary) -> void:
+	var lock: Mutex = state.lock
+	lock.lock()
+	state.started += 1
+	var ticket: int = state.started
+	lock.unlock()
+	var deadline := Time.get_ticks_msec() + SEAT_MS
+	while Time.get_ticks_msec() < deadline:
+		lock.lock()
+		var go: bool = state.release or (state.keep >= 0 and ticket > state.keep)
+		lock.unlock()
+		if go:
+			return
+		OS.delay_msec(2)
 
 
 func test_non_rock_species_still_follow_the_rules() -> void:

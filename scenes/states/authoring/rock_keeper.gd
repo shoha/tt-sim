@@ -12,12 +12,14 @@ var document: MapDocument = null
 var scatter: AuthoredScatter = null
 var props: AuthoredScatter = null
 var palette_root: String = PaletteLibrary.DEFAULT_ROOT
-## The last applied job, for measurement: main-thread and worker microseconds, rocks kept.
+## The last applied job, for measurement: main-thread microseconds, workers' (from the start to
+## the answer), rocks kept.
 var last_usec: int = 0
 var last_worker_usec: int = 0
 var last_kept: int = 0
 
-## The running job: {"id", "result", "cells", "changed", "record"}, or {}.
+## The running job: {"group" (RockKeep.start_removed's, -1: none), "result", "cells", "changed",
+## "record", "keep"}, or {}.
 var _job: Dictionary = {}
 
 
@@ -63,15 +65,12 @@ func start(
 	var now := RockKeep.snapshot(document, document.heights)
 	var built := PackedStringArray(PaletteLibrary.surfaces_with_role("built", palette_root))
 	var cliff := PackedStringArray(PaletteLibrary.surfaces_with_role("cliff", palette_root))
-	var result := {}
-	var task := func() -> void:
-		var started := Time.get_ticks_usec()
-		var removed := RockKeep.removed_keys(was, now, species_by_biome, cells, built, cliff)
-		result.merge({"removed": removed, "usec": Time.get_ticks_usec() - started})
-	var id := WorkerThreadPool.add_task(task, false, "Rocks kept by a sculpt stroke")
+	# A group task that waits for nothing, dispatched from here (never from a pool task: see
+	# RockKeep.start_removed).
+	var work := RockKeep.start_removed(was, now, species_by_biome, cells, built, cliff)
 	_job = {
-		"id": id,
-		"result": result,
+		"group": work.group,
+		"result": work.result,
 		"cells": cells,
 		"changed": changed,
 		"record": record,
@@ -85,9 +84,9 @@ func start(
 ## id -> rows} at the stroke's start) are the editor's. Returns the stroke's sample rectangle
 ## to regenerate, or an empty one when nothing was applied.
 func finish(wait: bool, rocks: Dictionary, aligned: Dictionary, snap_start: Dictionary) -> Rect2i:
-	if _job.is_empty() or (not wait and not WorkerThreadPool.is_task_completed(_job.id)):
+	if _job.is_empty() or (not wait and not _landed(_job)):
 		return Rect2i()
-	WorkerThreadPool.wait_for_task_completion(_job.id)
+	_wait(_job)
 	var job := _job
 	_job = {}
 	var started := Time.get_ticks_usec()
@@ -113,8 +112,20 @@ func finish(wait: bool, rocks: Dictionary, aligned: Dictionary, snap_start: Dict
 ## Waits for a running job and drops it (the map is closing).
 func release() -> void:
 	if not _job.is_empty():
-		WorkerThreadPool.wait_for_task_completion(_job.id)
+		_wait(_job)
 		_job = {}
+
+
+## True when `job`'s group is complete (or it had nothing to generate).
+static func _landed(job: Dictionary) -> bool:
+	return job.group < 0 or WorkerThreadPool.is_group_task_completed(job.group)
+
+
+## Waits for `job`'s group (once per job: it frees the group). Its items wait for nothing, so
+## this returns once they have run.
+static func _wait(job: Dictionary) -> void:
+	if job.group >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(job.group)
 
 
 ## Undo (`redo` false) puts a stroke's kept rocks (`kept`: cell -> {asset id -> scatter rows at
