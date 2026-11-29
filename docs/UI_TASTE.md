@@ -531,4 +531,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   UI. search for moments of joy that we can add without impacting usability. the UI and the maps should
   feel cohesive and part of the same app"). A restyle toward the Painted maps is open; the research is
   `D:/dev/tabletop/docs/research/2026-11-29-ui-look/ui_study.md`. Moments of joy are welcome only where
-  they never delay an action, hide state or ignore reduced motion.
+  they never delay an action, hide state or ignore reduced motion. The same day: "nothing is off limits.
+  we should swing big on exploration, and we can tailor it and refine if after. it's easier to rein in a
+  big change than it is to nudge a safe design towards new options". UI directions may break the verdicts
+  above; each one that does says which, and the owner decides.
