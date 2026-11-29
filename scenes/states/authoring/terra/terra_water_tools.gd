@@ -15,7 +15,9 @@ extends RefCounted
 ## the brush's width and the tile's depth (WaterBody.DEPTH_M). Points past the map edge are kept:
 ## the bridge makes them the course into the haze (`beyond`). Before the add, the caps: the reaches
 ## the derive could make of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside today's,
-## since the bridge refuses a whole set over a cap and would leave the water as it was.
+## since the bridge refuses a whole set over a cap and would leave the water as it was. The
+## release's hints (WaterEditor.last_hints, which the Water tool toasts) are the off plan's end
+## decisions at its ends (end_hints()).
 ##
 ## Pond. Dabs are capsules in a scratch list, traced on release (PondOutline.trace) to an outline:
 ## one `add`, or with the press inside a pond one `replace` of that pond's outline merged with the
@@ -35,10 +37,13 @@ const REFUSED := "The terrain core refused that water."
 const RIVER_LABEL := "Carve river"
 const POND_LABEL := "Paint pond"
 const ERASE_LABEL := "Erase water"
-## The derive's flat-reach rule (terraform.md "Flat reaches"), for reach_bound(): a reach is at
-## least MIN_REACH_M long, and reaches step by at least REACH_DEAD_BAND_M.
-const MIN_REACH_M := 2.0
-const REACH_DEAD_BAND_M := 0.25
+## The derive's flat-reach rule (terraform.md "Flat reaches", native/src/terra_stages.h), for
+## reach_bound(): a reach is at least MIN_REACH_M long but the head's and the tail's (a section's
+## end that cannot merge), and reaches step by at least REACH_DEAD_BAND_M, which the 5 cm level
+## lattice (LEVEL_QUANTUM_M) may round down by one step.
+const MIN_REACH_M := 6.0
+const REACH_DEAD_BAND_M := 0.5
+const LEVEL_QUANTUM_M := 0.05
 
 ## Why the last op refused ("" when it did not, or made nothing silently).
 var last_refusal := ""
@@ -93,6 +98,8 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 		return -1
 	var fit := WaterCourseFit.condition(points, widths)
 	last_river = {"max_disp": fit.max_disp, "changed": fit.changed, "reach_bound": bound}
+	# Read before the add, as the off plan reads the water beside the stroke without its own.
+	var hints := end_hints(e.document, points, widths, ground)
 	var data := river_data(fit.points, fit.widths, WaterBody.DEPTH_M[clampi(depth, 0, 2)])
 	te.begin_gesture()
 	var id := te.edit({"op": "add", "kind": TerraCore.RIVER, "data": data})
@@ -102,7 +109,7 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 		return -1
 	te.end_gesture(RIVER_LABEL)
 	e.water.last_refusal = &""
-	e.water.last_hints = []
+	e.water.last_hints = hints
 	return id
 
 
@@ -121,10 +128,11 @@ static func river_data(
 
 
 ## The most reaches the derive can make of a river along `points` (map XZ) over ground heights
-## `ground` (map metres, one per point): no more than one per MIN_REACH_M of length, nor than one
-## per REACH_DEAD_BAND_M of the running drop, plus a fall and the end. Pure.
+## `ground` (map metres, one per point): no more than one per MIN_REACH_M of length plus the
+## shorter head and tail, nor than one per smallest step (REACH_DEAD_BAND_M less a lattice step)
+## of the running drop plus a fall and the end. Pure.
 static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) -> int:
-	var by_length := floori(StrokePath.line_length(points) / MIN_REACH_M) + 1
+	var by_length := floori(StrokePath.line_length(points) / MIN_REACH_M) + 2
 	if ground.size() != points.size() or ground.is_empty():
 		return by_length
 	var lo := ground[0]
@@ -132,7 +140,50 @@ static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) 
 	for h in ground:
 		lo = minf(lo, h)
 		hi = maxf(hi, h)
-	return mini(by_length, floori((hi - lo) / REACH_DEAD_BAND_M) + 2)
+	return mini(by_length, floori((hi - lo) / (REACH_DEAD_BAND_M - LEVEL_QUANTUM_M)) + 2)
+
+
+## The hints a river released along `points` (map XZ as drawn, half-widths `widths`, ground heights
+## `ground`, map metres, one per point) raises on `doc` as it stands before the add (card
+## terraform-p2-gaps, GAP-W1): the off plan's end decisions (WaterPorts.end_decision, worded by
+## WaterHints.plan_hints) at the two ends in flow order (a line drawn uphill is turned round,
+## WaterFallPlan.is_uphill, as the derive turns it), the head's level its ground and the tail's the
+## lowest ground along the line (water is only lowered). So a head kept above a lower pond, or an
+## end kept short of other water, is said as with the switch off. An end past the map edge says
+## nothing (it runs on into the haze). The off plan's quiet note rise_removed is not raised: the
+## derive's cut through a rise is silent by design (WaterHints: a cut is not said). Pure.
+static func end_hints(
+	doc: MapDocument,
+	points: PackedVector2Array,
+	widths: PackedFloat32Array,
+	ground: PackedFloat32Array
+) -> Array[Dictionary]:
+	var none: Array[Dictionary] = []
+	if points.size() < 2 or ground.size() != points.size() or widths.is_empty():
+		return none
+	var flow := points.duplicate()
+	var sizes := widths.duplicate()
+	var heights := ground.duplicate()
+	if WaterFallPlan.is_uphill(ground):
+		flow.reverse()
+		sizes.reverse()
+		heights.reverse()
+	var lowest := heights[0]
+	for h in heights:
+		lowest = minf(lowest, h)
+	var ports: GDScript = load(WaterEdit.PORTS_PATH)
+	var half := doc.extent_m() * 0.5
+	var ends: Array[Dictionary] = []
+	for head: bool in [true, false]:
+		var i := 0 if head else flow.size() - 1
+		var at := flow[i]
+		if absf(at.x) > half.x or absf(at.y) > half.y:
+			ends.append({})
+			continue
+		var hw := sizes[mini(i, sizes.size() - 1)]
+		var level := heights[0] if head else lowest
+		ends.append(ports.end_decision(doc, at, level, hw, head, PackedInt32Array()))
+	return load(WaterEdit.HINTS_PATH).plan_hints(PackedVector2Array(), {}, ends[0], ends[1])
 
 
 ## True when `doc`'s water (today's bodies, the derived reaches) can take `rivers` more river

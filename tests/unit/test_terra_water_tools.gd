@@ -119,8 +119,8 @@ func test_a_traced_dab_is_its_disc_and_a_ring_fills() -> void:
 
 func test_the_reach_bound_and_the_tributary_rule() -> void:
 	var line := PackedVector2Array([Vector2(0, 0), Vector2(40, 0)])
-	assert_eq(TerraWaterTools.reach_bound(line, PackedFloat32Array([8.0, 0.0])), 21, "by length")
-	assert_eq(TerraWaterTools.reach_bound(line, PackedFloat32Array([1.0, 0.0])), 6, "by drop")
+	assert_eq(TerraWaterTools.reach_bound(line, PackedFloat32Array([8.0, 0.0])), 8, "by length")
+	assert_eq(TerraWaterTools.reach_bound(line, PackedFloat32Array([1.0, 0.0])), 4, "by drop")
 	var terra := TerraDoc.new()
 	var main := terra.add(TerraCore.RIVER, PackedFloat32Array([2, 0.9, 0, 0, 10, 0]))
 	var trib := terra.add(TerraCore.RIVER, PackedFloat32Array([2, 0.9, 5, 9, 5, 1]))
@@ -139,6 +139,38 @@ func test_the_reach_bound_and_the_tributary_rule() -> void:
 	)
 	var on_twig := PackedFloat32Array([8, 9, 8, 9, 0.5])
 	assert_eq(TerraWaterTools.erased_rivers(terra, records, on_twig), [twig] as Array[int])
+
+
+## Card terraform-p2-gaps (GAP-W3): the bound follows the reach rule of card terraform-p2-reaches
+## (6 m reaches, 0.5 m riffles less a lattice step), on each side of each boundary, and a release
+## near MAX_RIVERS is refused only past the cap (the old 2 m, 0.25 m rule refused this one at 14).
+func test_the_reach_bound_follows_the_reach_rule_at_its_boundaries() -> void:
+	var steep := PackedFloat32Array([20.0, 0.0])
+	var short := PackedVector2Array([Vector2.ZERO, Vector2(35.9, 0)])
+	var long := PackedVector2Array([Vector2.ZERO, Vector2(36.1, 0)])
+	assert_eq(TerraWaterTools.reach_bound(short, steep), 5 + 2, "under six reaches' length")
+	assert_eq(TerraWaterTools.reach_bound(long, steep), 6 + 2, "six reaches' length")
+	var far := PackedVector2Array([Vector2.ZERO, Vector2(200, 0)])
+	var band := TerraWaterTools.REACH_DEAD_BAND_M - TerraWaterTools.LEVEL_QUANTUM_M
+	assert_eq(TerraWaterTools.reach_bound(far, PackedFloat32Array([band * 3 - 0.01, 0])), 2 + 2)
+	assert_eq(TerraWaterTools.reach_bound(far, PackedFloat32Array([band * 3 + 0.01, 0])), 3 + 2)
+	var flat := PackedFloat32Array([0.0, 0.0])
+	assert_eq(TerraWaterTools.reach_bound(far, flat), 2, "flat: one and the end")
+	# A 30 m line falling 3 m: at most 7 reaches (5 by length and the two ends).
+	var flank := PackedVector2Array([Vector2.ZERO, Vector2(30, 0)])
+	var bound := TerraWaterTools.reach_bound(flank, PackedFloat32Array([3.0, 0.0]))
+	assert_eq(bound, 7)
+	var doc := MapDocument.create_flat(Vector2i(24, 24), "grass", "v", 3)
+	var pts := PackedVector2Array([Vector2(0, 0), Vector2(1, 0)])
+	var widths := PackedFloat32Array([1.0, 1.0])
+	var bodies: Array[WaterBody] = []
+	var waist := WaterBody.Depth.WAIST
+	for i in MapDocument.MAX_RIVERS - bound:
+		bodies.append(WaterBody.river(i + 1, pts, widths, waist, 0.0))
+	doc.water_bodies = bodies
+	assert_true(TerraWaterTools.fits(doc, bound, 0), "exactly at the cap fits")
+	doc.water_bodies.append(WaterBody.river(bodies.size() + 1, pts, widths, waist, 0.0))
+	assert_false(TerraWaterTools.fits(doc, bound, 0), "one reach past the cap is refused")
 
 
 # ============================================================================

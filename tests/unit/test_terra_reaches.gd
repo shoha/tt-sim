@@ -66,6 +66,11 @@ func test_uniform_slopes_step_rarely() -> void:
 		assert_lte(steps.size(), ceili(drop / band), "slope %.2f: %d steps" % [slope, steps.size()])
 		for s in steps:
 			assert_gte(s, DEAD_BAND_M - 0.051, "slope %.2f: no step under the band (%.2f)" % [slope, s])
+		# The Water tool's cap check counts on no more reaches than its bound (card terraform-p2-gaps).
+		var line := PackedVector2Array([Vector2(HALF_LENGTH_M, 0.0), Vector2(-HALF_LENGTH_M, 0.0)])
+		var ground := PackedFloat32Array([5.0 + slope * HALF_LENGTH_M, 5.0 - slope * HALF_LENGTH_M])
+		var bound := TerraWaterTools.reach_bound(line, ground)
+		assert_lte(lengths.size(), bound, "slope %.2f: within the tool's reach bound" % slope)
 		gut.p("slope %.2f: reaches %s, steps %s" % [slope, str(lengths), str(steps)])
 	assert_lte(counts[0], 1, "a gentle slope (1 m over 52 m) is at most two reaches")
 	assert_lt(counts[2], 10, "a 10% slope steps far less than every 0.25 m (20 steps before)")

@@ -44,6 +44,7 @@ const PROPS_NODE := "AuthoredProps"
 const TERRA_CORE := "res://utils/terraform/terra_core.gd"
 const TERRA_SESSION := "res://utils/terraform/terra_session.gd"
 const TERRA_BRIDGE := "res://utils/terraform/terra_bridge.gd"
+const TERRA_WALL_SYNC := "res://utils/terraform/terra_wall_sync.gd"
 
 ## False starts a load's ground-layer prebake where the terrain is built (as card sysbake did)
 ## instead of as soon as the document is read, and a new map's at the build instead of before its
@@ -348,12 +349,16 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 ## a terrain section and the native library is built. Returns the node or null. With the switch
 ## off nothing of the core runs: a map without a section never even loads its scripts, which are
 ## found by path (TERRA_CORE, TERRA_SESSION) to keep them out of the start-up script graph.
+## Before the attach the walls' pads are mirrored into the section (TerraWallSync.mirror, outside
+## any history): a map whose walls were made with the switch off opens on the pads a wall edit
+## makes (card terraform-p2-gaps), here and on a late joiner alike.
 static func add_terra_session(root: Node3D, doc: MapDocument) -> Node:
 	if doc == null or doc.terra == null:
 		return null
 	var core: GDScript = load(TERRA_CORE)
 	if not core.call("enabled") or not core.call("native_available"):
 		return null
+	(load(TERRA_WALL_SYNC) as GDScript).call("mirror", doc)
 	var session: Node = (load(TERRA_SESSION) as GDScript).new()
 	session.name = "TerraSession"
 	root.add_child(session)
