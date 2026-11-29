@@ -526,3 +526,12 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   zoom"), constant in screen space at every zoom, has no heavy outline (a thin soft rim), and a
   pin under the mouse comes to the front of crowded ones so it can be selected. A pin is
   never a way to learn where a hidden token stands.
+- **2026-11-29** The theme no longer matches the maps (owner, verbatim: "i don't think our current theme
+  matches the aesthetic of the maps themselves anymore. we want simple, delightful, clear, and beautiful
+  UI. search for moments of joy that we can add without impacting usability. the UI and the maps should
+  feel cohesive and part of the same app"). A restyle toward the Painted maps is open; the research is
+  `D:/dev/tabletop/docs/research/2026-11-29-ui-look/ui_study.md`. Moments of joy are welcome only where
+  they never delay an action, hide state or ignore reduced motion. The same day: "nothing is off limits.
+  we should swing big on exploration, and we can tailor it and refine if after. it's easier to rein in a
+  big change than it is to nudge a safe design towards new options". UI directions may break the verdicts
+  above; each one that does says which, and the owner decides.
