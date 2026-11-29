@@ -162,7 +162,9 @@ uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disa
 uniform bool water_present = false;
 // Painted body probe (card water-painted-body; 0 today's look): above 0 the wet band is wider (its
 // edge at a lower wet value) and darker, warm rather than cool (a cool tint on tan earth read as a
-// grey ring), one confident wet line beside the water.
+// grey ring), one confident wet line beside the water: an umber on the land, and under the water
+// itself (wet 1) only half as dark, so the bed under the glaze stays warm sand (round 2: the dark
+// bed muddied the shallows).
 uniform int p_wet_arm = 0;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
@@ -653,7 +655,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		// painter-ground-rocks). px * 2.5 is the wet value's change over a pixel.
 		float wet_w = clamp(px * 2.5, 0.002, 0.07);
 		float wet_edge = p_wet_arm > 0 ? 0.3 : WET_EDGE;
-		vec3 wet_tint = p_wet_arm > 0 ? vec3(0.56, 0.54, 0.46) : WET_TINT;
+		vec3 wet_tint = p_wet_arm > 0 ? mix(vec3(0.6, 0.52, 0.4), vec3(0.82, 0.74, 0.6), smoothstep(0.93, 1.0, wet)) : WET_TINT;
 		float band = smoothstep(wet_edge - wet_w, wet_edge + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
 		lit = mix(lit, lit * wet_tint, band);
 		shd = mix(shd, shd * wet_tint, band);

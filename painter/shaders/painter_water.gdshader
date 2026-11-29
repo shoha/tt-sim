@@ -144,10 +144,21 @@ uniform vec2 p_px = vec2(0.045, 0.12);
 // A, and inside p_canvas_rect (xz origin, 1 / size in m) the wash and its alpha are the CPU-painted
 // canvas's (tools/render_jobs/probes/water_body.gd); the animated strokes and whites stay on top.
 uniform int p_body = 0;
-uniform vec3 p_bed = vec3(0.48, 0.40, 0.2);
+uniform vec3 p_bed = vec3(0.58, 0.46, 0.22);
 uniform vec3 p_refl = vec3(0.035, 0.15, 0.11);
 uniform sampler2D p_canvas : filter_linear, repeat_disable, hint_default_transparent;
 uniform vec4 p_canvas_rect = vec4(0.0);
+// Arm A's far band: how far inward its one tap looks for the water's half-width, how far onto the
+// land one tap looks for water again (a nose of land), and how wide (m) the blur of the bank colour
+// it reads is.
+const float BANK_PROBE_M = 1.6;
+const float BANK_LAND_M = 1.4;
+const float BANK_BLUR_M = 0.3;
+#ifdef P_BODY_SCR
+// The probe's shader variant only (water_body.gd arm 1 puts it on): the shipped shader reads no
+// screen texture, so today's look and cost stay as they are.
+uniform sampler2D p_scr : hint_screen_texture, filter_linear_mipmap, repeat_disable;
+#endif
 
 // ---- Shade spike (card painter-water-shade-spike) ------------------------------------------------
 // shade_opt bits: 1 the field's depth/energy/shore/steep read per fragment from textures (bicubic),
@@ -947,40 +958,91 @@ if (fieldv && (shade_opt & 4) != 0) {
 	// Painted body probe, arm A (p_body 1; a fall's zone keeps its own wash).
 	if (p_body == 1 && fieldv && fz < 1.0) {
 		float keep = fz;
-		// Thin water is the bed under a glaze: warm sand at the waterline, a clear aqua over the
-		// first centimetres, then today's mid and deep bands (the column with its pool floor, so the
-		// sand is a narrow margin and a stream's pool still reads as water); the alpha builds with it
-		// (the film's raised alpha at the waterline is gone).
-		vec3 aqua = mix(p_shallow, p_mid, 0.45);
-		vec3 wash_b = mix(p_bed, aqua, smoothstep(0.0, 0.14, column));
-		float deep_t = smoothstep(0.1, 0.3, column);
-		wash_b = mix(wash_b, wash, deep_t);
-		float wash_ab = mix(mix(0.55, 0.7, smoothstep(0.0, 0.14, column)) * p_opacity, wash_a, deep_t);
-		// The far bank: within BANK_REACH of a shore whose outward direction (down the shore
-		// distance's gradient, two taps) points away from the camera, the wash takes the reflected
-		// bank, as wide as the bank stands tall (the depth half a metre onto the land, which the
-		// texture holds down to DEPTH_FLOOR: 0.3 m of rise reads as a tall bank).
+		float d0 = max(fa.z, 0.0);
+		// The shore's frame within 1.6 m of a shore: its outward direction (down the shore distance's
+		// gradient, two taps) and the water's half-width (one tap BANK_PROBE_M inward reads
+		// d + BANK_PROBE_M on wide water and falls back past a narrow body's middle).
+		vec2 tcb = (v_mp - fld_origin) * fld_inv_step + 0.5;
+		vec2 out_d = vec2(0.0);
+		float half_w = 9.0;
 		if (fa.z < 1.6) {
-			vec2 tcb = (v_mp - fld_origin) * fld_inv_step + 0.5;
 			vec2 rb = 0.5 * fld_inv_step;
 			float zx = texture(fld_a, (tcb + vec2(rb.x, 0.0)) / fld_dim).b;
 			float zz = texture(fld_a, (tcb + vec2(0.0, rb.y)) / fld_dim).b;
 			vec2 g = vec2(zx - fa.z, zz - fa.z);
 			float gl = length(g);
 			if (gl > 1e-4) {
-				vec2 out_d = -g / gl;
-				vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
-				vec2 away = normalize(-vw.xz + vec2(1e-5, 0.0));
-				float far_k = smoothstep(0.05, 0.55, dot(out_d, away));
-				vec2 tl = tcb + out_d * (max(fa.z, 0.0) + 0.5) * fld_inv_step;
-				float rise = clamp(-texture(fld_a, tl / fld_dim).r, 0.0, 0.3);
-				float width = mix(0.55, 1.5, smoothstep(0.03, 0.28, rise));
-				float edge_n = (wn_xz(p * 1.2, 17.0) - 0.5) * 0.6;
-				float band = 1.0 - smoothstep(width * 0.55, width, fa.z + edge_n * width * 0.5);
-				float k = band * far_k * 0.78;
-				wash_b = mix(wash_b, p_refl, k);
-				wash_ab = mix(wash_ab, max(wash_ab, 0.94 * p_opacity), k);
+				out_d = -g / gl;
+				float d_in = texture(fld_a, (tcb - out_d * BANK_PROBE_M * fld_inv_step) / fld_dim).b;
+				half_w = 0.5 * (d0 + BANK_PROBE_M + min(d_in, d0 + BANK_PROBE_M));
 			}
+		}
+		// The body: on wide water (a pond, a broad river) the pale shallow band ends a wandering 0.12
+		// to 0.35 m from the shore and the body is mid and deep from there, one luminous water; a
+		// narrow stream or a ford keeps today's bands (its gravel under a thin wash).
+		float sz = d0 * (0.7 + 0.6 * wn_xz(p * 0.8, 29.0));
+		float wide = smoothstep(0.9, 1.6, half_w) * smoothstep(0.12, 0.35, sz);
+		float s_a = max(s, (BAND_1 + 0.12) * wide);
+		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - POSTERISE);
+		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - POSTERISE);
+		vec3 body_c = mix(mix(mix(p_shallow, p_mid, m1a), p_deep, m2a), p_sky, graze * 0.55);
+		float body_a = max(mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1a), 1.0, m2a) * p_opacity, wash_a * (1.0 - wide));
+		// Thin water is the bed under clear water: the warm sand at the waterline under a light
+		// glaze, then a turquoise over the first centimetres, then the body, by the column (with its
+		// pool floor) or at the latest 0.12 to 0.35 m from the shore. Round 1's nearly opaque pale
+		// glaze over a metre read grey-olive, and round 2's first try a milky ring.
+		float thin = smoothstep(0.0, 0.08, column);
+		vec3 wash_b = mix(p_bed, mix(p_shallow, p_mid, 0.35), thin);
+		float wash_ab = mix(0.4, 0.55, thin) * p_opacity;
+		float deep_t = max(smoothstep(0.06, 0.2, column), smoothstep(0.12, 0.35, sz));
+		wash_b = mix(wash_b, body_c, deep_t);
+		wash_ab = mix(wash_ab, body_a, deep_t);
+		// The far bank: near a shore whose outward direction points away from the camera the wash
+		// takes the reflected bank, a shape with a near-solid inside and a short soft edge (a 50/50
+		// mix of an earth colour and the blue reads grey, so there is little of it): as wide as the
+		// bank stands tall (the depth half a metre onto the land, which the texture holds down to
+		// DEPTH_FLOOR), at most about half the water's half-width, and the width, not the strength,
+		// tapers to nothing toward a side shore, a low bank, a stream under 1.6 m of half-width and a
+		// nose of land (BANK_LAND_M onto the land is water again), and wanders with a slow noise along
+		// the shore (lobes, not a ring). Its colour (P_BODY_SCR, the probe's shader variant) is the
+		// bank's own, read from the opaque pass at the mirrored point on the land (twice the shore
+		// distance past the waterline, at the bank's rise) from a blurred mip, darker, a little cooler
+		// and a little more saturated (a glaze, not a grey): grass reflects deep green, a carved face
+		// ochre, a tree's shade its shade. Where something nearer than the bank hides that point (a
+		// tree in front, a token) or it leaves the screen, it fades out. The shipped shader keeps
+		// round 1's flat p_refl.
+		if (fa.z < 1.6 && dot(out_d, out_d) > 0.5) {
+			vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+			vec2 away = normalize(-vw.xz + vec2(1e-5, 0.0));
+			float far_k = smoothstep(0.0, 0.6, dot(out_d, away));
+			vec2 tl = tcb + out_d * (d0 + 0.5) * fld_inv_step;
+			float rise = clamp(-texture(fld_a, tl / fld_dim).r, 0.0, 0.3);
+			float d_out = texture(fld_a, (tcb + out_d * (d0 + BANK_LAND_M) * fld_inv_step) / fld_dim).b;
+			float shape = far_k * smoothstep(0.04, 0.14, rise) * smoothstep(0.9, 1.6, half_w)
+				* (1.0 - smoothstep(-0.3, -0.05, d_out)) * (0.55 + 0.45 * wn_xz(p * 0.35, 41.0));
+			float width = max(min(mix(0.5, 1.4, smoothstep(0.06, 0.28, rise)), 0.55 * half_w) * shape, 0.002);
+			float edge_n = wn_xz(p * 1.1, 17.0) - 0.5;
+			float band = 1.0 - smoothstep(width * 0.72, width, d0 + edge_n * width * 0.3);
+			float k = band * 0.9;
+#ifdef P_BODY_SCR
+			if (k > 0.002) {
+				vec2 bxz = p + out_d * (2.0 * d0 + 0.3);
+				vec4 bv = VIEW_MATRIX * vec4(bxz.x, world_pos.y + rise, bxz.y, 1.0);
+				vec4 bc = PROJECTION_MATRIX * bv;
+				vec2 suv = bc.xy / bc.w * 0.5 + 0.5;
+				float on_scr = step(0.0, suv.x) * step(suv.x, 1.0) * step(0.0, suv.y) * step(suv.y, 1.0);
+				float hid = smoothstep(1.5, 3.0, -bv.z + water_scene_view(clamp(suv, 0.0, 1.0), INV_PROJECTION_MATRIX).z);
+				float lod = clamp(log2(BANK_BLUR_M / world_units_per_pixel), 0.0, 7.0);
+				vec3 refl = textureLod(p_scr, clamp(suv, 0.0, 1.0), lod).rgb * vec3(0.6, 0.63, 0.68);
+				refl = max(mix(vec3(dot(refl, vec3(0.2126, 0.7152, 0.0722))), refl, 1.25), vec3(0.0));
+				k *= on_scr * (1.0 - hid);
+				wash_b = mix(wash_b, refl, k);
+				wash_ab = mix(wash_ab, max(wash_ab, 0.95 * p_opacity), k);
+			}
+#else
+			wash_b = mix(wash_b, p_refl, k);
+			wash_ab = mix(wash_ab, max(wash_ab, 0.94 * p_opacity), k);
+#endif
 		}
 		wash = mix(wash_b, wash, keep);
 		wash_a = mix(wash_ab, wash_a, keep);

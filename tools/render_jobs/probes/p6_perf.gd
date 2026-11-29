@@ -231,7 +231,9 @@ static func _water_timing(base: Node) -> String:
 	var parts := PackedStringArray()
 	var timings: Dictionary = ctrl.editor.water.timings
 	for key: String in timings:
-		parts.append("%s %.1f" % [key, float(timings[key]) / 1000.0])
+		# `compute_parts` is a dictionary (the compute's own parts): float() of it is an error.
+		if timings[key] is int or timings[key] is float:
+			parts.append("%s %.1f" % [key, float(timings[key]) / 1000.0])
 	var terrain := _terrain(base)
 	if terrain != null:
 		parts.append("last skirt refresh %.1f" % (terrain.last_skirt_usec / 1000.0))
