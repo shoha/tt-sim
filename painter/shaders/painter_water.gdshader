@@ -136,6 +136,19 @@ uniform float p_ice_amt = 0.0;
 // The pixel footprints (metres) between which the strokes fade out: the wash carries a far view.
 uniform vec2 p_px = vec2(0.045, 0.12);
 
+// ---- Painted body probe (card water-painted-body; default 0, today's look) ----------------------
+// p_body 1, arm A on the field: no lap ribbon outside a fall's zone (white only where energy breaks or
+// a wrap fires), thin water is the bed under a glaze (p_bed) and the blue builds with depth, and a
+// far-bank band: near a shore whose outward direction points away from the camera the wash darkens
+// toward the reflected bank (p_refl), wider under a taller bank. p_body 2, arm B: the lap off as in
+// A, and inside p_canvas_rect (xz origin, 1 / size in m) the wash and its alpha are the CPU-painted
+// canvas's (tools/render_jobs/probes/water_body.gd); the animated strokes and whites stay on top.
+uniform int p_body = 0;
+uniform vec3 p_bed = vec3(0.48, 0.40, 0.2);
+uniform vec3 p_refl = vec3(0.035, 0.15, 0.11);
+uniform sampler2D p_canvas : filter_linear, repeat_disable, hint_default_transparent;
+uniform vec4 p_canvas_rect = vec4(0.0);
+
 // ---- Shade spike (card painter-water-shade-spike) ------------------------------------------------
 // shade_opt bits: 1 the field's depth/energy/shore/steep read per fragment from textures (bicubic),
 // 2 ONE clock (p_clock, integrated by PainterWater) and the drop-aware flow coordinate drive every
@@ -931,6 +944,59 @@ if (fieldv && (shade_opt & 4) != 0) {
 		shoreline = min(shoreline, mix(1.0, smoothstep(0.05, 0.22, fa.x), bank_spill));
 		shoreline = max(shoreline, curtain);
 	}
+	// Painted body probe, arm A (p_body 1; a fall's zone keeps its own wash).
+	if (p_body == 1 && fieldv && fz < 1.0) {
+		float keep = fz;
+		// Thin water is the bed under a glaze: warm sand at the waterline, a clear aqua over the
+		// first centimetres, then today's mid and deep bands (the column with its pool floor, so the
+		// sand is a narrow margin and a stream's pool still reads as water); the alpha builds with it
+		// (the film's raised alpha at the waterline is gone).
+		vec3 aqua = mix(p_shallow, p_mid, 0.45);
+		vec3 wash_b = mix(p_bed, aqua, smoothstep(0.0, 0.14, column));
+		float deep_t = smoothstep(0.1, 0.3, column);
+		wash_b = mix(wash_b, wash, deep_t);
+		float wash_ab = mix(mix(0.55, 0.7, smoothstep(0.0, 0.14, column)) * p_opacity, wash_a, deep_t);
+		// The far bank: within BANK_REACH of a shore whose outward direction (down the shore
+		// distance's gradient, two taps) points away from the camera, the wash takes the reflected
+		// bank, as wide as the bank stands tall (the depth half a metre onto the land, which the
+		// texture holds down to DEPTH_FLOOR: 0.3 m of rise reads as a tall bank).
+		if (fa.z < 1.6) {
+			vec2 tcb = (v_mp - fld_origin) * fld_inv_step + 0.5;
+			vec2 rb = 0.5 * fld_inv_step;
+			float zx = texture(fld_a, (tcb + vec2(rb.x, 0.0)) / fld_dim).b;
+			float zz = texture(fld_a, (tcb + vec2(0.0, rb.y)) / fld_dim).b;
+			vec2 g = vec2(zx - fa.z, zz - fa.z);
+			float gl = length(g);
+			if (gl > 1e-4) {
+				vec2 out_d = -g / gl;
+				vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+				vec2 away = normalize(-vw.xz + vec2(1e-5, 0.0));
+				float far_k = smoothstep(0.05, 0.55, dot(out_d, away));
+				vec2 tl = tcb + out_d * (max(fa.z, 0.0) + 0.5) * fld_inv_step;
+				float rise = clamp(-texture(fld_a, tl / fld_dim).r, 0.0, 0.3);
+				float width = mix(0.55, 1.5, smoothstep(0.03, 0.28, rise));
+				float edge_n = (wn_xz(p * 1.2, 17.0) - 0.5) * 0.6;
+				float band = 1.0 - smoothstep(width * 0.55, width, fa.z + edge_n * width * 0.5);
+				float k = band * far_k * 0.78;
+				wash_b = mix(wash_b, p_refl, k);
+				wash_ab = mix(wash_ab, max(wash_ab, 0.94 * p_opacity), k);
+			}
+		}
+		wash = mix(wash_b, wash, keep);
+		wash_a = mix(wash_ab, wash_a, keep);
+	}
+	// Arm B (p_body 2): inside the canvas's tile the wash and its alpha are the painted canvas's,
+	// faded to today's over the tile's last metre and on a fall's face (the face keeps its glass).
+	if (p_body == 2 && fieldv && curtain < 1.0) {
+		vec2 cuv = (v_mp - p_canvas_rect.xy) * p_canvas_rect.zw;
+		vec2 inner = min(cuv, 1.0 - cuv) / max(p_canvas_rect.zw, vec2(1e-4));
+		float in_k = smoothstep(0.0, 1.0, min(inner.x, inner.y)) * (1.0 - smoothstep(0.0, 0.3, curtain));
+		if (in_k > 0.0) {
+			vec4 cv = texture(p_canvas, cuv);
+			wash = mix(wash, cv.rgb, in_k);
+			wash_a = mix(wash_a, cv.a * p_opacity, in_k);
+		}
+	}
 	wash_a *= mix(1.0, shoreline, ground_like * edge_band);
 
 	// ---- Tokens: arcs, the wake and the open water they punch in ice -------------------------------
@@ -1338,6 +1404,10 @@ if (fieldv && (shade_opt & 4) != 0) {
 #ifdef ABL_NOLAP
 	shore_foam = 0.0;
 #endif
+	// Painted body probe, both arms: no lap ribbon on the field outside a fall's zone.
+	if (p_body > 0 && fieldv) {
+		shore_foam *= fz;
+	}
 	// The wrap round rocks and tokens: Classic's depth-slope detector, thresholded to a soft mask.
 	float depth_jump = fwidth(bed_depth);
 	float depth_slope = depth_jump / world_units_per_pixel;

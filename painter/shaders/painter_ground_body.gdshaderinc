@@ -160,6 +160,10 @@ uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
+// Painted body probe (card water-painted-body; 0 today's look): above 0 the wet band is wider (its
+// edge at a lower wet value) and darker, warm rather than cool (a cool tint on tan earth read as a
+// grey ring), one confident wet line beside the water.
+uniform int p_wet_arm = 0;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
 // The shading field (GroundShadeField, on the zone map's grid): the authored terrain is lit from
@@ -648,9 +652,11 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		// soft edge a tenth of a metre wide, the one soft edge of the ground (card
 		// painter-ground-rocks). px * 2.5 is the wet value's change over a pixel.
 		float wet_w = clamp(px * 2.5, 0.002, 0.07);
-		float band = smoothstep(WET_EDGE - wet_w, WET_EDGE + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
-		lit = mix(lit, lit * WET_TINT, band);
-		shd = mix(shd, shd * WET_TINT, band);
+		float wet_edge = p_wet_arm > 0 ? 0.3 : WET_EDGE;
+		vec3 wet_tint = p_wet_arm > 0 ? vec3(0.56, 0.54, 0.46) : WET_TINT;
+		float band = smoothstep(wet_edge - wet_w, wet_edge + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
+		lit = mix(lit, lit * wet_tint, band);
+		shd = mix(shd, shd * wet_tint, band);
 	}
 	// A mark's own small step in value.
 	float vk = 1.0 + (fract(h * 41.7 + 0.3) - 0.5) * 0.1 * min(mk, 1.0);
