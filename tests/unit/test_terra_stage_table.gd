@@ -11,19 +11,27 @@ extends GutTest
 
 ## Graph stages read at exact points: anything downstream of one has no sample bound.
 const UNBOUNDED := 1 << 30
+## A snapped stage (the rule fields) runs over whole tiles: its writes may move anywhere in the
+## tiles its region touches, a tile past its halo at most.
+const TILE := 64
 
 
+## A built corpus with the Painted stages on (their document-grid arrays are checked too).
 func _derive() -> RefCounted:
-	var n := TerraCorpus.build().make_derive()
+	var c := TerraCorpus.build()
+	var n := c.make_derive()
+	TerraCore.set_painted(n, c.map_doc)
 	n.call("derive_full")
 	return n
 
 
+## Per-sample arrays: name -> [bytes a sample, derive samples a sample (1, or 2 on the document
+## grid)].
 func _sample_arrays(n: RefCounted) -> Dictionary:
 	var out := {}
 	for a: Dictionary in n.call("arrays"):
-		if a["kind"] == "samples":
-			out[a["name"]] = a["bytes"]
+		if a["kind"] == "samples" or a["kind"] == "doc":
+			out[a["name"]] = [a["bytes"], 2 if a["kind"] == "doc" else 1]
 	return out
 
 
@@ -45,15 +53,18 @@ func _reach(stages: Array, from: String) -> Dictionary:
 				r = maxi(r, reach[name])
 		if r < 0:
 			continue
-		var halo: int = s["halo"]
+		var halo: int = s["halo"] + (TILE if s.get("snap", false) else 0)
 		var w: int = UNBOUNDED if halo < 0 or r >= UNBOUNDED else r + halo
 		for name: String in s["writes"]:
 			reach[name] = maxi(reach.get(name, 0), w)
 	return reach
 
 
-## The largest Chebyshev distance from (ci, cj) of a sample where a and b differ, or -1.
-func _spread(a: PackedByteArray, b: PackedByteArray, bytes: int, w: int, ci: int, cj: int) -> int:
+## The largest Chebyshev distance in derive samples from derive sample (ci, cj) of a sample where a
+## and b differ, or -1; `scale` derive samples a sample of the array, w samples a row.
+func _spread(
+	a: PackedByteArray, b: PackedByteArray, bytes: int, w: int, ci: int, cj: int, scale: int
+) -> int:
 	if a == b:
 		return -1
 	var row := w * bytes
@@ -65,7 +76,7 @@ func _spread(a: PackedByteArray, b: PackedByteArray, bytes: int, w: int, ci: int
 		for i in w:
 			var p := o + i * bytes
 			if a.slice(p, p + bytes) != b.slice(p, p + bytes):
-				far = maxi(far, maxi(absi(i - ci), absi(j - cj)))
+				far = maxi(far, maxi(absi(i * scale - ci), absi(j * scale - cj)))
 	return far
 
 
@@ -86,7 +97,9 @@ func _check_honest(name: String, i: int, j: int, value: float) -> void:
 	var after_inc := _snapshot(inc, names)
 	var moved := 0
 	for a: String in names:
-		var spread := _spread(before[a], after_full[a], names[a], w, i, j)
+		var scale: int = names[a][1]
+		var aw := (w - 1) / scale + 1
+		var spread := _spread(before[a], after_full[a], names[a][0], aw, i, j, scale)
 		if a == name:
 			continue
 		if not reach.has(a):
@@ -109,7 +122,7 @@ func test_each_read_is_an_input_or_written_earlier() -> void:
 		kinds[a["name"]] = a["kind"]
 	var written := {}
 	var stages: Array = n.call("stages")
-	assert_eq(stages.size(), 11, "eleven stages")
+	assert_eq(stages.size(), 19, "eleven derive stages and eight Painted ones")
 	for s: Dictionary in stages:
 		for r: String in s["reads"]:
 			assert_true(kinds.has(r), "%s reads a known array %s" % [s["name"], r])
@@ -131,8 +144,9 @@ func test_halos_from_the_ground() -> void:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	var g: Dictionary = _derive().call("grid")
-	var i: int = g["w"] / 2
-	var j: int = g["h"] / 3
+	# A document sample (both even), so the Painted stages read the change too.
+	var i: int = g["w"] / 4 * 2
+	var j: int = g["h"] / 6 * 2
 	var h2: PackedByteArray = _derive().call("array_bytes", "H2")
 	_check_honest("H2", i, j, h2.decode_float((j * int(g["w"]) + i) * 4) + 1.0)
 

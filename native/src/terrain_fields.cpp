@@ -20,6 +20,7 @@ inline double clamp_d(double v, double lo, double hi) {
 
 void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, float *steep) {
 	const int64_t columns = in.columns, rows = in.rows;
+	const int64_t pitch = in.pitch > 0 ? in.pitch : columns, st = in.stride > 0 ? in.stride : 1;
 	const float *heights = in.heights;
 	const int64_t r = in.r;
 	// Input window: the rect grown by r (clamped reads beyond the grid replicate the edge).
@@ -39,13 +40,14 @@ void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, flo
 		const int64_t z0 = sz - 1 > 0 ? sz - 1 : 0;
 		const int64_t z1 = sz + 1 < rows - 1 ? sz + 1 : rows - 1;
 		const double inv_dz = 1.0 / ((double)(z1 - z0) * in.step_y);
-		const int64_t here = sz * columns;
+		const int64_t here = sz * pitch;
 		for (int64_t wx = 0; wx < in_cols; wx++) {
 			const int64_t sx = clamp_i(x_lo + wx, 0, columns - 1);
 			const int64_t x0 = sx - 1 > 0 ? sx - 1 : 0;
 			const int64_t x1 = sx + 1 < columns - 1 ? sx + 1 : columns - 1;
-			const double slope_x = ((double)heights[here + x1] - (double)heights[here + x0]) / ((double)(x1 - x0) * in.step_x);
-			const double slope_z = ((double)heights[z1 * columns + sx] - (double)heights[z0 * columns + sx]) * inv_dz;
+			const double slope_x =
+					((double)heights[here + x1 * st] - (double)heights[here + x0 * st]) / ((double)(x1 - x0) * in.step_x);
+			const double slope_z = ((double)heights[z1 * pitch + sx * st] - (double)heights[z0 * pitch + sx * st]) * inv_dz;
 			ny_window[wz * in_cols + wx] = (float)(1.0 / std::sqrt(1.0 + slope_x * slope_x + slope_z * slope_z));
 		}
 	}
@@ -56,11 +58,11 @@ void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, flo
 	std::vector<float> h_rows((size_t)(in_rows * width)), t_rows((size_t)(in_rows * width));
 	for (int64_t wz = 0; wz < in_rows; wz++) {
 		const int64_t sz = clamp_i(z_lo + wz, 0, rows - 1);
-		const int64_t here = sz * columns;
+		const int64_t here = sz * pitch;
 		const int64_t base = wz * in_cols;
 		double sum_h = 0.0, sum_t = 0.0;
 		for (int64_t k = 0; k < 2 * r + 1; k++) {
-			sum_h += (double)heights[here + clamp_i(x_lo + k, 0, columns - 1)];
+			sum_h += (double)heights[here + clamp_i(x_lo + k, 0, columns - 1) * st];
 			sum_t += tail(base + k);
 		}
 		for (int64_t ox = 0; ox < width; ox++) {
@@ -69,8 +71,8 @@ void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, flo
 			if (ox + 1 < width) {
 				const int64_t drop = ox;
 				const int64_t add = ox + 2 * r + 1;
-				sum_h += ((double)heights[here + clamp_i(x_lo + add, 0, columns - 1)] -
-						(double)heights[here + clamp_i(x_lo + drop, 0, columns - 1)]);
+				sum_h += ((double)heights[here + clamp_i(x_lo + add, 0, columns - 1) * st] -
+						(double)heights[here + clamp_i(x_lo + drop, 0, columns - 1) * st]);
 				sum_t += (tail(base + add) - tail(base + drop));
 			}
 		}
@@ -89,7 +91,7 @@ void rule_fields(const FieldsInput &in, godot::Rect2i out, float *curvature, flo
 			const int64_t sz = out.position.y + oz;
 			const double ny = (double)ny_window[wz * in_cols + (sx - x_lo)];
 			const int64_t i = oz * width + ox;
-			curvature[i] = (float)(((double)heights[sz * columns + sx] - sum_h * inv_area) * ny);
+			curvature[i] = (float)(((double)heights[sz * pitch + sx * st] - sum_h * inv_area) * ny);
 			steep[i] = (float)(sum_t * inv_area);
 			if (oz + 1 < out.size.y) {
 				sum_h += (double)h_rows[(oz + 2 * r + 1) * width + ox] - (double)h_rows[oz * width + ox];

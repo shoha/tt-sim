@@ -22,6 +22,11 @@ const CASES := {
 	"folded_40x48": Vector2i(40, 48),
 	"switchback_40": Vector2i(40, 40),
 }
+## The surfaces the corpus document names for the Painted stages' zone map (path, rock, shore,
+## char, floor), so the corpus's paint slots move its channels.
+const PAINTED_SURFACES := [
+	"path_dirt", "rock_grey", "sand", "ash_burnt", "forest_floor", "gravel_path"
+]
 
 
 func _digests(name: String, cells: Vector2i) -> Dictionary:
@@ -38,6 +43,9 @@ func _digests(name: String, cells: Vector2i) -> Dictionary:
 		var run := c.sculpt_run()
 		c.splice(c.fold_splice(run, c.make_derive().call("consolidate", PackedInt32Array(run)))["edit"])
 	var n := c.make_derive()
+	# The Painted stages too (card terraform-p3-painted-native), with surfaces of every zone role.
+	c.map_doc.surface_ids = PackedStringArray(PAINTED_SURFACES)
+	TerraCore.set_painted(n, c.map_doc)
 	n.call("derive_full")
 	var d: Dictionary = n.call("digests")
 	var out := {}

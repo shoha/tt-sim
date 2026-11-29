@@ -21,6 +21,10 @@ struct FieldsInput {
 	const float *heights = nullptr;
 	int64_t columns = 0;
 	int64_t rows = 0;
+	// Where sample (x, z) of the heights lies: heights[z * pitch + x * stride] (pitch 0: columns).
+	// The derive's Painted stages read the document grid inside H2 (pitch 2 derive rows, stride 2).
+	int64_t pitch = 0;
+	int64_t stride = 1;
 	double step_x = 0.0;
 	double step_y = 0.0;
 	int64_t r = 1;
