@@ -1,0 +1,60 @@
+// The authored ground as a static grid displaced in the vertex shader (card terraform-p3-grid;
+// GroundGrid, docs/systems/authored_terrain.md "The displaced grid"). Under the terraforming
+// core's switch the ground's meshes are flat grids, one per derive tile, whose UV holds each
+// vertex's global derive sample (an integer, every second sample: the document's resolution).
+// Where `ground_grid` is on, vertex() moves the vertex to its height from the derive's H2 tiles
+// (`grid_h2`: one 64 x 64 tile per layer, 66 x 66 R32F with a one-sample apron, TerraDerive
+// tile_bytes kind 4) and takes TerrainMeshBuilder.shade_normal on the document grid (NORMAL_SPAN 2
+// document samples each side, [1 2 1] across, one-sided at the map edge), read across layers, so
+// two tiles' shared border vertices get the same position and normal. The rule fields the chunks
+// carry in UV2 (curvature, steepness nearby) come from `grid_rf` (tile_bytes kind 5: the tile's
+// 32 x 32 document samples, 34 x 34 RGF with an apron). Off (the default) the mesh is drawn as
+// built, so the chunk path is unchanged. Every material that draws the grid holds the same
+// uniforms (GroundGrid.bind); a held stroke rewrites only the touched layers.
+#ifndef GROUND_GRID_INC
+#define GROUND_GRID_INC
+
+uniform bool ground_grid = false;
+uniform sampler2DArray grid_h2 : filter_nearest, repeat_disable;
+uniform sampler2DArray grid_rf : filter_nearest, repeat_disable;
+uniform int grid_tiles_x = 1;
+// The derive grid: samples per axis, metres between samples, sample 0's map position.
+uniform ivec2 grid_size = ivec2(1);
+uniform vec2 grid_step = vec2(0.125);
+uniform vec2 grid_origin = vec2(0.0);
+
+// The derive's ground height at global sample `g` (clamped to the grid). The owning tile is
+// always read, so the aprons are never needed and a border sample lives in one layer only.
+float grid_h(ivec2 g) {
+	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
+	ivec2 t = c / 64;
+	return texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0).r;
+}
+
+// The rule fields (curvature, steepness nearby) of the document sample at derive sample `g`.
+vec2 grid_fields(ivec2 g) {
+	ivec2 d = clamp(g, ivec2(0), grid_size - 1) / 2;
+	ivec2 t = d / 32;
+	return texelFetch(grid_rf, ivec3(d - t * 32 + 1, t.y * grid_tiles_x + t.x), 0).rg;
+}
+
+// The map position and the shading normal of the document sample at derive sample `g`.
+void grid_vertex(ivec2 g, out vec3 pos, out vec3 nrm) {
+	ivec2 last = grid_size - 1;
+	ivec2 a = max(g - 4, ivec2(0));
+	ivec2 b = min(g + 4, last);
+	ivec2 m = max(g - 2, ivec2(0));
+	ivec2 p = min(g + 2, last);
+	float sx = (0.5 * (grid_h(ivec2(b.x, g.y)) - grid_h(ivec2(a.x, g.y)))
+			+ 0.25 * (grid_h(ivec2(b.x, m.y)) - grid_h(ivec2(a.x, m.y)))
+			+ 0.25 * (grid_h(ivec2(b.x, p.y)) - grid_h(ivec2(a.x, p.y))))
+		/ (float(b.x - a.x) * grid_step.x);
+	float sz = (0.5 * (grid_h(ivec2(g.x, b.y)) - grid_h(ivec2(g.x, a.y)))
+			+ 0.25 * (grid_h(ivec2(m.x, b.y)) - grid_h(ivec2(m.x, a.y)))
+			+ 0.25 * (grid_h(ivec2(p.x, b.y)) - grid_h(ivec2(p.x, a.y))))
+		/ (float(b.y - a.y) * grid_step.y);
+	ivec2 c = clamp(g, ivec2(0), last);
+	pos = vec3(grid_origin.x + float(c.x) * grid_step.x, grid_h(c), grid_origin.y + float(c.y) * grid_step.y);
+	nrm = normalize(vec3(-sx, 1.0, -sz));
+}
+#endif

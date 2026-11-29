@@ -91,6 +91,8 @@ var _ground: ShaderMaterial = null
 var _skirt: ShaderMaterial = null
 ## The small stones' dabs' material (DAB_SHADER), every ground parameter the ground's (siblings()).
 var _dab: ShaderMaterial = null
+## The GroundGrid the ground materials are bound to: its instance id, 0 for none, -1 before.
+var _grid_bound := -1
 ## Node instance id -> [node, the material_override it had].
 var _overrides: Dictionary = {}
 ## [mesh, surface, original, stand-in, plant entry] per replaced scatter surface.
@@ -545,6 +547,12 @@ func glb_map() -> RefCounted:
 
 ## Puts the painted ground on a terrain chunk or the skirt (anything else is left).
 func _dress(node: Node) -> void:
+	if node is GroundGrid:
+		# The displaced grid's tiles: the ground's material (its grid uniforms: _ground_material()).
+		var tiles := (node as GroundGrid).tiles()
+		for t in tiles:
+			_dress_as(tiles[t], _ground_material())
+		return
 	var geometry := node as GeometryInstance3D
 	if geometry == null or _overrides.has(geometry.get_instance_id()):
 		return
@@ -583,6 +591,15 @@ func _ground_material() -> ShaderMaterial:
 			material.set_shader_parameter(&"brushes", PainterBrushes.texture())
 			material.set_shader_parameter(&"brushes_present", true)
 		_skirt.set_shader_parameter(&"skirt", true)
+		_grid_bound = -1
+	# The displaced grid's uniforms (on for a terrain the grid draws, else off), on all three so the
+	# siblings stay equal; the skirt and the dabs never displace (painter_ground_body's vertex()).
+	var grid: GroundGrid = _terrain.ground_grid if is_instance_valid(_terrain) else null
+	var grid_id := grid.get_instance_id() if grid != null else 0
+	if grid_id != _grid_bound:
+		_grid_bound = grid_id
+		for material: ShaderMaterial in [_ground, _skirt, _dab]:
+			GroundGrid.bind(material, grid)
 	# The persistent ground fire (FireField) binds its bake to the terrain's own material, which
 	# these replace: they take the same bake and draw the char and the glow their own way. (The
 	# skirt lies past the map, where no fire burns.)

@@ -323,8 +323,9 @@ func _release_idle(delta: float) -> void:
 func _watch_ground(delta: float) -> void:
 	var mat := terrain.get_material()
 	var chunks := 0
-	for cell in terrain.chunk_cells():
-		var mi := terrain.get_chunk(cell)
+	var nodes := GroundGrid.ground_nodes(terrain)
+	for cell: Vector2i in nodes:
+		var mi: MeshInstance3D = nodes[cell]
 		if mi != null and mi.mesh != null:
 			chunks += 1
 	var look := terrain.ground_look()

@@ -25,10 +25,22 @@ render_mode cull_front, unshaded, shadows_disabled, world_vertex_coords;
  * MANAGED BY: TerrainBackCaster (utils/terrain/terrain_back_caster.gd).
  */
 
+// The displaced grid's inputs (GroundGrid's own caster material turns it on; the chunks' is off).
+#include "res://shaders/ground_grid.gdshaderinc"
+
 // Metres the caster moves toward the light.
 uniform float push_m = 0.3;
 
 void vertex() {
+	if (ground_grid) {
+		// The grid's vertex from the derive's tiles in the map frame, then into the world as
+		// world_vertex_coords has the chunks' already.
+		vec3 grid_pos;
+		vec3 grid_nrm;
+		grid_vertex(ivec2(UV + 0.5), grid_pos, grid_nrm);
+		VERTEX = (MODEL_MATRIX * vec4(grid_pos, 1.0)).xyz;
+		NORMAL = normalize(mat3(MODEL_MATRIX) * grid_nrm);
+	}
 	if (PROJECTION_MATRIX[3][3] == 1.0) {
 		// An orthographic pass (the sun): toward the light is the view's +z.
 		VERTEX += normalize(INV_VIEW_MATRIX[2].xyz) * push_m;

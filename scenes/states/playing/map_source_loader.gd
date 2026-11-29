@@ -456,6 +456,13 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	root.add_child(terrain)
 	BootTrace.mark("load: ground created")
 	var chunk_cells := TerrainMeshBuilder.chunk_cells(doc)
+	# Under the core's switch the displaced grid draws the ground from the settled derive's tiles
+	# (GroundGrid; card terraform-p3-grid) once its Painted stages are on (the rule fields): no
+	# chunk is built. Without them (a refused plan) the chunks build as they do with the switch off.
+	if session != null and GroundGrid.enabled and session.call("set_painted"):
+		GroundGrid.attach(terrain, session.call("settled_derive"))
+		session.call("take_fields_changed")
+		chunk_cells.clear()
 	var next := 0
 	while next < chunk_cells.size():
 		await tree.process_frame
