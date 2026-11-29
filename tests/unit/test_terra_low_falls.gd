@@ -14,6 +14,16 @@ const BANK_FROM_M := 0.3
 const BANK_TO_M := 4.0
 ## The last metres of a joined river's line are left out: its banks there are the receiver's.
 const JOIN_SKIP_M := 2.0
+## Card chute-bank: bank spill this deep or less is the waterline's own wobble (the field's
+## course and the carve's disagree by a few centimetres on a bend), not a sheet.
+const SPILL_EDGE_M := 0.02
+## How far above a chute's ramp its bank holds a shoulder (terra_stages.h CHUTE_SHOULDER_M).
+const SHOULDER_ABOVE_M := 1.25
+## The chutes card's synthetic rivers on a 0.15 slope: straight (four chutes) and bent.
+const SLOPE_LINE := [Vector2(26.0, 0.0), Vector2(-26.0, 0.0)]
+const BEND_LINE := [
+	Vector2(26.0, -8.0), Vector2(5.0, -8.0), Vector2(-5.0, 8.0), Vector2(-26.0, 8.0)
+]
 
 var _doc: MapDocument
 var _derive: Object
@@ -195,6 +205,140 @@ func test_the_chute_white_stays_inside_the_water() -> void:
 	assert_gt(calm, 0, "the corpus has bank spill beside its rivers")
 	assert_eq(white_on_calm, 0, "no white on the bank's calm sheet")
 	assert_gt(channel_hi, 0.5, "the channel keeps its white")
+
+
+## A chute's banks hold its water (card chute-bank): the bank beside the ramp stands at or over
+## the chute's line from a quarter metre past the water out to the field's bank reach (the smooth
+## minimum, gated on the lower reach's level, cut it up to 0.11 m under the line), on the corpus
+## chute and the 0.15 slope's four.
+func test_a_chute_s_bank_shoulder_stands_over_its_water() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var trib: Dictionary = (_derive.call("water_records") as Dictionary)["rivers"][1]
+	var corpus := _lowest_shoulder(_derive, _doc, trib)
+	var slope := _built(SLOPE_LINE)
+	var r: Dictionary = (slope.derive.call("water_records") as Dictionary)["rivers"][0]
+	var four := _lowest_shoulder(slope.derive, slope.doc, r)
+	gut.p("bank over the chute line, lowest: corpus %.3f m, slope %.3f m" % [corpus, four])
+	assert_gte(corpus, 0.0, "the corpus chute's bank stands over its line")
+	assert_gte(four, 0.0, "the slope's chute banks stand over their lines")
+
+
+## No water lies on the bank beside a chute (card chute-bank, owner on chute-foam's look: "the
+## glassy patch on the bank should go too"): the field's bank spill (calm water past the channel)
+## beside a chute's run and its approach is at most a wet edge, never a sheet (it was up to 0.12 m
+## deep over 144 samples beside the corpus chute), on the corpus, the 0.15 slope and the bent river.
+func test_no_water_lies_on_a_chute_s_banks() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var docs := {"corpus": _doc, "slope": _built(SLOPE_LINE).doc, "bend": _built(BEND_LINE).doc}
+	for tag: String in docs:
+		var got := _chute_bank_spill(docs[tag])
+		gut.p(
+			(
+				"%s: %d chutes, bank spill beside them %d samples, deepest %.3f m"
+				% [tag, got.chutes, got.count, got.deepest]
+			)
+		)
+		assert_gt(got.chutes, 0, "%s has chutes" % tag)
+		assert_lte(got.deepest, SPILL_EDGE_M, "%s: no sheet of water on a chute's bank" % tag)
+
+
+## A 0.15 slope with one river along `line` (the chutes card's synthetic maps), derived, with its
+## water bodies: {"doc", "derive"}.
+func _built(line: Array) -> Dictionary:
+	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
+	var terra := TerraDoc.new()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([5.0, 0.15, 0.0]))
+	var course := PackedVector2Array(line)
+	terra.add(TerraCore.RIVER, TerraWaterTools.river_data(course, PackedFloat32Array([1.4]), 0.6))
+	var d := TerraCache.derive_for(terra, doc)
+	doc.heights = d.call("doc_heights")
+	var water := TerraBridge.water_of(d, doc)
+	doc.water_bodies = water["bodies"]
+	doc.pond_mask = water["pond_mask"]
+	return {"doc": doc, "derive": d}
+
+
+## The bank spill of `doc`'s water field beside each chute: samples of a stroke's own bank spill
+## whose nearest point of the stroke's course lies on a chute's run or SHOULDER_ABOVE_M above it.
+## {"chutes", "count" (deeper than SPILL_EDGE_M), "deepest"}.
+func _chute_bank_spill(doc: MapDocument) -> Dictionary:
+	var f := WaterField.build(doc)
+	var out := {"chutes": 0, "count": 0, "deepest": 0.0}
+	for chain in RiverProfile.strokes(doc.water_bodies):
+		var typed: Array[WaterBody] = []
+		typed.assign(chain)
+		var profile := RiverProfile.for_doc(doc, typed)
+		var runs: Array[Vector2] = []
+		for k in profile.chute_runs.size():
+			if profile.chute_runs[k] > 0.0:
+				var b := profile.bounds[k]
+				runs.append(Vector2(b - SHOULDER_ABOVE_M, b + profile.chute_runs[k]))
+		out.chutes += runs.size()
+		if runs.is_empty():
+			continue
+		for i in f.depth.size():
+			if f.spill[i] != WaterField.SPILL_BANK or not f.depth[i] > 0.0 or f.owner[i] != typed[0].id:
+				continue
+			var p := f.origin + Vector2(i % f.size.x, i / f.size.x) * f.step
+			var s := _arc_of(profile, p)
+			for run in runs:
+				if s >= run.x and s <= run.y:
+					out.deepest = maxf(out.deepest, f.depth[i])
+					out.count += 1 if f.depth[i] > SPILL_EDGE_M else 0
+					break
+	return out
+
+
+## The arc length of the point of `profile`'s course nearest `p`.
+func _arc_of(profile: RiverProfile, p: Vector2) -> float:
+	var best := INF
+	var at := 0.0
+	for k in profile.points.size() - 1:
+		var a := profile.points[k]
+		var ab := profile.points[k + 1] - a
+		var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-12), 0.0, 1.0)
+		var d2 := p.distance_squared_to(a + ab * t)
+		if d2 < best:
+			best = d2
+			at = lerpf(profile.arc[k], profile.arc[k + 1], t)
+	return at
+
+
+## The lowest H2 less the chute line beside every point on a chute of record `r` (the derive `d` of
+## `doc`), from a quarter metre past the water out to the field's bank reach on either side.
+func _lowest_shoulder(d: Object, doc: MapDocument, r: Dictionary) -> float:
+	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
+	var w := 2 * (doc.samples_x() - 1) + 1
+	var h := 2 * (doc.samples_z() - 1) + 1
+	var ext := doc.extent_m()
+	var step := Vector2(ext.x / (w - 1), ext.y / (h - 1))
+	var pts: PackedFloat32Array = r["pts"]
+	var line: PackedFloat32Array = r["chute"]
+	var s := _arcs(r)
+	var hw := float(r["hw"])
+	var joined := int(r["recv_river"]) >= 0 or int(r["recv_pond"]) >= 0
+	var lowest := INF
+	for c: Dictionary in _chutes(r):
+		var k: int = c.k
+		var s0 := (s[k - 1] + s[k]) * 0.5
+		var run := WaterFalls.chute_run(float(c.drop), float(c.room))
+		for j in range(k, s.size() - 1):
+			if s[j] - s0 > run or (joined and s[-1] - s[j] < JOIN_SKIP_M):
+				break
+			var p := Vector2(pts[2 * j], pts[2 * j + 1])
+			var t := Vector2(pts[2 * j + 2], pts[2 * j + 3]) - p
+			var nrm := Vector2(-t.y, t.x).normalized()
+			var off := hw + 0.25
+			while off <= hw + WaterGeometry.RIVER_BANK_M + 1e-4:
+				for side in [-1.0, 1.0]:
+					var q: Vector2 = p + nrm * off * side
+					lowest = minf(lowest, _bilinear(h2, w, h, ext, step, q) - line[j])
+				off += 0.25
+	return lowest
 
 
 ## A crossing of any kind over a chute's run is refused as a fall (owner, 2026-11-23, GAP-C1), and a

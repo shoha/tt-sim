@@ -448,6 +448,19 @@ static double bank_noise(int id, double s) {
 	return a + (b - a) * u;
 }
 
+/// Whether segment k of river `rv` lies on a chute's ramp or on its approach (CHUTE_SHOULDER_M of
+/// arc above the ramp, where a cross slope leaves the downhill bank under the upper level, as on the
+/// bend's diagonal): the carve's line leaves the level at a point of it or that far downstream.
+static bool chute_beside(const River &rv, int k) {
+	double s_end = rv.l.s[k + 1] + CHUTE_SHOULDER_M;
+	for (int j = k; j < rv.l.n() && rv.l.s[j] <= s_end; j++) {
+		if (rv.chute[j] != rv.level[j]) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, float *H1, float *WL) {
 	double bx0, bz0, bx1, bz1;
 	rect_world_box(g, r, bx0, bz0, bx1, bz1);
@@ -482,7 +495,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 			int64_t o = int64_t(j) * g.w + i;
 			double x = g.wx(i), z = g.wz(j);
 			double h = H0[o];
-			double cut = 1e30, fill = -1e30, ctrl_c = 1e30, ctrl_l = 0.0;
+			double cut = 1e30, fill = -1e30, ctrl_c = 1e30, ctrl_l = 0.0, ctrl_b = 0.0;
 			bool ctrl = false, ctrl_zone = false;
 			for (int ri : near_rivers) {
 				const River &rv = w.rivers[ri];
@@ -506,6 +519,11 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// reach, so WL holds one level per reach (the bridge's bodies).
 				double L = rv.chute[bk] + (double(rv.chute[bk + 1]) - rv.chute[bk]) * bt;
 				double Lw = bt < 0.5 ? rv.level[bk] : rv.level[bk + 1];
+				// On a chute's ramp the water meets the bank at the line, above the reach's level
+				// (CHUTE_SHOULDER_M): the smooth minimum is gated on it and the fill holds a wider
+				// shoulder. Off a ramp the line is the level and nothing changes.
+				bool ramp = rv.chute[bk] != rv.level[bk] || rv.chute[bk + 1] != rv.level[bk + 1];
+				double Lb = ramp ? std::max(L, Lw) : Lw;
 				double s = rv.l.s[bk] + (rv.l.s[bk + 1] - rv.l.s[bk]) * bt;
 				double hw = rv.hw;
 				double c, f = -1e30;
@@ -517,14 +535,16 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					// valley side, never a trench wall at the reach).
 					double x = d - hw;
 					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv.id, s);
+					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
-					f = std::min(c, L + 0.08 - std::max(0.0, x - 0.25) * 0.7);
+					f = std::min(c, L + 0.08 - std::max(0.0, x - shoulder) * 0.7);
 				}
 				cut = std::min(cut, c);
 				fill = std::max(fill, f);
 				if (c < ctrl_c) {
 					ctrl_c = c;
 					ctrl_l = Lw;
+					ctrl_b = Lb;
 					ctrl = true;
 					ctrl_zone = d < hw;
 				}
@@ -547,6 +567,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				if (c < ctrl_c) {
 					ctrl_c = c;
 					ctrl_l = L;
+					ctrl_b = L;
 					ctrl = true;
 					ctrl_zone = sd < 0.0;
 				}
@@ -554,9 +575,10 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 			double hf = std::max(h, fill);
 			double hh = std::min(hf, cut);
 			// Round 3: where the cut meets higher ground, a smooth minimum (no crease), only up
-			// the bank (k is 0 within 0.1 m of the level, so the waterline is never moved).
+			// the bank (k is 0 within 0.1 m of the water, so the waterline is never moved; on a
+			// chute's ramp the water stands at the line, ctrl_b, not the reach's level).
 			if (ctrl && cut < 1e29) {
-				double k = BANK_SOFT * smoothstep(0.1, 0.6, cut - ctrl_l);
+				double k = BANK_SOFT * smoothstep(0.1, 0.6, cut - ctrl_b);
 				double e = std::max(k - std::abs(hf - cut), 0.0);
 				hh -= k > 0.0 ? e * e / (4.0 * k) : 0.0;
 			}

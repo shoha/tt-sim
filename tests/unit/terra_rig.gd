@@ -24,13 +24,31 @@ static func build(parent: Node, with_section := true) -> TerraRig:
 	if with_section:
 		rig.doc.terra = rig.corpus.terra
 	rig.root = await MapSourceLoader.new(parent.get_tree()).build_async("", rig.doc)
-	parent.add_child(rig.root)
-	var scatter := rig.root.get_node_or_null(MapSourceLoader.SCATTER_NODE) as AuthoredScatter
-	if scatter != null:
-		scatter.attach_document(rig.doc)
-	rig.history = AuthoringHistory.new()
-	rig.editor = AuthoringEditor.create(rig.doc, rig.root, rig.history)
+	rig._edit_under(parent)
 	return rig
+
+
+## The map saved at `path` reopened through the real load path (MapSourceLoader.load_async) under
+## `parent`, with an authoring editor over it, as an author reopening it gets; null when it does
+## not load. Its `corpus` is null.
+static func open(parent: Node, path: String) -> TerraRig:
+	var rig := TerraRig.new()
+	var loader := MapSourceLoader.new(parent.get_tree())
+	rig.root = await loader.load_async("", path)
+	if rig.root == null:
+		return null
+	rig.doc = loader.document
+	rig._edit_under(parent)
+	return rig
+
+
+func _edit_under(parent: Node) -> void:
+	parent.add_child(root)
+	var scatter := root.get_node_or_null(MapSourceLoader.SCATTER_NODE) as AuthoredScatter
+	if scatter != null:
+		scatter.attach_document(doc)
+	history = AuthoringHistory.new()
+	editor = AuthoringEditor.create(doc, root, history)
 
 
 func session() -> TerraSession:
