@@ -557,6 +557,9 @@ func land_held_paint() -> void:
 		if painted.has_area():
 			terrain.layer_binding().held_written.emit()
 		return
+	if _ids_moved and session.painted_on():
+		# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
+		session.set_painted()
 	if painted.has_area() or _ids_moved:
 		_land_paint(painted, false)
 
