@@ -158,6 +158,7 @@ func test_the_bundle_holds_only_the_used_assets_biome_rules_and_surfaces() -> vo
 		paths,
 		[
 			"alienworld/assets/catalog.json",
+			"alienworld/assets/thumbs/Crystal_Spire_v0.webp",
 			"alienworld/assets/tree/Crystal_Spire_v0.glb",
 			"alienworld/biomes/crystal_basin.json",
 			"alienworld/library.json",
@@ -261,7 +262,7 @@ func test_the_host_refuses_what_it_does_not_have_or_what_ships_with_the_game() -
 	major["version"] = "9.0.0"
 	assert_eq(LibraryTransfer.quote(major, host)["code"], "version")
 	var bad := request.duplicate(true)
-	bad["protocol"] = 2
+	bad["protocol"] = LibraryPartial.PROTOCOL + 1
 	assert_eq(LibraryTransfer.quote(bad, host)["code"], "request")
 	var official := host.duplicate(true)
 	official["alienworld"]["official"] = true

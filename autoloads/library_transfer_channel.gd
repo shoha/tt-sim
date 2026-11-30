@@ -5,9 +5,9 @@ extends Node
 ## docs/systems/library.md "Multiplayer"). A sub-component of AssetManager
 ## (AssetManager.library_transfer; RPCs live at /root/AssetManager/LibraryTransfer on every peer).
 ##
-## Protocol (LibraryPartial.PROTOCOL 1; every peer runs the host's game version, the same-version
-## gate, so a peer without this node never joins, and a reply with another protocol number is
-## refused with a message):
+## Protocol (LibraryPartial.PROTOCOL 2, since a partial carries its asset pictures; every peer
+## runs the host's game version, the same-version gate, so a peer without this node never joins,
+## and a reply with another protocol number is refused with a message):
 ##   1. client -> host `_rpc_library_quote(request_id, request)`: the library, the version and hash
 ##      the map names, the used asset, biome and surface ids and the libraries the client has.
 ##   2. host -> client `_rpc_library_quote_reply(request_id, reply)`: what it would send (names,
@@ -134,7 +134,9 @@ func decide(peer_id: int, request_id: int, request: Dictionary) -> Dictionary:
 	var denied := LibraryTransfer.authorize(request, usage)
 	if denied != "":
 		return _refusal("not_used", denied)
-	var reply := LibraryTransfer.quote(request, _served())
+	# The quote, with the asset pictures encoded on workers first (LibraryPartialThumbs), so no
+	# frame of the host's game carries an encode; the bundle that follows reads them cached.
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, _served())
 	if reply["ok"]:
 		var pending: Dictionary = _host_requests.get(peer_id, {})
 		while pending.size() >= MAX_PENDING_PER_PEER:

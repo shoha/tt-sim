@@ -343,6 +343,28 @@ func test_what_arrives_is_the_hosts_bytes_checked_end_to_end() -> void:
 	assert_false(info["partial"].is_empty())
 
 
+func test_every_asset_a_guest_receives_has_a_picture() -> void:
+	var doc := Tw.map_using_spire()
+	doc.scatter[Tw.SHARD] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1])
+	_host.usage = LibraryTransfer.usage_of([doc])
+	var out := await _fetch(doc)
+	assert_eq(out["installed"], ["alienworld"], str(out))
+	var folder := _received().path_join("alienworld")
+	var parsed: Dictionary = JSON.parse_string(
+		FileAccess.get_file_as_string(folder.path_join(LibraryPartial.CATALOG_FILE))
+	)
+	var catalog := {}
+	for entry: Dictionary in parsed["assets"]:
+		catalog[String(entry["id"])] = entry
+	assert_eq(catalog.keys().size(), 2, "the spire and the shard")
+	var context := {"library": "alienworld", "catalog": catalog, "folder": folder}
+	for record in DesignerCatalog.groups(LibraryQuery.candidates(context)):
+		var thumb := String(record["thumb"])
+		assert_true(thumb.ends_with(".webp"), "%s has a picture: %s" % [record["name"], thumb])
+		assert_not_null(AssetThumbnails.texture(thumb), thumb)
+	AssetThumbnails.clear()
+
+
 func test_a_map_that_needs_nothing_asks_nothing() -> void:
 	var doc := MapDocument.new()
 	doc.scatter["forest_summer_s1/Oak"] = PackedFloat32Array([0, 0, 0, 0, 0, 0, 1, 1, 1, 1])

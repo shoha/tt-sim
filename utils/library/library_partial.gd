@@ -11,16 +11,21 @@ extends RefCounted
 ## biomes/*.json, the GLBs, surfaces/) with the SAME id and version as the host's, marked by a
 ## `partial` block in library.json: {format, source_version, source_hash, assets (the catalog
 ## ids kept), biomes, surfaces, assets_only, bytes}. Its catalog lists only the used assets, with
-## `sha256` and `bytes` always set; its biome-defs keep only the rules whose assets are used. A
-## dependency's assets that the map uses travel as an `assets_only` partial of the dependency (no
-## biomes) unless the client already has a compatible one.
+## `sha256` and `bytes` always set and `thumb` naming the small WebP picture the host re-encoded
+## for it (LibraryPartialThumbs; absent when the picture is missing or over the caps); its
+## biome-defs keep only the rules whose assets are used. A dependency's assets that the map uses
+## travel as an `assets_only` partial of the dependency (no biomes) unless the client already has
+## a compatible one.
 ##
 ## The wire bundle is one blob of files keyed `<library id>/<relative path>`: the magic `TTLP`,
 ## a version byte, a u32 count, then per file a u16 path length, the path, a u32 size and the
 ## bytes. decode() checks counts, sizes and bounds BEFORE it allocates, so a hostile header
 ## cannot ask for memory the caps do not allow.
 
-const PROTOCOL := 1
+## The transfer messages' protocol: 2 since a partial carries its asset pictures
+## (`assets/thumbs/<id>.webp`, which a protocol 1 client refuses as extra files).
+const PROTOCOL := 2
+## The partial block's format (unchanged by the pictures: a kept copy without them is valid).
 const FORMAT := 1
 const BUNDLE_VERSION := 1
 const MAGIC: PackedByteArray = [0x54, 0x54, 0x4C, 0x50]
@@ -517,7 +522,8 @@ static func trim_library(library: Dictionary, info: Dictionary) -> Dictionary:
 
 
 ## assets/catalog.json holding only `kept` ids (in catalog order), without file references the
-## partial does not carry.
+## partial does not carry: the host's `thumb` and `sidecar` are dropped here, and
+## LibraryPartialThumbs.attach names the re-encoded picture the partial carries instead.
 static func trim_catalog(read: Dictionary, kept: Array[String]) -> Dictionary:
 	var catalog: Dictionary = read.get("catalog", {})
 	var entries: Array = []
@@ -627,6 +633,7 @@ static func inspect(files: Dictionary, expect: Dictionary) -> Dictionary:
 	if errors.is_empty() and bool(read["ok"]):
 		_check_extra(files, read, errors)
 		_check_assets(files, read, errors)
+		LibraryPartialThumbs.check(files, read, errors, out["warnings"])
 	if errors.is_empty():
 		_dry_run(read, partial, expect, errors, out["warnings"])
 	out["ok"] = errors.is_empty()
@@ -712,9 +719,12 @@ static func _check_partial(library: Dictionary, errors: Array) -> Dictionary:
 
 
 ## Every file must be one the library names: library.json, the catalog, the biome-defs the reader
-## accepted, a catalog entry's GLB or a surface set's files. Anything else is an extra file.
+## accepted, a catalog entry's GLB or picture (at its fixed path, LibraryPartialThumbs) or a
+## surface set's files. Anything else is an extra file.
 static func _check_extra(files: Dictionary, read: Dictionary, errors: Array) -> void:
-	var allowed := {LIBRARY_FILE: true, CATALOG_FILE: true}
+	var allowed := LibraryPartialThumbs.allowed(read)
+	allowed[LIBRARY_FILE] = true
+	allowed[CATALOG_FILE] = true
 	for item: Dictionary in read.get("biomes", []):
 		allowed["biomes/" + String(item["file"])] = true
 	for id: String in read.get("catalog", {}):

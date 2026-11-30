@@ -540,9 +540,10 @@ static func _thumbnail_texture(file: String) -> Texture2D:
 	return made
 
 
-## The JPG or PNG `file` decoded from its bytes (never loaded as a resource), shrunk to at most
-## `max_side` pixels a side, or null for a missing, oversized (MAX_THUMB_BYTES, or a header over
-## MAX_GLB_TEXTURE_PX) or undecodable file. Biome thumbnails and AssetThumbnails use it.
+## The JPG, PNG or WebP `file` decoded from its bytes (never loaded as a resource), shrunk to at
+## most `max_side` pixels a side, or null for a missing, oversized (MAX_THUMB_BYTES, or a header
+## over MAX_GLB_TEXTURE_PX) or undecodable file. Biome thumbnails and AssetThumbnails use it (a
+## host-sent library's asset pictures are WebP, LibraryPartialThumbs).
 static func thumbnail_image(file: String, max_side: int) -> Image:
 	if not FileAccess.file_exists(file):
 		return null
@@ -552,16 +553,20 @@ static func thumbnail_image(file: String, max_side: int) -> Image:
 	var bytes := handle.get_buffer(handle.get_length())
 	handle.close()
 	# The size is read from the header before anything is decoded.
-	var dims := GlbGuard.image_size(bytes.slice(0, GlbGuard.HEAD_BYTES))
+	var extension := file.get_extension().to_lower()
+	var dims := _picture_size(bytes, extension)
 	var limit := LibraryContracts.MAX_GLB_TEXTURE_PX
 	if dims == Vector2i.ZERO or dims.x > limit or dims.y > limit:
 		return null
 	var picture := Image.new()
-	var err := (
-		picture.load_png_from_buffer(bytes)
-		if file.get_extension().to_lower() == "png"
-		else picture.load_jpg_from_buffer(bytes)
-	)
+	var err: Error
+	match extension:
+		"png":
+			err = picture.load_png_from_buffer(bytes)
+		"webp":
+			err = picture.load_webp_from_buffer(bytes)
+		_:
+			err = picture.load_jpg_from_buffer(bytes)
 	if err != OK or picture.is_empty():
 		return null
 	var side := maxi(picture.get_width(), picture.get_height())
@@ -571,6 +576,19 @@ static func thumbnail_image(file: String, max_side: int) -> Image:
 			maxi(1, int(picture.get_width() * scale)), maxi(1, int(picture.get_height() * scale))
 		)
 	return picture
+
+
+## The pixel size a picture's header declares (PNG and JPG through GlbGuard, WebP through
+## SurfaceBake.webp_header), Vector2i.ZERO when the header does not read.
+static func _picture_size(bytes: PackedByteArray, extension: String) -> Vector2i:
+	if extension == "webp":
+		var header := SurfaceBake.webp_header(
+			bytes.slice(0, SurfaceBake.WEBP_HEADER_BYTES), bytes.size()
+		)
+		if not bool(header.get("ok", false)):
+			return Vector2i.ZERO
+		return Vector2i(int(header["width"]), int(header["height"]))
+	return GlbGuard.image_size(bytes.slice(0, GlbGuard.HEAD_BYTES))
 
 
 static func _texture_image(loaded: Texture2D) -> Image:

@@ -130,6 +130,7 @@
 		"res://tests/unit/test_library_structure_store.gd",
 		"res://tests/unit/test_library_structure_transfer.gd",
 		"res://tests/unit/test_library_structures.gd",
+		"res://tests/unit/test_library_partial_thumbs.gd",
 		"res://tests/unit/test_library_transfer.gd",
 		"res://tests/unit/test_library_transfer_consent.gd",
 		"res://tests/unit/test_library_transfer_flow.gd",
