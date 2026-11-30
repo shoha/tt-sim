@@ -309,12 +309,37 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   followed it as a blue band on the orange ground: a mood's `cliff-own` (winter 0.85, else 0) moves
   the cliff's chroma and hue that share of the way, in OKLab's a-b plane, to the bare rock's own (the
   surface's colour as the summer cliff paints it, at the mood's lightness), so a winter face is warm
-  rock under the snow. On a face
-  (slope over 0.3 to 0.6) the tone steps in soft strata bands 0.6 m high by the pixel's height, each
-  band's top 9 % lighter and its foot 7 % darker (`cliff-strata`); no marks are searched on a face
-  (slope over 0.4: laid in XZ they stretched down it as smears). A convex rim (the mean curvature
-  from the screen derivatives of the normal and position over 0.5 to 0.9 per metre, broken by a
-  brush noise) takes a lit lip of `cliff-edge` (0.22) and a concave foot a darker one.
+  rock under the snow. No marks are searched on a face (slope over 0.4: laid in XZ they stretched
+  down it as smears). A convex rim (the mean curvature from the screen derivatives of the normal and
+  position over 0.5 to 0.9 per metre, broken by a brush noise) takes a lit lip of `cliff-edge`
+  (0.22) and a concave foot a darker one.
+- **Rock planes** (card look-cliffs, 2026-11-29; owner, board item 52: "A: painted planes in the
+  rock"; look-pending). With the shading field (every authored map) a face (the pixel's slope over
+  0.38) is painted as a few big planes, not strata: a 3D Voronoi of 3.8 x 3.4 x 3.8 m cells
+  (`FACET_CELL`, so any heading cuts its own planes), its borders bent by a slow warp and chipped
+  (the point shifts by the hash of the nearest 1.4 m chip cell, up to 1 m, so a border jumps where a
+  chip's border crosses it: an angular, broken edge, not a ruled panel line). Each plane yaws up to
+  35 degrees and tips up to 15 off the face, and light()'s terminator reads its normal, so a plane
+  turned from the sun is the shade's violet as a whole. Lit planes are ochre or cream in two steps
+  (the sky-tipped ones creamier); one turned round from the sun's side (`PLANE_HALF_AT`) is a warm
+  sienna half tone of its own colour (`PLANE_HALF`), else one facing the sun more is a step lighter
+  (`PLANE_BRIGHT`), so the planes read under a high sun too (the bright step barely shows through
+  the tonemapper; the half tone carries the read). Planes meet in a value step only: round 1 drew
+  dark seams where two planes straddled a step and mixed the half tone toward the violet, and the
+  owner read them as "weird dark blotches" and "dark facets with the outlines" (a grey-mauve
+  (145,118,110) inside (121,98,99) lines on a (194,160,122) face). In shade a plane tipped up takes
+  the sky, the concave foot a warm bounce, and under a low sun a plane turned toward the sun's side
+  a rose (`SHADE_ROSE`), so a face in its own shade at golden hour still shows its planes. The rock
+  between faces (a tier's ledges, a rim) takes the planes' warm colour and violet shade (in its
+  plain colour each ledge was a grey-beige band, a layer cake). Below a face, gentle ground with a
+  face within 2.8 m uphill (three field taps up the gradient, the reach swelling in slow lobes) is a
+  scree apron: the rock's colour paler and a little cool, with sparse brush-edged stones. The tree
+  canopies' cast shadows on a face stay the plain shade colour (owner: "the shadows from the tree are
+  fine"). Without the field (a GLB map's terrain) the face keeps the strata: soft bands 0.6 m high
+  by the pixel's height, each band's top 9 % lighter and its foot 7 % darker (`cliff-strata`). Cost:
+  +0.07 ms GPU at gorge zoom 16 against main's strata (in-run, 6 balanced pairs, 2.93 against 3.00
+  ms; round 1's planes without chips were +0.04): rock pixels only pay the 8-cell chip and 27-cell
+  plane search.
 - **Polish** (card painter-ground-polish, 2026-11-19; look-pending). The lip and foot count only
   where a steep face is near (the slope, or the slope half a metre on by its own screen gradient,
   over 0.12 to 0.3): a shallow crease on a tier's top, where two strokes' round caps meet at a

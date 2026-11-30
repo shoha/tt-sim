@@ -3,9 +3,11 @@ extends GutTest
 ## The painted ground's path surfaces and cliff stone (PainterGroundPaths, card
 ## painter-ground-surfaces): every core path surface has a pattern, a map's path surfaces take
 ## slots with their own tones, the slot map marks where each lies, and the cliff stone is warmer
-## than the stone and follows the map's own cliff surface.
+## than the stone and follows the map's own cliff surface; the rock's painted planes (card
+## look-cliffs) are big and meet in a warm value step.
 
 const BIOMES_DIR := "res://libraries/core/biomes"
+const GROUND_BODY := "res://painter/shaders/painter_ground_body.gdshaderinc"
 
 
 func _doc_with_paths(ids: PackedStringArray) -> MapDocument:
@@ -205,3 +207,39 @@ func test_a_cliff_shade_keeps_its_hue_instead_of_swinging_violet() -> void:
 	assert_gt(cliff_shade.x, plain_shade.x, "a lighter shade")
 	var off := func(h: float) -> float: return absf(fposmod(h - base.z + 180.0, 360.0) - 180.0)
 	assert_lt(off.call(cliff_shade.z), off.call(plain_shade.z), "nearer its own hue")
+
+
+func test_the_rock_planes_are_big_and_meet_in_a_warm_value_step() -> void:
+	# Card look-cliffs (owner, board item 52): the rock's planes are the rock look, not a probe
+	# switch, and a plane turned from the sun's side is a warm half tone of its own colour: mixed
+	# toward the violet and ringed by dark seams it read as "dark facets with the outlines".
+	var src := FileAccess.get_file_as_string(GROUND_BODY)
+	assert_false(src.contains("cliff_arm"), "no probe switch on the ground")
+	assert_false(src.contains("FACET_SEAM"), "no seam drawn round a plane")
+	var vec := _vec3_constants(src)
+	var half: Vector3 = vec.get("PLANE_HALF", Vector3.ZERO)
+	var lum := 0.2126 * half.x + 0.7152 * half.y + 0.0722 * half.z
+	assert_between(lum, 0.65, 0.9, "a value step under the lit plane, not a dark facet")
+	assert_true(half.x > half.y and half.y > half.z, "warmer than the lit plane, not grey")
+	var cell: Vector3 = vec.get("FACET_CELL", Vector3.ZERO)
+	assert_gte(minf(cell.x, cell.y), 3.0, "a face of a few metres holds a few big planes")
+	var chip := _float_constant(src, "FACET_CHIP")
+	assert_between(chip, 0.3, cell.x * 0.4, "a chipped border, not a plane cut to crumbs")
+
+
+## The `const vec3 NAME = vec3(x, y, z);` lines of a shader's source.
+func _vec3_constants(src: String) -> Dictionary:
+	var out := {}
+	var rx := RegEx.create_from_string("(?m)^const vec3 (\\w+) = vec3\\(([^)]*)\\);")
+	for m in rx.search_all(src):
+		var parts := m.get_string(2).split(",")
+		if parts.size() == 3:
+			out[m.get_string(1)] = Vector3(float(parts[0]), float(parts[1]), float(parts[2]))
+	return out
+
+
+## A `const float NAME = value;` line's value, or -1.
+func _float_constant(src: String, name: String) -> float:
+	var rx := RegEx.create_from_string("(?m)^const float %s = ([0-9.]+);" % name)
+	var m := rx.search(src)
+	return float(m.get_string(1)) if m != null else -1.0
