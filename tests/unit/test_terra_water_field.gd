@@ -176,3 +176,25 @@ func test_a_falls_curtain_keeps_the_soft_lip() -> void:
 	gut.p("largest drop between table entries %.3f m of 3 m" % biggest)
 	assert_lt(biggest, 0.6, "the water curves over and down, never one step")
 	assert_true(bool(table["has_fall"]), "the fall's white and foot are made")
+
+
+## The carve's level line over a fall record (card terraform-p3-falls, look study P6: the native
+## fall_level, WaterCarve.fall_profile and HeightBrush.soft_tier_offset ported) is the GDScript's
+## soft lip, fall_shape's bank, to a millimetre for drops of 0.75 to 4 m and the channel depths,
+## from before the lip to past the foot: the bed and the curtain the field draws from it agree.
+func test_the_carve_s_fall_line_is_the_soft_lip() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var n: Object = ClassDB.instantiate(TerraCore.CLASS_NAME)
+	var worst := 0.0
+	for drop: float in [0.75, 1.0, 1.5, 2.0, 3.0, 4.0]:
+		for depth: float in [0.1, 0.3, 0.5, 0.8, 1.2]:
+			var foot := WaterCarve.fall_foot(drop, depth)
+			for i in int((foot + 1.5) / 0.02):
+				var x := -0.5 + i * 0.02
+				var want := WaterCarve.fall_shape(x, 10.0, 10.0 - drop, depth).x if x > 0.0 else 10.0
+				var got: float = n.call("fall_level", x, 10.0, 10.0 - drop, depth)
+				worst = maxf(worst, absf(got - want))
+	gut.p("largest native - GDScript difference %.6f m" % worst)
+	assert_lt(worst, 0.001, "the soft lip to a millimetre")

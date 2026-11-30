@@ -108,9 +108,12 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 15 water": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 16 falls": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
+	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
+	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
+	double fall_level(double x, double top, double bottom, double depth) const;
 	/// Allocates a w x h sample grid over a map of `extent` metres, centred on the origin (sample
 	/// (0, 0) at -extent / 2), and forgets the document. TerraCore passes 2 (n - 1) + 1 per axis of
 	/// the map document's n samples and the document's extent_m().

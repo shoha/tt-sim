@@ -9,7 +9,8 @@ extends GutTest
 ## followers: the zone map (the derive's zone stage at the load) stays as it was through held frames
 ## (it reads no heights), an edge stroke's skirt follows every held frame from the derive's mirror,
 ## and the release's collision tiles build on a worker, the old tiles answering rays until they
-## land, then equal to the derive's ground at 200 random samples. Below, the native halves:
+## land, then equal to the derive's ground at 200 random samples. Card terraform-p3-falls: a water
+## swap's skirt re-add leaves the fed shade field as the derive wrote it. Below, the native halves:
 ## TerraDerive.write_doc writes in place and only where the bits differ, and a held derive defers
 ## the rule fields to the next one, which then equals an undeferred derive bit for bit.
 
@@ -242,6 +243,41 @@ func test_an_edge_stroke_moves_the_skirt_and_its_collision_lands_from_a_worker()
 		var z := rng.randi_range(0, rig.doc.samples_z() - 1)
 		off += 0 if collision.height_at_sample(x, z) == truth[z * nx + x] else 1
 	assert_eq(off, 0, "the collision is the derive's ground at %d random samples" % RAYS)
+	surfaces.release()
+
+
+## A water swap re-adds the skirt (AuthoredTerrain.apply_river_exits) with no height changed (card
+## terraform-p3-falls): the fed shade field takes no whole update from the document then, which
+## redid every texel a derive had moved (35 to 44 ms of a river release's swap frame at 320 ft),
+## and its texels stay the derive's. The zone rebuild the re-add queues runs at once.
+func test_a_swap_s_skirt_leaves_a_fed_shade_field_alone() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self)
+	_rigs.append(rig)
+	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(rig.root, STATE), "the painted look binds")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var field := surfaces.ground_field()
+	field.sync(terrain, [surfaces.ground_material()])
+	assert_true(field.fed(), "the shade field follows the grid's derive")
+	await _held_raise(rig, surfaces, Vector2(-4, -6), Vector2(4, -2))
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the release settles")
+	var derive := rig.session().settled_derive()
+	var shade: PackedByteArray = derive.call("painted_bytes", "SHD", Rect2i())
+	assert_eq(field.field().bytes(), shade, "the derive's texels before the swap")
+	var wholes := field.whole_updates
+	var skirt := terrain.get_skirt()
+	terrain.remove_child(skirt)
+	terrain.add_child(skirt)
+	for i in 3:
+		await get_tree().process_frame
+	gut.p("zone rebuild after the re-add %.2f ms" % (surfaces.last_zone_usec / 1000.0))
+	assert_eq(field.whole_updates, wholes, "no whole update from the document")
+	assert_eq(field.field().bytes(), shade, "the texels are still the derive's")
 	surfaces.release()
 
 

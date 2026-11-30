@@ -87,6 +87,9 @@ constexpr double POND_FREEBOARD = 0.1;
 /// A fall record: where, which way, the two levels and the width. The renderer draws a curtain.
 struct Fall {
 	double x = 0, z = 0, tx = 0, tz = 0, top = 0, bottom = 0, width = 0;
+	// Along the line (card terraform-p3-falls): the step segment's start, its middle (the lip, where
+	// WL steps) and its end, and the soft lip's run past the lip (fall_level). Follow the fields above.
+	double s0 = 0, lip = 0, s1 = 0, run = 0;
 	bool operator==(const Fall &o) const {
 		return x == o.x && z == o.z && tx == o.tx && tz == o.tz && top == o.top && bottom == o.bottom &&
 				width == o.width;
@@ -140,6 +143,14 @@ float pond_carved_level(const Water &w, int pi, const Grid &g, const float *H0);
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level);
 /// The level of a river at the arc point nearest (x, z).
 double river_level_at(const River &r, double x, double z);
+/// WaterCarve.fall_profile (HeightBrush.soft_tier_offset with the fall's harder lip): how far a fall's
+/// face has dropped `x` metres past its lip, of `drop` in all.
+double fall_profile(double x, double drop);
+/// The carve's level line `x` metres past a fall's lip from `top` into `bottom` over a channel
+/// `depth` deep: WaterCarve.fall_shape's bank (today's soft lip, the curve the painted curtain follows):
+/// `top` at and before the lip, then down the profile of the rise to the plunge bed, never under
+/// `bottom`. Sets `run` to the profile's run (past it the line is `bottom`).
+double fall_level(double x, double top, double bottom, double depth, double *run = nullptr);
 /// Stage 3 carve over a rect: H1 = H0 cut by every body's channel or basin, banks
 /// filled to hold the level; WL = the controlling body's level where wet or on ground above it,
 /// else H1 - 1.
