@@ -79,6 +79,9 @@ const ZONE_HELD_EVERY := 3
 
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
+## Microseconds of the last zone rebuild that ran (_rebuild_zone) and of its path slots (probes).
+var last_zone_usec := 0
+var last_paths_usec := 0
 
 var _container: Node3D = null
 var _map: Node3D = null
@@ -662,6 +665,7 @@ func _rebuild_zone() -> void:
 		_zone_held_frame = frame
 	_zone_waiting = false
 	_queue_occlusion()
+	var started := Time.get_ticks_usec()
 	var doc := _terrain.document
 	# One field for the map and the skirt (the texture object is shared, as the zone map's): past
 	# the border the skirt's reads clamp to the border's texel (painter_ground.gdshader).
@@ -685,6 +689,16 @@ func _rebuild_zone() -> void:
 		_zone_dirty = Rect2i()
 	elif _zones.building():
 		pass  # Edits wait in _zone_dirty for the landing (_on_zone_frame), which queues this again.
+	elif _zone_dirty.has_area() and _terrain.layer_binding().held_surfaces.is_valid():
+		# A held paint stroke on the terrain core (card terraform-p3-surfaces): the rect reads the
+		# derive's planes; its settled write (held_written) leaves the maps for the path slots' rebuild.
+		var binding := _terrain.layer_binding()
+		if not binding.held_written.is_connected(_queue_zone):
+			binding.held_written.connect(_queue_zone, CONNECT_ONE_SHOT)
+		if _zones.update_from(doc, _zone_dirty, binding.held_surfaces):
+			_zone_dirty = Rect2i()
+			if _zones.building():
+				_watch_zone_build()
 	elif _zone_dirty.has_area() and not _terrain.water_dressing_pending():
 		if _zones.wants_whole(doc, _zone_dirty):
 			# A whole build after an edit (a changed plan, a rect about the whole grid) runs on a
@@ -717,6 +731,7 @@ func _rebuild_zone() -> void:
 		material.set_shader_parameter(
 			&"base_meadow", 1.0 if PainterGroundRoles.surface_role(doc.base_surface) == "meadow" else 0.0
 		)
+	var paths_at := Time.get_ticks_usec()
 	var path_key: Array = [
 		doc.surface_ids, doc.base_surface, doc.surface_weights, doc.samples_x(), doc.samples_z()
 	]
@@ -728,6 +743,7 @@ func _rebuild_zone() -> void:
 		path_key[0] = doc.surface_ids.duplicate()
 		path_key[2] = doc.surface_weights.duplicate()
 		_path_key = path_key
+	last_paths_usec = Time.get_ticks_usec() - paths_at
 	var cliff := PainterGroundPaths.cliff_surface(doc)
 	var changed := ids != _path_ids or cliff != _cliff_surface
 	_path_ids = ids
@@ -736,6 +752,7 @@ func _rebuild_zone() -> void:
 		var sheet := PainterSheet.load_sheet(applied["sheet"])
 		_tone_ground(sheet, applied["mood"], applied["elevation"])
 	_bind_wet()
+	last_zone_usec = Time.get_ticks_usec() - started
 
 
 ## Gives the ground the terrain's wet dressing (its wet line darkens the bank in a brush-edged

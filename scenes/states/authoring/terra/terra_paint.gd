@@ -36,6 +36,9 @@ var last_frame_usec := 0
 var last_land_usec := 0
 ## Landings handed to land() (tests).
 var landings := 0
+## Microseconds of the last end_stroke()'s parts (the bench): its flush, the held frames' landing,
+## the gesture's record and the scatter request.
+var last_end_parts: Dictionary = {}
 
 var _editor_ref: WeakRef = null
 var _terra_ref: WeakRef = null
@@ -141,15 +144,30 @@ func flush() -> void:
 func end_stroke() -> bool:
 	if not _active:
 		return false
+	var t0 := Time.get_ticks_usec()
 	flush()
+	var t1 := Time.get_ticks_usec()
+	# The held frames landed from the derive's planes: the document takes them now (card
+	# terraform-p3-surfaces), inside the stroke, so their rect joins it.
+	var s := _terra().session()
+	if s != null and s.bridge != null:
+		s.bridge.call("land_held_paint")
+	var t2 := Time.get_ticks_usec()
 	_active = false
 	var terra := _terra()
 	if not terra.is_open():
 		return false
 	var g := terra.end_gesture(_label, {}, false)
+	var t3 := Time.get_ticks_usec()
 	if g.is_empty():
 		return false
 	_regrow(_rect)
+	last_end_parts = {
+		"e_flush": t1 - t0,
+		"e_held": t2 - t1,
+		"e_gesture": t3 - t2,
+		"e_regrow": Time.get_ticks_usec() - t3,
+	}
 	return true
 
 
@@ -330,6 +348,31 @@ func land(rect: Rect2i, is_held: bool) -> void:
 		_rect = MaskBrush.merge_rect(_rect, rect)
 	elif not is_held:
 		_regrow(rect)
+
+
+## A held frame's paint landing from the derive's own planes (TerraBridge, card
+## terraform-p3-surfaces): the ground's paint maps and broad tint over document rect `rect` from
+## `block` (TerraDerive.doc_surfaces of `rect`; GroundLayerBinding.update_paint_block), then
+## AuthoredTerrain.ground_edited over the rect grown by one, as update_ground_region() emits (its
+## followers read the planes from the binding's held_surfaces); the document's planes are left for
+## the stroke's settled write, which lands through land(). False when the ground cannot take it so
+## (the caller writes the document and calls land()).
+func land_held(rect: Rect2i, block: PackedByteArray) -> bool:
+	var e := _editor()
+	if e == null or not is_instance_valid(e.terrain):
+		return false
+	var started := Time.get_ticks_usec()
+	if not e.terrain.layer_binding().update_paint_block(rect, block):
+		return false
+	var doc := e.document
+	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	e.terrain.ground_edited.emit(rect.grow(1).intersection(grid))
+	last_land_usec = Time.get_ticks_usec() - started
+	landings += 1
+	e.ground_updates += 1
+	if _active:
+		_rect = MaskBrush.merge_rect(_rect, rect)
+	return true
 
 
 ## Requests the scatter over document rect `rect` when a surface of the table changes what grows
