@@ -3,24 +3,32 @@ extends RefCounted
 
 ## New water arriving (card terraform-p3-arrival; the owner's choice, phase 3 Q2, 2026-11-29: "Fill
 ## from upstream"). When a settled landing of the derive brings water where there was none, or
-## raises a level, the painted field's surface does not pop to its new height: each such sample
-## rises from the level it showed before (its old water's, or a thin film on the bed where it was
-## dry, so the carved bed reads wet from the first frame it is drawn) to its new level over RISE_S,
-## starting at a time of its own. Along a river the start follows the flow coordinate
-## (WaterField.flow_u, per owner): the upstream end of the new water first, the rest down from it.
-## Water without a flow coordinate (a pond, a bank's spill) fills outward from where it is fed (a
-## river sample of the landing, or water already there) or, with neither, from its lowest bed
-## sample. The front crosses a landing's new water in at most SPREAD_S (a small patch at
-## MIN_SPEED_MPS, so it still reads as flowing in), and no rise starts later than MAX_DELAY_S.
+## raises a level, the painted field does not pop to it: each such sample's level rises to its new
+## one over RISE_S, starting at a time of its own, from the level it showed before (its old water's)
+## or, where the bed was dry, from SINK_M under the bed, so a new sample shows no water at all until
+## its rising level passes its bed: the water's edge itself travels across the carved bed with the
+## front (round 4; a film over the whole extent at once read as "appears, then deepens"). Along a
+## river the start follows the flow coordinate (WaterField.flow_u, per owner): the upstream end of
+## the new water first, the rest down from it. Water without a flow coordinate (a pond, a bank's
+## spill) fills outward from where it is fed (a river sample of the landing, or water already
+## there) or, with neither, from its lowest bed sample. The front crosses a landing's new water in
+## at most SPREAD_S (a small patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise
+## starts later than MAX_DELAY_S.
 ##
-## Look only: the field, and the water to play on, is final at once. This holds per sample the
-## level to rise from and the clock its rise starts at (PainterWater's one water clock, p_clock),
-## sent to the shader as an RGF texture (fld_arr: r the level, g the start) that its vertex stage
-## fetches and blends on p_clock (height() is the same formula), lowering the depth the fragment
-## reads by what is still to come. A held frame never starts an arrival: what it changes shows its
-## new level at once (hold()), so the water follows the hand as before, and a rise in flight
-## elsewhere goes on. The buried ring round new water sinks with its wet neighbour, so the mesh's
-## edge stays under the ground while the surface rises.
+## Look only: the field, and the water to play on, is final at once. This holds per sample the rise
+## still to come when its rise starts (m) and the clock it starts at (PainterWater's one water
+## clock, p_clock), sent to the shader as an RGF texture (fld_arr: r the rise, g the start). The
+## shader reads it per fragment (the four samples round it, each's rise left on p_clock as left_of()
+## gives it, blended bilinearly) and lowers the depth it draws by what is still to come, so the
+## shore of the arriving water is drawn per pixel from that depth (EDGE_M under the bed it fades
+## in), not where the mesh's triangles meet the ground (round 3's zigzag along every bank). Only
+## water that stood there before rises as a surface (the vertex stage lowers a sample whose rise is
+## under its depth); new water's surface stands at its level and draws nothing until it comes. A
+## held frame never starts an arrival: what it changes shows its new level at once (hold()), so the
+## water follows the hand as before, and a rise in flight elsewhere goes on. The buried ring round
+## new water carries its wet neighbour's rise, so the blend toward the shore stays under the bed
+## until the front reaches it. first_t is when a landing's first new water shows: the stroke's
+## preview and the hide of the plants in it wait for it (PainterWaterField.waiting).
 
 ## The start of a sample with nothing to rise (its new level at once).
 const NONE_T := -1.0e9
@@ -35,8 +43,12 @@ const RISE_S := 0.3
 const MAX_DELAY_S := 0.7
 ## The slowest the front moves: a short reach or a small pond fills at this speed, not in SPREAD_S.
 const MIN_SPEED_MPS := 6.0
-## The film a dry bed shows before its water arrives (the shader reads it as a shallow wash).
-const FILM_M := 0.02
+## How far under its bed a dry sample's new water starts (m): past EDGE_M, so nothing of it is
+## drawn before its front.
+const SINK_M := 0.05
+## The shader's arrival edge (painter_water.gdshader ARR_EDGE_M): water fades in as its rising
+## level comes from this far under the bed up to it.
+const EDGE_M := 0.03
 ## A wet sample whose level rises by less than this shows its new level at once.
 const RISE_MIN_M := 0.02
 
@@ -48,11 +60,14 @@ const _DZ: Array[int] = [0, 0, 1, -1, 1, 1, -1, -1]
 
 ## The sample grid's size (the field's).
 var size := Vector2i.ZERO
-## Per sample, interleaved: data[2 i] the level it rises from, data[2 i + 1] the clock its rise
+## Per sample, interleaved: data[2 i] the rise it starts with (m), data[2 i + 1] the clock its rise
 ## starts at (NONE_T: none). The texture's bytes as they are.
 var data := PackedFloat32Array()
 ## The clock by which every rise has finished (NONE_T: none was started).
 var end_t := NONE_T
+## The clock the last arrive()'s first new water shows at (half its edge in; NONE_T: it brought no
+## new water).
+var first_t := NONE_T
 ## The samples the last arrive() timed (tests, benches).
 var count := 0
 
@@ -63,6 +78,7 @@ func clone() -> PainterWaterArrival:
 	c.size = size
 	c.data = data.duplicate()
 	c.end_t = end_t
+	c.first_t = first_t
 	return c
 
 
@@ -71,21 +87,56 @@ func playing(clock: float) -> bool:
 	return end_t > clock
 
 
-## The height a sample shows at `clock`: from `from` (never above `y`) to its level `y`, its rise
-## starting at `start` (the shader's vertex stage, painter_water.gdshader `arrival`).
-static func height(from: float, start: float, y: float, clock: float) -> float:
+## The rise still to come at `clock` of a sample whose rise of `rise` starts at `start` (smoothstep
+## in time; painter_water.gdshader `arr_left`, the same formula).
+static func left_of(rise: float, start: float, clock: float) -> float:
 	var k := clampf((clock - start) / RISE_S, 0.0, 1.0)
-	if k >= 1.0:
-		return y
-	k = k * k * (3.0 - 2.0 * k)
-	return lerpf(minf(from, y), y, k)
+	return rise * (1.0 - k * k * (3.0 - 2.0 * k))
 
 
-## The height sample `i`, whose level is `y`, shows at `clock`.
-func shown(i: int, y: float, clock: float) -> float:
+## The rise sample `i` still has to come at `clock` (0: none).
+func left(i: int, clock: float) -> float:
 	if data.size() < 2 * i + 2:
-		return y
-	return height(data[2 * i], data[2 * i + 1], y, clock)
+		return 0.0
+	return left_of(data[2 * i], data[2 * i + 1], clock)
+
+
+## The level sample `i`, whose level is `y`, shows at `clock`.
+func shown(i: int, y: float, clock: float) -> float:
+	return y - left(i, clock)
+
+
+## What the shader draws of the arrival at grid point `g` (sample coordinates, between samples
+## too) at `clock`: the rise still to come there, the four samples round it blended bilinearly
+## (painter_water.gdshader `arr_remaining`).
+func left_at(g: Vector2, clock: float) -> float:
+	if size.x < 1 or size.y < 1:
+		return 0.0
+	var b := g.floor()
+	var fx := g.x - b.x
+	var fz := g.y - b.y
+	var x0 := clampi(int(b.x), 0, size.x - 1)
+	var z0 := clampi(int(b.y), 0, size.y - 1)
+	var x1 := clampi(int(b.x) + 1, 0, size.x - 1)
+	var z1 := clampi(int(b.y) + 1, 0, size.y - 1)
+	var top := lerpf(left(z0 * size.x + x0, clock), left(z0 * size.x + x1, clock), fx)
+	var bottom := lerpf(left(z1 * size.x + x0, clock), left(z1 * size.x + x1, clock), fx)
+	return lerpf(top, bottom, fz)
+
+
+## Whether a sample whose depth over its bed is `depth` (m, the field's) with `left` still to rise
+## draws water: its shown depth is past half the shader's edge (painter_water.gdshader `arr_a`).
+static func drawn(depth: float, still: float) -> bool:
+	return depth - still > -EDGE_M * 0.5
+
+
+## The clock a new sample of `depth` (m) whose rise of `rise` starts at `start` first draws at
+## (drawn(): its shown depth half way through the edge), by inverting the smoothstep in time.
+static func onset(depth: float, rise: float, start: float) -> float:
+	if rise <= 0.0:
+		return start
+	var s := clampf(1.0 - (depth + EDGE_M * 0.5) / rise, 0.0, 1.0)
+	return start + RISE_S * (0.5 - sin(asin(1.0 - 2.0 * s) / 3.0))
 
 
 ## How many samples hold a start (under way, or done but not yet cleared).
@@ -149,14 +200,15 @@ func arrive(
 				data[2 * i + 1] = NONE_T
 			if depth[i] <= 0.0:
 				continue
-			var was: float
+			# Old water rises from its level; a dry bed's new water from under the bed.
+			var rise: float
 			if old_depth[i] > 0.0:
-				was = old_ew[i]
-				if y - was < RISE_MIN_M:
+				rise = y - old_ew[i]
+				if rise < RISE_MIN_M:
 					continue
 			else:
-				was = minf(ground[i] + FILM_M, y)
-			data[2 * i] = was
+				rise = y - ground[i] + SINK_M
+			data[2 * i] = rise
 			arriving.append(i)
 			if flow_u[i] > no_u:
 				flowing.append(i)
@@ -197,12 +249,17 @@ func arrive(
 	if flowing.size() < arriving.size():
 		_spread_still(f, old_depth, arriving, delay)
 	var last := NONE_T
+	var shows := INF
 	for i in arriving:
 		var t := now + LEAD_S + minf(delay[i], MAX_DELAY_S)
 		data[2 * i + 1] = t
 		last = maxf(last, t)
+		if old_depth[i] <= 0.0:
+			shows = minf(shows, onset(depth[i], data[2 * i], t))
 	_sink_ring(f, arriving)
 	end_t = maxf(end_t, last + RISE_S)
+	if shows < INF:
+		first_t = shows if first_t <= now else minf(first_t, shows)
 	count = arriving.size()
 	return count
 
@@ -232,7 +289,10 @@ func _fit(grid: Vector2i) -> void:
 	size = grid
 	data.resize(grid.x * grid.y * 2)
 	data.fill(NONE_T)
+	for k in range(0, data.size(), 2):
+		data[k] = 0.0
 	end_t = NONE_T
+	first_t = NONE_T
 
 
 ## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
@@ -385,21 +445,21 @@ func _reach(
 	return out
 
 
-## The buried samples round the arriving ones (the mesh's ring: no depth, a surface height) sink
-## with their wet neighbour, by its rise and from its start, so the ring stays under the risen
-## surface's edge.
+## The buried samples round the arriving ones (the mesh's ring: no depth, a surface height) carry
+## the largest rise and the latest start of their wet neighbours, so the shader's blend toward the
+## shore holds the water under the bed until the front has reached every neighbour (a ring left at
+## no rise would draw a sliver of the shore before its water).
 @warning_ignore("integer_division")
 func _sink_ring(f: WaterField, arriving: PackedInt32Array) -> void:
 	var nx := f.size.x
 	var nz := f.size.y
-	var ew := f.ew
 	var depth := f.depth
 	var w := f.w
 	var seen := PackedByteArray()
 	seen.resize(nx * nz)
 	seen.fill(0)
 	for i in arriving:
-		var rise: float = ew[i] - minf(data[2 * i], ew[i])
+		var rise: float = data[2 * i]
 		if rise <= 0.0:
 			continue
 		var t := data[2 * i + 1]
@@ -413,11 +473,10 @@ func _sink_ring(f: WaterField, arriving: PackedInt32Array) -> void:
 			var j := zz * nx + xx
 			if depth[j] > 0.0 or w[j] == WaterGeometry.DRY:
 				continue
-			var from: float = ew[j] - rise
 			if seen[j] != 0:
-				data[2 * j] = minf(data[2 * j], from)
-				data[2 * j + 1] = minf(data[2 * j + 1], t)
+				data[2 * j] = maxf(data[2 * j], rise)
+				data[2 * j + 1] = maxf(data[2 * j + 1], t)
 			else:
 				seen[j] = 1
-				data[2 * j] = from
+				data[2 * j] = rise
 				data[2 * j + 1] = t

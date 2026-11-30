@@ -404,6 +404,15 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   until replaced (Jolt builds a heightfield on the main thread when its data is set, so the landing
   is spread). The zone maps read no heights and the occlusion field is plan view, so neither has
   anything to follow mid-stroke (`compare/p3_followers/notes.md` in the suite's research folder).
+  Card terraform-p3-release: the release's snap (the residual `doc_moved` queues and whatever the
+  held frames had not drained, 4.8 to 6.9 ms of one frame at 320 ft) drains on the frames after it
+  within `SNAP_BUDGET_USEC` (`HeightEditor.spread_release`; the release's own last landings queue
+  without snapping, `ending_external`), and the ground record `end_external` returned (props rows,
+  followers, the water refresh, kept rocks, the regeneration) is filled in place on the frame the
+  snap has drained (`releasing()` meanwhile; `has_work()` holds, so the gesture's landing waits and
+  `finish_work()` fills it at once). The plants land where a one-frame drain left them
+  (`test_terra_held_pipeline.gd`). A gesture records a held stroke's appends as one edit, folded in
+  place as they come (`TerraEditor._fold_append`), not one per frame for `compact()` at the end.
 - **Water** (card terraform-p2-bridge-water). `TerraWaterBridge.bodies(records, falls, doc)`
   (`TerraBridge.water_of(derive, doc)`) turns `water_records()` into today's model: one
   `WaterBody.river` per run of equal levels (a flat reach), consecutive reaches sharing the
@@ -502,22 +511,46 @@ document's record (crossings, structures, walls and the save read them).
 - **Water arriving** (card terraform-p3-arrival; owner, phase 3 Q2: "Fill from upstream"). A
   settled landing that brings new water or raises a level does not pop it in: `PainterWaterArrival`
   (`painter/painter_water_arrival.gd`, on the follow's worker over the update's changed rect) gives
-  each such sample the level it rises from (its old water, or a 2 cm film on the bed, so the bed
-  reads wet from the first frame) and a start on PainterWater's one water clock (`p_clock`): along a
-  river by the flow coordinate per owner (upstream first, the front across the new water in at most
-  0.6 s), through still water outward from where it is fed (a river sample or water already there)
-  or from its lowest bed sample, by straight-line distance to the nearest such source (part 3: a
-  count of grid steps made the front a diamond, which the 45-degree camera showed as a hard-edged
-  rectangle growing in the pond); each rises over 0.3 s, all within about 1 s. The shader fetches the
-  per-sample texture (`fld_arr`, RGF) in its vertex stage while `arr_on` and lowers the fragment's
-  depth by what has not come yet. Look only: the field, zones and collision are final at once. A
+  each such sample the rise still to come (from its old water's level, or from 5 cm under its bed
+  where it was dry) and a start on PainterWater's one water clock (`p_clock`): along a river by the
+  flow coordinate per owner (upstream first, the front across the new water in at most 0.6 s),
+  through still water outward from where it is fed (a river sample or water already there) or from
+  its lowest bed sample, by straight-line distance to the nearest such source (part 3: a count of
+  grid steps made the front a diamond, which the 45-degree camera showed as a hard-edged rectangle
+  growing in the pond); each rises over 0.3 s, all within about 1 s. The shader reads the per-sample
+  texture (`fld_arr`, RGF) per fragment while `arr_on` and the clock is before `arr_end` (the last
+  rise's end): the four samples round the pixel, each's rise left on the clock, blended bilinearly,
+  lower the depth it draws, and where that depth is under the bed nothing is drawn (fading in over
+  3 cm). So new water's edge is drawn per pixel where its rising level meets the bed and travels
+  across the carved bed with the front (round 4: a 2 cm film over the whole extent read "appears,
+  then deepens", and the surface lowered per vertex met the ground in a regular zigzag along every
+  bank); the wash's bands are soft while water is still to come (round 3's hard-edged deepening
+  disc). Only water that stood there before rises as a surface (the vertex stage lowers a sample
+  whose rise is under its depth). Look only: the field, zones and collision are final at once. A
   held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's
-  first fill (the load) shows its water at once. Switch off: nothing of this runs
-  (`test_terra_water_arrival`).
-  Plants in new water go on its landing frame (part 2): the scatter keeps plants out of the
-  document's water, which the spread landing writes 0.5 to 1.5 s later, so `TerraBridge.land()`, on
-  the landing that starts a water conversion with an authoring editor, hands TerraWaterBodies' H2
-  and WL over the moved rect to `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
+  first fill (the load) shows its water at once. `PainterWaterField.waiting()` is true from a settled
+  follow until its first new water has drawn for 0.1 s of the clock, a patch and not a speck
+  (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time); a released Water stroke keeps its preview (the faint ribbon, a pond's dabs) until then
+  (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows neither. Switch off: nothing
+  of this runs (`test_terra_water_arrival`).
+  The bed under it (round 5; round 4's critic: the first water sat on uncut lawn, since the ground's
+  bed and shore come from the wet dressing the water editor writes 0.3 to 0.5 s later): the
+  conversion's worker also computes the dressing of the samples the landing moved, grown by the
+  shore's reach, from the derived levels (`WaterDressing.block`, compute()'s bytes for the same
+  water); `TerraBridge._draw_bed` writes it into the document's dressing and the ground's texture
+  as the conversion lands, the painted water follows the landing only then, and the water editor's
+  dressing replaces it (its record keeps the dressing from before: `land_external`'s `prior`). So the
+  carved sand bed and beach draw under the held preview and the water arrives over them. Probes of
+  the other two structures (the arrival held until the dressing lands; the preview held over the
+  unreached bed) are in the card's notes. Plants in new water go on the landing, under the held
+  preview (round 5; round 4 waited for the water and a tree in the channel cast a hard teal shadow
+  on the carve; part 2's first form): the
+  scatter keeps plants out of the document's water, which the spread landing writes 0.5 to 1.5 s
+  later, so `TerraBridge.land()`, on the landing that starts a water conversion with an authoring
+  editor, keeps the moved rect and, on the frame the painted water's first new sample draws
+  (`TerraBridge.water_waiting` false; at once without painted water; round 3 hid them on the
+  landing, two frames before any water: a bare bed), hands TerraWaterBodies' H2 and WL over it to
+  `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
   scatter's `hidden` by path): every row over water at least 5 cm deep has its settled instance
   collapsed in place (the Painted grass marks are those instances) and is listed hidden;
   `cells_applied` names its cells, and the painted trees and bushes read the rows less the hidden
