@@ -74,6 +74,8 @@ var landings := 0
 ## Microseconds of the last end_gesture() and landing by part: "record" (record_gesture: its
 ## "doc_digest", "history", "edited"), and the landing's "diff" and "digests" (benches).
 var last_land_usec: Dictionary = {}
+## Microseconds of the last begin_gesture() (benches: its "digests_before" read).
+var last_begin_usec := 0
 ## Times finish_work() had to wait for a derive (tests: a press, undo or redo never does).
 var waits := 0
 ## The Sculpt tool's strokes (card terraform-p2-sculpt): the sculpt ops below forward to it.
@@ -347,6 +349,7 @@ func _not_yet(tool: String) -> bool:
 ## still queued are applied first (the gesture is built on the document as it stands), and its
 ## edits go behind a cut, so it lands after everything pending (see the header).
 func begin_gesture() -> void:
+	var started := Time.get_ticks_usec()
 	var e := _editor()
 	var s := session()
 	while not _waiting.is_empty():
@@ -362,6 +365,7 @@ func begin_gesture() -> void:
 		"digest_before": (e.document.terra as TerraDoc).digest_for(e.document),
 		"digests_before": checked_digests(s) if s != null and s.is_ready() else {},
 	}
+	last_begin_usec = Time.get_ticks_usec() - started
 
 
 ## True between begin_gesture() and end_gesture().
@@ -625,14 +629,11 @@ func finish_work() -> void:
 		OS.delay_usec(200)
 
 
-## The CHECKED digests of `s`'s settled derive ({} while it is not ready).
+## The CHECKED digests of `s`'s settled derive ({} while it is not ready): TerraSession's cached
+## copy, hashed on the derive's thread as it settled (card terraform-digests: the whole digests() it
+## replaces cost 5.4 ms on the main thread at 320 ft, at every press, landing and wall sync).
 static func checked_digests(s: TerraSession) -> Dictionary:
-	var all := s.digests()
-	var out := {}
-	for key in CHECKED:
-		if all.has(key):
-			out[key] = all[key]
-	return out
+	return s.checked_digests()
 
 
 # ============================================================================

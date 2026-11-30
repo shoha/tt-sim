@@ -212,6 +212,7 @@
 		"res://tests/unit/test_terra_painted_law.gd",
 		"res://tests/unit/test_terra_cache.gd",
 		"res://tests/unit/test_terra_determinism.gd",
+		"res://tests/unit/test_terra_digests.gd",
 		"res://tests/unit/test_terra_doc.gd",
 		"res://tests/unit/test_terra_editor.gd",
 		"res://tests/unit/test_terra_golden.gd",

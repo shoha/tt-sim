@@ -742,7 +742,11 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 20 held snap` (card
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 21 digests` (card terraform-digests:
+`checked_digests()`, the CHECKED six a gesture side carries and a peer compares, hashed on the derive's
+own thread as it settles, so a press, a landing, a peer's check and the wall sync read a cached copy
+instead of hashing every array on the main thread, 5.4 ms at 320 ft; the same bits, the "water" digest's
+SHA-256 now native too, `terra_sha256.h`; `test_terra_digests.gd`). Before it, `terra 20 held snap` (card
 terraform-p3-held-path round 2: `doc_moved`, the held snap's filter, HeightEditor.snap_eps_m; the smooth
 stage runs its passes once over the bounding rect of its region, row-parallel, each tile copying from it,
 the same bits; and, in GDScript, held sculpt frames pipelined onto the derive's thread, TerraSession

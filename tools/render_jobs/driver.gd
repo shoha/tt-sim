@@ -7,6 +7,9 @@ extends Node
 const Steady := preload("res://tools/render_jobs/steady.gd")
 ## A `call` step whose probe names a blocker waits at most this long (seconds) for it to clear.
 const CALL_HOLD_S := 60.0
+## A `call` step's first load of its script at least this long (ms) is noted on its line
+## (_run_call).
+const FIRST_LOAD_NOTE_MS := 5.0
 ## The authoring autosave slot a render job owns, and the folder SafeDelete must find it in.
 ## A job never reads or writes user://levels/_autosave/ (README "Levels, hangs and the process
 ## check"): an autosave left there by the author raised "Recover an unsaved map?" on the job's
@@ -40,6 +43,8 @@ var _wind_frozen: bool = false
 var _wind_saved: Dictionary = {}
 ## What `thumbnail_prepare` froze (ThumbnailShot.prepare's result), for `thumbnail`.
 var _thumbnail_held: Dictionary = {"fade": false, "parts": {}, "winds": {}}
+## The current `call` step's first load of its script (ms), 0 when it was loaded already.
+var _first_load_ms := 0.0
 
 
 func _ready() -> void:
@@ -410,7 +415,11 @@ func _process(delta: float) -> void:
 			var r: Variant = e.execute([], root_node, false)
 			log_line("eval %s -> %s" % [step.expr, str(r)])
 		"call":
+			var cold := not ResourceLoader.has_cached(String(step.script))
+			var load_from := Time.get_ticks_usec()
 			var script := load(String(step.script)) as GDScript
+			if cold:
+				_first_load_ms = (Time.get_ticks_usec() - load_from) / 1000.0
 			if script == null or not script.can_instantiate():
 				log_line("call %s FAILED to load; stopping the job" % step.script)
 				_i = steps.size()
@@ -426,8 +435,17 @@ func _process(delta: float) -> void:
 		_next()
 
 
+## Runs a `call` step and logs its result. A probe script loaded for the first time compiles in
+## its step's frame (tools/render_jobs/probes/walls.gd: 107 ms with an authoring map open), which a
+## recording around the step counts as the game's: the line says so past FIRST_LOAD_NOTE_MS (card
+## perf-first-wall: a "first wall" frame of 122-133 ms was 107 ms of this). Call the probe once
+## before the recording starts (any action loads it).
 func _run_call(script: GDScript, step: Dictionary) -> void:
-	log_line("call %s -> %s" % [step.script, str(script.call("run", root_node, step))])
+	var note := ""
+	if _first_load_ms >= FIRST_LOAD_NOTE_MS:
+		note = " [first load of the script: %.1f ms, in this frame]" % _first_load_ms
+	_first_load_ms = 0.0
+	log_line("call %s -> %s%s" % [step.script, str(script.call("run", root_node, step)), note])
 
 
 ## A framing step's frame (Steady.framed: the zoom ease ended, `place` run once the camera is at

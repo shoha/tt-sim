@@ -8745,7 +8745,8 @@ Not fixed here. A session's first stone wall still has a 0.96-1.42 s place frame
 arm, with or without the tool): the masonry decode is only 55 ms (headless probe), so it is a first use
 elsewhere in `WallGeometry.build_one` (the procgen recipe and registry load first, by the headless probe;
 not pinned in the game). The core's wall sync could drop most of `checked_digests` (5.3 ms) if the derive's
-thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them.
+thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them (done: card terraform-digests,
+under "The flip check" below).
 
 **The session's first wall (card perf-first-use, 2026-11-30).** The procgen structure doors. A headless
 probe in a fresh process: `load("res://procgen/graph/structure_registry.gd")` 2,007 ms (its whole web),
@@ -8770,6 +8771,21 @@ during it) and the first wall is about 9 times shorter, but **still over 33**: 1
 part in the same session state, took 14.4 ms (`walls_refresh` 4.5, `sync_walls` 9.0). The rest is another
 first use in that frame, outside the place call; not attributed yet (handoff
 `docs/plans/handoffs/perf-first-use.md`).
+
+**Attributed: a bench artifact (card perf-first-wall, 2026-11-30).** The rest was the render job's own
+`walls.gd` probe script compiling in the place frame (its first `call`), not the game: loaded alone in the
+same session state (a step before the Wall tool opens), `load("res://tools/render_jobs/probes/walls.gd")`
+took 107.1 ms. `wall.json` rerun unchanged on main 03d16951 gave the first wall 121.8 ms (in `_process`,
+stage "regen", as before); with the probe loaded a step earlier, 20.8 ms and no frame over 25 ms in the
+second after. A probe that places the wall itself, loaded at the job's start (`prof.gd`, a marker node after
+every scripted `_process`), three fresh processes: 22.3, 22.0 and 21.5 ms, of which `WallEditor.place`
+14.7, 14.1 and 13.7 and the frame's other work 7-8 (the second wall 21.1-26.7, place 13.0-13.8; the precompile
+had loaded every root by the time the map was ready, in the two runs that checked). So the session's first wall is under 33
+with nothing left to warm; the place frame's floor is the place itself (the core's wall sync, about 9 of it
+on: perf-wall-river above). The same artifact is the flip check's off "107.5 (the session's first stone
+wall)" below and painter-wall-path's 95 ms. The driver now notes a `call` step's first load of its script
+on that step's line when it takes 5 ms or more ("[first load of the script: ... ms, in this frame]"): call a
+probe once before a recording starts.
 
 ### The flip check (card terraform-flip-check, 2026-11-30)
 
@@ -8850,3 +8866,70 @@ The held medians and p95 are unchanged (within 0.3 ms). Off's 33.2 over a river 
 off the bridge's path (TerraBridge runs only with the switch on), read as noise; the other two off runs
 are 27.8-28.1.
 
+**A sculpt right after another on a map with water (card perf-first-wall, 2026-11-30; measured, not
+fixed).** The same 320 ft forest hilltop with the attr bench's river and first raise, then two cases, each
+recorded with a marker node after every scripted `_process` (so a long frame names the node it was in) and
+a temporary timer around `WaterEditor._land`'s wait: two short raises (0.25 s each) back to back, and a
+short river then a short raise over it. One process, arms off 1, on 1 (before), then off 1, on 1, on 2 and
+on 1 again (after the change below was tried). Job and probe: `docs/plans/handoffs/perf-first-wall_jobs/`
+(gitignored).
+
+| Worst frame, ms (the wait in it) | Off | On |
+|---|---|---|
+| Raise then raise | 475.9, 459.0 (313.5, 302.9 for the first raise's dressing refresh) | 299.5, 247.4, 252.8, 294.1 (201.5, 166.1, 171.0, 200.9) |
+| River then raise | 746.8, 722.2 (483.1, 471.8 for the river edit's compute) | 25.5, 27.2, 21.9, 25.6 (none) |
+
+Where each wait is (a stack taken in the timer): off, the second stroke's press, `HeightEditor.begin` ->
+`finish_work()` lands the water editor's work at once, waiting for its worker, in the press frame (468 and
+744 ms of `BrushTool._process`). On, the release: the press could not begin the external stroke while the
+refresh computed (`begin_external(false)`), the 0.25 s stroke ended before it landed, and
+`TerraSculpt.end_stroke`'s one wait (`begin_external(true)` -> `HeightEditor.finish_work` ->
+`WaterEditor.finish_work`) waited for it in the release frame. Not in `WaterEditor.refresh()`: queuing a
+refresh asked while other water work is in flight (behind it, one refresh for every queued follow-up) left
+these frames as they were (on 247-294 after against 299 before) and was dropped; its diff is beside the
+handoff (`perf-first-wall_refresh_queue.diff`). A river then a raise on is fine: the core's river leaves
+the water editor idle. The fix belongs where the waits are: a release whose external stroke never began
+could wait for the ground as a queued press does (GroundPresses) instead of finishing it, and the off
+press likewise; handoff `docs/plans/handoffs/perf-first-wall.md`.
+
+#### The checked digests off the main thread (card terraform-digests, 2026-11-30)
+
+`TerraEditor.checked_digests` hashed every derived array (`TerraDerive.digests()`, about 30) on the main
+thread to keep the CHECKED six, at each gesture's press (`begin_gesture`, also inside the wall sync), at
+each landing and in a peer's check. Now `TerraDerive.checked_digests()` ("terra 21 digests") returns a
+copy hashed as the derive settled: an async derive hashes H2, WL and CT (three FNV chains, one thread
+each), falls, walls and the water records (SHA-256 now native, `terra_sha256.h`) on its own thread before
+it reports done; a derive on the caller's thread that is not held (catch_up, set_painted, a load's
+derive_full) starts a hash thread that any later writer cancels and joins; a held frame's derive hashes
+nothing, and a read after one hashes on the caller (none in the bench below). The same bits
+(`test_terra_digests.gd`). Design B, a native digests of the named arrays alone on the main thread, was
+probed and dropped: 2.36 ms at 320 ft even with the three chains on three threads (an FNV chain cannot
+split), against the 0.3 ms bar.
+
+Headless probe (320 ft temperate forest hilltop, seed 1234, derive grid 781 x 781, median of 9; job folder
+`tools/render_jobs/local/terraform-digests/` in the topic's worktree, gitignored): full `digests()` 4.82 ms,
+`TerraCache.digests_of` (the old checked path) 4.89 ms; Design B 2.36 ms; Design A's read 2 us, or 2.44 ms
+when read at once after a synchronous derive (it joins the hash thread), 18 us 20 ms later. The async
+derive's thread spends 2.5 ms more per settle on the hash (its settle lands that much later; held frames
+skip it).
+
+Windowed bench (the flip bench's job cut to its rivers, held dry raise, wall and the release rows; arms on 0
+(warm-up: the session's first stone wall), on 1, on 2 in one process; main 26dac5ec before, the branch
+after; rows `%APPDATA%/TTSim_terraform-digests/terraform-digests_bench*.jsonl`):
+
+| Row (ms; on 1, on 2) | Before | After |
+|---|---|---|
+| `begin_gesture` (press or wall sync), all rows | 5.35-5.86 | 0.10-0.30 (the document digest and heights copy; the digests read is microseconds) |
+| A landing's digests (`last_land_usec.digests`), all rows | 5.41-5.60 | 0.006-0.023 |
+| Wall across the second river, worst frame | 22.55, 21.8 | 16.85, 16.77 |
+| Second river release frame (over 33) | 41.34 (1), 37.42 (1) | 32.65 (0), 32.14 (0) |
+| First river release frame | 29.78, 25.63 | 20.06, 22.56 |
+| Held Raise 3 s, release frame; worst after | 12.03, 12.88; 12.03, 12.88 | 12.23, 10.17; 12.23, 10.53 |
+| Held Smooth, release frame; worst after | 9.52, 10.78; 10.84, 10.78 | 10.51, 9.96; 10.75, 11.91 |
+| Held raise dry, release frame | 9.69, 8.86 | 10.6, 11.31 |
+| River ground landed after release | 34.7 / 35.1, 34.5 / 33.0 | 35.7 / 35.4, 34.2 / 35.7 |
+
+The press and the wall sync lose their 5.5 ms; the sculpt release frames do not move (their landing runs on
+a later frame, which now carries 0.01 ms of digests instead of 5.5); the dry raise's release frame is 1-2.5
+ms over before in this run but the same release in the Raise and Smooth rows is not, so it reads as noise;
+the river's ground lands about 1 ms later (the hash on the derive's thread).
