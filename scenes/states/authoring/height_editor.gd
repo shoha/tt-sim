@@ -312,7 +312,8 @@ func live_heights() -> PackedFloat32Array:
 ## water and the followers updated, and the ground record returned ({} when nothing changed):
 ## _ground_record()'s keys plus "rect" (document samples) and "before" (the heights the stroke
 ## started from). A fed stroke's heights are written into the document first (its `land`, else
-## from the live heights) and queued as one edit.
+## from the live heights) and queued as one edit, its collision tiles built on a worker
+## (TerrainCollision.flush_async: they land on the next frames; finish_work() lands them at once).
 func end_external() -> Dictionary:
 	if not _external:
 		return {}
@@ -323,6 +324,12 @@ func end_external() -> Dictionary:
 			_copy_rect(_external_live, e.document.heights, fed)
 		# The plants and props already stand on these heights (the snap followed the live ones).
 		_queue_terrain(fed)
+		# The stroke's collision tiles build on a worker and land on the next frames, the old tiles
+		# answering rays meanwhile (TerrainCollision.flush_async; card terraform-p3-followers).
+		var collision := _collision_of(e)
+		if collision != null:
+			last_collision_tiles = collision.flush_async(e.document)
+			_collision_dirty = false
 	_external_live = PackedFloat32Array()
 	_external_fed = Rect2i()
 	_external_land = Callable()
@@ -532,6 +539,16 @@ func finish_work() -> void:
 		e.water.finish_work()
 		work(true)
 	finish_keep(true)
+	var collision := _collision_of(e)
+	if collision != null:
+		collision.finish()  # A release's worker build (end_external).
+
+
+## The terrain's collision tiles once built (AuthoredTerrain.COLLISION_NAME), else null.
+static func _collision_of(e: AuthoringEditor) -> TerrainCollision:
+	if not is_instance_valid(e.terrain):
+		return null
+	return e.terrain.get_node_or_null(NodePath(AuthoredTerrain.COLLISION_NAME)) as TerrainCollision
 
 
 ## Queues the chunks, collision and plant snap over the samples of `sample_rect`.

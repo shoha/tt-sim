@@ -5,7 +5,11 @@ extends GutTest
 ## Checked over a scripted 40-dab held raise through TerraBridge.held (TerraSession.apply_held, a
 ## synchronous derive per frame) across both corpus rivers, every frame, then a release through
 ## the async path, after which the terrain's collision is the derived ground under the stroke.
-## Later cards add their gestures (and the water and paint parts) here.
+## Later cards add their gestures (and the water and paint parts) here. The held check stays per
+## frame (card terraform-p3-followers): without an authoring editor no live heights exist for the
+## chunks, the collision and the followers to read, so the bridge alone writes the document every
+## held frame; the editor's fed stroke, which writes it once at the release, is
+## test_terra_painted_law.gd's.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 600
