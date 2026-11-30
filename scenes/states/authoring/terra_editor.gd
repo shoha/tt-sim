@@ -49,10 +49,11 @@ extends RefCounted
 ## Emitted after each landing (do and redo: `redo` true; undo false), once its ground is applied.
 signal landed(redo: bool)
 
-## The toast of a ground tool on a map whose ground is primitives while the core is off.
+## The toast of a ground tool on a map whose ground is primitives while the core is switched off
+## (the switch defaults on since terraform-flip; only a project that sets it false gets here).
 const SWITCH_OFF := (
-	"This map's ground is made of terrain primitives: turn on the terrain core"
-	+ " (project setting tt_sim/terrain/core) to edit it"
+	"This map's ground is made of terrain primitives and the terrain core is switched off:"
+	+ " turn it back on (project setting tt_sim/terrain/core) to edit it"
 )
 ## The toast while the core is on but its native library is not built.
 const NO_CORE := (

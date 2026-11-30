@@ -13,18 +13,21 @@ in the game calls it yet. Card 2 (terraform-p1-stages) made the chain one loop o
 card 3 (terraform-p1-document) added the terrain section of `map.ttmap` (format 6), and card 4
 (terraform-p1-kinds) the kind registry, card 5 (terraform-p1-cache) the derived record ("The
 derived record"), and card 6 (terraform-p1-session) the `TerraSession` that attaches the core to a
-loaded map behind a switch, off by default ("The session").
+loaded map behind a switch, off by default then (on since terraform-flip; "The session").
 
 Phase 2 (cards terraform-p2-*, plan `phase2_plan.md`) made the core the ground truth of authoring
 when the switch is on and the map has a terrain section: every ground tool edits primitives ("The
 editor", "Tools"), the bridge writes the derive into today's `MapDocument` ("The bridge"), and a new
-map's landform is made of primitives. The switch is still off by default: card terraform-p2-parity
-(2026-11-23) audited parity, benched both arms and made the owner's on/off sheets
-(`D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`); the flip waits for the
-owner. What behaves differently with the switch on, on purpose: erasing a river, pond, path or wall
-removes its carve, bench or pad (nothing is baked); a pond's level re-solves after Ctrl; Terrace,
-Soften and the graded Path are new; steps of 0.75 to 2.5 m are chutes, not falls; walls and fences
-stand on a level pad; river levels are flat reaches (the sloped rapids wait for phase 3).
+map's landform is made of primitives. Card terraform-p2-parity (2026-11-23) audited parity, benched
+both arms and made the owner's on/off sheets
+(`D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`). The switch is ON by
+default since card terraform-flip (2026-11-30, the owner's "Flip it", board item 64, after sheets
+65-67 read "Same or better"); the off path stays, with its consumers intact and tested by the gate's
+switch-off leg ("Tests"), until phase 7 removes it. What behaves differently with the switch on,
+on purpose: erasing a river, pond, path or wall removes its carve, bench or pad (nothing is baked);
+a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new; steps of 0.75 to
+2.5 m are chutes, not falls; walls and fences stand on a level pad; river levels are flat reaches
+(the sloped rapids wait for phase 3).
 
 ## Files
 
@@ -43,7 +46,7 @@ stand on a level pad; river levels are flat reaches (the sloped rapids wait for 
 | `native/src/terra_fields.cpp` | stages 5 and 6: slope, capped distances, the look field, the ground rules |
 | `native/src/terra_consolidate.cpp` | `TerraDerive.consolidate(ids)`: a run of sculpt primitives folded into sculpt rasters (see "Sculpt kinds and folding") |
 | `native/src/terra_derive.{h,cpp}` | the GDCLASS `TerraDerive`: setup, primitives and their seeds, rules, the stage loop, the three solves and the rect bodies' dispatch, queries, digests |
-| `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `enabled()` (the switch: `tt_sim/terrain/core`, default off; `switch_override` for tests) |
+| `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `enabled()` (the switch: `tt_sim/terrain/core`, default on, `SWITCH_DEFAULT`; `switch_override` for tests) |
 | `utils/terraform/terra_cache.gd` | `TerraCache`: the derived record (`terrain/derived.bin`, digests only): `make_record`, `prepare`, `derive_for`, `check`, `derive_and_check`, `encode` / `decode` |
 | `utils/terraform/terra_session.gd` | `TerraSession`, a Node: the core attached to a loaded map (see "The session") |
 | `utils/terraform/terra_bridge.gd` | `TerraBridge`: the session's derived ground and water written into `MapDocument.heights`, `water_bodies` and `pond_mask` (see "The bridge"); `seed_new_map` |
@@ -320,7 +323,8 @@ named `TerraSession` under the map root) is the core attached to a loaded map. N
 phase 1; phase 2's first card writes its derived heights into `MapDocument` (the S4 bridge).
 
 - **The switch.** `TerraCore.enabled()` reads the project setting `tt_sim/terrain/core` (default
-  false; `TerraCore.switch_override` forces it in tests). `MapSourceLoader.add_terra_session(root,
+  true, `TerraCore.SWITCH_DEFAULT`, since card terraform-flip, 2026-11-30; false until then; a project
+  that sets it false runs the off path; `TerraCore.switch_override` forces it in tests). `MapSourceLoader.add_terra_session(root,
   doc)` is called from `_create_authored_root_async` right after the root shell is made, and adds a
   session only when the document has a terrain section, the switch is on and the library is built.
   Play and authoring open authored maps through that one function (`AuthoringController` and
@@ -847,10 +851,13 @@ treats as a failure.
 
 `tests/unit/terra_corpus.gd` (`TerraCorpus`) is the spike's test scene placed on a map document's
 frame; `tests/unit/terra_rig.gd` (`TerraRig`) loads it through `MapSourceLoader` with an editor over it.
-Phase 2's cards also run the gate once with the switch on: `godot --headless --path <checkout> --script
-res://tools/gut_shards.gd -- -gconfig=tests/.gutconfig_terra_on.json` (its pre-run hook,
-`tests/gut_pre_run_terra_on.gd`, sets `tt_sim/terrain/core` in memory, so every test that leaves
-`switch_override` null runs with the core on). `.github/native/parity.sh` runs `test_terra_golden` on every platform CI builds, debug and
+The gate's default run has the core on (the switch's default since terraform-flip, and CI's). Every
+card that touches the terrain path also runs the gate once with the switch off, until phase 7 removes
+the off path: `godot --headless --path <checkout> --script res://tools/gut_shards.gd --
+-gconfig=tests/.gutconfig_terra_off.json` (its pre-run hook, `tests/gut_pre_run_terra_off.gd`, sets
+`tt_sim/terrain/core` false in memory and the engine meta `gut_terra_off`, so every test that leaves
+`switch_override` null runs on the off path; until the flip this leg was `.gutconfig_terra_on.json`,
+the switch on). CI runs only the default. `.github/native/parity.sh` runs `test_terra_golden` on every platform CI builds, debug and
 release, and fails if it is pending or does not report its matched digests. A platform that
 disagrees is a bug in `terra_math.h`, never in the fixture. A deliberate change to the derive (a
 stage, a constant, the ground rules) regenerates the fixture: the failing test prints the new
