@@ -8771,6 +8771,21 @@ part in the same session state, took 14.4 ms (`walls_refresh` 4.5, `sync_walls` 
 first use in that frame, outside the place call; not attributed yet (handoff
 `docs/plans/handoffs/perf-first-use.md`).
 
+**Attributed: a bench artifact (card perf-first-wall, 2026-11-30).** The rest was the render job's own
+`walls.gd` probe script compiling in the place frame (its first `call`), not the game: loaded alone in the
+same session state (a step before the Wall tool opens), `load("res://tools/render_jobs/probes/walls.gd")`
+took 107.1 ms. `wall.json` rerun unchanged on main 03d16951 gave the first wall 121.8 ms (in `_process`,
+stage "regen", as before); with the probe loaded a step earlier, 20.8 ms and no frame over 25 ms in the
+second after. A probe that places the wall itself, loaded at the job's start (`prof.gd`, a marker node after
+every scripted `_process`), three fresh processes: 22.3, 22.0 and 21.5 ms, of which `WallEditor.place`
+14.7, 14.1 and 13.7 and the frame's other work 7-8 (the second wall 21.1-26.7, place 13.0-13.8; the precompile
+had loaded every root by the time the map was ready, in the two runs that checked). So the session's first wall is under 33
+with nothing left to warm; the place frame's floor is the place itself (the core's wall sync, about 9 of it
+on: perf-wall-river above). The same artifact is the flip check's off "107.5 (the session's first stone
+wall)" below and painter-wall-path's 95 ms. The driver now notes a `call` step's first load of its script
+on that step's line when it takes 5 ms or more ("[first load of the script: ... ms, in this frame]"): call a
+probe once before a recording starts.
+
 ### The flip check (card terraform-flip-check, 2026-11-30)
 
 Phase 2's bar bench (top of this section) re-run on main d5bf4929 ("terra 20 held snap", with
@@ -8849,4 +8864,30 @@ branch's `tools/render_jobs/local/perf-first-use/`, gitignored):
 The held medians and p95 are unchanged (within 0.3 ms). Off's 33.2 over a river (after, run 1) is one frame
 off the bridge's path (TerraBridge runs only with the switch on), read as noise; the other two off runs
 are 27.8-28.1.
+
+**A sculpt right after another on a map with water (card perf-first-wall, 2026-11-30; measured, not
+fixed).** The same 320 ft forest hilltop with the attr bench's river and first raise, then two cases, each
+recorded with a marker node after every scripted `_process` (so a long frame names the node it was in) and
+a temporary timer around `WaterEditor._land`'s wait: two short raises (0.25 s each) back to back, and a
+short river then a short raise over it. One process, arms off 1, on 1 (before), then off 1, on 1, on 2 and
+on 1 again (after the change below was tried). Job and probe: `docs/plans/handoffs/perf-first-wall_jobs/`
+(gitignored).
+
+| Worst frame, ms (the wait in it) | Off | On |
+|---|---|---|
+| Raise then raise | 475.9, 459.0 (313.5, 302.9 for the first raise's dressing refresh) | 299.5, 247.4, 252.8, 294.1 (201.5, 166.1, 171.0, 200.9) |
+| River then raise | 746.8, 722.2 (483.1, 471.8 for the river edit's compute) | 25.5, 27.2, 21.9, 25.6 (none) |
+
+Where each wait is (a stack taken in the timer): off, the second stroke's press, `HeightEditor.begin` ->
+`finish_work()` lands the water editor's work at once, waiting for its worker, in the press frame (468 and
+744 ms of `BrushTool._process`). On, the release: the press could not begin the external stroke while the
+refresh computed (`begin_external(false)`), the 0.25 s stroke ended before it landed, and
+`TerraSculpt.end_stroke`'s one wait (`begin_external(true)` -> `HeightEditor.finish_work` ->
+`WaterEditor.finish_work`) waited for it in the release frame. Not in `WaterEditor.refresh()`: queuing a
+refresh asked while other water work is in flight (behind it, one refresh for every queued follow-up) left
+these frames as they were (on 247-294 after against 299 before) and was dropped; its diff is beside the
+handoff (`perf-first-wall_refresh_queue.diff`). A river then a raise on is fine: the core's river leaves
+the water editor idle. The fix belongs where the waits are: a release whose external stroke never began
+could wait for the ground as a queued press does (GroundPresses) instead of finishing it, and the off
+press likewise; handoff `docs/plans/handoffs/perf-first-wall.md`.
 
