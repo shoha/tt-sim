@@ -1,15 +1,23 @@
 extends GutTest
 ## New water arriving (card terraform-p3-arrival; PainterWaterArrival, PainterWaterField's source
 ## mode). With the switch on, on the corpus map: when water first appears (every river and the pond
-## of the corpus, from nothing) or a level rises (every wet sample 0.2 m lower before), no sample
-## ever shows its bed with neither water nor its old level on any frame of the arrival, nothing
-## shows above its new level, every sample rises monotonically and stands at its new level once the
-## arrival is over; along a river the start grows with the flow coordinate (upstream first). Through
-## the bridge: a settled landing of a new river times its rise on the worker and turns the shader's
-## arrival on, and a held stroke's frames start nothing (a start never moves later; what a held
-## frame changes shows its new level at once).
+## of the corpus, from nothing) no sample draws water before its own start (the front reaches it)
+## and none at the landing (no film over the whole extent: round 3's pop); when a level rises
+## (every wet sample 0.2 m lower before) no sample ever drops under its old level; nothing shows
+## above its new level, every sample rises monotonically and stands at its new level once the
+## arrival is over; along a river the start grows with the flow coordinate (upstream first). The
+## shore of arriving water is drawn per pixel from the depth (the shader's bilinear blend of each
+## sample's rise left; PainterWaterArrival.left_at): on a round pond it is round at an eighth of a
+## sample and only moves outward, and no new water's surface is lowered (its edge never comes from
+## where the mesh's triangles meet the ground: round 3's zigzag). Through the bridge: a settled
+## landing of a new river times its rise on the worker and turns the shader's arrival on, a held
+## stroke's frames start nothing (a start never moves later; what a held frame changes shows its
+## new level at once), and from a river's release every frame draws its preview or its water, the
+## plants in it going only once the water draws (round 3's blink).
 
 const CELLS := Vector2i(24, 24)
+const MEADOW := "grassland_meadow_summer_s1"
+const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const MAX_FRAMES := 600
 ## The clock the tests take a landing at, and the frame step they check the shader's formula on.
 const NOW := 100.0
@@ -50,11 +58,17 @@ func _material() -> ShaderMaterial:
 
 
 ## Every frame of the arrival `a` timed over `f` from `old_depth` / `old_ew`: the violations of the
-## card's law per kind, and the samples checked.
+## card's law per kind, and the samples checked. Old water must never drop under its old level
+## ("bare"); new water must draw nothing at the landing ("film") nor before its start ("early"),
+## and its surface is never lowered ("sunk": the shader's vertex stage lowers a sample only where
+## its rise is under its depth).
 func _walk(
 	a: PainterWaterArrival, f: WaterField, old_depth: PackedFloat32Array, old_ew: PackedFloat32Array
 ) -> Dictionary:
-	var out := {"bare": 0, "over": 0, "back": 0, "late": 0, "wet": 0, "rose": 0}
+	var out := {
+		"bare": 0, "over": 0, "back": 0, "late": 0, "wet": 0, "rose": 0, "film": 0, "early": 0,
+		"sunk": 0,
+	}
 	var until := (
 		NOW
 		+ PainterWaterArrival.LEAD_S
@@ -67,16 +81,20 @@ func _walk(
 			continue
 		out["wet"] += 1
 		var y: float = f.ew[i]
-		# What the sample must never drop under: its old water, or a film on its bed.
-		var floor_y := (
-			minf(old_ew[i], y) if old_depth[i] > 0.0
-			else minf(f.ground[i] + PainterWaterArrival.FILM_M, y)
-		)
+		var fresh := old_depth[i] <= 0.0
+		var start := a.start_of(i)
+		if fresh:
+			out["film"] += 1 if PainterWaterArrival.drawn(f.depth[i], a.left(i, NOW)) else 0
+			out["sunk"] += 1 if start != PainterWaterArrival.NONE_T and a.data[2 * i] < f.depth[i] else 0
 		var last := -INF
 		var t := NOW
 		while t <= until:
 			var h := a.shown(i, y, t)
-			out["bare"] += 1 if h < floor_y - EPS else 0
+			if fresh:
+				var early := t < start and PainterWaterArrival.drawn(f.depth[i], a.left(i, t))
+				out["early"] += 1 if early else 0
+			else:
+				out["bare"] += 1 if h < minf(old_ew[i], y) - EPS else 0
 			out["over"] += 1 if h > y + EPS else 0
 			out["back"] += 1 if h < last - EPS else 0
 			last = h
@@ -109,7 +127,7 @@ func _upstream_first(a: PainterWaterArrival, f: WaterField) -> Array:
 	return [pairs, wrong]
 
 
-func test_no_frame_shows_a_bare_bed() -> void:
+func test_new_water_draws_only_once_its_front_reaches_it() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -140,8 +158,16 @@ func test_no_frame_shows_a_bare_bed() -> void:
 	assert_gt(walk["wet"], 500, "the corpus has water")
 	assert_eq(timed, walk["wet"], "every new wet sample arrives")
 	assert_gt(walk["rose"], walk["wet"] / 2, "it is not there at once")
-	for kind: String in ["bare", "over", "back", "late"]:
+	for kind: String in ["film", "early", "sunk", "over", "back", "late"]:
 		assert_eq(walk[kind], 0, "new water: no %s sample on any frame" % kind)
+	# The first water drawn is the front's head, not the whole extent.
+	var head := 0
+	for i in n:
+		if f.depth[i] > 0.0 and PainterWaterArrival.drawn(f.depth[i], a.left(i, a.first_t + 0.002)):
+			head += 1
+	gut.p("at the first water (%.3f s on): %d of %d samples drawn" % [a.first_t - NOW, head, timed])
+	assert_gt(head, 0, "first_t is when the first new water draws")
+	assert_lt(head, timed / 10, "and then only the head of the front")
 	assert_gt(order[0], 100, "river samples are timed")
 	assert_eq(order[1], 0, "along a river the start grows with the flow coordinate")
 	assert_lt(a.end_t - NOW, 1.1, "the arrival is over within about a second")
@@ -257,6 +283,78 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	assert_lt(worst, 0.05, "every band of distance starts together")
 
 
+## Where the water `a` arrives over `f` draws at `clock` along the ray at `angle` from the bowl's
+## centre: the radius (m) of the first point, marching out at an eighth of a sample, whose depth
+## (bilinear, as the texture's) less the rise still to come (left_at, the shader's blend) is not
+## drawn. Within MAX_R, where every sample round the point is wet.
+func _front(a: PainterWaterArrival, f: WaterField, angle: float, clock: float) -> float:
+	const MAX_R := 2.8
+	var step := 0.25 / 8.0
+	var dir := Vector2(cos(angle), sin(angle))
+	var r := 0.0
+	while r < MAX_R:
+		var g := Vector2(BOWL_C, BOWL_C) + dir * r / 0.25
+		var b := g.floor()
+		var i := int(b.y) * f.size.x + int(b.x)
+		var fx := g.x - b.x
+		var top := lerpf(f.depth[i], f.depth[i + 1], fx)
+		var bottom := lerpf(f.depth[i + f.size.x], f.depth[i + f.size.x + 1], fx)
+		var depth := lerpf(top, bottom, g.y - b.y)
+		if not PainterWaterArrival.drawn(depth, a.left_at(g, clock)):
+			return r
+		r += step
+	return MAX_R
+
+
+## The shore of arriving water is drawn per pixel (round 3: a regular zigzag along every bank, the
+## mesh's triangles meeting the ground under a surface lowered per vertex): on the round pond, the
+## edge the shader's formula draws is round to a fraction of a sample on every frame of the fill and
+## only moves outward, and no new sample's surface is lowered.
+func test_the_arriving_edge_is_drawn_per_pixel_and_round() -> void:
+	var f := _bowl()
+	var n := f.size.x * f.size.y
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	a.arrive(dry_depth, dry_ew, f, Rect2i(Vector2i.ZERO, f.size), NOW)
+	var sunk := 0
+	for i in n:
+		if f.depth[i] > 0.0 and a.data[2 * i] < f.depth[i]:
+			sunk += 1
+	assert_eq(sunk, 0, "no new sample's surface is lowered: the vertex stage leaves new water be")
+	var angles := 48
+	var last := PackedFloat32Array()
+	last.resize(angles)
+	last.fill(0.0)
+	var worst := 0.0
+	var back := 0
+	var moving := 0
+	var t := a.first_t
+	var lines := PackedStringArray()
+	while t < a.end_t:
+		var lo := INF
+		var hi := 0.0
+		for k in angles:
+			var r := _front(a, f, TAU * k / angles, t)
+			lo = minf(lo, r)
+			hi = maxf(hi, r)
+			back += 1 if r < last[k] - 1e-4 else 0
+			last[k] = r
+		if lo > 0.0 and hi < 2.8:
+			worst = maxf(worst, hi - lo)
+			moving += 1
+			lines.append("%.3f s %.2f-%.2f m" % [t - NOW, lo, hi])
+		t += FRAME_S
+	gut.p("the edge on %d frames: %s; worst spread %.3f m" % [moving, ", ".join(lines), worst])
+	assert_gt(moving, 3, "the edge travels across the pond over several frames")
+	assert_lt(worst, 0.06, "and is round within a quarter of a sample")
+	assert_eq(back, 0, "and only moves outward")
+
+
 func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -333,3 +431,82 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	wf.detach()
 	assert_false(bool(mat.get_shader_parameter(&"arr_on")), "the detach turns the arrival off")
 	root.free()
+
+
+## Whether any sample of `wf`'s field whose water arrived draws at `clock` (the shader's law:
+## PainterWaterArrival.drawn on what is still to come).
+func _new_water_drawn(wf: PainterWaterField, clock: float) -> bool:
+	var a := wf.arrival
+	var f := wf.field
+	if f == null or a.size != f.size:
+		return false
+	for i in f.size.x * f.size.y:
+		if f.depth[i] > 0.0 and a.start_of(i) != PainterWaterArrival.NONE_T:
+			if PainterWaterArrival.drawn(f.depth[i], a.left(i, clock)):
+				return true
+	return false
+
+
+## From a river's release, every frame draws its preview (WaterBrush's faint ribbon) or its water,
+## and the meadow standing in it goes only once the water draws (round 3: the preview went at the
+## release and the plants on the landing, two frames before any water: a bare bed).
+func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self, true, true)
+	var editor := rig.editor
+	assert_true(editor.begin_stroke(MaskBrush.PAINT, MEADOW))
+	for z in range(-18, 19, 2):
+		editor.stroke_dab(Vector3(-18, 0, z), Vector3(18, 0, z), 2.0, 3.0)
+	editor.end_stroke()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the meadow grows")
+	var wf := PainterWaterField.new()
+	var mat := _material()
+	assert_true(wf.attach(rig.root, mat), "the painted water draws the map")
+	var bridge := rig.session().bridge as TerraBridge
+	var brush := WaterBrush.new()
+	var line := PackedVector2Array()
+	for p: Vector2 in EAST_FLANK:
+		line.append(rig.corpus.at(p.x, p.y))
+	brush.released_frame = Engine.get_process_frames()
+	assert_gt(editor.terra.carve_river(line, PackedFloat32Array([1.4]), 1), 0, "the river")
+	# The release as WaterBrush.carve leaves it: the faint ribbon held.
+	brush.held = line
+	brush.held_radius = 1.4
+	var clock := NOW
+	var gaps := 0
+	var bare := 0
+	var dropped := -1
+	var hid := -1
+	var drew := -1
+	var frame := 0
+	while frame < TerraRig.MAX_FRAMES and (dropped < 0 or hid < 0 or rig.busy()):
+		clock += FRAME_S
+		mat.set_shader_parameter(PainterWater.CLOCK_UNIFORM, clock)
+		editor.step_height_work()
+		brush.track(editor, Vector3.INF, 1.4)
+		var water := _new_water_drawn(wf, clock)
+		var preview := not brush.held.is_empty()
+		gaps += 0 if water or preview else 1
+		bare += 1 if bridge.hiding and not water else 0
+		drew = frame if drew < 0 and water else drew
+		dropped = frame if dropped < 0 and not preview else dropped
+		hid = frame if hid < 0 and bridge.hiding else hid
+		await get_tree().process_frame
+		frame += 1
+	gut.p(
+		"release: water first drawn on frame %d, preview dropped on %d, plants hidden on %d (%d rows)"
+		% [drew, dropped, hid, bridge.last_hidden]
+	)
+	assert_gt(drew, 0, "the water draws after the release")
+	assert_eq(gaps, 0, "no frame with neither the preview nor the water")
+	# The preview goes once the water reads as a patch: SHOWN_S after its first sample draws.
+	var lag := ceili(PainterWaterField.SHOWN_S / FRAME_S) + 1
+	assert_between(dropped, drew, drew + lag, "the preview goes just after the water first draws")
+	assert_gt(bridge.last_hidden, 20, "the meadow in the river is hidden")
+	assert_eq(hid, dropped, "on the preview's last frame")
+	assert_eq(bare, 0, "never before the water draws")
+	wf.detach()
+	rig.root.free()

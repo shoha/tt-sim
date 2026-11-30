@@ -52,9 +52,12 @@ extends RefCounted
 ## Plants in new water (card terraform-p3-arrival, part 2). The scatter keeps its plants out of the
 ## document's water, which the spread landing writes 0.5 to 1.5 s after the derive's water drew;
 ## so the landing that starts a conversion also hides the editor's scatter rows standing in the
-## derive's water (ScatterHide over TerraWaterBodies' levels, _hide_wet) on that frame, and step()
-## shows the ones the regeneration kept once the conversion, the water editor's landing and the
-## scatter's regeneration are all done (_show_hidden). `hide_wet` false is the old behaviour.
+## derive's water (ScatterHide over TerraWaterBodies' levels, _hide_wet), and step() shows the ones
+## the regeneration kept once the conversion, the water editor's landing and the scatter's
+## regeneration are all done (_show_hidden). With painted water the hide waits for the frame its
+## new water first draws (water_waiting(); round 4: hidden on the landing, the bed stood bare for
+## two frames before any water), else it is on the landing's frame. `hide_wet` false is the old
+## behaviour.
 
 ## ScatterHide, by path: AuthoredScatter is on the start-up graph and holds it untyped.
 const SCATTER_HIDE := "res://utils/scatter_hide.gd"
@@ -92,6 +95,9 @@ var hide_wet := true
 var last_hidden := 0
 var last_hide_usec := 0
 var hiding := false
+## Engine.get_process_frames() of the last settled land() (a released stroke's derive has landed
+## once this reaches the release's frame; TerraEditor.water_waiting).
+var settled_frame := -1
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -111,6 +117,8 @@ var _held_terrain: WeakRef = null
 var _water_view: WeakRef = null
 ## True from a water landing until its wet dressing is told to the derive (_tell_wet).
 var _wet_pending := false
+## The document samples whose plants go once the painted water first draws (_hide_wet waits).
+var _hide_due := Rect2i()
 
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
@@ -182,6 +190,8 @@ func held(edit: Dictionary) -> int:
 ## authoring editor the conversion runs on a worker and lands from step() (see the header).
 ## Returns the document rect of the heights written.
 func land(is_held: bool) -> Rect2i:
+	if not is_held:
+		settled_frame = Engine.get_process_frames()
 	var fed := _fed_heights() if is_held else null
 	var rect := heights_only() if fed == null else _held_heights(fed)
 	if rect.has_area() and fed == null:
@@ -200,8 +210,9 @@ func land(is_held: bool) -> Rect2i:
 	if not is_held:
 		if _editor_now() != null:
 			_start_water()
-			if water_pending():
-				_hide_wet(wet)
+			if water_pending() and wet.has_area():
+				_hide_due = _hide_due.merge(wet) if _hide_due.has_area() else wet
+				_hide_when_drawn()
 		else:
 			var water := _write_water()
 			if not water.is_empty():
@@ -218,6 +229,7 @@ func water_pending() -> bool:
 ## waits.
 func step() -> void:
 	_tell_wet()
+	_hide_when_drawn()
 	_show_hidden()
 	if _water_job.is_empty() or not WorkerThreadPool.is_task_completed(int(_water_job.task)):
 		return
@@ -472,6 +484,28 @@ func _hide_wet(rect: Rect2i) -> void:
 	last_hidden = scatter.hidden.hide_wet(scatter, wet)
 	last_hide_usec = Time.get_ticks_usec() - started
 	hiding = hiding or not scatter.hidden.is_empty()
+
+
+## True while a landing's new water is not drawn yet: the painted water's first new sample not yet
+## shown (PainterWaterField.waiting), or without painted water while the water editor lands it. A
+## released stroke's preview stays until then (WaterBrush.landing), and so do the plants in it.
+func water_waiting() -> bool:
+	var view := water_view()
+	if view != null:
+		return bool(view.call("waiting"))
+	var editor := _editor_now()
+	var water: WaterEditor = editor.get("water") if editor != null else null
+	return water != null and water.is_working()
+
+
+## The hide a landing asked for (_hide_due), once its water draws: on the frame the painted water's
+## first new sample shows, or at once without painted water.
+func _hide_when_drawn() -> void:
+	if not _hide_due.has_area() or (water_view() != null and water_waiting()):
+		return
+	var rect := _hide_due
+	_hide_due = Rect2i()
+	_hide_wet(rect)
 
 
 ## Shows the rows _hide_wet() hid once nothing that decides them is still under way: the
