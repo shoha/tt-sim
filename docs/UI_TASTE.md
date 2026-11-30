@@ -545,3 +545,11 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   counter-example); the figurines on the shelf are the toyetic note to keep and extend; a metaphor never costs a
   function its clarity (an object that is hard to recognise or find has failed, however charming). Painted Light and
   Pebbles stay on branch `ui-look-variants`, unmerged.
+- **2026-11-30** The Table, after five mock rounds (board item 54, choice "Rethink: the metaphor costs too much
+  clarity", note verbatim: "i think it's a little too cutesy/twee. the aesthetic also doesn't work for the tools. i
+  wonder if there is a middle ground where we keep some of the stronger elements (like the desk and maps as physical
+  objects), but allow a mix of non-physical UI elements for other more abstract things like settings and such"). So
+  the full metaphor is dropped: the desk and the map sheets stay physical objects where they carry meaning (choosing
+  and setting out a map), and tools, settings and other abstract things are non-physical UI. Twee is the failure to
+  avoid: wax seals, a window for the time of day, a book for settings, a ruler for measuring, felt boxes and
+  figurines standing in for controls. Mock stills of the middle ground are next.

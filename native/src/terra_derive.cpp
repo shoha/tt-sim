@@ -149,7 +149,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 14 held reads";
+	return "terra 15 water";
 }
 
 Dictionary TerraDerive::grid() const {
@@ -382,6 +382,9 @@ void TerraDerive::solve_water(Pass &ps) {
 			solve_pond(p, g, H0.data());
 			solved++;
 		} else {
+			// Its rim's level kept, and as the level the last derive's rivers beside it left it (the
+			// carved rim below finds it again unless they moved).
+			p.level0 = old.ponds[it->second].level0;
 			p.level = old.ponds[it->second].level;
 		}
 		if (it == old_pond.end() || std::memcmp(&p.level, &old.ponds[it->second].level, sizeof(float)) != 0) {
@@ -395,17 +398,24 @@ void TerraDerive::solve_water(Pass &ps) {
 		}
 		return r.recv_river >= 0 ? w.rivers[r.recv_river].id : -(1 << 30);
 	};
-	for (int ri : water.order) {
+	// One river's solve (or its kept levels) and the marks of what moved; `redo` holds the rivers whose
+	// receiver the carved rims below moved, solved again whatever the rest says.
+	std::vector<char> redo(water.rivers.size(), 0);
+	auto visit = [&](int ri, bool second) {
 		River &r = water.rivers[ri];
 		auto it = old_river.find(r.id);
 		const River *o = it == old_river.end() ? nullptr : &old.rivers[it->second];
-		bool flipped = r.l.x[0] != r.drawn.x[0] || r.l.z[0] != r.drawn.z[0];
 		bool same_shape = o && o->l.n() == r.l.n() && o->l.x == r.l.x && o->l.z == r.l.z;
 		bool recv_moved = (r.recv_pond >= 0 && pond_moved[r.recv_pond]) ||
 				(r.recv_river >= 0 && river_moved[r.recv_river]);
 		bool need = full || !o || changed_ids.count(r.id) || !same_shape || recv_key(water, r) != recv_key(old, *o) ||
 				recv_moved || reads_hit(hit, g, r.rx, r.rz);
-		(void)flipped;
+		if (second) {
+			need = redo[ri] != 0;
+			if (!need) {
+				return;
+			}
+		}
 		if (need) {
 			double recv = NAN;
 			if (r.recv_pond >= 0) {
@@ -424,7 +434,7 @@ void TerraDerive::solve_water(Pass &ps) {
 			river_moved[ri] = 1;
 			moved.add(r.rect, g);
 			falls_changed = true;
-			continue;
+			return;
 		}
 		// A moved level moves the receivers too; a moved chute line (card terraform-p2-chutes: it runs
 		// past the step that made it) only recarves its own reach of the bed.
@@ -460,6 +470,43 @@ void TerraDerive::solve_water(Pass &ps) {
 		if (r.falls.size() != o->falls.size() || !std::equal(r.falls.begin(), r.falls.end(), o->falls.begin())) {
 			falls_changed = true;
 		}
+	};
+	for (int ri : water.order) {
+		visit(ri, false);
+	}
+	// GAP-P2 (card terraform-p3-water): each pond's level as its rim holds it once the rivers beside it
+	// are carved, found every derive (a few hundred rim points against the rivers near it), so a kept
+	// pond and a solved one agree. Where it moved from the level the rivers above were solved with, the
+	// rivers that flow into it (and theirs, in order) are solved again; a river so moved is not fed back
+	// into another pond's rim (one round: that takes a pond beside a river that flows into a pond).
+	bool again = false;
+	std::vector<char> rim_moved(water.ponds.size(), 0);
+	for (int i = 0; i < int(water.ponds.size()); i++) {
+		Pond &p = water.ponds[i];
+		float carved = pond_carved_level(water, i, g, H0.data());
+		auto it = old_pond.find(p.id);
+		if (std::memcmp(&carved, &p.level, sizeof(float)) != 0) {
+			p.level = carved;
+			rim_moved[i] = 1;
+			again = true;
+		}
+		if (it == old_pond.end() || std::memcmp(&p.level, &old.ponds[it->second].level, sizeof(float)) != 0) {
+			moved.add(p.rect, g);
+		}
+	}
+	if (!again) {
+		return;
+	}
+	std::vector<char> redone(water.rivers.size(), 0);
+	for (int ri : water.order) {
+		const River &r = water.rivers[ri];
+		redo[ri] = (r.recv_pond >= 0 && rim_moved[r.recv_pond]) || (r.recv_river >= 0 && redone[r.recv_river]);
+		if (!redo[ri]) {
+			continue;
+		}
+		std::vector<float> before = r.level;
+		visit(ri, true);
+		redone[ri] = before != water.rivers[ri].level ? 1 : 0;
 	}
 }
 
@@ -1442,6 +1489,7 @@ Dictionary TerraDerive::water_records() const {
 		}
 		d["pts"] = pts;
 		d["hw"] = r.hw;
+		d["depth"] = r.depth;
 		// The carve's level line per point (River::chute): the level, eased down each chute's ramp.
 		PackedFloat32Array chute;
 		for (float v : r.chute) {
@@ -1504,6 +1552,8 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_heights_diff", "heights", "doc_w", "rect"), &TerraDerive::doc_heights_diff);
 	ClassDB::bind_method(D_METHOD("doc_surfaces", "rect"), &TerraDerive::doc_surfaces);
 	ClassDB::bind_method(D_METHOD("write_doc", "name", "rect", "target"), &TerraDerive::write_doc);
+	ClassDB::bind_method(D_METHOD("doc_water"), &TerraDerive::doc_water);
+	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
 	ClassDB::bind_method(D_METHOD("set_wet", "bytes"), &TerraDerive::set_wet);

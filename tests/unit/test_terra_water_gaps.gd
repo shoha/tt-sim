@@ -6,8 +6,8 @@ extends GutTest
 ## through the tool's own calls: a river whose meander runs past the east edge and back lands, its
 ## water stays on the map and the map equals a fresh build; a pond painted across the map edge
 ## solves a level no higher than its rim on the map, and one beside the main river's banks solves
-## and keeps the river; each equals a fresh build. The bank pond stands over its carved rim
-## (GAP-P2, pending until the native pond solve reads the carved ground).
+## and keeps the river; each equals a fresh build. The bank pond is held by its carved rim (GAP-P2:
+## the native pond solve reads the rim as the rivers beside it carve it).
 
 ## Layout lines (metres on the corpus's 61 m drawing; the east and north edges at 61 and 0).
 const MEANDER := [
@@ -150,17 +150,8 @@ func test_a_pond_across_the_edge_and_one_beside_the_banks_hold_their_level() -> 
 			)
 		)
 		_assert_equals_build(rig, what + " pond")
-		if what == "banks" and level > float(rim.low) + RIM_SLACK_M:
-			# Found here (GAP-P2 in phase2_parity.md): a pond whose outline crosses a river keeps its
-			# uncarved rim's level (native solve_pond reads H0, before the river's carve), so it
-			# stands over the river's carved bank. A native change (a version bump and the golden).
-			pending(
-				(
-					"GAP-P2: the bank pond stands %.2f m over its carved rim beside the river"
-					% (level - float(rim.low))
-				)
-			)
-			continue
+		# GAP-P2 (phase2_parity.md; fixed by card terraform-p3-water): a pond whose outline crosses a
+		# river's bank is held by its rim as the river carves it (pond_carved_level), not by H0's.
 		assert_lte(level, float(rim.low) + RIM_SLACK_M, what + ": no higher than its dry rim")
 	var main := rig.prim_of(TerraCore.RIVER, 0)
 	var kept := 0

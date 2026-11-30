@@ -26,6 +26,11 @@ const EDGE_SURFACE_SHARE := 0.6
 ## The ring material's own uniform, which sync_ring leaves alone.
 const RING_OWN_UNIFORM := "skirt_shadow_m"
 
+## Held frames whose edge edit follow_derive() uploaded, and the vertices (loop samples times rings)
+## of the last one (tests, probes: a headless renderer keeps no vertex stream to read back).
+static var held_follows := 0
+static var last_held_vertices := 0
+
 
 ## How far past the map edge the ring surface reaches on a skirt `width_m` wide, in metres (the
 ## distance of ring TerrainMeshBuilder.SKIRT_SHADOW_RINGS along the edges): the shaders' shadow
@@ -198,19 +203,50 @@ static func update_in_place(
 	width: float,
 	fade_m: float
 ) -> void:
+	for indices in TerrainMeshBuilder.skirt_ranges(doc, rect):
+		TerrainMeshBuilder.write_skirt_region(doc, mirror, indices, width, fade_m)
+		_upload_range(skirt_mesh, mirror, indices)
+
+
+## A held frame of a core stroke whose heights stay in the derive (card terraform-p3-followers): the
+## skirt of `terrain` follows the edit of document rect `rect` (the samples whose heights changed)
+## from the derive's own skirt mirror (TerraDerive.painted_skirt(): skirt_vertex_mirror()'s layout,
+## the same bytes the document's heights would give), as AuthoredTerrain.refresh_skirt() follows a
+## sculpt dab, with no document read. The terrain's own mirror is left: the stroke's end refreshes
+## the skirt over the whole stroke from the document then written. The river exits' channel patch
+## follows at that end only. Returns the loop ranges rewritten (0 off the boundary).
+static func follow_derive(terrain: AuthoredTerrain, rect: Rect2i, derive: RefCounted) -> int:
+	var doc := terrain.document
+	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+	var grown := rect.grow(TerrainMeshBuilder.NORMAL_RADIUS).intersection(grid)
+	var skirt := terrain.get_skirt()
+	if not grown.has_area() or skirt == null or grid.grow(-1).encloses(grown):
+		return 0
+	var derived: Dictionary = derive.call("painted_skirt")
+	# TerrainMeshBuilder.boundary_samples(doc).size(), without walking the loop.
+	if int(derived.count) != 2 * (grid.size.x - 1) + 2 * (grid.size.y - 1):
+		return 0
+	var ranges := TerrainMeshBuilder.skirt_ranges(doc, grown)
+	last_held_vertices = 0
+	for indices in ranges:
+		_upload_range(skirt.mesh as ArrayMesh, derived, indices)
+		last_held_vertices += (indices.y - indices.x) * (TerrainMeshBuilder.SKIRT_RINGS + 1)
+	held_follows += 1 if not ranges.is_empty() else 0
+	return ranges.size()
+
+
+## Uploads loop indices [indices.x, indices.y) of every ring of `mirror` into `skirt_mesh`'s vertex
+## stream (positions, then the octahedral normal and tangent pairs), on every surface.
+static func _upload_range(skirt_mesh: ArrayMesh, mirror: Dictionary, indices: Vector2i) -> void:
 	var count: int = mirror.count
 	var total := count * (TerrainMeshBuilder.SKIRT_RINGS + 1)
 	var positions: PackedFloat32Array = mirror.positions
 	var normals: PackedInt32Array = mirror.normals
-	for indices in TerrainMeshBuilder.skirt_ranges(doc, rect):
-		TerrainMeshBuilder.write_skirt_region(doc, mirror, indices, width, fade_m)
-		for r in TerrainMeshBuilder.SKIRT_RINGS + 1:
-			var first := r * count + indices.x
-			var end := r * count + indices.y
-			var position_bytes := positions.slice(first * 3, end * 3).to_byte_array()
-			var normal_bytes := normals.slice(first * 2, end * 2).to_byte_array()
-			for surface in skirt_mesh.get_surface_count():
-				skirt_mesh.surface_update_vertex_region(surface, first * 12, position_bytes)
-				skirt_mesh.surface_update_vertex_region(
-					surface, total * 12 + first * 8, normal_bytes
-				)
+	for r in TerrainMeshBuilder.SKIRT_RINGS + 1:
+		var first := r * count + indices.x
+		var end := r * count + indices.y
+		var position_bytes := positions.slice(first * 3, end * 3).to_byte_array()
+		var normal_bytes := normals.slice(first * 2, end * 2).to_byte_array()
+		for surface in skirt_mesh.get_surface_count():
+			skirt_mesh.surface_update_vertex_region(surface, first * 12, position_bytes)
+			skirt_mesh.surface_update_vertex_region(surface, total * 12 + first * 8, normal_bytes)

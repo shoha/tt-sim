@@ -32,7 +32,12 @@ extends RefCounted
 ## WaterEditor.land_external (the wet dressing, the surface, wet rocks, the followers and the
 ## regrowth, as a carve lands; its record is last_water_record) or, without an editor, refreshes
 ## the map's dressing and AuthoredWater itself. A body list past a cap is refused (warned, the
-## document's water left as it was), never truncated.
+## document's water left as it was), never truncated. The bodies are the document's record (the
+## crossings, structures and the save read them); what draws and plays is the derive's WL itself
+## (card terraform-p3-water): every land() hands the derive to the painted field
+## (PainterWaterField.follow, held frames too) and every settled one, and the load's swap_water,
+## to the water to play on (TerraWaterBodies: collision and zones per tile, in both looks), so
+## AuthoredWater builds no per-body collision on such a map.
 ##
 ## Never blocking (card terraform-p2-river-release; at once a river release cost 81-108 ms of one
 ## frame). With an authoring editor the landing is spread: the written rect goes to the height
@@ -85,6 +90,11 @@ var _ids_moved := false
 ## planes meanwhile (GroundLayerBinding.held_surfaces).
 var _held_paint := Rect2i()
 var _held_terrain: WeakRef = null
+## The painted water drawn from this session's derive (PainterWaterField.follow; card
+## terraform-p3-water), held weakly, or null.
+var _water_view: WeakRef = null
+## True from a water landing until its wet dressing is told to the derive (_tell_wet).
+var _wet_pending := false
 
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
@@ -136,6 +146,7 @@ static func swap_surfaces(doc: MapDocument, derive: RefCounted) -> void:
 func swap_water() -> bool:
 	finish_water()
 	_write_water()
+	_follow_bodies()
 	return session != null and session.is_ready() and last_water_error == ""
 
 
@@ -159,6 +170,9 @@ func land(is_held: bool) -> Rect2i:
 	var rect := heights_only() if fed == null else _held_heights(fed)
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
+	_follow_water()
+	if not is_held:
+		_follow_bodies()
 	if not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
@@ -184,6 +198,7 @@ func water_pending() -> bool:
 ## One frame (TerraEditor.step): lands the water conversion once its worker has finished. Never
 ## waits.
 func step() -> void:
+	_tell_wet()
 	if _water_job.is_empty() or not WorkerThreadPool.is_task_completed(int(_water_job.task)):
 		return
 	_land_job()
@@ -238,7 +253,8 @@ func heights_only() -> Rect2i:
 ## A held frame's heights when the authoring editor's external stroke is fed from the derive (card
 ## terraform-p3-held): nothing is written into MapDocument.heights and nothing is queued. The
 ## displaced grid takes the changed tiles, the shade field the changed texels (GroundGrid.shade),
-## and `heights` the stroke's live heights and its snap (HeightEditor.external_derived); the
+## `heights` the stroke's live heights and its snap (HeightEditor.external_derived) and the skirt
+## an edge edit's vertices (TerrainSkirt.follow_derive, card terraform-p3-followers); the
 ## document is written once, at the stroke's end (land_held). Returns the document rect of the live
 ## heights written (last_follow_usec times that part).
 func _held_heights(heights: HeightEditor) -> Rect2i:
@@ -248,13 +264,17 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	last_samples = 0
 	var derive := session.settled_derive()
 	var changed := session.take_changed()
-	var grid := _terrain().ground_grid
+	var terrain := _terrain()
+	var grid := terrain.ground_grid
 	grid.upload(changed, session.take_fields_changed(), derive)
 	grid.shade(session.take_shade_changed(), derive)
 	var started := Time.get_ticks_usec()
 	var rect := Rect2i()
 	if changed.has_area():
 		rect = heights.external_derived(TerraBridge.doc_rect(changed), derive, land_held)
+		# An edit on the map's edge: the skirt follows from the derive's own (card
+		# terraform-p3-followers; the chunks' path refreshes it from the document every frame).
+		TerrainSkirt.follow_derive(terrain, rect, derive)
 	last_follow_usec = Time.get_ticks_usec() - started
 	return rect
 
@@ -380,6 +400,51 @@ static func seed_new_map(doc: MapDocument) -> bool:
 	return true
 
 
+## The painted water that follows this session's derive (PainterWaterField, which sets itself on
+## attach; null to let go): every land(), settled or held, hands it the derive (_follow_water).
+func set_water_view(view: Object) -> void:
+	_water_view = weakref(view) if view != null else null
+
+
+## The painted water set_water_view() holds, or null.
+func water_view() -> Object:
+	return _water_view.get_ref() if _water_view != null else null
+
+
+## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
+## a worker; a held frame's derive too, so the water follows a held stroke).
+func _follow_water() -> void:
+	var view := water_view()
+	var derive := session.settled_derive() if session != null else null
+	if view != null and derive != null:
+		view.call("follow", derive)
+
+
+## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,
+## made there on the first landing; card terraform-p3-water): what moved in H2 or WL is cut on a
+## worker and lands over the next frames. Nothing for a session outside a 3D map root (tests of the
+## session alone).
+func _follow_bodies() -> void:
+	var derive := session.settled_derive() if session != null else null
+	if derive == null or not is_instance_valid(session):
+		return
+	var root := session.get_parent() as Node3D
+	if root != null:
+		TerraWaterBodies.of(root).follow(derive, session.doc)
+
+
+## The derive's zone stage reads the wet dressing (TerraDerive.set_wet), which only a water landing
+## moves: once the landing has written it (land_external's record "landed", or at once without an
+## editor) the session is told (TerraSession.set_wet; a busy session is tried again next step()).
+func _tell_wet() -> void:
+	if not _wet_pending or session == null or not is_instance_valid(session):
+		return
+	if _editor_now() != null and not bool(last_water_record.get("landed", false)):
+		return
+	if session.set_wet():
+		_wet_pending = false
+
+
 func _on_settled() -> void:
 	land(false)
 
@@ -496,6 +561,7 @@ func _apply_water(result: Dictionary, usec: int) -> Dictionary:
 func _land_water(water: Dictionary) -> void:
 	var editor: Object = _editor.get_ref() if _editor != null else null
 	var region: Rect2i = water["region"]
+	_wet_pending = true
 	if editor != null:
 		last_water_record = {"water_before": water["before"]}
 		var water_editor: WaterEditor = editor.get("water")
@@ -505,6 +571,7 @@ func _land_water(water: Dictionary) -> void:
 		return
 	var doc := session.doc
 	doc.water_dressing = WaterDressing.refresh(doc)
+	_tell_wet()
 	var terrain := _terrain()
 	if terrain != null:
 		terrain.refresh_water_dressing()

@@ -36,6 +36,13 @@ extends Node3D
 ## snapshot of the document, and the result is swapped in on the main thread (the baked flow
 ## is written into the document, which ships it). A request while one runs is queued; only
 ## the newest queued one runs. Summary: docs/systems/water.md (Authored water at runtime).
+##
+## A section map under the terrain core's switch (card terraform-p3-water; a TerraSession beside
+## this node, `derived`): the water to play on is the derive's WL (TerraWaterBodies, beside it), so
+## apply() makes no per-body surface collision and no zone, in either look. While the painted field
+## draws the derive's water (PainterWaterField's source, which sets `drawn` false) no surface or
+## falls mesh is made either; Classic (`drawn` true) keeps both, so its look does not change. The
+## levels, the flow map and the river exits are made in both.
 
 signal refreshed
 
@@ -67,6 +74,11 @@ var last_swap_usec: int = 0
 ## The last swap's parts in microseconds: "free", "mesh", "bodies" (the surfaces' concave
 ## shapes), "zones", "materials" (process_water_meshes), "exits" (apply_river_exits).
 var last_swap_parts: Dictionary = {}
+## True on a section map under the switch: no per-body collision or zone (see the header).
+var derived: bool = false
+## False while the painted field draws this map's water from the derive: no surface or falls mesh
+## (set_drawn).
+var drawn: bool = true
 
 var _document: MapDocument = null
 var _task: int = -1
@@ -78,10 +90,15 @@ var _pending_bake: bool = true
 ## The water of `doc` with the document's own flow map: the nodes now, from `built`
 ## (WaterMeshBuilder.build(doc), which a loader's worker ran: AuthoredLoadPrep, whose FLOW part
 ## also rebaked a missing or stale flow) or, when that is empty, from a build on the calling
-## thread, which also rebakes a missing or stale flow there (WaterFlowBaker.ensure).
-static func create(doc: MapDocument, built: Dictionary = {}) -> AuthoredWater:
+## thread, which also rebakes a missing or stale flow there (WaterFlowBaker.ensure). `is_derived`:
+## a section map under the switch (see the header).
+static func create(
+	doc: MapDocument, built: Dictionary = {}, is_derived: bool = false
+) -> AuthoredWater:
 	var water := AuthoredWater.new()
 	water.name = NODE_NAME
+	water.derived = is_derived
+	water._document = doc
 	if built.is_empty():
 		WaterFlowBaker.ensure(doc)
 	var geometry := built if not built.is_empty() else WaterMeshBuilder.build(doc)
@@ -210,15 +227,15 @@ func apply(built: Dictionary, flow: PackedByteArray, flow_size: Vector2i) -> voi
 	last_swap_parts["free"] = Time.get_ticks_usec() - t
 	t = Time.get_ticks_usec()
 	var arrays: Array = built.get("arrays", [])
-	if not arrays.is_empty():
+	if drawn and not arrays.is_empty():
 		add_child(_surface_mesh(arrays, flow, flow_size))
 	var falls: Array = built.get("falls", [])
-	if not falls.is_empty():
+	if drawn and not falls.is_empty():
 		add_child(_falls_mesh(falls, built.get("falls_aabb", AABB())))
 	last_swap_parts["mesh"] = Time.get_ticks_usec() - t
 	var bodies_usec := 0
 	var zones_usec := 0
-	for body: Dictionary in built.get("bodies", []):
+	for body: Dictionary in built.get("bodies", []) if not derived else []:
 		t = Time.get_ticks_usec()
 		add_child(WaterSurface.make_body("Surface_%d" % body.id, body.faces, body.floats))
 		bodies_usec += Time.get_ticks_usec() - t
@@ -320,9 +337,26 @@ static func refresh_map(root: Node3D, doc: MapDocument, bake: bool = true) -> Au
 	if water == null:
 		water = AuthoredWater.new()
 		water.name = NODE_NAME
+		water.derived = root.has_node(^"TerraSession")
 		root.add_child(water)
 	water.request_refresh(doc, bake)
 	return water
+
+
+## Whether the surface and falls meshes are made (see the header): false frees them now, true
+## rebuilds them from the document on a worker (request_refresh, no bake). PainterWaterField sets it
+## false while it draws the derive's water and true again as it lets the map go.
+func set_drawn(on: bool) -> void:
+	if on == drawn:
+		return
+	drawn = on
+	if not on:
+		for mesh in [get_mesh_instance(), get_falls_instance()]:
+			if mesh != null:
+				remove_child(mesh)
+				mesh.free()
+	elif _document != null and is_inside_tree():
+		request_refresh(_document, false)
 
 
 ## Rebuilds the water from `doc` (see the header): geometry and, with `bake`, the flow map on
@@ -421,7 +455,9 @@ func _finish_task() -> void:
 	apply(work["built"], flow, flow_size)
 	var t := Time.get_ticks_usec()
 	var parent := get_parent()
-	WaterGlbUtils.process_water_meshes(parent if parent != null else self)
+	if drawn:
+		# Not while the painted field draws: no mesh of this node's to give the material to.
+		WaterGlbUtils.process_water_meshes(parent if parent != null else self)
 	last_swap_parts["materials"] = Time.get_ticks_usec() - t
 	t = Time.get_ticks_usec()
 	# The ground skirt follows the rivers that leave the map (P6-1).

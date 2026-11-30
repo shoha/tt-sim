@@ -5,7 +5,11 @@ extends GutTest
 ## the stroke's live heights (the brush, the snap) and the painted ground's shade texels equal the
 ## derive's, the bridge's held timers read 0, and after the release the document holds the derive's
 ## heights (written once, natively in place) with the shade texels still equal. The brush's raycast
-## meets the collision at 200 random points once settled. Below, the native halves:
+## meets the collision at 200 random points once settled. Card terraform-p3-followers adds the held
+## followers: the zone map (the derive's zone stage at the load) stays as it was through held frames
+## (it reads no heights), an edge stroke's skirt follows every held frame from the derive's mirror,
+## and the release's collision tiles build on a worker, the old tiles answering rays until they
+## land, then equal to the derive's ground at 200 random samples. Below, the native halves:
 ## TerraDerive.write_doc writes in place and only where the bits differ, and a held derive defers
 ## the rule fields to the next one, which then equals an undeferred derive bit for bit.
 
@@ -89,14 +93,28 @@ func test_a_held_derive_defers_the_rule_fields_exactly() -> void:
 		assert_eq(a[key], b[key], "%s equals the undeferred derive" % key)
 
 
+## A skirt vertex mirror's stream as bytes (positions, then normal and tangent pairs): the derive's
+## (TerraDerive.painted_skirt) or the terrain's kept copy, whose layout is the engine's.
+func _skirt_bytes(mirror: Dictionary) -> PackedByteArray:
+	return (mirror.positions as PackedFloat32Array).to_byte_array() + (
+		(mirror.normals as PackedInt32Array).to_byte_array()
+	)
+
+
 ## One raise stroke through the editor's routes along map XZ `a` -> `b`, checking the law on every
-## held frame; returns the frames that broke it, by reason.
-func _held_raise(rig: TerraRig, field: PainterGroundField, a: Vector2, b: Vector2) -> Dictionary:
+## held frame (with the rest, card terraform-p3-followers: the zone map, which reads no heights,
+## stays as it was); returns the frames that broke it, by reason. Leaves the stroke held when
+## `release` is false.
+func _held_raise(
+	rig: TerraRig, surfaces: PainterSurfaces, a: Vector2, b: Vector2, release := true
+) -> Dictionary:
 	var e := rig.editor
 	var s := rig.session()
 	var bridge := s.bridge as TerraBridge
+	var field := surfaces.ground_field()
 	var start := rig.doc.heights.duplicate()
-	var broke := {"doc": 0, "live": 0, "shade": 0, "timers": 0, "height_at": 0}
+	var zone := surfaces.zones().zone.get_data()
+	var broke := {"doc": 0, "live": 0, "shade": 0, "timers": 0, "height_at": 0, "zone": 0}
 	assert_true(e.begin_height_stroke(HeightBrush.RAISE, 0.0), "the stroke begins")
 	for k in FRAMES:
 		var p := a.lerp(b, float(k) / FRAMES)
@@ -117,8 +135,10 @@ func _held_raise(rig: TerraRig, field: PainterGroundField, a: Vector2, b: Vector
 		var y := ScatterGenerator.triangle_height(truth, rig.doc.samples_x(), rig.doc.samples_z(), at)
 		var brush := e.to_map(Vector3(w.x, e.ground_height_at(w), w.z)).y
 		broke.height_at += 0 if absf(brush - y) < 1e-5 else 1
+		broke.zone += 0 if surfaces.zones().zone.get_data() == zone else 1
 		await get_tree().process_frame
-	assert_true(e.end_stroke(), "the stroke is recorded")
+	if release:
+		assert_true(e.end_stroke(), "the stroke is recorded")
 	return broke
 
 
@@ -139,9 +159,12 @@ func test_a_held_raise_reads_the_derive_and_writes_the_document_once() -> void:
 	assert_true(field.fed(), "the shade field follows the grid's derive")
 	var s := rig.session()
 	assert_eq(field.field().bytes(), s.settled_derive().call("painted_bytes", "SHD", Rect2i()))
+	var zn: PackedByteArray = s.settled_derive().call("painted_bytes", "ZN", Rect2i())
+	if not zn.is_empty():
+		assert_eq(surfaces.zones().zone.get_data(), zn, "the zone map is the derive's zone stage")
 	for stroke: Array in [[Vector2(-4, -6), Vector2(4, -2)], [Vector2(2, 4), Vector2(-5, 6)]]:
 		var copied := field.last_copied
-		var broke := await _held_raise(rig, field, stroke[0], stroke[1])
+		var broke := await _held_raise(rig, surfaces, stroke[0], stroke[1])
 		for reason in broke:
 			assert_eq(broke[reason], 0, "%s on every held frame of %s" % [reason, str(stroke)])
 		assert_gt(field.last_copied, copied, "the shade field took the derive's texels")
@@ -154,6 +177,87 @@ func test_a_held_raise_reads_the_derive_and_writes_the_document_once() -> void:
 		assert_false(bool(derive.call("set_held", false)), "no rule fields wait")
 	await _rays_meet_the_collision(rig)
 	surfaces.release()
+
+
+## An edge stroke (card terraform-p3-followers): the skirt follows the held frames from the
+## derive's own mirror (TerrainSkirt.follow_derive) and so moves mid-stroke; the release hands the
+## stroke's collision tiles to a worker (TerrainCollision.flush_async), and until they land a ray
+## meets the old tiles; once landed the collision is the derive's ground at RAYS random samples.
+func test_an_edge_stroke_moves_the_skirt_and_its_collision_lands_from_a_worker() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self)
+	_rigs.append(rig)
+	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(rig.root, STATE), "the painted look binds")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	surfaces.ground_field().sync(terrain, [surfaces.ground_material()])
+	var s := rig.session()
+	var width := AuthoredTerrain.skirt_width_m()
+	var loaded := TerrainMeshBuilder.skirt_vertex_mirror(rig.doc, width, AuthoredTerrain.SKIRT_FADE_M)
+	var skirt := _skirt_bytes(loaded)
+	assert_eq(_skirt_bytes(s.settled_derive().call("painted_skirt")), skirt, "the derive's skirt")
+	var half := rig.doc.extent_m() * 0.5
+	var a := Vector2(-half.x + 0.3, -3.0)
+	var follows := TerrainSkirt.held_follows
+	var broke := await _held_raise(rig, surfaces, a, Vector2(a.x, 3.0), false)
+	for reason in broke:
+		assert_eq(broke[reason], 0, "%s on every held frame of the edge stroke" % reason)
+	# A headless renderer keeps no vertex stream to read back: the uploads are counted.
+	assert_gt(TerrainSkirt.held_follows - follows, FRAMES / 2, "the skirt followed the held frames")
+	assert_gt(TerrainSkirt.last_held_vertices, 0, "over the edge's samples")
+	var held_skirt := _skirt_bytes(s.settled_derive().call("painted_skirt"))
+	assert_ne(held_skirt, skirt, "the derive's skirt moved mid-stroke")
+	var collision := terrain.get_node(NodePath(AuthoredTerrain.COLLISION_NAME)) as TerrainCollision
+	var mid := rig.doc.world_to_sample(Vector2(a.x, 0.0))
+	var at := Vector2i(roundi(mid.x), roundi(mid.y))
+	var old := collision.height_at_sample(at.x, at.y)
+	var old_ray := _ray_down(rig, Vector2(a.x, 0.0))
+	assert_true(rig.editor.end_stroke(), "the stroke is recorded")
+	assert_true(collision.is_building(), "the release's tiles build on a worker")
+	assert_gt(collision.last_async_tiles, 0, "the stroke's tiles went to it")
+	assert_eq(collision.height_at_sample(at.x, at.y), old, "the old tile until it lands")
+	assert_almost_eq(_ray_down(rig, Vector2(a.x, 0.0)), old_ray, 1e-4, "a ray meets the old tile")
+	for i in 60:
+		if not collision.is_building():
+			break
+		await get_tree().process_frame
+	assert_false(collision.is_building(), "the tiles landed")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the release settles")
+	assert_gt(_ray_down(rig, Vector2(a.x, 0.0)), old_ray + 0.01, "a ray meets the raised tile")
+	# The release refreshed the skirt from the document then written: the bytes the held frames
+	# uploaded from the derive (its settle may move them on by the release's own dab).
+	var kept: Dictionary = terrain.get("_skirt_mirror")
+	assert_eq(_skirt_bytes(kept), _skirt_bytes(s.settled_derive().call("painted_skirt")))
+	var truth: PackedFloat32Array = s.settled_derive().call("doc_heights")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2029
+	var nx := rig.doc.samples_x()
+	var off := 0
+	for i in RAYS:
+		var x := rng.randi_range(0, nx - 1)
+		var z := rng.randi_range(0, rig.doc.samples_z() - 1)
+		off += 0 if collision.height_at_sample(x, z) == truth[z * nx + x] else 1
+	assert_eq(off, 0, "the collision is the derive's ground at %d random samples" % RAYS)
+	surfaces.release()
+
+
+## The world height where a vertical physics ray at map XZ `p` meets the terrain's collision tiles
+## (walls and props excluded), NAN for a miss.
+func _ray_down(rig: TerraRig, p: Vector2) -> float:
+	var e := rig.editor
+	var ground := (rig.root.get_node("AuthoredTerrain") as AuthoredTerrain).get_collision_bodies()
+	var space := (rig.root as Node3D).get_world_3d().direct_space_state
+	var top := e.to_world(Vector3(p.x, 60.0, p.y))
+	var query := PhysicsRayQueryParameters3D.create(top, e.to_world(Vector3(p.x, -60.0, p.y)))
+	var hit := space.intersect_ray(query)
+	while not hit.is_empty() and not hit.collider in ground:
+		query.exclude = query.exclude + [hit.rid]
+		hit = space.intersect_ray(query)
+	return (hit.position as Vector3).y if not hit.is_empty() else NAN
 
 
 ## The brush's raycast (AuthoringEditor.raycast_ground) against the physics raycast on the terrain's

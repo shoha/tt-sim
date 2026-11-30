@@ -384,7 +384,13 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   (`HeightEditor.external_derived` / `live_heights`, written natively), and `TerraBridge.land_held`
   writes the stroke's heights into the document once, at `end_external`, before the collision,
   the followers and the scatter read them. The derive law (`test_terra_painted_law.gd`) checks it.
-  Still on the document at the release: the collision (`TerrainCollision.flush`) and the skirt.
+  Card terraform-p3-followers: an edge edit's skirt follows each held frame from the derive's own
+  mirror (`TerrainSkirt.follow_derive` over `TerraDerive.painted_skirt()`), and the release's
+  collision tiles are cut on a worker from a snapshot of the heights just written
+  (`TerrainCollision.flush_async`), landing within 1.5 ms a frame with the old tile answering rays
+  until replaced (Jolt builds a heightfield on the main thread when its data is set, so the landing
+  is spread). The zone maps read no heights and the occlusion field is plan view, so neither has
+  anything to follow mid-stroke (`compare/p3_followers/notes.md` in the suite's research folder).
 - **Water** (card terraform-p2-bridge-water). `TerraWaterBridge.bodies(records, falls, doc)`
   (`TerraBridge.water_of(derive, doc)`) turns `water_records()` into today's model: one
   `WaterBody.river` per run of equal levels (a flat reach), consecutive reaches sharing the
@@ -457,6 +463,50 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   derive 2.0 ms median (p95 2.2) dry, 2.2 (p95 5.2) across the main river; the bridge's diff
   0.01 ms and row writes 0.01 to 0.09 ms median (0.6 ms p95 over the river). Today's chunk work
   after it is the consumers' cost, not the core's.
+
+### Water from the derive
+
+Card terraform-p3-water. On a section map under the switch the water that draws and the water that
+plays both come from the derive's WL; the bridged bodies and pond mask (`TerraWaterBridge`) stay the
+document's record (crossings, structures, walls and the save read them).
+
+- **Look.** Painted: `PainterWaterField` draws `TerraWaterField` (below), falls included, and
+  `AuthoredWater` makes no surface or falls mesh (`set_drawn(false)`; true again when the field lets
+  the map go, so Classic draws its own). Classic: `AuthoredWater`'s meshes from the bridged bodies,
+  as with the switch off.
+- **Play, in both looks.** `TerraWaterBodies` (`utils/terraform/terra_water_bodies.gd`, a node beside
+  the session under the map root, so it lives outside the painter): per 32-cell tile one
+  `StaticBody3D` on `WaterSurface.LAYER` whose faces are the tile's wet cells (WL over H2 at all four
+  corners) at WL, without a float class, so `WaterSurface`'s depth rule decides (a token floats
+  `DRAFT_M` under WL where the water is `FLOAT_DEPTH_M` deep, stands on the bed elsewhere), and one
+  `WaterZone` per level the tile's wet cells hold. `TerraBridge` hands it every settled landing and the
+  load's `swap_water`: H2 and WL are diffed in place (`write_doc`), the tiles the moved rect reaches
+  are cut on a worker and land within 1.5 ms and 4096 triangles a frame, each old tile answering until
+  replaced (`TerrainCollision.flush_async`'s pattern). `AuthoredWater.derived` makes no per-body
+  collision or zone there; it still makes the levels (the grid's ground), the flow map and the river
+  exits. `WaterEditor.land_external` keeps the wet dressing, the followers, the wet rocks and the
+  regrowth (`test_terra_water_play`).
+
+On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
+(settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
+(`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
+a worker with the meshes of the 32-cell tiles it reaches (`PainterWaterTiles`,
+`water_mesh_tiles`), so the water follows a held stroke. `TerraWaterField`
+(`utils/terraform/terra_water_field.gd`) fills a `WaterField` from the derive instead of from the
+bridged bodies: `snapshot(derive)` copies H2 and WL at the document's samples (`doc_heights`,
+`doc_water`) and the water and fall records on the main thread; `update_from(snap, doc, rect)` runs
+anywhere. The surface is WL where it stands over the ground; each river's arc table follows its
+carve's level line (`water_records()` "chute": a chute's ramp, which WL's one level per reach leaves
+dry) and, from a fall record's lip (the step segment's middle), `WaterCarve.fall_shape`'s bank, the
+soft lip. `TerraDerive.water_fill` (`native/src/terra_water_field.cpp`) writes surface, owner, flow
+coordinate, lateral, foot and white over the rect from the snapshots; WaterField's own native passes
+finish it. On the corpus it matches WaterField on the bridged document (mean 0.012 m, p95 0.10 m over
+shared wet samples) except where the bridged field lays a 3 cm film: its river profile finds the
+derive's deeper carve undermined (645 samples), and WL holds water there.
+
+A pond's level (GAP-P2, same card) is its rim's lowest point as the rivers that do not flow into it
+carve it (`pond_carved_level`: their bank cut, or their own water level in the channel), found every
+derive; the rivers into a pond whose carved level moved are solved again.
 
 ## The editor
 
@@ -609,8 +659,11 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 14 held reads` (card terraform-p3-held:
-`write_doc` and `set_held`; no digest moved). Before it, `terra 13 painted stages` (card
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 15 water` (card terraform-p3-water: a
+pond's level is held by its rim as the rivers beside it carve it, GAP-P2, which moves the water digests of a map
+with a pond on a river's bank; `doc_water` and `water_fill`, the water field's inputs from the derive, "Water
+from the derive"). Before it, `terra 14 held reads` (card terraform-p3-held: `write_doc` and `set_held`; no
+digest moved). Before that, `terra 13 painted stages` (card
 terraform-p3-painted-native: the Painted stages, "The stage chain"; they add digests and move none). Before that,
 `terra 12 chute banks` (card chute-bank): a chute's
 banks hold its water. The ramp stands up to its drop over the lower reach's level, and the carve's smooth minimum,
