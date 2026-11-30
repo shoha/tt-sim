@@ -48,6 +48,16 @@ extends RefCounted
 ## stage order; finish_water() lands a conversion at once (finish_work, the load), and a bridge
 ## freed meanwhile parks its task with TerraSession's reaper. Without an editor (play, tests of
 ## the bridge alone) the water is converted and landed at once, as before.
+##
+## Plants in new water (card terraform-p3-arrival, part 2). The scatter keeps its plants out of the
+## document's water, which the spread landing writes 0.5 to 1.5 s after the derive's water drew;
+## so the landing that starts a conversion also hides the editor's scatter rows standing in the
+## derive's water (ScatterHide over TerraWaterBodies' levels, _hide_wet) on that frame, and step()
+## shows the ones the regeneration kept once the conversion, the water editor's landing and the
+## scatter's regeneration are all done (_show_hidden). `hide_wet` false is the old behaviour.
+
+## ScatterHide, by path: AuthoredScatter is on the start-up graph and holds it untyped.
+const SCATTER_HIDE := "res://utils/scatter_hide.gd"
 
 ## Microseconds and samples of the last land(), by part (the held-stroke budget's timers): the
 ## native diff, the row writes, the queue, and the samples written.
@@ -76,6 +86,12 @@ var last_held_usec := 0
 ## stroke end's document write (land_held).
 var last_follow_usec := 0
 var last_land_usec := 0
+## Hide the scatter rows standing in new water on its landing frame (the header; an A/B switch).
+var hide_wet := true
+## Rows the last _hide_wet() hid and its microseconds; true while hidden rows wait to be shown.
+var last_hidden := 0
+var last_hide_usec := 0
+var hiding := false
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -186,9 +202,10 @@ func land(is_held: bool) -> Rect2i:
 	var rect := heights_only() if fed == null else _held_heights(fed)
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
-	_follow_water()
+	_follow_water(is_held)
+	var wet := Rect2i()
 	if not is_held:
-		_follow_bodies()
+		wet = _follow_bodies()
 	if not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
@@ -199,6 +216,8 @@ func land(is_held: bool) -> Rect2i:
 	if not is_held:
 		if _editor_now() != null:
 			_start_water()
+			if water_pending():
+				_hide_wet(wet)
 		else:
 			var water := _write_water()
 			if not water.is_empty():
@@ -215,6 +234,7 @@ func water_pending() -> bool:
 ## waits.
 func step() -> void:
 	_tell_wet()
+	_show_hidden()
 	if _water_job.is_empty() or not WorkerThreadPool.is_task_completed(int(_water_job.task)):
 		return
 	_land_job()
@@ -428,25 +448,69 @@ func water_view() -> Object:
 
 
 ## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
-## a worker; a held frame's derive too, so the water follows a held stroke).
-func _follow_water() -> void:
+## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
+## settled landing's new water arrives (card terraform-p3-arrival).
+func _follow_water(is_held: bool) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
-		view.call("follow", derive)
+		view.call("follow", derive, is_held)
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,
 ## made there on the first landing; card terraform-p3-water): what moved in H2 or WL is cut on a
 ## worker and lands over the next frames. Nothing for a session outside a 3D map root (tests of the
-## session alone).
-func _follow_bodies() -> void:
+## session alone). Returns the document samples whose H2 or WL moved.
+func _follow_bodies() -> Rect2i:
 	var derive := session.settled_derive() if session != null else null
 	if derive == null or not is_instance_valid(session):
-		return
+		return Rect2i()
 	var root := session.get_parent() as Node3D
-	if root != null:
-		TerraWaterBodies.of(root).follow(derive, session.doc)
+	if root == null:
+		return Rect2i()
+	return TerraWaterBodies.of(root).follow(derive, session.doc)
+
+
+## Hides the editor's scatter rows standing in the derive's water within `rect` (document samples
+## whose H2 or WL this landing moved; ScatterHide.hide_wet over TerraWaterBodies' levels) on this
+## frame, until _show_hidden().
+func _hide_wet(rect: Rect2i) -> void:
+	var scatter := _scatter()
+	var root := session.get_parent() as Node3D
+	if not hide_wet or scatter == null or root == null or not rect.has_area():
+		return
+	var started := Time.get_ticks_usec()
+	if scatter.hidden == null:
+		scatter.hidden = (load(SCATTER_HIDE) as GDScript).new()
+	var wet := TerraWaterBodies.of(root).levels()
+	wet["rect"] = rect
+	wet["world"] = MaskBrush.sample_rect_to_world(session.doc, rect)
+	last_hidden = scatter.hidden.hide_wet(scatter, wet)
+	last_hide_usec = Time.get_ticks_usec() - started
+	hiding = hiding or not scatter.hidden.is_empty()
+
+
+## Shows the rows _hide_wet() hid once nothing that decides them is still under way: the
+## conversion, the water editor's landing (its _finish asks the scatter for the region) and the
+## scatter's regeneration. The rows the regeneration kept are drawn again; it took out the rest.
+func _show_hidden() -> void:
+	if not hiding or water_pending():
+		return
+	var editor := _editor_now()
+	var water: WaterEditor = editor.get("water") if editor != null else null
+	var scatter := _scatter()
+	if (water != null and water.is_working()) or (scatter != null and scatter.is_regenerating()):
+		return
+	hiding = false
+	if scatter != null and scatter.hidden != null:
+		scatter.hidden.show_all(scatter)
+
+
+## The authoring editor's scatter, or null.
+func _scatter() -> AuthoredScatter:
+	var editor := _editor_now()
+	var scatter: Variant = editor.get("scatter") if editor != null else null
+	return scatter as AuthoredScatter if is_instance_valid(scatter) else null
 
 
 ## The derive's zone stage reads the wet dressing (TerraDerive.set_wet), which only a water landing
