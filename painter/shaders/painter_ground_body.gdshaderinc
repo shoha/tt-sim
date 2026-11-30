@@ -83,6 +83,10 @@ uniform float cliff_foot = 0.0;
 // A cliff face's lit colour this share of the way to its shade (a middle value under the lit top).
 uniform float cliff_face = 0.0;
 uniform float cliff_warm = 0.0;
+// Look study probe P2 (card look-cliffs, branch only): 0 main; 1 arm A, the face painted as planes
+// (facet normals per cell, chromatic planes, seams where two planes straddle the terminator, a
+// scree apron in lobes below the face); 2 arm B's ground, the face behind a rock kit as dark gaps.
+uniform int cliff_arm = 0;
 uniform float path_dust = 0.0;
 // The meadow's gold and moss swathes (PainterMeadowSwathes): gold's two variants then moss's, lit
 // and shade; the field's gold and moss thresholds, whether any is drawn and the most of its tone a
@@ -104,6 +108,26 @@ const vec3 TRACK_SHD = vec3(1.08, 0.74, 0.44);
 const float EARTH_AT = 0.69;
 // The strata bands' height (m) on a cliff face.
 const float STRATA_H = 0.6;
+// Arm A (cliff_arm 1): the facet cells (m: across, up, across; taller than wide, for columns), the
+// most a cell's plane yaws off the face and tips up off it (radians: 35 and 15 degrees), the
+// brush warp of the cells' borders (m) and a seam's half width (m, at least SEAM_PX pixels).
+const vec3 FACET_CELL = vec3(2.6, 3.4, 2.6);
+const float FACET_YAW = 0.61;
+const float FACET_TIP = 0.26;
+const float FACET_WARP = 0.45;
+const float FACET_SEAM_M = 0.07;
+const float FACET_SEAM_PX = 1.2;
+// How much more (or less) a plane faces the sun than its face (N.L) for its lit value to step.
+const float PLANE_STEP = 0.06;
+// The planes' colour: a lit plane between ochre and cream (multipliers on the rock's lit colour),
+// a shade plane toward violet-blue, the warm bounce in the shade at a face's foot, and the scree's
+// pale cool gravel (a share of the way to it from the rock's colour).
+const vec3 PLANE_OCHRE = vec3(1.16, 0.96, 0.72);
+const vec3 PLANE_CREAM = vec3(1.22, 1.12, 0.92);
+const vec3 PLANE_VIOLET = vec3(0.90, 0.90, 1.22);
+const vec3 FOOT_BOUNCE = vec3(1.30, 1.06, 0.80);
+const vec3 SCREE_TINT = vec3(0.97, 1.0, 1.06);
+const float SCREE_LIFT = 1.18;
 // The terminator (light()): ground facing the sun under this share of what level ground does is
 // shade by its form.
 const float TURN_REL = 0.1;
@@ -467,6 +491,56 @@ vec3 path_pattern(int kind, vec2 q, float px) {
 	return r;
 }
 
+// Arm A's facet cells (cliff_arm 1): the two nearest cells to the world point `w` of a 3D Voronoi in
+// FACET_CELL cells, so a face of any heading cuts its own planes from it with no frame to build. Each
+// cell's three hashes (ha the nearest's, hb the next's) and the border's distance (m, about: the gap
+// between the two distances, in metres of the across cell).
+void facet_cells(vec3 w, out vec3 ha, out vec3 hb, out float edge) {
+	vec3 g = w / FACET_CELL;
+	vec3 c0 = floor(g);
+	float d1 = 1e9;
+	float d2 = 1e9;
+	ha = vec3(0.5);
+	hb = vec3(0.5);
+	for (int z = -1; z <= 1; z++) {
+		for (int y = -1; y <= 1; y++) {
+			for (int x = -1; x <= 1; x++) {
+				vec3 c = c0 + vec3(float(x), float(y), float(z));
+				float h = p_hash(c + vec3(17.0, 3.0, 41.0));
+				vec3 hv = fract(h * vec3(1.0, 37.17, 91.31) + vec3(0.0, 0.31, 0.67));
+				vec3 d = c + 0.2 + hv * 0.6 - g;
+				float dd = dot(d, d);
+				if (dd < d1) {
+					d2 = d1;
+					hb = ha;
+					d1 = dd;
+					ha = hv;
+				} else if (dd < d2) {
+					d2 = dd;
+					hb = hv;
+				}
+			}
+		}
+	}
+	edge = (sqrt(d2) - sqrt(d1)) * 0.5 * FACET_CELL.x;
+}
+
+// A facet cell's plane: the face's normal `n` yawed about the vertical by up to FACET_YAW and tipped
+// up by up to FACET_TIP (a few tip down a little), from the cell's hashes.
+vec3 facet_normal(vec3 n, vec3 h) {
+	vec3 hn = normalize(vec3(n.x, 0.0, n.z) + vec3(1e-4, 0.0, 0.0));
+	vec3 t = vec3(-hn.z, 0.0, hn.x);
+	float yaw = (h.x - 0.5) * 2.0 * FACET_YAW;
+	float tip = (h.y * 1.25 - 0.25) * FACET_TIP;
+	return normalize(n + t * tan(yaw) * length(n.xz) + vec3(0.0, tan(tip), 0.0));
+}
+
+// True when a plane of normal `nf` is in shade by its form, as light()'s terminator decides.
+float facet_turned(vec3 nf, vec3 ls) {
+	float turn = max(TURN_REL, TURN_NL / max(ls.y, 0.05));
+	return step(dot(nf, ls) / max(ls.y, 0.05), turn);
+}
+
 // The ground's lit and shade colour at `q`: for a block-in pixel (mk 0, h 0.5: flat shapes with
 // firm wandering edges) or for one mark (mk 1 a stroke, 2 a small drift or litter mark; `h` its
 // own hash, `vo` its offset to a neighbouring tone), asked once at the mark's middle. A path
@@ -560,7 +634,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 			vstep = (1.0 + (fract(pat.z * 41.7) - 0.5) * 0.12 * step(0.001, abs(pat.x))) * (1.0 - pat.y * SEAM_DARK * (1.0 - path_dust * 0.5));
 		}
 	}
-	if (role == 3 && cliff_strata > 0.0) {
+	if (role == 3 && cliff_strata > 0.0 && cliff_arm == 0) {
 		float face = smoothstep(0.3, 0.6, slope) * cliff_strata;
 		float t = wy / STRATA_H + (p_noise(p * 0.5 + 15.0) - 0.5) * 0.9 + (p_noise(p * 2.2 + 25.0) - 0.5) * 0.15;
 		float band = floor(t);
@@ -585,7 +659,8 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	// A cliff face lit by the sun is still a middle value under its lit top (a pale sandstone face
 	// at the lit colour read as a cream band on the badlands' orange, a step that did not read).
 	if (role == 3) {
-		lit = mix(lit, shd, smoothstep(0.3, 0.6, slope) * cliff_face);
+		// Arm A's lit planes stay luminous: the face's value is the planes' split, not a middle tone.
+		lit = mix(lit, shd, smoothstep(0.3, 0.6, slope) * cliff_face * (cliff_arm == 1 ? 0.35 : 1.0));
 	}
 	// The meadow's broad gold and moss swathes (PainterMeadowSwathes): one slow field through the
 	// meadow's warp, its highs gold and its lows moss. The block-in takes a swathe in three steps over
@@ -907,6 +982,23 @@ void fragment() {
 		role_slope = max(slope, fld.w) + (p_noise(p * 0.8 + 9.0) - 0.5) * 0.12;
 	}
 	f_n = n;
+	// Arm A's scree apron: gentle ground with a steep face a little way uphill (the field's steep
+	// share read at three taps up the gradient), the reach swelling and shrinking along the foot by
+	// a slow noise so the apron comes down in lobes, not a ruled band. It is the rock role (its
+	// colour is set below, after ground_at()).
+	float scree_k = 0.0;
+	if (cliff_arm == 1 && fielded && slope < 0.42 && dot(fld.xy, fld.xy) > 0.0025) {
+		vec2 up_dir = normalize(fld.xy);
+		float lobe = p_noise(vec3(xz.x, v_wy * 0.5, xz.y) * 0.32 + 23.0);
+		float reach = 2.8 * smoothstep(0.42, 0.78, lobe);
+		float found = 0.0;
+		for (int k = 1; k <= 3 && reach > 0.3; k++) {
+			float d = reach * float(k) / 3.0;
+			found = max(found, step(0.45, shade_field(xz + up_dir * d).w));
+		}
+		scree_k = found * (1.0 - step(0.42, fld.w));
+		role_slope = max(role_slope, scree_k * 0.31);
+	}
 	float out_k = 0.0;
 	float calm = 1.0;
 	if (skirt) {
@@ -1094,6 +1186,77 @@ void fragment() {
 	if (fielded) {
 		float up = (1.0 - step(UP_STEEP, fld.w)) * step(0.3, role_slope);
 		shd = mix(shd, shd * SHADE_SKY, up);
+	}
+	// The look study's probe arms (cliff_arm, card look-cliffs): the face painted as planes (1), or as
+	// the dark gaps behind a rock kit (2). `face` is a hard step of the pixel's own steepness (the
+	// brush-edged read's), so every shape below has the form's brush edge.
+	if (cliff_arm != 0 && fielded && role_slope > 0.3) {
+		float face = step(0.38, slope);
+		if (cliff_arm == 1) {
+			vec3 wp = vec3(xz.x, v_wy, xz.y);
+			vec3 wn = vec3(p_noise(wp * 0.9 + 5.0), p_noise(wp * 0.9 + 29.0), p_noise(wp * 0.9 + 53.0)) - 0.5;
+			vec3 ha;
+			vec3 hb;
+			float edge;
+			vec3 ls = normalize(foliage_sun.xyz + vec3(0.0, 1e-4, 0.0));
+			if (face > 0.5) {
+				facet_cells(wp + wn * FACET_WARP, ha, hb, edge);
+				vec3 na = facet_normal(n, ha);
+				vec3 nb = facet_normal(n, hb);
+				// A plane tipped up takes the sky; lit planes run ochre to cream, shade ones violet-blue.
+				float sky = step(0.12, na.y - n.y);
+				vec3 warm = mix(PLANE_OCHRE, PLANE_CREAM, clamp(ha.z + sky * 0.5, 0.0, 1.0));
+				vec3 plit = lit * warm * (0.94 + 0.12 * ha.y);
+				vec3 pshd = shd * PLANE_VIOLET * (0.9 + 0.16 * ha.z);
+				pshd = mix(pshd, pshd * SHADE_SKY, sky);
+				// The warm bounce in the shade low on the face, where it turns concave into its foot.
+				pshd = mix(pshd, pshd * FOOT_BOUNCE, step(0.35, -fld.z));
+				// Under a high sun the terminator splits no plane, so the lit side steps too: a
+				// plane turned toward the sun more than its face is a step lighter, one turned away
+				// a half shade (part way to the violet), as a painter separates planes by value.
+				float ka = dot(na, ls) - dot(n, ls);
+				float kb = dot(nb, ls) - dot(n, ls);
+				plit = mix(plit, plit * vec3(1.16, 1.12, 1.02), step(PLANE_STEP, ka));
+				plit = mix(plit, mix(plit, pshd, 0.72), step(ka, -PLANE_STEP));
+				// A seam only where the two planes fall on either side of the terminator (a crack
+				// reads as a shadowed edge, not a stripe), a lighter one where they fall on either
+				// side of the half shade's step.
+				float seam_w = max(FACET_SEAM_M, FACET_SEAM_PX * px_m);
+				float straddle = abs(facet_turned(na, ls) - facet_turned(nb, ls));
+				float half_split = abs(step(ka, -PLANE_STEP) - step(kb, -PLANE_STEP));
+				float near_edge = 1.0 - step(seam_w, edge);
+				float seam = max(straddle, half_split * 0.6) * near_edge;
+				lit = mix(plit, pshd * 0.7, seam);
+				shd = mix(pshd, pshd * 0.68, straddle * near_edge);
+				f_n = na;
+			} else if (scree_k > 0.0) {
+				// The scree: the rock's own colour paler and a little cool (its chroma kept: a grey
+				// gravel read as dead), and sparse stones (one in some 0.8 m cells, inside its cell,
+				// a brush-wobbled outline, its sunward half lighter and the rest a soft middle
+				// toward the shade), gone before they are a few pixels.
+				vec3 slit = lit * SCREE_TINT * SCREE_LIFT;
+				vec3 sshd = shd * SCREE_TINT * vec3(1.02, 1.04, 1.1);
+				float fade = 1.0 - step(0.045, px_m);
+				vec2 pc = xz / 0.8;
+				vec2 ci = floor(pc);
+				float ph = p_hash(vec3(ci.x, 61.0, ci.y));
+				vec2 pf = (fract(pc) - 0.5 - (vec2(fract(ph * 13.1), fract(ph * 29.7)) - 0.5) * 0.3) * 0.8;
+				float r = mix(0.16, 0.28, fract(ph * 7.7));
+				float wob = (p_noise(vec3(xz.x, 0.0, xz.y) * 6.0 + 19.0) - 0.5) * 0.3;
+				float ell = length(pf * vec2(1.0, 1.3)) / r + wob;
+				float stone = step(ell, 1.0) * step(0.62, ph) * fade;
+				float away = step(dot(pf, normalize(ls.xz + vec2(1e-4))), -0.1 * r);
+				vec3 stone_lit = mix(slit * 1.14, mix(slit, sshd, 0.45), away);
+				vec3 stone_shd = mix(sshd * 1.08, sshd * 0.86, away);
+				lit = mix(slit, stone_lit, stone);
+				shd = mix(sshd, stone_shd, stone);
+			}
+		} else {
+			// Arm B: the face behind the rocks is a dark, cool gap.
+			vec3 gap = shd * vec3(0.74, 0.76, 0.9);
+			lit = mix(lit, gap, face);
+			shd = mix(shd, gap * 0.9, face);
+		}
 	}
 	if (skirt) {
 		lit = mix(lit, foot_col, out_k);
