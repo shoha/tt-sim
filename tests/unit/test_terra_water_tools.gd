@@ -313,6 +313,53 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 		old_area, grown, shrunk, level, extended, settled])
 
 
+## Card perf-pond-release: with use_worker (the Water tool) a pond or erase release traces its
+## outline on a worker and opens its gesture on a later frame; a press right after the release opens
+## it first. The settled document, its dressing and mask, every derived digest and the history are
+## those of the same strokes traced in their own frames.
+func test_a_traced_release_lands_as_one_traced_in_its_frame() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var once := await _rig()
+	var traced := await _rig()
+	traced.editor.terra.water_tools.use_worker = true
+	var labels := {once: [], traced: []}
+	for rig: TerraRig in [once, traced]:
+		var names: Array = labels[rig]
+		rig.history.recorded.connect(func(entry: Dictionary) -> void: names.append(entry.label))
+	var path: Array = []
+	for i in 60:
+		path.append(NEW_POND + Vector2(i * 0.08, sin(i * 0.2) * 0.6))
+	var inside: Array = [NEW_POND + Vector2(2, 0), NEW_POND + Vector2(2, 4)]
+	var cut: Array = [NEW_POND + Vector2(5, -2), NEW_POND + Vector2(5, 2)]
+	for rig: TerraRig in [once, traced]:
+		var prims := (rig.doc.terra as TerraDoc).prims.size()
+		assert_true(_stroke(rig, path, 1.8), "the pond release")
+		if rig == traced:
+			assert_true(rig.editor.terra.water_tools.is_tracing(), "traced on its worker")
+			assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims, "no gesture in the release")
+			assert_true(rig.editor.terra.has_work(), "the trace is work in flight")
+		# At once: the press inside the new pond opens its gesture first, and extends it.
+		assert_true(_stroke(rig, inside, 1.5), "a press inside extends it")
+		assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims + 1, "one pond, extended")
+		assert_true(_stroke(rig, cut, 1.2, true), "an erase across it")
+	assert_true(await TerraRig.settle(get_tree(), [once, traced]))
+	assert_false(traced.editor.terra.water_tools.is_tracing(), "every trace landed")
+	assert_eq(labels[traced], labels[once], "the same history entries")
+	assert_eq(traced.digests(), once.digests(), "the document and every derived digest")
+	assert_eq(traced.doc.water_dressing, once.doc.water_dressing, "the wet dressing")
+	assert_eq(traced.doc.pond_mask, once.doc.pond_mask, "the pond mask")
+	var drift := MapFingerprint.diff(
+		MapFingerprint.of(once.root, once.doc), MapFingerprint.of(traced.root, traced.doc)
+	)
+	assert_eq(drift, [] as Array[String], "the fingerprints")
+	for rig: TerraRig in [once, traced]:
+		rig.history.undo()
+	assert_true(await TerraRig.settle(get_tree(), [once, traced]))
+	assert_eq(traced.digests(), once.digests(), "undo: the same again")
+
+
 func test_an_erase_takes_the_tributaries_and_the_carve() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
