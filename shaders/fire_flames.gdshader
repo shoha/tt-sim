@@ -39,8 +39,23 @@ shader_type spatial;
 // blooms less (DAY_CORE), a hot merged one as much as at night. The night gate sits below
 // sunset's low sun, so sunset gets the day's dim aura. Depth melt against the scene's depth.
 //
+// The look (card look-fire, 2026-11-30: an exploration the owner judges from video, today's
+// drawing the control). FIRE_LOOK picks one at compile time, so each look compiles alone and
+// costs only its own code: 0 today's; 1 cel, held on threes (the whole flame, its drawing, lean
+// and sparks, changes CEL_RATE times a second while the drawings still advance at
+// DRAWING_RATE, so every change is a decisive jump) in flat tones nested inside the outline
+// (near the edge the material reads older: the white core never touches it, a yellow, orange or
+// red band runs round each shape); 2 gouache, the book read coarser for broad masses, the
+// outline feathered, three warm tones blended wet into wet round a luminous core, nested as
+// cel's but graded; 3 flow, the drawing and the next mixed, each carried toward the other along
+// the flame's rise, so the motion is smooth at any frame rate (the second drawing spends the
+// tear's fetch, so the outline is the book's own). Looks 1 and 2 break the round-6 rule that no
+// colour depends on the distance to the edge; 1 and 3 break the held 12 a second.
+//
 // Until FireLook binds the book, `drawings` is 0 and every quad collapses: nothing draws.
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
+
+#define FIRE_LOOK 0
 
 #include "res://shaders/fire_noise.gdshaderinc"
 #include "res://shaders/wind_global.gdshaderinc"
@@ -166,6 +181,69 @@ const uint PICK_WIDE = 7u;
 const uint PICK_TILT = 8u;
 const uint PICK_HOTNESS = 9u;
 
+// Each look's draw (see the header): the extra mips the book is read coarser, the tear's share,
+// the colour stops and tones (white-yellow, cream, yellow, orange, red), the bands' least blend
+// and how much softer they blend far, the edge push (heat units added at the outline, over that
+// much field), the core's bloom reach (a share of the first stop) and its share and the night
+// body's (the screen glow whitens what they add, so the flat tones need less), and gouache's
+// feathered outline (field units).
+#if FIRE_LOOK == 1
+// Cel: lemon core, orange, vermilion, crimson for the oldest pieces; a thick vermilion band
+// round every shape.
+const float CEL_RATE = 8.0;
+#define LOOK_BLUR 1.0
+#define LOOK_TEAR 0.3
+#define LOOK_STOPS vec4(0.06, 0.06, 0.15, 0.32)
+#define LOOK_WHITE vec3(1.0, 0.84, 0.3)
+#define LOOK_CREAM vec3(1.0, 0.84, 0.3)
+#define LOOK_YELLOW vec3(1.0, 0.42, 0.04)
+#define LOOK_ORANGE vec3(0.95, 0.14, 0.025)
+#define LOOK_RED vec3(0.5, 0.025, 0.03)
+#define LOOK_BLEED 0.002
+#define LOOK_FAR_SOFT 0.006
+#define LOOK_RIM vec2(0.12, 0.5)
+#define LOOK_CORE_REACH 0.8
+#define LOOK_GLOW 0.35
+#define LOOK_NIGHT_GLOW 0.4
+#elif FIRE_LOOK == 2
+// Gouache: a cream core that blooms, gold, amber, a deep orange body, wet into wet.
+#define LOOK_BLUR 1.25
+#define LOOK_TEAR 0.4
+#define LOOK_STOPS vec4(0.03, 0.08, 0.17, 0.34)
+#define LOOK_WHITE vec3(1.0, 0.9, 0.6)
+#define LOOK_CREAM vec3(1.0, 0.66, 0.18)
+#define LOOK_YELLOW vec3(1.0, 0.42, 0.06)
+#define LOOK_ORANGE vec3(1.0, 0.25, 0.04)
+#define LOOK_RED vec3(0.75, 0.09, 0.03)
+#define LOOK_BLEED 0.05
+#define LOOK_FAR_SOFT 0.02
+#define LOOK_RIM vec2(0.1, 0.6)
+#define LOOK_CORE_REACH 1.5
+#define LOOK_GLOW 1.0
+#define LOOK_NIGHT_GLOW 0.5
+#define LOOK_SOFT 0.2
+#else
+#define LOOK_BLUR 0.0
+#define LOOK_TEAR 1.0
+#define LOOK_STOPS AGE_STOPS
+#define LOOK_WHITE SIM_WHITE
+#define LOOK_CREAM SIM_CREAM
+#define LOOK_YELLOW SIM_YELLOW
+#define LOOK_ORANGE SIM_ORANGE
+#define LOOK_RED SIM_RED
+#define LOOK_BLEED 0.008
+#define LOOK_FAR_SOFT FAR_SOFT
+#define LOOK_CORE_REACH 0.4
+#define LOOK_GLOW 1.0
+#define LOOK_NIGHT_GLOW 1.0
+#endif
+#if FIRE_LOOK == 3
+// Flow: how far the material rises a drawing (tile UV; the book's upper halves rise about 8 of
+// its 128 texels a drawing) and the flame heights over which that grows from nothing at the foot.
+const float FLOW_RISE = 0.065;
+const float FLOW_RISE_H = 1.0;
+#endif
+
 // (kind, spark life, hot, the fire's tear offset)
 varying flat vec4 f_state;
 // (hotness, the tear's rise in tear tiles, the tear's repeats across the drawing, layer)
@@ -214,8 +292,14 @@ void vertex() {
 	float clock = 0.0;
 	float tear_seed = 0.0;
 	vec2 offset;
+#if FIRE_LOOK == 1
+	// On threes: every clock the flame reads holds for 1 / CEL_RATE s.
+	float now = floor(TIME * CEL_RATE) / CEL_RATE;
+#else
+	float now = TIME;
+#endif
 	if (abs(kind - KIND_SPARK) < 0.5) {
-		float life = fract(TIME * SPARK_RATE * (0.7 + 0.6 * fract(seed * 7.1)) + seed * 5.0);
+		float life = fract(now * SPARK_RATE * (0.7 + 0.6 * fract(seed * 7.1)) + seed * 5.0);
 		clock = life;
 		vec2 drift = flame_wind() / max(length(wind), 1e-4) * SPARK_DRIFT_M;
 		vec3 rise = vec3(drift.x, 0.0, drift.y) * life;
@@ -229,7 +313,7 @@ void vertex() {
 		vec2 blown = flame_wind();
 		vec2 wind_view = (VIEW_MATRIX * vec4(blown.x, 0.0, blown.y, 0.0)).xy;
 		float across = dot(wind_view, right) / max(length(wind_view), 1e-4);
-		float gust = fire_noise(origin.xz * 0.22 - blown * TIME * 2.4);
+		float gust = fire_noise(origin.xz * 0.22 - blown * now * 2.4);
 		// A soft sign, so a wind veering through the view axis swings the flames over.
 		float side = clamp(across / SIDE_SOFT, -1.0, 1.0);
 		float lean_m = side * mix(LEAN_MIN, 1.0, abs(across)) * length(blown) * h;
@@ -244,7 +328,8 @@ void vertex() {
 		float wide = 1.0 + jit.y * (2.0 * fire_pick(fire, PICK_WIDE) - 1.0);
 		float tilt = jit.z * (2.0 * fire_pick(fire, PICK_TILT) - 1.0) * h;
 		float rate = DRAWING_RATE * (1.0 + RATE_JITTER * (2.0 * fract(seed * 13.7) - 1.0));
-		float drawing = floor(TIME * rate + seed * 17.0);
+		float frame = now * rate + seed * 17.0;
+		float drawing = floor(frame);
 		drawing += floor(fire_pick(fire, PICK_PHASE) * float(drawings));
 		// The class by the plan's width share (a straggler's single flame is narrow, a fire's
 		// mass wide), a sequence in it by the seed.
@@ -271,7 +356,13 @@ void vertex() {
 		// repeats follow the fire's height, so a small flame tears at the same world size as a big
 		// one.
 		float repeats = TEAR_SCALE * clamp(h / TEAR_REF_H, 0.45, 1.4);
+#if FIRE_LOOK == 3
+		// Flow: the next drawing's layer and the time between the two, for the mix.
+		float next = float(pick * drawings + (d + 1) % max(drawings, 1));
+		bands = vec4(hotness, next, fract(frame), layer);
+#else
 		bands = vec4(hotness, float(d) / float(max(drawings, 1)) * TEAR_TURNS, repeats, layer);
+#endif
 	}
 	f_state = vec4(kind, clock, hot, tear_seed);
 	f_bands = bands;
@@ -296,7 +387,20 @@ void fragment() {
 		// read up to FAR_BLUR mips coarser and the tear's far form below.
 		float rho = max(length(dFdx(f_uv)), length(dFdy(f_uv))) * BOOK_TEXELS;
 		float far = smoothstep(TEAR_FAR.x, TEAR_FAR.y, rho);
-		vec4 book = texture(flipbook, vec3(f_uv, f_bands.w), FAR_BLUR * far);
+		float v = (1.0 - f_uv.y) * ROOM;
+#if FIRE_LOOK == 3
+		// Flow: the drawing and the next, each carried toward the other along the rise (nothing at
+		// the foot), mixed by the time between them; no tear.
+		float carry = FLOW_RISE * clamp(v / FLOW_RISE_H, 0.0, 1.0);
+		float t = f_bands.z;
+		vec3 at_now = vec3(f_uv + vec2(0.0, t * carry), f_bands.w);
+		vec3 at_next = vec3(f_uv - vec2(0.0, (1.0 - t) * carry), f_bands.y);
+		vec4 book = mix(
+			texture(flipbook, at_now, FAR_BLUR * far), texture(flipbook, at_next, FAR_BLUR * far), t
+		);
+		vec3 tear = vec3(0.0);
+#else
+		vec4 book = texture(flipbook, vec3(f_uv, f_bands.w), FAR_BLUR * far + LOOK_BLUR);
 		// The tear: one fetch of the book's last layer, wrapped by hand (the array does not
 		// repeat) with the unwrapped coordinate's gradients, so its mips stay continuous.
 		vec3 tear = vec3(0.0);
@@ -305,18 +409,22 @@ void fragment() {
 			vec3 at = vec3(fract(tuv), float(tear_layer));
 			tear = textureGrad(flipbook, at, dFdx(tuv), dFdy(tuv)).rgb - 0.5;
 		}
+#endif
 		// Far: the coarse lumps, weaker, adding little outside the edge (no island flakes).
 		float far_amp = mix(1.0, TEAR_FAR_AMP, far);
 		float rag = mix(tear.x, tear.z, far * TEAR_LUMPS);
 		rag = (max(rag, 0.0) * mix(1.0, TEAR_FAR_ADD, far) + min(rag, 0.0)) * far_amp;
 		float heat_rag = mix(tear.y, tear.z, far * TEAR_LUMPS) * far_amp;
 		float old = smoothstep(AGE_STOPS.x, AGE_STOPS.z, book.g);
-		float inside = book.r - 0.5 + rag * mix(TEAR_AMP.x, TEAR_AMP.y, old);
-		float v = (1.0 - f_uv.y) * ROOM;
+		float inside = book.r - 0.5 + rag * mix(TEAR_AMP.x, TEAR_AMP.y, old) * LOOK_TEAR;
 		// The foot: the field lifts near the bottom and the feather's line is torn.
 		float lift = 1.0 - smoothstep(0.0, FOOT_LIFT_H, v);
 		inside -= FOOT_LIFT * lift * lift;
 		float px = max(fwidth(inside), 1e-4);
+#if FIRE_LOOK == 2
+		// Gouache: the outline feathered over LOOK_SOFT of the field.
+		px = max(px, LOOK_SOFT);
+#endif
 		float across = 2.0 * f_uv.x - 1.0;
 		float foot_soft = FOOT_SOFT * (1.0 + FOOT_CURVE * across * across);
 		shape = smoothstep(-px, px, inside) * smoothstep(0.0, foot_soft, v + rag * FOOT_RAG);
@@ -330,24 +438,30 @@ void fragment() {
 		// The age, per fire a little hotter or cooler, torn a little; the bands crisp at the
 		// pixel's own scale.
 		float e = book.g + heat_rag * TEAR_HEAT + f_bands.x;
+#if FIRE_LOOK == 1 || FIRE_LOOK == 2
+		// The tones nest inside the outline: near the edge the material reads older.
+		e += LOOK_RIM.x * (1.0 - smoothstep(0.0, LOOK_RIM.y, inside));
+#endif
 		// Far, the bands blend softly (crisp band edges along the streaks read as strands at the
 		// default zoom); the outline stays crisp.
-		float bleed = max(0.008 + FAR_SOFT * far, fwidth(e));
-		vec4 s = AGE_STOPS;
-		colour = mix(SIM_WHITE, SIM_CREAM, smoothstep(s.x - bleed, s.x + bleed, e));
-		colour = mix(colour, SIM_YELLOW, smoothstep(s.y - bleed, s.y + bleed, e));
-		colour = mix(colour, SIM_ORANGE, smoothstep(s.z - bleed, s.z + bleed, e));
+		float bleed = max(LOOK_BLEED + LOOK_FAR_SOFT * far, fwidth(e));
+		vec4 s = LOOK_STOPS;
+		colour = mix(LOOK_WHITE, LOOK_CREAM, smoothstep(s.x - bleed, s.x + bleed, e));
+		colour = mix(colour, LOOK_YELLOW, smoothstep(s.y - bleed, s.y + bleed, e));
+		colour = mix(colour, LOOK_ORANGE, smoothstep(s.z - bleed, s.z + bleed, e));
 		float hot_red = smoothstep(s.w - bleed, s.w + bleed, e);
-		colour = mix(colour, SIM_RED, hot_red);
+		colour = mix(colour, LOOK_RED, hot_red);
 		// Only the freshest material (the white-yellow foot and core) blooms; the orange and red
 		// (tips, torn pieces) glow a little. By day a lone fire's core blooms less (its cream and
 		// yellow stay readable); a hot, merged fire keeps it. At night the body gets an orange
 		// over-bright for the aura.
 		float core_glow = mix(DAY_CORE, 1.0, max(night, f_state.z));
-		colour += HOT_GLOW * HDR_BOOST * core_glow * (1.0 - smoothstep(0.0, 0.4 * s.x, e));
-		colour += HOT_GLOW * HDR_BOOST * NIGHT_GLOW * night * (1.0 - smoothstep(s.y, s.z, e));
+		float core_zone = 1.0 - smoothstep(0.0, LOOK_CORE_REACH * s.x, e);
+		colour += HOT_GLOW * HDR_BOOST * core_glow * LOOK_GLOW * core_zone;
+		float body_zone = 1.0 - smoothstep(s.y, s.z, e);
+		colour += HOT_GLOW * HDR_BOOST * NIGHT_GLOW * LOOK_NIGHT_GLOW * night * body_zone;
 		float ember = smoothstep(s.z - bleed, s.z + bleed, e) * (1.0 - 0.5 * hot_red);
-		colour += SIM_ORANGE * HDR_BOOST * EMBER_GLOW * ember;
+		colour += SIM_ORANGE * HDR_BOOST * EMBER_GLOW * LOOK_GLOW * ember;
 		// Sparks over the body or in the air: white-gold, cooler as they fade, bright enough to
 		// bloom.
 		vec3 spark_colour = mix(SPARK_GOLD, SPARK_WHITE, smoothstep(0.4, 0.9, spark));

@@ -178,6 +178,15 @@ holds each chunk's every quad at the shader's jitter maxima in the camera's fram
 half wide plus 0.74 h of lean, 2.97 h up the screen; a spark's rise, drift and wobble); the
 `QUAD_*` consts mirror the shader and test_fire_look reads the shader's source to check them.
 
+The define `FIRE_LOOK` picks the drawing at compile time (card look-fire, 2026-11-30, look-pending:
+an exploration the owner judges from video; the header describes each): 0 today's (the default,
+above), 1 cel (held on threes, flat tones nested inside the outline), 2 gouache (coarser book,
+feathered outline, wet-blended tones round a luminous core), 3 flow (two drawings mixed, each
+carried toward the other along the rise; no tear). The looks share the quad, the bounds and every
+`QUAD_*` const; none costs more GPU than today in-run (within 0.02 ms at the default zoom and
+close). Clips, costs and the probe that swaps the define:
+`D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_fire/`.
+
 ### The ground
 
 The fire term of the authored ground shader (`fire_glow.gdshaderinc`, its header holds the
