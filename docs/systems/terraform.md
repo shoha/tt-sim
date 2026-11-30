@@ -514,10 +514,12 @@ document's record (crossings, structures, walls and the save read them).
   each such sample the rise still to come (from its old water's level, or from 5 cm under its bed
   where it was dry) and a start on PainterWater's one water clock (`p_clock`): along a river by the
   flow coordinate per owner (upstream first, the front across the new water in at most 0.6 s),
-  through still water outward from where it is fed (a river sample or water already there) or from
-  its lowest bed sample, by straight-line distance to the nearest such source (part 3: a count of
-  grid steps made the front a diamond, which the 45-degree camera showed as a hard-edged rectangle
-  growing in the pond); each rises over 0.3 s, all within about 1 s. The shader reads the per-sample
+  through still water outward from where it is fed (a river sample or water already there), by
+  straight-line distance to the nearest such source (part 3: a count of grid steps made the front a
+  diamond, which the 45-degree camera showed as a hard-edged rectangle growing in the pond), and
+  water fed by nothing as its level rises, its deepest sample first, so the front follows the bed's
+  contours (card arrival-preview: timed from the lowest sample, a pond's first pool was a bullseye
+  whose front cut across the basin as an ellipse); each rises over 0.3 s, all within about 1 s. The shader reads the per-sample
   texture (`fld_arr`, RGF) per fragment while `arr_on` and the clock is before `arr_end` (the last
   rise's end): the four samples round the pixel, each's rise left on the clock, blended bilinearly,
   lower the depth it draws, and where that depth is under the bed nothing is drawn (fading in over
@@ -530,9 +532,14 @@ document's record (crossings, structures, walls and the save read them).
   held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's
   first fill (the load) shows its water at once. `PainterWaterField.waiting()` is true from a settled
   follow until its first new water has drawn for 0.1 s of the clock, a patch and not a speck
-  (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time); a released Water stroke keeps its preview (the faint ribbon, a pond's dabs) until then
-  (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows neither. Switch off: nothing
-  of this runs (`test_terra_water_arrival`).
+  (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time). A released Water
+  stroke keeps its preview (the faint ribbon, a pond's dabs drawn as one soft-edged shape on the
+  ground) until its bed (below) draws, then fades it over 0.12 s (`WaterBrush.bed_share`,
+  `TerraBridge.bed_frame`; card arrival-preview: held to the first water, the ribbon read as a grey
+  film over the new bed and a pond's haze as water that drained before the real water came), so
+  the carved bed takes over and the water arrives over it; with no bed drawn it waits for the water
+  (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows none of the three. Switch
+  off: nothing of this runs (`test_terra_water_arrival`).
   The bed under it (round 5; round 4's critic: the first water sat on uncut lawn, since the ground's
   bed and shore come from the wet dressing the water editor writes 0.3 to 0.5 s later): the
   conversion's worker also computes the dressing of the samples the landing moved, grown by the

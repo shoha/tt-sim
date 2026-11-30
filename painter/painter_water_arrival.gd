@@ -11,7 +11,8 @@ extends RefCounted
 ## river the start follows the flow coordinate (WaterField.flow_u, per owner): the upstream end of
 ## the new water first, the rest down from it. Water without a flow coordinate (a pond, a bank's
 ## spill) fills outward from where it is fed (a river sample of the landing, or water already
-## there) or, with neither, from its lowest bed sample. The front crosses a landing's new water in
+## there) or, with neither, as its level rises: its deepest bed first, the front following the bed's
+## contours. The front crosses a landing's new water in
 ## at most SPREAD_S (a small patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise
 ## starts later than MAX_DELAY_S.
 ##
@@ -297,7 +298,7 @@ func _fit(grid: Vector2i) -> void:
 
 ## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
 ## where each is fed, by the distance in metres to the nearest sample it is fed at, the farthest
-## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills from its lowest bed sample.
+## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills by depth (_fill_by_depth).
 ## The distance is straight-line to that source, carried through the body: a count of grid steps
 ## (the rings of a breadth-first walk) draws its front as a diamond, whose straight sides the
 ## 45-degree camera shows as a rectangle growing in the pond (card terraform-p3-arrival part 3).
@@ -308,7 +309,6 @@ func _spread_still(
 	var nx := f.size.x
 	var nz := f.size.y
 	var depth := f.depth
-	var ground := f.ground
 	# Per sample: the time its source starts from, its source (-1: not reached) and the distance to
 	# it in metres.
 	var base := PackedFloat32Array()
@@ -343,28 +343,34 @@ func _spread_still(
 			dist[i] = 0.0
 			front.append(i)
 	var reached := _reach(f, front, delay, base, src, dist)
-	for i in arriving:
-		if delay[i] != _PENDING or src[i] >= 0:
-			continue
-		# A body fed by nothing: its lowest bed sample first.
-		src[i] = i
-		var body := _body(f.size, i, delay, src)
-		var low := i
-		for j in body:
-			if ground[j] < ground[low]:
-				low = j
-		for j in body:
-			src[j] = -1
-		base[low] = 0.0
-		src[low] = low
-		dist[low] = 0.0
-		reached.append_array(_reach(f, PackedInt32Array([low]), delay, base, src, dist))
 	var most := 0.0
 	for i in reached:
 		most = maxf(most, dist[i])
 	var per := SPREAD_S / maxf(most, SPREAD_S * MIN_SPEED_MPS)
 	for i in reached:
 		delay[i] = base[i] + dist[i] * per
+	for i in arriving:
+		if delay[i] != _PENDING or src[i] >= 0:
+			continue
+		src[i] = i
+		_fill_by_depth(f, _body(f.size, i, delay, src), delay)
+
+
+## The delays of a body of new water fed by nothing (`body`, its samples): it fills as its level
+## rises, the deepest sample first and each at the share of the body's depth it stands above that,
+## so the front follows the bed's contours (card arrival-preview: timed by the distance from its
+## lowest sample, a pond's first pool was a regular ellipse cutting across the basin). The
+## shallowest starts SPREAD_S after the deepest, sooner in a body narrower than MIN_SPEED_MPS covers
+## in that.
+func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32Array) -> void:
+	var depth := f.depth
+	var deepest := 0.001
+	for j in body:
+		deepest = maxf(deepest, depth[j])
+	var across := 0.5 * sqrt(float(body.size())) * f.step.x
+	var span := SPREAD_S * minf(1.0, across / (SPREAD_S * MIN_SPEED_MPS))
+	for j in body:
+		delay[j] = span * (1.0 - clampf(depth[j] / deepest, 0.0, 1.0))
 
 
 ## Every pending sample joined to `start` (its `src` already set) through its sides; each gets a
