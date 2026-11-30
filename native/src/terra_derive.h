@@ -70,6 +70,10 @@ class TerraDerive : public RefCounted {
 	std::set<int> changed_ids;
 	// The held paint coat's cache: kept while only append_dabs on that coat edits the document.
 	terra::CoatCache coat_cache;
+	// A held frame's derive (set_held): the rule fields, which no held reader needs, keep their region
+	// here instead of running; the next derive without it runs them over it too (card terraform-p3-held).
+	bool held = false;
+	terra::Dirty deferred;
 	std::unique_ptr<terra::Pool> pool;
 	int threads = 8;
 	// A derive on a worker thread (a stroke's release); the caller must not touch this object
@@ -104,7 +108,7 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 13 painted stages": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 14 held reads": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
 	/// Allocates a w x h sample grid over a map of `extent` metres, centred on the origin (sample
@@ -209,6 +213,18 @@ public:
 	/// rect for the whole map) in SurfaceStroke.read_block's form: the rect's index rows (4 bytes a
 	/// sample), then its weight rows. Over the whole map that is MapDocument.surface_weights.
 	PackedByteArray doc_surfaces(const Rect2i &rect) const;
+	/// Writes a document-grid array into `target` IN PLACE over document rect `rect` (clipped; an
+	/// empty rect for the whole map) and returns the tight Rect2i of the samples whose bits differed
+	/// (empty when none did, or when `target` is not the whole array): "H2" the ground at the
+	/// document's samples into a PackedFloat32Array (MapDocument.heights), or a Painted array ("SHD",
+	/// "RF", ...) into a PackedByteArray of its texture's bytes. GDScript shares a packed array by
+	/// reference, so the caller's array (and every holder of it) sees the write, as with its own
+	/// indexed writes; nothing is written where the bits are equal.
+	Rect2i write_doc(const String &name, const Rect2i &rect, const Variant &target) const;
+	/// A held frame's derive (TerraSession.apply_held): while `on`, derive() defers the rule fields
+	/// to the next derive without it (no held reader needs them; the displaced grid's field layers
+	/// follow at the release). True while a deferred region waits.
+	bool set_held(bool on);
 
 	/// The Painted stages (terra_painted.h; card terraform-p3-painted-native): sets their whole-map
 	/// inputs (TerraCore.painted_plan: "step", "extent", "rule_r", "start_cos", "end_cos", "zone",

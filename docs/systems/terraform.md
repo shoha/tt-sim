@@ -366,15 +366,25 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   so chunks, collision and skirt are built once, from the derive. A whole swap happens only there
   and in a new map's build: later swaps would strand the references `AuthoredTerrain` keeps.
 - **Landings.** `TerraSession.take_changed()` is the union of the H2 rects (derive samples, the
-  native `h2_rect` of each derive) since the last call; the bridge halves it (`doc_rect`), asks
-  `doc_heights_diff` for the tight rect whose bits differ and writes it row by row in place. The
-  rect goes to the authoring editor's queue (`HeightEditor.external_rect` during an external
-  stroke, else `queue_heights` and `work`) or, without an editor, to the map's `AuthoredTerrain`
-  (chunks, and the collision and settle on a release).
+  native `h2_rect` of each derive) since the last call; the bridge halves it (`doc_rect`) and
+  `TerraDerive.write_doc("H2", rect, doc.heights)` writes the samples whose bits differ in place,
+  natively (through the Variant's own packed array: GDScript shares packed arrays by reference),
+  returning their tight rect. The rect goes to the authoring editor's queue
+  (`HeightEditor.external_rect` during an external stroke, else `queue_heights` and `work`) or,
+  without an editor, to the map's `AuthoredTerrain` (chunks, and the collision and settle on a
+  release).
 - **Held frames.** `TerraBridge.held(edit)`: `TerraSession.apply_held` tells the derive and runs
-  `derive()` synchronously when nothing is in flight (else it queues as `apply` does), then
-  `land(true)` writes heights only. Releases, undo and live ops use `apply` (async); `settled`
-  lands them with `land(false)`, heights then water.
+  `derive()` synchronously when nothing is in flight (else it queues as `apply` does), with the
+  rule-field stage deferred to the next derive (`TerraDerive.set_held`), then `land(true)`.
+  Releases, undo and live ops use `apply` (async); `settled` lands them with `land(false)`,
+  heights then water. Under the displaced grid (card terraform-p3-held) a held frame of the
+  authoring editor's stroke writes nothing into `MapDocument.heights`: the grid takes the changed
+  tiles, the painted shade field the derive's shade texels (`GroundGrid.shade`, copied in place by
+  `PainterGroundField`), the brush and the snap the stroke's live heights
+  (`HeightEditor.external_derived` / `live_heights`, written natively), and `TerraBridge.land_held`
+  writes the stroke's heights into the document once, at `end_external`, before the collision,
+  the followers and the scatter read them. The derive law (`test_terra_painted_law.gd`) checks it.
+  Still on the document at the release: the collision (`TerrainCollision.flush`) and the skirt.
 - **Water** (card terraform-p2-bridge-water). `TerraWaterBridge.bodies(records, falls, doc)`
   (`TerraBridge.water_of(derive, doc)`) turns `water_records()` into today's model: one
   `WaterBody.river` per run of equal levels (a flat reach), consecutive reaches sharing the
@@ -599,8 +609,9 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 13 painted stages` (card
-terraform-p3-painted-native: the Painted stages, "The stage chain"; they add digests and move none). Before it,
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 14 held reads` (card terraform-p3-held:
+`write_doc` and `set_held`; no digest moved). Before it, `terra 13 painted stages` (card
+terraform-p3-painted-native: the Painted stages, "The stage chain"; they add digests and move none). Before that,
 `terra 12 chute banks` (card chute-bank): a chute's
 banks hold its water. The ramp stands up to its drop over the lower reach's level, and the carve's smooth minimum,
 gated on that level, ran at full strength at the ramp's waterline and cut the bank edge up to `BANK_SOFT` / 4 (0.11 m)
