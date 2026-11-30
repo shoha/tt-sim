@@ -172,8 +172,8 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 	}
 }
 
-void solve_pond(Pond &p, const Grid &g, const float *H0) {
-	double lo = 1e30;
+/// The points of a pond's rim its solve reads: the outline closed and resampled every 0.25 m.
+static Line pond_rim(const Pond &p) {
 	std::vector<float> closed;
 	for (size_t k = 0; k < p.ox.size(); k++) {
 		closed.push_back(float(p.ox[k]));
@@ -181,11 +181,17 @@ void solve_pond(Pond &p, const Grid &g, const float *H0) {
 	}
 	closed.push_back(float(p.ox[0]));
 	closed.push_back(float(p.oz[0]));
-	Line o = resample(closed.data(), int(closed.size() / 2), 0.25);
+	return resample(closed.data(), int(closed.size() / 2), 0.25);
+}
+
+void solve_pond(Pond &p, const Grid &g, const float *H0) {
+	double lo = 1e30;
+	Line o = pond_rim(p);
 	for (int k = 0; k < o.n(); k++) {
 		lo = std::min(lo, double(g.bilinear(H0, o.x[k], o.z[k])));
 	}
-	p.level = float(lo - POND_FREEBOARD);
+	p.level0 = float(lo - POND_FREEBOARD);
+	p.level = p.level0;
 }
 
 // The conditioner's comparisons, as WaterConditioner (_EPS, and dead band and fall drop each
@@ -459,6 +465,61 @@ static bool chute_beside(const River &rv, int k) {
 		}
 	}
 	return false;
+}
+
+/// What river `rv` holds a pond's rim at, at (x, z): its bank's cut (carve_rect's formulas for its
+/// nearest segment, every segment a candidate) and, in its channel, its own water's level (a rim
+/// across the channel stands in the river's water, which holds it there), or 1e30 out of its reach.
+static double river_hold_at(const River &rv, double x, double z) {
+	double best = 1e30, bt = 0.0;
+	int bk = -1;
+	for (int k = 0; k + 1 < rv.l.n(); k++) {
+		double t;
+		double d2 = seg_d2(rv.l, k, x, z, t);
+		if (d2 < best) {
+			best = d2;
+			bk = k;
+			bt = t;
+		}
+	}
+	double d = std::sqrt(best);
+	if (bk < 0 || d > rv.hw + BANK_REACH) {
+		return 1e30;
+	}
+	double L = rv.chute[bk] + (double(rv.chute[bk + 1]) - rv.chute[bk]) * bt;
+	if (d < rv.hw) {
+		double u = d / rv.hw;
+		double Lw = bt < 0.5 ? rv.level[bk] : rv.level[bk + 1];
+		return std::max(L - rv.depth * (1.0 - u * u), Lw);
+	}
+	double s = rv.l.s[bk] + (rv.l.s[bk + 1] - rv.l.s[bk]) * bt;
+	double xb = d - rv.hw;
+	double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv.id, s);
+	return L + xb * bs + xb * xb * BANK_CURVE;
+}
+
+float pond_carved_level(const Water &w, int pi, const Grid &g, const float *H0) {
+	const Pond &p = w.ponds[pi];
+	std::vector<int> beside;
+	for (int i = 0; i < int(w.rivers.size()); i++) {
+		const River &rv = w.rivers[i];
+		if (rv.recv_pond != pi && !rv.level.empty() && !rv.rect.inter(p.rect).empty()) {
+			beside.push_back(i);
+		}
+	}
+	if (beside.empty()) {
+		return p.level0;
+	}
+	double lo = 1e30;
+	Line o = pond_rim(p);
+	for (int k = 0; k < o.n(); k++) {
+		double h = g.bilinear(H0, o.x[k], o.z[k]);
+		for (int i : beside) {
+			h = std::min(h, river_hold_at(w.rivers[i], o.x[k], o.z[k]));
+		}
+		lo = std::min(lo, h);
+	}
+	return std::min(p.level0, float(lo - POND_FREEBOARD));
 }
 
 void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, float *H1, float *WL) {

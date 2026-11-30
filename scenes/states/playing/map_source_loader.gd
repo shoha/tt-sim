@@ -277,7 +277,8 @@ static func add_authored_water(
 ) -> AuthoredWater:
 	if doc == null or (doc.water_bodies.is_empty() and not always):
 		return null
-	var water := AuthoredWater.create(doc, built)
+	# Beside a TerraSession the water to play on is the derive's (TerraWaterBodies; AuthoredWater).
+	var water := AuthoredWater.create(doc, built, root.has_node(^"TerraSession"))
 	root.add_child(water)
 	WaterGlbUtils.process_water_meshes(root)
 	return water

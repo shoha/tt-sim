@@ -999,6 +999,7 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 			&"mark_px", Vector2(num.call("mark-px-lo"), num.call("mark-px-hi"))
 		)
 		material.set_shader_parameter(&"cut_amp", num.call("cut"))
+		material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
 		material.set_shader_parameter(&"stroke_dir", _stroke_dir())
 		material.set_shader_parameter(
 			&"foot_col", PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))

@@ -91,11 +91,42 @@ settings file of the user folder they run in, so a folder with no stored look re
 ## Who owns the light
 
 Owner, 2026-11-12: time of day, the sun controls and the 18 presets stay user controls; the
-sheet interpolates tones by sun height per mood; the painted renderer reads the sun, never the
-other way round.
+sheet interpolates tones by sun height per mood. Owner, 2026-11-30 (board item 53, card
+look-dusk-night's arm A), for the key light below 9 degrees and at night: the time of day and the
+Sun controls still drive the light, but under Painted the key stands at least `key-min` degrees up
+while the sun is up and comes from a moon at `moon-el` while it is down; the tones follow the true
+elevation. Why: under about 4 degrees level ground's N.L falls under the ground shader's edge-on
+guard (`TURN_NL`), so the whole flat board was shade by its form (18.4 to 20 h under DefaultSun),
+and a sun under the horizon lights no up-facing ground, so the night was one flat shade.
 
 Under Painted, `PainterScene.take` writes, from the mood's tones at the level sun's elevation:
 
+- the key's aim (`PainterScene.key_rotation`, the core sheet's `key-min` 9, dusk 13, grimdark 22,
+  and `moon-el` 35): the sun's own direction while it stands at `key-min` or higher; raised to
+  `key-min` on the sun's azimuth below that; by night a moon at `moon-el` on the far side of the
+  sky (the azimuth plus 180). Between them lies a blue hour (`PainterScene.key_lit`, card
+  look-dusk-night round 3; turning the key over the zenith read as noon at twilight): the painted
+  ground's, the plants' and the grass marks' lit amount (their `key_lit` uniform) fades to 0 over
+  `SUN_FADE` (1.25 degrees, 19.5 to 20 h under DefaultSun), so every plane takes the shade tone;
+  the sun's shadow opacity fades with it (`key_shadow`); the key changes side in one step at
+  `KEY_SWITCH` inside the `BLUE_HOLD`; then the moon's lit planes and shadows fade in over
+  `MOON_FADE` (by 20.6 h; dawn mirrors it). The tokens' light dips by `KEY_DIP` at the hold. A
+  sheet without `key-min` and `moon-el` keeps the level's sun and has no blue hour
+  (`key_lit_in`). Every mood's optional `dusk` keyframe (1.25 degrees, 19:30) holds the dusk grade
+  from its `low` key, and its `blue` keyframe (0 degrees, 20:00) holds the blue hour's
+  (`PainterSheet.INHERITS`: dusk starts from low, blue from night, each sets only what differs).
+  The blue key's ground roles sit at violet hues more than 180 degrees round from the dusk gold,
+  because OKLCH blends take the short way round the hue wheel: round 3's gold-to-blue span passed
+  through green and teal, and 19:30 read as an afternoon. Scrubbing never shows a step
+  (`test_scrubbing_the_time_across_the_horizon_never_jumps_the_key`: per 0.05 hour step under 6
+  degrees of seen key turn, 0.08 energy, 0.16 lit amount and 0.45 shadow opacity, the turn only
+  where the lit amount and the shadows are 0; `test_the_blue_hour_fades_the_lit_amount_through_zero`;
+  `test_scrubbing_the_time_moves_the_ground_one_way_with_no_step`: the shown ground under 0.14
+  OKLab a step and never green after 19:30; the sheet's smoothness test skips the half-hour
+  cross-fade between the blue and dusk keys). The
+  published foliage sun takes the key's direction but the true sun's weight
+  (`FoliageLight.publish_weight`), so the fire's lights and the plants' ambient cut still follow
+  the real time of day;
 - the sun's colour and energy (`sun`, `sun-energy`), and `shadow_blur` 1.0 (at the level sun's
   2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m: the spike's eave
   probe, 2026-11-12; `SUN_SHADOW_BIAS` and `SUN_SHADOW_NORMAL_BIAS` are not touched);
@@ -108,8 +139,9 @@ Under Painted, `PainterScene.take` writes, from the mood's tones at the level su
 - the fog's colour (`haze`). Whether there is fog, and how dense, stays the preset's and the
   weather's (weather fog and the eye view are card A4).
 
-The sun's direction, shadows on or off, softness, darkness, the time of day and the map's own
-lights stay the level's. The Classic sun colour and energy controls do nothing under Painted.
+The sun's shadows on or off, softness, darkness, the time of day and the map's own lights stay the
+level's, and so does its direction wherever the sun stands at `key-min` or higher. The Classic sun
+colour and energy controls do nothing under Painted.
 
 Events, not polling: the manager releases the painted state before each Classic write and takes
 it again after, in `apply_level_environment`, `apply_environment_settings` (the preset or its

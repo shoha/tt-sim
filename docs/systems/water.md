@@ -169,6 +169,9 @@ maps.
   (`MapDocument.water_flow`) as its emission texture, exactly where
   `WaterGlbUtils.process_water_meshes()` looks for a Blender plane's; per body a surface
   body and a WaterZone (below); `levels` / `wet` per sample and a `version` for the grid.
+  On a section map under the terrain core's switch (`derived`) it makes no surface body or
+  zone: the derive's `TerraWaterBodies` plays instead, and while the painted field draws
+  (`drawn` false) it makes no mesh either (docs/systems/terraform.md "Water from the derive").
   `MapSourceLoader.add_authored_water()` builds it in `_build_async` for any document with
   water (authored root or a dressed GLB's root), always in authoring (so the tools and the
   grid have it from the start), then runs `process_water_meshes(root)`.

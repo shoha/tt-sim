@@ -469,7 +469,7 @@ func finish_work() -> void:
 ## owners are computed as an edit's, then the surface, the ground's layers, the wet rocks over
 ## `rect` (document samples), the followers and the regrowth. Nothing is recorded: `record` (the
 ## caller's gesture entry; "water_before" set by the caller) gets _finish()'s keys, "bytes" and
-## "landed" true as the landing finishes, perhaps frames later.
+## "landed" true as the landing finishes, perhaps frames later. What plays is TerraWaterBodies'.
 func land_external(rect: Rect2i, record: Dictionary) -> void:
 	finish_work()
 	var spec := {"kind": "external", "label": "", "region": rect, "record": record}

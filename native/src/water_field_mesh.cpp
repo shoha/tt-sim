@@ -228,6 +228,222 @@ Dictionary water_mesh(const Dictionary &args) {
 	return out;
 }
 
+namespace {
+
+// water_mesh's inputs, read once for every tile of water_mesh_tiles.
+struct MeshField {
+	int nx = 0, nz = 0;
+	Vector2 origin;
+	double step_x = 0.25, step_y = 0.25;
+	PackedFloat32Array w_a, ew_a, depth_a, ground_a, energy_a, shore_a, steep_a, river_a, foot_a, film_a, bank_a;
+	PackedByteArray spill_a, calm_a;
+	const float *w, *ew, *depth, *ground, *energy, *shore, *steep, *river, *foot, *film, *bank;
+	const uint8_t *spill, *calm;
+	int spill_pond = 0, spill_bank = 0;
+	double pond_mark = 0, bank_mark = 0, film_mark = 0, field_flag = 0, no_foot = 0;
+
+	explicit MeshField(const Args &a) {
+		const Vector2i size = a["size"];
+		nx = size.x;
+		nz = size.y;
+		origin = a["origin"];
+		step_x = (double)((Vector2)a["step"]).x;
+		step_y = (double)((Vector2)a["step"]).y;
+		w_a = a["w"];
+		ew_a = a["ew"];
+		depth_a = a["depth"];
+		ground_a = a["ground"];
+		energy_a = a["energy"];
+		shore_a = a["shore"];
+		steep_a = a["steep"];
+		river_a = a["river"];
+		foot_a = a["foot"];
+		film_a = a["film"];
+		bank_a = a["bank"];
+		spill_a = a["spill"];
+		calm_a = a["calm"];
+		w = w_a.ptr();
+		ew = ew_a.ptr();
+		depth = depth_a.ptr();
+		ground = ground_a.ptr();
+		energy = energy_a.ptr();
+		shore = shore_a.ptr();
+		steep = steep_a.ptr();
+		river = river_a.ptr();
+		foot = foot_a.ptr();
+		film = film_a.ptr();
+		bank = bank_a.ptr();
+		spill = spill_a.ptr();
+		calm = calm_a.ptr();
+		spill_pond = (int)(int64_t)a["spill_pond"];
+		spill_bank = (int)(int64_t)a["spill_bank"];
+		pond_mark = a["pond_mark"];
+		bank_mark = a["bank_mark"];
+		film_mark = a["film_mark"];
+		field_flag = a["field_flag"];
+		no_foot = a["no_foot"];
+	}
+
+	bool wet_cell(int x, int z) const {
+		const int64_t i = (int64_t)z * nx + x;
+		return depth[i] > 0.0f || depth[i + 1] > 0.0f || depth[i + nx] > 0.0f || depth[i + nx + 1] > 0.0f;
+	}
+
+	bool defined(int x, int z) const {
+		const int64_t i = (int64_t)z * nx + x;
+		return w[i] != DRY && w[i + 1] != DRY && w[i + nx] != DRY && w[i + nx + 1] != DRY;
+	}
+};
+
+template <typename T, typename A>
+A packed_of(const std::vector<T> &v) {
+	A out;
+	out.resize((int64_t)v.size());
+	if (!v.empty()) {
+		std::memcpy((void *)out.ptrw(), v.data(), v.size() * sizeof(T));
+	}
+	return out;
+}
+
+// water_mesh's loops over the cells of `r` only (clipped to the grid), with the tile's own vertex
+// numbering: a cell's ring value reads its neighbours across the tile's edge, so the tiles together
+// draw exactly the cells and vertex values of the whole mesh (spike terraform-s6-water's tile_mesh).
+Dictionary tile_mesh(const MeshField &f, const Rect2i &r) {
+	const int cx = f.nx - 1 > 0 ? f.nx - 1 : 0;
+	const int cz = f.nz - 1 > 0 ? f.nz - 1 : 0;
+	const int x0 = r.position.x, z0 = r.position.y, tw = r.size.x, th = r.size.y;
+	const int gx0 = x0 - 1 > 0 ? x0 - 1 : 0;
+	const int gz0 = z0 - 1 > 0 ? z0 - 1 : 0;
+	const int gx1 = x0 + tw + 1 < cx ? x0 + tw + 1 : cx;
+	const int gz1 = z0 + th + 1 < cz ? z0 + th + 1 : cz;
+	const int gw = gx1 - gx0 > 0 ? gx1 - gx0 : 0;
+	const int gh = gz1 - gz0 > 0 ? gz1 - gz0 : 0;
+	std::vector<uint8_t> cells((size_t)gw * gh, 0);
+	for (int z = gz0; z < gz1; z++) {
+		for (int x = gx0; x < gx1; x++) {
+			cells[(size_t)(z - gz0) * gw + (x - gx0)] = f.wet_cell(x, z) ? 1 : 0;
+		}
+	}
+	std::vector<uint8_t> ring((size_t)(tw > 0 ? tw : 0) * (th > 0 ? th : 0), 0);
+	for (int z = z0; z < z0 + th; z++) {
+		for (int x = x0; x < x0 + tw; x++) {
+			uint8_t v = cells[(size_t)(z - gz0) * gw + (x - gx0)];
+			if (v == 0 && f.defined(x, z)) {
+				for (int dz = -1; dz <= 1 && v == 0; dz++) {
+					for (int dx = -1; dx <= 1; dx++) {
+						const int xx = x + dx, zz = z + dz;
+						if (xx < 0 || zz < 0 || xx >= cx || zz >= cz) {
+							continue;
+						}
+						if (cells[(size_t)(zz - gz0) * gw + (xx - gx0)] == 1) {
+							v = 2;
+							break;
+						}
+					}
+				}
+			}
+			ring[(size_t)(z - z0) * tw + (x - x0)] = v;
+		}
+	}
+	const int vw = tw + 1;
+	std::vector<int32_t> index_of((size_t)vw * (th + 1), -1);
+	std::vector<Vector3> verts, normals;
+	std::vector<Vector2> uvs;
+	std::vector<float> c0, c1, c2;
+	std::vector<int32_t> indices;
+	Vector3 lo(INFINITY, INFINITY, INFINITY);
+	Vector3 hi(-INFINITY, -INFINITY, -INFINITY);
+	const int ox[4] = { 0, 1, 0, 1 };
+	const int oz[4] = { 0, 0, 1, 1 };
+	const int nx = f.nx, nz = f.nz;
+	for (int z = z0; z < z0 + th; z++) {
+		for (int x = x0; x < x0 + tw; x++) {
+			if (ring[(size_t)(z - z0) * tw + (x - x0)] == 0) {
+				continue;
+			}
+			int32_t corner[4];
+			for (int k = 0; k < 4; k++) {
+				const int xx = x + ox[k];
+				const int zz = z + oz[k];
+				const int64_t s = (int64_t)zz * nx + xx;
+				const size_t local = (size_t)(zz - z0) * vw + (xx - x0);
+				if (index_of[local] < 0) {
+					index_of[local] = (int32_t)verts.size();
+					const bool wet = f.w[s] != DRY;
+					const double y = wet ? (double)f.ew[s] : (double)f.w[s];
+					const double d = wet ? (double)f.ew[s] - (double)f.ground[s] : (double)f.depth[s];
+					const Vector3 p((float)((double)f.origin.x + (double)xx * f.step_x), (float)y,
+							(float)((double)f.origin.y + (double)zz * f.step_y));
+					verts.push_back(p);
+					lo = lo.min(p);
+					hi = hi.max(p);
+					const float *w = f.w;
+					const double h = (double)w[s];
+					const double l = (xx > 0 && w[s - 1] != DRY) ? (double)w[s - 1] : h;
+					const double rr = (xx < nx - 1 && w[s + 1] != DRY) ? (double)w[s + 1] : h;
+					const double dn = (zz > 0 && w[s - nx] != DRY) ? (double)w[s - nx] : h;
+					const double up = (zz < nz - 1 && w[s + nx] != DRY) ? (double)w[s + nx] : h;
+					normals.push_back(Vector3((float)((l - rr) / (2.0 * f.step_x)), 1.0f, (float)((dn - up) / (2.0 * f.step_y))).normalized());
+					uvs.push_back(Vector2((float)((double)xx / (double)(nx - 1)), (float)((double)zz / (double)(nz - 1))));
+					c0.push_back((float)maxd(d, -1.0));
+					c0.push_back(f.energy[s]);
+					c0.push_back(f.shore[s]);
+					c0.push_back(f.steep[s]);
+					c2.push_back((float)maxd(d, -1.0));
+					c2.push_back(f.film[s]);
+					c2.push_back(f.bank[s]);
+					c2.push_back(f.film[s]);
+					double mark = 0.0;
+					if (f.spill[s] == f.spill_pond) {
+						mark = f.pond_mark;
+					} else if (f.spill[s] == f.spill_bank) {
+						mark = f.bank_mark;
+					} else if (f.calm[s] != 0) {
+						mark = f.film_mark;
+					}
+					const double near_foot = (double)f.foot[s] < f.no_foot * 0.5 ? 1.0 : 0.0;
+					c1.push_back(f.river[s]);
+					c1.push_back((float)f.field_flag);
+					c1.push_back((float)near_foot);
+					c1.push_back((float)mark);
+				}
+				corner[k] = index_of[local];
+			}
+			indices.push_back(corner[0]);
+			indices.push_back(corner[1]);
+			indices.push_back(corner[2]);
+			indices.push_back(corner[1]);
+			indices.push_back(corner[3]);
+			indices.push_back(corner[2]);
+		}
+	}
+	Dictionary out;
+	out["vertices"] = packed_of<Vector3, PackedVector3Array>(verts);
+	out["normals"] = packed_of<Vector3, PackedVector3Array>(normals);
+	out["uvs"] = packed_of<Vector2, PackedVector2Array>(uvs);
+	out["c0"] = packed_of<float, PackedFloat32Array>(c0);
+	out["c1"] = packed_of<float, PackedFloat32Array>(c1);
+	out["c2"] = packed_of<float, PackedFloat32Array>(c2);
+	out["indices"] = packed_of<int32_t, PackedInt32Array>(indices);
+	out["aabb"] = verts.empty() ? AABB() : AABB(lo, hi - lo);
+	return out;
+}
+
+} // namespace
+
+Array water_mesh_tiles(const Dictionary &args) {
+	const Args a{ args };
+	const MeshField f(a);
+	const Array tiles = a["tiles"];
+	const Rect2i grid(0, 0, f.nx - 1 > 0 ? f.nx - 1 : 0, f.nz - 1 > 0 ? f.nz - 1 : 0);
+	Array out;
+	out.resize(tiles.size());
+	for (int64_t k = 0; k < tiles.size(); k++) {
+		out[k] = tile_mesh(f, Rect2i(tiles[k]).intersection(grid));
+	}
+	return out;
+}
+
 Dictionary water_textures(const Dictionary &args) {
 	const Args a{ args };
 	const PackedFloat32Array w_a = a["w"];

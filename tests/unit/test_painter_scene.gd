@@ -63,6 +63,158 @@ func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() 
 	assert_eq(manager.get_render_style()["mood"], "summer")
 
 
+## Card look-dusk-night: the key's aim is the level's sun unless a sheet sets key-min or moon-el.
+func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> void:
+	# At the horizon the key is still the raised sun; just past the switch it is the moon (one step,
+	# taken where the lit amount is 0: test_the_blue_hour_*).
+	var dusk := Vector3(0.0, deg_to_rad(210.0), 0.0)
+	var last_sun := PainterScene.key_rotation(dusk, 0.0, 9.0, 35.0)
+	assert_almost_eq(last_sun.x, deg_to_rad(-9.0), 1e-5, "at the horizon: the raised sun")
+	var first_moon := PainterScene.key_rotation(dusk, PainterScene.KEY_SWITCH - 0.01, 9.0, 35.0)
+	assert_almost_eq(first_moon.x, deg_to_rad(-35.0), 1e-5, "past the switch: the moon")
+	var sun := Vector3(deg_to_rad(-3.8), deg_to_rad(203.0), 0.0)
+	assert_eq(PainterScene.key_rotation(sun, 3.8, 0.0, 0.0), sun, "off: the level's sun")
+	var raised := PainterScene.key_rotation(sun, 3.8, 9.0, 35.0)
+	assert_almost_eq(raised.x, deg_to_rad(-9.0), 1e-5, "raised to key-min")
+	assert_almost_eq(raised.y, sun.y, 1e-5, "same azimuth")
+	var high := Vector3(deg_to_rad(-48.0), 1.0, 0.0)
+	assert_eq(PainterScene.key_rotation(high, 48.0, 9.0, 35.0), high, "a high sun stays")
+	var night := Vector3(deg_to_rad(7.5), deg_to_rad(270.0), 0.0)
+	assert_eq(PainterScene.key_rotation(night, -7.5, 9.0, 0.0), night, "no moon: the sun below")
+	var moon := PainterScene.key_rotation(night, -7.5, 9.0, 35.0)
+	assert_almost_eq(moon.x, deg_to_rad(-35.0), 1e-5, "the moon stands at moon-el")
+	assert_almost_eq(moon.y, deg_to_rad(90.0), 1e-5, "on the far side of the sky")
+
+
+## Scrubbing the time of day across sunset and sunrise in small steps, under every mood: nothing
+## the board shows steps. The lit amount, the key's energy and its shadows fade; the key's
+## direction moves only where the lit amount and the shadows are 0 on both sides of the step
+## (round 1 jumped the key 136 degrees at the horizon; round 2 turned it over the zenith, which
+## read as noon at twilight).
+func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
+	const STEP_H := 0.05
+	const MAX_TURN_DEG := 6.0
+	const MAX_ENERGY := 0.08
+	const MAX_LIT := 0.16
+	const MAX_SHADOW := 0.45
+	for preset: String in ["outdoor_day", "outdoor_sunset", "outdoor_overcast", "arctic", "desert"]:
+		var manager := _manager(preset)
+		RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+		manager.apply_render_style()
+		var sun := manager.get_sun_light()
+		for span: Vector2 in [Vector2(17.0, 21.5), Vector2(2.5, 8.0)]:
+			var worst := Vector4.ZERO
+			var last := {}
+			var low := INF
+			for i in int(roundf((span.y - span.x) / STEP_H)) + 1:
+				var settings := DefaultSun.settings_for_time(span.x + i * STEP_H)
+				manager.apply_sun_settings(settings)
+				var now := {
+					"dir": Basis.from_euler(sun.rotation).z,
+					"energy": sun.light_energy,
+					"shadow": sun.shadow_opacity,
+					"lit": PainterScene.key_lit(settings.elevation_degrees),
+				}
+				if settings.elevation_degrees > 0.0:
+					low = minf(low, rad_to_deg(asin((now["dir"] as Vector3).y)))
+				if not last.is_empty():
+					var hidden: bool = (
+						maxf(now["lit"], last["lit"]) == 0.0 and maxf(now["shadow"], last["shadow"]) == 0.0
+					)
+					var turn := rad_to_deg((now["dir"] as Vector3).angle_to(last["dir"]))
+					worst.x = maxf(worst.x, 0.0 if hidden else turn)
+					worst.y = maxf(worst.y, absf(now["energy"] - last["energy"]))
+					worst.z = maxf(worst.z, absf(now["lit"] - last["lit"]))
+					worst.w = maxf(worst.w, absf(now["shadow"] - last["shadow"]))
+				last = now
+			var what := (
+				"%s %s: worst step %.2f deg seen, %.3f energy, %.3f lit, %.3f shadow"
+				% [preset, span, worst.x, worst.y, worst.z, worst.w]
+			)
+			gut.p(what)
+			assert_lt(worst.x, MAX_TURN_DEG, what)
+			assert_lt(worst.y, MAX_ENERGY, what)
+			assert_lt(worst.z, MAX_LIT, what)
+			assert_lt(worst.w, MAX_SHADOW, what)
+			assert_gt(low, 8.9, "%s: the key never stands under key-min while the sun is up" % what)
+		RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+		manager.apply_render_style()
+
+
+## Card look-dusk-night round 4: what the painted ground shows across sunset and sunrise, in
+## DefaultSun steps under every mood: its lit planes (the shade mixed toward the lit tone by the
+## lit amount) and its shade move by no more than MAX_TONE (OKLab) a step, and after the dusk key
+## (19:30) the meadow never shows a green (round 3: between a gold dusk key and a blue key the hue
+## took the short way round the wheel, so 19:30 read as a green afternoon with teal shadows).
+## MAX_TONE allows the half-hour cross-fade into the blue hour (the whole lit-to-shade contrast,
+## up to about 0.45, over ten steps of a smoothstep: 0.085 to 0.12 measured) and fails a step of a
+## third of that contrast or more.
+func test_scrubbing_the_time_moves_the_ground_one_way_with_no_step() -> void:
+	const STEP_H := 0.05
+	const MAX_TONE := 0.14
+	const GREEN := Vector2(120.0, 190.0)
+	var core := PainterSheet.load_sheet("core")
+	for mood: String in PainterSheet.MOODS:
+		for span: Vector2 in [Vector2(17.0, 21.5), Vector2(2.5, 8.0)]:
+			var worst := Vector2.ZERO
+			var green := ""
+			var last := {}
+			for i in int(roundf((span.y - span.x) / STEP_H)) + 1:
+				var el := DefaultSun.settings_for_time(span.x + i * STEP_H).elevation_degrees
+				var now := {}
+				for role: String in ["ground", "grass"]:
+					var ramp := PainterTones.ramp(core, mood, role, el, role + "-")
+					var lit := PainterSheet.oklab_of(PainterSheet.lch_of_color(ramp[2]))
+					var shd := PainterSheet.oklab_of(PainterSheet.lch_of_color(ramp[0]))
+					var shown := shd.lerp(lit, PainterScene.key_lit_in(core, mood, el))
+					now[role] = [shown, shd]
+					var hue := fposmod(rad_to_deg(atan2(shown.z, shown.y)), 360.0)
+					var chroma := Vector2(shown.y, shown.z).length()
+					var after_dusk := el < PainterScene.SUN_FADE and el > -6.0
+					if mood != "grimdark" and after_dusk and chroma > 0.05:
+						if hue > GREEN.x and hue < GREEN.y and green == "":
+							green = "%s at %.2f deg: hue %.0f chroma %.3f" % [role, el, hue, chroma]
+					if not last.is_empty():
+						worst.x = maxf(worst.x, (shown as Vector3).distance_to(last[role][0]))
+						worst.y = maxf(worst.y, (shd as Vector3).distance_to(last[role][1]))
+				last = now
+			var what := "%s %s: worst step %.3f lit, %.3f shade" % [mood, span, worst.x, worst.y]
+			gut.p(what)
+			assert_lt(worst.x, MAX_TONE, what)
+			assert_lt(worst.y, MAX_TONE, what)
+			assert_eq(green, "", "%s %s: no green meadow after the dusk key" % [mood, span])
+
+
+## The blue hour's lit amount (card look-dusk-night round 3): 1 by day and night, 0 across a hold
+## that holds the key's change of side, one way down and one way up, the whole of it inside about
+## an hour of DefaultSun and clear of 18.5 h and 23 h; a sheet that does not aim the key has none.
+func test_the_blue_hour_fades_the_lit_amount_through_zero() -> void:
+	assert_eq(PainterScene.key_lit(30.0), 1.0, "day")
+	assert_eq(PainterScene.key_lit(-8.0), 1.0, "night")
+	assert_eq(PainterScene.key_lit(0.0), 0.0, "the horizon is in the hold")
+	assert_eq(PainterScene.key_lit(PainterScene.KEY_SWITCH + 0.01), 0.0, "held before the switch")
+	assert_eq(PainterScene.key_lit(PainterScene.KEY_SWITCH - 0.01), 0.0, "and after it")
+	var last := 1.0
+	for i in 101:
+		var lit := PainterScene.key_lit(2.0 - i * 0.02)
+		assert_true(lit <= last + 1e-6, "falls only, toward the hold (%.2f)" % (2.0 - i * 0.02))
+		last = lit
+	for i in 101:
+		var lit := PainterScene.key_lit(-0.2 - i * 0.02)
+		assert_true(lit >= last - 1e-6, "rises only, past the hold (%.2f)" % (-0.2 - i * 0.02))
+		last = lit
+	var span := PainterScene.SUN_FADE + PainterScene.BLUE_HOLD + PainterScene.MOON_FADE
+	assert_true(span <= 3.0, "about an hour of DefaultSun (2.5 degrees an hour): %.2f deg" % span)
+	for h: float in [18.5, 23.0, 1.0, 7.0]:
+		var el := DefaultSun.settings_for_time(h).elevation_degrees
+		assert_eq(PainterScene.key_lit(el), 1.0, "%.1f h (%.2f deg) stands outside it" % [h, el])
+	assert_eq(PainterScene.key_lit_in({}, "summer", 0.0), 1.0, "no key-min or moon-el: no blue hour")
+	var core := PainterSheet.load_sheet("core")
+	assert_eq(PainterScene.key_lit_in(core, "summer", 0.0), 0.0, "core aims the key")
+	assert_almost_eq(PainterScene.key_shadow(0.0), 0.0, 1e-6, "no shadows in the hold")
+	assert_almost_eq(PainterScene.key_shadow(PainterScene.KEY_SHADOW), 1.0, 1e-6, "back by then")
+
+
 func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:
 	# PainterWarmup's pipelines belong to a world: the first Painted check after a level's apply asks
 	# for a run over the new one (a headless run never reaches it, so the flag stays set here).

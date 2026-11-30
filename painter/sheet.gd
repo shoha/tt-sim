@@ -29,8 +29,15 @@ extends RefCounted
 const MOODS: Array[String] = ["summer", "dusk", "grimdark", "winter", "autumn"]
 ## Moods allowed a single `high` keyframe until their own look card (the lint's allow-list).
 const HIGH_ONLY: Array[String] = []
-## Keyframe names, lowest sun first.
-const KEYS: Array[String] = ["night", "low", "high"]
+## Keyframe names, lowest sun first. `blue` (the blue hour at the horizon) and `dusk` (the last of
+## the sun, held from the low key) are optional (card look-dusk-night): a mood without them blends
+## low into night.
+const KEYS: Array[String] = ["night", "blue", "dusk", "low", "high"]
+## The keyframes every mood must set.
+const REQUIRED_KEYS: Array[String] = ["night", "low", "high"]
+## An optional keyframe starts from its neighbour's declarations and sets only what differs (the
+## dusk key holds the low key's grade, the blue key is the night's palette before the moon).
+const INHERITS: Dictionary = {"dusk": "low", "blue": "night"}
 ## Colour roles every keyframe sets. The environment uses sun, sky, horizon, ambient and haze;
 ## the rest are the tones later cards paint the ground, plants, trees and roofs with.
 const COLOR_ROLES: Array[String] = [
@@ -155,6 +162,10 @@ const DEFAULT_ROLES: Array[String] = [
 ## in seconds (water-boil), how much of the sun's side glints (water-glints), the wash's deepest
 ## alpha (water-opacity), the shore ribbon's width in metres (water-foam-width) and how far still
 ## water freezes (ice-over, 0 to 1: winter's).
+## The painted key light (PainterScene.key_rotation; 0 leaves the level's sun as it is): the
+## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
+## elevation in degrees, the key turned to the far side of the sky while the sun is under the
+## horizon (moon-el).
 const DEFAULT_NUMBERS: Array[String] = [
 	"shade-hue",
 	"shade-pull",
@@ -297,6 +308,8 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"water-opacity",
 	"water-foam-width",
 	"ice-over",
+	"key-min",
+	"moon-el",
 ]
 ## Below this OKLCH chroma a colour's hue is meaningless: a blend takes the other end's hue.
 const GREY_CHROMA := 0.02
@@ -360,7 +373,7 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 			continue
 		var mood: Dictionary = moods[mood_name]
 		var keys: Dictionary = mood["keys"]
-		var needed: Array = ["high"] if HIGH_ONLY.has(mood_name) else KEYS
+		var needed: Array = ["high"] if HIGH_ONLY.has(mood_name) else REQUIRED_KEYS
 		for key_name: String in needed:
 			if not keys.has(key_name):
 				errors.append("%s: missing keyframe %s" % [mood_name, key_name])
@@ -378,7 +391,7 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 				continue
 			var vars: Dictionary = (parsed.get("tokens", {}) as Dictionary).duplicate()
 			vars.merge(mood["tokens"], true)
-			_lint_key(keys[key_name]["props"], vars, "%s.%s" % [mood_name, key_name], errors)
+			_lint_key(_key_props(keys, key_name), vars, "%s.%s" % [mood_name, key_name], errors)
 		_lint_defaults(mood["tokens"], mood_name, errors)
 	_lint_defaults(parsed.get("tokens", {}), ":world", errors)
 	return errors
@@ -398,12 +411,13 @@ static func compile(parsed: Dictionary) -> Dictionary:
 			if not (mood["keys"] as Dictionary).has(key_name):
 				continue
 			var key: Dictionary = mood["keys"][key_name]
+			var props := _key_props(mood["keys"], key_name)
 			var lch := {}
 			var numbers := {}
 			for role: String in COLOR_ROLES + DEFAULT_ROLES:
-				lch[role] = parse_color(_resolve(_prop(key["props"], vars, role), vars))
+				lch[role] = parse_color(_resolve(_prop(props, vars, role), vars))
 			for prop: String in NUMBER_PROPS + DEFAULT_NUMBERS:
-				numbers[prop] = _resolve(_prop(key["props"], vars, prop), vars).to_float()
+				numbers[prop] = _resolve(_prop(props, vars, prop), vars).to_float()
 			frames.append({"name": key_name, "elevation": key["elevation"], "lch": lch, "numbers": numbers})
 		out[mood_name] = frames
 	return out
@@ -612,6 +626,17 @@ static func _resolve(value: String, vars: Dictionary) -> String:
 
 
 ## A keyframe's `name`: its own declaration, else the `:world` default of that name ("" if none).
+## A keyframe's declarations, over its INHERITS neighbour's when it has one in `keys`.
+static func _key_props(keys: Dictionary, key_name: String) -> Dictionary:
+	var own: Dictionary = keys[key_name]["props"]
+	var parent := str(INHERITS.get(key_name, ""))
+	if parent == "" or not keys.has(parent):
+		return own
+	var props: Dictionary = (keys[parent]["props"] as Dictionary).duplicate()
+	props.merge(own, true)
+	return props
+
+
 static func _prop(props: Dictionary, vars: Dictionary, name: String) -> String:
 	return str(props.get(name, vars.get(name, "")))
 

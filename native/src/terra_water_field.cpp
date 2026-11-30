@@ -1,0 +1,181 @@
+// The water field's inputs from the derive (card terraform-p3-water; from spike terraform-s2-cpu
+// round 5, TerraDerive::painted_water_fill at 74cc9c1c; docs/systems/terraform.md "Water from the
+// derive"). TerraWaterField (utils/terraform/terra_water_field.gd) fills a WaterField from the
+// derive instead of from the bridged document's bodies, and WaterField's own passes finish it (the
+// buried rings, depth, slopes and white, the exact waterline), so the field draws as today's does.
+//
+// The model, per document sample of the rect:
+//   the surface is WL where WL stands over the ground H2 (a pond, a reach), DRY elsewhere;
+//   a river holds a sample of its course raster (TerraWaterField: its downstream line, the arc
+//   table of its surface, WaterFieldStroke.table's white, core and foot) in its channel where its
+//   own surface at the sample's arc stands over the ground, and on its bank where that surface is
+//   within `own` of WL's, or stands over dry ground by at most `hold`; there the surface is the
+//   river's own (its carve's level line: a chute's ramp and a fall's soft lip, which WL's one level
+//   per reach does not hold), and the river's flow coordinate, lateral, foot, white and flow map
+//   are written. Where two rivers hold a sample the higher surface wins.
+// The surface of a sample reads only its own ground, level and the rivers' rasters, so a rect
+// refill equals a whole one over the rect. Reads nothing of the derive, so it runs on any thread.
+#include "terra_derive.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <vector>
+
+#include <godot_cpp/core/math.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/vector2.hpp>
+
+namespace godot {
+
+using namespace terra;
+
+namespace {
+
+inline int clamp_int(int v, int lo, int hi) {
+	return v < lo ? lo : (v > hi ? hi : v);
+}
+
+inline uint8_t unorm8(double v) {
+	return uint8_t(std::clamp(v * 255.0, 0.0, 255.0));
+}
+
+} // namespace
+
+PackedFloat32Array TerraDerive::doc_water() const {
+	const int dw = (g.w - 1) / 2 + 1, dh = (g.h - 1) / 2 + 1;
+	PackedFloat32Array out;
+	if (WL.empty()) {
+		return out;
+	}
+	out.resize(int64_t(dw) * dh);
+	float *o = out.ptrw();
+	for (int b = 0; b < dh; b++) {
+		const float *row = WL.data() + int64_t(2 * b) * g.w;
+		for (int a = 0; a < dw; a++) {
+			o[int64_t(b) * dw + a] = row[2 * a];
+		}
+	}
+	return out;
+}
+
+Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, const Dictionary &c) const {
+	Dictionary out;
+	const Vector2i size = c["size"];
+	const int nx = size.x, nz = size.y;
+	const int64_t count = int64_t(nx) * nz;
+	const PackedFloat32Array h_a = c["h"], wl_a = c["wl"];
+	PackedFloat32Array base = c["base"], flow_u = c["flow_u"], lateral = c["lateral"], foot_raw = c["foot_raw"],
+					   energy = c["energy"];
+	PackedInt32Array owner = c["owner"];
+	PackedByteArray flow = c["flow"];
+	if (h_a.size() != count || wl_a.size() != count || base.size() != count || flow_u.size() != count ||
+			lateral.size() != count || foot_raw.size() != count || energy.size() != count || owner.size() != count ||
+			flow.size() != count * 2) {
+		out["error"] = "the arrays are not the field's grid";
+		return out;
+	}
+	const Rect2i rect = p_rect.intersection(Rect2i(0, 0, nx, nz));
+	const float dry = float(double(c["dry"]));
+	const float no_flow_u = float(double(c["no_flow_u"]));
+	const float no_foot = float(double(c["no_foot"]));
+	const float *h = h_a.ptr();
+	const float *wl = wl_a.ptr();
+	float *pb = base.ptrw(), *pf = flow_u.ptrw(), *pl = lateral.ptrw(), *pr = foot_raw.ptrw(), *pe = energy.ptrw();
+	int32_t *po = owner.ptrw();
+	uint8_t *pm = flow.ptrw();
+	const uint8_t half8 = unorm8(double(0.5f));
+	// Every sample of the rect back to WL's surface (or dry), unowned.
+	for (int z = rect.position.y; z < rect.position.y + rect.size.y; z++) {
+		for (int x = rect.position.x; x < rect.position.x + rect.size.x; x++) {
+			const int64_t i = int64_t(z) * nx + x;
+			const bool wet = wl[i] > h[i];
+			pb[i] = wet ? wl[i] : dry;
+			po[i] = wet ? 1 : 0;
+			pf[i] = no_flow_u;
+			pl[i] = 0.0f;
+			pr[i] = no_foot;
+			pe[i] = 0.0f;
+			pm[i * 2] = half8;
+			pm[i * 2 + 1] = half8;
+		}
+	}
+	// The surface of the river holding each sample so far (the highest wins).
+	std::vector<float> held(size_t(std::max(rect.size.x, 0)) * std::max(rect.size.y, 0), -INFINITY);
+	const Vector2 origin = c["origin"];
+	const Vector2 step = c["step"];
+	const double ts = c["ts"], own = c["own"], fade = c["fade"], drop_k = c["drop_k"], speed = c["speed"];
+	const double bank = c["bank"], hold = c["hold"];
+	for (int64_t r = 0; r < rivers.size(); r++) {
+		const Dictionary rv = rivers[r];
+		const Rect2i cells = rv["cells"];
+		if (!cells.has_area() || !rect.encloses(cells)) {
+			continue;
+		}
+		const double hw = rv["hw"];
+		const double reach = hw + bank;
+		const int id = int(rv["id"]);
+		const PackedVector2Array pts = rv["points"];
+		const PackedFloat32Array arc = rv["arc"], lev = rv["level"], en = rv["energy"], core = rv["core"],
+								 foot_t = rv["foot"], dist = rv["distance"], along = rv["along"];
+		const int levels = int(lev.size());
+		const int segs = int(pts.size()) - 2;
+		if (levels < 1 || segs < 0 || dist.size() < int64_t(cells.size.x) * cells.size.y) {
+			continue;
+		}
+		const float *ab = arc.ptr();
+		for (int j = 0; j < cells.size.y; j++) {
+			for (int i = 0; i < cells.size.x; i++) {
+				const int k = j * cells.size.x + i;
+				const double d = dist[k];
+				if (d > reach) {
+					continue;
+				}
+				const int sx = cells.position.x + i, sz = cells.position.y + j;
+				const int64_t at = int64_t(sz) * nx + sx;
+				const double s = along[k];
+				const int ti = clamp_int(int(std::round(s / ts)), 0, levels - 1);
+				const float surf = lev[ti];
+				const bool was_wet = wl[at] > h[at];
+				bool holds;
+				if (d <= hw) {
+					holds = surf > h[at];
+				} else if (was_wet) {
+					holds = std::fabs(double(wl[at]) - double(surf)) <= own;
+				} else {
+					holds = surf > h[at] && double(surf) - double(h[at]) <= hold;
+				}
+				float &best = held[size_t(sz - rect.position.y) * rect.size.x + (sx - rect.position.x)];
+				if (!holds || surf < best) {
+					continue;
+				}
+				best = surf;
+				const double mid = 1.0 - fade * Math::smoothstep(0.2, 1.0, d / std::max(hw, 0.1));
+				const int lb = int(std::lower_bound(ab, ab + arc.size(), float(s)) - ab);
+				const int seg = clamp_int(lb - 1, 0, segs);
+				const Vector2 tangent = (pts[seg + 1] - pts[seg]).normalized();
+				const Vector2 p = origin + Vector2(float(sx), float(sz)) * step;
+				const real_t side = tangent.cross(p - pts[seg]);
+				pb[at] = surf;
+				pf[at] = float(s + drop_k * (double(lev[0]) - double(surf)));
+				pl[at] = float(side < 0.0 ? -d : d);
+				pr[at] = foot_t[ti];
+				po[at] = id + 2;
+				pe[at] = float(std::max(double(pe[at]), std::max(double(core[ti]), double(en[ti]) * mid)));
+				pm[at * 2] = unorm8(0.5 + 0.5 * double(tangent.x) * speed);
+				pm[at * 2 + 1] = unorm8(0.5 - 0.5 * double(tangent.y) * speed);
+			}
+		}
+	}
+	out["base"] = base;
+	out["flow_u"] = flow_u;
+	out["lateral"] = lateral;
+	out["foot_raw"] = foot_raw;
+	out["energy"] = energy;
+	out["owner"] = owner;
+	out["flow"] = flow;
+	out["rect"] = rect;
+	return out;
+}
+
+} // namespace godot
