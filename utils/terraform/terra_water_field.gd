@@ -1,0 +1,329 @@
+class_name TerraWaterField
+extends RefCounted
+## The water field from the derive (card terraform-p3-water; the production form of spike
+## terraform-s2-cpu's TerraPaintedWater, 74cc9c1c; docs/systems/terraform.md "Water from the
+## derive"): a WaterField whose INPUTS come from the derive's water level WL, ground H2, water
+## records and fall records instead of from the bridged document's bodies, finished by WaterField's
+## own passes (the buried rings, depth, slopes and white, the exact waterline), so it draws through
+## PainterWaterField and painter_water.gdshader as today's field does.
+##
+## The model. Per document sample (the derive's even samples): the surface is WL where WL stands
+## over the ground (one level per reach, a pond's level), DRY elsewhere. Each river of
+## water_records() (its downstream line, its carve's level line "chute", its half width and depth)
+## gets an arc table the way WaterFieldStroke.table makes one: the surface along the arc is the
+## level line (a chute eases down its ramp, which WL's one level per reach leaves dry), and below a
+## fall record's lip it follows WaterCarve.fall_shape, today's soft lip (the water curves over and
+## down, never a step); the riffle white, the brink and face core, the foot foam and the foot
+## coordinate are WaterFieldStroke.table's formulas over the record's drop. The native fill
+## (TerraDerive.water_fill) writes the river's surface, owner, flow coordinate, lateral, foot and
+## white on the samples its course raster holds (native water_raster, as RiverProfile.field's).
+## The field's spill and calm stay 0 (the derive's carve holds every level), its events empty.
+##
+## Threads. snapshot() copies what the fill reads (H2 and WL at the document's samples, the
+## records) on the main thread; update_from() then reads only the snapshot and this object's
+## field, so it runs on a worker while the derive goes on.
+
+## Points of a river's line within this of a fall record's midpoint name its step.
+const FALL_MATCH_M := 1.0
+## A bank sample is the river's where its WL stands within this of the river's own surface.
+const OWN_LEVEL_M := 0.35
+## The flow map's speed scale (the spike's).
+const FLOW_SPEED := 0.8
+
+## The field: WaterField's arrays, filled from the derive.
+var field := WaterField.new()
+## The flow map, RG8 over the field's grid: the owning segment's direction (128, 128 still).
+var flow := PackedByteArray()
+## Milliseconds by part of the last update: {"tables", "fill", "derive", "shore", "total"}.
+var timings := {}
+## The rivers of the last update: {"id", "points", "arc", "hw", "depth", "widths", "total",
+## "table", "steps"} each.
+var rivers: Array[Dictionary] = []
+
+
+## The field of `derive`'s water over `doc`'s grid (a full build on this thread).
+static func build(derive: Object, doc: MapDocument) -> TerraWaterField:
+	var t := TerraWaterField.new()
+	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
+	t.update_from(snapshot(derive), doc, grid)
+	return t
+
+
+## What update_from() reads of `derive` (main thread, the derive idle): {"h", "wl" (the document
+## grid's ground and water level), "records" (water_records()), "falls" (falls()), "derive"}.
+static func snapshot(derive: Object) -> Dictionary:
+	return {
+		"h": derive.call("doc_heights"),
+		"wl": derive.call("doc_water"),
+		"records": derive.call("water_records"),
+		"falls": derive.call("falls"),
+		"derive": derive,
+	}
+
+
+## Redoes the field inside `dirty` (document samples) and what the rings and the shore reach from
+## it, from `snap` (snapshot()) over `doc`'s grid; returns the sample rect whose outputs may have
+## changed. Reads only `snap`, `doc`'s grid shape and this field, so it runs on any thread.
+func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
+	var t0 := Time.get_ticks_usec()
+	var f := field
+	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
+	var h: PackedFloat32Array = snap.get("h", PackedFloat32Array())
+	var wl: PackedFloat32Array = snap.get("wl", PackedFloat32Array())
+	if h.size() != grid.size.x * grid.size.y or wl.size() != h.size():
+		return Rect2i()
+	var rect := dirty.intersection(grid)
+	if f._fit(doc) or flow.size() != h.size() * 2:
+		rect = grid
+		flow.resize(h.size() * 2)
+		flow.fill(128)
+	if not rect.has_area():
+		return Rect2i()
+	f.ground = h
+	rivers = _rivers_of(snap.get("records", {}), snap.get("falls", PackedFloat32Array()))
+	var t1 := Time.get_ticks_usec()
+	var list := []
+	f._foot_rects = []
+	for river in rivers:
+		var ras := _raster(river, rect)
+		if ras.is_empty():
+			continue
+		var table: Dictionary = river["table"]
+		if table["has_fall"]:
+			f._foot_rects.append(ras["cells"])
+		for key: String in ["points", "arc", "hw", "id"]:
+			ras[key] = river[key]
+		for key: String in ["level", "energy", "core", "foot"]:
+			ras[key] = table[key]
+		list.append(ras)
+	var out: Dictionary = (snap["derive"] as Object).call("water_fill", rect, list, _fill_args(h, wl))
+	if out.has("error"):
+		push_warning("TerraWaterField: " + String(out["error"]))
+		return Rect2i()
+	f._base = out["base"]
+	f._raw = f._base.duplicate()
+	f.flow_u = out["flow_u"]
+	f.lateral = out["lateral"]
+	f._foot_raw = out["foot_raw"]
+	f._stroke_energy = out["energy"]
+	f.owner = out["owner"]
+	flow = out["flow"]
+	f.foot = WaterFieldNative.foot_seams(f, rect.grow(1).intersection(grid))
+	var t2 := Time.get_ticks_usec()
+	var inner := rect.grow(WaterField.RING_MARGIN).intersection(grid)
+	f._derive(inner)
+	var t3 := Time.get_ticks_usec()
+	var outer := inner.grow(WaterField.SHORE_MARGIN).intersection(grid)
+	f._shore(outer)
+	var t4 := Time.get_ticks_usec()
+	timings = {
+		"tables": (t1 - t0) / 1000.0,
+		"fill": (t2 - t1) / 1000.0,
+		"derive": (t3 - t2) / 1000.0,
+		"shore": (t4 - t3) / 1000.0,
+		"total": (t4 - t0) / 1000.0,
+	}
+	return outer
+
+
+## The fill's constants and arrays (TerraDerive.water_fill).
+func _fill_args(h: PackedFloat32Array, wl: PackedFloat32Array) -> Dictionary:
+	var f := field
+	return {
+		"size": f.size,
+		"origin": f.origin,
+		"step": f.step,
+		"h": h,
+		"wl": wl,
+		"base": f._base,
+		"flow_u": f.flow_u,
+		"lateral": f.lateral,
+		"foot_raw": f._foot_raw,
+		"energy": f._stroke_energy,
+		"owner": f.owner,
+		"flow": flow,
+		"ts": WaterFieldStroke.TABLE_STEP,
+		"own": OWN_LEVEL_M,
+		"fade": WaterField.LATERAL_FADE,
+		"drop_k": WaterField.FLOW_DROP_K,
+		"speed": FLOW_SPEED,
+		"bank": WaterGeometry.RIVER_BANK_M,
+		"hold": WaterField.BANK_HOLD_M,
+		"dry": WaterGeometry.DRY,
+		"no_flow_u": WaterField.NO_FLOW_U,
+		"no_foot": WaterFieldStroke.NO_FOOT,
+	}
+
+
+## The rivers of `records` (water_records()) with their fall steps from `falls` (falls()) and
+## arc tables.
+static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for r: Dictionary in records.get("rivers", []):
+		var raw: PackedFloat32Array = r.get("pts", PackedFloat32Array())
+		var line: PackedFloat32Array = r.get("chute", PackedFloat32Array())
+		if raw.size() < 4 or line.size() * 2 != raw.size():
+			continue
+		var pts := PackedVector2Array()
+		var arc := PackedFloat32Array()
+		for k in raw.size() / 2:
+			pts.append(Vector2(raw[k * 2], raw[k * 2 + 1]))
+			arc.append(0.0 if k == 0 else arc[k - 1] + pts[k].distance_to(pts[k - 1]))
+		var hw := float(r.get("hw", 1.0))
+		var widths := PackedFloat32Array()
+		widths.resize(pts.size())
+		widths.fill(hw)
+		var river := {
+			"id": int(r["id"]),
+			"points": pts,
+			"arc": arc,
+			"hw": hw,
+			"depth": float(r.get("depth", 0.5)),
+			"widths": widths,
+			"total": arc[-1],
+		}
+		river["steps"] = _steps(river, falls)
+		river["table"] = table(river, line, river["steps"])
+		out.append(river)
+	return out
+
+
+## The fall steps of `river`: Vector4(lip arc, foot arc, top, bottom) per fall record on its line
+## (the record's step lies between line points k - 1 and k; the lip is that segment's middle, where
+## WL steps and the bridge splits the reaches, the foot the lip plus WaterCarve.fall_foot of the
+## drop).
+static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector4]:
+	var pts: PackedVector2Array = river["points"]
+	var arc: PackedFloat32Array = river["arc"]
+	var depth: float = river["depth"]
+	var out: Array[Vector4] = []
+	for j in range(0, falls.size() - 6, 7):
+		var at := Vector2(falls[j], falls[j + 1])
+		var best := INF
+		var k_best := -1
+		for k in range(1, pts.size()):
+			var d := ((pts[k] + pts[k - 1]) * 0.5).distance_to(at)
+			if d < best:
+				best = d
+				k_best = k
+		if k_best > 0 and best < FALL_MATCH_M:
+			var top := falls[j + 4]
+			var bottom := falls[j + 5]
+			var lip := (arc[k_best - 1] + arc[k_best]) * 0.5
+			out.append(Vector4(lip, lip + WaterCarve.fall_foot(top - bottom, depth), top, bottom))
+	return out
+
+
+## WaterFieldStroke.table's arrays for a derived river: {"level", "energy", "core", "foot",
+## "has_fall"} every TABLE_STEP of arc. The level is the carve's level line `line` (per point),
+## and from each fall's lip WaterCarve.fall_shape's bank (today's soft lip) down to the lower level.
+static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vector4]) -> Dictionary:
+	var ts := WaterFieldStroke.TABLE_STEP
+	var count := int(ceil(float(river["total"]) / ts)) + 1
+	var lev := PackedFloat32Array()
+	var en := PackedFloat32Array()
+	var core := PackedFloat32Array()
+	var foot := PackedFloat32Array()
+	lev.resize(count)
+	en.resize(count)
+	core.resize(count)
+	foot.resize(count)
+	foot.fill(WaterFieldStroke.NO_FOOT)
+	var arc: PackedFloat32Array = river["arc"]
+	var depth: float = river["depth"]
+	var k := 1
+	for t in count:
+		var s := t * ts
+		while k < arc.size() - 1 and arc[k] < s:
+			k += 1
+		var span := maxf(arc[k] - arc[k - 1], 1e-6)
+		lev[t] = lerpf(line[k - 1], line[k], clampf((s - arc[k - 1]) / span, 0.0, 1.0))
+	var v0 := WaterFallMesh.V0_BASE + WaterFallMesh.V0_PER_SPEED * 1.0
+	for st in steps:
+		var lip := st.x
+		var drop := st.z - st.w
+		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
+		# start down before it), from it the bank of the carve's fall shape down to the lower level.
+		var back := mini(int(floor(lip / ts)), count - 1)
+		while back >= 0 and lev[back] < st.z:
+			lev[back] = st.z
+			back -= 1
+		for t in range(maxi(int(floor(lip / ts)), 0), count):
+			var x := t * ts - lip
+			if x < 0.0:
+				continue
+			if x > st.y - lip:
+				break
+			lev[t] = WaterCarve.fall_shape(x, st.z, st.w, depth).x
+		var land := maxf(v0 * sqrt(2.0 * drop / WaterFieldStroke.G), st.y - st.x)
+		var decay := WaterFieldStroke.FOOT_DECAY_M + WaterFieldStroke.FOOT_DECAY_PER_DROP * drop
+		var strength := clampf(drop, 0.6, 1.0)
+		var face_m := maxf(st.y - lip, 0.5)
+		var kk := clampf(drop / WaterFieldStroke.FOOT_DROP_REF, WaterFieldStroke.FOOT_SCALE_MIN, 1.0)
+		for t in count:
+			var x := t * ts - lip
+			if x <= 0.0:
+				var brink := smoothstep(-WaterFieldStroke.BRINK_M, 0.0, x)
+				core[t] = maxf(core[t], brink * WaterFieldStroke.BRINK_PEAK * strength)
+			elif x <= land:
+				var build := smoothstep(0.0, WaterFieldStroke.FACE_RAMP * face_m, x)
+				core[t] = maxf(core[t], strength * lerpf(WaterFieldStroke.FACE_TOP, 1.0, build))
+			else:
+				en[t] = maxf(en[t], exp(-(x - land) / decay) * strength)
+			var real := t * ts - st.y
+			var d := real / kk
+			var none := foot[t] > WaterFieldStroke.NO_FOOT * 0.5
+			if absf(real) < WaterFieldStroke.FOOT_RANGE_M and (none or absf(d) < absf(foot[t])):
+				foot[t] = d
+	var carry := int(WaterFieldStroke.RIFFLE_CARRY_M / ts)
+	var rs := WaterFieldStroke.RIFFLE_SLOPE
+	for from in range(1, count - 1):
+		var e := smoothstep(rs.x, rs.y, absf(lev[from + 1] - lev[from - 1]) / (2.0 * ts))
+		e *= WaterFieldStroke.RIFFLE_WHITE
+		if e <= 0.0 or _on_face(from * ts, steps):
+			continue
+		for c in mini(carry, count - 1 - from) + 1:
+			en[from + c] = maxf(en[from + c], e * (1.0 - float(c) / float(carry + 1)))
+	return {"level": lev, "energy": en, "core": core, "foot": foot, "has_fall": not steps.is_empty()}
+
+
+## Whether arc `s` lies on a fall's face (its own white is the core's, not a riffle's).
+static func _on_face(s: float, steps: Array[Vector4]) -> bool:
+	for st in steps:
+		if s >= st.x and s <= st.y:
+			return true
+	return false
+
+
+## The river's course raster over its cells inside `clip` (native water_raster, as
+## RiverProfile.field's): {"cells", "distance", "along"}, or {} when it misses `clip`.
+func _raster(river: Dictionary, clip: Rect2i) -> Dictionary:
+	var f := field
+	var reach: float = float(river["hw"]) + WaterGeometry.RIVER_BANK_M
+	var pts: PackedVector2Array = river["points"]
+	var lo := pts[0]
+	var hi := pts[0]
+	for p in pts:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	var a := ((lo - Vector2(reach, reach) - f.origin) / f.step).floor()
+	var b := ((hi + Vector2(reach, reach) - f.origin) / f.step).ceil()
+	var cells := Rect2i(Vector2i(a), Vector2i(b - a) + Vector2i.ONE).intersection(clip)
+	if not cells.has_area():
+		return {}
+	var raster: Dictionary = ScatterNative.wfield_instance().call(
+		"water_raster",
+		{
+			"points": pts,
+			"widths": river["widths"],
+			"arc": river["arc"],
+			"rect": cells,
+			"origin": f.origin,
+			"step": f.step,
+			"grid": f.size,
+			"reach": reach,
+			"total": river["total"],
+			"run_off": Vector2i.ZERO,
+		}
+	)
+	return {"cells": cells, "distance": raster["distance"], "along": raster["along"]}

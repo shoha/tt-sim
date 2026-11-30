@@ -108,7 +108,7 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 14 held reads": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 15 water": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
 	/// Allocates a w x h sample grid over a map of `extent` metres, centred on the origin (sample
@@ -170,8 +170,8 @@ public:
 	/// Per wall {"id", "height", "thick", "pts": [x, z, pad, solid] * n}.
 	Array walls_out() const;
 	/// The water bodies as solved: {"rivers": [{"id", "level" (per point of "pts", downstream),
-	/// "pts", "hw", "falls" (count), "recv_river", "recv_pond" (ids, -1 none)}], "ponds": [{"id",
-	/// "level"}]}.
+	/// "pts", "hw", "depth", "chute" (the carve's level line per point), "falls" (count),
+	/// "recv_river", "recv_pond" (ids, -1 none)}], "ponds": [{"id", "level"}]}.
 	Dictionary water_records() const;
 	/// FNV-1a digests of every derived array and record list, for update-equals-build and the
 	/// golden fixture and the derived record's load check (TerraCache). The arrays hash in parallel
@@ -221,6 +221,17 @@ public:
 	/// reference, so the caller's array (and every holder of it) sees the write, as with its own
 	/// indexed writes; nothing is written where the bits are equal.
 	Rect2i write_doc(const String &name, const Rect2i &rect, const Variant &target) const;
+	/// The water level WL at the document's samples (as doc_heights() for H2), the whole array.
+	PackedFloat32Array doc_water() const;
+	/// The water field's inputs from the derive (terra_water_field.cpp; card terraform-p3-water):
+	/// over document rect `rect` (clipped), each sample's surface (WL where it stands over the ground,
+	/// a river's own line where the river holds the sample, WaterGeometry.DRY elsewhere), owner, flow
+	/// coordinate, lateral, foot and stroke white, and the flow map, from TerraWaterField's rivers
+	/// (their arc tables and course rasters) and `c` (constants; "h" and "wl", the document-grid
+	/// ground and level snapshots it reads; the field's whole arrays it updates: "base", "flow_u",
+	/// "lateral", "foot_raw", "energy", "owner", "flow"). Returns those arrays, updated (copies).
+	/// Reads nothing of the derive itself, so it runs on any thread.
+	Dictionary water_fill(const Rect2i &rect, const Array &rivers, const Dictionary &c) const;
 	/// A held frame's derive (TerraSession.apply_held): while `on`, derive() defers the rule fields
 	/// to the next derive without it (no held reader needs them; the displaced grid's field layers
 	/// follow at the release). True while a deferred region waits.

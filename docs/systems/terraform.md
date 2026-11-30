@@ -458,6 +458,25 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   0.01 ms and row writes 0.01 to 0.09 ms median (0.6 ms p95 over the river). Today's chunk work
   after it is the consumers' cost, not the core's.
 
+### Water from the derive
+
+Card terraform-p3-water (in progress; nothing draws from it yet). `TerraWaterField`
+(`utils/terraform/terra_water_field.gd`) fills a `WaterField` from the derive instead of from the
+bridged bodies: `snapshot(derive)` copies H2 and WL at the document's samples (`doc_heights`,
+`doc_water`) and the water and fall records on the main thread; `update_from(snap, doc, rect)` runs
+anywhere. The surface is WL where it stands over the ground; each river's arc table follows its
+carve's level line (`water_records()` "chute": a chute's ramp, which WL's one level per reach leaves
+dry) and, from a fall record's lip (the step segment's middle), `WaterCarve.fall_shape`'s bank, the
+soft lip. `TerraDerive.water_fill` (`native/src/terra_water_field.cpp`) writes surface, owner, flow
+coordinate, lateral, foot and white over the rect from the snapshots; WaterField's own native passes
+finish it. On the corpus it matches WaterField on the bridged document (mean 0.012 m, p95 0.10 m over
+shared wet samples) except where the bridged field lays a 3 cm film: its river profile finds the
+derive's deeper carve undermined (645 samples), and WL holds water there.
+
+A pond's level (GAP-P2, same card) is its rim's lowest point as the rivers that do not flow into it
+carve it (`pond_carved_level`: their bank cut, or their own water level in the channel), found every
+derive; the rivers into a pond whose carved level moved are solved again.
+
 ## The editor
 
 Card terraform-p2-editor (phase 2 card 3, 2026-11-22; plan `phase2_plan.md` section 4).
@@ -609,8 +628,11 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 14 held reads` (card terraform-p3-held:
-`write_doc` and `set_held`; no digest moved). Before it, `terra 13 painted stages` (card
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 15 water` (card terraform-p3-water: a
+pond's level is held by its rim as the rivers beside it carve it, GAP-P2, which moves the water digests of a map
+with a pond on a river's bank; `doc_water` and `water_fill`, the water field's inputs from the derive, "Water
+from the derive"). Before it, `terra 14 held reads` (card terraform-p3-held: `write_doc` and `set_held`; no
+digest moved). Before that, `terra 13 painted stages` (card
 terraform-p3-painted-native: the Painted stages, "The stage chain"; they add digests and move none). Before that,
 `terra 12 chute banks` (card chute-bank): a chute's
 banks hold its water. The ramp stands up to its drop over the lower reach's level, and the carve's smooth minimum,
