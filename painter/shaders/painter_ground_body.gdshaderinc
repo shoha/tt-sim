@@ -62,6 +62,10 @@ uniform float mark_thin = 0.25;
 uniform vec2 mark_px = vec2(0.06, 0.16);
 // The cast shadow step's wiggle (attenuation units) by the brush streak.
 uniform float cut_amp = 0.0;
+// How much of the key's light the ground shows (PainterScene.key_lit(), card look-dusk-night): 1 by
+// day and night, 0 through the blue hour, where every plane takes the shade tone and no cast
+// shadow or terminator says where the key stands while it changes sides.
+uniform float key_lit = 1.0;
 // The path surfaces (PainterGroundPaths): per slot two variants of the lit and the shade colour
 // (LINEAR) and a pattern (PainterGroundRoles.PATH_KINDS: 0 dirt, 1 cobble, 2 plates, 3 tiles,
 // 4 gravel, 5 planks); the slot map (R8, the slot index, 255 none) or, with no map, the one slot
@@ -1150,7 +1154,7 @@ void light() {
 		float turned = shade_present && !world_frame
 			? step(rel + (f_edge - 0.5) * 0.15, turn)
 			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge - 0.5) * 0.15);
-		float shade = max(cast, turned);
+		float shade = mix(1.0, max(cast, turned), key_lit);
 		vec3 col = mix(f_lit, f_shd, shade);
 		// Contact occlusion (card painter-tree-ground): what stands on the ground shuts out the sky,
 		// not the sun, so the pool is a step below the shade colour (a little cooler) and only where

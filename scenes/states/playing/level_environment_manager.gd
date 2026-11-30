@@ -868,6 +868,8 @@ func _after_style_change() -> void:
 	_push_water_ambient_reflection_uniform()
 	if is_instance_valid(_sun_light) and _sun_light.visible:
 		FoliageLight.publish_sun(_sun_light)
+		if _painter != null and float(_painter.get("key_weight")) >= 0.0:
+			FoliageLight.publish_weight(float(_painter.get("key_weight")))
 
 
 func _release_painter() -> void:

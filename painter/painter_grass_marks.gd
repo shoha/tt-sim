@@ -55,6 +55,7 @@ const TONED: Array[StringName] = [
 	&"c_frost_shd",
 	&"selector_height",
 	&"selector_extent",
+	&"key_lit",
 ]
 ## The A/B switch (render jobs, tests): false keeps the shipped cards under Painted too.
 static var enabled := true
