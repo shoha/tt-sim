@@ -8666,3 +8666,41 @@ snap drain is 4.8-6.3 ms of the release frame in both arms (`last_release_queued
 which is what holds the sync arm over round 1; the pipe arm's release frame spends less in `_process`
 (TIME_PROCESS 9.7-11.4 against sync 11.5-13.5) but 9.5-12.3 ms outside it (sync 2.1-6.2), not yet pinned.
 
+### The stone wall across the river (card perf-wall-river, 2026-11-30)
+
+The held-path bench's wall step (320 ft meadow hilltop, seed 1234, a raise, a smooth, a path and a river
+at x = -7 m first; a 10 m stone wall from (-12, 0) to (-2, 0) through `walls.gd place`), windowed, vsync
+off, lane held. Every frame recorded post_draw to pre_draw with marker nodes first and last in process and
+physics order; the place itself split by part (the same calls as `WallEditor.place`, each timed; arms "1"
+timed, "2" the real call). Jobs, helper and rows: `docs/plans/handoffs/perf-wall-river_jobs/` (gitignored,
+run from `tools/render_jobs/local/perf-wall-river/`). Not a regression:
+
+- The older "stone wall across it" row (10.7 ms, "Plant landing" above) never held the place frame: its
+  recorder (`rec.gd`) skips the first two frames after `begin`, and the wall was placed in the second.
+- The place frame is the only one over 33 ms, all of it in `_process`. Of off's 44.9 and on's 49.7-50.0
+  ms, 32-33 was `AuthoredWalls.refresh` building the map's wall materials' shaders: the bench placed its
+  wall without opening the Wall tool, whose `WallWarmup` builds them (painter-wall-path above), and the
+  shaders are freed with each map's materials, so every map builds them again. The rest: the wall's own
+  build 3.2-3.6 (`build_one` about 2, the nodes about 1), the editor's `edited` fan-out 4-4.7 off (the
+  tools' refresh 1.1, Paint's 1.1-1.8 of it), the scatter request 0.5-1.7, and on the core's wall sync
+  8.4-11.8 (`checked_digests` 5.3-5.5 of it: `TerraSession.digests()` hashing every derived array to keep
+  the CHECKED six, in `begin_gesture`; the record's `edited` fan-out 2.3-2.9; `digest_for` 0.5 twice);
+  about 7 ms of the frame's other process work is not attributed. The frames after it: at most 13.8-15.8
+  ms (the pads landing on).
+- Fix: the warm-up now starts on the map's first tool refresh (`WallTool.refresh` -> `warm`, under the
+  loading screen of the install), so a first wall laid without the tool, or soon after opening it, finds
+  its materials made. Nothing a wall looks like changes (`test_painter_wall_path`).
+
+| Place frame, ms (worst frame of the step) | Off | On |
+|---|---|---|
+| Before (main 46659a51), no Wall tool (the held-path bench) | 44.9 | 50.0, 49.7 |
+| Before, the old bench's forest wall (16, 10) to (34, 11), no tool | | 49.6, 48.8 |
+| Before, the Wall tool opened first (the user's path) | 16.6 | 20.3 (28.1 timed) |
+| After (branch), no Wall tool | 15.3 | 21.2 (20.6 timed) |
+
+Not fixed here. A session's first stone wall still has a 0.96-1.42 s place frame in every run (the first
+arm, with or without the tool): the masonry decode is only 55 ms (headless probe), so it is a first use
+elsewhere in `WallGeometry.build_one` (the procgen recipe and registry load first, by the headless probe;
+not pinned in the game). The core's wall sync could drop most of `checked_digests` (5.3 ms) if the derive's
+thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them.
+
