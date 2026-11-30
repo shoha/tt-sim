@@ -236,8 +236,11 @@ func _fit(grid: Vector2i) -> void:
 
 
 ## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
-## where each is fed, in rings of one sample, a ring taking SPREAD_S over the most rings any
-## sample needs (at least MIN_SPEED_MPS). A body fed by nothing fills from its lowest bed sample.
+## where each is fed, by the distance in metres to the nearest sample it is fed at, the farthest
+## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills from its lowest bed sample.
+## The distance is straight-line to that source, carried through the body: a count of grid steps
+## (the rings of a breadth-first walk) draws its front as a diamond, whose straight sides the
+## 45-degree camera shows as a rectangle growing in the pond (card terraform-p3-arrival part 3).
 @warning_ignore("integer_division")
 func _spread_still(
 	f: WaterField, old_depth: PackedFloat32Array, arriving: PackedInt32Array, delay: PackedFloat32Array
@@ -246,13 +249,17 @@ func _spread_still(
 	var nz := f.size.y
 	var depth := f.depth
 	var ground := f.ground
-	# Per sample: the time its ring starts from, and its ring (-1: not reached).
+	# Per sample: the time its source starts from, its source (-1: not reached) and the distance to
+	# it in metres.
 	var base := PackedFloat32Array()
 	base.resize(nx * nz)
 	base.fill(0.0)
-	var ring := PackedInt32Array()
-	ring.resize(nx * nz)
-	ring.fill(-1)
+	var src := PackedInt32Array()
+	src.resize(nx * nz)
+	src.fill(-1)
+	var dist := PackedFloat32Array()
+	dist.resize(nx * nz)
+	dist.fill(INF)
 	var front := PackedInt32Array()
 	for i in arriving:
 		if delay[i] != _PENDING:
@@ -272,50 +279,43 @@ func _spread_still(
 				fed = 0.0
 		if fed < INF:
 			base[i] = fed
-			ring[i] = 0
+			src[i] = i
+			dist[i] = 0.0
 			front.append(i)
-	var reached := _rings(f.size, front, delay, base, ring)
-	var most := 0
-	for i in reached:
-		most = maxi(most, ring[i])
+	var reached := _reach(f, front, delay, base, src, dist)
 	for i in arriving:
-		if delay[i] != _PENDING or ring[i] >= 0:
+		if delay[i] != _PENDING or src[i] >= 0:
 			continue
 		# A body fed by nothing: its lowest bed sample first.
-		var body := _rings(f.size, PackedInt32Array([i]), delay, base, ring)
+		src[i] = i
+		var body := _body(f.size, i, delay, src)
 		var low := i
 		for j in body:
 			if ground[j] < ground[low]:
 				low = j
 		for j in body:
-			ring[j] = -1
+			src[j] = -1
 		base[low] = 0.0
-		ring[low] = 0
-		body = _rings(f.size, PackedInt32Array([low]), delay, base, ring)
-		reached.append_array(body)
-		for j in body:
-			most = maxi(most, ring[j])
-	var step_m := maxf(minf(f.step.x, f.step.y), 0.01)
-	var per := SPREAD_S / maxf(float(most), SPREAD_S * MIN_SPEED_MPS / step_m)
+		src[low] = low
+		dist[low] = 0.0
+		reached.append_array(_reach(f, PackedInt32Array([low]), delay, base, src, dist))
+	var most := 0.0
 	for i in reached:
-		delay[i] = base[i] + ring[i] * per
+		most = maxf(most, dist[i])
+	var per := SPREAD_S / maxf(most, SPREAD_S * MIN_SPEED_MPS)
+	for i in reached:
+		delay[i] = base[i] + dist[i] * per
 
 
-## Breadth-first from `front` (already reached) through the pending samples not yet reached, each
-## taking its neighbour's base and one more ring. Returns every sample reached, `front` first.
+## Every pending sample joined to `start` (its `src` already set) through its sides; each gets a
+## `src` of its own so far (a mark only).
 @warning_ignore("integer_division")
-func _rings(
-	grid: Vector2i,
-	front: PackedInt32Array,
-	delay: PackedFloat32Array,
-	base: PackedFloat32Array,
-	ring: PackedInt32Array
+func _body(
+	grid: Vector2i, start: int, delay: PackedFloat32Array, src: PackedInt32Array
 ) -> PackedInt32Array:
 	var nx := grid.x
 	var nz := grid.y
-	var out := front.duplicate()
-	if not out.is_empty() and ring[out[0]] < 0:
-		ring[out[0]] = 0
+	var out := PackedInt32Array([start])
 	var head := 0
 	while head < out.size():
 		var i := out[head]
@@ -328,11 +328,60 @@ func _rings(
 			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
 				continue
 			var j := zz * nx + xx
-			if delay[j] != _PENDING or ring[j] >= 0:
+			if delay[j] != _PENDING or src[j] >= 0:
 				continue
-			base[j] = base[i]
-			ring[j] = ring[i] + 1
+			src[j] = j
 			out.append(j)
+	return out
+
+
+## From `front` (each its own source, `dist` 0) through the pending samples, by all eight
+## neighbours in breadth-first order: a sample takes the source of the neighbour that puts it
+## nearest (straight-line metres to that source) and that source's base, and passes it on, so a
+## lone source fills in circles and several in the shape of the nearest one. Returns every sample
+## reached, `front` first.
+@warning_ignore("integer_division")
+func _reach(
+	f: WaterField,
+	front: PackedInt32Array,
+	delay: PackedFloat32Array,
+	base: PackedFloat32Array,
+	src: PackedInt32Array,
+	dist: PackedFloat32Array
+) -> PackedInt32Array:
+	var nx := f.size.x
+	var nz := f.size.y
+	var sx_m := f.step.x
+	var sz_m := f.step.y
+	var out := front.duplicate()
+	var head := 0
+	while head < out.size():
+		var i := out[head]
+		head += 1
+		var s := src[i]
+		var s_x := s % nx
+		var s_z := s / nx
+		var x := i % nx
+		var z := i / nx
+		for k in 8:
+			var xx: int = x + _DX[k]
+			var zz: int = z + _DZ[k]
+			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
+				continue
+			var j := zz * nx + xx
+			if delay[j] != _PENDING:
+				continue
+			var dx := (xx - s_x) * sx_m
+			var dz := (zz - s_z) * sz_m
+			var d := sqrt(dx * dx + dz * dz)
+			if d >= dist[j]:
+				continue
+			var fresh := src[j] < 0
+			src[j] = s
+			dist[j] = d
+			base[j] = base[i]
+			if fresh:
+				out.append(j)
 	return out
 
 

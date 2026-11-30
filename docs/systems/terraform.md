@@ -506,7 +506,9 @@ document's record (crossings, structures, walls and the save read them).
   reads wet from the first frame) and a start on PainterWater's one water clock (`p_clock`): along a
   river by the flow coordinate per owner (upstream first, the front across the new water in at most
   0.6 s), through still water outward from where it is fed (a river sample or water already there)
-  or from its lowest bed sample; each rises over 0.3 s, all within about 1 s. The shader fetches the
+  or from its lowest bed sample, by straight-line distance to the nearest such source (part 3: a
+  count of grid steps made the front a diamond, which the 45-degree camera showed as a hard-edged
+  rectangle growing in the pond); each rises over 0.3 s, all within about 1 s. The shader fetches the
   per-sample texture (`fld_arr`, RGF) in its vertex stage while `arr_on` and lowers the fragment's
   depth by what has not come yet. Look only: the field, zones and collision are final at once. A
   held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's

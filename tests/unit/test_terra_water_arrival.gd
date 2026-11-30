@@ -15,6 +15,8 @@ const MAX_FRAMES := 600
 const NOW := 100.0
 const FRAME_S := 1.0 / 30.0
 const EPS := 1.0e-4
+## The pure bowl's centre sample (its grid is 2 BOWL_C + 1 samples a side).
+const BOWL_C := 16
 
 
 func after_each() -> void:
@@ -170,6 +172,89 @@ func test_no_frame_shows_a_bare_bed() -> void:
 	for kind: String in ["bare", "over", "back", "late"]:
 		assert_eq(rise[kind], 0, "risen level: no %s sample on any frame" % kind)
 	(m[0] as Node).free()
+
+
+## A round pond fed by nothing, its bed a bowl round sample (C, C): the field after it lands.
+func _bowl() -> WaterField:
+	var nx := 2 * BOWL_C + 1
+	var f := WaterField.new()
+	f.size = Vector2i(nx, nx)
+	f.step = Vector2(0.25, 0.25)
+	var n := nx * nx
+	for arr: String in ["ground", "w", "ew", "depth"]:
+		var a := PackedFloat32Array()
+		a.resize(n)
+		f.set(arr, a)
+	f.flow_u.resize(n)
+	f.flow_u.fill(WaterField.NO_FLOW_U)
+	f.owner.resize(n)
+	f.owner.fill(-1)
+	for z in nx:
+		for x in nx:
+			var i := z * nx + x
+			var r := Vector2(x - BOWL_C, z - BOWL_C) * 0.25
+			f.ground[i] = -1.0 + 0.1 * r.length_squared()
+			var wet := f.ground[i] < -0.02
+			f.depth[i] = -f.ground[i] if wet else 0.0
+			f.ew[i] = 0.0 if wet else WaterGeometry.DRY
+			f.w[i] = 0.0 if wet else WaterGeometry.DRY
+	return f
+
+
+## The still fill's front is round: samples as far from where the pond fills (its lowest bed
+## sample) start together whatever their direction on the grid. Counting grid steps instead drew
+## the front as a diamond, which the 45-degree camera shows as a hard-edged rectangle growing in the
+## pond (part 3's defect): there a sample on the grid's axis started over 0.1 s before a sample as
+## far away on the diagonal.
+@warning_ignore("integer_division")
+func test_still_water_fills_in_circles_not_grid_steps() -> void:
+	var f := _bowl()
+	var n := f.size.x * f.size.y
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	var timed := a.arrive(dry_depth, dry_ew, f, Rect2i(Vector2i.ZERO, f.size), NOW)
+	var nx := f.size.x
+	var low := BOWL_C * nx + BOWL_C
+	var t0 := a.start_of(low)
+	# Per band of distance from the lowest sample (0.25 m wide): the earliest and the latest start.
+	var lo := {}
+	var hi := {}
+	var wet := 0
+	var before := 0
+	for i in n:
+		if f.depth[i] <= 0.0:
+			continue
+		wet += 1
+		before += 1 if i != low and a.start_of(i) <= t0 else 0
+		var r := Vector2(i % nx - BOWL_C, i / nx - BOWL_C).length() * 0.25
+		var band := int(r / 0.25)
+		var t := a.start_of(i) - t0
+		lo[band] = minf(float(lo.get(band, INF)), t)
+		hi[band] = maxf(float(hi.get(band, -INF)), t)
+	var worst := 0.0
+	for band: int in lo:
+		worst = maxf(worst, float(hi[band]) - float(lo[band]))
+	var axis := a.start_of(BOWL_C * nx + BOWL_C + 10) - t0
+	var diagonal := a.start_of((BOWL_C + 8) * nx + BOWL_C + 6) - t0
+	gut.p(
+		(
+			"bowl: %d wet, %d timed, the seed first at %.3f s; 2.5 m out on the axis %.3f s, on "
+			+ "the diagonal %.3f s; worst spread in a 0.25 m band %.3f s"
+		)
+		% [wet, timed, t0 - NOW, axis, diagonal, worst]
+	)
+	assert_eq(timed, wet, "every new wet sample arrives")
+	assert_eq(before, 0, "the lowest bed sample fills first")
+	assert_gt(axis, 0.2, "the front takes time to cross the pond")
+	assert_almost_eq(diagonal, axis, 0.01, "as far on the diagonal starts with the axis")
+	# A band 0.25 m wide spans 0.25 m of the front's travel: at its speed here (3.6 m in SPREAD_S)
+	# about 0.04 s; the grid-step front spread 0.2 s and more.
+	assert_lt(worst, 0.05, "every band of distance starts together")
 
 
 func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
