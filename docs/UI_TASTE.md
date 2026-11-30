@@ -566,3 +566,19 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   - Building keeps M1's rail of tools down the left with the chosen tool's options in a panel beside it.
   - Settings is M2's: tabs across the top, one card per setting. Note verbatim: "make sure that the controls are
     aligned vertically in their cards properly and that there is a proper amount of padding to the cards".
+- **2026-11-30** The mix, screen by screen after mock round 10b (board items 76-81): build it, all six screens.
+  - Desk (title): "Good: build it", note verbatim: "the textures of the table and the paper are kind of sub par. are
+    there options for CC0 or similarly licensed textures/assets that match our style that we could use?" So the
+    desk's wood and the map paper are re-sourced: CC0 or similarly licensed candidates that fit the painterly hand,
+    probed in the mock before the build takes them.
+  - Room: "Build it with my note", note verbatim: "the lighting on the tokens is very dark and unappealing". Tokens
+    standing at the desk get their own light; a dark, flat-lit figure on the sheet is a failure.
+  - Play: "Good: build it".
+  - Token browser: "Good: build it", note verbatim: "assets are often organized into packs. how do we display that
+    here? are there other ways to include metadata with the pack assets such as tags or keywords?" So packs (a
+    library is the suite's pack) and per-asset tags or keywords need a place in the row and its search.
+  - Building: "Build it with my note", note verbatim: "the hotkey bubbles are not positioned well and lay tangent to
+    the edge of the bar. i also think that the color pills for what to paint aren't super indicative of what you're
+    going to get. how can it be improved?" So key chips sit inside the rail with clear space, never on its edge, and
+    a paint choice shows what it paints (the surface as it will look), not a flat colour dab.
+  - Settings: "Good: build it".

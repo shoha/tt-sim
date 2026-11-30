@@ -563,13 +563,17 @@ document's record (crossings, structures, walls and the save read them).
   first fill (the load) shows its water at once. `PainterWaterField.waiting()` is true from a settled
   follow until its first new water has drawn for 0.1 s of the clock, a patch and not a speck
   (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time). A released Water
-  stroke keeps its preview (the faint ribbon, a pond's dabs drawn as one soft-edged shape on the
-  ground in the water's luminous shallow blue, 0.75 opaque) until its bed (below) draws, then fades
-  the ribbon over 0.12 s and dissolves the pond's shape from its outline in over 0.2 s, its front
-  wobbled by soft 2 m blobs, so it gathers onto the first pool (`WaterBrush.bed_share`,
-  `pond_cover`, `TerraBridge.bed_frame`; card arrival-preview: held to the first water, the ribbon
-  read as a grey film over the new bed and a pond's haze as water that drained before the real water
-  came; round 7: a translucent blue over the tan bed, and any alpha fade of it, mixed to grey), so
+  stroke keeps its preview (a veil of water: a pond's dabs, or a river's line within its half-width,
+  drawn as one soft-edged shape on the ground in the water's luminous shallow blue, 0.75 opaque)
+  until its bed (below) draws, then dissolves it over 0.2 s, a pond's from its outline in and a
+  river's from its banks in onto its centre line, the front wobbled by soft 2 m blobs, so it gathers
+  onto the first pool or thins to a thread while the river's water enters at the head
+  (`WaterBrush.bed_share`, `pond_shape`, `river_shape`, `pond_cover`, `TerraBridge.bed_frame`; card
+  arrival-preview: held to the first water, the ribbon read as a grey film over the new bed and a
+  pond's haze as water that drained before the real water came; round 7: a translucent blue over the
+  tan bed, and any alpha fade of it, mixed to grey; card arrival-river-preview: the river's faint
+  line-tool ribbon, faded by alpha, still showed a grey-blue film, and a veil drawing back from the
+  tail toward the head reversed the motion just as the water set out), so
   the carved bed takes over and the water arrives over it; with no bed drawn it waits for the water
   (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows none of the three. Switch
   off: nothing of this runs (`test_terra_water_arrival`).

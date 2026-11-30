@@ -161,7 +161,8 @@ const float SCREE_LIFT = 1.06;
 // and shaded below: round 2's upper bank read as a log lying on the grass). The colour: the earth
 // role's lit a little quieter (BANK_QUIET), its shade the lit hue at the shade's value half way
 // (BANK_KEEP) and turned red-violet (BANK_TINT) by day, so the shade is warm and coloured, never a
-// grey; at dusk (bank_warm 0) the earth's own shade, BANK_DUSK of the way to its grey. The tongues:
+// grey; at dusk (bank_warm 0) the rock's mauve shade, the lit BANK_DUSK of the way to its grey. The
+// tongues:
 // their noise's frequency (1/m), the noise level they start at (only its peaks, so they come singly
 // with clean lip between), their longest reach down the bank (m) and what every reach is cut short
 // by (so a tongue starts from nothing, and a barely risen peak draws none: it was a lone speck). BANK_BAND (m): how far down the fall line from the lip the dark
@@ -180,8 +181,15 @@ const float TONGUE_LEN = 0.9;
 const float TONGUE_MIN = 0.12;
 // Half the thinnest bank (m, down its fall line) drawn as earth (fragment()).
 const float BANK_THIN = 0.4;
+// The role under which a tap up or down a bank's fall line counts as grass (the tongues, the thin
+// bank): under the bank's own edge (0.3), so a face whose role hovers a little past 0.3 is not cut
+// through by its own wander (polish).
+const float BANK_GRASS = 0.22;
+// The band under the lip: its mean reach down the fall line (m), stretched 0.2 to 2 times along the
+// lip by a fall-line noise and broken at a bristle's scale (BANK_BAND_N, m), and its colour.
 const float BANK_BAND = 0.15;
-const vec3 BANK_LIP = vec3(0.7, 0.6, 0.68);
+const float BANK_BAND_N = 0.06;
+const vec3 BANK_LIP = vec3(0.8, 0.72, 0.79);
 const float BANK_FOOT_Z = 0.45;
 const vec3 BANK_FOOT = vec3(0.86, 0.88, 0.96);
 const float BANK_WARP = 0.3;
@@ -1133,6 +1141,13 @@ void fragment() {
 	// than at its lip the grass came out there, outlined by the dark band, a hole through the bank).
 	// Only the peaks, so tongues come singly with clean lip between. The height is taken in two
 	// phases of BANK_P blended by a triangle weight, so the lever stays short and no level seam shows.
+	// The taps that ask whether grass lies up or down the fall line (the tongues, the thin bank) read
+	// the field without the wander and against BANK_GRASS, under the bank's own edge (polish; the
+	// mask, the slope, steepness and rock tests drop nothing inside a bank): on a face whose role
+	// sits a little past 0.3 over most of it, the edge's own threshold found "grass" 0.4 m up AND
+	// down inside the face, and the thin-bank rule cut an eye-shaped lens through the upper bank and
+	// a diagonal band through the lower one (the round 3 critic's P1 and P2; debug captures in
+	// compare/look_banks/polish/).
 	bool bank_on = false;
 	float g2 = dot(fld.xy, fld.xy);
 	if (bank_present && fielded && !skirt && scree_k == 0.0 && max(role_slope, role_flat) > 0.3 && g2 > 0.16 && fld.w < BANK_W) {
@@ -1145,13 +1160,13 @@ void fragment() {
 			vec2 up_b = hg * inversesqrt(max(dot(hg, hg), 1e-4));
 			float bank_t = bank_noise(xz, hg, v_wy, TONGUE_FREQ, 41.0);
 			float reach = max(bank_t - TONGUE_AT, 0.0) * (TONGUE_LEN / (1.0 - TONGUE_AT)) - TONGUE_MIN;
-			if (reach > 0.0 && field_role(shade_field(xz + up_b * reach)) + wander < 0.3) {
+			if (reach > 0.0 && field_role(shade_field(xz + up_b * reach)) < BANK_GRASS) {
 				role_slope = min(role_slope, 0.28);
 			}
 			// A bank thinner down its fall line than twice BANK_THIN (grass that far above and below)
 			// is grass too: where the cut runs out it ends in a round close, not a thin horn (r3a).
-			if (field_role(shade_field(xz + up_b * BANK_THIN)) + wander < 0.3
-					&& field_role(shade_field(xz - up_b * BANK_THIN)) + wander < 0.3) {
+			if (field_role(shade_field(xz + up_b * BANK_THIN)) < BANK_GRASS
+					&& field_role(shade_field(xz - up_b * BANK_THIN)) < BANK_GRASS) {
 				role_slope = min(role_slope, 0.28);
 			}
 		}
@@ -1470,11 +1485,14 @@ void fragment() {
 	if (bank_on && role_slope > 0.3) {
 		// The earth bank (ground_at() gave it the earth role): one plain mass, its shade keeping the
 		// earth's colour by day (the lit hue at the shade's value mixed into the mood's pulled shade
-		// and turned a little red-violet); at dusk (bank_warm 0) the mood's own shade, a step toward
-		// its grey, so the bank sits in the cool dusk ground (round 2's kept hue went wine-red there).
-		// A dark band under the grass lip (its overhang's shadow: the face whose fall line meets the
-		// grass within BANK_BAND uphill, on the convex top, so every bank has its lip and a tongue
-		// hangs over the band) and the foot a cooler step. Round 2's band (a step of the role's slope)
+		// and turned a little red-violet); at dusk (bank_warm 0) the rock's mauve shade (main's slab
+		// before the banks), the mood's own key for a face in shade: the earth's own dusk shade was a
+		// plum darker and more saturated than anything near it (round 3, the critic's 7).
+		// A darker band under the grass lip (its overhang's shadow: the face whose fall line meets the
+		// grass within a reach uphill, on the convex top, so every bank has its lip and a tongue
+		// hangs over the band), the reach stretched along the lip by a fall-line noise and broken at a
+		// bristle's scale: one even 0.15 m stripe read as a two-tone bank at zoom 7 (polish), and the
+		// foot a cooler step. Round 2's band (a step of the role's slope)
 		// was too thin to read, its streaks down the fall line read as facet ribbing and its drips did
 		// not read at any zoom: gone. The field is read again here, so nothing of the bank is held
 		// through the rock's block (drawn there, its state slowed all the ground by 0.13 ms, round 2).
@@ -1482,7 +1500,9 @@ void fragment() {
 		vec4 hb = shade_field(xz);
 		float hz = hb.z;
 		vec2 up_c = hb.xy * inversesqrt(max(dot(hb.xy, hb.xy), 1e-4));
-		float above = field_role(shade_field(xz + up_c * BANK_BAND));
+		float band = BANK_BAND * mix(0.2, 2.0, bank_noise(xz, hb.xy, v_wy, 1.7, 63.0));
+		band += (p_noise(p * 7.0 + 19.0) - 0.5) * 2.0 * BANK_BAND_N;
+		float above = field_role(shade_field(xz + up_c * max(band, 0.0)));
 		// One plane: lit by a fixed tilt down its fall line, so the whole face takes one value and the
 		// terminator crosses the bank only where its facing turns along the path. Set here, not in the
 		// bank's test: a normal held through the rock's block slowed all the ground by 0.1 ms (r3f).
@@ -1490,9 +1510,8 @@ void fragment() {
 		vec3 el = mix(lit, vec3(lum(lit)), BANK_QUIET);
 		vec3 es = mix(shd, el * (lum(shd) / max(lum(el), 1e-4)), BANK_KEEP * bank_warm);
 		es *= mix(vec3(1.0), BANK_TINT, bank_warm);
-		float dusk = BANK_DUSK * (1.0 - bank_warm);
-		el = mix(el, vec3(lum(el)), dusk);
-		es = mix(es, vec3(lum(es)), dusk);
+		es = mix(es, role_col(false, 3, 0.5) * PLANE_VIOLET, 1.0 - bank_warm);
+		el = mix(el, vec3(lum(el)), BANK_DUSK * (1.0 - bank_warm));
 		float under = step(above, 0.3) * step(0.0, hz);
 		float foot = step(BANK_FOOT_Z, -hz);
 		lit = el * mix(vec3(1.0), BANK_LIP, under) * mix(vec3(1.0), BANK_FOOT, foot);
