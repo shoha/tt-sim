@@ -8609,3 +8609,28 @@ frames over 16.7 ms a stroke against zero to four), the held paint (+0.4 to +2.1
 none) are worse; the releases of rivers and paths are equal or better, the warm load equal, and the core's own
 parts meet design.md 6. The bridge's held work (about 2 ms a frame, mostly the GDScript row writes and the
 chunk queue) is the largest single cost to cut.
+
+### The held Smooth by part (card terraform-p3-held-path, 2026-11-29)
+
+The 320 ft meadow hilltop (seed 1234), windowed 1920x1080, vsync off, lane held, six arms interleaved off 1,
+on 1, on 2, off 2, off 3, on 3 in one process; each arm a held Raise (radius 4 m, 10 m at 1 m/s, held 3 s)
+then a held Smooth over it (radius 4 m, three legs at 2 m/s, held 1 s). Job and probe in
+`D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/terraform_p3_held_path/`. Medians per run; parts
+are held frames only: core = `TerraBridge.last_held_usec`, its stages `TerraSession.last_held_stages`, snap =
+`HeightEditor.last_snap_usec`, sculpt = `TerraSculpt.last_frame_usec`. Other cards shared the machine.
+
+| Row | Off | On, terra 18 (main 6de3279b) | On, terra 19 held tail |
+|---|---|---|---|
+| Held Smooth frame | 5.61, 5.39, 5.50 (before run); 5.60, 6.10, 6.24 (after run) | 13.89, 14.07, 14.24 | 11.86, 11.93, 12.20 |
+| Held Smooth core / derive / compose | | 6.2-6.3 / 5.9-6.0 / 3.04-3.09 | 3.5-3.6 / 3.1-3.2 / 0.06 |
+| Held Smooth smooth stage, rules, look | | 1.39-1.41, 0.52-0.53, 0.21-0.22 | 1.51-1.53, 0.53-0.57, 0.25-0.28 |
+| Held Smooth snap / sculpt | snap 1.73-1.99 | 2.9-3.3 / 9.9-10.2 | 3.1-3.5 / 7.5-8.0 |
+| Held Raise frame | 7.09, 6.58, 6.86; 6.44, 7.54, 7.38 | 9.47, 9.27, 9.41 | 8.98, 8.56, 8.62 |
+| Held Raise core / compose / snap | snap 2.4-3.0 | 2.75-2.79 / 1.29-1.34 / 2.4 | 1.71-1.83 / 0.06 / 2.7 |
+
+No held frame over 33 ms in any arm. The held tail took about 2.1 ms off a held Smooth and 0.7 off a held
+Raise; the held Smooth is still about 6 ms over off: the snap (about 3.3 ms, budget-bound at
+`SNAP_BUDGET_USEC` because every frame's written rect is the bit-changed rect, about 96 by 108 derive
+samples, most of it moved by under 0.1 mm), the smooth stage (1.5 ms, each of 25 tiles recomputing the four
+passes over its own grown rect), the downstream stages over that wide rect (about 1 ms) and the rest of the
+frame (about 4.3 ms on against off's whole 5.6).

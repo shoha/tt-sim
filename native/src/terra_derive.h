@@ -70,6 +70,14 @@ class TerraDerive : public RefCounted {
 	std::set<int> changed_ids;
 	// The held paint coat's cache: kept while only append_dabs on that coat edits the document.
 	terra::CoatCache coat_cache;
+	// The held stroke's tail (card terraform-p3-held-path): while the only compose edits since the last
+	// derive are appends to one sculpt stroke, its id and where its new dabs start in its data (-1:
+	// none); any other edit breaks it. The derive then applies only those dabs over the stored compose
+	// when the stroke is the last compose primitive: the same bits as the whole stack, since a stroke's
+	// dabs add one by one in document order.
+	int tail_id = -1;
+	size_t tail_from = 0;
+	bool tail_broken = false;
 	// A held frame's derive (set_held): the rule fields, which no held reader needs, keep their region
 	// here instead of running; the next derive without it runs them over it too (card terraform-p3-held).
 	bool held = false;
@@ -108,7 +116,7 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 18 smooth bounds": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 19 held tail": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,

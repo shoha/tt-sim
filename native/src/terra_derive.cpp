@@ -34,6 +34,10 @@ struct Pass {
 	std::vector<const PathL *> paint_l;
 	std::vector<Rect> paint_r;
 	CoatCache *cache = nullptr; // the held coat's, when it serves this derive (paint_items)
+	// The held stroke's new dabs, its kind and their influence, when compose applies only them.
+	const Prim *tail = nullptr;
+	const KindDef *tail_k = nullptr;
+	Rect tail_r;
 	bool falls_changed = false, walls_changed = false;
 	int solved = 0;
 };
@@ -149,7 +153,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 18 smooth bounds";
+	return "terra 19 held tail";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -190,6 +194,7 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 		a->assign(n * 4, 0);
 	}
 	prims.clear();
+	tail_broken = true;
 	water = Water();
 	paths.clear();
 	walls.clear();
@@ -252,6 +257,7 @@ bool TerraDerive::set_prim(int64_t id, int64_t type, const PackedFloat32Array &d
 	}
 	// Any set (a new item, a release's replace, an undo's restore) can change what lies under the held coat.
 	coat_cache.clear();
+	tail_broken = true;
 	Prim np;
 	np.id = int(id);
 	np.type = int(type);
@@ -283,6 +289,16 @@ void TerraDerive::append_dabs(int64_t id, const PackedFloat32Array &data) {
 	} else {
 		coat_cache.clear();
 	}
+	// The held tail: appends to one stroke keep it (its new dabs start where the first one began);
+	// an append to any other compose primitive breaks it.
+	if (prims[i].type == KIND_STROKE && (tail_id < 0 || tail_id == int(id))) {
+		if (tail_id < 0) {
+			tail_id = int(id);
+			tail_from = prims[i].d.size();
+		}
+	} else if (kind_def(prims[i].type) && kind_def(prims[i].type)->stage == S_COMPOSE) {
+		tail_broken = true;
+	}
 	Prim part;
 	part.id = int(id);
 	part.type = prims[i].type;
@@ -301,6 +317,7 @@ void TerraDerive::remove_prim(int64_t id) {
 		return;
 	}
 	coat_cache.clear();
+	tail_broken = true;
 	seed(prims[i], influence(prims[i]));
 	prims.erase(prims.begin() + i);
 }
@@ -351,6 +368,7 @@ void TerraDerive::seed_all() {
 }
 
 Dictionary TerraDerive::derive_full() {
+	tail_broken = true;
 	seed_all();
 	return derive();
 }
@@ -746,7 +764,15 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 			StampOut out;
 			out.H = Hraw.data();
 			out.SW = SW.data();
-			stamp_rect(ps.stage_p[S_COMPOSE], ps.stage_k[S_COMPOSE], ps.stage_r[S_COMPOSE], g, r, out);
+			if (ps.tail) {
+				// The held tail: only the new dabs, over the composed heights they add to.
+				const Rect b = ps.tail_r.inter(r);
+				if (!b.empty()) {
+					ps.tail_k->apply(*ps.tail, g, b, out);
+				}
+			} else {
+				stamp_rect(ps.stage_p[S_COMPOSE], ps.stage_k[S_COMPOSE], ps.stage_r[S_COMPOSE], g, r, out);
+			}
 			break;
 		}
 		case S_SMOOTH:
@@ -956,6 +982,21 @@ Dictionary TerraDerive::derive() {
 	all.init(g);
 	all.add(g.all(), g);
 	Dictionary usec, work;
+	// The held tail (tail_id): the stroke's new dabs alone, when it is the last compose primitive.
+	Prim tail;
+	const std::vector<const Prim *> &composed = ps.stage_p[S_COMPOSE];
+	if (!ps.full && !tail_broken && tail_id >= 0 && !composed.empty() && composed.back()->id == tail_id &&
+			composed.back()->type == KIND_STROKE && tail_from <= composed.back()->d.size()) {
+		tail.id = tail_id;
+		tail.type = KIND_STROKE;
+		tail.d.assign(composed.back()->d.begin() + tail_from, composed.back()->d.end());
+		ps.tail = &tail;
+		ps.tail_k = ps.stage_k[S_COMPOSE].back();
+		ps.tail_r = influence(tail);
+	}
+	work["compose_tail"] = ps.tail ? int(tail.d.size() / 5) : -1;
+	tail_id = -1;
+	tail_broken = false;
 	for (const StageDef &s : STAGES) {
 		Clock::time_point t0 = Clock::now();
 		if (s.id >= S_PAINTED_FIRST && !pplan.on) {
@@ -1375,6 +1416,7 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 		return;
 	}
 	coat_cache.clear();
+	tail_broken = true;
 	int64_t o = j * g.w + i;
 	if (a == A_PI || a == A_PW) {
 		// Four entries a sample: the first (the strongest), which the rules read.
