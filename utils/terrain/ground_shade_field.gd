@@ -79,6 +79,22 @@ func update(doc: MapDocument, rect: Rect2i) -> Rect2i:
 	return changed.grow(REACH).intersection(grid)
 
 
+## Takes the texels of document rect `rect` from `derive` (a TerraDerive whose Painted stages are
+## on: its shade stage is this chain ported bit for bit, test_terra_painted_native.gd), written
+## into the texel bytes in place natively (TerraDerive.write_doc), without the texture's upload
+## (upload()) and without the stages' intermediates, which stay as they were. Returns the texels'
+## rect that changed (empty for none, and for a field of another size than the derive's grid).
+func copy_texels(derive: RefCounted, rect: Rect2i) -> Rect2i:
+	if width <= 0:
+		return Rect2i()
+	return derive.call("write_doc", "SHD", rect, _bytes)
+
+
+## Puts the texels on the texture now (after copy_texels()), if it was made.
+func upload() -> void:
+	_upload()
+
+
 ## A copy of this field's stages and texels without its texture, for update() on a worker while
 ## this one stays as it is (PainterGroundField): the packed arrays are duplicated, copy-on-write,
 ## so the worker's writes copy them and never reach this field.

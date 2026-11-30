@@ -19,7 +19,10 @@ extends RefCounted
 ##
 ## When. A held frame calls held(edit): TerraSession.apply_held derives synchronously when
 ## nothing is in flight, then land(true) writes the heights only. Every other edit goes through
-## TerraSession.apply (async); its `settled` lands with land(false), heights then water.
+## TerraSession.apply (async); its `settled` lands with land(false), heights then water. Under
+## the displaced grid a held frame of the authoring editor's stroke writes nothing into the
+## document (card terraform-p3-held; _held_heights): the grid, the shade field, the brush and the
+## snap read the derive, and land_held() writes the stroke's heights once, natively, at its end.
 ##
 ## Water (card terraform-p2-bridge-water). The derive's water records and falls become today's
 ## bodies and pond mask (TerraWaterBridge.bodies; water_of), written only when their signature
@@ -64,6 +67,10 @@ var last_paint_usec := 0
 ## Microseconds of the last held frame's session edit (TerraSession.apply_held: the synchronous
 ## derive when the session was free).
 var last_held_usec := 0
+## Microseconds of the last fed held frame's live heights and snap (_held_heights), and of the last
+## stroke end's document write (land_held).
+var last_follow_usec := 0
+var last_land_usec := 0
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -143,8 +150,9 @@ func held(edit: Dictionary) -> int:
 ## authoring editor the conversion runs on a worker and lands from step() (see the header).
 ## Returns the document rect of the heights written.
 func land(is_held: bool) -> Rect2i:
-	var rect := heights_only()
-	if rect.has_area():
+	var fed := _fed_heights() if is_held else null
+	var rect := heights_only() if fed == null else _held_heights(fed)
+	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
 	var painted := surfaces_only()
 	if _ids_moved and session.painted_on():
@@ -199,37 +207,83 @@ func heights_only() -> Rect2i:
 	var terrain := _terrain()
 	var grid := terrain.ground_grid if terrain != null else null
 	var fields := session.take_fields_changed()
+	var shade := session.take_shade_changed()
 	if grid != null:
 		grid.upload(changed, fields, derive)  # Its own timers: last_upload_usec, last_layers.
+		grid.shade(shade, derive)
 	if not changed.has_area():
 		return Rect2i()
 	var doc := session.doc
-	var nx := doc.samples_x()
-	var started := Time.get_ticks_usec()
-	var diff: Dictionary = derive.call(
-		"doc_heights_diff", doc.heights, nx, TerraBridge.doc_rect(changed)
-	)
-	last_diff_usec = Time.get_ticks_usec() - started
-	var rect: Rect2i = diff.get("rect", Rect2i())
-	if diff.has("error"):
-		push_warning("TerraBridge: %s" % diff["error"])
+	if doc.heights.size() != doc.sample_count():
+		push_warning("TerraBridge: the document's heights are not its grid's")
 		return Rect2i()
+	# The tight rect whose bits differ, written in place natively (TerraDerive.write_doc; packed
+	# arrays are shared by reference, so the document's own array and every holder of it).
+	var started := Time.get_ticks_usec()
+	var rect: Rect2i = derive.call("write_doc", "H2", TerraBridge.doc_rect(changed), doc.heights)
+	last_write_usec = Time.get_ticks_usec() - started
 	if not rect.has_area():
 		return rect
-	started = Time.get_ticks_usec()
-	var values: PackedFloat32Array = diff["values"]
-	# Packed arrays are shared by reference: this writes the document's own array.
-	var heights := doc.heights
-	var k := 0
-	for z in range(rect.position.y, rect.end.y):
-		var row := z * nx
-		for x in range(rect.position.x, rect.end.x):
-			heights[row + x] = values[k]
-			k += 1
-	last_write_usec = Time.get_ticks_usec() - started
-	last_samples = k
+	last_samples = rect.get_area()
 	landings += 1
 	return rect
+
+
+## A held frame's heights when the authoring editor's external stroke is fed from the derive (card
+## terraform-p3-held): nothing is written into MapDocument.heights and nothing is queued. The
+## displaced grid takes the changed tiles, the shade field the changed texels (GroundGrid.shade),
+## and `heights` the stroke's live heights and its snap (HeightEditor.external_derived); the
+## document is written once, at the stroke's end (land_held). Returns the document rect of the live
+## heights written (last_follow_usec times that part).
+func _held_heights(heights: HeightEditor) -> Rect2i:
+	last_diff_usec = 0
+	last_write_usec = 0
+	last_queue_usec = 0
+	last_samples = 0
+	var derive := session.settled_derive()
+	var changed := session.take_changed()
+	var grid := _terrain().ground_grid
+	grid.upload(changed, session.take_fields_changed(), derive)
+	grid.shade(session.take_shade_changed(), derive)
+	var started := Time.get_ticks_usec()
+	var rect := Rect2i()
+	if changed.has_area():
+		rect = heights.external_derived(TerraBridge.doc_rect(changed), derive, land_held)
+	last_follow_usec = Time.get_ticks_usec() - started
+	return rect
+
+
+## The end of a fed held stroke (HeightEditor.end_external): the derive's heights over document
+## rect `rect` written into MapDocument.heights in place, once, for the readers that follow (the
+## collision, the followers, scatter, save); the rule fields the held frames deferred derive now and
+## go to the grid. False, and nothing written, while the session is busy (the stroke's live heights
+## are copied instead).
+func land_held(rect: Rect2i) -> bool:
+	var derive := session.settled_derive() if session != null else null
+	if derive == null:
+		return false
+	var started := Time.get_ticks_usec()
+	var written: Rect2i = derive.call("write_doc", "H2", rect, session.doc.heights)
+	last_land_usec = Time.get_ticks_usec() - started
+	if written.has_area():
+		landings += 1
+	if session.catch_up():
+		var terrain := _terrain()
+		if terrain != null and terrain.ground_grid != null:
+			terrain.ground_grid.upload(Rect2i(), session.take_fields_changed(), derive)
+	return true
+
+
+## The authoring editor's HeightEditor when a held frame is fed from the derive: an external
+## stroke is in progress on a ground the displaced grid draws, with the Painted stages on; else null
+## (the document is written every frame, as before: no editor, chunks, or no stroke).
+func _fed_heights() -> HeightEditor:
+	var editor := _editor_now()
+	var terrain := _terrain()
+	if editor == null or terrain == null or terrain.ground_grid == null or not session.painted_on():
+		return null
+	var heights: HeightEditor = editor.get("heights")
+	return heights if heights != null and heights.is_external() else null
 
 
 ## The paint half of land() (card terraform-p2-paint-path): the surface table into

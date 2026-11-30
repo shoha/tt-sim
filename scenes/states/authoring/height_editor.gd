@@ -85,6 +85,12 @@ var _owner: WeakRef = null
 var _external := false
 var _external_before := PackedFloat32Array()
 var _external_rect := Rect2i()
+## A fed external stroke (external_derived): the derive's heights so far at the document's samples
+## (empty until the first fed frame), the samples they changed, and what writes them into the
+## document at the end (TerraBridge.land_held).
+var _external_live := PackedFloat32Array()
+var _external_fed := Rect2i()
+var _external_land := Callable()
 
 
 static func create(editor: AuthoringEditor) -> HeightEditor:
@@ -269,14 +275,57 @@ func external_rect(rect: Rect2i) -> void:
 	work()
 
 
+## One held frame of an external stroke whose heights stay in the derive (card terraform-p3-held:
+## the document's heights are written once, at the end): `derive`'s heights over document rect
+## `rect` go into the stroke's live heights in place (TerraDerive.write_doc; live_heights()), and
+## the plants and props follow them within the snap budget. Nothing else follows mid-stroke: the
+## displaced grid and the shade field read the derive themselves, the brush reads the live heights.
+## `land` (a Callable(rect: Rect2i) -> bool) writes the document's heights over the stroke's rect
+## at end_external(). Returns the document rect whose heights changed.
+func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2i:
+	if not _external or not rect.has_area():
+		return Rect2i()
+	var e := _editor()
+	if _external_live.size() != e.document.sample_count():
+		_external_live = e.document.heights.duplicate()
+	var written: Rect2i = derive.call("write_doc", "H2", rect, _external_live)
+	_external_land = land
+	if not written.has_area():
+		return written
+	_external_fed = written if not _external_fed.has_area() else _external_fed.merge(written)
+	_external_rect = written if not _external_rect.has_area() else _external_rect.merge(written)
+	_queue_snap(written)
+	_worked_frame = Engine.get_process_frames()
+	_snap(SNAP_BUDGET_USEC)
+	return written
+
+
+## The heights the ground has now at the document's samples: a fed external stroke's live heights
+## (external_derived), else the document's own.
+func live_heights() -> PackedFloat32Array:
+	if _external and _external_live.size() == _editor().document.sample_count():
+		return _external_live
+	return _editor().document.heights
+
+
 ## Ends an external stroke: everything left, the collision included, the terrain settled, the
 ## water and the followers updated, and the ground record returned ({} when nothing changed):
 ## _ground_record()'s keys plus "rect" (document samples) and "before" (the heights the stroke
-## started from).
+## started from). A fed stroke's heights are written into the document first (its `land`, else
+## from the live heights) and queued as one edit.
 func end_external() -> Dictionary:
 	if not _external:
 		return {}
 	var e := _editor()
+	if _external_fed.has_area():
+		var fed := _external_fed
+		if not (_external_land.is_valid() and bool(_external_land.call(fed))):
+			_copy_rect(_external_live, e.document.heights, fed)
+		# The plants and props already stand on these heights (the snap followed the live ones).
+		_queue_terrain(fed)
+	_external_live = PackedFloat32Array()
+	_external_fed = Rect2i()
+	_external_land = Callable()
 	_external = false
 	_set_held(false)
 	work(true)
@@ -489,13 +538,23 @@ func finish_work() -> void:
 func queue_heights(sample_rect: Rect2i) -> void:
 	if not sample_rect.has_area():
 		return
+	_queue_terrain(sample_rect)
+	_queue_snap(sample_rect)
+
+
+## queue_heights()'s terrain half: the chunks (and the terrain's followers) and the collision.
+func _queue_terrain(sample_rect: Rect2i) -> void:
 	var e := _editor()
-	var doc := e.document
 	# Without a terrain there is no collision to update (nor would it ever be marked clean).
 	if is_instance_valid(e.terrain):
 		e.terrain.queue_heights(sample_rect)
 		e.terrain.mark_collision(sample_rect)
 		_collision_dirty = true
+
+
+## queue_heights()'s snap half: the cells whose plants and props stand on the samples.
+func _queue_snap(sample_rect: Rect2i) -> void:
+	var doc := _editor().document
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	# A row's height reads its triangle's corners and its normal their neighbours: two samples.
 	var reach := sample_rect.grow(2).intersection(grid)
@@ -596,7 +655,7 @@ func _snap(budget_usec: int) -> void:
 func _snap_cell(cell: Vector2i, window: Rect2) -> int:
 	var e := _editor()
 	var grid := GroundSnap.grid_of(e.document)
-	var after := e.document.heights
+	var after := live_heights()
 	var moved := 0
 	if is_instance_valid(e.scatter):
 		var current: Dictionary = e.scatter.cell_rows(cell)
@@ -646,6 +705,16 @@ static func _apply_moved(
 		rows[asset_id] = snapped_rows.rows
 		node.set_cells({cell: rows}, false)
 	return moved.size()
+
+
+## Copies the samples of `rect` from `src` into `dst` (both the document's grid) in place: a fed
+## stroke's heights when the derive is busy at its end (end_external).
+func _copy_rect(src: PackedFloat32Array, dst: PackedFloat32Array, rect: Rect2i) -> void:
+	var nx := _editor().document.samples_x()
+	for z in range(rect.position.y, rect.end.y):
+		var row := z * nx
+		for x in range(rect.position.x, rect.end.x):
+			dst[row + x] = src[row + x]
 
 
 ## Prop `asset_id`'s bedding: x 1 when normal-aligned, y its footing, z 1 for a (tilt-capped) rock.
