@@ -5,9 +5,9 @@ extends Node
 ## docs/systems/library.md "Multiplayer"). A sub-component of AssetManager
 ## (AssetManager.library_transfer; RPCs live at /root/AssetManager/LibraryTransfer on every peer).
 ##
-## Protocol (LibraryPartial.PROTOCOL 1; every peer runs the host's game version, the same-version
-## gate, so a peer without this node never joins, and a reply with another protocol number is
-## refused with a message):
+## Protocol (LibraryPartial.PROTOCOL 2, since a partial carries its asset pictures; every peer
+## runs the host's game version, the same-version gate, so a peer without this node never joins,
+## and a reply with another protocol number is refused with a message):
 ##   1. client -> host `_rpc_library_quote(request_id, request)`: the library, the version and hash
 ##      the map names, the used asset, biome and surface ids and the libraries the client has.
 ##   2. host -> client `_rpc_library_quote_reply(request_id, reply)`: what it would send (names,

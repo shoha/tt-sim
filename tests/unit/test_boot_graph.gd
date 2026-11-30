@@ -29,7 +29,10 @@ extends GutTest
 ## 349 with WaterFallFrames (painter-fall-frame-foam): the fall frames the water build derives
 ## once for the surface and the curtains; it names only WaterFallMesh and WaterCarve, which
 ## WaterMeshBuilder already brought in.
-const LIMIT_SCRIPTS := 349
+## 350 with LibraryPartialThumbs (library-partial-thumbs): the asset pictures a host-sent library
+## carries, which LibraryPartial names; it names only LibraryPartial, LibraryIds, SurfaceStore and
+## SurfaceBake, all in the graph already.
+const LIMIT_SCRIPTS := 350
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(

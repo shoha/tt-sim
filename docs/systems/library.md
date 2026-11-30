@@ -43,6 +43,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
 | `utils/library/map_libraries.gd`, `utils/map_library_gate.gd` | `MapLibraries`, `MapLibraryGate` | (S4) What a map says about its libraries (the `libraries` record, the format number, `check` against the served libraries, `without_libraries`, `apply_aliases`) and the step between reading a document and building it (an aliases pass, the mismatch dialog, "Open without those plants") |
 | `utils/library/library_groups.gd` | `LibraryGroups` | (S4, pure) The palette's biomes grouped by library for the New map dialog: core first, then by name, a library's default biome first |
 | `utils/library/library_partial.gd` | `LibraryPartial` | (multiplayer, pure) The partial library and its wire bundle: `select` / `trim_biome` / `trim_library` / `trim_catalog` (what a map uses of a library), `encode` / `decode` (the `TTLP` bundle, capped before it allocates), `request_problem`, `inspect` (the client's checks of one received library), the error codes |
+| `utils/library/library_partial_thumbs.gd` | `LibraryPartialThumbs` | (multiplayer) The asset pictures a partial carries: `encode_image` (crop, fit to 160 px, lossy WebP; pure), `encode_file` (cached by file, size and time), `attach` (the host names `assets/thumbs/<id>.webp` in the partial's catalog within the budgets), `allowed` / `check` / `picture_problem` (the client's checks) |
 | `utils/library/library_transfer.gd`, `library_transfer_consent.gd` | `LibraryTransfer`, `LibraryTransferConsent` | (multiplayer) `plan` (what a client asks for), `authorize` / `quote` / `build_bundle` (the host), `verify_and_install` (the client); the consent model (phases, the question's words, the size-cap refusal, progress text) |
 | `utils/library/library_from_host.gd` | `LibraryFromHost` | (multiplayer) The cache of collections downloaded from a host: the `.tt-from-host.json` record (`read_record`, `write_record`), `inventory`, `cap_bytes` / `set_cap_mb` (1 GB default), `evict_to_fit` (LRU, spares the open map's), `note_open_map` / `touch` (last used), `remove`, `clear_all`, `covers` (the consent rule), `decide` / `commit` (the all-or-nothing write), `startup` / `migrate_received`. With the registry and the surface cache the module that touches library folders (`test_only_the_registry_lists_folders` names it) |
 | `utils/library/library_partial_merge.gd`, `library_transfer_install.gd` | `LibraryPartialMerge`, `LibraryTransferInstall` | (multiplayer, pure / client) The union of a delta partial into a kept one (`merge`, `merge_biome`), and the last step of `verify_and_install` (new, merge, replace, or the player's own copy left alone) |
@@ -698,7 +699,8 @@ only the assets a given map uses. The messages and the network rules are in
   `source_version`, `source_hash`, `assets`, `biomes`, `surfaces`, `assets_only`, `bytes`). It
   holds: `library.json` (stats, cover, bindings and default biome dropped); `assets/catalog.json`
   with only the used assets, every entry carrying `sha256` and `bytes` recomputed by the host;
-  the GLBs of those assets; `biomes/<id>.json` for the biomes the map paints or places plants
+  the GLBs of those assets; each kept asset's picture (below); `biomes/<id>.json` for the biomes
+  the map paints or places plants
   from, each cut to the rules with a used asset (a biome left with none keeps its first rule and
   that rule's first asset so its ground works), with near and avoid relations to cut rules
   removed and the thumbnail dropped; and `surfaces/<name>/` for the library surfaces those
@@ -710,6 +712,27 @@ only the assets a given map uses. The messages and the network rules are in
   (= has a record) in `list()` / `info()`, so the manager can badge it "From host" and "Partial
   copy"; a map saved while it is served records the host's FULL library hash
   (`partial.source_hash`).
+- **Asset pictures (`LibraryPartialThumbs`, card library-partial-thumbs, 2026-11-30).** A guest's
+  browser shows a host's pieces with pictures, so the partial carries them: the host re-encodes
+  each kept asset's catalog `thumb` (PNG, JPG or WebP, any size) into a lossy WebP at the fixed
+  path `assets/thumbs/<asset id>.webp` and names that path as the entry's `thumb`. The picture is
+  cropped to its visible pixels plus 4 px first (renders leave a wide transparent border), its
+  transparent pixels take their neighbours' colour (no dark fringe), then it is fitted to 160 px
+  on its longest side (the designer's picture area at Interface size 1.5 is 138 x 96 px) and
+  encoded at quality 0.8 (alpha lossless). Budgets, spent in catalog order: 32 KiB a picture and
+  2 MiB or 1024 pictures a library part; a picture over them, a source that does not decode or an
+  asset without one travels without `thumb`, and the client's tile draws the kind's icon (the
+  fallback `DesignerAssetTile` already had). The encode is deterministic (libwebp), so a quote and
+  its bundle agree byte for byte and a resumed transfer matches; it is cached by file, size and
+  time (1024 entries), so a quote and the bundle after it encode each picture once. Measured on
+  the core library's 293 pictures (core itself is never sent; it is the full-size case): 1,078,250
+  bytes on the wire (mean 3.7 KB, largest 10.8 KB) against 3,664,370 bytes of 256 px PNGs; the
+  cold encode is 1.3 s on the host's main thread (4.5 ms a picture, once per session), 68 ms
+  cached; the stream is 33 chunks of 32 KB, 5 rounds of `AssetStreamer`'s 256 KB window. A
+  typical map's 30 to 60 assets add about 110 to 220 KB and 0.15 to 0.3 s of first encode. The
+  wire changed, so `LibraryPartial.PROTOCOL` is 2 (a protocol 1 client would refuse the pictures
+  as extra files); the partial block's `format` stays 1 (a kept copy without pictures is valid,
+  and a delta merged into it adds them for its new assets only).
 - **Where it lives.** `user://libraries/<id>/`, an ordinary user library, since 2026-10-25 (the
   decision that a collection a host sent is treated like any other: it is served, switched,
   removed, persists across sessions, and is only MARKED from host). The marker is the record file
@@ -728,8 +751,10 @@ only the assets a given map uses. The messages and the network rules are in
   (`legacy`, `draft`, `dev`) and not an official library (`reserved_id`); the folder, `library.json`
   and the request agree (`id_mismatch`); the version has the major the map was saved with
   (`version_mismatch`); a `partial` block is present (`not_partial`); every GLB's size and
-  sha256 match the catalog, which must carry both (`bad_hash`), and `GlbGuard` passes it; the
-  reader accepts the library; a compile dry-run gives at least one biome (an `assets_only` part
+  sha256 match the catalog, which must carry both (`bad_hash`), and `GlbGuard` passes it; a
+  catalog `thumb` names exactly `assets/thumbs/<id>.webp` (`invalid_library`) and that file is a
+  WebP of at most 32 KiB and 256 px a side by its header (`caps`), while a named picture that did
+  not arrive is only a warning (the icon draws); the reader accepts the library; a compile dry-run gives at least one biome (an `assets_only` part
   is exempt). Nothing is loaded as a resource: the files are data, GLBs parse through
   `AssetStore` on first use with the catalog's sha256 checked again.
 - **Host side.** `authorize` allows only ids used by the table's live document and the shelf maps;

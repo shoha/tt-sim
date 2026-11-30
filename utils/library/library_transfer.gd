@@ -468,8 +468,10 @@ static func _part(
 	}
 
 
-## The partial's files: {files: {path: bytes}, sizes: {path: int}, bytes: GLB and surface bytes}
-## or {error}. Without `with_data` the byte arrays are empty and sizes come from the disk.
+## The partial's files: {files: {path: bytes}, sizes: {path: int}, bytes: every file's bytes} or
+## {error}. Without `with_data` the byte arrays are empty and sizes come from the disk (the asset
+## pictures are encoded either way, LibraryPartialThumbs.attach). `partial.bytes` counts the GLB,
+## picture and surface bytes.
 static func _files_of(
 	folder: String,
 	read: Dictionary,
@@ -496,6 +498,11 @@ static func _files_of(
 		# A quote measures the bytes the bundle will hold (a digest is 64 characters either way).
 		entry["bytes"] = int(data["size"])
 		entry["sha256"] = (LibraryPartial.sha256_of(data["data"]) if with_data else "0".repeat(64))
+	# Each kept asset's picture, re-encoded small (a quote encodes too: its size is the bundle's).
+	var pictures := LibraryPartialThumbs.attach(folder, read, catalog["assets"], with_data)
+	files.merge(pictures["files"])
+	sizes.merge(pictures["sizes"])
+	payload += int(pictures["bytes"])
 	for name: String in selection["surfaces"]:
 		for relative: String in listing:
 			if relative.begins_with("surfaces/%s/" % name):
