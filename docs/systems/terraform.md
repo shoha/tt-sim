@@ -195,21 +195,22 @@ each read is an input or an earlier stage's write, and each array has one writer
 | 1 | compose | rect | compose prims | Hraw, SW | 0 (each kind's bounds seed it) |
 | 1b | smooth | rect | Hraw, SW | H0 | `SMOOTH_R` x `SMOOTH_PASSES`, 96 |
 | 2 | water_solve | graph | H0 at each body's read points, water prims | levels | exact read hit (`reads_hit`) |
-| 3 | carve | rect | H0, levels | H1, WL | 0; a moved level marks its arc bbox + `hw + CARVE_REACH_M` (5.5 m) as changed levels |
+| 3 | carve | rect | H0, levels | H1, WL, LN | 0; a moved level marks its arc bbox + `hw + CARVE_REACH_M` (5.5 m) as changed levels |
 | 3b | paths | line + rect | H1, WL, path prims | Hp, PM | 0; a moved profile seeds `hw + PATH_REACH_M` (1.7 m) |
 | 4 | pads (footprints) | line + rect | Hp, WL, wall prims | H2, FM, WM | 0; a moved pad seeds `thick + PAD_REACH_M` (2 m) |
 | 5a | slope | rect | H2 | SL | `SLOPE_R` 1 |
 | 5b | distance | rect | WM, PM, FM | DW, DP, DF | the largest cap, 48 (caps 48 / 24 / 24) |
 | 5c | look | rect | H2 | HB, CV | `LOOK_WIDE` 14 |
 | 5d | paint | rect | paint prims | PI, PW | 0 |
-| 6 | rules | rect | H2 WL SL DW DP DF PW PM PI CV, ground table | CT | 0 |
+| 6 | rules | rect | H2 WL LN SL DW DP DF PW PM PI CV, ground table | CT | 0 |
 | 7a | shade_blur | rect (doc) | H2, painted plan | SHB | 4 (`SHADE_BLUR_R` 2 doc samples) |
 | 7b | shade_smooth | rect (doc) | SHB, plan | SHS | 4 |
 | 7c | shade_gradient | rect (doc) | SHS, plan | SHG | 2 (`SHADE_DIFF_R` 1) |
 | 7d | shade_steep | rect (doc) | H2, plan | SHT | 2 |
 | 7e | shade_pack | rect (doc) | SHG, SHT, plan | SHD | 2 |
-| 7f | rule_fields | rect (doc), snapped to tiles | H2, plan | RF | 26 (`RULE_R_MAX` 12 + 1 doc samples) |
-| 7g | zone | rect (doc) | PI, PW, wet dressing, plan | ZN, ZC | 2 (`ZONE_BLUR_R` 1) |
+| 7f | rule_fields | rect (doc), snapped to tiles, deferred on held frames | H2, plan | RF | 26 (`RULE_R_MAX` 12 + 1 doc samples) |
+| 7f2 | wet | rect (doc) | the rules' reads, plan | WD | 0 |
+| 7g | zone | rect (doc) | PI, PW, WD, plan | ZN, ZC | 2 (`ZONE_BLUR_R` 1) |
 | 7h | skirt | edge | H2, plan | SK (record) | 0 |
 
 The Painted stages (card terraform-p3-painted-native, 2026-11-29; `terra_painted.{h,cpp}`) make the
@@ -229,12 +230,40 @@ tiles), which equals the GDScript over those blocks bit for bit and the game's w
 `settle_heights` over a dirty rect differs from its build the same way). Their whole-map inputs are
 the painted plan (`TerraCore.painted_plan(doc)`: the document step and extent, the rule constants,
 the zone plan, the skirt's fall and ring distances, each the value the game's own pass computes,
-`pow` and `cos` included) and the wet dressing (`set_wet`); they wait until a plan is set
+`pow` and `cos` included); they wait until a plan is set
 (`TerraCore.set_painted`), so a derive without one costs nothing. Cost (200 ft corpus, headless):
 1.46 ms for all eight over the whole map; a 41-dab held raise over the rivers 0.18 ms a derive (shade
 about 5 us a tile a pass, rule fields 7 us a tile). The ground's chunk streams or H2 tile textures
 would be stages here too: phase 3 card 0 chose the displaced grid, whose tile exports are
 `tile_bytes` kinds 4 (R32F H2) and 5 (the tile's rule fields) and `tile_range`, not stages.
+
+The wet stage (card terraform-p3-shore-and-rock, `terra 22 shore`, `terra 23 shore gaps`; `wet_rect` in `terra_fields.cpp`)
+is the wet dressing, which `WaterDressing.refresh` made in GDScript on the section maps before. Per
+document sample it evaluates the ground table's wet rows (`ground_rules.json`: a class with `"wet":
+"bed"` or `"wet": "shore"`) over the same fields the rules stage reads, so the shore is painted once,
+by the table: R is the union of the bed rows (`1 - prod(1 - w)`), G the union of the shore rows, B the
+depth in centimetres and A the wet line (1 under water, falling over `WET_LINE_M` 0.8 m from it and
+off as the bank rises 0.12 to 0.45 m above the water). The layout is `WaterDressing`'s, so the
+consumers (the Painted shader's `water_weights`, `PainterZoneMaps`, the scatter) read it unchanged.
+Two fields serve the shore: `rise` (H2 less LN, the level of the body that carved the sample, which
+carve writes; 1000 where no body did) keeps the band off high banks, and `bank` (DW less up to
+`BANK_WANDER_M` 3.2 m of a two-octave world-position noise at 4.5 and 1.6 m, `bank_wander`) gives it
+broad soft lobes rather than an even ribbon. The shore row's ceiling on `bank` is below zero (-1.0 m),
+so the broad apron comes and goes (on the corpus 356 of 755 low samples 1-2 m from the water carry it),
+and the `shore strip` row (dist_water <= 0.7, rise <= 0.3) keeps a narrow sand strip at every low
+waterline, so the grass reaches the water only where the bank rises (round 3 of the card: with the
+wander alone the grass reached low river banks too, and the wet band on grass read as an olive slab).
+The strip's width trades against an authored pond's opening: at 0.7 m a pond's apron is a ring again,
+uneven in width (open, `notes.md` "Round 5"). One distance field serves every body, so a tributary and its river, or an
+authored pond and a generated one, share one bank. Past the water distance's cap a sample is all zero
+for one compare. The `scree drift` row (concave `curv`, moderate slope) is CT's scree class at the feet
+of steep ground: 416 of the corpus's 440 scree samples lie within 2 m of ground past 40 degrees
+(`test_the_scree_row_sits_at_the_feet_of_steep_ground`), so no near-steep field was added. The stage runs on held frames too (not deferred): `TerraBridge.land_wet`
+copies it into `MapDocument.water_dressing` at a settled landing, at a stroke's end
+(`finish_held`, so the plants its release regrows read the new shore) and at the load, and while it
+does the water editor's jobs leave the dressing alone (`WaterEditor.derived_dressing`). A session
+without the Painted stages, or `TerraBridge.derive_wet` false (an A/B switch), keeps the GDScript
+dressing. Cost on the 200 ft corpus: 0.47 ms whole map, 0.09 ms a derive of the 41-dab held raise.
 
 `derive()` returns `usec` and `work` (tiles run) per stage name, `work.water_solved` (bodies
 solved), and the changed tiles per layer. Card 2 kept every body as it was; the regions follow the
@@ -273,7 +302,7 @@ doc: `stages()` (the table: name, shape, reads, writes, halo, reach_m), `arrays(
 bytes a sample), `array_bytes(name)` (a per-sample array's whole-map bytes) and
 `debug_set_sample(name, i, j, value, dirty_all)` (sets one sample outside the chain and marks it,
 or the whole array, changed for the next `derive()`). The Painted stages: `set_painted_plan(plan)`,
-`set_wet(bytes)`, `painted_bytes(name, doc_rect)` (a document-grid array's bytes over a rect, the
+`painted_bytes(name, doc_rect)` (a document-grid array's bytes over a rect, the
 texture's), `painted_fields(doc_rect)` (`sample_fields`' form), `painted_skirt()`
 (`skirt_vertex_mirror`'s form) and `derive()`'s `"painted"` (each output's changed document rect);
 the displaced grid's `tile_bytes` kinds 4 and 5 and `tile_range(tile, stride)`. The registry: `kinds()` (per kind id, name,

@@ -37,8 +37,8 @@ extends RefCounted
 signal pond_hints_landed(hints: Array)
 signal river_hints_landed(hints: Array)
 
-## What carve_river() returns for a river that waits for the edit before it: not an id yet, not
-## a refusal (as StructureEditor.QUEUED).
+## What carve_river() returns for a river that waits for the edit before it: not an id yet, not a
+## refusal (as StructureEditor.QUEUED).
 const QUEUED := 0
 
 ## Why the last carve_river() or paint_pond_begin() made nothing (last_refusal), for the tool.
@@ -58,8 +58,9 @@ var last_hints: Array = []
 var last_report: Dictionary = {}
 ## True: compute() runs on a worker (the Water tool). False: on this thread (tests, probes).
 var use_worker: bool = false
-## Microseconds of the last water edit's parts (main thread, and the worker's "compute"),
-## for measurement.
+## True while the derive writes the wet dressing (TerraBridge.land_wet): jobs keep the document's.
+var derived_dressing := false
+## Microseconds of the last water edit's parts (main thread, and the worker's "compute").
 var timings: Dictionary = {}
 ## A pond stroke in progress: {"id", "depth", "before": WaterEdit.model_of(), "rect": Rect2i
 ## of samples painted}, or {}.
@@ -391,12 +392,11 @@ func cancel_stroke() -> void:
 		WaterEdit.apply_model(_editor().document, stroke.before)
 
 
-## The wet dressing and the water surface from the document as it is now (a sculpt stroke on
-## a map with water; its undo and redo), then `then` (optional): the stroke's rock keeping and
-## regeneration, which read the new dressing. With use_worker (P4-5) the dressing is computed
-## on a worker from a snapshot, like an edit's, and lands on a later frame (step(), or at once
-## from finish_work()); it cost the main thread 110-175 ms on a 150 ft map with water. A map
-## without water has nothing to refresh: `then` runs at once.
+## The wet dressing and the water surface from the document as it is now (a sculpt stroke on a
+## map with water; its undo and redo), then `then` (optional): the stroke's rock keeping and
+## regeneration, which read the new dressing. With use_worker (P4-5) the dressing is computed on a
+## worker from a snapshot, like an edit's, and lands on a later frame (step(), or at once from
+## finish_work()); it cost the main thread 110-175 ms on a 150 ft map. No water: `then` at once.
 func refresh(then: Callable = Callable()) -> void:
 	finish_work()
 	var doc := _editor().document
@@ -407,7 +407,7 @@ func refresh(then: Callable = Callable()) -> void:
 	timings = {}
 	var snapshot := snapshot_of(doc)
 	var result := {}
-	var spec := {"kind": "dressing", "then": then}
+	var spec := {"kind": "dressing", "then": then, "derived": derived_dressing}
 	var job := {"task": -1, "spec": spec, "result": result, "before": {}, "dressing_before": {}}
 	if use_worker:
 		job.task = WorkerThreadPool.add_task(
@@ -420,13 +420,12 @@ func refresh(then: Callable = Callable()) -> void:
 	finish_work()
 
 
-## Landing a dressing refresh (refresh()): the field, the ground's texture, the surface, then
-## the caller's follow-up.
+## Lands a dressing refresh (refresh()): the field, its texture, the surface, then the follow-up.
 func _land_dressing(spec: Dictionary, result: Dictionary) -> void:
 	var e := _editor()
 	var t0 := Time.get_ticks_usec()
-	e.document.water_dressing = result.dressing
-	if is_instance_valid(e.terrain):
+	e.document.water_dressing = result.get("dressing", e.document.water_dressing)
+	if is_instance_valid(e.terrain) and result.has("dressing"):
 		e.terrain.refresh_water_dressing()
 	if is_instance_valid(e.map_root):
 		AuthoredWater.refresh_map(e.map_root, e.document)
@@ -590,7 +589,8 @@ static func compute(snapshot: MapDocument, spec: Dictionary, out: Dictionary) ->
 			snapshot.water_bodies = bodies
 			snapshot.heights = fit.heights
 	var at := Time.get_ticks_usec()
-	out["dressing"] = WaterDressing.refresh(snapshot)
+	if not bool(spec.get("derived", false)):
+		out["dressing"] = WaterDressing.refresh(snapshot)
 	parts["dressing"] = Time.get_ticks_usec() - at
 	at = Time.get_ticks_usec()
 	if String(spec.kind) != "dressing":
@@ -724,6 +724,7 @@ static func _with_pond(doc: MapDocument, body: WaterBody) -> Array[WaterBody]:
 func _start(spec: Dictionary, before: Dictionary, prior: Variant = null) -> void:
 	var doc := _editor().document
 	timings = {}
+	spec["derived"] = derived_dressing
 	var snapshot := snapshot_of(doc)
 	var result := {}
 	var job := {
@@ -832,7 +833,7 @@ func _land() -> void:
 	region = region.grow(ceili(shore / minf(cell_step.x, cell_step.y))).intersection(
 		Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	)
-	doc.water_dressing = result.dressing
+	doc.water_dressing = result.get("dressing", doc.water_dressing)
 	if is_instance_valid(e.map_root):
 		AuthoredWater.refresh_map(e.map_root, doc)
 	_then(_settle.bind(String(spec.label), stroke, diff, job, region))

@@ -388,6 +388,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 	# before anything is built from them (the bridge's whole swap, TerraBridge; about 40 ms at
 	# 320 ft, waited a frame at a time).
 	var session := add_terra_session(root, doc)
+	var bridge: RefCounted = null
 	if session != null:
 		while session.call("attaching"):
 			await tree.process_frame
@@ -395,7 +396,7 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 			if is_superseded.call():
 				root.free()
 				return null
-		var bridge: RefCounted = (load(TERRA_BRIDGE) as GDScript).new()
+		bridge = (load(TERRA_BRIDGE) as GDScript).new()
 		bridge.call("attach", session)
 		bridge.call("swap_heights")
 		bridge.call("swap_water")
@@ -464,6 +465,9 @@ func _create_authored_root_async(doc: MapDocument) -> Node3D:
 		GroundGrid.attach(terrain, session.call("settled_derive"))
 		session.call("take_fields_changed")
 		chunk_cells.clear()
+		# The wet dressing from the derive's wet stage from now on (TerraBridge.land_wet; card
+		# terraform-p3-shore-and-rock): the load's GDScript dressing gives way to the ground table's.
+		bridge.call("land_wet")
 	var next := 0
 	while next < chunk_cells.size():
 		await tree.process_frame

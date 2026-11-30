@@ -25,7 +25,7 @@ const SWITCH_SETTING := "tt_sim/terrain/core"
 ## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
 const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 21 digests"
+const NATIVE_VERSION := "terra 23 shore gaps"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -40,7 +40,12 @@ const FIELDS := {
 	"height": 7,
 	"path_cov": 8,
 	"curv": 9,
+	"rise": 10,
+	"bank": 11,
 }
+## A class's "wet" key: the wet dressing channel its rows paint (the derive's wet stage, card
+## terraform-p3-shore-and-rock), as TerraDerive.set_rules reads it after a row's terms.
+const WET_CHANNELS := {"bed": 1, "shore": 2}
 
 ## The built-in kinds' ids, for code that names one. Each kind's script in the registry
 ## (TerraKinds, utils/terraform/kinds/) is its source and holds its float layout; test_terra_kinds
@@ -147,30 +152,31 @@ static func painted_plan(doc: MapDocument) -> Dictionary:
 	}
 
 
-## Turns on the Painted stages of `derive` for `doc`: its plan and its wet dressing. The next derive
-## runs them over the whole map; false when the derive refuses the plan.
+## Turns on the Painted stages of `derive` for `doc` (its plan). The next derive runs them over the
+## whole map, the wet dressing among them; false when the derive refuses the plan.
 static func set_painted(derive: RefCounted, doc: MapDocument) -> bool:
-	if not derive.call("set_painted_plan", painted_plan(doc)):
-		return false
-	derive.call("set_wet", doc.water_dressing)
-	return true
+	return derive.call("set_painted_plan", painted_plan(doc))
 
 
 ## The ground table from ground_rules.json, packed as TerraDerive.set_rules reads it: per row
-## [class, term count, (field, lo, hi, soft) per term]; class -1 is the painted surface, and a
-## null bound is unbounded.
+## [class, term count, (field, lo, hi, soft) per term, wet channel]; class -1 is the painted
+## surface, a null bound is unbounded, and the wet channel is the row's class's "wet" key
+## (WET_CHANNELS; 0 for none).
 static func load_rules() -> Array:
 	var data: Variant = JSON.parse_string(FileAccess.get_file_as_string(RULES_PATH))
 	if not data is Dictionary:
 		push_warning("TerraCore: %s is not a JSON object" % RULES_PATH)
 		return []
 	var classes: Array = []
+	var wet: Array = []
 	for c: Dictionary in data.get("classes", []):
 		classes.append(c.get("name", ""))
+		wet.append(WET_CHANNELS.get(c.get("wet", ""), 0))
 	var rows: Array = []
 	for row: Dictionary in data.get("rows", []):
 		var cls: Variant = row.get("class", 0)
-		var packed := PackedFloat32Array([-1.0 if cls is float else float(classes.find(cls))])
+		var at := -1 if cls is float else classes.find(cls)
+		var packed := PackedFloat32Array([float(at)])
 		var terms: Array = row.get("terms", [])
 		packed.append(float(terms.size()))
 		for t: Array in terms:
@@ -178,6 +184,7 @@ static func load_rules() -> Array:
 			packed.append(-1e9 if t[1] == null else float(t[1]))
 			packed.append(1e9 if t[2] == null else float(t[2]))
 			packed.append(float(t[3]))
+		packed.append(float(wet[at]) if at >= 0 else 0.0)
 		rows.append(packed)
 	return rows
 

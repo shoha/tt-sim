@@ -58,9 +58,22 @@ struct PaintedIn {
 	const float *H2 = nullptr;
 	const uint8_t *PI = nullptr, *PW = nullptr;
 	int pitch = 0;
-	const std::vector<uint8_t> *wet = nullptr; // the wet dressing, w * h * 4 bytes, or empty
+	const uint8_t *WD = nullptr; // the wet stage's dressing, w * h * 4 bytes (document grid)
 	float h2(int a, int b) const { return H2[int64_t(2 * b) * pitch + 2 * a]; }
 };
+
+// The wet stage (card terraform-p3-shore-and-rock; replaces WaterDressing.refresh on a map with a
+// terrain section). Per document sample, RGBA8 in WaterDressing's layout so every reader keeps its
+// bytes' meaning: R the bed and G the shore, each the union of the ground table's rows whose class
+// carries that "wet" key, over the rules' fields at the sample (so a row added to the table is the
+// look's whole extension); B the depth in centimetres; A the wet line, 1 in the water and falling to
+// 0 over WET_LINE_M of its distance field (DW), and with the rise over the water's level.
+constexpr int WET_BED = 1;
+constexpr int WET_SHORE = 2;
+constexpr double WET_LINE_M = 0.8;
+constexpr double WET_RISE_START_M = 0.12;
+constexpr double WET_RISE_END_M = 0.45;
+constexpr double WET_DEPTH_SCALE = 100.0;
 
 /// The document rect a derive rect holds: the even derive samples inside it.
 inline Rect doc_rect(const Rect &r) {

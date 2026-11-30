@@ -724,11 +724,10 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	rig.root.free()
 
 
-## The bed TerraBridge draws (WaterDressing.block from the derived levels) is the water editor's
-## dressing for the same water, byte for byte (the block's distance field sees every wet sample in
-## reach). The derive's own WL and the bodies' levels the water editor reads differ along the banks
-## and at the river's ends: 1307 of 16611 samples past 8 in a channel when measured (round 5), the
-## pop left when that dressing lands; the bound only catches it growing.
+## WaterDressing.block (the bed a session without the Painted stages draws from the derived levels)
+## is compute()'s dressing for the same water, byte for byte (the block's distance field sees every
+## wet sample in reach); and the dressing the release landed is the derive's wet stage's, byte for
+## byte (TerraBridge.land_wet: one writer, so no pop when the water editor's landing follows).
 func _assert_bed_matches_dressing(rig: TerraRig) -> void:
 	var doc := rig.editor.document
 	var cols := doc.samples_x()
@@ -783,7 +782,11 @@ func _assert_bed_matches_dressing(rig: TerraRig) -> void:
 		% [rect, same, rect.get_area(), off, by_channel, worst, rig.session().bridge.last_bed_usec]
 	)
 	assert_eq(same, rect.get_area(), "the block is compute()'s field over its rect")
-	assert_lt(off, maxi(rect.get_area() / 10, 1), "the derived bed is near the landed dressing")
+	# With the Painted stages on (TerraRig's grid) the landed dressing is the derive's own (its wet
+	# stage, TerraBridge.land_wet; card terraform-p3-shore-and-rock), not WaterDressing's: `off` only
+	# measures how far the ground table's shore has moved from the GDScript one.
+	var wd: PackedByteArray = rig.session().settled_derive().call("painted_bytes", "WD", Rect2i())
+	assert_true(doc.water_dressing == wd, "the landed dressing is the derive's wet stage")
 
 
 ## The scatter rows of `rig` drawn (not hidden) standing in the derive's water now.
