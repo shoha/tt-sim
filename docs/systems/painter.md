@@ -3869,12 +3869,24 @@ planes).
   stage could serve it if the line's reach ever proves too coarse.
 - Look: one plane (lit by a fixed tilt down its fall line, so the face takes one value and does not
   read as a rounded log), the earth's lit a little quieter, its shade the lit hue at the shade's
-  value by day and the mood's own shade a step toward grey at dusk (`bank_warm`,
-  `PainterBankMap.warmth()`: 0 under 2 degrees of sun, 1 from 14), a dark band 0.3 m under the
-  grass lip, a cooler foot, and grass tongues that hang from the lip (a pixel is grass when its fall
-  line meets the grass within the tongue's length uphill, the length from a noise read along the
-  fall line), so a tongue is never an island on the face. No rock lip or foot on a bank.
-- Notes and captures: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_banks/`.
+  value by day and the rock's mauve shade at dusk, the mood's key for a face in shade (`bank_warm`,
+  `PainterBankMap.warmth()`: 0 under 2 degrees of sun, 1 from 14), a darker band under the grass
+  lip whose reach (0.03 to 0.3 m) varies along the lip and breaks at a bristle's scale, a cooler
+  foot, and grass tongues that hang from the lip (a pixel is grass when its fall line meets the
+  grass within the tongue's length uphill, the length from a noise read along the fall line), so a
+  tongue is never an island on the face. No rock lip or foot on a bank.
+- Hysteresis (card look-banks-polish): the taps that ask whether grass lies up or down the fall line
+  (the tongues; the thin-bank rule, grass 0.4 m both up and down) read the field without the wander
+  and against `BANK_GRASS` 0.22, under the bank's own edge (0.3). The hairpin's faces sit at a role
+  of 0.3 to 0.4 over most of their area, so with the edge's own threshold the thin-bank rule found
+  "grass" on both sides inside a face and cut a lens through one bank and a diagonal band through
+  the other; the mask, the slope, steepness and rock tests dropped nothing there (debug captures).
+- Open: the banks' edges are still smooth vector lines against the meadow's brush marks up close.
+  The ground's own marks carried over the edge (a mark across the edge takes the side of its
+  middle) read best but cost about 0.08 ms, and a stroke-frame noise edge about 0.03 ms and read
+  chewed; with the banks at about +0.05 ms over the pre-banks ground neither fits the budget.
+- Notes and captures: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_banks/`
+  (`polish/` for the polish card).
 
 ## Verification
 
