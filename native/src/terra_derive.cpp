@@ -13,6 +13,7 @@
 
 #include "terra_kinds.h"
 #include "terra_pool.h"
+#include "terra_sha256.h"
 
 namespace terra {
 
@@ -79,6 +80,77 @@ static uint64_t fnv(const void *data, size_t n, uint64_t h = 1469598103934665603
 	return h;
 }
 
+// fnv() of `n` bytes in 64 KB steps into `h`, stopping (false) once `cancel` is set: the same value
+// as fnv() when it runs to the end.
+static bool fnv_until(const void *data, size_t n, const std::atomic<bool> &cancel, uint64_t &h) {
+	const size_t step = size_t(1) << 16;
+	const uint8_t *p = static_cast<const uint8_t *>(data);
+	h = 1469598103934665603ull;
+	for (size_t at = 0; at < n; at += step) {
+		if (cancel.load(std::memory_order_relaxed)) {
+			return false;
+		}
+		h = fnv(p + at, std::min(step, n - at), h);
+	}
+	return true;
+}
+
+static void put_s64(std::vector<uint8_t> &b, int64_t v) {
+	const size_t at = b.size();
+	b.resize(at + 8);
+	std::memcpy(&b[at], &v, 8);
+}
+
+static void put_f64(std::vector<uint8_t> &b, double v) {
+	const size_t at = b.size();
+	b.resize(at + 8);
+	std::memcpy(&b[at], &v, 8);
+}
+
+static void put_f32(std::vector<uint8_t> &b, float v) {
+	const size_t at = b.size();
+	b.resize(at + 4);
+	std::memcpy(&b[at], &v, 4);
+}
+
+// TerraCache.water_digest of water_records(), byte for byte (little-endian): per river its id, its
+// receivers' ids (-1 none) and fall count (s64), its half width (f64), then its levels, its line
+// (x, z per point) and its chute levels, each an s64 count and the float32 values; per pond its id
+// (s64) and level (f64). The first 8 bytes of the SHA-256 of that, as an s64; no water hashes no
+// bytes.
+static int64_t water_digest(const Water &water) {
+	std::vector<uint8_t> b;
+	for (const River &r : water.rivers) {
+		put_s64(b, int64_t(r.id));
+		put_s64(b, r.recv_river >= 0 ? int64_t(water.rivers[r.recv_river].id) : -1);
+		put_s64(b, r.recv_pond >= 0 ? int64_t(water.ponds[r.recv_pond].id) : -1);
+		put_s64(b, int64_t(r.falls.size()));
+		put_f64(b, double(r.hw));
+		put_s64(b, int64_t(r.level.size()));
+		for (float v : r.level) {
+			put_f32(b, v);
+		}
+		put_s64(b, int64_t(r.l.n()) * 2);
+		for (int k = 0; k < r.l.n(); k++) {
+			put_f32(b, float(r.l.x[k]));
+			put_f32(b, float(r.l.z[k]));
+		}
+		put_s64(b, int64_t(r.chute.size()));
+		for (float v : r.chute) {
+			put_f32(b, v);
+		}
+	}
+	for (const Pond &p : water.ponds) {
+		put_s64(b, int64_t(p.id));
+		put_f64(b, double(p.level));
+	}
+	uint8_t sum[32];
+	sha256(b.data(), b.size(), sum);
+	int64_t out = 0;
+	std::memcpy(&out, sum, 8);
+	return out;
+}
+
 } // namespace terra
 
 using namespace terra;
@@ -97,18 +169,118 @@ TerraDerive::~TerraDerive() {
 	if (async_thread.joinable()) {
 		async_thread.join();
 	}
+	join_hash();
 }
 
 void TerraDerive::derive_async() {
 	if (async_running) {
 		return;
 	}
+	join_hash();
 	async_running = true;
 	async_done.store(false);
-	async_thread = std::thread([this] {
-		async_result = derive();
+	const bool hash = !held;
+	async_thread = std::thread([this, hash] {
+		async_result = derive_now();
+		if (hash) {
+			// The checked digests as this derive settles (card terraform-digests): the readers on the
+			// main thread (a gesture's press and landing, a peer's check) then hash nothing.
+			Clock::time_point t = Clock::now();
+			Dictionary d;
+			if (hash_checked(d)) {
+				checked = d;
+				checked_gen = gen;
+				n_worker++;
+			}
+			async_result["checked_usec"] = us_since(t);
+		}
 		async_done.store(true);
 	});
+}
+
+bool TerraDerive::hash_checked(Dictionary &out) {
+	uint64_t h[3] = { 0, 0, 0 };
+	bool ok[3] = { false, false, false };
+	const void *data[3] = { H2.data(), WL.data(), CT.data() };
+	const size_t bytes[3] = { H2.size() * 4, WL.size() * 4, CT.size() };
+	auto run = [&](int k) { ok[k] = fnv_until(data[k], bytes[k], hash_cancel, h[k]); };
+	// One FNV chain per array, so three threads (the chains cannot split); about 2.4 MB each at 320 ft.
+	std::thread wl(run, 1), ct(run, 2);
+	run(0);
+	wl.join();
+	ct.join();
+	if (!ok[0] || !ok[1] || !ok[2]) {
+		return false;
+	}
+	Dictionary d;
+	d["H2"] = int64_t(h[0]);
+	d["WL"] = int64_t(h[1]);
+	d["CT"] = int64_t(h[2]);
+	PackedFloat32Array f = falls();
+	d["falls"] = int64_t(fnv(f.ptr(), size_t(f.size()) * 4));
+	uint64_t wh = 1469598103934665603ull;
+	for (const Wall &w : walls) {
+		wh = fnv(w.pad.data(), w.pad.size() * 4, wh);
+		wh = fnv(w.solid.data(), w.solid.size(), wh);
+	}
+	d["walls"] = int64_t(wh);
+	d["water"] = water_digest(water);
+	out = d;
+	return true;
+}
+
+void TerraDerive::start_hash() {
+	join_hash();
+	const uint64_t at = gen;
+	hash_done.store(false);
+	hash_thread = std::thread([this, at] {
+		Dictionary d;
+		if (hash_checked(d)) {
+			checked = d;
+			checked_gen = at;
+			n_worker++;
+		}
+		hash_done.store(true);
+	});
+}
+
+void TerraDerive::join_hash() {
+	if (!hash_thread.joinable()) {
+		return;
+	}
+	hash_cancel.store(true);
+	hash_thread.join();
+	hash_cancel.store(false);
+}
+
+Dictionary TerraDerive::checked_digests() {
+	if (is_busy()) {
+		return Dictionary();
+	}
+	if (hash_thread.joinable()) {
+		if (!hash_done.load()) {
+			n_waited++;
+		}
+		hash_thread.join();
+	}
+	if (checked_gen != gen) {
+		// The arrays moved without a settle (a held frame's derive): hashed here, once.
+		Dictionary d;
+		hash_checked(d);
+		checked = d;
+		checked_gen = gen;
+		n_caller++;
+	}
+	return checked.duplicate();
+}
+
+Dictionary TerraDerive::hash_stats() const {
+	Dictionary out;
+	out["full"] = n_full.load();
+	out["worker"] = n_worker.load();
+	out["caller"] = n_caller.load();
+	out["waited"] = n_waited.load();
+	return out;
 }
 
 bool TerraDerive::is_busy() const {
@@ -153,7 +325,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 20 held snap";
+	return "terra 21 digests";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -182,6 +354,8 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 	// The document caps a map at 641 samples per axis, so a derive grid at 1281.
 	w = std::clamp<int64_t>(w, 2, 4096);
 	h = std::clamp<int64_t>(h, 2, 4096);
+	join_hash();
+	gen++;
 	g.init(int(w), int(h), double(extent.x), double(extent.y));
 	size_t n = size_t(g.w) * size_t(g.h);
 	for (std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
@@ -352,6 +526,8 @@ void TerraDerive::set_rules(const Array &rows) {
 }
 
 void TerraDerive::seed_all() {
+	join_hash();
+	gen++;
 	coat_cache.clear();
 	for (int a = 0; a < A_COUNT; a++) {
 		if (ARRAYS[a].kind == K_INPUT) {
@@ -965,6 +1141,18 @@ int TerraDerive::run_edge(const Dirty &region, Pass &ps) {
 }
 
 Dictionary TerraDerive::derive() {
+	Dictionary out = derive_now();
+	if (!held) {
+		start_hash();
+	}
+	return out;
+}
+
+Dictionary TerraDerive::derive_now() {
+	// The hash thread reads what this writes (a no-op on the async derive's thread: derive_async
+	// joined it).
+	join_hash();
+	gen++;
 	Clock::time_point t_all = Clock::now();
 	Pass ps;
 	ps.full = seed_rules && seeds[A_COMPOSE_PRIMS].samples() == int64_t(g.w) * g.h;
@@ -1431,6 +1619,8 @@ void TerraDerive::debug_set_sample(const String &name, int64_t i, int64_t j, dou
 	if (a < 0 || ARRAYS[a].kind != K_SAMPLES || a == A_CT || i < 0 || j < 0 || i >= g.w || j >= g.h) {
 		return;
 	}
+	join_hash();
+	gen++;
 	coat_cache.clear();
 	tail_broken = true;
 	int64_t o = j * g.w + i;
@@ -1488,6 +1678,7 @@ Dictionary TerraDerive::digests() const {
 	add("ZC", ZC);
 	add("SKP", sk_pos);
 	add("SKN", sk_nrm);
+	n_full++;
 	std::vector<uint64_t> h(jobs.size());
 	auto hash = [&](int k) { h[k] = fnv(jobs[k].data, jobs[k].bytes); };
 	// An async derive owns the pool (and is writing the arrays): hash on the caller alone then.
@@ -1601,6 +1792,8 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("falls"), &TerraDerive::falls);
 	ClassDB::bind_method(D_METHOD("walls"), &TerraDerive::walls_out);
 	ClassDB::bind_method(D_METHOD("digests"), &TerraDerive::digests);
+	ClassDB::bind_method(D_METHOD("checked_digests"), &TerraDerive::checked_digests);
+	ClassDB::bind_method(D_METHOD("hash_stats"), &TerraDerive::hash_stats);
 	ClassDB::bind_method(D_METHOD("memory_bytes"), &TerraDerive::memory_bytes);
 	ClassDB::bind_method(D_METHOD("water_records"), &TerraDerive::water_records);
 	ClassDB::bind_method(D_METHOD("grid"), &TerraDerive::grid);
