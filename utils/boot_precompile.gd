@@ -20,6 +20,10 @@ extends Node
 ## the main thread carries on, loading what is left itself. A window close while the worker runs
 ## waits for it (_notification), because quitting under a compile crashes.
 ##
+## A door taken soon after the title stops the worker with ROOTS left (the procgen structure doors
+## come late in the list); resume() starts a second precompile over what is left once the authoring
+## map is in, so the first wall or building does not compile them in its frame.
+##
 ## `first` goes ahead of ROOTS: on a first launch Root puts the graphics warm-up's screen there,
 ## whose scripts reach the same web (its load was a 2.1 s frame before the first one; perf audit
 ## S6), and starts the warm-up behind the title on `first_loaded`.
@@ -68,6 +72,8 @@ static var _stranded: Array[Thread] = []
 
 ## Loaded before ROOTS, in order (see the class doc). Set before the node enters the tree.
 var first: PackedStringArray = []
+## The doors loaded after `first`: ROOTS, or the ones a stopped precompile left (resume()).
+var roots: PackedStringArray = ROOTS
 ## Scripts the worker compiled, and the time it took (ms), for the boot trace.
 var compiled := 0
 var spent_ms := 0.0
@@ -85,6 +91,37 @@ var _closing := false
 static func finish_current() -> void:
 	if is_instance_valid(current):
 		current.finish()
+
+
+## The script ROOTS not loaded yet: what a precompile stopped at a door left (none once it
+## finished). Scenes are left out: nothing holds the map scene once its map is made (so it leaves
+## the cache), while the scripts it compiled stay.
+static func left() -> PackedStringArray:
+	var out := PackedStringArray()
+	for path in ROOTS:
+		if path.ends_with(".gd") and not ResourceLoader.has_cached(path):
+			out.append(path)
+	return out
+
+
+## Goes on with what a precompile stopped at a door left, on a new worker under `parent` (deferred:
+## the caller may be setting up its children), once the map that door opened is in: an authoring map
+## opened soon after the title left the procgen structure doors uncompiled, and the first stone wall
+## compiled them in its place frame, 0.96 to 1.42 s (card perf-first-use). A wall placed while it
+## runs waits only for the door in flight (ResourceLoader). Returns it, or null when one runs or
+## every root is loaded.
+static func resume(parent: Node) -> BootPrecompile:
+	if is_instance_valid(current) or parent == null or not parent.is_inside_tree():
+		return null
+	var rest := left()
+	if rest.is_empty():
+		return null
+	var precompile := BootPrecompile.new()
+	precompile.name = "BootPrecompileResumed"
+	precompile.roots = rest
+	current = precompile
+	parent.add_child.call_deferred(precompile)
+	return precompile
 
 
 func _enter_tree() -> void:
@@ -149,7 +186,7 @@ func _process(_delta: float) -> void:
 		_delay -= 1
 		return
 	_thread = Thread.new()
-	_thread.start(_run.bind(first + ROOTS))
+	_thread.start(_run.bind(first + roots))
 
 
 func _send_first() -> void:

@@ -43,7 +43,9 @@ extends RefCounted
 ## frame). With an authoring editor the landing is spread: the written rect goes to the height
 ## queue within the frame budgets (HeightEditor.work(), drained by its step()), and the water
 ## conversion (TerraWaterBridge.bodies and region, about 30 ms at 320 ft) runs on a worker over a
-## snapshot (_start_water), written and handed to land_external by step() once the task is done.
+## snapshot (_start_water), written and handed to land_external by step() once the task is done
+## and the water editor computes nothing on its own worker (a sculpt release's wet dressing refresh,
+## which the landing would otherwise wait for; card perf-first-use).
 ## TerraEditor lands a gesture's ground only after both (its _ground_busy), so everything lands in
 ## stage order; finish_water() lands a conversion at once (finish_work, the load), and a bridge
 ## freed meanwhile parks its task with TerraSession's reaper. Without an editor (play, tests of
@@ -270,14 +272,27 @@ func water_pending() -> bool:
 	return not _water_job.is_empty()
 
 
-## One frame (TerraEditor.step): lands the water conversion once its worker has finished. Never
-## waits.
+## One frame (TerraEditor.step): lands the water conversion once its worker has finished and the
+## water editor's own worker has too (_water_computing). Never waits.
 func step() -> void:
 	_tell_wet()
 	_show_hidden()
 	if _water_job.is_empty() or not WorkerThreadPool.is_task_completed(int(_water_job.task)):
 		return
+	if _water_computing():
+		return
 	_land_job()
+
+
+## True while the authoring editor's water editor computes on its worker (WaterEditor.is_computing:
+## a sculpt release's wet dressing refresh, about 390 ms at 320 ft), which a landing would wait for
+## (_land_water finishes the water editor's work first); the conversion lands on the first frame
+## after (card perf-first-use: landed at once, the first sculpt release that moved a forest map's
+## water made one frame of 174-389 ms, all of it that wait).
+func _water_computing() -> bool:
+	var editor := _editor_now()
+	var water: WaterEditor = editor.get("water") if editor != null else null
+	return water != null and water.is_computing()
 
 
 ## Lands the water conversion in flight at once, waiting for its worker (TerraEditor.finish_work,
