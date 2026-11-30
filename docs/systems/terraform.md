@@ -512,6 +512,18 @@ document's record (crossings, structures, walls and the save read them).
   held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's
   first fill (the load) shows its water at once. Switch off: nothing of this runs
   (`test_terra_water_arrival`).
+  Plants in new water go on its landing frame (part 2): the scatter keeps plants out of the
+  document's water, which the spread landing writes 0.5 to 1.5 s later, so `TerraBridge.land()`, on
+  the landing that starts a water conversion with an authoring editor, hands TerraWaterBodies' H2
+  and WL over the moved rect to `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
+  scatter's `hidden` by path): every row over water at least 5 cm deep has its settled instance
+  collapsed in place (the Painted grass marks are those instances) and is listed hidden;
+  `cells_applied` names its cells, and the painted trees and bushes read the rows less the hidden
+  ones (`PainterTreeRows.drawn_rows`). The rows stay the document's. `TerraBridge.step()` shows the
+  rows the regeneration kept once the conversion, the water editor's landing and the scatter's
+  regeneration are done; a regeneration that removes a hidden row does not shrink it into view.
+  Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
+  `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples

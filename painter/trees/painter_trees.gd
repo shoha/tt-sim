@@ -260,7 +260,7 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 	var fresh := {}
 	var old: Array = []
 	for cell: Vector2i in cells:
-		var by_asset: Dictionary = scatter.cell_rows(cell)
+		var by_asset := PainterTreeRows.drawn_rows(scatter, cell)
 		_hide_cell(scatter, cell, by_asset)
 		old.append_array(index.get(cell, []))
 		var one := {}
@@ -294,7 +294,7 @@ func _cell_index(scatter: Node) -> Dictionary:
 	if not _cell_keys.has(id):
 		var index := {}
 		for cell: Vector2i in scatter.cell_keys():
-			index[cell] = PainterTreeRows.keys_of(scatter.cell_rows(cell))
+			index[cell] = PainterTreeRows.keys_of(PainterTreeRows.drawn_rows(scatter, cell))
 		_cell_keys[id] = index
 	return _cell_keys[id]
 

@@ -16,14 +16,19 @@ var history: AuthoringHistory = null
 
 
 ## The corpus map under `parent` (in the tree, so the session polls), `with_section` false for the
-## same flat map without its terrain section.
-static func build(parent: Node, with_section := true) -> TerraRig:
+## same flat map without its terrain section; `with_scatter` gives it an empty AuthoredScatter (the
+## corpus paints no biome, so the load makes none) for a test to paint.
+static func build(parent: Node, with_section := true, with_scatter := false) -> TerraRig:
 	var rig := TerraRig.new()
 	rig.corpus = TerraCorpus.build(CELLS)
 	rig.doc = MapDocument.create_flat(CELLS, "grass", "v", 3)
 	if with_section:
 		rig.doc.terra = rig.corpus.terra
 	rig.root = await MapSourceLoader.new(parent.get_tree()).build_async("", rig.doc)
+	if with_scatter and rig.root.get_node_or_null(MapSourceLoader.SCATTER_NODE) == null:
+		var scatter := AuthoredScatter.create()
+		scatter.name = MapSourceLoader.SCATTER_NODE
+		rig.root.add_child(scatter)
 	rig._edit_under(parent)
 	return rig
 

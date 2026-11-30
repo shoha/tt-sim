@@ -1,0 +1,124 @@
+extends GutTest
+## Plants in new water go on the water's landing frame (card terraform-p3-arrival, part 2;
+## ScatterHide, TerraBridge "Plants in new water"): over the corpus map (TerraRig) with the switch
+## on and a meadow painted over it, a released river's landing hides every scatter row standing in
+## the derive's water at once (each one's settled instance collapsed), and once the water and the
+## scatter's regeneration have landed nothing is hidden and the rows are those the same release
+## grows with the hide off.
+
+const MEADOW := "grassland_meadow_summer_s1"
+const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
+
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraCore.switch_override = null
+	for rig in _rigs:
+		if is_instance_valid(rig.root):
+			rig.root.free()
+	_rigs.clear()
+
+
+## A level grid of 4 x 3 samples at 1 m from (0, 0), water 0.3 m deep on its right column and 0.02
+## m (a film) on the one beside it.
+func _grid() -> Dictionary:
+	var h := PackedFloat32Array([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+	var wl := PackedFloat32Array([0, 0, 0.02, 0.3, 0, 0, 0.02, 0.3, 0, 0, 0.02, 0.3])
+	return {
+		"h": h,
+		"wl": wl,
+		"grid": Vector2i(4, 3),
+		"origin": Vector2.ZERO,
+		"step": Vector2.ONE,
+		"rect": Rect2i(0, 0, 4, 3),
+	}
+
+
+func _row(rows: PackedFloat32Array, x: float, z: float) -> void:
+	rows.append_array(PackedFloat32Array([x, 0, z, 0, 0, 0, 1, 1, 1, 1]))
+
+
+func test_wet_rows_are_the_rows_over_deep_enough_water() -> void:
+	var rows := PackedFloat32Array()
+	_row(rows, 0.2, 1.0)  # dry
+	_row(rows, 2.1, 1.0)  # the film: kept
+	_row(rows, 2.8, 0.1)  # nearest sample (3, 0): deep
+	_row(rows, 3.4, 2.0)  # deep
+	_row(rows, 9.0, 1.0)  # off the grid
+	assert_eq(ScatterHide.wet_rows(rows, _grid()), PackedInt32Array([2, 3]))
+	var wet := _grid()
+	wet["rect"] = Rect2i(0, 1, 4, 2)
+	assert_eq(ScatterHide.wet_rows(rows, wet), PackedInt32Array([3]), "only within the rect")
+
+
+func _rig(hide: bool) -> TerraRig:
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self, true, true)
+	_rigs.append(rig)
+	rig.session().bridge.set("hide_wet", hide)
+	var editor := rig.editor
+	assert_true(editor.begin_stroke(MaskBrush.PAINT, MEADOW))
+	for z in range(-18, 19, 2):
+		editor.stroke_dab(Vector3(-18, 0, z), Vector3(18, 0, z), 2.0, 3.0)
+	editor.end_stroke()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the meadow grows")
+	return rig
+
+
+func _river(rig: TerraRig) -> int:
+	var line := PackedVector2Array()
+	for p: Vector2 in EAST_FLANK:
+		line.append(rig.corpus.at(p.x, p.y))
+	return rig.editor.terra.carve_river(line, PackedFloat32Array([1.4]), 1)
+
+
+## Rows of `scatter` (`by_cell`: its rows or its shown rows per cell) standing in `wet`'s water.
+func _wet_count(scatter: AuthoredScatter, wet: Dictionary, shown: bool) -> int:
+	var n := 0
+	for cell: Vector2i in scatter.cell_keys():
+		var by_asset: Dictionary = (
+			scatter.hidden.shown_rows(scatter, cell) if shown else scatter.cell_rows(cell)
+		)
+		for asset_id: String in by_asset:
+			n += ScatterHide.wet_rows(by_asset[asset_id], wet).size()
+	return n
+
+
+func test_a_released_rivers_plants_go_on_its_landing_frame() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var on := await _rig(true)
+	var off := await _rig(false)
+	var scatter := on.editor.scatter
+	assert_gt(scatter.cell_keys().size(), 4, "the meadow's cells")
+	for rig in [on, off]:
+		assert_gt(_river(rig), 0, "the river is released")
+	var bridge := on.session().bridge as TerraBridge
+	var frames := 0
+	while not bridge.hiding and frames < TerraRig.MAX_FRAMES:
+		on.editor.step_height_work()
+		off.editor.step_height_work()
+		await get_tree().process_frame
+		frames += 1
+	assert_true(bridge.hiding, "the landing hid rows")
+	# The frame after the landing: the water is the derive's, the rows still the document's.
+	var root := on.root
+	var wet := TerraWaterBodies.of(root).levels()
+	wet["rect"] = Rect2i(Vector2i.ZERO, wet["grid"])
+	var standing := _wet_count(scatter, wet, false)
+	gut.p("river landing: %d rows hidden in %d us, %d standing in water, frame %d" % [
+		bridge.last_hidden, bridge.last_hide_usec, standing, frames])
+	assert_gt(standing, 20, "the meadow stood where the river runs")
+	assert_eq(_wet_count(scatter, wet, true), 0, "none of them is drawn")
+	assert_eq(scatter.hidden.count(), standing, "each is listed hidden")
+	assert_eq(scatter.hidden.last_collapsed, bridge.last_hidden, "each one's instance collapsed")
+	assert_true(scatter.is_regenerating() or on.editor.water.is_working() or bridge.water_pending(),
+		"the water's own landing is still to come")
+	assert_true(await TerraRig.settle(get_tree(), [on, off]), "both idle")
+	assert_false(bridge.hiding, "shown again once the regeneration landed")
+	assert_true(scatter.hidden.is_empty(), "nothing is hidden")
+	assert_eq((off.session().bridge as TerraBridge).last_hidden, 0, "the hide off hid nothing")
+	assert_eq(scatter.rows_by_asset(), off.editor.scatter.rows_by_asset(), "the rows grown as today")
+	assert_eq(_wet_count(scatter, wet, false), 0, "the regeneration took them out")

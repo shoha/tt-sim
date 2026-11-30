@@ -234,6 +234,7 @@
 		"res://tests/unit/test_terra_stage_table.gd",
 		"res://tests/unit/test_terra_painted_native.gd",
 		"res://tests/unit/test_terra_release_spread.gd",
+		"res://tests/unit/test_terra_wet_hide.gd",
 		"res://tests/unit/test_terra_update_equals_build.gd",
 		"res://tests/unit/test_terra_walls.gd",
 		"res://tests/unit/test_terra_wall_load.gd",
