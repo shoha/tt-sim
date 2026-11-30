@@ -112,6 +112,9 @@ struct Pond {
 	std::vector<double> ox, oz; // outline
 	double depth = 0.6;
 	float level = 0.0f;
+	// The level its uncarved rim holds (solve_pond, from H0); `level` is that or lower, held by the
+	// rim as the rivers beside it carve it (pond_carved_level, GAP-P2).
+	float level0 = 0.0f;
 	Rect rect, sample_rect;
 };
 
@@ -127,6 +130,10 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 /// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order.
 void water_topology(Water &w, const Grid &g, const float *H0);
 void solve_pond(Pond &p, const Grid &g, const float *H0);
+/// Pond `pi`'s level as its rim holds it once the rivers that do not flow into it are carved
+/// (card terraform-p3-water, GAP-P2: a pond across a river's bank stood over the carved bank): the
+/// lowest of H0 and each such river's cut on the rim, less POND_FREEBOARD, never over level0.
+float pond_carved_level(const Water &w, int pi, const Grid &g, const float *H0);
 /// Levels as flat reaches monotone downstream (the conditioner's rule, above), steps of FALL_MIN
 /// up to CHUTE_MAX_M as chutes, taller ones as fall records, a join at the receiver's level
 /// (recv_level, or NAN for a free end).

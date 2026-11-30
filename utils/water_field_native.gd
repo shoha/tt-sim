@@ -128,9 +128,23 @@ static func foot_seams(f: WaterField, region: Rect2i) -> PackedFloat32Array:
 ## WaterFieldMesh.build's result for `f` (the same Dictionary), CUSTOM2 (the field's marks,
 ## WaterFieldMarks: the depth, film, bank, and film again in the unread fourth slot) included.
 static func mesh(native: Object, f: WaterField) -> Dictionary:
-	var out: Dictionary = native.call(
-		"water_mesh",
-		{
+	return _built(native.call("water_mesh", _mesh_args(f)))
+
+
+## mesh() over each cell rect of `tiles` (native water_mesh_tiles: the tile's own vertex
+## numbering; the tiles together draw the whole mesh's cells and values): one mesh()-shaped
+## Dictionary per tile (card terraform-p3-water, PainterWaterField's tiles).
+static func mesh_tiles(native: Object, f: WaterField, tiles: Array[Rect2i]) -> Array[Dictionary]:
+	var args := _mesh_args(f)
+	args["tiles"] = tiles
+	var out: Array[Dictionary] = []
+	for one: Dictionary in native.call("water_mesh_tiles", args):
+		out.append(_built(one))
+	return out
+
+
+static func _mesh_args(f: WaterField) -> Dictionary:
+	return {
 			"size": f.size,
 			"origin": f.origin,
 			"step": f.step,
@@ -155,7 +169,10 @@ static func mesh(native: Object, f: WaterField) -> Dictionary:
 			"field_flag": WaterFieldMesh.FIELD_FLAG,
 			"no_foot": WaterFieldStroke.NO_FOOT,
 		}
-	)
+
+
+## The native mesh result `out` as WaterFieldMesh.build's Dictionary.
+static func _built(out: Dictionary) -> Dictionary:
 	var count: int = out.vertices.size()
 	if count == 0:
 		return {"arrays": [], "aabb": AABB(), "vertices": 0, "triangles": 0}

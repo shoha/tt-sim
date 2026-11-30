@@ -320,6 +320,21 @@ func set_painted() -> bool:
 	return true
 
 
+## Tells the derive the document's wet dressing again (TerraDerive.set_wet, the zone stage's wet
+## input; card terraform-p3-water) once a water landing has written it, and starts a derive of what
+## it seeds on the derive's thread (its `settled` lands as any other). True when told, or when the
+## Painted stages are off (set_painted() reads the dressing then); false while the session is busy,
+## so the caller tries again on a later frame.
+func set_wet() -> bool:
+	if not _painted:
+		return true
+	if not is_ready():
+		return false
+	_derive.call("set_wet", doc.water_dressing)
+	_start()
+	return true
+
+
 ## True once set_painted() turned the Painted stages on.
 func painted_on() -> bool:
 	return _painted

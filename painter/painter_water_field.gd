@@ -41,6 +41,20 @@ extends RefCounted
 ## twice per landing before, about 95 ms each on a second river, over the same inputs). A flush or
 ## water edit over ASYNC_SAMPLES or more runs on the worker path above, held or not, and lands a
 ## few frames later with the bytes a synchronous update gives.
+##
+## From the derive (card terraform-p3-water; docs/systems/terraform.md "Water from the
+## derive"). On a map with a TerraSession whose bridge it can follow (a section map under the
+## switch, found by name: the painter keeps the core's scripts out of its graph), the field is a
+## TerraWaterField's (`source`), filled from the derive's water level WL instead of from the
+## document's bodies, and drawn as one mesh per tile of PainterWaterTiles.TILE cells. Its edit
+## triggers are the derive's landings: the bridge calls follow() on every land(), settled or held,
+## so the water follows a held stroke; the document's water and ground signals are not read.
+## follow() takes what moved (TerraWaterField.take, main thread) and redoes it on a worker over the
+## snapshot, with the touched tiles' meshes and the textures; the result lands on a later frame,
+## and a follow meanwhile waits for it (merged into one). While it draws, AuthoredWater makes no
+## surface or falls mesh (AuthoredWater.set_drawn false; true again on detach, so Classic draws its
+## own), and the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
+## Classic has it). Switch off, or on a map without a section, nothing of this runs.
 
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
@@ -75,6 +89,11 @@ var node: MeshInstance3D = null
 var timings: Dictionary = {}
 ## The last build's counts: {"vertices", "triangles"}.
 var counts: Dictionary = {}
+## The derive's water when the map has a TerraSession to follow (see the header; `field` is its
+## field), else null.
+var source: TerraWaterField = null
+## Follows of the source that landed (benches, tests).
+var landings := 0
 
 var _map: Node3D = null
 var _terrain: AuthoredTerrain = null
@@ -97,6 +116,11 @@ var _job: Dictionary = {}
 var _task: int = -1
 ## The rects _take_ground took on the field while the job ran: taken again on its clone at landing.
 var _job_takes: Rect2i = Rect2i()
+## The source's per-tile meshes, the session, and a follow taken while a job was in flight
+## ({"snap", "rect"}, started when that job lands).
+var _tiles: PainterWaterTiles = null
+var _session: Node = null
+var _next: Dictionary = {}
 
 
 ## Draws the water of `map` (a map root with an AuthoredTerrain and an AuthoredWater) with
@@ -115,9 +139,23 @@ func attach(map: Node3D, material: Material) -> bool:
 	if _water == null:
 		# The map's first water is made later (an authoring edit on a dry map): wait for its node.
 		map.child_entered_tree.connect(_on_map_child)
+	_bind_session(map)
+	if _session != null and _water != null:
+		_water.set_drawn(false)
 	_rebuild_all()
 	_apply_visibility()
 	return true
+
+
+## Takes the map's TerraSession as the field's source when its bridge can be followed
+## (TerraBridge.set_water_view; see the header).
+func _bind_session(map: Node3D) -> void:
+	var session := map.get_node_or_null(^"TerraSession")
+	var bridge: Object = session.get("bridge") if session != null else null
+	if bridge == null or not bridge.has_method("set_water_view"):
+		return
+	_session = session
+	bridge.call("set_water_view", self)
 
 
 func _bind_water(water: AuthoredWater) -> void:
@@ -130,6 +168,8 @@ func _on_map_child(child: Node) -> void:
 	if child is AuthoredWater and _water == null:
 		_bind_water(child as AuthoredWater)
 		_map.child_entered_tree.disconnect(_on_map_child)
+		if _session != null:
+			_water.set_drawn(false)
 
 
 ## Stops drawing: frees the mesh, shows AuthoredWater's own surface and lets go of the map. A worker
@@ -142,6 +182,9 @@ func detach() -> void:
 	if _water != null and is_instance_valid(_water):
 		if _water.refreshed.is_connected(_on_water_refreshed):
 			_water.refreshed.disconnect(_on_water_refreshed)
+		if _session != null:
+			# Classic draws the map's water again with AuthoredWater's own meshes.
+			_water.set_drawn(true)
 		var old := _water.get_mesh_instance()
 		if old != null:
 			old.visible = true
@@ -149,6 +192,14 @@ func detach() -> void:
 		if _terrain.ground_edited.is_connected(_on_ground_edited):
 			_terrain.ground_edited.disconnect(_on_ground_edited)
 	_free_node()
+	if _session != null and is_instance_valid(_session) and _session.get("bridge") != null:
+		var bridge: Object = _session.get("bridge")
+		if bridge.call("water_view") == self:
+			bridge.call("set_water_view", null)
+	_session = null
+	source = null
+	_tiles = null
+	_next = {}
 	field = null
 	_signatures.clear()
 	_rects.clear()
@@ -188,7 +239,7 @@ func set_enabled(on: bool) -> void:
 ## (tests, probes; the signals queue this once per frame). A held stroke's worker update in flight
 ## is dropped, and its rect redone here with this one.
 func update_rect(rect: Rect2i) -> void:
-	if field == null or _terrain == null:
+	if field == null or _terrain == null or source != null:
 		return
 	if _task >= 0:
 		rect = _merge(rect, _job["rect"])
@@ -221,15 +272,42 @@ func finish_update() -> bool:
 		_land_job()
 		return true
 	# A dictionary of its own: the abandoned task still writes into its job's.
-	var redo := {"doc": _job["doc"], "rect": _job["rect"], "field": clone_field(field)}
-	_cancel_job()
-	PainterWaterField._run_job(redo)
+	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
+	if _job.has("source"):
+		redo["snap"] = _job["snap"]
+		redo["source"] = source.clone()
+		_cancel_job()
+		PainterWaterField._run_source_job(redo)
+	else:
+		redo["field"] = clone_field(field)
+		_cancel_job()
+		PainterWaterField._run_job(redo)
 	_install_job(redo)
 	return true
 
 
+## A landing of the map's derive (TerraBridge.land, settled or held; main thread, the derive idle):
+## what moved since the last (TerraWaterField.take) is redone on a worker (_start_source_job), or,
+## while one runs, merged into the follow that starts when it lands.
+func follow(derive: Object) -> void:
+	if source == null or _terrain == null or derive == null:
+		return
+	var took := source.take(derive, _terrain.document)
+	timings["take"] = int(took["usec"]) / 1000.0
+	var rect: Rect2i = took["rect"]
+	if not rect.has_area():
+		return
+	if _task >= 0:
+		_next = {"snap": took["snap"], "rect": _merge(rect, _next.get("rect", Rect2i()))}
+		return
+	_start_source_job(took["snap"], rect)
+
+
 func _rebuild_all() -> void:
 	_cancel_job()
+	if _session != null:
+		_rebuild_source()
+		return
 	var doc := _terrain.document
 	var t0 := Time.get_ticks_usec()
 	field = WaterField.build(doc)
@@ -317,6 +395,10 @@ func _fill_texture(tex: ImageTexture, img: Image) -> ImageTexture:
 
 
 func _free_node() -> void:
+	if _tiles != null:
+		_tiles.free_all()
+		node = null
+		return
 	if node != null and is_instance_valid(node):
 		node.get_parent().remove_child(node)
 		node.free()
@@ -334,6 +416,10 @@ func _apply_visibility() -> void:
 
 
 func _on_water_refreshed() -> void:
+	if source != null:
+		# The derive's landings redo the field (follow); AuthoredWater's rebuilt surface stays hidden.
+		_apply_visibility()
+		return
 	if field == null:
 		return
 	var doc := _terrain.document
@@ -406,7 +492,7 @@ static func _merge(a: Rect2i, b: Rect2i) -> Rect2i:
 
 
 func _on_ground_edited(sample_rect: Rect2i) -> void:
-	if field == null or not sample_rect.has_area():
+	if field == null or source != null or not sample_rect.has_area():
 		return
 	var near := sample_rect.grow(GROUND_REACH).intersection(Rect2i(Vector2i.ZERO, field.size))
 	if not _has_water(near):
@@ -576,6 +662,9 @@ func _land_job() -> void:
 ## Takes `job`'s field as the field (the edits away from water made meanwhile taken again on it)
 ## and its mesh and textures when the update changed anything.
 func _install_job(job: Dictionary) -> void:
+	if job.has("source"):
+		_install_source_job(job)
+		return
 	field = job["field"]
 	if _job_takes.has_area():
 		_take_ground(field, _terrain.document, _job_takes)
@@ -600,6 +689,98 @@ func _cancel_job() -> void:
 	_task = -1
 	_job = {}
 	_job_takes = Rect2i()
+
+
+## The whole field from the session's settled derive, on this thread (the attach, rebuild()); an
+## empty one while the session is not ready, which its first landing (follow) fills whole.
+func _rebuild_source() -> void:
+	_next = {}
+	_free_node()
+	source = TerraWaterField.new()
+	field = source.field
+	if _tiles == null:
+		_tiles = PainterWaterTiles.new()
+	var derive: Object = _session.call("settled_derive") if is_instance_valid(_session) else null
+	if derive == null:
+		return
+	var job := {"doc": _shape(_terrain.document), "source": source}
+	var took := source.take(derive, _terrain.document)
+	job["snap"] = took["snap"]
+	job["rect"] = took["rect"]
+	PainterWaterField._run_source_job(job)
+	_install_source_job(job)
+
+
+## Starts the update of `rect` from `snap` (TerraWaterField.take) on a worker over a clone of the
+## source, polled once a frame until it lands (_install_source_job).
+func _start_source_job(snap: Dictionary, rect: Rect2i) -> void:
+	_job = {"snap": snap, "doc": _shape(_terrain.document), "rect": rect, "source": source.clone()}
+	_job_takes = Rect2i()
+	_task = WorkerThreadPool.add_task(
+		PainterWaterField._run_source_job.bind(_job), true, "PainterWaterField.follow"
+	)
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not tree.process_frame.is_connected(_poll_job):
+		tree.process_frame.connect(_poll_job)
+
+
+## The worker's half of a follow (any thread; it reads only the job): the source's update, then the
+## meshes of the tiles its changed rect reaches and the texture images.
+static func _run_source_job(job: Dictionary) -> void:
+	var src: TerraWaterField = job["source"]
+	var t0 := Time.get_ticks_usec()
+	var changed := src.update_from(job["snap"], job["doc"], job["rect"])
+	var t1 := Time.get_ticks_usec()
+	job["ms"] = (t1 - t0) / 1000.0
+	job["changed"] = changed
+	if not changed.has_area():
+		return
+	var tiles := PainterWaterTiles.tiles_of(src.field, changed)
+	job["tiles"] = tiles
+	job["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
+	var t2 := Time.get_ticks_usec()
+	job["images"] = _images(src.field, WaterFieldNative.pack_textures(src.field, DEPTH_FLOOR))
+	job["worker_ms"] = {
+		"update": job["ms"],
+		"tiles": (t2 - t1) / 1000.0,
+		"pack": (Time.get_ticks_usec() - t2) / 1000.0,
+	}
+
+
+## Takes a follow's source and field, puts the touched tiles' meshes on their nodes and uploads the
+## textures; then starts the follow that waited for it, if any.
+func _install_source_job(job: Dictionary) -> void:
+	source = job["source"]
+	field = source.field
+	landings += 1
+	timings["field"] = job["ms"]
+	timings["worker"] = job.get("worker_ms", {})
+	var changed: Rect2i = job["changed"]
+	if changed.has_area():
+		var t0 := Time.get_ticks_usec()
+		var flow := not _terrain.document.water_flow.is_empty()
+		var any := _tiles.install(_map, job["tiles"], job["built"], _material, flow, MARGIN_M)
+		node = _tiles.holder if any else null
+		counts = {"vertices": _tiles.vertices, "triangles": _tiles.triangles}
+		timings["mesh"] = (Time.get_ticks_usec() - t0) / 1000.0
+		var t1 := Time.get_ticks_usec()
+		if any:
+			_upload_textures(job["images"])
+		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
+	_apply_visibility()
+	if not _next.is_empty() and _task < 0:
+		var next := _next
+		_next = {}
+		_start_source_job(next["snap"], next["rect"])
+
+
+## What TerraWaterField.update_from reads of `doc`: its grid's shape, nothing shared.
+static func _shape(doc: MapDocument) -> MapDocument:
+	var s := MapDocument.new()
+	s.size_cells = doc.size_cells
+	s.cell_size_m = doc.cell_size_m
+	s.sample_spacing_m = doc.sample_spacing_m
+	return s
 
 
 static func _abandon(task: int) -> void:
