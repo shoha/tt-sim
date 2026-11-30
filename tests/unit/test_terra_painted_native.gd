@@ -214,6 +214,8 @@ func test_the_wet_rows_on_the_corpus() -> void:
 	# [samples, of them as the row says]
 	var deep := [0, 0]
 	var bank := [0, 0]
+	var raised := [0, 0]
+	var wide := [0, 0]
 	var high := [0, 0]
 	var far := [0, 0]
 	for b in rows:
@@ -225,23 +227,39 @@ func test_the_wet_rows_on_the_corpus() -> void:
 			if depth > 0.1:
 				deep[0] += 1
 				deep[1] += int(wd[t] >= 250 and wd[t + 3] == 255)
-			elif depth <= 0.0 and dw[o] <= 0.3 and rise <= 0.2:
+			elif depth <= 0.0 and dw[o] <= 0.3 and rise <= 0.1:
 				bank[0] += 1
 				bank[1] += int(wd[t + 1] >= 128)
+			elif depth <= 0.0 and dw[o] <= 0.6 and rise >= 0.35 and rise < 0.7:
+				raised[0] += 1
+				raised[1] += int(wd[t + 1] >= 128)
+			elif depth <= 0.0 and dw[o] >= 1.0 and dw[o] <= 2.0 and rise <= 0.2:
+				wide[0] += 1
+				wide[1] += int(wd[t + 1] >= 128)
 			elif depth <= 0.0 and rise >= 0.7:
 				high[0] += 1
 				high[1] += int(wd[t] == 0 and wd[t + 1] == 0)
 			if dw[o] >= 5.99:
 				far[0] += 1
 				far[1] += int(wd.decode_u32(t) == 0)
-	gut.p("wet rows: deep %s, low bank %s, high bank %s, far %s" % [deep, bank, high, far])
+	gut.p(
+		(
+			"wet rows: deep %s, low bank %s, raised bank %s, apron %s, high bank %s, far %s"
+			% [deep, bank, raised, wide, high, far]
+		)
+	)
 	assert_gt(deep[0], 50, "the corpus has a bed under water")
 	assert_eq(deep[1], deep[0], "a bed under water, everywhere")
-	# The shore on most low banks, and where the bank's wander is low the grass reaches the water
-	# (part 2 of the card: no even ring, no sameness).
+	# A narrow strip at every low waterline (the shore strip row), the grass to the water where the
+	# bank rises within reach of it, and the broad apron coming and going a metre or two out (the
+	# bank's wander; round 3 of the card: no even ring, no sameness).
 	assert_gt(bank[0], 50, "the corpus has low banks")
-	assert_gt(bank[1], bank[0] * 0.6, "a shore on most low banks")
-	assert_lt(bank[1], bank[0] * 0.97, "grass reaches the water on some low banks")
+	assert_eq(bank[1], bank[0], "a sand strip at every low waterline")
+	assert_gt(raised[0], 10, "the corpus has banks that rise near the water")
+	assert_lt(raised[1], raised[0] * 0.6, "the grass reaches the water where the bank is high")
+	assert_gt(wide[0], 50, "the corpus has low ground a metre or two from the water")
+	assert_gt(wide[1], wide[0] * 0.15, "the apron reaches out in places")
+	assert_lt(wide[1], wide[0] * 0.85, "and not all round")
 	assert_gt(high[0], 50, "the corpus has banks high above its water")
 	assert_eq(high[1], high[0], "no bed or shore high above the water")
 	assert_gt(far[0], 1000, "the corpus is mostly far from water")

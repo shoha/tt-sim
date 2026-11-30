@@ -248,10 +248,13 @@ consumers (the Painted shader's `water_weights`, `PainterZoneMaps`, the scatter)
 Two fields serve the shore: `rise` (H2 less LN, the level of the body that carved the sample, which
 carve writes; 1000 where no body did) keeps the band off high banks, and `bank` (DW less up to
 `BANK_WANDER_M` 3.2 m of a two-octave world-position noise at 4.5 and 1.6 m, `bank_wander`) gives it
-broad soft lobes rather than an even ribbon. The shore row's ceiling on `bank` is below zero (-0.5 m),
-so where the wander is low the grass reaches the water: on the corpus 77 % of the low banks carry a
-shore (part 2 of the card; at a 7 m broad scale and a ceiling of 0.35 every waterline had one and a pond
-read as an even ring). One distance field serves every body, so a tributary and its river, or an
+broad soft lobes rather than an even ribbon. The shore row's ceiling on `bank` is below zero (-1.0 m),
+so the broad apron comes and goes (on the corpus 356 of 755 low samples 1-2 m from the water carry it),
+and the `shore strip` row (dist_water <= 0.7, rise <= 0.3) keeps a narrow sand strip at every low
+waterline, so the grass reaches the water only where the bank rises (round 3 of the card: with the
+wander alone the grass reached low river banks too, and the wet band on grass read as an olive slab).
+The strip's width trades against an authored pond's opening: at 0.7 m a pond's apron is a ring again,
+uneven in width (open, `notes.md` "Round 5"). One distance field serves every body, so a tributary and its river, or an
 authored pond and a generated one, share one bank. Past the water distance's cap a sample is all zero
 for one compare. The `scree drift` row (concave `curv`, moderate slope) is CT's scree class at the feet
 of steep ground: 416 of the corpus's 440 scree samples lie within 2 m of ground past 40 degrees
