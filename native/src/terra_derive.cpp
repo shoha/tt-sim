@@ -149,7 +149,11 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 15 water";
+	return "terra 16 falls";
+}
+
+double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
+	return ::fall_level(x, top, bottom, depth);
 }
 
 Dictionary TerraDerive::grid() const {
@@ -1514,6 +1518,7 @@ Dictionary TerraDerive::water_records() const {
 
 void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("version"), &TerraDerive::version);
+	ClassDB::bind_method(D_METHOD("fall_level", "x", "top", "bottom", "depth"), &TerraDerive::fall_level);
 	ClassDB::bind_method(D_METHOD("setup", "w", "h", "extent"), &TerraDerive::setup);
 	ClassDB::bind_method(D_METHOD("set_threads", "n"), &TerraDerive::set_threads);
 	ClassDB::bind_method(D_METHOD("set_prim", "id", "type", "data"), &TerraDerive::set_prim);

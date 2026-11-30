@@ -659,7 +659,10 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 15 water` (card terraform-p3-water: a
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 16 falls` (card terraform-p3-falls: the
+carve's level line over a fall record is the soft lip, `fall_level`, WaterCarve.fall_profile ported, so the bed
+curves over and down as the painted curtain does; it moves the carve digests of a map with a fall). Before it,
+`terra 15 water` (card terraform-p3-water: a
 pond's level is held by its rim as the rivers beside it carve it, GAP-P2, which moves the water digests of a map
 with a pond on a river's bank; `doc_water` and `water_fill`, the water field's inputs from the derive, "Water
 from the derive"). Before it, `terra 14 held reads` (card terraform-p3-held: `write_doc` and `set_held`; no

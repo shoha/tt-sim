@@ -30,6 +30,8 @@ static var _abandoned := PackedInt64Array()
 
 ## Shade copies from the derive that changed texels (tests, probes).
 var last_copied := 0
+## Whole updates from the document's heights (tests, probes).
+var whole_updates := 0
 
 var _field := GroundShadeField.new()
 var _terrain: AuthoredTerrain = null
@@ -156,6 +158,7 @@ func _bring_up(doc: MapDocument, worker: bool = true) -> void:
 		_field.bake(doc)
 	elif _whole:
 		_field.update(doc, Rect2i(0, 0, _field.width, _field.depth))
+		whole_updates += 1
 	elif fed():
 		pass  # Fed: the derive's texels came in by region (_on_shade); the marks are not needed.
 	elif worker and _dirty.get_area() >= ASYNC_SAMPLES:
@@ -271,6 +274,11 @@ func _on_ground_edited(rect: Rect2i) -> void:
 
 
 func _on_terrain_child(node: Node) -> void:
-	# The skirt is built last by every AuthoredTerrain.build(): the heights may be new.
-	if str(node.name) == AuthoredTerrain.SKIRT_NAME:
+	# The skirt is built last by every AuthoredTerrain.build(): the heights may be new. Not while fed:
+	# a build frees the grid first (so a build's skirt finds the field unfed), and the other re-add, a
+	# water swap's (apply_river_exits), changes no height. A fed field keeps no copy of the heights the
+	# derive moved, so a whole update there redid every texel the derive had changed from the document:
+	# 35 to 44 ms of deferred work in a river release's swap frame on a 320 ft map, under both water
+	# looks (card terraform-p3-falls).
+	if str(node.name) == AuthoredTerrain.SKIRT_NAME and not fed():
 		_whole = true
