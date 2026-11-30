@@ -153,7 +153,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 19 held tail";
+	return "terra 20 held snap";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -775,9 +775,15 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 			}
 			break;
 		}
-		case S_SMOOTH:
-			smooth_rect(g, r, Hraw.data(), SW.data(), H0.data());
+		case S_SMOOTH: {
+			// From the passes run_rect ran once over the region (smooth_f holds r).
+			const int fw = smooth_f.x1 - smooth_f.x0;
+			for (int j = r.y0; j < r.y1; j++) {
+				std::memcpy(H0.data() + int64_t(j) * g.w + r.x0,
+						&smooth_H[size_t(j - smooth_f.y0) * fw + (r.x0 - smooth_f.x0)], size_t(r.x1 - r.x0) * sizeof(float));
+			}
 			break;
+		}
 		case S_CARVE:
 			carve_rect(water, g, r, H0.data(), H1.data(), WL.data());
 			break;
@@ -867,6 +873,16 @@ int TerraDerive::run_rect(const StageDef &s, const Dirty &region, Pass &ps) {
 	dg.w = pplan.w;
 	dg.h = pplan.h;
 	std::vector<int> tiles = region.tiles();
+	if (s.id == S_SMOOTH && !tiles.empty()) {
+		// The smooth passes once, over the bounding rect of the region's rects, row-parallel; each
+		// tile's body copies its rect (the same bits as passes of its own; terra::smooth_passes).
+		Rect b;
+		for (int t : tiles) {
+			b = b.unite(region.t[t]);
+		}
+		const ParFor par = [this](int n, const std::function<void(int)> &fn) { pool->run(n, fn); };
+		smooth_passes(g, b, Hraw.data(), SW.data(), par, smooth_f, smooth_H);
+	}
 	pool->run(int(tiles.size()), [&](int k) {
 		int t = tiles[k];
 		const Rect &r = region.t[t];
@@ -1599,6 +1615,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_heights_diff", "heights", "doc_w", "rect"), &TerraDerive::doc_heights_diff);
 	ClassDB::bind_method(D_METHOD("doc_surfaces", "rect"), &TerraDerive::doc_surfaces);
 	ClassDB::bind_method(D_METHOD("write_doc", "name", "rect", "target"), &TerraDerive::write_doc);
+	ClassDB::bind_method(D_METHOD("doc_moved", "rect", "columns", "heights", "snapped", "eps"), &TerraDerive::doc_moved);
 	ClassDB::bind_method(D_METHOD("doc_water"), &TerraDerive::doc_water);
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);

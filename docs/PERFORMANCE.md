@@ -8634,3 +8634,25 @@ Raise; the held Smooth is still about 6 ms over off: the snap (about 3.3 ms, bud
 samples, most of it moved by under 0.1 mm), the smooth stage (1.5 ms, each of 25 tiles recomputing the four
 passes over its own grown rect), the downstream stages over that wide rect (about 1 ms) and the rest of the
 frame (about 4.3 ms on against off's whole 5.6).
+
+Round 2 (terra 20 held snap, same map and strokes plus a held Paint and a river, arms off 1, sync 1, pipe 1,
+pipe 2, sync 2, off 2 in one process; job `tools/render_jobs/local/terraform-p3-held-path/bench.json`, kept
+beside the round 1 job). Both on arms have the snap filter (`HeightEditor.snap_eps_m` 1 mm, the release
+queueing every sample whose bits still differ) and the smooth stage's one set of passes over the region's
+bounding rect; "sync" derives each held frame on the main thread (`TerraSession.pipeline_held` false), "pipe"
+starts it on the derive's thread and lands it on the next frame (one frame of latency).
+
+| Row (medians) | Off | On, sync | On, pipe |
+|---|---|---|---|
+| Held Smooth frame | 5.35, 5.32 | 7.38, 7.59 | 5.75, 5.71 |
+| Held Smooth core / derive / smooth stage | | 2.73-2.78 / 2.26-2.32 / 0.84-0.87 | 0.54-0.56 / 2.43-2.47 (its thread) / 0.99-1.01 |
+| Held Smooth snap / sculpt | 1.67 / | 1.33 / 4.89-5.02 | 1.39-1.40 / 0.56-0.58 |
+| Held Raise frame | 6.53, 6.46 | 7.27, 7.16 | 6.62, 6.60 |
+| Held Paint frame | 4.18, 3.74 | 4.98, 4.71 | 5.15, 4.75 |
+| River held / release frame | 2.05, 1.96 / 10.42, 10.58 | 2.06, 1.96 / 17.01, 15.74 | 2.13, 2.03 / 17.26, 16.45 |
+| Smooth / Raise release frame | 11.0, 6.86 / 14.08, 11.69 | 13.75, 14.35 / 14.73, 16.98 | 20.47, 21.69 / 28.89, 23.53 |
+
+No held frame over 33 ms. A held Smooth on is 0.4 ms over off (was about 6.5), a held Raise 0.1. The pipe
+arm's release frames are the cost: its release landed the frame before's derive and the last dabs' separately
+(two snaps at the budget); since this run one landing takes both (`TerraBridge.held` without `lag`), not
+re-benched. The wall across a river was not benched (its path, a settled landing, is unchanged).

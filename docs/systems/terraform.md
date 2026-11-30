@@ -672,8 +672,12 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 19 held tail` (card
-terraform-p3-held-path: while the only compose edits since the last derive are appends to one sculpt
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 20 held snap` (card
+terraform-p3-held-path round 2: `doc_moved`, the held snap's filter, HeightEditor.snap_eps_m; the smooth
+stage runs its passes once over the bounding rect of its region, row-parallel, each tile copying from it,
+the same bits; and, in GDScript, held sculpt frames pipelined onto the derive's thread, TerraSession
+"Pipelined held frames", the ground one frame behind the dabs; `test_terra_held_pipeline.gd`). Before it,
+`terra 19 held tail` (card terraform-p3-held-path: while the only compose edits since the last derive are appends to one sculpt
 stroke that is the last compose primitive, compose applies only the new dabs over the composed heights it
 holds, `work["compose_tail"]` their count, -1 otherwise; a stroke's dabs add one by one in document order,
 so the bits are the whole stack's, no digest moved, `test_terra_held_tail.gd`. In game at 320 ft a held

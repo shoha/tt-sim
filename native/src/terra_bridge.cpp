@@ -4,6 +4,7 @@
 // MapDocument.heights, so today's chunks, collision, skirt and scatter build from the derive.
 // doc_heights_diff only reads the document; write_doc (card terraform-p3-held) writes a document
 // array in place through the Variant's own packed array, as GDScript's indexed writes do.
+#include <cmath>
 #include <cstring>
 
 #include <godot_cpp/variant/variant_internal.hpp>
@@ -162,6 +163,53 @@ Rect2i TerraDerive::write_doc(const String &name, const Rect2i &rect, const Vari
 		for (int a = x0; a < x1; a++) {
 			std::memcpy(out + (int64_t(b) * dw + a) * bytes, at(a, b), bytes);
 		}
+	}
+	return Rect2i(x0, y0, x1 - x0, y1 - y0);
+}
+
+Rect2i TerraDerive::doc_moved(
+		const Rect2i &rect, int64_t columns, const Variant &heights, const Variant &snapped, double eps) const {
+	if (heights.get_type() != Variant::PACKED_FLOAT32_ARRAY || snapped.get_type() != Variant::PACKED_FLOAT32_ARRAY ||
+			columns <= 0) {
+		return Rect2i();
+	}
+	Variant *sv = const_cast<Variant *>(&snapped);
+	const PackedFloat32Array *ha = VariantInternal::get_float32_array(const_cast<Variant *>(&heights));
+	const PackedFloat32Array *sa = VariantInternal::get_float32_array(sv);
+	const int64_t n = ha->size();
+	if (n == 0 || sa->size() != n || n % columns != 0) {
+		return Rect2i();
+	}
+	const int w = int(columns), h = int(n / columns);
+	int a0 = 0, b0 = 0, a1 = w, b1 = h;
+	if (rect.size.x > 0 && rect.size.y > 0) {
+		a0 = std::max(rect.position.x, 0);
+		b0 = std::max(rect.position.y, 0);
+		a1 = std::min(rect.position.x + rect.size.x, w);
+		b1 = std::min(rect.position.y + rect.size.y, h);
+	}
+	const float *hp = ha->ptr();
+	const float *sp = sa->ptr();
+	int x0 = a1, y0 = b1, x1 = a0, y1 = b0;
+	for (int b = b0; b < b1; b++) {
+		for (int a = a0; a < a1; a++) {
+			const int64_t i = int64_t(b) * w + a;
+			const bool moved = eps < 0.0 ? std::memcmp(hp + i, sp + i, 4) != 0 : std::abs(double(hp[i]) - double(sp[i])) > eps;
+			if (moved) {
+				x0 = std::min(x0, a);
+				x1 = std::max(x1, a + 1);
+				y0 = std::min(y0, b);
+				y1 = std::max(y1, b + 1);
+			}
+		}
+	}
+	if (x1 <= x0 || y1 <= y0) {
+		return Rect2i();
+	}
+	// Writable only now (copy on write, as write_doc).
+	float *out = VariantInternal::get_float32_array(sv)->ptrw();
+	for (int b = y0; b < y1; b++) {
+		std::memcpy(out + int64_t(b) * w + x0, hp + int64_t(b) * w + x0, size_t(x1 - x0) * 4);
 	}
 	return Rect2i(x0, y0, x1 - x0, y1 - y0);
 }
