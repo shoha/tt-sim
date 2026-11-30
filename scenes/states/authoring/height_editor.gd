@@ -52,6 +52,13 @@ const LABELS := {
 ## terraform-p3-held-path: 96 x 108 bit-changed against 64 x 65 over 0.1 mm). Negative: every
 ## sample whose bits changed, as before (tests compare the two).
 static var snap_eps_m := 0.001
+## A fed external stroke's release leaves its snap (the release's residual and what the held frames
+## had not drained: 4.8 to 6.9 ms of one frame at 320 ft, card terraform-p3-release) to the frames
+## after it, within SNAP_BUDGET_USEC, and fills the stroke's ground record (the props rows, the
+## followers, the water refresh, kept rocks and the regeneration) on the frame it has drained, so
+## each reads the plants exactly as a one-frame drain left them. False: drained in the release's
+## frame, as before (tests compare the two).
+static var spread_release := true
 
 ## Microseconds of the last frame of height work, by part, and rows moved, for measurement.
 ## last_held_written / last_held_queued: a fed held frame's changed rect and the part of it queued
@@ -66,6 +73,9 @@ var last_collision_usec: int = 0
 var last_collision_tiles: int = 0
 var last_snap_usec: int = 0
 var last_snap_rows: int = 0
+## Microseconds of the last end_external() by part (land, queue, collision, moved, work, settle,
+## record; benches).
+var last_end_usec: Dictionary = {}
 
 var _stroke: HeightStroke = null
 var _label: String = ""
@@ -109,6 +119,11 @@ var _external_land := Callable()
 ## derive whose doc_moved compares them (it reads nothing of the derive's own state).
 var _external_snapped := PackedFloat32Array()
 var _external_derive: RefCounted = null
+## True from ending_external() to end_external(): the release's own landings queue their snap only.
+var _ending := false
+## A release whose snap still drains (spread_release): {"record", "start", "rect", "wet"}, the
+## record end_external() returned, filled by _end_release(); else {}.
+var _release: Dictionary = {}
 
 
 static func create(editor: AuthoringEditor) -> HeightEditor:
@@ -220,15 +235,22 @@ func end_stroke() -> bool:
 ## their worker lands, before anything can read it (finish_work), and the regeneration waits for
 ## them, after the water has followed the ground (P4-3).
 func _ground_record(start: PackedFloat32Array, changed: Rect2i) -> Dictionary:
+	var record := {}
+	_fill_record(record, start, changed, _editor().document.water_dressing)
+	return record
+
+
+## _ground_record() into `record`, in place (a released external stroke's, once its snap has
+## drained), with `wet` the wet dressing as the stroke left it.
+func _fill_record(
+	record: Dictionary, start: PackedFloat32Array, changed: Rect2i, wet: Variant
+) -> void:
 	var e := _editor()
-	var wet := e.document.water_dressing
-	var record := {"props_before": {}, "props_after": {}, "kept": {}}
-	var props_bytes := 0
+	record.merge({"props_before": {}, "props_after": {}, "kept": {}})
 	for cell in _prop_start:
 		record.props_before[cell] = (_prop_start[cell] as Dictionary).duplicate(true)
 		record.props_after[cell] = e.props.cell_rows(cell).duplicate(true)
-		props_bytes += PropRows.rows_bytes(_prop_start[cell]) * 2
-	record["props_bytes"] = props_bytes
+	record["props_bytes"] = _props_bytes()
 	var area := regenerated_area(changed)
 	var changed_world := MaskBrush.sample_rect_to_world(e.document, changed)
 	record["crossings"] = e.crossings.follow(changed_world)
@@ -239,7 +261,14 @@ func _ground_record(start: PackedFloat32Array, changed: Rect2i) -> Dictionary:
 			if not e.rock_keeper.start(start, changed, area, record, _rocks, wet):
 				regenerate(changed)
 	)
-	return record
+
+
+## The history bytes of the props rows the current snap changed (before and after).
+func _props_bytes() -> int:
+	var n := 0
+	for cell in _prop_start:
+		n += PropRows.rows_bytes(_prop_start[cell]) * 2
+	return n
 
 
 # ============================================================================
@@ -324,7 +353,8 @@ func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2
 	last_held_queued = moved
 	_queue_snap(moved)
 	_worked_frame = Engine.get_process_frames()
-	_snap(SNAP_BUDGET_USEC)
+	if not _ending:
+		_snap(SNAP_BUDGET_USEC)
 	return written
 
 
@@ -342,24 +372,31 @@ func live_heights() -> PackedFloat32Array:
 ## started from). A fed stroke's heights are written into the document first (its `land`, else
 ## from the live heights) and queued as one edit, its collision tiles built on a worker
 ## (TerrainCollision.flush_async: they land on the next frames; finish_work() lands them at once).
+## With spread_release its snap drains on the frames after and the record returned is filled then,
+## in place (releasing() meanwhile; has_work() holds, finish_work() fills it at once).
 func end_external() -> Dictionary:
 	if not _external:
 		return {}
 	var e := _editor()
+	var t := Time.get_ticks_usec()
+	last_end_usec = {}
 	if _external_fed.has_area():
 		var fed := _external_fed
 		if not (_external_land.is_valid() and bool(_external_land.call(fed))):
 			_copy_rect(_external_live, e.document.heights, fed)
+		t = _lap("land", t)
 		# The plants and props already stand on these heights (the snap followed the live ones).
 		_queue_terrain(fed)
+		t = _lap("queue", t)
 		# The stroke's collision tiles build on a worker and land on the next frames, the old tiles
 		# answering rays meanwhile (TerrainCollision.flush_async; card terraform-p3-followers).
 		var collision := _collision_of(e)
 		if collision != null:
 			last_collision_tiles = collision.flush_async(e.document)
 			_collision_dirty = false
+		t = _lap("collision", t)
 		# The samples the held frames left under snap_eps_m of their last snap: every one whose bits
-		# differ from the heights it was queued at snaps now, with the rest (work(true) below).
+		# differ from the heights it was queued at snaps with the rest of the queue (below).
 		if _external_derive != null:
 			var columns := e.document.samples_x()
 			var heights := e.document.heights
@@ -367,26 +404,68 @@ func end_external() -> Dictionary:
 				"doc_moved", fed, columns, heights, _external_snapped, -1.0
 			)
 			_queue_snap(last_release_queued)
+		t = _lap("moved", t)
 	_external_live = PackedFloat32Array()
 	_external_snapped = PackedFloat32Array()
 	_external_derive = null
 	_external_fed = Rect2i()
 	_external_land = Callable()
 	_external = false
+	_ending = false
 	_set_held(false)
-	work(true)
+	# The snap left drains on the frames after, within the snap budget (see the header), unless a
+	# landing already waits (it keeps its order: everything at once, as before).
+	var spread := spread_release and not _landing.is_valid()
+	work(true, not spread)
+	last_end_usec["terrain"] = last_terrain_usec
+	last_end_usec["snap"] = last_snap_usec if not spread else 0
+	t = _lap("work", t)
 	if is_instance_valid(e.terrain):
 		e.terrain.settle_heights()
+	t = _lap("settle", t)
 	var rect := _external_rect
 	var before := _external_before
 	_external_rect = Rect2i()
 	_external_before = PackedFloat32Array()
 	if not rect.has_area():
 		return {}
-	var record := _ground_record(before, rect)
-	record["rect"] = rect
-	record["before"] = before
+	var record := {"rect": rect, "before": before}
+	var wet := e.document.water_dressing
+	if spread and not _snap_windows.is_empty():
+		# The history entry's size meanwhile: the props the held frames snapped (the drain adds few).
+		record["props_bytes"] = _props_bytes()
+		_release = {"record": record, "start": before, "rect": rect, "wet": wet}
+	else:
+		_fill_record(record, before, rect, wet)
+	_lap("record", t)
 	return record
+
+
+## The release of a fed external stroke begins (TerraSculpt.end_stroke and cancel_stroke, before
+## their last landings): external_derived() from now on queues its snap without taking a share of
+## it, since end_external() leaves the whole queue to the frames after.
+func ending_external() -> void:
+	_ending = _external
+
+
+## True while a released external stroke's snap still drains (end_external): its ground record is
+## filled once it has (has_work() holds meanwhile; finish_work() drains it at once).
+func releasing() -> bool:
+	return not _release.is_empty()
+
+
+## The release's ground record, once its snap has drained (work()).
+func _end_release() -> void:
+	var r := _release
+	_release = {}
+	_fill_record(r.record, r.start, r.rect, r.wet)
+
+
+## Notes the microseconds since `since` as part `part` of last_end_usec; returns now.
+func _lap(part: String, since: int) -> int:
+	var now := Time.get_ticks_usec()
+	last_end_usec[part] = now - since
+	return now
 
 
 ## Abandons the stroke, putting every sample, plant and prop back exactly.
@@ -547,6 +626,7 @@ func has_work() -> bool:
 	var e := _editor()
 	return (
 		not _snap_windows.is_empty()
+		or not _release.is_empty()
 		or (_collision_dirty and _stroke == null and not _external)
 		or (is_instance_valid(e.terrain) and e.terrain.has_height_work())
 		or e.rock_keeper.is_running()
@@ -625,8 +705,10 @@ func _queue_snap(sample_rect: Rect2i) -> void:
 ## One frame of height work within the budgets (at most once per frame; step() calls it on
 ## frames without a dab so the work drains). `everything` ignores the budgets. Spread over
 ## frames, the collision (the tiles the edit marked, TerrainCollision: about 0.1 ms each) waits
-## for a frame the chunks and the snap left free, and a landing for the frame after.
-func work(everything: bool = false) -> void:
+## for a frame the chunks and the snap left free, and a landing for the frame after. `snap` false
+## leaves the snap to the next frames (a release, end_external); a released stroke's record is
+## filled on the frame its snap has drained (_end_release).
+func work(everything: bool = false, snap: bool = true) -> void:
 	var e := _editor()
 	_worked_frame = Engine.get_process_frames()
 	var busy := (
@@ -650,13 +732,16 @@ func work(everything: bool = false) -> void:
 		last_collision_tiles = e.terrain.flush_collision()
 		_collision_dirty = false
 	last_collision_usec = Time.get_ticks_usec() - started
-	_snap(-1 if everything else SNAP_BUDGET_USEC)
-	if _landing.is_valid() and (everything or not (busy or collide)):
+	if snap:
+		_snap(-1 if everything else SNAP_BUDGET_USEC)
+	if _landing.is_valid() and ((everything and snap) or not (busy or collide)):
 		var landing := _landing
 		_landing = Callable()
 		_snap_props = true
 		_snap_start.clear()
 		landing.call()
+	if not _release.is_empty() and _snap_windows.is_empty():
+		_end_release()
 
 
 ## Applies the last stroke's kept rocks once their worker is done (`wait`: waits), then

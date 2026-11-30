@@ -64,6 +64,9 @@ var last_fold: Dictionary = {}
 var waits := 0
 ## Microseconds of the last frame's edits (the held derives and the bridge's writes included).
 var last_frame_usec := 0
+## Microseconds of the last end_stroke() by part: "pending" (the last dabs), "finish" (a pipelined
+## held derive landed), "external" (HeightEditor.end_external), "fold", "gesture" (benches).
+var last_end_usec: Dictionary = {}
 
 var _editor_ref: WeakRef = null
 var _terra_ref: WeakRef = null
@@ -242,21 +245,30 @@ func end_stroke() -> bool:
 		return false
 	var e := _editor()
 	var terra := _terra()
+	var t0 := Time.get_ticks_usec()
 	if not e.heights.is_external():
 		# The ground machinery never freed up during the stroke: the one wait (see the header).
 		waits += 1
 		e.heights.begin_external(true)
 	# The last dabs at once, landing with the frame before's pipelined derive (TerraBridge.held), or
-	# that one alone when no dab waits.
+	# that one alone when no dab waits; their snap joins the release's, on the frames after.
+	e.heights.ending_external()
 	_apply_pending()
+	var t1 := Time.get_ticks_usec()
 	terra.finish_held()
+	var t2 := Time.get_ticks_usec()
 	var label: String = LABELS.get(_op, "Sculpt")
 	_op = -1
 	var record := e.heights.end_external()
+	var t3 := Time.get_ticks_usec()
+	last_end_usec = {"pending": t1 - t0, "finish": t2 - t1, "external": t3 - t2}
 	if not terra.is_open():
 		return false
 	_fold(terra)
+	var t4 := Time.get_ticks_usec()
 	var g := terra.end_gesture(label, record, false)
+	last_end_usec["fold"] = t4 - t3
+	last_end_usec["gesture"] = Time.get_ticks_usec() - t4
 	return not g.is_empty()
 
 
@@ -268,6 +280,7 @@ func cancel_stroke() -> void:
 	_op = -1
 	_pending = PackedFloat32Array()
 	_soften_frames.clear()
+	e.heights.ending_external()
 	_terra().finish_held()
 	var record := e.heights.end_external()
 	var inverse := _terra().abandon_gesture()

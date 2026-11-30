@@ -111,9 +111,12 @@ func test_the_ground_record_carries_the_followers_and_a_cancel_takes_the_stroke_
 	rig.history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
 	assert_true(_stroke(rig, HeightBrush.RAISE, [Vector2(10.0, 10.0), Vector2(16.0, 12.0)]))
 	var g: Dictionary = (entries.back().redo as Callable).get_bound_arguments()[0]
+	assert_true((g.ground as Dictionary).has("rect"), "the ground record, returned at the release")
+	# Filled once the release's snap has drained, on the frames after it (spread_release).
+	assert_true(await TerraRig.settle(get_tree(), [rig]))
+	assert_false(rig.editor.heights.releasing(), "drained")
 	for key in ["props_before", "props_after", "kept", "crossings", "walls", "structures"]:
 		assert_true((g.ground as Dictionary).has(key), "the ground record has " + key)
-	assert_true(await TerraRig.settle(get_tree(), [rig]))
 	var before := rig.digests()
 	var count := rig.history.undo_count()
 	var e := rig.editor
