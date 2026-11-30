@@ -404,6 +404,15 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   until replaced (Jolt builds a heightfield on the main thread when its data is set, so the landing
   is spread). The zone maps read no heights and the occlusion field is plan view, so neither has
   anything to follow mid-stroke (`compare/p3_followers/notes.md` in the suite's research folder).
+  Card terraform-p3-release: the release's snap (the residual `doc_moved` queues and whatever the
+  held frames had not drained, 4.8 to 6.9 ms of one frame at 320 ft) drains on the frames after it
+  within `SNAP_BUDGET_USEC` (`HeightEditor.spread_release`; the release's own last landings queue
+  without snapping, `ending_external`), and the ground record `end_external` returned (props rows,
+  followers, the water refresh, kept rocks, the regeneration) is filled in place on the frame the
+  snap has drained (`releasing()` meanwhile; `has_work()` holds, so the gesture's landing waits and
+  `finish_work()` fills it at once). The plants land where a one-frame drain left them
+  (`test_terra_held_pipeline.gd`). A gesture records a held stroke's appends as one edit, folded in
+  place as they come (`TerraEditor._fold_append`), not one per frame for `compact()` at the end.
 - **Water** (card terraform-p2-bridge-water). `TerraWaterBridge.bodies(records, falls, doc)`
   (`TerraBridge.water_of(derive, doc)`) turns `water_records()` into today's model: one
   `WaterBody.river` per run of equal levels (a flat reach), consecutive reaches sharing the

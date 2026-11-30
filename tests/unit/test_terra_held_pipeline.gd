@@ -7,8 +7,11 @@ extends GutTest
 ##   derive. A pipelined frame no held frame takes lands from the session's own poll.
 ## - The held snap's filter (TerraDerive.doc_moved; HeightEditor.snap_eps_m): a held frame queues
 ##   the snap only where a sample moved more than the eps since it was last queued, and the release
-##   queues every sample whose bits still differ and drains it in its frame, landing as the
-##   unfiltered, synchronous stroke does.
+##   queues every sample whose bits still differ, landing as the unfiltered, synchronous stroke
+##   does.
+## - The release's snap spread over the frames after it (HeightEditor.spread_release; card
+##   terraform-p3-release): drained within DRAIN_FRAMES, the plants where a one-frame drain leaves
+##   them, the record filled once drained; and compact()'s appends folded in place.
 ## - The smooth stage's passes once over the region's bounding rect: a region of two far-apart blobs
 ##   (the rect holds tiles outside it) derives the bits of a whole derive. The golden digests
 ##   (test_terra_golden, a smooth stroke in the corpus) pin the whole derive to the per-tile passes.
@@ -19,6 +22,10 @@ const SECONDS := 1.0 / 30.0
 const CELLS := Vector2i(12, 12)
 const MAX_FRAMES := 600
 const FRAMES := 14
+## A release's spread snap drains within this many frames (HeightEditor.spread_release; about three
+## at 320 ft, card terraform-p3-release).
+const DRAIN_FRAMES := 30
+const MEADOW := "grassland_meadow_summer_s1"
 
 var _rigs: Array[TerraRig] = []
 
@@ -27,6 +34,7 @@ func after_each() -> void:
 	TerraCore.switch_override = null
 	TerraSession.pipeline_held = true
 	HeightEditor.snap_eps_m = 0.001
+	HeightEditor.spread_release = true
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -161,9 +169,10 @@ func test_smooth_over_a_split_region_derives_the_whole_bits() -> void:
 	assert_eq(n.call("digests"), twin.call("digests"), "the bits of a whole derive")
 
 
-## A held Smooth through the editor's routes along map XZ `a` -> `b`, a frame apart; returns the
-## frames whose queued snap rect was smaller than their written one.
-func _held_smooth(rig: TerraRig, a: Vector2, b: Vector2) -> int:
+## A held Smooth through the editor's routes along map XZ `a` -> `b`, a frame apart, its release's
+## snap drained unless not `drain`; returns the frames whose queued snap rect was smaller than their
+## written one.
+func _held_smooth(rig: TerraRig, a: Vector2, b: Vector2, drain := true) -> int:
 	var e := rig.editor
 	var smaller := 0
 	assert_true(e.begin_height_stroke(HeightBrush.SMOOTH, 0.0), "the stroke begins")
@@ -175,8 +184,21 @@ func _held_smooth(rig: TerraRig, a: Vector2, b: Vector2) -> int:
 		smaller += int(e.heights.last_held_queued.get_area() < e.heights.last_held_written.get_area())
 		await get_tree().process_frame
 	assert_true(e.end_stroke(), "the stroke is recorded")
-	assert_false(e.heights.snapping(), "the release drained every queued snap in its frame")
+	if drain:
+		var frames := await _drain(e)
+		assert_false(e.heights.snapping(), "the release's snap drained (%d frames)" % frames)
 	return smaller
+
+
+## Frames stepping `e`'s height work until a release's snap has drained and its record is filled
+## (HeightEditor.releasing); returns how many. It returns right after the step that drained it.
+func _drain(e: AuthoringEditor) -> int:
+	var frames := 0
+	while (e.heights.releasing() or e.heights.snapping()) and frames < DRAIN_FRAMES:
+		await get_tree().process_frame
+		e.step_height_work()
+		frames += 1
+	return frames
 
 
 ## A rig with the painted look on (the held frames are fed from the derive), settled.
@@ -213,3 +235,98 @@ func test_a_filtered_pipelined_held_smooth_lands_as_the_whole_one() -> void:
 	assert_eq(fast.digests(), whole.digests(), "and the same derive")
 	for rig: TerraRig in [fast, whole]:
 		(rig.get_meta("surfaces") as PainterSurfaces).release()
+
+
+## A painted rig (as _painted_rig) with a meadow's plants over the middle of the map, settled.
+func _planted_rig() -> TerraRig:
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self, true, true)
+	_rigs.append(rig)
+	var editor := rig.editor
+	assert_true(editor.begin_stroke(MaskBrush.PAINT, MEADOW), "the meadow paints")
+	for z in range(-14, 15, 2):
+		editor.stroke_dab(Vector3(-14, 0, z), Vector3(14, 0, z), 2.0, 3.0)
+	editor.end_stroke()
+	var surfaces := PainterSurfaces.new()
+	assert_true(surfaces.paint(rig.root, STATE), "the painted look binds")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the meadow grows")
+	rig.set_meta("surfaces", surfaces)
+	return rig
+
+
+## Every scatter row of `rig`, cell by cell and asset by asset in sorted order, with each cell's
+## coordinates first.
+func _rows(rig: TerraRig) -> PackedFloat32Array:
+	var scatter := rig.editor.scatter
+	var out := PackedFloat32Array()
+	var cells := scatter.cell_keys()
+	cells.sort()
+	for cell: Vector2i in cells:
+		out.append_array(PackedFloat32Array([cell.x, cell.y]))
+		var by_asset: Dictionary = scatter.cell_rows(cell)
+		var assets := by_asset.keys()
+		assets.sort()
+		for asset_id: String in assets:
+			out.append_array(by_asset[asset_id])
+	return out
+
+
+## The release's snap spread over the frames after it (HeightEditor.spread_release, card
+## terraform-p3-release) leaves every plant where a drain in the release's own frame does, fills the
+## record only then, and settles to the same map.
+func test_a_spread_release_snaps_the_plants_as_a_one_frame_drain() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var spread := await _planted_rig()
+	var whole := await _planted_rig()
+	assert_gt(_rows(spread).size(), 1000, "the meadow's plants")
+	assert_eq(_rows(spread), _rows(whole), "the twins start alike")
+	var a := Vector2(-6, -5)
+	var b := Vector2(6, 5)
+	await _held_smooth(spread, a, b, false)
+	var e := spread.editor
+	assert_true(e.heights.releasing(), "the release left its snap to the frames after")
+	assert_true(e.heights.has_work(), "and holds the height work meanwhile")
+	var frames := await _drain(e)
+	gut.p("the release's snap drained in %d frames" % frames)
+	assert_false(e.heights.releasing(), "drained, the record filled")
+	assert_lt(frames, DRAIN_FRAMES, "within the frames allowed")
+	var spread_rows := _rows(spread)
+	HeightEditor.spread_release = false
+	await _held_smooth(whole, a, b, false)
+	assert_false(whole.editor.heights.releasing(), "off: nothing left to the frames after")
+	assert_false(whole.editor.heights.snapping(), "off: drained in the release's frame")
+	assert_eq(spread_rows, _rows(whole), "the rows a one-frame drain leaves")
+	assert_true(await TerraRig.settle(get_tree(), [spread, whole]), "both settle")
+	assert_eq(_rows(spread), _rows(whole), "and the same plants once regrown")
+	assert_eq(spread.doc.heights, whole.doc.heights, "the same heights")
+	assert_eq(spread.digests(), whole.digests(), "the same derive")
+	for rig: TerraRig in [spread, whole]:
+		(rig.get_meta("surfaces") as PainterSurfaces).release()
+
+
+## compact() folds a long stroke's appends into its add exactly as concatenating them did.
+func test_compact_folds_many_appends_in_order() -> void:
+	var edits: Array = [{"op": "add", "kind": TerraCore.STROKE, "data": PackedFloat32Array([0.0])}]
+	var want := PackedFloat32Array([0.0])
+	for k in range(1, 400):
+		var dabs := PackedFloat32Array([k, k + 0.5])
+		edits.append({"op": "append", "id": 7, "data": dabs})
+		want.append_array(dabs)
+	edits[0]["id"] = 7
+	edits.append({"op": "remove", "id": 3})
+	edits.append({"op": "append", "id": 7, "data": PackedFloat32Array([9.0])})
+	var out := TerraEditor.compact(edits)
+	assert_eq(out.size(), 3, "the add with its appends, the remove, the append after it")
+	assert_eq(out[0]["data"], want, "every append in order")
+	assert_eq(out[2]["data"], PackedFloat32Array([9.0]), "an append after another edit stays")
+	assert_eq((edits[0]["data"] as PackedFloat32Array).size(), 1, "the edits are not changed")
+	# TerraEditor.edit() folds as it records: the same gesture, one edit per run.
+	var kept: Array = []
+	for change: Dictionary in edits:
+		if not TerraEditor._fold_append(kept, change):
+			kept.append(change.duplicate(true))
+	assert_eq(kept.size(), 3, "folded while recorded")
+	assert_eq(kept[0]["data"], want, "in place, in order")
+	assert_eq(TerraEditor.compact(kept), out, "and compacts to the same edits")

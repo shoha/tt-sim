@@ -8665,4 +8665,47 @@ did not move the pipe arm's release. Attribution (a second run with the release 
 snap drain is 4.8-6.3 ms of the release frame in both arms (`last_release_queued` about 60 x 62 samples),
 which is what holds the sync arm over round 1; the pipe arm's release frame spends less in `_process`
 (TIME_PROCESS 9.7-11.4 against sync 11.5-13.5) but 9.5-12.3 ms outside it (sync 2.1-6.2), not yet pinned.
+(Card terraform-p3-release: that split was wrong. `Performance.TIME_PROCESS` is the longest process time of
+the last second, not the frame's; timed per frame, the release frame is all inside `_process`.)
+
+### The sculpt release frame (card terraform-p3-release, 2026-11-30)
+
+Same map, strokes and procedure as above (main 0b211412, terra 20), arms pipe 1, sync 1, off 1, sync 2,
+pipe 2 in one process, three runs (job `tools/render_jobs/local/terraform-p3-release/bench.json` in the
+topic's worktree, gitignored; rows `%APPDATA%/TTSim_terraform-p3-release/terraform-p3-release_bench.jsonl`).
+Each frame is split by marker nodes at process and physics priority -1e6 and +1e6: pre (before the first
+callback), phys (the physics ticks), proc (every `_process`), post (deferred calls, frees, server sync), and
+the release's code by part (`TerraSculpt.last_end_usec`, `HeightEditor.last_end_usec`,
+`TerraEditor.last_land_usec`, `TerraBridge.last_take_usec`).
+
+Attribution, before (ms, two runs): the release frame is 18.9-20.9 of proc in the pipe arm (13.1-14.5 sync),
+phys 0-2.5, post 1.2-1.4. Inside it: `end_external` 5.6-8.0, of which the snap drain 4.8-6.9 (17-106 rows
+moved: the cost is visiting every row of the queued cells, not moving them); `end_gesture` 5.1-8.8, of which
+`compact()` of one edit per held frame plus freeing them about 3 (1300-2000 frames), `edited` (the tools'
+refresh) 2.0-2.8 and the document digest 0.15-0.35; and, pipe only, `finish_held` 0.8-5.0 (the take never
+waited, 25-80 us: it is the landing of the last pipelined derive, whose snap share the drain then repeats).
+The gesture's landing (`doc_heights_diff` 0.15-0.4, `checked_digests` 5.4-5.6) waits for the ground and runs
+on a later frame, as before.
+
+Fixes: the release's snap drains on the frames after within `SNAP_BUDGET_USEC` and the ground record is
+filled once it has (`HeightEditor.spread_release`); the release's own landings queue without a snap share
+(`ending_external`); a gesture folds a held stroke's appends into one edit as they come
+(`TerraEditor._fold_append`). Same bits: the plants land where a one-frame drain left them and the derive
+is untouched (`test_terra_held_pipeline.gd`).
+
+| Release frame (ms) | Round 1 (on, terra 19) | Before (two runs) | After (two runs) |
+|---|---|---|---|
+| Smooth, pipe | 12.2-13.6 | 22.6, 22.1; 21.1, 21.0 | 9.4, 9.9 |
+| Raise, pipe | | 24.6, 24.0; 20.8, 24.9 | 9.3, 11.2 |
+| Smooth, sync | | 15.6, 15.1; 17.1, 17.6 | 7.9, 5.7 |
+| Raise, sync | | 15.9, 14.4; 18.8, 15.5 | 8.4, 8.4 |
+| Off: Smooth / Raise | | 6.5 / 7.2; 11.5 / 13.1 | 6.5 / 12.3 |
+
+The two frames after the release carry the drain: 7.3-9.1 and 2.8-7.7 ms (the first also lands the
+collision tiles, phys about 3). The worst frame after a release is 14.0-15.6 ms in every on arm (the gesture's
+landing with its digests, a few frames on; off 18.9-19.2); no frame over 33 ms in any arm. Held frames
+unchanged: Smooth pipe 5.59 / 5.37 against off 5.62, sync 7.25 / 7.60; Raise pipe 6.38 / 6.09 against off
+6.85, sync 7.11 / 7.36. Still in the release: `edited` 2.1-2.6 ms (`AuthoringController._refresh_tools`,
+off pays it too). Seen, not chased: a held frame's physics tick is 2.2-2.3 ms median in some on arms (others
+and off 0.33-0.5).
 
