@@ -1,6 +1,6 @@
 {
 	"comment": "Golden digests of TerraDerive over tests/unit/terra_corpus.gd (test_terra_golden.gd). Every platform must derive exactly these; regenerate only when the derive changes on purpose.",
-	"version": "terra 13 painted stages",
+	"version": "terra 14 held reads",
 	"cases": {
 		"folded_40x48": {
 			"CT": "-166267311642186559",

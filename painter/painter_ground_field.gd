@@ -28,6 +28,9 @@ const ASYNC_SAMPLES := 4096
 ## The tasks let go of before they completed, waited for once each has (_reap()); process wide.
 static var _abandoned := PackedInt64Array()
 
+## Shade copies from the derive that changed texels (tests, probes).
+var last_copied := 0
+
 var _field := GroundShadeField.new()
 var _terrain: AuthoredTerrain = null
 var _dirty := Rect2i()
@@ -39,6 +42,8 @@ var _task := -1
 var _job: Dictionary = {}
 ## The materials the field was last bound to (the landing's catch-up rebinds them).
 var _materials: Array = []
+## The terrain's displaced grid while the field is fed from the derive (fed()), else null.
+var _grid: GroundGrid = null
 
 
 ## Brings the field up to `terrain`'s document and binds it to `materials` (the ground's). While a
@@ -50,6 +55,7 @@ func sync(terrain: AuthoredTerrain, materials: Array) -> void:
 		terrain.ground_edited.connect(_on_ground_edited)
 		terrain.child_entered_tree.connect(_on_terrain_child)
 		terrain.set_back_caster(true)
+	_feed(terrain.ground_grid)
 	_materials = materials
 	var doc := terrain.document
 	if _task >= 0 and not _field.matches(doc):
@@ -59,10 +65,42 @@ func sync(terrain: AuthoredTerrain, materials: Array) -> void:
 	_bind()
 
 
+## True while the field takes its texels from the derive (fed by the terrain's GroundGrid).
+func fed() -> bool:
+	return _grid != null and is_instance_valid(_grid)
+
+
+## Follows `grid`'s shade texels (the derive's shade stage) instead of the document's heights, or
+## stops (null): the switch-on ground (card terraform-p3-held). Then only a whole bake or update
+## reads the document (a new terrain or rebuild, where the document equals the derive); every edit
+## after that copies the stage's texels by region (copy_texels), so the stages' intermediates are
+## never mixed with copied texels.
+func _feed(grid: GroundGrid) -> void:
+	if grid == _grid and (grid == null or is_instance_valid(grid)):
+		return
+	if fed() and _grid.shade_changed.is_connected(_on_shade):
+		_grid.shade_changed.disconnect(_on_shade)
+	_grid = grid
+	if grid != null:
+		grid.shade_changed.connect(_on_shade)
+		_whole = true
+
+
+## The derive's shade texels changed over document rect `rect` (GroundGrid.shade, while `derive` is
+## free): copied in place and uploaded now, so the stroke's relief stays live.
+func _on_shade(rect: Rect2i, derive: RefCounted) -> void:
+	if _task >= 0 or _whole or not is_instance_valid(_terrain):
+		return  # The landing or the whole update brings the field up from the document instead.
+	if _field.matches(_terrain.document) and _field.copy_texels(derive, rect).has_area():
+		_field.upload()
+		last_copied += 1
+
+
 ## Stops following the terrain and gives it its own shadow casting back (a worker update in flight
 ## is abandoned, never waited for).
 func release() -> void:
 	_cancel()
+	_feed(null)
 	if is_instance_valid(_terrain):
 		_terrain.ground_edited.disconnect(_on_ground_edited)
 		_terrain.child_entered_tree.disconnect(_on_terrain_child)
@@ -118,6 +156,8 @@ func _bring_up(doc: MapDocument, worker: bool = true) -> void:
 		_field.bake(doc)
 	elif _whole:
 		_field.update(doc, Rect2i(0, 0, _field.width, _field.depth))
+	elif fed():
+		pass  # Fed: the derive's texels came in by region (_on_shade); the marks are not needed.
 	elif worker and _dirty.get_area() >= ASYNC_SAMPLES:
 		_start(doc, _dirty)
 	elif _dirty.has_area():
