@@ -125,27 +125,23 @@ const float PLANE_STEP = 0.06;
 const float PLANE_HALF_AT = 0.1;
 const float PLANE_ROSE_AT = 0.05;
 // The planes' colour, multipliers on the rock's lit colour: a lit plane between ochre and cream, a
-// plane turned toward the sun a step brighter. One turned from it is a half tone: the hue of a
-// deeper sienna of its own colour (PLANE_HALF) tilted toward a luminous lilac (SHADE_LILAC; a share
-// about HALF_LILAC, more or less per plane), its chroma lifted HALF_CHROMA times, at about HALF_LUM
-// of the lit plane's luminance, lighter or darker per plane so two neighbours never merge (with
-// the half tone as near the cast shadow's mauve as round 3's first try, a turned plane and a tree's
-// shadow joined into one mass). Round 1 mixed the ochre toward the violet, which lands on a grey-mauve
-// (owner, board item 52: "weird dark blotches", "dark facets with the outlines"); round 2's plain
-// sienna read as clay. A plane turned from the sun is the shade's violet-blue; in shade a rose for
-// a plane turned toward a low sun, the warm bounce at a face's foot (cut at a low sun, where it was
-// a salmon stripe along the foot); then the scree's warm pale gravel.
+// plane turned toward the sun a step brighter. One turned from it is a half tone, a warm, deeper
+// sienna of its own colour (PLANE_HALF), its value HALF_VARY lighter or darker per plane so two
+// turned neighbours never merge into one flat mass (round 2's one value made a third of a gorge
+// wall one cell). The owner chose these colours (board item 55, 2026-11-30: "Round 2's colours with
+// round 3's soft edges"): round 1 mixed the ochre toward the violet, a grey-mauve ("weird dark
+// blotches", "dark facets with the outlines"), and round 3 tilted the half tone toward a lilac. A
+// plane turned from the sun is the shade's violet-blue; in shade a rose for a plane turned toward a
+// low sun, the warm bounce at a face's foot (cut at a low sun, where it was a salmon stripe along
+// the foot); then the scree's warm pale gravel.
 const vec3 PLANE_OCHRE = vec3(1.16, 0.96, 0.72);
 const vec3 PLANE_CREAM = vec3(1.22, 1.12, 0.92);
 const vec3 PLANE_BRIGHT = vec3(1.14, 1.1, 1.0);
 const vec3 PLANE_HALF = vec3(0.82, 0.70, 0.62);
-const vec3 SHADE_LILAC = vec3(1.15, 0.84, 1.3);
-const float HALF_LILAC = 0.3;
-const float HALF_CHROMA = 1.5;
-const float HALF_LUM = 0.67;
+const float HALF_VARY = 0.15;
 const vec3 PLANE_VIOLET = vec3(0.90, 0.90, 1.22);
 const vec3 FOOT_BOUNCE = vec3(1.30, 1.06, 0.80);
-const vec3 SHADE_ROSE = vec3(1.3, 1.08, 0.94);
+const vec3 SHADE_ROSE = vec3(1.28, 1.04, 0.9);
 const float SCREE_LIFT = 1.06;
 // The terminator (light()): ground facing the sun under this share of what level ground does is
 // shade by its form.
@@ -310,6 +306,8 @@ varying vec3 f_shd;
 varying float f_edge;
 varying vec3 f_n;
 varying float f_cut;
+// 1 on an authored terrain's steep rock, 0 off it: light() softens the cast shadow's edge there.
+varying float f_rock;
 
 // The village fields' soil and crop rows (PainterFields).
 #include "res://painter/shaders/painter_field.gdshaderinc"
@@ -1216,6 +1214,7 @@ void fragment() {
 	// WALL_R either side of it (across x or across z); there its form is the field's gradient
 	// averaged over the four taps, the same for a step's face and its tread. A tread deeper than
 	// that, a cliff's top and its foot keep their own form.
+	f_rock = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
 	if (fielded && role_slope > 0.3) {
 		vec3 ls = normalize(foliage_sun.xyz + vec3(0.0, 1e-4, 0.0));
 		vec3 nb = n;
@@ -1271,12 +1270,8 @@ void fragment() {
 			float ka = dot(na, ls) - dot(nb, ls);
 			float half_k = step(kh, -PLANE_HALF_AT);
 			plit = mix(plit, plit * PLANE_BRIGHT, step(PLANE_STEP, ka) * (1.0 - half_k));
-			// Each plane its own share of the lilac and its own value, so two turned neighbours do
-			// not merge into one mass; the hue's chroma lifted, since a mix of two hues greys.
-			vec3 sienna = plit * PLANE_HALF;
-			vec3 hue = mix(sienna / max(lum(sienna), 1e-4), SHADE_LILAC / lum(SHADE_LILAC), HALF_LILAC * (0.4 + 1.2 * ha.x));
-			hue = max(mix(vec3(1.0), hue, HALF_CHROMA), vec3(0.05));
-			vec3 half_col = hue * lum(plit) * (HALF_LUM + 0.2 * (ha.y - 0.5));
+			// Each turned plane its own value, so two turned neighbours do not merge into one mass.
+			vec3 half_col = plit * PLANE_HALF * (1.0 + HALF_VARY * (2.0 * ha.x - 1.0));
 			plit = mix(plit, half_col, half_k);
 			lit = plit;
 			shd = pshd;
@@ -1345,7 +1340,21 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
 		// One flat shade colour behind a firm edge: the step sits in the middle of the penumbra.
-		float cast = 1.0 - smoothstep(0.44 + f_cut, 0.56 + f_cut, ATTENUATION);
+		// On steep rock the edge is soft instead (card look-cliffs; owner, 2026-11-30: "the weirdly
+		// dithered shadows are showing up on the cliff faces"): the sun's soft filter turns its
+		// sample disc per pixel, so across the penumbra ATTENUATION is a dither, and the firm step
+		// drew it as a hatched, saw-toothed band 10 to 15 px wide along a tree's shadow on a wall
+		// (main's too; the warm rock under a violet shade showed it more). There the step reads the
+		// mean over the pixel's 2x2 quad (fine derivatives: the pair's difference, half of it toward
+		// the pair's middle, across and then down) and is wide, so the filter's noise averages into
+		// a soft, clean edge. The sun's filter and blur stay as they are; flat ground keeps its firm
+		// edge.
+		vec2 par = mod(floor(FRAGCOORD.xy), 2.0);
+		float a_row = ATTENUATION + dFdxFine(ATTENUATION) * (0.5 - par.x);
+		float a_quad = a_row + dFdyFine(a_row) * (0.5 - par.y);
+		float att = mix(ATTENUATION, a_quad, f_rock);
+		float cast_w = 0.06 + 0.16 * f_rock;
+		float cast = 1.0 - smoothstep(0.5 - cast_w + f_cut, 0.5 + cast_w + f_cut, att);
 		// The terminator is RELATIVE (card painter-ground-robust): ground that faces the sun under
 		// TURN_REL of what level ground does (rel = N.L / L.y) is shade by its form, one firm step
 		// wobbled by the brush. Relative to level ground, so a level meadow is lit at every sun

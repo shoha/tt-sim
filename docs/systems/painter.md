@@ -327,28 +327,38 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   shade's violet as a whole. Lit planes are ochre or cream in two steps (the sky-tipped ones
   creamier); one turned round from the sun's side (`PLANE_HALF_AT`) is a half tone, else one facing
   the sun more is a step lighter (`PLANE_BRIGHT`, which barely shows through the tonemapper; the
-  half tone carries the read). The half tone is the plane's own sienna (`PLANE_HALF`) tilted toward
-  a luminous lilac (`SHADE_LILAC`, about `HALF_LILAC` of the way, more or less per plane), its
-  chroma lifted (`HALF_CHROMA`), at about `HALF_LUM` of the lit plane's luminance, lighter or darker
-  per plane so turned neighbours do not merge: on screen a rose (165,117,112) or (173,122,113) on a
-  (192,157,119) face, distinct from a tree's cast shadow (121,98,105). Planes meet in a value step
-  only: round 1 drew dark seams where two planes straddled a step and mixed the half tone toward the
+  half tone carries the read). The half tone is a warm, deeper sienna of the plane's own colour
+  (`PLANE_HALF`), its value `HALF_VARY` (15 %) lighter or darker per plane so turned neighbours do
+  not merge into one flat cell (owner, board item 55, 2026-11-30: "Round 2's colours with round 3's
+  soft edges"; round 3's tilt toward a lilac was not taken). Planes meet in a value step only:
+  round 1 drew dark seams where two planes straddled a step and mixed the half tone toward the
   violet (the owner: "weird dark blotches", "dark facets with the outlines": a grey-mauve
-  (145,118,110) inside (121,98,99) lines); round 2's plain sienna read as clay. In shade a plane
+  (145,118,110) inside (121,98,99) lines). In shade a plane
   tipped up takes the sky; under a low sun a plane turned toward the sun's side a rose
   (`SHADE_ROSE`), so a face in its own shade at golden hour carries the light on its planes; the
   wall's concave foot (its four taps' convexity) a warm bounce on half the planes, 40 % less at a
   low sun (all of the foot at full strength was a salmon stripe). A deep tread, a cliff's top and
-  its rim take the planes' warm colour and violet shade on their own form, valued by the cell they
-  lie in, so a long ledge varies along its length. Below a face, gentle ground with a face within
+  its rim take the planes' warm colour and violet shade on their own form, a step lighter or darker
+  by a slow noise, so a long ledge varies along its length. Below a face, gentle ground with a face within
   2.8 m uphill (three field taps up the gradient, the reach swelling in slow lobes) is a scree apron
   in the planes' warm colour, paler, with sparse brush-edged stones (a cool tint read as taupe mud
   close up). The tree canopies' cast shadows on a face stay the plain shade colour (owner: "the
-  shadows from the tree are fine"). Without the field (a GLB map's terrain) the face keeps the
+  shadows from the tree are fine"), but on steep rock (`f_rock`, the role's slope 0.25 to 0.4) their
+  edge is soft (owner, 2026-11-30: "the weirdly dithered shadows are showing up on the cliff
+  faces"): the sun's soft filter turns its sample disc per pixel, so across a penumbra
+  `ATTENUATION` is a dither, and the firm cast step (0.44 to 0.56) drew it as a hatched,
+  saw-toothed band 10 to 15 px wide along a canopy's shadow on a wall (main too; the warm rock under
+  the violet shade showed it more). There light() steps the mean over the pixel's 2x2 quad (fine
+  derivatives) through a wide step (0.28 to 0.72), a soft clean edge; flat ground keeps the firm
+  step, and the sun's filter and blur are unchanged. Left: where a canopy's shadow edge crosses a
+  steep wall at a grazing angle the shadow map's stretched texels show as soft diagonal streaks
+  about 8 px apart (a firm step drew them as a hard saw-tooth); a quad cannot average them.
+  Without the field (a GLB map's terrain) the face keeps the
   strata: soft bands 0.6 m high by the pixel's height, each band's top 9 % lighter and its foot 7 %
   darker (`cliff-strata`). Cost: rock pixels pay four field taps, three warp noises and a 27-cell
-  plane search: +0.096 ms GPU at gorge zoom 16 against main's strata (in-run, 6 balanced pairs,
-  2.977 against 3.073 ms; three more warp noises and a cell search on the ledges were +0.113).
+  plane search: +0.10 ms GPU at gorge zoom 16 against main's strata (in-run, 6 balanced pairs,
+  2.951 against 3.054 ms, pair median +0.096; round 3's lilac build measured +0.096 the same way,
+  and three more warp noises and a cell search on the ledges were +0.113).
 - **Polish** (card painter-ground-polish, 2026-11-19; look-pending). The lip and foot count only
   where a steep face is near (the slope, or the slope half a metre on by its own screen gradient,
   over 0.12 to 0.3): a shallow crease on a tier's top, where two strokes' round caps meet at a

@@ -209,22 +209,21 @@ func test_a_cliff_shade_keeps_its_hue_instead_of_swinging_violet() -> void:
 	assert_lt(off.call(cliff_shade.z), off.call(plain_shade.z), "nearer its own hue")
 
 
-func test_the_rock_planes_meet_in_a_luminous_value_step() -> void:
-	# Card look-cliffs (owner, board item 52): the rock's planes are the rock look, not a probe
-	# switch, and a plane turned from the sun's side is a half tone: its own sienna tilted to a
-	# lilac at a set share of the lit plane's value. Mixed toward the violet and ringed by dark
-	# seams it read as "dark facets with the outlines"; the plain sienna read as clay.
+func test_the_rock_planes_meet_in_a_warm_value_step() -> void:
+	# Card look-cliffs (owner, board item 55: "Round 2's colours with round 3's soft edges"): the
+	# rock's planes are the rock look, not a probe switch, and a plane turned from the sun's side is
+	# a warm sienna of its own colour, its value varied per plane. Mixed toward the violet and ringed
+	# by dark seams it read as "dark facets with the outlines"; one value for every turned plane
+	# merged a third of a gorge wall into one flat cell.
 	var src := FileAccess.get_file_as_string(GROUND_BODY)
 	assert_false(src.contains("cliff_arm"), "no probe switch on the ground")
 	assert_false(src.contains("FACET_SEAM"), "no seam drawn round a plane")
 	var vec := _vec3_constants(src)
 	var half: Vector3 = vec.get("PLANE_HALF", Vector3.ZERO)
-	assert_true(half.x > half.y and half.y > half.z, "the half tone's base is a warm sienna")
-	var lilac: Vector3 = vec.get("SHADE_LILAC", Vector3.ZERO)
-	assert_true(lilac.z > lilac.x and lilac.x > lilac.y, "the half tone tilts to a lilac")
-	assert_between(_float_constant(src, "HALF_LILAC"), 0.2, 0.6, "a tilt, not the lilac itself")
-	var half_lum := _float_constant(src, "HALF_LUM")
-	assert_between(half_lum, 0.55, 0.8, "a value step under the lit plane, not a dark facet")
+	assert_true(half.x > half.y and half.y > half.z, "the half tone is a warm sienna")
+	assert_between(half.x, 0.7, 0.95, "a value step under the lit plane, not a dark facet")
+	assert_false(src.contains("SHADE_LILAC"), "no lilac tilt (owner chose round 2's colours)")
+	assert_between(_float_constant(src, "HALF_VARY"), 0.08, 0.25, "turned neighbours differ")
 	var cell: Vector3 = vec.get("FACET_CELL", Vector3.ZERO)
 	assert_between(minf(cell.x, cell.y), 2.0, 4.0, "a few planes on a face, none a third of it")
 	var warp := _float_constant(src, "FACET_WARP")
