@@ -778,12 +778,24 @@ line then differs run to run.
 ## Painted look
 
 Under the Painted look the shared water material draws with `painter/shaders/painter_water.gdshader`
-(a depth-banded wash, a stroke lattice, a shore lap ribbon, token arcs, winter ice on still
-water) instead of `shaders/water.gdshader`; `PainterWater` swaps the shader and puts Classic's back.
-Everything above (the surface, the flow map, the disturbance points, the skirt, the Motion keys)
-keeps its names and its meaning: the painted shader declares the same uniforms, and the shared
-material keeps its parameters across the swap. Classic's shader is unchanged. Details and cost:
+(a depth-banded wash, a stroke lattice, a shore lap ribbon in a fall's zone, token arcs, winter ice
+on still water) instead of `shaders/water.gdshader`; `PainterWater` swaps the shader and puts
+Classic's back. Everything above (the surface, the flow map, the disturbance points, the skirt, the
+Motion keys) keeps its names and its meaning: the painted shader declares the same uniforms, and the
+shared material keeps its parameters across the swap. Classic's shader is unchanged. Details and cost:
 [painter.md](painter.md) "Water".
+
+**The painted body** (card water-painted-body, 2026-11-29; owner, board item 51: "Round 3 is better:
+use it"). Still water on the field reads as a painted body sitting in the ground, not a sheet with a
+white frosted rim: outside a fall's zone there is no lap ribbon (white only where energy breaks or a
+wrap fires). On wide water (half-width over about 1.6 m, from one inward tap of the shore distance)
+the sand meets the water on a crisp waterline (`BODY_EDGE_M`), then one flat light turquoise shallow
+band (`BODY_RIM_M` 0.1 m plus up to 0.3 m of noise, alpha `BODY_RIM_ALPHA`), then one step into the
+mid and deep blue body. Narrow streams and fords keep their depth bands, the bed (`p_bed`) under a
+light glaze at the waterline. The ground's wet band beside the water is a warm umber
+([painter.md](painter.md) "The wet band"). `DBG_BODY` (a compile-time define) shows what the body
+reads. A far-bank reflection band was tried (the bank's height from the depth buffer, its colour from
+the screen) and dropped: it showed on no shore of the test maps and cost a screen copy.
 
 **The outer dabs** (card painter-water-lap-2, 2026-11-21). Beyond the lap ribbon, on a gently
 sloped shore only (`dash_gate`: whole under a slope of 0.25, gone by 0.7), the painted shader

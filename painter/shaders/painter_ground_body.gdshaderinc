@@ -125,10 +125,14 @@ const float LIP_CURV = 0.55;
 // ground, so it shrinks on a face).
 const float EDGE_FREQ = 1.9;
 const float EDGE_REACH = 0.5;
-// The wet band: the wet line's value that the band's edge sits at, and what it does to a colour
-// (darker and a little cooler, linear).
-const float WET_EDGE = 0.45;
-const vec3 WET_TINT = vec3(0.64, 0.70, 0.80);
+// The wet band: the wet line's value that the band's edge sits at (low, so the band is wide), and
+// what it does to a colour (linear): darker and warm, one confident umber wet line on the land, and
+// under the water itself (wet 1) only half as dark, so the bed under the water's glaze stays warm
+// sand (card water-painted-body: a cool tint on tan earth read as a grey ring, and a dark bed
+// muddied the shallows).
+const float WET_EDGE = 0.3;
+const vec3 WET_TINT_LAND = vec3(0.6, 0.52, 0.4);
+const vec3 WET_TINT_BED = vec3(0.82, 0.74, 0.6);
 uniform vec2 stroke_dir = vec2(1.0, 0.0);
 uniform sampler2DArray brushes : filter_linear_mipmap, repeat_disable;
 uniform bool brushes_present = false;
@@ -162,12 +166,6 @@ uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
-// Painted body probe (card water-painted-body; 0 today's look): above 0 the wet band is wider (its
-// edge at a lower wet value) and darker, warm rather than cool (a cool tint on tan earth read as a
-// grey ring), one confident wet line beside the water: an umber on the land, and under the water
-// itself (wet 1) only half as dark, so the bed under the glaze stays warm sand (round 2: the dark
-// bed muddied the shallows).
-uniform int p_wet_arm = 0;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
 // The shading field (GroundShadeField, on the zone map's grid): the authored terrain is lit from
@@ -644,7 +642,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		field_paint(q, px, mk, h, role_col(true, 0, 0.5), role_col(false, 0, 0.5), lit, shd);
 	}
 	// The wet band beside the water (card painter-water): the dressing's wet line (water_weights.a,
-	// 1 under the water and falling to 0 over 0.8 m above it) darkens and cools the ground in a band
+	// 1 under the water and falling to 0 over 0.8 m above it) darkens and warms the ground in a band
 	// with a brush edge: its threshold wanders with a noise, and a mark takes it whole at its middle,
 	// so the edge is made of strokes. Not a gradient: one darker step, as the shade colour is.
 	if (water_present) {
@@ -656,9 +654,8 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		// soft edge a tenth of a metre wide, the one soft edge of the ground (card
 		// painter-ground-rocks). px * 2.5 is the wet value's change over a pixel.
 		float wet_w = clamp(px * 2.5, 0.002, 0.07);
-		float wet_edge = p_wet_arm > 0 ? 0.3 : WET_EDGE;
-		vec3 wet_tint = p_wet_arm > 0 ? mix(vec3(0.6, 0.52, 0.4), vec3(0.82, 0.74, 0.6), smoothstep(0.93, 1.0, wet)) : WET_TINT;
-		float band = smoothstep(wet_edge - wet_w, wet_edge + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
+		vec3 wet_tint = mix(WET_TINT_LAND, WET_TINT_BED, smoothstep(0.93, 1.0, wet));
+		float band = smoothstep(WET_EDGE - wet_w, WET_EDGE + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
 		lit = mix(lit, lit * wet_tint, band);
 		shd = mix(shd, shd * wet_tint, band);
 	}
