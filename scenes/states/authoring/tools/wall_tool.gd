@@ -58,16 +58,39 @@ static func of(brush: BrushTool) -> WallBrush:
 	return brush.mode_for(ToolRegistry.find(ID)) as WallBrush
 
 
-## Once per map, as the tool opens: the first wall's masonry and materials warm up now
-## (WallWarmup), not in the frame it lands.
+## As the tool opens: warm() (the map's first refresh has normally started it already).
 func prepare(controller: AuthoringController) -> void:
+	warm(controller)
+
+
+## The rail item (ToolDescriptor.refresh) and, on a map's first refresh (AuthoringController's
+## install, under the loading screen), warm(): a first wall laid without opening the tool (a render
+## job, a script) or soon after it then finds its materials made (card perf-wall-river). Later
+## refreshes (after each edit) find the warm-up started and do nothing more.
+func refresh(controller: AuthoringController) -> void:
+	super.refresh(controller)
+	if can_select(controller):
+		warm(controller)
+
+
+## Once per map: the first wall's masonry (on a worker) and materials (one a frame) warm up now
+## (WallWarmup), not in the frame it lands: 32 of a 45-50 ms place frame on the 320 ft bench was
+## the materials' shaders, which every map builds again (card perf-wall-river), and the procgen
+## doors a stopped precompile left (BootPrecompile.resume). Returns the warm-up started, or null
+## (no map, or this map's already ran).
+static func warm(controller: AuthoringController) -> WallWarmup:
 	if controller.editor == null or not is_instance_valid(controller.map_root):
-		return
+		return null
 	var walls := AuthoredWalls.of_map(controller.map_root)
 	if walls.has_meta(WARM_META):
-		return
+		return null
 	walls.set_meta(WARM_META, true)
-	WallWarmup.start(walls, controller.document.biome_ids)
+	# The procgen structure doors a precompile stopped at this map's door left, on a worker behind
+	# the open map, not in the first wall's place frame (about 1.2 s; card perf-first-use). Not
+	# headless (tests, tools): no frame to spare there, and no compile left running at their quit.
+	if DisplayServer.get_name() != "headless":
+		BootPrecompile.resume(controller.get_tree().root)
+	return WallWarmup.start(walls, controller.document.biome_ids)
 
 
 ## Only where the ground is the document's (a wall follows the document's heights).

@@ -93,3 +93,64 @@ func test_two_releases_land_spread_in_order_as_at_once() -> void:
 		MapFingerprint.of(spread.root, spread.doc), MapFingerprint.of(at_once.root, at_once.doc)
 	)
 	assert_eq(drift, [] as Array[String], "the fingerprints")
+
+
+## A conversion done while the water editor still computes on its worker (a sculpt release's wet
+## dressing refresh, WaterEditor.refresh) waits for it on later frames instead of landing and
+## waiting for that worker inside one frame (card perf-first-use: the first sculpt release that
+## moved a forest map's water had one frame of 174-389 ms, all of it that wait). A held stand-in
+## task is the water editor's worker; it lets go by itself after HOLD_MS, so a step that waits ends.
+func test_a_conversion_waits_for_the_water_editors_worker() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	const HOLD_MS := 2000
+	var rig := await _rig()
+	var bridge: TerraBridge = rig.session().bridge
+	var water := rig.editor.water
+	var landings := bridge.water_landings
+	assert_gt(_river(rig, EAST_FLANK), 0, "a release")
+	for i in TerraRig.MAX_FRAMES:
+		if bridge.water_pending():
+			break
+		await get_tree().process_frame
+	assert_true(bridge.water_pending(), "the conversion runs on its worker")
+	if not bridge.water_pending():
+		return
+	# Polled, never waited on: a task waited for is gone, and its owner waits for it later.
+	_until_done(int(bridge._water_job.task))
+	var gate := [false]
+	var held := WorkerThreadPool.add_task(
+		func() -> void:
+			var until := Time.get_ticks_msec() + HOLD_MS
+			while not gate[0] and Time.get_ticks_msec() < until:
+				OS.delay_msec(1)
+	)
+	water._job = {
+		"task": held,
+		"spec": {"kind": "dressing", "then": Callable()},
+		"result": {"dressing": rig.doc.water_dressing},
+		"before": {},
+		"dressing_before": {},
+	}
+	rig.editor.step_height_work()
+	var computing := water.is_computing()
+	assert_true(computing, "the frame did not wait for the water editor's worker")
+	assert_true(bridge.water_pending(), "the done conversion waits")
+	assert_eq(bridge.water_landings, landings, "nothing landed")
+	gate[0] = true
+	if not computing:
+		# The step waited and landed the held task: its id is gone.
+		return
+	_until_done(held)
+	rig.editor.step_height_work()
+	assert_false(bridge.water_pending(), "it lands on the first frame after the worker is done")
+	assert_gt(bridge.water_landings, landings, "water landed")
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "idle")
+
+
+## Returns once `task` (still owned by its caller) has completed, or after 10 s.
+static func _until_done(task: int) -> void:
+	var until := Time.get_ticks_msec() + 10000
+	while not WorkerThreadPool.is_task_completed(task) and Time.get_ticks_msec() < until:
+		OS.delay_msec(1)

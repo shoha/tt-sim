@@ -167,9 +167,45 @@ uniform sampler2D fld_b : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 fld_origin = vec2(0.0);
 uniform vec2 fld_inv_step = vec2(4.0);
 uniform vec2 fld_dim = vec2(1.0);
+// New water arriving (card terraform-p3-arrival, PainterWaterArrival): per field sample, r the
+// rise it starts with (m) and g the p_clock its rise starts at, read only while arr_on: per
+// fragment (the depth drawn, and the arriving water's edge), and per vertex where water stood
+// before (its surface rises from the old level).
+uniform bool arr_on = false;
+// The p_clock every rise has finished by (PainterWaterArrival.end_t): past it nothing is fetched.
+uniform float arr_end = 0.0;
+uniform sampler2D fld_arr : filter_nearest, repeat_disable, hint_default_black;
+// PainterWaterArrival.RISE_S: one sample's rise (smoothstep in time).
+const float ARR_RISE_S = 0.3;
+// PainterWaterArrival.EDGE_M: the arriving water fades in as its rising level comes from this far
+// under the bed (m) up to it, so its edge is drawn per pixel where the level meets the bed.
+const float ARR_EDGE_M = 0.03;
+// While this much (m) is still to rise, the wash's bands are drawn soft: the deepening behind the
+// front is a gradient, not a hard-edged disc growing (round 3's lens).
+const float ARR_SOFT_M = 0.08;
 // The water's one clock: the engine's TIME for the old look, p_clock under option 2.
 float wt() {
 	return (shade_opt & 2) != 0 ? p_clock : TIME;
+}
+
+// The rise still to come at one arrival texel (PainterWaterArrival.left_of, the same formula).
+float arr_left(ivec2 at) {
+	vec2 arr = texelFetch(fld_arr, clamp(at, ivec2(0), textureSize(fld_arr, 0) - 1), 0).rg;
+	float k = clamp((p_clock - arr.y) / ARR_RISE_S, 0.0, 1.0);
+	return arr.x * (1.0 - k * k * (3.0 - 2.0 * k));
+}
+
+// The rise still to come at map position `mp`: the four samples round it, each's own left on the
+// clock, blended bilinearly (PainterWaterArrival.left_at). Per fragment, so the arriving water's
+// edge follows the depth and not the mesh's triangles.
+float arr_remaining(vec2 mp) {
+	vec2 g = (mp - fld_origin) * fld_inv_step;
+	vec2 b = floor(g);
+	vec2 f = g - b;
+	ivec2 i = ivec2(b);
+	float top = mix(arr_left(i), arr_left(i + ivec2(1, 0)), f.x);
+	float bottom = mix(arr_left(i + ivec2(0, 1)), arr_left(i + ivec2(1, 1)), f.x);
+	return mix(top, bottom, f.y);
 }
 
 
@@ -670,6 +706,16 @@ vec2 stroke_layer(
 
 
 void vertex() {
+	// Water that stood here before rises from its old level to its own, from its start on the water
+	// clock (a rise under its depth: the old surface stood over the bed). New water's surface stands
+	// at its level: the fragment draws it only as it comes (arr_remaining). The field's tiles stand
+	// at the map origin, so VERTEX.xz is the sample's map position.
+	if (arr_on && p_clock < arr_end && CUSTOM1.y < FIELD_FLAG + 0.5) {
+		ivec2 at = ivec2(round((VERTEX.xz - fld_origin) * fld_inv_step));
+		if (texelFetch(fld_arr, at, 0).r < CUSTOM0.x) {
+			VERTEX.y -= arr_left(at);
+		}
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_mp = VERTEX.xz;
 	v_f0 = CUSTOM0;
@@ -795,6 +841,16 @@ if (fieldv) {
 	}
 }
 #endif
+	// Arriving water: its depth over the bed is what has come so far, per pixel (0 still to come
+	// everywhere else). Where that is under the bed nothing is drawn (arr_a, at the end): the edge
+	// of new water is where its rising level meets the bed, and travels with the front.
+	float arr_rem = 0.0;
+	if (arr_on && p_clock < arr_end && fieldv) {
+		arr_rem = arr_remaining(v_mp);
+	}
+	fa.x -= arr_rem;
+	float arr_a = arr_rem > 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
+	float posterise = POSTERISE * (1.0 - smoothstep(0.0, ARR_SOFT_M, arr_rem));
 	// ---- Foot rule (card painter-water-foot-spike) -----------------------------------------------
 	// fd: the signed arc distance to the fall's foot (negative on the face, positive in the plunge
 	// pool), foot_v 1 where the field holds one. ONE coordinate shared by the face and the pool, so
@@ -921,8 +977,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 #endif
 #endif
 	float s = column / wob;
-	float m1 = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s), 1.0 - POSTERISE);
-	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - POSTERISE);
+	float m1 = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s), 1.0 - posterise);
+	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - posterise);
 	vec3 wash = mix(mix(p_shallow, p_mid, m1), p_deep, m2);
 	float wash_a = mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1), 1.0, m2) * p_opacity;
 	// A flat sky tint rising with the angle off the vertical: the water is not a mirror.
@@ -983,8 +1039,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 		float in_body = max(smoothstep(r_in - rim_e, r_in + rim_e, d0), smoothstep(0.1, 0.14, fa.x));
 		float wide = wide_w * in_body;
 		float s_a = max(s, (BAND_1 + 0.12) * wide);
-		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - POSTERISE);
-		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - POSTERISE);
+		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - posterise);
+		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - posterise);
 		vec3 body_c = mix(mix(mix(p_shallow, p_mid, m1a), p_deep, m2a), p_sky, graze * 0.55);
 		float body_a = max(mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1a), 1.0, m2a) * p_opacity, wash_a * (1.0 - wide));
 		// Narrow water: the bed under clear water, the warm sand at the waterline under a light glaze,
@@ -1670,6 +1726,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 		foam *= 1.0 - hide;
 		glint *= 1.0 - hide;
 	}
+	// Arriving water draws nothing, white or wash, where its level has not reached the bed yet.
+	a *= arr_a;
 	float emit_k = clamp(max(foam, glint), 0.0, 1.0);
 	vec3 emit_col = mix(p_foam, p_glint, glint * step(foam, glint));
 	f_lit = x;

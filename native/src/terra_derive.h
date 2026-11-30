@@ -70,10 +70,22 @@ class TerraDerive : public RefCounted {
 	std::set<int> changed_ids;
 	// The held paint coat's cache: kept while only append_dabs on that coat edits the document.
 	terra::CoatCache coat_cache;
+	// The held stroke's tail (card terraform-p3-held-path): while the only compose edits since the last
+	// derive are appends to one sculpt stroke, its id and where its new dabs start in its data (-1:
+	// none); any other edit breaks it. The derive then applies only those dabs over the stored compose
+	// when the stroke is the last compose primitive: the same bits as the whole stack, since a stroke's
+	// dabs add one by one in document order.
+	int tail_id = -1;
+	size_t tail_from = 0;
+	bool tail_broken = false;
 	// A held frame's derive (set_held): the rule fields, which no held reader needs, keep their region
 	// here instead of running; the next derive without it runs them over it too (card terraform-p3-held).
 	bool held = false;
 	terra::Dirty deferred;
+	// The smooth stage's heights over the region's bounding rect (terra::smooth_passes, run once per
+	// derive before its tiles copy from it; card terraform-p3-held-path): `smooth_f` is the rect held.
+	terra::Rect smooth_f;
+	std::vector<float> smooth_H;
 	std::unique_ptr<terra::Pool> pool;
 	int threads = 8;
 	// A derive on a worker thread (a stroke's release); the caller must not touch this object
@@ -82,6 +94,29 @@ class TerraDerive : public RefCounted {
 	std::atomic<bool> async_done{ false };
 	bool async_running = false;
 	Dictionary async_result;
+	// The checked digests (card terraform-digests: TerraEditor.CHECKED, what a gesture side carries and
+	// a peer compares), hashed off the caller's thread once per settled derive: an async derive hashes
+	// them on its own thread before it reports done, and a derive on the caller's thread (not held)
+	// starts `hash_thread` to hash them, which every later writer of the arrays cancels and joins.
+	// `checked` answers for derive generation `checked_gen`; `gen` moves with every write to what it
+	// hashes (derive, setup, seed_all, debug_set_sample). Counters for tests: digests() calls, hashes
+	// on a worker, on the caller, and reads that waited for the hash thread.
+	Dictionary checked;
+	uint64_t gen = 0;
+	uint64_t checked_gen = ~uint64_t(0);
+	std::thread hash_thread;
+	std::atomic<bool> hash_cancel{ false };
+	std::atomic<bool> hash_done{ true };
+	mutable std::atomic<int64_t> n_full{ 0 };
+	std::atomic<int64_t> n_worker{ 0 }, n_caller{ 0 }, n_waited{ 0 };
+	// derive() without starting the hash thread (the async derive hashes on its own thread).
+	Dictionary derive_now();
+	// The checked digests of the arrays as they are, three FNV chains on their own threads; false,
+	// `out` unset, when join_hash() cancelled it.
+	bool hash_checked(Dictionary &out);
+	void start_hash();
+	// Cancels the hash thread and joins it (a writer is about to change what it reads).
+	void join_hash();
 
 	int find(int id) const;
 	terra::Rect influence(const terra::Prim &p) const;
@@ -108,7 +143,7 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 16 falls": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 21 digests": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
@@ -131,11 +166,13 @@ public:
 	/// The ground table: rows of [class, term_count, (field, lo, hi, soft) * term_count].
 	void set_rules(const Array &rows);
 	/// Re-derives what the pending edits dirtied; {"usec": {stage: us}, "tiles_height", ...,
-	/// "h2_rect": the Rect2i (derive samples) bounding every H2 sample that changed}.
+	/// "h2_rect": the Rect2i (derive samples) bounding every H2 sample that changed}. Not held, it
+	/// then starts the checked digests' hash on a thread of its own (checked_digests()).
 	Dictionary derive();
 	/// Every stage over the whole map (a first load without a cache).
 	Dictionary derive_full();
-	/// derive() on a worker thread (a stroke's release); poll take_result() each frame.
+	/// derive() on a worker thread (a stroke's release); poll take_result() each frame. Not held,
+	/// the same thread then hashes the checked digests (its result's "checked_usec").
 	void derive_async();
 	bool is_busy() const;
 	/// The async derive's result once it has finished (joined), else an empty Dictionary.
@@ -180,6 +217,16 @@ public:
 	/// golden fixture and the derived record's load check (TerraCache). The arrays hash in parallel
 	/// on the pool, one FNV chain each, unless an async derive holds it.
 	Dictionary digests() const;
+	/// The checked digests of the settled derive (card terraform-digests): {"H2", "WL", "CT" (FNV-1a
+	/// as digests()), "falls", "walls" (as digests()), "water" (TerraCache.water_digest of
+	/// water_records(), the first 8 bytes of its SHA-256)}, hashed on the derive's own thread as it
+	/// settled, so this read hashes nothing; a copy. When the arrays moved since (a held frame's
+	/// derive, debug_set_sample) they are hashed here, on the caller. Empty while an async derive runs.
+	Dictionary checked_digests();
+	/// Tests: {"full": digests() calls, "worker": checked hashes on the derive's thread or the hash
+	/// thread, "caller": checked hashes on the caller (checked_digests() after a held derive), "waited":
+	/// checked_digests() reads that waited for the hash thread to finish}.
+	Dictionary hash_stats() const;
 	int64_t memory_bytes() const;
 	/// The stage table in run order: per stage {"name", "shape" ("rect", "graph", "line_rect"),
 	/// "reads", "writes" (array names), "halo" (samples; -1 for a graph stage's exact read points),
@@ -225,6 +272,12 @@ public:
 	/// reference, so the caller's array (and every holder of it) sees the write, as with its own
 	/// indexed writes; nothing is written where the bits are equal.
 	Rect2i write_doc(const String &name, const Rect2i &rect, const Variant &target) const;
+	/// The held snap's filter (HeightEditor.external_derived; card terraform-p3-held-path): over
+	/// document rect `rect` (clipped to `columns` wide rows of `heights`; empty: all), the tight Rect2i of the
+	/// samples where `heights` and `snapped` (two PackedFloat32Arrays of one grid) differ by more than
+	/// `eps` metres (a negative `eps`: whose bits differ), and `snapped` takes `heights` over that rect
+	/// IN PLACE (as write_doc). Empty when none did. Reads nothing of the derive, so any thread.
+	Rect2i doc_moved(const Rect2i &rect, int64_t columns, const Variant &heights, const Variant &snapped, double eps) const;
 	/// The water level WL at the document's samples (as doc_heights() for H2), the whole array.
 	PackedFloat32Array doc_water() const;
 	/// The water field's inputs from the derive (terra_water_field.cpp; card terraform-p3-water):

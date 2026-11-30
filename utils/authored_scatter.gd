@@ -113,6 +113,10 @@ var blocker_source: AuthoredScatter = null
 ## MapSourceLoader after begin_build(), saved through ScatterMass.anchors_entry(), and handed to
 ## every MultiMesh this node builds. clear() forgets them.
 var mass_anchors: Dictionary = {}
+## Rows drawn collapsed where new water stands until their regeneration lands: a ScatterHide that
+## TerraBridge makes on its first hide (by path, so the start-up graph holds no ScatterHide), or
+## null. TerraBridge hides and shows the rows; the painted trees read its shown_rows.
+var hidden: Variant = null
 
 ## asset id -> {"mesh", "wind_category", "stem", "materials", "by_shader", "height", "stage"},
 ## or {} for an id that did not resolve (its rows are kept, nothing is built).
@@ -318,6 +322,8 @@ func move_rows(
 			var r := order[i]
 			if flags[r] != 0:
 				multimesh.set_instance_transform(i, ScatterRows.row_transform(rows, r))
+		if hidden != null:
+			hidden.reapply(self, cell, asset_id)
 	var entries: Array = _growing.get(cell, {}).get(asset_id, [])
 	if not entries.is_empty():
 		var keys := row_keys(rows.to_byte_array().to_int32_array())
@@ -352,6 +358,8 @@ func clear() -> void:
 	_cells.clear()
 	_keys.clear()
 	mass_anchors.clear()
+	if hidden != null:
+		hidden.clear()
 
 
 ## Finishes every grow-in now (tests, and before anything reads the settled nodes).
@@ -655,6 +663,8 @@ func _rebuild_cell(cell: Vector2i, fresh: Dictionary, grow: bool) -> void:
 			_keys[cell][asset_id] = old_keys[asset_id]
 		else:
 			_rebuild_asset(cell, asset_id, old_rows, old_keys.get(asset_id), grow)
+	if hidden != null:
+		hidden.prune(self, cell)
 	if kept.is_empty():
 		_cells.erase(cell)
 		_keys.erase(cell)
@@ -698,7 +708,10 @@ func _rebuild_asset(
 		var removed := PackedInt32Array()
 		for i in old_list.size():
 			old_keys[old_list[i]] = true
-			if not present.has(old_list[i]) and not was_growing.has(old_list[i]):
+			var key := old_list[i]
+			# (A row hidden in new water is gone already: no shrink brings it back.)
+			var gone: bool = hidden != null and hidden.has_key(cell, asset_id, key)
+			if not (present.has(key) or was_growing.has(key) or gone):
 				removed.append(i)
 		ScatterShrink.start_rows(self, species, cell, old_rows, removed, grow_seconds, mass_anchors)
 	var settled := PackedInt32Array()
@@ -797,6 +810,8 @@ func _place_settled(cell: Vector2i, asset_id: String, built: Dictionary) -> void
 		_nodes[cell][asset_id] = node
 	else:
 		node.multimesh = multimesh
+	if hidden != null:
+		hidden.reapply(self, cell, asset_id)
 	_touched.append(node)
 
 

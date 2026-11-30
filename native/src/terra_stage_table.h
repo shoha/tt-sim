@@ -129,7 +129,8 @@ constexpr uint64_t bit(int a) {
 }
 
 // Stage parameters in samples: each body's reach, which its row below makes its halo.
-constexpr int SMOOTH_R = 24; // the widest smoothing box (3 m at an eighth of a metre)
+constexpr int SMOOTH_R = 24; // one smooth pass's widest box (3 m at an eighth of a metre)
+constexpr int SMOOTH_PASSES = 4; // the smooth stage's passes; its reach is SMOOTH_R a pass
 constexpr int SLOPE_R = 1; // central differences
 constexpr int DIST_CAP_WATER = 48; // the distance caps (6 m and 3 m at an eighth of a metre)
 constexpr int DIST_CAP_PATH = 24;
@@ -204,7 +205,7 @@ inline constexpr ArrayDef ARRAYS[A_COUNT] = {
 // clang-format off
 inline constexpr StageDef STAGES[S_COUNT] = {
 	{ S_COMPOSE, "compose", SHAPE_RECT, bit(A_COMPOSE_PRIMS), bit(A_HRAW) | bit(A_SW), 0, 0.0 },
-	{ S_SMOOTH, "smooth", SHAPE_RECT, bit(A_HRAW) | bit(A_SW), bit(A_H0), SMOOTH_R, 0.0 },
+	{ S_SMOOTH, "smooth", SHAPE_RECT, bit(A_HRAW) | bit(A_SW), bit(A_H0), SMOOTH_R * SMOOTH_PASSES, 0.0 },
 	{ S_WATER, "water_solve", SHAPE_GRAPH, bit(A_H0) | bit(A_WATER_PRIMS), bit(A_LEVELS), HALO_READ_POINTS, 0.0 },
 	{ S_CARVE, "carve", SHAPE_RECT, bit(A_H0) | bit(A_LEVELS), bit(A_H1) | bit(A_WL), 0, CARVE_REACH_M },
 	{ S_PATHS, "paths", SHAPE_LINE_RECT, bit(A_H1) | bit(A_WL) | bit(A_PATH_PRIMS), bit(A_HP) | bit(A_PM), 0,

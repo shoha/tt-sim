@@ -2,9 +2,9 @@ extends GutTest
 
 ## Card painter-wall-path: a path stroke's frame learns which path slots are painted from the rows
 ## that changed (PainterPathPresence) instead of a pass over every sample, and a first wall's
-## masonry and materials are made when the Wall tool opens (WallWarmup). Both give exactly what the
-## code they skip gives: the same painted slots, slot map and path_only for any weights, and the
-## same material objects and meshes on the wall.
+## masonry and materials are made as the map installs or the Wall tool opens (WallWarmup). Both
+## give exactly what the code they skip gives: the same painted slots, slot map and path_only for
+## any weights, and the same material objects and meshes on the wall.
 
 const IDS := ["grass_meadow", "cobblestone", "flagstone", "dirt_road_packed"]
 const STYLE := "temperate_forest_summer_s1"
@@ -283,6 +283,40 @@ func test_the_warm_up_makes_the_materials_the_first_wall_then_wears() -> void:
 			assert_eq(a.normal_texture, b.normal_texture)
 			assert_eq(a.uv1_scale, b.uv1_scale)
 			assert_eq(a.uv1_triplanar, b.uv1_triplanar)
+
+
+## Card perf-wall-river: a map's first tool refresh (its install) starts the warm-up
+## (WallTool.warm), once per map; the tool's prepare then starts none, and another map its own.
+func test_warm_starts_once_per_map_and_the_tool_reuses_it() -> void:
+	var controllers: Array[AuthoringController] = []
+	var warms: Array[WallWarmup] = []
+	for k in 2:
+		var made: Array = _walls_map()
+		var map: Node3D = made[0]
+		var doc := _stone_doc()
+		map.add_child(AuthoredTerrain.create(doc))
+		var ctrl := AuthoringController.new()
+		autofree(ctrl)
+		ctrl.map_root = map
+		ctrl.document = doc
+		ctrl.editor = AuthoringEditor.create(doc, map, AuthoringHistory.new())
+		controllers.append(ctrl)
+		var warm := WallTool.warm(ctrl)
+		assert_not_null(warm, "map %d: started" % k)
+		assert_true((made[1] as AuthoredWalls).has_meta(WallTool.WARM_META))
+		assert_null(WallTool.warm(ctrl), "map %d: once" % k)
+		var live := WallWarmup._live.size()
+		(ToolRegistry.find(WallTool.ID) as WallTool).prepare(ctrl)
+		assert_eq(WallWarmup._live.size(), live, "map %d: the tool opening starts none" % k)
+		warms.append(warm)
+	assert_ne(warms[0], warms[1], "each map its own")
+	var none := AuthoringController.new()
+	autofree(none)
+	assert_null(WallTool.warm(none), "no map, no warm-up")
+	for warm in warms:
+		warm.stop()
+		_run(warm)
+		assert_true(warm.done)
 
 
 func test_a_stopped_warm_up_makes_nothing_and_a_freed_map_ends_it() -> void:

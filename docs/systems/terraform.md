@@ -139,10 +139,20 @@ onto primitives for card 6's tools:
   capsule becomes point dabs at most radius / 4 apart (`StrokeKind.capsule_dabs`), sharing the
   frame's exposure so they lay down the capsule's volume (`KindLayout.capsule_points`); raise and
   lower carry `HeightBrush.raise_speed(radius)` x seconds metres. Smooth dabs add seconds of
-  exposure to SW; the smooth stage moves a sample by `1 - exp(-4 SW)` toward the mean of a box whose
-  variance grows with the exposure (HeightStroke's repeated per-dab smoothing is diffusion; the one
-  pass matches it to second order), box sums from an exact fixed-point summed-area table, half width
-  up to `SMOOTH_R` 24 samples.
+  exposure times the variance of HeightStroke's box for their radius (`smooth_box_var`: half width
+  `HeightBrush.smooth_kernel`, 0.35 of the radius) to SW (m^2 s). HeightStroke's repeated per-dab
+  smoothing is diffusion confined to the swept ground, so the smooth stage diffuses by `4 SW` in
+  `SMOOTH_PASSES` 4 passes, each moving a sample to the mean of a box of a quarter of that variance
+  read from the pass before (half width up to `SMOOTH_R` 24 samples a pass), box sums from an exact
+  fixed-point summed-area table. Since terra 17 smooth (card terraform-p3-smooth, GAP-S1): the one
+  pass from the raw heights before it reached ground the brush never swept, so a held mound kept
+  its crest and stood 3 degrees steeper than HeightStroke's by the smooth path, keeping rock patches
+  (`test_terra_smooth_mound`: now 1.5 degrees under off, 227 mm worst and 29 mm mean against
+  HeightStroke; what is left is the brush's order, which the passes do not keep). Since terra 18
+  smooth bounds: each pass runs only over the bounds of the smooth-weighted samples the next pass
+  (or the tile) reads, and builds its table over those bounds grown by a box; the bits are the same
+  (no digest moved) and a held Smooth's stage fell from 2.1 to 1.3 ms a frame (headless, 25 tiles;
+  the one-pass stage of terra 16 took 0.4).
 - **Flatten, Tier, Tier cut: level (17).** Capsule dabs (HeightStroke's distance to the segment):
   flatten approaches `target_y` by `1 - exp(-4 w seconds)` per dab; a run of tier dabs at one target
   is one completed tier stroke, `HeightBrush.tier_goal` ported to C++ (`LevelKind.flatten_dab`,
@@ -180,7 +190,7 @@ each read is an input or an earlier stage's write, and each array has one writer
 | # | Stage (`name`) | Shape | Reads | Writes | Halo (samples) |
 |---|---|---|---|---|---|
 | 1 | compose | rect | compose prims | Hraw, SW | 0 (each kind's bounds seed it) |
-| 1b | smooth | rect | Hraw, SW | H0 | `SMOOTH_R` 24 |
+| 1b | smooth | rect | Hraw, SW | H0 | `SMOOTH_R` x `SMOOTH_PASSES`, 96 |
 | 2 | water_solve | graph | H0 at each body's read points, water prims | levels | exact read hit (`reads_hit`) |
 | 3 | carve | rect | H0, levels | H1, WL | 0; a moved level marks its arc bbox + `hw + CARVE_REACH_M` (5.5 m) as changed levels |
 | 3b | paths | line + rect | H1, WL, path prims | Hp, PM | 0; a moved profile seeds `hw + PATH_REACH_M` (1.7 m) |
@@ -381,7 +391,10 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   authoring editor's stroke writes nothing into `MapDocument.heights`: the grid takes the changed
   tiles, the painted shade field the derive's shade texels (`GroundGrid.shade`, copied in place by
   `PainterGroundField`), the brush and the snap the stroke's live heights
-  (`HeightEditor.external_derived` / `live_heights`, written natively), and `TerraBridge.land_held`
+  (`HeightEditor.external_derived` / `live_heights`, written natively; the brush marches them because
+  `AuthoringEditor.is_sculpting()` counts a core stroke too since card terraform-p3-smooth round 2: on
+  the collision, which follows only at the release, a held Raise's brush walked away from the camera as
+  its mound rose and left a mound up to 3.5 m off HeightStroke's), and `TerraBridge.land_held`
   writes the stroke's heights into the document once, at `end_external`, before the collision,
   the followers and the scatter read them. The derive law (`test_terra_painted_law.gd`) checks it.
   Card terraform-p3-followers: an edge edit's skirt follows each held frame from the derive's own
@@ -391,6 +404,15 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   until replaced (Jolt builds a heightfield on the main thread when its data is set, so the landing
   is spread). The zone maps read no heights and the occlusion field is plan view, so neither has
   anything to follow mid-stroke (`compare/p3_followers/notes.md` in the suite's research folder).
+  Card terraform-p3-release: the release's snap (the residual `doc_moved` queues and whatever the
+  held frames had not drained, 4.8 to 6.9 ms of one frame at 320 ft) drains on the frames after it
+  within `SNAP_BUDGET_USEC` (`HeightEditor.spread_release`; the release's own last landings queue
+  without snapping, `ending_external`), and the ground record `end_external` returned (props rows,
+  followers, the water refresh, kept rocks, the regeneration) is filled in place on the frame the
+  snap has drained (`releasing()` meanwhile; `has_work()` holds, so the gesture's landing waits and
+  `finish_work()` fills it at once). The plants land where a one-frame drain left them
+  (`test_terra_held_pipeline.gd`). A gesture records a held stroke's appends as one edit, folded in
+  place as they come (`TerraEditor._fold_append`), not one per frame for `compact()` at the end.
 - **Water** (card terraform-p2-bridge-water). `TerraWaterBridge.bodies(records, falls, doc)`
   (`TerraBridge.water_of(derive, doc)`) turns `water_records()` into today's model: one
   `WaterBody.river` per run of equal levels (a flat reach), consecutive reaches sharing the
@@ -486,6 +508,57 @@ document's record (crossings, structures, walls and the save read them).
   collision or zone there; it still makes the levels (the grid's ground), the flow map and the river
   exits. `WaterEditor.land_external` keeps the wet dressing, the followers, the wet rocks and the
   regrowth (`test_terra_water_play`).
+- **Water arriving** (card terraform-p3-arrival; owner, phase 3 Q2: "Fill from upstream"). A
+  settled landing that brings new water or raises a level does not pop it in: `PainterWaterArrival`
+  (`painter/painter_water_arrival.gd`, on the follow's worker over the update's changed rect) gives
+  each such sample the rise still to come (from its old water's level, or from 5 cm under its bed
+  where it was dry) and a start on PainterWater's one water clock (`p_clock`): along a river by the
+  flow coordinate per owner (upstream first, the front across the new water in at most 0.6 s),
+  through still water outward from where it is fed (a river sample or water already there) or from
+  its lowest bed sample, by straight-line distance to the nearest such source (part 3: a count of
+  grid steps made the front a diamond, which the 45-degree camera showed as a hard-edged rectangle
+  growing in the pond); each rises over 0.3 s, all within about 1 s. The shader reads the per-sample
+  texture (`fld_arr`, RGF) per fragment while `arr_on` and the clock is before `arr_end` (the last
+  rise's end): the four samples round the pixel, each's rise left on the clock, blended bilinearly,
+  lower the depth it draws, and where that depth is under the bed nothing is drawn (fading in over
+  3 cm). So new water's edge is drawn per pixel where its rising level meets the bed and travels
+  across the carved bed with the front (round 4: a 2 cm film over the whole extent read "appears,
+  then deepens", and the surface lowered per vertex met the ground in a regular zigzag along every
+  bank); the wash's bands are soft while water is still to come (round 3's hard-edged deepening
+  disc). Only water that stood there before rises as a surface (the vertex stage lowers a sample
+  whose rise is under its depth). Look only: the field, zones and collision are final at once. A
+  held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's
+  first fill (the load) shows its water at once. `PainterWaterField.waiting()` is true from a settled
+  follow until its first new water has drawn for 0.1 s of the clock, a patch and not a speck
+  (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time); a released Water stroke keeps its preview (the faint ribbon, a pond's dabs) until then
+  (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows neither. Switch off: nothing
+  of this runs (`test_terra_water_arrival`).
+  The bed under it (round 5; round 4's critic: the first water sat on uncut lawn, since the ground's
+  bed and shore come from the wet dressing the water editor writes 0.3 to 0.5 s later): the
+  conversion's worker also computes the dressing of the samples the landing moved, grown by the
+  shore's reach, from the derived levels (`WaterDressing.block`, compute()'s bytes for the same
+  water); `TerraBridge._draw_bed` writes it into the document's dressing and the ground's texture
+  as the conversion lands, the painted water follows the landing only then, and the water editor's
+  dressing replaces it (its record keeps the dressing from before: `land_external`'s `prior`). So the
+  carved sand bed and beach draw under the held preview and the water arrives over them. Probes of
+  the other two structures (the arrival held until the dressing lands; the preview held over the
+  unreached bed) are in the card's notes. Plants in new water go on the landing, under the held
+  preview (round 5; round 4 waited for the water and a tree in the channel cast a hard teal shadow
+  on the carve; part 2's first form): the
+  scatter keeps plants out of the document's water, which the spread landing writes 0.5 to 1.5 s
+  later, so `TerraBridge.land()`, on the landing that starts a water conversion with an authoring
+  editor, keeps the moved rect and, on the frame the painted water's first new sample draws
+  (`TerraBridge.water_waiting` false; at once without painted water; round 3 hid them on the
+  landing, two frames before any water: a bare bed), hands TerraWaterBodies' H2 and WL over it to
+  `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
+  scatter's `hidden` by path): every row over water at least 5 cm deep has its settled instance
+  collapsed in place (the Painted grass marks are those instances) and is listed hidden;
+  `cells_applied` names its cells, and the painted trees and bushes read the rows less the hidden
+  ones (`PainterTreeRows.drawn_rows`). The rows stay the document's. `TerraBridge.step()` shows the
+  rows the regeneration kept once the conversion, the water editor's landing and the scatter's
+  regeneration are done; a regeneration that removes a hidden row does not shrink it into view.
+  Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
+  `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
@@ -567,8 +640,11 @@ rects go to the editor's height queue.
   stage (`TerraSession.pause` / `resume`, an edit meanwhile starts a held stage) and `step()` lands it on
   the frame the worker is done. Bench (corpus 200 ft, windowed, two stone walls in consecutive frames, 3
   runs): the second wall's frame 483 ms before, 30.6 ms after (max 31.1), 0 frames over 33; the first
-  wall's frame unchanged (16.1 / 15.5 ms medians). Still waiting: the bridge's `land_external` finishes
-  a water job before starting one.
+  wall's frame unchanged (16.1 / 15.5 ms medians). The bridge's water conversion follows the same rule
+  (card perf-first-use): `TerraBridge.step()` lands a done conversion only once the water editor computes
+  nothing (its landing finishes the water editor's work first, and a sculpt release's wet dressing refresh
+  takes about 390 ms at 320 ft), so the first sculpt release that moved a forest map's water no longer
+  waits 174-389 ms for it in one frame (`test_terra_release_spread`).
 - **The other tools' presses** (cards terraform-p2-noblock2, noblock3). `GroundPresses`
   (`AuthoringEditor.presses`) queues a press made while ground work is in flight and runs it on the
   first frame after the work lands (and no stroke is held), exactly `finish_height_work()` then the
@@ -659,7 +735,25 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 16 falls` (card terraform-p3-falls: the
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 21 digests` (card terraform-digests:
+`checked_digests()`, the CHECKED six a gesture side carries and a peer compares, hashed on the derive's
+own thread as it settles, so a press, a landing, a peer's check and the wall sync read a cached copy
+instead of hashing every array on the main thread, 5.4 ms at 320 ft; the same bits, the "water" digest's
+SHA-256 now native too, `terra_sha256.h`; `test_terra_digests.gd`). Before it, `terra 20 held snap` (card
+terraform-p3-held-path round 2: `doc_moved`, the held snap's filter, HeightEditor.snap_eps_m; the smooth
+stage runs its passes once over the bounding rect of its region, row-parallel, each tile copying from it,
+the same bits; and, in GDScript, held sculpt frames pipelined onto the derive's thread, TerraSession
+"Pipelined held frames", the ground one frame behind the dabs; `test_terra_held_pipeline.gd`). Before it,
+`terra 19 held tail` (card terraform-p3-held-path: while the only compose edits since the last derive are appends to one sculpt
+stroke that is the last compose primitive, compose applies only the new dabs over the composed heights it
+holds, `work["compose_tail"]` their count, -1 otherwise; a stroke's dabs add one by one in document order,
+so the bits are the whole stack's, no digest moved, `test_terra_held_tail.gd`. In game at 320 ft a held
+Smooth's compose fell from 3.0 to 0.06 ms a frame and a held Raise's from 1.3). Before it, `terra 18 smooth
+bounds` (card terraform-p3-smooth round 2: the smooth passes run over the bounds their reads need; same
+bits, no digest moved). Before it, `terra 17 smooth` (card terraform-p3-smooth: the
+smooth stage diffuses in four passes by a per-dab variance that follows the brush radius, so Smooth evens a
+held mound as HeightStroke does; it moves the digests of a map with a smooth stroke). Before it, `terra 16
+falls` (card terraform-p3-falls: the
 carve's level line over a fall record is the soft lip, `fall_level`, WaterCarve.fall_profile ported, so the bed
 curves over and down as the painted curtain does; it moves the carve digests of a map with a fall). Before it,
 `terra 15 water` (card terraform-p3-water: a

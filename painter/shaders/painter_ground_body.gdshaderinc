@@ -122,6 +122,10 @@ const float FACET_TIP = 0.26;
 const float FACET_WARP = 0.5;
 const float FACET_WARP2 = 0.2;
 const float WALL_R = 0.8;
+// How far out along its normal steep rock reads the sun's shadow (m; fragment(), card look-grazing):
+// enough to step off the false self-shadow a grazed flute draws (0.03 left a lit line), little
+// enough that a canopy's shadow still runs down the wall (0.3, the caster's push_m, slid it off).
+const float ROCK_LOOKUP_M = 0.06;
 // How much more a plane faces the sun than its face (N.L) for its lit value to step up; how far it
 // turns round the vertical from the sun's side (the change in its heading's cosine to the sun's)
 // for its half tone; and how far toward it for a shade plane's rose under a low sun.
@@ -1266,8 +1270,20 @@ void fragment() {
 	// drew a band, a layer cake (round 2, close up). A pixel is inside a wall when the field is steep
 	// WALL_R either side of it (across x or across z); there its form is the field's gradient
 	// averaged over the four taps, the same for a step's face and its tread. A tread deeper than
-	// that, a cliff's top and its foot keep their own form.
+	// that, a cliff's top and its foot keep their own form. (Two taps along the field's slope were
+	// tried, card look-grazing: they hang off the field's own read, so they cost more, and the walls'
+	// planes and shade masses moved.)
 	f_rock = fielded ? smoothstep(0.25, 0.4, role_slope) : 0.0;
+	// Steep rock reads the sun's shadow map from a point ROCK_LOOKUP_M out along its normal (card
+	// look-grazing). The terrain casts with its back faces pushed toward the light (the caster's
+	// push_m), and a wall the sun grazes is thin along the ray: its own flutes and steps shaded it in
+	// soft diagonal streaks along the light's slant, where a canopy's shadow edge crossed it most of
+	// all. That false shadow is a narrow band in the light's view (where a flute's chord along the ray
+	// is under the push), so a lookup a few cm off the face is clear of it, while a real shadow moves
+	// only ROCK_LOOKUP_M * sqrt(1 - N.L^2) / N.L down the wall, about 0.4 m at N.L 0.15: a canopy's
+	// shadow still flows over the rim and down the wall. (0.3 m slid it off the wall; 0.3 m scaled by
+	// N.L left a hatch; a smaller caster push left the streaks.) Ground under f_rock 0 reads as before.
+	LIGHT_VERTEX = VERTEX + normalize(NORMAL) * (ROCK_LOOKUP_M * f_rock);
 	if (fielded && role_slope > 0.3) {
 		vec3 ls = normalize(foliage_sun.xyz + vec3(0.0, 1e-4, 0.0));
 		vec3 nb = n;

@@ -1,0 +1,482 @@
+class_name PainterWaterArrival
+extends RefCounted
+
+## New water arriving (card terraform-p3-arrival; the owner's choice, phase 3 Q2, 2026-11-29: "Fill
+## from upstream"). When a settled landing of the derive brings water where there was none, or
+## raises a level, the painted field does not pop to it: each such sample's level rises to its new
+## one over RISE_S, starting at a time of its own, from the level it showed before (its old water's)
+## or, where the bed was dry, from SINK_M under the bed, so a new sample shows no water at all until
+## its rising level passes its bed: the water's edge itself travels across the carved bed with the
+## front (round 4; a film over the whole extent at once read as "appears, then deepens"). Along a
+## river the start follows the flow coordinate (WaterField.flow_u, per owner): the upstream end of
+## the new water first, the rest down from it. Water without a flow coordinate (a pond, a bank's
+## spill) fills outward from where it is fed (a river sample of the landing, or water already
+## there) or, with neither, from its lowest bed sample. The front crosses a landing's new water in
+## at most SPREAD_S (a small patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise
+## starts later than MAX_DELAY_S.
+##
+## Look only: the field, and the water to play on, is final at once. This holds per sample the rise
+## still to come when its rise starts (m) and the clock it starts at (PainterWater's one water
+## clock, p_clock), sent to the shader as an RGF texture (fld_arr: r the rise, g the start). The
+## shader reads it per fragment (the four samples round it, each's rise left on p_clock as left_of()
+## gives it, blended bilinearly) and lowers the depth it draws by what is still to come, so the
+## shore of the arriving water is drawn per pixel from that depth (EDGE_M under the bed it fades
+## in), not where the mesh's triangles meet the ground (round 3's zigzag along every bank). Only
+## water that stood there before rises as a surface (the vertex stage lowers a sample whose rise is
+## under its depth); new water's surface stands at its level and draws nothing until it comes. A
+## held frame never starts an arrival: what it changes shows its new level at once (hold()), so the
+## water follows the hand as before, and a rise in flight elsewhere goes on. The buried ring round
+## new water carries its wet neighbour's rise, so the blend toward the shore stays under the bed
+## until the front reaches it. first_t is when a landing's first new water shows: the stroke's
+## preview and the hide of the plants in it wait for it (PainterWaterField.waiting).
+
+## The start of a sample with nothing to rise (its new level at once).
+const NONE_T := -1.0e9
+## Seconds between taking a landing and its first rise: the worker's update lands within it, so the
+## first sample is drawn at its old level before it moves.
+const LEAD_S := 0.05
+## The longest the front takes across one body of a landing's new water.
+const SPREAD_S := 0.6
+## How long one sample takes to rise (smoothstep in time).
+const RISE_S := 0.3
+## No rise starts later than this after the lead (a pond fed late by a long river).
+const MAX_DELAY_S := 0.7
+## The slowest the front moves: a short reach or a small pond fills at this speed, not in SPREAD_S.
+const MIN_SPEED_MPS := 6.0
+## How far under its bed a dry sample's new water starts (m): past EDGE_M, so nothing of it is
+## drawn before its front.
+const SINK_M := 0.05
+## The shader's arrival edge (painter_water.gdshader ARR_EDGE_M): water fades in as its rising
+## level comes from this far under the bed up to it.
+const EDGE_M := 0.03
+## A wet sample whose level rises by less than this shows its new level at once.
+const RISE_MIN_M := 0.02
+
+const _PENDING := -2.0
+const _UNTIMED := -1.0
+## The neighbours' offsets: the first four the sides, all eight with the corners.
+const _DX: Array[int] = [1, -1, 0, 0, 1, -1, 1, -1]
+const _DZ: Array[int] = [0, 0, 1, -1, 1, 1, -1, -1]
+
+## The sample grid's size (the field's).
+var size := Vector2i.ZERO
+## Per sample, interleaved: data[2 i] the rise it starts with (m), data[2 i + 1] the clock its rise
+## starts at (NONE_T: none). The texture's bytes as they are.
+var data := PackedFloat32Array()
+## The clock by which every rise has finished (NONE_T: none was started).
+var end_t := NONE_T
+## The clock the last arrive()'s first new water shows at (half its edge in; NONE_T: it brought no
+## new water).
+var first_t := NONE_T
+## The samples the last arrive() timed (tests, benches).
+var count := 0
+
+
+## A copy that shares nothing writable (the worker's job runs on it).
+func clone() -> PainterWaterArrival:
+	var c := PainterWaterArrival.new()
+	c.size = size
+	c.data = data.duplicate()
+	c.end_t = end_t
+	c.first_t = first_t
+	return c
+
+
+## Whether a rise is still under way at `clock`.
+func playing(clock: float) -> bool:
+	return end_t > clock
+
+
+## The rise still to come at `clock` of a sample whose rise of `rise` starts at `start` (smoothstep
+## in time; painter_water.gdshader `arr_left`, the same formula).
+static func left_of(rise: float, start: float, clock: float) -> float:
+	var k := clampf((clock - start) / RISE_S, 0.0, 1.0)
+	return rise * (1.0 - k * k * (3.0 - 2.0 * k))
+
+
+## The rise sample `i` still has to come at `clock` (0: none).
+func left(i: int, clock: float) -> float:
+	if data.size() < 2 * i + 2:
+		return 0.0
+	return left_of(data[2 * i], data[2 * i + 1], clock)
+
+
+## The level sample `i`, whose level is `y`, shows at `clock`.
+func shown(i: int, y: float, clock: float) -> float:
+	return y - left(i, clock)
+
+
+## What the shader draws of the arrival at grid point `g` (sample coordinates, between samples
+## too) at `clock`: the rise still to come there, the four samples round it blended bilinearly
+## (painter_water.gdshader `arr_remaining`).
+func left_at(g: Vector2, clock: float) -> float:
+	if size.x < 1 or size.y < 1:
+		return 0.0
+	var b := g.floor()
+	var fx := g.x - b.x
+	var fz := g.y - b.y
+	var x0 := clampi(int(b.x), 0, size.x - 1)
+	var z0 := clampi(int(b.y), 0, size.y - 1)
+	var x1 := clampi(int(b.x) + 1, 0, size.x - 1)
+	var z1 := clampi(int(b.y) + 1, 0, size.y - 1)
+	var top := lerpf(left(z0 * size.x + x0, clock), left(z0 * size.x + x1, clock), fx)
+	var bottom := lerpf(left(z1 * size.x + x0, clock), left(z1 * size.x + x1, clock), fx)
+	return lerpf(top, bottom, fz)
+
+
+## Whether a sample whose depth over its bed is `depth` (m, the field's) with `left` still to rise
+## draws water: its shown depth is past half the shader's edge (painter_water.gdshader `arr_a`).
+static func drawn(depth: float, still: float) -> bool:
+	return depth - still > -EDGE_M * 0.5
+
+
+## The clock a new sample of `depth` (m) whose rise of `rise` starts at `start` first draws at
+## (drawn(): its shown depth half way through the edge), by inverting the smoothstep in time.
+static func onset(depth: float, rise: float, start: float) -> float:
+	if rise <= 0.0:
+		return start
+	var s := clampf(1.0 - (depth + EDGE_M * 0.5) / rise, 0.0, 1.0)
+	return start + RISE_S * (0.5 - sin(asin(1.0 - 2.0 * s) / 3.0))
+
+
+## How many samples hold a start (under way, or done but not yet cleared).
+func timed() -> int:
+	var n := 0
+	for k in range(1, data.size(), 2):
+		n += 0 if data[k] == NONE_T else 1
+	return n
+
+
+## The clock sample `i`'s rise starts at (NONE_T: none).
+func start_of(i: int) -> float:
+	return data[2 * i + 1] if data.size() >= 2 * i + 2 else NONE_T
+
+
+## The per-sample texture (FORMAT_RGF, the field's grid).
+func image() -> Image:
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, data.to_byte_array())
+
+
+## A settled landing (any thread): `f` is the field after its update over `rect` (the samples it
+## changed), `old_depth` and `old_ew` its depth and drawn surface before. Times every sample of
+## `rect` whose water is new or rose (see the header) from `now`, the water clock when the landing
+## was taken; every other sample of `rect` shows its level at once. The field's first fill (no
+## water before it: a load) arrives at once. Returns how many samples were timed.
+func arrive(
+	old_depth: PackedFloat32Array,
+	old_ew: PackedFloat32Array,
+	f: WaterField,
+	rect: Rect2i,
+	now: float
+) -> int:
+	var n := f.size.x * f.size.y
+	var first := old_depth.size() != n or old_ew.size() != n
+	_fit(f.size)
+	count = 0
+	var r := rect.intersection(Rect2i(Vector2i.ZERO, f.size))
+	if first or not r.has_area():
+		return 0
+	var nx := f.size.x
+	# The field's arrays read in the loops (a property read per sample costs more than the work).
+	var ew := f.ew
+	var depth := f.depth
+	var ground := f.ground
+	var flow_u := f.flow_u
+	var owner := f.owner
+	var no_u := WaterField.NO_FLOW_U * 0.5
+	var delay := PackedFloat32Array()
+	delay.resize(n)
+	delay.fill(_UNTIMED)
+	var arriving := PackedInt32Array()
+	var flowing := PackedInt32Array()
+	for z in range(r.position.y, r.end.y):
+		var row := z * nx
+		for x in range(r.position.x, r.end.x):
+			var i := row + x
+			var y: float = ew[i]
+			# A sample whose surface did not move keeps a rise under way; one that moved and does not
+			# rise shows its level at once.
+			if y != old_ew[i]:
+				data[2 * i + 1] = NONE_T
+			if depth[i] <= 0.0:
+				continue
+			# Old water rises from its level; a dry bed's new water from under the bed.
+			var rise: float
+			if old_depth[i] > 0.0:
+				rise = y - old_ew[i]
+				if rise < RISE_MIN_M:
+					continue
+			else:
+				rise = y - ground[i] + SINK_M
+			data[2 * i] = rise
+			arriving.append(i)
+			if flow_u[i] > no_u:
+				flowing.append(i)
+				delay[i] = 0.0
+			else:
+				delay[i] = _PENDING
+	if arriving.is_empty():
+		return 0
+	# Along a river: its new water's upstream end first. Owners run in rows, so the range is kept
+	# for the current one and put by only when it changes.
+	var umin := {}
+	var umax := {}
+	var cur := -1
+	var lo := INF
+	var hi := -INF
+	for i in flowing:
+		if owner[i] != cur:
+			if cur >= 0:
+				umin[cur] = lo
+				umax[cur] = hi
+			cur = owner[i]
+			lo = float(umin.get(cur, INF))
+			hi = float(umax.get(cur, -INF))
+		lo = minf(lo, flow_u[i])
+		hi = maxf(hi, flow_u[i])
+	if cur >= 0:
+		umin[cur] = lo
+		umax[cur] = hi
+	cur = -1
+	var u0 := 0.0
+	var per := 0.0
+	for i in flowing:
+		if owner[i] != cur:
+			cur = owner[i]
+			u0 = umin[cur]
+			per = SPREAD_S / maxf(float(umax[cur]) - u0, SPREAD_S * MIN_SPEED_MPS)
+		delay[i] = (flow_u[i] - u0) * per
+	if flowing.size() < arriving.size():
+		_spread_still(f, old_depth, arriving, delay)
+	var last := NONE_T
+	var shows := INF
+	for i in arriving:
+		var t := now + LEAD_S + minf(delay[i], MAX_DELAY_S)
+		data[2 * i + 1] = t
+		last = maxf(last, t)
+		if old_depth[i] <= 0.0:
+			shows = minf(shows, onset(depth[i], data[2 * i], t))
+	_sink_ring(f, arriving)
+	end_t = maxf(end_t, last + RISE_S)
+	if shows < INF:
+		first_t = shows if first_t <= now else minf(first_t, shows)
+	count = arriving.size()
+	return count
+
+
+## A held frame (any thread; `f` after its update over `rect`, `old_ew` its drawn surface before):
+## nothing starts, and every sample whose surface it moved shows its level at once; a rise under
+## way elsewhere goes on. False when nothing under way was stopped.
+func hold(old_ew: PackedFloat32Array, f: WaterField, rect: Rect2i, clock: float) -> bool:
+	if not playing(clock) or size != f.size or old_ew.size() != f.size.x * f.size.y:
+		return false
+	var r := rect.intersection(Rect2i(Vector2i.ZERO, size))
+	var any := false
+	var ew := f.ew
+	for z in range(r.position.y, r.end.y):
+		var row := z * size.x
+		for x in range(r.position.x, r.end.x):
+			var i := row + x
+			if data[2 * i + 1] != NONE_T and ew[i] != old_ew[i]:
+				data[2 * i + 1] = NONE_T
+				any = true
+	return any
+
+
+func _fit(grid: Vector2i) -> void:
+	if size == grid and data.size() == grid.x * grid.y * 2:
+		return
+	size = grid
+	data.resize(grid.x * grid.y * 2)
+	data.fill(NONE_T)
+	for k in range(0, data.size(), 2):
+		data[k] = 0.0
+	end_t = NONE_T
+	first_t = NONE_T
+
+
+## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
+## where each is fed, by the distance in metres to the nearest sample it is fed at, the farthest
+## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills from its lowest bed sample.
+## The distance is straight-line to that source, carried through the body: a count of grid steps
+## (the rings of a breadth-first walk) draws its front as a diamond, whose straight sides the
+## 45-degree camera shows as a rectangle growing in the pond (card terraform-p3-arrival part 3).
+@warning_ignore("integer_division")
+func _spread_still(
+	f: WaterField, old_depth: PackedFloat32Array, arriving: PackedInt32Array, delay: PackedFloat32Array
+) -> void:
+	var nx := f.size.x
+	var nz := f.size.y
+	var depth := f.depth
+	var ground := f.ground
+	# Per sample: the time its source starts from, its source (-1: not reached) and the distance to
+	# it in metres.
+	var base := PackedFloat32Array()
+	base.resize(nx * nz)
+	base.fill(0.0)
+	var src := PackedInt32Array()
+	src.resize(nx * nz)
+	src.fill(-1)
+	var dist := PackedFloat32Array()
+	dist.resize(nx * nz)
+	dist.fill(INF)
+	var front := PackedInt32Array()
+	for i in arriving:
+		if delay[i] != _PENDING:
+			continue
+		var x := i % nx
+		var z := i / nx
+		var fed := INF
+		for k in 4:
+			var xx: int = x + _DX[k]
+			var zz: int = z + _DZ[k]
+			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
+				continue
+			var j := zz * nx + xx
+			if delay[j] >= 0.0:
+				fed = minf(fed, delay[j])
+			elif delay[j] == _UNTIMED and old_depth[j] > 0.0 and depth[j] > 0.0:
+				fed = 0.0
+		if fed < INF:
+			base[i] = fed
+			src[i] = i
+			dist[i] = 0.0
+			front.append(i)
+	var reached := _reach(f, front, delay, base, src, dist)
+	for i in arriving:
+		if delay[i] != _PENDING or src[i] >= 0:
+			continue
+		# A body fed by nothing: its lowest bed sample first.
+		src[i] = i
+		var body := _body(f.size, i, delay, src)
+		var low := i
+		for j in body:
+			if ground[j] < ground[low]:
+				low = j
+		for j in body:
+			src[j] = -1
+		base[low] = 0.0
+		src[low] = low
+		dist[low] = 0.0
+		reached.append_array(_reach(f, PackedInt32Array([low]), delay, base, src, dist))
+	var most := 0.0
+	for i in reached:
+		most = maxf(most, dist[i])
+	var per := SPREAD_S / maxf(most, SPREAD_S * MIN_SPEED_MPS)
+	for i in reached:
+		delay[i] = base[i] + dist[i] * per
+
+
+## Every pending sample joined to `start` (its `src` already set) through its sides; each gets a
+## `src` of its own so far (a mark only).
+@warning_ignore("integer_division")
+func _body(
+	grid: Vector2i, start: int, delay: PackedFloat32Array, src: PackedInt32Array
+) -> PackedInt32Array:
+	var nx := grid.x
+	var nz := grid.y
+	var out := PackedInt32Array([start])
+	var head := 0
+	while head < out.size():
+		var i := out[head]
+		head += 1
+		var x := i % nx
+		var z := i / nx
+		for k in 4:
+			var xx: int = x + _DX[k]
+			var zz: int = z + _DZ[k]
+			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
+				continue
+			var j := zz * nx + xx
+			if delay[j] != _PENDING or src[j] >= 0:
+				continue
+			src[j] = j
+			out.append(j)
+	return out
+
+
+## From `front` (each its own source, `dist` 0) through the pending samples, by all eight
+## neighbours in breadth-first order: a sample takes the source of the neighbour that puts it
+## nearest (straight-line metres to that source) and that source's base, and passes it on, so a
+## lone source fills in circles and several in the shape of the nearest one. Returns every sample
+## reached, `front` first.
+@warning_ignore("integer_division")
+func _reach(
+	f: WaterField,
+	front: PackedInt32Array,
+	delay: PackedFloat32Array,
+	base: PackedFloat32Array,
+	src: PackedInt32Array,
+	dist: PackedFloat32Array
+) -> PackedInt32Array:
+	var nx := f.size.x
+	var nz := f.size.y
+	var sx_m := f.step.x
+	var sz_m := f.step.y
+	var out := front.duplicate()
+	var head := 0
+	while head < out.size():
+		var i := out[head]
+		head += 1
+		var s := src[i]
+		var s_x := s % nx
+		var s_z := s / nx
+		var x := i % nx
+		var z := i / nx
+		for k in 8:
+			var xx: int = x + _DX[k]
+			var zz: int = z + _DZ[k]
+			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
+				continue
+			var j := zz * nx + xx
+			if delay[j] != _PENDING:
+				continue
+			var dx := (xx - s_x) * sx_m
+			var dz := (zz - s_z) * sz_m
+			var d := sqrt(dx * dx + dz * dz)
+			if d >= dist[j]:
+				continue
+			var fresh := src[j] < 0
+			src[j] = s
+			dist[j] = d
+			base[j] = base[i]
+			if fresh:
+				out.append(j)
+	return out
+
+
+## The buried samples round the arriving ones (the mesh's ring: no depth, a surface height) carry
+## the largest rise and the latest start of their wet neighbours, so the shader's blend toward the
+## shore holds the water under the bed until the front has reached every neighbour (a ring left at
+## no rise would draw a sliver of the shore before its water).
+@warning_ignore("integer_division")
+func _sink_ring(f: WaterField, arriving: PackedInt32Array) -> void:
+	var nx := f.size.x
+	var nz := f.size.y
+	var depth := f.depth
+	var w := f.w
+	var seen := PackedByteArray()
+	seen.resize(nx * nz)
+	seen.fill(0)
+	for i in arriving:
+		var rise: float = data[2 * i]
+		if rise <= 0.0:
+			continue
+		var t := data[2 * i + 1]
+		var x := i % nx
+		var z := i / nx
+		for k in 8:
+			var xx: int = x + _DX[k]
+			var zz: int = z + _DZ[k]
+			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
+				continue
+			var j := zz * nx + xx
+			if depth[j] > 0.0 or w[j] == WaterGeometry.DRY:
+				continue
+			if seen[j] != 0:
+				data[2 * j] = maxf(data[2 * j], rise)
+				data[2 * j + 1] = maxf(data[2 * j + 1], t)
+			else:
+				seen[j] = 1
+				data[2 * j] = rise
+				data[2 * j + 1] = t

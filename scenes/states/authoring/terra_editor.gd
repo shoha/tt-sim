@@ -71,6 +71,11 @@ var last_refusal := ""
 var last_check: Dictionary = {}
 ## Landings so far (tests).
 var landings := 0
+## Microseconds of the last end_gesture() and landing by part: "record" (record_gesture: its
+## "doc_digest", "history", "edited"), and the landing's "diff" and "digests" (benches).
+var last_land_usec: Dictionary = {}
+## Microseconds of the last begin_gesture() (benches: its "digests_before" read).
+var last_begin_usec := 0
 ## Times finish_work() had to wait for a derive (tests: a press, undo or redo never does).
 var waits := 0
 ## The Sculpt tool's strokes (card terraform-p2-sculpt): the sculpt ops below forward to it.
@@ -344,6 +349,7 @@ func _not_yet(tool: String) -> bool:
 ## still queued are applied first (the gesture is built on the document as it stands), and its
 ## edits go behind a cut, so it lands after everything pending (see the header).
 func begin_gesture() -> void:
+	var started := Time.get_ticks_usec()
 	var e := _editor()
 	var s := session()
 	while not _waiting.is_empty():
@@ -359,6 +365,7 @@ func begin_gesture() -> void:
 		"digest_before": (e.document.terra as TerraDoc).digest_for(e.document),
 		"digests_before": checked_digests(s) if s != null and s.is_ready() else {},
 	}
+	last_begin_usec = Time.get_ticks_usec() - started
 
 
 ## True between begin_gesture() and end_gesture().
@@ -375,9 +382,9 @@ func abandon_gesture() -> Array:
 
 
 ## Applies one session edit now (TerraSession.apply, or with `held` TerraBridge.held: derived at
-## once when the session is free) and, inside a gesture, records it and its inverse. Returns the
-## primitive's id (splice: 0), or -1 when refused.
-func edit(change: Dictionary, held := false) -> int:
+## once when the session is free, with `lag` pipelined to land on the next frame) and, inside a
+## gesture, records it and its inverse. Returns the primitive's id (splice: 0), or -1 when refused.
+func edit(change: Dictionary, held := false, lag := false) -> int:
 	var s := session()
 	if s == null:
 		return -1
@@ -392,17 +399,49 @@ func edit(change: Dictionary, held := false) -> int:
 			_open.restored[terra.next_id] = true
 		elif op == "append" or op == "replace":
 			_open.restored[id] = true
-	var out: int = s.bridge.call("held", change) if held and s.bridge != null else s.apply(change)
+	var out: int = s.bridge.call("held", change, lag) if held and s.bridge != null else s.apply(change)
 	if out < 0 or not is_open():
 		return out
-	var done := _copy(change)
-	if done.get("op") == "add":
-		# The id the add took (the redo's add takes it again: undo puts next_id back), so the
-		# appends that follow fold into it (compact()).
-		done["id"] = out
-	(_open.edits as Array).append(done)
-	_open.inverse = inverse + (_open.inverse as Array)
+	var edits: Array = _open.edits
+	if not _fold_append(edits, change):
+		var done := _copy(change)
+		if done.get("op") == "add":
+			# The id the add took (the redo's add takes it again: undo puts next_id back), so the
+			# appends that follow fold into it (compact()).
+			done["id"] = out
+		edits.append(done)
+	if not inverse.is_empty():
+		_open.inverse = inverse + (_open.inverse as Array)
 	return out
+
+
+## Folds append `change` into the last of the open gesture's `edits` as compact() would (that edit
+## adds, replaces or appends the same primitive), growing its floats in place: a held stroke keeps
+## one edit, not one per frame (card terraform-p3-release: 1500 frames of a stroke cost its release
+## about 3 ms to compact and free). True when folded.
+static func _fold_append(edits: Array, change: Dictionary) -> bool:
+	if edits.is_empty() or change.get("op") != "append":
+		return false
+	var last: Dictionary = edits.back()
+	if int(last.get("id", -2)) != int(change.get("id", -1)):
+		return false
+	if not String(last.get("op", "")) in ["add", "replace", "append"]:
+		return false
+	# The dictionary's share dropped first, so append_array grows the one copy in place (measured: a
+	# packed array read from a dictionary and appended to is a copy, the dictionary's unchanged).
+	var data: PackedFloat32Array = last.data
+	last.data = PackedFloat32Array()
+	data.append_array(change.data as PackedFloat32Array)
+	last.data = data
+	return true
+
+
+## Lands a pipelined held frame still in flight at once (TerraBridge.finish_held): a stroke's end or
+## cancel, before its ground machinery reads the derive.
+func finish_held() -> void:
+	var s := session()
+	if s != null and s.bridge != null:
+		s.bridge.call("finish_held")
 
 
 ## Closes the gesture and records it (record_gesture()); with `land` its do side lands as an undo
@@ -413,7 +452,10 @@ func end_gesture(label: String, ground := {}, land := true) -> Dictionary:
 	_open = {}
 	if open.is_empty() or (open.edits as Array).is_empty():
 		return {}
+	var started := Time.get_ticks_usec()
+	last_land_usec = {}
 	var g := record_gesture(label, compact(open.edits), open.inverse, ground)
+	last_land_usec["record"] = Time.get_ticks_usec() - started
 	g.digest_before = open.digest_before
 	g.digests_before = open.digests_before
 	_arm(
@@ -436,6 +478,7 @@ func end_gesture(label: String, ground := {}, land := true) -> Dictionary:
 ## ground record. Returns the gesture.
 func record_gesture(label: String, edits: Array, inverse: Array, ground: Dictionary) -> Dictionary:
 	var e := _editor()
+	var t := Time.get_ticks_usec()
 	var g := {
 		"label": label,
 		"edits": edits,
@@ -446,6 +489,7 @@ func record_gesture(label: String, edits: Array, inverse: Array, ground: Diction
 		"digests_after": {},
 		"digests_before": {},
 	}
+	last_land_usec["doc_digest"] = Time.get_ticks_usec() - t
 	var floats := 0
 	for list: Array in [edits, inverse]:
 		for change: Dictionary in list:
@@ -456,8 +500,12 @@ func record_gesture(label: String, edits: Array, inverse: Array, ground: Diction
 		"redo": redo_gesture.bind(g),
 		"bytes": floats * 4 + int(ground.get("props_bytes", 0)),
 	}
+	t = Time.get_ticks_usec()
 	e.history.record(history_entry)
+	last_land_usec["history"] = Time.get_ticks_usec() - t
+	t = Time.get_ticks_usec()
 	e.edited.emit()
+	last_land_usec["edited"] = Time.get_ticks_usec() - t
 	return g
 
 
@@ -522,6 +570,21 @@ func has_work() -> bool:
 	return s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
 
 
+## True while the water of an edit released on process frame `since` is not drawn yet: its derive
+## not landed while work is pending, then its new water not yet shown (TerraBridge.water_waiting;
+## without painted water, while this editor or the water editor still works). A released Water
+## stroke keeps its preview until then (WaterBrush.landing).
+func water_waiting(since: int) -> bool:
+	var s := session()
+	if s == null or s.bridge == null:
+		return false
+	if s.bridge.call("water_view") == null:
+		return has_work() or bool(s.bridge.call("water_waiting"))
+	if int(s.bridge.get("settled_frame")) < since:
+		return has_work()
+	return bool(s.bridge.call("water_waiting"))
+
+
 ## One frame: lands the pending landings whose stage the session has settled (its own settled
 ## normally does it first).
 func step() -> void:
@@ -566,14 +629,11 @@ func finish_work() -> void:
 		OS.delay_usec(200)
 
 
-## The CHECKED digests of `s`'s settled derive ({} while it is not ready).
+## The CHECKED digests of `s`'s settled derive ({} while it is not ready): TerraSession's cached
+## copy, hashed on the derive's thread as it settled (card terraform-digests: the whole digests() it
+## replaces cost 5.4 ms on the main thread at 320 ft, at every press, landing and wall sync).
 static func checked_digests(s: TerraSession) -> Dictionary:
-	var all := s.digests()
-	var out := {}
-	for key in CHECKED:
-		if all.has(key):
-			out[key] = all[key]
-	return out
+	return s.checked_digests()
 
 
 # ============================================================================
@@ -630,19 +690,34 @@ static func inverse_of(terra: TerraDoc, change: Dictionary) -> Array[Dictionary]
 ## frames; the document and the derive end the same: update equals build).
 static func compact(edits: Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	# The data of out.back() while appends fold into it, held only here so append_array grows it in
+	# place (card terraform-p3-release: `a + b` per append copied the whole stroke every frame of
+	# it, 2.5 to 4.5 ms at a long stroke's release).
+	var tail := PackedFloat32Array()
+	var folding := false
 	for change: Dictionary in edits:
 		var last: Dictionary = out.back() if not out.is_empty() else {}
 		var same := not last.is_empty() and int(last.get("id", -2)) == int(change.get("id", -1))
 		var grows := String(last.get("op", "")) in ["add", "replace", "append"]
 		if change.get("op") == "append" and same and grows:
-			last.data = (last.data as PackedFloat32Array) + (change.data as PackedFloat32Array)
+			if not folding:
+				tail = last.data
+				last.data = PackedFloat32Array()
+				folding = true
+			tail.append_array(change.data as PackedFloat32Array)
 			continue
+		if folding:
+			last.data = tail
+			tail = PackedFloat32Array()
+			folding = false
 		if change.get("op") == "replace":
 			var k := _replaced(out, int(change.get("id", -1)))
 			if k >= 0:
 				out[k].data = (change.data as PackedFloat32Array).duplicate()
 				continue
 		out.append(_copy(change))
+	if folding:
+		out.back().data = tail
 	return out
 
 
@@ -766,10 +841,12 @@ func _land(l: Dictionary) -> void:
 		var before: PackedFloat32Array = (
 			l.before if l.before is PackedFloat32Array else doc.heights
 		)
+		var t := Time.get_ticks_usec()
 		if before.size() == doc.heights.size():
 			var whole := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 			var diff: Dictionary = derive.call("doc_heights_diff", before, doc.samples_x(), whole)
 			rect = diff.get("rect", Rect2i())
+		last_land_usec["diff"] = Time.get_ticks_usec() - t
 		var g: Dictionary = l.gesture
 		var bridge: Object = s.bridge
 		var water_moved := bridge != null and int(bridge.get("water_landings")) != _water_seen
@@ -788,7 +865,9 @@ func _land(l: Dictionary) -> void:
 			e.heights.apply_ground(rect, before, ground, l.redo, true)
 		if not g.is_empty():
 			var side := "digests_after" if l.redo else "digests_before"
+			t = Time.get_ticks_usec()
 			g[side] = checked_digests(s)
+			last_land_usec["digests"] = Time.get_ticks_usec() - t
 			# The document as this side's edits left it (it may be ahead by now).
 			g["doc_digest" if l.redo else "digest_before"] = l.doc_digest
 		if not (l.check as Dictionary).is_empty():

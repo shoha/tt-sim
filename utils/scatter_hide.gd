@@ -1,0 +1,282 @@
+class_name ScatterHide
+extends RefCounted
+## Scatter rows hidden where new water stands (card terraform-p3-arrival, part 2;
+## docs/systems/terraform.md "Water arriving"). Under the terrain core's switch a river or pond
+## lands in the derive's water level WL about 0.1 s after its release, but the scatter keeps its
+## plants out of water only through the document's water (bodies, pond mask, wet dressing), which
+## the water editor writes and the scatter regenerates from 0.5 to 1.5 s later; meanwhile the
+## arriving water played under standing grass and trees. So TerraBridge.land, on the landing that
+## starts the water's conversion, hands the derive's levels to hide_wet(), which draws every row
+## standing in water at least DEPTH_M deep collapsed (its settled instance's basis zeroed in place,
+## as move_rows rewrites one; the Painted look's grass marks are those instances) and lists it
+## hidden; cells_applied then names the cells, and the painted trees and bushes, which read the
+## rows less the hidden ones (shown_rows), go on the same frame. The rows stay the document's
+## (saved as they are). Once the water has landed and the scatter's regeneration with it,
+## TerraBridge calls show_all(), which draws the rows the regeneration kept as they were (it takes
+## the others out itself). Nothing here runs with the switch off.
+##
+## The state is one per AuthoredScatter (its `hidden`), keyed by the rows' identities (row_keys),
+## so a rebuilt node collapses its hidden rows again (reapply), a height edit's move_rows keeps
+## them collapsed, and a regeneration that removes a hidden row neither shrinks it in view nor
+## keeps it listed (prune). A grow-in under way keeps its instances until it merges (0.35 s). Like
+## ScatterRefresh, it reads the scatter's cells, nodes, orders and keys directly.
+
+## Water at least this deep over a row's sample hides it: a bank's film keeps its plants until
+## the regeneration decides them, so a row the regeneration keeps rarely blinks.
+const DEPTH_M := 0.05
+## The basis a hidden instance is drawn with (every vertex at its origin: no fragment, no shadow).
+const COLLAPSED := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+
+## Settled instances the last hide_wet() collapsed (tests: one per row it hid outside a grow-in).
+var last_collapsed := 0
+
+## cell -> {asset id -> {row key -> true}}: the rows hidden now.
+var _rows: Dictionary = {}
+
+
+## How many rows are hidden now.
+func count() -> int:
+	var n := 0
+	for cell: Vector2i in _rows:
+		for asset_id: String in _rows[cell]:
+			n += (_rows[cell][asset_id] as Dictionary).size()
+	return n
+
+
+## True when no row is hidden.
+func is_empty() -> bool:
+	return _rows.is_empty()
+
+
+## Hides the rows of `scatter` standing in `wet`'s water (wet_rows; `wet` also holds "world", the
+## map XZ rect of its "rect"): their settled instances collapse now and cells_applied names their
+## cells. Returns how many rows it newly hid.
+func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
+	last_collapsed = 0
+	var world: Rect2 = wet["world"]
+	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+	var cells: Array[Vector2i] = []
+	var n := 0
+	for cell: Vector2i in scatter._cells:
+		if not Rect2(Vector2(cell) * size, Vector2(size, size)).intersects(world):
+			continue
+		var by_asset: Dictionary = scatter._cells[cell]
+		var hit := 0
+		for asset_id: String in by_asset:
+			var rows: PackedFloat32Array = by_asset[asset_id]
+			var at := wet_rows(rows, wet)
+			if at.is_empty():
+				continue
+			var keys := _keys_of(scatter, cell, asset_id, rows)
+			if not _rows.has(cell):
+				_rows[cell] = {}
+			if not _rows[cell].has(asset_id):
+				_rows[cell][asset_id] = {}
+			var held: Dictionary = _rows[cell][asset_id]
+			var flags := PackedByteArray()
+			flags.resize(keys.size())
+			for r in at:
+				if not held.has(keys[r]):
+					held[keys[r]] = true
+					flags[r] = 1
+					hit += 1
+			last_collapsed += _apply_node(scatter, cell, asset_id, rows, flags, true)
+		if hit > 0:
+			cells.append(cell)
+			n += hit
+	if not cells.is_empty():
+		scatter.cells_applied.emit(cells)
+	return n
+
+
+## Shows every hidden row of `scatter` still in its cells as it is (its own transform) and
+## forgets them; cells_applied names their cells. Returns how many rows it showed.
+func show_all(scatter: AuthoredScatter) -> int:
+	var cells: Array[Vector2i] = []
+	var n := 0
+	for cell: Vector2i in _rows:
+		var by_asset: Dictionary = scatter._cells.get(cell, {})
+		for asset_id: String in _rows[cell]:
+			var rows: PackedFloat32Array = by_asset.get(asset_id, PackedFloat32Array())
+			var keys := _keys_of(scatter, cell, asset_id, rows)
+			var flags := flags_of(rows, keys, _rows[cell][asset_id])
+			_apply_node(scatter, cell, asset_id, rows, flags, false)
+			n += flags.count(1)
+		cells.append(cell)
+	_rows.clear()
+	if not cells.is_empty():
+		scatter.cells_applied.emit(cells)
+	return n
+
+
+## Collapses the hidden rows of `asset_id` in `cell` in its settled node again (a rebuilt node,
+## or a height edit's move_rows).
+func reapply(scatter: AuthoredScatter, cell: Vector2i, asset_id: String) -> void:
+	var held: Dictionary = _rows.get(cell, {}).get(asset_id, {})
+	if held.is_empty():
+		return
+	var rows: PackedFloat32Array = scatter._cells.get(cell, {}).get(asset_id, PackedFloat32Array())
+	var flags := flags_of(rows, _keys_of(scatter, cell, asset_id, rows), held)
+	_apply_node(scatter, cell, asset_id, rows, flags, true)
+
+
+## Forgets the hidden rows of `cell` that its rows no longer hold (after a rebuild of the cell).
+func prune(scatter: AuthoredScatter, cell: Vector2i) -> void:
+	if not _rows.has(cell):
+		return
+	var by_asset: Dictionary = scatter._cells.get(cell, {})
+	for asset_id: String in (_rows[cell] as Dictionary).keys():
+		var rows: PackedFloat32Array = by_asset.get(asset_id, PackedFloat32Array())
+		var held: Dictionary = _rows[cell][asset_id]
+		var kept := {}
+		for key in _keys_of(scatter, cell, asset_id, rows):
+			if held.has(key):
+				kept[key] = true
+		if kept.is_empty():
+			_rows[cell].erase(asset_id)
+		else:
+			_rows[cell][asset_id] = kept
+	if (_rows[cell] as Dictionary).is_empty():
+		_rows.erase(cell)
+
+
+## True when the row with `key` of `asset_id` in `cell` is hidden.
+func has_key(cell: Vector2i, asset_id: String, key: int) -> bool:
+	return _rows.has(cell) and (_rows[cell].get(asset_id, {}) as Dictionary).has(key)
+
+
+## The rows of `cell` of `scatter` as drawn (asset id -> flat rows): its rows less the hidden ones
+## (the scatter's own dictionary when the cell hides none).
+func shown_rows(scatter: AuthoredScatter, cell: Vector2i) -> Dictionary:
+	var by_asset: Dictionary = scatter._cells.get(cell, {})
+	if not _rows.has(cell):
+		return by_asset
+	var stride := MapDocument.ROW_STRIDE
+	var out := {}
+	for asset_id: String in by_asset:
+		var rows: PackedFloat32Array = by_asset[asset_id]
+		var held: Dictionary = _rows[cell].get(asset_id, {})
+		if held.is_empty():
+			out[asset_id] = rows
+			continue
+		var flags := flags_of(rows, _keys_of(scatter, cell, asset_id, rows), held)
+		var kept := PackedFloat32Array()
+		for r in flags.size():
+			if flags[r] == 0:
+				kept.append_array(rows.slice(r * stride, (r + 1) * stride))
+		if not kept.is_empty():
+			out[asset_id] = kept
+	return out
+
+
+## rows_by_asset() as drawn: every cell's shown_rows(), in the same form and order.
+func shown_by_asset(scatter: AuthoredScatter) -> Dictionary:
+	if _rows.is_empty():
+		return scatter.rows_by_asset()
+	var cells := scatter._cells.keys()
+	cells.sort()
+	var flat := {}
+	for cell: Vector2i in cells:
+		var by_asset := shown_rows(scatter, cell)
+		for asset_id: String in by_asset:
+			var joined: PackedFloat32Array = flat.get(asset_id, PackedFloat32Array())
+			joined.append_array(by_asset[asset_id])
+			flat[asset_id] = joined
+	return flat
+
+
+## Forgets every hidden row (the scatter's clear()).
+func clear() -> void:
+	_rows.clear()
+
+
+## The indices of the rows of `rows` (MapDocument.scatter's flat form) whose nearest sample of
+## `wet` holds water at least DEPTH_M deep. `wet`: {"h", "wl" (the document-grid H2 and WL,
+## TerraWaterBodies.levels), "grid" (Vector2i samples), "origin" (map XZ of sample 0), "step"
+## (metres per sample), "rect" (the samples to test, Rect2i)}. Pure.
+static func wet_rows(rows: PackedFloat32Array, wet: Dictionary) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var h: PackedFloat32Array = wet["h"]
+	var wl: PackedFloat32Array = wet["wl"]
+	var nx: int = (wet["grid"] as Vector2i).x
+	var rect: Rect2i = wet["rect"]
+	var origin: Vector2 = wet["origin"]
+	var step: Vector2 = wet["step"]
+	var inv_x := 1.0 / step.x
+	var inv_z := 1.0 / step.y
+	var x0 := rect.position.x
+	var z0 := rect.position.y
+	var x1 := rect.end.x
+	var z1 := rect.end.y
+	var stride := MapDocument.ROW_STRIDE
+	var b := 0
+	for r in rows.size() / stride:
+		var a := roundi((rows[b] - origin.x) * inv_x)
+		var c := roundi((rows[b + 2] - origin.y) * inv_z)
+		b += stride
+		if a < x0 or a >= x1 or c < z0 or c >= z1:
+			continue
+		var i := c * nx + a
+		if wl[i] - h[i] >= DEPTH_M:
+			out.append(r)
+	return out
+
+
+## The instance transform of hidden row `r` of `rows`: collapsed at the row's own origin, so the
+## node's bounds stay as they were. Pure.
+static func collapsed(rows: PackedFloat32Array, r: int) -> Transform3D:
+	var b := r * MapDocument.ROW_STRIDE
+	return Transform3D(COLLAPSED, Vector3(rows[b], rows[b + 1], rows[b + 2]))
+
+
+## One byte per row of `rows` (with `keys`, their row_keys): 1 where the row's key is in `held`
+## (key -> true). Pure.
+static func flags_of(
+	rows: PackedFloat32Array, keys: PackedInt64Array, held: Dictionary
+) -> PackedByteArray:
+	var flags := PackedByteArray()
+	flags.resize(rows.size() / MapDocument.ROW_STRIDE)
+	if keys.size() != flags.size():
+		return flags
+	for r in keys.size():
+		if held.has(keys[r]):
+			flags[r] = 1
+	return flags
+
+
+## The row keys of `asset_id` in `cell` (the scatter's, or made from `rows` when it holds none
+## that fit them).
+static func _keys_of(
+	scatter: AuthoredScatter, cell: Vector2i, asset_id: String, rows: PackedFloat32Array
+) -> PackedInt64Array:
+	var keys: PackedInt64Array = scatter._keys.get(cell, {}).get(asset_id, PackedInt64Array())
+	if keys.size() * MapDocument.ROW_STRIDE != rows.size():
+		keys = AuthoredScatter.row_keys(rows.to_byte_array().to_int32_array())
+	return keys
+
+
+## Rewrites the instances of the settled node of `asset_id` in `cell` whose row is flagged in
+## `flags`: collapsed when `hide`, else the row's own transform.
+static func _apply_node(
+	scatter: AuthoredScatter,
+	cell: Vector2i,
+	asset_id: String,
+	rows: PackedFloat32Array,
+	flags: PackedByteArray,
+	hide: bool
+) -> int:
+	var node: MultiMeshInstance3D = scatter._nodes.get(cell, {}).get(asset_id)
+	if node == null or node.multimesh == null:
+		return 0
+	var order: PackedInt32Array = scatter._orders.get(cell, {}).get(asset_id, PackedInt32Array())
+	var multimesh := node.multimesh
+	if order.size() != multimesh.instance_count:
+		return 0
+	var n := 0
+	for i in order.size():
+		var r := order[i]
+		if r < flags.size() and flags[r] != 0:
+			var t := collapsed(rows, r) if hide else ScatterRows.row_transform(rows, r)
+			multimesh.set_instance_transform(i, t)
+			n += 1
+	return n

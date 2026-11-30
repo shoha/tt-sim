@@ -595,9 +595,14 @@ func _terra_allows() -> bool:
 	return terra.allows()
 
 
-## True while a sculpt (height) stroke is in progress.
+## True while a sculpt (height) stroke is in progress: today's HeightStroke or a core stroke
+## whose heights the derive puts in (HeightEditor.is_external). Both change the ground before
+## the collision follows, so the brush finds its ground with raycast_ground() over the live
+## heights while either runs: on the stale collision a core stroke's brush walked away from the
+## camera as the mound grew (card terraform-p3-smooth round 2: a held Raise put its mound up to
+## 3.5 m off HeightStroke's).
 func is_sculpting() -> bool:
-	return heights.is_sculpting()
+	return heights.is_sculpting() or heights.is_external()
 
 
 ## Where a ray (world space) meets the ground of the document as it is now: {"position",
@@ -619,7 +624,8 @@ func raycast_ground(
 		var written := heights.written_span()
 		span = Vector2(minf(span.x, written.x), maxf(span.y, written.y))
 	# A held core stroke's ground is the derive's (HeightEditor.live_heights): the document's heights
-	# are written once, at its release (card terraform-p3-held).
+	# are written once, at its release (card terraform-p3-held). Its span is the terrain's: the
+	# displaced grid moves each changed tile's range on every held landing (GroundGrid.upload).
 	var hit := TerrainMeshBuilder.raycast(
 		document,
 		inverse * origin,

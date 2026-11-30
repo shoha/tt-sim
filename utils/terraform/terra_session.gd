@@ -36,6 +36,14 @@ extends Node
 ## Polling. _process runs only while a derive is in flight (set_process), and it never waits: a
 ## task or derive is landed only once it has completed (is_task_completed, is_busy).
 ##
+## Pipelined held frames (card terraform-p3-held-path). apply_held(edit, true) tells the edit and
+## starts the held derive on the derive's own thread instead of running it on the caller's: the
+## result is taken one frame later by take_held() (the bridge's next held frame, or _poll), whose
+## caller lands it as a held frame (TerraBridge.land(true), never `settled`). Edits that arrive
+## while it runs queue as usual; take_held() tells them, and the next held frame's derive (or
+## derive_told()) runs them. The ground drawn in a frame then carries the dabs up to the frame
+## before. pipeline_held false makes every held frame synchronous again.
+##
 ## Closing. A session freed with a derive in flight never waits for it (TerraDerive's destructor
 ## joins its thread, and a WorkerThreadPool task must be waited for once): the task or the busy
 ## derive is parked in a process-wide list and let go once it has completed, polled once a frame
@@ -55,6 +63,8 @@ const NODE_NAME := "TerraSession"
 ## Attach tasks and busy derives of sessions freed before they completed (see the header):
 ## [{"task": task id}, or {"derive": TerraDerive}], process wide, since the session is gone.
 static var _parked: Array[Dictionary] = []
+## apply_held(edit, true) pipelines (see the header); false: held frames derive at once (benches).
+static var pipeline_held := true
 
 ## The map document attached (null before attach()), and its terrain document.
 var doc: MapDocument = null
@@ -63,6 +73,9 @@ var terra: TerraDoc = null
 var check: Dictionary = {}
 ## Derives landed since attach, the attach's full derive included (tests and probes).
 var derives_landed := 0
+## The last held frame's derive by stage: its "usec" and "work" (TerraDerive.derive's), for the
+## held-stroke benches; {} before any.
+var last_held_stages: Dictionary = {}
 ## The TerraBridge writing this session's ground into the document (MapSourceLoader sets it), or
 ## null.
 var bridge: RefCounted = null
@@ -87,8 +100,13 @@ var _fields_changed := Rect2i()
 var _shade_changed := Rect2i()
 ## True once set_painted() turned the derive's Painted stages on.
 var _painted := false
-## True while apply_held() runs: a free derive is told and derived synchronously.
+## True while apply_held() runs: a free derive is told and derived synchronously, or with `_lag`
+## started on its thread (_held_async while it runs). `_told`: edits told since the last derive
+## started (take_held(); derive_told()).
 var _held := false
+var _lag := false
+var _held_async := false
+var _told := false
 ## Stages cut() held back, oldest first: [{"id", "changes": Array[Callable]}].
 var _stages: Array[Dictionary] = []
 ## The stage the derive is in (settled_stage()), the newest stage id made, and the stage the
@@ -159,6 +177,13 @@ func water_at(x: float, z: float) -> float:
 ## is_ready() (TerraDerive.digests() must not run during derive_async).
 func digests() -> Dictionary:
 	return TerraCache.digests_of(_derive) if is_ready() else {}
+
+
+## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests: hashed
+## on the derive's own thread as it settled, so this read hashes nothing; card terraform-digests),
+## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
+func checked_digests() -> Dictionary:
+	return _derive.call("checked_digests") if is_ready() else {}
 
 
 ## Applies one edit to the document and the derive (see the header). `edit` is {"op": one of
@@ -265,13 +290,58 @@ func splice(remove: Array, insert: Array, at: int, next_id := -1) -> bool:
 ## apply() for a held frame of a gesture (the bridge's held path): when no derive is in flight the
 ## derive is told and runs derive() synchronously on the calling thread (0.4 to 2 ms for a held
 ## brush at 320 ft, design.md 6), so is_ready() holds on return and the bridge can write at once;
-## else the edit queues exactly as apply() does and lands with the next async derive. Returns as
-## apply().
-func apply_held(edit: Dictionary) -> int:
+## else the edit queues exactly as apply() does and lands with the next async derive. With `lag`
+## (and pipeline_held) the free derive starts on its thread instead, taken by take_held() (see the
+## header). Returns as apply().
+func apply_held(edit: Dictionary, lag := false) -> int:
 	_held = true
+	_lag = lag and pipeline_held
 	var id := apply(edit)
 	_held = false
+	_lag = false
 	return id
+
+
+## True while a pipelined held frame's derive runs (apply_held(edit, true)) or waits to be taken.
+func held_pending() -> bool:
+	return _held_async
+
+
+## Takes the pipelined held frame's derive once it is done (`wait`: waits for it; it started a frame
+## ago, so at most its remainder) and tells the derive the edits queued behind it; the caller lands
+## it as a held frame (TerraBridge.land(true)) and then lets the next held frame, or derive_told(),
+## derive those. False when none was taken (none runs, or it is still busy and not `wait`).
+func take_held(wait := false) -> bool:
+	if not _held_async:
+		return false
+	if not wait and bool(_derive.call("is_busy")):
+		return false
+	while bool(_derive.call("is_busy")):
+		OS.delay_usec(50)
+	var result: Dictionary = _derive.call("take_result")
+	_derive.call("set_held", false)
+	_running = false
+	_held_async = false
+	_note(result)
+	last_held_stages = {"usec": result.get("usec", {}), "work": result.get("work", {})}
+	derives_landed += 1
+	_told = not _queued.is_empty()
+	for change in _queued:
+		change.call()
+	_queued.clear()
+	return true
+
+
+## Derives, as a held frame, the edits take_held() told when no held frame came to (`lag`: started
+## on the derive's thread, else at once). True when it derived at once (the caller lands it).
+func derive_told(lag := false) -> bool:
+	if not _told or not is_ready():
+		return false
+	if lag and pipeline_held:
+		_start_held()
+		return false
+	_derive_held()
+	return true
 
 
 ## The union of the H2 sample rects (derive samples) every derive landed since the last call
@@ -432,6 +502,15 @@ func _poll() -> void:
 			var grid: Dictionary = _derive.call("grid")
 			_changed = Rect2i(0, 0, int(grid["w"]), int(grid["h"]))
 			_paint_changed = _changed
+	elif _held_async:
+		# A pipelined held frame no held frame came to take: it lands as a held frame, never as a
+		# settle, and what queued behind it starts the next.
+		if take_held():
+			if bridge != null:
+				bridge.call("land", true)
+			derive_told(true)
+		set_process(_in_flight())
+		return
 	elif _running:
 		if _derive.call("is_busy"):
 			return
@@ -499,14 +578,34 @@ func _tell(change: Callable) -> void:
 		_queued.append(change)
 		return
 	change.call()
+	if _held and _lag:
+		_start_held()
+		return
 	if _held:
-		# A held frame's derive defers the rule fields (TerraDerive.set_held; catch_up()).
-		_derive.call("set_held", true)
-		_note(_derive.call("derive"))
-		_derive.call("set_held", false)
-		derives_landed += 1
+		_derive_held()
 		return
 	_start()
+
+
+## A held frame's derive at once: it defers the rule fields (TerraDerive.set_held; catch_up()).
+func _derive_held() -> void:
+	_told = false
+	_derive.call("set_held", true)
+	var result: Dictionary = _derive.call("derive")
+	_derive.call("set_held", false)
+	_note(result)
+	last_held_stages = {"usec": result.get("usec", {}), "work": result.get("work", {})}
+	derives_landed += 1
+
+
+## A held frame's derive on the derive's thread (see the header), polled until taken.
+func _start_held() -> void:
+	_told = false
+	_derive.call("set_held", true)
+	_derive.call("derive_async")
+	_running = true
+	_held_async = true
+	set_process(true)
 
 
 ## Runs what held frames deferred (the rule fields; TerraDerive.set_held) at once when the session
@@ -537,6 +636,7 @@ func _note(result: Dictionary) -> void:
 
 
 func _start() -> void:
+	_told = false
 	_derive.call("derive_async")
 	_running = true
 	set_process(true)
