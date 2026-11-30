@@ -582,3 +582,15 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
     going to get. how can it be improved?" So key chips sit inside the rail with clear space, never on its edge, and
     a paint choice shows what it paints (the surface as it will look), not a flat colour dab.
   - Settings: "Good: build it".
+- **2026-11-30** The questions the mix's notes raised (board items 85-89, engine mocks, one choice each):
+  - Token light at the desk: "None of these", note verbatim: "none of these look right. a1 is probably closest, but
+    eevee is still pretty dark. we also don't want to overfit to these specific tokens, so be careful about that". So
+    the warm key from the upper left (A1) is the starting point, figures must read clearly bright (a dark-coated token
+    like Eevee included), and the light is judged across a wide set of tokens (dark, light, saturated, tall, flat),
+    never tuned to the three in the mock.
+  - Paint choices: B1, each choice a crop of the real painted ground, rendered in the engine.
+  - Desk: C1, a CC0 wood photo (Poly Haven) repainted in our hand, with our own new paper (bright cream, soft washes,
+    a slightly torn edge, a warm shadow, no mottle).
+  - Packs in the token browser: A, one "All packs" switcher at the left end of the kinds, opening a short list of packs
+    with credit lines and counts.
+  - Search: suggestions while typing (tags with counts and the best matching pieces take the kinds' place).
