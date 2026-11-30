@@ -382,9 +382,25 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   saw-toothed band 10 to 15 px wide along a canopy's shadow on a wall (main too; the warm rock under
   the violet shade showed it more). There light() steps the mean over the pixel's 2x2 quad (fine
   derivatives) through a wide step (0.28 to 0.72), a soft clean edge; flat ground keeps the firm
-  step, and the sun's filter and blur are unchanged. Left: where a canopy's shadow edge crosses a
-  steep wall at a grazing angle the shadow map's stretched texels show as soft diagonal streaks
-  about 8 px apart (a firm step drew them as a hard saw-tooth); a quad cannot average them.
+  step, and the sun's filter and blur are unchanged. Where the sun grazes a wall (card
+  look-grazing, 2026-11-30; look-pending) a canopy's shadow edge broke into a comb of soft
+  diagonal streaks about 10 px apart along the light's slant, with a lit line low on the wall. They
+  were not stretched shadow texels (a quad jitter across them changed nothing) but the wall's own
+  shadow: the terrain casts with its back faces pushed 0.3 m toward the light
+  (`painter_terrain_caster.gdshader` `push_m`), and near each flute a grazed wall is thinner than
+  that along the ray. So steep rock reads the shadow map from `ROCK_LOOKUP_M` (0.06 m) out along
+  its normal, scaled by `f_rock`; ground under `f_rock` 0 reads it as before (pixel diff off the
+  steep mask: 0 px, daylight, zoom 9 and 16, and dusk). A real shadow moves `ROCK_LOOKUP_M *
+  sqrt(1 - N.L^2) / N.L` down the wall, about 0.4 m at N.L 0.15, so the canopy's shadow still flows
+  over the rim and down the wall in its long tongues. Tried: 0.3 m (the push) cleared the streaks
+  but slid those tongues off the wall; 0.03 m left the lit line; 0.3 m scaled by N.L left a hatch;
+  the caster's push at 0.1 m left the streaks and added a dark block (and 0.05 to 0.1 m hatch the
+  fall's bank, the caster's header); a 4096 to 8192 atlas, sun blur 2 and a raised terminator
+  left streaks or a hatch; fading the cast where the wall is edge-on deleted the real shadow. Cost:
+  within noise, one multiply-add on the lookup point (in-run ABBA at gorge zoom 16, 6 pairs after
+  a warm-up: 3.098 against 3.117 ms, +0.019 mean, pair median +0.010, drift-balanced blocks +0.010
+  to +0.036, while two windows of one build in a row differed by up to 0.06; round 2 measured
+  the 0.3 m offset at +0.012 mean, +0.001 median).
   Without the field (a GLB map's terrain) the face keeps the
   strata: soft bands 0.6 m high by the pixel's height, each band's top 9 % lighter and its foot 7 %
   darker (`cliff-strata`). Cost: rock pixels pay four field taps, three warp noises and a 27-cell
