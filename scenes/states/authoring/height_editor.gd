@@ -45,7 +45,21 @@ const LABELS := {
 	HeightBrush.TIER_CUT: "Cut tier",
 }
 
+## A fed external stroke's held frames queue the snap only where the live height moved more than
+## this (metres) since it was last queued (external_derived; about one saved row step, so no plant
+## stands visibly off its ground), and its end queues every sample whose bits still differ
+## (end_external). A held Smooth's far tail moves thousands of samples by less each frame (card
+## terraform-p3-held-path: 96 x 108 bit-changed against 64 x 65 over 0.1 mm). Negative: every
+## sample whose bits changed, as before (tests compare the two).
+static var snap_eps_m := 0.001
+
 ## Microseconds of the last frame of height work, by part, and rows moved, for measurement.
+## last_held_written / last_held_queued: a fed held frame's changed rect and the part of it queued
+## for the snap (external_derived; benches and tests), and the rect the release queued after them
+## (end_external: the samples whose bits differ from the heights they were last queued at).
+var last_held_written := Rect2i()
+var last_held_queued := Rect2i()
+var last_release_queued := Rect2i()
 var last_terrain_usec: int = 0
 var last_collision_usec: int = 0
 ## Collision tiles the last collision update rebuilt (kept until the next one).
@@ -91,6 +105,10 @@ var _external_rect := Rect2i()
 var _external_live := PackedFloat32Array()
 var _external_fed := Rect2i()
 var _external_land := Callable()
+## The heights each sample of a fed stroke was last queued for snapping at (snap_eps_m), and the
+## derive whose doc_moved compares them (it reads nothing of the derive's own state).
+var _external_snapped := PackedFloat32Array()
+var _external_derive: RefCounted = null
 
 
 static func create(editor: AuthoringEditor) -> HeightEditor:
@@ -278,23 +296,33 @@ func external_rect(rect: Rect2i) -> void:
 ## One held frame of an external stroke whose heights stay in the derive (card terraform-p3-held:
 ## the document's heights are written once, at the end): `derive`'s heights over document rect
 ## `rect` go into the stroke's live heights in place (TerraDerive.write_doc; live_heights()), and
-## the plants and props follow them within the snap budget. Nothing else follows mid-stroke: the
-## displaced grid and the shade field read the derive themselves, the brush reads the live heights.
-## `land` (a Callable(rect: Rect2i) -> bool) writes the document's heights over the stroke's rect
-## at end_external(). Returns the document rect whose heights changed.
+## the plants and props follow them within the snap budget, queued only where a sample moved more
+## than snap_eps_m since it was last queued (TerraDerive.doc_moved; end_external() snaps the rest
+## exactly). Nothing else follows mid-stroke: the displaced grid and the shade field read the
+## derive themselves, the brush reads the live heights. `land` (a Callable(rect: Rect2i) -> bool)
+## writes the document's heights over the stroke's rect at end_external(). Returns the document
+## rect whose heights changed.
 func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2i:
 	if not _external or not rect.has_area():
 		return Rect2i()
 	var e := _editor()
 	if _external_live.size() != e.document.sample_count():
 		_external_live = e.document.heights.duplicate()
+		_external_snapped = e.document.heights.duplicate()
 	var written: Rect2i = derive.call("write_doc", "H2", rect, _external_live)
 	_external_land = land
+	_external_derive = derive
 	if not written.has_area():
 		return written
 	_external_fed = written if not _external_fed.has_area() else _external_fed.merge(written)
 	_external_rect = written if not _external_rect.has_area() else _external_rect.merge(written)
-	_queue_snap(written)
+	var columns := e.document.samples_x()
+	var moved: Rect2i = derive.call(
+		"doc_moved", written, columns, _external_live, _external_snapped, snap_eps_m
+	)
+	last_held_written = written
+	last_held_queued = moved
+	_queue_snap(moved)
 	_worked_frame = Engine.get_process_frames()
 	_snap(SNAP_BUDGET_USEC)
 	return written
@@ -330,7 +358,18 @@ func end_external() -> Dictionary:
 		if collision != null:
 			last_collision_tiles = collision.flush_async(e.document)
 			_collision_dirty = false
+		# The samples the held frames left under snap_eps_m of their last snap: every one whose bits
+		# differ from the heights it was queued at snaps now, with the rest (work(true) below).
+		if _external_derive != null:
+			var columns := e.document.samples_x()
+			var heights := e.document.heights
+			last_release_queued = _external_derive.call(
+				"doc_moved", fed, columns, heights, _external_snapped, -1.0
+			)
+			_queue_snap(last_release_queued)
 	_external_live = PackedFloat32Array()
+	_external_snapped = PackedFloat32Array()
+	_external_derive = null
 	_external_fed = Rect2i()
 	_external_land = Callable()
 	_external = false
@@ -571,6 +610,8 @@ func _queue_terrain(sample_rect: Rect2i) -> void:
 
 ## queue_heights()'s snap half: the cells whose plants and props stand on the samples.
 func _queue_snap(sample_rect: Rect2i) -> void:
+	if not sample_rect.has_area():
+		return
 	var doc := _editor().document
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	# A row's height reads its triangle's corners and its normal their neighbours: two samples.

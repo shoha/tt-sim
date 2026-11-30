@@ -175,14 +175,30 @@ func swap_water() -> bool:
 
 
 ## A held frame of a gesture: the edit through TerraSession.apply_held and, when it derived at
-## once, land(true). Returns the edit's id, or -1 when refused.
-func held(edit: Dictionary) -> int:
+## once, land(true). With `lag`, on a stroke fed from the derive (_fed_heights), the frame before's
+## pipelined derive lands first once done (else this edit queues behind it) and this one starts on
+## the derive's thread, landing on the next frame (TerraSession "Pipelined held frames"; card
+## terraform-p3-held-path). Without it a pipelined derive still in flight is waited for and taken
+## first, and lands with this edit's (one landing: the session keeps the union of their rects).
+## Returns the edit's id, or -1 when refused.
+func held(edit: Dictionary, lag := false) -> int:
+	if session.take_held(not lag) and lag:
+		land(true)
 	var started := Time.get_ticks_usec()
-	var id := session.apply_held(edit)
+	var id := session.apply_held(edit, lag and _fed_heights() != null)
 	last_held_usec = Time.get_ticks_usec() - started
 	if id >= 0 and session.is_ready():
 		land(true)
 	return id
+
+
+## Lands a pipelined held frame still in flight at once (waiting for its derive) and derives what
+## queued behind it, so the session is ready on return (a stroke's end or cancel; held()).
+func finish_held() -> void:
+	if session == null or not session.take_held(true):
+		return
+	session.derive_told()
+	land(true)
 
 
 ## Writes what the landed derives changed into the document: the heights (heights_only) and,

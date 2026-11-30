@@ -375,9 +375,9 @@ func abandon_gesture() -> Array:
 
 
 ## Applies one session edit now (TerraSession.apply, or with `held` TerraBridge.held: derived at
-## once when the session is free) and, inside a gesture, records it and its inverse. Returns the
-## primitive's id (splice: 0), or -1 when refused.
-func edit(change: Dictionary, held := false) -> int:
+## once when the session is free, with `lag` pipelined to land on the next frame) and, inside a
+## gesture, records it and its inverse. Returns the primitive's id (splice: 0), or -1 when refused.
+func edit(change: Dictionary, held := false, lag := false) -> int:
 	var s := session()
 	if s == null:
 		return -1
@@ -392,7 +392,7 @@ func edit(change: Dictionary, held := false) -> int:
 			_open.restored[terra.next_id] = true
 		elif op == "append" or op == "replace":
 			_open.restored[id] = true
-	var out: int = s.bridge.call("held", change) if held and s.bridge != null else s.apply(change)
+	var out: int = s.bridge.call("held", change, lag) if held and s.bridge != null else s.apply(change)
 	if out < 0 or not is_open():
 		return out
 	var done := _copy(change)
@@ -403,6 +403,14 @@ func edit(change: Dictionary, held := false) -> int:
 	(_open.edits as Array).append(done)
 	_open.inverse = inverse + (_open.inverse as Array)
 	return out
+
+
+## Lands a pipelined held frame still in flight at once (TerraBridge.finish_held): a stroke's end or
+## cancel, before its ground machinery reads the derive.
+func finish_held() -> void:
+	var s := session()
+	if s != null and s.bridge != null:
+		s.bridge.call("finish_held")
 
 
 ## Closes the gesture and records it (record_gesture()); with `land` its do side lands as an undo

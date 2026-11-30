@@ -82,6 +82,10 @@ class TerraDerive : public RefCounted {
 	// here instead of running; the next derive without it runs them over it too (card terraform-p3-held).
 	bool held = false;
 	terra::Dirty deferred;
+	// The smooth stage's heights over the region's bounding rect (terra::smooth_passes, run once per
+	// derive before its tiles copy from it; card terraform-p3-held-path): `smooth_f` is the rect held.
+	terra::Rect smooth_f;
+	std::vector<float> smooth_H;
 	std::unique_ptr<terra::Pool> pool;
 	int threads = 8;
 	// A derive on a worker thread (a stroke's release); the caller must not touch this object
@@ -116,7 +120,7 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 19 held tail": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 20 held snap": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
@@ -233,6 +237,12 @@ public:
 	/// reference, so the caller's array (and every holder of it) sees the write, as with its own
 	/// indexed writes; nothing is written where the bits are equal.
 	Rect2i write_doc(const String &name, const Rect2i &rect, const Variant &target) const;
+	/// The held snap's filter (HeightEditor.external_derived; card terraform-p3-held-path): over
+	/// document rect `rect` (clipped to `columns` wide rows of `heights`; empty: all), the tight Rect2i of the
+	/// samples where `heights` and `snapped` (two PackedFloat32Arrays of one grid) differ by more than
+	/// `eps` metres (a negative `eps`: whose bits differ), and `snapped` takes `heights` over that rect
+	/// IN PLACE (as write_doc). Empty when none did. Reads nothing of the derive, so any thread.
+	Rect2i doc_moved(const Rect2i &rect, int64_t columns, const Variant &heights, const Variant &snapped, double eps) const;
 	/// The water level WL at the document's samples (as doc_heights() for H2), the whole array.
 	PackedFloat32Array doc_water() const;
 	/// The water field's inputs from the derive (terra_water_field.cpp; card terraform-p3-water):

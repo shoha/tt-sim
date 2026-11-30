@@ -156,12 +156,15 @@ func flush() -> void:
 	if not e.heights.is_external() and not e.heights.begin_external(false):
 		return
 	var started := Time.get_ticks_usec()
-	_apply_pending()
+	_apply_pending(true)
 	last_frame_usec = Time.get_ticks_usec() - started
 	e.last_flush_usec = last_frame_usec
 
 
-func _apply_pending() -> void:
+## The dabs waiting, as one held edit; `lag` (a held frame's flush) pipelines its derive onto the
+## next frame (TerraBridge.held; the ground drawn lags the brush's dabs by that frame, card
+## terraform-p3-held-path). Soften's frames stay synchronous (they edit other primitives).
+func _apply_pending(lag := false) -> void:
 	if _op == SOFTEN:
 		for f: Array in _soften_frames:
 			_soften(f[0], f[1], f[2], f[3])
@@ -175,7 +178,7 @@ func _apply_pending() -> void:
 		var kind := _kind()
 		_id = _terra().edit({"op": "add", "kind": kind, "data": data, "flags": 0}, true)
 	else:
-		_terra().edit({"op": "append", "id": _id, "data": data}, true)
+		_terra().edit({"op": "append", "id": _id, "data": data}, true, lag)
 
 
 ## The primitive kind of the stroke's op.
@@ -243,7 +246,10 @@ func end_stroke() -> bool:
 		# The ground machinery never freed up during the stroke: the one wait (see the header).
 		waits += 1
 		e.heights.begin_external(true)
+	# The last dabs at once, landing with the frame before's pipelined derive (TerraBridge.held), or
+	# that one alone when no dab waits.
 	_apply_pending()
+	terra.finish_held()
 	var label: String = LABELS.get(_op, "Sculpt")
 	_op = -1
 	var record := e.heights.end_external()
@@ -262,6 +268,7 @@ func cancel_stroke() -> void:
 	_op = -1
 	_pending = PackedFloat32Array()
 	_soften_frames.clear()
+	_terra().finish_held()
 	var record := e.heights.end_external()
 	var inverse := _terra().abandon_gesture()
 	if not inverse.is_empty():
