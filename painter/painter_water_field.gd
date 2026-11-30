@@ -55,6 +55,12 @@ extends RefCounted
 ## surface or falls mesh (AuthoredWater.set_drawn false; true again on detach, so Classic draws its
 ## own), and the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
 ## Classic has it). Switch off, or on a map without a section, nothing of this runs.
+##
+## Water arriving (card terraform-p3-arrival): a settled follow that brings new water or raises a
+## level times its rise on the worker (PainterWaterArrival.arrive, over the update's changed rect,
+## from the water clock when it was taken), and the per-sample texture lands with the tiles; a held
+## follow starts nothing and shows what it changed at once (PainterWaterArrival.hold). The shader
+## blends the surface up from its old level or the bed's film on the clock.
 
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
@@ -94,6 +100,8 @@ var counts: Dictionary = {}
 var source: TerraWaterField = null
 ## Follows of the source that landed (benches, tests).
 var landings := 0
+## The rises of new water under way (source mode; see the header).
+var arrival := PainterWaterArrival.new()
 
 var _map: Node3D = null
 var _terrain: AuthoredTerrain = null
@@ -110,6 +118,7 @@ var _dirty_since: int = 0
 var _dirty_last: int = 0
 var _tex_a: ImageTexture = null
 var _tex_b: ImageTexture = null
+var _tex_arrival: ImageTexture = null
 ## A held stroke's worker update ({"doc" snapshot, "rect", "field" clone, then what _run_job adds};
 ## only the task touches it until it lands) and its WorkerThreadPool task, -1 when none.
 var _job: Dictionary = {}
@@ -192,6 +201,7 @@ func detach() -> void:
 		if _terrain.ground_edited.is_connected(_on_ground_edited):
 			_terrain.ground_edited.disconnect(_on_ground_edited)
 	_free_node()
+	_arrival_off()
 	if _session != null and is_instance_valid(_session) and _session.get("bridge") != null:
 		var bridge: Object = _session.get("bridge")
 		if bridge.call("water_view") == self:
@@ -274,8 +284,10 @@ func finish_update() -> bool:
 	# A dictionary of its own: the abandoned task still writes into its job's.
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
 	if _job.has("source"):
-		redo["snap"] = _job["snap"]
+		for key: String in ["snap", "settled", "now"]:
+			redo[key] = _job[key]
 		redo["source"] = source.clone()
+		redo["arrival"] = arrival.clone()
 		_cancel_job()
 		PainterWaterField._run_source_job(redo)
 	else:
@@ -288,8 +300,9 @@ func finish_update() -> bool:
 
 ## A landing of the map's derive (TerraBridge.land, settled or held; main thread, the derive idle):
 ## what moved since the last (TerraWaterField.take) is redone on a worker (_start_source_job), or,
-## while one runs, merged into the follow that starts when it lands.
-func follow(derive: Object) -> void:
+## while one runs, merged into the follow that starts when it lands. A settled one (`held` false)
+## times the rise of its new water (see the header); a merge of held and settled follows is settled.
+func follow(derive: Object, held := false) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
 	var took := source.take(derive, _terrain.document)
@@ -298,9 +311,13 @@ func follow(derive: Object) -> void:
 	if not rect.has_area():
 		return
 	if _task >= 0:
-		_next = {"snap": took["snap"], "rect": _merge(rect, _next.get("rect", Rect2i()))}
+		_next = {
+			"snap": took["snap"],
+			"rect": _merge(rect, _next.get("rect", Rect2i())),
+			"settled": not held or bool(_next.get("settled", false)),
+		}
 		return
-	_start_source_job(took["snap"], rect)
+	_start_source_job(took["snap"], rect, not held)
 
 
 func _rebuild_all() -> void:
@@ -696,6 +713,7 @@ func _cancel_job() -> void:
 func _rebuild_source() -> void:
 	_next = {}
 	_free_node()
+	_arrival_off()
 	source = TerraWaterField.new()
 	field = source.field
 	if _tiles == null:
@@ -712,9 +730,18 @@ func _rebuild_source() -> void:
 
 
 ## Starts the update of `rect` from `snap` (TerraWaterField.take) on a worker over a clone of the
-## source, polled once a frame until it lands (_install_source_job).
-func _start_source_job(snap: Dictionary, rect: Rect2i) -> void:
-	_job = {"snap": snap, "doc": _shape(_terrain.document), "rect": rect, "source": source.clone()}
+## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
+## a settled landing's (its new water arrives), else a held frame's.
+func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool) -> void:
+	_job = {
+		"snap": snap,
+		"doc": _shape(_terrain.document),
+		"rect": rect,
+		"source": source.clone(),
+		"arrival": arrival.clone(),
+		"settled": settled,
+		"now": _clock(),
+	}
 	_job_takes = Rect2i()
 	_task = WorkerThreadPool.add_task(
 		PainterWaterField._run_source_job.bind(_job), true, "PainterWaterField.follow"
@@ -729,12 +756,26 @@ func _start_source_job(snap: Dictionary, rect: Rect2i) -> void:
 static func _run_source_job(job: Dictionary) -> void:
 	var src: TerraWaterField = job["source"]
 	var t0 := Time.get_ticks_usec()
+	var old_depth := src.field.depth.duplicate()
+	var old_ew := src.field.ew.duplicate()
 	var changed := src.update_from(job["snap"], job["doc"], job["rect"])
 	var t1 := Time.get_ticks_usec()
 	job["ms"] = (t1 - t0) / 1000.0
 	job["changed"] = changed
 	if not changed.has_area():
 		return
+	var arr: PainterWaterArrival = job.get("arrival")
+	var now := float(job.get("now", 0.0))
+	if arr != null:
+		var moved := arr.playing(now)
+		if job.get("settled", false):
+			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
+		else:
+			moved = arr.hold(old_ew, src.field, changed, now)
+		if moved:
+			job["arrival_image"] = arr.image()
+		job["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
+	t1 = Time.get_ticks_usec()
 	var tiles := PainterWaterTiles.tiles_of(src.field, changed)
 	job["tiles"] = tiles
 	job["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
@@ -742,6 +783,7 @@ static func _run_source_job(job: Dictionary) -> void:
 	job["images"] = _images(src.field, WaterFieldNative.pack_textures(src.field, DEPTH_FLOOR))
 	job["worker_ms"] = {
 		"update": job["ms"],
+		"arrival": job.get("arrival_ms", 0.0),
 		"tiles": (t2 - t1) / 1000.0,
 		"pack": (Time.get_ticks_usec() - t2) / 1000.0,
 	}
@@ -752,6 +794,8 @@ static func _run_source_job(job: Dictionary) -> void:
 func _install_source_job(job: Dictionary) -> void:
 	source = job["source"]
 	field = source.field
+	if job.has("arrival"):
+		arrival = job["arrival"]
 	landings += 1
 	timings["field"] = job["ms"]
 	timings["worker"] = job.get("worker_ms", {})
@@ -766,12 +810,40 @@ func _install_source_job(job: Dictionary) -> void:
 		var t1 := Time.get_ticks_usec()
 		if any:
 			_upload_textures(job["images"])
+			if job.has("arrival_image"):
+				_upload_arrival(job["arrival_image"])
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
 	if not _next.is_empty() and _task < 0:
 		var next := _next
 		_next = {}
-		_start_source_job(next["snap"], next["rect"])
+		_start_source_job(next["snap"], next["rect"], bool(next.get("settled", false)))
+
+
+## The arrival's texture on the material (fld_arr) and its switch on (arr_on).
+func _upload_arrival(img: Image) -> void:
+	if not (_material is ShaderMaterial):
+		return
+	var sm := _material as ShaderMaterial
+	_tex_arrival = _fill_texture(_tex_arrival, img)
+	sm.set_shader_parameter(&"fld_arr", _tex_arrival)
+	sm.set_shader_parameter(&"arr_on", true)
+
+
+## No arrival drawn (a rebuild, the detach): the shader skips its fetch.
+func _arrival_off() -> void:
+	arrival = PainterWaterArrival.new()
+	if _material is ShaderMaterial:
+		(_material as ShaderMaterial).set_shader_parameter(&"arr_on", false)
+
+
+## The water clock the shader's arrival reads (PainterWater.CLOCK_UNIFORM on the material; 0
+## before PainterWater has set it).
+func _clock() -> float:
+	if not (_material is ShaderMaterial):
+		return 0.0
+	var v: Variant = (_material as ShaderMaterial).get_shader_parameter(PainterWater.CLOCK_UNIFORM)
+	return float(v) if v != null else 0.0
 
 
 ## What TerraWaterField.update_from reads of `doc`: its grid's shape, nothing shared.

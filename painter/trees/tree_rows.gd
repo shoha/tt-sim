@@ -16,8 +16,21 @@ static func wanted(scatters: Array, doc: MapDocument, glb := {}) -> Dictionary:
 		# A hidden scatter (the eye view's rim in the orbit view) draws nothing, painted or not.
 		if not is_instance_valid(scatter) or not scatter.visible:
 			continue
-		want_rows(out, scatter.rows_by_asset(), scatter, doc)
+		want_rows(out, drawn_by_asset(scatter), scatter, doc)
 	return out
+
+
+## The rows `scatter` draws in `cell` (asset id -> flat rows): an AuthoredScatter's less those it
+## hides where new water stands (ScatterHide.shown_rows; card terraform-p3-arrival), else its rows.
+static func drawn_rows(scatter: Node, cell: Vector2i) -> Dictionary:
+	var hidden: ScatterHide = scatter.get(&"hidden") as ScatterHide
+	return hidden.shown_rows(scatter, cell) if hidden != null else scatter.cell_rows(cell)
+
+
+## drawn_rows() of every cell, in rows_by_asset()'s form.
+static func drawn_by_asset(scatter: Node) -> Dictionary:
+	var hidden: ScatterHide = scatter.get(&"hidden") as ScatterHide
+	return hidden.shown_by_asset(scatter) if hidden != null else scatter.rows_by_asset()
 
 
 ## wanted()'s entries for the rows `by_asset` (asset id -> flat rows) of `scatter`, into `out`.
