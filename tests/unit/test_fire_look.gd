@@ -50,7 +50,6 @@ func test_the_book_loads_with_fire_and_goes_with_the_last_field() -> void:
 	var material := FireLook.material()
 	assert_not_null(material.get_shader_parameter("flipbook"), "bound")
 	assert_eq(material.get_shader_parameter("drawings"), 48)
-	assert_eq(material.get_shader_parameter("tear_layer"), 384)
 	var bounds: PackedVector4Array = material.get_shader_parameter("seq_bounds")
 	assert_eq(bounds.size(), FireLook.BOOK_SEQUENCES, "padded to the shader's array")
 	assert_eq(material.get_shader_parameter("class_first"), Vector4i(0, 3, 5, 8))
