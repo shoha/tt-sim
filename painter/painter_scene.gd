@@ -16,8 +16,18 @@ extends RefCounted
 ## glow, SSAO and colour adjustments (off), the fog's colour (the mood's haze; whether there is
 ## fog stays the preset's and the weather's), and a softer shadow filter (shadow_blur 1.0: at the
 ## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, the
-## spike's eave probe, 2026-11-12). The sun's direction, its shadows on or off, softness and
-## darkness, the time of day and the preset's fog stay the level's.
+## spike's eave probe, 2026-11-12). The sun's shadows on or off, softness and darkness, the time
+## of day and the preset's fog stay the level's, and so does the sun's direction, but for the
+## key's aim under a sheet's key-min and moon-el (owner, 2026-11-30, board item 53): the key
+## light stands at least key-min degrees up while the sun is up (under about 4 degrees the
+## ground's terminator guard turned all level ground to shade) and comes from a moon moon-el
+## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
+## ground). Between them lies a blue hour (round 3: turning the key over the zenith lit the board
+## from overhead at twilight and read as noon): the painted ground's and plants' lit amount fades
+## to 0 down to the horizon (every plane in the shade tone), the shadows fade out, the key changes
+## side in one step while nothing shows it, and the moon's lit planes and shadows fade in
+## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
+## (the sheets' optional dusk and blue keyframes).
 ##
 ## Exact restore. take() remembers every property it is about to write, once per Environment and
 ## per sun, and release_env() / release_sun() put those values back. The manager releases before
@@ -31,6 +41,20 @@ const SHADOW_BLUR := 1.0
 const FOOT_HAZE := 0.45
 ## The sky's glow toward the sun at a full-energy sun.
 const GLOW_AMOUNT := 0.35
+## The blue hour (key_lit()), in degrees of the true sun's elevation. Under DefaultSun the sun
+## moves 2.5 degrees an hour there, so the sun's light fades over half an hour (19.5 to 20 h),
+## the board holds in shade for six minutes and the moon's light comes in by 20.6 h (mirrored at
+## dawn, 3.4 to 4.5 h): about an hour, clear of 18.5 h (3.75 up) and 23 h (7.5 under).
+const SUN_FADE := 1.25
+const BLUE_HOLD := 0.25
+const MOON_FADE := 1.25
+## Where in the hold the key changes side (the true sun's elevation).
+const KEY_SWITCH := -0.125
+## The key's energy share lost at the hold (what lights the tokens, which follow the energy): they
+## dim through the change of light, never by more than a few hundredths a frame of a scrub.
+const KEY_DIP := 0.4
+## The lit amount by which the key's shadows are gone (key_shadow()).
+const KEY_SHADOW := 0.4
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",
@@ -47,11 +71,18 @@ const ENV_PROPS: Array[StringName] = [
 	&"adjustment_enabled",
 	&"fog_light_color",
 ]
-## Sun properties Painted writes (and restores).
-const SUN_PROPS: Array[StringName] = [&"light_color", &"light_energy", &"shadow_blur"]
+## Sun properties Painted writes (and restores). The rotation only moves where the sheet's
+## key-min or moon-el aims the key away from the level's sun (key_rotation()), and the shadow
+## opacity only fades through the blue hour (key_shadow()).
+const SUN_PROPS: Array[StringName] = [
+	&"light_color", &"light_energy", &"shadow_blur", &"rotation", &"shadow_opacity"
+]
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
+## The published sun's weight while the key is aimed away from the level's sun (the true sun's:
+## the fire's lights and the plants' ambient cut follow the real time of day), -1 otherwise.
+var key_weight := -1.0
 
 var _env: Environment = null
 var _env_saved: Dictionary = {}
@@ -86,6 +117,7 @@ func take(
 		if _sun_saved.is_empty():
 			_sun_saved = _snapshot(sun, SUN_PROPS)
 		_apply_sun(sun, tones)
+		_aim_key(sun, sheet, mood, elevation, float(tones["sun-energy"]))
 	applied = {"sheet": sheet_id, "mood": mood, "elevation": elevation, "tones": tones}
 	return true
 
@@ -106,6 +138,7 @@ func release_sun() -> void:
 		_restore(_sun, _sun_saved)
 	_sun_saved = {}
 	_sun = null
+	key_weight = -1.0
 	if _env_saved.is_empty():
 		applied = {}
 
@@ -161,6 +194,74 @@ func _apply_sun(sun: DirectionalLight3D, tones: Dictionary) -> void:
 	sun.light_color = tones["sun"]
 	sun.light_energy = float(tones["sun-energy"])
 	sun.shadow_blur = SHADOW_BLUR
+
+
+# The key's direction from the remembered (Classic) rotation, so a second take never stacks, and
+# through the blue hour its energy and its shadows faded with the ground's lit amount.
+func _aim_key(
+	sun: DirectionalLight3D, sheet: Dictionary, mood: String, elevation: float, energy: float
+) -> void:
+	var base := Vector3(_sun_saved.get(&"rotation", sun.rotation))
+	var key_min := PainterSheet.number(sheet, mood, "key-min", elevation)
+	var moon_el := PainterSheet.number(sheet, mood, "moon-el", elevation)
+	sun.rotation = key_rotation(base, elevation, key_min, moon_el)
+	var opacity := float(_sun_saved.get(&"shadow_opacity", sun.shadow_opacity))
+	key_weight = -1.0
+	if key_min <= 0.0 and moon_el <= 0.0:
+		sun.shadow_opacity = opacity
+		return
+	var lit := key_lit(elevation)
+	sun.light_energy = energy * (1.0 - KEY_DIP * (1.0 - lit))
+	sun.shadow_opacity = opacity * key_shadow(lit)
+	var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
+	key_weight = clampf(energy, 0.0, 1.0) * high
+
+
+## The key light's rotation (radians, DefaultSun's frame: x is minus the elevation, y the azimuth)
+## for a sun at [param rotation] standing [param elevation] degrees up, under a sheet's key-min
+## and moon-el (degrees). Unchanged while both are 0 or the sun stands at key-min or higher. While
+## the sun is up (above KEY_SWITCH) the key stands at least key-min up on the sun's azimuth; under
+## it the key comes from the far side of the sky at moon-el (or stays the sun under the horizon
+## when moon-el is 0). The change of side is one step, taken in the blue hour where key_lit() is 0
+## and nothing on the painted board shows the key. Pure.
+static func key_rotation(
+	rotation: Vector3, elevation: float, key_min: float, moon_el: float
+) -> Vector3:
+	if key_min <= 0.0 and moon_el <= 0.0:
+		return rotation
+	if elevation < KEY_SWITCH:
+		if moon_el > 0.0:
+			return Vector3(-deg_to_rad(moon_el), fposmod(rotation.y + PI, TAU), rotation.z)
+		return rotation
+	if elevation < key_min:
+		return Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
+	return rotation
+
+
+## How much of the key's light the painted ground and plants show (0 to 1) for a sun
+## [param elevation] degrees up: 1 by day and night, falling to 0 over SUN_FADE degrees down to
+## the horizon, held at 0 for BLUE_HOLD degrees under it (the key changes side at its middle) and
+## rising to 1 over MOON_FADE degrees as the moon's light comes in. Pure.
+static func key_lit(elevation: float) -> float:
+	if elevation >= KEY_SWITCH:
+		return smoothstep(0.0, SUN_FADE, elevation)
+	return smoothstep(-BLUE_HOLD, -BLUE_HOLD - MOON_FADE, elevation)
+
+
+## key_lit() for a mood of a sheet that aims the key (moon-el or key-min set), 1 otherwise: a sheet
+## without them keeps the level's sun and so has no blue hour. Pure.
+static func key_lit_in(sheet: Dictionary, mood: String, elevation: float) -> float:
+	var aims := PainterSheet.number(sheet, mood, "moon-el", elevation) > 0.0
+	if not aims and PainterSheet.number(sheet, mood, "key-min", elevation) <= 0.0:
+		return 1.0
+	return key_lit(elevation)
+
+
+## The share of the level's shadow opacity the key keeps at a lit amount [param lit]: gone by
+## KEY_SHADOW, so the shadows other surfaces read from the map (water, trees, props) are faded out
+## before the key changes side. Pure.
+static func key_shadow(lit: float) -> float:
+	return smoothstep(0.0, KEY_SHADOW, lit)
 
 
 ## The far ground's tone: the mood's ground pulled toward its haze (OKLab), what the sky shows

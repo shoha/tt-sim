@@ -508,6 +508,10 @@ vec3 solid_form(vec3 wp, vec3 wn, vec3 origin, float scale, vec2 turn, out vec3 
 }
 #endif
 
+// How much of the key's light the plant shows (PainterScene.key_lit(), card look-dusk-night): 0
+// through the blue hour, where the whole plant takes its shade and nothing says where the key stands.
+uniform float key_lit = 1.0;
+
 // (A grass mark lights its own form: painter_grass_mark defines SELECTOR_OWN_LIGHT and its light().)
 #ifndef SELECTOR_OWN_LIGHT
 void light() {
@@ -580,7 +584,7 @@ void light() {
 			shd = mix(shd, c_frost_shd, frost_cover);
 			mul = mix(mul, 1.0, frost_cover);
 		}
-		DIFFUSE_LIGHT += mix(col, shd, cast * 0.94) * mul;
+		DIFFUSE_LIGHT += mix(shd, mix(col, shd, cast * 0.94), key_lit) * mul;
 	}
 }
 #endif

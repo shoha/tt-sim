@@ -87,6 +87,7 @@ static func tone(
 	material.set_shader_parameter(&"dab_box", entry.get("dab_box", Vector4(0.5, 0.5, 0.5, 0.5)))
 	material.set_shader_parameter(&"bloom_centres", entry.get("centres"))
 	_tone_marks(material, sheet, mood, elevation)
+	material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
 	material.set_shader_parameter(
 		&"tone_lo", PainterSheet.number(sheet, mood, "tone-lo", elevation)
 	)

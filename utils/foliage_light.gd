@@ -183,3 +183,11 @@ static func sun_value(light: DirectionalLight3D) -> Vector4:
 static func publish_sun(light: DirectionalLight3D) -> void:
 	last_sun = sun_value(light)
 	RenderingServer.global_shader_parameter_set(GLOBAL_SUN, last_sun)
+
+
+## Re-publishes the last sun's direction with `weight` in place of its own (PainterScene's aimed
+## key: the moon or a raised dusk key keeps the true sun's weight, so the fire's lights and the
+## plants' ambient cut still follow the time of day).
+static func publish_weight(weight: float) -> void:
+	last_sun.w = weight
+	RenderingServer.global_shader_parameter_set(GLOBAL_SUN, last_sun)
