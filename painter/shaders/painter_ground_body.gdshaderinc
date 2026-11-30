@@ -151,6 +151,44 @@ const vec3 PLANE_VIOLET = vec3(0.90, 0.90, 1.22);
 const vec3 FOOT_BOUNCE = vec3(1.30, 1.06, 0.80);
 const vec3 SHADE_ROSE = vec3(1.28, 1.04, 0.9);
 const float SCREE_LIFT = 1.06;
+// The earth bank (card look-banks; owner's study P5): the cut and the fill beside a path paint as
+// warm earth with grass tongues and drips hanging from the lip, not as rock. BANK_W: the field's raw
+// steep share under which a face is a bank (the cut banks measured 0.3 to 0.5, a tier's riser 0.5
+// to 0.7 with a rim under 0.5, a gorge wall more); BANK_REACH (m): how far up and down the fall
+// line a path makes it a bank, and BANK_PATH the path share there; BANK_CORE (m): how far up and
+// down the fall line no face may reach BANK_W (a riser's rim beside a road stays rock); BANK_WARP:
+// the share of the brush's wobble a bank's edges take; BANK_P: the height period (m) of the
+// fall-line read (fragment()). The colour: the earth role's lit a little quieter (BANK_QUIET), its shade the lit
+// hue at the shade's value half way (BANK_KEEP) and turned red-violet (BANK_TINT), so the shade is
+// warm and coloured, never a grey; BANK_STREAK: how far the tongues' noise moves the lit value in
+// broad streaks down the bank. The tongues: their noise's frequency (1/m), the noise level they
+// start at (only its peaks, so they come singly with clean lip between) and how far they lower the
+// role's slope at the noise's top; the drips' frequency, their longest reach (in the role's slope),
+// the noise level they start at, and the tongue noise past which they hang (beside a tongue, not
+// all along the lip). BANK_BAND: how far past the grass edge the dark band under the lip reaches
+// (wider under a tongue), and BANK_LIP that band; BANK_FOOT_Z: the concavity (1/m) of the foot, and
+// BANK_FOOT its cooler step.
+const float BANK_W = 0.5;
+const float BANK_REACH = 1.4;
+const float BANK_PATH = 0.5;
+const float BANK_P = 4.0;
+const float BANK_QUIET = 0.08;
+const float BANK_KEEP = 0.5;
+const vec3 BANK_TINT = vec3(1.03, 0.9, 1.08);
+const float BANK_STREAK = 0.16;
+const float TONGUE_FREQ = 1.6;
+const float TONGUE_AT = 0.6;
+const float TONGUE_AMP = 0.5;
+const float DRIP_FREQ = 4.5;
+const float DRIP_LEN = 0.12;
+const float DRIP_AT = 0.45;
+const float DRIP_NEAR = 0.5;
+const float BANK_BAND = 0.18;
+const vec3 BANK_LIP = vec3(0.46, 0.37, 0.39);
+const float BANK_FOOT_Z = 0.45;
+const vec3 BANK_FOOT = vec3(0.84, 0.86, 0.96);
+const float BANK_CORE = 1.0;
+const float BANK_WARP = 0.3;
 // The terminator (light()): ground facing the sun under this share of what level ground does is
 // shade by its form.
 const float TURN_REL = 0.1;
@@ -420,6 +458,21 @@ float lum(vec3 c) {
 	return dot(c, vec3(0.3, 0.59, 0.11));
 }
 
+// An earth bank's fall-line noise at map point `xz` (fragment(), card look-banks): the noise of
+// `freq` (1/m) read where the point's fall line meets a level plane (the point moved along the
+// gradient `grad`, whose length is past 0.4, by its height `wy` over the slope), so it is the same
+// all the way down a planar bank; the height in two phases of BANK_P, blended by a triangle weight.
+float bank_noise(vec2 xz, vec2 grad, float wy, float freq, float seed) {
+	float gl = length(grad);
+	vec2 up = grad / max(gl, 1e-4);
+	float lever = BANK_P / max(gl, 0.6);
+	float f0 = fract(wy / BANK_P);
+	float f1 = fract(wy / BANK_P + 0.5);
+	float n0 = p_n2((xz - up * (f0 * lever)) * freq, seed);
+	float n1 = p_n2((xz - up * (f1 * lever) + 17.0) * freq, seed);
+	return mix(n1, n0, 1.0 - abs(2.0 * f0 - 1.0));
+}
+
 // Where pale drift marks (x) and fallen-leaf marks (y) lie: a few broad zones, 0 outside them.
 vec2 small_zones(vec2 q) {
 	return vec2(
@@ -569,7 +622,7 @@ vec3 facet_normal(vec3 n, vec3 h) {
 // pixel; a stone's own hash moves the path's edge, so the edge is made of whole stones. On a
 // cliff face (rock, steep) the tone steps in soft strata bands by the pixel's height `wy`, each
 // band's top a step lighter (a ledge catching the light).
-void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float wy, vec2 ew, out vec3 lit, out vec3 shd) {
+void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float wy, vec2 ew, bool bank, out vec3 lit, out vec3 shd) {
 	vec3 p = vec3(q.x, 0.0, q.y);
 	float j = (h - 0.5) * min(mk, 1.0);
 	// A slow warp carries the meadow's edge against the forest floor; the path keeps its line.
@@ -629,7 +682,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	float rock_n = (p_noise(p * 0.8 + 9.0) - 0.5) * 0.12;
 	bool fielded = shade_present && !world_frame;
 	if ((fielded ? max(slope, zb.b - 0.2 + rock_n) : max(slope, zb.b - 0.2) + rock_n) > 0.3) {
-		role = 3;
+		role = bank ? 7 : 3;
 	}
 	// Variation inside a zone: the role's own two variants by two slow noises. The block-in takes
 	// five close steps of it; a mark takes it unstepped, a little off by its own hash. The noises
@@ -944,6 +997,7 @@ void fragment() {
 	vec4 fld = vec4(0.0);
 	float slope = 1.0 - n.y;
 	float role_slope = slope;
+	float role_flat = slope;
 	// The brush's wobble (also what the block-in's tone steps are read through, ground_at()).
 	vec3 sp = vec3(xz.x, v_wy, xz.y) * EDGE_FREQ;
 	vec2 warp = vec2(p_noise(sp + 57.0), p_noise(sp + 91.0)) - 0.5;
@@ -1003,7 +1057,10 @@ void fragment() {
 		slope = 1.0 - n.y;
 		// What a role and the marks read: the nearest steep face counts too, and the edge wanders
 		// slowly besides (main's wander of the rock line).
-		role_slope = max(slope, fld.w) + (p_noise(p * 0.8 + 9.0) - 0.5) * 0.12;
+		float wander = (p_noise(p * 0.8 + 9.0) - 0.5) * 0.12;
+		role_slope = max(slope, fld.w) + wander;
+		// The same read without the brush's wobble, for an earth bank's edges (below).
+		role_flat = max(1.0 - inversesqrt(1.0 + dot(here.xy, here.xy)), here.w) + wander;
 	}
 	f_n = n;
 	// The scree apron below a rock face: gentle ground with a steep face a little way uphill (the
@@ -1022,6 +1079,47 @@ void fragment() {
 		}
 		scree_k = found * (1.0 - step(0.42, fld.w));
 		role_slope = max(role_slope, scree_k * 0.31);
+	}
+	// The earth bank (card look-banks): ground that would be rock (the role's slope past 0.3), tilted,
+	// not a sheer face (its raw steep share under BANK_W) and with a path BANK_REACH up or down its
+	// fall line (the path's cut and its fill; a tier's riser or a gorge wall stays rock) is earth. Its
+	// marks run down the fall line: a noise read at the point where the pixel's fall line meets a
+	// level plane (the pixel moved uphill by its height over the gradient) is the same all the way
+	// down a planar bank, so it draws vertical streaks. The height is taken in two phases of BANK_P
+	// blended by a triangle weight, so the lever stays short and no level seam shows. The grass edge
+	// comes down the bank in tongues where that noise peaks (the role's slope lowered there), from
+	// the convex top only, so they taper down the bank instead of cutting it into blocks (round 1);
+	// only the peaks, so they come singly and uneven with stretches of clean lip between (a tongue
+	// at every bump was a regular scallop, round 2). Only pixels that would be rock pay for it (the
+	// first round's test on all tilted ground cost 0.2 ms at a hillside's zoom 10), the path's second
+	// tap only where the first misses, and the drips' noise only at the lip (below).
+	bool bank_on = false;
+	float g2 = dot(fld.xy, fld.xy);
+	if (fielded && !skirt && scree_k == 0.0 && max(role_slope, role_flat) > 0.3 && g2 > 0.16 && fld.w < BANK_W) {
+		vec2 up_b = fld.xy * inversesqrt(g2);
+		float need = BANK_PATH - warp.x * 0.3;
+		// The path below first (a cut), then above (a fill).
+		bool near = zone(xz - up_b * BANK_REACH).g > need;
+		if (!near) {
+			near = zone(xz + up_b * BANK_REACH).g > need;
+		}
+		// A riser's rim is under BANK_W too, and a road can run at its foot (a_z9_crossing's tier):
+		// no face at or past BANK_W toward the face's middle either (down from a convex lip, up from
+		// a concave foot), at half BANK_CORE and at BANK_CORE.
+		if (near) {
+			vec2 in_b = up_b * (fld.z >= 0.0 ? -BANK_CORE : BANK_CORE);
+			near = max(shade_field(xz + in_b * 0.5).w, shade_field(xz + in_b).w) < BANK_W;
+		}
+		if (near) {
+			bank_on = true;
+			// The bank's edges take only BANK_WARP of the brush's wobble: the whole of it scalloped
+			// the lip and the foot at the wobble's even rhythm (round 2); the tongues break the lip.
+			role_slope = mix(role_flat, role_slope, BANK_WARP);
+			// The noise is read along the unmoved field's gradient, as the colour reads it again.
+			float bank_t = bank_noise(xz, shade_field(xz).xy, v_wy, TONGUE_FREQ, 41.0);
+			float hang = smoothstep(-0.3, 0.4, fld.z);
+			role_slope -= max(bank_t - TONGUE_AT, 0.0) * (TONGUE_AMP / (1.0 - TONGUE_AT)) * hang;
+		}
 	}
 	float out_k = 0.0;
 	float calm = 1.0;
@@ -1132,9 +1230,9 @@ void fragment() {
 	vec3 lit;
 	vec3 shd;
 	if (best > 0.0) {
-		ground_at(a_k, role_slope, h_k, l_k, (fract(h_k * 9.1) - 0.5) * 0.5, px_m, v_wy, vec2(0.0), lit, shd);
+		ground_at(a_k, role_slope, h_k, l_k, (fract(h_k * 9.1) - 0.5) * 0.5, px_m, v_wy, vec2(0.0), bank_on, lit, shd);
 	} else {
-		ground_at(xz, role_slope, 0.5, 0.0, 0.0, px_m, v_wy, warp * EDGE_REACH, lit, shd);
+		ground_at(xz, role_slope, 0.5, 0.0, 0.0, px_m, v_wy, warp * EDGE_REACH, bank_on, lit, shd);
 	}
 	// A cliff's top edge (the ground convex, toward a steep drop) takes a lit lip, its foot
 	// (concave) a darker one: the mean curvature from the screen derivatives of the normal and
@@ -1240,7 +1338,7 @@ void fragment() {
 		vec3 nb = n;
 		float zc = fld.z;
 		bool in_wall = false;
-		if (!skirt) {
+		if (!skirt && !bank_on) {
 			vec4 t0 = shade_field(xz + vec2(WALL_R, 0.0));
 			vec4 t1 = shade_field(xz - vec2(WALL_R, 0.0));
 			vec4 t2 = shade_field(xz + vec2(0.0, WALL_R));
@@ -1256,7 +1354,11 @@ void fragment() {
 			}
 		}
 		vec3 wp = vec3(xz.x, v_wy, xz.y);
-		if (in_wall || slope >= 0.38) {
+		if (bank_on) {
+			// The earth bank's colour is set after this block (below): drawn here, what it reads held
+			// registers through the planes' peak and slowed all the ground by 0.13 ms (round 2's
+			// in-run A/B, the bank never drawn).
+		} else if (in_wall || slope >= 0.38) {
 			// The cells' borders: a slow warp bends them, a quicker one breaks them.
 			// Three noises in all, to keep the rock's cost in budget: the slow warp's third axis is
 			// its two others' difference, the quick one a single noise along a fixed slant.
@@ -1327,6 +1429,41 @@ void fragment() {
 			lit *= mix(PLANE_OCHRE, PLANE_CREAM, 0.25 + 0.4 * lv) * (0.95 + 0.06 * lv);
 			shd *= PLANE_VIOLET * (0.92 + 0.12 * lv);
 		}
+	}
+	if (bank_on && role_slope > 0.3) {
+		// The earth bank (ground_at() gave it the earth role): its shade keeps the earth's colour, the
+		// lit hue at the shade's value mixed into the mood's pulled shade and turned a little
+		// red-violet. The bare stretches between the tongues a step lighter, in broad soft streaks down
+		// the fall line (the tongues' own noise: the rills' third noise pair cost too much). A dark band
+		// under the grass lip (its overhang's shadow, following the tongues and wider under one), the
+		// foot a cooler step, and the grass hanging over the lip in drips of the meadow's deeper green
+		// beside the tongues (their noise asked at the lip only). Everything is read again from the
+		// unmoved field here, so nothing of the bank is held through the rock's block. Owner's study
+		// P5; the carved strips and the painted foot stones were the other arms (look notes).
+		vec4 hb = shade_field(xz);
+		float bank_t = bank_noise(xz, hb.xy, v_wy, TONGUE_FREQ, 41.0);
+		vec3 el = mix(lit, vec3(lum(lit)), BANK_QUIET);
+		vec3 es = mix(shd, el * (lum(shd) / max(lum(el), 1e-4)), BANK_KEEP) * BANK_TINT;
+		float d = role_slope - 0.3;
+		float top = step(0.0, hb.z);
+		float bare = 0.5 - smoothstep(0.4, 0.56, bank_t);
+		el *= 1.0 + bare * BANK_STREAK;
+		es *= 1.0 + bare * BANK_STREAK * 0.6;
+		float band = BANK_BAND * (0.5 + bank_t);
+		float under = (1.0 - smoothstep(band * 0.55, band, d)) * top;
+		el = mix(el, el * BANK_LIP, under);
+		es = mix(es, es * BANK_LIP, under);
+		float foot = step(BANK_FOOT_Z, -hb.z);
+		el = mix(el, el * BANK_FOOT, foot);
+		es = mix(es, es * BANK_FOOT, foot);
+		float reach = DRIP_LEN * top * smoothstep(DRIP_NEAR, TONGUE_AT, bank_t);
+		float drip = 0.0;
+		if (d < reach) {
+			float bank_f = bank_noise(xz, hb.xy, v_wy, DRIP_FREQ, 47.0);
+			drip = 1.0 - step(reach * smoothstep(DRIP_AT, 0.9, bank_f), d);
+		}
+		lit = mix(el, role_col(true, 0, 0.35) * 0.8, drip);
+		shd = mix(es, role_col(false, 0, 0.35) * 0.8, drip);
 	}
 	if (skirt) {
 		lit = mix(lit, foot_col, out_k);
