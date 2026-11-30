@@ -618,8 +618,15 @@ func raycast_ground(
 		# Chunks the terrain has not caught up with yet are not in its range.
 		var written := heights.written_span()
 		span = Vector2(minf(span.x, written.x), maxf(span.y, written.y))
+	# A held core stroke's ground is the derive's (HeightEditor.live_heights): the document's heights
+	# are written once, at its release (card terraform-p3-held).
 	var hit := TerrainMeshBuilder.raycast(
-		document, inverse * origin, inverse.basis * direction, max_distance / map_scale(), span
+		document,
+		inverse * origin,
+		inverse.basis * direction,
+		max_distance / map_scale(),
+		span,
+		heights.live_heights()
 	)
 	if hit.is_empty():
 		return {}
@@ -634,7 +641,9 @@ func raycast_ground(
 func ground_height_at(point: Vector3) -> float:
 	var local := to_map(point)
 	var at := document.world_to_sample(Vector2(local.x, local.z))
-	var ground := TerrainMeshBuilder.collision_heights(document)
+	var ground := heights.live_heights()
+	if ground.size() != document.sample_count():
+		ground = TerrainMeshBuilder.collision_heights(document)
 	var y := ScatterGenerator.triangle_height(
 		ground, document.samples_x(), document.samples_z(), at
 	)

@@ -740,14 +740,20 @@ static func _add_up_triangle(
 ## that part of the ray are tested, walked in order (Amanatides-Woo over the sample grid):
 ## a few dozen quads for a camera ray, well under a tenth of a millisecond. This is how the
 ## sculpt brush finds the ground it is shaping while the collision still has the heights of
-## the stroke's start.
+## the stroke's start. `ground` (the document's grid, when given) stands in for the document's
+## heights: a held core stroke's live heights (HeightEditor.live_heights).
 static func raycast(
-	doc: MapDocument, origin: Vector3, direction: Vector3, max_distance: float, height_span: Vector2
+	doc: MapDocument,
+	origin: Vector3,
+	direction: Vector3,
+	max_distance: float,
+	height_span: Vector2,
+	ground := PackedFloat32Array()
 ) -> Dictionary:
 	var dir := direction.normalized()
 	if dir == Vector3.ZERO:
 		return {}
-	var heights := collision_heights(doc)
+	var heights := ground if ground.size() == doc.sample_count() else collision_heights(doc)
 	var columns := doc.samples_x()
 	var rows := doc.samples_z()
 	var step := doc.sample_step()
