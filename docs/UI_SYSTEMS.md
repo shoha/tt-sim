@@ -1136,8 +1136,9 @@ empty paper under its rows by design: the dialog does not jump when the section 
 2. Add `{"row": "<node name>", "desc": "<one plain sentence>"}` to a group of that tab in
    `SettingsSpec.TABS`. A row the table misses is not lost: `SettingsLayout` puts it in a `More`
    group at the end of its tab (and `test_no_row_is_left_outside_a_group` names it).
-3. Write and read it in `SettingsMenu._write_values` / `_show_saved_values`, give it its default in
-   `_show_defaults`, and add it to `SettingsSpec.APPLY_ONLY` if it should not preview.
+3. Write and read it in `SettingsValues.write` / `show_saved` (`scenes/ui/settings_values.gd`, the
+   value tables behind `SettingsMenu._write_values` / `_show_saved_values`), give it its default in
+   `SettingsValues.show_defaults`, and add it to `SettingsSpec.APPLY_ONLY` if it should not preview.
 
 **Chrome beside the rows** (`SettingsChrome`, `settings_chrome.gd`, loaded by `SettingsSession`):
 a "More below" line above the footer rule while the visible tab has rows past its bottom edge (it

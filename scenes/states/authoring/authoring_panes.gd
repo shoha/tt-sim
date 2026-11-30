@@ -312,7 +312,7 @@ static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		field.tiles.photo_icons = true
 		field.tiles.tile_min_size = AuthoringPanel.PAINT_TILE_SIZE
 		field.tiles.columns = AuthoringPanel.PAINT_COLUMNS
-		field.tiles.selection_changed.connect(panel._on_paint_tile.bind(field.tiles))
+		field.tiles.selection_changed.connect(panel._paint.on_tile.bind(field.tiles))
 		pane.add_child(field)
 		panel.paint_fields[group.role] = field
 	pane.add_child(panel.build_advanced("Paint"))

@@ -26,6 +26,8 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
 | `scenes/states/authoring/tool_registry.gd` | `ToolRegistry` | Every map tool in rail order; the panel, the controller and F1 help read it |
 | `scenes/states/authoring/tools/tool_descriptor.gd` | `ToolDescriptor` | One tool's declaration and its hooks; `BiomeTool` ... `BridgeTool` beside it |
 | `scenes/states/authoring/authoring_panel.gd` | `AuthoringPanel` | The tool drawer: rail, panes, the session footer, Escape |
+| `scenes/states/authoring/authoring_hubs.gd` | `AuthoringHubs` | The rail's navigation for the panel: which pane a rail press, a tool key or a pane's button shows, the hubs' top tabs and the title row |
+| `scenes/states/authoring/authoring_paint_tiles.gd` | `AuthoringPaintTiles` | The Paint pane's tiles for the panel: swatches, the map's path order, the one selection across groups, the paint slot limits |
 | `scenes/states/authoring/brush_tool.gd` | `BrushTool` | The host every tool's gestures share: pointer, ground ray, size, dab stroke, `decide()`; dispatches to the tool's mode |
 | `scenes/states/authoring/brush_mode.gd` | `BrushMode` | One tool's gestures and cursor; `BiomeBrush`, `ThinBrush`, `PlaceBrush`, `SculptBrush` (`sculpt_op()`), `PaintBrush`, `WaterBrush`, `BridgeBrush` beside it |
 | `scenes/states/authoring/brush_cursor.gd` | `BrushCursor` | The cursor overlay and the ring every mode can draw |
