@@ -479,10 +479,11 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	var gaps := 0
 	var bare := 0
 	var dropped := -1
-	var hid := -1
 	var drew := -1
+	var standing_before := 0
+	var standing_after := 0
 	var frame := 0
-	while frame < TerraRig.MAX_FRAMES and (dropped < 0 or hid < 0 or rig.busy()):
+	while frame < TerraRig.MAX_FRAMES and (dropped < 0 or frame < dropped + 3 or rig.busy()):
 		clock += FRAME_S
 		mat.set_shader_parameter(PainterWater.CLOCK_UNIFORM, clock)
 		editor.step_height_work()
@@ -493,20 +494,45 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 		bare += 1 if bridge.hiding and not water else 0
 		drew = frame if drew < 0 and water else drew
 		dropped = frame if dropped < 0 and not preview else dropped
-		hid = frame if hid < 0 and bridge.hiding else hid
+		# Plants drawn standing in the derive's water: while the preview holds they may (the hide
+		# waits for the water), from the frame it goes none (hidden, or regrown out already).
+		if dropped < 0 or frame <= dropped + 2:
+			var standing := _drawn_in_water(rig)
+			standing_before = maxi(standing_before, standing) if preview else standing_before
+			standing_after += 0 if preview else standing
 		await get_tree().process_frame
 		frame += 1
 	gut.p(
-		"release: water first drawn on frame %d, preview dropped on %d, plants hidden on %d (%d rows)"
-		% [drew, dropped, hid, bridge.last_hidden]
+		(
+			"release: water first drawn on frame %d, preview dropped on %d; plants standing in it "
+			+ "%d before, %d after; hidden %d rows"
+		)
+		% [drew, dropped, standing_before, standing_after, bridge.last_hidden]
 	)
 	assert_gt(drew, 0, "the water draws after the release")
 	assert_eq(gaps, 0, "no frame with neither the preview nor the water")
 	# The preview goes once the water reads as a patch: SHOWN_S after its first sample draws.
 	var lag := ceili(PainterWaterField.SHOWN_S / FRAME_S) + 1
 	assert_between(dropped, drew, drew + lag, "the preview goes just after the water first draws")
-	assert_gt(bridge.last_hidden, 20, "the meadow in the river is hidden")
-	assert_eq(hid, dropped, "on the preview's last frame")
-	assert_eq(bare, 0, "never before the water draws")
+	assert_eq(standing_after, 0, "no plant stands drawn in the new water once the preview goes")
+	assert_eq(bare, 0, "and none is hidden before the water draws")
 	wf.detach()
 	rig.root.free()
+
+
+## The scatter rows of `rig` drawn (not hidden) standing in the derive's water now.
+func _drawn_in_water(rig: TerraRig) -> int:
+	var scatter := rig.editor.scatter
+	var wet := TerraWaterBodies.of(rig.root).levels()
+	if wet.is_empty():
+		return 0
+	wet["rect"] = Rect2i(Vector2i.ZERO, wet["grid"])
+	var n := 0
+	for cell: Vector2i in scatter.cell_keys():
+		var by_asset: Dictionary = (
+			scatter.hidden.shown_rows(scatter, cell) if scatter.hidden != null
+			else scatter.cell_rows(cell)
+		)
+		for asset_id: String in by_asset:
+			n += ScatterHide.wet_rows(by_asset[asset_id], wet).size()
+	return n
