@@ -8893,3 +8893,47 @@ a later frame, which now carries 0.01 ms of digests instead of 5.5); the dry rai
 ms over before in this run but the same release in the Raise and Smooth rows is not, so it reads as noise;
 the river's ground lands about 1 ms later (the hash on the derive's thread).
 
+### The pond release frame (card perf-pond-release, 2026-11-30)
+
+Found by the arrival-preview card's bench: releasing a pond stroke made one frame of about 47 ms with the
+switch on (46.6 on main). Same bench (320 ft meadow hilltop, seed 1234, Painted, zoom 40, vsync off,
+windowed 1920x1080, lane held): a waist river from (-4, -2) to (-28, 6) released and settled, then a waist
+pond with a 3 m brush at 4 m/s through (-12, 13), (-9, 15), (-7, 13), held 0.2 s and released. Every frame
+from the release on recorded post_draw to pre_draw, split by marker nodes first and last in process and
+physics order, with the editors' own timers per frame and temporary timers inside the release (removed).
+Arms off, on, on, off in one process, two runs (main's code, then the branch), and a third round off, on
+before (`use_worker` false, main's path), on after, off. Jobs, recorder and rows (lines 1-4 before, 5-8
+after, 9-12 the third round): `docs/plans/handoffs/perf-pond-release_jobs/` (gitignored; run from
+`tools/render_jobs/local/perf-pond-release/`).
+
+Attribution, before: of a 45.3-45.8 ms release frame (proc 43.6-44.5), the release call is 35.7-37.9 ms:
+`PondOutline.trace` of the stroke's 317-320 dabs 33.0-34.0 (`pond_changes`: a capsule-distance field over
+each dab's reach in GDScript, about 900 corners per dab), `end_gesture` 2.3-2.5 (the `edited` fan-out 2.2-2.3),
+`begin_gesture` and the `add` 0.1 each. Nothing else of the release is in that frame: the derive, the
+bridge's conversion and provisional bed (`_draw_bed`, 30 ms on the conversion's worker), the hiding of the
+plants in new water (1.7 ms, one frame later) and the water editor's landing all fall on later frames of
+at most 12 ms. Off pays 0.15-0.27 ms at its release (its pond is computed per dab).
+
+Fix: with `TerraWaterTools.use_worker` (on in the game: `AuthoringEditor.create` with `spread_presses`)
+the release traces on a worker and opens its gesture on the first frame after it is done (`step()`); an
+erase reads its rivers at the release and traces the same way. Meanwhile `TerraEditor.has_work()` holds
+(the stroke's preview stays, presses wait), and a press (`prepare_gesture`, `begin_gesture`), an undo or
+a redo (`TerraEditor.finish_water`) or `finish_work` opens it first. Same bits:
+`test_terra_water_tools::test_a_traced_release_lands_as_one_traced_in_its_frame` (a pond, a press inside it
+at once, an erase; the document and every derived digest, the dressing, the pond mask, the fingerprints
+and the history equal the same strokes traced in their frames, and after an undo).
+
+| Pond release (ms) | Off | On |
+|---|---|---|
+| Before: release frame | 8.97, 9.97, 9.43 | **45.32, 45.57, 45.79** |
+| Before: worst frame of the 2 s after (over 33) | 26.11, 26.83, 27.44 (0) | **45.32, 45.57, 45.79 (1 each)** |
+| After: release frame | 9.88, 8.88, 8.04 | 8.59, 8.81, 7.82 |
+| After: the gesture's frame (5-6 frames on) | | 4.32, 4.01, 3.77 (its landing 2.5-3.0) |
+| After: worst frame of the 2 s after (over 33) | 27.64, 26.20, 25.39 (0) | 15.19, 14.83, 16.15 (0) |
+
+Off's code path is unchanged (TerraWaterTools runs only with the switch on), so its rows are one sample of
+six runs. The pond's water now starts deriving 5-6 frames later (about 35 ms: the trace on its worker).
+Seen, not chased: off's worst frame, 25.4-27.6 ms at 225-243 frames (about 1.7 s) after the release, all of
+it `_process`, with no editor timer moving on it (not the water editor's landing, the height queue nor the
+scatter's `set_cells`); and in every arm a 14.5-17 ms frame about 1.3 s after it, likewise unattributed.
+
