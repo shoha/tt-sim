@@ -29,8 +29,12 @@ extends RefCounted
 const MOODS: Array[String] = ["summer", "dusk", "grimdark", "winter", "autumn"]
 ## Moods allowed a single `high` keyframe until their own look card (the lint's allow-list).
 const HIGH_ONLY: Array[String] = []
-## Keyframe names, lowest sun first.
-const KEYS: Array[String] = ["night", "low", "high"]
+## Keyframe names, lowest sun first. `blue` (the blue hour just after sunset) and `dusk` (the last
+## of the sun, a few degrees up) are optional (card look-dusk-night): a mood without them blends
+## low into night.
+const KEYS: Array[String] = ["night", "blue", "dusk", "low", "high"]
+## The keyframes every mood must set.
+const REQUIRED_KEYS: Array[String] = ["night", "low", "high"]
 ## Colour roles every keyframe sets. The environment uses sun, sky, horizon, ambient and haze;
 ## the rest are the tones later cards paint the ground, plants, trees and roofs with.
 const COLOR_ROLES: Array[String] = [
@@ -366,7 +370,7 @@ static func lint(parsed: Dictionary) -> PackedStringArray:
 			continue
 		var mood: Dictionary = moods[mood_name]
 		var keys: Dictionary = mood["keys"]
-		var needed: Array = ["high"] if HIGH_ONLY.has(mood_name) else KEYS
+		var needed: Array = ["high"] if HIGH_ONLY.has(mood_name) else REQUIRED_KEYS
 		for key_name: String in needed:
 			if not keys.has(key_name):
 				errors.append("%s: missing keyframe %s" % [mood_name, key_name])

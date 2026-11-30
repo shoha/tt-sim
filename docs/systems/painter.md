@@ -101,15 +101,22 @@ and a sun under the horizon lights no up-facing ground, so the night was one fla
 
 Under Painted, `PainterScene.take` writes, from the mood's tones at the level sun's elevation:
 
-- the key's aim (`PainterScene.key_rotation`, the core sheet's `key-min` 9 and `moon-el` 35): the
-  sun's own direction while it stands at `key-min` or higher; raised to `key-min` on the sun's
-  azimuth below that; by night a moon at `moon-el` on the far side of the sky (the azimuth plus
-  180). Across the horizon (`KEY_TURN`, 3 degrees of the true sun either side, about 2.4 hours
-  under DefaultSun: 18.8 to 21.2 and 2.8 to 5.2) the key turns from the raised sun to the moon
-  along the arc over the sky, its energy dipping by `KEY_DIP` (half) at the middle, so scrubbing
-  the time of day moves the shadows round instead of jumping them
-  (`test_scrubbing_the_time_across_the_horizon_never_jumps_the_key`: under 6 degrees and 0.08
-  energy per 0.05 hour step, every mood; before the turn the key jumped 136 degrees at once). The
+- the key's aim (`PainterScene.key_rotation`, the core sheet's `key-min` 9, dusk 13, grimdark 22,
+  and `moon-el` 35): the sun's own direction while it stands at `key-min` or higher; raised to
+  `key-min` on the sun's azimuth below that; by night a moon at `moon-el` on the far side of the
+  sky (the azimuth plus 180). Between them lies a blue hour (`PainterScene.key_lit`, card
+  look-dusk-night round 3; turning the key over the zenith read as noon at twilight): the painted
+  ground's, the plants' and the grass marks' lit amount (their `key_lit` uniform) fades to 0 over
+  `SUN_FADE` (1.25 degrees, 19.5 to 20 h under DefaultSun), so every plane takes the shade tone;
+  the sun's shadow opacity fades with it (`key_shadow`); the key changes side in one step at
+  `KEY_SWITCH` inside the `BLUE_HOLD`; then the moon's lit planes and shadows fade in over
+  `MOON_FADE` (by 20.6 h; dawn mirrors it). The tokens' light dips by `KEY_DIP` at the hold. A
+  sheet without `key-min` and `moon-el` keeps the level's sun and has no blue hour
+  (`key_lit_in`). The sheets' optional `dusk` and `blue` keyframes carry the late-dusk and the
+  blue-hour tones (summer 3 and -2, dusk -2). Scrubbing never shows a step
+  (`test_scrubbing_the_time_across_the_horizon_never_jumps_the_key`: per 0.05 hour step under 6
+  degrees of seen key turn, 0.08 energy, 0.16 lit amount and 0.45 shadow opacity, the turn only
+  where the lit amount and the shadows are 0; `test_the_blue_hour_fades_the_lit_amount_through_zero`). The
   published foliage sun takes the key's direction but the true sun's weight
   (`FoliageLight.publish_weight`), so the fire's lights and the plants' ambient cut still follow
   the real time of day;

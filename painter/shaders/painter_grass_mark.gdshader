@@ -353,7 +353,8 @@ void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
 		float cast = 1.0 - smoothstep(0.45, 0.55, ATTENUATION + (f_wob - 0.5) * 0.2);
-		float sun = smoothstep(0.02, 0.1, lw.y + (f_wob - 0.5) * 0.1);
+		float sun = smoothstep(0.02, 0.1, lw.y + (f_wob - 0.5) * 0.1) * key_lit;
+		cast = mix(1.0, cast, key_lit);
 		float shd_t = mix(mark_tone.z, mark_tone.w, f_tone);
 		float t = mix(shd_t, mix(mark_tone.x, mark_tone.y, f_tone), sun);
 		vec3 col = selector_pal(t, f_variant + (t - 0.45) * 0.3);

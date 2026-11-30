@@ -57,18 +57,39 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	for mood: String in PainterSheet.MOODS:
 		assert_true(sheet.has(mood), "core.sheet has %s" % mood)
-		assert_eq((sheet[mood] as Array).size(), 3, "%s has all three keyframes" % mood)
+		var names: Array = (sheet[mood] as Array).map(func(f: Dictionary) -> String: return f["name"])
+		for key_name: String in PainterSheet.REQUIRED_KEYS:
+			assert_has(names, key_name, "%s has the %s keyframe" % [mood, key_name])
 	assert_eq(PainterSheet.HIGH_ONLY, [] as Array[String], "no mood is on the allow-list")
 
 
 ## Card look-dusk-night (owner, board item 53: arm A): every mood's key stands at least 9 degrees
-## up by day and comes from a moon 35 degrees up by night, at every sun.
+## up by day (dusk 13, against a barcode of long trunk shadows; the overcast grimdark 22, so its
+## low sun's shadows stay as short and quiet as the day's) and comes from a moon 35 degrees up by
+## night, at every sun.
 func test_the_core_sheet_raises_the_key_and_lights_the_night_from_a_moon() -> void:
 	var core := PainterSheet.load_sheet("core")
+	var key_min := {"dusk": 13.0, "grimdark": 22.0}
 	for mood: String in PainterSheet.MOODS:
-		for elevation: float in [-8.0, 3.8, 30.0]:
-			assert_eq(PainterSheet.number(core, mood, "key-min", elevation), 9.0, mood)
+		for elevation: float in [-8.0, -0.5, 2.0, 3.8, 30.0]:
+			var want: float = key_min.get(mood, 9.0)
+			assert_eq(PainterSheet.number(core, mood, "key-min", elevation), want, mood)
 			assert_eq(PainterSheet.number(core, mood, "moon-el", elevation), 35.0, mood)
+
+
+## Round 3: where the lit amount is 0 (PainterScene.key_lit(), the horizon) the board shows the
+## shade tones, mostly the blue keyframe's: the ground's shade there is darker than the low sun's
+## and blue (a darker violet-blue than dusk's), one way from dusk to night.
+func test_the_blue_keyframes_sit_in_the_blue_hour_and_darken_the_shade() -> void:
+	var core := PainterSheet.load_sheet("core")
+	for mood: String in ["summer", "dusk"]:
+		var names: Array = (core[mood] as Array).map(func(f: Dictionary) -> String: return f["name"])
+		assert_has(names, "blue", mood)
+		var low: Color = PainterTones.ramp(core, mood, "ground", 4.0, "ground-")[0]
+		var blue: Color = PainterTones.ramp(core, mood, "ground", 0.0, "ground-")[0]
+		assert_lt(blue.get_luminance(), low.get_luminance(), "%s: a darker shade than dusk's" % mood)
+		assert_gt(blue.b, blue.g, "%s: the blue hour's shade is blue" % mood)
+		assert_lt(PainterScene.key_lit(-0.25), 0.01, "the hold is at the blue key")
 
 
 ## Under the moon each mood's moonlit ground stays a night value: its lit step no more than a
@@ -153,7 +174,7 @@ func test_a_keyframe_resolves_to_its_own_tones_and_the_ends_hold() -> void:
 		var want: Vector3 = frame["lch"]["sun"]
 		assert_almost_eq(PainterSheet.tone_lch(sheet, "summer", "sun", at), want, Vector3.ONE * 1e-5)
 	var night: Vector3 = frames[0]["lch"]["ambient"]
-	var high: Vector3 = frames[2]["lch"]["ambient"]
+	var high: Vector3 = frames[frames.size() - 1]["lch"]["ambient"]
 	var tiny := Vector3.ONE * 1e-5
 	assert_almost_eq(PainterSheet.tone_lch(sheet, "summer", "ambient", -60.0), night, tiny)
 	assert_almost_eq(PainterSheet.tone_lch(sheet, "summer", "ambient", 89.0), high, tiny)
