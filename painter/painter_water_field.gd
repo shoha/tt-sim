@@ -51,8 +51,10 @@ extends RefCounted
 ## so the water follows a held stroke; the document's water and ground signals are not read.
 ## follow() takes what moved (TerraWaterField.take, main thread) and redoes it on a worker over the
 ## snapshot, with the touched tiles' meshes and the textures; the result lands on a later frame,
-## and a follow meanwhile waits for it (merged into one). Switch off, or on a map without a
-## section, nothing of this runs.
+## and a follow meanwhile waits for it (merged into one). While it draws, AuthoredWater makes no
+## surface or falls mesh (AuthoredWater.set_drawn false; true again on detach, so Classic draws its
+## own), and the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
+## Classic has it). Switch off, or on a map without a section, nothing of this runs.
 
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
@@ -138,6 +140,8 @@ func attach(map: Node3D, material: Material) -> bool:
 		# The map's first water is made later (an authoring edit on a dry map): wait for its node.
 		map.child_entered_tree.connect(_on_map_child)
 	_bind_session(map)
+	if _session != null and _water != null:
+		_water.set_drawn(false)
 	_rebuild_all()
 	_apply_visibility()
 	return true
@@ -164,6 +168,8 @@ func _on_map_child(child: Node) -> void:
 	if child is AuthoredWater and _water == null:
 		_bind_water(child as AuthoredWater)
 		_map.child_entered_tree.disconnect(_on_map_child)
+		if _session != null:
+			_water.set_drawn(false)
 
 
 ## Stops drawing: frees the mesh, shows AuthoredWater's own surface and lets go of the map. A worker
@@ -176,6 +182,9 @@ func detach() -> void:
 	if _water != null and is_instance_valid(_water):
 		if _water.refreshed.is_connected(_on_water_refreshed):
 			_water.refreshed.disconnect(_on_water_refreshed)
+		if _session != null:
+			# Classic draws the map's water again with AuthoredWater's own meshes.
+			_water.set_drawn(true)
 		var old := _water.get_mesh_instance()
 		if old != null:
 			old.visible = true

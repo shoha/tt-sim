@@ -32,7 +32,12 @@ extends RefCounted
 ## WaterEditor.land_external (the wet dressing, the surface, wet rocks, the followers and the
 ## regrowth, as a carve lands; its record is last_water_record) or, without an editor, refreshes
 ## the map's dressing and AuthoredWater itself. A body list past a cap is refused (warned, the
-## document's water left as it was), never truncated.
+## document's water left as it was), never truncated. The bodies are the document's record (the
+## crossings, structures and the save read them); what draws and plays is the derive's WL itself
+## (card terraform-p3-water): every land() hands the derive to the painted field
+## (PainterWaterField.follow, held frames too) and every settled one, and the load's swap_water,
+## to the water to play on (TerraWaterBodies: collision and zones per tile, in both looks), so
+## AuthoredWater builds no per-body collision on such a map.
 ##
 ## Never blocking (card terraform-p2-river-release; at once a river release cost 81-108 ms of one
 ## frame). With an authoring editor the landing is spread: the written rect goes to the height
@@ -141,6 +146,7 @@ static func swap_surfaces(doc: MapDocument, derive: RefCounted) -> void:
 func swap_water() -> bool:
 	finish_water()
 	_write_water()
+	_follow_bodies()
 	return session != null and session.is_ready() and last_water_error == ""
 
 
@@ -165,6 +171,8 @@ func land(is_held: bool) -> Rect2i:
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
 	_follow_water()
+	if not is_held:
+		_follow_bodies()
 	if not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
@@ -405,6 +413,19 @@ func _follow_water() -> void:
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
 		view.call("follow", derive)
+
+
+## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,
+## made there on the first landing; card terraform-p3-water): what moved in H2 or WL is cut on a
+## worker and lands over the next frames. Nothing for a session outside a 3D map root (tests of the
+## session alone).
+func _follow_bodies() -> void:
+	var derive := session.settled_derive() if session != null else null
+	if derive == null or not is_instance_valid(session):
+		return
+	var root := session.get_parent() as Node3D
+	if root != null:
+		TerraWaterBodies.of(root).follow(derive, session.doc)
 
 
 ## The derive's zone stage reads the wet dressing (TerraDerive.set_wet), which only a water landing
