@@ -1958,9 +1958,11 @@ The look (`painter_water.gdshader`, no screen texture):
   that was on over about half the lid, so every cell edge drew a thin dark line, a hexagon and
   triangle wireframe at every zoom. It was neither the mesh nor its normals (the lid is lit only
   through the shadow selector). The snow law on the ground, roofs and plants is untouched.
-- **The wet band.** The painted ground darkens and cools in a brushed band along the water's
-  edge (`painter_ground.gdshader`, `ground_at`, `WET_EDGE`), from the water weights texture the
-  ground already binds.
+- **The wet band.** The painted ground darkens in a brushed umber band along the water's edge
+  (`painter_ground_body.gdshaderinc`, `ground_at`, `WET_EDGE` 0.3, `WET_TINT_LAND`), from the water
+  weights texture the ground already binds; under the water itself (`WET_TINT_BED`) it is half as
+  dark, so the bed under the water's glaze stays warm sand (card water-painted-body, 2026-11-29: the
+  old cool tint read as a grey ring on tan earth).
 
 The fall's mist puffs rise, grow, sway and fade continuously over their 4 s cycle (card
 painter-water-rings, look-pending; `ABL_MISTSTEP` in `painter_waterfall.gdshader` keeps the old
