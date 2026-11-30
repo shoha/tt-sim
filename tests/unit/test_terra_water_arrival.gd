@@ -227,11 +227,13 @@ func _bowl() -> WaterField:
 	return f
 
 
-## The still fill's front is round: samples as far from where the pond fills (its lowest bed
-## sample) start together whatever their direction on the grid. Counting grid steps instead drew
-## the front as a diamond, which the 45-degree camera shows as a hard-edged rectangle growing in the
-## pond (part 3's defect): there a sample on the grid's axis started over 0.1 s before a sample as
-## far away on the diagonal.
+## A pond fed by nothing fills as its level rises: its deepest sample first, and samples as deep
+## start together whatever their direction on the grid, so in this round bowl the front is round
+## (and in a real basin it follows the bed's contours; card arrival-preview: timed by the distance
+## from the lowest sample, the first pool was a regular ellipse cutting across the basin). Counting
+## grid steps drew the front as a diamond, which the 45-degree camera shows as a hard-edged
+## rectangle growing in the pond (part 3's defect): there a sample on the grid's axis started over
+## 0.1 s before a sample as far away on the diagonal.
 @warning_ignore("integer_division")
 func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	var f := _bowl()
@@ -247,7 +249,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	var nx := f.size.x
 	var low := BOWL_C * nx + BOWL_C
 	var t0 := a.start_of(low)
-	# Per band of distance from the lowest sample (0.25 m wide): the earliest and the latest start.
+	# Per band of depth (2 cm): the earliest and the latest start.
 	var lo := {}
 	var hi := {}
 	var wet := 0
@@ -257,8 +259,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 			continue
 		wet += 1
 		before += 1 if i != low and a.start_of(i) <= t0 else 0
-		var r := Vector2(i % nx - BOWL_C, i / nx - BOWL_C).length() * 0.25
-		var band := int(r / 0.25)
+		var band := int(f.depth[i] / 0.02)
 		var t := a.start_of(i) - t0
 		lo[band] = minf(float(lo.get(band, INF)), t)
 		hi[band] = maxf(float(hi.get(band, -INF)), t)
@@ -270,7 +271,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	gut.p(
 		(
 			"bowl: %d wet, %d timed, the seed first at %.3f s; 2.5 m out on the axis %.3f s, on "
-			+ "the diagonal %.3f s; worst spread in a 0.25 m band %.3f s"
+			+ "the diagonal %.3f s; worst spread in a 2 cm band of depth %.3f s"
 		)
 		% [wet, timed, t0 - NOW, axis, diagonal, worst]
 	)
@@ -278,9 +279,97 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	assert_eq(before, 0, "the lowest bed sample fills first")
 	assert_gt(axis, 0.2, "the front takes time to cross the pond")
 	assert_almost_eq(diagonal, axis, 0.01, "as far on the diagonal starts with the axis")
-	# A band 0.25 m wide spans 0.25 m of the front's travel: at its speed here (3.6 m in SPREAD_S)
-	# about 0.04 s; the grid-step front spread 0.2 s and more.
-	assert_lt(worst, 0.05, "every band of distance starts together")
+	# A band 2 cm deep spans 2 % of the bowl's metre of depth: about 0.01 s of the fill here; the
+	# grid-step front spread 0.2 s and more.
+	assert_lt(worst, 0.02, "every band of depth starts together")
+
+
+## An unfed pond's pool grows evenly by area (card arrival-preview round 7): on a basin whose bottom
+## half is within 6 cm of its deepest, timed by the share of the deepest depth that half started in
+## the first 6 % of the fill (a stamp, then a stall); by the share of the body deeper than each
+## sample, a quarter of the pool shows by a quarter of the fill and half by half, deepest first.
+func test_an_unfed_pond_grows_evenly_by_area() -> void:
+	var f := _bowl()
+	var n := f.size.x * f.size.y
+	for z in f.size.y:
+		for x in f.size.x:
+			var i := z * f.size.x + x
+			var r := Vector2(x - BOWL_C, z - BOWL_C).length() * 0.25
+			var depth := 1.0 - 0.01 * r * r if r < 2.5 else 0.9375 * (3.5 - r)
+			f.ground[i] = -depth
+			var wet := depth > 0.02
+			f.depth[i] = depth if wet else 0.0
+			f.ew[i] = 0.0 if wet else WaterGeometry.DRY
+			f.w[i] = 0.0 if wet else WaterGeometry.DRY
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	a.arrive(dry_depth, dry_ew, f, Rect2i(Vector2i.ZERO, f.size), NOW)
+	var starts := PackedFloat32Array()
+	for i in n:
+		if f.depth[i] > 0.0:
+			starts.append(a.start_of(i))
+	starts.sort()
+	var t0 := starts[0]
+	var span := starts[-1] - t0
+	var shares := PackedFloat32Array()
+	for quarter in [0.25, 0.5, 0.75]:
+		var by := starts.bsearch(t0 + span * quarter, false)
+		shares.append(float(by) / starts.size())
+	var low := a.start_of(BOWL_C * f.size.x + BOWL_C)
+	gut.p(
+		(
+			"basin: %d wet over %.3f s; started by a quarter, half, three quarters of it %s"
+			% [starts.size(), span, shares]
+		)
+	)
+	assert_gt(span, 0.2, "the pool takes time to fill")
+	assert_almost_eq(low, t0, EPS, "its deepest sample first")
+	assert_between(shares[0], 0.15, 0.35, "a quarter of the pool by a quarter of the fill")
+	assert_between(shares[1], 0.4, 0.6, "half by half")
+	assert_between(shares[2], 0.65, 0.85, "three quarters by three quarters")
+
+
+## A pond's preview dissolves from its outline in (card arrival-preview round 7: faded by alpha, the
+## water's blue over the tan bed went grey): whole at strength 1 and gone at 0, on the way most of
+## it stands whole or is gone (a front, not a thin veil over all of it), the outline before the
+## middle; drawn in the shallow blue at POND_ALPHA, premultiplied.
+func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
+	var flat := func(_p: Vector3) -> float: return 0.0
+	var shape := WaterBrush.pond_shape(PackedVector3Array([Vector3(0.0, 0.0, 3.0)]), flat)
+	var points: PackedVector3Array = shape.points
+	var colors: PackedColorArray = shape.colors
+	var order: PackedFloat32Array = shape.order
+	assert_eq(order.size(), points.size(), "a dissolve order per point")
+	var middle := 0
+	for k in points.size():
+		var here := Vector2(points[k].x, points[k].z).length()
+		if here < Vector2(points[middle].x, points[middle].z).length():
+			middle = k
+	var whole := 0
+	var gone := 0
+	var partway := 0
+	var rim_late := 0
+	for k in points.size():
+		whole += 1 if WaterBrush.pond_cover(1.0, order[k]) == 1.0 else 0
+		gone += 1 if WaterBrush.pond_cover(0.0, order[k]) == 0.0 else 0
+		var half := WaterBrush.pond_cover(0.5, order[k])
+		partway += 1 if half > 0.05 and half < 0.95 else 0
+		if colors[k].a <= 0.0:
+			rim_late += 1 if WaterBrush.pond_cover(0.6, order[k]) >= 0.5 else 0
+	gut.p("pond preview: %d points, %d partway at half strength" % [points.size(), partway])
+	assert_eq(whole, points.size(), "whole at strength 1")
+	assert_eq(gone, points.size(), "gone at 0")
+	assert_lt(partway, points.size() * 0.4, "at half strength a front, not a veil over all of it")
+	assert_eq(rim_late, 0, "the outline goes first")
+	assert_eq(WaterBrush.pond_cover(0.6, order[middle]), 1.0, "the middle stands longest")
+	var c := colors[middle]
+	assert_almost_eq(c.a, WaterBrush.POND_ALPHA, EPS, "the middle at POND_ALPHA")
+	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "premultiplied")
 
 
 ## Where the water `a` arrives over `f` draws at `clock` along the ray at `angle` from the bowl's
@@ -489,11 +578,13 @@ func _bed_drawn(rig: TerraRig) -> bool:
 	return wet > 0
 
 
-## From a river's release, every frame draws its preview (WaterBrush's faint ribbon) or its water,
-## the new water draws over its bed and never over lawn (round 5; the critic on round 4: "the first
-## water sits on uncut lawn", the sand bed came with the water editor's dressing 0.5 s later), and
-## the meadow standing in it goes under the held preview, its bed or its water (round 3: the preview
-## went at the release and the plants on the landing, two frames before any water: a bare bed).
+## From a river's release, every frame draws its preview (WaterBrush's faint ribbon), its bed or its
+## water, the new water draws over its bed and never over lawn (round 5; the critic on round 4: "the
+## first water sits on uncut lawn", the sand bed came with the water editor's dressing 0.5 s later),
+## the preview fades over the bed from the frame the bed draws (card arrival-preview: held to the
+## first water, it read as a grey film over the new bed), and the meadow standing in it goes under
+## the held preview, its bed or its water (round 3: the preview went at the release and the plants
+## on the landing, two frames before any water: a bare bed).
 func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -525,6 +616,7 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	var lawn := 0
 	var bed_frame := -1
 	var dropped := -1
+	var faded := -1.0
 	var drew := -1
 	var standing_before := 0
 	var standing_after := 0
@@ -540,10 +632,12 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 		var bed := _bed_drawn(rig)
 		bed_frame = frame if bed_frame < 0 and bed else bed_frame
 		lawn += unbedded if water and unbedded > 0 else (1 if water and unbedded < 0 else 0)
-		gaps += 0 if water or preview else 1
+		gaps += 0 if water or preview or bed else 1
 		bare += 1 if bridge.hiding and not (water or bed or preview) else 0
 		drew = frame if drew < 0 and water else drew
-		dropped = frame if dropped < 0 and not preview else dropped
+		if dropped < 0 and not preview:
+			dropped = frame
+			faded = brush.bed_share(editor)
 		# Plants drawn standing in the derive's water: while the preview holds they may (the hide
 		# waits for the water), from the frame it goes none (hidden, or regrown out already).
 		if dropped < 0 or frame <= dropped + 2:
@@ -562,10 +656,11 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	assert_gt(drew, 0, "the water draws after the release")
 	assert_between(bed_frame, 0, drew, "its bed draws by the frame its water first does")
 	assert_eq(lawn, 0, "no frame draws new water over a sample whose bed is not drawn")
-	assert_eq(gaps, 0, "no frame with neither the preview nor the water")
-	# The preview goes once the water reads as a patch: SHOWN_S after its first sample draws.
-	var lag := ceili(PainterWaterField.SHOWN_S / FRAME_S) + 1
-	assert_between(dropped, drew, drew + lag, "the preview goes just after the water first draws")
+	assert_eq(gaps, 0, "no frame with neither the preview, its bed nor the water")
+	# The preview fades over the bed: held until the bed draws, gone CARVE_FADE_S after.
+	assert_gte(bridge.bed_frame, brush.released_frame, "the release's bed draws")
+	assert_gt(dropped, bed_frame, "the preview is held until its bed draws")
+	assert_eq(faded, 0.0, "and has faded over it when it goes")
 	assert_eq(standing_after, 0, "no plant stands drawn in the new water once the preview goes")
 	assert_eq(bare, 0, "and none is hidden with neither its preview, its bed nor its water drawn")
 	_assert_bed_matches_dressing(rig)
