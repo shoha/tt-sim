@@ -22,9 +22,19 @@ extends RefCounted
 ## Threads. snapshot() copies what the fill reads (H2 and WL at the document's samples, the
 ## records) on the main thread; update_from() then reads only the snapshot and this object's
 ## field, so it runs on a worker while the derive goes on.
+##
+## Landings (PainterWaterField.follow). take() keeps the document-grid H2 and WL of the last take
+## and writes the derive's into them in place (TerraDerive.write_doc, a native compare of the
+## grid), so it says where the ground or the level moved; a river whose record moved (its line, its
+## chute, its width or depth) or a fall that moved adds the stretch that moved, grown by the reach
+## its white and foot carry downstream (TAIL_M), since a fall's drop moves the foam below it where
+## neither H2 nor WL moved. A rect update over that equals a whole build (test_terra_water_follow).
 
 ## Points of a river's line within this of a fall record's midpoint name its step.
 const FALL_MATCH_M := 1.0
+## How far a moved stretch of a river (or a moved fall) reaches round it: the fall's foot, its
+## foam's decay and the riffle white's carry downstream.
+const TAIL_M := 6.0
 ## A bank sample is the river's where its WL stands within this of the river's own surface.
 const OWN_LEVEL_M := 0.35
 ## The flow map's speed scale (the spike's).
@@ -40,12 +50,145 @@ var timings := {}
 ## "table", "steps"} each.
 var rivers: Array[Dictionary] = []
 
+## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
+var _h := PackedFloat32Array()
+var _wl := PackedFloat32Array()
+var _records: Dictionary = {}
+var _falls := PackedFloat32Array()
+
+
+## A copy that shares nothing writable with this one (PainterWaterField.clone_field for the field;
+## the rivers are replaced whole by each update, so shared), for an update on a worker.
+func clone() -> TerraWaterField:
+	var c := TerraWaterField.new()
+	c.field = PainterWaterField.clone_field(field)
+	c.flow = flow.duplicate()
+	c.rivers = rivers
+	c.timings = timings.duplicate()
+	return c
+
+
+## What moved in `derive` (main thread, the derive idle) since the last take() over `doc`'s grid:
+## {"snap": snapshot()'s form, its arrays copies of the kept ones; "rect": the document samples
+## to redo (the whole grid on the first take), empty when nothing moved; "usec"}.
+func take(derive: Object, doc: MapDocument) -> Dictionary:
+	var started := Time.get_ticks_usec()
+	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
+	var records: Dictionary = derive.call("water_records")
+	var falls: PackedFloat32Array = derive.call("falls")
+	var rect := Rect2i()
+	if _h.size() != grid.get_area() or _wl.size() != grid.get_area():
+		_h = derive.call("doc_heights")
+		_wl = derive.call("doc_water")
+		rect = grid
+	else:
+		var moved_h: Rect2i = derive.call("write_doc", "H2", Rect2i(), _h)
+		var moved_wl: Rect2i = derive.call("write_doc", "WL", Rect2i(), _wl)
+		rect = MaskBrush.merge_rect(moved_h, moved_wl)
+		if records != _records or falls != _falls:
+			var moved := _moved_rivers(_records, records, _falls, falls, field)
+			rect = MaskBrush.merge_rect(rect, moved.intersection(grid))
+	_records = records
+	_falls = falls
+	var snap := {
+		"h": _h.duplicate(),
+		"wl": _wl.duplicate(),
+		"records": records,
+		"falls": falls,
+		"derive": derive,
+	}
+	return {"snap": snap, "rect": rect, "usec": Time.get_ticks_usec() - started}
+
+
+## The document samples whose river outputs may move between records `was` and `now` (and falls
+## `was_falls`, `now_falls`) over field `f`'s grid: per river, the stretch of points whose line or
+## chute moved (the whole river when it is new, gone, or its width, depth or point count moved), and
+## each moved fall's point, grown by the river's reach and TAIL_M.
+static func _moved_rivers(
+	was: Dictionary,
+	now: Dictionary,
+	was_falls: PackedFloat32Array,
+	now_falls: PackedFloat32Array,
+	f: WaterField
+) -> Rect2i:
+	var before := {}
+	for r: Dictionary in was.get("rivers", []):
+		before[int(r["id"])] = r
+	var after := {}
+	for r: Dictionary in now.get("rivers", []):
+		after[int(r["id"])] = r
+	var out := Rect2i()
+	for id: int in before.keys() + after.keys():
+		var a: Dictionary = before.get(id, {})
+		var b: Dictionary = after.get(id, {})
+		if a == b:
+			continue
+		for r: Dictionary in [a, b]:
+			if r.is_empty():
+				continue
+			var other: Dictionary = b if r == a else a
+			out = MaskBrush.merge_rect(out, _moved_stretch(r, other, f))
+	if was_falls != now_falls:
+		for falls: PackedFloat32Array in [was_falls, now_falls]:
+			for j in range(0, falls.size() - 6, 7):
+				var at := Vector2(falls[j], falls[j + 1])
+				out = MaskBrush.merge_rect(out, _cells_of(at, at, TAIL_M + 2.0, f))
+	return out
+
+
+## The cells of river record `r` that moved against `other` (the same river's other record, {} when
+## it has none): see _moved_rivers.
+static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> Rect2i:
+	var pts: PackedFloat32Array = r.get("pts", PackedFloat32Array())
+	var line: PackedFloat32Array = r.get("chute", PackedFloat32Array())
+	var n := pts.size() / 2
+	if n == 0:
+		return Rect2i()
+	var reach := float(r.get("hw", 1.0)) + WaterGeometry.RIVER_BANK_M + TAIL_M
+	var k0 := 0
+	var k1 := n - 1
+	var o_pts: PackedFloat32Array = other.get("pts", PackedFloat32Array())
+	var o_line: PackedFloat32Array = other.get("chute", PackedFloat32Array())
+	var same_shape: bool = (
+		not other.is_empty()
+		and o_pts.size() == pts.size()
+		and o_line.size() == line.size()
+		and other.get("hw") == r.get("hw")
+		and other.get("depth") == r.get("depth")
+	)
+	if same_shape:
+		k0 = n
+		k1 = -1
+		for k in n:
+			var moved := pts[k * 2] != o_pts[k * 2] or pts[k * 2 + 1] != o_pts[k * 2 + 1]
+			if moved or (k < line.size() and line[k] != o_line[k]):
+				k0 = mini(k0, k)
+				k1 = maxi(k1, k)
+		if k1 < 0:
+			return Rect2i()
+		k0 = maxi(k0 - 1, 0)
+		k1 = mini(k1 + 1, n - 1)
+	var lo := Vector2(pts[k0 * 2], pts[k0 * 2 + 1])
+	var hi := lo
+	for k in range(k0, k1 + 1):
+		var p := Vector2(pts[k * 2], pts[k * 2 + 1])
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return _cells_of(lo, hi, reach, f)
+
+
+## The document samples of world box `lo`..`hi` grown by `reach` metres on field `f`'s grid.
+static func _cells_of(lo: Vector2, hi: Vector2, reach: float, f: WaterField) -> Rect2i:
+	var a := ((lo - Vector2(reach, reach) - f.origin) / f.step).floor()
+	var b := ((hi + Vector2(reach, reach) - f.origin) / f.step).ceil()
+	return Rect2i(Vector2i(a), Vector2i(b - a) + Vector2i.ONE)
+
 
 ## The field of `derive`'s water over `doc`'s grid (a full build on this thread).
 static func build(derive: Object, doc: MapDocument) -> TerraWaterField:
 	var t := TerraWaterField.new()
-	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
-	t.update_from(snapshot(derive), doc, grid)
+	var took := t.take(derive, doc)
+	t.update_from(took["snap"], doc, took["rect"])
 	return t
 
 

@@ -460,7 +460,12 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
 
 ### Water from the derive
 
-Card terraform-p3-water (in progress; nothing draws from it yet). `TerraWaterField`
+Card terraform-p3-water (in progress; the Painted look draws it, gameplay still reads AuthoredWater).
+On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
+(settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
+(`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
+a worker with the meshes of the 32-cell tiles it reaches (`PainterWaterTiles`,
+`water_mesh_tiles`), so the water follows a held stroke. `TerraWaterField`
 (`utils/terraform/terra_water_field.gd`) fills a `WaterField` from the derive instead of from the
 bridged bodies: `snapshot(derive)` copies H2 and WL at the document's samples (`doc_heights`,
 `doc_water`) and the water and fall records on the main thread; `update_from(snap, doc, rect)` runs

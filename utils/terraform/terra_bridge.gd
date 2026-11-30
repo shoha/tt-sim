@@ -85,6 +85,11 @@ var _ids_moved := false
 ## planes meanwhile (GroundLayerBinding.held_surfaces).
 var _held_paint := Rect2i()
 var _held_terrain: WeakRef = null
+## The painted water drawn from this session's derive (PainterWaterField.follow; card
+## terraform-p3-water), held weakly, or null.
+var _water_view: WeakRef = null
+## True from a water landing until its wet dressing is told to the derive (_tell_wet).
+var _wet_pending := false
 
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
@@ -159,6 +164,7 @@ func land(is_held: bool) -> Rect2i:
 	var rect := heights_only() if fed == null else _held_heights(fed)
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
+	_follow_water()
 	if not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
@@ -184,6 +190,7 @@ func water_pending() -> bool:
 ## One frame (TerraEditor.step): lands the water conversion once its worker has finished. Never
 ## waits.
 func step() -> void:
+	_tell_wet()
 	if _water_job.is_empty() or not WorkerThreadPool.is_task_completed(int(_water_job.task)):
 		return
 	_land_job()
@@ -380,6 +387,38 @@ static func seed_new_map(doc: MapDocument) -> bool:
 	return true
 
 
+## The painted water that follows this session's derive (PainterWaterField, which sets itself on
+## attach; null to let go): every land(), settled or held, hands it the derive (_follow_water).
+func set_water_view(view: Object) -> void:
+	_water_view = weakref(view) if view != null else null
+
+
+## The painted water set_water_view() holds, or null.
+func water_view() -> Object:
+	return _water_view.get_ref() if _water_view != null else null
+
+
+## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
+## a worker; a held frame's derive too, so the water follows a held stroke).
+func _follow_water() -> void:
+	var view := water_view()
+	var derive := session.settled_derive() if session != null else null
+	if view != null and derive != null:
+		view.call("follow", derive)
+
+
+## The derive's zone stage reads the wet dressing (TerraDerive.set_wet), which only a water landing
+## moves: once the landing has written it (land_external's record "landed", or at once without an
+## editor) the session is told (TerraSession.set_wet; a busy session is tried again next step()).
+func _tell_wet() -> void:
+	if not _wet_pending or session == null or not is_instance_valid(session):
+		return
+	if _editor_now() != null and not bool(last_water_record.get("landed", false)):
+		return
+	if session.set_wet():
+		_wet_pending = false
+
+
 func _on_settled() -> void:
 	land(false)
 
@@ -496,6 +535,7 @@ func _apply_water(result: Dictionary, usec: int) -> Dictionary:
 func _land_water(water: Dictionary) -> void:
 	var editor: Object = _editor.get_ref() if _editor != null else null
 	var region: Rect2i = water["region"]
+	_wet_pending = true
 	if editor != null:
 		last_water_record = {"water_before": water["before"]}
 		var water_editor: WaterEditor = editor.get("water")
@@ -505,6 +545,7 @@ func _land_water(water: Dictionary) -> void:
 		return
 	var doc := session.doc
 	doc.water_dressing = WaterDressing.refresh(doc)
+	_tell_wet()
 	var terrain := _terrain()
 	if terrain != null:
 		terrain.refresh_water_dressing()

@@ -35,6 +35,11 @@ godot::Dictionary water_foot_seams(const godot::Dictionary &args);
 /// "uvs", "c0", "c1", "c2", "indices", "aabb"}; c2 carries the marks ("film", "bank").
 godot::Dictionary water_mesh(const godot::Dictionary &args);
 
+/// water_mesh over each cell rect of "tiles" (an Array of Rect2i) with the tile's own vertex
+/// numbering (card terraform-p3-water): one water_mesh-shaped Dictionary per tile, which together
+/// draw exactly the whole mesh's cells and vertex values.
+godot::Array water_mesh_tiles(const godot::Dictionary &args);
+
 /// The two RGBAF textures PainterWaterField._upload_textures packs from the field: {"a", "b"}.
 godot::Dictionary water_textures(const godot::Dictionary &args);
 

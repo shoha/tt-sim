@@ -83,13 +83,16 @@ Rect2i TerraDerive::write_doc(const String &name, const Rect2i &rect, const Vari
 	const int dw = doc_samples(g.w), dh = doc_samples(g.h);
 	const uint8_t *src = nullptr;
 	int bytes = 0;
-	// Source sample (a, b)'s bytes: H2 at the even derive samples, a Painted array at its own.
+	// Source sample (a, b)'s bytes: H2 (or the water level WL, card terraform-p3-water: the painted
+	// water's diff) at the even derive samples, a Painted array at its own.
 	int64_t pitch = 0, scale = 1;
-	if (name == "H2") {
-		if (H2.empty() || target.get_type() != Variant::PACKED_FLOAT32_ARRAY) {
+	const bool level = name == "H2" || name == "WL";
+	if (level) {
+		const std::vector<float> &plane = name == "H2" ? H2 : WL;
+		if (plane.empty() || target.get_type() != Variant::PACKED_FLOAT32_ARRAY) {
 			return Rect2i();
 		}
-		src = reinterpret_cast<const uint8_t *>(H2.data());
+		src = reinterpret_cast<const uint8_t *>(plane.data());
 		bytes = 4;
 		pitch = g.w;
 		scale = 2;
@@ -112,7 +115,7 @@ Rect2i TerraDerive::write_doc(const String &name, const Rect2i &rect, const Vari
 	int64_t size = 0;
 	uint8_t *(*writable)(Variant *) = nullptr;
 	const uint8_t *dst = nullptr;
-	if (bytes == 4 && name == "H2") {
+	if (bytes == 4 && level) {
 		PackedFloat32Array *arr = VariantInternal::get_float32_array(v);
 		size = arr->size() * 4;
 		dst = size > 0 ? reinterpret_cast<const uint8_t *>(arr->ptr()) : nullptr;

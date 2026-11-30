@@ -216,7 +216,8 @@ public:
 	/// Writes a document-grid array into `target` IN PLACE over document rect `rect` (clipped; an
 	/// empty rect for the whole map) and returns the tight Rect2i of the samples whose bits differed
 	/// (empty when none did, or when `target` is not the whole array): "H2" the ground at the
-	/// document's samples into a PackedFloat32Array (MapDocument.heights), or a Painted array ("SHD",
+	/// document's samples into a PackedFloat32Array (MapDocument.heights; "WL" the water level the
+	/// same way, the painted water's diff), or a Painted array ("SHD",
 	/// "RF", ...) into a PackedByteArray of its texture's bytes. GDScript shares a packed array by
 	/// reference, so the caller's array (and every holder of it) sees the write, as with its own
 	/// indexed writes; nothing is written where the bits are equal.

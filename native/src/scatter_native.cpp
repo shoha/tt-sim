@@ -18,6 +18,7 @@ void TTScatterNative::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("water_raster", "args"), &TTScatterNative::water_raster);
 	ClassDB::bind_method(D_METHOD("water_foot_seams", "args"), &TTScatterNative::water_foot_seams);
 	ClassDB::bind_method(D_METHOD("water_mesh", "args"), &TTScatterNative::water_mesh);
+	ClassDB::bind_method(D_METHOD("water_mesh_tiles", "args"), &TTScatterNative::water_mesh_tiles);
 	ClassDB::bind_method(D_METHOD("water_textures", "args"), &TTScatterNative::water_textures);
 	ClassDB::bind_method(D_METHOD("version"), &TTScatterNative::version);
 	ClassDB::bind_method(D_METHOD("ping", "value"), &TTScatterNative::ping);
@@ -57,6 +58,10 @@ Dictionary TTScatterNative::water_foot_seams(const Dictionary &args) const {
 
 Dictionary TTScatterNative::water_mesh(const Dictionary &args) const {
 	return ttscatter::water_mesh(args);
+}
+
+Array TTScatterNative::water_mesh_tiles(const Dictionary &args) const {
+	return ttscatter::water_mesh_tiles(args);
 }
 
 Dictionary TTScatterNative::water_textures(const Dictionary &args) const {
