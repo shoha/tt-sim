@@ -8745,7 +8745,8 @@ Not fixed here. A session's first stone wall still has a 0.96-1.42 s place frame
 arm, with or without the tool): the masonry decode is only 55 ms (headless probe), so it is a first use
 elsewhere in `WallGeometry.build_one` (the procgen recipe and registry load first, by the headless probe;
 not pinned in the game). The core's wall sync could drop most of `checked_digests` (5.3 ms) if the derive's
-thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them.
+thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them (done: card terraform-digests,
+under "The flip check" below).
 
 ### The flip check (card terraform-flip-check, 2026-11-30)
 
@@ -8792,4 +8793,46 @@ editor alone). Without a river first: 174 ms (170 in `_process`) at 7 frames aft
 same map: no frame over 33. Off: none. So it is once per map, on the first sculpt release with the switch on,
 and larger with a river on the map. Not seen by the release card's bench (meadow hilltop through `new_map`,
 worst after a release 14.0-15.6), not attributed further here (no code change on this card).
+
+#### The checked digests off the main thread (card terraform-digests, 2026-11-30)
+
+`TerraEditor.checked_digests` hashed every derived array (`TerraDerive.digests()`, about 30) on the main
+thread to keep the CHECKED six, at each gesture's press (`begin_gesture`, also inside the wall sync), at
+each landing and in a peer's check. Now `TerraDerive.checked_digests()` ("terra 21 digests") returns a
+copy hashed as the derive settled: an async derive hashes H2, WL and CT (three FNV chains, one thread
+each), falls, walls and the water records (SHA-256 now native, `terra_sha256.h`) on its own thread before
+it reports done; a derive on the caller's thread that is not held (catch_up, set_painted, a load's
+derive_full) starts a hash thread that any later writer cancels and joins; a held frame's derive hashes
+nothing, and a read after one hashes on the caller (none in the bench below). The same bits
+(`test_terra_digests.gd`). Design B, a native digests of the named arrays alone on the main thread, was
+probed and dropped: 2.36 ms at 320 ft even with the three chains on three threads (an FNV chain cannot
+split), against the 0.3 ms bar.
+
+Headless probe (320 ft temperate forest hilltop, seed 1234, derive grid 781 x 781, median of 9; job folder
+`tools/render_jobs/local/terraform-digests/` in the topic's worktree, gitignored): full `digests()` 4.82 ms,
+`TerraCache.digests_of` (the old checked path) 4.89 ms; Design B 2.36 ms; Design A's read 2 us, or 2.44 ms
+when read at once after a synchronous derive (it joins the hash thread), 18 us 20 ms later. The async
+derive's thread spends 2.5 ms more per settle on the hash (its settle lands that much later; held frames
+skip it).
+
+Windowed bench (the flip bench's job cut to its rivers, held dry raise, wall and the release rows; arms on 0
+(warm-up: the session's first stone wall), on 1, on 2 in one process; main 26dac5ec before, the branch
+after; rows `%APPDATA%/TTSim_terraform-digests/terraform-digests_bench*.jsonl`):
+
+| Row (ms; on 1, on 2) | Before | After |
+|---|---|---|
+| `begin_gesture` (press or wall sync), all rows | 5.35-5.86 | 0.10-0.30 (the document digest and heights copy; the digests read is microseconds) |
+| A landing's digests (`last_land_usec.digests`), all rows | 5.41-5.60 | 0.006-0.023 |
+| Wall across the second river, worst frame | 22.55, 21.8 | 16.85, 16.77 |
+| Second river release frame (over 33) | 41.34 (1), 37.42 (1) | 32.65 (0), 32.14 (0) |
+| First river release frame | 29.78, 25.63 | 20.06, 22.56 |
+| Held Raise 3 s, release frame; worst after | 12.03, 12.88; 12.03, 12.88 | 12.23, 10.17; 12.23, 10.53 |
+| Held Smooth, release frame; worst after | 9.52, 10.78; 10.84, 10.78 | 10.51, 9.96; 10.75, 11.91 |
+| Held raise dry, release frame | 9.69, 8.86 | 10.6, 11.31 |
+| River ground landed after release | 34.7 / 35.1, 34.5 / 33.0 | 35.7 / 35.4, 34.2 / 35.7 |
+
+The press and the wall sync lose their 5.5 ms; the sculpt release frames do not move (their landing runs on
+a later frame, which now carries 0.01 ms of digests instead of 5.5); the dry raise's release frame is 1-2.5
+ms over before in this run but the same release in the Raise and Smooth rows is not, so it reads as noise;
+the river's ground lands about 1 ms later (the hash on the derive's thread).
 

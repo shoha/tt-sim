@@ -179,6 +179,13 @@ func digests() -> Dictionary:
 	return TerraCache.digests_of(_derive) if is_ready() else {}
 
 
+## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests: hashed
+## on the derive's own thread as it settled, so this read hashes nothing; card terraform-digests),
+## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
+func checked_digests() -> Dictionary:
+	return _derive.call("checked_digests") if is_ready() else {}
+
+
 ## Applies one edit to the document and the derive (see the header). `edit` is {"op": one of
 ## "add", "replace", "append", "remove", "mute", "unmute", "move", "splice", "id", "kind", "data",
 ## "flags", "to", "remove", "insert", "at", "next_id"} as the op needs: add takes kind, data and
