@@ -116,6 +116,10 @@ var last_bed_usec := 0
 ## Engine.get_process_frames() of the last settled land() (a released stroke's derive has landed
 ## once this reaches the release's frame; TerraEditor.water_waiting).
 var settled_frame := -1
+## Engine.get_process_frames() and Time.get_ticks_msec() of the last _draw_bed() that drew a bed (a
+## released stroke's preview gives way to it, WaterBrush.held_strength).
+var bed_frame := -1
+var bed_msec := 0
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -584,6 +588,8 @@ func _draw_bed(bed: Dictionary) -> void:
 	var terrain := _terrain()
 	if terrain != null:
 		terrain.refresh_water_dressing()
+	bed_frame = Engine.get_process_frames()
+	bed_msec = Time.get_ticks_msec()
 
 
 ## Shows the rows _hide_wet() hid once nothing that decides them is still under way: the

@@ -199,6 +199,24 @@ func erase_water_begin() -> bool:
 	return _editor().water.erase_water_begin()
 
 
+## Records the Water tool's edit still in flight (AuthoringController, before an undo or a redo, so
+## it takes that one back): while active() a pond or erase release still tracing opens its gesture
+## (TerraWaterTools.finish_traced; its derive stays queued), else today's worker edit lands
+## (WaterEditor.finish_work).
+func finish_water() -> void:
+	if active():
+		water_tools.finish_traced()
+	else:
+		_editor().water.finish_work()
+
+
+## Drops the Water tool's work in flight, landed or not (the map is closing): today's edit
+## (WaterEditor.release) and a release still tracing (TerraWaterTools.release).
+func release_water() -> void:
+	_editor().water.release()
+	water_tools.release()
+
+
 ## The Wall tool's press (WallBrush.press): true when the press may go on to today's WallEditor
 ## edit; false, with last_refusal saying why, when refused.
 func begin_wall_edit() -> bool:
@@ -213,6 +231,9 @@ func begin_wall_edit() -> bool:
 ## waits, since the derives and landings in flight stay queued and this gesture's edits derive and
 ## land after them, in order (see the header).
 func prepare_gesture() -> void:
+	# A pond or erase release still tracing opens its gesture first (a press inside the new pond
+	# finds it).
+	water_tools.finish_traced()
 	var e := _editor()
 	if e != null and not active():
 		e.finish_height_work()
@@ -350,6 +371,8 @@ func _not_yet(tool: String) -> bool:
 ## still queued are applied first (the gesture is built on the document as it stands), and its
 ## edits go behind a cut, so it lands after everything pending (see the header).
 func begin_gesture() -> void:
+	# A release still tracing (TerraWaterTools.finish_traced) lands its gesture before this one.
+	water_tools.finish_traced()
 	var started := Time.get_ticks_usec()
 	var e := _editor()
 	var s := session()
@@ -562,10 +585,11 @@ func apply_check(check: Dictionary) -> void:
 	apply_edits([], {}, true, true, check)
 
 
-## True while a landing is pending, an apply waits for one or the bridge's water conversion runs
+## True while a landing is pending, an apply waits for one, a pond or erase release traces its
+## outline (TerraWaterTools.is_tracing) or the bridge's water conversion runs
 ## (AuthoringEditor.has_height_work).
 func has_work() -> bool:
-	if not _landings.is_empty() or not _waiting.is_empty():
+	if not _landings.is_empty() or not _waiting.is_empty() or water_tools.is_tracing():
 		return true
 	var s := session()
 	return s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
@@ -586,9 +610,11 @@ func water_waiting(since: int) -> bool:
 	return bool(s.bridge.call("water_waiting"))
 
 
-## One frame: lands the pending landings whose stage the session has settled (its own settled
-## normally does it first).
+## One frame: opens a traced release's gesture once its worker is done (TerraWaterTools.step) and
+## lands the pending landings whose stage the session has settled (its own settled normally does it
+## first).
 func step() -> void:
+	water_tools.step()
 	var s := session()
 	if s != null and s.bridge != null:
 		s.bridge.call("step")
@@ -599,6 +625,7 @@ func step() -> void:
 ## at most FINISH_TIMEOUT_USEC): op_of() and a peer's catch-up need the side whole. The one call
 ## here that waits (waits counts each wait); a press, undo or redo never calls it while active().
 func finish_work() -> void:
+	water_tools.finish_traced()
 	var s := session()
 	if s == null:
 		_landings.clear()

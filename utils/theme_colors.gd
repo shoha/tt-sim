@@ -110,6 +110,10 @@ const EMBER_PRESS := Color("#D9733F")
 const LAKE_LIGHT := Color("#7CC6DD")
 const LAKE_LIGHT_HOVER := Color("#6DBAD2")
 const LAKE_LIGHT_PRESS := Color("#5CA9C2")
+## Lake as shallow water lit by the sun: a pond stroke's preview laid on the ground at 0.75
+## (WaterBrush.POND_COLOR). Lake or lake light, thinner, over the tan bed mixed to grey or mint
+## (card arrival-preview round 7); this reads as water over grass and sand alike.
+const LAKE_SHALLOW := Color("#66BFEB")
 const MOSS_LIGHT := Color("#A6D58A")
 const MADDER_LIGHT := Color("#FF928C")
 const OCHRE_LIGHT := Color("#F5C766")

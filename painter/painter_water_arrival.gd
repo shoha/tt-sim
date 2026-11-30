@@ -11,7 +11,8 @@ extends RefCounted
 ## river the start follows the flow coordinate (WaterField.flow_u, per owner): the upstream end of
 ## the new water first, the rest down from it. Water without a flow coordinate (a pond, a bank's
 ## spill) fills outward from where it is fed (a river sample of the landing, or water already
-## there) or, with neither, from its lowest bed sample. The front crosses a landing's new water in
+## there) or, with neither, as its level rises: its deepest bed first, the front following the bed's
+## contours. The front crosses a landing's new water in
 ## at most SPREAD_S (a small patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise
 ## starts later than MAX_DELAY_S.
 ##
@@ -51,6 +52,8 @@ const SINK_M := 0.05
 const EDGE_M := 0.03
 ## A wet sample whose level rises by less than this shows its new level at once.
 const RISE_MIN_M := 0.02
+## How many even shares of an unfed body's area its fill is timed through (_fill_by_depth).
+const FILL_KNOTS := 8
 
 const _PENDING := -2.0
 const _UNTIMED := -1.0
@@ -297,7 +300,7 @@ func _fit(grid: Vector2i) -> void:
 
 ## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
 ## where each is fed, by the distance in metres to the nearest sample it is fed at, the farthest
-## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills from its lowest bed sample.
+## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills by depth (_fill_by_depth).
 ## The distance is straight-line to that source, carried through the body: a count of grid steps
 ## (the rings of a breadth-first walk) draws its front as a diamond, whose straight sides the
 ## 45-degree camera shows as a rectangle growing in the pond (card terraform-p3-arrival part 3).
@@ -308,7 +311,6 @@ func _spread_still(
 	var nx := f.size.x
 	var nz := f.size.y
 	var depth := f.depth
-	var ground := f.ground
 	# Per sample: the time its source starts from, its source (-1: not reached) and the distance to
 	# it in metres.
 	var base := PackedFloat32Array()
@@ -343,28 +345,69 @@ func _spread_still(
 			dist[i] = 0.0
 			front.append(i)
 	var reached := _reach(f, front, delay, base, src, dist)
-	for i in arriving:
-		if delay[i] != _PENDING or src[i] >= 0:
-			continue
-		# A body fed by nothing: its lowest bed sample first.
-		src[i] = i
-		var body := _body(f.size, i, delay, src)
-		var low := i
-		for j in body:
-			if ground[j] < ground[low]:
-				low = j
-		for j in body:
-			src[j] = -1
-		base[low] = 0.0
-		src[low] = low
-		dist[low] = 0.0
-		reached.append_array(_reach(f, PackedInt32Array([low]), delay, base, src, dist))
 	var most := 0.0
 	for i in reached:
 		most = maxf(most, dist[i])
 	var per := SPREAD_S / maxf(most, SPREAD_S * MIN_SPEED_MPS)
 	for i in reached:
 		delay[i] = base[i] + dist[i] * per
+	for i in arriving:
+		if delay[i] != _PENDING or src[i] >= 0:
+			continue
+		src[i] = i
+		_fill_by_depth(f, _body(f.size, i, delay, src), delay)
+
+
+## The delays of a body of new water fed by nothing (`body`, its samples): it fills as its level
+## rises, the deepest sample first and each when about the share of the body deeper than it has
+## filled, so the front follows the bed's contours and the pool's area grows evenly (card
+## arrival-preview: timed by the distance from its lowest sample, a pond's first pool was a regular
+## ellipse cutting across the basin; timed by its depth's share of the deepest, a flat-bottomed
+## basin showed half its pool in two frames and then stalled). The share is the body's depths at
+## FILL_KNOTS even shares, joined by straight lines in depth: a smooth function of the depth, so
+## the drawn edge stays on a contour (each sample's own rank is a staircase whose uneven steps,
+## the grid's samples per ring, bent a round pond's edge by 0.09 m; knots at single ranks, by
+## 0.06 m). The shallowest starts
+## SPREAD_S after the deepest, sooner in a body narrower than MIN_SPEED_MPS covers in that.
+func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32Array) -> void:
+	var depth := f.depth
+	var n := body.size()
+	var across := 0.5 * sqrt(float(n)) * f.step.x
+	var span := SPREAD_S * minf(1.0, across / (SPREAD_S * MIN_SPEED_MPS))
+	var bands := mini(FILL_KNOTS, n - 1)
+	if bands < 1:
+		for j in body:
+			delay[j] = 0.0
+		return
+	var sorted := PackedFloat32Array()
+	sorted.resize(n)
+	for k in n:
+		sorted[k] = depth[body[k]]
+	sorted.sort()
+	# knots[k]: the depth with k / bands of the body deeper than it (knots[0] the deepest, the
+	# last the shallowest), each inner one the mean over the band of ranks round it, so the rings of
+	# equal depth a grid holds (uneven in count) do not jitter it.
+	var knots := PackedFloat32Array()
+	knots.resize(bands + 1)
+	knots[0] = sorted[n - 1]
+	knots[bands] = sorted[0]
+	var half := 0.5 * (n - 1) / bands
+	for k in range(1, bands):
+		var centre := float(k) * (n - 1) / bands
+		var lo := maxi(0, roundi(centre - half))
+		var hi := mini(n - 1, roundi(centre + half))
+		var sum := 0.0
+		for r in range(lo, hi + 1):
+			sum += sorted[n - 1 - r]
+		knots[k] = sum / (hi - lo + 1)
+	for j in body:
+		var d := depth[j]
+		var k := 0
+		while k < bands - 1 and knots[k + 1] > d:
+			k += 1
+		var width := knots[k] - knots[k + 1]
+		var within := clampf((knots[k] - d) / width, 0.0, 1.0) if width > 0.0 else 0.0
+		delay[j] = span * (k + within) / bands
 
 
 ## Every pending sample joined to `start` (its `src` already set) through its sides; each gets a
