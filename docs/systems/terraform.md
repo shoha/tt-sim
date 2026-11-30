@@ -726,7 +726,17 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 - **Never blocking.** `HeightEditor.begin_external(false)` does the edit before's main-thread leftovers
   and refuses, starting nothing, while the water's or the rock keeper's worker still runs (their
   landing reads the snap's start); the stroke keeps its dabs and puts them in on the first frame it can
-  (the ground catches up). Only a release before that waits (`TerraSculpt.waits`).
+  (the ground catches up). A release before that (a short stroke pressed while the stroke before
+  still refreshes the wet dressing) waited in its frame, 166-201 ms at 320 ft; with
+  `TerraSculpt.defer_end` (the game; card perf-stroke-waits) its end is deferred instead: the stroke
+  stops taking dabs, keeps its dabs, label and open gesture, `TerraEditor.has_work()` holds (presses
+  wait) and `TerraSculpt.step()` runs the rest of the end on the first frame the external stroke begins
+  without waiting, after the height work before it has drained. A sculpt press (`TerraSculpt.begin`,
+  `SculptBrush.press`), any other ground tool's gesture (`prepare_gesture`, `begin_gesture`), a mask
+  stroke, an undo or a redo (`finish_water`), `finish_work` and the map closing (`release_water`) run it
+  first with `finish_end()`, which waits if it must, so the document, the derive
+  and the history are those of an end in the release frame (`test_terra_sculpt_defer`). Tests and the
+  play side keep the wait in the release (`defer_end` false). Waits are counted in `TerraSculpt.waits`.
 - **Folding.** At a stroke's end, when the session is idle, `TerraSculpt.fold_run` takes the oldest
   maximal run of consecutive compose primitives (other stages skipped) that are unmuted strokes, levels
   or terraces, older than the newest `KEEP_LIVE` 8 of them; past `CONSOLIDATE_DABS` 4096 dabs

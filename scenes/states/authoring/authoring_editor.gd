@@ -102,8 +102,10 @@ var _ground_later := false
 
 
 ## `spread_presses`: the caller's frame loop steps the editor (AuthoringController), so a heavy
-## press may spread over frames (GroundPresses.spread, card noblock6) and a pond or erase release
-## traces its outline on a worker (TerraWaterTools.use_worker, card perf-pond-release).
+## press may spread over frames (GroundPresses.spread, card noblock6), a pond or erase release
+## traces its outline on a worker (TerraWaterTools.use_worker, card perf-pond-release) and a sculpt
+## release that finds the ground still busy ends on a later frame (TerraSculpt.defer_end, card
+## perf-stroke-waits).
 static func create(
 	doc: MapDocument,
 	root: Node3D,
@@ -137,6 +139,7 @@ static func create(
 	editor.fire = FireEditor.create(editor)
 	editor.terra = TerraEditor.create(editor)
 	editor.terra.water_tools.use_worker = spread_presses
+	editor.terra.sculpt.defer_end = spread_presses
 	editor.presses = GroundPresses.create(editor)
 	editor.presses.spread = spread_presses
 	editor._rng.randomize()
@@ -166,6 +169,8 @@ func begin_stroke(mode: int, biome_id: String = "") -> bool:
 	commit_prop_edit()
 	if is_stroking():
 		end_stroke()
+	# A sculpt release whose end is deferred records first (its entry comes before this one's).
+	terra.sculpt.finish_end()
 	# The last sculpt stroke's kept rocks first, so this stroke's regeneration sees them.
 	heights.finish_keep(true)
 	_stroke = MaskStroke.begin(document, mode, biome_id)
