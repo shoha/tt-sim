@@ -8653,6 +8653,16 @@ starts it on the derive's thread and lands it on the next frame (one frame of la
 | Smooth / Raise release frame | 11.0, 6.86 / 14.08, 11.69 | 13.75, 14.35 / 14.73, 16.98 | 20.47, 21.69 / 28.89, 23.53 |
 
 No held frame over 33 ms. A held Smooth on is 0.4 ms over off (was about 6.5), a held Raise 0.1. The pipe
-arm's release frames are the cost: its release landed the frame before's derive and the last dabs' separately
-(two snaps at the budget); since this run one landing takes both (`TerraBridge.held` without `lag`), not
-re-benched. The wall across a river was not benched (its path, a settled landing, is unchanged).
+arm's release frames are the cost.
+
+Re-bench after one landing took both at the release (`TerraBridge.held` without `lag`) and main's
+terraform-p3-arrival merge (arms sync 1, pipe 1, off 1, pipe 2, sync 2): held Smooth off 5.89, sync 7.61 /
+7.41, pipe 5.42 / 5.69; held Raise off 7.21, sync 7.14 / 7.27, pipe 6.06 / 6.34; held Paint off 4.51, sync
+5.08 / 4.75, pipe 4.67 / 4.60. Release frames: Smooth sync 13.9 / 17.2, pipe 20.0 / 22.6; Raise sync 16.7 /
+15.3, pipe 21.6 / 23.4 (round 1, on: 12.2-13.8); river sync 15.8 / 16.9, pipe 16.6 / 16.8 (worst after 16.6-18.9
+both); the stone wall across the river's worst frame 49-50 ms in every warm arm, off 47. The single landing
+did not move the pipe arm's release. Attribution (a second run with the release frame's parts): the residual
+snap drain is 4.8-6.3 ms of the release frame in both arms (`last_release_queued` about 60 x 62 samples),
+which is what holds the sync arm over round 1; the pipe arm's release frame spends less in `_process`
+(TIME_PROCESS 9.7-11.4 against sync 11.5-13.5) but 9.5-12.3 ms outside it (sync 2.1-6.2), not yet pinned.
+
