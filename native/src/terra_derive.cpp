@@ -325,7 +325,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 22 shore";
+	return "terra 23 shore gaps";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {

@@ -265,9 +265,12 @@ constexpr float NO_LEVEL = -1e9f;
 /// `rise` there: past every rise term's reach.
 constexpr double NO_RISE = 1e3;
 /// How far the bank field's wander moves a band's edge (metres), and the wander noise's two scales.
-constexpr double BANK_WANDER_M = 2.6;
-constexpr double WANDER_BROAD_M = 7.0;
-constexpr double WANDER_FINE_M = 2.3;
+/// Part 2 of the card: the broad scale was 7 m, about a pond's width, so a pond's apron came out an
+/// even ring; at 4.5 m a pond's rim gets a lobe and a gap, and with the wider wander and the shore
+/// row's ceiling below zero, where the wander is low the grass reaches the water.
+constexpr double BANK_WANDER_M = 3.2;
+constexpr double WANDER_BROAD_M = 4.5;
+constexpr double WANDER_FINE_M = 1.6;
 
 struct Term {
 	int field = 0;

@@ -202,6 +202,24 @@ const float TURN_REL = 0.1;
 // at elevation 10); at midday TURN_REL is, so only ground turned from the sun is shade (card
 // painter-ground-rocks: at 0.4 for every hour a bank the midday sun reaches was a shade mass).
 const float TURN_NL = 0.07;
+// The form's aspect (card terraform-p3-shore-and-rock, part b): the broad normal is the field's
+// gradient averaged with four taps RELIEF_R metres away, so a hill's side is one mass and its bumps
+// are not read. Ground whose N.L stands RELIEF_T over level ground's (L.y) takes RELIEF_WARM, a step
+// up and warmer; ground RELIEF_T under it (short of the terminator) goes RELIEF_HALF of the way to
+// its shade colour. Hard steps wobbled by the brush (RELIEF_EDGE), as the terminator is.
+const float RELIEF_R = 2.5;
+const float RELIEF_T = 0.035;
+const float RELIEF_EDGE = 0.03;
+const float RELIEF_HALF = 0.3;
+const vec3 RELIEF_WARM = vec3(1.06, 1.03, 0.95);
+// The shore's steps (the bold probe): a washed band where the wet line is past SHORE_WASH_AT (about
+// 0.7 m from the water; the wet band darkens the strip nearest the water after it), and the rest in
+// broad lobes (SHORE_LOBE_FREQ, 1/m) of bleached and of warm sand.
+const float SHORE_WASH_AT = 0.02;
+const vec3 SHORE_WASH = vec3(1.18, 1.15, 1.08);
+const vec3 SHORE_BLEACH = vec3(1.08, 1.06, 1.0);
+const vec3 SHORE_WARM = vec3(0.86, 0.8, 0.7);
+const float SHORE_LOBE_FREQ = 0.4;
 // Shade on up-facing ground: the raw steepness (the field's a) under which ground faces up, and
 // what the sky does to its shade colour (linear).
 const float UP_STEEP = 0.3;
@@ -255,6 +273,14 @@ uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
+// The shore's value steps (card terraform-p3-shore-and-rock, its bold probe): 1 paints the shore as
+// a few values (a washed pale band by the water, then broad lobes of bleached and of warm sand), 0
+// as the one tone of its role; between and past, a weaker or a stronger step (the look rounds' A/B).
+// Round 3 judged 1 too timid to read at zoom 9 and 2 the warm lobes reading as dirt: 1.5.
+uniform float shore_steps = 1.5;
+// The form's light by its aspect (card terraform-p3-shore-and-rock, part b; light()): 1 on, 0 off,
+// and the steps' strength between and past.
+uniform float relief_on = 1.0;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
 // The shading field (GroundShadeField, on the zone map's grid): the authored terrain is lit from
@@ -362,6 +388,8 @@ varying vec3 f_lit;
 varying vec3 f_shd;
 varying float f_edge;
 varying vec3 f_n;
+// The form's broad normal (the field's gradient over RELIEF_R): light() reads its aspect.
+varying vec3 f_nb;
 varying float f_cut;
 // 1 on an authored terrain's steep rock, 0 off it: light() softens the cast shadow's edge there.
 varying float f_rock;
@@ -847,6 +875,16 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		// soft edge a tenth of a metre wide, the one soft edge of the ground (card
 		// painter-ground-rocks). px * 2.5 is the wet value's change over a pixel.
 		float wet_w = clamp(px * 2.5, 0.002, 0.07);
+		// The shore in a few values (the bold probe, shore_steps): the washed band by the water, then
+		// broad lobes of bleached and warm sand; each edge a brush's, a mark taken whole.
+		if (role == 4 && shore_steps > 0.5) {
+			float jm = (h - 0.5) * min(mk, 1.0);
+			float wash = smoothstep(SHORE_WASH_AT - wet_w, SHORE_WASH_AT + wet_w, wet + (p_noise(p * 1.3 + 151.0) - 0.5) * 0.08 + jm * 0.04);
+			float lobe = step(0.5, p_noise(p * SHORE_LOBE_FREQ + 167.0) + jm * 0.2);
+			vec3 k = mix(vec3(1.0), mix(mix(SHORE_WARM, SHORE_BLEACH, lobe), SHORE_WASH, wash), shore_steps);
+			lit *= k;
+			shd *= mix(vec3(1.0), k, 0.5);
+		}
 		vec3 wet_tint = mix(WET_TINT_LAND, WET_TINT_BED, smoothstep(0.93, 1.0, wet));
 		float band = smoothstep(WET_EDGE - wet_w, WET_EDGE + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
 		lit = mix(lit, lit * wet_tint, band);
@@ -1110,6 +1148,15 @@ void fragment() {
 		role_flat = max(1.0 - inversesqrt(1.0 + dot(here.xy, here.xy)), here.w) + wander;
 	}
 	f_n = n;
+	// The form's broad normal for light()'s aspect (part b): the field's gradient here, twice, and at
+	// four taps RELIEF_R away. Off the map's own ground (the skirt, a GLB map) it is the normal.
+	f_nb = n;
+	if (fielded && !skirt && relief_on > 0.5) {
+		vec2 gb = fld.xy * 2.0 + shade_field(xz + vec2(RELIEF_R, 0.0)).xy + shade_field(xz - vec2(RELIEF_R, 0.0)).xy;
+		gb += shade_field(xz + vec2(0.0, RELIEF_R)).xy + shade_field(xz - vec2(0.0, RELIEF_R)).xy;
+		gb /= 6.0;
+		f_nb = normalize(vec3(-gb.x, 1.0, -gb.y));
+	}
 	// The scree apron below a rock face: gentle ground with a steep face a little way uphill (the
 	// field's steep share read at three taps up the gradient), the reach swelling and shrinking along
 	// the foot by a slow noise so the apron comes down in lobes, not a ruled band. It is the rock role
@@ -1582,7 +1629,18 @@ void light() {
 			? step(rel + (f_edge - 0.5) * 0.15, turn)
 			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge - 0.5) * 0.15);
 		float shade = mix(1.0, max(cast, turned), key_lit);
-		vec3 col = mix(f_lit, f_shd, shade);
+		// The form's aspect (part b): on the broad normal, N.L against level ground's L.y. A side
+		// turned toward the sun takes a warm step up; a side turned from it, short of the terminator,
+		// a cool half step toward its shade colour. So a gentle hill under a high sun shows its two
+		// sides as masses and a cliff its lit and its shaded face, at every hour (the step is in N.L,
+		// so a low sun widens it). Hard steps wobbled by the brush, as the terminator.
+		vec3 lit_c = f_lit;
+		if (relief_on > 0.5 && shade_present && !world_frame) {
+			float asp = dot(normalize(f_nb), lw) - lw.y + (f_edge - 0.5) * RELIEF_EDGE;
+			lit_c = mix(lit_c, f_shd, step(asp, -RELIEF_T) * RELIEF_HALF * key_lit * relief_on);
+			lit_c *= mix(vec3(1.0), RELIEF_WARM, step(RELIEF_T, asp) * key_lit * relief_on);
+		}
+		vec3 col = mix(lit_c, f_shd, shade);
 		// Contact occlusion (card painter-tree-ground): what stands on the ground shuts out the sky,
 		// not the sun, so the pool is a step below the shade colour (a little cooler) and only where
 		// the ground is already in shade: each shadow is darkest at its root, and the sunlit ground

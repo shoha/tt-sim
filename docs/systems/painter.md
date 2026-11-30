@@ -3053,6 +3053,24 @@ and torture sheets, the score tables) and the card's handoff
   degrees and turned from the sun in shade (29% of the owner's bank view, 27% of the falls view);
   now only ground the sun does not reach is. The old facing fade of the cast shadow
   (`CLIFF_CAST_FACING`) is gone.
+- **The form's aspect: a lit and a shaded side** (card terraform-p3-shore-and-rock part b,
+  2026-11-30, look-pending). Between the lit colour and the terminator, `light()` reads the form's
+  broad normal (`f_nb`: the shade field's gradient here, twice, and at four taps `RELIEF_R` 2.5 m
+  away, so a hill's side is one mass and its bumps are not read) against the sun as N.L less level
+  ground's L.y: past `RELIEF_T` 0.035 the side turned toward the sun takes `RELIEF_WARM` (a step up,
+  warmer), under -0.035 the side turned from it goes `RELIEF_HALF` 0.3 of the way to its shade
+  colour. Hard steps wobbled by the brush, as the terminator; both by `key_lit`. A gentle hill at noon
+  shows its sides as broad masses, a riser or a gorge wall at a low sun its lit and its shaded face.
+  Shader-only, from the shade field, so it follows a held stroke on every frame. `relief_on` (default
+  1) is an A/B and a strength. GPU (ABBA, in-run toggles, with the shore steps below): +0.05 to +0.10
+  ms on a forest map with water at home zoom, +0.01 to +0.02 on a meadow hilltop.
+- **The shore in steps** (same card, its bold probe, picked over the shore's one tone). On the shore
+  role the wet line (`water_weights.a`) past `SHORE_WASH_AT` paints a washed pale band by the water
+  (the wet band then darkens the strip nearest it), and the rest of the shore falls in broad lobes
+  (`SHORE_LOBE_FREQ` 0.4 per metre) of bleached and of warm sand: two or three values, each edge a
+  brush's. `shore_steps` (default 1.5) is the strength: round 3 found 1 too timid at zoom 9 and 2's
+  warm lobes reading as dirt. With the wet stage's gaps (grass to the water where the bank's wander
+  is low) a pond's apron is no longer an even ring.
 - **The foot and the lip.** The foot is drawn only on the rock role (a face's own lower rim) and
   not into the shade colour: on sand it was a lone lilac lens under a shade mass, on grass a dark
   squiggle. The lip stays, lit and in shade (a crest's edge).

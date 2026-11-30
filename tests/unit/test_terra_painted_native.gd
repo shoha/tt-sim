@@ -235,13 +235,57 @@ func test_the_wet_rows_on_the_corpus() -> void:
 				far[0] += 1
 				far[1] += int(wd.decode_u32(t) == 0)
 	gut.p("wet rows: deep %s, low bank %s, high bank %s, far %s" % [deep, bank, high, far])
-	for check: Array in [[deep, "a bed under water"], [bank, "a shore on low banks"]]:
-		assert_gt(check[0][0], 50, "the corpus has %s" % check[1])
-		assert_eq(check[0][1], check[0][0], "%s, everywhere" % check[1])
+	assert_gt(deep[0], 50, "the corpus has a bed under water")
+	assert_eq(deep[1], deep[0], "a bed under water, everywhere")
+	# The shore on most low banks, and where the bank's wander is low the grass reaches the water
+	# (part 2 of the card: no even ring, no sameness).
+	assert_gt(bank[0], 50, "the corpus has low banks")
+	assert_gt(bank[1], bank[0] * 0.6, "a shore on most low banks")
+	assert_lt(bank[1], bank[0] * 0.97, "grass reaches the water on some low banks")
 	assert_gt(high[0], 50, "the corpus has banks high above its water")
 	assert_eq(high[1], high[0], "no bed or shore high above the water")
 	assert_gt(far[0], 1000, "the corpus is mostly far from water")
 	assert_eq(far[1], far[0], "nothing wet past the water distance's cap")
+
+
+## The scree row (CT's class 3, "scree drift") lands at the feet of steep ground (a riser's, a
+## cliff's or a gorge wall's: steeper than STEEP_DEG within REACH samples), not on a gentle hollow
+## far from any face (card terraform-p3-shore-and-rock part b).
+func test_the_scree_row_sits_at_the_feet_of_steep_ground() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	const SCREE := 3
+	const STEEP_DEG := 40.0
+	const REACH := 16
+	var c := _corpus()
+	var n := _painted(c)
+	n.call("derive_full")
+	var g: Dictionary = n.call("grid")
+	var w: int = g["w"]
+	var h: int = g["h"]
+	var ct: PackedByteArray = n.call("array_bytes", "CT")
+	var sl := PackedByteArray(n.call("array_bytes", "SL")).to_float32_array()
+	var scree := 0
+	var near := 0
+	for j in h:
+		for i in w:
+			if ct[(j * w + i) * 4] != SCREE:
+				continue
+			scree += 1
+			var found := false
+			for dj in range(-REACH, REACH + 1, 2):
+				var jj := clampi(j + dj, 0, h - 1)
+				for di in range(-REACH, REACH + 1, 2):
+					if sl[jj * w + clampi(i + di, 0, w - 1)] >= STEEP_DEG:
+						found = true
+						break
+				if found:
+					break
+			near += int(found)
+	gut.p("scree %d, near ground past %.0f deg: %d" % [scree, STEEP_DEG, near])
+	assert_gt(scree, 20, "the corpus has scree")
+	assert_gt(near, scree * 0.9, "scree sits at the feet of steep ground")
 
 
 func test_tile_exports() -> void:

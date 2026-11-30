@@ -230,13 +230,16 @@ func held(edit: Dictionary, lag := false) -> int:
 ## queued behind it, so the session is ready on return (a stroke's end or cancel; held()). The
 ## stroke's wet dressing lands then too (land_wet: held frames leave it), so the plants its release
 ## regrows read the shore its ground has, whether its settled derive has landed yet or not.
-func finish_held() -> void:
+## `ending` false lands only the frame (a test standing in for the next held frame's lag): the
+## wet dressing waits for the stroke's end, as on held frames.
+func finish_held(ending := true) -> void:
 	var started := Time.get_ticks_usec()
 	if session != null and session.take_held(true):
 		last_take_usec = Time.get_ticks_usec() - started
 		session.derive_told()
 		land(true)
-	land_wet()
+	if ending:
+		land_wet()
 
 
 ## Writes what the landed derives changed into the document: the heights (heights_only) and,

@@ -237,7 +237,7 @@ about 5 us a tile a pass, rule fields 7 us a tile). The ground's chunk streams o
 would be stages here too: phase 3 card 0 chose the displaced grid, whose tile exports are
 `tile_bytes` kinds 4 (R32F H2) and 5 (the tile's rule fields) and `tile_range`, not stages.
 
-The wet stage (card terraform-p3-shore-and-rock, `terra 22 shore`; `wet_rect` in `terra_fields.cpp`)
+The wet stage (card terraform-p3-shore-and-rock, `terra 22 shore`, `terra 23 shore gaps`; `wet_rect` in `terra_fields.cpp`)
 is the wet dressing, which `WaterDressing.refresh` made in GDScript on the section maps before. Per
 document sample it evaluates the ground table's wet rows (`ground_rules.json`: a class with `"wet":
 "bed"` or `"wet": "shore"`) over the same fields the rules stage reads, so the shore is painted once,
@@ -247,10 +247,15 @@ off as the bank rises 0.12 to 0.45 m above the water). The layout is `WaterDress
 consumers (the Painted shader's `water_weights`, `PainterZoneMaps`, the scatter) read it unchanged.
 Two fields serve the shore: `rise` (H2 less LN, the level of the body that carved the sample, which
 carve writes; 1000 where no body did) keeps the band off high banks, and `bank` (DW less up to
-`BANK_WANDER_M` 2.6 m of a two-octave world-position noise, `bank_wander`) gives it broad soft lobes
-rather than an even ribbon. One distance field serves every body, so a tributary and its river, or
-an authored pond and a generated one, share one bank. Past the water distance's cap a sample is
-all zero for one compare. The stage runs on held frames too (not deferred): `TerraBridge.land_wet`
+`BANK_WANDER_M` 3.2 m of a two-octave world-position noise at 4.5 and 1.6 m, `bank_wander`) gives it
+broad soft lobes rather than an even ribbon. The shore row's ceiling on `bank` is below zero (-0.5 m),
+so where the wander is low the grass reaches the water: on the corpus 77 % of the low banks carry a
+shore (part 2 of the card; at a 7 m broad scale and a ceiling of 0.35 every waterline had one and a pond
+read as an even ring). One distance field serves every body, so a tributary and its river, or an
+authored pond and a generated one, share one bank. Past the water distance's cap a sample is all zero
+for one compare. The `scree drift` row (concave `curv`, moderate slope) is CT's scree class at the feet
+of steep ground: 416 of the corpus's 440 scree samples lie within 2 m of ground past 40 degrees
+(`test_the_scree_row_sits_at_the_feet_of_steep_ground`), so no near-steep field was added. The stage runs on held frames too (not deferred): `TerraBridge.land_wet`
 copies it into `MapDocument.water_dressing` at a settled landing, at a stroke's end
 (`finish_held`, so the plants its release regrows read the new shore) and at the load, and while it
 does the water editor's jobs leave the dressing alone (`WaterEditor.derived_dressing`). A session
