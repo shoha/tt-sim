@@ -341,6 +341,10 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		f.top = top;
 		f.bottom = bottom;
 		f.width = r.hw * 2.0;
+		f.s0 = l.s[a];
+		f.s1 = l.s[b];
+		f.lip = (l.s[a] + l.s[b]) * 0.5;
+		fall_level(1.0, top, bottom, r.depth, &f.run);
 		r.falls.push_back(f);
 	};
 	// Flat reaches (card terraform-p2-bridge, from WaterConditioner.fit_levels' rule; card
@@ -428,6 +432,90 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 			r.chute[j] = float(lv[k] + drop * (1.0 - smoothstep(0.0, run, l.s[j] - s0)));
 		}
 	}
+}
+
+// The soft fall lip (card terraform-p3-falls; look study section 7, probe P6): WaterCarve.fall_profile
+// and HeightBrush.soft_tier_offset ported, so the carve's level line over a fall record curves over and
+// down as the painted curtain does (TerraWaterField's table follows WaterCarve.fall_shape's bank from
+// the lip), where it crossed the step over its one segment with a sharp edge. Their constants:
+// HeightBrush.TIER_*, WaterCarve.FALL_LIP_*, CREST_M, FALL_CREST_DEPTH_M, WaterFalls.PLUNGE_DEPTH_*.
+namespace {
+constexpr double TIER_FACE_DEG = 74.0;
+constexpr double TIER_MIN_FACE_M = 0.3;
+constexpr double TIER_LIP_SHARE = 0.3;
+constexpr double TIER_SOFTEN_M = 0.5;
+constexpr double FALL_LIP_M = 0.1;
+constexpr double FALL_LIP_WIDTH_M = 0.25;
+constexpr double CREST_M = -0.05;
+constexpr double FALL_CREST_DEPTH_M = 0.12;
+constexpr double PLUNGE_DEPTH_PER_DROP = 0.3;
+constexpr double PLUNGE_DEPTH_MIN_M = 0.2;
+constexpr double PLUNGE_DEPTH_MAX_M = 0.9;
+
+double tier_face_width(double rise) {
+	return std::max(TIER_MIN_FACE_M, std::abs(rise) / std::tan(TIER_FACE_DEG * (3.14159265358979323846 / 180.0)));
+}
+
+// Second antiderivative (from 0) of the sharp raising profile, its lip easing out over `w`.
+double tier_g2(double x, double rise, double lip, double face, double w) {
+	if (x <= 0.0) {
+		return 0.0;
+	}
+	double slope = (rise - lip) / face;
+	if (x < face) {
+		return slope * x * x * x / 6.0;
+	}
+	double g1_face = slope * face * face * 0.5;
+	double g2_face = slope * face * face * face / 6.0;
+	if (x < face + w) {
+		double d = x - face;
+		double q = 1.0 - d / w;
+		return g2_face + g1_face * d + rise * d * d * 0.5 - lip * w / 3.0 * (d - w * (1.0 - q * q * q * q) * 0.25);
+	}
+	double e = x - face - w;
+	double g1_top = g1_face + rise * w - lip * w / 3.0;
+	double g2_top = g2_face + g1_face * w + rise * w * w * 0.5 - lip * w * w * 0.25;
+	return g2_top + g1_top * e + rise * e * e * 0.5;
+}
+
+// The sharp raising profile averaged over the tent of half-width TIER_SOFTEN_M centred on `x`.
+double soft_tier_offset(double x, double rise, double lip, double face, double lip_width) {
+	double b = TIER_SOFTEN_M;
+	if (x + b <= 0.0) {
+		return 0.0;
+	}
+	if (x - b >= face + lip_width) {
+		return rise;
+	}
+	double g = tier_g2(x + b, rise, lip, face, lip_width) - 2.0 * tier_g2(x, rise, lip, face, lip_width) +
+			tier_g2(x - b, rise, lip, face, lip_width);
+	return std::clamp(g / (b * b), 0.0, rise);
+}
+} // namespace
+
+double fall_profile(double x, double drop) {
+	if (drop <= 0.0 || x <= 0.0) {
+		return 0.0;
+	}
+	double lip = std::min(FALL_LIP_M, drop * TIER_LIP_SHARE);
+	double face = tier_face_width(drop - lip);
+	double top = face + FALL_LIP_WIDTH_M + TIER_SOFTEN_M;
+	return drop - soft_tier_offset(top - x, drop, lip, face, FALL_LIP_WIDTH_M);
+}
+
+double fall_level(double x, double top, double bottom, double depth, double *run) {
+	double drop = top - bottom;
+	double sill = std::clamp(depth, -CREST_M, std::max(FALL_CREST_DEPTH_M, -CREST_M));
+	double plunge = std::clamp(PLUNGE_DEPTH_PER_DROP * drop, PLUNGE_DEPTH_MIN_M, PLUNGE_DEPTH_MAX_M);
+	double rise = drop - sill + depth + plunge;
+	if (run != nullptr) {
+		double lip = std::min(FALL_LIP_M, rise * TIER_LIP_SHARE);
+		*run = tier_face_width(rise - lip) + FALL_LIP_WIDTH_M + 2.0 * TIER_SOFTEN_M;
+	}
+	if (x <= 0.0) {
+		return top;
+	}
+	return std::max(bottom, top - fall_profile(x, rise));
 }
 
 double river_level_at(const River &r, double x, double z) {
@@ -586,6 +674,16 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				bool ramp = rv.chute[bk] != rv.level[bk] || rv.chute[bk + 1] != rv.level[bk + 1];
 				double Lb = ramp ? std::max(L, Lw) : Lw;
 				double s = rv.l.s[bk] + (rv.l.s[bk + 1] - rv.l.s[bk]) * bt;
+				// Over a fall record the line is the soft lip (fall_level): the upper level up to the
+				// lip, then curving over and down the face; past the step's segment it only ever
+				// raises the line (a chute starting there keeps its ramp).
+				for (const Fall &fa : rv.falls) {
+					if (s < fa.s0 || s > fa.lip + fa.run) {
+						continue;
+					}
+					double fl = fall_level(s - fa.lip, fa.top, fa.bottom, rv.depth);
+					L = s <= fa.s1 ? fl : std::max(L, fl);
+				}
 				double hw = rv.hw;
 				double c, f = -1e30;
 				if (d < hw) {
