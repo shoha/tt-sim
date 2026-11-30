@@ -206,6 +206,10 @@
   water-ice: oklch(0.93 0.030 235);
   water-strokes: 0.55;  water-stroke-len: 1.5;  water-boil: 3.2;  water-glints: 0.8;
   water-opacity: 0.92;  water-foam-width: 0.22;  ice-over: 0;
+
+  /* The painted key light, the fire's pools and the dusk sweep (card look-dusk-night): all off
+     here, so the level's sun lights the board as it stands (a probe sheet turns them on). */
+  key-min: 0;  moon-el: 0;  pool: 0;  sweep: 0;
 }
 
 @mood summer {

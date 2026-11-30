@@ -61,6 +61,25 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 	assert_eq(PainterSheet.HIGH_ONLY, [] as Array[String], "no mood is on the allow-list")
 
 
+## Card look-dusk-night: the core sheet leaves the key, the pools and the sweep off at every
+## mood and sun, and the two probe sheets (arms A and B) lint clean and turn the key on.
+func test_the_key_numbers_are_off_in_core_and_on_in_the_probe_sheets() -> void:
+	var core := PainterSheet.load_sheet("core")
+	for mood: String in PainterSheet.MOODS:
+		for elevation: float in [-8.0, 3.8, 30.0]:
+			for prop: String in ["key-min", "moon-el", "pool", "sweep"]:
+				assert_eq(PainterSheet.number(core, mood, prop, elevation), 0.0, prop)
+	for id: String in ["dn_a", "dn_b"]:
+		var text := FileAccess.get_file_as_string("res://painter/sheets/%s.sheet" % id)
+		assert_eq(PainterSheet.lint(PainterSheet.parse(text)), PackedStringArray(), id)
+		var sheet := PainterSheet.load_sheet(id)
+		assert_eq(PainterSheet.number(sheet, "summer", "moon-el", -8.0), 35.0, id)
+		assert_eq(PainterSheet.number(sheet, "dusk", "key-min", 3.8), 9.0, id)
+	var b := PainterSheet.load_sheet("dn_b")
+	assert_eq(PainterSheet.number(b, "summer", "pool", -8.0), 1.0, "arm B paints the pools")
+	assert_gt(PainterSheet.number(b, "dusk", "sweep", 3.8), 0.5, "arm B sweeps the dusk")
+
+
 func test_a_default_comes_from_the_keyframe_then_the_mood_then_the_sheet() -> void:
 	var keys := _three_keys().replace(
 		"@key high 60 { ", "@key high 60 { keep-grass: 0.9; floor: oklch(0.3 0.05 100); "

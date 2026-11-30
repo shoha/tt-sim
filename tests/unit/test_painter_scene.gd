@@ -63,6 +63,22 @@ func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() 
 	assert_eq(manager.get_render_style()["mood"], "summer")
 
 
+## Card look-dusk-night: the key's aim is the level's sun unless a sheet sets key-min or moon-el.
+func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> void:
+	var sun := Vector3(deg_to_rad(-3.8), deg_to_rad(203.0), 0.0)
+	assert_eq(PainterScene.key_rotation(sun, 3.8, 0.0, 0.0), sun, "off: the level's sun")
+	var raised := PainterScene.key_rotation(sun, 3.8, 9.0, 35.0)
+	assert_almost_eq(raised.x, deg_to_rad(-9.0), 1e-5, "raised to key-min")
+	assert_almost_eq(raised.y, sun.y, 1e-5, "same azimuth")
+	var high := Vector3(deg_to_rad(-48.0), 1.0, 0.0)
+	assert_eq(PainterScene.key_rotation(high, 48.0, 9.0, 35.0), high, "a high sun stays")
+	var night := Vector3(deg_to_rad(7.5), deg_to_rad(270.0), 0.0)
+	assert_eq(PainterScene.key_rotation(night, -7.5, 9.0, 0.0), night, "no moon: the sun below")
+	var moon := PainterScene.key_rotation(night, -7.5, 9.0, 35.0)
+	assert_almost_eq(moon.x, deg_to_rad(-35.0), 1e-5, "the moon stands at moon-el")
+	assert_almost_eq(moon.y, deg_to_rad(90.0), 1e-5, "on the far side of the sky")
+
+
 func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:
 	# PainterWarmup's pipelines belong to a world: the first Painted check after a level's apply asks
 	# for a run over the new one (a headless run never reaches it, so the flag stays set here).

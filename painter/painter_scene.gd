@@ -17,7 +17,10 @@ extends RefCounted
 ## fog stays the preset's and the weather's), and a softer shadow filter (shadow_blur 1.0: at the
 ## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, the
 ## spike's eave probe, 2026-11-12). The sun's direction, its shadows on or off, softness and
-## darkness, the time of day and the preset's fog stay the level's.
+## darkness, the time of day and the preset's fog stay the level's, but for a sheet that sets
+## key-min or moon-el (card look-dusk-night's probe sheets): then the key light stands no lower
+## than key-min while the sun is up and comes from a moon on the far side of the sky while it is
+## down (key_rotation()); the tones still follow the true sun's elevation.
 ##
 ## Exact restore. take() remembers every property it is about to write, once per Environment and
 ## per sun, and release_env() / release_sun() put those values back. The manager releases before
@@ -47,11 +50,17 @@ const ENV_PROPS: Array[StringName] = [
 	&"adjustment_enabled",
 	&"fog_light_color",
 ]
-## Sun properties Painted writes (and restores).
-const SUN_PROPS: Array[StringName] = [&"light_color", &"light_energy", &"shadow_blur"]
+## Sun properties Painted writes (and restores). The rotation only moves under a sheet whose
+## key-min or moon-el is set (key_rotation()).
+const SUN_PROPS: Array[StringName] = [
+	&"light_color", &"light_energy", &"shadow_blur", &"rotation"
+]
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
+## The published sun's weight while the key is aimed away from the level's sun (the true sun's:
+## the fire's lights and the plants' ambient cut follow the real time of day), -1 otherwise.
+var key_weight := -1.0
 
 var _env: Environment = null
 var _env_saved: Dictionary = {}
@@ -86,6 +95,7 @@ func take(
 		if _sun_saved.is_empty():
 			_sun_saved = _snapshot(sun, SUN_PROPS)
 		_apply_sun(sun, tones)
+		_aim_key(sun, sheet, mood, elevation, float(tones["sun-energy"]))
 	applied = {"sheet": sheet_id, "mood": mood, "elevation": elevation, "tones": tones}
 	return true
 
@@ -106,6 +116,7 @@ func release_sun() -> void:
 		_restore(_sun, _sun_saved)
 	_sun_saved = {}
 	_sun = null
+	key_weight = -1.0
 	if _env_saved.is_empty():
 		applied = {}
 
@@ -161,6 +172,37 @@ func _apply_sun(sun: DirectionalLight3D, tones: Dictionary) -> void:
 	sun.light_color = tones["sun"]
 	sun.light_energy = float(tones["sun-energy"])
 	sun.shadow_blur = SHADOW_BLUR
+
+
+# The key's direction from the remembered (Classic) rotation, so a second take never stacks.
+func _aim_key(
+	sun: DirectionalLight3D, sheet: Dictionary, mood: String, elevation: float, energy: float
+) -> void:
+	var base := Vector3(_sun_saved.get(&"rotation", sun.rotation))
+	var key_min := PainterSheet.number(sheet, mood, "key-min", elevation)
+	var moon_el := PainterSheet.number(sheet, mood, "moon-el", elevation)
+	var aimed := key_rotation(base, elevation, key_min, moon_el)
+	sun.rotation = aimed
+	key_weight = -1.0
+	if aimed != base:
+		var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
+		key_weight = clampf(energy, 0.0, 1.0) * high
+
+
+## The key light's rotation (radians, DefaultSun's frame: x is minus the elevation, y the azimuth)
+## for a sun at [param rotation] standing [param elevation] degrees up, under a sheet's key-min
+## and moon-el (degrees): unchanged while both are 0 or the sun stands at key-min or higher;
+## raised to key-min while the sun is up but lower (under about 4 degrees the ground's terminator
+## guard turns all level ground to shade); turned to the far side of the sky at moon-el while
+## the sun is under the horizon (a sun from below lights no ground). Pure.
+static func key_rotation(
+	rotation: Vector3, elevation: float, key_min: float, moon_el: float
+) -> Vector3:
+	if elevation < 0.0 and moon_el > 0.0:
+		return Vector3(-deg_to_rad(moon_el), fposmod(rotation.y + PI, TAU), rotation.z)
+	if elevation >= 0.0 and elevation < key_min:
+		return Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
+	return rotation
 
 
 ## The far ground's tone: the mood's ground pulled toward its haze (OKLab), what the sky shows

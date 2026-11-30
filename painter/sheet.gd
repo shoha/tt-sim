@@ -155,6 +155,11 @@ const DEFAULT_ROLES: Array[String] = [
 ## in seconds (water-boil), how much of the sun's side glints (water-glints), the wash's deepest
 ## alpha (water-opacity), the shore ribbon's width in metres (water-foam-width) and how far still
 ## water freezes (ice-over, 0 to 1: winter's).
+## The painted key light (PainterScene, card look-dusk-night; 0 leaves the level's sun as it is):
+## the lowest elevation in degrees the key stands at while the sun is up (key-min), and the
+## moon's elevation in degrees, the key turned to the far side of the sky while the sun is under
+## the horizon (moon-el). The ground's warm pools under the fire's lights (pool, 0 to 1) and the
+## dusk sky swept across its lit side, warm toward the sun and cool away (sweep, 0 to 1).
 const DEFAULT_NUMBERS: Array[String] = [
 	"shade-hue",
 	"shade-pull",
@@ -297,6 +302,10 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"water-opacity",
 	"water-foam-width",
 	"ice-over",
+	"key-min",
+	"moon-el",
+	"pool",
+	"sweep",
 ]
 ## Below this OKLCH chroma a colour's hue is meaningless: a blend takes the other end's hue.
 const GREY_CHROMA := 0.02

@@ -62,6 +62,13 @@ uniform float mark_thin = 0.25;
 uniform vec2 mark_px = vec2(0.06, 0.16);
 // The cast shadow step's wiggle (attenuation units) by the brush streak.
 uniform float cut_amp = 0.0;
+// Card look-dusk-night's arm B (a probe; 0 is off): the fire's lights paint a warm pool on the
+// ground in two firm steps (pool_k), and the dusk sky sweeps across the lit side, toward the
+// horizon's warm tone where the ground faces the sun and the zenith's cool one away (sweep_k).
+uniform float pool_k = 0.0;
+uniform float sweep_k = 0.0;
+uniform vec3 sweep_warm = vec3(1.0, 0.7, 0.5);
+uniform vec3 sweep_cool = vec3(0.5, 0.5, 0.8);
 // The path surfaces (PainterGroundPaths): per slot two variants of the lit and the shade colour
 // (LINEAR) and a pattern (PainterGroundRoles.PATH_KINDS: 0 dirt, 1 cobble, 2 plates, 3 tiles,
 // 4 gravel, 5 planks); the slot map (R8, the slot index, 255 none) or, with no map, the one slot
@@ -1146,7 +1153,21 @@ void light() {
 			? step(rel + (f_edge - 0.5) * 0.15, turn)
 			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge - 0.5) * 0.15);
 		float shade = max(cast, turned);
-		vec3 col = mix(f_lit, f_shd, shade);
+		vec3 lit = f_lit;
+		if (sweep_k > 0.0) {
+			// The sky's gradient on the lit side: a bank toward the sun warm, away cool, and slow
+			// broad drifts across level ground, each at the lit colour's own luminance.
+			vec2 sxz = lw.xz / max(length(lw.xz), 1e-4);
+			float face = dot(normalize(f_n).xz, sxz) * 6.0;
+			float wander = sin(dot(v_xz, sxz) * 0.09 + 1.3) * 0.55
+				+ sin(dot(v_xz, vec2(-sxz.y, sxz.x)) * 0.05) * 0.35;
+			float s = clamp(face + wander, -1.0, 1.0);
+			float l0 = lum(lit);
+			vec3 warm = sweep_warm * (l0 / max(lum(sweep_warm), 1e-3));
+			vec3 cool = sweep_cool * (l0 / max(lum(sweep_cool), 1e-3));
+			lit = mix(lit, s > 0.0 ? warm : cool, abs(s) * sweep_k);
+		}
+		vec3 col = mix(lit, f_shd, shade);
 		// Contact occlusion (card painter-tree-ground): what stands on the ground shuts out the sky,
 		// not the sun, so the pool is a step below the shade colour (a little cooler) and only where
 		// the ground is already in shade: each shadow is darkest at its root, and the sunlit ground
@@ -1164,5 +1185,16 @@ void light() {
 			col *= mix(vec3(1.0), vec3(0.74, 0.84, 0.8), f_tok);
 		}
 		DIFFUSE_LIGHT += col;
+	} else if (pool_k > 0.0) {
+		// A fire's light (FireLights; arm B): its reach as a share of a full light's, in two firm
+		// steps, lifting the shade toward a warm lit tone in the light's own hue.
+		float peak = max(LIGHT_COLOR.r, max(LIGHT_COLOR.g, LIGHT_COLOR.b));
+		float a = ATTENUATION * peak / (18.0 * PI);
+		float band = smoothstep(0.10, 0.14, a) * 0.55 + smoothstep(0.40, 0.46, a) * 0.45;
+		// A saturated, luminous gold (round 2: the light's own hue at the lit tone's value read as
+		// a muddy brown wash).
+		vec3 hue = pow(LIGHT_COLOR / max(peak, 1e-4), vec3(1.5));
+		vec3 warm = hue * max(lum(f_lit) * 3.0, 0.55);
+		DIFFUSE_LIGHT += max(warm - f_shd, vec3(0.0)) * band * pool_k;
 	}
 }
