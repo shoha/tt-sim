@@ -61,23 +61,26 @@ func test_the_core_sheet_passes_its_lint_and_has_every_mood() -> void:
 	assert_eq(PainterSheet.HIGH_ONLY, [] as Array[String], "no mood is on the allow-list")
 
 
-## Card look-dusk-night: the core sheet leaves the key, the pools and the sweep off at every
-## mood and sun, and the two probe sheets (arms A and B) lint clean and turn the key on.
-func test_the_key_numbers_are_off_in_core_and_on_in_the_probe_sheets() -> void:
+## Card look-dusk-night (owner, board item 53: arm A): every mood's key stands at least 9 degrees
+## up by day and comes from a moon 35 degrees up by night, at every sun.
+func test_the_core_sheet_raises_the_key_and_lights_the_night_from_a_moon() -> void:
 	var core := PainterSheet.load_sheet("core")
 	for mood: String in PainterSheet.MOODS:
 		for elevation: float in [-8.0, 3.8, 30.0]:
-			for prop: String in ["key-min", "moon-el", "pool", "sweep"]:
-				assert_eq(PainterSheet.number(core, mood, prop, elevation), 0.0, prop)
-	for id: String in ["dn_a", "dn_b"]:
-		var text := FileAccess.get_file_as_string("res://painter/sheets/%s.sheet" % id)
-		assert_eq(PainterSheet.lint(PainterSheet.parse(text)), PackedStringArray(), id)
-		var sheet := PainterSheet.load_sheet(id)
-		assert_eq(PainterSheet.number(sheet, "summer", "moon-el", -8.0), 35.0, id)
-		assert_eq(PainterSheet.number(sheet, "dusk", "key-min", 3.8), 9.0, id)
-	var b := PainterSheet.load_sheet("dn_b")
-	assert_eq(PainterSheet.number(b, "summer", "pool", -8.0), 1.0, "arm B paints the pools")
-	assert_gt(PainterSheet.number(b, "dusk", "sweep", 3.8), 0.5, "arm B sweeps the dusk")
+			assert_eq(PainterSheet.number(core, mood, "key-min", elevation), 9.0, mood)
+			assert_eq(PainterSheet.number(core, mood, "moon-el", elevation), 35.0, mood)
+
+
+## Under the moon each mood's moonlit ground stays a night value: its lit step no more than a
+## small lift over the role (round 1's 0.14 read as a pale mint day), and a moon bright enough to
+## light a token (sun-energy at least 0.75).
+func test_every_night_key_keeps_the_moonlit_ground_a_night_value() -> void:
+	var core := PainterSheet.load_sheet("core")
+	for mood: String in PainterSheet.MOODS:
+		for prefix: String in ["ground-", "grass-"]:
+			var lift := PainterSheet.number(core, mood, prefix + "lit-lift", -8.0)
+			assert_lte(lift, 0.08, "%s %slit-lift at night" % [mood, prefix])
+		assert_gte(PainterSheet.number(core, mood, "sun-energy", -8.0), 0.75, mood)
 
 
 func test_a_default_comes_from_the_keyframe_then_the_mood_then_the_sheet() -> void:

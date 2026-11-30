@@ -207,9 +207,14 @@
   water-strokes: 0.55;  water-stroke-len: 1.5;  water-boil: 3.2;  water-glints: 0.8;
   water-opacity: 0.92;  water-foam-width: 0.22;  ice-over: 0;
 
-  /* The painted key light, the fire's pools and the dusk sweep (card look-dusk-night): all off
-     here, so the level's sun lights the board as it stands (a probe sheet turns them on). */
-  key-min: 0;  moon-el: 0;  pool: 0;  sweep: 0;
+  /* The painted key light (card look-dusk-night, owner 2026-11-30, board item 53: arm A). The key
+     never stands under 9 degrees while the sun is up (under 4 the ground's edge-on guard turned
+     all level ground to shade, 18.4 to 20 h under DefaultSun), and comes from a moon 35 degrees up
+     on the far side of the sky while the sun is down (a sun under the horizon lights no ground);
+     PainterScene turns it from one to the other across the horizon. Each mood's night key is
+     tuned for a moonlit board: a small lit lift, a deep shade, a moon strong enough to light a
+     token's top. */
+  key-min: 9;  moon-el: 35;
 }
 
 @mood summer {
@@ -258,37 +263,43 @@
     tree-cast: 0.45;  crown-lit-pull: 0.3;  crown-lit-lift: 0.05;  crown-lit-chroma: 1.05;
     crown-shade-lift: 0.07;
   }
-  /* Moonlight: a blue night where the board still reads. The moon (the level's sun under the
-     horizon) is a strong cool key over a deeper ambient, so lit and shaded sides part. The shade
-     is a dark slate, not a saturated blue (painter-a1c read the full pull as electric navy): the
-     prototype's grimdark is the guide, low chroma, teal greens. */
+  /* Moonlight: a deep blue night where the board still reads. The moon (the key from the far
+     side of the sky, 35 degrees up) is a silver light strong enough to light a token's top (the
+     ground's tones do not follow the energy); the moonlit meadow a muted blue at a night value
+     (look-dusk-night round 1: a lift of 0.14 read as a pale mint day; A's teal-slate at hue 200
+     read slate, not blue), the trees a step greener than it so they part, the shade a deep
+     ultramarine. The water a mid blue, lighter than the cast shadows (it was the darkest thing
+     on the board). */
   @key night -8 {
-    sun: oklch(0.84 0.035 245);  sun-energy: 0.45;
+    sun: oklch(0.90 0.040 240);  sun-energy: 0.95;
     sky: oklch(0.30 0.050 262);  horizon: oklch(0.42 0.045 262);
-    ambient: oklch(0.52 0.055 245);  ambient-energy: 0.55;
+    ambient: oklch(0.52 0.055 245);  ambient-energy: 0.5;
     haze: oklch(0.42 0.050 266);
-    ground: oklch(0.46 0.060 166);  leaf: oklch(0.46 0.070 182);  bark: oklch(0.34 0.025 40);
-    needle: oklch(0.32 0.050 196);
+    ground: oklch(0.42 0.076 240);  leaf: oklch(0.46 0.070 192);  bark: oklch(0.34 0.025 40);
+    needle: oklch(0.32 0.050 205);
     stone: oklch(0.52 0.030 260);  path: oklch(0.60 0.045 255);
     roof-clay: oklch(0.42 0.075 20);  roof-slate: oklch(0.38 0.035 265);  roof-shingle: oklch(0.36 0.040 300);
     roof-turf: oklch(0.38 0.060 180);  roof-thatch: oklch(0.52 0.050 70);
     plaster: oklch(0.62 0.030 250);  wall-stone: oklch(0.55 0.025 255);
     wall-log: oklch(0.40 0.030 50);  wall-boards: oklch(0.44 0.025 60);  timber: oklch(0.32 0.025 40);
-    floor: oklch(0.38 0.050 190);  shore: oklch(0.55 0.040 250);  grass: oklch(0.43 0.065 170);
-    drift: oklch(0.58 0.050 220);  litter: oklch(0.40 0.040 240);
+    floor: oklch(0.38 0.060 232);  shore: oklch(0.55 0.040 250);  grass: oklch(0.43 0.068 222);
+    drift: oklch(0.58 0.050 230);  litter: oklch(0.40 0.040 245);
     flower-gold: oklch(0.66 0.070 95);  flower-rose: oklch(0.52 0.070 345);
     flower-violet: oklch(0.46 0.080 290);  flower-white: oklch(0.80 0.035 250);
     flower-red: oklch(0.48 0.080 30);  flower-blue: oklch(0.50 0.070 260);
-    shade-hue: 215;  shade-pull: 0.35;  shade-depth: 0.62;  shade-keep: 0.5;
-    lit-hue: 220;  lit-pull: 0.35;  lit-lift: 0.14;
-    ground-shade-pull: 0.3;  ground-shade-depth: 0.68;  ground-shade-keep: 0.4;  ground-lit-lift: 0.12;
-    grass-shade-keep: 0.4;
-    crown-shade-hue: 225;  crown-shade-pull: 0.4;  crown-shade-keep: 0.6;  tree-cast: 0.4;
-    /* Water under the moon: a deep indigo, low-contrast strokes, a sparse silver glint. */
-    water-shallow: oklch(0.42 0.070 235);  water-mid: oklch(0.33 0.075 255);
-    water-deep: oklch(0.26 0.075 265);  water-lit: oklch(0.45 0.060 250);
-    water-shade: oklch(0.22 0.070 270);  water-foam: oklch(0.80 0.030 250);
-    water-glint: oklch(0.88 0.040 250);  water-glints: 0.35;  water-strokes: 0.4;
+    shade-hue: 262;  shade-pull: 0.6;  shade-depth: 0.62;  shade-keep: 0.5;
+    lit-hue: 235;  lit-pull: 0.3;  lit-lift: 0.14;
+    ground-shade-pull: 0.75;  ground-shade-depth: 0.6;  ground-shade-keep: 0.35;  ground-lit-lift: 0.05;
+    ground-lit-pull: 0.3;  grass-shade-keep: 0.35;  grass-lit-pull: 0.3;  grass-lit-lift: 0.05;
+    crown-shade-hue: 248;  crown-shade-pull: 0.5;  crown-shade-keep: 0.6;  tree-cast: 0.5;
+    crown-lit-pull: 0.3;  crown-lit-lift: 0.08;
+    /* Water under the moon: a moonlit blue body about the meadow's value but bluer and fuller (at
+       0.40 deep it still read darker than the meadow, beside the shadows), over a lighter
+       shallow band, low-contrast strokes, a sparse silver glint. */
+    water-shallow: oklch(0.58 0.070 228);  water-mid: oklch(0.51 0.090 245);
+    water-deep: oklch(0.46 0.095 252);  water-lit: oklch(0.63 0.060 240);
+    water-shade: oklch(0.36 0.085 262);  water-foam: oklch(0.82 0.030 245);
+    water-glint: oklch(0.90 0.040 245);  water-glints: 0.35;  water-strokes: 0.4;
   }
 }
 
@@ -345,39 +356,47 @@
     sky: oklch(0.52 0.085 295);  horizon: oklch(0.66 0.120 38);
     ambient: oklch(0.62 0.080 295);  ambient-energy: 0.62;
     haze: oklch(0.60 0.085 310);
-    ground: oklch(0.62 0.115 104);  leaf: oklch(0.58 0.122 138);  bark: oklch(0.38 0.055 45);
+    ground: oklch(0.62 0.098 100);  leaf: oklch(0.58 0.122 138);  bark: oklch(0.38 0.055 45);
     stone: oklch(0.49 0.035 50);  path: oklch(0.72 0.060 58);
     roof-clay: oklch(0.47 0.125 28);  roof-slate: oklch(0.41 0.050 290);  roof-shingle: oklch(0.41 0.060 20);
     roof-turf: oklch(0.46 0.085 125);  roof-thatch: oklch(0.55 0.090 58);
-    floor: oklch(0.57 0.095 106);  grass: oklch(0.60 0.125 114);
+    floor: oklch(0.57 0.095 106);  grass: oklch(0.60 0.105 112);
+    /* The lit planes turn a Ghibli peach toward the last sun (look-dusk-night: at a 0.3 pull the
+       raised key's lit ground read apricot-olive, at 0.75 and a 0.13 lift a salmon terracotta),
+       lighter and a little less chroma than gold, so the board is peach against the lilac shade,
+       not an orange monotone. */
+    ground-lit-pull: 0.6;  ground-lit-lift: 0.15;  grass-lit-pull: 0.5;  grass-lit-lift: 0.12;
     /* The last sun lights a crown's edge apricot to gold: toward the sun's hue and lighter than
        the green under it, a gold that still leans green (painter-trees-polish2: at 0.85 pull and
        1.25 chroma the crowns read as autumn; polish3: at 0.72 and 0.95 a khaki-beige lit side on
        dark green, two flat colours). The leaf a step livelier, so its green is the middle value. */
     crown-lit-pull: 0.6;  crown-lit-lift: 0.15;  crown-lit-chroma: 1.0;
   }
-  /* After sunset: a violet night, warmer than summer's. */
+  /* After sunset: a violet night, warmer than summer's, under the moon: a blue-violet moonlit
+     meadow at a night value, the mood's lilac shade. */
   @key night -8 {
-    sun: oklch(0.80 0.060 290);  sun-energy: 0.4;
+    sun: oklch(0.86 0.050 285);  sun-energy: 0.9;
     sky: oklch(0.28 0.070 290);  horizon: oklch(0.40 0.075 320);
-    ambient: oklch(0.48 0.095 290);  ambient-energy: 0.55;
+    ambient: oklch(0.48 0.095 290);  ambient-energy: 0.5;
     haze: oklch(0.40 0.060 300);
-    ground: oklch(0.42 0.065 170);  leaf: oklch(0.42 0.070 188);  bark: oklch(0.32 0.025 30);
+    ground: oklch(0.41 0.065 250);  leaf: oklch(0.42 0.070 195);  bark: oklch(0.32 0.025 30);
+    ground-lit-pull: 0.3;  ground-lit-lift: 0.05;  grass-lit-pull: 0.3;  grass-lit-lift: 0.05;
+    ground-shade-depth: 0.6;  crown-lit-pull: 0.3;  crown-lit-lift: 0.08;
     needle: oklch(0.30 0.050 200);  bark-shade-pull: 0.05;
     stone: oklch(0.46 0.035 290);  path: oklch(0.56 0.050 300);
     roof-clay: oklch(0.38 0.080 15);  roof-slate: oklch(0.34 0.040 285);  roof-shingle: oklch(0.33 0.045 320);
     roof-turf: oklch(0.35 0.060 175);  roof-thatch: oklch(0.47 0.055 60);
     plaster: oklch(0.56 0.040 295);  wall-stone: oklch(0.48 0.035 290);
     wall-log: oklch(0.36 0.030 30);  wall-boards: oklch(0.40 0.030 40);  timber: oklch(0.30 0.025 30);
-    floor: oklch(0.35 0.055 200);  shore: oklch(0.50 0.045 290);  grass: oklch(0.39 0.070 180);
+    floor: oklch(0.35 0.060 240);  shore: oklch(0.50 0.045 290);  grass: oklch(0.39 0.068 235);
     drift: oklch(0.55 0.055 290);  litter: oklch(0.38 0.045 300);
     flower-gold: oklch(0.62 0.070 85);  flower-rose: oklch(0.48 0.075 340);
     flower-violet: oklch(0.42 0.085 295);  flower-white: oklch(0.74 0.040 300);
     flower-red: oklch(0.46 0.080 30);  flower-blue: oklch(0.46 0.075 265);
     lit-hue: 250;  lit-pull: 0.4;  lit-lift: 0.15;
-    water-shallow: oklch(0.42 0.070 270);  water-mid: oklch(0.33 0.080 285);
-    water-deep: oklch(0.26 0.080 295);  water-lit: oklch(0.46 0.070 300);
-    water-shade: oklch(0.22 0.075 300);  water-foam: oklch(0.80 0.035 290);
+    water-shallow: oklch(0.56 0.070 262);  water-mid: oklch(0.49 0.088 278);
+    water-deep: oklch(0.44 0.090 286);  water-lit: oklch(0.61 0.070 295);
+    water-shade: oklch(0.34 0.082 295);  water-foam: oklch(0.80 0.035 290);
     water-glint: oklch(0.88 0.050 290);  water-glints: 0.35;  water-strokes: 0.4;
   }
 }
@@ -439,20 +458,24 @@
     roof-turf: oklch(0.31 0.040 155);  roof-thatch: oklch(0.40 0.045 70);
     lit-hue: 60;  lit-pull: 0.5;
   }
-  /* A cold, near-black night that still separates the board's masses. */
+  /* A cold, near-black night that still separates the board's masses: under the moon a dark slate
+     blue lit side a small step over a deep shade (the mood's lit lifts of 0.14 to 0.2 would turn
+     the moonlit ground and its grass pale), a moon that lights a token's top. */
   @key night -8 {
-    sun: oklch(0.76 0.030 240);  sun-energy: 0.4;
+    sun: oklch(0.80 0.030 240);  sun-energy: 0.8;
+    ground-lit-lift: 0.06;  ground-lit-pull: 0.4;  grass-lit-lift: 0.05;  grass-lit-pull: 0.3;
+    crown-lit-lift: 0.06;  crown-lit-pull: 0.3;
     sky: oklch(0.20 0.020 250);  horizon: oklch(0.30 0.025 245);
     ambient: oklch(0.42 0.040 240);  ambient-energy: 0.55;
     haze: oklch(0.32 0.025 240);
-    ground: oklch(0.28 0.035 190);  leaf: oklch(0.33 0.040 195);  bark: oklch(0.26 0.020 30);
+    ground: oklch(0.29 0.038 218);  leaf: oklch(0.33 0.040 195);  bark: oklch(0.26 0.020 30);
     needle: oklch(0.27 0.035 200);
     stone: oklch(0.34 0.015 240);  path: oklch(0.42 0.025 240);
     roof-clay: oklch(0.28 0.050 25);  roof-slate: oklch(0.26 0.020 240);  roof-shingle: oklch(0.25 0.025 280);
     roof-turf: oklch(0.26 0.035 185);  roof-thatch: oklch(0.36 0.030 70);
     plaster: oklch(0.46 0.020 240);  wall-stone: oklch(0.36 0.015 240);
     wall-log: oklch(0.29 0.020 40);  wall-boards: oklch(0.32 0.018 60);  timber: oklch(0.24 0.015 30);
-    floor: oklch(0.24 0.030 200);  grass: oklch(0.29 0.040 190);  drift: oklch(0.40 0.030 230);
+    floor: oklch(0.24 0.032 215);  grass: oklch(0.29 0.040 212);  drift: oklch(0.40 0.030 230);
     flower-gold: oklch(0.50 0.040 90);  flower-white: oklch(0.60 0.020 240);
     lit-hue: 235;  lit-pull: 0.4;
     water-shallow: oklch(0.38 0.050 225);  water-mid: oklch(0.30 0.055 240);
@@ -561,9 +584,11 @@
     floor: oklch(0.80 0.035 300);  lit-hue: 55;  lit-pull: 0.45;
   }
   /* Snow under the moon: the brightest night of the moods, a quiet blue (the full pull read as
-     electric blue shade in painter-a1c's numbers, chroma 0.15). */
+     electric blue shade in painter-a1c's numbers, chroma 0.15). The moon lights a token's top;
+     the straw's lit lift small, so the tufts stay night shapes on the moonlit snow. */
   @key night -8 {
-    sun: oklch(0.86 0.030 250);  sun-energy: 0.5;
+    sun: oklch(0.88 0.030 250);  sun-energy: 0.9;
+    grass-lit-lift: 0.04;  crown-lit-lift: 0.06;
     sky: oklch(0.32 0.045 262);  horizon: oklch(0.46 0.040 262);
     ambient: oklch(0.56 0.045 258);  ambient-energy: 0.55;
     haze: oklch(0.48 0.045 262);
@@ -625,27 +650,30 @@
     roof-turf: oklch(0.58 0.105 98);  roof-thatch: oklch(0.71 0.075 75);
     floor: oklch(0.57 0.100 62);  lit-hue: 65;  lit-pull: 0.55;
   }
-  /* A clear autumn night: blue, with the crowns still a dull rust. */
+  /* A clear autumn night: blue, with the crowns still a dull rust. Under the moon the meadow a
+     muted blue-green at a night value (the default lifts, 0.12 and 0.2, read as a pale day). */
   @key night -8 {
-    sun: oklch(0.82 0.050 250);  sun-energy: 0.45;
+    sun: oklch(0.88 0.045 245);  sun-energy: 0.9;
     sky: oklch(0.30 0.055 262);  horizon: oklch(0.42 0.055 268);
-    ambient: oklch(0.52 0.085 260);  ambient-energy: 0.55;
+    ambient: oklch(0.52 0.085 260);  ambient-energy: 0.5;
     haze: oklch(0.42 0.045 262);
-    ground: oklch(0.45 0.060 160);  leaf: oklch(0.42 0.060 40);  bark: oklch(0.31 0.025 35);
+    ground: oklch(0.42 0.066 228);  leaf: oklch(0.42 0.060 40);  bark: oklch(0.31 0.025 35);
+    ground-lit-pull: 0.3;  ground-lit-lift: 0.05;  grass-lit-pull: 0.3;  grass-lit-lift: 0.05;
+    ground-shade-depth: 0.6;  crown-lit-lift: 0.06;
     stone: oklch(0.50 0.030 255);  path: oklch(0.58 0.040 255);
     roof-clay: oklch(0.36 0.065 15);  roof-slate: oklch(0.37 0.035 262);  roof-shingle: oklch(0.36 0.045 300);
     roof-turf: oklch(0.40 0.060 150);  roof-thatch: oklch(0.52 0.045 70);
     plaster: oklch(0.60 0.030 250);  wall-stone: oklch(0.52 0.028 255);
     wall-log: oklch(0.40 0.030 45);  wall-boards: oklch(0.44 0.026 60);  timber: oklch(0.31 0.025 35);
-    floor: oklch(0.38 0.055 60);  shore: oklch(0.54 0.040 250);  grass: oklch(0.44 0.060 150);
+    floor: oklch(0.38 0.055 60);  shore: oklch(0.54 0.040 250);  grass: oklch(0.43 0.060 205);
     drift: oklch(0.56 0.045 230);  litter: oklch(0.40 0.055 40);
     flower-gold: oklch(0.62 0.070 85);  flower-rose: oklch(0.48 0.070 345);
     flower-violet: oklch(0.44 0.080 290);  flower-white: oklch(0.78 0.035 250);
     flower-red: oklch(0.46 0.075 30);  flower-blue: oklch(0.46 0.070 262);
     shade-hue: 270;  shade-pull: 1.2;  lit-hue: 235;  lit-pull: 0.45;
-    water-shallow: oklch(0.42 0.070 235);  water-mid: oklch(0.33 0.075 255);
-    water-deep: oklch(0.26 0.075 265);  water-lit: oklch(0.45 0.060 250);
-    water-shade: oklch(0.22 0.070 270);  water-foam: oklch(0.80 0.030 250);
+    water-shallow: oklch(0.58 0.070 228);  water-mid: oklch(0.51 0.090 245);
+    water-deep: oklch(0.46 0.095 252);  water-lit: oklch(0.63 0.060 240);
+    water-shade: oklch(0.36 0.085 262);  water-foam: oklch(0.80 0.030 250);
     water-glint: oklch(0.88 0.040 250);  water-glints: 0.35;  water-strokes: 0.4;
   }
 }

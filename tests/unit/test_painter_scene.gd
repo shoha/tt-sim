@@ -65,6 +65,14 @@ func test_painted_takes_the_light_from_the_sheet_and_keeps_the_suns_direction() 
 
 ## Card look-dusk-night: the key's aim is the level's sun unless a sheet sets key-min or moon-el.
 func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> void:
+	# At the horizon the key is half way along the arc over the sky from the raised sun (9 up) to
+	# the moon (35 up on the far side): 9 + 136 / 2 degrees up on the sun's side.
+	var dusk := Vector3(0.0, deg_to_rad(210.0), 0.0)
+	var mid := Basis.from_euler(PainterScene.key_rotation(dusk, 0.0, 9.0, 35.0)).z
+	assert_almost_eq(rad_to_deg(asin(mid.y)), 77.0, 0.5, "half way: high over the sun's side")
+	assert_gt(Vector2(mid.x, mid.z).dot(Vector2(sin(dusk.y), cos(dusk.y))), 0.0, "the sun's side")
+	assert_almost_eq(PainterScene.key_dip(0.0), 1.0 - PainterScene.KEY_DIP, 1e-5, "dimmest there")
+	assert_eq(PainterScene.key_dip(4.0), 1.0, "no dip outside the turn")
 	var sun := Vector3(deg_to_rad(-3.8), deg_to_rad(203.0), 0.0)
 	assert_eq(PainterScene.key_rotation(sun, 3.8, 0.0, 0.0), sun, "off: the level's sun")
 	var raised := PainterScene.key_rotation(sun, 3.8, 9.0, 35.0)
@@ -77,6 +85,41 @@ func test_the_key_is_raised_at_a_low_sun_and_turned_to_the_moon_at_night() -> vo
 	var moon := PainterScene.key_rotation(night, -7.5, 9.0, 35.0)
 	assert_almost_eq(moon.x, deg_to_rad(-35.0), 1e-5, "the moon stands at moon-el")
 	assert_almost_eq(moon.y, deg_to_rad(90.0), 1e-5, "on the far side of the sky")
+
+
+## Scrubbing the time of day across sunset and sunrise in small steps, under every mood: the key
+## turns from the raised sun to the moon and back with no step in its direction or its energy
+## (before the fade the key jumped 136 degrees in one step at the horizon).
+func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
+	const STEP_H := 0.05
+	const MAX_TURN_DEG := 6.0
+	const MAX_ENERGY := 0.08
+	for preset: String in ["outdoor_day", "outdoor_sunset", "outdoor_overcast", "arctic", "desert"]:
+		var manager := _manager(preset)
+		RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+		manager.apply_render_style()
+		var sun := manager.get_sun_light()
+		for span: Vector2 in [Vector2(17.0, 21.5), Vector2(2.5, 8.0)]:
+			var worst := Vector2.ZERO
+			var last_dir := Vector3.ZERO
+			var last_energy := 0.0
+			var low := INF
+			for i in int(roundf((span.y - span.x) / STEP_H)) + 1:
+				manager.apply_sun_settings(DefaultSun.settings_for_time(span.x + i * STEP_H))
+				var dir := Basis.from_euler(sun.rotation).z
+				low = minf(low, rad_to_deg(asin(dir.y)))
+				if i > 0:
+					worst.x = maxf(worst.x, rad_to_deg(dir.angle_to(last_dir)))
+					worst.y = maxf(worst.y, absf(sun.light_energy - last_energy))
+				last_dir = dir
+				last_energy = sun.light_energy
+			var what := "%s %s: worst step %.2f deg, %.3f energy" % [preset, span, worst.x, worst.y]
+			gut.p(what)
+			assert_lt(worst.x, MAX_TURN_DEG, what)
+			assert_lt(worst.y, MAX_ENERGY, what)
+			assert_gt(low, 8.9, "%s: the key never stands under key-min" % what)
+		RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+		manager.apply_render_style()
 
 
 func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:

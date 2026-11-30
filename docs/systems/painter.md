@@ -91,11 +91,28 @@ settings file of the user folder they run in, so a folder with no stored look re
 ## Who owns the light
 
 Owner, 2026-11-12: time of day, the sun controls and the 18 presets stay user controls; the
-sheet interpolates tones by sun height per mood; the painted renderer reads the sun, never the
-other way round.
+sheet interpolates tones by sun height per mood. Owner, 2026-11-30 (board item 53, card
+look-dusk-night's arm A), for the key light below 9 degrees and at night: the time of day and the
+Sun controls still drive the light, but under Painted the key stands at least `key-min` degrees up
+while the sun is up and comes from a moon at `moon-el` while it is down; the tones follow the true
+elevation. Why: under about 4 degrees level ground's N.L falls under the ground shader's edge-on
+guard (`TURN_NL`), so the whole flat board was shade by its form (18.4 to 20 h under DefaultSun),
+and a sun under the horizon lights no up-facing ground, so the night was one flat shade.
 
 Under Painted, `PainterScene.take` writes, from the mood's tones at the level sun's elevation:
 
+- the key's aim (`PainterScene.key_rotation`, the core sheet's `key-min` 9 and `moon-el` 35): the
+  sun's own direction while it stands at `key-min` or higher; raised to `key-min` on the sun's
+  azimuth below that; by night a moon at `moon-el` on the far side of the sky (the azimuth plus
+  180). Across the horizon (`KEY_TURN`, 3 degrees of the true sun either side, about 2.4 hours
+  under DefaultSun: 18.8 to 21.2 and 2.8 to 5.2) the key turns from the raised sun to the moon
+  along the arc over the sky, its energy dipping by `KEY_DIP` (half) at the middle, so scrubbing
+  the time of day moves the shadows round instead of jumping them
+  (`test_scrubbing_the_time_across_the_horizon_never_jumps_the_key`: under 6 degrees and 0.08
+  energy per 0.05 hour step, every mood; before the turn the key jumped 136 degrees at once). The
+  published foliage sun takes the key's direction but the true sun's weight
+  (`FoliageLight.publish_weight`), so the fire's lights and the plants' ambient cut still follow
+  the real time of day;
 - the sun's colour and energy (`sun`, `sun-energy`), and `shadow_blur` 1.0 (at the level sun's
   2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m: the spike's eave
   probe, 2026-11-12; `SUN_SHADOW_BIAS` and `SUN_SHADOW_NORMAL_BIAS` are not touched);
@@ -108,8 +125,9 @@ Under Painted, `PainterScene.take` writes, from the mood's tones at the level su
 - the fog's colour (`haze`). Whether there is fog, and how dense, stays the preset's and the
   weather's (weather fog and the eye view are card A4).
 
-The sun's direction, shadows on or off, softness, darkness, the time of day and the map's own
-lights stay the level's. The Classic sun colour and energy controls do nothing under Painted.
+The sun's shadows on or off, softness, darkness, the time of day and the map's own lights stay the
+level's, and so does its direction wherever the sun stands at `key-min` or higher. The Classic sun
+colour and energy controls do nothing under Painted.
 
 Events, not polling: the manager releases the painted state before each Classic write and takes
 it again after, in `apply_level_environment`, `apply_environment_settings` (the preset or its

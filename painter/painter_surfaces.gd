@@ -999,11 +999,6 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 			&"mark_px", Vector2(num.call("mark-px-lo"), num.call("mark-px-hi"))
 		)
 		material.set_shader_parameter(&"cut_amp", num.call("cut"))
-		# Card look-dusk-night's arm B (0 in the core sheet): the fire's pools and the dusk sweep.
-		material.set_shader_parameter(&"pool_k", num.call("pool"))
-		material.set_shader_parameter(&"sweep_k", num.call("sweep"))
-		material.set_shader_parameter(&"sweep_warm", tone.call("horizon"))
-		material.set_shader_parameter(&"sweep_cool", tone.call("sky"))
 		material.set_shader_parameter(&"stroke_dir", _stroke_dir())
 		material.set_shader_parameter(
 			&"foot_col", PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))

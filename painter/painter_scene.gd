@@ -16,11 +16,16 @@ extends RefCounted
 ## glow, SSAO and colour adjustments (off), the fog's colour (the mood's haze; whether there is
 ## fog stays the preset's and the weather's), and a softer shadow filter (shadow_blur 1.0: at the
 ## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, the
-## spike's eave probe, 2026-11-12). The sun's direction, its shadows on or off, softness and
-## darkness, the time of day and the preset's fog stay the level's, but for a sheet that sets
-## key-min or moon-el (card look-dusk-night's probe sheets): then the key light stands no lower
-## than key-min while the sun is up and comes from a moon on the far side of the sky while it is
-## down (key_rotation()); the tones still follow the true sun's elevation.
+## spike's eave probe, 2026-11-12). The sun's shadows on or off, softness and darkness, the time
+## of day and the preset's fog stay the level's, and so does the sun's direction, but for the
+## key's aim under a sheet's key-min and moon-el (owner, 2026-11-30, board item 53): the key
+## light stands at least key-min degrees up while the sun is up (under about 4 degrees the
+## ground's terminator guard turned all level ground to shade) and comes from a moon moon-el
+## degrees up on the far side of the sky while it is down (a sun under the horizon lights no
+## ground). Across the horizon it turns from one to the other through the sky, over KEY_TURN
+## degrees of the true sun either side, its energy dipping at the middle, so scrubbing the time
+## of day never jumps the shadows (key_rotation(), key_dip()). The tones follow the true sun's
+## elevation throughout.
 ##
 ## Exact restore. take() remembers every property it is about to write, once per Environment and
 ## per sun, and release_env() / release_sun() put those values back. The manager releases before
@@ -34,6 +39,14 @@ const SHADOW_BLUR := 1.0
 const FOOT_HAZE := 0.45
 ## The sky's glow toward the sun at a full-energy sun.
 const GLOW_AMOUNT := 0.35
+## Half the span of the true sun's elevation (degrees, either side of the horizon) over which the
+## key turns from the raised sun to the moon. Under DefaultSun the sun moves 2.5 degrees an hour
+## there, so the turn takes about 2.4 hours (18.8 to 21.2, 2.8 to 5.2) and leaves 18.5 (3.75 up)
+## and 23 (7.5 under) where they stand.
+const KEY_TURN := 3.0
+## The key's energy share lost at the middle of the turn (the light overhead): the tokens dim
+## through the change of light instead of standing in a noon key at twilight.
+const KEY_DIP := 0.5
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",
@@ -50,8 +63,8 @@ const ENV_PROPS: Array[StringName] = [
 	&"adjustment_enabled",
 	&"fog_light_color",
 ]
-## Sun properties Painted writes (and restores). The rotation only moves under a sheet whose
-## key-min or moon-el is set (key_rotation()).
+## Sun properties Painted writes (and restores). The rotation only moves where the sheet's
+## key-min or moon-el aims the key away from the level's sun (key_rotation()).
 const SUN_PROPS: Array[StringName] = [
 	&"light_color", &"light_energy", &"shadow_blur", &"rotation"
 ]
@@ -185,24 +198,56 @@ func _aim_key(
 	sun.rotation = aimed
 	key_weight = -1.0
 	if aimed != base:
+		sun.light_energy = energy * key_dip(elevation)
 		var high := smoothstep(0.0, FoliageLight.SUN_HIGH, sin(deg_to_rad(maxf(elevation, 0.0))))
 		key_weight = clampf(energy, 0.0, 1.0) * high
 
 
 ## The key light's rotation (radians, DefaultSun's frame: x is minus the elevation, y the azimuth)
 ## for a sun at [param rotation] standing [param elevation] degrees up, under a sheet's key-min
-## and moon-el (degrees): unchanged while both are 0 or the sun stands at key-min or higher;
-## raised to key-min while the sun is up but lower (under about 4 degrees the ground's terminator
-## guard turns all level ground to shade); turned to the far side of the sky at moon-el while
-## the sun is under the horizon (a sun from below lights no ground). Pure.
+## and moon-el (degrees). Unchanged while both are 0 or the sun stands at key-min or higher and
+## above the turn. By day the key stands at least key-min up on the sun's azimuth; by night it
+## comes from the far side of the sky at moon-el (or stays the sun under the horizon when moon-el
+## is 0). Within KEY_TURN degrees of the horizon it turns from the day aim to the night aim along
+## the arc between them (over the zenith), by key_turn(). Pure.
 static func key_rotation(
 	rotation: Vector3, elevation: float, key_min: float, moon_el: float
 ) -> Vector3:
-	if elevation < 0.0 and moon_el > 0.0:
-		return Vector3(-deg_to_rad(moon_el), fposmod(rotation.y + PI, TAU), rotation.z)
-	if elevation >= 0.0 and elevation < key_min:
-		return Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
-	return rotation
+	if key_min <= 0.0 and moon_el <= 0.0:
+		return rotation
+	var day := rotation
+	if elevation < key_min:
+		day = Vector3(-deg_to_rad(key_min), rotation.y, rotation.z)
+	var turn := key_turn(elevation)
+	if turn <= 0.0:
+		return day
+	var night := rotation
+	if moon_el > 0.0:
+		night = Vector3(-deg_to_rad(moon_el), fposmod(rotation.y + PI, TAU), rotation.z)
+	if turn >= 1.0:
+		return night
+	var to_key := _to_light(day).slerp(_to_light(night), turn)
+	return Vector3(
+		-asin(clampf(to_key.y, -1.0, 1.0)), fposmod(atan2(to_key.x, to_key.z), TAU), rotation.z
+	)
+
+
+## How far the key has turned from the day aim to the night aim (0 to 1) for a sun
+## [param elevation] degrees up: 0 at KEY_TURN or higher, 1 at -KEY_TURN or lower, smooth between.
+## Pure.
+static func key_turn(elevation: float) -> float:
+	return smoothstep(KEY_TURN, -KEY_TURN, elevation)
+
+
+## The key's energy as a share of the tones' sun-energy for a sun [param elevation] degrees up:
+## 1 outside the turn, 1 - KEY_DIP at its middle. Pure.
+static func key_dip(elevation: float) -> float:
+	return 1.0 - KEY_DIP * sin(PI * key_turn(elevation))
+
+
+# The unit vector toward the light of a DirectionalLight3D at `rotation` (its basis' z).
+static func _to_light(rotation: Vector3) -> Vector3:
+	return Basis.from_euler(rotation).z
 
 
 ## The far ground's tone: the mood's ground pulled toward its haze (OKLab), what the sky shows
