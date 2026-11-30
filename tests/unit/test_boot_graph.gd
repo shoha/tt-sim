@@ -164,6 +164,30 @@ func test_the_worker_counts_the_paths_it_is_past() -> void:
 	assert_eq(precompile._passed, 2)
 
 
+## A precompile stopped at a door goes on behind the open map (card perf-first-use: a session's
+## first stone wall compiled the procgen structure doors in its place frame, about 1.2 s):
+## resume() takes only the roots left, one precompile at a time, and starts none once every root
+## is loaded.
+func test_resume_goes_on_with_the_roots_left() -> void:
+	var rest := BootPrecompile.left()
+	for path in rest:
+		assert_true(BootPrecompile.ROOTS.has(path), "%s is a root" % path)
+		assert_false(ResourceLoader.has_cached(path), "%s is not loaded" % path)
+	if not rest.is_empty() and BootPrecompile.current == null:
+		var precompile := BootPrecompile.resume(self)
+		assert_not_null(precompile, "a precompile over what is left")
+		if precompile != null:
+			assert_eq(precompile.roots, rest, "only the roots left")
+			assert_null(BootPrecompile.resume(self), "one at a time")
+			# Stopped before its worker starts: the compile is not this test's.
+			precompile.finish()
+			await wait_process_frames(3)
+	for path in rest:
+		load(path)
+	assert_eq(BootPrecompile.left(), PackedStringArray(), "every root is loaded")
+	assert_null(BootPrecompile.resume(self), "nothing left: no precompile")
+
+
 ## Settlement.KIND_NAMES copies procgen's list so the resource does not name ProcgenSettlement.
 func test_settlement_kind_names_follow_procgen() -> void:
 	assert_eq(Settlement.KIND_NAMES, ProcgenSettlement.NAMES, "the copy follows procgen's kits")

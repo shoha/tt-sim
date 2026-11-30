@@ -8748,6 +8748,30 @@ not pinned in the game). The core's wall sync could drop most of `checked_digest
 thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them (done: card terraform-digests,
 under "The flip check" below).
 
+**The session's first wall (card perf-first-use, 2026-11-30).** The procgen structure doors. A headless
+probe in a fresh process: `load("res://procgen/graph/structure_registry.gd")` 2,007 ms (its whole web),
+`settlement.gd` 33.5 more, then `recipe_for` 0.6, the evaluator 0.0 and `build_one` 3.2-3.3 ms every
+time. `BootPrecompile` compiles those doors behind the title, but a door taken soon after it (a render job,
+or an author who opens a map at once) stops the worker before it reaches them (they come late in ROOTS), so
+the first wall, building or crossing compiled them in its frame. Fix: `BootPrecompile.resume()` starts a
+second precompile over the script roots left (`left()`) once the map is in (`WallTool.warm`, the map's first
+tool refresh, under the loading screen; not headless). A wall placed while it runs waits only for the door
+in flight. Job `wall.json` (a new 320 ft forest hilltop, switch on, the Wall tool opened, a stone wall
+(16, 10) to (34, 11); then a second map and its first wall), frames post_draw to pre_draw:
+
+| ms | First map: worst frame of the 4 s after the open | First map: the wall | Second map: the wall |
+|---|---|---|---|
+| Before | 18.5 | **1,174.8** | 22.1 |
+| After (resume at the controller's install) | 31.7 | 124.1 | 24.6 |
+| After (resume in `WallTool.warm`, committed) | 18.3 | 133.1 | 21.5 |
+
+So the open costs nothing under the loading screen (the compile is on a worker; one run had a 31.7 ms frame
+during it) and the first wall is about 9 times shorter, but **still over 33**: 132.4 of its 133.1 ms is in
+`_process` of the place frame (the scatter regenerating), while `WallEditor.place` itself, timed part by
+part in the same session state, took 14.4 ms (`walls_refresh` 4.5, `sync_walls` 9.0). The rest is another
+first use in that frame, outside the place call; not attributed yet (handoff
+`docs/plans/handoffs/perf-first-use.md`).
+
 ### The flip check (card terraform-flip-check, 2026-11-30)
 
 Phase 2's bar bench (top of this section) re-run on main d5bf4929 ("terra 20 held snap", with
@@ -8793,6 +8817,39 @@ editor alone). Without a river first: 174 ms (170 in `_process`) at 7 frames aft
 same map: no frame over 33. Off: none. So it is once per map, on the first sculpt release with the switch on,
 and larger with a river on the map. Not seen by the release card's bench (meadow hilltop through `new_map`,
 worst after a release 14.0-15.6), not attributed further here (no code change on this card).
+
+**Attributed and fixed (card perf-first-use, 2026-11-30).** Not a first use. Timers inside the frame (job
+`attr.json` again, temporary): of a 368.7 ms frame, 363.1 was `TerraBridge._land_water` calling
+`WaterEditor.finish_work()`, which waited 361.4 ms for the water editor's own worker: the wet dressing
+refresh the sculpt release starts (`HeightEditor._fill_record` -> `WaterEditor.refresh`; its compute is 389
+ms at 320 ft). The bridge's conversion (about 30 ms) finishes first and its landing waited for the refresh.
+The rest of that landing is small: the dressing upload 1.0, the refresh's follow-up 0.6, `_draw_bed` 0.9,
+`land_external` 0.05 ms. "Once per map" because only the first raise moved the derive's water (a region of
+88 x 96 samples beside the stroke), so only it converted; the second raise converted nothing and the
+refresh landed from `WaterEditor.step` with a 20 us wait. Fix: `TerraBridge.step()` lands a done
+conversion only once the water editor computes nothing (`_water_computing`), on the first frame after,
+as TerraEditor already does for its landings. Nothing drawn changes (the same landings in the same
+order); the water and its bed arrive up to the refresh's remainder later after such a release.
+`test_terra_release_spread::test_a_conversion_waits_for_the_water_editors_worker` (fails on the old step).
+
+Bench (the flip bench's rows above without paint, path, wall and smooth, plus the release card's meadow
+rows, one process, arms off 1, on 1, on 2, off 2, off 3, on 3, then meadow off 1, on 1, on 2, off 2; before
+and after in two runs on the branch, GPU P8 at the start, P0 1920 MHz at the end of both; jobs in the
+branch's `tools/render_jobs/local/perf-first-use/`, gitignored):
+
+| Row (worst frame from the release on, ms) | Before, off; on | After, off; on |
+|---|---|---|
+| Held raise dry (the first sculpt release of the map) | 17.7, 16.6, 16.4; **372.0, 377.8, 370.0** | 16.1, 16.5, 16.0; **16.5, 20.7, 16.8** |
+| Held raise over a river | 29.2, 27.6, 27.8; 11.6, 11.3, 11.3 | 33.2, 27.8, 28.1; 11.2, 11.0, 11.1 |
+| First river release | 29.9, 28.3, 29.1; 29.1, 29.1, 32.4 | 27.9, 28.6, 29.7; 28.9, 29.1, 28.8 |
+| Second river release (frames over 33) | 38.0, 37.3, 38.6 (2 each); 38.5, 38.2, 38.4 (1 each) | 37.1, 37.5, 38.7 (2 each); 41.5, 38.1, 38.0 (1 each) |
+| Held Raise 3 s, release | 10.1, 10.4, 10.7; 16.8, 13.0, 11.5 | 10.5, 12.3, 11.9; 12.5, 11.6, 11.2 |
+| Meadow held Raise 3 s (release card's row) | 19.9, 19.3; 14.3, 15.0 | 18.4, 18.7; 14.7, 14.9 |
+| Meadow held Smooth | 19.0, 19.9; 14.9, 14.5 | 19.5, 19.0; 14.3, 14.2 |
+
+The held medians and p95 are unchanged (within 0.3 ms). Off's 33.2 over a river (after, run 1) is one frame
+off the bridge's path (TerraBridge runs only with the switch on), read as noise; the other two off runs
+are 27.8-28.1.
 
 #### The checked digests off the main thread (card terraform-digests, 2026-11-30)
 

@@ -640,8 +640,11 @@ rects go to the editor's height queue.
   stage (`TerraSession.pause` / `resume`, an edit meanwhile starts a held stage) and `step()` lands it on
   the frame the worker is done. Bench (corpus 200 ft, windowed, two stone walls in consecutive frames, 3
   runs): the second wall's frame 483 ms before, 30.6 ms after (max 31.1), 0 frames over 33; the first
-  wall's frame unchanged (16.1 / 15.5 ms medians). Still waiting: the bridge's `land_external` finishes
-  a water job before starting one.
+  wall's frame unchanged (16.1 / 15.5 ms medians). The bridge's water conversion follows the same rule
+  (card perf-first-use): `TerraBridge.step()` lands a done conversion only once the water editor computes
+  nothing (its landing finishes the water editor's work first, and a sculpt release's wet dressing refresh
+  takes about 390 ms at 320 ft), so the first sculpt release that moved a forest map's water no longer
+  waits 174-389 ms for it in one frame (`test_terra_release_spread`).
 - **The other tools' presses** (cards terraform-p2-noblock2, noblock3). `GroundPresses`
   (`AuthoringEditor.presses`) queues a press made while ground work is in flight and runs it on the
   first frame after the work lands (and no stroke is held), exactly `finish_height_work()` then the
