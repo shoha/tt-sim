@@ -726,7 +726,14 @@ static func _painted(base: Node, on: bool) -> String:
 		return "not playing"
 	RenderStyle.choice = RenderStyle.CHOICE_PAINTED if on else RenderStyle.CHOICE_CLASSIC
 	lpc.get_environment_manager().apply_render_style()
-	return "painted %s" % on
+	# An authoring map is drawn by the authoring controller's own LevelEnvironmentManager: applied
+	# to the play controller's alone, a map authored after a Classic arm stayed Classic (and a
+	# Classic step left a painted map painted; card terraform-p3-falls).
+	var ctrl: Object = base.get("_authoring_controller")
+	var env: Object = ctrl.get("_environment") if is_instance_valid(ctrl) else null
+	if env is LevelEnvironmentManager:
+		(env as LevelEnvironmentManager).apply_render_style()
+	return "painted %s%s" % [on, " (authoring)" if env != null else ""]
 
 
 ## `preset` "level" restores the level's own mood; any other names an environment preset ("dusk",
