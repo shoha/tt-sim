@@ -107,12 +107,22 @@ func test_glass_reaches_controls_and_popups_under_a_root() -> void:
 	option.add_item("one")
 	root.add_child(label)
 	root.add_child(option)
-	assert_eq(label.get_theme_color("font_color"), ThemeColors.CHALK, "glass text is chalk")
+	# Both leaves carry ink words; the surfaces tell them apart (the pebble's parchment, the
+	# sheet's cream).
+	assert_eq(label.get_theme_color("font_color"), ThemeColors.INK, "pebble words are ink")
+	assert_eq(
+		ThemeColors.of(label, ThemeColors.SURFACE), ThemeColors.PARCHMENT, "glass is the pebble"
+	)
 	var popup := option.get_popup()
-	assert_eq(popup.get_theme_color("font_color"), ThemeColors.CHALK, "the dropdown is glass too")
+	assert_eq(
+		popup.get_theme_color("font_color"), ThemeColors.GLASS_ROLES[ThemeColors.TEXT], "glass too"
+	)
+	var popup_panel := popup.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_eq(popup_panel.bg_color, ThemeColors.PARCHMENT, "the dropdown is a pebble too")
 	var outside := Label.new()
 	add_child_autofree(outside)
 	assert_eq(outside.get_theme_color("font_color"), ThemeColors.INK, "paper text is ink")
+	assert_eq(ThemeColors.of(outside, ThemeColors.SURFACE), ThemeColors.SHEET, "paper is the sheet")
 
 
 func _is_glass(theme: Theme) -> bool:

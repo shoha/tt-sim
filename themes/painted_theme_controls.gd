@@ -57,6 +57,7 @@ func define_fields() -> void:
 		"ValueChip",
 		"LineEdit",
 		{
+			font = font_caption,
 			font_size = SIZE_CAPTION,
 			normal = box(c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, SPACE_1, 2),
 			focus = ring(RADIUS_CHIP),
@@ -230,7 +231,7 @@ func define_toggles() -> void:
 
 
 ## Sliders, progress bars and scroll bars: a slider's pill track in the track role (3:1, so
-## the unfilled part still reads), the fill and the knob in the state role (lake shows
+## the unfilled part still reads), the fill and the knob in the state role (ink shows
 ## state, C5). The track is a 3 px rail under a 6 px fill. Godot draws both at the track
 ## stylebox's minimum height, so the track is 3 px and the fill's expand margins widen it
 ## 1.5 px each way.
@@ -326,9 +327,7 @@ func define_tabs() -> void:
 ## the inset wash. Popups draw no shadow (a popup window clips it).
 func define_popups() -> void:
 	var raised := c(ThemeColors.SURFACE_RAISED)
-	if on_glass:
-		raised = Color(raised, 0.98)
-	var panel := box(raised, RADIUS_CONTROL, SPACE_2, SPACE_2, edge(1, c(ThemeColors.EDGE)))
+	var panel := box(raised, RADIUS_CONTROL, SPACE_2, SPACE_2, rim())
 	define_style(
 		"PopupMenu",
 		{
@@ -352,11 +351,11 @@ func define_popups() -> void:
 			item_end_padding = SPACE_3,
 		}
 	)
-	# A tooltip is a dark ink chip on paper and a raised chip on glass: chalk text either way.
-	var tip_bg := ThemeColors.INK if not on_glass else Color(ThemeColors.GLASS_RAISED, 0.98)
-	define_style("TooltipPanel", {panel = box(tip_bg, RADIUS_CHIP, SPACE_3, SPACE_2)})
+	# A tooltip is a dark ink chip with cream words on both leaves (12.7:1).
+	define_style("TooltipPanel", {panel = box(ThemeColors.INK, RADIUS_CHIP, SPACE_3, SPACE_2)})
 	define_style(
-		"TooltipLabel", {font = font_body, font_size = SIZE_CAPTION, font_color = ThemeColors.CHALK}
+		"TooltipLabel",
+		{font = font_caption, font_size = SIZE_CAPTION, font_color = ThemeColors.SHEET}
 	)
 	var window_border := box(
 		c(ThemeColors.SURFACE),

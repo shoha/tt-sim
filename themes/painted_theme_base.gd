@@ -65,8 +65,9 @@ func _define_roles() -> void:
 		current_theme.set_constant(key, &"Space", space[key])
 
 
-## Labels: the default is body 16 (T4). Fraunces only for the wordmark, titles, headings and
-## eyebrows (T3); captions are their own solid soft role, never a dimmed text colour (C2).
+## Labels: the default is body 16 (T4). Nunito 800 for the wordmark, titles and headings, 700
+## for eyebrows; captions are their own solid soft role in Nunito 600, never a dimmed text
+## colour (C2).
 func _define_labels() -> void:
 	var text := c(ThemeColors.TEXT)
 	var soft := c(ThemeColors.TEXT_SOFT)
@@ -74,9 +75,12 @@ func _define_labels() -> void:
 		"Label",
 		{font = font_body, font_size = SIZE_BODY, font_color = text, line_spacing = 2},
 	)
-	var title := {font = font_title, font_size = SIZE_TITLE, font_color = text}
+	# A sheet's title is the mix's heading (32); a pebble panel's (a play or tool drawer's
+	# header, shown while play goes on) is its title size (22), as the mock's drawers are.
+	var title_size := SIZE_TITLE_MIX if on_glass else SIZE_TITLE
+	var title := {font = font_title, font_size = title_size, font_color = text}
 	var heading := {font = font_heading, font_size = SIZE_HEADING, font_color = text}
-	var caption := {font = font_body, font_size = SIZE_CAPTION, font_color = soft}
+	var caption := {font = font_caption, font_size = SIZE_CAPTION, font_color = soft}
 	define_variant_style(
 		"Wordmark", "Label", {font = font_wordmark, font_size = SIZE_WORDMARK, font_color = text}
 	)
@@ -89,7 +93,7 @@ func _define_labels() -> void:
 	# A row's label while its control is off (Aim on map with Sunlight Off): the soft role, as a
 	# disabled button's words are, so the row reads off with its control.
 	define_variant_style(
-		"BodyOff", "Label", {font = font_body, font_size = SIZE_BODY, font_color = soft}
+		"BodyOff", "Label", {font = font_caption, font_size = SIZE_BODY, font_color = soft}
 	)
 	define_variant_style("Caption", "Label", caption)
 	# A foldout title that heads a group of choices (the Place pane's biomes): the caption's size
@@ -98,7 +102,7 @@ func _define_labels() -> void:
 	# A caption standing on the sky (the title's version): the caption's size in ink, since the
 	# soft role reads on paper but not on every mood's sky.
 	define_variant_style("SkyCaption", "Label", inherit(caption, {font_color = text}))
-	# A value that differs from its default reads in the state role (lake: cool means is).
+	# A value that differs from its default reads in the state role (ink: what is).
 	var in_state := {font_color = c(ThemeColors.STATE)}
 	define_variant_style(
 		"BodyState", "Label", inherit({font = font_body, font_size = SIZE_BODY}, in_state)
@@ -111,7 +115,8 @@ func _define_labels() -> void:
 		"BodyDanger", "Label", inherit({font = font_body, font_size = SIZE_BODY}, in_danger)
 	)
 	define_variant_style("CaptionDanger", "Label", inherit(caption, in_danger))
-	# A code someone reads aloud (the room code): never Fraunces, whose 0, o, 1 and l blur.
+	# A code someone reads aloud (the room code): Nunito 700 with its tabular figures and a
+	# little air between the glyphs.
 	define_variant_style("Code", "Label", {font = font_code, font_size = SIZE_HEADING})
 	# Names the earlier scenes use, kept as aliases of the roles above.
 	define_variant_style("H1", "Label", title)
@@ -130,21 +135,14 @@ func _define_labels() -> void:
 ## The default Button (the quiet secondary) and its filled and quiet variations. Every fill
 ## keeps 4.5:1 for its label in every state: hovers only deepen (C6).
 func _define_buttons() -> void:
+	# A pebble on either leaf: parchment, its thin rim and a small contact shadow.
 	var raised := box(
 		c(ThemeColors.SURFACE_RAISED),
 		RADIUS_CONTROL,
 		CONTROL_PAD_H,
 		CONTROL_PAD_V,
-		inherit(edge(1, c(ThemeColors.EDGE)), lift())
+		inherit(rim(), contact())
 	)
-	if on_glass:
-		raised = box(
-			c(ThemeColors.SURFACE_RAISED),
-			RADIUS_CONTROL,
-			CONTROL_PAD_H,
-			CONTROL_PAD_V,
-			edge(1, Color(c(ThemeColors.TEXT_SOFT), 0.35))
-		)
 	var secondary := _button(
 		raised,
 		inherit(raised, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
@@ -179,7 +177,7 @@ func _define_buttons() -> void:
 	)
 	define_variant_style("Primary", "Button", primary)
 	# A toggle chip (the building filters, the Decorate row): a quiet pill off, and the state role
-	# (lake: it shows state, never the accent that means "do") filled behind chalk words when on, so
+	# (ink: it shows state, never the accent that means "do") filled behind cream words when on, so
 	# an on chip is seen across the pane.
 	var pill := box(
 		c(ThemeColors.SURFACE_RAISED),
@@ -391,7 +389,7 @@ func _define_flat_buttons() -> void:
 	define_variant_style(
 		"CaptionOnSelected",
 		"Label",
-		inherit({font = font_body, font_size = SIZE_CAPTION}, on_selected)
+		inherit({font = font_caption, font_size = SIZE_CAPTION}, on_selected)
 	)
 	# A card's thumbnail well: the paper-inset wash, its top corners concentric with the
 	# card's (the card radius less its 4 px inset). The card clips its picture to this shape;
@@ -821,7 +819,9 @@ func _define_status() -> void:
 ## (the wash is the fill). The card's shadow is a filled pill in the shadow colour: with no
 ## centre, StyleBoxFlat leaves a gap as tall as the offset under the pill.
 func _define_wash_card() -> void:
-	var on := c(ThemeColors.ON_ACCENT)
+	# The washes are still persimmon and lake (the desk cards replace the card), so its words keep
+	# the sheet's cream (5.3:1 and 6.0:1) rather than the mix's ink on sunflower.
+	var on := ThemeColors.SHEET
 	define_variant_style(
 		"WashTitle", "Label", {font = font_title, font_size = SIZE_TITLE, font_color = on}
 	)
@@ -862,8 +862,8 @@ func _define_wash_card() -> void:
 			}
 		)
 	)
-	# Join mode's back disc steps back from the fill (C5: Join is the one fill there): raised
-	# paper on the lake with a persimmon arrow (4.4:1 on the deepest step), deepening on hover
+	# Join mode's back disc steps back from the fill (C5: Join is the one fill there): a pebble
+	# on the lake with an ink arrow (sunflower on parchment would not read), deepening on hover
 	# and press as any raised control does.
 	var disc_box := box(c(ThemeColors.SURFACE_RAISED), RADIUS_PILL)
 	var disc: Dictionary = {
@@ -875,8 +875,8 @@ func _define_wash_card() -> void:
 		focus = paper_ring,
 		icon_max_width = 20,
 	}
-	var arrow := c(ThemeColors.ACCENT)
-	var arrow_deep := c(ThemeColors.ACCENT_HOVER)
+	var arrow := c(ThemeColors.TEXT)
+	var arrow_deep := c(ThemeColors.STATE_PRESS)
 	disc.icon_normal_color = arrow
 	disc.icon_focus_color = arrow
 	for state: String in ["hover_", "pressed_", "hover_pressed_"]:
@@ -895,8 +895,8 @@ func _define_wash_card() -> void:
 			font_size = SIZE_LABEL,
 		}
 	)
-	# Join is the one fill in Join mode: persimmon with paper words, its paper rim parting it
-	# from the lake (the two fills are close in value; the rim and the hue carry the edge).
+	# Join is the one fill in Join mode: sunflower with ink words, its cream rim parting it from
+	# the lake.
 	var join := box(c(ThemeColors.ACCENT), RADIUS_PILL, CONTROL_PAD_H, CONTROL_PAD_V, edge(2, on))
 	var join_style := _button(
 		join,

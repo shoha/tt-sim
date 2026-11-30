@@ -100,8 +100,8 @@ func _widest(into: Dictionary, extents: Dictionary) -> void:
 
 
 ## The gutter is the largest extent of the themes' buttons in every state: the raised buttons
-## (shadow 10, dropped 4; the glass focus ring 8), the lifted Card (18, dropped 8) and the plain
-## focus ring (4 on paper, 8 on glass) each have a kind, equal to what the themes draw.
+## (shadow 10, dropped 4), the lifted Card (18, dropped 8) and the plain focus ring (the mix's
+## double ring, 4 px on both leaves) each have a kind, equal to what the themes draw.
 func test_the_gutter_is_the_largest_shadow_extent_of_every_button_in_both_themes() -> void:
 	var raised := {"left": 0.0, "top": 0.0, "right": 0.0, "bottom": 0.0}
 	var card := raised.duplicate()
@@ -150,7 +150,7 @@ func test_wrap_gives_a_scroll_the_room_of_its_kind() -> void:
 			ShadowGutter.CARD_BOTTOM
 		],
 		ShadowGutter.Kind.RING: [4, 4, 4, 4],
-		ShadowGutter.Kind.GLASS_RING: [8, 8, 8, 8],
+		ShadowGutter.Kind.GLASS_RING: [4, 4, 4, 4],
 	}
 	for kind: int in cases:
 		var scroll := ShadowGutter.wrap(ScrollContainer.new(), kind as ShadowGutter.Kind)

@@ -162,8 +162,8 @@ func test_board_labels_are_glass_chips() -> void:
 	var font_size := (label.label as Label).get_theme_font_size("font_size")
 	assert_eq(font_size, MapOverlayUtils.CAPTION_SIZE, "never under the caption floor")
 	var chip := ThemeColors.glass_theme().get_stylebox("panel", "Chip") as StyleBoxFlat
-	assert_eq(chip.bg_color, ThemeColors.GLASS, "the glass surface, not black")
-	assert_gt(chip.border_width_top, 0, "the glass top rim")
+	assert_eq(chip.bg_color, ThemeColors.PARCHMENT, "the pebble's parchment, not black")
+	assert_gt(chip.border_width_top, 0, "the pebble's rim")
 
 
 ## Focus and selection never share a mark: a selected card keeps its edge (no ring; the ring

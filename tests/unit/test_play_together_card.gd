@@ -298,6 +298,7 @@ func test_hover_steps_deepen_at_the_same_hue() -> void:
 	var ramps := [
 		[ThemeColors.PERSIMMON, ThemeColors.PERSIMMON_HOVER, ThemeColors.PERSIMMON_PRESS],
 		[ThemeColors.LAKE, ThemeColors.LAKE_HOVER, ThemeColors.LAKE_PRESS],
+		[ThemeColors.SUNFLOWER, ThemeColors.SUNFLOWER_HOVER, ThemeColors.SUNFLOWER_PRESS],
 	]
 	for ramp: Array in ramps:
 		var rest := _lch(ramp[0])
@@ -308,8 +309,8 @@ func test_hover_steps_deepen_at_the_same_hue() -> void:
 		assert_almost_eq(hover.z, rest.z, deg_to_rad(1.0), "hover at rest's hue")
 
 
-## Join mode: Join is the one fill (persimmon), the back disc steps back to paper with a
-## persimmon arrow, one 8 px step from the code field.
+## Join mode: Join is the one fill (sunflower, the mix's primary), the back disc steps back to a
+## pebble with an ink arrow, one 8 px step from the code field.
 func test_join_mode_has_one_fill_and_a_quiet_disc() -> void:
 	var card := _card()
 	card.open_join()
@@ -317,10 +318,10 @@ func test_join_mode_has_one_fill_and_a_quiet_disc() -> void:
 	assert_eq(card.disc_button.theme_type_variation, &"WashDisc")
 	_settle()
 	var join_fill := card.join_button.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_eq(join_fill.bg_color, ThemeColors.PERSIMMON, "Join is the fill")
+	assert_eq(join_fill.bg_color, ThemeColors.SUNFLOWER, "Join is the fill")
 	var disc := card.disc_button.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_eq(disc.bg_color, ThemeColors.PAPER_RAISED, "the disc steps back to paper")
-	assert_eq(card.disc_button.get_theme_color(&"icon_normal_color"), ThemeColors.PERSIMMON)
+	assert_eq(disc.bg_color, ThemeColors.PARCHMENT, "the disc steps back to a pebble")
+	assert_eq(card.disc_button.get_theme_color(&"icon_normal_color"), ThemeColors.INK)
 	var disc_end := card.disc_button.position.x + card.disc_button.size.x
 	var field_x := (card.code_edit.get_parent() as Control).position.x
 	assert_almost_eq(field_x - disc_end, PlayTogetherCard.FIELD_GAP, 0.01, "8 px apart")

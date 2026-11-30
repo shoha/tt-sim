@@ -31,18 +31,20 @@ extends RefCounted
 
 enum Kind { RING, GLASS_RING, BUTTON, CARD }
 
-## The focus ring: 4 px outside a button on paper, 8 with its halo on glass.
+## The focus ring: the mix's offset double ring (FocusRingStyle) reaches 4 px outside a button
+## on both leaves (the glass halo that made it 8 went with the plum glass). The GLASS_RING kind
+## stays so the glass callers keep their own room should the leaves part again.
 const RING_PX := 4
-const GLASS_RING_PX := 8
+const GLASS_RING_PX := 4
 ## A raised button (Secondary, Primary, Danger, Framed): shadow size 10, dropped 4. Left and
-## right 10, below 14, above 6 (8, so a glass focus ring is whole there too).
+## right 10, below 14, above 6 (the 4 px ring fits inside that).
 const SIDE := 10
-const TOP := 8
+const TOP := 6
 const BOTTOM := 14
-## A card lifted by the pointer: shadow size 18, dropped 8 (paper) or 12 all round (glass). Left
-## and right 18, above 12, below 26.
+## A card lifted by the pointer: shadow size 18, dropped 8 on both leaves. Left and right 18,
+## above 10, below 26.
 const CARD_SIDE := 18
-const CARD_TOP := 12
+const CARD_TOP := 10
 const CARD_BOTTOM := 26
 
 
@@ -127,6 +129,13 @@ static func extents_of(control: Control) -> Dictionary:
 
 
 static func _grow(out: Dictionary, box: StyleBox) -> void:
+	var ring := box as FocusRingStyle
+	if ring != null:
+		out["left"] = maxf(out["left"], ring.expand_margin_left)
+		out["top"] = maxf(out["top"], ring.expand_margin_top)
+		out["right"] = maxf(out["right"], ring.expand_margin_right)
+		out["bottom"] = maxf(out["bottom"], ring.expand_margin_bottom)
+		return
 	var flat := box as StyleBoxFlat
 	if flat == null:
 		return

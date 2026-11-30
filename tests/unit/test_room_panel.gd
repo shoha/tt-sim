@@ -672,9 +672,9 @@ func test_the_shelf_caption_leaves_the_resume_note_to_its_line() -> void:
 	assert_eq(RoomModel.note_text(&""), "")
 
 
-## A selected row's words read on the lake fill at 4.5:1 on both leaves: name, note and caption
-## take ON_SELECTED (paper, chalk), never the soft text role (chalk_soft is 3.7:1 on lake).
-func test_selected_row_words_keep_contrast_on_lake() -> void:
+## A selected row's words read on the ink fill at 4.5:1 on both leaves: name, note and caption
+## take ON_SELECTED (the sheet's cream), never the soft text role (soft ink on ink would vanish).
+func test_selected_row_words_keep_contrast_on_the_ink_fill() -> void:
 	for path: String in [ThemeColors.PAPER_THEME_PATH, ThemeColors.GLASS_THEME_PATH]:
 		var theme := load(path) as Theme
 		var holder := Control.new()

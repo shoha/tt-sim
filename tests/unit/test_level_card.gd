@@ -305,7 +305,7 @@ func test_edit_is_the_first_overflow_action() -> void:
 	assert_eq(card._menu.get_item_text(0), "Set up tokens")
 
 
-## The overflow menu sits on a paper disc on every card: the bare glyph vanished over a dark
+## The overflow menu sits on a pebble disc on every card: the bare glyph vanished over a dark
 ## thumbnail.
 func test_the_overflow_menu_sits_on_a_paper_disc() -> void:
 	var card := _card(_info())
@@ -314,7 +314,7 @@ func test_the_overflow_menu_sits_on_a_paper_disc() -> void:
 	# A flat button draws no stylebox at all: the disc was themed but never drawn.
 	assert_false(card._menu_button.flat, "the disc is drawn")
 	var disc := card._menu_button.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_eq(disc.bg_color, ThemeColors.PAPER_RAISED)
+	assert_eq(disc.bg_color, ThemeColors.PARCHMENT, "the pebble's parchment")
 	# The ink dots read on the disc, and the disc stands out from the darkest picture (the night
 	# sky the placeholder paints under the corner the disc sits in).
 	var ink := card._menu_button.get_theme_color(&"icon_normal_color")
