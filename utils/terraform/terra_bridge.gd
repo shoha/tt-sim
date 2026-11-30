@@ -73,6 +73,11 @@ var _water_sig := PackedByteArray()
 var _water_job: Dictionary = {}
 ## True when the last surfaces_only() rewrote MapDocument.surface_ids.
 var _ids_moved := false
+## The document rect held paint frames landed from the derive's planes (_land_held_paint), whose
+## document bytes wait for the next surfaces_only(), and the terrain whose ground binding serves the
+## planes meanwhile (GroundLayerBinding.held_surfaces).
+var _held_paint := Rect2i()
+var _held_terrain: WeakRef = null
 
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
@@ -146,12 +151,13 @@ func land(is_held: bool) -> Rect2i:
 	var rect := heights_only()
 	if rect.has_area():
 		_queue(rect, is_held)
-	var painted := surfaces_only()
-	if _ids_moved and session.painted_on():
-		# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
-		session.set_painted()
-	if painted.has_area() or _ids_moved:
-		_land_paint(painted, is_held)
+	if not (is_held and _land_held_paint()):
+		var painted := surfaces_only()
+		if _ids_moved and session.painted_on():
+			# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
+			session.set_painted()
+		if painted.has_area() or _ids_moved:
+			_land_paint(painted, is_held)
 	if not is_held:
 		if _editor_now() != null:
 			_start_water()
@@ -235,8 +241,9 @@ func heights_only() -> Rect2i:
 ## The paint half of land() (card terraform-p2-paint-path): the surface table into
 ## MapDocument.surface_ids when it moved, then the paint planes over the document rect the landed
 ## derives changed (TerraSession.take_paint_changed, halved), written row by row in place
-## (SurfaceStroke.write_block skips the rows already equal). Returns the document rect whose bytes
-## changed (empty when none); _ids_moved says whether the table did.
+## (SurfaceStroke.write_block skips the rows already equal), held frames' rects that landed from the
+## derive's planes (_held_paint) included. Returns the document rect whose bytes changed (empty when
+## none); _ids_moved says whether the table did.
 func surfaces_only() -> Rect2i:
 	_ids_moved = false
 	var derive := session.settled_derive() if session != null else null
@@ -247,13 +254,20 @@ func surfaces_only() -> Rect2i:
 	if doc.surface_ids != table:
 		doc.surface_ids = table.duplicate()
 		_ids_moved = true
-	var changed := TerraBridge.doc_rect(session.take_paint_changed())
+	var changed := MaskBrush.merge_rect(
+		TerraBridge.doc_rect(session.take_paint_changed()), _held_paint
+	)
+	_held_paint = Rect2i()
+	_end_held_surfaces()
 	if table.is_empty() and doc.surface_weights.is_empty():
 		return Rect2i()
 	if doc.surface_weights.size() != doc.sample_count() * MapDocument.SURFACE_BYTES:
 		# The first paint of the map: the whole planes (a new array, as SurfaceStroke.begin does).
+		# Only the changed rect is handed on: every other sample is unpainted, as before. Handing on
+		# the whole grid redid the broad tint over every sample, 60-90 ms of GDScript at 320 ft (card
+		# terraform-p3-surfaces: the held paint's 72-99 ms frames).
 		doc.surface_weights = derive.call("doc_surfaces", Rect2i())
-		return Rect2i(0, 0, doc.samples_x(), doc.samples_z())
+		return changed
 	if not changed.has_area():
 		return Rect2i()
 	var started := Time.get_ticks_usec()
@@ -483,6 +497,88 @@ func _land_paint(rect: Rect2i, is_held: bool) -> void:
 	var terrain := _terrain()
 	if terrain != null:
 		terrain.update_ground_region(rect.grow(1) if rect.has_area() else Rect2i())
+
+
+## A held frame's paint from the derive's own planes (card terraform-p3-surfaces): the rect the
+## frame's derive changed is read from TerraDerive.doc_surfaces and handed to the Paint tool
+## (TerraPaint.land_held: the ground's paint maps, broad tint and zone maps by region), with no
+## document write; it waits in _held_paint for the next settled write (surfaces_only), and the
+## ground binding's held_surfaces serves the planes meanwhile. False when this frame writes the
+## document as before: no editor Paint tool or terrain, a surface table the document does not have
+## yet, a map painted nowhere yet, or a ground that cannot take the block.
+func _land_held_paint() -> bool:
+	var derive := session.settled_derive() if session != null else null
+	var editor: Object = _editor_now()
+	var terra: Object = editor.get("terra") if editor != null else null
+	var paint: Object = terra.get("paint") if terra != null else null
+	var terrain: AuthoredTerrain = editor.get("terrain") if editor != null else null
+	if derive == null or paint == null or session.terra == null or not is_instance_valid(terrain):
+		return false
+	var doc := session.doc
+	if doc.surface_ids != session.terra.surfaces or not doc.has_surface_entries():
+		return false
+	var changed := TerraBridge.doc_rect(session.take_paint_changed())
+	if not changed.has_area():
+		return true
+	var started := Time.get_ticks_usec()
+	var block: PackedByteArray = derive.call("doc_surfaces", changed)
+	var tight := terrain.layer_binding().paint_changed(changed, block)
+	if tight != changed and tight.has_area():
+		block = derive.call("doc_surfaces", tight)
+	changed = tight
+	last_paint_usec = Time.get_ticks_usec() - started
+	if not changed.has_area():
+		return true
+	_held_paint = MaskBrush.merge_rect(_held_paint, changed)
+	terrain.layer_binding().held_surfaces = _held_block
+	_held_terrain = weakref(terrain)
+	if not paint.call("land_held", changed, block):
+		return false
+	paint_landings += 1
+	return true
+
+
+## The end of a held Paint stroke (TerraPaint.end_stroke), now when the session is free (while a
+## derive runs, its landing writes it): the held frames' rect (_held_paint) into the document
+## (surfaces_only). The ground's paint maps, its tint and the zone maps hold those planes already,
+## so only the document's readers hear of it (GroundLayerBinding.held_written: the path slots); a
+## re-landing (_land_paint) redid the ground and the zone maps over the stroke's whole rect, 9 to 14
+## ms of the release frame (card terraform-p3-surfaces). A frame the held path did not land (its
+## derive came late) lands that way first; when it cannot, or the surface table moved, the whole
+## rect lands as a settled landing does.
+func land_held_paint() -> void:
+	if not _held_paint.has_area() or session == null or not session.is_ready():
+		return
+	var shown := _land_held_paint()
+	var terrain: AuthoredTerrain = _held_terrain.get_ref() if _held_terrain != null else null
+	var held := _held_paint
+	var painted := surfaces_only()
+	if shown and not _ids_moved and is_instance_valid(terrain) and held.encloses(painted):
+		if painted.has_area():
+			terrain.layer_binding().held_written.emit()
+		return
+	if _ids_moved and session.painted_on():
+		# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
+		session.set_painted()
+	if painted.has_area() or _ids_moved:
+		_land_paint(painted, false)
+
+
+## The planes of document rect `rect` as the settled derive has them (an empty rect: the whole
+## map), or empty while a derive runs: GroundLayerBinding.held_surfaces during a held stroke.
+func _held_block(rect: Rect2i) -> PackedByteArray:
+	if session == null or not is_instance_valid(session):
+		return PackedByteArray()
+	var derive := session.settled_derive()
+	return derive.call("doc_surfaces", rect) if derive != null else PackedByteArray()
+
+
+## The settled write has the held frames' planes: the terrain's followers read the document again.
+func _end_held_surfaces() -> void:
+	var terrain: AuthoredTerrain = _held_terrain.get_ref() if _held_terrain != null else null
+	_held_terrain = null
+	if is_instance_valid(terrain):
+		terrain.layer_binding().held_surfaces = Callable()
 
 
 func _terrain() -> AuthoredTerrain:

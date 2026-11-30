@@ -77,9 +77,16 @@ static func component(surface: String, weight: float, color_of: Callable) -> Col
 ## by the caller), row-major, CHANNELS per sample (see the header). `biome_tints` is indexed by
 ## biome slot (0, no biome, and any slot past its end untinted), `paint_tints` by document
 ## surface index; each entry is component()'s Color. Masks shorter than the grid read as
-## unpainted.
+## unpainted. With `block` (the rect's paint planes in SurfaceStroke.read_block's form: its index
+## rows, then its weight rows; TerraDerive.doc_surfaces of `rect`) the painted surfaces are read
+## from it instead of the document's, so a held paint frame tints from the derive's planes before
+## the document has them (card terraform-p3-surfaces); the same floats as the document's bytes.
 static func tint_plane(
-	doc: MapDocument, biome_tints: PackedColorArray, paint_tints: PackedColorArray, rect: Rect2i
+	doc: MapDocument,
+	biome_tints: PackedColorArray,
+	paint_tints: PackedColorArray,
+	rect: Rect2i,
+	block := PackedByteArray()
 ) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(rect.size.x * rect.size.y * CHANNELS)
@@ -90,11 +97,19 @@ static func tint_plane(
 	var weights := doc.surface_weights
 	var paints := doc.has_surface_entries() and not paint_tints.is_empty()
 	var plane := doc.sample_count() * MapDocument.SURFACE_CHANNELS
+	var local := not block.is_empty()
+	if local:
+		weights = block
+		plane = rect.size.x * rect.size.y * MapDocument.SURFACE_CHANNELS
+		paints = not paint_tints.is_empty() and block.size() == plane * 2
 	var o := 0
+	var k := 0
 	for z in range(rect.position.y, rect.end.y):
 		var row := z * samples_x
 		for x in range(rect.position.x, rect.end.x):
 			var i := row + x
+			var p := k if local else i
+			k += 1
 			var r := 0.0
 			var g := 0.0
 			var b := 0.0
@@ -110,10 +125,10 @@ static func tint_plane(
 					a += w
 			if paints:
 				for e in MapDocument.SURFACE_ENTRIES:
-					var value := weights[plane + i * MapDocument.SURFACE_CHANNELS + e]
+					var value := weights[plane + p * MapDocument.SURFACE_CHANNELS + e]
 					if value == 0:
 						break
-					var s := weights[i * MapDocument.SURFACE_CHANNELS + e]
+					var s := weights[p * MapDocument.SURFACE_CHANNELS + e]
 					if s >= paint_tints.size():
 						continue
 					var t := paint_tints[s]
