@@ -408,7 +408,7 @@ func reopen_async(replacement: MapDocument = null) -> bool:
 		tool_id = brush.tool.id
 	brush.deactivate()
 	brush.editor = null
-	editor.water.release()
+	editor.terra.release_water()
 	editor.rock_keeper.release()
 	tokens.clear()
 	_game_map.notify_map_clearing()
@@ -609,10 +609,10 @@ func _finish_brush_gesture() -> void:
 	if editor and editor.path_lay != null:
 		# A switch-off path still laying over frames (PathLay) lands whole as its own entry.
 		editor.end_stroke()
-	if editor and not editor.terra.active():
-		# A water edit still computing lands first, so undo takes it back (not the one before).
-		# With the core on the water lands with its gesture, queued: nothing waits.
-		editor.water.finish_work()
+	if editor:
+		# A water edit still in flight records first, so undo takes it back (not the one before);
+		# with the core on its derive stays queued and nothing waits but a trace (finish_water).
+		editor.terra.finish_water()
 
 
 func _on_history_changed() -> void:
@@ -981,7 +981,7 @@ func teardown() -> void:
 		brush.deactivate()
 		brush.editor = null
 	if editor:
-		editor.water.release()
+		editor.terra.release_water()
 		editor.rock_keeper.release()
 	if tokens:
 		tokens.clear()

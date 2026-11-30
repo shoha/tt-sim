@@ -102,7 +102,8 @@ var _ground_later := false
 
 
 ## `spread_presses`: the caller's frame loop steps the editor (AuthoringController), so a heavy
-## press may spread over frames (GroundPresses.spread, card noblock6).
+## press may spread over frames (GroundPresses.spread, card noblock6) and a pond or erase release
+## traces its outline on a worker (TerraWaterTools.use_worker, card perf-pond-release).
 static func create(
 	doc: MapDocument,
 	root: Node3D,
@@ -135,6 +136,7 @@ static func create(
 	editor.settlements = SettlementEditor.create(editor)
 	editor.fire = FireEditor.create(editor)
 	editor.terra = TerraEditor.create(editor)
+	editor.terra.water_tools.use_worker = spread_presses
 	editor.presses = GroundPresses.create(editor)
 	editor.presses.spread = spread_presses
 	editor._rng.randomize()
