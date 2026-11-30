@@ -82,6 +82,8 @@ var last_paint_usec := 0
 ## Microseconds of the last held frame's session edit (TerraSession.apply_held: the synchronous
 ## derive when the session was free).
 var last_held_usec := 0
+## Microseconds the last held() or finish_held() spent taking a pipelined held derive (its wait).
+var last_take_usec := 0
 ## Microseconds of the last fed held frame's live heights and snap (_held_heights), and of the last
 ## stroke end's document write (land_held).
 var last_follow_usec := 0
@@ -174,9 +176,12 @@ func swap_water() -> bool:
 ## first, and lands with this edit's (one landing: the session keeps the union of their rects).
 ## Returns the edit's id, or -1 when refused.
 func held(edit: Dictionary, lag := false) -> int:
-	if session.take_held(not lag) and lag:
-		land(true)
 	var started := Time.get_ticks_usec()
+	var took := session.take_held(not lag)
+	last_take_usec = Time.get_ticks_usec() - started
+	if took and lag:
+		land(true)
+	started = Time.get_ticks_usec()
 	var id := session.apply_held(edit, lag and _fed_heights() != null)
 	last_held_usec = Time.get_ticks_usec() - started
 	if id >= 0 and session.is_ready():
@@ -187,8 +192,10 @@ func held(edit: Dictionary, lag := false) -> int:
 ## Lands a pipelined held frame still in flight at once (waiting for its derive) and derives what
 ## queued behind it, so the session is ready on return (a stroke's end or cancel; held()).
 func finish_held() -> void:
+	var started := Time.get_ticks_usec()
 	if session == null or not session.take_held(true):
 		return
+	last_take_usec = Time.get_ticks_usec() - started
 	session.derive_told()
 	land(true)
 
