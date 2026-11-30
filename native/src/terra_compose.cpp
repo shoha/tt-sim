@@ -63,31 +63,27 @@ double smooth_box_var(double radius, double step) {
 	return k * (k + 1.0) / 3.0 * s * s;
 }
 
-void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *SW, float *H0) {
-	bool any = false;
-	for (int j = r.y0; j < r.y1 && !any; j++) {
-		for (int i = r.x0; i < r.x1; i++) {
-			if (SW[int64_t(j) * g.w + i] > 0.0f) {
-				any = true;
-				break;
+void smooth_passes(const Grid &g, const Rect &r, const float *Hraw, const float *SW, const ParFor &par, Rect &f,
+		std::vector<float> &H) {
+	// Rows [y0, y1) through `par`, in bands of SMOOTH_BAND rows a task.
+	constexpr int SMOOTH_BAND = 16;
+	auto rows = [&](int y0, int y1, const std::function<void(int)> &fn) {
+		const int bands = (y1 - y0 + SMOOTH_BAND - 1) / SMOOTH_BAND;
+		par(bands, [&](int k) {
+			const int a = y0 + k * SMOOTH_BAND, b = std::min(y1, a + SMOOTH_BAND);
+			for (int j = a; j < b; j++) {
+				fn(j);
 			}
-		}
-	}
-	if (!any) {
-		for (int j = r.y0; j < r.y1; j++) {
-			int64_t o = int64_t(j) * g.w + r.x0;
-			std::memcpy(H0 + o, Hraw + o, size_t(r.x1 - r.x0) * sizeof(float));
-		}
-		return;
-	}
+		});
+	};
 	// The heights over everything the passes read, pass by pass in place (a pass reads the previous
 	// one's heights through its summed-area table, built before it writes).
-	Rect f = r.grow(SMOOTH_R * SMOOTH_PASSES + 1).clip(g.w, g.h);
-	int fw = f.x1 - f.x0, fh = f.y1 - f.y0;
-	std::vector<float> H(size_t(fw) * fh);
-	for (int j = f.y0; j < f.y1; j++) {
+	f = r.grow(SMOOTH_R * SMOOTH_PASSES + 1).clip(g.w, g.h);
+	const int fw = f.x1 - f.x0, fh = f.y1 - f.y0;
+	H.resize(size_t(fw) * fh);
+	rows(f.y0, f.y1, [&](int j) {
 		std::memcpy(&H[size_t(j - f.y0) * fw], Hraw + int64_t(j) * g.w + f.x0, size_t(fw) * sizeof(float));
-	}
+	});
 	// The samples each pass must write, last pass first: the smooth-weighted samples of r for the
 	// last, and for each pass before it those within a box (SMOOTH_R) of what the next one writes,
 	// as bounds. A pass's other samples are never read again, and its table need only span its
@@ -97,20 +93,28 @@ void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *S
 	Rect need[SMOOTH_PASSES];
 	Rect want = r;
 	for (int p = SMOOTH_PASSES - 1; p >= 0; p--) {
-		Rect b;
-		bool hit = false;
-		for (int j = want.y0; j < want.y1; j++) {
-			const float *row = SW + int64_t(j) * g.w;
-			for (int i = want.x0; i < want.x1; i++) {
-				if (row[i] > 0.0f) {
-					b = hit ? Rect{ std::min(b.x0, i), std::min(b.y0, j), std::max(b.x1, i + 1), std::max(b.y1, j + 1) }
-							: Rect{ i, j, i + 1, j + 1 };
-					hit = true;
+		// Each band's bounds, then their union.
+		const int bands = std::max(0, (want.y1 - want.y0 + SMOOTH_BAND - 1) / SMOOTH_BAND);
+		std::vector<Rect> found(static_cast<size_t>(bands));
+		par(bands, [&](int k) {
+			const int a = want.y0 + k * SMOOTH_BAND, z = std::min(want.y1, a + SMOOTH_BAND);
+			Rect b;
+			for (int j = a; j < z; j++) {
+				const float *row = SW + int64_t(j) * g.w;
+				for (int i = want.x0; i < want.x1; i++) {
+					if (row[i] > 0.0f) {
+						b = b.unite(Rect{ i, j, i + 1, j + 1 });
+					}
 				}
 			}
+			found[size_t(k)] = b;
+		});
+		Rect b;
+		for (const Rect &q : found) {
+			b = b.unite(q);
 		}
 		need[p] = b;
-		want = hit ? b.grow(SMOOTH_R).clip(g.w, g.h) : Rect();
+		want = b.empty() ? Rect() : b.grow(SMOOTH_R).clip(g.w, g.h);
 	}
 	std::vector<int64_t> S;
 	for (int p = 0; p < SMOOTH_PASSES; p++) {
@@ -121,14 +125,28 @@ void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *S
 		Rect t = e.grow(SMOOTH_R + 1).clip(g.w, g.h);
 		int tw = t.x1 - t.x0 + 1, th = t.y1 - t.y0 + 1;
 		S.assign(size_t(tw) * th, 0);
-		for (int y = 1; y < th; y++) {
+		// Each row's running sums, then down each band of columns: exact integers, so the same table
+		// as one sweep.
+		rows(1, th, [&](int y) {
 			int64_t run = 0;
 			const float *row = &H[size_t(t.y0 + y - 1 - f.y0) * fw + (t.x0 - f.x0)];
+			int64_t *out = &S[size_t(y) * tw];
 			for (int x = 1; x < tw; x++) {
 				run += std::llround(double(row[x - 1]) * SAT_UNIT);
-				S[size_t(y) * tw + x] = S[size_t(y - 1) * tw + x] + run;
+				out[x] = run;
 			}
-		}
+		});
+		constexpr int SAT_COLS = 64;
+		par((tw + SAT_COLS - 1) / SAT_COLS, [&](int k) {
+			const int a = k * SAT_COLS, b = std::min(tw, a + SAT_COLS);
+			for (int y = 1; y < th; y++) {
+				int64_t *out = &S[size_t(y) * tw];
+				const int64_t *up = out - tw;
+				for (int x = a; x < b; x++) {
+					out[x] += up[x];
+				}
+			}
+		});
 		// The mean of the box of half widths (rx, rz) around (i, j), clipped to the grid.
 		auto mean = [&](int i, int j, int rx, int rz) {
 			int x0 = std::max(i - rx, 0), x1 = std::min(i + rx + 1, g.w);
@@ -137,7 +155,7 @@ void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *S
 			int64_t s = S[size_t(z1) * tw + x1] - S[size_t(z0) * tw + x1] - S[size_t(z1) * tw + x0] + S[size_t(z0) * tw + x0];
 			return double(s) / SAT_UNIT / double(int64_t(x1 - x0) * (z1 - z0));
 		};
-		for (int j = e.y0; j < e.y1; j++) {
+		rows(e.y0, e.y1, [&](int j) {
 			for (int i = e.x0; i < e.x1; i++) {
 				float sw = SW[int64_t(j) * g.w + i];
 				if (sw <= 0.0f) {
@@ -153,10 +171,7 @@ void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *S
 						mean(i, j, rx, rz + 1) * (1.0 - fx) * fz + mean(i, j, rx + 1, rz + 1) * fx * fz;
 				H[size_t(j - f.y0) * fw + (i - f.x0)] = float(m);
 			}
-		}
-	}
-	for (int j = r.y0; j < r.y1; j++) {
-		std::memcpy(H0 + int64_t(j) * g.w + r.x0, &H[size_t(j - f.y0) * fw + (r.x0 - f.x0)], size_t(r.x1 - r.x0) * sizeof(float));
+		});
 	}
 }
 

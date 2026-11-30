@@ -5,7 +5,9 @@
 #pragma once
 
 #include <algorithm>
+#include <functional>
 #include <memory>
+#include <vector>
 
 #include "terra_core.h"
 #include "terra_stage_table.h"
@@ -214,11 +216,18 @@ constexpr double SMOOTH_RATE = 4.0;
 /// derive grid whose larger step is `step`: half width HeightBrush.smooth_kernel(radius, document
 /// step) document samples (the document step is two derive steps), k (k + 1) / 3 step_doc^2.
 double smooth_box_var(double radius, double step);
-/// Smooths Hraw into H0 over a rect: SMOOTH_PASSES passes, each moving every sample to the mean of a
-/// box around it (half width at most SMOOTH_R - 1) whose variance is SMOOTH_RATE * SW /
+/// A parallel for: fn(0) .. fn(count - 1), in any order, possibly at once (the derive's Pool::run).
+using ParFor = std::function<void(int, const std::function<void(int)> &)>;
+/// The smooth stage's heights over a rect `r`: SMOOTH_PASSES passes, each moving every sample to the
+/// mean of a box around it (half width at most SMOOTH_R - 1) whose variance is SMOOTH_RATE * SW /
 /// SMOOTH_PASSES, SW being the smooth dabs' summed exposure times their box variance (m^2 s); a
-/// sample of weight 0 copies Hraw. The model is in terra_compose.cpp.
-void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *SW, float *H0);
+/// sample of weight 0 keeps Hraw. `H` takes the heights over `f` (set here: r grown by the stage's
+/// reach, clipped) after the last pass, r's samples being H0's; rows run through `par`. Any r gives
+/// the same bits at its samples, so one call over a region's bounding rect stands for every tile's
+/// own (card terraform-p3-held-path: per tile, the passes over the tiles' grown rects overlapped).
+/// The model is in terra_compose.cpp.
+void smooth_passes(const Grid &g, const Rect &r, const float *Hraw, const float *SW, const ParFor &par, Rect &f,
+		std::vector<float> &H);
 
 /// Slope in degrees over a rect (reach SLOPE_R).
 void slope_rect(const Grid &g, const Rect &r, const float *H2, float *SL);

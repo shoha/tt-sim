@@ -167,6 +167,12 @@ uniform sampler2D fld_b : filter_linear, repeat_disable, hint_default_black;
 uniform vec2 fld_origin = vec2(0.0);
 uniform vec2 fld_inv_step = vec2(4.0);
 uniform vec2 fld_dim = vec2(1.0);
+// New water arriving (card terraform-p3-arrival, PainterWaterArrival): per field sample, r the
+// level it rises from and g the p_clock its rise starts at, read per vertex only while arr_on.
+uniform bool arr_on = false;
+uniform sampler2D fld_arr : filter_nearest, repeat_disable, hint_default_black;
+// PainterWaterArrival.RISE_S: one sample's rise (smoothstep in time).
+const float ARR_RISE_S = 0.3;
 // The water's one clock: the engine's TIME for the old look, p_clock under option 2.
 float wt() {
 	return (shade_opt & 2) != 0 ? p_clock : TIME;
@@ -392,6 +398,9 @@ varying vec4 v_f1;
 // field that white is one function of the shore distance (v_f0.z / fld_a.b), the distance to the
 // waterline of all the water together, so it opens where water meets water with no rule for it.
 varying vec4 v_f2;
+// What an arriving sample's surface still has to rise (m, 0 once it has): the fragment's depth
+// over the bed is lowered by it, so a film reads as a film while the front comes.
+varying float v_arr;
 // The wrap (the depth-slope white round a rock or a token standing in the water) fires on the
 // field only where the scene behind the surface stands this far (m, from and to) above the
 // field's own ground: a bare bank is the lap's edge, not a second white line along it.
@@ -670,6 +679,20 @@ vec2 stroke_layer(
 
 
 void vertex() {
+	// New water rises from its old level or the bed's film to its own, from its start on the water
+	// clock (PainterWaterArrival.height, the same formula). The field's tiles stand at the map
+	// origin, so VERTEX.xz is the sample's map position.
+	v_arr = 0.0;
+	if (arr_on && CUSTOM1.y < FIELD_FLAG + 0.5) {
+		vec2 arr = texelFetch(fld_arr, ivec2(round((VERTEX.xz - fld_origin) * fld_inv_step)), 0).rg;
+		float k = clamp((p_clock - arr.y) / ARR_RISE_S, 0.0, 1.0);
+		if (k < 1.0) {
+			k = k * k * (3.0 - 2.0 * k);
+			float y = mix(min(arr.x, VERTEX.y), VERTEX.y, k);
+			v_arr = VERTEX.y - y;
+			VERTEX.y = y;
+		}
+	}
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_mp = VERTEX.xz;
 	v_f0 = CUSTOM0;
@@ -795,6 +818,8 @@ if (fieldv) {
 	}
 }
 #endif
+	// An arriving sample's depth over the bed is what has come so far (0 on every other vertex).
+	fa.x -= v_arr;
 	// ---- Foot rule (card painter-water-foot-spike) -----------------------------------------------
 	// fd: the signed arc distance to the fall's foot (negative on the face, positive in the plunge
 	// pool), foot_v 1 where the field holds one. ONE coordinate shared by the face and the pool, so

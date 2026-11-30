@@ -112,6 +112,13 @@ func follow(derive: Object, doc: MapDocument) -> Rect2i:
 	return rect
 
 
+## The document-grid H2 and WL of the last follow, shared (read them on the main thread before the
+## next follow): {"h", "wl", "grid" (Vector2i), "origin" (map XZ of sample 0), "step"}; ScatterHide
+## reads where the water stands from them.
+func levels() -> Dictionary:
+	return {"h": _h, "wl": _wl, "grid": _grid, "origin": _origin, "step": _step}
+
+
 ## True while a cut runs or cut tiles wait to land.
 func is_building() -> bool:
 	return not (_job.is_empty() and _landing.is_empty() and not _pending.has_area())

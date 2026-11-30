@@ -124,6 +124,10 @@ func _held_raise(
 		var q := a.lerp(b, float(k + 1) / FRAMES)
 		e.stroke_dab(e.to_world(Vector3(p.x, 0, p.y)), e.to_world(Vector3(q.x, 0, q.y)), 3.0, 1.0 / 30.0)
 		e.flush()
+		# The frame's pipelined derive lands now rather than on the next frame (TerraBridge.held's
+		# `lag`; test_terra_held_pipeline pins that the lag lands the same), so the law is checked
+		# on every frame.
+		bridge.finish_held()
 		var derive := s.settled_derive()
 		if derive == null:
 			continue
