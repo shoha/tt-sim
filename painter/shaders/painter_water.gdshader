@@ -136,6 +136,22 @@ uniform float p_ice_amt = 0.0;
 // The pixel footprints (metres) between which the strokes fade out: the wash carries a far view.
 uniform vec2 p_px = vec2(0.045, 0.12);
 
+// ---- The painted body (card water-painted-body; owner, board item 51: "Round 3 is better: use it") --
+// Still water on the field outside a fall's zone is a painted body sitting in the ground: no lap
+// ribbon (white only where energy breaks or a wrap fires), thin water is the bed (p_bed) under a
+// glaze and the blue builds with depth; on wide water a flat light turquoise shallow band, then one
+// step into the blue body, and a crisp waterline. The tap that finds the water's half-width looks
+// BODY_PROBE_M inward.
+uniform vec3 p_bed = vec3(0.58, 0.46, 0.22);
+const float BODY_PROBE_M = 1.6;
+// Wide water: the light shallow band's inner edge (m from the shore, base and noise share), its
+// colour's tint over mix(p_shallow, p_mid, 0.3) and its alpha, and the waterline's alpha step (m of
+// shore distance, plus a pixel and a half).
+const vec2 BODY_RIM_M = vec2(0.1, 0.3);
+const vec3 BODY_RIM_TINT = vec3(1.0);
+const float BODY_RIM_ALPHA = 0.82;
+const float BODY_EDGE_M = 0.035;
+
 // ---- Shade spike (card painter-water-shade-spike) ------------------------------------------------
 // shade_opt bits: 1 the field's depth/energy/shore/steep read per fragment from textures (bicubic),
 // 2 ONE clock (p_clock, integrated by PainterWater) and the drop-aware flow coordinate drive every
@@ -931,6 +947,71 @@ if (fieldv && (shade_opt & 4) != 0) {
 		shoreline = min(shoreline, mix(1.0, smoothstep(0.05, 0.22, fa.x), bank_spill));
 		shoreline = max(shoreline, curtain);
 	}
+#ifdef DBG_BODY
+	// The debug view's channels (DBG_BODY below); black where the body's block does not run.
+	vec3 dbg_body = vec3(0.0);
+#endif
+	// The painted body (a fall's zone keeps its own wash).
+	if (fieldv && fz < 1.0) {
+		float keep = fz;
+		float d0 = max(fa.z, 0.0);
+		// The water's half-width within 1.6 m of a shore: the shore's outward direction (down the
+		// shore distance's gradient, two taps), then one tap BODY_PROBE_M inward, which reads
+		// d + BODY_PROBE_M on wide water and falls back past a narrow body's middle.
+		vec2 tcb = (v_mp - fld_origin) * fld_inv_step + 0.5;
+		float half_w = 9.0;
+		if (fa.z < 1.6) {
+			vec2 rb = 0.5 * fld_inv_step;
+			float zx = texture(fld_a, (tcb + vec2(rb.x, 0.0)) / fld_dim).b;
+			float zz = texture(fld_a, (tcb + vec2(0.0, rb.y)) / fld_dim).b;
+			vec2 g = vec2(zx - fa.z, zz - fa.z);
+			float gl = length(g);
+			if (gl > 1e-4) {
+				vec2 out_d = -g / gl;
+				float d_in = texture(fld_a, (tcb - out_d * BODY_PROBE_M * fld_inv_step) / fld_dim).b;
+				half_w = 0.5 * (d0 + BODY_PROBE_M + min(d_in, d0 + BODY_PROBE_M));
+			}
+		}
+		// The body: on wide water (a pond, a broad river) a light turquoise shallow band is its own
+		// shape, from the waterline to a wandering BODY_RIM_M (sooner where the bed drops past about
+		// 0.12 m), then one step into the mid and deep body, one luminous water; a narrow stream or a
+		// ford keeps today's bands (its gravel under a thin wash).
+		float px_a = world_units_per_pixel;
+		float wide_w = smoothstep(0.9, 1.6, half_w);
+		float r_in = BODY_RIM_M.x + BODY_RIM_M.y * wn_xz(p * 0.8, 29.0);
+		float rim_e = 0.025 + px_a;
+		float in_body = max(smoothstep(r_in - rim_e, r_in + rim_e, d0), smoothstep(0.1, 0.14, fa.x));
+		float wide = wide_w * in_body;
+		float s_a = max(s, (BAND_1 + 0.12) * wide);
+		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - POSTERISE);
+		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - POSTERISE);
+		vec3 body_c = mix(mix(mix(p_shallow, p_mid, m1a), p_deep, m2a), p_sky, graze * 0.55);
+		float body_a = max(mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1a), 1.0, m2a) * p_opacity, wash_a * (1.0 - wide));
+		// Narrow water: the bed under clear water, the warm sand at the waterline under a light glaze,
+		// then a turquoise over the first centimetres, then today's bands by the column (with its pool
+		// floor) or at the latest 0.12 to 0.35 m from the shore (round 2, unchanged).
+		float sz = d0 * (0.7 + 0.6 * wn_xz(p * 0.8, 29.0));
+		float thin = smoothstep(0.0, 0.08, column);
+		vec3 wash_b = mix(p_bed, mix(p_shallow, p_mid, 0.35), thin);
+		float wash_ab = mix(0.4, 0.55, thin) * p_opacity;
+		float deep_t = max(smoothstep(0.06, 0.2, column), smoothstep(0.12, 0.35, sz));
+		wash_b = mix(wash_b, body_c, deep_t);
+		wash_ab = mix(wash_ab, body_a, deep_t);
+		// Wide water: the shallow band is one flat light turquoise at near-solid alpha (round 2's
+		// sand-to-turquoise ramp under a half glaze read as a pale haze blurring into the beach), and
+		// the waterline is a short step on the shore distance alone (the depth's 5 cm fade spread over
+		// 0.2 m of a low beach): the water meets the sand on a resolved edge.
+		wash_b = mix(wash_b, mix(BODY_RIM_TINT * mix(p_shallow, p_mid, 0.3), body_c, in_body), wide_w);
+		wash_ab = mix(wash_ab, mix(BODY_RIM_ALPHA * p_opacity, body_a, in_body), wide_w);
+		shoreline = mix(shoreline, smoothstep(0.0, BODY_EDGE_M + 1.5 * px_a, fa.z), wide_w * (1.0 - keep));
+		// (The probe's far-bank reflection band, read from the drawn bank's height and the screen's
+		// colour, showed on no shore of the test maps and cost a screen copy: removed, board item 51.)
+#ifdef DBG_BODY
+		dbg_body = vec3(wide_w, in_body, clamp(half_w / 3.0, 0.0, 1.0));
+#endif
+		wash = mix(wash_b, wash, keep);
+		wash_a = mix(wash_ab, wash_a, keep);
+	}
 	wash_a *= mix(1.0, shoreline, ground_like * edge_band);
 
 	// ---- Tokens: arcs, the wake and the open water they punch in ice -------------------------------
@@ -1338,6 +1419,10 @@ if (fieldv && (shade_opt & 4) != 0) {
 #ifdef ABL_NOLAP
 	shore_foam = 0.0;
 #endif
+	// The painted body: no lap ribbon on the field outside a fall's zone.
+	if (fieldv) {
+		shore_foam *= fz;
+	}
 	// The wrap round rocks and tokens: Classic's depth-slope detector, thresholded to a soft mask.
 	float depth_jump = fwidth(bed_depth);
 	float depth_slope = depth_jump / world_units_per_pixel;
@@ -1624,6 +1709,16 @@ if (fieldv && (shade_opt & 4) != 0) {
 		float line2 = smoothstep(0.03, 0.07, min(gl2.x, gl2.y));
 		ALBEDO = vec3(0.0);
 		EMISSION = vec3(d_h > 0.0 ? 0.3 + 0.7 * fract(d_h * 4.0) : 0.0, smoothstep(0.5, 1.3, slope), shore_foam) * (0.35 + 0.65 * line2);
+		ALPHA = 1.0;
+	}
+#endif
+#ifdef DBG_BODY
+	// What the painted body is fed (card water-painted-body): red the wide-water share (half-width
+	// 0.9 to 1.6 m), green past the shallow band's inner edge, blue the half-width (3 m is full);
+	// black in a fall's zone.
+	if (fieldv) {
+		ALBEDO = vec3(0.0);
+		EMISSION = dbg_body;
 		ALPHA = 1.0;
 	}
 #endif

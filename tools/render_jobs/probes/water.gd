@@ -626,10 +626,18 @@ static func _carve(base: Node, step: Dictionary) -> String:
 
 ## The last water edit's main-thread parts (WaterEditor.timings) in milliseconds.
 static func _parts(ctrl: AuthoringController) -> String:
+	return parts_text(ctrl.editor.water.timings)
+
+
+## A timings dictionary (microseconds) as one line in milliseconds. A value that is not a number is
+## skipped: WaterEditor's `compute_parts` is the compute's own parts, a dictionary, and float() of
+## it was the SCRIPT ERROR every carve and pond printed here (card water-painted-body).
+static func parts_text(timings: Dictionary) -> String:
 	var parts := PackedStringArray()
-	var timings: Dictionary = ctrl.editor.water.timings
 	for key: String in timings:
-		parts.append("%s %.1f" % [key, float(timings[key]) / 1000.0])
+		var value: Variant = timings[key]
+		if value is int or value is float:
+			parts.append("%s %.1f" % [key, float(value) / 1000.0])
 	return "parts ms: " + ", ".join(parts)
 
 
