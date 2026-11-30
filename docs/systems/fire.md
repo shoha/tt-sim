@@ -146,7 +146,7 @@ is a separate effect; "Runtime" ends with what it still uses.
   tool is armed (`FireTool`); `poll_book` (each live FireField's `_process`) checks it, and on
   the main thread the book is validated (`problem()`), its `Texture2DArray` built
   (`create_from_images`, no CPU mips) and bound (`flipbook`, `seq_bounds` padded to 16,
-  `class_first`, `drawings`, `tear_layer`). The smoke's book rides the same calls
+  `class_first`, `drawings`; the tear tile is not bound since card fire-default). The smoke's book rides the same calls
   (FireFieldSmoke's `request_book`, `poll_book`, `finish_book`, `release_book`). Live fields are
   counted (`hold_book`, `drop_book`); the last FireField's exit releases both: the samplers are
   nulled, the textures freed, and a load still in flight is waited for and dropped. In the game:
@@ -155,59 +155,53 @@ is a separate effect; "Runtime" ends with what it still uses.
 
 ### The flames
 
-`shaders/fire_flames.gdshader` (spike-flipbook de7f3d16's `fire_sim` shader and its melt pass
-folded into one, every tuning uniform a const at round 6's value). One camera-facing quad per
-fire, in a MultiMesh per burning block, its texels square, tightened to the sequence's baked
-bounds and cut into `FireLook.ROW_CUTS` 4 rows that the shader moves to lean it. A layer holds
-what the draw thresholds: R the flame field (0.5 at the edge), G the material's heat, B the
-sparks, A a soft halo; one fetch a pixel, the edge thresholded crisp at any size, the colour
-banded on the heat (`AGE_STOPS`: white-yellow, cream, yellow, orange, red) with no rim. The
-consts: `DRAWING_RATE` 12 drawings a second (`RATE_JITTER` 0.08); a fire's class by its width
-share (`CLASS_SHARE` 0.8 and 1.0: stragglers take the lively narrow tongues, fires and blaze
+`shaders/fire_flames.gdshader`, its header holds the model. One camera-facing quad per fire, in a
+MultiMesh per burning block, its texels square, tightened to the sequence's baked bounds and cut
+into `FireLook.ROW_CUTS` 4 rows that the shader moves to lean it. A layer holds what the draw
+thresholds: R the flame field (0.5 at the edge), G the material's heat, B the sparks, A a soft
+halo; one fetch a pixel (the book's tear tile is no longer read), the edge thresholded crisp at any
+size.
+
+The look is painted tongues (card look-fire's look 7, the owner's pick on 2026-11-30 from round 3's
+films; cards look-fire rounds 1-3 tried today's round-6 drawing, cel, gouache, flow, tongues,
+lantern and rose, all retired by card fire-default): hand-drawn fire held on twos (`HOLD_RATE` 12:
+the whole flame, its drawing, lean, lick and sparks change 12 times a second), the book read
+`LOOK_BLUR` 1.6 mips coarser for broad columns (up to `FAR_BLUR` 1.5 more over `FAR_AT` 0.5-1.0
+book texels a pixel), licked side to side (`TONGUE_SWAY`, growing with the height squared) and
+parted at the top into two or three tongues that taper to points (cosine partings across the tile,
+`TONGUE_SPLIT` 30, cut up to `TONGUE_TAPER` 0.1 plus `TONGUE_CUT` 0.5 over `TONGUE_CUT_H` 0.25-1.2
+flame heights). Flat tones nested inside the outline (`LOOK_RIM`: near the edge the material reads
+older, except at the foot, `TONGUE_FOOT_H`), on `LOOK_STOPS` (0.02, 0.09, 0.19, 0.3): a cream heart,
+a gold body, amber, an orange edge and small crimson tips (`TONGUE_UP` 0.28 high up). The halo is a
+tight painted rim (`HALO_RIM`: the baked halo's top only, with some cover), 0.5 of it by day and
+0.85 at night; the cream heart blooms (`CORE_GLOW` 0.2, `DAY_CORE` 0.2 of it by day for a lone fire,
+whole on a hot merged one), the body gets an orange over-bright at night (`BODY_NIGHT_GLOW`).
+A squat mass (a drawing whose body tops out at 0.5-0.8 flame heights, below the cut) keeps a
+rounder gold top: card fire-default's try at parting it with a second fetch is in its handoff.
+
+The other consts: `DRAWING_RATE` 12 drawings a second (`RATE_JITTER` 0.08); a fire's class by its
+width share (`CLASS_SHARE` 0.8 and 1.0: stragglers take the lively narrow tongues, fires and blaze
 flames the masses); size `SIZE_JITTER` 0.87-1.13; height, width and lean `SHAPE_JITTER` (0.25,
-0.18, 0.15), whole on a hot blaze fire, half otherwise; the tear tile `TEAR_SCALE` 2.5 repeats
-(at `TEAR_REF_H` 2.2 m), `TEAR_AMP` (0.1, 0.22), rising `TEAR_TURNS` 2 tiles a loop so the loop
-closes; the far form over `TEAR_FAR` 0.5-1.0 book texels a pixel (the tear eases to coarse lumps,
-the book read up to `FAR_BLUR` 1.5 mips coarser, the bands `FAR_SOFT` 0.025 softer), so the colour
-streaks calm to lobes at the default zoom; the halo cut at `HALO_CUT` 0.08, `DAY_HALO` 0.2 of it
-by day; `NIGHT_GLOW` 0.25 and `DAY_CORE` 0.2 (a hot merged fire blooms by day as at night);
+0.18, 0.15), whole on a hot blaze fire, half otherwise; the halo cut at `HALO_CUT` 0.08;
 `NIGHT_GATE` below sunset's low sun; the depth melt `PROXIMITY_FADE` 0.35 and
-`OCCLUDE_TOLERANCE` 0.25; `HDR_BOOST` and `HALO_STRENGTH` 1. Its uniforms are the book's and
-`wind` (`FireLook.wind_for`). Unshaded, premultiplied, no depth test or write. `FireLook.bounds`
-holds each chunk's every quad at the shader's jitter maxima in the camera's frame (about 1.05 h
-half wide plus 0.74 h of lean, 2.97 h up the screen; a spark's rise, drift and wobble); the
-`QUAD_*` consts mirror the shader and test_fire_look reads the shader's source to check them.
+`OCCLUDE_TOLERANCE` 0.25. Its uniforms are the book's and `wind` (`FireLook.wind_for`). Unshaded,
+premultiplied, no depth test or write. `FireLook.bounds` holds each chunk's every quad at the
+shader's jitter maxima in the camera's frame (about 1.05 h half wide plus 0.74 h of lean, 2.97 h up
+the screen; a spark's rise, drift and wobble); the `QUAD_*` consts mirror the shader and
+test_fire_look reads the shader's source to check them. The fire lights take the gold body's
+colour (`FireLook.LIGHT_COLOR` (1.0, 0.6, 0.26)).
 
-The define `FIRE_LOOK` picks the drawing at compile time (card look-fire, 2026-11-30, look-pending:
-an exploration the owner judges from video; the header describes each): 0 today's (the default,
-above), 1 cel (held on threes, flat tones nested inside the outline), 2 gouache (coarser book,
-feathered outline, wet-blended tones round a luminous core), 3 flow (two drawings mixed, each
-carried toward the other along the rise; no tear). The looks share the quad, the bounds and every
-`QUAD_*` const; none costs more GPU than today in-run (within 0.02 ms at the default zoom and
-close). Clips, costs and the probe that swaps the define:
-`D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_fire/`. Round 2 (2026-11-29)
-added bolder ones: 4 tongues (hand-drawn, on threes, the column parted into tapering tongues, three
-flat nested tones; no tear), 5 lantern (soft glowing shapes, a broad amber halo; no tear) and 6 rose
-(today's drawing in white-gold, magenta and violet with blue-violet roots). Lantern and rose also
-change the ground: `fire_glow.gdshaderinc` reads `FIRE_GROUND_LANTERN` (gold pools with a lifted
-tail, cool char) or `FIRE_GROUND_ROSE` (rose-magenta pools, violet char) when defined before it
-(only `#ifdef` there: `tools/perf_budget_counters.gd` preprocesses the ground itself). None costs
-more GPU than today in-run (rose +0.003 ms close, an eighth of today's window spread; the others
-cheaper). Clips and costs: `compare/look_fire/round2/`.
-
-Round 3 (2026-11-29, after a critic FAIL) found why round 2's ground never showed: under the
-Painted look (the default) the ground is `painter_ground.gdshader`, whose `burn_ground()`
-(`painter_ground_body.gdshaderinc`) draws the fire ground itself, so the switches must reach it.
-It now reads `FIRE_GROUND_TONGUES`, `FIRE_GROUND_LANTERN` and `FIRE_GROUND_ROSE` (each sets
-`FIRE_GROUND_LOOKED` in `fire_glow.gdshaderinc`): the char scaled by the ground's own lit
-luminance (`BURN_CHAR_REF`), so it stays darker than the meadow at night as by day, tinted per
-look; the pools' three steps on their own thresholds (`BURN_POOL_STEPS`, a smaller heart) swayed
-by the char's edge noise and tone field, so no pool is the same concentric disc, each step a tone
-of the look's palette below the flames' body. Undefined, `burn_ground` is today's. New flame look
-7, painted tongues (tongues' shapes on twos in cream, gold, orange and crimson tips, the foot kept
-hot); 5 and 6 reworked; 5, 6 and 7 draw the halo as a tight painted rim with some cover
-(`LOOK_HALO_RIM`) in place of the broad additive aura. Clips, the pixel probe of each look's
-pool and char, and the costs: `compare/look_fire/round3/`.
+Its ground is the Painted ground's (the default look's `painter_ground.gdshader`, whose
+`burn_ground()` in `painter_ground_body.gdshaderinc` draws the fire ground itself): the char scaled
+by the ground's own lit luminance (`BURN_CHAR_REF` 0.25, at least `BURN_CHAR_FLOOR` 0.12), so it
+stays darker than the meadow at night as by day, a little warm (`BURN_CHAR_TINT`); the pools one
+soft amber mass round each foot, brightest at its heart (outer, middle and heart tones graded over
+`BURN_POOL_STEPS` (0.1, 0.38, 0.8) of the glow, the edge fading in over the first half step), every
+threshold swayed by the char's edge noise and tone field so no pool is a round disc. The classic
+ground (`fire_glow.gdshaderinc`, below) keeps the round-6 burn. Cost (card fire-default, in-run
+ABBA against main's round-6 drawing and ground at night): +0.001 ms at the default zoom, +0.007 ms
+close. Films of every look and of main against this one:
+`D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_fire/` (`default/` the last).
 
 ### The ground
 

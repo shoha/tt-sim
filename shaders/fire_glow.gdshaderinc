@@ -41,36 +41,9 @@
 
 #include "res://shaders/fire_glow_noise.gdshaderinc"
 
-// The ground's part of the flames' look (card look-fire, round 2), off unless one is defined before
-// this include (only #ifdef here: tools/perf_budget_counters.gd reads the ground through its own
-// preprocessor): FIRE_GROUND_LANTERN (fire_flames.gdshader's FIRE_LOOK 5), each pool one soft gold
-// light whose dim tail is lifted so it spreads broader (its cut edge kept), the char cool
-// blue-black; FIRE_GROUND_ROSE (FIRE_LOOK 6), the pools recoloured rose-magenta (deep magenta at
-// the fringe, hot pink at the heart), the char violet. Round 3 adds FIRE_GROUND_TONGUES (FIRE_LOOK
-// 7). Under the Painted look (the default) the ground is painter_ground_body's burn_ground, which
-// reads the same switches; FIRE_GROUND_LOOKED is set by any of the three for what they share there.
-#ifdef FIRE_GROUND_TONGUES
-#define FIRE_GROUND_LOOKED
-#endif
-#ifdef FIRE_GROUND_LANTERN
-#define FIRE_GROUND_LOOKED
-#endif
-#ifdef FIRE_GROUND_ROSE
-#define FIRE_GROUND_LOOKED
-#endif
-#ifdef FIRE_GROUND_LANTERN
-const vec3 FIRE_CHAR_TINT = vec3(0.6, 0.85, 1.5);
-const vec3 FIRE_LANTERN_POOL = vec3(1.1, 0.58, 0.15);
-// The emission's luminance at a full pool, and the lift on the tail.
-const float FIRE_LANTERN_REF = 0.4;
-const float FIRE_LANTERN_POW = 0.5;
-#else
-#ifdef FIRE_GROUND_ROSE
-const vec3 FIRE_CHAR_TINT = vec3(0.85, 0.75, 1.25);
-#else
-const vec3 FIRE_CHAR_TINT = vec3(1.0);
-#endif
-#endif
+// This is the classic ground's fire. Under the Painted look (the default) the ground is
+// painter_ground_body's burn_ground, which draws the flames' own ground (painted tongues: amber
+// pools, a char that keeps to the ground's light) from the same sim bake.
 
 uniform int fire_present = 0;
 // The sim bake (two tiles side by side: the albedo terms, then the glow terms) and one tile's
@@ -226,19 +199,11 @@ vec3 fire_glow(vec2 at, float clock, inout vec3 albedo, out float charred) {
 	if (terms.x <= 0.0) {
 		return vec3(0.0);
 	}
-	albedo = mix(albedo, fire_char_of(terms.w) * FIRE_CHAR_TINT, terms.x);
+	albedo = mix(albedo, fire_char_of(terms.w), terms.x);
 	charred = terms.x;
 	vec4 glow = texture(fire_sim_map, st + vec2(0.5, 0.0));
 	// One rate everywhere, the phase by place (a rate that varied by place wound the phase up
 	// into fine ripples as the clock ran on).
 	float breathe = 0.86 + 0.14 * sin(clock * FIRE_BREATHE + glow.w * 12.0);
-	vec3 fire_emit = glow.rgb * glow.rgb * (FIRE_SIM_GLOW_MAX * breathe);
-#ifdef FIRE_GROUND_LANTERN
-	float lit = dot(fire_emit, FIRE_LUMA);
-	fire_emit = FIRE_LANTERN_POOL * pow(lit / FIRE_LANTERN_REF, FIRE_LANTERN_POW);
-#endif
-#ifdef FIRE_GROUND_ROSE
-	fire_emit = vec3(fire_emit.r, fire_emit.g * 0.8, fire_emit.r * 0.55 + fire_emit.g * 0.2);
-#endif
-	return fire_emit;
+	return glow.rgb * glow.rgb * (FIRE_SIM_GLOW_MAX * breathe);
 }
