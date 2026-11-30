@@ -115,7 +115,9 @@ func _held_raise(
 	var field := surfaces.ground_field()
 	var start := rig.doc.heights.duplicate()
 	var zone := surfaces.zones().zone.get_data()
-	var broke := {"doc": 0, "live": 0, "shade": 0, "timers": 0, "height_at": 0, "zone": 0}
+	var broke := {
+		"doc": 0, "live": 0, "shade": 0, "timers": 0, "height_at": 0, "ray": 0, "zone": 0
+	}
 	assert_true(e.begin_height_stroke(HeightBrush.RAISE, 0.0), "the stroke begins")
 	for k in FRAMES:
 		var p := a.lerp(b, float(k) / FRAMES)
@@ -136,6 +138,11 @@ func _held_raise(
 		var y := ScatterGenerator.triangle_height(truth, rig.doc.samples_x(), rig.doc.samples_z(), at)
 		var brush := e.to_map(Vector3(w.x, e.ground_height_at(w), w.z)).y
 		broke.height_at += 0 if absf(brush - y) < 1e-5 else 1
+		# The brush's ray meets the live ground, not the collision the release brings up to date
+		# (BrushTool marches raycast_ground while the editor is_sculpting; card terraform-p3-smooth).
+		var ray := e.raycast_ground(Vector3(w.x, w.y + 200.0, w.z), Vector3.DOWN)
+		var met := not ray.is_empty() and absf(e.to_map(ray.position).y - y) < 1e-3
+		broke.ray += 0 if e.is_sculpting() and met else 1
 		broke.zone += 0 if surfaces.zones().zone.get_data() == zone else 1
 		await get_tree().process_frame
 	if release:

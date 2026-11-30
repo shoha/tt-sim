@@ -210,9 +210,14 @@ void stamp_rect(const std::vector<const Prim *> &prims, const std::vector<const 
 		const std::vector<Rect> &bounds, const Grid &g, const Rect &r, const StampOut &out);
 /// HeightBrush SMOOTH's approach rate (per second of exposure at full weight).
 constexpr double SMOOTH_RATE = 4.0;
-/// Smooths Hraw into H0 over a rect: each sample moves toward its (2 SMOOTH_R + 1) squared box mean
-/// by 1 - exp(-SMOOTH_RATE * SW), SW being the smooth dabs' summed exposure (seconds at full
-/// weight), as HeightBrush's approach; a sample of weight 0 copies Hraw.
+/// The variance (m^2, per axis) of HeightStroke's smoothing box for a brush of `radius` (m) on a
+/// derive grid whose larger step is `step`: half width HeightBrush.smooth_kernel(radius, document
+/// step) document samples (the document step is two derive steps), k (k + 1) / 3 step_doc^2.
+double smooth_box_var(double radius, double step);
+/// Smooths Hraw into H0 over a rect: SMOOTH_PASSES passes, each moving every sample to the mean of a
+/// box around it (half width at most SMOOTH_R - 1) whose variance is SMOOTH_RATE * SW /
+/// SMOOTH_PASSES, SW being the smooth dabs' summed exposure times their box variance (m^2 s); a
+/// sample of weight 0 copies Hraw. The model is in terra_compose.cpp.
 void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *SW, float *H0);
 
 /// Slope in degrees over a rect (reach SLOPE_R).

@@ -5,7 +5,7 @@ extends GutTest
 ## the derive, from the same ground, lands within 2 cm at every document sample (the even derive
 ## samples) for Raise, Lower, Flatten, Tier and Tier cut. Smooth's bar was 5 cm; it misses (see
 ## test_smooth). The numbers are printed (2026-11-22: raise and lower 3.0 mm, flatten 17.2 mm,
-## tier and tier cut under 0.1 mm, smooth 150 mm).
+## tier and tier cut under 0.1 mm; smooth 150 mm, 82 mm since terra 17 smooth's passes).
 
 const StrokeKind := preload("res://utils/terraform/kinds/stroke/stroke_kind.gd")
 const LevelKind := preload("res://utils/terraform/kinds/level/level_kind.gd")
@@ -120,12 +120,13 @@ func test_lower() -> void:
 	_check("lower", HeightBrush.LOWER, 0.02)
 
 
-## Smooth misses the card's 5 cm bar: one pass cannot follow HeightStroke's 60 passes where the blur
-## is as wide as the feature (the small sharp hill): 15.0 cm at worst, 1.3 cm on average over the
-## samples it moved (29 cm before the stage's variance model). The exact port (a sequential smooth
-## of the stroke's region on the document grid) is the open fallback; until then this bounds it.
+## Smooth misses the card's 5 cm bar: the stage's few passes cannot follow the order of
+## HeightStroke's 60 dabs where the blur is as wide as the feature (the small sharp hill): 8.2 cm at
+## worst, 1.2 cm on average over the samples it moved (15.0 and 1.3 with one pass, 29 cm before the
+## stage's variance model; card terraform-p3-smooth, test_terra_smooth_mound). The exact port (a
+## sequential smooth of the stroke's region) is the open fallback; until then this bounds it.
 func test_smooth() -> void:
-	_check("smooth", HeightBrush.SMOOTH, 0.17)
+	_check("smooth", HeightBrush.SMOOTH, 0.10)
 
 
 func test_flatten() -> void:

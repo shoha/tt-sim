@@ -139,10 +139,20 @@ onto primitives for card 6's tools:
   capsule becomes point dabs at most radius / 4 apart (`StrokeKind.capsule_dabs`), sharing the
   frame's exposure so they lay down the capsule's volume (`KindLayout.capsule_points`); raise and
   lower carry `HeightBrush.raise_speed(radius)` x seconds metres. Smooth dabs add seconds of
-  exposure to SW; the smooth stage moves a sample by `1 - exp(-4 SW)` toward the mean of a box whose
-  variance grows with the exposure (HeightStroke's repeated per-dab smoothing is diffusion; the one
-  pass matches it to second order), box sums from an exact fixed-point summed-area table, half width
-  up to `SMOOTH_R` 24 samples.
+  exposure times the variance of HeightStroke's box for their radius (`smooth_box_var`: half width
+  `HeightBrush.smooth_kernel`, 0.35 of the radius) to SW (m^2 s). HeightStroke's repeated per-dab
+  smoothing is diffusion confined to the swept ground, so the smooth stage diffuses by `4 SW` in
+  `SMOOTH_PASSES` 4 passes, each moving a sample to the mean of a box of a quarter of that variance
+  read from the pass before (half width up to `SMOOTH_R` 24 samples a pass), box sums from an exact
+  fixed-point summed-area table. Since terra 17 smooth (card terraform-p3-smooth, GAP-S1): the one
+  pass from the raw heights before it reached ground the brush never swept, so a held mound kept
+  its crest and stood 3 degrees steeper than HeightStroke's by the smooth path, keeping rock patches
+  (`test_terra_smooth_mound`: now 1.5 degrees under off, 227 mm worst and 29 mm mean against
+  HeightStroke; what is left is the brush's order, which the passes do not keep). Since terra 18
+  smooth bounds: each pass runs only over the bounds of the smooth-weighted samples the next pass
+  (or the tile) reads, and builds its table over those bounds grown by a box; the bits are the same
+  (no digest moved) and a held Smooth's stage fell from 2.1 to 1.3 ms a frame (headless, 25 tiles;
+  the one-pass stage of terra 16 took 0.4).
 - **Flatten, Tier, Tier cut: level (17).** Capsule dabs (HeightStroke's distance to the segment):
   flatten approaches `target_y` by `1 - exp(-4 w seconds)` per dab; a run of tier dabs at one target
   is one completed tier stroke, `HeightBrush.tier_goal` ported to C++ (`LevelKind.flatten_dab`,
@@ -180,7 +190,7 @@ each read is an input or an earlier stage's write, and each array has one writer
 | # | Stage (`name`) | Shape | Reads | Writes | Halo (samples) |
 |---|---|---|---|---|---|
 | 1 | compose | rect | compose prims | Hraw, SW | 0 (each kind's bounds seed it) |
-| 1b | smooth | rect | Hraw, SW | H0 | `SMOOTH_R` 24 |
+| 1b | smooth | rect | Hraw, SW | H0 | `SMOOTH_R` x `SMOOTH_PASSES`, 96 |
 | 2 | water_solve | graph | H0 at each body's read points, water prims | levels | exact read hit (`reads_hit`) |
 | 3 | carve | rect | H0, levels | H1, WL | 0; a moved level marks its arc bbox + `hw + CARVE_REACH_M` (5.5 m) as changed levels |
 | 3b | paths | line + rect | H1, WL, path prims | Hp, PM | 0; a moved profile seeds `hw + PATH_REACH_M` (1.7 m) |
@@ -381,7 +391,10 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   authoring editor's stroke writes nothing into `MapDocument.heights`: the grid takes the changed
   tiles, the painted shade field the derive's shade texels (`GroundGrid.shade`, copied in place by
   `PainterGroundField`), the brush and the snap the stroke's live heights
-  (`HeightEditor.external_derived` / `live_heights`, written natively), and `TerraBridge.land_held`
+  (`HeightEditor.external_derived` / `live_heights`, written natively; the brush marches them because
+  `AuthoringEditor.is_sculpting()` counts a core stroke too since card terraform-p3-smooth round 2: on
+  the collision, which follows only at the release, a held Raise's brush walked away from the camera as
+  its mound rose and left a mound up to 3.5 m off HeightStroke's), and `TerraBridge.land_held`
   writes the stroke's heights into the document once, at `end_external`, before the collision,
   the followers and the scatter read them. The derive law (`test_terra_painted_law.gd`) checks it.
   Card terraform-p3-followers: an edge edit's skirt follows each held frame from the derive's own
@@ -659,7 +672,12 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 16 falls` (card terraform-p3-falls: the
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 18 smooth bounds` (card
+terraform-p3-smooth round 2: the smooth passes run over the bounds their reads need; same bits, no digest
+moved). Before it, `terra 17 smooth` (card terraform-p3-smooth: the
+smooth stage diffuses in four passes by a per-dab variance that follows the brush radius, so Smooth evens a
+held mound as HeightStroke does; it moves the digests of a map with a smooth stroke). Before it, `terra 16
+falls` (card terraform-p3-falls: the
 carve's level line over a fall record is the soft lip, `fall_level`, WaterCarve.fall_profile ported, so the bed
 curves over and down as the painted curtain does; it moves the carve digests of a map with a fall). Before it,
 `terra 15 water` (card terraform-p3-water: a
