@@ -52,9 +52,24 @@ extends RefCounted
 ## Plants in new water (card terraform-p3-arrival, part 2). The scatter keeps its plants out of the
 ## document's water, which the spread landing writes 0.5 to 1.5 s after the derive's water drew;
 ## so the landing that starts a conversion also hides the editor's scatter rows standing in the
-## derive's water (ScatterHide over TerraWaterBodies' levels, _hide_wet) on that frame, and step()
-## shows the ones the regeneration kept once the conversion, the water editor's landing and the
-## scatter's regeneration are all done (_show_hidden). `hide_wet` false is the old behaviour.
+## derive's water at once, under the stroke's held preview (ScatterHide over TerraWaterBodies'
+## levels, _hide_wet; round 5: waiting for the water, a tree standing in the channel cast a hard
+## teal shadow on the carve for half a second), and step() shows the ones
+## the regeneration kept once the conversion, the water editor's landing and the scatter's
+## regeneration are all done (_show_hidden). `hide_wet` false is the old behaviour.
+##
+## The bed under new water (round 5; the critic on round 4: the first water sat on uncut lawn, since
+## the ground draws its bed and shore from the document's wet dressing, which the water editor
+## writes 0.3 to 0.5 s after the conversion). The conversion's worker also computes the dressing of
+## the samples the landing moved, grown by the shore's reach, from the derived levels
+## (WaterDressing.block: compute()'s bytes for the same water); its landing writes that into the
+## document's dressing and the ground's texture before land_external (_draw_bed), so the carved bed
+## and its shore draw from that frame and the water arrives over them, and the water editor's
+## dressing later replaces it with the same bytes for the same water (its record keeps the dressing
+## from before the bed: land_external's `prior`; the derive's WL and the bodies' levels differ a
+## little along banks and at the ends). The painted water follows the landing only then (so no new
+## water draws over ground without its bed), and the stroke's preview waits for it
+## (water_waiting).
 
 ## ScatterHide, by path: AuthoredScatter is on the start-up graph and holds it untyped.
 const SCATTER_HIDE := "res://utils/scatter_hide.gd"
@@ -88,12 +103,17 @@ var last_take_usec := 0
 ## stroke end's document write (land_held).
 var last_follow_usec := 0
 var last_land_usec := 0
-## Hide the scatter rows standing in new water on its landing frame (the header; an A/B switch).
+## Hide the scatter rows standing in new water on its landing (the header; an A/B switch).
 var hide_wet := true
 ## Rows the last _hide_wet() hid and its microseconds; true while hidden rows wait to be shown.
 var last_hidden := 0
 var last_hide_usec := 0
 var hiding := false
+## Microseconds the last landing's bed took on the conversion's worker (WaterDressing.block).
+var last_bed_usec := 0
+## Engine.get_process_frames() of the last settled land() (a released stroke's derive has landed
+## once this reaches the release's frame; TerraEditor.water_waiting).
+var settled_frame := -1
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -113,6 +133,8 @@ var _held_terrain: WeakRef = null
 var _water_view: WeakRef = null
 ## True from a water landing until its wet dressing is told to the derive (_tell_wet).
 var _wet_pending := false
+## True when a settled landing's painted water waits for its bed (_land_job follows it).
+var _follow_due := false
 
 
 ## Attaches the bridge to `p_session` (session.bridge is set) and, when given, the authoring
@@ -205,11 +227,15 @@ func finish_held() -> void:
 ## authoring editor the conversion runs on a worker and lands from step() (see the header).
 ## Returns the document rect of the heights written.
 func land(is_held: bool) -> Rect2i:
+	if not is_held:
+		settled_frame = Engine.get_process_frames()
 	var fed := _fed_heights() if is_held else null
 	var rect := heights_only() if fed == null else _held_heights(fed)
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
-	_follow_water(is_held)
+	var editing := not is_held and _editor_now() != null
+	if not editing:
+		_follow_water(is_held)
 	var wet := Rect2i()
 	if not is_held:
 		wet = _follow_bodies()
@@ -221,10 +247,17 @@ func land(is_held: bool) -> Rect2i:
 		if painted.has_area() or _ids_moved:
 			_land_paint(painted, is_held)
 	if not is_held:
-		if _editor_now() != null:
-			_start_water()
+		if editing:
+			_start_water(wet)
 			if water_pending():
+				# The painted water follows once the bed is drawn (_land_job), so no new water is
+				# drawn over ground that does not show its bed yet.
+				_follow_due = true
+				# The plants standing in it go now, under the stroke's held preview (round 5: kept to
+				# the bed's frame, a tree in the channel cast a hard teal shadow on the carve).
 				_hide_wet(wet)
+			else:
+				_follow_water(false)
 		else:
 			var water := _write_water()
 			if not water.is_empty():
@@ -497,6 +530,47 @@ func _hide_wet(rect: Rect2i) -> void:
 	hiding = hiding or not scatter.hidden.is_empty()
 
 
+## True while a landing's new water is not drawn yet: its bed not drawn (the conversion in flight,
+## _land_job) or the painted water's first new sample not yet shown (PainterWaterField.waiting), or
+## without painted water while the water editor lands it. A released stroke's preview stays until
+## then (WaterBrush.landing).
+func water_waiting() -> bool:
+	var view := water_view()
+	if view != null:
+		return water_pending() or bool(view.call("waiting"))
+	var editor := _editor_now()
+	var water: WaterEditor = editor.get("water") if editor != null else null
+	return water != null and water.is_working()
+
+
+## Writes a landing's bed (`bed`: {"rect", "bytes": WaterDressing.block, "wet"}, the conversion's)
+## into the document's wet dressing and the ground's texture (AuthoredTerrain
+## .refresh_water_dressing), so the carved bed and its shore draw from this frame, under water that
+## is still on its way (card terraform-p3-arrival round 5); the water editor's dressing replaces it
+## with the same bytes when it lands. Nothing when the block is empty, or holds no wet sample on a
+## map without a dressing.
+func _draw_bed(bed: Dictionary) -> void:
+	var block: PackedByteArray = bed.get("bytes", PackedByteArray())
+	var rect: Rect2i = bed.get("rect", Rect2i())
+	var doc := session.doc if session != null else null
+	if doc == null or block.size() != rect.get_area() * WaterDressing.CHANNELS or block.is_empty():
+		return
+	var grid := Vector2i(doc.samples_x(), doc.samples_z())
+	var size := grid.x * grid.y * WaterDressing.CHANNELS
+	var had := doc.water_dressing.size() == size
+	if not had and not bool(bed.get("wet", false)):
+		return
+	var field := Image.create_empty(grid.x, grid.y, false, Image.FORMAT_RGBA8)
+	if had:
+		field.set_data(grid.x, grid.y, false, Image.FORMAT_RGBA8, doc.water_dressing)
+	var part := Image.create_from_data(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8, block)
+	field.blit_rect(part, Rect2i(Vector2i.ZERO, rect.size), rect.position)
+	doc.water_dressing = field.get_data()
+	var terrain := _terrain()
+	if terrain != null:
+		terrain.refresh_water_dressing()
+
+
 ## Shows the rows _hide_wet() hid once nothing that decides them is still under way: the
 ## conversion, the water editor's landing (its _finish asks the scatter for the region) and the
 ## scatter's regeneration. The rows the regeneration kept are drawn again; it took out the rest.
@@ -578,8 +652,10 @@ func _write_water() -> Dictionary:
 ## land()'s water with an authoring editor: the conversion of _write_water() on a worker over a
 ## snapshot (WaterMeshBuilder.snapshot, the terrain section copied), landed by step(). A conversion
 ## still in flight lands first, so the water lands in stage order (TerraEditor holds the next stage
-## while one is pending, so this rarely waits).
-func _start_water() -> void:
+## while one is pending, so this rarely waits). The same task computes the bed under the water over
+## `wet` (the document samples whose H2 or WL moved; WaterDressing.block over them grown by the
+## shore's reach, from TerraWaterBodies' derived levels), which _land_job draws.
+func _start_water(wet := Rect2i()) -> void:
 	finish_water()
 	var moved := _moved_water()
 	if moved.is_empty():
@@ -588,7 +664,21 @@ func _start_water() -> void:
 	var snap := WaterMeshBuilder.snapshot(doc)
 	snap.terra = (doc.terra as TerraDoc).duplicate() if doc.terra is TerraDoc else null
 	var result := {}
-	var run := TerraBridge._convert.bind(moved.records, moved.falls, snap, result)
+	var bed := {}
+	var root := session.get_parent() as Node3D
+	if wet.has_area() and root != null:
+		var levels := TerraWaterBodies.of(root).levels()
+		var inner := wet.grow(WaterDressing._pad(doc.sample_step()))
+		# The dressing's noise reads the seed, which the snapshot does not copy.
+		snap.map_seed = doc.map_seed
+		# Copies: the next landing writes the derived arrays in place while the worker reads.
+		bed = {
+			"doc": snap,
+			"h": (levels["h"] as PackedFloat32Array).duplicate(),
+			"wl": (levels["wl"] as PackedFloat32Array).duplicate(),
+			"rect": inner.intersection(Rect2i(0, 0, doc.samples_x(), doc.samples_z())),
+		}
+	var run := TerraBridge._convert.bind(moved.records, moved.falls, snap, result, bed)
 	_water_job = {
 		"task": WorkerThreadPool.add_task(run, false, "TerraBridge water"), "result": result
 	}
@@ -596,9 +686,10 @@ func _start_water() -> void:
 
 ## The conversion (pure, any thread): TerraWaterBridge.bodies of `records` and `falls` on `doc`'s
 ## grid and section and the region it changes against `doc`'s water, into `out` ({"bodies",
-## "pond_mask", "region", "usec"} or {"error", "usec"}).
+## "pond_mask", "region", "usec"} or {"error", "usec"}); with `bed` ({"doc", "h", "wl", "rect"})
+## also out["bed"]: {"rect", "bytes": WaterDressing.block over it, "wet": a sample of it is wet}.
 static func _convert(
-	records: Dictionary, falls: PackedFloat32Array, doc: MapDocument, out: Dictionary
+	records: Dictionary, falls: PackedFloat32Array, doc: MapDocument, out: Dictionary, bed := {}
 ) -> void:
 	var started := Time.get_ticks_usec()
 	var water := TerraWaterBridge.bodies(records, falls, doc)
@@ -608,9 +699,22 @@ static func _convert(
 		)
 	out.merge(water)
 	out["usec"] = Time.get_ticks_usec() - started
+	if bed.is_empty():
+		return
+	var t1 := Time.get_ticks_usec()
+	var rect: Rect2i = bed["rect"]
+	var bytes := WaterDressing.block(bed["doc"], bed["h"], bed["wl"], rect)
+	var any_wet := false
+	for i in range(WaterDressing.CHANNELS - 1, bytes.size(), WaterDressing.CHANNELS):
+		if bytes[i] == 255:
+			any_wet = true
+			break
+	out["bed"] = {"rect": rect, "bytes": bytes, "wet": any_wet}
+	out["bed_usec"] = Time.get_ticks_usec() - t1
 
 
-## Waits for the worker's conversion (done by now from step()), writes it and lands it.
+## Waits for the worker's conversion (done by now from step()), writes it and lands it with its
+## bed; the painted water follows the landing that waited for it (_follow_due).
 func _land_job() -> void:
 	var job := _water_job
 	_water_job = {}
@@ -618,9 +722,14 @@ func _land_job() -> void:
 	if session == null or not is_instance_valid(session):
 		return
 	var result: Dictionary = job.result
+	last_bed_usec = int(result.get("bed_usec", 0))
 	var water := _apply_water(result, int(result.get("usec", 0)))
 	if not water.is_empty():
+		water["bed"] = result.get("bed", {})
 		_land_water(water)
+	if _follow_due:
+		_follow_due = false
+		_follow_water(false)
 
 
 ## Writes a conversion `result` (_convert) into the document; `usec` its cost so far. The
@@ -650,9 +759,14 @@ func _land_water(water: Dictionary) -> void:
 	var region: Rect2i = water["region"]
 	_wet_pending = true
 	if editor != null:
-		last_water_record = {"water_before": water["before"]}
 		var water_editor: WaterEditor = editor.get("water")
-		water_editor.land_external(region, last_water_record)
+		# An earlier landing's dressing lands first (as land_external would), so it does not write
+		# over this one's bed; the edit's record keeps the dressing from before the bed.
+		water_editor.finish_work()
+		last_water_record = {"water_before": water["before"]}
+		var prior := session.doc.water_dressing
+		_draw_bed(water.get("bed", {}))
+		water_editor.land_external(region, last_water_record, prior)
 		return
 	if session == null or not is_instance_valid(session) or session.get_parent() == null:
 		return

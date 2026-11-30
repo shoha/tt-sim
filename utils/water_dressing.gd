@@ -89,46 +89,111 @@ static func compute(
 	if not wet_rect.has_area():
 		return PackedByteArray()
 	var step := doc.sample_step()
-	var reach := SHORE_FAR_M + SHORE_NOISE_M + 0.5
-	var pad := ceili(reach / minf(step.x, step.y))
-	var rect := wet_rect.grow(pad).intersection(Rect2i(0, 0, columns, rows))
-	var feature := PackedByteArray()
-	feature.resize(rect.size.x * rect.size.y)
-	for j in rect.size.y:
-		var row := (rect.position.y + j) * columns + rect.position.x
-		for i in rect.size.x:
-			var at := row + i
-			if heights[at] < levels[at] or (channels and channel[at] != 0):
-				feature[j * rect.size.x + i] = 1
-	var field := DistanceField.transform(feature, rect.size.x, rect.size.y, step)
-	var distance_sq: PackedFloat32Array = field.distance_sq
-	var nearest: PackedInt32Array = field.nearest
+	var rect := wet_rect.grow(_pad(step)).intersection(Rect2i(0, 0, columns, rows))
 	var out := PackedByteArray()
 	out.resize(count * CHANNELS)
-	var seed_value := doc.map_seed & 0x7FFFFFFF
-	var origin := -doc.extent_m() * 0.5
+	var grid := Rect2i(0, 0, columns, rows)
+	var at_doc := {
+		"heights": heights,
+		"levels": levels,
+		"channel": channel if channels else PackedByteArray(),
+		"columns": columns,
+		"step": step,
+		"origin": -doc.extent_m() * 0.5,
+		"seed": doc.map_seed & 0x7FFFFFFF,
+	}
+	_fill(out, grid, rect, rect, at_doc, false)
+	return out
+
+
+## The dressing of the samples of `inner` alone (a block, `inner` row by row, CHANNELS bytes a
+## sample), for the ground `heights` and the water surface `wl` (whole-grid arrays on `doc`'s grid;
+## a sample is wet where its wl is over its ground, as the terrain core's derived WL): what
+## compute() gives there for levels holding the same water, since the distance field runs over
+## `inner` grown by the shore's reach, so every wet sample a sample of `inner` can see is in it.
+## Card terraform-p3-arrival round 5: the bed and shore drawn under new water on the frame its
+## conversion lands (TerraBridge), before the water editor's whole-map dressing (0.3 to 0.5 s
+## later) replaces it with the same bytes. Riffles under cascade sheets (compute()'s `channel`) are
+## not known here and come with that dressing.
+static func block(
+	doc: MapDocument, heights: PackedFloat32Array, wl: PackedFloat32Array, inner: Rect2i
+) -> PackedByteArray:
+	var columns := doc.samples_x()
+	var grid := Rect2i(0, 0, columns, doc.samples_z())
+	var out := PackedByteArray()
+	inner = inner.intersection(grid)
+	if not inner.has_area() or heights.size() != grid.get_area() or wl.size() != heights.size():
+		return out
+	out.resize(inner.get_area() * CHANNELS)
+	var step := doc.sample_step()
+	var at_doc := {
+		"heights": heights,
+		"levels": wl,
+		"channel": PackedByteArray(),
+		"columns": columns,
+		"step": step,
+		"origin": -doc.extent_m() * 0.5,
+		"seed": doc.map_seed & 0x7FFFFFFF,
+	}
+	_fill(out, inner, inner.grow(_pad(step)).intersection(grid), inner, at_doc, true)
+	return out
+
+
+## The samples the shore band reaches (in samples of `step`).
+static func _pad(step: Vector2) -> int:
+	return ceili((SHORE_FAR_M + SHORE_NOISE_M + 0.5) / minf(step.x, step.y))
+
+
+## compute()'s field over the samples of `inner` into `out` (laid out over `out_rect`), from the
+## distance field of the wet samples of `outer` (which holds `inner`). `g`: "heights", "levels",
+## "channel" (empty: none), "columns", "step", "origin", "seed". With `surface`, a level at or under
+## its ground is a dry sample (a derived water surface) rather than WaterGeometry.DRY.
+@warning_ignore("integer_division")
+static func _fill(
+	out: PackedByteArray, out_rect: Rect2i, outer: Rect2i, inner: Rect2i, g: Dictionary, surface: bool
+) -> void:
+	var heights: PackedFloat32Array = g["heights"]
+	var levels: PackedFloat32Array = g["levels"]
+	var channel: PackedByteArray = g["channel"]
+	var columns: int = g["columns"]
+	var step: Vector2 = g["step"]
+	var origin: Vector2 = g["origin"]
+	var seed_value: int = g["seed"]
+	var channels := not channel.is_empty()
+	var feature := PackedByteArray()
+	feature.resize(outer.size.x * outer.size.y)
+	for j in outer.size.y:
+		var row := (outer.position.y + j) * columns + outer.position.x
+		for i in outer.size.x:
+			var at := row + i
+			if heights[at] < levels[at] or (channels and channel[at] != 0):
+				feature[j * outer.size.x + i] = 1
+	var field := DistanceField.transform(feature, outer.size.x, outer.size.y, step)
+	var distance_sq: PackedFloat32Array = field.distance_sq
+	var nearest: PackedInt32Array = field.nearest
+	var reach := SHORE_FAR_M + SHORE_NOISE_M + 0.5
 	var reach_sq := reach * reach
-	for j in rect.size.y:
-		for i in rect.size.x:
-			var k := j * rect.size.x + i
+	for z in range(inner.position.y, inner.end.y):
+		for x in range(inner.position.x, inner.end.x):
+			var k := (z - outer.position.y) * outer.size.x + x - outer.position.x
 			var d_sq := distance_sq[k]
 			if d_sq > reach_sq:
 				continue
-			var x := rect.position.x + i
-			var z := rect.position.y + j
 			var at := z * columns + x
+			var h := heights[at]
 			var level := levels[at]
+			if surface and level <= h:
+				level = WaterGeometry.DRY
 			if level == WaterGeometry.DRY or d_sq > 0.0:
 				var from := nearest[k]
 				if from < 0:
 					continue
-				var fz: int = from / rect.size.x
-				var fx: int = from - fz * rect.size.x
+				var fz: int = from / outer.size.x
+				var fx: int = from - fz * outer.size.x
 				var own := level
-				level = levels[(rect.position.y + fz) * columns + rect.position.x + fx]
+				level = levels[(outer.position.y + fz) * columns + outer.position.x + fx]
 				if own != WaterGeometry.DRY:
 					level = maxf(level, own)
-			var h := heights[at]
 			var depth := level - h
 			var p := origin + Vector2(x, z) * step
 			var bed := 0.0
@@ -150,12 +215,11 @@ static func compute(
 				if wet == 0.0 and d < WET_LINE_M:
 					wet = 1.0 - smoothstep(0.0, WET_LINE_M, d)
 					wet *= 1.0 - smoothstep(WET_RISE_START_M, WET_RISE_END_M, rise)
-			var b := at * CHANNELS
+			var b := ((z - out_rect.position.y) * out_rect.size.x + x - out_rect.position.x) * CHANNELS
 			out[b] = clampi(roundi(bed * 255.0), 0, 255)
 			out[b + 1] = clampi(roundi(shore * 255.0), 0, 255)
 			out[b + 2] = clampi(roundi(maxf(depth, 0.0) * DEPTH_SCALE), 0, 255)
 			out[b + 3] = clampi(roundi(wet * 255.0), 0, 255)
-	return out
 
 
 ## The shore weight `d` metres from the nearest water at map point `p` (see the header),

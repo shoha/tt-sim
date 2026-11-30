@@ -566,6 +566,21 @@ func has_work() -> bool:
 	return s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
 
 
+## True while the water of an edit released on process frame `since` is not drawn yet: its derive
+## not landed while work is pending, then its new water not yet shown (TerraBridge.water_waiting;
+## without painted water, while this editor or the water editor still works). A released Water
+## stroke keeps its preview until then (WaterBrush.landing).
+func water_waiting(since: int) -> bool:
+	var s := session()
+	if s == null or s.bridge == null:
+		return false
+	if s.bridge.call("water_view") == null:
+		return has_work() or bool(s.bridge.call("water_waiting"))
+	if int(s.bridge.get("settled_frame")) < since:
+		return has_work()
+	return bool(s.bridge.call("water_waiting"))
+
+
 ## One frame: lands the pending landings whose stage the session has settled (its own settled
 ## normally does it first).
 func step() -> void:
