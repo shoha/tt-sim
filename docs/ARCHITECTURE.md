@@ -630,7 +630,8 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   (`LineRibbon` in `WaterBrush.ribbon_style()`, explicit indices, the inside of a tight bend
   clamped so quads never twist) with the readout "River  Waist  40 ft" in the level's units;
   the release carves it (`carve_river`, the drawn
-  direction is the flow), and the ribbon stays faint until the carve (on a worker) lands; RMB
+  direction is the flow), and the line stays as a veil of water (the pond's, `river_shape`)
+  until the carve (on a worker) lands; RMB
   or Escape before the release drops it. Pond: a pond stroke dabbed like the Biome brush, the
   dab growing with dwell (up to 1.35x), its dabs previewed as faint discs; a press in a pond
   extends it. Ctrl at the press (either tile): an erase stroke, the reaches it will remove
