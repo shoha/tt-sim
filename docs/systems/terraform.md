@@ -486,6 +486,19 @@ document's record (crossings, structures, walls and the save read them).
   collision or zone there; it still makes the levels (the grid's ground), the flow map and the river
   exits. `WaterEditor.land_external` keeps the wet dressing, the followers, the wet rocks and the
   regrowth (`test_terra_water_play`).
+- **Water arriving** (card terraform-p3-arrival; owner, phase 3 Q2: "Fill from upstream"). A
+  settled landing that brings new water or raises a level does not pop it in: `PainterWaterArrival`
+  (`painter/painter_water_arrival.gd`, on the follow's worker over the update's changed rect) gives
+  each such sample the level it rises from (its old water, or a 2 cm film on the bed, so the bed
+  reads wet from the first frame) and a start on PainterWater's one water clock (`p_clock`): along a
+  river by the flow coordinate per owner (upstream first, the front across the new water in at most
+  0.6 s), through still water outward from where it is fed (a river sample or water already there)
+  or from its lowest bed sample; each rises over 0.3 s, all within about 1 s. The shader fetches the
+  per-sample texture (`fld_arr`, RGF) in its vertex stage while `arr_on` and lowers the fragment's
+  depth by what has not come yet. Look only: the field, zones and collision are final at once. A
+  held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's
+  first fill (the load) shows its water at once. Switch off: nothing of this runs
+  (`test_terra_water_arrival`).
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples

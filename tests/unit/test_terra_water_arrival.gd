@@ -1,0 +1,250 @@
+extends GutTest
+## New water arriving (card terraform-p3-arrival; PainterWaterArrival, PainterWaterField's source
+## mode). With the switch on, on the corpus map: when water first appears (every river and the pond
+## of the corpus, from nothing) or a level rises (every wet sample 0.2 m lower before), no sample
+## ever shows its bed with neither water nor its old level on any frame of the arrival, nothing
+## shows above its new level, every sample rises monotonically and stands at its new level once the
+## arrival is over; along a river the start grows with the flow coordinate (upstream first). Through
+## the bridge: a settled landing of a new river times its rise on the worker and turns the shader's
+## arrival on, and a held stroke's frames start nothing (a start never moves later; what a held
+## frame changes shows its new level at once).
+
+const CELLS := Vector2i(24, 24)
+const MAX_FRAMES := 600
+## The clock the tests take a landing at, and the frame step they check the shader's formula on.
+const NOW := 100.0
+const FRAME_S := 1.0 / 30.0
+const EPS := 1.0e-4
+
+
+func after_each() -> void:
+	TerraCore.switch_override = null
+
+
+func _settle(s: TerraSession, wf: PainterWaterField) -> bool:
+	for i in MAX_FRAMES:
+		if s.is_ready() and not wf.updating():
+			return true
+		await get_tree().process_frame
+	return s.is_ready()
+
+
+## The corpus map under the switch: [root, session, corpus, doc].
+func _map() -> Array:
+	TerraCore.switch_override = true
+	var c := TerraCorpus.build(CELLS)
+	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
+	doc.terra = c.terra
+	var root := await MapSourceLoader.new(get_tree()).build_async("", doc)
+	add_child(root)
+	return [root, root.get_node("TerraSession") as TerraSession, c, doc]
+
+
+func _material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load(PainterWater.SHADER) as Shader
+	m.set_shader_parameter(PainterWater.CLOCK_UNIFORM, NOW)
+	return m
+
+
+## Every frame of the arrival `a` timed over `f` from `old_depth` / `old_ew`: the violations of the
+## card's law per kind, and the samples checked.
+func _walk(
+	a: PainterWaterArrival, f: WaterField, old_depth: PackedFloat32Array, old_ew: PackedFloat32Array
+) -> Dictionary:
+	var out := {"bare": 0, "over": 0, "back": 0, "late": 0, "wet": 0, "rose": 0}
+	var until := (
+		NOW
+		+ PainterWaterArrival.LEAD_S
+		+ PainterWaterArrival.MAX_DELAY_S
+		+ PainterWaterArrival.RISE_S
+		+ FRAME_S
+	)
+	for i in f.size.x * f.size.y:
+		if f.depth[i] <= 0.0:
+			continue
+		out["wet"] += 1
+		var y: float = f.ew[i]
+		# What the sample must never drop under: its old water, or a film on its bed.
+		var floor_y := (
+			minf(old_ew[i], y) if old_depth[i] > 0.0
+			else minf(f.ground[i] + PainterWaterArrival.FILM_M, y)
+		)
+		var last := -INF
+		var t := NOW
+		while t <= until:
+			var h := a.shown(i, y, t)
+			out["bare"] += 1 if h < floor_y - EPS else 0
+			out["over"] += 1 if h > y + EPS else 0
+			out["back"] += 1 if h < last - EPS else 0
+			last = h
+			t += FRAME_S
+		out["late"] += 1 if absf(a.shown(i, y, until) - y) > EPS else 0
+		out["rose"] += 1 if a.shown(i, y, NOW) < y - 0.01 else 0
+	return out
+
+
+## Along each river owner, the start never falls as the flow coordinate grows: [pairs checked,
+## pairs out of order].
+func _upstream_first(a: PainterWaterArrival, f: WaterField) -> Array:
+	var by_owner := {}
+	for i in f.size.x * f.size.y:
+		if f.depth[i] <= 0.0 or f.flow_u[i] < WaterField.NO_FLOW_U * 0.5:
+			continue
+		if a.start_of(i) == PainterWaterArrival.NONE_T:
+			continue
+		if not by_owner.has(f.owner[i]):
+			by_owner[f.owner[i]] = []
+		by_owner[f.owner[i]].append(Vector2(f.flow_u[i], a.start_of(i)))
+	var pairs := 0
+	var wrong := 0
+	for o: int in by_owner:
+		var list: Array = by_owner[o]
+		list.sort()
+		for k in range(1, list.size()):
+			pairs += 1
+			wrong += 1 if list[k].y < list[k - 1].y - EPS else 0
+	return [pairs, wrong]
+
+
+func test_no_frame_shows_a_bare_bed() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var m: Array = await _map()
+	var s: TerraSession = m[1]
+	var f := TerraWaterField.build(s.settled_derive(), m[3]).field
+	var n := f.size.x * f.size.y
+	var whole := Rect2i(Vector2i.ZERO, f.size)
+	# Water first appears: nothing was there.
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	var t0 := Time.get_ticks_usec()
+	var timed := a.arrive(dry_depth, dry_ew, f, whole, NOW)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var walk := _walk(a, f, dry_depth, dry_ew)
+	var order := _upstream_first(a, f)
+	gut.p(
+		(
+			"new water: %d timed in %.2f ms, %s, upstream pairs %s, ends %.2f s on"
+			% [timed, ms, walk, order, a.end_t - NOW]
+		)
+	)
+	assert_gt(walk["wet"], 500, "the corpus has water")
+	assert_eq(timed, walk["wet"], "every new wet sample arrives")
+	assert_gt(walk["rose"], walk["wet"] / 2, "it is not there at once")
+	for kind: String in ["bare", "over", "back", "late"]:
+		assert_eq(walk[kind], 0, "new water: no %s sample on any frame" % kind)
+	assert_gt(order[0], 100, "river samples are timed")
+	assert_eq(order[1], 0, "along a river the start grows with the flow coordinate")
+	assert_lt(a.end_t - NOW, 1.1, "the arrival is over within about a second")
+	assert_gt(a.end_t - NOW, 0.5, "and takes long enough to read")
+	# The pond (no flow coordinate) fills outward, not at once.
+	var lo := INF
+	var hi := -INF
+	for i in n:
+		if f.depth[i] > 0.0 and f.flow_u[i] < WaterField.NO_FLOW_U * 0.5:
+			lo = minf(lo, a.start_of(i))
+			hi = maxf(hi, a.start_of(i))
+	assert_gt(hi - lo, 0.1, "still water fills outward")
+	# The first fill of a field (no grid before it: the load) shows its water at once.
+	var load := PainterWaterArrival.new()
+	assert_eq(load.arrive(PackedFloat32Array(), PackedFloat32Array(), f, whole, NOW), 0)
+	# A level rises: every wet sample stood 0.2 m lower.
+	var low_depth := f.depth.duplicate()
+	var low_ew := f.ew.duplicate()
+	for i in n:
+		if f.depth[i] > 0.0:
+			low_ew[i] = f.ew[i] - 0.2
+			low_depth[i] = f.depth[i] - 0.2
+	var b := PainterWaterArrival.new()
+	b.arrive(low_depth, low_ew, f, whole, NOW)
+	var rise := _walk(b, f, low_depth, low_ew)
+	gut.p("risen level: %d timed, %s" % [b.count, rise])
+	assert_gt(rise["rose"], walk["wet"] / 2, "a raised level rises")
+	for kind: String in ["bare", "over", "back", "late"]:
+		assert_eq(rise[kind], 0, "risen level: no %s sample on any frame" % kind)
+	(m[0] as Node).free()
+
+
+func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var m: Array = await _map()
+	var root: Node3D = m[0]
+	var s: TerraSession = m[1]
+	var c: TerraCorpus = m[2]
+	var bridge := s.bridge as TerraBridge
+	var wf := PainterWaterField.new()
+	var mat := _material()
+	assert_true(wf.attach(root, mat), "the field draws the map")
+	assert_eq(wf.arrival.count, 0, "the attach shows the map's water at once")
+	assert_false(bool(mat.get_shader_parameter(&"arr_on")), "no arrival drawn on the attach")
+	# A new river lands (settled).
+	var river := c.line([2.0, 0.45], [52, 27, 44, 26, 35, 28])
+	s.apply({"op": "add", "kind": TerraCore.RIVER, "data": river})
+	assert_true(await _settle(s, wf), "the river lands")
+	wf.finish_update()
+	gut.p("river: %d samples arrive, worker %s" % [wf.arrival.timed(), wf.timings.get("worker", {})])
+	assert_gt(wf.arrival.timed(), 50, "the new river's water arrives")
+	assert_true(wf.arrival.playing(NOW), "its rise is under way on the clock it was taken at")
+	assert_true(bool(mat.get_shader_parameter(&"arr_on")), "the shader's arrival is on")
+	assert_not_null(mat.get_shader_parameter(&"fld_arr"), "with its texture")
+	# A held raise across the new river, frame by frame, the clock held still.
+	var dab := func(k: int) -> PackedFloat32Array:
+		return c.dabs([[44.0, 24.0 + k * 0.3, 2.5, 0.25, 0]])
+	var id := s.apply({"op": "add", "kind": TerraCore.STROKE, "data": dab.call(0)})
+	assert_true(await _settle(s, wf), "the press lands")
+	wf.finish_update()
+	var before := wf.arrival.data.duplicate()
+	var timed := 0
+	for i in before.size() / 2:
+		timed += 0 if before[2 * i + 1] == PainterWaterArrival.NONE_T else 1
+	var later := 0
+	var cleared := 0
+	var stale := 0
+	var moved := 0
+	for k in range(1, 12):
+		var ew_before := wf.field.ew.duplicate()
+		var depth_before := wf.field.depth.duplicate()
+		assert_eq(bridge.held({"op": "append", "id": id, "data": dab.call(k)}), id)
+		for i in 100:
+			await get_tree().process_frame
+			if not wf.updating():
+				break
+		wf.finish_update()
+		moved += 0 if wf.field.depth == depth_before else 1
+		var now_data := wf.arrival.data
+		for i in now_data.size() / 2:
+			var t0: float = before[2 * i + 1]
+			var t1: float = now_data[2 * i + 1]
+			if t1 != PainterWaterArrival.NONE_T and t1 > t0 + EPS:
+				later += 1
+			if t0 != PainterWaterArrival.NONE_T and wf.field.ew[i] != ew_before[i]:
+				cleared += 1 if t1 == PainterWaterArrival.NONE_T else 0
+				stale += 0 if t1 == PainterWaterArrival.NONE_T else 1
+		before = now_data.duplicate()
+	var left := 0
+	for i in before.size() / 2:
+		left += 0 if before[2 * i + 1] == PainterWaterArrival.NONE_T else 1
+	gut.p(
+		(
+			"held: %d timed after the press, the water moved on %d frames, %d starts cleared, "
+			+ "%d moved later, %d left timed"
+		)
+		% [timed, moved, cleared, later, left]
+	)
+	assert_gt(moved, 0, "the held raise moves the water")
+	assert_eq(later, 0, "a held frame never starts or restarts a rise")
+	assert_eq(stale, 0, "what a held frame moves shows its new level at once")
+	assert_gt(left, 0, "the rise elsewhere goes on")
+	assert_true(wf.arrival.playing(NOW), "and is still under way")
+	wf.detach()
+	assert_false(bool(mat.get_shader_parameter(&"arr_on")), "the detach turns the arrival off")
+	root.free()

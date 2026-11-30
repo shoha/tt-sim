@@ -241,6 +241,7 @@
 		"res://tests/unit/test_terra_water_gaps.gd",
 		"res://tests/unit/test_terra_water_field.gd",
 		"res://tests/unit/test_terra_water_follow.gd",
+		"res://tests/unit/test_terra_water_arrival.gd",
 		"res://tests/unit/test_terra_water_play.gd",
 		"res://tests/unit/test_terra_water_laws.gd",
 		"res://tests/unit/test_terra_reaches.gd",

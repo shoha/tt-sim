@@ -170,7 +170,7 @@ func land(is_held: bool) -> Rect2i:
 	var rect := heights_only() if fed == null else _held_heights(fed)
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
-	_follow_water()
+	_follow_water(is_held)
 	if not is_held:
 		_follow_bodies()
 	if not (is_held and _land_held_paint()):
@@ -412,12 +412,13 @@ func water_view() -> Object:
 
 
 ## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
-## a worker; a held frame's derive too, so the water follows a held stroke).
-func _follow_water() -> void:
+## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
+## settled landing's new water arrives (card terraform-p3-arrival).
+func _follow_water(is_held: bool) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
-		view.call("follow", derive)
+		view.call("follow", derive, is_held)
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,
