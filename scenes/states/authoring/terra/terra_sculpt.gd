@@ -22,7 +22,18 @@ extends RefCounted
 ## gesture's ground side. Never blocking: the external stroke begins without waiting
 ## (HeightEditor.begin_external(false)); while the edit before still has the water's or the rock
 ## keeper's worker running it cannot, so the frames' dabs wait here and go in, together, on the
-## first frame it can (the ground catches up). Only a release before that waits (counted in waits).
+## first frame it can (the ground catches up).
+##
+## A release before that frame (card perf-stroke-waits: a short stroke pressed while the stroke
+## before still refreshes the wet dressing waited 166-201 ms in its release frame). With defer_end
+## the end is deferred: the stroke stops taking dabs (is_stroking() false, is_ending() true, so
+## TerraEditor.has_work() holds and presses wait), its dabs, label and gesture stay, and step()
+## runs the rest of the end, as the release would have, on the first frame the external stroke
+## begins without waiting once the height work before it has drained (the bench at 320 ft: about
+## 50 frames, 0.3 s, later; the release frame 1.6-2 ms, the end's 8-9 ms). A press, an undo or a
+## redo, TerraEditor.finish_work and the map closing run it first (finish_end(), which waits), so
+## the document, the derive and the history are those of an end in the release frame. Without
+## defer_end (tests, the play side) the release waits. Each wait is counted in waits.
 ##
 ## Folding (board item 38). At a stroke's end, when the session is idle (TerraDerive.consolidate
 ## returns nothing during an async derive), fold_run() finds the oldest maximal run of consecutive
@@ -60,8 +71,13 @@ const LevelKind := preload("res://utils/terraform/kinds/level/level_kind.gd")
 ## Folds so far, and the last one: {"run": primitives, "dabs", "rasters", "usec"} (tests, bench).
 var folds := 0
 var last_fold: Dictionary = {}
-## Releases that had to wait for the ground machinery (see the header).
+## Releases (or deferred ends run by finish_end()) that had to wait for the ground machinery (see
+## the header).
 var waits := 0
+## True (the game: AuthoringEditor.create with spread_presses): a release that cannot begin the
+## external stroke defers its end to step() (see the header). False (tests, the play side): it
+## waits.
+var defer_end := false
 ## Microseconds of the last frame's edits (the held derives and the bridge's writes included).
 var last_frame_usec := 0
 ## Microseconds of the last end_stroke() by part: "pending" (the last dabs), "finish" (a pipelined
@@ -80,6 +96,8 @@ var _pending := PackedFloat32Array()
 var _soften_frames: Array[Array] = []
 var _last := Vector2.INF
 var _factors: Dictionary = {}
+## True from a deferred release to its end (see the header).
+var _ending := false
 
 
 static func create(editor: AuthoringEditor, terra: TerraEditor) -> TerraSculpt:
@@ -97,17 +115,24 @@ func _terra() -> TerraEditor:
 	return _terra_ref.get_ref() as TerraEditor if _terra_ref != null else null
 
 
-## True while a stroke is in progress.
+## True while a stroke is in progress (a released one whose end is deferred is not).
 func is_stroking() -> bool:
-	return _op >= 0
+	return _op >= 0 and not _ending
+
+
+## True while a released stroke's end is deferred (see the header; TerraEditor.has_work).
+func is_ending() -> bool:
+	return _ending
 
 
 ## Starts a stroke of Sculpt op `op` (HeightBrush's, TERRACE or SOFTEN) toward world height
-## `target_y` (Flatten, Tier). Never waits (see the header). False when the map cannot be sculpted.
+## `target_y` (Flatten, Tier). Never waits (see the header), but a deferred end before it runs first
+## (finish_end()). False when the map cannot be sculpted.
 func begin(op: int, target_y: float) -> bool:
 	var e := _editor()
 	if e == null or not e.can_sculpt() or not LABELS.has(op):
 		return false
+	finish_end()
 	_op = op
 	_target = e.to_map(Vector3(0.0, target_y, 0.0)).y
 	_id = -1
@@ -122,7 +147,7 @@ func begin(op: int, target_y: float) -> bool:
 
 ## One frame's exposure (world points and radius): the frame's dabs, applied at flush().
 func dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
-	if _op < 0:
+	if not is_stroking():
 		return
 	var e := _editor()
 	var a := e.to_map_xz(from)
@@ -153,7 +178,7 @@ func _frame_dabs(a: Vector2, b: Vector2, r: float, seconds: float) -> PackedFloa
 
 ## Pushes this frame's dabs to the ground (TerraBridge.held), once the ground machinery is ready.
 func flush() -> void:
-	if _op < 0:
+	if not is_stroking():
 		return
 	var e := _editor()
 	if not e.heights.is_external() and not e.heights.begin_external(false):
@@ -239,17 +264,59 @@ func _soften(a: Vector2, b: Vector2, r: float, seconds: float) -> void:
 
 
 ## Ends the stroke and records its gesture (with a fold when one is due). True when it changed
-## anything.
+## anything; with defer_end, true when it may (a deferred end records it on a later frame).
 func end_stroke() -> bool:
-	if _op < 0:
+	if not is_stroking():
 		return false
 	var e := _editor()
-	var terra := _terra()
 	var t0 := Time.get_ticks_usec()
 	if not e.heights.is_external():
-		# The ground machinery never freed up during the stroke: the one wait (see the header).
+		if defer_end and not e.heights.begin_external(false):
+			# The ground machinery is still busy: the end runs on a later frame (see the header).
+			_ending = true
+			last_end_usec = {}
+			return true
+		if not e.heights.is_external():
+			# The ground machinery never freed up during the stroke: the one wait (see the header).
+			waits += 1
+			e.heights.begin_external(true)
+	return _end(t0)
+
+
+## One frame (TerraEditor.step): a deferred end runs once the external stroke can begin, without
+## waiting, on a frame after the height work before it has drained over its own frames (as
+## TerraEditor's landings do), so its begin finds nothing left to do at once.
+func step() -> void:
+	if not _ending:
+		return
+	var t0 := Time.get_ticks_usec()
+	var e := _editor()
+	if e.heights.has_work() or not e.heights.begin_external(false):
+		return
+	_ending = false
+	_end(t0)
+
+
+## Runs a deferred end now, waiting for the ground machinery if it must (counted in waits): before
+## a press, an undo or a redo, TerraEditor.finish_work and the map closing, so the stroke lands in
+## its place, as an end in its release frame does.
+func finish_end() -> void:
+	if not _ending:
+		return
+	_ending = false
+	var t0 := Time.get_ticks_usec()
+	var e := _editor()
+	if not e.heights.begin_external(false):
 		waits += 1
 		e.heights.begin_external(true)
+	_end(t0)
+
+
+## The end of the stroke once its external stroke has begun (end_stroke, step, finish_end), started
+## at `t0` (usec): the last dabs, the ground's end and the gesture. True when it changed anything.
+func _end(t0: int) -> bool:
+	var e := _editor()
+	var terra := _terra()
 	# The last dabs at once, landing with the frame before's pipelined derive (TerraBridge.held), or
 	# that one alone when no dab waits; their snap joins the release's, on the frames after.
 	e.heights.ending_external()
@@ -274,7 +341,7 @@ func end_stroke() -> bool:
 
 ## Abandons the stroke: its edits are taken back as an undo would, with no history entry.
 func cancel_stroke() -> void:
-	if _op < 0:
+	if not is_stroking():
 		return
 	var e := _editor()
 	_op = -1

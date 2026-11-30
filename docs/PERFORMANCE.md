@@ -8977,3 +8977,40 @@ six runs. The pond's water now starts deriving 5-6 frames later (about 35 ms: th
 Seen, not chased: off's worst frame, 25.4-27.6 ms at 225-243 frames (about 1.7 s) after the release, all of
 it `_process`, with no editor timer moving on it (not the water editor's landing, the height queue nor the
 scatter's `set_cells`); and in every arm a 14.5-17 ms frame about 1.3 s after it, likewise unattributed.
+
+### A sculpt stroke right after another on a map with water (card perf-stroke-waits, 2026-11-30)
+
+Found by card perf-first-wall (its handoff's "Part 2"). A raise's release refreshes the wet dressing on a
+worker (`WaterEditor.refresh`, 200-300 ms at 320 ft); a short stroke pressed meanwhile cannot begin the
+external stroke (`HeightEditor.begin_external(false)` refuses while that worker runs), and when it was
+released before the refresh landed, `TerraSculpt.end_stroke` waited for it in the release frame
+(`begin_external(true)` -> `HeightEditor.finish_work` -> `WaterEditor._land`). Bench: perf-first-wall's
+`water_wait.json` (320 ft forest hilltop, seed 1234, zoom 40, vsync off, windowed 1920x1080, lane held: a
+waist river, a raise, then two 0.25 s raises back to back; then a short river and a 0.25 s raise over it),
+per-frame marker recorder, temporary timers in `WaterEditor._land`'s wait and the sculpt's end (removed).
+Arms in one process: on with main's release (`defer_end` false), on deferred, the two again, off. Jobs,
+recorder and rows: `docs/plans/handoffs/perf-stroke-waits_jobs/` (gitignored).
+
+Fix: with `TerraSculpt.defer_end` (on in the game: `AuthoringEditor.create` with `spread_presses`) such a
+release defers its end: `TerraEditor.has_work()` holds and `TerraSculpt.step()` runs the end on the first
+frame the external stroke begins without waiting, once the height work before it has drained; a press, an
+undo or a redo, `finish_work` and the map closing run it first (docs/systems/terraform.md "Never blocking").
+Same bits: `test_terra_sculpt_defer` (stepped, a press, an undo and redo, `finish_work` and the map
+closing during the deferral; the document, every derived digest, the heights, the dressing, the
+fingerprints and the history equal the release that waited).
+
+| Worst frame, ms (the wait in it) | On, main (release waits) | On, deferred | Off |
+|---|---|---|---|
+| Raise then raise | **330.69, 301.71** (238.8, 210.7 water landing; the end 328.0, 299.3) | 20.02, 18.92 | **481.89** (306.3, at the press) |
+| River then raise | 22.51, 20.39 | 18.70, 19.68 | **765.19** (488.0, at the press) |
+
+Deferred: the second release's frame is 1.57 and 1.95 ms; its end runs 50 and 47 frames later (after the
+dressing's landing, 14-16 frames before it) in an 8.00 and 8.85 ms frame (the end 5.7 and 6.3 ms: the
+stroke's add 2.0 and 2.3, `end_gesture` 3.7 and 3.9). No frame over 33 ms with the core on. The stroke
+shows when its end runs, about as late as the frozen release used to show it.
+
+Off is unchanged: its second press waits in `HeightEditor.begin` -> `finish_work()` for the same refresh
+(and for a river edit's compute). A press that refuses and retries there needs a dab buffer and a deferred
+begin across AuthoringEditor's five stroke routes; not done, since the off path retires in phase 7. Seen
+in the off arm, not chased: 28-30 ms `AuthoredWater` frames after each water landing, and one 52.87 ms
+frame outside `_process` (pre_draw 42.9).
