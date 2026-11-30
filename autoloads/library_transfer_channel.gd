@@ -134,7 +134,9 @@ func decide(peer_id: int, request_id: int, request: Dictionary) -> Dictionary:
 	var denied := LibraryTransfer.authorize(request, usage)
 	if denied != "":
 		return _refusal("not_used", denied)
-	var reply := LibraryTransfer.quote(request, _served())
+	# The quote, with the asset pictures encoded on workers first (LibraryPartialThumbs), so no
+	# frame of the host's game carries an encode; the bundle that follows reads them cached.
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, _served())
 	if reply["ok"]:
 		var pending: Dictionary = _host_requests.get(peer_id, {})
 		while pending.size() >= MAX_PENDING_PER_PEER:

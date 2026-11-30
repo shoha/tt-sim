@@ -14,8 +14,19 @@ extends RefCounted
 ## spent in catalog order) or a source that does not decode is left out and its entry carries no
 ## `thumb`; the client then draws the kind's icon, as for any entry without a picture. The encode
 ## is a pure function of the source bytes (libwebp is deterministic), so a quote and its bundle
-## agree and a resumed transfer sees the same bytes; it is cached by file, size and time so a
-## quote and the bundle that follows encode each picture once.
+## agree and a resumed transfer sees the same bytes; it is cached by source file, so a quote and the
+## bundle that follows encode each picture once.
+##
+## Off the main thread: an encode costs about 4.5 ms (decode, crop, Lanczos fit, WebP) and even a
+## file's modified time about 27 us on Windows, so the host's frames carry neither on the
+## transfer's path. quote_async (the channel's quote) first runs the quote with attach() only
+## COLLECTING the source files it would read, hands them to WorkerThreadPool (encode_async: each
+## worker reads the file's time and, when it is not the cached one, reads, decodes and encodes its
+## own private Image; the main thread polls once a frame and then fills the cache), and runs the
+## quote again from the cache. The bundle that follows (AssetStreamer asks for it synchronously)
+## reads the same cache, so it equals the quote. A main-thread encode is left only as the fallback
+## for a file outside that path (stats["sync_encodes"] counts them). stats["main_usec_max"] is the
+## most main-thread time any one frame spent in this class.
 ##
 ## Client side, check() runs inside LibraryPartial.inspect: a catalog `thumb` must be the fixed
 ## path of its id, and the file a WebP of at most MAX_BYTES and MAX_SIDE pixels a side. A named
@@ -38,9 +49,16 @@ const LIBRARY_BYTES := 2 * 1024 * 1024
 const MAX_COUNT := 1024
 const CACHE_CAP := 1024
 
-## "<file>|<size>|<time>" -> encoded bytes (empty for a source that failed), oldest first.
+## Absolute source file -> {time: its modified time when encoded, bytes: the encoded picture
+## (empty for a source that failed)}, oldest first. Main thread only: workers hand their results
+## back through a _Batch.
 static var _cache: Dictionary = {}
-static var stats: Dictionary = {"encodes": 0, "hits": 0}
+static var stats: Dictionary = {
+	"encodes": 0, "sync_encodes": 0, "hits": 0, "main_usec_max": 0, "frame": -1, "frame_usec": 0
+}
+## While an Array: attach() collects the source files it would read here and encodes nothing
+## (quote_async's first pass).
+static var _collecting: Variant = null
 ## The host's budgets (MAX_BYTES and LIBRARY_BYTES; a test lowers them, clear() restores them).
 static var byte_cap: int = MAX_BYTES
 static var library_cap: int = LIBRARY_BYTES
@@ -77,27 +95,107 @@ static func encode_image(picture: Image) -> PackedByteArray:
 	return work.save_webp_to_buffer(true, QUALITY)
 
 
-## The wire bytes of the picture file `file` (absolute), cached; empty when it does not decode.
+## The wire bytes of the picture file `file` (absolute) read and encoded here, uncached: what a
+## worker runs. Empty when it does not decode.
+static func encode_source(file: String) -> PackedByteArray:
+	return encode_image(SurfaceStore.thumbnail_image(file, SOURCE_SIDE))
+
+
+## The wire bytes of the picture file `file` (absolute) from the cache, empty when it does not
+## decode. A cached picture is trusted as it is (quote_async's workers check the file's time); while
+## quote_async's first pass runs the file is only collected; anything else is encoded here, the
+## main-thread fallback.
 static func encode_file(file: String) -> PackedByteArray:
-	if not FileAccess.file_exists(file):
+	if _collecting is Array:
+		(_collecting as Array).append(file)
 		return PackedByteArray()
-	var handle := FileAccess.open(file, FileAccess.READ)
-	if handle == null:
-		return PackedByteArray()
-	var key := "%s|%d|%d" % [file, handle.get_length(), FileAccess.get_modified_time(file)]
-	handle.close()
-	if _cache.has(key):
-		var kept: PackedByteArray = _cache[key]
-		_cache.erase(key)
-		_cache[key] = kept
+	var kept: Variant = _cache.get(file)
+	if kept is Dictionary:
 		stats["hits"] = int(stats["hits"]) + 1
-		return kept
-	stats["encodes"] = int(stats["encodes"]) + 1
-	var made := encode_image(SurfaceStore.thumbnail_image(file, SOURCE_SIDE))
-	_cache[key] = made
+		return (kept as Dictionary)["bytes"]
+	stats["sync_encodes"] = int(stats["sync_encodes"]) + 1
+	var time := _modified(file)
+	var made := encode_source(file) if time >= 0 else PackedByteArray()
+	_store(file, time, made)
+	return made
+
+
+## LibraryTransfer.quote(request, served) without encoding on the main thread: a first pass
+## collects the source files the pictures come from, encode_async brings each up to date on the
+## workers, and the quote is run again from the cache.
+static func quote_async(request: Dictionary, served: Variant = null) -> Dictionary:
+	var sources: Array[String] = []
+	_collecting = sources
+	var reply := LibraryTransfer.quote(request, served)
+	_collecting = null
+	if sources.is_empty() or not reply["ok"]:
+		return reply
+	await encode_async(sources)
+	return LibraryTransfer.quote(request, served)
+
+
+## Brings the cache up to date for `files` (absolute) on WorkerThreadPool: each worker reads its
+## file's modified time and encodes only a file whose time is not the cached one. The main thread
+## waits a frame at a time (it blocks only without a SceneTree), then fills the cache.
+static func encode_async(files: Array[String]) -> void:
+	if files.is_empty():
+		return
+	var known := {}
+	for file in files:
+		var kept: Variant = _cache.get(file)
+		if kept is Dictionary:
+			known[file] = int((kept as Dictionary)["time"])
+	var batch := _Batch.new(files, known)
+	# A quarter of the processors (at least one): the game's own pool work keeps the rest.
+	var workers := maxi(1, OS.get_processor_count() / 4)
+	var task := WorkerThreadPool.add_group_task(batch.run, files.size(), workers, false, "thumbs")
+	var tree := Engine.get_main_loop() as SceneTree
+	while tree != null and not WorkerThreadPool.is_group_task_completed(task):
+		await tree.process_frame
+	WorkerThreadPool.wait_for_group_task_completion(task)
+	var started := Time.get_ticks_usec()
+	for i in files.size():
+		if batch.encoded[i]:
+			_store(files[i], batch.times[i], batch.results[i])
+			stats["encodes"] = int(stats["encodes"]) + 1
+	_note_main(started)
+
+
+## The modified time of `file`, -1 for a missing file. Safe on any thread.
+static func _modified(file: String) -> int:
+	if not FileAccess.file_exists(file):
+		return -1
+	return FileAccess.get_modified_time(file)
+
+
+static func _store(file: String, time: int, data: PackedByteArray) -> void:
+	_cache.erase(file)
+	_cache[file] = {"time": time, "bytes": data}
 	while _cache.size() > CACHE_CAP:
 		_cache.erase(_cache.keys()[0])
-	return made
+
+
+## Adds a main-thread stretch that began at `started_usec` to this frame's total
+## (stats["main_usec_max"] is the largest total any frame had).
+static func _note_main(started_usec: int) -> void:
+	var spent := Time.get_ticks_usec() - started_usec
+	var frame := Engine.get_process_frames()
+	if frame != int(stats["frame"]):
+		stats["frame"] = frame
+		stats["frame_usec"] = 0
+	stats["frame_usec"] = int(stats["frame_usec"]) + spent
+	stats["main_usec_max"] = maxi(int(stats["main_usec_max"]), int(stats["frame_usec"]))
+
+
+static func _fresh_stats() -> Dictionary:
+	return {
+		"encodes": 0,
+		"sync_encodes": 0,
+		"hits": 0,
+		"main_usec_max": 0,
+		"frame": -1,
+		"frame_usec": 0,
+	}
 
 
 ## Gives the partial catalog's `entries` (LibraryPartial.trim_catalog's, in catalog order) their
@@ -108,6 +206,7 @@ static func encode_file(file: String) -> PackedByteArray:
 static func attach(
 	folder: String, read: Dictionary, entries: Array, with_data: bool
 ) -> Dictionary:
+	var started := Time.get_ticks_usec()
 	var out := {"files": {}, "sizes": {}, "bytes": 0}
 	var catalog: Dictionary = read.get("catalog", {})
 	var count := 0
@@ -129,6 +228,7 @@ static func attach(
 		(out["sizes"] as Dictionary)[path] = data.size()
 		out["bytes"] = int(out["bytes"]) + data.size()
 		count += 1
+	_note_main(started)
 	return out
 
 
@@ -189,6 +289,40 @@ static func picture_problem(data: PackedByteArray) -> String:
 
 static func clear() -> void:
 	_cache.clear()
-	stats = {"encodes": 0, "hits": 0}
+	stats = _fresh_stats()
+	_collecting = null
 	byte_cap = MAX_BYTES
 	library_cap = LIBRARY_BYTES
+
+
+## One encode_async run: the files, and the key and bytes each worker leaves at its index (under
+## the mutex; the main thread reads them only after the group task completed).
+class _Batch:
+	extends RefCounted
+	var files: Array[String] = []
+	## file -> the cached picture's time (read only while the workers run).
+	var known: Dictionary = {}
+	var encoded: Array[bool] = []
+	var times: Array[int] = []
+	var results: Array[PackedByteArray] = []
+	var _mutex := Mutex.new()
+
+	func _init(sources: Array[String], cached_times: Dictionary) -> void:
+		files = sources.duplicate()
+		known = cached_times
+		encoded.resize(files.size())
+		encoded.fill(false)
+		times.resize(files.size())
+		results.resize(files.size())
+
+	func run(index: int) -> void:
+		var file := files[index]
+		var time := LibraryPartialThumbs._modified(file)
+		if known.has(file) and int(known[file]) == time:
+			return
+		var data := LibraryPartialThumbs.encode_source(file) if time >= 0 else PackedByteArray()
+		_mutex.lock()
+		encoded[index] = true
+		times[index] = time
+		results[index] = data
+		_mutex.unlock()

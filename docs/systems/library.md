@@ -723,13 +723,26 @@ only the assets a given map uses. The messages and the network rules are in
   2 MiB or 1024 pictures a library part; a picture over them, a source that does not decode or an
   asset without one travels without `thumb`, and the client's tile draws the kind's icon (the
   fallback `DesignerAssetTile` already had). The encode is deterministic (libwebp), so a quote and
-  its bundle agree byte for byte and a resumed transfer matches; it is cached by file, size and
-  time (1024 entries), so a quote and the bundle after it encode each picture once. Measured on
-  the core library's 293 pictures (core itself is never sent; it is the full-size case): 1,078,250
-  bytes on the wire (mean 3.7 KB, largest 10.8 KB) against 3,664,370 bytes of 256 px PNGs; the
-  cold encode is 1.3 s on the host's main thread (4.5 ms a picture, once per session), 68 ms
-  cached; the stream is 33 chunks of 32 KB, 5 rounds of `AssetStreamer`'s 256 KB window. A
-  typical map's 30 to 60 assets add about 110 to 220 KB and 0.15 to 0.3 s of first encode. The
+  its bundle agree byte for byte and a resumed transfer matches; it is cached by source file
+  (1024 entries), so a quote and the bundle after it encode each picture once. **No encode runs
+  on the host's main thread** (coordinator review, 2026-11-30: 4.5 ms a picture would stall the
+  host's game 135 to 270 ms for a 30 to 60 asset map): the channel's quote is
+  `LibraryPartialThumbs.quote_async`, which runs the quote once only collecting the source files,
+  hands them to `WorkerThreadPool` (a quarter of the processors; each worker checks its file's
+  modified time against the cached one and encodes only a changed or new picture on its own
+  private Image), waits a frame at a time, fills the cache and runs the quote again; the bundle
+  the stream asks for later reads the same cache. A main-thread encode remains only as the
+  fallback for a bundle with no quote before it. Measured: on core's 293 pictures every worker
+  encode is byte-identical to a main-thread one (306 ms wall over 45 frames on 24 threads, at most
+  0.24 ms of main-thread time in a frame); `test_library_partial_thumbs` prepares a 60-picture
+  library through the channel's path and asserts at most 2 ms (`TimingBudget`) of main-thread
+  time in any frame on pictures: 0.85 ms measured under the 8-shard gate (the cached lookups and
+  path checks of the quote's two passes; a file's modified time costs about 27 us on Windows,
+  which is why the workers read it, not the main thread). Measured on the core library's 293
+  pictures (core itself is never sent; it is the full-size case): 1,078,250 bytes on the wire
+  (mean 3.7 KB, largest 10.8 KB) against 3,664,370 bytes of 256 px PNGs; 4.5 ms a picture of
+  worker time; the stream is 33 chunks of 32 KB, 5 rounds of `AssetStreamer`'s 256 KB window. A
+  typical map's 30 to 60 assets add about 110 to 220 KB. The
   wire changed, so `LibraryPartial.PROTOCOL` is 2 (a protocol 1 client would refuse the pictures
   as extra files); the partial block's `format` stays 1 (a kept copy without pictures is valid,
   and a delta merged into it adds them for its new assets only).

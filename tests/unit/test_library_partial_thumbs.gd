@@ -91,14 +91,22 @@ func test_a_thumb_survives_the_round_trip_byte_for_byte() -> void:
 func test_the_quote_counts_the_pictures_and_the_bundle_encodes_once() -> void:
 	var request := _request_all()
 	var host := _host_served()
-	var quote := LibraryTransfer.quote(request, host)
+	var quote: Dictionary = await LibraryPartialThumbs.quote_async(request, host)
 	assert_eq(LibraryPartialThumbs.stats["encodes"], 2, "the quote encodes the two pictures")
 	var files := _bundle_files(request, host)
 	assert_eq(LibraryPartialThumbs.stats["encodes"], 2, "the bundle reuses them")
+	assert_eq(LibraryPartialThumbs.stats["sync_encodes"], 0)
 	var total := 0
 	for data: PackedByteArray in files.values():
 		total += data.size()
 	assert_eq(quote["bytes"], total, "the quote is the bundle's size, pictures included")
+	assert_eq(LibraryTransfer.quote(request, host), quote, "the plain quote reads the same cache")
+
+
+func test_a_bundle_without_a_quote_encodes_on_the_main_thread_as_a_fallback() -> void:
+	var files := _bundle_files(_request_all(), _host_served())
+	assert_eq(LibraryPartialThumbs.stats["sync_encodes"], 2)
+	assert_true(files.has("alienworld/" + SPIRE_THUMB))
 
 
 func test_a_picture_over_the_cap_travels_without_its_thumb() -> void:
@@ -175,6 +183,74 @@ func test_a_named_picture_that_did_not_arrive_is_a_warning_and_the_icon_draws() 
 		func(text: Variant) -> bool: return "Crystal_Spire_v0" in String(text)
 	)
 	assert_true(warned, str(checked["warnings"]))
+
+
+## The channel's path for a library of 60 pictured assets: the quote encodes them on workers, the
+## bundle a frame later reads them cached, and no frame spends more than about 2 ms of the main
+## thread in the pictures' code (tuned on the dev machine under the 8-shard gate: about 0.3 ms).
+func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
+	var ids := _add_pictured_assets(60)
+	var request := _request()
+	for id in ids:
+		(request["assets"] as Array).append(World.ALIEN_RUNTIME + "/" + id)
+	var host := _host_served()
+	LibraryPartialThumbs.clear()
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, host)
+	assert_true(reply["ok"], str(reply))
+	await get_tree().process_frame  # the stream is asked for after the player's answer
+	var bytes := LibraryTransfer.build_bundle(request, host)
+	var stats := LibraryPartialThumbs.stats
+	assert_eq(stats["encodes"], 61, "the spire's picture and the sixty, on workers")
+	assert_eq(stats["sync_encodes"], 0, "none on the main thread")
+	var spent := float(stats["main_usec_max"])
+	gut.p("main thread on pictures: at most %.3f ms in a frame" % (spent / 1000.0))
+	assert_lt(spent, TimingBudget.limit(2000.0), TimingBudget.describe(2000.0))
+	var files: Dictionary = LibraryPartial.decode(bytes)["files"]
+	var total := 0
+	for data: PackedByteArray in files.values():
+		total += data.size()
+	assert_eq(reply["bytes"], total, "the quote is still the bundle's size")
+	var source := String(_paths["alien"]).path_join("assets/thumbs/%s.png" % ids[0])
+	assert_eq(
+		files["alienworld/" + LibraryPartialThumbs.wire_path(ids[0])],
+		LibraryPartialThumbs.encode_source(source),
+		"a worker's bytes are a main-thread encode's"
+	)
+
+
+## Adds `count` rock assets to the host's alienworld, each with a GLB and a copy of the spire's
+## 256 px picture under its own name (so each is encoded on its own). Returns their ids.
+func _add_pictured_assets(count: int) -> Array[String]:
+	var alien: String = _paths["alien"]
+	var picture := FileAccess.get_file_as_bytes(_host_source("Crystal_Spire_v0"))
+	var ids: Array[String] = []
+	var entries: Array = []
+	for n in count:
+		var id := "Crystal_Extra%02d_v0" % n
+		var relative := "assets/rock/%s.glb" % id
+		World.write_glb(alien.path_join(relative), id + "_LOD0")
+		var glb := FileAccess.get_file_as_bytes(alien.path_join(relative))
+		World.write_bytes(alien.path_join("assets/thumbs/%s.png" % id), picture)
+		entries.append(
+			{
+				"id": id,
+				"category": "rock",
+				"wind_category": "",
+				"size_class": "small",
+				"dimensions_m": [1.0, 1.0, 1.0],
+				"file": relative,
+				"node": id + "_LOD0",
+				"bytes": glb.size(),
+				"sha256": World.sha256_of(glb),
+				"thumb": "assets/thumbs/%s.png" % id,
+			}
+		)
+		ids.append(id)
+	World.edit_json(
+		alien.path_join(LibraryPartial.CATALOG_FILE),
+		func(catalog: Dictionary) -> void: (catalog["assets"] as Array).append_array(entries)
+	)
+	return ids
 
 
 func test_a_protocol_1_request_is_refused() -> void:
