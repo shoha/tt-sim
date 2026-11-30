@@ -16,7 +16,8 @@ extends DrawerContainer
 ## exactly as a rail item does, so every tool id, brush mode and pane is unchanged
 ## (ToolDescriptor.hub and tabs). A rail press or the tool's key opens the hub's last tab, and the
 ## key pressed again steps to the next tab. Signals still carry tool ids (tool_selected(&"bridge"));
-## the rail item that is tinted and pressed is the hub's.
+## the rail item that is tinted and pressed is the hub's. AuthoringHubs holds this navigation (the
+## tab strips, the title row, the tab each hub last showed); the functions here call it.
 ##
 ## The panel owns no map state. It relays what the author does as signals to
 ## AuthoringController and shows what the controller tells it (dirty, undo/redo
@@ -43,7 +44,8 @@ extends DrawerContainer
 ## one selection across the groups, built once by ensure_paint_tiles() (the controller calls it
 ## under the loading screen). The Built tiles are ordered for the map (order_paint_tiles): the
 ## path surfaces of the biomes on it first, then the rest in palette order; until the author
-## picks a surface, the first of them is the one selected.
+## picks a surface, the first of them is the one selected. AuthoringPaintTiles holds the tiles and
+## the surface picked; the Paint functions here call it.
 
 signal save_pressed
 signal leave_pressed
@@ -155,28 +157,16 @@ var bridge_pane: BridgeToolPane
 var _stack: PaneStack
 ## The actions pill (AuthoringActions), which glides with the card.
 var _actions: AuthoringActions
-## The hubs' top tabs by rail id, the tab each last showed, and the shape Water's River and Pond
-## tabs stand for (WaterBrush.Shape).
-var _hub_tabs: Dictionary = {}
-var _hub_last: Dictionary = {}
-var _title_row: AuthoringTitleRow
-var _water_shape: int = WaterBrush.Shape.RIVER
+## The rail's navigation: the hubs' top tabs, the title row and the Water shape (AuthoringHubs).
+var _hubs: AuthoringHubs = AuthoringHubs.new(self)
+## The Paint pane's tiles and the surface picked (AuthoringPaintTiles).
+var _paint: AuthoringPaintTiles = AuthoringPaintTiles.new(self)
 ## Every Advanced size / strength row, kept in step with the brush.
 var _size_rows: Array[PropertyRow] = []
 var _strength_rows: Array[PropertyRow] = []
 var _place_foldouts: Dictionary = {}
 ## The "Other biomes" caption in the Place pane: the current biome's group stands above it.
 var _place_others: Control
-## Paint tile buttons by surface, and the tooltip each has when it can be picked.
-var _paint_tiles: Dictionary = {}
-var _paint_tooltips: Dictionary = {}
-## The Paint swatches' warm-up an open started (SwatchTextures.warm_start), {} when none.
-var _swatch_job: Dictionary = {}
-var _paint_surface: String = LibraryBindings.paint_default()
-## True once the author picked a Paint tile; until then ordering may change the default.
-var _paint_picked: bool = false
-## The biomes the Built tiles were last ordered for (order_paint_tiles).
-var _paint_order_biomes: PackedStringArray = PackedStringArray()
 var _active_tool: StringName = &""
 var _fit_queued: bool = false
 ## True while the controller's leave prompt is on screen, so Escape does not stack another.
@@ -207,7 +197,7 @@ func _on_ready() -> void:
 	_put_down = PutDownNotice.new()
 	_put_down.pick_up_requested.connect(func(id: StringName) -> void: pick_up_requested.emit(id))
 	content_container.add_child(_put_down)
-	_build_hub_tabs()
+	_hubs.build()
 	_actions = AuthoringActions.new()
 	_actions.visible = false
 	_actions.action_pressed.connect(_on_action_pressed)
@@ -245,7 +235,7 @@ func _on_ready() -> void:
 			# thumbnails) is built when it is first shown, not in the open's first frame.
 			_stack.add_pane_builder(tool.id, _tool_pane_builder.bind(tool))
 	_stack.show_pane(TOOL_BIOME, false)
-	_title_row.show_tool(ToolRegistry.find(TOOL_BIOME))
+	_hubs.title_row.show_tool(ToolRegistry.find(TOOL_BIOME))
 
 	pane_requested.connect(_on_pane_requested)
 
@@ -341,10 +331,10 @@ func set_tool_available(id: StringName, available: bool) -> void:
 		set_rail_item_tooltip(id, tool.rail_tip_for(available))
 		return
 	# A tab of a hub (Bridge, Wall, Structure, Village, Thin / Clear): its tab, with the reason.
-	var strip: SegmentedTabs = _hub_tabs.get(tool.hub)
-	var tab_id := _tab_id_for(tool.hub, id)
+	var strip: SegmentedTabs = _hubs.tabs.get(tool.hub)
+	var tab_id := _hubs.tab_id_for(tool.hub, id)
 	if strip != null and tab_id != &"":
-		var tip := String(_tab_of(tool.hub, tab_id)["tip"])
+		var tip := String(_hubs.tab_of(tool.hub, tab_id)["tip"])
 		strip.set_tab_enabled(
 			tab_id, available, tip if available else tool.unavailable_tooltip
 		)
@@ -373,169 +363,84 @@ func set_bridge_available(available: bool, has_water: bool) -> void:
 	bridge_pane.set_has_water(has_water)
 
 
+# ============================================================================
+# Paint tiles (AuthoringPaintTiles holds them)
+# ============================================================================
+
+
 ## Collects start_paint_swatches()'s warm-up ahead of ensure_paint_tiles(), starting one if none.
 func warm_paint_swatches_async(tree: SceneTree, is_superseded: Callable) -> void:
-	if _paint_tiles.is_empty():
-		if _swatch_job.is_empty():
-			start_paint_swatches()
-		var job := _swatch_job
-		_swatch_job = {}
-		await SwatchTextures.warm_finish_async(job, tree, is_superseded)
+	await _paint.warm_swatches_async(tree, is_superseded)
 
 
 ## Starts the Paint swatches on workers as an open begins (SwatchTextures.warm_start, no bakes).
 func start_paint_swatches() -> void:
-	if _paint_tiles.is_empty():
-		SwatchTextures.drop(_swatch_job)
-		var albedos := SwatchTextures.paint_albedos(PAINT_GROUPS, palette_root)
-		_swatch_job = SwatchTextures.warm_start(albedos, PAINT_THUMB_PX, palette_root)
+	_paint.start_swatches()
 
 
 ## Builds the Paint tiles once (palette surfaces by role, swatches from each surface's
 ## albedo; see the header). Safe to call again.
 func ensure_paint_tiles() -> void:
-	if not _paint_tiles.is_empty():
-		return
-	var surfaces := PaletteLibrary.surfaces(palette_root)
-	for group in PAINT_GROUPS:
-		var field: TileField = paint_fields[group.role]
-		for surface in PaletteLibrary.surfaces_with_role(String(group.role), palette_root):
-			var tooltip := paint_tooltip(surface, String(group.role))
-			var tile := field.tiles.add_tile(
-				paint_tile_id(surface),
-				surface_label(surface),
-				"",
-				tooltip,
-				SwatchTextures.palette_thumbnail(
-					surfaces.get(surface, {}).get("albedo", ""), PAINT_THUMB_PX, palette_root
-				)
-			)
-			_paint_tiles[surface] = tile
-			_paint_tooltips[surface] = tooltip
-	select_paint_surface(_paint_surface)
-	_apply_paint_order()
+	_paint.ensure_tiles()
 
 
 ## Orders the Built tiles for a map with the palette biomes `biome_ids` on it (see the
 ## header); a no-op when they are unchanged. Returns true when the selected surface changed
 ## because the author has not picked one yet (the caller hands it to the brush).
 func order_paint_tiles(biome_ids: PackedStringArray) -> bool:
-	if biome_ids == _paint_order_biomes:
-		return false
-	_paint_order_biomes = biome_ids.duplicate()
-	var before := _paint_surface
-	_apply_paint_order()
-	return _paint_surface != before
+	return _paint.order_tiles(biome_ids)
 
 
-func _apply_paint_order() -> void:
-	if _paint_tiles.is_empty():
-		return
-	var field: TileField = paint_fields.get("built")
-	var built := PaletteLibrary.surfaces_with_role("built", palette_root)
-	var order := paint_order(built, _paint_order_biomes, palette_root)
-	for index in order.size():
-		var tile: Button = _paint_tiles.get(order[index])
-		if tile != null:
-			field.tiles.move_child(tile, index)
-	if not _paint_picked:
-		var listed := listed_paths(built, _paint_order_biomes, palette_root)
-		select_paint_surface(
-			listed[0] if not listed.is_empty() else LibraryBindings.paint_default()
-		)
-
-
-## The Built tiles' order for a map with `biome_ids` on it: every listed biome's
-## path_surfaces, in biome order and deduplicated, then the other `built` surfaces in their
-## own (palette) order. Only surfaces in `built` appear; with no paths listed it is `built`.
+## The Built tiles' order for a map with `biome_ids` on it (AuthoringPaintTiles.paint_order).
 static func paint_order(
 	built: Array[String], biome_ids: PackedStringArray, root: String
 ) -> Array[String]:
-	var order := listed_paths(built, biome_ids, root)
-	for surface in built:
-		if not surface in order:
-			order.append(surface)
-	return order
+	return AuthoringPaintTiles.paint_order(built, biome_ids, root)
 
 
 ## The path surfaces `biome_ids` list (in biome order, deduplicated) that are in `built`.
 static func listed_paths(
 	built: Array[String], biome_ids: PackedStringArray, root: String
 ) -> Array[String]:
-	var listed: Array[String] = []
-	for biome_id in biome_ids:
-		for surface in PaletteLibrary.path_surfaces(biome_id, root):
-			if surface in built and not surface in listed:
-				listed.append(surface)
-	return listed
+	return AuthoringPaintTiles.listed_paths(built, biome_ids, root)
 
 
 ## A palette surface's readable name ("dirt_road_packed" -> "Dirt track"): the Paint tiles'
-## labels and the history labels of Paint strokes. The name is the `label` in the surface's
-## surface.json (SurfaceStore.label_of); a surface without one is its id spelled out.
+## labels and the history labels of Paint strokes (AuthoringPaintTiles.surface_label).
 static func surface_label(surface: String) -> String:
-	var library_label := SurfaceStore.label_of(surface)
-	if library_label != "":
-		return library_label
-	return species_label(surface)
+	return AuthoringPaintTiles.surface_label(surface)
 
 
 ## A Paint tile's tooltip: the surface's name and what painting it does.
 static func paint_tooltip(surface: String, role: String) -> String:
-	var label := surface_label(surface)
-	match role:
-		"built":
-			return "%s: a walkable built surface; clears the plants under it" % label
-		"cliff":
-			return "%s: rock; restyles a cliff face, or bares rock anywhere" % label
-	return "%s: ground; covers walkable ground, rock faces stay rock" % label
+	return AuthoringPaintTiles.paint_tooltip(surface, role)
 
 
 ## The tile id (and node name) of a Paint tile.
 static func paint_tile_id(surface: String) -> StringName:
-	return StringName(PAINT_TILE_PREFIX + surface)
+	return AuthoringPaintTiles.tile_id(surface)
 
 
 ## The surface of a Paint tile id, or "".
 static func paint_tile_surface(id: StringName) -> String:
-	var text := String(id)
-	return text.trim_prefix(PAINT_TILE_PREFIX) if text.begins_with(PAINT_TILE_PREFIX) else ""
-
-
-func _on_paint_tile(id: StringName, source: TileRow) -> void:
-	# One selection across the groups: picking in one clears the others.
-	for field: TileField in paint_fields.values():
-		if field.tiles != source:
-			field.tiles.select(&"")
-	var surface := paint_tile_surface(id)
-	if surface != "":
-		_paint_surface = surface
-		_paint_picked = true
-		paint_selected.emit(surface)
+	return AuthoringPaintTiles.tile_surface(id)
 
 
 ## Selects a Paint tile without emitting paint_selected.
 func select_paint_surface(surface: String) -> void:
-	_paint_surface = surface
-	for field: TileField in paint_fields.values():
-		var id := paint_tile_id(surface)
-		field.tiles.select(id if field.tiles.has_tile(id) else &"")
+	_paint.select_surface(surface)
 
 
 ## The surface picked in the Paint pane.
 func get_paint_surface() -> String:
-	return _paint_surface
+	return _paint.get_surface()
 
 
 ## Shows which Paint tiles can be picked: with every paint slot taken (`full_reason` not
 ## ""), the surfaces not in `in_use` are disabled and their tooltip says why; else all are
 ## enabled with their own tooltips.
 func set_paint_limits(full_reason: String, in_use: PackedStringArray) -> void:
-	for surface in _paint_tiles:
-		var tile: Button = _paint_tiles[surface]
-		var blocked: bool = full_reason != "" and not surface in in_use
-		tile.disabled = blocked
-		tile.tooltip_text = full_reason if blocked else String(_paint_tooltips[surface])
+	_paint.set_limits(full_reason, in_use)
 
 
 ## Enables Paint, or disables it with a tooltip saying why (a dressed Blender map).
@@ -649,179 +554,50 @@ static func short_name(full_name: String) -> String:
 ## Goes to a tool as its rail item does when pressed (a pane's own button, such as the Village
 ## pane's "Draw a street"): the rail selects it and its pane shows.
 func request_tool(id: StringName) -> void:
-	if not is_open:
-		return
-	var rail_id := ToolRegistry.hub_of(id)
-	if not _hub_tabs.has(rail_id):
-		_on_rail_item_pressed(id)
-		return
-	_hub_last[rail_id] = _tab_id_for(rail_id, id)
-	if _rail.selected == rail_id:
-		# Already on this hub (the Village pane's "Draw a street" goes to Walls): only the tab
-		# changes, and the rail item pressed again would close the card.
-		_open_tab(_hub_last[rail_id], rail_id)
-	else:
-		_on_rail_item_pressed(rail_id)
+	_hubs.request_tool(id)
 
 
 ## A rail item was pressed (the rail's id: a tool, or a hub): its pane shows and its tool is picked.
 func _on_pane_requested(rail_id: StringName) -> void:
-	_enter_rail(rail_id, false)
+	_hubs.enter_rail(rail_id, false)
 
 
 ## Shows the pane of tool `id` (a rail tool or a tab's tool; the controller follows a tool chosen by
 ## other means), with its hub's tabs and the tab marked.
 func show_tool_pane(id: StringName) -> void:
-	if id == TOOL_PAINT:
-		ensure_paint_tiles()
-	var rail_id := ToolRegistry.hub_of(id)
-	_show_hub_tabs(rail_id)
-	_mark_tab(rail_id, id)
-	_stack.show_pane(id)
+	_hubs.show_tool_pane(id)
 
 
 ## Picks rail tool `rail_id` as its key does: the rail item is selected (while the card is open),
 ## the pane shows, and a hub opens on its last tab, or on the next one when this tool is the one
 ## already out (the key pressed again steps through Build's Walls, Buildings, Villages).
 func pick_rail_tool(rail_id: StringName) -> void:
-	var again := _active_tool != &"" and ToolRegistry.hub_of(_active_tool) == rail_id
-	if is_open and _rail != null and _rail.has_item(rail_id):
-		_rail.select(rail_id)
-	_enter_rail(rail_id, again)
+	_hubs.pick_rail_tool(rail_id)
 
 
 ## The tab of hub `rail_id` that is showing (&"" for a tool without tabs).
 func current_tab(rail_id: StringName) -> StringName:
-	var strip: SegmentedTabs = _hub_tabs.get(rail_id)
-	return strip.selected if strip != null else &""
+	return _hubs.current_tab(rail_id)
 
 
 ## The hub's top tabs (SegmentedTabs), or null for a tool without tabs.
 func hub_tabs(rail_id: StringName) -> SegmentedTabs:
-	return _hub_tabs.get(rail_id)
+	return _hubs.tabs.get(rail_id)
 
 
-func _build_hub_tabs() -> void:
-	_title_row = AuthoringTitleRow.new()
-	content_container.add_child(_title_row)
-	for tool in ToolRegistry.rail_tools(ToolDescriptor.AUTHORING):
-		if tool.tabs.is_empty():
-			continue
-		var strip := SegmentedTabs.new()
-		strip.name = String(tool.id).capitalize() + "Tabs"
-		strip.visible = false
-		for tab in tool.tabs:
-			strip.add_tab(StringName(tab["id"]), String(tab["label"]), String(tab["tip"]))
-		strip.tab_selected.connect(_open_tab.bind(tool.id))
-		content_container.add_child(strip)
-		_hub_tabs[tool.id] = strip
-		_hub_last[tool.id] = StringName(tool.tabs[0]["id"])
-
-
-## Shows only hub `rail_id`'s tabs (&"" or a tool without tabs: none), and names the tool in the
-## card's title row (AuthoringTitleRow).
-func _show_hub_tabs(rail_id: StringName) -> void:
-	for id: StringName in _hub_tabs:
-		(_hub_tabs[id] as Control).visible = id == rail_id
-	_title_row.show_tool(ToolRegistry.find(rail_id) if rail_id != &"" else null)
-
-
-## Opens rail tool `rail_id`: a plain tool shows its pane and is picked; a hub opens its last tab,
-## or with `step` the next enabled one (and its first enabled one when the last is disabled).
-func _enter_rail(rail_id: StringName, step: bool) -> void:
-	var strip: SegmentedTabs = _hub_tabs.get(rail_id)
-	if strip == null:
-		_show_hub_tabs(rail_id)
-		if rail_id == TOOL_PAINT:
-			ensure_paint_tiles()
-		_stack.show_pane(rail_id)
-		tool_selected.emit(rail_id)
-		return
-	var tab_id: StringName = _hub_last[rail_id]
-	if step or strip.tab(tab_id).disabled:
-		tab_id = strip.next_enabled(tab_id)
-	_open_tab(tab_id, rail_id)
-
-
-## Shows tab `tab_id` of hub `rail_id` and picks its tool as the old rail item did: Water's River
-## and Pond set the brush's shape, any other tab selects its tool.
+## Shows tab `tab_id` of hub `rail_id` and picks its tool (AuthoringHubs.open_tab).
 func _open_tab(tab_id: StringName, rail_id: StringName) -> void:
-	var tab := _tab_of(rail_id, tab_id)
-	if tab.is_empty():
-		return
-	_hub_last[rail_id] = tab_id
-	_show_hub_tabs(rail_id)
-	(_hub_tabs[rail_id] as SegmentedTabs).select(tab_id)
-	var tool_id := StringName(tab["tool"])
-	if tool_id == TOOL_PAINT:
-		ensure_paint_tiles()
-	_stack.show_pane(tool_id)
-	_quiet_header(tool_id)
-	if tab.has("shape"):
-		_water_shape = int(tab["shape"])
-		if water_pane != null:
-			water_pane.show_shape(_water_shape)
-		water_shape_selected.emit(_water_shape)
-	else:
-		tool_selected.emit(tool_id)
+	_hubs.open_tab(tab_id, rail_id)
 
 
-## A tab's pane keeps its summary line but not its title: the tab above it is the title ("Walls"
-## over a pane headed "Wall" read as two names for one thing, and the line is height a 720p card
-## needs).
-func _quiet_header(tool_id: StringName) -> void:
-	var pane := _stack.get_pane(tool_id)
-	if pane == null:
-		return
-	for header: Node in pane.find_children("*", "MenuHeader", true, false):
-		(header as MenuHeader).title_label.visible = false
-
-
-## Hub `rail_id`'s tab `tab_id` as the descriptor declares it, {} when there is none.
-func _tab_of(rail_id: StringName, tab_id: StringName) -> Dictionary:
-	var rail_tool := ToolRegistry.find(rail_id)
-	if rail_tool != null:
-		for tab in rail_tool.tabs:
-			if StringName(tab["id"]) == tab_id:
-				return tab
-	return {}
-
-
-## The id of the tab of hub `rail_id` that runs tool `tool_id`, preferring the River or Pond tab
-## that matches the Water shape, or &"" when there is none.
+## The id of the tab of hub `rail_id` that runs tool `tool_id` (AuthoringHubs.tab_id_for).
 func _tab_id_for(rail_id: StringName, tool_id: StringName) -> StringName:
-	var rail_tool := ToolRegistry.find(rail_id)
-	if rail_tool == null:
-		return &""
-	var found: StringName = &""
-	for tab in rail_tool.tabs:
-		if StringName(tab["tool"]) != tool_id:
-			continue
-		if found == &"":
-			found = StringName(tab["id"])
-		if tab.has("shape") and int(tab["shape"]) == _water_shape:
-			return StringName(tab["id"])
-	return found
-
-
-## Marks the tab of hub `rail_id` for tool `tool_id` as the one showing, without a signal.
-func _mark_tab(rail_id: StringName, tool_id: StringName) -> void:
-	var tab_id := _tab_id_for(rail_id, tool_id)
-	if tab_id == &"":
-		return
-	_hub_last[rail_id] = tab_id
-	(_hub_tabs[rail_id] as SegmentedTabs).select(tab_id)
+	return _hubs.tab_id_for(rail_id, tool_id)
 
 
 ## Water's tabs follow a shape picked another way (Tab on the board), without a signal.
 func select_water_shape(shape: int) -> void:
-	_water_shape = shape
-	if water_pane != null:
-		water_pane.show_shape(shape)
-	var strip: SegmentedTabs = _hub_tabs.get(TOOL_WATER)
-	if strip == null or strip.selected == BridgeTool.ID:
-		return
-	_mark_tab(TOOL_WATER, TOOL_WATER)
+	_hubs.select_water_shape(shape)
 
 
 func _on_action_pressed(id: StringName) -> void:
@@ -930,8 +706,8 @@ func set_active_tool(tool_id: StringName) -> void:
 	if tool_id != &"":
 		var rail_id := ToolRegistry.hub_of(tool_id)
 		set_rail_item_active(rail_id, true)
-		if _hub_tabs.has(rail_id):
-			_mark_tab(rail_id, tool_id)
+		if _hubs.tabs.has(rail_id):
+			_hubs.mark_tab(rail_id, tool_id)
 		hide_put_down()
 
 
