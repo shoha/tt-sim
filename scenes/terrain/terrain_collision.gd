@@ -21,12 +21,29 @@ extends Node3D
 ## like the StaticBody3Ds GlbUtils makes for a map GLB. Separate bodies rather than one body of
 ## many shapes: Jolt rebuilds a body's compound shape on every shape change, which made four tile
 ## updates in a 49-tile body cost twice as much as in four bodies.
+##
+## The worker build (card terraform-p3-followers). A held core stroke's release refills its tiles
+## through flush_async(): a worker cuts the marked tiles' heights from a snapshot of the document's
+## (the derive's ground, which TerraBridge.land_held has just written), and the tiles land on later
+## frames within LAND_BUDGET_USEC, each tile's old shape kept, and answering rays, until its new
+## data replaces it. Jolt builds a heightfield when its shape's data is set on a body (on the main
+## thread: a probe of 16 tiles, 0.07 to 0.12 ms each whether the shape was made on a worker), so the
+## landing is spread rather than moved; the worker takes the cut. Anything that reads or refills the
+## tiles at once (flush(), build(), finish()) lands a job in flight first, never waiting for a task
+## that has not run (finish() then cuts on this thread, the same bytes).
 
 ## Tile side in quads (8 m at the 0.25 m sample step). Measured per update: 32 quads 0.10 ms, 64
 ## 0.35 ms, 128 1.34 ms; a sculpt stroke's rectangle touches about as many samples either way, so
 ## the smallest tile wastes least past the rectangle's edge (169 bodies at 320 ft).
 const TILE_QUADS := 32
 const TILE_PREFIX := "CollisionTile"
+## Main-thread microseconds a frame of the worker build's landing may spend setting tiles (at least
+## one tile a frame).
+const LAND_BUDGET_USEC := 1500
+
+## Tiles the last landing frame set, and tiles flush_async() handed to its worker (tests, probes).
+var last_landed: int = 0
+var last_async_tiles: int = 0
 
 ## Grid columns and rows the tiles are laid out for (Vector2i.ZERO before the first build).
 var _grid: Vector2i = Vector2i.ZERO
@@ -38,6 +55,25 @@ var _shapes: Dictionary[Vector2i, HeightMapShape3D] = {}
 var _bodies: Array[StaticBody3D] = []
 ## Tiles marked for the next flush().
 var _dirty: Dictionary[Vector2i, bool] = {}
+## The worker build in flight (flush_async), or {}: {"task", "tiles", "heights" (the snapshot),
+## "columns", "size", "starts_x", "starts_z", "out" (tile -> heights, filled by the worker only)}.
+var _job: Dictionary = {}
+## Cut tiles waiting for a landing frame: tile -> heights.
+var _landing: Dictionary = {}
+
+
+func _ready() -> void:
+	set_process(not (_job.is_empty() and _landing.is_empty()))
+
+
+func _process(_delta: float) -> void:
+	_land(LAND_BUDGET_USEC)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and not _job.is_empty():
+		# Freed with the worker still cutting: the session's reaper lets the task go once it is done.
+		TerraSession.park_task(int(_job.task))
 
 
 ## The tile side in quads for a grid of `columns` x `rows` samples.
@@ -81,6 +117,7 @@ static func cut(
 
 ## Lays the tiles out for `doc` (again only when its grid size changed) and fills every tile.
 func build(doc: MapDocument) -> void:
+	_drop()  # Every tile is refilled from the newer heights.
 	var grid := Vector2i(doc.samples_x(), doc.samples_z())
 	if grid != _grid:
 		_layout(grid)
@@ -113,12 +150,108 @@ func flush(doc: MapDocument) -> int:
 	if Vector2i(doc.samples_x(), doc.samples_z()) != _grid:
 		build(doc)
 		return _shapes.size()
+	finish()  # An older worker build lands first, so these newer heights win.
 	var heights := TerrainMeshBuilder.collision_heights(doc)
 	var count := _dirty.size()
 	for tile in _dirty:
 		_fill(tile, heights)
 	_dirty.clear()
 	return count
+
+
+## flush() on a worker (see the header): the marked tiles are cut from a snapshot of `doc`'s heights
+## on a WorkerThreadPool task and land on the frames after, within LAND_BUDGET_USEC each; until a
+## tile lands its old shape stays and answers rays. A build still in flight lands first. Returns the
+## tiles handed to the worker (0 with none marked; a grid of another size builds whole at once).
+func flush_async(doc: MapDocument) -> int:
+	if Vector2i(doc.samples_x(), doc.samples_z()) != _grid:
+		build(doc)
+		return _shapes.size()
+	finish()
+	last_async_tiles = _dirty.size()
+	if _dirty.is_empty():
+		return 0
+	var tiles: Array[Vector2i] = []
+	tiles.assign(_dirty.keys())
+	_dirty.clear()
+	var job := {
+		"tiles": tiles,
+		"heights": TerrainMeshBuilder.collision_heights(doc).duplicate(),
+		"columns": _grid.x,
+		"size": _size,
+		"starts_x": _starts_x,
+		"starts_z": _starts_z,
+		"out": {},
+	}
+	job["task"] = WorkerThreadPool.add_task(
+		TerrainCollision._cut_job.bind(job), false, "TerrainCollision"
+	)
+	_job = job
+	set_process(true)
+	return tiles.size()
+
+
+## True while a worker build's tiles have not all landed (flush_async).
+func is_building() -> bool:
+	return not (_job.is_empty() and _landing.is_empty())
+
+
+## Lands the worker build in flight now, every tile: waits for its task only once it has completed,
+## else cuts the tiles on this thread from the same snapshot and lets the task go (its reaper waits
+## for it). False when nothing was in flight.
+func finish() -> bool:
+	if not is_building():
+		return false
+	if not _job.is_empty() and not WorkerThreadPool.is_task_completed(int(_job.task)):
+		var job := _job
+		_job = {}
+		TerraSession.park_task(int(job.task))
+		var out := {}
+		_cut_into(job, out)
+		_landing.merge(out, true)
+	_land(-1)
+	return true
+
+
+## The worker's body (any thread): the job's tiles cut from its snapshot into its "out".
+static func _cut_job(job: Dictionary) -> void:
+	_cut_into(job, job["out"])
+
+
+static func _cut_into(job: Dictionary, out: Dictionary) -> void:
+	var heights: PackedFloat32Array = job["heights"]
+	var starts_x: PackedInt32Array = job["starts_x"]
+	var starts_z: PackedInt32Array = job["starts_z"]
+	for tile: Vector2i in job["tiles"]:
+		out[tile] = cut(heights, job["columns"], starts_x[tile.x], starts_z[tile.y], job["size"])
+
+
+## One landing frame: once the worker is done its tiles join the landing, and tiles are set until
+## `budget_usec` is spent (at least one; negative: all). Stops polling when nothing is left.
+func _land(budget_usec: int) -> void:
+	if not _job.is_empty() and WorkerThreadPool.is_task_completed(int(_job.task)):
+		WorkerThreadPool.wait_for_task_completion(int(_job.task))
+		_landing.merge(_job["out"], true)
+		_job = {}
+	var started := Time.get_ticks_usec()
+	last_landed = 0
+	for tile: Vector2i in _landing.keys():
+		if last_landed > 0 and budget_usec >= 0 and Time.get_ticks_usec() - started >= budget_usec:
+			break
+		_shapes[tile].map_data = _landing[tile]
+		_landing.erase(tile)
+		last_landed += 1
+	set_process(is_building())
+
+
+## Forgets a worker build (a whole refill or a new layout supersedes it): its task goes to the
+## reaper, its cut tiles are dropped.
+func _drop() -> void:
+	if not _job.is_empty():
+		TerraSession.park_task(int(_job.task))
+	_job = {}
+	_landing.clear()
+	set_process(false)
 
 
 ## The tile bodies (for ray exclusion lists).

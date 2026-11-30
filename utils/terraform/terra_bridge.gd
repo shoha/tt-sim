@@ -238,7 +238,8 @@ func heights_only() -> Rect2i:
 ## A held frame's heights when the authoring editor's external stroke is fed from the derive (card
 ## terraform-p3-held): nothing is written into MapDocument.heights and nothing is queued. The
 ## displaced grid takes the changed tiles, the shade field the changed texels (GroundGrid.shade),
-## and `heights` the stroke's live heights and its snap (HeightEditor.external_derived); the
+## `heights` the stroke's live heights and its snap (HeightEditor.external_derived) and the skirt
+## an edge edit's vertices (TerrainSkirt.follow_derive, card terraform-p3-followers); the
 ## document is written once, at the stroke's end (land_held). Returns the document rect of the live
 ## heights written (last_follow_usec times that part).
 func _held_heights(heights: HeightEditor) -> Rect2i:
@@ -248,13 +249,17 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	last_samples = 0
 	var derive := session.settled_derive()
 	var changed := session.take_changed()
-	var grid := _terrain().ground_grid
+	var terrain := _terrain()
+	var grid := terrain.ground_grid
 	grid.upload(changed, session.take_fields_changed(), derive)
 	grid.shade(session.take_shade_changed(), derive)
 	var started := Time.get_ticks_usec()
 	var rect := Rect2i()
 	if changed.has_area():
 		rect = heights.external_derived(TerraBridge.doc_rect(changed), derive, land_held)
+		# An edit on the map's edge: the skirt follows from the derive's own (card
+		# terraform-p3-followers; the chunks' path refreshes it from the document every frame).
+		TerrainSkirt.follow_derive(terrain, rect, derive)
 	last_follow_usec = Time.get_ticks_usec() - started
 	return rect
 
