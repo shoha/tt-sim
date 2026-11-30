@@ -52,6 +52,8 @@ const SINK_M := 0.05
 const EDGE_M := 0.03
 ## A wet sample whose level rises by less than this shows its new level at once.
 const RISE_MIN_M := 0.02
+## How many even shares of an unfed body's area its fill is timed through (_fill_by_depth).
+const FILL_KNOTS := 8
 
 const _PENDING := -2.0
 const _UNTIMED := -1.0
@@ -357,20 +359,55 @@ func _spread_still(
 
 
 ## The delays of a body of new water fed by nothing (`body`, its samples): it fills as its level
-## rises, the deepest sample first and each at the share of the body's depth it stands above that,
-## so the front follows the bed's contours (card arrival-preview: timed by the distance from its
-## lowest sample, a pond's first pool was a regular ellipse cutting across the basin). The
-## shallowest starts SPREAD_S after the deepest, sooner in a body narrower than MIN_SPEED_MPS covers
-## in that.
+## rises, the deepest sample first and each when about the share of the body deeper than it has
+## filled, so the front follows the bed's contours and the pool's area grows evenly (card
+## arrival-preview: timed by the distance from its lowest sample, a pond's first pool was a regular
+## ellipse cutting across the basin; timed by its depth's share of the deepest, a flat-bottomed
+## basin showed half its pool in two frames and then stalled). The share is the body's depths at
+## FILL_KNOTS even shares, joined by straight lines in depth: a smooth function of the depth, so
+## the drawn edge stays on a contour (each sample's own rank is a staircase whose uneven steps,
+## the grid's samples per ring, bent a round pond's edge by 0.09 m; knots at single ranks, by
+## 0.06 m). The shallowest starts
+## SPREAD_S after the deepest, sooner in a body narrower than MIN_SPEED_MPS covers in that.
 func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32Array) -> void:
 	var depth := f.depth
-	var deepest := 0.001
-	for j in body:
-		deepest = maxf(deepest, depth[j])
-	var across := 0.5 * sqrt(float(body.size())) * f.step.x
+	var n := body.size()
+	var across := 0.5 * sqrt(float(n)) * f.step.x
 	var span := SPREAD_S * minf(1.0, across / (SPREAD_S * MIN_SPEED_MPS))
+	var bands := mini(FILL_KNOTS, n - 1)
+	if bands < 1:
+		for j in body:
+			delay[j] = 0.0
+		return
+	var sorted := PackedFloat32Array()
+	sorted.resize(n)
+	for k in n:
+		sorted[k] = depth[body[k]]
+	sorted.sort()
+	# knots[k]: the depth with k / bands of the body deeper than it (knots[0] the deepest, the
+	# last the shallowest), each inner one the mean over the band of ranks round it, so the rings of
+	# equal depth a grid holds (uneven in count) do not jitter it.
+	var knots := PackedFloat32Array()
+	knots.resize(bands + 1)
+	knots[0] = sorted[n - 1]
+	knots[bands] = sorted[0]
+	var half := 0.5 * (n - 1) / bands
+	for k in range(1, bands):
+		var centre := float(k) * (n - 1) / bands
+		var lo := maxi(0, roundi(centre - half))
+		var hi := mini(n - 1, roundi(centre + half))
+		var sum := 0.0
+		for r in range(lo, hi + 1):
+			sum += sorted[n - 1 - r]
+		knots[k] = sum / (hi - lo + 1)
 	for j in body:
-		delay[j] = span * (1.0 - clampf(depth[j] / deepest, 0.0, 1.0))
+		var d := depth[j]
+		var k := 0
+		while k < bands - 1 and knots[k + 1] > d:
+			k += 1
+		var width := knots[k] - knots[k + 1]
+		var within := clampf((knots[k] - d) / width, 0.0, 1.0) if width > 0.0 else 0.0
+		delay[j] = span * (k + within) / bands
 
 
 ## Every pending sample joined to `start` (its `src` already set) through its sides; each gets a

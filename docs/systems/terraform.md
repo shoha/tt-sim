@@ -519,7 +519,12 @@ document's record (crossings, structures, walls and the save read them).
   diamond, which the 45-degree camera showed as a hard-edged rectangle growing in the pond), and
   water fed by nothing as its level rises, its deepest sample first, so the front follows the bed's
   contours (card arrival-preview: timed from the lowest sample, a pond's first pool was a bullseye
-  whose front cut across the basin as an ellipse); each rises over 0.3 s, all within about 1 s. The shader reads the per-sample
+  whose front cut across the basin as an ellipse), each sample at about the share of the body deeper
+  than it (the body's depths at eight even shares, joined by straight lines in depth, so the edge
+  stays on a contour), so the pool's area grows evenly (round 7: timed by its depth's share of the
+  deepest, a flat-bottomed basin showed half its pool in two frames, then stalled; each sample's own
+  rank, a staircase over the grid's uneven rings, bent a round pond's edge); each rises over 0.3 s,
+  all within about 1 s. The shader reads the per-sample
   texture (`fld_arr`, RGF) per fragment while `arr_on` and the clock is before `arr_end` (the last
   rise's end): the four samples round the pixel, each's rise left on the clock, blended bilinearly,
   lower the depth it draws, and where that depth is under the bed nothing is drawn (fading in over
@@ -534,9 +539,12 @@ document's record (crossings, structures, walls and the save read them).
   follow until its first new water has drawn for 0.1 s of the clock, a patch and not a speck
   (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time). A released Water
   stroke keeps its preview (the faint ribbon, a pond's dabs drawn as one soft-edged shape on the
-  ground) until its bed (below) draws, then fades it over 0.12 s (`WaterBrush.bed_share`,
-  `TerraBridge.bed_frame`; card arrival-preview: held to the first water, the ribbon read as a grey
-  film over the new bed and a pond's haze as water that drained before the real water came), so
+  ground in the water's luminous shallow blue, 0.75 opaque) until its bed (below) draws, then fades
+  the ribbon over 0.12 s and dissolves the pond's shape from its outline in over 0.2 s, its front
+  wobbled by soft 2 m blobs, so it gathers onto the first pool (`WaterBrush.bed_share`,
+  `pond_cover`, `TerraBridge.bed_frame`; card arrival-preview: held to the first water, the ribbon
+  read as a grey film over the new bed and a pond's haze as water that drained before the real water
+  came; round 7: a translucent blue over the tan bed, and any alpha fade of it, mixed to grey), so
   the carved bed takes over and the water arrives over it; with no bed drawn it waits for the water
   (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows none of the three. Switch
   off: nothing of this runs (`test_terra_water_arrival`).

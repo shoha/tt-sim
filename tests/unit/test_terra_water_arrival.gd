@@ -284,6 +284,94 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	assert_lt(worst, 0.02, "every band of depth starts together")
 
 
+## An unfed pond's pool grows evenly by area (card arrival-preview round 7): on a basin whose bottom
+## half is within 6 cm of its deepest, timed by the share of the deepest depth that half started in
+## the first 6 % of the fill (a stamp, then a stall); by the share of the body deeper than each
+## sample, a quarter of the pool shows by a quarter of the fill and half by half, deepest first.
+func test_an_unfed_pond_grows_evenly_by_area() -> void:
+	var f := _bowl()
+	var n := f.size.x * f.size.y
+	for z in f.size.y:
+		for x in f.size.x:
+			var i := z * f.size.x + x
+			var r := Vector2(x - BOWL_C, z - BOWL_C).length() * 0.25
+			var depth := 1.0 - 0.01 * r * r if r < 2.5 else 0.9375 * (3.5 - r)
+			f.ground[i] = -depth
+			var wet := depth > 0.02
+			f.depth[i] = depth if wet else 0.0
+			f.ew[i] = 0.0 if wet else WaterGeometry.DRY
+			f.w[i] = 0.0 if wet else WaterGeometry.DRY
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	a.arrive(dry_depth, dry_ew, f, Rect2i(Vector2i.ZERO, f.size), NOW)
+	var starts := PackedFloat32Array()
+	for i in n:
+		if f.depth[i] > 0.0:
+			starts.append(a.start_of(i))
+	starts.sort()
+	var t0 := starts[0]
+	var span := starts[-1] - t0
+	var shares := PackedFloat32Array()
+	for quarter in [0.25, 0.5, 0.75]:
+		var by := starts.bsearch(t0 + span * quarter, false)
+		shares.append(float(by) / starts.size())
+	var low := a.start_of(BOWL_C * f.size.x + BOWL_C)
+	gut.p(
+		(
+			"basin: %d wet over %.3f s; started by a quarter, half, three quarters of it %s"
+			% [starts.size(), span, shares]
+		)
+	)
+	assert_gt(span, 0.2, "the pool takes time to fill")
+	assert_almost_eq(low, t0, EPS, "its deepest sample first")
+	assert_between(shares[0], 0.15, 0.35, "a quarter of the pool by a quarter of the fill")
+	assert_between(shares[1], 0.4, 0.6, "half by half")
+	assert_between(shares[2], 0.65, 0.85, "three quarters by three quarters")
+
+
+## A pond's preview dissolves from its outline in (card arrival-preview round 7: faded by alpha, the
+## water's blue over the tan bed went grey): whole at strength 1 and gone at 0, on the way most of
+## it stands whole or is gone (a front, not a thin veil over all of it), the outline before the
+## middle; drawn in the shallow blue at POND_ALPHA, premultiplied.
+func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
+	var flat := func(_p: Vector3) -> float: return 0.0
+	var shape := WaterBrush.pond_shape(PackedVector3Array([Vector3(0.0, 0.0, 3.0)]), flat)
+	var points: PackedVector3Array = shape.points
+	var colors: PackedColorArray = shape.colors
+	var order: PackedFloat32Array = shape.order
+	assert_eq(order.size(), points.size(), "a dissolve order per point")
+	var middle := 0
+	for k in points.size():
+		var here := Vector2(points[k].x, points[k].z).length()
+		if here < Vector2(points[middle].x, points[middle].z).length():
+			middle = k
+	var whole := 0
+	var gone := 0
+	var partway := 0
+	var rim_late := 0
+	for k in points.size():
+		whole += 1 if WaterBrush.pond_cover(1.0, order[k]) == 1.0 else 0
+		gone += 1 if WaterBrush.pond_cover(0.0, order[k]) == 0.0 else 0
+		var half := WaterBrush.pond_cover(0.5, order[k])
+		partway += 1 if half > 0.05 and half < 0.95 else 0
+		if colors[k].a <= 0.0:
+			rim_late += 1 if WaterBrush.pond_cover(0.6, order[k]) >= 0.5 else 0
+	gut.p("pond preview: %d points, %d partway at half strength" % [points.size(), partway])
+	assert_eq(whole, points.size(), "whole at strength 1")
+	assert_eq(gone, points.size(), "gone at 0")
+	assert_lt(partway, points.size() * 0.4, "at half strength a front, not a veil over all of it")
+	assert_eq(rim_late, 0, "the outline goes first")
+	assert_eq(WaterBrush.pond_cover(0.6, order[middle]), 1.0, "the middle stands longest")
+	var c := colors[middle]
+	assert_almost_eq(c.a, WaterBrush.POND_ALPHA, EPS, "the middle at POND_ALPHA")
+	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "premultiplied")
+
+
 ## Where the water `a` arrives over `f` draws at `clock` along the ray at `angle` from the bowl's
 ## centre: the radius (m) of the first point, marching out at an eighth of a sample, whose depth
 ## (bilinear, as the texture's) less the rise still to come (left_at, the shader's blend) is not
