@@ -8747,3 +8747,49 @@ elsewhere in `WallGeometry.build_one` (the procgen recipe and registry load firs
 not pinned in the game). The core's wall sync could drop most of `checked_digests` (5.3 ms) if the derive's
 thread hashed the CHECKED arrays as it settles, so `begin_gesture` reads them.
 
+### The flip check (card terraform-flip-check, 2026-11-30)
+
+Phase 2's bar bench (top of this section) re-run on main d5bf4929 ("terra 20 held snap", with
+perf-wall-river), every flip prerequisite merged, the switch still off by default. Same job, map and
+procedure: windowed 1920x1080, vsync off, lane held, no other Godot or Blender process at the start; one
+process, six arms interleaved off 1, on 1, on 2, off 2, off 3, on 3, each a new 320 ft temperate forest
+hilltop (seed 1234); GPU P8 at the start, P0 1920 MHz at the end. Two rows added after the wall: the release
+card's held Raise (10 m at 1 m/s, held 3 s) and held Smooth over it (four legs at 2 m/s, held 1 s), moved to
+x -12..0, z -42..-34, clear of the bench's rivers. The on arms run the held path pipelined (the default); the
+bridge's held timers (diff, writes, queue) read 0 on that path, and "core" is the main thread's hand-off.
+Job, probes and rows: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/terraform_flip/job/`.
+Before = phase 2's table (main dc0c9783, terra 11), runs 1 / 2 / 3.
+
+| Row | Before, off; on | Now, off | Now, on | On against off now |
+|---|---|---|---|---|
+| Held raise dry, median / p95 | 5.59 / 14.5, 5.82 / 15.6, 4.38 / 10.3; 6.51 / 14.7, 6.03 / 14.7, 5.45 / 11.1 | 4.71 / 10.6, 4.37 / 10.5, 4.48 / 10.4 | 4.11 / 5.9, 3.92 / 5.9, 4.24 / 6.0 | better: median -0.2 to -0.6, p95 -4.4 to -4.7 |
+| Held raise dry, held frames over 16.7 | 0, 4, 0; 5, 5, 2 | 0, 0, 1 | 0, 0, 0 | better |
+| Held raise dry, worst frame from the release on | | 16.2, 15.7, 16.7 | **365.5, 372.7, 388.3** | **worse: one frame, the first sculpt of the map (below)** |
+| Held raise over a river, median / p95 | 6.13 / 13.7, 5.90 / 14.7, 5.23 / 10.9; 6.89 / 13.7, 6.89 / 13.6, 6.02 / 11.9 | 5.32 / 10.8, 5.20 / 10.5, 5.09 / 10.8 | 4.46 / 6.2, 3.97 / 6.0, 4.52 / 6.2 | better: median -0.6 to -1.2, p95 -4.6 |
+| Held raise over a river, worst from the release on | | 32.1, 28.0, 27.6 | 11.3, 10.8, 12.2 | better |
+| Held core median / p95 (dry; river) | on 1.37-1.73 / 1.70-2.21; 1.45-1.84 / 2.05-2.44 | | 0.15-0.16 / 0.21-0.22; 0.15 / 0.21-0.24 | the derive is off the main thread |
+| First river release frame; worst (over 33) | worst 32.5 (0), 34.0 (1), 27.8 (0); 39.6 (1), 36.5 (2), 30.9 (0) | 29.0, 27.3, 27.4; 29.0, 27.9, 27.9 (0) | 23.9, 24.1, 24.7; 27.4, 26.9, 28.0 (0) | release frame 3-5 ms better, worst equal |
+| Second river release, worst (over 33: n, summed) | 43.9 (2, 85), 55.7 (2, 93), 38.7 (2, 74); 41.3 (2, 82), 49.5 (2, 86), 38.5 (1, 39) | 39.6 (2, 75), 37.5 (2, 72), 37.4 (2, 72) | 37.6 (1, 38), 41.6 (1, 42), 37.8 (1, 38) | same; one frame over 33 against two |
+| Ground landed after a river release | on 22.9-28.0 | | 31.2-33.1 | under design.md 6's 0.25 s |
+| Held paint, median / p95 (worst held; held over 16.7) | 5.38 / 13.4, 4.96 / 11.4, 4.12 / 7.9; 7.52 / 14.6, 5.40 / 12.8, 5.19 / 13.0 (on's worst 72-99) | 4.19 / 8.0 (305; 4), 4.10 / 8.1 (20.1; 4), 4.16 / 7.9 (20.7; 4) | 4.52 / 7.5 (19.2; 1), 4.61 / 7.5 (18.9; 1), 4.64 / 7.6 (18.8; 1) | median +0.3 to +0.5, p95 equal, fewer and smaller spikes |
+| Held paint, core median | 0.54, 0.47, 0.44 | | 0.74, 0.73, 0.75 | |
+| Path release frame (worst after) | 25.8 (32.2), 22.4 (22.9), 23.7 (24.0); 11.3 (32.7), 10.9 (29.1), 10.0 (25.3) | 28.2 (28.2), 28.0 (28.0), 23.4 (23.8) | 11.0 (16.5), 10.1 (16.4), 10.4 (16.6) | better |
+| Wall across the second river, worst (over 33) | 155.4 (1), 17.5, 17.5; 128.1 (4), 151.1 (4), 116.0 (4) | 107.5 (1; the session's first stone wall), 16.0, 17.7 | 21.2, 21.7, 20.6 (0) | no frame over 33; place frame 3-5 ms over a warm off (the core's wall sync) |
+| Held Raise 3 s, median / p95; release frame | | 3.96 / 10.1, 3.86 / 9.9, 3.86 / 10.0; 8.7, 12.5, 12.2 | 4.30 / 7.0, 4.30 / 7.0, 4.37 / 7.2; 12.6, 10.5, 10.7 | median +0.3 to +0.5, p95 -3; release equal |
+| Held Smooth, median / p95 / max | | 4.29 / 10.3 / 42.1, 4.16 / 10.3 / 42.2, 4.19 / 10.2 / 44.4 | 4.35 / 7.0 / 14.6, 4.35 / 7.0 / 14.7, 4.40 / 7.1 / 14.9 | median +0.1 to +0.2, p95 -3.2, no spike |
+| Smooth release frame; worst after | | 6.3, 7.1, 7.0; 34.0, 34.3, 34.9 | 12.7, 10.6, 10.5; 12.7, 10.6, 11.0 | release frame +3.5 to +6 (under 16.7), worst better |
+
+Warm load at 200 ft (phase 2's `load.json`: a temperate forest valley, seed 1234, saved per arm, played five
+times per arm interleaved, root to loaded map): off 693 / 656 / 734 / 641 ms (the first, cold, 2,989, left
+out), on 712 / 632 / 728 / 629 / 714. Equal: mean 681 off against 683 on, ranges overlapping; both about a
+third under phase 2's (off median 1,006, on 974) and under the 1.27 s bar.
+
+The long frame after the first sculpt (job `attr.json`, the same map; every frame split by marker nodes at
+process priority -1e6 and +1e6, with the busy authoring stages): one frame of 380-389 ms (on, two runs) at
+5 frames after the release, 376-385 of it in `_process`, on the frame where the bridge's water conversion
+lands (the frame before shows `water_pending` with the water editor computing and working; this one the
+editor alone). Without a river first: 174 ms (170 in `_process`) at 7 frames after. A second sculpt on the
+same map: no frame over 33. Off: none. So it is once per map, on the first sculpt release with the switch on,
+and larger with a river on the map. Not seen by the release card's bench (meadow hilltop through `new_map`,
+worst after a release 14.0-15.6), not attributed further here (no code change on this card).
+
