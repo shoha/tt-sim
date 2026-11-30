@@ -51,17 +51,16 @@ class TerraDerive : public RefCounted {
 	terra::Grid g;
 	std::vector<terra::Prim> prims;
 	std::vector<terra::Rule> rules;
-	std::vector<float> Hraw, SW, H0, H1, WL, Hp, H2, SL, DW, DP, DF, HB, CV;
+	std::vector<float> Hraw, SW, H0, H1, WL, LN, Hp, H2, SL, DW, DP, DF, HB, CV;
 	std::vector<uint8_t> PM, FM, WM, PI, PW, CT;
 	terra::Water water;
 	std::vector<terra::PathL> paths;
 	std::vector<terra::Wall> walls;
-	// The Painted stages (terra_painted.h): their plan, the wet dressing (document grid, 4 bytes a
-	// sample, or empty), their document-grid arrays and the skirt's vertex mirror.
+	// The Painted stages (terra_painted.h): their plan, their document-grid arrays and the skirt's
+	// vertex mirror.
 	terra::PaintedPlan pplan;
-	std::vector<uint8_t> wet;
 	std::vector<float> SHB, SHS, SHG, SHT, RF;
-	std::vector<uint8_t> SHD, ZN, ZC;
+	std::vector<uint8_t> SHD, WD, ZN, ZC;
 	std::vector<float> sk_pos;
 	std::vector<int32_t> sk_nrm;
 	// Pending change per array: the edits' seeds on the inputs, and debug_set_sample's samples.
@@ -81,7 +80,7 @@ class TerraDerive : public RefCounted {
 	// A held frame's derive (set_held): the rule fields, which no held reader needs, keep their region
 	// here instead of running; the next derive without it runs them over it too (card terraform-p3-held).
 	bool held = false;
-	terra::Dirty deferred;
+	terra::Dirty deferred[terra::S_COUNT]; // per stage whose row says `defer`
 	// The smooth stage's heights over the region's bounding rect (terra::smooth_passes, run once per
 	// derive before its tiles copy from it; card terraform-p3-held-path): `smooth_f` is the rect held.
 	terra::Rect smooth_f;
@@ -133,6 +132,8 @@ class TerraDerive : public RefCounted {
 	// The skirt: each dirty tile's boundary samples, diffed per sample of the loop.
 	int run_edge(const terra::Dirty &region, terra::Pass &ps);
 	terra::PaintedIn painted_in() const;
+	/// The rules' field arrays (the rules and wet stages).
+	terra::FieldInputs field_inputs() const;
 	uint8_t *array_data(int a);
 	const uint8_t *array_data_c(int a) const { return const_cast<TerraDerive *>(this)->array_data(a); }
 
@@ -163,7 +164,8 @@ public:
 	void append_dabs(int64_t id, const PackedFloat32Array &data);
 	void remove_prim(int64_t id);
 	void clear_prims();
-	/// The ground table: rows of [class, term_count, (field, lo, hi, soft) * term_count].
+	/// The ground table: rows of [class, term_count, (field, lo, hi, soft) * term_count, wet], `wet`
+	/// (optional, 0 when absent) the wet dressing channel the row's class paints (1 bed, 2 shore).
 	void set_rules(const Array &rows);
 	/// Re-derives what the pending edits dirtied; {"usec": {stage: us}, "tiles_height", ...,
 	/// "h2_rect": the Rect2i (derive samples) bounding every H2 sample that changed}. Not held, it
@@ -289,9 +291,10 @@ public:
 	/// "lateral", "foot_raw", "energy", "owner", "flow"). Returns those arrays, updated (copies).
 	/// Reads nothing of the derive itself, so it runs on any thread.
 	Dictionary water_fill(const Rect2i &rect, const Array &rivers, const Dictionary &c) const;
-	/// A held frame's derive (TerraSession.apply_held): while `on`, derive() defers the rule fields
-	/// to the next derive without it (no held reader needs them; the displaced grid's field layers
-	/// follow at the release). True while a deferred region waits.
+	/// A held frame's derive (TerraSession.apply_held): while `on`, derive() defers the stages whose
+	/// row says `defer` (the rule fields and the wet dressing: no held reader needs them; the displaced
+	/// grid's field layers and the ground's dressing follow at the release) to the next derive without
+	/// it. True while a deferred region waits.
 	bool set_held(bool on);
 
 	/// The Painted stages (terra_painted.h; card terraform-p3-painted-native): sets their whole-map
@@ -300,10 +303,7 @@ public:
 	/// next derive() runs them over the whole map. A rule radius over RULE_R_MAX or a plan of
 	/// another grid than this derive's document grid is refused (false, nothing changed).
 	bool set_painted_plan(const Dictionary &plan);
-	/// The wet dressing the zone map reads (MapDocument.water_dressing: 4 bytes a document sample,
-	/// or empty for none); the next derive() re-runs the zone texels the change reaches.
-	void set_wet(const PackedByteArray &bytes);
-	/// A document-grid array ("SHD" shade texels, "RF" rule fields, "ZN" zone, "ZC" char, or an
+	/// A document-grid array ("SHD" shade texels, "RF" rule fields, "WD" wet dressing, "ZN" zone, "ZC" char, or an
 	/// intermediate) over document rect `rect` (clipped; an empty rect for the whole map), row-major:
 	/// the texture's bytes for that rect. Empty for another name or before a plan.
 	PackedByteArray painted_bytes(const String &name, const Rect2i &rect) const;

@@ -3,6 +3,11 @@
 // rule table resolved into the packed control map. No shader guesses a distance or a direction.
 #include "terra_stages.h"
 
+#include <cmath>
+#include <cstring>
+
+#include "terra_math.h"
+
 namespace terra {
 
 void slope_rect(const Grid &g, const Rect &r, const float *H2, float *SL) {
@@ -156,29 +161,132 @@ void look_rect(const Grid &g, const Rect &r, const float *H2, float *HB, float *
 	}
 }
 
+namespace {
+
+// Hash value noise on the unit lattice at (x, z), bilinear with smoothstep weights; `salt` picks the
+// lattice. Integer hashing and + - * only, so every platform gives the same bits.
+double value_noise(double x, double z, uint64_t salt) {
+	const double fx = std::floor(x), fz = std::floor(z);
+	const uint64_t ix = uint64_t(int64_t(fx)), iz = uint64_t(int64_t(fz));
+	auto h = [&](uint64_t a, uint64_t b) {
+		return hash01(int64_t((a * 0x8DA6B343ull) ^ (b * 0xD8163841ull) ^ salt));
+	};
+	const double tx = x - fx, tz = z - fz;
+	const double sx = tx * tx * (3.0 - 2.0 * tx), sz = tz * tz * (3.0 - 2.0 * tz);
+	const double a = h(ix, iz) + (h(ix + 1, iz) - h(ix, iz)) * sx;
+	const double b = h(ix, iz + 1) + (h(ix + 1, iz + 1) - h(ix, iz + 1)) * sx;
+	return a + (b - a) * sz;
+}
+
+} // namespace
+
+double bank_wander(double x, double z) {
+	const double n = value_noise(x / WANDER_BROAD_M, z / WANDER_BROAD_M, 0x5EA5104Eull) * 0.72 +
+			value_noise(x / WANDER_FINE_M + 17.3, z / WANDER_FINE_M - 4.1, 0xB0A7F00Dull) * 0.28;
+	return smoothstep(0.3, 0.7, n);
+}
+
+void field_values(const Grid &g, const FieldInputs &in, int i, int j, double *f) {
+	const int64_t o = int64_t(j) * g.w + i;
+	const double depth = std::max(0.0, double(in.WL[o]) - in.H2[o]);
+	f[F_DEPTH] = depth;
+	f[F_SLOPE] = in.SL[o];
+	f[F_DWATER] = in.DW[o];
+	f[F_DPATH] = in.DP[o];
+	f[F_DFOOT] = in.DF[o];
+	f[F_WET] = depth > 0.0 ? 1.0 : det_exp(-double(in.DW[o]) / 1.2);
+	f[F_PAINT] = in.PW[o * 4] / 255.0;
+	f[F_HEIGHT] = in.H2[o];
+	f[F_PATHCOV] = in.PM[o] / 255.0;
+	f[F_CURV] = in.CV[o];
+	f[F_RISE] = in.LN[o] > NO_LEVEL ? double(in.H2[o]) - in.LN[o] : NO_RISE;
+	f[F_BANK] = double(in.DW[o]) - BANK_WANDER_M * bank_wander(g.wx(i), g.wz(j));
+}
+
+double rule_weight(const Rule &rule, const double *f) {
+	double w = 1.0;
+	for (const Term &t : rule.terms) {
+		double val = f[t.field];
+		if (t.lo > -1e8f) {
+			w *= t.soft > 0.0f ? smoothstep(t.lo - t.soft, t.lo + t.soft, val) : (val >= t.lo ? 1.0 : 0.0);
+		}
+		if (t.hi < 1e8f) {
+			w *= 1.0 - (t.soft > 0.0f ? smoothstep(t.hi - t.soft, t.hi + t.soft, val) : (val > t.hi ? 1.0 : 0.0));
+		}
+	}
+	return w;
+}
+
+void wet_rect(const PaintedPlan &p, const std::vector<Rule> &rules, const Grid &g, const FieldInputs &in,
+		const Rect &r, uint8_t *WD) {
+	// Past the water distance's cap a sample is dry (depth 0) and dist_water is the cap, so bank is at
+	// least the cap less BANK_WANDER_M: a wet row with a term that is 0 there (a dist_water or bank
+	// ceiling below it, a depth floor above 0) is 0 too. When every wet row has one, such a sample is
+	// all zero, and costs one compare (most of a map, and of a held stroke away from water).
+	// The cap as edt_rect stores it (a float).
+	const double cap = double(float(double(DIST_CAP_WATER) * g.step_min()));
+	bool far_zero = true;
+	for (const Rule &rule : rules) {
+		if (rule.wet == 0) {
+			continue;
+		}
+		bool zero = false;
+		for (const Term &t : rule.terms) {
+			const bool ceiling = t.hi < 1e8f;
+			zero = zero || (ceiling && t.field == F_DWATER && t.hi + t.soft <= cap);
+			zero = zero || (ceiling && t.field == F_BANK && t.hi + t.soft <= cap - BANK_WANDER_M);
+			zero = zero || (t.lo > -1e8f && t.field == F_DEPTH && t.lo - t.soft >= 0.0f);
+		}
+		far_zero = far_zero && zero;
+	}
+	double f[F_COUNT];
+	for (int b = r.y0; b < r.y1; b++) {
+		for (int a = r.x0; a < r.x1; a++) {
+			const int i = 2 * a, j = 2 * b;
+			if (far_zero && in.DW[int64_t(j) * g.w + i] >= cap) {
+				std::memset(WD + (int64_t(b) * p.w + a) * 4, 0, 4);
+				continue;
+			}
+			field_values(g, in, i, j, f);
+			// Each channel is the union of its rows (1 - the product of what each leaves), whatever
+			// rows of other classes paint over them in the control map: the shader decides what
+			// covers the shore (a path, a rock face), as it does for every other role.
+			double keep_bed = 1.0, keep_shore = 1.0;
+			for (const Rule &rule : rules) {
+				if (rule.wet == WET_BED) {
+					keep_bed *= 1.0 - rule_weight(rule, f);
+				} else if (rule.wet == WET_SHORE) {
+					keep_shore *= 1.0 - rule_weight(rule, f);
+				}
+			}
+			const double d = in.DW[int64_t(j) * g.w + i];
+			const double rise = f[F_RISE];
+			double line = 1.0;
+			if (d > 0.0) {
+				line = (1.0 - smoothstep(0.0, WET_LINE_M, d)) * (1.0 - smoothstep(WET_RISE_START_M, WET_RISE_END_M, rise));
+			}
+			uint8_t *o = WD + (int64_t(b) * p.w + a) * 4;
+			o[0] = unit_u8(1.0 - keep_bed);
+			o[1] = unit_u8(1.0 - keep_shore);
+			o[2] = uint8_t(std::clamp(std::round(f[F_DEPTH] * WET_DEPTH_SCALE), 0.0, 255.0));
+			o[3] = unit_u8(line);
+		}
+	}
+}
+
 void rules_rect(const std::vector<Rule> &rules, const Grid &g, const Rect &r, const FieldInputs &in, uint8_t *CT) {
 	constexpr int NC = 32;
+	double f[F_COUNT];
 	for (int j = r.y0; j < r.y1; j++) {
 		for (int i = r.x0; i < r.x1; i++) {
 			int64_t o = int64_t(j) * g.w + i;
-			double depth = std::max(0.0, double(in.WL[o]) - in.H2[o]);
-			double wet = depth > 0.0 ? 1.0 : det_exp(-double(in.DW[o]) / 1.2);
-			double f[F_COUNT] = { depth, in.SL[o], in.DW[o], in.DP[o], in.DF[o], wet, in.PW[o * 4] / 255.0, in.H2[o],
-				in.PM[o] / 255.0, in.CV[o] };
+			field_values(g, in, i, j, f);
+			const double wet = f[F_WET];
 			double acc[NC] = {};
 			double rem = 1.0;
 			for (int ri = int(rules.size()) - 1; ri >= 0 && rem > 0.0; ri--) {
 				const Rule &rule = rules[ri];
-				double w = 1.0;
-				for (const Term &t : rule.terms) {
-					double val = f[t.field];
-					if (t.lo > -1e8f) {
-						w *= t.soft > 0.0f ? smoothstep(t.lo - t.soft, t.lo + t.soft, val) : (val >= t.lo ? 1.0 : 0.0);
-					}
-					if (t.hi < 1e8f) {
-						w *= 1.0 - (t.soft > 0.0f ? smoothstep(t.hi - t.soft, t.hi + t.soft, val) : (val > t.hi ? 1.0 : 0.0));
-					}
-				}
+				const double w = rule_weight(rule, f);
 				if (w <= 0.0) {
 					continue;
 				}

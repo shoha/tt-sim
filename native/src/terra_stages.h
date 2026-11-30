@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "terra_core.h"
+#include "terra_painted.h"
 #include "terra_stage_table.h"
 
 namespace terra {
@@ -155,8 +156,9 @@ double fall_profile(double x, double drop);
 double fall_level(double x, double top, double bottom, double depth, double *run = nullptr);
 /// Stage 3 carve over a rect: H1 = H0 cut by every body's channel or basin, banks
 /// filled to hold the level; WL = the controlling body's level where wet or on ground above it,
-/// else H1 - 1.
-void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, float *H1, float *WL);
+/// else H1 - 1; LN = the controlling body's level wherever a bank reaches, else NO_LEVEL (card
+/// terraform-p3-shore-and-rock: the wet dressing's rise over its water).
+void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, float *H1, float *WL, float *LN);
 
 struct PathL {
 	int id = 0;
@@ -238,17 +240,45 @@ void edt_rect(const Grid &g, const Rect &r, const uint8_t *mask, int cap, float 
 /// The look field over a rect (reach LOOK_WIDE): each output a fixed-order sum, clamped at the map.
 void look_rect(const Grid &g, const Rect &r, const float *H2, float *HB, float *CV);
 
-/// Field indices a rule term reads.
-enum Field { F_DEPTH = 0, F_SLOPE, F_DWATER, F_DPATH, F_DFOOT, F_WET, F_PAINT, F_HEIGHT, F_PATHCOV, F_CURV, F_COUNT };
+/// Field indices a rule term reads. Card terraform-p3-shore-and-rock added two: `rise`, the ground's
+/// height over the level of the water whose bank holds it (LN; NO_RISE out of every bank's reach), and
+/// `bank`, the distance to water less BANK_WANDER_M times a broad wander noise (bank_wander), so one
+/// term on it draws a band whose edge swings in and out along the water in a few big lobes.
+enum Field {
+	F_DEPTH = 0,
+	F_SLOPE,
+	F_DWATER,
+	F_DPATH,
+	F_DFOOT,
+	F_WET,
+	F_PAINT,
+	F_HEIGHT,
+	F_PATHCOV,
+	F_CURV,
+	F_RISE,
+	F_BANK,
+	F_COUNT
+};
+
+/// The carve's LN where no bank reaches (no river or pond within its reach).
+constexpr float NO_LEVEL = -1e9f;
+/// `rise` there: past every rise term's reach.
+constexpr double NO_RISE = 1e3;
+/// How far the bank field's wander moves a band's edge (metres), and the wander noise's two scales.
+constexpr double BANK_WANDER_M = 2.6;
+constexpr double WANDER_BROAD_M = 7.0;
+constexpr double WANDER_FINE_M = 2.3;
 
 struct Term {
 	int field = 0;
 	float lo = -1e9f, hi = 1e9f, soft = 0.0f;
 };
 
-/// One row of the ground table: a surface class (or -1: the painted surface) and its terms.
+/// One row of the ground table: a surface class (or -1: the painted surface) and its terms. `wet`: the
+/// wet dressing channel its class paints (0 none, 1 the bed, 2 the shore; the class's "wet" key).
 struct Rule {
 	int cls = 0;
+	int wet = 0;
 	std::vector<Term> terms;
 };
 
@@ -257,8 +287,16 @@ struct FieldInputs {
 	/// PI and PW are four entries a sample (the paint stage's planes): the rules read the first, the
 	/// strongest.
 	const uint8_t *PW, *PM, *PI;
-	const float *CV;
+	const float *CV, *LN;
 };
+
+/// The broad wander noise at world point (x, z), in [0, 1]: two octaves of hash value noise
+/// (WANDER_BROAD_M, WANDER_FINE_M) stretched so a stretch of shore is mostly near 0 or near 1.
+double bank_wander(double x, double z);
+/// Every field a rule term reads at derive sample (i, j), into f[F_COUNT].
+void field_values(const Grid &g, const FieldInputs &in, int i, int j, double *f);
+/// A row's weight at fields `f`: the product of its terms' soft windows.
+double rule_weight(const Rule &rule, const double *f);
 
 /// The held coat's cache (card terraform-p2-paint-cache). A Paint stroke appends its dabs each frame
 /// (TerraDerive::append_dabs), and a coat's bytes at a sample are a function of the entries before
@@ -308,5 +346,8 @@ void coat_entries(uint8_t *pi, uint8_t *pw, int mine, bool erase, double v);
 /// Stage 6 over a rect: the packed control map, 4 bytes per sample (base class,
 /// overlay class, blend, wetness), from the rule table over the fields; later rows paint over.
 void rules_rect(const std::vector<Rule> &rules, const Grid &g, const Rect &r, const FieldInputs &in, uint8_t *CT);
+/// The wet stage over document rect `r` (terra_painted.h): WD, four bytes a document sample.
+void wet_rect(const PaintedPlan &p, const std::vector<Rule> &rules, const Grid &g, const FieldInputs &in,
+		const Rect &r, uint8_t *WD);
 
 } // namespace terra

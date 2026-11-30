@@ -4,7 +4,8 @@ extends GutTest
 ## TerraBridge writes them), each stage's bytes equal today's GDScript pass, after a build and after
 ## a held raise over a river: the shade texels (GroundShadeField), the rule fields
 ## (TerrainRules.sample_fields over each tile's document block, and the whole grid's), the zone and
-## char maps (PainterZoneMaps) and the skirt's vertex mirror (skirt_vertex_mirror). The incremental
+## char maps (PainterZoneMaps, over the wet stage's dressing as TerraBridge.land_wet writes it into
+## the document) and the skirt's vertex mirror (skirt_vertex_mirror). The incremental
 ## derive of the raise equals a fresh whole-map one for every digest, old and new; the tile exports
 ## the displaced grid reads (tile_bytes kinds 4 and 5, tile_range) agree with the arrays they copy.
 
@@ -12,29 +13,14 @@ extends GutTest
 ## paint and path slots move every channel.
 const SURFACES := ["path_dirt", "rock_grey", "sand", "ash_burnt", "forest_floor", "gravel_path"]
 ## The digests the Painted stages add (TerraDerive.digests()).
-const PAINTED := ["SHB", "SHS", "SHG", "SHT", "SHD", "RF", "ZN", "ZC", "SKP", "SKN"]
+const PAINTED := ["SHB", "SHS", "SHG", "SHT", "SHD", "RF", "WD", "ZN", "ZC", "SKP", "SKN"]
 const TILE := 64
 
 
 func _corpus() -> TerraCorpus:
 	var c := TerraCorpus.build()
 	c.map_doc.surface_ids = PackedStringArray(SURFACES)
-	c.map_doc.water_dressing = _wet(c.map_doc, 0)
 	return c
-
-
-## A wet dressing with a shore band (bytes 0 and 1 a sample) whose place moves with `shift`.
-func _wet(doc: MapDocument, shift: int) -> PackedByteArray:
-	var w := doc.samples_x()
-	var h := doc.samples_z()
-	var out := PackedByteArray()
-	out.resize(w * h * 4)
-	for b in h:
-		for a in range(w / 3 + shift, w / 3 + shift + 12):
-			var i := (b * w + a) * 4
-			out[i] = (a * 37 + b * 11) % 256
-			out[i + 1] = (a * 5 + b * 53) % 256
-	return out
 
 
 func _painted(c: TerraCorpus) -> RefCounted:
@@ -47,6 +33,7 @@ func _painted(c: TerraCorpus) -> RefCounted:
 func _bridge(n: RefCounted, doc: MapDocument) -> void:
 	doc.heights = n.call("doc_heights")
 	doc.surface_weights = n.call("doc_surfaces", Rect2i())
+	doc.water_dressing = n.call("painted_bytes", "WD", Rect2i())
 
 
 func _fields_bytes(curvature: PackedFloat32Array, steep: PackedFloat32Array) -> PackedByteArray:
@@ -139,7 +126,7 @@ func _cost(results: Array) -> Dictionary:
 	var out := {}
 	for r: Dictionary in results:
 		for s: String in r["work"]:
-			if not s.begins_with("shade") and not s in ["rule_fields", "zone", "skirt"]:
+			if not s.begins_with("shade") and not s in ["rule_fields", "wet", "zone", "skirt"]:
 				continue
 			var acc: Array = out.get(s, [0, 0])
 			out[s] = [acc[0] + int(r["usec"][s]), acc[1] + int(r["work"][s])]
@@ -193,15 +180,68 @@ func test_held_raise_over_a_river() -> void:
 		n.call("append_dabs", stroke, dab)
 		results.append(n.call("derive"))
 	_print_cost("held raise", _cost(results), results.size())
-	# The wet dressing moves too (a landing's shore), through the input alone.
-	c.map_doc.water_dressing = _wet(c.map_doc, 5)
-	n.call("set_wet", c.map_doc.water_dressing)
-	var landed: Dictionary = n.call("derive")
-	var zone_rect: Rect2i = landed["painted"]["ZN"]
-	assert_true(zone_rect.has_area(), "a moved shore changes the zone map")
-	assert_false(Rect2i(landed["painted"]["SHD"]).has_area(), "and not the shade")
+	# The wet dressing follows the raised bank (the wet stage), and the zone map's shore with it.
+	var wet := Rect2i()
+	for r: Dictionary in results:
+		wet = wet.merge(r["painted"]["WD"]) if wet.has_area() else Rect2i(r["painted"]["WD"])
+	assert_true(wet.has_area(), "a raise over the river moves the wet dressing")
 	_check_bytes(n, c.map_doc, "held raise over a river")
 	_check_same(n, c, "held raise over a river")
+
+
+## The ground table's wet rows (ground_rules.json "bed" and "shore"; card
+## terraform-p3-shore-and-rock) on the corpus's river, tributary and pond: the wet stage's bed
+## covers the water past the bed row's floor, its shore band runs along the water on low banks,
+## nothing is wet high above the water or past the water distance's cap, and the wet line is whole
+## under water.
+func test_the_wet_rows_on_the_corpus() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var c := _corpus()
+	var n := _painted(c)
+	n.call("derive_full")
+	var g: Dictionary = n.call("grid")
+	var w: int = g["w"]
+	var h2 := PackedByteArray(n.call("array_bytes", "H2")).to_float32_array()
+	var wl := PackedByteArray(n.call("array_bytes", "WL")).to_float32_array()
+	var dw := PackedByteArray(n.call("array_bytes", "DW")).to_float32_array()
+	var ln := PackedByteArray(n.call("array_bytes", "LN")).to_float32_array()
+	var wd: PackedByteArray = n.call("painted_bytes", "WD", Rect2i())
+	var cols := (w - 1) / 2 + 1
+	var rows := (int(g["h"]) - 1) / 2 + 1
+	assert_eq(wd.size(), cols * rows * 4, "one RGBA8 texel per document sample")
+	# [samples, of them as the row says]
+	var deep := [0, 0]
+	var bank := [0, 0]
+	var high := [0, 0]
+	var far := [0, 0]
+	for b in rows:
+		for a in cols:
+			var o := 2 * b * w + 2 * a
+			var t := (b * cols + a) * 4
+			var depth := wl[o] - h2[o]
+			var rise := h2[o] - ln[o] if ln[o] > -1e8 else 1e3
+			if depth > 0.1:
+				deep[0] += 1
+				deep[1] += int(wd[t] >= 250 and wd[t + 3] == 255)
+			elif depth <= 0.0 and dw[o] <= 0.3 and rise <= 0.2:
+				bank[0] += 1
+				bank[1] += int(wd[t + 1] >= 128)
+			elif depth <= 0.0 and rise >= 0.7:
+				high[0] += 1
+				high[1] += int(wd[t] == 0 and wd[t + 1] == 0)
+			if dw[o] >= 5.99:
+				far[0] += 1
+				far[1] += int(wd.decode_u32(t) == 0)
+	gut.p("wet rows: deep %s, low bank %s, high bank %s, far %s" % [deep, bank, high, far])
+	for check: Array in [[deep, "a bed under water"], [bank, "a shore on low banks"]]:
+		assert_gt(check[0][0], 50, "the corpus has %s" % check[1])
+		assert_eq(check[0][1], check[0][0], "%s, everywhere" % check[1])
+	assert_gt(high[0], 50, "the corpus has banks high above its water")
+	assert_eq(high[1], high[0], "no bed or shore high above the water")
+	assert_gt(far[0], 1000, "the corpus is mostly far from water")
+	assert_eq(far[1], far[0], "nothing wet past the water distance's cap")
 
 
 func test_tile_exports() -> void:

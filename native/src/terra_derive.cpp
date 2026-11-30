@@ -325,7 +325,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 21 digests";
+	return "terra 22 shore";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -361,6 +361,7 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 	for (std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
 		a->assign(n, 0.0f);
 	}
+	LN.assign(n, terra::NO_LEVEL);
 	for (std::vector<uint8_t> *a : { &PM, &FM, &WM }) {
 		a->assign(n, 0);
 	}
@@ -374,12 +375,14 @@ void TerraDerive::setup(int64_t w, int64_t h, const Vector2 &extent) {
 	walls.clear();
 	// The Painted stages wait for a plan on the new grid.
 	pplan = PaintedPlan();
-	wet.clear();
 	for (std::vector<float> *a : { &SHB, &SHS, &SHG, &SHT, &RF, &sk_pos }) {
 		a->clear();
 	}
-	for (std::vector<uint8_t> *a : { &SHD, &ZN, &ZC }) {
+	for (std::vector<uint8_t> *a : { &SHD, &WD, &ZN, &ZC }) {
 		a->clear();
+	}
+	for (Dirty &d : deferred) {
+		d.clear();
 	}
 	sk_nrm.clear();
 	for (Dirty &d : seeds) {
@@ -519,6 +522,9 @@ void TerraDerive::set_rules(const Array &rows) {
 			t.hi = row[2 + 4 * k + 2];
 			t.soft = row[2 + 4 * k + 3];
 			rule.terms.push_back(t);
+		}
+		if (2 + 4 * n < row.size()) {
+			rule.wet = std::clamp(int(row[2 + 4 * n]), 0, int(WET_SHORE));
 		}
 		rules.push_back(rule);
 	}
@@ -885,6 +891,8 @@ uint8_t *TerraDerive::array_data(int a) {
 			return reinterpret_cast<uint8_t *>(H1.data());
 		case A_WL:
 			return reinterpret_cast<uint8_t *>(WL.data());
+		case A_LN:
+			return reinterpret_cast<uint8_t *>(LN.data());
 		case A_HP:
 			return reinterpret_cast<uint8_t *>(Hp.data());
 		case A_PM:
@@ -925,6 +933,8 @@ uint8_t *TerraDerive::array_data(int a) {
 			return SHD.data();
 		case A_RF:
 			return reinterpret_cast<uint8_t *>(RF.data());
+		case A_WD:
+			return WD.data();
 		case A_ZN:
 			return ZN.data();
 		case A_ZC:
@@ -961,7 +971,7 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 			break;
 		}
 		case S_CARVE:
-			carve_rect(water, g, r, H0.data(), H1.data(), WL.data());
+			carve_rect(water, g, r, H0.data(), H1.data(), WL.data(), LN.data());
 			break;
 		case S_PATHS:
 			path_rect(paths, g, r, H1.data(), WL.data(), Hp.data(), PM.data());
@@ -983,12 +993,9 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 		case S_PAINT:
 			paint_rect(ps.paint_p, ps.paint_l, ps.paint_r, g, r, PI.data(), PW.data(), ps.cache);
 			break;
-		case S_RULES: {
-			FieldInputs in{ H2.data(), WL.data(), SL.data(), DW.data(), DP.data(), DF.data(), PW.data(), PM.data(),
-				PI.data(), CV.data() };
-			rules_rect(rules, g, r, in, CT.data());
+		case S_RULES:
+			rules_rect(rules, g, r, field_inputs(), CT.data());
 			break;
-		}
 		default: {
 			// The Painted stages, over the document samples of the derive rect.
 			const Rect d = doc_rect(r).clip(pplan.w, pplan.h);
@@ -1012,6 +1019,9 @@ void TerraDerive::rect_body(int stage, const Rect &r, const Pass &ps) {
 				case S_RULE_FIELDS:
 					rule_fields_block(pplan, pin, d, RF.data());
 					break;
+				case S_WET:
+					wet_rect(pplan, rules, g, field_inputs(), d, WD.data());
+					break;
 				case S_ZONE:
 					if (pplan.zone) {
 						zone_rect(pplan, pin, d, ZN.data(), ZC.data());
@@ -1031,8 +1041,13 @@ PaintedIn TerraDerive::painted_in() const {
 	in.PI = PI.data();
 	in.PW = PW.data();
 	in.pitch = g.w;
-	in.wet = &wet;
+	in.WD = WD.size() == size_t(pplan.w) * pplan.h * 4 && !WD.empty() ? WD.data() : nullptr;
 	return in;
+}
+
+FieldInputs TerraDerive::field_inputs() const {
+	return FieldInputs{ H2.data(), WL.data(), SL.data(), DW.data(), DP.data(), DF.data(), PW.data(), PM.data(),
+		PI.data(), CV.data(), LN.data() };
 }
 
 int TerraDerive::run_rect(const StageDef &s, const Dirty &region, Pass &ps) {
@@ -1236,18 +1251,20 @@ Dictionary TerraDerive::derive_now() {
 			default:
 				break;
 		}
-		if (s.id == S_RULE_FIELDS) {
-			// A held frame defers the rule fields (set_held); the next derive runs what waited too.
-			if (deferred.t.size() != size_t(g.ntiles())) {
-				deferred.init(g);
+		if (s.defer) {
+			// A held frame defers the stage (set_held: the rule fields, the wet dressing); the next derive
+			// runs what waited too.
+			Dirty &waiting = deferred[s.id];
+			if (waiting.t.size() != size_t(g.ntiles())) {
+				waiting.init(g);
 			}
 			Dirty region = ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g);
-			region.merge(deferred, g);
+			region.merge(waiting, g);
 			if (held) {
-				deferred = region;
+				waiting = region;
 				work[s.name] = 0;
 			} else {
-				deferred.clear();
+				waiting.clear();
 				work[s.name] = run_rect(s, region, ps);
 			}
 		} else if (s.shape != SHAPE_GRAPH) {
@@ -1330,7 +1347,7 @@ Dictionary TerraDerive::derive_now() {
 		out["paint_rect"] = pu.empty() ? Rect2i() : Rect2i(pu.x0, pu.y0, pu.x1 - pu.x0, pu.y1 - pu.y0);
 		// The Painted outputs' changed rects, in DOCUMENT samples (what their consumers update).
 		Dictionary painted;
-		for (int a : { int(A_SHD), int(A_RF), int(A_ZN), int(A_ZC), int(A_SK) }) {
+		for (int a : { int(A_SHD), int(A_RF), int(A_WD), int(A_ZN), int(A_ZC), int(A_SK) }) {
 			Rect u;
 			for (const Rect &c : ps.changed[a].t) {
 				u = u.unite(c);
@@ -1653,6 +1670,7 @@ Dictionary TerraDerive::digests() const {
 	add("H0", H0);
 	add("H1", H1);
 	add("WL", WL);
+	add("LN", LN);
 	add("Hp", Hp);
 	add("H2", H2);
 	add("SL", SL);
@@ -1674,6 +1692,7 @@ Dictionary TerraDerive::digests() const {
 	add("SHT", SHT);
 	add("SHD", SHD);
 	add("RF", RF);
+	add("WD", WD);
 	add("ZN", ZN);
 	add("ZC", ZC);
 	add("SKP", sk_pos);
@@ -1706,10 +1725,10 @@ Dictionary TerraDerive::digests() const {
 
 int64_t TerraDerive::memory_bytes() const {
 	int64_t n = 0;
-	for (const std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
+	for (const std::vector<float> *a : { &Hraw, &SW, &H0, &H1, &WL, &LN, &Hp, &H2, &SL, &DW, &DP, &DF, &HB, &CV }) {
 		n += int64_t(a->capacity()) * 4;
 	}
-	for (const std::vector<uint8_t> *a : { &PM, &FM, &WM, &PI, &PW, &CT, &SHD, &ZN, &ZC, &wet }) {
+	for (const std::vector<uint8_t> *a : { &PM, &FM, &WM, &PI, &PW, &CT, &SHD, &WD, &ZN, &ZC }) {
 		n += int64_t(a->capacity());
 	}
 	for (const std::vector<float> *a : { &SHB, &SHS, &SHG, &SHT, &RF, &sk_pos }) {
@@ -1813,7 +1832,6 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
-	ClassDB::bind_method(D_METHOD("set_wet", "bytes"), &TerraDerive::set_wet);
 	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);
 	ClassDB::bind_method(D_METHOD("painted_fields", "rect"), &TerraDerive::painted_fields);
 	ClassDB::bind_method(D_METHOD("painted_skirt"), &TerraDerive::painted_skirt);

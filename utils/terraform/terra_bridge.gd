@@ -71,10 +71,18 @@ extends RefCounted
 ## from before the bed: land_external's `prior`; the derive's WL and the bodies' levels differ a
 ## little along banks and at the ends). The painted water follows the landing only then (so no new
 ## water draws over ground without its bed), and the stroke's preview waits for it
-## (water_waiting).
+## (water_waiting). On a session that runs the Painted stages (wet_derived(); card
+## terraform-p3-shore-and-rock) the derive's wet stage is the dressing's one writer instead: the
+## conversion skips the GDScript bed, the landing copies the derive's (land_wet, which marks the bed
+## frame the same way) and the water editor's jobs leave the dressing alone.
 
 ## ScatterHide, by path: AuthoredScatter is on the start-up graph and holds it untyped.
 const SCATTER_HIDE := "res://utils/scatter_hide.gd"
+
+## The wet dressing from the derive's wet stage on a session that runs the Painted stages (land_wet;
+## card terraform-p3-shore-and-rock). False is the GDScript WaterDressing as before (an A/B switch
+## for looks and benches).
+static var derive_wet := true
 
 ## Microseconds and samples of the last land(), by part (the held-stroke budget's timers): the
 ## native diff, the row writes, the queue, and the samples written.
@@ -113,6 +121,8 @@ var last_hide_usec := 0
 var hiding := false
 ## Microseconds the last landing's bed took on the conversion's worker (WaterDressing.block).
 var last_bed_usec := 0
+## Microseconds of the last land_wet() that moved the dressing (the derive's WD copied, uploaded).
+var last_wet_usec := 0
 ## Engine.get_process_frames() of the last settled land() (a released stroke's derive has landed
 ## once this reaches the release's frame; TerraEditor.water_waiting).
 var settled_frame := -1
@@ -137,8 +147,6 @@ var _held_terrain: WeakRef = null
 ## The painted water drawn from this session's derive (PainterWaterField.follow; card
 ## terraform-p3-water), held weakly, or null.
 var _water_view: WeakRef = null
-## True from a water landing until its wet dressing is told to the derive (_tell_wet).
-var _wet_pending := false
 ## True when a settled landing's painted water waits for its bed (_land_job follows it).
 var _follow_due := false
 
@@ -156,6 +164,7 @@ func attach(p_session: TerraSession, editor: Object = null) -> void:
 ## The authoring editor the written rects go to (an AuthoringEditor), or null for the terrain.
 func set_editor(editor: Object) -> void:
 	_editor = weakref(editor) if editor != null else null
+	_tell_water_editor()
 
 
 ## Replaces the whole document height array with the settled derive's (TerraDerive.doc_heights)
@@ -218,14 +227,16 @@ func held(edit: Dictionary, lag := false) -> int:
 
 
 ## Lands a pipelined held frame still in flight at once (waiting for its derive) and derives what
-## queued behind it, so the session is ready on return (a stroke's end or cancel; held()).
+## queued behind it, so the session is ready on return (a stroke's end or cancel; held()). The
+## stroke's wet dressing lands then too (land_wet: held frames leave it), so the plants its release
+## regrows read the shore its ground has, whether its settled derive has landed yet or not.
 func finish_held() -> void:
 	var started := Time.get_ticks_usec()
-	if session == null or not session.take_held(true):
-		return
-	last_take_usec = Time.get_ticks_usec() - started
-	session.derive_told()
-	land(true)
+	if session != null and session.take_held(true):
+		last_take_usec = Time.get_ticks_usec() - started
+		session.derive_told()
+		land(true)
+	land_wet()
 
 
 ## Writes what the landed derives changed into the document: the heights (heights_only) and,
@@ -245,6 +256,8 @@ func land(is_held: bool) -> Rect2i:
 	var wet := Rect2i()
 	if not is_held:
 		wet = _follow_bodies()
+		# The derive's own dressing, before the water lands (so its bed draws from this frame).
+		_derive_dressing()
 	if not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
@@ -279,7 +292,6 @@ func water_pending() -> bool:
 ## One frame (TerraEditor.step): lands the water conversion once its worker has finished and the
 ## water editor's own worker has too (_water_computing). Never waits.
 func step() -> void:
-	_tell_wet()
 	_show_hidden()
 	if _water_job.is_empty() or not WorkerThreadPool.is_task_completed(int(_water_job.task)):
 		return
@@ -392,7 +404,48 @@ func land_held(rect: Rect2i) -> bool:
 		var terrain := _terrain()
 		if terrain != null and terrain.ground_grid != null:
 			terrain.ground_grid.upload(Rect2i(), session.take_fields_changed(), derive)
+	# The stroke's dressing (the wet stage runs on held frames too), before its plants regrow.
+	land_wet()
 	return true
+
+
+## Copies the derive's wet dressing (WD, its wet stage; card terraform-p3-shore-and-rock) into
+## MapDocument.water_dressing and the ground's texture (AuthoredTerrain.refresh_water_dressing)
+## where it moved since the last call. While wet_derived() the derive is the dressing's one writer:
+## WaterDressing.refresh is not run on such a map (the water editor's jobs keep the document's,
+## WaterEditor.derived_dressing), so the shore is the ground table's rows wherever the water came
+## from. The document's field stays empty while nothing is wet or near water, as WaterDressing's.
+## A settled landing and a stroke's end (finish_held, land_held) call it, not held frames (the
+## GDScript dressing waited for the release too), and the load once the Painted stages are on.
+## Returns the document rect that moved (last_wet_usec times it).
+func land_wet() -> Rect2i:
+	var rect := session.take_wet_changed() if session != null else Rect2i()
+	var derive := session.settled_derive() if session != null else null
+	if not wet_derived():
+		return Rect2i()
+	_tell_water_editor()
+	if not rect.has_area() or derive == null:
+		return Rect2i()
+	var started := Time.get_ticks_usec()
+	var doc := session.doc
+	var size := doc.samples_x() * doc.samples_z() * WaterDressing.CHANNELS
+	var block: PackedByteArray = derive.call("painted_bytes", "WD", rect)
+	var dry := block.count(0) == block.size()
+	if doc.water_dressing.size() != size and dry:
+		return Rect2i()
+	var whole: PackedByteArray = derive.call("painted_bytes", "WD", Rect2i())
+	if dry and whole.count(0) == whole.size():
+		whole = PackedByteArray()
+	doc.water_dressing = whole
+	var terrain := _terrain()
+	if terrain != null:
+		terrain.refresh_water_dressing()
+	if not dry:
+		# The bed under new water draws from this frame (a released stroke's preview gives way).
+		bed_frame = Engine.get_process_frames()
+		bed_msec = Time.get_ticks_msec()
+	last_wet_usec = Time.get_ticks_usec() - started
+	return rect
 
 
 ## The authoring editor's HeightEditor when a held frame is fed from the derive: an external
@@ -615,16 +668,27 @@ func _scatter() -> AuthoredScatter:
 	return scatter as AuthoredScatter if is_instance_valid(scatter) else null
 
 
-## The derive's zone stage reads the wet dressing (TerraDerive.set_wet), which only a water landing
-## moves: once the landing has written it (land_external's record "landed", or at once without an
-## editor) the session is told (TerraSession.set_wet; a busy session is tried again next step()).
-func _tell_wet() -> void:
-	if not _wet_pending or session == null or not is_instance_valid(session):
-		return
-	if _editor_now() != null and not bool(last_water_record.get("landed", false)):
-		return
-	if session.set_wet():
-		_wet_pending = false
+## True when this session's derive writes the wet dressing (land_wet): its Painted stages run and
+## derive_wet is on.
+func wet_derived() -> bool:
+	return derive_wet and session != null and is_instance_valid(session) and session.painted_on()
+
+
+## A settled landing's wet dressing: the derive's (land_wet) while wet_derived().
+func _derive_dressing() -> void:
+	_tell_water_editor()
+	if wet_derived():
+		land_wet()
+
+
+## Tells the authoring editor's water editor whether its jobs leave the document's dressing to the
+## derive (WaterEditor.derived_dressing = wet_derived()): on the editor's attach, every settled
+## landing and every land_wet.
+func _tell_water_editor() -> void:
+	var editor := _editor_now()
+	var water: Variant = editor.get("water") if editor != null else null
+	if water is WaterEditor:
+		(water as WaterEditor).derived_dressing = wet_derived()
 
 
 func _on_settled() -> void:
@@ -687,7 +751,8 @@ func _start_water(wet := Rect2i()) -> void:
 	var result := {}
 	var bed := {}
 	var root := session.get_parent() as Node3D
-	if wet.has_area() and root != null:
+	# With the Painted stages the derive's dressing drew the bed already (land_wet).
+	if wet.has_area() and root != null and not wet_derived():
 		var levels := TerraWaterBodies.of(root).levels()
 		var inner := wet.grow(WaterDressing._pad(doc.sample_step()))
 		# The dressing's noise reads the seed, which the snapshot does not copy.
@@ -778,7 +843,6 @@ func _apply_water(result: Dictionary, usec: int) -> Dictionary:
 func _land_water(water: Dictionary) -> void:
 	var editor: Object = _editor.get_ref() if _editor != null else null
 	var region: Rect2i = water["region"]
-	_wet_pending = true
 	if editor != null:
 		var water_editor: WaterEditor = editor.get("water")
 		# An earlier landing's dressing lands first (as land_external would), so it does not write
@@ -792,11 +856,11 @@ func _land_water(water: Dictionary) -> void:
 	if session == null or not is_instance_valid(session) or session.get_parent() == null:
 		return
 	var doc := session.doc
-	doc.water_dressing = WaterDressing.refresh(doc)
-	_tell_wet()
-	var terrain := _terrain()
-	if terrain != null:
-		terrain.refresh_water_dressing()
+	if not wet_derived():
+		doc.water_dressing = WaterDressing.refresh(doc)
+		var terrain := _terrain()
+		if terrain != null:
+			terrain.refresh_water_dressing()
 	var root := session.get_parent() as Node3D
 	if root != null and (not doc.water_bodies.is_empty() or root.has_node(AuthoredWater.NODE_NAME)):
 		AuthoredWater.refresh_map(root, doc)
