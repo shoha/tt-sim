@@ -8634,3 +8634,35 @@ Raise; the held Smooth is still about 6 ms over off: the snap (about 3.3 ms, bud
 samples, most of it moved by under 0.1 mm), the smooth stage (1.5 ms, each of 25 tiles recomputing the four
 passes over its own grown rect), the downstream stages over that wide rect (about 1 ms) and the rest of the
 frame (about 4.3 ms on against off's whole 5.6).
+
+Round 2 (terra 20 held snap, same map and strokes plus a held Paint and a river, arms off 1, sync 1, pipe 1,
+pipe 2, sync 2, off 2 in one process; job `tools/render_jobs/local/terraform-p3-held-path/bench.json`, kept
+beside the round 1 job). Both on arms have the snap filter (`HeightEditor.snap_eps_m` 1 mm, the release
+queueing every sample whose bits still differ) and the smooth stage's one set of passes over the region's
+bounding rect; "sync" derives each held frame on the main thread (`TerraSession.pipeline_held` false), "pipe"
+starts it on the derive's thread and lands it on the next frame (one frame of latency).
+
+| Row (medians) | Off | On, sync | On, pipe |
+|---|---|---|---|
+| Held Smooth frame | 5.35, 5.32 | 7.38, 7.59 | 5.75, 5.71 |
+| Held Smooth core / derive / smooth stage | | 2.73-2.78 / 2.26-2.32 / 0.84-0.87 | 0.54-0.56 / 2.43-2.47 (its thread) / 0.99-1.01 |
+| Held Smooth snap / sculpt | 1.67 / | 1.33 / 4.89-5.02 | 1.39-1.40 / 0.56-0.58 |
+| Held Raise frame | 6.53, 6.46 | 7.27, 7.16 | 6.62, 6.60 |
+| Held Paint frame | 4.18, 3.74 | 4.98, 4.71 | 5.15, 4.75 |
+| River held / release frame | 2.05, 1.96 / 10.42, 10.58 | 2.06, 1.96 / 17.01, 15.74 | 2.13, 2.03 / 17.26, 16.45 |
+| Smooth / Raise release frame | 11.0, 6.86 / 14.08, 11.69 | 13.75, 14.35 / 14.73, 16.98 | 20.47, 21.69 / 28.89, 23.53 |
+
+No held frame over 33 ms. A held Smooth on is 0.4 ms over off (was about 6.5), a held Raise 0.1. The pipe
+arm's release frames are the cost.
+
+Re-bench after one landing took both at the release (`TerraBridge.held` without `lag`) and main's
+terraform-p3-arrival merge (arms sync 1, pipe 1, off 1, pipe 2, sync 2): held Smooth off 5.89, sync 7.61 /
+7.41, pipe 5.42 / 5.69; held Raise off 7.21, sync 7.14 / 7.27, pipe 6.06 / 6.34; held Paint off 4.51, sync
+5.08 / 4.75, pipe 4.67 / 4.60. Release frames: Smooth sync 13.9 / 17.2, pipe 20.0 / 22.6; Raise sync 16.7 /
+15.3, pipe 21.6 / 23.4 (round 1, on: 12.2-13.8); river sync 15.8 / 16.9, pipe 16.6 / 16.8 (worst after 16.6-18.9
+both); the stone wall across the river's worst frame 49-50 ms in every warm arm, off 47. The single landing
+did not move the pipe arm's release. Attribution (a second run with the release frame's parts): the residual
+snap drain is 4.8-6.3 ms of the release frame in both arms (`last_release_queued` about 60 x 62 samples),
+which is what holds the sync arm over round 1; the pipe arm's release frame spends less in `_process`
+(TIME_PROCESS 9.7-11.4 against sync 11.5-13.5) but 9.5-12.3 ms outside it (sync 2.1-6.2), not yet pinned.
+
