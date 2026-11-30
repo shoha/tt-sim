@@ -47,6 +47,7 @@ const QUALITY_ROW := "res://scenes/ui/settings_quality.gd"
 const LAYOUT_SCRIPT := "res://scenes/ui/settings_layout.gd"
 const SESSION_SCRIPT := "res://scenes/ui/settings_session.gd"
 const APPLY_SCRIPT := "res://scenes/ui/settings_apply.gd"
+const VALUES_SCRIPT := "res://scenes/ui/settings_values.gd"
 const PAGES_SCRIPT := "res://scenes/ui/settings_pages.gd"
 
 ## The Shadow quality for a player with no saved choice; project.godot's
@@ -544,50 +545,11 @@ func _decorate_tabs() -> void:
 			ScrollBarFade.attach(tab)
 
 
+## Shows the values saved at `path` on the controls; a missing file shows the defaults. The value
+## tables (this, _show_saved_values, _save_settings, _write_values, _show_defaults) are
+## SettingsValues, loaded by path.
 func _load_settings(path: String = Paths.SETTINGS_PATH) -> void:
-	var config = ConfigFile.new()
-	config.load(path)
-	# A missing file shows the defaults (every value is read with its default), so a menu that
-	# reloads after a discard lands on them too.
-	_show_saved_values(config)
-
-	# Antialiasing selection must be set unconditionally (not just when a config
-	# file exists) so a fresh install without user://settings.cfg still lands on
-	# a valid item instead of leaving the OptionButton at selected == -1. Index
-	# and item id are not guaranteed to match, so resolve via id lookup.
-	var antialiasing_value: int = config.get_value(
-		"graphics", "antialiasing", Viewport.MSAA_DISABLED
-	)
-	antialiasing_option.select(antialiasing_option.get_item_index(antialiasing_value))
-
-	# Same unconditional-select reasoning as antialiasing above. Defaults to
-	# DEFAULT_SHADOW_QUALITY -- project.godot's own configured value -- so a fresh install
-	# shows the tier the engine booted with.
-	shadow_quality_option.select(shadow_quality_option.get_item_index(saved_shadow_quality(config)))
-	SettingsRenderScale.show_saved(self, config)
-	SettingsGpuOptions.show_saved(self, config)
-
-	var water_quality_value: int = config.get_value(
-		"graphics", "water_quality", WaterQuality.MEDIUM
-	)
-	water_quality_option.select(water_quality_option.get_item_index(water_quality_value))
-
-	# Renderer selection must also be set unconditionally (see the comment
-	# above) -- ids here are arbitrary strings, not a coincidentally-matching
-	# int enum, so lookup is always via the explicit _RENDERING_METHOD_VALUES
-	# table. Clamp to index 0 ("Default") if the saved value is ever not one
-	# of the four known strings (e.g. a hand-edited config), rather than
-	# leaving the OptionButton deselected.
-	var renderer_method_value: String = config.get_value("graphics", "rendering_method", "")
-	var renderer_method_idx := _RENDERING_METHOD_VALUES.find(renderer_method_value)
-	renderer_method_option.select(renderer_method_idx if renderer_method_idx >= 0 else 0)
-	if _quality:
-		_quality.call("show_saved", config)
-
-	# Input device profile (reads from InputProfile autoload, not config)
-	input_device_option.selected = InputProfile.get_selected_profile() as int
-
-	_update_value_labels()
+	_values().call("load_saved", self, path)
 
 
 ## The text beside every slider (volumes, wind, grid) follows the sliders' values.
@@ -606,99 +568,27 @@ func _refresh_quality() -> void:
 		_quality.call("refresh")
 
 
-## Puts the saved slider and toggle values in `config` on the controls. Showing a saved
-## value changes nothing, so it sets them without signals: no slider or toggle ticks and
-## no handler runs. The caller refreshes the labels, and AudioManager applied the bus
-## volumes at startup from the same file.
+## Puts the saved slider and toggle values in `config` on the controls, without signals
+## (SettingsValues.show_saved).
 func _show_saved_values(config: ConfigFile) -> void:
-	master_slider.set_value_no_signal(config.get_value("audio", "master", 100.0))
-	music_slider.set_value_no_signal(config.get_value("audio", "music", 100.0))
-	sfx_slider.set_value_no_signal(config.get_value("audio", "sfx", 100.0))
-	ui_slider.set_value_no_signal(config.get_value("audio", "ui", 100.0))
-	fullscreen_check.set_pressed_no_signal(config.get_value("graphics", "fullscreen", false))
-	vsync_check.set_pressed_no_signal(config.get_value("graphics", "vsync", true))
-	lofi_check.set_pressed_no_signal(config.get_value("graphics", "lofi_enabled", true))
-	SettingsTokenShading.show_saved(self, config)
-	SettingsTokenPins.show_saved(self, config)
-	SettingsSeeThrough.show_saved(self, config)
-	SettingsWindMotion.show_saved(self, config)
-	ssao_check.set_pressed_no_signal(
-		config.get_value(
-			"graphics", "ssao_enabled", Constants.RENDERING_TOGGLES_DEFAULTS["ssao_enabled"]
-		)
-	)
-	ssr_check.set_pressed_no_signal(
-		config.get_value(
-			"graphics", "ssr_enabled", Constants.RENDERING_TOGGLES_DEFAULTS["ssr_enabled"]
-		)
-	)
-	sdfgi_check.set_pressed_no_signal(
-		config.get_value(
-			"graphics", "sdfgi_enabled", Constants.RENDERING_TOGGLES_DEFAULTS["sdfgi_enabled"]
-		)
-	)
-	p2p_enabled_check.set_pressed_no_signal(config.get_value("network", "p2p_enabled", true))
-	prereleases_check.set_pressed_no_signal(config.get_value("updates", "check_prereleases", false))
-	cell_tint_opacity_slider.set_value_no_signal(
-		config.get_value("grid_visuals", "cell_tint_opacity", 0.65) * 100.0
-	)
-	line_thickness_slider.set_value_no_signal(
-		config.get_value("grid_visuals", "line_thickness", 2.0)
-	)
-	fade_distance_slider.set_value_no_signal(config.get_value("grid_visuals", "fade_radius", 30.0))
+	_values().call("show_saved", self, config)
 
 
 ## Writes every control's value to the settings file at `path` (tests pass their own),
-## keeping the sections other code saves there. The volumes go with the taper marker, so a
-## fresh install's first save is never mistaken for a linear-taper file and converted.
+## keeping the sections other code saves there (SettingsValues.save).
 func _save_settings(path: String = Paths.SETTINGS_PATH) -> void:
-	var config = ConfigFile.new()
-	var err = config.load(path)
-	if err != OK and err != ERR_FILE_NOT_FOUND:
-		push_warning("SettingsMenu: failed to load settings for save: %d" % err)
-	_write_values(config)
-	config.save(path)
+	_values().call("save", self, path)
 
 
 ## Puts every control's value in `config` (the file's own sections and keys). SettingsSession
 ## compares two of these to tell whether anything is unsaved, so it never touches the disk.
 func _write_values(config: ConfigFile) -> void:
-	config.set_value("audio", "master", master_slider.value)
-	config.set_value("audio", "music", music_slider.value)
-	config.set_value("audio", "sfx", sfx_slider.value)
-	config.set_value("audio", "ui", ui_slider.value)
-	config.set_value("audio", AudioManager.VOLUME_TAPER_KEY, AudioManager.VOLUME_TAPER)
-	config.set_value("graphics", "fullscreen", fullscreen_check.button_pressed)
-	config.set_value("graphics", "vsync", vsync_check.button_pressed)
-	config.set_value("graphics", "lofi_enabled", lofi_check.button_pressed)
-	SettingsTokenShading.save(self, config)
-	SettingsTokenPins.save(self, config)
-	SettingsSeeThrough.save(self, config)
-	SettingsWindMotion.save(self, config)
-	config.set_value("graphics", "ssao_enabled", ssao_check.button_pressed)
-	config.set_value("graphics", "ssr_enabled", ssr_check.button_pressed)
-	config.set_value("graphics", "sdfgi_enabled", sdfgi_check.button_pressed)
-	config.set_value("graphics", "antialiasing", antialiasing_option.get_selected_id())
-	config.set_value("graphics", "shadow_quality", shadow_quality_option.get_selected_id())
-	SettingsRenderScale.save(self, config)
-	SettingsGpuOptions.save(self, config)
-	config.set_value("graphics", "water_quality", water_quality_option.get_selected_id())
-	(
-		config
-		. set_value(
-			"graphics",
-			"rendering_method",
-			_RENDERING_METHOD_VALUES[renderer_method_option.get_selected_id()],
-		)
-	)
-	# The foliage triangle budget was retired; a file written by an older build still holds its key.
-	if config.has_section_key("graphics", "foliage_budget"):
-		config.erase_section_key("graphics", "foliage_budget")
-	config.set_value("network", "p2p_enabled", p2p_enabled_check.button_pressed)
-	config.set_value("updates", "check_prereleases", prereleases_check.button_pressed)
-	config.set_value("grid_visuals", "cell_tint_opacity", cell_tint_opacity_slider.value / 100.0)
-	config.set_value("grid_visuals", "line_thickness", line_thickness_slider.value)
-	config.set_value("grid_visuals", "fade_radius", fade_distance_slider.value)
+	_values().call("write", self, config)
+
+
+## The value tables (SettingsValues), loaded on first use.
+func _values() -> GDScript:
+	return load(VALUES_SCRIPT) as GDScript
 
 
 ## Everything Apply applies, and the preview a moved row gets before it (SettingsApply).
@@ -837,54 +727,10 @@ func _refill_window_labels() -> void:
 
 ## Puts every Settings control except those three on its default without a sound: the
 ## sliders tween home and hold their ticks (_slider_tick) until they land, and the
-## toggles and options snap without signals (Apply applies them).
+## toggles and options snap without signals (Apply applies them). `instant`: silently, for
+## SettingsSession reading the defaults (SettingsValues.show_defaults).
 func _show_defaults(instant: bool = false) -> void:
-	if _reset_tween and _reset_tween.is_valid():
-		_reset_tween.kill()
-	var sliders := [
-		[master_slider, 100.0],
-		[music_slider, 100.0],
-		[sfx_slider, 100.0],
-		[ui_slider, 100.0],
-		[cell_tint_opacity_slider, 65.0],
-		[line_thickness_slider, 2.0],
-		[fade_distance_slider, 30.0],
-		[wind_motion_slider, 100.0],
-	]
-	if instant:
-		# Silently, for SettingsSession reading the defaults: no tween, no handler, no sound.
-		for pair in sliders:
-			pair[0].set_value_no_signal(pair[1])
-	else:
-		_resetting = true
-		var tw := create_tween()
-		_reset_tween = tw
-		tw.finished.connect(_on_reset_tween_finished.bind(tw))
-		tw.set_parallel(true)
-		tw.set_ease(Tween.EASE_OUT)
-		tw.set_trans(UiMotion.ARRIVE_TRANS)
-		for pair in sliders:
-			tw.tween_property(pair[0], "value", pair[1], 0.0 if UiMotion.reduced() else UiMotion.STATE_S)
-
-	# Snap toggles immediately (no meaningful tween for booleans)
-	fullscreen_check.set_pressed_no_signal(false)
-	vsync_check.set_pressed_no_signal(true)
-	lofi_check.set_pressed_no_signal(true)
-	SettingsTokenShading.show_defaults(self)
-	SettingsTokenPins.show_defaults(self)
-	SettingsSeeThrough.show_defaults(self)
-	antialiasing_option.select(antialiasing_option.get_item_index(Viewport.MSAA_DISABLED))
-	shadow_quality_option.select(shadow_quality_option.get_item_index(DEFAULT_SHADOW_QUALITY))
-	SettingsRenderScale.show_defaults(self)
-	SettingsGpuOptions.show_defaults(self)
-	water_quality_option.select(water_quality_option.get_item_index(WaterQuality.MEDIUM))
-	ssao_check.set_pressed_no_signal(Constants.RENDERING_TOGGLES_DEFAULTS["ssao_enabled"])
-	ssr_check.set_pressed_no_signal(Constants.RENDERING_TOGGLES_DEFAULTS["ssr_enabled"])
-	sdfgi_check.set_pressed_no_signal(Constants.RENDERING_TOGGLES_DEFAULTS["sdfgi_enabled"])
-	renderer_method_option.select(0)
-	p2p_enabled_check.set_pressed_no_signal(true)
-	if _quality:
-		_quality.call("refresh")
+	_values().call("show_defaults", self, instant)
 
 
 ## Lets the sliders tick again once the live Reset tween lands; a killed one's end is ignored.
@@ -918,55 +764,10 @@ func _update_cache_info() -> void:
 	cache_info_label.text = SettingsCacheInfo.caption()
 
 
+## Apply: applies and saves every row, and offers a restart when the renderer changed
+## (SettingsApply.pressed).
 func _on_apply_pressed() -> void:
-	var previous_rendering_method := _get_saved_rendering_method()
-	var new_rendering_method: String = _RENDERING_METHOD_VALUES[
-		renderer_method_option.get_selected_id()
-	]
-
-	_apply_settings()
-	_save_settings()
-	session.mark_clean()
-
-	UIManager.show_toast("Settings saved", 0)  # INFO type
-
-	if new_rendering_method != previous_rendering_method:
-		_offer_rendering_method_restart(new_rendering_method)
-
-
-## Read the currently-saved rendering_method value directly from disk (not
-## from the OptionButton, which may already reflect the player's new,
-## not-yet-saved choice) -- used by _on_apply_pressed() to detect whether this
-## Apply actually changed it, before _save_settings() overwrites it.
-func _get_saved_rendering_method() -> String:
-	var config = ConfigFile.new()
-	config.load(Paths.SETTINGS_PATH)
-	return config.get_value("graphics", "rendering_method", "")
-
-
-## Offer an immediate relaunch when the renderer choice changed. Declining
-## does not lose the choice -- SettingsMenu.apply_startup_rendering_method()
-## applies it automatically the next time the app starts normally.
-func _offer_rendering_method_restart(new_value: String) -> void:
-	UIManager.show_confirmation(
-		"Restart Required",
-		"The renderer change will take effect the next time you restart the app. Restart now?",
-		"Restart Now",
-		"Later",
-		func(): _relaunch_with_rendering_method(new_value),
-		Callable(),
-	)
-
-
-func _relaunch_with_rendering_method(value: String) -> void:
-	var args := _build_relaunch_args(OS.get_cmdline_args(), value)
-	var pid := OS.create_process(OS.get_executable_path(), args)
-	if pid <= 0:
-		push_warning(
-			"SettingsMenu: failed to relaunch with --rendering-method %s (pid %d)" % [value, pid]
-		)
-		return
-	get_tree().quit()
+	(load(APPLY_SCRIPT) as GDScript).call("pressed", self)
 
 
 func _update_version_info() -> void:

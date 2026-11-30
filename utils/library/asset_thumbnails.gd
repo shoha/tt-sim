@@ -1,8 +1,9 @@
 class_name AssetThumbnails
 extends RefCounted
 
-## The pictures of catalog assets (the catalog's `thumb`, a 256 px PNG beside the library) as
-## textures for the designer's asset picker. Each file is decoded from its bytes through
+## The pictures of catalog assets (the catalog's `thumb`, a 256 px PNG beside the library, or the
+## 160 px WebP a host-sent library carries, LibraryPartialThumbs) as textures for the designer's
+## asset picker. Each file is decoded from its bytes through
 ## SurfaceStore.thumbnail_image (size-capped, never loaded as a resource), kept in a texture cache
 ## that holds at most CACHE_CAP pictures (least recently used leaves first), and a missing,
 ## oversized or undecodable file gives null so the caller falls back to its category icon. A

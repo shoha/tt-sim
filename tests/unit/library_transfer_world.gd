@@ -62,7 +62,33 @@ static func build(root: String) -> Dictionary:
 	World.write_json(alien.path_join("biomes/ice_flats.json"), ice)
 	write_surface(alien, "crystal_dust")
 	write_surface(alien, "night_rock")
+	write_thumbs(alien, {"Crystal_Spire_v0": Color(0.3, 0.6, 0.9), "Crystal_Shard_v0": Color.ORANGE})
 	return paths
+
+
+## The 256 px PNG pictures of the catalog assets named in `colours` ({id: colour}), written as
+## `assets/thumbs/<id>.png` and named by their catalog entries' `thumb`: a coloured disc on a wide
+## transparent border, the shape of plantgen's renders. Assets not named keep no picture.
+static func write_thumbs(library_folder: String, colours: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(library_folder.path_join("assets/thumbs"))
+	for id: String in colours:
+		var colour: Color = colours[id]
+		var image := Image.create(256, 256, false, Image.FORMAT_RGBA8)
+		for y in range(64, 224):
+			for x in range(80, 176):
+				if Vector2(x - 128, (y - 144) * 0.6).length() < 48.0:
+					var shade := 0.7 + 0.3 * float(x - 80) / 96.0
+					image.set_pixel(
+						x, y, Color(colour.r * shade, colour.g * shade, colour.b * shade, 1.0)
+					)
+		image.save_png(library_folder.path_join("assets/thumbs/%s.png" % id))
+	World.edit_json(
+		library_folder.path_join("assets/catalog.json"),
+		func(catalog: Dictionary) -> void:
+			for entry: Dictionary in catalog["assets"]:
+				if colours.has(entry["id"]):
+					entry["thumb"] = "assets/thumbs/%s.png" % entry["id"]
+	)
 
 
 ## surfaces/<name>/ with four 8 by 8 PNGs and a surface.json.

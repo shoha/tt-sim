@@ -744,7 +744,9 @@ map of the same host that needs more of it asks for the missing items only.
 
 Messages, on `AssetManager.library_transfer` (`LibraryTransferChannel`,
 `autoloads/library_transfer_channel.gd`, RPCs at `/root/AssetManager/LibraryTransfer` on every
-peer), protocol `LibraryPartial.PROTOCOL` = 1:
+peer), protocol `LibraryPartial.PROTOCOL` = 2 (2 since 2026-11-30: a partial carries each kept
+asset's picture as `assets/thumbs/<id>.webp`, which a protocol 1 client would refuse as an extra
+file; `docs/systems/library.md` "Multiplayer"):
 
 | Message | Direction | Payload |
 |---------|-----------|---------|

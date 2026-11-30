@@ -39,6 +39,7 @@
 		"res://tests/unit/test_steam_launch_detection.gd",
 		"res://tests/unit/test_table_mover.gd",
 		"res://tests/unit/test_terrain_event.gd",
+		"res://tests/unit/test_library_partial_thumbs.gd",
 		"res://tests/unit/test_library_transfer.gd",
 		"res://tests/unit/test_library_transfer_consent.gd",
 		"res://tests/unit/test_library_transfer_flow.gd",
