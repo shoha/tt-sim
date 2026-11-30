@@ -126,6 +126,7 @@ var _village: RefCounted = null
 ## The meadow grass drawn as painted marks (PainterGrassMarks).
 var _marks := PainterGrassMarks.new()
 var _field := PainterGroundField.new()  ## The ground's shading field and back-face caster.
+var _banks := PainterBankMap.new()  ## Where a graded path moved the ground (the earth banks).
 ## The map's path surfaces by slot and its cliff surface (PainterGroundPaths), from the last zone
 ## rebuild.
 var _path_ids := PackedStringArray()
@@ -670,6 +671,7 @@ func _rebuild_zone() -> void:
 	# One field for the map and the skirt (the texture object is shared, as the zone map's): past
 	# the border the skirt's reads clamp to the border's texel (painter_ground.gdshader).
 	_field.sync(_terrain, siblings())
+	_banks.sync(doc, siblings())
 	var doc_key := [doc.get_instance_id(), doc.samples_x(), doc.samples_z()]
 	var fresh := _zone_whole or _zones.zone == null or (_zone_skirt and doc_key != _zone_doc)
 	if fresh:
@@ -1000,6 +1002,7 @@ func _tone_ground(sheet: Dictionary, mood: String, elevation: float) -> void:
 		)
 		material.set_shader_parameter(&"cut_amp", num.call("cut"))
 		material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
+		material.set_shader_parameter(&"bank_warm", PainterBankMap.warmth(elevation))
 		material.set_shader_parameter(&"stroke_dir", _stroke_dir())
 		material.set_shader_parameter(
 			&"foot_col", PainterTones.linear(PainterScene.foot_color(sheet, mood, elevation))

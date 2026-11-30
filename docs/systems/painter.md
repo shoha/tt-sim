@@ -3848,6 +3848,34 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   crest should not shade its own back), which one shadow pass does not give. Until then the painted
   look keeps blur 1.0 and its hatch.
 
+## Earth banks (card look-banks, 2026-11-30; look-pending)
+
+The cut and the fill a graded path makes paint as warm earth, not as the rock role's slab: a path
+cut steep enough to be rock (the role's slope past 0.3) takes the earth role (7) and its own colour
+after the rock block (`painter_ground_body.gdshaderinc`, the `bank_on` test and the block after the
+planes).
+
+- Where: data, not inference. `PainterBankMap` (painter/painter_bank_map.gd) stamps an R8 mask on
+  the zone map's grid from the terrain document's unmuted path primitives (half width plus the
+  derive's PATH_SHOULDER 1.2 m plus 0.4 m for the shading field's blur), rebuilt only when the paths
+  or the grid change, and binds it as `bank_map` beside the shading field (PainterSurfaces' zone
+  rebuild). Ground that would be rock, with a raw steep share under 0.65, is a bank where the mask
+  reads past a half (wobbled by the brush). One texture read, by would-be-rock pixels only. Round 2
+  inferred banks from the steepness and a path share 1.4 m up or down the fall line; a dirt road
+  painted along a tier's foot (`_look-banks_a`, a_z9_crossing) turned the riser's rims to earth
+  (11 196 px), and no steepness threshold kept both the riser rock and the hairpin's cut earth.
+- With the terrain core off a drawn path is a Paint stroke and grades nothing (PathBrush), so such a
+  map has no banks. The exact cut (the derive's Hp - H1) is not on the doc grid; a native Painted
+  stage could serve it if the line's reach ever proves too coarse.
+- Look: one plane (lit by a fixed tilt down its fall line, so the face takes one value and does not
+  read as a rounded log), the earth's lit a little quieter, its shade the lit hue at the shade's
+  value by day and the mood's own shade a step toward grey at dusk (`bank_warm`,
+  `PainterBankMap.warmth()`: 0 under 2 degrees of sun, 1 from 14), a dark band 0.3 m under the
+  grass lip, a cooler foot, and grass tongues that hang from the lip (a pixel is grass when its fall
+  line meets the grass within the tongue's length uphill, the length from a noise read along the
+  fall line), so a tongue is never an island on the face. No rock lip or foot on a bank.
+- Notes and captures: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_banks/`.
+
 ## Verification
 
 - Unit: `test_painter_sheet.gd` (lint, resolver, continuity), `test_render_style.gd` (table,

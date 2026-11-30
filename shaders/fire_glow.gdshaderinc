@@ -41,6 +41,10 @@
 
 #include "res://shaders/fire_glow_noise.gdshaderinc"
 
+// This is the classic ground's fire. Under the Painted look (the default) the ground is
+// painter_ground_body's burn_ground, which draws the flames' own ground (painted tongues: amber
+// pools, a char that keeps to the ground's light) from the same sim bake.
+
 uniform int fire_present = 0;
 // The sim bake (two tiles side by side: the albedo terms, then the glow terms) and one tile's
 // frame (the map-frame XZ of its corner, its size in metres).

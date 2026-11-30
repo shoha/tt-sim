@@ -39,8 +39,8 @@ func test_every_documented_subset_has_a_config() -> void:
 
 ## The pre-run hook resets the painter's process-wide state before every script
 ## (tests/gut_pre_run.gd, PainterStateReset): a config without it lets a leak cross scripts. A
-## config may name a hook that extends it (.gutconfig_terra_on.json's, which also turns the
-## terrain core on).
+## config may name a hook that extends it (.gutconfig_terra_off.json's, which also turns the
+## terrain core off).
 func test_every_config_names_the_pre_run_hook() -> void:
 	assert_true(FileAccess.file_exists(PRE_RUN_HOOK), PRE_RUN_HOOK + " exists")
 	var configs := _subset_configs()
@@ -82,7 +82,7 @@ func test_every_listed_script_exists() -> void:
 		if not config is Dictionary:
 			continue
 		if not (config.get("dirs", []) as Array).is_empty():
-			# A variant of the full run (.gutconfig_terra_on.json): every script under its dirs.
+			# A variant of the full run (.gutconfig_terra_off.json): every script under its dirs.
 			continue
 		var scripts: Array = config.get("tests", [])
 		assert_gt(scripts.size(), 0, file_name + " lists scripts")

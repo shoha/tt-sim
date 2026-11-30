@@ -82,6 +82,9 @@ func press(brush: BrushTool) -> bool:
 	var op := sculpt_op(tile, brush.press_ctrl, brush.press_shift)
 	var target_y := 0.0
 	_stroke_level = 0
+	# A release whose end is deferred lands first, so Flatten and Tier read its ground
+	# (TerraSculpt.finish_end).
+	editor.terra.sculpt.finish_end()
 	if op == HeightBrush.FLATTEN:
 		target_y = editor.ground_height_at(brush.hit)
 	elif HeightBrush.is_tier(op):

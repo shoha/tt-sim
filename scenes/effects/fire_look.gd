@@ -76,9 +76,10 @@ const QUAD_TOWARD := Vector2(0.12, 0.25)
 const SPARK_RISE_M := 1.8
 const SPARK_DRIFT_M := 0.45
 const SPARK_WOBBLE_M := 0.08
-## The lights' colour: the flames' amber band as a light (sRGB), a little softer, so it warms
-## the ground and the trees round the fire without dyeing them orange.
-const LIGHT_COLOR := Color(1.0, 0.56, 0.24)
+## The lights' colour: the flames' gold body as a light (sRGB), a little softer, so it warms
+## the ground and the trees round the fire without dyeing them orange (painted tongues' light, as
+## the owner saw it in card look-fire's films).
+const LIGHT_COLOR := Color(1.0, 0.6, 0.26)
 ## A light's energy over the largest clusters, and the share it keeps over the smallest (by
 ## the cluster's size against LIGHT_FULL_SIZE square metres of flame, FireClusters). (The F3
 ## probe found energy 3 invisible against the dusk ambient; 2 read as nothing and 6 as very
@@ -217,7 +218,6 @@ static func release_book(path: String = FireBook.PATH) -> void:
 	if _material != null:
 		_material.set_shader_parameter("flipbook", null)
 		_material.set_shader_parameter("drawings", 0)
-		_material.set_shader_parameter("tear_layer", -1)
 
 
 static func _land_book(path: String, loaded: bool) -> void:
@@ -238,7 +238,6 @@ static func _land_book(path: String, loaded: bool) -> void:
 	mat.set_shader_parameter("seq_bounds", seq_bounds)
 	mat.set_shader_parameter("class_first", book.class_first)
 	mat.set_shader_parameter("drawings", book.drawings)
-	mat.set_shader_parameter("tear_layer", book.tear_layer)
 	_book_texture = texture
 	_book = Book.READY
 	_upload_ms = (Time.get_ticks_usec() - started) / 1000.0

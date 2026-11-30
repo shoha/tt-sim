@@ -165,6 +165,7 @@
 	"res://tests/unit/test_terra_path.gd": 7.2,
 	"res://tests/unit/test_terra_release_spread.gd": 4.5,
 	"res://tests/unit/test_terra_sculpt.gd": 104.6,
+	"res://tests/unit/test_terra_sculpt_defer.gd": 33.4,
 	"res://tests/unit/test_terra_session.gd": 2.5,
 	"res://tests/unit/test_terra_walls.gd": 13.8,
 	"res://tests/unit/test_terra_wall_load.gd": 9.7,
