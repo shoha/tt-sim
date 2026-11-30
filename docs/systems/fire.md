@@ -185,7 +185,15 @@ feathered outline, wet-blended tones round a luminous core), 3 flow (two drawing
 carried toward the other along the rise; no tear). The looks share the quad, the bounds and every
 `QUAD_*` const; none costs more GPU than today in-run (within 0.02 ms at the default zoom and
 close). Clips, costs and the probe that swaps the define:
-`D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_fire/`.
+`D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/look_fire/`. Round 2 (2026-11-29)
+added bolder ones: 4 tongues (hand-drawn, on threes, the column parted into tapering tongues, three
+flat nested tones; no tear), 5 lantern (soft glowing shapes, a broad amber halo; no tear) and 6 rose
+(today's drawing in white-gold, magenta and violet with blue-violet roots). Lantern and rose also
+change the ground: `fire_glow.gdshaderinc` reads `FIRE_GROUND_LANTERN` (gold pools with a lifted
+tail, cool char) or `FIRE_GROUND_ROSE` (rose-magenta pools, violet char) when defined before it
+(only `#ifdef` there: `tools/perf_budget_counters.gd` preprocesses the ground itself). None costs
+more GPU than today in-run (rose +0.003 ms close, an eighth of today's window spread; the others
+cheaper). Clips and costs: `compare/look_fire/round2/`.
 
 ### The ground
 
