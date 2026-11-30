@@ -384,7 +384,13 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   (`HeightEditor.external_derived` / `live_heights`, written natively), and `TerraBridge.land_held`
   writes the stroke's heights into the document once, at `end_external`, before the collision,
   the followers and the scatter read them. The derive law (`test_terra_painted_law.gd`) checks it.
-  Still on the document at the release: the collision (`TerrainCollision.flush`) and the skirt.
+  Card terraform-p3-followers: an edge edit's skirt follows each held frame from the derive's own
+  mirror (`TerrainSkirt.follow_derive` over `TerraDerive.painted_skirt()`), and the release's
+  collision tiles are cut on a worker from a snapshot of the heights just written
+  (`TerrainCollision.flush_async`), landing within 1.5 ms a frame with the old tile answering rays
+  until replaced (Jolt builds a heightfield on the main thread when its data is set, so the landing
+  is spread). The zone maps read no heights and the occlusion field is plan view, so neither has
+  anything to follow mid-stroke (`compare/p3_followers/notes.md` in the suite's research folder).
 - **Water** (card terraform-p2-bridge-water). `TerraWaterBridge.bodies(records, falls, doc)`
   (`TerraBridge.water_of(derive, doc)`) turns `water_records()` into today's model: one
   `WaterBody.river` per run of equal levels (a flat reach), consecutive reaches sharing the
