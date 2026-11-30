@@ -372,6 +372,62 @@ func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
 	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "premultiplied")
 
 
+## A released river's preview is the pond's veil along its line and dissolves from its banks in
+## onto its centre line (card arrival-river-preview: the old ribbon in lake, faded by alpha over
+## the new sand channel, went grey-blue): whole at 1, gone at 0, at half strength a front rather
+## than a half-faded film over the whole band, the banks before the centre line, in the pond's
+## colour at POND_ALPHA; a brook's veil still reaches POND_ALPHA on its centre line.
+func test_a_river_preview_dissolves_from_its_banks_in() -> void:
+	var flat := func(_p: Vector3) -> float: return 0.0
+	var line := PackedVector2Array([Vector2(0.0, 0.0), Vector2(6.0, 0.0), Vector2(12.0, 0.0)])
+	var shape := WaterBrush.river_shape(line, 1.8, flat)
+	var points: PackedVector3Array = shape.points
+	var colors: PackedColorArray = shape.colors
+	var order: PackedFloat32Array = shape.order
+	assert_gt(points.size(), 100, "a veil over the band")
+	assert_eq(order.size(), points.size(), "a dissolve order per point")
+	var whole := 0
+	var gone := 0
+	var partway := 0
+	var bank_late := 0
+	var centre := 0
+	var centre_standing := 0
+	for k in points.size():
+		var p := Vector2(points[k].x, points[k].z)
+		assert_lt(absf(p.y), 1.8 + WaterBrush.POND_CELL_M + EPS, "within a cell of the band")
+		whole += 1 if WaterBrush.pond_cover(1.0, order[k]) == 1.0 else 0
+		gone += 1 if WaterBrush.pond_cover(0.0, order[k]) == 0.0 else 0
+		var half := WaterBrush.pond_cover(0.5, order[k])
+		partway += 1 if half > 0.05 and half < 0.95 else 0
+		if colors[k].a <= 0.0:
+			bank_late += 1 if WaterBrush.pond_cover(0.6, order[k]) >= 0.5 else 0
+		if absf(p.y) < 0.25 and p.x > 1.0 and p.x < 11.0:
+			centre += 1
+			centre_standing += 1 if WaterBrush.pond_cover(0.6, order[k]) == 1.0 else 0
+	gut.p("river preview: %d points, %d partway at half strength" % [points.size(), partway])
+	assert_eq(whole, points.size(), "whole at strength 1")
+	assert_eq(gone, points.size(), "gone at 0")
+	assert_lt(partway, points.size() * 0.4, "at half strength a front, not a film over the band")
+	assert_eq(bank_late, 0, "the banks go first")
+	assert_gt(centre, 0, "points on the centre line")
+	assert_eq(centre_standing, centre, "the centre line stands longest")
+	var deepest := 0
+	for k in points.size():
+		deepest = k if colors[k].a > colors[deepest].a else deepest
+	var c := colors[deepest]
+	assert_almost_eq(c.a, WaterBrush.POND_ALPHA, EPS, "the band at the pond's alpha")
+	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "in the pond's colour, premultiplied")
+	var brook: PackedColorArray = WaterBrush.river_shape(line, 0.44, flat).colors
+	var most := 0.0
+	for b in brook:
+		most = maxf(most, b.a)
+	assert_almost_eq(most, WaterBrush.POND_ALPHA, EPS, "a brook's veil at the pond's alpha too")
+	var none: PackedVector3Array = (
+		WaterBrush.river_shape(PackedVector2Array([Vector2.ZERO]), 1.8, flat).points
+	)
+	assert_eq(none.size(), 0, "no veil for a line under two points")
+
+
 ## Where the water `a` arrives over `f` draws at `clock` along the ray at `angle` from the bowl's
 ## centre: the radius (m) of the first point, marching out at an eighth of a sample, whose depth
 ## (bilinear, as the texture's) less the rise still to come (left_at, the shader's blend) is not
@@ -657,7 +713,7 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	assert_between(bed_frame, 0, drew, "its bed draws by the frame its water first does")
 	assert_eq(lawn, 0, "no frame draws new water over a sample whose bed is not drawn")
 	assert_eq(gaps, 0, "no frame with neither the preview, its bed nor the water")
-	# The preview fades over the bed: held until the bed draws, gone CARVE_FADE_S after.
+	# The preview dissolves over the bed: held until the bed draws, gone POND_FADE_S after.
 	assert_gte(bridge.bed_frame, brush.released_frame, "the release's bed draws")
 	assert_gt(dropped, bed_frame, "the preview is held until its bed draws")
 	assert_eq(faded, 0.0, "and has faded over it when it goes")

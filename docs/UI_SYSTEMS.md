@@ -1995,8 +1995,8 @@ stones, an arch or a ford", with an "Arch (Bridge)" row ("A stone arch crosses l
 the biome's rock, a paved deck") and a "Ford (Bridge)" row ("A gravel bar for wading: needs
 wadeable water; its width runs along the river") after it (P4d-3). The carve
 computes on a worker and lands over three frames, so a release never holds the view
-(`docs/PERFORMANCE.md` "Water tool"); the ribbon stays faintly
-until it lands. Ctrl erases a river whole, every reach of the stroke it touches (drawn red
+(`docs/PERFORMANCE.md` "Water tool"); the released line stays as a veil of
+water, the pond's, until it lands. Ctrl erases a river whole, every reach of the stroke it touches (drawn red
 while held) and the streams that flow into it, rather than cutting a hole mid-channel (to
 shorten one, erase it and draw it again), and pond area under the brush (a shrunk pond settles to its new rim). The
 ground stays as carved: Sculpt's Smooth fills a dry channel. On a dressed Blender map only
