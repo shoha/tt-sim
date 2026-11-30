@@ -149,7 +149,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 13 painted stages";
+	return "terra 14 held reads";
 }
 
 Dictionary TerraDerive::grid() const {
@@ -940,7 +940,21 @@ Dictionary TerraDerive::derive() {
 			default:
 				break;
 		}
-		if (s.shape != SHAPE_GRAPH) {
+		if (s.id == S_RULE_FIELDS) {
+			// A held frame defers the rule fields (set_held); the next derive runs what waited too.
+			if (deferred.t.size() != size_t(g.ntiles())) {
+				deferred.init(g);
+			}
+			Dirty region = ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g);
+			region.merge(deferred, g);
+			if (held) {
+				deferred = region;
+				work[s.name] = 0;
+			} else {
+				deferred.clear();
+				work[s.name] = run_rect(s, region, ps);
+			}
+		} else if (s.shape != SHAPE_GRAPH) {
 			work[s.name] = run_rect(s, ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g), ps);
 		}
 		// A sample set from outside the chain (debug_set_sample) counts as changed by its writer.
@@ -1489,6 +1503,8 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_heights"), &TerraDerive::doc_heights);
 	ClassDB::bind_method(D_METHOD("doc_heights_diff", "heights", "doc_w", "rect"), &TerraDerive::doc_heights_diff);
 	ClassDB::bind_method(D_METHOD("doc_surfaces", "rect"), &TerraDerive::doc_surfaces);
+	ClassDB::bind_method(D_METHOD("write_doc", "name", "rect", "target"), &TerraDerive::write_doc);
+	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
 	ClassDB::bind_method(D_METHOD("set_wet", "bytes"), &TerraDerive::set_wet);
 	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);

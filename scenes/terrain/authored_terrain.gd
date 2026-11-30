@@ -821,32 +821,32 @@ func has_unsettled_chunks() -> bool:
 	return not _edited.is_empty() or not _settling.is_empty() or _fields_dirty.has_area()
 
 
-## Queues a rebuild of every chunk edited in place since the last call (the end of a sculpt
-## stroke, an undo, a landing), which process_heights() runs: the same geometry, with the mesh's
-## AABB exact again for the bounds walks and the shadow casting a flattened chunk turns off. A
-## chunk still queued for an in-place update skips it for the rebuild (its vertex copy goes).
-## It also brings the rule fields up to date for everything queued since the last call (one
-## TerrainRules.sample_fields pass over the edit grown by CURVATURE_RADIUS_M) and queues the
-## rebuild of every chunk they changed, which carries them in UV2; vertex copies kept for
-## in-place edits get the new fields too, and the height texture (get_height_texture()).
+## Queues a rebuild of every chunk edited in place since the last call (a stroke's end, an undo, a
+## landing), which process_heights() runs: the same geometry, the AABB exact again for the bounds
+## walks and the shadow casting a flat chunk turns off (a chunk still queued for an in-place update
+## skips it). It also brings the rule fields up to date for everything queued since the last call
+## (one TerrainRules.sample_fields pass over the edit grown by CURVATURE_RADIUS_M; none under the
+## grid, which draws the derive's) and queues the rebuild of every chunk they changed (UV2 carries
+## them; kept vertex copies too), and the height texture (get_height_texture()).
 func settle_heights() -> void:
 	if _height_texture_stale:
 		_refresh_height_texture()
 	if _fields_dirty.has_area():
 		var started := Time.get_ticks_usec()
 		var columns := document.samples_x()
-		TerrainRules.store_fields(
-			TerrainRules.sample_fields(
-				TerrainMeshBuilder.collision_heights(document),
+		if ground_grid == null:
+			TerrainRules.store_fields(
+				TerrainRules.sample_fields(
+					TerrainMeshBuilder.collision_heights(document),
+					columns,
+					document.samples_z(),
+					document.sample_step(),
+					_fields_dirty
+				),
 				columns,
-				document.samples_z(),
-				document.sample_step(),
-				_fields_dirty
-			),
-			columns,
-			_fields.curvature,
-			_fields.steep
-		)
+				_fields.curvature,
+				_fields.steep
+			)
 		for cell in _mirrors:
 			TerrainMeshBuilder.write_attribute_region(
 				_mirrors[cell], _fields_dirty, _fields, columns

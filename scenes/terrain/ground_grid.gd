@@ -26,6 +26,9 @@ extends Node3D
 ## (PainterSurfaces) and the grid's back-face caster (TerrainBackCaster, the Painted look's
 ## shadows). The textures are shared by reference, so a layer upload reaches every one of them.
 
+## The derive's shade texels changed over a document rect (shade(); read `derive` only in the call).
+signal shade_changed(rect: Rect2i, derive: RefCounted)
+
 const NAME := "GroundGrid"
 const TILE_PREFIX := "GridTile"
 ## Derive samples per tile side, and the uploaded layer's side with its one-sample apron.
@@ -187,6 +190,14 @@ func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted) -> int:
 	last_layers = layers
 	last_upload_usec = Time.get_ticks_usec() - started
 	return layers
+
+
+## A landing's shade texels (card terraform-p3-held): the derive's SHD changed over document rect
+## `rect`; the painted ground's shade field copies them now (PainterGroundField, connected to
+## shade_changed), while `derive` is free to read.
+func shade(rect: Rect2i, derive: RefCounted) -> void:
+	if rect.has_area():
+		shade_changed.emit(rect, derive)
 
 
 func _build(derive: RefCounted, material: ShaderMaterial) -> void:

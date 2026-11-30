@@ -83,6 +83,8 @@ var _changed := Rect2i()
 var _paint_changed := Rect2i()
 ## The same union for the Painted stages' rule fields, in DOCUMENT samples (take_fields_changed()).
 var _fields_changed := Rect2i()
+## The same union for the shade texels (SHD), in document samples (take_shade_changed()).
+var _shade_changed := Rect2i()
 ## True once set_painted() turned the derive's Painted stages on.
 var _painted := false
 ## True while apply_held() runs: a free derive is told and derived synchronously.
@@ -296,6 +298,14 @@ func take_fields_changed() -> Rect2i:
 	return out
 
 
+## As take_fields_changed(), for the shade texels (SHD): what the painted ground's shade field
+## copies from the derive (PainterGroundField, through GroundGrid.shade).
+func take_shade_changed() -> Rect2i:
+	var out := _shade_changed
+	_shade_changed = Rect2i()
+	return out
+
+
 ## Turns the derive's Painted stages on with the document's plan as it is now
 ## (TerraCore.set_painted: the rule fields, skirt, shade and zone stages; card terraform-p3-grid)
 ## and derives them at once,
@@ -475,10 +485,23 @@ func _tell(change: Callable) -> void:
 		return
 	change.call()
 	if _held:
+		# A held frame's derive defers the rule fields (TerraDerive.set_held; catch_up()).
+		_derive.call("set_held", true)
 		_note(_derive.call("derive"))
+		_derive.call("set_held", false)
 		derives_landed += 1
 		return
 	_start()
+
+
+## Runs what held frames deferred (the rule fields; TerraDerive.set_held) at once when the session
+## is free and something waits: a gesture's release whose own derive may never come (TerraBridge).
+## True when it derived.
+func catch_up() -> bool:
+	if not is_ready() or not bool(_derive.call("set_held", false)):
+		return false
+	_note(_derive.call("derive"))
+	return true
 
 
 ## Adds a landed derive's changed H2 rect to take_changed()'s union.
@@ -489,9 +512,13 @@ func _note(result: Dictionary) -> void:
 	var p: Rect2i = result.get("paint_rect", Rect2i())
 	if p.has_area():
 		_paint_changed = p if not _paint_changed.has_area() else _paint_changed.merge(p)
-	var f: Rect2i = (result.get("painted", {}) as Dictionary).get("RF", Rect2i())
+	var painted: Dictionary = result.get("painted", {})
+	var f: Rect2i = painted.get("RF", Rect2i())
 	if f.has_area():
 		_fields_changed = f if not _fields_changed.has_area() else _fields_changed.merge(f)
+	var shd: Rect2i = painted.get("SHD", Rect2i())
+	if shd.has_area():
+		_shade_changed = shd if not _shade_changed.has_area() else _shade_changed.merge(shd)
 
 
 func _start() -> void:

@@ -209,6 +209,7 @@
 		"res://tests/unit/test_terra_bridge.gd",
 		"res://tests/unit/test_terra_bridge_law.gd",
 		"res://tests/unit/test_ground_grid.gd",
+		"res://tests/unit/test_terra_painted_law.gd",
 		"res://tests/unit/test_terra_cache.gd",
 		"res://tests/unit/test_terra_determinism.gd",
 		"res://tests/unit/test_terra_doc.gd",
