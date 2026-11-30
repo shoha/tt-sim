@@ -314,32 +314,41 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   position over 0.5 to 0.9 per metre, broken by a brush noise) takes a lit lip of `cliff-edge`
   (0.22) and a concave foot a darker one.
 - **Rock planes** (card look-cliffs, 2026-11-29; owner, board item 52: "A: painted planes in the
-  rock"; look-pending). With the shading field (every authored map) a face (the pixel's slope over
-  0.38) is painted as a few big planes, not strata: a 3D Voronoi of 3.8 x 3.4 x 3.8 m cells
-  (`FACET_CELL`, so any heading cuts its own planes), its borders bent by a slow warp and chipped
-  (the point shifts by the hash of the nearest 1.4 m chip cell, up to 1 m, so a border jumps where a
-  chip's border crosses it: an angular, broken edge, not a ruled panel line). Each plane yaws up to
-  35 degrees and tips up to 15 off the face, and light()'s terminator reads its normal, so a plane
-  turned from the sun is the shade's violet as a whole. Lit planes are ochre or cream in two steps
-  (the sky-tipped ones creamier); one turned round from the sun's side (`PLANE_HALF_AT`) is a warm
-  sienna half tone of its own colour (`PLANE_HALF`), else one facing the sun more is a step lighter
-  (`PLANE_BRIGHT`), so the planes read under a high sun too (the bright step barely shows through
-  the tonemapper; the half tone carries the read). Planes meet in a value step only: round 1 drew
-  dark seams where two planes straddled a step and mixed the half tone toward the violet, and the
-  owner read them as "weird dark blotches" and "dark facets with the outlines" (a grey-mauve
-  (145,118,110) inside (121,98,99) lines on a (194,160,122) face). In shade a plane tipped up takes
-  the sky, the concave foot a warm bounce, and under a low sun a plane turned toward the sun's side
-  a rose (`SHADE_ROSE`), so a face in its own shade at golden hour still shows its planes. The rock
-  between faces (a tier's ledges, a rim) takes the planes' warm colour and violet shade (in its
-  plain colour each ledge was a grey-beige band, a layer cake). Below a face, gentle ground with a
-  face within 2.8 m uphill (three field taps up the gradient, the reach swelling in slow lobes) is a
-  scree apron: the rock's colour paler and a little cool, with sparse brush-edged stones. The tree
-  canopies' cast shadows on a face stay the plain shade colour (owner: "the shadows from the tree are
-  fine"). Without the field (a GLB map's terrain) the face keeps the strata: soft bands 0.6 m high
-  by the pixel's height, each band's top 9 % lighter and its foot 7 % darker (`cliff-strata`). Cost:
-  +0.07 ms GPU at gorge zoom 16 against main's strata (in-run, 6 balanced pairs, 2.93 against 3.00
-  ms; round 1's planes without chips were +0.04): rock pixels only pay the 8-cell chip and 27-cell
-  plane search.
+  rock"; look-pending). With the shading field (every authored map) a rock face is painted as a few
+  planes, not strata: a 3D Voronoi of 3 x 2.4 x 3 m cells (`FACET_CELL`, so any heading cuts its own
+  planes and none is a third of a wall), its borders bent by a slow warp and broken by a quicker one
+  (`FACET_WARP`, `FACET_WARP2`: soft noise; round 2's square chips read as digital stair-steps).
+  The planes stand on the WALL's form: a pixel is inside a wall when the field is steep `WALL_R`
+  (0.8 m) either side of it, across x or across z, and there its form is the field's gradient
+  averaged over those four taps, the same for a stepped riser's small faces and its treads (with
+  each step's own normal every step caught the light: a layer cake close up). Elsewhere a face is
+  the pixel's slope over 0.38 on its own form. Each plane yaws up to 35 degrees and tips up to 15
+  off its form, and light()'s terminator reads its normal, so a plane turned from the sun is the
+  shade's violet as a whole. Lit planes are ochre or cream in two steps (the sky-tipped ones
+  creamier); one turned round from the sun's side (`PLANE_HALF_AT`) is a half tone, else one facing
+  the sun more is a step lighter (`PLANE_BRIGHT`, which barely shows through the tonemapper; the
+  half tone carries the read). The half tone is the plane's own sienna (`PLANE_HALF`) tilted toward
+  a luminous lilac (`SHADE_LILAC`, about `HALF_LILAC` of the way, more or less per plane), its
+  chroma lifted (`HALF_CHROMA`), at about `HALF_LUM` of the lit plane's luminance, lighter or darker
+  per plane so turned neighbours do not merge: on screen a rose (165,117,112) or (173,122,113) on a
+  (192,157,119) face, distinct from a tree's cast shadow (121,98,105). Planes meet in a value step
+  only: round 1 drew dark seams where two planes straddled a step and mixed the half tone toward the
+  violet (the owner: "weird dark blotches", "dark facets with the outlines": a grey-mauve
+  (145,118,110) inside (121,98,99) lines); round 2's plain sienna read as clay. In shade a plane
+  tipped up takes the sky; under a low sun a plane turned toward the sun's side a rose
+  (`SHADE_ROSE`), so a face in its own shade at golden hour carries the light on its planes; the
+  wall's concave foot (its four taps' convexity) a warm bounce on half the planes, 40 % less at a
+  low sun (all of the foot at full strength was a salmon stripe). A deep tread, a cliff's top and
+  its rim take the planes' warm colour and violet shade on their own form, valued by the cell they
+  lie in, so a long ledge varies along its length. Below a face, gentle ground with a face within
+  2.8 m uphill (three field taps up the gradient, the reach swelling in slow lobes) is a scree apron
+  in the planes' warm colour, paler, with sparse brush-edged stones (a cool tint read as taupe mud
+  close up). The tree canopies' cast shadows on a face stay the plain shade colour (owner: "the
+  shadows from the tree are fine"). Without the field (a GLB map's terrain) the face keeps the
+  strata: soft bands 0.6 m high by the pixel's height, each band's top 9 % lighter and its foot 7 %
+  darker (`cliff-strata`). Cost: rock pixels pay four field taps, three warp noises and a 27-cell
+  plane search: +0.096 ms GPU at gorge zoom 16 against main's strata (in-run, 6 balanced pairs,
+  2.977 against 3.073 ms; three more warp noises and a cell search on the ledges were +0.113).
 - **Polish** (card painter-ground-polish, 2026-11-19; look-pending). The lip and foot count only
   where a steep face is near (the slope, or the slope half a metre on by its own screen gradient,
   over 0.12 to 0.3): a shallow crease on a tier's top, where two strokes' round caps meet at a

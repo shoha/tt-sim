@@ -4,7 +4,7 @@ extends GutTest
 ## painter-ground-surfaces): every core path surface has a pattern, a map's path surfaces take
 ## slots with their own tones, the slot map marks where each lies, and the cliff stone is warmer
 ## than the stone and follows the map's own cliff surface; the rock's painted planes (card
-## look-cliffs) are big and meet in a warm value step.
+## look-cliffs) meet in a luminous value step.
 
 const BIOMES_DIR := "res://libraries/core/biomes"
 const GROUND_BODY := "res://painter/shaders/painter_ground_body.gdshaderinc"
@@ -209,22 +209,28 @@ func test_a_cliff_shade_keeps_its_hue_instead_of_swinging_violet() -> void:
 	assert_lt(off.call(cliff_shade.z), off.call(plain_shade.z), "nearer its own hue")
 
 
-func test_the_rock_planes_are_big_and_meet_in_a_warm_value_step() -> void:
+func test_the_rock_planes_meet_in_a_luminous_value_step() -> void:
 	# Card look-cliffs (owner, board item 52): the rock's planes are the rock look, not a probe
-	# switch, and a plane turned from the sun's side is a warm half tone of its own colour: mixed
-	# toward the violet and ringed by dark seams it read as "dark facets with the outlines".
+	# switch, and a plane turned from the sun's side is a half tone: its own sienna tilted to a
+	# lilac at a set share of the lit plane's value. Mixed toward the violet and ringed by dark
+	# seams it read as "dark facets with the outlines"; the plain sienna read as clay.
 	var src := FileAccess.get_file_as_string(GROUND_BODY)
 	assert_false(src.contains("cliff_arm"), "no probe switch on the ground")
 	assert_false(src.contains("FACET_SEAM"), "no seam drawn round a plane")
 	var vec := _vec3_constants(src)
 	var half: Vector3 = vec.get("PLANE_HALF", Vector3.ZERO)
-	var lum := 0.2126 * half.x + 0.7152 * half.y + 0.0722 * half.z
-	assert_between(lum, 0.65, 0.9, "a value step under the lit plane, not a dark facet")
-	assert_true(half.x > half.y and half.y > half.z, "warmer than the lit plane, not grey")
+	assert_true(half.x > half.y and half.y > half.z, "the half tone's base is a warm sienna")
+	var lilac: Vector3 = vec.get("SHADE_LILAC", Vector3.ZERO)
+	assert_true(lilac.z > lilac.x and lilac.x > lilac.y, "the half tone tilts to a lilac")
+	assert_between(_float_constant(src, "HALF_LILAC"), 0.2, 0.6, "a tilt, not the lilac itself")
+	var half_lum := _float_constant(src, "HALF_LUM")
+	assert_between(half_lum, 0.55, 0.8, "a value step under the lit plane, not a dark facet")
 	var cell: Vector3 = vec.get("FACET_CELL", Vector3.ZERO)
-	assert_gte(minf(cell.x, cell.y), 3.0, "a face of a few metres holds a few big planes")
-	var chip := _float_constant(src, "FACET_CHIP")
-	assert_between(chip, 0.3, cell.x * 0.4, "a chipped border, not a plane cut to crumbs")
+	assert_between(minf(cell.x, cell.y), 2.0, 4.0, "a few planes on a face, none a third of it")
+	var warp := _float_constant(src, "FACET_WARP")
+	var warp2 := _float_constant(src, "FACET_WARP2")
+	assert_between(warp2, 0.05, warp, "the quick warp breaks a border; the slow one bends it")
+	assert_false(src.contains("CHIP_CELL"), "no square chips: they read as stair-steps")
 
 
 ## The `const vec3 NAME = vec3(x, y, z);` lines of a shader's source.

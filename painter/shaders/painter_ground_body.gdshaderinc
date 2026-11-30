@@ -106,16 +106,18 @@ const float EARTH_AT = 0.69;
 // The strata bands' height (m) on a cliff face.
 const float STRATA_H = 0.6;
 // The rock's planes (card look-cliffs; owner, board item 52: "A: painted planes in the rock"): the
-// plane cells (m: across, up, across), so a face of a few metres holds a few big planes, not a
-// grid; the most a cell's plane yaws off the face and tips up off it (radians: 35 and 15 degrees);
-// the slow brush warp of the cells' borders (m); and the chips: the cells' borders jump by up to
-// FACET_CHIP (m) where a CHIP_CELL cell's border crosses them, an irregular chipped edge.
-const vec3 FACET_CELL = vec3(3.8, 3.4, 3.8);
+// plane cells (m: across, up, across), so a face of a few metres holds a few planes, none a third
+// of a wall (round 2's 3.8 x 3.4 m cells merged into one flat mass on the gorge); the most a cell's
+// plane yaws off the face and tips up off it (radians: 35 and 15 degrees); the brush warp of the
+// cells' borders, a slow one that bends them and a quicker one that breaks them (m: soft noise,
+// not square chips, which read as digital stair-steps); and the reach (m) of the wall-scale read:
+// the field's taps this far either side, so a terraced riser is one wall, not a band per step.
+const vec3 FACET_CELL = vec3(3.0, 2.4, 3.0);
 const float FACET_YAW = 0.61;
 const float FACET_TIP = 0.26;
 const float FACET_WARP = 0.5;
-const float FACET_CHIP = 1.0;
-const float CHIP_CELL = 1.4;
+const float FACET_WARP2 = 0.2;
+const float WALL_R = 0.8;
 // How much more a plane faces the sun than its face (N.L) for its lit value to step up; how far it
 // turns round the vertical from the sun's side (the change in its heading's cosine to the sun's)
 // for its half tone; and how far toward it for a shade plane's rose under a low sun.
@@ -123,20 +125,28 @@ const float PLANE_STEP = 0.06;
 const float PLANE_HALF_AT = 0.1;
 const float PLANE_ROSE_AT = 0.05;
 // The planes' colour, multipliers on the rock's lit colour: a lit plane between ochre and cream, a
-// plane turned toward the sun a step brighter, one turned from it a warm half tone (a deeper sienna
-// of its own colour: owner, board item 52, the half shade mixed toward the violet read as "weird
-// dark blotches" with outlines). A plane turned from the sun is the shade's violet-blue, the warm
-// bounce in the shade at a face's foot and the rose a shade plane turned toward a low sun takes;
-// then the scree's pale cool gravel (a share of the way to it from the rock's colour).
+// plane turned toward the sun a step brighter. One turned from it is a half tone: the hue of a
+// deeper sienna of its own colour (PLANE_HALF) tilted toward a luminous lilac (SHADE_LILAC; a share
+// about HALF_LILAC, more or less per plane), its chroma lifted HALF_CHROMA times, at about HALF_LUM
+// of the lit plane's luminance, lighter or darker per plane so two neighbours never merge (with
+// the half tone as near the cast shadow's mauve as round 3's first try, a turned plane and a tree's
+// shadow joined into one mass). Round 1 mixed the ochre toward the violet, which lands on a grey-mauve
+// (owner, board item 52: "weird dark blotches", "dark facets with the outlines"); round 2's plain
+// sienna read as clay. A plane turned from the sun is the shade's violet-blue; in shade a rose for
+// a plane turned toward a low sun, the warm bounce at a face's foot (cut at a low sun, where it was
+// a salmon stripe along the foot); then the scree's warm pale gravel.
 const vec3 PLANE_OCHRE = vec3(1.16, 0.96, 0.72);
 const vec3 PLANE_CREAM = vec3(1.22, 1.12, 0.92);
 const vec3 PLANE_BRIGHT = vec3(1.14, 1.1, 1.0);
 const vec3 PLANE_HALF = vec3(0.82, 0.70, 0.62);
+const vec3 SHADE_LILAC = vec3(1.15, 0.84, 1.3);
+const float HALF_LILAC = 0.3;
+const float HALF_CHROMA = 1.5;
+const float HALF_LUM = 0.67;
 const vec3 PLANE_VIOLET = vec3(0.90, 0.90, 1.22);
 const vec3 FOOT_BOUNCE = vec3(1.30, 1.06, 0.80);
-const vec3 SHADE_ROSE = vec3(1.28, 1.04, 0.9);
-const vec3 SCREE_TINT = vec3(0.97, 1.0, 1.06);
-const float SCREE_LIFT = 1.18;
+const vec3 SHADE_ROSE = vec3(1.3, 1.08, 0.94);
+const float SCREE_LIFT = 1.06;
 // The terminator (light()): ground facing the sun under this share of what level ground does is
 // shade by its form.
 const float TURN_REL = 0.1;
@@ -510,32 +520,12 @@ vec3 cell_hash3(vec3 c, vec3 salt) {
 	return fract(h * vec3(1.0, 37.17, 91.31) + vec3(0.0, 0.31, 0.67));
 }
 
-// The rock's plane at the world point `w`: the three hashes of the nearest cell of a 3D Voronoi in
-// FACET_CELL cells, so a face of any heading cuts its own planes from it with no frame to build.
-// The point first moves by the hashes of the nearest of eight CHIP_CELL cells (an approximate
-// nearest, which is all a chip needs): inside a chip cell the move is constant, so a plane's border
-// jumps where a chip's border crosses it and runs as a chipped, angular edge instead of a ruled
-// panel line. Only the nearest cell is asked: the planes meet in a value step, never a drawn seam.
+// The rock's plane at the world point `w` (already moved by the brush warp): the three hashes of
+// the nearest cell of a 3D Voronoi in FACET_CELL cells, so a face of any heading cuts its own planes
+// from it with no frame to build. Only the nearest cell is asked: the planes meet in a value step,
+// never a drawn seam.
 vec3 facet_cell(vec3 w) {
-	vec3 gc = w / CHIP_CELL;
-	vec3 b = floor(gc - 0.5);
-	float dc = 1e9;
-	vec3 chip = vec3(0.5);
-	for (int z = 0; z <= 1; z++) {
-		for (int y = 0; y <= 1; y++) {
-			for (int x = 0; x <= 1; x++) {
-				vec3 c = b + vec3(float(x), float(y), float(z));
-				vec3 hv = cell_hash3(c, vec3(7.0, 59.0, 13.0));
-				vec3 d = c + hv - gc;
-				float dd = dot(d, d);
-				if (dd < dc) {
-					dc = dd;
-					chip = hv;
-				}
-			}
-		}
-	}
-	vec3 g = (w + (chip - 0.5) * FACET_CHIP) / FACET_CELL;
+	vec3 g = w / FACET_CELL;
 	vec3 c0 = floor(g);
 	float d1 = 1e9;
 	vec3 ha = vec3(0.5);
@@ -1216,53 +1206,88 @@ void fragment() {
 		shd = mix(shd, shd * SHADE_SKY, up);
 	}
 	// The rock face painted as planes (card look-cliffs; owner, board item 52: "A: painted planes in
-	// the rock"). The face is a hard step of the pixel's own steepness (the brush-edged read's), so
-	// every shape below has the form's brush edge. Each plane has its own normal, which light()'s
-	// terminator reads, so a plane turned from the sun is the shade's violet as a whole; the lit side
-	// steps by value as the planes face the sun, so they show under a high sun too. Planes meet in a
-	// value step only: a dark seam drawn round a plane read as an inked outline (owner: "the other
-	// dark facets with the outlines").
+	// the rock"). Each plane has its own normal, which light()'s terminator reads, so a plane turned
+	// from the sun is the shade's violet as a whole; the lit side steps by value as the planes face the
+	// sun, so they show under a high sun too. Planes meet in a value step only: a dark seam drawn
+	// round a plane read as an inked outline (owner: "the other dark facets with the outlines").
+	// The planes stand on the WALL's form, not the pixel's: a riser the tier tool stepped is a stack
+	// of small faces and treads, and with each step's own normal every step caught the light and
+	// drew a band, a layer cake (round 2, close up). A pixel is inside a wall when the field is steep
+	// WALL_R either side of it (across x or across z); there its form is the field's gradient
+	// averaged over the four taps, the same for a step's face and its tread. A tread deeper than
+	// that, a cliff's top and its foot keep their own form.
 	if (fielded && role_slope > 0.3) {
 		vec3 ls = normalize(foliage_sun.xyz + vec3(0.0, 1e-4, 0.0));
-		if (slope >= 0.38) {
-			vec3 wp = vec3(xz.x, v_wy, xz.y);
-			vec3 wn = vec3(p_noise(wp * 0.9 + 5.0), p_noise(wp * 0.9 + 29.0), p_noise(wp * 0.9 + 53.0)) - 0.5;
-			vec3 ha = facet_cell(wp + wn * FACET_WARP);
-			vec3 na = facet_normal(n, ha);
+		vec3 nb = n;
+		float zc = fld.z;
+		bool in_wall = false;
+		if (!skirt) {
+			vec4 t0 = shade_field(xz + vec2(WALL_R, 0.0));
+			vec4 t1 = shade_field(xz - vec2(WALL_R, 0.0));
+			vec4 t2 = shade_field(xz + vec2(0.0, WALL_R));
+			vec4 t3 = shade_field(xz - vec2(0.0, WALL_R));
+			in_wall = (dot(t0.xy, t0.xy) > 0.6 && dot(t1.xy, t1.xy) > 0.6)
+				|| (dot(t2.xy, t2.xy) > 0.6 && dot(t3.xy, t3.xy) > 0.6);
+			if (in_wall) {
+				// The four taps only: with the pixel's own read a step's face (its across taps on the
+				// face) and its tread (on the tread) averaged to different slopes.
+				vec2 g = (t0.xy + t1.xy + t2.xy + t3.xy) * 0.25;
+				nb = normalize(vec3(-g.x, 1.0, -g.y));
+				zc = (t0.z + t1.z + t2.z + t3.z) * 0.25;
+			}
+		}
+		vec3 wp = vec3(xz.x, v_wy, xz.y);
+		if (in_wall || slope >= 0.38) {
+			// The cells' borders: a slow warp bends them, a quicker one breaks them.
+			// Three noises in all, to keep the rock's cost in budget: the slow warp's third axis is
+			// its two others' difference, the quick one a single noise along a fixed slant.
+			vec2 wn = vec2(p_noise(wp * 0.9 + 5.0), p_noise(wp * 0.9 + 29.0)) - 0.5;
+			float wq = p_noise(wp * 2.3 + 11.0) - 0.5;
+			vec3 warp3 = vec3(wn.x, wn.y, wn.x - wn.y) * FACET_WARP + vec3(0.8, -0.5, 0.6) * (wq * FACET_WARP2 * 1.6);
+			vec3 ha = facet_cell(wp + warp3);
+			vec3 na = facet_normal(nb, ha);
 			// A plane tipped up takes the sky. Lit planes are ochre or cream in two steps (a smooth
 			// share per plane drew many near-equal panels), the sky's a little creamier.
-			float sky = step(0.12, na.y - n.y);
+			float sky = step(0.12, na.y - nb.y);
 			vec3 warm = mix(PLANE_OCHRE, PLANE_CREAM, 0.2 + 0.4 * step(0.55, ha.z) + 0.3 * sky);
 			vec3 plit = lit * warm * (0.97 + 0.06 * ha.y);
 			vec3 pshd = shd * PLANE_VIOLET * (0.9 + 0.16 * ha.z);
 			pshd = mix(pshd, pshd * SHADE_SKY, sky);
 			// Under a low sun a shade plane turned toward the sun's side takes a rose glow, so a face
-			// in its own shade at golden hour still shows its planes; not under a high sun.
+			// in its own shade at golden hour carries the light on its planes; not under a high sun.
 			vec2 lh = normalize(ls.xz + vec2(1e-4, 0.0));
-			float kh = dot(normalize(na.xz + vec2(1e-4, 0.0)), lh) - dot(normalize(n.xz + vec2(1e-4, 0.0)), lh);
+			float kh = dot(normalize(na.xz + vec2(1e-4, 0.0)), lh) - dot(normalize(nb.xz + vec2(1e-4, 0.0)), lh);
 			float low_sun = 1.0 - smoothstep(0.35, 0.55, ls.y);
 			pshd = mix(pshd, pshd * SHADE_ROSE, step(PLANE_ROSE_AT, kh) * (1.0 - sky) * low_sun);
-			// The warm bounce in the shade low on the face, where it turns concave into its foot.
-			pshd = mix(pshd, pshd * FOOT_BOUNCE, step(0.35, -fld.z));
+			// The warm bounce in the shade low on a wall, where it turns concave into its foot: on
+			// half the planes, so it is planes, not a stripe, and 40 % less of it at a low sun.
+			vec3 bounce = mix(vec3(1.0), FOOT_BOUNCE, 1.0 - 0.4 * low_sun);
+			pshd = mix(pshd, pshd * bounce, step(0.35, -zc) * step(0.5, ha.y));
 			// Under a high sun the terminator splits no plane, so the lit side steps too, as a
-			// painter separates planes by value: a plane turned round from the sun's side is a warm
-			// half tone of its own colour (mixed toward the violet it was a grey-mauve), else one
-			// facing the sun more than its face is a step lighter. The half tone goes by the turn
-			// round the vertical: most planes tip up, and by N.L a high sun lit nearly all of them.
-			float ka = dot(na, ls) - dot(n, ls);
+			// painter separates planes by value: a plane turned round from the sun's side is a half
+			// tone, else one facing the sun more than its face is a step lighter. The half tone
+			// goes by the turn round the vertical: most planes tip up, and by N.L a high sun lit
+			// nearly all of them.
+			float ka = dot(na, ls) - dot(nb, ls);
 			float half_k = step(kh, -PLANE_HALF_AT);
 			plit = mix(plit, plit * PLANE_BRIGHT, step(PLANE_STEP, ka) * (1.0 - half_k));
-			plit = mix(plit, plit * PLANE_HALF, half_k);
+			// Each plane its own share of the lilac and its own value, so two turned neighbours do
+			// not merge into one mass; the hue's chroma lifted, since a mix of two hues greys.
+			vec3 sienna = plit * PLANE_HALF;
+			vec3 hue = mix(sienna / max(lum(sienna), 1e-4), SHADE_LILAC / lum(SHADE_LILAC), HALF_LILAC * (0.4 + 1.2 * ha.x));
+			hue = max(mix(vec3(1.0), hue, HALF_CHROMA), vec3(0.05));
+			vec3 half_col = hue * lum(plit) * (HALF_LUM + 0.2 * (ha.y - 0.5));
+			plit = mix(plit, half_col, half_k);
 			lit = plit;
 			shd = pshd;
 			f_n = na;
 		} else if (scree_k > 0.0) {
-			// The scree: the rock's own colour paler and a little cool (its chroma kept: a grey
-			// gravel read as dead), and sparse stones (one in some 0.8 m cells, inside its cell, a
-			// brush-wobbled outline, its sunward half lighter and the rest a soft middle toward the
-			// shade), gone before they are a few pixels.
-			vec3 slit = lit * SCREE_TINT * SCREE_LIFT;
-			vec3 sshd = shd * SCREE_TINT * vec3(1.02, 1.04, 1.1);
+			// The scree: the planes' warm colour, paler (a cool grey gravel read as taupe mud close
+			// up), and sparse stones (one in some 0.8 m cells, inside its cell, a brush-wobbled
+			// outline, its sunward half lighter and the rest a step darker in the same warm hue),
+			// gone before they are a few pixels.
+			vec3 slit = lit * mix(PLANE_OCHRE, PLANE_CREAM, 0.7) * SCREE_LIFT;
+			vec3 sshd = shd * PLANE_VIOLET;
 			float fade = 1.0 - step(0.045, px_m);
 			vec2 pc = xz / 0.8;
 			vec2 ci = floor(pc);
@@ -1273,16 +1298,19 @@ void fragment() {
 			float ell = length(pf * vec2(1.0, 1.3)) / r + wob;
 			float stone = step(ell, 1.0) * step(0.62, ph) * fade;
 			float away = step(dot(pf, normalize(ls.xz + vec2(1e-4))), -0.1 * r);
-			vec3 stone_lit = mix(slit * 1.14, mix(slit, sshd, 0.45), away);
-			vec3 stone_shd = mix(sshd * 1.08, sshd * 0.86, away);
+			vec3 stone_lit = mix(slit * 1.1, slit * vec3(0.86, 0.8, 0.78), away);
+			vec3 stone_shd = mix(sshd * 1.08, sshd * 0.9, away);
 			lit = mix(slit, stone_lit, stone);
 			shd = mix(sshd, stone_shd, stone);
 		} else {
-			// The rock between the faces (a tier's ledges, a rim): the planes' own warm colour and
-			// violet shade on the form's normal. In the rock's plain colour each ledge of a stepped
-			// riser was a grey-beige band between the warm faces, a layer cake.
-			lit *= mix(PLANE_OCHRE, PLANE_CREAM, 0.5);
-			shd *= PLANE_VIOLET;
+			// A deep tread, a cliff's top, its rim: the planes' warm colour and violet shade on its
+			// own form, a step lighter or darker by a slow noise, so a long ledge varies along its
+			// length instead of running as one band (in the rock's plain colour each ledge was a
+			// grey-beige band between the warm faces). A noise, not the planes' cells: their search
+			// on every ledge pixel cost more than the budget.
+			float lv = step(0.5, p_noise(wp * 0.35 + 71.0));
+			lit *= mix(PLANE_OCHRE, PLANE_CREAM, 0.25 + 0.4 * lv) * (0.95 + 0.06 * lv);
+			shd *= PLANE_VIOLET * (0.92 + 0.12 * lv);
 		}
 	}
 	if (skirt) {
