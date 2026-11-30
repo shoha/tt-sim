@@ -34,6 +34,9 @@ constexpr int KIND_RIVER = 4;
 constexpr int KIND_POND = 5;
 // The paint coat: the paint stage caches the coat a held stroke appends to (CoatCache).
 constexpr int KIND_PAINT = 8;
+// The sculpt stroke: its dabs apply one by one in order, so the compose stage applies only the new
+// dabs of an append to the last compose primitive (TerraDerive's held tail).
+constexpr int KIND_STROKE = 3;
 
 enum KindShape : int {
 	KIND_STAMP = 0, // per sample, in document order (a rect stage)

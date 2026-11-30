@@ -63,6 +63,9 @@ var terra: TerraDoc = null
 var check: Dictionary = {}
 ## Derives landed since attach, the attach's full derive included (tests and probes).
 var derives_landed := 0
+## The last held frame's derive by stage: its "usec" and "work" (TerraDerive.derive's), for the
+## held-stroke benches; {} before any.
+var last_held_stages: Dictionary = {}
 ## The TerraBridge writing this session's ground into the document (MapSourceLoader sets it), or
 ## null.
 var bridge: RefCounted = null
@@ -502,8 +505,10 @@ func _tell(change: Callable) -> void:
 	if _held:
 		# A held frame's derive defers the rule fields (TerraDerive.set_held; catch_up()).
 		_derive.call("set_held", true)
-		_note(_derive.call("derive"))
+		var result: Dictionary = _derive.call("derive")
 		_derive.call("set_held", false)
+		_note(result)
+		last_held_stages = {"usec": result.get("usec", {}), "work": result.get("work", {})}
 		derives_landed += 1
 		return
 	_start()

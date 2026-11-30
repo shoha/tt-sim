@@ -672,9 +672,14 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 18 smooth bounds` (card
-terraform-p3-smooth round 2: the smooth passes run over the bounds their reads need; same bits, no digest
-moved). Before it, `terra 17 smooth` (card terraform-p3-smooth: the
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 19 held tail` (card
+terraform-p3-held-path: while the only compose edits since the last derive are appends to one sculpt
+stroke that is the last compose primitive, compose applies only the new dabs over the composed heights it
+holds, `work["compose_tail"]` their count, -1 otherwise; a stroke's dabs add one by one in document order,
+so the bits are the whole stack's, no digest moved, `test_terra_held_tail.gd`. In game at 320 ft a held
+Smooth's compose fell from 3.0 to 0.06 ms a frame and a held Raise's from 1.3). Before it, `terra 18 smooth
+bounds` (card terraform-p3-smooth round 2: the smooth passes run over the bounds their reads need; same
+bits, no digest moved). Before it, `terra 17 smooth` (card terraform-p3-smooth: the
 smooth stage diffuses in four passes by a per-dab variance that follows the brush radius, so Smooth evens a
 held mound as HeightStroke does; it moves the digests of a map with a smooth stroke). Before it, `terra 16
 falls` (card terraform-p3-falls: the
