@@ -141,6 +141,50 @@ func test_scrubbing_the_time_across_the_horizon_never_jumps_the_key() -> void:
 		manager.apply_render_style()
 
 
+## Card look-dusk-night round 4: what the painted ground shows across sunset and sunrise, in
+## DefaultSun steps under every mood: its lit planes (the shade mixed toward the lit tone by the
+## lit amount) and its shade move by no more than MAX_TONE (OKLab) a step, and after the dusk key
+## (19:30) the meadow never shows a green (round 3: between a gold dusk key and a blue key the hue
+## took the short way round the wheel, so 19:30 read as a green afternoon with teal shadows).
+## MAX_TONE allows the half-hour cross-fade into the blue hour (the whole lit-to-shade contrast,
+## up to about 0.45, over ten steps of a smoothstep: 0.085 to 0.12 measured) and fails a step of a
+## third of that contrast or more.
+func test_scrubbing_the_time_moves_the_ground_one_way_with_no_step() -> void:
+	const STEP_H := 0.05
+	const MAX_TONE := 0.14
+	const GREEN := Vector2(120.0, 190.0)
+	var core := PainterSheet.load_sheet("core")
+	for mood: String in PainterSheet.MOODS:
+		for span: Vector2 in [Vector2(17.0, 21.5), Vector2(2.5, 8.0)]:
+			var worst := Vector2.ZERO
+			var green := ""
+			var last := {}
+			for i in int(roundf((span.y - span.x) / STEP_H)) + 1:
+				var el := DefaultSun.settings_for_time(span.x + i * STEP_H).elevation_degrees
+				var now := {}
+				for role: String in ["ground", "grass"]:
+					var ramp := PainterTones.ramp(core, mood, role, el, role + "-")
+					var lit := PainterSheet.oklab_of(PainterSheet.lch_of_color(ramp[2]))
+					var shd := PainterSheet.oklab_of(PainterSheet.lch_of_color(ramp[0]))
+					var shown := shd.lerp(lit, PainterScene.key_lit_in(core, mood, el))
+					now[role] = [shown, shd]
+					var hue := fposmod(rad_to_deg(atan2(shown.z, shown.y)), 360.0)
+					var chroma := Vector2(shown.y, shown.z).length()
+					var after_dusk := el < PainterScene.SUN_FADE and el > -6.0
+					if mood != "grimdark" and after_dusk and chroma > 0.05:
+						if hue > GREEN.x and hue < GREEN.y and green == "":
+							green = "%s at %.2f deg: hue %.0f chroma %.3f" % [role, el, hue, chroma]
+					if not last.is_empty():
+						worst.x = maxf(worst.x, (shown as Vector3).distance_to(last[role][0]))
+						worst.y = maxf(worst.y, (shd as Vector3).distance_to(last[role][1]))
+				last = now
+			var what := "%s %s: worst step %.3f lit, %.3f shade" % [mood, span, worst.x, worst.y]
+			gut.p(what)
+			assert_lt(worst.x, MAX_TONE, what)
+			assert_lt(worst.y, MAX_TONE, what)
+			assert_eq(green, "", "%s %s: no green meadow after the dusk key" % [mood, span])
+
+
 ## The blue hour's lit amount (card look-dusk-night round 3): 1 by day and night, 0 across a hold
 ## that holds the key's change of side, one way down and one way up, the whole of it inside about
 ## an hour of DefaultSun and clear of 18.5 h and 23 h; a sheet that does not aim the key has none.

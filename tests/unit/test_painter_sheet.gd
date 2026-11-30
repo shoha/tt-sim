@@ -193,7 +193,11 @@ func test_tones_change_smoothly_across_the_sun_elevation() -> void:
 			var e := -20.0 + STEP_DEG
 			while e <= 90.0:
 				var now := PainterSheet.oklab_of(PainterSheet.tone_lch(sheet, mood, role, e))
-				var delta := now.distance_to(last)
+				# The blue hour's cross-fade (the blue key at the horizon to the dusk key at
+				# PainterScene.SUN_FADE, half an hour of DefaultSun) is faster than this guard by
+				# design; test_painter_scene's scrub test bounds what the board shows there per step.
+				var in_cross_fade := e > 0.0 and e - STEP_DEG < PainterScene.SUN_FADE
+				var delta := 0.0 if in_cross_fade else now.distance_to(last)
 				if delta > worst:
 					worst = delta
 					worst_at = "%s %s at %.2f" % [mood, role, e]

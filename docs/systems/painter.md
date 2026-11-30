@@ -112,11 +112,18 @@ Under Painted, `PainterScene.take` writes, from the mood's tones at the level su
   `KEY_SWITCH` inside the `BLUE_HOLD`; then the moon's lit planes and shadows fade in over
   `MOON_FADE` (by 20.6 h; dawn mirrors it). The tokens' light dips by `KEY_DIP` at the hold. A
   sheet without `key-min` and `moon-el` keeps the level's sun and has no blue hour
-  (`key_lit_in`). The sheets' optional `dusk` and `blue` keyframes carry the late-dusk and the
-  blue-hour tones (summer 3 and -2, dusk -2). Scrubbing never shows a step
+  (`key_lit_in`). Every mood's optional `dusk` keyframe (1.25 degrees, 19:30) holds the dusk grade
+  from its `low` key, and its `blue` keyframe (0 degrees, 20:00) holds the blue hour's
+  (`PainterSheet.INHERITS`: dusk starts from low, blue from night, each sets only what differs).
+  The blue key's ground roles sit at violet hues more than 180 degrees round from the dusk gold,
+  because OKLCH blends take the short way round the hue wheel: round 3's gold-to-blue span passed
+  through green and teal, and 19:30 read as an afternoon. Scrubbing never shows a step
   (`test_scrubbing_the_time_across_the_horizon_never_jumps_the_key`: per 0.05 hour step under 6
   degrees of seen key turn, 0.08 energy, 0.16 lit amount and 0.45 shadow opacity, the turn only
-  where the lit amount and the shadows are 0; `test_the_blue_hour_fades_the_lit_amount_through_zero`). The
+  where the lit amount and the shadows are 0; `test_the_blue_hour_fades_the_lit_amount_through_zero`;
+  `test_scrubbing_the_time_moves_the_ground_one_way_with_no_step`: the shown ground under 0.14
+  OKLab a step and never green after 19:30; the sheet's smoothness test skips the half-hour
+  cross-fade between the blue and dusk keys). The
   published foliage sun takes the key's direction but the true sun's weight
   (`FoliageLight.publish_weight`), so the fire's lights and the plants' ambient cut still follow
   the real time of day;
