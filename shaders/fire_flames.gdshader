@@ -62,6 +62,11 @@ shader_type spatial;
 // colour statement on today's drawing: white-gold heart, gold, coral, a magenta band round each
 // shape, violet tips and blue-violet roots, its glow, halo and the ground's pools rose-magenta
 // (FIRE_GROUND_ROSE).
+// Round 3: 7 painted tongues, tongues' shapes on twos in cream, gold, orange and crimson, the foot
+// kept hot, the ground's FIRE_GROUND_TONGUES; 5 and 6 reworked (lantern's halo capped, rose's band
+// widened and its body saturated). 5, 6 and 7 draw the halo as a tight painted rim (LOOK_HALO_RIM:
+// the halo's top only, with some cover) in place of the broad additive aura. The ground's part of
+// each is in the Painted ground (painter_ground_body's burn_ground), the one the default look draws.
 //
 // Until FireLook binds the book, `drawings` is 0 and every quad collapses: nothing draws.
 render_mode unshaded, blend_premul_alpha, depth_draw_never, depth_test_disabled, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
@@ -268,44 +273,85 @@ const vec2 TONGUE_UP_H = vec2(0.6, 1.4);
 // Lantern: the outline's feather (field units), the heart's reach (field units inside the
 // outline) and the heat's nudge on it, the heart and edge tones, the heart's over-bright and its
 // share by day, and the halo's falloff, shares by day and night and colour.
-const float LANTERN_SOFT = 0.2;
-const vec2 LANTERN_HEART = vec2(0.08, 0.45);
+const float LANTERN_SOFT = 0.14;
+const vec2 LANTERN_HEART = vec2(0.12, 0.5);
 const float LANTERN_HEAT = 0.5;
 const vec3 LANTERN_CORE = vec3(1.0, 0.8, 0.36);
 const vec3 LANTERN_EDGE = vec3(1.0, 0.3, 0.035);
-const float LANTERN_BLOOM = 1.0;
-const float LANTERN_DAY = 0.4;
-#define LOOK_BLUR 2.5
+const float LANTERN_BLOOM = 0.45;
+const float LANTERN_DAY = 0.3;
+#define LOOK_BLUR 2.0
 #define LOOK_TEAR 0.0
-#define LOOK_HALO_POW 0.8
-#define LOOK_DAY_HALO 0.6
-#define LOOK_NIGHT_HALO 2.2
-#define LOOK_HALO_COLOUR vec3(1.0, 0.36, 0.06)
+#define LOOK_HALO_RIM vec3(0.4, 0.78, 0.7)
+#define LOOK_DAY_HALO 0.55
+#define LOOK_NIGHT_HALO 0.9
+#define LOOK_HALO_COLOUR vec3(1.0, 0.5, 0.1)
 #elif FIRE_LOOK == 6
 // Rose: white-gold, gold, coral, magenta, violet; the glows' tints; the blue-violet roots (their
-// tone and over-bright, the heights they fade out over and their mix).
-const vec3 ROSE_ROOT = vec3(0.3, 0.28, 1.0);
-const float ROSE_ROOT_GLOW = 1.4;
-const vec2 ROSE_ROOT_H = vec2(0.06, 0.38);
+// tone and over-bright, the heights they fade out over and their mix). Round 3: the magenta band
+// pushed wide (LOOK_RIM), the body saturated (round 2's read as a pastel lilac ghost), the roots a
+// vivid violet-blue rather than a milky lilac, the halo a deep magenta painted rim.
+const vec3 ROSE_ROOT = vec3(0.35, 0.1, 1.0);
+const float ROSE_ROOT_GLOW = 1.8;
+const vec2 ROSE_ROOT_H = vec2(0.04, 0.34);
 const float ROSE_ROOT_MIX = 0.85;
 #define LOOK_BLUR 0.5
 #define LOOK_TEAR 0.8
-#define LOOK_STOPS vec4(0.04, 0.08, 0.15, 0.27)
-#define LOOK_WHITE vec3(1.0, 0.95, 0.78)
-#define LOOK_CREAM vec3(1.0, 0.8, 0.32)
-#define LOOK_YELLOW vec3(1.0, 0.36, 0.3)
-#define LOOK_ORANGE vec3(0.95, 0.07, 0.42)
-#define LOOK_RED vec3(0.42, 0.02, 0.45)
-#define LOOK_BLEED 0.006
+#define LOOK_STOPS vec4(0.03, 0.07, 0.15, 0.28)
+#define LOOK_WHITE vec3(1.0, 0.93, 0.72)
+#define LOOK_CREAM vec3(1.0, 0.7, 0.3)
+#define LOOK_YELLOW vec3(1.0, 0.32, 0.36)
+#define LOOK_ORANGE vec3(0.95, 0.05, 0.45)
+#define LOOK_RED vec3(0.45, 0.02, 0.55)
+#define LOOK_BLEED 0.008
 #define LOOK_FAR_SOFT 0.02
-#define LOOK_RIM vec2(0.08, 0.4)
-#define LOOK_CORE_REACH 0.6
-#define LOOK_GLOW 0.8
-#define LOOK_NIGHT_GLOW 0.6
+#define LOOK_RIM vec2(0.17, 0.55)
+#define LOOK_CORE_REACH 0.4
+#define LOOK_GLOW 1.0
+#define LOOK_NIGHT_GLOW 0.8
 #define LOOK_CORE_TINT vec3(1.0, 0.7, 0.35)
 #define LOOK_BODY_TINT vec3(0.9, 0.12, 0.5)
 #define LOOK_EMBER_TINT vec3(0.95, 0.07, 0.42)
-#define LOOK_HALO_COLOUR vec3(0.75, 0.08, 0.55)
+#define LOOK_HALO_RIM vec3(0.45, 0.8, 0.6)
+#define LOOK_DAY_HALO 0.45
+#define LOOK_NIGHT_HALO 0.8
+#define LOOK_HALO_COLOUR vec3(0.7, 0.04, 0.5)
+#elif FIRE_LOOK == 7
+// Painted tongues (round 3): tongues' shapes (held, licked, parted, tapered) on twos, in four
+// nested tones: a small cream heart, a gold band, the orange body, crimson tips high up. The rim
+// push fades out toward the foot (TONGUE_FOOT_H), which stays hot: a crimson foot at the feather's
+// partial cover read as a grey smudge over what stood behind it. The bands blend over a few pixels
+// (crisp flat tones risked reading as a cut-out), the halo is a tight painted rim (LOOK_HALO_RIM).
+const float CEL_RATE = 12.0;
+const float TONGUE_SWAY = 0.045;
+const float TONGUE_K = 3.0;
+const float TONGUE_RATE = 6.5;
+const float TONGUE_SPLIT = 30.0;
+const float TONGUE_CUT = 0.5;
+const vec2 TONGUE_CUT_H = vec2(0.25, 1.2);
+const float TONGUE_TAPER = 0.1;
+const float TONGUE_UP = 0.28;
+const vec2 TONGUE_UP_H = vec2(0.5, 1.3);
+const vec2 TONGUE_FOOT_H = vec2(0.08, 0.45);
+#define LOOK_BLUR 1.6
+#define LOOK_TEAR 0.0
+#define LOOK_HEAT 0.6
+#define LOOK_STOPS vec4(0.02, 0.09, 0.19, 0.3)
+#define LOOK_WHITE vec3(1.0, 0.88, 0.55)
+#define LOOK_CREAM vec3(1.0, 0.6, 0.07)
+#define LOOK_YELLOW vec3(1.0, 0.34, 0.02)
+#define LOOK_ORANGE vec3(0.98, 0.2, 0.02)
+#define LOOK_RED vec3(0.7, 0.025, 0.05)
+#define LOOK_BLEED 0.012
+#define LOOK_FAR_SOFT 0.012
+#define LOOK_RIM vec2(0.22, 0.5)
+#define LOOK_CORE_REACH 1.0
+#define LOOK_GLOW 0.2
+#define LOOK_NIGHT_GLOW 0.3
+#define LOOK_HALO_RIM vec3(0.45, 0.8, 0.65)
+#define LOOK_DAY_HALO 0.5
+#define LOOK_NIGHT_HALO 0.85
+#define LOOK_HALO_COLOUR vec3(1.0, 0.42, 0.05)
 #else
 #define LOOK_BLUR 0.0
 #define LOOK_TEAR 1.0
@@ -402,8 +448,8 @@ void vertex() {
 	float clock = 0.0;
 	float tear_seed = 0.0;
 	vec2 offset;
-#if FIRE_LOOK == 1 || FIRE_LOOK == 4
-	// On threes: every clock the flame reads holds for 1 / CEL_RATE s.
+#if FIRE_LOOK == 1 || FIRE_LOOK == 4 || FIRE_LOOK == 7
+	// On threes (twos for 7): every clock the flame reads holds for 1 / CEL_RATE s.
 	float now = floor(TIME * CEL_RATE) / CEL_RATE;
 #else
 	float now = TIME;
@@ -470,7 +516,7 @@ void vertex() {
 		// Flow: the next drawing's layer and the time between the two, for the mix.
 		float next = float(pick * drawings + (d + 1) % max(drawings, 1));
 		bands = vec4(hotness, next, fract(frame), layer);
-#elif FIRE_LOOK == 4
+#elif FIRE_LOOK == 4 || FIRE_LOOK == 7
 		// Tongues: the lick's phase (held with the rest) in the tear's place.
 		bands = vec4(hotness, now * TONGUE_RATE + tear_seed * 6.283, repeats, layer);
 #else
@@ -489,6 +535,9 @@ void fragment() {
 	vec3 colour;
 	float shape;
 	vec3 glow = vec3(0.0);
+#ifdef LOOK_HALO_RIM
+	float cover = 0.0;
+#endif
 	if (abs(f_state.x - KIND_SPARK) < 0.5) {
 		float r = length(f_uv * 2.0 - 1.0);
 		float life = f_state.y;
@@ -512,7 +561,7 @@ void fragment() {
 			texture(flipbook, at_now, FAR_BLUR * far), texture(flipbook, at_next, FAR_BLUR * far), t
 		);
 		vec3 tear = vec3(0.0);
-#elif FIRE_LOOK == 4
+#elif FIRE_LOOK == 4 || FIRE_LOOK == 7
 		// Tongues: the column licked side to side, the more the higher it reaches; no tear.
 		float sway = TONGUE_SWAY * v * v * sin(v * TONGUE_K - f_bands.y);
 		vec2 tongue_uv = f_uv + vec2(sway, 0.0);
@@ -543,7 +592,7 @@ void fragment() {
 		// The foot: the field lifts near the bottom and the feather's line is torn.
 		float lift = 1.0 - smoothstep(0.0, FOOT_LIFT_H, v);
 		inside -= FOOT_LIFT * lift * lift;
-#if FIRE_LOOK == 4
+#if FIRE_LOOK == 4 || FIRE_LOOK == 7
 		// Tongues: the top parted into two or three tongues that taper to points, the partings
 		// drifting with the lick.
 		float parting = cos(
@@ -565,7 +614,16 @@ void fragment() {
 		float spark = min(book.b * (1.0 + 0.6 * FAR_BLUR * far), 1.0);
 		float night = 1.0 - smoothstep(NIGHT_GATE.x, NIGHT_GATE.y, foliage_sun.w);
 		float halo = clamp((book.a - HALO_CUT) / (1.0 - HALO_CUT), 0.0, 1.0);
+#ifdef LOOK_HALO_RIM
+		// A painted rim (round 3): only the top of the baked halo, the few texels hugging the
+		// outline, soft-edged, with some cover so it reads as paint laid round the flame rather than
+		// light spread over what stands behind (round 2's broad halo merged into a fog).
+		halo = smoothstep(LOOK_HALO_RIM.x, LOOK_HALO_RIM.y, halo);
+		halo *= mix(LOOK_DAY_HALO, LOOK_NIGHT_HALO, night);
+		cover = halo * LOOK_HALO_RIM.z;
+#else
 		halo = pow(halo, LOOK_HALO_POW) * HALO_STRENGTH * mix(LOOK_DAY_HALO, LOOK_NIGHT_HALO, night);
+#endif
 		if (shape <= 0.0 && spark <= 0.004 && halo <= 0.002) {
 			discard;
 		}
@@ -582,8 +640,12 @@ void fragment() {
 #if FIRE_LOOK == 1 || FIRE_LOOK == 2 || FIRE_LOOK == 4 || FIRE_LOOK == 6
 		// The tones nest inside the outline: near the edge the material reads older.
 		e += LOOK_RIM.x * (1.0 - smoothstep(0.0, LOOK_RIM.y, inside));
+#elif FIRE_LOOK == 7
+		// Nested as tongues', but the foot keeps its heat.
+		float above_foot = smoothstep(TONGUE_FOOT_H.x, TONGUE_FOOT_H.y, v);
+		e += LOOK_RIM.x * (1.0 - smoothstep(0.0, LOOK_RIM.y, inside)) * above_foot;
 #endif
-#if FIRE_LOOK == 4
+#if FIRE_LOOK == 4 || FIRE_LOOK == 7
 		// Tongues: the tips crimson.
 		e += TONGUE_UP * smoothstep(TONGUE_UP_H.x, TONGUE_UP_H.y, v);
 #endif
@@ -627,5 +689,10 @@ void fragment() {
 	float melt = smoothstep(-OCCLUDE_TOLERANCE, PROXIMITY_FADE, VERTEX.z - behind.z);
 	float alpha = clamp(shape, 0.0, 1.0) * melt;
 	ALBEDO = colour * alpha + glow * (1.0 - alpha) * melt;
+#ifdef LOOK_HALO_RIM
+	// The painted rim covers part of what lies behind it.
+	ALPHA = alpha + (1.0 - alpha) * cover * melt;
+#else
 	ALPHA = alpha;
+#endif
 }

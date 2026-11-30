@@ -195,6 +195,20 @@ tail, cool char) or `FIRE_GROUND_ROSE` (rose-magenta pools, violet char) when de
 more GPU than today in-run (rose +0.003 ms close, an eighth of today's window spread; the others
 cheaper). Clips and costs: `compare/look_fire/round2/`.
 
+Round 3 (2026-11-29, after a critic FAIL) found why round 2's ground never showed: under the
+Painted look (the default) the ground is `painter_ground.gdshader`, whose `burn_ground()`
+(`painter_ground_body.gdshaderinc`) draws the fire ground itself, so the switches must reach it.
+It now reads `FIRE_GROUND_TONGUES`, `FIRE_GROUND_LANTERN` and `FIRE_GROUND_ROSE` (each sets
+`FIRE_GROUND_LOOKED` in `fire_glow.gdshaderinc`): the char scaled by the ground's own lit
+luminance (`BURN_CHAR_REF`), so it stays darker than the meadow at night as by day, tinted per
+look; the pools' three steps on their own thresholds (`BURN_POOL_STEPS`, a smaller heart) swayed
+by the char's edge noise and tone field, so no pool is the same concentric disc, each step a tone
+of the look's palette below the flames' body. Undefined, `burn_ground` is today's. New flame look
+7, painted tongues (tongues' shapes on twos in cream, gold, orange and crimson tips, the foot kept
+hot); 5 and 6 reworked; 5, 6 and 7 draw the halo as a tight painted rim with some cover
+(`LOOK_HALO_RIM`) in place of the broad additive aura. Clips, the pixel probe of each look's
+pool and char, and the costs: `compare/look_fire/round3/`.
+
 ### The ground
 
 The fire term of the authored ground shader (`fire_glow.gdshaderinc`, its header holds the

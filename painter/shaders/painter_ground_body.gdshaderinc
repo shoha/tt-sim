@@ -324,6 +324,39 @@ const vec3 BURN_SHADE = vec3(0.62, 0.6, 0.68);
 // The glow's three painted steps (of its brightest channel) and the colour's strength.
 const vec3 BURN_STEPS = vec3(0.07, 0.3, 0.65);
 const float BURN_GLOW = 1.7;
+// The fire looks' ground (card look-fire round 3; fire_glow.gdshaderinc's FIRE_GROUND_* switches,
+// off in the shipped shader). The char keeps to the ground's own light (its lit colour's luminance
+// over BURN_CHAR_REF, at least BURN_CHAR_FLOOR of it), so it stays as much darker than the meadow
+// at night as by day (today's fixed char was about as light as the night's meadow), tinted per look.
+// The pools: each step's threshold swayed by the char's edge noise and its bold tone field, so the
+// steps break into lobes rather than one concentric disc repeated, each step its own tone of the
+// look's palette (outer, middle, heart; linear emission, the heart below the flames' body).
+// The pools' own steps sit higher than BURN_STEPS (a smaller heart round each foot, more dark char
+// between the fires); round 3's first films with BURN_STEPS read as broad flat pads.
+#ifdef FIRE_GROUND_LOOKED
+const float BURN_CHAR_REF = 0.25;
+const float BURN_CHAR_FLOOR = 0.12;
+const vec3 BURN_POOL_STEPS = vec3(0.1, 0.38, 0.8);
+const vec2 BURN_POOL_SWAY = vec2(0.6, 0.6);
+#endif
+#ifdef FIRE_GROUND_TONGUES
+const vec3 BURN_CHAR_TINT = vec3(1.0, 0.85, 0.75);
+const vec3 BURN_POOL_OUTER = vec3(0.28, 0.04, 0.01);
+const vec3 BURN_POOL_MID = vec3(0.55, 0.13, 0.015);
+const vec3 BURN_POOL_HEART = vec3(0.75, 0.27, 0.03);
+#endif
+#ifdef FIRE_GROUND_LANTERN
+const vec3 BURN_CHAR_TINT = vec3(0.6, 0.8, 1.25);
+const vec3 BURN_POOL_OUTER = vec3(0.34, 0.12, 0.015);
+const vec3 BURN_POOL_MID = vec3(0.62, 0.3, 0.04);
+const vec3 BURN_POOL_HEART = vec3(0.82, 0.46, 0.08);
+#endif
+#ifdef FIRE_GROUND_ROSE
+const vec3 BURN_CHAR_TINT = vec3(0.85, 0.7, 1.15);
+const vec3 BURN_POOL_OUTER = vec3(0.25, 0.015, 0.18);
+const vec3 BURN_POOL_MID = vec3(0.5, 0.05, 0.3);
+const vec3 BURN_POOL_HEART = vec3(0.72, 0.18, 0.42);
+#endif
 
 // The persistent fire at map point `xz`: the dried band, the scorch and the char laid on the role's
 // lit and shade colours (the char in flat steps of its tone, its edge broken by a brush noise), and
@@ -336,7 +369,8 @@ vec3 burn_ground(vec2 xz, vec3 p, float clock, inout vec3 lit, inout vec3 shd) {
 	if (terms.x + terms.y + terms.z <= 0.0) {
 		return vec3(0.0);
 	}
-	float k = clamp(dot(lit, vec3(0.3, 0.59, 0.11)) / 0.25, 0.6, 1.2);
+	float lit_l = dot(lit, vec3(0.3, 0.59, 0.11));
+	float k = clamp(lit_l / 0.25, 0.6, 1.2);
 	lit = mix(lit, BURN_STRAW * k, terms.y);
 	shd = mix(shd, BURN_STRAW * k * 0.45, terms.y);
 	lit *= mix(vec3(1.0), vec3(0.55, 0.4, 0.28), terms.z);
@@ -344,19 +378,34 @@ vec3 burn_ground(vec2 xz, vec3 p, float clock, inout vec3 lit, inout vec3 shd) {
 	if (terms.x <= 0.0) {
 		return vec3(0.0);
 	}
-	float burnt = smoothstep(0.4, 0.6, terms.x + (p_noise(p * 2.1 + 31.0) - 0.5) * 0.4);
+	float brush = p_noise(p * 2.1 + 31.0);
+	float burnt = smoothstep(0.4, 0.6, terms.x + (brush - 0.5) * 0.4);
 	float tone = floor(terms.w * 6.0 + 0.5) / 6.0;
+#ifdef FIRE_GROUND_LOOKED
+	float keep = clamp(lit_l / BURN_CHAR_REF, BURN_CHAR_FLOOR, 1.0);
+	vec3 char_lit = fire_char_of(tone) * BURN_LIFT * BURN_CHAR_TINT * keep;
+#else
 	vec3 char_lit = fire_char_of(tone) * BURN_LIFT;
+#endif
 	lit = mix(lit, char_lit, burnt);
 	shd = mix(shd, char_lit * BURN_SHADE, burnt);
 	vec4 glow = texture(fire_sim_map, st + vec2(0.5, 0.0));
 	float breathe = 0.88 + 0.12 * sin(clock * FIRE_BREATHE + glow.w * 12.0);
 	vec3 g = glow.rgb * glow.rgb * (FIRE_SIM_GLOW_MAX * breathe);
 	float peak = max(g.r, max(g.g, g.b));
+#ifdef FIRE_GROUND_LOOKED
+	float sway = 1.0 + (brush - 0.5) * BURN_POOL_SWAY.x + (terms.w - 0.3) * BURN_POOL_SWAY.y;
+	vec3 at = BURN_POOL_STEPS * max(sway, 0.5);
+	float outer = smoothstep(at.x, at.x + 0.05, peak);
+	vec3 pool = mix(BURN_POOL_OUTER, BURN_POOL_MID, smoothstep(at.y, at.y + 0.06, peak));
+	pool = mix(pool, BURN_POOL_HEART, smoothstep(at.z, at.z + 0.08, peak));
+	return pool * outer;
+#else
 	float band = smoothstep(BURN_STEPS.x, BURN_STEPS.x + 0.05, peak) * 0.3
 		+ smoothstep(BURN_STEPS.y, BURN_STEPS.y + 0.06, peak) * 0.35
 		+ smoothstep(BURN_STEPS.z, BURN_STEPS.z + 0.08, peak) * 0.35;
 	return g / max(peak, 0.001) * band * BURN_GLOW;
+#endif
 }
 
 // The zone of a baked ground colour `c` (LINEAR): soft shares of the roles, so the shader's brush

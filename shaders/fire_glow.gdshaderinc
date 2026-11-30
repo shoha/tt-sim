@@ -46,7 +46,18 @@
 // preprocessor): FIRE_GROUND_LANTERN (fire_flames.gdshader's FIRE_LOOK 5), each pool one soft gold
 // light whose dim tail is lifted so it spreads broader (its cut edge kept), the char cool
 // blue-black; FIRE_GROUND_ROSE (FIRE_LOOK 6), the pools recoloured rose-magenta (deep magenta at
-// the fringe, hot pink at the heart), the char violet.
+// the fringe, hot pink at the heart), the char violet. Round 3 adds FIRE_GROUND_TONGUES (FIRE_LOOK
+// 7). Under the Painted look (the default) the ground is painter_ground_body's burn_ground, which
+// reads the same switches; FIRE_GROUND_LOOKED is set by any of the three for what they share there.
+#ifdef FIRE_GROUND_TONGUES
+#define FIRE_GROUND_LOOKED
+#endif
+#ifdef FIRE_GROUND_LANTERN
+#define FIRE_GROUND_LOOKED
+#endif
+#ifdef FIRE_GROUND_ROSE
+#define FIRE_GROUND_LOOKED
+#endif
 #ifdef FIRE_GROUND_LANTERN
 const vec3 FIRE_CHAR_TINT = vec3(0.6, 0.85, 1.5);
 const vec3 FIRE_LANTERN_POOL = vec3(1.1, 0.58, 0.15);
