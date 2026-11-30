@@ -40,17 +40,30 @@ uniform float lean = 0.45;
 uniform vec2 width = vec2(0.3, 0.64);
 // The book's frame in the column's units (half width, foot, top; FireSmokeBook.DOMAIN).
 uniform vec3 domain = vec3(1.8, -0.45, 4.15);
+// The tones and density FireFieldSmoke's looks re-tune (card look-smoke; these defaults are
+// today's look): the day's lit and shaded sides, the night's rose and crown, the opacity
+// (night, day), how soft the edge is and where the column turns dense.
+uniform vec3 day_lit = vec3(0.4, 0.35, 0.43);
+uniform vec3 day_shade = vec3(0.16, 0.18, 0.27);
+uniform vec3 day_foot = vec3(0.3, 0.16, 0.08);
+uniform vec3 rose_lit_night = vec3(0.4, 0.1, 0.08);
+uniform vec3 crown_lit_night = vec3(0.05, 0.062, 0.09);
+uniform vec3 crown_shade_night = vec3(0.036, 0.042, 0.062);
+uniform vec2 opacity = vec2(0.92, 0.8);
+uniform float edge_soft = 0.5;
+uniform vec2 to_dense = vec2(0.05, 1.3);
+// The least share of the lean shown across the screen, whichever way the wind blows against the
+// view (today's 0.6 pushes a column sideways even when the wind blows away from the camera).
+uniform float lean_screen = 0.6;
 
 const float LOOP_ROWS = 6.0;
 const float ROWS = 5.0;
 const vec2 NIGHT_GATE = vec2(0.1, 0.35);
 const vec2 DUSK_KEY = vec2(0.06, 0.3);
-const float LEAN_SCREEN = 0.6;
 const float LEAN_EASE = 1.5;
 const float SIDE_SOFT = 0.15;
 const float WIDEN_EASE = 0.75;
 const float BASE_PAD = 0.45;
-const float EDGE_SOFT = 0.5;
 const float EDGE_OUT = 0.3;
 const vec3 GLOW = vec3(0.7, 0.14, 0.0);
 const vec2 GLOW_FROM = vec2(-0.05, 0.4);
@@ -59,10 +72,7 @@ const float GLOW_BELOW = 0.6;
 const float DAY_GLOW = 0.3;
 const vec3 FOOT_LIT = vec3(0.6, 0.17, 0.03);
 const vec3 FOOT_SHADE = vec3(0.38, 0.1, 0.03);
-const vec3 ROSE_LIT_NIGHT = vec3(0.4, 0.1, 0.08);
 const vec3 ROSE_SHADE_NIGHT = vec3(0.17, 0.065, 0.07);
-const vec3 CROWN_LIT_NIGHT = vec3(0.05, 0.062, 0.09);
-const vec3 CROWN_SHADE_NIGHT = vec3(0.036, 0.042, 0.062);
 const vec3 ROSE_LIT_DUSK = vec3(0.8, 0.19, 0.11);
 const vec3 ROSE_SHADE_DUSK = vec3(0.45, 0.13, 0.13);
 const vec3 CROWN_LIT_DUSK = vec3(0.26, 0.38, 0.66);
@@ -70,13 +80,8 @@ const vec3 CROWN_SHADE_DUSK = vec3(0.15, 0.2, 0.36);
 const vec2 TO_ROSE = vec2(0.15, 0.42);
 const vec2 TO_CROWN = vec2(0.55, 0.85);
 const vec2 FIRE_REACH = vec2(0.25, 0.75);
-const vec3 DAY_LIT = vec3(0.4, 0.35, 0.43);
-const vec3 DAY_SHADE = vec3(0.16, 0.18, 0.27);
-const vec3 DAY_FOOT = vec3(0.3, 0.16, 0.08);
 const vec2 TERMINATOR = vec2(-0.2, 0.35);
 const float FOOT_OPACITY = 0.06;
-const vec2 TO_DENSE = vec2(0.05, 1.3);
-const vec2 OPACITY = vec2(0.92, 0.8);
 const vec2 CROWN_FADE = vec2(0.82, 1.15);
 const float EDGE_THIN = 0.25;
 const vec2 SD_RANGE = vec2(-0.5, 1.0);
@@ -118,7 +123,7 @@ void vertex() {
 	// A soft sign, so a wind veering through the view axis swings the column over rather than
 	// flipping it from one side to the other.
 	float side = clamp(across / SIDE_SOFT, -1.0, 1.0);
-	float lean_x = side * max(abs(across), LEAN_SCREEN) * mix(lean, wind_lean, motion) * rise;
+	float lean_x = side * max(abs(across), lean_screen) * mix(lean, wind_lean, motion) * rise;
 	// The column's frame: which seed's loop, which frame of it.
 	int count = max(frames, 1);
 	int k = int(fract(INSTANCE_CUSTOM.y * 7.31) * float(seeds));
@@ -148,7 +153,7 @@ void fragment() {
 	float sd = mix(SD_RANGE.x, SD_RANGE.y, s.r);
 	vec2 p = v_p;
 	float t = clamp(p.y / rise, 0.0, 1.0);
-	float soft = EDGE_SOFT * half_at(p.y);
+	float soft = edge_soft * half_at(p.y);
 	float cover = smoothstep(-soft * EDGE_OUT, soft * (1.0 - EDGE_OUT), sd);
 	if (cover <= 0.0) {
 		discard;
@@ -167,18 +172,18 @@ void fragment() {
 	float to_rose = smoothstep(TO_ROSE.x, TO_ROSE.y, t);
 	float to_crown = smoothstep(TO_CROWN.x, TO_CROWN.y, t);
 	vec3 foot = mix(FOOT_SHADE, FOOT_LIT, max(below, lit * 0.7));
-	vec3 rose_lit = mix(ROSE_LIT_NIGHT, ROSE_LIT_DUSK, dusk);
+	vec3 rose_lit = mix(rose_lit_night, ROSE_LIT_DUSK, dusk);
 	vec3 rose_shade = mix(ROSE_SHADE_NIGHT, ROSE_SHADE_DUSK, dusk);
 	float fire_lit = (1.0 - smoothstep(FIRE_REACH.x, FIRE_REACH.y, t)) * 0.7;
 	vec3 rose = mix(rose_shade, rose_lit, max(max(lit, below * 0.85), fire_lit));
-	vec3 crown_lit = mix(CROWN_LIT_NIGHT, CROWN_LIT_DUSK, dusk);
-	vec3 crown_shade = mix(CROWN_SHADE_NIGHT, CROWN_SHADE_DUSK, dusk);
+	vec3 crown_lit = mix(crown_lit_night, CROWN_LIT_DUSK, dusk);
+	vec3 crown_shade = mix(crown_shade_night, CROWN_SHADE_DUSK, dusk);
 	vec3 crown = mix(crown_shade, crown_lit, lit);
 	vec3 at_night = mix(mix(foot, rose, to_rose), crown, to_crown);
-	vec3 by_day = mix(DAY_SHADE, DAY_LIT, lit) + DAY_FOOT * (1.0 - to_rose) * 0.5;
+	vec3 by_day = mix(day_shade, day_lit, lit) + day_foot * (1.0 - to_rose) * 0.5;
 	vec3 tone = mix(by_day, at_night, night) * mix(TONE_RANGE.x, TONE_RANGE.y, s.a);
-	float profile = mix(FOOT_OPACITY, 1.0, smoothstep(TO_DENSE.x, TO_DENSE.y, p.y))
-		* mix(OPACITY.y, OPACITY.x, night)
+	float profile = mix(FOOT_OPACITY, 1.0, smoothstep(to_dense.x, to_dense.y, p.y))
+		* mix(opacity.y, opacity.x, night)
 		* (1.0 - smoothstep(CROWN_FADE.x, CROWN_FADE.y, p.y / rise))
 		* smoothstep(-BASE_PAD, 0.15, p.y);
 	float rim = 1.0 - smoothstep(0.0, soft * 1.5, sd);

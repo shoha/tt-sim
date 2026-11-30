@@ -250,6 +250,21 @@ and adds an amber glow at its foot. Its bounds are `FireSmokeBook.DOMAIN` plus t
 (the larger of `LEAN` and `WindDrift.SMOKE_LEAN_MAX` 1.25). One buffer is written when the blocks
 re-plan; nothing runs per frame.
 
+**Looks under review (card look-smoke, 2026-11-30, look-pending).** Three options sit behind one
+debug setting, `FireFieldSmoke.look` (the project setting `tt_sim/debug/fire_smoke_look`, an int;
+`set_look` switches it live and places every smoke node again); TODAY (0) stays the default until the
+owner picks. Each look has a placement row (`PLACE`: clusters within "merge" metres of a larger one
+fold into it, at most "most" sites, the source "born" of the tallest flame up, the unit swelling to
+"grow" with a merged size, the lobe's "life") and shader parameters (`TUNE`). CAREFUL (1): today's
+book column, merged within 8 m, at most four, born inside the flames (0.55), larger, denser, cream by
+day and fire-orange to blue-lavender at night, its lean no longer pushed sideways against the wind
+(`lean_screen` 0.2). BILLOWS (2) and PALL (3) draw `shaders/fire_smoke_painted.gdshader`: up to eight
+round lobes per site worked out in the vertex shader in true 3D and joined in the fragment shader by
+a smooth union, toned with lit caps, shaded bellies and creases, a fire-lit belly at night, the clock
+held at 12 or 8 drawings a second; BILLOWS a stream over each merged blaze, PALL one broad cloud bank
+per fire (merged within 30 m), climbing fast and drifting off down the wind. Clips, the diagnosis and
+the costs: `D:/dev/tabletop/docs/research/2026-11-30-look-smoke/notes.md`.
+
 **The global wind (wind.md phase f).** The column leans down the global wind
 (`wind_global.gdshaderinc`), by `WindDrift.smoke_lean`: 0.45 at calm (the tuned `LEAN`) to 0.95 at
 a storm, times `1 + 0.5 * gust_amp * (gust - 0.4)` with the gust field sampled at the column's

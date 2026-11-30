@@ -24,9 +24,102 @@ extends MultiMeshInstance3D
 ## this class's): a threaded load with the first fire, bound on the main thread when it lands,
 ## let go when the last FireField leaves the tree. Until it is bound `frames` is 0 and the
 ## columns draw nothing; a missing book or a Git LFS pointer pushes one error.
+##
+## Looks (card look-smoke, options for the owner behind one debug setting, `look`, read from the
+## project setting LOOK_SETTING and switched live by set_look; TODAY stays the default until the
+## owner picks): TODAY is the column above. CAREFUL keeps it and re-tunes it: neighbouring
+## clusters fold into one column (PLACE "merge"), at most four, born inside the flames rather
+## than at their tips, larger, denser and in luminous tones (TUNE). BILLOWS draws each merged
+## blaze's smoke as a stream of round painted lobes (shaders/fire_smoke_painted.gdshader). PALL
+## hangs one broad painted cloud bank over each fire, fed from its hottest spot and drifting
+## off down the wind.
+
+enum Look { TODAY, CAREFUL, BILLOWS, PALL }
 
 const NODE_NAME := "FireSmoke"
 const SHADER := preload("res://shaders/fire_smoke_book.gdshader")
+const PAINTED_SHADER := preload("res://shaders/fire_smoke_painted.gdshader")
+## The project setting a run reads its look from (an int of Look; absent: TODAY).
+const LOOK_SETTING := "tt_sim/debug/fire_smoke_look"
+## Each look's placement: clusters within `merge` metres of a larger one fold into it (0: none),
+## at most `most` sites, the source `born` of the tallest flame up, the unit swelling up to `grow`
+## times with a merged site's size, and `life` the seconds a lobe takes.
+const PLACE := {
+	Look.TODAY: {"merge": 0.0, "most": 8, "born": BORN_AT, "grow": 1.0, "life": LIFE_S},
+	Look.CAREFUL: {"merge": 8.0, "most": 4, "born": 0.55, "grow": 1.3, "life": 11.0},
+	Look.BILLOWS: {"merge": 8.0, "most": 4, "born": 0.7, "grow": 1.3, "life": 7.0},
+	Look.PALL: {"merge": 30.0, "most": 2, "born": 0.8, "grow": 1.25, "life": 20.0},
+}
+## Each look's shader parameters (TODAY's are the book shader's own defaults, set back when a run
+## returns to it).
+const TUNE := {
+	Look.TODAY:
+	{
+		"rise": RISE,
+		"lean": LEAN,
+		"width": WIDTH,
+		"day_lit": Vector3(0.4, 0.35, 0.43),
+		"day_shade": Vector3(0.16, 0.18, 0.27),
+		"day_foot": Vector3(0.3, 0.16, 0.08),
+		"rose_lit_night": Vector3(0.4, 0.1, 0.08),
+		"crown_lit_night": Vector3(0.05, 0.062, 0.09),
+		"crown_shade_night": Vector3(0.036, 0.042, 0.062),
+		"opacity": Vector2(0.92, 0.8),
+		"edge_soft": 0.5,
+		"to_dense": Vector2(0.05, 1.3),
+		"lean_screen": 0.6,
+	},
+	Look.CAREFUL:
+	{
+		"rise": 3.4,
+		"lean": 0.55,
+		"width": Vector2(0.3, 0.64),
+		"day_lit": Vector3(0.86, 0.81, 0.76),
+		"day_shade": Vector3(0.44, 0.47, 0.62),
+		"day_foot": Vector3(0.36, 0.18, 0.06),
+		"rose_lit_night": Vector3(0.8, 0.26, 0.12),
+		"crown_lit_night": Vector3(0.2, 0.22, 0.36),
+		"crown_shade_night": Vector3(0.1, 0.1, 0.18),
+		"opacity": Vector2(0.97, 0.94),
+		"edge_soft": 0.3,
+		"to_dense": Vector2(0.0, 0.8),
+		"lean_screen": 0.2,
+	},
+	Look.BILLOWS:
+	{
+		"lean": 0.45,
+		"lobes": 7,
+		"lift": 0.0,
+		"rise": 3.0,
+		"run": 0.2,
+		"rise_ease": 0.75,
+		"drift_ease": 1.5,
+		"radius": Vector2(0.3, 0.85),
+		"sway": 0.25,
+		"hold_fps": 12.0,
+		"opacity": Vector2(0.95, 0.92),
+		"belly": 0.45,
+		"blend": 0.3,
+		"edge": 0.05,
+	},
+	Look.PALL:
+	{
+		"lean": 0.45,
+		"lobes": 8,
+		"lift": 0.3,
+		"rise": 1.9,
+		"run": 3.0,
+		"rise_ease": 0.4,
+		"drift_ease": 1.2,
+		"radius": Vector2(0.55, 1.2),
+		"sway": 0.3,
+		"hold_fps": 8.0,
+		"opacity": Vector2(0.93, 0.88),
+		"belly": 0.3,
+		"blend": 0.25,
+		"edge": 0.06,
+	},
+}
 ## Instances a column (the whole column is one quad since round 4: rounds 1-3's separate billow
 ## quads read as crowns, a haze, then a chain of discs) and the column's clock: a lobe climbs it
 ## in about LIFE_S seconds (each column's own within LIFE_VARY of it).
@@ -46,10 +139,15 @@ const WIDTH := Vector2(0.3, 0.64)
 const UNIT_SMALL := 0.75
 const FULL_SIZE := 60.0
 
+## The look in force (Look; a debug setting, see the header).
+static var look: int = int(ProjectSettings.get_setting(LOOK_SETTING, Look.TODAY))
 static var _material: ShaderMaterial = null
 ## The smoke book's state (FireLook.Book) and its texture once bound.
 static var _book := FireLook.Book.NONE
 static var _book_texture: Texture2DArray = null
+## The bound book's shader parameters (seeds, domain, frames), bound again on a look switch.
+static var _book_bind := {}
+static var _lean_dir := Vector2(1.0, 0.0)
 
 var _sites: Array[Dictionary] = []
 
@@ -72,18 +170,49 @@ func _init() -> void:
 static func material() -> ShaderMaterial:
 	if _material == null:
 		_material = ShaderMaterial.new()
-		_material.shader = SHADER
 		_material.render_priority = -1
-		_material.set_shader_parameter("rise", RISE)
-		_material.set_shader_parameter("lean", LEAN)
-		_material.set_shader_parameter("width", WIDTH)
+		_bind_look(_material)
 	return _material
 
 
 ## Sets the map's wind (FireLook.wind_for of `map_seed`) on the shared material: the columns
 ## lean down it.
 static func set_wind(map_seed: int) -> void:
-	material().set_shader_parameter("lean_dir", FireLook.wind_for(map_seed).normalized())
+	_lean_dir = FireLook.wind_for(map_seed).normalized()
+	material().set_shader_parameter("lean_dir", _lean_dir)
+
+
+## Puts look `value` (Look) in force: the shared material's shader and parameters, and every
+## smoke node in the tree placed again over its clusters (a debug setting; card look-smoke).
+static func set_look(value: int) -> void:
+	look = clampi(value, Look.TODAY, Look.PALL)
+	_bind_look(material())
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree == null or tree.root == null:
+		return
+	for node in tree.root.find_children(NODE_NAME, "MultiMeshInstance3D", true, false):
+		var smoke := node as FireFieldSmoke
+		if smoke != null:
+			smoke.place(smoke.sites())
+
+
+## Whether `value` (Look) draws with the painted lobes rather than the book.
+static func painted(value: int) -> bool:
+	return value == Look.BILLOWS or value == Look.PALL
+
+
+static func _bind_look(mat: ShaderMaterial) -> void:
+	var shader: Shader = PAINTED_SHADER if painted(look) else SHADER
+	if mat.shader != shader:
+		mat.shader = shader
+	var tune: Dictionary = TUNE[look]
+	for key: String in tune:
+		mat.set_shader_parameter(key, tune[key])
+	mat.set_shader_parameter("lean_dir", _lean_dir)
+	if _book == FireLook.Book.READY:
+		mat.set_shader_parameter("smoke_book", _book_texture)
+		for key: String in _book_bind:
+			mat.set_shader_parameter(key, _book_bind[key])
 
 
 ## Starts loading the smoke book on a thread (once; FireLook.request_book asks with the flames'
@@ -137,6 +266,7 @@ static func release_book(path: String = FireSmokeBook.PATH) -> void:
 		ResourceLoader.load_threaded_get(path)
 	_book = FireLook.Book.NONE
 	_book_texture = null
+	_book_bind = {}
 	if _material != null:
 		_material.set_shader_parameter("smoke_book", null)
 		_material.set_shader_parameter("frames", 0)
@@ -157,6 +287,7 @@ static func _land_book(path: String, loaded: bool) -> void:
 	mat.set_shader_parameter("domain", book.domain)
 	mat.set_shader_parameter("frames", book.frames)
 	_book_texture = texture
+	_book_bind = {"seeds": book.seeds, "domain": book.domain, "frames": book.frames}
 	_book = FireLook.Book.READY
 
 
@@ -173,7 +304,7 @@ static func capacity() -> int:
 ## Raises columns over `clusters` (FireClusters.smoke; document metres, this node's frame).
 func place(clusters: Array[Dictionary]) -> void:
 	_sites = clusters.duplicate()
-	var shown := mini(_sites.size(), FireClusters.MAX_SMOKE)
+	var shown := sites_for(_sites).size()
 	multimesh.visible_instance_count = 0
 	if shown > 0:
 		multimesh.buffer = instance_buffer(_sites)
@@ -193,19 +324,53 @@ func sites() -> Array[Dictionary]:
 
 ## Instances drawn (each column's PER_SITE).
 func live_count() -> int:
-	return mini(_sites.size(), FireClusters.MAX_SMOKE) * PER_SITE
+	return sites_for(_sites).size() * PER_SITE
 
 
-## A column's unit (metres) over `cluster`: its tallest flame, less over a small cluster. Pure.
+## The sites the look in force raises smoke over, from `clusters` (largest first): each cluster
+## within the look's PLACE "merge" metres (level) of a larger site folds into it (its size and
+## blaze added, its top the taller, its place the larger's, the hottest spot), then the first
+## "most" of them. TODAY's are the first MAX_SMOKE clusters as they are. Pure for a given look.
+static func sites_for(clusters: Array[Dictionary]) -> Array[Dictionary]:
+	var place_of: Dictionary = PLACE[look]
+	var reach := float(place_of["merge"])
+	var most := mini(int(place_of["most"]), FireClusters.MAX_SMOKE)
+	if reach <= 0.0:
+		return clusters.slice(0, most)
+	var out: Array[Dictionary] = []
+	for cluster in clusters:
+		var at: Vector3 = cluster["at"]
+		var into := -1
+		for k in out.size():
+			var host: Vector3 = out[k]["at"]
+			if Vector2(host.x - at.x, host.z - at.z).length() <= reach:
+				into = k
+				break
+		if into < 0:
+			out.append(cluster.duplicate())
+			continue
+		var site := out[into]
+		site["size"] = float(site["size"]) + float(cluster["size"])
+		site["blaze"] = float(site.get("blaze", 0.0)) + float(cluster.get("blaze", 0.0))
+		site["top"] = maxf(float(site["top"]), float(cluster["top"]))
+	return out.slice(0, most)
+
+
+## A column's unit (metres) over `cluster`: its tallest flame, less over a small cluster, and in
+## a look that merges (PLACE "grow" over 1) more over a merged site larger than FULL_SIZE. Pure
+## for a given look.
 static func column_unit(cluster: Dictionary) -> float:
-	var share := clampf(float(cluster["size"]) / FULL_SIZE, 0.0, 1.0)
-	return float(cluster["top"]) * lerpf(UNIT_SMALL, 1.0, share)
+	var size := float(cluster["size"])
+	var share := clampf(size / FULL_SIZE, 0.0, 1.0)
+	var grow := clampf(sqrt(size / FULL_SIZE), 1.0, float(PLACE[look]["grow"]))
+	return float(cluster["top"]) * lerpf(UNIT_SMALL, 1.0, share) * grow
 
 
-## Where a column stands over `cluster` (its source; this node's frame). Pure.
+## Where a column stands over `cluster` (its source; this node's frame): the look's PLACE "born"
+## of the tallest flame up (TODAY's BORN_AT). Pure for a given look.
 static func source(cluster: Dictionary) -> Vector3:
 	var at: Vector3 = cluster["at"]
-	return at + Vector3(0.0, float(cluster["top"]) * BORN_AT, 0.0)
+	return at + Vector3(0.0, float(cluster["top"]) * float(PLACE[look]["born"]), 0.0)
 
 
 ## A column's height above its source and its width at the crown (metres), without the lean.
@@ -221,11 +386,13 @@ static func column_extent(cluster: Dictionary) -> Vector2:
 static func instance_buffer(clusters: Array[Dictionary]) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(capacity() * FireLook.INSTANCE_FLOATS)
-	for site in mini(clusters.size(), FireClusters.MAX_SMOKE):
-		var cluster := clusters[site]
+	var sites := sites_for(clusters)
+	var life_s := float(PLACE[look]["life"])
+	for site in sites.size():
+		var cluster := sites[site]
 		var unit := column_unit(cluster)
 		var at := source(cluster)
-		var life := LIFE_S * (1.0 + LIFE_VARY * (fmod(site * 0.618034 + 0.31, 1.0) * 2.0 - 1.0))
+		var life := life_s * (1.0 + LIFE_VARY * (fmod(site * 0.618034 + 0.31, 1.0) * 2.0 - 1.0))
 		for k in PER_SITE:
 			var n := site * PER_SITE + k
 			var i := n * FireLook.INSTANCE_FLOATS
@@ -250,11 +417,29 @@ static func instance_buffer(clusters: Array[Dictionary]) -> PackedFloat32Array:
 static func bounds(clusters: Array[Dictionary]) -> AABB:
 	var box := AABB()
 	var reach := 0.0
-	for site in mini(clusters.size(), FireClusters.MAX_SMOKE):
-		var at := source(clusters[site])
+	var sites := sites_for(clusters)
+	for site in sites.size():
+		var at := source(sites[site])
 		box = AABB(at, Vector3.ZERO) if site == 0 else box.expand(at)
-		reach = maxf(reach, column_unit(clusters[site]))
-	var side := reach * (maxf(LEAN, WindDrift.SMOKE_LEAN_MAX) * RISE + FireSmokeBook.DOMAIN.x)
-	var room := Vector3(side, -reach * FireSmokeBook.DOMAIN.y, side)
-	var top := Vector3(0.0, reach * FireSmokeBook.DOMAIN.z, 0.0)
+		reach = maxf(reach, column_unit(sites[site]))
+	var extent := _look_extent()
+	var room := Vector3(reach * extent.x, -reach * extent.y, reach * extent.x)
+	var top := Vector3(0.0, reach * extent.z, 0.0)
 	return AABB(box.position - room, box.size + room * 2.0 + top)
+
+
+## The look's reach from a source in units: (to either side, the foot below it, the top above).
+## The book's: its frame (FireSmokeBook.DOMAIN) and the widest lean of its top (LEAN or the global
+## wind's WindDrift.SMOKE_LEAN_MAX, x RISE). The painted lobes': the path's run and widest lean,
+## the sway and the largest lobe padded as the shader pads its quad (1.35, plus room for the
+## seed's 1.15).
+static func _look_extent() -> Vector3:
+	if not painted(look):
+		var side := maxf(LEAN, WindDrift.SMOKE_LEAN_MAX) * RISE + FireSmokeBook.DOMAIN.x
+		return Vector3(side, FireSmokeBook.DOMAIN.y, FireSmokeBook.DOMAIN.z)
+	var tune: Dictionary = TUNE[look]
+	var rise := float(tune["rise"])
+	var big := (tune["radius"] as Vector2).y * 1.3 * 1.35
+	var lean_most := WindDrift.SMOKE_LEAN_MAX * rise
+	var side := float(tune["run"]) + lean_most + big * (1.2 + float(tune["sway"]))
+	return Vector3(side, -big, float(tune["lift"]) + rise + big * 1.2)
