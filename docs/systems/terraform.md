@@ -148,7 +148,11 @@ onto primitives for card 6's tools:
   pass from the raw heights before it reached ground the brush never swept, so a held mound kept
   its crest and stood 3 degrees steeper than HeightStroke's by the smooth path, keeping rock patches
   (`test_terra_smooth_mound`: now 1.5 degrees under off, 227 mm worst and 29 mm mean against
-  HeightStroke; what is left is the brush's order, which the passes do not keep).
+  HeightStroke; what is left is the brush's order, which the passes do not keep). Since terra 18
+  smooth bounds: each pass runs only over the bounds of the smooth-weighted samples the next pass
+  (or the tile) reads, and builds its table over those bounds grown by a box; the bits are the same
+  (no digest moved) and a held Smooth's stage fell from 2.1 to 1.3 ms a frame (headless, 25 tiles;
+  the one-pass stage of terra 16 took 0.4).
 - **Flatten, Tier, Tier cut: level (17).** Capsule dabs (HeightStroke's distance to the segment):
   flatten approaches `target_y` by `1 - exp(-4 w seconds)` per dab; a run of tier dabs at one target
   is one completed tier stroke, `HeightBrush.tier_goal` ported to C++ (`LevelKind.flatten_dab`,
@@ -387,7 +391,10 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   authoring editor's stroke writes nothing into `MapDocument.heights`: the grid takes the changed
   tiles, the painted shade field the derive's shade texels (`GroundGrid.shade`, copied in place by
   `PainterGroundField`), the brush and the snap the stroke's live heights
-  (`HeightEditor.external_derived` / `live_heights`, written natively), and `TerraBridge.land_held`
+  (`HeightEditor.external_derived` / `live_heights`, written natively; the brush marches them because
+  `AuthoringEditor.is_sculpting()` counts a core stroke too since card terraform-p3-smooth round 2: on
+  the collision, which follows only at the release, a held Raise's brush walked away from the camera as
+  its mound rose and left a mound up to 3.5 m off HeightStroke's), and `TerraBridge.land_held`
   writes the stroke's heights into the document once, at `end_external`, before the collision,
   the followers and the scatter read them. The derive law (`test_terra_painted_law.gd`) checks it.
   Card terraform-p3-followers: an edge edit's skirt follows each held frame from the derive's own
@@ -665,7 +672,9 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 17 smooth` (card terraform-p3-smooth: the
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 18 smooth bounds` (card
+terraform-p3-smooth round 2: the smooth passes run over the bounds their reads need; same bits, no digest
+moved). Before it, `terra 17 smooth` (card terraform-p3-smooth: the
 smooth stage diffuses in four passes by a per-dab variance that follows the brush radius, so Smooth evens a
 held mound as HeightStroke does; it moves the digests of a map with a smooth stroke). Before it, `terra 16
 falls` (card terraform-p3-falls: the

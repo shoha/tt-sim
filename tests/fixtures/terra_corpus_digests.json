@@ -1,6 +1,6 @@
 {
 	"comment": "Golden digests of TerraDerive over tests/unit/terra_corpus.gd (test_terra_golden.gd). Every platform must derive exactly these; regenerate only when the derive changes on purpose.",
-	"version": "terra 17 smooth",
+	"version": "terra 18 smooth bounds",
 	"cases": {
 		"folded_40x48": {
 			"CT": "635360440604593818",

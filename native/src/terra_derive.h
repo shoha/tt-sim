@@ -108,7 +108,7 @@ public:
 	TerraDerive();
 	~TerraDerive();
 
-	/// "terra 17 smooth": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
+	/// "terra 18 smooth bounds": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,

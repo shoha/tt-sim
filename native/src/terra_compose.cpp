@@ -88,9 +88,36 @@ void smooth_rect(const Grid &g, const Rect &r, const float *Hraw, const float *S
 	for (int j = f.y0; j < f.y1; j++) {
 		std::memcpy(&H[size_t(j - f.y0) * fw], Hraw + int64_t(j) * g.w + f.x0, size_t(fw) * sizeof(float));
 	}
+	// The samples each pass must write, last pass first: the smooth-weighted samples of r for the
+	// last, and for each pass before it those within a box (SMOOTH_R) of what the next one writes,
+	// as bounds. A pass's other samples are never read again, and its table need only span its
+	// bounds grown by a box: the sums are exact, so any table gives the same bits (card
+	// terraform-p3-smooth round 2: a held Smooth's stage 2.1 -> 1.3 ms a frame over 25 tiles,
+	// headless; the one-pass stage before was 0.4).
+	Rect need[SMOOTH_PASSES];
+	Rect want = r;
+	for (int p = SMOOTH_PASSES - 1; p >= 0; p--) {
+		Rect b;
+		bool hit = false;
+		for (int j = want.y0; j < want.y1; j++) {
+			const float *row = SW + int64_t(j) * g.w;
+			for (int i = want.x0; i < want.x1; i++) {
+				if (row[i] > 0.0f) {
+					b = hit ? Rect{ std::min(b.x0, i), std::min(b.y0, j), std::max(b.x1, i + 1), std::max(b.y1, j + 1) }
+							: Rect{ i, j, i + 1, j + 1 };
+					hit = true;
+				}
+			}
+		}
+		need[p] = b;
+		want = hit ? b.grow(SMOOTH_R).clip(g.w, g.h) : Rect();
+	}
 	std::vector<int64_t> S;
 	for (int p = 0; p < SMOOTH_PASSES; p++) {
-		Rect e = r.grow(SMOOTH_R * (SMOOTH_PASSES - 1 - p)).clip(g.w, g.h);
+		Rect e = need[p];
+		if (e.empty()) {
+			continue;
+		}
 		Rect t = e.grow(SMOOTH_R + 1).clip(g.w, g.h);
 		int tw = t.x1 - t.x0 + 1, th = t.y1 - t.y0 + 1;
 		S.assign(size_t(tw) * th, 0);
