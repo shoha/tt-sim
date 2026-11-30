@@ -447,9 +447,53 @@ func _new_water_drawn(wf: PainterWaterField, clock: float) -> bool:
 	return false
 
 
+## Arriving samples of `wf` (their rise timed, water over the bed) whose ground does not draw the
+## bed in `doc`'s wet dressing (the ground shader's water_weights): not wet (A under 255), or 13 cm
+## deep or more (the bed's full depth past its noise) without a full bed weight (R under 255).
+## -1 while the field and the dressing do not cover the grid.
+func _lawn_under_arrival(wf: PainterWaterField, doc: MapDocument) -> int:
+	var a := wf.arrival
+	var f := wf.field
+	var n := doc.samples_x() * doc.samples_z()
+	if f == null or a.size != f.size or f.size.x * f.size.y != n:
+		return -1
+	var dressing := doc.water_dressing
+	if dressing.size() != n * WaterDressing.CHANNELS:
+		return -1
+	var lawn := 0
+	var deep := WaterDressing.BED_FULL_M + WaterDressing.BED_NOISE_M
+	for i in n:
+		if f.depth[i] <= 0.0 or a.start_of(i) == PainterWaterArrival.NONE_T:
+			continue
+		var b := i * WaterDressing.CHANNELS
+		if dressing[b + 3] < 255 or (f.depth[i] >= deep and dressing[b] < 255):
+			lawn += 1
+	return lawn
+
+
+## Whether `rig`'s document dressing is wet (A 255) under every sample of the derive's water at
+## least ScatterHide.DEPTH_M deep (TerraWaterBodies' levels), and there is such water.
+func _bed_drawn(rig: TerraRig) -> bool:
+	var lv := TerraWaterBodies.of(rig.root).levels()
+	var h: PackedFloat32Array = lv.get("h", PackedFloat32Array())
+	var wl: PackedFloat32Array = lv.get("wl", PackedFloat32Array())
+	var dressing := rig.editor.document.water_dressing
+	if h.is_empty() or dressing.size() != h.size() * WaterDressing.CHANNELS:
+		return false
+	var wet := 0
+	for i in h.size():
+		if wl[i] - h[i] >= ScatterHide.DEPTH_M:
+			wet += 1
+			if dressing[i * WaterDressing.CHANNELS + 3] < 255:
+				return false
+	return wet > 0
+
+
 ## From a river's release, every frame draws its preview (WaterBrush's faint ribbon) or its water,
-## and the meadow standing in it goes only once the water draws (round 3: the preview went at the
-## release and the plants on the landing, two frames before any water: a bare bed).
+## the new water draws over its bed and never over lawn (round 5; the critic on round 4: "the first
+## water sits on uncut lawn", the sand bed came with the water editor's dressing 0.5 s later), and
+## the meadow standing in it goes under the held preview, its bed or its water (round 3: the preview
+## went at the release and the plants on the landing, two frames before any water: a bare bed).
 func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -478,6 +522,8 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 	var clock := NOW
 	var gaps := 0
 	var bare := 0
+	var lawn := 0
+	var bed_frame := -1
 	var dropped := -1
 	var drew := -1
 	var standing_before := 0
@@ -490,8 +536,12 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 		brush.track(editor, Vector3.INF, 1.4)
 		var water := _new_water_drawn(wf, clock)
 		var preview := not brush.held.is_empty()
+		var unbedded := _lawn_under_arrival(wf, editor.document)
+		var bed := _bed_drawn(rig)
+		bed_frame = frame if bed_frame < 0 and bed else bed_frame
+		lawn += unbedded if water and unbedded > 0 else (1 if water and unbedded < 0 else 0)
 		gaps += 0 if water or preview else 1
-		bare += 1 if bridge.hiding and not water else 0
+		bare += 1 if bridge.hiding and not (water or bed or preview) else 0
 		drew = frame if drew < 0 and water else drew
 		dropped = frame if dropped < 0 and not preview else dropped
 		# Plants drawn standing in the derive's water: while the preview holds they may (the hide
@@ -504,20 +554,85 @@ func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
 		frame += 1
 	gut.p(
 		(
-			"release: water first drawn on frame %d, preview dropped on %d; plants standing in it "
-			+ "%d before, %d after; hidden %d rows"
+			"release: bed drawn on frame %d, water first drawn on %d, preview dropped on %d; plants "
+			+ "standing in it %d before, %d after; hidden %d rows"
 		)
-		% [drew, dropped, standing_before, standing_after, bridge.last_hidden]
+		% [bed_frame, drew, dropped, standing_before, standing_after, bridge.last_hidden]
 	)
 	assert_gt(drew, 0, "the water draws after the release")
+	assert_between(bed_frame, 0, drew, "its bed draws by the frame its water first does")
+	assert_eq(lawn, 0, "no frame draws new water over a sample whose bed is not drawn")
 	assert_eq(gaps, 0, "no frame with neither the preview nor the water")
 	# The preview goes once the water reads as a patch: SHOWN_S after its first sample draws.
 	var lag := ceili(PainterWaterField.SHOWN_S / FRAME_S) + 1
 	assert_between(dropped, drew, drew + lag, "the preview goes just after the water first draws")
 	assert_eq(standing_after, 0, "no plant stands drawn in the new water once the preview goes")
-	assert_eq(bare, 0, "and none is hidden before the water draws")
+	assert_eq(bare, 0, "and none is hidden with neither its preview, its bed nor its water drawn")
+	_assert_bed_matches_dressing(rig)
 	wf.detach()
 	rig.root.free()
+
+
+## The bed TerraBridge draws (WaterDressing.block from the derived levels) is the water editor's
+## dressing for the same water, byte for byte (the block's distance field sees every wet sample in
+## reach). The derive's own WL and the bodies' levels the water editor reads differ along the banks
+## and at the river's ends: 1307 of 16611 samples past 8 in a channel when measured (round 5), the
+## pop left when that dressing lands; the bound only catches it growing.
+func _assert_bed_matches_dressing(rig: TerraRig) -> void:
+	var doc := rig.editor.document
+	var cols := doc.samples_x()
+	var n := cols * doc.samples_z()
+	var levels := WaterGeometry.levels(doc)
+	var heights := doc.heights
+	# The same water two ways: levels DRY where dry (compute()'s), a surface at the ground (block's).
+	var wl := PackedFloat32Array()
+	wl.resize(n)
+	var lo := Vector2i(cols, doc.samples_z())
+	var hi := Vector2i(-1, -1)
+	for z in doc.samples_z():
+		for x in cols:
+			var i := z * cols + x
+			var wet := heights[i] < levels[i]
+			wl[i] = levels[i] if wet else heights[i]
+			levels[i] = levels[i] if wet else WaterGeometry.DRY
+			if wet:
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, z))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, z))
+	assert_gt(hi.x, lo.x, "the river is wet")
+	var rect := Rect2i(lo, hi - lo + Vector2i.ONE).grow(4)
+	var full := WaterDressing.compute(doc, levels)
+	var block := WaterDressing.block(doc, heights, wl, rect)
+	rect = rect.intersection(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
+	assert_eq(block.size(), rect.get_area() * WaterDressing.CHANNELS, "a block over the rect")
+	var same := 0
+	var off := 0
+	var lv := TerraWaterBodies.of(rig.root).levels()
+	var derived := WaterDressing.block(doc, lv["h"], lv["wl"], rect)
+	var by_channel := PackedInt32Array([0, 0, 0, 0])
+	var worst := PackedInt32Array([0, 0, 0, 0])
+	for z in rect.size.y:
+		for x in rect.size.x:
+			var b := (z * rect.size.x + x) * WaterDressing.CHANNELS
+			var g := ((rect.position.y + z) * cols + rect.position.x + x) * WaterDressing.CHANNELS
+			var equal := true
+			var near := true
+			for c in WaterDressing.CHANNELS:
+				equal = equal and block[b + c] == full[g + c]
+				var d := absi(int(derived[b + c]) - int(doc.water_dressing[g + c]))
+				near = near and d <= 8
+				by_channel[c] += 1 if d > 8 else 0
+				worst[c] = maxi(worst[c], d)
+			same += 1 if equal else 0
+			off += 0 if near else 1
+	gut.p(
+		(
+			"bed block %s: %d of %d samples equal compute(); from the derive's WL %d differ past 8"
+			+ " (per channel %s, worst %s; bed %d us)"
+		)
+		% [rect, same, rect.get_area(), off, by_channel, worst, rig.session().bridge.last_bed_usec]
+	)
+	assert_eq(same, rect.get_area(), "the block is compute()'s field over its rect")
+	assert_lt(off, maxi(rect.get_area() / 10, 1), "the derived bed is near the landed dressing")
 
 
 ## The scatter rows of `rig` drawn (not hidden) standing in the derive's water now.

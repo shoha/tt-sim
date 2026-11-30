@@ -524,7 +524,18 @@ document's record (crossings, structures, walls and the save read them).
   (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time); a released Water stroke keeps its preview (the faint ribbon, a pond's dabs) until then
   (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows neither. Switch off: nothing
   of this runs (`test_terra_water_arrival`).
-  Plants in new water go on the frame it first draws (part 2; round 4 waits for the draw): the
+  The bed under it (round 5; round 4's critic: the first water sat on uncut lawn, since the ground's
+  bed and shore come from the wet dressing the water editor writes 0.3 to 0.5 s later): the
+  conversion's worker also computes the dressing of the samples the landing moved, grown by the
+  shore's reach, from the derived levels (`WaterDressing.block`, compute()'s bytes for the same
+  water); `TerraBridge._draw_bed` writes it into the document's dressing and the ground's texture
+  as the conversion lands, the painted water follows the landing only then, and the water editor's
+  dressing replaces it (its record keeps the dressing from before: `land_external`'s `prior`). So the
+  carved sand bed and beach draw under the held preview and the water arrives over them. Probes of
+  the other two structures (the arrival held until the dressing lands; the preview held over the
+  unreached bed) are in the card's notes. Plants in new water go on the landing, under the held
+  preview (round 5; round 4 waited for the water and a tree in the channel cast a hard teal shadow
+  on the carve; part 2's first form): the
   scatter keeps plants out of the document's water, which the spread landing writes 0.5 to 1.5 s
   later, so `TerraBridge.land()`, on the landing that starts a water conversion with an authoring
   editor, keeps the moved rect and, on the frame the painted water's first new sample draws

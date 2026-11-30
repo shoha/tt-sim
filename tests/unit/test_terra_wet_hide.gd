@@ -103,19 +103,18 @@ func test_a_released_rivers_plants_go_on_its_landing_frame() -> void:
 		await get_tree().process_frame
 		frames += 1
 	assert_true(bridge.hiding, "the landing hid rows")
-	# The frame after the landing: the water is the derive's, the rows still the document's.
+	# The frame after the conversion landed with the bed (round 5: the hide comes with it, and the
+	# water editor's landing and the regeneration may follow within the frame in this rig).
 	var root := on.root
 	var wet := TerraWaterBodies.of(root).levels()
 	wet["rect"] = Rect2i(Vector2i.ZERO, wet["grid"])
 	var standing := _wet_count(scatter, wet, false)
-	gut.p("river landing: %d rows hidden in %d us, %d standing in water, frame %d" % [
+	gut.p("river landing: %d rows hidden in %d us, %d still standing in water, frame %d" % [
 		bridge.last_hidden, bridge.last_hide_usec, standing, frames])
-	assert_gt(standing, 20, "the meadow stood where the river runs")
+	assert_gt(bridge.last_hidden, 20, "the meadow stood where the river runs")
 	assert_eq(_wet_count(scatter, wet, true), 0, "none of them is drawn")
-	assert_eq(scatter.hidden.count(), standing, "each is listed hidden")
+	assert_true(scatter.hidden.count() >= standing, "each still standing is listed hidden")
 	assert_eq(scatter.hidden.last_collapsed, bridge.last_hidden, "each one's instance collapsed")
-	assert_true(scatter.is_regenerating() or on.editor.water.is_working() or bridge.water_pending(),
-		"the water's own landing is still to come")
 	assert_true(await TerraRig.settle(get_tree(), [on, off]), "both idle")
 	assert_false(bridge.hiding, "shown again once the regeneration landed")
 	assert_true(scatter.hidden.is_empty(), "nothing is hidden")
