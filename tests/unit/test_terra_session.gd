@@ -98,14 +98,19 @@ func test_switch_on_without_a_section_makes_no_session() -> void:
 
 func test_the_switch_reads_the_project_setting() -> void:
 	TerraCore.switch_override = null
-	# The switch-on gate run (tests/gut_pre_run_terra_on.gd) sets the setting in memory and marks
-	# the run: there the switch reads on; in every other run the project's default is off.
-	var on_run := Engine.has_meta(&"gut_terra_on")
-	var setting := bool(ProjectSettings.get_setting(TerraCore.SWITCH_SETTING, false))
-	assert_eq(setting, on_run, "default off, or on for the switch-on run")
+	# The switch-off gate leg (tests/gut_pre_run_terra_off.gd) sets the setting false in memory and
+	# marks the run: there the switch reads off; in every other run the default is on (terraform-flip).
+	var on_run := not Engine.has_meta(&"gut_terra_off")
+	assert_true(TerraCore.SWITCH_DEFAULT, "the core defaults on")
+	var setting := bool(
+		ProjectSettings.get_setting(TerraCore.SWITCH_SETTING, TerraCore.SWITCH_DEFAULT)
+	)
+	assert_eq(setting, on_run, "default on, or off for the switch-off run")
 	assert_eq(TerraCore.enabled(), on_run)
 	TerraCore.switch_override = true
 	assert_true(TerraCore.enabled())
+	TerraCore.switch_override = false
+	assert_false(TerraCore.enabled())
 
 
 # --- switch on --------------------------------------------------------------------------

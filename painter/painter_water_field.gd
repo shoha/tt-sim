@@ -60,7 +60,9 @@ extends RefCounted
 ## level times its rise on the worker (PainterWaterArrival.arrive, over the update's changed rect,
 ## from the water clock when it was taken), and the per-sample texture lands with the tiles; a held
 ## follow starts nothing and shows what it changed at once (PainterWaterArrival.hold). The shader
-## blends the surface up from its old level or the bed's film on the clock.
+## draws per pixel what has come so far on the clock: new water's edge travels across its bed, old
+## water's surface rises from its level. waiting() tells the stroke's preview and the wet hide when
+## the first new water shows.
 
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
@@ -77,6 +79,13 @@ const FLUSH_WAIT := 4
 ## stroke's does (about 3 ms of update per thousand samples: a river's landing redoes about 32
 ## thousand); a smaller one runs at once.
 const ASYNC_SAMPLES := 4096
+## The longest (ms of real time) waiting() holds after a settled follow lands: a water clock that
+## stops (Engine.time_scale 0) never keeps a stroke's preview, or the plants in its water, longer.
+const WAIT_CAP_MS := 1500
+## How long (s of the water clock) after its first new sample draws waiting() holds on: the first
+## sample is a speck, so the preview and the plants go once the water reads as a patch (round 4: a
+## frame of bare bed with only that speck in it).
+const SHOWN_S := 0.1
 ## WaterField's packed arrays, copied by clone_field().
 const _CLONED: Array[StringName] = [
 	&"ground", &"w", &"ew", &"depth", &"energy", &"steep", &"shore", &"lateral", &"spill", &"calm",
@@ -123,6 +132,8 @@ var _tex_arrival: ImageTexture = null
 ## only the task touches it until it lands) and its WorkerThreadPool task, -1 when none.
 var _job: Dictionary = {}
 var _task: int = -1
+## Time.get_ticks_msec() when the last settled follow landed (waiting()'s cap).
+var _settled_msec := 0
 ## The rects _take_ground took on the field while the job ran: taken again on its clone at landing.
 var _job_takes: Rect2i = Rect2i()
 ## The source's per-tile meshes, the session, and a follow taken while a job was in flight
@@ -270,6 +281,21 @@ func rebuild() -> void:
 ## Whether a held stroke's worker update is in flight (tests).
 func updating() -> bool:
 	return _task >= 0
+
+
+## True while the new water of a settled follow is not drawn yet: its update in flight or queued,
+## or its first sample's level still under the bed on the water clock (PainterWaterArrival.first_t)
+## or drawn less than SHOWN_S ago, at most WAIT_CAP_MS after it landed. The stroke's preview and
+## the hide of the plants standing in it wait for this (TerraBridge.water_waiting), so a release
+## never draws a frame with neither the preview nor the water (card terraform-p3-arrival round 4).
+func waiting() -> bool:
+	if _task >= 0 and bool(_job.get("settled", false)):
+		return true
+	if bool(_next.get("settled", false)):
+		return true
+	if Time.get_ticks_msec() - _settled_msec > WAIT_CAP_MS:
+		return false
+	return arrival.first_t + SHOWN_S > _clock()
 
 
 ## Lands the worker update in flight now (tests, probes): its result when the task has completed,
@@ -796,6 +822,8 @@ func _install_source_job(job: Dictionary) -> void:
 	field = source.field
 	if job.has("arrival"):
 		arrival = job["arrival"]
+	if bool(job.get("settled", false)):
+		_settled_msec = Time.get_ticks_msec()
 	landings += 1
 	timings["field"] = job["ms"]
 	timings["worker"] = job.get("worker_ms", {})
@@ -828,6 +856,8 @@ func _upload_arrival(img: Image) -> void:
 	_tex_arrival = _fill_texture(_tex_arrival, img)
 	sm.set_shader_parameter(&"fld_arr", _tex_arrival)
 	sm.set_shader_parameter(&"arr_on", true)
+	# Past the last rise's end the shader fetches nothing (a free water once it has arrived).
+	sm.set_shader_parameter(&"arr_end", arrival.end_t)
 
 
 ## No arrival drawn (a rebuild, the detach): the shader skips its fetch.

@@ -3,11 +3,12 @@ extends Node
 ## The terraforming core attached to a loaded map (docs/systems/terraform.md "The session"): one
 ## TerraDerive holding the map's terrain document (MapDocument.terra) and every array derived from
 ## it, kept current as the document is edited, answering height and water queries, and handing the
-## save its derived record. Phase 1: it exists only behind the switch (TerraCore.enabled(), the
-## project setting tt_sim/terrain/core, default off) and only on a map with a terrain section
-## (MapSourceLoader.add_terra_session). Phase 2: its TerraBridge (`bridge`) writes the derived
-## ground into MapDocument.heights on every landing (take_changed() says where), so today's
-## consumers build from it; apply_held() is a gesture's held frame, derived synchronously.
+## save its derived record. It exists only behind the switch (TerraCore.enabled(), the project
+## setting tt_sim/terrain/core, default on since card terraform-flip) and only on a map with a
+## terrain section (MapSourceLoader.add_terra_session). Phase 2: its TerraBridge (`bridge`)
+## writes the derived ground into MapDocument.heights on every landing (take_changed() says
+## where), so today's consumers build from it; apply_held() is a gesture's held frame, derived
+## synchronously.
 ##
 ## Attach. attach() starts the load-time check (TerraCache.derive_and_check: a full derive of a
 ## copy of the document and the comparison with its derived record) on a WorkerThreadPool task and
@@ -177,6 +178,13 @@ func water_at(x: float, z: float) -> float:
 ## is_ready() (TerraDerive.digests() must not run during derive_async).
 func digests() -> Dictionary:
 	return TerraCache.digests_of(_derive) if is_ready() else {}
+
+
+## The settled derive's checked digests (TerraEditor.CHECKED, TerraDerive.checked_digests: hashed
+## on the derive's own thread as it settled, so this read hashes nothing; card terraform-digests),
+## or {} while not is_ready(). Equal to those keys of digests(), bit for bit.
+func checked_digests() -> Dictionary:
+	return _derive.call("checked_digests") if is_ready() else {}
 
 
 ## Applies one edit to the document and the derive (see the header). `edit` is {"op": one of

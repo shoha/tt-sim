@@ -470,10 +470,11 @@ func finish_work() -> void:
 ## `rect` (document samples), the followers and the regrowth. Nothing is recorded: `record` (the
 ## caller's gesture entry; "water_before" set by the caller) gets _finish()'s keys, "bytes" and
 ## "landed" true as the landing finishes, perhaps frames later. What plays is TerraWaterBodies'.
-func land_external(rect: Rect2i, record: Dictionary) -> void:
+## `prior`: the dressing before the edit, when the caller has drawn the new bed into it already.
+func land_external(rect: Rect2i, record: Dictionary, prior: Variant = null) -> void:
 	finish_work()
 	var spec := {"kind": "external", "label": "", "region": rect, "record": record}
-	_start(spec, record.get("water_before", {}))
+	_start(spec, record.get("water_before", {}), prior)
 
 
 ## Waits for a computing edit and drops it, landed or not (the map is closing).
@@ -719,8 +720,8 @@ static func _with_pond(doc: MapDocument, body: WaterBody) -> Array[WaterBody]:
 
 
 ## Starts an edit (compute() on a snapshot; see the header). `before` is the water model the
-## edit's undo returns to.
-func _start(spec: Dictionary, before: Dictionary) -> void:
+## edit's undo returns to; `prior` the dressing it returns to (null: the document's now).
+func _start(spec: Dictionary, before: Dictionary, prior: Variant = null) -> void:
 	var doc := _editor().document
 	timings = {}
 	var snapshot := snapshot_of(doc)
@@ -730,7 +731,7 @@ func _start(spec: Dictionary, before: Dictionary) -> void:
 		"spec": spec,
 		"result": result,
 		"before": before,
-		"dressing_before": doc.water_dressing,
+		"dressing_before": prior if prior is PackedByteArray else doc.water_dressing,
 		"started": Time.get_ticks_usec(),
 	}
 	if use_worker:

@@ -31,6 +31,15 @@ extends BrushMode
 ## TerraWaterTools.add_river (one river primitive) through TerraEditor.carve_river, and the pond
 ## and erase dabs, through AuthoringEditor's stroke routes, into TerraWaterTools' scratch capsule
 ## list, traced on release (PondOutline); the previews are the same.
+## A released stroke's preview (the faint ribbon, a pond's dabs) stays until its water draws
+## (landing(): on primitives the painted water's first new sample, TerraEditor.water_waiting), so
+## the release never shows a frame with neither (card terraform-p3-arrival round 4: a pond's dabs
+## went on the release and the water drew two frames later). On terrain primitives the carved bed
+## takes over instead (card arrival-preview): the preview fades over it from the frame it draws
+## (bed_share()), and the water then arrives over the bed from its head (PainterWaterArrival).
+## A pond's dabs are drawn as one soft-edged shape laid on the ground in the water's luminous
+## shallow blue (_draw_pond()); released, it dissolves from its outline in onto the first pool
+## (pond_cover()) instead of fading.
 
 enum Shape { RIVER, POND }
 
@@ -61,6 +70,29 @@ const NOTHING := "There is no water here to erase."
 const FULL := "The map holds as much water as it can. Erase some to make room."
 const IN_WATER := "That line lies in water already. Draw it from dry ground."
 const DEPTH_LABELS: Array[String] = ["Ankle", "Waist", "Deep"]
+## How long a released stroke's preview takes to fade once its carved bed draws (bed_share()).
+## Card arrival-preview's probe picked this handoff over two others: the preview fading under the
+## water's front (it stayed as a grey film over the unreached bed for most of a second) and the
+## preview turned into a band of the water's colour (a pale striped sheet that hid the arrival).
+const CARVE_FADE_S := 0.12
+## A pond preview's grid (m) and the soft edge inside its outline (m); its fill, a luminous
+## shallow-water blue (lake shallow), opaque enough that the ground barely shows through: a
+## translucent lake over the tan bed mixed to grey (round 6: light lake lit at 1.5 a pale mint
+## sticker, lake at 0.36 lit at 1.2 a dull sage veil and a grey-taupe film over the sand).
+const POND_CELL_M := 0.4
+const POND_SOFT_M := 0.7
+const POND_COLOR := ThemeColors.LAKE_SHALLOW
+const POND_ALPHA := 0.75
+## A released pond's preview dissolves rather than fading: its cover shrinks from the outline in
+## over POND_FADE_S once the bed draws, its front wobbled by soft blobs POND_BLOB_M across
+## (POND_BLOB_SHARE of the order), each point going from veil to bare bed over POND_DISSOLVE of the
+## order, so no frame lays a thin veil over the whole bed. Round 7's probe: the same colour faded by
+## alpha still went grey over the bed for three frames, a dissolve by blobs alone read as scattered
+## patches; this one gathers onto the first pool as it forms.
+const POND_FADE_S := 0.2
+const POND_BLOB_M := 2.0
+const POND_BLOB_SHARE := 0.35
+const POND_DISSOLVE := 0.25
 
 ## The tile (Shape), the depth class a stroke makes (WaterBody.Depth) and a river's flow
 ## speed (WaterBody speed).
@@ -84,11 +116,18 @@ var held := PackedVector2Array()
 var held_radius: float = 0.0
 ## Pond stroke dabs painted so far, for the preview: Vector3(x, z, radius) world.
 var pond_dabs := PackedVector3Array()
+## The last pond stroke's dabs, drawn on after its release until its water draws (landing()).
+var held_dabs := PackedVector3Array()
+## Engine.get_process_frames() of the last release (a river's carve, a pond's end).
+var released_frame := -1
 ## The river's fill (LineRibbon.FILLS; the firefeat_line_tool job shows "even" beside the
 ## default to compare), the fire line's always the same.
 var fill: String = LineRibbon.FILL
 
 var _refusal: String = ""
+## The pond preview's shape (pond_shape()) and the dabs it was built from ([count, first, last]).
+var _pond_shape: Dictionary = {}
+var _pond_key: Array = []
 ## What the last carved river's conditioning wants said (WaterHints.toast_text), or "".
 var _hint: String = ""
 
@@ -217,6 +256,7 @@ func begin(editor: AuthoringEditor, erase: bool, hit: Vector3) -> bool:
 	_refusal = editor.terra.refusal()
 	if _refusal != "":
 		return false
+	held_dabs = PackedVector3Array()
 	if erase:
 		if not editor.terra.erase_water_begin():
 			_refusal = editor.terra.last_refusal if editor.terra.last_refusal != "" else NOTHING
@@ -242,14 +282,57 @@ func refusal() -> String:
 
 
 ## One frame with the pointer's ground point at `hit` (INF: none), the river `half_width`
-## wide: records the line (LineGesture.track), and drops the faint ribbon once its carve has
-## landed.
+## wide: records the line (LineGesture.track), and drops the released stroke's preview (the faint
+## ribbon, a pond's dabs) once it has handed over (holding()).
 func track(editor: AuthoringEditor, hit: Vector3, half_width: float) -> void:
 	gesture.track(hit, half_width)
-	# On terrain primitives the river derives and lands through TerraEditor first (terra.has_work).
-	var working := editor != null and (editor.water.is_working() or editor.terra.has_work())
-	if not held.is_empty() and not working:
-		held = PackedVector2Array()
+	if (held.is_empty() and held_dabs.is_empty()) or holding(editor):
+		return
+	held = PackedVector2Array()
+	held_dabs = PackedVector3Array()
+
+
+## True while the released stroke's preview is still drawn: on terrain primitives until the bed
+## its landing carved has drawn and the preview has faded over it (bed_share()), else, with no bed
+## drawn, while landing().
+func holding(editor: AuthoringEditor) -> bool:
+	if editor != null and editor.terra.active() and _bed_drawn(editor):
+		return bed_share(editor, POND_FADE_S if not held_dabs.is_empty() else CARVE_FADE_S) > 0.0
+	return landing(editor)
+
+
+## The released preview's share of its strength (1: whole): from the frame the bed of this release
+## draws (TerraBridge.bed_frame, the conversion's landing) down to 0 over `fade_s` (a river's
+## ribbon CARVE_FADE_S, a pond's dissolve POND_FADE_S), so the carved bed takes over from the
+## preview and the water arrives over the bed from its head (card arrival-preview: held on to the
+## first water, the preview read as a grey film over the new bed, and a pond's as water that
+## drained before the real water came).
+func bed_share(editor: AuthoringEditor, fade_s: float = CARVE_FADE_S) -> float:
+	if editor == null or not editor.terra.active() or not _bed_drawn(editor):
+		return 1.0
+	var bridge: Object = editor.terra.session().bridge
+	var since := (Time.get_ticks_msec() - int(bridge.get("bed_msec"))) / 1000.0
+	return clampf(1.0 - since / fade_s, 0.0, 1.0)
+
+
+## True once the settled landing of the release on `released_frame` has drawn its bed.
+func _bed_drawn(editor: AuthoringEditor) -> bool:
+	var s := editor.terra.session()
+	if s == null or s.bridge == null:
+		return false
+	var settled := int(s.bridge.get("settled_frame"))
+	return settled >= released_frame and int(s.bridge.get("bed_frame")) >= settled
+
+
+## True while the stroke released on `released_frame` has not drawn its water: on terrain
+## primitives until its derive has landed and its new water shows (TerraEditor.water_waiting),
+## else while the water editor computes the carve.
+func landing(editor: AuthoringEditor) -> bool:
+	if editor == null:
+		return false
+	if editor.terra.active():
+		return editor.terra.water_waiting(released_frame)
+	return editor.water.is_working()
 
 
 ## Where the pointer ray from `origin` along `direction` (world) meets the height of the last
@@ -272,6 +355,7 @@ func carve(editor: AuthoringEditor, half_width: float, slant_of: Callable = Call
 	if line.is_empty():
 		return true
 	line = through_rises(line, ground_reader(editor), slant_of, editor.map_scale())
+	released_frame = Engine.get_process_frames()
 	var id := editor.terra.carve_river(line, PackedFloat32Array([half_width]), depth, speed)
 	if id < 0 and editor.terra.last_refusal != "":
 		_refusal = editor.terra.last_refusal
@@ -347,7 +431,8 @@ static func erased_length(editor: AuthoringEditor) -> float:
 
 ## The previews under the ring on `cursor` (see the header): the river being drawn up to the
 ## pointer at `hit` with half-width `half_width`, or the faint one whose carve computes; with
-## a stroke held (`stroking`), the reaches an erase (`erasing`) will remove, or a pond's dabs.
+## a stroke held (`stroking`), the reaches an erase (`erasing`) will remove, or a pond's dabs;
+## after a release, its ribbon or a pond's dabs until they have faded over its bed (holding()).
 func draw(
 	cursor: BrushCursor,
 	editor: AuthoringEditor,
@@ -361,37 +446,146 @@ func draw(
 		var flow := flow_line(gesture.live(hit), ground_reader(editor))
 		LineRibbon.draw(cursor, ground, flow, half_width, ribbon_style())
 	elif not held.is_empty():
-		LineRibbon.draw(cursor, ground, held, held_radius, ribbon_style(), 0.5)
+		LineRibbon.draw(cursor, ground, held, held_radius, ribbon_style(), 0.5 * bed_share(editor))
 	if not stroking:
+		var share := bed_share(editor, POND_FADE_S) if not held_dabs.is_empty() else 0.0
+		_draw_pond(cursor, editor, held_dabs, share)
 		return
 	if erasing:
 		for pair: Array in erase_courses(editor):
 			LineRibbon.draw(cursor, ground, pair[0], pair[1], LineRibbon.ERASE_STYLE)
 	elif shape == Shape.POND:
-		for dab in pond_dabs:
-			_fill_disc(cursor.canvas, cursor.camera, editor, Vector2(dab.x, dab.y), dab.z)
+		_draw_pond(cursor, editor, pond_dabs, 1.0)
 
 
-## A flat disc of world radius `disc_radius` at world XZ `at`, on the ground there, faintly filled.
-static func _fill_disc(
-	canvas: Control, camera: Camera3D, editor: AuthoringEditor, at: Vector2, disc_radius: float
+## A pond stroke's dabs drawn as pond_shape() on the cursor's glow layer at `strength` (1 whole;
+## less, a released preview dissolving over its bed: pond_cover()), in the scene's light. The shape
+## is built once per set of dabs (a stroke only adds them); a frame only projects its points.
+func _draw_pond(
+	cursor: BrushCursor, editor: AuthoringEditor, dabs: PackedVector3Array, strength: float
 ) -> void:
-	var y := editor.ground_height_at(Vector3(at.x, 0.0, at.y)) + 0.05
+	if dabs.is_empty() or strength <= 0.0:
+		return
+	var key := [dabs.size(), dabs[0], dabs[-1]]
+	if key != _pond_key:
+		_pond_key = key
+		_pond_shape = pond_shape(dabs, LineRibbon.height_reader(editor))
+	var at: PackedVector3Array = _pond_shape.points
+	if at.is_empty():
+		return
+	var light := LineRibbon.light_of({}, FoliageLight.last_sun)
+	var order: PackedFloat32Array = _pond_shape.order
 	var points := PackedVector2Array()
-	for i in 24:
-		var angle := TAU * float(i) / 24.0
-		var p := Vector3(at.x + cos(angle) * disc_radius, y, at.y + sin(angle) * disc_radius)
-		points.append(camera.unproject_position(p))
-	points.append(camera.unproject_position(Vector3(at.x, y, at.y)))
-	var colors := PackedColorArray()
-	colors.resize(points.size())
-	colors.fill(Color(TINT, 0.1))
-	var indices := PackedInt32Array()
-	for i in 24:
-		indices.append_array([24, i, (i + 1) % 24])
+	points.resize(at.size())
+	var colors: PackedColorArray = (_pond_shape.colors as PackedColorArray).duplicate()
+	for k in at.size():
+		points[k] = cursor.camera.unproject_position(at[k])
+		var cover := pond_cover(strength, order[k])
+		var lit := colors[k] * (light * cover)
+		lit.a = colors[k].a * cover
+		colors[k] = lit
+	var item := cursor.glow_item()
 	RenderingServer.canvas_item_add_triangle_array(
-		canvas.get_canvas_item(), indices, points, colors
+		item if item.is_valid() else cursor.canvas.get_canvas_item(),
+		_pond_shape.indices,
+		points,
+		colors
 	)
+
+
+## How much of a released pond preview still stands at a point whose dissolve order is `order`
+## (pond_shape(): 0 on the outline, 1 the last to go) at `strength` (1 whole, 0 gone): the cover
+## goes from 1 to 0 over POND_DISSOLVE of the order as its front passes. Pure.
+static func pond_cover(strength: float, order: float) -> float:
+	var front := (1.0 - strength) * (1.0 + POND_DISSOLVE)
+	return smoothstep(front - POND_DISSOLVE, front, order)
+
+
+## A soft blob noise in 0..1 at world XZ `p`, POND_BLOB_M across (value noise, smoothed). Pure.
+static func pond_blob(p: Vector2) -> float:
+	var g := p / POND_BLOB_M
+	var c := g.floor()
+	var f := g - c
+	f = f * f * (Vector2(3.0, 3.0) - 2.0 * f)
+	var top := lerpf(_lattice(c.x, c.y), _lattice(c.x + 1.0, c.y), f.x)
+	var bottom := lerpf(_lattice(c.x, c.y + 1.0), _lattice(c.x + 1.0, c.y + 1.0), f.x)
+	return lerpf(top, bottom, f.y)
+
+
+## pond_blob()'s value at lattice point (`x`, `z`), in 0..1.
+static func _lattice(x: float, z: float) -> float:
+	var h := sin(x * 127.1 + z * 311.7) * 43758.5453
+	return h - floorf(h)
+
+
+## A pond stroke's dabs (Vector3(x, z, radius) world) as one shape: their union on a POND_CELL_M
+## grid, each point on the ground (`height_of`: LineRibbon.height_reader) lifted 5 cm, filled
+## evenly to a soft edge POND_SOFT_M inside its outline in POND_COLOR at POND_ALPHA, premultiplied
+## for the glow layer, and each point's dissolve order (pond_cover(): its depth inside the outline
+## as a share of the deepest, wobbled by pond_blob()): {"points": world, "colors", "order",
+## "indices"}. Each disc used to be drawn flat at its centre's height and faintly filled, so the
+## overlaps piled up into an airbrushed haze that ran off the ground on a slope (card
+## arrival-preview). Pure but for `height_of`.
+static func pond_shape(dabs: PackedVector3Array, height_of: Callable) -> Dictionary:
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for d in dabs:
+		lo = lo.min(Vector2(d.x - d.z, d.y - d.z))
+		hi = hi.max(Vector2(d.x + d.z, d.y + d.z))
+	var nx := int(ceil((hi.x - lo.x) / POND_CELL_M)) + 1
+	var nz := int(ceil((hi.y - lo.y) / POND_CELL_M)) + 1
+	# Per grid point: how far inside the outline it lies (m), the deepest any disc puts it.
+	var inner := PackedFloat32Array()
+	inner.resize(nx * nz)
+	for d in dabs:
+		var i0 := maxi(0, int(floor((d.x - d.z - lo.x) / POND_CELL_M)))
+		var i1 := mini(nx - 1, int(ceil((d.x + d.z - lo.x) / POND_CELL_M)))
+		var j0 := maxi(0, int(floor((d.y - d.z - lo.y) / POND_CELL_M)))
+		var j1 := mini(nz - 1, int(ceil((d.y + d.z - lo.y) / POND_CELL_M)))
+		for j in range(j0, j1 + 1):
+			for i in range(i0, i1 + 1):
+				var p := lo + Vector2(i, j) * POND_CELL_M
+				var c := d.z - p.distance_to(Vector2(d.x, d.y))
+				inner[j * nx + i] = maxf(inner[j * nx + i], c)
+	var deepest := 0.001
+	for c in inner:
+		deepest = maxf(deepest, c)
+	var slot := PackedInt32Array()
+	slot.resize(nx * nz)
+	slot.fill(-1)
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	var order := PackedFloat32Array()
+	var indices := PackedInt32Array()
+	for j in nz - 1:
+		for i in nx - 1:
+			var corners: Array[Vector2i] = [
+				Vector2i(i, j), Vector2i(i + 1, j), Vector2i(i + 1, j + 1), Vector2i(i, j + 1)
+			]
+			var quad := PackedInt32Array()
+			var any := 0.0
+			for at in corners:
+				quad.append(at.y * nx + at.x)
+				any += maxf(inner[quad[-1]], 0.0)
+			if any <= 0.0:
+				continue
+			for n in 4:
+				var k := quad[n]
+				if slot[k] >= 0:
+					continue
+				slot[k] = points.size()
+				var world := lo + Vector2(corners[n]) * POND_CELL_M
+				var p := Vector3(world.x, 0.0, world.y)
+				p.y = float(height_of.call(p)) + 0.05
+				points.append(p)
+				var a := POND_ALPHA * smoothstep(0.0, 1.0, clampf(inner[k] / POND_SOFT_M, 0.0, 1.0))
+				colors.append(Color(POND_COLOR * a, a))
+				var depth_share := clampf(inner[k] / deepest, 0.0, 1.0)
+				order.append(lerpf(depth_share, pond_blob(world), POND_BLOB_SHARE))
+			indices.append_array(
+				[slot[quad[0]], slot[quad[1]], slot[quad[2]], slot[quad[0]], slot[quad[2]], slot[quad[3]]]
+			)
+	return {"points": points, "colors": colors, "order": order, "indices": indices}
 
 
 # ============================================================================
@@ -450,7 +644,12 @@ func end(brush: BrushTool) -> void:
 		_say_hints(brush, brush.editor.water.river_hints_landed)
 	elif shape == Shape.POND and not brush.press_ctrl and brush.editor != null:
 		_say_hints(brush, brush.editor.water.pond_hints_landed)
+	# A pond's dabs stay drawn until its water does (track() drops them).
+	var kept := pond_dabs if shape == Shape.POND and not brush.press_ctrl else PackedVector3Array()
 	reset()
+	held_dabs = kept
+	if not kept.is_empty():
+		released_frame = Engine.get_process_frames()
 
 
 ## Says what the edit just made has to say (a river: it cut through a rise, an end was kept as
@@ -471,6 +670,7 @@ func _say_hints(brush: BrushTool, landed: Signal) -> void:
 
 func cancel(_brush: BrushTool) -> void:
 	reset()
+	held_dabs = PackedVector3Array()
 
 
 func has_shapes() -> bool:

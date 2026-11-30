@@ -49,10 +49,11 @@ extends RefCounted
 ## Emitted after each landing (do and redo: `redo` true; undo false), once its ground is applied.
 signal landed(redo: bool)
 
-## The toast of a ground tool on a map whose ground is primitives while the core is off.
+## The toast of a ground tool on a map whose ground is primitives while the core is switched off
+## (the switch defaults on since terraform-flip; only a project that sets it false gets here).
 const SWITCH_OFF := (
-	"This map's ground is made of terrain primitives: turn on the terrain core"
-	+ " (project setting tt_sim/terrain/core) to edit it"
+	"This map's ground is made of terrain primitives and the terrain core is switched off:"
+	+ " turn it back on (project setting tt_sim/terrain/core) to edit it"
 )
 ## The toast while the core is on but its native library is not built.
 const NO_CORE := (
@@ -74,6 +75,8 @@ var landings := 0
 ## Microseconds of the last end_gesture() and landing by part: "record" (record_gesture: its
 ## "doc_digest", "history", "edited"), and the landing's "diff" and "digests" (benches).
 var last_land_usec: Dictionary = {}
+## Microseconds of the last begin_gesture() (benches: its "digests_before" read).
+var last_begin_usec := 0
 ## Times finish_work() had to wait for a derive (tests: a press, undo or redo never does).
 var waits := 0
 ## The Sculpt tool's strokes (card terraform-p2-sculpt): the sculpt ops below forward to it.
@@ -196,6 +199,24 @@ func erase_water_begin() -> bool:
 	return _editor().water.erase_water_begin()
 
 
+## Records the Water tool's edit still in flight (AuthoringController, before an undo or a redo, so
+## it takes that one back): while active() a pond or erase release still tracing opens its gesture
+## (TerraWaterTools.finish_traced; its derive stays queued), else today's worker edit lands
+## (WaterEditor.finish_work).
+func finish_water() -> void:
+	if active():
+		water_tools.finish_traced()
+	else:
+		_editor().water.finish_work()
+
+
+## Drops the Water tool's work in flight, landed or not (the map is closing): today's edit
+## (WaterEditor.release) and a release still tracing (TerraWaterTools.release).
+func release_water() -> void:
+	_editor().water.release()
+	water_tools.release()
+
+
 ## The Wall tool's press (WallBrush.press): true when the press may go on to today's WallEditor
 ## edit; false, with last_refusal saying why, when refused.
 func begin_wall_edit() -> bool:
@@ -210,6 +231,9 @@ func begin_wall_edit() -> bool:
 ## waits, since the derives and landings in flight stay queued and this gesture's edits derive and
 ## land after them, in order (see the header).
 func prepare_gesture() -> void:
+	# A pond or erase release still tracing opens its gesture first (a press inside the new pond
+	# finds it).
+	water_tools.finish_traced()
 	var e := _editor()
 	if e != null and not active():
 		e.finish_height_work()
@@ -347,6 +371,9 @@ func _not_yet(tool: String) -> bool:
 ## still queued are applied first (the gesture is built on the document as it stands), and its
 ## edits go behind a cut, so it lands after everything pending (see the header).
 func begin_gesture() -> void:
+	# A release still tracing (TerraWaterTools.finish_traced) lands its gesture before this one.
+	water_tools.finish_traced()
+	var started := Time.get_ticks_usec()
 	var e := _editor()
 	var s := session()
 	while not _waiting.is_empty():
@@ -362,6 +389,7 @@ func begin_gesture() -> void:
 		"digest_before": (e.document.terra as TerraDoc).digest_for(e.document),
 		"digests_before": checked_digests(s) if s != null and s.is_ready() else {},
 	}
+	last_begin_usec = Time.get_ticks_usec() - started
 
 
 ## True between begin_gesture() and end_gesture().
@@ -557,18 +585,36 @@ func apply_check(check: Dictionary) -> void:
 	apply_edits([], {}, true, true, check)
 
 
-## True while a landing is pending, an apply waits for one or the bridge's water conversion runs
+## True while a landing is pending, an apply waits for one, a pond or erase release traces its
+## outline (TerraWaterTools.is_tracing) or the bridge's water conversion runs
 ## (AuthoringEditor.has_height_work).
 func has_work() -> bool:
-	if not _landings.is_empty() or not _waiting.is_empty():
+	if not _landings.is_empty() or not _waiting.is_empty() or water_tools.is_tracing():
 		return true
 	var s := session()
 	return s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
 
 
-## One frame: lands the pending landings whose stage the session has settled (its own settled
-## normally does it first).
+## True while the water of an edit released on process frame `since` is not drawn yet: its derive
+## not landed while work is pending, then its new water not yet shown (TerraBridge.water_waiting;
+## without painted water, while this editor or the water editor still works). A released Water
+## stroke keeps its preview until then (WaterBrush.landing).
+func water_waiting(since: int) -> bool:
+	var s := session()
+	if s == null or s.bridge == null:
+		return false
+	if s.bridge.call("water_view") == null:
+		return has_work() or bool(s.bridge.call("water_waiting"))
+	if int(s.bridge.get("settled_frame")) < since:
+		return has_work()
+	return bool(s.bridge.call("water_waiting"))
+
+
+## One frame: opens a traced release's gesture once its worker is done (TerraWaterTools.step) and
+## lands the pending landings whose stage the session has settled (its own settled normally does it
+## first).
 func step() -> void:
+	water_tools.step()
 	var s := session()
 	if s != null and s.bridge != null:
 		s.bridge.call("step")
@@ -579,6 +625,7 @@ func step() -> void:
 ## at most FINISH_TIMEOUT_USEC): op_of() and a peer's catch-up need the side whole. The one call
 ## here that waits (waits counts each wait); a press, undo or redo never calls it while active().
 func finish_work() -> void:
+	water_tools.finish_traced()
 	var s := session()
 	if s == null:
 		_landings.clear()
@@ -610,14 +657,11 @@ func finish_work() -> void:
 		OS.delay_usec(200)
 
 
-## The CHECKED digests of `s`'s settled derive ({} while it is not ready).
+## The CHECKED digests of `s`'s settled derive ({} while it is not ready): TerraSession's cached
+## copy, hashed on the derive's thread as it settled (card terraform-digests: the whole digests() it
+## replaces cost 5.4 ms on the main thread at 320 ft, at every press, landing and wall sync).
 static func checked_digests(s: TerraSession) -> Dictionary:
-	var all := s.digests()
-	var out := {}
-	for key in CHECKED:
-		if all.has(key):
-			out[key] = all[key]
-	return out
+	return s.checked_digests()
 
 
 # ============================================================================

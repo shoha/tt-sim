@@ -1,15 +1,23 @@
 extends GutTest
 ## New water arriving (card terraform-p3-arrival; PainterWaterArrival, PainterWaterField's source
 ## mode). With the switch on, on the corpus map: when water first appears (every river and the pond
-## of the corpus, from nothing) or a level rises (every wet sample 0.2 m lower before), no sample
-## ever shows its bed with neither water nor its old level on any frame of the arrival, nothing
-## shows above its new level, every sample rises monotonically and stands at its new level once the
-## arrival is over; along a river the start grows with the flow coordinate (upstream first). Through
-## the bridge: a settled landing of a new river times its rise on the worker and turns the shader's
-## arrival on, and a held stroke's frames start nothing (a start never moves later; what a held
-## frame changes shows its new level at once).
+## of the corpus, from nothing) no sample draws water before its own start (the front reaches it)
+## and none at the landing (no film over the whole extent: round 3's pop); when a level rises
+## (every wet sample 0.2 m lower before) no sample ever drops under its old level; nothing shows
+## above its new level, every sample rises monotonically and stands at its new level once the
+## arrival is over; along a river the start grows with the flow coordinate (upstream first). The
+## shore of arriving water is drawn per pixel from the depth (the shader's bilinear blend of each
+## sample's rise left; PainterWaterArrival.left_at): on a round pond it is round at an eighth of a
+## sample and only moves outward, and no new water's surface is lowered (its edge never comes from
+## where the mesh's triangles meet the ground: round 3's zigzag). Through the bridge: a settled
+## landing of a new river times its rise on the worker and turns the shader's arrival on, a held
+## stroke's frames start nothing (a start never moves later; what a held frame changes shows its
+## new level at once), and from a river's release every frame draws its preview or its water, the
+## plants in it going only once the water draws (round 3's blink).
 
 const CELLS := Vector2i(24, 24)
+const MEADOW := "grassland_meadow_summer_s1"
+const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const MAX_FRAMES := 600
 ## The clock the tests take a landing at, and the frame step they check the shader's formula on.
 const NOW := 100.0
@@ -50,11 +58,17 @@ func _material() -> ShaderMaterial:
 
 
 ## Every frame of the arrival `a` timed over `f` from `old_depth` / `old_ew`: the violations of the
-## card's law per kind, and the samples checked.
+## card's law per kind, and the samples checked. Old water must never drop under its old level
+## ("bare"); new water must draw nothing at the landing ("film") nor before its start ("early"),
+## and its surface is never lowered ("sunk": the shader's vertex stage lowers a sample only where
+## its rise is under its depth).
 func _walk(
 	a: PainterWaterArrival, f: WaterField, old_depth: PackedFloat32Array, old_ew: PackedFloat32Array
 ) -> Dictionary:
-	var out := {"bare": 0, "over": 0, "back": 0, "late": 0, "wet": 0, "rose": 0}
+	var out := {
+		"bare": 0, "over": 0, "back": 0, "late": 0, "wet": 0, "rose": 0, "film": 0, "early": 0,
+		"sunk": 0,
+	}
 	var until := (
 		NOW
 		+ PainterWaterArrival.LEAD_S
@@ -67,16 +81,20 @@ func _walk(
 			continue
 		out["wet"] += 1
 		var y: float = f.ew[i]
-		# What the sample must never drop under: its old water, or a film on its bed.
-		var floor_y := (
-			minf(old_ew[i], y) if old_depth[i] > 0.0
-			else minf(f.ground[i] + PainterWaterArrival.FILM_M, y)
-		)
+		var fresh := old_depth[i] <= 0.0
+		var start := a.start_of(i)
+		if fresh:
+			out["film"] += 1 if PainterWaterArrival.drawn(f.depth[i], a.left(i, NOW)) else 0
+			out["sunk"] += 1 if start != PainterWaterArrival.NONE_T and a.data[2 * i] < f.depth[i] else 0
 		var last := -INF
 		var t := NOW
 		while t <= until:
 			var h := a.shown(i, y, t)
-			out["bare"] += 1 if h < floor_y - EPS else 0
+			if fresh:
+				var early := t < start and PainterWaterArrival.drawn(f.depth[i], a.left(i, t))
+				out["early"] += 1 if early else 0
+			else:
+				out["bare"] += 1 if h < minf(old_ew[i], y) - EPS else 0
 			out["over"] += 1 if h > y + EPS else 0
 			out["back"] += 1 if h < last - EPS else 0
 			last = h
@@ -109,7 +127,7 @@ func _upstream_first(a: PainterWaterArrival, f: WaterField) -> Array:
 	return [pairs, wrong]
 
 
-func test_no_frame_shows_a_bare_bed() -> void:
+func test_new_water_draws_only_once_its_front_reaches_it() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -140,8 +158,16 @@ func test_no_frame_shows_a_bare_bed() -> void:
 	assert_gt(walk["wet"], 500, "the corpus has water")
 	assert_eq(timed, walk["wet"], "every new wet sample arrives")
 	assert_gt(walk["rose"], walk["wet"] / 2, "it is not there at once")
-	for kind: String in ["bare", "over", "back", "late"]:
+	for kind: String in ["film", "early", "sunk", "over", "back", "late"]:
 		assert_eq(walk[kind], 0, "new water: no %s sample on any frame" % kind)
+	# The first water drawn is the front's head, not the whole extent.
+	var head := 0
+	for i in n:
+		if f.depth[i] > 0.0 and PainterWaterArrival.drawn(f.depth[i], a.left(i, a.first_t + 0.002)):
+			head += 1
+	gut.p("at the first water (%.3f s on): %d of %d samples drawn" % [a.first_t - NOW, head, timed])
+	assert_gt(head, 0, "first_t is when the first new water draws")
+	assert_lt(head, timed / 10, "and then only the head of the front")
 	assert_gt(order[0], 100, "river samples are timed")
 	assert_eq(order[1], 0, "along a river the start grows with the flow coordinate")
 	assert_lt(a.end_t - NOW, 1.1, "the arrival is over within about a second")
@@ -201,11 +227,13 @@ func _bowl() -> WaterField:
 	return f
 
 
-## The still fill's front is round: samples as far from where the pond fills (its lowest bed
-## sample) start together whatever their direction on the grid. Counting grid steps instead drew
-## the front as a diamond, which the 45-degree camera shows as a hard-edged rectangle growing in the
-## pond (part 3's defect): there a sample on the grid's axis started over 0.1 s before a sample as
-## far away on the diagonal.
+## A pond fed by nothing fills as its level rises: its deepest sample first, and samples as deep
+## start together whatever their direction on the grid, so in this round bowl the front is round
+## (and in a real basin it follows the bed's contours; card arrival-preview: timed by the distance
+## from the lowest sample, the first pool was a regular ellipse cutting across the basin). Counting
+## grid steps drew the front as a diamond, which the 45-degree camera shows as a hard-edged
+## rectangle growing in the pond (part 3's defect): there a sample on the grid's axis started over
+## 0.1 s before a sample as far away on the diagonal.
 @warning_ignore("integer_division")
 func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	var f := _bowl()
@@ -221,7 +249,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	var nx := f.size.x
 	var low := BOWL_C * nx + BOWL_C
 	var t0 := a.start_of(low)
-	# Per band of distance from the lowest sample (0.25 m wide): the earliest and the latest start.
+	# Per band of depth (2 cm): the earliest and the latest start.
 	var lo := {}
 	var hi := {}
 	var wet := 0
@@ -231,8 +259,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 			continue
 		wet += 1
 		before += 1 if i != low and a.start_of(i) <= t0 else 0
-		var r := Vector2(i % nx - BOWL_C, i / nx - BOWL_C).length() * 0.25
-		var band := int(r / 0.25)
+		var band := int(f.depth[i] / 0.02)
 		var t := a.start_of(i) - t0
 		lo[band] = minf(float(lo.get(band, INF)), t)
 		hi[band] = maxf(float(hi.get(band, -INF)), t)
@@ -244,7 +271,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	gut.p(
 		(
 			"bowl: %d wet, %d timed, the seed first at %.3f s; 2.5 m out on the axis %.3f s, on "
-			+ "the diagonal %.3f s; worst spread in a 0.25 m band %.3f s"
+			+ "the diagonal %.3f s; worst spread in a 2 cm band of depth %.3f s"
 		)
 		% [wet, timed, t0 - NOW, axis, diagonal, worst]
 	)
@@ -252,9 +279,169 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	assert_eq(before, 0, "the lowest bed sample fills first")
 	assert_gt(axis, 0.2, "the front takes time to cross the pond")
 	assert_almost_eq(diagonal, axis, 0.01, "as far on the diagonal starts with the axis")
-	# A band 0.25 m wide spans 0.25 m of the front's travel: at its speed here (3.6 m in SPREAD_S)
-	# about 0.04 s; the grid-step front spread 0.2 s and more.
-	assert_lt(worst, 0.05, "every band of distance starts together")
+	# A band 2 cm deep spans 2 % of the bowl's metre of depth: about 0.01 s of the fill here; the
+	# grid-step front spread 0.2 s and more.
+	assert_lt(worst, 0.02, "every band of depth starts together")
+
+
+## An unfed pond's pool grows evenly by area (card arrival-preview round 7): on a basin whose bottom
+## half is within 6 cm of its deepest, timed by the share of the deepest depth that half started in
+## the first 6 % of the fill (a stamp, then a stall); by the share of the body deeper than each
+## sample, a quarter of the pool shows by a quarter of the fill and half by half, deepest first.
+func test_an_unfed_pond_grows_evenly_by_area() -> void:
+	var f := _bowl()
+	var n := f.size.x * f.size.y
+	for z in f.size.y:
+		for x in f.size.x:
+			var i := z * f.size.x + x
+			var r := Vector2(x - BOWL_C, z - BOWL_C).length() * 0.25
+			var depth := 1.0 - 0.01 * r * r if r < 2.5 else 0.9375 * (3.5 - r)
+			f.ground[i] = -depth
+			var wet := depth > 0.02
+			f.depth[i] = depth if wet else 0.0
+			f.ew[i] = 0.0 if wet else WaterGeometry.DRY
+			f.w[i] = 0.0 if wet else WaterGeometry.DRY
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	a.arrive(dry_depth, dry_ew, f, Rect2i(Vector2i.ZERO, f.size), NOW)
+	var starts := PackedFloat32Array()
+	for i in n:
+		if f.depth[i] > 0.0:
+			starts.append(a.start_of(i))
+	starts.sort()
+	var t0 := starts[0]
+	var span := starts[-1] - t0
+	var shares := PackedFloat32Array()
+	for quarter in [0.25, 0.5, 0.75]:
+		var by := starts.bsearch(t0 + span * quarter, false)
+		shares.append(float(by) / starts.size())
+	var low := a.start_of(BOWL_C * f.size.x + BOWL_C)
+	gut.p(
+		(
+			"basin: %d wet over %.3f s; started by a quarter, half, three quarters of it %s"
+			% [starts.size(), span, shares]
+		)
+	)
+	assert_gt(span, 0.2, "the pool takes time to fill")
+	assert_almost_eq(low, t0, EPS, "its deepest sample first")
+	assert_between(shares[0], 0.15, 0.35, "a quarter of the pool by a quarter of the fill")
+	assert_between(shares[1], 0.4, 0.6, "half by half")
+	assert_between(shares[2], 0.65, 0.85, "three quarters by three quarters")
+
+
+## A pond's preview dissolves from its outline in (card arrival-preview round 7: faded by alpha, the
+## water's blue over the tan bed went grey): whole at strength 1 and gone at 0, on the way most of
+## it stands whole or is gone (a front, not a thin veil over all of it), the outline before the
+## middle; drawn in the shallow blue at POND_ALPHA, premultiplied.
+func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
+	var flat := func(_p: Vector3) -> float: return 0.0
+	var shape := WaterBrush.pond_shape(PackedVector3Array([Vector3(0.0, 0.0, 3.0)]), flat)
+	var points: PackedVector3Array = shape.points
+	var colors: PackedColorArray = shape.colors
+	var order: PackedFloat32Array = shape.order
+	assert_eq(order.size(), points.size(), "a dissolve order per point")
+	var middle := 0
+	for k in points.size():
+		var here := Vector2(points[k].x, points[k].z).length()
+		if here < Vector2(points[middle].x, points[middle].z).length():
+			middle = k
+	var whole := 0
+	var gone := 0
+	var partway := 0
+	var rim_late := 0
+	for k in points.size():
+		whole += 1 if WaterBrush.pond_cover(1.0, order[k]) == 1.0 else 0
+		gone += 1 if WaterBrush.pond_cover(0.0, order[k]) == 0.0 else 0
+		var half := WaterBrush.pond_cover(0.5, order[k])
+		partway += 1 if half > 0.05 and half < 0.95 else 0
+		if colors[k].a <= 0.0:
+			rim_late += 1 if WaterBrush.pond_cover(0.6, order[k]) >= 0.5 else 0
+	gut.p("pond preview: %d points, %d partway at half strength" % [points.size(), partway])
+	assert_eq(whole, points.size(), "whole at strength 1")
+	assert_eq(gone, points.size(), "gone at 0")
+	assert_lt(partway, points.size() * 0.4, "at half strength a front, not a veil over all of it")
+	assert_eq(rim_late, 0, "the outline goes first")
+	assert_eq(WaterBrush.pond_cover(0.6, order[middle]), 1.0, "the middle stands longest")
+	var c := colors[middle]
+	assert_almost_eq(c.a, WaterBrush.POND_ALPHA, EPS, "the middle at POND_ALPHA")
+	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "premultiplied")
+
+
+## Where the water `a` arrives over `f` draws at `clock` along the ray at `angle` from the bowl's
+## centre: the radius (m) of the first point, marching out at an eighth of a sample, whose depth
+## (bilinear, as the texture's) less the rise still to come (left_at, the shader's blend) is not
+## drawn. Within MAX_R, where every sample round the point is wet.
+func _front(a: PainterWaterArrival, f: WaterField, angle: float, clock: float) -> float:
+	const MAX_R := 2.8
+	var step := 0.25 / 8.0
+	var dir := Vector2(cos(angle), sin(angle))
+	var r := 0.0
+	while r < MAX_R:
+		var g := Vector2(BOWL_C, BOWL_C) + dir * r / 0.25
+		var b := g.floor()
+		var i := int(b.y) * f.size.x + int(b.x)
+		var fx := g.x - b.x
+		var top := lerpf(f.depth[i], f.depth[i + 1], fx)
+		var bottom := lerpf(f.depth[i + f.size.x], f.depth[i + f.size.x + 1], fx)
+		var depth := lerpf(top, bottom, g.y - b.y)
+		if not PainterWaterArrival.drawn(depth, a.left_at(g, clock)):
+			return r
+		r += step
+	return MAX_R
+
+
+## The shore of arriving water is drawn per pixel (round 3: a regular zigzag along every bank, the
+## mesh's triangles meeting the ground under a surface lowered per vertex): on the round pond, the
+## edge the shader's formula draws is round to a fraction of a sample on every frame of the fill and
+## only moves outward, and no new sample's surface is lowered.
+func test_the_arriving_edge_is_drawn_per_pixel_and_round() -> void:
+	var f := _bowl()
+	var n := f.size.x * f.size.y
+	var dry_depth := PackedFloat32Array()
+	dry_depth.resize(n)
+	dry_depth.fill(-1.0)
+	var dry_ew := PackedFloat32Array()
+	dry_ew.resize(n)
+	dry_ew.fill(WaterGeometry.DRY)
+	var a := PainterWaterArrival.new()
+	a.arrive(dry_depth, dry_ew, f, Rect2i(Vector2i.ZERO, f.size), NOW)
+	var sunk := 0
+	for i in n:
+		if f.depth[i] > 0.0 and a.data[2 * i] < f.depth[i]:
+			sunk += 1
+	assert_eq(sunk, 0, "no new sample's surface is lowered: the vertex stage leaves new water be")
+	var angles := 48
+	var last := PackedFloat32Array()
+	last.resize(angles)
+	last.fill(0.0)
+	var worst := 0.0
+	var back := 0
+	var moving := 0
+	var t := a.first_t
+	var lines := PackedStringArray()
+	while t < a.end_t:
+		var lo := INF
+		var hi := 0.0
+		for k in angles:
+			var r := _front(a, f, TAU * k / angles, t)
+			lo = minf(lo, r)
+			hi = maxf(hi, r)
+			back += 1 if r < last[k] - 1e-4 else 0
+			last[k] = r
+		if lo > 0.0 and hi < 2.8:
+			worst = maxf(worst, hi - lo)
+			moving += 1
+			lines.append("%.3f s %.2f-%.2f m" % [t - NOW, lo, hi])
+		t += FRAME_S
+	gut.p("the edge on %d frames: %s; worst spread %.3f m" % [moving, ", ".join(lines), worst])
+	assert_gt(moving, 3, "the edge travels across the pond over several frames")
+	assert_lt(worst, 0.06, "and is round within a quarter of a sample")
+	assert_eq(back, 0, "and only moves outward")
 
 
 func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
@@ -333,3 +520,229 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	wf.detach()
 	assert_false(bool(mat.get_shader_parameter(&"arr_on")), "the detach turns the arrival off")
 	root.free()
+
+
+## Whether any sample of `wf`'s field whose water arrived draws at `clock` (the shader's law:
+## PainterWaterArrival.drawn on what is still to come).
+func _new_water_drawn(wf: PainterWaterField, clock: float) -> bool:
+	var a := wf.arrival
+	var f := wf.field
+	if f == null or a.size != f.size:
+		return false
+	for i in f.size.x * f.size.y:
+		if f.depth[i] > 0.0 and a.start_of(i) != PainterWaterArrival.NONE_T:
+			if PainterWaterArrival.drawn(f.depth[i], a.left(i, clock)):
+				return true
+	return false
+
+
+## Arriving samples of `wf` (their rise timed, water over the bed) whose ground does not draw the
+## bed in `doc`'s wet dressing (the ground shader's water_weights): not wet (A under 255), or 13 cm
+## deep or more (the bed's full depth past its noise) without a full bed weight (R under 255).
+## -1 while the field and the dressing do not cover the grid.
+func _lawn_under_arrival(wf: PainterWaterField, doc: MapDocument) -> int:
+	var a := wf.arrival
+	var f := wf.field
+	var n := doc.samples_x() * doc.samples_z()
+	if f == null or a.size != f.size or f.size.x * f.size.y != n:
+		return -1
+	var dressing := doc.water_dressing
+	if dressing.size() != n * WaterDressing.CHANNELS:
+		return -1
+	var lawn := 0
+	var deep := WaterDressing.BED_FULL_M + WaterDressing.BED_NOISE_M
+	for i in n:
+		if f.depth[i] <= 0.0 or a.start_of(i) == PainterWaterArrival.NONE_T:
+			continue
+		var b := i * WaterDressing.CHANNELS
+		if dressing[b + 3] < 255 or (f.depth[i] >= deep and dressing[b] < 255):
+			lawn += 1
+	return lawn
+
+
+## Whether `rig`'s document dressing is wet (A 255) under every sample of the derive's water at
+## least ScatterHide.DEPTH_M deep (TerraWaterBodies' levels), and there is such water.
+func _bed_drawn(rig: TerraRig) -> bool:
+	var lv := TerraWaterBodies.of(rig.root).levels()
+	var h: PackedFloat32Array = lv.get("h", PackedFloat32Array())
+	var wl: PackedFloat32Array = lv.get("wl", PackedFloat32Array())
+	var dressing := rig.editor.document.water_dressing
+	if h.is_empty() or dressing.size() != h.size() * WaterDressing.CHANNELS:
+		return false
+	var wet := 0
+	for i in h.size():
+		if wl[i] - h[i] >= ScatterHide.DEPTH_M:
+			wet += 1
+			if dressing[i * WaterDressing.CHANNELS + 3] < 255:
+				return false
+	return wet > 0
+
+
+## From a river's release, every frame draws its preview (WaterBrush's faint ribbon), its bed or its
+## water, the new water draws over its bed and never over lawn (round 5; the critic on round 4: "the
+## first water sits on uncut lawn", the sand bed came with the water editor's dressing 0.5 s later),
+## the preview fades over the bed from the frame the bed draws (card arrival-preview: held to the
+## first water, it read as a grey film over the new bed), and the meadow standing in it goes under
+## the held preview, its bed or its water (round 3: the preview went at the release and the plants
+## on the landing, two frames before any water: a bare bed).
+func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self, true, true)
+	var editor := rig.editor
+	assert_true(editor.begin_stroke(MaskBrush.PAINT, MEADOW))
+	for z in range(-18, 19, 2):
+		editor.stroke_dab(Vector3(-18, 0, z), Vector3(18, 0, z), 2.0, 3.0)
+	editor.end_stroke()
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the meadow grows")
+	var wf := PainterWaterField.new()
+	var mat := _material()
+	assert_true(wf.attach(rig.root, mat), "the painted water draws the map")
+	var bridge := rig.session().bridge as TerraBridge
+	var brush := WaterBrush.new()
+	var line := PackedVector2Array()
+	for p: Vector2 in EAST_FLANK:
+		line.append(rig.corpus.at(p.x, p.y))
+	brush.released_frame = Engine.get_process_frames()
+	assert_gt(editor.terra.carve_river(line, PackedFloat32Array([1.4]), 1), 0, "the river")
+	# The release as WaterBrush.carve leaves it: the faint ribbon held.
+	brush.held = line
+	brush.held_radius = 1.4
+	var clock := NOW
+	var gaps := 0
+	var bare := 0
+	var lawn := 0
+	var bed_frame := -1
+	var dropped := -1
+	var faded := -1.0
+	var drew := -1
+	var standing_before := 0
+	var standing_after := 0
+	var frame := 0
+	while frame < TerraRig.MAX_FRAMES and (dropped < 0 or frame < dropped + 3 or rig.busy()):
+		clock += FRAME_S
+		mat.set_shader_parameter(PainterWater.CLOCK_UNIFORM, clock)
+		editor.step_height_work()
+		brush.track(editor, Vector3.INF, 1.4)
+		var water := _new_water_drawn(wf, clock)
+		var preview := not brush.held.is_empty()
+		var unbedded := _lawn_under_arrival(wf, editor.document)
+		var bed := _bed_drawn(rig)
+		bed_frame = frame if bed_frame < 0 and bed else bed_frame
+		lawn += unbedded if water and unbedded > 0 else (1 if water and unbedded < 0 else 0)
+		gaps += 0 if water or preview or bed else 1
+		bare += 1 if bridge.hiding and not (water or bed or preview) else 0
+		drew = frame if drew < 0 and water else drew
+		if dropped < 0 and not preview:
+			dropped = frame
+			faded = brush.bed_share(editor)
+		# Plants drawn standing in the derive's water: while the preview holds they may (the hide
+		# waits for the water), from the frame it goes none (hidden, or regrown out already).
+		if dropped < 0 or frame <= dropped + 2:
+			var standing := _drawn_in_water(rig)
+			standing_before = maxi(standing_before, standing) if preview else standing_before
+			standing_after += 0 if preview else standing
+		await get_tree().process_frame
+		frame += 1
+	gut.p(
+		(
+			"release: bed drawn on frame %d, water first drawn on %d, preview dropped on %d; plants "
+			+ "standing in it %d before, %d after; hidden %d rows"
+		)
+		% [bed_frame, drew, dropped, standing_before, standing_after, bridge.last_hidden]
+	)
+	assert_gt(drew, 0, "the water draws after the release")
+	assert_between(bed_frame, 0, drew, "its bed draws by the frame its water first does")
+	assert_eq(lawn, 0, "no frame draws new water over a sample whose bed is not drawn")
+	assert_eq(gaps, 0, "no frame with neither the preview, its bed nor the water")
+	# The preview fades over the bed: held until the bed draws, gone CARVE_FADE_S after.
+	assert_gte(bridge.bed_frame, brush.released_frame, "the release's bed draws")
+	assert_gt(dropped, bed_frame, "the preview is held until its bed draws")
+	assert_eq(faded, 0.0, "and has faded over it when it goes")
+	assert_eq(standing_after, 0, "no plant stands drawn in the new water once the preview goes")
+	assert_eq(bare, 0, "and none is hidden with neither its preview, its bed nor its water drawn")
+	_assert_bed_matches_dressing(rig)
+	wf.detach()
+	rig.root.free()
+
+
+## The bed TerraBridge draws (WaterDressing.block from the derived levels) is the water editor's
+## dressing for the same water, byte for byte (the block's distance field sees every wet sample in
+## reach). The derive's own WL and the bodies' levels the water editor reads differ along the banks
+## and at the river's ends: 1307 of 16611 samples past 8 in a channel when measured (round 5), the
+## pop left when that dressing lands; the bound only catches it growing.
+func _assert_bed_matches_dressing(rig: TerraRig) -> void:
+	var doc := rig.editor.document
+	var cols := doc.samples_x()
+	var n := cols * doc.samples_z()
+	var levels := WaterGeometry.levels(doc)
+	var heights := doc.heights
+	# The same water two ways: levels DRY where dry (compute()'s), a surface at the ground (block's).
+	var wl := PackedFloat32Array()
+	wl.resize(n)
+	var lo := Vector2i(cols, doc.samples_z())
+	var hi := Vector2i(-1, -1)
+	for z in doc.samples_z():
+		for x in cols:
+			var i := z * cols + x
+			var wet := heights[i] < levels[i]
+			wl[i] = levels[i] if wet else heights[i]
+			levels[i] = levels[i] if wet else WaterGeometry.DRY
+			if wet:
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, z))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, z))
+	assert_gt(hi.x, lo.x, "the river is wet")
+	var rect := Rect2i(lo, hi - lo + Vector2i.ONE).grow(4)
+	var full := WaterDressing.compute(doc, levels)
+	var block := WaterDressing.block(doc, heights, wl, rect)
+	rect = rect.intersection(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
+	assert_eq(block.size(), rect.get_area() * WaterDressing.CHANNELS, "a block over the rect")
+	var same := 0
+	var off := 0
+	var lv := TerraWaterBodies.of(rig.root).levels()
+	var derived := WaterDressing.block(doc, lv["h"], lv["wl"], rect)
+	var by_channel := PackedInt32Array([0, 0, 0, 0])
+	var worst := PackedInt32Array([0, 0, 0, 0])
+	for z in rect.size.y:
+		for x in rect.size.x:
+			var b := (z * rect.size.x + x) * WaterDressing.CHANNELS
+			var g := ((rect.position.y + z) * cols + rect.position.x + x) * WaterDressing.CHANNELS
+			var equal := true
+			var near := true
+			for c in WaterDressing.CHANNELS:
+				equal = equal and block[b + c] == full[g + c]
+				var d := absi(int(derived[b + c]) - int(doc.water_dressing[g + c]))
+				near = near and d <= 8
+				by_channel[c] += 1 if d > 8 else 0
+				worst[c] = maxi(worst[c], d)
+			same += 1 if equal else 0
+			off += 0 if near else 1
+	gut.p(
+		(
+			"bed block %s: %d of %d samples equal compute(); from the derive's WL %d differ past 8"
+			+ " (per channel %s, worst %s; bed %d us)"
+		)
+		% [rect, same, rect.get_area(), off, by_channel, worst, rig.session().bridge.last_bed_usec]
+	)
+	assert_eq(same, rect.get_area(), "the block is compute()'s field over its rect")
+	assert_lt(off, maxi(rect.get_area() / 10, 1), "the derived bed is near the landed dressing")
+
+
+## The scatter rows of `rig` drawn (not hidden) standing in the derive's water now.
+func _drawn_in_water(rig: TerraRig) -> int:
+	var scatter := rig.editor.scatter
+	var wet := TerraWaterBodies.of(rig.root).levels()
+	if wet.is_empty():
+		return 0
+	wet["rect"] = Rect2i(Vector2i.ZERO, wet["grid"])
+	var n := 0
+	for cell: Vector2i in scatter.cell_keys():
+		var by_asset: Dictionary = (
+			scatter.hidden.shown_rows(scatter, cell) if scatter.hidden != null
+			else scatter.cell_rows(cell)
+		)
+		for asset_id: String in by_asset:
+			n += ScatterHide.wet_rows(by_asset[asset_id], wet).size()
+	return n

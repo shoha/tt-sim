@@ -553,3 +553,16 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   and setting out a map), and tools, settings and other abstract things are non-physical UI. Twee is the failure to
   avoid: wax seals, a window for the time of day, a book for settings, a ruler for measuring, felt boxes and
   figurines standing in for controls. Mock stills of the middle ground are next.
+- **2026-11-30** The middle ground, chosen part by part (board items 69-74, one question per screen over mock round
+  8's M1, M2 and M3; the owner found three whole directions hard to compare, so they were split). The mix:
+  - Before play, the room happens at the desk (the tokens on the chosen sheet), not on the map.
+  - In play, the controls hug the edges as single small controls (M3's layout: no belt or corner panels around
+    them, about 3% of the frame), dressed in M2's material: cream pebbles with rounded dark words, sunflower the
+    one bright colour. Note verbatim: "i think that arranging the player names vertically will likely be more
+    scalable. we'll also likely want to nest tokens that are owned by that player. the text about \"drag a
+    token...\" and \"right click:\" are not necessary and are just clutter." So the players stack vertically, each
+    player's own tokens nest under their name, and play shows no instruction hints.
+  - The token browser is M3's row of pieces along the bottom of the map.
+  - Building keeps M1's rail of tools down the left with the chosen tool's options in a panel beside it.
+  - Settings is M2's: tabs across the top, one card per setting. Note verbatim: "make sure that the controls are
+    aligned vertically in their cards properly and that there is a proper amount of padding to the cards".

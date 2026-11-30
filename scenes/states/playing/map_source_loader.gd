@@ -346,7 +346,7 @@ static func add_fire_field(root: Node3D, doc: MapDocument) -> FireField:
 
 ## Adds a TerraSession (the terraforming core on this map; docs/systems/terraform.md "The
 ## session") to a map root and attaches it to `doc`, only when the switch is on
-## (TerraCore.enabled(), the project setting tt_sim/terrain/core, default off), the document has
+## (TerraCore.enabled(), the project setting tt_sim/terrain/core, default on), the document has
 ## a terrain section and the native library is built. Returns the node or null. With the switch
 ## off nothing of the core runs: a map without a section never even loads its scripts, which are
 ## found by path (TERRA_CORE, TERRA_SESSION) to keep them out of the start-up script graph.

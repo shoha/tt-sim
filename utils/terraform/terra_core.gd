@@ -13,16 +13,19 @@ extends RefCounted
 ## the document's n, corner-aligned and centred, so every second derive sample is a document
 ## sample. Primitive positions are world metres in that frame (the origin is the map centre).
 ##
-## Phase 1: the core runs in the game only behind its switch (enabled(): the project setting
-## SWITCH_SETTING, default off), and then only as a TerraSession on a map that has a terrain
-## section; nothing reads the session yet (docs/systems/terraform.md "The session").
+## The core runs in the game behind its switch (enabled(): the project setting SWITCH_SETTING,
+## default on since card terraform-flip, 2026-11-30), and then only as a TerraSession on a map
+## that has a terrain section (docs/systems/terraform.md "The session"). The off path stays
+## until phase 7 removes it, tested by the gate's switch-off leg.
 
 ## The native class's name, for ClassDB only.
 const CLASS_NAME := "TerraDerive"
-## The project setting that turns the core on for loaded maps (default false).
+## The project setting that turns the core on for loaded maps (default SWITCH_DEFAULT).
 const SWITCH_SETTING := "tt_sim/terrain/core"
+## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
+const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 20 held snap"
+const NATIVE_VERSION := "terra 21 digests"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -70,11 +73,11 @@ static func native_available() -> bool:
 
 
 ## The switch that attaches the core to a loaded map (MapSourceLoader.add_terra_session): the
-## project setting SWITCH_SETTING, default false, unless a test set switch_override.
+## project setting SWITCH_SETTING, default SWITCH_DEFAULT (on), unless a test set switch_override.
 static func enabled() -> bool:
 	if switch_override is bool:
 		return switch_override
-	return bool(ProjectSettings.get_setting(SWITCH_SETTING, false))
+	return bool(ProjectSettings.get_setting(SWITCH_SETTING, SWITCH_DEFAULT))
 
 
 ## The derive grid of a map document: {"size": Vector2i samples per axis, "extent": Vector2

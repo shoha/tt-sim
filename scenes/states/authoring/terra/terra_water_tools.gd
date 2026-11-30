@@ -22,6 +22,11 @@ extends RefCounted
 ## Pond. Dabs are capsules in a scratch list, traced on release (PondOutline.trace) to an outline:
 ## one `add`, or with the press inside a pond one `replace` of that pond's outline merged with the
 ## stroke (it takes the stroke's depth). A new pond never covers another (clipped out of it).
+## The trace is the release's whole cost (33-34 ms for a 3 m brush's 320 dabs at 320 ft, card
+## perf-pond-release), so with use_worker it runs on a worker and the gesture opens on the first
+## frame after it is done (step()). Until then TerraEditor.has_work() holds (the stroke's preview
+## stays, presses wait), and a press, an undo or a redo opens it first (finish_traced()), so the
+## document and the history are those of a release traced in its own frame.
 ##
 ## Erase (Ctrl, either tile). The rivers the stroke touches (their derived lines, within the half
 ## width) are removed whole, with every river whose water ends in one of them (recv_river, followed
@@ -49,11 +54,18 @@ const LEVEL_QUANTUM_M := 0.05
 var last_refusal := ""
 ## The last river add's conditioning ({"max_disp", "changed", "reach_bound"}), for tests.
 var last_river: Dictionary = {}
+## True: a pond or erase release traces its outline on a worker and opens its gesture on a later
+## frame (the game: AuthoringEditor.create with spread_presses). False (tests, the play side): in
+## the release.
+var use_worker := false
 
 var _owner: WeakRef = null
 ## The stroke in progress: {"kind": "pond" or "erase", "dabs": capsules (PondOutline.DAB floats
 ## each, map XZ), "depth", "target": pond id pressed inside, or -1}, or {}.
 var _stroke: Dictionary = {}
+## The release whose outline traces on a worker (use_worker): {"task", "stroke", "removed" (an
+## erase's rivers, read at the release), "result" ({"outline"} once done)}, or {}.
+var _traced: Dictionary = {}
 
 
 func _init(terra: TerraEditor = null) -> void:
@@ -249,17 +261,73 @@ func dab(from: Vector3, to: Vector3, radius: float) -> void:
 	_stroke.dabs = dabs
 
 
-## Ends the stroke: one gesture (see the header). True when it changed anything.
+## Ends the stroke: one gesture (see the header). True when it changed anything; with use_worker,
+## true when it may (its gesture opens once the trace is done: step(), finish_traced()).
 func end_stroke() -> bool:
 	var stroke := _stroke
 	_stroke = {}
 	if stroke.is_empty():
 		return false
 	var te := _terra()
+	var dabs: PackedFloat32Array = stroke.dabs
+	# The rivers an erase takes are read now, from the derive as it has settled at the release.
+	var removed: Array[int] = []
+	if stroke.kind != "pond":
+		removed = erased_by(te.session(), dabs)
+	if not use_worker:
+		return _land(stroke, removed, PondOutline.trace(dabs))
+	var result := {}
+	var task := WorkerThreadPool.add_task(
+		func() -> void: result["outline"] = PondOutline.trace(dabs), false, "Pond outline"
+	)
+	_traced = {"task": task, "stroke": stroke, "removed": removed, "result": result}
+	return true
+
+
+## True while a release's outline is tracing on its worker (TerraEditor.has_work).
+func is_tracing() -> bool:
+	return not _traced.is_empty()
+
+
+## One frame (TerraEditor.step): opens the traced release's gesture once its worker is done.
+func step() -> void:
+	if not _traced.is_empty() and WorkerThreadPool.is_task_completed(int(_traced.task)):
+		finish_traced()
+
+
+## Opens the traced release's gesture now, waiting for its worker: before anything that reads the
+## document's primitives or the history (a press, an undo or a redo, TerraEditor.finish_work), so
+## it lands in its place, as a release traced in its own frame does.
+func finish_traced() -> void:
+	if _traced.is_empty():
+		return
+	var traced := _traced
+	_traced = {}
+	WorkerThreadPool.wait_for_task_completion(int(traced.task))
+	var outline: PackedVector2Array = (traced.result as Dictionary).get(
+		"outline", PackedVector2Array()
+	)
+	_land(traced.stroke, traced.removed, outline)
+
+
+## Waits for a trace in flight and drops it (the map goes away).
+func release() -> void:
+	if not _traced.is_empty():
+		WorkerThreadPool.wait_for_task_completion(int(_traced.task))
+	_traced = {}
+
+
+## The release's gesture from `stroke`'s outline `outline` (PondOutline.trace of its dabs) and an
+## erase's `removed` rivers (erased_by). True when it changed anything.
+func _land(stroke: Dictionary, removed: Array[int], outline: PackedVector2Array) -> bool:
+	var te := _terra()
+	var s := te.session() if te != null else null
+	if s == null:
+		return false
 	var changes := (
-		pond_changes(te.session().terra, stroke)
+		pond_edits(s.terra, stroke, outline)
 		if stroke.kind == "pond"
-		else erase_changes(te.session(), stroke.dabs)
+		else erase_edits(s.terra, removed, outline)
 	)
 	if changes.is_empty():
 		return false
@@ -278,8 +346,15 @@ func cancel_stroke() -> void:
 
 ## The edits a pond stroke `stroke` makes on `terra` (see the header): [] when it painted nothing.
 static func pond_changes(terra: TerraDoc, stroke: Dictionary) -> Array[Dictionary]:
+	return pond_edits(terra, stroke, PondOutline.trace(stroke.dabs))
+
+
+## pond_changes() with the stroke's dabs already traced to `traced` (PondOutline.trace).
+static func pond_edits(
+	terra: TerraDoc, stroke: Dictionary, traced: PackedVector2Array
+) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	var outline := PondOutline.trace(stroke.dabs)
+	var outline := traced
 	if outline.is_empty():
 		return out
 	var depth_m: float = WaterBody.DEPTH_M[clampi(int(stroke.depth), 0, 2)]
@@ -306,13 +381,24 @@ static func pond_changes(terra: TerraDoc, stroke: Dictionary) -> Array[Dictionar
 ## The edits an erase stroke of capsules `dabs` makes on `s`'s document (see the header): the
 ## touched rivers and their tributaries removed, the covered ponds clipped or removed.
 static func erase_changes(s: TerraSession, dabs: PackedFloat32Array) -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	var terra := s.terra
+	return erase_edits(s.terra, erased_by(s, dabs), PondOutline.trace(dabs))
+
+
+## The river primitive ids an erase of capsules `dabs` removes on `s`'s document, by its derive as
+## it has settled now (erased_rivers).
+static func erased_by(s: TerraSession, dabs: PackedFloat32Array) -> Array[int]:
 	var derive := s.settled_derive()
 	var records: Array = derive.call("water_records").get("rivers", []) if derive != null else []
-	for id in erased_rivers(terra, records, dabs):
+	return erased_rivers(s.terra, records, dabs)
+
+
+## erase_changes() with its rivers `removed` (erased_by) and its dabs traced to `cut`.
+static func erase_edits(
+	terra: TerraDoc, removed: Array[int], cut: PackedVector2Array
+) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for id in removed:
 		out.append({"op": "remove", "id": id})
-	var cut := PondOutline.trace(dabs)
 	if cut.is_empty():
 		return out
 	for p: Dictionary in terra.prims:

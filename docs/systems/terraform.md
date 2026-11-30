@@ -13,18 +13,21 @@ in the game calls it yet. Card 2 (terraform-p1-stages) made the chain one loop o
 card 3 (terraform-p1-document) added the terrain section of `map.ttmap` (format 6), and card 4
 (terraform-p1-kinds) the kind registry, card 5 (terraform-p1-cache) the derived record ("The
 derived record"), and card 6 (terraform-p1-session) the `TerraSession` that attaches the core to a
-loaded map behind a switch, off by default ("The session").
+loaded map behind a switch, off by default then (on since terraform-flip; "The session").
 
 Phase 2 (cards terraform-p2-*, plan `phase2_plan.md`) made the core the ground truth of authoring
 when the switch is on and the map has a terrain section: every ground tool edits primitives ("The
 editor", "Tools"), the bridge writes the derive into today's `MapDocument` ("The bridge"), and a new
-map's landform is made of primitives. The switch is still off by default: card terraform-p2-parity
-(2026-11-23) audited parity, benched both arms and made the owner's on/off sheets
-(`D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`); the flip waits for the
-owner. What behaves differently with the switch on, on purpose: erasing a river, pond, path or wall
-removes its carve, bench or pad (nothing is baked); a pond's level re-solves after Ctrl; Terrace,
-Soften and the graded Path are new; steps of 0.75 to 2.5 m are chutes, not falls; walls and fences
-stand on a level pad; river levels are flat reaches (the sloped rapids wait for phase 3).
+map's landform is made of primitives. Card terraform-p2-parity (2026-11-23) audited parity, benched
+both arms and made the owner's on/off sheets
+(`D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`). The switch is ON by
+default since card terraform-flip (2026-11-30, the owner's "Flip it", board item 64, after sheets
+65-67 read "Same or better"); the off path stays, with its consumers intact and tested by the gate's
+switch-off leg ("Tests"), until phase 7 removes it. What behaves differently with the switch on,
+on purpose: erasing a river, pond, path or wall removes its carve, bench or pad (nothing is baked);
+a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new; steps of 0.75 to
+2.5 m are chutes, not falls; walls and fences stand on a level pad; river levels are flat reaches
+(the sloped rapids wait for phase 3).
 
 ## Files
 
@@ -43,7 +46,7 @@ stand on a level pad; river levels are flat reaches (the sloped rapids wait for 
 | `native/src/terra_fields.cpp` | stages 5 and 6: slope, capped distances, the look field, the ground rules |
 | `native/src/terra_consolidate.cpp` | `TerraDerive.consolidate(ids)`: a run of sculpt primitives folded into sculpt rasters (see "Sculpt kinds and folding") |
 | `native/src/terra_derive.{h,cpp}` | the GDCLASS `TerraDerive`: setup, primitives and their seeds, rules, the stage loop, the three solves and the rect bodies' dispatch, queries, digests |
-| `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `enabled()` (the switch: `tt_sim/terrain/core`, default off; `switch_override` for tests) |
+| `utils/terraform/terra_core.gd` | `TerraCore`: `native_available()`, `NATIVE_VERSION`, the built-in kind ids, `grid_for(doc)`, `make_derive(doc)`, `load_rules()`, `enabled()` (the switch: `tt_sim/terrain/core`, default on, `SWITCH_DEFAULT`; `switch_override` for tests) |
 | `utils/terraform/terra_cache.gd` | `TerraCache`: the derived record (`terrain/derived.bin`, digests only): `make_record`, `prepare`, `derive_for`, `check`, `derive_and_check`, `encode` / `decode` |
 | `utils/terraform/terra_session.gd` | `TerraSession`, a Node: the core attached to a loaded map (see "The session") |
 | `utils/terraform/terra_bridge.gd` | `TerraBridge`: the session's derived ground and water written into `MapDocument.heights`, `water_bodies` and `pond_mask` (see "The bridge"); `seed_new_map` |
@@ -320,7 +323,8 @@ named `TerraSession` under the map root) is the core attached to a loaded map. N
 phase 1; phase 2's first card writes its derived heights into `MapDocument` (the S4 bridge).
 
 - **The switch.** `TerraCore.enabled()` reads the project setting `tt_sim/terrain/core` (default
-  false; `TerraCore.switch_override` forces it in tests). `MapSourceLoader.add_terra_session(root,
+  true, `TerraCore.SWITCH_DEFAULT`, since card terraform-flip, 2026-11-30; false until then; a project
+  that sets it false runs the off path; `TerraCore.switch_override` forces it in tests). `MapSourceLoader.add_terra_session(root,
   doc)` is called from `_create_authored_root_async` right after the root shell is made, and adds a
   session only when the document has a terrain section, the switch is on and the library is built.
   Play and authoring open authored maps through that one function (`AuthoringController` and
@@ -511,22 +515,61 @@ document's record (crossings, structures, walls and the save read them).
 - **Water arriving** (card terraform-p3-arrival; owner, phase 3 Q2: "Fill from upstream"). A
   settled landing that brings new water or raises a level does not pop it in: `PainterWaterArrival`
   (`painter/painter_water_arrival.gd`, on the follow's worker over the update's changed rect) gives
-  each such sample the level it rises from (its old water, or a 2 cm film on the bed, so the bed
-  reads wet from the first frame) and a start on PainterWater's one water clock (`p_clock`): along a
-  river by the flow coordinate per owner (upstream first, the front across the new water in at most
-  0.6 s), through still water outward from where it is fed (a river sample or water already there)
-  or from its lowest bed sample, by straight-line distance to the nearest such source (part 3: a
-  count of grid steps made the front a diamond, which the 45-degree camera showed as a hard-edged
-  rectangle growing in the pond); each rises over 0.3 s, all within about 1 s. The shader fetches the
-  per-sample texture (`fld_arr`, RGF) in its vertex stage while `arr_on` and lowers the fragment's
-  depth by what has not come yet. Look only: the field, zones and collision are final at once. A
+  each such sample the rise still to come (from its old water's level, or from 5 cm under its bed
+  where it was dry) and a start on PainterWater's one water clock (`p_clock`): along a river by the
+  flow coordinate per owner (upstream first, the front across the new water in at most 0.6 s),
+  through still water outward from where it is fed (a river sample or water already there), by
+  straight-line distance to the nearest such source (part 3: a count of grid steps made the front a
+  diamond, which the 45-degree camera showed as a hard-edged rectangle growing in the pond), and
+  water fed by nothing as its level rises, its deepest sample first, so the front follows the bed's
+  contours (card arrival-preview: timed from the lowest sample, a pond's first pool was a bullseye
+  whose front cut across the basin as an ellipse), each sample at about the share of the body deeper
+  than it (the body's depths at eight even shares, joined by straight lines in depth, so the edge
+  stays on a contour), so the pool's area grows evenly (round 7: timed by its depth's share of the
+  deepest, a flat-bottomed basin showed half its pool in two frames, then stalled; each sample's own
+  rank, a staircase over the grid's uneven rings, bent a round pond's edge); each rises over 0.3 s,
+  all within about 1 s. The shader reads the per-sample
+  texture (`fld_arr`, RGF) per fragment while `arr_on` and the clock is before `arr_end` (the last
+  rise's end): the four samples round the pixel, each's rise left on the clock, blended bilinearly,
+  lower the depth it draws, and where that depth is under the bed nothing is drawn (fading in over
+  3 cm). So new water's edge is drawn per pixel where its rising level meets the bed and travels
+  across the carved bed with the front (round 4: a 2 cm film over the whole extent read "appears,
+  then deepens", and the surface lowered per vertex met the ground in a regular zigzag along every
+  bank); the wash's bands are soft while water is still to come (round 3's hard-edged deepening
+  disc). Only water that stood there before rises as a surface (the vertex stage lowers a sample
+  whose rise is under its depth). Look only: the field, zones and collision are final at once. A
   held frame starts nothing and shows the samples it moved at once; a rise elsewhere goes on. A map's
-  first fill (the load) shows its water at once. Switch off: nothing of this runs
-  (`test_terra_water_arrival`).
-  Plants in new water go on its landing frame (part 2): the scatter keeps plants out of the
-  document's water, which the spread landing writes 0.5 to 1.5 s later, so `TerraBridge.land()`, on
-  the landing that starts a water conversion with an authoring editor, hands TerraWaterBodies' H2
-  and WL over the moved rect to `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
+  first fill (the load) shows its water at once. `PainterWaterField.waiting()` is true from a settled
+  follow until its first new water has drawn for 0.1 s of the clock, a patch and not a speck
+  (`PainterWaterArrival.first_t`, `SHOWN_S`; capped at 1.5 s of real time). A released Water
+  stroke keeps its preview (the faint ribbon, a pond's dabs drawn as one soft-edged shape on the
+  ground in the water's luminous shallow blue, 0.75 opaque) until its bed (below) draws, then fades
+  the ribbon over 0.12 s and dissolves the pond's shape from its outline in over 0.2 s, its front
+  wobbled by soft 2 m blobs, so it gathers onto the first pool (`WaterBrush.bed_share`,
+  `pond_cover`, `TerraBridge.bed_frame`; card arrival-preview: held to the first water, the ribbon
+  read as a grey film over the new bed and a pond's haze as water that drained before the real water
+  came; round 7: a translucent blue over the tan bed, and any alpha fade of it, mixed to grey), so
+  the carved bed takes over and the water arrives over it; with no bed drawn it waits for the water
+  (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows none of the three. Switch
+  off: nothing of this runs (`test_terra_water_arrival`).
+  The bed under it (round 5; round 4's critic: the first water sat on uncut lawn, since the ground's
+  bed and shore come from the wet dressing the water editor writes 0.3 to 0.5 s later): the
+  conversion's worker also computes the dressing of the samples the landing moved, grown by the
+  shore's reach, from the derived levels (`WaterDressing.block`, compute()'s bytes for the same
+  water); `TerraBridge._draw_bed` writes it into the document's dressing and the ground's texture
+  as the conversion lands, the painted water follows the landing only then, and the water editor's
+  dressing replaces it (its record keeps the dressing from before: `land_external`'s `prior`). So the
+  carved sand bed and beach draw under the held preview and the water arrives over them. Probes of
+  the other two structures (the arrival held until the dressing lands; the preview held over the
+  unreached bed) are in the card's notes. Plants in new water go on the landing, under the held
+  preview (round 5; round 4 waited for the water and a tree in the channel cast a hard teal shadow
+  on the carve; part 2's first form): the
+  scatter keeps plants out of the document's water, which the spread landing writes 0.5 to 1.5 s
+  later, so `TerraBridge.land()`, on the landing that starts a water conversion with an authoring
+  editor, keeps the moved rect and, on the frame the painted water's first new sample draws
+  (`TerraBridge.water_waiting` false; at once without painted water; round 3 hid them on the
+  landing, two frames before any water: a bare bed), hands TerraWaterBodies' H2 and WL over it to
+  `ScatterHide.hide_wet` (`utils/scatter_hide.gd`, made on the
   scatter's `hidden` by path): every row over water at least 5 cm deep has its settled instance
   collapsed in place (the Painted grass marks are those instances) and is listed hidden;
   `cells_applied` names its cells, and the painted trees and bushes read the rows less the hidden
@@ -616,8 +659,11 @@ rects go to the editor's height queue.
   stage (`TerraSession.pause` / `resume`, an edit meanwhile starts a held stage) and `step()` lands it on
   the frame the worker is done. Bench (corpus 200 ft, windowed, two stone walls in consecutive frames, 3
   runs): the second wall's frame 483 ms before, 30.6 ms after (max 31.1), 0 frames over 33; the first
-  wall's frame unchanged (16.1 / 15.5 ms medians). Still waiting: the bridge's `land_external` finishes
-  a water job before starting one.
+  wall's frame unchanged (16.1 / 15.5 ms medians). The bridge's water conversion follows the same rule
+  (card perf-first-use): `TerraBridge.step()` lands a done conversion only once the water editor computes
+  nothing (its landing finishes the water editor's work first, and a sculpt release's wet dressing refresh
+  takes about 390 ms at 320 ft), so the first sculpt release that moved a forest map's water no longer
+  waits 174-389 ms for it in one frame (`test_terra_release_spread`).
 - **The other tools' presses** (cards terraform-p2-noblock2, noblock3). `GroundPresses`
   (`AuthoringEditor.presses`) queues a press made while ground work is in flight and runs it on the
   first frame after the work lands (and no stroke is held), exactly `finish_height_work()` then the
@@ -663,7 +709,7 @@ terrain primitives yet") until its card lands, so those cards edit only their op
 |---|---|---|---|---|
 | Sculpt | `AuthoringEditor.begin_height_stroke`, `height_dab`, `stroke_dab`, `flush`, `end_stroke`, `cancel_stroke` | `begin_sculpt`, `dab`, `flush`, `end_stroke`, `cancel_stroke`, forwarded to `TerraSculpt` (`scenes/states/authoring/terra/terra_sculpt.gd`; see "Sculpt on primitives" below) while no water stroke is open | terraform-p2-sculpt (6) | on primitives |
 | River | `TerraEditor.carve_river` (WaterBrush.carve, after `through_rises`) | `river`: `TerraWaterTools.add_river` (`scenes/states/authoring/terra/terra_water_tools.gd`): the line in map XZ, `WaterCourseFit.condition` (within half a half-width), one `add` of [2 x the widest half-width, `WaterBody.DEPTH_M` of the tile, points]; points past the edge kept (the bridge's `beyond`). The caps first: the reaches it can make (`reach_bound`: one per 2 m of length or per 0.25 m of drop, plus two) must fit `MAX_RIVERS` beside today's, else `FULL`. The derive flips, levels, joins and carves; the bridge's `land_external` dresses (wet rocks, crossings, regrowth) and its record becomes the gesture's water side (`g.water`, `TerraEditor.ground_of`: its props rows come back on undo). `test_terra_water_tools`: the flank river joins the main one at its level, every step of 0.75 m or more is a fall record (since card terraform-p2-chutes, terra 10: steps of 0.75 to 2.5 m are chutes with no fall record, 2.5 m or more falls; `test_terra_low_falls`), uphill flipped, a line over a rise wet along its whole line, `beyond` past the edge, undo and redo exact, a peer matches digests and `MapFingerprint`, two releases in one frame never wait | terraform-p2-water (7) | on primitives |
-| Pond, Water erase | `TerraEditor.paint_pond_begin`, `erase_water_begin` (WaterBrush.begin), then the stroke routes (`is_stroking`, `dab`, `end_stroke`, `cancel_stroke` forward to `water_tools`) | `begin_pond`, `begin_water_erase`: dabs are capsules in a scratch list, traced on release (`PondOutline.trace`, `utils/terraform/pond_outline.gd`: a capsule-distance field on a 0.25 m grid, marching squares, the largest loop, Douglas-Peucker 5 cm) to one `add`, or with the press inside a pond one `replace` of its outline merged with the stroke (`Geometry2D.merge_polygons`); a new pond is clipped out of others. Erase: rivers whose derived line the stroke touches go whole with every river whose `recv_river` chain ends in one (their carve goes too, deliberately); ponds it covers are clipped (`replace`) or removed under 1 m2, and their level re-solves to the new rim (it may rise by the rim's change: measured +1 mm on an extension; the core keeps no old level) | terraform-p2-water (7) | on primitives |
+| Pond, Water erase | `TerraEditor.paint_pond_begin`, `erase_water_begin` (WaterBrush.begin), then the stroke routes (`is_stroking`, `dab`, `end_stroke`, `cancel_stroke` forward to `water_tools`) | `begin_pond`, `begin_water_erase`: dabs are capsules in a scratch list, traced on release (`PondOutline.trace`, `utils/terraform/pond_outline.gd`: a capsule-distance field on a 0.25 m grid, marching squares, the largest loop, Douglas-Peucker 5 cm) to one `add`, or with the press inside a pond one `replace` of its outline merged with the stroke (`Geometry2D.merge_polygons`); a new pond is clipped out of others. Erase: rivers whose derived line the stroke touches go whole with every river whose `recv_river` chain ends in one (their carve goes too, deliberately); ponds it covers are clipped (`replace`) or removed under 1 m2, and their level re-solves to the new rim (it may rise by the rim's change: measured +1 mm on an extension; the core keeps no old level). In the game (`TerraWaterTools.use_worker`) the trace runs on a worker and the gesture opens on the frame after it is done (`step`; `has_work` holds meanwhile); a press, an undo or a redo opens it first (`finish_traced`), so the document and history are those of a release traced in its frame (perf-pond-release: the trace was 33-34 ms of a 45 ms release frame) | terraform-p2-water (7) | on primitives |
 | Paint | `AuthoringEditor.begin_surface_stroke`, `surface_refusal`, the stroke routes | `begin_paint`, `paint_refusal` (`TerraPaint`: a coat per stroke, frames appended held; a new surface name is a `surfaces` edit in the gesture; 64 surfaces a map; the bridge writes `surface_ids` / `surface_weights` and `TerraPaint.land` updates the weight maps, the scatter at the release; fire ash routes through it, plaza paving is `lay_coats` / `unlay_coats`, the landform wash a coat) | terraform-p2-paint-path (8) | on primitives |
 | Path | the Paint hub's Path tab (`PathBrush`, `scenes/states/authoring/path_brush.gd`: a line gesture with an ochre ribbon preview; Ctrl erases paths; switch off: a Paint stroke along the line, ungraded) | `TerraPaint.add_path(line, width, surface)`: one path add, landed as one gesture (bench, grade, steps, surface coat; a switchback's stretches blend into one soft bank, terra 11); `TerraPaint.erase_paths` | terraform-p2-paint-path (8), path-polish, path-seam | release only |
 | Wall | `TerraEditor.begin_wall_edit` (WallBrush.press), then `WallEditor._change` (place, extend, reroll, remove, street split) calls `TerraEditor.sync_walls` | `begin_wall`, `sync_walls`: `TerraWallSync.sync(doc)` (`utils/terraform/terra_wall_sync.gd`, pure) is one `splice` making the wall primitives (kind 7) mirror `doc.walls` in list order, stone and fence only (thickness `WallGeometry.thickness_m`: 0.45 and 0.1 m; a closed wall repeats its first point; a street row adds none; a wall primitive with no wall behind it is dropped); it keeps the matching run at the front and rebuilds the rest under new ids in place. The list change and the sync's gesture are one `AuthoringHistory` group (joining a street split's open group); its ground record `{"walls": {"area"}}` refreshes the walls on the landed pad on do, undo and redo. Undo, redo and a live walls op run `apply_list` alone: the group's terra part carries the pads. `test_terra_walls`: level across the footprint 0.0000 m (bar 2 cm; the slope there 0.33 m), the river opens 19 of 45 line points, undo returns every digest, a peer matches | terraform-p2-walls (9) | on primitives |
@@ -708,7 +754,11 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
 
 ## Versions and the library
 
-`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 20 held snap` (card
+`TerraDerive.version()` is `TerraCore.NATIVE_VERSION`, now `terra 21 digests` (card terraform-digests:
+`checked_digests()`, the CHECKED six a gesture side carries and a peer compares, hashed on the derive's
+own thread as it settles, so a press, a landing, a peer's check and the wall sync read a cached copy
+instead of hashing every array on the main thread, 5.4 ms at 320 ft; the same bits, the "water" digest's
+SHA-256 now native too, `terra_sha256.h`; `test_terra_digests.gd`). Before it, `terra 20 held snap` (card
 terraform-p3-held-path round 2: `doc_moved`, the held snap's filter, HeightEditor.snap_eps_m; the smooth
 stage runs its passes once over the bounding rect of its region, row-parallel, each tile copying from it,
 the same bits; and, in GDScript, held sculpt frames pipelined onto the derive's thread, TerraSession
@@ -801,10 +851,13 @@ treats as a failure.
 
 `tests/unit/terra_corpus.gd` (`TerraCorpus`) is the spike's test scene placed on a map document's
 frame; `tests/unit/terra_rig.gd` (`TerraRig`) loads it through `MapSourceLoader` with an editor over it.
-Phase 2's cards also run the gate once with the switch on: `godot --headless --path <checkout> --script
-res://tools/gut_shards.gd -- -gconfig=tests/.gutconfig_terra_on.json` (its pre-run hook,
-`tests/gut_pre_run_terra_on.gd`, sets `tt_sim/terrain/core` in memory, so every test that leaves
-`switch_override` null runs with the core on). `.github/native/parity.sh` runs `test_terra_golden` on every platform CI builds, debug and
+The gate's default run has the core on (the switch's default since terraform-flip, and CI's). Every
+card that touches the terrain path also runs the gate once with the switch off, until phase 7 removes
+the off path: `godot --headless --path <checkout> --script res://tools/gut_shards.gd --
+-gconfig=tests/.gutconfig_terra_off.json` (its pre-run hook, `tests/gut_pre_run_terra_off.gd`, sets
+`tt_sim/terrain/core` false in memory and the engine meta `gut_terra_off`, so every test that leaves
+`switch_override` null runs on the off path; until the flip this leg was `.gutconfig_terra_on.json`,
+the switch on). CI runs only the default. `.github/native/parity.sh` runs `test_terra_golden` on every platform CI builds, debug and
 release, and fails if it is pending or does not report its matched digests. A platform that
 disagrees is a bug in `terra_math.h`, never in the fixture. A deliberate change to the derive (a
 stage, a constant, the ground rules) regenerates the fixture: the failing test prints the new
