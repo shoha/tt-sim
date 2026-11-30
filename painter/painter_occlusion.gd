@@ -36,6 +36,10 @@ extends RefCounted
 ## foot: the field is a plan view, and under stones at a cliff's edge the mark ran down the wall. A
 ## footprint too small for the field to hold (under half a texel) is not drawn at all: its cast
 ## shadow and its darker foot ground it.
+## On an authored terrain only structures and tokens write into the field: every scatter body and
+## a tree's trunk is a site (PainterSites, a dab of its own foot), and a crown and a bush leave
+## nothing, grounded by their cast shadows (cards painter-terrain-contact, painter-trunk-contact,
+## painter-bush-contact). The pools and seams of trees, bushes and larger bodies are a GLB map's.
 ## Tokens are the only moving things: their feet discs go in a small uniform array refreshed
 ## when one moved (one pass over the token group a frame, no field rebuild).
 ## Base gradients (the second half of the look): a trunk, a rock or a log is a step darker over
@@ -497,6 +501,7 @@ static func field_layout(extent: Vector2) -> Rect2:
 
 ## The painted trees and bushes: a pool under the crown's projection (centre halfway from the
 ## trunk to the crown's middle), and the trunk's foot (a site on an authored terrain, `_tree`).
+## A bush is `_bush`: nothing on an authored terrain.
 func _add_trees(marks: Array, sites: Array) -> void:
 	var host: Object = _surfaces.call("trees")
 	if host == null:
@@ -510,9 +515,7 @@ func _add_trees(marks: Array, sites: Array) -> void:
 		var mid := box.get_center()
 		_count += 1
 		if bool(t["bush"]):
-			# A bush: its own footprint and a thin seam round it.
-			marks.append(disc(POOL_CH, p.x + mid.x, p.z + mid.z, half * 1.35))
-			marks.append(disc(CORE_CH, p.x + mid.x, p.z + mid.z, half * 0.95))
+			_bush(marks, p.x + mid.x, p.z + mid.z, half)
 			continue
 		# The trunk's foot and radius from the stem's first point (PainterTreePack's "foot").
 		var foot: Vector3 = (t["d"] as Dictionary).get("foot", Vector3.ZERO)
@@ -698,6 +701,18 @@ func _tree(
 		disc(POOL_CH, (foot.x + crown.x) * 0.5, (foot.z + crown.z) * 0.5, half * 0.5 + 0.5)
 	)
 	marks.append(disc(CORE_CH, foot.x, foot.z, trunk_seam(height)))
+
+
+## A painted bush whose plan's middle is at world (x, z), `half` metres across its wider half. On an
+## authored terrain it writes NOTHING into the field and is no site (card painter-bush-contact: the
+## pool, its own disc grown a third, read as a ring round the bush in its shade, and the bush has
+## no stem to mark; its own cast shadow grounds it, as a boulder's and a tree's do). On a GLB map
+## it keeps that pool and a seam disc just inside its plan.
+func _bush(marks: Array, x: float, z: float, half: float) -> void:
+	if all_sites:
+		return
+	marks.append(disc(POOL_CH, x, z, half * 1.35))
+	marks.append(disc(CORE_CH, x, z, half * 0.95))
 
 
 ## The nominal radius (metres) of the seam at the foot of a trunk `height` metres tall.
