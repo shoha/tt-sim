@@ -191,6 +191,7 @@ const TEST_PREFIXES: Array[String] = [
 	"_painter-path-open_",
 	"_painter-path-release_",
 	"_painter-mm-readback_",
+	"_painter-bush-contact_",
 	"_water-corpus_",
 	"_clipmap3_",
 	"_clipmap4_",

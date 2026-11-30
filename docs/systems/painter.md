@@ -643,7 +643,9 @@ wall, or under a token's feet, and no trunk or stone was darker where it met the
   painter-tree-ground halved the trunk's and widened the wall's). On an authored terrain a tree,
   like every scatter body, now writes neither into the field: its trunk is a dab site of the
   trunk's own radius and its crown has no pool (card painter-trunk-contact, "One contact rule for
-  every body" below); a tree's pool and seam above are a GLB map's only. Each footprint
+  every body" below); a tree's pool and seam above are a GLB map's only. A bush writes nothing
+  either (card painter-bush-contact: its pool showed as a deeper oval inside its own cast shadow,
+  the owner's "contact rings"); its pool and seam are a GLB map's only too. Each footprint
   is a coverage whose 0.5 contour is its nominal edge (`cover`), the texels keep the maximum. The
   painted ground shader reads it with one fetch (a no-op branch when off) and thresholds it through
   its own brush noise, so a pool is a flat stroke-edged shape, not a blur. The pool was the ground's
@@ -667,7 +669,7 @@ wall, or under a token's feet, and no trunk or stone was darker where it met the
   out the sky, not the sun, so each shadow is darkest at its root and sunlit ground stays lit.
   `occ-pool` went from 0.42 to 0.85 since it now only deepens shade. The seam keeps 0.6 of its
   weight in the sun (`SEAM_LIT`), full in the shade (on an authored terrain trees have neither pool
-  nor seam since card painter-trunk-contact); a trunk's seam was halved (a metre-wide seam in
+  nor seam since card painter-trunk-contact, bushes since card painter-bush-contact); a trunk's seam was halved (a metre-wide seam in
   the sun was still a grey plate at zoom 16), a wall's widened to 0.45 m (weak at the walls at zoom
   16 through the yard's wash), and both shaders read the field 0.3 m toward
   the sun (`foliage_sun`, `SEAM_LEAN_M`), so a seam sits more on the side its shadow falls; still
@@ -3176,8 +3178,9 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   third of the body on the side away from the sun) and write NOTHING into the contact field. A
   boulder of 0.9 m and over used to keep the field's all-round ring (pool and seam, 0.25 m
   texels: an olive oval round it in sun); that ring is gone. What stays in the field on an
-  authored terrain: bushes, structures and tokens (trees left it with card painter-trunk-contact,
-  below: a trunk is a site, a crown has no pool). `radius()` and
+  authored terrain: structures and tokens (trees left it with card painter-trunk-contact, below: a
+  trunk is a site, a crown has no pool; bushes with card painter-bush-contact, below: nothing at
+  all). `radius()` and
   `holds()` (the 0.45 m limit) stay for a GLB map only, which has no heightfield to lay a dab on:
   a larger body there keeps its box (pool, seam, foot height).
   - **A long body** (a log) is told by its sections, not its box (the sawn log lies askew in its
@@ -3220,6 +3223,18 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
     crown's shade, which the build no longer has. In-run GPU A/B against main 067a817d, build
     minus main, twice each: forest +0.005 / 0.000 ms, orchard +0.001 / -0.041 ms, wide +0.010 /
     +0.006 ms.
+  - **Bushes (card painter-bush-contact, 2026-11-29; look-pending).** Owner, 2026-11-30: "it looks
+    like bushes maybe still have the contact rings around them on the ground. should these have
+    been removed?" A painted bush still wrote its pool (its plan's disc grown a third) and a seam
+    disc into the field; the pool, drawn in shade only, showed as a deeper oval inside the bush's
+    own cast shadow. On an authored terrain a bush now writes nothing (`PainterOcclusion._bush`)
+    and is no site: it has no stem, its lowest pads meet the ground themselves, and a site of its
+    plan would put its away third inside its own shadow, where the trunk's mark hardly showed. A
+    GLB map keeps both discs. Evidence: `compare/painter_bush_contact/` (`pair.png`, main | build,
+    14 h and 18 h, bushes in the open and under an oak, Eevee and Venusaur; `notes.md`): main's
+    deeper ovals in the bushes' shadows are gone, the shadow is one tone, and the cast shadow
+    grounds each bush; nothing changes on sunlit ground. Field bake on that map (65 bushes, whole):
+    5.5 to 5.9 ms on main, 0.3 ms now (0 marks against 130).
   - **Cost** (in-run A/B against main f8dc0562, twice each, measured with the shade line on,
     build minus main): torture wide -0.027 / -0.014 ms, torture edge 0.000 / +0.018 ms, falls
     f1_o -0.025 / -0.016 ms, falls wide -0.016 / -0.024 ms. A whole bake of the field falls from
