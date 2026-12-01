@@ -304,13 +304,11 @@ func test_display_says_more_below_until_the_scroll_reaches_the_end() -> void:
 	assert_almost_eq(hint.modulate.a, 0.0, 0.01, "a short tab has nothing below")
 
 
-## A sheet opened straight onto Sound (the job's board shots) under each strip look: Sound's cards
-## take their places a sort after the first read, which saw them stacked on the first guess. The
-## pebble must follow the settled layout (r4b: it faded in and stayed, with nothing below).
-func test_a_sheet_opened_onto_a_short_tab_hides_more_below_under_every_look() -> void:
-	var was := SettingsMenu.opening_pick
-	for look in [IconRail.PickLook.PILL, IconRail.PickLook.TAB, IconRail.PickLook.WELL]:
-		SettingsMenu.opening_pick = look
+## A sheet opened straight onto Sound (the job's board shots): Sound's cards take their places a
+## sort after the first read, which saw them stacked on the first guess. The pebble must follow the
+## settled layout (r4b: it faded in and stayed, with nothing below).
+func test_a_sheet_opened_onto_a_short_tab_hides_more_below() -> void:
+	for look in [0]:
 		var viewport := SubViewport.new()
 		viewport.size = Vector2i(1280, 720)
 		add_child_autofree(viewport)
@@ -324,16 +322,13 @@ func test_a_sheet_opened_onto_a_short_tab_hides_more_below_under_every_look() ->
 		assert_almost_eq(hint.modulate.a, 0.0, 0.01, "look %d: More below stays hidden" % look)
 		viewport.queue_free()
 		await wait_process_frames(2)
-	SettingsMenu.opening_pick = was
 
 
 ## The sheet sizes from the canvas alone (ui-mix-settings-polish P2-2): a sheet opened onto Display
 ## and then moved to Sound, and one opened straight onto Sound, stand on the same top and bottom
-## edges, under every look (r4: 593 against 640 px tall at 720p); the footer keeps the sheet's foot.
+## edges (r4: 593 against 640 px tall at 720p); the footer keeps the sheet's foot.
 func test_the_sheet_keeps_its_edges_whichever_section_it_opens_on() -> void:
-	var was := SettingsMenu.opening_pick
-	for look in [IconRail.PickLook.PILL, IconRail.PickLook.TAB, IconRail.PickLook.WELL]:
-		SettingsMenu.opening_pick = look
+	for look in [0]:
 		var rects: Array[Rect2] = []
 		var feet: Array[float] = []
 		for straight in [false, true]:
@@ -357,7 +352,6 @@ func test_the_sheet_keeps_its_edges_whichever_section_it_opens_on() -> void:
 			var b := rects[1].position.y if k == 0 else rects[1].end.y
 			assert_almost_eq(b, a, 0.5, "look %d: the %s edge" % [look, side])
 		assert_almost_eq(feet[1], feet[0], 0.5, "look %d: the footer's foot" % look)
-	SettingsMenu.opening_pick = was
 
 
 ## Never empty sheet beside More below (polish-b: Display's list, snapped short to whole cards,

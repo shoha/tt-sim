@@ -267,7 +267,7 @@ func _define_pebble_words() -> void:
 	# alone measured 3.93:1 at 720 Auto; softer than live words, still 4.5:1 there.
 	var off_desk := (ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF] as Color).lerp(ThemeColors.INK, 0.5)
 	define_variant_style("PebbleWordsOffDesk", "Label", inherit(words, {font_color = off_desk}))
-	# A Settings section picked in the sunken well (IconRail.PickLook.WELL): its word in ink.
+	# The picked map tool's word under its ink disc (IconRail.discs): in ink.
 	define_variant_style(
 		"RailLabelPicked",
 		"Label",

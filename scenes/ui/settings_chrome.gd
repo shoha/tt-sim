@@ -116,11 +116,9 @@ func _build_more() -> void:
 			# A redraw follows every layout that settles the bar (a wrapped line, a freshly shown
 			# tab), where a change signal can come while the sizes are still the first guess.
 			scroll.draw.connect(_update_more)
-			# The strip's look sets the list's height (A's strip is taller), so the list resizing
-			# after a look is built reads again.
+			# The list resizing after the strip is built reads again.
 			scroll.resized.connect(_update_more)
 	tabs.tab_changed.connect(_on_tab_changed)
-	_menu.section_rail.pick_look_changed.connect(_on_tab_changed)
 
 
 func _scroll_page() -> void:

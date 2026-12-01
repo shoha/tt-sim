@@ -88,15 +88,6 @@ const PANEL_MAX := Vector2(960.0, 688.0)
 ## width (design px).
 const SEARCH_SCRIPT := "res://scenes/ui/primitives/inset_field.gd"
 const SEARCH_WIDTH := 260.0
-## How the picked section is marked (IconRail.PickLook; UI mix card 2 round 4, ruling 13, the
-## owner on board item 97): the game's one tab-strip pick (IconRail.STRIP_PICK), which the asset
-## browser's kinds take too. TAB, the ink folder tab standing on a rule over the content, is the
-## default: the pick is joined to the page it opens. PILL and WELL stay one constant away.
-const SECTION_PICK := IconRail.STRIP_PICK
-
-## The look the next sheet opens with: SECTION_PICK, unless a review capture sets another (the
-## board's A, B and C, each opened under its own look; ui-mix-settings r3).
-static var opening_pick: int = SECTION_PICK
 
 var header: MenuHeader
 ## The search field in the header (an InsetField); typing hides every card and section without a
@@ -460,13 +451,9 @@ func _on_panel_ready() -> void:
 	section_rail.show_labels = _canvas().y >= COMPACT_HEIGHT
 	section_rail.focusable = true
 	section_rail.one_stop = true
-	# The mix's tab pebbles would lose the owner's three pick looks (board item 103, A, B and C
-	# behind IconRail.STRIP_PICK), so the sections stay this labelled rail, its first chip on the
-	# cards' left edge (SectionRailMargin). The header's rule follows the look, live.
-	section_rail.pick_look_changed.connect(_restyle_header_rule)
-	section_rail.pick_look = opening_pick as IconRail.PickLook
-	# Each look's strip has its own height, so the list snaps to whole cards again after a change.
-	section_rail.pick_look_changed.connect(_fit_panel.unbind(1))
+	# The picked section is the ink pill (board item 103, "A: ink pill"), its first pill on the
+	# cards' left edge (SectionRailMargin); the header's faint rule under the title closes the
+	# header above the strip.
 	_populate_section_rail()
 	_build_search()
 	_fit_panel()
@@ -529,14 +516,6 @@ func _build_footer() -> void:
 	done_button.tooltip_text = "Close Settings (Esc)"
 	done_button.pressed.connect(_on_close_pressed)
 	footer.add_child(done_button)
-
-
-## Under the folder tab (B) its ink rule heads the page, so the header's soft rule goes: two rules
-## would frame the tab row (round 4c). Under the pill (A) and the well (C) the soft rule stays. Runs
-## whenever the strip's look changes, so a live switch restyles the sheet too.
-func _restyle_header_rule(look: int = section_rail.pick_look) -> void:
-	if header:
-		header.rule.visible = look != IconRail.PickLook.TAB
 
 
 ## The canvas the sheet lays out in, in logical pixels (the window under the Interface size).
