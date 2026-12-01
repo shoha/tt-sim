@@ -82,9 +82,13 @@ func add_tile(
 	tile.name = String(id) if not String(id).is_empty() else "Tile%d" % get_child_count()
 	tile.text = label
 	tile.toggle_mode = true
-	tile.theme_type_variation = &"Tile"
+	# A picture tile's pick is a card's, an ink ring; a word tile's the small controls' ink fill.
+	tile.theme_type_variation = &"PictureTile" if photo_icons else &"Tile"
 	tile.custom_minimum_size = tile_min_size
 	tile.icon = icon_texture if icon_texture else IconButton.load_icon(icon_name)
+	if photo_icons and icon_texture == null:
+		# A picture tile always shows a picture (round 4, ruling 3): with none, the placeholder.
+		tile.icon = PlaceholderPicture.make(label, placeholder_size(tile_min_size))
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tile.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 	tile.tooltip_text = tooltip
@@ -104,6 +108,9 @@ func add_tile(
 			"icon_focus_color",
 		]:
 			tile.add_theme_color_override(state, Color.WHITE)
+		# Disabled, the picture fades toward the paper (the theme's PictureTile, ruling 4); the pick
+		# ring lies over its frame (ruling 2).
+		PickRingOverlay.attach(tile)
 	if not multi_select:
 		if not _group:
 			_group = ButtonGroup.new()
@@ -116,6 +123,12 @@ func add_tile(
 	_tiles[id] = tile
 	_fit_columns()
 	return tile
+
+
+## The placeholder picture's size in a tile of `tile_size`: the tile's width less its pads, half
+## its height (a wide strip, as the biome thumbnails are). Pure.
+static func placeholder_size(tile_size: Vector2) -> Vector2i:
+	return Vector2i(maxi(int(tile_size.x) - 8, 24), maxi(int(tile_size.y * 0.5), 16))
 
 
 func has_tile(id: StringName) -> bool:

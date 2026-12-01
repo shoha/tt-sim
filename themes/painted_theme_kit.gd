@@ -16,6 +16,8 @@ extends ProgrammaticTheme
 
 const NUNITO := preload("res://assets/fonts/nunito/Nunito-Variable.ttf")
 const FOCUS_RING := preload("res://themes/focus_ring_style.gd")
+const PICK_RING_STYLE := preload("res://themes/pick_ring_style.gd")
+const SWITCH_HOVER_STYLE := preload("res://themes/switch_hover_style.gd")
 
 # Spacing scale (S1)
 const SPACE_1 := 4
@@ -42,6 +44,10 @@ const RADIUS_PILL := 64
 ## The ink ring that marks a picked card or row, on its own edge (inside it, so it moves
 ## nothing; focus is the double ring 4 px outside).
 const PICK_RING := 3
+## How far a picture tile's or a card's pick ring stands inside its edge (UI mix card 2 round 4,
+## ruling 2): the 1 px rim, then a band of the fill 3 px wide, so the band holds 3 real px down to
+## Interface size 1.0; the ring lies over the picture's frame (PickRingOverlay).
+const PICK_BAND_INSET := 4
 
 # Type scale (T1): the mix's four sizes. The earlier roles keep their names and take a step:
 # the wordmark and a screen's title the heading size, a section heading the title size, a
@@ -199,9 +205,11 @@ func lift(lifted := false) -> Dictionary:
 	return {shadow_color = ThemeColors.SHADOW_REST, shadow_size = 10, shadow_offset = Vector2(0, 4)}
 
 
-## The focus ring (I1): the offset double ring (FocusRingStyle), a 2 px cream gap then 2 px
+## The focus ring (I1): the offset double ring (FocusRingStyle), a 1 px cream gap then 3 px
 ## of ink, 4 px outside a control of `radius` in all. The cream gap holds it apart from an ink
 ## selection and lights it over a dark board; the ink reads on the sheet and on light grass.
+## UI mix card 2: 3 px of ink (it was 2), so the ring holds 3:1 on a 1:1 crop at 720, where the
+## round 4 critic read a 2 px ring as a slightly heavier rim; the reach stays 4 (ShadowGutter).
 func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 	return {
 		type = "stylebox_script",
@@ -209,13 +217,52 @@ func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 		corner_radius = radius,
 		ring_color = c(ThemeColors.FOCUS),
 		gap_color = c(ThemeColors.FOCUS_GAP),
-		ring_width = 2,
-		gap_width = 2,
+		ring_width = 3,
+		gap_width = 1,
 		expand_margin_left = 4.0,
 		expand_margin_top = 4.0,
 		expand_margin_right = 4.0,
 		expand_margin_bottom = 4.0,
 	}
+
+
+## The pick of a tile or a card (PickRingStyle): `rest` (a box() item) with an ink ring `width`
+## px wide laid `inset` px INSIDE its edge, a band of the fill between it and the rim, so it never
+## reads as the focus ring, which stands outside with its cream gap. The content margins should
+## clear inset + width, unless `over` lays the ring over the content (a picture's frame; drawn by
+## PickRingOverlay). `extra` goes on the rest box (a hovered pick's fill, its lift).
+func picked_inside(
+	rest: Dictionary, radius: int, inset := 2, width := PICK_RING, extra := {}, over := false
+) -> Dictionary:
+	var shown: Dictionary = inherit(rest, extra)
+	var style := {
+		type = "stylebox_script",
+		script = PICK_RING_STYLE,
+		base = _create_stylebox_from_dict(shown),
+		ring_color = c(ThemeColors.SELECTED),
+		ring_width = width,
+		ring_inset = inset,
+		corner_radius = radius,
+		over_content = over,
+	}
+	for side: String in ["left", "top", "right", "bottom"]:
+		style["content_margin_" + side] = shown.get("content_margin_" + side, 0)
+	return style
+
+
+## The one disabled form (UI mix card 2 round 3, the coordinator's ruling): flat, no fill, no
+## shadow or lift, only the control's rim on the surface it sits on, so a control that cannot act
+## reads as hollow on the sheet, the parchment and the desk alike; its words take the soft role.
+## The rim is the pebble's faint one (EDGE, 2 px) on every kind, so a live control with a firm
+## outline (a Ghost pebble, a segment) still differs from its disabled self by more than words.
+## `rest` is the control's box at rest (its radius and pads are kept).
+func hollow(rest: Dictionary) -> Dictionary:
+	var off: Dictionary = rest.duplicate()
+	off.bg_color = Color(c(ThemeColors.SURFACE), 0.0)
+	off.draw_center = false
+	off.shadow_size = 0
+	off.merge(edge(2, c(ThemeColors.EDGE)), true)
+	return off
 
 
 ## An icon `width` x `height` px drawn from SVG `body` markup at 1x. Colours come in through

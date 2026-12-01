@@ -172,13 +172,24 @@ func define_toggles() -> void:
 	}
 	var on := _switch(true, 1.0)
 	var off := _switch(false, 1.0)
-	var on_disabled := _switch(true, 0.45)
-	var off_disabled := _switch(false, 0.45)
+	var on_disabled := _switch_off(true)
+	var off_disabled := _switch_off(false)
+	# The switch ends flush with the button's right edge (UI mix card 2 round 3: the 4 px pad put
+	# a SettingCard's switch 28 px in where its slider and segments stand 24); the focus ring
+	# overhangs the card's padding instead. Under the pointer the switch grows a step in a deeper
+	# role (SwitchHoverStyle), never a wash of the row: hover is never focus.
+	var flush := {content_margin_right = 0}
+	var switch_rest: Dictionary = inherit(plain, flush)
 	define_style(
 		"CheckButton",
 		inherit(
 			base,
 			{
+				normal = switch_rest,
+				pressed = switch_rest,
+				disabled = switch_rest,
+				hover = _switch_hover(ThemeColors.TEXT, switch_rest),
+				hover_pressed = _switch_hover(ThemeColors.STATE_HOVER, switch_rest),
 				checked = on,
 				unchecked = off,
 				checked_disabled = on_disabled,
@@ -242,20 +253,29 @@ func define_toggles() -> void:
 func define_ranges() -> void:
 	define_style("HSlider", _slider(false))
 	define_style("VSlider", _slider(true))
-	# A slider whose effect is switched off (a toggle row with its check off: Fog, Glow): the
-	# fill and the knob in the soft text role, so it reads as waiting, not live. The knob is
-	# hollowed to the inset paper with a faint rim, no brighter than the empty check beside it.
-	var off_widen := {expand_margin_top = 1.5, expand_margin_bottom = 1.5}
-	var off_fill := box(Color(c(ThemeColors.TEXT_SOFT), 0.6), RADIUS_PILL, 0, 0, off_widen)
-	var off_knob := _knob(ThemeColors.TEXT_SOFT, 0.4, ThemeColors.SURFACE_INSET)
+	# A slider that cannot act (a toggle row with its check off: Fog, Glow; any slider set not
+	# editable takes this variation, as the engine has no disabled track): the one disabled form,
+	# so the track greys too (round 3): the rail hollow, an outline in the track role, the fill
+	# and the knob's ring in that role, no green-grey.
+	var off_rail := box(
+		Color(c(ThemeColors.SURFACE), 0.0),
+		RADIUS_PILL,
+		0,
+		0,
+		inherit(edge(2, c(ThemeColors.TRACK)), {content_margin_top = 3, content_margin_bottom = 3})
+	)
+	var off_fill := box(c(ThemeColors.TRACK), RADIUS_PILL)
+	var off_knob := _knob(ThemeColors.TRACK, 1.0)
 	define_variant_style(
 		"SliderOff",
 		"HSlider",
 		{
+			slider = off_rail,
 			grabber_area = off_fill,
 			grabber_area_highlight = off_fill,
 			grabber = off_knob,
 			grabber_highlight = off_knob,
+			grabber_disabled = off_knob,
 		}
 	)
 	define_style(
@@ -307,9 +327,37 @@ func define_tabs() -> void:
 		icon_unselected_color = c(ThemeColors.TEXT_SOFT),
 	}
 	define_style("TabBar", tabs)
-	define_style(
+	var clear_panel := box(Color(c(ThemeColors.SURFACE), 0.0), 0)
+	define_style("TabContainer", inherit(tabs, {panel = clear_panel, side_margin = 0}))
+	# The game's tab strips mark their pick one way (IconRail.STRIP_PICK, round 4c): these draw the
+	# Settings rail's folder tab (B) and sunken well (C) on a native strip (the asset browser's
+	# kinds). B: the ink tab, foot square, 8 px in from the end of a 2 px ink rule (the panel's top)
+	# that runs the strip's whole width. C: the inset well with ink words (no tick: a stylebox
+	# cannot centre one under the word).
+	var folder: Dictionary = inherit(
+		selected, {corner_radius_bottom_left = 0, corner_radius_bottom_right = 0}
+	)
+	var rule: Dictionary = inherit(
+		clear_panel, {border_color = c(ThemeColors.STATE), border_width_top = 2}
+	)
+	define_variant_style(
+		"TabContainerFolder",
 		"TabContainer",
-		inherit(tabs, {panel = box(Color(c(ThemeColors.SURFACE), 0.0), 0), side_margin = 0})
+		inherit(tabs, {tab_selected = folder, panel = rule, side_margin = 8})
+	)
+	var well: Dictionary = inherit(selected, {bg_color = c(ThemeColors.SURFACE_INSET)})
+	define_variant_style(
+		"TabContainerWell",
+		"TabContainer",
+		inherit(
+			tabs,
+			{
+				tab_selected = well,
+				panel = clear_panel,
+				side_margin = 0,
+				font_selected_color = c(ThemeColors.TEXT),
+			}
+		)
 	)
 
 
@@ -431,17 +479,18 @@ func check_icon(checked: bool, radio: bool, alpha: float) -> ImageTexture:
 	return svg_icon(20, 20, body)
 
 
-## The 36x20 switch, a filled pill in both states so each holds 3:1 against the surface:
-## on is the state role with the knob at the right, off the track role with the knob at the
-## left. The knob is the on-state colour either way, so only its place and the track change.
+## The 52x28 switch (the mix's, card 2), a filled pill in both states so each holds 3:1
+## against the surface: on is the state role with the knob at the right, off the track role
+## with the knob at the left. The 20 px knob is the on-state colour (cream) either way, 4 px in
+## from the track's ends, so only its place and the track change.
 func _switch(checked: bool, alpha: float) -> ImageTexture:
 	var track_role := ThemeColors.STATE if checked else ThemeColors.TRACK
-	var track := '<rect x="0" y="0" width="36" height="20" rx="10" %s/>'
-	var knob := '<circle cx="%d" cy="10" r="7" %s/>'
-	var knob_x := 26 if checked else 10
+	var track := '<rect x="0" y="0" width="52" height="28" rx="14" %s/>'
+	var knob := '<circle cx="%d" cy="14" r="10" %s/>'
+	var knob_x := 38 if checked else 14
 	return svg_icon(
-		36,
-		20,
+		52,
+		28,
 		(
 			track % paint("fill", track_role, alpha)
 			+ knob % [knob_x, paint("fill", ThemeColors.ON_STATE, alpha)]
@@ -449,41 +498,73 @@ func _switch(checked: bool, alpha: float) -> ImageTexture:
 	)
 
 
-## A slider's items: the 3 px track rail, the 6 px fill over it and the knob, laid across
-## (`vertical` false) or up.
+## The disabled switch (UI mix card 2 round 3, the one disabled form): hollow, its track an
+## outline in the track role (3:1 on the sheet and the parchment) and its knob the same role at
+## the off or on end, flat, with no green-grey (the ink at 0.45 was).
+func _switch_off(checked: bool) -> ImageTexture:
+	var track := '<rect x="1" y="1" width="50" height="26" rx="13" fill="none" %s stroke-width="2"/>'
+	var knob := '<circle cx="%d" cy="14" r="8" %s/>'
+	return svg_icon(
+		52,
+		28,
+		(
+			track % paint("stroke", ThemeColors.TRACK)
+			+ knob % [38 if checked else 14, paint("fill", ThemeColors.TRACK)]
+		)
+	)
+
+
+## A switch's box under the pointer: SwitchHoverStyle, a pill 2 px round the 52x28 switch in
+## `role` (ink round the off track, the ink's hover round the on one), on `rest`'s margins.
+func _switch_hover(role: StringName, rest: Dictionary) -> Dictionary:
+	var style := {
+		type = "stylebox_script",
+		script = SWITCH_HOVER_STYLE,
+		halo_color = c(role),
+		switch_size = Vector2(52, 28),
+		grow = 2.0,
+	}
+	for side: String in ["left", "top", "right", "bottom"]:
+		style["content_margin_" + side] = rest.get("content_margin_" + side, 0)
+	return style
+
+
+## A slider's items (the mix's, card 2): the 6 px track in the track role (3:1 on cards and
+## pebbles), the 6 px ink fill over it and the 22 px cream knob ringed in ink, laid across
+## (`vertical` false) or up. Godot keeps the knob inside the control's rect, so its travel is
+## inset by its radius and it never stands on the value's words. Godot draws the highlight items
+## for the pointer and for focus alike, so they are the pointer's answer (a larger knob with a
+## heavier ring, round 3); focus is the double ring round the whole slider (the SliderFocusRing
+## variation, as HSlider has no focus item), drawn by SliderFocus.
 func _slider(vertical: bool) -> Dictionary:
 	var across := ["top", "bottom"] if not vertical else ["left", "right"]
 	var rail := {}
-	var widen := {}
 	for side: String in across:
-		rail["content_margin_" + side] = 1.5
-		widen["expand_margin_" + side] = 1.5
-	var fill := box(c(ThemeColors.STATE), RADIUS_PILL, 0, 0, widen)
+		rail["content_margin_" + side] = 3
+	var fill := box(c(ThemeColors.STATE), RADIUS_PILL)
 	return {
 		slider = box(c(ThemeColors.TRACK), RADIUS_PILL, 0, 0, rail),
 		grabber_area = fill,
 		grabber_area_highlight = inherit(fill, {bg_color = c(ThemeColors.STATE_HOVER)}),
 		grabber = _knob(ThemeColors.STATE, 1.0),
-		grabber_highlight = _knob_lit(ThemeColors.STATE_HOVER),
-		grabber_disabled = _knob(ThemeColors.TEXT_SOFT, 0.5),
+		grabber_highlight = _knob_grown(ThemeColors.STATE_HOVER),
+		grabber_disabled = _knob(ThemeColors.TRACK, 1.0),
 	}
 
 
-## The knob under the pointer or keyboard focus (a Slider has no focus style: Godot draws its
-## highlight items for both): the disc inside a 2 px ring in the focus role (I1), so a slider
-## reached by Tab is seen as a ring, not a shade.
-func _knob_lit(role: StringName) -> ImageTexture:
-	var halo := '<circle cx="14" cy="14" r="12.5" fill="none" %s stroke-width="2"/>'
-	var disc := '<circle cx="14" cy="14" r="7.5" %s %s stroke-width="3"/>'
-	var body := disc % [paint("fill", ThemeColors.SURFACE_RAISED, 1.0), paint("stroke", role, 1.0)]
-	var ring_paint := paint("stroke", ThemeColors.FOCUS, 1.0)
-	return svg_icon(28, 28, (halo % ring_paint) + body)
+## The knob under the pointer (and, by the engine, under focus too): 26 px over the knob's 22,
+## its ring 4 px over 3, in the ink's hover; no ring outside it, which is focus's (SliderFocus).
+func _knob_grown(role: StringName) -> ImageTexture:
+	var disc := '<circle cx="13" cy="13" r="11" %s %s stroke-width="4"/>'
+	return svg_icon(
+		26, 26, disc % [paint("fill", ThemeColors.PANE, 1.0), paint("stroke", role, 1.0)]
+	)
 
 
-## The 20 px slider knob: a raised disc with a ring in `role`.
+## The 22 px slider knob: a cream disc with a 3 px ring in `role`.
 func _knob(
-	role: StringName, alpha: float, fill_role: StringName = ThemeColors.SURFACE_RAISED
+	role: StringName, alpha: float, fill_role: StringName = ThemeColors.PANE
 ) -> ImageTexture:
-	var disc := '<circle cx="10" cy="10" r="7.5" %s %s stroke-width="3"/>'
+	var disc := '<circle cx="11" cy="11" r="9.5" %s %s stroke-width="3"/>'
 	var fill := paint("fill", fill_role, 1.0)
-	return svg_icon(20, 20, disc % [fill, paint("stroke", role, alpha)])
+	return svg_icon(22, 22, disc % [fill, paint("stroke", role, alpha)])

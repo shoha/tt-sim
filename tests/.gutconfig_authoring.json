@@ -18,6 +18,7 @@
 		"res://tests/unit/test_painter_edit_hitch2.gd",
 		"res://tests/unit/test_painter_ground_siblings.gd",
 		"res://tests/unit/test_ground_shade_field.gd",
+		"res://tests/unit/test_ground_form_map.gd",
 		"res://tests/unit/test_painter_grass_marks.gd",
 		"res://tests/unit/test_painter_ground_paths.gd",
 		"res://tests/unit/test_painter_fields.gd",

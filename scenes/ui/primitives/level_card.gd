@@ -161,6 +161,8 @@ func _init() -> void:
 	_caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text_column.add_child(_caption)
+	# The pick ring lies over the picture's frame, a band of the card's fill outside it (round 4).
+	PickRingOverlay.attach(self)
 
 	pressed.connect(_on_pressed)
 	gui_input.connect(_on_gui_input)
