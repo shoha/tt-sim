@@ -81,6 +81,7 @@ in `SHOTS`, faded in and out (raised cosine) and peak-normalized to -3 dBFS, 16-
 | File | Font | Licence |
 |---|---|---|
 | `assets/fonts/urbanist/Urbanist-Variable.ttf` | Urbanist, Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist) | SIL Open Font License 1.1, `assets/fonts/urbanist/OFL.txt` |
+| `assets/fonts/urbanist/Urbanist-Text.ttf` | Urbanist, modified: figures removed from the character map so they fall back to Inter (`tools/fonts/urbanist_text_font.gd`). A Modified Version under the OFL (Urbanist reserves no font name); Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist) | SIL Open Font License 1.1, `assets/fonts/urbanist/OFL.txt` |
 | `assets/fonts/Inter-VariableFont_opsz,wght.ttf` | Inter, The Inter Project Authors (https://github.com/rsms/inter) | SIL Open Font License 1.1, `assets/fonts/Inter-OFL.txt` |
 
 ## Vendored addons

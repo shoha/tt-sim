@@ -656,3 +656,8 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
 - **2026-12-01** Urbanist in the game (board item 111, merged 2be371ec; Nunito against Urbanist on title, Settings,
   Paint and the play screen's Visuals card at 720): "Good", no note. Closes the type change; the bare 1 (reads as l at
   caption size) is fixed by card ui-type-digits, which the item named.
+- **2026-12-01** The Visuals card's sections (board item 112, spike ui-visuals-bar d4406d70: A a floating worded bar
+  beside the card, B worded tabs inside the card, C no section bar): "C", no note. Sky, Color, Weather, Water, Film and
+  World become small pebbles left of the time pebble (which stays Sun); the open one shows its word; the card holds
+  one section with no navigation inside it. Known costs to solve in the build: words at rest (icons until hovered or
+  picked), a home for Show values, and the card's place relative to its own pebble.

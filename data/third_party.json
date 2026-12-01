@@ -98,6 +98,16 @@
 			"text_path": "res://assets/fonts/urbanist/OFL.txt"
 		},
 		{
+			"id": "urbanist-text",
+			"group": "Art, sound and type",
+			"name": "Urbanist, modified",
+			"what": "Urbanist, modified: figures removed from the character map so they fall back to Inter (tools/fonts/urbanist_text_font.gd).",
+			"licence": "SIL Open Font License 1.1",
+			"covers": ["assets/fonts/urbanist/Urbanist-Text.ttf"],
+			"reflow": true,
+			"text_path": "res://assets/fonts/urbanist/OFL.txt"
+		},
+		{
 			"id": "inter",
 			"group": "Art, sound and type",
 			"name": "Inter",

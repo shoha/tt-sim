@@ -8,7 +8,7 @@ extends ColorRect
 ## backdrop reads (PaintedBackdrop.mood_of of LevelData.environment_preset), so a map's card,
 ## its row in the room and the screen behind it when it is selected share one light.
 ##
-## Over it the map's initial in the heading face (Fraunces, the Title role) at a share of the
+## Over it the map's initial in the heading face (Urbanist, the Title role) at a share of the
 ## picture's height, in
 ## one solid role that keeps 4.5:1 on the stretch of the gradient it stands over (ink_on): soft
 ## ink where it reads, else ink or paper. Where the mood's step leaves neither ink nor paper at
