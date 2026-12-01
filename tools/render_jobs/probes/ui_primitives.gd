@@ -382,7 +382,8 @@ static func _focus(base: Node, target: String) -> String:
 			var panel: MapPanel = title.get("map_panel") if title else null
 			button = panel.play_button if panel else null
 		"add_token":
-			button = base.find_child("ToggleAssetBrowserButton", true, false) as Button
+			# The play HUD's Tokens pebble, which opens the token browser.
+			button = base.find_child("TokensPebble", true, false) as Button
 		"title_card":
 			var title: CanvasLayer = base.get("_title_screen")
 			var grid: Node = title.get("grid") if title else null

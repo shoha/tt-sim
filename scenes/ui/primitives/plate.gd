@@ -48,6 +48,7 @@ var _head: Button
 var _disc: SeatDisc
 var _name: Label
 var _role: Label
+var _push: Control
 var _count: PanelContainer
 var _count_label: Label
 var _chevron: TextureRect
@@ -79,6 +80,7 @@ func setup(who: String, seat: int, role: String = "") -> void:
 	_disc.initial = SeatColours.initial_of(who)
 	_role.text = role
 	_role.visible = not role.is_empty()
+	_push.visible = not _role.visible
 	_fit_name.call_deferred()
 
 
@@ -139,6 +141,13 @@ func _build_head() -> void:
 	_role.visible = false
 	_role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_role)
+	# Without a role, an empty stretch takes the role's place, so the count chip and the chevron
+	# stand on the plate's right edge on every plate (round 4 of card 5: they followed each name).
+	_push = Control.new()
+	_push.name = "Push"
+	_push.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_push)
 	# The name is as wide as its words up to the room left (_fit_name), so the role stands right
 	# after it and a long name ends in an ellipsis.
 	_name.size_flags_horizontal = Control.SIZE_FILL
