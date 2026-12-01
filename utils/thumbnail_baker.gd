@@ -24,8 +24,17 @@ signal baked(level_path: String, thumbnail_path: String)
 ## Engine meta a render job sets to true to run the baker (or false to keep it off).
 const OPT_IN_META := &"tt_thumbnail_baker"
 
+## How often a bake waiting for the player to go idle looks again.
+const IDLE_POLL_S := 0.25
+
 ## Seconds after start() before the first bake, so a screen's entrance animation runs alone.
 var start_delay_s: float = 1.5
+## Seconds with no input (mouse, keys, pads) before each bake starts. A bake still holds the main
+## thread for up to about half a second at two points (measured 2026-12-01 on the title: the
+## map joining its stage, one synchronous block of up to 457 ms, and a first dressed frame of up
+## to 429 ms), so it runs while nobody is moving the pointer or typing, when a held frame on a
+## still screen cannot be seen.
+var idle_s: float = 3.0
 ## func(level: LevelData, tree: SceneTree, cancelled: Callable) -> Image, a coroutine: the
 ## render. Tests swap in a stub.
 var render: Callable = func(level: LevelData, tree: SceneTree, cancelled: Callable) -> Image:
@@ -38,6 +47,8 @@ var _queue: Array[Dictionary] = []
 var _tried := {}
 var _running := false
 var _generation := 0
+## When the last input event reached the baker (Time.get_ticks_msec); long ago at first.
+var _last_input_ms: int = -1000000
 
 
 ## True when this run may bake: a real renderer, and a normal run or a job's opt-in.
@@ -100,6 +111,15 @@ func _exit_tree() -> void:
 	stop()
 
 
+func _input(_event: InputEvent) -> void:
+	_last_input_ms = Time.get_ticks_msec()
+
+
+## True when the player has given no input for idle_s seconds.
+func _idle() -> bool:
+	return Time.get_ticks_msec() - _last_input_ms >= int(idle_s * 1000.0)
+
+
 func _run() -> void:
 	_running = true
 	var generation := _generation
@@ -108,6 +128,9 @@ func _run() -> void:
 	while is_inside_tree() and not _queue.is_empty():
 		if generation != _generation:
 			generation = _generation
+			continue
+		if not _idle():
+			await get_tree().create_timer(IDLE_POLL_S).timeout
 			continue
 		var info: Dictionary = _queue.pop_front()
 		await _bake(info, generation)

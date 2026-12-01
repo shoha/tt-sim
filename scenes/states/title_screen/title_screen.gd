@@ -206,6 +206,7 @@ func _on_thumbnail_baked(level_path: String, picture: String) -> void:
 	var card := grid.card_for(level_path)
 	if card != null:
 		card.show_picture(picture)
+	map_panel.show_picture(level_path, picture)
 
 
 func _exit_tree() -> void:

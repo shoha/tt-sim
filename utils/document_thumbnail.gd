@@ -12,6 +12,15 @@ extends RefCounted
 ## (LevelThumbnail.dressed_async): the furnished streets stand, the painter is no longer pending,
 ## SETTLE_FRAMES later.
 ##
+## The view is the one a player gets when the map opens for play, so a baked card reads like a
+## saved one (play's and authoring's pictures are that camera's view): GameMap's scene camera
+## (PLAY_CAMERA, PLAY_ZOOM), which OrbitView.activate takes as the orbit's home, its holder at
+## the world origin (the map's centre), pulled back along its view axis above the highest ground
+## the way OrbitView keeps its near plane clear. A level has no saved camera, so there is no
+## other opening view. The camera stands there before the map dresses, so everything that reads
+## the camera while it builds (PainterTrees' distance tiers and growth order, PainterSurfaces'
+## stroke direction) sees the view the picture is taken from.
+##
 ## The lo-fi pass is not drawn: on the table it is a canvas material on the GameMap's viewport
 ## container, outside the world viewport that play's and authoring's pictures are read from, so
 ## a saved picture carries none either. Weather (fog, rain) is left out the same way a saved
@@ -21,6 +30,28 @@ extends RefCounted
 ## of start-up. One render at a time: the caller (ThumbnailBaker) queues them. Shared state it
 ## touches (the water and foliage-light global uniforms, the painted flags of TokenGhost and
 ## FireVariants) is written again by the next level load, and cleared here when it ends.
+
+## GameMap's scene camera in its holder (game_map.tscn, CameraHolder/Camera3D): play's opening
+## pose. test_thumbnail_baker checks it against the scene.
+const PLAY_CAMERA := Transform3D(
+	Basis(
+		Vector3(0.7071068, 0.0, -0.7071068),
+		Vector3(-0.26030335, 0.9297765, -0.26030335),
+		Vector3(0.6574513, 0.36812454, 0.6574513)
+	),
+	Vector3(11.088, 8.0, 11.088)
+)
+## That camera's size: play's opening zoom (the 16:9 reference height; the picture is 16:9).
+const PLAY_ZOOM := 13.85
+## Height the camera stands above the highest ground, over the tallest canopy (OrbitView's
+## CameraController.CANOPY_CLEARANCE plus the view's half height).
+const CLEARANCE_M := 30.0
+
+## The step the render in flight is in (&"load", &"install", &"settle", &"shoot", or empty
+## between renders), for a profiling probe that times the frames around a bake.
+static var phase: StringName = &""
+## The last render's wall time per step, in ms.
+static var last_phases: Dictionary = {}
 
 
 ## What a LevelEnvironmentManager reads from its GameMap: the map's container (the reflection
@@ -51,16 +82,20 @@ static func render_async(level: LevelData, tree: SceneTree, cancelled: Callable)
 			document_path = ""
 	if glb_path == "" and document_path == "":
 		return null
+	last_phases = {}
+	var clock := [Time.get_ticks_usec()]
+	_enter(&"load", clock)
 	var loader := MapSourceLoader.new(tree)
 	loader.light_intensity_scale = level.light_intensity_scale
 	loader.foliage_overrides = level.foliage.to_dict()
 	loader.is_superseded = cancelled
 	var root := await loader.load_async(glb_path, document_path)
-	if root == null:
+	if root == null or cancelled.call():
+		if root != null:
+			root.free()
+		_enter(&"", clock)
 		return null
-	if cancelled.call():
-		root.free()
-		return null
+	_enter(&"install", clock)
 	var viewport := _stage()
 	var table := Table.new()
 	table.map_container = Node3D.new()
@@ -74,17 +109,31 @@ static func render_async(level: LevelData, tree: SceneTree, cancelled: Callable)
 	root.scale = level.map_scale
 	root.position = level.map_offset
 	tree.root.add_child(viewport)
+	var ground := _ground_range(root)
+	_pose(viewport.get_node(^"Camera") as Camera3D, ground.y)
 	environment.store_original_light_energies(root)
 	environment.store_wind_materials(root)
 	environment.apply_level_environment(level, viewport)
 	WaterGlbUtils.apply_water_settings(level.water.to_dict())
 	var image: Image = null
+	_enter(&"settle", clock)
 	if await _settled(tree, root, environment, cancelled):
-		image = await _shoot(viewport, root)
+		_enter(&"shoot", clock)
+		image = await _shoot(viewport, environment, ground.x)
+	_enter(&"", clock)
 	environment.clear()
 	viewport.queue_free()
 	table.free()
 	return image
+
+
+## Closes the step in flight (its time into last_phases) and opens `next`.
+static func _enter(next: StringName, clock: Array) -> void:
+	var now := Time.get_ticks_usec()
+	if phase != &"":
+		last_phases[phase] = (now - int(clock[0])) / 1000.0
+	clock[0] = now
+	phase = next
 
 
 ## The stage: an own-world SubViewport holding the camera; the LevelEnvironmentManager adds the
@@ -99,9 +148,29 @@ static func _stage() -> SubViewport:
 	var camera := Camera3D.new()
 	camera.name = "Camera"
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.basis = LevelThumbnail.view_basis()
+	camera.size = PLAY_ZOOM
+	camera.current = true
+	_pose(camera, 0.0)
 	viewport.add_child(camera)
 	return viewport
+
+
+## Play's opening view (PLAY_CAMERA, PLAY_ZOOM about the world origin), pulled back along its
+## view axis until it stands CLEARANCE_M over the highest ground `ground_top`: an orthographic
+## picture is the same from anywhere on that axis.
+static func _pose(camera: Camera3D, ground_top: float) -> void:
+	var back := PLAY_CAMERA.basis.z
+	var pull := maxf(0.0, (maxf(ground_top, 0.0) + CLEARANCE_M - PLAY_CAMERA.origin.y) / back.y)
+	camera.basis = PLAY_CAMERA.basis
+	camera.position = PLAY_CAMERA.origin + back * pull
+	camera.near = 0.05
+	camera.far = pull + 1000.0
+
+
+## The authored ground's world height range (lowest, highest), 0..0 without one (MapViewFit's).
+static func _ground_range(root: Node3D) -> Vector2:
+	var terrain := root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	return terrain.world_height_range() if terrain else Vector2.ZERO
 
 
 ## Waits for the furnished streets' cells, then for the dressed look (LevelThumbnail.dressed_async).
@@ -115,16 +184,15 @@ static func _settled(
 	return await LevelThumbnail.dressed_async(tree, environment, gone)
 
 
-## Frames the whole map and draws it once.
-static func _shoot(viewport: SubViewport, root: Node3D) -> Image:
+## Fits the sun's shadows to the view the way MapViewFit.follow does on the table, then draws
+## the view once.
+static func _shoot(
+	viewport: SubViewport, environment: LevelEnvironmentManager, ground_low: float
+) -> Image:
 	var camera := viewport.get_node(^"Camera") as Camera3D
-	var bounds: AABB = LevelEnvironmentManager.compute_map_bounds(root)
-	var size := LevelThumbnail.RENDER_SIZE
-	var view := LevelThumbnail.frame(bounds, camera.basis, float(size.x) / float(size.y))
-	camera.size = maxf(view.size, 0.1)
-	camera.position = view.position
-	camera.far = view.far
-	camera.current = true
+	environment.fit_shadow_distance_to_view(
+		camera, Vector2(LevelThumbnail.RENDER_SIZE), AABB(), ground_low
+	)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	return LevelThumbnail.capture(viewport)

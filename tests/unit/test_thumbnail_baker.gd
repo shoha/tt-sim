@@ -70,3 +70,25 @@ func test_start_queues_one_run_and_stop_empties_it() -> void:
 func test_flat_level_picture_sits_beside_its_file() -> void:
 	var flat := LevelManager.flat_thumbnail_path("user://levels/Old Map.tres")
 	assert_eq(flat, "user://levels/Old Map.png")
+
+
+## The bake's view is play's opening one: GameMap's scene camera, pose and size.
+func test_bake_frames_play_opening_view() -> void:
+	var doc: Variant = load(LevelThumbnail.DOCUMENT_RENDER)
+	var state := (load("res://scenes/states/playing/game_map.tscn") as PackedScene).get_state()
+	var found := false
+	for i in state.get_node_count():
+		if not String(state.get_node_path(i)).ends_with("CameraHolder/Camera3D"):
+			continue
+		for p in state.get_node_property_count(i):
+			var value: Variant = state.get_node_property_value(i, p)
+			match state.get_node_property_name(i, p):
+				&"transform":
+					found = true
+					assert_true(
+						(value as Transform3D).is_equal_approx(doc.PLAY_CAMERA),
+						"PLAY_CAMERA is the scene camera's pose"
+					)
+				&"size":
+					assert_almost_eq(float(value), doc.PLAY_ZOOM, 0.001)
+	assert_true(found, "game_map.tscn has CameraHolder/Camera3D with a pose")
