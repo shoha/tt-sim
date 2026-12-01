@@ -577,8 +577,10 @@ the cards' left edge through `SectionRailMargin`); the asset browser's kinds are
 `TabContainer` in the theme's own pill tabs. The folder tab on a rule (B) and the sunken well (C)
 were offered beside it and are gone, with `IconRail.PickLook`, `STRIP_PICK` and the
 `TabContainerFolder` and `TabContainerWell` variations. The Settings header's soft rule always
-shows, in a 4 px box (`SettingsMenu.RULE_BOX`), and the list runs down to the footer's top, so a
-card the list's foot cuts shows its top under the MoreBelowFade band at 720p and 1080p.
+shows, in a 4 px box (the `SettingsHeaderRule` HSeparator variation), and the list runs down to
+the footer's top (`SettingsListBleed`'s negative bottom margin), so a card the list's foot cuts
+shows its top under the MoreBelowFade band; `SettingsChrome.fit_foot` keeps that true at every
+window height.
 A focusable rail with `one_stop` is one keyboard stop (UI_TASTE I2): the picked item alone takes
 Tab, the arrow keys along the strip move the pick and the focus, wrapping.
 

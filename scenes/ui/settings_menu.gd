@@ -84,8 +84,6 @@ const COMPACT_HEIGHT := 560.0
 ## The sheet's gap to the canvas edge and its largest size (logical px): the mix's 960 x 688.
 const PANEL_MARGIN := 32.0
 const PANEL_MAX := Vector2(960.0, 688.0)
-## The height of the header rule's box in the sheet (logical px; the theme's HSeparator takes 12).
-const RULE_BOX := 4
 ## The search field (an InsetField with its magnifier, loaded by path for the same reason) and its
 ## width (design px).
 const SEARCH_SCRIPT := "res://scenes/ui/primitives/inset_field.gd"
@@ -457,15 +455,11 @@ func _on_panel_ready() -> void:
 	# cards' left edge (SectionRailMargin); the header's faint rule under the title closes the
 	# header above the strip.
 	_populate_section_rail()
-	# The list's foot cuts a card, so its top shows under the MoreBelowFade band (polish-b). The
-	# folder tab (B) hid the header's rule; the pill keeps it, which took 16 px from the list and
-	# put Display's foot at 720p in the 12 px gap between two cards (ui-mix-polish r2). The rule
-	# stands in a 4 px box (2 px of air each side of its line, not 6), and the list runs down
-	# through the box's gap to the footer's top: Look's top shows 13 px at 720p and 45 at 1080p.
-	header.rule.add_theme_constant_override(&"separation", RULE_BOX)
-	(tab_container.get_parent() as Control).add_theme_constant_override(
-		&"margin_bottom", -box.get_theme_constant(&"separation")
-	)
+	# The header's rule stands in a 4 px box (SettingsHeaderRule: 2 px of air each side of its line,
+	# not 6), and the list runs down through the box's gap to the footer's top (SettingsListBleed),
+	# so the rows keep the 16 px the pill's rule would take from them (ui-mix-polish r2). Where the
+	# list's foot falls between two cards, SettingsChrome.fit_foot lifts it into the card above.
+	header.rule.theme_type_variation = &"SettingsHeaderRule"
 	_build_search()
 	_fit_panel()
 	get_viewport().size_changed.connect(_fit_panel)

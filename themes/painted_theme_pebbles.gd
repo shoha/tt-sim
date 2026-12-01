@@ -203,12 +203,17 @@ func _define_pebble_buttons() -> void:
 	)
 	# The tabs' frame reaches into the sheet's right padding by that lane and the scroll bar (6: the
 	# lane box's 3 + 3), so the cards end on the content column's right edge with the search field,
-	# the header's rule and Done, and the handle stands in the padding (ui-mix-settings r2).
+	# the header's rule and Done, and the handle stands in the padding (ui-mix-settings r2). Its foot
+	# runs down through the sheet's 12 px row gap to the footer's top, so the list takes that room
+	# for the card its foot cuts (ui-mix-polish r2).
 	define_variant_style(
 		"SettingsListBleed",
 		"MarginContainer",
-		{margin_left = 0, margin_right = -(SPACE_3 + 6), margin_top = 0, margin_bottom = 0}
+		{margin_left = 0, margin_right = -(SPACE_3 + 6), margin_top = 0, margin_bottom = -SPACE_3}
 	)
+	# The Settings header's soft rule under the title: its line in a 4 px box, 2 px of air each side
+	# (ui-mix-polish r2: the pill strip keeps the rule the folder tab hid, and 12 px cost the list).
+	define_variant_style("SettingsHeaderRule", "HSeparator", {separation = SPACE_1})
 	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})
 	define_variant_style("TabRow", "HBoxContainer", {separation = SPACE_2})

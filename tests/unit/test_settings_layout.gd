@@ -356,43 +356,67 @@ func test_the_sheet_keeps_its_edges_whichever_section_it_opens_on() -> void:
 
 ## Never empty sheet beside More below (polish-b: Display's list, snapped short to whole cards,
 ## left about 60 px of bare sheet over the footer at 720p and 25 at 1080p). On every section whose
-## cards pass the list's foot, at 720p and 1080p, the list reaches down to the footer and the room
-## under the last whole card holds the next card's top, under the MoreBelowFade band.
+## cards pass the list's foot, at every window height from 720p to 1440p in 24 px steps and at
+## Interface 100% and 140% (Auto on a 720p window), the list reaches down near the footer and its
+## foot cuts a card with at least SettingsChrome.FOOT_MIN_SHOWN of its top showing, under the
+## MoreBelowFade band (ui-mix-polish r3: r2's fixed geometry held at 720p and 1080p only).
 func test_more_below_always_shows_the_next_card_under_the_band() -> void:
-	for window in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+	for scale in [1.0, 1.4]:
 		var viewport := SubViewport.new()
-		viewport.size = window
+		viewport.size = Vector2i(1280, 720)
+		viewport.size_2d_override_stretch = true
 		add_child_autofree(viewport)
 		var menu := MENU_SCENE.instantiate() as SettingsMenu
 		viewport.add_child(menu)
 		await wait_process_frames(6)
 		var chrome: Object = menu.session.get("_chrome")
 		var fade := menu.find_child("MoreBelowFade", true, false) as MoreBelowFade
-		var box := menu.footer.get_parent() as VBoxContainer
-		var bleed := menu.tab_container.get_parent() as Control
-		var room := (
-			box.get_theme_constant(&"separation")
-			+ maxf(bleed.get_theme_constant(&"margin_bottom"), 0.0)
-		)
+		# The list runs to the footer's top, or stops short where SettingsChrome.foot_trim lifts its
+		# foot into the card above: under polish-b's 60 px of bare sheet (About's short lines lift
+		# it furthest, 45 px at 960p, 140%: a line too short to cut leaves it to the card above).
+		var room := 56.0
 		var tabs := menu.tab_container
 		var checked := 0
-		for i in tabs.get_tab_count():
-			if tabs.is_tab_hidden(i):
-				continue
-			tabs.current_tab = i
-			await wait_seconds(UiMotion.STATE_S + 0.2)
-			var scroll := tabs.get_current_tab_control() as ScrollContainer
-			if not chrome.call("more_below"):
-				continue
-			checked += 1
-			var what := "%s at %dp" % [scroll.name, window.y]
-			var foot := scroll.get_global_rect().end.y
-			var gap := menu.footer.get_global_rect().position.y - foot
-			assert_lte(gap, room + 0.5, "%s: the list reaches the footer (%.1f px)" % [what, gap])
-			assert_true(fade.more_below(), "%s: a card's top shows under the band" % what)
-		assert_gt(checked, 0, "%dp: some section has more below" % window.y)
+		var bad: Array[String] = []
+		for height in range(720, 1441, 24):
+			var window := Vector2i(roundi(height * 16.0 / 9.0), height)
+			viewport.size = window
+			viewport.size_2d_override = Vector2i(Vector2(window) / scale)
+			menu.call(&"_fit_panel")
+			await wait_process_frames(4)
+			for i in tabs.get_tab_count():
+				if tabs.is_tab_hidden(i):
+					continue
+				tabs.current_tab = i
+				await wait_process_frames(5)
+				var scroll := tabs.get_current_tab_control() as ScrollContainer
+				if not chrome.call("more_below"):
+					continue
+				checked += 1
+				var what := "%s at %dp, %d%%" % [scroll.name, height, roundi(scale * 100.0)]
+				var foot := scroll.get_global_rect().end.y
+				var gap := menu.footer.get_global_rect().position.y - foot
+				var shown := _cut_card_shown(scroll, foot)
+				if gap > room + 0.5:
+					bad.append("%s: the list stops %.1f px over the footer" % [what, gap])
+				if not fade.more_below() or shown < SettingsChrome.FOOT_MIN_SHOWN - 0.5:
+					bad.append("%s: the cut card shows %.1f px of its top" % [what, shown])
+		assert_gt(checked, 0, "%d%%: some section has more below" % roundi(scale * 100.0))
+		assert_eq(bad, [] as Array[String], "every height shows a card's top under the band")
 		viewport.queue_free()
 		await wait_process_frames(2)
+
+
+## How much of the card that `foot` cuts shows above it, or 0 when the foot falls between cards.
+func _cut_card_shown(scroll: ScrollContainer, foot: float) -> float:
+	for child in scroll.get_node(^"Margin/Content").get_children():
+		var block := child as Control
+		if block == null or not block.visible:
+			continue
+		var r := block.get_global_rect()
+		if r.position.y < foot - 0.5 and r.end.y > foot + 0.5:
+			return foot - r.position.y
+	return 0.0
 
 
 func test_a_first_run_720p_window_gets_auto_at_one_point_four() -> void:

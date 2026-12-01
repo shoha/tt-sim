@@ -1108,10 +1108,14 @@ which closes it, as Escape does; there is no close X). Sections are chosen from 
 hidden; the rail drives `tab_container.current_tab`. The mix's mock drew the sections as tab
 pebbles; the rail stays, its pick the ink pill (the owner on board item 103, 2026-12-01: "A: ink
 pill"; the folder tab and the sunken well are gone), the same pick as the asset browser's kinds.
-The header's soft rule always shows, in a 4 px box (`RULE_BOX`), and the list runs through the
-box's gap down to the footer's top, so the card its foot cuts shows its top under the
-MoreBelowFade band (Display's Look: 13 px at 720p, 45 at 1080p; the full 16 px rule put the 720p
-foot in the gap between two cards). The rail drops its labels under `COMPACT_HEIGHT` (560
+The header's soft rule always shows, in a 4 px box (the `SettingsHeaderRule` variation), and the
+list runs through the box's gap down to the footer's top (`SettingsListBleed`), so the card its
+foot cuts shows its top under the MoreBelowFade band (Display's Look: 13 px at 720p, 45 at 1080p).
+Where the full list's foot would fall in the gap between two cards, or less than 8 px into a card
+(`SettingsChrome.FOOT_MIN_SHOWN`), `SettingsChrome.fit_foot` lifts it 12 px into the card above
+with a bare Control (`ListFootRoom`) between the list and the footer, so the guarantee holds at
+every window height (`test_more_below_always_shows_the_next_card_under_the_band` sweeps 720p to
+1440p in 24 px steps at Interface 100% and 140%). The rail drops its labels under `COMPACT_HEIGHT` (560
 logical px).
 
 ### Structure: cards, sentences, search (card ui-settings 2026-11-15; cards since UI mix card 3)
