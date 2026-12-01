@@ -239,8 +239,11 @@ func test_the_drawer_is_drawn_by_the_theme_and_follows_its_leaf() -> void:
 		var boxes: Array[StyleBoxFlat] = []
 		for shape: Control in [panel._panel, panel._rail_panel, panel.actions()]:
 			boxes.append(shape.get_theme_stylebox("panel") as StyleBoxFlat)
-		for box in boxes:
+		# The card is a big sheet (cream on both leaves); the rail and the pill the leaf's surface.
+		assert_eq(boxes[0].bg_color, ThemeColors.of(panel, ThemeColors.PANE), "a cream pane")
+		for box in boxes.slice(1):
 			assert_eq(box.bg_color, ThemeColors.of(panel, ThemeColors.SURFACE), "the leaf's surface")
+		for box in boxes:
 			# No flat edge ever meets a curve: every corner of every shape is the same card radius.
 			for corner in [
 				box.corner_radius_top_left,

@@ -17,9 +17,12 @@ extends RefCounted
 ##   BodyState, Primary ...) over reading a role; read a role only to draw or tint by hand.
 ##
 ## Sunflower is the one bright colour: the primary fill, ink words on it. What is picked is
-## ink (an ink fill with cream words, or an ink ring on the control); keyboard focus is an ink
-## ring OUTSIDE the control with a cream gap (FocusRingStyle), so focus and selection differ
-## by shape, never by a blue hue.
+## ink, by one rule: a pick among small controls (chips, segments, tiles, rail tools, tabs) is
+## an ink fill with cream words or glyph; a pick of a card or row (a map card, a shelf row, a
+## browser tile, a Play together face) is an ink ring on it, never a dark fill. Keyboard focus
+## is an ink ring OUTSIDE the control with a cream gap (FocusRingStyle), so focus and selection
+## differ by shape, never by a blue hue. Big sheets (PANE: a drawer's pane, the token browser)
+## are cream on both leaves, with parchment pebbles on them.
 ##
 ## A control outside the tree resolves against the project theme (paper), so code that
 ## colours by hand reads its role when drawing or on NOTIFICATION_THEME_CHANGED, never in
@@ -198,6 +201,9 @@ const SHADOW_GLASS := Color("#0E0B14", 0.25)
 
 # -- Role names --
 const SURFACE := &"surface"
+## A big sheet that holds rows (a drawer's pane, the token browser): cream on both leaves, where
+## the glass leaf's SURFACE is the parchment pebble.
+const PANE := &"pane"
 const SURFACE_RAISED := &"surface_raised"
 const SURFACE_INSET := &"surface_inset"
 ## Hover and press wash a raised control deeper, never lighter (C6), on paper and on glass.
@@ -255,6 +261,7 @@ const BACKDROP := &"backdrop"
 ## The sheet: cream paper, pebble controls (parchment) on it, inset cards and fields.
 const PAPER_ROLES := {
 	SURFACE: SHEET,
+	PANE: SHEET,
 	SURFACE_RAISED: PARCHMENT,
 	SURFACE_INSET: CARD_INSET,
 	SURFACE_HOVER: PARCHMENT_HOVER,
@@ -292,6 +299,7 @@ const PAPER_ROLES := {
 ## The pebble: opaque parchment with ink words over the board, its fields and tiles inset.
 const GLASS_ROLES := {
 	SURFACE: PARCHMENT,
+	PANE: SHEET,
 	SURFACE_RAISED: PARCHMENT,
 	SURFACE_INSET: CARD_INSET,
 	SURFACE_HOVER: PARCHMENT_HOVER,

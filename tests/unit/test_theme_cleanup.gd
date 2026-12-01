@@ -166,9 +166,10 @@ func test_board_labels_are_glass_chips() -> void:
 	assert_gt(chip.border_width_top, 0, "the pebble's rim")
 
 
-## Focus and selection never share a mark: a selected card keeps its edge (no ring; the ring
-## is focus) and says so in its caption strip, the selected fill under ON_SELECTED text.
-func test_a_selected_card_fills_its_strip_and_leaves_the_ring_to_focus() -> void:
+## Focus and selection never share a mark: a selected card wears an ink ring on its own edge
+## (round 4: a card's pick is a ring, never a dark band), inside the card, where focus is the
+## double ring outside it; its strip stays clear and its words ink.
+func test_a_selected_card_wears_an_ink_ring_and_leaves_the_outer_ring_to_focus() -> void:
 	var leaves := [
 		[ThemeColors.paper_theme(), ThemeColors.PAPER_ROLES],
 		[ThemeColors.glass_theme(), ThemeColors.GLASS_ROLES],
@@ -178,24 +179,21 @@ func test_a_selected_card_fills_its_strip_and_leaves_the_ring_to_focus() -> void
 		var roles: Dictionary = leaf[1]
 		var normal := theme.get_stylebox("normal", "Card") as StyleBoxFlat
 		var pressed := theme.get_stylebox("pressed", "Card") as StyleBoxFlat
-		assert_eq(pressed.border_color, normal.border_color, "no state ring on a selected card")
-		assert_eq(pressed.border_width_top, normal.border_width_top)
-		var strip := theme.get_stylebox("panel", "CardStripSelected") as StyleBoxFlat
-		assert_eq(strip.bg_color, roles[ThemeColors.SELECTED])
-		assert_eq(theme.get_stylebox("panel", "CardStrip").bg_color.a, 0.0, "clear at rest")
-		for label in ["BodyOnSelected", "CaptionOnSelected"]:
-			assert_eq(theme.get_color("font_color", label), roles[ThemeColors.ON_SELECTED], label)
+		assert_eq(pressed.border_color, roles[ThemeColors.SELECTED], "an ink ring when picked")
+		assert_gt(pressed.border_width_top, normal.border_width_top, "heavier than the rest edge")
+		assert_eq(pressed.bg_color, normal.bg_color, "no fill")
+		assert_eq(pressed.expand_margin_top, 0.0, "on the card's own edge, inside the focus ring")
+		assert_eq(theme.get_stylebox("panel", "CardStrip").bg_color.a, 0.0, "clear strip")
 	var card := LevelCard.new()
 	add_child_autofree(card)
 	card.setup({"name": "Mossy Hollow", "path": "user://x/"})
 	card.set_selected(true)
 	assert_true(card.button_pressed)
-	assert_eq(card._strip.theme_type_variation, &"CardStripSelected")
-	assert_eq(card._name.theme_type_variation, &"BodyOnSelected")
-	assert_eq(card._caption.theme_type_variation, &"CaptionOnSelected")
-	card.set_selected(false)
 	assert_eq(card._strip.theme_type_variation, &"CardStrip")
 	assert_eq(card._name.theme_type_variation, &"Body")
+	assert_eq(card._caption.theme_type_variation, &"Caption")
+	card.set_selected(false)
+	assert_false(card.button_pressed)
 
 
 ## The slider's unfilled track is a 3 px rail under the 6 px fill: Godot draws both at the

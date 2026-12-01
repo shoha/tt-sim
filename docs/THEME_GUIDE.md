@@ -37,11 +37,12 @@ picks them.
 | Role | Paper (the sheet) | Glass (the pebble) | Use |
 |---|---|---|---|
 | `SURFACE`, `SURFACE_RAISED`, `SURFACE_INSET` | sheet `#FFFBEF`, parchment `#DBD0B3`, card inset `#F1EBD9` | parchment, parchment, card inset | sheets, pebble buttons and in-play panels, fields and settings cards |
+| `PANE` | sheet `#FFFBEF` | the same | a big sheet that holds rows on either leaf (a drawer's pane, the token browser, the default `PanelContainer`), with parchment pebbles on it |
 | `SURFACE_HOVER`, `SURFACE_PRESS` | parchment `#D5CAAC`, `#CEC2A3` | the same | hover and press (only ever deeper; soft words keep 5.1 and 4.7:1) |
 | `TEXT`, `TEXT_SOFT` | ink `#2A3326` (12.7:1 on the sheet), ink soft `#475143` | ink (8.5:1 on parchment), pebble soft `#3F483B` (6.2:1) | words and captions (solid, never dimmed) |
 | `ACCENT` (+ `_HOVER`, `_PRESS`), `ON_ACCENT` | sunflower `#F2B53A` (`#E8AD37`, `#D8A133`: linear light 0.91 and 0.77 at one OKLab hue), ink words (7.2, 6.5, 5.7:1) | the same | the one primary fill per screen (Save, Done, Start play, the title's Host face), the count badge; never focus, never a selection, nowhere in play at rest |
 | `STATE` (+ steps), `ON_STATE` | ink (`INK_HOVER`, `INK_PRESS` a step deeper), sheet words | the same | on-states, checks and switches, the rail indicator, a changed value, the compass's wedge and ray (no blue state marks anywhere) |
-| `SELECTED` (+ `_HOVER`), `ON_SELECTED` | an ink fill, sheet words | the same | a selected tile or list row |
+| `SELECTED` (+ `_HOVER`), `ON_SELECTED` | ink, sheet words | the same | a pick: an ink fill with cream words among small controls (tiles, chips, segments, rail tools, tabs); an ink ring (`PICK_RING`, 3 px on the control's own edge) round a picked card or row |
 | `SELECTION` | ink tint `#D6E0C6` (ink on it 9.6:1) | the same | behind selected text in a field |
 | `FOCUS`, `FOCUS_GAP` | ink, sheet | the same | the offset double ring (`FocusRingStyle`): a 2 px cream gap then 2 px of ink, 4 px outside the control, so focus differs from an ink selection by shape; never sky, never a fill hue |
 | `SUCCESS` | pine `#125C54` (4.8:1 on the hovered parchment) | the same | success words and icons |
@@ -74,9 +75,17 @@ with `TEXT` words and icons and a `FOCUS` ring inside the picked face.
 | `PanelContainer` (default: a `Sheet`) | `Sheet`, `Inset` / `PanelInset`, `PanelElevated`, `PanelBordered`, `KeyChip`, `CodeChip` (the room code: a key chip with 12 / 6 padding), `CardStrip` / `CardStripSelected` (a card's caption strip: clear, or the selected fill when the card is selected), `PictureCard` (a picture on a card of its own, the card's paper and trim at rest: the room's selected map with its name, the title's New map card and map panel), `FieldCue` / `FieldCueLit` (behind a field's words while they read as text: nothing, or the `InlineField` well under the pointer or with the focus), `Chip` (a label over the board: a parchment pebble with its rim on glass, never a black box), `CountBadge` (the accent pill behind a count), `Toast` (every toast and the disconnect banner: one surface, a parchment pebble on glass with ink words, no side stripe; the kind is the icon tinted state, success, warning or danger, and the words); `Panel`: `Badge` (the unsaved dot, in the state role, ink: it says what is, and its item's tooltip says it in words); `TooltipPanel` (every tooltip: an ink chip with cream words on both leaves, 12.7:1), `CardThumb` (a card's thumbnail well: the inset wash, the shape the card clips its picture to; a map with no thumbnail paints its `MapPlaceholder` in it); `ProgressBar`: `ProgressSuccess`, `ProgressDanger` (a finished or failed bar) |
 | `HBoxContainer` / `ScrollContainer` | `PropertyRow` (a sheet's label-and-control row: 16 px gap; `PropertyRow.fit_sheet_row(row)` also sets the 184 px label column), `CardGrid` (a scrolling card grid: a clear panel whose 6 px margins keep a focused card's ring inside the clip), `LibraryGrid` (the title's grid, which runs to the window's left and bottom edges: 24 px at the sides, 12 at the top, 32 at the foot, room for a hovered card's shadow and the focus ring inside it); `VScrollBar` (default: an opaque grabber in the track role, 3:1 on its leaf's surfaces, soft text on hover, text while dragged, on a clear lane; content lists show only that handle, fading in while wanted, through `ScrollBarFade`: UI_SYSTEMS.md "Grid scrolling") |
 
-Focus and selection never share a mark (I1). The ring is focus only: a selected `Tile` is the
-ink fill edge to edge, and a selected `Card` fills its caption strip in ink; a focused selected
-item shows both, and the ring's cream gap keeps it apart from the ink fill it wraps. Dividers (`HSeparator`, `VSeparator`, popup separators) are `DIVIDER` (2 px)
+Focus and selection never share a mark (I1), and a pick has one rule (UI mix round 4): among
+small controls (a `Tile`, a `ToggleChip`, a segment, a rail tool or tab: `IconButtonActive`, the
+`IconRail` chip behind a labelled tab with its word in `RailLabelActive`) it is the ink fill with
+cream words or glyph; a picked card or row (`Card`, `ListRow`, `CardStripSelected` on a roster
+row) wears an ink ring on its own edge and keeps its ink words, never a dark fill. Focus is the
+double ring 4 px outside, so a focused picked item shows both, apart by shape. Rail keys are ink
+(`RailKey`), cream on the picked item (`RailKeyActive`). Fields are rimmed pebbles (1 px `TRACK`,
+3:1 and more on the sheet and in the well); `IconPebble` puts an icon on a parchment pebble (the
+map tools' Undo, Redo, Save and tool rail), `IconPrimary` on a sunflower one (Save while unsaved);
+`SkyButton` (the title's top tools) is the default pebble; `Chip` on the sheet and `CodeChip` are
+flat inset wells, data that does not press. Dividers (`HSeparator`, `VSeparator`, popup separators) are `DIVIDER` (2 px)
 thick, so they keep a physical pixel at 1280x720. A slider's track is a 3 px rail under its
 6 px fill.
 

@@ -126,13 +126,24 @@ func _wake() -> void:
 
 ## Nothing has changed the hints for IDLE_S: the bar has taught what it can, so it fades out
 ## and the board has the whole bottom edge. A tool's own hints never fade (they are the way
-## to use the tool). The Help key and the bottom edge bring it back.
+## to use the tool), and neither does the turn chip while a brush owns Q and E (the map tools:
+## the live mapping always shows, the 2026-11-02 verdict). The Help key and the bottom edge
+## bring it back.
 func _fade_idle() -> void:
-	if not _tool_hints.is_empty() or not _bar_shown:
+	if not _tool_hints.is_empty() or not _bar_shown or _shows_live_turn():
 		_idle_timer.start()
 		return
 	_idle_faded = true
 	_fade_backdrop(0.0, UiMotion.fade_s(UiMotion.PANEL_OUT_S * 2.0))
+
+
+## Whether the row holds the turn chip of a brush that owns Q and E (CameraRig.turn_hint).
+func _shows_live_turn() -> bool:
+	var live: String = CameraRig.turn_hint(true)["key"]
+	for hint in shown_hints():
+		if hint["key"] == live:
+			return true
+	return false
 
 
 func _fade_backdrop(alpha: float, seconds: float) -> void:
@@ -510,7 +521,9 @@ func _create_hint_widget(key: String, action: String) -> Control:
 	var action_label := Label.new()
 	action_label.name = "Action"
 	action_label.text = action
-	action_label.theme_type_variation = &"Caption"
+	# The caption's size in ink, not soft ink: the hint chip says how to use the board, so its
+	# words read as the key caps do (round 4).
+	action_label.theme_type_variation = &"SkyCaption"
 	hbox.add_child(action_label)
 	return hbox
 

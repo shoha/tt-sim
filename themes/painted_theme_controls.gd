@@ -14,9 +14,13 @@ const _TICK := (
 )
 
 
-## Fields: an inset well with text-colour text, a soft placeholder and the focus ring.
+## Fields: a rimmed inset pebble with text-colour text, a soft placeholder and the focus ring.
+## The rim is the track role (3:1 and more on the sheet, the parchment and the well itself),
+## so a field's edge is seen where the bare well (1.1:1 on cream) was not (the round 3 critic).
 func define_fields() -> void:
-	var well := box(c(ThemeColors.SURFACE_INSET), RADIUS_CONTROL, 12, CONTROL_PAD_V)
+	var well := box(
+		c(ThemeColors.SURFACE_INSET), RADIUS_CONTROL, 12, CONTROL_PAD_V, edge(1, c(ThemeColors.TRACK))
+	)
 	var read_only: Dictionary = inherit(well, {bg_color = c(ThemeColors.SURFACE_HOVER)})
 	var text_colors := {
 		font = font_body,
@@ -279,27 +283,13 @@ func define_ranges() -> void:
 	define_style("HScrollBar", bar)
 
 
-## Tabs: label type, the soft text role at rest, and the selected tab underlined in the
-## state role (the active tab is a state, not an action).
+## Tabs: label type, the soft text role at rest, and the selected tab the ink fill with cream
+## words, as every pick among small controls is (round 4: no underline); the active tab is a
+## state, not an action.
 func define_tabs() -> void:
-	var selected := box(
-		Color(c(ThemeColors.SURFACE), 0.0),
-		0,
-		CONTROL_PAD_H,
-		CONTROL_PAD_V,
-		{border_color = c(ThemeColors.STATE), border_width_bottom = 2}
-	)
-	var unselected: Dictionary = inherit(
-		selected, {border_color = Color(c(ThemeColors.STATE), 0.0)}
-	)
-	var hovered: Dictionary = inherit(
-		unselected,
-		{
-			bg_color = c(ThemeColors.SURFACE_HOVER),
-			corner_radius_top_left = RADIUS_CHIP,
-			corner_radius_top_right = RADIUS_CHIP,
-		}
-	)
+	var selected := box(c(ThemeColors.STATE), RADIUS_CHIP, CONTROL_PAD_H, CONTROL_PAD_V)
+	var unselected: Dictionary = inherit(selected, {bg_color = Color(c(ThemeColors.STATE), 0.0)})
+	var hovered: Dictionary = inherit(unselected, {bg_color = c(ThemeColors.SURFACE_HOVER)})
 	var tabs := {
 		tab_selected = selected,
 		tab_unselected = unselected,
@@ -308,11 +298,11 @@ func define_tabs() -> void:
 		tab_focus = ring(RADIUS_CHIP),
 		font = font_label,
 		font_size = SIZE_LABEL,
-		font_selected_color = c(ThemeColors.TEXT),
+		font_selected_color = c(ThemeColors.ON_STATE),
 		font_hovered_color = c(ThemeColors.TEXT),
 		font_unselected_color = c(ThemeColors.TEXT_SOFT),
 		font_disabled_color = Color(c(ThemeColors.TEXT_SOFT), 0.6),
-		icon_selected_color = c(ThemeColors.STATE),
+		icon_selected_color = c(ThemeColors.ON_STATE),
 		icon_hovered_color = c(ThemeColors.TEXT),
 		icon_unselected_color = c(ThemeColors.TEXT_SOFT),
 	}

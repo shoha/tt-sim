@@ -130,6 +130,12 @@ func _define_labels() -> void:
 	# One word under a rail icon (Unsaved under Save), narrow enough for a 46 px item.
 	# (and the key in a rail item's corner: the caption size, the 14 px floor, T2).
 	define_variant_style("RailNote", "Label", inherit(caption, {font_size = SIZE_CAPTION}))
+	# A rail item's key in its corner: ink, not the soft role (2.8:1 on a picked item's wash in
+	# round 3), and cream on the picked item's ink pebble, like its glyph and its label.
+	var on_state := {font_color = c(ThemeColors.ON_STATE)}
+	define_variant_style("RailKey", "Label", inherit(caption, {font_color = text}))
+	define_variant_style("RailKeyActive", "Label", inherit(caption, on_state))
+	define_variant_style("RailLabelActive", "Label", inherit(caption, on_state))
 
 
 ## The default Button (the quiet secondary) and its filled and quiet variations. Every fill
@@ -234,19 +240,10 @@ func _define_buttons() -> void:
 	inline_style.icon_max_width = 16
 	inline_style.h_separation = SPACE_1
 	define_variant_style("InlineAction", "Button", inline_style)
-	# A labelled tool standing on the sky (the title's Avatars, Settings and Quit game): no fill
-	# at rest and ink words and icon, which keep 4.5:1 anywhere on every mood's sky
-	# (BackdropPaint.ink_reads_on); the pointer puts paper under them, the press a step deeper.
-	define_variant_style(
-		"SkyButton",
-		"Button",
-		_button(
-			bare,
-			inherit(bare, {bg_color = c(ThemeColors.SURFACE)}),
-			inherit(bare, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
-			ThemeColors.TEXT
-		)
-	)
+	# A labelled tool standing on the sky (the title's Avatars, Collections, Design, Settings and
+	# Quit game): a pebble like every other control (the round 3 critic: bare text links were the
+	# last controls outside the material), ink words and icon on parchment, the same pads.
+	define_variant_style("SkyButton", "Button", secondary)
 
 
 ## Flat icon buttons, tiles, cards and foldout headers (scenes/ui/primitives/). White SVG
@@ -262,23 +259,43 @@ func _define_flat_buttons() -> void:
 	icon_button.icon_pressed_color = c(ThemeColors.STATE)
 	icon_button.icon_hover_pressed_color = c(ThemeColors.STATE)
 	define_variant_style("IconButton", "Button", icon_button)
-	var active: Dictionary = inherit(flat, {bg_color = c(ThemeColors.SURFACE_INSET)})
-	define_variant_style(
-		"IconButtonActive",
-		"Button",
-		inherit(
-			icon_button,
-			{
-				normal = active,
-				hover = inherit(active, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
-				icon_normal_color = c(ThemeColors.STATE),
-				icon_hover_color = c(ThemeColors.STATE),
-				icon_focus_color = c(ThemeColors.STATE),
-			}
-		)
+	# The picked or on icon (a rail's tool, tab or pane, the sun's aim): an ink pebble with a
+	# cream glyph, as every pick among small controls is (ThemeColors header).
+	var active: Dictionary = inherit(flat, {bg_color = c(ThemeColors.STATE)})
+	var active_hover: Dictionary = inherit(flat, {bg_color = c(ThemeColors.STATE_HOVER)})
+	var active_style: Dictionary = inherit(
+		icon_button,
+		{normal = active, hover = active_hover, pressed = active, hover_pressed = active_hover}
 	)
-	# A map tool's rail icon: the same buttons with a larger glyph (26 px, over Button's 20 px cap).
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		active_style["icon_%s_color" % state] = c(ThemeColors.ON_STATE)
+	define_variant_style("IconButtonActive", "Button", active_style)
+	# An icon on a pebble of its own (the map tools' Undo, Redo and Save; the tool rail): the
+	# parchment pebble with its rim and contact shadow, the flat button's pads, so it takes no
+	# more room than the bare glyph did.
+	var pebble := box(c(ThemeColors.SURFACE_RAISED), RADIUS_CONTROL, 6, 6, inherit(rim(), contact()))
+	var icon_pebble := _button(
+		pebble,
+		inherit(pebble, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
+		inherit(pebble, {bg_color = c(ThemeColors.SURFACE_PRESS), shadow_size = 0}),
+		ThemeColors.TEXT
+	)
+	icon_pebble.disabled = inherit(pebble, {shadow_size = 0})
+	define_variant_style("IconPebble", "Button", icon_pebble)
+	# The same pebble as the screen's one "do" (Save while the map has unsaved changes): the
+	# sunflower fill under an ink glyph, deepening on hover and press like Primary.
+	var sunny: Dictionary = inherit(pebble, {bg_color = c(ThemeColors.ACCENT)})
+	var icon_primary := _button(
+		sunny,
+		inherit(sunny, {bg_color = c(ThemeColors.ACCENT_HOVER)}),
+		inherit(sunny, {bg_color = c(ThemeColors.ACCENT_PRESS), shadow_size = 0}),
+		ThemeColors.ON_ACCENT
+	)
+	define_variant_style("IconPrimary", "Button", icon_primary)
+	# A map tool's glyph: the same buttons with a larger glyph (26 px, over Button's 20 px cap),
+	# bare (the card's title icon), on a pebble (the tool rail) or the picked ink pebble.
 	define_variant_style("RailIcon", "IconButton", {icon_max_width = 26})
+	define_variant_style("RailPebble", "IconPebble", {icon_max_width = 26})
 	define_variant_style("RailIconActive", "IconButtonActive", {icon_max_width = 26})
 	# On a picture (a level card's overflow menu): the same button on a small raised disc with a
 	# pencil edge, so its glyph reads over a dark thumbnail as over a light one.
@@ -334,22 +351,22 @@ func _define_flat_buttons() -> void:
 	chosen_off.icon_disabled_color = c(ThemeColors.STATE)
 	define_variant_style("TileChosenOff", "Button", chosen_off)
 	# A list row (the room's shelf maps): a row like a player row, not a tile, so no edge at
-	# rest; the hover wash, and the selected fill edge to edge when picked.
+	# rest; the hover wash, and an ink ring when picked (a row's pick, never a dark fill), its
+	# words staying ink.
 	var list_row := box(Color(c(ThemeColors.SURFACE), 0.0), RADIUS_CONTROL, SPACE_1, SPACE_1)
-	var row_picked: Dictionary = inherit(list_row, {bg_color = c(ThemeColors.SELECTED)})
+	var row_picked: Dictionary = inherit(list_row, edge(PICK_RING, c(ThemeColors.SELECTED)))
 	var row_style := _button(
 		list_row,
 		inherit(list_row, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
 		row_picked,
 		ThemeColors.TEXT
 	)
-	for key: String in ["font_pressed_color", "font_hover_pressed_color"]:
-		row_style[key] = c(ThemeColors.ON_SELECTED)
-	row_style.hover_pressed = inherit(row_picked, {bg_color = c(ThemeColors.SELECTED_HOVER)})
+	row_style.hover_pressed = inherit(row_picked, {bg_color = c(ThemeColors.SURFACE_HOVER)})
 	define_variant_style("ListRow", "Button", row_style)
-	# Cards: equivalent items (levels, avatars) that lift on hover. A selected card says so in
-	# its caption strip (CardStripSelected below), never with a ring: the ring is focus, so
-	# a selected card with focus shows both.
+	# Cards: equivalent items (levels, avatars) that lift on hover. A selected card (the toggle's
+	# pressed state) wears an ink ring on its own edge, never a dark fill (the one rule for a
+	# pick of a card or row); focus is the double ring outside it, so a selected card with focus
+	# shows both, apart by their shape.
 	var card := box(
 		c(ThemeColors.SURFACE),
 		RADIUS_CARD,
@@ -357,25 +374,27 @@ func _define_flat_buttons() -> void:
 		SPACE_1,
 		inherit(edge(1, c(ThemeColors.EDGE)), lift())
 	)
+	var card_picked: Dictionary = inherit(card, edge(PICK_RING, c(ThemeColors.SELECTED)))
 	define_variant_style(
 		"Card",
 		"Button",
 		{
 			normal = card,
 			hover = inherit(card, lift(true)),
-			pressed = card,
-			hover_pressed = inherit(card, lift(true)),
+			pressed = card_picked,
+			hover_pressed = inherit(card_picked, lift(true)),
 			disabled = inherit(card, {bg_color = c(ThemeColors.SURFACE_INSET), shadow_size = 0}),
 			focus = ring(RADIUS_CARD),
 		}
 	)
-	# The caption strip under a card's picture: clear at rest, the selected fill when the card
-	# is selected, its top corners the well's bottom ones and its bottom corners concentric
-	# with the card's (the card radius less its 4 px inset). The text on it takes ON_SELECTED.
-	var strip := box(c(ThemeColors.SELECTED), RADIUS_CHIP)
-	strip.corner_radius_bottom_left = RADIUS_CARD - SPACE_1
-	strip.corner_radius_bottom_right = RADIUS_CARD - SPACE_1
-	var clear_strip: Dictionary = inherit(strip, {bg_color = Color(c(ThemeColors.SELECTED), 0.0)})
+	# The caption strip under a card's picture: clear, its top corners the well's bottom ones and
+	# its bottom corners concentric with the card's (the card radius less its 4 px inset). The
+	# selected strip (a token roster row) is the ink ring of a row's pick round clear paper, its
+	# words staying ink; a level card's pick is the ring on the card itself.
+	var clear_strip := box(Color(c(ThemeColors.SELECTED), 0.0), RADIUS_CHIP)
+	clear_strip.corner_radius_bottom_left = RADIUS_CARD - SPACE_1
+	clear_strip.corner_radius_bottom_right = RADIUS_CARD - SPACE_1
+	var strip: Dictionary = inherit(clear_strip, edge(PICK_RING, c(ThemeColors.SELECTED)))
 	# A picture on its own card (the room's selected map, the title's empty library): a card's
 	# paper and trim at rest, so a picture over the painted backdrop reads as a picture on
 	# paper, not a hole in the sky.
@@ -410,9 +429,11 @@ func _define_flat_buttons() -> void:
 
 ## Panels: the default PanelContainer is a sheet (paper: radius 20, padding 24, the rest
 ## shadow; glass: radius 16, the top rim, padding 16). Sheets hold rows, never sheets (S2).
+## A sheet is cream (PANE) on both leaves: a big parchment slab read as khaki, and its own
+## parchment pebbles vanished on it (round 3 critic).
 func _define_panels() -> void:
 	var sheet := box(
-		c(ThemeColors.SURFACE),
+		c(ThemeColors.PANE),
 		RADIUS_SHEET,
 		SHEET_PADDING,
 		SHEET_PADDING,
@@ -420,7 +441,7 @@ func _define_panels() -> void:
 	)
 	if on_glass:
 		var glass_trim: Dictionary = inherit(rim(), lift())
-		sheet = box(c(ThemeColors.SURFACE), RADIUS_CARD, GLASS_PADDING, GLASS_PADDING, glass_trim)
+		sheet = box(c(ThemeColors.PANE), RADIUS_CARD, GLASS_PADDING, GLASS_PADDING, glass_trim)
 	var inset := box(c(ThemeColors.SURFACE_INSET), RADIUS_CONTROL, SPACE_3, SPACE_3)
 	define_style("Panel", {panel = box(c(ThemeColors.SURFACE), RADIUS_CONTROL)})
 	define_style("PanelContainer", {panel = sheet})
@@ -465,9 +486,9 @@ func _define_panels() -> void:
 			)
 		}
 	)
-	# A code someone reads aloud (the room code): a key chip with room around the Code label.
-	var pencil := edge(1, c(ThemeColors.EDGE))
-	var code_chip := box(c(ThemeColors.SURFACE_RAISED), RADIUS_CHIP, SPACE_3, 6, pencil)
+	# A code someone reads aloud (the room code): data, so a flat inset well (no rim, no
+	# shadow: it does not press) with room around the Code label.
+	var code_chip := box(c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, SPACE_3, 6)
 	define_variant_style("CodeChip", "PanelContainer", {panel = code_chip})
 	# The unsaved-changes dot: cool, because it says what is (C5: warm means do); the action
 	# it points at (Save) keeps the warm fill. Its item's tooltip names the state in words.
@@ -496,10 +517,11 @@ func _define_drawer() -> void:
 				border_width_right = 1 if left else 0,
 				border_width_left = 0 if left else 1,
 			}
+		# The pane itself is a big sheet: cream (PANE) on both leaves, its pebbles parchment.
 		define_variant_style(
 			"DrawerPanel" + side,
 			"PanelContainer",
-			{panel = box(c(ThemeColors.SURFACE), 0, 0, 0, panel_extra)}
+			{panel = box(c(ThemeColors.PANE), 0, 0, 0, panel_extra)}
 		)
 		# A card that is only as tall as its content (DrawerContainer.fit_height): the panel's
 		# surface, rounded on the side facing the board, a pencil edge and the lifted shadow, so
@@ -525,7 +547,7 @@ func _define_drawer() -> void:
 		define_variant_style(
 			"DrawerCard" + side,
 			"PanelContainer",
-			{panel = box(c(ThemeColors.SURFACE), 0, 0, 0, card_trim)}
+			{panel = box(c(ThemeColors.PANE), 0, 0, 0, card_trim)}
 		)
 		var corners := {
 			corner_radius_top_right = RADIUS_CHIP if left else 0,
@@ -584,7 +606,7 @@ func _define_floating_chrome() -> void:
 	var trim: Dictionary = inherit(edge(1, c(ThemeColors.EDGE)), lift())
 	if on_glass:
 		trim = inherit(rim(), lift())
-	var float_box := box(c(ThemeColors.SURFACE), RADIUS_CARD, 0, 0, trim)
+	var float_box := box(c(ThemeColors.PANE), RADIUS_CARD, 0, 0, trim)
 	define_variant_style("DrawerCardFloat", "PanelContainer", {panel = float_box})
 	var rail_box := box(
 		c(ThemeColors.SURFACE), RADIUS_CARD, SPACE_1, SPACE_2, trim
@@ -770,8 +792,9 @@ func _define_containers() -> void:
 func _define_status() -> void:
 	var chip := box(c(ThemeColors.SURFACE), RADIUS_CHIP, SPACE_3, SPACE_1, rim())
 	if not on_glass:
-		var pencil := edge(1, c(ThemeColors.EDGE))
-		chip = box(c(ThemeColors.SURFACE_RAISED), RADIUS_CHIP, SPACE_3, SPACE_1, pencil)
+		# On the sheet a chip is data (Made here, GM): the flat inset well, no rim and no
+		# shadow, so it never reads as a pebble that presses.
+		chip = box(c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, SPACE_3, SPACE_1)
 	define_variant_style("Chip", "PanelContainer", {panel = chip})
 	# The input hint bar's backdrop: the chip with air above and below its key caps (8 px, owner
 	# 2026-11-02: the chip's 4 px read snug on a bar of caps).

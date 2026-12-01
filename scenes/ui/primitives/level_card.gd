@@ -2,8 +2,8 @@ class_name LevelCard
 extends Button
 
 ## A saved level as a card: thumbnail, name, and a caption with the token count
-## and when it was last edited. Press selects (the caption strip takes the selected fill;
-## the ring stays focus's), double-click activates, and the
+## and when it was last edited. Press selects (the Card variation's pressed style: an ink ring
+## on the card's edge; focus is the double ring outside it), double-click activates, and the
 ## overflow menu in the thumbnail corner offers Set up tokens (the Level Editor, by the name
 ## the title gives it), Edit map (authoring mode), Rename
 ## (inline), Duplicate and Delete. Delete is disabled while the card is locked (the level
@@ -124,8 +124,8 @@ func _init() -> void:
 	_menu.id_pressed.connect(_on_menu_id_pressed)
 	add_child(_menu)
 
-	# The caption strip: clear at rest, the selected fill under ON_SELECTED text when the card
-	# is selected. It runs to the card's bottom inset, so the fill is concentric with the card.
+	# The caption strip: clear, its words ink, selected or not (a card's pick is the ring on the
+	# card, never a dark band). It runs to the card's bottom inset.
 	_strip = PanelContainer.new()
 	_strip.name = "Strip"
 	_strip.theme_type_variation = &"CardStrip"
@@ -163,7 +163,6 @@ func _init() -> void:
 	text_column.add_child(_caption)
 
 	pressed.connect(_on_pressed)
-	toggled.connect(_show_selected)
 	gui_input.connect(_on_gui_input)
 	mouse_entered.connect(_on_hover.bind(true))
 	mouse_exited.connect(_on_hover.bind(false))
@@ -244,10 +243,9 @@ static func initial_of(level_name: String) -> String:
 	return ""
 
 
-## Select or clear the card without emitting: the toggle state and its caption strip.
+## Select or clear the card without emitting: the toggle state, which draws its ring.
 func set_selected(on: bool) -> void:
 	set_pressed_no_signal(on)
-	_show_selected(on)
 
 
 ## "1 token, edited 3 hours ago"; "No tokens" alone when the level is empty and has
@@ -320,12 +318,6 @@ func _on_rename_submitted(new_name: String) -> void:
 
 func _on_pressed() -> void:
 	selected.emit(level_info)
-
-
-func _show_selected(on: bool) -> void:
-	_strip.theme_type_variation = &"CardStripSelected" if on else &"CardStrip"
-	_name.theme_type_variation = &"BodyOnSelected" if on else &"Body"
-	_caption.theme_type_variation = &"CaptionOnSelected" if on else &"Caption"
 
 
 func _on_gui_input(event: InputEvent) -> void:
@@ -409,7 +401,7 @@ func _update_thumb_pivot() -> void:
 ## (0.06s) and button_up regrew it over ANIM_HOVER_SOFT_IN (0.24s), each killing the
 ## other's tween. A double-click lands well inside 240ms, so the slow regrow was
 ## interrupted twice and the thumbnail pumped instead of reading as a press. A single
-## click's real feedback is the selection highlight (the selected caption strip), which is
+## click's real feedback is the selection highlight (the selected card's ink ring), which is
 ## state rather than motion, and Host Game / Play Solo act on that selection.
 func _on_hover(entered: bool) -> void:
 	if _rename.visible:

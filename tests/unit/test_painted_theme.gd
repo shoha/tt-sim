@@ -175,6 +175,54 @@ func test_selection_is_an_ink_fill_with_cream_words() -> void:
 			assert_gt(ratio, TEXT, "cream on %s: %.2f" % [fill, ratio])
 
 
+## One rule for a pick (round 4): a picked rail tool or tab is the ink pebble with a cream glyph
+## and key; a picked card or row wears an ink ring on its own edge over its rest fill, never a
+## dark fill, and keeps its ink words.
+func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void:
+	for theme: Theme in [paper, glass]:
+		var roles := _roles_of(theme)
+		var ink: Color = roles[ThemeColors.SELECTED]
+		var pebble := theme.get_stylebox("normal", "IconButtonActive") as StyleBoxFlat
+		assert_eq(pebble.bg_color, roles[ThemeColors.STATE], "an ink pebble")
+		var glyph := theme.get_color("icon_normal_color", "IconButtonActive")
+		assert_eq(glyph, roles[ThemeColors.ON_STATE], "a cream glyph")
+		assert_eq(theme.get_type_variation_base("RailIconActive"), &"IconButtonActive")
+		assert_eq(theme.get_color("font_color", "RailKeyActive"), roles[ThemeColors.ON_STATE])
+		assert_eq(theme.get_color("font_color", "RailKey"), roles[ThemeColors.TEXT], "ink keys")
+		for pair in [["Card", "normal"], ["ListRow", "normal"]]:
+			var rest := theme.get_stylebox(pair[1], pair[0]) as StyleBoxFlat
+			var picked := theme.get_stylebox("pressed", pair[0]) as StyleBoxFlat
+			assert_eq(picked.bg_color, rest.bg_color, "%s: no dark fill" % pair[0])
+			assert_eq(picked.border_color, ink, "%s: an ink ring" % pair[0])
+			assert_gte(picked.border_width_top, 2, "%s: a ring that reads" % pair[0])
+		assert_eq(theme.get_color("font_pressed_color", "ListRow"), roles[ThemeColors.TEXT])
+
+
+## Big sheets are cream on both leaves (a drawer's pane, the token browser), fields are rimmed
+## pebbles whose edge holds 3:1 on the sheet and in the well, and the undo, redo and save pebbles
+## are parchment with the rim; Save's unsaved state is the sunflower fill.
+func test_sheets_are_cream_and_fields_and_pebbles_are_rimmed() -> void:
+	for theme: Theme in [paper, glass]:
+		var roles := _roles_of(theme)
+		assert_eq(roles[ThemeColors.PANE], ThemeColors.SHEET)
+		for variation in ["DrawerPanelLeft", "DrawerCardRight", "DrawerCardFloat"]:
+			var pane := theme.get_stylebox("panel", variation) as StyleBoxFlat
+			assert_eq(pane.bg_color, ThemeColors.SHEET, "%s: cream" % variation)
+		var sheet := theme.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
+		assert_eq(sheet.bg_color, ThemeColors.SHEET, "the default sheet is cream")
+		var well := theme.get_stylebox("normal", "LineEdit") as StyleBoxFlat
+		assert_gte(well.border_width_left, 1, "a field has a rim")
+		for ground in [roles[ThemeColors.PANE], roles[ThemeColors.SURFACE_INSET]]:
+			var ratio := _contrast(well.border_color, ground)
+			assert_gte(ratio, 3.0, "the field's rim on %s: %.2f" % [ground.to_html(false), ratio])
+		var pebble := theme.get_stylebox("normal", "IconPebble") as StyleBoxFlat
+		assert_eq(pebble.bg_color, roles[ThemeColors.SURFACE_RAISED])
+		assert_gt(pebble.border_width_top, 0, "the pebble's rim")
+		var sunny := theme.get_stylebox("normal", "IconPrimary") as StyleBoxFlat
+		assert_eq(sunny.bg_color, roles[ThemeColors.ACCENT])
+		assert_eq(theme.get_color("icon_normal_color", "IconPrimary"), roles[ThemeColors.ON_ACCENT])
+
+
 ## Selected text in a field sits on the SELECTION role: opaque, so the well cannot muddy it,
 ## ink's hue washed pale (lake's tint left with the blue marks), and the field's ink holds
 ## 4.5:1 on it on both leaves.

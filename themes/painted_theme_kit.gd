@@ -39,6 +39,9 @@ const RADIUS_CARD := 16
 const RADIUS_SHEET := 20
 ## StyleBoxFlat clamps a radius to half the box, so this draws a pill at any height.
 const RADIUS_PILL := 64
+## The ink ring that marks a picked card or row, on its own edge (inside it, so it moves
+## nothing; focus is the double ring 4 px outside).
+const PICK_RING := 3
 
 # Type scale (T1): the mix's four sizes. The earlier roles keep their names and take a step:
 # the wordmark and a screen's title the heading size, a section heading the title size, a
