@@ -53,6 +53,10 @@ const OWN_VARIATION_META := &"tile_own_variation"
 
 var selected: StringName = &""
 
+## The room between two tiles on a line, set before the row enters the tree. A row whose words
+## share a fixed width tightly (the village's five boundaries) takes a little less.
+var gap := 6
+
 var _tiles: Dictionary = {}
 var _tweens: Dictionary = {}
 var _group: ButtonGroup
@@ -60,7 +64,7 @@ var _group: ButtonGroup
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_theme_constant_override("h_separation", 6)
+	add_theme_constant_override("h_separation", gap)
 	add_theme_constant_override("v_separation", 6)
 	resized.connect(_fit_columns)
 

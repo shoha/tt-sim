@@ -10,7 +10,7 @@ extends RefCounted
 ## icon and the word Avatar, which opens the avatar roster.
 ##
 ## A shelf map is a plain list row like a player (the ListRow button: clear at rest, the
-## hover wash, the selected fill when picked): its picture, name and a caption. Every map
+## hover wash, an ink ring when picked): its picture, name and a caption. Every map
 ## picture sits in a CardThumb well, and a map with no thumbnail shows its painted placeholder
 ## (MapPlaceholder), never a flat box. For the GM, the selected row of a map that changed this
 ## session has its actions on a line under it (changes_line()).
@@ -302,15 +302,10 @@ static func shelf_row(
 	return row
 
 
-## Show a shelf row selected (the row's selected fill, its text on that fill) or not.
+## Show a shelf row selected (the ListRow's pressed style: an ink ring round the row, its words
+## staying ink) or not.
 static func show_shelf_selected(row: Button, on: bool) -> void:
 	row.set_pressed_no_signal(on)
-	var text := row.get_node("Inner/Text")
-	(text.get_node("Name") as Label).theme_type_variation = &"BodyOnSelected" if on else &"Body"
-	for line: String in ["Note", "Caption"]:
-		(text.get_node(line) as Label).theme_type_variation = (
-			&"CaptionOnSelected" if on else &"Caption"
-		)
 
 
 ## The GM's actions on the selected shelf row of a map that changed this session (`key`), under

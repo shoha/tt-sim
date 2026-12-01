@@ -387,6 +387,8 @@ func _build_boundary_row() -> void:
 	boundary_field.caption = "Boundary"
 	boundary_field.tiles.tile_min_size = BOUNDARY_TILE_SIZE
 	boundary_field.tiles.columns = BOUNDARY_CHOICES.size()
+	# Five to the pane's width: 4 px between them keeps "Low wall" whole at Nunito 700.
+	boundary_field.tiles.gap = 4
 	for choice in BOUNDARY_CHOICES:
 		boundary_field.tiles.add_tile(
 			_boundary_id(str(choice[0])), str(choice[1]), "", str(choice[2])

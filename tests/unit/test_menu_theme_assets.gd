@@ -22,6 +22,21 @@ func test_backdrop_has_a_role_on_both_themes() -> void:
 	assert_true(ThemeColors.glass_theme().has_color(ThemeColors.BACKDROP, ThemeColors.TYPE))
 
 
+## The mix's one face (Nunito, OFL, beside its licence) is every leaf's default font; Fraunces
+## and Inter have left the UI.
+func test_both_themes_speak_nunito() -> void:
+	var nunito := load("res://assets/fonts/nunito/Nunito-Variable.ttf") as FontFile
+	assert_not_null(nunito, "the font imports")
+	assert_true(FileAccess.file_exists("res://assets/fonts/nunito/Nunito-OFL.txt"), "its licence")
+	for theme: Theme in [ThemeColors.paper_theme(), ThemeColors.glass_theme()]:
+		assert_eq((theme.default_font as FontVariation).base_font, nunito)
+		for type: StringName in theme.get_font_type_list():
+			for item: StringName in theme.get_font_list(type):
+				var face := theme.get_font(item, type) as FontVariation
+				if face != null:
+					assert_eq(face.base_font, nunito, "%s %s" % [type, item])
+
+
 func test_every_new_menu_icon_loads() -> void:
 	for icon_name in NEW_ICONS:
 		assert_not_null(IconButton.load_icon(icon_name), icon_name)

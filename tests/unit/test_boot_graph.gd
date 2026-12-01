@@ -32,7 +32,10 @@ extends GutTest
 ## 350 with LibraryPartialThumbs (library-partial-thumbs): the asset pictures a host-sent library
 ## carries, which LibraryPartial names; it names only LibraryPartial, LibraryIds, SurfaceStore and
 ## SurfaceBake, all in the graph already.
-const LIMIT_SCRIPTS := 350
+## 351 with FocusRingStyle (ui-mix-material): the mix's offset double focus ring, a 60-line
+## StyleBox script both generated themes embed, so the project theme compiles it at start-up; it
+## names nothing.
+const LIMIT_SCRIPTS := 351
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(

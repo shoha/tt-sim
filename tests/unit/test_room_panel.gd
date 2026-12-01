@@ -672,9 +672,9 @@ func test_the_shelf_caption_leaves_the_resume_note_to_its_line() -> void:
 	assert_eq(RoomModel.note_text(&""), "")
 
 
-## A selected row's words read on the lake fill at 4.5:1 on both leaves: name, note and caption
-## take ON_SELECTED (paper, chalk), never the soft text role (chalk_soft is 3.7:1 on lake).
-func test_selected_row_words_keep_contrast_on_lake() -> void:
+## A selected row wears the ink ring of a row's pick (round 4: never a dark fill), and its words
+## keep 4.5:1 on the cream pane under it on both leaves: name, note and caption stay ink.
+func test_selected_row_wears_the_ink_ring_and_keeps_its_words() -> void:
 	for path: String in [ThemeColors.PAPER_THEME_PATH, ThemeColors.GLASS_THEME_PATH]:
 		var theme := load(path) as Theme
 		var holder := Control.new()
@@ -685,11 +685,15 @@ func test_selected_row_words_keep_contrast_on_lake() -> void:
 		var row := RoomRows.shelf_row(entry, null, "", "3 of 4 have it", true, note)
 		holder.add_child(row)
 		RoomRows.show_shelf_selected(row, true)
-		var fill := theme.get_color(ThemeColors.SELECTED, ThemeColors.TYPE)
+		assert_true(row.button_pressed, "the row is picked")
+		var ring := row.get_theme_stylebox(&"pressed") as StyleBoxFlat
+		var ink := theme.get_color(ThemeColors.SELECTED, ThemeColors.TYPE)
+		assert_eq(ring.border_color, ink, "an ink ring, %s" % path)
+		var pane := theme.get_color(ThemeColors.PANE, ThemeColors.TYPE)
 		for line: String in ["Name", "Note", "Caption"]:
 			var label := row.get_node("Inner/Text/" + line) as Label
-			var ratio := _contrast(label.get_theme_color(&"font_color"), fill)
-			assert_gt(ratio, 4.5, "%s on the selected fill, %s: %.2f" % [line, path, ratio])
+			var ratio := _contrast(label.get_theme_color(&"font_color"), pane)
+			assert_gt(ratio, 4.5, "%s on the pane, %s: %.2f" % [line, path, ratio])
 
 
 func _row(panel: RoomPanel, key: String) -> Control:

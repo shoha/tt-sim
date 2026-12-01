@@ -176,24 +176,24 @@ func test_a_row_has_a_portrait_and_a_health_bar_with_a_track() -> void:
 	assert_eq(track.bg_color.a, 1.0, "the track is solid, not a translucent wash")
 
 
-## The bar's track keeps 3:1 against both fills it lies on: the plum glass of an unpicked row
-## and the lake of the picked one (a translucent track measured 1.2:1 on the lake), in both
-## outcome variants.
-func test_the_bar_track_reads_on_the_plum_and_on_the_picked_row() -> void:
+## The bar's track keeps 3:1 against both fills it lies on, in both outcome variants: its rim
+## on the pebble's parchment of an unpicked row, and its light inset fill on the ink of the
+## picked one (a translucent track measured 1.2:1 on a picked row).
+func test_the_bar_track_reads_on_the_pebble_and_on_the_picked_row() -> void:
 	var host := Control.new()
 	host.theme = ThemeColors.glass_theme()
 	add_child_autofree(host)
-	var plum := ThemeColors.of(host, ThemeColors.SURFACE)
-	plum.a = 1.0
-	var lake := ThemeColors.of(host, ThemeColors.SELECTED)
+	var pebble := ThemeColors.of(host, ThemeColors.SURFACE)
+	var picked := ThemeColors.of(host, ThemeColors.SELECTED)
 	for variation in [&"ProgressSuccess", &"ProgressDanger"]:
 		var bar := ProgressBar.new()
 		bar.theme_type_variation = variation
 		host.add_child(bar)
 		var track := bar.get_theme_stylebox("background") as StyleBoxFlat
 		assert_eq(track.border_color.a, 1.0, "the rim is solid")
-		assert_gte(_contrast(track.border_color, plum), 3.0, "%s rim on the plum" % variation)
-		assert_gte(_contrast(track.border_color, lake), 3.0, "%s rim on the lake" % variation)
+		assert_eq(track.bg_color.a, 1.0, "the track is solid")
+		assert_gte(_contrast(track.border_color, pebble), 3.0, "%s rim on the pebble" % variation)
+		assert_gte(_contrast(track.bg_color, picked), 3.0, "%s track on the ink" % variation)
 		assert_eq(track.content_margin_top, 0.0, "the fill keeps the bar's whole height")
 
 
@@ -287,18 +287,19 @@ func test_the_play_hints_name_the_tokens_key() -> void:
 		assert_true(found, "T Tokens is in the row (street %s)" % street)
 
 
-## The ring's chalk over its ink keeps 3:1 against any board: the ink band is the darker one on
-## a bright meadow and the chalk the lighter one on a dark forest.
+## The ring's two bands keep 3:1 against any board: on the pebble leaf its core is ink (the
+## TEXT role), the darker band on a bright meadow, and its outline parchment (SURFACE), the
+## lighter one on a dark forest (the mix flipped the chalk-on-plum ring to ink on parchment).
 func test_the_marker_ring_has_contrast_against_both_bright_and_dark_ground() -> void:
 	var host := Control.new()
 	host.theme = ThemeColors.glass_theme()
 	add_child_autofree(host)
-	var ink := ThemeColors.of(host, ThemeColors.SURFACE)
-	var chalk := ThemeColors.of(host, ThemeColors.TEXT)
+	var outline := ThemeColors.of(host, ThemeColors.SURFACE)
+	var core := ThemeColors.of(host, ThemeColors.TEXT)
 	var meadow := Color(0.45, 0.62, 0.25)
 	var forest := Color(0.08, 0.14, 0.08)
-	assert_gte(_contrast(ink, meadow), 3.0, "ink over bright grass")
-	assert_gte(_contrast(chalk, forest), 3.0, "chalk over dark spruce")
+	assert_gte(_contrast(core, meadow), 3.0, "the ink core over bright grass")
+	assert_gte(_contrast(outline, forest), 3.0, "the parchment outline over dark spruce")
 
 
 func _contrast(a: Color, b: Color) -> float:

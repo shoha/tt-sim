@@ -1,15 +1,18 @@
 class_name IconRail
 extends BoxContainer
 
-## Single-select strip of IconButtons with a sliding accent indicator. Set
-## [member vertical] for a side rail. With [member auto_select] the rail
-## selects on click; a host that must decide first (a drawer that has to open)
-## turns it off and calls [method select] itself. The indicator is drawn by the
-## rail and tweened between items, so it is not a laid-out child. Its place is
-## read from the selected item's laid-out rect, so it is recomputed after every
-## sort of the rail's children ([signal Container.sort_children]), not on
-## [signal Control.resized]: a rail resizes before it sorts, and a selection made
-## before the first sort reads every item at x = 0.
+## Single-select strip of IconButtons. Set [member vertical] for a side rail. With
+## [member auto_select] the rail selects on click; a host that must decide first (a drawer that
+## has to open) turns it off and calls [method select] itself.
+##
+## The pick is the mix's one rule for small controls: an ink pebble with a cream glyph (the
+## IconButtonActive variation on the button), and for a labelled item the whole item (icon and
+## word) on ink with a cream word. The rail draws that ink chip behind the item and slides it
+## between items, so it is not a laid-out child. Its place is read from the selected item's
+## laid-out rect, so it is recomputed after every sort of the rail's children
+## ([signal Container.sort_children]), not on [signal Control.resized]: a rail resizes before it
+## sorts, and a selection made before the first sort reads every item at x = 0. No stripe or
+## underline: round 3 showed a pick four ways (a wash, a side stripe, an underline, a fill).
 
 signal item_pressed(id: StringName)
 signal selection_changed(id: StringName)
@@ -19,13 +22,16 @@ const ITEM_GAP := 4
 ## Between the labelled items of a horizontal rail (the Settings tabs): the labels are
 ## wider than their icons, so ITEM_GAP left about 4 px between two words.
 const LABEL_GAP := 24
+## The room kept under a horizontal rail's labels (where an underline stood), so the chip has
+## a little air under the word.
 const INDICATOR_THICKNESS := 3.0
 ## The extra step between two groups of items (add_gap): with ITEM_GAP either side it reads as a
 ## break, where one ITEM_GAP reads as a neighbour.
 const GROUP_GAP := 8.0
-## The chip's fill and rim, as alphas of the state colour (lake on paper).
-const CHIP_WASH := 0.36
-const CHIP_EDGE := 0.85
+## How far the chip of a labelled item reaches past its word each side.
+const LABEL_CHIP_PAD := 8.0
+## The chip's corner radius (the theme's control radius).
+const CHIP_RADIUS := 10
 
 ## Show each item's tooltip text as a caption under its icon.
 @export var show_labels: bool = false
@@ -36,8 +42,8 @@ const CHIP_EDGE := 0.85
 ## Each item's side, a square: ITEM_SIZE, or larger for a rail whose host has the room (the
 ## authoring rail's 46 px items give a 43 px target at 720p).
 @export var item_size: float = ITEM_SIZE
-## Fill a wash of the state colour behind the selected item and any held-active one, so the active
-## item is obvious at a glance and not only by the stripe (the 2026-11-16 critic's first fix).
+## The map tools' rail: every item a parchment pebble with the larger glyph (RailIcon), the
+## picked one the ink pebble (RailIconActive).
 @export var chip: bool = false
 ## Let the items take keyboard and gamepad focus (set before the items are added). Off for the
 ## drawers' rails, whose panes a key already steps; on for a sheet's section rail (Settings), so
@@ -73,6 +79,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.tooltip_text = tooltip
 	button.custom_minimum_size = Vector2(item_size, item_size)
 	button.rail_glyph = chip
+	button.pebble = chip
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	button.set_meta("ui_silent", true)
 	button.pressed.connect(_on_item_pressed.bind(id))
@@ -85,6 +92,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 		column.add_theme_constant_override("separation", 0)
 		column.add_child(button)
 		var label := Label.new()
+		label.name = "Word"
 		label.text = tooltip
 		label.theme_type_variation = &"RailLabel"
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -139,7 +147,7 @@ func set_item_key(id: StringName, text: String) -> void:
 			return
 		label = Label.new()
 		label.name = "ItemKey"
-		label.theme_type_variation = &"RailNote"
+		label.theme_type_variation = &"RailKeyActive" if button.get("active") else &"RailKey"
 		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.set_anchors_preset(Control.PRESET_TOP_LEFT)
 		label.offset_left = 5.0
@@ -161,11 +169,22 @@ func select(id: StringName) -> void:
 		return
 	if _buttons.has(selected):
 		_buttons[selected].active = _held_active.has(selected)
+		_paint_word(selected)
 	selected = id
 	if _buttons.has(id):
 		_buttons[id].active = true
+		_paint_word(id)
 	_animate_indicator()
 	selection_changed.emit(id)
+
+
+## A labelled item's word: cream on the ink chip while the item is picked or held on, else the
+## rail's caption.
+func _paint_word(id: StringName) -> void:
+	var word := (_items[id] as Control).get_node_or_null(^"Word") as Label
+	if word != null:
+		var on := id == selected or _held_active.has(id)
+		word.theme_type_variation = &"RailLabelActive" if on else &"RailLabel"
 
 
 func deselect() -> void:
@@ -193,6 +212,7 @@ func set_item_active(id: StringName, on: bool) -> void:
 	queue_redraw()
 	if _buttons.has(id):
 		_buttons[id].active = on or id == selected
+		_paint_word(id)
 
 
 ## A word under an item's icon ("Unsaved" on Save): empty text takes it away. The word is
@@ -291,52 +311,41 @@ func _slide_indicator_to(target: float) -> void:
 	_indicator_tween.tween_property(self, "_indicator_pos", target, Constants.ANIM_PANE_SWAP)
 
 
-## The indicator's rect in the rail's own coordinates, where it is drawn now (mid-slide too);
-## empty with nothing selected. It always lies inside the rail's rect, so a host that keeps the
-## rail inside its frame keeps the indicator there too.
-func indicator_rect() -> Rect2:
-	if _indicator_pos < 0.0:
-		return Rect2()
-	var half := item_size / 2.0
-	if vertical:
-		var x := size.x - INDICATOR_THICKNESS if indicator_at_end else 0.0
-		return Rect2(x, _indicator_pos - half, INDICATOR_THICKNESS, item_size)
-	var y := size.y - INDICATOR_THICKNESS if indicator_at_end else 0.0
-	return Rect2(_indicator_pos - half, y, item_size, INDICATOR_THICKNESS)
-
-
-## The chip behind the selected item, where it is drawn now (the indicator's place, so it slides
-## with it); empty with nothing selected.
+## The ink chip behind the selected item in the rail's own coordinates, where it is drawn now
+## (mid-slide too); empty with nothing selected. It is the item's own rect, so a host that keeps
+## its items inside its frame keeps the chip there too.
 func chip_rect() -> Rect2:
-	if _indicator_pos < 0.0:
+	if _indicator_pos < 0.0 or not _items.has(selected):
 		return Rect2()
-	var half := item_size / 2.0
+	var rect := _chip_of(_items[selected] as Control)
 	if vertical:
-		return Rect2(0.0, _indicator_pos - half, size.x, item_size)
-	return Rect2(_indicator_pos - half, 0.0, item_size, size.y)
+		rect.position.y = _indicator_pos - rect.size.y / 2.0
+	else:
+		rect.position.x = _indicator_pos - rect.size.x / 2.0
+	return rect
+
+
+## The chip round `item`: its rect, a labelled item's reaching LABEL_CHIP_PAD past its word.
+func _chip_of(item: Control) -> Rect2:
+	var rect := item.get_rect()
+	if show_labels and not vertical:
+		rect = rect.grow_individual(LABEL_CHIP_PAD, 0.0, LABEL_CHIP_PAD, 0.0)
+	return rect
 
 
 func _draw() -> void:
 	var state := ThemeColors.of(self, ThemeColors.STATE)
-	if chip:
-		for id: StringName in _held_active:
-			if id != selected and _items.has(id):
-				_draw_chip((_items[id] as Control).get_rect(), state)
-		var behind := chip_rect()
-		if behind.has_area():
-			_draw_chip(behind, state)
-	# A chip carries the state; a stripe beside it ran straight past the capsule's rounded end.
-	var rect := indicator_rect()
-	if rect.has_area() and not chip:
-		draw_rect(rect, state)
+	for id: StringName in _held_active:
+		if id != selected and _items.has(id) and (_items[id] as Control).visible:
+			_draw_chip(_chip_of(_items[id] as Control), state)
+	var behind := chip_rect()
+	if behind.has_area():
+		_draw_chip(behind, state)
 
 
 func _draw_chip(rect: Rect2, state: Color) -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = state
-	style.bg_color.a = CHIP_WASH
-	style.border_color = state
-	style.border_color.a = CHIP_EDGE
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(10)
+	style.anti_aliasing_size = 0.7
+	style.set_corner_radius_all(CHIP_RADIUS)
 	draw_style_box(style, rect)

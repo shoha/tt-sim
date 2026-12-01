@@ -5,16 +5,19 @@ extends Control
 ## the view is turned now, with a turn button either side. It is the always-live way to turn
 ## the view (Q / E and `[` / `]` depend on what the pointer or a brush owns), and the place the
 ## live key mapping is written out. A second row tilts it: a flatter and a steeper arrow either
-## side of a small elevation gauge that doubles as the top-down button (O). Glass, as the rest
-## of the play HUD (UI_TASTE C8): a plum disc with a chalk rim, the north wedge and the gauge's
-## elevation ray in lake light (cool means "is": it shows state), the buttons chalk, deepening
-## on hover. The gauge's ray reads below home too: the street (EyeView) looks from 35 degrees up
-## to 60 down, and a flatter press at home glides down to it (CameraView.tilt_by).
+## side of a small elevation gauge that doubles as the top-down button (O). Pebbles, as the rest
+## of the play HUD (the UI mix, 2026-11-30): each disc and button the glass leaf's surface
+## (parchment) with the edge role's rim and a small contact shadow, the north wedge and the
+## gauge's elevation ray in the state role (ink: it shows what is), the chevrons ink, and a
+## hovered button a step deeper (SURFACE_HOVER). No sunflower: nothing in play is a fill at
+## rest. The gauge's ray reads below home too: the street (EyeView) looks from 35 degrees up to
+## 60 down, and a flatter press at home glides down to it (CameraView.tilt_by).
 ##
-## A plain Control that draws itself and hit-tests its buttons, so it needs no theme
-## and costs nothing while it is still. It stops mouse events (mouse_filter STOP) over its own
-## rectangle only, which also makes GameMap's pointer handling step around it (a hovered
-## control is "over the GUI"). CameraController owns it and feeds it the yaw and pitch.
+## A plain Control that draws itself and hit-tests its buttons: it wears the glass theme only
+## so its drawing reads the glass roles (ThemeColors.of), and it costs nothing while it is
+## still. It stops mouse events (mouse_filter STOP) over its own rectangle only, which also
+## makes GameMap's pointer handling step around it (a hovered control is "over the GUI").
+## CameraController owns it and feeds it the yaw and pitch.
 
 ## Emitted with +1 (clockwise on the compass, the E turn) or -1 (the Q turn).
 signal turn_requested(direction: int)
@@ -43,6 +46,11 @@ const TILT_BUTTON_RADIUS := 20.0
 const GAUGE_RADIUS := 20.0
 const TILT_REACH := 46.0
 const TILT_STEP := 15.0
+## A pebble's rim (the kit's rim(): 2 px of the edge role) and its contact shadow, drawn as a
+## disc SHADOW_GROW wider and SHADOW_DROP lower in the shadow role.
+const RIM_WIDTH := 2.0
+const SHADOW_GROW := 1.5
+const SHADOW_DROP := 1.0
 
 var _slide: Tween = null
 var _yaw: float = CameraRig.HOME_YAW
@@ -67,6 +75,7 @@ static func attach(parent: Node) -> CameraCompass:
 
 
 func _ready() -> void:
+	theme = ThemeColors.glass_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var row_bottom := _tilt_row_y() + GAUGE_RADIUS + 4.0
 	custom_minimum_size = Vector2((BUTTON_REACH + BUTTON_RADIUS) * 2.0, row_bottom)
@@ -215,8 +224,7 @@ func _tilt_row_y() -> float:
 
 func _draw() -> void:
 	var centre := _dial_centre()
-	draw_circle(centre, DIAL_RADIUS, ThemeColors.GLASS)
-	draw_arc(centre, DIAL_RADIUS, 0.0, TAU, 48, ThemeColors.GLASS_RIM, 1.5, true)
+	_draw_pebble(centre, DIAL_RADIUS, false)
 	# North wedge: a tip at the rim and a notched tail, rotated to the heading.
 	var angle := CameraRig.north_angle(_yaw)
 	var tip := Vector2(0.0, -DIAL_RADIUS + 5.0).rotated(angle)
@@ -225,10 +233,10 @@ func _draw() -> void:
 	var notch := Vector2(0.0, 1.0).rotated(angle)
 	draw_colored_polygon(
 		PackedVector2Array([centre + tip, centre + right, centre + notch, centre + left]),
-		ThemeColors.LAKE_LIGHT
+		_role(ThemeColors.STATE)
 	)
-	# The tail, opposite the tip, a short chalk tick so the wedge reads as an arrow.
-	draw_line(centre - tip * 0.45, centre - tip * 0.1, ThemeColors.CHALK_SOFT, 2.0, true)
+	# The tail, opposite the tip, a short soft-ink tick so the wedge reads as an arrow.
+	draw_line(centre - tip * 0.45, centre - tip * 0.1, _role(ThemeColors.TEXT_SOFT), 2.0, true)
 	for side in [-1, 1]:
 		_draw_button(centre + Vector2(BUTTON_REACH * side, 0.0), side)
 	_draw_tilt_row()
@@ -237,47 +245,58 @@ func _draw() -> void:
 ## The tilt row: a flatter arrow (chevron down), the elevation gauge, a steeper arrow (chevron up).
 func _draw_tilt_row() -> void:
 	var centre := Vector2(size.x * 0.5, _tilt_row_y())
+	var ink := _role(ThemeColors.TEXT)
 	for side in [-1, 1]:
 		var at := centre + Vector2(TILT_REACH * side, 0.0)
 		var tilt := Tilt.FLATTER if side < 0 else Tilt.STEEPER
-		var lit := _tilt_hover == tilt
-		draw_circle(at, TILT_BUTTON_RADIUS, ThemeColors.GLASS_RAISED if lit else ThemeColors.GLASS)
-		draw_arc(at, TILT_BUTTON_RADIUS, 0.0, TAU, 32, ThemeColors.GLASS_RIM, 1.5, true)
+		_draw_pebble(at, TILT_BUTTON_RADIUS, _tilt_hover == tilt)
 		var lean := 3.0 if side > 0 else -3.0  # chevron up when steeper, down when flatter
-		var colour := ThemeColors.CHALK if lit else ThemeColors.CHALK_SOFT
 		draw_polyline(
 			PackedVector2Array(
 				[at + Vector2(-5.0, lean), at + Vector2(0.0, -lean), at + Vector2(5.0, lean)]
 			),
-			colour,
+			ink,
 			2.5,
 			true
 		)
-	var gauge_lit := _tilt_hover == Tilt.TOP_DOWN
-	draw_circle(centre, GAUGE_RADIUS, ThemeColors.GLASS_RAISED if gauge_lit else ThemeColors.GLASS)
-	var top_down := _pitch >= CameraRig.TOP_DOWN_PITCH - 0.5
-	var rim := ThemeColors.LAKE_LIGHT if top_down else ThemeColors.GLASS_RIM
-	draw_arc(centre, GAUGE_RADIUS, 0.0, TAU, 40, rim, 1.5, true)
+	_draw_pebble(centre, GAUGE_RADIUS, _tilt_hover == Tilt.TOP_DOWN)
+	var state := _role(ThemeColors.STATE)
+	if _pitch >= CameraRig.TOP_DOWN_PITCH - 0.5:
+		# Top-down is on: the gauge's rim turns ink, as an on toggle does.
+		draw_arc(centre, GAUGE_RADIUS - RIM_WIDTH * 0.5, 0.0, TAU, 40, state, RIM_WIDTH, true)
 	# The elevation: a horizon tick and the camera's ray from its foot, rising with the pitch.
 	var foot := centre + Vector2(-5.0, 6.0)
-	draw_line(foot + Vector2(-4.0, 0.0), foot + Vector2(15.0, 0.0), ThemeColors.CHALK_SOFT, 1.5, true)
+	var horizon := _role(ThemeColors.TEXT_SOFT)
+	draw_line(foot + Vector2(-4.0, 0.0), foot + Vector2(15.0, 0.0), horizon, 1.5, true)
 	var ray := Vector2.from_angle(-deg_to_rad(_pitch)) * 15.0
-	draw_line(foot, foot + ray, ThemeColors.LAKE_LIGHT, 2.5, true)
-	draw_circle(foot + ray, 2.2, ThemeColors.LAKE_LIGHT)
+	draw_line(foot, foot + ray, state, 2.5, true)
+	draw_circle(foot + ray, 2.2, state)
 
 
 func _draw_button(at: Vector2, side: int) -> void:
-	var lit := _hover == side
-	draw_circle(at, BUTTON_RADIUS, ThemeColors.GLASS_RAISED if lit else ThemeColors.GLASS)
-	draw_arc(at, BUTTON_RADIUS, 0.0, TAU, 32, ThemeColors.GLASS_RIM, 1.5, true)
+	_draw_pebble(at, BUTTON_RADIUS, _hover == side)
 	# A chevron pointing the way the north wedge will go: left button counter-clockwise.
-	var colour := ThemeColors.CHALK if lit else ThemeColors.CHALK_SOFT
 	var s := float(side)
 	draw_polyline(
 		PackedVector2Array(
 			[at + Vector2(-3.5 * s, -6.0), at + Vector2(3.5 * s, 0.0), at + Vector2(-3.5 * s, 6.0)]
 		),
-		colour,
+		_role(ThemeColors.TEXT),
 		2.5,
 		true
 	)
+
+
+## One pebble disc: its contact shadow, the surface (a step deeper when `lit`) and its rim.
+func _draw_pebble(at: Vector2, radius: float, lit: bool) -> void:
+	var shade := _role(ThemeColors.SHADOW)
+	draw_circle(at + Vector2(0.0, SHADOW_DROP), radius + SHADOW_GROW, shade, true, -1.0, true)
+	var fill := _role(ThemeColors.SURFACE_HOVER if lit else ThemeColors.SURFACE)
+	draw_circle(at, radius, fill, true, -1.0, true)
+	var rim := _role(ThemeColors.EDGE)
+	draw_arc(at, radius - RIM_WIDTH * 0.5, 0.0, TAU, 48, rim, RIM_WIDTH, true)
+
+
+## The colour `role` resolves to on the compass (the glass leaf's: it wears the glass theme).
+func _role(role: StringName) -> Color:
+	return ThemeColors.of(self, role)

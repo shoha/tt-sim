@@ -194,12 +194,9 @@ func test_rail_items_and_indicator_sit_inside_the_rail() -> void:
 			var item: Control = drawer._rail._buttons[id]
 			assert_true(inner.grow(0.5).encloses(item.get_global_rect()), "%s inside" % id)
 		var rail := drawer._rail
-		var indicator := rail.get_global_transform() * rail.indicator_rect()
-		assert_true(indicator.has_area(), "the selected item shows its indicator")
-		assert_true(inner.grow(0.5).encloses(indicator), "the indicator is inside the rail")
-		var faces_panel := (
-			indicator.position.x < frame.get_center().x
-			if edge_case == DrawerContainer.DrawerEdge.LEFT
-			else indicator.position.x > frame.get_center().x
-		)
-		assert_true(faces_panel, "the indicator is on the side facing the panel")
+		var chip := rail.get_global_transform() * rail.chip_rect()
+		assert_true(chip.has_area(), "the selected item sits on its ink chip")
+		assert_true(inner.grow(0.5).encloses(chip), "the chip is inside the rail")
+		var picked: Control = drawer._rail._buttons[&"a"]
+		assert_true(chip.has_point(picked.get_global_rect().get_center()), "behind the picked item")
+		assert_eq(picked.theme_type_variation, &"IconButtonActive", "an ink pebble, cream glyph")

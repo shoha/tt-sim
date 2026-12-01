@@ -336,9 +336,13 @@ func _create_stylebox_from_dict(data: Dictionary):
 			stylebox = StyleBoxEmpty.new()
 		"stylebox_texture":
 			stylebox = StyleBoxTexture.new()
+		# tt-sim: a StyleBox subclass in GDScript (the focus ring, FocusRingStyle), its script
+		# under the "script" key.
+		"stylebox_script":
+			stylebox = (data["script"] as Script).new()
 
 	for attribute in data:
-		if attribute == "type":
+		if attribute == "type" or attribute == "script":
 			continue
 		var value = data[attribute]
 		stylebox.set(attribute, value)
