@@ -59,6 +59,19 @@ func test_both_slopes_keep_a_hill_and_lose_a_small_bump() -> void:
 		assert_almost_eq(near.b, 0.2, 0.05, "and all but gone from the coarse")
 
 
+## Card look-relief-polish: the coarse pass clamped at the map's edge, so a plane tilted 0.02 read
+## 0.002 at the edge texel of a 45 m map (the soft patches at an authored map's edges).
+func test_a_tilted_plane_reads_its_grade_up_to_the_edge() -> void:
+	# The edge rows, away from the bump in the middle.
+	var img := _form(_slope_doc(46, 0.02))
+	for z in [0, 1, img.get_height() - 2, img.get_height() - 1]:
+		for x in img.get_width():
+			var c := img.get_pixel(x, z)
+			assert_almost_eq(c.b, 0.02, 0.003, "the coarse grade at texel (%d, %d)" % [x, z])
+			assert_almost_eq(c.r, 0.02, 0.003, "the fine grade at texel (%d, %d)" % [x, z])
+			assert_almost_eq(c.a, 0.0, 0.003, "no coarse slope across it at (%d, %d)" % [x, z])
+
+
 func test_a_worker_build_is_the_synchronous_build() -> void:
 	var doc := _slope_doc(24, 0.15)
 	var job := GroundFormMap.job(doc)
