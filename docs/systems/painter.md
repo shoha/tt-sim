@@ -3053,20 +3053,65 @@ and torture sheets, the score tables) and the card's handoff
   degrees and turned from the sun in shade (29% of the owner's bank view, 27% of the falls view);
   now only ground the sun does not reach is. The old facing fade of the cast shadow
   (`CLIFF_CAST_FACING`) is gone.
-- **The form's aspect: a lit and a shaded side** (card terraform-p3-shore-and-rock part b,
-  2026-11-30; OFF by default since the card's round 3, the code kept for its own card). Between the
-  lit colour and the terminator, `light()` reads the form's broad normal (`f_nb`: the shade field's
-  gradient here and at four taps `RELIEF_R` 4 m away, each once; on a face steeper than about 25
-  degrees the pixel's own normal) along the sun's bearing: past `RELIEF_T` 0.08 (the sine of the
-  slope facing the sun) a side takes `RELIEF_WARM`, facing away it goes `RELIEF_HALF` 0.45 of the way
-  to its shade colour, with smoothstep edges `RELIEF_SOFT` 0.03 wide. By bearing, not by N.L against
-  level ground's L.y: under a high sun every steep face has less light than level ground, so both
-  walls of a gorge went to the half-tone. Why it is off: its one look round did not read as broad
-  light. A small steep hollow (a pool basin above a fall, a dip in a field) became a dark oval, a
-  dusk field took a darker wedge, and risers and gorge walls hardly changed. `relief_on` (default 0)
-  turns it on. An in-run `set_shader_parameter` A/B of it does not reach every ground tile; compare
-  shader defaults instead (the round's dark "oval" persisted under an in-run off and vanished with
-  the default at 0).
+- **The form's aspect: a lit and a shaded side** (card look-relief, 2026-11-30; ON, `relief_on` 1,
+  look-pending). Between the lit colour and the terminator, `light()` reads the LANDFORM's normal
+  along the sun's bearing. The landform is `GroundFormMap` (`utils/terrain/ground_form_map.gd`): the
+  SLOPE of the document's heights at two landform scales, one RGBAH texel per about 4 m (`TEXEL_M`)
+  over the same square of the map as the shading field, so the shader reads both with one UV and
+  this with one fetch: rg the slope of the heights low-passed by `Image.resize` Lanczos to 4 m texels
+  (the kernel widens with the downscale), ba that of the heights low-passed to about 12 m
+  (`COARSE_M`, back on the fine grid by cubic resize), each a central difference a texel either side.
+  `PainterGroundField` builds and binds it (`form_map`, `form_present`) beside `shade_map`: a new
+  terrain's first build on the main thread (so its first frame has its form; about 4.4 ms for an 80 x
+  80 texel map, 641 x 641 samples over 320 m), every build after that on a `WorkerThreadPool` task over
+  a copy of the heights (`GroundFormMap.job()` / `run()`), at most every `FORM_EVERY_MS` 150 ms from one
+  start to the next while the ground is edited; the frame that finds it completed adopts the image into
+  the same texture. Main thread per build at that size (card look-relief round 2, measured): the task's
+  start 0.02 to 0.05 ms, the adopt 0.01 ms, and the brush's next write's copy-on-write of the heights
+  0.21 to 0.24 ms, so about 0.3 ms at most per 150 ms (round 1 built on the main thread, 2.2 ms).
+  The fragment mixes `RELIEF_FINE` 0.5 of the fine slope with the coarse (a whole hill's side one plane,
+  a bank or riser still read; varying `f_form`: the gradient and how far a steep face takes its own
+  normal); on a face steeper than about `RELIEF_STEEP` the pixel's own normal takes over where the
+  landform falls the same way (a riser, a gorge wall), graded over `RELIEF_OWN_W` of slope, never in a
+  hollow the landform does not see. Where the fine slope is steeper than the coarse (a bank of a metre
+  or two) the fine weighs up to `RELIEF_FINE_BANK` 0.75. Graded from `RELIEF_T0` 0.01 to `RELIEF_T1`
+  0.06 (the sine of the landform's slope along the bearing). A side facing the sun takes a HUE step (`RELIEF_WARM` 1.22,
+  1.06, 0.72; orange-gold `RELIEF_WARM_LOW` at a low sun) at a pinned value lift (`RELIEF_LIFT` +10%,
+  +16% at a low sun), so lit grass glows rather than washes out; a side facing away goes to a half-tone:
+  `RELIEF_HUE` 0.55 of the way to the shade's own colour cooled toward blue-violet (`RELIEF_COOL`), its
+  chroma raised by `RELIEF_SAT` 1.3, at a value `RELIEF_HALF` 0.5 (0.6 at a low sun) of the way from the
+  lit one. Round 1 mixed the two colours (a tan rock went dusty grey-mauve), and the shade's whole hue
+  lifted turned a grass slope cyan (round 2's half-size look). The strength grows as the sun drops
+  (`RELIEF_LOW_Y`: from about 50 degrees to 15). On ground that is not rock (`1 - f_rock`: grass, a
+  grassy bank, a shore) both steps grow (round 3): by `RELIEF_GAIN` 0.4 near and `RELIEF_GAIN_FAR` 1.0
+  at home zoom (the orthographic view's height, `2 / PROJECTION_MATRIX[1][1]`, from `RELIEF_FAR_H` 9.5
+  to 13.5 m; a perspective view counts as far), `RELIEF_GAIN_LOW` 0.35 of that at a low sun (the dusk
+  gold hill shoulder stays one shape): the lit hue raised to the power 1 + gain / 2 and the lift by
+  1 + gain, the turned side cooled toward a bluer green (`RELIEF_COOL_GREEN`) and up to
+  `RELIEF_HALF_GREEN` 0.72 of the way down. The gain holds only where the pixel's own field normal falls
+  as the landform's does (`RELIEF_AGREE` 0.25 to 0.7 of the landform's slope along it): the low pass of
+  a river or a pond reaches the flat grass beside it, where the gain drew soft dark smudges in the
+  first look round. Inside the shade the form shows too: a steep face is one of three firm planes by
+  how far it turns (`RELIEF_PLANE` 0.37 and 0.61 in the aspect, edges `RELIEF_PLANE_W` 0.03): a rose
+  glow (`RELIEF_GLOW`, a low sun only), the deep tone at `RELIEF_LAV_V` 0.92 of the shade's value, and
+  that at 0.66, so a dusk wall that is all turned from the sun still shows its facets (round 2 graded
+  one lavender, one sheet at home zoom). The deep tone is lavender (`RELIEF_LAV`) at a low sun and a
+  burnt sienna (`RELIEF_SIENNA`) under a high one on rock (a lilac noon shade read as another, dusty
+  material), and a deep teal-green (`RELIEF_TEAL`, `RELIEF_DEEP` in the aspect, `RELIEF_DEEP_FLAT` 0.45)
+  on gentle ground. The dusk lift on rock is held to an amber-gold (`RELIEF_WARM_AMBER`; the orange
+  read as a filter on a sand face). By bearing, not by N.L against level ground's L.y: under a high sun
+  every steep face has less light than level ground, so both walls of a gorge went to the half-tone.
+  GPU at home zoom (round 3, r3-main-r3, 4 windows of 4 s each, window means): +0.029 / +0.068 ms on an
+  authored map, +0.062 / +0.084 ms on the hilltop, the second r3 run 0.02 to 0.04 ms above the first
+  on identical code (drift); round 2 measured +0.016 / +0.090 and +0.039 / +0.091 the same way.
+  The first relief (card terraform-p3-shore-and-rock part b) averaged the shade field's own gradient
+  over four taps 4 m away, and look-relief's direction A added four diagonal taps 12 m away with a
+  strike test on the steep blend: both drew a GHOST of every small steep feature at each tap's offset
+  (a hollow became a dark oval 4 m away, a gorge rim a band 8.5 m away, a long bank the dusk wedge).
+  A proper low pass has none. A horizon march along the bearing for a painted cast shade at a low sun
+  showed nothing: the terrain's back-face caster already lays a hill's real shadow across the
+  valley. An in-run `set_shader_parameter` A/B does not reach every ground tile; compare shader
+  defaults per run instead. Notes and sheets: `D:/dev/tabletop/docs/research/2026-11-30-look-relief/`.
 - **The shore in steps** (same card, its bold probe, picked over the shore's one tone). On the shore
   role the wet line (`water_weights.a`) past `SHORE_WASH_AT` paints a washed pale band by the water
   (the wet band then darkens the strip nearest it), and the rest of the shore falls in broad lobes
