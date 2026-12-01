@@ -255,7 +255,7 @@ func test_each_smoke_column_is_one_quad_on_its_own_clock() -> void:
 	var sites: Array[Dictionary] = []
 	for k in 3:
 		sites.append(
-			{"cell": Vector2i(k * 3, 0), "size": 60.0 - k * 20.0, "at": Vector3(k * 8, 0, 0), "top": 3.0}
+			{"cell": Vector2i(k * 3, 0), "size": 60.0 - k * 20.0, "at": Vector3(k * 12, 0, 0), "top": 3.0}
 		)
 	smoke.place(sites)
 	assert_eq(FireFieldSmoke.PER_SITE, 1, "the whole column is one quad")
@@ -269,7 +269,7 @@ func test_each_smoke_column_is_one_quad_on_its_own_clock() -> void:
 		var born := Vector3(buffer[i + 3], buffer[i + 7], buffer[i + 11])
 		assert_almost_eq(born, FireFieldSmoke.source(sites[site]), Vector3.ONE * 1e-4)
 		assert_almost_eq(buffer[i], FireFieldSmoke.column_unit(sites[site]), 1e-4)
-		assert_between(buffer[i + 14], 9.0, 11.0, "a lobe climbs the column in about 10 s")
+		assert_between(buffer[i + 14], 9.9, 12.1, "a lobe climbs the column in about 11 s")
 		assert_false(buffer[i + 12] in phases, "each column on its own clock")
 		phases.append(buffer[i + 12])
 	assert_eq(buffer[3 * FireLook.INSTANCE_FLOATS], 0.0, "the rest of the pool stays empty")
@@ -277,8 +277,7 @@ func test_each_smoke_column_is_one_quad_on_its_own_clock() -> void:
 	assert_eq(smoke.live_count(), 0)
 
 
-func test_smoke_looks_merge_neighbours_and_today_stays_the_default() -> void:
-	assert_eq(FireFieldSmoke.look, FireFieldSmoke.Look.TODAY, "today's smoke is the default")
+func test_neighbouring_clusters_fold_into_one_column_born_inside_the_tallest_flame() -> void:
 	var clusters: Array[Dictionary] = []
 	for k in 4:
 		clusters.append(
@@ -292,37 +291,33 @@ func test_smoke_looks_merge_neighbours_and_today_stays_the_default() -> void:
 		)
 	clusters[0]["peak"] = Vector3(1.0, 0.5, -1.0)
 	clusters[0]["peak_top"] = 2.0
-	assert_eq(FireFieldSmoke.sites_for(clusters).size(), 4, "today: a column per cluster")
-	assert_eq(FireFieldSmoke.source(clusters[0]), Vector3(0.0, 2.5 * FireFieldSmoke.BORN_AT, 0.0))
-	FireFieldSmoke.set_look(FireFieldSmoke.Look.CAREFUL)
-	var careful := FireFieldSmoke.sites_for(clusters)
-	var careful_source := FireFieldSmoke.source(careful[0])
-	var careful_count := FireFieldSmoke.instances(clusters).size()
-	FireFieldSmoke.set_look(FireFieldSmoke.Look.PALL)
-	var pall := FireFieldSmoke.sites_for(clusters)
-	var pall_records := FireFieldSmoke.instances(clusters)
-	var pall_box := FireFieldSmoke.bounds(clusters)
-	var shader: Shader = FireFieldSmoke.material().shader
-	FireFieldSmoke.set_look(FireFieldSmoke.Look.TODAY)
-	assert_eq(careful.size(), 3, "the cluster 6 m from the largest folds into it")
-	assert_almost_eq(float(careful[0]["size"]), 110.0, 1e-6)
-	assert_eq(careful[0]["at"], Vector3.ZERO, "the merged site stays on the hottest spot")
-	var born := float(FireFieldSmoke.PLACE[FireFieldSmoke.Look.CAREFUL]["born"])
-	var in_flame := Vector3(1.0, 0.5 + 2.0 * born, -1.0)
-	assert_almost_eq(careful_source, in_flame, Vector3.ONE * 1e-5, "born inside the tallest flame")
-	assert_eq(careful_count, 3, "a column per site, no feeders")
-	assert_eq(pall.size(), 2, "one pall over each fire 30 m apart")
-	assert_eq((pall[0]["feeds"] as Array).size(), 1, "the fire 12 m off feeds the bank, 6 m not")
-	assert_eq(pall_records.size(), 3, "two banks and one feeder")
-	assert_eq(pall_records[2]["kind"], 2)
-	var belly: Vector3 = pall_records[2]["at"] + (pall_records[2]["to"] as Vector3)
-	assert_almost_eq(belly.x, 1.0, 1e-5, "the feeder runs into the bank's belly")
-	assert_gt(belly.y, (pall_records[0]["at"] as Vector3).y, "above the bank's source")
-	assert_true(pall_box.has_point(belly) and pall_box.has_point(pall_records[2]["at"]))
-	assert_eq(shader, FireFieldSmoke.PALL_SHADER)
-	assert_eq(FireFieldSmoke.material().shader, FireFieldSmoke.SHADER, "back to today's book")
-	assert_eq(FireFieldSmoke.material().get_shader_parameter("lean_screen"), 0.6)
-	assert_eq(FireFieldSmoke.material().get_shader_parameter("night_lobes"), 0.0)
+	var sites := FireFieldSmoke.sites_for(clusters)
+	assert_eq(sites.size(), 3, "the cluster 6 m from the largest folds into it, 12 m does not")
+	assert_almost_eq(float(sites[0]["size"]), 110.0, 1e-6)
+	assert_almost_eq(float(sites[0]["blaze"]), 40.0, 1e-6)
+	assert_eq(sites[0]["at"], Vector3.ZERO, "the merged site stays on the hottest spot")
+	var in_flame := Vector3(1.0, 0.5 + 2.0 * FireFieldSmoke.BORN_AT, -1.0)
+	assert_lt(FireFieldSmoke.BORN_AT, 0.5, "down in the tongue, below half the flame")
+	assert_almost_eq(
+		FireFieldSmoke.source(sites[0]), in_flame, Vector3.ONE * 1e-5, "born inside the tallest flame"
+	)
+	assert_eq(
+		FireFieldSmoke.source(sites[1]),
+		Vector3(12.0, 2.5 * FireFieldSmoke.BORN_AT, 0.0),
+		"without a peak, over the centroid"
+	)
+	var buffer := FireFieldSmoke.instance_buffer(clusters)
+	assert_eq(buffer[2 * FireLook.INSTANCE_FLOATS + 3], 32.0, "a column per site")
+	assert_eq(buffer[3 * FireLook.INSTANCE_FLOATS], 0.0, "and no more")
+	var many: Array[Dictionary] = []
+	for k in 6:
+		many.append({"cell": Vector2i(k * 9, 0), "size": 30.0, "at": Vector3(k * 20.0, 0, 0), "top": 2.0})
+	assert_eq(FireFieldSmoke.sites_for(many).size(), FireFieldSmoke.MOST, "at most MOST columns")
+	assert_eq(FireFieldSmoke.capacity(), FireFieldSmoke.MOST * FireFieldSmoke.PER_SITE)
+	var material := FireFieldSmoke.material()
+	assert_eq(material.shader, FireFieldSmoke.SHADER, "the book's column is the only smoke")
+	assert_eq(material.get_shader_parameter("rise"), FireFieldSmoke.RISE)
+	assert_eq(material.get_shader_parameter("lean"), FireFieldSmoke.LEAN)
 
 
 func test_the_biggest_fire_raises_the_biggest_column_taller_than_wide() -> void:

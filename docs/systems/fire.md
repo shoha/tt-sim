@@ -237,40 +237,31 @@ of small ones. The lights and the smoke stand on the largest.
 
 ### The smoke
 
-`FireFieldSmoke` raises one plume over each of up to `FireClusters.MAX_SMOKE` 8 of the largest
+The fire's smoke is card look-smoke's "careful" column (owner, 2026-12-01: "Careful: make it the
+smoke"; a re-tuned version of the earlier column and a "pall" cloud bank were the other options and
+are in git history). `FireFieldSmoke` takes up to `FireClusters.MAX_SMOKE` 8 of the largest
 clusters holding at least `SMOKE_MIN_SIZE` 8 m2 of blaze (ranked by all their flames, so the
-biggest fire is the biggest smoker): one quad a column (`PER_SITE` 1) standing on its source and
-turning about the world's up axis to face the camera, its unit the cluster's tallest flame
-(scaled down for a small cluster), its source `BORN_AT` 0.95 up, `RISE` 3.4 tall, `LEAN` 0.45 down
-the map's wind, `WIDTH` (0.3, 0.64). `shaders/fire_smoke_book.gdshader` cross-fades the book's
-frames on the column's own clock (`LIFE_S` 10 s, each column within `LIFE_VARY` 0.1) and tones
-them live by the sun and the night (lavender-grey by day, a rose foot and darker crown at night,
-pink-lavender with a bluer crown at sunset); it is drawn before the flames (render priority -1)
-and adds an amber glow at its foot. Its bounds are `FireSmokeBook.DOMAIN` plus the wind's lean
-(the larger of `LEAN` and `WindDrift.SMOKE_LEAN_MAX` 1.25). One buffer is written when the blocks
-re-plan; nothing runs per frame.
-
-**Looks under review (card look-smoke, 2026-11-30, look-pending).** Two options sit beside today's
-smoke behind one debug setting, `FireFieldSmoke.look` (the project setting
-`tt_sim/debug/fire_smoke_look`, an int; `set_look` switches it live and places every smoke node
-again); TODAY (0) stays the default until the owner picks. Each look has a placement row (`PLACE`:
-clusters within "merge" metres of a larger one fold into it, at most "most" sites, the source "born"
-of the tallest flame up, over the cluster's centroid or, with "peak", inside its tallest blaze flame,
-the unit swelling to "grow" with a merged size, the lobe's "life", and "feed_apart") and shader
-parameters (`TUNE`). `FireClusters` keeps where each cell's tallest blaze flame stands (`PEAK`), and
-a cluster carries it as "peak" and "peak_top". CAREFUL (1): today's book column, merged within 8 m,
-at most four, born 0.45 up inside the tallest blaze flame with an opaque foot drawn narrower than the
-book's (`foot_opacity`, `foot_pinch`), rows of lobes of uneven size (`vary`: the book read through a
-swell that climbs with the lobes), cream by day, and at night each lobe toned on its own, a fire-lit
-orange underside under a lavender top ending in the crown's lavender (`night_lobes`); its lean is no
-longer pushed sideways against the wind (`lean_screen` 0.2). PALL (2) draws
-`shaders/fire_smoke_pall.gdshader`: one painted cloud bank per fire (fires within 30 m fold into it),
-fed by a column out of its tallest flame, six round lobes born at the column's top that drift off
-down the wind and shrink away, joined by a smooth union and toned with lit caps, shaded bellies and
-creases, a fire-lit belly at night, the clock held at 10 drawings a second. A fire folded into a bank
-from more than 8 m away sends its own feeder column up into the bank's belly (an extra instance, the
-offset to the belly in its basis's empty entries). The pall shader is left out of the graphics
-warm-up while it is a debug look. Clips, the diagnosis and the costs:
+biggest fire is the biggest smoker), folds each one within `MERGE_M` 8 m (level) of a larger one
+into it (sizes and blaze added, the taller top, the larger's place and peak), and raises one plume
+over each of the first `MOST` 4 sites: one quad a column (`PER_SITE` 1) standing on its source and
+turning about the world's up axis to face the camera, its unit the site's tallest flame (scaled down
+for a small cluster, up to `GROW` 1.3 times for a merged site past `FULL_SIZE`), `RISE` 3.4 tall,
+`LEAN` 0.45 down the map's wind, `WIDTH` (0.3, 0.64). `FireClusters` keeps where each cell's
+tallest blaze flame stands (`PEAK`), and a cluster carries it as "peak" and "peak_top": the column's
+source is `BORN_AT` 0.35 of that flame's height up inside it, so the column comes out of the tongue
+(a record without a peak stands over its centroid). `shaders/fire_smoke_book.gdshader` cross-fades
+the book's frames on the column's own clock (`LIFE_S` 11 s, each column within `LIFE_VARY` 0.1),
+reads them through a swell (rows of lobes of uneven size, the swell climbing with them), an opaque
+foot drawn narrower than the book's, and in the lower third each side lobe drawn wider and the waist
+after it narrower (on the bake's own scroll, so the swell sits on the baked lobes and the column
+reads as lobes, not a twisted rope); it tones them live by the sun and the night: luminous white
+with lilac-blue shade by day, and at night each lobe a lavender top over an orange underside the
+fire lights (strongest low down, still faintly at the crown), the crown's lavender at the end,
+pink-lavender with a bluer crown at sunset. It is drawn before the flames (render priority -1)
+and adds an amber glow at its foot; the lean shows across the screen by at least 0.2 of itself.
+Its bounds are `FireSmokeBook.DOMAIN` plus the wind's lean (the larger of `LEAN` and
+`WindDrift.SMOKE_LEAN_MAX` 1.25). One buffer is written when the blocks re-plan; nothing runs per
+frame. Clips, the diagnosis, the critic's rounds and the costs:
 `D:/dev/tabletop/docs/research/2026-11-30-look-smoke/notes.md`.
 
 **The global wind (wind.md phase f).** The column leans down the global wind
