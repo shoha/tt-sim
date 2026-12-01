@@ -647,3 +647,9 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   title, heading at 700/650/600, not 900/800/700). This closes 100 to 102. The game's type moves from Nunito to
   Urbanist (card ui-type-urbanist). Known from round 3: Urbanist's body reads thin even at 500, so the body weights are
   tuned against the 720 contrast bar, and it has no tnum feature, so ticking numbers are checked.
+- **2026-12-01** The play screen as built (board item 110, card 5, merged 1f5b74e7): "Good, with changes", note: "in
+  the lower right image, it's weird how the smaller bar sits next to the larger panel. we had approached this with a
+  making it a smaller floating bar next to it, but open to other options as well". The Visuals card's section rail
+  (a shorter, darker icon strip glued to the card's side) reads wrong; the earlier approach was a smaller floating
+  bar beside the card, and other treatments are welcome. The play polish card shows options on whole screens (the
+  critic's P2-a, a second paper with icon-only tabs, is the same point).
