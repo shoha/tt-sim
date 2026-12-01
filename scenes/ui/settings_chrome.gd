@@ -5,7 +5,7 @@ extends RefCounted
 ## this by path and calls refresh() whenever the controls change):
 ##
 ## - "More below": a tab with a card below the list's foot says so at the footer's left, a
-##   quiet ghost pebble with a down chevron (the mix's footer), which scrolls a page when pressed;
+##   plain down chevron and words (a flat ghost pebble, no rim), which scrolls a page when pressed;
 ##   it fades out once the scroll has reached the end. It keeps its place in the footer whether
 ##   shown or not, so nothing jumps as the scroll moves. The list's height is snapped to whole
 ##   cards (SettingsMenu._snap_list), so no sliver of a card stands over the footer.
@@ -95,6 +95,9 @@ func _build_more() -> void:
 	var tabs := _menu.tab_container
 	_more = Pebble.make(MORE_TEXT, "chevron-down", Pebble.Kind.GHOST)
 	_more.name = "MoreBelow"
+	# A plain chevron and words, as in the mock: the ghost's rim made it louder than the quiet Reset
+	# beside it (P3-7).
+	_more.flat = true
 	_more.tooltip_text = "Scroll down this section"
 	# The scroll follows the keyboard focus, so the pebble is for the pointer alone.
 	_more.focus_mode = Control.FOCUS_NONE

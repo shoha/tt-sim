@@ -86,6 +86,8 @@ const PANEL_MARGIN := 32.0
 const PANEL_MAX := Vector2(960.0, 688.0)
 ## The gap between two cards, which the list's foot falls in rather than cut a card (_snap_list).
 const CARD_GAP := 12.0
+## The list's least height (the scene's own floor).
+const LIST_MIN := 120.0
 ## The search field (an InsetField with its magnifier, loaded by path for the same reason) and its
 ## width (design px).
 const SEARCH_SCRIPT := "res://scenes/ui/primitives/inset_field.gd"
@@ -115,6 +117,12 @@ var done_button: Pebble
 ## on the start-up graph (tests/unit/test_boot_graph.gd); the vars are untyped for that reason.
 var layout
 var session
+
+## The list's height while it fills the sheet (_snap_list), or -1 until read after a fit.
+var _list_full := -1.0
+## True while the keyboard focus was taken without its ring (a sheet opened with the pointer): the
+## first key or pad press shows it (_input).
+var _focus_hidden := false
 
 ## True while Reset tweens the sliders to their defaults; the sliders do not tick then.
 var _resetting := false
@@ -448,8 +456,9 @@ func _on_panel_ready() -> void:
 	layout.build()
 	_decorate_tabs()
 
-	# Tab transition animation
+	# Tab transition animation; each section snaps the list to its own cards.
 	tab_container.tab_changed.connect(_on_tab_changed)
+	tab_container.tab_changed.connect(_queue_snap.unbind(1))
 
 	# Sections are chosen from the labelled rail across the top; the native tab bar is hidden.
 	# Under a short canvas the rail drops its labels. The strip is one keyboard stop: Tab reaches
@@ -488,10 +497,24 @@ func _on_panel_ready() -> void:
 
 ## The sheet's keyboard entry: focus on the selected section, once the menu has opened. From here
 ## Tab walks the search box, the section strip (one stop), each card's control, then Reset this
-## section and Done.
+## section and Done. A sheet opened with the pointer takes the focus without its ring (P3-6: a
+## double outline before any key was pressed); the first key or pad press shows it (_input).
 func _on_after_animate_in() -> void:
 	session.live = true
-	section_rail.grab_item_focus(section_rail.selected)
+	_focus_hidden = UIManager.last_press_pointer
+	section_rail.grab_item_focus(section_rail.selected, _focus_hidden)
+
+
+## The first key or pad press after a pointer opening shows the ring where the focus stands, before
+## the press itself moves it.
+func _input(event: InputEvent) -> void:
+	if not _focus_hidden or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_focus_hidden = false
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused and is_ancestor_of(focused):
+			focused.grab_focus()
 
 
 ## The footer, left to right: More below (SettingsChrome adds it), then Reset this section and
@@ -528,9 +551,11 @@ func _canvas() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 
-## The sheet takes the canvas less a margin on each side, up to the mix's 960 x 688; the cards
-## scroll inside it. A fixed height keeps the sheet from jumping as the section changes. Once laid
-## out, the list's height is snapped to whole cards (_snap_list).
+## The sheet takes the canvas less a margin on each side, up to the mix's 960 x 688, and nothing
+## else sets its height: the same window gives the same sheet whichever section it opens on (the
+## critic's P2-2: snapping the sheet to Display's cards read them before a sheet opened onto Sound
+## had laid Display out, and that sheet came out 47 px taller at 720p). The cards scroll inside it;
+## once laid out, the list is snapped to whole cards inside the sheet (_snap_list).
 func _fit_panel() -> void:
 	var canvas := _canvas()
 	var panel := $CenterContainer/PanelContainer as Control
@@ -538,34 +563,46 @@ func _fit_panel() -> void:
 		clampf(canvas.x - 2.0 * PANEL_MARGIN, 440.0, PANEL_MAX.x),
 		clampf(canvas.y - 2.0 * PANEL_MARGIN, 280.0, PANEL_MAX.y)
 	)
+	# The list takes the sheet's free height again, read afresh by the next snap.
+	tab_container.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tab_container.custom_minimum_size.y = LIST_MIN
+	footer.size_flags_vertical = Control.SIZE_FILL
+	_list_full = -1.0
+	_queue_snap()
+
+
+func _queue_snap() -> void:
 	if not get_tree().process_frame.is_connected(_snap_list):
 		get_tree().process_frame.connect(_snap_list, CONNECT_ONE_SHOT)
 
 
-## The list's foot falls between two cards, never through one: the sheet gives up the part of a
-## card that would show as a sliver over the footer (the critic's P3 on the mix, round 10b), so the
-## foot lands in the middle of the gap above the card it would cut. Measured on Display, the long
-## tab, at its top, so the sheet keeps one height for every section. The list's height is read
-## from the section on show (every tab has the list's height) and Display's cards from their own
-## places in its column, so the snap holds whichever section is on show when the window or the
-## strip's look changes (A's strip is taller than B's; ui-mix-settings r3).
+## The list's foot falls between two cards, never through one (the critic's P3 on the mix, round
+## 10b): the list gives up the part of a card that would show as a sliver over the footer, so its
+## foot lands in the middle of the gap above that card. The sheet keeps its height: the list stops
+## short and the footer keeps the sheet's foot (it expands and sits at the end), so the room given
+## up stands between the list and the footer. Measured on the section on show, at its top, from
+## its cards' own places in its column, and again whenever the section changes; the list's full
+## height is read once per fit, while it still fills the sheet.
 func _snap_list() -> void:
-	var panel := $CenterContainer/PanelContainer as Control
 	var shown := tab_container.get_current_tab_control() as ScrollContainer
-	var display := tab_container.get_node_or_null("Display") as ScrollContainer
-	if shown == null or display == null or not shown.is_visible_in_tree() or shown.size.y <= 0.0:
+	if shown == null or not shown.is_visible_in_tree() or shown.size.y <= 0.0:
 		return
-	var foot := shown.size.y
-	var content := display.get_node("Margin/Content") as Control
+	if _list_full < 0.0:
+		_list_full = tab_container.size.y
+	var foot := _list_full - (tab_container.size.y - shown.size.y)
+	var give := 0.0
+	var content := shown.get_node("Margin/Content") as Control
 	for card in content.get_children():
 		var control := card as Control
 		if control == null or not control.visible:
 			continue
 		var top := content.position.y + control.position.y
 		if top < foot - 0.5 and top + control.size.y > foot + 0.5:
-			var give := foot - top + CARD_GAP * 0.5
-			panel.custom_minimum_size.y = maxf(panel.custom_minimum_size.y - give, 280.0)
-			return
+			give = foot - top + CARD_GAP * 0.5
+			break
+	tab_container.custom_minimum_size.y = maxf(_list_full - give, LIST_MIN)
+	tab_container.size_flags_vertical = Control.SIZE_FILL
+	footer.size_flags_vertical = Control.SIZE_EXPAND | Control.SIZE_SHRINK_END
 
 
 func _build_search() -> void:
@@ -717,10 +754,11 @@ func _on_section_selected(id: StringName) -> void:
 	if session:
 		session.refresh()
 	# The keyboard ring stays on the chosen section when it was on the rail (Ctrl+Page Down, the
-	# shoulder buttons), instead of marking the one that was left.
+	# shoulder buttons), instead of marking the one that was left; hidden while it was hidden (a
+	# pointer press on a tab).
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused and section_rail.is_ancestor_of(focused):
-		section_rail.grab_item_focus(id)
+		section_rail.grab_item_focus(id, not focused.has_focus(true))
 
 
 ## The player's saved Shadow quality from a loaded settings file, exactly as saved (Hard and

@@ -24,8 +24,8 @@ func test_default_is_auto_the_screens_own_pixels() -> void:
 	assert_eq(RenderScale.stored(ConfigFile.new()), RenderScale.AUTO)
 	# Auto from 1080p up is the full render, no scaling at all.
 	assert_eq(RenderScale.scale_3d(RenderScale.DEFAULT, Vector2(3840, 2160)), 1.0)
-	# The viewport itself is output-sized (WorldView), so 100 % is a 3D scale of exactly 1.
-	assert_eq(RenderScale.scale_3d(RenderScale.FULL, Vector2(1280, 720)), 1.0)
+	# The viewport itself is output-sized (WorldView), so 100 % is a 3D scale of exactly 1 there.
+	assert_eq(RenderScale.scale_3d(RenderScale.FULL, Vector2(1920, 1080)), 1.0)
 
 
 func test_stored_sanitizes_unknown_and_wrong_typed_values() -> void:
@@ -65,8 +65,27 @@ func test_auto_snaps_to_the_viewport_size_when_the_window_nearly_matches() -> vo
 	var scale := RenderScale.scale_3d(RenderScale.AUTO, Vector2(1800, 1012))
 	assert_eq(scale, 1.0)
 	assert_eq(RenderScale.mode_for(scale), Viewport.SCALING_3D_MODE_BILINEAR)
-	# A fixed choice never snaps.
-	assert_almost_eq(RenderScale.scale_3d(67, Vector2(1800, 1012)), 0.67, 1e-6)
+	# 100 % is the same native share, so it snaps too; a lower choice lands under AUTO_SNAP.
+	assert_eq(RenderScale.scale_3d(RenderScale.FULL, Vector2(1800, 1012)), 1.0)
+	assert_almost_eq(RenderScale.scale_3d(67, Vector2(1800, 1012)), 0.67 * 1012.0 / 1080.0, 1e-4)
+
+
+func test_choices_are_measured_in_the_windows_own_pixels() -> void:
+	# ui-mix-settings-polish P2-1: at 720p 100 % is the screen's own 1280x720, the same as Auto, so
+	# Auto's knob stands at the right end; nothing renders more than the screen shows.
+	var hd := Vector2(1280, 720)
+	assert_almost_eq(RenderScale.scale_3d(RenderScale.FULL, hd), 2.0 / 3.0, 1e-4)
+	assert_eq(RenderScale.render_size(RenderScale.FULL, hd).round(), Vector2(1280, 720))
+	assert_eq(RenderScale.render_size(50, hd).round(), Vector2(640, 360))
+	for size in [hd, Vector2(1800, 1012), Vector2(1920, 1080), Vector2(3840, 2160)]:
+		assert_almost_eq(
+			RenderScale.scale_3d(RenderScale.FULL, size),
+			RenderScale.scale_3d(RenderScale.AUTO, size),
+			1e-6,
+			"100 %% is Auto at %s" % str(size)
+		)
+		for choice in RenderScale.CHOICES:
+			assert_true(RenderScale.fraction_for(choice, size) <= 1.0, "%d at %s" % [choice, size])
 
 
 func test_fixed_choices_scale_the_full_render() -> void:
@@ -82,9 +101,10 @@ func test_fixed_choices_scale_the_full_render() -> void:
 
 
 func test_labels_name_the_render_size() -> void:
-	assert_eq(RenderScale.label_for(100, Vector2(1920, 1080)), "100% (1920x1080, full)")
+	assert_eq(RenderScale.label_for(100, Vector2(1920, 1080)), "100% (1920x1080, native)")
 	assert_eq(RenderScale.label_for(50, Vector2(3840, 2160)), "50% (1920x1080)")
-	assert_eq(RenderScale.label_for(100, Vector2(3840, 2160)), "100% (3840x2160, full)")
+	assert_eq(RenderScale.label_for(100, Vector2(3840, 2160)), "100% (3840x2160, native)")
+	assert_eq(RenderScale.label_for(100, Vector2(1280, 720)), "100% (1280x720, native)")
 	assert_eq(RenderScale.label_for(RenderScale.AUTO, Vector2(2560, 1440)), "Auto (2560x1440 here)")
 
 
@@ -108,8 +128,16 @@ func test_game_map_applies_the_current_choice_to_its_world_viewport() -> void:
 	RenderScale.current = 75
 	# The handler a window resize or an Interface size change runs.
 	game_map._match_world_render()
-	assert_almost_eq(game_map.world_viewport.scaling_3d_scale, 0.75, 1e-4)
-	assert_eq(game_map.world_viewport.scaling_3d_mode, Viewport.SCALING_3D_MODE_FSR)
+	# The share of the window's own pixels, which a headless run sizes as it likes.
+	var window := game_map.get_window()
+	var base := Vector2(window.content_scale_size)
+	if base.x <= 0.0 or base.y <= 0.0:
+		base = InterfaceSize.BASE_SIZE
+	var expected := RenderScale.scale_3d(75, Vector2(window.size), base)
+	assert_lt(expected, 0.751, "75 % never renders more than three quarters of the screen")
+	# The engine holds scaling_3d_scale at 0.1 or more (a headless window can be 64 px wide).
+	assert_almost_eq(game_map.world_viewport.scaling_3d_scale, maxf(expected, 0.1), 1e-4)
+	assert_eq(game_map.world_viewport.scaling_3d_mode, RenderScale.mode_for(expected))
 
 
 func test_settings_menu_saves_and_shows_the_choice() -> void:

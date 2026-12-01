@@ -36,6 +36,12 @@ const TOAST_SUCCESS := 1
 const TOAST_WARNING := 2
 const TOAST_ERROR := 3
 
+## Whether the last press came from a pointer (a mouse button or a touch) rather than a key or a
+## pad (_input). A sheet opened by a pointer press takes its keyboard focus without the ring, which
+## shows on the first key or pad press (SettingsMenu; ui-mix-settings-polish P3-6). True at start:
+## the title is met with the pointer.
+var last_press_pointer := true
+
 var _overlay_stack: Array[Control] = []
 
 ## Cached current state (updated via EventBus.state_changed).
@@ -102,6 +108,11 @@ func _setup_ui_components() -> void:
 
 	_download_queue = DOWNLOAD_QUEUE_SCENE.instantiate()
 	add_child(_download_queue)
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_pressed() and not event.is_echo():
+		last_press_pointer = event is InputEventMouseButton or event is InputEventScreenTouch
 
 
 func _unhandled_input(event: InputEvent) -> void:

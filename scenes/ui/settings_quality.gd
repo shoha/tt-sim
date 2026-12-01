@@ -48,6 +48,8 @@ func _init(menu: SettingsMenu) -> void:
 	_button = menu.get_node("%QualityRedetectButton")
 	_note_row = menu.get_node("%QualityNoteRow")
 	_note = menu.get_node("%QualityNote")
+	# The spacing scale's 8 between the note's words and Re-detect (S1; the default 4 crowded it).
+	_note_row.theme_type_variation = &"TabRow"
 	_option.clear()
 	# Low to high, left to right, like Shadow quality's pills beside it (ui-mix-settings r4); Custom
 	# stands apart at the end (SegmentPills.set_apart).
@@ -158,11 +160,20 @@ func _on_measured(result: Dictionary) -> void:
 
 ## The note's words go when there is nothing to say; its line stays, since Re-detect stands on it
 ## (ui-mix-settings r3: "Chosen for this computer. Re-detect"), so a change that makes the row read
-## Custom leaves the Quality card's height and the cards below keep their places.
+## Custom leaves the Quality card's height and the cards below keep their places. The empty note
+## keeps the width of "Chosen for this computer.", so Re-detect stands in one place in both states
+## (P3-5: it jumped to the start of the line), 8 px after the words (the row's TabRow gap).
 func _set_note(text: String) -> void:
 	_note.text = text
-	_note.visible = not text.is_empty()
+	_note.visible = true
+	_note.custom_minimum_size.x = _chosen_width() if text.is_empty() else 0.0
 	_note_row.visible = true
+
+
+func _chosen_width() -> float:
+	var font := _note.get_theme_font(&"font")
+	var font_size := _note.get_theme_font_size(&"font_size")
+	return ceilf(font.get_string_size(NOTE_CHOSEN, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
 
 
 static func _select(option: OptionButton, id: int) -> void:
