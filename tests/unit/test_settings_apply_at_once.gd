@@ -213,9 +213,11 @@ func test_the_quality_note_keeps_its_line_once_shown() -> void:
 	quality.call("_set_note", SettingsQuality.NOTE_CHOSEN)
 	await wait_process_frames(2)
 	var shown := redetect.position.x
-	quality.call("_set_note", "")
+	quality.call("_set_note", SettingsQuality.NOTE_CUSTOM)
 	await wait_process_frames(2)
 	assert_true(row.visible, "the card keeps its height when the row turns Custom")
+	var note: Label = _menu.get_node("%QualityNote")
+	assert_false(note.text.is_empty(), "words stand before Re-detect under Custom too")
 	# P3-5: Re-detect keeps one place in both states, 8 px after the words.
 	assert_almost_eq(redetect.position.x, shown, 1.0, "Re-detect stays put")
 	assert_eq(row.theme_type_variation, &"TabRow", "the spacing scale's 8 between them")

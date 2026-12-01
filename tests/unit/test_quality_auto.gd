@@ -253,7 +253,12 @@ func test_settings_row_selects_shows_and_marks_custom() -> void:
 		assert_eq(pills.selected, StringName(str(option.get_selected_id())), "and so do the pills")
 		assert_false(pills.segment(pills.selected).disabled, "Custom drawn picked, not hollow")
 	var note: Label = menu.get_node("%QualityNote")
-	assert_eq(note.text, "", "no pick recorded, no note")
+	assert_eq(note.text, SettingsQuality.NOTE_CUSTOM, "Custom still says something before Re-detect")
+	var low := QualityPreset.LOWEST
+	var high := QualityPreset.HIGH
+	assert_eq(SettingsQuality.note_for(low, QualityPreset.CUSTOM), "Not measured yet.")
+	assert_eq(SettingsQuality.note_for(low, high), "Your own pick.")
+	assert_eq(SettingsQuality.note_for(high, high), "Chosen for this computer.")
 	var redetect: Control = menu.get_node("%QualityRedetectButton")
 	assert_eq(redetect.get_parent(), menu.get_node("%QualityNoteRow"), "Re-detect on the note line")
 	assert_true(redetect is Pebble and (redetect as Pebble).kind == Pebble.Kind.GHOST, "a ghost")

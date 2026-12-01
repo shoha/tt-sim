@@ -10,9 +10,9 @@ extends Control
 ##
 ## Owned by a PaneStack (PaneStack.more_below_fade); it reads the stack's current pane's scroll.
 ## A list outside a stack (the Settings sheet's tabs) gives `source` instead: the band then shows
-## only while a card stands cut by the list's foot, reaches no higher than that card's top (so a
-## whole card above it is never dimmed) and draws no chevron, the footer's More below saying it
-## (ui-mix-settings r3).
+## only while a card stands cut by the list's foot, reaches no higher than the gap above that card
+## (so a whole card above it is never dimmed) and draws no chevron, the footer's More below saying
+## it (ui-mix-settings r3).
 
 ## The band's height in virtual px.
 const HEIGHT := 44.0
@@ -55,8 +55,10 @@ func more_below() -> bool:
 	return bar.max_value - bar.page > 1.0 and bar.value + bar.page < bar.max_value - 1.0
 
 
-## How much of the card the foot of `scroll` cuts shows above it (at most HEIGHT), or 0 when no
-## shown block of its list (Margin/Content's children) stands across the foot.
+## How far the band reaches over the foot of `scroll` (at most HEIGHT): over the card the foot cuts
+## and the gap above it, down from the foot of the block before (so a thin sliver of a card still
+## stands deep in the fade, and no whole card is dimmed), or 0 when no shown block of its list
+## (Margin/Content's children) stands across the foot.
 static func cut_reach(scroll: ScrollContainer) -> float:
 	if scroll == null or not scroll.is_visible_in_tree():
 		return 0.0
@@ -64,13 +66,15 @@ static func cut_reach(scroll: ScrollContainer) -> float:
 	if content == null:
 		return 0.0
 	var foot := scroll.get_global_rect().end.y
+	var above := -INF
 	for child in content.get_children():
 		var block := child as Control
 		if block == null or not block.visible:
 			continue
 		var r := block.get_global_rect()
 		if r.position.y < foot - 0.5 and r.end.y > foot + 0.5:
-			return minf(foot - r.position.y, HEIGHT)
+			return minf(foot - maxf(minf(above, r.position.y), r.position.y - HEIGHT), HEIGHT)
+		above = maxf(above, r.end.y)
 	return 0.0
 
 

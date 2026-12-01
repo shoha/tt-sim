@@ -26,6 +26,12 @@ const REDETECT_TOOLTIP := (
 	+ "quality that keeps it smooth."
 )
 const NOTE_CHOSEN := "Chosen for this computer."
+## The rows match no preset.
+const NOTE_CUSTOM := "Your own mix."
+## A preset other than the measured one.
+const NOTE_PICKED := "Your own pick."
+## A preset, and no measurement recorded yet.
+const NOTE_UNMEASURED := "Not measured yet."
 const NOTE_MEASURING := "Measuring this computer..."
 const NOTE_FAILED := "Could not measure this computer; nothing was changed."
 ## Custom's item id on the option (QualityPreset.CUSTOM is -1, which add_item reads as "use the
@@ -84,7 +90,17 @@ func refresh() -> void:
 	# Custom is where the rows land, never a pick: it can be pressed only while it is the choice,
 	# so its pill draws picked then and hollow otherwise.
 	_option.set_item_disabled(custom, preset != QualityPreset.CUSTOM)
-	_set_note(NOTE_CHOSEN if preset != QualityPreset.CUSTOM and preset == _recorded else "")
+	_set_note(note_for(preset, _recorded))
+
+
+## The words before Re-detect for the rows' `preset` against the `recorded` measured one: some in
+## every state, so the pebble always follows words (polish-b: under Custom it floated mid-card).
+static func note_for(preset: int, recorded: int) -> String:
+	if preset == QualityPreset.CUSTOM:
+		return NOTE_CUSTOM
+	if preset == recorded:
+		return NOTE_CHOSEN
+	return NOTE_UNMEASURED if recorded == QualityPreset.CUSTOM else NOTE_PICKED
 
 
 ## The four rows as the controls show them now.
@@ -158,15 +174,15 @@ func _on_measured(result: Dictionary) -> void:
 	refresh()
 
 
-## The note's words go when there is nothing to say; its line stays, since Re-detect stands on it
-## (ui-mix-settings r3: "Chosen for this computer. Re-detect"), so a change that makes the row read
-## Custom leaves the Quality card's height and the cards below keep their places. The empty note
-## keeps the width of "Chosen for this computer.", so Re-detect stands in one place in both states
-## (P3-5: it jumped to the start of the line), 8 px after the words (the row's TabRow gap).
+## The note's line always shows, since Re-detect stands on it (ui-mix-settings r3: "Chosen for this
+## computer. Re-detect"), so a change that makes the row read Custom leaves the Quality card's
+## height and the cards below keep their places. The note keeps at least the width of "Chosen for
+## this computer.", the longest of the short notes, so Re-detect stands in one place in every state
+## but measuring (P3-5: it jumped to the start of the line), 8 px after the words (TabRow's gap).
 func _set_note(text: String) -> void:
 	_note.text = text
 	_note.visible = true
-	_note.custom_minimum_size.x = _chosen_width() if text.is_empty() else 0.0
+	_note.custom_minimum_size.x = _chosen_width()
 	_note_row.visible = true
 
 
