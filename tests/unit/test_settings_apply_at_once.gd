@@ -100,6 +100,34 @@ func test_other_rows_offer_no_undo() -> void:
 		assert_true(SettingsSpec.FULL_APPLY.has(key), "%s applies in full" % key)
 
 
+func test_a_toast_stands_clear_of_the_footer() -> void:
+	assert_true(_menu.footer.is_in_group(ToastContainer.KEEP_CLEAR_GROUP))
+	var footer := Rect2(220, 589, 840, 37)
+	var column := Rect2(500, 0, 280, 52)
+	var keep: Array[Rect2] = [footer]
+	var foot := ToastContainer.clear_foot(640.0, column, keep, 720.0)
+	assert_eq(foot, 626.0 + ToastContainer.BAR_GAP_PX + 52.0, "drops under the footer at 720p")
+	assert_eq(ToastContainer.clear_foot(900.0, column, keep, 1080.0), 900.0, "clear: stays")
+	var no_room := ToastContainer.clear_foot(640.0, column, keep, 680.0)
+	assert_eq(no_room, 589.0 - ToastContainer.BAR_GAP_PX, "no room under it: above it")
+
+
+func test_the_cards_end_on_the_footer_and_search_edge() -> void:
+	await wait_process_frames(3)
+	var card := _menu.layout.card_of("Fullscreen") as Control
+	var right := card.get_global_rect().end.x
+	assert_almost_eq(right, _menu.done_button.get_global_rect().end.x, 0.5, "with Done")
+	assert_almost_eq(right, _menu.search_box.get_global_rect().end.x, 0.5, "with the search")
+
+
+func test_the_quality_note_keeps_its_line_once_shown() -> void:
+	var quality: RefCounted = _menu._quality
+	var row: Control = _menu.get_node("%QualityNoteRow")
+	quality.call("_set_note", SettingsQuality.NOTE_CHOSEN)
+	quality.call("_set_note", "")
+	assert_true(row.visible, "the card keeps its height when the row turns Custom")
+
+
 func test_nothing_applies_before_the_sheet_has_opened() -> void:
 	_menu.session.live = false
 	var option := _menu.shadow_quality_option

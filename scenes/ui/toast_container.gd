@@ -29,6 +29,9 @@ const REST_MARGIN_PX := 80.0
 ## The clear space between the toast column and the hint bar (16: at 1080 the 8 px it was read
 ## as touching).
 const BAR_GAP_PX := 16.0
+## Controls a toast never covers (an open sheet's footer, its actions): the column moves below or
+## above them (clear_foot). A host adds the control to this group while it is on show.
+const KEEP_CLEAR_GROUP := &"toast_keep_clear"
 ## The meta a toast carries its tag in (dismiss_tag).
 const TAG_META := &"tt_toast_tag"
 ## Its words, kind and repeat count, for _repeat_of.
@@ -90,7 +93,37 @@ func _process(_delta: float) -> void:
 	var lift := 0.0
 	if bar != null and bar.top_edge() < INF:
 		lift = maxf(0.0, rect.end.y - bar.top_edge() + BAR_GAP_PX - REST_MARGIN_PX)
-	margin.offset_bottom = -lift
+	var foot := clear_foot(
+		rect.end.y - REST_MARGIN_PX - lift, toast_vbox.get_global_rect(), _keep_clear(), rect.end.y
+	)
+	margin.offset_bottom = foot - rect.end.y + REST_MARGIN_PX
+
+
+## The rects of the controls a toast must never cover (KEEP_CLEAR_GROUP) on show now.
+func _keep_clear() -> Array[Rect2]:
+	var rects: Array[Rect2] = []
+	for node in get_tree().get_nodes_in_group(KEEP_CLEAR_GROUP):
+		var keep := node as Control
+		if keep != null and keep.is_visible_in_tree():
+			rects.append(keep.get_global_rect())
+	return rects
+
+
+## Where the column's foot stands (canvas y), given its resting `foot`, its `column` rect and the
+## `keep` rects it must not cover on a canvas whose bottom is `bottom`: a column over a kept rect
+## drops below it when the room under it holds the column with BAR_GAP_PX either side (an open
+## sheet's footer at 720p, with the sheet's padding and the canvas edge under it), else rises
+## above it. Pure.
+static func clear_foot(foot: float, column: Rect2, keep: Array[Rect2], bottom: float) -> float:
+	var tall := column.size.y
+	for r in keep:
+		var across := column.position.x < r.end.x and column.end.x > r.position.x
+		var over := foot > r.position.y - BAR_GAP_PX and foot - tall < r.end.y + BAR_GAP_PX
+		if not (across and over):
+			continue
+		var below := r.end.y + BAR_GAP_PX + tall
+		foot = below if below <= bottom - BAR_GAP_PX else r.position.y - BAR_GAP_PX
+	return foot
 
 
 ## Show a toast for `duration` seconds, or as long as its words take to read when that is

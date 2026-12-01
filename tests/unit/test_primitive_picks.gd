@@ -68,6 +68,9 @@ func test_the_section_rail_offers_three_picks() -> void:
 	rail.pick_look = IconRail.PickLook.TAB
 	assert_eq(audio.theme_type_variation, &"RailTabGlyphActive", "TAB: the ink tab's glyph")
 	assert_true(rail._tab())
+	rail.select(&"Graphics")
+	assert_eq(word.theme_type_variation, &"RailLabel", "the word left behind goes back to the caption")
+	assert_eq(audio.theme_type_variation, &"RailTabGlyph")
 
 
 func test_settings_puts_its_sections_on_the_content_column() -> void:

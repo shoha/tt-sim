@@ -144,9 +144,13 @@ func _on_measured(result: Dictionary) -> void:
 	refresh()
 
 
+## Once the note has shown, its line stays (empty) when there is nothing to say: a change that
+## makes the row read Custom leaves the Quality card's height, so the cards below keep their
+## places and the list's foot stays in its gap (SettingsMenu._snap_list; ui-mix-settings r2).
 func _set_note(text: String) -> void:
 	_note.text = text
-	_note_row.visible = not text.is_empty()
+	if not text.is_empty():
+		_note_row.visible = true
 
 
 static func _select(option: OptionButton, id: int) -> void:

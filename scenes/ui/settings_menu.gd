@@ -386,6 +386,7 @@ func _on_panel_ready() -> void:
 	# No close X: Done closes the sheet, and so does Escape (the mix's header: the title, its
 	# caption and the search field).
 	header.setup("Settings", CAPTION, false)
+	header.caption_label.theme_type_variation = &"SettingSentence"
 	_build_footer()
 
 	# Audio sliders (config-driven: [slider, label, bus_name])
@@ -488,8 +489,9 @@ func _on_after_animate_in() -> void:
 
 
 ## The footer, left to right: More below (SettingsChrome adds it), then Reset this section and
-## Done at the right.
+## Done at the right. A toast (the Undo after a display change) never covers it.
 func _build_footer() -> void:
+	footer.add_to_group(ToastContainer.KEEP_CLEAR_GROUP)
 	var spacer := Control.new()
 	spacer.name = "Spacer"
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE

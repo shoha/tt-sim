@@ -196,12 +196,30 @@ func _define_pebble_buttons() -> void:
 		"MarginContainer",
 		{margin_left = 0, margin_right = SPACE_3, margin_top = SPACE_1, margin_bottom = SPACE_1}
 	)
+	# The tabs' frame reaches into the sheet's right padding by that lane and the scroll bar (6: the
+	# lane box's 3 + 3), so the cards end on the content column's right edge with the search field,
+	# the header's rule and Done, and the handle stands in the padding (ui-mix-settings r2).
+	define_variant_style(
+		"SettingsListBleed",
+		"MarginContainer",
+		{margin_left = 0, margin_right = -(SPACE_3 + 6), margin_top = 0, margin_bottom = 0}
+	)
 	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})
 	define_variant_style("TabRow", "HBoxContainer", {separation = SPACE_2})
 	# A setting card's row (its words and its control, 16 apart) and its two lines (8 apart).
 	define_variant_style("SettingRow", "HBoxContainer", {separation = SPACE_4})
 	define_variant_style("SettingLines", "VBoxContainer", {separation = SPACE_1})
+	# A setting's sentence (and the Settings sheet's caption): the caption's face and size in full
+	# ink. Soft ink measured 3.76-4.05:1 at 720p (Auto 1.40 draws it at 13 px, and a line that lands
+	# between pixel rows never reaches its colour; the same line one half pixel lower read 5.0-5.3),
+	# so the sentences take ink, as the mock's own soft words did where they fell short at 720
+	# (ui-mix-settings r2).
+	define_variant_style(
+		"SettingSentence",
+		"Label",
+		{font = font_caption, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
+	)
 	# A sheet's column: the header, then 24 to the body.
 	define_variant_style("SheetColumn", "VBoxContainer", {separation = SPACE_5})
 	# A focused slider's ring, outside the whole slider (SliderFocus draws it; HSlider has no

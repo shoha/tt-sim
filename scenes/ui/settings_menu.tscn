@@ -201,7 +201,7 @@ layout_mode = 2
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 autowrap_mode = 3
 
 [node name="Fullscreen" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content"]
@@ -907,7 +907,7 @@ text = "Check now"
 [node name="UpdateStatus" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Updates/Margin/Content"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "Updates are checked automatically at startup."
 horizontal_alignment = 1
 
@@ -939,13 +939,13 @@ text = "TTSim"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "v0.0.0-dev"
 horizontal_alignment = 2
 
 [node name="AboutCopyright" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "Copyright (c) 2026 Hannah Shore. All rights reserved."
 horizontal_alignment = 1
 
@@ -971,14 +971,14 @@ text = "View licences"
 
 [node name="LicencesInfo" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "The Godot engine, the libraries, art and sounds
 this game is made with, and the terms they are shared under."
 horizontal_alignment = 1
 
 [node name="CoreCredit" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "Core library by Hannah Shore, CC BY 4.0"
 horizontal_alignment = 1
 

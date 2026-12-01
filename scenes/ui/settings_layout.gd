@@ -42,6 +42,8 @@ var mirrors := SettingsMirrors.new()
 
 var _menu: SettingsMenu
 var _empty: Label
+## The margin the tabs stand in, which lets the list reach into the sheet's padding (_bleed_list).
+var _bleed: MarginContainer
 
 
 func _init(menu: SettingsMenu) -> void:
@@ -74,6 +76,7 @@ func build() -> void:
 	tabs.current_tab = 0
 	for tab_name in SettingsSpec.TABS:
 		_build_tab(String(tab_name))
+	_bleed_list()
 	_empty = Label.new()
 	_empty.name = "NoResults"
 	_empty.theme_type_variation = &"Caption"
@@ -82,8 +85,25 @@ func build() -> void:
 	_empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_empty.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_empty.visible = false
-	tabs.get_parent().add_child(_empty)
-	tabs.get_parent().move_child(_empty, tabs.get_index() + 1)
+	_bleed.get_parent().add_child(_empty)
+	_bleed.get_parent().move_child(_empty, _bleed.get_index() + 1)
+
+
+## The list reaches past the sheet's content column into its right padding by the scroll handle's
+## lane (SettingsCardsMargin's right margin and the bar's width, which every tab reserves: the
+## SettingsListBleed variation), so the cards end on the column's right edge with the search field,
+## the header's rule and Done, and the handle stands in the padding, as in the mix's mock.
+func _bleed_list() -> void:
+	var tabs := _menu.tab_container
+	_bleed = MarginContainer.new()
+	_bleed.name = "ListBleed"
+	_bleed.theme_type_variation = &"SettingsListBleed"
+	_bleed.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_bleed.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var box := tabs.get_parent()
+	box.add_child(_bleed)
+	box.move_child(_bleed, tabs.get_index())
+	tabs.reparent(_bleed, false)
 
 
 ## The section of tab `tab_name` (an entry of groups), or an empty dictionary.
@@ -137,6 +157,7 @@ func set_filter(text: String) -> void:
 	if not words.is_empty() and not tab_hits.has(current) and not first.is_empty():
 		_menu.section_rail.select(StringName(first))
 	_menu.tab_container.visible = words.is_empty() or not tab_hits.is_empty()
+	_bleed.visible = _menu.tab_container.visible
 	_empty.visible = not _menu.tab_container.visible
 
 
@@ -243,6 +264,8 @@ func _build_tab(tab_name: String) -> void:
 	var tab := _menu.tab_container.get_node_or_null(tab_name) as ScrollContainer
 	if tab == null:
 		return
+	# The bar's lane is kept whether the tab scrolls or not, so every tab's cards end on one edge.
+	tab.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_RESERVE
 	var margin := tab.get_node("Margin") as MarginContainer
 	margin.theme_type_variation = CARDS_MARGIN
 	var content := margin.get_node("Content") as VBoxContainer
@@ -320,7 +343,7 @@ func _build_row(
 		var node := content.find_child(String(spec.desc_node), true, false) as Label
 		if node:
 			_move(node, card.title_label.get_parent())
-			node.theme_type_variation = &"Caption"
+			node.theme_type_variation = card.sentence_label.theme_type_variation
 			_left(node)
 			# A hard line break in a scene label would leave a ragged second line.
 			node.text = node.text.replace("\n", " ")

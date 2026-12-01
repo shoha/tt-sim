@@ -51,6 +51,17 @@ static func _visible(root: Node, type: String) -> Array[Control]:
 	return out
 
 
+## Whether `control` lies wholly inside the list that scrolls it (a card scrolled out of view, or
+## cut by the list's edge, has no pixels of its own to measure), or is in no list at all.
+static func _shown_whole(control: Control) -> bool:
+	var up := control.get_parent()
+	while up != null and up is not ScrollContainer:
+		up = up.get_parent()
+	if up == null:
+		return true
+	return (up as Control).get_global_rect().grow(0.5).encloses(control.get_global_rect())
+
+
 # --- setting cards ---------------------------------------------------------------------------
 
 
@@ -63,7 +74,7 @@ static func _cards(
 	var count := 0
 	for node in _visible(root, "SettingCard"):
 		var card := node as SettingCard
-		if card.control == null:
+		if card.control == null or not _shown_whole(card):
 			continue
 		count += 1
 		var cr := _px(card, k)

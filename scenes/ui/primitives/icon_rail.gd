@@ -230,10 +230,13 @@ func select(id: StringName) -> void:
 	if not id.is_empty() and not _buttons.has(id):
 		push_warning("IconRail: unknown item %s" % id)
 		return
-	if _buttons.has(selected):
-		_buttons[selected].active = _held_active.has(selected)
-		_paint_word(selected)
+	# The pick moves first: the word left behind is painted against the new pick, else it keeps the
+	# picked cream and vanishes on the parchment (ui-mix-settings r2).
+	var was := selected
 	selected = id
+	if _buttons.has(was):
+		_buttons[was].active = _held_active.has(was)
+		_paint_word(was)
 	if _buttons.has(id):
 		_buttons[id].active = true
 		_paint_word(id)
