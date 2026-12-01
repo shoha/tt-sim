@@ -525,7 +525,15 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   glyph cores, rims, rings and tracks 3:1 on their strongest pixel, icons 3:1 on a 2x2 block so
   a hairline fails; disabled parts, pebble edges and desk-only misfits as info) and
   `probes/ui_align.gd` writes `align.txt` (each SettingCard's middle against its control's,
-  the insets, each pebble's cap band against its middle, each placed KeyChip's room).
+  the insets, each pebble's cap band against its middle, each placed KeyChip's room). Rounds 4
+  and 4c added `gallery_extras_720` (the Settings sections' three picks, A pill, B folder tab on
+  its full-width rule, the default, and C well, side by side, and the focused slider at three
+  values) and the gallery's desk pages lay out only the kinds the desk rule allows, the disabled
+  ones on a paper plate in the soft-ink role; `probes/ui_primitives.gd section_pick` (`look` 0,
+  1 or 2) switches the open Settings sheet's pick live, and the header's rule follows it (UI mix
+  card 3). Since card 3 the Settings captures show the mix's sheet (`Display` for the old
+  `Graphics`; the six sections, one card per setting, the footer of More below, Reset this
+  section and Done).
 - `jobs/licences_look.json`: the Licences page (about 25 s), at 1600x900: Settings on About, the
   page as opened, the Core library (credit line), Tabler Icons with the notice pane focused,
   the engine's own notice and the engine components list scrolled

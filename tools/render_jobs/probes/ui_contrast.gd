@@ -79,7 +79,7 @@ static func measure(base: Node, tag: String, dir: String) -> String:
 	var fails := 0
 	for e: Dictionary in entries:
 		var owner := e["owner"] as Control
-		if not is_instance_valid(owner) or not owner.is_visible_in_tree():
+		if not is_instance_valid(owner) or not owner.is_visible_in_tree() or _faded(owner):
 			continue
 		var fr := _px((e["fg"] as Callable).call(), k)
 		if String(e["kind"]) == "mass":
@@ -133,6 +133,17 @@ static func measure(base: Node, tag: String, dir: String) -> String:
 		"contrast %s: %d parts, %d under target; worst %s"
 		% [tag, scored.size(), fails, "; ".join(worst)]
 	)
+
+
+## Whether `owner` is faded out (its or an ancestor's modulate under half): hidden to the eye
+## though visible to the tree, as the Settings footer's More below at rest (ui-mix-settings r3).
+static func _faded(owner: Control) -> bool:
+	var alpha := 1.0
+	var up: Node = owner
+	while up is CanvasItem:
+		alpha *= (up as CanvasItem).modulate.a
+		up = up.get_parent()
+	return alpha * owner.self_modulate.a < 0.5
 
 
 static func _judged_by(kind: String) -> String:

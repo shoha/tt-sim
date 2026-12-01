@@ -53,10 +53,18 @@ func test_lower_presets_only_lower_costs() -> void:
 	var lowest := QualityPreset.rows_for(QualityPreset.LOWEST)
 	assert_false(low.ssao_enabled, "Low drops the occlusion")
 	assert_true(low.shadow_quality <= high.shadow_quality)
-	assert_eq(low.render_scale, RenderScale.FULL, "Low keeps the full render")
+	assert_eq(low.render_scale, RenderScale.AUTO, "Low keeps the screen's own pixels")
 	assert_eq(lowest.render_scale, 75, "Lowest draws at 75 %")
-	lowest.render_scale = RenderScale.FULL
+	lowest.render_scale = RenderScale.AUTO
 	assert_eq(QualityPreset.matching(lowest), QualityPreset.LOW, "Lowest is Low at 75 %")
+
+
+func test_auto_render_scale_matches_every_preset() -> void:
+	for preset in QualityPreset.CHOICES:
+		var rows := QualityPreset.rows_for(preset)
+		rows.render_scale = RenderScale.AUTO
+		var want := QualityPreset.LOW if preset == QualityPreset.LOWEST else preset
+		assert_eq(QualityPreset.matching(rows), want, "Auto keeps %d's name" % preset)
 
 
 func test_write_then_saved_rows_round_trip() -> void:
@@ -238,6 +246,14 @@ func test_settings_row_selects_shows_and_marks_custom() -> void:
 	assert_eq(config.load(TMP_SETTINGS), OK)
 	assert_eq(QualityPreset.matching(QualityPreset.saved_rows(config)), QualityPreset.LOWEST)
 	menu.ssao_check.button_pressed = true
-	assert_eq(option.get_selected_id(), QualityPreset.CUSTOM, "a changed row reads Custom")
-	var note_row: Control = menu.get_node("%QualityNoteRow")
-	assert_false(note_row.visible, "no pick recorded, no note")
+	assert_eq(option.get_item_text(option.selected), "Custom", "a changed row reads Custom")
+	var pills: SegmentPills = menu.find_child("QualityOptionPills", true, false)
+	if pills:
+		menu.layout.mirrors.sync()
+		assert_eq(pills.selected, StringName(str(option.get_selected_id())), "and so do the pills")
+		assert_false(pills.segment(pills.selected).disabled, "Custom drawn picked, not hollow")
+	var note: Control = menu.get_node("%QualityNote")
+	assert_false(note.visible, "no pick recorded, no note")
+	var redetect: Control = menu.get_node("%QualityRedetectButton")
+	assert_eq(redetect.get_parent(), menu.get_node("%QualityNoteRow"), "Re-detect on the note line")
+	assert_true(redetect is Pebble and (redetect as Pebble).kind == Pebble.Kind.GHOST, "a ghost")

@@ -137,10 +137,11 @@ func test_settings_row_lists_every_choice() -> void:
 		assert_eq(option.get_item_id(i), InterfaceSize.CHOICES[i])
 	assert_true(option.get_item_text(0).begins_with("Auto ("))
 	assert_eq(option.get_selected_id(), UIManager.get_interface_size())
-	var row := option.get_parent() as HBoxContainer
-	assert_eq(row.theme_type_variation, &"PropertyRow")
-	assert_eq((row.get_child(0) as Label).custom_minimum_size.x, PropertyRow.SHEET_LABEL_WIDTH)
-	assert_true(row.get_parent().get_path().get_concatenated_names().contains("Accessibility"))
+	# The option is the model behind the Text size card's stepped slider (UI mix card 3).
+	var card: SettingCard = menu.layout.card_of("InterfaceSize")
+	assert_eq(card.title_label.text, "Text size")
+	assert_not_null(option.get_parent().get_node_or_null("InterfaceSizeOptionSteps"))
+	assert_true(card.get_path().get_concatenated_names().contains("Interface"))
 	UIManager.unregister_overlay(menu.get_node("ColorRect") as Control)
 
 
@@ -155,6 +156,7 @@ func test_picking_a_size_saves_it_and_reset_restores_auto() -> void:
 	option.item_selected.emit(index)
 	assert_eq(UIManager.get_interface_size(), 120)
 	assert_eq(UiPreferences.load_interface_size(), 120)
+	menu.section_rail.select(&"Interface")
 	menu._on_reset_pressed()
 	assert_eq(UIManager.get_interface_size(), InterfaceSize.AUTO)
 	assert_eq(UiPreferences.load_interface_size(), InterfaceSize.AUTO)

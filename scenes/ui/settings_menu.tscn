@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scenes/ui/primitives/icon_rail.gd" id="icon_rail"]
 [ext_resource type="Script" path="res://scenes/ui/primitives/foldout.gd" id="foldout"]
 [ext_resource type="Script" path="res://scenes/ui/primitives/scrim.gd" id="scrim"]
+[ext_resource type="Script" path="res://scenes/ui/primitives/pebble.gd" id="pebble"]
 
 [node name="SettingsMenu" type="CanvasLayer"]
 layer = 95
@@ -29,6 +30,7 @@ grow_vertical = 2
 [node name="PanelContainer" type="PanelContainer" parent="CenterContainer"]
 custom_minimum_size = Vector2(480, 0)
 layout_mode = 2
+theme_type_variation = &"SheetPanel"
 
 [node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/PanelContainer"]
 layout_mode = 2
@@ -186,22 +188,24 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="QualityRedetectButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content/Quality"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Re-detect"
-
 [node name="QualityNoteRow" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content"]
 unique_name_in_owner = true
-visible = false
 layout_mode = 2
 
 [node name="QualityNote" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content/QualityNoteRow"]
 unique_name_in_owner = true
+visible = false
 layout_mode = 2
-size_flags_horizontal = 3
-theme_type_variation = &"Caption"
-autowrap_mode = 3
+size_flags_vertical = 4
+theme_type_variation = &"SettingSentence"
+
+[node name="QualityRedetectButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content/QualityNoteRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 4
+script = ExtResource("pebble")
+kind = 3
+words = "Re-detect"
 
 [node name="Fullscreen" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content"]
 layout_mode = 2
@@ -428,19 +432,14 @@ text = "Shadow quality"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-item_count = 6
-selected = 4
-popup/item_0/text = "Hard"
-popup/item_1/text = "Very Low"
-popup/item_1/id = 1
-popup/item_2/text = "Low"
-popup/item_2/id = 2
-popup/item_3/text = "Medium"
-popup/item_3/id = 3
-popup/item_4/text = "High"
-popup/item_4/id = 4
-popup/item_5/text = "Ultra"
-popup/item_5/id = 5
+item_count = 3
+selected = 2
+popup/item_0/text = "Low"
+popup/item_0/id = 2
+popup/item_1/text = "Medium"
+popup/item_1/id = 3
+popup/item_2/text = "High"
+popup/item_2/id = 4
 
 [node name="Look" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Graphics/Margin/Content"]
 layout_mode = 2
@@ -906,7 +905,7 @@ text = "Check now"
 [node name="UpdateStatus" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/Updates/Margin/Content"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "Updates are checked automatically at startup."
 horizontal_alignment = 1
 
@@ -938,13 +937,13 @@ text = "TTSim"
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "v0.0.0-dev"
 horizontal_alignment = 2
 
 [node name="AboutCopyright" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "Copyright (c) 2026 Hannah Shore. All rights reserved."
 horizontal_alignment = 1
 
@@ -970,36 +969,19 @@ text = "View licences"
 
 [node name="LicencesInfo" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "The Godot engine, the libraries, art and sounds
 this game is made with, and the terms they are shared under."
 horizontal_alignment = 1
 
 [node name="CoreCredit" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
-theme_type_variation = &"Caption"
+theme_type_variation = &"SettingSentence"
 text = "Core library by Hannah Shore, CC BY 4.0"
 horizontal_alignment = 1
 
-[node name="HSeparator2" type="HSeparator" parent="CenterContainer/PanelContainer/VBoxContainer"]
-layout_mode = 2
-
 [node name="ButtonContainer" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer"]
+unique_name_in_owner = true
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 12
-alignment = 2
-
-[node name="ResetButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/ButtonContainer"]
-script = ExtResource("animated_btn")
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"Pebble"
-text = "Reset all"
-
-[node name="ApplyButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/ButtonContainer"]
-script = ExtResource("animated_btn")
-unique_name_in_owner = true
-layout_mode = 2
-theme_type_variation = &"PebblePrimary"
-text = "Apply"
+theme_type_variation = &"SettingRow"

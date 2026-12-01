@@ -555,7 +555,7 @@ two leaves); the scripts only pick them by name and draw from roles, so they add
 | `SeatDisc` | A player's disc and initial | `seat`, `initial`, `diameter` (24), static `make(name, seat)` |
 | `Plate` | A player's plate: one width (220), head row 36 (disc, name with ellipsis, count chip, chevron), token rows 34 below an 8 px gap, open or closed | `setup(name, seat)`, `set_tokens(names)`, `open`, `row_cap` (5: past it "and N more" opens the full list), `show_all`, `visible_rows()`, `more_count()`, `open_changed`, `token_pressed`, `more_pressed` |
 | `SegmentPills` | A segmented choice on a card: sheet pills with 2 px track rims, the pick the ink fill with cream words | `add_segment(id, label)`, `select(id)` (silent), `selected`, `segment(id)`, `segment_selected` |
-| `TabPebbles` | A row of pebble tabs (the browser's, Settings' sections): every tab a Pebble, the pick PebblePicked | `add_tab(id, label, icon)`, `select(id)` (silent), `selected`, `tab(id)`, `tab_selected` |
+| `TabPebbles` | A row of pebble tabs (the browser's Add token tabs): every tab a Pebble, the pick PebblePicked. Settings' sections stay a labelled `IconRail`, which carries the three strip picks | `add_tab(id, label, icon)`, `select(id)` (silent), `selected`, `tab(id)`, `tab_selected` |
 | `SettingCard` | One setting: the inset card, 72 tall, 24 in from each side, name (H3) over its one-line sentence (Caption), the control centred on the card's middle | static `make(title, sentence, control)`, `setup()`, `set_control()`, `control` |
 | `SheetPanel` | The sheet that stops play: cream, 32 in, a 32 px heading over a 14 px caption, the close X a PebbleGhost | `setup(title, caption, closable)`, `body`, `close_requested` |
 
@@ -566,9 +566,22 @@ which `TileRow` gives its tiles when `photo_icons` is on: the biome tiles; it sh
 picture, a thumbnail or a paint's crop) and a card (`Card`) pick with an ink ring INSIDE the edge
 (`PickRingStyle`, built by `picked_inside()`: the rim, a band of the fill, the ring), its words and
 any glyph staying ink. Focus stays OUTSIDE: 3 px of ink outside a 1 px cream gap, 4 px out, so a
-picked control, a focused one and one both picked and focused each read by shape. A selected
-Settings tab is the ink fill only; a focused labelled rail item draws its ring outside the whole
-item (`IconRail.focused_tab_rect()`, its glyph `RailTabGlyph` with no ring of its own).
+picked control, a focused one and one both picked and focused each read by shape. A focused
+labelled rail item draws its ring outside the whole item (`IconRail.focused_tab_rect()`, its glyph
+`RailTabGlyph` with no ring of its own).
+
+The tab strips' pick (rounds 4 and 4c, the owner's note on board item 97; the choice waits on
+board item 103): every tab strip marks its pick one way, `IconRail.STRIP_PICK` (`IconRail.PickLook`),
+so the owner's pick applies to the Settings sections (`SettingsMenu.SECTION_PICK`, the rail's
+`pick_look`) and the asset browser's kinds (a native `TabContainer` themed by
+`IconRail.strip_variation(look)`) at once. `PILL` (A) is the ink pill round icon and word; `TAB`
+(B, the default) is the ink pill as a folder tab, its foot square and run down onto a 2 px ink rule
+under the whole strip (`TAB_RULE`, full width, `TabContainerFolder`), the focus ring kept
+`TAB_RING_CLEAR` above the rule; `WELL` (C) is a sunken well of the inset fill with an ink tick
+under the word (`TabContainerWell`). A host whose chrome follows the look listens to
+`IconRail.pick_look_changed` (the Settings header's soft rule shows under A and C, not under B).
+A focusable rail with `one_stop` is one keyboard stop (UI_TASTE I2): the picked item alone takes
+Tab, the arrow keys along the strip move the pick and the focus, wrapping.
 
 Hover is never focus. A pebble's hover is a clear step (`SURFACE_PRESS`, press `SURFACE_DEEP`); a
 switch under the pointer grows a pill 2 px round itself in a deeper role (`SwitchHoverStyle`, as
@@ -582,9 +595,15 @@ in the soft role (4.5:1 or more at 720 on the sheet and the parchment). The disa
 track outline with its knob in the track role (3:1); a slider that cannot act takes `SliderOff`
 (the engine has no disabled track): a hollow rail, fill and knob ring in the track role. A
 `PebbleGhost` has a firm track-role outline at rest, so it too differs from its disabled self by
-more than its words. `PebbleSoft` is the pebble with soft words that still acts (Settings' Reset
-all with nothing changed; Apply at rest is a disabled, hollow `Pebble`, `PebblePrimary` while a
-change is pending).
+more than its words. `PebbleSoft` is the pebble with soft words that still acts. On the desk's wood
+(`Pebble.on_desk`, set by `DeskRule.mark`) a disabled pebble is not hollow, since the grain showed
+through its words (round 4): it keeps a flat plate of the sheet's paper with its words in the soft
+ink role (the `<kind>OnDesk` variations).
+
+Settings composes them (UI mix card 3, `docs/UI_SYSTEMS.md` "Settings Menu"): a `SheetPanel`
+variation sheet, an `InsetField` search, one `SettingCard` per setting in the `SettingsCardsMargin`
+column 12 px apart, `SegmentPills` for short choices, and a footer of a ghost More below, a ghost
+Reset this section and the one `PebblePrimary`, Done.
 
 The desk rule (UI_TASTE.md, 2026-11-30): only `PebbleQuiet` (Desk), `PebblePrimary`, `Pebble`,
 picked pebbles, `KeyChip` and `SeatDisc` sit on the desk's wood; every other kind stands on a

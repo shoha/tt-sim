@@ -1,11 +1,12 @@
 extends GutTest
 
-## The Settings menu's groups (SettingsSpec, SettingsLayout), the per-group Reset, the unsaved
-## mark, the search, the keyboard reach and the sheet's fit at a small window
-## (docs/UI_SYSTEMS.md "Settings").
+## The Settings menu's cards (SettingsSpec, SettingsLayout; UI mix card 3): the six tabs, every row
+## on its own card, Reset this section, the search, the keyboard reach and the sheet's fit at a
+## small window (docs/UI_SYSTEMS.md "Settings Menu").
 
 const MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 const TMP_SETTINGS := "user://_ui_settings_test.cfg"
+const SIX := ["Display", "Sound", "Controls", "Interface", "Network", "About"]
 
 var _menu: SettingsMenu
 
@@ -20,59 +21,87 @@ func after_each() -> void:
 		DirAccess.remove_absolute(TMP_SETTINGS)
 
 
-func _controls_of(group_title: String) -> Array:
-	for group in _menu.layout.groups:
-		if group.title == group_title:
-			return group.controls
-	return []
+func _section(tab: String) -> Dictionary:
+	return _menu.layout.group_for_tab(tab)
 
 
-func _group(tab: String, title: String) -> Dictionary:
-	for group in _menu.layout.groups:
-		if group.tab == tab and group.title == title:
-			return group
-	return {}
+func test_the_six_tabs_in_the_strip_and_the_container() -> void:
+	var ids: Array = SettingsMenu.SECTIONS.map(func(spec: Array) -> String: return spec[0])
+	assert_eq(ids, SIX)
+	assert_eq(SettingsSpec.TABS.keys(), SIX, "the spec lists the same tabs")
+	var names: Array = _menu.tab_container.get_children().map(
+		func(tab: Node) -> String: return String(tab.name)
+	)
+	assert_eq(names, SIX, "the scene's eight tabs became the six, in the strip's order")
+	assert_eq(_menu.section_rail.selected, &"Display", "the sheet opens on Display")
 
 
-func test_every_listed_row_stands_in_its_group_with_its_sentence() -> void:
+func test_every_listed_row_stands_on_its_card_with_its_sentence() -> void:
 	for tab_name in SettingsSpec.TABS:
 		for spec in SettingsSpec.TABS[tab_name]:
-			var group := _group(tab_name, spec.title)
-			assert_false(group.is_empty(), "%s / %s" % [tab_name, spec.title])
-			for row_spec in spec.rows:
-				if row_spec.get("attach", false):
-					var note := _menu.find_child(String(row_spec.row), true, false)
-					assert_true(note.get_parent().name.begins_with("RowBlock_"), "attached")
-					continue
-				var block := _menu.find_child("RowBlock_" + String(row_spec.row), true, false)
-				assert_not_null(block, "row %s has its block" % row_spec.row)
-				if block and row_spec.has("desc"):
-					assert_not_null(block.get_node_or_null("Description"), row_spec.row)
+			var row := _menu.find_child(String(spec.row), true, false) as Control
+			assert_not_null(row, "row %s" % spec.row)
+			if row == null:
+				continue
+			if spec.get("attach", false):
+				assert_true(row.get_parent().name == &"Lines", "%s sits under a card" % spec.row)
+				continue
+			if spec.get("bare", false) or spec.get("note", false):
+				continue
+			var card: SettingCard = _menu.layout.card_of(String(spec.row))
+			assert_not_null(card, "row %s has its card" % spec.row)
+			if card == null:
+				continue
+			assert_same(card.control, row, "%s is the card's control" % spec.row)
+			assert_false(card.title_label.text.is_empty(), "%s has a title" % spec.row)
+			if spec.has("desc"):
+				assert_eq(card.sentence_label.text, spec.desc)
 
 
-func test_no_row_is_left_outside_a_group() -> void:
+func test_no_row_is_left_outside_a_card() -> void:
 	for tab in _menu.tab_container.get_children():
 		var content := tab.get_node_or_null("Margin/Content")
 		assert_not_null(content, tab.name)
 		for child in content.get_children():
 			if child.is_queued_for_deletion():
 				continue
-			var grouped: bool = String(child.name).begins_with("Group_") or child is Foldout
-			assert_true(grouped, "%s holds a stray %s" % [tab.name, child.name])
-	assert_true(_group("Graphics", "More").is_empty(), "no row fell into More")
+			var placed: bool = child is SettingCard or child is Foldout
+			placed = placed or child.name == &"ControlsList" or child is Label
+			placed = placed or SettingsSpec.HIDDEN.has(String(child.name))
+			assert_true(placed, "%s holds a stray %s" % [tab.name, child.name])
+	for row_name in ["CellTintOpacity", "LineThickness", "FadeDistance"]:
+		var card: SettingCard = _menu.layout.card_of(row_name)
+		assert_true(_menu.tab_container.get_node("Display").is_ancestor_of(card), row_name)
 
 
 func test_unique_names_still_resolve_after_the_rows_move() -> void:
 	for node_name in ["InterfaceSizeOption", "ReduceMotionCheck", "WindMotionSlider", "VSyncCheck"]:
 		assert_not_null(_menu.get_node_or_null("%" + node_name), node_name)
 	assert_not_null(_menu.get_node_or_null("%QualityOption"))
+	assert_not_null(_menu.get_node_or_null("%PrereleasesCheck"), "Updates' rows live in About")
 
 
-func test_accessibility_holds_size_and_motion() -> void:
-	var tab := _menu.tab_container.get_node("Accessibility")
+func test_interface_holds_text_size_and_motion() -> void:
+	var tab := _menu.tab_container.get_node("Interface")
 	for row_name in ["InterfaceSize", "ReduceMotion", "WindMotion"]:
 		assert_not_null(tab.find_child(row_name, true, false), row_name)
-	assert_null(_menu.tab_container.get_node("Graphics").find_child("ReduceMotion", true, false))
+	assert_eq(_menu.layout.card_of("InterfaceSize").title_label.text, "Text size")
+	var steps := tab.find_child("InterfaceSizeOptionSteps", true, false)
+	assert_not_null(steps, "Text size is a stepped slider")
+	assert_false(_menu.interface_size_option.visible, "its OptionButton stays as the model")
+	assert_null(_menu.tab_container.get_node("Display").find_child("ReduceMotion", true, false))
+
+
+func test_short_choices_show_as_pills_and_follow_their_option() -> void:
+	var option := _menu.foliage_edges_option
+	assert_true(SettingsMirrors.fits_pills(option))
+	var pills := option.get_parent().get_node("FoliageEdgesOptionPills") as SegmentPills
+	assert_not_null(pills)
+	assert_false(option.visible)
+	var other := option.get_item_id(1 - option.selected)
+	SettingsSession.show_value(option, other)
+	_menu.session.refresh()
+	assert_eq(pills.selected, StringName(str(other)), "a silent change reaches the pills")
 
 
 func test_every_value_control_is_reachable_by_keyboard() -> void:
@@ -80,67 +109,60 @@ func test_every_value_control_is_reachable_by_keyboard() -> void:
 		assert_ne(control.focus_mode, Control.FOCUS_NONE, "%s takes focus" % control.name)
 	for tab in _menu.tab_container.get_children():
 		assert_true((tab as ScrollContainer).follow_focus, "%s follows focus" % tab.name)
+	# The strip is one stop: the picked section takes Tab, the rest a click (UI_TASTE I2).
 	for spec in SettingsMenu.SECTIONS:
 		var button := _menu.section_rail._buttons[StringName(spec[0])] as Control
-		assert_eq(button.focus_mode, Control.FOCUS_ALL, "%s rail item takes focus" % spec[0])
-	for group in _menu.layout.groups:
-		var reset := group.reset as Button
-		if reset:
-			assert_eq(reset.focus_mode, Control.FOCUS_ALL, "%s Reset takes focus" % group.title)
+		var picked: bool = StringName(spec[0]) == _menu.section_rail.selected
+		var want := Control.FOCUS_ALL if picked else Control.FOCUS_CLICK
+		assert_eq(button.focus_mode, want, "%s" % spec[0])
+	assert_eq(_menu.reset_button.focus_mode, Control.FOCUS_ALL)
+	assert_eq(_menu.done_button.focus_mode, Control.FOCUS_ALL)
 
 
 func test_section_keys_step_through_the_rail() -> void:
-	_menu.section_rail.select(&"Audio")
+	_menu.section_rail.select(&"Display")
 	_menu._step_section(1)
-	assert_eq(_menu.section_rail.selected, &"Graphics")
+	assert_eq(_menu.section_rail.selected, &"Sound")
 	_menu._step_section(-1)
 	_menu._step_section(-1)
 	assert_eq(_menu.section_rail.selected, &"About", "wraps from the first to the last")
 
 
-func test_group_reset_puts_only_that_group_back() -> void:
-	_menu.shadow_quality_option.select(_menu.shadow_quality_option.get_item_index(1))
+func test_reset_this_section_puts_only_that_section_back() -> void:
+	_menu.shadow_quality_option.select(
+		_menu.shadow_quality_option.get_item_index(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	)
 	_menu.antialiasing_option.select(_menu.antialiasing_option.get_item_index(2))
-	_menu.water_quality_option.select(_menu.water_quality_option.get_item_index(0))
-	_menu.session.reset_group(_group("Graphics", "Effects"))
+	_menu.sfx_slider.set_value_no_signal(40.0)
+	_menu.section_rail.select(&"Display")
+	_menu.session.reset_current()
 	assert_eq(
 		_menu.shadow_quality_option.get_selected_id(), SettingsMenu.DEFAULT_SHADOW_QUALITY
 	)
 	assert_eq(_menu.antialiasing_option.get_selected_id(), Viewport.MSAA_DISABLED)
-	assert_eq(_menu.water_quality_option.get_selected_id(), 0, "Water is another group")
+	assert_almost_eq(_menu.sfx_slider.value, 40.0, 0.01, "Sound is another section")
 
 
-func test_group_reset_glides_sliders_home() -> void:
+func test_reset_glides_sliders_home() -> void:
 	_menu.cell_tint_opacity_slider.set_value_no_signal(10.0)
 	_menu.line_thickness_slider.set_value_no_signal(5.0)
-	_menu.session.reset_group(_group("Grid", "Grid overlay"))
+	_menu.session.reset_group(_section("Display"))
 	await wait_seconds(UiMotion.STATE_S + 0.2)
 	assert_almost_eq(_menu.cell_tint_opacity_slider.value, 65.0, 0.01)
 	assert_almost_eq(_menu.line_thickness_slider.value, 2.0, 0.01)
 	assert_false(_menu._resetting, "the sliders tick again once they land")
 
 
-func test_group_reset_button_is_off_while_the_group_is_at_defaults() -> void:
-	var group := _group("Audio", "Volume")
+func test_reset_button_is_off_while_the_section_is_at_defaults() -> void:
+	_menu._show_defaults(true)
+	_menu.section_rail.select(&"Sound")
 	_menu.session.refresh()
-	assert_true((group.reset as Button).disabled)
+	assert_true(_menu.reset_button.disabled)
 	_menu.sfx_slider.set_value_no_signal(40.0)
 	_menu.session.refresh()
-	assert_false((group.reset as Button).disabled)
-
-
-func test_unsaved_mark_follows_the_controls() -> void:
-	assert_false(_menu.session.is_dirty())
-	assert_true(_menu.apply_button.disabled, "nothing to apply yet")
-	_menu.vsync_check.button_pressed = not _menu.vsync_check.button_pressed
-	await wait_process_frames(2)
-	assert_true(_menu.session.is_dirty())
-	assert_false(_menu.apply_button.disabled)
-	var status := _menu.apply_button.get_parent().get_node("Status") as Label
-	assert_eq(status.text, SettingsSession.DIRTY_TEXT)
-	_menu.vsync_check.button_pressed = not _menu.vsync_check.button_pressed
-	await wait_process_frames(2)
-	assert_false(_menu.session.is_dirty(), "putting it back is clean again")
+	assert_false(_menu.reset_button.disabled)
+	_menu.section_rail.select(&"Network")
+	assert_true(_menu.reset_button.disabled, "it speaks for the section on show")
 
 
 func test_every_setting_round_trips_through_save_and_load() -> void:
@@ -174,16 +196,14 @@ func test_every_setting_round_trips_through_save_and_load() -> void:
 		)
 
 
-func test_token_pins_row_is_in_view_and_camera_and_is_covered_by_reset_and_round_trip() -> void:
-	var group := _group("Graphics", "View and camera")
-	assert_true(group.controls.has(_menu.token_pins_option), "the row is in its group")
+func test_token_pins_row_is_in_display_and_is_covered_by_reset_and_round_trip() -> void:
+	var group := _section("Display")
+	assert_true(group.controls.has(_menu.token_pins_option), "the row is in its section")
 	assert_eq(_menu.session.defaults()["TokenPinsOption"], TokenMarkers.PinMode.ALWAYS)
 	assert_true(_menu.session.value_controls().has(_menu.token_pins_option))
 	_menu.token_pins_option.select(
 		_menu.token_pins_option.get_item_index(TokenMarkers.PinMode.TOP_DOWN)
 	)
-	_menu.session.refresh()
-	assert_false((group.reset as Button).disabled, "a changed pin mode wakes the group's Reset")
 	_menu._save_settings(TMP_SETTINGS)
 	_menu.session.reset_group(group)
 	assert_eq(_menu.token_pins_option.get_selected_id(), TokenMarkers.PinMode.ALWAYS)
@@ -193,41 +213,42 @@ func test_token_pins_row_is_in_view_and_camera_and_is_covered_by_reset_and_round
 
 func test_search_hides_what_does_not_match() -> void:
 	_menu.layout.set_filter("shadow")
-	var shadow := _menu.find_child("RowBlock_ShadowQuality", true, false) as Control
-	var fullscreen := _menu.find_child("RowBlock_Fullscreen", true, false) as Control
+	var shadow: SettingCard = _menu.layout.card_of("ShadowQuality")
+	var fullscreen: SettingCard = _menu.layout.card_of("Fullscreen")
 	assert_true(shadow.visible)
 	assert_false(fullscreen.visible)
-	assert_false(_menu.section_rail.is_item_visible(&"Audio"))
-	assert_true(_menu.section_rail.is_item_visible(&"Graphics"))
-	assert_eq(_menu.section_rail.selected, &"Graphics", "moves to the section with a match")
+	assert_false(_menu.section_rail.is_item_visible(&"Sound"))
+	assert_true(_menu.section_rail.is_item_visible(&"Display"))
+	assert_eq(_menu.section_rail.selected, &"Display", "stays on the section with a match")
 	_menu.layout.set_filter("zzzzqq")
 	assert_false(_menu.tab_container.visible)
 	assert_true(_menu.get_node("CenterContainer/PanelContainer/VBoxContainer/NoResults").visible)
 	_menu.layout.set_filter("")
 	assert_true(fullscreen.visible)
-	assert_true(_menu.section_rail.is_item_visible(&"Audio"))
+	assert_true(_menu.section_rail.is_item_visible(&"Sound"))
 	assert_true(_menu.tab_container.visible)
 
 
 func test_search_finds_a_row_by_what_it_does() -> void:
 	_menu.layout.set_filter("reduce animation sway")
-	var wind := _menu.find_child("RowBlock_WindMotion", true, false) as Control
+	var wind: SettingCard = _menu.layout.card_of("WindMotion")
 	assert_false(wind.visible, "sway alone is wind; reduce animation is not in its words")
 	_menu.layout.set_filter("sway wind")
 	assert_true(wind.visible)
+	assert_eq(_menu.section_rail.selected, &"Interface", "moves to the section with a match")
 
 
-func test_closing_with_unsaved_changes_puts_the_saved_values_back() -> void:
-	var saved := _menu.sfx_slider.value
-	_menu.sfx_slider.value = 12.0
-	await wait_process_frames(2)
-	assert_true(_menu.session.is_dirty())
-	_menu.session.revert_if_dirty()
-	assert_eq(_menu.sfx_slider.value, saved)
-	assert_false(_menu.session.is_dirty())
+func test_search_lists_a_name_match_before_a_sentence_match() -> void:
+	var shadow: SettingCard = _menu.layout.card_of("ShadowQuality")
+	var quality: SettingCard = _menu.layout.card_of("Quality")
+	assert_lt(quality.get_index(), shadow.get_index(), "the table's order")
+	_menu.layout.set_filter("shadow")
+	assert_lt(shadow.get_index(), quality.get_index(), "Shadow quality before Quality")
+	_menu.layout.set_filter("")
+	assert_lt(quality.get_index(), shadow.get_index(), "back in place when the search is cleared")
 
 
-func test_the_sheet_fits_a_small_window_and_the_last_row_scrolls_into_view() -> void:
+func test_the_sheet_fits_a_small_window_and_the_last_card_scrolls_into_view() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)
 	add_child_autofree(viewport)
@@ -252,23 +273,25 @@ func test_the_sheet_fits_a_small_window_and_the_last_row_scrolls_into_view() -> 
 		var bottom := scroll.get_global_rect().end.y
 		assert_true(
 			last.get_global_rect().end.y <= bottom + 1.0,
-			"%s: the last row ends inside the scroll area" % spec[0]
+			"%s: the last card ends inside the scroll area" % spec[0]
 		)
 
 
-func test_graphics_says_more_below_until_the_scroll_reaches_the_end() -> void:
+func test_display_says_more_below_until_the_scroll_reaches_the_end() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)
 	add_child_autofree(viewport)
 	var menu := MENU_SCENE.instantiate() as SettingsMenu
 	viewport.add_child(menu)
 	await wait_process_frames(4)
-	menu.section_rail.select(&"Graphics")
+	menu.section_rail.select(&"Display")
 	await wait_process_frames(3)
-	var hint := menu.find_child("MoreBelow", true, false) as Label
+	var hint := menu.find_child("MoreBelow", true, false) as Pebble
 	assert_not_null(hint)
+	assert_same(hint.get_parent(), menu.footer, "it stands at the footer's left")
+	assert_eq(hint.get_index(), 0)
 	await wait_seconds(UiMotion.STATE_S + 0.1)
-	assert_almost_eq(hint.modulate.a, 1.0, 0.01, "rows wait below the first screen")
+	assert_almost_eq(hint.modulate.a, 1.0, 0.01, "cards wait below the first screen")
 	var scroll := menu.tab_container.get_current_tab_control() as ScrollContainer
 	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
 	await wait_seconds(UiMotion.STATE_S + 0.2)
@@ -276,59 +299,54 @@ func test_graphics_says_more_below_until_the_scroll_reaches_the_end() -> void:
 	scroll.scroll_vertical = 0
 	await wait_seconds(UiMotion.STATE_S + 0.2)
 	assert_almost_eq(hint.modulate.a, 1.0, 0.01, "back when the scroll returns")
-	menu.section_rail.select(&"Accessibility")
+	menu.section_rail.select(&"Interface")
 	await wait_seconds(UiMotion.STATE_S + 0.4)
 	assert_almost_eq(hint.modulate.a, 0.0, 0.01, "a short tab has nothing below")
 
 
-func test_groups_of_one_setting_have_no_reset_and_the_rest_say_defaults_when_idle() -> void:
-	assert_null(_group("Graphics", "Water").reset, "Water holds one row")
-	_menu._show_defaults(true)
-	_menu.session.refresh()
-	var effects := _group("Graphics", "Effects").reset as Button
-	assert_true(effects.disabled)
-	assert_eq(effects.text, SettingsSession.DEFAULTS_WORD)
-	_menu.shadow_quality_option.select(_menu.shadow_quality_option.get_item_index(1))
-	_menu.session.refresh()
-	assert_false(effects.disabled)
-	assert_eq(effects.text, SettingsSession.RESET_WORD)
+## A sheet opened straight onto Sound (the job's board shots) under each strip look: Sound's cards
+## take their places a sort after the first read, which saw them stacked on the first guess. The
+## pebble must follow the settled layout (r4b: it faded in and stayed, with nothing below).
+func test_a_sheet_opened_onto_a_short_tab_hides_more_below_under_every_look() -> void:
+	var was := SettingsMenu.opening_pick
+	for look in [IconRail.PickLook.PILL, IconRail.PickLook.TAB, IconRail.PickLook.WELL]:
+		SettingsMenu.opening_pick = look
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(1280, 720)
+		add_child_autofree(viewport)
+		var menu := MENU_SCENE.instantiate() as SettingsMenu
+		viewport.add_child(menu)
+		menu.section_rail.select(&"Sound")
+		await wait_seconds(UiMotion.STATE_S + 0.3)
+		var hint := menu.find_child("MoreBelow", true, false) as Pebble
+		var chrome: Object = menu.session.get("_chrome")
+		assert_false(chrome.call("more_below"), "look %d: Sound's three cards fit" % look)
+		assert_almost_eq(hint.modulate.a, 0.0, 0.01, "look %d: More below stays hidden" % look)
+		viewport.queue_free()
+		await wait_process_frames(2)
+	SettingsMenu.opening_pick = was
 
 
-func test_apply_and_reset_all_are_loud_only_when_they_have_something_to_do() -> void:
-	_menu._show_defaults(true)
-	_menu.session.refresh()
-	# At rest both are off pebbles (the hollow form), never bare words; with nothing off its
-	# default anywhere Reset all is off too (UI mix card 2 round 4, ruling 9).
-	assert_eq(_menu.reset_button.theme_type_variation, &"Pebble", "nothing differs")
-	assert_true(_menu.reset_button.disabled, "nothing to reset")
-	assert_eq(_menu.apply_button.theme_type_variation, &"Pebble", "nothing to apply")
-	assert_true(_menu.apply_button.disabled, "so its words are the soft role")
-	_menu.shadow_quality_option.select(_menu.shadow_quality_option.get_item_index(1))
-	_menu.session.refresh()
-	assert_eq(_menu.reset_button.theme_type_variation, &"Pebble")
-	assert_false(_menu.reset_button.disabled, "a setting differs")
-	assert_eq(_menu.apply_button.theme_type_variation, &"PebblePrimary")
-
-
-func test_reset_all_can_be_undone() -> void:
-	_menu._show_defaults(true)
-	_menu.sfx_slider.set_value_no_signal(40.0)
-	var before: Dictionary = _menu.session.read_all()
-	_menu.session.reset_group(_group("Audio", "Volume"))
-	await wait_seconds(UiMotion.STATE_S + 0.2)
-	assert_almost_eq(_menu.sfx_slider.value, 100.0, 0.01)
-	_menu.session.restore(before)
-	assert_almost_eq(_menu.sfx_slider.value, 40.0, 0.01, "Undo puts it back")
-
-
-func test_search_lists_a_name_match_before_a_sentence_match() -> void:
-	var effects := _menu.find_child("Group_Effects", true, false) as Control
-	var look := _menu.find_child("Group_Lookandquality", true, false) as Control
-	assert_lt(look.get_index(), effects.get_index(), "the table's order")
-	_menu.layout.set_filter("shadow")
-	assert_lt(effects.get_index(), look.get_index(), "Shadow quality before Quality")
-	_menu.layout.set_filter("")
-	assert_lt(look.get_index(), effects.get_index(), "back in place when the search is cleared")
+func test_the_list_foot_falls_between_cards() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	add_child_autofree(viewport)
+	var menu := MENU_SCENE.instantiate() as SettingsMenu
+	viewport.add_child(menu)
+	await wait_process_frames(6)
+	var scroll := menu.tab_container.get_current_tab_control() as ScrollContainer
+	var foot := scroll.get_global_rect().end.y
+	for entry in menu.layout.entries:
+		var card := entry.block as Control
+		if entry.tab != "Display" or not card.is_visible_in_tree():
+			continue
+		if card.get_parent() is not VBoxContainer:
+			continue
+		var r := card.get_global_rect()
+		assert_false(
+			r.position.y < foot - 0.5 and r.end.y > foot + 0.5,
+			"the foot at %.1f cuts %s (%.1f-%.1f)" % [foot, card.name, r.position.y, r.end.y]
+		)
 
 
 func test_a_first_run_720p_window_gets_auto_at_one_point_four() -> void:

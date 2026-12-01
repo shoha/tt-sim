@@ -89,7 +89,8 @@ func test_moving_the_slider_applies_to_the_autoload_at_once() -> void:
 func test_the_slider_row_is_named_and_explained() -> void:
 	var menu: SettingsMenu = SETTINGS_SCENE.instantiate()
 	add_child_autofree(menu)
-	assert_eq((menu.wind_motion_slider.get_parent().get_node("Label") as Label).text, "Wind motion")
+	# The row's label is its card's title (UI mix card 3).
+	assert_eq(menu.layout.card_of("WindMotion").title_label.text, "Wind motion")
 	assert_true(menu.wind_motion_slider.tooltip_text.contains("reduce-motion"))
 	assert_true(menu.wind_motion_slider.tooltip_text.contains("0 holds everything still"))
 

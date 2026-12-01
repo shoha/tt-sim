@@ -27,7 +27,7 @@ func test_the_control_sits_on_the_cards_middle_with_the_padding() -> void:
 	assert_eq(panel.content_margin_right, 24.0)
 	assert_almost_eq(card.size.x - rect.end.x, 24.0, 0.5, "the control ends 24 px from the edge")
 	assert_eq(card.title_label.theme_type_variation, &"H3")
-	assert_eq(card.sentence_label.theme_type_variation, &"Caption")
+	assert_eq(card.sentence_label.theme_type_variation, &"SettingSentence", "the caption in ink")
 
 
 func test_a_long_sentence_wraps_to_two_lines_and_the_card_grows() -> void:

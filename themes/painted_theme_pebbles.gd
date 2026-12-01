@@ -160,6 +160,9 @@ func _define_pebble_buttons() -> void:
 	)
 	segment.hover_pressed = seg_on_hover
 	segment.disabled = hollow(seg)
+	# A pill that cannot be picked (Quality's Custom while the rows name a preset) keeps ink words:
+	# the hollow outline alone says it is unavailable. The off role read 4.51:1 at 720 (r4, P3-7).
+	segment.font_disabled_color = c(ThemeColors.TEXT)
 	segment.focus = ring(SEGMENT_RADIUS)
 	segment.font = font_strong
 	segment.font_size = SIZE_CAPTION
@@ -181,12 +184,28 @@ func _define_pebble_buttons() -> void:
 	# A plate's "and N more" row: a token row's pads (its words start where the names do), the
 	# strong face so it reads as the way to the rest.
 	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))
-	# The Settings sections' row: its words start on the content column (TabContentMargin's sides),
-	# no room above or below (ruling 13: centred, the picked tab aligned to nothing).
+	# The Settings sections' row: the first tab's chip (IconRail.LABEL_CHIP_PAD past its word) starts
+	# on the cards' left edge, no room above or below (ruling 13: centred, the picked tab aligned
+	# to nothing; UI mix card 3: the cards start on the sheet's content column).
 	define_variant_style(
 		"SectionRailMargin",
 		"MarginContainer",
-		{margin_left = SPACE_4, margin_right = SPACE_4, margin_top = 0, margin_bottom = 0}
+		{margin_left = SPACE_2, margin_right = SPACE_2, margin_top = 0, margin_bottom = 0}
+	)
+	# A Settings tab's cards: on the sheet's content column at the left, a lane for the scroll
+	# handle at the right, and room for a focus ring above the first card and below the last.
+	define_variant_style(
+		"SettingsCardsMargin",
+		"MarginContainer",
+		{margin_left = 0, margin_right = SPACE_3, margin_top = SPACE_1, margin_bottom = SPACE_1}
+	)
+	# The tabs' frame reaches into the sheet's right padding by that lane and the scroll bar (6: the
+	# lane box's 3 + 3), so the cards end on the content column's right edge with the search field,
+	# the header's rule and Done, and the handle stands in the padding (ui-mix-settings r2).
+	define_variant_style(
+		"SettingsListBleed",
+		"MarginContainer",
+		{margin_left = 0, margin_right = -(SPACE_3 + 6), margin_top = 0, margin_bottom = 0}
 	)
 	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})
@@ -194,6 +213,24 @@ func _define_pebble_buttons() -> void:
 	# A setting card's row (its words and its control, 16 apart) and its two lines (8 apart).
 	define_variant_style("SettingRow", "HBoxContainer", {separation = SPACE_4})
 	define_variant_style("SettingLines", "VBoxContainer", {separation = SPACE_1})
+	# A setting's sentence (and the Settings sheet's caption): the caption's face and size in full
+	# ink. Soft ink measured 3.76-4.05:1 at 720p (Auto 1.40 draws it at 13 px, and a line that lands
+	# between pixel rows never reaches its colour; the same line one half pixel lower read 5.0-5.3),
+	# so the sentences take ink, as the mock's own soft words did where they fell short at 720
+	# (ui-mix-settings r2).
+	define_variant_style(
+		"SettingSentence",
+		"Label",
+		{font = font_caption, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
+	)
+	# A setting's value word (a slider's 90%, a stepped slider's Auto): the control words' face
+	# (Nunito 700) in ink at the body size, as the mock's "90%". The body face read 4.39-4.46:1 at
+	# 720p, thin strokes on fractional pixel rows (ui-mix-settings r3).
+	define_variant_style(
+		"SettingValue",
+		"Label",
+		{font = font_label, font_size = SIZE_BODY, font_color = c(ThemeColors.TEXT)}
+	)
 	# A sheet's column: the header, then 24 to the body.
 	define_variant_style("SheetColumn", "VBoxContainer", {separation = SPACE_5})
 	# A focused slider's ring, outside the whole slider (SliderFocus draws it; HSlider has no

@@ -11,6 +11,8 @@ signal segment_selected(id: StringName)
 
 const HEIGHT := 36.0
 const MIN_WIDTH := 48.0
+## add_gap's step: with the 4 px pill gap either side it reads as a break, as a rail's group gap.
+const GROUP_GAP := 12.0
 
 var selected: StringName = &""
 
@@ -43,6 +45,17 @@ func add_segment(id: StringName, label: String, tooltip: String = "") -> Button:
 	if selected.is_empty():
 		select(id)
 	return pill
+
+
+## A blank step of `step` px on top of the pills' own gap, setting the next pill apart from the
+## ones before it (a state, not a choice: Quality's Custom). Proximity says which belong together.
+func add_gap(step: float = GROUP_GAP) -> Control:
+	var gap := Control.new()
+	gap.name = "Gap%d" % get_child_count()
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gap.custom_minimum_size = Vector2(step, 0)
+	add_child(gap)
+	return gap
 
 
 ## Picks `id` without a signal.

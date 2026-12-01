@@ -19,13 +19,13 @@ func after_each() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP_SETTINGS))
 
 
-func test_default_is_the_full_render() -> void:
-	assert_eq(RenderScale.DEFAULT, RenderScale.FULL)
-	assert_eq(RenderScale.stored(ConfigFile.new()), RenderScale.FULL)
-	# 100 % with no Interface size factor is no scaling at all: the game before the setting.
+func test_default_is_auto_the_screens_own_pixels() -> void:
+	assert_eq(RenderScale.DEFAULT, RenderScale.AUTO)
+	assert_eq(RenderScale.stored(ConfigFile.new()), RenderScale.AUTO)
+	# Auto from 1080p up is the full render, no scaling at all.
 	assert_eq(RenderScale.scale_3d(RenderScale.DEFAULT, Vector2(3840, 2160)), 1.0)
 	# The viewport itself is output-sized (WorldView), so 100 % is a 3D scale of exactly 1.
-	assert_eq(RenderScale.scale_3d(RenderScale.DEFAULT, Vector2(1280, 720)), 1.0)
+	assert_eq(RenderScale.scale_3d(RenderScale.FULL, Vector2(1280, 720)), 1.0)
 
 
 func test_stored_sanitizes_unknown_and_wrong_typed_values() -> void:
