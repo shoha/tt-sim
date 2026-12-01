@@ -138,15 +138,20 @@ func _update_more() -> void:
 	var on := more_below()
 	_more.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 	var wanted := 1.0 if on else 0.0
+	# A fade already heading there runs on: the list redraws every frame while the sheet opens, and
+	# a tween restarted each frame never takes a step (r4).
+	var fading := _tween != null and _tween.is_running()
+	if fading and is_equal_approx(_more_goal, wanted):
+		return
+	# A fade heading the other way stops, even when the pebble still stands where it is wanted: a
+	# sheet opened onto Sound reads "below" while its list is 0 px tall, starts the fade in, then
+	# reads "nothing below" in the same frame at alpha 0. Skipping that read left the fade running to
+	# 1 with nothing below (r4b; the board shots' "more below false, alpha 1.00").
+	if fading:
+		_tween.kill()
+	_more_goal = wanted
 	if is_equal_approx(_more.modulate.a, wanted):
 		return
-	# A fade already heading there runs on: the list redraws every frame while the sheet opens, and
-	# a tween restarted each frame never takes a step (r4: More below stuck on with nothing below).
-	if _tween and _tween.is_running() and is_equal_approx(_more_goal, wanted):
-		return
-	_more_goal = wanted
-	if _tween:
-		_tween.kill()
 	_tween = _more.create_tween()
 	_tween.tween_property(_more, "modulate:a", wanted, UiMotion.fade_s(UiMotion.STATE_S))
 

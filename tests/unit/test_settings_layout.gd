@@ -304,6 +304,29 @@ func test_display_says_more_below_until_the_scroll_reaches_the_end() -> void:
 	assert_almost_eq(hint.modulate.a, 0.0, 0.01, "a short tab has nothing below")
 
 
+## A sheet opened straight onto Sound (the job's board shots) under each strip look: Sound's cards
+## take their places a sort after the first read, which saw them stacked on the first guess. The
+## pebble must follow the settled layout (r4b: it faded in and stayed, with nothing below).
+func test_a_sheet_opened_onto_a_short_tab_hides_more_below_under_every_look() -> void:
+	var was := SettingsMenu.opening_pick
+	for look in [IconRail.PickLook.PILL, IconRail.PickLook.TAB, IconRail.PickLook.WELL]:
+		SettingsMenu.opening_pick = look
+		var viewport := SubViewport.new()
+		viewport.size = Vector2i(1280, 720)
+		add_child_autofree(viewport)
+		var menu := MENU_SCENE.instantiate() as SettingsMenu
+		viewport.add_child(menu)
+		menu.section_rail.select(&"Sound")
+		await wait_seconds(UiMotion.STATE_S + 0.3)
+		var hint := menu.find_child("MoreBelow", true, false) as Pebble
+		var chrome: Object = menu.session.get("_chrome")
+		assert_false(chrome.call("more_below"), "look %d: Sound's three cards fit" % look)
+		assert_almost_eq(hint.modulate.a, 0.0, 0.01, "look %d: More below stays hidden" % look)
+		viewport.queue_free()
+		await wait_process_frames(2)
+	SettingsMenu.opening_pick = was
+
+
 func test_the_list_foot_falls_between_cards() -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1920, 1080)
