@@ -28,28 +28,58 @@ extends MultiMeshInstance3D
 ## Looks (card look-smoke, options for the owner behind one debug setting, `look`, read from the
 ## project setting LOOK_SETTING and switched live by set_look; TODAY stays the default until the
 ## owner picks): TODAY is the column above. CAREFUL keeps it and re-tunes it: neighbouring
-## clusters fold into one column (PLACE "merge"), at most four, born inside the flames rather
-## than at their tips, larger, denser and in luminous tones (TUNE). BILLOWS draws each merged
-## blaze's smoke as a stream of round painted lobes (shaders/fire_smoke_painted.gdshader). PALL
-## hangs one broad painted cloud bank over each fire, fed from its hottest spot and drifting
-## off down the wind.
+## clusters fold into one column (PLACE "merge"), at most four, born inside the cluster's
+## tallest blaze flame (its "peak") rather than over the hot spot's centroid, with an opaque
+## narrow foot, rows of lobes of uneven size, and lobed fire-lit undersides at night (TUNE). PALL
+## (shaders/fire_smoke_pall.gdshader) hangs one painted cloud bank over each fire, fed by a column
+## out of its tallest flame and drifting off down the wind; a fire folded into a bank from more
+## than "feed_apart" away sends its own feeder column up into the bank's belly.
 
-enum Look { TODAY, CAREFUL, BILLOWS, PALL }
+enum Look { TODAY, CAREFUL, PALL }
 
 const NODE_NAME := "FireSmoke"
 const SHADER := preload("res://shaders/fire_smoke_book.gdshader")
-const PAINTED_SHADER := preload("res://shaders/fire_smoke_painted.gdshader")
+const PALL_SHADER := preload("res://shaders/fire_smoke_pall.gdshader")
 ## The project setting a run reads its look from (an int of Look; absent: TODAY).
 const LOOK_SETTING := "tt_sim/debug/fire_smoke_look"
 ## Each look's placement: clusters within `merge` metres of a larger one fold into it (0: none),
-## at most `most` sites, the source `born` of the tallest flame up, the unit swelling up to `grow`
-## times with a merged site's size, and `life` the seconds a lobe takes.
+## at most `most` sites, the source `born` of the tallest flame up (over the cluster's "peak", its
+## tallest blaze flame, when `peak`, else over its centroid), the unit swelling up to `grow` times
+## with a merged site's size, `life` the seconds a lobe takes, and a folded fire `feed_apart` metres
+## from the site and its other feeders sends a feeder of its own (0: none; FEEDS_MOST a site).
 const PLACE := {
-	Look.TODAY: {"merge": 0.0, "most": 8, "born": BORN_AT, "grow": 1.0, "life": LIFE_S},
-	Look.CAREFUL: {"merge": 8.0, "most": 4, "born": 0.55, "grow": 1.3, "life": 11.0},
-	Look.BILLOWS: {"merge": 8.0, "most": 4, "born": 0.7, "grow": 1.3, "life": 7.0},
-	Look.PALL: {"merge": 30.0, "most": 2, "born": 0.8, "grow": 1.25, "life": 20.0},
+	Look.TODAY:
+	{
+		"merge": 0.0,
+		"most": 8,
+		"born": BORN_AT,
+		"grow": 1.0,
+		"life": LIFE_S,
+		"peak": false,
+		"feed_apart": 0.0,
+	},
+	Look.CAREFUL:
+	{
+		"merge": 8.0,
+		"most": 4,
+		"born": 0.45,
+		"grow": 1.3,
+		"life": 11.0,
+		"peak": true,
+		"feed_apart": 0.0,
+	},
+	Look.PALL:
+	{
+		"merge": 30.0,
+		"most": 2,
+		"born": 0.45,
+		"grow": 1.1,
+		"life": 12.0,
+		"peak": true,
+		"feed_apart": 8.0,
+	},
 }
+const FEEDS_MOST := 2
 ## Each look's shader parameters (TODAY's are the book shader's own defaults, set back when a run
 ## returns to it).
 const TUNE := {
@@ -68,6 +98,10 @@ const TUNE := {
 		"edge_soft": 0.5,
 		"to_dense": Vector2(0.05, 1.3),
 		"lean_screen": 0.6,
+		"foot_opacity": 0.06,
+		"foot_pinch": 1.0,
+		"vary": 0.0,
+		"night_lobes": 0.0,
 	},
 	Look.CAREFUL:
 	{
@@ -80,44 +114,35 @@ const TUNE := {
 		"rose_lit_night": Vector3(0.8, 0.26, 0.12),
 		"crown_lit_night": Vector3(0.2, 0.22, 0.36),
 		"crown_shade_night": Vector3(0.1, 0.1, 0.18),
-		"opacity": Vector2(0.97, 0.94),
+		"opacity": Vector2(0.97, 0.98),
 		"edge_soft": 0.3,
-		"to_dense": Vector2(0.0, 0.8),
+		"to_dense": Vector2(-0.25, 0.45),
 		"lean_screen": 0.2,
-	},
-	Look.BILLOWS:
-	{
-		"lean": 0.45,
-		"lobes": 7,
-		"lift": 0.0,
-		"rise": 3.0,
-		"run": 0.2,
-		"rise_ease": 0.75,
-		"drift_ease": 1.5,
-		"radius": Vector2(0.3, 0.85),
-		"sway": 0.25,
-		"hold_fps": 12.0,
-		"opacity": Vector2(0.95, 0.92),
-		"belly": 0.45,
-		"blend": 0.3,
-		"edge": 0.05,
+		"foot_opacity": 0.9,
+		"foot_pinch": 1.45,
+		"vary": 0.13,
+		"night_lobes": 1.0,
+		"night_under": Vector3(0.46, 0.16, 0.02),
+		"night_top": Vector3(0.2, 0.17, 0.32),
+		"night_top_shade": Vector3(0.1, 0.09, 0.18),
 	},
 	Look.PALL:
 	{
 		"lean": 0.45,
-		"lobes": 8,
-		"lift": 0.3,
-		"rise": 1.9,
-		"run": 3.0,
-		"rise_ease": 0.4,
-		"drift_ease": 1.2,
-		"radius": Vector2(0.55, 1.2),
-		"sway": 0.3,
-		"hold_fps": 8.0,
-		"opacity": Vector2(0.93, 0.88),
-		"belly": 0.3,
-		"blend": 0.25,
-		"edge": 0.06,
+		"lobes": 5,
+		"feed": 1.6,
+		"feed_width": Vector2(0.14, 0.3),
+		"rise": 0.5,
+		"run": 2.4,
+		"rise_ease": 0.6,
+		"drift_ease": 1.0,
+		"radius": Vector2(0.36, 0.7),
+		"sway": 0.25,
+		"hold_fps": 10.0,
+		"opacity": Vector2(0.95, 0.97),
+		"belly": 0.35,
+		"blend": 0.3,
+		"edge": 0.18,
 	},
 }
 ## Instances a column (the whole column is one quad since round 4: rounds 1-3's separate billow
@@ -196,13 +221,13 @@ static func set_look(value: int) -> void:
 			smoke.place(smoke.sites())
 
 
-## Whether `value` (Look) draws with the painted lobes rather than the book.
-static func painted(value: int) -> bool:
-	return value == Look.BILLOWS or value == Look.PALL
+## Whether `value` (Look) draws the pall's banks and feeders rather than the book's columns.
+static func banked(value: int) -> bool:
+	return value == Look.PALL
 
 
 static func _bind_look(mat: ShaderMaterial) -> void:
-	var shader: Shader = PAINTED_SHADER if painted(look) else SHADER
+	var shader: Shader = PALL_SHADER if banked(look) else SHADER
 	if mat.shader != shader:
 		mat.shader = shader
 	var tune: Dictionary = TUNE[look]
@@ -304,12 +329,12 @@ static func capacity() -> int:
 ## Raises columns over `clusters` (FireClusters.smoke; document metres, this node's frame).
 func place(clusters: Array[Dictionary]) -> void:
 	_sites = clusters.duplicate()
-	var shown := sites_for(_sites).size()
+	var shown := instances(_sites).size()
 	multimesh.visible_instance_count = 0
 	if shown > 0:
 		multimesh.buffer = instance_buffer(_sites)
 		custom_aabb = bounds(_sites)
-	multimesh.visible_instance_count = shown * PER_SITE
+	multimesh.visible_instance_count = shown
 
 
 ## Sites smoking.
@@ -322,18 +347,21 @@ func sites() -> Array[Dictionary]:
 	return _sites
 
 
-## Instances drawn (each column's PER_SITE).
+## Instances drawn (each column's PER_SITE, and a pall's feeders).
 func live_count() -> int:
-	return sites_for(_sites).size() * PER_SITE
+	return instances(_sites).size()
 
 
 ## The sites the look in force raises smoke over, from `clusters` (largest first): each cluster
 ## within the look's PLACE "merge" metres (level) of a larger site folds into it (its size and
-## blaze added, its top the taller, its place the larger's, the hottest spot), then the first
-## "most" of them. TODAY's are the first MAX_SMOKE clusters as they are. Pure for a given look.
+## blaze added, its top the taller, its place and peak the larger's, the hottest spot; one more
+## than "feed_apart" from the site and its other feeders joins its "feeds", FEEDS_MOST at most),
+## then the first "most" of them. TODAY's are the first MAX_SMOKE clusters as they are. Pure for a
+## given look.
 static func sites_for(clusters: Array[Dictionary]) -> Array[Dictionary]:
 	var place_of: Dictionary = PLACE[look]
 	var reach := float(place_of["merge"])
+	var apart := float(place_of["feed_apart"])
 	var most := mini(int(place_of["most"]), FireClusters.MAX_SMOKE)
 	if reach <= 0.0:
 		return clusters.slice(0, most)
@@ -353,7 +381,23 @@ static func sites_for(clusters: Array[Dictionary]) -> Array[Dictionary]:
 		site["size"] = float(site["size"]) + float(cluster["size"])
 		site["blaze"] = float(site.get("blaze", 0.0)) + float(cluster.get("blaze", 0.0))
 		site["top"] = maxf(float(site["top"]), float(cluster["top"]))
+		var feeds: Array = site.get("feeds", [])
+		if feeds.size() < FEEDS_MOST and _apart(cluster, [site] + feeds, apart):
+			feeds.append(cluster)
+			site["feeds"] = feeds
 	return out.slice(0, most)
+
+
+## Whether `cluster` stands more than `apart` metres (level; 0: never) from every one of `others`.
+static func _apart(cluster: Dictionary, others: Array, apart: float) -> bool:
+	if apart <= 0.0:
+		return false
+	var at: Vector3 = cluster["at"]
+	for other: Dictionary in others:
+		var there: Vector3 = other["at"]
+		if Vector2(there.x - at.x, there.z - at.z).length() <= apart:
+			return false
+	return true
 
 
 ## A column's unit (metres) over `cluster`: its tallest flame, less over a small cluster, and in
@@ -367,10 +411,17 @@ static func column_unit(cluster: Dictionary) -> float:
 
 
 ## Where a column stands over `cluster` (its source; this node's frame): the look's PLACE "born"
-## of the tallest flame up (TODAY's BORN_AT). Pure for a given look.
+## of the tallest flame up (TODAY's BORN_AT) over the cluster's centroid, or in a look that
+## places on the "peak", that share of the tallest blaze flame's height up inside it. Pure for a
+## given look.
 static func source(cluster: Dictionary) -> Vector3:
+	var place_of: Dictionary = PLACE[look]
+	var born := float(place_of["born"])
+	if bool(place_of["peak"]) and cluster.has("peak"):
+		var peak: Vector3 = cluster["peak"]
+		return peak + Vector3(0.0, float(cluster.get("peak_top", cluster["top"])) * born, 0.0)
 	var at: Vector3 = cluster["at"]
-	return at + Vector3(0.0, float(cluster["top"]) * float(PLACE[look]["born"]), 0.0)
+	return at + Vector3(0.0, float(cluster["top"]) * born, 0.0)
 
 
 ## A column's height above its source and its width at the crown (metres), without the lean.
@@ -380,48 +431,85 @@ static func column_extent(cluster: Dictionary) -> Vector2:
 	return Vector2(unit * RISE, unit * WIDTH.y * 2.0)
 
 
-## The MultiMesh buffer (capacity() instances of FireLook.INSTANCE_FLOATS) for columns over the
-## first MAX_SMOKE of `clusters`: site k's column is instance k, a uniform scale of the column's
-## unit at its source, with (phase, seed, life, 1) as custom data; the rest stay zero. Pure.
-static func instance_buffer(clusters: Array[Dictionary]) -> PackedFloat32Array:
-	var out := PackedFloat32Array()
-	out.resize(capacity() * FireLook.INSTANCE_FLOATS)
+## The instances the look in force draws over `clusters`, at most capacity(): one per site (a
+## column, or a pall's bank and its own feeder; kind 1), then a pall's feeders from the fires
+## folded into its banks (kind 2; after every bank, so a full pool drops feeders first). Each
+## {"at": the source, "unit", "life": the seconds a lobe takes, "kind", "to": a feeder's offset
+## from its source to its bank's belly (metres; zero for a bank)}. Pure for a given look.
+static func instances(clusters: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
 	var sites := sites_for(clusters)
 	var life_s := float(PLACE[look]["life"])
 	for site in sites.size():
-		var cluster := sites[site]
-		var unit := column_unit(cluster)
-		var at := source(cluster)
 		var life := life_s * (1.0 + LIFE_VARY * (fmod(site * 0.618034 + 0.31, 1.0) * 2.0 - 1.0))
-		for k in PER_SITE:
-			var n := site * PER_SITE + k
-			var i := n * FireLook.INSTANCE_FLOATS
-			# Row-major 3x4: (basis x, y, z, origin) per row.
-			out[i] = unit
-			out[i + 3] = at.x
-			out[i + 5] = unit
-			out[i + 7] = at.y
-			out[i + 10] = unit
-			out[i + 11] = at.z
-			out[i + 12] = fmod(float(k) / PER_SITE + site * 0.381966 + 1.0, 1.0)
-			out[i + 13] = fmod(n * 0.618034 + 0.13, 1.0)
-			out[i + 14] = life
-			out[i + 15] = 1.0
+		var unit := column_unit(sites[site])
+		out.append(
+			{"at": source(sites[site]), "unit": unit, "life": life, "kind": 1, "to": Vector3.ZERO}
+		)
+	var tune: Dictionary = TUNE[look]
+	for site in sites.size():
+		var bank := out[site]
+		var feed_m := float(tune.get("feed", 0.0)) * float(bank["unit"])
+		var belly: Vector3 = bank["at"] + Vector3(0.0, feed_m, 0.0)
+		for feed: Dictionary in sites[site].get("feeds", []):
+			var at := source(feed)
+			out.append(
+				{
+					"at": at,
+					"unit": column_unit(feed),
+					"life": bank["life"],
+					"kind": 2,
+					"to": belly - at,
+				}
+			)
+	return out.slice(0, capacity())
+
+
+## The MultiMesh buffer (capacity() instances of FireLook.INSTANCE_FLOATS) for instances(): a
+## uniform scale of the unit at the source (a feeder's offset to its bank's belly in the basis's
+## otherwise empty column 1 x and z and column 2 y), with (phase, seed, life, kind) as custom
+## data; the rest stay zero. Pure.
+static func instance_buffer(clusters: Array[Dictionary]) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(capacity() * FireLook.INSTANCE_FLOATS)
+	var records := instances(clusters)
+	for n in records.size():
+		var record := records[n]
+		var unit := float(record["unit"])
+		var at: Vector3 = record["at"]
+		var to: Vector3 = record["to"]
+		var i := n * FireLook.INSTANCE_FLOATS
+		# Row-major 3x4: (basis x, y, z, origin) per row.
+		out[i] = unit
+		out[i + 1] = to.x
+		out[i + 3] = at.x
+		out[i + 5] = unit
+		out[i + 6] = to.y
+		out[i + 7] = at.y
+		out[i + 9] = to.z
+		out[i + 10] = unit
+		out[i + 11] = at.z
+		out[i + 12] = fmod(n * 0.381966 + 1.0, 1.0)
+		out[i + 13] = fmod(n * 0.618034 + 0.13, 1.0)
+		out[i + 14] = float(record["life"])
+		out[i + 15] = float(record["kind"])
 	return out
 
 
-## The bounds of the columns over `clusters`: every source, with room for the book's frame
+## The bounds of the instances over `clusters`: every source (and a feeder's bank belly), with
+## room for the look's reach (_look_extent) in the largest unit. For the book that is its frame
 ## (FireSmokeBook.DOMAIN: its half width either side of the leaning centre line, its foot below
 ## the source and its top above) and the most the wind leans the top (LEAN x RISE, or the global
 ## wind's most, WindDrift.SMOKE_LEAN_MAX x RISE, whichever way the camera looks). Pure.
 static func bounds(clusters: Array[Dictionary]) -> AABB:
 	var box := AABB()
 	var reach := 0.0
-	var sites := sites_for(clusters)
-	for site in sites.size():
-		var at := source(sites[site])
-		box = AABB(at, Vector3.ZERO) if site == 0 else box.expand(at)
-		reach = maxf(reach, column_unit(sites[site]))
+	var records := instances(clusters)
+	for n in records.size():
+		var at: Vector3 = records[n]["at"]
+		box = AABB(at, Vector3.ZERO) if n == 0 else box.expand(at)
+		box = box.expand(at + (records[n]["to"] as Vector3))
+		reach = maxf(reach, float(records[n]["unit"]))
 	var extent := _look_extent()
 	var room := Vector3(reach * extent.x, -reach * extent.y, reach * extent.x)
 	var top := Vector3(0.0, reach * extent.z, 0.0)
@@ -430,16 +518,17 @@ static func bounds(clusters: Array[Dictionary]) -> AABB:
 
 ## The look's reach from a source in units: (to either side, the foot below it, the top above).
 ## The book's: its frame (FireSmokeBook.DOMAIN) and the widest lean of its top (LEAN or the global
-## wind's WindDrift.SMOKE_LEAN_MAX, x RISE). The painted lobes': the path's run and widest lean,
-## the sway and the largest lobe padded as the shader pads its quad (1.35, plus room for the
-## seed's 1.15).
+## wind's WindDrift.SMOKE_LEAN_MAX, x RISE). The pall's: the feeder's bend and the bank's run at
+## the widest lean, the sway and the largest lobe padded as the shader pads its quad (1.4, and
+## 1.4 for the seed's size).
 static func _look_extent() -> Vector3:
-	if not painted(look):
+	if not banked(look):
 		var side := maxf(LEAN, WindDrift.SMOKE_LEAN_MAX) * RISE + FireSmokeBook.DOMAIN.x
 		return Vector3(side, FireSmokeBook.DOMAIN.y, FireSmokeBook.DOMAIN.z)
 	var tune: Dictionary = TUNE[look]
-	var rise := float(tune["rise"])
-	var big := (tune["radius"] as Vector2).y * 1.3 * 1.35
-	var lean_most := WindDrift.SMOKE_LEAN_MAX * rise
-	var side := float(tune["run"]) + lean_most + big * (1.2 + float(tune["sway"]))
-	return Vector3(side, -big, float(tune["lift"]) + rise + big * 1.2)
+	var feed := float(tune["feed"])
+	var big := (tune["radius"] as Vector2).y * 1.4 * 1.4
+	var lean_most := WindDrift.SMOKE_LEAN_MAX
+	var drift := float(tune["run"]) * (0.6 + lean_most) + feed * 0.3 * lean_most
+	var side := drift + big * (1.35 + float(tune["sway"]))
+	return Vector3(side, -big, feed + float(tune["rise"]) + big * 1.35)

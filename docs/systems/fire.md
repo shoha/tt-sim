@@ -250,20 +250,28 @@ and adds an amber glow at its foot. Its bounds are `FireSmokeBook.DOMAIN` plus t
 (the larger of `LEAN` and `WindDrift.SMOKE_LEAN_MAX` 1.25). One buffer is written when the blocks
 re-plan; nothing runs per frame.
 
-**Looks under review (card look-smoke, 2026-11-30, look-pending).** Three options sit behind one
-debug setting, `FireFieldSmoke.look` (the project setting `tt_sim/debug/fire_smoke_look`, an int;
-`set_look` switches it live and places every smoke node again); TODAY (0) stays the default until the
-owner picks. Each look has a placement row (`PLACE`: clusters within "merge" metres of a larger one
-fold into it, at most "most" sites, the source "born" of the tallest flame up, the unit swelling to
-"grow" with a merged size, the lobe's "life") and shader parameters (`TUNE`). CAREFUL (1): today's
-book column, merged within 8 m, at most four, born inside the flames (0.55), larger, denser, cream by
-day and fire-orange to blue-lavender at night, its lean no longer pushed sideways against the wind
-(`lean_screen` 0.2). BILLOWS (2) and PALL (3) draw `shaders/fire_smoke_painted.gdshader`: up to eight
-round lobes per site worked out in the vertex shader in true 3D and joined in the fragment shader by
-a smooth union, toned with lit caps, shaded bellies and creases, a fire-lit belly at night, the clock
-held at 12 or 8 drawings a second; BILLOWS a stream over each merged blaze, PALL one broad cloud bank
-per fire (merged within 30 m), climbing fast and drifting off down the wind. Clips, the diagnosis and
-the costs: `D:/dev/tabletop/docs/research/2026-11-30-look-smoke/notes.md`.
+**Looks under review (card look-smoke, 2026-11-30, look-pending).** Two options sit beside today's
+smoke behind one debug setting, `FireFieldSmoke.look` (the project setting
+`tt_sim/debug/fire_smoke_look`, an int; `set_look` switches it live and places every smoke node
+again); TODAY (0) stays the default until the owner picks. Each look has a placement row (`PLACE`:
+clusters within "merge" metres of a larger one fold into it, at most "most" sites, the source "born"
+of the tallest flame up, over the cluster's centroid or, with "peak", inside its tallest blaze flame,
+the unit swelling to "grow" with a merged size, the lobe's "life", and "feed_apart") and shader
+parameters (`TUNE`). `FireClusters` keeps where each cell's tallest blaze flame stands (`PEAK`), and
+a cluster carries it as "peak" and "peak_top". CAREFUL (1): today's book column, merged within 8 m,
+at most four, born 0.45 up inside the tallest blaze flame with an opaque foot drawn narrower than the
+book's (`foot_opacity`, `foot_pinch`), rows of lobes of uneven size (`vary`: the book read through a
+swell that climbs with the lobes), cream by day, and at night each lobe toned on its own, a fire-lit
+orange underside under a lavender top ending in the crown's lavender (`night_lobes`); its lean is no
+longer pushed sideways against the wind (`lean_screen` 0.2). PALL (2) draws
+`shaders/fire_smoke_pall.gdshader`: one painted cloud bank per fire (fires within 30 m fold into it),
+fed by a column out of its tallest flame, six round lobes born at the column's top that drift off
+down the wind and shrink away, joined by a smooth union and toned with lit caps, shaded bellies and
+creases, a fire-lit belly at night, the clock held at 10 drawings a second. A fire folded into a bank
+from more than 8 m away sends its own feeder column up into the bank's belly (an extra instance, the
+offset to the belly in its basis's empty entries). The pall shader is left out of the graphics
+warm-up while it is a debug look. Clips, the diagnosis and the costs:
+`D:/dev/tabletop/docs/research/2026-11-30-look-smoke/notes.md`.
 
 **The global wind (wind.md phase f).** The column leans down the global wind
 (`wind_global.gdshaderinc`), by `WindDrift.smoke_lean`: 0.45 at calm (the tuned `LEAN`) to 0.95 at

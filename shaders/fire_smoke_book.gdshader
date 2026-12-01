@@ -8,8 +8,10 @@ shader_type spatial;
 //
 // Per pixel: two fetches, the column's frame and the next, cross-faded (the frames hold
 // distances and normals, so the fade morphs the lobes up the column rather than dissolving
-// them), then the tone from the fake normal, the sun and the ambient (figure_ambient keying,
-// the night gate), the opacity profile up the column and the amber glow at its foot. No depth
+// them), read through an optional swell (`vary`: rows of lobes drawn larger or smaller, the
+// swell climbing with them) and a narrower foot (`foot_pinch`), then the tone from the fake
+// normal, the sun and the ambient (figure_ambient keying, the night gate; `night_lobes` tones each
+// lobe at night), the opacity profile up the column and the amber glow at its foot. No depth
 // read: the column is depth tested and its base fades by height, but nothing melts it softly
 // into a canopy in front.
 //
@@ -55,6 +57,20 @@ uniform vec2 to_dense = vec2(0.05, 1.3);
 // The least share of the lean shown across the screen, whichever way the wind blows against the
 // view (today's 0.6 pushes a column sideways even when the wind blows away from the camera).
 uniform float lean_screen = 0.6;
+// The foot's opacity (today's is almost clear, so the column seems to start above it) and how much
+// narrower the foot is drawn than the book's (1: as baked), so a column born inside a flame comes
+// out of the tongue rather than around it.
+uniform float foot_opacity = 0.06;
+uniform float foot_pinch = 1.0;
+// How much the rows of lobes swell and shrink against each other (0: as baked, every lobe the size
+// of its neighbours). The swell travels up with the lobes, so each keeps its size as it climbs.
+uniform float vary = 0.0;
+// At night, 1 tones each lobe on its own (a fire-lit underside under a lavender top, the crown's
+// lavender at the end) instead of today's ribbon from the rose body to the crown (0).
+uniform float night_lobes = 0.0;
+uniform vec3 night_under = vec3(0.46, 0.16, 0.02);
+uniform vec3 night_top = vec3(0.2, 0.17, 0.32);
+uniform vec3 night_top_shade = vec3(0.1, 0.09, 0.18);
 
 const float LOOP_ROWS = 6.0;
 const float ROWS = 5.0;
@@ -81,11 +97,19 @@ const vec2 TO_ROSE = vec2(0.15, 0.42);
 const vec2 TO_CROWN = vec2(0.55, 0.85);
 const vec2 FIRE_REACH = vec2(0.25, 0.75);
 const vec2 TERMINATOR = vec2(-0.2, 0.35);
-const float FOOT_OPACITY = 0.06;
 const vec2 CROWN_FADE = vec2(0.82, 1.15);
 const float EDGE_THIN = 0.25;
 const vec2 SD_RANGE = vec2(-0.5, 1.0);
 const vec2 TONE_RANGE = vec2(0.75, 1.15);
+// The book's rows (as the bake lays them: ROWS rows up `rise`, the first ROW_FROM up) and the two
+// periods (rows) of the size swell, out of step so no two neighbouring rows repeat.
+const float ROW_FROM = 1.0;
+const vec2 VARY_ROWS = vec2(2.3, 3.7);
+// How far up the fire lights a lobe's underside at night (share of the rise), and the least it
+// still does at the crown; and the foot that glows wholly.
+const vec2 UNDER_REACH = vec2(0.15, 0.8);
+const float UNDER_CROWN = 0.3;
+const vec2 UNDER_FOOT = vec2(0.02, 0.16);
 // WindDrift's smoke constants (test_wind_drift.gd keeps them equal).
 const float SMOKE_LEAN_CALM = 0.45;
 const float SMOKE_LEAN_STORM = 0.95;
@@ -93,7 +117,7 @@ const float SMOKE_GUST = 0.5;
 const float SMOKE_GUST_REST = 0.4;
 const float SMOKE_LEAN_MAX = 1.25;
 
-// (frame a, frame b, their blend, unused) as layers.
+// (frame a, frame b, their blend, the rows climbed so far) as layers.
 varying flat vec4 v_frames;
 varying flat vec2 v_up;
 // The book's UV, and the point in the column's frame (units; x across the upright column).
@@ -130,7 +154,7 @@ void vertex() {
 	float at = fract(clock / (LOOP_ROWS / ROWS)) * float(count);
 	float a = floor(at);
 	float b = mod(a + 1.0, float(count));
-	v_frames = vec4(float(k * count) + a, float(k * count) + b, at - a, 0.0);
+	v_frames = vec4(float(k * count) + a, float(k * count) + b, at - a, clock * ROWS + INSTANCE_CUSTOM.y * 5.0);
 	v_up = up_screen;
 	vec2 local = VERTEX.xy + 0.5;
 	vec2 p = vec2(mix(-domain.x, domain.x, local.x), mix(domain.y, domain.z, local.y));
@@ -146,12 +170,30 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 s = texture(smoke_book, vec3(v_uv, v_frames.x));
+	vec2 p = v_p;
+	vec2 uv = v_uv;
+	if (vary > 0.0 || foot_pinch != 1.0) {
+		// The swell: the book read lower or higher by a wave in the lobes' own rows (row_of in the
+		// bake), so a row where the wave climbs is drawn magnified and its lobes wider too; the
+		// rows climbed (v_frames.w) carry the wave up with the lobes.
+		float y = max(p.y, 0.0);
+		float rows_up = log(1.0 + rise / ROW_FROM);
+		float u = log(1.0 + y / ROW_FROM) / rows_up * ROWS - v_frames.w;
+		float spacing = (ROW_FROM + y) * rows_up / ROWS;
+		vec2 w = 6.2832 / VARY_ROWS;
+		float wave = 0.6 * sin(u * w.x) + 0.4 * sin(u * w.y + 1.7);
+		float slope = 0.6 * w.x * cos(u * w.x) + 0.4 * w.y * cos(u * w.y + 1.7);
+		float body = vary * smoothstep(0.2, 1.0, p.y);
+		float magnify = 1.0 / max(1.0 - body * slope, 0.35);
+		float pinch = mix(foot_pinch, 1.0, smoothstep(-0.25, 1.0, p.y));
+		vec2 q = vec2(p.x * pinch / magnify, p.y - body * spacing * wave);
+		uv = vec2((q.x + domain.x) / (2.0 * domain.x), 1.0 - (q.y - domain.y) / (domain.z - domain.y));
+	}
+	vec4 s = texture(smoke_book, vec3(uv, v_frames.x));
 	if (v_frames.z > 0.0) {
-		s = mix(s, texture(smoke_book, vec3(v_uv, v_frames.y)), v_frames.z);
+		s = mix(s, texture(smoke_book, vec3(uv, v_frames.y)), v_frames.z);
 	}
 	float sd = mix(SD_RANGE.x, SD_RANGE.y, s.r);
-	vec2 p = v_p;
 	float t = clamp(p.y / rise, 0.0, 1.0);
 	float soft = edge_soft * half_at(p.y);
 	float cover = smoothstep(-soft * EDGE_OUT, soft * (1.0 - EDGE_OUT), sd);
@@ -180,9 +222,18 @@ void fragment() {
 	vec3 crown_shade = mix(crown_shade_night, CROWN_SHADE_DUSK, dusk);
 	vec3 crown = mix(crown_shade, crown_lit, lit);
 	vec3 at_night = mix(mix(foot, rose, to_rose), crown, to_crown);
+	if (night_lobes > 0.0) {
+		// Each lobe: a lavender top (the crown's at the end) over an underside the fire lights,
+		// strongest low down, and the foot wholly fire-lit.
+		float under = smoothstep(-0.15, 0.4, -world_n.y);
+		float reach = mix(UNDER_CROWN, 1.0, 1.0 - smoothstep(UNDER_REACH.x, UNDER_REACH.y, t));
+		vec3 lobed = mix(mix(night_top_shade, night_top, lit), crown, to_crown);
+		lobed = mix(lobed, night_under, max(under * reach, 1.0 - smoothstep(UNDER_FOOT.x, UNDER_FOOT.y, t)));
+		at_night = mix(at_night, lobed, night_lobes);
+	}
 	vec3 by_day = mix(day_shade, day_lit, lit) + day_foot * (1.0 - to_rose) * 0.5;
 	vec3 tone = mix(by_day, at_night, night) * mix(TONE_RANGE.x, TONE_RANGE.y, s.a);
-	float profile = mix(FOOT_OPACITY, 1.0, smoothstep(to_dense.x, to_dense.y, p.y))
+	float profile = mix(foot_opacity, 1.0, smoothstep(to_dense.x, to_dense.y, p.y))
 		* mix(opacity.y, opacity.x, night)
 		* (1.0 - smoothstep(CROWN_FADE.x, CROWN_FADE.y, p.y / rise))
 		* smoothstep(-BASE_PAD, 0.15, p.y);

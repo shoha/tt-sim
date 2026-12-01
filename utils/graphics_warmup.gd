@@ -82,7 +82,7 @@ const EXCLUDED_SHADERS := {
 	"res://shaders/wind_foliage_debug_cheap_lighting.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_trivial.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_unshaded.gdshader": "debug toggles only",
-	"res://shaders/fire_smoke_painted.gdshader":
+	"res://shaders/fire_smoke_pall.gdshader":
 	"the smoke looks under review (FireFieldSmoke.look, a debug setting; card look-smoke)",
 	"res://shaders/street_sky.gdshader": "sky shader: needs a Sky, the eye view compiles it on entry",
 	"res://shaders/pixelate.gdshader": "no references in the code",
