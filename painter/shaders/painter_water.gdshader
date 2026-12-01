@@ -438,6 +438,15 @@ varying float v_wob;
 // The white water: how much the energy whitens, the blob size (m).
 uniform float p_white = 1.0;
 uniform float p_blob_m = 0.9;
+// Live water (card water-tiles-build, WaterGrid): a tile of a held Water stroke's water drawn with
+// this material. wg_on per instance (only the grid's tiles); wg_layers the derive's kind 7 layer
+// per tile (R the level, G the depth), wg_tiles_x the derive's tiles across. The vertex stands at
+// its level; a fragment is dropped where dry or where the field (fld_a) already holds water, so
+// the grid only leads the painted field at the stroke's tip.
+instance uniform bool wg_on = false;
+uniform sampler2DArray wg_layers : filter_nearest, repeat_disable;
+uniform int wg_tiles_x = 1;
+varying float v_wg_depth;
 const float FIELD_FLAG = -7.0;
 // The least vertical share of the view ray the water column is divided by (an eye-level view
 // reads three times the plumb depth, not more).
@@ -721,6 +730,22 @@ void vertex() {
 	v_f0 = CUSTOM0;
 	v_f1 = CUSTOM1;
 	v_f2 = CUSTOM2;
+	v_wg_depth = 1.0;
+	if (wg_on) {
+		// A live stroke's water tile (WaterGrid): the vertex stands at its layer's level; no custom
+		// data, so it takes the depth-buffer path, as a plane does.
+		ivec2 s = ivec2(UV + 0.5);
+		int t = int(UV2.x + 0.5);
+		ivec2 tile = ivec2(t % max(wg_tiles_x, 1), t / max(wg_tiles_x, 1));
+		ivec2 local = clamp(s - tile * 64 + 1, ivec2(0), ivec2(65));
+		vec2 lv = texelFetch(wg_layers, ivec3(local, t), 0).rg;
+		VERTEX.y = lv.r;
+		NORMAL = vec3(0.0, 1.0, 0.0);
+		v_wg_depth = lv.g;
+		UV = vec2(0.5);
+		world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		v_mp = VERTEX.xz;
+	}
 #ifdef RED_K
 	v_wob = 1.0;
 	if (CUSTOM1.y < FIELD_FLAG + 0.5) {
@@ -761,6 +786,16 @@ float flow_blobs(vec2 p, vec2 flow, float scale, float seed) {
 
 
 void fragment() {
+	if (wg_on) {
+		// A live stroke's tile: dry here, or the painted field draws this sample already.
+		ivec2 at = ivec2(round((v_mp - fld_origin) * fld_inv_step));
+		ivec2 dim = textureSize(fld_a, 0);
+		bool drawn = all(greaterThanEqual(at, ivec2(0))) && all(lessThan(at, dim))
+			&& texelFetch(fld_a, at, 0).r > 0.0;
+		if (v_wg_depth <= 0.003 || drawn) {
+			discard;
+		}
+	}
 	vec2 p = world_pos.xz;
 	float world_units_per_pixel = length(fwidth(p)) + 0.0001;
 	bool fine = !water_quality_skip_fine_detail;

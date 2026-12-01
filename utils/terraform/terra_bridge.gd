@@ -130,6 +130,16 @@ var settled_frame := -1
 ## released stroke's preview gives way to it, WaterBrush.held_strength).
 var bed_frame := -1
 var bed_msec := 0
+## Live water (TerraWaterLive, TerraBridgeLive): `live_hold` while a live stroke is held (its
+## landings draw from the derive's tiles; the plants hidden stay hidden); `live_usec` the last held
+## landing's costs; `live_flight` the frame of the pointer sample whose held derive is in flight (or
+## last derived), for the pen-to-pixel log; `live_wet` the document samples the stroke's landings
+## moved the water of (the release's plant hide, TerraBridgeLive.drop).
+var live_hold := false
+var live_hid := false
+var live_usec: Dictionary = {}
+var live_flight := -1
+var live_wet := Rect2i()
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -219,8 +229,11 @@ func held(edit: Dictionary, lag := false) -> int:
 	if took and lag:
 		land(true)
 	started = Time.get_ticks_usec()
+	var was := session.held_pending()
 	var id := session.apply_held(edit, lag and _fed_heights() != null)
 	last_held_usec = Time.get_ticks_usec() - started
+	if id >= 0 and (session.is_ready() or (not was and session.held_pending())):
+		live_flight = Engine.get_process_frames()
 	if id >= 0 and session.is_ready():
 		land(true)
 	return id
@@ -247,6 +260,7 @@ func finish_held(ending := true) -> void:
 ## authoring editor the conversion runs on a worker and lands from step() (see the header).
 ## Returns the document rect of the heights written.
 func land(is_held: bool) -> Rect2i:
+	var t_land := Time.get_ticks_usec()
 	if not is_held:
 		settled_frame = Engine.get_process_frames()
 	var fed := _fed_heights() if is_held else null
@@ -254,8 +268,15 @@ func land(is_held: bool) -> Rect2i:
 	if rect.has_area() and fed == null:
 		_queue(rect, is_held)
 	var editing := not is_held and _editor_now() != null
+	var live := is_held and live_hold
+	TerraBridgeLive.landing_sample = live_flight if live else -1
 	if not editing:
 		_follow_water(is_held)
+	if live:
+		TerraBridgeLive.follow(self, rect)
+		live_usec["land_start"] = t_land
+	elif not is_held:
+		TerraBridgeLive.settle(self)
 	var wet := Rect2i()
 	if not is_held:
 		wet = _follow_bodies()
@@ -284,6 +305,8 @@ func land(is_held: bool) -> Rect2i:
 			var water := _write_water()
 			if not water.is_empty():
 				_land_water(water)
+	if live_usec.has("land_start"):
+		live_usec["land"] = Time.get_ticks_usec() - int(live_usec["land_start"])
 	return rect
 
 
@@ -589,7 +612,7 @@ func _follow_bodies() -> Rect2i:
 ## Hides the editor's scatter rows standing in the derive's water within `rect` (document samples
 ## whose H2 or WL this landing moved; ScatterHide.hide_wet over TerraWaterBodies' levels) on this
 ## frame, until _show_hidden().
-func _hide_wet(rect: Rect2i) -> void:
+func _hide_wet(rect: Rect2i, levels: Dictionary = {}) -> void:
 	var scatter := _scatter()
 	var root := session.get_parent() as Node3D
 	if not hide_wet or scatter == null or root == null or not rect.has_area():
@@ -597,7 +620,8 @@ func _hide_wet(rect: Rect2i) -> void:
 	var started := Time.get_ticks_usec()
 	if scatter.hidden == null:
 		scatter.hidden = (load(SCATTER_HIDE) as GDScript).new()
-	var wet := TerraWaterBodies.of(root).levels()
+	# `levels`: a live stroke's rule (TerraBridgeLive.drop), else the water to play on's.
+	var wet := levels.duplicate() if not levels.is_empty() else TerraWaterBodies.of(root).levels()
 	wet["rect"] = rect
 	wet["world"] = MaskBrush.sample_rect_to_world(session.doc, rect)
 	last_hidden = scatter.hidden.hide_wet(scatter, wet)
@@ -618,41 +642,15 @@ func water_waiting() -> bool:
 	return water != null and water.is_working()
 
 
-## Writes a landing's bed (`bed`: {"rect", "bytes": WaterDressing.block, "wet"}, the conversion's)
-## into the document's wet dressing and the ground's texture (AuthoredTerrain
-## .refresh_water_dressing), so the carved bed and its shore draw from this frame, under water that
-## is still on its way (card terraform-p3-arrival round 5); the water editor's dressing replaces it
-## with the same bytes when it lands. Nothing when the block is empty, or holds no wet sample on a
-## map without a dressing.
 func _draw_bed(bed: Dictionary) -> void:
-	var block: PackedByteArray = bed.get("bytes", PackedByteArray())
-	var rect: Rect2i = bed.get("rect", Rect2i())
-	var doc := session.doc if session != null else null
-	if doc == null or block.size() != rect.get_area() * WaterDressing.CHANNELS or block.is_empty():
-		return
-	var grid := Vector2i(doc.samples_x(), doc.samples_z())
-	var size := grid.x * grid.y * WaterDressing.CHANNELS
-	var had := doc.water_dressing.size() == size
-	if not had and not bool(bed.get("wet", false)):
-		return
-	var field := Image.create_empty(grid.x, grid.y, false, Image.FORMAT_RGBA8)
-	if had:
-		field.set_data(grid.x, grid.y, false, Image.FORMAT_RGBA8, doc.water_dressing)
-	var part := Image.create_from_data(rect.size.x, rect.size.y, false, Image.FORMAT_RGBA8, block)
-	field.blit_rect(part, Rect2i(Vector2i.ZERO, rect.size), rect.position)
-	doc.water_dressing = field.get_data()
-	var terrain := _terrain()
-	if terrain != null:
-		terrain.refresh_water_dressing()
-	bed_frame = Engine.get_process_frames()
-	bed_msec = Time.get_ticks_msec()
+	TerraBridgeLive.draw_bed(self, bed)
 
 
 ## Shows the rows _hide_wet() hid once nothing that decides them is still under way: the
 ## conversion, the water editor's landing (its _finish asks the scatter for the region) and the
 ## scatter's regeneration. The rows the regeneration kept are drawn again; it took out the rest.
 func _show_hidden() -> void:
-	if not hiding or water_pending():
+	if not hiding or water_pending() or live_hold:
 		return
 	var editor := _editor_now()
 	var water: WaterEditor = editor.get("water") if editor != null else null
@@ -661,7 +659,12 @@ func _show_hidden() -> void:
 		return
 	hiding = false
 	if scatter != null and scatter.hidden != null:
-		scatter.hidden.show_all(scatter)
+		# A live stroke's: the rows standing in its new water are dropped, never shown again.
+		if live_hid:
+			scatter.hidden.drop_all(scatter)
+		else:
+			scatter.hidden.show_all(scatter)
+	live_hid = false
 
 
 ## The authoring editor's scatter, or null.

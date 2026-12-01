@@ -83,6 +83,9 @@ var waits := 0
 var sculpt: TerraSculpt = null
 ## The Water tool's ops (card terraform-p2-water): river, pond and erase gestures.
 var water_tools := TerraWaterTools.new()
+## Live water (card water-tiles-build; TerraWaterLive.on in the game): a held river or pond made
+## under the pen every frame.
+var water_live := TerraWaterLive.new()
 ## The Paint tool's coats (card terraform-p2-paint-path); the bridge's paint landings go to it.
 var paint: TerraPaint = null
 
@@ -111,6 +114,7 @@ static func create(editor: AuthoringEditor) -> TerraEditor:
 	terra._owner = weakref(editor)
 	terra.sculpt = TerraSculpt.create(editor, terra)
 	terra.water_tools = TerraWaterTools.new(terra)
+	terra.water_live = TerraWaterLive.new(terra)
 	terra.paint = TerraPaint.create(editor, terra)
 	var s := terra.session()
 	if s != null:
@@ -251,12 +255,15 @@ func prepare_gesture() -> void:
 
 ## True while a dab stroke of a primitive tool is in progress (AuthoringEditor's routes).
 func is_stroking() -> bool:
-	return sculpt.is_stroking() or water_tools.is_stroking() or paint.is_stroking()
+	var water := water_tools.is_stroking() or water_live.is_stroking()
+	return sculpt.is_stroking() or water or paint.is_stroking()
 
 
 ## One frame's exposure of the stroke in progress (world points and radius).
 func dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
-	if water_tools.is_stroking():
+	if water_live.is_stroking():
+		water_live.dab(from, to, radius)
+	elif water_tools.is_stroking():
 		water_tools.dab(from, to, radius)
 	elif paint.is_stroking():
 		paint.dab(from, to, radius, seconds)
@@ -268,10 +275,13 @@ func dab(from: Vector3, to: Vector3, radius: float, seconds: float) -> void:
 func flush() -> void:
 	paint.flush()
 	sculpt.flush()
+	water_live.flush()
 
 
 ## Ends the stroke in progress and records its gesture. True when it changed anything.
 func end_stroke() -> bool:
+	if water_live.is_stroking():
+		return water_live.end_pond()
 	if water_tools.is_stroking():
 		return water_tools.end_stroke()
 	if paint.is_stroking():
@@ -281,6 +291,7 @@ func end_stroke() -> bool:
 
 ## Abandons the stroke in progress.
 func cancel_stroke() -> void:
+	water_live.cancel()
 	water_tools.cancel_stroke()
 	paint.cancel_stroke()
 	sculpt.cancel_stroke()
@@ -598,7 +609,7 @@ func apply_check(check: Dictionary) -> void:
 func has_work() -> bool:
 	if not _landings.is_empty() or not _waiting.is_empty() or water_tools.is_tracing():
 		return true
-	if sculpt.is_ending():
+	if sculpt.is_ending() or water_live.is_ending():
 		return true
 	var s := session()
 	return s != null and s.bridge != null and bool(s.bridge.call("water_pending"))
@@ -624,6 +635,7 @@ func water_waiting(since: int) -> bool:
 ## landings whose stage the session has settled (its own settled normally does it first).
 func step() -> void:
 	water_tools.step()
+	water_live.step()
 	sculpt.step()
 	var s := session()
 	if s != null and s.bridge != null:

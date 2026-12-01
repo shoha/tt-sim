@@ -68,11 +68,12 @@ func texture() -> ImageTexture:
 	return _texture
 
 
-## A worker's job for `doc`: a copy of its heights and its sizes (the copy is the main thread's
-## only cost, a memcpy).
-static func job(doc: MapDocument) -> Dictionary:
+## A worker's job for `doc`: a copy of its heights (or of `heights`, the same grid's: a held
+## stroke's live ones) and its sizes (the copy is the main thread's only cost, a memcpy).
+static func job(doc: MapDocument, heights := PackedFloat32Array()) -> Dictionary:
+	var source := heights if heights.size() == doc.heights.size() else doc.heights
 	return {
-		"heights": doc.heights.duplicate(),
+		"heights": source.duplicate(),
 		"w": doc.samples_x(),
 		"d": doc.samples_z(),
 		"ext": doc.extent_m(),

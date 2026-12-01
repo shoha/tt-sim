@@ -1,0 +1,271 @@
+class_name WaterGrid
+extends Node3D
+
+## A live Water stroke's water (card water-tiles-build, W2a; TerraWaterLive), drawn from the
+## derive's tile layers as GroundGrid draws the ground: one static grid mesh per derive tile (a
+## vertex at every second derive sample, its global sample in UV and its tile in UV2.x), displaced
+## in the vertex shader to the level in a Texture2DArray with a layer per tile (TerraDerive
+## .tile_bytes kind 7, 66 x 66 RGF: level and depth). A landing re-uploads only the layers of the
+## tiles whose WL changed (upload(), from the derive's wl_rect) and shows a tile's mesh only while
+## the derive says it holds water (tile_has_water), so a held stroke's water draws in the frame its
+## derive lands, with no whole-map work. The meshes are made the first time their tile is wet. The
+## same layers collapse the plants standing in the water (shaders/live_water_hide.gdshaderinc,
+## global uniforms on while the grid stands; W2b), so the hold hides no plant on the CPU.
+##
+## The material. Under the painted look the tiles draw with the painted water's own material
+## (painter_water.gdshader, `wg_on` per instance): the same palette, strokes and clock as the
+## painted water, which a held stroke's landings also follow (PainterWaterField, on a worker, a few
+## frames behind). Wherever the painted water already draws a sample (its field texture holds
+## water there) the grid discards it, so the stroke is one water: the grid only leads it at the tip.
+## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
+## TerraBridgeLive drives it.
+
+const NAME := "WaterGrid"
+const TILE_PREFIX := "WaterTile"
+const TILE := 64
+const APRON := TILE + 2
+const KIND_WATER := 7
+const SHADER := "res://shaders/water_grid.gdshader"
+## The painted water material's per-instance switch and its uniforms (painter_water.gdshader).
+const ON_UNIFORM := &"wg_on"
+const LAYERS_UNIFORM := &"wg_layers"
+const TILES_X_UNIFORM := &"wg_tiles_x"
+## How far above and below a tile's ground its AABB reaches (the water stands within it).
+const AABB_PAD_M := 20.0
+## The plants' collapse globals (shaders/live_water_hide.gdshaderinc; project.godot shader_globals):
+## on from the grid's attach until it is freed.
+const PLANT_HIDE := &"live_water"
+const PLANT_HIDE_B := &"live_water_b"
+const PLANT_HIDE_TEX := &"live_water_tex"
+
+## Layers uploaded since build, and the microseconds and layers of the last upload().
+var layers_uploaded := 0
+var last_upload_usec := 0
+var last_layers := 0
+
+var _layers: Texture2DArray = null
+## The image each layer holds now (the bytes the grid law compares).
+var _images: Array[Image] = []
+var _material: ShaderMaterial = null
+## True when _material is the painted water's (shared: its tiles set ON_UNIFORM per instance).
+var _painted := false
+var _tiles: Dictionary[int, MeshInstance3D] = {}
+var _tx := 0
+var _ty := 0
+var _w := 0
+var _h := 0
+var _step := Vector2.ONE
+var _origin := Vector2.ZERO
+
+
+## A water grid for `derive` added under `terrain` (an earlier one there is freed), drawn with
+## `painted` (the painted water's material) when given, else its own flat wash.
+static func attach(terrain: Node3D, derive: RefCounted, painted: Material = null) -> WaterGrid:
+	var old := terrain.get_node_or_null(NAME)
+	if old != null:
+		old.free()
+	var grid := WaterGrid.new()
+	grid.name = NAME
+	grid._build(derive, painted as ShaderMaterial)
+	terrain.add_child(grid)
+	grid._set_plant_hide(true)
+	return grid
+
+
+## The water grid under `terrain`, or null.
+static func of(terrain: Node3D) -> WaterGrid:
+	return terrain.get_node_or_null(NAME) as WaterGrid if terrain != null else null
+
+
+## A landing: re-uploads the layer of every tile `wl_rect` (derive samples) touches and shows the
+## wet ones. Returns the layers uploaded.
+func upload(wl_rect: Rect2i, derive: RefCounted) -> int:
+	var started := Time.get_ticks_usec()
+	var tiles := _tiles_in(wl_rect.grow(1) if wl_rect.has_area() else wl_rect)
+	for t in tiles:
+		_images[t] = _image(derive, t)
+		_layers.update_layer(_images[t], t)
+		_show(t, bool(derive.call("tile_has_water", t)), derive)
+	layers_uploaded += tiles.size()
+	last_layers = tiles.size()
+	last_upload_usec = Time.get_ticks_usec() - started
+	return tiles.size()
+
+
+## Tiles drawn now (tests, the probe's log).
+func shown() -> int:
+	var n := 0
+	for t in _tiles:
+		n += 1 if _tiles[t].visible else 0
+	return n
+
+
+## Whether the tiles draw with the painted water's material (tests).
+func is_painted() -> bool:
+	return _painted
+
+
+## The layer of tile `t` as uploaded (tests: the kind 7 bytes as an RGF image), or null.
+func layer(t: int) -> Image:
+	return _images[t] if t >= 0 and t < _images.size() else null
+
+
+func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
+	var g: Dictionary = derive.call("grid")
+	_w = int(g.w)
+	_h = int(g.h)
+	_step = g.step
+	_origin = g.origin
+	_tx = int(derive.call("tiles_x"))
+	_ty = int(derive.call("tiles_y"))
+	_images.clear()
+	for t in _tx * _ty:
+		_images.append(_image(derive, t))
+	_layers = Texture2DArray.new()
+	_layers.create_from_images(_images)
+	_painted = painted != null and painted.shader != null
+	if _painted:
+		_material = painted
+	else:
+		_material = ShaderMaterial.new()
+		_material.shader = load(SHADER) as Shader
+	_material.set_shader_parameter(LAYERS_UNIFORM, _layers)
+	_material.set_shader_parameter(TILES_X_UNIFORM, _tx)
+	for t in _tx * _ty:
+		if bool(derive.call("tile_has_water", t)):
+			_show(t, true, derive)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_set_plant_hide(false)
+
+
+## The plants' collapse (shaders/live_water_hide.gdshaderinc) on over this grid's layers, or off.
+## The layers are on the derive's map frame; the plants ask in world space, so the terrain's
+## transform (a uniform scale and a shift) maps them, read once here.
+func _set_plant_hide(on: bool) -> void:
+	if not on:
+		RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4.ZERO)
+		return
+	var parent := get_parent() as Node3D
+	var to_world := Transform3D()
+	if parent != null and parent.is_inside_tree():
+		to_world = parent.global_transform
+	var o := to_world * Vector3(_origin.x, 0.0, _origin.y)
+	var scale := to_world.basis.get_scale()
+	var per_m := Vector2(1.0 / (_step.x * scale.x), 1.0 / (_step.y * scale.z))
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE, Vector4(o.x, o.z, per_m.x, per_m.y))
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4(_tx, 1.0, _w, _h))
+
+
+## Whether the layers as uploaded hold water at least ScatterHide.DEPTH_M deep at the derive sample
+## nearest map point `at`: the plants' collapse rule (live_water_hide), asked on the CPU at the
+## release (TerraBridgeLive.drop).
+func deep_at(at: Vector2) -> bool:
+	var s := Vector2i(((at - _origin) / _step).round())
+	if s.x < 0 or s.y < 0 or s.x >= _w or s.y >= _h:
+		return false
+	var t := s / TILE
+	var img := _images[t.y * _tx + t.x]
+	return img.get_pixel(s.x - t.x * TILE + 1, s.y - t.y * TILE + 1).g >= ScatterHide.DEPTH_M
+
+
+func _image(derive: RefCounted, t: int) -> Image:
+	var bytes: PackedByteArray = derive.call("tile_bytes", t, KIND_WATER)
+	return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGF, bytes)
+
+
+func _show(t: int, wet: bool, derive: RefCounted) -> void:
+	if wet and not _tiles.has(t):
+		var node := _make_tile(t)
+		if node == null:
+			return
+		_tiles[t] = node
+	var tile: MeshInstance3D = _tiles.get(t, null)
+	if tile == null:
+		return
+	tile.visible = wet
+	if wet:
+		var span: Vector2 = derive.call("tile_range", t, 2)
+		var flat := tile.mesh.get_aabb()
+		(tile.mesh as ArrayMesh).custom_aabb = AABB(
+			Vector3(flat.position.x, span.x - AABB_PAD_M, flat.position.z),
+			Vector3(flat.size.x, span.y - span.x + 2.0 * AABB_PAD_M, flat.size.z)
+		)
+
+
+## The tiles `rect` (derive samples) touches (none for an empty rect).
+func _tiles_in(rect: Rect2i) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	if not rect.has_area():
+		return out
+	var t0 := Vector2i(
+		clampi(rect.position.x / TILE, 0, _tx - 1), clampi(rect.position.y / TILE, 0, _ty - 1)
+	)
+	var t1 := Vector2i(
+		clampi((rect.end.x - 1) / TILE, 0, _tx - 1), clampi((rect.end.y - 1) / TILE, 0, _ty - 1)
+	)
+	for ty in range(t0.y, t1.y + 1):
+		for tx in range(t0.x, t1.x + 1):
+			out.append(ty * _tx + tx)
+	return out
+
+
+## The tile's static grid (GroundGrid._make_tile's layout), its tile index in UV2.x; null for a tile
+## with no area.
+func _make_tile(t: int) -> MeshInstance3D:
+	var i0 := (t % _tx) * TILE
+	var j0 := (t / _tx) * TILE
+	var i1 := mini(i0 + TILE, _w - 1)
+	var j1 := mini(j0 + TILE, _h - 1)
+	if i1 <= i0 or j1 <= j0:
+		return null
+	var columns := (i1 - i0) / 2 + 1
+	var rows := (j1 - j0) / 2 + 1
+	var vertices := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var tile_uv := PackedVector2Array()
+	vertices.resize(columns * rows)
+	uvs.resize(columns * rows)
+	tile_uv.resize(columns * rows)
+	for row in rows:
+		var gz := mini(j0 + row * 2, j1)
+		for column in columns:
+			var gx := mini(i0 + column * 2, i1)
+			var i := row * columns + column
+			vertices[i] = Vector3(_origin.x + gx * _step.x, 0.0, _origin.y + gz * _step.y)
+			uvs[i] = Vector2(gx, gz)
+			tile_uv[i] = Vector2(t, 0.0)
+	var indices := PackedInt32Array()
+	indices.resize((columns - 1) * (rows - 1) * 6)
+	var k := 0
+	for row in rows - 1:
+		for column in columns - 1:
+			var a := row * columns + column
+			indices[k] = a
+			indices[k + 1] = a + 1
+			indices[k + 2] = a + columns
+			indices[k + 3] = a + 1
+			indices[k + 4] = a + columns + 1
+			indices[k + 5] = a + columns
+			k += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = tile_uv
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	mesh.surface_set_material(0, _material)
+	var node := MeshInstance3D.new()
+	node.name = "%s%d" % [TILE_PREFIX, t]
+	node.mesh = mesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.set_meta(Constants.BOUNDS_EXEMPT_META, true)
+	add_child(node)
+	if _painted:
+		node.set_instance_shader_parameter(ON_UNIFORM, true)
+	return node
