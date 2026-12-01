@@ -585,6 +585,79 @@ func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
 	assert_gte((rects["welcome"] as Rect2).position.y, dial.end.y, "the card under the compass")
 
 
+## Round 2's captures at 1280x720: every word on the rail stood right of its disc (the drawer fills
+## its rail before the rail enters the tree), and Redo seemed covered by Save. At 1280x720 and
+## 1920x1080 and the Interface sizes Auto, 100 and 150, with Save saved and unsaved: each word is
+## centred under its disc within 1 px and inside the rail, and no action pebble overlaps another or
+## is narrower than its words and padding.
+func test_the_rail_words_and_action_pebbles_fit_at_every_size() -> void:
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 100, 150]:
+			var factor := InterfaceSize.factor_for(choice, window)
+			var canvas := InterfaceSize.canvas_units(window, factor)
+			for child in _host.get_children():
+				child.free()
+			_host.size = canvas
+			var panel := await _open_panel()
+			var at := "%s at %d" % [canvas, choice]
+			_assert_words_under_discs(panel._rail, at)
+			for dirty: bool in [false, true]:
+				panel.set_dirty(dirty)
+				for i in 3:
+					await get_tree().process_frame
+				_assert_pebbles_fit(panel.actions(), "%s, unsaved %s" % [at, dirty])
+
+
+## The action pebbles lie on the map (round 2's 720 capture: the hollow Redo's words and rim were
+## lost on a dark tree, and it read "Red"): Undo and Redo, off, are the desk's parchment plate,
+## their words 4.5:1 and more on it.
+func test_the_off_undo_and_redo_lie_on_a_parchment_plate() -> void:
+	var panel := await _open_panel()
+	for id: StringName in [AuthoringChrome.ACTION_UNDO, AuthoringChrome.ACTION_REDO]:
+		var pebble := panel.actions().button(id) as Pebble
+		assert_true(pebble.disabled, "%s is off with nothing to do" % id)
+		assert_true(pebble.on_desk and pebble._on_plate(), "%s takes the desk's plate" % id)
+		var plate := pebble.get_theme_stylebox(&"disabled") as StyleBoxFlat
+		assert_true(plate.draw_center, "%s: a filled plate, not the hollow form" % id)
+		var words := pebble.get_theme_color(&"font_color", &"PebbleWordsOffDesk")
+		var ratio := MapPlaceholder.contrast(words, plate.bg_color)
+		gut.p("%s: off words %.2f:1 on the plate" % [id, ratio])
+		assert_gte(ratio, 4.5, "%s: its words on the plate" % id)
+
+
+func _assert_words_under_discs(rail: IconRail, at: String) -> void:
+	var bounds := rail.get_global_rect().grow(0.5)
+	var worst := 0.0
+	for id: StringName in rail._items:
+		var cell := rail._items[id] as Control
+		var word := cell.get_node(^"Word") as Label
+		var disc := rail.get_global_transform() * rail._chip_of(cell).get_center()
+		var rect := word.get_global_rect()
+		var off := rect.get_center().x - disc.x
+		worst = maxf(worst, absf(off))
+		assert_almost_eq(off, 0.0, 1.0, "%s: its word under its disc, %s" % [id, at])
+		assert_true(bounds.encloses(rect), "%s: its word %s inside the rail, %s" % [id, rect, at])
+	gut.p("rail words, %s: at most %.2f px off their discs" % [at, worst])
+
+
+func _assert_pebbles_fit(row: AuthoringActions, at: String) -> void:
+	var last := Rect2()
+	var least_gap := INF
+	for item in AuthoringChrome.ACTION_ITEMS:
+		var pebble := row.button(StringName(item["id"])) as Pebble
+		var rect := pebble.get_global_rect()
+		var tag := "%s, %s" % [pebble.words, at]
+		var need := pebble._fixed_width() + pebble._words_width()
+		assert_gte(rect.size.x + 0.5, need, "%s: %.1f wide for %.1f" % [tag, rect.size.x, need])
+		var words := pebble.words_label().get_global_rect()
+		assert_lte(words.end.x, rect.end.x - Pebble.PAD + 0.5, "%s: its words inside" % tag)
+		if last.has_area():
+			assert_false(rect.intersects(last), "%s: clear of the pebble before it" % tag)
+			least_gap = minf(least_gap, rect.position.x - last.end.x)
+		last = rect
+	gut.p("action pebbles, %s: least gap %.2f px" % [at, least_gap])
+
+
 func test_the_basics_fit_above_the_fold_of_every_pane_at_720p() -> void:
 	var panel := await _open_panel()
 	for tool in ToolRegistry.tools(ToolDescriptor.AUTHORING):

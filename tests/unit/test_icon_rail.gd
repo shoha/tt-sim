@@ -76,6 +76,36 @@ func test_disc_rail_picks_with_an_ink_disc_and_an_ink_word() -> void:
 	assert_lte(word.get_rect().end.x, rail.disc_cell_width(48.0), "inside its cell")
 
 
+## Round 2's capture: the drawer fills its rail before the rail enters the tree, each word set after
+## a long tooltip, and every word stood right of its disc ("Fire" under the card). In the tree after
+## layout each word's centre is within 1 px of its disc's and the word lies inside the rail.
+func test_disc_words_filled_out_of_the_tree_stand_under_their_discs() -> void:
+	var rail := IconRail.new()
+	rail.vertical = true
+	rail.show_labels = true
+	rail.discs = true
+	rail.item_size = 46.0
+	for word: String in ["Biome", "Place", "Sculpt", "Paint", "Water", "Build", "Fire"]:
+		var id := StringName(word.to_lower())
+		rail.add_item(id, "sun", word + " (X): a long tooltip that also says what the tool does")
+		rail.set_item_word(id, word)
+		rail.set_item_key(id, word.left(1))
+	var panel := PanelContainer.new()
+	var column := VBoxContainer.new()
+	panel.add_child(column)
+	column.add_child(rail)
+	add_child_autofree(panel)
+	await wait_process_frames(2)
+	var bounds := rail.get_global_rect().grow(0.5)
+	for id: StringName in rail._items:
+		var cell := rail._items[id] as Control
+		var word := cell.get_node(^"Word") as Label
+		var disc := rail.get_global_transform() * rail._chip_of(cell).get_center()
+		var rect := word.get_global_rect()
+		assert_almost_eq(rect.get_center().x, disc.x, 1.0, "%s: centred under its disc" % id)
+		assert_true(bounds.encloses(rect), "%s: %s inside the rail %s" % [id, rect, bounds])
+
+
 func test_select_marks_only_that_item_active() -> void:
 	var rail := _rail()
 	rail.select(&"sun")

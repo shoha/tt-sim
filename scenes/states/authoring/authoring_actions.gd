@@ -4,12 +4,15 @@ extends HBoxContainer
 ## The map tools' actions top right, the mix's single pebbles (UI mix card 4, board item 80): Undo,
 ## Redo, Save and Leave, each a Pebble with its icon and its word, standing AuthoringChrome.EDGE in
 ## from the window's top right corner. They replace the pill that glided beside the rail and the
-## card (card ui-authoring3). Undo and Redo are drawn off while they have nothing to do; Save is the
-## screen's one sunflower "do" (Pebble.Kind.PRIMARY) while there is anything to save and then reads
-## "Save . Unsaved", so the cue is in words, not colour alone (UI_TASTE C7); a saved map's Save is a
-## quiet pebble. Leave stands a wider step apart, so a click that aims at Save does not leave the
-## map. Ctrl+Z, Ctrl+Y, Ctrl+S and Esc are the controller's and the panel's, unchanged. The pebbles
-## take keyboard focus and keep the same tooltips as ever.
+## card (card ui-authoring3). The pebbles lie on the map, as busy a ground as the desk's wood, so
+## they take the desk's rule (Pebble.on_desk): Undo and Redo, off while they have nothing to do, are
+## the flat parchment plate with the sheet's off ink (4.5:1 and more on it), not the hollow form,
+## whose words and rim the map's dark trees ate (round 2's 720 capture: Redo read "Red"). Save is
+## the screen's one sunflower "do" (Pebble.Kind.PRIMARY) while there is anything to save and then
+## reads "Save . Unsaved", so the cue is in words, not colour alone (UI_TASTE C7); a saved map's
+## Save is a quiet pebble. Leave stands a wider step apart, so a click that aims at Save does not
+## leave the map. Ctrl+Z, Ctrl+Y, Ctrl+S and Esc are the controller's and the panel's, unchanged.
+## The pebbles take keyboard focus and keep the same tooltips as ever.
 
 ## An action was pressed: AuthoringChrome.ACTION_UNDO, REDO, SAVE or LEAVE.
 signal action_pressed(id: StringName)
@@ -40,6 +43,7 @@ func _init() -> void:
 		var pebble := Pebble.make(String(item["word"]), String(item["icon"]))
 		pebble.name = String(id)
 		pebble.hint = String(item["tooltip"])
+		pebble.on_desk = true
 		pebble.set_meta("ui_silent", true)
 		pebble.pressed.connect(func() -> void: action_pressed.emit(id))
 		add_child(pebble)

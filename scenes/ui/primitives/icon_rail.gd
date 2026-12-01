@@ -227,18 +227,37 @@ func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
 	label.theme_type_variation = &"RailLabel"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A word that grows later (the picked word's weight) grows both ways, so it stays centred.
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.minimum_size_changed.connect(_place_word.bind(label))
 	cell.add_child(label)
 	_place_word(label)
 	return cell
 
 
-## Centres a disc's word under its disc. A Label outside a container keeps the widest size its
-## text ever asked for, so a word set after a long first text (the tooltip) stood centred in that
-## old width, right of the disc and out of the rail (round 1's capture): the size is reset here.
+## Centres a disc's word under its disc, a disc and its side room wide (wider for a long word).
+## Only in the tree: outside it a Control keeps the minimum size it first measured
+## (update_minimum_size does nothing there), and the size is clamped to that, so a word set after
+## its long tooltip while the drawer filled the rail kept the tooltip's width and stood right of
+## its disc, "Fire" under the card (round 2's captures). The rail places every word again on each
+## sort (_on_children_sorted), the first one after it enters the tree included.
 func _place_word(label: Label) -> void:
-	var reach := maxf(item_size + DISC_SIDE * 2.0, label.get_minimum_size().x)
-	label.size = Vector2(reach, DISC_WORD_H)
-	label.position = Vector2(DISC_SIDE + item_size * 0.5 - reach * 0.5, item_size + DISC_WORD_GAP)
+	if not label.is_inside_tree():
+		return
+	label.update_minimum_size()
+	var least := label.get_combined_minimum_size()
+	label.size = Vector2(maxf(item_size + DISC_SIDE * 2.0, least.x), maxf(DISC_WORD_H, least.y))
+	label.position = Vector2(
+		DISC_SIDE + item_size * 0.5 - label.size.x * 0.5, item_size + DISC_WORD_GAP
+	)
+
+
+## Every disc's word placed under its disc again (_place_word).
+func _place_words() -> void:
+	for item: Control in _items.values():
+		var word := item.get_node_or_null(^"Word") as Label
+		if word != null:
+			_place_word(word)
 
 
 ## A blank step between two groups of items, `height` px (a vertical rail) or wide (a horizontal
@@ -500,6 +519,8 @@ func _on_item_pressed(id: StringName) -> void:
 ## The items have their final rects now. Snap the indicator onto the selected
 ## item, or retarget a slide that is still running so it lands there.
 func _on_children_sorted() -> void:
+	if discs:
+		_place_words()
 	if not _buttons.has(selected):
 		return
 	var target := _indicator_target()
