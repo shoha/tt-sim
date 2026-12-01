@@ -18,6 +18,12 @@ extends Control
 ## still. It stops mouse events (mouse_filter STOP) over its own rectangle only, which also
 ## makes GameMap's pointer handling step around it (a hovered control is "over the GUI").
 ## CameraController owns it and feeds it the yaw and pitch.
+##
+## Folded (round 7 of the UI mix, ruling 8): under a shelf that answers compass_folds() true (the
+## play HUD) the compass is one pebble disc as the approved mock draws it, an "N" over a needle
+## that turn together with the view. Clicking the disc opens the turn buttons and the tilt row as
+## a small card under it, on the play cards' paper; clicking it again closes them. The keys never
+## depend on it. Map building keeps the whole compass.
 
 ## Emitted with +1 (clockwise on the compass, the E turn) or -1 (the Q turn).
 signal turn_requested(direction: int)
@@ -61,6 +67,16 @@ const SHELF_GAP := 8.0
 const BELOW_GROUP := &"below_compass"
 ## The compass's own group, so such a card finds it when it first shows.
 const GROUP := &"camera_compass"
+## The folded compass: the disc's radius (40 across, the HUD's target floor, a pebble's height),
+## the card's pads, its gap under the disc and its width (the tilt row's three discs and pads).
+const FOLD_RADIUS := 20.0
+const FOLD_PAD := 8.0
+const FOLD_GAP := 6.0
+const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
+## The disc's "N": its size and the outline that thickens its strokes (13 with no outline read
+## as a speck at 720, round 7).
+const N_FONT_PX := 17
+const N_WEIGHT_PX := 2
 
 ## Where the compass is placed (the end of its slide), in canvas units.
 var target := Vector2.ZERO
@@ -72,6 +88,11 @@ var _hover: int = 0  # -1 left button, 1 right button, 0 none
 var _tilt_hover: Tilt = Tilt.NONE
 var _keys_label: String = "Q E"
 var _brush_owns_keys: bool = false
+## One disc that opens a card (see the header); set from the shelf it stands under.
+var _folds := false
+## The folded compass's card is out.
+var _open := false
+var _disc_hover := false
 
 
 ## A compass in its own CanvasLayer under `parent`: above the board and below the menus, so
@@ -90,9 +111,7 @@ static func attach(parent: Node) -> CameraCompass:
 func _ready() -> void:
 	theme = ThemeColors.glass_theme()
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var row_bottom := _tilt_row_y() + GAUGE_RADIUS + 4.0
-	custom_minimum_size = Vector2((BUTTON_REACH + BUTTON_RADIUS) * 2.0, row_bottom)
-	size = custom_minimum_size
+	_apply_size()
 	mouse_exited.connect(_on_mouse_exited)
 	add_to_group(DrawerContainer.WATCHERS)
 	add_to_group(GROUP)
@@ -110,6 +129,12 @@ func on_drawers_moved() -> void:
 	var span := DrawerContainer.free_span(viewport)
 	var closed := is_equal_approx(span.y, viewport.get_visible_rect().end.x)
 	var edge := span.y - MARGIN - (RAIL_WIDTH if closed else 0.0)
+	var shelf_node := _shelf_node()
+	_set_folds(
+		shelf_node != null
+		and shelf_node.has_method(&"compass_folds")
+		and bool(shelf_node.call(&"compass_folds"))
+	)
 	target = Vector2(edge - size.x, MARGIN)
 	var shelf := shelf_rect()
 	if shelf.has_area():
@@ -126,11 +151,91 @@ func on_drawers_moved() -> void:
 
 ## The rect of the shown row the compass stands under (SHELF_GROUP), or an empty Rect2.
 func shelf_rect() -> Rect2:
+	var node := _shelf_node()
+	return node.call("compass_shelf") if node != null else Rect2()
+
+
+## Whether the compass is one disc (under the play HUD), and whether its card is out.
+func folds() -> bool:
+	return _folds
+
+
+func is_card_open() -> bool:
+	return _folds and _open
+
+
+## Opens or closes the folded compass's card (the disc's click); the disc stays where it stands.
+func toggle_card() -> void:
+	if not _folds:
+		return
+	_open = not _open
+	_hover = 0
+	_tilt_hover = Tilt.NONE
+	_apply_size()
+	on_drawers_moved()
+	if _slide != null and _slide.is_valid():
+		_slide.kill()
+	position = target
+	queue_redraw()
+
+
+## The angle the needle and the "N" stand at now: the view's north (CameraRig.north_angle).
+func needle_angle() -> float:
+	return CameraRig.north_angle(_yaw)
+
+
+## Whether `point` is over the folded compass's disc.
+func disc_at(point: Vector2) -> bool:
+	return _folds and point.distance_to(_dial_centre()) <= FOLD_RADIUS
+
+
+func _shelf_node() -> Node:
+	if not is_inside_tree():
+		return null
 	for node in get_tree().get_nodes_in_group(SHELF_GROUP):
 		var rect: Rect2 = node.call("compass_shelf")
 		if rect.has_area():
-			return rect
-	return Rect2()
+			return node
+	return null
+
+
+func _set_folds(value: bool) -> void:
+	if value == _folds:
+		return
+	_folds = value
+	_open = false
+	_apply_size()
+	queue_redraw()
+
+
+## The whole compass, the folded disc, or the disc over its open card.
+func _apply_size() -> void:
+	if not _folds:
+		custom_minimum_size = Vector2(
+			(BUTTON_REACH + BUTTON_RADIUS) * 2.0, _tilt_row_y() + GAUGE_RADIUS + 4.0
+		)
+	elif not _open:
+		custom_minimum_size = Vector2.ONE * (FOLD_RADIUS + 4.0) * 2.0
+	else:
+		custom_minimum_size = Vector2(FOLD_WIDTH, _tilt_row_y() + GAUGE_RADIUS + FOLD_PAD + 4.0)
+	size = custom_minimum_size
+
+
+## The folded compass's card under the disc.
+func _card_rect() -> Rect2:
+	var top := (FOLD_RADIUS + 4.0) * 2.0 + FOLD_GAP
+	return Rect2(2.0, top, size.x - 4.0, size.y - top - 4.0)
+
+
+## Where the turn buttons stand: either side of the dial, or the folded card's first row.
+func _turn_centre() -> Vector2:
+	if not _folds:
+		return _dial_centre()
+	return Vector2(size.x * 0.5, _card_rect().position.y + FOLD_PAD + BUTTON_RADIUS)
+
+
+func _turn_reach() -> float:
+	return TILT_REACH if _folds else BUTTON_REACH
 
 
 ## Show the heading of the view (CameraRig yaw, degrees).
@@ -169,15 +274,19 @@ func sync_keys(brush_owns_keys: bool) -> void:
 
 ## -1 or 1 for a point over the left or right button, 0 elsewhere. Pure but for the size.
 func button_at(point: Vector2) -> int:
-	var centre := _dial_centre()
+	if _folds and not _open:
+		return 0
+	var centre := _turn_centre()
 	for side in [-1, 1]:
-		if point.distance_to(centre + Vector2(BUTTON_REACH * side, 0.0)) <= BUTTON_RADIUS:
+		if point.distance_to(centre + Vector2(_turn_reach() * side, 0.0)) <= BUTTON_RADIUS:
 			return side
 	return 0
 
 
 ## Which tilt-row control a point is over (Tilt.NONE elsewhere). Pure but for the size.
 func tilt_at(point: Vector2) -> Tilt:
+	if _folds and not _open:
+		return Tilt.NONE
 	var centre := Vector2(size.x * 0.5, _tilt_row_y())
 	if point.distance_to(centre) <= GAUGE_RADIUS:
 		return Tilt.TOP_DOWN
@@ -193,9 +302,11 @@ func _gui_input(event: InputEvent) -> void:
 		var at := (event as InputEventMouseMotion).position
 		var over := button_at(at)
 		var tilt_over := tilt_at(at)
-		if over != _hover or tilt_over != _tilt_hover:
+		var disc_over := disc_at(at)
+		if over != _hover or tilt_over != _tilt_hover or disc_over != _disc_hover:
 			_hover = over
 			_tilt_hover = tilt_over
+			_disc_hover = disc_over
 			queue_redraw()
 		accept_event()
 	elif event is InputEventMouseButton:
@@ -206,6 +317,9 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _press(at: Vector2) -> void:
+	if disc_at(at):
+		toggle_card()
+		return
 	var side := button_at(at)
 	if side != 0:
 		turn_requested.emit(side)
@@ -220,6 +334,11 @@ func _press(at: Vector2) -> void:
 
 
 func _get_tooltip(at_position: Vector2) -> String:
+	if disc_at(at_position):
+		return (
+			"North is toward the N. Click to %s the turn and tilt controls; turn the view with %s."
+			% ["close" if _open else "open", _keys_label]
+		)
 	match tilt_at(at_position):
 		Tilt.FLATTER:
 			return "Tilt flatter (Alt + drag down to up). Past home it steps down to the street (V)."
@@ -234,22 +353,67 @@ func _get_tooltip(at_position: Vector2) -> String:
 
 
 func _on_mouse_exited() -> void:
-	if _hover != 0 or _tilt_hover != Tilt.NONE:
+	if _hover != 0 or _tilt_hover != Tilt.NONE or _disc_hover:
 		_hover = 0
 		_tilt_hover = Tilt.NONE
+		_disc_hover = false
 		queue_redraw()
 
 
+## The dial's centre; folded, the disc's, at the compass's right so it stays put as the card opens.
 func _dial_centre() -> Vector2:
+	if _folds:
+		return Vector2(size.x - FOLD_RADIUS - 4.0, FOLD_RADIUS + 4.0)
 	return Vector2(size.x * 0.5, DIAL_RADIUS + 4.0)
 
 
-## The y of the tilt row's centre: below the dial and the turn buttons.
+## The y of the tilt row's centre: below the dial and the turn buttons (folded, below the card's
+## turn row).
 func _tilt_row_y() -> float:
+	if _folds:
+		return _turn_centre().y + BUTTON_RADIUS + TILT_ROW_GAP + GAUGE_RADIUS
 	return DIAL_RADIUS * 2.0 + 8.0 + TILT_ROW_GAP + GAUGE_RADIUS
 
 
+## The folded compass: the card when it is out (the turn row, then the tilt row), then the disc
+## with its "N" and needle turned to the view's north, as the mock draws it.
+func _draw_folded() -> void:
+	if _open:
+		var card := get_theme_stylebox(&"panel", &"PlayCard")
+		if card != null:
+			draw_style_box(card, _card_rect())
+		var turn := _turn_centre()
+		for side in [-1, 1]:
+			_draw_button(turn + Vector2(_turn_reach() * side, 0.0), side)
+		_draw_tilt_row()
+	var centre := _dial_centre()
+	_draw_pebble(centre, FOLD_RADIUS, _disc_hover or _open)
+	var angle := needle_angle()
+	draw_set_transform(centre, angle, Vector2.ONE)
+	var font := get_theme_font(&"font", &"Label")
+	var ink := _role(ThemeColors.TEXT)
+	if font != null:
+		var wide := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX).x
+		var base := -8.0 + (font.get_ascent(N_FONT_PX) - font.get_descent(N_FONT_PX)) * 0.5
+		var at := Vector2(-wide * 0.5, base)
+		# An outline in the same ink makes the N bold enough to read at 720 (round 8).
+		draw_string_outline(
+			font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, N_WEIGHT_PX, ink
+		)
+		draw_string(font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, ink)
+	# The needle under the N: its north half ink, its south half the soft ink.
+	draw_colored_polygon(PackedVector2Array([Vector2(0, 1), Vector2(5, 9), Vector2(-5, 9)]), ink)
+	draw_colored_polygon(
+		PackedVector2Array([Vector2(5, 9), Vector2(0, 17), Vector2(-5, 9)]),
+		_role(ThemeColors.TEXT_SOFT)
+	)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
 func _draw() -> void:
+	if _folds:
+		_draw_folded()
+		return
 	var centre := _dial_centre()
 	_draw_pebble(centre, DIAL_RADIUS, false)
 	# North wedge: a tip at the rim and a notched tail, rotated to the heading.

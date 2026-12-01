@@ -178,9 +178,10 @@ static func _click_tile(base: Node, id: StringName) -> String:
 	return "no visible tile %s (%d hidden)" % [id, found.size()]
 
 
-## Shows or hides the GM's own HUD buttons, which a player never has.
+## Shows or hides the GM's own HUD buttons, which a player never has: the play HUD's Tokens and
+## Events pebbles (PlayHud.set_gm), and Save level where an older HUD still has it.
 static func _gm_buttons(base: Node, shown: bool) -> void:
-	for button_name in ["SaveLevelButton", "ToggleAssetBrowserButton"]:
+	for button_name in ["SaveLevelButton", "TokensPebble", "EventsPebble"]:
 		var button := base.find_child(button_name, true, false) as Control
 		if button != null:
 			button.visible = shown

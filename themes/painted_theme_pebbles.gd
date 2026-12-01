@@ -183,6 +183,17 @@ func _define_pebble_buttons() -> void:
 	row.disabled = clear
 	define_variant_style("PlateHead", "Button", row)
 	define_variant_style("PlateRow", "Button", inherit(row, {font = font_body}))
+	# The play HUD's token rows: a face (30 px disc, PlayPlates) where the icon stands, the name in
+	# the control words' face (Nunito 700) and full ink (the body face read 4.50:1 at 720; round 5).
+	define_variant_style(
+		"PlateRowFace", "Button", inherit(row, {font = font_label, icon_max_width = 30})
+	)
+	# The play HUD's plates column: 8 px between plates (the mock's 41 px pitch at 720), 3 past
+	# eight players (the closed plates compress to their head rows; UI mix card 5).
+	define_variant_style("PlatesColumn", "BoxContainer", {separation = 8})
+	define_variant_style("PlatesColumnTight", "BoxContainer", {separation = 3})
+	# A plate's own column (head, rows): no gap, the rows one row height apart (the mock's 32 px).
+	define_variant_style("PlateColumn", "BoxContainer", {separation = 0})
 	# A plate's "and N more" row: a token row's pads (its words start where the names do), the
 	# strong face so it reads as the way to the rest.
 	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))
@@ -303,6 +314,18 @@ func _define_pebble_panels() -> void:
 			panel =
 			box(
 				c(ThemeColors.SURFACE_RAISED), PLATE_RADIUS, SPACE_2, SPACE_1, inherit(rim(), contact())
+			)
+		}
+	)
+	# A play panel (the room, the Visuals, Events): the plate's paper, rim and contact shadow, so
+	# the play screen has one paper (UI mix card 5, round 5).
+	define_variant_style(
+		"PlayCard",
+		"PanelContainer",
+		{
+			panel =
+			box(
+				c(ThemeColors.SURFACE_RAISED), PLATE_RADIUS, SPACE_2, SPACE_2, inherit(rim(), contact())
 			)
 		}
 	)

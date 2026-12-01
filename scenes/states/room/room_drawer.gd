@@ -1,34 +1,76 @@
 class_name RoomDrawer
 extends DrawerContainer
 
-## The room over the table: the RoomPanel in its drawer form, on glass at the left edge, the
-## same players, shelf and code as the full-screen room, learned once. The GM selects a shelf
-## map and moves the table there, or saves or discards a changed map's changes from its row
-## (the table's own too, read again each time the drawer opens; TableMover.attach_panel());
-## everyone sees who is here. Tab opens and closes it, only at a table (tab_toggles()); its
-## handle shows only in a hosted or joined session. The handle is a one-item IconRail, like
-## every other drawer's rail, so open reads in the rail's lake state (never the ember of a do).
-## A player arriving or leaving sounds as in the room (the panel's own).
+## The room over the table, opened from the play HUD's map name pebble (UI mix card 5): a
+## parchment panel under the pebble at the left edge, the RoomPanel in its drawer form, the same
+## players, shelf and code as the full-screen room, learned once. The GM selects a shelf map and
+## moves the table there, or saves or discards a changed map's changes from its row (the table's
+## own too, read again each time it opens; TableMover.attach_panel()); everyone sees who is here.
+## Over it the GM's Save map (the play screen's one save, moved here from the bottom corner); alone
+## at a table it holds Save map and one line that says there is no room and how to make one. Tab
+## opens and closes it, only at a table (tab_toggles()). Its own handle is hidden (the pebble is
+## the handle); the one-item rail stays as its open state. A player arriving or leaving sounds as
+## in the room (the panel's own). The card is as tall as what it holds (fit mode, refit when the
+## column changes), on the plates' paper, 16 px in from the edge (round 5: one paper, no blank).
 
 signal move_table_requested(key: String)
 signal leave_requested
+## The GM's Save map was pressed.
+signal save_requested
+## The panel finished opening or closing (the HUD's pebble follows it).
+signal drawer_moved
 
-## Drawer width token (UI_TASTE S5), the room's side column too.
-const WIDTH := RoomPanel.SIDE_WIDTH
+## The card's width: Plate.WIDTH, the plates' own (round 7: one width down the left edge). Not
+## named, so the plates stay off the start-up graph (Root names this drawer; test_boot_graph).
+const WIDTH := 220.0
 ## The rail's one item.
 const RAIL_ID := &"room"
+## The panel's top: under the map name pebble (the HUD's edge, a pebble and its gap).
+const TOP := 64.0
+## The card's inset from the canvas edge, PlayHud.EDGE's value: naming PlayHud here would pull
+## the play HUD and the plates into the start-up graph (Root names this drawer; test_boot_graph).
+const EDGE := 16.0
+## What the card says alone at a table (no session, so no code and no shelf).
+const OFFLINE_WORDS := (
+	"You are playing alone, so there is no room. To invite players, host a game from the main"
+	+ " menu."
+)
 
 ## Cleared by tests before adding, so the panel never reads NetworkManager.
 @export var connect_network := true
 
+## Whether the panel can open now (a map is on the table); the gameplay menu sets it.
+var available := false
+
 var panel: RoomPanel
+var save_pebble: Pebble
+var offline_label: Label
+
+var _fit_queued := false
 
 
 func _on_ready() -> void:
 	drawer_width = WIDTH
-	# Under the token roster's tab, which holds the top of the left edge.
-	tab_top_margin = 112.0
+	tab_top_margin = TOP
+	fit_height = true
+	panel_variation = &"PlayCard"
+	edge_inset = EDGE
 	rail_items = [{"id": RAIL_ID, "icon": "users", "tooltip": "The room (Tab)"}]
+	save_pebble = Pebble.make("Save map", "device-floppy")
+	save_pebble.name = "SaveMapPebble"
+	save_pebble.hint = "Save this map with its tokens where they stand"
+	save_pebble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	save_pebble.visible = false
+	save_pebble.pressed.connect(func() -> void: save_requested.emit())
+	content_container.add_child(save_pebble)
+	offline_label = Label.new()
+	offline_label.name = "OfflineWords"
+	offline_label.theme_type_variation = &"SettingSentence"
+	offline_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	offline_label.visible = false
+	content_container.add_child(offline_label)
+	offline_label.text = OFFLINE_WORDS
+	hide_handle.call_deferred()
 	panel = RoomPanel.new()
 	panel.name = "RoomPanel"
 	panel.in_drawer = true
@@ -36,15 +78,71 @@ func _on_ready() -> void:
 	content_container.add_child(panel)
 	panel.move_table_requested.connect(_on_move_table_requested)
 	panel.leave_requested.connect(_on_leave_requested)
+	var column := panel.content_column()
+	if column != null:
+		column.minimum_size_changed.connect(_queue_fit)
+		# The card is as tall as its content, so what room it has beyond goes to the column.
+		panel.column_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		panel.drawer_rest.size_flags_vertical = Control.SIZE_FILL
 	if connect_network:
 		NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
+	# Closed, the card neither draws nor takes focus or clicks: it shows as it opens and hides
+	# once its close finishes (round 8: the closed card's contents showed at the canvas's edge).
+	_panel.visible = is_open
+	_queue_fit()
+
+
+## Shows the card before it slides in, its contents clipped to it while it moves.
+func open() -> void:
+	if not is_open and not _is_animating:
+		_panel.visible = true
+		_margin.clip_contents = true
+	super()
+
+
+## Clips the card's contents to it while it slides out (it hides once out, _on_closed()).
+func close() -> void:
+	if is_open and not _is_animating:
+		_margin.clip_contents = true
+	super()
 
 
 ## The table changes under the drawer (a token moved, the look): in a session its row reads
 ## them again each time it opens.
 func _on_opened() -> void:
+	# At rest nothing is clipped, so the focus rings at the card's pads stay whole.
+	_margin.clip_contents = false
 	if connect_network and NetworkManager.is_networked():
 		panel.refresh()
+	_queue_fit()
+	drawer_moved.emit()
+
+
+## Refits the card to what it holds at the end of this frame (any number of changes coalesce).
+func _queue_fit() -> void:
+	if _fit_queued:
+		return
+	_fit_queued = true
+	_fit_card.call_deferred()
+
+
+## The card's height: its margin's (Save map, the offline words) plus the room's whole column.
+func _fit_card() -> void:
+	_fit_queued = false
+	if _margin == null or not is_inside_tree():
+		return
+	var want := _margin.get_combined_minimum_size().y
+	if panel.visible:
+		# One pixel over: the boxes lay their rows out on whole pixels, so a column of fractional
+		# rows ends a pixel below its own minimum (the last shelf row was cut by 1 px, round 6);
+		# the scroll takes that pixel (it expands in the card, the rest spacer does not).
+		want += panel.content_height() - panel.get_combined_minimum_size().y + 1.0
+	fit_panel_height(want)
+
+
+func _on_closed() -> void:
+	_panel.visible = false
+	drawer_moved.emit()
 
 
 func _exit_tree() -> void:
@@ -52,17 +150,33 @@ func _exit_tree() -> void:
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 
 
-## Show the tab in a session, hide it (and the drawer) offline.
+## The session part shows in a session only; the panel closes when it cannot open (no map).
 func update_visibility() -> void:
-	if NetworkManager.is_networked():
-		visible = true
-		reveal()
-	else:
-		conceal()
+	visible = true
+	var in_session := not connect_network or NetworkManager.is_networked()
+	panel.visible = in_session
+	offline_label.visible = not in_session
+	_queue_fit()
+	if not available and is_open:
+		close()
+
+
+## The GM's Save map: `shown` for the GM with a map out, `enabled` once it has a token (a
+## quieter plate before).
+func show_save(shown: bool, enabled: bool) -> void:
+	save_pebble.visible = shown
+	save_pebble.disabled = not enabled
+	_queue_fit()
+
+
+## Opens or closes the panel when it can open (the map name pebble).
+func toggle() -> void:
+	if available or is_revealed or is_open:
+		super()
 
 
 func _input(event: InputEvent) -> void:
-	if not tab_toggles(event, _at_table(), is_revealed, _board_busy()):
+	if not tab_toggles(event, _at_table(), available or is_revealed, _board_busy()):
 		return
 	toggle()
 	get_viewport().set_input_as_handled()

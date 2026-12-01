@@ -34,6 +34,27 @@ func test_showing_a_token_restores_pickability_for_an_interactive_token() -> voi
 	)
 
 
+## A client (a player in a session, no GM access) that receives the GM's hide (TokenState.apply
+## calls set_visible_to_players) draws neither the figure nor its pin: the board hides it, as the
+## plates do (2026-11-02 verdict: a pin is never a way to learn where a hidden token stands).
+func test_a_client_board_hides_a_token_the_gm_hid_and_its_pin() -> void:
+	var token := _make_token()
+	var was: NetworkManager.ConnectionState = NetworkManager._connection_state
+	NetworkManager._connection_state = NetworkManager.ConnectionState.JOINED
+	var gm_access := NetworkManager.has_gm_access()
+	token.set_visible_to_players(false)
+	var body_shown := token.rigid_body.visible
+	var pickable := token.rigid_body.input_ray_pickable
+	NetworkManager._connection_state = was
+	assert_false(gm_access, "Setup: a joined player has no GM access")
+	assert_false(body_shown, "the client's board does not draw the hidden figure")
+	assert_false(pickable, "nor can it be hovered")
+	assert_eq(TokenMarkers.pin_alpha(1.0, false, body_shown, gm_access), 0.0, "and it has no pin")
+	# The GM (or solo) keeps it, dithered.
+	token.set_visible_to_players(false)
+	assert_true(token.rigid_body.visible, "the GM's board still draws it")
+
+
 func test_showing_a_token_keeps_non_interactive_tokens_unpickable_offline() -> void:
 	var token := _make_token()
 	token.set_interactive(false)

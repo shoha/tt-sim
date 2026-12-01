@@ -357,26 +357,30 @@ func _hud() -> Control:
 	return hud
 
 
-func test_the_street_row_survives_a_default_hints_reset_at_the_eye() -> void:
+## Play shows no default hint bar (UI mix card 5: the camera's keys are on the compass's
+## tooltips): a default hints reset leaves the bar empty in the orbit view and at the eye alike,
+## and the street flag still follows the eye.
+func test_a_default_hints_reset_leaves_play_without_a_bar_at_the_eye_and_back() -> void:
 	var hud := _hud()
+	UIManager.set_hints(CameraRig.play_hints(false))
 	hud._set_default_hints()
-	assert_has(_hint_keys(), "Alt + drag", "the HUD's default row is the orbit one")
+	assert_eq(_hint_keys(), [], "the HUD's default row is none")
 	_controller.set_view_mode(_controller.eye)
 	assert_true(UIManager.is_street_hints())
 	# What a profile change or a returning drawer does: the HUD resets its default hints.
 	hud._set_default_hints()
-	assert_has(_hint_keys(), "F9 or V", "the reset keeps the street's row at the eye")
-	assert_does_not_have(_hint_keys(), "Alt + drag")
+	assert_eq(_hint_keys(), [], "the reset brings no row back at the eye")
 	_controller.set_view_mode(_controller.orbit_view())
 	assert_false(UIManager.is_street_hints())
 	hud._set_default_hints()
-	assert_has(_hint_keys(), "Alt + drag", "and the orbit row once the eye is left")
+	assert_eq(_hint_keys(), [], "nor once the eye is left")
 	UIManager.clear_hints()
 
 
 func test_the_hud_leaving_the_tree_clears_the_hints_and_the_street_flag() -> void:
 	var hud := _hud()
-	hud._set_default_hints()
+	# A tool's row (play has no default one): the HUD leaving still clears it.
+	UIManager.set_hints(CameraRig.play_hints(false))
 	_controller.set_view_mode(_controller.eye)
 	assert_true(UIManager.is_street_hints())
 	assert_false(_hint_keys().is_empty())

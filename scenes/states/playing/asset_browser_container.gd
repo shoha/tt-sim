@@ -1,14 +1,15 @@
 extends AnimatedVisibilityContainer
 
 ## Container for the asset browser overlay.
-## Handles showing/hiding the browser and connecting to asset selection.
+## Handles showing/hiding the browser and connecting to asset selection. The play HUD's
+## Tokens pebble opens and closes it through set_open; the pebble reads its picked state
+## from this container's visibility, so the container holds no reference to a button.
 
 signal asset_drag_started(pack_id: String, asset_id: String, variant_id: String, icon: Texture2D)
 
 const AddPackDialogScene := preload("res://scenes/ui/add_pack_dialog.tscn")
 
 @onready var asset_browser: AssetBrowser = $PanelContainer/VBox/AssetBrowser
-@onready var toggle_button: Button = %ToggleAssetBrowserButton
 @onready var add_pack_button: Button = %AddPackButton
 
 
@@ -61,9 +62,10 @@ func _on_asset_drag_started(
 	# behind it and drag again without reopening it.
 
 
-func _on_button_toggled(toggled_on: bool) -> void:
-	toggle_animated(toggled_on)
-	if toggled_on:
+## Opens (focusing the search) or closes the browser with its animation.
+func set_open(open: bool) -> void:
+	toggle_animated(open)
+	if open:
 		asset_browser.focus_current_search()
 
 
@@ -76,11 +78,6 @@ func _on_before_animate_in() -> void:
 # when the player clears them explicitly), including across a drag-place.
 func _on_before_animate_out() -> void:
 	UIManager.unregister_overlay(self)
-
-
-# Also untoggle the button when closed via ESC (without re-triggering toggled signal)
-func _on_after_animate_out() -> void:
-	toggle_button.set_pressed_no_signal(false)
 
 
 # =============================================================================

@@ -397,15 +397,28 @@ func test_the_play_hud_drawers_and_the_room_keep_every_shadow() -> void:
 	var drawer := menu.get("level_edit_panel") as LevelEditPanel
 	drawer.initialize(LevelData.new())
 	drawer._mark_dirty()
-	var drawer_panes: Array[StringName] = LevelEditPanel.PANE_IDS.duplicate()
-	drawer_panes.append(LevelEditPanel.EVENTS_ID)
-	for pane in drawer_panes:
-		if pane != drawer._rail.selected or not drawer.is_open:
-			drawer._on_rail_item_pressed(pane)
-		await _audit("visuals drawer on %s" % pane, drawer)
+	# The time pebble opens the Visuals card on a pane (UI mix card 5); the Events rise in their
+	# own card over the Events pebble (round 5), the room hangs under the name pebble, and the
+	# Tokens pebble opens the browser: every play card keeps its shadow inside the gutter.
+	for pane in LevelEditPanel.PANE_IDS:
+		drawer.open_pane(pane)
+		await _audit("visuals card on %s" % pane, drawer)
 	drawer.mark_clean()
 	drawer.close()
-	(menu.get("toggle_asset_browser_button") as Button).button_pressed = true
+	var hud := menu.get("hud") as PlayHud
+	hud.show()  # As at a table: the HUD shows once a map is out.
+	if hud.events_card.get_child_count() == 0:
+		hud.events_card.add_child(EventsPane.new())
+	hud.events_card.visible = true
+	await _audit("events card", hud)
+	hud.events_card.visible = false
+	var room_card := menu.get("room_drawer") as RoomDrawer
+	room_card.available = true
+	room_card.update_visibility()
+	room_card.open()
+	await _audit("room card", room_card)
+	room_card.close()
+	menu.call(&"_on_tokens_pressed")
 	await _audit("play HUD with the asset browser", menu.get_node("AssetBrowserContainer"))
 	play.free()
 	var room := RoomScreen.new()

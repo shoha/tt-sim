@@ -63,8 +63,11 @@ static func _build_drawer(panel: RoomPanel, layout: VBoxContainer) -> void:
 	scroll.add_child(column)
 	# After the column: RoomPanel reads the column as the scroll's first child.
 	ScrollBarFade.attach(scroll)
-	column.add_child(_build_players(panel))
-	column.add_child(_spacer(Vector2.ZERO))
+	# Over a table the plates already name everyone, so the card at plate width holds no players
+	# list (round 7); the rows are still built and kept current, only not shown.
+	var players := _build_players(panel)
+	players.visible = false
+	column.add_child(players)
 	column.add_child(_build_shelf(panel))
 	layout.add_child(_build_stage(panel))
 	# What is left of the drawer's height, between the action and the foot, while the column
@@ -148,7 +151,10 @@ static func _build_heading(panel: RoomPanel) -> VBoxContainer:
 ## its chip, Copy (a compact framed icon button, named in its tooltip) and Invite (a quiet
 ## button with its word), as a field's caption sits over its field. The caption over the row,
 ## not beside it, keeps the row inside the 396 drawer (beside it, the drawer's panel grew
-## past its width and under its rail).
+## past its width and under its rail). In the plate-wide card over a table (round 8) a Steam
+## code's chip and the two buttons beside it ran 288 wide in a 180 column, so there the caption
+## and the two icon buttons share the row and the code has its own line under them, the chip
+## as wide as the card, its words ellipsized only if a larger interface size runs them past it.
 static func _build_code_row(panel: RoomPanel) -> VBoxContainer:
 	var block := _vbox("CodeBlock", &"BoxContainerTight")
 	block.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -156,22 +162,31 @@ static func _build_code_row(panel: RoomPanel) -> VBoxContainer:
 	caption.name = "CodeCaption"
 	caption.text = CODE_CAPTION
 	caption.theme_type_variation = &"Caption"
-	block.add_child(caption)
 	var row := HBoxContainer.new()
 	row.name = "CodeRow"
-	row.theme_type_variation = &"BoxContainerSpaced"
+	row.theme_type_variation = &"BoxContainerTight" if panel.in_drawer else &"BoxContainerSpaced"
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	block.add_child(row)
 	var chip := PanelContainer.new()
 	chip.name = "CodeChip"
 	chip.theme_type_variation = &"CodeChip"
 	chip.tooltip_text = CODE_CAPTION
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(chip)
 	panel.code_label = Label.new()
 	panel.code_label.name = "Code"
 	panel.code_label.theme_type_variation = &"Code"
 	chip.add_child(panel.code_label)
+	if panel.in_drawer:
+		caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		row.add_child(caption)
+		block.add_child(row)
+		block.add_child(chip)
+		panel.code_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	else:
+		block.add_child(caption)
+		block.add_child(row)
+		row.add_child(chip)
 	panel.set_code("")
 	panel.copy_button = _button("Copy", "copy", "")
 	panel.copy_button.tooltip_text = "Copy code"
@@ -181,6 +196,12 @@ static func _build_code_row(panel: RoomPanel) -> VBoxContainer:
 	row.add_child(panel.copy_button)
 	panel.invite_button = _button("Invite", "share", "Invite")
 	panel.invite_button.tooltip_text = "Invite friends through Steam"
+	if panel.in_drawer:
+		# The card is plate wide over a table: Invite as compact as Copy, named in its tooltip.
+		panel.invite_button.text = ""
+		panel.invite_button.accessibility_name = "Invite friends"
+		panel.invite_button.custom_minimum_size = COMPACT
+		panel.invite_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(panel.invite_button)
 	return block
 
@@ -202,6 +223,13 @@ static func _build_shelf(panel: RoomPanel) -> VBoxContainer:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(label)
 	panel.add_button = _button("AddMap", "plus", "Add a map")
+	if panel.in_drawer:
+		# The plate-wide card (round 8): a small "+" beside Shelf, its words in the tooltip.
+		panel.add_button.text = ""
+		panel.add_button.tooltip_text = "Add a map"
+		panel.add_button.accessibility_name = "Add a map"
+		panel.add_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	head.add_child(panel.add_button)
 	panel.shelf_rows = _vbox("ShelfRows", &"")
 	panel.shelf_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -223,7 +251,7 @@ static func _build_shelf(panel: RoomPanel) -> VBoxContainer:
 
 ## The selected map and its action. The room shows it large in the centre (with no map
 ## selected the picture is the painted placeholder under what goes there). The drawer has only
-## the action, full width and named for the map (it ellipsizes, its tooltip the whole), or in
+## the action, full width and named for the map (it wraps, its tooltip the whole), or in
 ## its place a caption saying what moves the table (RoomModel.drawer_hint()).
 static func _build_stage(panel: RoomPanel) -> VBoxContainer:
 	var stage := _vbox("Stage", &"BoxContainerSpaced")
@@ -232,7 +260,9 @@ static func _build_stage(panel: RoomPanel) -> VBoxContainer:
 	panel.action_button.name = "Action"
 	if panel.in_drawer:
 		panel.action_button.custom_minimum_size = Vector2(0, ACTION_HEIGHT)
-		panel.action_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		# The plate-wide card (round 8): Move the table to a map wraps onto a second line rather
+		# than lose the map's name to an ellipsis (its tooltip still holds the whole).
+		panel.action_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		panel.hint_label = Label.new()
 		panel.hint_label.name = "Hint"
 		panel.hint_label.theme_type_variation = &"Caption"

@@ -44,10 +44,10 @@ static func run(base: Node, step: Dictionary) -> String:
 				roster.close()
 			return "closed"
 		"browser":
-			var toggle := root.find_child("ToggleAssetBrowserButton", true, false) as Button
-			if toggle == null:
-				return "no Add Token button"
-			toggle.button_pressed = true
+			var browser := root.find_child("AssetBrowserContainer", true, false)
+			if browser == null:
+				return "no asset browser"
+			browser.call(&"set_open", true)
 			return "browser open"
 		"place":
 			var tab: AvatarTab = null
