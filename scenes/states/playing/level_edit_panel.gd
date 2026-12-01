@@ -1,9 +1,12 @@
 class_name LevelEditPanel
 extends DrawerContainer
 
-## Slide-out drawer for real-time visual tuning during gameplay. A rail of seven
-## icons (sun, sky, color, weather, water, film, world) shows one pane at a time in a
-## PaneStack, with the foot (Revert look, Save look) pinned below it. Each pane owns the
+## The play screen's Visuals card for real-time visual tuning. Seven sections (sun, sky, color,
+## weather, water, film, world) show one at a time in a PaneStack, each opened by its own pebble
+## on the play HUD (the time pebble for Sun; board item 112, "C"), so the card holds one section
+## and no navigation: its rail is built for the selection only and never shown (rail_hidden). The
+## card hangs under the pebble that opened it (hang_at). Under the section, the Show values check,
+## then the foot (Revert look, Save look). Each pane owns the
 ## fields it edits (see LevelEditPane); the Sky and Color panes share an
 ## EnvironmentEditModel. The panel relays pane signals under the names
 ## GameplayMenuController has always listened to, tracks dirty state per pane
@@ -69,10 +72,9 @@ const RAIL_ITEMS: Array[Dictionary] = [
 	{"id": &"world", "icon": "ruler-measure", "tooltip": "World"},
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
-const RAIL_FOOTER_ITEMS: Array[Dictionary] = [
-	# A drawn gauge, not the "#" (it read as a typed character, heavier than its neighbours).
-	{"id": &"values", "icon": "gauge", "tooltip": "Show values"},
-]
+## The foot's check that shows every row's number.
+const VALUES_WORDS := "Show values"
+const VALUES_TIP := "Show each slider's number beside it"
 ## How long the foot takes to fade in when the first change stands.
 const FOOT_FADE_S := 0.18
 
@@ -106,6 +108,9 @@ var events_pane: EventsPane:
 	get:
 		return _stack.get_pane(EVENTS_ID) as EventsPane
 
+## The foot's Show values check (every PropertyRow's number), always on the card.
+var values_toggle: CheckBox
+
 var _env_model := EnvironmentEditModel.new()
 var _stack: PaneStack
 ## The state the drawer was last initialized with (initialize), or null before the first: a pane
@@ -136,10 +141,11 @@ var _fit_queued := false
 func _on_ready() -> void:
 	edge = DrawerEdge.RIGHT
 	drawer_width = 350.0
-	tab_width = 44.0
-	# Under the play HUD's time pebble, which opens it (UI mix card 5); its rail comes and goes
-	# with it.
+	tab_width = 0.0
+	# Under the play HUD's section pebbles, which open it one section at a time (board item 112,
+	# "C"): the rail keeps the selection and is never shown.
 	tab_top_margin = RoomDrawer.TOP
+	rail_hidden = true
 	# As tall as the pane on show, on the plates' paper, 16 px in from the edge (round 5 of card 5:
 	# no full-height drawer, one paper).
 	fit_height = true
@@ -149,7 +155,6 @@ func _on_ready() -> void:
 	rail_items = RAIL_ITEMS.duplicate()
 	if not events_in_rail:
 		rail_items = rail_items.filter(func(item: Dictionary) -> bool: return item.id != EVENTS_ID)
-	rail_footer_items = RAIL_FOOTER_ITEMS.duplicate()
 
 	var margin_node := _panel.get_child(0) as MarginContainer
 	if margin_node:
@@ -174,6 +179,16 @@ func _on_ready() -> void:
 	)
 	pane_requested.connect(_queue_fit.unbind(1))
 
+	# Show values lives at the card's foot, under every section (the rail's gauge went with the
+	# rail): one quiet check, always there, never a fill.
+	values_toggle = CheckBox.new()
+	values_toggle.name = "ValuesToggle"
+	values_toggle.text = VALUES_WORDS
+	values_toggle.tooltip_text = VALUES_TIP
+	values_toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
+	content_container.add_child(values_toggle)
+	values_toggle.toggled.connect(_on_values_toggled)
+
 	# Pinned footer: the scene-defined ButtonsRow moves under the stack.
 	# remove_child() clears `owner` on the moved subtree, which breaks the
 	# %unique_name lookups; re-establish ownership afterwards.
@@ -186,7 +201,6 @@ func _on_ready() -> void:
 	# The first open selects the rail's first item (DrawerContainer.open), which shows it.
 	pane_requested.connect(_on_pane_requested)
 	_update_foot()
-	rail_footer_pressed.connect(_on_rail_footer_pressed)
 	_values_visible = UiPreferences.load_show_values()
 	_apply_values_visible()
 
@@ -322,20 +336,41 @@ func _update_foot() -> void:
 		_foot_tween.tween_property(_foot, "modulate:a", 1.0, FOOT_FADE_S)
 
 
-func _on_rail_footer_pressed(id: StringName) -> void:
-	if id != &"values":
+## Turns every row's numeric chip on or off (the foot's Show values check does this).
+func toggle_values() -> void:
+	values_toggle.button_pressed = not _values_visible
+
+
+## Stands the open card's left edge at canvas x `left` (the pebble that opened it), kept
+## PlayHud.EDGE inside the canvas on both sides; a card that would pass the right edge stands
+## right-aligned. An open card glides there, a closed one opens there.
+func hang_at(left: float) -> void:
+	var local := left - get_global_rect().position.x
+	var inset := clampf(
+		size.x - local - drawer_width, PlayHud.EDGE, maxf(size.x - drawer_width - PlayHud.EDGE, 0.0)
+	)
+	if is_equal_approx(inset, edge_inset):
 		return
-	_values_visible = not _values_visible
+	edge_inset = inset
+	if not is_open or _sled == null:
+		return
+	var glide := create_tween().set_trans(UiMotion.ARRIVE_TRANS).set_ease(Tween.EASE_OUT)
+	glide.tween_property(_sled, "position:x", _get_sled_x(), UiMotion.STATE_S)
+
+
+func _on_values_toggled(on: bool) -> void:
+	if on == _values_visible:
+		return
+	_values_visible = on
 	UiPreferences.save_show_values(_values_visible)
 	_apply_values_visible()
 
 
 ## One toggle for every row in every pane made so far (a pane made later takes it in
-## _on_pane_built), mirrored on the rail footer item.
+## _on_pane_built), mirrored on the foot's check.
 func _apply_values_visible() -> void:
 	_apply_values_to(_stack)
-	set_footer_item_active(&"values", _values_visible)
-	set_footer_item_tooltip(&"values", "Hide values" if _values_visible else "Show values")
+	values_toggle.set_pressed_no_signal(_values_visible)
 
 
 ## Every PropertyRow under `root` shows its numeric chip or not, per the toggle.

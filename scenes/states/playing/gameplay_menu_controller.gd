@@ -117,6 +117,7 @@ func _build_hud() -> void:
 	level_edit_panel.drawer_opened.connect(_sync_picked)
 	level_edit_panel.drawer_closed.connect(_on_visuals_closed)
 	level_edit_panel.pane_requested.connect(_sync_picked)
+	hud.add_sections(LevelEditPanel.RAIL_ITEMS.filter(_is_hud_section), _on_section_pressed)
 	_browser = get_node("AssetBrowserContainer") as Control
 	_browser.visibility_changed.connect(_sync_picked)
 	# The plates rebuild on what changes them, never per frame. Bound methods only (never
@@ -163,23 +164,47 @@ func _all_tokens() -> Array:
 	return get_tree().get_nodes_in_group(BoardToken.GROUP_NAME)
 
 
-## The time pebble (the GM's): opens the Visuals under it on the pane last shown (Sky the first
-## time), or closes them.
+## The time pebble (the GM's) is the Sun section's pebble: it opens the Visuals on Sun, or closes
+## them.
 func _on_time_pressed() -> void:
-	if level_edit_panel.is_open:
+	_on_section_pressed(&"sun")
+
+
+## A section pebble (board item 112, "C"): opens the Visuals card on that one section, hung under
+## the pebble, or closes it when it shows that section already.
+func _on_section_pressed(id: StringName) -> void:
+	if level_edit_panel.open_pane_id() == id:
 		level_edit_panel.close()
 		return
-	level_edit_panel.open()
+	var pebble := hud.time_pebble if id == &"sun" else hud.section_pebble(id)
+	if pebble != null:
+		level_edit_panel.hang_at(pebble.get_global_rect().position.x)
+	level_edit_panel.open_pane(id)
+
+
+## Whether a Visuals section gets its own HUD pebble (Sun is the time pebble's; Events have theirs).
+static func _is_hud_section(item: Dictionary) -> bool:
+	return item.id != &"sun" and item.id != LevelEditPanel.EVENTS_ID
+
+
+## The pebble of the section on show reads picked and wears its word (after an open has landed:
+## the pane is requested before the drawer counts as open).
+func _sync_sections() -> void:
+	if hud == null:
+		return
+	var shown := level_edit_panel.open_pane_id()
+	hud.set_picked(hud.time_pebble, shown == &"sun")
+	hud.pick_section(shown)
 
 
 ## The Events pebble (the GM's): its card rises from it (HUD's events_card), the pane made and
 ## handed to the brushes on the first open (round 5: Events no longer share the Visuals' drawer).
 func _on_events_pressed() -> void:
 	var card := hud.events_card
-	if not card.visible and card.get_child_count() == 0 and play_events != null:
+	if not card.visible and hud.events_body.get_child_count() == 0 and play_events != null:
 		var pane := EventsPane.new()
 		pane.name = "EventsPane"
-		card.add_child(pane)
+		hud.events_body.add_child(pane)
 		play_events.attach_pane(pane)
 	card.visible = not card.visible
 	_sync_picked()
@@ -215,9 +240,11 @@ func _game_measure_tool() -> Node:
 func _sync_picked(_arg: Variant = null) -> void:
 	if hud == null:
 		return
-	hud.set_picked(hud.time_pebble, level_edit_panel.is_open)
+	_sync_sections()
+	_sync_sections.call_deferred()
 	hud.set_picked(hud.events_pebble, hud.events_card.visible)
 	hud.set_picked(hud.name_pebble, room_drawer.is_open)
+	hud.fade_plates(room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
 	var tool := _game_measure_tool()
 	hud.set_picked(hud.measure_pebble, tool != null and bool(tool.call(&"is_active")))

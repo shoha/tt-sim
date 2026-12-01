@@ -75,7 +75,7 @@ const INK := Color("#2A3326")
 ## An ink fill under the pointer and pressed (a picked tile hovered): a step deeper each.
 const INK_HOVER := Color("#232B20")
 const INK_PRESS := Color("#1C2319")
-## Captions and placeholders on the sheet (Nunito 600 or heavier at 15 px and under).
+## Captions and placeholders on the sheet (Urbanist 600 or heavier at 15 px and under).
 const INK_SOFT := Color("#475143")
 ## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
 const PEBBLE_SOFT := Color("#3F483B")
