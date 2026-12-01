@@ -3,9 +3,9 @@ extends GutTest
 ## WaterGrid). The layer law: TerraDerive.tile_bytes kind 7 holds, at every derive sample that is a
 ## document sample, the depth WL - H2 (0 where dry) and the level where wet, as write_doc writes
 ## them, and a held drawn river reports the samples it moved (wl_rect); the pool at the press (a
-## drawn river over a stub) holds water. The grid law: through a live river held in the game's path the
-## water grid's layers hold the derive's kind 7, bit for bit, and the release writes the bodies. The
-## pointer rules: while held, the pen meets the ground the stroke started from (the stroke's own
+## drawn river over a stub) holds water. The grid law: through a live river held in the game's path
+## the water grid's layers hold the derive's kind 7, bit for bit, and the release writes the bodies.
+## The pointer rules: while held, the pen meets the ground the stroke started from (the stroke's own
 ## carve never moves it), and over water it stops at the water standing at the stroke's start,
 ## never at the stroke's own new water.
 
