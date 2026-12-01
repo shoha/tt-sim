@@ -1,7 +1,8 @@
 extends GutTest
 ## GroundFormMap (card look-relief): the landform map the painted ground's aspect light reads. Its
-## size follows the map's extent at about TEXEL_M per texel, it low-passes a bump a bush wide away
-## while a hill's slope survives, and PainterGroundField binds it beside the shading field.
+## size follows the map's extent at about TEXEL_M per texel, its two slopes keep a hill's side and
+## lose a bump a bush wide, a worker's build is the synchronous one's bytes, and PainterGroundField
+## builds it off the main thread while the ground is edited and binds it beside the shading field.
 
 
 func _doc(cells: Vector2i) -> MapDocument:
@@ -14,35 +15,96 @@ func _doc(cells: Vector2i) -> MapDocument:
 	return doc
 
 
-func test_the_size_follows_the_extent() -> void:
-	var doc := _doc(Vector2i(20, 30))
-	var img := GroundFormMap.form_image(doc)
-	var ext := doc.extent_m()
-	assert_eq(img.get_format(), Image.FORMAT_RH)
-	assert_eq(img.get_width(), maxi(2, roundi(ext.x / GroundFormMap.TEXEL_M)))
-	assert_eq(img.get_height(), maxi(2, roundi(ext.y / GroundFormMap.TEXEL_M)))
-
-
-func test_a_small_bump_fades_and_a_slope_stays() -> void:
-	var doc := _doc(Vector2i(30, 30))
+## A slope of `grade` m/m along x with a 1 m bump one metre across in the middle.
+func _slope_doc(cells: int, grade: float) -> MapDocument:
+	var doc := _doc(Vector2i(cells, cells))
 	var w := doc.samples_x()
 	var d := doc.samples_z()
 	var step := doc.sample_step().x
-	# A 1 m bump one metre across in the middle, on a slope of 0.2 m/m along x.
 	var heights := doc.heights
 	for z in d:
 		for x in w:
 			var bump := 1.0 if (absi(x - w / 2) <= 2 and absi(z - d / 2) <= 2) else 0.0
-			heights[z * w + x] = 0.2 * x * step + bump
+			heights[z * w + x] = grade * x * step + bump
 	doc.heights = heights
-	var img := GroundFormMap.form_image(doc)
+	return doc
+
+
+func _form(doc: MapDocument) -> Image:
+	return GroundFormMap.form_image(doc.heights, doc.samples_x(), doc.samples_z(), doc.extent_m())
+
+
+func test_the_size_follows_the_extent() -> void:
+	var doc := _doc(Vector2i(20, 30))
+	var img := _form(doc)
+	var ext := doc.extent_m()
+	assert_eq(img.get_format(), Image.FORMAT_RGBAH)
+	assert_eq(img.get_width(), maxi(2, roundi(ext.x / GroundFormMap.TEXEL_M)))
+	assert_eq(img.get_height(), maxi(2, roundi(ext.y / GroundFormMap.TEXEL_M)))
+
+
+func test_both_slopes_keep_a_hill_and_lose_a_small_bump() -> void:
+	var img := _form(_slope_doc(30, 0.2))
 	var cx := img.get_width() / 2
 	var cz := img.get_height() / 2
-	var texel := doc.extent_m().x / img.get_width()
-	var slope := (img.get_pixel(cx + 2, cz + 5).r - img.get_pixel(cx - 2, cz + 5).r) / (4.0 * texel)
-	assert_almost_eq(slope, 0.2, 0.03, "the landform's slope survives the low pass")
-	var expected := 0.2 * (cx + 0.5) * texel
-	assert_lt(absf(img.get_pixel(cx, cz).r - expected), 0.25, "the bump is mostly gone")
+	var away := img.get_pixel(cx, cz + 5)
+	assert_almost_eq(away.r, 0.2, 0.03, "the fine slope along x survives the low pass")
+	assert_almost_eq(away.b, 0.2, 0.03, "and the coarse one")
+	assert_almost_eq(away.g, 0.0, 0.03, "no slope across it")
+	assert_almost_eq(away.a, 0.0, 0.03)
+	# Beside the bump (a texel either side of it) the fine slope is bent a little, the coarse less.
+	for dx in [-1, 1]:
+		var near := img.get_pixel(cx + dx, cz)
+		assert_almost_eq(near.r, 0.2, 0.12, "the bump is mostly gone from the fine slope")
+		assert_almost_eq(near.b, 0.2, 0.05, "and all but gone from the coarse")
+
+
+func test_a_worker_build_is_the_synchronous_build() -> void:
+	var doc := _slope_doc(24, 0.15)
+	var job := GroundFormMap.job(doc)
+	var task := WorkerThreadPool.add_task(GroundFormMap.run.bind(job), false, "form test")
+	WorkerThreadPool.wait_for_task_completion(task)
+	var image: Image = job["image"]
+	assert_eq(image.get_data(), _form(doc).get_data())
+
+
+func test_an_edit_builds_the_form_on_a_worker_and_lands_it() -> void:
+	var doc := MapDocument.create_flat(Vector2i(24, 24), "grass_meadow", "test", 7)
+	var heights := doc.heights.duplicate()
+	for z in doc.samples_z():
+		for x in doc.samples_x():
+			var p := doc.sample_to_world(Vector2(x, z))
+			heights[doc.sample_index(x, z)] = sin(p.x * 0.2) * 2.0
+	doc.heights = heights
+	var map := Node3D.new()
+	add_child_autofree(map)
+	var terrain := AuthoredTerrain.create(doc)
+	map.add_child(terrain)
+	var keeper := PainterGroundField.new()
+	keeper.sync(terrain, [])
+	assert_false(keeper.building_form(), "a new terrain's first form is built at once")
+	var first := keeper.form().texture()
+	assert_not_null(first)
+	assert_eq(keeper.form().image().get_data(), _form(doc).get_data())
+	heights = doc.heights.duplicate()
+	for i in heights.size():
+		heights[i] = -heights[i]
+	doc.heights = heights
+	terrain.ground_edited.emit(Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
+	# Past the wait between builds (real time: the frames of a headless run are short).
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < PainterGroundField.FORM_EVERY_MS + 20:
+		OS.delay_msec(10)
+	keeper.sync(terrain, [])
+	assert_true(keeper.building_form(), "an edit's form runs on a worker")
+	var frames := 0
+	while keeper.building_form() and frames < 300:
+		await wait_process_frames(1)
+		frames += 1
+	assert_false(keeper.building_form(), "landed in %d frames" % frames)
+	assert_eq(keeper.form().texture(), first, "the same texture object, so bound materials follow")
+	assert_eq(keeper.form().image().get_data(), _form(doc).get_data(), "the edited heights' form")
+	keeper.release()
 
 
 func test_the_field_binds_the_form_beside_the_shading_field() -> void:

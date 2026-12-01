@@ -24,9 +24,10 @@ extends RefCounted
 ## The samples of a dirty rect from which the update runs on a worker (about 6 ms of GDScript here;
 ## a held stroke's every-third-frame rect, about 2100 samples, stays synchronous).
 const ASYNC_SAMPLES := 4096
-## The landform map (GroundFormMap) is rebuilt at most this often while the ground is edited (ms);
-## the last edit's rebuild follows on a frame once the wait has passed.
-const FORM_EVERY_MS := 250
+## The landform map (GroundFormMap) is rebuilt on a worker while the ground is edited, at most this
+## often (ms, from one build's start to the next); the last edit's rebuild follows on a frame once
+## the wait has passed. The main thread only copies the heights and uploads the small texture.
+const FORM_EVERY_MS := 150
 
 ## The tasks let go of before they completed, waited for once each has (_reap()); process wide.
 static var _abandoned := PackedInt64Array()
@@ -38,9 +39,14 @@ var whole_updates := 0
 
 var _field := GroundShadeField.new()
 var _form := GroundFormMap.new()
-## The heights changed since the form was last built, and when it was (msec).
+## The heights changed since the form was last built, and when its last build started (msec).
 var _form_dirty := true
 var _form_at := 0
+## The next build runs now on this thread (a new terrain: its first frame has its form).
+var _form_now := true
+## The worker build in flight: its task id (-1 for none) and its job (GroundFormMap.job()).
+var _form_task := -1
+var _form_job: Dictionary = {}
 var _terrain: AuthoredTerrain = null
 var _dirty := Rect2i()
 ## The heights may have changed anywhere (a new terrain, a rebuild): the next sync() compares all.
@@ -121,6 +127,11 @@ func release() -> void:
 	_whole = true
 	_materials = []
 	_form_dirty = true
+	_form_now = true
+	if _form_task >= 0:
+		_abandon(_form_task)
+	_form_task = -1
+	_form_job = {}
 	_unwatch_form()
 
 
@@ -157,9 +168,13 @@ static func abandoned_count() -> int:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE and _task >= 0:
-		# Only static functions here: the object's own methods fail in a RefCounted's predelete.
+	if what != NOTIFICATION_PREDELETE:
+		return
+	# Only static functions here: the object's own methods fail in a RefCounted's predelete.
+	if _task >= 0:
 		_abandon(_task)
+	if _form_task >= 0:
+		_abandon(_form_task)
 
 
 ## Follows what is dirty (the whole grid, or the dirty rect: on a worker when it is large and
@@ -191,23 +206,76 @@ func _bind() -> void:
 		material.set_shader_parameter(&"form_present", form != null)
 
 
-## The landform map follows the heights: built now when it is dirty and FORM_EVERY_MS has passed
-## since the last build, else on the frame that passes it (the texture object stays the same, so
-## the bound materials follow).
+## The landform map follows the heights (card look-relief round 2: off the main thread). A new
+## terrain's first build runs here, so its first frame has its form; after that each build runs on
+## a WorkerThreadPool task over a copy of the heights (GroundFormMap.job()), started once the edits
+## have made it dirty and FORM_EVERY_MS has passed since the last start, and the frame that finds it
+## completed takes its image (the texture object stays the same, so the bound materials follow).
+## Polled once a frame while a build runs or waits; the main thread never waits for a task that has
+## not completed (release() abandons it, reaped once it has).
 func _bring_up_form() -> void:
+	if _form_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_form_task):
+			_watch_form()
+			return
+		WorkerThreadPool.wait_for_task_completion(_form_task)
+		_form.adopt(_form_job["image"])
+		_form_task = -1
+		_form_job = {}
 	if not _form_dirty or not is_instance_valid(_terrain) or _terrain.document == null:
 		_unwatch_form()
 		return
 	var now := Time.get_ticks_msec()
-	if _form.texture() != null and now - _form_at < FORM_EVERY_MS:
-		var tree := Engine.get_main_loop() as SceneTree
-		if tree != null and not tree.process_frame.is_connected(_bring_up_form):
-			tree.process_frame.connect(_bring_up_form)
+	if _form_now or _form.texture() == null:
+		_form.build(_terrain.document)
+		_form_now = false
+	elif now - _form_at < FORM_EVERY_MS:
+		_watch_form()
 		return
-	_form.build(_terrain.document)
+	else:
+		_form_job = GroundFormMap.job(_terrain.document)
+		# The script's static function: the task never calls into this object.
+		_form_task = WorkerThreadPool.add_task(
+			GroundFormMap.run.bind(_form_job), false, "GroundFormMap.build"
+		)
+		_watch_form()
 	_form_at = now
 	_form_dirty = false
-	_unwatch_form()
+	if _form_task < 0:
+		_unwatch_form()
+
+
+## Lands the landform map's worker build in flight now, waiting for it if it has not completed
+## (tests, and a caller that needs the form now); false when none was in flight. Edits since its
+## start follow on a frame.
+func finish_form() -> bool:
+	if _form_task < 0:
+		return false
+	WorkerThreadPool.wait_for_task_completion(_form_task)
+	_form.adopt(_form_job["image"])
+	_form_task = -1
+	_form_job = {}
+	if _form_dirty:
+		_watch_form()
+	else:
+		_unwatch_form()
+	return true
+
+
+## Whether a worker build of the landform map is in flight (tests, probes).
+func building_form() -> bool:
+	return _form_task >= 0
+
+
+## The landform map (tests and probes).
+func form() -> GroundFormMap:
+	return _form
+
+
+func _watch_form() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and not tree.process_frame.is_connected(_bring_up_form):
+		tree.process_frame.connect(_bring_up_form)
 
 
 func _unwatch_form() -> void:
