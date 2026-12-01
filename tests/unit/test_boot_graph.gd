@@ -39,7 +39,10 @@ extends GutTest
 ## ring inside a tile's or card's edge and the switch's hover pill, two short StyleBox scripts the
 ## generated themes embed, and the slider's focus ring overlay UIManager hooks to the viewport's
 ## focus; none names another script.
-const LIMIT_SCRIPTS := 354
+## 356 with PickRingOverlay and PlaceholderPicture (round 4): the pick ring drawn over a tile's or
+## card's picture, and the picture a tile with none shows; small, and each names only primitives
+## the graph already holds.
+const LIMIT_SCRIPTS := 356
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(

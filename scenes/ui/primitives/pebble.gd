@@ -38,7 +38,7 @@ const CAP := 0.705
 @export var kind: Kind = Kind.QUIET:
 	set(value):
 		kind = value
-		theme_type_variation = VARIATIONS[kind]
+		_sync_plate()
 		_refit()
 
 ## The words. (Button.text stays empty: the row draws them.)
@@ -90,6 +90,14 @@ const CAP := 0.705
 		chevron_down = value
 		if _chevron:
 			_chevron.rotation = PI * 0.5 if value else 0.0
+
+## The pebble lies on the desk's wood (DeskRule.mark sets it): disabled, it keeps a flat plate of
+## the sheet's paper (its kind's <kind>OnDesk variation) instead of the hollow form, whose grain
+## showed through its words (ruling 1, round 4). On the sheet and the parchment it stays hollow.
+@export var on_desk: bool = false:
+	set(value):
+		on_desk = value
+		_sync_plate()
 
 var _icon: TextureRect
 var _words: Label
@@ -160,9 +168,19 @@ func _notification(what: int) -> void:
 		_refit()
 
 
+## The kind's variation, or its <kind>OnDesk twin (disabled is the paper plate) on the desk for
+## the kinds the desk allows.
+func _sync_plate() -> void:
+	var variation: StringName = VARIATIONS[kind]
+	if on_desk and kind != Kind.GHOST:
+		variation = StringName(String(variation) + "OnDesk")
+	if theme_type_variation != variation:
+		theme_type_variation = variation
+
+
 func _draw() -> void:
 	# The words and glyphs follow the kind and disabled (Button redraws on either change).
-	var variation := &"PebbleWordsSoft" if disabled else _words_variation()
+	var variation := &"PebbleWordsOff" if disabled else _words_variation()
 	if _words.theme_type_variation != variation:
 		_words.theme_type_variation = variation
 	var tint := ThemeColors.of(self, _ink_role())
@@ -181,7 +199,7 @@ func _words_variation() -> StringName:
 
 func _ink_role() -> StringName:
 	if disabled:
-		return ThemeColors.TEXT_SOFT
+		return ThemeColors.TEXT_OFF
 	match kind:
 		Kind.PRIMARY:
 			return ThemeColors.ON_ACCENT

@@ -44,6 +44,10 @@ const RADIUS_PILL := 64
 ## The ink ring that marks a picked card or row, on its own edge (inside it, so it moves
 ## nothing; focus is the double ring 4 px outside).
 const PICK_RING := 3
+## How far a picture tile's or a card's pick ring stands inside its edge (UI mix card 2 round 4,
+## ruling 2): the 1 px rim, then a band of the fill 3 px wide, so the band holds 3 real px down to
+## Interface size 1.0; the ring lies over the picture's frame (PickRingOverlay).
+const PICK_BAND_INSET := 4
 
 # Type scale (T1): the mix's four sizes. The earlier roles keep their names and take a step:
 # the wordmark and a screen's title the heading size, a section heading the title size, a
@@ -225,9 +229,10 @@ func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 ## The pick of a tile or a card (PickRingStyle): `rest` (a box() item) with an ink ring `width`
 ## px wide laid `inset` px INSIDE its edge, a band of the fill between it and the rim, so it never
 ## reads as the focus ring, which stands outside with its cream gap. The content margins should
-## clear inset + width. `extra` goes on the rest box (a hovered pick's fill, its lift).
+## clear inset + width, unless `over` lays the ring over the content (a picture's frame; drawn by
+## PickRingOverlay). `extra` goes on the rest box (a hovered pick's fill, its lift).
 func picked_inside(
-	rest: Dictionary, radius: int, inset := 2, width := PICK_RING, extra := {}
+	rest: Dictionary, radius: int, inset := 2, width := PICK_RING, extra := {}, over := false
 ) -> Dictionary:
 	var shown: Dictionary = inherit(rest, extra)
 	var style := {
@@ -238,6 +243,7 @@ func picked_inside(
 		ring_width = width,
 		ring_inset = inset,
 		corner_radius = radius,
+		over_content = over,
 	}
 	for side: String in ["left", "top", "right", "bottom"]:
 		style["content_margin_" + side] = shown.get("content_margin_" + side, 0)

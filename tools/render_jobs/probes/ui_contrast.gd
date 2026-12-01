@@ -59,9 +59,10 @@ static func run(base: Node, step: Dictionary) -> String:
 static func add(
 	owner: Control, name: String, kind: String, fg: Callable, bg: Callable, judged := true
 ) -> void:
-	entries.append(
-		{"name": name, "kind": kind, "fg": fg, "bg": bg, "owner": owner, "judged": judged}
-	)
+	# Words are held to 4.5:1 on every ground in every state (round 4, ruling 1): a text row is
+	# never info.
+	var held := judged or kind == "text"
+	entries.append({"name": name, "kind": kind, "fg": fg, "bg": bg, "owner": owner, "judged": held})
 
 
 ## `rect` in `control`'s local px, as a canvas rect.

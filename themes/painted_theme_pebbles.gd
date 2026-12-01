@@ -31,6 +31,9 @@ const GLYPH_DISC_L := 0.87
 ## 1 px rim, so the ring (1 to 4 px in) clears the picture in the tile's 4 px pads and no tile
 ## row grows (round 3 tried 2 in with 6 px pads: the village rows grew 4 px past their budget).
 const PICK_INSET := 1
+## A disabled picture's opacity over the paper behind its hollow tile (ruling 4: 40-50% faded
+## toward the surface).
+const PICTURE_OFF_ALPHA := 0.55
 
 
 ## Every control of the base, then the primitives' variations (the leaves extend this file).
@@ -129,6 +132,15 @@ func _define_pebble_buttons() -> void:
 		ThemeColors.PANE, ThemeColors.SURFACE_HOVER, ThemeColors.SURFACE_PRESS, ThemeColors.TEXT, true
 	)
 	define_variant_style("PebbleQuiet", "Button", desk)
+	# A pebble that cannot act ON THE DESK's wood (ruling 1, round 4): hollow showed the grain
+	# through it (its soft words 2.9:1 on lit wood, about 1:1 on the darkest grain), so there it
+	# keeps a flat plate of the sheet's paper: the pebble's shape, no shadow or lift, the faint rim,
+	# the warm soft words 8:1 on it (the plate 8.6:1 on the darkest grain). Each kind the desk
+	# allows has its <kind>OnDesk twin, which Pebble.on_desk picks.
+	var plate := box(c(ThemeColors.PANE), PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
+	var on_desk := {Pebble = quiet, PebblePrimary = primary, PebblePicked = picked, PebbleQuiet = desk}
+	for kind: String in on_desk:
+		define_variant_style(kind + "OnDesk", "Button", inherit(on_desk[kind], {disabled = plate}))
 	# A segment: a sheet pill with a 2 px track rim (3:1 on cards and pebbles), picked the ink fill
 	# with cream words.
 	var seg := box(
@@ -164,6 +176,16 @@ func _define_pebble_buttons() -> void:
 	row.disabled = clear
 	define_variant_style("PlateHead", "Button", row)
 	define_variant_style("PlateRow", "Button", inherit(row, {font = font_body}))
+	# A plate's "and N more" row: a token row's pads (its words start where the names do), the
+	# strong face so it reads as the way to the rest.
+	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))
+	# The Settings sections' row: its words start on the content column (TabContentMargin's sides),
+	# no room above or below (ruling 13: centred, the picked tab aligned to nothing).
+	define_variant_style(
+		"SectionRailMargin",
+		"MarginContainer",
+		{margin_left = SPACE_4, margin_right = SPACE_4, margin_top = 0, margin_bottom = 0}
+	)
 	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})
 	define_variant_style("TabRow", "HBoxContainer", {separation = SPACE_2})
@@ -193,6 +215,16 @@ func _define_pebble_words() -> void:
 	)
 	define_variant_style(
 		"PebbleWordsSoft", "Label", inherit(words, {font_color = c(ThemeColors.TEXT_SOFT)})
+	)
+	# A pebble that cannot act: the one warm soft ink of what is off (round 4).
+	define_variant_style(
+		"PebbleWordsOff", "Label", inherit(words, {font_color = c(ThemeColors.TEXT_OFF)})
+	)
+	# A Settings section picked in the sunken well (IconRail.PickLook.WELL): its word in ink.
+	define_variant_style(
+		"RailLabelPicked",
+		"Label",
+		{font = font_caption, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	)
 	var small := {font = font_strong, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	define_variant_style("PebbleCountLabel", "Label", small)
@@ -252,20 +284,21 @@ func _define_inset_field() -> void:
 	var rimmed: Dictionary = edge(2, c(ThemeColors.TEXT_SOFT))
 	var fill := c(ThemeColors.SURFACE_INSET)
 	var well := box(fill, PEBBLE_RADIUS, CONTROL_PAD_H + 2, CONTROL_PAD_V, rimmed)
+	# A field that cannot be edited is hollow like every kind (ruling 5, round 4: with its fill a
+	# value in soft words read as a live field's placeholder), its words the warm soft ink;
+	# InsetField hides its inner shade then.
 	var field := {
 		normal = well,
 		focus = ring(PEBBLE_RADIUS),
-		read_only = inherit(well, {border_color = c(ThemeColors.TRACK)}),
+		read_only = hollow(well),
+		font_uneditable_color = c(ThemeColors.TEXT_OFF),
 	}
 	define_variant_style("InsetField", "LineEdit", field)
 	var search: Dictionary = inherit(well, {content_margin_left = 44})
 	define_variant_style(
 		"InsetFieldSearch",
 		"LineEdit",
-		inherit(
-			field,
-			{normal = search, read_only = inherit(search, {border_color = c(ThemeColors.TRACK)})}
-		)
+		inherit(field, {normal = search, read_only = hollow(search)})
 	)
 	# The inner top shade: a top border in the shadow role, blended inward, inside the 2 px rim.
 	var shade := box(Color(c(ThemeColors.SHADOW), 0.0), PEBBLE_RADIUS)
@@ -282,14 +315,22 @@ func _define_inset_field() -> void:
 		true
 	)
 	define_variant_style("InsetFieldShade", "Panel", {panel = shade})
+	# A field whose words cannot be used: the 2 px rim in the danger role (InsetField.error).
+	var wrong := box(Color(c(ThemeColors.DANGER), 0.0), PEBBLE_RADIUS)
+	wrong.merge(edge(2, c(ThemeColors.DANGER)), true)
+	wrong.draw_center = false
+	define_variant_style("InsetFieldError", "Panel", {panel = wrong})
 
 
-## A picture tile (the biome tiles, a paint's crop): a card's pick, so an ink ring INSIDE its edge
-## (picked_inside: 3 px of ink just inside the 1 px rim), the words and any glyph staying ink,
-## never the small controls' ink fill; focus stays outside with its cream gap. The 4 px pads clear
-## the ring, so the picture never covers it. An icon-over-word choice tile (the Sun
-## pane's Sunlight and Shadows) is not a picture tile: it is a segment, the Tile variation, picked
-## by the ink fill.
+## A picture tile (the biome tiles, a paint's crop): a card's pick, so an ink ring INSIDE its edge,
+## the words staying ink, never the small controls' ink fill; focus stays outside with its cream
+## gap. Round 4 (ruling 2): the ring stands PICK_BAND_INSET in (the 1 px rim, then 3 px of the
+## tile's fill) and lies over the picture's frame (PickRingOverlay draws it after the picture), so
+## the tile keeps its size and its 4 px pads. The picture is never tinted (white in every state)
+## and, disabled, fades toward the paper behind the hollow tile (PICTURE_OFF_ALPHA), never darker
+## than at rest. A tile with no picture shows TileRow.placeholder_picture(). An icon-over-word
+## choice tile (the Sun pane's Sunlight and Shadows) is not a picture tile: it is a segment, the
+## Tile variation, picked by the ink fill.
 func _define_picture_tile() -> void:
 	var pad := PICK_INSET + PICK_RING
 	var rim_1 := edge(1, c(ThemeColors.EDGE))
@@ -298,13 +339,16 @@ func _define_picture_tile() -> void:
 	var style := {
 		normal = tile,
 		hover = inherit(tile, deeper),
-		pressed = picked_inside(tile, RADIUS_CONTROL, PICK_INSET),
-		hover_pressed = picked_inside(tile, RADIUS_CONTROL, PICK_INSET, PICK_RING, deeper),
+		pressed = picked_inside(tile, RADIUS_CONTROL, PICK_BAND_INSET, PICK_RING, {}, true),
+		hover_pressed =
+		picked_inside(tile, RADIUS_CONTROL, PICK_BAND_INSET, PICK_RING, deeper, true),
 		disabled = hollow(tile),
 	}
 	for state: String in ["pressed_", "hover_pressed_"]:
 		style["font_%scolor" % state] = c(ThemeColors.TEXT)
-		style["icon_%scolor" % state] = c(ThemeColors.TEXT)
+	for state: String in ["normal_", "hover_", "pressed_", "hover_pressed_", "focus_"]:
+		style["icon_%scolor" % state] = Color.WHITE
+	style.icon_disabled_color = Color(1.0, 1.0, 1.0, PICTURE_OFF_ALPHA)
 	define_variant_style("PictureTile", "Tile", style)
 
 
@@ -312,16 +356,19 @@ func _define_picture_tile() -> void:
 ## strokes alone): info a lake tint, success pine, warning a clear ochre, danger brick, each the
 ## sheet's cream leaning toward the hue until it reaches GLYPH_DISC_L, so the four sit at one
 ## lightness step and the glyph keeps its contrast on each. No grey: info's glyph is ink, its disc
-## the lake (round 3).
+## a clear lake (round 4: leaned from the cream toward the deep LAKE it read grey; LAKE_DISC is
+## already at the discs' lightness, so it is taken as it is, b* -20).
 func _define_glyph_discs() -> void:
 	var hues := {
-		ThemeColors.STATE: ThemeColors.LAKE,
+		ThemeColors.STATE: ThemeColors.LAKE_DISC,
 		ThemeColors.SUCCESS: c(ThemeColors.SUCCESS),
 		ThemeColors.WARNING: c(ThemeColors.WARNING_FILL),
 		ThemeColors.DANGER: c(ThemeColors.DANGER),
 	}
 	for role: StringName in hues:
-		var tint := tint_to_lightness(c(ThemeColors.PANE), hues[role], GLYPH_DISC_L)
+		var tint: Color = hues[role]
+		if role != ThemeColors.STATE:
+			tint = tint_to_lightness(c(ThemeColors.PANE), tint, GLYPH_DISC_L)
 		define_variant_style(
 			"GlyphDisc" + String(role).capitalize(), "Panel", {panel = box(tint, RADIUS_PILL)}
 		)

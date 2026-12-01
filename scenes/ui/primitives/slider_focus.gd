@@ -12,6 +12,9 @@ extends Control
 ## focus; it stays as the slider's child, drawing only while the slider has focus.
 
 const NODE_NAME := "SliderFocus"
+## How much taller than the slider the ring stands, each way (round 4: it nearly touched the lit
+## knob's rim).
+const GROW_Y := 2.0
 
 
 ## Gives `control` its ring when it is a slider that has none yet.
@@ -48,7 +51,25 @@ func _ready() -> void:
 func _draw() -> void:
 	if not is_lit():
 		return
-	draw_style_box(ring_style(), Rect2(Vector2.ZERO, size))
+	draw_style_box(ring_style(), ring_rect())
+
+
+## The rect the ring is laid round: GROW_Y taller than the slider each way, and as long as makes
+## its round ends concentric with the lit knob at either end of the track (the knob's centre
+## stands half its width in from the slider's end), so at 0 and at 1 the knob sits in the ring's
+## end and never crosses it (round 4).
+func ring_rect() -> Rect2:
+	return rect_for(get_parent() as Control, size)
+
+
+## ring_rect() for `slider` of `slider_size` (a gallery stages a focused slider with it).
+static func rect_for(slider: Control, slider_size: Vector2) -> Rect2:
+	var rect := Rect2(Vector2.ZERO, slider_size).grow_individual(0.0, GROW_Y, 0.0, GROW_Y)
+	var knob := slider.get_theme_icon(&"grabber_highlight") if slider else null
+	if knob == null:
+		return rect
+	var reach := rect.size.y * 0.5 - float(knob.get_width()) * 0.5
+	return rect.grow_individual(reach, 0.0, reach, 0.0)
 
 
 ## The ring this overlay draws (the theme's SliderFocusRing panel).

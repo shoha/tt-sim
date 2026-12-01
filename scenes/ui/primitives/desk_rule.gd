@@ -35,6 +35,30 @@ static func violations(desk: Control) -> PackedStringArray:
 	return out
 
 
+## Marks every Pebble laid on the wood under `desk` (the same walk as violations()) as on the
+## desk, so a disabled one keeps its paper plate (Pebble.on_desk, ruling 1 round 4). A desk screen
+## calls it once its controls are laid out; returns how many it marked.
+static func mark(desk: Control) -> int:
+	var marked := 0
+	for child in desk.get_children():
+		if child is Control:
+			marked += _mark(child as Control)
+	return marked
+
+
+static func _mark(control: Control) -> int:
+	if control is Pebble:
+		(control as Pebble).on_desk = true
+		return 1
+	if _is_surface(control) or not _is_layout(control):
+		return 0
+	var marked := 0
+	for child in control.get_children():
+		if child is Control:
+			marked += _mark(child as Control)
+	return marked
+
+
 static func _judge(desk: Control, control: Control, out: PackedStringArray) -> void:
 	if not control.visible or allowed(control):
 		return

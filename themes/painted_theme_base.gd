@@ -335,8 +335,10 @@ func _define_flat_buttons() -> void:
 	var picked: Dictionary = inherit(
 		tile, {bg_color = c(ThemeColors.SELECTED), border_color = c(ThemeColors.SELECTED)}
 	)
+	# Hover the pebble's own step (SURFACE_PRESS, UI mix card 2 round 4: the tiles' lighter hover
+	# step read as none beside the pebbles').
 	var tile_style := _button(
-		tile, inherit(tile, {bg_color = c(ThemeColors.SURFACE_HOVER)}), picked, ThemeColors.TEXT
+		tile, inherit(tile, {bg_color = c(ThemeColors.SURFACE_PRESS)}), picked, ThemeColors.TEXT
 	)
 	for key: String in ["font_pressed_color", "font_hover_pressed_color"]:
 		tile_style[key] = c(ThemeColors.ON_SELECTED)
@@ -394,8 +396,8 @@ func _define_flat_buttons() -> void:
 		{
 			normal = card,
 			hover = inherit(card, lift(true)),
-			pressed = picked_inside(card, RADIUS_CARD, 2, 2),
-			hover_pressed = picked_inside(card, RADIUS_CARD, 2, 2, lift(true)),
+			pressed = picked_inside(card, RADIUS_CARD, PICK_BAND_INSET, 2, {}, true),
+			hover_pressed = picked_inside(card, RADIUS_CARD, PICK_BAND_INSET, 2, lift(true), true),
 			disabled = inherit(card, {bg_color = c(ThemeColors.SURFACE_INSET), shadow_size = 0}),
 			focus = ring(RADIUS_CARD),
 		}
@@ -985,14 +987,14 @@ func _filled(rest: StringName, hover: StringName, press: StringName, on: StringN
 	return style
 
 
-## Font and icon colours in `role` for every state but disabled, which takes the soft text
-## role.
+## Font and icon colours in `role` for every state but disabled, which takes the one warm soft
+## ink of what cannot act (TEXT_OFF, UI mix card 2 round 4).
 func _on_colours(role: StringName) -> Dictionary:
 	var color := c(role)
 	var colours := {}
 	for state: String in ["", "hover_", "pressed_", "hover_pressed_", "focus_"]:
 		colours["font_%scolor" % state] = color
 		colours["icon_%s" % ("normal_color" if state == "" else state + "color")] = color
-	colours.font_disabled_color = c(ThemeColors.TEXT_SOFT)
-	colours.icon_disabled_color = c(ThemeColors.TEXT_SOFT)
+	colours.font_disabled_color = c(ThemeColors.TEXT_OFF)
+	colours.icon_disabled_color = c(ThemeColors.TEXT_OFF)
 	return colours

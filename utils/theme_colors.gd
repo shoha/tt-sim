@@ -79,6 +79,23 @@ const INK_PRESS := Color("#1C2319")
 const INK_SOFT := Color("#475143")
 ## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
 const PEBBLE_SOFT := Color("#3F483B")
+## What cannot act, its words and glyphs, on every leaf and kind (UI mix card 2 round 4: the soft
+## inks lean green, G above R, and read cool grey on the cream): a warm soft ink at INK_SOFT's
+## lightness, R above G, 8.0:1 on the sheet and 5.4 on the parchment.
+const INK_OFF := Color("#574C42")
+## INK_OFF on the parchment (the glass leaf): a step deeper, 7.5:1 (INK is 8.5), since the hollow
+## controls' words there measured 3.6 to 4.1:1 at 720 from 5.4 nominal, and the read-only field's
+## 4.4 from 7.0 (the small face's antialiasing). The hollow form, not the ink, says "off" there.
+const INK_OFF_DEEP := Color("#413830")
+## The info toast's glyph disc (round 4, the critic: a lake tint leaned from the cream at the
+## discs' lightness read grey, b* +1.6): a clear lake at CIELAB L* 83, b* -20, so it sits at its
+## siblings' lightness and reads blue.
+const LAKE_DISC := Color("#B2D2F4")
+## The glass leaf's raised fill (round 4, the critic: pebbles and tiles on the parchment were the
+## ground's own colour, seen by rim and shadow alone): the parchment a clear step lighter, CIELAB
+## L* 89.9 against 83.6 (delta 6.3), so a pebble stands off a parchment ground and still sits a
+## step into the board's light.
+const PARCHMENT_RAISED := Color("#EAE2CB")
 ## The one bright fill per screen (Open a room with this map, Start play, Save, Done), ink
 ## words on it. Hover and press a step deeper at sunflower's OKLCH hue (linear light 0.91 and
 ## 0.77 of rest), so ink keeps 7.2, 6.5 and 5.7:1.
@@ -223,6 +240,8 @@ const EDGE := &"edge"
 const TRACK := &"track"
 const TEXT := &"text"
 const TEXT_SOFT := &"text_soft"
+## The words and glyphs of a control that cannot act (INK_OFF, INK_OFF_DEEP on the parchment).
+const TEXT_OFF := &"text_off"
 ## Sunflower means do: the primary action's fill and the count badge, ink words on it. Never
 ## focus (FOCUS) and never a selection.
 const ACCENT := &"accent"
@@ -280,6 +299,7 @@ const PAPER_ROLES := {
 	TRACK: TRACK_INK,
 	TEXT: INK,
 	TEXT_SOFT: INK_SOFT,
+	TEXT_OFF: INK_OFF,
 	ACCENT: SUNFLOWER,
 	ACCENT_HOVER: SUNFLOWER_HOVER,
 	ACCENT_PRESS: SUNFLOWER_PRESS,
@@ -310,7 +330,7 @@ const PAPER_ROLES := {
 const GLASS_ROLES := {
 	SURFACE: PARCHMENT,
 	PANE: SHEET,
-	SURFACE_RAISED: PARCHMENT,
+	SURFACE_RAISED: PARCHMENT_RAISED,
 	SURFACE_INSET: CARD_INSET,
 	SURFACE_HOVER: PARCHMENT_HOVER,
 	SURFACE_PRESS: PARCHMENT_PRESS,
@@ -319,6 +339,7 @@ const GLASS_ROLES := {
 	TRACK: TRACK_INK,
 	TEXT: INK,
 	TEXT_SOFT: PEBBLE_SOFT,
+	TEXT_OFF: INK_OFF_DEEP,
 	ACCENT: SUNFLOWER,
 	ACCENT_HOVER: SUNFLOWER_HOVER,
 	ACCENT_PRESS: SUNFLOWER_PRESS,

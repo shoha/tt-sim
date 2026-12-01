@@ -204,11 +204,24 @@ func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void
 			assert_eq(picked.base.bg_color, rest.bg_color, "%s: no dark fill" % variation)
 			assert_eq(picked.ring_color, ink, "%s: an ink ring" % variation)
 			assert_gte(picked.ring_width, 2, "%s: a ring that reads" % variation)
-			assert_gt(picked.ring_inset, 0, "%s: inside the edge" % variation)
+			# Round 4 (ruling 2): the 1 px rim, then a band of the fill 3 px wide, then the ring,
+			# laid over the picture's frame by PickRingOverlay.
+			assert_gte(picked.ring_inset, 4, "%s: a band of fill outside the ring" % variation)
+			assert_true(picked.over_content, "%s: the ring over the picture" % variation)
+		assert_eq(
+			theme.get_color("font_pressed_color", "PictureTile"),
+			roles[ThemeColors.TEXT],
+			"a picture tile's words stay ink under its ring pick"
+		)
 		assert_eq(
 			theme.get_color("icon_pressed_color", "PictureTile"),
-			roles[ThemeColors.TEXT],
-			"a picture tile's glyph stays ink under its ring pick"
+			Color.WHITE,
+			"a picture is never tinted"
+		)
+		assert_lt(
+			theme.get_color("icon_disabled_color", "PictureTile").a,
+			0.6,
+			"a picture that cannot be picked fades toward the paper (ruling 4)"
 		)
 		assert_eq(theme.get_color("font_pressed_color", "ListRow"), roles[ThemeColors.TEXT])
 

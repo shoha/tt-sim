@@ -121,6 +121,8 @@ func _build() -> void:
 	aim_row.add_child(_aim_label)
 	_aim_button = IconButton.new()
 	_aim_button.icon_name = "target"
+	# On a pebble disc like every icon-only action (UI mix card 2 round 4: a bare target glyph).
+	_aim_button.pebble = true
 	_aim_button.toggle_mode = true
 	_aim_button.tooltip_text = AIM_TIP
 	_aim_button.toggled.connect(_on_aim_toggled)

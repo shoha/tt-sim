@@ -297,13 +297,16 @@ func test_groups_of_one_setting_have_no_reset_and_the_rest_say_defaults_when_idl
 func test_apply_and_reset_all_are_loud_only_when_they_have_something_to_do() -> void:
 	_menu._show_defaults(true)
 	_menu.session.refresh()
-	# At rest both stay pebbles with softened ink (UI mix round 4: never bare words).
-	assert_eq(_menu.reset_button.theme_type_variation, &"PebbleSoft", "nothing differs")
+	# At rest both are off pebbles (the hollow form), never bare words; with nothing off its
+	# default anywhere Reset all is off too (UI mix card 2 round 4, ruling 9).
+	assert_eq(_menu.reset_button.theme_type_variation, &"Pebble", "nothing differs")
+	assert_true(_menu.reset_button.disabled, "nothing to reset")
 	assert_eq(_menu.apply_button.theme_type_variation, &"Pebble", "nothing to apply")
 	assert_true(_menu.apply_button.disabled, "so its words are the soft role")
 	_menu.shadow_quality_option.select(_menu.shadow_quality_option.get_item_index(1))
 	_menu.session.refresh()
 	assert_eq(_menu.reset_button.theme_type_variation, &"Pebble")
+	assert_false(_menu.reset_button.disabled, "a setting differs")
 	assert_eq(_menu.apply_button.theme_type_variation, &"PebblePrimary")
 
 

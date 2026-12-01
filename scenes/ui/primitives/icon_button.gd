@@ -54,6 +54,13 @@ static var _warned_icons: Dictionary = {}
 		tab_item = value
 		_refresh_icon()
 
+## A labelled tab whose rail marks the pick itself in a sunken well (IconRail.PickLook.WELL): the
+## glyph keeps its ink rest look while active, with no ink pebble of its own.
+@export var quiet_pick: bool = false:
+	set(value):
+		quiet_pick = value
+		_refresh_icon()
+
 ## The glyph on a parchment pebble of its own (IconPebble: the map tools' Undo, Redo and Save).
 @export var pebble: bool = false:
 	set(value):
@@ -111,7 +118,8 @@ static func load_icon(tabler_name: String) -> Texture2D:
 func _refresh_icon() -> void:
 	if not is_node_ready():
 		return
-	if active:
+	var marked := active and not (tab_item and quiet_pick)
+	if marked:
 		if rail_glyph:
 			theme_type_variation = &"RailIconActive"
 		elif tab_item:
@@ -132,10 +140,10 @@ func _refresh_icon() -> void:
 		theme_type_variation = &"IconButtonDisc" if disc else &"IconButton"
 	# A flat button draws no stylebox at all, so the disc never showed: a disc, a pebble and the
 	# picked ink pebble are not flat, and their fill shows at rest.
-	flat = not (disc or active or pebble or primary)
+	flat = not (disc or marked or pebble or primary)
 	var key := get_node_or_null(^"ItemKey") as Label
 	if key != null:
-		key.theme_type_variation = &"RailKeyActive" if active else &"RailKey"
+		key.theme_type_variation = &"RailKeyActive" if marked else &"RailKey"
 	# A word inside the button (Unsaved under Save) reads in ink on a filled pebble.
 	var word := get_node_or_null(^"ItemCaption") as Label
 	if word != null:

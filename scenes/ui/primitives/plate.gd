@@ -152,7 +152,9 @@ func _notification(what: int) -> void:
 func _rebuild() -> void:
 	if _rows == null:
 		return
-	_chevron.rotation = PI * 0.5 if open else 0.0
+	# Its own glyph per state: a container resets a child's rotation when it lays it out, so the
+	# turned chevron-right pointed right again (round 4, the critic: an open plate's chevron).
+	_chevron.texture = IconButton.load_icon("chevron-down" if open else "chevron-right")
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -170,7 +172,9 @@ func _rebuild() -> void:
 	var more := more_count()
 	if more > 0:
 		var row := _row("MoreButton", "and %d more" % more)
-		row.theme_type_variation = &"InlineAction"
+		# PlateMore: the names' own pads, so its words start where theirs do (round 4: the link's
+		# pads put it 4 px left of them).
+		row.theme_type_variation = &"PlateMore"
 		row.pressed.connect(_on_more_pressed)
 
 

@@ -56,6 +56,10 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _page(base, String(step.get("backdrop", "sheet")))
 		"cards":
 			return _cards(base, String(step.get("backdrop", "sheet")))
+		"extras":
+			return _extras(base)
+		"point":
+			return _point(base, String(step.get("target", "PointerPebble")))
 		"clear":
 			_clear(base)
 			return "gallery cleared"
@@ -77,6 +81,8 @@ static func _page(base: Node, backdrop: String) -> String:
 	_extras_row(rows, tag)
 	if _on_desk():
 		_desk_extras_row(rows, tag)
+		# The desk's pebbles keep a paper plate when they cannot act (ruling 1, round 4).
+		DeskRule.mark(rows)
 		var faults := DeskRule.violations(rows)
 		return (
 			"gallery page on %s: %d contrast parts; desk rule %s"
@@ -156,6 +162,88 @@ static func _cards(base: Node, backdrop: String) -> String:
 	return "gallery cards on %s" % backdrop
 
 
+## The sheet's extras (round 4): the Settings sections' three picks side by side (ruling 13: A the
+## ink pill, B the ink folder tab on its rule, C the sunken well with an ink tick; B is
+## SettingsMenu.SECTION_PICK), each on a SheetPanel as wide as the real sheet's column, and the
+## focused slider at its two ends and its middle.
+static func _extras(base: Node) -> String:
+	var rows := _start(base, "sheet")
+	var picks := _row(rows, "Section pick")
+	var looks := {"A  pill": 0, "B  folder tab (default)": 1, "C  well": 2}
+	for title: String in looks:
+		var column := VBoxContainer.new()
+		column.add_theme_constant_override(&"separation", 6)
+		picks.add_child(column)
+		_caption(column, title)
+		var sheet := PanelContainer.new()
+		sheet.theme_type_variation = &"SheetPanel"
+		column.add_child(sheet)
+		var body := VBoxContainer.new()
+		body.add_theme_constant_override(&"separation", 12)
+		sheet.add_child(body)
+		var rail := IconRail.new()
+		rail.show_labels = true
+		rail.focusable = true
+		rail.pick_look = int(looks[title]) as IconRail.PickLook
+		body.add_child(rail)
+		for spec in [["Audio", "volume"], ["Graphics", "photo"], ["Grid", "grid-dots"]]:
+			rail.add_item(StringName(spec[0]), spec[1], spec[0])
+		rail.select(&"Audio")
+		var heading := Label.new()
+		heading.text = "Volume"
+		heading.theme_type_variation = &"Heading"
+		body.add_child(heading)
+	# A pebble the real pointer rests on (the job's `point` step), beside one at rest.
+	var pointer := _row(rows, "Under the pointer")
+	var under := Pebble.make("Settings", "settings")
+	under.name = "PointerPebble"
+	pointer.add_child(under)
+	pointer.add_child(Pebble.make("Settings", "settings"))
+	var sliders := _row(rows, "Slider focus")
+	_caption(sliders, "at 0, middle, 1")
+	for value in [0.0, 50.0, 100.0]:
+		var slider := HSlider.new()
+		slider.custom_minimum_size = Vector2(180, 0)
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		slider.value = value
+		sliders.add_child(slider)
+		_stage_slider_focus(slider)
+	return "gallery extras: section picks A B C, focused sliders"
+
+
+## Moves the pointer (a parsed motion event, never the OS cursor) onto the middle of the page's
+## control named `target`, so it shows its real hover.
+static func _point(base: Node, target: String) -> String:
+	var layer := base.get_tree().root.get_node_or_null(LAYER_NAME)
+	var control := layer.find_child(target, true, false) as Control if layer else null
+	if control == null:
+		return "no %s on the page" % target
+	var at := base.get_viewport().get_final_transform() * control.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	Input.parse_input_event(motion)
+	return "pointer on %s at %s" % [target, str(at)]
+
+
+## A slider drawn as focused without the page's one real focus: the lit knob and the SliderFocus
+## ring at its rect_for().
+static func _stage_slider_focus(slider: HSlider) -> void:
+	slider.add_theme_icon_override(&"grabber", slider.get_theme_icon(&"grabber_highlight"))
+	var ring := Control.new()
+	ring.name = "FocusRing"
+	ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ring.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ring.draw.connect(
+		func() -> void:
+			ring.draw_style_box(
+				slider.get_theme_stylebox(&"panel", &"SliderFocusRing"),
+				SliderFocus.rect_for(slider, slider.size)
+			)
+	)
+	slider.add_child(ring)
+
+
 ## Cards (the level and avatar cards' variation): at rest, picked (the ink ring inside the edge),
 ## focused (the double ring outside) and both (round 3).
 static func _card_picks(parent: Control) -> void:
@@ -169,6 +257,7 @@ static func _card_picks(parent: Control) -> void:
 		card.text = state.capitalize()
 		card.custom_minimum_size = Vector2(112, 72)
 		line.add_child(card)
+		PickRingOverlay.attach(card)
 		card.button_pressed = state.begins_with("picked")
 		if state.ends_with("focus"):
 			_stage(card, "focus")
@@ -285,26 +374,27 @@ static func _desk_extras_row(rows: VBoxContainer, tag: String) -> void:
 
 static func _choice_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Tabs, segments")
+	# Labelled in order (round 4): tabs rest, picked, press; segments picked, hover, focus, press.
+	_caption(row, "rest picked press")
 	var tabs := TabPebbles.new()
 	row.add_child(tabs)
 	for id in ["Tokens", "Props", "Mine"]:
 		tabs.add_tab(StringName(id), id)
 	tabs.select(&"Props")
-	for id in ["Tokens", "Props"]:
+	_stage(tabs.tab(&"Mine"), "press")
+	for id in ["Tokens", "Props", "Mine"]:
 		var tab := tabs.tab(StringName(id))
 		_register_pebble(tab, "%s tab %s" % [tag, id], "rest")
-	# Day picked, Dusk under the pointer, Night focused; then a pair that cannot act, labelled.
+	_caption(row, "picked hover focus press")
 	var segments := SegmentPills.new()
 	row.add_child(segments)
-	for id in ["Day", "Dusk", "Night"]:
+	for id in ["Day", "Dusk", "Night", "Dawn"]:
 		segments.add_segment(StringName(id), id)
 	segments.select(&"Day")
 	_stage(segments.segment(&"Dusk"), "hover")
 	_stage(segments.segment(&"Night"), "focus")
-	var off_label := Label.new()
-	off_label.text = "disabled:"
-	off_label.theme_type_variation = &"Caption"
-	row.add_child(off_label)
+	_stage(segments.segment(&"Dawn"), "press")
+	_caption(row, "off:")
 	var off := SegmentPills.new()
 	row.add_child(off)
 	for id in ["Low", "High"]:
@@ -383,16 +473,19 @@ static func _toggle_row(rows: VBoxContainer, tag: String) -> void:
 
 static func _field_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Fields, keys")
-	for state in ["rest", "search", "focus", "disabled"]:
+	for state in ["rest", "search", "focus", "error", "disabled"]:
 		var field := InsetField.new()
 		field.custom_minimum_size = Vector2(170, 0)
 		field.search = state == "search"
+		field.error = state == "error"
 		if state == "search":
 			field.placeholder_text = "Search tokens"
 		else:
 			field.text = "KQ4X 7MRD"
 		row.add_child(field)
 		_stage(field, state)
+		# A disabled field's faint rim is exempt from 3:1 (C6 as amended 2026-11-30); its words
+		# are not.
 		Contrast.add(
 			field,
 			"%s field %s rim" % [tag, state],
@@ -400,7 +493,8 @@ static func _field_row(rows: VBoxContainer, tag: String) -> void:
 			func() -> Rect2:
 				var top := -6.0 if state == "focus" else -3.0
 				return Contrast.local(field, Rect2(field.size.x * 0.5, top, 2, 6)),
-			func() -> Rect2: return Contrast.local(field, Rect2(field.size.x * 0.5, -14, 4, 5))
+			func() -> Rect2: return Contrast.local(field, Rect2(field.size.x * 0.5, -14, 4, 5)),
+			state != "disabled"
 		)
 		if state != "search":
 			Contrast.add(
@@ -449,24 +543,19 @@ static func _tile_row(rows: VBoxContainer, tag: String) -> void:
 	var picture := _picture()
 	for state in TILE_STATES:
 		var tile := _tile(&"PictureTile", "Meadow", picture, state)
-		for key: String in [
-			"icon_normal_color",
-			"icon_hover_color",
-			"icon_pressed_color",
-			"icon_hover_pressed_color",
-			"icon_focus_color",
-		]:
-			tile.add_theme_color_override(key, Color.WHITE)
 		row.add_child(tile)
 		_stage_tile(tile, state)
-		if state in ["picked", "focus", "picked focus"]:
-			_register_ring(tile, "%s tile %s" % [tag, state], state != "picked", true)
+		# A picked tile's outer edge is its rest rim (round 4: a band of fill stands between it and
+		# the ring); its pick is the inner ring below.
+		if state in ["focus", "picked focus"]:
+			_register_ring(tile, "%s tile %s" % [tag, state], true, true)
 		if state == "picked":
 			_register_inner_ring(tile, "%s tile picked inner ring" % tag)
-	var glyph := _tile(&"PictureTile", "Plant", IconButton.load_icon("plant"), "picked")
-	row.add_child(glyph)
-	_stage_tile(glyph, "picked")
-	_register_tile_glyph(glyph, "%s picture tile picked glyph" % tag)
+	# A tile with no picture shows the placeholder picture (round 4, ruling 3), picked.
+	var placeholder := PlaceholderPicture.make("Plant", PICTURE_SIZE)
+	var plant := _tile(&"PictureTile", "Plant", placeholder, "picked")
+	row.add_child(plant)
+	_stage_tile(plant, "picked")
 
 
 static func _tile(
@@ -483,6 +572,9 @@ static func _tile(
 	tile.tooltip_text = state
 	if variation == &"PictureTile" and picture and picture.get_width() > 40:
 		tile.add_theme_constant_override(&"icon_max_width", picture.get_width())
+	if variation == &"PictureTile":
+		# The ring over the picture's frame, as TileRow lays it (round 4, ruling 2).
+		PickRingOverlay.attach(tile)
 	return tile
 
 
@@ -524,13 +616,14 @@ static func _register_tile_glyph(tile: Button, name: String) -> void:
 	)
 
 
-## The pick ring inside a tile's edge: a strip across it at the top middle, against the backdrop.
+## The pick ring inside a tile's edge: a strip across it at the top middle (the rim, the band of
+## fill and the ring 4 px in), against the backdrop.
 static func _register_inner_ring(tile: Button, name: String) -> void:
 	Contrast.add(
 		tile,
 		name,
 		"ring",
-		func() -> Rect2: return Contrast.local(tile, Rect2(tile.size.x * 0.5 - 1, 1, 2, 5)),
+		func() -> Rect2: return Contrast.local(tile, Rect2(tile.size.x * 0.5 - 1, 1, 2, 7)),
 		func() -> Rect2: return Contrast.local(tile, Rect2(tile.size.x * 0.5 - 2, -15, 4, 5))
 	)
 
@@ -611,6 +704,16 @@ static func _clear(base: Node) -> void:
 		layer.queue_free()
 
 
+## A caption in `row` naming the states that follow it.
+static func _caption(row: Control, words: String) -> Label:
+	var label := Label.new()
+	label.text = words
+	label.theme_type_variation = &"Caption"
+	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(label)
+	return label
+
+
 static func _row(rows: VBoxContainer, title: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 18)
@@ -631,6 +734,14 @@ static func _stage(control: Control, state: String) -> void:
 		"hover", "press":
 			var box := control.get_theme_stylebox(&"hover" if state == "hover" else &"pressed")
 			control.add_theme_stylebox_override(&"normal", box)
+			if state == "press" and control is Button:
+				# A button held down draws its pressed words too (a segment's press is its ink).
+				control.add_theme_color_override(
+					&"font_color", control.get_theme_color(&"font_pressed_color")
+				)
+				control.add_theme_color_override(
+					&"icon_normal_color", control.get_theme_color(&"icon_pressed_color")
+				)
 			if state == "hover" and control is BaseButton:
 				# A toggled control under the pointer draws its hover_pressed box.
 				control.add_theme_stylebox_override(
@@ -667,9 +778,9 @@ static func _stage(control: Control, state: String) -> void:
 ## A pebble's words, rim (or focus ring), icon and mass.
 static func _register_pebble(pebble: Pebble, name: String, state: String) -> void:
 	var words := pebble.words_label()
-	# Disabled words are judged on the sheet and the parchment (round 3); on the desk's wood a
-	# hollow pebble shows the wood, so there they are written as info.
-	var live := state != "disabled" or not _on_desk()
+	# Words are judged on every ground in every state (round 4, ruling 1: no text row is ever
+	# info); on the desk a disabled pebble keeps its paper plate, so its words sit on paper.
+	var live := true
 	if not pebble.words.is_empty():
 		Contrast.add(
 			pebble,

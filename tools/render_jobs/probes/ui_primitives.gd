@@ -108,6 +108,12 @@ static func run(base: Node, step: Dictionary) -> String:
 		"blur":
 			base.get_viewport().gui_release_focus()
 			return "focus released"
+		"section_pick":
+			var menu := _menu(base)
+			if menu == null:
+				return "settings not open"
+			menu.section_rail.pick_look = int(step.get("look", 1)) as IconRail.PickLook
+			return "section pick %s" % IconRail.PickLook.keys()[menu.section_rail.pick_look]
 		"save":
 			return _save(base, step)
 		"cleanup":
@@ -441,7 +447,11 @@ static func _browser(base: Node, open: bool) -> String:
 	if toggle == null:
 		return "no Add Token button"
 	toggle.button_pressed = open
-	return "browser %s" % ("open" if open else "closed")
+	var owner := base.get_viewport().gui_get_focus_owner()
+	return (
+		"browser %s, focus on %s"
+		% ["open" if open else "closed", owner.name if owner else "nothing"]
+	)
 
 
 # --- test levels -----------------------------------------------------------------------------

@@ -146,7 +146,10 @@ func refresh() -> void:
 		if button:
 			button.disabled = at_defaults
 			button.text = DEFAULTS_WORD if at_defaults else RESET_WORD
-	_menu.reset_button.theme_type_variation = &"PebbleSoft" if everything_default else &"Pebble"
+	# With nothing in any section off its default, Reset all is off too (ruling 9, round 4, T-S3):
+	# the one hollow disabled form, and no key press at open can reset anything.
+	_menu.reset_button.theme_type_variation = &"Pebble"
+	_menu.reset_button.disabled = everything_default
 	if _chrome:
 		_chrome.refresh()
 

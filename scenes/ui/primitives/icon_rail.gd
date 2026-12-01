@@ -17,6 +17,16 @@ extends BoxContainer
 signal item_pressed(id: StringName)
 signal selection_changed(id: StringName)
 
+## How a labelled horizontal rail marks its picked item (the Settings sections; UI mix card 2
+## round 4, ruling 13, the owner on board item 97: "needs a better treatment"), offered side by
+## side for the owner to pick:
+## - PILL (A): the ink pill round icon and word, cream on it (the small controls' pick).
+## - TAB (B): the ink pill as a folder tab, its foot square and run down onto an ink rule under
+##   the whole rail, so the picked section is joined to the content it shows.
+## - WELL (C): a sunken well of the inset fill with its top shade, icon and word staying ink, and
+##   an ink tick under the word.
+enum PickLook { PILL, TAB, WELL }
+
 const ITEM_SIZE := 36.0
 const ITEM_GAP := 4
 ## Between the labelled items of a horizontal rail (the Settings tabs): the labels are
@@ -32,6 +42,13 @@ const GROUP_GAP := 8.0
 const LABEL_CHIP_PAD := 8.0
 ## The chip's corner radius (the theme's control radius).
 const CHIP_RADIUS := 10
+## TAB: the rule under the rail the picked tab runs down onto.
+const TAB_RULE := 2.0
+## WELL: the inner top shade's depth, and the ink tick under the word (its width and height, and
+## its gap above the well's foot).
+const WELL_SHADE := 3
+const TICK_SIZE := Vector2(16.0, 3.0)
+const TICK_FOOT := 4.0
 
 ## Show each item's tooltip text as a caption under its icon.
 @export var show_labels: bool = false
@@ -49,6 +66,15 @@ const CHIP_RADIUS := 10
 ## drawers' rails, whose panes a key already steps; on for a sheet's section rail (Settings), so
 ## Tab and the arrows reach it.
 @export var focusable: bool = false
+## How a labelled horizontal rail marks its pick (PickLook); a vertical or unlabelled rail always
+## draws the pill.
+@export var pick_look: PickLook = PickLook.PILL:
+	set(value):
+		pick_look = value
+		for id: StringName in _buttons:
+			(_buttons[id] as IconButton).quiet_pick = _well()
+			_paint_word(id)
+		queue_redraw()
 
 var selected: StringName = &""
 
@@ -84,6 +110,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	# A labelled item is one tab (icon and word on one chip): its focus ring goes outside the
 	# whole item, drawn here, not round the glyph inside the chip (UI mix card 2 round 3).
 	button.tab_item = show_labels and not chip
+	button.quiet_pick = _well()
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	if button.tab_item:
 		button.focus_entered.connect(queue_redraw)
@@ -185,13 +212,24 @@ func select(id: StringName) -> void:
 	selection_changed.emit(id)
 
 
-## A labelled item's word: cream on the ink chip while the item is picked or held on, else the
-## rail's caption.
+## A labelled item's word: cream on the ink chip while the item is picked or held on (ink in the
+## WELL look), else the rail's caption.
 func _paint_word(id: StringName) -> void:
 	var word := (_items[id] as Control).get_node_or_null(^"Word") as Label
 	if word != null:
 		var on := id == selected or _held_active.has(id)
-		word.theme_type_variation = &"RailLabelActive" if on else &"RailLabel"
+		var picked := &"RailLabelPicked" if _well() else &"RailLabelActive"
+		word.theme_type_variation = picked if on else &"RailLabel"
+
+
+## Whether the pick is the sunken well (a labelled horizontal rail in PickLook.WELL).
+func _well() -> bool:
+	return pick_look == PickLook.WELL and show_labels and not vertical and not chip
+
+
+## Whether the pick is the folder tab (a labelled horizontal rail in PickLook.TAB).
+func _tab() -> bool:
+	return pick_look == PickLook.TAB and show_labels and not vertical and not chip
 
 
 func deselect() -> void:
@@ -345,9 +383,18 @@ func _draw() -> void:
 	for id: StringName in _held_active:
 		if id != selected and _items.has(id) and (_items[id] as Control).visible:
 			_draw_chip(_chip_of(_items[id] as Control), state)
+	if _tab():
+		# The rule the picked tab stands on, as wide as the rail and its chips' reach.
+		var pad := LABEL_CHIP_PAD
+		draw_rect(Rect2(-pad, size.y - TAB_RULE, size.x + pad * 2.0, TAB_RULE), state)
 	var behind := chip_rect()
 	if behind.has_area():
-		_draw_chip(behind, state)
+		if _tab():
+			_draw_tab(behind, state)
+		elif _well():
+			_draw_well(behind)
+		else:
+			_draw_chip(behind, state)
 	var tab := focused_tab_rect()
 	if tab.has_area():
 		draw_style_box(get_theme_stylebox(&"focus", &"IconButton"), tab)
@@ -369,3 +416,35 @@ func _draw_chip(rect: Rect2, state: Color) -> void:
 	style.anti_aliasing_size = 0.7
 	style.set_corner_radius_all(CHIP_RADIUS)
 	draw_style_box(style, rect)
+
+
+## TAB: the chip with its top corners round and its foot square, run down to the rule.
+func _draw_tab(rect: Rect2, state: Color) -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = state
+	style.anti_aliasing_size = 0.7
+	style.corner_radius_top_left = CHIP_RADIUS
+	style.corner_radius_top_right = CHIP_RADIUS
+	draw_style_box(style, Rect2(rect.position, Vector2(rect.size.x, size.y - rect.position.y)))
+
+
+## WELL: the inset fill, its inner top shade, and the ink tick under the word.
+func _draw_well(rect: Rect2) -> void:
+	var well := StyleBoxFlat.new()
+	well.bg_color = ThemeColors.of(self, ThemeColors.SURFACE_INSET)
+	well.anti_aliasing_size = 0.7
+	well.set_corner_radius_all(CHIP_RADIUS)
+	draw_style_box(well, rect)
+	var shade := StyleBoxFlat.new()
+	shade.draw_center = false
+	shade.border_color = ThemeColors.of(self, ThemeColors.SHADOW)
+	shade.border_width_top = WELL_SHADE
+	shade.border_blend = true
+	shade.anti_aliasing_size = 0.7
+	shade.set_corner_radius_all(CHIP_RADIUS)
+	draw_style_box(shade, rect)
+	var tick := StyleBoxFlat.new()
+	tick.bg_color = ThemeColors.of(self, ThemeColors.TEXT)
+	tick.set_corner_radius_all(int(TICK_SIZE.y))
+	var at := Vector2(rect.get_center().x - TICK_SIZE.x * 0.5, rect.end.y - TICK_FOOT - TICK_SIZE.y)
+	draw_style_box(tick, Rect2(at, TICK_SIZE))

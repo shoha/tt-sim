@@ -79,6 +79,10 @@ const COMPACT_HEIGHT := 560.0
 ## The sheet's gap to the canvas edge and its largest size (logical px).
 const PANEL_MARGIN := 32.0
 const PANEL_MAX := Vector2(720.0, 760.0)
+## How the picked section is marked (IconRail.PickLook; UI mix card 2 round 4, ruling 13, the
+## owner on board item 97). TAB, the ink folder tab standing on a rule over the content, is the
+## default: the pick is joined to the page it opens. PILL and WELL stay one constant away.
+const SECTION_PICK := IconRail.PickLook.TAB
 
 var header: MenuHeader
 var close_button: Button
@@ -441,6 +445,10 @@ func _on_panel_ready() -> void:
 	tab_container.tabs_visible = false
 	section_rail.show_labels = _canvas().y >= COMPACT_HEIGHT
 	section_rail.focusable = true
+	# The sections start on the content column (SectionRailMargin in the scene), not centred in
+	# the sheet (ruling 13: centred, the picked tab's chip stood 19 px off the column every row
+	# and heading starts on); each chip reaches LABEL_CHIP_PAD into the sheet's gutter.
+	section_rail.pick_look = SECTION_PICK
 	_populate_section_rail()
 	_build_search()
 	_fit_panel()

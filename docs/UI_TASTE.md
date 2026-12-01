@@ -37,6 +37,12 @@ sizes per file against `tests/ui_bypass_baseline.json`, and a count may only fal
   control can never inherit the fill.
 - **C6** Contrast in every state (rest, hover, pressed, disabled): text 4.5:1, large text
   3:1, controls, icons and focus rings 3:1. Hovers may only deepen.
+  Amended 2026-11-30, coordinator ruling from the critic (UI mix card 2 round 2): a disabled
+  control's OUTLINE is exempt from 3:1, as WCAG 1.4.11 exempts inactive components; its words
+  still need 4.5:1 on whatever they sit on. A 3:1 rim would make a control that cannot act read
+  live (the hollow Apply's faint rim is 1.87:1 by design, its words 8:1). On the desk's wood the
+  words sit on a paper plate (Pebble.on_desk), since the grain under a hollow pebble drops them
+  below 4.5:1.
 - **C7** Colour is never the only cue: HP, download state, the GM badge and danger each also
   carry an icon or a word.
 - **C8** Ramps are built in OKLCH (`Color.from_ok_hsl`, name to confirm in a probe): hover and

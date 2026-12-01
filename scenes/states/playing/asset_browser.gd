@@ -166,6 +166,14 @@ func focus_current_search() -> void:
 	var current_tab = tab_container.get_current_tab_control()
 	if current_tab and current_tab is AssetPackTab:
 		current_tab.focus_search()
+		return
+	# A tab with no search (Avatar): the sheet's first stop is still its content, the picked tab,
+	# never the header's "Add a pack" (UI mix card 2 round 4, ruling 9: Enter there started an
+	# import).
+	var bar := tab_container.get_tab_bar()
+	if bar and bar.is_visible_in_tree():
+		bar.focus_mode = Control.FOCUS_ALL
+		bar.grab_focus()
 
 
 ## Get the number of loaded packs
