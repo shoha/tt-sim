@@ -86,12 +86,32 @@ func _on_ready() -> void:
 		panel.drawer_rest.size_flags_vertical = Control.SIZE_FILL
 	if connect_network:
 		NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
+	# Closed, the card neither draws nor takes focus or clicks: it shows as it opens and hides
+	# once its close finishes (round 8: the closed card's contents showed at the canvas's edge).
+	_panel.visible = is_open
 	_queue_fit()
+
+
+## Shows the card before it slides in, its contents clipped to it while it moves.
+func open() -> void:
+	if not is_open and not _is_animating:
+		_panel.visible = true
+		_margin.clip_contents = true
+	super()
+
+
+## Clips the card's contents to it while it slides out (it hides once out, _on_closed()).
+func close() -> void:
+	if is_open and not _is_animating:
+		_margin.clip_contents = true
+	super()
 
 
 ## The table changes under the drawer (a token moved, the look): in a session its row reads
 ## them again each time it opens.
 func _on_opened() -> void:
+	# At rest nothing is clipped, so the focus rings at the card's pads stay whole.
+	_margin.clip_contents = false
 	if connect_network and NetworkManager.is_networked():
 		panel.refresh()
 	_queue_fit()
@@ -121,6 +141,7 @@ func _fit_card() -> void:
 
 
 func _on_closed() -> void:
+	_panel.visible = false
 	drawer_moved.emit()
 
 

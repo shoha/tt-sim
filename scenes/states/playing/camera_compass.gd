@@ -73,7 +73,10 @@ const FOLD_RADIUS := 20.0
 const FOLD_PAD := 8.0
 const FOLD_GAP := 6.0
 const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
-const N_FONT_PX := 13
+## The disc's "N": its size and the outline that thickens its strokes (13 with no outline read
+## as a speck at 720, round 7).
+const N_FONT_PX := 17
+const N_WEIGHT_PX := 2
 
 ## Where the compass is placed (the end of its slide), in canvas units.
 var target := Vector2.ZERO
@@ -391,12 +394,17 @@ func _draw_folded() -> void:
 	var ink := _role(ThemeColors.TEXT)
 	if font != null:
 		var wide := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX).x
-		var base := -7.0 + (font.get_ascent(N_FONT_PX) - font.get_descent(N_FONT_PX)) * 0.5
-		draw_string(font, Vector2(-wide * 0.5, base), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, ink)
+		var base := -8.0 + (font.get_ascent(N_FONT_PX) - font.get_descent(N_FONT_PX)) * 0.5
+		var at := Vector2(-wide * 0.5, base)
+		# An outline in the same ink makes the N bold enough to read at 720 (round 8).
+		draw_string_outline(
+			font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, N_WEIGHT_PX, ink
+		)
+		draw_string(font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, ink)
 	# The needle under the N: its north half ink, its south half the soft ink.
-	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(4, 7), Vector2(-4, 7)]), ink)
+	draw_colored_polygon(PackedVector2Array([Vector2(0, 1), Vector2(5, 9), Vector2(-5, 9)]), ink)
 	draw_colored_polygon(
-		PackedVector2Array([Vector2(4, 7), Vector2(0, 14), Vector2(-4, 7)]),
+		PackedVector2Array([Vector2(5, 9), Vector2(0, 17), Vector2(-5, 9)]),
 		_role(ThemeColors.TEXT_SOFT)
 	)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
