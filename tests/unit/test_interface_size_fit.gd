@@ -544,6 +544,38 @@ func test_room_drawer_column_holds_its_changes_line() -> void:
 	assert_gte(action.position.y, fen.get_global_rect().end.y, "the action under the shelf")
 
 
+## Over a table at 720 (Auto) the room is a card as wide as the plates (round 7), and with four
+## players and the shelf it holds the code, Copy, the shelf and Save map without scrolling.
+func test_room_card_is_plate_wide_and_does_not_scroll_at_720() -> void:
+	_host.size = CANVAS_720P_AUTO
+	var layer := CanvasLayer.new()
+	_host.add_child(layer)
+	var drawer := RoomDrawer.new()
+	drawer.connect_network = false
+	drawer.theme = ThemeColors.glass_theme()
+	drawer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(drawer)
+	drawer.panel.set_code(LobbyCode.encode(109775244321098765))
+	drawer.panel.show_session(_room_summary("hollow"), "enet-1", true)
+	drawer.show_save(true, true)
+	drawer.open()
+	await wait_seconds(0.6)
+	await _assert_fits("room card at 720", drawer.save_pebble, Vector2(CANVAS_720P_AUTO))
+	assert_eq(RoomDrawer.WIDTH, Plate.WIDTH, "the card is the plates' width")
+	assert_almost_eq(drawer._panel.size.x, Plate.WIDTH, SLACK_PX, "and grows no wider")
+	var scroll := drawer.panel.column_scroll
+	assert_eq(scroll.vertical_scroll_mode, ScrollContainer.SCROLL_MODE_DISABLED, "it never scrolls")
+	var column := drawer.panel.content_column()
+	assert_lte(column.get_combined_minimum_size().y, scroll.size.y + SLACK_PX, "the shelf whole")
+	var shown: Array[Control] = [
+		drawer.panel.code_label, drawer.panel.copy_button, drawer.save_pebble, column
+	]
+	for control in shown:
+		assert_true(control.is_visible_in_tree(), "%s shows" % control.name)
+		var rect := control.get_global_rect()
+		assert_lte(rect.end.y, float(CANVAS_720P_AUTO.y) + SLACK_PX, "%s on the canvas" % control.name)
+
+
 ## The sample session: four players and three maps (one long name), or with `full` five.
 func _room_summary(table: String, full := false) -> Dictionary:
 	var shelf := []
@@ -607,15 +639,15 @@ func test_play_hud_visuals_drawer_and_asset_browser_fit() -> void:
 	# A change standing, so every pane is measured with the foot (Revert look, Save look).
 	drawer._mark_dirty()
 	var hints := _play_hints()
+	# The time pebble opens the Visuals on a pane (UI mix card 5); the Tokens pebble the browser.
 	for pane in LevelEditPanel.PANE_IDS:
-		if pane != drawer._rail.selected or not drawer.is_open:
-			drawer._on_rail_item_pressed(pane)
+		drawer.open_pane(pane)
 		await _assert_fits("play HUD, visuals drawer on %s" % pane, drawer)
 		assert_eq(drawer._rail.selected, pane)
 		_assert_uncovered("hint bar beside the visuals drawer on %s" % pane, hints)
 	drawer.mark_clean()
 	drawer.close()
-	(menu.get("toggle_asset_browser_button") as Button).button_pressed = true
+	menu.call(&"_on_tokens_pressed")
 	var browser := menu.get_node("AssetBrowserContainer") as Control
 	await _assert_fits("play HUD with the asset browser", browser)
 

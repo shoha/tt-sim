@@ -106,6 +106,12 @@ const _TAB_BADGE_MARGIN := 4.0
 ## fit_panel_height()), level with the rail's top, and the board shows below it. Off: the panel
 ## runs the whole edge. Set in _on_ready().
 @export var fit_height: bool = false
+## The panel's theme variation in place of the edge's own (the play screen's PlayCard: one paper
+## with the plates). Empty: DrawerPanel or DrawerCard by the edge. Set in _on_ready().
+@export var panel_variation: StringName = &""
+## How far the open drawer stands in from its screen edge (the play HUD's 16 px margin; 0: flush).
+## Set in _on_ready().
+@export var edge_inset: float = 0.0
 
 # -- Public state ------------------------------------------------------------
 
@@ -260,6 +266,34 @@ func close() -> void:
 	is_open = false
 	_remember_rail_selection()
 	_animate_to_state()
+
+
+## Opens the drawer on pane `id` (rail mode), or moves an open one to it, as a press of its rail
+## item does; a drawer already open on `id` stays open.
+func open_pane(id: StringName) -> void:
+	if _rail == null:
+		open()
+		return
+	if is_open and id == _rail.selected:
+		return
+	if not is_open and _is_animating:
+		return
+	_rail.select(id)
+	pane_requested.emit(id)
+	if not is_open:
+		open()
+
+
+## The pane the rail shows now, or &"" while closed or without a rail.
+func open_pane_id() -> StringName:
+	return _rail.selected if _rail != null and is_open else &""
+
+
+## Hides the drawer's own handle (its tab or rail): a pebble elsewhere opens it (the play HUD's
+## time and map name pebbles, UI mix card 5).
+func hide_handle() -> void:
+	if _tab_control != null:
+		_tab_control.visible = false
 
 
 func _remember_rail_selection() -> void:
@@ -564,7 +598,9 @@ func _build_rail() -> void:
 func _apply_panel_style() -> void:
 	# The panel and the content's margin take their theme variations by the edge, which a subclass
 	# may set in _on_ready(), so this runs after it.
-	if rail_detached:
+	if panel_variation != &"":
+		_panel.theme_type_variation = panel_variation
+	elif rail_detached:
 		_panel.theme_type_variation = &"DrawerCardFloat"
 	else:
 		_panel.theme_type_variation = _edge_variation("DrawerCard" if fit_height else "DrawerPanel")
@@ -594,10 +630,17 @@ func _edge_variation(base: String) -> StringName:
 
 
 ## Fit mode: tells the drawer how tall its content wants the panel (the margin, the head of the
-## pane and the pane itself). The panel takes that, or the room the window leaves, whichever is
-## less.
+## pane and the pane itself). The panel takes that plus its own style's frame (a card variation's
+## pads: the PlayCard's 8 px above and below cut the last row by 16 px before round 6), or the room
+## the window leaves, whichever is less.
 func fit_panel_height(content_px: float) -> void:
-	_fit_px = content_px
+	var frame := 0.0
+	if _panel != null and content_px > 0.0:
+		var style := _panel.get_theme_stylebox(&"panel")
+		frame = style.get_minimum_size().y if style != null else 0.0
+	# Whole pixels up: the boxes inside round their children's places, and a fractional card
+	# left the room's last shelf row a pixel past its column.
+	_fit_px = ceilf(content_px + frame)
 	_apply_panel_height(true)
 
 
@@ -721,12 +764,12 @@ func _get_sled_x() -> float:
 		return 0.0 if is_revealed else -(_detached_width() + 20.0)
 	if edge == DrawerEdge.LEFT:
 		if is_open:
-			return 0.0
+			return edge_inset
 		if is_revealed:
 			return -drawer_width
 		return -(drawer_width + tab_width + 20)
 	if is_open:
-		return size.x - drawer_width - tab_width
+		return size.x - drawer_width - tab_width - edge_inset
 	if is_revealed:
 		return size.x - tab_width
 	return size.x + 20

@@ -382,7 +382,8 @@ static func _focus(base: Node, target: String) -> String:
 			var panel: MapPanel = title.get("map_panel") if title else null
 			button = panel.play_button if panel else null
 		"add_token":
-			button = base.find_child("ToggleAssetBrowserButton", true, false) as Button
+			# The play HUD's Tokens pebble, which opens the token browser.
+			button = base.find_child("TokensPebble", true, false) as Button
 		"title_card":
 			var title: CanvasLayer = base.get("_title_screen")
 			var grid: Node = title.get("grid") if title else null
@@ -445,10 +446,10 @@ static func _dismiss(base: Node) -> String:
 
 
 static func _browser(base: Node, open: bool) -> String:
-	var toggle := base.find_child("ToggleAssetBrowserButton", true, false) as Button
-	if toggle == null:
-		return "no Add Token button"
-	toggle.button_pressed = open
+	var browser := base.find_child("AssetBrowserContainer", true, false)
+	if browser == null:
+		return "no asset browser"
+	browser.call(&"set_open", open)
 	var owner := base.get_viewport().gui_get_focus_owner()
 	return (
 		"browser %s, focus on %s"

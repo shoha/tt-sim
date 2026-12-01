@@ -451,8 +451,9 @@ func test_the_shelf_rows_show_changes_and_their_actions() -> void:
 	assert_null(panel.shelf_rows.get_node_or_null("Changes_%s" % KEY_B))
 
 
-## The actions' line takes one row in the 396 drawer, and the drawer's column still fits, so
-## its caption sits right under the shelf rather than pinned to the foot.
+## The actions' line stands whole in the plate-wide card (round 7: Save into map over Discard,
+## the line wraps at 220), and the drawer's column still fits, so its caption sits right under
+## the shelf rather than pinned to the foot.
 func test_the_actions_keep_the_drawer_column_fitting() -> void:
 	var host := Control.new()
 	host.size = Vector2(RoomDrawer.WIDTH, 900)
@@ -468,7 +469,9 @@ func test_the_actions_keep_the_drawer_column_fitting() -> void:
 	var line := panel.shelf_rows.get_node("Changes_%s" % KEY_A) as Control
 	var save := line.find_child("SaveIntoMap", true, false) as Control
 	var discard := line.find_child("DiscardChanges", true, false) as Control
-	assert_eq(save.global_position.y, discard.global_position.y, "one row")
+	for button: Control in [save, discard]:
+		assert_true(button.is_visible_in_tree(), "%s shows" % button.name)
+		assert_lte(button.get_global_rect().end.x, host.size.x + 0.5, "%s whole" % button.name)
 	assert_true(panel.drawer_rest.visible, "the column fits: the caption follows the shelf")
 	# Selecting another changed map moves its line under that row and shows the action: the
 	# column grows to hold it all, nothing clipped under the action.

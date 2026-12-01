@@ -14,9 +14,15 @@ signal avatar_drag_place_started(icon: Texture2D, place: Callable)
 ## "level").
 const NO_MAP_ERROR := "Could not add a token: no map is on the table. Set out a map first."
 const SAVE_ERROR := "Could not save the map: its file was not written. Try again in a moment."
+## A token a plate row finds pulses this long.
+const PULSE_S := 1.6
 
 ## The GM's live brushes: the Visuals drawer's Events pane (made in setup()).
 var play_events: PlayEvents = null
+## The play screen's pebbles and plates (PlayHud, UI mix card 5), made in _ready.
+var hud: PlayHud
+## Rings the token a plate row picked or points at, under the HUD and the drawers.
+var focus_marker: TokenFocusMarker
 
 var _level_play_controller: LevelPlayController = null
 
@@ -26,14 +32,15 @@ var _original_state: LevelVisualState = LevelVisualState.new()
 
 ## Coalesces per-tick visual-settings RPCs from the drawer into one send per interval.
 var _visual_broadcast := VisualBroadcastThrottle.new()
-## The bottom-corner buttons' fade as a drawer covers or uncovers them (on_drawers_moved).
-var _buttons_tween: Tween
 
-@onready var save_level_button: Button = %SaveLevelButton
-@onready var toggle_asset_browser_button: Button = %ToggleAssetBrowserButton
+var _pictures: TokenPictures
+## The measure tool whose toggles the Measure pebble follows (the map's, per level).
+var _measure_tool: Node = null
+## The Add token browser the Tokens pebble opens (set in _build_hud).
+var _browser: Control = null
+
 @onready var level_edit_panel: LevelEditPanel = %LevelEditPanel
 @onready var room_drawer: RoomDrawer = %RoomDrawer
-@onready var token_roster: TokenRoster = %TokenRoster
 
 
 func _ready() -> void:
@@ -71,64 +78,207 @@ func _ready() -> void:
 
 	# Connect to network state changes to show/hide host-only buttons
 	NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
-	# Add token and Save map step out while an open drawer's glass would lie over them.
-	add_to_group(DrawerContainer.WATCHERS)
 
-	_dress_bottom_buttons()
-	_wire_token_roster()
+	_build_hud()
 
 	# Initially hide buttons since no level is loaded yet
-	_update_asset_browser_button_state()
-	_update_save_level_button_visibility()
 	_update_edit_mode_drawer()
 	_update_room_drawer()
-	_update_token_roster()
+	_update_hud()
 
 
-## The two bottom-corner actions wear an icon and a tooltip that names what they do (W7), so
-## they read as a pair of actions with the rail's icons rather than two floating chips.
-func _dress_bottom_buttons() -> void:
-	toggle_asset_browser_button.icon = IconButton.load_icon("plus")
-	toggle_asset_browser_button.tooltip_text = tr("Add a token to the table")
-	save_level_button.icon = IconButton.load_icon("device-floppy")
-	save_level_button.tooltip_text = tr("Save this map with its tokens where they stand")
+## The play HUD (PlayHud): the marker first, so the HUD and the drawers lie over it; the plates
+## read the board and rebuild on its events, the pebbles open what the drawers, rail and bottom
+## buttons opened before (UI mix card 5).
+func _build_hud() -> void:
+	focus_marker = TokenFocusMarker.new()
+	add_child(focus_marker)
+	move_child(focus_marker, 0)
+	_pictures = TokenPictures.new()
+	add_child(_pictures)
+	focus_marker.pictures = _pictures
+	hud = PlayHud.new()
+	add_child(hud)
+	move_child(hud, focus_marker.get_index() + 1)
+	hud.plates.focus_marker = focus_marker
+	hud.plates.pictures = _pictures
+	hud.plates.setup(_all_tokens, func() -> bool: return NetworkManager.has_gm_access())
+	hud.plates.token_chosen.connect(_on_roster_token_chosen)
+	hud.plates.menu_requested.connect(_on_roster_menu_requested)
+	hud.map_name_pressed.connect(room_drawer.toggle)
+	hud.time_pressed.connect(_on_time_pressed)
+	hud.events_pressed.connect(_on_events_pressed)
+	hud.tokens_pressed.connect(_on_tokens_pressed)
+	hud.measure_pressed.connect(_on_measure_pressed)
+	hud.settings_pressed.connect(UIManager.open_settings)
+	hud.leave_pressed.connect(EventBus.pause_requested.emit)
+	room_drawer.save_requested.connect(_save_level)
+	room_drawer.drawer_moved.connect(_sync_picked)
+	level_edit_panel.drawer_opened.connect(_sync_picked)
+	level_edit_panel.drawer_closed.connect(_on_visuals_closed)
+	level_edit_panel.pane_requested.connect(_sync_picked)
+	_browser = get_node("AssetBrowserContainer") as Control
+	_browser.visibility_changed.connect(_sync_picked)
+	# The plates rebuild on what changes them, never per frame. Bound methods only (never
+	# lambdas): a connection to a freed menu's lambda outlives it on the autoloads, and the next
+	# emit calls into the freed instance. _exit_tree() disconnects them as well.
+	for pair in _plate_signals():
+		(pair[0] as Signal).connect(pair[1] as Callable)
 
 
-## The roster is the HUD's way to find a token: a row centres the camera on it and pulses it,
-## Actions opens the token's own menu beside the drawer (Add token stays the one button at the
-## bottom right). The roster and the room drawer share the left edge, so opening one closes
-## the other.
-func _wire_token_roster() -> void:
-	token_roster.setup(
-		_all_tokens,
-		_peer_controls_token,
-		func() -> bool: return NetworkManager.has_gm_access(),
-	)
-	token_roster.token_chosen.connect(_on_roster_token_chosen)
-	token_roster.menu_requested.connect(_on_roster_menu_requested)
-	token_roster.pane_requested.connect(func(_id: StringName) -> void: room_drawer.close())
-	room_drawer.pane_requested.connect(func(_id: StringName) -> void: token_roster.close())
+## The autoload signals that rebuild the plates, each with the method it calls ([signal,
+## callable] pairs; connected in _build_hud(), disconnected in _exit_tree()).
+func _plate_signals() -> Array:
+	var pairs: Array = [
+		[GameState.token_added, _refresh_plates],
+		[GameState.token_removed, _refresh_plates],
+		[GameState.permissions_changed, _refresh_plates],
+		[GameState.state_reset, _refresh_plates],
+		[GameState.state_batch_complete, _refresh_plates],
+		[GameState.token_state_changed, _on_token_state_changed],
+		[NetworkManager.player_joined, _refresh_plates],
+		[NetworkManager.player_left, _refresh_plates],
+	]
+	if NetworkManager.session != null:
+		pairs.append([NetworkManager.session.session_changed, _refresh_plates])
+	return pairs
 
 
-## Every token on the board, for the roster.
+## Asks the plates to rebuild (coalesced per frame); takes any signal's arguments.
+func _refresh_plates(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
+	if hud != null:
+		hud.plates.request_refresh()
+
+
+## A token's state changed: a rename or a hide changes its row (a move does not).
+func _on_token_state_changed(
+	_id: String, property: String, _old_value: Variant, _new_value: Variant
+) -> void:
+	if property in ["token_name", "is_visible_to_players", "name"]:
+		hud.plates.request_refresh()
+
+
+## Every token on the board, for the plates.
 func _all_tokens() -> Array:
 	return get_tree().get_nodes_in_group(BoardToken.GROUP_NAME)
 
 
-## Whether this peer controls `token`: held by a CONTROL permission in a session. The GM and a
-## solo game control everything, so the roster does not split their list into groups.
-func _peer_controls_token(token: BoardToken) -> bool:
-	if NetworkManager.has_gm_access() or not NetworkManager.is_networked():
-		return false
-	if not multiplayer.multiplayer_peer:
-		return false
-	return GameState.has_token_permission(
-		token.network_id, multiplayer.get_unique_id(), TokenPermissions.Permission.CONTROL
+## The time pebble (the GM's): opens the Visuals under it on the pane last shown (Sky the first
+## time), or closes them.
+func _on_time_pressed() -> void:
+	if level_edit_panel.is_open:
+		level_edit_panel.close()
+		return
+	level_edit_panel.open()
+
+
+## The Events pebble (the GM's): its card rises from it (HUD's events_card), the pane made and
+## handed to the brushes on the first open (round 5: Events no longer share the Visuals' drawer).
+func _on_events_pressed() -> void:
+	var card := hud.events_card
+	if not card.visible and card.get_child_count() == 0 and play_events != null:
+		var pane := EventsPane.new()
+		pane.name = "EventsPane"
+		card.add_child(pane)
+		play_events.attach_pane(pane)
+	card.visible = not card.visible
+	_sync_picked()
+
+
+## The Visuals went away: their rail goes with them (only the time pebble brings them back).
+func _on_visuals_closed() -> void:
+	level_edit_panel.conceal()
+	_sync_picked()
+
+
+func _on_tokens_pressed() -> void:
+	_browser.call(&"set_open", not _browser.visible)
+
+
+func _on_measure_pressed() -> void:
+	var tool := _game_measure_tool()
+	if tool != null:
+		tool.call(&"toggle")
+
+
+func _game_measure_tool() -> Node:
+	if not _level_play_controller:
+		return null
+	var game_map := _level_play_controller.get_game_map()
+	return game_map.get_measure_tool() if game_map else null
+
+
+## The pebbles whose panel or tool is out read picked: the time pebble while the Visuals show a
+## look pane, Events on theirs, the map name while the room is open, Tokens while the browser
+## shows, Measure while the tool is out. Takes (and ignores) a signal's argument, so the drawers'
+## and the tool's signals connect to it as bound methods.
+func _sync_picked(_arg: Variant = null) -> void:
+	if hud == null:
+		return
+	hud.set_picked(hud.time_pebble, level_edit_panel.is_open)
+	hud.set_picked(hud.events_pebble, hud.events_card.visible)
+	hud.set_picked(hud.name_pebble, room_drawer.is_open)
+	hud.set_picked(hud.tokens_pebble, _browser.visible)
+	var tool := _game_measure_tool()
+	hud.set_picked(hud.measure_pebble, tool != null and bool(tool.call(&"is_active")))
+
+
+## The HUD shows while a map is on the table; its words follow the map and the role.
+func _update_hud() -> void:
+	if hud == null:
+		return
+	var has_level: bool = _level_play_controller != null and _level_play_controller.has_active_level()
+	hud.visible = has_level
+	if not has_level:
+		return
+	var is_gm := NetworkManager.has_gm_access()
+	hud.set_gm(is_gm)
+	var level: LevelData = _level_play_controller.active_level_data
+	var room_tip := (
+		PlayWords.say(&"room_tip") if NetworkManager.is_networked() else PlayWords.say(&"solo_tip")
 	)
+	hud.set_map_name(level.level_name, room_tip)
+	_update_time_words()
+	hud.plates.request_refresh()
+	var tool := _game_measure_tool()
+	if tool != _measure_tool:
+		_measure_tool = tool
+		var fresh := tool != null and tool.has_signal(&"toggled")
+		if fresh and not tool.is_connected(&"toggled", _sync_picked):
+			tool.connect(&"toggled", _sync_picked)
+	_sync_picked()
 
 
-## A roster row was pressed: the camera centres on the token and its glow pulses so the eye
-## finds it among the others (a second press pulses it again).
+## The time pebble's words from the map's sun and weather; a player's says who set it.
+func _update_time_words() -> void:
+	if hud == null or not _level_play_controller or not _level_play_controller.has_active_level():
+		return
+	var level: LevelData = _level_play_controller.active_level_data
+	var sun: SunSettings = level.visual_settings.sun
+	var weather: WeatherSettings = level.weather
+	var words := PlayWords.time_words(
+		sun.time_of_day,
+		weather.rain_intensity,
+		weather.snow_intensity,
+		weather.fog_intensity,
+		weather.wind_intensity
+	)
+	var is_gm := NetworkManager.has_gm_access()
+	var tip := PlayWords.say(&"time_tip")
+	if not is_gm:
+		var gm := _gm_name()
+		tip = PlayWords.fmt(&"set_by", [gm]) if gm != "" else PlayWords.say(&"set_by_host")
+	hud.set_time(words, is_gm, tip)
+
+
+func _gm_name() -> String:
+	if NetworkManager.session == null:
+		return ""
+	return RoomModel.gm_name(RoomModel.players(NetworkManager.session.summary(), ""))
+
+
+## A plate's token row was pressed: the camera centres on the token and its glow pulses so the
+## eye finds it among the others (a second press pulses it again).
 func _on_roster_token_chosen(token: BoardToken) -> void:
 	if not is_instance_valid(token) or not _level_play_controller:
 		return
@@ -136,11 +286,8 @@ func _on_roster_token_chosen(token: BoardToken) -> void:
 	if game_map:
 		game_map.focus_camera_on(token.global_position)
 	token.add_highlight()
-	get_tree().create_timer(TokenRoster.PULSE_S).timeout.connect(
-		func() -> void:
-			if is_instance_valid(token):
-				token.remove_highlight()
-	)
+	# Bound to the token, so the connection goes if the token does.
+	get_tree().create_timer(PULSE_S).timeout.connect(token.remove_highlight)
 
 
 func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
@@ -151,25 +298,15 @@ func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
 		game_map.call(&"_on_token_context_menu_requested", token, at)
 
 
-## The roster's tab shows while a map is on the table, for everyone (a player finds their own
-## token with it too); it hides, closed, when the map goes.
-func _update_token_roster() -> void:
-	if not token_roster:
-		return
-	var has_level := _level_play_controller and _level_play_controller.has_active_level()
-	if has_level:
-		token_roster.visible = true
-		token_roster.reveal()
-		token_roster.refresh()
-	else:
-		token_roster.conceal()
-
-
 func _exit_tree() -> void:
 	if NetworkManager.connection_state_changed.is_connected(_on_connection_state_changed):
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
 		InputProfile.profile_changed.disconnect(_on_input_profile_changed)
+	for pair in _plate_signals():
+		var sig := pair[0] as Signal
+		if sig.is_connected(pair[1] as Callable):
+			sig.disconnect(pair[1] as Callable)
 	UIManager.clear_hints()
 	# The camera that was at the street goes with the map; the next one starts in the orbit view.
 	UIManager.set_street_hints(false)
@@ -202,10 +339,6 @@ func setup(level_play_controller: LevelPlayController) -> void:
 		if level_edit_panel.is_pane_built(LevelEditPanel.EVENTS_ID):
 			play_events.attach_pane(level_edit_panel.events_pane)
 		level_edit_panel.events_pane_built.connect(play_events.attach_pane)
-		play_events.armed_changed.connect(
-			func(tool_id: StringName) -> void:
-				level_edit_panel.set_rail_item_active(LevelEditPanel.EVENTS_ID, tool_id != &"")
-		)
 		# The board is the GM's while they work: the first press sends the drawer aside (its
 		# look changes stay, as on any close; the rail item opens it again).
 		play_events.stroke_started.connect(
@@ -215,10 +348,9 @@ func setup(level_play_controller: LevelPlayController) -> void:
 		)
 
 	# Update UI state
-	_update_asset_browser_button_state()
-	_update_save_level_button_visibility()
 	_update_edit_mode_drawer()
-	_update_token_roster()
+	_update_room_drawer()
+	_update_hud()
 
 
 # --- Network State Handling ---
@@ -228,18 +360,12 @@ func _on_connection_state_changed(
 	_old_state: NetworkManager.ConnectionState,
 	_new_state: NetworkManager.ConnectionState,
 ) -> void:
-	_update_asset_browser_button_state()
-	_update_save_level_button_visibility()
 	_update_edit_mode_drawer()
 	_update_room_drawer()
-	_update_token_roster()
+	_update_hud()
 
 
 # --- Save Functionality ---
-
-
-func _on_save_level_button_pressed() -> void:
-	_save_level()
 
 
 func _save_level() -> void:
@@ -257,54 +383,43 @@ func _save_level() -> void:
 		UIManager.show_error(SAVE_ERROR)
 
 
+## The room panel's Save map (the GM's, in the room opened from the map name pebble): it saves
+## once the table has a token.
 func _update_save_level_button_visibility() -> void:
-	if save_level_button:
-		# Hide for non-GM players - only GM can save
-		if NetworkManager.is_restricted_client():
-			save_level_button.visible = false
-			return
-		var should_show = (
-			_level_play_controller
-			and _level_play_controller.has_active_level()
-			and _level_play_controller.get_token_count() > 0
-		)
-		save_level_button.visible = should_show
+	var can_save := (
+		not NetworkManager.is_restricted_client()
+		and _level_play_controller != null
+		and _level_play_controller.has_active_level()
+	)
+	room_drawer.show_save(
+		can_save, can_save and _level_play_controller.get_token_count() > 0
+	)
 
 
 # --- Level State Handling ---
 
 
 func _on_level_loaded(_level_data: LevelData) -> void:
-	_update_asset_browser_button_state()
 	_update_save_level_button_visibility()
 	_update_edit_mode_drawer()
-	_update_token_roster()
+	_update_room_drawer()
+	_update_hud()
 
 
 func _on_level_cleared() -> void:
-	_update_asset_browser_button_state()
 	_update_save_level_button_visibility()
 	_update_edit_mode_drawer()
-	_update_token_roster()
-	# Also untoggle the buttons if they were pressed
-	if toggle_asset_browser_button:
-		toggle_asset_browser_button.button_pressed = false
+	_update_room_drawer()
+	_update_hud()
+	# The browser closes with the map.
+	if _browser.visible:
+		_browser.call(&"set_open", false)
 	# Close the edit drawer if open. The unsaved edits belonged to the level that
 	# just went away, so there is nothing left to prompt about.
 	if level_edit_panel:
 		level_edit_panel.mark_clean()
 		if level_edit_panel.is_open:
 			level_edit_panel.close()
-
-
-func _update_asset_browser_button_state() -> void:
-	if toggle_asset_browser_button:
-		# Hide for non-GM players - only GM can add tokens
-		if NetworkManager.is_restricted_client():
-			toggle_asset_browser_button.visible = false
-			return
-		var has_level = _level_play_controller and _level_play_controller.has_active_level()
-		toggle_asset_browser_button.visible = has_level
 
 
 # --- Asset Selection Handling ---
@@ -482,9 +597,9 @@ func _snapped_if_enabled(game_map: GameMap, ground_pos: Vector3) -> Vector3:
 
 
 func _on_token_added(_token: BoardToken) -> void:
-	# Update save button visibility when a token is added
+	# Save map waits for the first token; the plates read the table again.
 	_update_save_level_button_visibility()
-	token_roster.refresh()
+	hud.plates.request_refresh()
 
 
 # ============================================================================
@@ -492,10 +607,8 @@ func _on_token_added(_token: BoardToken) -> void:
 # ============================================================================
 
 
-## Reveal or conceal the edit drawer tab based on permissions.
-## Visible whenever the local player has GM-like control:
-##   - Local (non-networked) play: always the GM
-##   - Networked play: only the host/GM
+## The Visuals drawer is the GM's (local play, or the host): it waits off the edge, its rail too,
+## until the time pebble or the Events pebble opens it (UI mix card 5: no belt of drawer tabs).
 func _update_edit_mode_drawer() -> void:
 	if not level_edit_panel:
 		return
@@ -503,7 +616,6 @@ func _update_edit_mode_drawer() -> void:
 	var can_edit = has_level and NetworkManager.has_gm_access()
 	if can_edit:
 		level_edit_panel.visible = true
-		level_edit_panel.reveal()
 	else:
 		level_edit_panel.conceal()
 		# No brush outlives the GM's drawer (GM access lost, or the map gone).
@@ -522,25 +634,6 @@ func _on_edit_drawer_opened() -> void:
 ## Also deactivates the sun gizmo so it cannot outlive the drawer.
 func _on_edit_drawer_closed() -> void:
 	_deactivate_sun_gizmo()
-
-
-## A drawer started to open or close (DrawerContainer.WATCHERS): the bottom-corner buttons
-## (Add token, Save map) fade out while an open drawer covers them, rather than show through
-## its glass at about 1.2:1 (UI_TASTE C6), and come back as it leaves.
-func on_drawers_moved() -> void:
-	var buttons := save_level_button.get_parent() as Control
-	var span := DrawerContainer.free_span(get_viewport())
-	var rect := buttons.get_global_rect()
-	var covered := rect.end.x > span.y or rect.position.x < span.x
-	if _buttons_tween and _buttons_tween.is_valid():
-		_buttons_tween.kill()
-	_buttons_tween = buttons.create_tween()
-	if covered:
-		_buttons_tween.tween_property(buttons, "modulate:a", 0.0, Constants.ANIM_FADE_OUT_DURATION)
-		_buttons_tween.tween_callback(buttons.hide)
-	else:
-		buttons.show()
-		_buttons_tween.tween_property(buttons, "modulate:a", 1.0, Constants.ANIM_FADE_IN_DURATION)
 
 
 ## The gizmo is an aiming mode, not a setting: it must not outlive the drawer
@@ -653,6 +746,7 @@ func _on_edit_weather_changed(overrides: Dictionary) -> void:
 			game_map.apply_weather_overrides(overrides)
 		if _level_play_controller.active_level_data:
 			_level_play_controller.active_level_data.weather = WeatherSettings.from_dict(overrides)
+	_update_time_words()
 	if NetworkManager.is_networked() and NetworkManager.is_host():
 		_visual_broadcast.queue({"weather_overrides": overrides})
 
@@ -674,6 +768,7 @@ func _on_edit_sun_changed(settings: SunSettings) -> void:
 		var level_data = _level_play_controller.active_level_data
 		if level_data:
 			level_data.visual_settings.sun = settings.copy_settings()
+	_update_time_words()
 	if NetworkManager.is_networked() and NetworkManager.is_host():
 		_visual_broadcast.queue({"sun_settings": settings.to_dict()})
 
@@ -779,9 +874,13 @@ func _on_edit_cancel_requested() -> void:
 # --- Player List ---
 
 
-## Show the room drawer's tab in a session, hide it offline (its own reveal and conceal).
+## The room panel opens from the map name pebble while a map is out (its session part only in a
+## session; its own update_visibility).
 func _update_room_drawer() -> void:
 	if room_drawer:
+		room_drawer.available = (
+			_level_play_controller != null and _level_play_controller.has_active_level()
+		)
 		room_drawer.update_visibility()
 
 
@@ -792,7 +891,8 @@ func clear_level() -> void:
 	_update_save_level_button_visibility()
 
 
-## Display the default gameplay input hints: the street's while the camera is at the eye
-## (EyeView tells UIManager.set_street_hints), else the orbit view's.
+## Play shows no default hint bar (UI mix card 5, the owner: "just clutter"): the camera's keys
+## are on the compass's tooltips, the measure tool's on the Measure pebble's. A tool that wants
+## hints sets its own while it is out.
 func _set_default_hints() -> void:
-	UIManager.set_hints(CameraRig.play_hints(UIManager.is_street_hints()))
+	UIManager.clear_hints()

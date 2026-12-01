@@ -187,6 +187,10 @@ static func _pebbles(
 		if pebble.words.is_empty() or pebble.is_cut():
 			continue
 		var pr := _px(pebble, k)
+		# A pebble on a closed drawer is visible in the tree but parked past the canvas.
+		if not Rect2(Vector2.ZERO, Vector2(img.get_size())).encloses(pr):
+			lines.append("%s | words %s | off canvas, skipped" % [tag, pebble.words])
+			continue
 		var wl := _px(pebble.words_label(), k)
 		var mid := pr.get_center()
 		var fill := img.get_pixel(int(pr.position.x + 6.0 * k.x), int(mid.y))
