@@ -352,6 +352,21 @@ uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
+// Live water (card water-tiles-build): the wet dressing per derive tile (GroundGrid.upload_wet,
+// TerraDerive.tile_bytes kind 6: 34 x 34 RGBA8 on the document grid with a one-sample apron), read
+// in place of water_weights while grid_wd_on, so a held landing's bed and shore draw in its own frame.
+uniform sampler2DArray grid_wd : hint_default_black, filter_linear, repeat_disable;
+uniform bool grid_wd_on = false;
+
+// The wet dressing at document sample `s` (continuous, sample centres at integers) from grid_wd.
+vec4 grid_wd_at(vec2 s) {
+	ivec3 size = textureSize(grid_wd, 0);
+	int tx = max(grid_tiles_x, 1);
+	int ty = max(size.z / tx, 1);
+	ivec2 t = clamp(ivec2(floor(s / 32.0)), ivec2(0), ivec2(tx - 1, ty - 1));
+	vec2 local = s - vec2(t) * 32.0 + 1.0;
+	return textureLod(grid_wd, vec3((local + 0.5) / vec2(size.xy), float(t.y * tx + t.x)), 0.0);
+}
 // The shore's value steps (card terraform-p3-shore-and-rock, its bold probe): 1 paints the shore as
 // a few values (a washed pale band by the water, then broad lobes of bleached and of warm sand), 0
 // as the one tone of its role; between and past, a weaker or a stronger step (the look rounds' A/B).
@@ -578,6 +593,19 @@ vec4 zone(vec2 xz) {
 	}
 	vec2 size = vec2(textureSize(zone_map, 0));
 	return textureLod(zone_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0);
+}
+
+// The shore role's share at map-frame point `xz`, `zone_a` the zone map's (its shore channel). While
+// the ground reads the derive's wet dressing tiles (grid_wd_on: a live Water stroke and after it),
+// at least the dressing's own bed and shore there, as the zone map takes them
+// (PainterZoneMaps.zone_region: max of R and G), so a held stroke's sand lands with its bed instead
+// of when the zone map is rebuilt after the release (W2b).
+float zone_shore(vec2 xz, float zone_a) {
+	if (!grid_wd_on) {
+		return zone_a;
+	}
+	vec4 wd = grid_wd_at((xz - layer_grid_origin) / layer_grid_step);
+	return max(zone_a, max(wd.r, wd.g));
 }
 
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
@@ -821,7 +849,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 			role = z2.r >= z2.g && z2.r >= z2.b ? 5 : (z2.g >= z2.b ? 6 : 7);
 		}
 	}
-	if (zb.a + (p_noise(p * 0.8 + 61.0) - 0.5) * 0.3 > 0.5) {
+	if (zone_shore(q + w, zb.a) + (p_noise(p * 0.8 + 61.0) - 0.5) * 0.3 > 0.5) {
 		role = 4;
 	}
 	float scorch_rim = 0.0;
@@ -962,10 +990,10 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	// 1 under the water and falling to 0 over 0.8 m above it) darkens and warms the ground in a band
 	// with a brush edge: its threshold wanders with a noise, and a mark takes it whole at its middle,
 	// so the edge is made of strokes. Not a gradient: one darker step, as the shade colour is.
-	if (water_present) {
+	if (water_present || grid_wd_on) {
 		vec2 size = vec2(textureSize(water_weights, 0));
 		vec2 muv = ((q - layer_grid_origin) / layer_grid_step + 0.5) / size;
-		vec4 wd = textureLod(water_weights, muv, 0.0);
+		vec4 wd = grid_wd_on ? grid_wd_at((q - layer_grid_origin) / layer_grid_step) : textureLod(water_weights, muv, 0.0);
 		float wet = wd.a;
 		// The step is about two pixels wide, at most the 0.14 of the wet line it used to be at every
 		// zoom: the line falls over 0.8 m and the noise as fast again, so close up that 0.14 was a

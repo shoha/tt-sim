@@ -1,0 +1,197 @@
+extends GutTest
+## Live water's tiles and pointer (card water-tiles-build, W2a; TerraWaterLive, TerraBridgeLive,
+## WaterGrid). The layer law: TerraDerive.tile_bytes kind 7 holds, at every derive sample that is a
+## document sample, the depth WL - H2 (0 where dry) and the level where wet, as write_doc writes
+## them, and a held drawn river reports the samples it moved (wl_rect); the pool at the press (a
+## drawn river over a stub) holds water. The grid law: through a live river held in the game's path
+## the water grid's layers hold the derive's kind 7, bit for bit, and the release writes the bodies.
+## The pointer rules: while held, the pen meets the ground the stroke started from (the stroke's own
+## carve never moves it), and over water it stops at the water standing at the stroke's start,
+## never at the stroke's own new water.
+
+const RIVER_ID := 1
+
+var _rigs: Array[TerraRig] = []
+
+
+func after_each() -> void:
+	TerraCore.switch_override = null
+	for rig in _rigs:
+		if is_instance_valid(rig.root):
+			rig.root.free()
+	_rigs.clear()
+
+
+## A 200 ft map's derive over a plane sloping 4 % in z, derived whole.
+func _derive() -> RefCounted:
+	var doc := MapDocument.new()
+	doc.size_cells = Vector2i(40, 40)
+	var gd := TerraCore.grid_for(doc)
+	var n: RefCounted = TerraCore.make_derive_grid(gd["size"], gd["extent"])
+	n.call("set_prim", 9, TerraCore.PLANE, PackedFloat32Array([2.0, 0.0, -0.04]))
+	n.call("derive_full")
+	return n
+
+
+## The tiles whose kind 7 layer breaks the law against write_doc's H2 and WL (empty holds it).
+func _broken_layers(n: RefCounted) -> Array[String]:
+	var out: Array[String] = []
+	var h2 := PackedFloat32Array()
+	var wl := PackedFloat32Array()
+	var doc_w := 0
+	var g: Dictionary = n.call("grid")
+	doc_w = (int(g.w) - 1) / 2 + 1
+	h2.resize(doc_w * ((int(g.h) - 1) / 2 + 1))
+	wl.resize(h2.size())
+	n.call("write_doc", "H2", Rect2i(), h2)
+	n.call("write_doc", "WL", Rect2i(), wl)
+	var tx := int(n.call("tiles_x"))
+	for t in tx * int(n.call("tiles_y")):
+		var bytes: PackedByteArray = n.call("tile_bytes", t, WaterGrid.KIND_WATER)
+		var bad := 0
+		for ly in range(1, WaterGrid.APRON - 1):
+			for lx in range(1, WaterGrid.APRON - 1):
+				var gx := (t % tx) * WaterGrid.TILE + lx - 1
+				var gy := (t / tx) * WaterGrid.TILE + ly - 1
+				if gx % 2 != 0 or gy % 2 != 0 or gx >= int(g.w) or gy >= int(g.h):
+					continue
+				var k := (gy / 2) * doc_w + gx / 2
+				var o := (ly * WaterGrid.APRON + lx) * 8
+				var level := bytes.decode_float(o)
+				var depth := bytes.decode_float(o + 4)
+				var want := maxf(wl[k] - h2[k], 0.0)
+				# Where dry the vertex stands on the ground or at its reach's level (the fragment
+				# drops it); where wet at the water's level.
+				if absf(depth - want) > 1e-5:
+					bad += 1
+				elif depth > 0.0 and absf(level - wl[k]) > 0.3:
+					bad += 1
+		if bad > 0:
+			out.append("tile %d: %d samples" % [t, bad])
+	return out
+
+
+func test_the_water_layer_is_the_derive_levels() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var n := _derive()
+	n.call("set_held", true)
+	var pool := TerraWaterTools.drawn_river_data(
+		PackedVector2Array([Vector2(0.0, -10.0), Vector2(0.1, -10.0)]),
+		PackedFloat32Array([1.5, 1.5]),
+		0.5,
+		0
+	)
+	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, pool)
+	var out: Dictionary = n.call("derive")
+	assert_true((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "the pool moved the level")
+	var wet := 0
+	for t in int(n.call("tiles_x")) * int(n.call("tiles_y")):
+		wet += 1 if bool(n.call("tile_has_water", t)) else 0
+	assert_gt(wet, 0, "the pool at the press holds water")
+	assert_eq(_broken_layers(n), [] as Array[String], "the pool's layers")
+	var line := PackedVector2Array()
+	for k in 40:
+		line.append(Vector2(2.0 * sin(k * 0.1), -10.0 + k * 0.6))
+	var river := TerraWaterTools.drawn_river_data(line, PackedFloat32Array([1.5]), 0.5, 1)
+	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, river)
+	out = n.call("derive")
+	assert_true((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "the river moved the level")
+	assert_eq(_broken_layers(n), [] as Array[String], "the held river's layers")
+	out = n.call("derive")
+	assert_false((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "nothing moved, no rect")
+
+
+## World point of map XZ `p` on the ground as drawn now.
+func _at(e: AuthoringEditor, p: Vector2) -> Vector3:
+	var w := e.to_world(Vector3(p.x, 0.0, p.y))
+	return Vector3(w.x, e.ground_height_at(w), w.z)
+
+
+## A map XZ point inside the water standing in `doc` now, or Vector2.INF.
+func _wet_point(doc: MapDocument) -> Vector2:
+	var courses := WaterGeometry.river_courses(doc)
+	var ground_of := WaterGeometry.water_ground_reader(doc)
+	var half := doc.extent_m() * 0.5
+	for j in 40:
+		for i in 40:
+			var p := Vector2(-half.x + (i + 0.5) * half.x / 20.0, -half.y + (j + 0.5) * half.y / 20.0)
+			var level := WaterGeometry.level_at(doc, p, -1, courses)
+			var ground := float(ground_of.call(p))
+			if level != WaterGeometry.DRY and level > ground + 0.3:
+				return p
+	return Vector2.INF
+
+
+func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var e := rig.editor
+	var te := e.terra
+	var doc := e.document
+	var start_water := _wet_point(doc)
+	var bodies_before := doc.water_bodies.size()
+	var a := Vector2(-6.0, -8.0)
+	var b := Vector2(6.0, -8.0)
+	var mid := _at(e, (a + b) * 0.5)
+	var level_before := WaterGeometry.level_at(doc, e.to_map_xz(mid))
+	te.water_live.on = true
+	assert_true(te.water_live.begin("river", 1, _at(e, a)), "the press is live")
+	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
+	var grid := WaterGrid.of(terrain)
+	assert_not_null(grid, "the press made the water grid")
+	var line := PackedVector2Array()
+	for k in 25:
+		var w := _at(e, a.lerp(b, k / 24.0))
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, 1.5 * e.map_scale())
+		await get_tree().process_frame
+	te.finish_held()
+	var s := te.session()
+	var derive := s.settled_derive()
+	var off := 0
+	for t in int(derive.call("tiles_x")) * int(derive.call("tiles_y")):
+		var want: PackedByteArray = derive.call("tile_bytes", t, WaterGrid.KIND_WATER)
+		off += 0 if grid.layer(t).get_data() == want else 1
+	assert_eq(off, 0, "every layer holds the derive's water")
+	assert_gt(grid.shown(), 0, "the river's tiles are drawn")
+	# Rule 1: the pen meets the ground the stroke started from; the drawn ground is carved.
+	var brush := BrushTool.new()
+	brush.editor = e
+	var carved := e.ground_height_at(mid)
+	assert_lt(carved, mid.y - 0.1, "the stroke carved its line")
+	assert_almost_eq(brush.pointer_ground_height_at(mid), mid.y, 1e-4, "the pen's ground")
+	var ray := e.raycast_ground(mid + Vector3.UP * 50.0, Vector3.DOWN, 1000.0, false)
+	assert_almost_eq((ray.position as Vector3).y, mid.y, 0.02, "the ray meets the start's ground")
+	# Rule 2: over water the ray stops at the water standing at the stroke's start (the
+	# document's bodies, unwritten until the release), never at the stroke's own new water.
+	var water := WaterBrush.new()
+	var mid_map := e.to_map_xz(mid)
+	assert_eq(doc.water_bodies.size(), bodies_before, "the hold writes no bodies")
+	assert_eq(WaterGeometry.level_at(doc, mid_map), level_before, "no level under the pen yet")
+	if start_water != Vector2.INF:
+		var ground := _at(e, start_water)
+		var o2 := ground + Vector3(0.0, 30.0, 20.0)
+		var stop := water.hit_surface(e, o2, (ground - o2).normalized(), ground)
+		assert_gt(stop.y, ground.y, "the start's water stops the ray at its surface")
+	brush.free()
+	# The game's release (W2d): its ground work runs on the frames after it.
+	te.water_live.defer = true
+	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
+	assert_false(te.water_live.last_end_usec.has("finish_held"), "no ground work in the release")
+	assert_true(te.water_live.is_ending(), "the release's end is under way")
+	for i in 600:
+		if not te.water_live.is_ending():
+			break
+		te.step()
+		await get_tree().process_frame
+	assert_false(te.water_live.is_ending(), "the release finished")
+	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
+	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
+	assert_null(WaterGrid.of(terrain), "the grid went once the water was drawn")

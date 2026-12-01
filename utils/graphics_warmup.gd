@@ -79,6 +79,7 @@ const COVERED_SHADERS := [
 	"res://shaders/wind_foliage_painted_no_aa.gdshader",
 ]
 const EXCLUDED_SHADERS := {
+	"res://shaders/water_grid.gdshader": "Classic look's live water only, made at a Water press",
 	"res://shaders/wind_foliage_debug_cheap_lighting.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_trivial.gdshader": "debug toggles only",
 	"res://shaders/wind_foliage_debug_unshaded.gdshader": "debug toggles only",

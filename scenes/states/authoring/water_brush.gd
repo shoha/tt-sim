@@ -49,6 +49,8 @@ enum Shape { RIVER, POND }
 const TINT := ThemeColors.LAKE_LIGHT
 ## A river point is recorded once the pointer's ground point is this far (metres) from the
 ## last; the shortest line a release carves (StrokePath's, which every line shape shares).
+## The brush's process priority while a live stroke lands in its own frame (TerraWaterLive.join).
+const LIVE_PRIORITY := -100
 const RIVER_DECIMATE_M := StrokePath.DECIMATE_M
 const RIVER_MIN_LENGTH_M := StrokePath.MIN_LENGTH_M
 ## The pond dab's growth with dwell (1 + POND_DWELL_GROW at BrushTool.DWELL_MAX).
@@ -139,6 +141,8 @@ var _river_shape: Dictionary = {}
 var _river_key: Array = []
 ## What the last carved river's conditioning wants said (WaterHints.toast_text), or "".
 var _hint: String = ""
+## Live water: the pointer's last ground point, where a live pond's next capsule starts.
+var _live_last := Vector3.INF
 
 
 func _init() -> void:
@@ -274,6 +278,15 @@ func begin(editor: AuthoringEditor, erase: bool, hit: Vector3) -> bool:
 	if not editor.water.can_carve():
 		_refusal = NO_CARVE
 		return false
+	var pond := shape == Shape.POND
+	if editor.terra.water_live.begin("pond" if pond else "river", depth, hit):
+		# Live water (TerraWaterLive): the stroke is made as it is drawn, no preview. Both shapes
+		# are line gestures here: frame() feeds a pond its capsules itself.
+		pond_dabs = PackedVector3Array()
+		held = PackedVector2Array()
+		_live_last = hit
+		gesture.begin(hit)
+		return false
 	if shape == Shape.POND:
 		if not editor.terra.paint_pond_begin(depth, hit):
 			_refusal = editor.terra.last_refusal if editor.terra.last_refusal != "" else FULL
@@ -288,6 +301,14 @@ func begin(editor: AuthoringEditor, erase: bool, hit: Vector3) -> bool:
 ## Why the last begin() or carve() made nothing, or "".
 func refusal() -> String:
 	return _refusal
+
+
+## True while `editor`'s Water stroke is live (TerraWaterLive: drawing a river or taking a pond's
+## capsules).
+static func _live(editor: AuthoringEditor) -> bool:
+	if editor == null or editor.terra == null:
+		return false
+	return editor.terra.water_live.is_drawing() or editor.terra.water_live.is_stroking()
 
 
 ## One frame with the pointer's ground point at `hit` (INF: none), the river `half_width`
@@ -505,6 +526,8 @@ func draw(
 	erasing: bool
 ) -> void:
 	var ground := LineRibbon.on_ground(cursor.camera, editor)
+	if _live(editor):
+		return
 	if drawing and not river.is_empty():
 		var flow := flow_line(gesture.live(hit), ground_reader(editor))
 		LineRibbon.draw(cursor, ground, flow, half_width, ribbon_style())
@@ -760,6 +783,18 @@ func took_press() -> bool:
 
 func frame(brush: BrushTool) -> void:
 	track(brush.editor, brush.hit, radius(brush.get_radius()))
+	if drawing and _live(brush.editor):
+		# The early brush: with the same-frame landing it resolves the pointer and starts the
+		# derive before every other node, so the late Joiner can land it before the draw.
+		brush.process_priority = LIVE_PRIORITY if TerraWaterLive.join else 1
+		var live := brush.editor.terra.water_live
+		if live.is_stroking():
+			if brush.hit != Vector3.INF:
+				live.dab(_live_last, brush.hit, radius(brush.get_radius()))
+				_live_last = brush.hit
+			live.flush()
+		else:
+			live.river_frame(gesture.line(), radius(brush.get_radius()))
 
 
 ## Keeps a pond stroke's dab for its preview.
@@ -771,6 +806,22 @@ func dabbed(brush: BrushTool) -> void:
 ## Carves a river being drawn (a refusal says why).
 func end(brush: BrushTool) -> void:
 	_hint = ""
+	if _live(brush.editor):
+		brush.process_priority = 1
+		if brush.editor.terra.water_live.is_stroking():
+			brush.editor.terra.water_live.end_pond()
+		elif drawing:
+			var line := gesture.finish()
+			if not line.is_empty():
+				line = through_rises(
+					line, ground_reader(brush.editor), brush.ray_slant, brush.editor.map_scale()
+				)
+				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
+			else:
+				brush.editor.terra.water_live.cancel()
+		reset()
+		held_dabs = PackedVector3Array()
+		return
 	var slant := brush.ray_slant
 	if drawing and brush.editor != null and not carve(brush.editor, radius(brush.get_radius()), slant):
 		brush.refused.emit(refusal())
@@ -804,7 +855,9 @@ func _say_hints(brush: BrushTool, landed: Signal) -> void:
 		said.call(water.last_hints)
 
 
-func cancel(_brush: BrushTool) -> void:
+func cancel(brush: BrushTool) -> void:
+	if drawing and brush != null and _live(brush.editor):
+		brush.editor.terra.water_live.cancel()
 	reset()
 	held_dabs = PackedVector3Array()
 
