@@ -609,6 +609,61 @@ func test_a_missing_map_offers_remove_from_shelf() -> void:
 	assert_false(panel.action_button.disabled)
 
 
+## A stand-in for ThumbnailBaker: what start() was last given, and how often stop() ran.
+class StubBaker:
+	extends Node
+	signal baked(level_path: String, thumbnail_path: String)
+	var started: Array = []
+	var starts := 0
+	var stops := 0
+
+	func start(levels: Array) -> void:
+		started = levels
+		starts += 1
+
+	func stop() -> void:
+		stops += 1
+
+
+## The GM's room hands its shelf to the baker (attach_baker), and when `baked` names a shelf map
+## its row and the stage swap the placeholder for the picture; Set out stops the baker for good;
+## a player's room bakes nothing.
+func test_the_gm_room_bakes_the_shelf_and_swaps_each_row_picture() -> void:
+	var panel := _panel()
+	var baker := StubBaker.new()
+	panel.attach_baker(baker)
+	panel.show_session(_sample(), GM, true)
+	assert_eq(baker.starts, 1, "the GM's shelf goes to the baker")
+	assert_eq(baker.started.size(), 0, "as level entries: these sample maps have no files here")
+	panel.select(MAP_B)
+	var well := _row(panel, MAP_B).get_node("Inner/Well") as Panel
+	assert_true((well.get_node("Placeholder") as Control).visible, "no picture yet")
+	var picture := "user://_room_panel_bake.png"
+	var image := Image.create(16, 9, false, Image.FORMAT_RGB8)
+	image.fill(Color(0.2, 0.6, 0.3))
+	image.save_png(picture)
+	baker.baked.emit(LevelManager.folder_path(MAP_B), picture)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(picture))
+	well = _row(panel, MAP_B).get_node("Inner/Well") as Panel
+	assert_false((well.get_node("Placeholder") as Control).visible, "the row shows the picture")
+	assert_not_null((well.get_node("Picture") as TextureRect).texture)
+	assert_false(
+		(panel.preview.get_node("Placeholder") as Control).visible, "and so does the stage"
+	)
+	var row_a := _row(panel, MAP_A).get_node("Inner/Well/Placeholder") as Control
+	assert_true(row_a.visible, "another map keeps its placeholder")
+	var stops := baker.stops
+	panel.set_out_requested.emit(MAP_B)
+	assert_eq(baker.stops, stops + 1, "Set out stops the bake")
+	panel.show_session(_sample(), GM, true)
+	assert_eq(baker.starts, 1, "and it stays stopped while the map loads")
+	var player := _panel()
+	var player_baker := StubBaker.new()
+	player.attach_baker(player_baker)
+	player.show_session(_sample(), WREN, false)
+	assert_eq(player_baker.starts, 0, "a player bakes nothing")
+
+
 ## A map gone from the GM's library as every peer's summary carries it after Resume: the host
 ## does not hold it (SessionChannel.get_holdings()), so nobody does and nobody waits for it.
 func _gone_sample() -> Dictionary:

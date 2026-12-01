@@ -122,6 +122,11 @@ var _ready_ms := 0
 var _changed: Dictionary = {}
 ## What Resume found of the shelf, as show_notes() was last given it.
 var _notes: Dictionary = {}
+## The GM's background thumbnail baker (attach_baker), or null: it pictures the shelf's maps
+## that have none, one at a time, and each row swaps its placeholder as its picture lands.
+var _baker: Node = null
+## Set out, Move the table here or Leave stopped the baker for good: a map is about to load.
+var _baker_held := false
 
 
 func _ready() -> void:
@@ -143,6 +148,7 @@ func _ready() -> void:
 		stage.resized.connect(_fit_preview)
 		body.resized.connect(_fit_side)
 		resized.connect(_fit_side)
+		_make_baker()
 	if connect_network:
 		NetworkManager.session.session_changed.connect(refresh)
 		NetworkManager.session.prefetch.progress_changed.connect(refresh_progress)
@@ -216,6 +222,7 @@ func show_session(summary: Dictionary, local_id: String, is_gm: bool) -> void:
 	_show_header()
 	_fill_shelf()
 	_show_selection()
+	_start_baker()
 
 
 ## Read the players' progress from the live session and show it in place.
@@ -532,6 +539,77 @@ func _picture_for(entry: Dictionary) -> Dictionary:
 		var info := LevelManager.folder_info(folder)
 		_pictures[folder] = {"texture": texture, "mood": str(info.get("environment_preset", ""))}
 	return _pictures[folder]
+
+
+## The room (not the drawer: a bake would compete with play) makes the title's baker (loaded by
+## path, as TitleScreen.BAKER, to keep the map loader out of start-up) when this run may bake
+## (ThumbnailBaker.enabled()).
+func _make_baker() -> void:
+	var baker_script: Variant = load("res://utils/thumbnail_baker.gd")
+	if baker_script.enabled():
+		var baker: Node = baker_script.new()
+		baker.name = "ThumbnailBaker"
+		attach_baker(baker)
+
+
+## Gives the room `baker` (a ThumbnailBaker, or a stand-in with its start(levels), stop() and
+## `baked` signal) as its child. While the local player is the GM it bakes the shelf's maps that
+## have no picture, and each row (and the stage, for the selected map) swaps its placeholder as
+## its picture lands. Set out, Move the table here and Leave stop it for good; leaving the tree
+## stops it.
+func attach_baker(baker: Node) -> void:
+	_baker = baker
+	add_child(baker)
+	baker.baked.connect(_on_thumbnail_baked)
+	for request: Signal in [set_out_requested, move_table_requested]:
+		request.connect(_hold_baker.unbind(1))
+	leave_requested.connect(_hold_baker)
+	_start_baker()
+
+
+func _start_baker() -> void:
+	if _baker == null or _baker_held:
+		return
+	if _is_gm:
+		_baker.start(_bake_list())
+	else:
+		_baker.stop()
+
+
+func _hold_baker() -> void:
+	_baker_held = true
+	if _baker != null:
+		_baker.stop()
+
+
+## The shelf's maps here as LevelManager.get_saved_levels() entries, for the baker (it picks the
+## ones with no picture). A map gone from the library, or with no map file here, has none to bake.
+func _bake_list() -> Array:
+	var out: Array = []
+	for entry in _shelf:
+		var info := {} if entry.gone else LevelManager.folder_info(str(entry.folder))
+		if str(entry.folder) != "" and not info.is_empty():
+			out.append(info)
+	return out
+
+
+## A shelf map's picture landed at `picture` (the baker's `baked`): its row, and the stage when
+## the map is selected, show it in place of the placeholder.
+func _on_thumbnail_baked(level_path: String, picture: String) -> void:
+	var folder := level_path.trim_suffix("/").get_file()
+	var image := Image.load_from_file(ProjectSettings.globalize_path(picture))
+	if image == null or image.is_empty():
+		return
+	var mood := ""
+	if _pictures.has(folder):
+		mood = str(_pictures[folder].mood)
+	else:
+		mood = str(LevelManager.folder_info(folder).get("environment_preset", ""))
+	_pictures[folder] = {"texture": ImageTexture.create_from_image(image), "mood": mood}
+	_repaint_shelf()
+	for entry in _shelf:
+		if not in_drawer and entry.key == _selected and str(entry.folder) == folder:
+			_show_stage(entry)
 
 
 ## The room's preview: as wide as the stage allows up to PREVIEW_MAX_WIDTH, 16:9, leaving the
