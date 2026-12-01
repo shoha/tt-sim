@@ -49,9 +49,10 @@ func test_every_other_kind_on_the_wood_breaks_it() -> void:
 	assert_eq(DeskRule.violations(_desk).size(), 5, str(DeskRule.violations(_desk)))
 
 
-## Ruling 1 (round 4): a pebble on the wood that cannot act keeps a flat paper plate (the sheet's
-## paper, no shadow), not the hollow form whose grain showed through its words; off the desk it
-## stays hollow. Its words are the warm soft ink, 4.5:1 and more on the plate.
+## Ruling 1 (round 4): a pebble on the wood that cannot act keeps a flat paper plate (no shadow),
+## not the hollow form whose grain showed through its words; off the desk it stays hollow. Round
+## 4c: the plate takes the live pebble's rest fill (never the brightest pill on the desk) and its
+## words the sheet's one warm off ink on either leaf, 4.5:1 and more on the plate.
 func test_a_disabled_pebble_on_the_wood_keeps_a_paper_plate() -> void:
 	var on_wood := Pebble.make("Start play", "", Pebble.Kind.PRIMARY)
 	_row().add_child(on_wood)
@@ -65,12 +66,14 @@ func test_a_disabled_pebble_on_the_wood_keeps_a_paper_plate() -> void:
 	var plate := on_wood.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	assert_true(on_wood.on_desk)
 	assert_true(plate.draw_center, "a filled plate")
-	assert_eq(plate.bg_color, ThemeColors.of(on_wood, ThemeColors.PANE), "the sheet's paper")
+	var rest := ThemeColors.of(on_wood, ThemeColors.SURFACE_RAISED)
+	assert_eq(plate.bg_color, rest, "the live pebble's rest fill")
 	assert_eq(plate.shadow_size, 0, "no lift")
 	var hollow := on_sheet.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	assert_false(on_sheet.on_desk)
 	assert_false(hollow.draw_center, "off the desk it stays hollow")
-	var words := ThemeColors.of(on_wood, ThemeColors.TEXT_OFF)
+	var words := on_wood.get_theme_color(&"font_color", &"PebbleWordsOffDesk")
+	assert_eq(words, ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF], "the sheet's off ink")
 	assert_gte(MapPlaceholder.contrast(words, plate.bg_color), 4.5, "its words on the plate")
 	assert_gt(words.r, words.g, "a warm soft ink (R above G)")
 	on_wood.on_desk = false

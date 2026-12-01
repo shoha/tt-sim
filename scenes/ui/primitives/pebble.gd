@@ -180,12 +180,22 @@ func _sync_plate() -> void:
 
 func _draw() -> void:
 	# The words and glyphs follow the kind and disabled (Button redraws on either change).
-	var variation := &"PebbleWordsOff" if disabled else _words_variation()
+	var variation := _words_variation()
+	if disabled:
+		variation = &"PebbleWordsOffDesk" if _on_plate() else &"PebbleWordsOff"
 	if _words.theme_type_variation != variation:
 		_words.theme_type_variation = variation
 	var tint := ThemeColors.of(self, _ink_role())
+	if disabled and _on_plate():
+		tint = ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]
 	_icon.self_modulate = tint
 	_chevron.self_modulate = tint
+
+
+## Whether a disabled self is the desk's plate (an OnDesk twin), whose words and glyph take the
+## sheet's off ink on either leaf.
+func _on_plate() -> bool:
+	return String(theme_type_variation).ends_with("OnDesk")
 
 
 func _words_variation() -> StringName:

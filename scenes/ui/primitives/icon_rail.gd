@@ -27,6 +27,11 @@ signal selection_changed(id: StringName)
 ##   an ink tick under the word.
 enum PickLook { PILL, TAB, WELL }
 
+## How every tab strip in the game marks its pick: the Settings sections (SettingsMenu.SECTION_PICK)
+## and the asset browser's kinds (strip_variation on its TabContainer), so the owner's choice
+## applies to both (round 4c). TAB, the ink folder tab on its rule, is the default.
+const STRIP_PICK := PickLook.TAB
+
 const ITEM_SIZE := 36.0
 const ITEM_GAP := 4
 ## Between the labelled items of a horizontal rail (the Settings tabs): the labels are
@@ -49,6 +54,8 @@ const TAB_RULE := 2.0
 const WELL_SHADE := 3
 const TICK_SIZE := Vector2(16.0, 3.0)
 const TICK_FOOT := 4.0
+## TAB: the clear band kept between a focus ring's foot and the rule, so the ring never crosses it.
+const TAB_RING_CLEAR := 3.0
 
 ## Show each item's tooltip text as a caption under its icon.
 @export var show_labels: bool = false
@@ -96,6 +103,17 @@ func _ready() -> void:
 	var gap := LABEL_GAP if show_labels and not vertical else ITEM_GAP
 	add_theme_constant_override("separation", gap)
 	sort_children.connect(_on_children_sorted)
+
+
+## The TabContainer variation that draws `look` on a native tab strip (the asset browser's
+## kinds): "" for the pill (the theme's own), TabContainerFolder or TabContainerWell.
+static func strip_variation(look: PickLook) -> StringName:
+	match look:
+		PickLook.TAB:
+			return &"TabContainerFolder"
+		PickLook.WELL:
+			return &"TabContainerWell"
+	return &""
 
 
 func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconButton:
@@ -374,8 +392,33 @@ func chip_rect() -> Rect2:
 func _chip_of(item: Control) -> Rect2:
 	var rect := item.get_rect()
 	if show_labels and not vertical:
-		rect = rect.grow_individual(LABEL_CHIP_PAD, 0.0, LABEL_CHIP_PAD, 0.0)
+		var pad := _label_pad()
+		rect = rect.grow_individual(pad, 0.0, pad, 0.0)
 	return rect
+
+
+## How far a labelled item's chip reaches past its word: LABEL_CHIP_PAD, or for the pill and the
+## well in a rail inset in its parent (the Settings sheet's SectionRailMargin) that inset, so the
+## first section's fill starts on the title's edge as the browser's tab does while the word stays
+## on the content column (round 4c). The folder tab keeps LABEL_CHIP_PAD: it stands that far in
+## from the end of its rule.
+func _label_pad() -> float:
+	if _tab() or get_parent_control() == null:
+		return LABEL_CHIP_PAD
+	return maxf(LABEL_CHIP_PAD, position.x)
+
+
+## TAB: the rule's ends in the rail's own x. It runs the whole width of the parent the rail stands
+## in (the sheet's column, where its header and footer rules end; round 4c), never less than the
+## rail and its chips' reach.
+func _rule_span() -> Vector2:
+	var from := -LABEL_CHIP_PAD
+	var to := size.x + LABEL_CHIP_PAD
+	var parent := get_parent_control()
+	if parent != null:
+		from = minf(from, -position.x)
+		to = maxf(to, parent.size.x - position.x)
+	return Vector2(from, to)
 
 
 func _draw() -> void:
@@ -384,9 +427,8 @@ func _draw() -> void:
 		if id != selected and _items.has(id) and (_items[id] as Control).visible:
 			_draw_chip(_chip_of(_items[id] as Control), state)
 	if _tab():
-		# The rule the picked tab stands on, as wide as the rail and its chips' reach.
-		var pad := LABEL_CHIP_PAD
-		draw_rect(Rect2(-pad, size.y - TAB_RULE, size.x + pad * 2.0, TAB_RULE), state)
+		var span := _rule_span()
+		draw_rect(Rect2(span.x, size.y - TAB_RULE, span.y - span.x, TAB_RULE), state)
 	var behind := chip_rect()
 	if behind.has_area():
 		if _tab():
@@ -397,17 +439,44 @@ func _draw() -> void:
 			_draw_chip(behind, state)
 	var tab := focused_tab_rect()
 	if tab.has_area():
-		draw_style_box(get_theme_stylebox(&"focus", &"IconButton"), tab)
+		var ring := get_theme_stylebox(&"focus", &"IconButton")
+		if _tab() and _focused_id() == selected and ring is FocusRingStyle:
+			# The picked tab stands on the rule: its ring runs outside the tab's top and sides
+			# down to the rule, which is its bottom edge, so no edge crosses the ink tab (a
+			# closed ring's foot drew its cream gap across the tab; round 4c, crop_focus_720).
+			ring = _open_foot(ring as FocusRingStyle)
+			tab.end.y = size.y - TAB_RULE
+		elif _tab():
+			# The ring's foot stops TAB_RING_CLEAR above the rule, so it never crosses or doubles it.
+			var reach: float = ring.get(&"expand_margin_bottom") if ring else 0.0
+			var foot := size.y - TAB_RULE - TAB_RING_CLEAR - reach
+			tab.end.y = minf(tab.end.y, foot)
+		draw_style_box(ring, tab)
 
 
 ## The rect of the labelled item whose glyph has visible keyboard focus, in the rail's own
 ## coordinates (its chip's rect, where the focus ring is drawn outside), or an empty rect.
 func focused_tab_rect() -> Rect2:
+	var id := _focused_id()
+	return _chip_of(_items[id] as Control) if id != &"" else Rect2()
+
+
+## The id of the labelled item whose glyph has visible keyboard focus, or an empty name.
+func _focused_id() -> StringName:
 	for id: StringName in _buttons:
 		var button := _buttons[id] as IconButton
 		if button.tab_item and button.has_focus(true) and (_items[id] as Control).visible:
-			return _chip_of(_items[id] as Control)
-	return Rect2()
+			return id
+	return &""
+
+
+## A copy of the focus ring with no bottom edge, square at the foot, reaching no lower than its
+## rect: the folder tab's rule draws that edge.
+static func _open_foot(ring: FocusRingStyle) -> FocusRingStyle:
+	var open := ring.duplicate() as FocusRingStyle
+	open.open_bottom = true
+	open.expand_margin_bottom = 0.0
+	return open
 
 
 func _draw_chip(rect: Rect2, state: Color) -> void:

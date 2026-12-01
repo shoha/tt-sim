@@ -134,10 +134,12 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("PebbleQuiet", "Button", desk)
 	# A pebble that cannot act ON THE DESK's wood (ruling 1, round 4): hollow showed the grain
 	# through it (its soft words 2.9:1 on lit wood, about 1:1 on the darkest grain), so there it
-	# keeps a flat plate of the sheet's paper: the pebble's shape, no shadow or lift, the faint rim,
-	# the warm soft words 8:1 on it (the plate 8.6:1 on the darkest grain). Each kind the desk
-	# allows has its <kind>OnDesk twin, which Pebble.on_desk picks.
-	var plate := box(c(ThemeColors.PANE), PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
+	# keeps a flat plate: the pebble's shape in the live pebble's rest fill, never brighter (round
+	# 4c: the sheet's paper made it the brightest pill on the desk), no shadow or lift, the faint
+	# rim, and its words and glyph in the sheet's one off ink (PebbleWordsOffDesk, Pebble), about
+	# 6.4:1 on it against the live words' 10. Each kind the desk allows has its <kind>OnDesk twin,
+	# which Pebble.on_desk picks.
+	var plate := box(c(ThemeColors.SURFACE_RAISED), PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
 	var on_desk := {Pebble = quiet, PebblePrimary = primary, PebblePicked = picked, PebbleQuiet = desk}
 	for kind: String in on_desk:
 		define_variant_style(kind + "OnDesk", "Button", inherit(on_desk[kind], {disabled = plate}))
@@ -219,6 +221,13 @@ func _define_pebble_words() -> void:
 	# A pebble that cannot act: the one warm soft ink of what is off (round 4).
 	define_variant_style(
 		"PebbleWordsOff", "Label", inherit(words, {font_color = c(ThemeColors.TEXT_OFF)})
+	)
+	# The same on the desk's plate: the sheet's off ink on either leaf (the glass leaf's deeper one
+	# read as strong as live words there; round 4c).
+	define_variant_style(
+		"PebbleWordsOffDesk",
+		"Label",
+		inherit(words, {font_color = ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]})
 	)
 	# A Settings section picked in the sunken well (IconRail.PickLook.WELL): its word in ink.
 	define_variant_style(

@@ -80,9 +80,10 @@ const COMPACT_HEIGHT := 560.0
 const PANEL_MARGIN := 32.0
 const PANEL_MAX := Vector2(720.0, 760.0)
 ## How the picked section is marked (IconRail.PickLook; UI mix card 2 round 4, ruling 13, the
-## owner on board item 97). TAB, the ink folder tab standing on a rule over the content, is the
+## owner on board item 97): the game's one tab-strip pick (IconRail.STRIP_PICK), which the asset
+## browser's kinds take too. TAB, the ink folder tab standing on a rule over the content, is the
 ## default: the pick is joined to the page it opens. PILL and WELL stay one constant away.
-const SECTION_PICK := IconRail.PickLook.TAB
+const SECTION_PICK := IconRail.STRIP_PICK
 
 var header: MenuHeader
 var close_button: Button
@@ -371,6 +372,9 @@ func _on_panel_ready() -> void:
 	box.add_child(header)
 	box.move_child(header, 0)
 	header.setup("Settings", "", true)
+	# Under the folder tab its ink rule heads the page, so the header's soft rule goes: two rules
+	# would frame the tab row (round 4c).
+	header.rule.visible = SECTION_PICK != IconRail.PickLook.TAB
 	header.close_requested.connect(_on_close_pressed)
 	close_button = header.close_button
 

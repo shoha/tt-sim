@@ -327,9 +327,37 @@ func define_tabs() -> void:
 		icon_unselected_color = c(ThemeColors.TEXT_SOFT),
 	}
 	define_style("TabBar", tabs)
-	define_style(
+	var clear_panel := box(Color(c(ThemeColors.SURFACE), 0.0), 0)
+	define_style("TabContainer", inherit(tabs, {panel = clear_panel, side_margin = 0}))
+	# The game's tab strips mark their pick one way (IconRail.STRIP_PICK, round 4c): these draw the
+	# Settings rail's folder tab (B) and sunken well (C) on a native strip (the asset browser's
+	# kinds). B: the ink tab, foot square, 8 px in from the end of a 2 px ink rule (the panel's top)
+	# that runs the strip's whole width. C: the inset well with ink words (no tick: a stylebox
+	# cannot centre one under the word).
+	var folder: Dictionary = inherit(
+		selected, {corner_radius_bottom_left = 0, corner_radius_bottom_right = 0}
+	)
+	var rule: Dictionary = inherit(
+		clear_panel, {border_color = c(ThemeColors.STATE), border_width_top = 2}
+	)
+	define_variant_style(
+		"TabContainerFolder",
 		"TabContainer",
-		inherit(tabs, {panel = box(Color(c(ThemeColors.SURFACE), 0.0), 0), side_margin = 0})
+		inherit(tabs, {tab_selected = folder, panel = rule, side_margin = 8})
+	)
+	var well: Dictionary = inherit(selected, {bg_color = c(ThemeColors.SURFACE_INSET)})
+	define_variant_style(
+		"TabContainerWell",
+		"TabContainer",
+		inherit(
+			tabs,
+			{
+				tab_selected = well,
+				panel = clear_panel,
+				side_margin = 0,
+				font_selected_color = c(ThemeColors.TEXT),
+			}
+		)
 	)
 
 

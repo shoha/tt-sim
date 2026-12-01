@@ -181,11 +181,16 @@ static func _extras(base: Node) -> String:
 		var body := VBoxContainer.new()
 		body.add_theme_constant_override(&"separation", 12)
 		sheet.add_child(body)
+		# The rail in the real sheet's SectionRailMargin, so the rule's ends and the pill's reach
+		# follow the same layout as Settings (round 4c).
+		var margin := MarginContainer.new()
+		margin.theme_type_variation = &"SectionRailMargin"
+		body.add_child(margin)
 		var rail := IconRail.new()
 		rail.show_labels = true
 		rail.focusable = true
 		rail.pick_look = int(looks[title]) as IconRail.PickLook
-		body.add_child(rail)
+		margin.add_child(rail)
 		for spec in [["Audio", "volume"], ["Graphics", "photo"], ["Grid", "grid-dots"]]:
 			rail.add_item(StringName(spec[0]), spec[1], spec[0])
 		rail.select(&"Audio")
@@ -195,9 +200,11 @@ static func _extras(base: Node) -> String:
 		body.add_child(heading)
 	# A pebble the real pointer rests on (the job's `point` step), beside one at rest.
 	var pointer := _row(rows, "Under the pointer")
+	_caption(pointer, "real pointer")
 	var under := Pebble.make("Settings", "settings")
 	under.name = "PointerPebble"
 	pointer.add_child(under)
+	_caption(pointer, "at rest")
 	pointer.add_child(Pebble.make("Settings", "settings"))
 	var sliders := _row(rows, "Slider focus")
 	_caption(sliders, "at 0, middle, 1")
