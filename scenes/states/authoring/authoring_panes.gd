@@ -127,6 +127,7 @@ static func water(panel: AuthoringPanel) -> Control:
 	var pane := WaterToolPane.new()
 	panel.water_pane = pane
 	pane.set_pond_row(panel.build_size_row("Pond"))
+	pane.use_paint_order()
 	pane.depth_selected.connect(func(depth: int) -> void: panel.water_depth_selected.emit(depth))
 	pane.speed_changed.connect(func(speed: float) -> void: panel.water_speed_changed.emit(speed))
 	pane.width_changed.connect(

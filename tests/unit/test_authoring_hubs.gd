@@ -283,8 +283,9 @@ func test_every_hub_tab_shows_exactly_one_lead() -> void:
 			panel.hub_tabs(rail).tab(tab).button_pressed = true
 		var leads := _leads(panel._stack.get_pane(panel._stack.current))
 		var pane: Control = panel._stack.get_pane(panel._stack.current)
-		if tab == PlaceTool.ID:
-			# Paint's order (ui-mix-build r5): choices, sliders, then More at the foot, the lead in it.
+		if tab in [PlaceTool.ID, &"river", &"pond"]:
+			# Paint's order (ui-mix-build r5, Water r5b): choices, sliders, then More at the foot, the
+			# lead in it.
 			assert_eq(leads.size(), 0, "%s / %s: no lead above the choices" % [rail, tab])
 			var last: Control = null
 			for child in pane.get_children():

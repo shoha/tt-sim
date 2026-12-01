@@ -14,8 +14,9 @@ extends MarginContainer
 ## verdict). The picked swatch scrolls into view whenever the window is shown and when a pick is
 ## made in code (reveal_soon), the least scroll that shows it whole.
 ##
-## Tree: PaintSwatchFrame (this) > PaintSwatches (the scroll) > Margin > Content (`groups`, the
-## TileFields), and the band over the scroll (MoreBelowFade reads Margin/Content's blocks).
+## Tree: PaintSwatchFrame (this) > PaintSwatches (the scroll) > Margin (a column) > Content
+## (`groups`, the TileFields) and FootPad (the foot pad's spacer), and the band over the scroll
+## (MoreBelowFade reads Margin/Content's blocks).
 
 ## How much of the row under the last whole one shows, under the band, in virtual px.
 const SLIVER := MoreBelowFade.HEIGHT
@@ -26,7 +27,9 @@ var scroll: ScrollContainer
 var groups: VBoxContainer
 var fade: MoreBelowFade
 
-var _margin: MarginContainer
+## The content's column: `groups` and, under it, the foot pad (a spacer, so no theme override).
+var _margin: VBoxContainer
+var _foot_pad: Control
 var _fit_queued := false
 ## Frames to wait before a queued reveal runs (the layout settles first).
 var _reveal_frames := 0
@@ -39,18 +42,21 @@ func _init() -> void:
 	scroll = ScrollContainer.new()
 	scroll.name = "PaintSwatches"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_margin = MarginContainer.new()
+	_margin = VBoxContainer.new()
 	_margin.name = "Margin"
 	_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side in ["margin_left", "margin_top", "margin_right", "margin_bottom"]:
-		_margin.add_theme_constant_override(side, 0)
 	groups = VBoxContainer.new()
 	groups.name = "Content"
 	groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	groups.theme_type_variation = &"BoxContainerSnug"
 	groups.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_margin.add_child(groups)
+	_foot_pad = Control.new()
+	_foot_pad.name = "FootPad"
+	_foot_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot_pad.visible = false
+	_margin.add_child(_foot_pad)
 	scroll.add_child(_margin)
 	add_child(scroll)
 	ScrollBarFade.attach(scroll)
@@ -195,8 +201,13 @@ func _fit() -> void:
 	if not all.is_empty():
 		var natural := groups.get_combined_minimum_size().y
 		pad = maxf(all[all.size() - 1] + height - natural, 0.0)
-	if absf(float(_margin.get_theme_constant("margin_bottom")) - pad) > 0.5:
-		_margin.add_theme_constant_override("margin_bottom", int(ceilf(pad)))
+	# The spacer shows only when a pad is needed; its height leaves out the column's separation.
+	var shown := pad > 0.5
+	var spacer := maxf(ceilf(pad) - float(_margin.get_theme_constant("separation")), 0.0)
+	if _foot_pad.visible != shown:
+		_foot_pad.visible = shown
+	if absf(_foot_pad.custom_minimum_size.y - spacer) > 0.5:
+		_foot_pad.custom_minimum_size = Vector2(0, spacer)
 
 
 ## The wheel steps from stop to stop; at either end the event goes on to the card's own scroll.
