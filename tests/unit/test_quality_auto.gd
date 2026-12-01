@@ -238,6 +238,14 @@ func test_settings_row_selects_shows_and_marks_custom() -> void:
 	assert_eq(config.load(TMP_SETTINGS), OK)
 	assert_eq(QualityPreset.matching(QualityPreset.saved_rows(config)), QualityPreset.LOWEST)
 	menu.ssao_check.button_pressed = true
-	assert_eq(option.get_selected_id(), QualityPreset.CUSTOM, "a changed row reads Custom")
-	var note_row: Control = menu.get_node("%QualityNoteRow")
-	assert_false(note_row.visible, "no pick recorded, no note")
+	assert_eq(option.get_item_text(option.selected), "Custom", "a changed row reads Custom")
+	var pills: SegmentPills = menu.find_child("QualityOptionPills", true, false)
+	if pills:
+		menu.layout.mirrors.sync()
+		assert_eq(pills.selected, StringName(str(option.get_selected_id())), "and so do the pills")
+		assert_false(pills.segment(pills.selected).disabled, "Custom drawn picked, not hollow")
+	var note: Control = menu.get_node("%QualityNote")
+	assert_false(note.visible, "no pick recorded, no note")
+	var redetect: Control = menu.get_node("%QualityRedetectButton")
+	assert_eq(redetect.get_parent(), menu.get_node("%QualityNoteRow"), "Re-detect on the note line")
+	assert_true(redetect is Pebble and (redetect as Pebble).kind == Pebble.Kind.GHOST, "a ghost")

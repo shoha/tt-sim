@@ -19,7 +19,8 @@ extends RefCounted
 ##    - `"attach": true`: a row the code shows and hides (the Quality note) goes under the card
 ##      above it, below its sentence.
 ##    - `"foldout"`: the card stays inside that Foldout (Display's Advanced).
-##    - `"steps": true`: an OptionButton shown as a stepped slider (Text size); one of four
+##    - `"steps": true`: an OptionButton shown as a stepped slider (Text size, Render scale; an
+##      Auto choice becomes a pill beside it, SettingsMirrors); one of four
 ##      choices or fewer with short words shows as segmented pills on its own (SettingsMirrors).
 ##    - `"bare": true`: a block that is not a setting (the shortcut list) stands without a card;
 ##      `"note": true`: a Label that is a line of text (the About credits), likewise.
@@ -36,13 +37,13 @@ const TABS := {
 		{"row": "Fullscreen", "desc": "Fill the whole screen. F11 switches it at any time."},
 		{
 			"row": "RenderScale",
+			"steps": true,
 			"desc": "How many pixels the board draws. Lower is faster on a slow card; menus stay sharp.",
 		},
 		{
 			"row": "Quality",
 			"derived": true,
-			"desc":
-			"One choice for shadows, ambient occlusion and render scale, picked for your graphics card.",
+			"desc": "One choice for shadows, ambient occlusion and render scale.",
 		},
 		{"row": "QualityNoteRow", "attach": true},
 		{
@@ -157,7 +158,7 @@ const TABS := {
 			"row": "InterfaceSize",
 			"title": "Text size",
 			"steps": true,
-			"desc": "How large menus and text are. Auto keeps text readable on this screen.",
+			"desc": "How large menus and text are. Auto suits this screen.",
 		},
 		{
 			"row": "ReduceMotion",

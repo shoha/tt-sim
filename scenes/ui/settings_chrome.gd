@@ -4,7 +4,7 @@ extends RefCounted
 ## Two small signs the Settings sheet gives about itself, beside its cards (SettingsSession loads
 ## this by path and calls refresh() whenever the controls change):
 ##
-## - "More below": a tab whose cards run past the list's foot says so at the footer's left, a
+## - "More below": a tab with a card below the list's foot says so at the footer's left, a
 ##   quiet ghost pebble with a down chevron (the mix's footer), which scrolls a page when pressed;
 ##   it fades out once the scroll has reached the end. It keeps its place in the footer whether
 ##   shown or not, so nothing jumps as the scroll moves. The list's height is snapped to whole
@@ -31,7 +31,17 @@ func _init(menu: SettingsMenu) -> void:
 func start() -> void:
 	_build_more()
 	_build_warning()
+	_build_fade()
 	refresh()
+
+
+## A card the list's foot cuts (any tab but Display, whose height the sheet snaps to) fades under
+## a MoreBelowFade band in the sheet's colour, so it reads as continuing, not as a sliver.
+func _build_fade() -> void:
+	var fade := MoreBelowFade.new()
+	fade.source = _current
+	fade.band_role = ThemeColors.PANE
+	_menu.tab_container.get_parent().add_child(fade)
 
 
 ## Re-reads the scroll position and the Text size choice.
@@ -40,13 +50,22 @@ func refresh() -> void:
 	_update_warning()
 
 
-## Whether the visible tab has cards below the part on show.
+## Whether a shown card of the visible tab ends below the list's foot (read from the cards, not
+## the scroll bar, whose range can lag a layout: r2 showed More below on Interface's three cards).
 func more_below() -> bool:
-	var tab := _menu.tab_container.get_current_tab_control() as ScrollContainer
-	if tab == null or not _menu.tab_container.visible:
+	var tab := _current()
+	if tab == null or not tab.is_visible_in_tree():
 		return false
-	var bar := tab.get_v_scroll_bar()
-	return bar.max_value - bar.page > 1.0 and bar.value + bar.page < bar.max_value - 1.0
+	var foot := tab.get_global_rect().end.y
+	for child in tab.get_node(^"Margin/Content").get_children():
+		var block := child as Control
+		if block and block.visible and block.get_global_rect().end.y > foot + 1.0:
+			return true
+	return false
+
+
+func _current() -> ScrollContainer:
+	return _menu.tab_container.get_current_tab_control() as ScrollContainer
 
 
 ## Whether the picked Interface size would draw the caption role under the floor on this window.
@@ -86,7 +105,7 @@ func _build_more() -> void:
 
 
 func _scroll_page() -> void:
-	var tab := _menu.tab_container.get_current_tab_control() as ScrollContainer
+	var tab := _current()
 	if tab:
 		tab.scroll_vertical += int(tab.size.y * PAGE_SHARE)
 

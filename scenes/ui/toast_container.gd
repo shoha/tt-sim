@@ -29,9 +29,13 @@ const REST_MARGIN_PX := 80.0
 ## The clear space between the toast column and the hint bar (16: at 1080 the 8 px it was read
 ## as touching).
 const BAR_GAP_PX := 16.0
-## Controls a toast never covers (an open sheet's footer, its actions): the column moves below or
-## above them (clear_foot). A host adds the control to this group while it is on show.
+## Controls a toast never covers (an open sheet): the column moves below or above them
+## (clear_foot), KEEP_GAP_PX clear of them. A host adds the control to this group while it is on
+## show, and asks room_beside() first: where neither side has room, it offers its action itself.
 const KEEP_CLEAR_GROUP := &"toast_keep_clear"
+const KEEP_GAP_PX := 8.0
+## A one-line toast with an action (the Settings Undo): 57 px measured at 720p (ui-mix-settings r2).
+const ACTION_TOAST_PX := 58.0
 ## The meta a toast carries its tag in (dismiss_tag).
 const TAG_META := &"tt_toast_tag"
 ## Its words, kind and repeat count, for _repeat_of.
@@ -111,19 +115,24 @@ func _keep_clear() -> Array[Rect2]:
 
 ## Where the column's foot stands (canvas y), given its resting `foot`, its `column` rect and the
 ## `keep` rects it must not cover on a canvas whose bottom is `bottom`: a column over a kept rect
-## drops below it when the room under it holds the column with BAR_GAP_PX either side (an open
-## sheet's footer at 720p, with the sheet's padding and the canvas edge under it), else rises
-## above it. Pure.
+## drops below it when the room under its bottom edge holds the column and KEEP_GAP_PX, else
+## rises above its top edge (ui-mix-settings r3). Pure.
 static func clear_foot(foot: float, column: Rect2, keep: Array[Rect2], bottom: float) -> float:
 	var tall := column.size.y
 	for r in keep:
 		var across := column.position.x < r.end.x and column.end.x > r.position.x
-		var over := foot > r.position.y - BAR_GAP_PX and foot - tall < r.end.y + BAR_GAP_PX
+		var over := foot > r.position.y - KEEP_GAP_PX and foot - tall < r.end.y + KEEP_GAP_PX
 		if not (across and over):
 			continue
-		var below := r.end.y + BAR_GAP_PX + tall
-		foot = below if below <= bottom - BAR_GAP_PX else r.position.y - BAR_GAP_PX
+		var below := r.end.y + KEEP_GAP_PX + tall
+		foot = below if below <= bottom else r.position.y - KEEP_GAP_PX
 	return foot
+
+
+## Whether a toast `tall` px high fits beside the kept rect `keep` on a canvas from `top` to
+## `bottom`: under it, or else over it, KEEP_GAP_PX clear (where clear_foot would put it). Pure.
+static func room_beside(keep: Rect2, tall: float, top: float, bottom: float) -> bool:
+	return keep.end.y + KEEP_GAP_PX + tall <= bottom or keep.position.y - KEEP_GAP_PX - tall >= top
 
 
 ## Show a toast for `duration` seconds, or as long as its words take to read when that is

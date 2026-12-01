@@ -24,6 +24,8 @@ const BASELINE_SHARE := 0.3
 ## A word's ink: a pixel this far from the pebble's fill (summed channels); soft words less.
 const INK := 0.45
 const SOFT_INK := 0.25
+## An offset past this is written OVER (the plan's centring bar).
+const OVER_PX := 0.5
 
 
 static func run(base: Node, step: Dictionary) -> String:
@@ -71,7 +73,9 @@ static func _cards(
 	var worst := 0.0
 	var lefts: Array[float] = []
 	var rights: Array[float] = []
+	var card_lefts: Array[float] = []
 	var count := 0
+	var over := 0
 	for node in _visible(root, "SettingCard"):
 		var card := node as SettingCard
 		if card.control == null or not _shown_whole(card):
@@ -101,10 +105,13 @@ static func _cards(
 		var ri := rgt - c_ink.end.x
 		lefts.append(li)
 		rights.append(ri)
+		card_lefts.append(left)
+		if absf(d) > OVER_PX:
+			over += 1
 		lines.append(
 			(
 				(
-					"%s | card %s | %.1f-%.1f tall %.1f mid %.2f | control mid %.2f (%+.2f)"
+					"%s | card %s | %.1f-%.1f tall %.1f mid %.2f | control mid %.2f (%+.2f)%s"
 					+ " | text pad top %.1f bottom %.1f | inset left %.1f right %.1f"
 				)
 				% [
@@ -116,6 +123,7 @@ static func _cards(
 					card_mid,
 					ctl_mid,
 					d,
+					" OVER" if absf(d) > OVER_PX else "",
 					t_ink.position.y - top,
 					bot - t_ink.end.y,
 					li,
@@ -125,10 +133,44 @@ static func _cards(
 		)
 	if count == 0:
 		return "no setting cards"
+	_strip(root, img, k, tag, card_lefts.min(), lines)
 	return (
-		"%d cards, control off centre <= %.2f px, insets L %.1f-%.1f R %.1f-%.1f"
-		% [count, worst, lefts.min(), lefts.max(), rights.min(), rights.max()]
+		"%d cards (%d OVER %.1f px), control off centre <= %.2f px, insets L %.1f-%.1f R %.1f-%.1f"
+		% [count, over, OVER_PX, worst, lefts.min(), lefts.max(), rights.min(), rights.max()]
 	)
+
+
+## Board item 97: the picked section's left edge (its fill, by sub-pixel coverage from the sheet
+## at its left) against the cards' left edge, for every labelled horizontal IconRail on show.
+static func _strip(
+	root: Node, img: Image, k: Vector2, tag: String, cards_left: float, lines: PackedStringArray
+) -> void:
+	for node in _visible(root, "IconRail"):
+		var rail := node as IconRail
+		var items: Dictionary = rail.get("_items")
+		var item := items.get(rail.selected) as Control
+		if item == null or not item.is_visible_in_tree() or not rail.show_labels:
+			continue
+		var r := _px(item, k)
+		var y := int(r.get_center().y)
+		var page := img.get_pixel(int(r.position.x) - 8, y)
+		var fill := img.get_pixel(int(r.position.x + 6.0 * k.x), y)
+		var left := _edge(img, Vector2i(int(r.position.x) - 6, y), Vector2i(1, 0), 12, page, fill)
+		var d := left - cards_left
+		lines.append(
+			(
+				"%s | strip %s picked %s | left %.2f | cards left %.2f | %+.2f%s"
+				% [
+					tag,
+					rail.name,
+					rail.selected,
+					left,
+					cards_left,
+					d,
+					" OVER" if absf(d) > OVER_PX else ""
+				]
+			)
+		)
 
 
 # --- pebbles ---------------------------------------------------------------------------------
@@ -158,12 +200,12 @@ static func _pebbles(
 		count += 1
 		var dy := band.get_center().y - mid.y
 		worst_y = maxf(worst_y, absf(dy))
-		var across := ""
+		var across := " OVER" if absf(dy) > OVER_PX else ""
 		var alone := pebble.icon_name.is_empty() and pebble.count < 0 and not pebble.chevron
 		if alone:
 			var dx := band.get_center().x - mid.x
 			worst_x = maxf(worst_x, absf(dx))
-			across = " | across %+.2f" % dx
+			across += " | across %+.2f%s" % [dx, " OVER" if absf(dx) > OVER_PX else ""]
 		lines.append(
 			(
 				"%s | words %s (%s) | cap band %.1f-%.1f on pebble %.1f-%.1f | off middle %+.2f%s"

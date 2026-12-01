@@ -19,6 +19,9 @@ extends RefCounted
 
 ## Reset this section says so with an Undo toast.
 const UNDO_TEXT := "This section is back to its defaults"
+## How long an Undo stands inline (on its card, or in the footer for a reset) when no toast fits
+## beside the sheet.
+const INLINE_UNDO_S := 8.0
 ## Loaded by path, not named, so the start-up script graph does not grow (test_boot_graph).
 const CHROME_SCRIPT := "res://scenes/ui/settings_chrome.gd"
 
@@ -159,7 +162,26 @@ func reset_current() -> void:
 		return
 	var before := read_all()
 	reset_group(group)
-	UIManager.show_undo_toast(UNDO_TEXT, restore.bind(before))
+	if _room_for_toast():
+		UIManager.show_undo_toast(UNDO_TEXT, restore.bind(before))
+		return
+	# No room beside the sheet: the footer offers Undo beside Reset this section.
+	var footer := _menu.reset_button.get_parent()
+	var old := footer.get_node_or_null(^"InlineUndo")
+	if old:
+		footer.remove_child(old)
+		old.queue_free()
+	var pebble := Pebble.make("Undo", "arrow-back-up", Pebble.Kind.GHOST)
+	pebble.name = "InlineUndo"
+	pebble.tooltip_text = UNDO_TEXT
+	footer.add_child(pebble)
+	footer.move_child(pebble, _menu.reset_button.get_index())
+	var done := func() -> void:
+		if is_instance_valid(pebble):
+			pebble.queue_free()
+	pebble.pressed.connect(done)
+	pebble.pressed.connect(restore.bind(before))
+	_menu.get_tree().create_timer(INLINE_UNDO_S).timeout.connect(done)
 
 
 ## Puts `values` (a read_all result) back, the four preferences that save at once through their
@@ -333,9 +355,32 @@ func _flush() -> void:
 
 
 ## A display change that can strand the player says what changed and offers to put `previous` back.
+## The toast stands under the sheet, or over it; where neither side holds it (a 720p window,
+## where the sheet fills the canvas), the card that changed offers Undo itself for INLINE_UNDO_S
+## (ui-mix-settings r3: a toast never overlaps the sheet).
 func _offer_undo(key: String, previous: Variant) -> void:
 	offered_undo.append(key)
-	UIManager.show_undo_toast(String(SettingsSpec.UNDO_ROWS[key]), _undo.bind(key, previous))
+	var message := String(SettingsSpec.UNDO_ROWS[key])
+	var card := _card_of(_menu.get_node_or_null("%" + key))
+	if card and not _room_for_toast():
+		card.offer_undo(_undo.bind(key, previous), INLINE_UNDO_S, message)
+		return
+	UIManager.show_undo_toast(message, _undo.bind(key, previous))
+
+
+## Whether an Undo toast fits beside the sheet, under or over it (ToastContainer.room_beside).
+func _room_for_toast() -> bool:
+	var sheet := (_menu.get_node("CenterContainer/PanelContainer") as Control).get_global_rect()
+	var canvas := _menu.get_viewport().get_visible_rect()
+	var tall := ToastContainer.ACTION_TOAST_PX
+	return ToastContainer.room_beside(sheet, tall, canvas.position.y, canvas.end.y)
+
+
+## The SettingCard that holds `node`, or null.
+static func _card_of(node: Node) -> SettingCard:
+	while node != null and node is not SettingCard:
+		node = node.get_parent()
+	return node as SettingCard
 
 
 func _undo(key: String, previous: Variant) -> void:

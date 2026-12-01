@@ -1,10 +1,11 @@
 class_name SettingsQuality
 extends RefCounted
 
-## The Graphics tab's "Quality" row (QualityPreset: High, Low, Lowest), its note and its
-## Re-detect button, split out of settings_menu.gd to keep that file under the lint budget. The
-## menu loads it by path when it opens (settings_menu.gd is on the start-up graph, this and the
-## quality scripts are not).
+## The Graphics tab's "Quality" row (QualityPreset: High, Low, Lowest, and Custom, which only the
+## rows pick), its note and its Re-detect button (a ghost pebble at the end of the note's line,
+## under the card's sentence), split out of settings_menu.gd to keep that file under the lint
+## budget. The menu loads it by path when it opens (settings_menu.gd is on the start-up graph,
+## this and the quality scripts are not).
 ##
 ## Picking a preset puts its four rows (Shadow quality, Shadow cascades, Ambient occlusion,
 ## Render scale) on their controls, and Apply applies and saves them as it does any row; the
@@ -27,6 +28,9 @@ const REDETECT_TOOLTIP := (
 const NOTE_CHOSEN := "Chosen for this computer."
 const NOTE_MEASURING := "Measuring this computer..."
 const NOTE_FAILED := "Could not measure this computer; nothing was changed."
+## Custom's item id on the option (QualityPreset.CUSTOM is -1, which add_item reads as "use the
+## index", so a row change selected nothing and the pills kept showing High; ui-mix-settings r3).
+const CUSTOM_ITEM := 99
 
 var _menu: SettingsMenu = null
 var _option: OptionButton = null
@@ -47,8 +51,7 @@ func _init(menu: SettingsMenu) -> void:
 	_option.clear()
 	for preset in QualityPreset.CHOICES:
 		_option.add_item(QualityPreset.LABELS[preset], preset)
-	_option.add_item(QualityPreset.LABELS[QualityPreset.CUSTOM], QualityPreset.CUSTOM)
-	_option.set_item_disabled(_option.get_item_index(QualityPreset.CUSTOM), true)
+	_option.add_item(QualityPreset.LABELS[QualityPreset.CUSTOM], CUSTOM_ITEM)
 	_option.tooltip_text = TOOLTIP
 	_button.tooltip_text = REDETECT_TOOLTIP
 	_option.item_selected.connect(_on_preset_selected)
@@ -69,7 +72,11 @@ func show_saved(config: ConfigFile) -> void:
 ## or hides the note.
 func refresh() -> void:
 	var preset := QualityPreset.matching(_shown_rows())
-	_option.select(_option.get_item_index(preset))
+	var custom := _option.get_item_index(CUSTOM_ITEM)
+	_option.select(custom if preset == QualityPreset.CUSTOM else _option.get_item_index(preset))
+	# Custom is where the rows land, never a pick: it can be pressed only while it is the choice,
+	# so its pill draws picked then and hollow otherwise.
+	_option.set_item_disabled(custom, preset != QualityPreset.CUSTOM)
 	_set_note(NOTE_CHOSEN if preset != QualityPreset.CUSTOM and preset == _recorded else "")
 
 
@@ -94,7 +101,7 @@ func _show_rows(preset: int) -> void:
 
 func _on_preset_selected(index: int) -> void:
 	var preset := _option.get_item_id(index)
-	if preset == QualityPreset.CUSTOM:
+	if preset == CUSTOM_ITEM:
 		return
 	_show_rows(preset)
 	refresh()
@@ -144,13 +151,13 @@ func _on_measured(result: Dictionary) -> void:
 	refresh()
 
 
-## Once the note has shown, its line stays (empty) when there is nothing to say: a change that
-## makes the row read Custom leaves the Quality card's height, so the cards below keep their
-## places and the list's foot stays in its gap (SettingsMenu._snap_list; ui-mix-settings r2).
+## The note's words go when there is nothing to say; its line stays, since Re-detect stands on it
+## (ui-mix-settings r3: "Chosen for this computer. Re-detect"), so a change that makes the row read
+## Custom leaves the Quality card's height and the cards below keep their places.
 func _set_note(text: String) -> void:
 	_note.text = text
-	if not text.is_empty():
-		_note_row.visible = true
+	_note.visible = not text.is_empty()
+	_note_row.visible = true
 
 
 static func _select(option: OptionButton, id: int) -> void:

@@ -96,6 +96,10 @@ const SEARCH_WIDTH := 260.0
 ## default: the pick is joined to the page it opens. PILL and WELL stay one constant away.
 const SECTION_PICK := IconRail.STRIP_PICK
 
+## The look the next sheet opens with: SECTION_PICK, unless a review capture sets another (the
+## board's A, B and C, each opened under its own look; ui-mix-settings r3).
+static var opening_pick: int = SECTION_PICK
+
 var header: MenuHeader
 ## The search field in the header (an InsetField); typing hides every card and section without a
 ## match.
@@ -458,7 +462,9 @@ func _on_panel_ready() -> void:
 	# behind IconRail.STRIP_PICK), so the sections stay this labelled rail, its first chip on the
 	# cards' left edge (SectionRailMargin). The header's rule follows the look, live.
 	section_rail.pick_look_changed.connect(_restyle_header_rule)
-	section_rail.pick_look = SECTION_PICK
+	section_rail.pick_look = opening_pick as IconRail.PickLook
+	# Each look's strip has its own height, so the list snaps to whole cards again after a change.
+	section_rail.pick_look_changed.connect(_fit_panel.unbind(1))
 	_populate_section_rail()
 	_build_search()
 	_fit_panel()
@@ -489,9 +495,10 @@ func _on_after_animate_in() -> void:
 
 
 ## The footer, left to right: More below (SettingsChrome adds it), then Reset this section and
-## Done at the right. A toast (the Undo after a display change) never covers it.
+## Done at the right. A toast (the Undo after a display change) never covers the sheet: it stands
+## under or over it, or the change offers Undo inline (SettingsSession._offer_undo).
 func _build_footer() -> void:
-	footer.add_to_group(ToastContainer.KEEP_CLEAR_GROUP)
+	($CenterContainer/PanelContainer as Control).add_to_group(ToastContainer.KEEP_CLEAR_GROUP)
 	var spacer := Control.new()
 	spacer.name = "Spacer"
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -538,20 +545,25 @@ func _fit_panel() -> void:
 ## The list's foot falls between two cards, never through one: the sheet gives up the part of a
 ## card that would show as a sliver over the footer (the critic's P3 on the mix, round 10b), so the
 ## foot lands in the middle of the gap above the card it would cut. Measured on Display, the long
-## tab, at its top, so the sheet keeps one height for every section.
+## tab, at its top, so the sheet keeps one height for every section. The list's height is read
+## from the section on show (every tab has the list's height) and Display's cards from their own
+## places in its column, so the snap holds whichever section is on show when the window or the
+## strip's look changes (A's strip is taller than B's; ui-mix-settings r3).
 func _snap_list() -> void:
 	var panel := $CenterContainer/PanelContainer as Control
-	var scroll := tab_container.get_node_or_null("Display") as ScrollContainer
-	if scroll == null or not scroll.is_visible_in_tree() or scroll.size.y <= 0.0:
+	var shown := tab_container.get_current_tab_control() as ScrollContainer
+	var display := tab_container.get_node_or_null("Display") as ScrollContainer
+	if shown == null or display == null or not shown.is_visible_in_tree() or shown.size.y <= 0.0:
 		return
-	var foot := scroll.get_global_rect().end.y
-	for card in scroll.get_node("Margin/Content").get_children():
+	var foot := shown.size.y
+	var content := display.get_node("Margin/Content") as Control
+	for card in content.get_children():
 		var control := card as Control
 		if control == null or not control.visible:
 			continue
-		var r := control.get_global_rect()
-		if r.position.y < foot - 0.5 and r.end.y > foot + 0.5:
-			var give := foot - r.position.y + CARD_GAP * 0.5
+		var top := content.position.y + control.position.y
+		if top < foot - 0.5 and top + control.size.y > foot + 0.5:
+			var give := foot - top + CARD_GAP * 0.5
 			panel.custom_minimum_size.y = maxf(panel.custom_minimum_size.y - give, 280.0)
 			return
 
@@ -780,6 +792,9 @@ func _refill_window_labels() -> void:
 		interface_size_option, get_tree().root, interface_size_option.get_selected_id()
 	)
 	SettingsRenderScale.refill(self)
+	# The stepped sliders' Auto stands where Auto lands on the new window.
+	if layout:
+		layout.mirrors.sync()
 
 
 ## Puts every Settings control except those three on its default without a sound: the

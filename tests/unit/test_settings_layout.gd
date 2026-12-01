@@ -129,7 +129,9 @@ func test_section_keys_step_through_the_rail() -> void:
 
 
 func test_reset_this_section_puts_only_that_section_back() -> void:
-	_menu.shadow_quality_option.select(_menu.shadow_quality_option.get_item_index(1))
+	_menu.shadow_quality_option.select(
+		_menu.shadow_quality_option.get_item_index(RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	)
 	_menu.antialiasing_option.select(_menu.antialiasing_option.get_item_index(2))
 	_menu.sfx_slider.set_value_no_signal(40.0)
 	_menu.section_rail.select(&"Display")

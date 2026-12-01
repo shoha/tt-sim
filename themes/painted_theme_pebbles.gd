@@ -220,6 +220,14 @@ func _define_pebble_buttons() -> void:
 		"Label",
 		{font = font_caption, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	)
+	# A setting's value word (a slider's 90%, a stepped slider's Auto): the control words' face
+	# (Nunito 700) in ink at the body size, as the mock's "90%". The body face read 4.39-4.46:1 at
+	# 720p, thin strokes on fractional pixel rows (ui-mix-settings r3).
+	define_variant_style(
+		"SettingValue",
+		"Label",
+		{font = font_label, font_size = SIZE_BODY, font_color = c(ThemeColors.TEXT)}
+	)
 	# A sheet's column: the header, then 24 to the body.
 	define_variant_style("SheetColumn", "VBoxContainer", {separation = SPACE_5})
 	# A focused slider's ring, outside the whole slider (SliderFocus draws it; HSlider has no

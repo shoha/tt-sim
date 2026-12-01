@@ -100,16 +100,63 @@ func test_other_rows_offer_no_undo() -> void:
 		assert_true(SettingsSpec.FULL_APPLY.has(key), "%s applies in full" % key)
 
 
-func test_a_toast_stands_clear_of_the_footer() -> void:
-	assert_true(_menu.footer.is_in_group(ToastContainer.KEEP_CLEAR_GROUP))
-	var footer := Rect2(220, 589, 840, 37)
-	var column := Rect2(500, 0, 280, 52)
-	var keep: Array[Rect2] = [footer]
-	var foot := ToastContainer.clear_foot(640.0, column, keep, 720.0)
-	assert_eq(foot, 626.0 + ToastContainer.BAR_GAP_PX + 52.0, "drops under the footer at 720p")
-	assert_eq(ToastContainer.clear_foot(900.0, column, keep, 1080.0), 900.0, "clear: stays")
-	var no_room := ToastContainer.clear_foot(640.0, column, keep, 680.0)
-	assert_eq(no_room, 589.0 - ToastContainer.BAR_GAP_PX, "no room under it: above it")
+func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
+	# The mock's Render scale (ui-mix-settings r3, ruling 6): the value word in the control face, a
+	# dot at each fixed step, Auto a pill rather than the slider's smallest stop.
+	var steps := _menu.find_child("RenderScaleOptionSteps", true, false) as HBoxContainer
+	assert_not_null(steps)
+	var slider := steps.get_node("Slider") as HSlider
+	var auto := steps.get_node("Auto") as Button
+	var words := steps.get_node("Words") as Label
+	var option := _menu.render_scale_option
+	assert_eq(slider.tick_count, RenderScale.CHOICES.size() - 1, "a dot at each fixed step")
+	assert_eq(words.theme_type_variation, SettingsMirrors.VALUE_WORDS)
+	_pick(option, RenderScale.FULL)
+	_menu.layout.mirrors.sync()
+	assert_eq(int(slider.value), int(slider.max_value), "100% at the right end")
+	assert_eq(words.text, "100%")
+	assert_false(auto.button_pressed)
+	auto.pressed.emit()
+	assert_eq(option.get_selected_id(), RenderScale.AUTO, "the pill picks Auto")
+	assert_true(auto.button_pressed)
+	# The knob stands where Auto lands on this window, which a headless run sizes as it likes.
+	var stop := 0 if slider.value > 0.0 else 1
+	slider.value = stop
+	var id := option.get_item_id(SettingsMirrors.stops(option)[stop])
+	assert_eq(option.get_selected_id(), id, "the knob leaves Auto for a fixed size")
+	assert_eq(words.text, "%d%%" % id)
+	assert_false(auto.button_pressed)
+
+
+func test_a_toast_never_overlaps_the_sheet() -> void:
+	# ui-mix-settings r3, ruling 3: under the sheet when the gap under it holds the toast and 8 px,
+	# else over it, else the Undo goes inline on the card that changed.
+	var sheet := _menu.get_node("CenterContainer/PanelContainer") as Control
+	assert_true(sheet.is_in_group(ToastContainer.KEEP_CLEAR_GROUP), "the whole sheet is kept clear")
+	var gap := ToastContainer.KEEP_GAP_PX
+	var column := Rect2(500, 0, 280, 58)
+	var keep: Array[Rect2] = [Rect2(480, 204, 960, 672)]
+	assert_eq(ToastContainer.clear_foot(1000.0, column, keep, 1080.0), 1000.0, "1080: clear, stays")
+	var tall: Array[Rect2] = [Rect2(480, 100, 960, 600)]
+	var foot := ToastContainer.clear_foot(690.0, column, tall, 780.0)
+	assert_eq(foot, 700.0 + gap + 58.0, "drops under the sheet when the gap holds it")
+	var high: Array[Rect2] = [Rect2(480, 100, 960, 650)]
+	assert_eq(ToastContainer.clear_foot(740.0, column, high, 780.0), 100.0 - gap, "else over it")
+	assert_true(ToastContainer.room_beside(keep[0], 58.0, 0.0, 1080.0), "1080: room")
+	var at_720 := Rect2(342, 41, 688, 688)
+	assert_false(ToastContainer.room_beside(at_720, 58.0, 0.0, 771.0), "720: inline")
+
+
+func test_an_undo_with_no_room_beside_the_sheet_goes_on_its_card() -> void:
+	var card: SettingCard = _menu.layout.card_of("RenderScale")
+	var undone := [false]
+	var pebble: Pebble = card.offer_undo(func() -> void: undone[0] = true, 8.0, "Render scale changed")
+	assert_eq(pebble.get_parent(), card.title_label.get_parent(), "on the card's note line")
+	assert_eq(pebble.kind, Pebble.Kind.GHOST)
+	pebble.pressed.emit()
+	assert_true(undone[0], "pressing it undoes")
+	await wait_process_frames(1)
+	assert_null(card.find_child("InlineUndo", true, false), "and it goes")
 
 
 func test_the_cards_end_on_the_footer_and_search_edge() -> void:
@@ -132,6 +179,7 @@ func test_nothing_applies_before_the_sheet_has_opened() -> void:
 	_menu.session.live = false
 	var option := _menu.shadow_quality_option
 	var was := SunShadowQuality.current()
-	_pick(option, RenderingServer.SHADOW_QUALITY_HARD)
+	var medium := RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM
+	_pick(option, medium if was != medium else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	await wait_process_frames(2)
 	assert_eq(SunShadowQuality.current(), was)

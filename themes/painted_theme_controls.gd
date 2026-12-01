@@ -549,6 +549,9 @@ func _slider(vertical: bool) -> Dictionary:
 		grabber = _knob(ThemeColors.STATE, 1.0),
 		grabber_highlight = _knob_grown(ThemeColors.STATE_HOVER),
 		grabber_disabled = _knob(ThemeColors.TRACK, 1.0),
+		# A stepped slider's stops (tick_count, drawn on the track's centre under the knob): a 4 px
+		# cream dot, a notch in the track and in the fill alike (ui-mix-settings r3).
+		tick = svg_icon(4, 4, '<circle cx="2" cy="2" r="2" %s/>' % paint("fill", ThemeColors.PANE, 1.0)),
 	}
 
 

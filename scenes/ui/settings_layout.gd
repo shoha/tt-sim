@@ -401,12 +401,35 @@ func _shape(row: Control, spec: Dictionary) -> void:
 			var value := row.get_child(slider.get_index() + 1) as Label
 			if value:
 				row.move_child(value, slider.get_index())
+				value.theme_type_variation = SettingsMirrors.VALUE_WORDS
 		elif child is OptionButton:
 			var option := child as OptionButton
 			if bool(spec.get("steps", false)):
-				mirrors.add_steps(option)
+				mirrors.add_steps(option, _auto_at(option))
 			elif SettingsMirrors.fits_pills(option):
 				mirrors.add_pills(option)
+
+
+## Where Auto lands on this window, as a percent of the stepped option's own scale: the Interface
+## size Auto picks, or the share of the full render Auto draws (RenderScale caps it at the screen).
+func _auto_at(option: OptionButton) -> Callable:
+	var window := _menu.get_tree().root
+	var base := func() -> Vector2:
+		var size := Vector2(window.content_scale_size)
+		return size if size.x > 0.0 and size.y > 0.0 else InterfaceSize.BASE_SIZE
+	match String(option.name):
+		"InterfaceSizeOption":
+			return func() -> int:
+				var size := Vector2(window.size)
+				return roundi(InterfaceSize.auto_factor(size, base.call()) * 100.0)
+		"RenderScaleOption":
+			return func() -> int:
+				var size := Vector2(window.size)
+				var factor := InterfaceSize.world_render_scale(window)
+				var full := RenderScale.render_size(RenderScale.FULL, size, factor, base.call())
+				var auto := RenderScale.render_size(RenderScale.AUTO, size, factor, base.call())
+				return roundi(auto.x / full.x * 100.0) if full.x > 0.0 else RenderScale.FULL
+	return Callable()
 
 
 func _collect_controls(row: Node, group: Dictionary, derived: bool) -> void:
