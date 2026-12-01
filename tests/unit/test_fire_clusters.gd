@@ -142,6 +142,29 @@ func test_the_smoke_rises_over_the_blaze_only_and_at_most_eight() -> void:
 	assert_eq(float(ranked[0]["size"]), 50.0)
 
 
+func test_a_cluster_knows_where_its_tallest_blaze_flame_stands() -> void:
+	var low := _cell(Vector2i(0, 0), 10.0, true)
+	var tall := _cell(Vector2i(1, 0), 6.0, true)
+	tall[FireClusters.BLAZE + FireClusters.TOP] = 2.5
+	tall[FireClusters.PEAK] = 4.2
+	tall[FireClusters.PEAK + 2] = 1.1
+	var found := FireClusters.find({Vector2i(0, 0): low, Vector2i(1, 0): tall}, false)
+	assert_eq(found.size(), 1)
+	assert_eq(found[0]["peak"], Vector3(4.2, 0.0, 1.1), "the tallest blaze flame, not the centroid")
+	assert_eq(found[0]["peak_top"], 2.5)
+	# Merged across blocks, the taller block's flame goes with the cell.
+	var merged := FireClusters.merge(
+		{Vector2i(0, 0): {Vector2i(0, 0): low.duplicate()}, Vector2i(1, 0): {Vector2i(0, 0): tall}}
+	)
+	assert_eq((merged[Vector2i(0, 0)] as PackedFloat64Array)[FireClusters.PEAK], 4.2)
+	# From a real plan: the peak is one of the burn's flames.
+	var doc := _doc([Vector2(0.0, 0.0)], 6.0)
+	var real := FireClusters.find(FireClusters.merge(_cells_by_block(doc)), false)
+	var peak: Vector3 = real[0]["peak"]
+	assert_lt(Vector2(peak.x, peak.z).length(), 6.5, "a flame inside the burn")
+	assert_gt(float(real[0]["peak_top"]), 0.0)
+
+
 func test_a_replan_of_one_block_leaves_far_clusters_alone() -> void:
 	var doc := _doc([Vector2(-18.0, -18.0), Vector2(18.0, 18.0)], 7.0)
 	var per_block := _cells_by_block(doc)
@@ -232,7 +255,7 @@ func test_each_smoke_column_is_one_quad_on_its_own_clock() -> void:
 	var sites: Array[Dictionary] = []
 	for k in 3:
 		sites.append(
-			{"cell": Vector2i(k * 3, 0), "size": 60.0 - k * 20.0, "at": Vector3(k * 8, 0, 0), "top": 3.0}
+			{"cell": Vector2i(k * 3, 0), "size": 60.0 - k * 20.0, "at": Vector3(k * 12, 0, 0), "top": 3.0}
 		)
 	smoke.place(sites)
 	assert_eq(FireFieldSmoke.PER_SITE, 1, "the whole column is one quad")
@@ -246,12 +269,55 @@ func test_each_smoke_column_is_one_quad_on_its_own_clock() -> void:
 		var born := Vector3(buffer[i + 3], buffer[i + 7], buffer[i + 11])
 		assert_almost_eq(born, FireFieldSmoke.source(sites[site]), Vector3.ONE * 1e-4)
 		assert_almost_eq(buffer[i], FireFieldSmoke.column_unit(sites[site]), 1e-4)
-		assert_between(buffer[i + 14], 9.0, 11.0, "a lobe climbs the column in about 10 s")
+		assert_between(buffer[i + 14], 9.9, 12.1, "a lobe climbs the column in about 11 s")
 		assert_false(buffer[i + 12] in phases, "each column on its own clock")
 		phases.append(buffer[i + 12])
 	assert_eq(buffer[3 * FireLook.INSTANCE_FLOATS], 0.0, "the rest of the pool stays empty")
 	smoke.place([] as Array[Dictionary])
 	assert_eq(smoke.live_count(), 0)
+
+
+func test_neighbouring_clusters_fold_into_one_column_born_inside_the_tallest_flame() -> void:
+	var clusters: Array[Dictionary] = []
+	for k in 4:
+		clusters.append(
+			{
+				"cell": Vector2i(k * 2, 0),
+				"size": 60.0 - k * 10.0,
+				"blaze": 20.0,
+				"at": Vector3(k * 6.0 if k < 3 else 32.0, 0, 0),
+				"top": 2.5
+			}
+		)
+	clusters[0]["peak"] = Vector3(1.0, 0.5, -1.0)
+	clusters[0]["peak_top"] = 2.0
+	var sites := FireFieldSmoke.sites_for(clusters)
+	assert_eq(sites.size(), 3, "the cluster 6 m from the largest folds into it, 12 m does not")
+	assert_almost_eq(float(sites[0]["size"]), 110.0, 1e-6)
+	assert_almost_eq(float(sites[0]["blaze"]), 40.0, 1e-6)
+	assert_eq(sites[0]["at"], Vector3.ZERO, "the merged site stays on the hottest spot")
+	var in_flame := Vector3(1.0, 0.5 + 2.0 * FireFieldSmoke.BORN_AT, -1.0)
+	assert_lt(FireFieldSmoke.BORN_AT, 0.5, "down in the tongue, below half the flame")
+	assert_almost_eq(
+		FireFieldSmoke.source(sites[0]), in_flame, Vector3.ONE * 1e-5, "born inside the tallest flame"
+	)
+	assert_eq(
+		FireFieldSmoke.source(sites[1]),
+		Vector3(12.0, 2.5 * FireFieldSmoke.BORN_AT, 0.0),
+		"without a peak, over the centroid"
+	)
+	var buffer := FireFieldSmoke.instance_buffer(clusters)
+	assert_eq(buffer[2 * FireLook.INSTANCE_FLOATS + 3], 32.0, "a column per site")
+	assert_eq(buffer[3 * FireLook.INSTANCE_FLOATS], 0.0, "and no more")
+	var many: Array[Dictionary] = []
+	for k in 6:
+		many.append({"cell": Vector2i(k * 9, 0), "size": 30.0, "at": Vector3(k * 20.0, 0, 0), "top": 2.0})
+	assert_eq(FireFieldSmoke.sites_for(many).size(), FireFieldSmoke.MOST, "at most MOST columns")
+	assert_eq(FireFieldSmoke.capacity(), FireFieldSmoke.MOST * FireFieldSmoke.PER_SITE)
+	var material := FireFieldSmoke.material()
+	assert_eq(material.shader, FireFieldSmoke.SHADER, "the book's column is the only smoke")
+	assert_eq(material.get_shader_parameter("rise"), FireFieldSmoke.RISE)
+	assert_eq(material.get_shader_parameter("lean"), FireFieldSmoke.LEAN)
 
 
 func test_the_biggest_fire_raises_the_biggest_column_taller_than_wide() -> void:

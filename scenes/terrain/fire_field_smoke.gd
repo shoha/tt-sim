@@ -2,23 +2,30 @@ class_name FireFieldSmoke
 extends MultiMeshInstance3D
 
 ## The persistent fire's smoke (FireField; design section 4 "Smoke"): one tall leaning plume over
-## each of up to FireClusters.MAX_SMOKE of the largest blaze clusters (FireClusters.smoke). Each
-## column is one quad (PER_SITE instance) standing on its source and turning about the world's up
-## axis to face the camera, drawn by shaders/fire_smoke_book.gdshader from the smoke book
-## (FireSmokeBook, assets/fire/fire_smoke_book.res): a closed loop of held frames of the whole
-## column's silhouette per seed, baked once offline from the plume the game used to work out per
-## pixel (round 6 of the reference fit; git history holds that shader, fire_field_smoke.gdshader,
-## and the structures earlier rounds tried). The draw cross-fades the loop's frames on the
-## column's own clock (a lobe climbs in about LIFE_S), from the flame tips to about four flame
+## each of up to MOST sites among the largest blaze clusters (FireClusters.smoke). Each column is
+## one quad (PER_SITE instance) standing on its source and turning about the world's up axis to
+## face the camera, drawn by shaders/fire_smoke_book.gdshader from the smoke book (FireSmokeBook,
+## assets/fire/fire_smoke_book.res): a closed loop of held frames of the whole column's
+## silhouette per seed, baked once offline from the plume the game used to work out per pixel
+## (round 6 of the reference fit; git history holds that shader, fire_field_smoke.gdshader, and
+## the structures earlier rounds tried). The draw cross-fades the loop's frames on the column's
+## own clock (a lobe climbs in about LIFE_S), from inside the tallest flame to about four flame
 ## heights, leaning down the global wind (further in a storm and as each gust front passes; down
-## the map's own wind with the motion scale at 0, wind.md phase f), and tones them live by the sun
-## and the night.
+## the map's own wind with the motion scale at 0, wind.md phase f), and tones them live by the
+## sun and the night.
 ##
-## A column's size is its cluster's: the unit (column_unit) is the cluster's tallest flame,
-## scaled down for a smaller cluster, so the biggest fire is the biggest smoker. place() writes
-## one instance buffer when the blocks re-plan (instance_buffer, pure); nothing runs per frame,
-## and the shared material carries the map's wind (set_wind). Smoke is a look only: every peer
-## runs its own clock; where it rises is the plan's.
+## The look is card look-smoke's "careful" (owner, 2026-12-01: "Careful: make it the smoke"; the
+## options it was picked from, a re-tuned "today" and a "pall" cloud bank, are in git history):
+## neighbouring clusters within MERGE_M fold into one column, each column is born BORN_AT of its
+## cluster's tallest blaze flame (FireClusters' "peak") up inside that flame rather than over the
+## hot spot's centroid, and the shader draws an opaque narrow foot, rows of lobes of uneven size,
+## luminous white by day and lobed fire-lit undersides under a lavender body at night.
+##
+## A column's size is its site's: the unit (column_unit) is the cluster's tallest flame, scaled
+## down for a smaller cluster and up to GROW times for a merged site, so the biggest fire is the
+## biggest smoker. place() writes one instance buffer when the blocks re-plan (instance_buffer,
+## pure); nothing runs per frame, and the shared material carries the map's wind (set_wind).
+## Smoke is a look only: every peer runs its own clock; where it rises is the plan's.
 ##
 ## The smoke book loads with the flames' (FireLook.request_book, poll_book and release_book call
 ## this class's): a threaded load with the first fire, bound on the main thread when it lands,
@@ -31,13 +38,19 @@ const SHADER := preload("res://shaders/fire_smoke_book.gdshader")
 ## quads read as crowns, a haze, then a chain of discs) and the column's clock: a lobe climbs it
 ## in about LIFE_S seconds (each column's own within LIFE_VARY of it).
 const PER_SITE := 1
-const LIFE_S := 10.0
+const LIFE_S := 11.0
 const LIFE_VARY := 0.1
-## The column, in its unit: its source BORN_AT up (among the tips of the tallest flames), RISE
-## tall above it and leaning LEAN of that down the wind at the top, WIDTH its half width at the
-## source and the crown (the shader's uniforms are set from these): a plume about twice as tall
-## as wide, rising over the trees.
-const BORN_AT := 0.95
+## The sites: clusters within MERGE_M metres (level) of a larger one fold into it, at most MOST
+## of them, a merged site's unit swelling up to GROW times with its size past FULL_SIZE.
+const MERGE_M := 8.0
+const MOST := 4
+const GROW := 1.3
+## The column, in its unit: its source BORN_AT of the tallest blaze flame's height up inside it
+## (down in the tongue, so the column comes out of the flame), RISE tall above it and leaning LEAN
+## of that down the wind at the top, WIDTH its half width at the source and the crown (the
+## shader's uniforms are set from these): a plume about twice as tall as wide, rising over the
+## trees.
+const BORN_AT := 0.35
 const RISE := 3.4
 const LEAN := 0.45
 const WIDTH := Vector2(0.3, 0.64)
@@ -167,21 +180,21 @@ static func _fail() -> void:
 
 ## Billows the pool holds: every site's column.
 static func capacity() -> int:
-	return FireClusters.MAX_SMOKE * PER_SITE
+	return MOST * PER_SITE
 
 
 ## Raises columns over `clusters` (FireClusters.smoke; document metres, this node's frame).
 func place(clusters: Array[Dictionary]) -> void:
 	_sites = clusters.duplicate()
-	var shown := mini(_sites.size(), FireClusters.MAX_SMOKE)
+	var shown := sites_for(_sites).size() * PER_SITE
 	multimesh.visible_instance_count = 0
 	if shown > 0:
 		multimesh.buffer = instance_buffer(_sites)
 		custom_aabb = bounds(_sites)
-	multimesh.visible_instance_count = shown * PER_SITE
+	multimesh.visible_instance_count = shown
 
 
-## Sites smoking.
+## Clusters smoking (before they fold into sites).
 func site_count() -> int:
 	return _sites.size()
 
@@ -191,40 +204,71 @@ func sites() -> Array[Dictionary]:
 	return _sites
 
 
-## Instances drawn (each column's PER_SITE).
+## Instances drawn (each site's PER_SITE).
 func live_count() -> int:
-	return mini(_sites.size(), FireClusters.MAX_SMOKE) * PER_SITE
+	return sites_for(_sites).size() * PER_SITE
 
 
-## A column's unit (metres) over `cluster`: its tallest flame, less over a small cluster. Pure.
-static func column_unit(cluster: Dictionary) -> float:
-	var share := clampf(float(cluster["size"]) / FULL_SIZE, 0.0, 1.0)
-	return float(cluster["top"]) * lerpf(UNIT_SMALL, 1.0, share)
+## The sites the smoke rises over, from `clusters` (largest first): each cluster within MERGE_M
+## metres (level) of a larger site folds into it (its size and blaze added, its top the taller,
+## its place and peak the larger's, the hottest spot), then the first MOST of them. Pure.
+static func sites_for(clusters: Array[Dictionary]) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for cluster in clusters:
+		var at: Vector3 = cluster["at"]
+		var into := -1
+		for k in out.size():
+			var host: Vector3 = out[k]["at"]
+			if Vector2(host.x - at.x, host.z - at.z).length() <= MERGE_M:
+				into = k
+				break
+		if into < 0:
+			out.append(cluster.duplicate())
+			continue
+		var site := out[into]
+		site["size"] = float(site["size"]) + float(cluster["size"])
+		site["blaze"] = float(site.get("blaze", 0.0)) + float(cluster.get("blaze", 0.0))
+		site["top"] = maxf(float(site["top"]), float(cluster["top"]))
+	return out.slice(0, MOST)
 
 
-## Where a column stands over `cluster` (its source; this node's frame). Pure.
-static func source(cluster: Dictionary) -> Vector3:
-	var at: Vector3 = cluster["at"]
-	return at + Vector3(0.0, float(cluster["top"]) * BORN_AT, 0.0)
+## A column's unit (metres) over `site`: its tallest flame, less over a small cluster, and more,
+## up to GROW times, over a merged site larger than FULL_SIZE. Pure.
+static func column_unit(site: Dictionary) -> float:
+	var size := float(site["size"])
+	var share := clampf(size / FULL_SIZE, 0.0, 1.0)
+	var grow := clampf(sqrt(size / FULL_SIZE), 1.0, GROW)
+	return float(site["top"]) * lerpf(UNIT_SMALL, 1.0, share) * grow
+
+
+## Where a column stands over `site` (its source; this node's frame): BORN_AT of its tallest
+## blaze flame's height up inside that flame (the cluster's "peak" and "peak_top"), or, for a
+## record without a peak, BORN_AT of its tallest flame up over its centroid. Pure.
+static func source(site: Dictionary) -> Vector3:
+	if site.has("peak"):
+		var peak: Vector3 = site["peak"]
+		return peak + Vector3(0.0, float(site.get("peak_top", site["top"])) * BORN_AT, 0.0)
+	var at: Vector3 = site["at"]
+	return at + Vector3(0.0, float(site["top"]) * BORN_AT, 0.0)
 
 
 ## A column's height above its source and its width at the crown (metres), without the lean.
 ## Pure.
-static func column_extent(cluster: Dictionary) -> Vector2:
-	var unit := column_unit(cluster)
+static func column_extent(site: Dictionary) -> Vector2:
+	var unit := column_unit(site)
 	return Vector2(unit * RISE, unit * WIDTH.y * 2.0)
 
 
-## The MultiMesh buffer (capacity() instances of FireLook.INSTANCE_FLOATS) for columns over the
-## first MAX_SMOKE of `clusters`: site k's column is instance k, a uniform scale of the column's
-## unit at its source, with (phase, seed, life, 1) as custom data; the rest stay zero. Pure.
+## The MultiMesh buffer (capacity() instances of FireLook.INSTANCE_FLOATS) for the columns over
+## sites_for(`clusters`): site k's column is instance k, a uniform scale of the column's unit at
+## its source, with (phase, seed, life, 1) as custom data; the rest stay zero. Pure.
 static func instance_buffer(clusters: Array[Dictionary]) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(capacity() * FireLook.INSTANCE_FLOATS)
-	for site in mini(clusters.size(), FireClusters.MAX_SMOKE):
-		var cluster := clusters[site]
-		var unit := column_unit(cluster)
-		var at := source(cluster)
+	var sites := sites_for(clusters)
+	for site in sites.size():
+		var unit := column_unit(sites[site])
+		var at := source(sites[site])
 		var life := LIFE_S * (1.0 + LIFE_VARY * (fmod(site * 0.618034 + 0.31, 1.0) * 2.0 - 1.0))
 		for k in PER_SITE:
 			var n := site * PER_SITE + k
@@ -243,17 +287,18 @@ static func instance_buffer(clusters: Array[Dictionary]) -> PackedFloat32Array:
 	return out
 
 
-## The bounds of the columns over `clusters`: every source, with room for the book's frame
-## (FireSmokeBook.DOMAIN: its half width either side of the leaning centre line, its foot below
-## the source and its top above) and the most the wind leans the top (LEAN x RISE, or the global
-## wind's most, WindDrift.SMOKE_LEAN_MAX x RISE, whichever way the camera looks). Pure.
+## The bounds of the columns over sites_for(`clusters`): every source, with room for the book's
+## frame (FireSmokeBook.DOMAIN: its half width either side of the leaning centre line, its foot
+## below the source and its top above) and the most the wind leans the top (LEAN x RISE, or the
+## global wind's most, WindDrift.SMOKE_LEAN_MAX x RISE, whichever way the camera looks). Pure.
 static func bounds(clusters: Array[Dictionary]) -> AABB:
 	var box := AABB()
 	var reach := 0.0
-	for site in mini(clusters.size(), FireClusters.MAX_SMOKE):
-		var at := source(clusters[site])
+	var sites := sites_for(clusters)
+	for site in sites.size():
+		var at := source(sites[site])
 		box = AABB(at, Vector3.ZERO) if site == 0 else box.expand(at)
-		reach = maxf(reach, column_unit(clusters[site]))
+		reach = maxf(reach, column_unit(sites[site]))
 	var side := reach * (maxf(LEAN, WindDrift.SMOKE_LEAN_MAX) * RISE + FireSmokeBook.DOMAIN.x)
 	var room := Vector3(side, -reach * FireSmokeBook.DOMAIN.y, side)
 	var top := Vector3(0.0, reach * FireSmokeBook.DOMAIN.z, 0.0)

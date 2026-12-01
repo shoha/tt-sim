@@ -4,14 +4,19 @@ shader_type spatial;
 // (FireSmokeBook, assets/fire/fire_smoke_book.res, baked once offline by
 // tools/fire_sim/fire_smoke_book_bake.gdshader) instead of working the plume's lobes out per
 // pixel. The book holds a closed loop of held frames of the upright plume per seed: its signed
-// distance, a fake normal and a tone multiplier, not colours.
+// distance, a fake normal and a tone multiplier, not colours. The tones are card look-smoke's
+// "careful" (owner, 2026-12-01): luminous white with lilac shade by day, and by night each lobe a
+// lavender top over an underside the fire lights.
 //
 // Per pixel: two fetches, the column's frame and the next, cross-faded (the frames hold
 // distances and normals, so the fade morphs the lobes up the column rather than dissolving
-// them), then the tone from the fake normal, the sun and the ambient (figure_ambient keying,
-// the night gate), the opacity profile up the column and the amber glow at its foot. No depth
-// read: the column is depth tested and its base fades by height, but nothing melts it softly
-// into a canopy in front.
+// them), read through a swell (rows of lobes drawn larger or smaller, the swell climbing with
+// them), a narrower foot (so a column born inside a flame comes out of the tongue) and, in the
+// lower third, each side lobe drawn wider and the waist between it and the next narrower (so the
+// column there reads as lobes, not a smooth twisted rope); then the tone from the fake normal,
+// the sun and the ambient (figure_ambient keying, the night gate), the opacity profile up the
+// column and the amber glow at its foot. No depth read: the column is depth tested and its base
+// fades by height, but nothing melts it softly into a canopy in front.
 //
 // Per instance (FireFieldSmoke.instance_buffer): the origin is the column's source and the
 // basis's scale its unit; custom data is (phase, seed, life, 1): the loop's offset, the seed's
@@ -45,42 +50,69 @@ const float LOOP_ROWS = 6.0;
 const float ROWS = 5.0;
 const vec2 NIGHT_GATE = vec2(0.1, 0.35);
 const vec2 DUSK_KEY = vec2(0.06, 0.3);
-const float LEAN_SCREEN = 0.6;
+// The least share of the lean shown across the screen, whichever way the wind blows against the
+// view (0.6 once pushed a column sideways even when the wind blew away from the camera).
+const float LEAN_SCREEN = 0.2;
 const float LEAN_EASE = 1.5;
 const float SIDE_SOFT = 0.15;
 const float WIDEN_EASE = 0.75;
 const float BASE_PAD = 0.45;
-const float EDGE_SOFT = 0.5;
+const float EDGE_SOFT = 0.3;
 const float EDGE_OUT = 0.3;
 const vec3 GLOW = vec3(0.7, 0.14, 0.0);
 const vec2 GLOW_FROM = vec2(-0.05, 0.4);
 const vec2 GLOW_TO = vec2(0.18, 0.55);
 const float GLOW_BELOW = 0.6;
 const float DAY_GLOW = 0.3;
-const vec3 FOOT_LIT = vec3(0.6, 0.17, 0.03);
-const vec3 FOOT_SHADE = vec3(0.38, 0.1, 0.03);
-const vec3 ROSE_LIT_NIGHT = vec3(0.4, 0.1, 0.08);
-const vec3 ROSE_SHADE_NIGHT = vec3(0.17, 0.065, 0.07);
-const vec3 CROWN_LIT_NIGHT = vec3(0.05, 0.062, 0.09);
-const vec3 CROWN_SHADE_NIGHT = vec3(0.036, 0.042, 0.062);
-const vec3 ROSE_LIT_DUSK = vec3(0.8, 0.19, 0.11);
-const vec3 ROSE_SHADE_DUSK = vec3(0.45, 0.13, 0.13);
+const vec3 CROWN_LIT_NIGHT = vec3(0.28, 0.26, 0.43);
+const vec3 CROWN_SHADE_NIGHT = vec3(0.15, 0.13, 0.25);
 const vec3 CROWN_LIT_DUSK = vec3(0.26, 0.38, 0.66);
 const vec3 CROWN_SHADE_DUSK = vec3(0.15, 0.2, 0.36);
 const vec2 TO_ROSE = vec2(0.15, 0.42);
 const vec2 TO_CROWN = vec2(0.55, 0.85);
-const vec2 FIRE_REACH = vec2(0.25, 0.75);
-const vec3 DAY_LIT = vec3(0.4, 0.35, 0.43);
-const vec3 DAY_SHADE = vec3(0.16, 0.18, 0.27);
-const vec3 DAY_FOOT = vec3(0.3, 0.16, 0.08);
+// By day: white lobes with lilac-blue shade, a little of the fire's warmth near the foot.
+const vec3 DAY_LIT = vec3(0.86, 0.81, 0.76);
+const vec3 DAY_SHADE = vec3(0.44, 0.47, 0.62);
+const vec3 DAY_FOOT = vec3(0.36, 0.18, 0.06);
 const vec2 TERMINATOR = vec2(-0.2, 0.35);
-const float FOOT_OPACITY = 0.06;
-const vec2 TO_DENSE = vec2(0.05, 1.3);
-const vec2 OPACITY = vec2(0.92, 0.8);
+// The foot's opacity (opaque, so the column comes out of the flame rather than over it), where
+// the column turns wholly dense, and the opacity (night, day).
+const float FOOT_OPACITY = 0.9;
+const vec2 TO_DENSE = vec2(-0.25, 0.45);
+const vec2 OPACITY = vec2(0.97, 0.98);
 const vec2 CROWN_FADE = vec2(0.82, 1.15);
 const float EDGE_THIN = 0.25;
 const vec2 SD_RANGE = vec2(-0.5, 1.0);
 const vec2 TONE_RANGE = vec2(0.75, 1.15);
+// The book's rows (as the bake lays them: ROWS rows up `rise`, the first ROW_FROM up; its left
+// lobes centred half a row after its right ones) and the two periods (rows) of the size swell,
+// out of step so no two neighbouring rows repeat.
+const float ROW_FROM = 1.0;
+const vec2 VARY_ROWS = vec2(2.3, 3.7);
+// How much the rows of lobes swell and shrink against each other, from where (units up), and how
+// much narrower the foot is drawn than the book's, up to FOOT_PINCH_TO.
+const float VARY = 0.13;
+const vec2 VARY_FROM = vec2(0.1, 0.7);
+const float FOOT_PINCH = 1.45;
+const vec2 FOOT_PINCH_TO = vec2(-0.25, 0.6);
+// The lower third's lobes: each side lobe drawn LOBE_SWELL wider at its centre and the waist
+// after it as much narrower, from about one lobe above the flame (LOBE_FROM) and gone by
+// LOBE_TO (units up), where the swell above takes over. Kept gentle: the outline moves while the
+// baked shading does not, so 0.22 cut the edge into small sharp folds (crumpled paper).
+const float LOBE_SWELL = 0.12;
+const vec2 LOBE_FROM = vec2(0.15, 0.4);
+const vec2 LOBE_TO = vec2(1.2, 2.0);
+// At night: a lavender top per lobe (the crown's at the end) over an underside the fire lights;
+// how far up the fire still lights the undersides (share of the rise), the least it does at the
+// crown, how far round a lobe the underside reaches (its normal's downward share), and the foot
+// that glows wholly.
+const vec3 NIGHT_UNDER = vec3(0.46, 0.16, 0.02);
+const vec3 NIGHT_TOP = vec3(0.28, 0.24, 0.42);
+const vec3 NIGHT_TOP_SHADE = vec3(0.15, 0.13, 0.25);
+const vec2 UNDER_REACH = vec2(0.3, 0.95);
+const float UNDER_CROWN = 0.4;
+const vec2 UNDER_SIDE = vec2(-0.25, 0.35);
+const vec2 UNDER_FOOT = vec2(0.02, 0.16);
 // WindDrift's smoke constants (test_wind_drift.gd keeps them equal).
 const float SMOKE_LEAN_CALM = 0.45;
 const float SMOKE_LEAN_STORM = 0.95;
@@ -88,9 +120,12 @@ const float SMOKE_GUST = 0.5;
 const float SMOKE_GUST_REST = 0.4;
 const float SMOKE_LEAN_MAX = 1.25;
 
-// (frame a, frame b, their blend, unused) as layers.
+// (frame a, frame b, their blend, the rows climbed so far) as layers.
 varying flat vec4 v_frames;
 varying flat vec2 v_up;
+// The book's own scroll at this moment (rows; the bake's `scroll`), so the lower third's lobe
+// swell sits on the baked lobes.
+varying flat float v_scroll;
 // The book's UV, and the point in the column's frame (units; x across the upright column).
 varying vec2 v_uv;
 varying vec2 v_p;
@@ -125,7 +160,10 @@ void vertex() {
 	float at = fract(clock / (LOOP_ROWS / ROWS)) * float(count);
 	float a = floor(at);
 	float b = mod(a + 1.0, float(count));
-	v_frames = vec4(float(k * count) + a, float(k * count) + b, at - a, 0.0);
+	v_frames = vec4(float(k * count) + a, float(k * count) + b, at - a, clock * ROWS + INSTANCE_CUSTOM.y * 5.0);
+	// The bake's scroll for seed k at this point of the loop (its clock times ROWS plus the seed's
+	// offset), between the two frames shown.
+	v_scroll = at / float(count) * LOOP_ROWS + fract(float(k) * 0.618034 + 0.31) * 17.0;
 	v_up = up_screen;
 	vec2 local = VERTEX.xy + 0.5;
 	vec2 p = vec2(mix(-domain.x, domain.x, local.x), mix(domain.y, domain.z, local.y));
@@ -141,12 +179,33 @@ void vertex() {
 }
 
 void fragment() {
-	vec4 s = texture(smoke_book, vec3(v_uv, v_frames.x));
+	vec2 p = v_p;
+	// The swell: the book read lower or higher by a wave in the lobes' own rows (row_of in the
+	// bake), so a row where the wave climbs is drawn magnified and its lobes wider too; the rows
+	// climbed (v_frames.w) carry the wave up with the lobes.
+	float y = max(p.y, 0.0);
+	float rows_up = log(1.0 + rise / ROW_FROM);
+	float row = log(1.0 + y / ROW_FROM) / rows_up * ROWS;
+	float u = row - v_frames.w;
+	float spacing = (ROW_FROM + y) * rows_up / ROWS;
+	vec2 w = 6.2832 / VARY_ROWS;
+	float wave = 0.6 * sin(u * w.x) + 0.4 * sin(u * w.y + 1.7);
+	float slope = 0.6 * w.x * cos(u * w.x) + 0.4 * w.y * cos(u * w.y + 1.7);
+	float body = VARY * smoothstep(VARY_FROM.x, VARY_FROM.y, p.y);
+	float magnify = 1.0 / max(1.0 - body * slope, 0.35);
+	float pinch = mix(FOOT_PINCH, 1.0, smoothstep(FOOT_PINCH_TO.x, FOOT_PINCH_TO.y, p.y));
+	// The lower third's lobes: the bake centres its right lobes on whole rows of its scroll and its
+	// left ones half a row on, so each side swells at its own lobes and narrows at the waists.
+	float lobe_at = row - v_scroll - (p.x < 0.0 ? 0.5 : 0.0);
+	float lower = smoothstep(LOBE_FROM.x, LOBE_FROM.y, p.y) * (1.0 - smoothstep(LOBE_TO.x, LOBE_TO.y, p.y));
+	float lobes = 1.0 + LOBE_SWELL * lower * cos(6.2832 * lobe_at);
+	vec2 q = vec2(p.x * pinch / (magnify * lobes), p.y - body * spacing * wave);
+	vec2 uv = vec2((q.x + domain.x) / (2.0 * domain.x), 1.0 - (q.y - domain.y) / (domain.z - domain.y));
+	vec4 s = texture(smoke_book, vec3(uv, v_frames.x));
 	if (v_frames.z > 0.0) {
-		s = mix(s, texture(smoke_book, vec3(v_uv, v_frames.y)), v_frames.z);
+		s = mix(s, texture(smoke_book, vec3(uv, v_frames.y)), v_frames.z);
 	}
 	float sd = mix(SD_RANGE.x, SD_RANGE.y, s.r);
-	vec2 p = v_p;
 	float t = clamp(p.y / rise, 0.0, 1.0);
 	float soft = EDGE_SOFT * half_at(p.y);
 	float cover = smoothstep(-soft * EDGE_OUT, soft * (1.0 - EDGE_OUT), sd);
@@ -166,15 +225,15 @@ void fragment() {
 	float lit = smoothstep(TERMINATOR.x, TERMINATOR.y, dot(world_n, key));
 	float to_rose = smoothstep(TO_ROSE.x, TO_ROSE.y, t);
 	float to_crown = smoothstep(TO_CROWN.x, TO_CROWN.y, t);
-	vec3 foot = mix(FOOT_SHADE, FOOT_LIT, max(below, lit * 0.7));
-	vec3 rose_lit = mix(ROSE_LIT_NIGHT, ROSE_LIT_DUSK, dusk);
-	vec3 rose_shade = mix(ROSE_SHADE_NIGHT, ROSE_SHADE_DUSK, dusk);
-	float fire_lit = (1.0 - smoothstep(FIRE_REACH.x, FIRE_REACH.y, t)) * 0.7;
-	vec3 rose = mix(rose_shade, rose_lit, max(max(lit, below * 0.85), fire_lit));
 	vec3 crown_lit = mix(CROWN_LIT_NIGHT, CROWN_LIT_DUSK, dusk);
 	vec3 crown_shade = mix(CROWN_SHADE_NIGHT, CROWN_SHADE_DUSK, dusk);
 	vec3 crown = mix(crown_shade, crown_lit, lit);
-	vec3 at_night = mix(mix(foot, rose, to_rose), crown, to_crown);
+	// Each lobe at night: a lavender top (the crown's at the end) over an underside the fire
+	// lights, strongest low down, and the foot wholly fire-lit.
+	float under = smoothstep(UNDER_SIDE.x, UNDER_SIDE.y, -world_n.y);
+	float reach = mix(UNDER_CROWN, 1.0, 1.0 - smoothstep(UNDER_REACH.x, UNDER_REACH.y, t));
+	vec3 at_night = mix(mix(NIGHT_TOP_SHADE, NIGHT_TOP, lit), crown, to_crown);
+	at_night = mix(at_night, NIGHT_UNDER, max(under * reach, 1.0 - smoothstep(UNDER_FOOT.x, UNDER_FOOT.y, t)));
 	vec3 by_day = mix(DAY_SHADE, DAY_LIT, lit) + DAY_FOOT * (1.0 - to_rose) * 0.5;
 	vec3 tone = mix(by_day, at_night, night) * mix(TONE_RANGE.x, TONE_RANGE.y, s.a);
 	float profile = mix(FOOT_OPACITY, 1.0, smoothstep(TO_DENSE.x, TO_DENSE.y, p.y))

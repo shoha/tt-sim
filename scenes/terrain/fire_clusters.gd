@@ -27,11 +27,13 @@ extends RefCounted
 ## The grid's cell (metres): clusters stand at least two cells apart, about a light's range.
 const CELL_M := 3.5
 ## Sums per cell: the flames' size (heights squared, summed), the size-weighted x, y and z, the
-## tallest; then the same five for the blaze alone, from BLAZE.
-const FIELDS := 10
+## tallest; then the same five for the blaze alone, from BLAZE; then where the tallest blaze flame
+## stands (x, y, z, from PEAK; the first in plan order of the tallest, kept, not summed).
+const FIELDS := 13
 const SIZE := 0
 const TOP := 4
 const BLAZE := 5
+const PEAK := 10
 ## The lights stand over at most this many clusters, the smoke over at most this many clusters
 ## holding at least SMOKE_MIN_SIZE of blaze (square metres: a blaze's big flame and its licks).
 const MAX_LIGHTS := 4
@@ -77,7 +79,11 @@ static func merge(per_block: Dictionary) -> Dictionary:
 				cells[cell] = add.duplicate()
 				continue
 			var sums: PackedFloat64Array = cells[cell]
-			for f in FIELDS:
+			# The tallest blaze flame's place goes with the taller (ties to the earlier block).
+			if add[BLAZE + TOP] > sums[BLAZE + TOP]:
+				for f in range(PEAK, FIELDS):
+					sums[f] = add[f]
+			for f in PEAK:
 				var top := f == TOP or f == BLAZE + TOP
 				sums[f] = maxf(sums[f], add[f]) if top else sums[f] + add[f]
 			cells[cell] = sums
@@ -87,7 +93,8 @@ static func merge(per_block: Dictionary) -> Dictionary:
 ## The clusters of `cells` (merge's map), the blaze's alone when `blaze`, largest first (ties in
 ## the row order of their cells): each {"cell": Vector2i, "size": square metres of flame,
 ## "blaze": the square metres of blaze among the nine cells, "at": Vector3 the centroid in
-## document metres, "top": the tallest flame}. Pure.
+## document metres, "top": the tallest flame, "peak": Vector3 where the tallest blaze flame stands
+## and "peak_top" its height (with no blaze: the centroid and the tallest flame)}. Pure.
 static func find(cells: Dictionary, blaze: bool) -> Array[Dictionary]:
 	var o := BLAZE if blaze else 0
 	var scores := {}
@@ -185,6 +192,10 @@ static func _add(sums: PackedFloat64Array, o: int, at: Vector3, height: float) -
 	sums[o + 1] += at.x * size
 	sums[o + 2] += at.y * size
 	sums[o + 3] += at.z * size
+	if o == BLAZE and height > sums[o + TOP]:
+		sums[PEAK] = at.x
+		sums[PEAK + 1] = at.y
+		sums[PEAK + 2] = at.z
 	sums[o + TOP] = maxf(sums[o + TOP], height)
 
 
@@ -234,6 +245,8 @@ static func _cluster(cells: Dictionary, cell: Vector2i, o: int) -> Dictionary:
 	var blaze := 0.0
 	var at := Vector3.ZERO
 	var top := 0.0
+	var peak := Vector3.ZERO
+	var peak_top := 0.0
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			var sums: PackedFloat64Array = cells.get(cell + Vector2i(dx, dz), PackedFloat64Array())
@@ -243,7 +256,22 @@ static func _cluster(cells: Dictionary, cell: Vector2i, o: int) -> Dictionary:
 			blaze += sums[BLAZE + SIZE]
 			at += Vector3(sums[o + 1], sums[o + 2], sums[o + 3])
 			top = maxf(top, sums[o + TOP])
-	return {"cell": cell, "size": size, "blaze": blaze, "at": at / maxf(size, 1e-6), "top": top}
+			if sums[BLAZE + TOP] > peak_top:
+				peak_top = sums[BLAZE + TOP]
+				peak = Vector3(sums[PEAK], sums[PEAK + 1], sums[PEAK + 2])
+	at /= maxf(size, 1e-6)
+	if peak_top <= 0.0:
+		peak = at
+		peak_top = top
+	return {
+		"cell": cell,
+		"size": size,
+		"blaze": blaze,
+		"at": at,
+		"top": top,
+		"peak": peak,
+		"peak_top": peak_top,
+	}
 
 
 static func _row_order(a: Vector2i, b: Vector2i) -> bool:
