@@ -178,7 +178,7 @@ func _pond_stroke(rig: TerraRig, pts: Array, r: float) -> bool:
 func _pond_ids(rig: TerraRig) -> Array[int]:
 	var out: Array[int] = []
 	for p: Dictionary in (rig.doc.terra as TerraDoc).prims:
-		if int(p.kind) == TerraCore.POND:
+		if TerraCore.is_pond(int(p.kind)):
 			out.append(int(p.id))
 	return out
 
@@ -194,7 +194,14 @@ func _pond_level(rig: TerraRig, id: int) -> float:
 ## and out of other water: {"low", "other" (the highest level of other water the rim stands in,
 ## -INF for none)}.
 func _rim(rig: TerraRig, id: int, level: float) -> Dictionary:
-	var outline := PondOutline.of_data((rig.doc.terra as TerraDoc).find(id).data)
+	var prim := (rig.doc.terra as TerraDoc).find(id)
+	var data: PackedFloat32Array = prim.data
+	# A dabbed pond (the tool's, card water-data-model) has no outline: its wet dabs traced.
+	var outline := (
+		PondOutline.trace(data.slice(1))
+		if int(prim.kind) == TerraCore.POND_DABS
+		else PondOutline.of_data(data)
+	)
 	var half := rig.doc.extent_m() * 0.5
 	var s := rig.session()
 	var out := {"low": INF, "other": -INF}

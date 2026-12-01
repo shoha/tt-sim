@@ -1,17 +1,19 @@
 extends GutTest
 ## The Water tool on terrain primitives (card terraform-p2-water; docs/systems/terraform.md
-## "Tools"): PondOutline's trace, merge and clip, the river's reach bound and the erase's
-## tributary rule (pure), then over the corpus map (TerraRig) with the switch on, through the
-## tool's own calls (TerraEditor.carve_river, paint_pond_begin, erase_water_begin and the stroke
-## routes): a river down the east hill joins the main river at its level and its steps are falls
-## from FALL_MIN and riffles under it; one drawn uphill is flipped; one over a rise is wet along
-## its whole line; one past the edge runs on beyond it; a pond painted, extended by a press inside
-## it and shrunk by an erase; an erase of the main river takes its tributaries and its carve; one
-## history entry per gesture whose undo returns every digest; a peer through bytes matches; two
-## releases in one frame never wait.
+## "Tools"): PondOutline's trace, merge and clip, the river's reach bound, the erase's tributary
+## rule and a pond stroke's frames kept as few capsules (pure), then over the corpus map
+## (TerraRig) with the switch on, through the tool's own calls (TerraEditor.carve_river,
+## paint_pond_begin, erase_water_begin and the stroke routes): a river down the east hill joins
+## the main river at its level and its steps are falls from FALL_MIN and riffles under it; one
+## drawn uphill is flipped; one over a rise is wet along its whole line; one past the edge runs on
+## beyond it; a pond painted, extended by a press inside it and shrunk by an erase; an erase of the
+## main river takes its tributaries and its carve; one history entry per gesture whose undo returns
+## every digest; a peer through bytes matches; two releases in one frame never wait.
 
 ## The derive's fall threshold (terraform.md "Flat reaches").
 const FALL_MIN_M := 0.75
+## The derive's tallest chute: a step of this or more is a fall record (terra_stages.h).
+const CHUTE_MAX_M := 2.5
 ## The derive's smallest riffle, the dead band's floor (native/src/terra_stages.h).
 const REACH_DEAD_BAND_M := 0.5
 ## Layout lines (metres on the corpus's 61 m drawing).
@@ -38,6 +40,71 @@ func _rig() -> TerraRig:
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the corpus map loads")
 	return rig
+
+
+## A pond stroke's frames (one capsule a frame, card water-data-model W1d) are kept as few capsules
+## (TerraWaterTools.with_capsule): a straight drag held still at its end is one capsule; a curve
+## is a capsule per short chord, and so is a drag whose dab grows while it dwells (WaterBrush's
+## pond: up to POND_DWELL_GROW over BrushTool.DWELL_MAX, back to its size when the pointer leaves
+## DWELL_RADIUS of where it started dwelling) and then grows held still; each pond (the bridge's
+## mask) is the frames' pond but for a few samples on its rim.
+func test_a_pond_strokes_frames_are_kept_as_few_capsules() -> void:
+	var r := 1.5
+	var straight := PackedFloat32Array()
+	var run := {}
+	var at := Vector2(-3, 1)
+	run = TerraWaterTools.with_capsule(straight, run, at, at, r)
+	for i in 192:
+		var to := Vector2(-3, 1) + Vector2(minf(i + 1, 120) * 5.0 / 120.0, 0.0)
+		run = TerraWaterTools.with_capsule(straight, run, at, to, r)
+		at = to
+	assert_eq(
+		straight, PackedFloat32Array([-3, 1, 2, 1, r]), "193 frames, 72 of them still: one capsule"
+	)
+	var arc := func(i: int) -> Array:
+		var angle := minf(i, 180) * deg_to_rad(1.5)
+		return [Vector2(cos(angle), sin(angle)) * 4.0, r]
+	_assert_kept(arc, 180, 40, "a 270 degree arc of 180 frames")
+	# A 5 m drag at 2.5 m/s at 120 frames a second, then held still 1.2 s, a 3.2 m pond brush.
+	var dwell := {"anchor": Vector2(-3, -2), "s": 0.0}
+	var drag := func(i: int) -> Array:
+		var p := Vector2(-3, -2) + Vector2(minf(i, 240) * 5.0 / 240.0, 0.0)
+		if p.distance_to(dwell.anchor) > 3.2 * BrushTool.DWELL_RADIUS:
+			dwell.anchor = p
+			dwell.s = 0.0
+		dwell.s += 1.0 / 120.0
+		var grow := WaterBrush.POND_DWELL_GROW * clampf(dwell.s / BrushTool.DWELL_MAX, 0.0, 1.0)
+		return [p, 3.2 * (1.0 + grow)]
+	_assert_kept(drag, 384, 60, "a drag held still, its dab growing as it dwells")
+
+
+## Feeds `frames` + 1 frames of `stroke` (frame index -> [point, radius]) one capsule a frame, as
+## the raw frames and through with_capsule: at most `most` capsules kept, and the two ponds differ
+## in under 1 % of their samples.
+func _assert_kept(stroke: Callable, frames: int, most: int, what: String) -> void:
+	var raw := PackedFloat32Array([0.6])
+	var kept := PackedFloat32Array([0.6])
+	var run := {}
+	var at: Vector2 = stroke.call(0)[0]
+	for i in frames + 1:
+		var f: Array = stroke.call(i)
+		raw.append_array([at.x, at.y, f[0].x, f[0].y, f[1]])
+		run = TerraWaterTools.with_capsule(kept, run, at, f[0], f[1])
+		at = f[0]
+	var capsules := (kept.size() - 1) / PondOutline.DAB
+	assert_between(capsules, 1, most, "%s: %d capsules" % [what, capsules])
+	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass", "v", 3)
+	var a := PackedByteArray()
+	a.resize(doc.sample_count())
+	var b := a.duplicate()
+	TerraWaterBridge.rasterise_dabs(raw, doc, 1, a)
+	TerraWaterBridge.rasterise_dabs(kept, doc, 1, b)
+	var differ := 0
+	for i in a.size():
+		differ += 1 if a[i] != b[i] else 0
+	gut.p("%s: %d capsules, %d of %d samples differ" % [what, capsules, differ, a.count(1)])
+	assert_gt(a.count(1), 1000, "%s: its pond" % what)
+	assert_lt(differ, a.count(1) / 100, "%s: the same pond but for a few rim samples" % what)
 
 
 ## World XZ of layout points `pts`.
@@ -206,9 +273,10 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 		# The join's last step is the receiver's level, off the lattice; the rest are reach steps.
 		if d > 1e-4 and d < REACH_DEAD_BAND_M - 0.051 and i < lv.size() - 2:
 			small += 1
-		if d >= FALL_MIN_M - 1e-4:
+		# A step of CHUTE_MAX_M or more is a fall record; FALL_MIN up to it a chute (terra_stages.h).
+		if d >= CHUTE_MAX_M - 1e-4:
 			falls += 1
-	assert_eq(int(r.falls), falls, "every step of FALL_MIN or more is a fall, smaller ones riffles")
+	assert_eq(int(r.falls), falls, "every step of CHUTE_MAX_M or more is a fall record")
 	assert_eq(small, 0, "no riffle under the dead band: a short flank is a reach or two")
 	var bodies := rig.doc.water_bodies.filter(func(b: WaterBody) -> bool: return b.is_river())
 	assert_gt(bodies.size(), 2, "its reaches are today's bodies")
@@ -283,7 +351,7 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	rig.history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
 	var terra := rig.doc.terra as TerraDoc
 	var ponds := func() -> int:
-		return terra.prims.filter(func(p: Dictionary) -> bool: return p.kind == TerraCore.POND).size()
+		return terra.prims.filter(func(p: Dictionary) -> bool: return TerraCore.is_pond(p.kind)).size()
 	var count: int = ponds.call()
 	assert_true(_stroke(rig, [NEW_POND, NEW_POND + Vector2(4, 0)], 1.8), "a new pond")
 	assert_eq(ponds.call(), count + 1, "one pond added")
@@ -336,10 +404,9 @@ func test_a_traced_release_lands_as_one_traced_in_its_frame() -> void:
 	for rig: TerraRig in [once, traced]:
 		var prims := (rig.doc.terra as TerraDoc).prims.size()
 		assert_true(_stroke(rig, path, 1.8), "the pond release")
-		if rig == traced:
-			assert_true(rig.editor.terra.water_tools.is_tracing(), "traced on its worker")
-			assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims, "no gesture in the release")
-			assert_true(rig.editor.terra.has_work(), "the trace is work in flight")
+		# A new pond is dabbed (card water-data-model): its dabs are the primitive, no trace.
+		assert_false(rig.editor.terra.water_tools.is_tracing(), "a dabbed pond is never traced")
+		assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims + 1, "its gesture in the release")
 		# At once: the press inside the new pond opens its gesture first, and extends it.
 		assert_true(_stroke(rig, inside, 1.5), "a press inside extends it")
 		assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims + 1, "one pond, extended")

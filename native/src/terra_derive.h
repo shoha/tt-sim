@@ -296,6 +296,13 @@ public:
 	/// grid's field layers and the ground's dressing follow at the release) to the next derive without
 	/// it. True while a deferred region waits.
 	bool set_held(bool on);
+	/// The river course (x, z pairs: the derive's drawn line, kind 18's conditioned by the windowed
+	/// smoother, then Chaikin and the 0.25 m resample; before any flip) of a river primitive of `kind`
+	/// with `data`. Pure: reads no document or ground.
+	PackedFloat32Array river_course(int64_t kind, const PackedFloat32Array &data) const;
+	/// The dabbed ponds' rim build and kept-raster update of the last derive, summed, in microseconds
+	/// (x: build, y: raster): the profile of a held pond stroke's water solve.
+	Vector2 dab_pond_us() const;
 
 	/// The Painted stages (terra_painted.h; card terraform-p3-painted-native): sets their whole-map
 	/// inputs (TerraCore.painted_plan: "step", "extent", "rule_r", "start_cos", "end_cos", "zone",

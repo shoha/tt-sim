@@ -25,6 +25,9 @@ const FRAME_S := 1.0 / 30.0
 const EPS := 1.0e-4
 ## The pure bowl's centre sample (its grid is 2 BOWL_C + 1 samples a side).
 const BOWL_C := 16
+## An unfed pond's deepest half starts within this of its first sample (FILL_FIRST_SHARE at
+## FILL_FIRST_PACE of the bowl's 0.46 s front: 0.046 s), under two frames at 30 fps.
+const FIRST_HALF_S := 0.05
 
 
 func after_each() -> void:
@@ -233,7 +236,9 @@ func _bowl() -> WaterField:
 ## from the lowest sample, the first pool was a regular ellipse cutting across the basin). Counting
 ## grid steps drew the front as a diamond, which the 45-degree camera shows as a hard-edged
 ## rectangle growing in the pond (part 3's defect): there a sample on the grid's axis started over
-## 0.1 s before a sample as far away on the diagonal.
+## 0.1 s before a sample as far away on the diagonal. Its deepest half starts at once
+## (PainterWaterArrival.FILL_FIRST_SHARE, card water-data-model W1e), so the front is checked
+## beyond it, 2.5 m out on the axis and on the diagonal.
 @warning_ignore("integer_division")
 func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	var f := _bowl()
@@ -254,11 +259,13 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	var hi := {}
 	var wet := 0
 	var before := 0
+	var first := 0
 	for i in n:
 		if f.depth[i] <= 0.0:
 			continue
 		wet += 1
-		before += 1 if i != low and a.start_of(i) <= t0 else 0
+		before += 1 if a.start_of(i) < t0 - EPS else 0
+		first += 1 if a.start_of(i) <= t0 + FIRST_HALF_S else 0
 		var band := int(f.depth[i] / 0.02)
 		var t := a.start_of(i) - t0
 		lo[band] = minf(float(lo.get(band, INF)), t)
@@ -268,16 +275,19 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 		worst = maxf(worst, float(hi[band]) - float(lo[band]))
 	var axis := a.start_of(BOWL_C * nx + BOWL_C + 10) - t0
 	var diagonal := a.start_of((BOWL_C + 8) * nx + BOWL_C + 6) - t0
+	var share := float(first) / wet
 	gut.p(
 		(
-			"bowl: %d wet, %d timed, the seed first at %.3f s; 2.5 m out on the axis %.3f s, on "
-			+ "the diagonal %.3f s; worst spread in a 2 cm band of depth %.3f s"
+			"bowl: %d wet, %d timed, the seed first at %.3f s with %.2f of the pool; 2.5 m out on"
+			+ " the axis %.3f s, on the diagonal %.3f s; worst spread in a 2 cm band of depth %.3f s"
 		)
-		% [wet, timed, t0 - NOW, axis, diagonal, worst]
+		% [wet, timed, t0 - NOW, share, axis, diagonal, worst]
 	)
 	assert_eq(timed, wet, "every new wet sample arrives")
 	assert_eq(before, 0, "the lowest bed sample fills first")
-	assert_gt(axis, 0.2, "the front takes time to cross the pond")
+	assert_between(share, 0.45, 0.65, "its deepest half within a frame or two")
+	# 2.5 m out is past the half (2.2 m in this bowl): about 0.14 of the front's 0.46 s.
+	assert_gt(axis, 0.04, "the front takes time past the first half")
 	assert_almost_eq(diagonal, axis, 0.01, "as far on the diagonal starts with the axis")
 	# A band 2 cm deep spans 2 % of the bowl's metre of depth: about 0.01 s of the fill here; the
 	# grid-step front spread 0.2 s and more.
@@ -287,7 +297,10 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 ## An unfed pond's pool grows evenly by area (card arrival-preview round 7): on a basin whose bottom
 ## half is within 6 cm of its deepest, timed by the share of the deepest depth that half started in
 ## the first 6 % of the fill (a stamp, then a stall); by the share of the body deeper than each
-## sample, a quarter of the pool shows by a quarter of the fill and half by half, deepest first.
+## sample, deepest first. Its deepest half starts five times as fast (FILL_FIRST_SHARE at
+## FILL_FIRST_PACE, card water-data-model W1e: a new pond's first frames show a pool over half its
+## basin), the rest evenly by area: of a fill of 0.6 spans, 0.55 of the pool by a quarter of it,
+## 0.7 by half and 0.85 by three quarters.
 func test_an_unfed_pond_grows_evenly_by_area() -> void:
 	var f := _bowl()
 	var n := f.size.x * f.size.y
@@ -329,9 +342,9 @@ func test_an_unfed_pond_grows_evenly_by_area() -> void:
 	)
 	assert_gt(span, 0.2, "the pool takes time to fill")
 	assert_almost_eq(low, t0, EPS, "its deepest sample first")
-	assert_between(shares[0], 0.15, 0.35, "a quarter of the pool by a quarter of the fill")
-	assert_between(shares[1], 0.4, 0.6, "half by half")
-	assert_between(shares[2], 0.65, 0.85, "three quarters by three quarters")
+	assert_between(shares[0], 0.5, 0.62, "over half the pool by a quarter of the fill")
+	assert_between(shares[1], 0.62, 0.78, "0.7 by half")
+	assert_between(shares[2], 0.78, 0.92, "0.85 by three quarters")
 
 
 ## A pond's preview dissolves from its outline in (card arrival-preview round 7: faded by alpha, the

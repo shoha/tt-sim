@@ -64,7 +64,9 @@ static func bodies(records: Dictionary, falls: PackedFloat32Array, doc: MapDocum
 			continue
 		var data: PackedFloat32Array = prim["data"]
 		var body := WaterBody.pond(next, depth_class(data[0]), float(p["level"]))
-		if next <= WaterBody.MAX_ID:
+		if next <= WaterBody.MAX_ID and int(prim["kind"]) == TerraCore.POND_DABS:
+			rasterise_dabs(data, doc, next, mask)
+		elif next <= WaterBody.MAX_ID:
 			rasterise(rounded_outline(data.slice(1)), doc, next, mask)
 		next += 1
 		out.append(body)
@@ -199,6 +201,74 @@ static func rasterise(
 				mask[doc.sample_index(x, z)] = id
 
 
+## Writes `id` into `mask` at every sample of `doc` a dabbed pond's `data` (kind 19: [depth, ax,
+## az, bx, bz, r, ...]) holds water at, its dabs in order: a wet dab sets the samples it covers, a
+## dry dab (negative r) clears the ones this pond set, so an erased bite is a hole in the mask (the
+## derive's rule: the last dab over a point decides it).
+## Row by row (card water-data-model W1d): a capsule crosses a row in one span (it is convex), found
+## from its two end discs and its side edges, and only the two samples at each end of the span are
+## tested against the capsule; the ones between are inside by a sample's margin. The same samples
+## as a test of every sample in the capsule's box, at about a tenth of the cost (it ran on the
+## water conversion's worker for 0.3 s and more on a 190-dab stroke, so the water landed late).
+static func rasterise_dabs(
+	data: PackedFloat32Array, doc: MapDocument, id: int, mask: PackedByteArray
+) -> void:
+	var cols := doc.samples_x()
+	var last := Vector2(cols - 1, doc.samples_z() - 1)
+	var origin := doc.sample_to_world(Vector2.ZERO)
+	var step := doc.sample_to_world(Vector2.ONE) - origin
+	for k in range(1, data.size() - 4, 5):
+		var a := Vector2(data[k], data[k + 1])
+		var b := Vector2(data[k + 2], data[k + 3])
+		var r := absf(data[k + 4])
+		var wet := data[k + 4] > 0.0
+		var lo := doc.world_to_sample(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(r, r))
+		var hi := doc.world_to_sample(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(r, r))
+		lo = lo.floor().clamp(Vector2.ZERO, last)
+		hi = hi.ceil().clamp(Vector2.ZERO, last)
+		for z in range(int(lo.y), int(hi.y) + 1):
+			var span := row_span(a, b, r, origin.y + z * step.y)
+			if span.x > span.y:
+				continue
+			var x0 := clampi(floori((span.x - origin.x) / step.x), int(lo.x), int(hi.x))
+			var x1 := clampi(ceili((span.y - origin.x) / step.x), int(lo.x), int(hi.x))
+			var row := z * cols
+			for x in range(x0, x1 + 1):
+				if x <= x0 + 1 or x >= x1 - 1:
+					var p := doc.sample_to_world(Vector2(x, z))
+					if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) >= r:
+						continue
+				if wet:
+					mask[row + x] = id
+				elif mask[row + x] == id:
+					mask[row + x] = 0
+
+
+## The x span (min, max) where the row at `z` crosses capsule `a`-`b` of radius `r` (map XZ); min
+## over max when it misses. Pure.
+static func row_span(a: Vector2, b: Vector2, r: float, z: float) -> Vector2:
+	var lo := INF
+	var hi := -INF
+	for c: Vector2 in [a, b]:
+		var dz := z - c.y
+		if absf(dz) < r:
+			var w := sqrt(r * r - dz * dz)
+			lo = minf(lo, c.x - w)
+			hi = maxf(hi, c.x + w)
+	var d := b - a
+	if d.length_squared() > 0.0:
+		var n := Vector2(-d.y, d.x).normalized() * r
+		var quad: Array[Vector2] = [a + n, b + n, b - n, a - n]
+		for k in 4:
+			var p := quad[k]
+			var q := quad[(k + 1) % 4]
+			if p.y != q.y and (p.y - z) * (q.y - z) <= 0.0:
+				var x := p.x + (z - p.y) / (q.y - p.y) * (q.x - p.x)
+				lo = minf(lo, x)
+				hi = maxf(hi, x)
+	return Vector2(lo, hi)
+
+
 ## A key that changes whenever bodies() would answer differently for the same grid: the water
 ## records, the fall records and the water primitives' floats (depths and pond outlines) of
 ## `terra`. SHA-256 bytes.
@@ -214,7 +284,7 @@ static func signature(
 	if terra != null:
 		for p in terra.prims:
 			var kind := int(p["kind"])
-			if (kind == TerraCore.RIVER or kind == TerraCore.POND) and not TerraDoc.is_muted(p):
+			if TerraCore.is_water(kind) and not TerraDoc.is_muted(p):
 				var head := PackedByteArray()
 				head.resize(8)
 				head.encode_s32(0, int(p["id"]))

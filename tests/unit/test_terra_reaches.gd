@@ -3,7 +3,8 @@ extends GutTest
 ## reaches"): a river down a long even slope is a few long pools with riffles or small falls
 ## between, not a ladder of 0.25 m steps. On uniform slopes the steps keep at least MIN_REACH_M
 ## apart and their count falls as the band widens; the corpus tributary's fall stays one tall fall;
-## a steep flank is one fall at its lip.
+## a steep flank is one fall at its lip. Every ground runs as the generators' course (kind 4) and as
+## the Water tool's drawn river (kind 18, card water-data-model W1b): one grammar.
 
 ## The reach rule's numbers (native/src/terra_stages.h).
 const MIN_REACH_M := 6.0
@@ -14,14 +15,21 @@ const FALL_MIN := 0.75
 const HALF_LENGTH_M := 26.0
 
 
-## A 200 ft map on a plane tilted `slope` along x, with one straight river down it (the plane's
-## height rises with x, so the river runs from +x to -x).
-func _slope_derive(slope: float) -> RefCounted:
+## The river kinds every ground here is checked with: the generators' course (kind 4, the outlet
+## sweep) and the Water tool's drawn river (kind 18, the anchored rule, card water-data-model W1b),
+## which must step by the same grammar.
+const KINDS := [TerraCore.RIVER, TerraCore.RIVER_DRAWN]
+
+
+## A 200 ft map on a plane tilted `slope` along x, with one straight river of `kind` down it (the
+## plane's height rises with x, so the river runs from +x to -x).
+func _slope_derive(slope: float, kind: int) -> RefCounted:
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 3)
 	var terra := TerraDoc.new()
 	terra.add(TerraCore.PLANE, PackedFloat32Array([5.0, slope, 0.0]))
-	var line := PackedVector2Array([Vector2(HALF_LENGTH_M, 0.0), Vector2(-HALF_LENGTH_M, 0.0)])
-	terra.add(TerraCore.RIVER, TerraWaterTools.river_data(line, PackedFloat32Array([1.4]), 0.6))
+	TerraCorpus.add_river(
+		terra, kind, PackedVector2Array([Vector2(HALF_LENGTH_M, 0.0), Vector2(-HALF_LENGTH_M, 0.0)])
+	)
 	return TerraCache.derive_for(terra, doc)
 
 
@@ -47,10 +55,15 @@ func test_uniform_slopes_step_rarely() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
+	for kind: int in KINDS:
+		_uniform_slopes(kind)
+
+
+func _uniform_slopes(kind: int) -> void:
 	var counts: Array[int] = []
 	for slope: float in [0.02, 0.05, 0.1, 0.15, 0.3]:
-		var rivers: Array = _slope_derive(slope).call("water_records")["rivers"]
-		assert_eq(rivers.size(), 1, "one river on slope %.2f" % slope)
+		var rivers: Array = _slope_derive(slope, kind).call("water_records")["rivers"]
+		assert_eq(rivers.size(), 1, "kind %d: one river on slope %.2f" % [kind, slope])
 		var got := _reaches(rivers[0])
 		var lengths: Array[float] = got["lengths"]
 		var steps: Array[float] = got["steps"]
@@ -71,17 +84,25 @@ func test_uniform_slopes_step_rarely() -> void:
 		var ground := PackedFloat32Array([5.0 + slope * HALF_LENGTH_M, 5.0 - slope * HALF_LENGTH_M])
 		var bound := TerraWaterTools.reach_bound(line, ground)
 		assert_lte(lengths.size(), bound, "slope %.2f: within the tool's reach bound" % slope)
-		gut.p("slope %.2f: reaches %s, steps %s" % [slope, str(lengths), str(steps)])
-	assert_lte(counts[0], 1, "a gentle slope (1 m over 52 m) is at most two reaches")
-	assert_lt(counts[2], 10, "a 10% slope steps far less than every 0.25 m (20 steps before)")
-	assert_lt(counts[4], counts[2] + 1, "a steep slope groups its drop in fewer, taller steps")
+		gut.p("kind %d slope %.2f: reaches %s, steps %s" % [kind, slope, str(lengths), str(steps)])
+	var tag := "kind %d: " % kind
+	assert_lte(counts[0], 1, tag + "a gentle slope (1 m over 52 m) is at most two reaches")
+	assert_lt(counts[2], 10, tag + "a 10% slope steps far less than every 0.25 m (20 steps before)")
+	assert_lt(counts[4], counts[2] + 1, tag + "a steep slope groups its drop in fewer, taller steps")
 
 
 func test_corpus_rivers_are_few_long_reaches() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var n := TerraCorpus.build().make_derive()
+	# The tributary as the generators lay it (kind 4) and as the Water tool draws it (kind 18).
+	for drawn: bool in [false, true]:
+		_corpus_reaches(drawn)
+
+
+func _corpus_reaches(drawn: bool) -> void:
+	var cells := Vector2i(TerraCorpus.CELLS, TerraCorpus.CELLS)
+	var n := TerraCorpus.build(cells, true, drawn).make_derive()
 	n.call("derive_full")
 	var rivers: Array = n.call("water_records")["rivers"]
 	var main := _reaches(rivers[0])
@@ -95,7 +116,7 @@ func test_corpus_rivers_are_few_long_reaches() -> void:
 	assert_gte(trib_steps[0], 4.5, "the tributary's fall off the hill stays one tall fall")
 	assert_lte(trib_steps.size(), 3, "below its fall the tributary has a step or two, not a ladder")
 	assert_eq(int(rivers[1]["falls"]), _count_falls(trib_steps), "every tall step is a record")
-	gut.p("corpus: main %s, tributary %s" % [str(main), str(trib)])
+	gut.p("corpus (drawn %s): main %s, tributary %s" % [str(drawn), str(main), str(trib)])
 
 
 ## A steep flank: a 5 m hill of 8 m radius (cone-like, profile 1; slope up to about 1) on a gentle
@@ -105,18 +126,18 @@ func test_steep_flank_is_one_fall() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 3)
-	var terra := TerraDoc.new()
-	terra.add(TerraCore.PLANE, PackedFloat32Array([5.0, 0.02, 0.0]))
-	terra.add(TerraCore.HILL, PackedFloat32Array([16.0, 0.0, 5.0, 8.0, 1.0]))
-	var line := PackedVector2Array([Vector2(15.0, 0.0), Vector2(-26.0, 0.0)])
-	terra.add(TerraCore.RIVER, TerraWaterTools.river_data(line, PackedFloat32Array([1.4]), 0.6))
-	var d := TerraCache.derive_for(terra, doc)
-	var got := _reaches(d.call("water_records")["rivers"][0])
-	var steps: Array[float] = got["steps"]
-	gut.p("steep flank: %s" % str(got))
-	assert_eq(_count_falls(steps), 1, "the hill's flank is one fall")
-	assert_lte(steps.size(), 3, "a fall and a riffle or two")
+	for kind: int in KINDS:
+		var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 3)
+		var terra := TerraDoc.new()
+		terra.add(TerraCore.PLANE, PackedFloat32Array([5.0, 0.02, 0.0]))
+		terra.add(TerraCore.HILL, PackedFloat32Array([16.0, 0.0, 5.0, 8.0, 1.0]))
+		TerraCorpus.add_river(terra, kind, PackedVector2Array([Vector2(15.0, 0.0), Vector2(-26.0, 0.0)]))
+		var d := TerraCache.derive_for(terra, doc)
+		var got := _reaches(d.call("water_records")["rivers"][0])
+		var steps: Array[float] = got["steps"]
+		gut.p("kind %d steep flank: %s" % [kind, str(got)])
+		assert_eq(_count_falls(steps), 1, "kind %d: the hill's flank is one fall" % kind)
+		assert_lte(steps.size(), 3, "kind %d: a fall and a riffle or two" % kind)
 
 
 ## The steps that are fall records: CHUTE_MAX_M or more (a lower one is a chute, card

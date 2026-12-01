@@ -49,6 +49,8 @@ func test_the_registry_is_sound() -> void:
 		TerraCore.WALL: "wall",
 		TerraCore.PAINT: "paint",
 		TerraCore.SCULPT: "sculpt",
+		TerraCore.RIVER_DRAWN: "river_drawn",
+		TerraCore.POND_DABS: "pond_dabs",
 	}
 	for id: int in built_in:
 		assert_eq(TerraKinds.name_of(id), built_in[id], "TerraCore's id %d" % id)

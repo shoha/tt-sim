@@ -186,8 +186,9 @@ After editing files, format them so output matches project style. See `.cursor/r
   the incremental rebuild takes seconds, a first build with godot-cpp about a minute; the result
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
   `ttscatter 10 curves water chunk fields wfield2 terra` or `test_scatter_native` fails, and
-  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 21 digests`, or the terra tests
-  fail):
+  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 24 drawn water` since card
+  water-data-model (the drawn river and dabbed pond kinds 18 and 19: rebuild `native/` after pulling
+  it), or the terra tests fail):
   ```
   $env:PATH = "C:/Users/hshore/scoop/apps/mingw-mstorsjo-llvm-msvcrt/current/bin;" + $env:PATH
   scons -C D:/dev/tabletop/tt-sim/native -j8 use_mingw=yes use_llvm=yes mingw_prefix=C:/Users/hshore/scoop/apps/mingw-mstorsjo-llvm-msvcrt/current

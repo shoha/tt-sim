@@ -167,6 +167,15 @@ func hit_past_edge(_origin: Vector3, _direction: Vector3) -> Vector3:
 	return Vector3.INF
 
 
+## Where the pointer ray from `origin` along `direction` stops for this mode, given the ground
+## point `hit` it met: the default is the ground itself (the Water tool stops at the water
+## surface over water: what the author sees).
+func hit_surface(
+	_editor: AuthoringEditor, _origin: Vector3, _direction: Vector3, ground: Vector3
+) -> Vector3:
+	return ground
+
+
 ## The canopy fade's focus while `fades`: world centre in xyz, reach (metres, before
 ## BrushTool.fade_radius_factor) in w. Default: the ring.
 func fade_focus(brush: BrushTool) -> Vector4:
