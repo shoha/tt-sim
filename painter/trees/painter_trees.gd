@@ -25,6 +25,9 @@ extends RefCounted
 ## a landing moved (the same XZ, a new height: a new key and seed) is swapped, not erased: the old
 ## tree stays drawn until its replacement's whole batch has grown, and both change in one frame
 ## (card water-tiles-build W2d: the live drop's re-applied cells showed bare ground for a frame).
+## A row that only moved in height (the same species, asset and age: PainterTreeRows.same_tree)
+## keeps its tree: its row, grown shape and seed stay and only its place moves (W2f: the drop
+## redrew a bank bush from its new key's seed). A reload grows it from the new key's seed.
 ##
 ## Every value of a tree is its row's (PainterTreeSpecies: species, age, openness from the
 ## document's biome density at the row, seed), so a peer grows the same tree. Colours are
@@ -81,8 +84,8 @@ const BUSH_CELL_M := 15.0
 const BUSH_ELL_PER_INST := 4
 const BUSH_SLOT_PER_INST := 10
 
-## key (PainterTreeSpecies.key_of) -> {"row", "d", "pos", "cell", "species", "bush"} for every tree
-## and bush drawn.
+## key (PainterTreeSpecies.key_of) -> {"row", "d", "pos", "cell", "species", "bush", "seed"} for
+## every tree and bush drawn ("seed" the one it grew from: a moved tree keeps its first).
 var trees: Dictionary = {}
 ## cell -> {"keys": {key: true}, "nodes": [5 MultiMeshInstance3D, then the masses' shadow caster]};
 ## "nodes" is empty while an event holds all its trees (PainterTreeActors.show_levels).
@@ -279,13 +282,17 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 	for key: Vector3i in old:
 		if fresh.has(key) or not _want.has(key):
 			continue
+		var was: Dictionary = _want[key]
 		_want.erase(key)
 		# (An event's tree stays until the event lets go of it: drop() erases it then.)
 		if not trees.has(key) or _held.has(key):
 			continue
-		# A moved row's tree goes when its replacement is installed (the header's swap).
+		# A row that only moved in height keeps its tree, re-placed; another moved row's tree goes
+		# when its replacement is installed (the header's swap).
 		var to: Variant = moved.get(Vector2i(key.x, key.z))
-		if to != null and not trees.has(to):
+		if to != null and not trees.has(to) and PainterTreeRows.same_tree(was, fresh[to]):
+			_move_tree(key, to, fresh[to]["pos"], dirty)
+		elif to != null and not trees.has(to):
 			retire.append(key)
 		else:
 			_erase_tree(key, dirty)
@@ -702,9 +709,30 @@ func _install_tree(key: Vector3i, w: Dictionary, d: Dictionary, dirty: Dictionar
 	store[cell]["keys"][key] = true
 	dirty[_dirty_key(cell, bush)] = true
 	trees[key] = {
-		"row": row, "d": d, "pos": p, "cell": cell, "species": w["species"], "bush": bush
+		"row": row,
+		"d": d,
+		"pos": p,
+		"cell": cell,
+		"species": w["species"],
+		"bush": bush,
+		"seed": int(w["seed"]),
 	}
 	_tables_host.note(key)
+
+
+## Moves the drawn tree of `old` to key `to` at `pos` (the same XZ: its cell, row, grown shape and
+## seed stay); its cell redraws, and the tables' next whole pass places its occluder (a patch now
+## would drop its neighbours' crowns for a few frames).
+func _move_tree(old: Vector3i, to: Vector3i, pos: Vector3, dirty: Dictionary) -> void:
+	# (A copy: a tables pass in flight reads the old entry from its shallow copy of the trees.)
+	var t: Dictionary = (trees[old] as Dictionary).duplicate()
+	trees.erase(old)
+	t["pos"] = pos
+	trees[to] = t
+	var keys: Dictionary = (bush_cells if t["bush"] else cells)[t["cell"]]["keys"]
+	keys.erase(old)
+	keys[to] = true
+	dirty[_dirty_key(t["cell"], t["bush"])] = true
 
 
 func _erase_tree(key: Vector3i, dirty: Dictionary) -> void:

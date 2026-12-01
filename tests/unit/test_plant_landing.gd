@@ -102,10 +102,51 @@ func test_worker_tables_equal_a_whole_build_once_landed() -> void:
 	surfaces.release()
 
 
-## Card water-tiles-build W2d: a landing that moves rows (the same XZ at a new height, so a new key
-## and seed: the live water drop's re-applied cells, the carved bank) swaps their trees in one
-## frame. No frame draws a kept row without its tree, a row the landing took out goes at once, and
-## only the new trees are left.
+## Card water-tiles-build W2f: a landing that moves rows only in height (the same XZ, species,
+## asset and age at a new height, so a new key: the live water drop's re-applied cells, the carved
+## bank) keeps their trees, re-placed in the same frame: each keeps its row, grown shape and seed,
+## and only its y changes. Nothing regrows, and a row the landing took out goes at once.
+func test_a_landing_that_moves_rows_in_height_keeps_their_trees() -> void:
+	var scatter := _scatter()
+	var points := _grid(Vector2(1, 1), 3)
+	scatter.set_cells({Vector2i(0, 0): {OAK: _rows(points)}})
+	var surfaces := PainterSurfaces.new()
+	surfaces.paint(_map, STATE)
+	var trees := surfaces.trees() as PainterTrees
+	trees.complete()
+	var before: Dictionary = trees.trees.duplicate()
+	# The drop: the first row drowned (taken out), the others 0.3 m lower.
+	var kept := points.slice(1)
+	var moved := _rows(kept)
+	for r in kept.size():
+		moved[r * MapDocument.ROW_STRIDE + 1] = -0.3
+	scatter.set_cells({Vector2i(0, 0): {OAK: moved}})
+	assert_false(
+		trees.trees.has(PainterTreeSpecies.key_of(Vector3(points[0].x, 0.0, points[0].y))),
+		"the drowned row's tree goes at once"
+	)
+	assert_eq(trees.trees.size(), kept.size(), "every kept row keeps one tree")
+	assert_false(trees._batches.size() > 0, "nothing regrows")
+	for p: Vector2 in kept:
+		var was: Dictionary = before[PainterTreeSpecies.key_of(Vector3(p.x, 0.0, p.y))]
+		var now: Dictionary = trees.trees.get(PainterTreeSpecies.key_of(Vector3(p.x, -0.3, p.y)), {})
+		assert_false(now.is_empty(), "the tree is re-placed at its new key in the same frame")
+		if now.is_empty():
+			continue
+		assert_eq(now["seed"], was["seed"], "it keeps its seed")
+		assert_true(is_same(now["d"], was["d"]), "it keeps its grown shape")
+		assert_eq(now["row"], was["row"], "it keeps its row")
+		var at: Vector3 = now["pos"]
+		var from: Vector3 = was["pos"]
+		assert_eq(Vector2(at.x, at.z), Vector2(from.x, from.z), "its XZ stays")
+		assert_almost_eq(at.y - from.y, -0.3, 0.001, "only its y moves")
+	surfaces.release()
+
+
+## Card water-tiles-build W2d: a landing that moves rows to another tree (the same XZ at a new
+## height and a new scale, so a new key, seed and age) swaps their trees in one frame. No frame
+## draws a kept row without its tree, a row the landing took out goes at once, and only the new
+## trees are left.
 func test_a_landing_that_moves_rows_never_leaves_a_kept_tree_missing() -> void:
 	var scatter := _scatter()
 	var points := _grid(Vector2(1, 1), 3)
@@ -115,11 +156,15 @@ func test_a_landing_that_moves_rows_never_leaves_a_kept_tree_missing() -> void:
 	var trees := surfaces.trees() as PainterTrees
 	trees.complete()
 	assert_eq(trees.trees.size(), 9, "the stand is drawn")
-	# The drop: the first row drowned (taken out), the others 0.3 m lower.
+	# The drop: the first row drowned (taken out), the others 0.3 m lower and younger.
 	var kept := points.slice(1)
 	var moved := _rows(kept)
 	for r in kept.size():
 		moved[r * MapDocument.ROW_STRIDE + 1] = -0.3
+		moved[r * MapDocument.ROW_STRIDE + PainterTreeSpecies.SCALE_AT] = 0.5
+	assert_ne(
+		PainterTreeSpecies.age_of(OAK, 0.5), PainterTreeSpecies.age_of(OAK, 1.0), "another age"
+	)
 	scatter.set_cells({Vector2i(0, 0): {OAK: moved}})
 	var gone := PainterTreeSpecies.key_of(Vector3(points[0].x, 0.0, points[0].y))
 	assert_false(trees.trees.has(gone), "the drowned row's tree goes at once")
