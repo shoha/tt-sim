@@ -78,6 +78,13 @@ const CAP := 0.705
 			_count_label.text = str(value)
 		_refit()
 
+## The tooltip while the words are whole (an action's key, "Undo Raise (Ctrl+Z)"); a cut pebble's
+## tooltip is its whole words. Set this, not tooltip_text, which every refit rewrites.
+@export var hint: String = "":
+	set(value):
+		hint = value
+		_refit()
+
 ## Whether a chevron ends the row, and whether it points down (open) rather than right.
 @export var chevron: bool = false:
 	set(value):
@@ -268,7 +275,7 @@ func _refit() -> void:
 	if _words == null:
 		return
 	custom_minimum_size = Vector2(_natural_width(), HEIGHT)
-	tooltip_text = words if is_cut() else ""
+	tooltip_text = words if is_cut() else hint
 	_layout()
 
 

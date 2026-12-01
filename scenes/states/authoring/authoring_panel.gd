@@ -1,11 +1,12 @@
 class_name AuthoringPanel
 extends DrawerContainer
 
-## Authoring mode's tool drawer on the left edge, in detached rail mode (card ui-authoring3): a
-## rounded rail capsule of seven tools that stands still, a separate rounded card beside it, and a
-## small floating pill of session actions (AuthoringActions: Undo, Redo, Save, Leave) to the right
-## of whichever is outermost. The card's content is the map's name, the one text field in
-## authoring, over one pane per tool. The tools, their order, rail items and pane titles come from
+## Authoring mode's tool drawer on the left edge, in detached rail mode (card ui-authoring3), in
+## the mix's look (UI mix card 4): a parchment rail capsule of seven tool discs with their words and
+## key chips that stands still, a separate parchment card beside it, the map's name in a pebble top
+## left (AuthoringNamePebble, renamed in place on a double click) and the session's actions as
+## pebbles top right (AuthoringActions: Undo, Redo, Save, Leave). The card's content is the tool's
+## title over one pane per tool. The tools, their order, rail items and pane titles come from
 ## ToolRegistry (one ToolDescriptor each); the panes of the tools that predate it are built here
 ## (_build_pane), and a tool added since brings its own (ToolDescriptor.build_pane). Built in code;
 ## every interactive Control is named so the validation bridge can click it.
@@ -155,8 +156,9 @@ var water_pane: WaterToolPane
 var bridge_pane: BridgeToolPane
 
 var _stack: PaneStack
-## The actions pill (AuthoringActions), which glides with the card.
+## The actions top right (AuthoringActions) and the map's name top left (AuthoringNamePebble).
 var _actions: AuthoringActions
+var _name_pebble: AuthoringNamePebble
 ## The rail's navigation: the hubs' top tabs, the title row and the Water shape (AuthoringHubs).
 var _hubs: AuthoringHubs = AuthoringHubs.new(self)
 ## The Paint pane's tiles and the surface picked (AuthoringPaintTiles).
@@ -185,8 +187,10 @@ func _on_ready() -> void:
 	rail_items = ToolRegistry.rail_items(ToolDescriptor.AUTHORING)
 	rail_item_size = AuthoringChrome.RAIL_ITEM_SIZE
 	rail_group_gap = AuthoringChrome.RAIL_GROUP_GAP
-	rail_chip = true
+	rail_discs = true
 	rail_detached = true
+	# The rail and the card start under the name pebble.
+	tab_top_margin = AuthoringChrome.RAIL_TOP
 	# A tall pane (Paint, Buildings) scrolls inside about four fifths of the board, not all of it
 	# (0.85: at 720p, 0.8 left Buildings only one row and a half).
 	max_height_fraction = 0.85
@@ -244,6 +248,8 @@ func _ready() -> void:
 	super._ready()
 	set_history_state(false, false)
 	_place_actions(false)
+	resized.connect(_place_actions.bind(false))
+	_round_rail()
 	_queue_fit()
 	var dimmer := CardDimmer.new()
 	dimmer.name = "CardDimmer"
@@ -269,18 +275,44 @@ func _fit_to_pane() -> void:
 	fit_panel_height(AuthoringChrome.panel_height(_margin, _stack, pane))
 
 
-## The map's name, one field at the head of every pane. It has no caption line of its own (the
-## pane's title is what the drawer is about): the tooltip and the accessible name say what it is.
+## The map's name, a pebble top left (AuthoringNamePebble) whose field opens on a double click. Its
+## field is name_edit; the tooltip and the accessible name say what it is.
 func _build_name_field() -> void:
-	name_edit = LineEdit.new()
-	name_edit.name = "MapNameEdit"
-	name_edit.tooltip_text = "Map name: click to rename"
-	name_edit.accessibility_name = "Map name"
-	name_edit.placeholder_text = NewMap.DEFAULT_NAME
+	_name_pebble = AuthoringNamePebble.new()
+	_name_pebble.visible = false
+	_name_pebble.position = Vector2(FLOAT_MARGIN, AuthoringChrome.EDGE)
+	name_edit = _name_pebble.name_edit
 	name_edit.text_changed.connect(func(text: String) -> void: name_changed.emit(text))
-	name_edit.text_submitted.connect(func(_text: String) -> void: name_edit.release_focus())
-	content_container.add_child(name_edit)
-	content_container.add_child(HSeparator.new())
+	add_child(_name_pebble)
+
+
+## The rail's capsule rounded to AuthoringChrome.RAIL_RADIUS (the theme's DrawerRailFloat with its
+## corners eased so the key chips stay inside them), again on every theme change.
+func _round_rail() -> void:
+	if _rail_panel == null:
+		return
+	_rail_panel.remove_theme_stylebox_override(&"panel")
+	var plate := _rail_panel.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
+	if plate == null:
+		return
+	plate.set_corner_radius_all(AuthoringChrome.RAIL_RADIUS)
+	_rail_panel.add_theme_stylebox_override(&"panel", plate)
+	# One paper tone: the card takes the rail's parchment (the glass leaf's card is the sheet).
+	_panel.remove_theme_stylebox_override(&"panel")
+	var card := _panel.get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
+	if card != null:
+		card.bg_color = plate.bg_color
+		_panel.add_theme_stylebox_override(&"panel", card)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and is_node_ready():
+		_round_rail()
+
+
+## The map's name pebble (AuthoringNamePebble).
+func name_pebble() -> AuthoringNamePebble:
+	return _name_pebble
 
 
 ## Builds the pane of a tool that brings its own (ToolDescriptor.build_pane); a placeholder
@@ -617,26 +649,25 @@ func _on_action_pressed(id: StringName) -> void:
 # ============================================================================
 
 
-## Slides the pill and the card together: both follow the board's free edge, so the pill stands
-## right of whichever is outermost (the rail alone when the card is shut, the card when open).
+## The pebbles over the board follow the drawer's reveal (they show while building).
 func _animate_to_state() -> void:
 	super._animate_to_state()
 	_place_actions(true)
 
 
-## Puts the pill beside the rail, or the card while it is open, level with their tops, and shows it
-## once the drawer is revealed. `animate`: it eases with the card (cut under Reduce motion).
+## Stands the actions in the window's top-right corner and the name pebble in its top-left, EDGE in,
+## and shows both once the drawer is revealed. `animate`: they fade (a cut under Reduce motion).
 func _place_actions(animate: bool) -> void:
 	if _actions == null:
 		return
-	var x := FLOAT_MARGIN + tab_width + FLOAT_GAP
-	if is_open:
-		x += drawer_width + FLOAT_GAP
-	var seconds := slide_duration if is_open else UiMotion.PANEL_OUT_S
-	_actions.glide_to(Vector2(x, tab_top_margin), is_revealed, seconds if animate else 0.0)
+	var seconds := slide_duration if is_revealed else UiMotion.PANEL_OUT_S
+	var corner := Vector2(size.x - AuthoringChrome.EDGE, AuthoringChrome.EDGE)
+	_actions.show_at(corner, is_revealed, seconds if animate else 0.0)
+	if _name_pebble != null:
+		_name_pebble.visible = is_revealed
 
 
-## The actions pill (AuthoringActions).
+## The actions top right (AuthoringActions).
 func actions() -> AuthoringActions:
 	return _actions
 
@@ -648,7 +679,7 @@ func actions() -> AuthoringActions:
 
 ## Shows the map's name without emitting name_changed.
 func set_map_name(map_name: String) -> void:
-	name_edit.text = map_name
+	_name_pebble.set_map_name(map_name)
 
 
 func get_map_name() -> String:

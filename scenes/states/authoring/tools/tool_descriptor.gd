@@ -105,7 +105,8 @@ func rail_tip_for(available: bool) -> String:
 ## The tool's entry in DrawerContainer.rail_items; in the authoring rail (`authoring`) the entry
 ## also carries the key the item shows in its top-left corner.
 func rail_item(authoring: bool = false) -> Dictionary:
-	var item := {"id": id, "icon": icon, "tooltip": rail_tip()}
+	# "word": the tool's name, said under its disc on the map tools' rail (IconRail.discs).
+	var item := {"id": id, "icon": icon, "tooltip": rail_tip(), "word": label}
 	if authoring and shortcut != KEY_NONE:
 		item["key"] = shortcut_label()
 	return item

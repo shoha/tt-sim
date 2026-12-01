@@ -51,6 +51,19 @@ const TILT_STEP := 15.0
 const RIM_WIDTH := 2.0
 const SHADOW_GROW := 1.5
 const SHADOW_DROP := 1.0
+## A row of pebbles the compass stands under (map building's Undo / Redo / Save / Leave) joins this
+## group and answers compass_shelf() with its rect in canvas units, or an empty Rect2 while hidden.
+## The compass then sits SHELF_GAP below it, right-aligned to the same edge.
+const SHELF_GROUP := &"compass_shelf"
+const SHELF_GAP := 8.0
+## A card that stands below the compass (AuthoringWelcome) joins this group; the compass calls its
+## stand_below_compass(rect) with the rect it is moving to each time it is placed.
+const BELOW_GROUP := &"below_compass"
+## The compass's own group, so such a card finds it when it first shows.
+const GROUP := &"camera_compass"
+
+## Where the compass is placed (the end of its slide), in canvas units.
+var target := Vector2.ZERO
 
 var _slide: Tween = null
 var _yaw: float = CameraRig.HOME_YAW
@@ -82,6 +95,7 @@ func _ready() -> void:
 	size = custom_minimum_size
 	mouse_exited.connect(_on_mouse_exited)
 	add_to_group(DrawerContainer.WATCHERS)
+	add_to_group(GROUP)
 	get_viewport().size_changed.connect(on_drawers_moved, CONNECT_DEFERRED)
 	on_drawers_moved.call_deferred()
 
@@ -96,7 +110,11 @@ func on_drawers_moved() -> void:
 	var span := DrawerContainer.free_span(viewport)
 	var closed := is_equal_approx(span.y, viewport.get_visible_rect().end.x)
 	var edge := span.y - MARGIN - (RAIL_WIDTH if closed else 0.0)
-	var target := Vector2(edge - size.x, MARGIN)
+	target = Vector2(edge - size.x, MARGIN)
+	var shelf := shelf_rect()
+	if shelf.has_area():
+		target = Vector2(shelf.end.x - size.x, shelf.end.y + SHELF_GAP)
+	get_tree().call_group(BELOW_GROUP, "stand_below_compass", Rect2(target, size))
 	if _slide != null and _slide.is_valid():
 		_slide.kill()
 	if not is_inside_tree() or not visible or position == Vector2.ZERO:
@@ -104,6 +122,15 @@ func on_drawers_moved() -> void:
 		return
 	_slide = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_slide.tween_property(self, "position", target, SLIDE_SECONDS)
+
+
+## The rect of the shown row the compass stands under (SHELF_GROUP), or an empty Rect2.
+func shelf_rect() -> Rect2:
+	for node in get_tree().get_nodes_in_group(SHELF_GROUP):
+		var rect: Rect2 = node.call("compass_shelf")
+		if rect.has_area():
+			return rect
+	return Rect2()
 
 
 ## Show the heading of the view (CameraRig yaw, degrees).

@@ -1,99 +1,128 @@
 class_name AuthoringActions
-extends PanelContainer
+extends HBoxContainer
 
-## The map tools' actions, a small floating paper pill beside the rail and the card: Undo, Redo, a
-## gap, Save, a gap, Leave (card ui-authoring3; they stood in the rail's second column before, which
-## the owner did not like). Icon buttons (Undo, Redo and Save each a pebble) with the same
-## tooltips as ever, Undo and Redo drawn off
-## while they have nothing to do, Save with a dot and the word "Unsaved" while there is anything to
-## save. Ctrl+Z, Ctrl+Y, Ctrl+S and Esc are the controller's and the panel's, unchanged. Leave is
-## set apart by a wider gap, so a click that aims at Save does not leave the map. The buttons take
-## keyboard focus. The surface is the theme's (ActionPill), paper or glass with the chrome.
+## The map tools' actions top right, the mix's single pebbles (UI mix card 4, board item 80): Undo,
+## Redo, Save and Leave, each a Pebble with its icon and its word, standing AuthoringChrome.EDGE in
+## from the window's top right corner. They replace the pill that glided beside the rail and the
+## card (card ui-authoring3). Undo and Redo are drawn off while they have nothing to do; Save is the
+## screen's one sunflower "do" (Pebble.Kind.PRIMARY) while there is anything to save and then reads
+## "Save . Unsaved", so the cue is in words, not colour alone (UI_TASTE C7); a saved map's Save is a
+## quiet pebble. Leave stands a wider step apart, so a click that aims at Save does not leave the
+## map. Ctrl+Z, Ctrl+Y, Ctrl+S and Esc are the controller's and the panel's, unchanged. The pebbles
+## take keyboard focus and keep the same tooltips as ever.
 
 ## An action was pressed: AuthoringChrome.ACTION_UNDO, REDO, SAVE or LEAVE.
 signal action_pressed(id: StringName)
 
-## The step between Undo / Redo, Save and Leave, over the rail's own 4 px either side.
-const GROUP_GAP := 12.0
-## The step before Leave, with the rule across it: 24 px more than the other.
-const LEAVE_GAP := 36.0
+## The step between two pebbles, and the extra step before Leave.
+const GAP := 8
+const LEAVE_GAP := 8.0
 
-var _rail: IconRail
+var _pebbles: Dictionary = {}
 var _tween: Tween
+var _revealed := false
 
 
 func _init() -> void:
 	name = "AuthoringActions"
-	theme_type_variation = &"ActionPill"
-	mouse_filter = Control.MOUSE_FILTER_STOP
-	_rail = IconRail.new()
-	_rail.name = "ActionRail"
-	_rail.vertical = false
-	_rail.auto_select = false
-	_rail.focusable = true
-	_rail.item_size = AuthoringChrome.ACTION_ITEM_SIZE
-	add_child(_rail)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The camera compass stands under the row, right-aligned to it (CameraCompass.SHELF_GROUP).
+	add_to_group(CameraCompass.SHELF_GROUP)
+	add_theme_constant_override("separation", GAP)
 	for item in AuthoringChrome.ACTION_ITEMS:
 		var id := StringName(item["id"])
-		if id == AuthoringChrome.ACTION_SAVE:
-			_rail.add_gap(GROUP_GAP)
-		elif id == AuthoringChrome.ACTION_LEAVE:
-			# A rule and a wide step: a click that aims at Save must not land on Leave.
-			_rail.add_divider(LEAVE_GAP)
-		var button := _rail.add_item(id, String(item["icon"]), String(item["tooltip"]))
 		if id == AuthoringChrome.ACTION_LEAVE:
-			_rail.set_item_caption(id, AuthoringChrome.LEAVE_WORD)
-		else:
-			# Undo, Redo and Save each on a pebble of its own (the mock's action pill); Leave keeps
-			# its word under a bare glyph, apart past the rule.
-			button.pebble = true
-	_rail.item_pressed.connect(func(id: StringName) -> void: action_pressed.emit(id))
+			var apart := Control.new()
+			apart.name = "LeaveGap"
+			apart.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			apart.custom_minimum_size = Vector2(LEAVE_GAP, 0.0)
+			add_child(apart)
+		var pebble := Pebble.make(String(item["word"]), String(item["icon"]))
+		pebble.name = String(id)
+		pebble.hint = String(item["tooltip"])
+		pebble.set_meta("ui_silent", true)
+		pebble.pressed.connect(func() -> void: action_pressed.emit(id))
+		add_child(pebble)
+		_pebbles[id] = pebble
+
+
+func _exit_tree() -> void:
+	# Leaving map building: the compass goes back to its own corner.
+	_revealed = false
+	get_tree().call_group_flags(
+		SceneTree.GROUP_CALL_DEFERRED, DrawerContainer.WATCHERS, "on_drawers_moved"
+	)
 
 
 ## Undo and Redo are live only while they have something to do; their tooltips say what.
 func set_history(can_undo: bool, can_redo: bool, undo_tip: String, redo_tip: String) -> void:
-	_rail.set_enabled(AuthoringChrome.ACTION_UNDO, can_undo)
-	_rail.set_enabled(AuthoringChrome.ACTION_REDO, can_redo)
-	_rail.set_item_tooltip(AuthoringChrome.ACTION_UNDO, undo_tip)
-	_rail.set_item_tooltip(AuthoringChrome.ACTION_REDO, redo_tip)
+	_set_live(AuthoringChrome.ACTION_UNDO, can_undo, undo_tip)
+	_set_live(AuthoringChrome.ACTION_REDO, can_redo, redo_tip)
 
 
-## Badges Save with a dot and the word while the map has unsaved changes, and makes it the
-## screen's one sunflower "do" then (IconPrimary); a saved map's Save is a plain pebble.
+## Save while the map has unsaved changes: the sunflower pebble reading "Save . Unsaved"; a saved
+## map's Save is a quiet pebble reading "Save".
 func set_dirty(dirty: bool, tip: String) -> void:
-	_rail.set_badge(AuthoringChrome.ACTION_SAVE, dirty)
-	_rail.set_item_caption(
-		AuthoringChrome.ACTION_SAVE, AuthoringChrome.UNSAVED_WORD if dirty else ""
+	var save := _pebbles[AuthoringChrome.ACTION_SAVE] as Pebble
+	save.kind = Pebble.Kind.PRIMARY if dirty else Pebble.Kind.QUIET
+	save.words = (
+		AuthoringChrome.SAVE_WORD
+		+ (AuthoringChrome.UNSAVED_JOIN + AuthoringChrome.UNSAVED_WORD if dirty else "")
 	)
-	_rail.set_item_tooltip(AuthoringChrome.ACTION_SAVE, tip)
-	var save := button(AuthoringChrome.ACTION_SAVE) as IconButton
-	if save != null:
-		save.primary = dirty
+	save.hint = tip
 
 
-## Moves the pill to `at` (level with the rail and card tops) and shows it while `revealed`, easing
-## over `seconds` (0, or Reduce motion: a cut, with the drawer's own fade-only rule).
-func glide_to(at: Vector2, revealed: bool, seconds: float) -> void:
+## Whether Save reads as unsaved (the sunflower pebble).
+func is_dirty_shown() -> bool:
+	return (_pebbles[AuthoringChrome.ACTION_SAVE] as Pebble).kind == Pebble.Kind.PRIMARY
+
+
+## Stands the row with its top-right corner at `top_right` (in the parent's coordinates) and shows
+## it while `revealed`, fading over `seconds` (0, or Reduce motion: a cut).
+func show_at(top_right: Vector2, revealed: bool, seconds: float) -> void:
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
-	position.y = at.y
+	# Anchored at the parent's top right and grown leftwards, so a pebble whose words or theme
+	# arrive later (Save . Unsaved) widens the row towards the board, never past the edge.
+	var parent := get_parent() as Control
+	var parent_width := parent.size.x if parent != null else top_right.x
+	set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	var least := get_combined_minimum_size()
+	offset_right = top_right.x - parent_width
+	offset_left = offset_right - least.x
+	offset_top = top_right.y
+	offset_bottom = top_right.y + least.y
+	_revealed = revealed
+	if is_inside_tree():
+		get_tree().call_group(DrawerContainer.WATCHERS, "on_drawers_moved")
 	if seconds <= 0.0 or UiMotion.reduced():
-		position.x = at.x
 		modulate.a = 1.0
 		visible = revealed
 		return
 	if revealed and not visible:
 		visible = true
 		modulate.a = 0.0
-		position.x = at.x
-	_tween = create_tween().set_parallel().set_trans(UiMotion.ARRIVE_TRANS)
-	_tween.set_ease(Tween.EASE_OUT)
-	_tween.tween_property(self, "position:x", at.x, seconds)
+	_tween = create_tween().set_trans(UiMotion.ARRIVE_TRANS).set_ease(Tween.EASE_OUT)
 	_tween.tween_property(self, "modulate:a", 1.0 if revealed else 0.0, seconds)
 	if not revealed:
-		_tween.chain().tween_callback(func() -> void: visible = false)
+		_tween.tween_callback(func() -> void: visible = false)
 
 
-## The button of action `id` (a test or the bridge clicks it), or null.
+## The row's rect in canvas units while it is shown, else an empty Rect2: the camera compass
+## stands under it (CameraCompass.shelf_rect).
+func compass_shelf() -> Rect2:
+	if not _revealed or not is_inside_tree():
+		return Rect2()
+	return Rect2(global_position, size)
+
+
+## The pebble of action `id` (a test or the bridge clicks it), or null.
 func button(id: StringName) -> Button:
-	return _rail.get_node_or_null(NodePath(String(id))) as Button
+	return _pebbles.get(id) as Button
+
+
+func _set_live(id: StringName, live: bool, tip: String) -> void:
+	var pebble := _pebbles[id] as Pebble
+	pebble.disabled = not live
+	pebble.hint = tip

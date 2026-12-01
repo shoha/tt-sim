@@ -2,10 +2,10 @@ class_name AuthoringWelcome
 extends PanelContainer
 
 ## The card a newcomer sees the first time they open map building: what to do for a first stroke,
-## in two lines, and one quiet button to put it away. It stands at the top centre of the board
-## (clear of the tool drawer on its left, the actions pill above it and the camera compass on its
-## right), fades in, and goes
-## for good the first time the author makes an edit or presses Got it: the choice is saved in the
+## in two lines, and one quiet button to put it away. It stands in the board's top right corner,
+## under the column of the action pebbles and the camera compass (the compass places it, never
+## over it: CameraCompass.BELOW_GROUP), fades in, and goes for good the first time the author
+## makes an edit or presses Got it: the choice is saved in the
 ## settings file (UiPreferences.load_authoring_welcome_done), so it is never shown again, and it
 ## never blocks a click. docs/UI_TASTE.md "Re-showing dismissed onboarding" is an anti-pattern.
 
@@ -18,17 +18,20 @@ const KEYS := "Keys %s pick a tool; F1 lists all."
 const BUTTON := "Got it"
 ## The card's widest, so its wrapped lines stay short.
 const MAX_WIDTH := 340.0
-## Its distance from the top edge of the screen: below the camera compass, in the board's top right
-## corner, where it covers neither the middle of the board nor the drawer.
+## Its distance from the top edge of the screen until the compass places it: in the board's top
+## right corner, where it covers neither the middle of the board nor the drawer.
 const TOP_MARGIN := 150.0
 ## Its distance from the right edge of the window.
 const RIGHT_MARGIN := 24.0
+## The step between the compass's foot and the card, once the compass has placed itself.
+const BELOW_COMPASS_GAP := 12.0
 
 var _fade: Tween
 
 
 func _init() -> void:
 	name = "AuthoringWelcome"
+	add_to_group(CameraCompass.BELOW_GROUP)
 	theme_type_variation = &"Card"
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -75,9 +78,18 @@ func show_once() -> bool:
 		_fade.kill()
 	visible = true
 	modulate.a = 0.0
+	var compass := get_tree().get_first_node_in_group(CameraCompass.GROUP) as CameraCompass
+	if compass != null:
+		stand_below_compass(Rect2(compass.target, compass.size))
 	_fade = create_tween()
 	_fade.tween_property(self, "modulate:a", 1.0, UiMotion.fade_s(UiMotion.ENTRANCE_S))
 	return true
+
+
+## Stands the card BELOW_COMPASS_GAP under the camera compass's `rect` (canvas units), never under
+## it; the compass calls this each time it is placed (CameraCompass.BELOW_GROUP).
+func stand_below_compass(rect: Rect2) -> void:
+	offset_top = maxf(rect.end.y + BELOW_COMPASS_GAP, 0.0)
 
 
 ## Puts the card away for good and saves that. Does nothing when it is not showing.

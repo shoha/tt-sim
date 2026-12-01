@@ -70,6 +70,8 @@ func ensure_tiles() -> void:
 					surfaces.get(surface, {}).get("albedo", ""), AuthoringPanel.PAINT_THUMB_PX, root
 				)
 			)
+			# The mix's round swatch frame round today's albedo crop, the ink ring when picked.
+			SwatchFrame.attach(tile)
 			_tiles[surface] = tile
 			_tooltips[surface] = tooltip
 	select_surface(_surface)

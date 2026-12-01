@@ -181,7 +181,8 @@ func test_the_rail_corner_shows_the_letter_only_and_the_welcome_card_names_the_l
 	assert_eq(item["key"], "H")
 	assert_false(item.has("digit"), "the letters are the only keys (owner, 2026-11-16)")
 	assert_eq(AuthoringWelcome.keys_line(), "Keys B P T K H U F pick a tool; F1 lists all.")
-	var key := panel._rail._buttons[WaterTool.ID].get_node_or_null("ItemKey") as Label
+	# The key is a KeyChip inside the disc's cell, beside the disc (the UI mix's rail).
+	var key := panel._rail.item_key_chip(WaterTool.ID)
 	assert_not_null(key)
 	assert_eq(key.text, "H")
 	assert_null(panel._rail._buttons[WaterTool.ID].get_node_or_null("ItemDigit"), "no digit corner")
@@ -428,11 +429,9 @@ func test_the_pill_buttons_emit_the_same_signals_and_hold_the_same_states() -> v
 	panel.set_history_state(false, false)
 	assert_true(pill.button(AuthoringChrome.ACTION_UNDO).disabled, "Undo is off with nothing to undo")
 	panel.set_dirty(true)
-	assert_true(pill.button(AuthoringChrome.ACTION_SAVE).badge, "the dirty dot")
-	assert_eq(
-		(pill.button(AuthoringChrome.ACTION_SAVE).get_node("ItemCaption") as Label).text,
-		AuthoringChrome.UNSAVED_WORD
-	)
+	var save := pill.button(AuthoringChrome.ACTION_SAVE) as Pebble
+	assert_eq(save.kind, Pebble.Kind.PRIMARY, "the dirty map's Save is the sunflower pebble")
+	assert_true(save.words.ends_with(AuthoringChrome.UNSAVED_WORD), "and says Unsaved")
 	for id: StringName in [AuthoringChrome.ACTION_UNDO, AuthoringChrome.ACTION_SAVE]:
 		assert_ne(pill.button(id).focus_mode, Control.FOCUS_NONE, "%s takes focus" % id)
 
@@ -451,11 +450,12 @@ func test_leave_is_set_apart_from_save_by_a_gap() -> void:
 	var save := pill.button(AuthoringChrome.ACTION_SAVE)
 	var leave := pill.button(AuthoringChrome.ACTION_LEAVE)
 	var step := leave.get_global_rect().position.x - save.get_global_rect().end.x
+	var redo := pill.button(AuthoringChrome.ACTION_REDO)
+	var plain := save.get_global_rect().position.x - redo.get_global_rect().end.x
 	assert_gte(step, AuthoringActions.LEAVE_GAP, "a wide step, not a neighbour, before Leave")
-	assert_not_null(pill.find_child("Divider*", true, false), "a rule across the step")
-	assert_eq(
-		(leave.get_node("ItemCaption") as Label).text, AuthoringChrome.LEAVE_WORD, "the word Leave"
-	)
+	assert_gt(step, plain + 1.0, "wider than the step between the other pebbles")
+	assert_not_null(pill.find_child("LeaveGap", true, false), "the step is its own spacer")
+	assert_eq((leave as Pebble).words, AuthoringChrome.LEAVE_WORD, "the word Leave")
 
 
 ## Leave on an Unsaved map asks first (save and leave, discard, or cancel) and stays in the map
@@ -521,25 +521,68 @@ func test_the_rail_card_and_pill_do_not_overlap_at_1080p() -> void:
 	await _assert_layout(CANVAS_1080P)
 
 
-func test_the_pill_follows_the_card_shut_and_clears_the_roster_drawer_when_both_are_open() -> void:
+func test_the_pebbles_stand_in_the_top_right_corner_with_the_card_shut_or_open() -> void:
 	_host.size = CANVAS_720P
 	var panel := _panel()
 	panel.reveal()
 	await get_tree().create_timer(UiMotion.FADE_ONLY_S + 0.1).timeout
-	var shut_x := panel.actions().position.x
-	assert_almost_eq(
-		shut_x, DrawerContainer.FLOAT_MARGIN + panel.tab_width + DrawerContainer.FLOAT_GAP, 0.6,
-		"with the card shut it stands beside the rail"
-	)
+	var corner := Vector2(CANVAS_720P.x - AuthoringChrome.EDGE, AuthoringChrome.EDGE)
+	var row := panel.actions().get_global_rect()
+	assert_almost_eq(row.end.x, corner.x, 0.6, "shut: EDGE in from the right")
+	assert_almost_eq(row.position.y, corner.y, 0.6, "and from the top")
 	panel.open()
 	await get_tree().create_timer(UiMotion.FADE_ONLY_S + 0.1).timeout
-	assert_gt(panel.actions().position.x, shut_x + panel.drawer_width - 1.0, "open: beside the card")
-	# The token roster is a right-edge drawer: its open span starts well right of the pill.
-	var roster_left := CANVAS_720P.x - 304.0 - 36.0
-	assert_lt(panel.actions().position.x + panel.actions().size.x, roster_left, "clear of the roster")
+	row = panel.actions().get_global_rect()
+	assert_almost_eq(row.end.x, corner.x, 0.6, "open: the same corner")
+	assert_false(row.intersects(panel._panel.get_global_rect()), "clear of the card")
 	var free := DrawerContainer.free_span(_host.get_viewport())
 	var card_end := panel._panel.get_global_rect().end.x
 	assert_gte(free.x, card_end, "the board's free span starts past the card")
+
+
+## The camera compass stands SHELF_GAP under the action pebbles, right-aligned to their edge, and
+## the welcome card under the compass: none of them overlaps another at 1280x720 and 1920x1080,
+## at the Interface sizes Auto, 100 and 150 (the coordinator's ruling on round 1, 2026-12-01).
+func test_the_compass_and_welcome_card_stand_under_the_pebbles_at_every_size() -> void:
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 100, 150]:
+			var factor := InterfaceSize.factor_for(choice, window)
+			await _assert_corner_clear(InterfaceSize.canvas_units(window, factor), choice)
+
+
+func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
+	for child in _host.get_children():
+		child.free()
+	_host.size = canvas
+	var panel := await _open_panel()
+	var compass := CameraCompass.new()
+	_host.add_child(compass)
+	var welcome := AuthoringWelcome.new()
+	welcome.theme = AuthoringChrome.surface_theme()
+	_host.add_child(welcome)
+	await get_tree().process_frame
+	compass.on_drawers_moved()
+	assert_true(welcome.show_once(), "the welcome card shows")
+	for i in 3:
+		await get_tree().process_frame
+	var at := "%s at %d" % [canvas, choice]
+	var rects: Dictionary = {}
+	for item in AuthoringChrome.ACTION_ITEMS:
+		rects[item["id"]] = panel.actions().button(StringName(item["id"])).get_global_rect()
+	var row := panel.actions().get_global_rect()
+	rects["compass"] = Rect2(compass.target, compass.size)  # where its slide ends
+	rects["welcome"] = welcome.get_global_rect()
+	var names := rects.keys()
+	for i in names.size():
+		var rect: Rect2 = rects[names[i]]
+		assert_true(Rect2(Vector2.ZERO, canvas).encloses(rect), "%s in the window, %s" % [names[i], at])
+		for j in range(i + 1, names.size()):
+			var other: Rect2 = rects[names[j]]
+			assert_false(rect.intersects(other), "%s clear of %s, %s" % [names[i], names[j], at])
+	var dial: Rect2 = rects["compass"]
+	assert_almost_eq(dial.end.x, row.end.x, 0.6, "the compass right-aligned to the pebbles, %s" % at)
+	assert_almost_eq(dial.position.y - row.end.y, CameraCompass.SHELF_GAP, 0.6, "8 px under them")
+	assert_gte((rects["welcome"] as Rect2).position.y, dial.end.y, "the card under the compass")
 
 
 func test_the_basics_fit_above_the_fold_of_every_pane_at_720p() -> void:

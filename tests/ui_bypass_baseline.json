@@ -12,6 +12,12 @@
 			"colour": 1,
 			"override": 4
 		},
+		"res://scenes/states/authoring/authoring_actions.gd": {
+			"override": 1
+		},
+		"res://scenes/states/authoring/authoring_name_pebble.gd": {
+			"override": 3
+		},
 		"res://scenes/states/authoring/authoring_panel.gd": {
 			"override": 5
 		},
@@ -173,7 +179,7 @@
 			"override": 2
 		},
 		"res://scenes/ui/primitives/icon_rail.gd": {
-			"override": 2
+			"override": 3
 		},
 		"res://scenes/ui/primitives/level_card.gd": {
 			"override": 1
@@ -186,6 +192,9 @@
 		},
 		"res://scenes/ui/primitives/property_row.gd": {
 			"override": 2
+		},
+		"res://scenes/ui/primitives/swatch_frame.gd": {
+			"override": 1
 		},
 		"res://scenes/ui/primitives/tile_field.gd": {
 			"override": 1

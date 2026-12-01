@@ -42,7 +42,9 @@ extends GutTest
 ## 356 with PickRingOverlay and PlaceholderPicture (round 4): the pick ring drawn over a tile's or
 ## card's picture, and the picture a tile with none shows; small, and each names only primitives
 ## the graph already holds.
-const LIMIT_SCRIPTS := 356
+## 357 with SwatchFrame (UI mix card 4): the Paint swatches' round frame, which names only
+## ThemeColors and PickRingOverlay.
+const LIMIT_SCRIPTS := 357
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(

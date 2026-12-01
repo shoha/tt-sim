@@ -13,6 +13,69 @@ func _rail() -> IconRail:
 	return rail
 
 
+## A disc rail (the map tools' rail in the mix) of seven items with their keys, discs `side` across.
+func _disc_rail(side: float) -> IconRail:
+	var rail := IconRail.new()
+	rail.vertical = true
+	rail.show_labels = true
+	rail.discs = true
+	rail.item_size = side
+	add_child_autofree(rail)
+	for key in ["B", "P", "T", "K", "H", "U", "F"]:
+		var id := StringName(key.to_lower())
+		rail.add_item(id, "sun", "Tool " + key)
+		rail.set_item_key(id, key)
+	return rail
+
+
+## The owner's note on board item 80: every key chip sits inside the rail with clear space, 4 px or
+## more on screen at every item size and every Interface size, beside its disc and never on it.
+func test_disc_keys_stand_inside_the_rail_at_every_size() -> void:
+	var least_real := INF
+	for side: float in [40.0, 44.0, 48.0, 52.0, 56.0]:
+		var rail := _disc_rail(side)
+		await wait_process_frames(2)
+		for id: StringName in [&"b", &"k", &"f"]:
+			var chip := rail.item_key_chip(id)
+			assert_not_null(chip, "%s has its chip" % id)
+			var cell := chip.get_parent() as Control
+			var rect := Rect2(cell.position + chip.position, chip.size)
+			var clear := minf(
+				minf(rect.position.x, rail.size.x - rect.end.x),
+				minf(rect.position.y, rail.size.y - rect.end.y)
+			)
+			assert_true(chip.is_clear_inside(KeyChip.CLEAR), "%s at %d: clear of its cell" % [id, side])
+			var disc := rail._chip_of(cell)
+			assert_false(disc.intersects(rect), "%s at %d: the chip is off its disc" % [id, side])
+			for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+				for choice: int in InterfaceSize.CHOICES:
+					var factor := InterfaceSize.factor_for(choice, window)
+					var real := clear * InterfaceSize.physical_px(1.0, factor, window)
+					least_real = minf(least_real, real)
+		rail.queue_free()
+	gut.p("least key chip clearance on screen: %.2f px" % least_real)
+	assert_gte(least_real, KeyChip.FLOOR, "4 px or more on screen at every size")
+
+
+func test_disc_rail_picks_with_an_ink_disc_and_an_ink_word() -> void:
+	var rail := _disc_rail(48.0)
+	rail.select(&"k")
+	await wait_process_frames(2)
+	var disc := rail._chip_of(rail._items[&"k"])
+	assert_almost_eq(rail.chip_rect().get_center(), disc.get_center(), Vector2.ONE * 0.5)
+	var word := (rail._items[&"k"] as Control).get_node("Word") as Label
+	assert_eq(word.theme_type_variation, &"RailLabelPicked", "the picked word stays ink")
+	# Round 1: a word set after a long first text kept that text's width and stood right of the
+	# disc, out of the rail. It is centred under its disc, inside the cell, whatever came first.
+	rail.set_item_word(&"k", "A long tooltip line that is wider than the whole rail")
+	await wait_process_frames(1)
+	rail.set_item_word(&"k", "Paint")
+	await wait_process_frames(1)
+	var button := rail._buttons[&"k"] as Control
+	assert_almost_eq(word.get_rect().get_center().x, button.get_rect().get_center().x, 0.5, "centred")
+	assert_lte(word.get_rect().end.x, rail.disc_cell_width(48.0), "inside its cell")
+
+
 func test_select_marks_only_that_item_active() -> void:
 	var rail := _rail()
 	rail.select(&"sun")
