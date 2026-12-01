@@ -1194,13 +1194,17 @@ static void merge_short_reaches(std::vector<double> &lv, const std::vector<doubl
 
 // The drawn river's reach rule (card water-data-model, from the probe water-live-data's rule 1):
 // causal from the end the author pressed on, so a held river that grows at its tip never moves a
-// level behind it. The generators' course (kind 4) is never held and keeps the outlet sweep above,
-// whose falls and chutes the low-falls tests pin; the anchored rule was measured on riffle grounds
-// only. Drawn downhill the press is the source (anchored_down); drawn uphill it is the outlet
-// (anchored_up). A drawn river with flow 0 takes its first point as the pressed end. Both read
-// `base`, the running minimum with the falls pinned (causal
-// from the source: a sharp drop's face takes its foot's level within FALL_RUN and the cliff's run),
-// and set each reach once, from the points on the pressed side of it and its own.
+// level more than 12 m behind it. The generators' course (kind 4) is never held and keeps the
+// outlet sweep above. The anchored rule steps by the sweep's grammar (card water-data-model W1b; the
+// reaches and low-falls tests run every ground as both kinds): a band under each reach's top, short
+// reaches grouped into fewer, taller steps (chutes, falls), a fall with no riffle on its lip and a
+// plunge pool under it; only the tip zone (TIP_M) is re-decided as the outlet sweep would, so an
+// open river's last few metres may keep a step the sweep would have merged 25 m back. Drawn downhill
+// the press is the source (anchored_down); drawn uphill it is the outlet (anchored_up). A drawn
+// river with flow 0 takes its first point as the pressed end. Both read `base`, the running minimum
+// with the falls pinned (causal from the source: a sharp drop's face takes its foot's level within
+// FALL_RUN and the cliff's run), and set each reach from the points on the pressed side of it, its
+// own and, where it has no trailing arc, the ground LEAD_M ahead.
 
 // A reach anchored at its top sinks under its bank by its band; on near-flat ground the band tapers
 // with the slope, so a reach there stays brim full (the slope times this many metres).
@@ -1210,7 +1214,8 @@ static constexpr double TRAIL_M = REACH_TARGET_M;
 static constexpr double TRAIL_MIN_M = 2.0;
 
 /// The slope of `base` over the arc on the pressed side of point a (dir -1: the points before a,
-/// +1: after), up to TRAIL_M and never across a fall-sized step; 0 under TRAIL_MIN_M of arc.
+/// +1: after), up to TRAIL_M and never across a fall-sized step; -1 under TRAIL_MIN_M of arc (the
+/// head, a fall's foot: lead_slope reads those).
 static double trail_slope(const std::vector<double> &base, const std::vector<double> &s, int a, int dir) {
 	const int n = int(base.size());
 	int p = a;
@@ -1223,29 +1228,64 @@ static double trail_slope(const std::vector<double> &base, const std::vector<dou
 		p = q;
 	}
 	double arc = std::abs(s[p] - s[a]);
-	return arc >= TRAIL_MIN_M ? std::abs(base[p] - base[a]) / arc : 0.0;
+	return arc >= TRAIL_MIN_M ? std::abs(base[p] - base[a]) / arc : -1.0;
+}
+
+// A reach with no trailing arc (the head, a fall's foot) reads the ground's slope this far ahead (a
+// reach's least length): the course there has settled once the tip is a conditioner's tail past
+// it, inside the hold's 12 m.
+static constexpr double LEAD_M = MIN_REACH_M;
+// The tip zone: a reach whose top lies within this of the line's end is still open to today's
+// outlet rules (a short last group drops no lower than the end's ground; a short last reach merges
+// into the one above it, the upper onto the lower), as the outlet sweep would make it. Behind it
+// the anchored levels are final, so a held stroke never moves a level 12 m behind its tip (the
+// 0.25 m profile puts the hold test's last checked point 11.75 m back).
+static constexpr double TIP_M = 11.0;
+// A short reach a fall or the open end cuts off takes the level above it while the drawn ground
+// stands this much over that level (a lattice step; the freeboard is 0.15 m).
+static constexpr double HOLD_M = 0.05;
+
+/// The fall per metre of the unquantized ground `raw` (its running minimum) from point a over the
+/// arc ahead, up to LEAD_M and never across a fall-sized step of `base`; 0 under TRAIL_MIN_M of arc.
+static double lead_slope(const std::vector<double> &base, const std::vector<double> &raw, const std::vector<double> &s,
+		int a) {
+	const int n = int(base.size());
+	double lo = raw[a];
+	int p = a;
+	while (p + 1 < n && s[p + 1] - s[a] <= LEAD_M && base[p] - base[p + 1] < FALL_MIN - LEVEL_EPS) {
+		p++;
+		lo = std::min(lo, raw[p]);
+	}
+	double arc = s[p] - s[a];
+	return arc >= TRAIL_MIN_M ? std::max(raw[a] - lo, 0.0) / arc : 0.0;
 }
 
 /// Reaches built from the source down (drawn downhill). A reach starting at a stands its band
-/// (today's dead band of its trailing slope, tapered on near-flat ground) under base[a], on the
-/// lattice, never under the receiver's level, and runs on while the ground holds it (base at or
-/// over its level) and no fall-sized step comes. A reach shorter than MIN_REACH_M that ends on a
-/// small step runs on, dropping to the ground that ended it (today's merge, the upper onto the
-/// lower), until it is long enough. The last reach is the open one at the tip.
+/// (today's dead band of its trailing slope, or of the ground ahead where it has none, tapered on
+/// near-flat ground) under base[a], on the lattice, never under the receiver's level, and runs on
+/// while the ground holds it (base at or over its level) and no fall-sized step comes. A reach
+/// shorter than MIN_REACH_M that ends on a small step runs on as the reach the ground would start
+/// there (today's merge, the upper dropping onto the lower), so on a steep even slope the steps
+/// group into fewer, taller ones (chutes, falls) as the outlet sweep groups them. In the tip zone
+/// (TIP_M) a short last group drops no lower than the end's ground, and a short last reach merges
+/// into the one above it. `raw` is the ground under the course less the freeboard, unquantized.
 static void anchored_down(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len,
-		double recv) {
+		const std::vector<double> &raw, double recv) {
 	const int n = int(lv.size());
 	const std::vector<double> base(lv);
 	auto cut = [&](int i) { return base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
 	auto level_at = [&](int a) {
 		double slope = trail_slope(base, s, a, -1);
+		slope = slope >= 0.0 ? slope : lead_slope(base, raw, s, a);
 		double band = std::min(std::clamp(slope * REACH_TARGET_M, REACH_DEAD_BAND_M, REACH_DEAD_BAND_MAX_M),
 				slope * REACH_LONG_M);
 		double L = base[a] - LEVEL_QUANTUM_M * std::floor(std::max(band - LEVEL_EPS, 0.0) / LEVEL_QUANTUM_M);
 		return std::isnan(recv) ? L : std::max(L, recv);
 	};
+	std::vector<int> starts;
 	int a = 0;
 	while (a < n) {
+		starts.push_back(a);
 		double L = level_at(a);
 		int k = a;
 		double length = len[a];
@@ -1257,16 +1297,41 @@ static void anchored_down(std::vector<double> &lv, const std::vector<double> &s,
 			if (k + 1 >= n || cut(k) || length >= MIN_REACH_M) {
 				break;
 			}
-			// Short: it runs on, dropping only to the ground that ends it (a full band again would sink a
-			// short river's water under its banks).
 			k++;
 			length += len[k];
-			L = std::isnan(recv) ? std::min(L, base[k]) : std::max(std::min(L, base[k]), recv);
+			double next = level_at(k);
+			if (s[n - 1] - s[a] <= TIP_M) {
+				next = std::max(next, base[n - 1]);
+			}
+			L = std::min(L, next);
+		}
+		// Short and cut off by a fall or the open end: it stands at the reach above's level while the
+		// drawn ground holds that with HOLD_M to spare (the outlet sweep puts no riffle there: the lip's
+		// reach, the outlet's, is brim full); else one under FALL_RUN above a fall is the fall's face,
+		// at its foot's level (one tall fall, no riffle on its lip). A joined end is the merge's below.
+		const bool at_fall = k + 1 < n && cut(k);
+		if (a > 0 && length < MIN_REACH_M && !cut(a - 1) && ((k + 1 >= n && std::isnan(recv)) || at_fall)) {
+			bool holds = true;
+			for (int i = a; i <= k; i++) {
+				holds = holds && raw[i] + RIVER_FREEBOARD - HOLD_M >= lv[a - 1] - LEVEL_EPS;
+			}
+			L = holds ? lv[a - 1] : (at_fall && s[k] - s[a] < FALL_RUN ? level_at(k + 1) : L);
 		}
 		for (int i = a; i <= k; i++) {
 			lv[i] = L;
 		}
 		a = k + 1;
+	}
+	// A short joined last reach (not under a fall): the reach above drops onto it while that one's top
+	// is in the tip zone (today's merge into the join).
+	const int m = int(starts.size());
+	if (m >= 2 && !std::isnan(recv)) {
+		const int last = starts[m - 1], prev = starts[m - 2];
+		if (s[n - 1] - s[last] < MIN_REACH_M && !cut(last - 1) && s[n - 1] - s[prev] <= TIP_M) {
+			for (int i = prev; i < last; i++) {
+				lv[i] = lv[last];
+			}
+		}
 	}
 	if (!std::isnan(recv)) {
 		lv[n - 1] = recv;
@@ -1276,7 +1341,9 @@ static void anchored_down(std::vector<double> &lv, const std::vector<double> &s,
 /// Reaches built from the outlet up (drawn uphill: today's sweep, from its pressed end). A reach
 /// stands at base of its lowest point and runs up while base stays within the dead band of its
 /// trailing slope (the arc below it) and no fall-sized step comes; one shorter than MIN_REACH_M
-/// runs on up regardless (the upper dropping onto it, today's merge).
+/// runs on up regardless (the upper dropping onto it, today's merge). The last, at the tip (the
+/// source), merges into the reach below when it is shorter than MIN_REACH_M, unless a fall parts
+/// them and it is a pool of FALL_RUN or more (a fall's lip at the source has no pool above it).
 static void anchored_up(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len) {
 	const int n = int(lv.size());
 	const std::vector<double> base(lv);
@@ -1292,8 +1359,11 @@ static void anchored_up(std::vector<double> &lv, const std::vector<double> &s, c
 			k--;
 			length += len[k];
 		}
+		const bool top = k == 0 && b < n - 1;
+		const double arc = s[b] - s[0];
+		const double to = top && arc < MIN_REACH_M && (!cut(b) || arc < FALL_RUN) ? lv[b + 1] : L;
 		for (int i = k; i <= b; i++) {
-			lv[i] = L;
+			lv[i] = to;
 		}
 		b = k - 1;
 	}
@@ -1302,9 +1372,10 @@ static void anchored_up(std::vector<double> &lv, const std::vector<double> &s, c
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	const Line &l = r.l;
 	int n = l.n();
-	std::vector<double> m(n);
+	std::vector<double> m(n), raw(n);
 	for (int k = 0; k < n; k++) {
-		double t = level_lattice(g.bilinear(H0, l.x[k], l.z[k]) - RIVER_FREEBOARD);
+		raw[k] = g.bilinear(H0, l.x[k], l.z[k]) - RIVER_FREEBOARD;
+		double t = level_lattice(raw[k]);
 		m[k] = k == 0 ? t : std::min(m[k - 1], t);
 	}
 	bool join = !std::isnan(recv_level);
@@ -1383,7 +1454,7 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		len[i] = (l.s[std::min(i + 1, n - 1)] - l.s[std::max(i - 1, 0)]) * 0.5;
 	}
 	if (r.anchored && !r.flipped) {
-		anchored_down(lv, l.s, len, join ? recv_level : NAN);
+		anchored_down(lv, l.s, len, raw, join ? recv_level : NAN);
 	} else if (r.anchored) {
 		anchored_up(lv, l.s, len);
 	} else {

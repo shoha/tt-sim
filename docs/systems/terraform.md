@@ -149,6 +149,19 @@ low-falls tests pin.
   moves a level more than 12 m behind it and the release lands 0 m2. The flow sign (+1, -1, 0 for
   the ground at the ends) holds unless the ends contradict it by more than `FLOW_GUARD_M` (0.5 m),
   the guard against a sign decided on a misleading start.
+- **Its step grammar is kind 4's** (W1b): each reach stands its dead band under its top (a head or
+  a fall's foot, with no arc behind it, reads the ground `LEAD_M` 6 m ahead: no brim-full head, a
+  plunge pool under a fall); a reach shorter than 6 m runs on as the reach the ground would start
+  next, so steep slopes group into fewer, taller steps (0.15: 1.40 m chutes, as kind 4); a short
+  reach that a fall or the open end cuts off keeps the level above while the ground holds it with
+  0.05 m to spare, else (under `FALL_RUN` above a fall) becomes the fall's face. Only the tip zone
+  (`TIP_M` 11 m) is re-decided as the outlet sweep would: a short last group stops at the end's
+  ground, and a short joined last reach pulls the one above it down to the join (a 10 m flank into
+  the main river is one reach, as kind 4). Where the law wins: kind 4 decides reaches from the
+  outlet and merges back 25 m and more, so an open drawn river may keep a riffle 2 to 5 m before its
+  end (0.05 and 0.10 slopes: one step more than kind 4), and a 0.30 slope groups in 2.1 to 2.25 m
+  chutes where kind 4's merge order makes some 2.70 m falls. `test_terra_reaches` and
+  `test_terra_low_falls` run every ground as both kinds.
 - **Dabbed pond (19, `pond_dabs`): [depth, ax, az, bx, bz, r ...]**, capsules in the order laid; a
   negative r is a dry dab (the last dab over a point decides it). The derive keeps the pond's signed
   distance per sample between derives, so an append updates only around its dab; an undo is the
@@ -158,7 +171,8 @@ low-falls tests pin.
   and the bank noise reads the drawn arc, so a growing tip does not slide it.
 - **Tools.** The pond brush lays dabbed ponds (a press inside or a stroke touching one appends to
   it; an erase appends dry dabs or removes a pond it covers); a press inside an outline pond still
-  merges into its outline. The river tool still adds kind 4: kind 18 lands with the live build (W2).
+  merges into its outline. The river tool adds drawn rivers (kind 18) with the flow sign of its ends
+  (`TerraWaterTools.flow_sign`: decided at 0.15 m of drop).
 - **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
   river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
 

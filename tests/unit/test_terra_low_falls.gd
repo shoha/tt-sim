@@ -4,7 +4,8 @@ extends GutTest
 ## gathers on an even slope (the corpus tributary's 1.4 m step on a 0.2 slope, four back to back
 ## on a 0.15 slope), is carved as a ramp of fast water with no fall record, its banks a grassy slope
 ## (the face carve cut 74 to 83 degrees beside it). Tall falls keep their records; the bridge draws
-## a chute as a riffle over the same run the carve used, with broken white along it.
+## a chute as a riffle over the same run the carve used, with broken white along it. The corpus and
+## slope checks run on the drawn river too (kind 18: the corpus tributary as the tool draws it).
 
 const CELLS := Vector2i(40, 40)
 ## The banks beside a chute stay under this (the probe measured 34 to 43 degrees).
@@ -27,43 +28,64 @@ const BEND_LINE := [
 
 var _doc: MapDocument
 var _derive: Object
+## The corpus with its tributary drawn as the Water tool draws it (kind 18, card water-data-model
+## W1b): the corpus checks run on it too, as {"doc", "derive"}.
+var _drawn: Dictionary = {}
 
 
 func before_all() -> void:
 	if not TerraCore.native_available():
 		return
-	var c := TerraCorpus.build(CELLS)
-	_doc = c.map_doc
-	_derive = TerraCache.derive_for(c.terra, _doc)
-	_doc.heights = _derive.call("doc_heights")
-	var water := TerraBridge.water_of(_derive, _doc)
-	_doc.water_bodies = water["bodies"]
-	_doc.pond_mask = water["pond_mask"]
+	var built := _corpus(false)
+	_doc = built.doc
+	_derive = built.derive
+	_drawn = _corpus(true)
+
+
+## The corpus map derived, with its water bodies: {"doc", "derive"}; `drawn` its tributary kind 18.
+func _corpus(drawn: bool) -> Dictionary:
+	var c := TerraCorpus.build(CELLS, true, drawn)
+	var doc := c.map_doc
+	var d := TerraCache.derive_for(c.terra, doc)
+	doc.heights = d.call("doc_heights")
+	var water := TerraBridge.water_of(d, doc)
+	doc.water_bodies = water["bodies"]
+	doc.pond_mask = water["pond_mask"]
+	return {"doc": doc, "derive": d}
+
+
+## The corpus cases a check runs on: [tag, doc, derive] for the generators' tributary and the drawn.
+func _cases() -> Array:
+	return [["kind 4", _doc, _derive], ["kind 18", _drawn.doc, _drawn.derive]]
 
 
 func test_the_corpus_tributary_has_a_chute_and_no_low_fall_record() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var r: Dictionary = (_derive.call("water_records") as Dictionary)["rivers"][1]
-	var chutes := _chutes(r)
-	assert_gt(chutes.size(), 0, "the tributary's 1.4 m step is a chute")
-	assert_eq(int(r["falls"]), _tall_steps(r), "only tall steps are fall records")
-	assert_gt(int(r["falls"]), 0, "the tributary's fall off the hill is still a fall")
-	var falls: PackedFloat32Array = _derive.call("falls")
-	for k in range(0, falls.size(), 7):
-		assert_gte(falls[k + 4] - falls[k + 5], WaterFalls.CHUTE_MAX_M - 1e-4, "a record is tall")
+	for case: Array in _cases():
+		var d: Object = case[2]
+		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
+		var chutes := _chutes(r)
+		assert_gt(chutes.size(), 0, "%s: the tributary's 1.4 m step is a chute" % case[0])
+		assert_eq(int(r["falls"]), _tall_steps(r), "%s: only tall steps are fall records" % case[0])
+		assert_gt(int(r["falls"]), 0, "%s: the fall off the hill is still a fall" % case[0])
+		var falls: PackedFloat32Array = d.call("falls")
+		for k in range(0, falls.size(), 7):
+			assert_gte(falls[k + 4] - falls[k + 5], WaterFalls.CHUTE_MAX_M - 1e-4, "a record is tall")
 
 
 func test_a_chute_s_banks_stay_under_45_degrees() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var r: Dictionary = (_derive.call("water_records") as Dictionary)["rivers"][1]
-	var worst := _steepest_bank(_derive, _doc, r)
-	gut.p("corpus chute bank: %.1f deg" % worst)
-	assert_gt(worst, 0.0, "the chute's banks were measured")
-	assert_lt(worst, BANK_MAX_DEG, "the banks beside the chute are a slope, not a wall")
+	for case: Array in _cases():
+		var d: Object = case[2]
+		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
+		var worst := _steepest_bank(d, case[1], r)
+		gut.p("%s corpus chute bank: %.1f deg" % [case[0], worst])
+		assert_gt(worst, 0.0, "%s: the chute's banks were measured" % case[0])
+		assert_lt(worst, BANK_MAX_DEG, "%s: the banks beside the chute are a slope" % case[0])
 
 
 ## The carve's level line ("chute") holds the level except down a chute, where it eases from the
@@ -72,7 +94,12 @@ func test_the_chute_line_ramps_over_the_shared_run() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var r: Dictionary = (_derive.call("water_records") as Dictionary)["rivers"][1]
+	for case: Array in _cases():
+		var r: Dictionary = ((case[2] as Object).call("water_records") as Dictionary)["rivers"][1]
+		_assert_ramps(r)
+
+
+func _assert_ramps(r: Dictionary) -> void:
 	var lv: PackedFloat32Array = r["level"]
 	var line: PackedFloat32Array = r["chute"]
 	var s := _arcs(r)
@@ -97,26 +124,23 @@ func test_back_to_back_chutes_on_a_slope() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
-	var terra := TerraDoc.new()
-	terra.add(TerraCore.PLANE, PackedFloat32Array([5.0, 0.15, 0.0]))
-	var line := PackedVector2Array([Vector2(26.0, 0.0), Vector2(-26.0, 0.0)])
-	terra.add(TerraCore.RIVER, TerraWaterTools.river_data(line, PackedFloat32Array([1.4]), 0.6))
-	var d := TerraCache.derive_for(terra, doc)
-	var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][0]
-	var chutes := _chutes(r)
-	gut.p("slope 0.15: %d chutes %s" % [chutes.size(), str(chutes)])
-	assert_gte(chutes.size(), 3, "the slope's steps are chutes")
-	assert_eq(int(r["falls"]), 0, "no fall records")
-	var lv: PackedFloat32Array = r["level"]
-	var ramp: PackedFloat32Array = r["chute"]
-	for k in range(1, ramp.size()):
-		assert_lte(ramp[k - 1] - ramp[k], 0.7 + 1e-4, "the line never steps more than a riffle")
-		assert_gte(ramp[k], lv[k] - 1e-6, "the line never stands under the level")
-	var worst := _steepest_bank(d, doc, r)
-	gut.p("slope 0.15 chute bank: %.1f deg" % worst)
-	assert_lt(worst, BANK_MAX_DEG, "the banks beside the chutes are a slope")
-	_assert_wet_at_levels(d)
+	for kind: int in [TerraCore.RIVER, TerraCore.RIVER_DRAWN]:
+		var built := _built(SLOPE_LINE, kind)
+		var d: Object = built.derive
+		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][0]
+		var chutes := _chutes(r)
+		gut.p("kind %d slope 0.15: %d chutes %s" % [kind, chutes.size(), str(chutes)])
+		assert_gte(chutes.size(), 3, "kind %d: the slope's steps are chutes" % kind)
+		assert_eq(int(r["falls"]), 0, "kind %d: no fall records" % kind)
+		var lv: PackedFloat32Array = r["level"]
+		var ramp: PackedFloat32Array = r["chute"]
+		for k in range(1, ramp.size()):
+			assert_lte(ramp[k - 1] - ramp[k], 0.7 + 1e-4, "the line never steps more than a riffle")
+			assert_gte(ramp[k], lv[k] - 1e-6, "the line never stands under the level")
+		var worst := _steepest_bank(d, built.doc, r)
+		gut.p("kind %d slope 0.15 chute bank: %.1f deg" % [kind, worst])
+		assert_lt(worst, BANK_MAX_DEG, "kind %d: the banks beside the chutes are a slope" % kind)
+		_assert_wet_at_levels(d)
 
 
 ## An edit beside a chute, derived incrementally, gives the bits of a full derive of the result
@@ -188,23 +212,25 @@ func test_the_chute_white_stays_inside_the_water() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var f := WaterField.build(_doc)
-	var calm := 0
-	var white_on_calm := 0
-	var channel_hi := 0.0
-	for i in f.energy.size():
-		if not f.depth[i] > 0.0:
-			continue
-		if f.calm[i] == 1:
-			calm += 1
-			if f.energy[i] > 0.0:
-				white_on_calm += 1
-		else:
-			channel_hi = maxf(channel_hi, f.energy[i])
-	gut.p("calm %d, with white %d; channel white %.2f" % [calm, white_on_calm, channel_hi])
-	assert_gt(calm, 0, "the corpus has bank spill beside its rivers")
-	assert_eq(white_on_calm, 0, "no white on the bank's calm sheet")
-	assert_gt(channel_hi, 0.5, "the channel keeps its white")
+	for case: Array in _cases():
+		var f := WaterField.build(case[1])
+		var calm := 0
+		var white_on_calm := 0
+		var channel_hi := 0.0
+		for i in f.energy.size():
+			if not f.depth[i] > 0.0:
+				continue
+			if f.calm[i] == 1:
+				calm += 1
+				if f.energy[i] > 0.0:
+					white_on_calm += 1
+			else:
+				channel_hi = maxf(channel_hi, f.energy[i])
+		var tag: String = case[0]
+		gut.p("%s: calm %d, with white %d; channel white %.2f" % [tag, calm, white_on_calm, channel_hi])
+		assert_gt(calm, 0, "%s: the corpus has bank spill beside its rivers" % tag)
+		assert_eq(white_on_calm, 0, "%s: no white on the bank's calm sheet" % tag)
+		assert_gt(channel_hi, 0.5, "%s: the channel keeps its white" % tag)
 
 
 ## A chute's banks hold its water (card chute-bank): the bank beside the ramp stands at or over
@@ -215,14 +241,18 @@ func test_a_chute_s_bank_shoulder_stands_over_its_water() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var trib: Dictionary = (_derive.call("water_records") as Dictionary)["rivers"][1]
-	var corpus := _lowest_shoulder(_derive, _doc, trib)
-	var slope := _built(SLOPE_LINE)
-	var r: Dictionary = (slope.derive.call("water_records") as Dictionary)["rivers"][0]
-	var four := _lowest_shoulder(slope.derive, slope.doc, r)
-	gut.p("bank over the chute line, lowest: corpus %.3f m, slope %.3f m" % [corpus, four])
-	assert_gte(corpus, 0.0, "the corpus chute's bank stands over its line")
-	assert_gte(four, 0.0, "the slope's chute banks stand over their lines")
+	for case: Array in _cases():
+		var d: Object = case[2]
+		var trib: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
+		var corpus := _lowest_shoulder(d, case[1], trib)
+		var kind := TerraCore.RIVER if case[2] == _derive else TerraCore.RIVER_DRAWN
+		var slope := _built(SLOPE_LINE, kind)
+		var r: Dictionary = (slope.derive.call("water_records") as Dictionary)["rivers"][0]
+		var four := _lowest_shoulder(slope.derive, slope.doc, r)
+		var tag: String = case[0]
+		gut.p("%s bank over the chute line, lowest: corpus %.3f m, slope %.3f m" % [tag, corpus, four])
+		assert_gte(corpus, 0.0, "%s: the corpus chute's bank stands over its line" % tag)
+		assert_gte(four, 0.0, "%s: the slope's chute banks stand over their lines" % tag)
 
 
 ## No water lies on the bank beside a chute (card chute-bank, owner on chute-foam's look: "the
@@ -233,7 +263,15 @@ func test_no_water_lies_on_a_chute_s_banks() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var docs := {"corpus": _doc, "slope": _built(SLOPE_LINE).doc, "bend": _built(BEND_LINE).doc}
+	var drawn := TerraCore.RIVER_DRAWN
+	var docs := {
+		"corpus": _doc,
+		"slope": _built(SLOPE_LINE).doc,
+		"bend": _built(BEND_LINE).doc,
+		"drawn corpus": _drawn.doc,
+		"drawn slope": _built(SLOPE_LINE, drawn).doc,
+		"drawn bend": _built(BEND_LINE, drawn).doc,
+	}
 	for tag: String in docs:
 		var got := _chute_bank_spill(docs[tag])
 		gut.p(
@@ -246,14 +284,13 @@ func test_no_water_lies_on_a_chute_s_banks() -> void:
 		assert_lte(got.deepest, SPILL_EDGE_M, "%s: no sheet of water on a chute's bank" % tag)
 
 
-## A 0.15 slope with one river along `line` (the chutes card's synthetic maps), derived, with its
-## water bodies: {"doc", "derive"}.
-func _built(line: Array) -> Dictionary:
+## A 0.15 slope with one river of `kind` along `line` (the chutes card's synthetic maps), derived,
+## with its water bodies: {"doc", "derive"}.
+func _built(line: Array, kind := TerraCore.RIVER) -> Dictionary:
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	var terra := TerraDoc.new()
 	terra.add(TerraCore.PLANE, PackedFloat32Array([5.0, 0.15, 0.0]))
-	var course := PackedVector2Array(line)
-	terra.add(TerraCore.RIVER, TerraWaterTools.river_data(course, PackedFloat32Array([1.4]), 0.6))
+	TerraCorpus.add_river(terra, kind, PackedVector2Array(line))
 	var d := TerraCache.derive_for(terra, doc)
 	doc.heights = d.call("doc_heights")
 	var water := TerraBridge.water_of(d, doc)

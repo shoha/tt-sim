@@ -30,8 +30,11 @@ var origin := Vector2.ZERO
 
 ## A corpus on a map of `cells` (x, z), the layout scaled to its x extent and centred.
 ## `with_extras` false stops after the main river (the base a test grows one primitive at a
-## time).
-static func build(cells := Vector2i(CELLS, CELLS), with_extras := true) -> TerraCorpus:
+## time). `drawn_trib` lays the tributary down as the Water tool draws it (kind 18, as dense as a
+## pointer records it, flow +1) in place of the generators' course (kind 4).
+static func build(
+	cells := Vector2i(CELLS, CELLS), with_extras := true, drawn_trib := false
+) -> TerraCorpus:
 	var c := TerraCorpus.new()
 	c.map_doc = MapDocument.new()
 	c.map_doc.size_cells = cells
@@ -53,7 +56,11 @@ static func build(cells := Vector2i(CELLS, CELLS), with_extras := true) -> Terra
 	c.add(TerraCore.RIVER, c.line([3.0, 0.6], main))
 	if not with_extras:
 		return c
-	c.add(TerraCore.RIVER, c.line([2.0, 0.45], [10, 14, 16, 20, 24, 25, 31.6, 28]))
+	var trib := [10, 14, 16, 20, 24, 25, 31.6, 28]
+	if drawn_trib:
+		c.add(TerraCore.RIVER_DRAWN, c.line([2.0, 0.45, 1.0], pointer(trib)))
+	else:
+		c.add(TerraCore.RIVER, c.line([2.0, 0.45], trib))
 	var ring: Array = []
 	for k in 14:
 		var a := TAU * k / 14.0
@@ -119,6 +126,23 @@ func add_drawn_water() -> void:
 	for k in 10:
 		pond.append_array(capsule(24.0, 53.5 + k * 0.6, 0.0, 0.6, [-0.8 * scale]))
 	add(TerraCore.POND_DABS, pond)
+
+
+## Adds to `terra` a river primitive of `kind` along `line` (world XZ; half-width 1.4 m, depth
+## 0.6 m): kind 4 as given, kind 18 as dense as a pointer records it, drawn downstream (flow +1).
+static func add_river(terra: TerraDoc, kind: int, line: PackedVector2Array) -> void:
+	var w := PackedFloat32Array([1.4])
+	if kind == TerraCore.RIVER:
+		terra.add(kind, TerraWaterTools.river_data(line, w, 0.6))
+		return
+	var flat: Array = []
+	for p in line:
+		flat.append_array([p.x, p.y])
+	var pts := pointer(flat)
+	var dense := PackedVector2Array()
+	for k in range(0, pts.size() - 1, 2):
+		dense.append(Vector2(pts[k], pts[k + 1]))
+	terra.add(kind, TerraWaterTools.drawn_river_data(dense, w, 0.6, 1))
 
 
 ## Layout polyline `pts` (x, z pairs) resampled every 0.6 layout metres, as a pointer records a

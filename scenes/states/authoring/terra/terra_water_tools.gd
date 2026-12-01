@@ -10,12 +10,12 @@ extends RefCounted
 ## gesture's water side (TerraEditor._land keeps it, undo and redo apply its props rows).
 ## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool as each card adds its own.
 ##
-## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, conditioned within its
-## cap (WaterCourseFit.condition: half a half-width), one `add` of [width, depth, x, z...] (kind 4)
-## with the brush's width and the tile's depth (WaterBody.DEPTH_M). The drawn river (kind 18: the
-## line as drawn with its flow sign, drawn_river_data() and flow_sign(); card water-data-model) is
-## the live build's (W2): the derive conditions it itself and builds its reaches from the pressed
-## end. Points past the map edge are kept: the bridge makes them
+## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, one `add` of a drawn
+## river (kind 18, card water-data-model: [width, depth, flow, x, z...], drawn_river_data() and
+## flow_sign()) with the brush's width and the tile's depth (WaterBody.DEPTH_M): the derive
+## conditions the line itself (within half a half-width) and builds its reaches from the pressed end
+## by the generators' grammar (kind 4's falls, chutes and riffles), so the live build (W2) can hold
+## it. Points past the map edge are kept: the bridge makes them
 ## the course into the haze (`beyond`). Before the add, the caps: the reaches the derive could make
 ## of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside today's, since the bridge refuses a
 ## whole set over a cap and would leave the water as it was. The release's hints
@@ -60,7 +60,7 @@ const FLOW_DECIDE_M := 0.15
 
 ## Why the last op refused ("" when it did not, or made nothing silently).
 var last_refusal := ""
-## The last river add's conditioning ({"max_disp", "changed", "reach_bound"}), for tests.
+## The last river add's {"reach_bound"}, for tests (the derive conditions a drawn river itself).
 var last_river: Dictionary = {}
 ## True: a pond or erase release traces its outline on a worker and opens its gesture on a later
 ## frame (the game: AuthoringEditor.create with spread_presses). False (tests, the play side): in
@@ -116,16 +116,14 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 	if not fits(e.document, bound, 0):
 		last_refusal = FULL
 		return -1
-	# Still the conditioned course (kind 4): the drawn river (kind 18, drawn_river_data) lands with
-	# the live build, W2; switched here it failed test_terra_water_arrival's no-water-over-lawn law
-	# (handoff water-data-model).
-	var fit := WaterCourseFit.condition(points, widths)
-	last_river = {"max_disp": fit.max_disp, "changed": fit.changed, "reach_bound": bound}
+	# The drawn river (kind 18): the line as drawn with its flow sign; the derive conditions it.
+	last_river = {"reach_bound": bound}
 	# Read before the add, as the off plan reads the water beside the stroke without its own.
 	var hints := end_hints(e.document, points, widths, ground)
-	var data := river_data(fit.points, fit.widths, WaterBody.DEPTH_M[clampi(depth, 0, 2)])
+	var flow := flow_sign(ground)
+	var data := drawn_river_data(points, widths, WaterBody.DEPTH_M[clampi(depth, 0, 2)], flow)
 	te.begin_gesture()
-	var id := te.edit({"op": "add", "kind": TerraCore.RIVER, "data": data})
+	var id := te.edit({"op": "add", "kind": TerraCore.RIVER_DRAWN, "data": data})
 	if id < 0:
 		te.end_gesture(RIVER_LABEL)
 		last_refusal = REFUSED
