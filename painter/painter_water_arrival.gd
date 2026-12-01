@@ -12,7 +12,8 @@ extends RefCounted
 ## the new water first, the rest down from it. Water without a flow coordinate (a pond, a bank's
 ## spill) fills outward from where it is fed (a river sample of the landing, or water already
 ## there) or, with neither, as its level rises: its deepest bed first, the front following the bed's
-## contours. The front crosses a landing's new water in
+## contours, its deepest half within a frame or two (FILL_FIRST_SHARE). The front crosses a
+## landing's new water in
 ## at most SPREAD_S (a small patch at MIN_SPEED_MPS, so it still reads as flowing in), and no rise
 ## starts later than MAX_DELAY_S.
 ##
@@ -54,6 +55,15 @@ const EDGE_M := 0.03
 const RISE_MIN_M := 0.02
 ## How many even shares of an unfed body's area its fill is timed through (_fill_by_depth).
 const FILL_KNOTS := 8
+## The share of an unfed body's area, its deepest, whose rise starts at once (card water-data-model
+## W1e): from its first frame a new pond shows a pool over half its basin, as main's first landed
+## frame did, not a bare carved basin with a sliver of water in its deepest corner (W1d's film: the
+## carve now lands with the water, and grown from its deepest sample the pool showed a sliver while
+## the preview's 0.2 s dissolve had already bared the sand round it). It fills at FILL_FIRST_PACE of
+## the rest's time per share, still deepest first, so the front stays on the bed's contours (all of
+## it at once, the edge bent where the rise handed over to the front: 0.0625 m off round).
+const FILL_FIRST_SHARE := 0.5
+const FILL_FIRST_PACE := 0.2
 
 const _PENDING := -2.0
 const _UNTIMED := -1.0
@@ -367,8 +377,9 @@ func _spread_still(
 ## FILL_KNOTS even shares, joined by straight lines in depth: a smooth function of the depth, so
 ## the drawn edge stays on a contour (each sample's own rank is a staircase whose uneven steps,
 ## the grid's samples per ring, bent a round pond's edge by 0.09 m; knots at single ranks, by
-## 0.06 m). The shallowest starts
-## SPREAD_S after the deepest, sooner in a body narrower than MIN_SPEED_MPS covers in that.
+## 0.06 m). The deepest FILL_FIRST_SHARE of it starts within FILL_FIRST_PACE of its share of
+## SPREAD_S and the rest at the full pace by area, the shallowest 0.6 of SPREAD_S after the
+## deepest, sooner in a body narrower than MIN_SPEED_MPS covers in SPREAD_S.
 func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32Array) -> void:
 	var depth := f.depth
 	var n := body.size()
@@ -407,7 +418,10 @@ func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32A
 			k += 1
 		var width := knots[k] - knots[k + 1]
 		var within := clampf((knots[k] - d) / width, 0.0, 1.0) if width > 0.0 else 0.0
-		delay[j] = span * (k + within) / bands
+		var share := (k + within) / bands
+		delay[j] = span * (
+			minf(share, FILL_FIRST_SHARE) * FILL_FIRST_PACE + maxf(share - FILL_FIRST_SHARE, 0.0)
+		)
 
 
 ## Every pending sample joined to `start` (its `src` already set) through its sides; each gets a

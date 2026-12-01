@@ -1207,8 +1207,12 @@ static void merge_short_reaches(std::vector<double> &lv, const std::vector<doubl
 // own and, where it has no trailing arc, the ground LEAD_M ahead.
 
 // A reach anchored at its top sinks under its bank by its band; on near-flat ground the band tapers
-// with the slope, so a reach there stays brim full (the slope times this many metres).
-static constexpr double REACH_LONG_M = 25.0;
+// with the slope, so a reach there stays brim full (the slope times this many metres). The outlet
+// sweep's least dead band (REACH_DEAD_BAND_M) makes its reaches up to that band over the slope long:
+// 50 m on a 1 % meadow, one calm reach. At 25 m (W1b) the taper cut a gentle river every 25 m, a
+// riffle with a bank jog the sweep never makes (W1e: 1 % plane, a 0.35 m step 24 m down a 38 m line);
+// at this length the taper only starts under 1 %, where the sweep's own reaches pass 50 m.
+static constexpr double REACH_LONG_M = REACH_DEAD_BAND_M / 0.01;
 // The trailing slope reads at most this much arc, and none if under the minimum.
 static constexpr double TRAIL_M = REACH_TARGET_M;
 static constexpr double TRAIL_MIN_M = 2.0;
