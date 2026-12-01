@@ -132,6 +132,10 @@ func _on_ready() -> void:
 	edge = DrawerEdge.RIGHT
 	drawer_width = 350.0
 	tab_width = 44.0
+	# Under the play HUD's time pebble, which opens it (UI mix card 5); its rail comes and goes
+	# with it.
+	tab_top_margin = RoomDrawer.TOP
+	fit_height = true
 	play_sounds = true
 	rail_items = RAIL_ITEMS.duplicate()
 	rail_footer_items = RAIL_FOOTER_ITEMS.duplicate()

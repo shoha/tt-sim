@@ -262,6 +262,34 @@ func close() -> void:
 	_animate_to_state()
 
 
+## Opens the drawer on pane `id` (rail mode), or moves an open one to it, as a press of its rail
+## item does; a drawer already open on `id` stays open.
+func open_pane(id: StringName) -> void:
+	if _rail == null:
+		open()
+		return
+	if is_open and id == _rail.selected:
+		return
+	if not is_open and _is_animating:
+		return
+	_rail.select(id)
+	pane_requested.emit(id)
+	if not is_open:
+		open()
+
+
+## The pane the rail shows now, or &"" while closed or without a rail.
+func open_pane_id() -> StringName:
+	return _rail.selected if _rail != null and is_open else &""
+
+
+## Hides the drawer's own handle (its tab or rail): a pebble elsewhere opens it (the play HUD's
+## time and map name pebbles, UI mix card 5).
+func hide_handle() -> void:
+	if _tab_control != null:
+		_tab_control.visible = false
+
+
 func _remember_rail_selection() -> void:
 	if _rail and not _rail.selected.is_empty():
 		_last_rail_id = _rail.selected

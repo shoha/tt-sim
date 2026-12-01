@@ -380,6 +380,26 @@ toward its token. Owner verdict 2026-11-04: both on. The orbit view is unchanged
 
 ## Token Roster
 
+**The play HUD (UI mix card 5, 2026-12-01; look-pending).** Play no longer shows the roster
+drawer, the bottom buttons or the default hint bar. `PlayHud` (`scenes/states/playing/play_hud.gd`,
+made by the gameplay menu) lays out single parchment pebbles at the edges: top left the map name
+pebble (it opens the in-play room under it; Tab still toggles it) and under it `PlayPlates`
+(`play_plates.gd`): one `Plate` per player (seat disc, name, "host" / "you" in soft words), your
+own open with your tokens (a face drawn as a disc from `TokenPictures`' atlas, the name), the
+others closed to a count chip and a chevron, then Unowned. `PlayPlatesModel` groups the
+`TokenRosterModel` rows by owner through the CONTROL grants (session ids via `SessionChannel`'s
+players; a seat is the player's index in the session's player list, so a rejoin keeps its colour).
+A row finds its token (`GameMap.focus_camera_on`, the pulse, the `TokenFocusMarker` ring), hover
+lights it, right click opens its menu. The plates rebuild on events (GameState token and
+permission signals, players joining or leaving, the session summary), never per frame; a face
+still being drawn is asked for again by a one-shot timer. Top right the time pebble ("Afternoon,
+clear sky", `PlayWords.time_words`): the GM's opens the Visuals drawer under it (its rail comes and
+goes with it), a player's is state ("Set by Hana" on its tooltip); the compass stands under it
+(`CameraCompass.SHELF_GROUP`). Bottom centre Tokens (GM: the Add token browser), Measure (its keys
+on its tooltip), Settings and Events (GM: the Visuals drawer on its Events pane); bottom right
+Leave (the pause sheet). Words live in `PlayWords` (format strings, no concatenation). The section
+below describes the retired drawer, whose file stays until its tests move to the plates.
+
 `TokenRoster` (`scenes/states/playing/token_roster.gd`, a `DrawerContainer` in rail mode on the
 left edge, 304 px wide: a list, not a pane, so with its 60 px rail it ends left of the board
 centre of a 914 px canvas) is the HUD's way to find a token. The rail item (a chess piece, a 44 px

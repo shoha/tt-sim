@@ -14,6 +14,8 @@ extends PanelContainer
 signal open_changed(open: bool)
 signal token_pressed(index: int)
 signal more_pressed
+## A token row was made (each rebuild): its host dresses it (a face, a right click menu).
+signal row_built(index: int, row: Button)
 
 const WIDTH := 220.0
 const HEAD_H := 36.0
@@ -45,6 +47,7 @@ var _column: VBoxContainer
 var _head: Button
 var _disc: SeatDisc
 var _name: Label
+var _role: Label
 var _count: PanelContainer
 var _count_label: Label
 var _chevron: TextureRect
@@ -66,13 +69,17 @@ func _init() -> void:
 	_column.add_child(_rows)
 
 
-## Shows `who` at `seat` on the head row.
-func setup(who: String, seat: int) -> void:
+## Shows `who` at `seat` on the head row, with `role` ("host, you") in soft words after the name.
+## A seat under 0 is no player's (the Unowned plate): an ink disc.
+func setup(who: String, seat: int, role: String = "") -> void:
 	player_name = who
 	_name.text = who
-	_name.tooltip_text = who
+	_head.tooltip_text = who if role.is_empty() else "%s (%s)" % [who, role]
 	_disc.seat = seat
 	_disc.initial = SeatColours.initial_of(who)
+	_role.text = role
+	_role.visible = not role.is_empty()
+	_fit_name.call_deferred()
 
 
 ## The tokens this player has, by name. Silent.
@@ -122,6 +129,20 @@ func _build_head() -> void:
 	_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_name.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(_name)
+	# The role in soft words after the name ("host, you"); the name takes what is left and ends in
+	# an ellipsis, the role never cuts.
+	_role = Label.new()
+	_role.name = "Role"
+	_role.theme_type_variation = &"PebbleWordsSoft"
+	_role.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_role.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_role.visible = false
+	_role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(_role)
+	# The name is as wide as its words up to the room left (_fit_name), so the role stands right
+	# after it and a long name ends in an ellipsis.
+	_name.size_flags_horizontal = Control.SIZE_FILL
+	row.resized.connect(_fit_name, CONNECT_DEFERRED)
 	_count = PanelContainer.new()
 	_count.name = "Count"
 	_count.theme_type_variation = &"PebbleCount"
@@ -147,6 +168,29 @@ func _build_head() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and _chevron:
 		_chevron.self_modulate = ThemeColors.of(self, ThemeColors.TEXT_SOFT)
+		_fit_name.call_deferred()
+
+
+## The name's width: its words, or the room the head row leaves it (measured in the tree only: a
+## Control's cached minimum size is not refreshed outside it).
+func _fit_name() -> void:
+	var row := _name.get_parent() as HBoxContainer
+	if row == null or not is_inside_tree() or row.size.x <= 0.0:
+		return
+	var others := 0.0
+	var shown := 0
+	for child in row.get_children():
+		var control := child as Control
+		if control == null or not control.visible:
+			continue
+		shown += 1
+		if control != _name:
+			others += control.get_combined_minimum_size().x
+	var room := row.size.x - others - row.get_theme_constant(&"separation") * maxi(shown - 1, 0)
+	var font := _name.get_theme_font(&"font")
+	var px := _name.get_theme_font_size(&"font_size")
+	var want := ceilf(font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 1.0
+	_name.custom_minimum_size.x = clampf(want, 0.0, maxf(room, 0.0))
 
 
 func _rebuild() -> void:
@@ -155,6 +199,9 @@ func _rebuild() -> void:
 	# Its own glyph per state: a container resets a child's rotation when it lays it out, so the
 	# turned chevron-right pointed right again (round 4, the critic: an open plate's chevron).
 	_chevron.texture = IconButton.load_icon("chevron-down" if open else "chevron-right")
+	# Open, the rows are the count; closed, the chip says it.
+	_count.visible = not open or tokens.is_empty()
+	_fit_name.call_deferred()
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
@@ -169,6 +216,7 @@ func _rebuild() -> void:
 	for i in visible_rows():
 		var row := _row("Token%d" % i, tokens[i])
 		row.pressed.connect(func() -> void: token_pressed.emit(i))
+		row_built.emit(i, row)
 	var more := more_count()
 	if more > 0:
 		var row := _row("MoreButton", "and %d more" % more)

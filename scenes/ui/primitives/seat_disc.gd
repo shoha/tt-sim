@@ -41,9 +41,10 @@ static func make(player_name: String, seat_index: int) -> SeatDisc:
 	return disc
 
 
-## The fill and the initial's colour this disc draws.
+## The fill and the initial's colour this disc draws. A seat under 0 is no player's (the Unowned
+## plate): the ink fill, its initial in cream.
 func fill_colour() -> Color:
-	return SeatColours.of(seat)
+	return ThemeColors.INK if seat < 0 else SeatColours.of(seat)
 
 
 func initial_colour() -> Color:

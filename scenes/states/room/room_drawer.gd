@@ -1,34 +1,53 @@
 class_name RoomDrawer
 extends DrawerContainer
 
-## The room over the table: the RoomPanel in its drawer form, on glass at the left edge, the
-## same players, shelf and code as the full-screen room, learned once. The GM selects a shelf
-## map and moves the table there, or saves or discards a changed map's changes from its row
-## (the table's own too, read again each time the drawer opens; TableMover.attach_panel());
-## everyone sees who is here. Tab opens and closes it, only at a table (tab_toggles()); its
-## handle shows only in a hosted or joined session. The handle is a one-item IconRail, like
-## every other drawer's rail, so open reads in the rail's lake state (never the ember of a do).
-## A player arriving or leaving sounds as in the room (the panel's own).
+## The room over the table, opened from the play HUD's map name pebble (UI mix card 5): a
+## parchment panel under the pebble at the left edge, the RoomPanel in its drawer form, the same
+## players, shelf and code as the full-screen room, learned once. The GM selects a shelf map and
+## moves the table there, or saves or discards a changed map's changes from its row (the table's
+## own too, read again each time it opens; TableMover.attach_panel()); everyone sees who is here.
+## Over it the GM's Save map (the play screen's one save, moved here from the bottom corner); alone
+## at a table that is all the panel holds. Tab opens and closes it, only at a table
+## (tab_toggles()). Its own handle is hidden (the pebble is the handle); the one-item rail stays
+## as its open state. A player arriving or leaving sounds as in the room (the panel's own).
 
 signal move_table_requested(key: String)
 signal leave_requested
+## The GM's Save map was pressed.
+signal save_requested
+## The panel finished opening or closing (the HUD's pebble follows it).
+signal drawer_moved
 
 ## Drawer width token (UI_TASTE S5), the room's side column too.
 const WIDTH := RoomPanel.SIDE_WIDTH
 ## The rail's one item.
 const RAIL_ID := &"room"
+## The panel's top: under the map name pebble (the HUD's edge, a pebble and its gap).
+const TOP := 64.0
 
 ## Cleared by tests before adding, so the panel never reads NetworkManager.
 @export var connect_network := true
 
+## Whether the panel can open now (a map is on the table); the gameplay menu sets it.
+var available := false
+
 var panel: RoomPanel
+var save_pebble: Pebble
 
 
 func _on_ready() -> void:
 	drawer_width = WIDTH
-	# Under the token roster's tab, which holds the top of the left edge.
-	tab_top_margin = 112.0
+	tab_top_margin = TOP
+	fit_height = true
 	rail_items = [{"id": RAIL_ID, "icon": "users", "tooltip": "The room (Tab)"}]
+	save_pebble = Pebble.make("Save map", "device-floppy")
+	save_pebble.name = "SaveMapPebble"
+	save_pebble.hint = "Save this map with its tokens where they stand"
+	save_pebble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	save_pebble.visible = false
+	save_pebble.pressed.connect(func() -> void: save_requested.emit())
+	content_container.add_child(save_pebble)
+	hide_handle.call_deferred()
 	panel = RoomPanel.new()
 	panel.name = "RoomPanel"
 	panel.in_drawer = true
@@ -45,6 +64,11 @@ func _on_ready() -> void:
 func _on_opened() -> void:
 	if connect_network and NetworkManager.is_networked():
 		panel.refresh()
+	drawer_moved.emit()
+
+
+func _on_closed() -> void:
+	drawer_moved.emit()
 
 
 func _exit_tree() -> void:
@@ -52,17 +76,29 @@ func _exit_tree() -> void:
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 
 
-## Show the tab in a session, hide it (and the drawer) offline.
+## The session part shows in a session only; the panel closes when it cannot open (no map).
 func update_visibility() -> void:
-	if NetworkManager.is_networked():
-		visible = true
-		reveal()
-	else:
-		conceal()
+	visible = true
+	panel.visible = not connect_network or NetworkManager.is_networked()
+	if not available and is_open:
+		close()
+
+
+## The GM's Save map: `shown` for the GM with a map out, `enabled` once it has a token (a
+## quieter plate before).
+func show_save(shown: bool, enabled: bool) -> void:
+	save_pebble.visible = shown
+	save_pebble.disabled = not enabled
+
+
+## Opens or closes the panel when it can open (the map name pebble).
+func toggle() -> void:
+	if available or is_revealed or is_open:
+		super()
 
 
 func _input(event: InputEvent) -> void:
-	if not tab_toggles(event, _at_table(), is_revealed, _board_busy()):
+	if not tab_toggles(event, _at_table(), available or is_revealed, _board_busy()):
 		return
 	toggle()
 	get_viewport().set_input_as_handled()
