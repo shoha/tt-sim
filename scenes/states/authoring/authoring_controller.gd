@@ -326,14 +326,14 @@ func _open_async(
 	for biome in PaletteLibrary.biomes(scatter.palette_root):
 		scatter.prepare_biome(String(biome.get("id", "")))
 	BootTrace.mark("open: biomes prepared")
-	# The Paint swatches decode each surface's albedo once, on workers; better here than on first
-	# click. So do the Structure pane's pictures (card structopen).
+	# Paint swatches and Structure pictures decode on workers now, not on first click (structopen).
 	await StructureTool.collect_ahead_async(get_tree(), loader.is_superseded)
 	await panel.warm_paint_swatches_async(get_tree(), func() -> bool: return _superseded(generation))
 	if _superseded(generation):
 		return
 	BootTrace.mark("open: paint swatches warmed")
 	panel.ensure_paint_tiles()
+	LevelThumbnail.capture_settled(_game_map.world_viewport, level, _superseded.bind(generation))
 	await _await_palette_warm(generation)
 	if _superseded(generation):
 		return

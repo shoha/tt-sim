@@ -27,6 +27,10 @@ const AMBIENT := Color(0.78, 0.82, 0.9)
 const AMBIENT_ENERGY := 0.7
 const SUN_COLOR := Color(1.0, 0.96, 0.88)
 const SUN_ROTATION_DEG := Vector3(-55.0, 20.0, 0.0)
+## The offscreen render of a level built the way play builds it (render_document_async).
+const DOCUMENT_RENDER := "res://utils/document_thumbnail.gd"
+## How long a freshly loaded level is shown before capture at load takes its picture.
+const SETTLE_SECONDS := 4.0
 
 
 static func fit(image: Image) -> Image:
@@ -108,6 +112,54 @@ static func render_scene_async(map: Node3D, tree: SceneTree) -> Image:
 	var image := capture(viewport)
 	viewport.queue_free()
 	return image
+
+
+## Builds `level`'s map offscreen the way play builds it (its map.ttmap, its map.glb or both,
+## through MapSourceLoader) and renders it under the level's own environment and sun from the
+## table camera's angle (utils/document_thumbnail.gd, loaded by path to keep the loader's
+## script graph out of start-up). `cancelled` (func() -> bool) stops the build or the wait and
+## frees it all. Null when this process cannot render, the level has no map here, the build
+## fails or it was cancelled.
+static func render_document_async(
+	level: LevelData, tree: SceneTree, cancelled: Callable = func() -> bool: return false
+) -> Image:
+	if tree == null or not can_render():
+		return null
+	var renderer: Variant = load(DOCUMENT_RENDER)
+	return await renderer.render_async(level, tree, cancelled)
+
+
+## True when the level at `level_path` (a folder or a flat .tres file) has its picture.
+static func has_picture(level: LevelData, level_path: String = "") -> bool:
+	if level != null and level.level_folder != "":
+		return FileAccess.file_exists(LevelManager.thumbnail_path(level.level_folder))
+	if level_path.ends_with(".tres"):
+		return FileAccess.file_exists(LevelManager.flat_thumbnail_path(level_path))
+	return true
+
+
+## Capture at load: once a level that has no picture yet has been on screen for SETTLE_SECONDS
+## (the loading sheet gone, the scatter and the camera fit settled), takes `viewport`'s frame
+## as its picture and announces it (LevelManager.level_saved is not emitted: nothing about the
+## level changed). `still_showing` (func() -> bool) is asked first, so a level left or replaced
+## meanwhile is not pictured: `left` (func() -> bool) is true then. Not awaited by the loaders;
+## a no-op under the dummy renderer.
+static func capture_settled(viewport: Viewport, level: LevelData, left: Callable) -> void:
+	if not is_instance_valid(viewport) or level == null or level.level_folder == "":
+		return
+	var tree := viewport.get_tree()
+	if tree == null or not can_render():
+		return
+	if has_picture(level) or not DirAccess.dir_exists_absolute(
+		LevelManager.folder_path(level.level_folder)
+	):
+		return
+	await tree.create_timer(SETTLE_SECONDS).timeout
+	if left.call() or not is_instance_valid(viewport) or has_picture(level):
+		return
+	var image := capture(viewport)
+	if image != null:
+		LevelManager.save_thumbnail(level, image)
 
 
 ## The table camera's rotation (YAW_DEG, PITCH_DEG).

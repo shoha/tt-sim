@@ -77,6 +77,18 @@ func thumbnail_path(folder_name: String) -> String:
 	return folder_path(folder_name) + LEVEL_THUMBNAIL_NAME
 
 
+## Where a legacy flat level's picture lives: beside its .tres file, by the same name
+## (`levels/Old Map.tres` -> `levels/Old Map.png`). Pure.
+static func flat_thumbnail_path(level_path: String) -> String:
+	return level_path.get_basename() + ".png"
+
+
+## flat_thumbnail_path(level_path) when that file exists, else "".
+static func flat_thumbnail_if_present(level_path: String) -> String:
+	var path := flat_thumbnail_path(level_path)
+	return path if FileAccess.file_exists(path) else ""
+
+
 ## Save a level to disk (legacy .tres format)
 ## For new levels, prefer save_level_folder() which bundles the map
 func save_level(level_data: LevelData, file_name: String = "") -> String:
@@ -477,7 +489,7 @@ func get_saved_levels() -> Array[Dictionary]:
 							"modified_at": level.modified_at,
 							"token_count": level.token_placements.size(),
 							"environment_preset": level.environment_preset,
-							"thumbnail": "",
+							"thumbnail": flat_thumbnail_if_present(full_path),
 							"map_path": level.map_path,
 							"map_document": level.map_document,
 						}
@@ -570,6 +582,9 @@ func delete_level(path: String) -> bool:
 	if error != OK:
 		push_error("LevelManager: Failed to delete level: " + str(error))
 		return false
+	# Its picture, which lives beside the file by name (flat_thumbnail_path).
+	if FileAccess.file_exists(flat_thumbnail_path(path)):
+		DirAccess.remove_absolute(flat_thumbnail_path(path))
 
 	if current_level_path == path:
 		current_level = null
@@ -665,14 +680,19 @@ func _apply_meta(level: LevelData, changes: Dictionary) -> void:
 		level.set(META_FIELDS[key], changes[key])
 
 
-## Write a 320x180 thumbnail beside level.json. Only folder-based levels have a
-## home for it; legacy .tres levels return false with a warning.
-func save_thumbnail(level_data: LevelData, image: Image) -> bool:
-	if level_data.level_folder.is_empty():
+## Write a 320x180 thumbnail beside level.json. A legacy flat .tres level has no folder: its
+## picture goes beside the file by name (flat_thumbnail_path), when `level_path` names that
+## file; without it such a level returns false with a warning.
+func save_thumbnail(level_data: LevelData, image: Image, level_path: String = "") -> bool:
+	var path := ""
+	if not level_data.level_folder.is_empty():
+		path = thumbnail_path(level_data.level_folder)
+	elif level_path.ends_with(LEVEL_FILE_EXTENSION):
+		path = flat_thumbnail_path(level_path)
+	else:
 		push_warning("LevelManager: cannot save a thumbnail for a level without a folder")
 		return false
 	var fitted := LevelThumbnail.fit(image)
-	var path := thumbnail_path(level_data.level_folder)
 	var err := fitted.save_png(path)
 	if err != OK:
 		push_error("LevelManager: failed to save thumbnail %s: %d" % [path, err])

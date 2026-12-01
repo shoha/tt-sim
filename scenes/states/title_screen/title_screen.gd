@@ -81,6 +81,9 @@ const QUIT_ICON := "logout"
 ## The fewest cards to a line beside the map panel (three on a 1280x720 canvas).
 const GRID_COLUMNS := 3
 
+## The background thumbnail baker's script, loaded by path (_start_baker).
+const BAKER := "res://utils/thumbnail_baker.gd"
+
 ## Returns the level info list; tests inject a fake before the node enters the tree.
 var level_provider: Callable = LevelManager.get_saved_levels
 ## Returns {level folder: last played}; tests inject a fake.
@@ -122,6 +125,8 @@ var sticky_heading: Label
 var play_plaque: PanelContainer
 
 var _sticky_row: MarginContainer
+## The background thumbnail baker, or null when it is off (_start_baker).
+var _baker: Node = null
 
 @onready var _hub: MarginContainer = %Hub
 @onready var _top_bar: HBoxContainer = %TopBar
@@ -151,9 +156,61 @@ func _ready() -> void:
 	get_tree().node_removed.connect(_on_node_added_or_removed)
 	get_window().files_dropped.connect(_on_files_dropped)
 	BootTrace.title_ready(get_tree())
+	_start_baker()
+
+
+## The background baker (utils/thumbnail_baker.gd, by path: its map loader stays out of
+## start-up) pictures the listed maps that have none, one at a time; each card swaps its
+## placeholder for the picture as it lands. Any request that leaves the screen or loads a map
+## stops it at once; hiding the screen stops it, showing it again resumes.
+func _start_baker() -> void:
+	var baker_script: Variant = load(BAKER)
+	if not baker_script.enabled():
+		return
+	_baker = baker_script.new()
+	_baker.name = "ThumbnailBaker"
+	add_child(_baker)
+	_baker.baked.connect(_on_thumbnail_baked)
+	for request: Signal in [
+		host_game_requested, play_solo_requested, build_map_requested, edit_map_requested
+	]:
+		request.connect(_stop_baker.unbind(1))
+	for request: Signal in [design_biome_requested, join_cancel_requested]:
+		request.connect(_stop_baker)
+	join_requested.connect(_stop_baker.unbind(1))
+	resume_requested.connect(_stop_baker.unbind(1))
+	EventBus.open_editor_requested.connect(_on_editor_opening)
+	visibility_changed.connect(_resume_baker)
+	_resume_baker()
+
+
+func _on_editor_opening(_path: String) -> void:
+	_stop_baker()
+
+
+func _stop_baker() -> void:
+	if _baker != null:
+		_baker.stop()
+
+
+func _resume_baker() -> void:
+	if _baker == null:
+		return
+	if visible:
+		_baker.start(level_provider.call())
+	else:
+		_baker.stop()
+
+
+func _on_thumbnail_baked(level_path: String, picture: String) -> void:
+	var card := grid.card_for(level_path)
+	if card != null:
+		card.show_picture(picture)
 
 
 func _exit_tree() -> void:
+	if EventBus.open_editor_requested.is_connected(_on_editor_opening):
+		EventBus.open_editor_requested.disconnect(_on_editor_opening)
 	if LevelManager.level_saved.is_connected(_on_level_saved):
 		LevelManager.level_saved.disconnect(_on_level_saved)
 	if get_window().files_dropped.is_connected(_on_files_dropped):
@@ -475,6 +532,7 @@ func _on_meta_saved(info: Dictionary) -> void:
 func _on_level_saved(_path: String) -> void:
 	grid.refresh()
 	_preselect_most_recent()
+	_resume_baker()
 
 
 ## Host opens a room with nothing on its shelf (it acts on nothing selected; maps are added
