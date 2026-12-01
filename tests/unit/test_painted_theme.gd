@@ -14,8 +14,9 @@ const WHITE := Color(1, 1, 1)
 const BLACK := Color(0, 0, 0)
 ## The board under a pebble: mid green grass at the board's mean value (V 0.65).
 const BOARD_GREEN := Color("#6E8F4A")
-const URBANIST := "res://assets/fonts/urbanist/Urbanist-Variable.ttf"
+const URBANIST := "res://assets/fonts/urbanist/Urbanist-Text.ttf"
 const INTER := "res://assets/fonts/Inter-VariableFont_opsz,wght.ttf"
+const KIT := "res://themes/painted_theme_kit.gd"
 
 var paper: Theme
 var glass: Theme
@@ -334,6 +335,44 @@ func test_every_role_is_urbanist_at_its_weight() -> void:
 			for item: StringName in theme.get_font_list(type):
 				var base := (theme.get_font(item, type) as FontVariation).base_font
 				assert_true(base in [load(URBANIST), load(INTER)], "%s %s" % [type, item])
+
+
+## Every figure is Inter's (card ui-type-digits): Urbanist's 1 read as an l at caption size, so
+## each Urbanist face is built on a file with no digits and carries Inter one step lighter behind
+## it, trimmed so a line with a digit keeps the face's line box. Shaping "F11 of 4" in any Urbanist
+## role takes the letters from Urbanist and the 1s and the 4 from Inter.
+func test_every_figure_in_an_urbanist_face_is_inter() -> void:
+	var kit := load(KIT)
+	var urbanist := load(URBANIST) as FontFile
+	for ch in "0123456789":
+		assert_false(urbanist.has_char(ch.unicode_at(0)), "Urbanist-Text has no %s" % ch)
+	assert_true(urbanist.has_char("l".unicode_at(0)), "but keeps its letters")
+	var ts := TextServerManager.get_primary_interface()
+	for theme: Theme in [paper, glass]:
+		for type: StringName in theme.get_font_type_list():
+			for item: StringName in theme.get_font_list(type):
+				var face := theme.get_font(item, type) as FontVariation
+				if face.base_font != urbanist:
+					continue
+				var label := "%s %s" % [type, item]
+				assert_eq(face.fallbacks.size(), 1, label)
+				var digits := face.fallbacks[0] as FontVariation
+				assert_eq(digits.base_font, load(INTER), label)
+				var wght: float = face.variation_opentype.get(_tag("wght"))
+				assert_eq(
+					digits.variation_opentype.get(_tag("wght")), wght + kit.DIGIT_WGHT_STEP, label
+				)
+		for size: int in kit.LINE_BOX:
+			var face := theme.get_font("font", &"Caption") as FontVariation
+			var line := TextLine.new()
+			line.add_string("F11 of 4", face, size)
+			var bare := TextLine.new()
+			bare.add_string("Fll of", face, size)
+			assert_eq(line.get_size().y, bare.get_size().y, "a digit keeps the %d px line" % size)
+			var faces := ""
+			for glyph in ts.shaped_text_get_glyphs(line.get_rid()):
+				faces += "U" if glyph.font_rid == face.get_rids()[0] else "I"
+			assert_eq(faces, "UIIUUUUI", "F11 of 4 at %d: letters Urbanist, figures Inter" % size)
 
 
 ## Pebble words stay centred: every role's capitals sit on its line box's middle (within a
