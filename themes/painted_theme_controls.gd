@@ -5,13 +5,75 @@ extends "res://themes/painted_theme_kit.gd"
 ## tooltips and lists (docs/UI_TASTE.md, "Engine surfaces are themed too"). Every control
 ## type here has normal, hover, pressed, disabled and focus styles (I1), so none falls back to
 ## Godot's default look or to the primary fill (G2). Colours are roles, so the same code
-## draws paper and glass.
+## draws paper and glass. The button item-set builders (`_button`, `_filled`, `_on_colours`)
+## live here too, for the buttons and tiles painted_theme_base defines.
 
 const _CHECK_BOX := '<rect x="2.75" y="2.75" width="14.5" height="14.5" rx="4"'
 const _TICK := (
 	'<path d="M6 10.2 L8.8 13 L14 7.4" fill="none" stroke-width="2"'
 	+ ' stroke-linecap="round" stroke-linejoin="round"'
 )
+
+
+## A button item set from its normal, hover and pressed boxes and a text role (`hover_text`
+## for the hover and pressed text when it differs). Disabled is flat in the inset role with
+## the soft text role; focus is the ring.
+func _button(
+	normal: Dictionary,
+	hover: Dictionary,
+	pressed: Dictionary,
+	text: StringName,
+	hover_text: StringName = &""
+) -> Dictionary:
+	var flat_disabled: Dictionary = inherit(
+		normal,
+		edge(0, c(ThemeColors.EDGE)),
+		{bg_color = c(ThemeColors.SURFACE_INSET), shadow_size = 0}
+	)
+	var style := {
+		normal = normal,
+		hover = hover,
+		pressed = pressed,
+		hover_pressed = pressed,
+		disabled = flat_disabled,
+		focus = ring(),
+		font = font_label,
+		font_size = SIZE_LABEL,
+	}
+	style.merge(_on_colours(text), true)
+	if hover_text != &"":
+		for state: String in ["hover_", "pressed_", "hover_pressed_"]:
+			style["font_%scolor" % state] = c(hover_text)
+			style["icon_%scolor" % state] = c(hover_text)
+	return style
+
+
+## A filled button in `rest`, `hover` and `press` with `on` text and icons.
+func _filled(rest: StringName, hover: StringName, press: StringName, on: StringName) -> Dictionary:
+	var fill := box(c(rest), RADIUS_CONTROL, CONTROL_PAD_H, CONTROL_PAD_V, lift())
+	if on_glass:
+		fill = box(c(rest), RADIUS_CONTROL, CONTROL_PAD_H, CONTROL_PAD_V)
+	var style := _button(
+		fill,
+		inherit(fill, {bg_color = c(hover)}),
+		inherit(fill, {bg_color = c(press), shadow_size = 0}),
+		on
+	)
+	style.font = font_strong
+	return style
+
+
+## Font and icon colours in `role` for every state but disabled, which takes the one warm soft
+## ink of what cannot act (TEXT_OFF, UI mix card 2 round 4).
+func _on_colours(role: StringName) -> Dictionary:
+	var color := c(role)
+	var colours := {}
+	for state: String in ["", "hover_", "pressed_", "hover_pressed_", "focus_"]:
+		colours["font_%scolor" % state] = color
+		colours["icon_%s" % ("normal_color" if state == "" else state + "color")] = color
+	colours.font_disabled_color = c(ThemeColors.TEXT_OFF)
+	colours.icon_disabled_color = c(ThemeColors.TEXT_OFF)
+	return colours
 
 
 ## Fields: a rimmed inset pebble with text-colour text, a soft placeholder and the focus ring.

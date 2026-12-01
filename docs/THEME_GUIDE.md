@@ -93,7 +93,7 @@ The stop-play scrim is not a theme item: every full-screen sheet's backdrop `Col
 `scenes/ui/primitives/scrim.gd` (`Scrim`), which blurs what is behind it and lays
 `ThemeColors.SCRIM` over the blur (`shaders/ui_scrim.gdshader`). Never a black `ColorRect`.
 
-Type is Nunito throughout ("Typography Hierarchy" below). Spacing 4, 8, 12, 16, 24, 32 (theme
+Type is Urbanist, with Inter's figures ("Typography Hierarchy" below). Spacing 4, 8, 12, 16, 24, 32 (theme
 type `Space`), sheet padding 24, controls 40 tall (a trimmed 20 px line with `CONTROL_PAD_V` 10
 above and below, `CONTROL_PAD_H` 14 at the sides); radii chip 6, control 10, card 16, sheet 20.
 
@@ -163,30 +163,30 @@ Use these consistent spacing values for margins and padding:
 
 ## Typography Hierarchy
 
-Nunito (variable, one `wght` axis 200 to 1000, SIL OFL 1.1, `assets/fonts/nunito/`) is the one
-UI face since the UI mix (2026-11-30); Fraunces and Inter left the theme (their files still
-ship, unused, until a cleanup). Four sizes on the 1920x1080 design canvas, scaled by Interface
-Size:
+Urbanist (SIL OFL 1.1, `assets/fonts/urbanist/`) is the UI face since 2026-12-01 (board item
+111), lighter as the words grow. Its text build, `Urbanist-Text.ttf`, has no figures, so every
+digit falls back to Inter (card ui-type-digits: Urbanist's 1 read as an l at caption size), and
+Inter sets the numeric roles: a count that ticks in place is Inter 700 with `tnum`, a code read
+aloud (the room code) Inter 600 with tabular figures. Four sizes on the 1920x1080 design canvas,
+scaled by Interface Size (`painted_theme_kit.gd` holds the faces):
 
 | Size | Px | Weight | Variations |
 | ---- | -- | ------ | ---------- |
-| heading | 32 | 800 (the wordmark 900) | `Wordmark`, `Title` / `H1` on the sheet |
-| title | 22 | 800 (`Eyebrow` and `Code` 700) | `Heading` / `H2` / `SectionHeader` / `PanelHeader`, `Title` on the glass leaf, `Eyebrow`, `Code` |
-| body | 16 | 400 for words, 700 for a control's words, 800 strong | the default `Label`, `Body`, buttons, tabs, fields; `H3`, `Count` and `Primary` strong |
+| heading | 32 | 650 (the wordmark 700) | `Wordmark`, `Title` / `H1` on the sheet |
+| title | 22 | 600 | `Heading` / `H2` / `SectionHeader` / `PanelHeader`, `Title` on the glass leaf, `Eyebrow`, `Code` (Inter 600) |
+| body | 16 | 500 for words, 700 for a control's words | the default `Label`, `Body`, buttons, tabs, fields; `H3`, `Count` (Inter 700) and `Primary` strong |
 | caption | 14 | 600 | `Caption` / `RailLabel`, `CaptionState`, `CaptionOnSelected` |
 
-- Soft words and anything at 15 px or under never go below 600 (Nunito 400 at 13 px measured
-  3.9:1 at 720). 14 is the floor: 13.1 px on screen at 720 with Auto 1.40.
-- Line trim: Nunito's line box is 1.36 em (22 px at 16, where Inter's was 1.21), most of it a
-  descent no glyph uses. Every face is a `FontVariation` with `spacing_top` and
-  `spacing_bottom` at -1 (`LINE_TRIM`), the heading faces at -2 (`HEADING_TRIM`), so a body line
-  is 20 px and a control 40 tall with `CONTROL_PAD_V` 10.
-- `CONTROL_PAD_H` is 14, not 16: Nunito 700 at 16 runs about 8% wider than Inter 500 at 15 did,
-  and the 2 px a side keep the rows pinned to a width (the map panel's first line, New map's,
-  the village tiles, the table move chip) whole without a smaller type.
-- Figures: Nunito has no `tnum` or `zero` feature, but its figures are tabular by default
-  (every digit one advance), so a count and the room code keep their width; `Count` asks for
-  `tnum` anyway, for a later face without that default.
+- Soft words and anything at 15 px or under never go below 600. 14 is the floor: 13.1 px on
+  screen at 720 with Auto 1.40.
+- Line trim: every face is a `FontVariation` whose `spacing_top` and `spacing_bottom` trim the
+  descent no glyph uses (`LINE_TRIM`, the heading faces `HEADING_TRIM`), so a control stays 40
+  tall with `CONTROL_PAD_V` 10.
+- `CONTROL_PAD_H` is 14, not 16: the control words (700 at 16) run wider than Inter 500 at 15
+  did, and the 2 px a side keep the rows pinned to a width (the map panel's first line, New
+  map's, the village tiles, the table move chip) whole without a smaller type.
+- Figures: every digit is Inter's (above), tabular, so a count and the room code keep their
+  width.
 
 ### When to Use Each
 
