@@ -372,8 +372,8 @@ func test_more_below_always_shows_the_next_card_under_the_band() -> void:
 		var chrome: Object = menu.session.get("_chrome")
 		var fade := menu.find_child("MoreBelowFade", true, false) as MoreBelowFade
 		# The list runs to the footer's top, or stops short where SettingsChrome.foot_trim lifts its
-		# foot into the card above: under polish-b's 60 px of bare sheet (About's short lines lift
-		# it furthest, 45 px at 960p, 140%: a line too short to cut leaves it to the card above).
+		# foot into the card above: under polish-b's 60 px of bare sheet (in Urbanist a short About
+		# line was walked past to the card above, 61 px at 984p, 140%, until foot_trim cut such lines).
 		var room := 56.0
 		var tabs := menu.tab_container
 		var checked := 0
