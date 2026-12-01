@@ -17,6 +17,16 @@ extends RefCounted
 ## cubic resize. The slopes are central differences in GDScript over the small fine grid (about
 ## 1600 texels for a 160 m map).
 ##
+## The coarse pass runs on the fine heights less their least-squares plane, which is added back
+## after (card look-relief-polish). The resizes clamp at the map's edge, and a 45 m map has only
+## four coarse texels: a plane tilted 0.02 read 0.022 in the middle but 0.002 to 0.005 at the edge
+## texels, so the ground within a coarse texel of the border took a phantom swell (the soft cool and
+## dark patches at the edges of an authored map, which is built on a tilt). The resizes are linear,
+## so a hill's or a pond's own coarse slope is what it was; only the plane now reads its grade
+## everywhere. (Carrying the heights past the edge by an odd reflection fixed the plane too, but it
+## doubled a pond's slope at a near edge, and the coarse grid's new phase moved a hill's slope by up
+## to half.)
+##
 ## Pure data: form_image() is a pure function of the heights, so a worker can build it from a copy
 ## (job(), run()) while the main thread keeps the texture; nothing here touches the scene tree.
 
@@ -84,17 +94,12 @@ static func form_image(heights: PackedFloat32Array, w: int, d: int, ext: Vector2
 	var fd := maxi(2, roundi(ext.y / TEXEL_M))
 	var fine := Image.create_from_data(w, d, false, Image.FORMAT_RF, heights.to_byte_array())
 	fine.resize(fw, fd, Image.INTERPOLATE_LANCZOS)
-	var coarse := fine.duplicate() as Image
-	coarse.resize(
-		maxi(2, roundi(ext.x / COARSE_M)), maxi(2, roundi(ext.y / COARSE_M)), Image.INTERPOLATE_LANCZOS
-	)
-	coarse.resize(fw, fd, Image.INTERPOLATE_CUBIC)
 	var hf := fine.get_data().to_float32_array()
-	var hc := coarse.get_data().to_float32_array()
-	var out := PackedFloat32Array()
-	out.resize(fw * fd * 4)
 	var tx := ext.x / fw
 	var tz := ext.y / fd
+	var hc := _coarse_heights(hf, fw, fd, ext)
+	var out := PackedFloat32Array()
+	out.resize(fw * fd * 4)
 	for z in fd:
 		var z0 := maxi(z - 1, 0)
 		var z1 := mini(z + 1, fd - 1)
@@ -111,3 +116,47 @@ static func form_image(heights: PackedFloat32Array, w: int, d: int, ext: Vector2
 	var img := Image.create_from_data(fw, fd, false, Image.FORMAT_RGBAF, out.to_byte_array())
 	img.convert(Image.FORMAT_RGBAH)
 	return img
+
+
+## The fine heights `hf` (fw x fd texels over `ext` metres) low-passed to about COARSE_M, on the
+## fine grid: their least-squares plane taken off, Lanczos down, cubic back up, the plane put back.
+static func _coarse_heights(
+	hf: PackedFloat32Array, fw: int, fd: int, ext: Vector2
+) -> PackedFloat32Array:
+	# The plane h = c + a u + b v over texel offsets (u, v) from the grid's middle: on a regular grid
+	# the offsets are orthogonal, so each grade is its own ratio.
+	var mu := (fw - 1) * 0.5
+	var mv := (fd - 1) * 0.5
+	var su := 0.0
+	var sv := 0.0
+	var suu := 0.0
+	var svv := 0.0
+	var sh := 0.0
+	for z in fd:
+		var v := z - mv
+		for x in fw:
+			var u := x - mu
+			var h := hf[z * fw + x]
+			su += u * h
+			sv += v * h
+			suu += u * u
+			svv += v * v
+			sh += h
+	var a := su / suu
+	var b := sv / svv
+	var c := sh / (fw * fd)
+	var res := PackedFloat32Array()
+	res.resize(fw * fd)
+	for z in fd:
+		for x in fw:
+			res[z * fw + x] = hf[z * fw + x] - (c + a * (x - mu) + b * (z - mv))
+	var img := Image.create_from_data(fw, fd, false, Image.FORMAT_RF, res.to_byte_array())
+	img.resize(
+		maxi(2, roundi(ext.x / COARSE_M)), maxi(2, roundi(ext.y / COARSE_M)), Image.INTERPOLATE_LANCZOS
+	)
+	img.resize(fw, fd, Image.INTERPOLATE_CUBIC)
+	var hc := img.get_data().to_float32_array()
+	for z in fd:
+		for x in fw:
+			hc[z * fw + x] += c + a * (x - mu) + b * (z - mv)
+	return hc

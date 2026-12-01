@@ -3104,6 +3104,23 @@ and torture sheets, the score tables) and the card's handoff
   GPU at home zoom (round 3, r3-main-r3, 4 windows of 4 s each, window means): +0.029 / +0.068 ms on an
   authored map, +0.062 / +0.084 ms on the hilltop, the second r3 run 0.02 to 0.04 ms above the first
   on identical code (drift); round 2 measured +0.016 / +0.090 and +0.039 / +0.091 the same way.
+- **Relief polish (card look-relief-polish, 2026-11-30; look-pending, artifacts only: strength, hues
+  and the dusk split unchanged).** (1) The coarse pass of `GroundFormMap` runs on the heights less their
+  least-squares plane, added back after: the resizes clamp at the map's edge, and on a 45 m map (four
+  coarse texels) a plane tilted 0.02 read 0.002 to 0.005 at the edge texels against 0.022 in the middle.
+  The resizes are linear, so a feature's coarse slope is what it was (odd-reflection padding fixed the
+  plane too but doubled a pond's slope at a near edge and moved the hilltop's by up to half). (2) Gentle
+  ground takes the steps only where its own slope follows the landform's (`RELIEF_FOLLOW` 0.1 to 0.45 of
+  the landform's slope along its fall; steep faces exempt): the soft dark band beside the pond at dusk
+  went. (3) In the sun the relief takes the place of the cliff's lit lip (`f_lip`): the lip's lift and
+  gold under the relief's steps were the lime rim along a grass crest and the acid strip above the
+  hilltop riser at dusk. (4) Bare ground (rock, or red over green in its lit colour, `RELIEF_BARE` 0.02
+  to 0.12) takes rock's family: the amber dusk lift (the path's edge was an orange rim), the sienna noon
+  half-tone and no teal at noon (a riser's dirt lobe was dusty rose-taupe). Left: the hilltop top's
+  shade plane in `h_riser_noon` is real gentle fall (the fine landform and the pixel's own slope both
+  follow it), and its soft edge is the `RELIEF_T0`..`RELIEF_T1` window; narrowing that changes every
+  gentle edge. GPU at home zoom (polish-main-polish, window means): authored -0.009 / +0.033 ms, hilltop
+  +0.004 / +0.028 ms, the second polish run 0.03 ms above the first (drift): no measurable cost.
   The first relief (card terraform-p3-shore-and-rock part b) averaged the shade field's own gradient
   over four taps 4 m away, and look-relief's direction A added four diagonal taps 12 m away with a
   strike test on the steep blend: both drew a GHOST of every small steep feature at each tap's offset
