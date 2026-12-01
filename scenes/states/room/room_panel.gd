@@ -597,6 +597,25 @@ func _fit_drawer() -> void:
 		(layout as Container).queue_sort()
 
 
+## The drawer form's height with its whole column shown (the play screen's content-sized room
+## card asks for it; the card caps it and the column scrolls past that). 0 outside the drawer.
+func content_height() -> float:
+	if not in_drawer or column_scroll == null:
+		return 0.0
+	var layout := column_scroll.get_parent() as Control
+	var column := column_scroll.get_child(0) as Control
+	return (
+		layout.get_combined_minimum_size().y
+		- column_scroll.get_combined_minimum_size().y
+		+ column.get_combined_minimum_size().y
+	)
+
+
+## The drawer form's column (the card refits when its minimum changes); null outside the drawer.
+func content_column() -> Control:
+	return column_scroll.get_child(0) as Control if in_drawer and column_scroll != null else null
+
+
 ## Scroll the drawer's column, or the room's shelf, to the selected shelf row and the changes or
 ## missing line under it when it scrolls, so the map the action names, and its own actions, are
 ## in view.

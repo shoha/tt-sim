@@ -164,22 +164,25 @@ func _all_tokens() -> Array:
 
 
 ## The time pebble (the GM's): opens the Visuals under it on the pane last shown (Sky the first
-## time), or closes them. Events open the same panel on their own pane.
+## time), or closes them.
 func _on_time_pressed() -> void:
-	if level_edit_panel.is_open and level_edit_panel.open_pane_id() != LevelEditPanel.EVENTS_ID:
-		level_edit_panel.close()
-		return
 	if level_edit_panel.is_open:
-		level_edit_panel.open_pane(LevelEditPanel.PANE_IDS[0])
+		level_edit_panel.close()
 		return
 	level_edit_panel.open()
 
 
+## The Events pebble (the GM's): its card rises from it (HUD's events_card), the pane made and
+## handed to the brushes on the first open (round 5: Events no longer share the Visuals' drawer).
 func _on_events_pressed() -> void:
-	if level_edit_panel.open_pane_id() == LevelEditPanel.EVENTS_ID:
-		level_edit_panel.close()
-		return
-	level_edit_panel.open_pane(LevelEditPanel.EVENTS_ID)
+	var card := hud.events_card
+	if not card.visible and card.get_child_count() == 0 and play_events != null:
+		var pane := EventsPane.new()
+		pane.name = "EventsPane"
+		card.add_child(pane)
+		play_events.attach_pane(pane)
+	card.visible = not card.visible
+	_sync_picked()
 
 
 ## The Visuals went away: their rail goes with them (only the time pebble brings them back).
@@ -212,10 +215,8 @@ func _game_measure_tool() -> Node:
 func _sync_picked(_arg: Variant = null) -> void:
 	if hud == null:
 		return
-	var pane := level_edit_panel.open_pane_id()
-	var visuals_open := level_edit_panel.is_open
-	hud.set_picked(hud.time_pebble, visuals_open and pane != LevelEditPanel.EVENTS_ID)
-	hud.set_picked(hud.events_pebble, visuals_open and pane == LevelEditPanel.EVENTS_ID)
+	hud.set_picked(hud.time_pebble, level_edit_panel.is_open)
+	hud.set_picked(hud.events_pebble, hud.events_card.visible)
 	hud.set_picked(hud.name_pebble, room_drawer.is_open)
 	hud.set_picked(hud.tokens_pebble, _browser.visible)
 	var tool := _game_measure_tool()
@@ -338,10 +339,6 @@ func setup(level_play_controller: LevelPlayController) -> void:
 		if level_edit_panel.is_pane_built(LevelEditPanel.EVENTS_ID):
 			play_events.attach_pane(level_edit_panel.events_pane)
 		level_edit_panel.events_pane_built.connect(play_events.attach_pane)
-		play_events.armed_changed.connect(
-			func(tool_id: StringName) -> void:
-				level_edit_panel.set_rail_item_active(LevelEditPanel.EVENTS_ID, tool_id != &"")
-		)
 		# The board is the GM's while they work: the first press sends the drawer aside (its
 		# look changes stay, as on any close; the rail item opens it again).
 		play_events.stroke_started.connect(

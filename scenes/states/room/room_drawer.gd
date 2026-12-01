@@ -7,9 +7,11 @@ extends DrawerContainer
 ## moves the table there, or saves or discards a changed map's changes from its row (the table's
 ## own too, read again each time it opens; TableMover.attach_panel()); everyone sees who is here.
 ## Over it the GM's Save map (the play screen's one save, moved here from the bottom corner); alone
-## at a table that is all the panel holds. Tab opens and closes it, only at a table
-## (tab_toggles()). Its own handle is hidden (the pebble is the handle); the one-item rail stays
-## as its open state. A player arriving or leaving sounds as in the room (the panel's own).
+## at a table it holds Save map and one line that says there is no room and how to make one. Tab
+## opens and closes it, only at a table (tab_toggles()). Its own handle is hidden (the pebble is
+## the handle); the one-item rail stays as its open state. A player arriving or leaving sounds as
+## in the room (the panel's own). The card is as tall as what it holds (fit mode, refit when the
+## column changes), on the plates' paper, 16 px in from the edge (round 5: one paper, no blank).
 
 signal move_table_requested(key: String)
 signal leave_requested
@@ -24,6 +26,11 @@ const WIDTH := RoomPanel.SIDE_WIDTH
 const RAIL_ID := &"room"
 ## The panel's top: under the map name pebble (the HUD's edge, a pebble and its gap).
 const TOP := 64.0
+## What the card says alone at a table (no session, so no code and no shelf).
+const OFFLINE_WORDS := (
+	"You are playing alone, so there is no room. To invite players, host a game from the main"
+	+ " menu."
+)
 
 ## Cleared by tests before adding, so the panel never reads NetworkManager.
 @export var connect_network := true
@@ -33,12 +40,17 @@ var available := false
 
 var panel: RoomPanel
 var save_pebble: Pebble
+var offline_label: Label
+
+var _fit_queued := false
 
 
 func _on_ready() -> void:
 	drawer_width = WIDTH
 	tab_top_margin = TOP
 	fit_height = true
+	panel_variation = &"PlayCard"
+	edge_inset = PlayHud.EDGE
 	rail_items = [{"id": RAIL_ID, "icon": "users", "tooltip": "The room (Tab)"}]
 	save_pebble = Pebble.make("Save map", "device-floppy")
 	save_pebble.name = "SaveMapPebble"
@@ -47,6 +59,13 @@ func _on_ready() -> void:
 	save_pebble.visible = false
 	save_pebble.pressed.connect(func() -> void: save_requested.emit())
 	content_container.add_child(save_pebble)
+	offline_label = Label.new()
+	offline_label.name = "OfflineWords"
+	offline_label.theme_type_variation = &"SettingSentence"
+	offline_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	offline_label.visible = false
+	content_container.add_child(offline_label)
+	offline_label.text = OFFLINE_WORDS
 	hide_handle.call_deferred()
 	panel = RoomPanel.new()
 	panel.name = "RoomPanel"
@@ -55,8 +74,12 @@ func _on_ready() -> void:
 	content_container.add_child(panel)
 	panel.move_table_requested.connect(_on_move_table_requested)
 	panel.leave_requested.connect(_on_leave_requested)
+	var column := panel.content_column()
+	if column != null:
+		column.minimum_size_changed.connect(_queue_fit)
 	if connect_network:
 		NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
+	_queue_fit()
 
 
 ## The table changes under the drawer (a token moved, the look): in a session its row reads
@@ -64,7 +87,27 @@ func _on_ready() -> void:
 func _on_opened() -> void:
 	if connect_network and NetworkManager.is_networked():
 		panel.refresh()
+	_queue_fit()
 	drawer_moved.emit()
+
+
+## Refits the card to what it holds at the end of this frame (any number of changes coalesce).
+func _queue_fit() -> void:
+	if _fit_queued:
+		return
+	_fit_queued = true
+	_fit_card.call_deferred()
+
+
+## The card's height: its margin's (Save map, the offline words) plus the room's whole column.
+func _fit_card() -> void:
+	_fit_queued = false
+	if _margin == null or not is_inside_tree():
+		return
+	var want := _margin.get_combined_minimum_size().y
+	if panel.visible:
+		want += panel.content_height() - panel.get_combined_minimum_size().y
+	fit_panel_height(want)
 
 
 func _on_closed() -> void:
@@ -79,7 +122,10 @@ func _exit_tree() -> void:
 ## The session part shows in a session only; the panel closes when it cannot open (no map).
 func update_visibility() -> void:
 	visible = true
-	panel.visible = not connect_network or NetworkManager.is_networked()
+	var in_session := not connect_network or NetworkManager.is_networked()
+	panel.visible = in_session
+	offline_label.visible = not in_session
+	_queue_fit()
 	if not available and is_open:
 		close()
 
@@ -89,6 +135,7 @@ func update_visibility() -> void:
 func show_save(shown: bool, enabled: bool) -> void:
 	save_pebble.visible = shown
 	save_pebble.disabled = not enabled
+	_queue_fit()
 
 
 ## Opens or closes the panel when it can open (the map name pebble).

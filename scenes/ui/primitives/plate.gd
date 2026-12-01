@@ -18,9 +18,10 @@ signal more_pressed
 signal row_built(index: int, row: Button)
 
 const WIDTH := 220.0
-const HEAD_H := 36.0
+## The mock's closed plate (30 px at 720 with the plate's pads) and its rows 32 px apart (round 5).
+const HEAD_H := 28.0
 const ROW_H := 34.0
-const GAP := 8.0
+const GAP := 6.0
 const ROW_CAP := 5
 
 @export var open: bool = true:
@@ -61,12 +62,12 @@ func _init() -> void:
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_column = VBoxContainer.new()
 	_column.name = "Column"
-	_column.theme_type_variation = &"BoxContainerSnug"
+	_column.theme_type_variation = &"PlateColumn"
 	add_child(_column)
 	_build_head()
 	_rows = VBoxContainer.new()
 	_rows.name = "Rows"
-	_rows.theme_type_variation = &"BoxContainerSnug"
+	_rows.theme_type_variation = &"PlateColumn"
 	_column.add_child(_rows)
 
 

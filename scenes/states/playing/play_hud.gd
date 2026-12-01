@@ -28,6 +28,8 @@ const NAME_MAX := 320.0
 const TIME_MAX := 300.0
 ## The bottom row's pebbles share one width, the widest word's.
 const ACTION_MIN := 120.0
+## The Events card's width (the pane's own room in the old drawer, 318, and the card's pads).
+const EVENTS_W := 334.0
 
 var plates: PlayPlates
 var name_pebble: Pebble
@@ -37,6 +39,9 @@ var measure_pebble: Pebble
 var settings_pebble: Pebble
 var events_pebble: Pebble
 var leave_pebble: Pebble
+## The GM's Events (fire and collapse), a card on the plates' paper rising from the Events pebble,
+## as tall as its pane; the gameplay menu fills it and shows it.
+var events_card: PanelContainer
 
 var _left: VBoxContainer
 var _actions: HBoxContainer
@@ -78,6 +83,14 @@ func _init() -> void:
 	leave_pebble = _pebble("LeavePebble", PlayWords.say(&"leave"), "door-exit", leave_pressed)
 	leave_pebble.hint = PlayWords.say(&"leave_tip")
 	add_child(leave_pebble)
+	events_card = PanelContainer.new()
+	events_card.name = "EventsCard"
+	events_card.theme_type_variation = &"PlayCard"
+	events_card.custom_minimum_size = Vector2(EVENTS_W, 0)
+	events_card.visible = false
+	add_child(events_card)
+	events_card.minimum_size_changed.connect(_layout)
+	events_card.visibility_changed.connect(_layout)
 	resized.connect(_layout)
 	_actions.resized.connect(_layout)
 	time_pebble.resized.connect(_layout)
@@ -112,6 +125,8 @@ func set_time(words: String, can_set: bool, tip: String) -> void:
 func set_gm(is_gm: bool) -> void:
 	tokens_pebble.visible = is_gm
 	events_pebble.visible = is_gm
+	if not is_gm:
+		events_card.visible = false
 	_layout.call_deferred()
 
 
@@ -163,6 +178,14 @@ func _layout() -> void:
 	var row := _actions.get_combined_minimum_size()
 	_actions.size = row
 	_actions.position = Vector2(roundf((canvas.x - row.x) * 0.5), canvas.y - EDGE - row.y)
+	if events_card.visible:
+		# Centred over its pebble, kept on the canvas, its foot a gap above the row.
+		var card := events_card.get_combined_minimum_size()
+		card.y = minf(card.y, canvas.y - EDGE * 2.0 - row.y - GAP)
+		events_card.size = card
+		var centre := _actions.position.x + events_pebble.position.x + events_pebble.size.x * 0.5
+		var x := clampf(roundf(centre - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
+		events_card.position = Vector2(x, _actions.position.y - GAP - card.y)
 	var top := EDGE + Pebble.HEIGHT + GAP
 	plates.fit_height(maxf(canvas.y - top - (EDGE + Pebble.HEIGHT + GAP * 2.0), Plate.HEAD_H))
 	if is_inside_tree():

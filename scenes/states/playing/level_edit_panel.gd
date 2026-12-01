@@ -76,6 +76,10 @@ const RAIL_FOOTER_ITEMS: Array[Dictionary] = [
 ## How long the foot takes to fade in when the first change stands.
 const FOOT_FADE_S := 0.18
 
+## Whether Events has a rail item here (the play screen's Events open from their own pebble, so the
+## gameplay menu's panel clears it in its scene).
+@export var events_in_rail := true
+
 ## The panes, each made on its first read or show (see the header).
 var sun_pane: SunPane:
 	get:
@@ -122,6 +126,7 @@ var _close_prompt: Node = null
 var _shown_pane: StringName = &"sun"
 ## The foot's fade in, replaced by the next one.
 var _foot_tween: Tween
+var _fit_queued := false
 
 @onready var save_button: Button = %SaveButton
 @onready var revert_button: Button = %RevertButton
@@ -135,9 +140,15 @@ func _on_ready() -> void:
 	# Under the play HUD's time pebble, which opens it (UI mix card 5); its rail comes and goes
 	# with it.
 	tab_top_margin = RoomDrawer.TOP
+	# As tall as the pane on show, on the plates' paper, 16 px in from the edge (round 5 of card 5:
+	# no full-height drawer, one paper).
 	fit_height = true
+	panel_variation = &"PlayCard"
+	edge_inset = PlayHud.EDGE
 	play_sounds = true
 	rail_items = RAIL_ITEMS.duplicate()
+	if not events_in_rail:
+		rail_items = rail_items.filter(func(item: Dictionary) -> bool: return item.id != EVENTS_ID)
 	rail_footer_items = RAIL_FOOTER_ITEMS.duplicate()
 
 	var margin_node := _panel.get_child(0) as MarginContainer
@@ -158,6 +169,10 @@ func _on_ready() -> void:
 		_stack.add_pane_builder(id, _make_pane.bind(id))
 	_stack.add_pane_builder(EVENTS_ID, EventsPane.new)
 	_stack.pane_built.connect(_on_pane_built)
+	_stack.pane_built.connect(
+		func(_id: StringName, pane: Control) -> void: pane.minimum_size_changed.connect(_queue_fit)
+	)
+	pane_requested.connect(_queue_fit.unbind(1))
 
 	# Pinned footer: the scene-defined ButtonsRow moves under the stack.
 	# remove_child() clears `owner` on the moved subtree, which breaks the
@@ -229,6 +244,23 @@ func _on_pane_built(id: StringName, pane: Control) -> void:
 	if pane is SkyPane:
 		(pane as SkyPane).set_map_options(_has_map_defaults, _has_map_sky)
 	(pane as LevelEditPane).load_state(_state)
+
+
+## Refits the card to the pane on show at the end of this frame (changes coalesce).
+func _queue_fit() -> void:
+	if _fit_queued:
+		return
+	_fit_queued = true
+	_fit_card.call_deferred()
+
+
+## The card's height: the margin's (the pane's head, the foot) with the stack's share swapped for
+## the pane's own, as the map tools' card does (AuthoringChrome.panel_height).
+func _fit_card() -> void:
+	_fit_queued = false
+	if _stack == null or _stack.current == &"" or not is_inside_tree():
+		return
+	fit_panel_height(AuthoringChrome.panel_height(_margin, _stack, _stack.get_pane(_stack.current)))
 
 
 ## The look panes made so far (the others hold the initialized state unchanged).
