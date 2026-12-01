@@ -675,6 +675,12 @@ coordinate, lateral, foot and white over the rect from the snapshots; WaterField
 finish it. On the corpus it matches WaterField on the bridged document (mean 0.012 m, p95 0.10 m over
 shared wet samples) except where the bridged field lays a 3 cm film: its river profile finds the
 derive's deeper carve undermined (645 samples), and WL holds water there.
+A riffle's white is `TerraWaterField.RIFFLE_WHITE` (0.9; the document path keeps
+`WaterFieldStroke.RIFFLE_WHITE` 0.6), card water-data-model W1g: at 0.6 the step's energy after the
+shader's power (0.52) sat on its blob noise's median, so whether a step drew one slab or two to four
+specks was the noise's phase at that spot, on a straight as on a bend (a clock sweep of one straight 4 %
+step: one slab at one phase, two or three pieces at the other three). At 0.9 every step is one bold
+white shape across the channel and only its carried tail breaks into blobs.
 
 A pond's level (GAP-P2, same card) is its rim's lowest point as the rivers that do not flow into it
 carve it (`pond_carved_level`: their bank cut, or their own water level in the channel), found every
