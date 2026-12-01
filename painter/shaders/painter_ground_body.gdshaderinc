@@ -352,9 +352,9 @@ uniform sampler2D zone2_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone2_present = false;
 uniform sampler2D water_weights : hint_default_black, filter_linear, repeat_disable;
 uniform bool water_present = false;
-// Probe water-live-tiles (never merges): the wet dressing per derive tile (GroundGrid.upload_wet,
+// Live water (card water-tiles-build): the wet dressing per derive tile (GroundGrid.upload_wet,
 // TerraDerive.tile_bytes kind 6: 34 x 34 RGBA8 on the document grid with a one-sample apron), read
-// in place of water_weights while grid_wd_on, so a held landing's bed draws in its own frame.
+// in place of water_weights while grid_wd_on, so a held landing's bed and shore draw in its own frame.
 uniform sampler2DArray grid_wd : hint_default_black, filter_linear, repeat_disable;
 uniform bool grid_wd_on = false;
 
@@ -593,6 +593,19 @@ vec4 zone(vec2 xz) {
 	}
 	vec2 size = vec2(textureSize(zone_map, 0));
 	return textureLod(zone_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0);
+}
+
+// The shore role's share at map-frame point `xz`, `zone_a` the zone map's (its shore channel). While
+// the ground reads the derive's wet dressing tiles (grid_wd_on: a live Water stroke and after it),
+// at least the dressing's own bed and shore there, as the zone map takes them
+// (PainterZoneMaps.zone_region: max of R and G), so a held stroke's sand lands with its bed instead
+// of when the zone map is rebuilt after the release (W2b).
+float zone_shore(vec2 xz, float zone_a) {
+	if (!grid_wd_on) {
+		return zone_a;
+	}
+	vec4 wd = grid_wd_at((xz - layer_grid_origin) / layer_grid_step);
+	return max(zone_a, max(wd.r, wd.g));
 }
 
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
@@ -836,7 +849,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 			role = z2.r >= z2.g && z2.r >= z2.b ? 5 : (z2.g >= z2.b ? 6 : 7);
 		}
 	}
-	if (zb.a + (p_noise(p * 0.8 + 61.0) - 0.5) * 0.3 > 0.5) {
+	if (zone_shore(q + w, zb.a) + (p_noise(p * 0.8 + 61.0) - 0.5) * 0.3 > 0.5) {
 		role = 4;
 	}
 	float scorch_rim = 0.0;

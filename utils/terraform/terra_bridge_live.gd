@@ -10,9 +10,11 @@ extends RefCounted
 ## dressing WD (GroundGrid.upload_wet, kind 6, read by the painted ground in place of its whole-map
 ## texture). The painted water follows the landing too (TerraBridge.land's held follow), and the
 ## grid draws in the painted water's own material, stepping aside wherever it has drawn. No water
-## collision is built while the stroke is held, and the plants are hidden from the derive's WL over
-## its changed rect (written into the stroke's own copy of the document-grid levels, write_doc over
-## that rect only).
+## collision is built while the stroke is held, and no plant is hidden on the CPU: the plants
+## standing in the water collapse in their own shaders from the grid's layers (WaterGrid,
+## shaders/live_water_hide.gdshaderinc), and the stroke's wet rect is kept for the release (drop()).
+## The painted ground's shore role takes the wet dressing's bed and shore from the same kind 6
+## layers (painter_ground_body's zone_shore), so the sand lands with the bed, not at the release.
 ##
 ## The release (convert_start(), convert_land()): the derive's water converted to bodies on a
 ## worker (TerraBridge._convert over a snapshot), then written into the document (_apply_water).
@@ -55,12 +57,7 @@ static func prepare(bridge: TerraBridge) -> void:
 		terrain.ground_grid.upload_wet(Rect2i(), derive)
 		terrain.ground_grid.set_wet_tiles(true)
 	bridge.session.take_live_water()
-	var root := bridge.session.get_parent() as Node3D
-	if root != null:
-		var lv := TerraWaterBodies.of(root).levels()
-		bridge.live_levels = lv.duplicate()
-		bridge.live_levels["h"] = (lv.h as PackedFloat32Array).duplicate()
-		bridge.live_levels["wl"] = (lv.wl as PackedFloat32Array).duplicate()
+	bridge.live_wet = Rect2i()
 	bridge.live_usec = {"prepare": Time.get_ticks_usec() - t0}
 
 
@@ -78,18 +75,37 @@ static func settle(bridge: TerraBridge) -> void:
 	_follow_tiles(bridge, -1, false)
 
 
-## The water grid goes and the ground reads its whole-map wet dressing again (a release once the
-## painted water has drawn it all, TerraWaterLive._drop_step).
+## True while the water editor lands the release's water or the scatter regenerates (its pending
+## requests included): TerraWaterLive keeps the water grid until both are done.
+static func settling(bridge: TerraBridge) -> bool:
+	var editor := bridge._editor_now()
+	var water: WaterEditor = editor.get("water") if editor != null else null
+	var scatter := bridge._scatter()
+	return (water != null and water.is_working()) or (scatter != null and scatter.is_regenerating())
+
+
+## The water grid goes (a release once the painted water has drawn it all, TerraWaterLive
+## ._drop_step). The plants its layers collapsed in their shaders are collapsed on the CPU in the
+## same frame (TerraBridge._hide_wet by the grid's own rule, WaterGrid.deep_at, over the stroke's
+## `live_wet`), so none draws again when the collapse's globals go off with the grid. The scatter's
+## regeneration has usually taken them out by then (it keeps plants out of the water written at the
+## release); the few it kept are dropped once it is done (TerraBridge._show_hidden).
 static func drop(bridge: TerraBridge) -> void:
 	var terrain := bridge._terrain()
 	if terrain == null:
 		return
 	var grid := WaterGrid.of(terrain)
-	if grid != null:
-		grid.queue_free()
+	if grid == null:
+		return
+	if bridge.live_wet.has_area():
+		bridge._hide_wet(bridge.live_wet, {"deep": grid.deep_at})
+		bridge.live_hid = bridge.last_hidden > 0 or bridge.live_hid
+		bridge.live_usec["drop_hidden"] = bridge.last_hidden
+		bridge.live_wet = Rect2i()
+	grid.queue_free()
 
 
-## The landing (see the header); `held` also hides the plants in the new water.
+## The landing (see the header); `held` also grows the stroke's wet rect (`live_wet`).
 static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 	var session := bridge.session
 	var derive := session.settled_derive() if session != null else null
@@ -112,16 +128,11 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 		note("bed", sample)
 	var t2 := Time.get_ticks_usec()
 	var wet := TerraBridge.doc_rect(wl) if wl.has_area() else Rect2i()
-	if held and wet.has_area() and not bridge.live_levels.is_empty():
-		derive.call("write_doc", "H2", wet, bridge.live_levels.h)
-		derive.call("write_doc", "WL", wet, bridge.live_levels.wl)
-		bridge._hide_wet(wet, bridge.live_levels)
-		bridge.live_hid = true
+	if held and wet.has_area():
+		bridge.live_wet = bridge.live_wet.merge(wet) if bridge.live_wet.has_area() else wet
 	bridge.live_usec = {
 		"water": t1 - t0,
 		"bed": t2 - t1,
-		"hide": Time.get_ticks_usec() - t2,
-		"hidden": bridge.last_hidden if held else 0,
 		"rect": wet.get_area(),
 		"layers": layers,
 	}

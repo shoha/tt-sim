@@ -519,6 +519,8 @@ void vertex() {
 		alive = false;
 	}
 #endif
+	// A tree standing in a held live Water stroke's water collapses (live_water_hide, W2b).
+	alive = alive && live_water_keep(MODEL_MATRIX[3].xyz) > 0.5;
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.

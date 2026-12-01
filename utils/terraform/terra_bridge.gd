@@ -133,12 +133,13 @@ var bed_msec := 0
 ## Live water (TerraWaterLive, TerraBridgeLive): `live_hold` while a live stroke is held (its
 ## landings draw from the derive's tiles; the plants hidden stay hidden); `live_usec` the last held
 ## landing's costs; `live_flight` the frame of the pointer sample whose held derive is in flight (or
-## last derived), for the pen-to-pixel log; the stroke's own document-grid levels.
+## last derived), for the pen-to-pixel log; `live_wet` the document samples the stroke's landings
+## moved the water of (the release's plant hide, TerraBridgeLive.drop).
 var live_hold := false
 var live_hid := false
 var live_usec: Dictionary = {}
 var live_flight := -1
-var live_levels: Dictionary = {}
+var live_wet := Rect2i()
 
 var session: TerraSession = null
 var _editor: WeakRef = null
@@ -619,7 +620,7 @@ func _hide_wet(rect: Rect2i, levels: Dictionary = {}) -> void:
 	var started := Time.get_ticks_usec()
 	if scatter.hidden == null:
 		scatter.hidden = (load(SCATTER_HIDE) as GDScript).new()
-	# `levels`: a live stroke's own copy (TerraBridgeLive), else the water to play on's.
+	# `levels`: a live stroke's rule (TerraBridgeLive.drop), else the water to play on's.
 	var wet := levels.duplicate() if not levels.is_empty() else TerraWaterBodies.of(root).levels()
 	wet["rect"] = rect
 	wet["world"] = MaskBrush.sample_rect_to_world(session.doc, rect)

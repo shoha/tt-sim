@@ -57,6 +57,8 @@ global uniform vec4 canopy_fade_view;
 global uniform vec4 canopy_brush;
 global uniform vec4 canopy_cut;
 #include "res://shaders/screen_dither_include.gdshaderinc"
+// A held live Water stroke's water collapses the trees standing in it (W2b).
+#include "res://shaders/live_water_hide.gdshaderinc"
 // 1 = flat faces get broad strokes in the neighbouring tone and edge accents (round 4);
 // 0 = round 3's cut-paper faces, for the before and after.
 uniform float flat_fix = 1.0;

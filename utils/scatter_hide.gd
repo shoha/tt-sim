@@ -48,9 +48,9 @@ func is_empty() -> bool:
 	return _rows.is_empty()
 
 
-## Hides the rows of `scatter` standing in `wet`'s water (wet_rows; `wet` also holds "world", the
-## map XZ rect of its "rect"): their settled instances collapse now and cells_applied names their
-## cells. Returns how many rows it newly hid.
+## Hides the rows of `scatter` standing in `wet`'s water (wet_rows, or deep_rows when `wet` holds
+## "deep"; `wet` also holds "world", the map XZ rect of its "rect"): their settled instances
+## collapse now and cells_applied names their cells. Returns how many rows it newly hid.
 func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
 	last_collapsed = 0
 	var world: Rect2 = wet["world"]
@@ -64,7 +64,7 @@ func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
 		var hit := 0
 		for asset_id: String in by_asset:
 			var rows: PackedFloat32Array = by_asset[asset_id]
-			var at := wet_rows(rows, wet)
+			var at := deep_rows(rows, world, wet["deep"]) if wet.has("deep") else wet_rows(rows, wet)
 			if at.is_empty():
 				continue
 			var keys := _keys_of(scatter, cell, asset_id, rows)
@@ -234,6 +234,19 @@ static func wet_rows(rows: PackedFloat32Array, wet: Dictionary) -> PackedInt32Ar
 			continue
 		var i := c * nx + a
 		if wl[i] - h[i] >= DEPTH_M:
+			out.append(r)
+	return out
+
+
+## The indices of the rows of `rows` inside map XZ rect `world` for which `deep` (map XZ ->
+## bool, a live stroke's rule: WaterGrid.deep_at, the plants' shader collapse asked on the CPU) is
+## true.
+static func deep_rows(rows: PackedFloat32Array, world: Rect2, deep: Callable) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	var stride := MapDocument.ROW_STRIDE
+	for r in rows.size() / stride:
+		var at := Vector2(rows[r * stride], rows[r * stride + 2])
+		if world.has_point(at) and bool(deep.call(at)):
 			out.append(r)
 	return out
 

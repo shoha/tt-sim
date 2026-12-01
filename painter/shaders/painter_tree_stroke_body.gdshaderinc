@@ -1208,6 +1208,10 @@ void vertex() {
 	}
 	// tt-sim: the canopy fade's key for the whole stroke; a stem's strokes stay (-1).
 	v_key = stem18 ? -1.0 : fract(rnd * 7.31 + 0.13);
+	// A tree standing in a held live Water stroke's water collapses (live_water_hide, W2b).
+	if (live_water_keep(MODEL_MATRIX[3].xyz) < 0.5) {
+		VERTEX = vec3(0.0);
+	}
 }
 
 void fragment() {

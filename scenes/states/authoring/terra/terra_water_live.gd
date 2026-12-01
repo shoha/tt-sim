@@ -44,7 +44,11 @@ const DROP_FRAMES := 2
 ## The pool's stub (map metres) before the pointer has moved.
 const POOL_STUB_M := 0.1
 
-## The same-frame landing (see the header). The joiner decision is part b's (W2b).
+## The held derive cost past which the Joiner lets it land on the next frame (W2b, at the Joiner).
+const JOIN_MAX_USEC := 5000
+
+## The same-frame landing (see the header), taken only while the last held derive cost at most
+## JOIN_MAX_USEC.
 static var join := true
 
 ## True: a Water press on an active core is live (the game). False: the release path.
@@ -161,6 +165,14 @@ class Joiner:
 			return
 		if not (live.is_drawing() or live.is_stroking()):
 			return
+		# W2b's decision: the join's wait is the derive's time on the frame's critical path, so it
+		# joins only while the stroke's derive is cheap (a river's 3 ms: 9.6 ms frames against 6.7 a
+		# frame later, and one frame less to the pixel); a dearer one (a pond's 9 ms: 19.0 ms frames
+		# against 5.7) lands on the next frame, as with `join` off.
+		if not live.frames.is_empty():
+			var stages: Dictionary = live.frames[live.frames.size() - 1].get("derive", {})
+			if int(stages.get("total", 0)) > JOIN_MAX_USEC:
+				return
 		var s := live._terra().session() if live._terra() != null else null
 		if s == null or s.bridge == null:
 			return
@@ -399,7 +411,11 @@ func _drop_step() -> void:
 		return
 	var bridge := s.bridge as TerraBridge
 	var view := bridge.water_view()
-	if bridge.water_waiting() or (view != null and bool(view.call("updating"))):
+	var busy := bridge.water_waiting() or (view != null and bool(view.call("updating")))
+	# W2b: the grid (and the plants' shader collapse with it) also outlives the scatter's
+	# regeneration after the release, which takes the drowned plants out itself, so the drop's CPU
+	# hide finds none and the painted trees are not regathered a second time.
+	if busy or TerraBridgeLive.settling(bridge):
 		_drop_frames = DROP_FRAMES
 		return
 	_drop_frames -= 1

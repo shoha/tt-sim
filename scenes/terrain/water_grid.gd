@@ -8,7 +8,9 @@ extends Node3D
 ## .tile_bytes kind 7, 66 x 66 RGF: level and depth). A landing re-uploads only the layers of the
 ## tiles whose WL changed (upload(), from the derive's wl_rect) and shows a tile's mesh only while
 ## the derive says it holds water (tile_has_water), so a held stroke's water draws in the frame its
-## derive lands, with no whole-map work. The meshes are made the first time their tile is wet.
+## derive lands, with no whole-map work. The meshes are made the first time their tile is wet. The
+## same layers collapse the plants standing in the water (shaders/live_water_hide.gdshaderinc,
+## global uniforms on while the grid stands; W2b), so the hold hides no plant on the CPU.
 ##
 ## The material. Under the painted look the tiles draw with the painted water's own material
 ## (painter_water.gdshader, `wg_on` per instance): the same palette, strokes and clock as the
@@ -30,6 +32,11 @@ const LAYERS_UNIFORM := &"wg_layers"
 const TILES_X_UNIFORM := &"wg_tiles_x"
 ## How far above and below a tile's ground its AABB reaches (the water stands within it).
 const AABB_PAD_M := 20.0
+## The plants' collapse globals (shaders/live_water_hide.gdshaderinc; project.godot shader_globals):
+## on from the grid's attach until it is freed.
+const PLANT_HIDE := &"live_water"
+const PLANT_HIDE_B := &"live_water_b"
+const PLANT_HIDE_TEX := &"live_water_tex"
 
 ## Layers uploaded since build, and the microseconds and layers of the last upload().
 var layers_uploaded := 0
@@ -61,6 +68,7 @@ static func attach(terrain: Node3D, derive: RefCounted, painted: Material = null
 	grid.name = NAME
 	grid._build(derive, painted as ShaderMaterial)
 	terrain.add_child(grid)
+	grid._set_plant_hide(true)
 	return grid
 
 
@@ -126,6 +134,42 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 	for t in _tx * _ty:
 		if bool(derive.call("tile_has_water", t)):
 			_show(t, true, derive)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_set_plant_hide(false)
+
+
+## The plants' collapse (shaders/live_water_hide.gdshaderinc) on over this grid's layers, or off.
+## The layers are on the derive's map frame; the plants ask in world space, so the terrain's
+## transform (a uniform scale and a shift) maps them, read once here.
+func _set_plant_hide(on: bool) -> void:
+	if not on:
+		RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4.ZERO)
+		return
+	var parent := get_parent() as Node3D
+	var to_world := Transform3D()
+	if parent != null and parent.is_inside_tree():
+		to_world = parent.global_transform
+	var o := to_world * Vector3(_origin.x, 0.0, _origin.y)
+	var scale := to_world.basis.get_scale()
+	var per_m := Vector2(1.0 / (_step.x * scale.x), 1.0 / (_step.y * scale.z))
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE, Vector4(o.x, o.z, per_m.x, per_m.y))
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4(_tx, 1.0, _w, _h))
+
+
+## Whether the layers as uploaded hold water at least ScatterHide.DEPTH_M deep at the derive sample
+## nearest map point `at`: the plants' collapse rule (live_water_hide), asked on the CPU at the
+## release (TerraBridgeLive.drop).
+func deep_at(at: Vector2) -> bool:
+	var s := Vector2i(((at - _origin) / _step).round())
+	if s.x < 0 or s.y < 0 or s.x >= _w or s.y >= _h:
+		return false
+	var t := s / TILE
+	var img := _images[t.y * _tx + t.x]
+	return img.get_pixel(s.x - t.x * TILE + 1, s.y - t.y * TILE + 1).g >= ScatterHide.DEPTH_M
 
 
 func _image(derive: RefCounted, t: int) -> Image:
