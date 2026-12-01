@@ -112,8 +112,8 @@ static func run(base: Node, step: Dictionary) -> String:
 			var menu := _menu(base)
 			if menu == null:
 				return "settings not open"
-			menu.section_rail.pick_look = int(step.get("look", 1)) as IconRail.PickLook
-			return "section pick %s" % IconRail.PickLook.keys()[menu.section_rail.pick_look]
+			# One pick since board item 103 ("A: ink pill"): the step only reports it.
+			return "section pick PILL (%s)" % menu.section_rail.selected
 		"save":
 			return _save(base, step)
 		"cleanup":

@@ -570,16 +570,17 @@ picked control, a focused one and one both picked and focused each read by shape
 labelled rail item draws its ring outside the whole item (`IconRail.focused_tab_rect()`, its glyph
 `RailTabGlyph` with no ring of its own).
 
-The tab strips' pick (rounds 4 and 4c, the owner's note on board item 97; the choice waits on
-board item 103): every tab strip marks its pick one way, `IconRail.STRIP_PICK` (`IconRail.PickLook`),
-so the owner's pick applies to the Settings sections (`SettingsMenu.SECTION_PICK`, the rail's
-`pick_look`) and the asset browser's kinds (a native `TabContainer` themed by
-`IconRail.strip_variation(look)`) at once. `PILL` (A) is the ink pill round icon and word; `TAB`
-(B, the default) is the ink pill as a folder tab, its foot square and run down onto a 2 px ink rule
-under the whole strip (`TAB_RULE`, full width, `TabContainerFolder`), the focus ring kept
-`TAB_RING_CLEAR` above the rule; `WELL` (C) is a sunken well of the inset fill with an ink tick
-under the word (`TabContainerWell`). A host whose chrome follows the look listens to
-`IconRail.pick_look_changed` (the Settings header's soft rule shows under A and C, not under B).
+The tab strips' pick (the owner on board item 103, 2026-12-01: "A: ink pill"): every tab strip
+marks its pick with the ink pill, round icon and word, cream on it. The Settings sections are a
+labelled `IconRail`, whose `_draw_chip` draws the pill behind the picked item (its first pill on
+the cards' left edge through `SectionRailMargin`); the asset browser's kinds are a native
+`TabContainer` in the theme's own pill tabs. The folder tab on a rule (B) and the sunken well (C)
+were offered beside it and are gone, with `IconRail.PickLook`, `STRIP_PICK` and the
+`TabContainerFolder` and `TabContainerWell` variations. The Settings header's soft rule always
+shows, in a 4 px box (the `SettingsHeaderRule` HSeparator variation), and the list runs down to
+the footer's top (`SettingsListBleed`'s negative bottom margin), so a card the list's foot cuts
+shows its top under the MoreBelowFade band; `SettingsChrome.fit_foot` keeps that true at every
+window height.
 A focusable rail with `one_stop` is one keyboard stop (UI_TASTE I2): the picked item alone takes
 Tab, the arrow keys along the strip move the pick and the focus, wrapping.
 
