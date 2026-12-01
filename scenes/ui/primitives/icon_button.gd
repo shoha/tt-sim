@@ -40,6 +40,13 @@ static var _warned_icons: Dictionary = {}
 		rail_glyph = value
 		_refresh_icon()
 
+## A bare rail's glyph: 24 px rather than 20 (the RailGlyph variations), so its strokes keep
+## their weight at 720 (IconRail's items that are not on pebbles).
+@export var heavy_glyph: bool = false:
+	set(value):
+		heavy_glyph = value
+		_refresh_icon()
+
 ## The glyph on a parchment pebble of its own (IconPebble: the map tools' Undo, Redo and Save).
 @export var pebble: bool = false:
 	set(value):
@@ -98,13 +105,18 @@ func _refresh_icon() -> void:
 	if not is_node_ready():
 		return
 	if active:
-		theme_type_variation = &"RailIconActive" if rail_glyph else &"IconButtonActive"
+		if rail_glyph:
+			theme_type_variation = &"RailIconActive"
+		else:
+			theme_type_variation = &"RailGlyphActive" if heavy_glyph else &"IconButtonActive"
 	elif primary:
 		theme_type_variation = &"IconPrimary"
 	elif pebble:
 		theme_type_variation = &"RailPebble" if rail_glyph else &"IconPebble"
 	elif rail_glyph:
 		theme_type_variation = &"RailIcon"
+	elif heavy_glyph:
+		theme_type_variation = &"RailGlyph"
 	else:
 		theme_type_variation = &"IconButtonDisc" if disc else &"IconButton"
 	# A flat button draws no stylebox at all, so the disc never showed: a disc, a pebble and the

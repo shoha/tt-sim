@@ -516,7 +516,16 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   closed and open (the chevron), then a bare 100 ft map saved as `_u1_ui_hud` and played
   (the input hint bar). `probes/ui_primitives.gd report` logs the underline against the
   selected item's centre, the chevron's rect against its title and the hint bar's rect
-  against the window. The job deletes `_u1_ui_hud` at the end (`cleanup`).
+  against the window. The job deletes `_u1_ui_hud` at the end (`cleanup`). First, the UI mix's
+  primitives gallery (card 2, about 24 s alone with `--only "gallery_*"`; `--full` for 1:1
+  pixels): `probes/ui_gallery.gd` covers the window with every primitive in every state (rest,
+  hover, press, picked, focus, disabled) on the sheet, the parchment and two desk wood tones,
+  then a cards page (SettingCards, Plates, seat discs, KeyChips placed in odd boxes), at
+  1920x1080 and 1280x720. `probes/ui_contrast.gd` writes `contrast.txt` (text 4.5:1 on its
+  glyph cores, rims, rings and tracks 3:1 on their strongest pixel, icons 3:1 on a 2x2 block so
+  a hairline fails; disabled parts, pebble edges and desk-only misfits as info) and
+  `probes/ui_align.gd` writes `align.txt` (each SettingCard's middle against its control's,
+  the insets, each pebble's cap band against its middle, each placed KeyChip's room).
 - `jobs/licences_look.json`: the Licences page (about 25 s), at 1600x900: Settings on About, the
   page as opened, the Core library (credit line), Tabler Icons with the notice pane focused,
   the engine's own notice and the engine components list scrolled

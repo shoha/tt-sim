@@ -8,14 +8,17 @@ extends GutTest
 func test_the_control_sits_on_the_cards_middle_with_the_padding() -> void:
 	var toggle := CheckButton.new()
 	var card := SettingCard.make("Show grid", "Lines over the board every five feet.", toggle)
-	card.theme = ThemeColors.paper_theme()
-	card.size = Vector2(896, SettingCard.HEIGHT)
-	add_child_autofree(card)
+	# In a column, as a screen lays its cards out. Round 1 sized a bare card before it entered
+	# the tree: off the tree the theme has not reached the children, so the minimum it latched
+	# (94, the engine's default CheckButton and panel) never shrank back to the themed 72.
+	var column := VBoxContainer.new()
+	column.theme = ThemeColors.paper_theme()
+	column.size = Vector2(896, 0)
+	column.add_child(card)
+	add_child_autofree(column)
 	await wait_process_frames(2)
-	# OPEN (handoff ui-mix-primitives): with a switch and two lines the card measures 94, not
-	# the mock's 72; the next card finds which piece is taller than its type and pins 72 here.
 	gut.p("setting card height %.1f" % card.size.y)
-	assert_gte(card.size.y, SettingCard.HEIGHT)
+	assert_eq(card.size.y, SettingCard.HEIGHT, "a switch card with two lines is 72 px tall")
 	var middle := card.size.y * 0.5
 	var rect := Rect2(toggle.get_global_position() - card.get_global_position(), toggle.size)
 	assert_almost_eq(rect.get_center().y, middle, 0.5, "the control on the card's middle")

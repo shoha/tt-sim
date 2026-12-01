@@ -31,6 +31,27 @@ func test_a_pebble_is_forty_tall_and_fits_its_words() -> void:
 	assert_eq(pebble.theme_type_variation, &"Pebble")
 
 
+## Round 2's gallery: a Primary and a Picked pebble cut their words ("Start pl...") once _draw gave
+## the words their bolder variation, since the label emits theme_changed before its font cache
+## updates; the pebble refits after it (deferred).
+func test_bolder_words_never_cut_once_drawn() -> void:
+	var row := HBoxContainer.new()
+	_root.add_child(row)
+	var pebbles: Array[Pebble] = []
+	for kind in [Pebble.Kind.PRIMARY, Pebble.Kind.PICKED, Pebble.Kind.QUIET]:
+		var pebble := Pebble.make("Start play", "player-play", kind)
+		row.add_child(pebble)
+		pebbles.append(pebble)
+	await wait_process_frames(4)
+	for pebble in pebbles:
+		var words := pebble.words_label()
+		var font := words.get_theme_font(&"font")
+		var px := words.get_theme_font_size(&"font_size")
+		var need := font.get_string_size(pebble.words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		assert_false(pebble.is_cut(), "%s keeps its words" % words.theme_type_variation)
+		assert_gte(words.size.x + 0.5, need, "%s: the label fits" % words.theme_type_variation)
+
+
 func test_kinds_pick_their_variations() -> void:
 	var pebble := _pebble("Open")
 	var expected := {

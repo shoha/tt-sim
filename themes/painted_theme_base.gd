@@ -297,6 +297,11 @@ func _define_flat_buttons() -> void:
 	define_variant_style("RailIcon", "IconButton", {icon_max_width = 26})
 	define_variant_style("RailPebble", "IconPebble", {icon_max_width = 26})
 	define_variant_style("RailIconActive", "IconButtonActive", {icon_max_width = 26})
+	# A bare rail's glyph (the drawers' and the Settings rails): 24 px, so Tabler's 2/24 stroke
+	# lands near 2 px at 720 (20 px drew 1.55 px hairlines, UI mix card 2), and with the flat
+	# pads it fills IconRail's 36 px item exactly.
+	define_variant_style("RailGlyph", "IconButton", {icon_max_width = 24})
+	define_variant_style("RailGlyphActive", "IconButtonActive", {icon_max_width = 24})
 	# On a picture (a level card's overflow menu): the same button on a small raised disc with a
 	# pencil edge, so its glyph reads over a dark thumbnail as over a light one.
 	var disc := box(c(ThemeColors.SURFACE_RAISED), RADIUS_PILL, 4, 4, edge(1, c(ThemeColors.EDGE)))

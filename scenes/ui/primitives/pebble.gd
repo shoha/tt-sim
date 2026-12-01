@@ -126,6 +126,14 @@ func _init() -> void:
 	_chevron.pivot_offset = Vector2(CHEVRON, CHEVRON) * 0.5
 	_chevron.visible = false
 	resized.connect(_layout)
+	# The words and the count are measured with their own theme, which reaches them after the
+	# pebble's ENTER_TREE and changes again when _draw picks the words' variation: refit on each,
+	# or the pebble keeps the width of the engine's default font and cuts its words (UI mix
+	# card 2 round 2: "Settin...", "Start pl...", a 60 px count chip). Deferred: a Control emits
+	# theme_changed before it refreshes its own font cache, so a refit in the signal measures
+	# the font it had.
+	_words.theme_changed.connect(_refit, CONNECT_DEFERRED)
+	_count_label.theme_changed.connect(_refit, CONNECT_DEFERRED)
 
 
 ## A pebble of `kind` with `text` and an optional icon, ready to add.

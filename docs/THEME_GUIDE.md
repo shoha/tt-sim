@@ -567,7 +567,15 @@ and `PebbleSoft` is the pebble with soft words that still acts (Settings' Reset 
 changed; Apply at rest is a disabled `Pebble`, `PebblePrimary` while a change is pending). The
 focus ring is 3 px of ink outside a 1 px cream gap, 4 px out. The switch is 52x28 (a 20 px cream
 knob 4 px in), the slider a 6 px track and fill with a 22 px cream knob ringed in ink. A toast's
-kind glyph sits on a disc tinted with its role (`GlyphDiscState` ... `GlyphDiscDanger`).
+kind glyph sits on a disc tinted with its role (`GlyphDiscState` ... `GlyphDiscDanger`). A bare
+rail's glyph (`IconRail` items not on pebbles: the drawers' rails, Settings' sections) is 24 px
+(`RailGlyph`, `RailGlyphActive`; `IconButton.heavy_glyph`), since Tabler's 2/24 stroke at 20 px
+drew 1.55 px hairlines at 720; with the flat pads it fills the rail's 36 px item exactly.
+
+The gallery (`tools/render_jobs/jobs/ui_primitives_look.json`, `--only "gallery_*"`) shows every
+primitive in every state on the sheet, the parchment and the desk's wood at 1080 and 720, and its
+probes measure them from the window's pixels: `probes/ui_contrast.gd` (`contrast.txt`) and
+`probes/ui_align.gd` (`align.txt`). Run it after a change to a primitive or its variations.
 
 `LevelCard`'s overflow button uses the `dots-vertical` icon (`assets/icons/ui/dots-vertical.svg`).
 

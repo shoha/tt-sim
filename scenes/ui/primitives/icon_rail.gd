@@ -80,6 +80,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.custom_minimum_size = Vector2(item_size, item_size)
 	button.rail_glyph = chip
 	button.pebble = chip
+	button.heavy_glyph = not chip
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	button.set_meta("ui_silent", true)
 	button.pressed.connect(_on_item_pressed.bind(id))
