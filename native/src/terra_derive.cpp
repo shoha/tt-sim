@@ -325,7 +325,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 23 shore gaps";
+	return "terra 24 drawn water";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -442,6 +442,15 @@ bool TerraDerive::set_prim(int64_t id, int64_t type, const PackedFloat32Array &d
 	int i = find(int(id));
 	if (i >= 0) {
 		Prim old = prims[i];
+		// A river replaced by a river of its kind and header seeds no rect (card water-data-model, from
+		// the probe water-live-data): the water solve marks from its first changed point (solve_water).
+		const size_t head = old.type == KIND_RIVER_DRAWN ? 3 : 2;
+		if (is_river_kind(old.type) && old.type == np.type && old.d.size() >= head &&
+				np.d.size() >= head && std::equal(old.d.begin(), old.d.begin() + head, np.d.begin())) {
+			prims[i] = np;
+			changed_ids.insert(np.id);
+			return true;
+		}
 		seed(old, influence(old));
 		prims[i] = np;
 	} else {
@@ -565,7 +574,7 @@ void TerraDerive::solve_water(Pass &ps) {
 	const bool full = ps.full;
 	Water old = std::move(water);
 	water = Water();
-	water_geometry(water, ps.river_p, ps.pond_p, g);
+	water_geometry(water, ps.river_p, ps.pond_p, g, &old);
 	water_topology(water, g, H0.data());
 	std::unordered_map<int, int> old_pond, old_river;
 	for (int i = 0; i < int(old.ponds.size()); i++) {
@@ -634,23 +643,61 @@ void TerraDerive::solve_water(Pass &ps) {
 			r.chute = o->chute;
 			r.falls = o->falls;
 		}
-		if (!o || !same_shape) {
+		if (!o) {
 			river_moved[ri] = 1;
 			moved.add(r.rect, g);
 			falls_changed = true;
 			return;
 		}
+		// A river whose drawn course changed from drawn point j0 on (its flip, width and depth the same)
+		// marks only its course from there, the old and the new, grown by the carve's reach and backed up
+		// by the chute shoulder's arc; its levels are compared over the unchanged prefix below. A flip
+		// (or a new width or depth) marks the whole river, old and new (set_prim seeded neither).
+		int common = r.l.n();
+		if (!same_shape) {
+			bool local = o->flipped == r.flipped && o->hw == r.hw && o->depth == r.depth && o->drawn.n() >= 2 &&
+					r.drawn.n() >= 2;
+			river_moved[ri] = 1;
+			falls_changed = true;
+			if (!local) {
+				moved.add(r.rect, g);
+				moved.add(o->rect, g);
+				return;
+			}
+			int m = std::min(o->drawn.n(), r.drawn.n());
+			int j0 = 0;
+			while (j0 < m && o->drawn.x[j0] == r.drawn.x[j0] && o->drawn.z[j0] == r.drawn.z[j0]) {
+				j0++;
+			}
+			int jb = std::max(0, j0 - int(std::ceil(CHUTE_SHOULDER_M / RIVER_DS)) - 2);
+			double reach = r.hw + STAGES[S_CARVE].reach_m;
+			for (const Line *ln : { &o->drawn, static_cast<const Line *>(&r.drawn) }) {
+				double x0 = 1e30, z0 = 1e30, x1 = -1e30, z1 = -1e30;
+				for (int j = jb; j < ln->n(); j++) {
+					x0 = std::min(x0, ln->x[j]);
+					x1 = std::max(x1, ln->x[j]);
+					z0 = std::min(z0, ln->z[j]);
+					z1 = std::max(z1, ln->z[j]);
+				}
+				if (x0 <= x1) {
+					moved.add(g.rect_world(x0 - reach, z0 - reach, x1 + reach, z1 + reach), g);
+				}
+			}
+			common = jb;
+		}
 		// A moved level moves the receivers too; a moved chute line (card terraform-p2-chutes: it runs
-		// past the step that made it) only recarves its own reach of the bed.
+		// past the step that made it) only recarves its own reach of the bed. Compared by DRAWN index
+		// (the same points either way round), over the unchanged course.
 		int k0 = -1, k1 = -1;
 		bool level_moved = false;
-		for (int k = 0; k < r.l.n(); k++) {
-			bool lv = std::memcmp(&r.level[k], &o->level[k], sizeof(float)) != 0;
-			bool ch = k >= int(o->chute.size()) || k >= int(r.chute.size()) ||
-					std::memcmp(&r.chute[k], &o->chute[k], sizeof(float)) != 0;
+		for (int j = 0; j < common; j++) {
+			int k = r.flipped ? r.l.n() - 1 - j : j, q = o->flipped ? o->l.n() - 1 - j : j;
+			bool lv = std::memcmp(&r.level[k], &o->level[q], sizeof(float)) != 0;
+			bool ch = q >= int(o->chute.size()) || k >= int(r.chute.size()) ||
+					std::memcmp(&r.chute[k], &o->chute[q], sizeof(float)) != 0;
 			if (lv || ch) {
-				k0 = k0 < 0 ? k : k0;
-				k1 = k;
+				k0 = (k0 < 0 || k < k0) ? k : k0;
+				k1 = std::max(k1, k);
 				level_moved = level_moved || lv;
 			}
 		}
@@ -1191,9 +1238,9 @@ Dictionary TerraDerive::derive_now() {
 		ps.stage_p[k->stage].push_back(&p);
 		ps.stage_k[k->stage].push_back(k);
 		ps.stage_r[k->stage].push_back(k->shape() == KIND_STAMP ? influence(p) : Rect{});
-		if (p.type == KIND_RIVER) {
+		if (is_river_kind(p.type)) {
 			ps.river_p.push_back(&p);
-		} else if (p.type == KIND_POND) {
+		} else if (is_pond_kind(p.type)) {
 			ps.pond_p.push_back(&p);
 		}
 	}
@@ -1762,6 +1809,8 @@ Dictionary TerraDerive::water_records() const {
 		d["pts"] = pts;
 		d["hw"] = r.hw;
 		d["depth"] = r.depth;
+		// True when the line runs against the drawn order (drawn uphill, or a stored flow sign of -1).
+		d["flipped"] = r.flipped;
 		// The carve's level line per point (River::chute): the level, eased down each chute's ramp.
 		PackedFloat32Array chute;
 		for (float v : r.chute) {
@@ -1778,13 +1827,42 @@ Dictionary TerraDerive::water_records() const {
 		Dictionary d;
 		d["id"] = p.id;
 		d["level"] = p.level;
+		// A dabbed pond (kind 19) has no outline: Classic's bodies conversion refuses it.
+		d["dabbed"] = !p.caps.empty();
 		ponds.push_back(d);
 	}
 	out["ponds"] = ponds;
 	return out;
 }
 
+Vector2 TerraDerive::dab_pond_us() const {
+	double build = 0.0, raster = 0.0;
+	for (const Pond &p : water.ponds) {
+		if (!p.caps.empty()) {
+			build += p.build_us;
+			raster += p.raster_us;
+		}
+	}
+	return Vector2(real_t(build), real_t(raster));
+}
+
+PackedFloat32Array TerraDerive::river_course(int64_t kind, const PackedFloat32Array &data) const {
+	Prim p;
+	p.id = 0;
+	p.type = int(kind);
+	p.d.assign(data.ptr(), data.ptr() + data.size());
+	Line l = terra::river_course(p);
+	PackedFloat32Array out;
+	for (int k = 0; k < l.n(); k++) {
+		out.push_back(float(l.x[k]));
+		out.push_back(float(l.z[k]));
+	}
+	return out;
+}
+
 void TerraDerive::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("river_course", "kind", "data"), &TerraDerive::river_course);
+	ClassDB::bind_method(D_METHOD("dab_pond_us"), &TerraDerive::dab_pond_us);
 	ClassDB::bind_method(D_METHOD("version"), &TerraDerive::version);
 	ClassDB::bind_method(D_METHOD("fall_level", "x", "top", "bottom", "depth"), &TerraDerive::fall_level);
 	ClassDB::bind_method(D_METHOD("setup", "w", "h", "extent"), &TerraDerive::setup);

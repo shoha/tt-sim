@@ -92,6 +92,12 @@ const POND_FADE_S := 0.2
 const POND_BLOB_M := 2.0
 const POND_BLOB_SHARE := 0.35
 const POND_DISSOLVE := 0.25
+## The pointer over water (surface_hit()): water this much over the ground covers it, and a
+## surface point within this of the level it was solved for stands on it; up to this many moves
+## to a higher surface, and this many samples down the ray past a lower one.
+const SURFACE_MIN_M := 0.02
+const SURFACE_TRIES := 4
+const SURFACE_MARCH := 8
 
 ## The tile (Shape), the depth class a stroke makes (WaterBody.Depth) and a river's flow
 ## speed (WaterBody speed).
@@ -346,6 +352,59 @@ func hit_past_edge(origin: Vector3, direction: Vector3) -> Vector3:
 		return Vector3.INF
 	var t := (gesture.height - origin.y) / direction.y
 	return origin + direction * t if t > 0.0 else Vector3.INF
+
+
+## The Water tool aims at what the author sees: over water the pointer's ray stops at the water
+## surface (the drawn level), not at the bed under it (W1f: a Ctrl bite aimed at a pond's water
+## landed 2.4 to 3.6 m along the view, where the ray met the 2 m deep basin's floor).
+func hit_surface(
+	editor: AuthoringEditor, origin: Vector3, direction: Vector3, ground: Vector3
+) -> Vector3:
+	var doc := editor.document
+	if doc == null or doc.water_bodies.is_empty():
+		return ground
+	var courses := WaterGeometry.river_courses(doc)
+	var level_of := func(at: Vector3) -> float:
+		var local := editor.to_map(at)
+		var level := WaterGeometry.level_at(doc, Vector2(local.x, local.z), -1, courses)
+		if level == WaterGeometry.DRY:
+			return -INF
+		return editor.to_world(Vector3(local.x, level, local.z)).y
+	return surface_hit(origin, direction, ground, level_of)
+
+
+## Where the ray from `origin` along `direction` first meets water on its way down to the ground
+## point `ground` it met: the ray at the water level over `ground` (`level_of`: a world point to
+## the water's world height there, -INF dry), moved up to a higher surface it crosses first (a
+## reach above a step) or down the ray to the first sample under water when that level stands
+## over nothing (a lower reach past a step); `ground` itself when no water covers it. Pure.
+static func surface_hit(
+	origin: Vector3, direction: Vector3, ground: Vector3, level_of: Callable
+) -> Vector3:
+	if direction.y > -1e-4:
+		return ground
+	var level: float = level_of.call(ground)
+	if level <= ground.y + SURFACE_MIN_M:
+		return ground
+	for i in SURFACE_TRIES:
+		var at := origin + direction * ((level - origin.y) / direction.y)
+		var there: float = level_of.call(at)
+		if absf(there - level) <= SURFACE_MIN_M:
+			return at
+		if there > level:
+			level = there
+			continue
+		# Past this point's water (a lower reach, or a shore): march down the ray to the ground.
+		for k in range(1, SURFACE_MARCH + 1):
+			var f := float(k) / SURFACE_MARCH
+			var p := at.lerp(ground, f)
+			var lv: float = level_of.call(p)
+			if lv >= p.y:
+				# Where the ray reaches that level, but never above the last sample found dry.
+				var f_lv := (at.y - lv) / (at.y - ground.y)
+				return at.lerp(ground, clampf(f_lv, f - 1.0 / SURFACE_MARCH, f))
+		return ground
+	return ground
 
 
 ## Carves the river drawn so far (the release) with half-width `half_width`. Returns false

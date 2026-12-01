@@ -39,6 +39,13 @@ const TAIL_M := 6.0
 const OWN_LEVEL_M := 0.35
 ## The flow map's speed scale (the spike's).
 const FLOW_SPEED := 0.8
+## A riffle's white at its step (card water-data-model W1g; WaterFieldStroke.RIFFLE_WHITE, 0.6, on
+## the document path). The shader whitens where its world blob noise stands over 1 - energy^1.3: at
+## 0.6 (0.52 after the power) the step sat on the noise's median, so a step drew one slab where the
+## noise ran high and two to four specks where it ran low, on a straight as on a bend (a clock sweep
+## of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step itself is white
+## whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the blobs as it fades.
+const RIFFLE_WHITE := 0.9
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -422,7 +429,7 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 	var rs := WaterFieldStroke.RIFFLE_SLOPE
 	for from in range(1, count - 1):
 		var e := smoothstep(rs.x, rs.y, absf(lev[from + 1] - lev[from - 1]) / (2.0 * ts))
-		e *= WaterFieldStroke.RIFFLE_WHITE
+		e *= RIFFLE_WHITE
 		if e <= 0.0 or _on_face(from * ts, steps):
 			continue
 		for c in mini(carry, count - 1 - from) + 1:

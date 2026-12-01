@@ -133,6 +133,53 @@ and the update equals build step are tests). A water kind is the exception: wate
 solve, so a new one (a spring, say) is an edit of `terra_water.cpp`. A new rule is one row in
 `ground_rules.json`; a new stage is a `StageDef` row and its body.
 
+### Drawn water
+
+Card water-data-model (`terra 24 drawn water`; W1 of the live water build, from the probe
+`water-live-data`, `D:/dev/tabletop/docs/research/2026-11-30-live-water-architecture/`). Kinds 4 and 5
+stay the shapes a generator writes (a finished course, a closed outline: landforms' rivers and
+lakes); kinds 18 and 19 are the shapes a hand draws. New ids rather than 4 and 5 redefined: a lake
+as dabs would be lossy, and the generators' rivers keep the outlet sweep whose falls and chutes the
+low-falls tests pin.
+
+- **Drawn river (18, `river_drawn`): [width, depth, flow, x, z ...]**, the line as recorded. The
+  derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
+  stations, every chord held within half a half-width), and its reaches are built from the pressed
+  end (`anchored_down`, or `anchored_up` when it runs against its drawing), so a tip that grows never
+  moves a level more than 12 m behind it and the release lands 0 m2. The flow sign (+1, -1, 0 for
+  the ground at the ends) holds unless the ends contradict it by more than `FLOW_GUARD_M` (0.5 m),
+  the guard against a sign decided on a misleading start.
+- **Its step grammar is kind 4's** (W1b): each reach stands its dead band under its top (a head or
+  a fall's foot, with no arc behind it, reads the ground `LEAD_M` 6 m ahead: no brim-full head, a
+  plunge pool under a fall); a reach shorter than 6 m runs on as the reach the ground would start
+  next, so steep slopes group into fewer, taller steps (0.15: 1.40 m chutes, as kind 4); a short
+  reach that a fall or the open end cuts off keeps the level above while the ground holds it with
+  0.05 m to spare, else (under `FALL_RUN` above a fall) becomes the fall's face. Only the tip zone
+  (`TIP_M` 11 m) is re-decided as the outlet sweep would: a short last group stops at the end's
+  ground, and a short joined last reach pulls the one above it down to the join (a 10 m flank into
+  the main river is one reach, as kind 4). Where the law wins: kind 4 decides reaches from the
+  outlet and merges back 25 m and more, so an open drawn river may keep a riffle 2 to 5 m before its
+  end (0.05 and 0.10 slopes: one step more than kind 4), and a 0.30 slope groups in 2.1 to 2.25 m
+  chutes where kind 4's merge order makes some 2.70 m falls. `test_terra_reaches` and
+  `test_terra_low_falls` run every ground as both kinds.
+- **Dabbed pond (19, `pond_dabs`): [depth, ax, az, bx, bz, r ...]**, capsules in the order laid; a
+  negative r is a dry dab (the last dab over a point decides it). The derive keeps the pond's signed
+  distance per sample between derives, so an append updates only around its dab; an undo is the
+  replace with the dabs from before (a truncate), which rebuilds it whole. A pond erased whole holds
+  no water and no record. The bridge rasterises its `pond_mask` from the dabs, holes included.
+- **Every river replace** (either kind) marks only from its first changed point (`solve_water`),
+  and the bank noise reads the drawn arc, so a growing tip does not slide it.
+- **Tools.** The pond brush lays dabbed ponds (a press inside or a stroke touching one appends to
+  it; an erase appends dry dabs or removes a pond it covers); a press inside an outline pond still
+  merges into its outline. A stroke's frames are kept as few capsules (`TerraWaterTools.with_capsule`:
+  one a frame cost the derive and the bridge's mask per capsule, 355 for a 5 m pond stroke, and the
+  water landed about 1 s after its carve; merged within 2 % of the radius it is 18, and the water
+  lands with the carve); the bridge rasterises a dabbed pond's mask row by row
+  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) with the flow sign
+  of its ends (`TerraWaterTools.flow_sign`: decided at 0.15 m of drop).
+- **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
+  river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
+
 ## Sculpt kinds and folding
 
 Card terraform-p2-sculpt-kinds (2026-11-22) ported today's sculpt (`HeightBrush`, `HeightStroke`)
@@ -628,6 +675,12 @@ coordinate, lateral, foot and white over the rect from the snapshots; WaterField
 finish it. On the corpus it matches WaterField on the bridged document (mean 0.012 m, p95 0.10 m over
 shared wet samples) except where the bridged field lays a 3 cm film: its river profile finds the
 derive's deeper carve undermined (645 samples), and WL holds water there.
+A riffle's white is `TerraWaterField.RIFFLE_WHITE` (0.9; the document path keeps
+`WaterFieldStroke.RIFFLE_WHITE` 0.6), card water-data-model W1g: at 0.6 the step's energy after the
+shader's power (0.52) sat on its blob noise's median, so whether a step drew one slab or two to four
+specks was the noise's phase at that spot, on a straight as on a bend (a clock sweep of one straight 4 %
+step: one slab at one phase, two or three pieces at the other three). At 0.9 every step is one bold
+white shape across the channel and only its carried tail breaks into blobs.
 
 A pond's level (GAP-P2, same card) is its rim's lowest point as the rivers that do not flow into it
 carve it (`pond_carved_level`: their bank cut, or their own water level in the channel), found every

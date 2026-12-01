@@ -596,6 +596,7 @@ func _resolve_hit() -> void:
 		if not ground.is_empty():
 			hit = ground.position
 			hit_normal = ground.normal
+			_stop_at_surface(origin, direction)
 		return
 	var space := _world_viewport.find_world_3d().direct_space_state
 	if space == null:
@@ -615,6 +616,18 @@ func _resolve_hit() -> void:
 		return
 	hit = result.position
 	hit_normal = result.normal
+	_stop_at_surface(origin, direction)
+
+
+## Lets the mode stop the ray short of the ground it met (BrushMode.hit_surface: the Water tool
+## aims at the water surface over water, not the bed under it); a surface point faces up.
+func _stop_at_surface(origin: Vector3, direction: Vector3) -> void:
+	if editor == null or mode == null:
+		return
+	var stop := mode.hit_surface(editor, origin, direction, hit)
+	if stop != hit:
+		hit = stop
+		hit_normal = Vector3.UP
 
 
 ## The id of the authored structure whose collision (a roof, a wall) the pointer's ray meets first,

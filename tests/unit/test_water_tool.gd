@@ -796,6 +796,43 @@ func test_an_uphill_stroke_previews_its_flow_downhill() -> void:
 	assert_eq(uphill[0], Vector2(6, -8), "a stroke up the tier runs down it")
 
 
+## The Water tool aims at what the author sees (W1f): over water the pointer's ray stops at the
+## water surface, not at the bed under it (a Ctrl bite aimed at a 2 m deep pond landed 2.4 to 3.6 m
+## along the view); over dry ground, or a bank inside a river's reach, it keeps the ground.
+func test_the_water_tool_aims_at_the_water_surface_not_the_bed() -> void:
+	var origin := Vector3(-10.0, 10.0, 0.0)
+	var down := Vector3(1.0, -1.0, 0.0).normalized()
+	var pond := func(p: Vector3) -> float: return 0.0 if absf(p.x) < 5.0 else -INF
+	var near := Vector3.ONE * 1e-4
+	var on := WaterBrush.surface_hit(origin, down, Vector3(2.0, -2.0, 0.0), pond)
+	assert_almost_eq(on, Vector3.ZERO, near, "the bed at x 2 is seen through the surface at x 0")
+	var dry := Vector3(6.0, -6.0, 0.0)
+	assert_eq(WaterBrush.surface_hit(origin, down, dry, pond), dry, "dry ground keeps its point")
+	var bank := Vector3(-1.0, 1.0, 0.0)
+	assert_eq(WaterBrush.surface_hit(origin, down, bank, pond), bank, "a bank over the level")
+	# A reach above a step (x under 1.5, level 1) the ray crosses before the lower one's (-1).
+	var stepped := func(p: Vector3) -> float:
+		return 1.0 if p.x < 1.5 else (-1.0 if p.x < 5.0 else -INF)
+	var upper := WaterBrush.surface_hit(origin, down, Vector3(3.0, -3.0, 0.0), stepped)
+	assert_almost_eq(upper, Vector3(-1.0, 1.0, 0.0), near, "the higher surface it meets first")
+	var level := WaterBrush.surface_hit(origin, Vector3(0, -1, 0), Vector3(-10, -2, 0), pond)
+	assert_eq(level, Vector3(-10, -2, 0), "dry straight down")
+	# The editor's hook reads the document's water: a ray into the tier fall's pool stops on it.
+	var made := _tier_fall_edited()
+	var doc: MapDocument = made[0]
+	var editor: AuthoringEditor = made[1]
+	var pool: WaterBody = doc.water_bodies[-1]
+	var bed := Vector3(0.0, 0.0, 8.0)
+	bed.y = editor.ground_height_at(bed)
+	assert_lt(bed.y, pool.level_m - 0.1, "the pool's bed lies under its water")
+	var eye := bed + Vector3(0.0, 10.0, 10.0)
+	var ray := (bed - eye).normalized()
+	var stop := WaterBrush.new().hit_surface(editor, eye, ray, bed)
+	assert_almost_eq(stop.y, pool.level_m, 1e-3, "stops at the pool's level")
+	assert_almost_eq(stop.z - bed.z, pool.level_m - bed.y, 1e-3, "short of the bed along the view")
+	assert_eq(BrushMode.new().hit_surface(editor, eye, ray, bed), bed, "other tools keep the ground")
+
+
 ## The editor's batch readers (card painter-release-frame) answer as their per-point originals:
 ## LineRibbon.height_reader as ground_height_at (the ribbon's ground), the brush's ground_reader as
 ## WaterEdit.water_ground_at at the map point, over the tier, the river and the pool below it.
