@@ -26,8 +26,8 @@ signal pick_look_changed(look: int)
 ## - PILL (A): the ink pill round icon and word, cream on it (the small controls' pick).
 ## - TAB (B): the ink pill as a folder tab, its foot square and run down onto an ink rule under
 ##   the whole rail, so the picked section is joined to the content it shows.
-## - WELL (C): a sunken well of the inset fill with its top shade, icon and word staying ink, and
-##   an ink tick under the word.
+## - WELL (C): a sunken well of the inset fill with its top shade and an ink edge, icon and word
+##   staying ink, and an ink tick under the word.
 enum PickLook { PILL, TAB, WELL }
 
 ## How every tab strip in the game marks its pick: the Settings sections (SettingsMenu.SECTION_PICK)
@@ -55,6 +55,9 @@ const TAB_RULE := 2.0
 ## WELL: the inner top shade's depth, and the ink tick under the word (its width and height, and
 ## its gap above the well's foot).
 const WELL_SHADE := 3
+## WELL: the well's ink edge, its width and the ink's strength (about 5.7:1 on the sheet at 0.8).
+const WELL_EDGE := 2
+const WELL_EDGE_INK := 0.8
 const TICK_SIZE := Vector2(16.0, 3.0)
 const TICK_FOOT := 4.0
 ## TAB: the clear band kept between a focus ring's foot and the rule, so the ring never crosses it.
@@ -335,10 +338,11 @@ func is_item_visible(id: StringName) -> bool:
 	return _items.has(id) and _items[id].visible
 
 
-## Gives the item's button keyboard focus (when the rail is focusable and the item shows).
-func grab_item_focus(id: StringName) -> void:
+## Gives the item's button keyboard focus (when the rail is focusable and the item shows), without
+## its ring when [param hide_ring] (a sheet opened with the pointer).
+func grab_item_focus(id: StringName, hide_ring: bool = false) -> void:
 	if focusable and _buttons.has(id) and is_item_visible(id):
-		(_buttons[id] as Control).grab_focus()
+		(_buttons[id] as Control).grab_focus(hide_ring)
 
 
 ## Under one_stop only the picked item is a Tab stop; the rest take focus from a click alone.
@@ -562,6 +566,17 @@ func _draw_well(rect: Rect2) -> void:
 	shade.anti_aliasing_size = 0.7
 	shade.set_corner_radius_all(CHIP_RADIUS)
 	draw_style_box(shade, rect)
+	# The well's edge in ink: the pick's cue at rest, without the focus ring (the fill alone is
+	# 1.15:1 on the sheet; ui-mix-settings-polish P2-3).
+	var edge := StyleBoxFlat.new()
+	edge.draw_center = false
+	var ink := ThemeColors.of(self, ThemeColors.TEXT)
+	ink.a *= WELL_EDGE_INK
+	edge.border_color = ink
+	edge.set_border_width_all(WELL_EDGE)
+	edge.anti_aliasing_size = 0.7
+	edge.set_corner_radius_all(CHIP_RADIUS)
+	draw_style_box(edge, rect)
 	var tick := StyleBoxFlat.new()
 	tick.bg_color = ThemeColors.of(self, ThemeColors.TEXT)
 	tick.set_corner_radius_all(int(TICK_SIZE.y))

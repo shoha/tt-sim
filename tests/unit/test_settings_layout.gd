@@ -327,26 +327,78 @@ func test_a_sheet_opened_onto_a_short_tab_hides_more_below_under_every_look() ->
 	SettingsMenu.opening_pick = was
 
 
-func test_the_list_foot_falls_between_cards() -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(1920, 1080)
-	add_child_autofree(viewport)
-	var menu := MENU_SCENE.instantiate() as SettingsMenu
-	viewport.add_child(menu)
-	await wait_process_frames(6)
-	var scroll := menu.tab_container.get_current_tab_control() as ScrollContainer
-	var foot := scroll.get_global_rect().end.y
-	for entry in menu.layout.entries:
-		var card := entry.block as Control
-		if entry.tab != "Display" or not card.is_visible_in_tree():
-			continue
-		if card.get_parent() is not VBoxContainer:
-			continue
-		var r := card.get_global_rect()
-		assert_false(
-			r.position.y < foot - 0.5 and r.end.y > foot + 0.5,
-			"the foot at %.1f cuts %s (%.1f-%.1f)" % [foot, card.name, r.position.y, r.end.y]
+## The sheet sizes from the canvas alone (ui-mix-settings-polish P2-2): a sheet opened onto Display
+## and then moved to Sound, and one opened straight onto Sound, stand on the same top and bottom
+## edges, under every look (r4: 593 against 640 px tall at 720p); the footer keeps the sheet's foot.
+func test_the_sheet_keeps_its_edges_whichever_section_it_opens_on() -> void:
+	var was := SettingsMenu.opening_pick
+	for look in [IconRail.PickLook.PILL, IconRail.PickLook.TAB, IconRail.PickLook.WELL]:
+		SettingsMenu.opening_pick = look
+		var rects: Array[Rect2] = []
+		var feet: Array[float] = []
+		for straight in [false, true]:
+			var viewport := SubViewport.new()
+			viewport.size = Vector2i(1280, 720)
+			add_child_autofree(viewport)
+			var menu := MENU_SCENE.instantiate() as SettingsMenu
+			viewport.add_child(menu)
+			if not straight:
+				await wait_process_frames(6)
+			menu.section_rail.select(&"Sound")
+			await wait_process_frames(8)
+			var panel := menu.get_node("CenterContainer/PanelContainer") as Control
+			rects.append(panel.get_global_rect())
+			feet.append(menu.footer.get_global_rect().end.y)
+			viewport.queue_free()
+			await wait_process_frames(2)
+		for k in 2:
+			var side := "top" if k == 0 else "bottom"
+			var a := rects[0].position.y if k == 0 else rects[0].end.y
+			var b := rects[1].position.y if k == 0 else rects[1].end.y
+			assert_almost_eq(b, a, 0.5, "look %d: the %s edge" % [look, side])
+		assert_almost_eq(feet[1], feet[0], 0.5, "look %d: the footer's foot" % look)
+	SettingsMenu.opening_pick = was
+
+
+## Never empty sheet beside More below (polish-b: Display's list, snapped short to whole cards,
+## left about 60 px of bare sheet over the footer at 720p and 25 at 1080p). On every section whose
+## cards pass the list's foot, at 720p and 1080p, the list reaches down to the footer and the room
+## under the last whole card holds the next card's top, under the MoreBelowFade band.
+func test_more_below_always_shows_the_next_card_under_the_band() -> void:
+	for window in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
+		var viewport := SubViewport.new()
+		viewport.size = window
+		add_child_autofree(viewport)
+		var menu := MENU_SCENE.instantiate() as SettingsMenu
+		viewport.add_child(menu)
+		await wait_process_frames(6)
+		var chrome: Object = menu.session.get("_chrome")
+		var fade := menu.find_child("MoreBelowFade", true, false) as MoreBelowFade
+		var box := menu.footer.get_parent() as VBoxContainer
+		var bleed := menu.tab_container.get_parent() as Control
+		var room := (
+			box.get_theme_constant(&"separation")
+			+ maxf(bleed.get_theme_constant(&"margin_bottom"), 0.0)
 		)
+		var tabs := menu.tab_container
+		var checked := 0
+		for i in tabs.get_tab_count():
+			if tabs.is_tab_hidden(i):
+				continue
+			tabs.current_tab = i
+			await wait_seconds(UiMotion.STATE_S + 0.2)
+			var scroll := tabs.get_current_tab_control() as ScrollContainer
+			if not chrome.call("more_below"):
+				continue
+			checked += 1
+			var what := "%s at %dp" % [scroll.name, window.y]
+			var foot := scroll.get_global_rect().end.y
+			var gap := menu.footer.get_global_rect().position.y - foot
+			assert_lte(gap, room + 0.5, "%s: the list reaches the footer (%.1f px)" % [what, gap])
+			assert_true(fade.more_below(), "%s: a card's top shows under the band" % what)
+		assert_gt(checked, 0, "%dp: some section has more below" % window.y)
+		viewport.queue_free()
+		await wait_process_frames(2)
 
 
 func test_a_first_run_720p_window_gets_auto_at_one_point_four() -> void:

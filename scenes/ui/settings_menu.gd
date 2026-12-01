@@ -84,8 +84,6 @@ const COMPACT_HEIGHT := 560.0
 ## The sheet's gap to the canvas edge and its largest size (logical px): the mix's 960 x 688.
 const PANEL_MARGIN := 32.0
 const PANEL_MAX := Vector2(960.0, 688.0)
-## The gap between two cards, which the list's foot falls in rather than cut a card (_snap_list).
-const CARD_GAP := 12.0
 ## The search field (an InsetField with its magnifier, loaded by path for the same reason) and its
 ## width (design px).
 const SEARCH_SCRIPT := "res://scenes/ui/primitives/inset_field.gd"
@@ -115,6 +113,10 @@ var done_button: Pebble
 ## on the start-up graph (tests/unit/test_boot_graph.gd); the vars are untyped for that reason.
 var layout
 var session
+
+## True while the keyboard focus was taken without its ring (a sheet opened with the pointer): the
+## first key or pad press shows it (_input).
+var _focus_hidden := false
 
 ## True while Reset tweens the sliders to their defaults; the sliders do not tick then.
 var _resetting := false
@@ -448,7 +450,7 @@ func _on_panel_ready() -> void:
 	layout.build()
 	_decorate_tabs()
 
-	# Tab transition animation
+	# Tab transition animation.
 	tab_container.tab_changed.connect(_on_tab_changed)
 
 	# Sections are chosen from the labelled rail across the top; the native tab bar is hidden.
@@ -488,10 +490,24 @@ func _on_panel_ready() -> void:
 
 ## The sheet's keyboard entry: focus on the selected section, once the menu has opened. From here
 ## Tab walks the search box, the section strip (one stop), each card's control, then Reset this
-## section and Done.
+## section and Done. A sheet opened with the pointer takes the focus without its ring (P3-6: a
+## double outline before any key was pressed); the first key or pad press shows it (_input).
 func _on_after_animate_in() -> void:
 	session.live = true
-	section_rail.grab_item_focus(section_rail.selected)
+	_focus_hidden = UIManager.last_press_pointer
+	section_rail.grab_item_focus(section_rail.selected, _focus_hidden)
+
+
+## The first key or pad press after a pointer opening shows the ring where the focus stands, before
+## the press itself moves it.
+func _input(event: InputEvent) -> void:
+	if not _focus_hidden or not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		_focus_hidden = false
+		var focused := get_viewport().gui_get_focus_owner()
+		if focused and is_ancestor_of(focused):
+			focused.grab_focus()
 
 
 ## The footer, left to right: More below (SettingsChrome adds it), then Reset this section and
@@ -528,9 +544,13 @@ func _canvas() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 
-## The sheet takes the canvas less a margin on each side, up to the mix's 960 x 688; the cards
-## scroll inside it. A fixed height keeps the sheet from jumping as the section changes. Once laid
-## out, the list's height is snapped to whole cards (_snap_list).
+## The sheet takes the canvas less a margin on each side, up to the mix's 960 x 688, and nothing
+## else sets its height: the same window gives the same sheet whichever section it opens on (the
+## critic's P2-2: snapping the sheet to Display's cards read them before a sheet opened onto Sound
+## had laid Display out, and that sheet came out 47 px taller at 720p). The cards scroll inside it,
+## and the list always reaches down to the footer: a card its foot cuts shows its top under the
+## chrome's MoreBelowFade band, on every section alike (polish-b: the list snapped short to whole
+## cards left about 60 px of empty sheet beside More below on Display at 720p).
 func _fit_panel() -> void:
 	var canvas := _canvas()
 	var panel := $CenterContainer/PanelContainer as Control
@@ -538,34 +558,6 @@ func _fit_panel() -> void:
 		clampf(canvas.x - 2.0 * PANEL_MARGIN, 440.0, PANEL_MAX.x),
 		clampf(canvas.y - 2.0 * PANEL_MARGIN, 280.0, PANEL_MAX.y)
 	)
-	if not get_tree().process_frame.is_connected(_snap_list):
-		get_tree().process_frame.connect(_snap_list, CONNECT_ONE_SHOT)
-
-
-## The list's foot falls between two cards, never through one: the sheet gives up the part of a
-## card that would show as a sliver over the footer (the critic's P3 on the mix, round 10b), so the
-## foot lands in the middle of the gap above the card it would cut. Measured on Display, the long
-## tab, at its top, so the sheet keeps one height for every section. The list's height is read
-## from the section on show (every tab has the list's height) and Display's cards from their own
-## places in its column, so the snap holds whichever section is on show when the window or the
-## strip's look changes (A's strip is taller than B's; ui-mix-settings r3).
-func _snap_list() -> void:
-	var panel := $CenterContainer/PanelContainer as Control
-	var shown := tab_container.get_current_tab_control() as ScrollContainer
-	var display := tab_container.get_node_or_null("Display") as ScrollContainer
-	if shown == null or display == null or not shown.is_visible_in_tree() or shown.size.y <= 0.0:
-		return
-	var foot := shown.size.y
-	var content := display.get_node("Margin/Content") as Control
-	for card in content.get_children():
-		var control := card as Control
-		if control == null or not control.visible:
-			continue
-		var top := content.position.y + control.position.y
-		if top < foot - 0.5 and top + control.size.y > foot + 0.5:
-			var give := foot - top + CARD_GAP * 0.5
-			panel.custom_minimum_size.y = maxf(panel.custom_minimum_size.y - give, 280.0)
-			return
 
 
 func _build_search() -> void:
@@ -717,10 +709,11 @@ func _on_section_selected(id: StringName) -> void:
 	if session:
 		session.refresh()
 	# The keyboard ring stays on the chosen section when it was on the rail (Ctrl+Page Down, the
-	# shoulder buttons), instead of marking the one that was left.
+	# shoulder buttons), instead of marking the one that was left; hidden while it was hidden (a
+	# pointer press on a tab).
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused and section_rail.is_ancestor_of(focused):
-		section_rail.grab_item_focus(id)
+		section_rail.grab_item_focus(id, not focused.has_focus(true))
 
 
 ## The player's saved Shadow quality from a loaded settings file, exactly as saved (Hard and

@@ -120,8 +120,10 @@ func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
 	assert_eq(option.get_selected_id(), RenderScale.AUTO, "the pill picks Auto")
 	assert_true(auto.button_pressed)
 	assert_eq(words.text, "Native", "Auto names the screen's own pixels, not a lowered percent")
-	# The knob stands where Auto lands on this window, which a headless run sizes as it likes.
-	var stop := 0 if slider.value > 0.0 else 1
+	# The slider is measured in the window's own pixels, so Auto's knob stands at the right end at
+	# every window size (ui-mix-settings-polish P2-1; r4 put it on the 67 % stop at 720p).
+	assert_eq(int(slider.value), int(slider.max_value), "Native at the right end")
+	var stop := 0
 	slider.value = stop
 	var id := option.get_item_id(SettingsMirrors.stops(option)[stop])
 	assert_eq(option.get_selected_id(), id, "the knob leaves Auto for a fixed size")
@@ -206,9 +208,19 @@ func test_the_cards_end_on_the_footer_and_search_edge() -> void:
 func test_the_quality_note_keeps_its_line_once_shown() -> void:
 	var quality: RefCounted = _menu._quality
 	var row: Control = _menu.get_node("%QualityNoteRow")
+	var redetect: Control = _menu.get_node("%QualityRedetectButton")
+	_menu.section_rail.select(&"Display")
 	quality.call("_set_note", SettingsQuality.NOTE_CHOSEN)
-	quality.call("_set_note", "")
+	await wait_process_frames(2)
+	var shown := redetect.position.x
+	quality.call("_set_note", SettingsQuality.NOTE_CUSTOM)
+	await wait_process_frames(2)
 	assert_true(row.visible, "the card keeps its height when the row turns Custom")
+	var note: Label = _menu.get_node("%QualityNote")
+	assert_false(note.text.is_empty(), "words stand before Re-detect under Custom too")
+	# P3-5: Re-detect keeps one place in both states, 8 px after the words.
+	assert_almost_eq(redetect.position.x, shown, 1.0, "Re-detect stays put")
+	assert_eq(row.theme_type_variation, &"TabRow", "the spacing scale's 8 between them")
 
 
 func test_nothing_applies_before_the_sheet_has_opened() -> void:
