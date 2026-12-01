@@ -25,8 +25,7 @@ var _avatar_tab: AvatarTab = null
 
 
 func _ready() -> void:
-	# The kinds mark their pick as the Settings sections do (one constant for both strips).
-	tab_container.theme_type_variation = IconRail.strip_variation(IconRail.STRIP_PICK)
+	# The kinds mark their pick as the Settings sections do: the TabContainer's own ink pill.
 	_add_avatar_tab()
 	# Wait for AssetManager to be ready
 	if AssetManager.get_packs().size() > 0:

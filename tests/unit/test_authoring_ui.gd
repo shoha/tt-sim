@@ -99,10 +99,36 @@ func test_the_drawer_card_is_as_tall_as_its_pane_and_never_taller_than_the_windo
 	assert_almost_eq(panel._panel.position.y, panel.tab_top_margin, 0.5, "level with the rail's top")
 	panel.show_tool_pane(AuthoringPanel.TOOL_PLACE)
 	await get_tree().create_timer(0.3).timeout
-	assert_gt(panel._panel.size.y, short, "Place has more to show")
+	_assert_place_shows_more(panel, "1080p")
+
+
+## Place fits (ui-mix-polish item 2): the lead biome's group and one closed "Other biomes" row,
+## so at 1280x720 Auto its card ends inside the window with More inside the card (critic r3 P2-1:
+## eight biome rows pushed More off the foot).
+func test_place_keeps_its_more_inside_the_window_at_720() -> void:
+	var panel := _panel()
+	panel.reveal()
+	await get_tree().create_timer(UiMotion.PANEL_IN_S + 0.2).timeout
+	panel.open()
+	panel.show_tool_pane(AuthoringPanel.TOOL_PLACE)
+	await get_tree().create_timer(UiMotion.PANEL_IN_S + 0.2).timeout
+	var others := panel.find_child("PlaceOthers", true, false) as Foldout
+	assert_not_null(others, "the other biomes share one foldout")
+	if others != null:
+		assert_false(others.expanded, "Other biomes starts closed")
+	_assert_place_shows_more(panel, "720p")
+
+
+func _assert_place_shows_more(panel: AuthoringPanel, what: String) -> void:
+	var card := panel._panel.get_global_rect()
 	assert_lte(
-		panel._panel.size.y, panel.size.y - 2.0 * panel.tab_top_margin + 0.5, "inside the window"
+		card.end.y, panel.size.y - panel.tab_top_margin + 0.5, "%s: the card is inside the window" % what
 	)
+	var more := panel.find_child("PlaceHintMore", true, false) as Control
+	assert_not_null(more, "%s: Place has its More row" % what)
+	if more != null:
+		assert_true(more.is_visible_in_tree(), "%s: More shows" % what)
+		assert_lte(more.get_global_rect().end.y, card.end.y + 0.5, "%s: More is inside the card" % what)
 
 
 func test_without_fit_the_panel_runs_the_whole_edge() -> void:

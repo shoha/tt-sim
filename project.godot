@@ -173,6 +173,18 @@ canopy_cut={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)
 }
+live_water={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_water_b={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+live_water_tex={
+"type": "sampler2DArray",
+"value": ""
+}
 canopy_eye={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

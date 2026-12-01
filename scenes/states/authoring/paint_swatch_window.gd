@@ -6,8 +6,9 @@ extends MarginContainer
 ## whole rows only.
 ##
 ## Its height is the first group's caption and ROWS tile rows, plus SLIVER of the row under them,
-## and a MoreBelowFade band (the Settings list's kind: no chevron, shown only while a group stands
-## cut by the foot) lies over that sliver, so the foot reads as continuing and never cuts a name.
+## and a MoreBelowFade band (the Settings list's kind, shown only while a group stands cut by the
+## foot, with Place's down chevron on it) lies over that sliver, so the foot reads as continuing
+## and never cuts a name.
 ## The wheel steps between stops (each group's caption and each later tile row of it), so the top
 ## edge never cuts a row either; the content gets a foot pad so the last stop can be reached. The
 ## scroll handle shows only while the pointer is over the window (ScrollBarFade, the 2026-10-10
@@ -62,6 +63,7 @@ func _init() -> void:
 	ScrollBarFade.attach(scroll)
 	fade = MoreBelowFade.new()
 	fade.source = func() -> ScrollContainer: return scroll
+	fade.chevron = true
 	add_child(fade)
 	scroll.gui_input.connect(_on_scroll_input)
 	groups.sort_children.connect(_queue_fit)

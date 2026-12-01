@@ -158,6 +158,9 @@ struct Pond {
 	double build_us = 0.0, raster_us = 0.0; // this derive's rim build and raster update (pond_us())
 	std::vector<double> gone_x, gone_z;
 	std::vector<int> edge_gone;
+	// The kept dabs (below kept_dabs) whose rim was found again because a dab that went (the last
+	// build's dabs past the common prefix: a held pond rewrites its last capsule) touched them.
+	std::vector<int> redone;
 	double depth = 0.6;
 	float level = 0.0f;
 	// The level its uncarved rim holds (solve_pond, from H0); `level` is that or lower, held by the

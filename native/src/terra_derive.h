@@ -200,7 +200,10 @@ public:
 	/// (band-limited height, convexity), 4 R32F ground (H2 alone, the displaced grid's heights).
 	/// Kind 5 is on the document grid: the tile's rule fields (RGF curvature, steep) over document
 	/// samples [32 tx - 1, 32 tx + 33) per axis, (32 + 2) squared, clamped at the map (zero before a
-	/// Painted plan).
+	/// Painted plan). Kind 6 is the wet dressing WD on the document grid as kind 5 (RGBA8, the held
+	/// bed GroundGrid draws), kind 7 the water layer on the derive grid (RGF: the level, LN where a
+	/// reach holds one, else WL above the ground, else the ground; and the depth WL - H2, 0 where
+	/// dry), what WaterGrid draws (card water-tiles-build; derive()'s "wl_rect" says which moved).
 	PackedByteArray tile_bytes(int64_t tile, int64_t kind) const;
 	bool tile_has_water(int64_t tile) const;
 	double height_at(double x, double z) const;

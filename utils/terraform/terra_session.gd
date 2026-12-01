@@ -109,6 +109,9 @@ var _painted := false
 var _held := false
 var _lag := false
 var _held_async := false
+## take_live_water()'s rects.
+var _live_wl := Rect2i()
+var _live_wd := Rect2i()
 var _told := false
 ## Stages cut() held back, oldest first: [{"id", "changes": Array[Callable]}].
 var _stages: Array[Dictionary] = []
@@ -633,6 +636,20 @@ func _note(result: Dictionary) -> void:
 	var wd: Rect2i = painted.get("WD", Rect2i())
 	if wd.has_area():
 		_wet_changed = wd if not _wet_changed.has_area() else _wet_changed.merge(wd)
+		_live_wd = wd if not _live_wd.has_area() else _live_wd.merge(wd)
+	var wl: Rect2i = result.get("wl_rect", Rect2i())
+	if wl.has_area():
+		_live_wl = wl if not _live_wl.has_area() else _live_wl.merge(wl)
+
+
+## Live water (TerraBridgeLive): the WL rect (derive samples) and WD rect (document samples) every
+## derive changed since the last call, {"wl", "wd"}, then forgets them; what the
+## water grid and the ground's wet tiles re-upload on each landing (held ones too).
+func take_live_water() -> Dictionary:
+	var out := {"wl": _live_wl, "wd": _live_wd}
+	_live_wl = Rect2i()
+	_live_wd = Rect2i()
+	return out
 
 
 func _start() -> void:

@@ -17,6 +17,10 @@ const MORE_TEXT := "More below"
 const SMALL_TEXT := "Text is very small at this window size. Auto picks a readable size."
 ## How much of the list one press of More below scrolls.
 const PAGE_SHARE := 0.75
+## The least of a cut card's top the list's foot leaves showing, and how far into the card above
+## the foot lands instead when it would fall short of that (logical px; fit_foot).
+const FOOT_MIN_SHOWN := 8.0
+const FOOT_CUT := 12.0
 
 var _menu: SettingsMenu
 var _more: Pebble
@@ -24,6 +28,8 @@ var _warning: Label
 var _tween: Tween
 ## The alpha the running fade heads for.
 var _more_goal := -1.0
+## The room under the list while fit_foot lifts its foot (shown only then).
+var _foot_room: Control
 
 
 func _init(menu: SettingsMenu) -> void:
@@ -34,7 +40,86 @@ func start() -> void:
 	_build_more()
 	_build_warning()
 	_build_fade()
+	_build_foot_room()
 	refresh()
+
+
+## A bare Control between the list and the footer, hidden while the list runs down to the footer.
+## Shown, it takes the box's row gap as well as its own height, so it lifts the foot by at least
+## that gap.
+func _build_foot_room() -> void:
+	var footer := _menu.footer
+	var box := footer.get_parent()
+	_foot_room = Control.new()
+	_foot_room.name = "ListFootRoom"
+	_foot_room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot_room.visible = false
+	box.add_child(_foot_room)
+	box.move_child(_foot_room, footer.get_index())
+
+
+## Keeps a card's top under the band at every window height (ui-mix-polish r3: the fixed geometry
+## of r2 held at 720p and 1080p only). Where the foot of the full list, at the top of its scroll,
+## would fall in the gap between two cards or less than FOOT_MIN_SHOWN into a card, the list ends
+## FOOT_CUT into the card above instead (foot_trim). It reads local places that the room under the
+## list never moves (the footer's, the list's top), so a read never sees its own change.
+func fit_foot() -> void:
+	var tabs := _menu.tab_container
+	var tab := _current()
+	var bleed := tabs.get_parent() as Control
+	var box := _menu.footer.get_parent() as Control
+	if _foot_room == null or tab == null or bleed == null or bleed.get_parent() != box:
+		return
+	var gap := float(box.get_theme_constant(&"separation"))
+	var panel := tabs.get_theme_stylebox(&"panel")
+	var inset := panel.get_margin(SIDE_BOTTOM) if panel else 0.0
+	var top := bleed.position.y + tabs.position.y + tab.position.y
+	var reach := gap + float(bleed.get_theme_constant(&"margin_bottom")) + inset
+	var full := _menu.footer.position.y - reach - top
+	var trim := foot_trim(card_spans(tab), full, gap) if tab.is_visible_in_tree() else 0.0
+	var room := maxf(trim - gap, 0.0)
+	if _foot_room.visible != (trim > 0.0) or absf(_foot_room.custom_minimum_size.y - room) > 0.25:
+		_foot_room.custom_minimum_size.y = room
+		_foot_room.visible = trim > 0.0
+
+
+## How far to lift the foot of a list `full` px tall whose shown cards stand at `spans` (top and
+## foot, in order) so it cuts a card with at least FOOT_MIN_SHOWN of its top showing: 0 when it
+## does already or nothing passes the foot; else the foot lands FOOT_CUT into the last card above,
+## lifted at least `least` px (the room under the list costs the box's row gap). Pure.
+static func foot_trim(spans: Array[Vector2], full: float, least: float) -> float:
+	var below := false
+	for span in spans:
+		if span.y > full + 0.5:
+			below = true
+			if span.x + FOOT_MIN_SHOWN <= full:
+				return 0.0
+	if not below:
+		return 0.0
+	for k in range(spans.size() - 1, -1, -1):
+		var span := spans[k]
+		if span.y > full + 0.5:
+			continue
+		var trim := maxf(full - span.y + FOOT_CUT, least)
+		if full - trim >= span.x + FOOT_MIN_SHOWN:
+			return trim
+	return 0.0
+
+
+## The shown cards of `tab`'s list as (top, foot) down from the list's top, at the top of its
+## scroll (the scroll container places its child at minus the scroll).
+static func card_spans(tab: ScrollContainer) -> Array[Vector2]:
+	var spans: Array[Vector2] = []
+	var margin := tab.get_node_or_null(^"Margin") as Control
+	var content := tab.get_node_or_null(^"Margin/Content") as Control
+	if margin == null or content == null:
+		return spans
+	var top := margin.position.y + tab.get_v_scroll_bar().value + content.position.y
+	for child in content.get_children():
+		var block := child as Control
+		if block and block.visible:
+			spans.append(Vector2(top + block.position.y, top + block.position.y + block.size.y))
+	return spans
 
 
 ## A card the list's foot cuts, on any section, fades under a MoreBelowFade band in the sheet's
@@ -116,11 +201,9 @@ func _build_more() -> void:
 			# A redraw follows every layout that settles the bar (a wrapped line, a freshly shown
 			# tab), where a change signal can come while the sizes are still the first guess.
 			scroll.draw.connect(_update_more)
-			# The strip's look sets the list's height (A's strip is taller), so the list resizing
-			# after a look is built reads again.
+			# The list resizing after the strip is built reads again.
 			scroll.resized.connect(_update_more)
 	tabs.tab_changed.connect(_on_tab_changed)
-	_menu.section_rail.pick_look_changed.connect(_on_tab_changed)
 
 
 func _scroll_page() -> void:
@@ -138,6 +221,7 @@ func _on_tab_changed(_index: int) -> void:
 
 
 func _update_more() -> void:
+	fit_foot()
 	var on := more_below()
 	_more.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 	var wanted := 1.0 if on else 0.0
