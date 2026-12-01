@@ -7,14 +7,15 @@ extends ProgrammaticTheme
 ## glass_theme.gd) only pick a role map from ThemeColors and a save path. Sizes are 1080p
 ## virtual px (docs/UI_TASTE.md T1, S1, S6).
 ##
-## Fraunces is a variable font with custom axes SOFT (0-100) and WONK (0-1) beside opsz
-## (9-144) and wght. FontVariation only honours a custom axis keyed by its int tag
-## (TextServer.name_to_tag), and there is no automatic optical size: every Fraunces role sets
-## opsz to its own size, or it renders at opsz 9, heavier and wider.
+## The mix's type (the UI mix build, 2026-11-30): Nunito, a variable font with one axis (wght
+## 200-1000), at four sizes: heading 32, title 22, body 16, caption 14. Headings are 800, a
+## control's words 700, soft words and anything at 15 px or under never under 600 (Nunito 400
+## at 13 px measured 3.9:1 at 720). Nunito has no tnum feature and no slashed zero, but its
+## figures are tabular by default (every digit one advance), so a count and the room code
+## keep their width; the room code is lowercase base 36, so its 0 and o differ in height.
 
-const INTER := preload("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf")
-const FRAUNCES := preload("res://assets/fonts/fraunces/Fraunces-Variable.ttf")
-const FRAUNCES_ITALIC := preload("res://assets/fonts/fraunces/Fraunces-Italic-Variable.ttf")
+const NUNITO := preload("res://assets/fonts/nunito/Nunito-Variable.ttf")
+const FOCUS_RING := preload("res://themes/focus_ring_style.gd")
 
 # Spacing scale (S1)
 const SPACE_1 := 4
@@ -38,20 +39,36 @@ const RADIUS_CARD := 16
 const RADIUS_SHEET := 20
 ## StyleBoxFlat clamps a radius to half the box, so this draws a pill at any height.
 const RADIUS_PILL := 64
+## The ink ring that marks a picked card or row, on its own edge (inside it, so it moves
+## nothing; focus is the double ring 4 px outside).
+const PICK_RING := 3
 
-# Type scale (T1)
-const SIZE_WORDMARK := 56
-const SIZE_TITLE := 26
-const SIZE_HEADING := 19
+# Type scale (T1): the mix's four sizes. The earlier roles keep their names and take a step:
+# the wordmark and a screen's title the heading size, a section heading the title size, a
+# control's words the body size.
+const SIZE_HEADING_MIX := 32
+const SIZE_TITLE_MIX := 22
+const SIZE_WORDMARK := SIZE_HEADING_MIX
+const SIZE_TITLE := SIZE_HEADING_MIX
+const SIZE_HEADING := SIZE_TITLE_MIX
 const SIZE_BODY := 16
-const SIZE_LABEL := 15
+const SIZE_LABEL := SIZE_BODY
 const SIZE_CAPTION := 14
-## A one-word note under an icon (Unsaved under Save): the narrowest column of the type scale.
-const SIZE_NOTE := 11
 
-## Button and field padding: a 15 px label line plus these is CONTROL_HEIGHT tall.
-const CONTROL_PAD_H := 16
+## Button and field padding: a 16 px line of Nunito (20 px tall with LINE_TRIM) plus these is
+## CONTROL_HEIGHT tall. 14 at the sides, not 16: Nunito 700 at 16 runs about 8% wider than
+## Inter 500 at 15 did, and the two px a side keep the rows pinned to a width (the map panel's
+## first line, New map's, the village tiles, the table move chip) whole without a smaller type.
+const CONTROL_PAD_H := 14
 const CONTROL_PAD_V := 10
+## Pixels taken off the top and the bottom of every Nunito line. Its line box is 1.36 em (22
+## px at 16, where Inter's was 1.21), most of it a descent no glyph uses; a px off each side
+## leaves accents and descenders inside the box and gives the screens that stacked lines for
+## Inter's shorter lines their height back.
+const LINE_TRIM := 1
+## The same for the heading faces (22 and 32 px only), whose headroom above an accent and
+## below a descender is 2 px or more at 22.
+const HEADING_TRIM := 2
 
 ## The role map in use (ThemeColors.PAPER_ROLES or GLASS_ROLES), set by the leaf.
 var roles: Dictionary = ThemeColors.PAPER_ROLES
@@ -59,17 +76,21 @@ var roles: Dictionary = ThemeColors.PAPER_ROLES
 var on_glass := false
 
 var font_body: FontVariation
+## Soft words and anything at 15 px or under: Nunito 600.
+var font_caption: FontVariation
+## A control's words (buttons, tabs, a pebble's words): Nunito 700.
 var font_label: FontVariation
 var font_strong: FontVariation
-## A count that ticks in place (the table move's 3, 2, 1): the strong face with tabular
+## A count that ticks in place (the table move's 3, 2, 1): the strong weight with tabular
 ## figures, so every digit takes one width.
 var font_count: FontVariation
 var font_wordmark: FontVariation
 var font_title: FontVariation
 var font_heading: FontVariation
 var font_eyebrow: FontVariation
-## Codes read aloud (the room code): Inter with tabular figures, a slashed zero and the
-## disambiguation set (a tailed l, a flagged 1), so 0/o and 1/l/i never pass for each other.
+## Codes read aloud (the room code): Nunito 700 with tabular figures (its default) and a
+## little air between the glyphs. The code is lowercase base 36: Nunito's 0 stands at cap
+## height, its o at x-height, and its 1 carries a flag where the l is a plain stroke.
 var font_code: FontVariation
 
 
@@ -85,38 +106,34 @@ func c(role: StringName) -> Color:
 
 
 ## Builds this theme's fonts once, so every item shares one FontVariation per role.
+## Ink words on parchment need no weight lift on glass (the plum glass's chalk did).
 func build_fonts() -> void:
-	var weight_lift := 50.0 if on_glass else 0.0
-	font_body = inter(400.0 + weight_lift)
-	font_label = inter(500.0 + weight_lift)
-	font_strong = inter(600.0 + weight_lift)
-	font_count = inter(600.0 + weight_lift, ["tnum"])
-	font_wordmark = fraunces(650.0, 144.0)
-	font_title = fraunces(600.0, SIZE_TITLE)
-	font_heading = fraunces(600.0, SIZE_HEADING)
-	font_eyebrow = fraunces(500.0 + weight_lift, SIZE_HEADING, true)
-	font_code = inter(600.0 + weight_lift, ["tnum", "zero", "ss02", "cv05"])
+	font_body = nunito(400.0)
+	font_caption = nunito(600.0)
+	font_label = nunito(700.0)
+	font_strong = nunito(800.0)
+	# Nunito's figures are tabular by default; the count asks for tnum anyway, so a later face
+	# without that default still ticks in place.
+	font_count = nunito(800.0)
+	font_count.opentype_features = {_tag("tnum"): 1}
+	font_wordmark = nunito(900.0)
+	font_title = nunito(800.0)
+	font_heading = nunito(800.0)
+	for face: FontVariation in [font_wordmark, font_title, font_heading]:
+		face.spacing_top = -HEADING_TRIM
+		face.spacing_bottom = -HEADING_TRIM
+	font_eyebrow = nunito(700.0)
+	font_code = nunito(700.0)
 	font_code.spacing_glyph = 1
 
 
-## Inter at a weight, with OpenType `features` (four-letter tags) switched on.
-func inter(wght: float, features: Array[String] = []) -> FontVariation:
+## Nunito at a weight.
+func nunito(wght: float) -> FontVariation:
 	var font := FontVariation.new()
-	font.base_font = INTER
+	font.base_font = NUNITO
 	font.variation_opentype = {_tag("wght"): wght}
-	var switched := {}
-	for feature in features:
-		switched[_tag(feature)] = 1
-	font.opentype_features = switched
-	return font
-
-
-## Fraunces at a weight and optical size, SOFT 100 (the storybook terminals), WONK left at
-## its default.
-func fraunces(wght: float, opsz: float, italic := false) -> FontVariation:
-	var font := FontVariation.new()
-	font.base_font = FRAUNCES_ITALIC if italic else FRAUNCES
-	font.variation_opentype = {_tag("SOFT"): 100.0, _tag("wght"): wght, _tag("opsz"): opsz}
+	font.spacing_top = -LINE_TRIM
+	font.spacing_bottom = -LINE_TRIM
 	return font
 
 
@@ -151,16 +168,28 @@ func edge(width: int, color: Color) -> Dictionary:
 	}
 
 
-## The glass top rim: one line of the edge role along the top only.
+## The pebble's rim: a thin line of the edge role (the board's shade at 0.35) all round.
 func rim() -> Dictionary:
-	return {border_color = c(ThemeColors.EDGE), border_width_top = 1}
+	return edge(2, c(ThemeColors.EDGE))
 
 
-## The rest shadow (cards and sheets at rest), or the lifted one (hovered cards). Glass has
-## one shadow, from its role.
+## A pebble control's small contact shadow (mock round 10b's quiet button): the board's shade
+## at 0.25, 3 px, 1 px down, on either leaf. The mock's 5 px, 2 down reached past the focus
+## ring's 4 px, the room every ring-only scroll keeps (ShadowGutter RING and GLASS_RING), so it
+## stays inside it: 3 to each side, 2 above, 4 below.
+func contact() -> Dictionary:
+	return {
+		shadow_color = Color(ThemeColors.PEBBLE_SHADOW, 0.25),
+		shadow_size = 3,
+		shadow_offset = Vector2(0, 1),
+	}
+
+
+## The rest shadow (cards and sheets at rest), or the lifted one (hovered cards). The pebble
+## has one small contact shadow, from its role.
 func lift(lifted := false) -> Dictionary:
 	if on_glass:
-		return {shadow_color = c(ThemeColors.SHADOW), shadow_size = 12}
+		return {shadow_color = c(ThemeColors.SHADOW), shadow_size = 10, shadow_offset = Vector2(0, 4)}
 	if lifted:
 		return {
 			shadow_color = ThemeColors.SHADOW_LIFTED,
@@ -170,32 +199,23 @@ func lift(lifted := false) -> Dictionary:
 	return {shadow_color = ThemeColors.SHADOW_REST, shadow_size = 10, shadow_offset = Vector2(0, 4)}
 
 
-## The focus ring (I1): 2 px in the focus role, 2 px outside a control of `radius`. A glass
-## control can sit straight on the board (the HUD's Add Token), where lake_light alone falls
-## under 3:1 on bright grass, so the glass ring carries a soft plum-black halo outside it.
-## With draw_center off, StyleBoxFlat draws only the outer falloff of a shadow, never a fill
-## over the control.
+## The focus ring (I1): the offset double ring (FocusRingStyle), a 2 px cream gap then 2 px
+## of ink, 4 px outside a control of `radius` in all. The cream gap holds it apart from an ink
+## selection and lights it over a dark board; the ink reads on the sheet and on light grass.
 func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
-	var halo := {}
-	if on_glass:
-		halo = {shadow_color = Color(ThemeColors.SHADOW_GLASS, 0.8), shadow_size = 4}
-	return box(
-		Color(c(ThemeColors.FOCUS), 0.0),
-		radius + 4,
-		0,
-		0,
-		inherit(
-			edge(2, c(ThemeColors.FOCUS)),
-			{
-				draw_center = false,
-				expand_margin_left = 4,
-				expand_margin_top = 4,
-				expand_margin_right = 4,
-				expand_margin_bottom = 4,
-			},
-			halo
-		)
-	)
+	return {
+		type = "stylebox_script",
+		script = FOCUS_RING,
+		corner_radius = radius,
+		ring_color = c(ThemeColors.FOCUS),
+		gap_color = c(ThemeColors.FOCUS_GAP),
+		ring_width = 2,
+		gap_width = 2,
+		expand_margin_left = 4.0,
+		expand_margin_top = 4.0,
+		expand_margin_right = 4.0,
+		expand_margin_bottom = 4.0,
+	}
 
 
 ## An icon `width` x `height` px drawn from SVG `body` markup at 1x. Colours come in through

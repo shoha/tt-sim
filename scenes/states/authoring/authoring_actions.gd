@@ -3,7 +3,8 @@ extends PanelContainer
 
 ## The map tools' actions, a small floating paper pill beside the rail and the card: Undo, Redo, a
 ## gap, Save, a gap, Leave (card ui-authoring3; they stood in the rail's second column before, which
-## the owner did not like). Icon buttons with the same tooltips as ever, Undo and Redo drawn off
+## the owner did not like). Icon buttons (Undo, Redo and Save each a pebble) with the same
+## tooltips as ever, Undo and Redo drawn off
 ## while they have nothing to do, Save with a dot and the word "Unsaved" while there is anything to
 ## save. Ctrl+Z, Ctrl+Y, Ctrl+S and Esc are the controller's and the panel's, unchanged. Leave is
 ## set apart by a wider gap, so a click that aims at Save does not leave the map. The buttons take
@@ -39,9 +40,13 @@ func _init() -> void:
 		elif id == AuthoringChrome.ACTION_LEAVE:
 			# A rule and a wide step: a click that aims at Save must not land on Leave.
 			_rail.add_divider(LEAVE_GAP)
-		_rail.add_item(id, String(item["icon"]), String(item["tooltip"]))
+		var button := _rail.add_item(id, String(item["icon"]), String(item["tooltip"]))
 		if id == AuthoringChrome.ACTION_LEAVE:
 			_rail.set_item_caption(id, AuthoringChrome.LEAVE_WORD)
+		else:
+			# Undo, Redo and Save each on a pebble of its own (the mock's action pill); Leave keeps
+			# its word under a bare glyph, apart past the rule.
+			button.pebble = true
 	_rail.item_pressed.connect(func(id: StringName) -> void: action_pressed.emit(id))
 
 
@@ -53,13 +58,17 @@ func set_history(can_undo: bool, can_redo: bool, undo_tip: String, redo_tip: Str
 	_rail.set_item_tooltip(AuthoringChrome.ACTION_REDO, redo_tip)
 
 
-## Badges Save with a dot and the word while the map has unsaved changes.
+## Badges Save with a dot and the word while the map has unsaved changes, and makes it the
+## screen's one sunflower "do" then (IconPrimary); a saved map's Save is a plain pebble.
 func set_dirty(dirty: bool, tip: String) -> void:
 	_rail.set_badge(AuthoringChrome.ACTION_SAVE, dirty)
 	_rail.set_item_caption(
 		AuthoringChrome.ACTION_SAVE, AuthoringChrome.UNSAVED_WORD if dirty else ""
 	)
 	_rail.set_item_tooltip(AuthoringChrome.ACTION_SAVE, tip)
+	var save := button(AuthoringChrome.ACTION_SAVE) as IconButton
+	if save != null:
+		save.primary = dirty
 
 
 ## Moves the pill to `at` (level with the rail and card tops) and shows it while `revealed`, easing

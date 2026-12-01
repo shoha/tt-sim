@@ -625,12 +625,13 @@ func _paint_face() -> void:
 	face_wash.texture = wash
 
 
-## The face's two tones in `control`'s theme: raised paper over inset paper.
+## The face's two tones in `control`'s theme, lighter at the top: the card inset's cream over
+## the pebble's parchment (the mix's raised surface is the darker of the two on either leaf).
 static func face_tones(control: Control) -> PackedColorArray:
 	return PackedColorArray(
 		[
-			ThemeColors.of(control, ThemeColors.SURFACE_RAISED),
 			ThemeColors.of(control, ThemeColors.SURFACE_INSET),
+			ThemeColors.of(control, ThemeColors.SURFACE_RAISED),
 		]
 	)
 

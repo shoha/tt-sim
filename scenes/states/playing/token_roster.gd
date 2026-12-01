@@ -243,8 +243,8 @@ func _group_label(text: String) -> Label:
 
 
 ## One row: a selection strip behind a transparent button (hover, focus and the press), with
-## the words and the bar over both and ignoring the pointer. The strip takes the selected fill
-## and the words their on-selected roles when the row is the picked one (_update_row).
+## the words and the bar over both and ignoring the pointer. The strip takes the ink ring of a
+## row's pick when the row is the picked one (_update_row); the words stay ink.
 func _make_row(row: Dictionary) -> Control:
 	var root := Control.new()
 	root.name = "Row_%s" % row["id"]
@@ -327,9 +327,9 @@ func _update_row(row: Dictionary) -> void:
 	var name_label := vbox.get_node("Name") as Label
 	var status := vbox.get_node("Status") as Label
 	name_label.text = String(row["display_name"])
-	name_label.theme_type_variation = &"BodyOnSelected" if selected else &"Body"
+	name_label.theme_type_variation = &"Body"
 	status.text = TokenRosterModel.status_text(row)
-	status.theme_type_variation = &"CaptionOnSelected" if selected else &"Caption"
+	status.theme_type_variation = &"Caption"
 	var bar := vbox.get_node("Bar") as ProgressBar
 	bar.visible = row["max_hp"] > 0
 	bar.max_value = maxf(1.0, float(row["max_hp"]))

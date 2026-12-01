@@ -1,18 +1,28 @@
 class_name ThemeColors
 extends RefCounted
 
-## The one colour role table (docs/UI_TASTE.md C1), Painted Table tokens. Two layers:
+## The one colour role table (docs/UI_TASTE.md C1), the mix's material (the UI mix build,
+## approved 2026-11-30; docs/THEME_GUIDE.md "Colour roles"). Two layers:
 ##
-## - Tokens are the raw palette below (PAPER, INK, PERSIMMON, GLASS, CHALK, EMBER ...),
-##   sizes and ratios from the 2026-10-09 theme recommendation. Only the theme scripts and
-##   3D tints read tokens directly.
+## - Tokens are the raw palette below (SHEET, PARCHMENT, INK, SUNFLOWER ...; the Painted
+##   Table's PAPER, GLASS, CHALK, LAKE and PERSIMMON stay for the 3D tints and hand-drawn
+##   pieces that still read them). Only the theme scripts and 3D tints read tokens directly.
 ## - Roles are what UI code asks for: TEXT, TEXT_SOFT, ACCENT, STATE ... Each theme leaf
-##   maps every role to its own token (PAPER_ROLES for anything that stops play,
-##   GLASS_ROLES for anything shown while play continues) and writes the map into the
-##   theme as colour items of theme type TYPE. Code reads a role through the control it
-##   colours, `ThemeColors.of(control, ThemeColors.TEXT_SOFT)`, and so gets ink_soft under
-##   paper and chalk_soft under glass. Prefer a theme variation (Caption, BodyState,
-##   Primary ...) over reading a role; read a role only to draw or tint by hand.
+##   maps every role to its own token and writes the map into the theme as colour items of
+##   theme type TYPE. The paper leaf (PAPER_ROLES) is the mix's sheet, for anything that
+##   stops play; the glass leaf (GLASS_ROLES) is the mix's pebble, opaque parchment with ink
+##   words, for anything shown while play continues. Code reads a role through the control
+##   it colours, `ThemeColors.of(control, ThemeColors.TEXT_SOFT)`, and so gets the sheet's
+##   soft ink under paper and the pebble's under glass. Prefer a theme variation (Caption,
+##   BodyState, Primary ...) over reading a role; read a role only to draw or tint by hand.
+##
+## Sunflower is the one bright colour: the primary fill, ink words on it. What is picked is
+## ink, by one rule: a pick among small controls (chips, segments, tiles, rail tools, tabs) is
+## an ink fill with cream words or glyph; a pick of a card or row (a map card, a shelf row, a
+## browser tile, a Play together face) is an ink ring on it, never a dark fill. Keyboard focus
+## is an ink ring OUTSIDE the control with a cream gap (FocusRingStyle), so focus and selection
+## differ by shape, never by a blue hue. Big sheets (PANE: a drawer's pane, the token browser)
+## are cream on both leaves, with parchment pebbles on them.
 ##
 ## A control outside the tree resolves against the project theme (paper), so code that
 ## colours by hand reads its role when drawing or on NOTIFICATION_THEME_CHANGED, never in
@@ -41,8 +51,65 @@ const PAPER_EDGE := Color("#CDB68C")
 ## vanish. A lavender graphite leaning toward ink, not the edge's tan: tan pressed this dark
 ## read as muddy khaki.
 const PAPER_TRACK := Color("#887A8E")
-const INK := Color("#2B2335")
-const INK_SOFT := Color("#5C5066")
+
+# -- The mix's tokens (mock round 10b, mid_chrome.gd role table m2) --
+## The sheet: what stops play (settings, dialogs, the desk's panels).
+const SHEET := Color("#FFFBEF")
+## The pebble: every control over play or the desk, and the in-play panels. Opaque, a step
+## into the board's light (V 0.86, aiming at a mean 0.75 with its words and rim over a 0.65
+## board).
+const PARCHMENT := Color("#DBD0B3")
+## The parchment under the pointer and pressed: each a step deeper, so a hover only deepens
+## (C6) and the soft words keep 4.5:1 on both (5.1 and 4.7).
+const PARCHMENT_HOVER := Color("#D5CAAC")
+const PARCHMENT_PRESS := Color("#CEC2A3")
+## Fields, settings cards, the room code field.
+const CARD_INSET := Color("#F1EBD9")
+## Words, and what is picked: an ink fill with cream words, or an ink ring (8.5:1 on
+## parchment, 12.7 on the sheet).
+const INK := Color("#2A3326")
+## An ink fill under the pointer and pressed (a picked tile hovered): a step deeper each.
+const INK_HOVER := Color("#232B20")
+const INK_PRESS := Color("#1C2319")
+## Captions and placeholders on the sheet (Nunito 600 or heavier at 15 px and under).
+const INK_SOFT := Color("#475143")
+## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
+const PEBBLE_SOFT := Color("#3F483B")
+## The one bright fill per screen (Open a room with this map, Start play, Save, Done), ink
+## words on it. Hover and press a step deeper at sunflower's OKLCH hue (linear light 0.91 and
+## 0.77 of rest), so ink keeps 7.2, 6.5 and 5.7:1.
+const SUNFLOWER := Color("#F2B53A")
+const SUNFLOWER_HOVER := Color("#E8AD37")
+const SUNFLOWER_PRESS := Color("#D8A133")
+## Unfilled slider and switch tracks, segment rims: 3:1 or more on every mix surface (4.4 on
+## the cards, 3.4 on the parchment). The plan's TRACK token, named apart from the TRACK role.
+const TRACK_INK := Color("#766B57")
+## The pebble's thin rim and small contact shadow, in the board's shade.
+const PEBBLE_SHADOW := Color("#24493C", 0.35)
+## Selected text in a field: ink's hue washed nearly to the sheet, ink on it 9.6:1 (lake's
+## tint left with the blue state marks, round 9).
+const INK_TINT := Color("#D6E0C6")
+## The semantic marks are told apart by lightness as well as hue (ink at L* 20, brick and pine
+## about 35, the warning amber 45) and each toast kind carries its own icon, so the four stay
+## more than CIE76 15 apart under protanopia and deuteranopia (test_ui_accessibility).
+## Success words and icons on the mix's surfaces: sea green a step deeper and bluer, 4.8:1 on
+## the hovered parchment; the bluer lean keeps it apart from ink for a deuteranope (17.2).
+const PINE := Color("#125C54")
+## Danger words and icons: madder turned a step toward brick, 5.3:1 on the hovered parchment.
+## Madder itself sat 8.7 from ink for a protanope; the warmer lean lifts it to 17.1.
+const BRICK := Color("#892C1C")
+## Warning marks (the alert triangle, the amber budget mark; their words stay ink): ochre deep
+## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; ochre was 1.4).
+const OCHRE_INK := Color("#94651C")
+## The seat colours: a player's disc and initial; none near sunflower or ink.
+const SEATS: Array[Color] = [
+	Color("#C2462B"),
+	Color("#2F6A98"),
+	Color("#A8457C"),
+	Color("#3F7A3A"),
+	Color("#6E4E9E"),
+	Color("#1F6F78"),
+]
 ## Persimmon and lake ramps (C8): hover and press each a step deeper at the same OKLCH hue,
 ## hover 0.4 of the way from rest to press in lightness and chroma (persimmon L 0.537, 0.511,
 ## 0.470; lake 0.488, 0.464, 0.428), so a hover only deepens (C6) and paper text on every step
@@ -125,15 +192,18 @@ const SKY_TOP := Color("#A8D2E8")
 const SKY_LOW := Color("#F4DDB4")
 ## The stop-play scrim (C4), used with blur.
 const SCRIM := Color("#2B2140", 0.30)
-## Shadows are ink-tinted: the warm brown of the first recommendation read as a beige lip
-## over the sky.
-const SHADOW_REST := Color("#2B2335", 0.16)
-const SHADOW_LIFTED := Color("#2B2335", 0.22)
+## Shadows are in the pebble's shade green (the mix; the warm brown of the first
+## recommendation read as a beige lip over the sky).
+const SHADOW_REST := Color("#24493C", 0.20)
+const SHADOW_LIFTED := Color("#24493C", 0.28)
 ## Under glass: a plum near-black rather than pure black (C4).
 const SHADOW_GLASS := Color("#0E0B14", 0.25)
 
 # -- Role names --
 const SURFACE := &"surface"
+## A big sheet that holds rows (a drawer's pane, the token browser): cream on both leaves, where
+## the glass leaf's SURFACE is the parchment pebble.
+const PANE := &"pane"
 const SURFACE_RAISED := &"surface_raised"
 const SURFACE_INSET := &"surface_inset"
 ## Hover and press wash a raised control deeper, never lighter (C6), on paper and on glass.
@@ -144,31 +214,31 @@ const EDGE := &"edge"
 const TRACK := &"track"
 const TEXT := &"text"
 const TEXT_SOFT := &"text_soft"
-## Warm means do: the primary action's fill and the unsaved dot. Never focus (FOCUS).
+## Sunflower means do: the primary action's fill and the count badge, ink words on it. Never
+## focus (FOCUS) and never a selection.
 const ACCENT := &"accent"
 const ACCENT_HOVER := &"accent_hover"
 const ACCENT_PRESS := &"accent_press"
 const ON_ACCENT := &"on_accent"
-## Cool means is: on-states, the rail indicator, a value changed from default, and on glass
-## the text and lines of state (the selected ring). Small glyphs (checks, switches) fill
-## with it; a large selected surface fills with SELECTED instead.
+## What is: on-states, the rail indicator, a value changed from default. Ink on both leaves
+## (round 10: no blue state marks anywhere); small glyphs (checks, switches) fill with it.
 const STATE := &"state"
 const STATE_HOVER := &"state_hover"
 const STATE_PRESS := &"state_press"
 const ON_STATE := &"on_state"
-## A selected tile or list row. Lake on both leaves: on glass lake_light as a fill outshone
-## the board (a 0.49 luminance tile over a board peaking at 0.40), so glass fills deep lake
-## with chalk text and draws its STATE ring around it.
+## A selected tile or list row: an ink fill with cream words on both leaves.
 const SELECTED := &"selected"
 const SELECTED_HOVER := &"selected_hover"
 const ON_SELECTED := &"on_selected"
 ## The highlight behind selected text in a LineEdit or TextEdit, under the field's own TEXT
-## (text keeps its colour). Opaque, so the well under it cannot muddy it: a pale lake tint
-## on paper, deep lake on glass (chalk on it 5.6:1).
+## (text keeps its colour). Opaque, so the well under it cannot muddy it: ink's hue washed
+## pale, the same on both leaves since both carry ink words.
 const SELECTION := &"selection"
 const SUCCESS := &"success"
-## The warning chip's fill (ink text on it); on glass it also reads as text.
+## Warning icons and marks: 3:1 on every surface they sit on. Their words stay TEXT.
 const WARNING := &"warning"
+## The warning chip's fill, ink words on it (like DANGER_FILL beside DANGER).
+const WARNING_FILL := &"warning_fill"
 ## Destructive text and icons; DANGER_FILL is the danger-confirm button only.
 const DANGER := &"danger"
 const DANGER_FILL := &"danger_fill"
@@ -177,79 +247,90 @@ const DANGER_FILL := &"danger_fill"
 const DANGER_FILL_HOVER := &"danger_fill_hover"
 const DANGER_FILL_PRESS := &"danger_fill_press"
 const ON_DANGER := &"on_danger"
-## The keyboard focus ring. Focus is a state, so it is lake (about 6:1 on paper) or
-## lake_light on glass, never a control's fill hue: a persimmon ring read as a validation
-## error and as a second primary.
+## The keyboard focus ring: ink, drawn as an offset double ring (a cream gap, then ink, both
+## outside the control; FocusRingStyle), so it reads against the control and against the
+## board or sheet behind it, and tells focus from an ink selection by its shape. Never the
+## fill hue (a warm ring read as a validation error and a second primary) and never sky.
 const FOCUS := &"focus"
+## The cream gap inside the focus ring.
+const FOCUS_GAP := &"focus_gap"
 const SHADOW := &"shadow"
 ## A solid backdrop that replaces the table rather than dims it (the lobbies).
 const BACKDROP := &"backdrop"
 
+## The sheet: cream paper, pebble controls (parchment) on it, inset cards and fields.
 const PAPER_ROLES := {
-	SURFACE: PAPER,
-	SURFACE_RAISED: PAPER_RAISED,
-	SURFACE_INSET: PAPER_INSET,
-	SURFACE_HOVER: PAPER_HOVER,
-	SURFACE_PRESS: PAPER_INSET,
-	EDGE: PAPER_EDGE,
-	TRACK: PAPER_TRACK,
+	SURFACE: SHEET,
+	PANE: SHEET,
+	SURFACE_RAISED: PARCHMENT,
+	SURFACE_INSET: CARD_INSET,
+	SURFACE_HOVER: PARCHMENT_HOVER,
+	SURFACE_PRESS: PARCHMENT_PRESS,
+	EDGE: PEBBLE_SHADOW,
+	TRACK: TRACK_INK,
 	TEXT: INK,
 	TEXT_SOFT: INK_SOFT,
-	ACCENT: PERSIMMON,
-	ACCENT_HOVER: PERSIMMON_HOVER,
-	ACCENT_PRESS: PERSIMMON_PRESS,
-	ON_ACCENT: PAPER,
-	STATE: LAKE,
-	STATE_HOVER: LAKE_HOVER,
-	STATE_PRESS: LAKE_PRESS,
-	ON_STATE: PAPER,
-	SELECTED: LAKE,
-	SELECTED_HOVER: LAKE_HOVER,
-	ON_SELECTED: PAPER,
-	SELECTION: LAKE_TINT,
-	SUCCESS: SEA_GREEN,
-	WARNING: OCHRE,
-	DANGER: MADDER,
+	ACCENT: SUNFLOWER,
+	ACCENT_HOVER: SUNFLOWER_HOVER,
+	ACCENT_PRESS: SUNFLOWER_PRESS,
+	ON_ACCENT: INK,
+	STATE: INK,
+	STATE_HOVER: INK_HOVER,
+	STATE_PRESS: INK_PRESS,
+	ON_STATE: SHEET,
+	SELECTED: INK,
+	SELECTED_HOVER: INK_HOVER,
+	ON_SELECTED: SHEET,
+	SELECTION: INK_TINT,
+	SUCCESS: PINE,
+	WARNING: OCHRE_INK,
+	WARNING_FILL: OCHRE,
+	DANGER: BRICK,
 	DANGER_FILL: MADDER,
 	DANGER_FILL_HOVER: MADDER_HOVER,
 	DANGER_FILL_PRESS: MADDER_PRESS,
-	ON_DANGER: PAPER,
-	FOCUS: LAKE,
+	ON_DANGER: SHEET,
+	FOCUS: INK,
+	FOCUS_GAP: SHEET,
 	SHADOW: SHADOW_REST,
 	BACKDROP: SKY_TOP,
 }
 
+## The pebble: opaque parchment with ink words over the board, its fields and tiles inset.
 const GLASS_ROLES := {
-	SURFACE: GLASS,
-	SURFACE_RAISED: GLASS_RAISED,
-	SURFACE_INSET: GLASS_RAISED,
-	SURFACE_HOVER: Color("#2A2436", 0.94),
-	SURFACE_PRESS: Color("#211C2C", 0.96),
-	EDGE: GLASS_RIM,
-	TRACK: GLASS_TRACK,
-	TEXT: CHALK,
-	TEXT_SOFT: CHALK_SOFT,
-	ACCENT: EMBER_FILL,
-	ACCENT_HOVER: EMBER_HOVER,
-	ACCENT_PRESS: EMBER_PRESS,
+	SURFACE: PARCHMENT,
+	PANE: SHEET,
+	SURFACE_RAISED: PARCHMENT,
+	SURFACE_INSET: CARD_INSET,
+	SURFACE_HOVER: PARCHMENT_HOVER,
+	SURFACE_PRESS: PARCHMENT_PRESS,
+	EDGE: PEBBLE_SHADOW,
+	TRACK: TRACK_INK,
+	TEXT: INK,
+	TEXT_SOFT: PEBBLE_SOFT,
+	ACCENT: SUNFLOWER,
+	ACCENT_HOVER: SUNFLOWER_HOVER,
+	ACCENT_PRESS: SUNFLOWER_PRESS,
 	ON_ACCENT: INK,
-	STATE: LAKE_LIGHT,
-	STATE_HOVER: LAKE_LIGHT_HOVER,
-	STATE_PRESS: LAKE_LIGHT_PRESS,
-	ON_STATE: INK,
-	SELECTED: LAKE,
-	SELECTED_HOVER: LAKE_HOVER,
-	ON_SELECTED: CHALK,
-	SELECTION: LAKE,
-	SUCCESS: MINT,
-	WARNING: OCHRE_LIGHT,
-	DANGER: MADDER_LIGHT,
+	STATE: INK,
+	STATE_HOVER: INK_HOVER,
+	STATE_PRESS: INK_PRESS,
+	ON_STATE: SHEET,
+	SELECTED: INK,
+	SELECTED_HOVER: INK_HOVER,
+	ON_SELECTED: SHEET,
+	SELECTION: INK_TINT,
+	SUCCESS: PINE,
+	WARNING: OCHRE_INK,
+	WARNING_FILL: OCHRE,
+	DANGER: BRICK,
 	DANGER_FILL: MADDER,
 	DANGER_FILL_HOVER: MADDER_HOVER,
 	DANGER_FILL_PRESS: MADDER_PRESS,
-	ON_DANGER: CHALK,
-	FOCUS: LAKE_LIGHT,
-	SHADOW: SHADOW_GLASS,
+	ON_DANGER: SHEET,
+	FOCUS: INK,
+	FOCUS_GAP: SHEET,
+	SHADOW: PEBBLE_SHADOW,
 	BACKDROP: Color("#1E1A28"),
 }
 

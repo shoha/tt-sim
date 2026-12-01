@@ -594,3 +594,16 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   - Packs in the token browser: A, one "All packs" switcher at the left end of the kinds, opening a short list of packs
     with credit lines and counts.
   - Search: suggestions while typing (tags with counts and the best matching pieces take the kinds' place).
+- **2026-12-01** Token light at the desk, round 4 (board item 95): "Round 4: build it, with the two fixes below". The
+  approved look:
+  - a near-white key;
+  - a figure exposure on the coat's value (dark coats lifted most, whites not at all);
+  - dark coloured coats sheened and rimmed in their own hue;
+  - a soft outer edge in each token's own darker colour, faded on thin parts.
+
+  The two fixes it carries:
+  - a near-neutral black (the bull) gets little lift, so it stays a warm black near A1, never a cool slate;
+  - skin keeps at least its flat saturation (the pale avatar was chalky).
+
+  Judged across fifteen tokens by the worst token on each criterion, never tuned per token. The recipe is on the
+  `ui-table-mock` spike (`light_r4/`); the room card (card 8) builds it.

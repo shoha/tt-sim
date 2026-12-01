@@ -20,7 +20,9 @@ extends RefCounted
 ## the three on one smooth curve in OKLCH (uniforms, colour_at), so the middle stop shapes the
 ## gradient without a seam at it. Every mood is light enough all the way down for ink words
 ## (the title's wordmark, its labelled tools and its section headings stand on the sky) to keep
-## 4.5:1 (ink_reads_on; the darkest, dusk's top and night's, about 4.8:1).
+## 4.5:1 (ink_reads_on; the darkest, dusk's top and night's, about 4.9 and 4.7:1). The mix's ink
+## (2026-11-30) is a step lighter than the plum ink these moods were tuned for, so dusk's and
+## night's tops rose a step to keep it.
 const MOODS: Array[Dictionary] = [
 	{  # Morning: clear blue through a lavender blush to a warm cream horizon.
 		"sky_top": Vector3(0.55, 0.79, 0.94),
@@ -38,7 +40,7 @@ const MOODS: Array[Dictionary] = [
 		"sky_low": Vector3(1.00, 0.82, 0.57),
 	},
 	{  # Dusk: violet over rose over coral.
-		"sky_top": Vector3(0.56, 0.56, 0.84),
+		"sky_top": Vector3(0.60, 0.60, 0.86),
 		"sky_mid": Vector3(0.88, 0.54, 0.68),
 		"sky_low": Vector3(0.99, 0.67, 0.53),
 	},
@@ -48,7 +50,7 @@ const MOODS: Array[Dictionary] = [
 		"sky_low": Vector3(0.96, 0.89, 0.95),
 	},
 	{  # Night: moonlit periwinkle over a lavender horizon (lit, so paper reads as lit on it).
-		"sky_top": Vector3(0.49, 0.56, 0.82),
+		"sky_top": Vector3(0.53, 0.60, 0.85),
 		"sky_mid": Vector3(0.60, 0.62, 0.86),
 		"sky_low": Vector3(0.77, 0.69, 0.88),
 	},

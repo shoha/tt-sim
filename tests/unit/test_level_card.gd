@@ -133,22 +133,21 @@ func test_the_placeholder_is_a_gradient_with_the_maps_initial() -> void:
 	assert_eq(paint.get_shader_parameter(&"low_lch"), golden.low_lch)
 
 
-## A selected card's caption band: its name and caption in the on-selected role on the lake
-## fill keep 4.5:1 (C6), on paper and on glass, read from the colours the card draws with.
-func test_the_selected_caption_band_reads() -> void:
+## A selected card wears the ink ring on its own edge (round 4: a card's pick is a ring, never a
+## dark caption band): its strip stays clear and its name and caption stay ink, 4.5:1 on the
+## card's paper (C6), read from the colours the card draws with.
+func test_the_selected_card_wears_a_ring_and_keeps_its_words() -> void:
 	var card := LevelCard.new()
 	add_child_autofree(card)
 	card.setup({"name": "Alpha", "path": "user://x/a/", "played_at": 0, "modified_at": 1})
 	card.set_selected(true)
-	var fill := (card._strip.get_theme_stylebox(&"panel") as StyleBoxFlat).bg_color
+	assert_true(card.button_pressed)
+	var face := card.get_theme_stylebox(&"pressed") as StyleBoxFlat
+	assert_eq(face.border_color, ThemeColors.of(card, ThemeColors.SELECTED), "an ink ring")
+	assert_eq(card._strip.theme_type_variation, &"CardStrip", "no band")
 	for label: Label in [card._name, card._caption]:
 		var ink := label.get_theme_color(&"font_color")
-		assert_gte(BackdropPaint.contrast(ink, fill), 4.5, "%s on the band" % label.name)
-	for roles: Dictionary in [ThemeColors.PAPER_ROLES, ThemeColors.GLASS_ROLES]:
-		var ratio := BackdropPaint.contrast(
-			roles[ThemeColors.ON_SELECTED], roles[ThemeColors.SELECTED]
-		)
-		assert_gte(ratio, 4.5, "on-selected on selected")
+		assert_gte(BackdropPaint.contrast(ink, face.bg_color), 4.5, "%s on the card" % label.name)
 
 
 ## A placeholder is never a hole in the sky: every stop is the sky's own hue at least DEEPEN
@@ -305,7 +304,7 @@ func test_edit_is_the_first_overflow_action() -> void:
 	assert_eq(card._menu.get_item_text(0), "Set up tokens")
 
 
-## The overflow menu sits on a paper disc on every card: the bare glyph vanished over a dark
+## The overflow menu sits on a pebble disc on every card: the bare glyph vanished over a dark
 ## thumbnail.
 func test_the_overflow_menu_sits_on_a_paper_disc() -> void:
 	var card := _card(_info())
@@ -314,7 +313,7 @@ func test_the_overflow_menu_sits_on_a_paper_disc() -> void:
 	# A flat button draws no stylebox at all: the disc was themed but never drawn.
 	assert_false(card._menu_button.flat, "the disc is drawn")
 	var disc := card._menu_button.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_eq(disc.bg_color, ThemeColors.PAPER_RAISED)
+	assert_eq(disc.bg_color, ThemeColors.PARCHMENT, "the pebble's parchment")
 	# The ink dots read on the disc, and the disc stands out from the darkest picture (the night
 	# sky the placeholder paints under the corner the disc sits in).
 	var ink := card._menu_button.get_theme_color(&"icon_normal_color")

@@ -35,10 +35,10 @@ const STOPS_PLAY_SCENES := [
 
 ## Scripts that make a CanvasLayer over the live table, each with the text that puts glass on
 ## what it adds to the layer. "" when the layer holds nothing themed of its own: the drag
-## ghost is one icon, GameMap's perf overlay layer only stacks MapOverlayUtils panels, and the
-## camera compass draws itself from ThemeColors' glass roles (no Control theme to wear).
+## ghost is one icon and GameMap's perf overlay layer only stacks MapOverlayUtils panels. The
+## camera compass draws itself, reading the glass roles through the glass theme it wears.
 const IN_PLAY_SCRIPTS := {
-	"res://scenes/states/playing/camera_compass.gd": "",
+	"res://scenes/states/playing/camera_compass.gd": "ThemeColors.glass_theme()",
 	"res://scenes/states/playing/drag_place_controller.gd": "",
 	"res://scenes/states/playing/game_map.gd": "",
 	"res://scenes/states/playing/volume_overlay.gd": "MapOverlayUtils.create_label_panel",
@@ -89,6 +89,15 @@ func test_every_script_canvas_layer_is_sorted_and_in_play_ones_wear_glass() -> v
 			assert_true(text.contains(marker), "%s puts glass on its layer (%s)" % [path, marker])
 
 
+## The compass draws its pebbles from the glass roles: parchment discs, ink marks.
+func test_the_compass_draws_from_the_glass_roles() -> void:
+	var compass := CameraCompass.new()
+	add_child_autofree(compass)
+	assert_true(_is_glass(compass.theme))
+	assert_eq(ThemeColors.of(compass, ThemeColors.SURFACE), ThemeColors.PARCHMENT)
+	assert_eq(ThemeColors.of(compass, ThemeColors.STATE), ThemeColors.INK)
+
+
 func test_overlay_panels_wear_glass() -> void:
 	var label := MapOverlayUtils.create_label_panel()
 	var checks := MapOverlayUtils.create_checkbox_panel(PackedStringArray(["a"]))
@@ -107,12 +116,22 @@ func test_glass_reaches_controls_and_popups_under_a_root() -> void:
 	option.add_item("one")
 	root.add_child(label)
 	root.add_child(option)
-	assert_eq(label.get_theme_color("font_color"), ThemeColors.CHALK, "glass text is chalk")
+	# Both leaves carry ink words; the surfaces tell them apart (the pebble's parchment, the
+	# sheet's cream).
+	assert_eq(label.get_theme_color("font_color"), ThemeColors.INK, "pebble words are ink")
+	assert_eq(
+		ThemeColors.of(label, ThemeColors.SURFACE), ThemeColors.PARCHMENT, "glass is the pebble"
+	)
 	var popup := option.get_popup()
-	assert_eq(popup.get_theme_color("font_color"), ThemeColors.CHALK, "the dropdown is glass too")
+	assert_eq(
+		popup.get_theme_color("font_color"), ThemeColors.GLASS_ROLES[ThemeColors.TEXT], "glass too"
+	)
+	var popup_panel := popup.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_eq(popup_panel.bg_color, ThemeColors.PARCHMENT, "the dropdown is a pebble too")
 	var outside := Label.new()
 	add_child_autofree(outside)
 	assert_eq(outside.get_theme_color("font_color"), ThemeColors.INK, "paper text is ink")
+	assert_eq(ThemeColors.of(outside, ThemeColors.SURFACE), ThemeColors.SHEET, "paper is the sheet")
 
 
 func _is_glass(theme: Theme) -> bool:

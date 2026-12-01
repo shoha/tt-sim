@@ -78,7 +78,7 @@ func test_the_text_is_ink_on_a_paper_sheet() -> void:
 	_overlay.show_loading()
 	var sheet := _overlay.get_node("CenterContainer/Sheet") as PanelContainer
 	var panel := sheet.get_theme_stylebox(&"panel") as StyleBoxFlat
-	assert_eq(panel.bg_color, ThemeColors.PAPER)
+	assert_eq(panel.bg_color, ThemeColors.SHEET)
 	assert_eq(_overlay.loading_label.get_theme_color(&"font_color"), ThemeColors.INK)
 	assert_eq(_overlay.status_label.get_theme_color(&"font_color"), ThemeColors.INK_SOFT)
 
@@ -139,10 +139,10 @@ func test_other_waits_and_map_loads_offer_no_cancel() -> void:
 	assert_false(_overlay.is_cancel_offered())
 
 
-## The track's own inset fill is 1.17:1 on the sheet; its edge holds 3:1 (C6).
+## The track's own inset fill is faint on the sheet; its edge holds 3:1 (C6).
 func test_the_track_has_an_edge_in_the_track_role() -> void:
 	_overlay.show_loading()
-	assert_eq(_overlay._track_edge.border_color, ThemeColors.PAPER_TRACK)
+	assert_eq(_overlay._track_edge.border_color, ThemeColors.TRACK_INK)
 	assert_eq(_overlay._track_edge.border_width_top, 1)
 	assert_false(_overlay._track_edge.draw_center)
 

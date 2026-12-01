@@ -48,8 +48,9 @@ func test_at_rest_the_seam_is_centred_and_both_faces_show() -> void:
 	assert_eq(card.eyebrow.theme_type_variation, &"Eyebrow")
 	assert_eq(card.hot, PlayTogetherCard.Face.NONE)
 	assert_almost_eq(card.wash().split, 0.5, 0.0001)
-	assert_eq(card.wash().warm, ThemeColors.PERSIMMON)
-	assert_eq(card.wash().cool, ThemeColors.LAKE)
+	assert_eq(card.wash().warm, ThemeColors.SUNFLOWER, "Host is the title's one fill")
+	assert_eq(card.wash().cool, ThemeColors.PARCHMENT, "Join is a pebble")
+	assert_eq(ThemeColors.of(card, ThemeColors.ACCENT), ThemeColors.SUNFLOWER, "read as a role")
 	assert_true(card.host_face.visible and card.join_face.visible)
 	assert_false(card.code_edit.is_visible_in_tree(), "no field until Join")
 	assert_eq(card.pill.custom_minimum_size, PlayTogetherCard.CARD_SIZE)
@@ -68,13 +69,13 @@ func test_hover_swings_the_seam_away_from_the_face() -> void:
 	_settle()
 	assert_eq(card.hot, PlayTogetherCard.Face.HOST)
 	assert_almost_eq(card.wash().split, 0.5 + PlayTogetherCard.SWING, 0.001)
-	assert_eq(card.wash().warm, ThemeColors.PERSIMMON_HOVER)
+	assert_eq(card.wash().warm, ThemeColors.SUNFLOWER_HOVER)
 	card.join_face.mouse_entered.emit()
 	_settle()
 	assert_eq(card.hot, PlayTogetherCard.Face.JOIN)
 	assert_almost_eq(card.wash().split, 0.5 - PlayTogetherCard.SWING, 0.001)
-	assert_eq(card.wash().cool, ThemeColors.LAKE_HOVER)
-	assert_eq(card.wash().warm, ThemeColors.PERSIMMON)
+	assert_eq(card.wash().cool, ThemeColors.PARCHMENT_HOVER)
+	assert_eq(card.wash().warm, ThemeColors.SUNFLOWER)
 	card.join_face.mouse_exited.emit()
 	_settle()
 	assert_eq(card.hot, PlayTogetherCard.Face.NONE)
@@ -231,7 +232,7 @@ func test_an_instant_set_kills_running_easings() -> void:
 	await wait_seconds(PlayTogetherCard.MOTION_WASH + 0.1)
 	assert_almost_eq(card.wash().split, 0.5, 0.0001)
 	assert_almost_eq(card.wash().disc, 0.0, 0.0001)
-	assert_eq(card.wash().warm, ThemeColors.PERSIMMON)
+	assert_eq(card.wash().warm, ThemeColors.SUNFLOWER)
 	assert_false(card.joining)
 	assert_eq(card.code_edit.text, "")
 
@@ -253,8 +254,8 @@ func test_focus_rings_the_picked_face() -> void:
 
 
 ## The shader never lightens a wash under a face's words: the rects it reads hold each face's
-## icon, title and caption as drawn, inside the face's block; and paper words on every step of
-## both washes (rest, hover, press) keep 4.5:1, so a wash at or below its step keeps them.
+## icon, title and caption as drawn, inside the face's block; and ink words on every step of
+## both washes (sunflower and parchment: rest, hover, press) keep 4.5:1.
 func test_the_words_keep_their_contrast() -> void:
 	var card := _card()
 	var rects := card.text_rects()
@@ -280,24 +281,27 @@ func test_the_words_keep_their_contrast() -> void:
 	assert_lt(host.end.x, PlayTogetherCard.CARD_SIZE.x * 0.5 - seam_reach - 5.0, "Host clear")
 	assert_gt(join.position.x, PlayTogetherCard.CARD_SIZE.x * 0.5 + seam_reach + 5.0, "Join clear")
 	var steps := [
-		ThemeColors.PERSIMMON,
-		ThemeColors.PERSIMMON_HOVER,
-		ThemeColors.PERSIMMON_PRESS,
-		ThemeColors.LAKE,
-		ThemeColors.LAKE_HOVER,
-		ThemeColors.LAKE_PRESS,
+		ThemeColors.SUNFLOWER,
+		ThemeColors.SUNFLOWER_HOVER,
+		ThemeColors.SUNFLOWER_PRESS,
+		ThemeColors.PARCHMENT,
+		ThemeColors.PARCHMENT_HOVER,
+		ThemeColors.PARCHMENT_PRESS,
 	]
 	for step: Color in steps:
-		var ratio := _contrast(ThemeColors.PAPER, step)
-		assert_gt(ratio, 4.5, "paper on %s: %.2f" % [step.to_html(false), ratio])
+		var ratio := _contrast(ThemeColors.INK, step)
+		assert_gt(ratio, 4.5, "ink on %s: %.2f" % [step.to_html(false), ratio])
+	var title := card.pill.get_node("HostTitle") as Label
+	assert_eq(title.get_theme_color(&"font_color"), ThemeColors.INK, "ink words")
+	assert_eq((card.pill.get_node("JoinIcon") as Control).self_modulate, ThemeColors.INK)
 
 
 ## Hovers only deepen (C6), built in OKLCH (C8): each hover step is darker than rest and
 ## lighter than press, at the same hue within a degree.
 func test_hover_steps_deepen_at_the_same_hue() -> void:
 	var ramps := [
-		[ThemeColors.PERSIMMON, ThemeColors.PERSIMMON_HOVER, ThemeColors.PERSIMMON_PRESS],
-		[ThemeColors.LAKE, ThemeColors.LAKE_HOVER, ThemeColors.LAKE_PRESS],
+		[ThemeColors.SUNFLOWER, ThemeColors.SUNFLOWER_HOVER, ThemeColors.SUNFLOWER_PRESS],
+		[ThemeColors.PARCHMENT, ThemeColors.PARCHMENT_HOVER, ThemeColors.PARCHMENT_PRESS],
 	]
 	for ramp: Array in ramps:
 		var rest := _lch(ramp[0])
@@ -308,8 +312,8 @@ func test_hover_steps_deepen_at_the_same_hue() -> void:
 		assert_almost_eq(hover.z, rest.z, deg_to_rad(1.0), "hover at rest's hue")
 
 
-## Join mode: Join is the one fill (persimmon), the back disc steps back to paper with a
-## persimmon arrow, one 8 px step from the code field.
+## Join mode: Join is the one fill (sunflower, the mix's primary), the back disc steps back to a
+## pebble with an ink arrow, one 8 px step from the code field.
 func test_join_mode_has_one_fill_and_a_quiet_disc() -> void:
 	var card := _card()
 	card.open_join()
@@ -317,10 +321,10 @@ func test_join_mode_has_one_fill_and_a_quiet_disc() -> void:
 	assert_eq(card.disc_button.theme_type_variation, &"WashDisc")
 	_settle()
 	var join_fill := card.join_button.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_eq(join_fill.bg_color, ThemeColors.PERSIMMON, "Join is the fill")
+	assert_eq(join_fill.bg_color, ThemeColors.SUNFLOWER, "Join is the fill")
 	var disc := card.disc_button.get_theme_stylebox(&"normal") as StyleBoxFlat
-	assert_eq(disc.bg_color, ThemeColors.PAPER_RAISED, "the disc steps back to paper")
-	assert_eq(card.disc_button.get_theme_color(&"icon_normal_color"), ThemeColors.PERSIMMON)
+	assert_eq(disc.bg_color, ThemeColors.PARCHMENT, "the disc steps back to a pebble")
+	assert_eq(card.disc_button.get_theme_color(&"icon_normal_color"), ThemeColors.INK)
 	var disc_end := card.disc_button.position.x + card.disc_button.size.x
 	var field_x := (card.code_edit.get_parent() as Control).position.x
 	assert_almost_eq(field_x - disc_end, PlayTogetherCard.FIELD_GAP, 0.01, "8 px apart")
@@ -389,7 +393,7 @@ func test_the_flood_covers_joins_words_and_eases_its_pigment() -> void:
 		tween.custom_step(PlayTogetherCard.MOTION_WASH * 1.4 * 0.8)
 	assert_almost_eq(join_title.modulate.a, 0.0, 0.01, "the flood covered Join's words")
 	var warm: Color = card.wash().warm
-	assert_gt(_lch(warm).x, _lch(ThemeColors.PERSIMMON_PRESS).x, "eased back from the press")
+	assert_gt(_lch(warm).x, _lch(ThemeColors.SUNFLOWER_PRESS).x, "eased back from the press")
 	_settle()
 	_settle()
 	assert_almost_eq(join_title.modulate.a, 1.0, 0.01, "back with the wash")

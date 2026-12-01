@@ -67,12 +67,18 @@ const ACTION_REPLACE := &"replace_file"
 const WIDTH := 368.0
 const PICTURE_ASPECT := 16.0 / 9.0
 ## The widest the picture gets on a short canvas (its width over its height), shortened to fit.
-const WIDE_ASPECT := 2.4
+## 2.8 since the mix's type (Nunito 16, its lines about 2 px taller than Inter 15's): at 2.4
+## the longest own map's words overran a 1280x720 canvas by 21 px.
+const WIDE_ASPECT := 2.8
 ## The widest the picture gets when the words need more than words_reserve() (a long name on
 ## two lines, an open field's keys): it gives that room back, so the facts stay in view.
 const TIGHT_ASPECT := 4.0
 ## The most lines the description stands on at rest; past them it ends in an ellipsis.
 const DESCRIPTION_LINES := 3
+## The most lines the name stands on: at the mix's title size (32) a long name wrapped to three
+## and pushed the facts under the actions at 1280x720; past two it ends in an ellipsis, whole
+## in its tooltip and in the open field.
+const NAME_LINES := 2
 ## The words' and actions' inset from the inside of the paper (the picture's 4 px inset, as a
 ## card's): room for a field's well to reach out round its words.
 const TEXT_INSET := 12
@@ -227,6 +233,8 @@ func _build_words(body: VBoxContainer) -> void:
 	body.add_child(words)
 	_words = words
 	name_label = _field("name", &"Title", &"TitleField", words)
+	name_label.max_lines_visible = NAME_LINES
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_edit = _edits.name
 	description_label = _field("description", &"Body", &"InlineField", words)
 	description_label.max_lines_visible = DESCRIPTION_LINES
@@ -461,9 +469,12 @@ func _refresh_label(key: String) -> void:
 	label.text = ("by " + words) if key == "author" and words != "" else words
 	label.visible = words != "" or key == "name"
 	(_cues[key] as Control).visible = label.visible
-	# A description past DESCRIPTION_LINES ends in an ellipsis; its tooltip gives it whole.
-	var clamped := key == "description" and description_clamped()
-	if key == "description":
+	# A description past DESCRIPTION_LINES, or a name past NAME_LINES, ends in an ellipsis; its
+	# tooltip gives it whole.
+	var clamped := (
+		(key == "description" and description_clamped()) or (key == "name" and name_clamped())
+	)
+	if key in ["description", "name"]:
 		label.tooltip_text = words if clamped else ""
 	var takes_pointer := _editable or clamped
 	label.mouse_filter = Control.MOUSE_FILTER_STOP if takes_pointer else Control.MOUSE_FILTER_IGNORE
@@ -568,7 +579,16 @@ static func well_width(label: Label, width: float) -> float:
 ## Whether the description runs past DESCRIPTION_LINES at the words' width, so its last
 ## visible line ends in an ellipsis (and its tooltip gives the whole text).
 func description_clamped() -> bool:
-	var label := description_label
+	return _runs_past(description_label, DESCRIPTION_LINES)
+
+
+## Whether the name runs past NAME_LINES at the words' width (its tooltip then gives it whole).
+func name_clamped() -> bool:
+	return _runs_past(name_label, NAME_LINES)
+
+
+## Whether `label`'s words wrap to more than `lines` lines at the words' width.
+func _runs_past(label: Label, lines: int) -> bool:
 	if label.text == "":
 		return false
 	var font := label.get_theme_font(&"font")
@@ -579,7 +599,7 @@ func description_clamped() -> bool:
 	paragraph.break_flags = (
 		TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
 	)
-	return paragraph.get_line_count() > DESCRIPTION_LINES
+	return paragraph.get_line_count() > lines
 
 
 func _on_label_input(event: InputEvent, key: String) -> void:

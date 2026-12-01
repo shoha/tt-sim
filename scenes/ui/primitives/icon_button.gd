@@ -33,10 +33,24 @@ static var _warned_icons: Dictionary = {}
 		disc = value
 		_refresh_icon()
 
-## A map tool's rail icon: the glyph larger (the RailIcon variations; a 26 px cap, not 20).
+## A map tool's glyph: larger (the RailIcon variations; a 26 px cap, not 20), on a pebble too
+## with `pebble` (the tool rail: RailPebble).
 @export var rail_glyph: bool = false:
 	set(value):
 		rail_glyph = value
+		_refresh_icon()
+
+## The glyph on a parchment pebble of its own (IconPebble: the map tools' Undo, Redo and Save).
+@export var pebble: bool = false:
+	set(value):
+		pebble = value
+		_refresh_icon()
+
+## The pebble as the screen's one "do": sunflower under an ink glyph (IconPrimary: Save while
+## the map has unsaved changes).
+@export var primary: bool = false:
+	set(value):
+		primary = value
 		_refresh_icon()
 
 ## Small accent dot at the top-right corner (unsaved changes etc).
@@ -85,13 +99,24 @@ func _refresh_icon() -> void:
 		return
 	if active:
 		theme_type_variation = &"RailIconActive" if rail_glyph else &"IconButtonActive"
+	elif primary:
+		theme_type_variation = &"IconPrimary"
+	elif pebble:
+		theme_type_variation = &"RailPebble" if rail_glyph else &"IconPebble"
 	elif rail_glyph:
 		theme_type_variation = &"RailIcon"
 	else:
 		theme_type_variation = &"IconButtonDisc" if disc else &"IconButton"
-	# A flat button draws no stylebox at all, so the disc never showed: a disc button is not
-	# flat, and its paper shows at rest.
-	flat = not disc
+	# A flat button draws no stylebox at all, so the disc never showed: a disc, a pebble and the
+	# picked ink pebble are not flat, and their fill shows at rest.
+	flat = not (disc or active or pebble or primary)
+	var key := get_node_or_null(^"ItemKey") as Label
+	if key != null:
+		key.theme_type_variation = &"RailKeyActive" if active else &"RailKey"
+	# A word inside the button (Unsaved under Save) reads in ink on a filled pebble.
+	var word := get_node_or_null(^"ItemCaption") as Label
+	if word != null:
+		word.theme_type_variation = &"RailKey" if primary else &"RailNote"
 	var filled_path := ICON_DIR + icon_name + "-filled.svg"
 	if active and not icon_name.is_empty() and ResourceLoader.exists(filled_path):
 		icon = load(filled_path)

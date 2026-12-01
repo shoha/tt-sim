@@ -1,16 +1,20 @@
 extends GutTest
 
-## The Painted Table themes (themes/painted_theme_base.gd) against docs/UI_TASTE.md: every role
-## on both leaves, contrast for every text pair at the sizes used (C6: 4.5:1 for text, 3:1 for
-## focus rings, slider tracks and switches), glass checked composited over white and over
-## black (C2), focus in the state hue, glass selection darker than the board, the quiet
-## default Button with the fill only on Primary (C5, G2), the type scale (T1-T4) and tinted
-## neutrals (C3).
+## The mix's material (themes/painted_theme_base.gd; the UI mix build, docs/THEME_GUIDE.md) against
+## docs/UI_TASTE.md: every role on both leaves (paper the sheet, glass the pebble), contrast for
+## every text pair at the sizes used (C6: 4.5:1 for text, 3:1 for focus rings, tracks, segment
+## rims and switches), the pebble's words checked on the parchment and over white, black and a
+## mid-green board, ink selection with cream words, sunflower the one fill with ink words in
+## every state (C5, G2), focus as the ink offset double ring, never sky, the four type sizes in
+## Nunito (T1-T4) and tinted neutrals (C3).
 
 const TEXT := 4.5
 const GLYPH := 3.0
 const WHITE := Color(1, 1, 1)
 const BLACK := Color(0, 0, 0)
+## The board under a pebble: mid green grass at the board's mean value (V 0.65).
+const BOARD_GREEN := Color("#6E8F4A")
+const NUNITO := "res://assets/fonts/nunito/Nunito-Variable.ttf"
 
 var paper: Theme
 var glass: Theme
@@ -28,6 +32,16 @@ func test_both_leaves_carry_every_role() -> void:
 		assert_eq(glass.get_color(role, ThemeColors.TYPE), ThemeColors.GLASS_ROLES[role])
 
 
+func test_paper_is_the_sheet_and_glass_the_opaque_pebble() -> void:
+	assert_eq(ThemeColors.PAPER_ROLES[ThemeColors.SURFACE], ThemeColors.SHEET)
+	assert_eq(ThemeColors.GLASS_ROLES[ThemeColors.SURFACE], ThemeColors.PARCHMENT)
+	for role: StringName in ThemeColors.GLASS_ROLES:
+		if role in [ThemeColors.EDGE, ThemeColors.SHADOW]:
+			continue
+		assert_eq(ThemeColors.GLASS_ROLES[role].a, 1.0, "the pebble is opaque: %s" % role)
+	assert_eq(ThemeColors.GLASS_ROLES[ThemeColors.TEXT], ThemeColors.INK, "ink words on it")
+
+
 func test_no_token_is_a_pure_grey() -> void:
 	for roles: Dictionary in [ThemeColors.PAPER_ROLES, ThemeColors.GLASS_ROLES]:
 		for role: StringName in roles:
@@ -36,24 +50,26 @@ func test_no_token_is_a_pure_grey() -> void:
 			assert_false(grey, "%s is tinted" % role)
 
 
-func test_paper_text_pairs_hold_contrast() -> void:
+func test_sheet_text_pairs_hold_contrast() -> void:
 	_check_pairs(ThemeColors.PAPER_ROLES, [WHITE])
-	var tooltip := _contrast(ThemeColors.CHALK, ThemeColors.INK)
-	assert_gt(tooltip, TEXT, "tooltip chalk on ink")
+	var tooltip := _contrast(ThemeColors.SHEET, ThemeColors.INK)
+	assert_gt(tooltip, TEXT, "tooltip cream on ink")
 
 
-func test_glass_text_pairs_hold_contrast_over_white_and_black() -> void:
-	_check_pairs(ThemeColors.GLASS_ROLES, [WHITE, BLACK])
+func test_pebble_text_pairs_hold_contrast_over_any_board() -> void:
+	_check_pairs(ThemeColors.GLASS_ROLES, [WHITE, BLACK, BOARD_GREEN])
 
 
-func test_the_default_button_is_quiet_and_primary_is_the_fill() -> void:
+func test_the_default_button_is_quiet_and_primary_is_sunflower() -> void:
 	for theme: Theme in [paper, glass]:
-		var roles := ThemeColors.PAPER_ROLES if theme == paper else ThemeColors.GLASS_ROLES
+		var roles := _roles_of(theme)
 		var accent: Color = roles[ThemeColors.ACCENT]
+		assert_eq(accent, ThemeColors.SUNFLOWER, "sunflower is the one fill")
 		var normal := theme.get_stylebox("normal", "Button") as StyleBoxFlat
 		var primary := theme.get_stylebox("normal", "Primary") as StyleBoxFlat
 		assert_ne(normal.bg_color, accent, "an unthemed Button never takes the fill")
 		assert_eq(primary.bg_color, accent, "Primary is the accent fill")
+		assert_eq(theme.get_color("font_color", "Primary"), ThemeColors.INK, "ink words on it")
 		assert_eq(theme.get_type_variation_base("Primary"), &"Button")
 		for variation in ["Ghost", "Danger", "Secondary"]:
 			assert_eq(theme.get_type_variation_base(variation), &"Button", variation)
@@ -61,117 +77,210 @@ func test_the_default_button_is_quiet_and_primary_is_the_fill() -> void:
 			assert_eq(theme.get_type_variation_base(variation), &"PanelContainer", variation)
 		var option := theme.get_stylebox("normal", "OptionButton") as StyleBoxFlat
 		assert_ne(option.bg_color, accent, "a dropdown is a field, not a fill (G2)")
+	for step in [ThemeColors.SUNFLOWER, ThemeColors.SUNFLOWER_HOVER, ThemeColors.SUNFLOWER_PRESS]:
+		var ratio := _contrast(ThemeColors.INK, step)
+		assert_gt(ratio, TEXT, "ink on sunflower %s: %.2f" % [step.to_html(false), ratio])
+	assert_lt(
+		_luminance(ThemeColors.SUNFLOWER_PRESS),
+		_luminance(ThemeColors.SUNFLOWER_HOVER),
+		"press deeper than hover"
+	)
+	assert_lt(
+		_luminance(ThemeColors.SUNFLOWER_HOVER), _luminance(ThemeColors.SUNFLOWER), "hover deepens"
+	)
 
 
-func test_every_interactive_type_has_a_drawn_focus_ring() -> void:
-	for type in ["Button", "LineEdit", "OptionButton", "CheckBox", "CheckButton", "Card", "Tile"]:
-		var focus := paper.get_stylebox("focus", type) as StyleBoxFlat
-		assert_not_null(focus, "%s focus is a drawn ring, not StyleBoxEmpty (I1)" % type)
-
-
-## Focus is a state: lake on paper, lake_light on glass. A persimmon ring read as a
-## validation error and as a second primary.
-func test_focus_is_the_state_hue_never_the_fill() -> void:
+func test_every_interactive_type_has_the_offset_ring() -> void:
 	for theme: Theme in [paper, glass]:
-		var roles := ThemeColors.PAPER_ROLES if theme == paper else ThemeColors.GLASS_ROLES
+		for type in ["Button", "Primary", "LineEdit", "OptionButton", "CheckBox", "CheckButton"]:
+			var focus := theme.get_stylebox("focus", type) as FocusRingStyle
+			assert_not_null(focus, "%s focus is the offset double ring (I1)" % type)
+		for type in ["Card", "Tile"]:
+			assert_not_null(theme.get_stylebox("focus", type) as FocusRingStyle, type)
+
+
+## Focus is ink as an offset double ring: a 2 px cream gap, then 2 px of ink, outside the
+## control. Never the fill, never a blue: round 9 ruled out blue state marks, and the ring
+## tells focus from an ink selection by its shape.
+func test_focus_is_the_ink_offset_double_ring() -> void:
+	for theme: Theme in [paper, glass]:
+		var roles := _roles_of(theme)
 		var focus: Color = roles[ThemeColors.FOCUS]
+		assert_eq(focus, ThemeColors.INK, "the ring is ink")
 		assert_ne(focus, roles[ThemeColors.ACCENT], "focus is not the primary fill")
-		assert_eq(focus, roles[ThemeColors.STATE], "focus takes the state hue")
-		for type in ["Button", "Primary", "LineEdit", "Card"]:
-			var ring := theme.get_stylebox("focus", type) as StyleBoxFlat
-			assert_eq(ring.border_color, focus, "%s ring" % type)
-	var on_paper := _contrast(ThemeColors.PAPER_ROLES[ThemeColors.FOCUS], ThemeColors.PAPER)
-	assert_gt(on_paper, 5.5, "the paper ring is about 6:1 on paper: %.2f" % on_paper)
-	var on_sky := _contrast(ThemeColors.PAPER_ROLES[ThemeColors.FOCUS], ThemeColors.SKY_TOP)
-	assert_gt(on_sky, GLYPH, "the paper ring on the title's sky: %.2f" % on_sky)
-	# A glass button can sit on the bare board: its ring carries a dark halo, outside only.
-	var glass_ring := glass.get_stylebox("focus", "Button") as StyleBoxFlat
-	assert_gt(glass_ring.shadow_size, 0, "the glass ring has a halo")
-	assert_false(glass_ring.draw_center, "the halo never fills over the control")
+		assert_lt(focus.b, focus.g, "never sky")
+		var ring := theme.get_stylebox("focus", "Button") as FocusRingStyle
+		assert_eq(ring.ring_color, focus)
+		assert_eq(ring.gap_color, ThemeColors.SHEET, "a cream gap")
+		assert_eq(ring.ring_width, 2)
+		assert_eq(ring.gap_width, 2)
+		assert_eq(ring.expand_margin_left, 4.0, "the whole ring stands outside the control")
+		assert_eq(ring.expand_margin_bottom, 4.0)
+	# The pair reads against what lies behind it: the ink on the sheet, the sky and light grass;
+	# the cream on a dark board; and against the control: the cream gap beside an ink fill or a
+	# sunflower button.
+	for back: Color in [ThemeColors.SHEET, ThemeColors.SKY_TOP, ThemeColors.PARCHMENT, WHITE]:
+		var ratio := _contrast(ThemeColors.INK, back)
+		assert_gt(ratio, GLYPH, "ink ring on %s: %.2f" % [back.to_html(false), ratio])
+	for back: Color in [BLACK, Color("#2F4A2A"), ThemeColors.INK]:
+		var ratio := _contrast(ThemeColors.SHEET, back)
+		assert_gt(ratio, GLYPH, "cream gap on %s: %.2f" % [back.to_html(false), ratio])
+	var gap_ink := _contrast(ThemeColors.SHEET, ThemeColors.INK)
+	assert_gt(gap_ink, GLYPH, "the two bands part from each other: %.2f" % gap_ink)
 
 
 ## The unfilled slider track and both switch states hold 3:1 on the surfaces they sit on
-## (sheets, raised rows, hovered rows), and the knob holds 3:1 on either track.
+## (sheets, raised rows, hovered rows, cards), and the knob holds 3:1 on either track.
 func test_tracks_and_switches_hold_glyph_contrast() -> void:
 	for roles: Dictionary in [ThemeColors.PAPER_ROLES, ThemeColors.GLASS_ROLES]:
-		var grounds := [WHITE] if roles == ThemeColors.PAPER_ROLES else [WHITE, BLACK]
-		for ground: Color in grounds:
-			for surface in [
-				ThemeColors.SURFACE, ThemeColors.SURFACE_RAISED, ThemeColors.SURFACE_HOVER
-			]:
-				var back := _over(roles[surface], ground)
-				for track in [ThemeColors.TRACK, ThemeColors.STATE]:
-					var ratio := _contrast(roles[track], back)
-					assert_gt(ratio, GLYPH, "%s on %s: %.2f" % [track, surface, ratio])
+		for surface in [
+			ThemeColors.SURFACE,
+			ThemeColors.SURFACE_RAISED,
+			ThemeColors.SURFACE_HOVER,
+			ThemeColors.SURFACE_INSET,
+		]:
+			for track in [ThemeColors.TRACK, ThemeColors.STATE]:
+				var ratio := _contrast(roles[track], roles[surface])
+				assert_gt(ratio, GLYPH, "%s on %s: %.2f" % [track, surface, ratio])
 		for track in [ThemeColors.TRACK, ThemeColors.STATE]:
 			var knob := _contrast(roles[ThemeColors.ON_STATE], roles[track])
 			assert_gt(knob, GLYPH, "switch knob on %s: %.2f" % [track, knob])
 	for theme: Theme in [paper, glass]:
-		var roles := ThemeColors.PAPER_ROLES if theme == paper else ThemeColors.GLASS_ROLES
+		var roles := _roles_of(theme)
 		var slider := theme.get_stylebox("slider", "HSlider") as StyleBoxFlat
 		assert_eq(slider.bg_color, roles[ThemeColors.TRACK], "the slider track is the track role")
+		assert_eq(roles[ThemeColors.TRACK], ThemeColors.TRACK_INK)
 		assert_eq(theme.get_constant("icon_max_width", "CheckButton"), 0, "no 20 px cap")
 		var switch := theme.get_icon("unchecked", "CheckButton")
 		assert_eq(switch.get_size(), Vector2(36, 20), "the switch is 36x20")
 
 
-## Selected tiles and rows fill with SELECTED. On glass that is deep lake, darker than the
-## board, not a lake_light fill brighter than anything on the table. A picked tile has no ring
-## of its own: the ring is focus, drawn 4 px outside on the glass, where it holds 3:1 over
-## any board.
-func test_selected_fills_stay_under_the_board() -> void:
+## What is picked is ink: tiles, rows and segments fill with ink and take cream words (4.5:1 at
+## rest and hovered), never a ring of their own (the ring is focus).
+func test_selection_is_an_ink_fill_with_cream_words() -> void:
 	for theme: Theme in [paper, glass]:
-		var roles := ThemeColors.PAPER_ROLES if theme == paper else ThemeColors.GLASS_ROLES
+		var roles := _roles_of(theme)
+		assert_eq(roles[ThemeColors.SELECTED], ThemeColors.INK)
+		assert_eq(roles[ThemeColors.STATE], ThemeColors.INK)
 		var picked := theme.get_stylebox("pressed", "Tile") as StyleBoxFlat
 		assert_eq(picked.bg_color, roles[ThemeColors.SELECTED])
 		assert_eq(picked.border_color, roles[ThemeColors.SELECTED], "no ring: the ring is focus")
 		assert_eq(theme.get_color("font_pressed_color", "Tile"), roles[ThemeColors.ON_SELECTED])
 		var row := theme.get_stylebox("selected", "ItemList") as StyleBoxFlat
 		assert_eq(row.bg_color, roles[ThemeColors.SELECTED])
-	var glass_fill: Color = ThemeColors.GLASS_ROLES[ThemeColors.SELECTED]
-	assert_lt(_luminance(glass_fill), 0.25, "a glass selected fill stays under the board's 0.40")
-	for ground: Color in [WHITE, BLACK]:
-		var back := _over(ThemeColors.GLASS_ROLES[ThemeColors.SURFACE], ground)
-		var ring := _contrast(ThemeColors.GLASS_ROLES[ThemeColors.FOCUS], back)
-		assert_gt(ring, GLYPH, "the glass focus ring around a picked tile: %.2f" % ring)
+		var segment := theme.get_stylebox("pressed", "SegmentTab") as StyleBoxFlat
+		assert_eq(segment.bg_color, roles[ThemeColors.SELECTED])
+		for fill in [ThemeColors.SELECTED, ThemeColors.SELECTED_HOVER]:
+			var ratio := _contrast(roles[ThemeColors.ON_SELECTED], roles[fill])
+			assert_gt(ratio, TEXT, "cream on %s: %.2f" % [fill, ratio])
+
+
+## One rule for a pick (round 4): a picked rail tool or tab is the ink pebble with a cream glyph
+## and key; a picked card or row wears an ink ring on its own edge over its rest fill, never a
+## dark fill, and keeps its ink words.
+func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void:
+	for theme: Theme in [paper, glass]:
+		var roles := _roles_of(theme)
+		var ink: Color = roles[ThemeColors.SELECTED]
+		var pebble := theme.get_stylebox("normal", "IconButtonActive") as StyleBoxFlat
+		assert_eq(pebble.bg_color, roles[ThemeColors.STATE], "an ink pebble")
+		var glyph := theme.get_color("icon_normal_color", "IconButtonActive")
+		assert_eq(glyph, roles[ThemeColors.ON_STATE], "a cream glyph")
+		assert_eq(theme.get_type_variation_base("RailIconActive"), &"IconButtonActive")
+		assert_eq(theme.get_color("font_color", "RailKeyActive"), roles[ThemeColors.ON_STATE])
+		assert_eq(theme.get_color("font_color", "RailKey"), roles[ThemeColors.TEXT], "ink keys")
+		for pair in [["Card", "normal"], ["ListRow", "normal"]]:
+			var rest := theme.get_stylebox(pair[1], pair[0]) as StyleBoxFlat
+			var picked := theme.get_stylebox("pressed", pair[0]) as StyleBoxFlat
+			assert_eq(picked.bg_color, rest.bg_color, "%s: no dark fill" % pair[0])
+			assert_eq(picked.border_color, ink, "%s: an ink ring" % pair[0])
+			assert_gte(picked.border_width_top, 2, "%s: a ring that reads" % pair[0])
+		assert_eq(theme.get_color("font_pressed_color", "ListRow"), roles[ThemeColors.TEXT])
+
+
+## Big sheets are cream on both leaves (a drawer's pane, the token browser), fields are rimmed
+## pebbles whose edge holds 3:1 on the sheet and in the well, and the undo, redo and save pebbles
+## are parchment with the rim; Save's unsaved state is the sunflower fill.
+func test_sheets_are_cream_and_fields_and_pebbles_are_rimmed() -> void:
+	for theme: Theme in [paper, glass]:
+		var roles := _roles_of(theme)
+		assert_eq(roles[ThemeColors.PANE], ThemeColors.SHEET)
+		for variation in ["DrawerPanelLeft", "DrawerCardRight", "DrawerCardFloat"]:
+			var pane := theme.get_stylebox("panel", variation) as StyleBoxFlat
+			assert_eq(pane.bg_color, ThemeColors.SHEET, "%s: cream" % variation)
+		var sheet := theme.get_stylebox("panel", "PanelContainer") as StyleBoxFlat
+		assert_eq(sheet.bg_color, ThemeColors.SHEET, "the default sheet is cream")
+		var well := theme.get_stylebox("normal", "LineEdit") as StyleBoxFlat
+		assert_gte(well.border_width_left, 1, "a field has a rim")
+		for ground in [roles[ThemeColors.PANE], roles[ThemeColors.SURFACE_INSET]]:
+			var ratio := _contrast(well.border_color, ground)
+			assert_gte(ratio, 3.0, "the field's rim on %s: %.2f" % [ground.to_html(false), ratio])
+		var pebble := theme.get_stylebox("normal", "IconPebble") as StyleBoxFlat
+		assert_eq(pebble.bg_color, roles[ThemeColors.SURFACE_RAISED])
+		assert_gt(pebble.border_width_top, 0, "the pebble's rim")
+		var sunny := theme.get_stylebox("normal", "IconPrimary") as StyleBoxFlat
+		assert_eq(sunny.bg_color, roles[ThemeColors.ACCENT])
+		assert_eq(theme.get_color("icon_normal_color", "IconPrimary"), roles[ThemeColors.ON_ACCENT])
 
 
 ## Selected text in a field sits on the SELECTION role: opaque, so the well cannot muddy it,
-## a pale tint at lake's own hue on paper (lake at 0.3 over the cream well read grey-green,
-## user verdict 2026-10-11), and the field's text holds 4.5:1 on it on both leaves.
-func test_text_selection_is_a_clear_lake_tint() -> void:
+## ink's hue washed pale (lake's tint left with the blue marks), and the field's ink holds
+## 4.5:1 on it on both leaves.
+func test_text_selection_is_a_pale_ink_tint() -> void:
 	for theme: Theme in [paper, glass]:
-		var roles := ThemeColors.PAPER_ROLES if theme == paper else ThemeColors.GLASS_ROLES
+		var roles := _roles_of(theme)
 		var selection: Color = roles[ThemeColors.SELECTION]
 		assert_eq(selection.a, 1.0, "opaque")
-		assert_almost_eq(selection.h, ThemeColors.LAKE.h, 0.02, "lake's hue")
+		assert_almost_eq(selection.h, ThemeColors.INK.h, 0.06, "ink's hue")
 		for type in ["LineEdit", "TextEdit"]:
 			assert_eq(theme.get_color("selection_color", type), selection, type)
 		var ratio := _contrast(roles[ThemeColors.TEXT], selection)
 		assert_gt(ratio, TEXT, "text on the selection: %.2f" % ratio)
-	var tint: Color = ThemeColors.PAPER_ROLES[ThemeColors.SELECTION]
-	assert_gt(_luminance(tint), 0.6, "pale on paper")
+		assert_gt(_luminance(selection), 0.6, "pale")
 
 
+## The room code: Nunito has no tnum feature and no slashed zero, but its figures are tabular by
+## default, and the code is lowercase base 36, so its 0 (cap height) and o (x-height) differ.
 func test_the_room_code_reads_aloud() -> void:
 	var code := paper.get_font("font", "Code") as FontVariation
-	assert_eq(code.base_font, load("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf"))
-	var ts := TextServerManager.get_primary_interface()
-	for feature in ["tnum", "zero"]:
-		assert_eq(code.opentype_features.get(ts.name_to_tag(feature)), 1, feature)
+	assert_eq(code.base_font, load(NUNITO))
+	var size := paper.get_font_size("font_size", "Code")
+	var advances := {}
+	for digit in "0123456789":
+		advances[code.get_string_size(digit, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x] = true
+	assert_eq(advances.size(), 1, "every figure one advance (tabular): %s" % [advances.keys()])
+	var zero := code.get_string_size("0", HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	var o := code.get_string_size("o", HORIZONTAL_ALIGNMENT_LEFT, -1, size)
+	assert_eq(zero.y, o.y, "one line box")
+	assert_eq(LobbyCode.ALPHABET, LobbyCode.ALPHABET.to_lower(), "no capital O beside the 0")
+	var count := paper.get_font("font", "Count") as FontVariation
+	assert_eq(count.base_font, load(NUNITO), "the count ticks in Nunito's tabular figures")
 
 
+## The four sizes in Nunito: heading 32 (a screen's title, the wordmark), title 22 (a section
+## heading), body 16 (words and a control's words), caption 14; headings 800, a control's words
+## 700, soft words never under 600.
 func test_type_scale() -> void:
 	assert_eq(paper.default_font_size, 16, "the default Label is body 16 (T4)")
 	assert_eq(paper.get_font_size("font_size", "Label"), 16)
-	var sizes := {Wordmark = 56, Title = 26, Heading = 19, Caption = 14}
+	var sizes := {Wordmark = 32, Title = 32, Heading = 22, Body = 16, Caption = 14}
 	for type: String in sizes:
 		assert_eq(paper.get_font_size("font_size", type), sizes[type], type)
-	assert_eq(paper.get_font_size("font_size", "Button"), 15, "buttons take the label size")
-	var title := paper.get_font("font", "Title") as FontVariation
-	var ts := TextServerManager.get_primary_interface()
-	assert_eq(title.variation_opentype.get(ts.name_to_tag("SOFT")), 100.0, "Fraunces SOFT 100")
-	assert_eq(title.variation_opentype.get(ts.name_to_tag("opsz")), 26.0, "opsz set per role")
+	assert_eq(paper.get_font_size("font_size", "Button"), 16, "a control's words are body size")
+	var weights := {Title = 800, Heading = 800, Caption = 600, BodyOff = 600, Button = 700}
+	for theme: Theme in [paper, glass]:
+		assert_eq((theme.default_font as FontVariation).base_font, load(NUNITO), "Nunito")
+		for type: String in weights:
+			var face := theme.get_font("font", type) as FontVariation
+			assert_eq(face.base_font, load(NUNITO), type)
+			assert_eq(face.variation_opentype.get(_tag("wght")), float(weights[type]), type)
+	var used := {}
+	for theme: Theme in [paper, glass]:
+		for type: StringName in theme.get_font_size_type_list():
+			for item: StringName in theme.get_font_size_list(type):
+				used[theme.get_font_size(item, type)] = true
+	for size: int in used:
+		assert_true(size in [32, 22, 16, 14], "a size off the scale: %d" % size)
 
 
 func _check_pairs(roles: Dictionary, grounds: Array) -> void:
@@ -204,12 +313,28 @@ func _check_pairs(roles: Dictionary, grounds: Array) -> void:
 		[ThemeColors.ON_SELECTED, ThemeColors.SELECTED],
 		[ThemeColors.ON_SELECTED, ThemeColors.SELECTED_HOVER],
 		[ThemeColors.ON_DANGER, ThemeColors.DANGER_FILL],
+		[ThemeColors.ON_DANGER, ThemeColors.DANGER_FILL_HOVER],
+		[ThemeColors.ON_DANGER, ThemeColors.DANGER_FILL_PRESS],
 	]
 	for pair: Array in fills:
 		var ratio := _contrast(roles[pair[0]], roles[pair[1]])
 		assert_gt(ratio, TEXT, "%s on %s: %.2f" % [pair[0], pair[1], ratio])
-	var ink_on_warning := _contrast(ThemeColors.INK, roles[ThemeColors.WARNING])
+	var ink_on_warning := _contrast(ThemeColors.INK, roles[ThemeColors.WARNING_FILL])
 	assert_gt(ink_on_warning, TEXT, "ink on the warning chip: %.2f" % ink_on_warning)
+	# The warning mark (the alert triangle) is a glyph on every surface it sits on.
+	for surface: StringName in [
+		ThemeColors.SURFACE, ThemeColors.SURFACE_RAISED, ThemeColors.SURFACE_HOVER
+	]:
+		var mark := _contrast(roles[ThemeColors.WARNING], roles[surface])
+		assert_gt(mark, GLYPH, "the warning mark on %s: %.2f" % [surface, mark])
+
+
+func _roles_of(theme: Theme) -> Dictionary:
+	return ThemeColors.PAPER_ROLES if theme == paper else ThemeColors.GLASS_ROLES
+
+
+func _tag(axis: String) -> int:
+	return TextServerManager.get_primary_interface().name_to_tag(axis)
 
 
 ## `color` composited over an opaque `ground`.

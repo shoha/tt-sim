@@ -36,6 +36,30 @@ func test_active_switches_variation() -> void:
 	assert_eq(button.theme_type_variation, &"IconButton")
 
 
+## Round 4: the picked icon is the ink pebble (drawn, so not flat), a pebble icon and the
+## sunflower one draw their fill, and a rail key in the corner turns cream on the picked item.
+func test_pebbles_and_the_pick_draw_their_fill() -> void:
+	var button := _make("haze")
+	assert_true(button.flat, "a bare glyph at rest")
+	button.pebble = true
+	assert_eq(button.theme_type_variation, &"IconPebble")
+	assert_false(button.flat)
+	button.primary = true
+	assert_eq(button.theme_type_variation, &"IconPrimary", "the one do wins over the pebble")
+	button.primary = false
+	button.pebble = false
+	button.active = true
+	assert_false(button.flat, "the ink pebble shows")
+	var rail := IconRail.new()
+	add_child_autofree(rail)
+	rail.add_item(&"b", "haze", "Biome")
+	rail.set_item_key(&"b", "B")
+	var key := rail._buttons[&"b"].get_node("ItemKey") as Label
+	assert_eq(key.theme_type_variation, &"RailKey", "ink on cream")
+	rail.select(&"b")
+	assert_eq(key.theme_type_variation, &"RailKeyActive", "cream on the ink pebble")
+
+
 func test_active_prefers_filled_variant_when_present() -> void:
 	var button := _make("sun")
 	button.active = true
