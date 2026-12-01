@@ -171,8 +171,12 @@ low-falls tests pin.
   and the bank noise reads the drawn arc, so a growing tip does not slide it.
 - **Tools.** The pond brush lays dabbed ponds (a press inside or a stroke touching one appends to
   it; an erase appends dry dabs or removes a pond it covers); a press inside an outline pond still
-  merges into its outline. The river tool adds drawn rivers (kind 18) with the flow sign of its ends
-  (`TerraWaterTools.flow_sign`: decided at 0.15 m of drop).
+  merges into its outline. A stroke's frames are kept as few capsules (`TerraWaterTools.with_capsule`:
+  one a frame cost the derive and the bridge's mask per capsule, 355 for a 5 m pond stroke, and the
+  water landed about 1 s after its carve; merged within 2 % of the radius it is 18, and the water
+  lands with the carve); the bridge rasterises a dabbed pond's mask row by row
+  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) with the flow sign
+  of its ends (`TerraWaterTools.flow_sign`: decided at 0.15 m of drop).
 - **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
   river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
 

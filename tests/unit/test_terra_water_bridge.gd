@@ -35,6 +35,44 @@ func _bridged() -> Array:
 	return [doc, derive]
 
 
+## A dabbed pond's mask (rasterise_dabs, row by row, card water-data-model W1d) is exactly the
+## samples a test of every sample against every dab in order gives: wet dabs set, dry ones clear,
+## capsules at any angle, a still dab, and radii that put samples on the rim exactly.
+func test_a_dabbed_mask_is_every_sample_inside_its_dabs() -> void:
+	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass", "v", 3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 19
+	var data := PackedFloat32Array([0.6])
+	var step := doc.sample_step()
+	# Dabs over the whole map, a few past its edges.
+	var half := doc.extent_m().x * 0.5
+	for k in 40:
+		var a := Vector2(rng.randf_range(-half, half), rng.randf_range(-half, half)) * 1.1
+		var b := a + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4)) * float(k % 5 != 0)
+		var r := rng.randf_range(0.3, 2.5) if k % 3 != 0 else step.x * float(1 + k % 4)
+		data.append_array([a.x, a.y, b.x, b.y, r if k % 7 != 6 else -r])
+	# Samples on the rim exactly: a dab centred on a sample with a radius of whole steps.
+	var c := doc.sample_to_world(Vector2(10, 12))
+	data.append_array([c.x, c.y, c.x, c.y, step.x * 3.0])
+	var mask := PackedByteArray()
+	mask.resize(doc.sample_count())
+	TerraWaterBridge.rasterise_dabs(data, doc, 7, mask)
+	var want := PackedByteArray()
+	want.resize(doc.sample_count())
+	for k in range(1, data.size() - 4, 5):
+		var a := Vector2(data[k], data[k + 1])
+		var b := Vector2(data[k + 2], data[k + 3])
+		for z in doc.samples_z():
+			for x in doc.samples_x():
+				var p := doc.sample_to_world(Vector2(x, z))
+				if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) >= absf(data[k + 4]):
+					continue
+				var i := doc.sample_index(x, z)
+				want[i] = 7 if data[k + 4] > 0.0 else (0 if want[i] == 7 else want[i])
+	assert_gt(want.count(7), 1000, "the dabs cover the map's middle (%d samples)" % want.count(7))
+	assert_eq(mask, want, "the same samples as a test of each")
+
+
 func test_runs_and_depth_classes() -> void:
 	var runs := TerraWaterBridge.level_runs(PackedFloat32Array([3, 3, 3, 2.5, 2.5, 1.0]))
 	assert_eq(runs, [Vector2i(0, 2), Vector2i(3, 4), Vector2i(5, 5)] as Array[Vector2i])

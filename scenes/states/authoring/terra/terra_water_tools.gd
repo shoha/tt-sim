@@ -57,6 +57,13 @@ const LEVEL_QUANTUM_M := 0.05
 ## (flow_sign(); the probe water-live-data's rule); under it the derive compares the ends itself.
 ## The derive lets the ground overrule a stored sign only past FLOW_GUARD_M (terra_stages.h).
 const FLOW_DECIDE_M := 0.15
+## A pond or erase stroke's frames merge into one capsule while the merged one stays within this
+## share of the brush radius of the frames' capsules (with_capsule()): 2 %, 6 cm on a 3 m brush, a
+## quarter of the document's 0.25 m sample step.
+const MERGE_SHARE := 0.02
+## A frame's capsule continues the last one when it starts within this of its end (map metres: the
+## floats are stored at single precision), and adds nothing when it also ends there.
+const LINK_M := 0.001
 
 ## Why the last op refused ("" when it did not, or made nothing silently).
 var last_refusal := ""
@@ -280,17 +287,76 @@ func is_stroking() -> bool:
 	return not _stroke.is_empty()
 
 
-## One frame's capsule of the stroke (world points, world radius).
+## One frame's capsule of the stroke (world points, world radius), kept as few capsules
+## (with_capsule()).
 func dab(from: Vector3, to: Vector3, radius: float) -> void:
 	if _stroke.is_empty():
 		return
 	var e := _terra()._editor()
 	var a := e.to_map_xz(from)
 	var b := e.to_map_xz(to)
-	# A packed array read from a Dictionary is a copy: append to it and store it back.
+	# A packed array read from a Dictionary is a copy: change it and store it back.
 	var dabs: PackedFloat32Array = _stroke.dabs
-	dabs.append_array([a.x, a.y, b.x, b.y, radius / e.map_scale()])
+	_stroke.run = with_capsule(dabs, _stroke.get("run", {}), a, b, radius / e.map_scale())
 	_stroke.dabs = dabs
+
+
+## Adds capsule `a`-`b` of radius `r` (map XZ) to stroke capsules `dabs` (PondOutline.DAB floats
+## each) in place, as few capsules as the stroke's shape allows (card water-data-model W1d: a brush
+## lays one capsule a frame, 355 for a 5 m pond stroke held a second at its end, and the derive and
+## the bridge's mask paid for each, so the release's water landed about 1 s after its carve). `run`
+## is what the last capsule stands for ({"joints": the frames' points it merged, "r_min": their
+## least radius}, {} at the start); returns it after the add. A capsule inside the last adds
+## nothing; one that holds the last (the pond brush's dab grows while it dwells) takes its place;
+## one that continues the last (it starts at the last's end, within LINK_M) extends it, at the
+## larger radius, while every point the last stood for (its joints and end) stays within MERGE_SHARE
+## of the radius of the longer line less the spread of the radii, so the pond's edge moves by at
+## most MERGE_SHARE of the radius. Pure but for `dabs`.
+static func with_capsule(
+	dabs: PackedFloat32Array, run: Dictionary, a: Vector2, b: Vector2, r: float
+) -> Dictionary:
+	var n := dabs.size()
+	if n >= PondOutline.DAB:
+		var la := Vector2(dabs[n - 5], dabs[n - 4])
+		var lb := Vector2(dabs[n - 3], dabs[n - 2])
+		var lr := dabs[n - 1]
+		if _inside(a, b, r, la, lb, lr):
+			return run
+		if _inside(la, lb, lr, a, b, r):
+			dabs[n - 5] = a.x
+			dabs[n - 4] = a.y
+			dabs[n - 3] = b.x
+			dabs[n - 2] = b.y
+			dabs[n - 1] = r
+			return {"joints": PackedVector2Array(), "r_min": r}
+		if a.distance_to(lb) <= LINK_M:
+			var r_min := minf(float(run.get("r_min", lr)), r)
+			var r_max := maxf(lr, r)
+			var room := r_max * MERGE_SHARE - (r_max - r_min)
+			var joints: PackedVector2Array = run.get("joints", PackedVector2Array())
+			var merged := room >= 0.0
+			for p: Vector2 in joints + PackedVector2Array([lb]):
+				merged = merged and _off_segment(p, la, b) <= room
+			if merged:
+				dabs[n - 3] = b.x
+				dabs[n - 2] = b.y
+				dabs[n - 1] = r_max
+				var out := joints.duplicate()
+				out.append(lb)
+				return {"joints": out, "r_min": r_min}
+	dabs.append_array([a.x, a.y, b.x, b.y, r])
+	return {"joints": PackedVector2Array(), "r_min": r}
+
+
+## True when capsule `a`-`b` of radius `r` lies inside capsule `c`-`d` of radius `s` (within
+## LINK_M): both its ends are (a capsule's distance to a segment is convex along it).
+static func _inside(a: Vector2, b: Vector2, r: float, c: Vector2, d: Vector2, s: float) -> bool:
+	return _off_segment(a, c, d) + r <= s + LINK_M and _off_segment(b, c, d) + r <= s + LINK_M
+
+
+## The distance from `p` to segment `a`-`b`.
+static func _off_segment(p: Vector2, a: Vector2, b: Vector2) -> float:
+	return Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
 
 
 ## Ends the stroke: one gesture (see the header). True when it changed anything; with use_worker,
