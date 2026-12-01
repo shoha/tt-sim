@@ -183,6 +183,14 @@ func _define_pebble_buttons() -> void:
 	row.disabled = clear
 	define_variant_style("PlateHead", "Button", row)
 	define_variant_style("PlateRow", "Button", inherit(row, {font = font_body}))
+	# The play HUD's token rows: a face (26 px disc, PlayPlates) where the icon stands.
+	define_variant_style(
+		"PlateRowFace", "Button", inherit(row, {font = font_body, icon_max_width = 26})
+	)
+	# The play HUD's plates column: 6 px between plates, 3 past eight players (the closed plates
+	# compress to their head rows; UI mix card 5).
+	define_variant_style("PlatesColumn", "BoxContainer", {separation = 6})
+	define_variant_style("PlatesColumnTight", "BoxContainer", {separation = 3})
 	# A plate's "and N more" row: a token row's pads (its words start where the names do), the
 	# strong face so it reads as the way to the rest.
 	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))

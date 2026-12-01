@@ -607,15 +607,15 @@ func test_play_hud_visuals_drawer_and_asset_browser_fit() -> void:
 	# A change standing, so every pane is measured with the foot (Revert look, Save look).
 	drawer._mark_dirty()
 	var hints := _play_hints()
+	# The time pebble opens the Visuals on a pane (UI mix card 5); the Tokens pebble the browser.
 	for pane in LevelEditPanel.PANE_IDS:
-		if pane != drawer._rail.selected or not drawer.is_open:
-			drawer._on_rail_item_pressed(pane)
+		drawer.open_pane(pane)
 		await _assert_fits("play HUD, visuals drawer on %s" % pane, drawer)
 		assert_eq(drawer._rail.selected, pane)
 		_assert_uncovered("hint bar beside the visuals drawer on %s" % pane, hints)
 	drawer.mark_clean()
 	drawer.close()
-	(menu.get("toggle_asset_browser_button") as Button).button_pressed = true
+	menu.call(&"_on_tokens_pressed")
 	var browser := menu.get_node("AssetBrowserContainer") as Control
 	await _assert_fits("play HUD with the asset browser", browser)
 

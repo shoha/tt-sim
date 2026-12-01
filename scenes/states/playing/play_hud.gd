@@ -50,7 +50,7 @@ func _init() -> void:
 	_left = VBoxContainer.new()
 	_left.name = "People"
 	_left.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_left.add_theme_constant_override(&"separation", int(GAP))
+	_left.theme_type_variation = &"BoxContainerSnug"  # GAP, the theme's SPACE_2
 	_left.position = Vector2(EDGE, EDGE)
 	add_child(_left)
 	name_pebble = _pebble("MapNamePebble", "", "", map_name_pressed)
@@ -66,7 +66,7 @@ func _init() -> void:
 	_actions = HBoxContainer.new()
 	_actions.name = "Actions"
 	_actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_actions.add_theme_constant_override(&"separation", int(GAP))
+	_actions.theme_type_variation = &"BoxContainerSnug"
 	add_child(_actions)
 	tokens_pebble = _action("TokensPebble", &"tokens", "chess", tokens_pressed)
 	tokens_pebble.hint = PlayWords.say(&"tokens_tip")

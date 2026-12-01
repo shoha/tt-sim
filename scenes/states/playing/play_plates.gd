@@ -29,12 +29,12 @@ signal menu_requested(token: BoardToken, at: Vector2)
 const MARK_S := 2.4
 const FACE := 26.0
 const FACE_POINTS := 28
-const GAP := 6
-const GAP_TIGHT := 3
-## Past this many plates the gap tightens.
+## Past this many plates the gap tightens (PlatesColumn to PlatesColumnTight, the theme's).
 const COMPRESS_AT := 8
 ## How often a face still being drawn is asked for again.
 const FACE_RETRY_S := 0.4
+
+static var _spacer_texture: Texture2D = null
 
 ## Marks the picked and hovered token on the board; the host gives it (it lies under the HUD).
 var focus_marker: TokenFocusMarker = null
@@ -66,7 +66,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_column = VBoxContainer.new()
 	_column.name = "Column"
-	_column.add_theme_constant_override(&"separation", GAP)
+	_column.theme_type_variation = &"PlatesColumn"
 	_column.resized.connect(_fit)
 	add_child(_column)
 	_face_timer = Timer.new()
@@ -196,8 +196,8 @@ func _rebuild() -> void:
 		child.queue_free()
 	_plate_nodes.clear()
 	_missing_faces = 0
-	_column.add_theme_constant_override(
-		&"separation", GAP_TIGHT if _plates.size() > COMPRESS_AT else GAP
+	_column.theme_type_variation = (
+		&"PlatesColumnTight" if _plates.size() > COMPRESS_AT else &"PlatesColumn"
 	)
 	for index in _plates.size():
 		var data: Dictionary = _plates[index]
@@ -224,7 +224,7 @@ func _rebuild() -> void:
 func _dress_row(index: int, row: Button, data: Dictionary) -> void:
 	var token: BoardToken = data.rows[index]["token"]
 	row.icon = _spacer()
-	row.add_theme_constant_override(&"icon_max_width", int(FACE))
+	row.theme_type_variation = &"PlateRowFace"
 	row.tooltip_text = PlayWords.fmt(&"find_tip", [data.rows[index]["display_name"]])
 	row.draw.connect(_draw_face.bind(row, token))
 	row.mouse_entered.connect(_on_row_hovered.bind(token))
@@ -236,10 +236,12 @@ func _dress_row(index: int, row: Button, data: Dictionary) -> void:
 		_missing_faces += 1
 
 
-## One transparent square the size of a face, shared by every row.
+## One transparent square the size of a face, made once and shared by every row.
 static func _spacer() -> Texture2D:
-	var image := Image.create(int(FACE), int(FACE), false, Image.FORMAT_RGBA8)
-	return ImageTexture.create_from_image(image)
+	if _spacer_texture == null:
+		var image := Image.create(int(FACE), int(FACE), false, Image.FORMAT_RGBA8)
+		_spacer_texture = ImageTexture.create_from_image(image)
+	return _spacer_texture
 
 
 ## Draws `token`'s face as a disc with the pebble's rim where the row's icon stands.

@@ -116,21 +116,38 @@ func _build_hud() -> void:
 	room_drawer.drawer_moved.connect(_sync_picked)
 	level_edit_panel.drawer_opened.connect(_sync_picked)
 	level_edit_panel.drawer_closed.connect(_on_visuals_closed)
-	level_edit_panel.pane_requested.connect(func(_id: StringName) -> void: _sync_picked())
+	level_edit_panel.pane_requested.connect(_sync_picked)
 	_browser = get_node("AssetBrowserContainer") as Control
 	_browser.visibility_changed.connect(_sync_picked)
-	# The plates rebuild on what changes them, never per frame.
-	var refresh := hud.plates.request_refresh
-	GameState.token_added.connect(func(_id: String, _state: TokenState) -> void: refresh.call())
-	GameState.token_removed.connect(func(_id: String) -> void: refresh.call())
-	GameState.permissions_changed.connect(func(_id: String, _peer: int) -> void: refresh.call())
-	GameState.state_reset.connect(refresh)
-	GameState.state_batch_complete.connect(refresh)
-	GameState.token_state_changed.connect(_on_token_state_changed)
-	NetworkManager.player_joined.connect(func(_p: int, _i: Dictionary) -> void: refresh.call())
-	NetworkManager.player_left.connect(func(_p: int, _i: Dictionary) -> void: refresh.call())
+	# The plates rebuild on what changes them, never per frame. Bound methods only (never
+	# lambdas): a connection to a freed menu's lambda outlives it on the autoloads, and the next
+	# emit calls into the freed instance. _exit_tree() disconnects them as well.
+	for pair in _plate_signals():
+		(pair[0] as Signal).connect(pair[1] as Callable)
+
+
+## The autoload signals that rebuild the plates, each with the method it calls ([signal,
+## callable] pairs; connected in _build_hud(), disconnected in _exit_tree()).
+func _plate_signals() -> Array:
+	var pairs: Array = [
+		[GameState.token_added, _refresh_plates],
+		[GameState.token_removed, _refresh_plates],
+		[GameState.permissions_changed, _refresh_plates],
+		[GameState.state_reset, _refresh_plates],
+		[GameState.state_batch_complete, _refresh_plates],
+		[GameState.token_state_changed, _on_token_state_changed],
+		[NetworkManager.player_joined, _refresh_plates],
+		[NetworkManager.player_left, _refresh_plates],
+	]
 	if NetworkManager.session != null:
-		NetworkManager.session.session_changed.connect(refresh)
+		pairs.append([NetworkManager.session.session_changed, _refresh_plates])
+	return pairs
+
+
+## Asks the plates to rebuild (coalesced per frame); takes any signal's arguments.
+func _refresh_plates(_a: Variant = null, _b: Variant = null, _c: Variant = null) -> void:
+	if hud != null:
+		hud.plates.request_refresh()
 
 
 ## A token's state changed: a rename or a hide changes its row (a move does not).
@@ -190,8 +207,9 @@ func _game_measure_tool() -> Node:
 
 ## The pebbles whose panel or tool is out read picked: the time pebble while the Visuals show a
 ## look pane, Events on theirs, the map name while the room is open, Tokens while the browser
-## shows, Measure while the tool is out.
-func _sync_picked() -> void:
+## shows, Measure while the tool is out. Takes (and ignores) a signal's argument, so the drawers'
+## and the tool's signals connect to it as bound methods.
+func _sync_picked(_arg: Variant = null) -> void:
 	if hud == null:
 		return
 	var pane := level_edit_panel.open_pane_id()
@@ -224,8 +242,9 @@ func _update_hud() -> void:
 	var tool := _game_measure_tool()
 	if tool != _measure_tool:
 		_measure_tool = tool
-		if tool != null and tool.has_signal(&"toggled"):
-			tool.connect(&"toggled", func(_on: bool) -> void: _sync_picked())
+		var fresh := tool != null and tool.has_signal(&"toggled")
+		if fresh and not tool.is_connected(&"toggled", _sync_picked):
+			tool.connect(&"toggled", _sync_picked)
 	_sync_picked()
 
 
@@ -266,11 +285,8 @@ func _on_roster_token_chosen(token: BoardToken) -> void:
 	if game_map:
 		game_map.focus_camera_on(token.global_position)
 	token.add_highlight()
-	get_tree().create_timer(PULSE_S).timeout.connect(
-		func() -> void:
-			if is_instance_valid(token):
-				token.remove_highlight()
-	)
+	# Bound to the token, so the connection goes if the token does.
+	get_tree().create_timer(PULSE_S).timeout.connect(token.remove_highlight)
 
 
 func _on_roster_menu_requested(token: BoardToken, at: Vector2) -> void:
@@ -286,6 +302,10 @@ func _exit_tree() -> void:
 		NetworkManager.connection_state_changed.disconnect(_on_connection_state_changed)
 	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
 		InputProfile.profile_changed.disconnect(_on_input_profile_changed)
+	for pair in _plate_signals():
+		var sig := pair[0] as Signal
+		if sig.is_connected(pair[1] as Callable):
+			sig.disconnect(pair[1] as Callable)
 	UIManager.clear_hints()
 	# The camera that was at the street goes with the map; the next one starts in the orbit view.
 	UIManager.set_street_hints(false)
