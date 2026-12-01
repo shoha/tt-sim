@@ -27,6 +27,11 @@ const AMBIENT := Color(0.78, 0.82, 0.9)
 const AMBIENT_ENERGY := 0.7
 const SUN_COLOR := Color(1.0, 0.96, 0.88)
 const SUN_ROTATION_DEG := Vector3(-55.0, 20.0, 0.0)
+## The offscreen render of a level built the way play builds it (render_document_async).
+const DOCUMENT_RENDER := "res://utils/document_thumbnail.gd"
+## Frames drawn after a level is dressed (dressed_async) before its picture is taken: the ground
+## layers' baked maps, the water's materials and the scatter's first frames land in them.
+const SETTLE_FRAMES := 12
 
 
 static func fit(image: Image) -> Image:
@@ -108,6 +113,74 @@ static func render_scene_async(map: Node3D, tree: SceneTree) -> Image:
 	var image := capture(viewport)
 	viewport.queue_free()
 	return image
+
+
+## Builds `level`'s map offscreen the way play builds it (its map.ttmap, its map.glb or both,
+## through MapSourceLoader) and renders it under the level's own environment and sun from the
+## table camera's angle (utils/document_thumbnail.gd, loaded by path to keep the loader's
+## script graph out of start-up). `cancelled` (func() -> bool) stops the build or the wait and
+## frees it all. Null when this process cannot render, the level has no map here, the build
+## fails or it was cancelled.
+static func render_document_async(
+	level: LevelData, tree: SceneTree, cancelled: Callable = func() -> bool: return false
+) -> Image:
+	if tree == null or not can_render():
+		return null
+	var renderer: Variant = load(DOCUMENT_RENDER)
+	return await renderer.render_async(level, tree, cancelled)
+
+
+## True when the level at `level_path` (a folder or a flat .tres file) has its picture.
+static func has_picture(level: LevelData, level_path: String = "") -> bool:
+	if level != null and level.level_folder != "":
+		return FileAccess.file_exists(LevelManager.thumbnail_path(level.level_folder))
+	if level_path.ends_with(".tres"):
+		return FileAccess.file_exists(LevelManager.flat_thumbnail_path(level_path))
+	return true
+
+
+## The point a level's picture is taken at, the bake's and capture at load's alike: called once
+## the map is built and its furnished streets stand, it waits while `environment` (a
+## LevelEnvironmentManager) holds the Painted look for PainterWarmup (painter_pending, the same
+## wait that keeps play's loading sheet up), then SETTLE_FRAMES frames. False when `gone`
+## (func() -> bool) turns true meanwhile.
+static func dressed_async(tree: SceneTree, environment: Object, gone: Callable) -> bool:
+	while environment != null and bool(environment.call("painter_pending")):
+		await tree.process_frame
+		if gone.call():
+			return false
+	for i in SETTLE_FRAMES:
+		await tree.process_frame
+		if gone.call():
+			return false
+	return true
+
+
+## Capture at load: once a level that has no picture yet is dressed (dressed_async, called after
+## the loader's structures and furnished streets stand), takes the world viewport of `table` (the
+## GameMap) as its picture and announces it (LevelManager.level_saved is not emitted: nothing
+## about the level changed). A level left or replaced meanwhile is not pictured: `left`
+## (func() -> bool) is true then. `environment` is the table's LevelEnvironmentManager. Not
+## awaited by the loaders; a no-op under the dummy renderer.
+static func capture_settled(
+	table: Node, level: LevelData, left: Callable, environment: Object = null
+) -> void:
+	if not is_instance_valid(table) or level == null or level.level_folder == "":
+		return
+	var viewport := table.get("world_viewport") as Viewport
+	var tree := table.get_tree()
+	if viewport == null or tree == null or not can_render():
+		return
+	if has_picture(level) or not DirAccess.dir_exists_absolute(
+		LevelManager.folder_path(level.level_folder)
+	):
+		return
+	var gone := func() -> bool: return left.call() or not is_instance_valid(viewport)
+	if not await dressed_async(tree, environment, gone) or has_picture(level):
+		return
+	var image := capture(viewport)
+	if image != null:
+		LevelManager.save_thumbnail(level, image)
 
 
 ## The table camera's rotation (YAW_DEG, PITCH_DEG).

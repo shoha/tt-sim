@@ -195,6 +195,18 @@ func setup(info: Dictionary) -> void:
 	_show_updated(bool(info.get(LibraryFacts.UPDATED_KEY, false)))
 
 
+## Swaps the placeholder for the picture at `thumbnail` (a path), once one has been made for
+## this map (the title screen's background baker); the card's info learns it too. A picture
+## that does not load leaves the card as it was.
+func show_picture(thumbnail: String) -> void:
+	var image := Image.load_from_file(ProjectSettings.globalize_path(thumbnail))
+	if image == null or image.is_empty():
+		return
+	level_info["thumbnail"] = thumbnail
+	_thumb.texture = ImageTexture.create_from_image(image)
+	_placeholder.visible = false
+
+
 ## "Updated in Blender" on the picture's corner while the map's source is newer than its copy.
 func _show_updated(on: bool) -> void:
 	if on and _updated_chip == null:
