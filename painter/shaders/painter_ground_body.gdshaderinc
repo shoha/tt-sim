@@ -228,9 +228,39 @@ const float TURN_NL = 0.07;
 // from RELIEF_DEEP in the aspect; RELIEF_DEEP_FLAT of it on gentle ground, where a lavender grass
 // read grey), one nearer side-on to the sun keeps a warm rose glow (RELIEF_GLOW), so a gorge wall
 // in a dusk shade keeps its planes.
+// Round 3 (the critic's round 2: too weak on grass and banks at home zoom, the dusk gorge one sheet):
+// on ground that is not rock (1 - f_rock: grass, a grassy bank, a shore) the steps grow by
+// RELIEF_GAIN near to RELIEF_GAIN_FAR at home zoom (the orthographic view's height from RELIEF_FAR_H.x
+// to .y metres), by RELIEF_GAIN_LOW of that at a low sun (the dusk gold shoulder stays one shape): the
+// lit side's hue and lift, and the turned side's step to a cooler, bluer green (RELIEF_COOL_GREEN)
+// RELIEF_HALF_GREEN of the way down, so a hill side is a golden-green plane against a blue-green one.
+// The gain holds only where the ground's own normal falls as the landform's does (RELIEF_AGREE, the
+// share of the landform's slope the field shows along it): the low pass of a river or a pond reaches
+// the flat grass beside it, where the gain drew soft dark smudges (the first look round). Where the
+// fine landform is steeper than the coarse (a bank of a metre or two) the fine weighs up to
+// RELIEF_FINE_BANK. Inside the shade a steep face is one of three firm planes by how far it turns
+// (RELIEF_PLANE, edges RELIEF_PLANE_W in the aspect): a rose glow side-on to a low sun, the deep tone,
+// and that a step darker (RELIEF_LAV_V), so a dusk wall that is all turned from the sun still shows
+// its facets (a graded value read as one sheet); under a high sun the deep tone on rock is a burnt
+// sienna (RELIEF_SIENNA: a lilac noon shade read as another, dusty material) and on gentle ground a
+// deep teal-green (RELIEF_TEAL) at all hours. The dusk lift on rock is held to an amber-gold
+// (RELIEF_WARM_AMBER: the orange read as a filter on a sand face).
 const float RELIEF_FINE = 0.5;
+const float RELIEF_FINE_BANK = 0.75;
 const float RELIEF_T0 = 0.01;
-const float RELIEF_T1 = 0.07;
+const float RELIEF_T1 = 0.06;
+const vec2 RELIEF_FAR_H = vec2(9.5, 13.5);
+const float RELIEF_GAIN = 0.4;
+const float RELIEF_GAIN_FAR = 1.0;
+const float RELIEF_GAIN_LOW = 0.35;
+const vec2 RELIEF_AGREE = vec2(0.25, 0.7);
+const vec3 RELIEF_COOL_GREEN = vec3(0.9, 0.98, 1.16);
+const float RELIEF_HALF_GREEN = 0.72;
+const vec3 RELIEF_WARM_AMBER = vec3(1.16, 1.05, 0.7);
+const vec2 RELIEF_PLANE = vec2(0.37, 0.61);
+const float RELIEF_PLANE_W = 0.03;
+const vec3 RELIEF_SIENNA = vec3(1.12, 0.92, 0.8);
+const vec3 RELIEF_TEAL = vec3(0.86, 1.0, 1.1);
 const float RELIEF_EDGE = 0.03;
 const float RELIEF_STEEP = 0.1;
 const float RELIEF_OWN_W = 0.2;
@@ -246,10 +276,9 @@ const float RELIEF_HALF = 0.5;
 const float RELIEF_HALF_LOW = 0.6;
 const vec2 RELIEF_DEEP = vec2(0.15, 0.3);
 const float RELIEF_DEEP_NOON = 0.6;
-const float RELIEF_DEEP_FLAT = 0.25;
+const float RELIEF_DEEP_FLAT = 0.45;
 const vec3 RELIEF_LAV = vec3(0.95, 0.88, 1.22);
-const float RELIEF_LAV_V = 0.9;
-const vec2 RELIEF_GLOW_AT = vec2(-0.25, -0.12);
+const vec2 RELIEF_LAV_V = vec2(0.92, 0.66);
 const vec3 RELIEF_GLOW = vec3(1.2, 1.03, 0.9);
 // The shore's steps (the bold probe): a washed band where the wet line is past SHORE_WASH_AT (about
 // 0.7 m from the water; the wet band darkens the strip nearest the water after it), and the rest in
@@ -1216,7 +1245,8 @@ void fragment() {
 	f_form = vec3(0.0, 0.0, 1.0);
 	if (fielded && !skirt && form_present && relief_on > 0.0) {
 		vec4 fm = form_at(xz);
-		vec2 gb = mix(fm.ba, fm.rg, RELIEF_FINE);
+		float bank = smoothstep(0.0, 0.08, length(fm.rg) - length(fm.ba));
+		vec2 gb = mix(fm.ba, fm.rg, mix(RELIEF_FINE, RELIEF_FINE_BANK, bank));
 		vec2 gp = fld.xy;
 		float along = dot(gp, gb) * inversesqrt(max(dot(gp, gp), 1e-6));
 		float own = smoothstep(0.03, 0.09, along) * smoothstep(RELIEF_STEEP - 0.04, RELIEF_STEEP + RELIEF_OWN_W, slope);
@@ -1699,8 +1729,10 @@ void light() {
 		// a side facing away, short of the terminator, goes part way to its shade colour. So a hill
 		// shows its two sides as masses and a riser or a gorge wall its lit and its shaded face, at
 		// every hour; the edges are graded and wobbled by the brush. The lit step is a hue at a pinned
-		// value, the turned side the shade's own colour cooled and raised, and inside the shade a face
-		// turned well away goes lavender and a steep face near side-on to a low sun glows rose.
+		// value, the turned side the shade's own colour cooled and raised, both grown on ground that is
+		// not rock (more at home zoom); inside the shade a face turned away takes a deep tone that
+		// darkens as it turns further (lavender on rock at a low sun, burnt sienna under a high one,
+		// teal-green on gentle ground) and a steep face near side-on to a low sun glows rose.
 		vec3 lit_c = f_lit;
 		vec3 shd_c = f_shd;
 		float sun_h = length(lw.xz);
@@ -1710,22 +1742,39 @@ void light() {
 			float asp = dot(nb.xz, lw.xz / sun_h) + (f_edge - 0.5) * RELIEF_EDGE;
 			float low = 1.0 - smoothstep(RELIEF_LOW_Y.x, RELIEF_LOW_Y.y, lw.y);
 			float rk = key_lit * relief_on;
+			float steep = smoothstep(RELIEF_STEEP, RELIEF_STEEP + RELIEF_OWN_W, 1.0 - nb.y);
+			// The view's height in metres (an orthographic camera's size; a perspective one counts as
+			// far): the gain on ground that is not rock.
+			float view_h = PROJECTION_MATRIX[3][3] > 0.5 ? 2.0 / abs(PROJECTION_MATRIX[1][1]) : RELIEF_FAR_H.y;
+			float far = smoothstep(RELIEF_FAR_H.x, RELIEF_FAR_H.y, view_h);
+			float gain = (1.0 - f_rock) * mix(RELIEF_GAIN, RELIEF_GAIN_FAR, far) * mix(1.0, RELIEF_GAIN_LOW, low);
+			// Only where the ground itself falls as the landform does (a hill's side, a bank): a
+			// channel's low pass reaches the flat grass beside it, where the gain drew dark smudges.
+			float agree = dot(normalize(f_n).xz, nfb.xz) / max(dot(nfb.xz, nfb.xz), 1e-5);
+			gain *= smoothstep(RELIEF_AGREE.x, RELIEF_AGREE.y, agree);
 			float toward = smoothstep(RELIEF_T0, RELIEF_T1, asp) * rk;
 			float away = smoothstep(RELIEF_T0, RELIEF_T1, -asp) * rk;
 			float l_lit = lum(f_lit);
 			float l_shd = lum(f_shd);
-			vec3 warm = f_lit * mix(RELIEF_WARM, RELIEF_WARM_LOW, low);
-			warm *= l_lit * (1.0 + mix(RELIEF_LIFT, RELIEF_LIFT_LOW, low)) / max(lum(warm), 1e-4);
-			vec3 half_c = mix(f_lit, f_shd * RELIEF_COOL, RELIEF_HUE);
+			vec3 w_hue = mix(mix(RELIEF_WARM, RELIEF_WARM_LOW, low), RELIEF_WARM_AMBER, low * f_rock);
+			vec3 warm = f_lit * pow(w_hue, vec3(1.0 + 0.5 * gain));
+			float lift = mix(RELIEF_LIFT, RELIEF_LIFT_LOW, low) * (1.0 + gain);
+			warm *= l_lit * (1.0 + lift) / max(lum(warm), 1e-4);
+			vec3 half_c = mix(f_lit, f_shd * mix(RELIEF_COOL, RELIEF_COOL_GREEN, gain), RELIEF_HUE);
 			half_c = max(mix(vec3(lum(half_c)), half_c, RELIEF_SAT), vec3(0.0));
-			half_c *= mix(l_lit, l_shd, mix(RELIEF_HALF, RELIEF_HALF_LOW, low)) / max(lum(half_c), 1e-4);
+			float half_v = mix(mix(RELIEF_HALF, RELIEF_HALF_LOW, low), RELIEF_HALF_GREEN, gain);
+			half_c *= mix(l_lit, l_shd, half_v) / max(lum(half_c), 1e-4);
 			lit_c = mix(mix(f_lit, warm, toward), half_c, away);
-			float steep = smoothstep(RELIEF_STEEP, RELIEF_STEEP + RELIEF_OWN_W, 1.0 - nb.y);
-			float deep = smoothstep(RELIEF_DEEP.x, RELIEF_DEEP.y, -asp) * rk * mix(RELIEF_DEEP_NOON, 1.0, low);
-			deep *= mix(RELIEF_DEEP_FLAT, 1.0, steep);
-			vec3 lav = f_shd * RELIEF_LAV;
-			lav *= l_shd * RELIEF_LAV_V / max(lum(lav), 1e-4);
-			float glow = smoothstep(RELIEF_GLOW_AT.x, RELIEF_GLOW_AT.y, asp) * low * rk * steep;
+			// Inside the shade a steep face is one of three planes by how far it turns from the sun:
+			// rose side-on (a low sun), the deep tone past RELIEF_PLANE.x and a step darker past .y;
+			// gentle ground grades into its teal over RELIEF_DEEP.
+			float p1 = smoothstep(RELIEF_PLANE.x - RELIEF_PLANE_W, RELIEF_PLANE.x + RELIEF_PLANE_W, -asp);
+			float p2 = smoothstep(RELIEF_PLANE.y - RELIEF_PLANE_W, RELIEF_PLANE.y + RELIEF_PLANE_W, -asp);
+			float deep = mix(smoothstep(RELIEF_DEEP.x, RELIEF_DEEP.y, -asp) * RELIEF_DEEP_FLAT, p1, steep);
+			deep *= rk * mix(RELIEF_DEEP_NOON, 1.0, low);
+			vec3 lav = f_shd * mix(mix(RELIEF_SIENNA, RELIEF_LAV, low), RELIEF_TEAL, 1.0 - steep);
+			lav *= l_shd * mix(RELIEF_LAV_V.x, RELIEF_LAV_V.y, p2 * steep) / max(lum(lav), 1e-4);
+			float glow = (1.0 - p1) * low * rk * steep;
 			shd_c = mix(mix(f_shd, f_shd * RELIEF_GLOW, glow), lav, deep);
 		}
 		vec3 col = mix(lit_c, shd_c, shade);

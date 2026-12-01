@@ -3073,21 +3073,37 @@ and torture sheets, the score tables) and the card's handoff
   a bank or riser still read; varying `f_form`: the gradient and how far a steep face takes its own
   normal); on a face steeper than about `RELIEF_STEEP` the pixel's own normal takes over where the
   landform falls the same way (a riser, a gorge wall), graded over `RELIEF_OWN_W` of slope, never in a
-  hollow the landform does not see. Graded from `RELIEF_T0` 0.01 to `RELIEF_T1` 0.07 (the sine of the
-  landform's slope along the bearing). A side facing the sun takes a HUE step (`RELIEF_WARM` 1.22,
+  hollow the landform does not see. Where the fine slope is steeper than the coarse (a bank of a metre
+  or two) the fine weighs up to `RELIEF_FINE_BANK` 0.75. Graded from `RELIEF_T0` 0.01 to `RELIEF_T1`
+  0.06 (the sine of the landform's slope along the bearing). A side facing the sun takes a HUE step (`RELIEF_WARM` 1.22,
   1.06, 0.72; orange-gold `RELIEF_WARM_LOW` at a low sun) at a pinned value lift (`RELIEF_LIFT` +10%,
   +16% at a low sun), so lit grass glows rather than washes out; a side facing away goes to a half-tone:
   `RELIEF_HUE` 0.55 of the way to the shade's own colour cooled toward blue-violet (`RELIEF_COOL`), its
   chroma raised by `RELIEF_SAT` 1.3, at a value `RELIEF_HALF` 0.5 (0.6 at a low sun) of the way from the
   lit one. Round 1 mixed the two colours (a tan rock went dusty grey-mauve), and the shade's whole hue
   lifted turned a grass slope cyan (round 2's half-size look). The strength grows as the sun drops
-  (`RELIEF_LOW_Y`: from about 50 degrees to 15), and inside the shade the form shows too: a steep face
-  turned well away goes lavender (`RELIEF_LAV`, `RELIEF_DEEP` in the aspect; `RELIEF_DEEP_FLAT` 0.25 of
-  it on gentle ground, where lavender grass read grey), one nearer side-on to a low sun keeps a rose
-  glow (`RELIEF_GLOW`). By bearing, not by N.L against level ground's L.y: under a high sun every steep
-  face has less light than level ground, so both walls of a gorge went to the half-tone. GPU at home
-  zoom (round 2, r2-main-r2, 4 windows of 4 s each): +0.016 / +0.090 ms on an authored map, +0.039 /
-  +0.091 ms on the hilltop, the second r2 run 0.05 to 0.07 ms above the first on identical code (drift).
+  (`RELIEF_LOW_Y`: from about 50 degrees to 15). On ground that is not rock (`1 - f_rock`: grass, a
+  grassy bank, a shore) both steps grow (round 3): by `RELIEF_GAIN` 0.4 near and `RELIEF_GAIN_FAR` 1.0
+  at home zoom (the orthographic view's height, `2 / PROJECTION_MATRIX[1][1]`, from `RELIEF_FAR_H` 9.5
+  to 13.5 m; a perspective view counts as far), `RELIEF_GAIN_LOW` 0.35 of that at a low sun (the dusk
+  gold hill shoulder stays one shape): the lit hue raised to the power 1 + gain / 2 and the lift by
+  1 + gain, the turned side cooled toward a bluer green (`RELIEF_COOL_GREEN`) and up to
+  `RELIEF_HALF_GREEN` 0.72 of the way down. The gain holds only where the pixel's own field normal falls
+  as the landform's does (`RELIEF_AGREE` 0.25 to 0.7 of the landform's slope along it): the low pass of
+  a river or a pond reaches the flat grass beside it, where the gain drew soft dark smudges in the
+  first look round. Inside the shade the form shows too: a steep face is one of three firm planes by
+  how far it turns (`RELIEF_PLANE` 0.37 and 0.61 in the aspect, edges `RELIEF_PLANE_W` 0.03): a rose
+  glow (`RELIEF_GLOW`, a low sun only), the deep tone at `RELIEF_LAV_V` 0.92 of the shade's value, and
+  that at 0.66, so a dusk wall that is all turned from the sun still shows its facets (round 2 graded
+  one lavender, one sheet at home zoom). The deep tone is lavender (`RELIEF_LAV`) at a low sun and a
+  burnt sienna (`RELIEF_SIENNA`) under a high one on rock (a lilac noon shade read as another, dusty
+  material), and a deep teal-green (`RELIEF_TEAL`, `RELIEF_DEEP` in the aspect, `RELIEF_DEEP_FLAT` 0.45)
+  on gentle ground. The dusk lift on rock is held to an amber-gold (`RELIEF_WARM_AMBER`; the orange
+  read as a filter on a sand face). By bearing, not by N.L against level ground's L.y: under a high sun
+  every steep face has less light than level ground, so both walls of a gorge went to the half-tone.
+  GPU at home zoom (round 3, r3-main-r3, 4 windows of 4 s each, window means): +0.029 / +0.068 ms on an
+  authored map, +0.062 / +0.084 ms on the hilltop, the second r3 run 0.02 to 0.04 ms above the first
+  on identical code (drift); round 2 measured +0.016 / +0.090 and +0.039 / +0.091 the same way.
   The first relief (card terraform-p3-shore-and-rock part b) averaged the shade field's own gradient
   over four taps 4 m away, and look-relief's direction A added four diagonal taps 12 m away with a
   strike test on the steep blend: both drew a GHOST of every small steep feature at each tap's offset
