@@ -48,6 +48,11 @@ const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 ## the load): only for A/B looks and benches (tools/render_jobs), never set by the game.
 static var enabled := true
 
+## A fed held stroke's live heights (HeightEditor.external_derived: the document's grid, the
+## derive's heights the document takes at the stroke's end), shared by reference while the stroke
+## is held, else empty. The painted ground's landform map reads them in place of the document's
+## (PainterGroundField), so the carve's broad shade lands with the stroke, not after its release.
+var live_heights := PackedFloat32Array()
 ## Layers uploaded since build (both kinds) and the microseconds and layers of the last upload().
 var layers_uploaded := 0
 var last_upload_usec := 0
