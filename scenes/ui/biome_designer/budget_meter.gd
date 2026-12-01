@@ -32,7 +32,8 @@ func _init() -> void:
 	add_child(_bar)
 	_label = Label.new()
 	_label.name = "Words"
-	_label.theme_type_variation = &"Caption"
+	# The caption's numeric twin: the live draw and render figures tick, so they are tabular.
+	_label.theme_type_variation = &"CaptionNumeric"
 	_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_label.custom_minimum_size = Vector2(1.0, 0.0)

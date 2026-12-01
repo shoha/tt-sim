@@ -99,7 +99,7 @@ const STACKED_ROW_GAP := 8.0
 	set(value):
 		hint_high = value
 		_refresh_strip()
-## The end words in the CaptionStrong font (Nunito 700), set before the row enters the tree: the
+## The end words in the CaptionStrong font (Urbanist 700), set before the row enters the tree: the
 ## tool cards' sliders, where the soft words must reach 4.5:1 at 720 (ui-mix-build r5).
 @export var strong_hints: bool = false
 ## Show the numeric chip. Off by default: the drawer's values toggle flips
@@ -241,7 +241,8 @@ func _build_row() -> void:
 		_head.add_child(_label)
 		_readout = Label.new()
 		_readout.name = "Readout"
-		_readout.theme_type_variation = &"Body"
+		# The numeric role: the value ticks while its slider drags, so its figures are tabular.
+		_readout.theme_type_variation = &"Numeric"
 		_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		_readout.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_head.add_child(_readout)

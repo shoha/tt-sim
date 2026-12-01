@@ -65,9 +65,9 @@ func _define_roles() -> void:
 		current_theme.set_constant(key, &"Space", space[key])
 
 
-## Labels: the default is body 16 (T4). Nunito 800 for the wordmark, titles and headings, 700
-## for eyebrows; captions are their own solid soft role in Nunito 600, never a dimmed text
-## colour (C2).
+## Labels: the default is body 16 (T4). Urbanist throughout, lighter as the words grow (wordmark
+## 700, title 650, heading 600, body 500); captions are their own solid soft role in Urbanist 600,
+## never a dimmed text colour (C2). Figures that tick in place take Inter's tabular ones.
 func _define_labels() -> void:
 	var text := c(ThemeColors.TEXT)
 	var soft := c(ThemeColors.TEXT_SOFT)
@@ -116,8 +116,13 @@ func _define_labels() -> void:
 		"BodyDanger", "Label", inherit({font = font_body, font_size = SIZE_BODY}, in_danger)
 	)
 	define_variant_style("CaptionDanger", "Label", inherit(caption, in_danger))
-	# The room code, read aloud: Nunito 700, tabular figures, a little air between glyphs.
+	# The room code, read aloud: Inter 600, tabular figures, a little air between glyphs.
 	define_variant_style("Code", "Label", {font = font_code, font_size = SIZE_HEADING})
+	# A readout that changes while it is watched (a slider row's value, the frame overlay, the
+	# biome designer's budget): Urbanist's figures are proportional, so these take Inter's
+	# tabular ones and the words around a ticking number never shift.
+	define_variant_style("Numeric", "Label", {font = font_numeric, font_size = SIZE_BODY})
+	define_variant_style("CaptionNumeric", "Label", inherit(caption, {font = font_numeric}))
 	# Names the earlier scenes use, kept as aliases of the roles above.
 	define_variant_style("H1", "Label", title)
 	define_variant_style("H2", "Label", heading)

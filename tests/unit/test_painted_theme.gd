@@ -6,7 +6,7 @@ extends GutTest
 ## rims and switches), the pebble's words checked on the parchment and over white, black and a
 ## mid-green board, ink selection with cream words, sunflower the one fill with ink words in
 ## every state (C5, G2), focus as the ink offset double ring, never sky, the four type sizes in
-## Nunito (T1-T4) and tinted neutrals (C3).
+## Urbanist with Inter's tabular figures (T1-T4) and tinted neutrals (C3).
 
 const TEXT := 4.5
 const GLYPH := 3.0
@@ -283,13 +283,31 @@ func test_the_room_code_reads_aloud() -> void:
 	assert_eq(zero.y, o.y, "one line box")
 	assert_eq(LobbyCode.ALPHABET, LobbyCode.ALPHABET.to_lower(), "no capital O beside the 0")
 	# Every label whose figures tick or must align draws them at one advance.
-	for type: String in ["Count", "PebbleCountLabel", "SettingValue", "ValueChip", "WashField"]:
+	var numeric_types := ["Count", "PebbleCountLabel", "SettingValue", "ValueChip", "WashField"]
+	numeric_types.append_array(["Numeric", "CaptionNumeric"])
+	for type: String in numeric_types:
 		var face := paper.get_font("font", type) as FontVariation
 		assert_eq(face.base_font, load(INTER), "%s takes the numeric role" % type)
 		var widths := {}
 		for digit in "0123456789":
 			widths[face.get_string_size(digit, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x] = true
 		assert_eq(widths.size(), 1, "%s figures tabular: %s" % [type, widths.keys()])
+
+
+## The readouts that tick while watched take the numeric role: a slider row's readout, the frame
+## overlay and the biome designer's budget line (Urbanist's own figures are proportional).
+func test_ticking_readouts_take_the_numeric_role() -> void:
+	var row := PropertyRow.new()
+	row.show_readout = true
+	add_child_autofree(row)
+	var readout := row.find_child("Readout", true, false) as Label
+	assert_not_null(readout, "a readout row builds its readout")
+	if readout != null:
+		assert_eq(readout.theme_type_variation, &"Numeric")
+	var overlay := FileAccess.get_file_as_string("res://scenes/states/playing/performance_overlay.gd")
+	assert_string_contains(overlay, "_label.theme_type_variation = &\"Numeric\"")
+	var meter := FileAccess.get_file_as_string("res://scenes/ui/biome_designer/budget_meter.gd")
+	assert_string_contains(meter, "_label.theme_type_variation = &\"CaptionNumeric\"")
 
 
 ## One family (owner, board item 107): every role is Urbanist but the numeric roles (Inter, tnum),
