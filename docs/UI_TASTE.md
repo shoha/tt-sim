@@ -594,6 +594,12 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   - Packs in the token browser: A, one "All packs" switcher at the left end of the kinds, opening a short list of packs
     with credit lines and counts.
   - Search: suggestions while typing (tags with counts and the best matching pieces take the kinds' place).
+- **2026-11-30** The desk rule (coordinator ruling from the critic, UI mix card 2 round 3): only a Desk pebble, a
+  Primary pebble, a quiet Pebble, a picked pebble, a KeyChip and a SeatDisc may sit on the desk's wood, on both woods
+  (the lightest #D0A46E and the lit grain #C8915E). Measured at 720: ink on lit wood tops out at 4.75:1, so a Ghost
+  pebble's words fell to 3.98 and its rim to 1.54, and switch, slider and segment tracks to 1.9-2.3. Every other kind
+  stands on a sheet or a plate laid on the desk. `DeskRule.violations()` (scenes/ui/primitives/desk_rule.gd) lists the
+  controls a desk breaks it with; a desk screen's test asserts it is empty.
 - **2026-12-01** Token light at the desk, round 4 (board item 95): "Round 4: build it, with the two fixes below". The
   approved look:
   - a near-white key;

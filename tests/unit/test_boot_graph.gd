@@ -35,7 +35,11 @@ extends GutTest
 ## 351 with FocusRingStyle (ui-mix-material): the mix's offset double focus ring, a 60-line
 ## StyleBox script both generated themes embed, so the project theme compiles it at start-up; it
 ## names nothing.
-const LIMIT_SCRIPTS := 351
+## 354 with PickRingStyle, SwitchHoverStyle and SliderFocus (ui-mix-primitives round 3): the pick
+## ring inside a tile's or card's edge and the switch's hover pill, two short StyleBox scripts the
+## generated themes embed, and the slider's focus ring overlay UIManager hooks to the viewport's
+## focus; none names another script.
+const LIMIT_SCRIPTS := 354
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(

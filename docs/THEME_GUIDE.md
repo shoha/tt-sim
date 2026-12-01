@@ -559,15 +559,47 @@ two leaves); the scripts only pick them by name and draw from roles, so they add
 | `SettingCard` | One setting: the inset card, 72 tall, 24 in from each side, name (H3) over its one-line sentence (Caption), the control centred on the card's middle | static `make(title, sentence, control)`, `setup()`, `set_control()`, `control` |
 | `SheetPanel` | The sheet that stops play: cream, 32 in, a 32 px heading over a 14 px caption, the close X a PebbleGhost | `setup(title, caption, closable)`, `body`, `close_requested` |
 
-The pick rule: among small controls (pebble tabs, segments, rail tools) a pick is the ink fill
-with cream words; a card or tile pick, picture tiles included (`PictureTile`, which `TileRow`
-gives its tiles when `photo_icons` is on: the biome tiles), is an ink ring on the control's own
-edge. A control at rest stays a pebble: a disabled pebble keeps its fill and rim with soft words,
-and `PebbleSoft` is the pebble with soft words that still acts (Settings' Reset all with nothing
-changed; Apply at rest is a disabled `Pebble`, `PebblePrimary` while a change is pending). The
-focus ring is 3 px of ink outside a 1 px cream gap, 4 px out. The switch is 52x28 (a 20 px cream
-knob 4 px in), the slider a 6 px track and fill with a 22 px cream knob ringed in ink. A toast's
-kind glyph sits on a disc tinted with its role (`GlyphDiscState` ... `GlyphDiscDanger`). A bare
+The pick rule (one rule, round 3): among small controls (pebble tabs, segments, rail tools, and
+the icon-over-word choice tiles such as the Sun pane's Sunlight and Shadows, which are segments:
+the `Tile` variation) a pick is the ink fill with cream words. A picture tile (`PictureTile`,
+which `TileRow` gives its tiles when `photo_icons` is on: the biome tiles; it shows a real
+picture, a thumbnail or a paint's crop) and a card (`Card`) pick with an ink ring INSIDE the edge
+(`PickRingStyle`, built by `picked_inside()`: the rim, a band of the fill, the ring), its words and
+any glyph staying ink. Focus stays OUTSIDE: 3 px of ink outside a 1 px cream gap, 4 px out, so a
+picked control, a focused one and one both picked and focused each read by shape. A selected
+Settings tab is the ink fill only; a focused labelled rail item draws its ring outside the whole
+item (`IconRail.focused_tab_rect()`, its glyph `RailTabGlyph` with no ring of its own).
+
+Hover is never focus. A pebble's hover is a clear step (`SURFACE_PRESS`, press `SURFACE_DEEP`); a
+switch under the pointer grows a pill 2 px round itself in a deeper role (`SwitchHoverStyle`, as
+CheckButton has no hover icon); a slider's highlight knob (shown by the engine for the pointer and
+focus alike) is a larger knob with a heavier ring, and a focused slider gets the double ring round
+the whole slider from `SliderFocus` (UIManager attaches it on first focus; `SliderFocusRing`).
+
+One disabled form for every kind, by shape, not by fading (`hollow()` in the kit): flat (no
+contact shadow, no lift), no fill, only the faint 2 px rim on the surface it sits on, the words
+in the soft role (4.5:1 or more at 720 on the sheet and the parchment). The disabled switch is a
+track outline with its knob in the track role (3:1); a slider that cannot act takes `SliderOff`
+(the engine has no disabled track): a hollow rail, fill and knob ring in the track role. A
+`PebbleGhost` has a firm track-role outline at rest, so it too differs from its disabled self by
+more than its words. `PebbleSoft` is the pebble with soft words that still acts (Settings' Reset
+all with nothing changed; Apply at rest is a disabled, hollow `Pebble`, `PebblePrimary` while a
+change is pending).
+
+The desk rule (UI_TASTE.md, 2026-11-30): only `PebbleQuiet` (Desk), `PebblePrimary`, `Pebble`,
+picked pebbles, `KeyChip` and `SeatDisc` sit on the desk's wood; every other kind stands on a
+sheet or a plate laid on it. `DeskRule.violations(desk)` lists the breaches; a desk screen's test
+asserts none, and the gallery's wood pages lay out only the allowed kinds and report the check.
+
+`KeyChip.place_inside` keeps 8 px from every edge (`CLEAR`), less down to 4 (`FLOOR`) on an axis
+that cannot hold 8; a parent too small for the floor is a layout fault: `push_error`, false, and
+the chip stays in its corner (never centred across the edges). A `SettingCard`'s sentence wraps
+between words and the card grows, never an ellipsis. Seat colours are deep enough for a 6.5:1
+cream initial. The switch is 52x28 (a 20 px cream knob 4 px in), flush with its button's right
+edge so a switch card's inset is the slider's 24; the slider a 6 px track and fill with a 22 px
+cream knob ringed in ink. A toast's kind glyph sits on a disc tinted toward its kind's hue (info
+the lake, success pine, warning ochre, danger brick) as far as one OKLab lightness
+(`GLYPH_DISC_L`), so the four differ by hue alone (`GlyphDiscState` ... `GlyphDiscDanger`). A bare
 rail's glyph (`IconRail` items not on pebbles: the drawers' rails, Settings' sections) is 24 px
 (`RailGlyph`, `RailGlyphActive`; `IconButton.heavy_glyph`), since Tabler's 2/24 stroke at 20 px
 drew 1.55 px hairlines at 720; with the flat pads it fills the rail's 36 px item exactly.

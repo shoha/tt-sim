@@ -172,13 +172,24 @@ func define_toggles() -> void:
 	}
 	var on := _switch(true, 1.0)
 	var off := _switch(false, 1.0)
-	var on_disabled := _switch(true, 0.45)
-	var off_disabled := _switch(false, 0.45)
+	var on_disabled := _switch_off(true)
+	var off_disabled := _switch_off(false)
+	# The switch ends flush with the button's right edge (UI mix card 2 round 3: the 4 px pad put
+	# a SettingCard's switch 28 px in where its slider and segments stand 24); the focus ring
+	# overhangs the card's padding instead. Under the pointer the switch grows a step in a deeper
+	# role (SwitchHoverStyle), never a wash of the row: hover is never focus.
+	var flush := {content_margin_right = 0}
+	var switch_rest: Dictionary = inherit(plain, flush)
 	define_style(
 		"CheckButton",
 		inherit(
 			base,
 			{
+				normal = switch_rest,
+				pressed = switch_rest,
+				disabled = switch_rest,
+				hover = _switch_hover(ThemeColors.TEXT, switch_rest),
+				hover_pressed = _switch_hover(ThemeColors.STATE_HOVER, switch_rest),
 				checked = on,
 				unchecked = off,
 				checked_disabled = on_disabled,
@@ -242,19 +253,29 @@ func define_toggles() -> void:
 func define_ranges() -> void:
 	define_style("HSlider", _slider(false))
 	define_style("VSlider", _slider(true))
-	# A slider whose effect is switched off (a toggle row with its check off: Fog, Glow): the
-	# fill and the knob in the soft text role, so it reads as waiting, not live. The knob is
-	# hollowed to the inset paper with a faint rim, no brighter than the empty check beside it.
-	var off_fill := box(Color(c(ThemeColors.TEXT_SOFT), 0.6), RADIUS_PILL)
-	var off_knob := _knob(ThemeColors.TEXT_SOFT, 0.4, ThemeColors.SURFACE_INSET)
+	# A slider that cannot act (a toggle row with its check off: Fog, Glow; any slider set not
+	# editable takes this variation, as the engine has no disabled track): the one disabled form,
+	# so the track greys too (round 3): the rail hollow, an outline in the track role, the fill
+	# and the knob's ring in that role, no green-grey.
+	var off_rail := box(
+		Color(c(ThemeColors.SURFACE), 0.0),
+		RADIUS_PILL,
+		0,
+		0,
+		inherit(edge(2, c(ThemeColors.TRACK)), {content_margin_top = 3, content_margin_bottom = 3})
+	)
+	var off_fill := box(c(ThemeColors.TRACK), RADIUS_PILL)
+	var off_knob := _knob(ThemeColors.TRACK, 1.0)
 	define_variant_style(
 		"SliderOff",
 		"HSlider",
 		{
+			slider = off_rail,
 			grabber_area = off_fill,
 			grabber_area_highlight = off_fill,
 			grabber = off_knob,
 			grabber_highlight = off_knob,
+			grabber_disabled = off_knob,
 		}
 	)
 	define_style(
@@ -449,10 +470,44 @@ func _switch(checked: bool, alpha: float) -> ImageTexture:
 	)
 
 
+## The disabled switch (UI mix card 2 round 3, the one disabled form): hollow, its track an
+## outline in the track role (3:1 on the sheet and the parchment) and its knob the same role at
+## the off or on end, flat, with no green-grey (the ink at 0.45 was).
+func _switch_off(checked: bool) -> ImageTexture:
+	var track := '<rect x="1" y="1" width="50" height="26" rx="13" fill="none" %s stroke-width="2"/>'
+	var knob := '<circle cx="%d" cy="14" r="8" %s/>'
+	return svg_icon(
+		52,
+		28,
+		(
+			track % paint("stroke", ThemeColors.TRACK)
+			+ knob % [38 if checked else 14, paint("fill", ThemeColors.TRACK)]
+		)
+	)
+
+
+## A switch's box under the pointer: SwitchHoverStyle, a pill 2 px round the 52x28 switch in
+## `role` (ink round the off track, the ink's hover round the on one), on `rest`'s margins.
+func _switch_hover(role: StringName, rest: Dictionary) -> Dictionary:
+	var style := {
+		type = "stylebox_script",
+		script = SWITCH_HOVER_STYLE,
+		halo_color = c(role),
+		switch_size = Vector2(52, 28),
+		grow = 2.0,
+	}
+	for side: String in ["left", "top", "right", "bottom"]:
+		style["content_margin_" + side] = rest.get("content_margin_" + side, 0)
+	return style
+
+
 ## A slider's items (the mix's, card 2): the 6 px track in the track role (3:1 on cards and
 ## pebbles), the 6 px ink fill over it and the 22 px cream knob ringed in ink, laid across
 ## (`vertical` false) or up. Godot keeps the knob inside the control's rect, so its travel is
-## inset by its radius and it never stands on the value's words.
+## inset by its radius and it never stands on the value's words. Godot draws the highlight items
+## for the pointer and for focus alike, so they are the pointer's answer (a larger knob with a
+## heavier ring, round 3); focus is the double ring round the whole slider (the SliderFocusRing
+## variation, as HSlider has no focus item), drawn by SliderFocus.
 func _slider(vertical: bool) -> Dictionary:
 	var across := ["top", "bottom"] if not vertical else ["left", "right"]
 	var rail := {}
@@ -464,20 +519,18 @@ func _slider(vertical: bool) -> Dictionary:
 		grabber_area = fill,
 		grabber_area_highlight = inherit(fill, {bg_color = c(ThemeColors.STATE_HOVER)}),
 		grabber = _knob(ThemeColors.STATE, 1.0),
-		grabber_highlight = _knob_lit(ThemeColors.STATE_HOVER),
-		grabber_disabled = _knob(ThemeColors.TEXT_SOFT, 0.5),
+		grabber_highlight = _knob_grown(ThemeColors.STATE_HOVER),
+		grabber_disabled = _knob(ThemeColors.TRACK, 1.0),
 	}
 
 
-## The knob under the pointer or keyboard focus (a Slider has no focus style: Godot draws its
-## highlight items for both): the disc inside a 2 px ring in the focus role (I1), so a slider
-## reached by Tab is seen as a ring, not a shade.
-func _knob_lit(role: StringName) -> ImageTexture:
-	var halo := '<circle cx="16" cy="16" r="14.5" fill="none" %s stroke-width="3"/>'
-	var disc := '<circle cx="16" cy="16" r="9.5" %s %s stroke-width="3"/>'
-	var body := disc % [paint("fill", ThemeColors.PANE, 1.0), paint("stroke", role, 1.0)]
-	var ring_paint := paint("stroke", ThemeColors.FOCUS, 1.0)
-	return svg_icon(32, 32, (halo % ring_paint) + body)
+## The knob under the pointer (and, by the engine, under focus too): 26 px over the knob's 22,
+## its ring 4 px over 3, in the ink's hover; no ring outside it, which is focus's (SliderFocus).
+func _knob_grown(role: StringName) -> ImageTexture:
+	var disc := '<circle cx="13" cy="13" r="11" %s %s stroke-width="4"/>'
+	return svg_icon(
+		26, 26, disc % [paint("fill", ThemeColors.PANE, 1.0), paint("stroke", role, 1.0)]
+	)
 
 
 ## The 22 px slider knob: a cream disc with a 3 px ring in `role`.

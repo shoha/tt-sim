@@ -23,8 +23,14 @@ const PLATE_RADIUS := 16
 const CARD_RADIUS := 20
 ## A sheet's padding and the gap under its header (the mock's settings sheet: 32 and 14).
 const SHEET_PAD := 32
-## How far a toast's glyph disc reaches out of its tint: the role's share of the disc's fill.
-const GLYPH_TINT := 0.16
+## A toast's glyph discs all stand at this OKLab lightness (round 3: info read grey and warning
+## barely amber at one lerp share each): each disc leans from the cream toward its hue as far as
+## this lightness, so the four differ by hue alone.
+const GLYPH_DISC_L := 0.87
+## How far a picture tile's pick ring stands inside its edge (picked_inside): just inside the
+## 1 px rim, so the ring (1 to 4 px in) clears the picture in the tile's 4 px pads and no tile
+## row grows (round 3 tried 2 in with 6 px pads: the village rows grew 4 px past their budget).
+const PICK_INSET := 1
 
 
 ## Every control of the base, then the primitives' variations (the leaves extend this file).
@@ -39,8 +45,8 @@ func define_theme() -> void:
 
 
 ## A pebble button from its rest fill role and words role: hover and press deepen (C6), the
-## press drops the contact shadow, and the disabled pebble keeps its shape and rim with the
-## words in the soft role (a control at rest is never bare words).
+## press drops the contact shadow, and the disabled pebble is the one disabled form of every kind
+## (hollow(): no fill, no shadow, the faint rim, soft words), so it reads off by its shape.
 func _pebble(
 	fill: StringName, hover: StringName, press: StringName, words: StringName, rimmed: bool
 ) -> Dictionary:
@@ -52,13 +58,7 @@ func _pebble(
 		inherit(rest, {bg_color = c(press), shadow_size = 0}),
 		words
 	)
-	style.disabled = box(
-		c(ThemeColors.SURFACE_RAISED),
-		PEBBLE_RADIUS,
-		PEBBLE_PAD_H,
-		CONTROL_PAD_V,
-		inherit(rim(), {shadow_size = 0})
-	)
+	style.disabled = hollow(rest)
 	style.focus = ring(PEBBLE_RADIUS)
 	style.icon_max_width = 20
 	style.h_separation = SPACE_2
@@ -66,10 +66,12 @@ func _pebble(
 
 
 func _define_pebble_buttons() -> void:
+	# Hover a clear step (the press role), press a step past it (round 3: the hover's 6 levels
+	# read as none).
 	var quiet := _pebble(
 		ThemeColors.SURFACE_RAISED,
-		ThemeColors.SURFACE_HOVER,
 		ThemeColors.SURFACE_PRESS,
+		ThemeColors.SURFACE_DEEP,
 		ThemeColors.TEXT,
 		true
 	)
@@ -102,18 +104,22 @@ func _define_pebble_buttons() -> void:
 	)
 	picked.font = font_strong
 	define_variant_style("PebblePicked", "Button", picked)
-	# The quiet control ("Got it", a close X, Leave): the pebble's outline, ink words and icon and
-	# no fill or shadow at rest, so the control is seen as one (round 4: bare words were not) but
-	# weighs less than a pebble; the pointer fills it.
+	# The quiet control ("Got it", a close X, Leave): an outline in the track role (3:1 on the
+	# sheet and the parchment), ink words and icon and no fill or shadow at rest, so the control
+	# is seen as one (round 4: bare words were not) but weighs less than a pebble; the pointer
+	# fills it. Disabled it is hollow() like every kind: the faint rim and soft words, so it reads
+	# off by its outline too (round 3: 6.4 against 8.8 words alone read live). Never on the desk.
 	var clear_fill := Color(c(ThemeColors.SURFACE), 0.0)
-	var outline := box(clear_fill, PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
+	var outline := box(
+		clear_fill, PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, edge(2, c(ThemeColors.TRACK))
+	)
 	var ghost := _button(
 		outline,
-		inherit(outline, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
 		inherit(outline, {bg_color = c(ThemeColors.SURFACE_PRESS)}),
+		inherit(outline, {bg_color = c(ThemeColors.SURFACE_DEEP)}),
 		ThemeColors.TEXT
 	)
-	ghost.disabled = outline
+	ghost.disabled = hollow(outline)
 	ghost.focus = ring(PEBBLE_RADIUS)
 	ghost.icon_max_width = 20
 	ghost.h_separation = SPACE_2
@@ -139,7 +145,7 @@ func _define_pebble_buttons() -> void:
 		seg, inherit(seg, {bg_color = c(ThemeColors.SURFACE_HOVER)}), seg_on, ThemeColors.TEXT
 	)
 	segment.hover_pressed = seg_on_hover
-	segment.disabled = inherit(seg, {border_color = Color(c(ThemeColors.TRACK), 0.6)})
+	segment.disabled = hollow(seg)
 	segment.focus = ring(SEGMENT_RADIUS)
 	segment.font = font_strong
 	segment.font_size = SIZE_CAPTION
@@ -166,6 +172,9 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("SettingLines", "VBoxContainer", {separation = SPACE_1})
 	# A sheet's column: the header, then 24 to the body.
 	define_variant_style("SheetColumn", "VBoxContainer", {separation = SPACE_5})
+	# A focused slider's ring, outside the whole slider (SliderFocus draws it; HSlider has no
+	# focus item, and its highlight knob answers the pointer and focus alike).
+	define_variant_style("SliderFocusRing", "Panel", {panel = ring(RADIUS_PILL)})
 
 
 ## The words inside a pebble (Pebble lays them out itself, centred by Nunito's cap height).
@@ -275,30 +284,60 @@ func _define_inset_field() -> void:
 	define_variant_style("InsetFieldShade", "Panel", {panel = shade})
 
 
-## A picture tile (the biome tiles): a card's pick, so an ink ring on its own edge, the words
-## staying ink, never the small controls' ink fill.
+## A picture tile (the biome tiles, a paint's crop): a card's pick, so an ink ring INSIDE its edge
+## (picked_inside: 3 px of ink just inside the 1 px rim), the words and any glyph staying ink,
+## never the small controls' ink fill; focus stays outside with its cream gap. The 4 px pads clear
+## the ring, so the picture never covers it. An icon-over-word choice tile (the Sun
+## pane's Sunlight and Shadows) is not a picture tile: it is a segment, the Tile variation, picked
+## by the ink fill.
 func _define_picture_tile() -> void:
-	var tile := box(
-		c(ThemeColors.SURFACE_RAISED), RADIUS_CONTROL, SPACE_1, SPACE_1, edge(1, c(ThemeColors.EDGE))
-	)
-	var ringed: Dictionary = inherit(tile, edge(PICK_RING, c(ThemeColors.SELECTED)))
+	var pad := PICK_INSET + PICK_RING
+	var rim_1 := edge(1, c(ThemeColors.EDGE))
+	var tile := box(c(ThemeColors.SURFACE_RAISED), RADIUS_CONTROL, pad, pad, rim_1)
+	var deeper := {bg_color = c(ThemeColors.SURFACE_PRESS)}
 	var style := {
-		pressed = ringed,
-		hover_pressed = inherit(ringed, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
+		normal = tile,
+		hover = inherit(tile, deeper),
+		pressed = picked_inside(tile, RADIUS_CONTROL, PICK_INSET),
+		hover_pressed = picked_inside(tile, RADIUS_CONTROL, PICK_INSET, PICK_RING, deeper),
+		disabled = hollow(tile),
 	}
 	for state: String in ["pressed_", "hover_pressed_"]:
 		style["font_%scolor" % state] = c(ThemeColors.TEXT)
+		style["icon_%scolor" % state] = c(ThemeColors.TEXT)
 	define_variant_style("PictureTile", "Tile", style)
 
 
-## A toast's kind glyph sits on a disc tinted with its role (round 4: the tints rode on thin
-## strokes alone), the sheet's cream leaning GLYPH_TINT of the way to the role, so the glyph
-## keeps its contrast on it.
+## A toast's kind glyph sits on a disc tinted with its kind's hue (round 4: the tints rode on thin
+## strokes alone): info a lake tint, success pine, warning a clear ochre, danger brick, each the
+## sheet's cream leaning toward the hue until it reaches GLYPH_DISC_L, so the four sit at one
+## lightness step and the glyph keeps its contrast on each. No grey: info's glyph is ink, its disc
+## the lake (round 3).
 func _define_glyph_discs() -> void:
-	for role: StringName in [
-		ThemeColors.STATE, ThemeColors.SUCCESS, ThemeColors.WARNING, ThemeColors.DANGER
-	]:
-		var tint := c(ThemeColors.PANE).lerp(c(role), GLYPH_TINT)
+	var hues := {
+		ThemeColors.STATE: ThemeColors.LAKE,
+		ThemeColors.SUCCESS: c(ThemeColors.SUCCESS),
+		ThemeColors.WARNING: c(ThemeColors.WARNING_FILL),
+		ThemeColors.DANGER: c(ThemeColors.DANGER),
+	}
+	for role: StringName in hues:
+		var tint := tint_to_lightness(c(ThemeColors.PANE), hues[role], GLYPH_DISC_L)
 		define_variant_style(
 			"GlyphDisc" + String(role).capitalize(), "Panel", {panel = box(tint, RADIUS_PILL)}
 		)
+
+
+## `from` leaned toward `hue` (an sRGB mix) as far as OKLab lightness `lightness`, or all the way
+## when `hue` is lighter than that. Pure.
+static func tint_to_lightness(from: Color, hue: Color, lightness: float) -> Color:
+	if SeatColours.oklab(hue).x >= lightness:
+		return hue
+	var lo := 0.0
+	var hi := 1.0
+	for _i in 24:
+		var mid := (lo + hi) * 0.5
+		if SeatColours.oklab(from.lerp(hue, mid)).x > lightness:
+			lo = mid
+		else:
+			hi = mid
+	return from.lerp(hue, lo)

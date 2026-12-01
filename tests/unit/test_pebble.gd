@@ -124,11 +124,21 @@ func test_the_variations_keep_a_pebble_at_rest_and_a_small_contact_shadow() -> v
 			var rest := theme.get_stylebox("normal", variation) as StyleBoxFlat
 			assert_eq(rest.corner_radius_top_left, 20, "%s is a pill" % variation)
 			assert_lte(rest.shadow_size, 4, "%s: a tight contact shadow, no halo" % variation)
+			# The one disabled form (round 3): hollow, flat, only the pebble's faint rim.
 			var off := theme.get_stylebox("disabled", variation) as StyleBoxFlat
-			assert_eq(off.border_width_top, 2, "%s at rest keeps the pebble's rim" % variation)
-			assert_gt(off.bg_color.a, 0.9, "%s at rest keeps its fill" % variation)
+			assert_eq(off.border_width_top, 2, "%s disabled keeps the pebble's rim" % variation)
+			assert_eq(off.border_color, ThemeColors.PEBBLE_SHADOW, "%s: the faint rim" % variation)
+			assert_false(off.draw_center, "%s disabled has no fill" % variation)
+			assert_eq(off.shadow_size, 0, "%s disabled is flat" % variation)
+			var hover := theme.get_stylebox("hover", variation) as StyleBoxFlat
+			assert_ne(hover.bg_color, rest.bg_color, "%s answers the pointer" % variation)
 		var ghost := theme.get_stylebox("normal", &"PebbleGhost") as StyleBoxFlat
 		assert_eq(ghost.bg_color.a, 0.0, "the ghost has no fill at rest")
 		assert_eq(ghost.border_width_top, 2, "but its outline is seen")
+		assert_eq(ghost.border_color, ThemeColors.TRACK_INK, "a firm outline (3:1)")
+		var ghost_off := theme.get_stylebox("disabled", &"PebbleGhost") as StyleBoxFlat
+		assert_eq(ghost_off.border_color, ThemeColors.PEBBLE_SHADOW, "disabled: the faint rim")
+		var quiet_hover := theme.get_stylebox("hover", &"Pebble") as StyleBoxFlat
+		assert_eq(quiet_hover.bg_color, ThemeColors.PARCHMENT_PRESS, "a clear hover step")
 		var picked := theme.get_color("font_color", &"PebbleWordsOn")
 		assert_eq(picked, ThemeColors.SHEET, "cream words on the ink pick")

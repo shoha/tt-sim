@@ -111,7 +111,9 @@
 		"res://tests/unit/test_segment_pills.gd",
 		"res://tests/unit/test_tab_pebbles.gd",
 		"res://tests/unit/test_setting_card.gd",
-		"res://tests/unit/test_sheet_panel.gd"
+		"res://tests/unit/test_sheet_panel.gd",
+		"res://tests/unit/test_desk_rule.gd",
+		"res://tests/unit/test_slider_focus.gd"
 	],
 	"include_subdirs": false,
 	"prefix": "test_",

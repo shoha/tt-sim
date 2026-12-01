@@ -190,12 +190,26 @@ func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void
 		assert_eq(theme.get_type_variation_base("RailIconActive"), &"IconButtonActive")
 		assert_eq(theme.get_color("font_color", "RailKeyActive"), roles[ThemeColors.ON_STATE])
 		assert_eq(theme.get_color("font_color", "RailKey"), roles[ThemeColors.TEXT], "ink keys")
-		for pair in [["Card", "normal"], ["ListRow", "normal"]]:
-			var rest := theme.get_stylebox(pair[1], pair[0]) as StyleBoxFlat
-			var picked := theme.get_stylebox("pressed", pair[0]) as StyleBoxFlat
-			assert_eq(picked.bg_color, rest.bg_color, "%s: no dark fill" % pair[0])
-			assert_eq(picked.border_color, ink, "%s: an ink ring" % pair[0])
-			assert_gte(picked.border_width_top, 2, "%s: a ring that reads" % pair[0])
+		var row_rest := theme.get_stylebox("normal", "ListRow") as StyleBoxFlat
+		var row_picked := theme.get_stylebox("pressed", "ListRow") as StyleBoxFlat
+		assert_eq(row_picked.bg_color, row_rest.bg_color, "ListRow: no dark fill")
+		assert_eq(row_picked.border_color, ink, "ListRow: an ink ring")
+		assert_gte(row_picked.border_width_top, 2, "ListRow: a ring that reads")
+		# A card's and a picture tile's pick is the ring INSIDE the edge (round 3): its rest box
+		# under an ink ring standing in from the edge, so it never reads as the focus ring outside.
+		for variation in ["Card", "PictureTile"]:
+			var rest := theme.get_stylebox("normal", variation) as StyleBoxFlat
+			var picked := theme.get_stylebox("pressed", variation) as PickRingStyle
+			assert_not_null(picked, "%s: the inside ring" % variation)
+			assert_eq(picked.base.bg_color, rest.bg_color, "%s: no dark fill" % variation)
+			assert_eq(picked.ring_color, ink, "%s: an ink ring" % variation)
+			assert_gte(picked.ring_width, 2, "%s: a ring that reads" % variation)
+			assert_gt(picked.ring_inset, 0, "%s: inside the edge" % variation)
+		assert_eq(
+			theme.get_color("icon_pressed_color", "PictureTile"),
+			roles[ThemeColors.TEXT],
+			"a picture tile's glyph stays ink under its ring pick"
+		)
 		assert_eq(theme.get_color("font_pressed_color", "ListRow"), roles[ThemeColors.TEXT])
 
 

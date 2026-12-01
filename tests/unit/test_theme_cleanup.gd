@@ -178,11 +178,11 @@ func test_a_selected_card_wears_an_ink_ring_and_leaves_the_outer_ring_to_focus()
 		var theme: Theme = leaf[0]
 		var roles: Dictionary = leaf[1]
 		var normal := theme.get_stylebox("normal", "Card") as StyleBoxFlat
-		var pressed := theme.get_stylebox("pressed", "Card") as StyleBoxFlat
-		assert_eq(pressed.border_color, roles[ThemeColors.SELECTED], "an ink ring when picked")
-		assert_gt(pressed.border_width_top, normal.border_width_top, "heavier than the rest edge")
-		assert_eq(pressed.bg_color, normal.bg_color, "no fill")
-		assert_eq(pressed.expand_margin_top, 0.0, "on the card's own edge, inside the focus ring")
+		var pressed := theme.get_stylebox("pressed", "Card") as PickRingStyle
+		assert_eq(pressed.ring_color, roles[ThemeColors.SELECTED], "an ink ring when picked")
+		assert_gt(pressed.ring_width, normal.border_width_top, "heavier than the rest edge")
+		assert_eq(pressed.base.bg_color, normal.bg_color, "no fill")
+		assert_gt(pressed.ring_inset, 0, "inside the card's edge, apart from the focus ring")
 		assert_eq(theme.get_stylebox("panel", "CardStrip").bg_color.a, 0.0, "clear strip")
 	var card := LevelCard.new()
 	add_child_autofree(card)

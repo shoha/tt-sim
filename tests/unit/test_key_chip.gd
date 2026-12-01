@@ -28,7 +28,8 @@ func test_the_chip_shows_its_key_on_an_inset_with_a_track_rim() -> void:
 	assert_eq(panel.border_color, ThemeColors.TRACK_INK, "3:1 on parchment")
 
 
-func test_every_corner_keeps_four_px_clear_and_never_touches_an_edge() -> void:
+func test_every_corner_keeps_eight_px_clear_and_never_touches_an_edge() -> void:
+	assert_eq(KeyChip.CLEAR, 8.0)
 	for corner: Corner in [CORNER_TOP_LEFT, CORNER_TOP_RIGHT, CORNER_BOTTOM_LEFT, CORNER_BOTTOM_RIGHT]:
 		var chip := _chip()
 		assert_true(chip.place_inside(_box, corner), "fits in corner %d" % corner)
@@ -44,7 +45,16 @@ func test_every_corner_keeps_four_px_clear_and_never_touches_an_edge() -> void:
 func test_a_smaller_clearance_is_raised_to_the_floor() -> void:
 	var chip := _chip()
 	chip.place_inside(_box, CORNER_BOTTOM_RIGHT, 0.0)
-	assert_true(chip.is_clear_inside(KeyChip.CLEAR), "0 px asked, 4 px kept")
+	assert_true(chip.is_clear_inside(KeyChip.FLOOR), "0 px asked, 4 px kept")
+
+
+func test_a_tight_parent_gives_less_room_but_never_under_the_floor() -> void:
+	var chip := _chip()
+	var need := chip.get_combined_minimum_size()
+	_box.size = need + Vector2(10, 10)
+	assert_true(chip.place_inside(_box, CORNER_TOP_RIGHT), "fits at 5 px")
+	assert_true(chip.is_clear_inside(KeyChip.FLOOR), "at least 4 px")
+	assert_false(chip.is_clear_inside(KeyChip.CLEAR), "8 px did not fit")
 
 
 func test_the_chip_follows_its_parent_and_odd_sizes_keep_the_room() -> void:
@@ -55,10 +65,9 @@ func test_the_chip_follows_its_parent_and_odd_sizes_keep_the_room() -> void:
 	assert_eq(chip.position, chip.position.round(), "whole pixels")
 
 
-func test_a_chip_too_big_to_fit_is_centred_not_tangent() -> void:
+func test_a_parent_too_small_fails_loudly_and_is_never_centred() -> void:
 	var chip := _chip("Shift")
 	_box.size = Vector2(16, 52)
 	assert_false(chip.place_inside(_box, CORNER_TOP_LEFT))
-	var r := Rect2(chip.position, chip.size)
-	assert_ne(r.position.x, 0.0, "not on the left edge")
-	assert_ne(r.end.x, _box.size.x, "not on the right edge")
+	assert_push_error("does not fit", "a layout fault is reported, never hidden")
+	assert_eq(chip.position.x, KeyChip.FLOOR, "stays in its corner at the floor")

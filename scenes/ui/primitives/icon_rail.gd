@@ -81,7 +81,13 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.rail_glyph = chip
 	button.pebble = chip
 	button.heavy_glyph = not chip
+	# A labelled item is one tab (icon and word on one chip): its focus ring goes outside the
+	# whole item, drawn here, not round the glyph inside the chip (UI mix card 2 round 3).
+	button.tab_item = show_labels and not chip
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
+	if button.tab_item:
+		button.focus_entered.connect(queue_redraw)
+		button.focus_exited.connect(queue_redraw)
 	button.set_meta("ui_silent", true)
 	button.pressed.connect(_on_item_pressed.bind(id))
 	var item: Control = button
@@ -342,6 +348,19 @@ func _draw() -> void:
 	var behind := chip_rect()
 	if behind.has_area():
 		_draw_chip(behind, state)
+	var tab := focused_tab_rect()
+	if tab.has_area():
+		draw_style_box(get_theme_stylebox(&"focus", &"IconButton"), tab)
+
+
+## The rect of the labelled item whose glyph has visible keyboard focus, in the rail's own
+## coordinates (its chip's rect, where the focus ring is drawn outside), or an empty rect.
+func focused_tab_rect() -> Rect2:
+	for id: StringName in _buttons:
+		var button := _buttons[id] as IconButton
+		if button.tab_item and button.has_focus(true) and (_items[id] as Control).visible:
+			return _chip_of(_items[id] as Control)
+	return Rect2()
 
 
 func _draw_chip(rect: Rect2, state: Color) -> void:

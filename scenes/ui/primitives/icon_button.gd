@@ -47,6 +47,13 @@ static var _warned_icons: Dictionary = {}
 		heavy_glyph = value
 		_refresh_icon()
 
+## A labelled rail item's glyph (a heavy glyph over its word, the Settings tabs): it draws no
+## focus ring of its own (RailTabGlyph); its IconRail draws one outside the whole item.
+@export var tab_item: bool = false:
+	set(value):
+		tab_item = value
+		_refresh_icon()
+
 ## The glyph on a parchment pebble of its own (IconPebble: the map tools' Undo, Redo and Save).
 @export var pebble: bool = false:
 	set(value):
@@ -107,6 +114,8 @@ func _refresh_icon() -> void:
 	if active:
 		if rail_glyph:
 			theme_type_variation = &"RailIconActive"
+		elif tab_item:
+			theme_type_variation = &"RailTabGlyphActive"
 		else:
 			theme_type_variation = &"RailGlyphActive" if heavy_glyph else &"IconButtonActive"
 	elif primary:
@@ -115,6 +124,8 @@ func _refresh_icon() -> void:
 		theme_type_variation = &"RailPebble" if rail_glyph else &"IconPebble"
 	elif rail_glyph:
 		theme_type_variation = &"RailIcon"
+	elif tab_item:
+		theme_type_variation = &"RailTabGlyph"
 	elif heavy_glyph:
 		theme_type_variation = &"RailGlyph"
 	else:

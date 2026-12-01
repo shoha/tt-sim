@@ -232,13 +232,13 @@ static func _chips(root: Node, k: Vector2, tag: String, lines: PackedStringArray
 			pr.end.y - cr.end.y,
 		]
 		var nearest: float = window_gaps.min()
-		# A parent too small for the chip and its room is the caller's layout fault: place_inside
-		# centres the chip there and says so (it returns false); it is written, not counted.
-		var fits := parent.size.x - KeyChip.CLEAR * 2.0 >= chip.size.x
-		fits = fits and parent.size.y - KeyChip.CLEAR * 2.0 >= chip.size.y
-		var touches := fits and nearest < 1.0
-		if fits:
-			least = minf(least, nearest)
+		# A parent too small for the chip at the floor is the caller's layout fault: place_inside
+		# reports it with push_error (round 3); it is written as a FAULT and counted with the
+		# tangent ones.
+		var fits := parent.size.x - KeyChip.FLOOR * 2.0 >= chip.size.x
+		fits = fits and parent.size.y - KeyChip.FLOOR * 2.0 >= chip.size.y
+		var touches := not fits or nearest < KeyChip.FLOOR - 0.5
+		least = minf(least, nearest)
 		if touches:
 			tangent += 1
 		lines.append(
@@ -254,7 +254,7 @@ static func _chips(root: Node, k: Vector2, tag: String, lines: PackedStringArray
 					gaps[3],
 					nearest,
 					str(chip.is_clear_inside()),
-					" | TANGENT" if touches else ("" if fits else " | parent too small: centred")
+					("" if fits else " | FAULT parent too small") + (" | TANGENT" if touches else "")
 				]
 			)
 		)

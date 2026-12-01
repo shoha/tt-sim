@@ -10,6 +10,9 @@ extends PanelContainer
 ## every visible SettingCard from the window's pixels.
 
 const HEIGHT := 72.0
+## The narrowest the sentence's column gets: a wrapping label asks for no width of its own, so
+## without this a wide control would squeeze it to a word a line.
+const MIN_WORDS_W := 160.0
 
 ## The control at the right (a switch, a slider, SegmentPills ...), or null.
 var control: Control
@@ -43,11 +46,12 @@ func _init() -> void:
 	sentence_label = Label.new()
 	sentence_label.name = "Sentence"
 	sentence_label.theme_type_variation = &"Caption"
-	# One line, cut with an ellipsis (the whole sentence in its tooltip), so every card keeps
-	# its 72 px and the controls their column.
-	sentence_label.clip_text = true
-	sentence_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	sentence_label.mouse_filter = Control.MOUSE_FILTER_PASS
+	# The sentence wraps between words and the card grows with it, never cut by an ellipsis (UI
+	# mix card 2 round 3, T6): a sentence is written to fit two lines; one line keeps the card at
+	# its 72 px, and the control stays centred on the card's middle either way.
+	sentence_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sentence_label.custom_minimum_size = Vector2(MIN_WORDS_W, 0)
+	sentence_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lines.add_child(sentence_label)
 	_slot = CenterContainer.new()
 	_slot.name = "Slot"
@@ -68,7 +72,6 @@ static func make(title: String, sentence: String, with: Control = null) -> Setti
 func setup(title: String, sentence: String) -> void:
 	title_label.text = title
 	sentence_label.text = sentence
-	sentence_label.tooltip_text = sentence
 	sentence_label.visible = not sentence.is_empty()
 
 

@@ -16,6 +16,8 @@ extends ProgrammaticTheme
 
 const NUNITO := preload("res://assets/fonts/nunito/Nunito-Variable.ttf")
 const FOCUS_RING := preload("res://themes/focus_ring_style.gd")
+const PICK_RING_STYLE := preload("res://themes/pick_ring_style.gd")
+const SWITCH_HOVER_STYLE := preload("res://themes/switch_hover_style.gd")
 
 # Spacing scale (S1)
 const SPACE_1 := 4
@@ -218,6 +220,43 @@ func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 		expand_margin_right = 4.0,
 		expand_margin_bottom = 4.0,
 	}
+
+
+## The pick of a tile or a card (PickRingStyle): `rest` (a box() item) with an ink ring `width`
+## px wide laid `inset` px INSIDE its edge, a band of the fill between it and the rim, so it never
+## reads as the focus ring, which stands outside with its cream gap. The content margins should
+## clear inset + width. `extra` goes on the rest box (a hovered pick's fill, its lift).
+func picked_inside(
+	rest: Dictionary, radius: int, inset := 2, width := PICK_RING, extra := {}
+) -> Dictionary:
+	var shown: Dictionary = inherit(rest, extra)
+	var style := {
+		type = "stylebox_script",
+		script = PICK_RING_STYLE,
+		base = _create_stylebox_from_dict(shown),
+		ring_color = c(ThemeColors.SELECTED),
+		ring_width = width,
+		ring_inset = inset,
+		corner_radius = radius,
+	}
+	for side: String in ["left", "top", "right", "bottom"]:
+		style["content_margin_" + side] = shown.get("content_margin_" + side, 0)
+	return style
+
+
+## The one disabled form (UI mix card 2 round 3, the coordinator's ruling): flat, no fill, no
+## shadow or lift, only the control's rim on the surface it sits on, so a control that cannot act
+## reads as hollow on the sheet, the parchment and the desk alike; its words take the soft role.
+## The rim is the pebble's faint one (EDGE, 2 px) on every kind, so a live control with a firm
+## outline (a Ghost pebble, a segment) still differs from its disabled self by more than words.
+## `rest` is the control's box at rest (its radius and pads are kept).
+func hollow(rest: Dictionary) -> Dictionary:
+	var off: Dictionary = rest.duplicate()
+	off.bg_color = Color(c(ThemeColors.SURFACE), 0.0)
+	off.draw_center = false
+	off.shadow_size = 0
+	off.merge(edge(2, c(ThemeColors.EDGE)), true)
+	return off
 
 
 ## An icon `width` x `height` px drawn from SVG `body` markup at 1x. Colours come in through
