@@ -202,23 +202,28 @@ const float TURN_REL = 0.1;
 // at elevation 10); at midday TURN_REL is, so only ground turned from the sun is shade (card
 // painter-ground-rocks: at 0.4 for every hour a bank the midday sun reaches was a shade mass).
 const float TURN_NL = 0.07;
-// The form's aspect (card terraform-p3-shore-and-rock, part b; round 3): the broad normal is the
-// field's gradient averaged with four taps RELIEF_R metres away (the pixel's own weighted once), so a
-// hill's side is one mass and a hollow a bush wide is not read. On a face steeper than about
-// RELIEF_STEEP (1 - N.y: a riser, a gorge wall) the pixel's own normal takes over, so the face reads
-// its own side. The aspect is the normal's horizontal part along the sun's bearing (the sine of the
-// slope where it faces the sun): ground facing the sun past RELIEF_T takes RELIEF_WARM, a step up and
-// warmer; ground facing away past it goes RELIEF_HALF of the way to its shade colour. By bearing, not
-// by N.L against level ground's: under a high sun every steep face has less light than level ground,
-// so both walls of a gorge went to the half-tone. Soft edges RELIEF_SOFT wide (in the sine), wobbled
-// by the brush (RELIEF_EDGE): broad light, not a cut-out shape.
-const float RELIEF_R = 4.0;
-const float RELIEF_T = 0.08;
-const float RELIEF_SOFT = 0.03;
+// The form's light by its aspect (card look-relief): a landform's side that faces the sun steps up
+// and warmer, its side turned away falls toward its shade colour, as two broad masses. The normal is
+// the LANDFORM's (GroundFormMap: the heights low-passed to about 4 m texels, read FORM_D either side,
+// so about 12 m across), where a hollow a bush wide or a bank's edge is not seen. The shading field's
+// own gradient averaged over taps a few metres away (the card's direction A, and the first relief,
+// terraform-p3-shore-and-rock part b) drew a ghost of every small steep feature at each tap's offset:
+// the dark ovals on a sand flat, the bands beside a gorge rim and the dusk wedge. On a face steeper
+// than about RELIEF_STEEP (1 - N.y: a riser, a gorge wall) the pixel's own normal takes over where the
+// landform falls the same way, so the face takes its lit or its shaded side whole; a hollow the
+// landform does not see keeps the landform's. The aspect is the normal's horizontal part along the
+// sun's bearing (the sine of the slope where it faces the sun), graded from RELIEF_T0 to RELIEF_T1:
+// a gentle swell a little, a hill's side fully RELIEF_WARM or RELIEF_HALF of the way to its shade
+// colour. By bearing, not by N.L against level ground's: under a high sun every steep face has less
+// light than level ground, so both walls of a gorge went to the half-tone. Wobbled by the brush
+// (RELIEF_EDGE): broad light, not a cut-out shape.
+const float RELIEF_T0 = 0.02;
+const float RELIEF_T1 = 0.1;
 const float RELIEF_EDGE = 0.03;
 const float RELIEF_STEEP = 0.1;
-const float RELIEF_HALF = 0.45;
-const vec3 RELIEF_WARM = vec3(1.1, 1.05, 0.92);
+const float RELIEF_HALF = 0.6;
+const vec3 RELIEF_WARM = vec3(1.14, 1.07, 0.9);
+const float FORM_D = 4.0;
 // The shore's steps (the bold probe): a washed band where the wet line is past SHORE_WASH_AT (about
 // 0.7 m from the water; the wet band darkens the strip nearest the water after it), and the rest in
 // broad lobes (SHORE_LOBE_FREQ, 1/m) of bleached and of golden sand. Only on the water's own shore
@@ -289,12 +294,15 @@ uniform bool water_present = false;
 // as the one tone of its role; between and past, a weaker or a stronger step (the look rounds' A/B).
 // Round 3 judged 1 too timid to read at zoom 9 and 2 the warm lobes reading as dirt: 1.5.
 uniform float shore_steps = 1.5;
-// The form's light by its aspect (card terraform-p3-shore-and-rock, part b; light()): 1 on, 0 off,
-// and the steps' strength between and past. Off by default (round 3 of the card, 2026-11-30): its one
-// look round did not reach broad painted light. A small steep hollow (the pool basin above a fall, a
-// dip in a field) read as a dark oval through the steep-face blend, a dusk field took a darker
-// wedge, and a gorge wall or a riser hardly changed. The code stays for its own card.
-uniform float relief_on = 0.0;
+// The form's light by its aspect (card look-relief; light()): 1 on, 0 off, and the steps' strength
+// between and past. On by default since look-relief read it from the landform map (form_map) in
+// place of averaged field taps, whose ghosts were the dark ovals, the bands and the dusk wedge.
+uniform float relief_on = 1.0;
+// The landform map (GroundFormMap, bound by PainterGroundField beside the shading field): the
+// heights low-passed to about 4 m texels, over the same square of the map as shade_map. Absent for a
+// GLB map's ground, which then keeps no aspect light.
+uniform sampler2D form_map : hint_default_black, filter_linear, repeat_disable;
+uniform bool form_present = false;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
 // The shading field (GroundShadeField, on the zone map's grid): the authored terrain is lit from
@@ -402,8 +410,9 @@ varying vec3 f_lit;
 varying vec3 f_shd;
 varying float f_edge;
 varying vec3 f_n;
-// The form's broad normal (the field's gradient over RELIEF_R): light() reads its aspect.
-varying vec3 f_nb;
+// The form for light()'s aspect, one varying (the dab variant uses 32, the limit): xy the
+// landform's gradient, z how far a steep face takes its own normal over it (0 in a small hollow).
+varying vec3 f_form;
 varying float f_cut;
 // 1 on an authored terrain's steep rock, 0 off it: light() softens the cast shadow's edge there.
 varying float f_rock;
@@ -511,6 +520,13 @@ vec4 zone(vec2 xz) {
 vec4 shade_field(vec2 xz) {
 	vec2 size = vec2(textureSize(shade_map, 0));
 	return textureLod(shade_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0);
+}
+
+// The landform's height (m) at a map-frame point (GroundFormMap: the heights low-passed to about
+// 4 m texels, over the same square of the map as the shading field).
+float form_h(vec2 xz) {
+	vec2 size = vec2(textureSize(shade_map, 0));
+	return textureLod(form_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0).r;
 }
 
 // Where a graded path moved the ground at a map-frame point (bank_map, the zone map's grid): 1 over
@@ -1166,14 +1182,19 @@ void fragment() {
 		role_flat = max(1.0 - inversesqrt(1.0 + dot(here.xy, here.xy)), here.w) + wander;
 	}
 	f_n = n;
-	// The form's broad normal for light()'s aspect (part b): the field's gradient here and at four
-	// taps RELIEF_R away, each once. Off the map's own ground (the skirt, a GLB map) it is the normal.
-	f_nb = n;
-	if (fielded && !skirt && relief_on > 0.5) {
-		vec2 gb = fld.xy + shade_field(xz + vec2(RELIEF_R, 0.0)).xy + shade_field(xz - vec2(RELIEF_R, 0.0)).xy;
-		gb += shade_field(xz + vec2(0.0, RELIEF_R)).xy + shade_field(xz - vec2(0.0, RELIEF_R)).xy;
-		gb /= 5.0;
-		f_nb = normalize(vec3(-gb.x, 1.0, -gb.y));
+	// The form for light()'s aspect: the landform's gradient from the form map's heights FORM_D
+	// either side (four taps); a steep face takes its own normal where the landform falls the same
+	// way (a riser's step, a wall), never in a hollow the landform does not see. Off the map's own
+	// ground (the skirt, a GLB map) it is the normal.
+	f_form = vec3(0.0, 0.0, 1.0);
+	if (fielded && !skirt && form_present && relief_on > 0.0) {
+		float hx = form_h(xz + vec2(FORM_D, 0.0)) - form_h(xz - vec2(FORM_D, 0.0));
+		float hz = form_h(xz + vec2(0.0, FORM_D)) - form_h(xz - vec2(0.0, FORM_D));
+		vec2 gb = vec2(hx, hz) / (2.0 * FORM_D);
+		vec2 gp = fld.xy;
+		float along = dot(gp, gb) * inversesqrt(max(dot(gp, gp), 1e-6));
+		float own = smoothstep(0.03, 0.09, along) * smoothstep(RELIEF_STEEP - 0.04, RELIEF_STEEP + 0.04, slope);
+		f_form = vec3(gb, own);
 	}
 	// The scree apron below a rock face: gentle ground with a steep face a little way uphill (the
 	// field's steep share read at three taps up the gradient), the reach swelling and shrinking along
@@ -1647,19 +1668,19 @@ void light() {
 			? step(rel + (f_edge - 0.5) * 0.15, turn)
 			: 1.0 - smoothstep(turn - 0.03, turn + 0.03, rel + (f_edge - 0.5) * 0.15);
 		float shade = mix(1.0, max(cast, turned), key_lit);
-		// The form's aspect (part b): the broad normal (the pixel's own on a steep face) along the
-		// sun's bearing. A side facing the sun takes a warm step up; a side facing away, short of the
-		// terminator, a cool half step toward its shade colour. So a gentle hill shows its two sides as
-		// masses and a riser or a gorge wall its lit and its shaded face, at every hour; the edges are
-		// soft and wobbled by the brush.
+		// The form's aspect (card look-relief): the landform's normal (the pixel's own on a steep face
+		// the landform falls with) along the sun's bearing. A side facing the sun takes a warm step up;
+		// a side facing away, short of the terminator, goes part way to its shade colour. So a hill
+		// shows its two sides as masses and a riser or a gorge wall its lit and its shaded face, at
+		// every hour; the edges are graded and wobbled by the brush.
 		vec3 lit_c = f_lit;
 		float sun_h = length(lw.xz);
-		if (relief_on > 0.5 && shade_present && !world_frame && sun_h > 0.05) {
-			vec3 nf = normalize(f_n);
-			vec3 nb = normalize(mix(normalize(f_nb), nf, smoothstep(RELIEF_STEEP - 0.04, RELIEF_STEEP + 0.04, 1.0 - nf.y)));
+		if (relief_on > 0.0 && form_present && shade_present && !world_frame && sun_h > 0.05) {
+			vec3 nfb = normalize(vec3(-f_form.x, 1.0, -f_form.y));
+			vec3 nb = normalize(mix(nfb, normalize(f_n), f_form.z));
 			float asp = dot(nb.xz, lw.xz / sun_h) + (f_edge - 0.5) * RELIEF_EDGE;
-			float away = 1.0 - smoothstep(-RELIEF_T - RELIEF_SOFT * 0.5, -RELIEF_T + RELIEF_SOFT * 0.5, asp);
-			float toward = smoothstep(RELIEF_T - RELIEF_SOFT * 0.5, RELIEF_T + RELIEF_SOFT * 0.5, asp);
+			float away = smoothstep(RELIEF_T0, RELIEF_T1, -asp);
+			float toward = smoothstep(RELIEF_T0, RELIEF_T1, asp);
 			float rk = key_lit * relief_on;
 			lit_c = mix(lit_c, f_shd, away * RELIEF_HALF * rk);
 			lit_c *= mix(vec3(1.0), RELIEF_WARM, toward * rk);

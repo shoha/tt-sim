@@ -3053,20 +3053,32 @@ and torture sheets, the score tables) and the card's handoff
   degrees and turned from the sun in shade (29% of the owner's bank view, 27% of the falls view);
   now only ground the sun does not reach is. The old facing fade of the cast shadow
   (`CLIFF_CAST_FACING`) is gone.
-- **The form's aspect: a lit and a shaded side** (card terraform-p3-shore-and-rock part b,
-  2026-11-30; OFF by default since the card's round 3, the code kept for its own card). Between the
-  lit colour and the terminator, `light()` reads the form's broad normal (`f_nb`: the shade field's
-  gradient here and at four taps `RELIEF_R` 4 m away, each once; on a face steeper than about 25
-  degrees the pixel's own normal) along the sun's bearing: past `RELIEF_T` 0.08 (the sine of the
-  slope facing the sun) a side takes `RELIEF_WARM`, facing away it goes `RELIEF_HALF` 0.45 of the way
-  to its shade colour, with smoothstep edges `RELIEF_SOFT` 0.03 wide. By bearing, not by N.L against
-  level ground's L.y: under a high sun every steep face has less light than level ground, so both
-  walls of a gorge went to the half-tone. Why it is off: its one look round did not read as broad
-  light. A small steep hollow (a pool basin above a fall, a dip in a field) became a dark oval, a
-  dusk field took a darker wedge, and risers and gorge walls hardly changed. `relief_on` (default 0)
-  turns it on. An in-run `set_shader_parameter` A/B of it does not reach every ground tile; compare
-  shader defaults instead (the round's dark "oval" persisted under an in-run off and vanished with
-  the default at 0).
+- **The form's aspect: a lit and a shaded side** (card look-relief, 2026-11-30; ON, `relief_on` 1,
+  look-pending). Between the lit colour and the terminator, `light()` reads the LANDFORM's normal
+  along the sun's bearing. The landform is `GroundFormMap` (`utils/terrain/ground_form_map.gd`): the
+  document's heights low-passed by `Image.resize` Lanczos to about 4 m texels (`TEXEL_M`; the kernel
+  widens with the downscale), one RH texel over the same square of the map as the shading field, so
+  the shader reads both with one UV. `PainterGroundField` builds and binds it (`form_map`,
+  `form_present`) beside `shade_map`, at most every `FORM_EVERY_MS` 250 ms while the ground is edited
+  (the last edit's build follows on a frame): about 2.2 ms of main thread for the largest grid (641 x
+  641 samples), measured. The fragment reads it `FORM_D` 4 m either side (4 taps, a normal about 12 m
+  across, varying `f_form`: the gradient and how far a steep face takes its own normal); on a face
+  steeper than about `RELIEF_STEEP` the pixel's own normal takes over where the landform falls the
+  same way (a riser, a gorge wall), never in a hollow the landform does not see. Graded from
+  `RELIEF_T0` 0.02 to `RELIEF_T1` 0.1 (the sine of the landform's slope along the bearing): a side
+  facing the sun takes `RELIEF_WARM` (1.14, 1.07, 0.9), facing away `RELIEF_HALF` 0.6 of the way to its
+  shade colour. By bearing, not by N.L against level ground's L.y: under a high sun every steep face has
+  less light than level ground, so both walls of a gorge went to the half-tone. GPU at home zoom
+  within noise of off (+0.035 / -0.004 ms on the hilltop, 0.0 / -0.03 ms on an authored map, two
+  B-main-B runs).
+  The first relief (card terraform-p3-shore-and-rock part b) averaged the shade field's own gradient
+  over four taps 4 m away, and look-relief's direction A added four diagonal taps 12 m away with a
+  strike test on the steep blend: both drew a GHOST of every small steep feature at each tap's offset
+  (a hollow became a dark oval 4 m away, a gorge rim a band 8.5 m away, a long bank the dusk wedge).
+  A proper low pass has none. A horizon march along the bearing for a painted cast shade at a low sun
+  showed nothing: the terrain's back-face caster already lays a hill's real shadow across the
+  valley. An in-run `set_shader_parameter` A/B does not reach every ground tile; compare shader
+  defaults per run instead. Notes and sheets: `D:/dev/tabletop/docs/research/2026-11-30-look-relief/`.
 - **The shore in steps** (same card, its bold probe, picked over the shore's one tone). On the shore
   role the wet line (`water_weights.a`) past `SHORE_WASH_AT` paints a washed pale band by the water
   (the wet band then darkens the strip nearest it), and the rest of the shore falls in broad lobes

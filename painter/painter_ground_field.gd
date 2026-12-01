@@ -24,6 +24,9 @@ extends RefCounted
 ## The samples of a dirty rect from which the update runs on a worker (about 6 ms of GDScript here;
 ## a held stroke's every-third-frame rect, about 2100 samples, stays synchronous).
 const ASYNC_SAMPLES := 4096
+## The landform map (GroundFormMap) is rebuilt at most this often while the ground is edited (ms);
+## the last edit's rebuild follows on a frame once the wait has passed.
+const FORM_EVERY_MS := 250
 
 ## The tasks let go of before they completed, waited for once each has (_reap()); process wide.
 static var _abandoned := PackedInt64Array()
@@ -34,6 +37,10 @@ var last_copied := 0
 var whole_updates := 0
 
 var _field := GroundShadeField.new()
+var _form := GroundFormMap.new()
+## The heights changed since the form was last built, and when it was (msec).
+var _form_dirty := true
+var _form_at := 0
 var _terrain: AuthoredTerrain = null
 var _dirty := Rect2i()
 ## The heights may have changed anywhere (a new terrain, a rebuild): the next sync() compares all.
@@ -96,6 +103,8 @@ func _on_shade(rect: Rect2i, derive: RefCounted) -> void:
 	if _field.matches(_terrain.document) and _field.copy_texels(derive, rect).has_area():
 		_field.upload()
 		last_copied += 1
+		_form_dirty = true
+		_bring_up_form()
 
 
 ## Stops following the terrain and gives it its own shadow casting back (a worker update in flight
@@ -111,6 +120,8 @@ func release() -> void:
 	_dirty = Rect2i()
 	_whole = true
 	_materials = []
+	_form_dirty = true
+	_unwatch_form()
 
 
 ## The field itself (tests and probes).
@@ -170,10 +181,39 @@ func _bring_up(doc: MapDocument, worker: bool = true) -> void:
 
 
 func _bind() -> void:
+	_bring_up_form()
+	var form := _form.texture()
 	for material: ShaderMaterial in _materials:
 		# Not `field_map`: that name is the village fields' (painter_field.gdshaderinc).
 		material.set_shader_parameter(&"shade_map", _field.texture())
 		material.set_shader_parameter(&"shade_present", true)
+		material.set_shader_parameter(&"form_map", form)
+		material.set_shader_parameter(&"form_present", form != null)
+
+
+## The landform map follows the heights: built now when it is dirty and FORM_EVERY_MS has passed
+## since the last build, else on the frame that passes it (the texture object stays the same, so
+## the bound materials follow).
+func _bring_up_form() -> void:
+	if not _form_dirty or not is_instance_valid(_terrain) or _terrain.document == null:
+		_unwatch_form()
+		return
+	var now := Time.get_ticks_msec()
+	if _form.texture() != null and now - _form_at < FORM_EVERY_MS:
+		var tree := Engine.get_main_loop() as SceneTree
+		if tree != null and not tree.process_frame.is_connected(_bring_up_form):
+			tree.process_frame.connect(_bring_up_form)
+		return
+	_form.build(_terrain.document)
+	_form_at = now
+	_form_dirty = false
+	_unwatch_form()
+
+
+func _unwatch_form() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null and tree.process_frame.is_connected(_bring_up_form):
+		tree.process_frame.disconnect(_bring_up_form)
 
 
 ## Starts the worker update of `rect` over a clone of the field and a copy of `doc`'s heights.
@@ -271,6 +311,7 @@ static func _reap() -> void:
 
 func _on_ground_edited(rect: Rect2i) -> void:
 	_dirty = _dirty.merge(rect) if _dirty.has_area() else rect
+	_form_dirty = true
 
 
 func _on_terrain_child(node: Node) -> void:
@@ -282,3 +323,4 @@ func _on_terrain_child(node: Node) -> void:
 	# looks (card terraform-p3-falls).
 	if str(node.name) == AuthoredTerrain.SKIRT_NAME and not fed():
 		_whole = true
+		_form_dirty = true
