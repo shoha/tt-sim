@@ -88,24 +88,14 @@
 			"text_path": "res://data/licences/sound-recordings.txt"
 		},
 		{
-			"id": "nunito",
+			"id": "urbanist",
 			"group": "Art, sound and type",
-			"name": "Nunito",
-			"what": "The interface typeface, by The Nunito Project Authors.",
+			"name": "Urbanist",
+			"what": "The interface typeface, by The Urbanist Project Authors.",
 			"licence": "SIL Open Font License 1.1",
-			"covers": ["assets/fonts/nunito/Nunito-Variable.ttf"],
+			"covers": ["assets/fonts/urbanist/Urbanist-Variable.ttf"],
 			"reflow": true,
-			"text_path": "res://assets/fonts/nunito/Nunito-OFL.txt"
-		},
-		{
-			"id": "fraunces",
-			"group": "Art, sound and type",
-			"name": "Fraunces",
-			"what": "The display typeface, by The Fraunces Project Authors.",
-			"licence": "SIL Open Font License 1.1",
-			"covers": ["assets/fonts/fraunces/Fraunces-Variable.ttf"],
-			"reflow": true,
-			"text_path": "res://assets/fonts/fraunces/OFL.txt"
+			"text_path": "res://assets/fonts/urbanist/OFL.txt"
 		},
 		{
 			"id": "inter",

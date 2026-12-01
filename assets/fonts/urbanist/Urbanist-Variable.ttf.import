@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dq5w5t464nowc"
-path="res://.godot/imported/Fraunces-Variable.ttf-8e95595aa02788edf791ad714318cfef.fontdata"
+uid="uid://pxmioroshiuj"
+path="res://.godot/imported/Urbanist-Variable.ttf-bceadc7222460e60459b078c4aae3e42.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/fraunces/Fraunces-Variable.ttf"
-dest_files=["res://.godot/imported/Fraunces-Variable.ttf-8e95595aa02788edf791ad714318cfef.fontdata"]
+source_file="res://assets/fonts/urbanist/Urbanist-Variable.ttf"
+dest_files=["res://.godot/imported/Urbanist-Variable.ttf-bceadc7222460e60459b078c4aae3e42.fontdata"]
 
 [params]
 

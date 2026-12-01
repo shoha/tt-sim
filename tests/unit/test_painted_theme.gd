@@ -6,7 +6,7 @@ extends GutTest
 ## rims and switches), the pebble's words checked on the parchment and over white, black and a
 ## mid-green board, ink selection with cream words, sunflower the one fill with ink words in
 ## every state (C5, G2), focus as the ink offset double ring, never sky, the four type sizes in
-## Nunito (T1-T4) and tinted neutrals (C3).
+## Urbanist with Inter's tabular figures (T1-T4) and tinted neutrals (C3).
 
 const TEXT := 4.5
 const GLYPH := 3.0
@@ -14,7 +14,8 @@ const WHITE := Color(1, 1, 1)
 const BLACK := Color(0, 0, 0)
 ## The board under a pebble: mid green grass at the board's mean value (V 0.65).
 const BOARD_GREEN := Color("#6E8F4A")
-const NUNITO := "res://assets/fonts/nunito/Nunito-Variable.ttf"
+const URBANIST := "res://assets/fonts/urbanist/Urbanist-Variable.ttf"
+const INTER := "res://assets/fonts/Inter-VariableFont_opsz,wght.ttf"
 
 var paper: Theme
 var glass: Theme
@@ -267,11 +268,11 @@ func test_text_selection_is_a_pale_ink_tint() -> void:
 		assert_gt(_luminance(selection), 0.6, "pale")
 
 
-## The room code: Nunito has no tnum feature and no slashed zero, but its figures are tabular by
-## default, and the code is lowercase base 36, so its 0 (cap height) and o (x-height) differ.
+## The room code: Urbanist's figures are proportional (no tnum), so the code takes the numeric
+## role, Inter with tnum; the code is lowercase base 36, so its 0 and o differ.
 func test_the_room_code_reads_aloud() -> void:
 	var code := paper.get_font("font", "Code") as FontVariation
-	assert_eq(code.base_font, load(NUNITO))
+	assert_eq(code.base_font, load(INTER))
 	var size := paper.get_font_size("font_size", "Code")
 	var advances := {}
 	for digit in "0123456789":
@@ -281,13 +282,87 @@ func test_the_room_code_reads_aloud() -> void:
 	var o := code.get_string_size("o", HORIZONTAL_ALIGNMENT_LEFT, -1, size)
 	assert_eq(zero.y, o.y, "one line box")
 	assert_eq(LobbyCode.ALPHABET, LobbyCode.ALPHABET.to_lower(), "no capital O beside the 0")
-	var count := paper.get_font("font", "Count") as FontVariation
-	assert_eq(count.base_font, load(NUNITO), "the count ticks in Nunito's tabular figures")
+	# Every label whose figures tick or must align draws them at one advance.
+	var numeric_types := ["Count", "PebbleCountLabel", "SettingValue", "ValueChip", "WashField"]
+	numeric_types.append_array(["Numeric", "CaptionNumeric"])
+	for type: String in numeric_types:
+		var face := paper.get_font("font", type) as FontVariation
+		assert_eq(face.base_font, load(INTER), "%s takes the numeric role" % type)
+		var widths := {}
+		for digit in "0123456789":
+			widths[face.get_string_size(digit, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x] = true
+		assert_eq(widths.size(), 1, "%s figures tabular: %s" % [type, widths.keys()])
 
 
-## The four sizes in Nunito: heading 32 (a screen's title, the wordmark), title 22 (a section
-## heading), body 16 (words and a control's words), caption 14; headings 800, a control's words
-## 700, soft words never under 600.
+## The readouts that tick while watched take the numeric role: a slider row's readout, the frame
+## overlay and the biome designer's budget line (Urbanist's own figures are proportional).
+func test_ticking_readouts_take_the_numeric_role() -> void:
+	# The readout sits in a stacked row's head line, over its slider (PropertyRow._build_row).
+	var row := PropertyRow.new()
+	row.show_slider = true
+	row.stacked = true
+	row.show_readout = true
+	add_child_autofree(row)
+	var readout := row.find_child("Readout", true, false) as Label
+	assert_not_null(readout, "a stacked readout row builds its readout")
+	if readout != null:
+		assert_eq(readout.theme_type_variation, &"Numeric")
+	var overlay := FileAccess.get_file_as_string("res://scenes/states/playing/performance_overlay.gd")
+	assert_string_contains(overlay, "_label.theme_type_variation = &\"Numeric\"")
+	var meter := FileAccess.get_file_as_string("res://scenes/ui/biome_designer/budget_meter.gd")
+	assert_string_contains(meter, "_label.theme_type_variation = &\"CaptionNumeric\"")
+
+
+## One family (owner, board item 107): every role is Urbanist but the numeric roles (Inter, tnum),
+## at the chosen weights; titles the lighter set (item 108): wordmark 700, title 650, heading 600.
+func test_every_role_is_urbanist_at_its_weight() -> void:
+	var weights := {
+		Wordmark = 700, Title = 650, Heading = 600, Label = 500, Body = 500, Caption = 600,
+		CaptionStrong = 700, Button = 700, H3 = 800, PebbleWords = 700, RailLabelPicked = 700,
+	}
+	var numeric := {Count = 700, Code = 600, SettingValue = 600, ValueChip = 600}
+	for theme: Theme in [paper, glass]:
+		for type: String in weights:
+			var face := theme.get_font("font", type) as FontVariation
+			assert_eq(face.base_font, load(URBANIST), type)
+			assert_eq(face.variation_opentype.get(_tag("wght")), float(weights[type]), type)
+		for type: String in numeric:
+			var face := theme.get_font("font", type) as FontVariation
+			assert_eq(face.base_font, load(INTER), type)
+			assert_eq(face.variation_opentype.get(_tag("wght")), float(numeric[type]), type)
+		for type: StringName in theme.get_font_type_list():
+			for item: StringName in theme.get_font_list(type):
+				var base := (theme.get_font(item, type) as FontVariation).base_font
+				assert_true(base in [load(URBANIST), load(INTER)], "%s %s" % [type, item])
+
+
+## Pebble words stay centred: every role's capitals sit on its line box's middle (within a
+## px of rounding) at the size it is drawn at, and Pebble and SeatDisc centre by the cap height
+## the kit uses, which matches Urbanist's drawn H.
+func test_capitals_centred_in_every_line_box() -> void:
+	var kit := load("res://themes/painted_theme_kit.gd")
+	assert_eq(Pebble.CAP, kit.CAP_URBANIST, "Pebble centres by Urbanist's cap height")
+	assert_eq(SeatDisc.CAP, kit.CAP_URBANIST, "SeatDisc too")
+	var ts := TextServerManager.get_primary_interface()
+	var rid: RID = (load(URBANIST) as FontFile).get_rids()[0]
+	var px := Vector2i(200, 0)
+	var glyph := ts.font_get_glyph_index(rid, 200, "H".unicode_at(0), 0)
+	ts.font_render_glyph(rid, px, glyph)
+	var drawn := -ts.font_get_glyph_offset(rid, px, glyph).y / 200.0
+	assert_almost_eq(drawn, kit.CAP_URBANIST, 0.015, "the drawn H")
+	var sizes := {Wordmark = 32, Title = 32, Heading = 22, Body = 16, Caption = 14, Count = 16}
+	for type: String in sizes:
+		var face := paper.get_font("font", type) as FontVariation
+		var size: int = sizes[type]
+		var cap: float = kit.CAP_INTER if face.base_font == load(INTER) else kit.CAP_URBANIST
+		var box := face.get_height(size)
+		assert_almost_eq(box, float(kit.LINE_BOX[size]), 1.0, "%s keeps its line box" % type)
+		var cap_mid := face.get_ascent(size) - cap * size * 0.5
+		assert_almost_eq(cap_mid, box * 0.5, 1.0, "%s capitals on the middle" % type)
+
+
+## The four sizes: heading 32 (a screen's title, the wordmark), title 22 (a section heading),
+## body 16 (words and a control's words), caption 14; soft words never under 600.
 func test_type_scale() -> void:
 	assert_eq(paper.default_font_size, 16, "the default Label is body 16 (T4)")
 	assert_eq(paper.get_font_size("font_size", "Label"), 16)
@@ -295,12 +370,12 @@ func test_type_scale() -> void:
 	for type: String in sizes:
 		assert_eq(paper.get_font_size("font_size", type), sizes[type], type)
 	assert_eq(paper.get_font_size("font_size", "Button"), 16, "a control's words are body size")
-	var weights := {Title = 800, Heading = 800, Caption = 600, BodyOff = 600, Button = 700}
+	var weights := {Title = 650, Heading = 600, Caption = 600, BodyOff = 600, Button = 700}
 	for theme: Theme in [paper, glass]:
-		assert_eq((theme.default_font as FontVariation).base_font, load(NUNITO), "Nunito")
+		assert_eq((theme.default_font as FontVariation).base_font, load(URBANIST), "Urbanist")
 		for type: String in weights:
 			var face := theme.get_font("font", type) as FontVariation
-			assert_eq(face.base_font, load(NUNITO), type)
+			assert_eq(face.base_font, load(URBANIST), type)
 			assert_eq(face.variation_opentype.get(_tag("wght")), float(weights[type]), type)
 	var used := {}
 	for theme: Theme in [paper, glass]:

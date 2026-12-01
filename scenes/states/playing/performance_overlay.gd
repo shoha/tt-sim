@@ -370,4 +370,6 @@ func _create_overlay(overlay_parent: GameMap) -> void:
 	var result: Dictionary = MapOverlayUtils.create_label_panel()
 	_panel = result.panel
 	_label = result.label
+	# The numeric role: the frame figures change every update, so they stay on tabular figures.
+	_label.theme_type_variation = &"Numeric"
 	overlay_parent.get_perf_overlay_container().add_child(_panel)

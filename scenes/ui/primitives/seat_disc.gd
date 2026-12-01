@@ -3,12 +3,12 @@ extends Control
 
 ## A player's disc (docs/THEME_GUIDE.md "UI Primitives"; plan card 2): their seat's colour
 ## (SeatColours) with their initial in ink or cream by contrast (4.5:1 or more), centred by
-## Nunito's cap height, inside the pebble's thin rim. Drawn from roles and the seat table; a
+## Urbanist's cap height, inside the pebble's thin rim. Drawn from roles and the seat table; a
 ## plate's head row and the room's people show it.
 
 const DIAMETER := 24.0
-## Nunito's cap height in em.
-const CAP := 0.705
+## Urbanist's cap height in em (the theme kit's CAP_URBANIST).
+const CAP := 0.70
 ## The glyph a disc of no seat (the Unowned plate) draws in place of an initial.
 const PAWN_ICON := "chess"
 

@@ -30,7 +30,7 @@ const STEP_WORDS := 56.0
 const AUTO_ID := 0
 ## An option's meta naming the item id whose pill stands apart (add_pills).
 const APART_META := &"pills_apart"
-## A setting's value word: Nunito 700 in ink (ui-mix-settings r3).
+## A setting's value word: the numeric role (Inter 600, tabular) in ink (ui-mix-settings r3).
 const VALUE_WORDS := &"SettingValue"
 ## Marks a mirror's own slider, so SettingsSession does not count it as a setting.
 const META := &"settings_mirror"

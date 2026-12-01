@@ -18,9 +18,12 @@ const SMALL_TEXT := "Text is very small at this window size. Auto picks a readab
 ## How much of the list one press of More below scrolls.
 const PAGE_SHARE := 0.75
 ## The least of a cut card's top the list's foot leaves showing, and how far into the card above
-## the foot lands instead when it would fall short of that (logical px; fit_foot).
+## the foot lands instead when it would fall short of that (logical px; fit_foot). A line too short
+## for FOOT_CUT (About's 18 px caption lines in Urbanist) is cut FOOT_MIN_SHOWN under its top, if
+## that still hides FOOT_MIN_HIDDEN of it.
 const FOOT_MIN_SHOWN := 8.0
 const FOOT_CUT := 12.0
+const FOOT_MIN_HIDDEN := 4.0
 
 var _menu: SettingsMenu
 var _more: Pebble
@@ -85,8 +88,11 @@ func fit_foot() -> void:
 
 ## How far to lift the foot of a list `full` px tall whose shown cards stand at `spans` (top and
 ## foot, in order) so it cuts a card with at least FOOT_MIN_SHOWN of its top showing: 0 when it
-## does already or nothing passes the foot; else the foot lands FOOT_CUT into the last card above,
-## lifted at least `least` px (the room under the list costs the box's row gap). Pure.
+## does already or nothing passes the foot; else the foot lands FOOT_CUT into the last card above
+## (or, in a line shorter than FOOT_CUT + FOOT_MIN_SHOWN, FOOT_MIN_SHOWN under its top), lifted at
+## least `least` px (the room under the list costs the box's row gap). Walking past a short line to
+## the card above it lifted About's foot 55 px at 984p, 140% (a whole 72 px card); cutting the line
+## keeps every lift under FOOT_MIN_SHOWN + the card gap + FOOT_CUT. Pure.
 static func foot_trim(spans: Array[Vector2], full: float, least: float) -> float:
 	var below := false
 	for span in spans:
@@ -100,8 +106,11 @@ static func foot_trim(spans: Array[Vector2], full: float, least: float) -> float
 		var span := spans[k]
 		if span.y > full + 0.5:
 			continue
-		var trim := maxf(full - span.y + FOOT_CUT, least)
-		if full - trim >= span.x + FOOT_MIN_SHOWN:
+		var hide := minf(FOOT_CUT, span.y - span.x - FOOT_MIN_SHOWN)
+		if hide < FOOT_MIN_HIDDEN:
+			continue
+		var trim := maxf(full - span.y + hide, least)
+		if full - trim + 0.01 >= span.x + FOOT_MIN_SHOWN:
 			return trim
 	return 0.0
 
