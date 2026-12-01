@@ -79,8 +79,14 @@ static func measure(base: Node, tag: String, dir: String) -> String:
 	var scored: Array = []
 	var fails := 0
 	for e: Dictionary in entries:
-		var owner := e["owner"] as Control
-		if not is_instance_valid(owner) or not owner.is_visible_in_tree() or _faded(owner):
+		# A part whose owner was freed (a screen rebuilt since it registered: the title's cards, the
+		# Settings sheet's pages) is skipped before the cast, since casting a freed object is an
+		# error that ended the whole measure (card ui-type-digits).
+		var held: Variant = e["owner"]
+		if not is_instance_valid(held):
+			continue
+		var owner := held as Control
+		if owner == null or not owner.is_visible_in_tree() or _faded(owner):
 			continue
 		var fr := _px((e["fg"] as Callable).call(), k)
 		if String(e["kind"]) == "mass":

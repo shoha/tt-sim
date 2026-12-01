@@ -90,8 +90,8 @@ static func mute_well(well: Panel, on: bool) -> void:
 		picture.modulate.a = MUTED_PICTURE if on else 1.0
 
 
-## A player's portrait: a CardThumb well with the initial of `player_name` in Inter semibold
-## (T3: Fraunces never in rows).
+## A player's portrait: a CardThumb well with the initial of `player_name` in the UI face
+## (Urbanist; T3: the title sizes never in rows).
 static func portrait(player_name: String) -> Panel:
 	var well := _well(PORTRAIT)
 	var letter := Label.new()

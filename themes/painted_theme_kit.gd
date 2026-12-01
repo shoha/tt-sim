@@ -15,8 +15,15 @@ extends ProgrammaticTheme
 ## 720). Urbanist has no tnum feature and its figures are proportional (at 16 px a 1 is 4.5 px,
 ## a 0 10 px), so anything whose digits tick or must align takes the numeric roles: Inter with
 ## tnum (font_numeric, font_count, font_code).
+##
+## Every figure in an Urbanist role is Inter's (card ui-type-digits, 2026-12-01): Urbanist's 1 is
+## a bare stem that read as an l at caption size ("F11" read "Fll"), so the roles are built on
+## Urbanist-Text.ttf, Urbanist with 0-9 taken out of its character map
+## (tools/fonts/urbanist_text_font.gd), and each carries Inter one weight step lighter as its
+## fallback (DIGIT_WGHT_STEP), whose 1 has a flag. The fallback's line box is trimmed to the
+## Urbanist face's, so a line with a digit is no taller than one without.
 
-const URBANIST := preload("res://assets/fonts/urbanist/Urbanist-Variable.ttf")
+const URBANIST := preload("res://assets/fonts/urbanist/Urbanist-Text.ttf")
 const INTER := preload("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf")
 const FOCUS_RING := preload("res://themes/focus_ring_style.gd")
 const PICK_RING_STYLE := preload("res://themes/pick_ring_style.gd")
@@ -80,6 +87,9 @@ const LINE_BOX := {14: 18, 16: 21, 22: 27, 32: 41}
 ## same height (test_painted_theme checks they agree).
 const CAP_URBANIST := 0.70
 const CAP_INTER := 0.727
+## An Urbanist face's figures are Inter this much lighter (the numeric roles' rule: Inter's strokes
+## are heavier and its x-height larger, so Inter 600 sits with Urbanist 700).
+const DIGIT_WGHT_STEP := -100.0
 
 ## The role map in use (ThemeColors.PAPER_ROLES or GLASS_ROLES), set by the leaf.
 var roles: Dictionary = ThemeColors.PAPER_ROLES
@@ -154,6 +164,26 @@ func face(file: FontFile, wght: float, size: int) -> FontVariation:
 	var top := (box + cap * size) * 0.5
 	font.spacing_top = roundi(top - font.get_ascent(size))
 	font.spacing_bottom = roundi(box - top - font.get_descent(size))
+	if file == URBANIST:
+		font.fallbacks = [digits(wght + DIGIT_WGHT_STEP, font)]
+	return font
+
+
+## The figures of an Urbanist face `text`: Inter at weight `wght`, its ascent and descent trimmed
+## to `text`'s at every size of the scale (a face is drawn at other sizes than its own, and Inter's
+## line runs about 0.02 em taller), so a digit never grows a line. Urbanist-Text.ttf has no digits,
+## so the shaper takes every figure from this fallback and every other character from `text`.
+func digits(wght: float, text: FontVariation) -> FontVariation:
+	var font := FontVariation.new()
+	font.base_font = INTER
+	font.variation_opentype = {_tag("wght"): wght}
+	var top := INF
+	var bottom := INF
+	for size: int in LINE_BOX:
+		top = minf(top, text.get_ascent(size) - font.get_ascent(size))
+		bottom = minf(bottom, text.get_descent(size) - font.get_descent(size))
+	font.spacing_top = floori(top)
+	font.spacing_bottom = floori(bottom)
 	return font
 
 
