@@ -181,12 +181,20 @@ func _define_pebble_buttons() -> void:
 	# A plate's "and N more" row: a token row's pads (its words start where the names do), the
 	# strong face so it reads as the way to the rest.
 	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))
-	# The Settings sections' row: its words start on the content column (TabContentMargin's sides),
-	# no room above or below (ruling 13: centred, the picked tab aligned to nothing).
+	# The Settings sections' row: the first tab's chip (IconRail.LABEL_CHIP_PAD past its word) starts
+	# on the cards' left edge, no room above or below (ruling 13: centred, the picked tab aligned
+	# to nothing; UI mix card 3: the cards start on the sheet's content column).
 	define_variant_style(
 		"SectionRailMargin",
 		"MarginContainer",
-		{margin_left = SPACE_4, margin_right = SPACE_4, margin_top = 0, margin_bottom = 0}
+		{margin_left = SPACE_2, margin_right = SPACE_2, margin_top = 0, margin_bottom = 0}
+	)
+	# A Settings tab's cards: on the sheet's content column at the left, a lane for the scroll
+	# handle at the right, and room for a focus ring above the first card and below the last.
+	define_variant_style(
+		"SettingsCardsMargin",
+		"MarginContainer",
+		{margin_left = 0, margin_right = SPACE_3, margin_top = SPACE_1, margin_bottom = SPACE_1}
 	)
 	# The rows the pills and pebble tabs stand in: segments 4 px apart, tabs 8.
 	define_variant_style("SegmentRow", "HBoxContainer", {separation = SPACE_1})

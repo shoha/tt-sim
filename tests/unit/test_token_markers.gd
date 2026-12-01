@@ -95,7 +95,7 @@ func test_the_token_pins_setting_defaults_to_always_and_round_trips() -> void:
 	var menu: SettingsMenu = load("res://scenes/ui/settings_menu.tscn").instantiate()
 	add_child_autofree(menu)
 	assert_eq(menu.token_pins_option.get_selected_id(), TokenMarkers.PinMode.ALWAYS, "default")
-	assert_eq((menu.token_pins_option.get_parent().get_node("Label") as Label).text, "Token pins")
+	assert_eq(menu.layout.card_of("TokenPins").title_label.text, "Token pins")
 	assert_ne(menu.token_pins_option.tooltip_text, "")
 	var top := menu.token_pins_option.get_item_index(TokenMarkers.PinMode.TOP_DOWN)
 	menu.token_pins_option.select(top)

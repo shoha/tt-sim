@@ -78,11 +78,13 @@ func test_settings_puts_its_sections_on_the_content_column() -> void:
 	assert_eq(rail.pick_look, SettingsMenu.SECTION_PICK)
 	assert_eq(SettingsMenu.SECTION_PICK, IconRail.PickLook.TAB, "the default: the folder tab")
 	assert_eq(rail.alignment, BoxContainer.ALIGNMENT_BEGIN, "not centred in the sheet")
+	# The first chip (LABEL_CHIP_PAD past its word) starts on the cards' left edge (UI mix card 3).
 	var margin := rail.get_parent() as MarginContainer
+	var cards := margin.get_theme_constant(&"margin_left", SettingsLayout.CARDS_MARGIN)
 	assert_eq(
-		margin.get_theme_constant(&"margin_left"),
-		margin.get_theme_constant(&"margin_left", &"TabContentMargin"),
-		"the words start where the section's rows start"
+		float(margin.get_theme_constant(&"margin_left")) - IconRail.LABEL_CHIP_PAD,
+		float(cards),
+		"the first chip starts where the cards start"
 	)
 
 

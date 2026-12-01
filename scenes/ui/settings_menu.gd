@@ -1,7 +1,11 @@
 class_name SettingsMenu
 extends AnimatedCanvasLayerPanel
 
-## Settings menu with Audio, Graphics, and Controls tabs.
+## The Settings sheet (UI mix card 3, the owner's "Good: build it" on the mix): a 960 x 688 sheet
+## on the scrim, "Settings" over "Changes apply at once." with the search field at the right, the
+## six sections across the top (Display, Sound, Controls, Interface, Network, About), one card per
+## setting (SettingsLayout, SettingsSpec), and a footer of More below, Reset this section and
+## Done. Every change applies and saves at once (SettingsSession); there is no Apply.
 ##
 ## Integrates with UIManager for proper overlay handling.
 ## Settings are saved to user://settings.cfg
@@ -61,24 +65,31 @@ const PAGES_SCRIPT := "res://scenes/ui/settings_pages.gd"
 ## is always honoured.
 const DEFAULT_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_HIGH
 
-## [tab node name, Tabler icon]. Node names double as rail ids and labels.
+## [tab node name, Tabler icon], in the order the strip shows them (the mix's six; SettingsLayout
+## renames and merges the scene's tabs into these). Node names double as rail ids and labels.
 const SECTIONS := [
-	["Audio", "volume"],
-	["Graphics", "photo"],
-	["Accessibility", "adjustments"],
-	["Grid", "grid-dots"],
+	["Display", "photo"],
+	["Sound", "volume"],
 	["Controls", "mouse"],
+	["Interface", "adjustments"],
 	["Network", "network"],
-	["Updates", "download"],
 	["About", "info-circle"],
 ]
 
+## The line under the title: there is no Apply (SettingsSession).
+const CAPTION := "Changes apply at once."
 ## Canvas heights (logical px) under which the rail drops its labels, so a 150% interface on a
 ## 720p window keeps its room for the rows.
 const COMPACT_HEIGHT := 560.0
-## The sheet's gap to the canvas edge and its largest size (logical px).
+## The sheet's gap to the canvas edge and its largest size (logical px): the mix's 960 x 688.
 const PANEL_MARGIN := 32.0
-const PANEL_MAX := Vector2(720.0, 760.0)
+const PANEL_MAX := Vector2(960.0, 688.0)
+## The gap between two cards, which the list's foot falls in rather than cut a card (_snap_list).
+const CARD_GAP := 12.0
+## The search field (an InsetField with its magnifier, loaded by path for the same reason) and its
+## width (design px).
+const SEARCH_SCRIPT := "res://scenes/ui/primitives/inset_field.gd"
+const SEARCH_WIDTH := 260.0
 ## How the picked section is marked (IconRail.PickLook; UI mix card 2 round 4, ruling 13, the
 ## owner on board item 97): the game's one tab-strip pick (IconRail.STRIP_PICK), which the asset
 ## browser's kinds take too. TAB, the ink folder tab standing on a rule over the content, is the
@@ -86,11 +97,15 @@ const PANEL_MAX := Vector2(720.0, 760.0)
 const SECTION_PICK := IconRail.STRIP_PICK
 
 var header: MenuHeader
-var close_button: Button
-## The search box in the header; typing hides every row, group and section without a match.
+## The search field in the header (an InsetField); typing hides every card and section without a
+## match.
 var search_box: LineEdit
-## The groups the menu builds around its rows (SettingsSpec) and what it knows about them
-## (SettingsSession: defaults, unsaved changes, preview).
+## The footer: Reset this section (a ghost pebble, icon and words in ink) and Done (the sheet's
+## one sunflower pebble, which closes it). Built in _build_footer.
+var reset_button: Pebble
+var done_button: Pebble
+## The cards the menu lays around its rows (SettingsLayout, per SettingsSpec) and what it knows
+## about them (SettingsSession: defaults, applying every change at once).
 ##
 ## These are loaded by path when the menu opens, like the Quality row, so none of the helpers is
 ## on the start-up graph (tests/unit/test_boot_graph.gd); the vars are untyped for that reason.
@@ -160,7 +175,6 @@ var _quality: RefCounted = null
 @onready var cache_info_label: Label = %CacheInfo
 
 # Update controls
-@onready var updates_tab: ScrollContainer = %Updates
 @onready var version_label: Label = %VersionLabel
 @onready var prereleases_check: CheckButton = %PrereleasesCheck
 @onready var check_updates_button: Button = %CheckUpdatesButton
@@ -170,9 +184,7 @@ var _quality: RefCounted = null
 @onready var about_version_label: Label = %AboutVersionLabel
 @onready var licences_button: Button = %LicencesButton
 
-# Buttons
-@onready var reset_button: Button = %ResetButton
-@onready var apply_button: Button = %ApplyButton
+@onready var footer: HBoxContainer = %ButtonContainer
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -371,16 +383,10 @@ func _on_panel_ready() -> void:
 	header.name = "Header"
 	box.add_child(header)
 	box.move_child(header, 0)
-	header.setup("Settings", "", true)
-	# Under the folder tab its ink rule heads the page, so the header's soft rule goes: two rules
-	# would frame the tab row (round 4c).
-	header.rule.visible = SECTION_PICK != IconRail.PickLook.TAB
-	header.close_requested.connect(_on_close_pressed)
-	close_button = header.close_button
-
-	# Connect UI signals
-	reset_button.pressed.connect(_on_reset_pressed)
-	apply_button.pressed.connect(_on_apply_pressed)
+	# No close X: Done closes the sheet, and so does Escape (the mix's header: the title, its
+	# caption and the search field).
+	header.setup("Settings", CAPTION, false)
+	_build_footer()
 
 	# Audio sliders (config-driven: [slider, label, bus_name])
 	for binding in [
@@ -394,9 +400,9 @@ func _on_panel_ready() -> void:
 	# back when music does; its saved value and bus are kept meanwhile.
 	music_slider.get_parent().visible = SHOW_MUSIC_VOLUME
 
-	# Graphics. The toggles and option buttons here and the P2P toggle have no live handler:
-	# Apply reads and applies them (_apply_settings). Interface size is the exception: it saves
-	# and applies the moment it is picked, so the menu itself shows the new size.
+	# Graphics. The toggles and option buttons here and the P2P toggle have no handler of their
+	# own: SettingsSession applies and saves each change. Interface size saves and applies through
+	# its own handler the moment it is picked, so the menu itself shows the new size.
 	wind_motion_slider.value_changed.connect(SettingsWindMotion.on_changed.bind(self))
 	InterfaceSize.fill_option(
 		interface_size_option, get_tree().root, UIManager.get_interface_size()
@@ -431,27 +437,26 @@ func _on_panel_ready() -> void:
 	# About
 	licences_button.pressed.connect(_on_licences_pressed)
 
-	# Rows share one label column, then move under their group headings (SettingsSpec).
-	_fit_tab_rows()
+	# Each row goes on its own card (SettingsLayout, per SettingsSpec); the scene's eight tabs
+	# become the mix's six. A Steam build hides the update rows (Steam updates the game).
 	layout = (load(LAYOUT_SCRIPT) as GDScript).new(self)
 	layout.build()
 	_decorate_tabs()
 
-	# Hide Updates tab for Steam users — Steam handles updates
-	if not OS.get_environment("SteamAppId").is_empty():
-		tab_container.set_tab_hidden(updates_tab.get_index(), true)
-
 	# Tab transition animation
 	tab_container.tab_changed.connect(_on_tab_changed)
 
-	# Sections are chosen from the labelled rail; the native tab bar is hidden. Under a short
-	# canvas the rail drops its labels.
+	# Sections are chosen from the labelled rail across the top; the native tab bar is hidden.
+	# Under a short canvas the rail drops its labels. The strip is one keyboard stop: Tab reaches
+	# the picked section, the arrow keys move along it (UI_TASTE I2, T-S5).
 	tab_container.tabs_visible = false
 	section_rail.show_labels = _canvas().y >= COMPACT_HEIGHT
 	section_rail.focusable = true
-	# The sections start on the content column (SectionRailMargin in the scene), not centred in
-	# the sheet (ruling 13: centred, the picked tab's chip stood 19 px off the column every row
-	# and heading starts on); each chip reaches LABEL_CHIP_PAD into the sheet's gutter.
+	section_rail.one_stop = true
+	# The mix's tab pebbles would lose the owner's three pick looks (board item 103, A, B and C
+	# behind IconRail.STRIP_PICK), so the sections stay this labelled rail, its first chip on the
+	# cards' left edge (SectionRailMargin). The header's rule follows the look, live.
+	section_rail.pick_look_changed.connect(_restyle_header_rule)
 	section_rail.pick_look = SECTION_PICK
 	_populate_section_rail()
 	_build_search()
@@ -460,7 +465,7 @@ func _on_panel_ready() -> void:
 
 	# Apply tooltips to settings controls
 	SettingsTooltips.apply(self)
-	reset_button.tooltip_text = "Put every setting back to its default (Apply keeps it)"
+	reset_button.tooltip_text = "Put the settings in this section back to their defaults"
 
 	# Load current settings
 	_load_settings()
@@ -475,10 +480,38 @@ func _on_panel_ready() -> void:
 
 
 ## The sheet's keyboard entry: focus on the selected section, once the menu has opened. From here
-## Tab walks the search box, the sections, each group's Reset and rows, then Reset all and Apply.
+## Tab walks the search box, the section strip (one stop), each card's control, then Reset this
+## section and Done.
 func _on_after_animate_in() -> void:
 	session.live = true
 	section_rail.grab_item_focus(section_rail.selected)
+
+
+## The footer, left to right: More below (SettingsChrome adds it), then Reset this section and
+## Done at the right.
+func _build_footer() -> void:
+	var spacer := Control.new()
+	spacer.name = "Spacer"
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	footer.add_child(spacer)
+	reset_button = Pebble.make("Reset this section", "restore", Pebble.Kind.GHOST)
+	reset_button.name = "ResetButton"
+	reset_button.pressed.connect(_on_reset_pressed)
+	footer.add_child(reset_button)
+	done_button = Pebble.make("Done", "", Pebble.Kind.PRIMARY)
+	done_button.name = "DoneButton"
+	done_button.tooltip_text = "Close Settings (Esc)"
+	done_button.pressed.connect(_on_close_pressed)
+	footer.add_child(done_button)
+
+
+## Under the folder tab (B) its ink rule heads the page, so the header's soft rule goes: two rules
+## would frame the tab row (round 4c). Under the pill (A) and the well (C) the soft rule stays. Runs
+## whenever the strip's look changes, so a live switch restyles the sheet too.
+func _restyle_header_rule(look: int = section_rail.pick_look) -> void:
+	if header:
+		header.rule.visible = look != IconRail.PickLook.TAB
 
 
 ## The canvas the sheet lays out in, in logical pixels (the window under the Interface size).
@@ -486,8 +519,9 @@ func _canvas() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 
-## The sheet takes the canvas less a margin on each side, up to a comfortable reading size; the
-## rows scroll inside it. A fixed height keeps the sheet from jumping as the section changes.
+## The sheet takes the canvas less a margin on each side, up to the mix's 960 x 688; the cards
+## scroll inside it. A fixed height keeps the sheet from jumping as the section changes. Once laid
+## out, the list's height is snapped to whole cards (_snap_list).
 func _fit_panel() -> void:
 	var canvas := _canvas()
 	var panel := $CenterContainer/PanelContainer as Control
@@ -495,16 +529,39 @@ func _fit_panel() -> void:
 		clampf(canvas.x - 2.0 * PANEL_MARGIN, 440.0, PANEL_MAX.x),
 		clampf(canvas.y - 2.0 * PANEL_MARGIN, 280.0, PANEL_MAX.y)
 	)
+	if not get_tree().process_frame.is_connected(_snap_list):
+		get_tree().process_frame.connect(_snap_list, CONNECT_ONE_SHOT)
+
+
+## The list's foot falls between two cards, never through one: the sheet gives up the part of a
+## card that would show as a sliver over the footer (the critic's P3 on the mix, round 10b), so the
+## foot lands in the middle of the gap above the card it would cut. Measured on Display, the long
+## tab, at its top, so the sheet keeps one height for every section.
+func _snap_list() -> void:
+	var panel := $CenterContainer/PanelContainer as Control
+	var scroll := tab_container.get_node_or_null("Display") as ScrollContainer
+	if scroll == null or not scroll.is_visible_in_tree() or scroll.size.y <= 0.0:
+		return
+	var foot := scroll.get_global_rect().end.y
+	for card in scroll.get_node("Margin/Content").get_children():
+		var control := card as Control
+		if control == null or not control.visible:
+			continue
+		var r := control.get_global_rect()
+		if r.position.y < foot - 0.5 and r.end.y > foot + 0.5:
+			var give := foot - r.position.y + CARD_GAP * 0.5
+			panel.custom_minimum_size.y = maxf(panel.custom_minimum_size.y - give, 280.0)
+			return
 
 
 func _build_search() -> void:
-	search_box = LineEdit.new()
+	search_box = (load(SEARCH_SCRIPT) as GDScript).new() as LineEdit
+	search_box.set(&"search", true)
 	search_box.name = "SearchBox"
 	search_box.placeholder_text = "Search settings"
-	# No in-field X: it stood beside the sheet's close X and read as a second way out. Escape
-	# empties the box (_on_search_input), and the tooltip says so.
+	# No in-field X: Escape empties the box (_on_search_input), and the tooltip says so.
 	search_box.clear_button_enabled = false
-	search_box.custom_minimum_size.x = 200.0
+	search_box.custom_minimum_size.x = SEARCH_WIDTH
 	search_box.tooltip_text = "Find a setting by name or by what it does (Esc clears it)"
 	search_box.text_changed.connect(layout.set_filter)
 	search_box.gui_input.connect(_on_search_input)
@@ -527,8 +584,9 @@ func _clear_search() -> void:
 	layout.set_filter("")
 
 
+## A change still waiting (a slider's drag, a queued frame) is applied and saved as the sheet goes.
 func _on_before_animate_out() -> void:
-	session.revert_if_dirty()
+	session.finish()
 	SettingsWindMotion.revert()
 	if InputProfile.profile_changed.is_connected(_on_input_profile_changed):
 		InputProfile.profile_changed.disconnect(_on_input_profile_changed)
@@ -538,12 +596,6 @@ func _on_before_animate_out() -> void:
 func _on_after_animate_out() -> void:
 	closed.emit()
 	queue_free()
-
-
-## Every tab's label-and-control rows share one label column and gap (PropertyRow).
-func _fit_tab_rows() -> void:
-	for node in tab_container.find_children("*", "HBoxContainer", true, false):
-		PropertyRow.fit_sheet_row(node as HBoxContainer)
 
 
 ## A tab whose rows run past its bottom fades there instead of cutting a row (ScrollFade); its
@@ -603,7 +655,7 @@ func _values() -> GDScript:
 	return load(VALUES_SCRIPT) as GDScript
 
 
-## Everything Apply applies, and the preview a moved row gets before it (SettingsApply).
+## Everything a change applies, or the cheap preview set (SettingsApply; SettingsSession picks).
 func _apply_settings() -> void:
 	(load(APPLY_SCRIPT) as GDScript).call("all", self)
 
@@ -640,8 +692,6 @@ func _populate_section_rail() -> void:
 	for spec in SECTIONS:
 		section_rail.add_item(StringName(spec[0]), spec[1], spec[0])
 	section_rail.selection_changed.connect(_on_section_selected)
-	if not OS.get_environment("SteamAppId").is_empty():
-		section_rail.set_item_visible(&"Updates", false)
 	section_rail.select(StringName(tab_container.get_current_tab_control().name))
 
 
@@ -649,6 +699,9 @@ func _on_section_selected(id: StringName) -> void:
 	var tab := tab_container.get_node_or_null(String(id))
 	if tab:
 		tab_container.current_tab = tab.get_index()
+	# Reset this section speaks for the section on show.
+	if session:
+		session.refresh()
 	# The keyboard ring stays on the chosen section when it was on the rail (Ctrl+Page Down, the
 	# shoulder buttons), instead of marking the one that was left.
 	var focused := get_viewport().gui_get_focus_owner()
@@ -705,22 +758,12 @@ func _on_close_pressed() -> void:
 	animate_out()
 
 
-## Reset to Defaults: shows the defaults (applied on Apply), and resets the three
-## preferences that save the moment they change, the prerelease channel, the input
-## profile and the Interface size, at once as before.
+## Reset this section: the section on show goes back to its defaults, applied at once, with an
+## Undo toast (SettingsSession.reset_current). The preferences that save through their own
+## handlers (Text size, Reduce motion, the prerelease channel, the input device) reset with
+## their section.
 func _on_reset_pressed() -> void:
-	var before: Dictionary = session.read_all()
-	var acted: bool = not session.all_at_defaults()
-	_show_defaults()
-	prereleases_check.button_pressed = false
-	input_device_option.selected = InputProfile.Profile.AUTO
-	InputProfile.set_profile(InputProfile.Profile.AUTO)
-	interface_size_option.select(0)
-	UIManager.set_interface_size(InterfaceSize.AUTO)
-	reduce_motion_check.button_pressed = false
-	session.touch()
-	if acted:
-		session.offer_undo(before)
+	session.reset_current()
 
 
 func _on_interface_size_selected(index: int) -> void:
@@ -774,12 +817,6 @@ func _on_clear_cache_pressed() -> void:
 
 func _update_cache_info() -> void:
 	cache_info_label.text = SettingsCacheInfo.caption()
-
-
-## Apply: applies and saves every row, and offers a restart when the renderer changed
-## (SettingsApply.pressed).
-func _on_apply_pressed() -> void:
-	(load(APPLY_SCRIPT) as GDScript).call("pressed", self)
 
 
 func _update_version_info() -> void:

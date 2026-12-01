@@ -1,12 +1,15 @@
 class_name SettingsApply
 extends RefCounted
 
-## What Apply does with the Settings menu's controls, and what the live preview does with some of
-## them, split out of settings_menu.gd to keep that file under the lint budget. Every function
-## reads the menu's controls and acts on the renderer, the open map or an autoload; none saves.
+## What a change on the Settings menu's controls does (SettingsSession applies every change at
+## once, UI mix card 3): the cheap preview set, or everything for the rows in
+## SettingsSpec.FULL_APPLY. Split out of settings_menu.gd to keep that file under the lint
+## budget. Every function reads the menu's controls and acts on the renderer, the open map or an
+## autoload; none saves. A renderer change takes effect on the next start
+## (SettingsMenu.apply_startup_rendering_method relaunches onto it then).
 
 
-## Everything Apply applies: audio, window, look, shadows, water, grid and network.
+## Everything: audio, window, look, shadows, water, grid and network.
 static func all(menu: SettingsMenu) -> void:
 	# Sliders are percent, buses take 0..1.
 	AudioManager.set_bus_volume(AudioManager.BUS_MASTER, menu.master_slider.value / 100.0)
@@ -64,55 +67,3 @@ static func preview(menu: SettingsMenu) -> void:
 		)
 
 
-## The Apply button: applies and saves every row, marks the session clean, and offers a restart
-## when the renderer choice changed (SettingsMenu._on_apply_pressed).
-static func pressed(menu: SettingsMenu) -> void:
-	var previous_rendering_method := saved_rendering_method()
-	var new_rendering_method: String = SettingsMenu._RENDERING_METHOD_VALUES[
-		menu.renderer_method_option.get_selected_id()
-	]
-
-	menu._apply_settings()
-	menu._save_settings()
-	menu.session.mark_clean()
-
-	UIManager.show_toast("Settings saved", 0)  # INFO type
-
-	if new_rendering_method != previous_rendering_method:
-		offer_rendering_method_restart(menu, new_rendering_method)
-
-
-## Read the currently-saved rendering_method value directly from disk (not
-## from the OptionButton, which may already reflect the player's new,
-## not-yet-saved choice) -- used by pressed() to detect whether this
-## Apply actually changed it, before _save_settings() overwrites it.
-static func saved_rendering_method() -> String:
-	var config = ConfigFile.new()
-	config.load(Paths.SETTINGS_PATH)
-	return config.get_value("graphics", "rendering_method", "")
-
-
-## Offer an immediate relaunch when the renderer choice changed. Declining
-## does not lose the choice -- SettingsMenu.apply_startup_rendering_method()
-## applies it automatically the next time the app starts normally.
-static func offer_rendering_method_restart(menu: SettingsMenu, new_value: String) -> void:
-	UIManager.show_confirmation(
-		"Restart Required",
-		"The renderer change will take effect the next time you restart the app. Restart now?",
-		"Restart Now",
-		"Later",
-		func(): relaunch_with_rendering_method(menu, new_value),
-		Callable(),
-	)
-
-
-## Relaunches the app on renderer `value` (SettingsMenu._build_relaunch_args) and quits this one.
-static func relaunch_with_rendering_method(menu: SettingsMenu, value: String) -> void:
-	var args := SettingsMenu._build_relaunch_args(OS.get_cmdline_args(), value)
-	var pid := OS.create_process(OS.get_executable_path(), args)
-	if pid <= 0:
-		push_warning(
-			"SettingsMenu: failed to relaunch with --rendering-method %s (pid %d)" % [value, pid]
-		)
-		return
-	menu.get_tree().quit()

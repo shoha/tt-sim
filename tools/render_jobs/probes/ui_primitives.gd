@@ -133,6 +133,8 @@ static func _settings(base: Node, step: Dictionary) -> String:
 	if menu == null:
 		menu = UIManager.open_settings() as SettingsMenu
 	var section := String(step.get("section", ""))
+	# Jobs written before the mix's six sections name the old ones (Graphics, Grid, Audio ...).
+	section = SettingsSpec.RENAMED.get(section, SettingsSpec.MERGED.get(section, section))
 	if not section.is_empty():
 		menu.section_rail.select(StringName(section))
 	return "settings open on %s" % menu.section_rail.selected

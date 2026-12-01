@@ -60,6 +60,5 @@ static func apply(menu: SettingsMenu) -> void:
 	menu.clear_cache_button.tooltip_text = "Delete downloaded asset files to free disk space"
 	menu.prereleases_check.tooltip_text = "Include pre-release versions when checking for updates"
 	menu.check_updates_button.tooltip_text = "Check for a newer version of TTSim"
-	menu.reset_button.tooltip_text = "Reset all settings to defaults"
-	menu.apply_button.tooltip_text = "Apply and save current settings"
-	menu.close_button.tooltip_text = "Close settings (Esc)"
+	menu.reset_button.tooltip_text = "Put the settings in this section back to their defaults"
+	menu.done_button.tooltip_text = "Close Settings (Esc). Every change is already applied"

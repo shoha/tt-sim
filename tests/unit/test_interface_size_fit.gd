@@ -224,7 +224,7 @@ func test_every_settings_section_fits() -> void:
 	for spec in SettingsMenu.SECTIONS:
 		menu.section_rail.select(StringName(spec[0]))
 		await _assert_fits("settings %s" % spec[0], menu.tab_container.get_current_tab_control())
-	await _assert_fits("settings footer", menu.apply_button)
+	await _assert_fits("settings footer", menu.done_button)
 
 
 ## The fields scroll between the header and the footer, and the scroll reaches all of them.

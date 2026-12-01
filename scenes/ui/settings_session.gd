@@ -2,41 +2,45 @@ class_name SettingsSession
 extends RefCounted
 
 ## What the open Settings menu knows about itself beyond its rows: the defaults every control would
-## take, whether the controls differ from the saved file (the "unsaved changes" mark and the Apply
-## button's state), the per-group Reset, and the live preview of the cheap rows.
+## take, "Reset this section", and applying every change at once (UI mix card 3, approved with the
+## mix's Settings: "Changes apply at once."). There is no Apply and nothing unsaved.
 ##
 ## Defaults are not listed twice: they are what SettingsMenu._show_defaults puts on the controls,
 ## read once into a dictionary (control name to value) when the menu opens. The four preferences
-## that save the moment they change are not part of _show_defaults, so SettingsSpec.LIVE_DEFAULTS
-## names theirs.
+## that save the moment they change through their own handlers are not part of _show_defaults, so
+## SettingsSpec.LIVE_DEFAULTS names theirs.
 ##
-## Preview: moving a row that is not in SettingsSpec.APPLY_ONLY applies the whole preview set
-## (SettingsMenu._apply_preview) once the menu is open, so a shadow, water or grid change shows on
-## the board behind the sheet. Nothing is saved until Apply; closing with unsaved changes puts the
-## saved values back on the controls and on the board (revert_if_dirty).
+## Applying: a change is gathered for one frame, then applied and saved. The rows the board
+## previews cheaply go through SettingsApply.preview (a shadow, water or grid change shows on the
+## board behind the sheet as the row moves); the rows in SettingsSpec.FULL_APPLY go through the
+## whole of SettingsApply.all, once per change. A slider previews while it is dragged and saves on
+## release, so a drag never writes the file per tick. The display rows that can strand a player
+## (SettingsSpec.UNDO_ROWS) offer Undo in a toast, which puts the value before the change back.
 
-const CLEAN_TEXT := "All changes applied"
-const DIRTY_TEXT := "Unsaved changes: Apply keeps them"
-const DISCARDED_TOAST := "Unsaved changes discarded"
-const UNDO_TEXT := "Every setting is back to its default"
-## A group's Reset reads this, off, while the group is already at its defaults.
-const RESET_WORD := "Reset"
-const DEFAULTS_WORD := "Defaults"
+## Reset this section says so with an Undo toast.
+const UNDO_TEXT := "This section is back to its defaults"
 ## Loaded by path, not named, so the start-up script graph does not grow (test_boot_graph).
 const CHROME_SCRIPT := "res://scenes/ui/settings_chrome.gd"
 
-## Set once the menu has finished opening: before that and after it closes nothing previews.
+## Set once the menu has finished opening: before that and after it closes nothing applies.
 var live := false
+## The control names whose change offered Undo, in order (what a test reads).
+var offered_undo: Array[String] = []
 
 var _menu: SettingsMenu
 var _layout: SettingsLayout
-var _status: Label
-var _chrome  # SettingsChrome: the "More below" hint and the small-text warning
-var _baseline := ""
+var _chrome  # SettingsChrome: the footer's More below and the small-text warning
 var _defaults := {}
-var _dirty := false
+## The value of every control as last applied, by name (what an Undo puts back).
+var _applied := {}
+## Control names changed since the last flush; null keys a change made without a signal.
+var _pending := {}
 var _flush_queued := false
-var _preview_needed := false
+## Sliders held by a drag: the file waits for their release.
+var _dragging := 0
+var _save_waiting := false
+## An Undo is being applied: it offers no Undo of its own.
+var _undoing := false
 var _slider_tween: Tween
 
 
@@ -45,26 +49,24 @@ func _init(menu: SettingsMenu, layout: SettingsLayout) -> void:
 	_layout = layout
 
 
-## Wires the controls, the group Reset buttons and the footer's status line. Call after the saved
-## values are on the controls.
+## Wires the controls and the footer. Call after the saved values are on the controls.
 func start() -> void:
-	_build_status()
 	_chrome = (load(CHROME_SCRIPT) as GDScript).new(_menu)
 	_chrome.start()
 	for control in value_controls():
 		_connect_changed(control)
-	for group in _layout.groups:
-		var button := group.reset as Button
-		if button:
-			button.pressed.connect(reset_group.bind(group))
 	_compute_defaults()
-	mark_clean()
+	_applied = read_all()
+	refresh()
 
 
-## Every control that holds a setting's value, in tree order.
+## Every control that holds a setting's value, in tree order (a mirror's own slider is a face of
+## its OptionButton, not a setting).
 func value_controls() -> Array[Control]:
 	var out: Array[Control] = []
 	for node in _menu.tab_container.find_children("*", "Control", true, false):
+		if node.has_meta(SettingsMirrors.META):
+			continue
 		if node is HSlider or node is CheckButton or node is OptionButton:
 			out.append(node as Control)
 	return out
@@ -117,71 +119,27 @@ func defaults() -> Dictionary:
 	return _defaults
 
 
-func is_dirty() -> bool:
-	return _dirty
-
-
-## The saved file now matches the controls (after load, Apply or a revert).
-func mark_clean() -> void:
-	_baseline = _snapshot()
-	refresh()
-
-
-## Re-reads the controls: the status line, the Apply button (the lead only while there is something
-## to apply, bare words otherwise so its waiting state still reads), each group's Reset (the word
-## says "Defaults" when there is nothing to reset) and Reset all (quiet while nothing differs).
+## Re-reads the controls: the mirrors follow their options, and Reset this section is off while
+## the section on show is already at its defaults.
 func refresh() -> void:
-	_dirty = _snapshot() != _baseline
-	if _status:
-		_status.text = DIRTY_TEXT if _dirty else CLEAN_TEXT
-		_status.theme_type_variation = &"CaptionState" if _dirty else &"Caption"
-	_menu.apply_button.disabled = not _dirty
-	# At rest both stay pebbles with softened ink (round 4: bare words read as no control).
-	_menu.apply_button.theme_type_variation = &"PebblePrimary" if _dirty else &"Pebble"
-	var everything_default := true
-	for group in _layout.groups:
-		var at_defaults := group_at_defaults(group)
-		everything_default = everything_default and at_defaults
-		var button := group.reset as Button
-		if button:
-			button.disabled = at_defaults
-			button.text = DEFAULTS_WORD if at_defaults else RESET_WORD
-	# With nothing in any section off its default, Reset all is off too (ruling 9, round 4, T-S3):
-	# the one hollow disabled form, and no key press at open can reset anything.
-	_menu.reset_button.theme_type_variation = &"Pebble"
-	_menu.reset_button.disabled = everything_default
+	_layout.mirrors.sync()
+	var group := current_group()
+	_menu.reset_button.disabled = group.is_empty() or group_at_defaults(group)
 	if _chrome:
 		_chrome.refresh()
 
 
-## Whether every group's rows already hold their defaults.
+## The section on show (an entry of SettingsLayout.groups).
+func current_group() -> Dictionary:
+	return _layout.group_for_tab(String(_menu.section_rail.selected))
+
+
+## Whether every section's rows already hold their defaults.
 func all_at_defaults() -> bool:
 	for group in _layout.groups:
 		if not group_at_defaults(group):
 			return false
 	return true
-
-
-## After Reset all: says what happened and offers the way back (`before` is read_all from just
-## before the reset), since the reset is undone safely instead of confirmed first.
-func offer_undo(before: Dictionary) -> void:
-	UIManager.show_undo_toast(UNDO_TEXT, restore.bind(before))
-
-
-## Puts `values` (a read_all result) back, the four preferences that save at once through their
-## own handlers, and previews them.
-func restore(values: Dictionary) -> void:
-	for control in value_controls():
-		var key := String(control.name)
-		if not values.has(key):
-			continue
-		if SettingsSpec.LIVE_DEFAULTS.has(key):
-			_set_live(control, values[key])
-		else:
-			show_value(control, values[key])
-	if _menu.has_method(&"_refresh_quality"):
-		_menu.call(&"_refresh_quality")
-	_changed(null, true)
 
 
 func group_at_defaults(group: Dictionary) -> bool:
@@ -193,9 +151,35 @@ func group_at_defaults(group: Dictionary) -> bool:
 	return true
 
 
+## Reset this section: puts every control of the section on show back on its default and offers
+## the way back in a toast, since the reset is undone safely instead of confirmed first.
+func reset_current() -> void:
+	var group := current_group()
+	if group.is_empty() or group_at_defaults(group):
+		return
+	var before := read_all()
+	reset_group(group)
+	UIManager.show_undo_toast(UNDO_TEXT, restore.bind(before))
+
+
+## Puts `values` (a read_all result) back, the four preferences that save at once through their
+## own handlers, and applies them.
+func restore(values: Dictionary) -> void:
+	for control in value_controls():
+		var key := String(control.name)
+		if not values.has(key):
+			continue
+		if SettingsSpec.LIVE_DEFAULTS.has(key):
+			_set_live(control, values[key])
+		else:
+			show_value(control, values[key])
+		_pending[key] = true
+	_after_silent_change()
+
+
 ## Puts every control of `group` back on its default. The four preferences that save at once go
-## through their own handlers; the rest only show the default (Apply applies it, and the preview
-## has already shown it). Sliders glide there (UiMotion.STATE_S) and snap under Reduce motion.
+## through their own handlers; the rest show the default and apply with the next flush. Sliders
+## glide there (UiMotion.STATE_S) and snap under Reduce motion.
 func reset_group(group: Dictionary) -> void:
 	var table := defaults()
 	var sliders: Array = []
@@ -209,34 +193,39 @@ func reset_group(group: Dictionary) -> void:
 			sliders.append([control, table[key]])
 		else:
 			show_value(control, table[key])
+			_pending[key] = true
 	_glide(sliders)
+	_after_silent_change()
+
+
+## Something changed a control without a signal: re-read the controls and apply.
+func touch() -> void:
+	_pending[""] = true
+	_queue_flush()
+
+
+## The menu closes: a change still waiting (a drag's release, a queued frame) is applied and saved
+## now, and nothing applies after.
+func finish() -> void:
+	if _flush_queued or _save_waiting or not _pending.is_empty():
+		_dragging = 0
+		_flush()
+	live = false
+
+
+func _after_silent_change() -> void:
 	if _menu.has_method(&"_refresh_quality"):
 		_menu.call(&"_refresh_quality")
-	_changed(null, true)
-
-
-## Something changed a control without a signal (a Reset): re-read it, and preview when asked.
-func touch(previews: bool = true) -> void:
-	_changed(null, previews)
-
-
-## Closing with unsaved changes: the saved values go back on the controls and on the board.
-func revert_if_dirty() -> void:
-	live = false
-	if not _dirty:
-		return
-	_menu._load_settings()
-	_menu._apply_preview()
-	mark_clean()
-	UIManager.show_toast(DISCARDED_TOAST, 0)
+	touch()
 
 
 func _set_live(control: Control, value: Variant) -> void:
 	if control is OptionButton:
 		var option := control as OptionButton
 		var index := option.get_item_index(int(value))
-		option.select(index)
-		option.item_selected.emit(index)
+		if index != option.selected:
+			option.select(index)
+			option.item_selected.emit(index)
 	elif control is CheckButton:
 		(control as CheckButton).button_pressed = bool(value)
 
@@ -278,45 +267,86 @@ func _compute_defaults() -> void:
 		_menu.call(&"_refresh_quality")
 
 
-func _snapshot() -> String:
-	var config := ConfigFile.new()
-	_menu._write_values(config)
-	return config.encode_to_text()
-
-
 func _connect_changed(control: Control) -> void:
-	var live_row := SettingsSpec.LIVE_DEFAULTS.has(String(control.name))
-	var previews := not live_row and not SettingsSpec.APPLY_ONLY.has(String(control.name))
+	var key := String(control.name)
 	if control is HSlider:
-		(control as HSlider).value_changed.connect(_changed.bind(previews))
+		var slider := control as HSlider
+		slider.value_changed.connect(_changed.bind(key))
+		slider.drag_started.connect(_on_drag_started)
+		slider.drag_ended.connect(_on_drag_ended)
 	elif control is CheckButton:
-		(control as CheckButton).toggled.connect(_changed.bind(previews))
+		(control as CheckButton).toggled.connect(_changed.bind(key))
 	else:
-		(control as OptionButton).item_selected.connect(_changed.bind(previews))
+		(control as OptionButton).item_selected.connect(_changed.bind(key))
 
 
-func _changed(_value: Variant, previews: bool) -> void:
-	_preview_needed = _preview_needed or previews
+func _changed(_value: Variant, key: String) -> void:
+	_pending[key] = true
+	_queue_flush()
+
+
+func _on_drag_started() -> void:
+	_dragging += 1
+
+
+func _on_drag_ended(_value_changed: bool) -> void:
+	_dragging = maxi(_dragging - 1, 0)
+	if _dragging == 0 and _save_waiting:
+		_queue_flush()
+
+
+func _queue_flush() -> void:
 	if not _flush_queued:
 		_flush_queued = true
 		_flush.call_deferred()
 
 
+## Applies what changed since the last flush and saves, or waits for a drag's release to save.
 func _flush() -> void:
 	_flush_queued = false
+	var names := _pending.keys()
+	_pending.clear()
 	refresh()
-	if _preview_needed and live:
+	if not live:
+		return
+	var full := names.has("")
+	var previews := full
+	for key: String in names:
+		full = full or SettingsSpec.FULL_APPLY.has(key)
+		previews = previews or not SettingsSpec.LIVE_DEFAULTS.has(key)
+	if full:
+		_menu._apply_settings()
+	elif previews:
 		_menu._apply_preview()
-	_preview_needed = false
+	if _dragging > 0:
+		_save_waiting = previews or _save_waiting
+		return
+	if previews or _save_waiting:
+		_menu._save_settings()
+	_save_waiting = false
+	if not _undoing:
+		for key: String in names:
+			if SettingsSpec.UNDO_ROWS.has(key) and _applied.has(key):
+				_offer_undo(key, _applied[key])
+	_undoing = false
+	_applied = read_all()
 
 
-func _build_status() -> void:
-	var footer := _menu.reset_button.get_parent()
-	_status = Label.new()
-	_status.name = "Status"
-	_status.theme_type_variation = &"Caption"
-	_status.text = CLEAN_TEXT
-	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer.add_child(_status)
-	footer.move_child(_status, 0)
+## A display change that can strand the player says what changed and offers to put `previous` back.
+func _offer_undo(key: String, previous: Variant) -> void:
+	offered_undo.append(key)
+	UIManager.show_undo_toast(String(SettingsSpec.UNDO_ROWS[key]), _undo.bind(key, previous))
+
+
+func _undo(key: String, previous: Variant) -> void:
+	if not is_instance_valid(_menu) or not _menu.is_inside_tree():
+		return
+	var control := _menu.get_node_or_null("%" + key) as Control
+	if control == null:
+		return
+	show_value(control, previous)
+	_undoing = true
+	if _menu.has_method(&"_refresh_quality"):
+		_menu.call(&"_refresh_quality")
+	_pending[key] = true
+	_queue_flush()
