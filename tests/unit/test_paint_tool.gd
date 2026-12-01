@@ -377,9 +377,15 @@ func test_built_tiles_keep_the_palette_order_when_no_biome_lists_paths() -> void
 	var panel := AuthoringPanel.new()
 	add_child_autofree(panel)
 	panel.ensure_paint_tiles()
-	assert_false(panel.order_paint_tiles(PackedStringArray([FOREST])), "the default stays")
+	# The unpicked default is the map's lead ground (ui-mix-build r5), paths listed or not.
+	assert_true(panel.order_paint_tiles(PackedStringArray([FOREST])), "the lead ground is picked")
 	assert_eq(_built_order(panel), PaletteLibrary.surfaces_with_role("built"))
-	assert_eq(panel.get_paint_surface(), AuthoringPanel.DEFAULT_PAINT_SURFACE)
+	var grounds := AuthoringPaintTiles.biome_grounds(
+		PackedStringArray([FOREST]), PaletteLibrary.DEFAULT_ROOT
+	)
+	assert_eq(panel.get_paint_surface(), grounds[0])
+	var ground: TileField = panel.paint_fields["ground"]
+	assert_eq(String(ground.tiles.get_child(0).name), String(AuthoringPanel.paint_tile_id(grounds[0])))
 	PaletteLibrary.clear_cache()
 
 
@@ -396,9 +402,10 @@ func test_built_tiles_show_the_maps_biome_paths_first() -> void:
 	var panel := AuthoringPanel.new()
 	add_child_autofree(panel)
 	panel.ensure_paint_tiles()
-	assert_true(panel.order_paint_tiles(biomes), "the unpicked default follows the paths")
+	assert_true(panel.order_paint_tiles(biomes), "the unpicked default follows the map")
 	assert_eq(_built_order(panel), expected)
-	assert_eq(panel.get_paint_surface(), "flagstone")
+	var lead := AuthoringPaintTiles.biome_grounds(biomes, PaletteLibrary.DEFAULT_ROOT)[0]
+	assert_eq(panel.get_paint_surface(), lead, "the lead ground, not the first path")
 	assert_false(panel.order_paint_tiles(biomes), "unchanged biomes: nothing to do")
 	# Once the author picks, reordering never moves the selection.
 	var tiles: TileRow = (panel.paint_fields["built"] as TileField).tiles

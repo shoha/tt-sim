@@ -52,7 +52,7 @@ func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 		_assert_inside("visuals %s" % id, pane, drawer.content_container)
 
 
-func test_every_authoring_pane_ends_on_the_name_field_edge() -> void:
+func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 	var layer := CanvasLayer.new()
 	_host.add_child(layer)
 	var panel := AuthoringPanel.new()
@@ -70,11 +70,13 @@ func test_every_authoring_pane_ends_on_the_name_field_edge() -> void:
 		_open_foldouts(pane)
 		await _settle()
 		_assert_inside("authoring %s" % tool.id, pane, panel.content_container)
+		# The map's name left the card for the name pebble (UI mix card 4): every pane fills the
+		# card's content width, so all of them end on one edge.
 		assert_almost_eq(
 			pane.get_global_rect().end.x,
-			panel.name_edit.get_global_rect().end.x,
+			panel.content_container.get_global_rect().end.x,
 			SLACK_PX,
-			"authoring %s ends where the map name does" % tool.id
+			"authoring %s ends on the card's content edge" % tool.id
 		)
 
 

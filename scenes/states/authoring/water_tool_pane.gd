@@ -84,6 +84,8 @@ var _more: Foldout
 var _depth_hint: Label
 var _width_row: PropertyRow
 var _speed_row: PropertyRow
+## In Paint's order (use_paint_order): the lead lives in More at the foot.
+var _paint_order := false
 
 
 func _init(with_shapes: bool = false) -> void:
@@ -135,6 +137,24 @@ func set_pond_row(row: Control) -> void:
 	show_shape(_shape)
 
 
+## Puts the pane in Paint's order (ui-mix-build r5b; the authoring panel's pane only, the play
+## Events pane keeps the order above): the header hidden (the card's title row names the tool), the
+## depth tiles and their hint, the width (or the pond's size) row, Advanced, then More at the foot
+## holding the lead. Call after set_pond_row.
+func use_paint_order() -> void:
+	_paint_order = true
+	var header := get_child(0) as Control
+	header.visible = false
+	var order: Array[Node] = [header, depth_field, _depth_hint, _width_row]
+	if _pond_row != null:
+		order.append(_pond_row)
+	order.append(get_node(^"WaterAdvanced"))
+	order.append(_more)
+	for i in order.size():
+		move_child(order[i], i)
+	_place_hint()
+
+
 ## What the pane shows for `shape` (RIVER or POND): its own lead, and the river's Width slider only
 ## on River (a pond has the Size slider: a brush radius, not a channel).
 func show_shape(shape: int) -> void:
@@ -181,6 +201,21 @@ func set_carves(carves: bool) -> void:
 				(child as Button).disabled = not carves
 	show_shape(_shape)
 	_more.visible = carves
+	_place_hint()
+
+
+## In Paint's order the lead lives in More at the foot; the erase-only line (a dressed Blender map)
+## stands over the tiles instead, since it says why they are off.
+func _place_hint() -> void:
+	if not _paint_order:
+		return
+	var home: Node = self
+	if _carves:
+		home = _more.body if _more.body != null else _more
+	if _hint.get_parent() != home:
+		_hint.get_parent().remove_child(_hint)
+		home.add_child(_hint)
+	home.move_child(_hint, 0 if _carves else 1)
 
 
 func _tiles(node_name: String, caption: String, tiles: Array[Dictionary], tip: String) -> TileField:

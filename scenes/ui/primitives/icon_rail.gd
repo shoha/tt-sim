@@ -26,8 +26,8 @@ signal pick_look_changed(look: int)
 ## - PILL (A): the ink pill round icon and word, cream on it (the small controls' pick).
 ## - TAB (B): the ink pill as a folder tab, its foot square and run down onto an ink rule under
 ##   the whole rail, so the picked section is joined to the content it shows.
-## - WELL (C): a sunken well of the inset fill with its top shade, icon and word staying ink, and
-##   an ink tick under the word.
+## - WELL (C): a sunken well of the inset fill with its top shade and an ink edge, icon and word
+##   staying ink, and an ink tick under the word.
 enum PickLook { PILL, TAB, WELL }
 
 ## How every tab strip in the game marks its pick: the Settings sections (SettingsMenu.SECTION_PICK)
@@ -55,10 +55,25 @@ const TAB_RULE := 2.0
 ## WELL: the inner top shade's depth, and the ink tick under the word (its width and height, and
 ## its gap above the well's foot).
 const WELL_SHADE := 3
+## WELL: the well's ink edge, its width and the ink's strength (about 5.7:1 on the sheet at 0.8).
+const WELL_EDGE := 2
+const WELL_EDGE_INK := 0.8
 const TICK_SIZE := Vector2(16.0, 3.0)
 const TICK_FOOT := 4.0
 ## TAB: the clear band kept between a focus ring's foot and the rule, so the ring never crosses it.
 const TAB_RING_CLEAR := 3.0
+## Discs (the map tools' rail, UI mix card 4): the room left of a disc, the step from the disc to
+## its key chip, the room the chip is given (its design width), the word's gap under the disc and
+## its line. The chip itself stands KeyChip.CLEAR inside its cell's top-right corner.
+const DISC_SIDE := 14.0
+const DISC_KEY_GAP := 6.0
+const DISC_KEY_W := 24.0
+const DISC_WORD_GAP := 2.0
+const DISC_WORD_H := 20.0
+## A resting disc's rim and its contact shadow (the mix's pebble rim, drop and alpha).
+const DISC_RIM := 1.5
+const DISC_SHADOW_DROP := 2.0
+const DISC_SHADOW_ALPHA := 0.24
 
 ## Show each item's tooltip text as a caption under its icon.
 @export var show_labels: bool = false
@@ -90,6 +105,12 @@ const TAB_RING_CLEAR := 3.0
 ## focusable): Tab reaches the picked item alone, and the arrow keys along the strip move the pick
 ## and the focus. Off, every item is its own stop.
 @export var one_stop: bool = false
+## The map tools' rail in the mix (a vertical rail; set before the items are added): each item a
+## disc (the sheet's paper on a rim) with its word under it, the picked one an ink disc with a
+## cream glyph and its word in ink, and its key a KeyChip placed inside the item's cell by
+## KeyChip.place_inside, so it stands clear of the rail's edge (the owner's note on board item 80:
+## the mock's chips sat tangent to the rail). The rail draws the discs; the buttons are bare glyphs.
+@export var discs: bool = false
 
 var selected: StringName = &""
 
@@ -130,12 +151,12 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.icon_name = icon_name
 	button.tooltip_text = tooltip
 	button.custom_minimum_size = Vector2(item_size, item_size)
-	button.rail_glyph = chip
-	button.pebble = chip
-	button.heavy_glyph = not chip
+	button.rail_glyph = chip or discs
+	button.pebble = chip and not discs
+	button.heavy_glyph = not chip and not discs
 	# A labelled item is one tab (icon and word on one chip): its focus ring goes outside the
 	# whole item, drawn here, not round the glyph inside the chip (UI mix card 2 round 3).
-	button.tab_item = show_labels and not chip
+	button.tab_item = show_labels and not chip and not discs
 	button.quiet_pick = _well()
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
 	if focusable and one_stop:
@@ -146,7 +167,9 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.set_meta("ui_silent", true)
 	button.pressed.connect(_on_item_pressed.bind(id))
 	var item: Control = button
-	if show_labels:
+	if discs:
+		item = _disc_cell(id, button, tooltip)
+	elif show_labels:
 		var column := VBoxContainer.new()
 		column.name = String(id) + "Item"
 		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -173,6 +196,68 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	_items[id] = item
 	_sync_stops()
 	return button
+
+
+## The width of a disc rail's cell for discs `item_size` across: the room left of the disc, the
+## disc, the step to the key chip, the chip's room and its clearance. Pure.
+static func disc_cell_width(disc_size: float) -> float:
+	return DISC_SIDE + disc_size + DISC_KEY_GAP + DISC_KEY_W + KeyChip.CLEAR
+
+
+## A disc item's cell: the bare glyph button at the disc's place and its word centred under it. The
+## cell is a plain Control (not a container), so the key chip placed in it keeps its place.
+func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
+	var cell := Control.new()
+	cell.name = String(id) + "Item"
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.custom_minimum_size = Vector2(
+		disc_cell_width(item_size), item_size + DISC_WORD_GAP + DISC_WORD_H
+	)
+	cell.size = cell.custom_minimum_size
+	# The rail draws the disc (rest or ink); the button keeps its glyph colours and focus ring.
+	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
+		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	button.position = Vector2(DISC_SIDE, 0.0)
+	button.size = Vector2(item_size, item_size)
+	button.pivot_offset = button.size * 0.5
+	cell.add_child(button)
+	var label := Label.new()
+	label.name = "Word"
+	label.text = word
+	label.theme_type_variation = &"RailLabel"
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A word that grows later (the picked word's weight) grows both ways, so it stays centred.
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.minimum_size_changed.connect(_place_word.bind(label))
+	cell.add_child(label)
+	_place_word(label)
+	return cell
+
+
+## Centres a disc's word under its disc, a disc and its side room wide (wider for a long word).
+## Only in the tree: outside it a Control keeps the minimum size it first measured
+## (update_minimum_size does nothing there), and the size is clamped to that, so a word set after
+## its long tooltip while the drawer filled the rail kept the tooltip's width and stood right of
+## its disc, "Fire" under the card (round 2's captures). The rail places every word again on each
+## sort (_on_children_sorted), the first one after it enters the tree included.
+func _place_word(label: Label) -> void:
+	if not label.is_inside_tree():
+		return
+	label.update_minimum_size()
+	var least := label.get_combined_minimum_size()
+	label.size = Vector2(maxf(item_size + DISC_SIDE * 2.0, least.x), maxf(DISC_WORD_H, least.y))
+	label.position = Vector2(
+		DISC_SIDE + item_size * 0.5 - label.size.x * 0.5, item_size + DISC_WORD_GAP
+	)
+
+
+## Every disc's word placed under its disc again (_place_word).
+func _place_words() -> void:
+	for item: Control in _items.values():
+		var word := item.get_node_or_null(^"Word") as Label
+		if word != null:
+			_place_word(word)
 
 
 ## A blank step between two groups of items, `height` px (a vertical rail) or wide (a horizontal
@@ -204,6 +289,9 @@ func set_item_key(id: StringName, text: String) -> void:
 	var button: Button = _buttons.get(id)
 	if button == null:
 		return
+	if discs:
+		_set_disc_key(_items[id] as Control, text)
+		return
 	var label := button.get_node_or_null("ItemKey") as Label
 	if label == null:
 		if text.is_empty():
@@ -218,6 +306,49 @@ func set_item_key(id: StringName, text: String) -> void:
 		button.add_child(label)
 	label.text = text
 	label.visible = not text.is_empty()
+
+
+## A disc item's key: a KeyChip (named ItemKey) in the cell's top-right corner, placed inside it
+## with KeyChip.CLEAR to spare by KeyChip.place_inside, beside the disc, clear of the rail's edge.
+func _set_disc_key(cell: Control, text: String) -> void:
+	var chip := cell.get_node_or_null(^"ItemKey") as KeyChip
+	if chip == null:
+		if text.is_empty():
+			return
+		chip = KeyChip.make(text)
+		chip.name = "ItemKey"
+		cell.add_child(chip)
+		# Placed once the chip has its theme (a rail is filled before it enters the tree), and again
+		# when its size follows a theme change.
+		var place := func() -> void: chip.place_inside(cell, CORNER_TOP_RIGHT)
+		if chip.is_node_ready():
+			place.call()
+		else:
+			chip.ready.connect(place, CONNECT_ONE_SHOT)
+		chip.minimum_size_changed.connect(
+			func() -> void:
+				if chip.is_node_ready():
+					place.call()
+		)
+	chip.text = text
+	chip.visible = not text.is_empty()
+
+
+## The word under a labelled item, when it is not its tooltip (a disc's "Paint" under a tooltip
+## that also says the key and what the tool does).
+func set_item_word(id: StringName, text: String) -> void:
+	if _items.has(id):
+		var word := (_items[id] as Control).get_node_or_null(^"Word") as Label
+		if word != null:
+			word.text = text
+			_place_word(word)
+
+
+## The key chip of a disc item (a test measures its clearance), or null.
+func item_key_chip(id: StringName) -> KeyChip:
+	if not _items.has(id):
+		return null
+	return (_items[id] as Control).get_node_or_null(^"ItemKey") as KeyChip
 
 
 func has_item(id: StringName) -> bool:
@@ -251,7 +382,8 @@ func _paint_word(id: StringName) -> void:
 	var word := (_items[id] as Control).get_node_or_null(^"Word") as Label
 	if word != null:
 		var on := id == selected or _held_active.has(id)
-		var picked := &"RailLabelPicked" if _well() else &"RailLabelActive"
+		# The well and a disc's word stay ink (the pick is the well or the disc, not the word's box).
+		var picked := &"RailLabelPicked" if _well() or discs else &"RailLabelActive"
 		word.theme_type_variation = picked if on else &"RailLabel"
 
 
@@ -335,10 +467,11 @@ func is_item_visible(id: StringName) -> bool:
 	return _items.has(id) and _items[id].visible
 
 
-## Gives the item's button keyboard focus (when the rail is focusable and the item shows).
-func grab_item_focus(id: StringName) -> void:
+## Gives the item's button keyboard focus (when the rail is focusable and the item shows), without
+## its ring when [param hide_ring] (a sheet opened with the pointer).
+func grab_item_focus(id: StringName, hide_ring: bool = false) -> void:
 	if focusable and _buttons.has(id) and is_item_visible(id):
-		(_buttons[id] as Control).grab_focus()
+		(_buttons[id] as Control).grab_focus(hide_ring)
 
 
 ## Under one_stop only the picked item is a Tab stop; the rest take focus from a click alone.
@@ -386,6 +519,8 @@ func _on_item_pressed(id: StringName) -> void:
 ## The items have their final rects now. Snap the indicator onto the selected
 ## item, or retarget a slide that is still running so it lands there.
 func _on_children_sorted() -> void:
+	if discs:
+		_place_words()
 	if not _buttons.has(selected):
 		return
 	var target := _indicator_target()
@@ -397,10 +532,9 @@ func _on_children_sorted() -> void:
 
 
 func _indicator_target() -> float:
-	var item: Control = _items[selected]
-	if vertical:
-		return item.position.y + item.size.y / 2.0
-	return item.position.x + item.size.x / 2.0
+	# The chip's centre (a disc's is above its cell's, which holds the word too).
+	var centre := _chip_of(_items[selected] as Control).get_center()
+	return centre.y if vertical else centre.x
 
 
 func _animate_indicator() -> void:
@@ -440,6 +574,8 @@ func chip_rect() -> Rect2:
 
 ## The chip round `item`: its rect, a labelled item's reaching LABEL_CHIP_PAD past its word.
 func _chip_of(item: Control) -> Rect2:
+	if discs:
+		return Rect2(item.position + Vector2(DISC_SIDE, 0.0), Vector2(item_size, item_size))
 	var rect := item.get_rect()
 	if show_labels and not vertical:
 		var pad := _label_pad()
@@ -473,6 +609,8 @@ func _rule_span() -> Vector2:
 
 func _draw() -> void:
 	var state := ThemeColors.of(self, ThemeColors.STATE)
+	if discs:
+		_draw_rest_discs()
 	for id: StringName in _held_active:
 		if id != selected and _items.has(id) and (_items[id] as Control).visible:
 			_draw_chip(_chip_of(_items[id] as Control), state)
@@ -529,7 +667,28 @@ static func _open_foot(ring: FocusRingStyle) -> FocusRingStyle:
 	return open
 
 
+## Discs: every shown item that is not picked or held on, a disc of the sheet's paper (PANE) on
+## the rail's parchment, with a thin rim and a small contact shadow.
+func _draw_rest_discs() -> void:
+	var paper := ThemeColors.of(self, ThemeColors.PANE)
+	var rim := ThemeColors.of(self, ThemeColors.EDGE)
+	var shadow := ThemeColors.of(self, ThemeColors.SHADOW)
+	shadow.a = DISC_SHADOW_ALPHA
+	var radius := item_size * 0.5
+	for id: StringName in _items:
+		var item := _items[id] as Control
+		if not item.visible or id == selected or _held_active.has(id):
+			continue
+		var centre := _chip_of(item).get_center()
+		draw_circle(centre + Vector2(0.0, DISC_SHADOW_DROP), radius, shadow, true, -1.0, true)
+		draw_circle(centre, radius, paper, true, -1.0, true)
+		draw_arc(centre, radius - DISC_RIM * 0.5, 0.0, TAU, 64, rim, DISC_RIM, true)
+
+
 func _draw_chip(rect: Rect2, state: Color) -> void:
+	if discs:
+		draw_circle(rect.get_center(), minf(rect.size.x, rect.size.y) * 0.5, state, true, -1.0, true)
+		return
 	var style := StyleBoxFlat.new()
 	style.bg_color = state
 	style.anti_aliasing_size = 0.7
@@ -562,6 +721,17 @@ func _draw_well(rect: Rect2) -> void:
 	shade.anti_aliasing_size = 0.7
 	shade.set_corner_radius_all(CHIP_RADIUS)
 	draw_style_box(shade, rect)
+	# The well's edge in ink: the pick's cue at rest, without the focus ring (the fill alone is
+	# 1.15:1 on the sheet; ui-mix-settings-polish P2-3).
+	var edge := StyleBoxFlat.new()
+	edge.draw_center = false
+	var ink := ThemeColors.of(self, ThemeColors.TEXT)
+	ink.a *= WELL_EDGE_INK
+	edge.border_color = ink
+	edge.set_border_width_all(WELL_EDGE)
+	edge.anti_aliasing_size = 0.7
+	edge.set_corner_radius_all(CHIP_RADIUS)
+	draw_style_box(edge, rect)
 	var tick := StyleBoxFlat.new()
 	tick.bg_color = ThemeColors.of(self, ThemeColors.TEXT)
 	tick.set_corner_radius_all(int(TICK_SIZE.y))

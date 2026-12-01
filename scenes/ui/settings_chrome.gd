@@ -5,10 +5,10 @@ extends RefCounted
 ## this by path and calls refresh() whenever the controls change):
 ##
 ## - "More below": a tab with a card below the list's foot says so at the footer's left, a
-##   quiet ghost pebble with a down chevron (the mix's footer), which scrolls a page when pressed;
+##   plain down chevron and words (a flat ghost pebble, no rim), which scrolls a page when pressed;
 ##   it fades out once the scroll has reached the end. It keeps its place in the footer whether
-##   shown or not, so nothing jumps as the scroll moves. The list's height is snapped to whole
-##   cards (SettingsMenu._snap_list), so no sliver of a card stands over the footer.
+##   shown or not, so nothing jumps as the scroll moves. The list reaches down to the footer on
+##   every section, and the card its foot cuts fades under a MoreBelowFade band (_build_fade).
 ## - A small-text warning on the Text size card: a fixed size picked on a window so small that the
 ##   caption would draw under InterfaceSize.CAPTION_FLOOR_PX physical px (100% on a 720p window
 ##   draws 9). Auto never lands there.
@@ -37,8 +37,8 @@ func start() -> void:
 	refresh()
 
 
-## A card the list's foot cuts (any tab but Display, whose height the sheet snaps to) fades under
-## a MoreBelowFade band in the sheet's colour, so it reads as continuing, not as a sliver.
+## A card the list's foot cuts, on any section, fades under a MoreBelowFade band in the sheet's
+## colour, so its top shows in the room above the footer and reads as continuing, not as a sliver.
 func _build_fade() -> void:
 	var fade := MoreBelowFade.new()
 	fade.source = _current
@@ -95,6 +95,9 @@ func _build_more() -> void:
 	var tabs := _menu.tab_container
 	_more = Pebble.make(MORE_TEXT, "chevron-down", Pebble.Kind.GHOST)
 	_more.name = "MoreBelow"
+	# A plain chevron and words, as in the mock: the ghost's rim made it louder than the quiet Reset
+	# beside it (P3-7).
+	_more.flat = true
 	_more.tooltip_text = "Scroll down this section"
 	# The scroll follows the keyboard focus, so the pebble is for the pointer alone.
 	_more.focus_mode = Control.FOCUS_NONE

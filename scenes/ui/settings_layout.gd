@@ -310,7 +310,14 @@ func _build_row(
 		# it goes under that card's sentence and takes no entry of its own.
 		var above := entries.back().block as SettingCard
 		if above:
-			_move(row, above.title_label.get_parent())
+			var lines := above.title_label.get_parent()
+			_move(row, lines)
+			# One more line gap under it, so the card's bottom padding matches the other cards' (P3-5:
+			# 10.7 px under Re-detect's pebble at 720p against 14 to 15 elsewhere).
+			var foot := Control.new()
+			foot.name = String(row.name) + "Foot"
+			foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			lines.add_child(foot)
 		return
 	if bool(spec.get("bare", false)) or bool(spec.get("note", false)):
 		_bare(content, row, spec, group, group_index, tab_name)
@@ -411,24 +418,17 @@ func _shape(row: Control, spec: Dictionary) -> void:
 
 
 ## Where Auto lands on this window, as a percent of the stepped option's own scale: the Interface
-## size Auto picks, or the share of the full render Auto draws (RenderScale caps it at the screen).
+## size Auto picks. Render scale is measured in the window's own pixels, so its Auto is 100 %, the
+## right end, at every size (no callable: SettingsMirrors reads 100).
 func _auto_at(option: OptionButton) -> Callable:
 	var window := _menu.get_tree().root
 	var base := func() -> Vector2:
 		var size := Vector2(window.content_scale_size)
 		return size if size.x > 0.0 and size.y > 0.0 else InterfaceSize.BASE_SIZE
-	match String(option.name):
-		"InterfaceSizeOption":
-			return func() -> int:
-				var size := Vector2(window.size)
-				return roundi(InterfaceSize.auto_factor(size, base.call()) * 100.0)
-		"RenderScaleOption":
-			return func() -> int:
-				var size := Vector2(window.size)
-				var factor := InterfaceSize.world_render_scale(window)
-				var full := RenderScale.render_size(RenderScale.FULL, size, factor, base.call())
-				var auto := RenderScale.render_size(RenderScale.AUTO, size, factor, base.call())
-				return roundi(auto.x / full.x * 100.0) if full.x > 0.0 else RenderScale.FULL
+	if String(option.name) == "InterfaceSizeOption":
+		return func() -> int:
+			var size := Vector2(window.size)
+			return roundi(InterfaceSize.auto_factor(size, base.call()) * 100.0)
 	return Callable()
 
 

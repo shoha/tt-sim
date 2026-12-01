@@ -12,23 +12,26 @@ extends RefCounted
 ## 1920x1080 render enlarged by the canvas. The 2D layer (menus, text, overlays) always draws at
 ## the window's own resolution.
 ##
-## A fixed choice renders that percent of the full render: viewport.scaling_3d_scale is
-## percent / 100, and FSR 1.0 upscales a render under the viewport's size (its RCAS pass sharpens
-## at FSR_SHARPNESS; the engine lowers the texture mip bias by log2(scale) on its own, so textures
-## keep their detail). 100 % is the full render: a player who cannot hold the frame rate on a 4K
-## screen lowers it themselves (FSR 50 % at 4K draws 1920x1080 pixels, the cost the game had
-## before rendersize).
+## Every choice is measured in the window's own pixels (ui-mix-settings-polish, the critic's P2-1:
+## at 720p the old scale put Auto on its 67 % stop, read as lowered). The native share is what the
+## screen shows of the full render: 1 from 1080p up, the window's size below it (two thirds at
+## 720p). A fixed choice renders that percent of the native share: viewport.scaling_3d_scale is
+## percent / 100 times it, and FSR 1.0 upscales a render under the viewport's size (its RCAS pass
+## sharpens at FSR_SHARPNESS; the engine lowers the texture mip bias by log2(scale) on its own, so
+## textures keep their detail). 100 % is the screen's own pixels at every size, so no choice
+## renders more than the screen shows (the 720p supersample is gone); a player who cannot hold the
+## frame rate on a 4K screen lowers it themselves (FSR 50 % at 4K draws 1920x1080 pixels, the cost
+## the game had before rendersize).
 ##
 ## Auto, the default (ui-mix-settings r4: a fresh install and a Reset agree, and every Quality
-## preset keeps it), renders no more pixels than the screen shows: the full render while the
-## window is 1080p or larger, and the window's own size below it: Settings names it "Native".
-## When that lands within AUTO_SNAP of the
-## viewport's own size Auto renders at the viewport's size instead, since an upscale pass over a
-## nearly equal size costs more than the pixels it saves. GameMap re-applies it on every resize.
+## preset keeps it), is the native share, so Settings names it "Native" and its knob stands at the
+## right end at every window size. A render that lands within AUTO_SNAP of the viewport's own size
+## renders at the viewport's size instead, since an upscale pass over a nearly equal size costs
+## more than the pixels it saves. GameMap re-applies it on every resize.
 
 ## The stored choice for Auto; the fixed choices are stored as their percent.
 const AUTO := 0
-## The full render: no scaling beyond the Interface size match.
+## The screen's own pixels (the full render from 1080p up).
 const FULL := 100
 ## The Settings > Graphics choices, in menu order.
 const CHOICES: Array[int] = [AUTO, 100, 85, 75, 67, 50]
@@ -36,7 +39,7 @@ const CHOICES: Array[int] = [AUTO, 100, 85, 75, 67, 50]
 const DEFAULT := AUTO
 ## The settings file key, in the [graphics] section.
 const KEY := "render_scale"
-## Auto renders at the viewport's own size when its scale lands in [AUTO_SNAP, 1).
+## A choice renders at the viewport's own size when its scale lands in [AUTO_SNAP, 1).
 const AUTO_SNAP := 0.9
 ## The upscaler for a render under the viewport's size. FSR 1.0 costs about 0.07 ms more than
 ## bilinear at 0.75 on an RTX 3080 and keeps edges crisper (docs/PERFORMANCE.md "Render scale").
@@ -66,18 +69,17 @@ static func fraction_for(
 	choice: int, window_size: Vector2, base: Vector2 = InterfaceSize.BASE_SIZE
 ) -> float:
 	var picked := sanitize(choice)
-	if picked == AUTO:
-		return minf(1.0, InterfaceSize.window_scale(window_size, base))
-	return picked / 100.0
+	var native := minf(1.0, InterfaceSize.window_scale(window_size, base))
+	return native if picked == AUTO else native * picked / 100.0
 
 
 ## The world viewport's scaling_3d_scale for [param choice]: the share of the full render (the
-## viewport itself is already sized in output pixels, WorldView).
+## viewport itself is already sized in output pixels, WorldView), snapped to 1 within AUTO_SNAP.
 static func scale_3d(
 	choice: int, window_size: Vector2, base: Vector2 = InterfaceSize.BASE_SIZE
 ) -> float:
 	var scale := fraction_for(choice, window_size, base)
-	if sanitize(choice) == AUTO and scale >= AUTO_SNAP and scale < 1.0:
+	if scale >= AUTO_SNAP and scale < 1.0:
 		return 1.0
 	return scale
 
@@ -115,7 +117,7 @@ static func label_for(
 	var dims := "%dx%d" % [roundi(size.x), roundi(size.y)]
 	if picked == AUTO:
 		return "Auto (%s here)" % dims
-	return "%d%% (%s%s)" % [picked, dims, ", full" if picked == FULL else ""]
+	return "%d%% (%s%s)" % [picked, dims, ", native" if picked == FULL else ""]
 
 
 ## The 3D render's size in pixels for [param choice] on a window of [param window_size]: the

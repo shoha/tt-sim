@@ -50,6 +50,10 @@ const OWN_VARIATION_META := &"tile_own_variation"
 ## count by its widest word rather than its longest label (five village characters on one line,
 ## "Hill fort / village"), and tile_min_size's height should hold the lines.
 @export var wrap_labels: bool = false
+## Labels keep to one line and end in an ellipsis, the full name in the tooltip, and the picture
+## alone sets the width a column needs, so a long name never drops a column or adds a line (the
+## Paint swatches: "Forest floor litter" wrapped to a second line the window cut, ui-mix-build r5).
+@export var one_line_labels: bool = false
 
 var selected: StringName = &""
 
@@ -286,10 +290,11 @@ func _fit_columns() -> void:
 		# the tile ends in the ellipsis.
 		tile.clip_text = true
 		tile.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		if wrap_labels:
+		if wrap_labels and not one_line_labels:
 			tile.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		var tooltip: String = tile.get_meta(TOOLTIP_META, "")
-		if _natural_width(tile) > width and not tooltip.contains(tile.text):
+		var cut := _natural_width(tile) > width or (one_line_labels and _label_cut(tile, width))
+		if cut and not tooltip.contains(tile.text):
 			tooltip = tile.text if tooltip.is_empty() else "%s\n%s" % [tile.text, tooltip]
 		tile.tooltip_text = tooltip
 
@@ -301,6 +306,8 @@ func _natural_width(tile: Button) -> float:
 	var font_size := tile.get_theme_font_size(&"font_size")
 	var text_width := 0.0
 	var words := tile.text.split(" ", false) if wrap_labels else PackedStringArray([tile.text])
+	if one_line_labels:
+		words = PackedStringArray()
 	for word in words:
 		text_width = maxf(
 			text_width, font.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
@@ -315,3 +322,13 @@ func _natural_width(tile: Button) -> float:
 	var style := tile.get_theme_stylebox(&"normal")
 	var sides := style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT) if style else 0.0
 	return ceilf(maxf(text_width, icon_width) + sides)
+
+
+## Whether `tile`'s whole label on one line is wider than a tile `width` wide (it ends in an
+## ellipsis then, and the tooltip must carry the name).
+static func _label_cut(tile: Button, width: float) -> bool:
+	var font := tile.get_theme_font(&"font")
+	var font_size := tile.get_theme_font_size(&"font_size")
+	var style := tile.get_theme_stylebox(&"normal")
+	var sides := style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT) if style else 0.0
+	return font.get_string_size(tile.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + sides > width

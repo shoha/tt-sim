@@ -221,37 +221,43 @@ func test_ctrl_s_is_the_save_key_and_nothing_else_is() -> void:
 # -- The material ---------------------------------------------------------------------------
 
 
-func test_the_map_tools_are_paper_and_glass_is_one_constant_away() -> void:
-	assert_true(AuthoringChrome.SURFACE_PAPER, "paper: building a map stops play")
-	assert_eq(AuthoringChrome.surface_theme().resource_path, ThemeColors.PAPER_THEME_PATH)
+func test_the_map_tools_are_parchment_and_paper_is_one_constant_away() -> void:
+	# The UI mix (card 4): building wears the glass leaf, whose surface is parchment, as play does.
+	assert_false(AuthoringChrome.SURFACE_PAPER, "parchment: the glass leaf")
+	assert_eq(AuthoringChrome.surface_theme().resource_path, ThemeColors.GLASS_THEME_PATH)
 
 
-func test_the_drawer_is_drawn_by_the_theme_and_follows_its_leaf() -> void:
+func test_the_drawer_is_one_parchment_tone_and_follows_its_leaf() -> void:
 	var panel := _panel()
-	assert_false(panel._panel.has_theme_stylebox_override("panel"), "no panel style in code")
-	assert_false(panel._rail_panel.has_theme_stylebox_override("panel"), "no rail style in code")
 	assert_eq(panel._panel.theme_type_variation, &"DrawerCardFloat", "a floating card")
 	assert_eq(panel._rail_panel.theme_type_variation, &"DrawerRailFloat", "and a floating capsule")
-	assert_eq(panel.actions().theme_type_variation, &"ActionPill")
 	assert_eq(panel._margin.theme_type_variation, &"DrawerMarginRoomy")
+	for id: StringName in [
+		AuthoringChrome.ACTION_UNDO,
+		AuthoringChrome.ACTION_REDO,
+		AuthoringChrome.ACTION_SAVE,
+		AuthoringChrome.ACTION_LEAVE,
+	]:
+		assert_true(panel.actions().button(id) is Pebble, "%s is a pebble" % id)
 	for leaf: Theme in [ThemeColors.paper_theme(), ThemeColors.glass_theme()]:
 		panel.theme = leaf
-		var boxes: Array[StyleBoxFlat] = []
-		for shape: Control in [panel._panel, panel._rail_panel, panel.actions()]:
-			boxes.append(shape.get_theme_stylebox("panel") as StyleBoxFlat)
-		# The card is a big sheet (cream on both leaves); the rail and the pill the leaf's surface.
-		assert_eq(boxes[0].bg_color, ThemeColors.of(panel, ThemeColors.PANE), "a cream pane")
-		for box in boxes.slice(1):
-			assert_eq(box.bg_color, ThemeColors.of(panel, ThemeColors.SURFACE), "the leaf's surface")
-		for box in boxes:
-			# No flat edge ever meets a curve: every corner of every shape is the same card radius.
-			for corner in [
-				box.corner_radius_top_left,
-				box.corner_radius_top_right,
-				box.corner_radius_bottom_left,
-				box.corner_radius_bottom_right,
-			]:
-				assert_eq(corner, RADIUS_CARD, "one radius family on every corner")
+		var card := panel._panel.get_theme_stylebox("panel") as StyleBoxFlat
+		var rail := panel._rail_panel.get_theme_stylebox("panel") as StyleBoxFlat
+		# The rail and the card are one tone: the leaf's surface (parchment on glass).
+		assert_eq(rail.bg_color, ThemeColors.of(panel, ThemeColors.SURFACE), "the leaf's surface")
+		assert_eq(card.bg_color, rail.bg_color, "the card takes the rail's tone")
+		for corner in [
+			card.corner_radius_top_left,
+			card.corner_radius_top_right,
+			card.corner_radius_bottom_left,
+			card.corner_radius_bottom_right,
+		]:
+			assert_eq(corner, RADIUS_CARD, "the card's corners are the card radius")
+		for corner in [rail.corner_radius_top_left, rail.corner_radius_bottom_right]:
+			assert_eq(corner, AuthoringChrome.RAIL_RADIUS, "the capsule's ends hold the key chips")
+	panel.theme = ThemeColors.glass_theme()
+	var shown := panel._rail_panel.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_eq(shown.bg_color.to_html(false), "dbd0b3", "parchment #DBD0B3")
 
 
 func test_both_leaves_define_every_drawer_variation() -> void:
@@ -273,12 +279,13 @@ func test_both_leaves_define_every_drawer_variation() -> void:
 # -- Round 2 (the critic's ranked fixes, 2026-11-16) ----------------------------------------
 
 
-func test_rail_targets_are_52_wide_with_a_break_between_runs_in_one_column() -> void:
+func test_rail_discs_are_large_targets_with_a_break_between_runs_in_one_column() -> void:
 	var panel := _panel()
 	await get_tree().process_frame
 	for id: StringName in panel._rail._buttons:
 		var button: Control = panel._rail._buttons[id]
-		assert_gte(button.custom_minimum_size.x, 52.0, "%s is a large target" % id)
+		var side := AuthoringChrome.RAIL_ITEM_SIZE
+		assert_gte(button.custom_minimum_size.x, side, "%s is a large target" % id)
 		# At 1280x720 the canvas is 1371 virtual px wide: the real size is 0.934 of it.
 		assert_gte(button.custom_minimum_size.y * 1280.0 / CANVAS_720P.x, 44.0, "44 real px at 720p")
 	for gap in _gaps(panel._rail):
@@ -286,8 +293,9 @@ func test_rail_targets_are_52_wide_with_a_break_between_runs_in_one_column() -> 
 		assert_gte(step, 16.0, "a run ends with a clear break")
 	assert_eq(panel._rail_panel.get_child(0).name, "RailColumn")
 	assert_eq(panel._rail_panel.get_child(0).get_child_count(), 1, "the rail is the only column")
-	assert_lt(panel._rail_panel.get_combined_minimum_size().x, 70.0, "one column of items, no second")
-	assert_true(panel._rail.chip, "the active tool wears a chip")
+	var cell := IconRail.disc_cell_width(AuthoringChrome.RAIL_ITEM_SIZE)
+	assert_lt(panel._rail_panel.get_combined_minimum_size().x, cell * 1.5, "one column, no second")
+	assert_true(panel._rail.discs, "the tools are discs with their words and key chips")
 
 
 func test_the_active_tool_has_a_chip_not_only_a_stripe() -> void:
@@ -301,7 +309,10 @@ func test_the_active_tool_has_a_chip_not_only_a_stripe() -> void:
 	assert_gt(chip.size.x, 40.0, "the chip spans the item")
 	assert_almost_eq(chip.size.y, AuthoringChrome.RAIL_ITEM_SIZE, 0.01)
 	var item: Control = panel._rail._buttons[AuthoringPanel.TOOL_SCULPT]
-	assert_true(chip.has_point(item.get_rect().get_center()), "it sits behind the icon")
+	var centre: Vector2 = (
+		panel._rail.get_global_transform().affine_inverse() * item.get_global_rect().get_center()
+	)
+	assert_true(chip.has_point(centre), "it sits behind the icon")
 
 
 func test_the_longest_help_has_a_two_line_lead_and_the_rest_behind_more() -> void:
@@ -344,14 +355,18 @@ func test_place_tiles_name_species_by_picture_and_the_biome_rows_read_in_ink() -
 
 func test_the_unsaved_cue_is_a_word_as_well_as_a_dot() -> void:
 	var panel := _panel()
-	var save: Button = panel.actions().button(AuthoringPanel.ACTION_SAVE)
+	var save := panel.actions().button(AuthoringPanel.ACTION_SAVE) as Pebble
 	panel.set_dirty(true)
-	var word := save.get_node("ItemCaption") as Label
-	assert_eq(word.text, AuthoringChrome.UNSAVED_WORD)
-	assert_true(word.visible)
-	assert_true(save.badge)
+	assert_eq(
+		save.words,
+		AuthoringChrome.SAVE_WORD + AuthoringChrome.UNSAVED_JOIN + AuthoringChrome.UNSAVED_WORD,
+		"the pebble says Unsaved"
+	)
+	assert_eq(save.kind, Pebble.Kind.PRIMARY, "and is the screen's one sunflower do")
+	assert_true(panel.actions().is_dirty_shown())
 	panel.set_dirty(false)
-	assert_false(word.visible, "saved: the word goes")
+	assert_eq(save.words, AuthoringChrome.SAVE_WORD, "saved: the word goes")
+	assert_eq(save.kind, Pebble.Kind.QUIET, "and the pebble is quiet")
 
 
 func test_the_empty_village_pane_has_one_action_that_goes_to_the_street_tool() -> void:

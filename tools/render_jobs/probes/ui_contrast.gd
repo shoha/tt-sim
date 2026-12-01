@@ -28,7 +28,8 @@ extends RefCounted
 ## - `measure` (`tag`, `dir`): append one line per entry to `<dir>/contrast.txt`; return the
 ##   count, the failures and the three worst ratios for the job log.
 
-const TARGETS := {"text": 4.5, "rim": 3.0, "ring": 3.0, "icon": 3.0, "track": 3.0}
+## `ring45`: a pick's ink ring held to the words' bar (the picked swatch's, ui-mix-build r4).
+const TARGETS := {"text": 4.5, "rim": 3.0, "ring": 3.0, "ring45": 4.5, "icon": 3.0, "track": 3.0}
 const FILE := "contrast.txt"
 
 ## {name, kind, fg: Callable, bg: Callable, owner: Control} per registered part.
