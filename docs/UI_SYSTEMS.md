@@ -1106,10 +1106,12 @@ of More below, Reset this section (a ghost `Pebble`) and Done (the sheet's one s
 which closes it, as Escape does; there is no close X). Sections are chosen from a labelled
 `IconRail` (`SECTIONS` in `settings_menu.gd`) rather than the `TabContainer`'s own tab bar, which is
 hidden; the rail drives `tab_container.current_tab`. The mix's mock drew the sections as tab
-pebbles; the rail stays because `TabPebbles` would lose the owner's three pick looks (A ink pill, B
-folder tab on a rule, the default, C sunken well, behind `IconRail.STRIP_PICK`, board item 103). The
-header's soft rule follows the look live (`IconRail.pick_look_changed`): hidden under B, whose ink
-rule heads the page, shown under A and C. The rail drops its labels under `COMPACT_HEIGHT` (560
+pebbles; the rail stays, its pick the ink pill (the owner on board item 103, 2026-12-01: "A: ink
+pill"; the folder tab and the sunken well are gone), the same pick as the asset browser's kinds.
+The header's soft rule always shows, in a 4 px box (`RULE_BOX`), and the list runs through the
+box's gap down to the footer's top, so the card its foot cuts shows its top under the
+MoreBelowFade band (Display's Look: 13 px at 720p, 45 at 1080p; the full 16 px rule put the 720p
+foot in the gap between two cards). The rail drops its labels under `COMPACT_HEIGHT` (560
 logical px).
 
 ### Structure: cards, sentences, search (card ui-settings 2026-11-15; cards since UI mix card 3)
