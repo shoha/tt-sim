@@ -43,9 +43,10 @@ const PLAY_CAMERA := Transform3D(
 )
 ## That camera's size: play's opening zoom (the 16:9 reference height; the picture is 16:9).
 const PLAY_ZOOM := 13.85
-## Height the camera stands above the highest ground, over the tallest canopy (OrbitView's
-## CameraController.CANOPY_CLEARANCE plus the view's half height).
-const CLEARANCE_M := 30.0
+## That camera's near and far planes (game_map.tscn). _pose pulls the near plane back over the
+## canopies the way OrbitView does, so the camera itself stays where play's stands.
+const PLAY_NEAR := 0.001
+const PLAY_FAR := 1000.0
 
 ## The step the render in flight is in (&"load", &"install", &"settle", &"shoot", or empty
 ## between renders), for a profiling probe that times the frames around a bake.
@@ -143,7 +144,10 @@ static func _stage() -> SubViewport:
 	viewport.name = "DocumentThumbnailStage"
 	viewport.own_world_3d = true
 	viewport.size = LevelThumbnail.RENDER_SIZE
-	viewport.msaa_3d = Viewport.MSAA_4X
+	# GameMap's world viewport: the player's Antialiasing setting (no MSAA by default) and
+	# debanding. MSAA 4x here drew the canopies in their antialiased form, paler than play's.
+	viewport.msaa_3d = VisualEffectsController.saved_antialiasing_level() as Viewport.MSAA
+	viewport.use_debanding = true
 	viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	var camera := Camera3D.new()
 	camera.name = "Camera"
@@ -155,16 +159,34 @@ static func _stage() -> SubViewport:
 	return viewport
 
 
-## Play's opening view (PLAY_CAMERA, PLAY_ZOOM about the world origin), pulled back along its
-## view axis until it stands CLEARANCE_M over the highest ground `ground_top`: an orthographic
-## picture is the same from anywhere on that axis.
+## Play's opening view exactly, as read from a running table (round 4): the camera at
+## PLAY_CAMERA with PLAY_ZOOM, and the near plane pulled back (OrbitView.near_plane_hold) until
+## the frame's bottom edge stands CameraController.CANOPY_CLEARANCE over the highest ground
+## `ground_top`, so no canopy is cut. Backing the camera off instead (rounds 2 and 3) moved what
+## measures from the camera, the sun's shadow cascades among it.
 static func _pose(camera: Camera3D, ground_top: float) -> void:
-	var back := PLAY_CAMERA.basis.z
-	var pull := maxf(0.0, (maxf(ground_top, 0.0) + CLEARANCE_M - PLAY_CAMERA.origin.y) / back.y)
-	camera.basis = PLAY_CAMERA.basis
-	camera.position = PLAY_CAMERA.origin + back * pull
-	camera.near = 0.05
-	camera.far = pull + 1000.0
+	var axes := PLAY_CAMERA.basis
+	var aspect := float(LevelThumbnail.RENDER_SIZE.x) / float(LevelThumbnail.RENDER_SIZE.y)
+	var half := Vector2(PLAY_ZOOM * aspect, PLAY_ZOOM) * 0.5
+	var bottom := PLAY_CAMERA.origin.y - axes.y.y * half.y - absf(axes.x.y) * half.x
+	var floor_y := ground_top + CameraController.CANOPY_CLEARANCE
+	camera.transform = PLAY_CAMERA
+	camera.near = PLAY_NEAR - OrbitView.near_plane_hold(bottom, floor_y, axes.z.y)
+	camera.far = PLAY_FAR
+
+
+## Gives the map's foliage the shader form play gives it for the stage's antialiasing level
+## (VisualEffectsController.apply_foliage_antialiasing): a freshly loaded map's foliage takes
+## the antialiased form, which play swaps out when MSAA is off.
+static func _match_foliage_edges(viewport: SubViewport) -> void:
+	var container := viewport.get_node_or_null(^"MapContainer")
+	var antialiased := FoliageEdges.uses_antialiased_shader(
+		int(viewport.msaa_3d), FoliageEdges.current
+	)
+	if container == null or (not antialiased and not WindFoliage.get_shader_no_aa()):
+		return
+	for mat in WindFoliage.collect_foliage_shader_materials(container):
+		mat.shader = WindFoliage.shader_for(mat, antialiased)
 
 
 ## The authored ground's world height range (lowest, highest), 0..0 without one (MapViewFit's).
@@ -190,6 +212,7 @@ static func _shoot(
 	viewport: SubViewport, environment: LevelEnvironmentManager, ground_low: float
 ) -> Image:
 	var camera := viewport.get_node(^"Camera") as Camera3D
+	_match_foliage_edges(viewport)
 	environment.fit_shadow_distance_to_view(
 		camera, Vector2(LevelThumbnail.RENDER_SIZE), AABB(), ground_low
 	)
