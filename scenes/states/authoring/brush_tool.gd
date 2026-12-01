@@ -164,6 +164,10 @@ var _active: bool = false
 var _modes: Dictionary = {}
 ## The pointer the last sculpt hit was cast from (a still pointer keeps its ground point).
 var _hit_pointer: Vector2 = Vector2.INF
+## True while the hit is a live Water stroke's pen: it is kept after the release until the pointer
+## moves (_resolve_hit); _pen_kept once the first frame after the release has kept it.
+var _live_pen := false
+var _pen_kept := false
 var _last_dab: Vector3 = Vector3.INF
 var _dwell_anchor: Vector3 = Vector3.INF
 ## The stroke's start and the exposure it has had (min_stroke_seconds).
@@ -582,9 +586,23 @@ func _resolve_hit() -> void:
 		return
 	if _over_gui.is_valid() and _over_gui.call() and not pressed:
 		return
+	var still := pointer == _hit_pointer or not _pen_kept
+	if _live_pen and not pressed and previous != Vector3.INF and still:
+		# A live Water stroke's pen stays where the hold left it until the pointer moves (a move in
+		# the release's own frame, the button's event beside the last motion, is taken as none).
+		# After the release the heights it read (the held derive's) are gone for a frame or two and
+		# the ray then meets the new water's surface, so with no move of the hand the pen jumped up
+		# and along the ray, and the canopy window over it moved two frames after the release (W2c).
+		hit = previous
+		_hit_pointer = pointer
+		_pen_kept = true
+		return
+	_live_pen = false
+	_pen_kept = false
 	var origin := _camera.project_ray_origin(pointer)
 	var direction := _camera.project_ray_normal(pointer)
 	if editor != null and editor.is_sculpting():
+		_live_pen = _live_water()
 		if pointer == _hit_pointer and previous != Vector3.INF:
 			# A still pointer keeps its ground point; only its height follows the ground.
 			hit = Vector3(previous.x, editor.ground_height_at(previous), previous.z)

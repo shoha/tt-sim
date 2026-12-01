@@ -226,6 +226,46 @@ func test_an_appended_pond_equals_a_whole_build() -> void:
 	assert_eq(str(n.call("digests")), _whole(before), "the truncate = a whole build")
 
 
+## W2c: a held pond's frame replaces the pond with its last capsule rewritten (with_capsule);
+## the derive keeps the dabs both share, finds the rest again and seeds only them. A loop that comes
+## back over its first dabs, then a dry capsule growing across it, = a whole build bit for bit.
+func test_a_held_pond_rewriting_its_last_capsule_equals_a_whole_build() -> void:
+	var n := _derive(-0.02)
+	if n == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var caps: Array[PackedFloat32Array] = []
+	var start := Vector2(3.0, 0.0)
+	var us := Vector2.ZERO
+	var data := PackedFloat32Array()
+	for step in 150:
+		# A circle of 3 m in 120 steps, a capsule growing over 6 of them; past 140 a dry one across.
+		var dry := step >= 140
+		var a := TAU * (step + 1) / 120.0
+		var tip := Vector2(cos(a), sin(a)) * 3.0 if not dry else Vector2(-3.0 + 0.6 * (step - 139), 0.2)
+		var r := 1.1 if not dry else -0.7
+		if step % 6 == 0 or step == 140:
+			start = tip if step == 140 else start
+			caps.append(PackedFloat32Array([start.x, start.y, tip.x, tip.y, r]))
+		else:
+			var last := caps[caps.size() - 1]
+			caps[caps.size() - 1] = PackedFloat32Array([last[0], last[1], tip.x, tip.y, r])
+		if step % 6 == 5:
+			start = tip
+		data = PackedFloat32Array([0.7])
+		for c in caps:
+			data.append_array(c)
+		n.call("set_prim", POND_ID, TerraCore.POND_DABS, data)
+		n.call("derive")
+		if step > 0:
+			us += n.call("dab_pond_us")
+		if step == 125:
+			assert_eq(str(n.call("digests")), _whole(data), "the loop back over its start = a whole build")
+	var per := us / 149000.0
+	gut.p("held pond: rim build %.3f ms, raster %.3f ms a frame (mean)" % [per.x, per.y])
+	assert_eq(str(n.call("digests")), _whole(data), "the dry capsule across = a whole build")
+
+
 func test_an_erased_pond_holds_no_water() -> void:
 	var n := _derive(-0.02)
 	if n == null:

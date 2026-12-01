@@ -452,6 +452,35 @@ bool TerraDerive::set_prim(int64_t id, int64_t type, const PackedFloat32Array &d
 			changed_ids.insert(np.id);
 			return true;
 		}
+		// A dabbed pond replaced by one of its depth that shares its first dabs (a held pond's frame: its
+		// last capsule rewritten; an undo's truncate) seeds only the dabs past that prefix, the old ones
+		// that went and the new ones, as an append seeds its new dabs (W2c).
+		if (old.type == KIND_POND_CAPS && np.type == KIND_POND_CAPS && old.d.size() > 5 && np.d.size() > 5 &&
+				old.d[0] == np.d[0]) {
+			const size_t na = (old.d.size() - 1) / 5, nb = (np.d.size() - 1) / 5;
+			size_t c = 0;
+			while (c < std::min(na, nb) &&
+					std::equal(old.d.begin() + 1 + c * 5, old.d.begin() + 6 + c * 5, np.d.begin() + 1 + c * 5)) {
+				c++;
+			}
+			if (c > 0) {
+				for (const Prim *whole : { &old, &np }) {
+					const size_t nd = (whole->d.size() - 1) / 5;
+					if (nd <= c) {
+						continue;
+					}
+					Prim part;
+					part.id = whole->id;
+					part.type = whole->type;
+					part.d.assign(whole->d.begin(), whole->d.begin() + 1);
+					part.d.insert(part.d.end(), whole->d.begin() + 1 + c * 5, whole->d.begin() + 1 + nd * 5);
+					seed(part, influence(part));
+				}
+				prims[i] = np;
+				changed_ids.insert(np.id);
+				return true;
+			}
+		}
 		seed(old, influence(old));
 		prims[i] = np;
 	} else {

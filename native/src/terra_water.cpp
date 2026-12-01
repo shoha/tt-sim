@@ -140,10 +140,20 @@ static void cap_boundary(const float *c, std::vector<double> &out) {
 	}
 }
 
+/// Dab `c`'s box (its capsule grown by its radius).
+static void cap_box(const float *c, double &x0, double &z0, double &x1, double &z1) {
+	double r = std::abs(double(c[4]));
+	x0 = double(std::min(c[0], c[2])) - r;
+	x1 = double(std::max(c[0], c[2])) + r;
+	z0 = double(std::min(c[1], c[3])) - r;
+	z1 = double(std::max(c[1], c[3])) + r;
+}
+
 /// Builds capsule pond `p` from its primitive: its dabs, their buckets, its rim and the rim's
-/// buckets. `old` (or null) is the last derive's build of the same pond: when its dabs are a prefix of
-/// these (an append), its rim samples are kept and only tested against the new dabs, and only the new
-/// dabs' boundaries are tested against all; the result is the full build's, bit for bit.
+/// buckets. `old` (or null) is the last derive's build of the same pond: the dabs both share from the
+/// start (all of old's for an append; all but its rewritten last capsule for a held frame) keep their
+/// rim samples, tested only against the new dabs, unless a dab that went touched them; the new dabs'
+/// boundaries are tested against all; the result is the full build's, bit for bit.
 static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
 	size_t n = (pr.d.size() - 1) / 5;
 	p.caps.assign(pr.d.begin() + 1, pr.d.begin() + 1 + n * 5);
@@ -165,10 +175,23 @@ static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
 	}
 	build_buckets(p.cap_b, 2.0, x0 - POND_REACH, z0 - POND_REACH, x1 + POND_REACH, z1 + POND_REACH, bx0, bz0, bx1,
 			bz1);
+	// The last build's dabs kept: the longest common prefix (an append keeps them all; a held pond's
+	// frame rewrites its last capsule, with_capsule's merge, so its old last dab went). A kept dab that
+	// a dab that went touched finds its rim again (redone); the rest keep their samples.
+	const size_t m = old ? old->caps.size() / 5 : 0;
 	size_t keep = 0;
-	if (old && !old->caps.empty() && old->caps.size() <= p.caps.size() &&
-			std::memcmp(old->caps.data(), p.caps.data(), old->caps.size() * sizeof(float)) == 0) {
-		keep = old->caps.size() / 5;
+	while (keep < std::min(m, n) &&
+			std::memcmp(&old->caps[keep * 5], &p.caps[keep * 5], 5 * sizeof(float)) == 0) {
+		keep++;
+	}
+	std::vector<double> wx0, wz0, wx1, wz1;
+	for (size_t k = keep; keep > 0 && k < m; k++) {
+		double a0, b0, a1, b1;
+		cap_box(&old->caps[k * 5], a0, b0, a1, b1);
+		wx0.push_back(a0 - 1e-3);
+		wz0.push_back(b0 - 1e-3);
+		wx1.push_back(a1 + 1e-3);
+		wz1.push_back(b1 + 1e-3);
 	}
 	p.rx.clear();
 	p.rz.clear();
@@ -177,9 +200,21 @@ static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
 	p.gone_x.clear();
 	p.gone_z.clear();
 	p.edge_gone.clear();
+	p.redone.clear();
 	std::vector<double> pts;
 	for (size_t k = 0; k < n; k++) {
-		if (k < keep) {
+		bool redo = false;
+		for (size_t w = 0; k < keep && w < wx0.size() && !redo; w++) {
+			redo = bx0[k] <= wx1[w] && wx0[w] <= bx1[k] && bz0[k] <= wz1[w] && wz0[w] <= bz1[k];
+		}
+		if (redo) {
+			for (int q = old->rim_start[k]; q < old->rim_start[k + 1]; q++) {
+				p.gone_x.push_back(old->rx[size_t(q)]);
+				p.gone_z.push_back(old->rz[size_t(q)]);
+			}
+			p.redone.push_back(int(k));
+		}
+		if (k < keep && !redo) {
 			// The last build's samples of dab k passed every dab before `keep`; a new dab over one ends
 			// it (it decides both sides, rim_keep), whatever the dabs are.
 			for (int q = old->rim_start[k]; q < old->rim_start[k + 1]; q++) {
@@ -208,8 +243,16 @@ static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
 					p.rz.push_back(pts[q + 1]);
 				}
 			}
+			if (redo && old->rim_start[k + 1] > old->rim_start[k] && int(p.rx.size()) == p.rim_start.back()) {
+				p.edge_gone.push_back(int(k));
+			}
 		}
 		p.rim_start.push_back(int(p.rx.size()));
+	}
+	// The rim samples of the dabs that went.
+	for (int q = keep > 0 ? old->rim_start[keep] : 0; keep > 0 && q < old->rim_start[m]; q++) {
+		p.gone_x.push_back(old->rx[size_t(q)]);
+		p.gone_z.push_back(old->rz[size_t(q)]);
 	}
 	std::vector<double> rx1(p.rx.size()), rz1(p.rz.size());
 	for (size_t q = 0; q < p.rx.size(); q++) {
@@ -240,10 +283,13 @@ static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
 /// How far a dry point (x, z) is from edge dab k's boundary: |cap_d|, except a wet dab over the point
 /// (a later dry one erased it there), which is skipped. For wet dabs only that is cap_d itself (a dry
 /// point lies outside every dab).
-static double caps_edge_d(const Pond &p, int k, double x, double z) {
-	const float *c = &p.caps[size_t(k) * 5];
+static double cap_edge_d(const float *c, double x, double z) {
 	double v = cap_d(c, x, z);
 	return (v < 0.0 && cap_wet(c)) ? 1e30 : std::abs(v);
+}
+
+static double caps_edge_d(const Pond &p, int k, double x, double z) {
+	return cap_edge_d(&p.caps[size_t(k) * 5], x, z);
 }
 
 static double caps_rim_d(const Pond &p, double x, double z);
@@ -380,9 +426,34 @@ static void caps_raster_update(Pond &p, Pond &old, const Grid &g) {
 	for (int k : p.edge_gone) {
 		grow_box(ux0, uz0, ux1, uz1, &p.caps[size_t(k) * 5]);
 	}
-	double rx0 = 1e30, rz0 = 1e30, rx1 = -1e30, rz1 = -1e30;
+	// The dabs that went (the old dabs past the common prefix): a sample under one is found again
+	// whole, and so is one whose outside value was one of theirs (their edges, within U).
+	const size_t m = old.caps.size() / 5;
+	std::vector<int> went_edges;
+	for (size_t k = keep; k < m; k++) {
+		grow_box(ux0, uz0, ux1, uz1, &old.caps[k * 5]);
+		if (old.rim_start[k + 1] > old.rim_start[k]) {
+			went_edges.push_back(int(k));
+		}
+	}
+	// The redone dabs count as new edges and their rim samples as added (taking the minimum again with
+	// a sample or an edge the old value already held changes nothing).
+	std::vector<size_t> added;
+	for (int k : p.redone) {
+		if (p.rim_start[size_t(k) + 1] > p.rim_start[size_t(k)]) {
+			fresh_edges.push_back(k);
+			grow_box(ux0, uz0, ux1, uz1, &p.caps[size_t(k) * 5]);
+		}
+		for (int q = p.rim_start[size_t(k)]; q < p.rim_start[size_t(k) + 1]; q++) {
+			added.push_back(size_t(q));
+		}
+	}
 	const int add0 = p.rim_start[keep];
 	for (size_t q = size_t(add0); q < p.rx.size(); q++) {
+		added.push_back(q);
+	}
+	double rx0 = 1e30, rz0 = 1e30, rx1 = -1e30, rz1 = -1e30;
+	for (size_t q : added) {
 		rx0 = std::min(rx0, p.rx[q]);
 		rx1 = std::max(rx1, p.rx[q]);
 		rz0 = std::min(rz0, p.rz[q]);
@@ -419,6 +490,14 @@ static void caps_raster_update(Pond &p, Pond &old, const Grid &g) {
 				out = cap_wet(&p.caps[size_t(over) * 5]) ? -caps_rim_d(p, x, z) : sd_keep(caps_sd(p, x, z));
 				continue;
 			}
+			bool under_went = false;
+			for (size_t k = keep; k < m && !under_went; k++) {
+				under_went = cap_d(&old.caps[k * 5], x, z) < 0.0;
+			}
+			if (under_went) {
+				out = sd_keep(caps_sd(p, x, z));
+				continue;
+			}
 			// caps_sd's inside values are -dmin, so their sign bit is set even at a rim sample (-0.0).
 			if (std::signbit(was)) {
 				// Inside: minus the nearest rim sample within 3 m; searched again if that one went. Only a
@@ -438,7 +517,7 @@ static void caps_raster_update(Pond &p, Pond &old, const Grid &g) {
 					out = -caps_rim_d(p, x, z);
 					continue;
 				}
-				for (size_t q = size_t(add0); q < p.rx.size(); q++) {
+				for (size_t q : added) {
 					double dx = p.rx[q] - x, dz = p.rz[q] - z, s2 = dx * dx + dz * dz;
 					if (s2 <= screen) {
 						d = std::min(d, std::sqrt(s2));
@@ -455,6 +534,9 @@ static void caps_raster_update(Pond &p, Pond &old, const Grid &g) {
 			bool lost = false;
 			for (size_t q = 0; q < p.edge_gone.size() && !lost; q++) {
 				lost = was < 1e29 && caps_edge_d(p, p.edge_gone[q], x, z) == was;
+			}
+			for (size_t q = 0; q < went_edges.size() && !lost; q++) {
+				lost = was < 1e29 && cap_edge_d(&old.caps[size_t(went_edges[q]) * 5], x, z) == was;
 			}
 			if (lost) {
 				out = sd_keep(caps_sd(p, x, z));
