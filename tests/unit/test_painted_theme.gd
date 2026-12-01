@@ -112,8 +112,9 @@ func test_focus_is_the_ink_offset_double_ring() -> void:
 		var ring := theme.get_stylebox("focus", "Button") as FocusRingStyle
 		assert_eq(ring.ring_color, focus)
 		assert_eq(ring.gap_color, ThemeColors.SHEET, "a cream gap")
-		assert_eq(ring.ring_width, 2)
-		assert_eq(ring.gap_width, 2)
+		# UI mix card 2: 3 px of ink, so the ring holds 3:1 on a 1:1 crop at 720.
+		assert_eq(ring.ring_width, 3)
+		assert_eq(ring.gap_width, 1)
 		assert_eq(ring.expand_margin_left, 4.0, "the whole ring stands outside the control")
 		assert_eq(ring.expand_margin_bottom, 4.0)
 	# The pair reads against what lies behind it: the ink on the sheet, the sky and light grass;
@@ -152,7 +153,7 @@ func test_tracks_and_switches_hold_glyph_contrast() -> void:
 		assert_eq(roles[ThemeColors.TRACK], ThemeColors.TRACK_INK)
 		assert_eq(theme.get_constant("icon_max_width", "CheckButton"), 0, "no 20 px cap")
 		var switch := theme.get_icon("unchecked", "CheckButton")
-		assert_eq(switch.get_size(), Vector2(36, 20), "the switch is 36x20")
+		assert_eq(switch.get_size(), Vector2(52, 28), "the mix's switch is 52x28")
 
 
 ## What is picked is ink: tiles, rows and segments fill with ink and take cream words (4.5:1 at
@@ -189,12 +190,39 @@ func test_a_small_pick_fills_with_ink_and_a_card_or_row_pick_is_a_ring() -> void
 		assert_eq(theme.get_type_variation_base("RailIconActive"), &"IconButtonActive")
 		assert_eq(theme.get_color("font_color", "RailKeyActive"), roles[ThemeColors.ON_STATE])
 		assert_eq(theme.get_color("font_color", "RailKey"), roles[ThemeColors.TEXT], "ink keys")
-		for pair in [["Card", "normal"], ["ListRow", "normal"]]:
-			var rest := theme.get_stylebox(pair[1], pair[0]) as StyleBoxFlat
-			var picked := theme.get_stylebox("pressed", pair[0]) as StyleBoxFlat
-			assert_eq(picked.bg_color, rest.bg_color, "%s: no dark fill" % pair[0])
-			assert_eq(picked.border_color, ink, "%s: an ink ring" % pair[0])
-			assert_gte(picked.border_width_top, 2, "%s: a ring that reads" % pair[0])
+		var row_rest := theme.get_stylebox("normal", "ListRow") as StyleBoxFlat
+		var row_picked := theme.get_stylebox("pressed", "ListRow") as StyleBoxFlat
+		assert_eq(row_picked.bg_color, row_rest.bg_color, "ListRow: no dark fill")
+		assert_eq(row_picked.border_color, ink, "ListRow: an ink ring")
+		assert_gte(row_picked.border_width_top, 2, "ListRow: a ring that reads")
+		# A card's and a picture tile's pick is the ring INSIDE the edge (round 3): its rest box
+		# under an ink ring standing in from the edge, so it never reads as the focus ring outside.
+		for variation in ["Card", "PictureTile"]:
+			var rest := theme.get_stylebox("normal", variation) as StyleBoxFlat
+			var picked := theme.get_stylebox("pressed", variation) as PickRingStyle
+			assert_not_null(picked, "%s: the inside ring" % variation)
+			assert_eq(picked.base.bg_color, rest.bg_color, "%s: no dark fill" % variation)
+			assert_eq(picked.ring_color, ink, "%s: an ink ring" % variation)
+			assert_gte(picked.ring_width, 2, "%s: a ring that reads" % variation)
+			# Round 4 (ruling 2): the 1 px rim, then a band of the fill 3 px wide, then the ring,
+			# laid over the picture's frame by PickRingOverlay.
+			assert_gte(picked.ring_inset, 4, "%s: a band of fill outside the ring" % variation)
+			assert_true(picked.over_content, "%s: the ring over the picture" % variation)
+		assert_eq(
+			theme.get_color("font_pressed_color", "PictureTile"),
+			roles[ThemeColors.TEXT],
+			"a picture tile's words stay ink under its ring pick"
+		)
+		assert_eq(
+			theme.get_color("icon_pressed_color", "PictureTile"),
+			Color.WHITE,
+			"a picture is never tinted"
+		)
+		assert_lt(
+			theme.get_color("icon_disabled_color", "PictureTile").a,
+			0.6,
+			"a picture that cannot be picked fades toward the paper (ruling 4)"
+		)
 		assert_eq(theme.get_color("font_pressed_color", "ListRow"), roles[ThemeColors.TEXT])
 
 

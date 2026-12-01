@@ -25,6 +25,10 @@ extends StyleBox
 @export var gap_width := 2
 @export var ring_color := Color("#2A3326")
 @export var gap_color := Color("#FFFBEF")
+## Leave the foot open: no bottom edge and square lower corners, both bands running down to
+## the rect's foot plus expand_margin_bottom. For a control standing on an ink rule that closes
+## the ring (IconRail's picked folder tab), so no edge crosses the control's ink body.
+@export var open_bottom := false
 
 
 func _draw(to_canvas_item: RID, rect: Rect2) -> void:
@@ -54,6 +58,11 @@ func _band(color: Color, width: int, inset: float, reach: float) -> StyleBoxFlat
 	box.expand_margin_right = expand_margin_right - inset
 	box.expand_margin_bottom = expand_margin_bottom - inset
 	box.set_corner_radius_all(int(round(corner_radius + reach - inset)))
+	if open_bottom:
+		box.border_width_bottom = 0
+		box.expand_margin_bottom = expand_margin_bottom
+		box.corner_radius_bottom_left = 0
+		box.corner_radius_bottom_right = 0
 	box.corner_detail = 12
 	box.anti_aliasing_size = 0.7
 	return box

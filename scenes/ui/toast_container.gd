@@ -52,6 +52,8 @@ const ERROR_WIDTH := 420.0
 ## words a second (a long error's recovery is read, not glimpsed).
 const LOOK_S := 1.5
 const WORDS_PER_S := 3.0
+## How far a kind glyph's tinted disc reaches past the glyph on each side.
+const GLYPH_DISC_REACH := 5.0
 ## Per kind: the icon and the role that tints it.
 const KINDS := {
 	ToastType.INFO: ["info-circle", ThemeColors.STATE],
@@ -264,6 +266,19 @@ static func kind_icon(type: ToastType, themed: Control, icon_name: String = "") 
 	icon.custom_minimum_size = Vector2(ICON_SIZE, ICON_SIZE)
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.self_modulate = ThemeColors.of(themed, kind[1])
+	# The glyph on a disc tinted with its kind's role (UI mix round 4: the tints rode on thin
+	# strokes alone), drawn behind it and GLYPH_DISC_REACH px past it on every side.
+	var disc := Panel.new()
+	disc.name = "Disc"
+	disc.theme_type_variation = StringName("GlyphDisc" + String(kind[1]).capitalize())
+	disc.show_behind_parent = true
+	disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disc.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for side in [SIDE_LEFT, SIDE_TOP]:
+		disc.set_offset(side, -GLYPH_DISC_REACH)
+	for side in [SIDE_RIGHT, SIDE_BOTTOM]:
+		disc.set_offset(side, GLYPH_DISC_REACH)
+	icon.add_child(disc)
 	return icon
 
 

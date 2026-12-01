@@ -142,8 +142,10 @@ func test_the_selected_card_wears_a_ring_and_keeps_its_words() -> void:
 	card.setup({"name": "Alpha", "path": "user://x/a/", "played_at": 0, "modified_at": 1})
 	card.set_selected(true)
 	assert_true(card.button_pressed)
-	var face := card.get_theme_stylebox(&"pressed") as StyleBoxFlat
-	assert_eq(face.border_color, ThemeColors.of(card, ThemeColors.SELECTED), "an ink ring")
+	# The ring stands inside the card's edge over its rest box (round 3: pick and focus differ).
+	var picked := card.get_theme_stylebox(&"pressed") as PickRingStyle
+	assert_eq(picked.ring_color, ThemeColors.of(card, ThemeColors.SELECTED), "an ink ring")
+	var face := picked.base
 	assert_eq(card._strip.theme_type_variation, &"CardStrip", "no band")
 	for label: Label in [card._name, card._caption]:
 		var ink := label.get_theme_color(&"font_color")

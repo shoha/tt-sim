@@ -136,7 +136,8 @@ func refresh() -> void:
 		_status.text = DIRTY_TEXT if _dirty else CLEAN_TEXT
 		_status.theme_type_variation = &"CaptionState" if _dirty else &"Caption"
 	_menu.apply_button.disabled = not _dirty
-	_menu.apply_button.theme_type_variation = &"Primary" if _dirty else &"Ghost"
+	# At rest both stay pebbles with softened ink (round 4: bare words read as no control).
+	_menu.apply_button.theme_type_variation = &"PebblePrimary" if _dirty else &"Pebble"
 	var everything_default := true
 	for group in _layout.groups:
 		var at_defaults := group_at_defaults(group)
@@ -145,7 +146,10 @@ func refresh() -> void:
 		if button:
 			button.disabled = at_defaults
 			button.text = DEFAULTS_WORD if at_defaults else RESET_WORD
-	_menu.reset_button.theme_type_variation = &"Ghost" if everything_default else &"Secondary"
+	# With nothing in any section off its default, Reset all is off too (ruling 9, round 4, T-S3):
+	# the one hollow disabled form, and no key press at open can reset anything.
+	_menu.reset_button.theme_type_variation = &"Pebble"
+	_menu.reset_button.disabled = everything_default
 	if _chrome:
 		_chrome.refresh()
 
