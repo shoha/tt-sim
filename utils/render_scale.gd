@@ -15,12 +15,14 @@ extends RefCounted
 ## A fixed choice renders that percent of the full render: viewport.scaling_3d_scale is
 ## percent / 100, and FSR 1.0 upscales a render under the viewport's size (its RCAS pass sharpens
 ## at FSR_SHARPNESS; the engine lowers the texture mip bias by log2(scale) on its own, so textures
-## keep their detail). 100 % is the full render, the default: a player who cannot hold the
-## frame rate on a 4K screen lowers it themselves (FSR 50 % at 4K draws 1920x1080 pixels, the
-## cost the game had before rendersize).
+## keep their detail). 100 % is the full render: a player who cannot hold the frame rate on a 4K
+## screen lowers it themselves (FSR 50 % at 4K draws 1920x1080 pixels, the cost the game had
+## before rendersize).
 ##
-## Auto renders no more pixels than the screen shows: the full render while the window is 1080p
-## or larger, and the window's own size below it. When that lands within AUTO_SNAP of the
+## Auto, the default (ui-mix-settings r4: a fresh install and a Reset agree, and every Quality
+## preset keeps it), renders no more pixels than the screen shows: the full render while the
+## window is 1080p or larger, and the window's own size below it: Settings names it "Native".
+## When that lands within AUTO_SNAP of the
 ## viewport's own size Auto renders at the viewport's size instead, since an upscale pass over a
 ## nearly equal size costs more than the pixels it saves. GameMap re-applies it on every resize.
 
@@ -31,7 +33,7 @@ const FULL := 100
 ## The Settings > Graphics choices, in menu order.
 const CHOICES: Array[int] = [AUTO, 100, 85, 75, 67, 50]
 ## The choice for a player with no saved one.
-const DEFAULT := FULL
+const DEFAULT := AUTO
 ## The settings file key, in the [graphics] section.
 const KEY := "render_scale"
 ## Auto renders at the viewport's own size when its scale lands in [AUTO_SNAP, 1).

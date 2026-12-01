@@ -151,10 +151,25 @@ func test_saved_shadow_quality_honours_every_saved_tier() -> void:
 		assert_eq(SettingsMenu.saved_shadow_quality(config), saved, str(saved))
 
 
-func test_shadow_quality_menu_offers_every_tier() -> void:
+func test_shadow_quality_menu_offers_low_medium_high_as_pills() -> void:
+	# The mix's mock (ui-mix-settings r3): three pills, the soft tiers the presets sit among. A
+	# saved tier outside them (Hard, Very Low, Ultra) is still what the board draws at start-up
+	# (above); the menu shows the nearest pill.
 	var menu: SettingsMenu = preload("res://scenes/ui/settings_menu.tscn").instantiate()
 	add_child_autofree(menu)
 	var option := menu.shadow_quality_option
-	assert_eq(option.item_count, RenderingServer.SHADOW_QUALITY_MAX)
-	for tier in range(RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_MAX):
+	assert_eq(option.item_count, 3)
+	for tier in [
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM,
+		RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
+	]:
 		assert_true(option.get_item_index(tier) >= 0, "tier %d offered" % tier)
+	assert_not_null(menu.find_child("ShadowQualityOptionPills", true, false), "shown as pills")
+	var config := ConfigFile.new()
+	config.set_value("graphics", "shadow_quality", RenderingServer.SHADOW_QUALITY_HARD)
+	var path := "user://_ui_mix_settings_shadow_test.cfg"
+	config.save(path)
+	SettingsValues.load_saved(menu, path)
+	DirAccess.remove_absolute(path)
+	assert_eq(option.get_selected_id(), RenderingServer.SHADOW_QUALITY_SOFT_LOW, "Hard shows as Low")

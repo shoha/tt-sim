@@ -31,10 +31,14 @@ static func load_saved(menu: SettingsMenu, path: String) -> void:
 
 	# Same unconditional-select reasoning as antialiasing above. Defaults to
 	# DEFAULT_SHADOW_QUALITY -- project.godot's own configured value -- so a fresh install
-	# shows the tier the engine booted with.
-	menu.shadow_quality_option.select(
-		menu.shadow_quality_option.get_item_index(SettingsMenu.saved_shadow_quality(config))
+	# shows the tier the engine booted with. The menu offers Low, Medium and High (the mock's
+	# pills); a saved tier outside them (Hard, Very Low, Ultra) shows as the nearest.
+	var shadows := clampi(
+		SettingsMenu.saved_shadow_quality(config),
+		RenderingServer.SHADOW_QUALITY_SOFT_LOW,
+		RenderingServer.SHADOW_QUALITY_SOFT_HIGH
 	)
+	menu.shadow_quality_option.select(menu.shadow_quality_option.get_item_index(shadows))
 	SettingsRenderScale.show_saved(menu, config)
 	SettingsGpuOptions.show_saved(menu, config)
 

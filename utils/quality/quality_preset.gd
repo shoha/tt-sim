@@ -43,21 +43,23 @@ const KEY_SSAO := "ssao_enabled"
 ## and under 1 % of pixels moved by more than 8 (the blend is pixel-identical at the home pitch
 ## and at 25 degrees now). Soft Low would take another 4 to 6 % but hatches every penumbra, and
 ## Hard edges move 5 to 10 % of pixels, so neither is in it (docs/PERFORMANCE.md "Quality
-## presets").
+## presets"). High and Low keep Render scale's default, Auto (the screen's own pixels), and a
+## render scale of Auto matches every preset (matching()), so a fresh install reads its preset,
+## never Custom (ui-mix-settings r4).
 const ROWS := {
 	HIGH:
 	{
 		"shadow_quality": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"shadow_cascades": ShadowCascades.BLENDED,
 		"ssao_enabled": true,
-		"render_scale": RenderScale.FULL,
+		"render_scale": RenderScale.AUTO,
 	},
 	LOW:
 	{
 		"shadow_quality": RenderingServer.SHADOW_QUALITY_SOFT_HIGH,
 		"shadow_cascades": ShadowCascades.UNBLENDED,
 		"ssao_enabled": false,
-		"render_scale": RenderScale.FULL,
+		"render_scale": RenderScale.AUTO,
 	},
 	LOWEST:
 	{
@@ -137,8 +139,13 @@ static func apply_rows(rows: Dictionary, game_map: Node3D, config: ConfigFile) -
 		)
 
 
+## Whether `b` holds preset `a`'s rows; a render scale of Auto in `b` matches any preset's.
 static func _same_rows(a: Dictionary, b: Dictionary) -> bool:
 	for key in a:
-		if not b.has(key) or b[key] != a[key]:
+		if not b.has(key):
+			return false
+		if key == "render_scale" and int(b[key]) == RenderScale.AUTO:
+			continue
+		if b[key] != a[key]:
 			return false
 	return true

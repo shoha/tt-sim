@@ -16,6 +16,9 @@ extends BoxContainer
 
 signal item_pressed(id: StringName)
 signal selection_changed(id: StringName)
+## pick_look changed (a host whose own chrome follows the look restyles it: the Settings header's
+## rule).
+signal pick_look_changed(look: int)
 
 ## How a labelled horizontal rail marks its picked item (the Settings sections; UI mix card 2
 ## round 4, ruling 13, the owner on board item 97: "needs a better treatment"), offered side by
@@ -82,6 +85,11 @@ const TAB_RING_CLEAR := 3.0
 			(_buttons[id] as IconButton).quiet_pick = _well()
 			_paint_word(id)
 		queue_redraw()
+		pick_look_changed.emit(value)
+## The strip is one keyboard stop (UI_TASTE I2, T-S5; set before the items are added, with
+## focusable): Tab reaches the picked item alone, and the arrow keys along the strip move the pick
+## and the focus. Off, every item is its own stop.
+@export var one_stop: bool = false
 
 var selected: StringName = &""
 
@@ -130,6 +138,8 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.tab_item = show_labels and not chip
 	button.quiet_pick = _well()
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
+	if focusable and one_stop:
+		button.gui_input.connect(_on_item_input.bind(id))
 	if button.tab_item:
 		button.focus_entered.connect(queue_redraw)
 		button.focus_exited.connect(queue_redraw)
@@ -161,6 +171,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	add_child(item)
 	_buttons[id] = button
 	_items[id] = item
+	_sync_stops()
 	return button
 
 
@@ -219,13 +230,17 @@ func select(id: StringName) -> void:
 	if not id.is_empty() and not _buttons.has(id):
 		push_warning("IconRail: unknown item %s" % id)
 		return
-	if _buttons.has(selected):
-		_buttons[selected].active = _held_active.has(selected)
-		_paint_word(selected)
+	# The pick moves first: the word left behind is painted against the new pick, else it keeps the
+	# picked cream and vanishes on the parchment (ui-mix-settings r2).
+	var was := selected
 	selected = id
+	if _buttons.has(was):
+		_buttons[was].active = _held_active.has(was)
+		_paint_word(was)
 	if _buttons.has(id):
 		_buttons[id].active = true
 		_paint_word(id)
+	_sync_stops()
 	_animate_indicator()
 	selection_changed.emit(id)
 
@@ -324,6 +339,41 @@ func is_item_visible(id: StringName) -> bool:
 func grab_item_focus(id: StringName) -> void:
 	if focusable and _buttons.has(id) and is_item_visible(id):
 		(_buttons[id] as Control).grab_focus()
+
+
+## Under one_stop only the picked item is a Tab stop; the rest take focus from a click alone.
+func _sync_stops() -> void:
+	if not focusable:
+		return
+	for id: StringName in _buttons:
+		var stop := not one_stop or id == selected or selected.is_empty()
+		(_buttons[id] as Control).focus_mode = Control.FOCUS_ALL if stop else Control.FOCUS_CLICK
+
+
+## Under one_stop the arrow keys along the strip move the pick and the focus to the next shown item,
+## wrapping at the ends (a tab list's keys, UI_TASTE I2).
+func _on_item_input(event: InputEvent, id: StringName) -> void:
+	var back := &"ui_up" if vertical else &"ui_left"
+	var ahead := &"ui_down" if vertical else &"ui_right"
+	var step := 0
+	if event.is_action_pressed(back, true):
+		step = -1
+	elif event.is_action_pressed(ahead, true):
+		step = 1
+	if step == 0:
+		return
+	var shown: Array[StringName] = []
+	for other: StringName in _buttons:
+		if is_item_visible(other):
+			shown.append(other)
+	var at := shown.find(id)
+	if at < 0:
+		return
+	var next := shown[posmod(at + step, shown.size())]
+	(_buttons[id] as Control).accept_event()
+	if auto_select:
+		_on_item_pressed(next)
+	grab_item_focus(next)
 
 
 func _on_item_pressed(id: StringName) -> void:

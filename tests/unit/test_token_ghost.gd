@@ -550,5 +550,5 @@ func test_the_option_has_a_tooltip_and_the_menu_row_label() -> void:
 	add_child_autofree(menu)
 	assert_ne(menu.token_ghost_check.tooltip_text, "")
 	assert_eq(
-		(menu.token_ghost_check.get_parent().get_node("Label") as Label).text, "Token ghost"
+		menu.layout.card_of("TokenGhost").title_label.text, "Token ghost"
 	)

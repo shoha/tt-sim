@@ -68,6 +68,9 @@ func test_the_section_rail_offers_three_picks() -> void:
 	rail.pick_look = IconRail.PickLook.TAB
 	assert_eq(audio.theme_type_variation, &"RailTabGlyphActive", "TAB: the ink tab's glyph")
 	assert_true(rail._tab())
+	rail.select(&"Graphics")
+	assert_eq(word.theme_type_variation, &"RailLabel", "the word left behind goes back to the caption")
+	assert_eq(audio.theme_type_variation, &"RailTabGlyph")
 
 
 func test_settings_puts_its_sections_on_the_content_column() -> void:
@@ -78,11 +81,13 @@ func test_settings_puts_its_sections_on_the_content_column() -> void:
 	assert_eq(rail.pick_look, SettingsMenu.SECTION_PICK)
 	assert_eq(SettingsMenu.SECTION_PICK, IconRail.PickLook.TAB, "the default: the folder tab")
 	assert_eq(rail.alignment, BoxContainer.ALIGNMENT_BEGIN, "not centred in the sheet")
+	# The first chip (LABEL_CHIP_PAD past its word) starts on the cards' left edge (UI mix card 3).
 	var margin := rail.get_parent() as MarginContainer
+	var cards := margin.get_theme_constant(&"margin_left", SettingsLayout.CARDS_MARGIN)
 	assert_eq(
-		margin.get_theme_constant(&"margin_left"),
-		margin.get_theme_constant(&"margin_left", &"TabContentMargin"),
-		"the words start where the section's rows start"
+		float(margin.get_theme_constant(&"margin_left")) - IconRail.LABEL_CHIP_PAD,
+		float(cards),
+		"the first chip starts where the cards start"
 	)
 
 

@@ -126,13 +126,13 @@ func _define_labels() -> void:
 	define_variant_style("Count", "Label", {font = font_count, font_size = SIZE_BODY})
 	define_variant_style("SectionHeader", "Label", heading)
 	define_variant_style("PanelHeader", "Label", heading)
-	define_variant_style("RailLabel", "Label", caption)
 	# One word under a rail icon (Unsaved under Save), narrow enough for a 46 px item.
 	# (and the key in a rail item's corner: the caption size, the 14 px floor, T2).
 	define_variant_style("RailNote", "Label", inherit(caption, {font_size = SIZE_CAPTION}))
-	# A rail item's key in its corner: ink, not the soft role (2.8:1 on a picked item's wash in
-	# round 3), and cream on the picked item's ink pebble, like its glyph and its label.
+	# A rail item's key and word: ink, not the soft role (a key 2.8:1 on a picked wash in round 3; a
+	# tab word 3.8:1 at 720, ui-mix-settings r4), cream on the picked item's ink pebble.
 	var on_state := {font_color = c(ThemeColors.ON_STATE)}
+	define_variant_style("RailLabel", "Label", inherit(caption, {font_color = text}))
 	define_variant_style("RailKey", "Label", inherit(caption, {font_color = text}))
 	define_variant_style("RailKeyActive", "Label", inherit(caption, on_state))
 	define_variant_style("RailLabelActive", "Label", inherit(caption, on_state))

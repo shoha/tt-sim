@@ -1,7 +1,8 @@
 extends GutTest
 
-## The Settings chrome follows the menu rule: a shared header with the close
-## button in it, Apply as the single accent action, and a quiet Reset.
+## The Settings chrome follows the mix (UI mix card 3): the header says changes apply at once and
+## holds the search field, with no close X; the footer is More below at the left, then Reset this
+## section as a ghost pebble and Done, the sheet's one sunflower pebble, at the right.
 
 const MENU_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 
@@ -13,24 +14,37 @@ func before_each() -> void:
 	add_child_autofree(_menu)
 
 
-func test_apply_is_the_only_accent_action() -> void:
-	# Apply leads only while something is unsaved; Reset all stays a quiet pebble, its ink
-	# softened while nothing differs from the defaults (SettingsSession.refresh).
-	_menu.vsync_check.button_pressed = not _menu.vsync_check.button_pressed
-	await wait_process_frames(2)
-	assert_eq(_menu.apply_button.theme_type_variation, &"PebblePrimary")
-	assert_ne(_menu.reset_button.theme_type_variation, &"PebblePrimary")
-	assert_eq(_menu.reset_button.text, "Reset all")
-	assert_eq(_menu.apply_button.text, "Apply")
+func test_done_is_the_only_primary_and_reset_is_a_ghost() -> void:
+	assert_eq(_menu.done_button.kind, Pebble.Kind.PRIMARY)
+	assert_eq(_menu.done_button.words, "Done")
+	assert_eq(_menu.reset_button.kind, Pebble.Kind.GHOST)
+	assert_eq(_menu.reset_button.words, "Reset this section")
+	assert_eq(_menu.reset_button.icon_name, "restore")
+	var primaries := 0
+	for node in _menu.find_children("*", "Pebble", true, false):
+		if (node as Pebble).kind == Pebble.Kind.PRIMARY:
+			primaries += 1
+	assert_eq(primaries, 1, "one bright fill per screen")
 
 
-func test_footer_puts_the_primary_last_and_hugs_the_right() -> void:
-	var footer := _menu.apply_button.get_parent() as HBoxContainer
-	assert_eq(footer.alignment, BoxContainer.ALIGNMENT_END)
-	assert_lt(_menu.reset_button.get_index(), _menu.apply_button.get_index())
+func test_footer_order() -> void:
+	var names: Array = _menu.footer.get_children().map(
+		func(node: Node) -> String: return String(node.name)
+	)
+	assert_eq(names, ["MoreBelow", "Spacer", "ResetButton", "DoneButton"])
 
 
-func test_header_carries_the_title_and_the_close_button() -> void:
+func test_header_carries_the_title_caption_and_search_but_no_close() -> void:
 	assert_eq(_menu.header.title_label.text, "Settings")
-	assert_same(_menu.close_button, _menu.header.close_button)
-	assert_true(_menu.header.close_requested.is_connected(_menu._on_close_pressed))
+	assert_eq(_menu.header.caption_label.text, SettingsMenu.CAPTION)
+	assert_null(_menu.header.close_button, "Done and Escape close the sheet")
+	assert_true(_menu.search_box is InsetField)
+	assert_true(_menu.search_box.search)
+
+
+func test_done_closes_the_sheet() -> void:
+	var state := {"closed": false}
+	_menu.closed.connect(func() -> void: state.closed = true)
+	_menu.done_button.pressed.emit()
+	await wait_seconds(0.8)
+	assert_true(state.closed, "Done closes the sheet")

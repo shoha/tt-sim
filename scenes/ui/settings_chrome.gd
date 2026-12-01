@@ -1,24 +1,29 @@
 class_name SettingsChrome
 extends RefCounted
 
-## Two small signs the Settings sheet gives about itself, beside its rows (SettingsSession loads
+## Two small signs the Settings sheet gives about itself, beside its cards (SettingsSession loads
 ## this by path and calls refresh() whenever the controls change):
 ##
-## - "More below": a tab whose rows run past its bottom edge says so in words in a line kept free
-##   above the footer rule, and the line goes (fades) once the scroll has reached the end. The
-##   bottom fade (ScrollFade) shows rows are cut; the words say groups follow (T-S5). The line
-##   keeps its height whether shown or not, so nothing jumps as the scroll moves.
-## - A small-text warning under Interface size: a fixed size picked on a window so small that the
+## - "More below": a tab with a card below the list's foot says so at the footer's left, a
+##   quiet ghost pebble with a down chevron (the mix's footer), which scrolls a page when pressed;
+##   it fades out once the scroll has reached the end. It keeps its place in the footer whether
+##   shown or not, so nothing jumps as the scroll moves. The list's height is snapped to whole
+##   cards (SettingsMenu._snap_list), so no sliver of a card stands over the footer.
+## - A small-text warning on the Text size card: a fixed size picked on a window so small that the
 ##   caption would draw under InterfaceSize.CAPTION_FLOOR_PX physical px (100% on a 720p window
 ##   draws 9). Auto never lands there.
 
-const MORE_TEXT := "↓  More below"
+const MORE_TEXT := "More below"
 const SMALL_TEXT := "Text is very small at this window size. Auto picks a readable size."
+## How much of the list one press of More below scrolls.
+const PAGE_SHARE := 0.75
 
 var _menu: SettingsMenu
-var _more: Label
+var _more: Pebble
 var _warning: Label
 var _tween: Tween
+## The alpha the running fade heads for.
+var _more_goal := -1.0
 
 
 func _init(menu: SettingsMenu) -> void:
@@ -28,22 +33,51 @@ func _init(menu: SettingsMenu) -> void:
 func start() -> void:
 	_build_more()
 	_build_warning()
+	_build_fade()
 	refresh()
 
 
-## Re-reads the scroll position and the Interface size choice.
+## A card the list's foot cuts (any tab but Display, whose height the sheet snaps to) fades under
+## a MoreBelowFade band in the sheet's colour, so it reads as continuing, not as a sliver.
+func _build_fade() -> void:
+	var fade := MoreBelowFade.new()
+	fade.source = _current
+	fade.band_role = ThemeColors.PANE
+	_menu.tab_container.get_parent().add_child(fade)
+
+
+## Re-reads the scroll position and the Text size choice.
 func refresh() -> void:
 	_update_more()
 	_update_warning()
 
 
-## Whether the visible tab has rows below the part on show.
+## Whether a shown card of the visible tab ends below the list's foot: the content's height from its
+## cards' own places in the list, less the scroll, against the list's height. Local places, not
+## global rects or the scroll bar: those lag a layout or follow the sheet's open animation (r2
+## showed More below on Interface's three cards, r3 on Sound under the pill strip, look A).
 func more_below() -> bool:
-	var tab := _menu.tab_container.get_current_tab_control() as ScrollContainer
-	if tab == null or not _menu.tab_container.visible:
+	return content_below(_current())
+
+
+## Whether `tab`'s content reaches more than 1 px past its foot at its scroll. Pure on the layout.
+static func content_below(tab: ScrollContainer) -> bool:
+	if tab == null or not tab.is_visible_in_tree():
 		return false
-	var bar := tab.get_v_scroll_bar()
-	return bar.max_value - bar.page > 1.0 and bar.value + bar.page < bar.max_value - 1.0
+	var margin := tab.get_node(^"Margin") as Control
+	var content := tab.get_node(^"Margin/Content") as Control
+	var bottom := 0.0
+	for child in content.get_children():
+		var block := child as Control
+		if block and block.visible:
+			bottom = maxf(bottom, block.position.y + block.size.y)
+	# The scroll container places its child at minus the scroll, so the margin's y holds it already.
+	var top := margin.position.y + content.position.y
+	return top + bottom > tab.size.y + 1.0
+
+
+func _current() -> ScrollContainer:
+	return _menu.tab_container.get_current_tab_control() as ScrollContainer
 
 
 ## Whether the picked Interface size would draw the caption role under the floor on this window.
@@ -59,16 +93,17 @@ func small_text() -> bool:
 
 func _build_more() -> void:
 	var tabs := _menu.tab_container
-	var column := tabs.get_parent()
-	_more = Label.new()
+	_more = Pebble.make(MORE_TEXT, "chevron-down", Pebble.Kind.GHOST)
 	_more.name = "MoreBelow"
-	_more.theme_type_variation = &"Caption"
-	_more.text = MORE_TEXT
-	_more.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_more.tooltip_text = "Scroll down this section"
+	# The scroll follows the keyboard focus, so the pebble is for the pointer alone.
+	_more.focus_mode = Control.FOCUS_NONE
 	_more.modulate.a = 0.0
-	column.add_child(_more)
-	column.move_child(_more, tabs.get_index() + 1)
+	_more.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_more.pressed.connect(_scroll_page)
+	var footer := _menu.reset_button.get_parent()
+	footer.add_child(_more)
+	footer.move_child(_more, 0)
 	for tab in tabs.get_children():
 		var scroll := tab as ScrollContainer
 		if scroll:
@@ -78,7 +113,17 @@ func _build_more() -> void:
 			# A redraw follows every layout that settles the bar (a wrapped line, a freshly shown
 			# tab), where a change signal can come while the sizes are still the first guess.
 			scroll.draw.connect(_update_more)
+			# The strip's look sets the list's height (A's strip is taller), so the list resizing
+			# after a look is built reads again.
+			scroll.resized.connect(_update_more)
 	tabs.tab_changed.connect(_on_tab_changed)
+	_menu.section_rail.pick_look_changed.connect(_on_tab_changed)
+
+
+func _scroll_page() -> void:
+	var tab := _current()
+	if tab:
+		tab.scroll_vertical += int(tab.size.y * PAGE_SHARE)
 
 
 func _on_scrolled(_value: float) -> void:
@@ -90,18 +135,30 @@ func _on_tab_changed(_index: int) -> void:
 
 
 func _update_more() -> void:
-	var wanted := 1.0 if more_below() else 0.0
+	var on := more_below()
+	_more.mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+	var wanted := 1.0 if on else 0.0
+	# A fade already heading there runs on: the list redraws every frame while the sheet opens, and
+	# a tween restarted each frame never takes a step (r4).
+	var fading := _tween != null and _tween.is_running()
+	if fading and is_equal_approx(_more_goal, wanted):
+		return
+	# A fade heading the other way stops, even when the pebble still stands where it is wanted: a
+	# sheet opened onto Sound reads "below" while its list is 0 px tall, starts the fade in, then
+	# reads "nothing below" in the same frame at alpha 0. Skipping that read left the fade running to
+	# 1 with nothing below (r4b; the board shots' "more below false, alpha 1.00").
+	if fading:
+		_tween.kill()
+	_more_goal = wanted
 	if is_equal_approx(_more.modulate.a, wanted):
 		return
-	if _tween:
-		_tween.kill()
 	_tween = _more.create_tween()
 	_tween.tween_property(_more, "modulate:a", wanted, UiMotion.fade_s(UiMotion.STATE_S))
 
 
 func _build_warning() -> void:
-	var block := _menu.find_child("RowBlock_InterfaceSize", true, false)
-	if block == null:
+	var card: SettingCard = _menu.layout.card_of("InterfaceSize")
+	if card == null:
 		return
 	_warning = Label.new()
 	_warning.name = "SmallTextWarning"
@@ -111,7 +168,7 @@ func _build_warning() -> void:
 	_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_warning.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_warning.visible = false
-	block.add_child(_warning)
+	card.title_label.get_parent().add_child(_warning)
 
 
 func _update_warning() -> void:

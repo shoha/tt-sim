@@ -1098,91 +1098,91 @@ separators, apart from Return to title); it emits `room_requested`, which
 
 ## Settings Menu
 
-Tabbed settings interface (`scenes/ui/settings_menu.gd`) with eight sections: Audio, Graphics,
-Accessibility, Grid, Controls, Network, Updates and About. Sections are chosen from a labelled
-`IconRail` (`SECTIONS` in `settings_menu.gd`) rather than the `TabContainer`'s own tab bar, which
-is hidden (`tabs_visible = false`); the rail drives `tab_container.current_tab` instead. The rail
-drops its labels when the canvas is under `COMPACT_HEIGHT` (560 logical px, a 150% interface on a
-720p window). The menu selects
-its first section in `_ready`, before the rail has laid out its items; the rail's accent
-underline is placed from the items' laid-out rects after every sort of the rail
-(`sort_children`), so it sits under the selected section from the first frame (it read every
-item at x = 0 and sat at x = 18 under no section until 2026-10-09). The header is a closable
-`MenuHeader` with the search box (`%SearchBox`) between title and close button;
-`close_button` is `header.close_button`.
+The mix's Settings (UI mix card 3, 2026-12-01; the owner's "Good: build it" on board item 81): a
+`SheetPanel` sheet on the scrim, "Settings" over "Changes apply at once." with the search field
+(`%SearchBox`, an `InsetField` with its magnifier) at the right, six sections across the top
+(Display, Sound, Controls, Interface, Network, About), one `SettingCard` per setting, and a footer
+of More below, Reset this section (a ghost `Pebble`) and Done (the sheet's one sunflower `Pebble`,
+which closes it, as Escape does; there is no close X). Sections are chosen from a labelled
+`IconRail` (`SECTIONS` in `settings_menu.gd`) rather than the `TabContainer`'s own tab bar, which is
+hidden; the rail drives `tab_container.current_tab`. The mix's mock drew the sections as tab
+pebbles; the rail stays because `TabPebbles` would lose the owner's three pick looks (A ink pill, B
+folder tab on a rule, the default, C sunken well, behind `IconRail.STRIP_PICK`, board item 103). The
+header's soft rule follows the look live (`IconRail.pick_look_changed`): hidden under B, whose ink
+rule heads the page, shown under A and C. The rail drops its labels under `COMPACT_HEIGHT` (560
+logical px).
 
-### Structure: groups, sentences, search (2026-11-15, card ui-settings)
+### Structure: cards, sentences, search (card ui-settings 2026-11-15; cards since UI mix card 3)
 
 `settings_menu.tscn` still declares every row (an `HBoxContainer`, a `Label`, then the control with
-its unique name), so no code that reads a control changed. When the menu opens,
-`SettingsLayout` (`scenes/ui/settings_layout.gd`) moves the rows under group headings as
-`SettingsSpec` (`settings_spec.gd`) says: each tab is a list of groups (a `Heading` title and a
-quiet `Reset` button), each group a list of rows, each row a `RowBlock_<Row>` holding the row and
-its one-sentence `Caption` description (players do not hover, so the tooltip is the long form and
-the sentence the short one). Graphics reads Look and quality, Display, View and camera, Effects,
-Water, Performance, then the Advanced `Foldout` (ambient occlusion, reflections, global
-illumination, renderer). Accessibility holds Interface size (and text), Reduce motion and Wind
-motion. No colour-vision setting exists: the status colours are already told apart for every
-colour-vision type and each carries an icon or words (UI_TASTE C9, C7). Spacing is the theme's:
-`BoxContainerGroups` (24 px) between groups, `BoxContainerSpaced` (12 px) between rows, the
-caption flush under its row; a disabled `Ghost` (a Reset with nothing to reset) is bare words, not a
-chip, and a slider's keyboard focus is a ring round its knob (`_knob_lit`; Godot has no focus
-style for sliders). The sheet keeps one height across tabs, so a short tab (Audio, About) leaves
-empty paper under its rows by design: the dialog does not jump when the section changes.
+its unique name) under the scene's eight tabs, so no code that reads a control changed. When the
+menu opens, `SettingsLayout` (`scenes/ui/settings_layout.gd`) makes the six tabs (Audio is Sound,
+Graphics is Display and takes the Grid rows, Updates joins About, Interface is made from Interface
+size, Reduce motion and Wind motion) and lays each row on its own `SettingCard` in
+`SettingsSpec.TABS` order: the row's label is the card's title (or the spec's `title`), the spec's
+sentence its second line, and what is left of the row its control, right-aligned and centred on
+the card's middle (a slider 212 px wide with its value to its left). There are no group headings.
+OptionButtons of at most four short choices show as `SegmentPills` and Text size (the Interface
+size option) as a stepped slider that commits on release (`SettingsMirrors`,
+`settings_mirrors.gd`): the OptionButton stays the model, hidden on its card, and the mirror
+follows it on every `SettingsSession.refresh`. Display ends with the Advanced `Foldout` (ambient
+occlusion, reflections, global illumination, renderer). The shortcut list (Controls) and the About
+credit lines stand without cards. The cards stand 12 px apart (`BoxContainerSpaced`) in the
+`SettingsCardsMargin` column, which starts on the sheet's content edge, and the first section
+chip starts on the cards' edge (`SectionRailMargin`).
 
 **Adding a setting row** (the card that brings one):
 
-1. Declare the row in `settings_menu.tscn` like its neighbours, anywhere under its tab's `Content`.
-2. Add `{"row": "<node name>", "desc": "<one plain sentence>"}` to a group of that tab in
-   `SettingsSpec.TABS`. A row the table misses is not lost: `SettingsLayout` puts it in a `More`
-   group at the end of its tab (and `test_no_row_is_left_outside_a_group` names it).
-3. Write and read it in `SettingsValues.write` / `show_saved` (`scenes/ui/settings_values.gd`, the
-   value tables behind `SettingsMenu._write_values` / `_show_saved_values`), give it its default in
-   `SettingsValues.show_defaults`, and add it to `SettingsSpec.APPLY_ONLY` if it should not preview.
+1. Declare the row in `settings_menu.tscn` like its neighbours, anywhere under a tab's `Content`.
+2. Add `{"row": "<node name>", "desc": "<one plain sentence>"}` to its tab in `SettingsSpec.TABS`
+   (the keys `title`, `desc_node`, `derived`, `attach`, `foldout`, `steps`, `bare` and `note` are
+   documented there). A row the table misses is not lost: `SettingsLayout` puts it on a card at
+   the end of its tab.
+3. Write and read it in `SettingsValues.write` / `show_saved` (`scenes/ui/settings_values.gd`), give
+   it its default in `SettingsValues.show_defaults`, and add it to `SettingsSpec.FULL_APPLY` when its
+   change needs `SettingsApply.all` (a window, a renderer, a resize, a shader warm-up) rather than the
+   preview, and to `SettingsSpec.UNDO_ROWS` when it can strand a player.
 
-**Chrome beside the rows** (`SettingsChrome`, `settings_chrome.gd`, loaded by `SettingsSession`):
-a "More below" line above the footer rule while the visible tab has rows past its bottom edge (it
-keeps its height and fades, so nothing jumps), and a small-text warning under Interface size when
-a fixed size would draw the caption under 13 physical px (100% on a 720p window; Auto, the first-run
-default, is 1.40 there). A group of one setting has no Reset; the others read "Defaults" while
-idle. Apply is a `Primary` only while something is unsaved, else bare; Reset all is a `Secondary`
-only while something differs from the defaults, else bare, and acts with an Undo toast
-(`SettingsSession.offer_undo` / `restore`).
+**Changes apply at once** (`SettingsSession`, `settings_session.gd`). There is no Apply and nothing
+unsaved: a change is gathered for one frame, applied and saved. Rows in `SettingsSpec.FULL_APPLY`
+(fullscreen, VSync, render scale, antialiasing, foliage edges, shadow cascades, ground detail, idle
+throttle, eye smoothing, look, renderer, P2P) run `SettingsApply.all`, once per change; the rest run
+the preview set (lo-fi, token shading and see-through, shadow quality, water, the rendering toggles,
+the grid). A slider previews while dragged and writes the file on release. The display rows that can
+strand a player (`SettingsSpec.UNDO_ROWS`: Fullscreen, Render scale, Renderer) offer Undo in a toast,
+which puts the value before the change back; the renderer's sentence says it takes effect on
+restart (`SettingsMenu.apply_startup_rendering_method` relaunches onto it then). The four
+preferences in `SettingsSpec.LIVE_DEFAULTS` save through their own handlers. Closing applies and
+saves whatever is still waiting (`finish`).
 
-**Search.** The box filters on the row's label, sentence, group and tab; every word typed must
-match. Groups holding a row whose name matches are listed before those that only mention the words
-in a sentence (`SettingsLayout._rank`); the field has no clear button of its own, Escape empties it. Groups and rail sections with no match hide, the sheet jumps to the first section that has
-one, and an empty result says so. The first Escape clears the box, the next closes the menu.
+**Chrome beside the cards** (`SettingsChrome`, `settings_chrome.gd`, loaded by `SettingsSession`):
+More below, a ghost pebble with a down chevron at the footer's left while the visible tab has cards
+past the list's foot (it fades, keeps its place, and scrolls a page when pressed; the keyboard
+reaches cards by focus, so it takes none), and a small-text warning on the Text size card when a
+fixed size would draw the caption under 13 physical px. The list's height is snapped to whole
+84 px card pitches (`SettingsMenu._snap_list`), so no sliver of a card stands over the footer; a
+card whose sentence wraps is taller, and `ScrollFade` fades the one the foot cuts. The scroll
+handle rests hidden (`ScrollBarFade`).
 
-**Unsaved changes and preview** (`SettingsSession`, `settings_session.gd`). The menu compares the
-controls' values (`_write_values` into a throwaway `ConfigFile`) with the values at load or the
-last Apply. The footer says `All changes applied` or `Unsaved changes: Apply keeps them` (text,
-not colour alone; the dirty line also takes the state tone), and Apply is off while nothing is
-unsaved. Rows not in `SettingsSpec.APPLY_ONLY` preview on the board as they move (lo-fi, token
-shading and see-through, shadow quality, water, the rendering toggles, the grid); the others
-(fullscreen, VSync, render scale, antialiasing, foliage edges, shadow cascades, ground detail,
-idle throttle, eye smoothing, look, renderer, P2P) wait for Apply. Closing with unsaved changes
-puts the saved values back on the controls and the board and shows a toast.
+**Search.** The field filters on each card's title, the row's old label, its sentence and its tab;
+every word typed must match. Cards whose title matches come before cards that only mention the
+words in a sentence (`SettingsLayout._rank`). Sections with no match hide in the rail, the sheet
+moves to the first section that has one, and an empty result says so. The first Escape clears the
+field, the next closes the menu.
 
-**Reset.** A group's `Reset` puts its controls on their defaults (sliders glide there over
-`UiMotion.STATE_S`, or snap under Reduce motion); it is off while the group is at defaults. The
-defaults are not listed twice: `SettingsSession` reads them from `_show_defaults(true)`, which
-sets the controls silently, plus `SettingsSpec.LIVE_DEFAULTS` for the four preferences that save
-the moment they change (Interface size, Reduce motion, the prerelease channel, the input device).
-`Reset all` in the footer is the whole-menu version.
+**Reset this section** puts the controls of the section on show on their defaults (sliders glide
+there over `UiMotion.STATE_S`, or snap under Reduce motion), applies them and offers Undo; it is off
+while that section is at its defaults. The defaults are not listed twice: `SettingsSession` reads
+them from `_show_defaults(true)` plus `SettingsSpec.LIVE_DEFAULTS`.
 
-**Keyboard and gamepad.** The section rail takes focus (`IconRail.focusable`); the menu opens with
-focus on the selected section. Tab walks the search box, the rail, each group's Reset and rows,
-then Reset all and Apply, and wraps (the panel's focus trap). The tabs' scroll follows focus
-(`follow_focus`), so a row reached by Tab is never left under the edge. Ctrl+Page Up and Page Down,
-or the gamepad shoulder buttons, step through the sections. Escape closes.
+**Keyboard and gamepad.** The section strip is one keyboard stop (`IconRail.one_stop`, UI_TASTE I2
+and T-S5): Tab reaches the picked section, Left and Right move the pick and the focus along the
+strip (wrapping), and Ctrl+Page Up and Page Down or the gamepad shoulder buttons step through the
+sections from anywhere in the sheet. The menu opens with focus on the picked section; Tab then walks
+each card's control, Reset this section and Done, and wraps. The tabs' scroll follows focus.
 
-**Size.** The sheet takes the canvas less 32 px on each side, up to 720 by 760 logical px
-(`_fit_panel`, on every canvas change), and keeps that height for every section so it does not
-jump; rows scroll inside it.
-
-The footer is end-aligned: `Reset all` is a quiet `Secondary` action, `Apply` carries the accent,
-and the status line stands at the start.
+**Size.** The sheet takes the canvas less 32 px on each side, up to the mix's 960 by 688 logical px
+(`_fit_panel`, on every canvas change, then `_snap_list`), and keeps that height for every section.
 
 ### Opening
 

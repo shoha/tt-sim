@@ -9,6 +9,10 @@ extends Control
 ## in and out over UiMotion.FEEDBACK_IN_S, and cuts under Reduce motion. It takes no input.
 ##
 ## Owned by a PaneStack (PaneStack.more_below_fade); it reads the stack's current pane's scroll.
+## A list outside a stack (the Settings sheet's tabs) gives `source` instead: the band then shows
+## only while a card stands cut by the list's foot, reaches no higher than that card's top (so a
+## whole card above it is never dimmed) and draws no chevron, the footer's More below saying it
+## (ui-mix-settings r3).
 
 ## The band's height in virtual px.
 const HEIGHT := 44.0
@@ -16,9 +20,15 @@ const HEIGHT := 44.0
 const FOOT_ALPHA := 0.96
 const CHEVRON_PX := 16.0
 
+## Returns the ScrollContainer on show, for a list outside a PaneStack (see above).
+var source: Callable
+## The colour role the band rises to (the surface the list stands on).
+var band_role: StringName = ThemeColors.SURFACE
+
 var _stack: PaneStack
 var _amount: float = 0.0
 var _last_amount: float = -1.0
+var _reach := HEIGHT
 
 
 func _init() -> void:
@@ -33,6 +43,9 @@ func _ready() -> void:
 
 ## Whether the pane on show can scroll further down.
 func more_below() -> bool:
+	if source.is_valid():
+		_reach = cut_reach(source.call() as ScrollContainer)
+		return _reach > 0.0
 	if _stack == null or not _stack.has_pane(_stack.current):
 		return false
 	var wrapper: ScrollContainer = _stack.wrapper_of(_stack.current)
@@ -40,6 +53,25 @@ func more_below() -> bool:
 		return false
 	var bar := wrapper.get_v_scroll_bar()
 	return bar.max_value - bar.page > 1.0 and bar.value + bar.page < bar.max_value - 1.0
+
+
+## How much of the card the foot of `scroll` cuts shows above it (at most HEIGHT), or 0 when no
+## shown block of its list (Margin/Content's children) stands across the foot.
+static func cut_reach(scroll: ScrollContainer) -> float:
+	if scroll == null or not scroll.is_visible_in_tree():
+		return 0.0
+	var content := scroll.get_node_or_null(^"Margin/Content")
+	if content == null:
+		return 0.0
+	var foot := scroll.get_global_rect().end.y
+	for child in content.get_children():
+		var block := child as Control
+		if block == null or not block.visible:
+			continue
+		var r := block.get_global_rect()
+		if r.position.y < foot - 0.5 and r.end.y > foot + 0.5:
+			return minf(foot - r.position.y, HEIGHT)
+	return 0.0
 
 
 ## How much of the band shows now, 0 to 1.
@@ -61,18 +93,18 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _amount <= 0.0:
 		return
-	var surface := ThemeColors.of(self, ThemeColors.SURFACE)
+	var surface := ThemeColors.of(self, band_role)
 	var clear := surface
 	clear.a = 0.0
 	var foot := surface
 	foot.a = FOOT_ALPHA * _amount
-	var top := maxf(size.y - HEIGHT, 0.0)
+	var top := maxf(size.y - _reach, 0.0)
 	var band := PackedVector2Array(
 		[Vector2(0.0, top), Vector2(size.x, top), Vector2(size.x, size.y), Vector2(0.0, size.y)]
 	)
 	draw_polygon(band, PackedColorArray([clear, clear, foot, foot]))
 	var chevron := IconButton.load_icon("chevron-right")
-	if chevron == null:
+	if chevron == null or source.is_valid():
 		return
 	var tint := ThemeColors.of(self, ThemeColors.TEXT_SOFT)
 	tint.a = _amount
