@@ -405,7 +405,7 @@ func _shape(row: Control, spec: Dictionary) -> void:
 		elif child is OptionButton:
 			var option := child as OptionButton
 			if bool(spec.get("steps", false)):
-				mirrors.add_steps(option, _auto_at(option))
+				mirrors.add_steps(option, _auto_at(option), _auto_word(option))
 			elif SettingsMirrors.fits_pills(option):
 				mirrors.add_pills(option)
 
@@ -430,6 +430,13 @@ func _auto_at(option: OptionButton) -> Callable:
 				var auto := RenderScale.render_size(RenderScale.AUTO, size, factor, base.call())
 				return roundi(auto.x / full.x * 100.0) if full.x > 0.0 else RenderScale.FULL
 	return Callable()
+
+
+## The value word while Auto is the choice, or "" for the knob's percent. Render scale's Auto draws
+## the screen's own pixels (the full render from 1080p up, the window's size below it), so its
+## word is "Native": a percent under 100 would read as a lowered setting (ui-mix-settings r4).
+static func _auto_word(option: OptionButton) -> String:
+	return "Native" if String(option.name) == "RenderScaleOption" else ""
 
 
 func _collect_controls(row: Node, group: Dictionary, derived: bool) -> void:

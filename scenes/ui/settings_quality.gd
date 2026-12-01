@@ -49,9 +49,14 @@ func _init(menu: SettingsMenu) -> void:
 	_note_row = menu.get_node("%QualityNoteRow")
 	_note = menu.get_node("%QualityNote")
 	_option.clear()
-	for preset in QualityPreset.CHOICES:
+	# Low to high, left to right, like Shadow quality's pills beside it (ui-mix-settings r4); Custom
+	# stands apart at the end (SegmentPills.set_apart).
+	var low_first := QualityPreset.CHOICES.duplicate()
+	low_first.reverse()
+	for preset in low_first:
 		_option.add_item(QualityPreset.LABELS[preset], preset)
 	_option.add_item(QualityPreset.LABELS[QualityPreset.CUSTOM], CUSTOM_ITEM)
+	_option.set_meta(SettingsMirrors.APART_META, CUSTOM_ITEM)
 	_option.tooltip_text = TOOLTIP
 	_button.tooltip_text = REDETECT_TOOLTIP
 	_option.item_selected.connect(_on_preset_selected)

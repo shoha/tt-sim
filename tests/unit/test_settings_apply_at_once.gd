@@ -119,6 +119,7 @@ func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
 	auto.pressed.emit()
 	assert_eq(option.get_selected_id(), RenderScale.AUTO, "the pill picks Auto")
 	assert_true(auto.button_pressed)
+	assert_eq(words.text, "Native", "Auto names the screen's own pixels, not a lowered percent")
 	# The knob stands where Auto lands on this window, which a headless run sizes as it likes.
 	var stop := 0 if slider.value > 0.0 else 1
 	slider.value = stop
@@ -130,7 +131,7 @@ func test_render_scale_is_a_stepped_slider_with_an_auto_pill() -> void:
 
 func test_a_toast_never_overlaps_the_sheet() -> void:
 	# ui-mix-settings r3, ruling 3: under the sheet when the gap under it holds the toast and 8 px,
-	# else over it, else the Undo goes inline on the card that changed.
+	# else over it. Settings itself raises no toast for a change (r4: the footer's Undo).
 	var sheet := _menu.get_node("CenterContainer/PanelContainer") as Control
 	assert_true(sheet.is_in_group(ToastContainer.KEEP_CLEAR_GROUP), "the whole sheet is kept clear")
 	var gap := ToastContainer.KEEP_GAP_PX
@@ -144,19 +145,54 @@ func test_a_toast_never_overlaps_the_sheet() -> void:
 	assert_eq(ToastContainer.clear_foot(740.0, column, high, 780.0), 100.0 - gap, "else over it")
 	assert_true(ToastContainer.room_beside(keep[0], 58.0, 0.0, 1080.0), "1080: room")
 	var at_720 := Rect2(342, 41, 688, 688)
-	assert_false(ToastContainer.room_beside(at_720, 58.0, 0.0, 771.0), "720: inline")
+	assert_false(ToastContainer.room_beside(at_720, 58.0, 0.0, 771.0), "720: no room")
 
 
-func test_an_undo_with_no_room_beside_the_sheet_goes_on_its_card() -> void:
-	var card: SettingCard = _menu.layout.card_of("RenderScale")
-	var undone := [false]
-	var pebble: Pebble = card.offer_undo(func() -> void: undone[0] = true, 8.0, "Render scale changed")
-	assert_eq(pebble.get_parent(), card.title_label.get_parent(), "on the card's note line")
+func test_undo_has_one_home_in_the_footer_and_names_the_newest_change() -> void:
+	# ui-mix-settings r4, ruling 4: the footer's free middle, at every size, moving nothing.
+	var spacer := _menu.done_button.get_parent().get_node("Spacer") as Control
+	await wait_process_frames(3)
+	var done_at := _menu.done_button.position
+	var option := _menu.render_scale_option
+	var before := option.get_selected_id()
+	_pick(option, 85 if before != 85 else 75)
+	await wait_process_frames(2)
+	_pick(option, RenderScale.FULL)
+	await wait_process_frames(2)
+	var note := spacer.get_node_or_null("FooterUndo") as Control
+	assert_not_null(note, "the footer offers Undo")
+	assert_eq(spacer.get_child_count(), 1, "one Undo at a time")
+	assert_eq((note.get_node("Words") as Label).text, "Render scale 100%.", "the newest change")
+	var pebble := note.get_node("Undo") as Pebble
 	assert_eq(pebble.kind, Pebble.Kind.GHOST)
-	pebble.pressed.emit()
-	assert_true(undone[0], "pressing it undoes")
 	await wait_process_frames(1)
-	assert_null(card.find_child("InlineUndo", true, false), "and it goes")
+	assert_eq(_menu.done_button.position, done_at, "nothing moves")
+	pebble.pressed.emit()
+	await wait_process_frames(2)
+	assert_eq(option.get_selected_id(), 85 if before != 85 else 75, "Undo reverts the newest")
+	assert_null(spacer.get_node_or_null("FooterUndo"), "and the line goes")
+
+
+func test_a_fresh_install_is_the_defaults_and_reset_keeps_it() -> void:
+	# ui-mix-settings r4, ruling 3: a fresh install (no settings file) shows the defaults table,
+	# Reset is quiet on every tab, and Reset on every tab leaves the fresh values unchanged.
+	if FileAccess.file_exists(Paths.SETTINGS_PATH):
+		DirAccess.remove_absolute(Paths.SETTINGS_PATH)
+	var fresh: SettingsMenu = MENU_SCENE.instantiate()
+	add_child_autofree(fresh)
+	await wait_process_frames(2)
+	var defaults: Dictionary = fresh.session.defaults()
+	var shown: Dictionary = fresh.session.read_all()
+	for key in defaults:
+		assert_true(SettingsSession.same(shown[key], defaults[key]), "%s fresh = default" % key)
+	assert_eq(fresh.render_scale_option.get_selected_id(), RenderScale.AUTO, "Auto is the default")
+	assert_true(fresh.session.all_at_defaults(), "every section at its defaults")
+	for group in fresh.layout.groups:
+		fresh.session.reset_group(group)
+	await wait_process_frames(2)
+	var after: Dictionary = fresh.session.read_all()
+	for key in shown:
+		assert_true(SettingsSession.same(after[key], shown[key]), "%s kept by Reset" % key)
 
 
 func test_the_cards_end_on_the_footer_and_search_edge() -> void:

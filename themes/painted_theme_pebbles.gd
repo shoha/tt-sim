@@ -160,6 +160,9 @@ func _define_pebble_buttons() -> void:
 	)
 	segment.hover_pressed = seg_on_hover
 	segment.disabled = hollow(seg)
+	# A pill that cannot be picked (Quality's Custom while the rows name a preset) keeps ink words:
+	# the hollow outline alone says it is unavailable. The off role read 4.51:1 at 720 (r4, P3-7).
+	segment.font_disabled_color = c(ThemeColors.TEXT)
 	segment.focus = ring(SEGMENT_RADIUS)
 	segment.font = font_strong
 	segment.font_size = SIZE_CAPTION

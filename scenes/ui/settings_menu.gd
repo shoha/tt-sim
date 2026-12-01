@@ -495,8 +495,8 @@ func _on_after_animate_in() -> void:
 
 
 ## The footer, left to right: More below (SettingsChrome adds it), then Reset this section and
-## Done at the right. A toast (the Undo after a display change) never covers the sheet: it stands
-## under or over it, or the change offers Undo inline (SettingsSession._offer_undo).
+## Done at the right. The spacer between them is Undo's one home (SettingsSession.footer_undo);
+## another toast never covers the sheet: it stands under or over it (KEEP_CLEAR_GROUP).
 func _build_footer() -> void:
 	($CenterContainer/PanelContainer as Control).add_to_group(ToastContainer.KEEP_CLEAR_GROUP)
 	var spacer := Control.new()

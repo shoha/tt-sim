@@ -38,7 +38,7 @@ const TABS := {
 		{
 			"row": "RenderScale",
 			"steps": true,
-			"desc": "How many pixels the board draws. Lower is faster on a slow card; menus stay sharp.",
+			"desc": "Lower draws the board faster; menus stay sharp.",
 		},
 		{
 			"row": "Quality",

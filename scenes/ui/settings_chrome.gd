@@ -22,6 +22,8 @@ var _menu: SettingsMenu
 var _more: Pebble
 var _warning: Label
 var _tween: Tween
+## The alpha the running fade heads for.
+var _more_goal := -1.0
 
 
 func _init(menu: SettingsMenu) -> void:
@@ -50,18 +52,28 @@ func refresh() -> void:
 	_update_warning()
 
 
-## Whether a shown card of the visible tab ends below the list's foot (read from the cards, not
-## the scroll bar, whose range can lag a layout: r2 showed More below on Interface's three cards).
+## Whether a shown card of the visible tab ends below the list's foot: the content's height from its
+## cards' own places in the list, less the scroll, against the list's height. Local places, not
+## global rects or the scroll bar: those lag a layout or follow the sheet's open animation (r2
+## showed More below on Interface's three cards, r3 on Sound under the pill strip, look A).
 func more_below() -> bool:
-	var tab := _current()
+	return content_below(_current())
+
+
+## Whether `tab`'s content reaches more than 1 px past its foot at its scroll. Pure on the layout.
+static func content_below(tab: ScrollContainer) -> bool:
 	if tab == null or not tab.is_visible_in_tree():
 		return false
-	var foot := tab.get_global_rect().end.y
-	for child in tab.get_node(^"Margin/Content").get_children():
+	var margin := tab.get_node(^"Margin") as Control
+	var content := tab.get_node(^"Margin/Content") as Control
+	var bottom := 0.0
+	for child in content.get_children():
 		var block := child as Control
-		if block and block.visible and block.get_global_rect().end.y > foot + 1.0:
-			return true
-	return false
+		if block and block.visible:
+			bottom = maxf(bottom, block.position.y + block.size.y)
+	# The scroll container places its child at minus the scroll, so the margin's y holds it already.
+	var top := margin.position.y + content.position.y
+	return top + bottom > tab.size.y + 1.0
 
 
 func _current() -> ScrollContainer:
@@ -101,7 +113,11 @@ func _build_more() -> void:
 			# A redraw follows every layout that settles the bar (a wrapped line, a freshly shown
 			# tab), where a change signal can come while the sizes are still the first guess.
 			scroll.draw.connect(_update_more)
+			# The strip's look sets the list's height (A's strip is taller), so the list resizing
+			# after a look is built reads again.
+			scroll.resized.connect(_update_more)
 	tabs.tab_changed.connect(_on_tab_changed)
+	_menu.section_rail.pick_look_changed.connect(_on_tab_changed)
 
 
 func _scroll_page() -> void:
@@ -124,6 +140,11 @@ func _update_more() -> void:
 	var wanted := 1.0 if on else 0.0
 	if is_equal_approx(_more.modulate.a, wanted):
 		return
+	# A fade already heading there runs on: the list redraws every frame while the sheet opens, and
+	# a tween restarted each frame never takes a step (r4: More below stuck on with nothing below).
+	if _tween and _tween.is_running() and is_equal_approx(_more_goal, wanted):
+		return
+	_more_goal = wanted
 	if _tween:
 		_tween.kill()
 	_tween = _more.create_tween()

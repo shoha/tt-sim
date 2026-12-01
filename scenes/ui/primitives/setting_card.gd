@@ -23,8 +23,6 @@ var sentence_label: Label
 
 var _row: HBoxContainer
 var _slot: CenterContainer
-## The inline Undo on show (offer_undo), or null.
-var _undo: Pebble
 
 
 func _init() -> void:
@@ -85,38 +83,3 @@ func set_control(new_control: Control) -> void:
 	control = new_control
 	if control:
 		_slot.add_child(control)
-
-
-## Offers `undo` for `seconds` as a ghost "Undo" pebble on a line under the sentence: the Settings
-## sheet's Undo when no toast fits beside the sheet (ui-mix-settings r3, a 720p window). Pressing
-## it runs `undo`; either way the line then goes. A second offer replaces the first.
-func offer_undo(undo: Callable, seconds: float, tooltip: String = "") -> Pebble:
-	clear_undo()
-	var pebble := Pebble.make("Undo", "arrow-back-up", Pebble.Kind.GHOST)
-	pebble.name = "InlineUndo"
-	pebble.tooltip_text = tooltip
-	pebble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	pebble.pressed.connect(_on_undo_pressed.bind(pebble, undo))
-	title_label.get_parent().add_child(pebble)
-	_undo = pebble
-	if is_inside_tree():
-		get_tree().create_timer(seconds).timeout.connect(_end_undo.bind(pebble))
-	return pebble
-
-
-## Takes the inline Undo away, if one is on show.
-func clear_undo() -> void:
-	if is_instance_valid(_undo):
-		_undo.get_parent().remove_child(_undo)
-		_undo.queue_free()
-	_undo = null
-
-
-func _on_undo_pressed(pebble: Pebble, undo: Callable) -> void:
-	_end_undo(pebble)
-	undo.call()
-
-
-func _end_undo(pebble: Pebble) -> void:
-	if _undo == pebble:
-		clear_undo()

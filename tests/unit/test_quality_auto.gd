@@ -53,10 +53,18 @@ func test_lower_presets_only_lower_costs() -> void:
 	var lowest := QualityPreset.rows_for(QualityPreset.LOWEST)
 	assert_false(low.ssao_enabled, "Low drops the occlusion")
 	assert_true(low.shadow_quality <= high.shadow_quality)
-	assert_eq(low.render_scale, RenderScale.FULL, "Low keeps the full render")
+	assert_eq(low.render_scale, RenderScale.AUTO, "Low keeps the screen's own pixels")
 	assert_eq(lowest.render_scale, 75, "Lowest draws at 75 %")
-	lowest.render_scale = RenderScale.FULL
+	lowest.render_scale = RenderScale.AUTO
 	assert_eq(QualityPreset.matching(lowest), QualityPreset.LOW, "Lowest is Low at 75 %")
+
+
+func test_auto_render_scale_matches_every_preset() -> void:
+	for preset in QualityPreset.CHOICES:
+		var rows := QualityPreset.rows_for(preset)
+		rows.render_scale = RenderScale.AUTO
+		var want := QualityPreset.LOW if preset == QualityPreset.LOWEST else preset
+		assert_eq(QualityPreset.matching(rows), want, "Auto keeps %d's name" % preset)
 
 
 func test_write_then_saved_rows_round_trip() -> void:

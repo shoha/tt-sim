@@ -28,6 +28,8 @@ const STEP_WORDS := 56.0
 ## The item id of an option's Auto choice (InterfaceSize.AUTO and RenderScale.AUTO); the other
 ## ids of a stepped option are percents.
 const AUTO_ID := 0
+## An option's meta naming the item id whose pill stands apart (add_pills).
+const APART_META := &"pills_apart"
 ## A setting's value word: Nunito 700 in ink (ui-mix-settings r3).
 const VALUE_WORDS := &"SettingValue"
 ## Marks a mirror's own slider, so SettingsSession does not count it as a setting.
@@ -48,11 +50,15 @@ static func fits_pills(option: OptionButton) -> bool:
 	return chars <= PILL_CHARS
 
 
-## Shows `option` as pills beside it (the option is hidden, kept as the model).
+## Shows `option` as pills beside it (the option is hidden, kept as the model). An option whose
+## APART_META names an item id stands that item's pill apart behind a gap (Quality's Custom).
 func add_pills(option: OptionButton) -> SegmentPills:
 	var pills := SegmentPills.new()
 	pills.name = String(option.name) + "Pills"
+	var apart := int(option.get_meta(APART_META, -1))
 	for i in option.item_count:
+		if option.get_item_id(i) == apart and i > 0:
+			pills.add_gap()
 		var pill := pills.add_segment(_id(option, i), option.get_item_text(i), option.tooltip_text)
 		pill.disabled = option.is_item_disabled(i)
 	pills.segment_selected.connect(_on_pill.bind(option))
@@ -63,8 +69,11 @@ func add_pills(option: OptionButton) -> SegmentPills:
 
 ## Shows `option` as a stepped slider over its fixed choices with the value word to its left, and
 ## an Auto pill before them when the option has an Auto choice. `auto_at` returns the percent Auto
-## picks on this window (where the knob stands while Auto is the choice).
-func add_steps(option: OptionButton, auto_at: Callable = Callable()) -> HSlider:
+## picks on this window (where the knob stands while Auto is the choice); `auto_word`, when not
+## empty, is the value word while Auto is the choice (Render scale's "Native").
+func add_steps(
+	option: OptionButton, auto_at: Callable = Callable(), auto_word: String = ""
+) -> HSlider:
 	var row := HBoxContainer.new()
 	row.name = String(option.name) + "Steps"
 	row.theme_type_variation = &"SettingRow"
@@ -97,7 +106,7 @@ func add_steps(option: OptionButton, auto_at: Callable = Callable()) -> HSlider:
 	row.add_child(slider)
 	var mirror := {
 		"option": option, "pills": null, "slider": slider, "words": words, "auto": auto,
-		"auto_at": auto_at,
+		"auto_at": auto_at, "auto_word": auto_word,
 	}
 	_fit_stops(mirror)
 	slider.value_changed.connect(_on_step_moved.bind(mirror))
@@ -195,7 +204,11 @@ static func _stop_at(mirror: Dictionary, percent: int) -> int:
 static func _show_words(mirror: Dictionary, stop: int) -> void:
 	var option := mirror.option as OptionButton
 	var all := stops(option)
-	if stop >= 0 and stop < all.size():
+	var auto_word := String(mirror.get("auto_word", ""))
+	# While a drag leaves Auto the pill is already off, so the word follows the knob.
+	if _is_auto(mirror) and (mirror.auto as Button).button_pressed and not auto_word.is_empty():
+		(mirror.words as Label).text = auto_word
+	elif stop >= 0 and stop < all.size():
 		(mirror.words as Label).text = "%d%%" % option.get_item_id(all[stop])
 
 
@@ -205,9 +218,9 @@ func _on_pill(id: StringName, option: OptionButton) -> void:
 
 func _on_step_moved(value: float, mirror: Dictionary) -> void:
 	var slider := mirror.slider as HSlider
-	_show_words(mirror, int(value))
 	if mirror.auto:
 		(mirror.auto as Button).set_pressed_no_signal(false)
+	_show_words(mirror, int(value))
 	# A drag commits on release; a key or a click on the track commits now.
 	if not slider.has_meta(&"dragging"):
 		_commit_stop(mirror, int(value))
