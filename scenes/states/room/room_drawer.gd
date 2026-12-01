@@ -26,6 +26,9 @@ const WIDTH := RoomPanel.SIDE_WIDTH
 const RAIL_ID := &"room"
 ## The panel's top: under the map name pebble (the HUD's edge, a pebble and its gap).
 const TOP := 64.0
+## The card's inset from the canvas edge, PlayHud.EDGE's value: naming PlayHud here would pull
+## the play HUD and the plates into the start-up graph (Root names this drawer; test_boot_graph).
+const EDGE := 16.0
 ## What the card says alone at a table (no session, so no code and no shelf).
 const OFFLINE_WORDS := (
 	"You are playing alone, so there is no room. To invite players, host a game from the main"
@@ -50,7 +53,7 @@ func _on_ready() -> void:
 	tab_top_margin = TOP
 	fit_height = true
 	panel_variation = &"PlayCard"
-	edge_inset = PlayHud.EDGE
+	edge_inset = EDGE
 	rail_items = [{"id": RAIL_ID, "icon": "users", "tooltip": "The room (Tab)"}]
 	save_pebble = Pebble.make("Save map", "device-floppy")
 	save_pebble.name = "SaveMapPebble"
@@ -77,6 +80,9 @@ func _on_ready() -> void:
 	var column := panel.content_column()
 	if column != null:
 		column.minimum_size_changed.connect(_queue_fit)
+		# The card is as tall as its content, so what room it has beyond goes to the column.
+		panel.column_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		panel.drawer_rest.size_flags_vertical = Control.SIZE_FILL
 	if connect_network:
 		NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
 	_queue_fit()
@@ -106,7 +112,10 @@ func _fit_card() -> void:
 		return
 	var want := _margin.get_combined_minimum_size().y
 	if panel.visible:
-		want += panel.content_height() - panel.get_combined_minimum_size().y
+		# One pixel over: the boxes lay their rows out on whole pixels, so a column of fractional
+		# rows ends a pixel below its own minimum (the last shelf row was cut by 1 px, round 6);
+		# the scroll takes that pixel (it expands in the card, the rest spacer does not).
+		want += panel.content_height() - panel.get_combined_minimum_size().y + 1.0
 	fit_panel_height(want)
 
 

@@ -39,17 +39,39 @@ func after_each() -> void:
 func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 	var play := PLAY_SCENE.instantiate()
 	_host.add_child(play)
-	var drawer := play.get_node("GameplayMenu").get("level_edit_panel") as LevelEditPanel
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
 	drawer.initialize(LevelData.new())
-	var ids: Array[StringName] = LevelEditPanel.PANE_IDS.duplicate()
-	ids.append(LevelEditPanel.EVENTS_ID)
-	for id in ids:
+	for id in LevelEditPanel.PANE_IDS:
 		if id != drawer._rail.selected or not drawer.is_open:
 			drawer._on_rail_item_pressed(id)
 		var pane := drawer._stack.get_pane(id)
 		_open_foldouts(pane)
 		await _settle()
 		_assert_inside("visuals %s" % id, pane, drawer.content_container)
+		# The card is as tall as its pane (round 6: the Sun card cut its Advanced row by the
+		# card's own pads): every visible control ends above the card's content edge, unless the
+		# window caps the card and the pane scrolls.
+		var room := minf(
+			drawer.size.y - drawer.tab_top_margin * 2.0, drawer.size.y * drawer.max_height_fraction
+		)
+		if drawer._panel.size.y < room - 1.0:
+			_assert_above("visuals %s" % id, pane, drawer.content_container)
+	drawer.close()
+	# The Events rise in their own card over the Events pebble (round 5): the pane fills the
+	# card inside its pads, as the controller builds it on the first press.
+	var hud := menu.get("hud") as PlayHud
+	hud.show()  # As at a table: the HUD shows once a map is out.
+	var card := hud.events_card
+	if card.get_child_count() == 0:
+		card.add_child(EventsPane.new())
+	card.visible = true
+	var events := card.get_child(0) as Control
+	_open_foldouts(events)
+	await _settle()
+	var pads := card.get_theme_stylebox(&"panel")
+	var edge := card.get_global_rect().end.x - pads.get_margin(SIDE_RIGHT)
+	_assert_inside_edge("events", events, edge)
 
 
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
@@ -82,11 +104,27 @@ func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 
 ## The pane fills the content column, and no visible control in it ends past the column.
 func _assert_inside(what: String, pane: Control, column: Control) -> void:
-	var edge := column.get_global_rect().end.x
+	_assert_inside_edge(what, pane, column.get_global_rect().end.x)
+
+
+## The pane ends on `edge`, and no visible control in it ends past it.
+func _assert_inside_edge(what: String, pane: Control, edge: float) -> void:
 	assert_almost_eq(pane.get_global_rect().end.x, edge, SLACK_PX, "%s fills the column" % what)
 	var past := PackedStringArray()
 	_walk(pane, edge + SLACK_PX, past)
 	assert_eq(past.size(), 0, "%s stays inside x=%.1f: %s" % [what, edge, "; ".join(past)])
+
+
+## No visible control in the pane ends below the column's bottom (the fitted card shows it all).
+func _assert_above(what: String, pane: Control, column: Control) -> void:
+	var bottom := column.get_global_rect().end.y + SLACK_PX
+	var below := PackedStringArray()
+	for node in pane.find_children("*", "Control", true, false):
+		var control := node as Control
+		if control.is_visible_in_tree() and control.get_global_rect().end.y > bottom:
+			below.append("%s ends at %.1f" % [control.name, control.get_global_rect().end.y])
+	var listed := "; ".join(below)
+	assert_eq(below.size(), 0, "%s shows all of it above y=%.1f: %s" % [what, bottom, listed])
 
 
 func _walk(node: Node, edge: float, past: PackedStringArray) -> void:

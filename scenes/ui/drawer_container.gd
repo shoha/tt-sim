@@ -630,10 +630,17 @@ func _edge_variation(base: String) -> StringName:
 
 
 ## Fit mode: tells the drawer how tall its content wants the panel (the margin, the head of the
-## pane and the pane itself). The panel takes that, or the room the window leaves, whichever is
-## less.
+## pane and the pane itself). The panel takes that plus its own style's frame (a card variation's
+## pads: the PlayCard's 8 px above and below cut the last row by 16 px before round 6), or the room
+## the window leaves, whichever is less.
 func fit_panel_height(content_px: float) -> void:
-	_fit_px = content_px
+	var frame := 0.0
+	if _panel != null and content_px > 0.0:
+		var style := _panel.get_theme_stylebox(&"panel")
+		frame = style.get_minimum_size().y if style != null else 0.0
+	# Whole pixels up: the boxes inside round their children's places, and a fractional card
+	# left the room's last shelf row a pixel past its column.
+	_fit_px = ceilf(content_px + frame)
 	_apply_panel_height(true)
 
 
