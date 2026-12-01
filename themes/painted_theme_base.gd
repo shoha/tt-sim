@@ -353,6 +353,7 @@ func _define_flat_buttons() -> void:
 	tile_style.hover_pressed = inherit(
 		picked, {bg_color = picked_hover, border_color = picked_hover}
 	)
+	tile_style.font = font_label_caption
 	tile_style.font_size = SIZE_CAPTION
 	tile_style.icon_max_width = 24
 	tile_style.h_separation = SPACE_1

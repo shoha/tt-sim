@@ -297,11 +297,14 @@ func test_the_room_code_reads_aloud() -> void:
 ## The readouts that tick while watched take the numeric role: a slider row's readout, the frame
 ## overlay and the biome designer's budget line (Urbanist's own figures are proportional).
 func test_ticking_readouts_take_the_numeric_role() -> void:
+	# The readout sits in a stacked row's head line, over its slider (PropertyRow._build_row).
 	var row := PropertyRow.new()
+	row.show_slider = true
+	row.stacked = true
 	row.show_readout = true
 	add_child_autofree(row)
 	var readout := row.find_child("Readout", true, false) as Label
-	assert_not_null(readout, "a readout row builds its readout")
+	assert_not_null(readout, "a stacked readout row builds its readout")
 	if readout != null:
 		assert_eq(readout.theme_type_variation, &"Numeric")
 	var overlay := FileAccess.get_file_as_string("res://scenes/states/playing/performance_overlay.gd")

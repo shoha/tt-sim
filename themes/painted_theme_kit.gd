@@ -65,14 +65,14 @@ const SIZE_LABEL := SIZE_BODY
 const SIZE_CAPTION := 14
 
 ## Button and field padding: a 16 px line (LINE_BOX) plus these is about CONTROL_HEIGHT tall.
-## 14 at the sides, not 16: the mix's first face (Nunito 700 at 16) ran about 8% wider than
-## Inter 500 at 15 did, and the two px a side keep the rows pinned to a width (the map panel's
-## first line, New map's, the village tiles, the table move chip) whole without a smaller type.
+## 14 at the sides, not 16: the control words (700 at 16) run wider than Inter 500 at 15 did,
+## and the two px a side keep the rows pinned to a width (the map panel's first line, New map's,
+## the village tiles, the table move chip) whole without a smaller type.
 const CONTROL_PAD_H := 14
 const CONTROL_PAD_V := 10
-## Each size's line box in px: the height the mix's Nunito lines had after their trims (1 px a
-## side at the body sizes, 2 at the headings), so every layout keeps its heights through the
-## switch. Every face's spacing_top and spacing_bottom are set to fill this box with its
+## Each size's line box in px, kept from the UI mix's first face so every layout kept its heights
+## when the type moved to Urbanist (whose natural lines are about 1 px shorter at the body
+## sizes). Every face's spacing_top and spacing_bottom are set to fill this box with its
 ## capitals centred in it (face()).
 const LINE_BOX := {14: 18, 16: 21, 22: 27, 32: 41}
 ## Cap heights in em, from each font's OS/2 table: Urbanist 700 of 1000 (its drawn H measures
@@ -91,6 +91,10 @@ var font_body: FontVariation
 var font_caption: FontVariation
 ## A control's words (buttons, tabs, a pebble's words): Urbanist 700.
 var font_label: FontVariation
+## A control's words at caption size (the Tile rows): Urbanist 700 trimmed to LINE_BOX[14]. One
+## variation's spacing is in px, so font_label (trimmed for 16) draws a 19 px line at 14 where
+## the box is 18; a wrapping tile counts that px once per line (village character tiles, 3 px).
+var font_label_caption: FontVariation
 var font_strong: FontVariation
 ## Figures that tick or must align (a slider's "100%", a value chip's "14:30", the clock): Inter
 ## 600 with tabular figures. One step under the words' 700, since Inter's strokes are heavier and
@@ -125,6 +129,7 @@ func build_fonts() -> void:
 	font_body = face(URBANIST, 500.0, SIZE_BODY)
 	font_caption = face(URBANIST, 600.0, SIZE_CAPTION)
 	font_label = face(URBANIST, 700.0, SIZE_LABEL)
+	font_label_caption = face(URBANIST, 700.0, SIZE_CAPTION)
 	font_strong = face(URBANIST, 800.0, SIZE_BODY)
 	font_wordmark = face(URBANIST, 700.0, SIZE_WORDMARK)
 	font_title = face(URBANIST, 650.0, SIZE_TITLE)
