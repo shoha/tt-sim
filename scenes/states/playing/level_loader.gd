@@ -527,6 +527,14 @@ func _finalize_map_loading(map: Node3D) -> void:
 		and _queued_level_data == null
 	):
 		_level_play_controller.start_live_edits()
+	# Capture at load: the host's or solo player's level with no picture yet (a map a tool wrote,
+	# one shared or imported, one the baker has not reached) gets the settled view as its picture.
+	# A client never writes one: its folder of that name, if any, is its own level.
+	var lpc := _level_play_controller
+	var left := func() -> bool: return _superseded(generation) or lpc.loaded_map_instance != map
+	if not NetworkManager.is_client():
+		var environment := lpc._environment_manager
+		LevelThumbnail.capture_settled(lpc._game_map, lpc.active_level_data, left, environment)
 
 
 ## The loading screen's bar while the structures' nodes are made: the share between "Loading map"

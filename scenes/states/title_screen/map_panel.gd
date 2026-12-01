@@ -626,6 +626,15 @@ func _on_edit_left(key: String) -> void:
 	_end_edit.call_deferred(key)
 
 
+## Swaps the picture for the one at `thumbnail` when `level_path` is the map shown (the title
+## screen's background baker has just made it); any field left open stays open.
+func show_picture(level_path: String, thumbnail: String) -> void:
+	if level_path == "" or String(info.get("path", "")) != level_path:
+		return
+	info["thumbnail"] = thumbnail
+	_show_picture()
+
+
 func _show_picture() -> void:
 	for child in _picture_box.get_children():
 		_picture_box.remove_child(child)
