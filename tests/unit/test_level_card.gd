@@ -117,7 +117,7 @@ func test_the_placeholder_is_a_gradient_with_the_maps_initial() -> void:
 	assert_gt(float(paint.get_shader_parameter(&"tilt")), 0.0, "a gentle diagonal")
 	var initial := placeholder.get_node("Initial") as Label
 	assert_eq(initial.text, "F", "the name's initial")
-	assert_eq(initial.theme_type_variation, &"Title", "the heading face (Fraunces)")
+	assert_eq(initial.theme_type_variation, &"Title", "the heading face (Urbanist)")
 	placeholder.size = Vector2(320, 180)
 	var share := roundi(180 * MapPlaceholder.INITIAL_SHARE)
 	assert_eq(initial.label_settings.font_size, share, "scales with the picture")
