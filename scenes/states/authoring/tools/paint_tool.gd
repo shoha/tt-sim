@@ -24,9 +24,10 @@ func _init() -> void:
 	tabs = [
 		{
 			"id": ID,
-			"label": "Paint",
+			# Not "Paint" under the title Paint (ui-mix-build r4): the tab names what it lays.
+			"label": "Surface",
 			"tool": ID,
-			"tip": "Paint: lay a surface by hand; linger to cover it fully",
+			"tip": "Surface: lay a surface by hand; linger to cover it fully",
 		},
 		{
 			"id": PathTool.ID,

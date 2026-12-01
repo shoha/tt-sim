@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The Paint pane's tiles, split out of authoring_panel.gd (UI build plan M0).
 ##
-## One TileField per surface role (Built, Ground, Rock: AuthoringPanel.PAINT_GROUPS) of palette
+## One TileField per surface role (Ground, Built, Rock: AuthoringPanel.PAINT_GROUPS) of palette
 ## surface swatches, one selection across the groups, built once by ensure_tiles() (the controller
 ## calls it under the loading screen, through AuthoringPanel.ensure_paint_tiles). The swatches can
 ## warm up on workers as an open begins (start_swatches, SwatchTextures). The Built tiles are
@@ -101,6 +101,14 @@ func _apply_order() -> void:
 		var tile: Button = _tiles.get(order[index])
 		if tile != null:
 			field.tiles.move_child(tile, index)
+	# The Ground group leads the pane, and the map biomes' own ground leads it (ui-mix-build r4).
+	var ground: TileField = _panel.paint_fields.get("ground")
+	var lead := 0
+	for surface in biome_grounds(_order_biomes, root):
+		var tile: Button = _tiles.get(surface)
+		if ground != null and tile != null and tile.get_parent() == ground.tiles:
+			ground.tiles.move_child(tile, lead)
+			lead += 1
 	if not _picked:
 		var listed := listed_paths(built, _order_biomes, root)
 		select_surface(listed[0] if not listed.is_empty() else LibraryBindings.paint_default())
@@ -117,6 +125,19 @@ static func paint_order(
 		if not surface in order:
 			order.append(surface)
 	return order
+
+
+## The ground surfaces of the palette biomes `biome_ids` (each biome's ground_surface, in biome
+## order, deduplicated).
+static func biome_grounds(biome_ids: PackedStringArray, root: String) -> Array[String]:
+	var grounds: Array[String] = []
+	for biome_id in biome_ids:
+		var ground := SurfaceStore.runtime_name(
+			String(PaletteLibrary.biome(biome_id, root).get("ground_surface", ""))
+		)
+		if ground != "" and not ground in grounds:
+			grounds.append(ground)
+	return grounds
 
 
 ## The path surfaces `biome_ids` list (in biome order, deduplicated) that are in `built`.

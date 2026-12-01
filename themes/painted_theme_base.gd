@@ -132,10 +132,11 @@ func _define_labels() -> void:
 	# A rail item's key and word: ink, not the soft role (a key 2.8:1 on a picked wash in round 3; a
 	# tab word 3.8:1 at 720, ui-mix-settings r4), cream on the picked item's ink pebble.
 	var on_state := {font_color = c(ThemeColors.ON_STATE)}
-	define_variant_style("RailLabel", "Label", inherit(caption, {font_color = text}))
+	var rail_word: Dictionary = inherit(caption, {font = font_label})  # 700: 600 was 4.21:1 at 720
+	define_variant_style("RailLabel", "Label", inherit(rail_word, {font_color = text}))
 	define_variant_style("RailKey", "Label", inherit(caption, {font_color = text}))
 	define_variant_style("RailKeyActive", "Label", inherit(caption, on_state))
-	define_variant_style("RailLabelActive", "Label", inherit(caption, on_state))
+	define_variant_style("RailLabelActive", "Label", inherit(rail_word, on_state))
 
 
 ## The default Button (the quiet secondary) and its filled and quiet variations. Every fill

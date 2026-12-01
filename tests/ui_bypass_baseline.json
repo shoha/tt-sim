@@ -21,6 +21,9 @@
 		"res://scenes/states/authoring/authoring_panel.gd": {
 			"override": 5
 		},
+		"res://scenes/states/authoring/authoring_welcome.gd": {
+			"override": 1
+		},
 		"res://scenes/states/authoring/biome_brush.gd": {
 			"colour": 1
 		},

@@ -291,29 +291,49 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	return pane
 
 
-## Paint: the header, the size, the gestures, and the surface groups (filled by
-## AuthoringPanel.ensure_paint_tiles()), ending in the Advanced foldout.
+## Paint, in the mix's order (ui-mix-build r4): the choices first, the surface groups (filled by
+## AuthoringPanel.ensure_paint_tiles()) in a window of three rows of three that scrolls inside,
+## then Size and Strength (the brush's radius and flow; it has no softness), and the lead and the
+## gestures behind More. The card's title row names the tool, so the pane's header stays hidden.
 static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	var pane := _column("PaintPane", "PaintHeader", tool)
-	pane.add_child(panel.build_size_row("Paint"))
-	add_help(
-		pane,
-		"PaintHint",
-		"Pick a surface, then drag on the map; linger to cover it fully.",
-		(
-			"Hold Ctrl as you press to erase paint back to the natural ground. Paths stop at rock"
-			+ " faces: climb them with a ramp. Built surfaces clear the plants under them."
-		)
-	)
+	(pane.get_child(0) as Control).visible = false
+	var window := ScrollContainer.new()
+	window.name = "PaintSwatches"
+	window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	window.custom_minimum_size = Vector2(0, AuthoringPanel.PAINT_WINDOW_H)
+	var groups := VBoxContainer.new()
+	groups.name = "PaintGroups"
+	groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	groups.theme_type_variation = &"BoxContainerSnug"
+	window.add_child(groups)
 	for group in AuthoringPanel.PAINT_GROUPS:
 		var field := TileField.new()
 		field.name = "Paint" + String(group.caption) + "Field"
 		field.caption = String(group.caption)
 		field.tiles.photo_icons = true
+		# Names break between words, so three columns hold (whole names took two: round 3).
+		field.tiles.wrap_labels = true
 		field.tiles.tile_min_size = AuthoringPanel.PAINT_TILE_SIZE
 		field.tiles.columns = AuthoringPanel.PAINT_COLUMNS
 		field.tiles.selection_changed.connect(panel._paint.on_tile.bind(field.tiles))
-		pane.add_child(field)
+		groups.add_child(field)
 		panel.paint_fields[group.role] = field
-	pane.add_child(panel.build_advanced("Paint"))
+	pane.add_child(window)
+	pane.add_child(panel.build_size_row("Paint"))
+	pane.add_child(panel.build_strength_row("Paint"))
+	var more := AuthoringChrome.more_foldout(
+		"PaintHintMore",
+		(
+			"Hold Ctrl as you press to erase paint back to the natural ground. Paths stop at rock"
+			+ " faces: climb them with a ramp. Built surfaces clear the plants under them."
+		)
+	)
+	more.add_child(
+		AuthoringChrome.help_label(
+			"PaintHint", "Pick a surface, then drag on the map; linger to cover it fully."
+		)
+	)
+	more.move_child(more.get_child(more.get_child_count() - 1), 0)
+	pane.add_child(more)
 	return pane

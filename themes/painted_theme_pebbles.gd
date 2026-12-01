@@ -139,7 +139,9 @@ func _define_pebble_buttons() -> void:
 	# rim, and its words and glyph in the sheet's one off ink (PebbleWordsOffDesk, Pebble), about
 	# 6.4:1 on it against the live words' 10. Each kind the desk allows has its <kind>OnDesk twin,
 	# which Pebble.on_desk picks.
-	var plate := box(c(ThemeColors.SURFACE_RAISED), PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
+	# The plate a step deeper than the live pebble's rest (ui-mix-build r4: the same parchment as a
+	# live pebble, the off Undo read live), so off reads at a glance by fill, no shadow and words.
+	var plate := box(c(ThemeColors.SURFACE_HOVER), PEBBLE_RADIUS, PEBBLE_PAD_H, CONTROL_PAD_V, rim())
 	var on_desk := {Pebble = quiet, PebblePrimary = primary, PebblePicked = picked, PebbleQuiet = desk}
 	for kind: String in on_desk:
 		define_variant_style(kind + "OnDesk", "Button", inherit(on_desk[kind], {disabled = plate}))
@@ -261,16 +263,15 @@ func _define_pebble_words() -> void:
 	)
 	# The same on the desk's plate: the sheet's off ink on either leaf (the glass leaf's deeper one
 	# read as strong as live words there; round 4c).
-	define_variant_style(
-		"PebbleWordsOffDesk",
-		"Label",
-		inherit(words, {font_color = ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]})
-	)
+	# Half way from the off ink to the ink (ui-mix-build r4): on the plate a step deeper, the off ink
+	# alone measured 3.93:1 at 720 Auto; softer than live words, still 4.5:1 there.
+	var off_desk := (ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF] as Color).lerp(ThemeColors.INK, 0.5)
+	define_variant_style("PebbleWordsOffDesk", "Label", inherit(words, {font_color = off_desk}))
 	# A Settings section picked in the sunken well (IconRail.PickLook.WELL): its word in ink.
 	define_variant_style(
 		"RailLabelPicked",
 		"Label",
-		{font = font_caption, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
+		{font = font_label, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	)
 	var small := {font = font_strong, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	define_variant_style("PebbleCountLabel", "Label", small)

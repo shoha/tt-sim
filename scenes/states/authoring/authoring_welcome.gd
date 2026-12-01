@@ -27,6 +27,7 @@ const RIGHT_MARGIN := 24.0
 const BELOW_COMPASS_GAP := 12.0
 
 var _fade: Tween
+var _in_parchment := false
 
 
 func _init() -> void:
@@ -51,13 +52,30 @@ func _init() -> void:
 	column.add_child(title)
 	column.add_child(_line("WelcomeBody", BODY, &"Body"))
 	column.add_child(_line("WelcomeKeys", keys_line(), &"Caption"))
-	var button := Button.new()
+	# A quiet ghost pebble, the mix's one control form (ui-mix-build r4: it was plain words).
+	var button := Pebble.make(BUTTON, "", Pebble.Kind.GHOST)
 	button.name = "WelcomeDismiss"
-	button.text = BUTTON
-	button.theme_type_variation = &"Ghost"
 	button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	button.pressed.connect(dismiss)
 	column.add_child(button)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_THEME_CHANGED and not _in_parchment:
+		_take_parchment()
+
+
+## The card takes the rail's parchment, one paper with the rest of map building (ui-mix-build r4:
+## the sheet's near-white made it the brightest thing on screen). An override notifies a theme
+## change itself, so the flag stops the second pass.
+func _take_parchment() -> void:
+	_in_parchment = true
+	remove_theme_stylebox_override(&"panel")
+	var card := get_theme_stylebox(&"panel").duplicate() as StyleBoxFlat
+	if card != null:
+		card.bg_color = ThemeColors.of(self, ThemeColors.SURFACE_RAISED)
+		add_theme_stylebox_override(&"panel", card)
+	_in_parchment = false
 
 
 ## The keys line: each rail tool's letter in rail order ("Keys B P T K H U F pick a tool; F1 lists

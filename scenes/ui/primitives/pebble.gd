@@ -106,6 +106,14 @@ const CAP := 0.705
 		on_desk = value
 		_sync_plate()
 
+## Words the pebble keeps room for, set in the strong face (a pebble whose words grow with its
+## state: Save keeps "Save . Unsaved"'s width while saved, so the row beside it never moves at the
+## first edit). Shorter words stand centred in that room. "" for none.
+@export var reserve: String = "":
+	set(value):
+		reserve = value
+		_refit()
+
 var _icon: TextureRect
 var _words: Label
 var _count: PanelContainer
@@ -242,6 +250,15 @@ func _words_width() -> float:
 	return ceilf(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
 
 
+## The width `reserve` takes in the strong face (PebbleWordsStrong), 0 for none.
+func _reserve_width() -> float:
+	if reserve.is_empty():
+		return 0.0
+	var font := _words.get_theme_font(&"font", &"PebbleWordsStrong")
+	var px := _words.get_theme_font_size(&"font_size", &"PebbleWordsStrong")
+	return ceilf(font.get_string_size(reserve, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x)
+
+
 ## The side room: PAD round words, or a round 40 px pebble round an icon alone.
 func _pad() -> float:
 	return (HEIGHT - ICON) * 0.5 if words.is_empty() and _icon.visible else PAD
@@ -260,7 +277,7 @@ func _fixed_width() -> float:
 
 
 func _natural_width() -> float:
-	var w := _fixed_width() + _words_width()
+	var w := _fixed_width() + maxf(_words_width(), _reserve_width())
 	w = maxf(w, min_width)
 	if max_width > 0.0:
 		w = minf(w, max_width)
@@ -283,11 +300,15 @@ func _layout() -> void:
 	if _words == null:
 		return
 	var mid := size.y * 0.5
-	var x := _pad()
+	var room := _words_room()
+	# Room past the words (a reserve, a min_width): the row stands centred in it, unless a chevron
+	# ends it at the far side.
+	var slack := 0.0 if _chevron.visible else maxf(room - _words_width(), 0.0)
+	room -= slack
+	var x := _pad() + slack * 0.5
 	if _icon.visible:
 		_icon.position = Vector2(x, mid - ICON * 0.5)
 		x += ICON + (0.0 if words.is_empty() else GAP)
-	var room := _words_room()
 	var font := _words.get_theme_font(&"font")
 	var px := _words.get_theme_font_size(&"font_size")
 	# The label's top so its capitals' middle is the pebble's middle.
@@ -302,3 +323,4 @@ func _layout() -> void:
 		x += GAP + chip.x
 	if _chevron.visible:
 		_chevron.position = Vector2(x + GAP, mid - CHEVRON * 0.5)
+

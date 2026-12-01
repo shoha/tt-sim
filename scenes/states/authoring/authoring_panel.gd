@@ -122,15 +122,19 @@ const WATER_UNAVAILABLE_TOOLTIP := WaterTool.UNAVAILABLE_TOOLTIP
 const WATER_ERASE_ONLY_TOOLTIP := WaterToolPane.ERASE_ONLY_HINT
 const BRIDGE_TOOLTIP := BridgeTool.LABEL
 const BRIDGE_UNAVAILABLE_TOOLTIP := BridgeTool.UNAVAILABLE_TOOLTIP
-## Paint groups in pane order: palette surface role and caption.
+## Paint groups in pane order: palette surface role and caption. The ground leads (the map biome's
+## own ground first, AuthoringPaintTiles), then the built paths and the rock (ui-mix-build r4).
 const PAINT_GROUPS: Array[Dictionary] = [
-	{"role": "built", "caption": "Built"},
 	{"role": "ground", "caption": "Ground"},
+	{"role": "built", "caption": "Built"},
 	{"role": "cliff", "caption": "Rock"},
 ]
 const PAINT_TILE_SIZE := Vector2(64, 84)
 const PAINT_THUMB_PX := 52
 const PAINT_COLUMNS := 3
+## The swatch window's height: the first caption and three rows of three, with a sliver of the next
+## row showing that it scrolls, so Size and Strength stand under nine surfaces (the mock's order).
+const PAINT_WINDOW_H := 300.0
 ## Paint tile ids (and node names) are this prefix plus the palette surface name.
 const PAINT_TILE_PREFIX := "paint_"
 ## The surface the Paint tool starts with: a path is what a new map most often wants. The legacy
@@ -555,6 +559,13 @@ func build_advanced(prefix: String) -> Foldout:
 	var foldout := Foldout.new()
 	foldout.name = prefix + "Advanced"
 	foldout.title = "Advanced"
+	foldout.add_child(build_strength_row(prefix))
+	return foldout
+
+
+## A brush pane's Strength row (the brush's flow), kept in step with the brush; Paint shows it under
+## Size in the main flow, the other panes behind Advanced (build_advanced).
+func build_strength_row(prefix: String) -> PropertyRow:
 	var strength_row := PropertyRow.new()
 	strength_row.name = prefix + "BrushStrength"
 	strength_row.label = "Strength"
@@ -568,9 +579,8 @@ func build_advanced(prefix: String) -> Foldout:
 	strength_row.value_changed.connect(
 		func(value: float) -> void: brush_strength_changed.emit(value)
 	)
-	foldout.add_child(strength_row)
 	_strength_rows.append(strength_row)
-	return foldout
+	return strength_row
 
 
 ## A tile label short enough for a two-column tile: at most the last two words of the

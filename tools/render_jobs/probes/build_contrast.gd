@@ -20,8 +20,68 @@ static func run(base: Node, step: Dictionary) -> String:
 	if ctrl == null or ctrl.get("panel") == null:
 		return "build_contrast: no authoring panel"
 	var panel: AuthoringPanel = ctrl.get("panel")
-	var count := _rail(panel) + _tracks(panel) + _pebbles(panel)
+	var count := _rail(panel) + _tracks(panel) + _pebbles(panel) + _card_words(panel)
 	return "build_contrast: %d parts registered" % count
+
+
+## The card's words (ui-mix-build r4, ruling 8): the title, the tab words, section captions,
+## Small / Large, the lead and captions, the tiles' names, each against its own ground (its rect's
+## median), and the picked swatch's ink ring against the card (held to 4.5:1). A word under the
+## more-below band is written as `faded` (info): it fades on purpose; one above the band is judged.
+static func _card_words(panel: AuthoringPanel) -> int:
+	var count := 0
+	var band := Rect2()
+	for node in panel.find_children("*", "MoreBelowFade", true, false):
+		var fade := node as Control
+		if fade.is_visible_in_tree() and fade.modulate.a > 0.5:
+			band = fade.get_global_rect()
+	for node in panel._panel.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not control.is_visible_in_tree() or control is LineEdit:
+			continue
+		var words: Callable
+		if control is Label and (control as Label).text.strip_edges() != "":
+			words = control.get_global_rect
+		elif control is Button and (control as Button).text.strip_edges() != "":
+			words = _button_words.bind(control)
+		else:
+			continue
+		var rect: Rect2 = words.call()
+		var under := band.has_area() and rect.end.y > band.position.y + 2.0
+		var text := (control.get("text") as String).replace("\n", " ").left(24)
+		var kind := "faded" if under else "text"
+		Contrast.add(control, "card %s '%s'" % [control.name, text], kind, words, words)
+		count += 1
+		var frame := control.get_node_or_null(NodePath(String(SwatchFrame.NODE_NAME)))
+		if frame != null and (control as Button).button_pressed:
+			var ring := _ring.bind(control, 0.0)
+			var card := _ring.bind(control, 6.0)
+			Contrast.add(control, "swatch ring %s" % control.name, "ring45", ring, card)
+			count += 1
+	return count
+
+
+## A tile's or a tab's words: the strip of the button its text stands in (a picture tile's lower
+## part, under its picture; a plain button's whole rect).
+static func _button_words(button: Button) -> Rect2:
+	var g := button.get_global_rect()
+	if button.icon == null:
+		return g
+	var under := (
+		SwatchFrame.TOP + button.icon.get_size().y + 2.0
+		if button.get_node_or_null(NodePath(String(SwatchFrame.NODE_NAME))) != null
+		else g.size.y * 0.6
+	)
+	return Rect2(g.position.x + 2.0, g.position.y + under, g.size.x - 4.0, g.size.y - under)
+
+
+## A strip across the picked swatch's ring at its left (`out` 0), or the card `out` px beyond it.
+static func _ring(tile: Button, out: float) -> Rect2:
+	var disc := SwatchFrame.disc_of(tile.size.x, tile.icon.get_size())
+	var centre: Vector2 = tile.get_global_position() + disc["centre"]
+	var ring_r: float = disc["radius"] + SwatchFrame.RING_GAP + SwatchFrame.RING * 0.5
+	var x := centre.x - ring_r - out
+	return Rect2(x - 1.0, centre.y - 2.0, 2.0, 4.0)
 
 
 ## The rail: per item its disc's rim against the capsule, its glyph, its word and its key chip.
@@ -108,8 +168,8 @@ static func _pebbles(panel: AuthoringPanel) -> int:
 			return Rect2(g.position.x + 4.0, g.get_center().y - 4.0, 6.0, 8.0)
 		var words := (pebble as Pebble).words_label()
 		if words != null and words.is_visible_in_tree():
-			var judged := not (pebble as Button).disabled
-			Contrast.add(pebble, "pebble words %s" % tag, "text", words.get_global_rect, fill, judged)
+			# Off words too: softer, still 4.5:1 (ui-mix-build r4, ruling 3).
+			Contrast.add(pebble, "pebble words %s" % tag, "text", words.get_global_rect, fill)
 		var board := func() -> Rect2:
 			var g := pebble.get_global_rect()
 			return Rect2(g.position.x - 9.0, g.get_center().y - 4.0, 5.0, 8.0)

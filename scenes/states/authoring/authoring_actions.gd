@@ -44,6 +44,12 @@ func _init() -> void:
 		pebble.name = String(id)
 		pebble.hint = String(item["tooltip"])
 		pebble.on_desk = true
+		if id == AuthoringChrome.ACTION_SAVE:
+			# Save is as wide as "Save . Unsaved" from the first frame, its word centred while saved,
+			# so the first edit never moves Undo and Redo (round 3: 81 px left at 720).
+			pebble.reserve = (
+				AuthoringChrome.SAVE_WORD + AuthoringChrome.UNSAVED_JOIN + AuthoringChrome.UNSAVED_WORD
+			)
 		pebble.set_meta("ui_silent", true)
 		pebble.pressed.connect(func() -> void: action_pressed.emit(id))
 		add_child(pebble)
