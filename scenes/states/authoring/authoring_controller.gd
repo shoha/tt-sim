@@ -333,7 +333,7 @@ func _open_async(
 		return
 	BootTrace.mark("open: paint swatches warmed")
 	panel.ensure_paint_tiles()
-	LevelThumbnail.capture_settled(_game_map.world_viewport, level, _superseded.bind(generation))
+	LevelThumbnail.capture_settled(_game_map, level, _superseded.bind(generation), _environment)
 	await _await_palette_warm(generation)
 	if _superseded(generation):
 		return

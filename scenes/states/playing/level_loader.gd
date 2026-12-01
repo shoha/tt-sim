@@ -533,7 +533,8 @@ func _finalize_map_loading(map: Node3D) -> void:
 	var lpc := _level_play_controller
 	var left := func() -> bool: return _superseded(generation) or lpc.loaded_map_instance != map
 	if not NetworkManager.is_client():
-		LevelThumbnail.capture_settled(lpc._game_map.world_viewport, lpc.active_level_data, left)
+		var environment := lpc._environment_manager
+		LevelThumbnail.capture_settled(lpc._game_map, lpc.active_level_data, left, environment)
 
 
 ## The loading screen's bar while the structures' nodes are made: the share between "Loading map"

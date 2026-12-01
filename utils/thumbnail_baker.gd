@@ -135,7 +135,7 @@ func _bake(info: Dictionary, generation: int) -> void:
 		if level.level_folder != ""
 		else LevelManager.flat_thumbnail_path(path)
 	)
-	print("ThumbnailBaker: %s in %.0f ms" % [path.get_file(), last_bake_ms])
+	print("ThumbnailBaker: %s in %.0f ms" % [path.trim_suffix("/").get_file(), last_bake_ms])
 	baked.emit(path, picture)
 
 
