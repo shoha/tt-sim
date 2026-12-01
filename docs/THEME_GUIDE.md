@@ -540,6 +540,35 @@ Reusable controls under `scenes/ui/primitives/`, built in code (no `.tscn`). Eve
 | `UiActions` | The two menu action shapes, as static builders | `primary(label, icon, caption, parent)`, `secondary(label, icon, parent)`, `subtitle_of(button)`, `spacer(height, parent)`, `PRIMARY_HEIGHT` 56, `SECONDARY_HEIGHT` 36 |
 | `MenuHeader` | The title block every menu screen opens with | `setup(title, caption = "", closable = false)`, `title_label`, `caption_label`, `close_button`, `close_requested` |
 
+### The mix's primitives (UI mix card 2)
+
+The one set of controls every later screen composes, so no screen draws its own. Their looks are
+variations in `themes/painted_theme_pebbles.gd` (a layer between `painted_theme_base.gd` and the
+two leaves); the scripts only pick them by name and draw from roles, so they add no literals.
+
+| Primitive | Use it for | Key API |
+|---|---|---|
+| `Pebble` | Every control over play or the desk: the 40 px pill, icon 20 and words centred by Nunito's cap height (0.705 em), count chip and chevron slots | `kind` (`QUIET` Pebble, `PRIMARY` PebblePrimary sunflower, `PICKED` PebblePicked ink fill with cream words, `GHOST` PebbleGhost the outline with ink words for "Got it", a close X, Leave, `DESK` PebbleQuiet on the desk's cream), `words`, `icon_name`, `min_width`, `max_width` (past it an ellipsis, the whole text in the tooltip), `count`, `chevron`, `chevron_down`, `is_cut()`, static `make(text, icon, kind)`; an icon alone is a round 40 px pebble |
+| `InsetField` | The room code, search: the inset pill with a 2 px soft-ink rim (3:1 on the sheet, parchment and the desk's lightest wood) and an inner top shade, no contact shadow | `search` (a drawn magnifier and its room) |
+| `KeyChip` | A key's letter on an inset chip with a 1 px track rim | `text`, `place_inside(container, anchor, clear_px)` (a corner of its parent, at least 4 px from every edge, never tangent; follows resizes; false and centred when it cannot fit), `is_clear_inside()` |
+| `SeatColours` | A stable colour per seat (`ThemeColors.SEATS`), each at least `MIN_APART` 0.15 in OKLab from the sunflower and ink; the initial in ink or cream at 4.5:1 | static `of(seat)`, `initial_on(fill)`, `contrast(a, b)`, `oklab_distance(a, b)`, `initial_of(name)` |
+| `SeatDisc` | A player's disc and initial | `seat`, `initial`, `diameter` (24), static `make(name, seat)` |
+| `Plate` | A player's plate: one width (220), head row 36 (disc, name with ellipsis, count chip, chevron), token rows 34 below an 8 px gap, open or closed | `setup(name, seat)`, `set_tokens(names)`, `open`, `row_cap` (5: past it "and N more" opens the full list), `show_all`, `visible_rows()`, `more_count()`, `open_changed`, `token_pressed`, `more_pressed` |
+| `SegmentPills` | A segmented choice on a card: sheet pills with 2 px track rims, the pick the ink fill with cream words | `add_segment(id, label)`, `select(id)` (silent), `selected`, `segment(id)`, `segment_selected` |
+| `TabPebbles` | A row of pebble tabs (the browser's, Settings' sections): every tab a Pebble, the pick PebblePicked | `add_tab(id, label, icon)`, `select(id)` (silent), `selected`, `tab(id)`, `tab_selected` |
+| `SettingCard` | One setting: the inset card, 72 tall, 24 in from each side, name (H3) over its one-line sentence (Caption), the control centred on the card's middle | static `make(title, sentence, control)`, `setup()`, `set_control()`, `control` |
+| `SheetPanel` | The sheet that stops play: cream, 32 in, a 32 px heading over a 14 px caption, the close X a PebbleGhost | `setup(title, caption, closable)`, `body`, `close_requested` |
+
+The pick rule: among small controls (pebble tabs, segments, rail tools) a pick is the ink fill
+with cream words; a card or tile pick, picture tiles included (`PictureTile`, which `TileRow`
+gives its tiles when `photo_icons` is on: the biome tiles), is an ink ring on the control's own
+edge. A control at rest stays a pebble: a disabled pebble keeps its fill and rim with soft words,
+and `PebbleSoft` is the pebble with soft words that still acts (Settings' Reset all with nothing
+changed; Apply at rest is a disabled `Pebble`, `PebblePrimary` while a change is pending). The
+focus ring is 3 px of ink outside a 1 px cream gap, 4 px out. The switch is 52x28 (a 20 px cream
+knob 4 px in), the slider a 6 px track and fill with a 22 px cream knob ringed in ink. A toast's
+kind glyph sits on a disc tinted with its role (`GlyphDiscState` ... `GlyphDiscDanger`).
+
 `LevelCard`'s overflow button uses the `dots-vertical` icon (`assets/icons/ui/dots-vertical.svg`).
 
 Rules: most programmatic setters are silent — `TileRow.select()` and `set_tile_on()`, `PropertyRow.set_*_no_signal()` and its property setters — while user edits emit. `IconRail.select()` is the exception: it DOES emit `selection_changed`, since that is the host's way to drive a selection change programmatically (`item_pressed` is the click). Every primitive owns one `Tween`, kills it before starting another, and runs no `_process`. Numeric chips are hidden by default; the Visuals drawer's rail footer `hash` item shows them for every row and persists the choice (`UiPreferences`).

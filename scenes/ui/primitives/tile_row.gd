@@ -82,7 +82,8 @@ func add_tile(
 	tile.name = String(id) if not String(id).is_empty() else "Tile%d" % get_child_count()
 	tile.text = label
 	tile.toggle_mode = true
-	tile.theme_type_variation = &"Tile"
+	# A picture tile's pick is a card's, an ink ring; a word tile's the small controls' ink fill.
+	tile.theme_type_variation = &"PictureTile" if photo_icons else &"Tile"
 	tile.custom_minimum_size = tile_min_size
 	tile.icon = icon_texture if icon_texture else IconButton.load_icon(icon_name)
 	tile.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER

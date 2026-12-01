@@ -482,7 +482,7 @@ func _define_panels() -> void:
 		{
 			panel =
 			box(
-				c(ThemeColors.SURFACE_RAISED), RADIUS_CHIP, SPACE_2, 2, edge(1, c(ThemeColors.EDGE))
+				c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, 6, 1, edge(1, c(ThemeColors.TRACK))
 			)
 		}
 	)

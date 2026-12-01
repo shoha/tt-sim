@@ -196,9 +196,9 @@ func test_a_selected_card_wears_an_ink_ring_and_leaves_the_outer_ring_to_focus()
 	assert_false(card.button_pressed)
 
 
-## The slider's unfilled track is a 3 px rail under the 6 px fill: Godot draws both at the
-## track's minimum height, and the fill's expand margins widen it.
-func test_the_slider_track_is_thinner_than_its_fill() -> void:
+## The mix's slider (UI mix card 2): the unfilled track and the fill are both 6 px, the track in
+## the track role at 3:1; Godot draws both at the track's minimum height.
+func test_the_slider_track_and_fill_are_six_px() -> void:
 	var theme := ThemeColors.paper_theme()
 	for type in ["HSlider", "VSlider"]:
 		var track := theme.get_stylebox("slider", type) as StyleBoxFlat
@@ -209,7 +209,7 @@ func test_the_slider_track_is_thinner_than_its_fill() -> void:
 			if type == "HSlider"
 			else fill.expand_margin_left + fill.expand_margin_right
 		)
-		assert_eq(across, 3.0, "%s rail" % type)
+		assert_eq(across, 6.0, "%s track" % type)
 		assert_eq(across + widen, 6.0, "%s fill" % type)
 
 

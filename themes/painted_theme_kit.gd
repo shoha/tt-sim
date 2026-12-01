@@ -199,9 +199,11 @@ func lift(lifted := false) -> Dictionary:
 	return {shadow_color = ThemeColors.SHADOW_REST, shadow_size = 10, shadow_offset = Vector2(0, 4)}
 
 
-## The focus ring (I1): the offset double ring (FocusRingStyle), a 2 px cream gap then 2 px
+## The focus ring (I1): the offset double ring (FocusRingStyle), a 1 px cream gap then 3 px
 ## of ink, 4 px outside a control of `radius` in all. The cream gap holds it apart from an ink
 ## selection and lights it over a dark board; the ink reads on the sheet and on light grass.
+## UI mix card 2: 3 px of ink (it was 2), so the ring holds 3:1 on a 1:1 crop at 720, where the
+## round 4 critic read a 2 px ring as a slightly heavier rim; the reach stays 4 (ShadowGutter).
 func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 	return {
 		type = "stylebox_script",
@@ -209,8 +211,8 @@ func ring(radius: int = RADIUS_CONTROL) -> Dictionary:
 		corner_radius = radius,
 		ring_color = c(ThemeColors.FOCUS),
 		gap_color = c(ThemeColors.FOCUS_GAP),
-		ring_width = 2,
-		gap_width = 2,
+		ring_width = 3,
+		gap_width = 1,
 		expand_margin_left = 4.0,
 		expand_margin_top = 4.0,
 		expand_margin_right = 4.0,

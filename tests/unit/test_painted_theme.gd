@@ -112,8 +112,9 @@ func test_focus_is_the_ink_offset_double_ring() -> void:
 		var ring := theme.get_stylebox("focus", "Button") as FocusRingStyle
 		assert_eq(ring.ring_color, focus)
 		assert_eq(ring.gap_color, ThemeColors.SHEET, "a cream gap")
-		assert_eq(ring.ring_width, 2)
-		assert_eq(ring.gap_width, 2)
+		# UI mix card 2: 3 px of ink, so the ring holds 3:1 on a 1:1 crop at 720.
+		assert_eq(ring.ring_width, 3)
+		assert_eq(ring.gap_width, 1)
 		assert_eq(ring.expand_margin_left, 4.0, "the whole ring stands outside the control")
 		assert_eq(ring.expand_margin_bottom, 4.0)
 	# The pair reads against what lies behind it: the ink on the sheet, the sky and light grass;
@@ -152,7 +153,7 @@ func test_tracks_and_switches_hold_glyph_contrast() -> void:
 		assert_eq(roles[ThemeColors.TRACK], ThemeColors.TRACK_INK)
 		assert_eq(theme.get_constant("icon_max_width", "CheckButton"), 0, "no 20 px cap")
 		var switch := theme.get_icon("unchecked", "CheckButton")
-		assert_eq(switch.get_size(), Vector2(36, 20), "the switch is 36x20")
+		assert_eq(switch.get_size(), Vector2(52, 28), "the mix's switch is 52x28")
 
 
 ## What is picked is ink: tiles, rows and segments fill with ink and take cream words (4.5:1 at
