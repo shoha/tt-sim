@@ -141,3 +141,86 @@ func test_six_players_and_a_gm_with_20_tokens_fit_720() -> void:
 	var column := hud.plates.get_global_rect()
 	assert_lte(column.end.y, hud.measure_pebble.get_global_rect().position.y, "above the bottom row")
 	assert_gte(column.position.y, hud.name_pebble.get_global_rect().end.y, "under the name pebble")
+
+
+## The GM's twenty tokens opened whole ("and N more"): the list scrolls inside a capped plate, and
+## that plate and every closed plate under it stay whole above the bottom row (round 7, G9).
+func test_the_gm_plate_opened_whole_scrolls_and_the_closed_plates_stay_in_view() -> void:
+	var hud := await _gm_with_20_tokens()
+	var plate_nodes := hud.plates.plate_nodes()
+	(plate_nodes[0].find_child("MoreButton", true, false) as Button).pressed.emit()
+	await wait_physics_frames(6)
+	plate_nodes = hud.plates.plate_nodes()
+	assert_true(plate_nodes[0].show_all, "the whole list is open")
+	assert_true(plate_nodes[0].list_capped(), "it scrolls inside the plate")
+	var floor_y := hud.measure_pebble.get_global_rect().position.y
+	for plate in plate_nodes:
+		assert_lte(plate.get_global_rect().end.y, floor_y + 0.5, "%s whole on show" % plate.name)
+	var outer := hud.plates.get_v_scroll_bar()
+	assert_lte(outer.max_value - outer.page, 0.5, "the column itself does not scroll")
+
+
+## A token row's face disc is FACE wide (about 28 px at 720) and the row reserves all of it.
+func test_a_token_row_reserves_the_whole_face() -> void:
+	var hud := await _gm_with_20_tokens()
+	var row := hud.plates.plate_nodes()[0].find_child("Token0", true, false) as Button
+	assert_eq(PlayPlates.FACE, 30.0, "the mock's face")
+	assert_eq(float(row.icon.get_width()), PlayPlates.FACE, "the row's room for it")
+	assert_gte(float(row.get_theme_constant(&"icon_max_width")), PlayPlates.FACE, "never cut down")
+
+
+## Under the play HUD the compass is one disc whose N and needle turn with the view; a click on
+## the disc opens the turn and tilt card under it and the disc stays put (round 7, ruling 8).
+func test_the_play_compass_is_one_disc_that_turns_with_the_view() -> void:
+	var hud := await _gm_with_20_tokens()
+	var compass := CameraCompass.new()
+	hud.get_parent().add_child(compass)
+	await wait_physics_frames(3)
+	compass.on_drawers_moved()
+	assert_true(compass.folds(), "one disc under the time pebble")
+	var disc := (CameraCompass.FOLD_RADIUS + 4.0) * 2.0
+	assert_eq(compass.size, Vector2(disc, disc), "the disc alone")
+	assert_eq(compass.button_at(compass.size * 0.5 + Vector2(-46, 60)), 0, "no buttons folded")
+	for yaw in [0.0, 90.0, 225.0]:
+		compass.set_yaw(yaw)
+		assert_almost_eq(compass.needle_angle(), CameraRig.north_angle(yaw), 0.0001, "turns")
+	assert_ne(
+		CameraRig.north_angle(0.0), CameraRig.north_angle(90.0), "a turned view turns the needle"
+	)
+	var right := compass.position.x + compass.size.x
+	compass.toggle_card()
+	assert_true(compass.is_card_open(), "the card is out")
+	assert_eq(compass.size.x, CameraCompass.FOLD_WIDTH, "as wide as the tilt row")
+	assert_almost_eq(compass.position.x + compass.size.x, right, 0.5, "the disc stays put")
+	var turn_y := (CameraCompass.FOLD_RADIUS + 4.0) * 2.0 + CameraCompass.FOLD_GAP
+	turn_y += CameraCompass.FOLD_PAD + CameraCompass.BUTTON_RADIUS
+	var left_button := Vector2(compass.size.x * 0.5 - CameraCompass.TILT_REACH, turn_y)
+	assert_eq(compass.button_at(left_button), -1, "the turn left button in the card")
+	compass.toggle_card()
+	assert_false(compass.is_card_open(), "and closes again")
+
+
+func _gm_with_20_tokens() -> PlayHud:
+	var tokens: Array = []
+	var owners := {}
+	for i in 20:
+		tokens.append(_token("Goblin", "g%d" % i))
+		owners["g%d" % i] = ["s0"]
+	for i in range(1, 6):
+		tokens.append(_token("Hero %d" % i, "p%d" % i))
+		owners["p%d" % i] = ["s%d" % i]
+	var party := {"players": _players(6), "order": ["s0", "s1", "s2", "s3", "s4", "s5"]}
+	party["owners"] = owners
+	party["solo"] = false
+	var canvas := Control.new()
+	canvas.size = Vector2(914, 514)
+	canvas.theme = ThemeColors.glass_theme()
+	add_child_autofree(canvas)
+	var hud := PlayHud.new()
+	canvas.add_child(hud)
+	var source := func() -> Array: return tokens
+	var gm := func() -> bool: return true
+	hud.plates.setup(source, gm, func() -> Dictionary: return party)
+	hud.plates.refresh()
+	await wait_physics_frames(3)
+	return hud

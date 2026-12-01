@@ -9,6 +9,8 @@ extends Control
 const DIAMETER := 24.0
 ## Nunito's cap height in em.
 const CAP := 0.705
+## The glyph a disc of no seat (the Unowned plate) draws in place of an initial.
+const PAWN_ICON := "chess"
 
 @export var seat: int = 0:
 	set(value):
@@ -56,6 +58,17 @@ func _draw() -> void:
 	var radius := minf(size.x, size.y) * 0.5
 	draw_circle(centre, radius, ThemeColors.of(self, ThemeColors.EDGE), true, -1.0, true)
 	draw_circle(centre, radius - 1.5, fill_colour(), true, -1.0, true)
+	if seat < 0:
+		# No player's: a pawn (the Tokens pebble's glyph) in the initial's colour, not a letter
+		# (round 7, ruling 9: the "U" read as a person).
+		var pawn := IconButton.load_icon(PAWN_ICON)
+		if pawn != null:
+			var side := radius * 1.1
+			draw_texture_rect(
+				pawn, Rect2(centre - Vector2(side, side) * 0.5, Vector2(side, side)), false,
+				initial_colour()
+			)
+			return
 	var font := get_theme_font(&"font", &"SeatInitial")
 	var px := get_theme_font_size(&"font_size", &"SeatInitial")
 	var width := font.get_string_size(initial, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x

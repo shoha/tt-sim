@@ -20,8 +20,9 @@ signal save_requested
 ## The panel finished opening or closing (the HUD's pebble follows it).
 signal drawer_moved
 
-## Drawer width token (UI_TASTE S5), the room's side column too.
-const WIDTH := RoomPanel.SIDE_WIDTH
+## The card's width: Plate.WIDTH, the plates' own (round 7: one width down the left edge). Not
+## named, so the plates stay off the start-up graph (Root names this drawer; test_boot_graph).
+const WIDTH := 220.0
 ## The rail's one item.
 const RAIL_ID := &"room"
 ## The panel's top: under the map name pebble (the HUD's edge, a pebble and its gap).

@@ -508,7 +508,7 @@ func test_the_drawer_toggles_on_tab_at_a_table() -> void:
 	UIManager._overlay_stack.assign(saved_overlays)
 	AnimatedCanvasLayerPanel._trap_stack.assign(saved_panels)
 	assert_true(drawer.is_open, "paused, Tab leaves it alone")
-	assert_eq(drawer.drawer_width, RoomPanel.SIDE_WIDTH)
+	assert_eq(drawer.drawer_width, Plate.WIDTH, "over a table the room is plate wide (round 7)")
 	assert_eq(drawer._rail.selected, RoomDrawer.RAIL_ID, "open is the rail's state, as elsewhere")
 
 

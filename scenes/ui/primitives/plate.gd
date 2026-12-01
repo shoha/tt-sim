@@ -41,6 +41,16 @@ var show_all := false:
 		show_all = value
 		_rebuild()
 
+## The tallest the token list may stand (0: no cap). Past it the list scrolls inside the plate,
+## which keeps its rounded foot, and a fade over the cut row says more waits below (round 7, G9:
+## the GM's twenty tokens pushed every other plate off the screen). PlayPlates sets it.
+var max_list_height := 0.0:
+	set(value):
+		if is_equal_approx(value, max_list_height):
+			return
+		max_list_height = value
+		_fit_list.call_deferred()
+
 var player_name := ""
 var tokens := PackedStringArray()
 
@@ -49,11 +59,14 @@ var _head: Button
 var _disc: SeatDisc
 var _name: Label
 var _role: Label
-var _push: Control
 var _count: PanelContainer
 var _count_label: Label
 var _chevron: TextureRect
 var _rows: VBoxContainer
+var _frame: Control
+var _scroll: ScrollContainer
+var _list: VBoxContainer
+var _fade: MoreBelowFade
 
 
 func _init() -> void:
@@ -69,6 +82,7 @@ func _init() -> void:
 	_rows.name = "Rows"
 	_rows.theme_type_variation = &"PlateColumn"
 	_column.add_child(_rows)
+	_build_list()
 
 
 ## Shows `who` at `seat` on the head row, with `role` ("host, you") in soft words after the name.
@@ -81,7 +95,9 @@ func setup(who: String, seat: int, role: String = "") -> void:
 	_disc.initial = SeatColours.initial_of(who)
 	_role.text = role
 	_role.visible = not role.is_empty()
-	_push.visible = not _role.visible
+	_name.size_flags_horizontal = (
+		Control.SIZE_FILL if _role.visible else Control.SIZE_EXPAND_FILL
+	)
 	_fit_name.call_deferred()
 
 
@@ -102,6 +118,67 @@ func visible_rows() -> int:
 ## How many tokens the "and N more" row stands for (0 when it does not show).
 func more_count() -> int:
 	return 0 if not open else tokens.size() - visible_rows()
+
+
+## The token list's height as it stands now (0 while closed): whole, or the cap when it scrolls.
+func list_height() -> float:
+	return _frame.get_combined_minimum_size().y if _rows.visible else 0.0
+
+
+## Whether the list runs past max_list_height and scrolls inside the plate.
+func list_capped() -> bool:
+	return _rows.visible and _scroll.vertical_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED
+
+
+## The token list under the head: the gap, then the rows in a scroll that only scrolls past
+## max_list_height (Margin/Content, the path MoreBelowFade.cut_reach reads), its fade over it.
+func _build_list() -> void:
+	var gap := Control.new()
+	gap.name = "Gap"
+	gap.custom_minimum_size = Vector2(0, GAP)
+	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.add_child(gap)
+	# A plain Control as tall as the scroll (_fit_list), the scroll and the fade anchored over it:
+	# a MarginContainer here took the theme's margins (16 px over and under the rows, round 7).
+	_frame = Control.new()
+	_frame.name = "List"
+	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rows.add_child(_frame)
+	_scroll = ScrollContainer.new()
+	_scroll.name = "Scroll"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_frame.add_child(_scroll)
+	_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin := VBoxContainer.new()
+	margin.name = "Margin"
+	margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scroll.add_child(margin)
+	_list = VBoxContainer.new()
+	_list.name = "Content"
+	_list.theme_type_variation = &"PlateColumn"
+	_list.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list.minimum_size_changed.connect(_fit_list, CONNECT_DEFERRED)
+	margin.add_child(_list)
+	_fade = MoreBelowFade.new()
+	_fade.source = func() -> ScrollContainer: return _scroll
+	_fade.band_role = ThemeColors.SURFACE_RAISED
+	_fade.chevron = true
+	_fade.visible = false
+	_frame.add_child(_fade)
+
+
+## The list whole, or capped at max_list_height and scrolling, the fade shown only then.
+func _fit_list() -> void:
+	var whole := _list.get_combined_minimum_size().y
+	var capped := max_list_height > 0.0 and whole > max_list_height + 0.5
+	_scroll.vertical_scroll_mode = (
+		ScrollContainer.SCROLL_MODE_AUTO if capped else ScrollContainer.SCROLL_MODE_DISABLED
+	)
+	_frame.custom_minimum_size.y = floorf(max_list_height) if capped else whole
+	_fade.visible = capped
+	_fade.set_process(capped)
 
 
 func _build_head() -> void:
@@ -142,16 +219,9 @@ func _build_head() -> void:
 	_role.visible = false
 	_role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(_role)
-	# Without a role, an empty stretch takes the role's place, so the count chip and the chevron
-	# stand on the plate's right edge on every plate (round 4 of card 5: they followed each name).
-	_push = Control.new()
-	_push.name = "Push"
-	_push.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_push.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(_push)
-	# The name is as wide as its words up to the room left (_fit_name), so the role stands right
-	# after it and a long name ends in an ellipsis.
-	_name.size_flags_horizontal = Control.SIZE_FILL
+	# With a role the name is as wide as its words up to the room left (_fit_name), so the role
+	# stands right after it; without one the name takes all the room before the chip (setup()), so
+	# the chip and chevron stand on the plate's right edge and a name cuts only when it must.
 	row.resized.connect(_fit_name, CONNECT_DEFERRED)
 	_count = PanelContainer.new()
 	_count.name = "Count"
@@ -184,6 +254,10 @@ func _notification(what: int) -> void:
 ## The name's width: its words, or the room the head row leaves it (measured in the tree only: a
 ## Control's cached minimum size is not refreshed outside it).
 func _fit_name() -> void:
+	if not _role.visible:
+		# The name expands into the free room on its own.
+		_name.custom_minimum_size.x = 0.0
+		return
 	var row := _name.get_parent() as HBoxContainer
 	if row == null or not is_inside_tree() or row.size.x <= 0.0:
 		return
@@ -212,17 +286,13 @@ func _rebuild() -> void:
 	# Open, the rows are the count; closed, the chip says it.
 	_count.visible = not open or tokens.is_empty()
 	_fit_name.call_deferred()
-	for child in _rows.get_children():
-		_rows.remove_child(child)
+	for child in _list.get_children():
+		_list.remove_child(child)
 		child.queue_free()
 	_rows.visible = open and not tokens.is_empty()
+	_fit_list.call_deferred()
 	if not _rows.visible:
 		return
-	var gap := Control.new()
-	gap.name = "Gap"
-	gap.custom_minimum_size = Vector2(0, GAP)
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rows.add_child(gap)
 	for i in visible_rows():
 		var row := _row("Token%d" % i, tokens[i])
 		row.pressed.connect(func() -> void: token_pressed.emit(i))
@@ -246,7 +316,7 @@ func _row(row_name: String, words: String) -> Button:
 	row.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	row.custom_minimum_size = Vector2(0, ROW_H)
 	row.tooltip_text = words
-	_rows.add_child(row)
+	_list.add_child(row)
 	return row
 
 

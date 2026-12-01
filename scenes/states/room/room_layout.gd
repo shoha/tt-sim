@@ -63,8 +63,11 @@ static func _build_drawer(panel: RoomPanel, layout: VBoxContainer) -> void:
 	scroll.add_child(column)
 	# After the column: RoomPanel reads the column as the scroll's first child.
 	ScrollBarFade.attach(scroll)
-	column.add_child(_build_players(panel))
-	column.add_child(_spacer(Vector2.ZERO))
+	# Over a table the plates already name everyone, so the card at plate width holds no players
+	# list (round 7); the rows are still built and kept current, only not shown.
+	var players := _build_players(panel)
+	players.visible = false
+	column.add_child(players)
 	column.add_child(_build_shelf(panel))
 	layout.add_child(_build_stage(panel))
 	# What is left of the drawer's height, between the action and the foot, while the column
@@ -181,6 +184,12 @@ static func _build_code_row(panel: RoomPanel) -> VBoxContainer:
 	row.add_child(panel.copy_button)
 	panel.invite_button = _button("Invite", "share", "Invite")
 	panel.invite_button.tooltip_text = "Invite friends through Steam"
+	if panel.in_drawer:
+		# The card is plate wide over a table: Invite as compact as Copy, named in its tooltip.
+		panel.invite_button.text = ""
+		panel.invite_button.accessibility_name = "Invite friends"
+		panel.invite_button.custom_minimum_size = COMPACT
+		panel.invite_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	row.add_child(panel.invite_button)
 	return block
 

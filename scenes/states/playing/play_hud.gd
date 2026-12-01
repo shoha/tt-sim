@@ -67,6 +67,8 @@ func _init() -> void:
 	time_pebble = _pebble("TimePebble", "", "sun", time_pressed)
 	time_pebble.max_width = TIME_MAX
 	time_pebble.chevron = true
+	# Down at rest too: the Visuals hang under the pebble (round 7, ruling 9).
+	time_pebble.chevron_down = true
 	add_child(time_pebble)
 	_actions = HBoxContainer.new()
 	_actions.name = "Actions"
@@ -130,11 +132,10 @@ func set_gm(is_gm: bool) -> void:
 	_layout.call_deferred()
 
 
-## A pebble whose panel or tool is out reads picked (an ink fill); `open` turns a chevron down.
+## A pebble whose panel or tool is out reads picked (an ink fill); its chevron points down in
+## both states, at the panel that hangs under it.
 func set_picked(pebble: Pebble, picked: bool) -> void:
 	pebble.kind = Pebble.Kind.PICKED if picked else Pebble.Kind.QUIET
-	if pebble.chevron:
-		pebble.chevron_down = picked
 
 
 ## The rect the compass stands under (CameraCompass.SHELF_GROUP): the time pebble's, in canvas
@@ -143,6 +144,11 @@ func compass_shelf() -> Rect2:
 	if not is_visible_in_tree():
 		return Rect2()
 	return time_pebble.get_global_rect()
+
+
+## In play the compass is one disc that opens its turn and tilt card (CameraCompass, folded).
+func compass_folds() -> bool:
+	return true
 
 
 func _pebble(node_name: String, words: String, icon: String, pressed_signal: Signal) -> Pebble:

@@ -27,7 +27,9 @@ signal menu_requested(token: BoardToken, at: Vector2)
 
 ## How long a picked token stays ringed after its row was pressed.
 const MARK_S := 2.4
-const FACE := 26.0
+## A token row's face disc: 30 canvas units, about 28 px at 720 as the mock (round 7; the
+## PlateRowFace variation's icon_max_width is 30 too, so the row reserves all of it).
+const FACE := 30.0
 const FACE_POINTS := 28
 ## Past this many plates the gap tightens (PlatesColumn to PlatesColumnTight, the theme's).
 const COMPRESS_AT := 8
@@ -286,10 +288,29 @@ func _redraw_faces() -> void:
 
 
 func _fit() -> void:
+	_cap_full_lists()
 	var want := _column.get_combined_minimum_size()
 	var height := want.y if _max_height <= 0.0 else minf(want.y, _max_height)
 	custom_minimum_size = Vector2(want.x, height)
 	size = custom_minimum_size
+
+
+## A plate showing its whole list (the GM's "and N more" opened) gets the column's room less what
+## the rest of the column takes, so it scrolls inside itself, keeps its rounded foot, and every
+## closed plate under it stays on the screen (round 7, G9). Stable: capping shrinks the column,
+## whose resize lands here again with the same room.
+func _cap_full_lists() -> void:
+	if _max_height <= 0.0:
+		return
+	var lists := 0.0
+	for plate in _plate_nodes:
+		if is_instance_valid(plate) and plate.show_all:
+			lists += plate.list_height()
+	var rest := _column.get_combined_minimum_size().y - lists
+	var room := maxf(_max_height - rest, Plate.ROW_H * 2.0)
+	for plate in _plate_nodes:
+		if is_instance_valid(plate):
+			plate.max_list_height = room if plate.show_all else 0.0
 
 
 func _on_token_pressed(index: int, data: Dictionary) -> void:
