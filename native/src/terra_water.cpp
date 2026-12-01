@@ -610,7 +610,7 @@ float pond_carved_level(const Water &w, int pi, const Grid &g, const float *H0) 
 	return std::min(p.level0, float(lo - POND_FREEBOARD));
 }
 
-void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, float *H1, float *WL) {
+void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, float *H1, float *WL, float *LN) {
 	double bx0, bz0, bx1, bz1;
 	rect_world_box(g, r, bx0, bz0, bx1, bz1);
 	std::vector<std::vector<int>> segs(w.rivers.size());
@@ -748,6 +748,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 			} else {
 				WL[o] = out - 1.0f;
 			}
+			LN[o] = ctrl ? float(ctrl_l) : NO_LEVEL;
 		}
 	}
 	});

@@ -216,7 +216,11 @@ Rect2i TerraDerive::doc_moved(
 
 bool TerraDerive::set_held(bool on) {
 	held = on;
-	return deferred.any();
+	bool waiting = false;
+	for (const terra::Dirty &d : deferred) {
+		waiting = waiting || d.any();
+	}
+	return waiting;
 }
 
 PackedByteArray TerraDerive::doc_surfaces(const Rect2i &rect) const {

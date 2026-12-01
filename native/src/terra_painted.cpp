@@ -202,7 +202,7 @@ void zone_rect(const PaintedPlan &p, const PaintedIn &in, const Rect &r, uint8_t
 	if (r.empty() || w < 2 || hgt < 2) {
 		return;
 	}
-	const bool has_wet = in.wet && in.wet->size() == size_t(p.w) * p.h * 4;
+	const bool has_wet = in.WD != nullptr;
 	const int surface_count = int(p.channel.size());
 	const int char_count = int(p.is_char.size());
 	std::vector<float> planes[5];
@@ -229,7 +229,7 @@ void zone_rect(const PaintedPlan &p, const PaintedIn &in, const Rect &r, uint8_t
 			}
 			if (has_wet) {
 				const size_t i = (size_t(z) * p.w + x) * 4;
-				const double shore = double(std::max((*in.wet)[i], (*in.wet)[i + 1])) / 255.0;
+				const double shore = double(std::max(in.WD[i], in.WD[i + 1])) / 255.0;
 				if (shore > double(v[3])) {
 					v[3] = float(shore);
 				}
@@ -369,6 +369,7 @@ bool TerraDerive::set_painted_plan(const Dictionary &plan) {
 	}
 	SHG.resize(n * 3, 0.0f);
 	RF.resize(n * 2, 0.0f);
+	WD.resize(n * 4, 0);
 	SHD.resize(n * 8, 0);
 	ZN.resize(n * 4, 0);
 	ZC.resize(n, 0);
@@ -383,34 +384,6 @@ bool TerraDerive::set_painted_plan(const Dictionary &plan) {
 	sk_nrm.resize(loop * 2, 0);
 	seeds[A_PAINTED_PLAN].add(g.all(), g);
 	return true;
-}
-
-void TerraDerive::set_wet(const PackedByteArray &bytes) {
-	const int dw = (g.w - 1) / 2 + 1, dh = (g.h - 1) / 2 + 1;
-	const size_t n = size_t(dw) * dh * 4;
-	std::vector<uint8_t> next;
-	if (size_t(bytes.size()) == n) {
-		next.assign(bytes.ptr(), bytes.ptr() + n);
-	}
-	Rect c;
-	if (next.size() != wet.size()) {
-		c = Rect{ 0, 0, dw, dh };
-	} else if (!next.empty()) {
-		c = Rect{ 1 << 30, 1 << 30, -(1 << 30), -(1 << 30) };
-		for (int b = 0; b < dh; b++) {
-			for (int a = 0; a < dw; a++) {
-				const size_t i = (size_t(b) * dw + a) * 4;
-				if (std::memcmp(&wet[i], &next[i], 4) != 0) {
-					c = c.unite(Rect{ a, b, a + 1, b + 1 });
-				}
-			}
-		}
-	}
-	wet.swap(next);
-	if (!c.empty()) {
-		// An input's change is the samples it reaches: the zone texels within its blur.
-		seeds[A_WET].add(derive_rect(c).grow(2 * ZONE_BLUR_R), g);
-	}
 }
 
 PackedByteArray TerraDerive::painted_bytes(const String &name, const Rect2i &rect) const {

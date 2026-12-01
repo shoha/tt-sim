@@ -99,6 +99,8 @@ var _paint_changed := Rect2i()
 var _fields_changed := Rect2i()
 ## The same union for the shade texels (SHD), in document samples (take_shade_changed()).
 var _shade_changed := Rect2i()
+## The same union for the wet dressing (WD), in document samples (take_wet_changed()).
+var _wet_changed := Rect2i()
 ## True once set_painted() turned the derive's Painted stages on.
 var _painted := false
 ## True while apply_held() runs: a free derive is told and derived synchronously, or with `_lag`
@@ -391,19 +393,13 @@ func set_painted() -> bool:
 	return true
 
 
-## Tells the derive the document's wet dressing again (TerraDerive.set_wet, the zone stage's wet
-## input; card terraform-p3-water) once a water landing has written it, and starts a derive of what
-## it seeds on the derive's thread (its `settled` lands as any other). True when told, or when the
-## Painted stages are off (set_painted() reads the dressing then); false while the session is busy,
-## so the caller tries again on a later frame.
-func set_wet() -> bool:
-	if not _painted:
-		return true
-	if not is_ready():
-		return false
-	_derive.call("set_wet", doc.water_dressing)
-	_start()
-	return true
+## As take_fields_changed(), for the wet dressing (WD, the derive's wet stage; card
+## terraform-p3-shore-and-rock): what TerraBridge copies into MapDocument.water_dressing at a
+## settled landing or a stroke's end (held frames gather it here meanwhile).
+func take_wet_changed() -> Rect2i:
+	var out := _wet_changed
+	_wet_changed = Rect2i()
+	return out
 
 
 ## True once set_painted() turned the Painted stages on.
@@ -634,6 +630,9 @@ func _note(result: Dictionary) -> void:
 	var shd: Rect2i = painted.get("SHD", Rect2i())
 	if shd.has_area():
 		_shade_changed = shd if not _shade_changed.has_area() else _shade_changed.merge(shd)
+	var wd: Rect2i = painted.get("WD", Rect2i())
+	if wd.has_area():
+		_wet_changed = wd if not _wet_changed.has_area() else _wet_changed.merge(wd)
 
 
 func _start() -> void:

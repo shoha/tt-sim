@@ -102,9 +102,18 @@ func _skirt_bytes(mirror: Dictionary) -> PackedByteArray:
 	)
 
 
+## The zone map without its shore share (RGB of the RGBA8 map): what reads no heights.
+func _zone_dry(surfaces: PainterSurfaces) -> PackedByteArray:
+	var img := surfaces.zones().zone.duplicate() as Image
+	img.convert(Image.FORMAT_RGB8)
+	return img.get_data()
+
+
 ## One raise stroke through the editor's routes along map XZ `a` -> `b`, checking the law on every
-## held frame (with the rest, card terraform-p3-followers: the zone map, which reads no heights,
-## stays as it was); returns the frames that broke it, by reason. Leaves the stroke held when
+## held frame (with the rest, card terraform-p3-followers: the zone map's meadow, path and rock
+## shares, which read no heights, stay as they were; its shore share follows the wet stage, which
+## reads them since card terraform-p3-shore-and-rock); returns the frames that broke it, by reason.
+## Leaves the stroke held when
 ## `release` is false.
 func _held_raise(
 	rig: TerraRig, surfaces: PainterSurfaces, a: Vector2, b: Vector2, release := true
@@ -114,7 +123,7 @@ func _held_raise(
 	var bridge := s.bridge as TerraBridge
 	var field := surfaces.ground_field()
 	var start := rig.doc.heights.duplicate()
-	var zone := surfaces.zones().zone.get_data()
+	var zone := _zone_dry(surfaces)
 	var broke := {
 		"doc": 0, "live": 0, "shade": 0, "timers": 0, "height_at": 0, "ray": 0, "zone": 0
 	}
@@ -126,8 +135,8 @@ func _held_raise(
 		e.flush()
 		# The frame's pipelined derive lands now rather than on the next frame (TerraBridge.held's
 		# `lag`; test_terra_held_pipeline pins that the lag lands the same), so the law is checked
-		# on every frame.
-		bridge.finish_held()
+		# on every frame. Not as the stroke's end: the wet dressing waits for that, as in the game.
+		bridge.finish_held(false)
 		var derive := s.settled_derive()
 		if derive == null:
 			continue
@@ -147,7 +156,7 @@ func _held_raise(
 		var ray := e.raycast_ground(Vector3(w.x, w.y + 200.0, w.z), Vector3.DOWN)
 		var met := not ray.is_empty() and absf(e.to_map(ray.position).y - y) < 1e-3
 		broke.ray += 0 if e.is_sculpting() and met else 1
-		broke.zone += 0 if surfaces.zones().zone.get_data() == zone else 1
+		broke.zone += 0 if _zone_dry(surfaces) == zone else 1
 		await get_tree().process_frame
 	if release:
 		assert_true(e.end_stroke(), "the stroke is recorded")

@@ -122,7 +122,7 @@ func test_each_read_is_an_input_or_written_earlier() -> void:
 		kinds[a["name"]] = a["kind"]
 	var written := {}
 	var stages: Array = n.call("stages")
-	assert_eq(stages.size(), 19, "eleven derive stages and eight Painted ones")
+	assert_eq(stages.size(), 20, "eleven derive stages and nine Painted ones")
 	for s: Dictionary in stages:
 		for r: String in s["reads"]:
 			assert_true(kinds.has(r), "%s reads a known array %s" % [s["name"], r])
