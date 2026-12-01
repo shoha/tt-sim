@@ -97,8 +97,9 @@ const float FOOT_PINCH = 1.45;
 const vec2 FOOT_PINCH_TO = vec2(-0.25, 0.6);
 // The lower third's lobes: each side lobe drawn LOBE_SWELL wider at its centre and the waist
 // after it as much narrower, from about one lobe above the flame (LOBE_FROM) and gone by
-// LOBE_TO (units up), where the swell above takes over.
-const float LOBE_SWELL = 0.22;
+// LOBE_TO (units up), where the swell above takes over. Kept gentle: the outline moves while the
+// baked shading does not, so 0.22 cut the edge into small sharp folds (crumpled paper).
+const float LOBE_SWELL = 0.12;
 const vec2 LOBE_FROM = vec2(0.15, 0.4);
 const vec2 LOBE_TO = vec2(1.2, 2.0);
 // At night: a lavender top per lobe (the crown's at the end) over an underside the fire lights;
