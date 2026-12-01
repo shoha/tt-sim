@@ -9,6 +9,20 @@ extends GutTest
 var _host: Control
 
 
+## WCAG contrast of two opaque colours.
+static func _contrast(a: Color, b: Color) -> float:
+	var la := _lum(a)
+	var lb := _lum(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+static func _lum(c: Color) -> float:
+	var lin := func(v: float) -> float: return (
+		v / 12.92 if v <= 0.04045 else pow((v + 0.055) / 1.055, 2.4)
+	)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+
 func before_each() -> void:
 	_host = Control.new()
 	_host.theme = ThemeColors.paper_theme()
@@ -49,7 +63,9 @@ func test_a_picture_tile_with_no_picture_shows_the_placeholder() -> void:
 	)
 
 
-func test_the_section_rail_offers_three_picks() -> void:
+## Board item 103, "A: ink pill": the picked section is the ink pill round icon and word, the word
+## cream on it at 4.5:1 or better, and nothing else (no folder tab, no well).
+func test_the_section_rail_marks_its_pick_with_the_ink_pill() -> void:
 	var rail := IconRail.new()
 	rail.show_labels = true
 	rail.focusable = true
@@ -59,15 +75,12 @@ func test_the_section_rail_offers_three_picks() -> void:
 	rail.select(&"Audio")
 	var audio := rail._buttons[&"Audio"] as IconButton
 	var word := (rail._items[&"Audio"] as Control).get_node(^"Word") as Label
-	assert_eq(audio.theme_type_variation, &"RailTabGlyphActive", "PILL: the ink pill's glyph")
+	assert_eq(audio.theme_type_variation, &"RailTabGlyphActive", "the ink pill's glyph")
 	assert_eq(word.theme_type_variation, &"RailLabelActive")
-	rail.pick_look = IconRail.PickLook.WELL
-	assert_eq(audio.theme_type_variation, &"RailTabGlyph", "WELL: the glyph stays ink")
-	assert_true(audio.flat, "no ink pebble of its own in the well")
-	assert_eq(word.theme_type_variation, &"RailLabelPicked", "WELL: the word in ink")
-	rail.pick_look = IconRail.PickLook.TAB
-	assert_eq(audio.theme_type_variation, &"RailTabGlyphActive", "TAB: the ink tab's glyph")
-	assert_true(rail._tab())
+	assert_false(&"pick_look" in rail, "one treatment: no look to choose")
+	var ink := ThemeColors.of(rail, ThemeColors.STATE)
+	var cream := word.get_theme_color(&"font_color")
+	assert_gte(_contrast(cream, ink), 4.5, "the picked word on the pill")
 	rail.select(&"Graphics")
 	assert_eq(word.theme_type_variation, &"RailLabel", "the word left behind goes back to the caption")
 	assert_eq(audio.theme_type_variation, &"RailTabGlyph")
@@ -78,8 +91,7 @@ func test_settings_puts_its_sections_on_the_content_column() -> void:
 	add_child_autofree(menu)
 	await wait_process_frames(2)
 	var rail := menu.section_rail
-	assert_eq(rail.pick_look, SettingsMenu.SECTION_PICK)
-	assert_eq(SettingsMenu.SECTION_PICK, IconRail.PickLook.TAB, "the default: the folder tab")
+	assert_true(menu.header.rule.visible, "the faint rule under the title closes the header")
 	assert_eq(rail.alignment, BoxContainer.ALIGNMENT_BEGIN, "not centred in the sheet")
 	# The first chip (LABEL_CHIP_PAD past its word) starts on the cards' left edge (UI mix card 3).
 	var margin := rail.get_parent() as MarginContainer

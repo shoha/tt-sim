@@ -18,9 +18,14 @@ instance uniform vec2 grow_clock = vec2(-1.0, 1.0);
 // The back ease's constant (ScatterArrival.BACK).
 const float GROW_BACK = 1.70158;
 
+// A held live Water stroke's water collapses the plants standing in it (W2b).
+#include "res://shaders/live_water_hide.gdshaderinc"
 
 // The factor a vertex of the instance at world `origin` is scaled by about its origin.
 float grow_scale(vec3 origin) {
+	if (live_water_keep(origin) < 0.5) {
+		return 0.0;
+	}
 	if (grow_clock.x < 0.0) {
 		return grow;
 	}

@@ -233,7 +233,10 @@ func _bring_up_form() -> void:
 		_watch_form()
 		return
 	else:
-		_form_job = GroundFormMap.job(_terrain.document)
+		# A fed held stroke's live heights while it is held (the document waits for its end), so the
+		# carve's landform shade lands during the hold and the release changes nothing (W2e).
+		var live := _grid.live_heights if fed() else PackedFloat32Array()
+		_form_job = GroundFormMap.job(_terrain.document, live)
 		# The script's static function: the task never calls into this object.
 		_form_task = WorkerThreadPool.add_task(
 			GroundFormMap.run.bind(_form_job), false, "GroundFormMap.build"

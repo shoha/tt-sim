@@ -54,13 +54,6 @@ static var _warned_icons: Dictionary = {}
 		tab_item = value
 		_refresh_icon()
 
-## A labelled tab whose rail marks the pick itself in a sunken well (IconRail.PickLook.WELL): the
-## glyph keeps its ink rest look while active, with no ink pebble of its own.
-@export var quiet_pick: bool = false:
-	set(value):
-		quiet_pick = value
-		_refresh_icon()
-
 ## The glyph on a parchment pebble of its own (IconPebble: the map tools' Undo, Redo and Save).
 @export var pebble: bool = false:
 	set(value):
@@ -118,7 +111,7 @@ static func load_icon(tabler_name: String) -> Texture2D:
 func _refresh_icon() -> void:
 	if not is_node_ready():
 		return
-	var marked := active and not (tab_item and quiet_pick)
+	var marked := active
 	if marked:
 		if rail_glyph:
 			theme_type_variation = &"RailIconActive"

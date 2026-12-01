@@ -238,29 +238,38 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		panel.place_rows[biome_id] = row
 		panel._place_foldouts[biome_id] = foldout
 	# The map's current biome (the Biome tool's pick: AuthoringPanel.select_biome moves its group
-	# here) leads, open; the other biomes are a closed switcher under a caption.
-	var others := AuthoringChrome.help_label("PlaceOthers", "Other biomes")
+	# here) leads, open; the other biomes are one closed "Other biomes" foldout row under it, so
+	# the sliders and More stand on screen at 720 (critic r3 P2-1: eight rows pushed More off).
+	var others := Foldout.new()
+	others.name = "PlaceOthers"
+	others.title = "Other biomes"
 	panel._place_others = others
 	for i in foldouts.size():
 		if i == 1:
 			pane.add_child(others)
-		pane.add_child(foldouts[i])
+		(pane if i == 0 else others as Node).add_child(foldouts[i])
 	pane.add_child(more)
 	return pane
 
 
-## Moves the Place group `chosen` to the lead, just above the "Other biomes" caption `others`; the
-## group that led drops under the caption, closed.
+## Moves the Place group `chosen` to the lead, just above the "Other biomes" foldout `others`; the
+## group that led goes into that foldout, closed, where `chosen` stood.
 static func lead_place(others: Control, chosen: Foldout) -> void:
-	if others == null or others.get_parent() != chosen.get_parent():
+	if others == null or not others.is_ancestor_of(chosen):
 		return
-	var pane := chosen.get_parent()
-	var at := others.get_index()
-	var lead := pane.get_child(at - 1) as Foldout
-	if lead != chosen:
-		lead.expanded = false
-		pane.move_child(lead, at)
-		pane.move_child(chosen, at - 1)
+	var pane := others.get_parent()
+	var lead := pane.get_child(others.get_index() - 1) as Foldout
+	if lead == null:
+		return
+	var box := chosen.get_parent()
+	var slot := chosen.get_index()
+	lead.expanded = false
+	box.remove_child(chosen)
+	pane.remove_child(lead)
+	box.add_child(lead)
+	box.move_child(lead, slot)
+	pane.add_child(chosen)
+	pane.move_child(chosen, others.get_index())
 
 
 ## Sculpt: four tiles (Raise, Smooth, Flatten, Tier), Raise preselected; the gestures and

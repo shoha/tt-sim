@@ -628,3 +628,22 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
     what i'm looking for so i want to steer visually later"). An option set goes on the board (`ui-type-options`).
   - The selected Settings section (the rail tab, "Audio") is misaligned and needs a better treatment. Card 2's
     primitives round fixes it.
+- **2026-12-01** Title faces, round 1 (board item 100, 32 faces in seven genre rows): "Row 7: characterful sans", no
+  letters named and no note. Rounded, book serif, display serif, old-world, hand-made and chunky are out for titles.
+  Round 2 goes wide inside characterful sans in sub-rows (quirky grotesques, humanist and calligraphic sans, geometric
+  with personality, soft and casual sans, and a bold wide display row), each tile with its own family's body where it
+  has one. The body face (101) and the five pairings (102) were left unanswered; they fold into round 3.
+- **2026-12-01** The selected Settings section (board item 103): "A: ink pill", the same ink pill as every other pick
+  in the game, with a faint line under the title closing the header. It also applies to the token browser's tabs.
+- **2026-12-01** The building screen as built (board item 105, card 4, merged d0d056da): "Good". The build polish
+  card still takes the critic's last two points (Place's More below the fold at 720, the chevron on Paint's fade).
+- **2026-12-01** Title faces, round 2 (board item 106, 25 characterful sans in five sub-rows): "c: geometric with
+  personality", no letters named and no note. Quirky grotesques, humanist and calligraphic sans, soft and casual sans
+  and the wide poster faces are out. Round 3 shows the seven faces of c (Outfit, Lexend, Manrope, Gabarito, Sora, Plus
+  Jakarta Sans, Rubik) plus a few close neighbours and one bold geometric display face on whole screens at true size,
+  each as a one-family system (its own text weights as the body), which also settles 101 and 102.
+- **2026-12-01** Title faces, round 3 (board items 107 and 108, twelve geometric faces on whole screens): "One face",
+  note "BC", so Urbanist, as a one-family system (Urbanist titles and Urbanist body); and "Lighter" titles (wordmark,
+  title, heading at 700/650/600, not 900/800/700). This closes 100 to 102. The game's type moves from Nunito to
+  Urbanist (card ui-type-urbanist). Known from round 3: Urbanist's body reads thin even at 500, so the body weights are
+  tuned against the 720 contrast bar, and it has no tnum feature, so ticking numbers are checked.

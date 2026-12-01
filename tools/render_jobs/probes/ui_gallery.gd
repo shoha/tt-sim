@@ -162,15 +162,13 @@ static func _cards(base: Node, backdrop: String) -> String:
 	return "gallery cards on %s" % backdrop
 
 
-## The sheet's extras (round 4): the Settings sections' three picks side by side (ruling 13: A the
-## ink pill, B the ink folder tab on its rule, C the sunken well with an ink tick; B is
-## SettingsMenu.SECTION_PICK), each on a SheetPanel as wide as the real sheet's column, and the
-## focused slider at its two ends and its middle.
+## The sheet's extras (round 4): the Settings sections' pick, the ink pill (board item 103, "A:
+## ink pill"), on a SheetPanel as wide as the real sheet's column, and the focused slider at its
+## two ends and its middle.
 static func _extras(base: Node) -> String:
 	var rows := _start(base, "sheet")
 	var picks := _row(rows, "Section pick")
-	var looks := {"A  pill": 0, "B  folder tab (default)": 1, "C  well": 2}
-	for title: String in looks:
+	for title: String in ["ink pill"]:
 		var column := VBoxContainer.new()
 		column.add_theme_constant_override(&"separation", 6)
 		picks.add_child(column)
@@ -189,7 +187,6 @@ static func _extras(base: Node) -> String:
 		var rail := IconRail.new()
 		rail.show_labels = true
 		rail.focusable = true
-		rail.pick_look = int(looks[title]) as IconRail.PickLook
 		margin.add_child(rail)
 		for spec in [["Audio", "volume"], ["Graphics", "photo"], ["Grid", "grid-dots"]]:
 			rail.add_item(StringName(spec[0]), spec[1], spec[0])

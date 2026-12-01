@@ -85,6 +85,20 @@ static func keys_of(by_asset: Dictionary) -> Array:
 	return keys
 
 
+## True when wanted() rows `was` and `now` (the same XZ) are one tree at two heights: the same
+## species, asset, age and bush box, so the drawn tree is moved, not regrown (card W2f). Pure.
+static func same_tree(was: Dictionary, now: Dictionary) -> bool:
+	return (
+		str(was.get("species", "")) == str(now.get("species", ""))
+		and str(was.get("asset", "")) == str(now.get("asset", ""))
+		and is_equal_approx(
+			float((was.get("cx", {}) as Dictionary).get("age", -1.0)),
+			float((now.get("cx", {}) as Dictionary).get("age", -1.0))
+		)
+		and was.get("box") == now.get("box")
+	)
+
+
 ## The document's biome density (0..1) at the sample nearest `p`, 0.5 without one.
 static func density_at(doc: MapDocument, p: Vector3) -> float:
 	if doc == null or doc.biome_density.size() != doc.sample_count():

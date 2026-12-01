@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The Settings menu drives its TabContainer from a labelled IconRail across the top (the six
-## sections; the rail keeps the owner's three pick looks, IconRail.STRIP_PICK); the native tab bar
+## sections, the pick the ink pill, board item 103); the native tab bar
 ## is hidden, the strip is one keyboard stop, and the Display tab keeps its advanced rows reachable
 ## through unique names after the Foldout reparents them.
 
@@ -64,13 +64,5 @@ func test_the_strip_is_one_stop_and_the_arrows_move_the_pick() -> void:
 	assert_eq(rail.selected, &"About", "Left wraps to the last")
 
 
-func test_a_live_change_of_the_pick_look_restyles_the_header_rule() -> void:
-	var rail := _menu.section_rail
-	rail.pick_look = IconRail.PickLook.TAB
-	assert_false(_menu.header.rule.visible, "B's ink rule heads the page alone")
-	rail.pick_look = IconRail.PickLook.PILL
-	assert_true(_menu.header.rule.visible, "A keeps the soft rule")
-	rail.pick_look = IconRail.PickLook.WELL
-	assert_true(_menu.header.rule.visible, "C keeps the soft rule")
-	rail.pick_look = IconRail.PickLook.TAB
-	assert_false(_menu.header.rule.visible)
+func test_the_header_keeps_its_faint_rule_over_the_pill_strip() -> void:
+	assert_true(_menu.header.rule.visible, "the faint rule under the title closes the header")

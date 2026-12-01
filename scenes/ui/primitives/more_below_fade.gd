@@ -24,6 +24,9 @@ const CHEVRON_PX := 16.0
 var source: Callable
 ## The colour role the band rises to (the surface the list stands on).
 var band_role: StringName = ThemeColors.SURFACE
+## Draw the down chevron for a `source` list too (Paint's swatch window, which has no footer More
+## below to say it; critic r3 P2-2). A stack's band always draws it.
+var chevron: bool = false
 
 var _stack: PaneStack
 var _amount: float = 0.0
@@ -107,8 +110,8 @@ func _draw() -> void:
 		[Vector2(0.0, top), Vector2(size.x, top), Vector2(size.x, size.y), Vector2(0.0, size.y)]
 	)
 	draw_polygon(band, PackedColorArray([clear, clear, foot, foot]))
-	var chevron := IconButton.load_icon("chevron-right")
-	if chevron == null or source.is_valid():
+	var glyph := IconButton.load_icon("chevron-right")
+	if glyph == null or (source.is_valid() and not chevron):
 		return
 	var tint := ThemeColors.of(self, ThemeColors.TEXT_SOFT)
 	tint.a = _amount
@@ -116,7 +119,7 @@ func _draw() -> void:
 	var centre := Vector2(size.x / 2.0, size.y - CHEVRON_PX * 0.75)
 	draw_set_transform(centre, PI / 2.0, Vector2.ONE)
 	draw_texture_rect(
-		chevron,
+		glyph,
 		Rect2(Vector2(-CHEVRON_PX, -CHEVRON_PX) / 2.0, Vector2(CHEVRON_PX, CHEVRON_PX)),
 		false,
 		tint

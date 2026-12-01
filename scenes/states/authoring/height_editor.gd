@@ -338,6 +338,8 @@ func external_derived(rect: Rect2i, derive: RefCounted, land: Callable) -> Rect2
 	if _external_live.size() != e.document.sample_count():
 		_external_live = e.document.heights.duplicate()
 		_external_snapped = e.document.heights.duplicate()
+		if is_instance_valid(e.terrain) and e.terrain.ground_grid != null:
+			e.terrain.ground_grid.live_heights = _external_live
 	var written: Rect2i = derive.call("write_doc", "H2", rect, _external_live)
 	_external_land = land
 	_external_derive = derive
@@ -406,6 +408,8 @@ func end_external() -> Dictionary:
 			_queue_snap(last_release_queued)
 		t = _lap("moved", t)
 	_external_live = PackedFloat32Array()
+	if is_instance_valid(e.terrain) and e.terrain.ground_grid != null:
+		e.terrain.ground_grid.live_heights = PackedFloat32Array()
 	_external_snapped = PackedFloat32Array()
 	_external_derive = null
 	_external_fed = Rect2i()
