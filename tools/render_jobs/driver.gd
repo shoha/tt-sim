@@ -691,10 +691,11 @@ func _stroke(step: Dictionary) -> bool:
 
 func _set_pointer(brush: BrushTool, world: Vector3) -> void:
 	# On sculptable ground the point is lifted onto the ground, so the pointer aims at the
-	# map point on raised or sunken ground too (a still pointer then stays still).
+	# map point on raised or sunken ground too (a still pointer then stays still): the ground the
+	# brush's pointer meets (a live Water stroke's is the ground it started from).
 	var c := ctrl()
 	if c != null and c.editor != null and c.editor.can_sculpt():
-		world.y = c.editor.ground_height_at(world)
+		world.y = brush.pointer_ground_height_at(world)
 	var screen := gm().camera_node.unproject_position(world)
 	brush.pointer = screen
 	brush.has_pointer = true

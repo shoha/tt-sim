@@ -109,6 +109,22 @@ func show_all(scatter: AuthoredScatter) -> int:
 	return n
 
 
+## Live water (TerraBridge._show_hidden after a live stroke): takes every hidden row out of
+## `scatter`'s cells (rebuilt
+## in place without them, no grow-in) and forgets them, so a live stroke's release never draws its
+## drowned plants again. Returns how many rows it dropped.
+func drop_all(scatter: AuthoredScatter) -> int:
+	var n := count()
+	var cells := {}
+	for cell: Vector2i in _rows:
+		if scatter._cells.has(cell):
+			cells[cell] = shown_rows(scatter, cell)
+	_rows.clear()
+	if not cells.is_empty():
+		scatter.set_cells(cells, false)
+	return n
+
+
 ## Collapses the hidden rows of `asset_id` in `cell` in its settled node again (a rebuilt node,
 ## or a height edit's move_rows).
 func reapply(scatter: AuthoredScatter, cell: Vector2i, asset_id: String) -> void:

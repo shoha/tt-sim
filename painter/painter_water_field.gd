@@ -341,9 +341,12 @@ func follow(derive: Object, held := false) -> void:
 			"snap": took["snap"],
 			"rect": _merge(rect, _next.get("rect", Rect2i())),
 			"settled": not held or bool(_next.get("settled", false)),
+			"sample": TerraBridgeLive.landing_sample,
 		}
 		return
 	_start_source_job(took["snap"], rect, not held)
+	# Live water: the pointer frame this water shows (TerraBridgeLive's pen-to-pixel log).
+	_job["sample"] = TerraBridgeLive.landing_sample
 
 
 func _rebuild_all() -> void:
@@ -842,10 +845,12 @@ func _install_source_job(job: Dictionary) -> void:
 				_upload_arrival(job["arrival_image"])
 		timings["textures"] = (Time.get_ticks_usec() - t1) / 1000.0
 	_apply_visibility()
+	TerraBridgeLive.note("water", int(job.get("sample", -1)))
 	if not _next.is_empty() and _task < 0:
 		var next := _next
 		_next = {}
 		_start_source_job(next["snap"], next["rect"], bool(next.get("settled", false)))
+		_job["sample"] = int(next.get("sample", -1))
 
 
 ## The arrival's texture on the material (fld_arr) and its switch on (arr_on).

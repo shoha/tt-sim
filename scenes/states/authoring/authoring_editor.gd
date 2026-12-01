@@ -140,6 +140,8 @@ static func create(
 	editor.terra = TerraEditor.create(editor)
 	editor.terra.water_tools.use_worker = spread_presses
 	editor.terra.sculpt.defer_end = spread_presses
+	# The game's Water strokes are live (TerraWaterLive); tests take the release path unless set.
+	editor.terra.water_live.on = spread_presses
 	editor.presses = GroundPresses.create(editor)
 	editor.presses.spread = spread_presses
 	editor._rng.randomize()
@@ -617,8 +619,10 @@ func is_sculpting() -> bool:
 ## when a sculpt stroke ends (rebuilding the whole heightfield costs 2.3 ms on a 200 ft map
 ## in the running game, too much for every frame), so while one is in progress the brush
 ## finds the ground it is shaping here: TerrainMeshBuilder.raycast over the same triangles.
+## Without `live` the ray meets the document's own heights: during a held core stroke, the
+## ground as it was at the press (a live Water stroke's pointer, BrushTool._resolve_hit).
 func raycast_ground(
-	origin: Vector3, direction: Vector3, max_distance: float = 1000.0
+	origin: Vector3, direction: Vector3, max_distance: float = 1000.0, live := true
 ) -> Dictionary:
 	var inverse := (
 		map_root.global_transform.affine_inverse()
@@ -639,7 +643,7 @@ func raycast_ground(
 		inverse.basis * direction,
 		max_distance / map_scale(),
 		span,
-		heights.live_heights()
+		heights.live_heights() if live else document.heights
 	)
 	if hit.is_empty():
 		return {}
@@ -650,11 +654,12 @@ func raycast_ground(
 
 
 ## The ground height (world Y) under world point `point`, on the terrain's own triangles:
-## the height Flatten holds and the one a Tier steps from.
-func ground_height_at(point: Vector3) -> float:
+## the height Flatten holds and the one a Tier steps from. Without `live`, on the document's
+## own heights (see raycast_ground).
+func ground_height_at(point: Vector3, live := true) -> float:
 	var local := to_map(point)
 	var at := document.world_to_sample(Vector2(local.x, local.z))
-	var ground := heights.live_heights()
+	var ground := heights.live_heights() if live else document.heights
 	if ground.size() != document.sample_count():
 		ground = TerrainMeshBuilder.collision_heights(document)
 	var y := ScatterGenerator.triangle_height(

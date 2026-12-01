@@ -38,6 +38,8 @@ const APRON := TILE + 2
 const FIELDS_APRON := TILE / 2 + 2
 const KIND_HEIGHTS := 4
 const KIND_FIELDS := 5
+## The wet dressing per tile (34 x 34 RGBA8, document grid; live water, card water-tiles-build).
+const KIND_WET := 6
 ## AuthoredTerrain.FLAT_CHUNK_M: a tile flatter than this casts nothing.
 const FLAT_M := 0.02
 const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
@@ -53,6 +55,12 @@ var last_layers := 0
 
 var _heights: Texture2DArray = null
 var _fields: Texture2DArray = null
+## Live water: the wet dressing's layers (upload_wet), whether the bound materials read them in
+## place of their whole-map water_weights (set_wet_tiles; on from a live stroke's press), and those
+## materials.
+var _wet: Texture2DArray = null
+var _wet_on := false
+var _wet_bound: Array[ShaderMaterial] = []
 ## The image each layer holds now, per kind (the bytes the law test compares).
 var _height_images: Array[Image] = []
 var _field_images: Array[Image] = []
@@ -119,6 +127,46 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 	material.set_shader_parameter(&"grid_size", Vector2i(grid._w, grid._h))
 	material.set_shader_parameter(&"grid_step", grid._step)
 	material.set_shader_parameter(&"grid_origin", grid._origin)
+	material.set_shader_parameter(&"grid_wd", grid._wet)
+	material.set_shader_parameter(&"grid_wd_on", grid._wet_on and grid._wet != null)
+	if not grid._wet_bound.has(material):
+		grid._wet_bound.append(material)
+
+
+## Re-uploads the wet dressing's layer of every tile document rect `rect`
+## touches from `derive` (made whole on the first call). Returns the layers uploaded.
+func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
+	if _wet == null:
+		var images: Array[Image] = []
+		for t in _tx * _ty:
+			images.append(_wet_image(derive, t))
+		_wet = Texture2DArray.new()
+		_wet.create_from_images(images)
+		for m in _wet_bound:
+			m.set_shader_parameter(&"grid_wd", _wet)
+		return images.size()
+	var tiles := _tiles_in(rect.grow(1) if rect.has_area() else rect, TILE / 2)
+	for t in tiles:
+		_wet.update_layer(_wet_image(derive, t), t)
+	return tiles.size()
+
+
+## The bound materials read the wet dressing from upload_wet()'s layers (`on`) or from their
+## whole-map texture.
+func set_wet_tiles(on: bool) -> void:
+	_wet_on = on
+	for m in _wet_bound:
+		m.set_shader_parameter(&"grid_wd_on", on and _wet != null)
+
+
+## True while the bound materials read the wet dressing's layers (a settled landing keeps them up).
+func wet_tiles() -> bool:
+	return _wet_on and _wet != null
+
+
+func _wet_image(derive: RefCounted, t: int) -> Image:
+	var bytes: PackedByteArray = derive.call("tile_bytes", t, KIND_WET)
+	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGBA8, bytes)
 
 
 ## Every tile's node, by tile index (a tile with no area has none).

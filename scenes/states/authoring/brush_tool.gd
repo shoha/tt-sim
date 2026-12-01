@@ -592,11 +592,24 @@ func _resolve_hit() -> void:
 		_hit_pointer = pointer
 		# The collision is brought up to date when the stroke ends; until then the ground
 		# the brush is shaping is only in the document, so the ray marches its heights.
-		var ground := editor.raycast_ground(origin, direction)
+		# A live Water stroke carves its channel under the pen: on the drawn ground the ray to
+		# the channel's floor at the tip grazes the uncut bank ahead of it, and the pen jumped
+		# onto that bank for a frame every metre or so. Its pointer meets the ground the
+		# stroke started from instead, so its own carve never moves the pen; the height
+		# follows the drawn ground, as for a still pointer.
+		var own := _live_water()
+		var ground := editor.raycast_ground(origin, direction, 1000.0, not own)
 		if not ground.is_empty():
 			hit = ground.position
 			hit_normal = ground.normal
+			# Over water the ray stops at its surface (_stop_at_surface). A live stroke's water is
+			# not the document's until its release, so that is the water standing at the stroke's
+			# start: the pen meets neither the stroke's own carve nor its new water. Off that
+			# water a live stroke's pen sits on the drawn ground below the start's.
+			var met := hit
 			_stop_at_surface(origin, direction)
+			if own and hit == met:
+				hit.y = editor.ground_height_at(hit)
 		return
 	var space := _world_viewport.find_world_3d().direct_space_state
 	if space == null:
@@ -628,6 +641,22 @@ func _stop_at_surface(origin: Vector3, direction: Vector3) -> void:
 	if stop != hit:
 		hit = stop
 		hit_normal = Vector3.UP
+
+
+## True while a held Water stroke carves live (TerraWaterLive): its pointer meets the ground the
+## stroke started from (_resolve_hit).
+func _live_water() -> bool:
+	if editor == null or editor.terra == null:
+		return false
+	var live := editor.terra.water_live
+	return live != null and (live.is_drawing() or live.is_stroking())
+
+
+## The height (world Y) of the ground the pointer meets at world point `world` ([x, z]): the
+## drawn ground, or the ground a live Water stroke started from. A scripted pointer aims there
+## (render jobs), as a hand aims at the map point it traces.
+func pointer_ground_height_at(world: Vector3) -> float:
+	return editor.ground_height_at(world, not _live_water())
 
 
 ## The id of the authored structure whose collision (a roof, a wall) the pointer's ray meets first,

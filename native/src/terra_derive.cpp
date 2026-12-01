@@ -14,6 +14,7 @@
 #include "terra_kinds.h"
 #include "terra_pool.h"
 #include "terra_sha256.h"
+#include "terra_stages.h"
 
 namespace terra {
 
@@ -325,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 24 drawn water";
+	return "terra 25 water tiles";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -1392,6 +1393,12 @@ Dictionary TerraDerive::derive_now() {
 			}
 		}
 		out["paint_rect"] = pu.empty() ? Rect2i() : Rect2i(pu.x0, pu.y0, pu.x1 - pu.x0, pu.y1 - pu.y0);
+		// The water level's changed region (derive samples): the tiles WaterGrid re-uploads.
+		Rect wu;
+		for (const Rect &c : ps.changed[A_WL].t) {
+			wu = wu.unite(c);
+		}
+		out["wl_rect"] = wu.empty() ? Rect2i() : Rect2i(wu.x0, wu.y0, wu.x1 - wu.x0, wu.y1 - wu.y0);
 		// The Painted outputs' changed rects, in DOCUMENT samples (what their consumers update).
 		Dictionary painted;
 		for (int a : { int(A_SHD), int(A_RF), int(A_WD), int(A_ZN), int(A_ZC), int(A_SK) }) {
@@ -1430,12 +1437,15 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 	if (tile < 0 || tile >= g.ntiles()) {
 		return out;
 	}
-	if (kind == 5) {
-		// The tile's rule fields on the document grid, (32 + 2) squared with a one-sample apron.
+	if (kind == 5 || kind == 6) {
+		// The tile's rule fields (5, RGF) or wet dressing (6, RGBA8, GroundGrid's held bed) on the
+		// document grid, (32 + 2) squared with a one-sample apron.
 		constexpr int D = TILE / 2 + 2;
-		out.resize(D * D * 8);
+		const int bytes = kind == 5 ? 8 : int(ARRAYS[A_WD].bytes);
+		out.resize(D * D * bytes);
 		std::memset(out.ptrw(), 0, size_t(out.size()));
-		if (RF.empty()) {
+		const uint8_t *src = kind == 5 ? reinterpret_cast<const uint8_t *>(RF.data()) : array_data_c(A_WD);
+		if ((kind == 5 && RF.empty()) || (kind == 6 && (!pplan.on || src == nullptr))) {
 			return out;
 		}
 		uint8_t *w = out.ptrw();
@@ -1444,12 +1454,12 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 			int y = std::clamp(oy + ly, 0, pplan.h - 1);
 			for (int lx = 0; lx < D; lx++) {
 				int x = std::clamp(ox + lx, 0, pplan.w - 1);
-				std::memcpy(w + (ly * D + lx) * 8, &RF[(int64_t(y) * pplan.w + x) * 2], 8);
+				std::memcpy(w + (ly * D + lx) * bytes, src + (int64_t(y) * pplan.w + x) * bytes, size_t(bytes));
 			}
 		}
 		return out;
 	}
-	int bpp = kind == 0 || kind == 3 ? 8 : 4;
+	int bpp = kind == 0 || kind == 3 || kind == 7 ? 8 : 4;
 	out.resize(L * L * bpp);
 	uint8_t *w = out.ptrw();
 	int ox = int(tile % g.tx) * TILE - 1, oy = int(tile / g.tx) * TILE - 1;
@@ -1466,6 +1476,13 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 				std::memcpy(p, &CT[o * 4], 4);
 			} else if (kind == 4) {
 				std::memcpy(p, &H2[o], 4);
+			} else if (kind == 7) {
+				// The water layer (WaterGrid): the level a vertex stands at, its depth.
+				const float depth = std::max(WL[o] - H2[o], 0.0f);
+				const bool reach = !LN.empty() && LN[o] > NO_LEVEL * 0.5f;
+				const float level = reach ? LN[o] : (depth > 0.0f ? WL[o] : H2[o]);
+				std::memcpy(p, &level, 4);
+				std::memcpy(p + 4, &depth, 4);
 			} else if (kind == 3) {
 				std::memcpy(p, &HB[o], 4);
 				std::memcpy(p + 4, &CV[o], 4);
