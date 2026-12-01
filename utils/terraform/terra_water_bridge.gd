@@ -64,7 +64,9 @@ static func bodies(records: Dictionary, falls: PackedFloat32Array, doc: MapDocum
 			continue
 		var data: PackedFloat32Array = prim["data"]
 		var body := WaterBody.pond(next, depth_class(data[0]), float(p["level"]))
-		if next <= WaterBody.MAX_ID:
+		if next <= WaterBody.MAX_ID and int(prim["kind"]) == TerraCore.POND_DABS:
+			rasterise_dabs(data, doc, next, mask)
+		elif next <= WaterBody.MAX_ID:
 			rasterise(rounded_outline(data.slice(1)), doc, next, mask)
 		next += 1
 		out.append(body)
@@ -199,6 +201,35 @@ static func rasterise(
 				mask[doc.sample_index(x, z)] = id
 
 
+## Writes `id` into `mask` at every sample of `doc` a dabbed pond's `data` (kind 19: [depth, ax,
+## az, bx, bz, r, ...]) holds water at, its dabs in order: a wet dab sets the samples it covers, a
+## dry dab (negative r) clears the ones this pond set, so an erased bite is a hole in the mask (the
+## derive's rule: the last dab over a point decides it).
+static func rasterise_dabs(
+	data: PackedFloat32Array, doc: MapDocument, id: int, mask: PackedByteArray
+) -> void:
+	var last := Vector2(doc.samples_x() - 1, doc.samples_z() - 1)
+	for k in range(1, data.size() - 4, 5):
+		var a := Vector2(data[k], data[k + 1])
+		var b := Vector2(data[k + 2], data[k + 3])
+		var r := absf(data[k + 4])
+		var wet := data[k + 4] > 0.0
+		var lo := doc.world_to_sample(Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2(r, r))
+		var hi := doc.world_to_sample(Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2(r, r))
+		lo = lo.floor().clamp(Vector2.ZERO, last)
+		hi = hi.ceil().clamp(Vector2.ZERO, last)
+		for z in range(int(lo.y), int(hi.y) + 1):
+			for x in range(int(lo.x), int(hi.x) + 1):
+				var p := doc.sample_to_world(Vector2(x, z))
+				if Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p) >= r:
+					continue
+				var i := doc.sample_index(x, z)
+				if wet:
+					mask[i] = id
+				elif mask[i] == id:
+					mask[i] = 0
+
+
 ## A key that changes whenever bodies() would answer differently for the same grid: the water
 ## records, the fall records and the water primitives' floats (depths and pond outlines) of
 ## `terra`. SHA-256 bytes.
@@ -214,7 +245,7 @@ static func signature(
 	if terra != null:
 		for p in terra.prims:
 			var kind := int(p["kind"])
-			if (kind == TerraCore.RIVER or kind == TerraCore.POND) and not TerraDoc.is_muted(p):
+			if TerraCore.is_water(kind) and not TerraDoc.is_muted(p):
 				var head := PackedByteArray()
 				head.resize(8)
 				head.encode_s32(0, int(p["id"]))

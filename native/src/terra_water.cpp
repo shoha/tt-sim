@@ -4,7 +4,9 @@
 // bank fill so a level is always held; the controlling body's level is the water surface, one
 // level per reach).
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstring>
 #include <set>
 #include <utility>
 #include <vector>
@@ -14,7 +16,807 @@
 
 namespace terra {
 
+// --- The dabbed pond (KIND_POND_CAPS, kind 19; card water-data-model) -------------------------------
+
+/// Signed distance from (x, z) to the capsule c = (ax, az, bx, bz, r) (radius |r|: a dry dab's r is
+/// negative).
+static double cap_d(const float *c, double x, double z) {
+	double ax = c[0], az = c[1], dx = double(c[2]) - ax, dz = double(c[3]) - az;
+	double len2 = dx * dx + dz * dz;
+	double t = len2 > 1e-12 ? std::clamp(((x - ax) * dx + (z - az) * dz) / len2, 0.0, 1.0) : 0.0;
+	double qx = ax + dx * t - x, qz = az + dz * t - z;
+	return std::sqrt(qx * qx + qz * qz) - std::abs(double(c[4]));
+}
+
+static bool cap_wet(const float *c) {
+	return c[4] > 0.0f;
+}
+
+/// Buckets `b` (cell `cell` over [x0, x1] x [z0, z1]) of boxes k = [bx0, bx1] x [bz0, bz1]; each
+/// bucket lists its boxes in increasing k.
+static void build_buckets(Buckets &b, double cell, double x0, double z0, double x1, double z1,
+		const std::vector<double> &bx0, const std::vector<double> &bz0, const std::vector<double> &bx1,
+		const std::vector<double> &bz1) {
+	b.cell = cell;
+	b.x0 = x0;
+	b.z0 = z0;
+	b.nx = std::max(1, int(std::ceil((x1 - x0) / cell)));
+	b.nz = std::max(1, int(std::ceil((z1 - z0) / cell)));
+	auto span = [&](size_t k, int &i0, int &j0, int &i1, int &j1) {
+		i0 = std::clamp(int(std::floor((bx0[k] - x0) / cell)), 0, b.nx - 1);
+		i1 = std::clamp(int(std::floor((bx1[k] - x0) / cell)), 0, b.nx - 1);
+		j0 = std::clamp(int(std::floor((bz0[k] - z0) / cell)), 0, b.nz - 1);
+		j1 = std::clamp(int(std::floor((bz1[k] - z0) / cell)), 0, b.nz - 1);
+	};
+	b.start.assign(size_t(b.nx) * b.nz + 1, 0);
+	for (size_t k = 0; k < bx0.size(); k++) {
+		int i0, j0, i1, j1;
+		span(k, i0, j0, i1, j1);
+		for (int j = j0; j <= j1; j++) {
+			for (int i = i0; i <= i1; i++) {
+				b.start[size_t(j) * b.nx + i + 1]++;
+			}
+		}
+	}
+	for (size_t c = 1; c < b.start.size(); c++) {
+		b.start[c] += b.start[c - 1];
+	}
+	b.items.assign(size_t(b.start.back()), 0);
+	std::vector<int> fill(b.start.begin(), b.start.end() - 1);
+	for (size_t k = 0; k < bx0.size(); k++) {
+		int i0, j0, i1, j1;
+		span(k, i0, j0, i1, j1);
+		for (int j = j0; j <= j1; j++) {
+			for (int i = i0; i <= i1; i++) {
+				b.items[size_t(fill[size_t(j) * b.nx + i]++)] = int(k);
+			}
+		}
+	}
+}
+
+/// Whether the boundary sample (x, z) of dab `self` is a rim sample: the water's state differs on
+/// its two sides. With the last other dab over it (more than 0.1 mm inside) m: none, the rim when
+/// `self` is wet; m after `self`, never (m decides both sides); m before, when the two differ in
+/// wetness. For wet dabs only that is "no other dab covers it". The dabs after `self` are scanned
+/// first (the next dabs of a stroke usually cover it, so the scan stops early).
+static bool rim_keep(const Pond &p, int self, double x, double z) {
+	const bool wet = cap_wet(&p.caps[size_t(self) * 5]);
+	int c = p.cap_b.cell_of(x, z);
+	if (c < 0) {
+		return wet;
+	}
+	const int *b0 = p.cap_b.items.data() + p.cap_b.start[c], *b1 = p.cap_b.items.data() + p.cap_b.start[c + 1];
+	const int *mid = std::upper_bound(b0, b1, self);
+	for (const int *it = mid; it != b1; it++) {
+		if (cap_d(&p.caps[size_t(*it) * 5], x, z) < -1e-4) {
+			return false;
+		}
+	}
+	for (const int *it = mid; it != b0;) {
+		--it;
+		if (*it != self && cap_d(&p.caps[size_t(*it) * 5], x, z) < -1e-4) {
+			return cap_wet(&p.caps[size_t(*it) * 5]) != wet;
+		}
+	}
+	return wet;
+}
+
+/// Appends to `out` the boundary samples of dab k (two sides and two end arcs, about 0.25 m apart).
+static void cap_boundary(const float *c, std::vector<double> &out) {
+	const double step = 0.25;
+	constexpr double PI_D = 3.14159265358979323846;
+	double ax = c[0], az = c[1], bx = c[2], bz = c[3], r = std::abs(double(c[4]));
+	double dx = bx - ax, dz = bz - az, len = std::sqrt(dx * dx + dz * dz);
+	if (r <= 0.0) {
+		return;
+	}
+	if (len <= 1e-9) {
+		int n = std::max(4, int(std::ceil(2.0 * PI_D * r / step)));
+		for (int i = 0; i < n; i++) {
+			double a = 2.0 * PI_D * i / n;
+			out.push_back(ax + r * std::cos(a));
+			out.push_back(az + r * std::sin(a));
+		}
+		return;
+	}
+	double ux = dx / len, uz = dz / len, nx = -uz, nz = ux;
+	int ns = std::max(1, int(std::ceil(len / step)));
+	for (int side = -1; side <= 1; side += 2) {
+		for (int i = 0; i <= ns; i++) {
+			double s = len * i / ns;
+			out.push_back(ax + ux * s + nx * r * side);
+			out.push_back(az + uz * s + nz * r * side);
+		}
+	}
+	int na = std::max(2, int(std::ceil(PI_D * r / step)));
+	double base = std::atan2(nz, nx);
+	for (int i = 1; i < na; i++) {
+		double a = base - PI_D * i / na; // from +n through +u to -n, at b
+		out.push_back(bx + r * std::cos(a));
+		out.push_back(bz + r * std::sin(a));
+		double a2 = base + PI_D * i / na; // from +n through -u to -n, at a
+		out.push_back(ax + r * std::cos(a2));
+		out.push_back(az + r * std::sin(a2));
+	}
+}
+
+/// Builds capsule pond `p` from its primitive: its dabs, their buckets, its rim and the rim's
+/// buckets. `old` (or null) is the last derive's build of the same pond: when its dabs are a prefix of
+/// these (an append), its rim samples are kept and only tested against the new dabs, and only the new
+/// dabs' boundaries are tested against all; the result is the full build's, bit for bit.
+static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
+	size_t n = (pr.d.size() - 1) / 5;
+	p.caps.assign(pr.d.begin() + 1, pr.d.begin() + 1 + n * 5);
+	std::vector<double> bx0(n), bz0(n), bx1(n), bz1(n);
+	double x0 = 1e30, z0 = 1e30, x1 = -1e30, z1 = -1e30;
+	p.rmax = 0.0;
+	for (size_t k = 0; k < n; k++) {
+		const float *c = &p.caps[k * 5];
+		double r = std::abs(double(c[4]));
+		bx0[k] = std::min(c[0], c[2]) - r;
+		bx1[k] = std::max(c[0], c[2]) + r;
+		bz0[k] = std::min(c[1], c[3]) - r;
+		bz1[k] = std::max(c[1], c[3]) + r;
+		p.rmax = std::max(p.rmax, r);
+		x0 = std::min(x0, bx0[k]);
+		x1 = std::max(x1, bx1[k]);
+		z0 = std::min(z0, bz0[k]);
+		z1 = std::max(z1, bz1[k]);
+	}
+	build_buckets(p.cap_b, 2.0, x0 - POND_REACH, z0 - POND_REACH, x1 + POND_REACH, z1 + POND_REACH, bx0, bz0, bx1,
+			bz1);
+	size_t keep = 0;
+	if (old && !old->caps.empty() && old->caps.size() <= p.caps.size() &&
+			std::memcmp(old->caps.data(), p.caps.data(), old->caps.size() * sizeof(float)) == 0) {
+		keep = old->caps.size() / 5;
+	}
+	p.rx.clear();
+	p.rz.clear();
+	p.rim_start.assign(1, 0);
+	p.kept_dabs = keep;
+	p.gone_x.clear();
+	p.gone_z.clear();
+	p.edge_gone.clear();
+	std::vector<double> pts;
+	for (size_t k = 0; k < n; k++) {
+		if (k < keep) {
+			// The last build's samples of dab k passed every dab before `keep`; a new dab over one ends
+			// it (it decides both sides, rim_keep), whatever the dabs are.
+			for (int q = old->rim_start[k]; q < old->rim_start[k + 1]; q++) {
+				double x = old->rx[size_t(q)], z = old->rz[size_t(q)];
+				bool covered = false;
+				for (size_t j = keep; j < n && !covered; j++) {
+					covered = cap_d(&p.caps[j * 5], x, z) < -1e-4;
+				}
+				if (!covered) {
+					p.rx.push_back(x);
+					p.rz.push_back(z);
+				} else {
+					p.gone_x.push_back(x);
+					p.gone_z.push_back(z);
+				}
+			}
+			if (old->rim_start[k + 1] > old->rim_start[k] && int(p.rx.size()) == p.rim_start.back()) {
+				p.edge_gone.push_back(int(k));
+			}
+		} else {
+			pts.clear();
+			cap_boundary(&p.caps[k * 5], pts);
+			for (size_t q = 0; q + 1 < pts.size(); q += 2) {
+				if (rim_keep(p, int(k), pts[q], pts[q + 1])) {
+					p.rx.push_back(pts[q]);
+					p.rz.push_back(pts[q + 1]);
+				}
+			}
+		}
+		p.rim_start.push_back(int(p.rx.size()));
+	}
+	std::vector<double> rx1(p.rx.size()), rz1(p.rz.size());
+	for (size_t q = 0; q < p.rx.size(); q++) {
+		rx1[q] = p.rx[q];
+		rz1[q] = p.rz[q];
+	}
+	build_buckets(p.rim_b, 1.0, x0 - 1.0, z0 - 1.0, x1 + 1.0, z1 + 1.0, p.rx, p.rz, rx1, rz1);
+	// The union's nearest point from outside lies on an uncovered boundary, so only the dabs with a rim
+	// sample can hold it (a sliver narrower than the 0.25 m sampling is read from its neighbours).
+	std::vector<double> ex0, ez0, ex1, ez1;
+	std::vector<int> edge;
+	for (size_t k = 0; k < n; k++) {
+		if (p.rim_start[k + 1] > p.rim_start[k]) {
+			edge.push_back(int(k));
+			ex0.push_back(bx0[k]);
+			ez0.push_back(bz0[k]);
+			ex1.push_back(bx1[k]);
+			ez1.push_back(bz1[k]);
+		}
+	}
+	build_buckets(p.edge_b, 2.0, x0 - POND_REACH, z0 - POND_REACH, x1 + POND_REACH, z1 + POND_REACH, ex0, ez0, ex1,
+			ez1);
+	for (int &it : p.edge_b.items) {
+		it = edge[size_t(it)];
+	}
+}
+
+/// How far a dry point (x, z) is from edge dab k's boundary: |cap_d|, except a wet dab over the point
+/// (a later dry one erased it there), which is skipped. For wet dabs only that is cap_d itself (a dry
+/// point lies outside every dab).
+static double caps_edge_d(const Pond &p, int k, double x, double z) {
+	const float *c = &p.caps[size_t(k) * 5];
+	double v = cap_d(c, x, z);
+	return (v < 0.0 && cap_wet(c)) ? 1e30 : std::abs(v);
+}
+
+static double caps_rim_d(const Pond &p, double x, double z);
+
+/// A capsule pond's signed distance: outside, the union's (the nearest dab, rings of buckets out to
+/// POND_REACH); inside, minus the distance to the nearest rim sample (to 3 m: the basin's depth
+/// curve is flat past 2.5 m).
+static double caps_sd(const Pond &p, double x, double z) {
+	const int c0 = p.cap_b.cell_of(x, z);
+	if (c0 < 0) {
+		return 1e30;
+	}
+	// Wet when the last dab over the point is wet (for wet dabs only: any dab over it).
+	bool inside = false;
+	for (int q = p.cap_b.start[c0 + 1]; q > p.cap_b.start[c0];) {
+		const float *c = &p.caps[size_t(p.cap_b.items[size_t(--q)]) * 5];
+		if (cap_d(c, x, z) < 0.0) {
+			inside = cap_wet(c);
+			break;
+		}
+	}
+	const Buckets &b = p.edge_b;
+	int ci = int(std::floor((x - b.x0) / b.cell)), cj = int(std::floor((z - b.z0) / b.cell));
+	double best = inside ? -1.0 : 1e30;
+	for (int ring = 0; !inside && ring <= std::max(b.nx, b.nz); ring++) {
+		if (ring > 0 && (ring - 1) * b.cell > std::min(best, POND_REACH)) {
+			break;
+		}
+		for (int j = cj - ring; j <= cj + ring; j++) {
+			if (j < 0 || j >= b.nz) {
+				continue;
+			}
+			bool edge_row = j == cj - ring || j == cj + ring;
+			for (int i = ci - ring; i <= ci + ring; i += edge_row ? 1 : 2 * std::max(ring, 1)) {
+				if (i < 0 || i >= b.nx) {
+					continue;
+				}
+				int c = j * b.nx + i;
+				for (int q = b.start[c]; q < b.start[c + 1]; q++) {
+					best = std::min(best, caps_edge_d(p, b.items[size_t(q)], x, z));
+				}
+			}
+		}
+		if (best < 0.0) {
+			break;
+		}
+	}
+	if (best >= 0.0) {
+		return best;
+	}
+	return -caps_rim_d(p, x, z);
+}
+
+/// The distance from (x, z) to the nearest rim sample of capsule pond `p`, capped at 3 m.
+static double caps_rim_d(const Pond &p, double x, double z) {
+	const Buckets &rb = p.rim_b;
+	double dmin = 3.0;
+	int ri = int(std::floor((x - rb.x0) / rb.cell)), rj = int(std::floor((z - rb.z0) / rb.cell));
+	for (int j = std::max(0, rj - 3); j <= std::min(rb.nz - 1, rj + 3); j++) {
+		for (int i = std::max(0, ri - 3); i <= std::min(rb.nx - 1, ri + 3); i++) {
+			int c = j * rb.nx + i;
+			for (int q = rb.start[c]; q < rb.start[c + 1]; q++) {
+				size_t k = size_t(rb.items[size_t(q)]);
+				double dx = p.rx[k] - x, dz = p.rz[k] - z;
+				dmin = std::min(dmin, std::sqrt(dx * dx + dz * dz));
+			}
+		}
+	}
+	return dmin;
+}
+
+// The signed distance kept per sample between derives (every dabbed pond keeps one). The carve
+// reads it instead of searching the dabs, and an append updates only what its dabs can change:
+// outside, the union's distance is a minimum over the edge dabs, so it takes the new edge dabs by
+// min() unless its value was a dropped edge dab's; inside, minus the distance to the nearest rim
+// sample, so it takes the new rim samples by min() unless its value was a removed sample's; a sample
+// a new dab covers, or one whose value came from what went, is found again whole (caps_sd). Every
+// value is caps_sd's, bit for bit (a minimum does not depend on the order it is taken in), so an
+// append's raster equals a whole build's.
+
+static double sd_keep(double v) {
+	return v > POND_REACH ? 1e30 : v;
+}
+
+static void caps_raster_full(Pond &p, const Grid &g) {
+	const Rect &r = p.rect;
+	p.sd_rect = r;
+	p.sd.assign(size_t(std::max<int64_t>(r.area(), 0)), 1e30);
+	const int w = r.x1 - r.x0;
+	for (int j = r.y0; j < r.y1; j++) {
+		for (int i = r.x0; i < r.x1; i++) {
+			p.sd[size_t(j - r.y0) * w + (i - r.x0)] = sd_keep(caps_sd(p, g.wx(i), g.wz(j)));
+		}
+	}
+}
+
+/// `old`'s raster carried over to `p` (taken whole when the rect is the same), then updated where the
+/// append can change it; `old` gives up its raster.
+static void caps_raster_update(Pond &p, Pond &old, const Grid &g) {
+	const Rect &r = p.rect;
+	const Rect orc = old.sd_rect;
+	const int w = r.x1 - r.x0, ow = orc.x1 - orc.x0;
+	const size_t n = p.caps.size() / 5, keep = p.kept_dabs;
+	p.sd_rect = r;
+	const bool same = r.x0 == orc.x0 && r.y0 == orc.y0 && r.x1 == orc.x1 && r.y1 == orc.y1;
+	if (same) {
+		p.sd = std::move(old.sd);
+	} else {
+		p.sd.assign(size_t(std::max<int64_t>(r.area(), 0)), 1e30);
+		for (int j = r.y0; j < r.y1; j++) {
+			for (int i = r.x0; i < r.x1; i++) {
+				const bool had = i >= orc.x0 && i < orc.x1 && j >= orc.y0 && j < orc.y1;
+				p.sd[size_t(j - r.y0) * w + (i - r.x0)] =
+						had ? old.sd[size_t(j - orc.y0) * ow + (i - orc.x0)] : sd_keep(caps_sd(p, g.wx(i), g.wz(j)));
+			}
+		}
+	}
+	// What changed: the new dabs, the new edge dabs among them, the rim samples added and removed.
+	double ux0 = 1e30, uz0 = 1e30, ux1 = -1e30, uz1 = -1e30;
+	auto grow_box = [](double &a0, double &b0, double &a1, double &b1, const float *c) {
+		double rr = std::abs(double(c[4]));
+		a0 = std::min(a0, double(std::min(c[0], c[2])) - rr);
+		a1 = std::max(a1, double(std::max(c[0], c[2])) + rr);
+		b0 = std::min(b0, double(std::min(c[1], c[3])) - rr);
+		b1 = std::max(b1, double(std::max(c[1], c[3])) + rr);
+	};
+	std::vector<int> fresh_edges;
+	for (size_t k = keep; k < n; k++) {
+		grow_box(ux0, uz0, ux1, uz1, &p.caps[k * 5]);
+		if (p.rim_start[k + 1] > p.rim_start[k]) {
+			fresh_edges.push_back(int(k));
+		}
+	}
+	for (int k : p.edge_gone) {
+		grow_box(ux0, uz0, ux1, uz1, &p.caps[size_t(k) * 5]);
+	}
+	double rx0 = 1e30, rz0 = 1e30, rx1 = -1e30, rz1 = -1e30;
+	const int add0 = p.rim_start[keep];
+	for (size_t q = size_t(add0); q < p.rx.size(); q++) {
+		rx0 = std::min(rx0, p.rx[q]);
+		rx1 = std::max(rx1, p.rx[q]);
+		rz0 = std::min(rz0, p.rz[q]);
+		rz1 = std::max(rz1, p.rz[q]);
+	}
+	for (size_t q = 0; q < p.gone_x.size(); q++) {
+		rx0 = std::min(rx0, p.gone_x[q]);
+		rx1 = std::max(rx1, p.gone_x[q]);
+		rz0 = std::min(rz0, p.gone_z[q]);
+		rz1 = std::max(rz1, p.gone_z[q]);
+	}
+	const Rect U = ux0 <= ux1 ? g.rect_world(ux0 - POND_REACH, uz0 - POND_REACH, ux1 + POND_REACH, uz1 + POND_REACH)
+							  : Rect{ 0, 0, 0, 0 };
+	const Rect V = rx0 <= rx1 ? g.rect_world(rx0 - 3.0, rz0 - 3.0, rx1 + 3.0, rz1 + 3.0) : Rect{ 0, 0, 0, 0 };
+	// Only the samples the old raster held (the others were found whole above) in U or V can move.
+	const Rect span = U.unite(V).inter(r).inter(orc);
+	for (int j = span.y0; j < span.y1; j++) {
+		for (int i = span.x0; i < span.x1; i++) {
+			const bool in_u = i >= U.x0 && i < U.x1 && j >= U.y0 && j < U.y1;
+			const bool in_v = i >= V.x0 && i < V.x1 && j >= V.y0 && j < V.y1;
+			if (!in_u && !in_v) {
+				continue;
+			}
+			const double x = g.wx(i), z = g.wz(j);
+			double &out = p.sd[size_t(j - r.y0) * w + (i - r.x0)];
+			const double was = out;
+			// Under a new dab the last of them over it decides its state (it is the last dab there): wet,
+			// the rim search alone (caps_sd's inside branch); dry, caps_sd whole.
+			int over = -1;
+			for (size_t k = n; k-- > keep && over < 0;) {
+				over = cap_d(&p.caps[k * 5], x, z) < 0.0 ? int(k) : -1;
+			}
+			if (over >= 0) {
+				out = cap_wet(&p.caps[size_t(over) * 5]) ? -caps_rim_d(p, x, z) : sd_keep(caps_sd(p, x, z));
+				continue;
+			}
+			// caps_sd's inside values are -dmin, so their sign bit is set even at a rim sample (-0.0).
+			if (std::signbit(was)) {
+				// Inside: minus the nearest rim sample within 3 m; searched again if that one went. Only a
+				// rim sample added or removed within 3 m (V) can move it. The squared distances screen the
+				// samples (with a margin, so the square roots that decide are the search's own bits).
+				if (!in_v) {
+					continue;
+				}
+				double d = -was;
+				const double screen = d * d * (1.0 + 1e-9) + 1e-12;
+				bool lost = false;
+				for (size_t q = 0; q < p.gone_x.size() && !lost; q++) {
+					double dx = p.gone_x[q] - x, dz = p.gone_z[q] - z, s2 = dx * dx + dz * dz;
+					lost = s2 <= screen && std::sqrt(s2) == d;
+				}
+				if (lost) {
+					out = -caps_rim_d(p, x, z);
+					continue;
+				}
+				for (size_t q = size_t(add0); q < p.rx.size(); q++) {
+					double dx = p.rx[q] - x, dz = p.rz[q] - z, s2 = dx * dx + dz * dz;
+					if (s2 <= screen) {
+						d = std::min(d, std::sqrt(s2));
+					}
+				}
+				out = -d;
+				continue;
+			}
+			// Outside: the nearest edge dab; found again whole if that one left the edge. Only an edge
+			// dab that changed, all within U, can move it.
+			if (!in_u) {
+				continue;
+			}
+			bool lost = false;
+			for (size_t q = 0; q < p.edge_gone.size() && !lost; q++) {
+				lost = was < 1e29 && caps_edge_d(p, p.edge_gone[q], x, z) == was;
+			}
+			if (lost) {
+				out = sd_keep(caps_sd(p, x, z));
+				continue;
+			}
+			double v = was;
+			for (int k : fresh_edges) {
+				v = std::min(v, caps_edge_d(p, k, x, z));
+			}
+			out = sd_keep(v);
+		}
+	}
+}
+
+/// The pond's signed distance at sample (i, j), world (x, z): its kept raster where it has one.
+static double pond_sd_at(const Pond &p, int i, int j, double x, double z);
+
+// --- The windowed conditioner (KIND_RIVER_DRAWN, kind 18; card water-data-model) --------------------
+
+// The fit's half window in 0.5 m samples, its bend passes, and the station step of its output (the
+// derive's Chaikin then rounds the stations), from the probe water-live-data's tuning.
+static constexpr int COND_WIN = 8;
+static constexpr int COND_BEND_PASSES = 1;
+static constexpr double COND_STATION_M = 2.0;
+
+/// The penalised least squares of WaterCourseFit.solve over y[0..n) (xy pairs), weights lam, the
+/// first point pinned when pin0 and the last when pin1; writes the fit of point `at` to out[0..1].
+static void solve_window(const double *yx, const double *yz, const double *lam, int n, bool pin0, bool pin1, int at,
+		double *out) {
+	const double PIN = 1.0e6;
+	double a0[64], a1[64], a2[64], l0[64], l1[64], l2[64], zz[64], xx[64];
+	for (int i = 0; i < n; i++) {
+		a0[i] = 1.0;
+		a1[i] = 0.0;
+		a2[i] = 0.0;
+	}
+	if (pin0) {
+		a0[0] = PIN;
+	}
+	if (pin1) {
+		a0[n - 1] = PIN;
+	}
+	for (int i = 1; i < n - 1; i++) {
+		double l = lam[i];
+		a0[i - 1] += l;
+		a0[i] += 4.0 * l;
+		a0[i + 1] += l;
+		a1[i - 1] -= 2.0 * l;
+		a1[i] -= 2.0 * l;
+		a2[i - 1] += l;
+	}
+	for (int i = 0; i < n; i++) {
+		double d = a0[i];
+		if (i >= 1) {
+			d -= l1[i - 1] * l1[i - 1];
+		}
+		if (i >= 2) {
+			d -= l2[i - 2] * l2[i - 2];
+		}
+		l0[i] = std::sqrt(std::max(d, 1e-12));
+		if (i + 1 < n) {
+			double v = a1[i];
+			if (i >= 1) {
+				v -= l2[i - 1] * l1[i - 1];
+			}
+			l1[i] = v / l0[i];
+		}
+		if (i + 2 < n) {
+			l2[i] = a2[i] / l0[i];
+		}
+	}
+	for (int axis = 0; axis < 2; axis++) {
+		const double *y = axis == 0 ? yx : yz;
+		for (int i = 0; i < n; i++) {
+			bool pinned = (i == 0 && pin0) || (i == n - 1 && pin1);
+			double b = y[i] * (pinned ? PIN : 1.0);
+			if (i >= 1) {
+				b -= l1[i - 1] * zz[i - 1];
+			}
+			if (i >= 2) {
+				b -= l2[i - 2] * zz[i - 2];
+			}
+			zz[i] = b / l0[i];
+		}
+		for (int i = n - 1; i >= 0; i--) {
+			double v = zz[i];
+			if (i + 1 < n) {
+				v -= l1[i] * xx[i + 1];
+			}
+			if (i + 2 < n) {
+				v -= l2[i] * xx[i + 2];
+			}
+			xx[i] = v / l0[i];
+		}
+		out[axis] = xx[at];
+	}
+}
+
+static double kappa3(double ax, double az, double bx, double bz, double cx, double cz) {
+	double ab = std::hypot(bx - ax, bz - az), bc = std::hypot(cx - bx, cz - bz), ca = std::hypot(ax - cx, az - cz);
+	double den = ab * bc * ca;
+	if (den < 1e-12) {
+		return 0.0;
+	}
+	return 2.0 * std::abs((bx - ax) * (cz - bz) - (bz - az) * (cx - bx)) / den;
+}
+
+// Local loop trimming and the chord hold, both kind 18's own.
+
+// WaterCourseFit.CURL_PER_HALF_WIDTH: a self-loop within this many half-widths of its crossing is a
+// pointer curl and is cut out; a larger loop is the author's.
+static constexpr double CURL_PER_HW = 4.0;
+// A curl's loop is at most this many half-widths of arc (a circle of the curl's reach is about 25),
+// which keeps the search local: a crossing with a point further back along the line is no curl.
+static constexpr double CURL_ARC_PER_HW = 30.0;
+
+/// Where segments p0p1 and q0q1 cross (strictly inside p's, within q's), as p's parameter t.
+static bool seg_cross(const float *p0, const float *p1, const float *q0, const float *q1, double &t) {
+	double rx = double(p1[0]) - p0[0], rz = double(p1[1]) - p0[1];
+	double sx = double(q1[0]) - q0[0], sz = double(q1[1]) - q0[1];
+	double den = rx * sz - rz * sx;
+	if (std::abs(den) < 1e-12) {
+		return false;
+	}
+	double qx = double(q0[0]) - p0[0], qz = double(q0[1]) - p0[1];
+	t = (qx * sz - qz * sx) / den;
+	double u = (qx * rz - qz * rx) / den;
+	return t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0;
+}
+
+/// `line` (xz pairs) with every pointer curl cut out, the first pass kept and the loop's far side
+/// rejoining at the crossing (WaterCourseFit.trim_loops' rule, with the loop's arc bounded so the
+/// search is local: CURL_ARC_PER_HW). Segment pairs are tried in order, first segment first, so the
+/// result depends on the line only; a curl closed by the tip changes the line from its crossing on,
+/// within CURL_PER_HW half-widths of it.
+static int trim_curls(std::vector<float> &line, double hw) {
+	int loops = 0;
+	const double reach = CURL_PER_HW * hw, max_arc = CURL_ARC_PER_HW * hw;
+	for (bool again = true; again && loops < 64;) {
+		again = false;
+		const int n = int(line.size() / 2);
+		for (int i = 0; i + 1 < n && !again; i++) {
+			double arc = 0.0;
+			const double seg = std::hypot(double(line[2 * i + 2]) - line[2 * i], double(line[2 * i + 3]) - line[2 * i + 1]);
+			for (int j = i + 1; j + 1 < n && !again; j++) {
+				arc += std::hypot(double(line[2 * j + 2]) - line[2 * j], double(line[2 * j + 3]) - line[2 * j + 1]);
+				// A point further than the reach plus segment i from its start is further than the reach from
+				// any crossing on it, so no later loop from segment i is a curl.
+				if (arc > max_arc ||
+						std::hypot(double(line[2 * j]) - line[2 * i], double(line[2 * j + 1]) - line[2 * i + 1]) > reach + seg) {
+					break;
+				}
+				double t;
+				if (j < i + 2 || !seg_cross(&line[2 * i], &line[2 * i + 2], &line[2 * j], &line[2 * j + 2], t)) {
+					continue;
+				}
+				double cx = line[2 * i] + (double(line[2 * i + 2]) - line[2 * i]) * t;
+				double cz = line[2 * i + 1] + (double(line[2 * i + 3]) - line[2 * i + 1]) * t;
+				double extent = 0.0;
+				for (int k = i + 1; k <= j; k++) {
+					extent = std::max(extent, std::hypot(double(line[2 * k]) - cx, double(line[2 * k + 1]) - cz));
+				}
+				if (extent > reach) {
+					continue;
+				}
+				std::vector<float> next(line.begin(), line.begin() + 2 * (i + 1));
+				next.push_back(float(cx));
+				next.push_back(float(cz));
+				next.insert(next.end(), line.begin() + 2 * (j + 1), line.end());
+				line.swap(next);
+				loops++;
+				again = true;
+			}
+		}
+	}
+	return loops;
+}
+
+/// WaterCourseFit.hold_cap, local: each chord between stations is sampled every 5 cm against the
+/// drawn polyline (`kept`, arcs `karc`, its segments within 3 m of arc of the chord's ends); where
+/// one strays more than `cap`, a station goes in at its worst point, pulled to 95 percent of the
+/// cap, until every chord holds (8 rounds at most). A chord's stations and its stretch of the drawn
+/// line decide it, so a pinned prefix stays pinned.
+static void hold_chords(std::vector<float> &st, const std::vector<float> &kept, const std::vector<double> &karc,
+		double cap) {
+	const int nk = int(kept.size() / 2);
+	const double R = 3.0;
+	// The nearest point of the drawn segments within [s0 - R, s1 + R] of arc: its distance, the point
+	// and its arc (which places the next chord's window: the stations' own arc drifts from the drawn).
+	auto nearest = [&](double x, double z, double s0, double s1, double &fx, double &fz, double &fs) {
+		double best = 1e30;
+		int k0 = int(std::lower_bound(karc.begin(), karc.end(), s0 - R) - karc.begin());
+		for (int k = std::max(0, k0 - 1); k < nk - 1; k++) {
+			if (karc[k + 1] < s0 - R) {
+				continue;
+			}
+			if (karc[k] > s1 + R) {
+				break;
+			}
+			double ax = kept[2 * k], az = kept[2 * k + 1], ex = kept[2 * k + 2] - ax, ez = kept[2 * k + 3] - az;
+			double len2 = ex * ex + ez * ez;
+			double t = len2 > 1e-12 ? std::clamp(((x - ax) * ex + (z - az) * ez) / len2, 0.0, 1.0) : 0.0;
+			double qx = ax + ex * t, qz = az + ez * t, d = std::hypot(x - qx, z - qz);
+			if (d < best) {
+				best = d;
+				fx = qx;
+				fz = qz;
+				fs = karc[k] + (karc[k + 1] - karc[k]) * t;
+			}
+		}
+		return best;
+	};
+	for (int pass = 0; pass < 8; pass++) {
+		std::vector<float> next(st.begin(), st.begin() + 2);
+		bool added = false;
+		double s = 0.0;
+		for (size_t i = 0; i + 3 < st.size(); i += 2) {
+			double ax = st[i], az = st[i + 1], bx = st[i + 2], bz = st[i + 3];
+			double len = std::hypot(bx - ax, bz - az);
+			int count = std::max(1, int(std::ceil(len / 0.05)));
+			double worst = 0.002, px = 0.0, pz = 0.0, fs = s;
+			bool hit = false;
+			for (int c = 1; c < count; c++) {
+				double t = double(c) / count, x = ax + (bx - ax) * t, z = az + (bz - az) * t, fx = 0.0, fz = 0.0;
+				double d = nearest(x, z, s, s + len, fx, fz, fs);
+				if (d < 1e29 && d - cap > worst) {
+					worst = d - cap;
+					px = fx + (x - fx) / d * cap * 0.95;
+					pz = fz + (z - fz) / d * cap * 0.95;
+					hit = true;
+				}
+			}
+			if (hit) {
+				next.push_back(float(px));
+				next.push_back(float(pz));
+				added = true;
+			}
+			next.push_back(float(bx));
+			next.push_back(float(bz));
+			double fx = 0.0, fz = 0.0, at = s + len;
+			s = nearest(bx, bz, s, s + len, fx, fz, at) < 1e29 ? at : s + len;
+		}
+		st.swap(next);
+		if (!added) {
+			break;
+		}
+	}
+}
+
+std::vector<float> condition_window(const float *pts, int count, double hw) {
+	const int W = COND_WIN;
+	std::vector<float> kept;
+	for (int k = 0; k < count; k++) {
+		float x = pts[2 * k], z = pts[2 * k + 1];
+		if (k == 0 || k == count - 1 ||
+				std::hypot(double(x) - kept[kept.size() - 2], double(z) - kept[kept.size() - 1]) >= 0.1) {
+			kept.push_back(x);
+			kept.push_back(z);
+		}
+	}
+	if (kept.size() >= 8) {
+		trim_curls(kept, hw);
+	}
+	Line raw = resample(kept.data(), int(kept.size() / 2), 0.5);
+	int m = raw.n();
+	// A last station closer than 0.25 m to the one before replaces it (no crowded tip).
+	if (m >= 3 && raw.s[m - 1] - raw.s[m - 2] < 0.25) {
+		raw.x.erase(raw.x.end() - 2);
+		raw.z.erase(raw.z.end() - 2);
+		raw.s.erase(raw.s.end() - 2);
+		m--;
+	}
+	if (m < 3) {
+		return std::vector<float>(pts, pts + count * 2);
+	}
+	const double lam_base = std::pow(2.0 / 0.5, 4.0) / 16.0;
+	const size_t mm = static_cast<size_t>(m);
+	std::vector<double> lam(mm, lam_base), fx(mm, 0.0), fz(mm, 0.0);
+	auto fit_all = [&]() {
+		fx[0] = raw.x[0];
+		fz[0] = raw.z[0];
+		fx[m - 1] = raw.x[m - 1];
+		fz[m - 1] = raw.z[m - 1];
+		for (int i = 1; i < m - 1; i++) {
+			int a = std::max(0, i - W), b = std::min(m - 1, i + W);
+			double o[2];
+			solve_window(raw.x.data() + a, raw.z.data() + a, lam.data() + a, b - a + 1, a == 0, b == m - 1, i - a, o);
+			fx[i] = o[0];
+			fz[i] = o[1];
+		}
+	};
+	fit_all();
+	for (int pass = 0; pass < COND_BEND_PASSES; pass++) {
+		bool hit = false;
+		for (int i = 1; i < m - 1; i++) {
+			if (kappa3(fx[i - 1], fz[i - 1], fx[i], fz[i], fx[i + 1], fz[i + 1]) * 2.0 * hw > 1.0 / 1.5) {
+				lam[size_t(i)] *= 4.0;
+				hit = true;
+			}
+		}
+		if (!hit) {
+			break;
+		}
+		fit_all();
+	}
+	std::vector<float> out;
+	out.reserve(size_t(m) * 2);
+	const double cap = 0.5 * hw;
+	// The cap holds each fit point within `cap` of the DRAWN polyline (its segments within 2 m of arc
+	// of the point's station: local), as WaterCourseFit's hold does, not of its own raw sample, which
+	// would put the jitter back.
+	const int nk = int(kept.size() / 2);
+	std::vector<double> karc(size_t(nk), 0.0);
+	for (int k = 1; k < nk; k++) {
+		karc[k] = karc[k - 1] + std::hypot(double(kept[2 * k]) - kept[2 * k - 2], double(kept[2 * k + 1]) - kept[2 * k - 1]);
+	}
+	int lo = 0;
+	for (int i = 0; i < m; i++) {
+		const double s = raw.s[i], R = 2.0;
+		while (lo < nk - 2 && karc[lo + 1] < s - R) {
+			lo++;
+		}
+		double best = 1e30, bx = 0.0, bz = 0.0;
+		for (int k = lo; k < nk - 1 && karc[k] <= s + R; k++) {
+			double ax = kept[2 * k], az = kept[2 * k + 1], ex = kept[2 * k + 2] - ax, ez = kept[2 * k + 3] - az;
+			double len2 = ex * ex + ez * ez;
+			double t = len2 > 1e-12 ? std::clamp(((fx[i] - ax) * ex + (fz[i] - az) * ez) / len2, 0.0, 1.0) : 0.0;
+			double qx = ax + ex * t, qz = az + ez * t, d = std::hypot(fx[i] - qx, fz[i] - qz);
+			if (d < best) {
+				best = d;
+				bx = qx;
+				bz = qz;
+			}
+		}
+		if (best < 1e29 && best > cap) {
+			fx[i] = bx + (fx[i] - bx) / best * cap;
+			fz[i] = bz + (fz[i] - bz) / best * cap;
+		}
+		out.push_back(float(fx[i]));
+		out.push_back(float(fz[i]));
+	}
+	// The ends are the drawn ends, exactly.
+	out[0] = pts[0];
+	out[1] = pts[1];
+	out[out.size() - 2] = pts[2 * count - 2];
+	out[out.size() - 1] = pts[2 * count - 1];
+	// Stations every COND_STATION_M from the start, as WaterCourseFit stored them (the derive's Chaikin
+	// then rounds them); a fixed step from the start keeps the prefix's stations.
+	Line st = resample(out.data(), int(out.size() / 2), COND_STATION_M);
+	std::vector<float> s2;
+	for (int k = 0; k < st.n(); k++) {
+		s2.push_back(float(st.x[k]));
+		s2.push_back(float(st.z[k]));
+	}
+	hold_chords(s2, kept, karc, cap);
+	return s2;
+}
+
 static double pond_sd(const Pond &p, double x, double z) {
+	if (!p.caps.empty()) {
+		return caps_sd(p, x, z);
+	}
 	int n = int(p.ox.size());
 	double best = 1e30;
 	bool inside = false;
@@ -32,6 +834,14 @@ static double pond_sd(const Pond &p, double x, double z) {
 	return inside ? -d : d;
 }
 
+static double pond_sd_at(const Pond &p, int i, int j, double x, double z) {
+	const Rect &r = p.sd_rect;
+	if (!p.sd.empty() && i >= r.x0 && i < r.x1 && j >= r.y0 && j < r.y1) {
+		return p.sd[size_t(j - r.y0) * (r.x1 - r.x0) + (i - r.x0)];
+	}
+	return pond_sd(p, x, z);
+}
+
 static void pond_box(const Pond &p, double &x0, double &z0, double &x1, double &z1) {
 	x0 = z0 = 1e30;
 	x1 = z1 = -1e30;
@@ -43,11 +853,79 @@ static void pond_box(const Pond &p, double &x0, double &z0, double &x1, double &
 	}
 }
 
+static bool river_line(const Prim &pr, River &r) {
+	const bool drawn = pr.type == KIND_RIVER_DRAWN;
+	const size_t head = drawn ? 3 : 2;
+	if (pr.d.size() < head + 4) {
+		return false;
+	}
+	r.id = pr.id;
+	r.hw = pr.d[0] * 0.5;
+	r.depth = pr.d[1];
+	r.flow = drawn ? (pr.d[2] > 0.5f ? 1 : (pr.d[2] < -0.5f ? -1 : 0)) : 0;
+	r.anchored = drawn;
+	const float *pts = pr.d.data() + head;
+	int count = int((pr.d.size() - head) / 2);
+	std::vector<float> fit;
+	if (drawn) {
+		fit = condition_window(pts, count, r.hw);
+		pts = fit.data();
+		count = int(fit.size() / 2);
+	}
+	std::vector<float> smooth = chaikin(pts, count, 3);
+	r.drawn = resample(smooth.data(), int(smooth.size() / 2), RIVER_DS);
+	return r.drawn.n() >= 2;
+}
+
+Line river_course(const Prim &p) {
+	River r;
+	river_line(p, r);
+	return r.drawn;
+}
+
 void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std::vector<const Prim *> &ponds,
-		const Grid &g) {
+		const Grid &g, Water *old) {
 	w.ponds.clear();
 	w.rivers.clear();
 	for (const Prim *pr : ponds) {
+		if (pr->type == KIND_POND_CAPS) {
+			if (pr->d.size() < 6) {
+				continue;
+			}
+			Pond p;
+			p.id = pr->id;
+			p.depth = pr->d[0];
+			Pond *was = nullptr;
+			for (size_t i = 0; old && i < old->ponds.size(); i++) {
+				was = old->ponds[i].id == pr->id ? &old->ponds[i] : was;
+			}
+			auto t0 = std::chrono::steady_clock::now();
+			build_caps_pond(p, *pr, was);
+			auto t1 = std::chrono::steady_clock::now();
+			if (p.rx.empty()) {
+				continue; // every dab erased: no water, and no rim to hold a level
+			}
+			double x0 = 1e30, z0 = 1e30, x1 = -1e30, z1 = -1e30;
+			for (size_t k = 0; k + 4 < p.caps.size(); k += 5) {
+				double r = std::abs(double(p.caps[k + 4]));
+				x0 = std::min(x0, std::min(p.caps[k], p.caps[k + 2]) - r);
+				x1 = std::max(x1, std::max(p.caps[k], p.caps[k + 2]) + r);
+				z0 = std::min(z0, std::min(p.caps[k + 1], p.caps[k + 3]) - r);
+				z1 = std::max(z1, std::max(p.caps[k + 1], p.caps[k + 3]) + r);
+			}
+			p.sample_rect = g.rect_world(x0, z0, x1, z1);
+			p.rect = g.rect_world(x0 - POND_REACH, z0 - POND_REACH, x1 + POND_REACH, z1 + POND_REACH);
+			if (was && p.kept_dabs > 0 && !was->sd.empty()) {
+				caps_raster_update(p, *was, g);
+			} else {
+				caps_raster_full(p, g);
+			}
+			auto t2 = std::chrono::steady_clock::now();
+			p.build_us = std::chrono::duration<double, std::micro>(t1 - t0).count();
+			p.raster_us = std::chrono::duration<double, std::micro>(t2 - t1).count();
+			w.ponds.push_back(std::move(p));
+			continue;
+		}
 		if (pr->d.size() < 7) {
 			continue;
 		}
@@ -81,16 +959,8 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 		w.ponds.push_back(p);
 	}
 	for (const Prim *pr : rivers) {
-		if (pr->d.size() < 6) {
-			continue;
-		}
 		River r;
-		r.id = pr->id;
-		r.hw = pr->d[0] * 0.5;
-		r.depth = pr->d[1];
-		std::vector<float> smooth = chaikin(pr->d.data() + 2, int((pr->d.size() - 2) / 2), 3);
-		r.drawn = resample(smooth.data(), int(smooth.size() / 2), RIVER_DS);
-		if (r.drawn.n() < 2) {
+		if (!river_line(*pr, r)) {
 			continue;
 		}
 		double x0, z0, x1, z1;
@@ -105,14 +975,21 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 	}
 }
 
-/// Flips each river drawn uphill, finds every receiver and the solve order (receivers first).
+/// Flips each river drawn uphill, finds every receiver and the solve order (receivers first). A
+/// stored flow sign (kind 18) decides the direction unless the ground at the two ends contradicts it
+/// by more than FLOW_GUARD_M: a sign decided on a misleading start (a stroke pressed on a bump that
+/// runs down a little, then climbs) gives way to the ground once the climb is clear, one whole-river
+/// re-land, and holds against any smaller disagreement (a later sculpt, a flat stretch).
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
 		const Line &d = r.drawn;
 		float a = g.bilinear(H0, d.x[0], d.z[0]);
 		float b = g.bilinear(H0, d.x[d.n() - 1], d.z[d.n() - 1]);
 		r.l = d;
-		if (b > a) {
+		const double rise = double(b) - double(a); // from the drawn start to the drawn end
+		const bool contradicted = (r.flow > 0 && rise > FLOW_GUARD_M) || (r.flow < 0 && -rise > FLOW_GUARD_M);
+		r.flipped = (r.flow != 0 && !contradicted) ? r.flow < 0 : b > a;
+		if (r.flipped) {
 			std::reverse(r.l.x.begin(), r.l.x.end());
 			std::reverse(r.l.z.begin(), r.l.z.end());
 			double total = d.s.back();
@@ -174,6 +1051,12 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 
 /// The points of a pond's rim its solve reads: the outline closed and resampled every 0.25 m.
 static Line pond_rim(const Pond &p) {
+	if (!p.caps.empty()) {
+		Line o;
+		o.x = p.rx;
+		o.z = p.rz;
+		return o;
+	}
 	std::vector<float> closed;
 	for (size_t k = 0; k < p.ox.size(); k++) {
 		closed.push_back(float(p.ox[k]));
@@ -309,6 +1192,113 @@ static void merge_short_reaches(std::vector<double> &lv, const std::vector<doubl
 	}
 }
 
+// The drawn river's reach rule (card water-data-model, from the probe water-live-data's rule 1):
+// causal from the end the author pressed on, so a held river that grows at its tip never moves a
+// level behind it. The generators' course (kind 4) is never held and keeps the outlet sweep above,
+// whose falls and chutes the low-falls tests pin; the anchored rule was measured on riffle grounds
+// only. Drawn downhill the press is the source (anchored_down); drawn uphill it is the outlet
+// (anchored_up). A drawn river with flow 0 takes its first point as the pressed end. Both read
+// `base`, the running minimum with the falls pinned (causal
+// from the source: a sharp drop's face takes its foot's level within FALL_RUN and the cliff's run),
+// and set each reach once, from the points on the pressed side of it and its own.
+
+// A reach anchored at its top sinks under its bank by its band; on near-flat ground the band tapers
+// with the slope, so a reach there stays brim full (the slope times this many metres).
+static constexpr double REACH_LONG_M = 25.0;
+// The trailing slope reads at most this much arc, and none if under the minimum.
+static constexpr double TRAIL_M = REACH_TARGET_M;
+static constexpr double TRAIL_MIN_M = 2.0;
+
+/// The slope of `base` over the arc on the pressed side of point a (dir -1: the points before a,
+/// +1: after), up to TRAIL_M and never across a fall-sized step; 0 under TRAIL_MIN_M of arc.
+static double trail_slope(const std::vector<double> &base, const std::vector<double> &s, int a, int dir) {
+	const int n = int(base.size());
+	int p = a;
+	for (;;) {
+		int q = p + dir;
+		if (q < 0 || q >= n || std::abs(s[q] - s[a]) > TRAIL_M ||
+				std::abs(base[q] - base[p]) >= FALL_MIN - LEVEL_EPS) {
+			break;
+		}
+		p = q;
+	}
+	double arc = std::abs(s[p] - s[a]);
+	return arc >= TRAIL_MIN_M ? std::abs(base[p] - base[a]) / arc : 0.0;
+}
+
+/// Reaches built from the source down (drawn downhill). A reach starting at a stands its band
+/// (today's dead band of its trailing slope, tapered on near-flat ground) under base[a], on the
+/// lattice, never under the receiver's level, and runs on while the ground holds it (base at or
+/// over its level) and no fall-sized step comes. A reach shorter than MIN_REACH_M that ends on a
+/// small step runs on, dropping to the ground that ended it (today's merge, the upper onto the
+/// lower), until it is long enough. The last reach is the open one at the tip.
+static void anchored_down(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len,
+		double recv) {
+	const int n = int(lv.size());
+	const std::vector<double> base(lv);
+	auto cut = [&](int i) { return base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
+	auto level_at = [&](int a) {
+		double slope = trail_slope(base, s, a, -1);
+		double band = std::min(std::clamp(slope * REACH_TARGET_M, REACH_DEAD_BAND_M, REACH_DEAD_BAND_MAX_M),
+				slope * REACH_LONG_M);
+		double L = base[a] - LEVEL_QUANTUM_M * std::floor(std::max(band - LEVEL_EPS, 0.0) / LEVEL_QUANTUM_M);
+		return std::isnan(recv) ? L : std::max(L, recv);
+	};
+	int a = 0;
+	while (a < n) {
+		double L = level_at(a);
+		int k = a;
+		double length = len[a];
+		for (;;) {
+			while (k + 1 < n && !cut(k) && base[k + 1] >= L - LEVEL_EPS) {
+				k++;
+				length += len[k];
+			}
+			if (k + 1 >= n || cut(k) || length >= MIN_REACH_M) {
+				break;
+			}
+			// Short: it runs on, dropping only to the ground that ends it (a full band again would sink a
+			// short river's water under its banks).
+			k++;
+			length += len[k];
+			L = std::isnan(recv) ? std::min(L, base[k]) : std::max(std::min(L, base[k]), recv);
+		}
+		for (int i = a; i <= k; i++) {
+			lv[i] = L;
+		}
+		a = k + 1;
+	}
+	if (!std::isnan(recv)) {
+		lv[n - 1] = recv;
+	}
+}
+
+/// Reaches built from the outlet up (drawn uphill: today's sweep, from its pressed end). A reach
+/// stands at base of its lowest point and runs up while base stays within the dead band of its
+/// trailing slope (the arc below it) and no fall-sized step comes; one shorter than MIN_REACH_M
+/// runs on up regardless (the upper dropping onto it, today's merge).
+static void anchored_up(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len) {
+	const int n = int(lv.size());
+	const std::vector<double> base(lv);
+	auto cut = [&](int i) { return base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
+	int b = n - 1;
+	while (b >= 0) {
+		const double L = base[b];
+		double band = std::clamp(trail_slope(base, s, b, 1) * REACH_TARGET_M, REACH_DEAD_BAND_M,
+				REACH_DEAD_BAND_MAX_M);
+		int k = b;
+		double length = len[b];
+		while (k > 0 && !cut(k - 1) && (base[k - 1] - L < band - LEVEL_EPS || length < MIN_REACH_M)) {
+			k--;
+			length += len[k];
+		}
+		for (int i = k; i <= b; i++) {
+			lv[i] = L;
+		}
+		b = k - 1;
+	}
+}
+
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	const Line &l = r.l;
 	int n = l.n();
@@ -392,11 +1382,17 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	for (int i = 0; i < n; i++) {
 		len[i] = (l.s[std::min(i + 1, n - 1)] - l.s[std::max(i - 1, 0)]) * 0.5;
 	}
-	std::vector<double> dead;
-	std::vector<char> cut;
-	section_bands(lv, l.s, dead, cut);
-	sweep_levels(lv, dead, cut);
-	merge_short_reaches(lv, len, dead, cut);
+	if (r.anchored && !r.flipped) {
+		anchored_down(lv, l.s, len, join ? recv_level : NAN);
+	} else if (r.anchored) {
+		anchored_up(lv, l.s, len);
+	} else {
+		std::vector<double> dead;
+		std::vector<char> cut;
+		section_bands(lv, l.s, dead, cut);
+		sweep_levels(lv, dead, cut);
+		merge_short_reaches(lv, len, dead, cut);
+	}
 	for (int i = 0; i < n; i++) {
 		r.level[i] = float(lv[i]);
 	}
@@ -534,12 +1530,18 @@ double river_level_at(const River &r, double x, double z) {
 }
 
 /// Smooth value noise along a river's length, in [0, 1): the bank's unevenness.
-static double bank_noise(int id, double s) {
+static double bank_noise_raw(int id, double s) {
 	double c = s / 3.0;
 	int64_t i = int64_t(std::floor(c));
 	double f = c - double(i), u = f * f * (3.0 - 2.0 * f);
 	double a = hash01(i * 7919 + id * 104729), b = hash01((i + 1) * 7919 + id * 104729);
 	return a + (b - a) * u;
+}
+
+/// The bank noise at arc `s` of rv.l, read by the DRAWN arc (from the drawn start, a flipped river's
+/// end), so a growing tip does not shift the noise along the whole bank.
+static double bank_noise(const River &rv, double s) {
+	return bank_noise_raw(rv.id, rv.flipped ? rv.l.s.back() - s : s);
 }
 
 /// Whether segment k of river `rv` lies on a chute's ramp or on its approach (CHUTE_SHOULDER_M of
@@ -582,7 +1584,7 @@ static double river_hold_at(const River &rv, double x, double z) {
 	}
 	double s = rv.l.s[bk] + (rv.l.s[bk + 1] - rv.l.s[bk]) * bt;
 	double xb = d - rv.hw;
-	double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv.id, s);
+	double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv, s);
 	return L + xb * bs + xb * xb * BANK_CURVE;
 }
 
@@ -693,7 +1695,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					// Round 3: a bank that eases out of the water and steepens with distance (a
 					// valley side, never a trench wall at the reach).
 					double x = d - hw;
-					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv.id, s);
+					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv, s);
 					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
 					f = std::min(c, L + 0.08 - std::max(0.0, x - shoulder) * 0.7);
@@ -710,7 +1712,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 			}
 			for (int pi : near_ponds) {
 				const Pond &p = w.ponds[pi];
-				double sd = pond_sd(p, x, z);
+				double sd = pond_sd_at(p, i, j, x, z);
 				if (sd > POND_REACH) {
 					continue;
 				}
@@ -764,7 +1766,27 @@ static bool pond_bounds(const Prim &p, double &x0, double &z0, double &x1, doubl
 	return line_bounds(p, 1, POND_REACH + 0.5, x0, z0, x1, z1);
 }
 
+static bool river_drawn_bounds(const Prim &p, double &x0, double &z0, double &x1, double &z1) {
+	// The conditioned line stays within half a half-width of the drawn one.
+	return line_bounds(p, 3, p.d[0] * 0.75 + CARVE_REACH_M, x0, z0, x1, z1);
+}
+
+static bool pond_caps_bounds(const Prim &p, double &x0, double &z0, double &x1, double &z1) {
+	x0 = z0 = 1e30;
+	x1 = z1 = -1e30;
+	for (size_t k = 1; k + 4 < p.d.size(); k += 5) {
+		double r = std::abs(double(p.d[k + 4])) + POND_REACH + 0.5; // a dry dab's radius is negative
+		x0 = std::min(x0, std::min(p.d[k], p.d[k + 2]) - r);
+		x1 = std::max(x1, std::max(p.d[k], p.d[k + 2]) + r);
+		z0 = std::min(z0, std::min(p.d[k + 1], p.d[k + 3]) - r);
+		z1 = std::max(z1, std::max(p.d[k + 1], p.d[k + 3]) + r);
+	}
+	return x0 <= x1;
+}
+
 TERRA_KIND(KIND_RIVER, "river", STAGE_WATER, 2, 2, river_bounds, nullptr);
 TERRA_KIND(KIND_POND, "pond", STAGE_WATER, 1, 2, pond_bounds, nullptr);
+TERRA_KIND(KIND_RIVER_DRAWN, "river_drawn", STAGE_WATER, 3, 2, river_drawn_bounds, nullptr);
+TERRA_KIND(KIND_POND_CAPS, "pond_dabs", STAGE_WATER, 1, 5, pond_caps_bounds, nullptr);
 
 } // namespace terra

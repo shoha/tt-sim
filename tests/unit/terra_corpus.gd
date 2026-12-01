@@ -83,7 +83,8 @@ static func build_terraced(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 ## The terraced corpus with the sculpt kinds (card terraform-p2-sculpt-kinds): a flatten stroke
 ## over the west hill, a tier stroke and a tier cut on the north-west hill, a smooth stroke over
 ## the plane's slope and a folded sculpt raster (a bump, made here so the case does not depend on
-## consolidate), so every registered kind is in a corpus.
+## consolidate), and the drawn water kinds (add_drawn_water), so every registered kind is in a
+## corpus.
 static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	var c := build_terraced(cells)
 	var flat := PackedFloat32Array()
@@ -99,7 +100,39 @@ static func build_sculpted(cells := Vector2i(CELLS, CELLS)) -> TerraCorpus:
 	c.add(LEVEL, tier + cut)
 	c.add(TerraCore.STROKE, c.dabs(smooth))
 	c.add(TerraCore.SCULPT, c.bump_raster(c.at(8.0, 52.0), 24, 0.4))
+	c.add_drawn_water()
 	return c
+
+
+## The Water tool's kinds (card water-data-model): a river drawn downhill with a pointer curl (flow
+## +1), one drawn uphill (flow -1, so it runs against its drawn order), both as dense as a pointer
+## records them, and a dabbed pond scribbled in two rows with a dry stroke across it.
+func add_drawn_water() -> void:
+	var curl := [56, 2, 56, 9, 56.8, 10, 57.8, 9.8, 58, 8.6, 57.2, 7.6, 55.4, 7.4]
+	curl.append_array([54.8, 8.4, 55, 10, 55.4, 11.5, 56, 13, 56, 16])
+	add(TerraCore.RIVER_DRAWN, line([2.0, 0.45, 1.0], pointer(curl)))
+	add(TerraCore.RIVER_DRAWN, line([1.6, 0.4, -1.0], pointer([5, 35, 6.5, 28, 5.5, 21])))
+	var pond := PackedFloat32Array([0.6])
+	for row: float in [56.0, 58.0]:
+		for k in 16:
+			pond.append_array(capsule(20.0 + k * 0.5, row, 0.5, 0.0, [1.5 * scale]))
+	for k in 10:
+		pond.append_array(capsule(24.0, 53.5 + k * 0.6, 0.0, 0.6, [-0.8 * scale]))
+	add(TerraCore.POND_DABS, pond)
+
+
+## Layout polyline `pts` (x, z pairs) resampled every 0.6 layout metres, as a pointer records a
+## stroke (its corners kept).
+static func pointer(pts: Array) -> Array:
+	var out: Array = [pts[0], pts[1]]
+	for k in range(2, pts.size() - 1, 2):
+		var a := Vector2(pts[k - 2], pts[k - 1])
+		var b := Vector2(pts[k], pts[k + 1])
+		var steps := maxi(1, ceili(a.distance_to(b) / 0.6))
+		for s in range(1, steps + 1):
+			var p := a.lerp(b, float(s) / steps)
+			out.append_array([p.x, p.y])
+	return out
 
 
 ## A level dab's floats: the capsule from layout point (x, z) to (x + dx, z + dz), placed, then

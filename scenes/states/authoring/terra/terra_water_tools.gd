@@ -11,28 +11,32 @@ extends RefCounted
 ## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool as each card adds its own.
 ##
 ## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, conditioned within its
-## cap (WaterCourseFit.condition: half a half-width), one `add` of [width, depth, x, z...] with
-## the brush's width and the tile's depth (WaterBody.DEPTH_M). Points past the map edge are kept:
-## the bridge makes them the course into the haze (`beyond`). Before the add, the caps: the reaches
-## the derive could make of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside today's,
-## since the bridge refuses a whole set over a cap and would leave the water as it was. The
-## release's hints (WaterEditor.last_hints, which the Water tool toasts) are the off plan's end
-## decisions at its ends (end_hints()).
+## cap (WaterCourseFit.condition: half a half-width), one `add` of [width, depth, x, z...] (kind 4)
+## with the brush's width and the tile's depth (WaterBody.DEPTH_M). The drawn river (kind 18: the
+## line as drawn with its flow sign, drawn_river_data() and flow_sign(); card water-data-model) is
+## the live build's (W2): the derive conditions it itself and builds its reaches from the pressed
+## end. Points past the map edge are kept: the bridge makes them
+## the course into the haze (`beyond`). Before the add, the caps: the reaches the derive could make
+## of it (reach_bound()) must fit MapDocument.MAX_RIVERS beside today's, since the bridge refuses a
+## whole set over a cap and would leave the water as it was. The release's hints
+## (WaterEditor.last_hints, which the Water tool toasts) are the off plan's end decisions at its
+## ends (end_hints()).
 ##
-## Pond. Dabs are capsules in a scratch list, traced on release (PondOutline.trace) to an outline:
-## one `add`, or with the press inside a pond one `replace` of that pond's outline merged with the
-## stroke (it takes the stroke's depth). A new pond never covers another (clipped out of it).
-## The trace is the release's whole cost (33-34 ms for a 3 m brush's 320 dabs at 320 ft, card
-## perf-pond-release), so with use_worker it runs on a worker and the gesture opens on the first
-## frame after it is done (step()). Until then TerraEditor.has_work() holds (the stroke's preview
-## stays, presses wait), and a press, an undo or a redo opens it first (finish_traced()), so the
-## document and the history are those of a release traced in its own frame.
+## Pond (card water-data-model). The stroke's capsules are the pond: a press inside a dabbed pond
+## (kind 19), or a stroke that touches one, appends its dabs to it (it keeps its depth); else one
+## `add` of a new dabbed pond with the stroke's depth. The derive keeps the pond's signed distance,
+## so the release costs no trace. A press inside a generator's outline pond (kind 5) extends that
+## one as before: the dabs traced on release (PondOutline.trace) and merged into its outline, the
+## trace on a worker with use_worker (step(), finish_traced(); TerraEditor.has_work() holds until
+## its gesture opens, and a press, an undo or a redo opens it first).
 ##
 ## Erase (Ctrl, either tile). The rivers the stroke touches (their derived lines, within the half
 ## width) are removed whole, with every river whose water ends in one of them (recv_river, followed
-## upstream); ponds it covers are clipped (`replace`) or removed when less than
-## PondOutline.MIN_AREA_M2 is left, and their level settles to the new rim in the derive. The carve
-## goes with the river (the bed is the river's: a deliberate change from today's, which kept it).
+## upstream); a dabbed pond it touches takes the stroke's dabs dry (an append of negative radii,
+## its erased bite), or is removed when the stroke covers all of it (dry_or_removed()); an outline
+## pond is clipped (`replace`) or removed when less than PondOutline.MIN_AREA_M2 is left. Levels
+## settle to the new rims in the derive. The carve goes with the river (the bed is the river's: a
+## deliberate change from today's, which kept it).
 
 ## Refusals (the brush toasts them; WaterBrush's words).
 const FULL := WaterBrush.FULL
@@ -49,6 +53,10 @@ const ERASE_LABEL := "Erase water"
 const MIN_REACH_M := 6.0
 const REACH_DEAD_BAND_M := 0.5
 const LEVEL_QUANTUM_M := 0.05
+## A drawn river's flow sign is decided once its ends differ by at least this in ground height
+## (flow_sign(); the probe water-live-data's rule); under it the derive compares the ends itself.
+## The derive lets the ground overrule a stored sign only past FLOW_GUARD_M (terra_stages.h).
+const FLOW_DECIDE_M := 0.15
 
 ## Why the last op refused ("" when it did not, or made nothing silently).
 var last_refusal := ""
@@ -108,6 +116,9 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 	if not fits(e.document, bound, 0):
 		last_refusal = FULL
 		return -1
+	# Still the conditioned course (kind 4): the drawn river (kind 18, drawn_river_data) lands with
+	# the live build, W2; switched here it failed test_terra_water_arrival's no-water-over-lawn law
+	# (handoff water-data-model).
 	var fit := WaterCourseFit.condition(points, widths)
 	last_river = {"max_disp": fit.max_disp, "changed": fit.changed, "reach_bound": bound}
 	# Read before the add, as the off plan reads the water beside the stroke without its own.
@@ -137,6 +148,29 @@ static func river_data(
 	for p in points:
 		data.append_array([p.x, p.y])
 	return data
+
+
+## Drawn river primitive data (kind 18) for `points` as drawn (map XZ) with half-widths `widths`:
+## the widest half-width as the width, `depth_m`, the flow sign `flow` (flow_sign()), then the
+## points. Pure.
+static func drawn_river_data(
+	points: PackedVector2Array, widths: PackedFloat32Array, depth_m: float, flow: int
+) -> PackedFloat32Array:
+	var data := river_data(points, widths, depth_m)
+	data.insert(2, float(signi(flow)))
+	return data
+
+
+## The flow sign of a line drawn over ground heights `ground` (one per point, drawn order): +1 when
+## its start stands at least FLOW_DECIDE_M over its end (drawn downstream), -1 when under it by as
+## much, else 0 (the derive compares the ends itself). Pure.
+static func flow_sign(ground: PackedFloat32Array) -> int:
+	if ground.size() < 2:
+		return 0
+	var drop := ground[0] - ground[ground.size() - 1]
+	if drop >= FLOW_DECIDE_M:
+		return 1
+	return -1 if drop <= -FLOW_DECIDE_M else 0
 
 
 ## The most reaches the derive can make of a river along `points` (map XZ) over ground heights
@@ -236,7 +270,7 @@ func begin_erase() -> bool:
 	var te := _terra()
 	te.prepare_gesture()
 	for p: Dictionary in te.session().terra.prims:
-		if int(p.kind) == TerraCore.RIVER or int(p.kind) == TerraCore.POND:
+		if TerraCore.is_water(int(p.kind)):
 			_stroke = {"kind": "erase", "dabs": PackedFloat32Array(), "depth": 0, "target": -1}
 			return true
 	last_refusal = NOTHING
@@ -270,6 +304,10 @@ func end_stroke() -> bool:
 		return false
 	var te := _terra()
 	var dabs: PackedFloat32Array = stroke.dabs
+	var target := int(stroke.target)
+	if stroke.kind == "pond" and (target < 0 or not _outline_pond(te.session().terra, target)):
+		# A dabbed pond: its dabs are the primitive, no trace.
+		return _land_edits(dab_pond_edits(te.session().terra, stroke), POND_LABEL)
 	# The rivers an erase takes are read now, from the derive as it has settled at the release.
 	var removed: Array[int] = []
 	if stroke.kind != "pond":
@@ -327,16 +365,27 @@ func _land(stroke: Dictionary, removed: Array[int], outline: PackedVector2Array)
 	var changes := (
 		pond_edits(s.terra, stroke, outline)
 		if stroke.kind == "pond"
-		else erase_edits(s.terra, removed, outline)
+		else erase_edits(s.terra, removed, outline, stroke.dabs)
 	)
-	if changes.is_empty():
+	return _land_edits(changes, POND_LABEL if stroke.kind == "pond" else ERASE_LABEL)
+
+
+## Applies `changes` as one gesture labelled `label`. True when it changed anything.
+func _land_edits(changes: Array[Dictionary], label: String) -> bool:
+	var te := _terra()
+	if changes.is_empty() or te == null or te.session() == null:
 		return false
 	te.begin_gesture()
 	for change: Dictionary in changes:
 		if te.edit(change) < 0:
 			push_warning("TerraWaterTools: the session refused a %s edit" % change.op)
-	var g := te.end_gesture(POND_LABEL if stroke.kind == "pond" else ERASE_LABEL)
+	var g := te.end_gesture(label)
 	return not g.is_empty()
+
+
+## True when primitive `id` of `terra` is an outline pond (kind 5).
+static func _outline_pond(terra: TerraDoc, id: int) -> bool:
+	return int(terra.find(id).get("kind", -1)) == TerraCore.POND
 
 
 ## Abandons the stroke (nothing was applied yet).
@@ -346,7 +395,89 @@ func cancel_stroke() -> void:
 
 ## The edits a pond stroke `stroke` makes on `terra` (see the header): [] when it painted nothing.
 static func pond_changes(terra: TerraDoc, stroke: Dictionary) -> Array[Dictionary]:
+	var target := int(stroke.target)
+	if target < 0 or not _outline_pond(terra, target):
+		return dab_pond_edits(terra, stroke)
 	return pond_edits(terra, stroke, PondOutline.trace(stroke.dabs))
+
+
+## The edits a dabbed pond stroke `stroke` makes on `terra`: its dabs appended to the dabbed pond
+## it was pressed inside (its target) or else the first one it touches, or one `add` of a new dabbed
+## pond of the stroke's depth; [] when it laid no dab. Pure.
+static func dab_pond_edits(terra: TerraDoc, stroke: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var dabs: PackedFloat32Array = stroke.dabs
+	if dabs.size() < PondOutline.DAB:
+		return out
+	var target := int(stroke.target)
+	if target < 0:
+		for p: Dictionary in terra.prims:
+			if int(p.kind) == TerraCore.POND_DABS and not TerraDoc.is_muted(p):
+				if dabs_touch(p.data, dabs):
+					target = int(p.id)
+					break
+	if target >= 0:
+		out.append({"op": "append", "id": target, "data": dabs})
+		return out
+	var depth_m: float = WaterBody.DEPTH_M[clampi(int(stroke.depth), 0, 2)]
+	var data := PackedFloat32Array([depth_m]) + dabs
+	out.append({"op": "add", "kind": TerraCore.POND_DABS, "data": data})
+	return out
+
+
+## True when a capsule of `dabs` (PondOutline.DAB floats each, map XZ) meets a wet dab of dabbed
+## pond data `pond` (kind 19: the depth, then the dabs). Pure.
+static func dabs_touch(pond: PackedFloat32Array, dabs: PackedFloat32Array) -> bool:
+	var dab := PondOutline.DAB
+	for k in range(1, pond.size() - dab + 1, dab):
+		if pond[k + 4] <= 0.0:
+			continue
+		var a := Vector2(pond[k], pond[k + 1])
+		var b := Vector2(pond[k + 2], pond[k + 3])
+		for j in range(0, dabs.size() - dab + 1, dab):
+			var c := Vector2(dabs[j], dabs[j + 1])
+			var d := Vector2(dabs[j + 2], dabs[j + 3])
+			var near := Geometry2D.get_closest_points_between_segments(a, b, c, d)
+			if near[0].distance_to(near[1]) < pond[k + 4] + absf(dabs[j + 4]):
+				return true
+	return false
+
+
+## The edit an erase of capsules `dabs` makes to dabbed pond `p` (a TerraDoc primitive of kind 19):
+## its remove when the stroke covers every wet dab's ends and middle (the pond is gone), else the
+## append of the stroke's dabs made dry (negative radii: the erased bite). Pure.
+static func dry_or_removed(p: Dictionary, dabs: PackedFloat32Array) -> Dictionary:
+	var data: PackedFloat32Array = p.data
+	var dab := PondOutline.DAB
+	var left := false
+	for k in range(1, data.size() - dab + 1, dab):
+		if data[k + 4] <= 0.0:
+			continue
+		var a := Vector2(data[k], data[k + 1])
+		var b := Vector2(data[k + 2], data[k + 3])
+		for at: Vector2 in [a, (a + b) * 0.5, b]:
+			if not _covered(at, dabs):
+				left = true
+				break
+		if left:
+			break
+	if not left:
+		return {"op": "remove", "id": int(p.id)}
+	var dry := dabs.duplicate()
+	for j in range(4, dry.size(), dab):
+		dry[j] = -absf(dry[j])
+	return {"op": "append", "id": int(p.id), "data": dry}
+
+
+## True when map point `at` lies inside a capsule of `dabs`.
+static func _covered(at: Vector2, dabs: PackedFloat32Array) -> bool:
+	var dab := PondOutline.DAB
+	for j in range(0, dabs.size() - dab + 1, dab):
+		var a := Vector2(dabs[j], dabs[j + 1])
+		var b := Vector2(dabs[j + 2], dabs[j + 3])
+		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < absf(dabs[j + 4]):
+			return true
+	return false
 
 
 ## pond_changes() with the stroke's dabs already traced to `traced` (PondOutline.trace).
@@ -381,7 +512,7 @@ static func pond_edits(
 ## The edits an erase stroke of capsules `dabs` makes on `s`'s document (see the header): the
 ## touched rivers and their tributaries removed, the covered ponds clipped or removed.
 static func erase_changes(s: TerraSession, dabs: PackedFloat32Array) -> Array[Dictionary]:
-	return erase_edits(s.terra, erased_by(s, dabs), PondOutline.trace(dabs))
+	return erase_edits(s.terra, erased_by(s, dabs), PondOutline.trace(dabs), dabs)
 
 
 ## The river primitive ids an erase of capsules `dabs` removes on `s`'s document, by its derive as
@@ -392,13 +523,17 @@ static func erased_by(s: TerraSession, dabs: PackedFloat32Array) -> Array[int]:
 	return erased_rivers(s.terra, records, dabs)
 
 
-## erase_changes() with its rivers `removed` (erased_by) and its dabs traced to `cut`.
+## erase_changes() with its rivers `removed` (erased_by) and its dabs `dabs` traced to `cut`.
 static func erase_edits(
-	terra: TerraDoc, removed: Array[int], cut: PackedVector2Array
+	terra: TerraDoc, removed: Array[int], cut: PackedVector2Array, dabs := PackedFloat32Array()
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for id in removed:
 		out.append({"op": "remove", "id": id})
+	for p: Dictionary in terra.prims:
+		if int(p.kind) == TerraCore.POND_DABS and not TerraDoc.is_muted(p):
+			if dabs_touch(p.data, dabs):
+				out.append(dry_or_removed(p, dabs))
 	if cut.is_empty():
 		return out
 	for p: Dictionary in terra.prims:
@@ -427,11 +562,12 @@ static func erased_rivers(terra: TerraDoc, records: Array, dabs: PackedFloat32Ar
 		into[int(r.id)] = int(r.get("recv_river", -1))
 	var gone := {}
 	for p: Dictionary in terra.prims:
-		if int(p.kind) != TerraCore.RIVER:
+		if not TerraCore.is_river(int(p.kind)):
 			continue
 		var id := int(p.id)
 		var data: PackedFloat32Array = p.data
-		var line: Array = lines.get(id, [data.slice(2), data[0] * 0.5])
+		var head := 3 if int(p.kind) == TerraCore.RIVER_DRAWN else 2
+		var line: Array = lines.get(id, [data.slice(head), data[0] * 0.5])
 		if _touches(line[0], float(line[1]), dabs):
 			gone[id] = true
 	var grew := true
@@ -443,18 +579,36 @@ static func erased_rivers(terra: TerraDoc, records: Array, dabs: PackedFloat32Ar
 				grew = true
 	var out: Array[int] = []
 	for p: Dictionary in terra.prims:
-		if gone.has(int(p.id)) and int(p.kind) == TerraCore.RIVER:
+		if gone.has(int(p.id)) and TerraCore.is_river(int(p.kind)):
 			out.append(int(p.id))
 	return out
 
 
-## The pond primitive whose outline holds map point `at`, or -1.
+## The pond primitive that holds water at map point `at` (an outline pond's outline, a dabbed
+## pond's last dab over it being wet), or -1.
 static func pond_at(terra: TerraDoc, at: Vector2) -> int:
 	for p: Dictionary in terra.prims:
-		if int(p.kind) == TerraCore.POND and not TerraDoc.is_muted(p):
+		if TerraDoc.is_muted(p):
+			continue
+		if int(p.kind) == TerraCore.POND:
 			if Geometry2D.is_point_in_polygon(at, PondOutline.of_data(p.data)):
 				return int(p.id)
+		elif int(p.kind) == TerraCore.POND_DABS and _wet_at(p.data, at):
+			return int(p.id)
 	return -1
+
+
+## True when the last dab of dabbed pond data `data` over map point `at` is wet.
+static func _wet_at(data: PackedFloat32Array, at: Vector2) -> bool:
+	var dab := PondOutline.DAB
+	var k := data.size() - dab
+	while k >= 1:
+		var a := Vector2(data[k], data[k + 1])
+		var b := Vector2(data[k + 2], data[k + 3])
+		if Geometry2D.get_closest_point_to_segment(at, a, b).distance_to(at) < absf(data[k + 4]):
+			return data[k + 4] > 0.0
+		k -= dab
+	return false
 
 
 ## True when the line `flat` (x, z pairs) of half-width `hw` meets a capsule of `dabs`.

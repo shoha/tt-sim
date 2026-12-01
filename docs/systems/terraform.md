@@ -133,6 +133,35 @@ and the update equals build step are tests). A water kind is the exception: wate
 solve, so a new one (a spring, say) is an edit of `terra_water.cpp`. A new rule is one row in
 `ground_rules.json`; a new stage is a `StageDef` row and its body.
 
+### Drawn water
+
+Card water-data-model (`terra 24 drawn water`; W1 of the live water build, from the probe
+`water-live-data`, `D:/dev/tabletop/docs/research/2026-11-30-live-water-architecture/`). Kinds 4 and 5
+stay the shapes a generator writes (a finished course, a closed outline: landforms' rivers and
+lakes); kinds 18 and 19 are the shapes a hand draws. New ids rather than 4 and 5 redefined: a lake
+as dabs would be lossy, and the generators' rivers keep the outlet sweep whose falls and chutes the
+low-falls tests pin.
+
+- **Drawn river (18, `river_drawn`): [width, depth, flow, x, z ...]**, the line as recorded. The
+  derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
+  stations, every chord held within half a half-width), and its reaches are built from the pressed
+  end (`anchored_down`, or `anchored_up` when it runs against its drawing), so a tip that grows never
+  moves a level more than 12 m behind it and the release lands 0 m2. The flow sign (+1, -1, 0 for
+  the ground at the ends) holds unless the ends contradict it by more than `FLOW_GUARD_M` (0.5 m),
+  the guard against a sign decided on a misleading start.
+- **Dabbed pond (19, `pond_dabs`): [depth, ax, az, bx, bz, r ...]**, capsules in the order laid; a
+  negative r is a dry dab (the last dab over a point decides it). The derive keeps the pond's signed
+  distance per sample between derives, so an append updates only around its dab; an undo is the
+  replace with the dabs from before (a truncate), which rebuilds it whole. A pond erased whole holds
+  no water and no record. The bridge rasterises its `pond_mask` from the dabs, holes included.
+- **Every river replace** (either kind) marks only from its first changed point (`solve_water`),
+  and the bank noise reads the drawn arc, so a growing tip does not slide it.
+- **Tools.** The pond brush lays dabbed ponds (a press inside or a stroke touching one appends to
+  it; an erase appends dry dabs or removes a pond it covers); a press inside an outline pond still
+  merges into its outline. The river tool still adds kind 4: kind 18 lands with the live build (W2).
+- **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
+  river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
+
 ## Sculpt kinds and folding
 
 Card terraform-p2-sculpt-kinds (2026-11-22) ported today's sculpt (`HeightBrush`, `HeightStroke`)

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <vector>
@@ -31,12 +32,20 @@ constexpr double FALL_MIN = 0.75; // a step of at least this between reaches is 
 // section's bound, so where the slope steepens two riffles become a small fall and two falls a
 // taller one. On a uniform slope s the steps are about max(0.5, min(0.7, 8 s)) m apart by s, at
 // least MIN_REACH_M (tests/unit/test_terra_reaches.gd).
+// Card water-data-model: a drawn river's (kind 18) reaches are built from the end the author pressed
+// on (terra_water.cpp anchored_down and anchored_up), each set once from the points on the pressed
+// side of it, so a held river growing at its tip never moves a level behind it; the bands and the
+// short-reach merge above keep their numbers, read on the pressed side. The generators' course
+// (kind 4) keeps the outlet sweep.
 // The spike's sloped rapids (round 3) can return once the water field reads WL (phase 3).
 constexpr double LEVEL_QUANTUM_M = 0.05;
 constexpr double REACH_DEAD_BAND_M = 0.5;
 constexpr double REACH_DEAD_BAND_MAX_M = 0.7;
 constexpr double REACH_TARGET_M = 8.0;
 constexpr double MIN_REACH_M = 6.0;
+// A drawn river's stored flow sign holds unless the ground at its ends contradicts it by more than
+// this (water_topology: the guard against a sign decided on a misleading start).
+constexpr double FLOW_GUARD_M = 0.5;
 // A fall is a drop of FALL_MIN within FALL_RUN of arc (a sharp step), pinned as one step before
 // the conditioner runs (which never touches a fall-sized step); after a fall the next one waits
 // FALL_GAP of arc, so a hillside gets one or two confident falls with riffles between, not a stair
@@ -111,11 +120,44 @@ struct River {
 	Rect rect; // samples it can change
 	Rect sample_rect; // samples its solve reads
 	std::vector<double> rx, rz; // the points its solve reads bilinearly (the exact hit test)
+	int flow = 0; // the stored flow sign (kind 18: +1 drawn order is downstream, -1 reversed; 0 auto)
+	bool flipped = false; // l runs against the drawn order
+	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
+};
+
+/// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
+struct Buckets {
+	double x0 = 0, z0 = 0, cell = 1.0;
+	int nx = 0, nz = 0;
+	std::vector<int> start, items;
+	int cell_of(double x, double z) const {
+		int i = int(std::floor((x - x0) / cell)), j = int(std::floor((z - z0) / cell));
+		return (i < 0 || j < 0 || i >= nx || j >= nz) ? -1 : j * nx + i;
+	}
 };
 
 struct Pond {
 	int id = 0;
 	std::vector<double> ox, oz; // outline
+	// A dabbed pond (KIND_POND_CAPS): its dabs (ax, az, bx, bz, r), its rim samples (the dabs'
+	// boundaries where the water's state differs on the two sides, 0.25 m apart) and both bucketed.
+	std::vector<float> caps;
+	std::vector<double> rx, rz;
+	std::vector<int> rim_start; // dab k's rim samples are [rim_start[k], rim_start[k + 1])
+	double rmax = 0.0;
+	Buckets cap_b, rim_b;
+	Buckets edge_b; // the dabs with a rim sample only: the union's distance outside reads these
+	// A dab with a negative radius is DRY (an erase): a point is wet when the last dab over it is wet.
+	// The signed distance at every sample of sd_rect (row-major; over POND_REACH kept as 1e30, which the
+	// carve skips alike), kept between derives and updated by an append. What the last build changed,
+	// for that update: the rim samples it removed and the dabs it dropped from edge_b (they lost their
+	// last rim sample).
+	std::vector<double> sd;
+	Rect sd_rect;
+	size_t kept_dabs = 0;
+	double build_us = 0.0, raster_us = 0.0; // this derive's rim build and raster update (pond_us())
+	std::vector<double> gone_x, gone_z;
+	std::vector<int> edge_gone;
 	double depth = 0.6;
 	float level = 0.0f;
 	// The level its uncarved rim holds (solve_pond, from H0); `level` is that or lower, held by the
@@ -130,9 +172,21 @@ struct Water {
 	std::vector<int> order; // river solve order, receivers first
 };
 
-/// Builds the bodies' geometry (lines, receivers, rects) from the primitives; no heights read.
+/// Builds the bodies' geometry (lines, receivers, rects) from the primitives; no heights read. A
+/// capsule pond takes its kept raster from `old` (which gives it up).
 void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std::vector<const Prim *> &ponds,
-		const Grid &g);
+		const Grid &g, Water *old = nullptr);
+/// A drawn line (count xz pairs, kind 18) conditioned by the windowed smoother: points closer than
+/// 0.1 m dropped, pointer curls cut out (trim_curls), resampled every 0.5 m from the start, each fit
+/// point the centre of a local penalised least squares over COND_WIN samples either side (only the
+/// line's true ends pinned), a bend pass raising the weight where the fit bends tighter than 1.5
+/// widths, every point held within half a half-width of the drawn line, then stations every
+/// COND_STATION_M from the start with every chord held within that cap (hold_chords). A station
+/// depends only on the drawn points within a few window lengths of it, so the prefix beyond the
+/// tip's window is the same bits whatever the tip does.
+std::vector<float> condition_window(const float *pts, int count, double hw);
+/// The river course (the drawn Line the derive builds, before any flip) of a river primitive.
+Line river_course(const Prim &p);
 /// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order.
 void water_topology(Water &w, const Grid &g, const float *H0);
 void solve_pond(Pond &p, const Grid &g, const float *H0);

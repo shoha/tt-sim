@@ -25,7 +25,7 @@ const SWITCH_SETTING := "tt_sim/terrain/core"
 ## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
 const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 23 shore gaps"
+const NATIVE_VERSION := "terra 24 drawn water"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -50,7 +50,9 @@ const WET_CHANNELS := {"bed": 1, "shore": 2}
 ## The built-in kinds' ids, for code that names one. Each kind's script in the registry
 ## (TerraKinds, utils/terraform/kinds/) is its source and holds its float layout; test_terra_kinds
 ## checks that each of these equals its script's ID. 9 is the folded sculpt raster (SCULPT), 10 to
-## 15 are reserved; new kinds start at 16.
+## 15 are reserved; new kinds start at 16. RIVER and POND are the shapes a generator writes (a
+## finished course, a closed outline), RIVER_DRAWN and POND_DABS the shapes the Water tool draws
+## (card water-data-model: the line as drawn with its flow sign, the brush's dabs).
 const PLANE := 0
 const HILL := 1
 const RIDGE := 2
@@ -61,6 +63,8 @@ const PATH := 6
 const WALL := 7
 const PAINT := 8
 const SCULPT := 9
+const RIVER_DRAWN := 18
+const POND_DABS := 19
 
 ## The tests' override of the switch: null reads SWITCH_SETTING, true or false forces it.
 static var switch_override: Variant = null
@@ -75,6 +79,21 @@ static func native_available() -> bool:
 		return false
 	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
 	return probe.call("version") == NATIVE_VERSION
+
+
+## True for a river kind (the generators' course or the drawn line).
+static func is_river(kind: int) -> bool:
+	return kind == RIVER or kind == RIVER_DRAWN
+
+
+## True for a pond kind (the generators' outline or the brush's dabs).
+static func is_pond(kind: int) -> bool:
+	return kind == POND or kind == POND_DABS
+
+
+## True for any water kind (a river or a pond).
+static func is_water(kind: int) -> bool:
+	return is_river(kind) or is_pond(kind)
 
 
 ## The switch that attaches the core to a loaded map (MapSourceLoader.add_terra_session): the

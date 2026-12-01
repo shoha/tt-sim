@@ -12,6 +12,8 @@ extends GutTest
 
 ## The derive's fall threshold (terraform.md "Flat reaches").
 const FALL_MIN_M := 0.75
+## The derive's tallest chute: a step of this or more is a fall record (terra_stages.h).
+const CHUTE_MAX_M := 2.5
 ## The derive's smallest riffle, the dead band's floor (native/src/terra_stages.h).
 const REACH_DEAD_BAND_M := 0.5
 ## Layout lines (metres on the corpus's 61 m drawing).
@@ -206,9 +208,10 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 		# The join's last step is the receiver's level, off the lattice; the rest are reach steps.
 		if d > 1e-4 and d < REACH_DEAD_BAND_M - 0.051 and i < lv.size() - 2:
 			small += 1
-		if d >= FALL_MIN_M - 1e-4:
+		# A step of CHUTE_MAX_M or more is a fall record; FALL_MIN up to it a chute (terra_stages.h).
+		if d >= CHUTE_MAX_M - 1e-4:
 			falls += 1
-	assert_eq(int(r.falls), falls, "every step of FALL_MIN or more is a fall, smaller ones riffles")
+	assert_eq(int(r.falls), falls, "every step of CHUTE_MAX_M or more is a fall record")
 	assert_eq(small, 0, "no riffle under the dead band: a short flank is a reach or two")
 	var bodies := rig.doc.water_bodies.filter(func(b: WaterBody) -> bool: return b.is_river())
 	assert_gt(bodies.size(), 2, "its reaches are today's bodies")
@@ -283,7 +286,7 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	rig.history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
 	var terra := rig.doc.terra as TerraDoc
 	var ponds := func() -> int:
-		return terra.prims.filter(func(p: Dictionary) -> bool: return p.kind == TerraCore.POND).size()
+		return terra.prims.filter(func(p: Dictionary) -> bool: return TerraCore.is_pond(p.kind)).size()
 	var count: int = ponds.call()
 	assert_true(_stroke(rig, [NEW_POND, NEW_POND + Vector2(4, 0)], 1.8), "a new pond")
 	assert_eq(ponds.call(), count + 1, "one pond added")
@@ -336,10 +339,9 @@ func test_a_traced_release_lands_as_one_traced_in_its_frame() -> void:
 	for rig: TerraRig in [once, traced]:
 		var prims := (rig.doc.terra as TerraDoc).prims.size()
 		assert_true(_stroke(rig, path, 1.8), "the pond release")
-		if rig == traced:
-			assert_true(rig.editor.terra.water_tools.is_tracing(), "traced on its worker")
-			assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims, "no gesture in the release")
-			assert_true(rig.editor.terra.has_work(), "the trace is work in flight")
+		# A new pond is dabbed (card water-data-model): its dabs are the primitive, no trace.
+		assert_false(rig.editor.terra.water_tools.is_tracing(), "a dabbed pond is never traced")
+		assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims + 1, "its gesture in the release")
 		# At once: the press inside the new pond opens its gesture first, and extends it.
 		assert_true(_stroke(rig, inside, 1.5), "a press inside extends it")
 		assert_eq((rig.doc.terra as TerraDoc).prims.size(), prims + 1, "one pond, extended")

@@ -1,0 +1,242 @@
+extends GutTest
+## The live-water data model's laws (card water-data-model; docs/systems/terraform.md "Drawn
+## water"), on the native derive with no switch: a drawn river (kind 18) held while its tip grows
+## never moves a level more than FAR_M behind the tip, drawn downhill or uphill, and its release
+## (the same primitive, the hold off) lands nothing; the windowed conditioner cuts a pointer curl
+## out and holds the course within half a half-width of the drawn line; a stored flow sign holds
+## until the ground at the ends contradicts it by more than FLOW_GUARD_M; a dabbed pond (kind 19)
+## built by appends, wet and dry, equals a whole build bit for bit, and so does its undo (the
+## replace with the dabs from before, a truncate the kept raster rebuilds whole).
+
+const RIVER_ID := 10
+const POND_ID := 20
+## Levels further behind the tip than this never move (the conditioner's tail is about 10 m).
+const FAR_M := 12.0
+## The derive's guard on a stored flow sign (native/src/terra_stages.h FLOW_GUARD_M).
+const FLOW_GUARD_M := 0.5
+
+
+## A 200 ft map's derive over a plane sloping `slope_z` metres per metre in z, derived whole.
+func _derive(slope_z: float) -> RefCounted:
+	if not TerraCore.native_available():
+		return null
+	var doc := MapDocument.new()
+	doc.size_cells = Vector2i(40, 40)
+	var gd := TerraCore.grid_for(doc)
+	var n: RefCounted = TerraCore.make_derive_grid(gd["size"], gd["extent"])
+	n.call("set_prim", 1, TerraCore.PLANE, PackedFloat32Array([2.0, 0.0, slope_z]))
+	n.call("derive_full")
+	return n
+
+
+## A meander drawn `length` metres from z = -28 (toward +z: downhill on a negative slope), points
+## 0.6 m apart as a pointer records them, flow sign `flow`; `from_end` draws it from z = +28 back.
+func _river(length: float, flow: float, from_end := false) -> PackedFloat32Array:
+	var out := PackedFloat32Array([2.0, 0.5, flow])
+	var t := 0.0
+	while t <= length + 1e-4:
+		var z := -28.0 + t if not from_end else 28.0 - t
+		out.append_array([2.5 * sin(z / 5.0), z])
+		t += 0.6
+	return out
+
+
+## River 0's levels in drawn order (a flipped record runs against it).
+func _levels(n: RefCounted) -> PackedFloat32Array:
+	var r: Dictionary = n.call("water_records")["rivers"][0]
+	var lv: PackedFloat32Array = r["level"]
+	if bool(r["flipped"]):
+		lv.reverse()
+	return lv
+
+
+## Grows river RIVER_ID held from 10 m to 45 m; the count of levels more than FAR_M behind the tip
+## that moved, and the release's changed samples.
+func _hold(n: RefCounted, flow: float, from_end: bool) -> Vector2i:
+	n.call("set_held", true)
+	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, _river(10.0, flow, from_end))
+	n.call("derive")
+	var prev := _levels(n)
+	var moved := 0
+	var length := 10.0
+	while length < 45.0:
+		length += 0.6
+		n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, _river(length, flow, from_end))
+		n.call("derive")
+		var now := _levels(n)
+		var far := now.size() - int(FAR_M / 0.25)
+		for k in mini(far, prev.size()):
+			moved += 1 if now[k] != prev[k] else 0
+		prev = now
+	n.call("set_held", false)
+	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, _river(length, flow, from_end))
+	var out: Dictionary = n.call("derive")
+	return Vector2i(moved, int(out["changed_samples"]))
+
+
+func test_a_held_river_keeps_its_levels_behind_the_tip() -> void:
+	for slope: float in [-0.04, -0.08]:
+		var n := _derive(slope)
+		if n == null:
+			pending(TerraCorpus.NO_LIBRARY)
+			return
+		var got := _hold(n, 1.0, false)
+		var pct := -slope * 100.0
+		assert_eq(got.x, 0, "%.0f %%: no level far behind the tip moved" % pct)
+		assert_eq(got.y, 0, "%.0f %%: the release lands nothing" % pct)
+
+
+func test_a_river_drawn_uphill_keeps_its_levels_too() -> void:
+	var n := _derive(-0.04)
+	if n == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var got := _hold(n, -1.0, true)
+	var flipped := bool(n.call("water_records")["rivers"][0]["flipped"])
+	assert_true(flipped, "it runs against its drawing")
+	assert_eq(got.x, 0, "no level more than %.0f m behind the tip moved" % FAR_M)
+	assert_eq(got.y, 0, "the release lands nothing")
+
+
+## The deviation of `course` (xz pairs) from the polyline `drawn`: the largest distance of a course
+## point from it.
+func _deviation(course: PackedFloat32Array, drawn: PackedVector2Array) -> float:
+	var worst := 0.0
+	for k in range(0, course.size() - 1, 2):
+		var p := Vector2(course[k], course[k + 1])
+		var best := INF
+		for i in drawn.size() - 1:
+			var q := Geometry2D.get_closest_point_to_segment(p, drawn[i], drawn[i + 1])
+			best = minf(best, q.distance_to(p))
+		worst = maxf(worst, best)
+	return worst
+
+
+## True when the polyline (xz pairs) crosses itself (segments two or more apart).
+func _crosses(course: PackedFloat32Array) -> bool:
+	var n := course.size() / 2
+	for i in n - 1:
+		var a := Vector2(course[2 * i], course[2 * i + 1])
+		var b := Vector2(course[2 * i + 2], course[2 * i + 3])
+		for j in range(i + 2, n - 1):
+			var c := Vector2(course[2 * j], course[2 * j + 1])
+			var d := Vector2(course[2 * j + 2], course[2 * j + 3])
+			if Geometry2D.segment_intersects_segment(a, b, c, d) != null:
+				return true
+	return false
+
+
+func test_a_curl_is_cut_and_the_course_holds_the_cap() -> void:
+	var n := _derive(0.0)
+	if n == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var drawn := PackedVector2Array(
+		[
+			Vector2(0, 0),
+			Vector2(4, 0),
+			Vector2(8, 0),
+			Vector2(8, 2),
+			Vector2(6, 2),
+			Vector2(6, -2),
+			Vector2(12, -2),
+			Vector2(16, -2)
+		]
+	)
+	var dense: Array = []
+	for p in drawn:
+		dense.append_array([p.x, p.y])
+	dense = TerraCorpus.pointer(dense)
+	var data := PackedFloat32Array([2.0, 0.5, 1.0] + dense)
+	var course: PackedFloat32Array = n.call("river_course", TerraCore.RIVER_DRAWN, data)
+	var as_course := data.slice(0, 2) + data.slice(3)
+	var plain: PackedFloat32Array = n.call("river_course", TerraCore.RIVER, as_course)
+	assert_true(_crosses(plain), "the generators' course keeps the curl's loop")
+	assert_false(_crosses(course), "the drawn river's course has the curl cut out")
+	assert_lte(_deviation(course, drawn), 0.5, "held within half a half-width of the drawn line")
+
+
+func test_a_stored_flow_sign_holds_until_the_ground_overrules_it() -> void:
+	# A river drawn toward -z (uphill on a -z slope) with the sign +1: the derive keeps it while the
+	# ends differ by FLOW_GUARD_M or less and turns it round past that.
+	for case: Array in [[0.4, false], [1.2, true]]:
+		var n := _derive(-0.04)
+		if n == null:
+			pending(TerraCorpus.NO_LIBRARY)
+			return
+		var length: float = case[0] / 0.04
+		n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, _river(length, 1.0, true))
+		n.call("derive")
+		var flipped := bool(n.call("water_records")["rivers"][0]["flipped"])
+		assert_eq(flipped, case[1], "%.1f m of climb against the sign" % case[0])
+	assert_gt(1.2, FLOW_GUARD_M)
+
+
+## The pond's dabs: two rows of wet capsules, a dry stroke across them, a few wet dabs over it.
+func _dabs() -> Array[PackedFloat32Array]:
+	var out: Array[PackedFloat32Array] = []
+	var p := Vector2(-4.0, -3.0)
+	for k in 60:
+		var q := p + Vector2(0.2, 0.0) if k % 30 != 29 else Vector2(-4.0, p.y + 1.2)
+		out.append(PackedFloat32Array([p.x, p.y, q.x, q.y, 1.2]))
+		p = q
+	for k in 15:
+		var z := -4.0 + k * 0.3
+		out.append(PackedFloat32Array([0.5, z, 0.5, z + 0.3, -0.8]))
+	for k in 10:
+		out.append(PackedFloat32Array([0.2 * k, 0.0, 0.2 * k + 0.2, 0.0, 0.9]))
+	return out
+
+
+## A whole derive of the dabbed pond `data` on the 2 % slope: its digests.
+func _whole(data: PackedFloat32Array) -> String:
+	var whole := _derive(-0.02)
+	whole.call("set_prim", POND_ID, TerraCore.POND_DABS, data)
+	whole.call("derive_full")
+	return str(whole.call("digests"))
+
+
+func test_an_appended_pond_equals_a_whole_build() -> void:
+	var n := _derive(-0.02)
+	if n == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var all := PackedFloat32Array([0.7])
+	var dabs := _dabs()
+	var before := PackedFloat32Array()
+	var us := Vector2.ZERO
+	for k in dabs.size():
+		if k == 60:
+			before = all.duplicate()
+		all.append_array(dabs[k])
+		if k == 0:
+			n.call("set_prim", POND_ID, TerraCore.POND_DABS, all)
+		else:
+			n.call("append_dabs", POND_ID, dabs[k])
+		n.call("derive")
+		if k > 0:
+			us += n.call("dab_pond_us")
+	gut.p("dabbed pond: %d appends, rim build %.3f ms, raster update %.3f ms a frame (mean)" % [
+		dabs.size() - 1, us.x / 1000.0 / (dabs.size() - 1), us.y / 1000.0 / (dabs.size() - 1)
+	])
+	assert_eq(str(n.call("digests")), _whole(all), "appends, wet and dry, = a whole build")
+	# The undo of the dry stroke and what followed: the replace with the dabs from before.
+	n.call("set_prim", POND_ID, TerraCore.POND_DABS, before)
+	n.call("derive")
+	assert_eq(str(n.call("digests")), _whole(before), "the truncate = a whole build")
+
+
+func test_an_erased_pond_holds_no_water() -> void:
+	var n := _derive(-0.02)
+	if n == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	n.call("set_prim", POND_ID, TerraCore.POND_DABS, PackedFloat32Array([0.6, 0, 0, 2, 0, 1.5]))
+	n.call("derive")
+	assert_eq((n.call("water_records")["ponds"] as Array).size(), 1, "a pond")
+	assert_true(bool(n.call("water_records")["ponds"][0]["dabbed"]))
+	n.call("append_dabs", POND_ID, PackedFloat32Array([-1, 0, 3, 0, -2.5]))
+	n.call("derive")
+	assert_eq((n.call("water_records")["ponds"] as Array).size(), 0, "dried whole: no pond")
+	var all := PackedFloat32Array([0.6, 0, 0, 2, 0, 1.5, -1, 0, 3, 0, -2.5])
+	assert_eq(str(n.call("digests")), _whole(all), "the dried pond = a whole build")

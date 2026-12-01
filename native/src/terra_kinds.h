@@ -29,9 +29,22 @@ constexpr int STAGE_PATHS = S_PATHS;
 constexpr int STAGE_PADS = S_FOOTPRINTS;
 constexpr int STAGE_PAINT = S_PAINT;
 
-// The two water kinds' ids: the water stage tells them apart (river and pond solve differently).
+// The water kinds' ids: the water stage tells them apart (river and pond solve differently). Kinds 4
+// and 5 are the shapes a generator writes (a finished course, a closed outline); kinds 18 and 19 the
+// shapes a hand draws (card water-data-model): a river stored as DRAWN, [width, depth, flow, x, z
+// ...], conditioned natively by the windowed smoother (condition_window) with its flow sign saved,
+// and a pond stored as capsule dabs, [depth, ax, az, bx, bz, r ...] (a negative r is a dry dab),
+// grown by append_dabs.
 constexpr int KIND_RIVER = 4;
 constexpr int KIND_POND = 5;
+constexpr int KIND_RIVER_DRAWN = 18;
+constexpr int KIND_POND_CAPS = 19;
+inline bool is_river_kind(int t) {
+	return t == KIND_RIVER || t == KIND_RIVER_DRAWN;
+}
+inline bool is_pond_kind(int t) {
+	return t == KIND_POND || t == KIND_POND_CAPS;
+}
 // The paint coat: the paint stage caches the coat a held stroke appends to (CoatCache).
 constexpr int KIND_PAINT = 8;
 // The sculpt stroke: its dabs apply one by one in order, so the compose stage applies only the new
