@@ -178,6 +178,11 @@ func _on_section_pressed(id: StringName) -> void:
 		return
 	var pebble := hud.time_pebble if id == &"sun" else hud.section_pebble(id)
 	if pebble != null:
+		# Picked first and laid out at once: a section pebble widens with its word and the row
+		# grows left, so the card hangs under the pebble's final left edge, not its icon-only one.
+		hud.set_picked(hud.time_pebble, id == &"sun")
+		hud.pick_section(id)
+		hud.settle()
 		level_edit_panel.hang_at(pebble.get_global_rect().position.x)
 	level_edit_panel.open_pane(id)
 
@@ -208,6 +213,12 @@ func _on_events_pressed() -> void:
 		play_events.attach_pane(pane)
 	card.visible = not card.visible
 	_sync_picked()
+	# Opened from the keyboard (the pebble holds focus): focus goes on into the card, to the first
+	# tile that can act (a disabled Drop bridge takes none; ui-play-polish P2-d).
+	if card.visible and hud.events_pebble.has_focus():
+		var opened := hud.events_body.get_child(0) as EventsPane
+		if opened != null:
+			opened.focus_first.call_deferred()
 
 
 ## The Visuals went away: their rail goes with them (only the time pebble brings them back).

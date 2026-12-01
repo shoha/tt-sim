@@ -357,8 +357,13 @@ func _define_flat_buttons() -> void:
 	tile_style.font_size = SIZE_CAPTION
 	tile_style.icon_max_width = 24
 	tile_style.h_separation = SPACE_1
-	# The one disabled form (round 3): hollow, never brighter than the tile at rest.
-	tile_style.disabled = hollow(tile)
+	# A tile that cannot act (ui-play-polish P2-d, after Drop bridge read live with no bridge on
+	# the map): a quiet half wash of the rest fill with no rim at all, so it is never darker,
+	# deeper or more outlined than a live tile, and its words and glyph take the soft disabled
+	# role (_button). The hollow form's 2 px rim read as the one live, ringed tile on a card.
+	var quiet := edge(0, Color(c(ThemeColors.EDGE), 0.0))
+	quiet.bg_color = Color(c(ThemeColors.SURFACE_RAISED), 0.5)
+	tile_style.disabled = inherit(tile, quiet)
 	define_variant_style("Tile", "Button", tile_style)
 	# The picked tile of a row that cannot act now (Shadows while Sunlight is Off): still marked,
 	# in a muted wash of the selected fill with its edge and the state role's words, so the

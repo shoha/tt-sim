@@ -220,6 +220,15 @@ func pick_section(id: StringName) -> void:
 		_word_section(key)
 
 
+## Lays the corners out now rather than at the next idle frame, the section row's pebbles at
+## their final places: a card hung under a pebble reads where the pebble ends up, after a picked
+## section pebble has widened with its word (the row grows left from the time pebble).
+func settle() -> void:
+	_layout()
+	if _sections != null and _sections.visible:
+		_sections.notification(Container.NOTIFICATION_SORT_CHILDREN)
+
+
 ## A section pebble wears its word while picked or focused.
 func _word_section(id: StringName) -> void:
 	var pebble := _section_pebbles[id] as Pebble

@@ -143,23 +143,31 @@ func _shown(pane: EventsPane) -> Array:
 func test_the_pane_lists_the_play_brushes_only() -> void:
 	var pane := EventsPane.new()
 	add_child_autofree(pane)
-	var ids: Array[StringName] = []
-	for tool in ToolRegistry.tools(ToolDescriptor.PLAY):
-		ids.append(tool.id)
-		assert_true(pane.tool_field.tiles.has_tile(tool.id), "%s has a tile" % tool.id)
-	assert_eq(pane.tool_ids(), ids)
-	assert_false(pane.tool_field.tiles.has_tile(PlaceTool.ID), "Place is authoring's alone")
-	for id in [
-		SculptTool.ID,
-		PaintTool.ID,
-		FireTool.ID,
-		BiomeTool.ID,
-		ThinTool.ID,
-		WaterTool.ID,
-		BridgeTool.ID,
-		WallTool.ID
-	]:
+	# Brushes are the rail's hubs by name and icon (P2-e), each tile its hub's first play tool;
+	# Fire's one entry is the Start a fire preset, so it has no Brushes tile.
+	var labels: Array[String] = []
+	for tile: Button in pane.tool_field.tiles.get_children():
+		labels.append(tile.text)
+	assert_eq(labels, ["Biome", "Place", "Sculpt", "Paint", "Water", "Build"], "the rail's hubs")
+	for tile_id in [BiomeTool.ID, ThinTool.ID, SculptTool.ID, PaintTool.ID, WaterTool.ID]:
+		assert_true(pane.tool_field.tiles.has_tile(tile_id), "%s has a hub tile" % tile_id)
+	assert_true(pane.tool_field.tiles.has_tile(WallTool.ID), "Build arms Walls")
+	assert_false(pane.tool_field.tiles.has_tile(FireTool.ID), "one fire entry: the preset")
+	assert_eq(pane.tile_for(BridgeTool.ID), WaterTool.ID, "Bridge lives under Water")
+	assert_eq(pane.tile_for(StructureTool.ID), WallTool.ID, "Buildings under Build")
+	var ids := pane.tool_ids()
+	for id in [BridgeTool.ID, StructureTool.ID, ThinTool.ID]:
 		assert_true(id in ids, "%s is a play brush" % id)
+	assert_false(FireTool.ID in ids, "no Fire brush beside Start a fire")
+	# Water's kind switch arms Bridge; the lit Water tile lets the shown Bridge go.
+	watch_signals(pane)
+	pane.show_tool(BridgeTool.ID)
+	assert_true(pane.tool_field.tiles.is_on(WaterTool.ID), "the Water hub reads on for Bridge")
+	assert_true((pane.hub_switches[WaterTool.ID] as TileField).visible, "its kind switch shows")
+	pane.hub_switches[WaterTool.ID].tiles.selection_changed.emit(WaterTool.ID)
+	assert_signal_emitted_with_parameters(pane, "tool_toggled", [WaterTool.ID, true])
+	pane._on_tool_tile(WaterTool.ID, false)
+	assert_signal_emitted_with_parameters(pane, "tool_toggled", [BridgeTool.ID, false])
 	# Walls: the kind tiles, the header hidden, and the pane's pick reaches the signal.
 	assert_not_null(pane.wall_pane, "Wall has its controls")
 	assert_false(pane.wall_pane.get_node("WallHeader").visible, "the tile above names it")
