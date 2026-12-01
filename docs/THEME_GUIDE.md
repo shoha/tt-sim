@@ -24,40 +24,59 @@ into one of the two.
 
 ## Colour roles
 
-`utils/theme_colors.gd` (`ThemeColors`) is the one role table. Tokens (`PAPER`, `INK`,
-`PERSIMMON`, `GLASS`, `CHALK`, `EMBER` ...) are the raw palette; roles are what UI code uses,
-and each theme maps them to its own token (`PAPER_ROLES`, `GLASS_ROLES`):
+`utils/theme_colors.gd` (`ThemeColors`) is the one role table, in the UI mix's material since
+2026-11-30 (mock round 10b; `docs/plans/2026-11-30-ui-mix-build/plan.md`). The two leaves keep
+their names and swap what they are: paper is the mix's **sheet** (cream, for what stops play)
+and glass is the mix's **pebble** (opaque parchment with ink words, for what shows while play
+continues). Tokens (`SHEET`, `PARCHMENT`, `INK`, `SUNFLOWER`, `PINE`, `BRICK`, `OCHRE_INK` ...)
+are the raw palette; roles are what UI code uses, and each leaf maps them to its own token
+(`PAPER_ROLES`, `GLASS_ROLES`). The Painted Table's tokens (`PAPER`, `GLASS`, `CHALK`, `LAKE`,
+`PERSIMMON`, `EMBER` ...) stay only for 3D tints and a few hand-drawn pieces; UI code never
+picks them.
 
-| Role | Paper | Glass | Use |
+| Role | Paper (the sheet) | Glass (the pebble) | Use |
 |---|---|---|---|
-| `SURFACE`, `SURFACE_RAISED`, `SURFACE_INSET` | paper, raised, inset | glass (plum `#251B35` at 0.90: at 0.86 and lower chroma a green board pulled it to neutral charcoal), glass raised | sheets, secondary buttons, fields and tracks |
-| `SURFACE_HOVER`, `SURFACE_PRESS` | deeper paper steps | deeper glass steps | hover and press washes (only ever deeper) |
-| `TEXT`, `TEXT_SOFT` | ink, ink_soft | chalk, chalk_soft | text and captions (solid, never dimmed) |
-| `ACCENT` (+ `_HOVER`, `_PRESS`), `ON_ACCENT` | persimmon, paper text | ember_fill (one OKLCH step under ember: ember outshone a dusk board), ink text | the one primary fill per screen, the unsaved dot |
-| `STATE` (+ steps), `ON_STATE` | lake, paper text | lake_light, ink text | on-states, checks and switches, rail indicator, a changed value; on glass the text and lines of state |
-| `SELECTED` (+ `_HOVER`), `ON_SELECTED` | lake, paper text | lake, chalk text | a selected tile or list row (glass adds a lake_light ring: a lake_light fill outshone the board) |
-| `FOCUS` | lake (about 6:1 on paper) | lake_light | the keyboard focus ring: a state, never a control's fill hue |
-| `SUCCESS`, `WARNING`, `DANGER`, `DANGER_FILL` | moss, ochre, madder | light variants; madder fill | text and icons; madder fills only a danger confirm |
-| `TRACK` | lavender graphite `#887A8E` (tan pressed this dark read as muddy khaki) | `#958DA0` | an unfilled slider or switch track, 3:1 on every surface |
-| `EDGE`, `SHADOW`, `BACKDROP` | pencil edge, ink 16%, sky | top rim, plum-black 25%, glass | decoration, shadows (ink-tinted, never brown or black), a solid backdrop's colour (the transition overlay's fade; the screens outside play stand on the painted backdrop, `PaintedBackdrop`, UI_SYSTEMS.md) |
+| `SURFACE`, `SURFACE_RAISED`, `SURFACE_INSET` | sheet `#FFFBEF`, parchment `#DBD0B3`, card inset `#F1EBD9` | parchment, parchment, card inset | sheets, pebble buttons and in-play panels, fields and settings cards |
+| `SURFACE_HOVER`, `SURFACE_PRESS` | parchment `#D5CAAC`, `#CEC2A3` | the same | hover and press (only ever deeper; soft words keep 5.1 and 4.7:1) |
+| `TEXT`, `TEXT_SOFT` | ink `#2A3326` (12.7:1 on the sheet), ink soft `#475143` | ink (8.5:1 on parchment), pebble soft `#3F483B` (6.2:1) | words and captions (solid, never dimmed) |
+| `ACCENT` (+ `_HOVER`, `_PRESS`), `ON_ACCENT` | sunflower `#F2B53A` (`#E8AD37`, `#D8A133`: linear light 0.91 and 0.77 at one OKLab hue), ink words (7.2, 6.5, 5.7:1) | the same | the one primary fill per screen (Save, Done, Start play, the title's Host face), the count badge; never focus, never a selection, nowhere in play at rest |
+| `STATE` (+ steps), `ON_STATE` | ink (`INK_HOVER`, `INK_PRESS` a step deeper), sheet words | the same | on-states, checks and switches, the rail indicator, a changed value, the compass's wedge and ray (no blue state marks anywhere) |
+| `SELECTED` (+ `_HOVER`), `ON_SELECTED` | an ink fill, sheet words | the same | a selected tile or list row |
+| `SELECTION` | ink tint `#D6E0C6` (ink on it 9.6:1) | the same | behind selected text in a field |
+| `FOCUS`, `FOCUS_GAP` | ink, sheet | the same | the offset double ring (`FocusRingStyle`): a 2 px cream gap then 2 px of ink, 4 px outside the control, so focus differs from an ink selection by shape; never sky, never a fill hue |
+| `SUCCESS` | pine `#125C54` (4.8:1 on the hovered parchment) | the same | success words and icons |
+| `WARNING`, `WARNING_FILL` | ochre ink `#94651C` (3.1:1 on the hovered parchment, above 3.4 on parchment); ochre `#E0A23A` | the same | the warning icon and amber marks (their words stay `TEXT`); the warning chip's fill, ink words on it |
+| `DANGER`, `DANGER_FILL` (+ `_HOVER`, `_PRESS`), `ON_DANGER` | brick `#892C1C` (5.3:1 on the hovered parchment); madder fill, sheet words | the same | destructive words and icons; madder fills only a danger confirm |
+| `TRACK` | track ink `#766B57` (`TRACK_INK`: 3.4:1 on parchment, 4.4 on the cards) | the same | an unfilled slider or switch track, segment rims: 3:1 on every surface |
+| `EDGE`, `SHADOW`, `BACKDROP` | the pebble shadow (the board's shade `#24493C` at 0.35), the shade at 0.20 (0.28 lifted), sky | pebble shadow, pebble shadow, `#1E1A28` | the pebble's 2 px rim, shadows (the board's shade, never brown or black), a solid backdrop's colour (the transition overlay's fade; the screens outside play stand on the painted backdrop, `PaintedBackdrop`, UI_SYSTEMS.md) |
+
+The semantic marks differ by lightness as well as hue (ink at L* 20, brick and pine about 35,
+ochre ink 45) and each toast kind has its own icon, so success, warning, danger and state stay
+more than CIE76 15 apart under protanopia and deuteranopia (worst: danger against ink 17.1
+protan, success against ink 17.2 deutan; `test_ui_accessibility.gd`).
 
 Prefer a theme variation (`Caption`, `BodyState`, `Primary` ...) over reading a role. Read a
 role only to draw or tint by hand, through the control being drawn:
 `ThemeColors.of(control, ThemeColors.TEXT_SOFT)`, at draw time or on
-`NOTIFICATION_THEME_CHANGED` (a control outside the tree resolves to paper).
+`NOTIFICATION_THEME_CHANGED` (a control outside the tree resolves to paper). Two pieces draw by
+hand this way: the camera compass wears the glass theme and draws parchment discs (`SURFACE`,
+`SURFACE_HOVER` under the pointer) with the `EDGE` rim and a `SHADOW` contact shadow, its north
+wedge and elevation ray in `STATE` and its chevrons in `TEXT`; the title's Play together card
+washes its Host face in `ACCENT` (the title's one fill) and its Join face in `SURFACE_RAISED`,
+with `TEXT` words and icons and a `FOCUS` ring inside the picked face.
 
 ## Variations
 
 | Type | Variations |
 |---|---|
-| `Label` (default: Inter body 16, text) | `Wordmark` (Fraunces 56), `Title` / `H1` (Fraunces 26), `Heading` / `H2` / `SectionHeader` / `PanelHeader` (Fraunces 19), `Eyebrow` (Fraunces italic 19), `H3` (Inter 16 semibold), `Count` (H3 with tabular figures: a count that ticks in place, the table move's 3, 2, 1), `Body`, `Caption` / `RailLabel` (14, soft), `BodyState`, `CaptionState`, `Code` (Inter 19 semibold, tabular figures, slashed zero, tailed l: a code read aloud), `CountBadgeLabel` (caption, strong, on the accent), `BodyOnSelected` / `CaptionOnSelected` (body and caption in ON_SELECTED: text on a selected fill), `SkyCaption` (the caption's size in ink: a caption standing on the sky, the title's version) |
-| `Button` (default: the quiet secondary) | `Primary` (one per screen), `Danger` (danger confirm only), `Ghost` (no fill, soft text), `Secondary` (alias of the default), `Framed` (the default with its frame at 3:1 in the track role in every state, for a button on a chip of its own colour: the table move's Stay here), `IconButton`, `IconButtonActive`, `IconButtonDisc` (the icon button on a small raised paper disc with a pencil edge, for a button over a picture: a level card's overflow menu), `Tile`, `ListRow` (a selectable list row, the room's shelf maps: clear at rest with no edge, the hover wash, the selected fill when picked), `Card`, `FoldoutHeader`, `InlineAction` (a quiet action set in a column of words, the map panel's Add details: no side pad so its icon stands on the words' edge, caption size, soft ink at rest and ink under the pointer), `SkyButton` (a labelled tool standing on the sky, the title's Avatars, Settings and Quit game: no fill at rest, ink words and icon, which read 4.5:1 on every mood's sky, paper under the pointer); `LineEdit`: `InlineField` (a field edited in place, the map panel's description and author: no content margins, so its words stand where its label's stood, its well reaching out round them by expand margins), `TitleField` (the same in the `Title` face), `ValueChip`, `FieldError`; `CheckBox`: `CheckInline` (a check at the end of a stacked `PropertyRow`'s label line, Fog and Glow: no room above or below its box, so the line is the label's height, its hover wash reaching out by expand margins); `HSlider`: `SliderOff` (a toggle row's slider while its check is off: the fill and knob in the soft text role, and the row makes it take no input) |
-| `PanelContainer` (default: a `Sheet`) | `Sheet`, `Inset` / `PanelInset`, `PanelElevated`, `PanelBordered`, `KeyChip`, `CodeChip` (the room code: a key chip with 12 / 6 padding), `CardStrip` / `CardStripSelected` (a card's caption strip: clear, or the selected fill when the card is selected), `PictureCard` (a picture on a card of its own, the card's paper and trim at rest: the room's selected map with its name, the title's New map card and map panel), `FieldCue` / `FieldCueLit` (behind a field's words while they read as text: nothing, or the `InlineField` well under the pointer or with the focus), `Chip` (a label over the board: glass with its rim on glass, never a black box), `CountBadge` (the accent pill behind a count), `Toast` (every toast and the disconnect banner: one glass surface, no side stripe; the kind is the icon tinted state, success, warning or danger, and the words); `Panel`: `Badge` (the unsaved dot, in the cool state role: it says what is, and its item's tooltip says it in words), `CardThumb` (a card's thumbnail well: the inset wash, the shape the card clips its picture to; a map with no thumbnail paints its `MapPlaceholder` in it); `ProgressBar`: `ProgressSuccess`, `ProgressDanger` (a finished or failed bar) |
+| `Label` (default: Nunito 400, body 16, text) | `Wordmark` (Nunito 900, 32), `Title` / `H1` (Nunito 800, 32 on the sheet; 22 on the glass leaf, a pebble panel's title, as the mock's drawers are), `Heading` / `H2` / `SectionHeader` / `PanelHeader` (Nunito 800, 22), `Eyebrow` (Nunito 700, 22, soft), `H3` (Nunito 800, 16), `Count` (H3 asking for tabular figures: a count that ticks in place, the table move's 3, 2, 1), `Body`, `Caption` / `RailLabel` (Nunito 600, 14, soft), `BodyState`, `CaptionState`, `Code` (Nunito 700, 22, one px between glyphs: a code read aloud; the room code is lowercase base 36, so its 0 at cap height and o at x-height differ), `CountBadgeLabel` (caption, strong, on the accent), `BodyOnSelected` / `CaptionOnSelected` (body and caption in ON_SELECTED: text on a selected fill), `SkyCaption` (the caption's size in ink: a caption standing on the sky, the title's version) |
+| `Button` (default: the quiet secondary, a pebble on both leaves: parchment with the 2 px rim and the contact shadow, Nunito 700 words) | `Primary` (one per screen: sunflower with ink words, Nunito 800), `Danger` (danger confirm only), `Ghost` (no fill, soft text), `Secondary` (alias of the default), `Framed` (the default with its frame at 3:1 in the track role in every state, for a button on a chip of its own colour: the table move's Stay here), `IconButton`, `IconButtonActive`, `IconButtonDisc` (the icon button on a small parchment disc with a 1 px edge, for a button over a picture: a level card's overflow menu), `Tile`, `ListRow` (a selectable list row, the room's shelf maps: clear at rest with no edge, the hover wash, the selected fill when picked), `Card`, `FoldoutHeader`, `InlineAction` (a quiet action set in a column of words, the map panel's Add details: no side pad so its icon stands on the words' edge, caption size, soft ink at rest and ink under the pointer), `SkyButton` (a labelled tool standing on the sky, the title's Avatars, Settings and Quit game: no fill at rest, ink words and icon, which read 4.5:1 on every mood's sky, paper under the pointer); `LineEdit`: `InlineField` (a field edited in place, the map panel's description and author: no content margins, so its words stand where its label's stood, its well reaching out round them by expand margins), `TitleField` (the same in the `Title` face), `ValueChip`, `FieldError`; `CheckBox`: `CheckInline` (a check at the end of a stacked `PropertyRow`'s label line, Fog and Glow: no room above or below its box, so the line is the label's height, its hover wash reaching out by expand margins); `HSlider`: `SliderOff` (a toggle row's slider while its check is off: the fill and knob in the soft text role, and the row makes it take no input) |
+| `PanelContainer` (default: a `Sheet`) | `Sheet`, `Inset` / `PanelInset`, `PanelElevated`, `PanelBordered`, `KeyChip`, `CodeChip` (the room code: a key chip with 12 / 6 padding), `CardStrip` / `CardStripSelected` (a card's caption strip: clear, or the selected fill when the card is selected), `PictureCard` (a picture on a card of its own, the card's paper and trim at rest: the room's selected map with its name, the title's New map card and map panel), `FieldCue` / `FieldCueLit` (behind a field's words while they read as text: nothing, or the `InlineField` well under the pointer or with the focus), `Chip` (a label over the board: a parchment pebble with its rim on glass, never a black box), `CountBadge` (the accent pill behind a count), `Toast` (every toast and the disconnect banner: one surface, a parchment pebble on glass with ink words, no side stripe; the kind is the icon tinted state, success, warning or danger, and the words); `Panel`: `Badge` (the unsaved dot, in the state role, ink: it says what is, and its item's tooltip says it in words); `TooltipPanel` (every tooltip: an ink chip with cream words on both leaves, 12.7:1), `CardThumb` (a card's thumbnail well: the inset wash, the shape the card clips its picture to; a map with no thumbnail paints its `MapPlaceholder` in it); `ProgressBar`: `ProgressSuccess`, `ProgressDanger` (a finished or failed bar) |
 | `HBoxContainer` / `ScrollContainer` | `PropertyRow` (a sheet's label-and-control row: 16 px gap; `PropertyRow.fit_sheet_row(row)` also sets the 184 px label column), `CardGrid` (a scrolling card grid: a clear panel whose 6 px margins keep a focused card's ring inside the clip), `LibraryGrid` (the title's grid, which runs to the window's left and bottom edges: 24 px at the sides, 12 at the top, 32 at the foot, room for a hovered card's shadow and the focus ring inside it); `VScrollBar` (default: an opaque grabber in the track role, 3:1 on its leaf's surfaces, soft text on hover, text while dragged, on a clear lane; content lists show only that handle, fading in while wanted, through `ScrollBarFade`: UI_SYSTEMS.md "Grid scrolling") |
 
 Focus and selection never share a mark (I1). The ring is focus only: a selected `Tile` is the
-selected fill edge to edge, and a selected `Card` fills its caption strip; a focused selected
-item shows both. Dividers (`HSeparator`, `VSeparator`, popup separators) are `DIVIDER` (2 px)
+ink fill edge to edge, and a selected `Card` fills its caption strip in ink; a focused selected
+item shows both, and the ring's cream gap keeps it apart from the ink fill it wraps. Dividers (`HSeparator`, `VSeparator`, popup separators) are `DIVIDER` (2 px)
 thick, so they keep a physical pixel at 1280x720. A slider's track is a 3 px rail under its
 6 px fill.
 
@@ -65,10 +84,22 @@ The stop-play scrim is not a theme item: every full-screen sheet's backdrop `Col
 `scenes/ui/primitives/scrim.gd` (`Scrim`), which blurs what is behind it and lays
 `ThemeColors.SCRIM` over the blur (`shaders/ui_scrim.gdshader`). Never a black `ColorRect`.
 
-Fraunces is only for the wordmark, titles, headings and eyebrows; rows and buttons use Inter.
-Sizes: 56 / 26 / 19 Fraunces, 16 / 15 / 14 Inter (14 is the floor). Spacing 4, 8, 12, 16, 24,
-32 (theme type `Space`), sheet padding 24, controls 40 tall; radii chip 6, control 10, card
-16, sheet 20.
+Type is Nunito throughout ("Typography Hierarchy" below). Spacing 4, 8, 12, 16, 24, 32 (theme
+type `Space`), sheet padding 24, controls 40 tall (a trimmed 20 px line with `CONTROL_PAD_V` 10
+above and below, `CONTROL_PAD_H` 14 at the sides); radii chip 6, control 10, card 16, sheet 20.
+
+The pebble's pieces are kit functions in `themes/painted_theme_kit.gd`, so every variation
+builds them alike:
+
+- `rim()`: 2 px of the `EDGE` role all round (the board's shade at 0.35).
+- `contact()`: a pebble control's small contact shadow, the shade at 0.25, 3 px, 1 px down
+  (the mock's 5 px, 2 down reached past the 4 px a ring-only scroll keeps for the focus ring;
+  `ShadowGutter` reads the theme's extents: TOP 6, CARD_TOP 10, GLASS_RING_PX 4).
+- `lift()`: sheets and cards at rest (the shade at 0.20, 10 px, 4 down) and lifted (0.28,
+  18 px, 8 down); on the glass leaf the pebble shadow, 10 px.
+- `ring()`: the focus ring, `FocusRingStyle` (`themes/focus_ring_style.gd`, a `@tool` StyleBox
+  drawing two bands in `_draw`), built through the ProgrammaticTheme addon's
+  `"stylebox_script"` type; `ShadowGutter` reads its expand margins.
 
 ---
 
@@ -123,49 +154,38 @@ Use these consistent spacing values for margins and padding:
 
 ## Typography Hierarchy
 
-Font sizes form a clear hierarchy for visual organization:
+Nunito (variable, one `wght` axis 200 to 1000, SIL OFL 1.1, `assets/fonts/nunito/`) is the one
+UI face since the UI mix (2026-11-30); Fraunces and Inter left the theme (their files still
+ship, unused, until a cleanup). Four sizes on the 1920x1080 design canvas, scaled by Interface
+Size:
 
-| Variant         | Size                | Usage                                                           |
-| --------------- | ------------------- | --------------------------------------------------------------- |
-| (default Label) | 20px                | Main titles (e.g., "Level Editor")                              |
-| `H1`            | 18px                | Primary headings                                                |
-| `H2`            | 16px                | Secondary headings                                              |
-| `H3`            | 15px                | Subsection headings (e.g., "Health", "Position")                |
-| `SectionHeader` | 16px + accent color | Prominent panel titles (e.g., "Level Info", "Token Properties") |
-| `PanelHeader`   | 16px + light text   | Panel/popup titles on dark surfaces (e.g., "Select Token")     |
-| `Body`          | 14px                | Field labels, general content                                   |
-| `Caption`       | 12px + 70% opacity  | Hints, status text, secondary info                              |
+| Size | Px | Weight | Variations |
+| ---- | -- | ------ | ---------- |
+| heading | 32 | 800 (the wordmark 900) | `Wordmark`, `Title` / `H1` on the sheet |
+| title | 22 | 800 (`Eyebrow` and `Code` 700) | `Heading` / `H2` / `SectionHeader` / `PanelHeader`, `Title` on the glass leaf, `Eyebrow`, `Code` |
+| body | 16 | 400 for words, 700 for a control's words, 800 strong | the default `Label`, `Body`, buttons, tabs, fields; `H3`, `Count` and `Primary` strong |
+| caption | 14 | 600 | `Caption` / `RailLabel`, `CaptionState`, `CaptionOnSelected` |
+
+- Soft words and anything at 15 px or under never go below 600 (Nunito 400 at 13 px measured
+  3.9:1 at 720). 14 is the floor: 13.1 px on screen at 720 with Auto 1.40.
+- Line trim: Nunito's line box is 1.36 em (22 px at 16, where Inter's was 1.21), most of it a
+  descent no glyph uses. Every face is a `FontVariation` with `spacing_top` and
+  `spacing_bottom` at -1 (`LINE_TRIM`), the heading faces at -2 (`HEADING_TRIM`), so a body line
+  is 20 px and a control 40 tall with `CONTROL_PAD_V` 10.
+- `CONTROL_PAD_H` is 14, not 16: Nunito 700 at 16 runs about 8% wider than Inter 500 at 15 did,
+  and the 2 px a side keep the rows pinned to a width (the map panel's first line, New map's,
+  the village tiles, the table move chip) whole without a smaller type.
+- Figures: Nunito has no `tnum` or `zero` feature, but its figures are tabular by default
+  (every digit one advance), so a count and the room code keep their width; `Count` asks for
+  `tnum` anyway, for a later face without that default.
 
 ### When to Use Each
 
-```
-┌─────────────────────────────────────┐
-│ Level Editor          [main title] │  ← Default Label (20px)
-├─────────────────────────────────────┤
-│ Level Info            [panel title]│  ← SectionHeader (16px, accent)
-│                                     │
-│ Name:     [____________]            │  ← Body (14px)
-│ Author:   [____________]            │  ← Body (14px)
-│                                     │
-│ Map Transform         [subsection] │  ← H3 (15px)
-│ Offset: X: [__] Y: [__] Z: [__]    │  ← Body (14px)
-│                                     │
-│ Starting level: Old Mill           │  ← Caption (12px, muted)
-└─────────────────────────────────────┘
-
-┌─────────────────────────────────────┐  (floating popup/overlay)
-│ Select Token     [____Search____]  │  ← PanelHeader (16px, light)
-│  ┌─────┐ ┌─────┐ ┌─────┐           │
-│  │ 🐸  │ │ 🌸  │ │ 🌺  │           │
-│  └─────┘ └─────┘ └─────┘           │
-│ Click a token to add it            │  ← Caption (12px, muted)
-└─────────────────────────────────────┘
-```
-
-**When to use `SectionHeader` vs `PanelHeader`:**
-
-- `SectionHeader` (accent color): For titles in the main UI panels that should draw attention
-- `PanelHeader` (light text): For titles in floating popups, overlays, or context menus
+A sheet: its `Title` (32) once at the top, a `Heading` (22) over each group, body rows (16) with
+their controls, a `Caption` (14, soft) for hints and status at a row's foot. A pebble panel over
+play: its `Title` (22 on the glass leaf), rows and captions; no 32 px type over the board. A
+control's words are its own (700, body size): never a `Heading` inside a button.
+`SectionHeader` and `PanelHeader` are kept as aliases of `Heading`; they no longer differ.
 
 ---
 

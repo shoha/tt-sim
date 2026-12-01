@@ -80,6 +80,7 @@ in `SHOTS`, faded in and out (raised cosine) and peak-normalized to -3 dBFS, 16-
 
 | File | Font | Licence |
 |---|---|---|
+| `assets/fonts/nunito/Nunito-Variable.ttf` | Nunito, Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito) | SIL Open Font License 1.1, `assets/fonts/nunito/Nunito-OFL.txt` |
 | `assets/fonts/fraunces/Fraunces-Variable.ttf`, `Fraunces-Italic-Variable.ttf` | Fraunces, Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fraunces) | SIL Open Font License 1.1, `assets/fonts/fraunces/OFL.txt` |
 | `assets/fonts/Inter-VariableFont_opsz,wght.ttf` | Inter, The Inter Project Authors (https://github.com/rsms/inter) | SIL Open Font License 1.1, `assets/fonts/Inter-OFL.txt` |
 

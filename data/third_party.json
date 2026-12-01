@@ -88,6 +88,16 @@
 			"text_path": "res://data/licences/sound-recordings.txt"
 		},
 		{
+			"id": "nunito",
+			"group": "Art, sound and type",
+			"name": "Nunito",
+			"what": "The interface typeface, by The Nunito Project Authors.",
+			"licence": "SIL Open Font License 1.1",
+			"covers": ["assets/fonts/nunito/Nunito-Variable.ttf"],
+			"reflow": true,
+			"text_path": "res://assets/fonts/nunito/Nunito-OFL.txt"
+		},
+		{
 			"id": "fraunces",
 			"group": "Art, sound and type",
 			"name": "Fraunces",
@@ -101,7 +111,7 @@
 			"id": "inter",
 			"group": "Art, sound and type",
 			"name": "Inter",
-			"what": "The interface typeface, by The Inter Project Authors.",
+			"what": "The earlier interface typeface, still shipped, by The Inter Project Authors.",
 			"licence": "SIL Open Font License 1.1",
 			"covers": ["assets/fonts/Inter-VariableFont_opsz,wght.ttf"],
 			"reflow": true,

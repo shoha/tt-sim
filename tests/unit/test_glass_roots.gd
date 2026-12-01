@@ -35,10 +35,10 @@ const STOPS_PLAY_SCENES := [
 
 ## Scripts that make a CanvasLayer over the live table, each with the text that puts glass on
 ## what it adds to the layer. "" when the layer holds nothing themed of its own: the drag
-## ghost is one icon, GameMap's perf overlay layer only stacks MapOverlayUtils panels, and the
-## camera compass draws itself from ThemeColors' glass roles (no Control theme to wear).
+## ghost is one icon and GameMap's perf overlay layer only stacks MapOverlayUtils panels. The
+## camera compass draws itself, reading the glass roles through the glass theme it wears.
 const IN_PLAY_SCRIPTS := {
-	"res://scenes/states/playing/camera_compass.gd": "",
+	"res://scenes/states/playing/camera_compass.gd": "ThemeColors.glass_theme()",
 	"res://scenes/states/playing/drag_place_controller.gd": "",
 	"res://scenes/states/playing/game_map.gd": "",
 	"res://scenes/states/playing/volume_overlay.gd": "MapOverlayUtils.create_label_panel",
@@ -87,6 +87,15 @@ func test_every_script_canvas_layer_is_sorted_and_in_play_ones_wear_glass() -> v
 		var marker: String = IN_PLAY_SCRIPTS.get(path, "")
 		if not marker.is_empty():
 			assert_true(text.contains(marker), "%s puts glass on its layer (%s)" % [path, marker])
+
+
+## The compass draws its pebbles from the glass roles: parchment discs, ink marks.
+func test_the_compass_draws_from_the_glass_roles() -> void:
+	var compass := CameraCompass.new()
+	add_child_autofree(compass)
+	assert_true(_is_glass(compass.theme))
+	assert_eq(ThemeColors.of(compass, ThemeColors.SURFACE), ThemeColors.PARCHMENT)
+	assert_eq(ThemeColors.of(compass, ThemeColors.STATE), ThemeColors.INK)
 
 
 func test_overlay_panels_wear_glass() -> void:

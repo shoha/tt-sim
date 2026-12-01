@@ -4,32 +4,33 @@ extends VBoxContainer
 ## The title's Play together card: the one question "Play together?" (an italic eyebrow, the
 ## card's own question and never a category over a heading) answered on a pill where two solid
 ## colour faces, each with a subtle vertical gradient, meet at a clean straight seam with a thin
-## crisp paper line along it (user direction 2026-10-10: solid colours and subtle gradients for
-## now, painterly later; shaders/ui_wash_split.gdshader on a ColorRect).
-## Host is the persimmon face on the left, "Open a room": a room needs no map (room first, user
-## verdict 2026-10-09), so it acts on nothing selected. Join is the lake face on the right,
-## "Enter a code". Two transparent face Buttons over the wash take the mouse and carry the
-## tooltips; the pill itself is the one focus stop. No face is ever lighter than its token (the
-## gradient only darkens), so paper words keep their contrast; the words' rects are still handed
-## to the shader (text_rects()) for the contrast checks.
+## crisp cream line along it (user direction 2026-10-10: solid colours and subtle gradients for
+## now, painterly later; shaders/ui_wash_split.gdshader on a ColorRect). The faces read roles
+## (the mix, 2026-11-30): Host is the title's one primary, the accent (sunflower) face on the
+## left, "Open a room": a room needs no map (room first, user verdict 2026-10-09), so it acts on
+## nothing selected. Join is the raised (parchment) face on the right, "Enter a code". Both carry
+## ink words. Two transparent face Buttons over the wash take the mouse and carry the tooltips;
+## the pill itself is the one focus stop. The gradient only darkens a face, at most grad_l in
+## OKLab lightness at its foot, and ink keeps more than 5:1 there at rest or hovered; the words'
+## rects are still handed to the shader (text_rects()) for the contrast checks.
 ##
 ## Picking a face (hover, or Left and Right on the focused pill: keys, D-pad or stick) swings
 ## the seam SWING of the width away from it over MOTION_WASH (sine out), deepens that face to
 ## its hover colour and lifts the card's shadow (the icons stay put: a 2 px icon lift read as
-## a twitch, user verdict 2026-10-11); with keyboard focus a thin paper ring also marks the
+## a twitch, user verdict 2026-10-11); with keyboard focus a thin ink ring also marks the
 ## picked face inside the card's own ring. On an end face Left or Right is not consumed, so
 ## focus moves on and nothing traps it. Accept (Enter, Space, pad A) presses the picked face:
-## the pill squashes to PRESS_SCALE; Host floods the card with persimmon and then asks for a
+## the pill squashes to PRESS_SCALE; Host floods the card with sunflower and then asks for a
 ## room (host_pressed); Join opens Join in place.
 ##
-## Join in place (user verdict 2026-10-09: there is no join screen): the lake widens to the
-## whole card and becomes a room-code field and a Join button, the one persimmon fill there
-## (C5), and Host's wash draws into a blot at the left and dries away under a paper back disc
-## with a persimmon arrow; the disc, or Esc or pad B anywhere in the card, goes back. Join (or
-## Enter in the field) asks to join with the code (join_submitted). The join's progress and its
+## Join in place (user verdict 2026-10-09: there is no join screen): the parchment widens to
+## the whole card and becomes a room-code field and a Join button, the one sunflower fill there
+## (C5), and Host's wash draws into a blot at the left and dries away under a pebble back disc
+## with an ink arrow; the disc, or Esc or pad B anywhere in the card, goes back. Join (or Enter
+## in the field) asks to join with the code (join_submitted). The join's progress and its
 ## failure show in place, on a line under the pill (show_connecting(), show_joining(),
 ## show_error()); going back while a join is under way drops it (join_cancelled). In Join mode
-## the control with focus rings itself in paper, and the card's lake ring is gone: one ring.
+## the control with focus wears the ink focus ring, and the card's own ring is gone: one ring.
 ##
 ## Under the pill is one slot (PlayTogetherSlot, set_under()): the title's Resume and the
 ## join's line trade places in it. With Resume showing, or in Join mode, it holds the taller of
@@ -107,7 +108,7 @@ var joining := false
 ## A join is under way: the field and Join are locked until it fails or the room opens.
 var busy := false
 ## A sheet's scrim covers the title: its own primary is the screen's one fill (C5), so Host's
-## persimmon steps back to paper inset with soft ink until the sheet closes.
+## sunflower steps back to the inset role with soft ink until the sheet closes.
 var stepped_back := false
 ## Whether the window has focus, read before acting on pad input; tests replace it.
 var window_focused: Callable = _window_has_focus
@@ -150,6 +151,7 @@ func _ready() -> void:
 	_build_pill()
 	_build_slot()
 	_refresh_texts()
+	_refresh_inks()
 	_apply_wash(0.0)
 	_fit_text_rects()
 	slot.fit()
@@ -158,6 +160,7 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_THEME_CHANGED and slot != null:
 		_fit_text_rects()
+		_refresh_inks()
 		slot.fit()
 
 
@@ -198,7 +201,7 @@ func step_back(on: bool) -> void:
 	(_captions[Face.HOST] as Label).theme_type_variation = (
 		&"WashCaptionQuiet" if on else &"WashCaption"
 	)
-	(_icons[Face.HOST] as Control).self_modulate = ThemeColors.INK_SOFT if on else ThemeColors.PAPER
+	_refresh_inks()
 	_apply_wash(0.0)
 
 
@@ -216,7 +219,7 @@ func press(face: Face) -> void:
 	if face == Face.HOST:
 		hot = Face.HOST
 		var flood_s := _motion(MOTION_WASH * 1.4)
-		_set_colours(ThemeColors.PERSIMMON_PRESS, ThemeColors.LAKE, 0.0)
+		_set_colours(_role(ThemeColors.ACCENT_PRESS), _role(ThemeColors.SURFACE_RAISED), 0.0)
 		var flood := _tween_wash(1.0, 0.0, flood_s)
 		if flood == null:
 			_host_flooded()
@@ -224,11 +227,10 @@ func press(face: Face) -> void:
 		# The colour holds its press depth through the press, then eases back to the hover
 		# step as it floods; Join's words fade as the flood passes over them.
 		_colour_tween = create_tween()
+		var hover := _role(ThemeColors.ACCENT_HOVER)
 		(
 			_colour_tween
-			. tween_property(
-				_material, "shader_parameter/warm", ThemeColors.PERSIMMON_HOVER, flood_s - PRESS_IN
-			)
+			. tween_property(_material, "shader_parameter/warm", hover, flood_s - PRESS_IN)
 			. set_delay(PRESS_IN)
 		)
 		for word in _join_words():
@@ -258,7 +260,7 @@ func _join_words() -> Array[Control]:
 	return [_icons[Face.JOIN], _titles[Face.JOIN], _captions[Face.JOIN]]
 
 
-## Join in place: the lake takes the card, Host's wash dries away under the back disc, the
+## Join in place: the parchment takes the card, Host's wash dries away under the back disc, the
 ## code field takes focus and starts editing.
 func open_join() -> void:
 	var was_open := joining
@@ -270,7 +272,7 @@ func open_join() -> void:
 	if not was_open:
 		join_mode_changed.emit(true)
 	_refresh_texts()
-	_set_colours(ThemeColors.PERSIMMON, ThemeColors.LAKE, duration)
+	_set_colours(_role(ThemeColors.ACCENT), _role(ThemeColors.SURFACE_RAISED), duration)
 	_tween_wash(0.25, 1.0, duration)
 	_field_row.visible = true
 	disc_button.visible = true
@@ -498,7 +500,6 @@ func _build_pill() -> void:
 	_material = ShaderMaterial.new()
 	_material.shader = preload("res://shaders/ui_wash_split.gdshader")
 	_material.set_shader_parameter("rect_size", CARD_SIZE)
-	_material.set_shader_parameter("paper", ThemeColors.PAPER)
 	_material.set_shader_parameter("focus", 0.0)
 	wash_rect.material = _material
 	pill.add_child(wash_rect)
@@ -547,7 +548,6 @@ func _build_face(face: Face) -> Button:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size = Vector2.ONE * ICON_SIZE
 	icon.position = Vector2(block_x if left else block_x + TEXT_BLOCK - ICON_SIZE, ICON_Y)
-	icon.self_modulate = ThemeColors.PAPER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(icon)
 	_icons[face] = icon
@@ -692,6 +692,22 @@ func _refresh_ring() -> void:
 	_material.set_shader_parameter("focus_side", -1.0 if hot == Face.HOST else 1.0)
 
 
+## The inks read from the roles: the faces' icons (ink, soft ink on Host while it steps back),
+## the cream line along the seam and the ink ring on the picked face.
+func _refresh_inks() -> void:
+	for face: Face in [Face.HOST, Face.JOIN]:
+		var quiet := face == Face.HOST and stepped_back
+		var ink := _role(ThemeColors.TEXT_SOFT if quiet else ThemeColors.TEXT)
+		(_icons[face] as Control).self_modulate = ink
+	_material.set_shader_parameter("paper", _role(ThemeColors.SURFACE))
+	_material.set_shader_parameter("ink", _role(ThemeColors.FOCUS))
+
+
+## The colour `role` resolves to on this card (the sheet's: the title is a paper root).
+func _role(role: StringName) -> Color:
+	return ThemeColors.of(self, role)
+
+
 ## The line under the pill: `text`, as an error (the alert icon, body ink) or as progress (a
 ## soft caption).
 func _show_status(text: String, error: bool) -> void:
@@ -725,10 +741,12 @@ func _apply_wash(duration: float) -> void:
 		split = 0.5 + SWING
 	elif hot == Face.JOIN:
 		split = 0.5 - SWING
-	var warm := ThemeColors.PERSIMMON_HOVER if hot == Face.HOST else ThemeColors.PERSIMMON
+	var warm := _role(ThemeColors.ACCENT_HOVER if hot == Face.HOST else ThemeColors.ACCENT)
 	if stepped_back:
-		warm = ThemeColors.PAPER_INSET
-	var cool := ThemeColors.LAKE_HOVER if hot == Face.JOIN else ThemeColors.LAKE
+		warm = _role(ThemeColors.SURFACE_INSET)
+	var cool := _role(
+		ThemeColors.SURFACE_HOVER if hot == Face.JOIN else ThemeColors.SURFACE_RAISED
+	)
 	_set_colours(warm, cool, duration)
 	if duration <= 0.0:
 		# An easing still running would land after this instant set.

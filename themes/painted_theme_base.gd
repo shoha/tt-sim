@@ -812,23 +812,21 @@ func _define_status() -> void:
 		)
 
 
-## The Play together card (PlayTogetherCard). Its words, faces and Join-in-place controls sit on
-## the persimmon and lake washes, so they take the on-accent role (paper), and a control inside
-## the card rings in that paper, not in lake, which the lake wash would swallow: in Join mode
-## that inner ring is the only one (the card's own ring wraps it at rest). The faces are bare
-## (the wash is the fill). The card's shadow is a filled pill in the shadow colour: with no
-## centre, StyleBoxFlat leaves a gap as tall as the offset under the pill.
+## The Play together card (PlayTogetherCard), in the mix: Host is the title's one primary, the
+## sunflower face, and Join the parchment face, both with ink words (7.2:1 and 8.5:1 at the
+## faces' tops). A control inside the card rings in the ink focus ring as every control does: in
+## Join mode that inner ring is the only one (the card's own ring wraps it at rest). The faces
+## are bare (the wash is the fill). The card's shadow is a filled pill in the shadow colour:
+## with no centre, StyleBoxFlat leaves a gap as tall as the offset under the pill.
 func _define_wash_card() -> void:
-	# The washes are still persimmon and lake (the desk cards replace the card), so its words keep
-	# the sheet's cream (5.3:1 and 6.0:1) rather than the mix's ink on sunflower.
-	var on := ThemeColors.SHEET
+	var on := c(ThemeColors.TEXT)
 	define_variant_style(
 		"WashTitle", "Label", {font = font_title, font_size = SIZE_TITLE, font_color = on}
 	)
 	define_variant_style(
 		"WashCaption", "Label", {font = font_label, font_size = SIZE_LABEL, font_color = on}
 	)
-	# Host stepped back from its fill (a sheet is up): soft ink on the paper-inset wash.
+	# Host stepped back from its fill (a sheet is up): soft ink on the inset wash.
 	var quiet := c(ThemeColors.TEXT_SOFT)
 	define_variant_style(
 		"WashTitleQuiet", "Label", {font = font_title, font_size = SIZE_TITLE, font_color = quiet}
@@ -846,33 +844,18 @@ func _define_wash_card() -> void:
 		focus = empty,
 	}
 	define_variant_style("WashFace", "Button", bare)
-	var paper_ring := box(
-		Color(on, 0.0),
-		RADIUS_PILL,
-		0,
-		0,
-		inherit(
-			edge(2, on),
-			{
-				draw_center = false,
-				expand_margin_left = 3,
-				expand_margin_top = 3,
-				expand_margin_right = 3,
-				expand_margin_bottom = 3,
-			}
-		)
-	)
+	var inner_ring := ring(RADIUS_PILL)
 	# Join mode's back disc steps back from the fill (C5: Join is the one fill there): a pebble
-	# on the lake with an ink arrow (sunflower on parchment would not read), deepening on hover
-	# and press as any raised control does.
-	var disc_box := box(c(ThemeColors.SURFACE_RAISED), RADIUS_PILL)
+	# on the parchment wash, its rim and contact shadow parting it from the wash, with an ink
+	# arrow, deepening on hover and press as any raised control does.
+	var disc_box := box(c(ThemeColors.SURFACE_RAISED), RADIUS_PILL, 0, 0, inherit(rim(), contact()))
 	var disc: Dictionary = {
 		normal = disc_box,
 		hover = inherit(disc_box, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
 		pressed = inherit(disc_box, {bg_color = c(ThemeColors.SURFACE_PRESS)}),
 		hover_pressed = inherit(disc_box, {bg_color = c(ThemeColors.SURFACE_PRESS)}),
 		disabled = disc_box,
-		focus = paper_ring,
+		focus = inner_ring,
 		icon_max_width = 20,
 	}
 	var arrow := c(ThemeColors.TEXT)
@@ -882,29 +865,29 @@ func _define_wash_card() -> void:
 	for state: String in ["hover_", "pressed_", "hover_pressed_"]:
 		disc["icon_%scolor" % state] = arrow_deep
 	define_variant_style("WashDisc", "Button", disc)
-	# A room code is 12 or 13 characters: label size and 12 px sides fit one in the field.
-	var field := box(c(ThemeColors.SURFACE_RAISED), RADIUS_PILL, SPACE_3, CONTROL_PAD_V)
+	# A room code is 12 or 13 characters: label size and 12 px sides fit one in the field. The
+	# field is the inset card, rimmed, on the parchment wash.
+	var field := box(c(ThemeColors.SURFACE_INSET), RADIUS_PILL, SPACE_3, CONTROL_PAD_V, rim())
 	define_variant_style(
 		"WashField",
 		"LineEdit",
 		{
 			normal = field,
-			focus = paper_ring,
+			focus = inner_ring,
 			read_only = inherit(field, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
 			font = font_code,
 			font_size = SIZE_LABEL,
 		}
 	)
-	# Join is the one fill in Join mode: sunflower with ink words, its cream rim parting it from
-	# the lake.
-	var join := box(c(ThemeColors.ACCENT), RADIUS_PILL, CONTROL_PAD_H, CONTROL_PAD_V, edge(2, on))
+	# Join is the one fill in Join mode: sunflower with ink words and a pebble's contact shadow.
+	var join := box(c(ThemeColors.ACCENT), RADIUS_PILL, CONTROL_PAD_H, CONTROL_PAD_V, contact())
 	var join_style := _button(
 		join,
 		inherit(join, {bg_color = c(ThemeColors.ACCENT_HOVER)}),
-		inherit(join, {bg_color = c(ThemeColors.ACCENT_PRESS)}),
+		inherit(join, {bg_color = c(ThemeColors.ACCENT_PRESS), shadow_size = 0}),
 		ThemeColors.ON_ACCENT
 	)
-	join_style.focus = paper_ring
+	join_style.focus = inner_ring
 	join_style.font = font_strong
 	define_variant_style("WashJoin", "Button", join_style)
 	define_variant_style(

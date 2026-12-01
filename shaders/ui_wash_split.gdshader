@@ -1,29 +1,32 @@
 shader_type canvas_item;
 
-// The Play together card's two faces (PlayTogetherCard) inside a pill: persimmon (warm, left,
-// Host) and lake (cool, right, Join), meeting at a clean straight seam at `split` (a share of
-// the width) with a thin crisp line of paper between them. Each face is its own solid token
-// colour with one subtle, smooth vertical gradient worked in OKLab lightness at its own hue: the
-// token at the top, `grad_l` darker at the bottom (user direction 2026-10-10: the UI goes to
-// solid colours and subtle gradients for now; the painterly bloom, mottle, granulation, pooled
-// rim and wandering seam landed sloppy and are gone, to be revisited later).
+// The Play together card's two faces (PlayTogetherCard) inside a pill: `warm` (left, Host, the
+// accent role: sunflower) and `cool` (right, Join, the raised role: parchment), meeting at a
+// clean straight seam at `split` (a share of the width) with a thin crisp line of `paper`
+// (cream) between them. Each face is its own solid colour with one subtle, smooth vertical
+// gradient worked in OKLab lightness at its own hue: the colour at the top, `grad_l` darker at
+// the bottom (user direction 2026-10-10: the UI goes to solid colours and subtle gradients for
+// now; the painterly bloom, mottle, granulation, pooled rim and wandering seam landed sloppy and
+// are gone, to be revisited later).
 //
 // Every edge is drawn crisp, with about one screen px of anti-aliasing measured along the
-// edge's own gradient: the pill, the seam, the paper line along it, the blot of Join's opening
+// edge's own gradient: the pill, the seam, the cream line along it, the blot of Join's opening
 // and the focus ring.
 //
-// Nothing lightens a face anywhere: the gradient only darkens from the token, so paper words
-// keep at least the token's contrast (4.5:1). `text_warm` and `text_cool` (each face's words)
-// are held for the card's contrast checks; the shader needs no mask under them. `disc` pulls
-// the warm face into a round blot at the left end that then shrinks away (Join in place: the
-// lake takes the card and the back disc stands where the blot was); the blot keeps the seam's
-// crisp edge and paper line. `focus` draws a thin paper ring just inside the picked face
-// (`focus_side`: -1 Host, 1 Join). Every length is in the card's own pixels (`rect_size`),
-// which are screen px at 1080p.
+// Nothing lightens a face anywhere: the gradient only darkens from the colour, at most `grad_l`
+// at the foot, so ink words keep more than 5:1 on either face at rest or hovered. `text_warm`
+// and `text_cool` (each face's words) are held for the card's contrast checks; the shader needs
+// no mask under them. `disc` pulls the warm face into a round blot at the left end that then
+// shrinks away (Join in place: the parchment takes the card and the back disc stands where the
+// blot was); the blot keeps the seam's crisp edge and cream line. `focus` draws a thin `ink`
+// ring just inside the picked face (`focus_side`: -1 Host, 1 Join). Every length is in the
+// card's own pixels (`rect_size`), which are screen px at 1080p.
 
-uniform vec4 warm : source_color = vec4(0.706, 0.271, 0.165, 1.0);
-uniform vec4 cool : source_color = vec4(0.165, 0.408, 0.502, 1.0);
-uniform vec4 paper : source_color = vec4(0.980, 0.953, 0.890, 1.0);
+uniform vec4 warm : source_color = vec4(0.949, 0.710, 0.227, 1.0);
+uniform vec4 cool : source_color = vec4(0.859, 0.816, 0.702, 1.0);
+uniform vec4 paper : source_color = vec4(1.0, 0.984, 0.937, 1.0);
+// The picked face's focus ring (the focus role).
+uniform vec4 ink : source_color = vec4(0.165, 0.2, 0.149, 1.0);
 // Seam position as a share of the width (0.5 at rest; 0.56 / 0.44 with a face picked).
 uniform float split : hint_range(0.0, 1.0) = 0.5;
 // Pigment density while pressed: deepens the pressed face a little more.
@@ -111,13 +114,13 @@ void fragment() {
 	float seam_sd = px.x - split * rect_size.x;
 
 	// The blot (Join in place): a circle centred in the left cap, shrinking to nothing as
-	// `disc` ends, so no persimmon is left round the back disc.
+	// `disc` ends, so no sunflower is left round the back disc.
 	float shrink = 1.0 - smoothstep(0.55, 1.0, disc);
 	float disc_sd = length(px - vec2(r, r)) - r * 0.64 * shrink;
 
 	// Negative: warm side. Taken in screen px along its own gradient, so the edge and the line
 	// keep one width however the blot curves. The last speck of the blot goes with its line, so
-	// neither a persimmon dot nor a paper one is left under the disc.
+	// neither a sunflower dot nor a cream one is left under the disc.
 	float s = mix(seam_sd, disc_sd, disc);
 	float s_px = s / max(length(vec2(dFdx(s), dFdy(s))), 0.0001);
 	float present = smoothstep(0.0, 0.08, shrink);
@@ -129,9 +132,9 @@ void fragment() {
 	vec3 col = mix(stepped(cool.rgb, dl), stepped(warm.rgb, dl), warm_share);
 	col = mix(col, paper.rgb, line);
 
-	// The picked face's focus: a thin paper ring `ring_in` px in from its edges.
+	// The picked face's focus: a thin ink ring `ring_in` px in from its edges.
 	float in_face = min(in_rim / per_px, focus_side * s_px);
 	float ring = crisp_band(in_face - ring_in / per_px, ring_px / per_px);
-	col = mix(col, paper.rgb, ring * focus * 0.6 * (1.0 - disc));
+	col = mix(col, ink.rgb, ring * focus * 0.6 * (1.0 - disc));
 	COLOR = vec4(col, inside * COLOR.a);
 }
