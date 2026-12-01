@@ -8,7 +8,7 @@ extends Button
 ## Model. The pill is the Button's own stylebox, picked by `kind` (Pebble, PebblePrimary,
 ## PebblePicked, PebbleGhost, PebbleQuiet in themes/painted_theme_pebbles.gd), so hover, press,
 ## disabled and the focus ring come from the theme. The row inside is laid out here by hand:
-## the words sit on the pebble's middle by Nunito's cap height (0.705 em), not by their label's
+## the words sit on the pebble's middle by Urbanist's cap height (0.70 em), not by their label's
 ## box, so every pebble's words stand at the same optical height. The pebble is as wide as its
 ## row, held between `min_width` and `max_width`; past the cap the words end in an ellipsis and
 ## the whole text moves to the tooltip, so a long name never pushes the layout.
@@ -32,8 +32,8 @@ const PAD := 18.0
 const ICON := 20.0
 const GAP := 8.0
 const CHEVRON := 16.0
-## Nunito's cap height in em.
-const CAP := 0.705
+## Urbanist's cap height in em (the theme kit's CAP_URBANIST).
+const CAP := 0.70
 
 @export var kind: Kind = Kind.QUIET:
 	set(value):

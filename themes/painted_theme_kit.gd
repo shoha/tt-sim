@@ -7,14 +7,17 @@ extends ProgrammaticTheme
 ## glass_theme.gd) only pick a role map from ThemeColors and a save path. Sizes are 1080p
 ## virtual px (docs/UI_TASTE.md T1, S1, S6).
 ##
-## The mix's type (the UI mix build, 2026-11-30): Nunito, a variable font with one axis (wght
-## 200-1000), at four sizes: heading 32, title 22, body 16, caption 14. Headings are 800, a
-## control's words 700, soft words and anything at 15 px or under never under 600 (Nunito 400
-## at 13 px measured 3.9:1 at 720). Nunito has no tnum feature and no slashed zero, but its
-## figures are tabular by default (every digit one advance), so a count and the room code
-## keep their width; the room code is lowercase base 36, so its 0 and o differ in height.
+## The type (card ui-type-urbanist, 2026-12-01; owner, board items 107 and 108): Urbanist as one
+## family, a variable font with one axis (wght 100-900), at four sizes: heading 32, title 22,
+## body 16, caption 14. Titles are the lighter set: the wordmark 700, a screen's title 650, a
+## section heading 600. Urbanist's strokes are thin, so the body is 500 (not 400), a control's
+## words 700, and soft words and anything at 15 px or under never under 600 (the 4.5:1 bar at
+## 720). Urbanist has no tnum feature and its figures are proportional (at 16 px a 1 is 4.5 px,
+## a 0 10 px), so anything whose digits tick or must align takes the numeric roles: Inter with
+## tnum (font_numeric, font_count, font_code).
 
-const NUNITO := preload("res://assets/fonts/nunito/Nunito-Variable.ttf")
+const URBANIST := preload("res://assets/fonts/urbanist/Urbanist-Variable.ttf")
+const INTER := preload("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf")
 const FOCUS_RING := preload("res://themes/focus_ring_style.gd")
 const PICK_RING_STYLE := preload("res://themes/pick_ring_style.gd")
 const SWITCH_HOVER_STYLE := preload("res://themes/switch_hover_style.gd")
@@ -61,20 +64,22 @@ const SIZE_BODY := 16
 const SIZE_LABEL := SIZE_BODY
 const SIZE_CAPTION := 14
 
-## Button and field padding: a 16 px line of Nunito (20 px tall with LINE_TRIM) plus these is
-## CONTROL_HEIGHT tall. 14 at the sides, not 16: Nunito 700 at 16 runs about 8% wider than
+## Button and field padding: a 16 px line (LINE_BOX) plus these is about CONTROL_HEIGHT tall.
+## 14 at the sides, not 16: the mix's first face (Nunito 700 at 16) ran about 8% wider than
 ## Inter 500 at 15 did, and the two px a side keep the rows pinned to a width (the map panel's
 ## first line, New map's, the village tiles, the table move chip) whole without a smaller type.
 const CONTROL_PAD_H := 14
 const CONTROL_PAD_V := 10
-## Pixels taken off the top and the bottom of every Nunito line. Its line box is 1.36 em (22
-## px at 16, where Inter's was 1.21), most of it a descent no glyph uses; a px off each side
-## leaves accents and descenders inside the box and gives the screens that stacked lines for
-## Inter's shorter lines their height back.
-const LINE_TRIM := 1
-## The same for the heading faces (22 and 32 px only), whose headroom above an accent and
-## below a descender is 2 px or more at 22.
-const HEADING_TRIM := 2
+## Each size's line box in px: the height the mix's Nunito lines had after their trims (1 px a
+## side at the body sizes, 2 at the headings), so every layout keeps its heights through the
+## switch. Every face's spacing_top and spacing_bottom are set to fill this box with its
+## capitals centred in it (face()).
+const LINE_BOX := {14: 18, 16: 21, 22: 27, 32: 41}
+## Cap heights in em, from each font's OS/2 table: Urbanist 700 of 1000 (its drawn H measures
+## 0.71 at 200 px), Inter 1490 of 2048. Pebble.CAP and SeatDisc.CAP centre their words by the
+## same height (test_painted_theme checks they agree).
+const CAP_URBANIST := 0.70
+const CAP_INTER := 0.727
 
 ## The role map in use (ThemeColors.PAPER_ROLES or GLASS_ROLES), set by the leaf.
 var roles: Dictionary = ThemeColors.PAPER_ROLES
@@ -82,21 +87,23 @@ var roles: Dictionary = ThemeColors.PAPER_ROLES
 var on_glass := false
 
 var font_body: FontVariation
-## Soft words and anything at 15 px or under: Nunito 600.
+## Soft words and anything at 15 px or under: Urbanist 600.
 var font_caption: FontVariation
-## A control's words (buttons, tabs, a pebble's words): Nunito 700.
+## A control's words (buttons, tabs, a pebble's words): Urbanist 700.
 var font_label: FontVariation
 var font_strong: FontVariation
-## A count that ticks in place (the table move's 3, 2, 1): the strong weight with tabular
-## figures, so every digit takes one width.
+## Figures that tick or must align (a slider's "100%", a value chip's "14:30", the clock): Inter
+## 600 with tabular figures. One step under the words' 700, since Inter's strokes are heavier and
+## its x-height larger (0.55 em to Urbanist's 0.50).
+var font_numeric: FontVariation
+## A count that ticks in place (the table move's 3, 2, 1, a pebble's count): Inter 700, tnum.
 var font_count: FontVariation
 var font_wordmark: FontVariation
 var font_title: FontVariation
 var font_heading: FontVariation
 var font_eyebrow: FontVariation
-## Codes read aloud (the room code): Nunito 700 with tabular figures (its default) and a
-## little air between the glyphs. The code is lowercase base 36: Nunito's 0 stands at cap
-## height, its o at x-height, and its 1 carries a flag where the l is a plain stroke.
+## Codes read aloud (the room code): Inter 600 with tabular figures and a little air between
+## the glyphs. The code is lowercase base 36.
 var font_code: FontVariation
 
 
@@ -113,33 +120,35 @@ func c(role: StringName) -> Color:
 
 ## Builds this theme's fonts once, so every item shares one FontVariation per role.
 ## Ink words on parchment need no weight lift on glass (the plum glass's chalk did).
+## Each role's line box is set for the size it is drawn at most (LINE_BOX).
 func build_fonts() -> void:
-	font_body = nunito(400.0)
-	font_caption = nunito(600.0)
-	font_label = nunito(700.0)
-	font_strong = nunito(800.0)
-	# Nunito's figures are tabular by default; the count asks for tnum anyway, so a later face
-	# without that default still ticks in place.
-	font_count = nunito(800.0)
-	font_count.opentype_features = {_tag("tnum"): 1}
-	font_wordmark = nunito(900.0)
-	font_title = nunito(800.0)
-	font_heading = nunito(800.0)
-	for face: FontVariation in [font_wordmark, font_title, font_heading]:
-		face.spacing_top = -HEADING_TRIM
-		face.spacing_bottom = -HEADING_TRIM
-	font_eyebrow = nunito(700.0)
-	font_code = nunito(700.0)
+	font_body = face(URBANIST, 500.0, SIZE_BODY)
+	font_caption = face(URBANIST, 600.0, SIZE_CAPTION)
+	font_label = face(URBANIST, 700.0, SIZE_LABEL)
+	font_strong = face(URBANIST, 800.0, SIZE_BODY)
+	font_wordmark = face(URBANIST, 700.0, SIZE_WORDMARK)
+	font_title = face(URBANIST, 650.0, SIZE_TITLE)
+	font_heading = face(URBANIST, 600.0, SIZE_HEADING)
+	font_eyebrow = face(URBANIST, 700.0, SIZE_HEADING)
+	font_numeric = face(INTER, 600.0, SIZE_BODY)
+	font_count = face(INTER, 700.0, SIZE_BODY)
+	font_code = face(INTER, 600.0, SIZE_LABEL)
 	font_code.spacing_glyph = 1
 
 
-## Nunito at a weight.
-func nunito(wght: float) -> FontVariation:
+## `file` at weight `wght`, its line filling LINE_BOX[size] with its capitals centred in it
+## (the cap height from the font's own table, CAP_URBANIST or CAP_INTER). Inter takes tnum.
+func face(file: FontFile, wght: float, size: int) -> FontVariation:
 	var font := FontVariation.new()
-	font.base_font = NUNITO
+	font.base_font = file
 	font.variation_opentype = {_tag("wght"): wght}
-	font.spacing_top = -LINE_TRIM
-	font.spacing_bottom = -LINE_TRIM
+	var cap := CAP_INTER if file == INTER else CAP_URBANIST
+	if file == INTER:
+		font.opentype_features = {_tag("tnum"): 1}
+	var box := float(LINE_BOX[size])
+	var top := (box + cap * size) * 0.5
+	font.spacing_top = roundi(top - font.get_ascent(size))
+	font.spacing_bottom = roundi(box - top - font.get_descent(size))
 	return font
 
 

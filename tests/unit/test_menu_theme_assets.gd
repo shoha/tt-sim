@@ -22,19 +22,23 @@ func test_backdrop_has_a_role_on_both_themes() -> void:
 	assert_true(ThemeColors.glass_theme().has_color(ThemeColors.BACKDROP, ThemeColors.TYPE))
 
 
-## The mix's one face (Nunito, OFL, beside its licence) is every leaf's default font; Fraunces
-## and Inter have left the UI.
-func test_both_themes_speak_nunito() -> void:
-	var nunito := load("res://assets/fonts/nunito/Nunito-Variable.ttf") as FontFile
-	assert_not_null(nunito, "the font imports")
-	assert_true(FileAccess.file_exists("res://assets/fonts/nunito/Nunito-OFL.txt"), "its licence")
+## The one face (Urbanist, OFL, beside its licence) is every leaf's default font and every role's
+## but the numeric ones, which take Inter for its tabular figures; Fraunces has left the UI.
+func test_both_themes_speak_urbanist() -> void:
+	var urbanist := load("res://assets/fonts/urbanist/Urbanist-Variable.ttf") as FontFile
+	var inter := load("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf") as FontFile
+	assert_not_null(urbanist, "the font imports")
+	assert_true(FileAccess.file_exists("res://assets/fonts/urbanist/OFL.txt"), "its licence")
+	var numeric := [&"Code", &"Count", &"PebbleCountLabel", &"SettingValue", &"ValueChip"]
+	numeric.append(&"WashField")
 	for theme: Theme in [ThemeColors.paper_theme(), ThemeColors.glass_theme()]:
-		assert_eq((theme.default_font as FontVariation).base_font, nunito)
+		assert_eq((theme.default_font as FontVariation).base_font, urbanist)
 		for type: StringName in theme.get_font_type_list():
 			for item: StringName in theme.get_font_list(type):
 				var face := theme.get_font(item, type) as FontVariation
 				if face != null:
-					assert_eq(face.base_font, nunito, "%s %s" % [type, item])
+					var want := inter if type in numeric else urbanist
+					assert_eq(face.base_font, want, "%s %s" % [type, item])
 
 
 func test_every_new_menu_icon_loads() -> void:

@@ -57,11 +57,12 @@ func define_fields() -> void:
 			}
 		)
 	)
+	# A row's value chip ("14:30", "1.52 m"): the numeric role, so a dragged value keeps its width.
 	define_variant_style(
 		"ValueChip",
 		"LineEdit",
 		{
-			font = font_caption,
+			font = font_numeric,
 			font_size = SIZE_CAPTION,
 			normal = box(c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, SPACE_1, 2),
 			focus = ring(RADIUS_CHIP),

@@ -225,13 +225,14 @@ func _define_pebble_buttons() -> void:
 		"Label",
 		{font = font_caption, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	)
-	# A setting's value word (a slider's 90%, a stepped slider's Auto): the control words' face
-	# (Nunito 700) in ink at the body size, as the mock's "90%". The body face read 4.39-4.46:1 at
-	# 720p, thin strokes on fractional pixel rows (ui-mix-settings r3).
+	# A setting's value word (a slider's 90%, a stepped slider's Auto): the numeric role (Inter
+	# 600, tabular figures, so a dragged value keeps its width) in ink at the body size, as the
+	# mock's "90%". The body face read 4.39-4.46:1 at 720p, thin strokes on fractional pixel rows
+	# (ui-mix-settings r3).
 	define_variant_style(
 		"SettingValue",
 		"Label",
-		{font = font_label, font_size = SIZE_BODY, font_color = c(ThemeColors.TEXT)}
+		{font = font_numeric, font_size = SIZE_BODY, font_color = c(ThemeColors.TEXT)}
 	)
 	# A sheet's column: the header, then 24 to the body.
 	define_variant_style("SheetColumn", "VBoxContainer", {separation = SPACE_5})
@@ -240,7 +241,7 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("SliderFocusRing", "Panel", {panel = ring(RADIUS_PILL)})
 
 
-## The words inside a pebble (Pebble lays them out itself, centred by Nunito's cap height).
+## The words inside a pebble (Pebble lays them out itself, centred by Urbanist's cap height).
 func _define_pebble_words() -> void:
 	var words := {font = font_label, font_size = SIZE_BODY, font_color = c(ThemeColors.TEXT)}
 	define_variant_style("PebbleWords", "Label", words)
@@ -274,7 +275,8 @@ func _define_pebble_words() -> void:
 		{font = font_label, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
 	)
 	var small := {font = font_strong, font_size = SIZE_CAPTION, font_color = c(ThemeColors.TEXT)}
-	define_variant_style("PebbleCountLabel", "Label", small)
+	# A pebble's count (the token count chips) ticks in place: the count role's tabular figures.
+	define_variant_style("PebbleCountLabel", "Label", inherit(small, {font = font_count}))
 	define_variant_style("KeyChipLabel", "Label", small)
 	# A seat's initial on its disc: the disc picks ink or cream by contrast (SeatColours).
 	define_variant_style("SeatInitial", "Label", small)
