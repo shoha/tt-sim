@@ -607,3 +607,12 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
 
   Judged across fifteen tokens by the worst token on each criterion, never tuned per token. The recipe is on the
   `ui-table-mock` spike (`light_r4/`); the room card (card 8) builds it.
+- **2026-12-01** The mix's material in the game (board item 97, card 1, merged b05b2876): "Good, with a note". The note,
+  verbatim: "we'll iterate on the font after merge. i also think that the selected state of the section in the settings
+  (like "audio" in the example) are not aligned correctly. i think it needs a better treatment".
+  - The material stands.
+  - The title font is reopened: the owner did not care for Nunito on titles ("i don't think I care for the new title
+    font. let's go through some other options and combinations"; "go wide on options and we'll refine. i'm not sure
+    what i'm looking for so i want to steer visually later"). An option set goes on the board (`ui-type-options`).
+  - The selected Settings section (the rail tab, "Audio") is misaligned and needs a better treatment. Card 2's
+    primitives round fixes it.
