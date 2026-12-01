@@ -28,7 +28,12 @@ extends RefCounted
 ## started this frame lands in the same frame (a late Joiner node); without it, on the next.
 ##
 ## Release. The last line goes out, the pipelined derive is taken, and the derive's water is
-## converted to bodies on a worker over a snapshot with the external stroke still open: once done
+## converted to bodies on a worker over a snapshot with the external stroke still open. With
+## `defer` (the game) the release frame does none of the ground work (W2d: it cost 20-25 ms at
+## 320 ft against 11 ms held): step() takes the held derive on the first frame it is done, without
+## waiting, lands the wet dressing on the next and then starts the conversion; nothing new is
+## drawn meanwhile (the held landing's tiles show the stroke as drawn), and the gesture is recorded
+## a frame after the external stroke ends. Once the conversion is done
 ## (step()), the bodies are written, then the external stroke ends (the heights into the document,
 ## followers, the wet dressing, the regeneration) and the gesture is recorded. The plants standing
 ## in the new water stay gone (ScatterHide.drop_all). The water grid goes once the painted water has
@@ -53,6 +58,9 @@ static var join := true
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
+## True: the release's ground work runs over the frames after it (see the header; the game).
+## False: all of it in the release frame (tests, as before).
+var defer := false
 ## One entry per held frame sent (see the header), and the release's costs.
 var frames: Array[Dictionary] = []
 var last_end_usec: Dictionary = {}
@@ -78,6 +86,10 @@ var _base := PackedFloat32Array()
 var _grew := false
 ## The release's conversion in flight ({"task", "result"}), or {}.
 var _convert: Dictionary = {}
+## A deferred release's next frame (`defer`): 1 take the held derive, 2 the wet dressing and the
+## conversion's start, 3 the gesture's record (of the ground `_record`); 0 none.
+var _release_step := 0
+var _record: Dictionary = {}
 var _t0 := 0
 var _press := Vector2.ZERO
 ## Frames left before the release drops the water grid (-1: none), and the Joiner node.
@@ -260,6 +272,9 @@ func cancel() -> void:
 ## One frame (TerraEditor.step): ends the release once its conversion is done.
 func step() -> void:
 	_drop_step()
+	if _release_step > 0:
+		_release_frame()
+		return
 	if not _ending or _convert.is_empty():
 		return
 	if not WorkerThreadPool.is_task_completed(int(_convert.task)):
@@ -354,6 +369,11 @@ func _release() -> bool:
 	var e := te._editor()
 	var t0 := Time.get_ticks_usec()
 	e.heights.ending_external()
+	if defer and _id >= 0 and not _sent.is_empty():
+		_ending = true
+		_release_step = 1
+		last_end_usec = {"frame": Engine.get_process_frames(), "release": Time.get_ticks_usec() - t0}
+		return true
 	te.finish_held()
 	var t1 := Time.get_ticks_usec()
 	last_end_usec = {"finish_held": t1 - t0, "frame": Engine.get_process_frames()}
@@ -370,6 +390,38 @@ func _release() -> bool:
 	if _convert.is_empty():
 		_finish()
 	return true
+
+
+## A deferred release's frame (`defer`, see the header): the held derive lands once it is done
+## (TerraBridge.finish_held without the wet dressing, no wait), then on the next frame the wet
+## dressing and the conversion's start.
+func _release_frame() -> void:
+	var s := _terra().session()
+	var bridge := s.bridge as TerraBridge if s != null else null
+	var t0 := Time.get_ticks_usec()
+	if _release_step == 3:
+		_release_step = 0
+		var record := _record
+		_record = {}
+		_end_gesture(record)
+		return
+	if _release_step == 1:
+		if bridge != null and s.held_pending() and bool(s._derive.call("is_busy")):
+			return
+		if bridge != null:
+			bridge.finish_held(false)
+		_release_step = 2
+		last_end_usec["finish_held"] = Time.get_ticks_usec() - t0
+		last_end_usec["finish_frame"] = Engine.get_process_frames()
+		return
+	_release_step = 0
+	if bridge != null:
+		bridge.land_wet()
+		last_end_usec["wet"] = Time.get_ticks_usec() - t0
+		_convert = TerraBridgeLive.convert_start(bridge)
+	last_end_usec["convert_start"] = Time.get_ticks_usec() - t0
+	if _convert.is_empty():
+		_finish()
 
 
 ## The release's end once its conversion is done: bodies written, the painted water's held follow
@@ -390,13 +442,23 @@ func _finish() -> void:
 	var record := e.heights.end_external()
 	var t2 := Time.get_ticks_usec()
 	_bridge_set("live_hold", false)
+	last_end_usec.merge({"convert_land": t1 - t0, "external": t2 - t1})
+	if defer:
+		# (The gesture's record goes on the next frame: 4-7 ms of its own.)
+		_record = record
+		_release_step = 3
+		return
+	_end_gesture(record)
+
+
+## Records the release's gesture from the external stroke's ground `record`: the release is over.
+func _end_gesture(record: Dictionary) -> void:
+	var t := Time.get_ticks_usec()
 	var label := RIVER_LABEL if _kind == "river" else POND_LABEL
 	_kind = ""
 	_ending = false
-	te.end_gesture(label, record, false)
-	last_end_usec.merge(
-		{"convert_land": t1 - t0, "external": t2 - t1, "gesture": Time.get_ticks_usec() - t2}
-	)
+	_terra().end_gesture(label, record, false)
+	last_end_usec["gesture"] = Time.get_ticks_usec() - t
 
 
 ## After a release, drops the water grid DROP_FRAMES frames after the painted water has drawn the

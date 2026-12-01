@@ -181,12 +181,17 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 		var stop := water.hit_surface(e, o2, (ground - o2).normalized(), ground)
 		assert_gt(stop.y, ground.y, "the start's water stops the ray at its surface")
 	brush.free()
+	# The game's release (W2d): its ground work runs on the frames after it.
+	te.water_live.defer = true
 	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
+	assert_false(te.water_live.last_end_usec.has("finish_held"), "no ground work in the release")
+	assert_true(te.water_live.is_ending(), "the release's end is under way")
 	for i in 600:
 		if not te.water_live.is_ending():
 			break
 		te.step()
 		await get_tree().process_frame
 	assert_false(te.water_live.is_ending(), "the release finished")
+	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
 	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
 	assert_null(WaterGrid.of(terrain), "the grid went once the water was drawn")

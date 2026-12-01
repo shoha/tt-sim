@@ -21,7 +21,10 @@ extends RefCounted
 ##
 ## Growing. New rows grow on the WorkerThreadPool in chunks of GROW_CHUNK (nearest the camera
 ## first) and are installed on the main thread a few at a time, INSTALL_MS a frame, by one-shot
-## process_frame callbacks while work is pending; an erased row frees its tree row at once.
+## process_frame callbacks while work is pending; an erased row frees its tree row at once. A row
+## a landing moved (the same XZ, a new height: a new key and seed) is swapped, not erased: the old
+## tree stays drawn until its replacement's whole batch has grown, and both change in one frame
+## (card water-tiles-build W2d: the live drop's re-applied cells showed bare ground for a frame).
 ##
 ## Every value of a tree is its row's (PainterTreeSpecies: species, age, openness from the
 ## document's biome density at the row, seed), so a peer grows the same tree. Colours are
@@ -268,13 +271,23 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 			PainterTreeRows.want_rows(one, by_asset, scatter, _doc)
 		fresh.merge(one, true)
 		index[cell] = PainterTreeRows.keys_of(by_asset)
+	var moved := {}
+	for key: Vector3i in fresh:
+		moved[Vector2i(key.x, key.z)] = key
 	var dirty := {}
+	var retire: Array = []
 	for key: Vector3i in old:
 		if fresh.has(key) or not _want.has(key):
 			continue
 		_want.erase(key)
 		# (An event's tree stays until the event lets go of it: drop() erases it then.)
-		if trees.has(key) and not _held.has(key):
+		if not trees.has(key) or _held.has(key):
+			continue
+		# A moved row's tree goes when its replacement is installed (the header's swap).
+		var to: Variant = moved.get(Vector2i(key.x, key.z))
+		if to != null and not trees.has(to):
+			retire.append(key)
+		else:
 			_erase_tree(key, dirty)
 	var todo: Array = []
 	for key: Vector3i in fresh:
@@ -284,7 +297,13 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 	last_listed = fresh.size()
 	_rebuild(dirty)
 	if not todo.is_empty():
-		_grow(todo, _want)
+		_grow(todo, _want, retire)
+	elif not retire.is_empty() and not _batches.is_empty():
+		# (Their replacements grow in a batch already in flight: they go with its last one.)
+		(_batches[-1]["retire"] as Array).append_array(retire)
+	elif not retire.is_empty():
+		_retire(retire, dirty)
+		_rebuild(dirty)
 
 
 ## The keys of `scatter`'s mapped rows by cell (PainterTreeRows.keys_of), listed by each whole sync
@@ -530,7 +549,9 @@ func _on_scatter_child(node: Node) -> void:
 # ---------------------------------------------------------------- growing
 
 
-func _grow(keys: Array, want: Dictionary) -> void:
+## Grows the trees of `keys` (entries of `want`) on the pool; `retire`: the trees they replace
+## (the header's swap).
+func _grow(keys: Array, want: Dictionary, retire: Array = []) -> void:
 	var camera := _map.get_viewport().get_camera_3d() if _map.is_inside_tree() else null
 	var at := Vector2(camera.global_position.x, camera.global_position.z) if camera else Vector2.ZERO
 	keys.sort_custom(
@@ -556,7 +577,15 @@ func _grow(keys: Array, want: Dictionary) -> void:
 	var waited: Array[bool] = []
 	waited.resize(groups.size())
 	_batches.append(
-		{"keys": keys, "jobs": jobs, "out": out, "groups": groups, "waited": waited, "next": 0}
+		{
+			"keys": keys,
+			"jobs": jobs,
+			"out": out,
+			"groups": groups,
+			"waited": waited,
+			"next": 0,
+			"retire": retire.duplicate(),
+		}
 	)
 	_queue_step()
 
@@ -598,17 +627,25 @@ func _step() -> void:
 
 
 ## Installs the grown trees whose chunk has finished, nearest first, for about `budget_us` of
-## this frame; a row erased or moved meanwhile (not in the last sync's rows) is dropped.
+## this frame; a row erased or moved meanwhile (not in the last sync's rows) is dropped. A batch
+## that swaps moved rows (its "retire") waits until all of it has grown, then installs whole and
+## erases the trees it replaces in the same frame, past the budget.
 func _install_some(budget_us: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	var dirty := {}
-	while not _batches.is_empty() and Time.get_ticks_usec() - t0 < budget_us:
+	while not _batches.is_empty():
 		var b: Dictionary = _batches[0]
 		var keys: Array = b["keys"]
 		var next: int = b["next"]
 		if next >= keys.size():
+			_retire(b["retire"], dirty)
 			_batches.pop_front()
 			continue
+		var swap := not (b["retire"] as Array).is_empty()
+		if swap and next == 0 and not _grown(b):
+			break
+		if not swap and Time.get_ticks_usec() - t0 >= budget_us:
+			break
 		var chunk := next / GROW_CHUNK
 		if not b["waited"][chunk]:
 			if not WorkerThreadPool.is_group_task_completed(b["groups"][chunk]):
@@ -622,6 +659,21 @@ func _install_some(budget_us: float) -> void:
 		b["out"][next] = null
 		b["next"] = next + 1
 	_rebuild(dirty)
+
+
+## True when every chunk of batch `b` has grown.
+func _grown(b: Dictionary) -> bool:
+	for k in (b["groups"] as Array).size():
+		if not b["waited"][k] and not WorkerThreadPool.is_group_task_completed(b["groups"][k]):
+			return false
+	return true
+
+
+## Erases the trees of `keys` a swap replaced (still drawn, no longer wanted, not an event's).
+func _retire(keys: Array, dirty: Dictionary) -> void:
+	for key: Vector3i in keys:
+		if trees.has(key) and not _want.has(key) and not _held.has(key):
+			_erase_tree(key, dirty)
 
 
 ## Waits for every chunk in flight (release() and complete()).

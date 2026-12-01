@@ -102,6 +102,56 @@ func test_worker_tables_equal_a_whole_build_once_landed() -> void:
 	surfaces.release()
 
 
+## Card water-tiles-build W2d: a landing that moves rows (the same XZ at a new height, so a new key
+## and seed: the live water drop's re-applied cells, the carved bank) swaps their trees in one
+## frame. No frame draws a kept row without its tree, a row the landing took out goes at once, and
+## only the new trees are left.
+func test_a_landing_that_moves_rows_never_leaves_a_kept_tree_missing() -> void:
+	var scatter := _scatter()
+	var points := _grid(Vector2(1, 1), 3)
+	scatter.set_cells({Vector2i(0, 0): {OAK: _rows(points)}})
+	var surfaces := PainterSurfaces.new()
+	surfaces.paint(_map, STATE)
+	var trees := surfaces.trees() as PainterTrees
+	trees.complete()
+	assert_eq(trees.trees.size(), 9, "the stand is drawn")
+	# The drop: the first row drowned (taken out), the others 0.3 m lower.
+	var kept := points.slice(1)
+	var moved := _rows(kept)
+	for r in kept.size():
+		moved[r * MapDocument.ROW_STRIDE + 1] = -0.3
+	scatter.set_cells({Vector2i(0, 0): {OAK: moved}})
+	var gone := PainterTreeSpecies.key_of(Vector3(points[0].x, 0.0, points[0].y))
+	assert_false(trees.trees.has(gone), "the drowned row's tree goes at once")
+	var missing := 0
+	var frames := 0
+	while true:
+		for p: Vector2 in kept:
+			if not _drawn_at(trees, Vector2i(roundi(p.x * 100.0), roundi(p.y * 100.0))):
+				missing += 1
+		if not trees.is_growing() or frames >= 600:
+			break
+		await get_tree().process_frame
+		frames += 1
+	assert_gt(frames, 0, "the replacements grew on the pool")
+	assert_eq(missing, 0, "no frame drew a kept row without its tree (%d frames)" % frames)
+	var want := {}
+	for p: Vector2 in kept:
+		want[PainterTreeSpecies.key_of(Vector3(p.x, -0.3, p.y))] = true
+	assert_eq(trees.trees.size(), want.size(), "the old trees went with the swap")
+	for key: Vector3i in trees.trees:
+		assert_true(want.has(key), "only the moved rows' trees are left")
+	surfaces.release()
+
+
+## True when `trees` draws a tree at map XZ `at` (centimetres, as its keys hold them).
+static func _drawn_at(trees: PainterTrees, at: Vector2i) -> bool:
+	for key: Vector3i in trees.trees:
+		if key.x == at.x and key.z == at.y:
+			return true
+	return false
+
+
 ## A pool with every thread taken (the PainterZoneMaps rule, test_painter_zone_worker): a tables
 ## pass that cannot start is let go when the map closes, and reaped once it has run. Each blocker
 ## lets go by itself after HOLD_MS, so a regression fails on the elapsed time instead of hanging
