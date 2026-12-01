@@ -245,10 +245,11 @@ const float TURN_NL = 0.07;
 // sienna (RELIEF_SIENNA: a lilac noon shade read as another, dusty material) and on gentle ground a
 // deep teal-green (RELIEF_TEAL) at all hours. The dusk lift on rock is held to an amber-gold
 // (RELIEF_WARM_AMBER: the orange read as a filter on a sand face).
-// Card look-relief-polish (artifacts only): gentle ground takes the steps only where its own slope
-// follows the landform's (RELIEF_FOLLOW, the share along the landform's fall); bare ground (rock, or
-// red over green in its lit colour, RELIEF_BARE) takes rock's family (the amber dusk lift, the sienna
-// noon half-tone, no teal at noon); in the sun the relief takes the place of the cliff's lit lip.
+// Card look-relief-polish (artifacts only): gentle ground takes the turned side's steps only where its
+// own slope follows the landform's (RELIEF_FOLLOW, the share along the landform's fall; the lit step is
+// never gated); bare ground (rock, or red over green in its lit colour, RELIEF_BARE) takes rock's
+// family (the sienna noon half-tone, no teal at noon, and on a crest the amber dusk lift); in the sun
+// the relief takes the place of the cliff's lit lip.
 const float RELIEF_FINE = 0.5;
 const float RELIEF_FINE_BANK = 0.75;
 const float RELIEF_T0 = 0.01;
@@ -1756,18 +1757,23 @@ void light() {
 			// How far the ground itself falls as the landform does: its own slope along the
 			// landform's fall, as a share of the landform's.
 			float agree = dot(normalize(f_n).xz, nfb.xz) / max(dot(nfb.xz, nfb.xz), 1e-5);
-			// Gentle ground that does not follow its landform takes none of the steps (RELIEF_FOLLOW;
-			// card look-relief-polish): the low passes tilt the flat grass beside a channel or a pond,
-			// and there the steps drew soft dark and cool patches with no shape. A steep face is its
-			// own.
+			// Gentle ground that does not follow its landform takes none of the turned side's steps
+			// (RELIEF_FOLLOW; card look-relief-polish): the low passes tilt the flat grass beside a
+			// channel or a pond, and there the steps drew soft dark and cool patches with no shape. A
+			// steep face is its own. The lit side's step is not gated: on a flat top beside a fall
+			// (the gorge's plateau at dusk) it is the broad golden light, and gated it went khaki.
 			float follow = mix(smoothstep(RELIEF_FOLLOW.x, RELIEF_FOLLOW.y, agree), 1.0, steep);
 			float rk = key_lit * relief_on * follow;
+			float rk_lit = key_lit * relief_on;
 			// Bare ground (rock, and earth or sand: red over green in its lit colour, RELIEF_BARE)
-			// takes rock's family: the amber dusk lift and the sienna noon half-tone and shade. Keyed
-			// on the slope's rock role alone, a riser's dirt lobe and a path's edge took grass's cool
-			// half-tone (dusty rose-taupe) and its orange dusk lift (a rim light).
+			// takes rock's family: the sienna noon half-tone and shade, and on a crest (the cliff's
+			// lip) the amber dusk lift. Keyed on the slope's rock role alone, a riser's dirt lobe and a
+			// path's edge took grass's cool half-tone (dusty rose-taupe) and its orange dusk lift (a
+			// rim light); the amber held on every warm lit colour turned a golden plateau mustard.
 			float red = (f_lit.r - f_lit.g) / max(f_lit.r, 1e-3);
-			float bare = max(f_rock, smoothstep(RELIEF_BARE.x, RELIEF_BARE.y, red));
+			float bare_c = smoothstep(RELIEF_BARE.x, RELIEF_BARE.y, red);
+			float bare = max(f_rock, bare_c);
+			float bare_crest = max(f_rock, bare_c * step(0.01, f_lip));
 			// The view's height in metres (an orthographic camera's size; a perspective one counts as
 			// far): the gain on ground that is not rock.
 			float view_h = PROJECTION_MATRIX[3][3] > 0.5 ? 2.0 / abs(PROJECTION_MATRIX[1][1]) : RELIEF_FAR_H.y;
@@ -1776,7 +1782,7 @@ void light() {
 			// Only where the ground itself falls as the landform does (a hill's side, a bank): a
 			// channel's low pass reaches the flat grass beside it, where the gain drew dark smudges.
 			gain *= smoothstep(RELIEF_AGREE.x, RELIEF_AGREE.y, agree);
-			float toward = smoothstep(RELIEF_T0, RELIEF_T1, asp) * rk;
+			float toward = smoothstep(RELIEF_T0, RELIEF_T1, asp) * rk_lit;
 			float away = smoothstep(RELIEF_T0, RELIEF_T1, -asp) * rk;
 			// The relief is a crest's light: the cliff's lit lip (fragment()) steps back, since its
 			// lift and gold under the relief's own steps drew a lime rim along a grass crest and an
@@ -1785,7 +1791,7 @@ void light() {
 			vec3 base = mix(f_lit, f_lit / lip_k, key_lit * min(relief_on, 1.0));
 			float l_lit = lum(base);
 			float l_shd = lum(f_shd);
-			vec3 w_hue = mix(mix(RELIEF_WARM, RELIEF_WARM_LOW, low), RELIEF_WARM_AMBER, low * bare);
+			vec3 w_hue = mix(mix(RELIEF_WARM, RELIEF_WARM_LOW, low), RELIEF_WARM_AMBER, low * bare_crest);
 			vec3 warm = base * pow(w_hue, vec3(1.0 + 0.5 * gain));
 			float lift = mix(RELIEF_LIFT, RELIEF_LIFT_LOW, low) * (1.0 + gain);
 			warm *= l_lit * (1.0 + lift) / max(lum(warm), 1e-4);
