@@ -12,6 +12,11 @@ extends RefCounted
 ## Hides a pane's own title: the card's title row (AuthoringTitleRow) names the tool, and the pane
 ## keeps its one-line summary.
 static func hide_titles(pane: Control) -> void:
+	# A pane in Paint's order (Paint, Place, Water: ui-mix-build r5) hid its whole header and keeps
+	# its lead in More at the foot, so no line under the choices may be lifted up as a lead.
+	var own := pane.get_child(0) as MenuHeader if pane.get_child_count() > 0 else null
+	if own != null and not own.visible:
+		return
 	# A pane with its own lead line (a direct "...Hint" caption) gets one lead only: the header's
 	# summary would be a second, saying the same in other words.
 	var has_lead := false
@@ -122,6 +127,7 @@ static func water(panel: AuthoringPanel) -> Control:
 	var pane := WaterToolPane.new()
 	panel.water_pane = pane
 	pane.set_pond_row(panel.build_size_row("Pond"))
+	pane.use_paint_order()
 	pane.depth_selected.connect(func(depth: int) -> void: panel.water_depth_selected.emit(depth))
 	pane.speed_changed.connect(func(speed: float) -> void: panel.water_speed_changed.emit(speed))
 	pane.width_changed.connect(
@@ -184,13 +190,20 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 ## Place: one foldout per palette biome (headed by its thumbnail), holding a tile per
 ## species big enough to place by hand. The selected biome's group starts open.
 static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
+	# Paint's order (ui-mix-build r5): the choices first, the lead and the gestures in More at the
+	# foot; the card's title row names the tool, so the header stays hidden.
 	var pane := _column("PlacePane", "PlaceHeader", tool)
-	add_help(
-		pane,
-		"PlaceHint",
-		"Pick one, then click the map. Drag while pressed to turn it.",
+	(pane.get_child(0) as Control).visible = false
+	var more := AuthoringChrome.more_foldout(
+		"PlaceHintMore",
 		"Over a placed one, Shift + scroll resizes it and right-click or Delete removes it."
 	)
+	more.add_child(
+		AuthoringChrome.help_label(
+			"PlaceHint", "Pick one, then click the map. Drag while pressed to turn it."
+		)
+	)
+	more.move_child(more.get_child(more.get_child_count() - 1), 0)
 	var foldouts: Array[Foldout] = []
 	for entry in by_display_name(PaletteLibrary.biomes(panel.palette_root)):
 		var biome_id := String(entry["id"])
@@ -232,6 +245,7 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		if i == 1:
 			pane.add_child(others)
 		pane.add_child(foldouts[i])
+	pane.add_child(more)
 	return pane
 
 
@@ -291,29 +305,44 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	return pane
 
 
-## Paint: the header, the size, the gestures, and the surface groups (filled by
-## AuthoringPanel.ensure_paint_tiles()), ending in the Advanced foldout.
+## Paint, in the mix's order (ui-mix-build r4, r5): the choices first, the surface groups (filled by
+## AuthoringPanel.ensure_paint_tiles()) in a PaintSwatchWindow of two whole rows of three over a
+## band, then Size and Strength (the brush's radius and flow; it has no softness), and the lead and
+## the gestures behind More. The card's title row names the tool, so the pane's header stays hidden.
 static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	var pane := _column("PaintPane", "PaintHeader", tool)
+	(pane.get_child(0) as Control).visible = false
+	var window := PaintSwatchWindow.new()
+	panel.paint_window = window
+	for group in AuthoringPanel.PAINT_GROUPS:
+		var field := TileField.new()
+		field.name = "Paint" + String(group.caption) + "Field"
+		field.caption = String(group.caption)
+		field.caption_variation = &"CaptionStrong"
+		field.tiles.photo_icons = true
+		# One line per name, ending in an ellipsis with the name in the tooltip (round 5: a wrapped
+		# "Forest floor litter" lost its second line to the window's edge).
+		field.tiles.one_line_labels = true
+		field.tiles.tile_min_size = AuthoringPanel.PAINT_SWATCH_SIZE
+		field.tiles.columns = AuthoringPanel.PAINT_COLUMNS
+		field.tiles.selection_changed.connect(panel._paint.on_tile.bind(field.tiles))
+		window.add_group(field)
+		panel.paint_fields[group.role] = field
+	pane.add_child(window)
 	pane.add_child(panel.build_size_row("Paint"))
-	add_help(
-		pane,
-		"PaintHint",
-		"Pick a surface, then drag on the map; linger to cover it fully.",
+	pane.add_child(panel.build_strength_row("Paint"))
+	var more := AuthoringChrome.more_foldout(
+		"PaintHintMore",
 		(
 			"Hold Ctrl as you press to erase paint back to the natural ground. Paths stop at rock"
 			+ " faces: climb them with a ramp. Built surfaces clear the plants under them."
 		)
 	)
-	for group in AuthoringPanel.PAINT_GROUPS:
-		var field := TileField.new()
-		field.name = "Paint" + String(group.caption) + "Field"
-		field.caption = String(group.caption)
-		field.tiles.photo_icons = true
-		field.tiles.tile_min_size = AuthoringPanel.PAINT_TILE_SIZE
-		field.tiles.columns = AuthoringPanel.PAINT_COLUMNS
-		field.tiles.selection_changed.connect(panel._paint.on_tile.bind(field.tiles))
-		pane.add_child(field)
-		panel.paint_fields[group.role] = field
-	pane.add_child(panel.build_advanced("Paint"))
+	more.add_child(
+		AuthoringChrome.help_label(
+			"PaintHint", "Pick a surface, then drag on the map; linger to cover it fully."
+		)
+	)
+	more.move_child(more.get_child(more.get_child_count() - 1), 0)
+	pane.add_child(more)
 	return pane

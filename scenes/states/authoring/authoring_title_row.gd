@@ -5,8 +5,9 @@ extends HBoxContainer
 ## Build, Place, Biome...), above the hub's tabs. Every pane's own title is hidden in favour of it
 ## (AuthoringPanes.hide_titles), so a tab ("Crossing", "Walls") never has to say which tool it
 ## belongs to, and a card is always labelled with the tool whose rail item is lit (card
-## ui-authoring3, the critic's round-3 finding). The icon is the rail's own glyph, in the theme's
-## icon colour.
+## ui-authoring3, the critic's round-3 finding). In the mix (UI mix card 4) the head is the tool's
+## name alone in the Title type (22): the rail's disc beside the card already shows its glyph, so
+## the icon is kept hidden.
 
 var _icon: IconButton
 var _label: Label
@@ -21,6 +22,7 @@ func _init() -> void:
 	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_icon.focus_mode = Control.FOCUS_NONE
 	_icon.rail_glyph = true
+	_icon.visible = false
 	add_child(_icon)
 	_label = Label.new()
 	_label.name = "ToolTitleName"

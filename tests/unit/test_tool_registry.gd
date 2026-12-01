@@ -72,7 +72,8 @@ func test_the_rail_lists_the_registry_s_rail_tools_in_order() -> void:
 			"%s's icon exists" % tool.id
 		)
 		assert_eq(button.tooltip_text, tool.rail_tip())
-		assert_eq(button.get_node("ItemKey").text, tool.shortcut_label(), "the key in its corner")
+		var chip := (panel.get("_rail") as IconRail).item_key_chip(tool.id)
+		assert_eq(chip.text, tool.shortcut_label(), "the key chip beside its disc")
 
 
 func test_every_authoring_rail_button_has_a_tooltip() -> void:

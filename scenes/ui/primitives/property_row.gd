@@ -99,6 +99,9 @@ const STACKED_ROW_GAP := 8.0
 	set(value):
 		hint_high = value
 		_refresh_strip()
+## The end words in the CaptionStrong font (Nunito 700), set before the row enters the tree: the
+## tool cards' sliders, where the soft words must reach 4.5:1 at 720 (ui-mix-build r5).
+@export var strong_hints: bool = false
 ## Show the numeric chip. Off by default: the drawer's values toggle flips
 ## every row at once. Never shows on a sliderless row.
 @export var values_visible: bool = false:
@@ -317,6 +320,8 @@ func _build_ticks() -> void:
 	_ticks.draw.connect(_on_ticks_draw)
 	add_child(_ticks)
 	_hint_font = _label.get_theme_font("font")
+	if strong_hints:
+		_hint_font = _label.get_theme_font("font", &"CaptionStrong")
 	_hint_font_size = _label.get_theme_font_size("font_size") - 2
 
 

@@ -66,14 +66,16 @@ func test_a_disabled_pebble_on_the_wood_keeps_a_paper_plate() -> void:
 	var plate := on_wood.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	assert_true(on_wood.on_desk)
 	assert_true(plate.draw_center, "a filled plate")
-	var rest := ThemeColors.of(on_wood, ThemeColors.SURFACE_RAISED)
-	assert_eq(plate.bg_color, rest, "the live pebble's rest fill")
+	# A step deeper than the live pebble's rest fill, so off reads at a glance (ui-mix-build r4).
+	var step := ThemeColors.of(on_wood, ThemeColors.SURFACE_HOVER)
+	assert_eq(plate.bg_color, step, "the hover step of the live pebble's fill")
 	assert_eq(plate.shadow_size, 0, "no lift")
 	var hollow := on_sheet.get_theme_stylebox(&"disabled") as StyleBoxFlat
 	assert_false(on_sheet.on_desk)
 	assert_false(hollow.draw_center, "off the desk it stays hollow")
 	var words := on_wood.get_theme_color(&"font_color", &"PebbleWordsOffDesk")
-	assert_eq(words, ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF], "the sheet's off ink")
+	var off_ink := (ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF] as Color).lerp(ThemeColors.INK, 0.5)
+	assert_true(words.is_equal_approx(off_ink), "half way from the sheet's off ink to the ink")
 	assert_gte(MapPlaceholder.contrast(words, plate.bg_color), 4.5, "its words on the plate")
 	assert_gt(words.r, words.g, "a warm soft ink (R above G)")
 	on_wood.on_desk = false

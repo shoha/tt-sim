@@ -7,26 +7,35 @@ extends RefCounted
 ## they are here so the two hubs stay short and the words are in one place (docs/UI_SYSTEMS.md
 ## "Map building chrome").
 
-## The material of the map tools' drawer and rail. Paper: building a map stops play, and "if it
-## stops play it is paper" (UI_TASTE.md C8, the 2026-11-15 ui-authoring entry). Glass was the
-## material until then and is kept as the one-line alternative: set this false and the whole
-## drawer, its rail and every pane follow (the styles are theme variations, not code).
-const SURFACE_PAPER := true
+## The material of the map tools' drawer and rail. The mix (UI mix card 4, board item 80): the
+## rail and the tool's card are the pebble's parchment (#DBD0B3, the glass leaf since UI mix card
+## 1), one paper tone for both, and the pebbles over the board the same. Set this true for the
+## sheet (the paper leaf, the material from 2026-11-15 to the mix): the whole drawer, its rail and
+## every pane follow (the styles are theme variations, not code).
+const SURFACE_PAPER := false
 
 ## The drawer's panel is a card as tall as its pane (DrawerContainer.fit_height), so a short pane
 ## (Sculpt, Water) leaves the board visible below it instead of a pale slab down the whole edge.
 ## Set false for the full-height panel.
 const FIT_HEIGHT := true
 
-## The rail is one column of seven tools, each a 52 px square (48 real px in a 1280x720 window, over
-## the 44 px target), in a rounded capsule that stands still beside the card (DrawerContainer.
-## rail_detached). RAIL_GROUP_GAP is the extra step between its three runs (Land, Shape, Make):
-## with the rail's own 4 px either side it reads as 18 px, and the rail is about 420 px tall.
-const RAIL_ITEM_SIZE := 52.0
+## The rail is one column of seven tools, each a 48 px disc with its word under it and its key in a
+## chip beside it (IconRail.discs; the mix's r 24), in a parchment capsule that stands still beside
+## the card (DrawerContainer.rail_detached). RAIL_GROUP_GAP is the extra step between its three
+## runs (Land, Shape, Make). RAIL_RADIUS rounds the capsule only so far that the top and bottom key
+## chips stay KeyChip.FLOOR or more inside its corners (a full capsule's curve cut them).
+const RAIL_ITEM_SIZE := 48.0
 const RAIL_GROUP_GAP := 10.0
-## The pill's buttons: 56 px squares (52 real px at 720p); the word under Save and Leave is 14 px
-## (the T2 floor), and "Unsaved" fits one.
-const ACTION_ITEM_SIZE := 56.0
+const RAIL_RADIUS := 28
+## The pebbles over the board stand EDGE px in from the window's edge (the mix's EDGE): the map's
+## name top left, the actions top right. The rail and the card start below the name pebble.
+const EDGE := 16.0
+const RAIL_TOP := EDGE + Pebble.HEIGHT + EDGE
+## The soft word after the map's name in its pebble (round 10b: "Building" read as the Build tool).
+const NAME_MODE_WORD := "editing"
+## The Save pebble's words, and the dot between them while there is anything to save.
+const SAVE_WORD := "Save"
+const UNSAVED_JOIN := "  ·  "
 
 ## Keys that other things already own, which a rail tool's letter must never be (a test checks the
 ## seven descriptors' shortcuts against it): WASD, C (camera reset), M, G, R, Q, E, V and O are the
@@ -50,13 +59,18 @@ const ACTION_REDO := &"redo"
 const ACTION_SAVE := &"save_map"
 const ACTION_LEAVE := &"leave_authoring"
 
-## The actions in the pill beside the rail (AuthoringActions), apart from the tools: each one's
-## words say its key. A gap in the pill sets Save and Leave apart.
+## The actions top right (AuthoringActions), apart from the tools, one pebble each with its word;
+## each one's tooltip says its key.
 const ACTION_ITEMS: Array[Dictionary] = [
-	{"id": ACTION_UNDO, "icon": "arrow-back-up", "tooltip": "Undo (Ctrl+Z)"},
-	{"id": ACTION_REDO, "icon": "arrow-forward-up", "tooltip": "Redo (Ctrl+Y)"},
-	{"id": ACTION_SAVE, "icon": "device-floppy", "tooltip": "Save map (Ctrl+S)"},
-	{"id": ACTION_LEAVE, "icon": "door-exit", "tooltip": "Leave map building (Esc)"},
+	{"id": ACTION_UNDO, "icon": "arrow-back-up", "word": "Undo", "tooltip": "Undo (Ctrl+Z)"},
+	{"id": ACTION_REDO, "icon": "arrow-forward-up", "word": "Redo", "tooltip": "Redo (Ctrl+Y)"},
+	{"id": ACTION_SAVE, "icon": "device-floppy", "word": "Save", "tooltip": "Save map (Ctrl+S)"},
+	{
+		"id": ACTION_LEAVE,
+		"icon": "door-exit",
+		"word": "Leave",
+		"tooltip": "Leave map building (Esc)"
+	},
 ]
 
 
@@ -107,6 +121,8 @@ static func more_foldout(foldout_name: String, text: String) -> Foldout:
 	var foldout := Foldout.new()
 	foldout.name = foldout_name
 	foldout.title = "More"
+	# A soft word on the card in Nunito 700: 4.5:1 at 720 Auto (ui-mix-build r5; 600 read 4.36).
+	foldout.title_variation = &"CaptionStrong"
 	foldout.add_child(help_label(foldout_name + "Text", text))
 	return foldout
 

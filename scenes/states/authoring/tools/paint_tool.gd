@@ -24,9 +24,10 @@ func _init() -> void:
 	tabs = [
 		{
 			"id": ID,
-			"label": "Paint",
+			# Not "Paint" under the title Paint (ui-mix-build r4): the tab names what it lays.
+			"label": "Surface",
 			"tool": ID,
-			"tip": "Paint: lay a surface by hand; linger to cover it fully",
+			"tip": "Surface: lay a surface by hand; linger to cover it fully",
 		},
 		{
 			"id": PathTool.ID,
@@ -57,9 +58,11 @@ func armed(controller: AuthoringController) -> bool:
 	return of(controller.brush).surface != ""
 
 
-## The picked surface's textures start loading and its tile shows as picked.
+## The picked surface's textures start loading and its tile shows as picked. The pane's pick leads:
+## it is the brush's, or the map's lead ground the tiles chose as they were built (ui-mix-build r5;
+## the brush still held the old default then, and a Dirt track was picked on a forest).
 func prepare(controller: AuthoringController) -> void:
-	controller.use_surface(of(controller.brush).surface)
+	controller.use_surface(controller.panel.get_paint_surface())
 
 
 ## The rail item, then which surfaces can take a paint slot and the Built tiles' order.

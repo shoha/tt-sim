@@ -98,8 +98,9 @@ func test_the_hubs_hold_the_tabs_the_owner_asked_for() -> void:
 	assert_eq(labels.call(PlaceTool.ID), ["Add", "Thin / Clear"])
 	assert_eq(labels.call(WaterTool.ID), ["River", "Pond", "Crossing"])
 	assert_eq(labels.call(BuildTool.ID), ["Walls", "Buildings", "Villages"])
-	# The Path tool joined Paint as its tab (card terraform-p2-paint-path).
-	assert_eq(labels.call(PaintTool.ID), ["Paint", "Path"])
+	# The Path tool joined Paint as its tab (card terraform-p2-paint-path); the first tab never
+	# repeats the title (ui-mix-build r4).
+	assert_eq(labels.call(PaintTool.ID), ["Surface", "Path"])
 	for rail_id in [BiomeTool.ID, SculptTool.ID, FireTool.ID]:
 		assert_true(ToolRegistry.find(rail_id).tabs.is_empty(), "%s has no tabs" % rail_id)
 
@@ -181,7 +182,8 @@ func test_the_rail_corner_shows_the_letter_only_and_the_welcome_card_names_the_l
 	assert_eq(item["key"], "H")
 	assert_false(item.has("digit"), "the letters are the only keys (owner, 2026-11-16)")
 	assert_eq(AuthoringWelcome.keys_line(), "Keys B P T K H U F pick a tool; F1 lists all.")
-	var key := panel._rail._buttons[WaterTool.ID].get_node_or_null("ItemKey") as Label
+	# The key is a KeyChip inside the disc's cell, beside the disc (the UI mix's rail).
+	var key := panel._rail.item_key_chip(WaterTool.ID)
 	assert_not_null(key)
 	assert_eq(key.text, "H")
 	assert_null(panel._rail._buttons[WaterTool.ID].get_node_or_null("ItemDigit"), "no digit corner")
@@ -245,7 +247,9 @@ func test_each_tab_shows_its_old_pane_and_picks_its_old_tool() -> void:
 func _leads(pane: Control) -> Array[String]:
 	var leads: Array[String] = []
 	for child in pane.get_children():
-		if child is MenuHeader and (child as MenuHeader).caption_label.visible:
+		if child is MenuHeader and (child as MenuHeader).is_visible_in_tree() and (
+			(child as MenuHeader).caption_label.visible
+		):
 			leads.append((child as MenuHeader).caption_label.text)
 		elif (
 			child is Label
@@ -278,8 +282,19 @@ func test_every_hub_tab_shows_exactly_one_lead() -> void:
 		if tab != PlaceTool.ID:
 			panel.hub_tabs(rail).tab(tab).button_pressed = true
 		var leads := _leads(panel._stack.get_pane(panel._stack.current))
-		assert_eq(leads.size(), 1, "%s / %s shows one lead, not %s" % [rail, tab, leads])
 		var pane: Control = panel._stack.get_pane(panel._stack.current)
+		if tab in [PlaceTool.ID, &"river", &"pond"]:
+			# Paint's order (ui-mix-build r5, Water r5b): choices, sliders, then More at the foot, the
+			# lead in it.
+			assert_eq(leads.size(), 0, "%s / %s: no lead above the choices" % [rail, tab])
+			var last: Control = null
+			for child in pane.get_children():
+				if child is Control and (child as Control).visible:
+					last = child
+			assert_true(String(last.name).ends_with("HintMore"), "%s / %s: More at the foot" % entry)
+			assert_not_null(last.find_child("*Hint", true, false), "%s / %s: the lead in More" % entry)
+			continue
+		assert_eq(leads.size(), 1, "%s / %s shows one lead, not %s" % [rail, tab, leads])
 		var first_label := ""
 		var headed := false  # the lead is the header's summary (Buildings, Villages)
 		for child in pane.get_children():
@@ -428,11 +443,9 @@ func test_the_pill_buttons_emit_the_same_signals_and_hold_the_same_states() -> v
 	panel.set_history_state(false, false)
 	assert_true(pill.button(AuthoringChrome.ACTION_UNDO).disabled, "Undo is off with nothing to undo")
 	panel.set_dirty(true)
-	assert_true(pill.button(AuthoringChrome.ACTION_SAVE).badge, "the dirty dot")
-	assert_eq(
-		(pill.button(AuthoringChrome.ACTION_SAVE).get_node("ItemCaption") as Label).text,
-		AuthoringChrome.UNSAVED_WORD
-	)
+	var save := pill.button(AuthoringChrome.ACTION_SAVE) as Pebble
+	assert_eq(save.kind, Pebble.Kind.PRIMARY, "the dirty map's Save is the sunflower pebble")
+	assert_true(save.words.ends_with(AuthoringChrome.UNSAVED_WORD), "and says Unsaved")
 	for id: StringName in [AuthoringChrome.ACTION_UNDO, AuthoringChrome.ACTION_SAVE]:
 		assert_ne(pill.button(id).focus_mode, Control.FOCUS_NONE, "%s takes focus" % id)
 
@@ -451,11 +464,12 @@ func test_leave_is_set_apart_from_save_by_a_gap() -> void:
 	var save := pill.button(AuthoringChrome.ACTION_SAVE)
 	var leave := pill.button(AuthoringChrome.ACTION_LEAVE)
 	var step := leave.get_global_rect().position.x - save.get_global_rect().end.x
+	var redo := pill.button(AuthoringChrome.ACTION_REDO)
+	var plain := save.get_global_rect().position.x - redo.get_global_rect().end.x
 	assert_gte(step, AuthoringActions.LEAVE_GAP, "a wide step, not a neighbour, before Leave")
-	assert_not_null(pill.find_child("Divider*", true, false), "a rule across the step")
-	assert_eq(
-		(leave.get_node("ItemCaption") as Label).text, AuthoringChrome.LEAVE_WORD, "the word Leave"
-	)
+	assert_gt(step, plain + 1.0, "wider than the step between the other pebbles")
+	assert_not_null(pill.find_child("LeaveGap", true, false), "the step is its own spacer")
+	assert_eq((leave as Pebble).words, AuthoringChrome.LEAVE_WORD, "the word Leave")
 
 
 ## Leave on an Unsaved map asks first (save and leave, discard, or cancel) and stays in the map
@@ -521,25 +535,206 @@ func test_the_rail_card_and_pill_do_not_overlap_at_1080p() -> void:
 	await _assert_layout(CANVAS_1080P)
 
 
-func test_the_pill_follows_the_card_shut_and_clears_the_roster_drawer_when_both_are_open() -> void:
+func test_the_pebbles_stand_in_the_top_right_corner_with_the_card_shut_or_open() -> void:
 	_host.size = CANVAS_720P
 	var panel := _panel()
 	panel.reveal()
 	await get_tree().create_timer(UiMotion.FADE_ONLY_S + 0.1).timeout
-	var shut_x := panel.actions().position.x
-	assert_almost_eq(
-		shut_x, DrawerContainer.FLOAT_MARGIN + panel.tab_width + DrawerContainer.FLOAT_GAP, 0.6,
-		"with the card shut it stands beside the rail"
-	)
+	var corner := Vector2(CANVAS_720P.x - AuthoringChrome.EDGE, AuthoringChrome.EDGE)
+	var row := panel.actions().get_global_rect()
+	assert_almost_eq(row.end.x, corner.x, 0.6, "shut: EDGE in from the right")
+	assert_almost_eq(row.position.y, corner.y, 0.6, "and from the top")
 	panel.open()
 	await get_tree().create_timer(UiMotion.FADE_ONLY_S + 0.1).timeout
-	assert_gt(panel.actions().position.x, shut_x + panel.drawer_width - 1.0, "open: beside the card")
-	# The token roster is a right-edge drawer: its open span starts well right of the pill.
-	var roster_left := CANVAS_720P.x - 304.0 - 36.0
-	assert_lt(panel.actions().position.x + panel.actions().size.x, roster_left, "clear of the roster")
+	row = panel.actions().get_global_rect()
+	assert_almost_eq(row.end.x, corner.x, 0.6, "open: the same corner")
+	assert_false(row.intersects(panel._panel.get_global_rect()), "clear of the card")
 	var free := DrawerContainer.free_span(_host.get_viewport())
 	var card_end := panel._panel.get_global_rect().end.x
 	assert_gte(free.x, card_end, "the board's free span starts past the card")
+
+
+## The camera compass stands SHELF_GAP under the action pebbles, right-aligned to their edge, and
+## the welcome card under the compass: none of them overlaps another at 1280x720 and 1920x1080,
+## at the Interface sizes Auto, 100 and 150 (the coordinator's ruling on round 1, 2026-12-01).
+func test_the_compass_and_welcome_card_stand_under_the_pebbles_at_every_size() -> void:
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 100, 150]:
+			var factor := InterfaceSize.factor_for(choice, window)
+			await _assert_corner_clear(InterfaceSize.canvas_units(window, factor), choice)
+
+
+func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
+	for child in _host.get_children():
+		child.free()
+	_host.size = canvas
+	var panel := await _open_panel()
+	var compass := CameraCompass.new()
+	_host.add_child(compass)
+	var welcome := AuthoringWelcome.new()
+	welcome.theme = AuthoringChrome.surface_theme()
+	_host.add_child(welcome)
+	await get_tree().process_frame
+	compass.on_drawers_moved()
+	assert_true(welcome.show_once(), "the welcome card shows")
+	for i in 3:
+		await get_tree().process_frame
+	var at := "%s at %d" % [canvas, choice]
+	var rects: Dictionary = {}
+	for item in AuthoringChrome.ACTION_ITEMS:
+		rects[item["id"]] = panel.actions().button(StringName(item["id"])).get_global_rect()
+	var row := panel.actions().get_global_rect()
+	rects["compass"] = Rect2(compass.target, compass.size)  # where its slide ends
+	rects["welcome"] = welcome.get_global_rect()
+	var names := rects.keys()
+	for i in names.size():
+		var rect: Rect2 = rects[names[i]]
+		assert_true(Rect2(Vector2.ZERO, canvas).encloses(rect), "%s in the window, %s" % [names[i], at])
+		for j in range(i + 1, names.size()):
+			var other: Rect2 = rects[names[j]]
+			assert_false(rect.intersects(other), "%s clear of %s, %s" % [names[i], names[j], at])
+	var dial: Rect2 = rects["compass"]
+	assert_almost_eq(dial.end.x, row.end.x, 0.6, "the compass right-aligned to the pebbles, %s" % at)
+	assert_almost_eq(dial.position.y - row.end.y, CameraCompass.SHELF_GAP, 0.6, "8 px under them")
+	assert_gte((rects["welcome"] as Rect2).position.y, dial.end.y, "the card under the compass")
+
+
+## The critic's P0 on round 3 (2026-12-01): no card at Interface 150 at 720. The capture's job had
+## pressed Paint while Paint was open, which closes the card (the rail's toggle). At 1280x720 and
+## 1920x1080, Interface Auto, 100, 125 and 150, the Paint, Place and Water cards show, tall enough
+## for their choices, inside the window and clear of the rail, the action pebbles and the compass,
+## and the board's free span (where the hint chip centres) starts past them.
+func test_the_card_shows_at_every_interface_size() -> void:
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 100, 125, 150]:
+			var factor := InterfaceSize.factor_for(choice, window)
+			var canvas := InterfaceSize.canvas_units(window, factor)
+			for child in _host.get_children():
+				child.free()
+			_host.size = canvas
+			var panel := await _open_panel()
+			var compass := CameraCompass.new()
+			_host.add_child(compass)
+			await get_tree().process_frame
+			compass.on_drawers_moved()
+			for id: StringName in [&"paint", &"place", &"water"]:
+				panel.show_tool_pane(id)
+				for i in 4:
+					await get_tree().process_frame
+				var at := "%s at %s %d" % [id, canvas, choice]
+				var card := panel._panel.get_global_rect()
+				gut.p("card, %s: %.0f px tall" % [at, card.size.y])
+				assert_true(panel._panel.is_visible_in_tree() and panel.is_open, "open, %s" % at)
+				assert_gt(card.size.y, 200.0, "tall enough for its choices, %s" % at)
+				assert_true(Rect2(Vector2.ZERO, canvas).encloses(card), "in the window, %s" % at)
+				for other: Rect2 in [
+					panel._rail_panel.get_global_rect(),
+					panel.actions().get_global_rect(),
+					Rect2(compass.target, compass.size)
+				]:
+					assert_false(card.intersects(other), "clear of %s, %s" % [other, at])
+				var free := DrawerContainer.free_span(_host.get_viewport())
+				assert_gte(free.x, card.end.x, "the hint chip's span starts past the card, %s" % at)
+
+
+## Round 2's captures at 1280x720: every word on the rail stood right of its disc (the drawer fills
+## its rail before the rail enters the tree), and Redo seemed covered by Save. At 1280x720 and
+## 1920x1080 and the Interface sizes Auto, 100 and 150, with Save saved and unsaved: each word is
+## centred under its disc within 1 px and inside the rail, and no action pebble overlaps another or
+## is narrower than its words and padding.
+func test_the_rail_words_and_action_pebbles_fit_at_every_size() -> void:
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 100, 150]:
+			var factor := InterfaceSize.factor_for(choice, window)
+			var canvas := InterfaceSize.canvas_units(window, factor)
+			for child in _host.get_children():
+				child.free()
+			_host.size = canvas
+			var panel := await _open_panel()
+			var at := "%s at %d" % [canvas, choice]
+			_assert_words_under_discs(panel._rail, at)
+			for dirty: bool in [false, true]:
+				panel.set_dirty(dirty)
+				for i in 3:
+					await get_tree().process_frame
+				_assert_pebbles_fit(panel.actions(), "%s, unsaved %s" % [at, dirty])
+
+
+## The action pebbles lie on the map (round 2's 720 capture: the hollow Redo's words and rim were
+## lost on a dark tree, and it read "Red"): Undo and Redo, off, are the desk's parchment plate,
+## their words 4.5:1 and more on it.
+func test_the_off_undo_and_redo_lie_on_a_parchment_plate() -> void:
+	var panel := await _open_panel()
+	for id: StringName in [AuthoringChrome.ACTION_UNDO, AuthoringChrome.ACTION_REDO]:
+		var pebble := panel.actions().button(id) as Pebble
+		assert_true(pebble.disabled, "%s is off with nothing to do" % id)
+		assert_true(pebble.on_desk and pebble._on_plate(), "%s takes the desk's plate" % id)
+		var plate := pebble.get_theme_stylebox(&"disabled") as StyleBoxFlat
+		assert_true(plate.draw_center, "%s: a filled plate, not the hollow form" % id)
+		var words := pebble.get_theme_color(&"font_color", &"PebbleWordsOffDesk")
+		var ratio := MapPlaceholder.contrast(words, plate.bg_color)
+		gut.p("%s: off words %.2f:1 on the plate" % [id, ratio])
+		assert_gte(ratio, 4.5, "%s: its words on the plate" % id)
+
+
+## Round 3: the first edit widened Save and pushed Undo 81 px left at 720. Save keeps the unsaved
+## width from the start, so the row never moves, and the off plate is a step deeper than a live
+## pebble with its words still 4.5:1 and clearly softer than live words.
+func test_save_keeps_its_width_and_off_reads_quieter() -> void:
+	var panel := await _open_panel()
+	var undo := panel.actions().button(AuthoringChrome.ACTION_UNDO) as Pebble
+	var save := panel.actions().button(AuthoringChrome.ACTION_SAVE) as Pebble
+	var before := [undo.get_global_rect(), save.get_global_rect()]
+	panel.set_dirty(true)
+	for i in 3:
+		await get_tree().process_frame
+	assert_almost_eq(undo.get_global_rect().position.x, (before[0] as Rect2).position.x, 0.5)
+	assert_almost_eq(save.get_global_rect().size.x, (before[1] as Rect2).size.x, 0.5)
+	assert_false(save.is_cut(), "Save . Unsaved whole")
+	var live := save.get_theme_stylebox(&"normal", &"Pebble") as StyleBoxFlat
+	var off := undo.get_theme_stylebox(&"disabled") as StyleBoxFlat
+	assert_ne(off.bg_color, live.bg_color, "the off plate is not a live pebble's fill")
+	assert_eq(off.shadow_size, 0, "and has no contact shadow")
+	var ink := undo.get_theme_color(&"font_color", &"PebbleWords")
+	var soft := undo.get_theme_color(&"font_color", &"PebbleWordsOffDesk")
+	var live_ratio := MapPlaceholder.contrast(ink, live.bg_color)
+	var off_ratio := MapPlaceholder.contrast(soft, off.bg_color)
+	gut.p("words: live %.2f:1, off %.2f:1" % [live_ratio, off_ratio])
+	assert_gte(off_ratio, 4.5)
+	assert_gt(live_ratio - off_ratio, 0.1)
+
+
+func _assert_words_under_discs(rail: IconRail, at: String) -> void:
+	var bounds := rail.get_global_rect().grow(0.5)
+	var worst := 0.0
+	for id: StringName in rail._items:
+		var cell := rail._items[id] as Control
+		var word := cell.get_node(^"Word") as Label
+		var disc := rail.get_global_transform() * rail._chip_of(cell).get_center()
+		var rect := word.get_global_rect()
+		var off := rect.get_center().x - disc.x
+		worst = maxf(worst, absf(off))
+		assert_almost_eq(off, 0.0, 1.0, "%s: its word under its disc, %s" % [id, at])
+		assert_true(bounds.encloses(rect), "%s: its word %s inside the rail, %s" % [id, rect, at])
+	gut.p("rail words, %s: at most %.2f px off their discs" % [at, worst])
+
+
+func _assert_pebbles_fit(row: AuthoringActions, at: String) -> void:
+	var last := Rect2()
+	var least_gap := INF
+	for item in AuthoringChrome.ACTION_ITEMS:
+		var pebble := row.button(StringName(item["id"])) as Pebble
+		var rect := pebble.get_global_rect()
+		var tag := "%s, %s" % [pebble.words, at]
+		var need := pebble._fixed_width() + pebble._words_width()
+		assert_gte(rect.size.x + 0.5, need, "%s: %.1f wide for %.1f" % [tag, rect.size.x, need])
+		var words := pebble.words_label().get_global_rect()
+		assert_lte(words.end.x, rect.end.x - Pebble.PAD + 0.5, "%s: its words inside" % tag)
+		if last.has_area():
+			assert_false(rect.intersects(last), "%s: clear of the pebble before it" % tag)
+			least_gap = minf(least_gap, rect.position.x - last.end.x)
+		last = rect
+	gut.p("action pebbles, %s: least gap %.2f px" % [at, least_gap])
 
 
 func test_the_basics_fit_above_the_fold_of_every_pane_at_720p() -> void:
@@ -578,3 +773,63 @@ func _basics_bottom(pane: Control) -> float:
 			bottom = maxf(bottom, control.get_global_rect().end.y)
 			break
 	return bottom
+
+
+## The critic's P1-1 and P1-2 on round 4 (2026-12-01): the swatch window cut its third row's names,
+## and the picked surface stood out of view. At 1280x720 and 1920x1080, Interface Auto and 150, the
+## window shows whole rows over its band: every swatch in it is whole above the band, or in the
+## sliver under it with its name wholly below the foot; the lead ground is picked, first and whole.
+func test_the_swatch_window_shows_whole_rows_and_the_pick() -> void:
+	var biome := "temperate_forest_summer_s1"
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 150]:
+			var canvas := InterfaceSize.canvas_units(window, InterfaceSize.factor_for(choice, window))
+			for child in _host.get_children():
+				child.free()
+			_host.size = canvas
+			var panel := await _open_panel()
+			panel.ensure_paint_tiles()
+			panel.order_paint_tiles(PackedStringArray([biome]))
+			var at := "%s %d" % [window, choice]
+			for id: StringName in [&"place", &"water", &"paint"]:
+				panel.show_tool_pane(id)
+				for i in 5:
+					await get_tree().process_frame
+				gut.p("card %s, %s: %.0f virtual px" % [id, at, panel._panel.size.y])
+			var lead := AuthoringPaintTiles.biome_grounds(
+				PackedStringArray([biome]), PaletteLibrary.DEFAULT_ROOT
+			)[0]
+			assert_eq(panel.get_paint_surface(), lead, "the lead ground is the pick, %s" % at)
+			var frame := panel.paint_window
+			var picked := frame.picked_tile()
+			assert_eq(picked.get_index(), 0, "the pick leads the Ground group, %s" % at)
+			_assert_whole_rows(frame, at)
+			# Scrolled down a row and back by the wheel, the window still rests on whole rows.
+			var stops := frame.stops()
+			frame.scroll.scroll_vertical = int(stops[1])
+			await get_tree().process_frame
+			_assert_whole_rows(frame, "%s scrolled" % at)
+			frame.reveal()
+			assert_eq(frame.scroll.scroll_vertical, 0, "reveal brings the lead back, %s" % at)
+
+
+func _assert_whole_rows(frame: PaintSwatchWindow, at: String) -> void:
+	var rect := frame.scroll.get_global_rect()
+	var k := rect.size.y / frame.scroll.size.y
+	var foot := rect.end.y - PaintSwatchWindow.SLIVER * k
+	var whole := 0
+	for field: TileField in frame.groups.get_children():
+		for tile: Button in field.tiles.get_children():
+			var r := tile.get_global_rect()
+			if not r.intersects(rect):
+				continue
+			var font_size := tile.get_theme_font_size("font_size")
+			var font_h := tile.get_theme_font("font").get_height(font_size)
+			var pad := tile.get_theme_stylebox("normal").get_margin(SIDE_BOTTOM)
+			var name_top := r.end.y - (font_h + pad) * k
+			var name_cut := name_top < rect.end.y - 0.5 and r.end.y > rect.end.y + 0.5
+			assert_false(name_cut, "%s's name is not cut by the foot, %s" % [tile.text, at])
+			assert_gte(r.position.y, rect.position.y - 0.5, "%s whole at the top, %s" % [tile.text, at])
+			if r.end.y <= foot + 0.5:
+				whole += 1
+	assert_gte(whole, 2 * AuthoringPanel.PAINT_COLUMNS - 1, "two whole rows, %s" % at)

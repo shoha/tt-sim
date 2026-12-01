@@ -25,6 +25,13 @@ const OVERRIDE_TOOLTIP := "Overridden. Right-click to reset to the preset value.
 		overridden = value
 		_refresh_override()
 
+## The caption's variation while not overridden: Caption, or CaptionStrong where a soft word must
+## reach 4.5:1 at 720 (the authoring Paint groups, ui-mix-build r5).
+@export var caption_variation: StringName = &"Caption":
+	set(value):
+		caption_variation = value
+		_refresh_override()
+
 var tiles: TileRow
 ## The caption line's right-aligned note, once show_note() has made it.
 var note: Label
@@ -99,7 +106,7 @@ func _refresh_override() -> void:
 	if not _caption:
 		return
 	# A value changed from its default is a state, so it reads in the state colour.
-	_caption.theme_type_variation = &"CaptionState" if overridden else &"Caption"
+	_caption.theme_type_variation = &"CaptionState" if overridden else caption_variation
 	_caption.tooltip_text = OVERRIDE_TOOLTIP if overridden else ""
 
 

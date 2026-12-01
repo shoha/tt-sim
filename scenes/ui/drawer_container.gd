@@ -90,6 +90,9 @@ const _TAB_BADGE_MARGIN := 4.0
 @export var rail_group_gap: float = IconRail.GROUP_GAP
 ## Rail mode: a state-colour chip behind the active item (IconRail.chip).
 @export var rail_chip: bool = false
+## Rail mode: the items as discs with their words under them and their keys as chips inside the
+## rail (IconRail.discs; the map tools' rail in the mix). The rail is a disc cell wide.
+@export var rail_discs: bool = false
 ## Detached mode (the map tools, card ui-authoring3), left edge only: the rail is a rounded capsule
 ## that stands still FLOAT_MARGIN in from the screen's edge, and the panel is a separate rounded
 ## card FLOAT_GAP to its right that fades and slides in from beside the rail when the drawer opens
@@ -502,7 +505,8 @@ func _build_tab_button() -> void:
 func _build_rail() -> void:
 	# The rail is its items and the panel's side padding, never narrower: the sled places the
 	# panel by tab_width, so a rail wider than it would hang past its own frame.
-	tab_width = maxf(tab_width, rail_item_size + _RAIL_PAD_H * 2.0)
+	var item_w := IconRail.disc_cell_width(rail_item_size) if rail_discs else rail_item_size
+	tab_width = maxf(tab_width, item_w + _RAIL_PAD_H * 2.0)
 	_rail_panel = PanelContainer.new()
 	_rail_panel.name = "RailPanel"
 	_rail_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -519,6 +523,8 @@ func _build_rail() -> void:
 	_rail.indicator_at_end = edge == DrawerEdge.RIGHT or rail_detached
 	_rail.item_size = rail_item_size
 	_rail.chip = rail_chip
+	_rail.discs = rail_discs
+	_rail.show_labels = rail_discs
 	# An item's optional "group" breaks the rail into runs of related tools: a gap where it changes.
 	var group: StringName = &""
 	for item in rail_items:
@@ -527,6 +533,8 @@ func _build_rail() -> void:
 			_rail.add_gap(rail_group_gap)
 		group = item_group
 		_rail.add_item(item["id"], item["icon"], item.get("tooltip", ""))
+		if item.has("word"):
+			_rail.set_item_word(item["id"], String(item["word"]))
 		if item.has("key"):
 			_rail.set_item_key(item["id"], String(item["key"]))
 	_rail.item_pressed.connect(_on_rail_item_pressed)

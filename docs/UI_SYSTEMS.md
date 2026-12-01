@@ -1856,6 +1856,49 @@ full screen. Save keeps the drawer open and shows a success toast.
 
 ### Map building chrome (card ui-authoring, 2026-11-15)
 
+**The mix (UI mix card 4, `ui-mix-build`, 2026-12-01; supersedes the material, the pill, the name
+field and the rail's look below).** Board item 80, "Build it with my note"; plan
+`docs/plans/2026-11-30-ui-mix-build/plan.md` section 1 "Building".
+
+- **Material.** `AuthoringChrome.SURFACE_PAPER := false`: the rail and the card wear the glass leaf,
+  which since UI mix card 1 is the pebble's parchment `#DBD0B3`, one paper tone for both (the
+  mock's lighter rail was not kept).
+- **Name pebble, top left.** `AuthoringNamePebble` (`authoring_name_pebble.gd`) shows the map's
+  name (PebbleWordsStrong) and the soft word "editing" (`NAME_MODE_WORD`) on the `Pebble` plate,
+  `EDGE` (16) from the top, level with the rail's left edge. A double click opens its field
+  (`name_edit`, still `AuthoringPanel.name_edit`, so `name_changed` and `get_map_name` are
+  unchanged); Enter or a click away closes it. The name field at the top of the card is gone.
+- **Actions, top right.** `AuthoringActions` is a row of four `Pebble`s (Undo, Redo, Save, Leave
+  with icon and word, `ACTION_ITEMS["word"]`), `EDGE` in from the top-right corner
+  (`show_at`), Leave a further 8 px apart. Save is `Pebble.Kind.PRIMARY` (sunflower) reading
+  "Save . Unsaved" while dirty, a quiet "Save" when clean. Tooltips go through `Pebble.hint`,
+  which a refit no longer clears. The rail and the card start under the name pebble
+  (`tab_top_margin = AuthoringChrome.RAIL_TOP`, 72). The row is anchored top right and grows
+  leftwards, and it is the camera compass's shelf: it joins `CameraCompass.SHELF_GROUP`, and
+  while it shows (`compass_shelf()`) the compass stands `SHELF_GAP` (8 px) under it,
+  right-aligned to the same edge; `AuthoringWelcome` joins `CameraCompass.BELOW_GROUP` and the
+  compass stands it under itself (`stand_below_compass`). `test_authoring_hubs.gd` checks that no
+  two of them overlap at 1280x720 and 1920x1080 at Interface sizes Auto, 100 and 150.
+- **The rail.** `DrawerContainer.rail_discs` turns on `IconRail.discs`: each item is a plain
+  Control cell (`IconRail.disc_cell_width`, 100 px at the 48 px `RAIL_ITEM_SIZE`) holding a bare
+  glyph button, its word under it (`RailLabel`, the picked word `RailLabelPicked`, ink) and its
+  key as a `KeyChip` (`ItemKey`) placed by `KeyChip.place_inside(cell, CORNER_TOP_RIGHT)`, so
+  every chip stands `KeyChip.CLEAR` (8) inside its cell and the rail, 6 px or more off its disc
+  (the owner's note: never tangent to the rail's edge). The rail draws the discs: the sheet's
+  paper (`PANE`) on an `EDGE` rim with a small shadow at rest, an ink (`STATE`) disc sliding to the
+  pick. The capsule's corners are eased to `RAIL_RADIUS` (28) so the top and bottom chips stay
+  inside them (`AuthoringPanel._round_rail`, re-run on a theme change). `test_icon_rail.gd`
+  checks 4 px or more on screen at every item size and Interface size.
+- **The card.** Its head is the tool's name in Title type, no icon (`AuthoringTitleRow`). Paint's
+  surfaces keep today's albedo crops (`SwatchTextures.palette_thumbnail`, 52 px) inside the mix's
+  round frame (`SwatchFrame`: the corners laid over in the card's surface, a rim, the ink ring
+  3 px outside the disc when picked); the mock's flat dabs are not built.
+- **Kept:** `ToolRegistry`, `ToolDescriptor`, the hubs and `SegmentedTabs`, `AuthoringPanes`,
+  every brush, `fit_height`, `CardDimmer`, `AuthoringWelcome`, Ctrl+Z / Ctrl+S, the letter keys,
+  and the brush ring as `BrushCursor` draws it.
+- **Not built yet:** Size as dots with the `[` `]` chips and Softness / Strength as sliders in the
+  main flow (the panes keep `build_size_row` and the Advanced foldout); see the card's handoff.
+
 **Round 3 (card ui-authoring3, 2026-11-16; supersedes the rail, footer and card-on-rail sentences
 below).** The rail is one column of seven tools (`ToolRegistry.rail_tools`: Biome, Place, Sculpt,
 Paint, Water, Build, Fire). `DrawerContainer.rail_detached` stands the rail still as a rounded
