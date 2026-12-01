@@ -12,6 +12,11 @@ extends RefCounted
 ## Hides a pane's own title: the card's title row (AuthoringTitleRow) names the tool, and the pane
 ## keeps its one-line summary.
 static func hide_titles(pane: Control) -> void:
+	# A pane in Paint's order (Paint, Place, Water: ui-mix-build r5) hid its whole header and keeps
+	# its lead in More at the foot, so no line under the choices may be lifted up as a lead.
+	var own := pane.get_child(0) as MenuHeader if pane.get_child_count() > 0 else null
+	if own != null and not own.visible:
+		return
 	# A pane with its own lead line (a direct "...Hint" caption) gets one lead only: the header's
 	# summary would be a second, saying the same in other words.
 	var has_lead := false
@@ -184,13 +189,20 @@ static func biome(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 ## Place: one foldout per palette biome (headed by its thumbnail), holding a tile per
 ## species big enough to place by hand. The selected biome's group starts open.
 static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
+	# Paint's order (ui-mix-build r5): the choices first, the lead and the gestures in More at the
+	# foot; the card's title row names the tool, so the header stays hidden.
 	var pane := _column("PlacePane", "PlaceHeader", tool)
-	add_help(
-		pane,
-		"PlaceHint",
-		"Pick one, then click the map. Drag while pressed to turn it.",
+	(pane.get_child(0) as Control).visible = false
+	var more := AuthoringChrome.more_foldout(
+		"PlaceHintMore",
 		"Over a placed one, Shift + scroll resizes it and right-click or Delete removes it."
 	)
+	more.add_child(
+		AuthoringChrome.help_label(
+			"PlaceHint", "Pick one, then click the map. Drag while pressed to turn it."
+		)
+	)
+	more.move_child(more.get_child(more.get_child_count() - 1), 0)
 	var foldouts: Array[Foldout] = []
 	for entry in by_display_name(PaletteLibrary.biomes(panel.palette_root)):
 		var biome_id := String(entry["id"])
@@ -232,6 +244,7 @@ static func place(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 		if i == 1:
 			pane.add_child(others)
 		pane.add_child(foldouts[i])
+	pane.add_child(more)
 	return pane
 
 
@@ -291,33 +304,28 @@ static func sculpt(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	return pane
 
 
-## Paint, in the mix's order (ui-mix-build r4): the choices first, the surface groups (filled by
-## AuthoringPanel.ensure_paint_tiles()) in a window of three rows of three that scrolls inside,
-## then Size and Strength (the brush's radius and flow; it has no softness), and the lead and the
-## gestures behind More. The card's title row names the tool, so the pane's header stays hidden.
+## Paint, in the mix's order (ui-mix-build r4, r5): the choices first, the surface groups (filled by
+## AuthoringPanel.ensure_paint_tiles()) in a PaintSwatchWindow of two whole rows of three over a
+## band, then Size and Strength (the brush's radius and flow; it has no softness), and the lead and
+## the gestures behind More. The card's title row names the tool, so the pane's header stays hidden.
 static func paint(panel: AuthoringPanel, tool: ToolDescriptor) -> Control:
 	var pane := _column("PaintPane", "PaintHeader", tool)
 	(pane.get_child(0) as Control).visible = false
-	var window := ScrollContainer.new()
-	window.name = "PaintSwatches"
-	window.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	window.custom_minimum_size = Vector2(0, AuthoringPanel.PAINT_WINDOW_H)
-	var groups := VBoxContainer.new()
-	groups.name = "PaintGroups"
-	groups.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	groups.theme_type_variation = &"BoxContainerSnug"
-	window.add_child(groups)
+	var window := PaintSwatchWindow.new()
+	panel.paint_window = window
 	for group in AuthoringPanel.PAINT_GROUPS:
 		var field := TileField.new()
 		field.name = "Paint" + String(group.caption) + "Field"
 		field.caption = String(group.caption)
+		field.caption_variation = &"CaptionStrong"
 		field.tiles.photo_icons = true
-		# Names break between words, so three columns hold (whole names took two: round 3).
-		field.tiles.wrap_labels = true
-		field.tiles.tile_min_size = AuthoringPanel.PAINT_TILE_SIZE
+		# One line per name, ending in an ellipsis with the name in the tooltip (round 5: a wrapped
+		# "Forest floor litter" lost its second line to the window's edge).
+		field.tiles.one_line_labels = true
+		field.tiles.tile_min_size = AuthoringPanel.PAINT_SWATCH_SIZE
 		field.tiles.columns = AuthoringPanel.PAINT_COLUMNS
 		field.tiles.selection_changed.connect(panel._paint.on_tile.bind(field.tiles))
-		groups.add_child(field)
+		window.add_group(field)
 		panel.paint_fields[group.role] = field
 	pane.add_child(window)
 	pane.add_child(panel.build_size_row("Paint"))

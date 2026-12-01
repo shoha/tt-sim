@@ -8,7 +8,8 @@ extends RefCounted
 ## calls it under the loading screen, through AuthoringPanel.ensure_paint_tiles). The swatches can
 ## warm up on workers as an open begins (start_swatches, SwatchTextures). The Built tiles are
 ## ordered for the map (order_tiles): the path surfaces of the biomes on it first, then the rest in
-## palette order; until the author picks a surface, the first of them is the one selected.
+## palette order. The Ground tiles lead with the map biomes' own ground by coverage (biome_grounds);
+## until the author picks a surface, the first of those is the one selected (ui-mix-build r5).
 ##
 ## The panel keeps the fields (AuthoringPanel.paint_fields, filled by AuthoringPanes.paint) and the
 ## public Paint functions its callers use, which call these; this keeps the tile buttons and the
@@ -109,9 +110,19 @@ func _apply_order() -> void:
 		if ground != null and tile != null and tile.get_parent() == ground.tiles:
 			ground.tiles.move_child(tile, lead)
 			lead += 1
+	# Until the author picks, the map's lead ground is the pick (ui-mix-build r5: Grass on a meadow,
+	# first and ringed, where a picked Dirt track stood out of view), else its first path.
 	if not _picked:
+		var grounds := biome_grounds(_order_biomes, root)
 		var listed := listed_paths(built, _order_biomes, root)
-		select_surface(listed[0] if not listed.is_empty() else LibraryBindings.paint_default())
+		var pick := LibraryBindings.paint_default()
+		for surface in grounds:
+			if _tiles.has(surface):
+				pick = surface
+				break
+		if pick == LibraryBindings.paint_default() and not listed.is_empty():
+			pick = listed[0]
+		select_surface(pick)
 
 
 ## The Built tiles' order for a map with `biome_ids` on it: every listed biome's path_surfaces, in
@@ -127,16 +138,28 @@ static func paint_order(
 	return order
 
 
-## The ground surfaces of the palette biomes `biome_ids` (each biome's ground_surface, in biome
-## order, deduplicated).
+## The ground surfaces of the palette biomes `biome_ids` by coverage, in biome order and
+## deduplicated: each biome's ground_surface (the rest of its floor), then its ground_accents by
+## their coverage, the widest first (ui-mix-build r5: the dominant ground leads the pane).
 static func biome_grounds(biome_ids: PackedStringArray, root: String) -> Array[String]:
 	var grounds: Array[String] = []
 	for biome_id in biome_ids:
-		var ground := SurfaceStore.runtime_name(
-			String(PaletteLibrary.biome(biome_id, root).get("ground_surface", ""))
+		var biome := PaletteLibrary.biome(biome_id, root)
+		var accents: Array = (biome.get("ground_accents", []) as Array).duplicate()
+		accents.sort_custom(
+			func(a: Variant, b: Variant) -> bool:
+				return float((a as Dictionary).get("coverage", 0.0)) > float(
+					(b as Dictionary).get("coverage", 0.0)
+				)
 		)
-		if ground != "" and not ground in grounds:
-			grounds.append(ground)
+		var names: Array[String] = [String(biome.get("ground_surface", ""))]
+		for accent: Variant in accents:
+			if accent is Dictionary:
+				names.append(String((accent as Dictionary).get("surface", "")))
+		for surface in names:
+			var ground := SurfaceStore.runtime_name(surface)
+			if ground != "" and not ground in grounds:
+				grounds.append(ground)
 	return grounds
 
 
@@ -204,6 +227,9 @@ func select_surface(surface: String) -> void:
 	for field: TileField in _panel.paint_fields.values():
 		var id := tile_id(surface)
 		field.tiles.select(id if field.tiles.has_tile(id) else &"")
+	# A pick made in code (the map's lead ground, a stroke's undo) scrolls into view.
+	if _panel.paint_window != null:
+		_panel.paint_window.reveal_soon()
 
 
 ## The surface picked in the Paint pane.

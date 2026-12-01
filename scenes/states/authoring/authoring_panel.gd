@@ -132,9 +132,9 @@ const PAINT_GROUPS: Array[Dictionary] = [
 const PAINT_TILE_SIZE := Vector2(64, 84)
 const PAINT_THUMB_PX := 52
 const PAINT_COLUMNS := 3
-## The swatch window's height: the first caption and three rows of three, with a sliver of the next
-## row showing that it scrolls, so Size and Strength stand under nine surfaces (the mock's order).
-const PAINT_WINDOW_H := 300.0
+## The authoring Paint swatch's least size: a one-line name under the picture (the tile grows to
+## its picture and name; PaintSwatchWindow shows two whole rows of them over a band).
+const PAINT_SWATCH_SIZE := Vector2(64, 60)
 ## Paint tile ids (and node names) are this prefix plus the palette surface name.
 const PAINT_TILE_PREFIX := "paint_"
 ## The surface the Paint tool starts with: a path is what a new map most often wants. The legacy
@@ -154,6 +154,8 @@ var sculpt_field: TileField
 var place_rows: Dictionary = {}
 ## Paint tiles: role -> TileField (built by ensure_paint_tiles()).
 var paint_fields: Dictionary = {}
+## The Paint pane's swatch window, which holds paint_fields (AuthoringPanes.paint).
+var paint_window: PaintSwatchWindow
 ## The Water tool's pane (its tiles and Advanced rows).
 var water_pane: WaterToolPane
 ## The Bridge tool's pane (its kind tiles).
@@ -547,6 +549,7 @@ func build_size_row(prefix: String) -> PropertyRow:
 	size_row.value = BrushTool.session_radius
 	size_row.hint_low = "Small"
 	size_row.hint_high = "Large"
+	size_row.strong_hints = true
 	size_row.formatter = func(value: float) -> String: return "%.1f m" % value
 	size_row.value_changed.connect(func(value: float) -> void: brush_size_changed.emit(value))
 	_size_rows.append(size_row)
@@ -576,6 +579,7 @@ func build_strength_row(prefix: String) -> PropertyRow:
 	strength_row.value = BrushTool.session_flow
 	strength_row.hint_low = "Gentle"
 	strength_row.hint_high = "Strong"
+	strength_row.strong_hints = true
 	strength_row.value_changed.connect(
 		func(value: float) -> void: brush_strength_changed.emit(value)
 	)

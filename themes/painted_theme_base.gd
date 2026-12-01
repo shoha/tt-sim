@@ -96,11 +96,12 @@ func _define_labels() -> void:
 		"BodyOff", "Label", {font = font_caption, font_size = SIZE_BODY, font_color = soft}
 	)
 	define_variant_style("Caption", "Label", caption)
+	# Soft words on a tool card (Paint's groups, More, slider ends): 700 reads 4.5:1 at 720 (r5).
+	define_variant_style("CaptionStrong", "Label", inherit(caption, {font = font_label}))
 	# A foldout title that heads a group of choices (the Place pane's biomes): the caption's size
 	# in ink, since the soft role on paper is grey for a row the eye must find (C6).
 	define_variant_style("FoldoutTitle", "Label", inherit(caption, {font_color = text}))
-	# A caption standing on the sky (the title's version): the caption's size in ink, since the
-	# soft role reads on paper but not on every mood's sky.
+	# A caption on the sky (the title's): ink, since the soft role fails on some moods' skies.
 	define_variant_style("SkyCaption", "Label", inherit(caption, {font_color = text}))
 	# A value that differs from its default reads in the state role (ink: what is).
 	var in_state := {font_color = c(ThemeColors.STATE)}
@@ -115,8 +116,7 @@ func _define_labels() -> void:
 		"BodyDanger", "Label", inherit({font = font_body, font_size = SIZE_BODY}, in_danger)
 	)
 	define_variant_style("CaptionDanger", "Label", inherit(caption, in_danger))
-	# A code someone reads aloud (the room code): Nunito 700 with its tabular figures and a
-	# little air between the glyphs.
+	# The room code, read aloud: Nunito 700, tabular figures, a little air between glyphs.
 	define_variant_style("Code", "Label", {font = font_code, font_size = SIZE_HEADING})
 	# Names the earlier scenes use, kept as aliases of the roles above.
 	define_variant_style("H1", "Label", title)
@@ -126,8 +126,7 @@ func _define_labels() -> void:
 	define_variant_style("Count", "Label", {font = font_count, font_size = SIZE_BODY})
 	define_variant_style("SectionHeader", "Label", heading)
 	define_variant_style("PanelHeader", "Label", heading)
-	# One word under a rail icon (Unsaved under Save), narrow enough for a 46 px item.
-	# (and the key in a rail item's corner: the caption size, the 14 px floor, T2).
+	# One word under a rail icon (Unsaved under Save) or a rail item's key: caption size (T2).
 	define_variant_style("RailNote", "Label", inherit(caption, {font_size = SIZE_CAPTION}))
 	# A rail item's key and word: ink, not the soft role (a key 2.8:1 on a picked wash in round 3; a
 	# tab word 3.8:1 at 720, ui-mix-settings r4), cream on the picked item's ink pebble.

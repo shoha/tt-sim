@@ -247,7 +247,9 @@ func test_each_tab_shows_its_old_pane_and_picks_its_old_tool() -> void:
 func _leads(pane: Control) -> Array[String]:
 	var leads: Array[String] = []
 	for child in pane.get_children():
-		if child is MenuHeader and (child as MenuHeader).caption_label.visible:
+		if child is MenuHeader and (child as MenuHeader).is_visible_in_tree() and (
+			(child as MenuHeader).caption_label.visible
+		):
 			leads.append((child as MenuHeader).caption_label.text)
 		elif (
 			child is Label
@@ -280,8 +282,18 @@ func test_every_hub_tab_shows_exactly_one_lead() -> void:
 		if tab != PlaceTool.ID:
 			panel.hub_tabs(rail).tab(tab).button_pressed = true
 		var leads := _leads(panel._stack.get_pane(panel._stack.current))
-		assert_eq(leads.size(), 1, "%s / %s shows one lead, not %s" % [rail, tab, leads])
 		var pane: Control = panel._stack.get_pane(panel._stack.current)
+		if tab == PlaceTool.ID:
+			# Paint's order (ui-mix-build r5): choices, sliders, then More at the foot, the lead in it.
+			assert_eq(leads.size(), 0, "%s / %s: no lead above the choices" % [rail, tab])
+			var last: Control = null
+			for child in pane.get_children():
+				if child is Control and (child as Control).visible:
+					last = child
+			assert_true(String(last.name).ends_with("HintMore"), "%s / %s: More at the foot" % entry)
+			assert_not_null(last.find_child("*Hint", true, false), "%s / %s: the lead in More" % entry)
+			continue
+		assert_eq(leads.size(), 1, "%s / %s shows one lead, not %s" % [rail, tab, leads])
 		var first_label := ""
 		var headed := false  # the lead is the header's summary (Buildings, Villages)
 		for child in pane.get_children():
@@ -760,3 +772,63 @@ func _basics_bottom(pane: Control) -> float:
 			bottom = maxf(bottom, control.get_global_rect().end.y)
 			break
 	return bottom
+
+
+## The critic's P1-1 and P1-2 on round 4 (2026-12-01): the swatch window cut its third row's names,
+## and the picked surface stood out of view. At 1280x720 and 1920x1080, Interface Auto and 150, the
+## window shows whole rows over its band: every swatch in it is whole above the band, or in the
+## sliver under it with its name wholly below the foot; the lead ground is picked, first and whole.
+func test_the_swatch_window_shows_whole_rows_and_the_pick() -> void:
+	var biome := "temperate_forest_summer_s1"
+	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
+		for choice: int in [InterfaceSize.AUTO, 150]:
+			var canvas := InterfaceSize.canvas_units(window, InterfaceSize.factor_for(choice, window))
+			for child in _host.get_children():
+				child.free()
+			_host.size = canvas
+			var panel := await _open_panel()
+			panel.ensure_paint_tiles()
+			panel.order_paint_tiles(PackedStringArray([biome]))
+			var at := "%s %d" % [window, choice]
+			for id: StringName in [&"place", &"water", &"paint"]:
+				panel.show_tool_pane(id)
+				for i in 5:
+					await get_tree().process_frame
+				gut.p("card %s, %s: %.0f virtual px" % [id, at, panel._panel.size.y])
+			var lead := AuthoringPaintTiles.biome_grounds(
+				PackedStringArray([biome]), PaletteLibrary.DEFAULT_ROOT
+			)[0]
+			assert_eq(panel.get_paint_surface(), lead, "the lead ground is the pick, %s" % at)
+			var frame := panel.paint_window
+			var picked := frame.picked_tile()
+			assert_eq(picked.get_index(), 0, "the pick leads the Ground group, %s" % at)
+			_assert_whole_rows(frame, at)
+			# Scrolled down a row and back by the wheel, the window still rests on whole rows.
+			var stops := frame.stops()
+			frame.scroll.scroll_vertical = int(stops[1])
+			await get_tree().process_frame
+			_assert_whole_rows(frame, "%s scrolled" % at)
+			frame.reveal()
+			assert_eq(frame.scroll.scroll_vertical, 0, "reveal brings the lead back, %s" % at)
+
+
+func _assert_whole_rows(frame: PaintSwatchWindow, at: String) -> void:
+	var rect := frame.scroll.get_global_rect()
+	var k := rect.size.y / frame.scroll.size.y
+	var foot := rect.end.y - PaintSwatchWindow.SLIVER * k
+	var whole := 0
+	for field: TileField in frame.groups.get_children():
+		for tile: Button in field.tiles.get_children():
+			var r := tile.get_global_rect()
+			if not r.intersects(rect):
+				continue
+			var font_size := tile.get_theme_font_size("font_size")
+			var font_h := tile.get_theme_font("font").get_height(font_size)
+			var pad := tile.get_theme_stylebox("normal").get_margin(SIDE_BOTTOM)
+			var name_top := r.end.y - (font_h + pad) * k
+			var name_cut := name_top < rect.end.y - 0.5 and r.end.y > rect.end.y + 0.5
+			assert_false(name_cut, "%s's name is not cut by the foot, %s" % [tile.text, at])
+			assert_gte(r.position.y, rect.position.y - 0.5, "%s whole at the top, %s" % [tile.text, at])
+			if r.end.y <= foot + 0.5:
+				whole += 1
+	assert_gte(whole, 2 * AuthoringPanel.PAINT_COLUMNS - 1, "two whole rows, %s" % at)
