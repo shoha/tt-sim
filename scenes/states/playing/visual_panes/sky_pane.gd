@@ -75,13 +75,16 @@ func _build() -> void:
 		var painted: Texture2D = null
 		if EnvironmentPresets.SKY_PRESETS.has(key):
 			painted = SwatchTextures.sky_gradient(key)
-		_sky_field.tiles.add_tile(
+		var tile := _sky_field.tiles.add_tile(
 			StringName(key),
 			spec[1],
 			spec[2],
 			EnvironmentPresets.get_sky_preset_description(key),
 			painted
 		)
+		# The sky is its own picture: the Tile's ink tint turned every one near-black.
+		if painted:
+			TileRow.untint(tile)
 	_sky_tiles = _sky_field.tiles
 	_sky_tiles.set_tile_visible(&"map_default", false)
 	_sky_tiles.selection_changed.connect(_on_sky_selected)
@@ -120,6 +123,7 @@ func _build() -> void:
 		0.01,
 		{
 			"show_check": true,
+			"check_text": "On",
 			"exp_edit": true,
 			"allow_greater": true,
 			"hint_low": "Thin",

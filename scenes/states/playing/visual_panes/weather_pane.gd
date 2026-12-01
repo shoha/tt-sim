@@ -7,11 +7,12 @@ extends LevelEditPane
 
 signal weather_changed(overrides: Dictionary)
 
-## [kind, label, icon]. WeatherSettings field is "<kind>_intensity".
+## [kind, label, icon]. WeatherSettings field is "<kind>_intensity". No Fog tile: its fog_intensity
+## only thickened the Environment fog that Sky's Fog row sets (WeatherRenderer._transition_fog), so
+## the one fog lives in Sky (critic r3 P2, two fogs); a saved fog_intensity still renders.
 const KINDS := [
 	["rain", "Rain", "cloud-rain"],
 	["snow", "Snow", "snowflake"],
-	["fog", "Fog", "mist"],
 	["wind", "Wind", "wind"],
 ]
 const DEFAULT_INTENSITY := 0.5

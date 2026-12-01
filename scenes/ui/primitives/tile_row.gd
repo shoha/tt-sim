@@ -104,14 +104,7 @@ func add_tile(
 	if photo_icons and tile.icon:
 		tile.add_theme_constant_override("icon_max_width", tile.icon.get_width())
 		tile.expand_icon = photo_fill
-		for state in [
-			"icon_normal_color",
-			"icon_hover_color",
-			"icon_pressed_color",
-			"icon_hover_pressed_color",
-			"icon_focus_color",
-		]:
-			tile.add_theme_color_override(state, Color.WHITE)
+		untint(tile)
 		# Disabled, the picture fades toward the paper (the theme's PictureTile, ruling 4); the pick
 		# ring lies over its frame (ruling 2).
 		PickRingOverlay.attach(tile)
@@ -127,6 +120,19 @@ func add_tile(
 	_tiles[id] = tile
 	_fit_columns()
 	return tile
+
+
+## Draws `tile`'s icon in its own colours in every enabled state: a picture, not a glyph the theme
+## tints with its ink (a word tile carrying a painted sky read near-black, ui-play-polish r3 P1).
+static func untint(tile: Button) -> void:
+	for state in [
+		"icon_normal_color",
+		"icon_hover_color",
+		"icon_pressed_color",
+		"icon_hover_pressed_color",
+		"icon_focus_color",
+	]:
+		tile.add_theme_color_override(state, Color.WHITE)
 
 
 ## The placeholder picture's size in a tile of `tile_size`: the tile's width less its pads, half

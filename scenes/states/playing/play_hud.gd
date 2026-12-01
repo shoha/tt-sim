@@ -229,10 +229,13 @@ func settle() -> void:
 		_sections.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 
-## A section pebble wears its word while picked or focused.
+## A section pebble wears its word while it holds keyboard focus. Open, it reads picked and the
+## card's heading under it names the section, so a click never widens it: the row stays still
+## under the pointer (critic r3 P2, the clicked icon jumped about 80 px) and the name is not said
+## twice (r3 P3). A click's focus is hidden focus, which has_focus(true) does not count.
 func _word_section(id: StringName) -> void:
 	var pebble := _section_pebbles[id] as Pebble
-	pebble.words = pebble.hint if id == _picked_section or pebble.has_focus() else ""
+	pebble.words = pebble.hint if pebble.has_focus(true) else ""
 
 
 ## The rect the compass stands under (CameraCompass.SHELF_GROUP): the time pebble's, in canvas

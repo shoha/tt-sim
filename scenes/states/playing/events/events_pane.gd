@@ -188,6 +188,8 @@ func _ready() -> void:
 	notice.visible = false
 	add_child(notice)
 	preset_field = _tiles_field("EventsPresetField", EventPresets.HEADING, EventPresets.all())
+	# "Topple trees" stood about 5 px from its rim (critic r3 P2): a long name takes two lines.
+	preset_field.tiles.wrap_labels = true
 	add_child(preset_field)
 	preset_note = _caption("EventsPresetNote", NO_BRIDGE)
 	preset_note.visible = false

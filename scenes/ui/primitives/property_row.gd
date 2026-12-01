@@ -46,6 +46,12 @@ const STACKED_ROW_GAP := 8.0
 @export var show_slider: bool = true
 @export var show_color: bool = false
 @export var show_check: bool = false
+## The check's own words ("On"), so it says what it turns (W7); "" for a bare check.
+@export var check_text: String = "":
+	set(value):
+		check_text = value
+		if _check:
+			_check.text = value
 @export var min_value: float = 0.0:
 	set(value):
 		min_value = value
@@ -252,6 +258,7 @@ func _build_row() -> void:
 	if show_check:
 		_check = CheckBox.new()
 		_check.name = "Check"
+		_check.text = check_text
 		_check.toggled.connect(_on_check_toggled)
 		# At the end of the label's line, a check no taller than the label (CheckInline).
 		if stacked:
