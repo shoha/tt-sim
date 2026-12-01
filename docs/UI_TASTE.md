@@ -653,3 +653,6 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   (a shorter, darker icon strip glued to the card's side) reads wrong; the earlier approach was a smaller floating
   bar beside the card, and other treatments are welcome. The play polish card shows options on whole screens (the
   critic's P2-a, a second paper with icon-only tabs, is the same point).
+- **2026-12-01** Urbanist in the game (board item 111, merged 2be371ec; Nunito against Urbanist on title, Settings,
+  Paint and the play screen's Visuals card at 720): "Good", no note. Closes the type change; the bare 1 (reads as l at
+  caption size) is fixed by card ui-type-digits, which the item named.
