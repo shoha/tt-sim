@@ -189,7 +189,7 @@ func _on_visuals_closed() -> void:
 
 
 func _on_tokens_pressed() -> void:
-	_browser.call(&"_on_button_toggled", not _browser.visible)
+	_browser.call(&"set_open", not _browser.visible)
 
 
 func _on_measure_pressed() -> void:
@@ -416,7 +416,7 @@ func _on_level_cleared() -> void:
 	_update_hud()
 	# The browser closes with the map.
 	if _browser.visible:
-		_browser.call(&"_on_button_toggled", false)
+		_browser.call(&"set_open", false)
 	# Close the edit drawer if open. The unsaved edits belonged to the level that
 	# just went away, so there is nothing left to prompt about.
 	if level_edit_panel:

@@ -445,10 +445,10 @@ static func _dismiss(base: Node) -> String:
 
 
 static func _browser(base: Node, open: bool) -> String:
-	var toggle := base.find_child("ToggleAssetBrowserButton", true, false) as Button
-	if toggle == null:
-		return "no Add Token button"
-	toggle.button_pressed = open
+	var browser := base.find_child("AssetBrowserContainer", true, false)
+	if browser == null:
+		return "no asset browser"
+	browser.call(&"set_open", open)
 	var owner := base.get_viewport().gui_get_focus_owner()
 	return (
 		"browser %s, focus on %s"
