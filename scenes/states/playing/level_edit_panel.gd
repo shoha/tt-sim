@@ -70,7 +70,8 @@ const RAIL_ITEMS: Array[Dictionary] = [
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
 const RAIL_FOOTER_ITEMS: Array[Dictionary] = [
-	{"id": &"values", "icon": "hash", "tooltip": "Show values"},
+	# A drawn gauge, not the "#" (it read as a typed character, heavier than its neighbours).
+	{"id": &"values", "icon": "gauge", "tooltip": "Show values"},
 ]
 ## How long the foot takes to fade in when the first change stands.
 const FOOT_FADE_S := 0.18

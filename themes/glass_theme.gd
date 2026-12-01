@@ -1,5 +1,5 @@
 @tool
-extends "res://themes/painted_theme_base.gd"
+extends "res://themes/painted_theme_pebbles.gd"
 
 ## The glass leaf of the Painted Table theme: anything shown while play continues (the HUD,
 ## drawers, the hint bar, the token menu, toasts). Set on each in-play UI root through

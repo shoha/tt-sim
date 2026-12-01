@@ -1,5 +1,5 @@
 @tool
-extends "res://themes/painted_theme_base.gd"
+extends "res://themes/painted_theme_pebbles.gd"
 
 ## The paper leaf of the Painted Table theme: anything that stops play (menus, dialogs,
 ## pause, confirms). The project default theme (project.godot theme/custom).

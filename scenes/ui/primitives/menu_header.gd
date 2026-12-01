@@ -13,6 +13,8 @@ var title_label: Label
 var caption_label: Label
 ## Null until setup() is called with closable = true.
 var close_button: IconButton
+## The soft rule under the header (a host may hide it when its own rule heads the page).
+var rule: HSeparator
 
 var _row: HBoxContainer
 
@@ -34,7 +36,9 @@ func _init() -> void:
 	caption_label.theme_type_variation = &"Caption"
 	caption_label.visible = false
 	add_child(caption_label)
-	add_child(HSeparator.new())
+	rule = HSeparator.new()
+	rule.name = "Rule"
+	add_child(rule)
 
 
 ## Safe to call before or after the header enters the tree, and safe to call

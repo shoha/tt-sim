@@ -60,6 +60,9 @@ func _ready() -> void:
 
 	# Listen for state changes via the EventBus (no Root import needed)
 	EventBus.state_changed.connect(_on_state_changed)
+	# A slider draws its knob lit for the pointer and for focus alike; the focus ring is drawn
+	# round a focused slider apart from that (SliderFocus), so hover is never focus.
+	get_viewport().gui_focus_changed.connect(SliderFocus.on_focus_changed)
 
 	UiMotion.user_reduce = UiPreferences.load_reduce_motion()
 	_interface_size = UiPreferences.load_interface_size()

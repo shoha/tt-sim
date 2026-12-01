@@ -199,4 +199,7 @@ func test_rail_items_and_indicator_sit_inside_the_rail() -> void:
 		assert_true(inner.grow(0.5).encloses(chip), "the chip is inside the rail")
 		var picked: Control = drawer._rail._buttons[&"a"]
 		assert_true(chip.has_point(picked.get_global_rect().get_center()), "behind the picked item")
-		assert_eq(picked.theme_type_variation, &"IconButtonActive", "an ink pebble, cream glyph")
+		assert_eq(picked.theme_type_variation, &"RailGlyphActive", "an ink pebble, cream glyph")
+		var other: Control = drawer._rail._buttons[&"b"]
+		assert_eq(other.theme_type_variation, &"RailGlyph", "a bare rail glyph at 24 px")
+		assert_eq(other.get_theme_constant(&"icon_max_width"), 24)

@@ -63,6 +63,10 @@ const PARCHMENT := Color("#DBD0B3")
 ## (C6) and the soft words keep 4.5:1 on both (5.1 and 4.7).
 const PARCHMENT_HOVER := Color("#D5CAAC")
 const PARCHMENT_PRESS := Color("#CEC2A3")
+## A pebble pressed (UI mix card 2 round 3): a pebble's hover takes PARCHMENT_PRESS, a clear
+## step (the hover's 6 levels read as none), and its press this one deeper; ink keeps 6.7:1 on
+## it and the pebble's soft words 4.8.
+const PARCHMENT_DEEP := Color("#C4B897")
 ## Fields, settings cards, the room code field.
 const CARD_INSET := Color("#F1EBD9")
 ## Words, and what is picked: an ink fill with cream words, or an ink ring (8.5:1 on
@@ -75,6 +79,23 @@ const INK_PRESS := Color("#1C2319")
 const INK_SOFT := Color("#475143")
 ## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
 const PEBBLE_SOFT := Color("#3F483B")
+## What cannot act, its words and glyphs, on every leaf and kind (UI mix card 2 round 4: the soft
+## inks lean green, G above R, and read cool grey on the cream): a warm soft ink at INK_SOFT's
+## lightness, R above G, 8.0:1 on the sheet and 5.4 on the parchment.
+const INK_OFF := Color("#574C42")
+## INK_OFF on the parchment (the glass leaf): a step deeper, 7.5:1 (INK is 8.5), since the hollow
+## controls' words there measured 3.6 to 4.1:1 at 720 from 5.4 nominal, and the read-only field's
+## 4.4 from 7.0 (the small face's antialiasing). The hollow form, not the ink, says "off" there.
+const INK_OFF_DEEP := Color("#413830")
+## The info toast's glyph disc (round 4, the critic: a lake tint leaned from the cream at the
+## discs' lightness read grey, b* +1.6): a clear lake at CIELAB L* 83, b* -20, so it sits at its
+## siblings' lightness and reads blue.
+const LAKE_DISC := Color("#B2D2F4")
+## The glass leaf's raised fill (round 4, the critic: pebbles and tiles on the parchment were the
+## ground's own colour, seen by rim and shadow alone): the parchment a clear step lighter, CIELAB
+## L* 89.9 against 83.6 (delta 6.3), so a pebble stands off a parchment ground and still sits a
+## step into the board's light.
+const PARCHMENT_RAISED := Color("#EAE2CB")
 ## The one bright fill per screen (Open a room with this map, Start play, Save, Done), ink
 ## words on it. Hover and press a step deeper at sunflower's OKLCH hue (linear light 0.91 and
 ## 0.77 of rest), so ink keeps 7.2, 6.5 and 5.7:1.
@@ -101,14 +122,16 @@ const BRICK := Color("#892C1C")
 ## Warning marks (the alert triangle, the amber budget mark; their words stay ink): ochre deep
 ## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; ochre was 1.4).
 const OCHRE_INK := Color("#94651C")
-## The seat colours: a player's disc and initial; none near sunflower or ink.
+## The seat colours: a player's disc and initial; none near sunflower or ink. Deep enough that
+## the cream initial holds 6.5:1 (UI mix card 2 round 3: at 4.8 the 9 px letter read about 3.3:1
+## at 720 once anti-aliased).
 const SEATS: Array[Color] = [
-	Color("#C2462B"),
-	Color("#2F6A98"),
-	Color("#A8457C"),
-	Color("#3F7A3A"),
-	Color("#6E4E9E"),
-	Color("#1F6F78"),
+	Color("#9F3923"),
+	Color("#2A5F89"),
+	Color("#923C6C"),
+	Color("#356631"),
+	Color("#6B4C99"),
+	Color("#1C646C"),
 ]
 ## Persimmon and lake ramps (C8): hover and press each a step deeper at the same OKLCH hue,
 ## hover 0.4 of the way from rest to press in lightness and chroma (persimmon L 0.537, 0.511,
@@ -192,10 +215,11 @@ const SKY_TOP := Color("#A8D2E8")
 const SKY_LOW := Color("#F4DDB4")
 ## The stop-play scrim (C4), used with blur.
 const SCRIM := Color("#2B2140", 0.30)
-## Shadows are in the pebble's shade green (the mix; the warm brown of the first
-## recommendation read as a beige lip over the sky).
-const SHADOW_REST := Color("#24493C", 0.20)
-const SHADOW_LIFTED := Color("#24493C", 0.28)
+## A sheet's and a card's shadow on paper: the scrim's plum (the warm brown of the first
+## recommendation read as a beige lip over the sky; the pebble's shade green, G above R, read
+## grey on the cream, UI mix card 2 round 3). The pebble keeps its board shade (PEBBLE_SHADOW).
+const SHADOW_REST := Color("#2B2140", 0.20)
+const SHADOW_LIFTED := Color("#2B2140", 0.28)
 ## Under glass: a plum near-black rather than pure black (C4).
 const SHADOW_GLASS := Color("#0E0B14", 0.25)
 
@@ -209,11 +233,15 @@ const SURFACE_INSET := &"surface_inset"
 ## Hover and press wash a raised control deeper, never lighter (C6), on paper and on glass.
 const SURFACE_HOVER := &"surface_hover"
 const SURFACE_PRESS := &"surface_press"
+## A pebble pressed: a step past SURFACE_PRESS, which is a pebble's hover.
+const SURFACE_DEEP := &"surface_deep"
 const EDGE := &"edge"
 ## An unfilled slider or switch track: unlike EDGE it carries meaning, so it holds 3:1.
 const TRACK := &"track"
 const TEXT := &"text"
 const TEXT_SOFT := &"text_soft"
+## The words and glyphs of a control that cannot act (INK_OFF, INK_OFF_DEEP on the parchment).
+const TEXT_OFF := &"text_off"
 ## Sunflower means do: the primary action's fill and the count badge, ink words on it. Never
 ## focus (FOCUS) and never a selection.
 const ACCENT := &"accent"
@@ -266,10 +294,12 @@ const PAPER_ROLES := {
 	SURFACE_INSET: CARD_INSET,
 	SURFACE_HOVER: PARCHMENT_HOVER,
 	SURFACE_PRESS: PARCHMENT_PRESS,
+	SURFACE_DEEP: PARCHMENT_DEEP,
 	EDGE: PEBBLE_SHADOW,
 	TRACK: TRACK_INK,
 	TEXT: INK,
 	TEXT_SOFT: INK_SOFT,
+	TEXT_OFF: INK_OFF,
 	ACCENT: SUNFLOWER,
 	ACCENT_HOVER: SUNFLOWER_HOVER,
 	ACCENT_PRESS: SUNFLOWER_PRESS,
@@ -300,14 +330,16 @@ const PAPER_ROLES := {
 const GLASS_ROLES := {
 	SURFACE: PARCHMENT,
 	PANE: SHEET,
-	SURFACE_RAISED: PARCHMENT,
+	SURFACE_RAISED: PARCHMENT_RAISED,
 	SURFACE_INSET: CARD_INSET,
 	SURFACE_HOVER: PARCHMENT_HOVER,
 	SURFACE_PRESS: PARCHMENT_PRESS,
+	SURFACE_DEEP: PARCHMENT_DEEP,
 	EDGE: PEBBLE_SHADOW,
 	TRACK: TRACK_INK,
 	TEXT: INK,
 	TEXT_SOFT: PEBBLE_SOFT,
+	TEXT_OFF: INK_OFF_DEEP,
 	ACCENT: SUNFLOWER,
 	ACCENT_HOVER: SUNFLOWER_HOVER,
 	ACCENT_PRESS: SUNFLOWER_PRESS,

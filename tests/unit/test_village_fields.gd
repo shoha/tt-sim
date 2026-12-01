@@ -573,10 +573,10 @@ func test_a_greyed_kind_reads_in_the_solid_disabled_role() -> void:
 	assert_eq(crops.self_modulate, Color.WHITE)
 	var words := crops.get_theme_color(&"font_disabled_color")
 	assert_eq(words.a, 1.0, "a solid role")
-	# The disabled tile over the glass panel over a white board, the lightest case for light words.
+	# The disabled tile is hollow (UI mix card 2 round 3): its words sit on the drawer's pane.
 	var under := Color.WHITE
 	var tile := crops.get_theme_stylebox(&"disabled") as StyleBoxFlat
-	for layer: Color in [ThemeColors.GLASS, tile.bg_color]:
+	for layer: Color in [ThemeColors.of(crops, ThemeColors.PANE), tile.bg_color]:
 		under = Color(under.lerp(Color(layer, 1.0), layer.a), 1.0)
 	var ratio := BackdropPaint.contrast(words, under)
 	gut.p("greyed label %.2f:1" % ratio)

@@ -297,6 +297,17 @@ func _define_flat_buttons() -> void:
 	define_variant_style("RailIcon", "IconButton", {icon_max_width = 26})
 	define_variant_style("RailPebble", "IconPebble", {icon_max_width = 26})
 	define_variant_style("RailIconActive", "IconButtonActive", {icon_max_width = 26})
+	# A bare rail's glyph (the drawers' and the Settings rails): 24 px, so Tabler's 2/24 stroke
+	# lands near 2 px at 720 (20 px drew 1.55 px hairlines, UI mix card 2), and with the flat
+	# pads it fills IconRail's 36 px item exactly.
+	define_variant_style("RailGlyph", "IconButton", {icon_max_width = 24})
+	define_variant_style("RailGlyphActive", "IconButtonActive", {icon_max_width = 24})
+	# A labelled rail item's glyph (the Settings tabs): no focus ring of its own, which drew inside
+	# the item's ink chip as a cream square round the icon (UI mix card 2 round 3); the rail draws
+	# the ring outside the whole tab instead (IconRail).
+	var no_ring := {focus = {type = "stylebox_empty"}}
+	define_variant_style("RailTabGlyph", "RailGlyph", no_ring)
+	define_variant_style("RailTabGlyphActive", "RailGlyphActive", no_ring)
 	# On a picture (a level card's overflow menu): the same button on a small raised disc with a
 	# pencil edge, so its glyph reads over a dark thumbnail as over a light one.
 	var disc := box(c(ThemeColors.SURFACE_RAISED), RADIUS_PILL, 4, 4, edge(1, c(ThemeColors.EDGE)))
@@ -324,8 +335,10 @@ func _define_flat_buttons() -> void:
 	var picked: Dictionary = inherit(
 		tile, {bg_color = c(ThemeColors.SELECTED), border_color = c(ThemeColors.SELECTED)}
 	)
+	# Hover the pebble's own step (SURFACE_PRESS, UI mix card 2 round 4: the tiles' lighter hover
+	# step read as none beside the pebbles').
 	var tile_style := _button(
-		tile, inherit(tile, {bg_color = c(ThemeColors.SURFACE_HOVER)}), picked, ThemeColors.TEXT
+		tile, inherit(tile, {bg_color = c(ThemeColors.SURFACE_PRESS)}), picked, ThemeColors.TEXT
 	)
 	for key: String in ["font_pressed_color", "font_hover_pressed_color"]:
 		tile_style[key] = c(ThemeColors.ON_SELECTED)
@@ -338,6 +351,8 @@ func _define_flat_buttons() -> void:
 	tile_style.font_size = SIZE_CAPTION
 	tile_style.icon_max_width = 24
 	tile_style.h_separation = SPACE_1
+	# The one disabled form (round 3): hollow, never brighter than the tile at rest.
+	tile_style.disabled = hollow(tile)
 	define_variant_style("Tile", "Button", tile_style)
 	# The picked tile of a row that cannot act now (Shadows while Sunlight is Off): still marked,
 	# in a muted wash of the selected fill with its edge and the state role's words, so the
@@ -364,9 +379,10 @@ func _define_flat_buttons() -> void:
 	row_style.hover_pressed = inherit(row_picked, {bg_color = c(ThemeColors.SURFACE_HOVER)})
 	define_variant_style("ListRow", "Button", row_style)
 	# Cards: equivalent items (levels, avatars) that lift on hover. A selected card (the toggle's
-	# pressed state) wears an ink ring on its own edge, never a dark fill (the one rule for a
+	# pressed state) wears an ink ring INSIDE its edge (picked_inside: 2 px of ink 2 px in, inside
+	# the card's 4 px pad, so a thumbnail never covers it), never a dark fill (the one rule for a
 	# pick of a card or row); focus is the double ring outside it, so a selected card with focus
-	# shows both, apart by their shape.
+	# shows both, apart by their place (UI mix card 2 round 3).
 	var card := box(
 		c(ThemeColors.SURFACE),
 		RADIUS_CARD,
@@ -374,15 +390,14 @@ func _define_flat_buttons() -> void:
 		SPACE_1,
 		inherit(edge(1, c(ThemeColors.EDGE)), lift())
 	)
-	var card_picked: Dictionary = inherit(card, edge(PICK_RING, c(ThemeColors.SELECTED)))
 	define_variant_style(
 		"Card",
 		"Button",
 		{
 			normal = card,
 			hover = inherit(card, lift(true)),
-			pressed = card_picked,
-			hover_pressed = inherit(card_picked, lift(true)),
+			pressed = picked_inside(card, RADIUS_CARD, PICK_BAND_INSET, 2, {}, true),
+			hover_pressed = picked_inside(card, RADIUS_CARD, PICK_BAND_INSET, 2, lift(true), true),
 			disabled = inherit(card, {bg_color = c(ThemeColors.SURFACE_INSET), shadow_size = 0}),
 			focus = ring(RADIUS_CARD),
 		}
@@ -482,7 +497,7 @@ func _define_panels() -> void:
 		{
 			panel =
 			box(
-				c(ThemeColors.SURFACE_RAISED), RADIUS_CHIP, SPACE_2, 2, edge(1, c(ThemeColors.EDGE))
+				c(ThemeColors.SURFACE_INSET), RADIUS_CHIP, 6, 1, edge(1, c(ThemeColors.TRACK))
 			)
 		}
 	)
@@ -972,14 +987,14 @@ func _filled(rest: StringName, hover: StringName, press: StringName, on: StringN
 	return style
 
 
-## Font and icon colours in `role` for every state but disabled, which takes the soft text
-## role.
+## Font and icon colours in `role` for every state but disabled, which takes the one warm soft
+## ink of what cannot act (TEXT_OFF, UI mix card 2 round 4).
 func _on_colours(role: StringName) -> Dictionary:
 	var color := c(role)
 	var colours := {}
 	for state: String in ["", "hover_", "pressed_", "hover_pressed_", "focus_"]:
 		colours["font_%scolor" % state] = color
 		colours["icon_%s" % ("normal_color" if state == "" else state + "color")] = color
-	colours.font_disabled_color = c(ThemeColors.TEXT_SOFT)
-	colours.icon_disabled_color = c(ThemeColors.TEXT_SOFT)
+	colours.font_disabled_color = c(ThemeColors.TEXT_OFF)
+	colours.icon_disabled_color = c(ThemeColors.TEXT_OFF)
 	return colours

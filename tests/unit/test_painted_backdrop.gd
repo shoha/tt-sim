@@ -324,6 +324,9 @@ func _fill(control: Control) -> Color:
 		style = button.get_theme_stylebox(&"disabled" if button.disabled else state)
 	elif control is PanelContainer or control is Panel:
 		style = control.get_theme_stylebox(&"panel")
+	# A picked card or tile (PickRingStyle) fills with its rest box under the ring.
+	if style is PickRingStyle:
+		style = (style as PickRingStyle).base
 	var flat := style as StyleBoxFlat
 	if flat == null or not flat.draw_center:
 		return Color(0, 0, 0, 0)

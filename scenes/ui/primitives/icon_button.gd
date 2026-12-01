@@ -40,6 +40,27 @@ static var _warned_icons: Dictionary = {}
 		rail_glyph = value
 		_refresh_icon()
 
+## A bare rail's glyph: 24 px rather than 20 (the RailGlyph variations), so its strokes keep
+## their weight at 720 (IconRail's items that are not on pebbles).
+@export var heavy_glyph: bool = false:
+	set(value):
+		heavy_glyph = value
+		_refresh_icon()
+
+## A labelled rail item's glyph (a heavy glyph over its word, the Settings tabs): it draws no
+## focus ring of its own (RailTabGlyph); its IconRail draws one outside the whole item.
+@export var tab_item: bool = false:
+	set(value):
+		tab_item = value
+		_refresh_icon()
+
+## A labelled tab whose rail marks the pick itself in a sunken well (IconRail.PickLook.WELL): the
+## glyph keeps its ink rest look while active, with no ink pebble of its own.
+@export var quiet_pick: bool = false:
+	set(value):
+		quiet_pick = value
+		_refresh_icon()
+
 ## The glyph on a parchment pebble of its own (IconPebble: the map tools' Undo, Redo and Save).
 @export var pebble: bool = false:
 	set(value):
@@ -97,22 +118,32 @@ static func load_icon(tabler_name: String) -> Texture2D:
 func _refresh_icon() -> void:
 	if not is_node_ready():
 		return
-	if active:
-		theme_type_variation = &"RailIconActive" if rail_glyph else &"IconButtonActive"
+	var marked := active and not (tab_item and quiet_pick)
+	if marked:
+		if rail_glyph:
+			theme_type_variation = &"RailIconActive"
+		elif tab_item:
+			theme_type_variation = &"RailTabGlyphActive"
+		else:
+			theme_type_variation = &"RailGlyphActive" if heavy_glyph else &"IconButtonActive"
 	elif primary:
 		theme_type_variation = &"IconPrimary"
 	elif pebble:
 		theme_type_variation = &"RailPebble" if rail_glyph else &"IconPebble"
 	elif rail_glyph:
 		theme_type_variation = &"RailIcon"
+	elif tab_item:
+		theme_type_variation = &"RailTabGlyph"
+	elif heavy_glyph:
+		theme_type_variation = &"RailGlyph"
 	else:
 		theme_type_variation = &"IconButtonDisc" if disc else &"IconButton"
 	# A flat button draws no stylebox at all, so the disc never showed: a disc, a pebble and the
 	# picked ink pebble are not flat, and their fill shows at rest.
-	flat = not (disc or active or pebble or primary)
+	flat = not (disc or marked or pebble or primary)
 	var key := get_node_or_null(^"ItemKey") as Label
 	if key != null:
-		key.theme_type_variation = &"RailKeyActive" if active else &"RailKey"
+		key.theme_type_variation = &"RailKeyActive" if marked else &"RailKey"
 	# A word inside the button (Unsaved under Save) reads in ink on a filled pebble.
 	var word := get_node_or_null(^"ItemCaption") as Label
 	if word != null:
