@@ -73,15 +73,25 @@ static func map_well(
 
 
 ## Show `texture` in a map well, or the placeholder painted for `key` in `mood` with the
-## initial of `title`.
+## initial of `title`. With `develop`, a picture landing where the well had none develops in
+## (PictureDevelop); setting the same picture again leaves a develop running, and any other
+## change shows at once.
 static func set_map_well(
-	well: Panel, texture: Texture2D, key: String, mood: String, title := ""
+	well: Panel, texture: Texture2D, key: String, mood: String, title := "", develop := false
 ) -> void:
-	(well.get_node("Picture") as TextureRect).texture = texture
+	var picture := well.get_node("Picture") as TextureRect
 	var placeholder := well.get_node("Placeholder") as MapPlaceholder
+	var had_picture := picture.texture != null
+	var same := picture.texture == texture
+	picture.texture = texture
+	if same and PictureDevelop.is_developing(picture):
+		return
+	PictureDevelop.finish(picture)
 	placeholder.visible = texture == null
 	if texture == null:
 		placeholder.paint(key, mood, title)
+	elif develop:
+		PictureDevelop.develop(picture, placeholder, had_picture)
 
 
 ## Fade a map well's picture into the well (`on`: a map missing from the library), or not.

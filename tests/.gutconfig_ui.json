@@ -42,6 +42,7 @@
 		"res://tests/unit/test_interface_size_fit.gd",
 		"res://tests/unit/test_room_card_fit.gd",
 		"res://tests/unit/test_level_card.gd",
+		"res://tests/unit/test_picture_develop.gd",
 		"res://tests/unit/test_level_edit_panel_dirty.gd",
 		"res://tests/unit/test_level_edit_panel_overrides.gd",
 		"res://tests/unit/test_level_editor_chrome.gd",

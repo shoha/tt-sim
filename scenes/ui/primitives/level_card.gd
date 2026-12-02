@@ -183,6 +183,8 @@ func setup(info: Dictionary) -> void:
 		if image:
 			texture = ImageTexture.create_from_image(image)
 	# No picture yet: the map's painted placeholder, keyed by its folder so a rename keeps it.
+	# A card set up again shows its picture at once, ending any develop.
+	PictureDevelop.finish(_thumb)
 	_thumb.texture = texture
 	_placeholder.visible = texture == null
 	if texture == null:
@@ -197,14 +199,16 @@ func setup(info: Dictionary) -> void:
 
 ## Swaps the placeholder for the picture at `thumbnail` (a path), once one has been made for
 ## this map (the title screen's background baker); the card's info learns it too. A picture
-## that does not load leaves the card as it was.
+## that lands over the placeholder develops in (PictureDevelop); one that replaces a picture
+## shows at once. A picture that does not load leaves the card as it was.
 func show_picture(thumbnail: String) -> void:
 	var image := Image.load_from_file(ProjectSettings.globalize_path(thumbnail))
 	if image == null or image.is_empty():
 		return
+	var had_picture := _thumb.texture != null
 	level_info["thumbnail"] = thumbnail
 	_thumb.texture = ImageTexture.create_from_image(image)
-	_placeholder.visible = false
+	PictureDevelop.develop(_thumb, _placeholder, had_picture)
 
 
 ## "Updated in Blender" on the picture's corner while the map's source is newer than its copy.
