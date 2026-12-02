@@ -20,6 +20,10 @@ const JOIN_SKIP_M := 2.0
 const SPILL_EDGE_M := 0.02
 ## How far above a chute's ramp its bank holds a shoulder (terra_stages.h CHUTE_SHOULDER_M).
 const SHOULDER_ABOVE_M := 1.25
+## Card water-chute-dry: a wet sample on a chute's ramp stands within this of the chute's line
+## interpolated at its nearest point on the river (the derive's projection and the test's differ
+## by a fraction of a grid step along a ramp of up to about 0.5 m per metre).
+const LINE_TOL_M := 0.05
 ## The chutes card's synthetic rivers on a 0.15 slope: straight (four chutes) and bent.
 const SLOPE_LINE := [Vector2(26.0, 0.0), Vector2(-26.0, 0.0)]
 const BEND_LINE := [
@@ -119,7 +123,7 @@ func _assert_ramps(r: Dictionary) -> void:
 
 ## A 0.15 slope steps in four chutes back to back (spike terraform-low-falls-probe): no fall
 ## records, each chute's line continuous into the next (no jump past a riffle's), banks under 45
-## degrees, and every wet sample at one body's level.
+## degrees, and every wet sample at one body's level or on a chute's line.
 func test_back_to_back_chutes_on_a_slope() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -140,7 +144,7 @@ func test_back_to_back_chutes_on_a_slope() -> void:
 		var worst := _steepest_bank(d, built.doc, r)
 		gut.p("kind %d slope 0.15 chute bank: %.1f deg" % [kind, worst])
 		assert_lt(worst, BANK_MAX_DEG, "kind %d: the banks beside the chutes are a slope" % kind)
-		_assert_wet_at_levels(d)
+		_assert_wet_at_levels(d, built.doc)
 
 
 ## An edit beside a chute, derived incrementally, gives the bits of a full derive of the result
@@ -565,22 +569,14 @@ func _bilinear(
 	return lerpf(a, b, fz)
 
 
-## Every wet sample of derive `d` (WL over H2) stands at one body's level.
-func _assert_wet_at_levels(d: Object) -> void:
-	var records: Dictionary = d.call("water_records")
-	var levels := {}
-	for r: Dictionary in records["rivers"]:
-		for v in (r["level"] as PackedFloat32Array):
-			levels[v] = true
-	for p: Dictionary in records["ponds"]:
-		levels[float(p["level"])] = true
-	var wl: PackedFloat32Array = (d.call("array_bytes", "WL") as PackedByteArray).to_float32_array()
-	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
-	var wet := 0
-	var stray := 0
-	for i in wl.size():
-		if wl[i] > h2[i]:
-			wet += 1
-			stray += 0 if levels.has(wl[i]) else 1
-	assert_gt(wet, 100, "the river has water")
-	assert_eq(stray, 0, "every wet sample stands at one body's level")
+## Every wet sample of derive `d` over document `doc` (WL over H2) stands at one body's level, or
+## on a chute's ramp on the chute's line within LINE_TOL_M (TerraCorpus.water_law); the slope's
+## chutes put samples on their lines.
+func _assert_wet_at_levels(d: Object, doc: MapDocument) -> void:
+	var law := TerraCorpus.water_law(d, doc, LINE_TOL_M)
+	var said := "water law: %d wet, %d on chute lines (worst %.3f m), %d stray"
+	gut.p(said % [law.wet, law.ramp, law.worst, law.stray])
+	assert_gt(int(law.wet), 100, "the river has water")
+	assert_gt(int(law.ramp), 0, "the chutes' ramps hold water on their lines")
+	assert_eq(int(law.climbs), 0, "the chute lines never climb downstream")
+	assert_eq(int(law.stray), 0, "every wet sample stands at a level or on a chute's line")

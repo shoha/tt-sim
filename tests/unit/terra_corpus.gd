@@ -253,6 +253,78 @@ func at(x: float, z: float) -> Vector2:
 	return origin + Vector2(x, z) * scale
 
 
+## The water-level law of derive `d` over document `doc` (docs/systems/terraform.md "Water from
+## the derive"): every wet sample (WL over H2) stands at one body's level, or, on a chute's ramp,
+## ON the chute's line: within `tol` of the record's line interpolated at the sample's nearest point
+## on a ramp segment of a river whose channel (its half width, plus one grid step) holds it. Returns
+## {"wet", "ramp" (wet samples on a line), "stray" (neither), "worst" (the largest line error of a
+## sample off every level), "climbs" (chute line points that rise downstream), "on_line" (per
+## derive-grid sample, 1 where it is wet on a chute's line)}.
+static func water_law(d: Object, doc: MapDocument, tol: float) -> Dictionary:
+	var records: Dictionary = d.call("water_records")
+	var levels := {}
+	var ramps: Array[Dictionary] = []
+	var climbs := 0
+	for r: Dictionary in records["rivers"]:
+		var lv: PackedFloat32Array = r["level"]
+		var line: PackedFloat32Array = r.get("chute", PackedFloat32Array())
+		var on := false
+		for k in lv.size():
+			levels[lv[k]] = true
+			if k < line.size():
+				on = on or absf(line[k] - lv[k]) > 1e-6
+				climbs += 1 if k > 0 and line[k] > line[k - 1] + 1e-6 else 0
+		if on:
+			ramps.append(r)
+	for p: Dictionary in records["ponds"]:
+		levels[float(p["level"])] = true
+	var wl: PackedFloat32Array = (d.call("array_bytes", "WL") as PackedByteArray).to_float32_array()
+	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
+	var w := 2 * (doc.samples_x() - 1) + 1
+	var ext := doc.extent_m()
+	var step := Vector2(ext.x / (w - 1), ext.y / (2 * (doc.samples_z() - 1)))
+	var on_line := PackedByteArray()
+	on_line.resize(wl.size())
+	var out := {"wet": 0, "ramp": 0, "stray": 0, "worst": 0.0, "climbs": climbs}
+	for i in wl.size():
+		if not wl[i] > h2[i]:
+			continue
+		out.wet += 1
+		if levels.has(wl[i]):
+			continue
+		var err := _line_error(ramps, Vector2(i % w, i / w) * step - ext * 0.5, wl[i], step.length())
+		if err <= tol:
+			out.ramp += 1
+			on_line[i] = 1
+		else:
+			out.stray += 1
+		if err < INF:
+			out.worst = maxf(out.worst, err)
+	out["on_line"] = on_line
+	return out
+
+
+## The smallest |`v` - line| over the ramp segments of rivers `ramps` whose channel holds world
+## point `p` (within half width plus `slack`), the line interpolated at p's nearest point; INF
+## when none does.
+static func _line_error(ramps: Array[Dictionary], p: Vector2, v: float, slack: float) -> float:
+	var best := INF
+	for r in ramps:
+		var pts: PackedFloat32Array = r["pts"]
+		var lv: PackedFloat32Array = r["level"]
+		var line: PackedFloat32Array = r["chute"]
+		var reach := float(r["hw"]) + slack
+		for k in mini(line.size(), lv.size()) - 1:
+			if absf(line[k] - lv[k]) < 1e-6 and absf(line[k + 1] - lv[k + 1]) < 1e-6:
+				continue
+			var a := Vector2(pts[2 * k], pts[2 * k + 1])
+			var ab := Vector2(pts[2 * k + 2], pts[2 * k + 3]) - a
+			var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-12), 0.0, 1.0)
+			if p.distance_to(a + ab * t) <= reach:
+				best = minf(best, absf(v - lerpf(line[k], line[k + 1], t)))
+	return best
+
+
 ## A line primitive's floats: the header as given, then each layout point placed.
 func line(header: Array, pts: Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array(header)

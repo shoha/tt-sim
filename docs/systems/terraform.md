@@ -553,7 +553,13 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   neighbour they differ from least, across any step but a section's bound, so where the slope
   steepens two riffles become a small fall and two falls a taller one. Every step of 0.75 m or more
   is a fall record; the carve's water stands at the nearer point's reach (the bed eases across the
-  step), so WL holds one level per reach and a reach is one flat `WaterBody` (card 2). The spike's
+  step), so WL holds one level per reach and a reach is one flat `WaterBody` (card 2). The law since
+  card water-chute-dry (terra 27, 2026-12-02): every wet sample stands at its reach's level, or, on a
+  chute's ramp, ON the chute's line (`water_records()` "chute", interpolated from the upper level to
+  the lower, never climbing downstream, within the ramp's extent), since the painted water draws the
+  chute there; where two rivers' channels hold a sample the higher water wins (a join).
+  `TerraCorpus.water_law` checks it within 0.05 m. `TerraWaterBodies` makes a ramp one zone per tile
+  whose slabs step down it (corpus square_40: 60 zones per level step -> 34). The spike's
   sloped rapids may return in phase 3. Measured (2026-11-22, before -> after): the corpus main river
   12 reaches of about 5 m with 0.25 m riffles -> 6 of about 10 m with 0.5 m; its tributary 4.8 m
   fall plus four 0.55 m riffles -> a 5.65 m fall and one 1.4 m fall; valley seed 7's river 6
@@ -693,8 +699,8 @@ a worker with the meshes of the 32-cell tiles it reaches (`PainterWaterTiles`,
 bridged bodies: `snapshot(derive)` copies H2 and WL at the document's samples (`doc_heights`,
 `doc_water`) and the water and fall records on the main thread; `update_from(snap, doc, rect)` runs
 anywhere. The surface is WL where it stands over the ground; each river's arc table follows its
-carve's level line (`water_records()` "chute": a chute's ramp, which WL's one level per reach leaves
-dry) and, from a fall record's lip (the step segment's middle), `WaterCarve.fall_shape`'s bank, the
+carve's level line (`water_records()` "chute": a chute's ramp, where WL follows the same line) and,
+from a fall record's lip (the step segment's middle), `WaterCarve.fall_shape`'s bank, the
 soft lip. `TerraDerive.water_fill` (`native/src/terra_water_field.cpp`) writes surface, owner, flow
 coordinate, lateral, foot and white over the rect from the snapshots; WaterField's own native passes
 finish it. On the corpus it matches WaterField on the bridged document (mean 0.012 m, p95 0.10 m over

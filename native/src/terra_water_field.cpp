@@ -10,8 +10,8 @@
 //   table of its surface, WaterFieldStroke.table's white, core and foot) in its channel where its
 //   own surface at the sample's arc stands over the ground, and on its bank where that surface is
 //   within `own` of WL's, or stands over dry ground by at most `hold`; there the surface is the
-//   river's own (its carve's level line: a chute's ramp and a fall's soft lip, which WL's one level
-//   per reach does not hold), and the river's flow coordinate, lateral, foot, white and flow map
+//   river's own (its carve's level line: a chute's ramp, which WL follows too, and a fall's soft
+//   lip, which WL does not hold), and the river's flow coordinate, lateral, foot, white and flow map
 //   are written. Where two rivers hold a sample the higher surface wins.
 // The surface of a sample reads only its own ground, level and the rivers' rasters, so a rect
 // refill equals a whole one over the rect. Reads nothing of the derive, so it runs on any thread.
