@@ -25,8 +25,12 @@ const THUMB_HOVER_SCALE := Vector2(1.04, 1.04)
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 ## Keys the black void of older thumbnails out to the well's wash.
 const THUMB_SHADER := preload("res://shaders/ui_card_thumb.gdshader")
+## The develop-in (PictureDevelop), loaded by path when a picture first lands to keep it out of
+## start-up (test_boot_graph); until then nothing can be developing.
+const DEVELOP := "res://scenes/ui/primitives/picture_develop.gd"
 
 static var _shared_thumb_material: ShaderMaterial
+static var _develop_script: Variant = null
 
 var level_info: Dictionary = {}
 var locked: bool = false:
@@ -183,6 +187,10 @@ func setup(info: Dictionary) -> void:
 		if image:
 			texture = ImageTexture.create_from_image(image)
 	# No picture yet: the map's painted placeholder, keyed by its folder so a rename keeps it.
+	# A card set up again shows its picture at once, ending any develop.
+	var running: Variant = develop_script(false)
+	if running != null:
+		running.finish(_thumb)
 	_thumb.texture = texture
 	_placeholder.visible = texture == null
 	if texture == null:
@@ -197,14 +205,24 @@ func setup(info: Dictionary) -> void:
 
 ## Swaps the placeholder for the picture at `thumbnail` (a path), once one has been made for
 ## this map (the title screen's background baker); the card's info learns it too. A picture
-## that does not load leaves the card as it was.
+## that lands over the placeholder develops in (PictureDevelop); one that replaces a picture
+## shows at once. A picture that does not load leaves the card as it was.
 func show_picture(thumbnail: String) -> void:
 	var image := Image.load_from_file(ProjectSettings.globalize_path(thumbnail))
 	if image == null or image.is_empty():
 		return
+	var had_picture := _thumb.texture != null
 	level_info["thumbnail"] = thumbnail
 	_thumb.texture = ImageTexture.create_from_image(image)
-	_placeholder.visible = false
+	develop_script(true).develop(_thumb, _placeholder, had_picture)
+
+
+## The develop-in script (DEVELOP), loaded on the first call with `load_now`; null before that,
+## when no picture can be developing yet. RoomRows shares it.
+static func develop_script(load_now: bool) -> Variant:
+	if _develop_script == null and load_now:
+		_develop_script = load(DEVELOP)
+	return _develop_script
 
 
 ## "Updated in Blender" on the picture's corner while the map's source is newer than its copy.

@@ -399,15 +399,17 @@ func _show_selection() -> void:
 
 ## Paint every shelf row's picture from what is known of its map now, so a row shows the same
 ## mood as the preview and the backdrop when the map is selected (a picture first read before
-## its map's details arrived is not left in the wrong light).
-func _repaint_shelf() -> void:
+## its map's details arrived is not left in the wrong light). The row of the map in folder
+## `landed`, whose picture has just been baked, develops it in over its placeholder.
+func _repaint_shelf(landed := "") -> void:
 	for entry in _shelf:
 		var row := shelf_rows.get_node_or_null(NodePath("Map_%s" % str(entry.key).validate_node_name()))
 		var well := row.get_node_or_null("Inner/Well") as Panel if row else null
 		if well:
 			var picture := _picture_for(entry)
+			var develop := landed != "" and str(entry.folder) == landed
 			RoomRows.set_map_well(
-				well, picture.texture, _picture_key(entry), picture.mood, str(entry.name)
+				well, picture.texture, _picture_key(entry), picture.mood, str(entry.name), develop
 			)
 
 
@@ -448,8 +450,9 @@ func _refit_column() -> void:
 
 
 ## The room's centre: the selected map large with its name and readiness, or with none the
-## painted placeholder under what goes there.
-func _show_stage(entry: Dictionary) -> void:
+## painted placeholder under what goes there. With `develop`, the map's picture has just been
+## baked and develops in over its placeholder.
+func _show_stage(entry: Dictionary, develop := false) -> void:
 	# A missing map's picture is faded here as on its row.
 	RoomRows.mute_well(preview, not entry.is_empty() and _is_gone(entry.key))
 	if entry.is_empty():
@@ -461,7 +464,7 @@ func _show_stage(entry: Dictionary) -> void:
 	else:
 		var picture := _picture_for(entry)
 		RoomRows.set_map_well(
-			preview, picture.texture, _picture_key(entry), picture.mood, str(entry.name)
+			preview, picture.texture, _picture_key(entry), picture.mood, str(entry.name), develop
 		)
 		map_name_label.text = entry.name
 		map_name_label.theme_type_variation = &"Title"
@@ -606,10 +609,10 @@ func _on_thumbnail_baked(level_path: String, picture: String) -> void:
 	else:
 		mood = str(LevelManager.folder_info(folder).get("environment_preset", ""))
 	_pictures[folder] = {"texture": ImageTexture.create_from_image(image), "mood": mood}
-	_repaint_shelf()
+	_repaint_shelf(folder)
 	for entry in _shelf:
 		if not in_drawer and entry.key == _selected and str(entry.folder) == folder:
-			_show_stage(entry)
+			_show_stage(entry, true)
 
 
 ## The room's preview: as wide as the stage allows up to PREVIEW_MAX_WIDTH, 16:9, leaving the

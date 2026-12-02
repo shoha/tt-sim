@@ -631,11 +631,14 @@ func _on_edit_left(key: String) -> void:
 func show_picture(level_path: String, thumbnail: String) -> void:
 	if level_path == "" or String(info.get("path", "")) != level_path:
 		return
+	var had_picture := String(info.get("thumbnail", "")) != ""
 	info["thumbnail"] = thumbnail
-	_show_picture()
+	_show_picture(not had_picture)
 
 
-func _show_picture() -> void:
+## The picture well for the map shown. With `develop` (a picture has just landed where there was
+## none) the well opens on the placeholder and the picture develops in over it (PictureDevelop).
+func _show_picture(develop := false) -> void:
 	for child in _picture_box.get_children():
 		_picture_box.remove_child(child)
 		child.queue_free()
@@ -647,16 +650,17 @@ func _show_picture() -> void:
 			texture = ImageTexture.create_from_image(image)
 	var folder := String(info.get("folder", ""))
 	var key := folder if folder != "" else String(info.get("name", ""))
+	var mood := String(info.get("environment_preset", ""))
+	var title := String(info.get("name", ""))
+	var developing := develop and texture != null
 	picture_well = RoomRows.map_well(
-		Vector2.ZERO,
-		texture,
-		key,
-		String(info.get("environment_preset", "")),
-		String(info.get("name", ""))
+		Vector2.ZERO, null if developing else texture, key, mood, title
 	)
 	picture_well.name = "Picture"
 	picture_well.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_picture_box.add_child(picture_well)
+	if developing:
+		RoomRows.set_map_well(picture_well, texture, key, mood, title, true)
 	_fit_picture()
 
 
