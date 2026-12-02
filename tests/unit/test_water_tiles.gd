@@ -336,6 +336,97 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	assert_false(WaterGrid.handed())
 
 
+## A press made while a derive is still in flight (a gesture, undo or peer op landing just before
+## it, or any work pending ahead of the press; CI's slower runner, card water-ci-fix) finds no
+## settled derive, so the press makes no grid; the stroke's first landing makes it, and the release
+## still hands the give-way over. A stroke cancelled before that landing never makes one.
+func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	TerraBridgeLive.handover_cap_usec = 60000000
+	var rig := await TerraRig.build(self)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var e := rig.editor
+	var te := e.terra
+	var s := te.session()
+	var terrain := rig.root.get_node("AuthoredTerrain") as AuthoredTerrain
+	te.water_live.on = true
+	# A whole river gesture (a release, an undo or a peer's op lands the same way): its derive runs
+	# on the session's thread, and the press comes in the same frame.
+	var first := PackedVector2Array()
+	for x: float in [-6.0, 0.0, 6.0]:
+		var w := _at(e, Vector2(x, 4.0))
+		first.append(Vector2(w.x, w.z))
+	assert_true(s.is_ready(), "the session has settled before the gesture")
+	te.begin_gesture()
+	var data := te.water_live.river_data(first, 1.5 * e.map_scale())
+	assert_gte(te.edit({"op": "add", "kind": TerraCore.RIVER_DRAWN, "data": data}), 0, "a river")
+	te.end_gesture("River")
+	assert_null(s.settled_derive(), "the gesture's derive is in flight at the press")
+	var a := Vector2(-6.0, -8.0)
+	var b := Vector2(6.0, -8.0)
+	assert_true(te.water_live.begin("river", 1, _at(e, a)), "the press is live")
+	assert_null(WaterGrid.of(terrain), "the press had no derive to make the grid from")
+	var line := PackedVector2Array()
+	var made := -1
+	for k in 25:
+		var w := _at(e, a.lerp(b, k / 24.0))
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, 1.5 * e.map_scale())
+		te.step()  # the game's frame steps the ground work the press waits behind
+		await get_tree().process_frame
+		if made < 0 and WaterGrid.of(terrain) != null:
+			made = k
+	gut.p("the grid came on frame %d of the hold" % made)
+	assert_gte(made, 0, "the stroke's first landing made the grid")
+	assert_true(WaterGrid.plants_on, "the plants give way while the stroke is held")
+	te.finish_held()
+	var derive := s.settled_derive()
+	for i in 600:
+		if derive != null:
+			break
+		te.step()
+		await get_tree().process_frame
+		derive = s.settled_derive()
+	var grid := WaterGrid.of(terrain)
+	assert_not_null(grid, "the grid stands at the release")
+	assert_not_null(derive, "the session settles under the held stroke")
+	if grid == null or derive == null:
+		return
+	var off := 0
+	for t in int(derive.call("tiles_x")) * int(derive.call("tiles_y")):
+		var want: PackedByteArray = derive.call("tile_bytes", t, WaterGrid.KIND_WATER)
+		off += 0 if grid.layer(t).get_data() == want else 1
+	assert_eq(off, 0, "every layer holds the derive's water")
+	assert_gt(grid.shown(), 0, "the river's tiles are drawn")
+	ScatterShrink.running += 1
+	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
+	await _step_until_dropped(te, terrain)
+	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "the release handed the give-way over")
+	te.step()
+	await get_tree().process_frame
+	ScatterShrink.running -= 1
+	te.step()
+	assert_false(WaterGrid.handed(), "the give-way goes once the finished scatter has taken over")
+	# A stroke cancelled before any landing came never makes its grid after its drop.
+	first = PackedVector2Array([first[0] + Vector2(0.0, 6.0), first[2] + Vector2(0.0, 6.0)])
+	te.begin_gesture()
+	data = te.water_live.river_data(first, 1.5 * e.map_scale())
+	assert_gte(te.edit({"op": "add", "kind": TerraCore.RIVER_DRAWN, "data": data}), 0, "a river")
+	te.end_gesture("River")
+	assert_true(te.water_live.begin("river", 1, _at(e, Vector2(-6.0, 16.0))), "a late press")
+	te.water_live.cancel()
+	await _step_until_dropped(te, terrain)
+	for i in 30:
+		te.step()
+		await get_tree().process_frame
+	assert_null(WaterGrid.of(terrain), "no grid after a cancelled stroke's drop")
+	assert_false(WaterGrid.plants_on, "and no give-way")
+
+
 ## Steps the editor until a live stroke's release (or cancel) has dropped its water grid.
 func _step_until_dropped(te: Object, terrain: Node3D) -> void:
 	for i in 600:
