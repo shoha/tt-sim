@@ -3,12 +3,19 @@ extends GutTest
 ## never climbs downstream, the tributary joins the main river and falls off its hill on the way,
 ## and the wall leaves an opening where the river crosses it.
 
+## Card water-chute-dry: a wet sample on a chute's ramp stands within this of the chute's line
+## (TerraCorpus.water_law; test_terra_low_falls.gd's LINE_TOL_M).
+const LINE_TOL_M := 0.05
+
 var _n: RefCounted
+var _doc: MapDocument
 
 
 func before_all() -> void:
 	if TerraCore.native_available():
-		_n = TerraCorpus.build().make_derive()
+		var c := TerraCorpus.build()
+		_doc = c.map_doc
+		_n = c.make_derive()
 		_n.call("derive_full")
 
 
@@ -33,7 +40,8 @@ func test_levels_never_climb() -> void:
 ## Flat reaches (card terraform-p2-bridge, today's conditioner rule): levels on the 5 cm
 ## lattice but a join's last point (the receiver's level), every fall-sized step a fall record and
 ## every other step a riffle at least the dead band (a step the conditioner may not drop without
-## making a fall is allowed and counted), and the water level WL only ever one of the levels.
+## making a fall is allowed and counted), and the water level WL only ever one of the levels, or
+## on a chute's ramp the chute's line there (card water-chute-dry).
 func test_river_levels_are_flat_reaches() -> void:
 	if _n == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -68,19 +76,14 @@ func test_river_levels_are_flat_reaches() -> void:
 	assert_eq(off_lattice, 0, "levels on the lattice")
 	assert_lt(small, 3, "steps under the dead band are rare (%d)" % small)
 	gut.p("flat reaches: %d reaches, %d falls, %d small steps" % [reaches, fall_steps, small])
-	var wl: PackedFloat32Array = (_n.call("array_bytes", "WL") as PackedByteArray).to_float32_array()
-	var h2: PackedFloat32Array = (_n.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
-	var ponds: Array = _n.call("water_records")["ponds"]
-	for p: Dictionary in ponds:
-		levels[float(p["level"])] = true
-	var stray := 0
-	var wet := 0
-	for i in wl.size():
-		if wl[i] > h2[i]:
-			wet += 1
-			stray += 0 if levels.has(wl[i]) else 1
-	assert_gt(wet, 1000, "the corpus has water")
-	assert_eq(stray, 0, "every wet sample stands at one body's level")
+	# WL: one of the levels, or on a chute's ramp the chute's line (card water-chute-dry).
+	var law := TerraCorpus.water_law(_n, _doc, LINE_TOL_M)
+	var said := "water law: %d wet, %d on chute lines (worst %.3f m), %d stray"
+	gut.p(said % [law.wet, law.ramp, law.worst, law.stray])
+	assert_gt(int(law.wet), 1000, "the corpus has water")
+	assert_gt(int(law.ramp), 0, "the tributary's chute holds water on its line")
+	assert_eq(int(law.climbs), 0, "the chute lines never climb downstream")
+	assert_eq(int(law.stray), 0, "every wet sample stands at a level or on a chute's line")
 
 
 ## The fall counts of the records up to and including river `upto`.

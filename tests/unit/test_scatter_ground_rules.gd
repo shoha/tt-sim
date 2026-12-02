@@ -432,6 +432,31 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 	assert_string_contains(shrink, "ScatterGround.set_live_rules(node, species)")
 
 
+# Card water-solid-hide: a rock, log or litter piece the finished scatter drops from the water sinks
+# while the stroke is held, as the water reaches it; one it keeps (the bank, a film) stands; and its
+# dab (the ground patch round its foot) goes with it.
+func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
+	var rock := ScatterGround.ROLE_ROCK
+	var deep := 0.3
+	assert_lt(ScatterGround.wet_factor(rock, Vector3(1.0, 0.0, deep)), 0.01, "finished drops it")
+	assert_eq(ScatterGround.held_solid_keep(rock, 1.0, 0.0, deep), 0.0, "held: sunk in the bed")
+	assert_eq(ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.0), 1.0, "stands until water comes")
+	var half := ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.03)
+	assert_true(half > 0.0 and half < 1.0, "eases as the water deepens: %f" % half)
+	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.99, "finished keeps the bank")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, deep), 1.0, "held keeps the bank's rock")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.05, 0.6, 0.01), 1.0, "a film keeps it")
+	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
+	assert_string_contains(hide, "return max(live_wet_keep(origin), live_water_give(origin));")
+	var give := "const float LIVE_WATER_GIVE_DEPTH = %s;" % ScatterGround.LIVE_GIVE_DEPTH_M
+	assert_string_contains(hide, give)
+	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")
+	assert_string_contains(solid, '#include "res://shaders/live_water_hide.gdshaderinc"')
+	assert_string_contains(solid, "kept *= live_solid_keep(MODEL_MATRIX[3].xyz);")
+	var body := FileAccess.get_file_as_string("res://painter/shaders/painter_ground_body.gdshaderinc")
+	assert_string_contains(body, "VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep(")
+
+
 func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
 	# Card water-ring round 2: a grass mass's tufts stand back clump shoulder_m from where their
 	# ground thins (ScatterMass.shoulder_keep), so the finished scatter drops a band beyond the ring

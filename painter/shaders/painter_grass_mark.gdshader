@@ -311,7 +311,15 @@ void vertex() {
 		MODEL_MATRIX, TIME);
 	float top = H * cp * 1.42 + 2.0 * R * sp;
 	w += (mat3(MODEL_MATRIX) * sway) * clamp((pm.y + R * sp) / max(top, 1.0e-3), 0.0, 1.0);
-	w = mix(o, w, kept);
+	// A settle's shrink (card water-ring-recede) takes each tuft down into its own root, where the
+	// held water's fold below puts it, instead of drawing the patch in to its instance's middle: drawn
+	// in, the standing tufts of a dropped patch slid out over the cleared band as a row of chips.
+	vec3 sink = o;
+	if (grow_settling()) {
+		vec2 r1 = L * m_proj(rx, off) * keep_size;
+		sink = o + right * r1.x + up * r1.y + back * lift;
+	}
+	w = mix(sink, w, kept);
 	// The held water gives way per tuft over the card's ground footprint as the eye sees it (probe
 	// water-giveway-2): the card stands at its root and hides the ground behind it, a screen height h
 	// covering the ground h / sin(pitch) farther along `far`. The finished scatter's water rule

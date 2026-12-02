@@ -83,12 +83,20 @@ static func create_for_mesh(mesh_node: MeshInstance3D) -> WaterZone:
 ## added to), so the splash height (global_position.y) is the surface. Bodies at different
 ## levels each get their own zone, so a token in the lower reach of a river is under that
 ## reach's surface, not the upper one's. Null with no tile of real size.
-static func create_for_footprint(zone_name: String, level: float, tiles: Array[Rect2]) -> WaterZone:
+##
+## `levels`, when given, holds one surface per tile, so one zone is one sloped body: a chute's ramp
+## (TerraWaterBodies), whose slabs step down with its water, each slab's top at its own level;
+## `level` is then the highest, and the splash stands on the slab under the token (_surface_y).
+static func create_for_footprint(
+	zone_name: String, level: float, tiles: Array[Rect2], levels := PackedFloat32Array()
+) -> WaterZone:
 	var zone: WaterZone = null
 	var slab_height := SUBMERSION_DEPTH + SURFACE_MARGIN
-	for tile in tiles:
+	for t in tiles.size():
+		var tile := tiles[t]
 		if tile.size.x <= MIN_FOOTPRINT_SIZE or tile.size.y <= MIN_FOOTPRINT_SIZE:
 			continue
+		var rise := levels[t] - level if t < levels.size() else 0.0
 		if zone == null:
 			zone = WaterZone.new()
 			zone.name = zone_name
@@ -103,9 +111,31 @@ static func create_for_footprint(zone_name: String, level: float, tiles: Array[R
 		collision_shape.name = "Tile%d" % zone.get_child_count()
 		collision_shape.shape = shape
 		var centre := tile.get_center()
-		collision_shape.position = Vector3(centre.x, SURFACE_MARGIN - slab_height / 2.0, centre.y)
+		collision_shape.position = Vector3(
+			centre.x, rise + SURFACE_MARGIN - slab_height / 2.0, centre.y
+		)
 		zone.add_child(collision_shape)
 	return zone
+
+
+## The water's surface (world Y) under world point `p`: the top of the slab over p's XZ whose
+## surface lies nearest p's height (a sloped zone's step under the token), else the zone's own.
+func _surface_y(p: Vector3) -> float:
+	var out := global_position.y
+	var best := INF
+	for child in get_children():
+		var shape := child as CollisionShape3D
+		var box := shape.shape as BoxShape3D if shape != null else null
+		if box == null:
+			continue
+		var c := shape.global_position
+		if absf(p.x - c.x) > box.size.x * 0.5 or absf(p.z - c.z) > box.size.z * 0.5:
+			continue
+		var top := c.y + box.size.y * 0.5 - SURFACE_MARGIN
+		if absf(top - p.y) < best:
+			best = absf(top - p.y)
+			out = top
+	return out
 
 
 ## Lets go of every token this zone holds without a splash, before the zone is replaced
@@ -161,9 +191,8 @@ func _on_body_entered(body: Node3D) -> void:
 	if not first_entry:
 		return
 	_set_submerged(body, true)
-	var splash := SplashBurst.create_at(
-		Vector3(body.global_position.x, global_position.y, body.global_position.z), true
-	)
+	var p := body.global_position
+	var splash := SplashBurst.create_at(Vector3(p.x, _surface_y(p), p.z), true)
 	body.get_viewport().add_child(splash)
 	AudioManager.play(&"splash_enter")
 
@@ -201,9 +230,8 @@ func _splash_out(body: Node3D) -> void:
 		return
 	if body.is_queued_for_deletion():
 		return
-	var splash := SplashBurst.create_at(
-		Vector3(body.global_position.x, global_position.y, body.global_position.z), false
-	)
+	var p := body.global_position
+	var splash := SplashBurst.create_at(Vector3(p.x, _surface_y(p), p.z), false)
 	body.get_viewport().add_child(splash)
 	AudioManager.play(&"splash_exit")
 
