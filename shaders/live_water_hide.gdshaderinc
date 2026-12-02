@@ -62,17 +62,39 @@ vec2 live_wet_at(vec3 p) {
 // from ScatterGround.held_shore_clear, so the held stroke hides nothing the finished scatter brings
 // back; a node that never set it clears (the rule before).
 instance uniform float live_shore_clear = 1.0;
+// The mass shoulder (card water-ring round 2), world metres, 0 none: a grass mass's tuft stands back
+// this far from where its ground thins (ScatterMass.shoulder_keep, clump shoulder_m), so the finished
+// scatter drops a band of tufts beyond the sand ring. Without it those tufts stood through the hold
+// and the settle's shrinks folded them about 1.2 s after the release. AuthoredScatter.set_live_rules
+// sets it per chunk node (and ScatterShrink's nodes) from ScatterGround.shoulder_of.
+instance uniform float live_shoulder_m = 0.0;
+// ScatterMass.SHOULDER_LO, SHOULDER_HI.
+const vec2 LIVE_SHOULDER = vec2(0.5, 0.9);
+
+// The finished scatter's water rule at world `p` alone (live_wet_keep's own term).
+float live_wet_rule(vec3 p) {
+	vec2 w = live_wet_at(p);
+	return (1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x))
+		* (1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x, LIVE_SHORE_CLEAR.y, w.y));
+}
 
 // What the finished scatter's water rule leaves of a plant whose ground point is world `p`, read from
 // the held wet dressing: 1.0 dry or with the live water off, 0.0 in the bed (and, for a species the
-// ring clears, on the sand ring).
+// ring clears, on the sand ring); a mass species also eases out by its shoulder, the least of the
+// rule live_shoulder_m away along the four axes over its own (ScatterGround.held_shoulder_keep).
 float live_wet_keep(vec3 p) {
 	if (live_water_b.y < 0.5) {
 		return 1.0;
 	}
-	vec2 w = live_wet_at(p);
-	return (1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x))
-		* (1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x, LIVE_SHORE_CLEAR.y, w.y));
+	float own = live_wet_rule(p);
+	if (live_shoulder_m <= 0.0 || own <= 0.0) {
+		return own;
+	}
+	vec3 dx = vec3(live_shoulder_m, 0.0, 0.0);
+	vec3 dz = vec3(0.0, 0.0, live_shoulder_m);
+	float least = min(min(live_wet_rule(p + dx), live_wet_rule(p - dx)),
+		min(live_wet_rule(p + dz), live_wet_rule(p - dz)));
+	return own * smoothstep(LIVE_SHOULDER.x, LIVE_SHOULDER.y, min(least / own, 1.0));
 }
 const int LIVE_WATER_TILE = 64;
 
