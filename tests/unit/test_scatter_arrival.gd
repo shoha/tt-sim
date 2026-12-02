@@ -130,6 +130,57 @@ func test_a_settle_shrink_starts_at_the_held_size_and_eases_out() -> void:
 		tween.kill()
 
 
+## Card water-ring-recede: a settle's dropped band recedes from the water outward. Over a fixture
+## edge (the bed weight 1 below z 0, easing to 0 over 0.4 m), tufts further from the water wait
+## longer, nearest first, the reach found within a quarter metre and the waits spread over the
+## stagger; shrink_out hands the shader the stagger's wave and a span that covers it; the shader
+## mirrors the march and its constants, and the grass marks sink into their own roots.
+func test_a_settle_recedes_from_the_water_outward() -> void:
+	var bed_at := func(p: Vector2) -> float: return clampf(1.0 - p.y / 0.4, 0.0, 1.0)
+	var crossing := 0.7 * 0.4  # bed weight SETTLE_REACH_BED 0.3 at z 0.28
+	var last := -1.0
+	var waits := PackedFloat32Array()
+	for z: float in [0.1, 0.6, 1.3, 2.1, 2.9, 3.6, 6.0]:
+		var reach := ScatterArrival.water_reach(Vector2(1.7, z), bed_at)
+		var want := maxf(z - crossing, 0.0)
+		if z < 3.6:
+			assert_almost_eq(reach, want, 0.25, "reach from z %.1f" % z)
+		var wait := ScatterArrival.settle_delay(reach)
+		assert_true(wait >= last, "z %.1f waits no less than the one nearer the water" % z)
+		last = wait
+		waits.append(wait)
+	assert_almost_eq(waits[0], 0.0, 1e-6, "the tuft on the water's edge goes first")
+	assert_almost_eq(waits[waits.size() - 1], ScatterArrival.SETTLE_STAGGER_SECONDS, 1e-6, "the last")
+	assert_between(ScatterArrival.SETTLE_STAGGER_SECONDS, 0.3, 0.4, "the edge sweeps over 0.3-0.4 s")
+	assert_gt(waits[3] - waits[1], 0.1, "1.5 m further back waits at least 0.1 s longer")
+	# shrink_out: the stagger's wave and a span that covers the longest wait.
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	_map.add_child(node)
+	var was := ScatterArrival.settling
+	ScatterArrival.settling = true
+	var tween := node.create_tween()
+	ScatterArrival.shrink_out(tween, node, true, [Transform3D()], Vector3(40, 0, 40), 0.0, 1.0)
+	ScatterArrival.settling = was
+	var wave: Vector4 = node.get_instance_shader_parameter(ScatterArrival.WAVE_UNIFORM)
+	assert_eq(wave, ScatterArrival.settle_wave(), "a settle's wave is the stagger's")
+	tween.kill()
+	var span := ScatterArrival.SETTLE_SHRINK_SECONDS + ScatterArrival.SETTLE_STAGGER_SECONDS
+	assert_lt(span, 0.8, "the settle ends sooner than round 4's 0.45 + 0.35 ripple")
+	var code := _expanded("res://shaders/wind_foliage_grow.gdshaderinc")
+	var step := ScatterArrival.SETTLE_REACH_STEP
+	assert_string_contains(code, "const float GROW_REACH_STEP = %.1f;" % step)
+	var steps := ScatterArrival.SETTLE_REACH_STEPS
+	assert_string_contains(code, "const int GROW_REACH_STEPS = %d;" % steps)
+	var bed := ScatterArrival.SETTLE_REACH_BED
+	assert_string_contains(code, "const float GROW_REACH_BED = %.1f;" % bed)
+	assert_string_contains(code, "min(grow_water_reach(origin) * grow_wave.z, grow_wave.w)")
+	var mark := _expanded("res://painter/shaders/painter_grass_mark.gdshader")
+	assert_string_contains(mark, "w = mix(sink, w, kept);")
+
+
 func test_rocks_drop_and_rebound() -> void:
 	assert_almost_eq(ScatterArrival.drop_height(0.0, 1.0), 1.0, 1e-6, "starts at its drop")
 	var fall := 1.0 - ScatterArrival.ROCK_SETTLE
