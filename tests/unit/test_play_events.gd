@@ -423,8 +423,8 @@ func test_a_picked_tools_controls_stand_under_its_own_field() -> void:
 	var advanced := pane.get_node("EventsAdvanced") as Control
 	pane.show_tool(EventPresets.TOPPLE)
 	assert_true(pane.preset_field.tiles.is_on(EventPresets.TOPPLE))
-	assert_eq(pane.preset_note.get_index(), pane.preset_field.get_index() + 1, "the tiles' caption")
-	assert_eq(holder.get_index(), pane.preset_note.get_index() + 1, "the line under the presets")
+	assert_eq(pane.preset_note_row.get_index(), pane.preset_field.get_index() + 1, "the caption")
+	assert_eq(holder.get_index(), pane.preset_note_row.get_index() + 1, "the line under the presets")
 	assert_eq(advanced.get_index(), holder.get_index() + 1, "Advanced under the line")
 	assert_lt(advanced.get_index(), pane.tool_field.get_index(), "both above Brushes")
 	assert_true(advanced.visible, "Topple's size")
@@ -513,7 +513,29 @@ func test_a_preset_stays_armed_after_it_fires_until_no_bridge_is_left() -> void:
 	# A disabled tile alone reads as one at rest: a caption under the tiles says why.
 	assert_true(_pane.preset_note.visible, "the caption shows")
 	assert_eq(_pane.preset_note.text, EventsPane.NO_BRIDGE)
-	assert_eq(_pane.preset_note.get_index(), _pane.preset_field.get_index() + 1, "under the tiles")
+	assert_true(_pane.preset_note_row.visible, "with its row")
+	assert_eq(_pane.preset_note_row.get_index(), _pane.preset_field.get_index() + 1, "under the tiles")
+
+
+func test_the_no_bridge_note_stands_under_drop_bridge_wherever_the_tile_stands() -> void:
+	var pane := EventsPane.new()
+	add_child_autofree(pane)
+	pane.set_available({EventPresets.TOPPLE: true, EventPresets.IGNITE: true})
+	assert_true(pane.preset_note.visible, "no bridge, so the note shows")
+	var tiles := pane.preset_field.tiles
+	var drop := tiles.get_node(String(EventPresets.COLLAPSE)) as Control
+	# The row's first tile now, then its last: the note follows the tile, not a row position.
+	for at: int in [0, tiles.get_child_count() - 1]:
+		tiles.move_child(drop, at)
+		await wait_process_frames(4)
+		var tile := drop.get_global_rect()
+		var note := pane.preset_note.get_global_rect()
+		assert_gt(note.size.x, tile.size.x - 2.0, "about as wide as the tile at %d" % at)
+		assert_true(
+			note.position.x >= tile.position.x and note.end.x <= tile.end.x,
+			"the note %s lies within Drop bridge %s at %d" % [note, tile, at]
+		)
+		assert_gt(note.position.y, tile.end.y - 1.0, "and under it")
 
 
 func test_a_preset_arms_the_board_and_a_map_without_a_bridge_refuses_collapse() -> void:

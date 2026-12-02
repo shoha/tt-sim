@@ -136,6 +136,8 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 var preset_field: TileField
 ## The caption under the preset tiles (NO_BRIDGE), shown by set_available.
 var preset_note: Label
+## The pane's row that holds preset_note, inset so the note stands under the Drop bridge tile.
+var preset_note_row: NoteRow
 var tool_field: TileField
 var notice: Label
 var biome_field: TileField
@@ -202,16 +204,22 @@ func _ready() -> void:
 	# A status, not a heading: a step quieter than "Happenings" and "Brushes" (critic r3 P3). It is
 	# Drop bridge's own reason, under its tile and as wide (critic r6 P3: it read as the row's).
 	preset_note.theme_type_variation = &"CaptionQuiet"
-	preset_note.visible = false
-	preset_note.size_flags_horizontal = Control.SIZE_SHRINK_END
-	preset_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preset_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	preset_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Its own row rather than a MarginContainer: an inset from the theme's margins would be a
+	# theme override (test_ui_theme_bypass), and the theme pads every side of one.
+	preset_note_row = NoteRow.new()
+	preset_note_row.name = "EventsPresetNoteRow"
+	preset_note_row.add_child(preset_note)
+	add_child(preset_note_row)
+	_show_preset_note(false)
+	# Placed from the Drop bridge tile itself, not from a row position (critic r8: under the last
+	# tile it read as Start a fire's): any move or resize of the tile, its row or the note's row.
 	var drop := preset_field.tiles.get_node_or_null(NodePath(String(EventPresets.COLLAPSE)))
 	if drop is Control:
-		(drop as Control).resized.connect(
-			func() -> void: preset_note.custom_minimum_size.x = (drop as Control).size.x
-		)
-	add_child(preset_note)
+		(drop as Control).item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
+	preset_field.tiles.item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
+	preset_note_row.item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
 	tool_field = _tiles_field("EventsToolField", "Brushes", [])
 	for hub: Dictionary in brush_hubs():
 		var tile_id: StringName = hub.tools[0]
@@ -299,7 +307,7 @@ func show_tool(tool_id: StringName, pressed: bool = true) -> void:
 		(_options[id] as Control).visible = id == tool_id
 	var preset := EventPresets.find(tool_id) != null
 	# A preset's controls go under the preset tiles' caption, which belongs to the tiles.
-	var above: Control = (preset_note as Control) if preset else tool_field
+	var above: Control = (preset_note_row as Control) if preset else tool_field
 	move_child(_options_holder, above.get_index() + 1)
 	move_child(_advanced, _options_holder.get_index() + 1)
 	var sized := (
@@ -358,7 +366,56 @@ func set_available(available: Dictionary) -> void:
 		field.tiles.set_tile_tooltip(tool.id, tool.summary if on else why)
 	# Only while the map takes events at all (Topple is open): otherwise the notice says why.
 	var takes_events := bool(available.get(EventPresets.TOPPLE, false))
-	preset_note.visible = takes_events and not bool(available.get(EventPresets.COLLAPSE, false))
+	_show_preset_note(takes_events and not bool(available.get(EventPresets.COLLAPSE, false)))
+
+
+## Shows or hides the no-bridge note with its row (a shown empty row still takes the pane's gap).
+func _show_preset_note(on: bool) -> void:
+	preset_note.visible = on
+	preset_note_row.visible = on
+
+
+## Insets the note's row to the Drop bridge tile's left edge and sizes the note to the tile's width,
+## both rounded inward, so the note stays under that tile wherever the row puts it.
+func _place_preset_note() -> void:
+	var drop := preset_field.tiles.get_node_or_null(NodePath(String(EventPresets.COLLAPSE))) as Control
+	if drop == null or not preset_note_row.is_inside_tree():
+		return
+	var row_from_global := preset_note_row.get_global_transform().affine_inverse()
+	var into_row := row_from_global * drop.get_global_transform()
+	var left := (into_row * Vector2.ZERO).x
+	var right := (into_row * Vector2(drop.size.x, 0.0)).x
+	var inset := maxf(ceilf(left), 0.0)
+	preset_note_row.place(inset, maxf(floorf(right) - inset, 0.0))
+
+
+## The no-bridge note's row: stands its child `inset` px from its left edge and `width` wide, as
+## tall as the child needs at that width (a Label that wraps grows a line).
+class NoteRow extends Container:
+	var inset := 0.0
+	var width := 0.0
+
+	## Moves and sizes the child; a no-op when nothing changed, so a re-sort cannot loop.
+	func place(at: float, wide: float) -> void:
+		if is_equal_approx(at, inset) and is_equal_approx(wide, width):
+			return
+		inset = at
+		width = wide
+		update_minimum_size()
+		queue_sort()
+
+	func _get_minimum_size() -> Vector2:
+		var tall := 0.0
+		for child: Node in get_children():
+			if child is Control and (child as Control).visible:
+				tall = maxf(tall, (child as Control).get_combined_minimum_size().y)
+		return Vector2(inset + width, tall)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_SORT_CHILDREN:
+			for child: Node in get_children():
+				if child is Control:
+					fit_child_in_rect(child as Control, Rect2(inset, 0.0, width, size.y))
 
 
 ## Shows the brush's size and strength in the Advanced rows, without signals.
