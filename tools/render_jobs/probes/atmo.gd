@@ -54,13 +54,20 @@ static func run(base: Node, step: Dictionary) -> String:
 				dirs = Array(raw)
 			# The air is the game's own (PainterScene, PainterAir): "air" switches it on; its
 			# proofs are "dbgair" (the valley amount) and "dbgairdist" (the far darks' distance).
+			# Round 8: "airA", "airB", "airC" switch it on in PainterAir.mode 1, 2, 3.
 			var proof := 1 if dirs.has("dbgair") else (2 if dirs.has("dbgairdist") else 0)
-			PainterScene.valley_air_on = dirs.has("air") or proof != 0
+			var look := ["air", "airA", "airB", "airC"].find(
+				dirs.filter(func(d: Variant) -> bool: return String(d).begins_with("air")).front()
+				if dirs.any(func(d: Variant) -> bool: return String(d).begins_with("air"))
+				else ""
+			)
+			PainterScene.valley_air_on = look >= 0 or proof != 0
 			_manager(base).apply_render_style()
 			var painter: Object = _manager(base).get("_painter")
 			var air: Object = painter.get("air") if painter != null else null
 			if air != null:
 				air.set(&"debug", proof)
+				air.set(&"mode", maxi(look, 0))
 			return rig.switch(dirs, step)
 		"hint":
 			# The "Your first strokes" card survives hide_ui after new_map: dismiss it through its

@@ -41,7 +41,47 @@ layout(push_constant, std430) uniform Params {
 	vec4 valley;
 	vec4 dark;
 	vec4 band;
+	vec4 look;
 } p;
+
+// Moves the OKLab chroma [ab] toward [tgt] by [w] along the chord, with the chroma interpolated
+// on its own, so a mix between far-apart hues turns through a hue between them, never grey.
+vec2 hue_mix(vec2 ab, vec2 tgt, float w) {
+	vec2 m = mix(ab, tgt, w);
+	float c = mix(length(ab), length(tgt), w);
+	float lm = length(m);
+	return lm > 1e-5 ? m * (c / lm) : tgt * (c / max(length(tgt), 1e-5));
+}
+
+// Round 8's three valley-air directions for the owner (mode 1, 2, 3; see the header). [kq] is
+// the height falloff (1 at the lowest ground, 0 at the air's top), [w] the hour's strength there,
+// [warm] how far the ground already leans toward the air's hue (sand: hold its chroma back).
+vec3 shade_light(vec3 lab, vec2 tgt, float kq, float w, float warm) {
+	float s = 1.0 - smoothstep(0.38, 0.72, lab.x);
+	vec3 o = lab;
+	o.x = lab.x + kq * w * s * 0.16;
+	o.x = mix(o.x, 0.62, kq * w * 0.15);
+	o.yz = hue_mix(lab.yz, tgt, kq * w * s * 0.9 * (1.0 - 0.6 * warm));
+	return o;
+}
+
+vec3 golden_light(vec3 lab, vec2 tgt, float kq, float w, float warm) {
+	float lit = smoothstep(0.42, 0.75, lab.x);
+	float g = kq * w * lit;
+	vec3 o = lab;
+	o.yz = lab.yz + tgt * (g * 0.85 * (1.0 - 0.6 * warm));
+	o.x = lab.x + g * 0.8 * max(p.air.x - lab.x, 0.0);
+	return o;
+}
+
+vec3 light_haze(vec3 lab, vec2 tgt, float kq, float w) {
+	float s = 1.0 - smoothstep(0.45, 0.80, lab.x);
+	float h = kq * (0.08 + 0.3 * w) * (0.7 + 0.6 * s);
+	vec3 o = lab;
+	o.x = mix(lab.x, max(p.air.x, 0.80), h);
+	o.yz = hue_mix(lab.yz, tgt, h);
+	return o;
+}
 
 vec3 to_lab(vec3 c) {
 	c = max(c, vec3(0.0));
@@ -99,10 +139,27 @@ void main() {
 		c.rgb = vec3(t, 0.12, 1.0 - t) * line;
 	} else {
 		vec3 lab = to_lab(c.rgb);
-		float rel = clamp(lab.x / max(p.air.x, 0.001), 0.0, 1.0);
 		vec3 o = lab;
-		o.yz = lab.yz + p.air.yz * (k * rel * p.clip.w);
-		o.x = lab.x + min(k * p.clip.z, 1.0) * max(p.air.x - lab.x, 0.0) * rel * rel;
+		int look = int(p.look.x + 0.5);
+		if (look == 0) {
+			float rel = clamp(lab.x / max(p.air.x, 0.001), 0.0, 1.0);
+			o.yz = lab.yz + p.air.yz * (k * rel * p.clip.w);
+			o.x = lab.x + min(k * p.clip.z, 1.0) * max(p.air.x - lab.x, 0.0) * rel * rel;
+		} else {
+			float kn = k / max(p.air.w, 0.001);
+			float kq = kn * sqrt(kn);
+			float ca = length(p.air.yz);
+			vec2 dir = p.air.yz / max(ca, 1e-5);
+			float warm = clamp(dot(lab.yz, dir) / 0.06, 0.0, 1.0);
+			float w = 0.6 + 0.5 * p.air.w;
+			if (look == 1) {
+				o = shade_light(lab, dir * max(ca * 1.4, 0.10), kq, w, warm);
+			} else if (look == 2) {
+				o = golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
+			} else {
+				o = light_haze(lab, dir * max(ca, 0.06), kq, p.air.w);
+			}
+		}
 		float kd = p.dark.w * t * (1.0 - smoothstep(0.0, p.band.z, lum));
 		o.x = mix(o.x, max(o.x, p.dark.x), kd);
 		o.yz = mix(o.yz, p.dark.yz, kd);
@@ -134,6 +191,15 @@ var far_from := 0.35
 var ground_mid := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
+## The valley air's look (round 8, three directions for the owner to choose from; 0 stays the
+## default until then): 0 the glaze above; 1 coloured light in the shade (low shade lifted by a
+## bounded amount toward a saturated hour colour, value contrast compressed a little, lit ground
+## barely touched); 2 golden light on lit ground (the glaze made visible, lit pixels only); 3 a
+## light haze (shade and, less, lit ground mixed toward a light hour colour of chroma 0.06 or
+## more, at about a third of round 1's fog). Modes 1 to 3 fall off with the height share to the
+## power 1.5, take nearly the same strength at every hour (so each hour's colour shows), and hold
+## chroma back on ground already leaning toward the air's hue (sand).
+var mode := 0
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null
 
@@ -230,6 +296,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	push.append_array([air.x, air.y, air.z, share, top, falloff, float(size.x), float(size.y)])
 	push.append_array([dark.x, dark.y, dark.z, darks])
 	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])
+	push.append_array([float(mode), 0.0, 0.0, 0.0])
 	var bytes := push.to_byte_array()
 	for view in buffers.get_view_count():
 		var color := RDUniform.new()
