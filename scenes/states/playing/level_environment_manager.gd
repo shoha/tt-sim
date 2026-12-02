@@ -112,6 +112,8 @@ const SCATTER_RENDER_LAYER: int = 1 << 1
 const PROBE_CULL_MASK: int = 0xFFFFF & ~SCATTER_RENDER_LAYER
 ## The painted look's scene host (PainterScene), loaded on the first Painted level.
 const PAINTER_SCENE := "res://painter/painter_scene.gd"
+## The painted air's life (PainterLife: sunlit motes, mist on the water), loaded on first use.
+const PAINTER_LIFE := "res://painter/painter_life.gd"
 ## The painted look's surfaces (PainterSurfaces), loaded on the first Painted state.
 const PAINTER_SURFACES := "res://painter/painter_surfaces.gd"
 ## The painted look's shader and pipeline warm-up (PainterWarmup), loaded when Painted is asked for.
@@ -137,6 +139,11 @@ var _look: Dictionary = {}
 var _preset: String = ""
 var _sun_settings: SunSettings = null
 var _painter: RefCounted = null
+## The map's ground range the painted valley air settles in (set_valley_ground).
+var _valley_ground := Vector2.ZERO
+## The map's world bounds (set_valley_ground) and Painted's life over them (_draw_life).
+var _map_bounds := AABB()
+var _life: Node3D = null
 ## The last painted_look_changed state, and the PainterSurfaces that follows it.
 var _painted_state: Dictionary = {}
 var _surfaces: RefCounted = null
@@ -755,6 +762,52 @@ func get_painter() -> RefCounted:
 	return _painter
 
 
+## The map's ground height range (lowest, highest; world metres) for the painted valley air
+## (PainterScene.set_ground) and its world [param bounds] for the life in the air
+## (PainterLife.place): MapViewFit sends both at each fit and refit.
+func set_valley_ground(ground: Vector2, bounds := AABB()) -> void:
+	_valley_ground = ground
+	if bounds.size.x > 0.0:
+		_map_bounds = bounds
+	if _painter != null:
+		_painter.call("set_ground", ground)
+		_attach_air()
+	if is_instance_valid(_life):
+		_life.call("place", _map_bounds, _valley_ground)
+
+
+## Draws Painted's life in the air (PainterLife) for the [param style] and sun [param elevation]
+## taken (hidden when not [param taken]): made beside the WorldEnvironment on first use and placed
+## over the map; the mist is a morning's while the level's time of day is before noon.
+func _draw_life(style: Dictionary, elevation: float, taken: bool) -> void:
+	if not taken or not is_instance_valid(_world_environment):
+		if is_instance_valid(_life):
+			_life.visible = false
+		return
+	if not is_instance_valid(_life) and _world_environment.get_parent() != null:
+		_life = (load(PAINTER_LIFE) as GDScript).new()
+		_world_environment.get_parent().add_child(_life)
+		_life.call("place", _map_bounds, _valley_ground)
+	var morning := _sun_settings == null or _sun_settings.time_of_day < 12.0
+	if is_instance_valid(_life):
+		_life.call("draw", style["sheet"], style["mood"], elevation, morning)
+
+
+## Puts Painted's air pass (PainterAir) in the WorldEnvironment's compositor once the painter has
+## made it. It stays there: outside Painted its amounts are 0 and it draws nothing.
+func _attach_air() -> void:
+	var effect: CompositorEffect = _painter.get("air") if _painter != null else null
+	if effect == null or not is_instance_valid(_world_environment):
+		return
+	effect.set(&"viewport", _world_environment.get_viewport())
+	var compositor := _world_environment.compositor
+	if compositor != null and compositor.compositor_effects.has(effect):
+		return
+	compositor = Compositor.new()
+	compositor.compositor_effects = [effect]
+	_world_environment.compositor = compositor
+
+
 ## Draws the light in the effective style. Under Classic it lets go of anything Painted held;
 ## under Painted the scene host takes the Environment and the sun for the level sun's elevation.
 ## Always after the Classic writes of the same apply (see PainterScene's header).
@@ -762,6 +815,7 @@ func _apply_render_style() -> void:
 	var style := get_render_style()
 	if style["style"] != RenderStyle.PAINTED:
 		_cancel_warmup_hold()
+		_draw_life(style, 0.0, false)
 		if _painter != null and _painter.call("is_active"):
 			_release_painter()
 			_after_style_change()
@@ -775,12 +829,15 @@ func _apply_render_style() -> void:
 	_cancel_warmup_hold()
 	if _painter == null:
 		_painter = (load(PAINTER_SCENE) as GDScript).new()
+	_painter.set("ground", _valley_ground)
 	var env: Environment = (
 		_world_environment.environment if is_instance_valid(_world_environment) else null
 	)
 	var sun: DirectionalLight3D = _sun_light if is_instance_valid(_sun_light) else null
 	var elevation := _sun_settings.elevation_degrees if _sun_settings != null else 45.0
 	var taken: bool = _painter.call("take", env, sun, style["sheet"], style["mood"], elevation)
+	_attach_air()
+	_draw_life(style, elevation, taken)
 	_after_style_change()
 	_publish_painted(
 		{"sheet": style["sheet"], "mood": style["mood"], "elevation": elevation} if taken else {}

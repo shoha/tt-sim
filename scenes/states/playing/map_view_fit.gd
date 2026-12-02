@@ -94,6 +94,8 @@ func refit() -> void:
 	var ground := ground_range()
 	_fitted_ground = ground
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
+	if is_instance_valid(_environment):
+		_environment.set_valley_ground(ground, bounds)
 	var fit_size := (
 		_game_map.fit_zoom_for_extent(
 			Vector2(bounds.size.x, bounds.size.z), ground.y + CONTENT_HEIGHT_M, ground.x

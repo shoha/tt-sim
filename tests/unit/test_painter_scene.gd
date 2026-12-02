@@ -224,6 +224,100 @@ func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:
 	assert_true(manager._world_stale, "the level's world is new")
 
 
+## Card look-atmosphere: the valley air's tone and strength come from the sheet by the sun's height
+## (every mood resolves both), the air is never grey, and its height fog fits the ground's spread.
+func test_valley_air_follows_the_sheet_by_the_hour() -> void:
+	var sheet := PainterSheet.load_sheet("core")
+	for mood in PainterSheet.MOODS:
+		for elevation: float in [-10.0, 0.0, 3.0, 20.0, 60.0]:
+			var at := "%s at %s" % [mood, elevation]
+			var amount := PainterScene.valley_air_amount(sheet, mood, elevation)
+			assert_between(amount, 0.0, PainterScene.VALLEY_MAX_AMOUNT, at)
+			var color := PainterScene.valley_air_color(sheet, mood, elevation)
+			assert_gt(PainterSheet.lch_of_color(color).y, PainterScene.VALLEY_MIN_CHROMA - 0.01, at)
+	var hour := func(h: float) -> float: return DefaultSun.settings_for_time(h).elevation_degrees
+	var early: float = hour.call(7.0)
+	var morning := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, "summer", early))
+	var afternoon := PainterSheet.lch_of_color(
+		PainterScene.valley_air_color(sheet, "summer", hour.call(15.0))
+	)
+	var dusk := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, "summer", 1.25))
+	var night := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, "summer", -10.0))
+	assert_between(morning.z, 50.0, 110.0, "a warm cream morning")
+	assert_between(afternoon.z, 60.0, 120.0, "a light gold afternoon")
+	assert_between(dusk.z, 270.0, 320.0, "a blue-violet dusk")
+	assert_between(night.z, 220.0, 290.0, "a cool blue night")
+	var thick := PainterScene.valley_air_amount(sheet, "summer", hour.call(7.0))
+	assert_gt(thick, PainterScene.valley_air_amount(sheet, "summer", hour.call(15.0)), "morning")
+	assert_lt(PainterScene.valley_air_amount(sheet, "summer", -10.0), 0.15, "a faint night")
+	var fog := PainterScene.valley_fog(0.3, Vector2(0.0, 10.0))
+	assert_almost_eq(fog.x, 10.0 * PainterScene.VALLEY_TOP, 1e-5, "the top")
+	assert_almost_eq(1.0 - exp(-fog.x * fog.y), 0.3, 1e-4, "the lowest ground takes the amount")
+	assert_eq(PainterScene.valley_fog(0.3, Vector2(1.0, 1.2)), Vector2.ZERO, "a flat map has none")
+
+
+## Valley air under Painted: the air pass (PainterAir, in the WorldEnvironment's compositor) takes
+## the sheet's valley-air tone and amount over the ground's spread, plus the far darks by the
+## sheet's far-air-amount; the fog stays Classic's; the debug switch and leaving Painted zero both
+## amounts; the Environment is restored exactly.
+func test_valley_air_settles_in_the_hollows_and_restores() -> void:
+	var manager := _manager("outdoor_day", 20.0)
+	var world := manager.get_world_environment()
+	var env := world.environment
+	env.fog_height_density = 0.0
+	env.fog_enabled = false
+	manager.set_valley_ground(Vector2(-2.0, 8.0))
+	var before := _props(env)
+	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+	manager.apply_render_style()
+	assert_false(env.fog_enabled, "the valley air is no fog")
+	assert_almost_eq(env.fog_height_density, 0.0, 1e-6)
+	var effects: Array = world.compositor.compositor_effects if world.compositor != null else []
+	var air: PainterAir = effects[0] if not effects.is_empty() else null
+	assert_not_null(air, "the air pass is in the compositor")
+	if air != null:
+		var applied: Dictionary = manager.get("_painter").get("applied")
+		var sheet := PainterSheet.load_sheet(String(applied["sheet"]))
+		var mood := String(applied["mood"])
+		var el := float(applied["elevation"])
+		var tone := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, mood, el))
+		assert_almost_eq(air.air, PainterScene.lab_of_lch(tone), Vector3.ONE * 1e-5, "the tone")
+		var amount := PainterScene.valley_air_amount(sheet, mood, el)
+		assert_gt(amount, 0.0)
+		assert_almost_eq(air.share, amount, 1e-4, "the lowest ground takes the sheet's amount")
+		assert_almost_eq(air.top, -2.0 + 10.0 * PainterScene.VALLEY_TOP, 1e-4)
+		var far := PainterScene.far_air_amount(sheet, mood, el)
+		assert_gt(far, 0.0)
+		assert_almost_eq(air.darks, far, 1e-6, "the far darks take the sheet's amount")
+		var noon := PainterScene.far_air_amount(sheet, "summer", 48.0)
+		assert_gt(noon, 0.5, "the far darks read as depth by day")
+		assert_lt(PainterScene.far_air_amount(sheet, "summer", 3.8), noon * 0.5, "a hint at dusk")
+		assert_almost_eq(air.knee, PainterScene.DARKS_KNEE, 1e-6)
+		assert_almost_eq(air.ground_mid, 3.0, 1e-6)
+		PainterScene.valley_air_on = false
+		manager.apply_render_style()
+		assert_false(air.is_drawing(), "switched off: the pass draws nothing")
+		PainterScene.valley_air_on = true
+		manager.apply_render_style()
+		assert_true(air.is_drawing())
+	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	manager.apply_render_style()
+	if air != null:
+		assert_false(air.is_drawing(), "outside Painted the pass draws nothing")
+	assert_eq(_props(env), before, "every Environment property is back")
+
+
+## The air pass's far darks: the screen edges' depths on the ground's middle plane. Pure.
+func test_air_edge_depths() -> void:
+	# A camera 10 m up looking 45 degrees down: depth grows along -basis.z, height falls by 0.707.
+	var ycam := Vector4(10.0, 0.0, 3.0, -0.7071)
+	var edges := PainterAir.edge_depths(ycam, 0.0)
+	assert_almost_eq(edges.x, (0.0 - 10.0 + 3.0) / -0.7071, 1e-3, "bottom edge nearer")
+	assert_almost_eq(edges.y, (0.0 - 10.0 - 3.0) / -0.7071, 1e-3, "top edge further")
+	assert_lt(edges.x, edges.y)
+	assert_eq(PainterAir.edge_depths(Vector4(10.0, 0.0, 3.0, 0.0), 0.0), Vector2.ZERO, "level")
+
+
 func test_leaving_painted_restores_the_environment_and_sun_exactly() -> void:
 	var manager := _manager()
 	var env := manager.get_world_environment().environment
