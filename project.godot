@@ -185,6 +185,10 @@ live_water_tex={
 "type": "sampler2DArray",
 "value": ""
 }
+live_wet_tex={
+"type": "sampler2DArray",
+"value": ""
+}
 canopy_eye={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

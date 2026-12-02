@@ -26,11 +26,6 @@ extends RefCounted
 ## The pointer frame of the held derive landing now (TerraBridge.land), read by the painted water's
 ## follow for its log; -1 outside a live landing.
 static var landing_sample := -1
-## PROBE (card water-giveway, "water wins live"): the seconds the plants' live give-way stays on
-## after the drop, the grid's tiles hidden but its layers and globals bound, before main's drop (the
-## CPU hide and the grid's free) runs. A stand-in for the design's finished twin, so a film shows
-## the settle under the live rule; 0.0 is main's drop.
-static var probe_giveway_hold_s := 3.0
 ## The pen-to-pixel log's switch (the measuring job) and its entries: {"ev": "carve" | "water" |
 ## "bed", "sample", "frame"}.
 static var log_events := false
@@ -100,24 +95,8 @@ static func drop(bridge: TerraBridge) -> void:
 	if terrain == null:
 		return
 	var grid := WaterGrid.of(terrain)
-	if grid == null or grid.has_meta(&"probe_giveway_held"):
+	if grid == null:
 		return
-	if probe_giveway_hold_s > 0.0 and terrain.is_inside_tree():
-		grid.set_meta(&"probe_giveway_held", true)
-		grid.visible = false
-		var timer := terrain.get_tree().create_timer(probe_giveway_hold_s)
-		timer.timeout.connect(
-			func() -> void:
-				if is_instance_valid(grid):
-					_drop_now(bridge, grid)
-		)
-		return
-	_drop_now(bridge, grid)
-
-
-## Main's drop: the CPU hide of the rows the grid's rule holds deep, then the grid's free (its
-## globals go off with it).
-static func _drop_now(bridge: TerraBridge, grid: WaterGrid) -> void:
 	if bridge.live_wet.has_area():
 		bridge._hide_wet(bridge.live_wet, {"deep": grid.deep_at})
 		bridge.live_hid = bridge.last_hidden > 0 or bridge.live_hid
