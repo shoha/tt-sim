@@ -17,10 +17,11 @@ extends Node3D
 ##
 ## Mist. Broad flat ribbons (painter_mist.gdshader) a little above the water, placed where a
 ## WaterZone's slab covers ground no higher than its surface (water_boxes()). Mixed toward the
-## hour's air colour lifted to a high lightness with its chroma kept, the ribbon's shape as its
-## alpha, so it lies as a soft white-blue body lighter than the water, never a grey film (life round
-## 4: added light only read as a faint wash). The sheet's mist-amount sets its opacity while the sun
-## stands east of noon and dusk-mist-amount after.
+## hour's air colour lifted almost to white with a trace of its hue, the ribbon's shape as its
+## alpha, so it lies as a soft pale body lighter than the water, never a grey film (life round 4:
+## added light only read as a faint wash; round 5: the ribbons lay above the drawn water and drew
+## after it, but a cream mix over the light blue pond and a thin alpha profile hid them). The
+## sheet's mist-amount sets its opacity while the sun stands east of noon and dusk-mist-amount after.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
@@ -39,15 +40,17 @@ const MOTE_MAX := 6000
 const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
 ## The most mist ribbons, their least spacing and their height over the water, metres.
-const MIST_MAX := 14
-const MIST_SPACING := 4.0
+const MIST_MAX := 18
+const MIST_SPACING := 3.0
 const MIST_HEIGHT := 0.3
 ## The ray grid that looks for water, cells per side.
 const WATER_GRID := 26
-## How far the mist's OKLCH lightness is lifted from the air's toward white, its least chroma, and
+## How far the mist's OKLCH lightness is lifted from the air's toward white, its least and most
+## chroma (round 5: the morning haze's own chroma mixed a cream that barely lifted the pond), and
 ## the most of it the sheet can ask for (an opacity since life round 4).
-const MIST_LIFT := 0.55
-const MIST_MIN_CHROMA := 0.04
+const MIST_LIFT := 0.8
+const MIST_MIN_CHROMA := 0.025
+const MIST_MAX_CHROMA := 0.035
 const MIST_MAX_AMOUNT := 0.8
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
 const CLOCK_WRAP := 3600.0
@@ -156,12 +159,13 @@ static func life_amounts(
 ## The mist's colour: the sheet's haze (the hour's far air, cool where the valley-air is warm; a
 ## cream valley-air mixed over blue water read as a faint wash, life round 4) lifted MIST_LIFT of
 ## the way to white
-## in lightness, its chroma held at MIST_MIN_CHROMA or more, so the mist is a light, never a grey.
-## Pure.
+## in lightness, its chroma held between MIST_MIN_CHROMA and MIST_MAX_CHROMA, so the mist is a
+## pale light with the hour's hue, never a grey and never a cream. Pure.
 static func mist_color(sheet: Dictionary, mood: String, elevation: float) -> Color:
 	var lch := PainterSheet.tone_lch(sheet, mood, "haze", elevation)
 	var lift := lerpf(lch.x, 1.0, MIST_LIFT)
-	return PainterSheet.color_of_lch(Vector3(lift, maxf(lch.y, MIST_MIN_CHROMA), lch.z))
+	var chroma := clampf(lch.y, MIST_MIN_CHROMA, MIST_MAX_CHROMA)
+	return PainterSheet.color_of_lch(Vector3(lift, chroma, lch.z))
 
 
 # Lays the motes and the ribbons; false when most rays found no ground (the map not in yet).
@@ -273,7 +277,7 @@ func _ribbons(
 	mm.instance_count = picks.size()
 	for i in picks.size():
 		var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(
-			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4))
+			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.8, 4.2))
 		)
 		mm.set_instance_transform(i, Transform3D(basis, picks[i] + Vector3.UP * MIST_HEIGHT))
 		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 0.0))

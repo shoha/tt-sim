@@ -39,12 +39,15 @@ void vertex() {
 
 void fragment() {
 	vec2 uv = UV;
+	// Round 5: a cross profile that only peaked on the centre line and a 0.3-0.7 noise cut left a
+	// typical alpha near 0.1 (the ribbons drew above the water and after it, yet barely showed); a
+	// broad body and a lower cut give each ribbon a soft core that reads over the pond.
 	float edge = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x);
-	edge *= smoothstep(0.0, 0.45, uv.y) * smoothstep(1.0, 0.55, uv.y);
+	edge *= smoothstep(0.0, 0.35, uv.y) * smoothstep(1.0, 0.65, uv.y);
 	vec2 dir = length(wind_dir.xy) > 0.001 ? normalize(wind_dir.xy) : vec2(0.97, 0.24);
 	vec2 q = v_world.xz * scale - dir * clock * 0.05 + v_custom.x * 17.0;
 	float n = vnoise(q) * 0.65 + vnoise(q * 2.3 - dir.yx * clock * 0.04) * 0.35;
 	float breathe = 0.8 + 0.2 * sin(clock * 0.3 + v_custom.x * 6.2831);
 	ALBEDO = mist_color;
-	ALPHA = edge * smoothstep(0.3, 0.7, n) * amount * breathe;
+	ALPHA = edge * smoothstep(0.25, 0.6, n) * amount * breathe;
 }
