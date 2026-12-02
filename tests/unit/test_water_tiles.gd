@@ -312,6 +312,22 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	assert_false(WaterGrid.plants_on, "an undo ends the give-way")
 	assert_false(WaterGrid.handed())
 	ScatterShrink.running -= 1
+	# Frames with nothing running after the drop are not the takeover: the regeneration that takes
+	# the plants out starts a few frames later, so the give-way waits for shrinks seen since the
+	# drop (the cap not reached) and goes only once they are over.
+	await _release_river(te, e, terrain, Vector2(-6.0, -2.0), Vector2(6.0, -2.0))
+	assert_true(WaterGrid.handed(), "held after a fourth release")
+	for i in 3:
+		te.step()
+		await get_tree().process_frame
+	assert_true(WaterGrid.handed(), "no shrink seen since the drop: the give-way stays")
+	ScatterShrink.running += 1
+	te.step()
+	assert_true(WaterGrid.handed(), "the regeneration's shrinks run: still bound")
+	ScatterShrink.running -= 1
+	te.step()
+	assert_false(WaterGrid.plants_on, "the shrinks seen since the drop are over: the give-way goes")
+	assert_false(WaterGrid.handed())
 
 
 ## Steps the editor until a live stroke's release (or cancel) has dropped its water grid.
