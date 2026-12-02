@@ -78,7 +78,7 @@ const VALLEY_MAX_AMOUNT := 0.45
 const VALLEY_MIN_CHROMA := 0.03
 ## The share of the valley air the painted water takes (painter_water.gdshader): the lowest surface
 ## took the most air, and a cream or violet air over blue water read lilac-grey (round 3).
-const VALLEY_WATER_SHARE := 0.2
+const VALLEY_WATER_SHARE := 0.12
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",

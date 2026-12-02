@@ -111,7 +111,20 @@ static func _sun(base: Node, hour: float) -> String:
 	manager.apply_sun_settings(settings)
 	if rig != null and not dirs.is_empty():
 		rig.switch(dirs, rig.params)
-	return "sun %.1f h: elevation %.1f, kept %s" % [hour, settings.elevation_degrees, dirs]
+	var air := ""
+	var painter: Object = manager.get("_painter")
+	if painter != null and not Dictionary(painter.get("applied")).is_empty():
+		var applied: Dictionary = painter.get("applied")
+		var sheet := PainterSheet.load_sheet(String(applied["sheet"]))
+		var mood := String(applied["mood"])
+		var el := float(applied["elevation"])
+		var lch := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, mood, el))
+		air = (
+			", valley air oklch(%.3f %.3f %.1f) amount %.3f (painter el %.1f, ground %s)"
+			% [lch.x, lch.y, lch.z, PainterScene.valley_air_amount(sheet, mood, el), el,
+				painter.get("ground")]
+		)
+	return "sun %.1f h: elevation %.1f, kept %s%s" % [hour, settings.elevation_degrees, dirs, air]
 
 
 static func _window_luma(base: Node) -> Array:
@@ -217,10 +230,17 @@ static func _sheet(step: Dictionary) -> String:
 	sheet.fill(Color(0.1, 0.1, 0.1))
 	var missing: Array[String] = []
 	for i in names.size():
-		var img := Image.load_from_file(ProjectSettings.globalize_path("%s/%s.png" % [dir, names[i]]))
+		# "<name>@top": the top half's centre at 2x (the far ground, where bands B acts).
+		var shot := String(names[i])
+		var top := shot.ends_with("@top")
+		shot = shot.trim_suffix("@top")
+		var img := Image.load_from_file(ProjectSettings.globalize_path("%s/%s.png" % [dir, shot]))
 		if img == null or img.is_empty():
-			missing.append(String(names[i]))
+			missing.append(shot)
 			continue
+		if top:
+			var size := img.get_size()
+			img = img.get_region(Rect2i(size.x / 4, 0, size.x / 2, size.y / 2))
 		img.convert(Image.FORMAT_RGB8)
 		if img.get_width() != w or img.get_height() != h:
 			img.resize(w, h, Image.INTERPOLATE_LANCZOS)
@@ -280,7 +300,8 @@ class Rig:
 			quad.extra_cull_margin = 16384.0
 			quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_add(quad)
-		if "darks" in dirs and camera != null:
+		var proofs := "dbgdist" in dirs or "dbgfog" in dirs
+		if ("darks" in dirs or proofs) and camera != null:
 			# Bands B (round 4): the painter's aerial perspective on the darks, after the water.
 			_darks = load(DARKS_EFFECT).new()
 			_compositor_saved = camera.compositor
@@ -433,12 +454,30 @@ class Rig:
 		var air_lch := Vector3(float(params.get("darks_l", 0.55)), maxf(sky_lch.y, 0.09), sky_lch.z)
 		var air := PainterSheet.color_of_lch(air_lch).srgb_to_linear()
 		_darks.set(&"air", air)
-		_darks.set(&"amount", float(params.get("darks", 0.55)))
-		_darks.set(&"knee", float(params.get("darks_knee", 0.12)))
-		_darks.set(&"near_d", near_d)
+		# Round 5: a knee of 0.25 took the far meadow's mid-tones too (a teal film over the top
+		# third at 15:00); 0.15 keeps it to the shade and the crowns' darks.
+		_darks.set(&"amount", float(params.get("darks", 0.7)) if "darks" in dirs else 0.0)
+		_darks.set(&"knee", float(params.get("darks_knee", 0.15)))
+		# Round 5: the pull starts darks_from of the way from the nearest to the furthest ground,
+		# so the near ground keeps its shadows deep and the far, upper third takes it.
+		_darks.set(&"near_d", lerpf(near_d, far_d, float(params.get("darks_from", 0.35))))
 		_darks.set(&"far_d", far_d)
 		_darks.set(&"cam_near", camera.near)
 		_darks.set(&"cam_far", camera.far)
+		_darks.set(&"debug", 1 if "dbgdist" in dirs else (2 if "dbgfog" in dirs else 0))
+		var view := camera.get_viewport().get_visible_rect().size
+		var half_h := camera.size * 0.5
+		var half_w := half_h * view.x / maxf(view.y, 1.0)
+		if camera.keep_aspect == Camera3D.KEEP_WIDTH:
+			half_w = camera.size * 0.5
+			half_h = half_w * view.y / maxf(view.x, 1.0)
+		var basis := camera.global_basis
+		_darks.set(
+			&"ycam",
+			Vector4(camera.global_position.y, basis.x.y * half_w, basis.y.y * half_h, -basis.z.y)
+		)
+		var lowest: Vector2 = painter.get("ground") if painter != null else Vector2.ZERO
+		_darks.set(&"fogp", Vector4(env.fog_height, env.fog_height_density, lowest.x, 0.0))
 
 	func _put(key: String, value: Variant) -> void:
 		if not _saved.has(key):

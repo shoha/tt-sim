@@ -247,8 +247,10 @@
     /* The day's valley air a warm gold and thin: the probe's haze tone here (pale blue) read
        grey-teal over the hollow at 15:00 and took the pond's blue, and round 3's near white
        (0.95 0.050 95 at 0.16) a milky veil that greyed the greens. A high sun has the least haze;
-       a richer, less light gold adds colour instead of white. */
-    valley-air: oklch(0.88 0.090 85);  valley-air-amount: 0.05;
+       a richer, less light gold adds colour instead of white. Round 5: darker and richer again
+       (0.88 0.090 85 still lifted the afternoon's shade into a grey-green veil: a light air over
+       dark shade reads as milk, a saturated amber reads as warm light). */
+    valley-air: oklch(0.80 0.125 80);  valley-air-amount: 0.05;
   }
   /* Golden hour. The sun goes gold, not red, and the shade stays a light blue-violet so walls
      facing away from it keep their own colour (the spike's cold front walls) and clay roofs do
