@@ -204,6 +204,9 @@ static func covered_shaders() -> PackedStringArray:
 	var all := base_shaders()
 	all.append_array(bare_shaders())
 	all.append(SKY)
+	# The air's life (PainterLife): not yet warmed, compiled on the first Painted draw (TODO).
+	all.append(PainterLife.MOTE_SHADER)
+	all.append(PainterLife.MIST_SHADER)
 	return all
 
 
