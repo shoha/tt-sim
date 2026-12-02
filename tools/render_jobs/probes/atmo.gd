@@ -62,6 +62,9 @@ static func run(base: Node, step: Dictionary) -> String:
 				else ""
 			)
 			PainterScene.valley_air_on = look >= 0 or proof != 0
+			# Life round 1: the game's own life (PainterLife) shows only with "glife"; "life" is the
+			# probe's round 1 motes and mist.
+			PainterLife.enabled = dirs.has("glife")
 			_manager(base).apply_render_style()
 			var painter: Object = _manager(base).get("_painter")
 			var air: Object = painter.get("air") if painter != null else null
@@ -637,9 +640,14 @@ class Filmer:
 	var dir := ""
 	var orbit := 0.0
 	var _done := 0
+	var _wind0 := 0.0
 
+	# The game's life (PainterLife) and the wind step with the rig's clock, so the plants sway and
+	# the motes drift at the film's own pace.
 	func _ready() -> void:
 		rig.auto_clock = false
+		_wind0 = Wind.clock()
+		PainterLife.clock_override = rig.clock
 		RenderingServer.frame_post_draw.connect(_grab)
 
 	func _grab() -> void:
@@ -651,6 +659,8 @@ class Filmer:
 		img.save_jpg("%s/f_%04d.jpg" % [dir, _done], 0.93)
 		_done += 1
 		rig.clock += 1.0 / fps
+		PainterLife.clock_override = rig.clock
+		Wind.set_clock_override(_wind0 + float(_done) / fps)
 		if _done >= frames:
 			_finish()
 
@@ -659,4 +669,5 @@ class Filmer:
 			RenderingServer.frame_post_draw.disconnect(_grab)
 		if is_instance_valid(rig):
 			rig.auto_clock = true
+		PainterLife.clock_override = -1.0
 		queue_free()

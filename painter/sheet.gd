@@ -169,10 +169,16 @@ const DEFAULT_ROLES: Array[String] = [
 ## elevation in degrees, the key turned to the far side of the sky while the sun is under the
 ## horizon (moon-el). The valley air's strength (valley-air-amount: how much of the air the lowest
 ## ground takes, 0 for none; PainterScene.valley_air_amount) and the far darks' (far-air-amount:
-## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount).
+## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount). The
+## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
+## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
+## and after it (dusk-mist-amount).
 const DEFAULT_NUMBERS: Array[String] = [
 	"valley-air-amount",
 	"far-air-amount",
+	"mote-amount",
+	"mist-amount",
+	"dusk-mist-amount",
 	"shade-hue",
 	"shade-pull",
 	"shade-depth",
