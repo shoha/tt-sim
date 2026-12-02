@@ -307,6 +307,13 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 	assert_eq(_props(env), before, "every Environment property is back")
 
 
+## The valley air is the owner's pick (2026-12-02, board 138 to 142): B and C together, stronger.
+func test_air_defaults_are_the_owners_pick() -> void:
+	var air := PainterAir.new()
+	assert_eq(air.mode, 4, "golden light on lit ground with the light haze in front of it")
+	assert_eq(air.strength, 1.75, "the stronger amount")
+
+
 ## The air pass's far darks: the screen edges' depths on the ground's middle plane. Pure.
 func test_air_edge_depths() -> void:
 	# A camera 10 m up looking 45 degrees down: depth grows along -basis.z, height falls by 0.707.
