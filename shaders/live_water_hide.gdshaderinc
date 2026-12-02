@@ -147,4 +147,30 @@ float live_water_give(vec3 p) {
 	float depth = mix(mix(d00, d10, u.x), mix(d01, d11, u.x), u.y);
 	return mix(1.0, 1.0 - smoothstep(0.0, LIVE_WATER_GIVE_DEPTH, depth), strength);
 }
+
+// The scale a still solid (painter_solid: rocks, logs, stumps, litter) whose instance origin is world
+// `origin` keeps while a stroke is held (card water-solid-hide): the finished scatter's water rule at
+// its origin (live_wet_keep, with its node's sand ring clear: 0 for rocks and ground cover, which the
+// finished scatter keeps on the bank), but only once the water stands at that origin (live_water_give
+// there, eased over LIVE_WATER_GIVE_DEPTH), so a solid ahead of the water or on the bank's film stands
+// and one the finished scatter drops sinks into its own foot as the water comes, whole (a per-vertex
+// give-way would bend a rock's faces). Mixed toward 1 by the strength, as the plants' rules.
+float live_solid_keep(vec3 origin) {
+	return max(live_wet_keep(origin), live_water_give(origin));
+}
+
+// The share of its size a body's dab (PainterDabs: the patch of the terrain's triangles round a scattered
+// body's foot, drawn at the heights it was built on) keeps while a stroke is held: live_solid_keep at
+// the foot's centre `centre` by the bed alone (a dab's node is one per cell, not per species, and the
+// finished scatter keeps every stone on the sand ring). The held ground is carved under the patch while
+// the patch stays at the old heights, so without this a dropped stone's patch stood out of the river as
+// a tan shelf until the regeneration took the stone away (card water-solid-hide).
+float live_dab_keep(vec3 centre) {
+	float s = live_give_strength();
+	if (s <= 0.0) {
+		return 1.0;
+	}
+	float bed = 1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, live_wet_at(centre).x);
+	return max(mix(1.0, bed, s), live_water_give(centre));
+}
 #endif

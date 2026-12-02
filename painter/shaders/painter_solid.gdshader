@@ -16,6 +16,8 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 // The selector's solid light: the form's shade, its planes (solid_form()) and its shade's two values.
 #define SELECTOR_SOLID
 #include "res://painter/shaders/painter_selector.gdshaderinc"
+// A held Water stroke's water (live_solid_keep): what the finished scatter drops sinks as it comes.
+#include "res://shaders/live_water_hide.gdshaderinc"
 
 uniform sampler2D albedo_texture : source_color, filter_linear_mipmap, hint_default_white;
 uniform bool cutout = false;
@@ -37,6 +39,11 @@ void vertex() {
 	float kept = selector_keep(MODEL_MATRIX[3].xyz, IN_SHADOW_PASS);
 	if (painter_placed > 0.5 && !IN_SHADOW_PASS) {
 		kept = 1.0;
+	}
+	// A scattered solid gives way to a held stroke's water as the plants do (card water-solid-hide;
+	// the release's CPU hide and the regeneration take it over); an author's placed prop stays.
+	if (painter_placed <= 0.5) {
+		kept *= live_solid_keep(MODEL_MATRIX[3].xyz);
 	}
 	VERTEX *= kept;
 	v_o = MODEL_MATRIX[3].xyz;
