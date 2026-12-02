@@ -645,8 +645,17 @@ func test_the_gm_room_bakes_the_shelf_and_swaps_each_row_picture() -> void:
 	baker.baked.emit(LevelManager.folder_path(MAP_B), picture)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(picture))
 	well = _row(panel, MAP_B).get_node("Inner/Well") as Panel
-	assert_false((well.get_node("Placeholder") as Control).visible, "the row shows the picture")
-	assert_not_null((well.get_node("Picture") as TextureRect).texture)
+	var row_picture := well.get_node("Picture") as TextureRect
+	assert_not_null(row_picture.texture)
+	assert_true(PictureDevelop.is_developing(row_picture), "the row's picture develops in")
+	assert_true(
+		(well.get_node("Placeholder") as Control).visible, "over the placeholder, fading out"
+	)
+	var stage_picture := panel.preview.get_node("Picture") as TextureRect
+	assert_true(PictureDevelop.is_developing(stage_picture), "and so does the stage's")
+	PictureDevelop.finish(row_picture)
+	PictureDevelop.finish(stage_picture)
+	assert_false((well.get_node("Placeholder") as Control).visible, "the row ends on the picture")
 	assert_false(
 		(panel.preview.get_node("Placeholder") as Control).visible, "and so does the stage"
 	)

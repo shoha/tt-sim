@@ -34,6 +34,11 @@ const INITIAL_MAX := 96
 const INITIAL_SPAN: Array[float] = [0.35, 0.65]
 ## The initial's roles, softest first.
 const INITIAL_INKS: Array[Color] = [ThemeColors.INK_SOFT, ThemeColors.INK, ThemeColors.PAPER]
+## Turning to paper (toward_paper): a wash whose colour sits less than this far past the paper's
+## hue (toward green) goes back down through yellow; any other goes up through lilac and pink.
+const WARM_BAND := TAU * 100.0 / 360.0
+## The chroma the turn gains half way, so it reads as a pastel passing rather than a fade.
+const TURN_LIFT := 0.012
 
 static var _looks := {}
 
@@ -82,6 +87,47 @@ static func seed_of(key: String) -> float:
 ## The mood this picture is painted in (a PaintedBackdrop.Mood).
 func mood() -> int:
 	return _mood
+
+
+## Paints the placeholder `k` of the way (0 to 1) to the flat colour `paper`, for a picture
+## developing in under it (PictureDevelop): its gradient turns to the paper (toward_paper) and its
+## initial is gone by halfway. 0 is the placeholder as painted.
+func turn_to_paper(paper: Color, k: float) -> void:
+	var stops := BackdropPaint.uniforms(look_for(_mood))
+	if k > 0.0:
+		stops = toward_paper(stops, paper, k)
+	var paint_material := material as ShaderMaterial
+	for param: String in stops:
+		paint_material.set_shader_parameter(StringName(param), stops[param])
+	_initial.modulate.a = 1.0 - clampf(k * 2.0, 0.0, 1.0)
+
+
+## The shader stops `stops` (BackdropPaint.uniforms) `k` of the way to the flat colour `paper`,
+## in OKLCH. Every stop ends on one hue value, reached round the warm side of the circle: a cool
+## wash turns up through lilac and pink to the paper's cream (never down through green, and never
+## by a cross-fade, which cancels a blue over cream to grey), one just past the cream toward
+## green (WARM_BAND) comes back through yellow. Lightness and chroma run straight to the paper's,
+## the chroma lifted a little (TURN_LIFT) on the way, so it never drops below the lower of the
+## stop's and the paper's. Pure.
+static func toward_paper(stops: Dictionary, paper: Color, k: float) -> Dictionary:
+	var target := BackdropPaint.to_oklch(Vector3(paper.r, paper.g, paper.b))
+	var lean := Vector2.ZERO
+	var low := INF
+	var high := -INF
+	for key: String in stops:
+		var lch: Vector3 = stops[key]
+		lean += Vector2(cos(lch.z), sin(lch.z)) * lch.y
+		low = minf(low, lch.z)
+		high = maxf(high, lch.z)
+	var end_hue := high + fposmod(target.z - high, TAU)
+	if fposmod(lean.angle() - target.z, TAU) < WARM_BAND:
+		end_hue = low - fposmod(low - target.z, TAU)
+	var out := {}
+	for key: String in stops:
+		var lch: Vector3 = stops[key]
+		var chroma := lerpf(lch.y, target.y, k) + TURN_LIFT * sin(PI * k)
+		out[key] = Vector3(lerpf(lch.x, target.x, k), chroma, lerpf(lch.z, end_hue, k))
+	return out
 
 
 ## The look a placeholder in `mood` paints: the mood's sky DEEPEN darker, and darker again in
