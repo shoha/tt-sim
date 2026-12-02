@@ -17,6 +17,10 @@ const STRENGTH := {"calm": 0.0, "breezy": 0.33, "windy": 0.66, "storm": 1.0}
 
 ## The presets in the order the Weather pane's chips show them.
 const PRESET_ORDER: Array[String] = ["calm", "breezy", "windy", "storm"]
+## The word a preset's chip and tooltip say where it is not its key capitalized: the strongest
+## wind reads Gale, since Storm is a sky picture on the Sky card (critic r9 P3, one word one
+## thing). The key stays "storm" (Wind.set_preset callers; a level saves the strength, not a key).
+const WORDS := {"storm": "Gale"}
 ## How close a strength must be to a preset's stop for the chip to show as picked.
 const PRESET_TOLERANCE := 0.02
 ## The largest wind seed (WeatherSettings stores it as a float, exact to 2^24).
@@ -100,6 +104,11 @@ static func name_for(strength: float) -> String:
 	return ""
 
 
+## The word preset [param preset_name] shows on its chip ("Calm" ... "Gale").
+static func word(preset_name: String) -> String:
+	return String(WORDS.get(preset_name.to_lower(), preset_name.capitalize()))
+
+
 ## The plain-words tooltip of a preset chip: what it does to the plants and the weather.
 static func preset_tooltip(preset_name: String) -> String:
 	var strength := strength_of(preset_name)
@@ -111,7 +120,7 @@ static func preset_tooltip(preset_name: String) -> String:
 		+ "and rain and snow slant with it."
 	)
 	return (
-		words % [preset_name.capitalize(), int(round(float(row[COL_SPEED]))), _lean_words(strength)]
+		words % [word(preset_name), int(round(float(row[COL_SPEED]))), _lean_words(strength)]
 	)
 
 

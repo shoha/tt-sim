@@ -75,7 +75,7 @@ const INK := Color("#2A3326")
 ## An ink fill under the pointer and pressed (a picked tile hovered): a step deeper each.
 const INK_HOVER := Color("#232B20")
 const INK_PRESS := Color("#1C2319")
-## Captions and placeholders on the sheet (Nunito 600 or heavier at 15 px and under).
+## Captions and placeholders on the sheet (Urbanist 600 or heavier at 15 px and under).
 const INK_SOFT := Color("#475143")
 ## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
 const PEBBLE_SOFT := Color("#3F483B")
@@ -222,6 +222,11 @@ const SHADOW_REST := Color("#2B2140", 0.20)
 const SHADOW_LIFTED := Color("#2B2140", 0.28)
 ## Under glass: a plum near-black rather than pure black (C4).
 const SHADOW_GLASS := Color("#0E0B14", 0.25)
+## A map picture developing in (PictureDevelop): the blank print paper it rises from (the
+## develop shader's `paper`), and the cream a placeholder turns to before it lifts off, the
+## paper a shade warmer so the lift never reads paler or greyer than either.
+const PRINT_PAPER := Color(0.97, 0.93, 0.84)
+const PRINT_WASH := Color(0.98, 0.925, 0.81)
 
 # -- Role names --
 const SURFACE := &"surface"

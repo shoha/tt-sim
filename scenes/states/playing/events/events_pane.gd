@@ -4,9 +4,15 @@ extends VBoxContainer
 ## The GM's Events pane: the Visuals drawer's "events" rail item (LevelEditPanel), so it is the
 ## GM's alone; players never see the drawer. It changes the map for everyone at the table,
 ## live and undoable (UI_TASTE I4), with the map-building brushes that exist in play
-## (ToolRegistry.tools(ToolDescriptor.PLAY): Biome, Thin / Clear, Sculpt, Paint, Fire, Water,
-## Bridge). PlayEvents arms and puts away the brush and tells the pane what to show; the pane
-## owns no map state.
+## (ToolRegistry.tools(ToolDescriptor.PLAY)). PlayEvents arms and puts away the brush and tells
+## the pane what to show; the pane owns no map state.
+##
+## Brushes are the building rail's hubs, by their names and icons (ui-play-polish P2-e): Biome,
+## Place, Sculpt, Paint, Water and Build, each a tile that arms the hub's first play tool (Place
+## arms Thin / Clear, Build arms Walls). A hub with two play tools (Water and Bridge, Walls and
+## Buildings) shows a kind switch at the top of its controls (hub_switches). Fire, the rail's
+## seventh hub, has one entry only: the Start a fire preset (FIRE_IN_PRESETS), so no second fire
+## stands beside it; the Fire brush keeps its descriptor and controls for its shortcut.
 ##
 ## Layout, top down: the header (its subtitle says what the pane does; how to work and undo
 ## is the picked brush's gesture line and the hint bar's, so no intro repeats them), a
@@ -61,7 +67,11 @@ const TITLE := "Events"
 const SUMMARY := "Change the map for everyone at the table."
 ## The caption under the preset tiles while Drop bridge has no bridge to drop.
 const NO_BRIDGE := "No bridge on this map"
+## The rail hub Brushes leave out: its one entry in play is the Start a fire preset.
+const FIRE_IN_PRESETS := FireTool.ID
 const TOOL_TILE_SIZE := Vector2(64, 56)
+## A Happenings tile: a Brushes tile with room for a two-line name.
+const PRESET_TILE_SIZE := Vector2(64, 72)
 const TOOL_COLUMNS := 3
 const BIOME_COLUMNS := 3
 ## Each brush's gesture line. Water and Bridge show theirs in place of their authoring panes'
@@ -126,6 +136,8 @@ var palette_root: String = PaletteLibrary.DEFAULT_ROOT
 var preset_field: TileField
 ## The caption under the preset tiles (NO_BRIDGE), shown by set_available.
 var preset_note: Label
+## The pane's row that holds preset_note, inset so the note stands under the Drop bridge tile.
+var preset_note_row: NoteRow
 var tool_field: TileField
 var notice: Label
 var biome_field: TileField
@@ -147,7 +159,15 @@ var structure_pane: StructureToolPane:
 var ignite_shape_field: TileField
 var ignite_shape: int = IgniteMode.Shape.CIRCLE
 
+## Each hub with two play tools' kind switch (hub tile id -> TileField), at the top of the
+## options while one of its tools is shown.
+var hub_switches: Dictionary = {}
+
 var _structure_pane: StructureToolPane = null
+## The play tools each Brushes tile stands for (tile id, the hub's first play tool -> ids).
+var _hub_tools: Dictionary = {}
+## The tool whose controls show (show_tool), so the lit hub tile puts it away when pressed.
+var _shown_tool: StringName = &""
 ## Each brush's controls by tool id; only the picked brush's show, in _options_holder.
 var _options: Dictionary = {}
 var _options_holder: VBoxContainer
@@ -172,11 +192,40 @@ func _ready() -> void:
 	notice.visible = false
 	add_child(notice)
 	preset_field = _tiles_field("EventsPresetField", EventPresets.HEADING, EventPresets.all())
+	# Each Happenings name stands at least 12 px from its rim ("Topple trees" stood about 5 px
+	# from it, critic r3 P2), on two lines, so the three stand as three equal tiles in one row (a
+	# one-line fit took two columns and left an empty cell, critic r6 P3).
+	preset_field.tiles.label_side_pad = 12.0
+	preset_field.tiles.wrap_labels = true
+	preset_field.tiles.tile_min_size = PRESET_TILE_SIZE
+	preset_field.tiles.columns = EventPresets.all().size()
 	add_child(preset_field)
 	preset_note = _caption("EventsPresetNote", NO_BRIDGE)
-	preset_note.visible = false
-	add_child(preset_note)
-	tool_field = _tiles_field("EventsToolField", "Brushes", ToolRegistry.tools(ToolDescriptor.PLAY))
+	# A status, not a heading: a step quieter than "Happenings" and "Brushes" (critic r3 P3). It is
+	# Drop bridge's own reason, under its tile and as wide (critic r6 P3: it read as the row's).
+	preset_note.theme_type_variation = &"CaptionQuiet"
+	preset_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	preset_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	# Its own row rather than a MarginContainer: an inset from the theme's margins would be a
+	# theme override (test_ui_theme_bypass), and the theme pads every side of one.
+	preset_note_row = NoteRow.new()
+	preset_note_row.name = "EventsPresetNoteRow"
+	preset_note_row.add_child(preset_note)
+	add_child(preset_note_row)
+	_show_preset_note(false)
+	# Placed from the Drop bridge tile itself, not from a row position (critic r8: under the last
+	# tile it read as Start a fire's): any move or resize of the tile, its row or the note's row.
+	var drop := preset_field.tiles.get_node_or_null(NodePath(String(EventPresets.COLLAPSE)))
+	if drop is Control:
+		(drop as Control).item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
+	preset_field.tiles.item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
+	preset_note_row.item_rect_changed.connect(_place_preset_note, CONNECT_DEFERRED)
+	tool_field = _tiles_field("EventsToolField", "Brushes", [])
+	for hub: Dictionary in brush_hubs():
+		var tile_id: StringName = hub.tools[0]
+		var rail := hub.hub as ToolDescriptor
+		tool_field.tiles.add_tile(tile_id, rail.label, rail.icon, rail.summary)
+		_hub_tools[tile_id] = hub.tools
 	add_child(tool_field)
 	_build_options()
 	_advanced = _build_advanced()
@@ -184,12 +233,49 @@ func _ready() -> void:
 	show_tool(&"")
 
 
-## The ids of the brushes the pane lists, in tile order.
+## The Brushes hubs, in rail order: {hub: the rail's ToolDescriptor, tools: its play tools' ids,
+## the hub's own first}, for every rail hub with a play tool but Fire (FIRE_IN_PRESETS). Pure.
+static func brush_hubs() -> Array[Dictionary]:
+	var hubs: Array[Dictionary] = []
+	for rail in ToolRegistry.rail_tools(ToolDescriptor.AUTHORING):
+		if rail.id == FIRE_IN_PRESETS:
+			continue
+		var ids: Array[StringName] = []
+		for tool in ToolRegistry.tools(ToolDescriptor.PLAY):
+			if ToolRegistry.hub_of(tool.id) == rail.id:
+				ids.append(tool.id)
+		if not ids.is_empty():
+			hubs.append({"hub": rail, "tools": ids})
+	return hubs
+
+
+## The ids of the brushes the pane can show, hub by hub in tile order (a hub's second tool, as
+## Bridge, after its first).
 func tool_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
-	for tool in ToolRegistry.tools(ToolDescriptor.PLAY):
-		ids.append(tool.id)
+	for tile_id: StringName in _hub_tools:
+		ids.append_array(_hub_tools[tile_id])
 	return ids
+
+
+## The Brushes tile that stands for `tool_id` (its hub's), or &"".
+func tile_for(tool_id: StringName) -> StringName:
+	for tile_id: StringName in _hub_tools:
+		if tool_id in _hub_tools[tile_id]:
+			return tile_id
+	return &""
+
+
+## Lands keyboard focus on the first tile that can act, presets first (a disabled tile takes no
+## focus). Returns whether one took it.
+func focus_first() -> bool:
+	for field: TileField in [preset_field, tool_field]:
+		for tile: Node in field.tiles.get_children():
+			var button := tile as Button
+			if button != null and not button.disabled and button.focus_mode != FOCUS_NONE:
+				button.grab_focus()
+				return true
+	return false
 
 
 ## The ids of the presets the pane lists, in tile order.
@@ -206,15 +292,22 @@ func preset_ids() -> Array[StringName]:
 func show_tool(tool_id: StringName, pressed: bool = true) -> void:
 	if tool_id == StructureTool.ID:
 		_ensure_structure_options()
-	for id in tool_ids():
-		tool_field.tiles.set_tile_on(id, pressed and id == tool_id)
+	_shown_tool = tool_id
+	var lit := tile_for(tool_id)
+	for id: StringName in _hub_tools:
+		tool_field.tiles.set_tile_on(id, pressed and id == lit)
+	for id: StringName in hub_switches:
+		var switch := hub_switches[id] as TileField
+		switch.visible = id == lit
+		if id == lit:
+			switch.tiles.select(tool_id)
 	for id in preset_ids():
 		preset_field.tiles.set_tile_on(id, pressed and id == tool_id)
 	for id: StringName in _options:
 		(_options[id] as Control).visible = id == tool_id
 	var preset := EventPresets.find(tool_id) != null
 	# A preset's controls go under the preset tiles' caption, which belongs to the tiles.
-	var above: Control = (preset_note as Control) if preset else tool_field
+	var above: Control = (preset_note_row as Control) if preset else tool_field
 	move_child(_options_holder, above.get_index() + 1)
 	move_child(_advanced, _options_holder.get_index() + 1)
 	var sized := (
@@ -227,6 +320,11 @@ func show_tool(tool_id: StringName, pressed: bool = true) -> void:
 	_set_size_row(path)
 	if tool_id == PaintTool.ID:
 		ensure_paint_tiles()
+	# An empty holder still takes the pane's gap: the card's foot stood about 10 px deeper than its
+	# sides with no brush armed (critic r6 P3).
+	_options_holder.visible = _options_holder.get_children().any(
+		func(child: Node) -> bool: return child is Control and (child as Control).visible
+	)
 
 
 ## Selects Start a fire's Shape tile for `shape` (IgniteMode.Shape; -1 leaves it) without
@@ -260,12 +358,64 @@ func set_available(available: Dictionary) -> void:
 			continue
 		var on := bool(available.get(tool.id, false))
 		tile.disabled = not on
+		# Keyboard focus lands on tiles that can act only (focus_first; the ring is the theme's
+		# ink focus ring with its cream gap, over 3:1 on the card's paper).
+		tile.focus_mode = FOCUS_ALL if on else FOCUS_NONE
 		var why := tool.unavailable_tooltip if tool.unavailable_tooltip != "" else tool.summary
 		# Through the row, so a refit (the drawer opening) keeps it.
 		field.tiles.set_tile_tooltip(tool.id, tool.summary if on else why)
 	# Only while the map takes events at all (Topple is open): otherwise the notice says why.
 	var takes_events := bool(available.get(EventPresets.TOPPLE, false))
-	preset_note.visible = takes_events and not bool(available.get(EventPresets.COLLAPSE, false))
+	_show_preset_note(takes_events and not bool(available.get(EventPresets.COLLAPSE, false)))
+
+
+## Shows or hides the no-bridge note with its row (a shown empty row still takes the pane's gap).
+func _show_preset_note(on: bool) -> void:
+	preset_note.visible = on
+	preset_note_row.visible = on
+
+
+## Insets the note's row to the Drop bridge tile's left edge and sizes the note to the tile's width,
+## both rounded inward, so the note stays under that tile wherever the row puts it.
+func _place_preset_note() -> void:
+	var drop := preset_field.tiles.get_node_or_null(NodePath(String(EventPresets.COLLAPSE))) as Control
+	if drop == null or not preset_note_row.is_inside_tree():
+		return
+	var row_from_global := preset_note_row.get_global_transform().affine_inverse()
+	var into_row := row_from_global * drop.get_global_transform()
+	var left := (into_row * Vector2.ZERO).x
+	var right := (into_row * Vector2(drop.size.x, 0.0)).x
+	var inset := maxf(ceilf(left), 0.0)
+	preset_note_row.place(inset, maxf(floorf(right) - inset, 0.0))
+
+
+## The no-bridge note's row: stands its child `inset` px from its left edge and `width` wide, as
+## tall as the child needs at that width (a Label that wraps grows a line).
+class NoteRow extends Container:
+	var inset := 0.0
+	var width := 0.0
+
+	## Moves and sizes the child; a no-op when nothing changed, so a re-sort cannot loop.
+	func place(at: float, wide: float) -> void:
+		if is_equal_approx(at, inset) and is_equal_approx(wide, width):
+			return
+		inset = at
+		width = wide
+		update_minimum_size()
+		queue_sort()
+
+	func _get_minimum_size() -> Vector2:
+		var tall := 0.0
+		for child: Node in get_children():
+			if child is Control and (child as Control).visible:
+				tall = maxf(tall, (child as Control).get_combined_minimum_size().y)
+		return Vector2(inset + width, tall)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_SORT_CHILDREN:
+			for child: Node in get_children():
+				if child is Control:
+					fit_child_in_rect(child as Control, Rect2(inset, 0.0, width, size.y))
 
 
 ## Shows the brush's size and strength in the Advanced rows, without signals.
@@ -314,8 +464,19 @@ func select_paint_surface(surface: String) -> void:
 		field.tiles.select(id if field.tiles.has_tile(id) else &"")
 
 
+## A tile pressed: a hub tile let up puts away whichever of its tools is shown (its second, as
+## Bridge, included).
 func _on_tool_tile(id: StringName, on: bool) -> void:
+	if not on and _hub_tools.has(id) and _shown_tool in _hub_tools[id]:
+		tool_toggled.emit(_shown_tool, false)
+		return
 	tool_toggled.emit(id, on)
+
+
+## A hub's kind switch picked one of its tools: arms it (PlayEvents swaps the brush).
+func _on_hub_switch(id: StringName) -> void:
+	if id != &"" and id != _shown_tool:
+		tool_toggled.emit(id, true)
 
 
 ## A toggling tile field of `tools` (presets or brushes) under `caption`.
@@ -339,6 +500,22 @@ func _build_options() -> void:
 	holder.theme_type_variation = &"BoxContainerSpaced"
 	add_child(holder)
 	_options_holder = holder
+	for tile_id: StringName in _hub_tools:
+		var ids: Array = _hub_tools[tile_id]
+		if ids.size() < 2:
+			continue
+		var switch := TileField.new()
+		switch.name = "Events" + String(tile_id).to_pascal_case() + "KindField"
+		switch.caption = "Kind"
+		switch.tiles.tile_min_size = TOOL_TILE_SIZE
+		switch.tiles.columns = TOOL_COLUMNS
+		for id: StringName in ids:
+			var tool := ToolRegistry.find(id)
+			switch.tiles.add_tile(id, tool.label, tool.icon, tool.summary)
+		switch.tiles.selection_changed.connect(_on_hub_switch)
+		switch.visible = false
+		holder.add_child(switch)
+		hub_switches[tile_id] = switch
 	var listed: Array[ToolDescriptor] = EventPresets.all().duplicate()
 	listed.append_array(ToolRegistry.tools(ToolDescriptor.PLAY))
 	for tool in listed:

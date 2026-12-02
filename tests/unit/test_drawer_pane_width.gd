@@ -74,6 +74,99 @@ func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 	_assert_inside_edge("events", events, edge)
 
 
+## One card at a time (ui-play-polish round 6): the World card covered the Events card's right
+## edge when both were open. Opening the Visuals, the Events or the room closes the others.
+func test_one_play_card_open_at_a_time() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	var hud := menu.get("hud") as PlayHud
+	hud.show()
+	var room: Node = menu.get("room_drawer")
+	menu.call(&"_on_section_pressed", &"world")
+	assert_eq(drawer.open_pane_id(), &"world", "the World card opens")
+	await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+	menu.call(&"_on_events_pressed")
+	assert_true(hud.events_card.visible, "the Events card opens")
+	assert_false(drawer.is_open, "opening the Events closed the World card")
+	await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+	menu.call(&"_on_section_pressed", &"weather")
+	assert_eq(drawer.open_pane_id(), &"weather", "the Weather card opens")
+	assert_false(hud.events_card.visible, "opening the Weather closed the Events card")
+	await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+	room.set(&"available", true)
+	menu.call(&"_on_name_pressed")
+	assert_true(bool(room.get(&"is_open")), "the room card opens")
+	assert_false(drawer.is_open, "opening the room closed the Weather card")
+	await wait_until(func() -> bool: return not bool(room.get(&"_is_animating")), 3.0)
+	menu.call(&"_on_events_pressed")
+	assert_false(bool(room.get(&"is_open")), "opening the Events closed the room card")
+	assert_true(hud.events_card.visible, "the Events card opens over no other card")
+
+
+## Keyboard focus never reflows the section row (critic r6 P3: Tab widened the focused pebble with
+## its word and shifted the row about 80 px): the word stands in a chip under the pebble.
+func test_section_focus_word_never_moves_the_row() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var hud := menu.get("hud") as PlayHud
+	hud.show()
+	hud.set_time("Noon", true, "")
+	await _settle()
+	var weather := hud.section_pebble(&"weather")
+	var sky := hud.section_pebble(&"sky")
+	assert_not_null(weather, "the Weather section pebble")
+	var before := [weather.global_position.x, sky.global_position.x, weather.size.x]
+	weather.grab_focus()
+	await _settle()
+	assert_true(weather.has_focus(true), "keyboard focus")
+	assert_eq([weather.global_position.x, sky.global_position.x, weather.size.x], before)
+	assert_true(hud.focus_word.visible, "the word chip shows")
+	var chip := hud.focus_word.get_global_rect()
+	assert_gt(chip.position.y, weather.get_global_rect().end.y, "under the pebble")
+	assert_almost_eq(chip.get_center().x, weather.get_global_rect().get_center().x, 1.0)
+	weather.release_focus()
+	await _settle()
+	assert_false(hud.focus_word.visible, "gone with the focus")
+
+
+## The Sky card with its foot showing (critic r9 P2): the first change brings Revert look and Save
+## look in, and the card grows by them, so every row keeps its height and the Advanced foldout stays
+## on the card. Unfitted, the foot took its room from the pane, whose scroll cut Fog's Thin and
+## Thick to a sliver and hid the foldout (Show values moved up about 50 px).
+func test_the_look_foot_grows_the_card_and_keeps_every_row() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	drawer._on_rail_item_pressed(&"sky")
+	await _settle()
+	var pane := drawer._stack.get_pane(&"sky")
+	var clean_height := drawer._panel.size.y
+	drawer._mark_dirty()
+	await _settle()
+	assert_true(drawer._foot.is_visible_in_tree(), "the foot shows")
+	var grown := drawer._panel.size.y - clean_height
+	assert_gte(grown + SLACK_PX, drawer._foot.size.y, "the card grows by the foot (%.1f)" % grown)
+	_assert_above("sky with its foot", pane, drawer.content_container)
+	var foldouts := pane.find_children("*", "Foldout", true, false)
+	assert_eq(foldouts.size(), 1, "the Advanced foldout")
+	for node in foldouts:
+		assert_true((node as Control).is_visible_in_tree(), "Advanced stays on the card")
+	for node in pane.find_children("*", "PropertyRow", true, false):
+		var row := node as PropertyRow
+		if row.is_visible_in_tree():
+			var least := row.get_combined_minimum_size().y
+			assert_gte(row.size.y + SLACK_PX, least, "%s keeps its height" % row.label)
+	# Unscrolled, a squeezed pane runs on under the scroll's edge into Show values and the foot.
+	var values_top := drawer.values_toggle.get_global_rect().position.y
+	assert_gte(values_top + SLACK_PX, pane.get_global_rect().end.y, "the pane ends above its foot")
+
+
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 	var layer := CanvasLayer.new()
 	_host.add_child(layer)

@@ -112,6 +112,10 @@ const _TAB_BADGE_MARGIN := 4.0
 ## How far the open drawer stands in from its screen edge (the play HUD's 16 px margin; 0: flush).
 ## Set in _on_ready().
 @export var edge_inset: float = 0.0
+## Rail mode, with no rail on screen: pebbles elsewhere stand for the items (the play HUD's section
+## pebbles, board item 112). The rail is built for its selection only, never shown, and takes no
+## room beside the card. Set in _on_ready().
+@export var rail_hidden: bool = false
 
 # -- Public state ------------------------------------------------------------
 
@@ -546,6 +550,10 @@ func _build_rail() -> void:
 	_rail_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_rail_panel.custom_minimum_size = Vector2(tab_width, 0)
 	_sled.add_child(_rail_panel)
+	if rail_hidden:
+		tab_width = 0.0
+		_rail_panel.visible = false
+		_rail_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	_rail = IconRail.new()
 	_rail.name = "Rail"

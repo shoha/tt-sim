@@ -1,0 +1,18 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- A mountain range: a tall pointed peak behind a lower one on the ground line, the World
+       section's land, scale and plant sway. Pointed, so it never reads as a dome or a hard hat
+       (critic r9: the two round hills did at 720). -->
+  <path d="M2.5 20h19" />
+  <path d="M3.5 20l6.5 -14l4.3 8.6" />
+  <path d="M11 20l5.5 -9l5 9" />
+</svg>

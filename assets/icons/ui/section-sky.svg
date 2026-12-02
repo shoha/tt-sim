@@ -1,0 +1,20 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- A sun low over a horizon line with a few rays: the Sky section's pictures and light. No
+       cloud (beside Weather's rain cloud it read as a second forecast glyph, critic r9), and the
+       horizon sets it apart from the time pebble's plain sun. -->
+  <path d="M2.5 18h19" />
+  <path d="M7 18a5 5 0 0 1 10 0" />
+  <path d="M12 7.5v2.5" />
+  <path d="M6.7 12.7l-1.5 -1.5" />
+  <path d="M17.3 12.7l1.5 -1.5" />
+</svg>

@@ -189,8 +189,11 @@ func test_sky_tiles_are_ten_in_order_five_per_row_with_thumbnails() -> void:
 		]
 	)
 	assert_eq(pane._sky_tiles.columns, 5)
-	assert_eq(pane._sky_tiles.tile_min_size, Vector2(52, 52))
+	assert_eq(pane._sky_tiles.tile_min_size, SkyPane.SKY_TILE_SIZE)
 	assert_same(pane._sky_tiles._tiles[&"storm"].icon, SwatchTextures.sky_gradient("storm"))
+	# A sky's picture fills its tile above the word, uncapped; a glyph tile keeps the cap.
+	assert_true(pane._sky_tiles._tiles[&"storm"].expand_icon)
+	assert_false(pane._sky_tiles._tiles[&"map_default"].expand_icon)
 	assert_same(pane._sky_tiles._tiles[&"night_sky"].icon, SwatchTextures.sky_gradient("night_sky"))
 	assert_false(pane._sky_tiles._tiles[&"map_default"].visible)
 

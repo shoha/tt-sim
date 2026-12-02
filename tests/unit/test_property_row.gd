@@ -180,6 +180,32 @@ func test_a_toggle_rows_slider_is_off_with_its_check_and_its_line_is_plain() -> 
 	assert_almost_eq(to_slider, plain_to_slider, 0.5, "the same label to slider")
 
 
+## An off toggle row's words under its slider (Fog's Thin and Thick) take the one "off" ink every
+## card uses, the disabled Drop bridge tile's (TEXT_OFF's paper token), unfaded, so they hold 4.5:1
+## on the card and on the parchment (critic r9 P1: a faded soft ink read 2.5:1 and below).
+func test_an_off_rows_words_take_the_off_ink_at_text_contrast() -> void:
+	var box := VBoxContainer.new()
+	box.size = Vector2(300, 200)
+	add_child_autofree(box)
+	var fog := _stacked("Fog", {"check": true})
+	fog.hint_low = "Thin"
+	fog.hint_high = "Thick"
+	box.add_child(fog)
+	await wait_process_frames(2)
+	fog.set_checked_no_signal(false)
+	assert_true(fog.is_off())
+	var off_ink: Color = ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]
+	assert_eq(fog.strip_color(), off_ink, "the Drop bridge tile's off ink")
+	assert_eq(off_ink, ThemeColors.INK_OFF)
+	assert_eq(fog._ticks.modulate.a, 1.0, "never faded on top")
+	for ground: Color in [ThemeColors.PARCHMENT_RAISED, ThemeColors.PARCHMENT]:
+		var ratio := SeatColours.contrast(fog.strip_color(), ground)
+		assert_gte(ratio, 4.5, "off words on %s read %.2f:1" % [ground.to_html(false), ratio])
+	fog.set_checked_no_signal(true)
+	assert_false(fog.is_off())
+	assert_eq(fog.strip_color(), ThemeColors.of(fog._ticks, ThemeColors.TEXT_SOFT), "live: soft")
+
+
 ## Beside its label (a sheet row), the check still sits before the slider.
 func test_an_unstacked_check_sits_before_the_slider() -> void:
 	var row := PropertyRow.new()

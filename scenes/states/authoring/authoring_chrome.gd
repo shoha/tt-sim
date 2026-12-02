@@ -121,7 +121,8 @@ static func more_foldout(foldout_name: String, text: String) -> Foldout:
 	var foldout := Foldout.new()
 	foldout.name = foldout_name
 	foldout.title = "More"
-	# A soft word on the card in Nunito 700: 4.5:1 at 720 Auto (ui-mix-build r5; 600 read 4.36).
+	# A soft word on the card in the control words' weight, 700: 4.5:1 at 720 Auto where 600 read
+	# 4.36 (ui-mix-build r5, measured in the mix's earlier face).
 	foldout.title_variation = &"CaptionStrong"
 	foldout.add_child(help_label(foldout_name + "Text", text))
 	return foldout

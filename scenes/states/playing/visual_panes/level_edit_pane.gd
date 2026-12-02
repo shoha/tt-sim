@@ -121,6 +121,7 @@ func _add_row(
 	row.show_slider = opts.get("show_slider", true)
 	row.show_color = opts.get("show_color", false)
 	row.show_check = opts.get("show_check", false)
+	row.check_text = opts.get("check_text", "")
 	row.stacked = row.show_slider
 	row.show_readout = opts.get("show_readout", false)
 	row.min_value = min_value
