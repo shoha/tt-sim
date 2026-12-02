@@ -16,11 +16,11 @@ extends Node3D
 ## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
 ##
 ## Mist. Broad flat ribbons (painter_mist.gdshader) a little above the water, placed where a
-## WaterZone's slab covers ground no higher than its surface (water_boxes()). Added light, never
-## mixed, in the hour's air colour at a
-## high lightness with its chroma kept, so it lifts the water toward the light and never greys it,
-## and the water's own strokes keep their contrast under it. The sheet's mist-amount sets it while
-## the sun stands east of noon and dusk-mist-amount after.
+## WaterZone's slab covers ground no higher than its surface (water_boxes()). Mixed toward the
+## hour's air colour lifted to a high lightness with its chroma kept, the ribbon's shape as its
+## alpha, so it lies as a soft white-blue body lighter than the water, never a grey film (life round
+## 4: added light only read as a faint wash). The sheet's mist-amount sets its opacity while the sun
+## stands east of noon and dusk-mist-amount after.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
@@ -40,13 +40,13 @@ const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
 ## The most mist ribbons, their least spacing and their height over the water, metres.
 const MIST_MAX := 14
-const MIST_SPACING := 5.0
+const MIST_SPACING := 4.0
 const MIST_HEIGHT := 0.3
 ## The ray grid that looks for water, cells per side.
 const WATER_GRID := 26
 ## How far the mist's OKLCH lightness is lifted from the air's toward white, its least chroma, and
-## the most of it the sheet can ask for.
-const MIST_LIFT := 0.35
+## the most of it the sheet can ask for (an opacity since life round 4).
+const MIST_LIFT := 0.55
 const MIST_MIN_CHROMA := 0.04
 const MIST_MAX_AMOUNT := 0.8
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
@@ -153,11 +153,13 @@ static func life_amounts(
 	return Vector2(clampf(motes, 0.0, 1.0), clampf(mist, 0.0, MIST_MAX_AMOUNT))
 
 
-## The mist's colour: the sheet's valley-air (the hour's air) lifted MIST_LIFT of the way to white
+## The mist's colour: the sheet's haze (the hour's far air, cool where the valley-air is warm; a
+## cream valley-air mixed over blue water read as a faint wash, life round 4) lifted MIST_LIFT of
+## the way to white
 ## in lightness, its chroma held at MIST_MIN_CHROMA or more, so the mist is a light, never a grey.
 ## Pure.
 static func mist_color(sheet: Dictionary, mood: String, elevation: float) -> Color:
-	var lch := PainterSheet.tone_lch(sheet, mood, "valley-air", elevation)
+	var lch := PainterSheet.tone_lch(sheet, mood, "haze", elevation)
 	var lift := lerpf(lch.x, 1.0, MIST_LIFT)
 	return PainterSheet.color_of_lch(Vector3(lift, maxf(lch.y, MIST_MIN_CHROMA), lch.z))
 

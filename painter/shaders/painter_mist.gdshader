@@ -1,11 +1,12 @@
 // Painted life (card look-atmosphere, life round 1; PainterLife): low mist ribbons over the
 // water. Each MultiMesh instance is a flat plane a little above the water's surface; a slow
 // two-octave noise cut by soft edges makes a few broad shapes that slide down the wind and breathe.
-// Added light in the hour's air colour (mist_color, kept chromatic), never mixed, so the water
-// lifts toward the light without greying and its own strokes keep their contrast under it.
-// Nothing under a perspective camera (the eye view).
+// Mixed toward a light, chromatic hour colour (mist_color, lighter than the water) with the ribbon's
+// shape as its alpha, like the spike the owner liked (life round 4): added light only ever read as a
+// faint wash over the pond, while a mix lays a defined soft white-blue body that stays lighter than
+// the water and never greys it. Nothing under a perspective camera (the eye view).
 shader_type spatial;
-render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 global uniform vec4 wind_dir;
 
@@ -45,5 +46,5 @@ void fragment() {
 	float n = vnoise(q) * 0.65 + vnoise(q * 2.3 - dir.yx * clock * 0.04) * 0.35;
 	float breathe = 0.8 + 0.2 * sin(clock * 0.3 + v_custom.x * 6.2831);
 	ALBEDO = mist_color;
-	ALPHA = edge * smoothstep(0.32, 0.72, n) * amount * breathe;
+	ALPHA = edge * smoothstep(0.3, 0.7, n) * amount * breathe;
 }
