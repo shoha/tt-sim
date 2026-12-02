@@ -693,3 +693,13 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   no letter: the needle alone says north.
 - **2026-12-02** Good (board items 126 host plate, 128 the cards' Defaults reset, 129 wind tiles, 130 words; merged
   77e892ff as look-pending, now approved).
+- **2026-12-02** The compass has no N (owner, board item 146; the answer to item 127's "without any N at all"). The
+  needle's two ends are the same size and its north half is red (`ThemeColors.VERMILION`), "as is standard for these
+  shapes of needles". Board item 149 on the built needle: "we don't need the stroke", so the 1 px ink outline round
+  both halves is gone; the halves stand on the dial by their own colours. Built by card ui-compass-needle.
+- **2026-12-02** The Drop bridge glyph is the split arch (owner, board item 147, choice A of the three drawn):
+  two arch-bridge blocks, the right one tipped. The other two glyphs are deleted and `EventPresets` holds one icon.
+- **2026-12-02** The Visuals section row's icons (owner, board item 143): a plain cloud for Weather (no rain, so it
+  does not compete with Water) and the drop for Water.
+- **2026-12-02** Card pictures (owner, board items 144 and 145): card thumbnails have rounded corners and padding, and
+  the Water colour tiles are small shore pictures (water as water, not a drop symbol).

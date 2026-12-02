@@ -114,7 +114,7 @@ func test_a_toast_action_runs_once_and_dismisses() -> void:
 func test_an_event_toast_wears_its_icon_and_a_stack_aligns() -> void:
 	var toasts: ToastContainer = TOAST_SCENE.instantiate()
 	add_child_autofree(toasts)
-	var glyph: String = EventPresets.DROP_BRIDGE_ICONS[EventPresets.DROP_BRIDGE_GLYPH]
+	var glyph: String = EventPresets.DROP_BRIDGE_ICON
 	toasts.show_toast(
 		"The bridge fell",
 		ToastContainer.ToastType.INFO,

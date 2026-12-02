@@ -404,7 +404,7 @@ func _draw_folded() -> void:
 	# A two-tone needle through the centre, the only north cue now the N is gone (board 127). Both
 	# halves are one size (the hollow south of ui-play-polish-3 read as the smaller end, board
 	# 146): the north half vermilion, as a compass needle's north end is, the south half the warm
-	# soft ink washed toward the sheet, and one ink outline round both.
+	# soft ink washed toward the sheet. No outline stroke (board 149).
 	var head := centre + north * NEEDLE_REACH
 	var tail := centre - north * NEEDLE_REACH
 	draw_colored_polygon(
@@ -413,12 +413,6 @@ func _draw_folded() -> void:
 	draw_colored_polygon(
 		PackedVector2Array([tail, centre - across, centre + across]),
 		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
-	)
-	draw_polyline(
-		PackedVector2Array([head, centre + across, tail, centre - across, head]),
-		ThemeColors.INK,
-		1.0,
-		true
 	)
 	draw_circle(centre, 1.5, ThemeColors.INK)
 
