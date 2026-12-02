@@ -76,6 +76,9 @@ const VALLEY_FULL_SPREAD := 3.0
 const VALLEY_MAX_AMOUNT := 0.45
 ## The valley air's least OKLCH chroma: a coloured air, never a grey one.
 const VALLEY_MIN_CHROMA := 0.03
+## The share of the valley air the painted water takes (painter_water.gdshader): the lowest surface
+## took the most air, and a cream or violet air over blue water read lilac-grey (round 3).
+const VALLEY_WATER_SHARE := 0.2
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",
@@ -158,6 +161,7 @@ func release_env() -> void:
 	if is_instance_valid(_env):
 		_unlight_fog(_env)
 	_fog_saved = {}
+	_publish_water_air(Vector4.ZERO, Vector4.ZERO)
 	if is_instance_valid(_env) and not _env_saved.is_empty():
 		_restore(_env, _env_saved)
 	_env_saved = {}
@@ -255,6 +259,7 @@ func _apply_valley(
 		env.fog_height_density = height_density
 		env.fog_sky_affect = float(_env_saved.get(&"fog_sky_affect", env.fog_sky_affect))
 		_unlight_fog(env)
+		_publish_water_air(Vector4.ZERO, Vector4.ZERO)
 		return
 	env.fog_light_color = valley_air_color(sheet, mood, elevation)
 	if not env.fog_enabled:
@@ -267,6 +272,20 @@ func _apply_valley(
 		env.fog_sky_affect = 0.0
 	env.fog_height = fog.x
 	env.fog_height_density = fog.y
+	var exponential := env.fog_mode == Environment.FOG_MODE_EXPONENTIAL
+	var tint := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
+	_publish_water_air(
+		Vector4(fog.x, fog.y, env.fog_density if exponential else 0.0, VALLEY_WATER_SHARE),
+		Vector4(tint.r, tint.g, tint.b, ground.x)
+	)
+
+
+# The painted water's share of the valley air (painter_water.gdshader's valley_air globals): the
+# height fog's terms, the depth fog's density and the water's share, and the fog's linear colour
+# with the lowest ground's height. Zero while there is no valley air.
+static func _publish_water_air(air: Vector4, tint: Vector4) -> void:
+	RenderingServer.global_shader_parameter_set(&"valley_air", air)
+	RenderingServer.global_shader_parameter_set(&"valley_air_tint", tint)
 
 
 # Switches the fog off again where the valley air alone switched it on, unless something else (the

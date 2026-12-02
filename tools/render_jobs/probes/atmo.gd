@@ -9,7 +9,9 @@ extends RefCounted
 ## on the next switch:
 ##   valley  Godot's height fog alone (density 0): air thickens below a height set from the
 ##           ground's own spread, in the painter's haze lifted toward the sky.
-##   bands   a full-screen pass keyed on view depth: far planes lighter, cooler, softer.
+##   bands   a full-screen pass keyed on view depth: far planes lighter, cooler, softer (A).
+##   darks   bands B: a compositor pass after the water, keyed on view depth, that pulls only the
+##           darks toward a cool sky blue (params darks 0.55, darks_l 0.55, darks_knee 0.12).
 ##   body    glow on bright highlights, the darks lifted toward the sky, a warm wash sunward.
 ##   agx     the AgX tonemap at an exposure matched to today's mean luminance (luma match).
 ##   life    drifting sunlit motes and low mist ribbons over the low ground, on the rig's clock.
@@ -27,6 +29,7 @@ extends RefCounted
 const SCREEN_SHADER := "res://tools/render_jobs/probes/atmo/atmo_screen.gdshader"
 const MOTE_SHADER := "res://tools/render_jobs/probes/atmo/atmo_mote.gdshader"
 const MIST_SHADER := "res://tools/render_jobs/probes/atmo/atmo_mist.gdshader"
+const DARKS_EFFECT := "res://tools/render_jobs/probes/atmo/atmo_darks.gd"
 const RIG_NAME := "AtmoRig"
 
 static var _ref_luma := -1.0
@@ -61,6 +64,8 @@ static func run(base: Node, step: Dictionary) -> String:
 			return _film(base, step)
 		"sheet":
 			return _sheet(step)
+		"measure":
+			return _measure(step)
 		"report":
 			var found := _rig(base)
 			return found.report() if found != null else "no map"
@@ -163,6 +168,43 @@ static func _film(base: Node, step: Dictionary) -> String:
 	return "filming %d frames into %s" % [filmer.frames, dir]
 
 
+# Round 4: the mean OKLCH of one fixed set of pixels in each named capture of {dir}: the pixels of
+# capture {mask} (below the top 15 %, every third) whose hue lies in {hue: [lo, hi]} at chroma
+# {chroma} or more (the pond: blue in today's look; the greens). Logs per capture the mean
+# lightness, the mean chroma and the hue of the mean OKLab a, b.
+static func _measure(step: Dictionary) -> String:
+	var dir := String(step["dir"])
+	var mask := Image.load_from_file(ProjectSettings.globalize_path("%s/%s.png" % [dir, step["mask"]]))
+	if mask == null or mask.is_empty():
+		return "measure: no mask capture"
+	var hue: Array = step.get("hue", [200.0, 270.0])
+	var cmin := float(step.get("chroma", 0.05))
+	var w := mask.get_width()
+	var picked: Array[Vector2i] = []
+	for y in range(int(mask.get_height() * 0.15), mask.get_height(), 3):
+		for x in range(0, w, 3):
+			var lch := PainterSheet.lch_of_color(mask.get_pixel(x, y))
+			if lch.y >= cmin and lch.z >= float(hue[0]) and lch.z <= float(hue[1]):
+				picked.append(Vector2i(x, y))
+	var out := "measure %s: %d px" % [String(step.get("label", "")), picked.size()]
+	if picked.is_empty():
+		return out
+	for name: String in step["names"]:
+		var img := Image.load_from_file(ProjectSettings.globalize_path("%s/%s.png" % [dir, name]))
+		if img == null or img.is_empty() or img.get_width() != w:
+			out += " | %s missing" % name
+			continue
+		var sum := Vector4.ZERO
+		for at in picked:
+			var lch := PainterSheet.lch_of_color(img.get_pixelv(at))
+			var rad := deg_to_rad(lch.z)
+			sum += Vector4(lch.x, lch.y, lch.y * cos(rad), lch.y * sin(rad))
+		sum /= float(picked.size())
+		var mean_hue := fposmod(rad_to_deg(atan2(sum.w, sum.z)), 360.0)
+		out += " | %s L %.3f C %.4f h %.1f" % [name, sum.x, sum.y, mean_hue]
+	return out
+
+
 static func _sheet(step: Dictionary) -> String:
 	var dir := String(step.get("dir", ""))
 	var names: Array = step.get("names", [])
@@ -207,6 +249,8 @@ class Rig:
 	var _saved: Dictionary = {}
 	var _nodes: Array[Node] = []
 	var _screen: ShaderMaterial = null
+	var _darks: CompositorEffect = null
+	var _compositor_saved: Compositor = null
 	var _motes: ShaderMaterial = null
 	var _mist: ShaderMaterial = null
 
@@ -236,6 +280,13 @@ class Rig:
 			quad.extra_cull_margin = 16384.0
 			quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_add(quad)
+		if "darks" in dirs and camera != null:
+			# Bands B (round 4): the painter's aerial perspective on the darks, after the water.
+			_darks = load(DARKS_EFFECT).new()
+			_compositor_saved = camera.compositor
+			var compositor := Compositor.new()
+			compositor.compositor_effects = [_darks]
+			camera.compositor = compositor
 		if "life" in dirs:
 			_build_life()
 		if "vol" in dirs:
@@ -252,6 +303,10 @@ class Rig:
 			if is_instance_valid(node):
 				node.queue_free()
 		_nodes = []
+		if _darks != null and camera != null:
+			camera.compositor = _compositor_saved
+		_darks = null
+		_compositor_saved = null
 		_screen = null
 		_motes = null
 		_mist = null
@@ -319,6 +374,8 @@ class Rig:
 			_put("volumetric_fog_sky_affect", 0.0)
 		if _screen != null:
 			_screen_uniforms(sky, horizon, sun_tone)
+		if _darks != null:
+			_darks_uniforms(sky)
 		if _motes != null:
 			_motes.set_shader_parameter(&"clock", clock)
 			_motes.set_shader_parameter(&"mote_color", sun_tone.lerp(Color.WHITE, 0.35))
@@ -368,6 +425,20 @@ class Rig:
 		var screen_dir := Vector2(local.x, local.y)
 		screen_dir = screen_dir.normalized() if screen_dir.length() > 0.01 else Vector2.RIGHT
 		_screen.set_shader_parameter(&"sun_screen", screen_dir)
+
+	# Bands B: the darks pulled toward the sky's hue at a dark-to-mid lightness (OKLCH 0.55, chroma
+	# the sky's or 0.09), as distant shadows turn blue in a background painting.
+	func _darks_uniforms(sky: Color) -> void:
+		var sky_lch := PainterSheet.lch_of_color(sky)
+		var air_lch := Vector3(float(params.get("darks_l", 0.55)), maxf(sky_lch.y, 0.09), sky_lch.z)
+		var air := PainterSheet.color_of_lch(air_lch).srgb_to_linear()
+		_darks.set(&"air", air)
+		_darks.set(&"amount", float(params.get("darks", 0.55)))
+		_darks.set(&"knee", float(params.get("darks_knee", 0.12)))
+		_darks.set(&"near_d", near_d)
+		_darks.set(&"far_d", far_d)
+		_darks.set(&"cam_near", camera.near)
+		_darks.set(&"cam_far", camera.far)
 
 	func _put(key: String, value: Variant) -> void:
 		if not _saved.has(key):

@@ -244,9 +244,11 @@
        moss green, not the olive-khaki the :world floor is (painter-look-taiga: it read dull and
        muddy; its own hue between the meadow's and a gold). */
     floor: oklch(0.67 0.130 130);
-    /* The day's valley air a light gold and thin: the probe's haze tone here (pale blue) read
-       grey-teal over the hollow at 15:00 and took the pond's blue. */
-    valley-air: oklch(0.95 0.050 95);  valley-air-amount: 0.16;
+    /* The day's valley air a warm gold and thin: the probe's haze tone here (pale blue) read
+       grey-teal over the hollow at 15:00 and took the pond's blue, and round 3's near white
+       (0.95 0.050 95 at 0.16) a milky veil that greyed the greens. A high sun has the least haze;
+       a richer, less light gold adds colour instead of white. */
+    valley-air: oklch(0.88 0.090 85);  valley-air-amount: 0.05;
   }
   /* Golden hour. The sun goes gold, not red, and the shade stays a light blue-violet so walls
      facing away from it keep their own colour (the spike's cold front walls) and clay roofs do
@@ -270,7 +272,7 @@
     tree-cast: 0.45;  crown-lit-pull: 0.3;  crown-lit-lift: 0.05;  crown-lit-chroma: 1.05;
     crown-shade-lift: 0.07;
     /* A low sun's valley air: a warm cream morning haze, the strongest of the day. */
-    valley-air: oklch(0.94 0.055 80);  valley-air-amount: 0.30;
+    valley-air: oklch(0.92 0.070 78);  valley-air-amount: 0.28;
   }
   /* Dusk, the last of the sun, held down to 1.25 degrees (19:30 under DefaultSun; card
      look-dusk-night round 4): the meadow an olive-gold, the light an apricot, the shade violet,

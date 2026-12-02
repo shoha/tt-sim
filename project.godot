@@ -149,6 +149,14 @@ water_ambient_reflection_color={
 "type": "vec3",
 "value": Vector3(0.55, 0.65, 0.75)
 }
+valley_air={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+valley_air_tint={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 wind_dir={
 "type": "vec4",
 "value": Vector4(0, -1, 1.5, 1)
