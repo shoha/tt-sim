@@ -398,13 +398,15 @@ func _draw_folded() -> void:
 	var across := Vector2.RIGHT.rotated(needle_angle()) * NEEDLE_HALF_W
 	var ink := _role(ThemeColors.TEXT)
 	# A two-tone needle through the centre (the critic's P2-f: the tilted N and a one-ended needle
-	# merged into one diagonal stroke, a pen): the north half ink, the south half the pale rim.
+	# merged into one diagonal stroke, a pen): the north half ink, the south half a warm soft ink,
+	# the off ink washed toward the sheet (about 2.3:1 on the disc; the soft role washed white read
+	# as a cool grey at 1.9, critic r3 P3).
 	draw_colored_polygon(
 		PackedVector2Array([centre + north * NEEDLE_REACH, centre + across, centre - across]), ink
 	)
 	draw_colored_polygon(
 		PackedVector2Array([centre - north * NEEDLE_REACH, centre - across, centre + across]),
-		_role(ThemeColors.TEXT_SOFT).lerp(Color.WHITE, 0.45)
+		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
 	)
 	draw_circle(centre, 1.5, _role(ThemeColors.TEXT_SOFT))
 	# An upright N on its own small pebble riding the rim at the view's north.

@@ -105,7 +105,7 @@ func _build_hud() -> void:
 	hud.plates.setup(_all_tokens, func() -> bool: return NetworkManager.has_gm_access())
 	hud.plates.token_chosen.connect(_on_roster_token_chosen)
 	hud.plates.menu_requested.connect(_on_roster_menu_requested)
-	hud.map_name_pressed.connect(room_drawer.toggle)
+	hud.map_name_pressed.connect(_on_name_pressed)
 	hud.time_pressed.connect(_on_time_pressed)
 	hud.events_pressed.connect(_on_events_pressed)
 	hud.tokens_pressed.connect(_on_tokens_pressed)
@@ -170,12 +170,35 @@ func _on_time_pressed() -> void:
 	_on_section_pressed(&"sun")
 
 
+## One card at a time (ui-play-polish round 6): the Visuals card, the Events card and the room card
+## hang from the HUD over the same board, and two open at once overlapped (the World card covered
+## the Events card's right edge). Opening one closes the others; `keep` names the one opening
+## (&"visuals", &"events" or &"room"). The Visuals conceal, as their own close ends, since a close
+## waits out a slide that is still running and conceal does not.
+func _close_other_cards(keep: StringName) -> void:
+	if keep != &"visuals":
+		level_edit_panel.conceal()
+	if keep != &"events":
+		hud.events_card.visible = false
+	if keep != &"room" and room_drawer.is_open:
+		room_drawer.close()
+	_sync_picked()
+
+
+## The map name pebble opens the room card, or closes it; opening it closes the other cards.
+func _on_name_pressed() -> void:
+	if not room_drawer.is_open:
+		_close_other_cards(&"room")
+	room_drawer.toggle()
+
+
 ## A section pebble (board item 112, "C"): opens the Visuals card on that one section, hung under
-## the pebble, or closes it when it shows that section already.
+## the pebble, or closes it when it shows that section already. Opening it closes the other cards.
 func _on_section_pressed(id: StringName) -> void:
 	if level_edit_panel.open_pane_id() == id:
 		level_edit_panel.close()
 		return
+	_close_other_cards(&"visuals")
 	var pebble := hud.time_pebble if id == &"sun" else hud.section_pebble(id)
 	if pebble != null:
 		# Picked first and laid out at once: a section pebble widens with its word and the row
@@ -206,6 +229,8 @@ func _sync_sections() -> void:
 ## handed to the brushes on the first open (round 5: Events no longer share the Visuals' drawer).
 func _on_events_pressed() -> void:
 	var card := hud.events_card
+	if not card.visible:
+		_close_other_cards(&"events")
 	if not card.visible and hud.events_body.get_child_count() == 0 and play_events != null:
 		var pane := EventsPane.new()
 		pane.name = "EventsPane"

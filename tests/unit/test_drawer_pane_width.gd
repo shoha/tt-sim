@@ -74,6 +74,38 @@ func test_every_visuals_pane_ends_on_the_drawer_edge() -> void:
 	_assert_inside_edge("events", events, edge)
 
 
+## One card at a time (ui-play-polish round 6): the World card covered the Events card's right
+## edge when both were open. Opening the Visuals, the Events or the room closes the others.
+func test_one_play_card_open_at_a_time() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	var hud := menu.get("hud") as PlayHud
+	hud.show()
+	var room: Node = menu.get("room_drawer")
+	menu.call(&"_on_section_pressed", &"world")
+	assert_eq(drawer.open_pane_id(), &"world", "the World card opens")
+	await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+	menu.call(&"_on_events_pressed")
+	assert_true(hud.events_card.visible, "the Events card opens")
+	assert_false(drawer.is_open, "opening the Events closed the World card")
+	await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+	menu.call(&"_on_section_pressed", &"weather")
+	assert_eq(drawer.open_pane_id(), &"weather", "the Weather card opens")
+	assert_false(hud.events_card.visible, "opening the Weather closed the Events card")
+	await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+	room.set(&"available", true)
+	menu.call(&"_on_name_pressed")
+	assert_true(bool(room.get(&"is_open")), "the room card opens")
+	assert_false(drawer.is_open, "opening the room closed the Weather card")
+	await wait_until(func() -> bool: return not bool(room.get(&"_is_animating")), 3.0)
+	menu.call(&"_on_events_pressed")
+	assert_false(bool(room.get(&"is_open")), "opening the Events closed the room card")
+	assert_true(hud.events_card.visible, "the Events card opens over no other card")
+
+
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 	var layer := CanvasLayer.new()
 	_host.add_child(layer)

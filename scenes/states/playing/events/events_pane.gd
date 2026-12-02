@@ -193,6 +193,8 @@ func _ready() -> void:
 	preset_field.tiles.label_side_pad = 12.0
 	add_child(preset_field)
 	preset_note = _caption("EventsPresetNote", NO_BRIDGE)
+	# A status, not a heading: a step quieter than "Happenings" and "Brushes" (critic r3 P3).
+	preset_note.theme_type_variation = &"CaptionQuiet"
 	preset_note.visible = false
 	add_child(preset_note)
 	tool_field = _tiles_field("EventsToolField", "Brushes", [])

@@ -358,13 +358,29 @@ func _define_flat_buttons() -> void:
 	tile_style.icon_max_width = 24
 	tile_style.h_separation = SPACE_1
 	# A tile that cannot act (ui-play-polish P2-d, after Drop bridge read live with no bridge on
-	# the map): a quiet half wash of the rest fill with no rim at all, so it is never darker,
-	# deeper or more outlined than a live tile, and its words and glyph take the soft disabled
-	# role (_button). The hollow form's 2 px rim read as the one live, ringed tile on a card.
+	# the map): no rim at all, never more outlined than a live tile (the hollow form's 2 px rim
+	# read as the one live, ringed tile on a card). On the pebble leaf its fill is the parchment a
+	# step below the card's raised parchment, a surface of its own (the half wash was the card's
+	# own colour there, so the tile read as a caption, critic r3 P3); on paper the half wash. Its
+	# words and glyph take the sheet's off ink on either leaf (the pebble leaf's deeper off ink
+	# read as full ink on a tile).
 	var quiet := edge(0, Color(c(ThemeColors.EDGE), 0.0))
-	quiet.bg_color = Color(c(ThemeColors.SURFACE_RAISED), 0.5)
+	quiet.bg_color = (
+		c(ThemeColors.SURFACE) if on_glass else Color(c(ThemeColors.SURFACE_RAISED), 0.5)
+	)
 	tile_style.disabled = inherit(tile, quiet)
+	var off_ink := ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF] as Color
+	tile_style.font_disabled_color = off_ink
+	tile_style.icon_disabled_color = off_ink
 	define_variant_style("Tile", "Button", tile_style)
+	# A status line under a card's tiles (the Events card's "No bridge on this map"): a caption a
+	# warm step quieter than the field headings over it, which are captions too (critic r3 P3):
+	# the off ink a little toward the raised parchment, 5.6:1 on the card, 4.7 on the pebble.
+	define_variant_style(
+		"CaptionQuiet",
+		"Caption",
+		{font_color = ThemeColors.INK_OFF.lerp(ThemeColors.PARCHMENT_RAISED, 0.06)}
+	)
 	# The picked tile of a row that cannot act now (Shadows while Sunlight is Off): still marked,
 	# in a muted wash of the selected fill with its edge and the state role's words, so the
 	# choice that comes back reads; TileRow puts it on the picked tile only while disabled.
