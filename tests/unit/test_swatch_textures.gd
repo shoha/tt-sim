@@ -39,6 +39,17 @@ func test_sunset_tile_is_warm_and_night_tile_is_lit() -> void:
 
 ## Mean colour of `image` (sRGB) in OKLab, as OKLCH: (L, chroma, hue in degrees).
 func _mean_oklch(image: Image) -> Vector3:
+	return _lch(_mean_oklab(image))
+
+
+## OKLab (L, a, b) as OKLCH: (L, chroma, hue in degrees).
+func _lch(lab: Vector3) -> Vector3:
+	var hue := fposmod(rad_to_deg(atan2(lab.z, lab.y)), 360.0)
+	return Vector3(lab.x, Vector2(lab.y, lab.z).length(), hue)
+
+
+## Mean colour of `image` (sRGB) in OKLab: (L, a, b).
+func _mean_oklab(image: Image) -> Vector3:
 	image.convert(Image.FORMAT_RGBA8)
 	var sum := Vector3.ZERO
 	for y in image.get_height():
@@ -52,9 +63,7 @@ func _mean_oklch(image: Image) -> Vector3:
 				1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
 				0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
 			)
-	var mean := sum / float(image.get_width() * image.get_height())
-	var hue := fposmod(rad_to_deg(atan2(mean.z, mean.y)), 360.0)
-	return Vector3(mean.x, Vector2(mean.y, mean.z).length(), hue)
+	return sum / float(image.get_width() * image.get_height())
 
 
 func test_hdri_keys_use_the_shipped_tile_and_preview() -> void:
@@ -91,24 +100,37 @@ func test_unknown_names_produce_textures_without_errors() -> void:
 	assert_not_null(SwatchTextures.preset_swatch("no_such_preset"))
 
 
-func test_water_swatch_paints_deep_over_shallows_and_caches() -> void:
+func test_water_swatch_shades_lit_shallows_to_deeper_and_caches() -> void:
 	var swatch := SwatchTextures.water_swatch("lagoon")
 	assert_eq(swatch.get_width(), SwatchTextures.WATER_SWATCH_SIZE)
 	assert_eq(swatch.get_height(), SwatchTextures.WATER_SWATCH_SIZE)
 	var image := swatch.get_image()
-	var deep: Color = WaterPresets.PALETTES["lagoon"]["water_color"]
-	var shallows: Color = WaterPresets.PALETTES["lagoon"]["shore_color"]
+	var ends := SwatchTextures.water_tile_colors("lagoon")
 	# RGBA8 pixels are 8-bit, so compare with the hex-quantisation tolerance.
-	assert_true(
-		WaterSettings.colors_match(image.get_pixel(2, 2), Color(deep.r, deep.g, deep.b, 1.0))
-	)
+	assert_true(WaterSettings.colors_match(image.get_pixel(2, 0), ends[0]), "lit shallows on top")
 	assert_true(
 		WaterSettings.colors_match(
-			image.get_pixel(2, SwatchTextures.WATER_SWATCH_SIZE - 3),
-			Color(shallows.r, shallows.g, shallows.b, 1.0)
-		)
+			image.get_pixel(2, SwatchTextures.WATER_SWATCH_SIZE - 1), ends[1]
+		),
+		"a little deeper at the foot"
 	)
 	assert_same(swatch, SwatchTextures.water_swatch("lagoon"), "cached per name")
+
+
+## The Water card critic (ui-play-polish r10): five of the six Color tiles read near-black. Every
+## tile is lit (mean OKLab L of 0.35 or more) and no two are alike (OKLab deltaE of 0.04 or more).
+func test_water_tiles_are_lit_and_distinct() -> void:
+	var means := {}
+	for palette_name in WaterPresets.get_palette_names():
+		var lab := _mean_oklab(SwatchTextures.water_swatch(palette_name).get_image())
+		gut.p("%s tile mean OKLCH %s" % [palette_name, _lch(lab)])
+		assert_gte(lab.x, 0.35, "%s's tile is lit" % palette_name)
+		means[palette_name] = lab
+	var names: Array = means.keys()
+	for i in names.size():
+		for j in range(i + 1, names.size()):
+			var delta: float = (means[names[i]] as Vector3).distance_to(means[names[j]])
+			assert_gte(delta, 0.04, "%s and %s tiles differ (deltaE %.3f)" % [names[i], names[j], delta])
 
 
 func test_water_swatch_unknown_palette_is_grey() -> void:
