@@ -53,8 +53,11 @@ const POOL_STUB_M := 0.1
 const JOIN_MAX_USEC := 5000
 
 ## The same-frame landing (see the header), taken only while the last held derive cost at most
-## JOIN_MAX_USEC.
+## JOIN_MAX_USEC, and only when the derive is done by the Joiner's turn (TerraBridgeLive.join).
 static var join := true
+## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
+## waits (the game, card perf-held-river).
+static var join_wait := false
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
@@ -67,6 +70,8 @@ var last_end_usec: Dictionary = {}
 ## Microseconds the Joiner waited for each held derive, and each of its landings' whole cost.
 var join_waits := PackedInt32Array()
 var join_usec := PackedInt32Array()
+## Held derives the Joiner left to the next frame since the press, still busy at its turn.
+var join_skips := 0
 
 var _owner: WeakRef = null
 ## "river", "pond" or "" (none); `_ending` while the release's conversion runs.
@@ -159,6 +164,7 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	_drop_frames = -1
 	join_waits = PackedInt32Array()
 	join_usec = PackedInt32Array()
+	join_skips = 0
 	TerraBridgeLive.prepare(te.session().bridge as TerraBridge)
 	if join and (_joiner == null or not is_instance_valid(_joiner)):
 		_joiner = Joiner.new()
@@ -170,7 +176,7 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 
 
 ## The same-frame landing's late node (see `join`): after every other node's process, it takes the
-## held derive the brush started this frame, waiting for it, and lands it before the draw.
+## held derive the brush started this frame if it is done, and lands it before the draw.
 class Joiner:
 	extends Node
 	var live: TerraWaterLive = null
@@ -191,9 +197,12 @@ class Joiner:
 		var s := live._terra().session() if live._terra() != null else null
 		if s == null or s.bridge == null:
 			return
+		# A derive still busy lands on the next frame instead of waiting (card perf-held-river).
 		var t0 := Time.get_ticks_usec()
-		var waited := TerraBridgeLive.join(s.bridge as TerraBridge)
-		if waited >= 0:
+		var waited := TerraBridgeLive.join(s.bridge as TerraBridge, TerraWaterLive.join_wait)
+		if waited == -2:
+			live.join_skips += 1
+		elif waited >= 0:
 			live.join_waits.append(waited)
 			live.join_usec.append(Time.get_ticks_usec() - t0)
 

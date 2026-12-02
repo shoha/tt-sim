@@ -124,6 +124,10 @@ var _ending := false
 ## A release whose snap still drains (spread_release): {"record", "start", "rect", "wet"}, the
 ## record end_external() returned, filled by _end_release(); else {}.
 var _release: Dictionary = {}
+## A filled release's water refresh waiting for the water edit in flight to land on its own frames
+## (_end_release; card perf-held-river): _refresh_water()'s argument, run by work() once the water
+## editor is idle; else {}.
+var _release_water: Dictionary = {}
 
 
 static func create(editor: AuthoringEditor) -> HeightEditor:
@@ -241,9 +245,13 @@ func _ground_record(start: PackedFloat32Array, changed: Rect2i) -> Dictionary:
 
 
 ## _ground_record() into `record`, in place (a released external stroke's, once its snap has
-## drained), with `wet` the wet dressing as the stroke left it.
+## drained), with `wet` the wet dressing as the stroke left it. With `defer` (_end_release) the
+## water's refresh waits while a water edit is in flight (the release's own landing, whose worker
+## has just started): WaterEditor.refresh() would wait for that worker and land it whole in this
+## frame (57-70 ms of a 60-86 ms frame after a river's release, card perf-held-river). work() starts
+## the refresh once the edit has landed on its own frames, so the landings keep their order.
 func _fill_record(
-	record: Dictionary, start: PackedFloat32Array, changed: Rect2i, wet: Variant
+	record: Dictionary, start: PackedFloat32Array, changed: Rect2i, wet: Variant, defer := false
 ) -> void:
 	var e := _editor()
 	record.merge({"props_before": {}, "props_after": {}, "kept": {}})
@@ -256,9 +264,22 @@ func _fill_record(
 	record["crossings"] = e.crossings.follow(changed_world)
 	record["walls"] = e.walls.follow(changed_world)
 	record["structures"] = e.structures.follow(changed_world)
+	var water := {"record": record, "start": start, "changed": changed, "area": area, "wet": wet}
+	if defer and e.water.is_working():
+		_release_water = water
+		return
+	_refresh_water(water)
+
+
+## The wet dressing and the water surface after a height edit (WaterEditor.refresh), then its rock
+## keeping or its regeneration; `r` is _fill_record()'s {"record", "start", "changed", "area",
+## "wet"}.
+func _refresh_water(r: Dictionary) -> void:
+	var e := _editor()
+	var changed: Rect2i = r.changed
 	e.water.refresh(
 		func() -> void:
-			if not e.rock_keeper.start(start, changed, area, record, _rocks, wet):
+			if not e.rock_keeper.start(r.start, changed, r.area, r.record, _rocks, r.wet):
 				regenerate(changed)
 	)
 
@@ -462,7 +483,7 @@ func releasing() -> bool:
 func _end_release() -> void:
 	var r := _release
 	_release = {}
-	_fill_record(r.record, r.start, r.rect, r.wet)
+	_fill_record(r.record, r.start, r.rect, r.wet, true)
 
 
 ## Notes the microseconds since `since` as part `part` of last_end_usec; returns now.
@@ -631,6 +652,7 @@ func has_work() -> bool:
 	return (
 		not _snap_windows.is_empty()
 		or not _release.is_empty()
+		or not _release_water.is_empty()
 		or (_collision_dirty and _stroke == null and not _external)
 		or (is_instance_valid(e.terrain) and e.terrain.has_height_work())
 		or e.rock_keeper.is_running()
@@ -746,6 +768,10 @@ func work(everything: bool = false, snap: bool = true) -> void:
 		landing.call()
 	if not _release.is_empty() and _snap_windows.is_empty():
 		_end_release()
+	if not _release_water.is_empty() and not e.water.is_working():
+		var water := _release_water
+		_release_water = {}
+		_refresh_water(water)
 
 
 ## Applies the last stroke's kept rocks once their worker is done (`wait`: waits), then
