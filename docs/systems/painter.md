@@ -3997,3 +3997,36 @@ planes).
   (`tools/render_jobs/local/painter-a1/`, `local/painter-a1b/`, `local/painter-a1c/`, not
   committed); their captures are in `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/`
   `painter_a1/`, `painter_a1b/` and `painter_a1c/`.
+
+## Air (card look-atmosphere, 2026-12-01; look-pending)
+
+`painter/painter_air.gd` (PainterAir, a CompositorEffect at EFFECT_CALLBACK_TYPE_POST_OPAQUE) draws
+Painted's air over the table view in one compute pass after the opaque pass and before the sky and
+the transparent pass, so the painted water draws over it and keeps its blue.
+`LevelEnvironmentManager._attach_air()` puts it in the WorldEnvironment's compositor; PainterScene
+(`_apply_air()`) sets its terms at each take and zeroes them on release. The eye view's perspective
+camera takes none of it. It replaced the round 4-5 valley air on Godot's height fog (a cream milk
+over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the water's share of it.
+
+- Valley air: an amount k on an exponential height profile from the lowest ground (MapViewFit's
+  range) up VALLEY_TOP (0.4) of the ground's spread (`PainterScene.valley_fog`), k at the floor being
+  the sheet's `valley-air-amount`. In OKLab it is a glaze, not a fog: the air's colour
+  (`valley-air`) is added onto the ground's own at k * warmth (1.2) * rel (rel = L / L_air), so the
+  ground keeps its chroma, and L is lifted by min(k * glow (1.6), 1) * (L_air - L) * rel^2, so lit
+  faces glow and the shade keeps its value. An authored height fog (the Sky card's Fog row) switches
+  it off.
+- Far darks: from DARKS_FROM (0.35) of the way up the screen's ground, darks under DARKS_KNEE (0.15
+  linear luminance) are drawn toward the sky's hue at OKLCH L 0.55 (chroma 0.09 or the sky's) by the
+  sheet's `far-air-amount` (0 to 1).
+- Sheet keys (`core.sheet`; the world sets both to 0, summer per key): `valley-air-amount` high 60
+  0.10, low 6 0.40, dusk 1.25 0.22, blue 0 0.18, night -8 0.10; `far-air-amount` high 0.7, low 0.3,
+  dusk, blue and night 0.05. On the valley test map the valley amount resolves to 0.374 at 7:00,
+  0.136 at 10:00, 0.213 at 15:00 and 0.317 at 18:30.
+- Cost: one full-screen compute dispatch with a depth read and two OKLab conversions per pixel. At
+  1920x1080 on the dev machine about +0.1 ms on a 3.1 to 3.4 ms GPU frame (round 7 render job, not
+  the pinned procedure: off 3.117, on 3.235, off 3.306, on 3.401 ms; drift +0.19 ms).
+- Debug: `PainterAir.debug` 1 shows the valley amount (blue), 2 the far darks' distance (blue near,
+  red far); the probe `tools/render_jobs/probes/atmo.gd` switches them with the dirs `air`,
+  `dbgair` and `dbgairdist`.
+- Tests: `test_painter_scene.gd` (`test_valley_air_follows_the_sheet_by_the_hour`,
+  `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`).

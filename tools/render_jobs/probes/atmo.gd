@@ -263,6 +263,10 @@ static func _sheet(step: Dictionary) -> String:
 		if top:
 			var size := img.get_size()
 			img = img.get_region(Rect2i(size.x / 4, 0, size.x / 2, size.y / 2))
+		elif step.has("crop"):
+			# {crop: [x, y]}: a w x h region at true size from that pixel (round 7's close look).
+			var at: Array = step["crop"]
+			img = img.get_region(Rect2i(int(at[0]), int(at[1]), w, h))
 		img.convert(Image.FORMAT_RGB8)
 		if img.get_width() != w or img.get_height() != h:
 			img.resize(w, h, Image.INTERPOLATE_LANCZOS)
