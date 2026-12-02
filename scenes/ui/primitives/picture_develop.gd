@@ -34,10 +34,9 @@ const PAPER_LIFT_S := 0.15
 ## The fade under Reduce motion, half turning to paper and half lifting it.
 const REDUCED_S := UiMotion.ENTRANCE_S
 ## The blank paper the print rises from (the shader's `paper`).
-const PAPER := Color(0.97, 0.93, 0.84)
-## The cream the placeholder turns to before it lifts off the paper: the paper a shade warmer,
-## so the lift over the barely started print never reads paler or greyer than either.
-const WASH := Color(0.98, 0.925, 0.81)
+const PAPER := ThemeColors.PRINT_PAPER
+## The cream the placeholder turns to before it lifts off the paper.
+const WASH := ThemeColors.PRINT_WASH
 const SHADER := preload("res://shaders/ui_picture_develop.gdshader")
 const STATE_META := &"picture_develop"
 
