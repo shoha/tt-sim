@@ -31,8 +31,8 @@ const WIND := {
 ## [tile id, label, icon]
 const WIND_TILES := [
 	["still", "Still", "leaf"],
-	["breeze", "Breeze", "wind"],
-	["gusty", "Gusty", "tornado"],
+	["breeze", "Gentle", "wind"],
+	["gusty", "Lively", "tornado"],
 	["custom", "Custom", "adjustments"],
 ]
 ## [label, FoliageSettings field, min, max, step, hint_low, hint_high]
@@ -76,7 +76,9 @@ func _build() -> void:
 	)
 	_cell_size_row.value_changed.connect(_on_cell_size_changed)
 
-	_wind_field = _add_tile_field("Wind", WIND_TILES)
+	# How far the trees and grass bend (FoliageSettings sway), not the wind itself: Weather's Wind
+	# sets how hard and which way it blows, and scales this sway (docs/systems/wind.md).
+	_wind_field = _add_tile_field("Plant sway", WIND_TILES)
 	_wind_field.tiles.selection_changed.connect(_on_wind_selected)
 
 	var foldout := _add_foldout()

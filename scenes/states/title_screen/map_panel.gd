@@ -67,7 +67,7 @@ const ACTION_REPLACE := &"replace_file"
 const WIDTH := 368.0
 const PICTURE_ASPECT := 16.0 / 9.0
 ## The widest the picture gets on a short canvas (its width over its height), shortened to fit.
-## 2.8 since the mix's type (Nunito 16, its lines about 2 px taller than Inter 15's): at 2.4
+## 2.8 since the mix's type (body 16, its lines about 2 px taller than Inter 15's): at 2.4
 ## the longest own map's words overran a 1280x720 canvas by 21 px.
 const WIDE_ASPECT := 2.8
 ## The widest the picture gets when the words need more than words_reserve() (a long name on

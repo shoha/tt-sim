@@ -46,6 +46,12 @@ const STACKED_ROW_GAP := 8.0
 @export var show_slider: bool = true
 @export var show_color: bool = false
 @export var show_check: bool = false
+## The check's own words ("On"), so it says what it turns (W7); "" for a bare check.
+@export var check_text: String = "":
+	set(value):
+		check_text = value
+		if _check:
+			_check.text = value
 @export var min_value: float = 0.0:
 	set(value):
 		min_value = value
@@ -158,6 +164,7 @@ func _ready() -> void:
 	_sync_range()
 	_refresh_override()
 	_refresh_ticks()
+	_refresh_slider_state()
 
 
 func set_value_no_signal(new_value: float) -> void:
@@ -182,14 +189,33 @@ func slider_live() -> bool:
 	return editable and (_check == null or _check.button_pressed)
 
 
+## Whether this is a toggle row switched off: its slider is drawn off and its words take the
+## off ink (strip_color).
+func is_off() -> bool:
+	return editable and _check != null and not _check.button_pressed
+
+
+## The ink of the words and marks under the slider: the soft caption ink, or while the row is off
+## the one "off" ink every card uses (TEXT_OFF's paper token, INK_OFF, as the disabled Drop bridge
+## tile's words: 6.4:1 on the card's raised parchment, 5.4 on the parchment). A faded soft ink
+## read 2.5:1 and below at 720 (critic r9 P1; UI_TASTE C6, G7).
+func strip_color() -> Color:
+	if is_off():
+		return ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]
+	return ThemeColors.of(_ticks, ThemeColors.TEXT_SOFT)
+
+
 ## A toggle row's slider is drawn off (SliderOff) and takes no input while its check is off, so
-## a switched-off effect never shows a live value.
+## a switched-off effect never shows a live value. Its words under the slider (Fog's Thin and
+## Thick) take the off ink with it (strip_color), so no part of the off slider stays in full ink.
 func _refresh_slider_state() -> void:
 	if _slider == null:
 		return
 	var live := slider_live()
 	_slider.editable = live
-	_slider.theme_type_variation = &"" if live or not editable else &"SliderOff"
+	_slider.theme_type_variation = &"SliderOff" if is_off() else &""
+	if _ticks:
+		_ticks.queue_redraw()
 	if _chip:
 		_chip.editable = live
 
@@ -252,6 +278,7 @@ func _build_row() -> void:
 	if show_check:
 		_check = CheckBox.new()
 		_check.name = "Check"
+		_check.text = check_text
 		_check.toggled.connect(_on_check_toggled)
 		# At the end of the label's line, a check no taller than the label (CheckInline).
 		if stacked:
@@ -521,7 +548,7 @@ func _word_width(text: String) -> float:
 
 
 func _on_ticks_draw() -> void:
-	var soft := ThemeColors.of(_ticks, ThemeColors.TEXT_SOFT)
+	var soft := strip_color()
 	var left := _slider.position.x
 	var width := _slider.size.x
 	for i in range(ticks.size()):

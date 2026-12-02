@@ -30,6 +30,7 @@ const SKY_TILES := [
 	["night_sky", "Night", ""],
 ]
 const PREVIEW_HEIGHT := 70
+const SKY_TILE_SIZE := Vector2(52, 64)
 const CAPTION_NONE := "No sky: background colour only"
 const CAPTION_MAP := "The map's own sky"
 const SKY_FIELD := "Sky picture"
@@ -67,21 +68,28 @@ func _build() -> void:
 
 	# Not "Sky" again under the heading: the tiles pick the picture overhead.
 	_sky_field = _add_tile_field(SKY_FIELD, [])
-	# Ten tiles as two even rows of five.
-	_sky_field.tiles.tile_min_size = Vector2(52, 52)
+	# Ten tiles as two even rows of five, tall enough that each sky's picture fills the top half.
+	_sky_field.tiles.tile_min_size = SKY_TILE_SIZE
 	_sky_field.tiles.columns = 5
 	for spec in SKY_TILES:
 		var key: String = spec[0]
 		var painted: Texture2D = null
 		if EnvironmentPresets.SKY_PRESETS.has(key):
 			painted = SwatchTextures.sky_gradient(key)
-		_sky_field.tiles.add_tile(
+		var tile := _sky_field.tiles.add_tile(
 			StringName(key),
 			spec[1],
 			spec[2],
 			EnvironmentPresets.get_sky_preset_description(key),
 			painted
 		)
+		# The sky is its own picture: the Tile's ink tint turned every one near-black. It fills the
+		# tile above its word at its own 2:1 aspect, not the Tile's 24 px glyph cap (r6 P2): the
+		# SkyTile variation lifts the cap.
+		if painted:
+			TileRow.untint(tile)
+			tile.theme_type_variation = &"SkyTile"
+			tile.expand_icon = true
 	_sky_tiles = _sky_field.tiles
 	_sky_tiles.set_tile_visible(&"map_default", false)
 	_sky_tiles.selection_changed.connect(_on_sky_selected)
@@ -120,6 +128,7 @@ func _build() -> void:
 		0.01,
 		{
 			"show_check": true,
+			"check_text": "On",
 			"exp_edit": true,
 			"allow_greater": true,
 			"hint_low": "Thin",

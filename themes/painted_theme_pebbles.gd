@@ -184,7 +184,7 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("PlateHead", "Button", row)
 	define_variant_style("PlateRow", "Button", inherit(row, {font = font_body}))
 	# The play HUD's token rows: a face (30 px disc, PlayPlates) where the icon stands, the name in
-	# the control words' face (Nunito 700) and full ink (the body face read 4.50:1 at 720; round 5).
+	# the control words' face (Urbanist 700) and full ink (the body face read 4.50:1 at 720; round 5).
 	define_variant_style(
 		"PlateRowFace", "Button", inherit(row, {font = font_label, icon_max_width = 30})
 	)

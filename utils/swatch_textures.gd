@@ -4,23 +4,44 @@ extends RefCounted
 ## Small textures that show what a choice does: a sky preset's tile and preview
 ## (the shipped PNGs for HDRI skies, painted gradients otherwise), a lighting
 ## preset's background colour over its ambient colour, and a water palette's
-## deep colour over its shallows colour for the respective preset pickers.
+## lit shallows shading a little deeper for the respective preset pickers.
 ## Loaded or painted once per name and cached for the process; unknown names
 ## paint a neutral grey.
 
-const SKY_SIZE := 24
+## A sky tile's picture: a 2:1 strip of sky down to the horizon, no ground, at twice the size it
+## shows at Interface 100% so it stays crisp at 200% (tools/curate_skies.gd bakes the HDRI ones).
+const SKY_TILE_WIDTH := 128
+const SKY_TILE_HEIGHT := 64
 const PREVIEW_WIDTH := 280
 const PREVIEW_HEIGHT := 70
 const SWATCH_SIZE := 16
 const WATER_SWATCH_SIZE := 24
 const FALLBACK := Color(0.3, 0.3, 0.3)
+## Each water palette's tile, top to bottom: the water as it reads on the table in daylight over
+## the shallows, then a little deeper. Tile only, the in-play palette is unchanged: drawn from the
+## palette's deep and shallows colours, five of the six tiles read near-black (Lake ran 1,6,8 to
+## 8,24,21 under the Tile's ink tint, ui-play-polish r10), and River's olive shallows did not read
+## as a river. Each matches its word: Lagoon bright turquoise, Lake blue, River clear blue-green,
+## Swamp murky olive, Ocean deep saturated blue, Glacial pale icy teal.
+const WATER_TILE_COLORS := {
+	"lagoon": [Color(0.38, 0.78, 0.72), Color(0.20, 0.60, 0.64)],
+	"lake": [Color(0.34, 0.56, 0.80), Color(0.20, 0.42, 0.68)],
+	"river": [Color(0.38, 0.66, 0.58), Color(0.24, 0.52, 0.50)],
+	"swamp": [Color(0.46, 0.50, 0.24), Color(0.34, 0.38, 0.16)],
+	"ocean": [Color(0.14, 0.40, 0.74), Color(0.08, 0.28, 0.62)],
+	"glacial": [Color(0.66, 0.88, 0.88), Color(0.48, 0.76, 0.80)],
+}
 
 static var _cache: Dictionary = {}
 
 
-## 24x24 tile: the shipped tile PNG for an HDRI sky, else sky over ground bands.
+## A sky tile's picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT): the shipped tile PNG for an HDRI sky,
+## else the painted gradient from the top colour down to the horizon colour, sky only (a preset's
+## tile_top_color and tile_horizon_color, when it has them, override its in-play colours here).
 static func sky_gradient(preset_name: String) -> Texture2D:
-	return _sky_texture("sky:", preset_name, "tile", SKY_SIZE, SKY_SIZE, int(SKY_SIZE * 2 / 3))
+	return _sky_texture(
+		"sky:", preset_name, "tile", SKY_TILE_WIDTH, SKY_TILE_HEIGHT, SKY_TILE_HEIGHT
+	)
 
 
 ## 280x70 preview strip: the shipped preview PNG for an HDRI sky, else painted.
@@ -54,26 +75,39 @@ static func preset_swatch(preset_name: String) -> ImageTexture:
 	return texture
 
 
-## 24x24 tile for a water palette: deep color over shallows color, opaque (the
-## palette alphas are shader blend weights, not something to show in a swatch).
+## 24x24 tile for a water palette: its lit shallows at the top shading to a little deeper at the
+## foot (water_tile_colors), opaque.
 static func water_swatch(palette_name: String) -> ImageTexture:
 	var key := "water:" + palette_name
 	if _cache.has(key):
 		return _cache[key]
-	var palette: Dictionary = WaterPresets.PALETTES.get(palette_name, {})
-	var deep: Color = palette.get("water_color", FALLBACK)
-	var shallows: Color = palette.get("shore_color", FALLBACK)
-	deep.a = 1.0
-	shallows.a = 1.0
+	var ends := water_tile_colors(palette_name)
 	var image := Image.create(WATER_SWATCH_SIZE, WATER_SWATCH_SIZE, false, Image.FORMAT_RGBA8)
-	var split := WATER_SWATCH_SIZE / 2
 	for y in range(WATER_SWATCH_SIZE):
-		var color := deep if y < split else shallows
+		var color := ends[0].lerp(ends[1], float(y) / float(WATER_SWATCH_SIZE - 1))
 		for x in range(WATER_SWATCH_SIZE):
 			image.set_pixel(x, y, color)
 	var texture := ImageTexture.create_from_image(image)
 	_cache[key] = texture
 	return texture
+
+
+## A water tile's two colours, opaque: the top (the water lit in daylight over the shallows) and the
+## foot (a little deeper). A palette without painted WATER_TILE_COLORS shades from its shallows
+## colour a third of the way to its deep colour (the palette alphas are shader blend weights, not
+## something to show in a tile); an unknown name is the neutral grey.
+static func water_tile_colors(palette_name: String) -> Array[Color]:
+	var ends: Array[Color] = []
+	if WATER_TILE_COLORS.has(palette_name):
+		for color: Color in WATER_TILE_COLORS[palette_name]:
+			ends.append(Color(color, 1.0))
+		return ends
+	var palette: Dictionary = WaterPresets.PALETTES.get(palette_name, {})
+	var shallows: Color = palette.get("shore_color", FALLBACK)
+	var deep: Color = palette.get("water_color", FALLBACK)
+	ends.append(Color(shallows, 1.0))
+	ends.append(Color(shallows.lerp(deep, 0.35), 1.0))
+	return ends
 
 
 ## A `size` x `size` tile of a palette image (a biome thumbnail, or a ground surface's
@@ -231,8 +265,8 @@ static func _sky_texture(
 			width,
 			height,
 			horizon,
-			sky.get("sky_top_color", FALLBACK),
-			sky.get("sky_horizon_color", FALLBACK),
+			sky.get(shipped_field + "_top_color", sky.get("sky_top_color", FALLBACK)),
+			sky.get(shipped_field + "_horizon_color", sky.get("sky_horizon_color", FALLBACK)),
 			sky.get("ground_horizon_color", FALLBACK),
 			sky.get("ground_bottom_color", FALLBACK)
 		)

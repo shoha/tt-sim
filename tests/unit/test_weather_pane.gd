@@ -146,6 +146,20 @@ func test_load_shows_a_saved_wind_on_the_controls() -> void:
 	assert_eq(out.weather.wind_direction_deg, 180.0)
 
 
+## One word, one thing (critic r9 P3): the strongest wind reads Gale, as Storm is a sky picture,
+## and the first row (Rain, Snow, Wind) has a caption like every card's first row.
+func test_the_strongest_wind_reads_gale_and_the_kinds_have_a_caption() -> void:
+	var pane := _pane()
+	assert_eq(pane._wind_presets._tiles[&"storm"].text, "Gale")
+	assert_string_starts_with(WindPresets.preset_tooltip("storm"), "Gale:")
+	assert_eq(WindPresets.word("windy"), "Windy")
+	var caption := pane.get_child(pane._tiles.get_index() - 1) as Label
+	assert_not_null(caption, "a caption over the kinds")
+	assert_eq(caption.text, WeatherPane.KINDS_CAPTION)
+	for spec in SkyPane.SKY_TILES:
+		assert_ne(String(spec[1]), "Gale", "no sky picture shares the word")
+
+
 func test_a_direction_no_tile_stands_for_picks_nothing() -> void:
 	var pane := _pane()
 	var state := _state()

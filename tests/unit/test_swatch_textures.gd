@@ -6,21 +6,70 @@ extends GutTest
 
 func test_sky_gradient_size_and_cache() -> void:
 	var first := SwatchTextures.sky_gradient("clear_day")
-	assert_eq(first.get_width(), SwatchTextures.SKY_SIZE)
-	assert_eq(first.get_height(), SwatchTextures.SKY_SIZE)
+	assert_eq(first.get_width(), SwatchTextures.SKY_TILE_WIDTH)
+	assert_eq(first.get_height(), SwatchTextures.SKY_TILE_HEIGHT)
 	assert_same(first, SwatchTextures.sky_gradient("clear_day"), "cached per name")
 
 
-func test_sky_gradient_top_and_ground_differ() -> void:
+func test_painted_sky_tile_is_sky_only_top_to_horizon() -> void:
 	var image := SwatchTextures.sky_gradient("night_sky").get_image()
+	assert_eq(image.get_width(), SwatchTextures.SKY_TILE_WIDTH)
+	assert_eq(image.get_height(), SwatchTextures.SKY_TILE_HEIGHT)
+	var sky: Dictionary = EnvironmentPresets.SKY_PRESETS["night_sky"]
 	var top := image.get_pixel(0, 0)
-	var bottom := image.get_pixel(0, SwatchTextures.SKY_SIZE - 1)
+	var bottom := image.get_pixel(0, SwatchTextures.SKY_TILE_HEIGHT - 1)
 	assert_ne(top, bottom)
+	# Cropped above the horizon: the last row is the tile's horizon colour, not the ground's.
+	assert_almost_eq(bottom.b, (sky["tile_horizon_color"] as Color).b, 0.01)
+
+
+## The Sky card critic (ui-play-polish r11): Sunset's tile read as the stormiest grey sky and
+## Night's as a missing picture. Sunset's mean colour is warm and coloured, Night's is lit.
+func test_sunset_tile_is_warm_and_night_tile_is_lit() -> void:
+	var sunset_path: String = EnvironmentPresets.SKY_PRESETS["sunset"]["tile"]
+	var sunset := _mean_oklch(Image.load_from_file(ProjectSettings.globalize_path(sunset_path)))
+	gut.p("sunset tile mean OKLCH %s" % sunset)
+	assert_between(sunset.z, 20.0, 80.0, "Sunset's mean hue is warm")
+	assert_gte(sunset.y, 0.05, "Sunset's mean chroma shows its colour")
+	var night := _mean_oklch(SwatchTextures.sky_gradient("night_sky").get_image())
+	gut.p("night tile mean OKLCH %s" % night)
+	assert_gte(night.x, 0.28, "Night is a deep blue, not a near-black slab")
+	assert_between(night.z, 250.0, 300.0, "Night keeps its blue hue")
+
+
+## Mean colour of `image` (sRGB) in OKLab, as OKLCH: (L, chroma, hue in degrees).
+func _mean_oklch(image: Image) -> Vector3:
+	return _lch(_mean_oklab(image))
+
+
+## OKLab (L, a, b) as OKLCH: (L, chroma, hue in degrees).
+func _lch(lab: Vector3) -> Vector3:
+	var hue := fposmod(rad_to_deg(atan2(lab.z, lab.y)), 360.0)
+	return Vector3(lab.x, Vector2(lab.y, lab.z).length(), hue)
+
+
+## Mean colour of `image` (sRGB) in OKLab: (L, a, b).
+func _mean_oklab(image: Image) -> Vector3:
+	image.convert(Image.FORMAT_RGBA8)
+	var sum := Vector3.ZERO
+	for y in image.get_height():
+		for x in image.get_width():
+			var c := image.get_pixel(x, y).srgb_to_linear()
+			var l := pow(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b, 1.0 / 3.0)
+			var m := pow(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b, 1.0 / 3.0)
+			var s := pow(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b, 1.0 / 3.0)
+			sum += Vector3(
+				0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+				1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+				0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+			)
+	return sum / float(image.get_width() * image.get_height())
 
 
 func test_hdri_keys_use_the_shipped_tile_and_preview() -> void:
 	var tile := SwatchTextures.sky_gradient("clear_day")
-	assert_eq(tile.get_width(), SwatchTextures.SKY_SIZE)
+	assert_eq(tile.get_width(), SwatchTextures.SKY_TILE_WIDTH)
+	assert_eq(tile.get_height(), SwatchTextures.SKY_TILE_HEIGHT)
 	assert_false(tile is ImageTexture, "shipped PNG, not painted")
 	assert_same(tile, SwatchTextures.sky_gradient("clear_day"))
 	var preview := SwatchTextures.sky_preview("clear_day")
@@ -51,24 +100,37 @@ func test_unknown_names_produce_textures_without_errors() -> void:
 	assert_not_null(SwatchTextures.preset_swatch("no_such_preset"))
 
 
-func test_water_swatch_paints_deep_over_shallows_and_caches() -> void:
+func test_water_swatch_shades_lit_shallows_to_deeper_and_caches() -> void:
 	var swatch := SwatchTextures.water_swatch("lagoon")
 	assert_eq(swatch.get_width(), SwatchTextures.WATER_SWATCH_SIZE)
 	assert_eq(swatch.get_height(), SwatchTextures.WATER_SWATCH_SIZE)
 	var image := swatch.get_image()
-	var deep: Color = WaterPresets.PALETTES["lagoon"]["water_color"]
-	var shallows: Color = WaterPresets.PALETTES["lagoon"]["shore_color"]
+	var ends := SwatchTextures.water_tile_colors("lagoon")
 	# RGBA8 pixels are 8-bit, so compare with the hex-quantisation tolerance.
-	assert_true(
-		WaterSettings.colors_match(image.get_pixel(2, 2), Color(deep.r, deep.g, deep.b, 1.0))
-	)
+	assert_true(WaterSettings.colors_match(image.get_pixel(2, 0), ends[0]), "lit shallows on top")
 	assert_true(
 		WaterSettings.colors_match(
-			image.get_pixel(2, SwatchTextures.WATER_SWATCH_SIZE - 3),
-			Color(shallows.r, shallows.g, shallows.b, 1.0)
-		)
+			image.get_pixel(2, SwatchTextures.WATER_SWATCH_SIZE - 1), ends[1]
+		),
+		"a little deeper at the foot"
 	)
 	assert_same(swatch, SwatchTextures.water_swatch("lagoon"), "cached per name")
+
+
+## The Water card critic (ui-play-polish r10): five of the six Color tiles read near-black. Every
+## tile is lit (mean OKLab L of 0.35 or more) and no two are alike (OKLab deltaE of 0.04 or more).
+func test_water_tiles_are_lit_and_distinct() -> void:
+	var means := {}
+	for palette_name in WaterPresets.get_palette_names():
+		var lab := _mean_oklab(SwatchTextures.water_swatch(palette_name).get_image())
+		gut.p("%s tile mean OKLCH %s" % [palette_name, _lch(lab)])
+		assert_gte(lab.x, 0.35, "%s's tile is lit" % palette_name)
+		means[palette_name] = lab
+	var names: Array = means.keys()
+	for i in names.size():
+		for j in range(i + 1, names.size()):
+			var delta: float = (means[names[i]] as Vector3).distance_to(means[names[j]])
+			assert_gte(delta, 0.04, "%s and %s tiles differ (deltaE %.3f)" % [names[i], names[j], delta])
 
 
 func test_water_swatch_unknown_palette_is_grey() -> void:

@@ -143,23 +143,31 @@ func _shown(pane: EventsPane) -> Array:
 func test_the_pane_lists_the_play_brushes_only() -> void:
 	var pane := EventsPane.new()
 	add_child_autofree(pane)
-	var ids: Array[StringName] = []
-	for tool in ToolRegistry.tools(ToolDescriptor.PLAY):
-		ids.append(tool.id)
-		assert_true(pane.tool_field.tiles.has_tile(tool.id), "%s has a tile" % tool.id)
-	assert_eq(pane.tool_ids(), ids)
-	assert_false(pane.tool_field.tiles.has_tile(PlaceTool.ID), "Place is authoring's alone")
-	for id in [
-		SculptTool.ID,
-		PaintTool.ID,
-		FireTool.ID,
-		BiomeTool.ID,
-		ThinTool.ID,
-		WaterTool.ID,
-		BridgeTool.ID,
-		WallTool.ID
-	]:
+	# Brushes are the rail's hubs by name and icon (P2-e), each tile its hub's first play tool;
+	# Fire's one entry is the Start a fire preset, so it has no Brushes tile.
+	var labels: Array[String] = []
+	for tile: Button in pane.tool_field.tiles.get_children():
+		labels.append(tile.text)
+	assert_eq(labels, ["Biome", "Place", "Sculpt", "Paint", "Water", "Build"], "the rail's hubs")
+	for tile_id in [BiomeTool.ID, ThinTool.ID, SculptTool.ID, PaintTool.ID, WaterTool.ID]:
+		assert_true(pane.tool_field.tiles.has_tile(tile_id), "%s has a hub tile" % tile_id)
+	assert_true(pane.tool_field.tiles.has_tile(WallTool.ID), "Build arms Walls")
+	assert_false(pane.tool_field.tiles.has_tile(FireTool.ID), "one fire entry: the preset")
+	assert_eq(pane.tile_for(BridgeTool.ID), WaterTool.ID, "Bridge lives under Water")
+	assert_eq(pane.tile_for(StructureTool.ID), WallTool.ID, "Buildings under Build")
+	var ids := pane.tool_ids()
+	for id in [BridgeTool.ID, StructureTool.ID, ThinTool.ID]:
 		assert_true(id in ids, "%s is a play brush" % id)
+	assert_false(FireTool.ID in ids, "no Fire brush beside Start a fire")
+	# Water's kind switch arms Bridge; the lit Water tile lets the shown Bridge go.
+	watch_signals(pane)
+	pane.show_tool(BridgeTool.ID)
+	assert_true(pane.tool_field.tiles.is_on(WaterTool.ID), "the Water hub reads on for Bridge")
+	assert_true((pane.hub_switches[WaterTool.ID] as TileField).visible, "its kind switch shows")
+	pane.hub_switches[WaterTool.ID].tiles.selection_changed.emit(WaterTool.ID)
+	assert_signal_emitted_with_parameters(pane, "tool_toggled", [WaterTool.ID, true])
+	pane._on_tool_tile(WaterTool.ID, false)
+	assert_signal_emitted_with_parameters(pane, "tool_toggled", [BridgeTool.ID, false])
 	# Walls: the kind tiles, the header hidden, and the pane's pick reaches the signal.
 	assert_not_null(pane.wall_pane, "Wall has its controls")
 	assert_false(pane.wall_pane.get_node("WallHeader").visible, "the tile above names it")
@@ -415,8 +423,8 @@ func test_a_picked_tools_controls_stand_under_its_own_field() -> void:
 	var advanced := pane.get_node("EventsAdvanced") as Control
 	pane.show_tool(EventPresets.TOPPLE)
 	assert_true(pane.preset_field.tiles.is_on(EventPresets.TOPPLE))
-	assert_eq(pane.preset_note.get_index(), pane.preset_field.get_index() + 1, "the tiles' caption")
-	assert_eq(holder.get_index(), pane.preset_note.get_index() + 1, "the line under the presets")
+	assert_eq(pane.preset_note_row.get_index(), pane.preset_field.get_index() + 1, "the caption")
+	assert_eq(holder.get_index(), pane.preset_note_row.get_index() + 1, "the line under the presets")
 	assert_eq(advanced.get_index(), holder.get_index() + 1, "Advanced under the line")
 	assert_lt(advanced.get_index(), pane.tool_field.get_index(), "both above Brushes")
 	assert_true(advanced.visible, "Topple's size")
@@ -505,7 +513,29 @@ func test_a_preset_stays_armed_after_it_fires_until_no_bridge_is_left() -> void:
 	# A disabled tile alone reads as one at rest: a caption under the tiles says why.
 	assert_true(_pane.preset_note.visible, "the caption shows")
 	assert_eq(_pane.preset_note.text, EventsPane.NO_BRIDGE)
-	assert_eq(_pane.preset_note.get_index(), _pane.preset_field.get_index() + 1, "under the tiles")
+	assert_true(_pane.preset_note_row.visible, "with its row")
+	assert_eq(_pane.preset_note_row.get_index(), _pane.preset_field.get_index() + 1, "under the tiles")
+
+
+func test_the_no_bridge_note_stands_under_drop_bridge_wherever_the_tile_stands() -> void:
+	var pane := EventsPane.new()
+	add_child_autofree(pane)
+	pane.set_available({EventPresets.TOPPLE: true, EventPresets.IGNITE: true})
+	assert_true(pane.preset_note.visible, "no bridge, so the note shows")
+	var tiles := pane.preset_field.tiles
+	var drop := tiles.get_node(String(EventPresets.COLLAPSE)) as Control
+	# The row's first tile now, then its last: the note follows the tile, not a row position.
+	for at: int in [0, tiles.get_child_count() - 1]:
+		tiles.move_child(drop, at)
+		await wait_process_frames(4)
+		var tile := drop.get_global_rect()
+		var note := pane.preset_note.get_global_rect()
+		assert_gt(note.size.x, tile.size.x - 2.0, "about as wide as the tile at %d" % at)
+		assert_true(
+			note.position.x >= tile.position.x and note.end.x <= tile.end.x,
+			"the note %s lies within Drop bridge %s at %d" % [note, tile, at]
+		)
+		assert_gt(note.position.y, tile.end.y - 1.0, "and under it")
 
 
 func test_a_preset_arms_the_board_and_a_map_without_a_bridge_refuses_collapse() -> void:
