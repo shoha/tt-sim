@@ -112,9 +112,17 @@ static func hops(from: Vector4, to: Vector4) -> bool:
 	return d > maxf(from.w, to.w)
 
 
-## Whether the brush window is asked for (it may still be opening). For tests.
+## Whether the brush window is asked for (it may still be opening); the painted trees' duck
+## (PainterTreeSettle.brush) reads it each frame.
 static func brush_asked() -> Vector4:
 	return _brush_asked
+
+
+## The camera's back axis as last published (the brush window's column), zero before any.
+static func view_back() -> Vector3:
+	if not is_finite(_last_view.x):
+		return Vector3.ZERO
+	return Vector3(_last_view.x, _last_view.y, _last_view.z)
 
 
 ## The brush window after `seconds` more of opening or closing: (centre, radius scaled by how

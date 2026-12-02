@@ -695,17 +695,21 @@ is in both states is untouched, a dropped row's tree shrinks out over the same e
 it, a new row's tree grows out of its foot, and a row a landing brings back while it leaves turns round
 from the size it has. The ease is `(1 - t)^3 (1 + 3 t)`: no speed at either end and a long tail (round
 1's smoothstep spent its last 40 percent in three frames once the water cut the foot). Only landings
-the scatter animates ease (`AuthoredScatter.last_animated`), so a map's build is drawn at once. Why the
+of a live Water stroke or its release ease (`WaterGrid.plants_on` or `handed()`), so a map's build and
+an ordinary brush landing are drawn at once. Why the
 finished scatter differs at all (film log, 2026-12-02): it re-rolls the rows of the changed region, so
 besides the rows the water now excludes, a few trees move a metre or two or change species (a rowan
 left at 31.9, 28.2 and one arrived at 33.8, 27.7); those now cross-ease instead of swapping. Rocks and
 other GLB rows already grow in and shrink out with `ScatterArrival`.
 
 The brush window (CanopyFade, card tree-settle) no longer opens crowns over kept trunks: a tree whose
-crown stands over a fading brush's ring ducks into its foot whole (`tree_brush_keep` in
-`painter_tree.gdshaderinc`, both passes, so its shadow goes too), and a window that would jump to a far
-new centre (a new stroke elsewhere) closes where it stands over `BRUSH_HOP_S` and opens at the new
-place, never in one frame. Its purpose is unchanged: the author sees the ground under the ring.
+crown stands over a fading brush's ring ducks into its foot whole, on its own stamp
+(`PainterTreeSettle.brush`, each frame on the CPU: its foot in the ring's disc or a point up its stem in
+the column to the camera ducks it, and it grows back once the window leaves it, each over the same
+0.45 s ease, in both passes so its shadow goes too). Round 1 ducked by the window's radius in the
+shader, so the ring's quick opening sweep, and a hop to a new stroke, still took a bush in one or two
+frames (film 2026-12-02: b_pond press 38.9 then 13.3, d_sculpt hop 22.6 then 13.2; with stamps none
+above 2.5). Its purpose is unchanged: the author sees the ground under the ring.
 
 The held mass shoulder (card water-ring round 2): a grass mass's tufts stand back `shoulder_m` (1.2 m on
 the meadow and savanna masses, `ScatterMass.shoulder_keep`) from where their ground thins, so the finished

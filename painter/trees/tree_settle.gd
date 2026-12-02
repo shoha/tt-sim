@@ -1,7 +1,8 @@
 class_name PainterTreeSettle
 extends RefCounted
-## The painted trees' eased changes (cards tree-giveway-ease and tree-settle; docs/systems/painter.md
-## "Trees settle"): no tree swaps, appears or vanishes in one frame. Each tree's row in the tree
+## The painted trees' eased changes (cards tree-giveway-ease and tree-settle;
+## docs/systems/painter.md "Trees settle"):
+## no tree swaps, appears or vanishes in one frame. Each tree's row in the tree
 ## table carries one stamp (texel 7 w, PainterTrees.WATER_TEXEL) that the shaders' live_tree_keep
 ## reads on the trees' own clock (the materials' water_clock, set each frame while a stamp stands, 0
 ## otherwise, which also keeps the shaders' check off): above 0 the tree has shrunk into its foot
@@ -9,9 +10,11 @@ extends RefCounted
 ## PainterTrees.WATER_EASE_S (keep(): a soft start and a long soft tail, the last part of the height
 ## moving the least).
 ##
-## Three things stamp a tree:
+## Four things stamp a tree:
 ## - the held water reaching it (water_reached: deepest first), a shrink that grows back once the
 ##   give-way lets go (the release's fade, an undo, a cancel: WaterGrid.plants_on drops);
+## - the brush window reaching it (brush: a brush whose mode fades the canopy), a shrink that grows
+##   back once the window leaves it, so no crown opens over a bare trunk and no hop pops;
 ## - a landing that drops its row (leave(): the finished scatter over a released stroke, an erase
 ##   brush, a swap's old tree), a shrink after which the tree is erased;
 ## - a landing that brings a new row (arrive(): the finished scatter's new trees, a paint brush, a
@@ -19,6 +22,19 @@ extends RefCounted
 ## A change of direction starts from the size the tree has reached (since_for), so a tree a landing
 ## brings back while it leaves, or that leaves while it grows, never jumps. A tree whose row is in
 ## both states is not touched: a kept tree finishes its own grow-back.
+
+## The brush window's law (brush, duck_depth): a tree ducks once its depth reaches DUCK_IN and grows
+## back once it falls under DUCK_OUT (no flicker at the ring's edge). Its foot inside the ring's
+## disc, or a point DUCK_UP metres up its stem in the column from the ring to the camera (from
+## DUCK_AHEAD_M ahead of the ring, full DUCK_FULL_M on), full inside DUCK_INNER of the radius; trees
+## up to DUCK_REACH_M beyond the radius are tested (a stem point 6 m up, seen from a low camera).
+const DUCK_IN := 0.5
+const DUCK_OUT := 0.25
+const DUCK_UP: Array[float] = [1.5, 3.5, 6.0]
+const DUCK_AHEAD_M := 0.3
+const DUCK_FULL_M := 1.2
+const DUCK_INNER := 0.25
+const DUCK_REACH_M := 11.0
 
 ## Off: rows go and come in one frame as before (the films' before half; the water give-way keeps
 ## its own switch, PainterTrees.water_ease).
@@ -30,6 +46,8 @@ static var log_settle := false
 var stamps: Dictionary = {}
 ## row -> true: a held-water shrink (it grows back once the give-way lets go).
 var _water: Dictionary = {}
+## row -> tree key: ducked by the brush window (it grows back once the window leaves it).
+var _duck: Dictionary = {}
 ## tree key -> true: shrinking out, erased once its shrink has run.
 var _leaving: Dictionary = {}
 var _ticking := false
@@ -129,6 +147,7 @@ func leave(key: Vector3i) -> void:
 		return
 	var row: int = host.trees[key]["row"]
 	_water.erase(row)
+	_duck.erase(row)
 	_leaving[key] = true
 	if not shrinking(row):
 		var now := clock()
@@ -149,6 +168,7 @@ func stay(key: Vector3i) -> void:
 ## A new tree in row `row` grows out of its foot from now.
 func arrive(row: int) -> void:
 	_water.erase(row)
+	_duck.erase(row)
 	_stamp(row, -clock())
 	_start()
 
@@ -157,6 +177,7 @@ func arrive(row: int) -> void:
 func forget(key: Vector3i, row: int) -> void:
 	stamps.erase(row)
 	_water.erase(row)
+	_duck.erase(row)
 	_leaving.erase(key)
 
 
@@ -164,7 +185,73 @@ func forget(key: Vector3i, row: int) -> void:
 func clear() -> void:
 	stamps.clear()
 	_water.clear()
+	_duck.clear()
 	_leaving.clear()
+
+
+## How deep the brush window `window` (ground centre, radius; CanopyFade.brush_asked) reaches a tree
+## whose foot is world `origin`, 0 to 1, for a camera whose back axis is `back` (the header's law,
+## DUCK_*). Pure.
+static func duck_depth(origin: Vector3, window: Vector4, back: Vector3) -> float:
+	var r := window.w
+	if r <= 0.0:
+		return 0.0
+	var o := origin - Vector3(window.x, window.y, window.z)
+	var d := 1.0 - smoothstep(r * DUCK_INNER, r, Vector2(o.x, o.z).length())
+	for up: float in DUCK_UP:
+		var p := o + Vector3(0.0, up, 0.0)
+		var ahead := p.dot(back)
+		var across := (p - back * ahead).length()
+		var column := smoothstep(DUCK_AHEAD_M, DUCK_AHEAD_M + DUCK_FULL_M, ahead)
+		d = maxf(d, column * (1.0 - smoothstep(r * DUCK_INNER, r, across)))
+	return d
+
+
+## Each frame (the host's _on_frame): every tree the brush window `window` (CanopyFade.brush_asked,
+## w 0 when let go) reaches ducks into its foot on its own stamp, and each it leaves grows back the
+## same way, so neither the ring's sweep nor a hop to a new stroke moves a tree in one frame (a tree
+## the held water or a landing holds keeps that). `to_world`: the trees' map frame; `back`: the
+## camera's back axis.
+func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
+	var host := _host.get_ref() as PainterTrees
+	if host == null or (window.w <= 0.0 and _duck.is_empty()):
+		return
+	var now := clock()
+	var inside := {}
+	if window.w > 0.0:
+		var reach := window.w + DUCK_REACH_M
+		var c := to_world.affine_inverse() * Vector3(window.x, window.y, window.z)
+		for bush: bool in [false, true]:
+			var store: Dictionary = host.bush_cells if bush else host.cells
+			var m: float = PainterTrees.BUSH_CELL_M if bush else PainterTrees.CELL_M
+			for cx in range(floori((c.x - reach) / m), floori((c.x + reach) / m) + 1):
+				for cz in range(floori((c.z - reach) / m), floori((c.z + reach) / m) + 1):
+					var cell: Dictionary = store.get(Vector2i(cx, cz), {})
+					for key: Vector3i in cell.get("keys", {}):
+						var row: int = host.trees[key]["row"]
+						var at := to_world * (host.trees[key]["pos"] as Vector3)
+						var need := DUCK_OUT if _duck.has(row) else DUCK_IN
+						if duck_depth(at, window, back) >= need:
+							inside[row] = key
+	for row: int in _duck.keys():
+		if inside.has(row):
+			continue
+		var key: Vector3i = _duck[row]
+		_duck.erase(row)
+		if not _water.has(row) and not _leaving.has(key):
+			_grow_from(row, now)
+	for row: int in inside:
+		if _leaving.has(inside[row]):
+			continue
+		_duck[row] = inside[row]
+		if not shrinking(row):
+			_stamp(row, now - since_for(keep_at(stamps.get(row, 0.0), now)))
+	flush()
+
+
+## How many trees the brush window ducks now (tests).
+func ducked_count() -> int:
+	return _duck.size()
 
 
 ## How many trees are leaving now (tests).
@@ -222,7 +309,7 @@ func tick() -> void:
 	var now := clock()
 	if not _water.is_empty() and (not WaterGrid.plants_on or WaterGrid.strength() < 1.0):
 		for row: int in _water:
-			if stamps.has(row):
+			if stamps.has(row) and not _duck.has(row):
 				_grow_from(row, now)
 		_water.clear()
 	var dirty := {}

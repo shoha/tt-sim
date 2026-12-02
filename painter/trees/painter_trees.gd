@@ -1205,6 +1205,9 @@ func _on_frame() -> void:
 		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_on_frame)
 		return
 	PainterTreeFast.follow_fade(fast_material, _bare)
+	if is_instance_valid(_root) and _root.is_inside_tree():
+		var window := CanopyFade.brush_asked() if brush_duck else Vector4.ZERO
+		_settle.brush(_root.global_transform, window, CanopyFade.view_back())
 	var lod := _lod_now()
 	if is_equal_approx(lod, _lod):
 		return

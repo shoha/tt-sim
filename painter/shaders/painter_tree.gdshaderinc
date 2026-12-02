@@ -80,42 +80,16 @@ float live_tree_keep(vec3 origin, float stamp) {
 	return live_give_strength() >= 0.5 ? live_water_keep(origin) : 1.0;
 }
 
-// The brush window's duck (card tree-settle; CanopyFade "The brush window"): 1 for PainterTrees
-// .brush_duck, 0 for round 1's window (crowns opened, trunks and stems kept).
+// The brush window's duck (card tree-settle): 1 for PainterTrees.brush_duck, a tree the window
+// reaches ducks into its foot whole, crown, limbs and stems together, on its own stamp
+// (PainterTreeSettle.brush on the CPU, each over TREE_WATER_EASE_S, so neither the ring's sweep nor
+// a hop moves a tree in one frame); 0 for round 1's window (crowns opened, trunks and stems kept).
 uniform float brush_duck = 1.0;
-// Where the duck tests a tree: its foot inside the ring's disc, and points TREE_DUCK_UP metres up its
-// stem against the column from the ring to the camera (the window's law, CanopyFade's numbers: the
-// column starts 0.3 m ahead of the ring and is full 1.2 m on), full only inside a quarter of the
-// radius, so a tree ducks over most of the window's opening sweep rather than in a few frames.
-const vec3 TREE_DUCK_UP = vec3(1.5, 3.5, 6.0);
-const vec3 TREE_DUCK_LAW = vec3(0.25, 0.3, 1.2);
 
-// The share of its size a tree whose foot is world `origin` keeps under a fading brush's window
-// (canopy_brush, already eased by CanopyFade as it opens, closes and hops): a tree that would stand
-// over the ring ducks into its foot whole, crown, limbs and stems together, never a bare skeleton.
-// The same in both passes, so its shadow goes with it.
-float tree_brush_keep(vec3 origin) {
-	if (brush_duck < 0.5 || canopy_brush.w <= 0.0) {
-		return 1.0;
-	}
-	vec3 back = canopy_fade_view.xyz;
-	float r = canopy_brush.w;
-	vec3 o = origin - canopy_brush.xyz;
-	float d = 1.0 - smoothstep(r * TREE_DUCK_LAW.x, r, length(o.xz));
-	for (int i = 0; i < 3; i++) {
-		vec3 p = o + vec3(0.0, TREE_DUCK_UP[i], 0.0);
-		float ahead = dot(p, back);
-		float across = length(p - back * ahead);
-		d = max(d, smoothstep(TREE_DUCK_LAW.y, TREE_DUCK_LAW.y + TREE_DUCK_LAW.z, ahead)
-			* (1.0 - smoothstep(r * TREE_DUCK_LAW.x, r, across)));
-	}
-	return 1.0 - d * d * (3.0 - 2.0 * d);
-}
-
-// True when a tree's size may differ from as drawn this frame: a held stroke's water, a stamp
-// standing (the clock runs only then) or the brush's duck.
+// True when a tree's size may differ from as drawn this frame: a held stroke's water or a stamp
+// standing (the clock runs only then: a landing's, the held water's or the brush window's).
 bool tree_keep_live() {
-	return live_water_b.y > 0.0 || water_clock > 0.0 || (brush_duck > 0.5 && canopy_brush.w > 0.0);
+	return live_water_b.y > 0.0 || water_clock > 0.0;
 }
 
 // A view-space point `v` of a tree drawn at `keep` of its size: it shrinks into the tree's foot

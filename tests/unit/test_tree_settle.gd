@@ -123,11 +123,50 @@ func test_the_brush_window_hops_by_closing_then_opening() -> void:
 	assert_false(CanopyFade.hops(Vector4(0, 0, 0, 3), Vector4(0.5, 0, 0, 3)), "a gliding brush moves")
 
 
-func test_every_tree_body_ducks_whole_under_the_brush() -> void:
+func test_every_tree_body_ducks_on_its_own_stamp() -> void:
 	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
-	assert_string_contains(inc, "float tree_brush_keep(vec3 origin)")
+	assert_false(inc.contains("tree_brush_keep"), "the window's duck is a stamp, not a radius sweep")
 	assert_string_contains(inc, "canopy_brush.w > 0.0 && brush_duck < 0.5", "old window: off only")
 	for body in ["painter_tree_stroke_body", "painter_tree_blockin_body"]:
 		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
 		assert_string_contains(src, "if (tree_keep_live())", body)
-		assert_string_contains(src, "tree_brush_keep(MODEL_MATRIX[3].xyz)", body)
+		assert_string_contains(src, "float wk = live_tree_keep(MODEL_MATRIX[3].xyz", body)
+		assert_false(src.contains("tree_brush_keep"), body)
+
+
+func test_duck_depth_takes_the_disc_and_the_column_to_the_camera() -> void:
+	var back := Vector3(0, 1, 1).normalized()
+	var ring := Vector4(0, 0, 0, 2)
+	assert_almost_eq(PainterTreeSettle.duck_depth(Vector3.ZERO, ring, back), 1.0, 1e-4, "foot in")
+	var front := PainterTreeSettle.duck_depth(Vector3(0, 0, 3.5), ring, back)
+	assert_almost_eq(front, 1.0, 1e-4, "a stem 3.5 m up stands in the column to the camera")
+	var behind := PainterTreeSettle.duck_depth(Vector3(0, 0, -3.5), ring, back)
+	assert_almost_eq(behind, 0.0, 1e-4, "a tree behind the ring stays")
+	assert_eq(PainterTreeSettle.duck_depth(Vector3.ZERO, Vector4.ZERO, back), 0.0, "let go")
+
+
+func test_the_brush_ducks_each_tree_on_its_own_stamp_and_a_hop_eases() -> void:
+	var host := PainterTrees.new()
+	var near := Vector3i(0, 0, 0)
+	var far := Vector3i(9, 0, 9)
+	host.trees[near] = {"row": 0, "pos": Vector3(0.5, 0, 0.5), "species": "oak", "bush": false}
+	host.trees[far] = {"row": 1, "pos": Vector3(40, 0, 40), "species": "oak", "bush": false}
+	host.cells[Vector2i(0, 0)] = {"keys": {near: true}}
+	host.cells[Vector2i(8, 8)] = {"keys": {far: true}}
+	var settle := host.settle()
+	var back := Vector3(0, 1, 1).normalized()
+	settle.brush(Transform3D.IDENTITY, Vector4(0, 0, 0, 3), back)
+	assert_eq(settle.ducked_count(), 1, "only the tree under the ring ducks")
+	assert_true(settle.shrinking(0), "on its own stamp")
+	assert_false(settle.stamps.has(1))
+	var k := PainterTreeSettle.keep_at(settle.stamps[0], PainterTreeSettle.clock())
+	assert_almost_eq(k, 1.0, 0.05, "it starts from its full size: no one-frame duck")
+	# A hop to a far new stroke: the tree there ducks, the one left behind grows back.
+	settle.brush(Transform3D.IDENTITY, Vector4(40, 0, 40, 3), back)
+	assert_eq(settle.ducked_count(), 1)
+	assert_true(settle.shrinking(1), "the tree at the new place ducks")
+	assert_true(settle.stamps.get(0, 0.0) <= 0.0, "the tree left behind grows back")
+	settle.brush(Transform3D.IDENTITY, Vector4.ZERO, back)
+	assert_eq(settle.ducked_count(), 0, "let go: every tree grows back")
+	assert_false(settle.shrinking(1))
+	settle.clear()
