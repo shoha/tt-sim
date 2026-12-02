@@ -58,15 +58,17 @@ uniform int wood_manner = 0;
 // a tone keeps its value and takes the colour (round 3, the look critic's targets in sRGB): honey
 // (190,155,105), straw and amber 8 degrees either side, a warm lilac shade (140,126,146), a muted
 // honey (150,125,100) for the warm boards in the shade, olive moss (120,140,70). WOOD_LIFT lifts
-// the sun, the middle and the shade tones (round 2 read dark beside the stone house).
+// the sun, the middle and the shade tones (round 2 read dark beside the stone house). The middle
+// tone has the sun's lift: a sunlit gable sits at the middle tone (round 3's read beige).
 const vec3 WOOD_HONEY = vec3(1.447, 0.921, 0.396);
 const vec3 WOOD_STRAW = vec3(1.328, 0.99, 0.377);
 const vec3 WOOD_AMBER = vec3(1.63, 0.829, 0.361);
-// (The lilac at 0.7 of the target's chroma: at the full ratio the shade read lavender.)
-const vec3 WOOD_LILAC = vec3(1.075, 0.918, 1.149);
+// (The lilac at half the target's chroma: at the full ratio the shade read lavender, at 0.7 it read
+// as grey-lilac painted siding.)
+const vec3 WOOD_LILAC = vec3(1.054, 0.941, 1.106);
 const vec3 WOOD_DUSK_HONEY = vec3(1.366, 0.918, 0.569);
 const vec3 WOOD_OLIVE = vec3(0.9, 1.25, 0.29);
-const vec3 WOOD_LIFT = vec3(1.3, 1.2, 1.6);
+const vec3 WOOD_LIFT = vec3(1.3, 1.3, 1.65);
 uniform vec3 ramps[30];
 // A roof's: the OKLab of each ramp's middle tone in the mood a recipe's paint is read in
 // (PainterBuildings.paint_refs), what a roof piece with no record turns from to its own paint.
@@ -397,7 +399,11 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone) {
 	float shade = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d + (drag - 0.5) * 0.01)) * step(0.0, d);
 	dk += shade * 0.6 * mix(0.6, 1.0, brk);
 	lt += lit_edge * 0.45;
-	return vec4(dk, lt, z, 0.0);
+	// How far up its board the point is, 0 at the joint below to 1 at the joint above (a log's
+	// round profile).
+	float b0 = bi + (p_hash(vec3(bi, seed, 31.0)) - 0.5) * 0.34;
+	float b1 = bi + 1.0 + (p_hash(vec3(bi + 1.0, seed, 31.0)) - 0.5) * 0.34;
+	return vec4(dk, lt, z, clamp((t - b0) / max(b1 - b0, 0.01), 0.0, 1.0));
 }
 
 void fragment() {
@@ -620,6 +626,16 @@ void fragment() {
 			light += (bd.y - (1.0 - smoothstep(0.28, 0.38, bn)) * dab * 0.8) * block;
 			variant = clamp(variant + bd.z * (painted ? 0.35 : 0.8) * block, 0.0, 1.0);
 			wood_z = bd.z * block;
+			if (painted && pattern == 3) {
+				// Round logs (round 4: the log cabin read as pale planks): each log's underside turns
+				// from the sky and darkens, its crown catches the light, and the gap between two logs
+				// is a dark line.
+				float u = bd.w;
+				float gap = min(u, 1.0 - u) * cr;
+				float ljw = max(0.018, fw * 1.5);
+				dark += ((1.0 - smoothstep(0.0, 0.5, u)) * 0.45 + (1.0 - smoothstep(ljw * 0.5, ljw * 1.1, gap)) * 0.7) * block;
+				light += smoothstep(0.5, 0.75, u) * (1.0 - smoothstep(0.88, 1.0, u)) * 0.35 * block;
+			}
 			// Darker at the foot (splash and damp), silvered up the wall where the weather takes it.
 			float up_share = clamp(f.y / max(vl, 1.0), 0.0, 1.0);
 			dark += (1.0 - smoothstep(0.0, 0.7, f.y)) * 0.22;
@@ -1010,14 +1026,15 @@ void fragment() {
 			f_shd *= vec3(0.9, 0.93, 1.3);
 		}
 	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner == 4) {
-		// Painted wood (D; card look-wood-walls round 3): colour first. Each tone keeps only its value
-		// (its luminance) and takes its colour from a small palette (WOOD_*): in the sun the honey
-		// family, straw to amber within about 8 degrees, the stretch of wall choosing more than the
-		// board, a tenth of the boards a soft silver; in the shade a warm lilac, a quarter of the
-		// boards (warm stretches first) a muted honey. Every colour of a tone has one luminance, so
-		// the boards differ in hue and not in value (round 2's sun read as a barcode of honey and
-		// silver). One value wash 1 to 2 m across the boards over both, like the stone's mottling,
-		// so the rhythm is the wall's and not board after board; an olive moss foot.
+		// Painted wood (D; card look-wood-walls rounds 3 and 4): colour first. Each tone keeps only its
+		// value (its luminance) and takes its colour from a small palette (WOOD_*): in the sun (the lit
+		// and the middle tones) every board in the honey family, straw to amber within about 8
+		// degrees, the stretch of wall choosing more than the board; in the shade a soft lilac, over
+		// a third of the boards (warm stretches first, then the board) a muted honey-taupe. Every
+		// colour of a tone has one luminance, so the boards differ in hue and not in value (round 2's
+		// sun read as a barcode of honey and silver). One value wash 1 to 2 m across the boards over
+		// both, like the stone's mottling, so the rhythm is the wall's and not board after board; an
+		// olive moss foot.
 		float c2 = 1.0 - cover;
 		vec3 yw = vec3(0.3, 0.55, 0.15);
 		float sk = p_n2(f * vec2(0.3, 0.45) + acc * 7.0, 83.0);
@@ -1025,14 +1042,16 @@ void fragment() {
 		vec3 sun_c = hz > 0.0 ? mix(WOOD_HONEY, WOOD_AMBER, hz) : mix(WOOD_HONEY, WOOD_STRAW, -hz);
 		// Logs lean straw gold and their brightest strokes lose a quarter of their colour (round 2's
 		// log cabin read varnished).
-		vec3 log_c = mix(mix(sun_c, WOOD_STRAW, 0.35), vec3(1.0), 0.12 + 0.25 * clamp(light, 0.0, 1.0));
+		// (Round 3's 35% straw and up to 37% white read as pale painted planks; round 2's none as varnish.)
+		vec3 log_c = mix(mix(sun_c, WOOD_STRAW, 0.2), vec3(1.0), 0.04 + 0.1 * clamp(light, 0.0, 1.0));
 		sun_c = pattern == 3 ? log_c : sun_c;
-		sun_c = mix(sun_c, WOOD_LILAC, step(wood_z, -0.4) * 0.35);
-		// (The warm boards gather in the warm stretches: one by one they read as pale stripes.)
-		vec3 shade_c = mix(WOOD_LILAC, WOOD_DUSK_HONEY, smoothstep(0.12, 0.3, (sk - 0.5) * 1.2 + wood_z * 0.4));
+		// (The warm boards gather in the warm stretches: one by one round 2's read as pale stripes.
+		// Round 4 gives the board a larger say and over a third of them the honey-taupe: chosen by the
+		// stretch alone whole shaded walls stayed lilac, painted siding and not wood.)
+		vec3 shade_c = mix(WOOD_LILAC, WOOD_DUSK_HONEY, smoothstep(-0.02, 0.12, (sk - 0.5) + wood_z * 0.7));
 		float wash = 1.0 + (p_n2(f * vec2(0.6, 0.7) + acc * 3.0, 88.0) - 0.5) * 0.45;
 		vec3 new_lit = dot(f_lit, yw) * sun_c * (WOOD_LIFT.x * wash);
-		vec3 new_mid = dot(f_mid, yw) * mix(sun_c, shade_c, 0.25) * (WOOD_LIFT.y * wash);
+		vec3 new_mid = dot(f_mid, yw) * sun_c * (WOOD_LIFT.y * wash);
 		vec3 new_shd = dot(f_shd, yw) * shade_c * (WOOD_LIFT.z * wash);
 		// (At 0.42 the olive over the lilac read as straw, not moss.)
 		float wm = wood_moss * 0.65;
