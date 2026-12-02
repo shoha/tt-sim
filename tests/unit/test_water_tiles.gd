@@ -323,15 +323,21 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	# drop (the cap not reached) and goes only once they are over.
 	await _release_river(te, e, terrain, Vector2(-6.0, -2.0), Vector2(6.0, -2.0))
 	assert_true(WaterGrid.handed(), "held after a fourth release")
+	# The regeneration's shrinks start only once the release's water conversion has landed (CI's
+	# slower runner still has it pending at the drop, card water-ci-fix): wait for that first.
+	await _until_landed(te, false)
 	for i in 3:
 		te.step()
 		await get_tree().process_frame
 	assert_true(WaterGrid.handed(), "no shrink seen since the drop: the give-way stays")
 	ScatterShrink.running += 1
 	te.step()
+	gut.p("fourth release, a shrink running: " + _bridge_state(te))
 	assert_true(WaterGrid.handed(), "the regeneration's shrinks run: still bound")
 	ScatterShrink.running -= 1
+	await _until_landed(te, true)
 	te.step()
+	gut.p("fourth release, the shrinks over: " + _bridge_state(te))
 	assert_false(WaterGrid.plants_on, "the shrinks seen since the drop are over: the give-way goes")
 	assert_false(WaterGrid.handed())
 
@@ -406,10 +412,14 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
 	await _step_until_dropped(te, terrain)
 	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "the release handed the give-way over")
+	# The shrink counts only once the release's conversion has landed (see the fourth release above).
+	await _until_landed(te, true)
 	te.step()
 	await get_tree().process_frame
+	gut.p("press behind a derive, a shrink running: " + _bridge_state(te))
 	ScatterShrink.running -= 1
 	te.step()
+	gut.p("press behind a derive, the shrinks over: " + _bridge_state(te))
 	assert_false(WaterGrid.handed(), "the give-way goes once the finished scatter has taken over")
 	# A stroke cancelled before any landing came never makes its grid after its drop.
 	first = PackedVector2Array([first[0] + Vector2(0.0, 6.0), first[2] + Vector2(0.0, 6.0)])
@@ -434,6 +444,38 @@ func _step_until_dropped(te: Object, terrain: Node3D) -> void:
 			break
 		te.step()
 		await get_tree().process_frame
+
+
+## Steps the editor until the bridge's water conversion has landed (and, with `settled`, the water
+## editor's landing and the scatter's regeneration are done too), at most 600 frames; asserts it got
+## there and prints the bridge's state either way.
+func _until_landed(te: Object, settled: bool) -> void:
+	var bridge := te.session().bridge as TerraBridge
+	var frames := 0
+	while frames < 600:
+		if not bridge.water_pending() and not (settled and TerraBridgeLive.settling(bridge)):
+			break
+		te.step()
+		await get_tree().process_frame
+		frames += 1
+	gut.p("landed after %d frames (settled %s): %s" % [frames, settled, _bridge_state(te)])
+	assert_lt(frames, 600, "the bridge's water conversion landed")
+
+
+## The state the give-way's handover reads (TerraBridgeLive.hand_over), for the test log.
+func _bridge_state(te: Object) -> String:
+	var bridge := te.session().bridge as TerraBridge
+	return (
+		"water_pending %s, settling %s, live_hold %s, handover_seen %s, shrinks %d, handed %s"
+		% [
+			bridge.water_pending(),
+			TerraBridgeLive.settling(bridge),
+			bridge.live_hold,
+			TerraBridgeLive._handover_seen,
+			ScatterShrink.running,
+			WaterGrid.handed(),
+		]
+	)
 
 
 ## A live river from `a` to `b` (map XZ), held over a few frames and released, stepped to its drop.
