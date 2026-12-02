@@ -42,6 +42,9 @@ static var events: Array[Dictionary] = []
 ## handover that only waited for "nothing running" let the grass back for a second.
 static var _handover_seen := false
 static var _handover_usec := 0
+## True from a press that found no settled derive (prepare) until a landing while the stroke is held
+## makes its grid (_follow_tiles); every press sets it.
+static var _attach_due := false
 
 
 ## Logs that `ev` showed this frame for the pointer sample of frame `sample` (nothing for -1).
@@ -53,22 +56,21 @@ static func note(ev: String, sample: int) -> void:
 
 ## The press of a live stroke: the water grid (in the painted water's material when it draws) and
 ## the ground's wet layers made whole once, and the stroke's own copy of the document-grid levels
-## (for the plant hide).
+## (for the plant hide). A press made while a derive is in flight (a gesture, undo or peer op
+## landing just before it, or any work pending ahead of it: no settled derive) gets its grid at the
+## first landing, held or settled, that comes while the stroke is held (_follow_tiles,
+## `_attach_due`), so the press never waits for the worker. None comes once the stroke's release or
+## cancel has turned live_hold off, so never after its drop.
 static func prepare(bridge: TerraBridge) -> void:
 	if bridge == null or bridge.session == null:
 		return
 	var derive := bridge.session.settled_derive()
 	var terrain := bridge._terrain()
-	if derive == null or terrain == null:
+	_attach_due = derive == null or terrain == null
+	if _attach_due:
 		return
 	var t0 := Time.get_ticks_usec()
-	var view := bridge.water_view()
-	var painted: Material = view.get("_material") if view != null else null
-	# (A give-way still handed over from the last stroke passes to the new grid.)
-	WaterGrid.attach(terrain, derive, painted)
-	if terrain.ground_grid != null:
-		terrain.ground_grid.upload_wet(Rect2i(), derive)
-		terrain.ground_grid.set_wet_tiles(true)
+	_attach(bridge, derive, terrain)
 	bridge.session.take_live_water()
 	bridge.live_wet = Rect2i()
 	bridge.live_usec = {"prepare": Time.get_ticks_usec() - t0}
@@ -163,12 +165,22 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 	var t0 := Time.get_ticks_usec()
 	var water := WaterGrid.of(terrain)
 	var layers := 0
-	if wl.has_area() and water != null:
+	# A held stroke whose press found no settled derive (prepare): its first landing, held or
+	# settled, makes the grid and the wet layers whole from this derive (a grid a released stroke
+	# left standing is replaced), so this landing's rects are drawn already. Never once the stroke
+	# has ended: live_hold goes off at its release or cancel, before its drop.
+	var fresh := _attach_due and bridge.live_hold
+	if fresh:
+		_attach_due = false
+		water = _attach(bridge, derive, terrain)
+		bridge.live_wet = Rect2i()
+		note("water", sample)
+	elif wl.has_area() and water != null:
 		layers += water.upload(wl, derive)
 		note("water", sample)
 	var t1 := Time.get_ticks_usec()
 	var ground := terrain.ground_grid
-	if wd.has_area() and ground != null and (held or ground.wet_tiles()):
+	if not fresh and wd.has_area() and ground != null and (held or ground.wet_tiles()):
 		layers += ground.upload_wet(wd, derive)
 		note("bed", sample)
 	var t2 := Time.get_ticks_usec()
@@ -181,6 +193,20 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 		"rect": wet.get_area(),
 		"layers": layers,
 	}
+
+
+## The water grid (in the painted water's material when it draws) and the ground's wet layers, made
+## whole from `derive`: the press's (prepare) or a late press's first held landing (_follow_tiles).
+## A give-way still handed over from the last stroke passes to the new grid (WaterGrid.attach).
+static func _attach(bridge: TerraBridge, derive: RefCounted, terrain: Node3D) -> WaterGrid:
+	var view := bridge.water_view()
+	var painted: Material = view.get("_material") if view != null else null
+	var grid := WaterGrid.attach(terrain, derive, painted)
+	var ground: GroundGrid = terrain.get("ground_grid")
+	if ground != null:
+		ground.upload_wet(Rect2i(), derive)
+		ground.set_wet_tiles(true)
+	return grid
 
 
 ## The same-frame landing (TerraWaterLive.join): takes the held derive the brush started earlier in
