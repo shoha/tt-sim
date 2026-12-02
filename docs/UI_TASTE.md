@@ -661,3 +661,9 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   World become small pebbles left of the time pebble (which stays Sun); the open one shows its word; the card holds
   one section with no navigation inside it. Known costs to solve in the build: words at rest (icons until hovered or
   picked), a home for Show values, and the card's place relative to its own pebble.
+- **2026-12-01** Every map gets a picture (board item 113, merged 0674bc77: maps without a saved picture are baked
+  from play's opening view on the title screen and the host's room shelf): "Good, with changes", note: "if we can
+  animate in the thumbnail when it wasn't present initially that would be nice. think of the visual metaphor like a
+  photo developing. we don't need it when it already had a thumbnail. just when we are adding one in-place". A picture
+  that lands in place over a placeholder develops in, like a photograph; a picture that was there when the screen
+  opened shows at once.
