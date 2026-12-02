@@ -9,11 +9,9 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- Drop bridge, option A: a flat deck on two piers, its right half tipped down into the gap
-       (it still rests on its pier, its free end dropped). Four strokes, no wave: main's deck over a
-       wave read as a face (board item 122). -->
-  <path d="M2 8h10" />
-  <path d="M6 8v12" />
-  <path d="M22 8l-9 6" />
-  <path d="M18 10.7v9.3" />
+  <!-- Drop bridge, option A: the broken arch. An arch-bridge block split at its crown into two
+       outlined halves, each with its quarter of the arch cut from its foot; the left half stands,
+       the right half has tipped down into the gap. Two shapes. -->
+  <path d="M2 18V6h8.5v4.5a4 4 0 0 0-4 4V18z" />
+  <path d="M14 9.5l8 2.5V20h-4v-3a4 4 0 0 0-4-4z" />
 </svg>

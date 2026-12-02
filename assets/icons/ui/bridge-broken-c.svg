@@ -9,9 +9,10 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- Drop bridge, option C: two banks with their decks, the near one cracked down at its end, and
-       the piece between them falling through the gap. Three strokes. -->
-  <path d="M2 20v-12h8l2 3" />
-  <path d="M22 20v-12h-6" />
-  <path d="M15.5 13l-2.5 5" />
+  <!-- Drop bridge, option C: option A's broken arch (two halves, the right one tipped down) with
+       a short down arrow in the opening under the gap, saying the span is falling. -->
+  <path d="M2 18V6h8.5v4.5a4 4 0 0 0-4 4V18z" />
+  <path d="M14 9.5l8 2.5V20h-4v-3a4 4 0 0 0-4-4z" />
+  <path d="M12 16.5V22" />
+  <path d="M9.5 19.5l2.5 2.5l2.5-2.5" />
 </svg>
