@@ -21,7 +21,7 @@ extends Node3D
 ## alpha, so it lies as a soft pale body lighter than the water, never a grey film (life round 4:
 ## added light only read as a faint wash; round 5: the ribbons lay above the drawn water and drew
 ## after it, but a cream mix over the light blue pond and a thin alpha profile hid them). The
-## sheet's mist-amount sets its opacity while the sun stands east of noon and dusk-mist-amount after.
+## sheet's mist-amount sets its opacity while the sun stands east of noon, dusk-mist-amount after.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
