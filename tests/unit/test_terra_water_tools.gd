@@ -342,6 +342,48 @@ func test_uphill_flips_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	assert_gt(beyond, 0, "the line past the edge runs on into the skirt")
 
 
+## A chute's painted water stands in the derive's water (card water-chute-dry). Drawn uphill, the
+## east flank river runs from the hill down a 1.9 m chute whose ramp the join at its end cuts short,
+## and every sample the painted field (TerraWaterField, from the derive) draws in its channel is wet
+## in the derive's WL. On main about 120 were dry: WL held the join's level on the ramp, under the
+## ramp's upper bed, and at the join the receiver's lower bank cut controlled the ramp's end, while
+## the field drew the carve's level line on both. The bank band past the channel is left out: there
+## the field holds dry bank within WaterField.BANK_HOLD_M of the surface on every river (the exact
+## waterline), by design.
+func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var rig := await _rig()
+	var up := EAST_FLANK.duplicate()
+	up.reverse()
+	var id := _river(rig, up)
+	assert_gt(id, 0)
+	assert_true(await TerraRig.settle(get_tree(), [rig]))
+	var r := _record(rig, id)
+	var level: PackedFloat32Array = r.level
+	var line: PackedFloat32Array = r.chute
+	var ramp := 0
+	for k in line.size():
+		ramp += 1 if line[k] > level[k] + 0.05 else 0
+	assert_gt(ramp, 5, "the river steps down a chute (%d points on its ramp)" % ramp)
+	var derive: Object = rig.session().settled_derive()
+	var f := TerraWaterField.build(derive, rig.doc).field
+	var h: PackedFloat32Array = derive.call("doc_heights")
+	var wl: PackedFloat32Array = derive.call("doc_water")
+	var hw := float(r.hw)
+	var drawn := 0
+	var dry := 0
+	for i in h.size():
+		if f.owner[i] != id + 2 or f.depth[i] <= 0.0 or absf(f.lateral[i]) > hw:
+			continue
+		drawn += 1
+		dry += 0 if wl[i] > h[i] else 1
+	gut.p("chute channel: %d samples drawn, %d of them dry in WL" % [drawn, dry])
+	assert_gt(drawn, 300, "the river's channel draws")
+	assert_eq(dry, 0, "every sample drawn in the channel is wet in the derive")
+
+
 func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

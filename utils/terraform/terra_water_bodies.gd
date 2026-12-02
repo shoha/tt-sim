@@ -15,6 +15,9 @@ extends Node3D
 ## FLOAT_DEPTH_M deep or more, and stands on the bed elsewhere). And per tile one WaterZone per
 ## level its wet cells hold (WL is one level per reach and per pond; levels within LEVEL_STEP_M are
 ## one), over those cells' bounds, so a token in the lower reach is under that reach's surface.
+## A chute's ramp is the exception: there WL follows the chute's line from the upper level to the
+## lower, so its sloped cells are one zone per tile whose slabs step down the ramp, one per level
+## (WaterZone.create_for_footprint's `levels`), not a zone per LEVEL_STEP_M (cut, _zones_of).
 ##
 ## Landings. TerraBridge.land (settled only: a held stroke's water is the painted field's look)
 ## and the load's swap_water call follow(): the document-grid H2 and WL of the last follow take
@@ -37,6 +40,13 @@ const LAND_BUDGET_USEC := 1500
 const LAND_FACES := 4096
 ## Wet cells whose highest corner levels lie within this are one zone's.
 const LEVEL_STEP_M := 0.05
+## A wet cell whose corners' WL spans more than SLOPE_EPS_M and less than SLOPE_MAX_M is sloped: on
+## a chute's ramp, or in the band where two reaches meet; a fall's lip spans a fall (TerraCore's
+## FALL_MIN, 0.75 m) or more.
+const SLOPE_EPS_M := 0.001
+const SLOPE_MAX_M := 0.75
+## A dry cell's level key.
+const NO_KEY := -2147483648
 
 ## Tiles the last landing frame set, tiles handed to the last cut, and tiles landed in all (tests,
 ## benches).
@@ -196,7 +206,14 @@ static func cut(
 	var faces := PackedVector3Array()
 	faces.resize(cells.get_area() * 6)
 	var n := 0
-	var groups := {}
+	# Per tile cell: its level key (NO_KEY dry), its highest corner and whether it is sloped.
+	var keys := PackedInt32Array()
+	keys.resize(cells.get_area())
+	keys.fill(NO_KEY)
+	var tops := PackedFloat32Array()
+	tops.resize(cells.get_area())
+	var sloped := PackedByteArray()
+	sloped.resize(cells.get_area())
 	for z in range(cells.position.y, cells.end.y):
 		var r0 := z * grid.x
 		var r1 := r0 + grid.x
@@ -225,23 +242,95 @@ static func cut(
 			faces[n + 5] = pc
 			n += 6
 			var top := maxf(maxf(la, lb), maxf(lc, ld))
-			var key := roundi(top / LEVEL_STEP_M)
-			var g: Array = groups.get(key, [])
-			if g.is_empty():
-				groups[key] = [Rect2i(x, z, 1, 1), top]
-			else:
-				g[0] = (g[0] as Rect2i).merge(Rect2i(x, z, 1, 1))
-				g[1] = maxf(g[1], top)
+			var span := top - minf(minf(la, lb), minf(lc, ld))
+			var i := (z - cells.position.y) * cells.size.x + x - cells.position.x
+			keys[i] = roundi(top / LEVEL_STEP_M)
+			tops[i] = top
+			sloped[i] = 1 if span > SLOPE_EPS_M and span < SLOPE_MAX_M else 0
 	faces.resize(n)
+	return {"faces": faces, "zones": _zones_of(cells, keys, tops, sloped, origin, step)}
+
+
+## A tile's zones from its cells' level keys, highest corners and sloped flags (see cut()): one
+## flat zone per level key, except that a 4-connected run of sloped cells holding two keys or more
+## (a chute's ramp) is one zone of its own, {"level" (its highest), "rect" (its bounds), "steps"
+## ([{"level", "rect"}] one per key, sorted)}, so a ramp is not split into a zone per LEVEL_STEP_M.
+## A run of one key (the band where two reaches meet) joins that key's flat zone, as before.
+static func _zones_of(
+	cells: Rect2i,
+	keys: PackedInt32Array,
+	tops: PackedFloat32Array,
+	sloped: PackedByteArray,
+	origin: Vector2,
+	step: Vector2
+) -> Array[Dictionary]:
+	var w := cells.size.x
+	var ramp := PackedInt32Array()
+	ramp.resize(keys.size())
+	ramp.fill(-1)
+	var ramps: Array[Dictionary] = []
+	for i in keys.size():
+		if sloped[i] == 0 or ramp[i] != -1:
+			continue
+		var run := PackedInt32Array([i])
+		ramp[i] = ramps.size()
+		var head := 0
+		var levels := {}
+		while head < run.size():
+			var j := run[head]
+			head += 1
+			_group_cell(levels, keys[j], tops[j], cells.position + Vector2i(j % w, j / w))
+			for nb: int in [j - w, j + w, j - 1 if j % w > 0 else -1, j + 1 if j % w < w - 1 else -1]:
+				if nb >= 0 and nb < keys.size() and sloped[nb] == 1 and ramp[nb] == -1:
+					ramp[nb] = ramp[i]
+					run.append(nb)
+		if levels.size() < 2:
+			for j in run:
+				ramp[j] = -2
+		ramps.append(levels)
+	var flat := {}
+	for i in keys.size():
+		if keys[i] != NO_KEY and ramp[i] < 0:
+			_group_cell(flat, keys[i], tops[i], cells.position + Vector2i(i % w, i / w))
 	var zones: Array[Dictionary] = []
-	var keys := groups.keys()
-	keys.sort()
-	for key: int in keys:
-		var g: Array = groups[key]
-		var r: Rect2i = g[0]
-		var at := origin + Vector2(r.position) * step
-		zones.append({"level": g[1], "rect": Rect2(at, Vector2(r.size) * step)})
-	return {"faces": faces, "zones": zones}
+	var order := flat.keys()
+	order.sort()
+	for key: int in order:
+		zones.append(_zone_spec(flat[key], origin, step))
+	for levels: Dictionary in ramps:
+		if levels.size() < 2:
+			continue
+		order = levels.keys()
+		order.sort()
+		var steps: Array[Dictionary] = []
+		var bound := Rect2i()
+		var top := -INF
+		for key: int in order:
+			var g: Array = levels[key]
+			steps.append(_zone_spec(g, origin, step))
+			bound = g[0] if bound.size == Vector2i.ZERO else bound.merge(g[0])
+			top = maxf(top, g[1])
+		var spec := _zone_spec([bound, top], origin, step)
+		spec["steps"] = steps
+		zones.append(spec)
+	return zones
+
+
+## Adds cell `cell` (document cells) of level key `key` and highest corner `top` to `groups`
+## (key -> [Rect2i bounds, highest top]).
+static func _group_cell(groups: Dictionary, key: int, top: float, cell: Vector2i) -> void:
+	var g: Array = groups.get(key, [])
+	if g.is_empty():
+		groups[key] = [Rect2i(cell, Vector2i.ONE), top]
+	else:
+		g[0] = (g[0] as Rect2i).merge(Rect2i(cell, Vector2i.ONE))
+		g[1] = maxf(g[1], top)
+
+
+## {"level", "rect" (world XZ)} of group `g` ([Rect2i document cells, level]).
+static func _zone_spec(g: Array, origin: Vector2, step: Vector2) -> Dictionary:
+	var r: Rect2i = g[0]
+	return {"level": g[1], "rect": Rect2(origin + Vector2(r.position) * step, Vector2(r.size) * step)}
 
 
 ## Starts the cut of the followed rect on a worker.
@@ -333,8 +422,14 @@ func _set_tile(tile: Vector2i, piece: Dictionary) -> void:
 		var k := 0
 		for spec: Dictionary in piece["zones"]:
 			var rects: Array[Rect2] = [spec["rect"]]
+			var levels := PackedFloat32Array()
+			if spec.has("steps"):
+				rects.clear()
+				for s: Dictionary in spec["steps"]:
+					rects.append(s["rect"])
+					levels.append(s["level"])
 			var name_k := "Zone_%d_%d_%d" % [tile.x, tile.y, k]
-			var zone := WaterZone.create_for_footprint(name_k, spec["level"], rects)
+			var zone := WaterZone.create_for_footprint(name_k, spec["level"], rects, levels)
 			k += 1
 			if zone != null:
 				add_child(zone)
