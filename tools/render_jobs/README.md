@@ -207,3 +207,12 @@ Get-Process blender*, godot* -ErrorAction SilentlyContinue
 
 and stop your own leftovers with `Stop-Process -Id <id>`. Frame and GPU timings from a job are
 indicative only (REFERENCE.md "Caveats").
+
+## Never move the real cursor
+
+A job never calls `warp_mouse` (`Viewport.warp_mouse` or `Input.warp_mouse`): it moves the OS
+cursor on the owner's desktop, where they may be working or playing (2026-12-01, ui-play-polish
+round 6 moved it once). It did not even work: a window ignores hover until the OS reports the
+mouse entering it, so the warped hover hovered nothing. Press a control through its own signal
+(`pressed`) or `grab_focus()` plus `ui_accept`; check a tooltip's text in a unit test rather
+than in a capture.
