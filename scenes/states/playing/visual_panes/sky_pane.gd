@@ -84,10 +84,11 @@ func _build() -> void:
 			painted
 		)
 		# The sky is its own picture: the Tile's ink tint turned every one near-black. It fills the
-		# tile above its word at its own 2:1 aspect, not the Tile's 24 px glyph cap (r6 P2).
+		# tile above its word at its own 2:1 aspect, not the Tile's 24 px glyph cap (r6 P2): the
+		# SkyTile variation lifts the cap.
 		if painted:
 			TileRow.untint(tile)
-			tile.add_theme_constant_override("icon_max_width", 0)
+			tile.theme_type_variation = &"SkyTile"
 			tile.expand_icon = true
 	_sky_tiles = _sky_field.tiles
 	_sky_tiles.set_tile_visible(&"map_default", false)

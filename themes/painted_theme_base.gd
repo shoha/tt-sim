@@ -373,6 +373,8 @@ func _define_flat_buttons() -> void:
 	tile_style.font_disabled_color = off_ink
 	tile_style.icon_disabled_color = off_ink
 	define_variant_style("Tile", "Button", tile_style)
+	# A tile whose picture is the choice (the Sky card's skies): no glyph cap, it fills the tile.
+	define_variant_style("SkyTile", "Tile", {icon_max_width = 0})
 	# A status line under a card's tiles (the Events card's "No bridge on this map"): a caption a
 	# warm step quieter than the field headings over it, which are captions too (critic r3 P3):
 	# the off ink a little toward the raised parchment, 5.6:1 on the card, 4.7 on the pebble.
