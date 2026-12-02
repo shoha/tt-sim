@@ -357,9 +357,32 @@ func _define_flat_buttons() -> void:
 	tile_style.font_size = SIZE_CAPTION
 	tile_style.icon_max_width = 24
 	tile_style.h_separation = SPACE_1
-	# The one disabled form (round 3): hollow, never brighter than the tile at rest.
-	tile_style.disabled = hollow(tile)
+	# A tile that cannot act (ui-play-polish P2-d, after Drop bridge read live with no bridge on
+	# the map): no rim at all, never more outlined than a live tile (the hollow form's 2 px rim
+	# read as the one live, ringed tile on a card). On the pebble leaf its fill is the parchment a
+	# step below the card's raised parchment, a surface of its own (the half wash was the card's
+	# own colour there, so the tile read as a caption, critic r3 P3); on paper the half wash. Its
+	# words and glyph take the sheet's off ink on either leaf (the pebble leaf's deeper off ink
+	# read as full ink on a tile).
+	var quiet := edge(0, Color(c(ThemeColors.EDGE), 0.0))
+	quiet.bg_color = (
+		c(ThemeColors.SURFACE) if on_glass else Color(c(ThemeColors.SURFACE_RAISED), 0.5)
+	)
+	tile_style.disabled = inherit(tile, quiet)
+	var off_ink := ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF] as Color
+	tile_style.font_disabled_color = off_ink
+	tile_style.icon_disabled_color = off_ink
 	define_variant_style("Tile", "Button", tile_style)
+	# A tile whose picture is the choice (the Sky card's skies): no glyph cap, it fills the tile.
+	define_variant_style("SkyTile", "Tile", {icon_max_width = 0})
+	# A status line under a card's tiles (the Events card's "No bridge on this map"): a caption a
+	# warm step quieter than the field headings over it, which are captions too (critic r3 P3):
+	# the off ink a little toward the raised parchment, 5.6:1 on the card, 4.7 on the pebble.
+	define_variant_style(
+		"CaptionQuiet",
+		"Caption",
+		{font_color = ThemeColors.INK_OFF.lerp(ThemeColors.PARCHMENT_RAISED, 0.06)}
+	)
 	# The picked tile of a row that cannot act now (Shadows while Sunlight is Off): still marked,
 	# in a muted wash of the selected fill with its edge and the state role's words, so the
 	# choice that comes back reads; TileRow puts it on the picked tile only while disabled.
@@ -943,64 +966,3 @@ func _define_wash_card() -> void:
 		{panel = box(ThemeColors.SHADOW_LIFTED, RADIUS_PILL, 0, 0, lift(true))}
 	)
 	define_variant_style("WashRing", "Panel", {panel = ring(RADIUS_PILL)})
-
-
-## A button item set from its normal, hover and pressed boxes and a text role (`hover_text`
-## for the hover and pressed text when it differs). Disabled is flat in the inset role with
-## the soft text role; focus is the ring.
-func _button(
-	normal: Dictionary,
-	hover: Dictionary,
-	pressed: Dictionary,
-	text: StringName,
-	hover_text: StringName = &""
-) -> Dictionary:
-	var flat_disabled: Dictionary = inherit(
-		normal,
-		edge(0, c(ThemeColors.EDGE)),
-		{bg_color = c(ThemeColors.SURFACE_INSET), shadow_size = 0}
-	)
-	var style := {
-		normal = normal,
-		hover = hover,
-		pressed = pressed,
-		hover_pressed = pressed,
-		disabled = flat_disabled,
-		focus = ring(),
-		font = font_label,
-		font_size = SIZE_LABEL,
-	}
-	style.merge(_on_colours(text), true)
-	if hover_text != &"":
-		for state: String in ["hover_", "pressed_", "hover_pressed_"]:
-			style["font_%scolor" % state] = c(hover_text)
-			style["icon_%scolor" % state] = c(hover_text)
-	return style
-
-
-## A filled button in `rest`, `hover` and `press` with `on` text and icons.
-func _filled(rest: StringName, hover: StringName, press: StringName, on: StringName) -> Dictionary:
-	var fill := box(c(rest), RADIUS_CONTROL, CONTROL_PAD_H, CONTROL_PAD_V, lift())
-	if on_glass:
-		fill = box(c(rest), RADIUS_CONTROL, CONTROL_PAD_H, CONTROL_PAD_V)
-	var style := _button(
-		fill,
-		inherit(fill, {bg_color = c(hover)}),
-		inherit(fill, {bg_color = c(press), shadow_size = 0}),
-		on
-	)
-	style.font = font_strong
-	return style
-
-
-## Font and icon colours in `role` for every state but disabled, which takes the one warm soft
-## ink of what cannot act (TEXT_OFF, UI mix card 2 round 4).
-func _on_colours(role: StringName) -> Dictionary:
-	var color := c(role)
-	var colours := {}
-	for state: String in ["", "hover_", "pressed_", "hover_pressed_", "focus_"]:
-		colours["font_%scolor" % state] = color
-		colours["icon_%s" % ("normal_color" if state == "" else state + "color")] = color
-	colours.font_disabled_color = c(ThemeColors.TEXT_OFF)
-	colours.icon_disabled_color = c(ThemeColors.TEXT_OFF)
-	return colours

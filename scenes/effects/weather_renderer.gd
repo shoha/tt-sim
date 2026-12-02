@@ -1,7 +1,9 @@
 class_name WeatherRenderer
 extends Node3D
 
-## Manages weather particle effects and fog overlay.
+## Manages weather particle effects (rain, snow, wind streaks). It draws no fog: the board's
+## one fog is the Environment fog that Sky's Fog row sets, so a level saved with a weather
+## fog_intensity renders Sky's fog only.
 ## Lives inside the SubViewport as a sibling of MapContainer.
 ## Call apply_weather() to set intensities; transitions are automatic.
 
@@ -13,7 +15,6 @@ const EYE_HALF_EXTENT := 20.0
 const RAIN_VELOCITY_MIN := 12.0
 const RAIN_VELOCITY_MAX := 16.0
 const WIND_ALPHA := 0.4  # wind streak colour alpha in a lull; brightens with gustiness
-const FOG_DENSITY_PER_INTENSITY := 0.05  # density added at base per unit of fog intensity
 ## Drawn frames between rain or snow starting and their collision heightfield going in
 ## (_sync_rain_collision); a drop takes about 0.6 s to reach the ground.
 const COLLISION_DELAY_FRAMES := 2
@@ -29,7 +30,6 @@ var wind_apply_count := 0
 # Intensity targets (0.0-1.0)
 var _rain_intensity := 0.0
 var _snow_intensity := 0.0
-var _fog_intensity := 0.0
 var _wind_intensity := 0.0
 
 # Global wind (docs/systems/wind.md phase b): the particles follow Wind, sampled at the view
@@ -57,14 +57,8 @@ var _collision_due_frame := -1
 var _camera: Camera3D = null
 var _environment_manager: LevelEnvironmentManager = null
 
-# Fog baseline (captured when weather is first applied)
-var _base_fog_density := 0.0
-var _base_fog_enabled := false
-var _has_base_fog := false
-
 # Tweens for smooth transitions (keyed by emitter name)
 var _emitter_tweens: Dictionary = {}
-var _fog_tween: Tween = null
 
 
 func _ready() -> void:
@@ -439,10 +433,11 @@ func _update_emission_extents(emitter: GPUParticles3D, extents: Vector3) -> void
 		mat.emission_box_extents = extents
 
 
+## Moves rain, snow and the wind streaks toward `overrides`' intensities (a missing key keeps
+## its value). A "fog_intensity" key is ignored: the one fog is Sky's (see the class header).
 func apply_weather(overrides: Dictionary) -> void:
 	var rain := float(overrides.get("rain_intensity", _rain_intensity))
 	var snow := float(overrides.get("snow_intensity", _snow_intensity))
-	var fog := float(overrides.get("fog_intensity", _fog_intensity))
 	var wind := float(overrides.get("wind_intensity", _wind_intensity))
 
 	_transition_emitter("rain", _rain_emitter, _rain_intensity, rain)
@@ -455,11 +450,9 @@ func apply_weather(overrides: Dictionary) -> void:
 		WindParticles.streak_ratio(_wind_intensity),
 		WindParticles.streak_ratio(wind)
 	)
-	_transition_fog(fog)
 
 	_rain_intensity = rain
 	_snow_intensity = snow
-	_fog_intensity = fog
 	_wind_intensity = wind
 
 
@@ -527,67 +520,11 @@ func _transition_emitter(
 	_emitter_tweens[emitter_name] = tween
 
 
-func _transition_fog(target_intensity: float) -> void:
-	if not _environment_manager:
-		return
-	if is_equal_approx(_fog_intensity, target_intensity):
-		return
-
-	var env := _environment_manager.get_world_environment()
-	if not env or not env.environment:
-		return
-
-	if not _has_base_fog:
-		_base_fog_density = env.environment.fog_density
-		_base_fog_enabled = env.environment.fog_enabled
-		_has_base_fog = true
-
-	if _fog_tween and _fog_tween.is_valid():
-		_fog_tween.kill()
-
-	# Intensity 1.0 adds FOG_DENSITY_PER_INTENSITY to base density (substantial visible fog)
-	var target_density := _base_fog_density + target_intensity * FOG_DENSITY_PER_INTENSITY
-
-	if target_intensity > 0.0:
-		env.environment.fog_enabled = true
-
-	_fog_tween = create_tween()
-	_fog_tween.tween_property(env.environment, "fog_density", target_density, TRANSITION_DURATION)
-	_fog_tween.tween_callback(
-		func() -> void:
-			if target_intensity <= 0.0:
-				env.environment.fog_enabled = _base_fog_enabled
-	)
-
-
-## Re-read the environment's fog as the new base and re-add this renderer's
-## contribution immediately. Call after the environment has been (re)applied
-## from config: EnvironmentPresets writes fog_density/fog_enabled unconditionally,
-## which discards the weather delta, and _transition_fog() would not restore it
-## because the commanded intensity is unchanged.
-func rebase_fog() -> void:
-	if not _environment_manager:
-		return
-	var env := _environment_manager.get_world_environment()
-	if not env or not env.environment:
-		return
-	if _fog_tween and _fog_tween.is_valid():
-		_fog_tween.kill()
-	_base_fog_density = env.environment.fog_density
-	_base_fog_enabled = env.environment.fog_enabled
-	_has_base_fog = true
-	if _fog_intensity > 0.0:
-		env.environment.fog_enabled = true
-		env.environment.fog_density = _base_fog_density + _fog_intensity * FOG_DENSITY_PER_INTENSITY
-
-
 func clear() -> void:
 	apply_weather(
 		{
 			"rain_intensity": 0.0,
 			"snow_intensity": 0.0,
-			"fog_intensity": 0.0,
 			"wind_intensity": 0.0,
 		}
 	)
-	_has_base_fog = false

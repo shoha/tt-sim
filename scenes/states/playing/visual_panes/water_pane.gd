@@ -73,13 +73,16 @@ func _build() -> void:
 
 	var palette_field := _add_tile_field("Color", [])
 	for palette_name in WaterPresets.get_palette_names():
-		palette_field.tiles.add_tile(
+		var tile := palette_field.tiles.add_tile(
 			StringName(palette_name),
 			palette_name.capitalize(),
 			"",
 			"",
 			SwatchTextures.water_swatch(palette_name)
 		)
+		# The water is its own picture: the Tile's ink tint turned every unpicked one near-black
+		# (ui-play-polish r10 P2, as the Sky tiles in r6).
+		TileRow.untint(tile)
 	palette_field.tiles.add_tile(&"custom", "Custom", "adjustments")
 	_palette_tiles = palette_field.tiles
 	_palette_tiles.selection_changed.connect(_on_palette_selected)

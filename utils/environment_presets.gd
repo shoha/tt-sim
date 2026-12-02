@@ -150,6 +150,11 @@ const SKY_PRESETS = {
 		"sky_horizon_color": Color(0.05, 0.05, 0.12),
 		"ground_bottom_color": Color(0.01, 0.01, 0.02),
 		"ground_horizon_color": Color(0.03, 0.04, 0.06),
+		# The Sky card tile's own gradient (SwatchTextures.sky_gradient): the in-play colours
+		# above read as a missing picture in the card, so the tile lifts them to a deep,
+		# saturated blue of the same hue.
+		"tile_top_color": Color(0.1, 0.1, 0.34),
+		"tile_horizon_color": Color(0.23, 0.23, 0.55),
 	},
 }
 

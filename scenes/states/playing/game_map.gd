@@ -879,12 +879,6 @@ func _level_key() -> String:
 	return ""
 
 
-## Let the weather renderer re-add its fog on top of a freshly applied environment.
-func rebase_weather_fog() -> void:
-	if _weather_renderer:
-		_weather_renderer.rebase_fog()
-
-
 ## Remove all active weather effects and free the renderer.
 ## A fresh renderer is created on the next setup_weather() call.
 func clear_weather() -> void:

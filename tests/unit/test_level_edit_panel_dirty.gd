@@ -304,21 +304,20 @@ func test_values_toggle_flips_every_row_and_persists() -> void:
 	assert_true(rows.size() >= 30, "panes expose their rows, including Advanced foldouts")
 	for row in rows:
 		assert_false(row.values_visible)
-	_panel._on_rail_footer_pressed(&"values")
+	_panel.toggle_values()
 	for row in rows:
 		assert_true(row.values_visible)
 	assert_true(UiPreferences.load_show_values())
-	assert_true(_panel._footer_rail._buttons[&"values"].active)
-	assert_eq(_panel._footer_rail._buttons[&"values"].tooltip_text, "Hide values")
-	_panel._on_rail_footer_pressed(&"values")
+	assert_true(_panel.values_toggle.button_pressed, "the foot's check reads on")
+	_panel.toggle_values()
 	assert_false(UiPreferences.load_show_values())
-	assert_eq(_panel._footer_rail._buttons[&"values"].tooltip_text, "Show values")
+	assert_false(_panel.values_toggle.button_pressed)
 
 
 func test_a_pane_made_after_the_values_toggle_takes_it() -> void:
-	_panel._on_rail_footer_pressed(&"values")
+	_panel.toggle_values()
 	var rows: Array[Node] = _panel.film_pane.find_children("*", "PropertyRow", true, false)
 	assert_true(rows.size() > 0)
 	for row in rows:
 		assert_true(row.values_visible)
-	_panel._on_rail_footer_pressed(&"values")
+	_panel.toggle_values()
