@@ -38,12 +38,18 @@ const AABB_PAD_M := 20.0
 const PLANT_HIDE := &"live_water"
 const PLANT_HIDE_B := &"live_water_b"
 const PLANT_HIDE_TEX := &"live_water_tex"
+## How long the give-way takes to let go at the hand-over's release (live_water_b.y ramped from 1 to
+## 0), so the plants it still bends unfold as they folded instead of in one frame (critic round 6).
+const RELEASE_FADE_S := 0.4
 
 ## True while the plants' globals are on (tests; the render server's copy is not readable headless).
 static var plants_on := false
 ## The layers a dropped grid handed the plants' give-way over on (hand_plants), kept alive here
 ## until release_plants() or the next grid's attach; null otherwise.
 static var _handed_layers: Texture2DArray = null
+## live_water_b as last set on (its y the strength the release's fade ramps), and that fade.
+static var _plant_b := Vector4.ZERO
+static var _fade: Tween = null
 
 ## Layers uploaded since build, and the microseconds and layers of the last upload().
 var layers_uploaded := 0
@@ -162,12 +168,32 @@ static func handed() -> bool:
 	return _handed_layers != null
 
 
-## Turns the plants' give-way off: the finished scatter has taken over (TerraBridgeLive.hand_over),
-## an undo, or the map closing (AuthoredTerrain).
-static func release_plants() -> void:
-	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4.ZERO)
+## Turns the plants' give-way off: the finished scatter has taken over (TerraBridgeLive.hand_over,
+## which fades it out over `seconds`, RELEASE_FADE_S), an undo, or the map closing (at once). The
+## flags drop at once; only the shader's strength ramps, one global set per frame of the fade.
+static func release_plants(seconds := 0.0) -> void:
 	plants_on = false
 	_handed_layers = null
+	_stop_fade()
+	var tree := Engine.get_main_loop() as SceneTree
+	if seconds <= 0.0 or tree == null or _plant_b.y <= 0.0:
+		_set_strength(0.0)
+		return
+	_fade = tree.create_tween()
+	_fade.tween_method(func(s: float) -> void: _set_strength(s), _plant_b.y, 0.0, seconds)
+
+
+## live_water_b with its strength `s` (0 turns every rule off).
+static func _set_strength(s: float) -> void:
+	_plant_b.y = s
+	var b := _plant_b if s > 0.0 else Vector4.ZERO
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, b)
+
+
+static func _stop_fade() -> void:
+	if _fade != null and _fade.is_valid():
+		_fade.kill()
+	_fade = null
 
 
 ## The plants' collapse (shaders/live_water_hide.gdshaderinc) on over this grid's layers, or off.
@@ -179,6 +205,7 @@ func _set_plant_hide(on: bool) -> void:
 		return
 	plants_on = true
 	_handed_layers = null  # a new stroke's grid takes a handed-over give-way over
+	_stop_fade()  # and one still fading out
 	var parent := get_parent() as Node3D
 	var to_world := Transform3D()
 	if parent != null and parent.is_inside_tree():
@@ -188,7 +215,8 @@ func _set_plant_hide(on: bool) -> void:
 	var per_m := Vector2(1.0 / (_step.x * scale.x), 1.0 / (_step.y * scale.z))
 	RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
 	RenderingServer.global_shader_parameter_set(PLANT_HIDE, Vector4(o.x, o.z, per_m.x, per_m.y))
-	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4(_tx, 1.0, _w, _h))
+	_plant_b = Vector4(_tx, 1.0, _w, _h)
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, _plant_b)
 
 
 ## Whether the layers as uploaded hold water at least ScatterHide.DEPTH_M deep at the derive sample

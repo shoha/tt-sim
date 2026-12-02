@@ -146,7 +146,7 @@ static func hand_over(bridge: TerraBridge) -> void:
 			return
 		print("TerraBridgeLive.hand_over: no shrinks since the drop; the give-way goes at the cap")
 	_handover_seen = false
-	WaterGrid.release_plants()
+	WaterGrid.release_plants(WaterGrid.RELEASE_FADE_S)  # unfolds over the fade, not in one frame
 
 
 ## The landing (see the header); `held` also grows the stroke's wet rect (`live_wet`).

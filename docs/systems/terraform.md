@@ -667,7 +667,12 @@ On a release the grid's drawing goes once the painted water has drawn it all
 (`TerraBridgeLive.drop(keep_plants)`), but its layers stay bound to the plants
 (`WaterGrid.hand_plants`, `handed()`) until `TerraBridgeLive.hand_over` sees the finished scatter take
 over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back to 0, and nothing
-landing or regenerating; then `WaterGrid.release_plants`. The regeneration that takes the stroke's
+landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, which ramps the give-way's
+strength (`live_water_b.y`) from 1 to 0 over 0.4 s, so whatever it still bends unfolds as it folded
+(round 6). The sand ring hides only the species the finished rule clears there: each AuthoredScatter
+chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
+tall cover, shrubs and arid species, 0 for ground cover, flowers, rocks and bank species), so the
+ring's flowers no longer come back in one frame at the release. The regeneration that takes the stroke's
 plants out starts a few frames after the drop and its shrink nodes hold the old rows at full size for
 about a second (card water-giveway-2, 2026-12-01: drop R+0.08 s, regeneration R+0.14 s, shrinks to 0 and
 the release at R+1.22 s; a handover on "nothing running" released in the gap and the grass stood over the
