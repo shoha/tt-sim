@@ -672,3 +672,6 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   across like a print in the tray was set aside as a loading shimmer): "Good". A placeholder never fades through grey:
   its colours turn toward the paper in OKLCH round the warm side. The develop is a named exception to M1's 800 ms cap
   (world, not chrome: nothing waits on it, and input stays live).
+- **2026-12-01** The open section pebble (asked in session, revising item 112's "the open one shows its word"): "Keep
+  fill + heading". The open pebble wears the ink fill and the card's heading names the section; the word shows only on
+  hover and under keyboard focus, as a label under the pebble, so the row never moves on a click or a Tab.
