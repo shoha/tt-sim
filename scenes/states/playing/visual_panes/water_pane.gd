@@ -27,7 +27,8 @@ const LOOK_TILES := [
 ]
 const MOTION_TILES := [
 	["still", "Still", "leaf"],
-	["gentle", "Gentle", "cloud"],
+	# One low swell: the plain cloud names Weather on the play row (UI_TASTE 2026-12-02).
+	["gentle", "Gentle", "water-gentle"],
 	["lively", "Lively", "wind"],
 	["rough", "Rough", "tornado"],
 	["custom", "Custom", "adjustments"],
@@ -126,15 +127,6 @@ func _build() -> void:
 	_add_caption("Look", body)
 	_add_float_rows(LOOK_ROWS, body)
 	_sync_tiles()
-
-
-## TEMPORARY (board item 121, until the owner picks): repaints the Color tiles in `style`, one of
-## SwatchTextures.WATER_TILE_STYLES, for the render job that shows both treatments.
-func show_palette_style(style: StringName) -> void:
-	for palette_name in WaterPresets.get_palette_names():
-		var tile := _palette_tiles._tiles.get(StringName(palette_name)) as Button
-		if tile != null:
-			tile.icon = SwatchTextures.water_tile(palette_name, style)
 
 
 func load_state(state: LevelVisualState) -> void:

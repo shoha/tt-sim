@@ -9,12 +9,13 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- A bridge whose far span has fallen: the near deck on its pier, a short stub on the far bank,
-       and the broken plank tipping into the water. Lopsided on purpose: the old pair of matched
-       halves over a dash and a wave read as a face (UI_TASTE 2026-12-02, no faces). -->
-  <path d="M2 8h9" />
-  <path d="M5.5 8v6" />
-  <path d="M22 8h-3" />
-  <path d="M13 10l4 6" />
-  <path d="M3 20c3 -1.5 6 -1.5 9 0s6 1.5 9 0" />
+  <!-- A span with one end dropped: the near deck, a thick slab, standing on its block pier, and the
+       far deck snapped at the break and tipped down toward the water, two stones falling after it.
+       Drawn as masses at the weight and reach of Topple and Fire: the earlier thin strokes read as
+       letters, and a pair of matched halves read as a face (UI_TASTE 2026-12-02, no faces). -->
+  <path d="M2 5.5h10.5v3.5h-10.5z" />
+  <path d="M4.5 9v11h4v-11" />
+  <path d="M14.5 7.2l5.6 6.6l-2.6 2.2l-5.6 -6.6z" />
+  <path d="M21 18.5h.01" />
+  <path d="M18.5 21h.01" />
 </svg>

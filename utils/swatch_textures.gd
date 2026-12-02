@@ -36,13 +36,11 @@ const WATER_TILE_COLORS := {
 ## 4 px on screen (PaintedThemeKit.PICTURE_INSET), and the 128 px pictures draw about 52 px wide in
 ## the Sky and Water tiles. No square corner inside a rounded tile (UI_TASTE 2026-12-02).
 const TILE_PICTURE_RADIUS := 10.0
-## The Water card's colourway pictures (board item 121, two treatments): "shore", the water
-## shading from its shallows at a sandy bank to the deep; "pond", a small oval pond on the paper.
-## WATER_TILE_STYLE is the one the card shows; the other stays for the board until the owner
-## picks.
-const WATER_TILE_STYLES: Array[StringName] = [&"shore", &"pond"]
-const WATER_TILE_STYLE := &"shore"
-const SAND := Color(0.88, 0.80, 0.62)
+## The Water card's colourway pictures' sandy bank (board item 121, the shore treatment): a warm
+## ochre a step deeper than the card's paper, so the rounded corner it fills keeps its edge (the
+## paler 224,204,158 melted into the paper, ui-play-polish-3 r2 P3-a). The pond-on-paper
+## treatment is gone: its ovals read as eyes (UI_TASTE 2026-12-02, no faces).
+const SAND := Color(0.80, 0.67, 0.45)
 const FOAM := Color(0.96, 0.97, 0.94)
 
 static var _cache: Dictionary = {}
@@ -130,12 +128,11 @@ static func sky_tile(preset_name: String) -> Texture2D:
 
 
 ## A water colourway's tile picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT, corners rounded), cached per
-## name and style: the water itself in that colourway, never a glyph for water (board item 121).
-## "shore": the lit shallows at a sandy bank in the lower left with a line of foam along it,
-## deepening away from it, and one soft glint of sky. "pond": a small oval pond on the card's paper,
-## a sandy rim and foam round the shallows, the deep at its heart.
-static func water_tile(palette_name: String, style: StringName = WATER_TILE_STYLE) -> ImageTexture:
-	var key := "watertile:%s:%s" % [style, palette_name]
+## name: the water itself in that colourway, never a glyph for water (board item 121). The lit
+## shallows at a sandy bank in the lower left with a line of foam along it, deepening away from
+## it, and one soft glint of sky.
+static func water_tile(palette_name: String) -> ImageTexture:
+	var key := "watertile:" + palette_name
 	if _cache.has(key):
 		return _cache[key]
 	var ends := water_tile_colors(palette_name)
@@ -144,13 +141,7 @@ static func water_tile(palette_name: String, style: StringName = WATER_TILE_STYL
 	var image := Image.create(SKY_TILE_WIDTH, SKY_TILE_HEIGHT, false, Image.FORMAT_RGBA8)
 	for y in range(SKY_TILE_HEIGHT):
 		for x in range(SKY_TILE_WIDTH):
-			var p := Vector2(x + 0.5, y + 0.5)
-			var color := (
-				_pond_pixel(p, shallows, deep)
-				if style == &"pond"
-				else _shore_pixel(p, shallows, deep)
-			)
-			image.set_pixel(x, y, color)
+			image.set_pixel(x, y, _shore_pixel(Vector2(x + 0.5, y + 0.5), shallows, deep))
 	var texture := ImageTexture.create_from_image(rounded(image, TILE_PICTURE_RADIUS))
 	_cache[key] = texture
 	return texture
@@ -194,27 +185,6 @@ static func _shore_pixel(p: Vector2, shallows: Color, deep: Color) -> Color:
 	if glint > 0.0:
 		water = water.lerp(Color.WHITE, glint * 0.4)
 	return SAND.lerp(water, clampf(bank - p.y + 0.5, 0.0, 1.0))
-
-
-## One pixel of the "pond" water picture at `p`: an oval of water with a sandy rim, on clear paper.
-## Pure.
-static func _pond_pixel(p: Vector2, shallows: Color, deep: Color) -> Color:
-	var radii := Vector2(SKY_TILE_WIDTH * 0.42, SKY_TILE_HEIGHT * 0.36)
-	var d := p - Vector2(SKY_TILE_WIDTH * 0.5, SKY_TILE_HEIGHT * 0.5)
-	var q := Vector2(d.x / radii.x, d.y / radii.y)
-	var n := q.length()
-	# Pixels inside the water's edge: (1 - n) over the gradient of n.
-	var slope := Vector2(q.x / radii.x, q.y / radii.y).length() / maxf(n, 0.0001)
-	var inside := (1.0 - n) / maxf(slope, 0.0001) if n > 0.0001 else radii.y
-	var rim := 5.0
-	var water := _water_at(inside, shallows, deep, radii.y * 0.9)
-	var spot := Vector2((d.x + radii.x * 0.3) / 13.0, (d.y + radii.y * 0.4) / 3.0)
-	var glint := 1.0 - spot.length_squared()
-	if glint > 0.0:
-		water = water.lerp(Color.WHITE, glint * 0.4)
-	var color := SAND.lerp(water, clampf(inside + 0.5, 0.0, 1.0))
-	color.a = clampf(inside + rim + 0.5, 0.0, 1.0)
-	return color
 
 
 ## The water `reach` pixels from its bank: foam along the first few, then the shallows deepening

@@ -108,6 +108,26 @@ func test_check_and_color_slots() -> void:
 	assert_signal_emitted_with_parameters(row, "toggled", [false])
 
 
+## The swatch shows its colour (ui-play-polish-3 r2 P1-a: Button's side pads left the picker's
+## own colour rect 0 px wide, an empty pill): the fill covers the swatch inside its rim.
+func test_a_colour_swatch_shows_its_colour_inside_its_rim() -> void:
+	var row := PropertyRow.new()
+	row.label = "Background"
+	row.show_color = true
+	row.show_slider = false
+	row.size = Vector2(300, 32)
+	add_child_autofree(row)
+	await wait_process_frames(2)
+	var swatch := row._picker
+	assert_gte(swatch.size.x, PropertyRow.SWATCH_WIDTH)
+	var fill := PropertyRow.swatch_fill_rect(swatch.size)
+	assert_gt(fill.size.x, 0.0, "the colour area is wider than zero")
+	assert_gt(fill.size.y, 0.0)
+	assert_true(Rect2(Vector2.ZERO, swatch.size).encloses(fill), "inside the swatch's rim")
+	assert_true(swatch.is_connected(&"draw", row._draw_swatch_fill), "painted at every redraw")
+	assert_eq(PropertyRow.swatch_fill_rect(Vector2(4, 4)).size, Vector2.ZERO, "never negative")
+
+
 func _stacked(label: String, opts: Dictionary = {}) -> PropertyRow:
 	var row := PropertyRow.new()
 	row.label = label

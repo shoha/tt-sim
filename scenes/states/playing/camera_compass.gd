@@ -401,19 +401,17 @@ func _draw_folded() -> void:
 	_draw_pebble(centre, FOLD_RADIUS, _disc_hover or _open)
 	var north := Vector2.UP.rotated(needle_angle())
 	var across := Vector2.RIGHT.rotated(needle_angle()) * NEEDLE_HALF_W
-	var ink := _role(ThemeColors.TEXT)
-	# A two-tone needle through the centre (the critic's P2-f: the tilted N and a one-ended needle
-	# merged into one diagonal stroke, a pen): the north half ink, the south half a warm soft ink,
-	# the off ink washed toward the sheet (about 2.3:1 on the disc; the soft role washed white read
-	# as a cool grey at 1.9, critic r3 P3).
-	draw_colored_polygon(
-		PackedVector2Array([centre + north * NEEDLE_REACH, centre + across, centre - across]), ink
+	# A two-tone needle through the centre, the only north cue now the N is gone: the north half
+	# solid ink (the glass leaf's text role drew it 2.75:1 on the disc, ui-play-polish-3 r2 P2-a),
+	# the south half hollow, a pale sheet fill in a soft ink outline, so the ends never read alike.
+	var tip := PackedVector2Array([centre + north * NEEDLE_REACH, centre + across, centre - across])
+	draw_colored_polygon(tip, ThemeColors.INK)
+	var tail := PackedVector2Array(
+		[centre - north * NEEDLE_REACH, centre - across, centre + across, centre - north * NEEDLE_REACH]
 	)
-	draw_colored_polygon(
-		PackedVector2Array([centre - north * NEEDLE_REACH, centre - across, centre + across]),
-		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
-	)
-	draw_circle(centre, 1.5, _role(ThemeColors.TEXT_SOFT))
+	draw_colored_polygon(tail.slice(0, 3), ThemeColors.SHEET)
+	draw_polyline(tail, ThemeColors.INK_SOFT, 1.5, true)
+	draw_circle(centre, 1.5, ThemeColors.INK)
 
 
 func _draw() -> void:
