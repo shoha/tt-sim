@@ -108,13 +108,18 @@ func _tiles_of(r: Rect2i, tx: int, ty: int) -> Array[int]:
 	var out: Array[int] = []
 	if not r.has_area():
 		return out
-	for j in range(maxi(r.position.y / WaterGrid.TILE, 0), mini((r.end.y - 1) / WaterGrid.TILE, ty - 1) + 1):
-		for i in range(maxi(r.position.x / WaterGrid.TILE, 0), mini((r.end.x - 1) / WaterGrid.TILE, tx - 1) + 1):
+	var j0 := maxi(r.position.y / WaterGrid.TILE, 0)
+	var j1 := mini((r.end.y - 1) / WaterGrid.TILE, ty - 1)
+	var i0 := maxi(r.position.x / WaterGrid.TILE, 0)
+	var i1 := mini((r.end.x - 1) / WaterGrid.TILE, tx - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
 			out.append(j * tx + i)
 	return out
 
 
-## The derive-sample rect of the document samples whose WL differs between `a` and `b`, grown by two.
+## The derive-sample rect of the document samples whose WL differs between `a` and `b`,
+## grown by two.
 func _wl_moved(a: PackedFloat32Array, b: PackedFloat32Array, doc_w: int) -> Rect2i:
 	var lo := Vector2i(1 << 30, 1 << 30)
 	var hi := Vector2i(-1, -1)
@@ -127,10 +132,10 @@ func _wl_moved(a: PackedFloat32Array, b: PackedFloat32Array, doc_w: int) -> Rect
 	return Rect2i(lo * 2, (hi - lo) * 2 + Vector2i.ONE).grow(2)
 
 
-## Card water-held-tiles: a held pond's replace that leaves the level standing but carves new water
-## into the tile row next door (cells its old reach already held at the level, dry over higher
-## ground, so WL does not move there) still names those tiles in wl_rect, and a grid that uploads the
-## named tiles holds the derive's kind 7 after every landing.
+## Card water-held-tiles: a held pond's replace that leaves the level standing but carves new
+## water into the tile row next door (cells its old reach already held at the level, dry over
+## higher ground, so WL does not move there) still names those tiles in wl_rect, and a grid that
+## uploads the named tiles holds the derive's kind 7 after every landing.
 func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -160,7 +165,10 @@ func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
 	var wl := PackedFloat32Array()
 	wl.resize(doc_w * ((int(g.h) - 1) / 2 + 1))
 	n.call("write_doc", "WL", Rect2i(), wl)
-	var centre := (int(round((zb + 2.5 - (g.origin as Vector2).y) / (g.step as Vector2).y)) / 2) * doc_w + int(round(-(g.origin as Vector2).x / (g.step as Vector2).x)) / 2
+	var origin := g.origin as Vector2
+	var step := g.step as Vector2
+	var centre_row := int(round((zb + 2.5 - origin.y) / step.y)) / 2
+	var centre := centre_row * doc_w + int(round(-origin.x / step.x)) / 2
 	var missed_by_wl := 0
 	for k in landings.size():
 		pond.append_array(landings[k])
