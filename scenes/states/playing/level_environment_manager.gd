@@ -772,6 +772,7 @@ func _attach_air() -> void:
 	var effect: CompositorEffect = _painter.get("air") if _painter != null else null
 	if effect == null or not is_instance_valid(_world_environment):
 		return
+	effect.set(&"viewport", _world_environment.get_viewport())
 	var compositor := _world_environment.compositor
 	if compositor != null and compositor.compositor_effects.has(effect):
 		return

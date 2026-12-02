@@ -3,8 +3,8 @@ extends CompositorEffect
 
 ## Painted's air pass (card look-atmosphere, round 6): one compute pass after the opaque pass and
 ## before the sky and the transparent pass, so the painted water draws over air-lit ground and
-## takes none of it. It carries two terms, both from the depth buffer (the table camera is
-## orthographic; a perspective camera, the eye view, is left alone):
+## takes none of it. It carries two terms, both from the depth buffer of the table's orthographic
+## camera (a perspective camera, the eye view, is left alone):
 ##
 ## Valley air. The pixel's world height, rebuilt from its depth, gives an amount on Godot's height
 ## fog profile (PainterScene.valley_fog: [member share] at the lowest ground, 0 at the air's top).
@@ -18,7 +18,10 @@ extends CompositorEffect
 ## [member dark] (the sky's hue at a mid lightness), as distant shadows turn blue in a background
 ## painting. Lights and mid-tones keep their colour.
 ##
-## PainterScene sets every field from the sheet at each take and zeroes the amounts on release.
+## The camera terms are read on the main thread before each frame is drawn (frame_pre_draw), from
+## [member viewport]'s camera: round 6's first build rebuilt them on the render thread from the
+## scene data's projection and read every pixel as below the valley floor. PainterScene sets the
+## colour and amount fields at each take and zeroes the amounts on release.
 
 const GLSL := """
 #version 450
@@ -26,9 +29,8 @@ layout(local_size_x = 8, local_size_y = 8, local_size_z = 1) in;
 layout(rgba16f, set = 0, binding = 0) uniform image2D color_image;
 layout(set = 0, binding = 1) uniform sampler2D depth_tex;
 layout(push_constant, std430) uniform Params {
-	vec4 hy;
-	vec4 hz;
-	vec4 hw;
+	vec4 ycam;
+	vec4 clip;
 	vec4 air;
 	vec4 valley;
 	vec4 dark;
@@ -70,15 +72,11 @@ void main() {
 	if (d <= 0.0) {
 		return;
 	}
-	vec4 n = vec4(
-		(float(px.x) + 0.5) / p.valley.z * 2.0 - 1.0,
-		1.0 - (float(px.y) + 0.5) / p.valley.w * 2.0,
-		1.0 - 2.0 * d,
-		1.0
+	vec2 ndc = vec2(
+		(float(px.x) + 0.5) / p.valley.z * 2.0 - 1.0, 1.0 - (float(px.y) + 0.5) / p.valley.w * 2.0
 	);
-	float w = dot(p.hw, n);
-	float y = dot(p.hy, n) / w;
-	float dist = -dot(p.hz, n) / w;
+	float dist = p.clip.x + (1.0 - d) * (p.clip.y - p.clip.x);
+	float y = p.ycam.x + p.ycam.y * ndc.x + p.ycam.z * ndc.y + p.ycam.w * dist;
 	float k = min(1.0 - exp(min(0.0, (y - p.valley.x) * p.valley.y)), p.air.w);
 	float t = 0.0;
 	if (p.band.y > p.band.x + 0.01) {
@@ -125,7 +123,14 @@ var far_from := 0.35
 var ground_mid := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
+## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
+var viewport: Viewport = null
 
+# The camera terms of the frame about to be drawn (see the header); _ortho false skips the pass.
+var _ortho := false
+var _ycam := Vector4.ZERO
+var _clip := Vector2(0.05, 4000.0)
+var _edges := Vector2.ZERO
 var _rd: RenderingDevice = null
 var _shader := RID()
 var _pipeline := RID()
@@ -134,10 +139,12 @@ var _sampler := RID()
 
 func _init() -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_OPAQUE
+	RenderingServer.frame_pre_draw.connect(_pre_draw)
 	RenderingServer.call_on_render_thread(_build)
 
 
 func _notification(what: int) -> void:
+	# The frame_pre_draw connection goes with the object (a callable on a freed object is dropped).
 	if what != NOTIFICATION_PREDELETE or _rd == null:
 		return
 	if _sampler.is_valid():
@@ -151,36 +158,35 @@ func is_drawing() -> bool:
 	return share > 0.0 or darks > 0.0 or debug != 0
 
 
-## The three rows that rebuild a pixel from its normalised device position n (x, y in -1..1, y up;
-## z = 1 - 2 * depth, Godot's reversed depth): world height = dot(rows[0], n) / dot(rows[2], n) and
-## view depth = -dot(rows[1], n) / dot(rows[2], n), for the camera's [param proj] and [param xform].
-## Pure.
-static func rows(proj: Projection, xform: Transform3D) -> Array[Vector4]:
-	var inv := proj.inverse()
-	var r: Array[Vector4] = []
-	for i in 4:
-		r.append(Vector4(inv.x[i], inv.y[i], inv.z[i], inv.w[i]))
-	var by := Vector3(xform.basis.x.y, xform.basis.y.y, xform.basis.z.y)
-	var hy := r[0] * by.x + r[1] * by.y + r[2] * by.z + r[3] * xform.origin.y
-	return [hy, r[2], r[3]]
+## An orthographic [param camera]'s height terms for a view of [param view] pixels: a pixel's
+## world height is x + y * ndc.x + z * ndc.y + w * view depth (ndc in -1..1, y up). Pure.
+static func height_terms(camera: Camera3D, view: Vector2) -> Vector4:
+	var half_h := camera.size * 0.5
+	var half_w := half_h * view.x / maxf(view.y, 1.0)
+	if camera.keep_aspect == Camera3D.KEEP_WIDTH:
+		half_w = camera.size * 0.5
+		half_h = half_w * view.y / maxf(view.x, 1.0)
+	var basis := camera.global_basis
+	return Vector4(camera.global_position.y, basis.x.y * half_w, basis.y.y * half_h, -basis.z.y)
 
 
 ## The view depths at which the plane at height [param mid] meets the bottom and the top edge of
-## the screen (the middle column) for an orthographic camera: Vector2(near, far). Pure.
-static func edge_depths(proj: Projection, xform: Transform3D, mid: float) -> Vector2:
-	var r := rows(proj, xform)
-	var out := Vector2.ZERO
-	for i in 2:
-		var sy := -1.0 if i == 0 else 1.0
-		var a := Vector4(0.0, sy, -1.0, 1.0)
-		var b := Vector4(0.0, sy, 1.0, 1.0)
-		var ya := r[0].dot(a) / r[2].dot(a)
-		var yb := r[0].dot(b) / r[2].dot(b)
-		var da := -r[1].dot(a) / r[2].dot(a)
-		var db := -r[1].dot(b) / r[2].dot(b)
-		var f := (mid - ya) / (yb - ya) if absf(yb - ya) > 0.0001 else 0.0
-		out[i] = lerpf(da, db, f)
-	return out
+## the screen's middle column, for the height terms [param ycam]: Vector2(near, far), zero for a
+## camera that looks nearly level. Pure.
+static func edge_depths(ycam: Vector4, mid: float) -> Vector2:
+	if absf(ycam.w) < 0.05:
+		return Vector2.ZERO
+	return Vector2((mid - ycam.x + ycam.z) / ycam.w, (mid - ycam.x - ycam.z) / ycam.w)
+
+
+func _pre_draw() -> void:
+	var camera := viewport.get_camera_3d() if is_instance_valid(viewport) else null
+	_ortho = camera != null and camera.projection == Camera3D.PROJECTION_ORTHOGONAL
+	if not _ortho or not is_drawing():
+		return
+	_ycam = height_terms(camera, viewport.get_visible_rect().size)
+	_clip = Vector2(camera.near, camera.far)
+	_edges = edge_depths(_ycam, ground_mid)
 
 
 func _build() -> void:
@@ -200,27 +206,18 @@ func _build() -> void:
 
 
 func _render_callback(callback_type: int, render_data: RenderData) -> void:
-	if _rd == null or not _pipeline.is_valid() or not is_drawing():
+	if _rd == null or not _pipeline.is_valid() or not is_drawing() or not _ortho:
 		return
 	if callback_type != EFFECT_CALLBACK_TYPE_POST_OPAQUE:
 		return
 	var buffers := render_data.get_render_scene_buffers() as RenderSceneBuffersRD
-	var data := render_data.get_render_scene_data()
-	if buffers == null or data == null:
+	if buffers == null:
 		return
-	var proj := data.get_cam_projection()
-	if not proj.is_orthogonal():
-		return
-	var xform := data.get_cam_transform()
-	var r := rows(proj, xform)
-	var edges := edge_depths(proj, xform, ground_mid)
 	var size := buffers.get_internal_size()
-	var push := PackedFloat32Array()
-	for row in r:
-		push.append_array([row.x, row.y, row.z, row.w])
+	var push := PackedFloat32Array([_ycam.x, _ycam.y, _ycam.z, _ycam.w, _clip.x, _clip.y, 0.0, 0.0])
 	push.append_array([air.x, air.y, air.z, share, top, falloff, float(size.x), float(size.y)])
 	push.append_array([dark.x, dark.y, dark.z, darks])
-	push.append_array([lerpf(edges.x, edges.y, far_from), edges.y, knee, float(debug)])
+	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])
 	var bytes := push.to_byte_array()
 	for view in buffers.get_view_count():
 		var color := RDUniform.new()
