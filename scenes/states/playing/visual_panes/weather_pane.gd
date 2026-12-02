@@ -15,6 +15,15 @@ const KINDS := [
 	["snow", "Snow", "snowflake"],
 	["wind", "Wind", "wind"],
 ]
+## One glyph per wind strength tile, keyed by WindPresets.PRESET_ORDER, so the four do not read
+## as one: calm a still leaf, then two, three and four strokes of air for breezy, windy and storm
+## (the tile whose word is Gale; wind-breeze, wind and wind-gale share wind's stroke and curl).
+const WIND_GLYPHS := {
+	"calm": "leaf",
+	"breezy": "wind-breeze",
+	"windy": "wind",
+	"storm": "wind-gale",
+}
 ## The words over the Rain, Snow and Wind tiles: what the table's air is doing.
 const KINDS_CAPTION := "In the air"
 const DEFAULT_INTENSITY := 0.5
@@ -69,7 +78,7 @@ func _build_wind_controls() -> void:
 		_wind_presets.add_tile(
 			StringName(preset_name),
 			WindPresets.word(preset_name),
-			"wind",
+			WIND_GLYPHS.get(preset_name, "wind"),
 			WindPresets.preset_tooltip(preset_name)
 		)
 	_wind_presets.selection_changed.connect(_on_wind_preset)

@@ -28,6 +28,52 @@ func test_every_plate_is_one_width_whatever_the_name() -> void:
 	assert_eq(_plate.get_node("Column/HeadButton").custom_minimum_size.y, Plate.HEAD_H)
 
 
+## The name wins over the role (part 2: the host plate showed "Pl" for "Player"): a six-letter
+## name shows whole beside the role at Interface 100, the role shortening or leaving for the
+## tooltip first.
+func test_a_six_letter_name_shows_whole_beside_the_role() -> void:
+	_plate.setup("Player", 1, "host, you")
+	_plate.set_tokens(_names(2))
+	await wait_process_frames(3)
+	var name_label := _plate.find_child("Name", true, false) as Label
+	var role := _plate.find_child("Role", true, false) as Label
+	var font := name_label.get_theme_font(&"font")
+	var px := name_label.get_theme_font_size(&"font_size")
+	var want := font.get_string_size("Player", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	gut.p("name %.1f of %.1f, role '%s'" % [name_label.size.x, want, role.text])
+	assert_gte(name_label.size.x, want, "the name is not cut")
+	assert_eq(Plate.short_role("host, you"), "you")
+	assert_string_contains(
+		(_plate.get_node("Column/HeadButton") as Button).tooltip_text, "host, you"
+	)
+
+
+func test_a_long_name_ends_in_an_ellipsis_and_the_role_gives_way() -> void:
+	_plate.setup("A game master with a very long name indeed", 1, "host, you")
+	await wait_process_frames(3)
+	var role := _plate.find_child("Role", true, false) as Label
+	assert_false(role.visible, "the role leaves for the tooltip before the name is cut")
+	assert_eq(_plate.size.x, Plate.WIDTH)
+
+
+## Critic r2 P2: "host" dropped though the board beside the plate was open. A name that fits
+## with its role under the cap shows both whole, the plate growing no wider than WIDTH_MAX.
+func test_a_name_that_fits_shows_its_role_whole() -> void:
+	_plate.setup("Hannah", 1, "host, you")
+	_plate.set_tokens(_names(2))
+	await wait_process_frames(4)
+	var name_label := _plate.find_child("Name", true, false) as Label
+	var role := _plate.find_child("Role", true, false) as Label
+	var font := name_label.get_theme_font(&"font")
+	var px := name_label.get_theme_font_size(&"font_size")
+	var want := font.get_string_size("Hannah", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	gut.p("plate %.1f, name %.1f of %.1f" % [_plate.size.x, name_label.size.x, want])
+	assert_true(role.visible, "the role shows")
+	assert_eq(role.text, "host, you", "whole, not shortened")
+	assert_gte(name_label.size.x, want, "the name is not cut")
+	assert_between(_plate.size.x, Plate.WIDTH, Plate.WIDTH_MAX + 0.5, "grown no wider than the cap")
+
+
 func test_few_tokens_all_show() -> void:
 	_plate.set_tokens(_names(3))
 	assert_eq(_plate.visible_rows(), 3)
