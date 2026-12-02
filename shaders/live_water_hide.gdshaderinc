@@ -15,11 +15,10 @@
 //   all four in one layer), eases the vertex in toward its instance origin from 1 at the dry
 //   edge to 0 at LIVE_WATER_GIVE_DEPTH, so a bank tuft loses only the blades over the water and
 //   the grass parts along the shore as the water comes.
-// live_water_b.y is a gate (on at 0.5 and above), not a strength. Round 6 mixed each rule toward 1
-// by min(y, 1) for a 0.4 s release fade; with that mix the plants stood through the whole hold,
-// although the GPU held y = 1.0 and the same functions gave 0 over the bed in a fragment probe
-// (water-giveway-2 round 9; the engine or driver cause is not found). WaterGrid's release ramp of y
-// therefore lets the plants go at its midpoint, RELEASE_FADE_S / 2 after the hand-over.
+// live_water_b.y is the give-way's strength (card water-ring round 3): 1 while a stroke is held,
+// ramped to 0 over WaterGrid.RELEASE_FADE_S at the hand-over, so both per-vertex rules mix toward 1
+// by it and the plants the finished scatter keeps unfold as they folded. The trees' binary collapse
+// (live_water_keep) still switches at 0.5.
 #ifndef LIVE_WATER_HIDE
 #define LIVE_WATER_HIDE
 global uniform vec4 live_water;
@@ -71,6 +70,11 @@ instance uniform float live_shoulder_m = 0.0;
 // ScatterMass.SHOULDER_LO, SHOULDER_HI.
 const vec2 LIVE_SHOULDER = vec2(0.5, 0.9);
 
+// The give-way's strength, 0 (off) to 1 (held): live_water_b.y.
+float live_give_strength() {
+	return clamp(live_water_b.y, 0.0, 1.0);
+}
+
 // The finished scatter's water rule at world `p` alone (live_wet_keep's own term).
 float live_wet_rule(vec3 p) {
 	vec2 w = live_wet_at(p);
@@ -82,19 +86,22 @@ float live_wet_rule(vec3 p) {
 // the held wet dressing: 1.0 dry or with the live water off, 0.0 in the bed (and, for a species the
 // ring clears, on the sand ring); a mass species also eases out by its shoulder, the least of the
 // rule live_shoulder_m away along the four axes over its own (ScatterGround.held_shoulder_keep).
+// Mixed toward 1 by the strength, so a release's fade unfolds what it folded.
 float live_wet_keep(vec3 p) {
-	if (live_water_b.y < 0.5) {
+	float s = live_give_strength();
+	if (s <= 0.0) {
 		return 1.0;
 	}
 	float own = live_wet_rule(p);
-	if (live_shoulder_m <= 0.0 || own <= 0.0) {
-		return own;
+	float kept = own;
+	if (live_shoulder_m > 0.0 && own > 0.0) {
+		vec3 dx = vec3(live_shoulder_m, 0.0, 0.0);
+		vec3 dz = vec3(0.0, 0.0, live_shoulder_m);
+		float least = min(min(live_wet_rule(p + dx), live_wet_rule(p - dx)),
+			min(live_wet_rule(p + dz), live_wet_rule(p - dz)));
+		kept = own * smoothstep(LIVE_SHOULDER.x, LIVE_SHOULDER.y, min(least / own, 1.0));
 	}
-	vec3 dx = vec3(live_shoulder_m, 0.0, 0.0);
-	vec3 dz = vec3(0.0, 0.0, live_shoulder_m);
-	float least = min(min(live_wet_rule(p + dx), live_wet_rule(p - dx)),
-		min(live_wet_rule(p + dz), live_wet_rule(p - dz)));
-	return own * smoothstep(LIVE_SHOULDER.x, LIVE_SHOULDER.y, min(least / own, 1.0));
+	return mix(1.0, kept, s);
 }
 const int LIVE_WATER_TILE = 64;
 
@@ -116,7 +123,8 @@ float live_water_keep(vec3 origin) {
 // The factor a vertex at world `p` keeps of its offset from its instance origin: 1.0 on dry ground
 // or with the live water off, easing to 0.0 where the held water stands LIVE_WATER_GIVE_DEPTH deep.
 float live_water_give(vec3 p) {
-	if (live_water_b.y < 0.5) {
+	float strength = live_give_strength();
+	if (strength <= 0.0) {
 		return 1.0;
 	}
 	vec2 f = (p.xz - live_water.xy) * live_water.zw;
@@ -132,6 +140,6 @@ float live_water_give(vec3 p) {
 	float d01 = texelFetch(live_water_tex, at + ivec3(0, 1, 0), 0).g;
 	float d11 = texelFetch(live_water_tex, at + ivec3(1, 1, 0), 0).g;
 	float depth = mix(mix(d00, d10, u.x), mix(d01, d11, u.x), u.y);
-	return 1.0 - smoothstep(0.0, LIVE_WATER_GIVE_DEPTH, depth);
+	return mix(1.0, 1.0 - smoothstep(0.0, LIVE_WATER_GIVE_DEPTH, depth), strength);
 }
 #endif

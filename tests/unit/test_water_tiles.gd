@@ -301,6 +301,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	te.step()
 	assert_false(WaterGrid.plants_on, "the give-way goes once the finished scatter has taken over")
 	assert_false(WaterGrid.handed(), "and the layers go with it")
+	await _assert_release_fades()
 	# A new stroke before the swap takes the give-way over; its cancel ends it at its drop.
 	ScatterShrink.running += 1
 	await _release_river(te, e, terrain, Vector2(-6.0, 4.0), Vector2(6.0, 4.0))
@@ -438,6 +439,32 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 		await get_tree().process_frame
 	assert_null(WaterGrid.of(terrain), "no grid after a cancelled stroke's drop")
 	assert_false(WaterGrid.plants_on, "and no give-way")
+
+
+## The hand-over's release fades the give-way out (card water-ring round 3): the shader's strength
+## (live_water_b.y, which every per-vertex rule mixes toward 1 by) eases from 1 to 0 over
+## RELEASE_FADE_S through values in between, frame by frame, never by more than half in one frame
+## (the old gate let every plant go at once at 0.5), and ends at 0 with the fade gone.
+func _assert_release_fades() -> void:
+	assert_true(WaterGrid.fading(), "the give-way fades out")
+	assert_gt(WaterGrid.strength(), 0.9, "from full strength")
+	var seen: Array[float] = [WaterGrid.strength()]
+	var started := Time.get_ticks_msec()
+	while WaterGrid.fading() and Time.get_ticks_msec() - started < 3000:
+		await get_tree().process_frame
+		seen.append(WaterGrid.strength())
+	var took := (Time.get_ticks_msec() - started) / 1000.0
+	assert_false(WaterGrid.fading(), "the fade ends")
+	assert_eq(WaterGrid.strength(), 0.0, "at no strength")
+	assert_false(WaterGrid.plants_on, "and the give-way stays off")
+	assert_gt(took, WaterGrid.RELEASE_FADE_S * 0.8, "over the fade's time (%.2f s)" % took)
+	var between := seen.filter(func(s: float) -> bool: return s > 0.1 and s < 0.9)
+	assert_gt(between.size(), 2, "through strengths in between")
+	var worst := 0.0
+	for i in range(1, seen.size()):
+		assert_true(seen[i] <= seen[i - 1] + 1e-6, "never back up")
+		worst = maxf(worst, seen[i - 1] - seen[i])
+	assert_lt(worst, 0.5, "no step of half the strength in one frame (%.2f)" % worst)
 
 
 ## Steps the editor until a live stroke's release (or cancel) has dropped its water grid.

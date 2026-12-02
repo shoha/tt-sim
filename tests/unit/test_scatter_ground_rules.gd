@@ -465,3 +465,6 @@ func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
 	var src := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
 	assert_string_contains(src, "instance uniform float live_shoulder_m = 0.0;")
 	assert_string_contains(src, "own * smoothstep(LIVE_SHOULDER.x, LIVE_SHOULDER.y")
+	# The release's fade: both per-vertex rules mix toward 1 by the strength (no 0.5 gate).
+	assert_string_contains(src, "return mix(1.0, kept, s);")
+	assert_string_contains(src, "LIVE_WATER_GIVE_DEPTH, depth), strength);")
