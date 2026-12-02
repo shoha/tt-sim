@@ -334,6 +334,9 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	te.step()
 	gut.p("fourth release, a shrink running: " + _bridge_state(te))
 	assert_true(WaterGrid.handed(), "the regeneration's shrinks run: still bound")
+	# CI's runner starts the release's conversion only after the idle frames: the shrink stands
+	# until it has landed, so the handover sees it (round 5, run 46889104857).
+	await _until_landed(te, true)
 	ScatterShrink.running -= 1
 	await _until_landed(te, true)
 	te.step()
