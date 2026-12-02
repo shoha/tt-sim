@@ -790,6 +790,7 @@ func _draw_life(style: Dictionary, elevation: float, taken: bool) -> void:
 		_life.call("place", _map_bounds, _valley_ground)
 	var morning := _sun_settings == null or _sun_settings.time_of_day < 12.0
 	if is_instance_valid(_life):
+		_life.set(&"grounds", _surfaces.call("ground_materials") if _surfaces != null else [])
 		_life.call("draw", style["sheet"], style["mood"], elevation, morning)
 
 

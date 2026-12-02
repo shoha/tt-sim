@@ -470,6 +470,8 @@ uniform int tok_n = 0;
 uniform vec2 tok_k = vec2(0.0);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
+#include "res://painter/shaders/painter_life_mist.gdshaderinc"
+
 global uniform vec4 foliage_sun;
 // How far below the shade colour the pool goes, and the seam's weight on sunlit ground (its full
 // weight is in the shade).
@@ -1710,7 +1712,17 @@ void fragment() {
 	EMISSION = glow_em;
 	f_lit = lit;
 	f_shd = shd;
-	f_cut = (cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end;
+	// Life round 10, mist_mode 2: the water's painted mist carried a short way onto the banks by the
+	// wet line (1 under the water, falling off past its edge), so it lies over both.
+	if (life_mist.x > 0.001 && !skirt) {
+		vec2 life_g = (xz - layer_grid_origin) / layer_grid_step;
+		vec2 life_uv = (life_g + 0.5) / vec2(textureSize(water_weights, 0));
+		float life_wet = grid_wd_on ? grid_wd_at(life_g).a : textureLod(water_weights, life_uv, 0.0).a;
+		float life_m = life_mist_cover(xz) * smoothstep(0.1, 0.6, life_wet);
+		f_lit = mix(f_lit, life_mist_color, life_m);
+		f_shd = mix(f_shd, life_mist_color * 0.85, life_m);
+	}
+	f_cut =(cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end;
 	f_edge = p_noise(p * 0.55 + 71.0);
 #ifdef PAINTER_DAB
 	vec3 contact = contact_at(p, xz, dab);

@@ -65,6 +65,15 @@ static func run(base: Node, step: Dictionary) -> String:
 			# Life round 1: the game's own life (PainterLife) shows only with "glife"; "life" is the
 			# probe's round 1 motes and mist.
 			PainterLife.enabled = dirs.has("glife")
+			# Life round 10: "mist0" to "mist3" pick PainterLife.mist_mode (0 without one),
+			# "mistoff" draws no mist (the motes stay).
+			PainterLife.mist_mode = PainterLife.MIST_PROBE
+			for dir: Variant in dirs:
+				var key := String(dir)
+				if key == "mistoff":
+					PainterLife.mist_mode = -1
+				elif key.begins_with("mist") and key.substr(4).is_valid_int():
+					PainterLife.mist_mode = key.substr(4).to_int()
 			_manager(base).apply_render_style()
 			var painter: Object = _manager(base).get("_painter")
 			var air: Object = painter.get("air") if painter != null else null
@@ -313,6 +322,38 @@ static func _sheet(step: Dictionary) -> String:
 	return "sheet %s (%dx%d) err %d missing %s" % [file, w * cols, h * rows, err, missing]
 
 
+## Life round 10: each ribbon's turn (radians), length and depth (its basis's x and z), noise phase
+## and drift (custom r, g) and height in the game's [param game] and the probe's [param probe], one
+## line per ribbon, then the first ribbon whose numbers differ (-1 for none).
+static func _ribbon_rows(game: MultiMesh, probe: MultiMesh) -> Array[String]:
+	var out: Array[String] = []
+	var first := -1
+	for i in mini(game.instance_count, probe.instance_count):
+		var a := _ribbon_row(game, i)
+		var b := _ribbon_row(probe, i)
+		if first < 0 and a != b:
+			first = i
+		out.append("ribbon %d game %s | probe %s" % [i, a, b])
+	out.append("first ribbon that differs: %d" % first)
+	return out
+
+
+static func _ribbon_row(mm: MultiMesh, i: int) -> String:
+	var t := mm.get_instance_transform(i)
+	var c := mm.get_instance_custom_data(i) if mm.use_custom_data else Color()
+	return (
+		"turn %.4f len %.3f depth %.3f phase %.4f drift %.4f y %.3f"
+		% [
+			atan2(-t.basis.x.z, t.basis.x.x),
+			t.basis.x.length(),
+			t.basis.z.length(),
+			c.r,
+			c.g,
+			t.origin.y,
+		]
+	)
+
+
 ## Life round 8: how many of the game's ribbons [param game] match the probe's [param probe],
 ## transform and custom data alike, and the largest gap between two origins (metres).
 static func _ribbon_match(game: MultiMesh, probe: MultiMesh) -> String:
@@ -357,6 +398,7 @@ static func _mist_info(base: Node) -> String:
 		lines.append("life bounds %s" % str(life.get("bounds")))
 		if found.size() >= 2:
 			lines.append(_ribbon_match(found[0].multimesh, found[1].multimesh))
+			lines.append_array(_ribbon_rows(found[0].multimesh, found[1].multimesh))
 	var seen := {}
 	for item in root.find_children("*", "GeometryInstance3D", true, false):
 		var geo := item as GeometryInstance3D
