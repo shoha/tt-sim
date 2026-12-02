@@ -20,8 +20,9 @@ uniform float clock = 0.0;
 uniform float amount = 0.0;
 uniform vec3 tint : source_color = vec3(1.0, 0.84, 0.6);
 uniform float gain = 1.3;
-// A tiny mote's and the largest disc's width, metres.
-uniform float tiny = 0.08;
+// A small mote's and the largest disc's width, metres. Life round 2: 0.08 m read as pinpoint specks
+// at the home view (about 78 px/m at 1080p, so a 3 px core); 0.18 m reads as a soft glint of light.
+uniform float tiny = 0.18;
 uniform float large = 0.5;
 // Metres a mote drifts over one life in a calm, and more per unit of sway.
 uniform float drift_calm = 0.4;
