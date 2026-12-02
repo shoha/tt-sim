@@ -24,8 +24,10 @@ uniform float gain = 1.0;
 // disc's visible core is about 0.43 of its quad, so 0.16 m reads as a 5 px glint and 0.4 m as a
 // 13 px soft disc (life round 3; 0.08 m read as pinpoint specks in round 2). Round 9 (the critic:
 // slightly larger and softer) 0.2 and 0.5 m, with a wider soft fall-off in fragment().
-uniform float small = 0.2;
-uniform float large = 0.5;
+// look-atmosphere-2 (the owner on board item 123: "the motes should be smaller"): 0.55 of that,
+// 0.11 and 0.28 m, the count and the glow unchanged.
+uniform float small = 0.11;
+uniform float large = 0.28;
 // Metres a mote drifts over one life in a calm, and more per unit of sway.
 uniform float drift_calm = 0.4;
 uniform float drift_sway = 2.0;
