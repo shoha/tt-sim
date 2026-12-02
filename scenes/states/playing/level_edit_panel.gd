@@ -332,6 +332,9 @@ func _update_foot() -> void:
 		_foot_tween.kill()
 	_foot.visible = shown
 	_foot.modulate.a = 1.0
+	# The card grows by the foot (and shrinks back): unfitted, the foot took its rows from the pane,
+	# whose scroll hid the Sky card's Advanced foldout and cut Fog's words to a sliver (critic r9).
+	_queue_fit()
 	if shown and is_inside_tree():
 		_foot.modulate.a = 0.0
 		_foot_tween = create_tween()

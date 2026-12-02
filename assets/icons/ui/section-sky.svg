@@ -9,13 +9,12 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- A sun peeking out from behind a cloud: the Sky section's pictures and light. No frame (it
-       read as an inbox), and the cloud sets it apart from the time pebble's plain sun. -->
-  <path d="M7.75 12.53a3.5 3.5 0 1 1 5.197 -3.638" />
-  <path d="M9.5 3v1" />
-  <path d="M3 9.5h1" />
-  <path d="M4.9 4.9l.7 .7" />
-  <path d="M14.1 4.9l-.7 .7" />
-  <path d="M4.9 14.1l.7 -.7" />
-  <path d="M11.26 20c-1.8 0 -3.26 -1.405 -3.26 -3.138c0 -1.733 1.46 -3.137 3.26 -3.137c.275 -1.233 1.256 -2.24 2.573 -2.641c1.316 -.4 2.769 -.135 3.811 .7c1.042 .833 1.513 2.105 1.239 3.338h.693c1.339 0 2.425 1.092 2.425 2.44c0 1.349 -1.086 2.441 -2.426 2.441h-8.315" />
+  <!-- A sun low over a horizon line with a few rays: the Sky section's pictures and light. No
+       cloud (beside Weather's rain cloud it read as a second forecast glyph, critic r9), and the
+       horizon sets it apart from the time pebble's plain sun. -->
+  <path d="M2.5 18h19" />
+  <path d="M7 18a5 5 0 0 1 10 0" />
+  <path d="M12 7.5v2.5" />
+  <path d="M6.7 12.7l-1.5 -1.5" />
+  <path d="M17.3 12.7l1.5 -1.5" />
 </svg>

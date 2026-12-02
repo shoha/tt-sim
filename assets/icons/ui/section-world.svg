@@ -9,9 +9,10 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- A landscape: a tall hill behind a lower one on the ground line, the World section's land,
-       scale and plant sway. -->
-  <path d="M3 19h18" />
-  <path d="M3 19c1 -4.7 2.6 -7.5 5 -7.5c1.3 0 2.3 .8 2.9 2.3" />
-  <path d="M8 19c1.5 -4.5 4 -7 7 -7c3 0 5.5 2.5 6 7" />
+  <!-- A mountain range: a tall pointed peak behind a lower one on the ground line, the World
+       section's land, scale and plant sway. Pointed, so it never reads as a dome or a hard hat
+       (critic r9: the two round hills did at 720). -->
+  <path d="M2.5 20h19" />
+  <path d="M3.5 20l6.5 -14l4.3 8.6" />
+  <path d="M11 20l5.5 -9l5 9" />
 </svg>

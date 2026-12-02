@@ -27,8 +27,6 @@ const CHIP_WIDTH := 56.0
 const CHIP_WIDTH_FORMATTED := 100.0
 const TICK_SIZE := 14.0
 const TICKS_HEIGHT := 16.0
-## The strip's opacity while a toggle row is off: its words fade with the SliderOff slider.
-const OFF_STRIP_ALPHA := 0.45
 const OVERRIDE_TOOLTIP := "Overridden. Right-click to reset to the preset value."
 ## The label column of a row on a sheet (Settings), so every tab's controls line up on one
 ## edge. A drawer row keeps the narrower label_min_width.
@@ -191,18 +189,33 @@ func slider_live() -> bool:
 	return editable and (_check == null or _check.button_pressed)
 
 
+## Whether this is a toggle row switched off: its slider is drawn off and its words take the
+## off ink (strip_color).
+func is_off() -> bool:
+	return editable and _check != null and not _check.button_pressed
+
+
+## The ink of the words and marks under the slider: the soft caption ink, or while the row is off
+## the one "off" ink every card uses (TEXT_OFF's paper token, INK_OFF, as the disabled Drop bridge
+## tile's words: 6.4:1 on the card's raised parchment, 5.4 on the parchment). A faded soft ink
+## read 2.5:1 and below at 720 (critic r9 P1; UI_TASTE C6, G7).
+func strip_color() -> Color:
+	if is_off():
+		return ThemeColors.PAPER_ROLES[ThemeColors.TEXT_OFF]
+	return ThemeColors.of(_ticks, ThemeColors.TEXT_SOFT)
+
+
 ## A toggle row's slider is drawn off (SliderOff) and takes no input while its check is off, so
 ## a switched-off effect never shows a live value. Its words under the slider (Fog's Thin and
-## Thick) fade with it, so no part of the off slider stays in full ink (critic r6 P3).
+## Thick) take the off ink with it (strip_color), so no part of the off slider stays in full ink.
 func _refresh_slider_state() -> void:
 	if _slider == null:
 		return
 	var live := slider_live()
 	_slider.editable = live
-	var off := not live and editable
-	_slider.theme_type_variation = &"SliderOff" if off else &""
+	_slider.theme_type_variation = &"SliderOff" if is_off() else &""
 	if _ticks:
-		_ticks.modulate.a = OFF_STRIP_ALPHA if off else 1.0
+		_ticks.queue_redraw()
 	if _chip:
 		_chip.editable = live
 
@@ -535,7 +548,7 @@ func _word_width(text: String) -> float:
 
 
 func _on_ticks_draw() -> void:
-	var soft := ThemeColors.of(_ticks, ThemeColors.TEXT_SOFT)
+	var soft := strip_color()
 	var left := _slider.position.x
 	var width := _slider.size.x
 	for i in range(ticks.size()):

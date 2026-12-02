@@ -133,6 +133,40 @@ func test_section_focus_word_never_moves_the_row() -> void:
 	assert_false(hud.focus_word.visible, "gone with the focus")
 
 
+## The Sky card with its foot showing (critic r9 P2): the first change brings Revert look and Save
+## look in, and the card grows by them, so every row keeps its height and the Advanced foldout stays
+## on the card. Unfitted, the foot took its room from the pane, whose scroll cut Fog's Thin and
+## Thick to a sliver and hid the foldout (Show values moved up about 50 px).
+func test_the_look_foot_grows_the_card_and_keeps_every_row() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	drawer._on_rail_item_pressed(&"sky")
+	await _settle()
+	var pane := drawer._stack.get_pane(&"sky")
+	var clean_height := drawer._panel.size.y
+	drawer._mark_dirty()
+	await _settle()
+	assert_true(drawer._foot.is_visible_in_tree(), "the foot shows")
+	var grown := drawer._panel.size.y - clean_height
+	assert_gte(grown + SLACK_PX, drawer._foot.size.y, "the card grows by the foot (%.1f)" % grown)
+	_assert_above("sky with its foot", pane, drawer.content_container)
+	var foldouts := pane.find_children("*", "Foldout", true, false)
+	assert_eq(foldouts.size(), 1, "the Advanced foldout")
+	for node in foldouts:
+		assert_true((node as Control).is_visible_in_tree(), "Advanced stays on the card")
+	for node in pane.find_children("*", "PropertyRow", true, false):
+		var row := node as PropertyRow
+		if row.is_visible_in_tree():
+			var least := row.get_combined_minimum_size().y
+			assert_gte(row.size.y + SLACK_PX, least, "%s keeps its height" % row.label)
+	# Unscrolled, a squeezed pane runs on under the scroll's edge into Show values and the foot.
+	var values_top := drawer.values_toggle.get_global_rect().position.y
+	assert_gte(values_top + SLACK_PX, pane.get_global_rect().end.y, "the pane ends above its foot")
+
+
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 	var layer := CanvasLayer.new()
 	_host.add_child(layer)

@@ -15,6 +15,8 @@ const KINDS := [
 	["snow", "Snow", "snowflake"],
 	["wind", "Wind", "wind"],
 ]
+## The words over the Rain, Snow and Wind tiles: what the table's air is doing.
+const KINDS_CAPTION := "In the air"
 const DEFAULT_INTENSITY := 0.5
 const REROLL_TIP := (
 	"Draw a different pattern of gusts: the same wind strength and direction, with the fronts "
@@ -34,6 +36,8 @@ var _rng := RandomNumberGenerator.new()
 
 func _build() -> void:
 	_add_heading("Weather")
+	# The first row's caption, as every card's first row has one (critic r9 P3).
+	_add_caption(KINDS_CAPTION)
 	_tiles = TileRow.new()
 	_tiles.multi_select = true
 	for spec in KINDS:
@@ -64,7 +68,7 @@ func _build_wind_controls() -> void:
 	for preset_name in WindPresets.PRESET_ORDER:
 		_wind_presets.add_tile(
 			StringName(preset_name),
-			preset_name.capitalize(),
+			WindPresets.word(preset_name),
 			"wind",
 			WindPresets.preset_tooltip(preset_name)
 		)
