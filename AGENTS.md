@@ -186,8 +186,10 @@ After editing files, format them so output matches project style. See `.cursor/r
   the incremental rebuild takes seconds, a first build with godot-cpp about a minute; the result
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
   `ttscatter 10 curves water chunk fields wfield2 terra` or `test_scatter_native` fails, and
-  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 26 water layer rect` since
-  card water-held-tiles (`wl_rect` now covers every change kind 7 reads, WL, LN and H2, so a held
+  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 27 chute water level` since
+  card water-chute-dry (WL follows a chute's ramp in its channel, and a river channel holding a
+  sample over the ground wets it even where another river's bank cut controls it), before that
+  `terra 26 water layer rect` since card water-held-tiles (`wl_rect` now covers every change kind 7 reads, WL, LN and H2, so a held
   pond's carve inside its old reach uploads its tiles; before it, card water-tiles-build's live
   water tile layers, `tile_bytes` kinds 6 and 7, over water-data-model's drawn river and dabbed pond
   kinds 18 and 19: rebuild `native/` after pulling it), or the terra tests fail):

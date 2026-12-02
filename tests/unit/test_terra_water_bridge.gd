@@ -136,17 +136,28 @@ func test_the_wet_set_matches_the_derive_but_at_the_shore() -> void:
 			core[k] = 1 if wl[o] > h2[o] else 0
 			today[k] = 1 if doc.heights[k] < levels[k] else 0
 			wet += core[k]
+	# Card water-chute-dry: on a chute's ramp the derive's WL follows the chute's line, but the
+	# document's bodies are one flat level per reach (MapDocument.water_bodies, which
+	# WaterGeometry.levels rasterises), so a ramp has no body level; the Classic look draws it as
+	# the riffle sheet between the two reaches. Wetting it here would need a sloped per-sample level
+	# in the document's water model and every reader of it, so the ramp's samples on the chute's
+	# line (TerraCorpus.water_law) are left out of the comparison.
+	var on_line: PackedByteArray = TerraCorpus.water_law(derive, doc, 0.05)["on_line"]
 	var differ := 0
 	var inland := 0
+	var ramp := 0
 	for b in nz:
 		for a in nx:
 			var k := b * nx + a
 			if core[k] == today[k]:
 				continue
+			if on_line[2 * b * w + 2 * a] == 1:
+				ramp += 1
+				continue
 			differ += 1
 			inland += 0 if _on_shore(core, today, nx, nz, a, b) else 1
-	var said := "wet set: %d derive-wet samples, %d differ, %d of them off the shore"
-	gut.p(said % [wet, differ, inland])
+	var said := "wet set: %d derive-wet samples, %d differ, %d of them off the shore, %d on ramps"
+	gut.p(said % [wet, differ, inland, ramp])
 	assert_gt(wet, 1000, "the corpus has water")
 	assert_eq(inland, 0, "only shoreline samples differ")
 	assert_lt(differ, wet / 10, "a thin band")

@@ -155,6 +155,9 @@ const FLOWER_SHORE_THIN := 0.5
 ## by a held stroke's give-way too (held_shore_clear): flowers (1 - FLOWER_SHORE_THIN) stay, shrubs
 ## (SHRUB_SHORE_KEEP) go.
 const HELD_SHORE_KEEP := 0.4
+## The held give-way's depth (metres) over which a plant's vertex, or a solid whole, gives way to
+## the arriving water (live_water_hide.gdshaderinc LIVE_WATER_GIVE_DEPTH; held_solid_keep()).
+const LIVE_GIVE_DEPTH_M := 0.08
 ## Species kind the flower thinning applies to, and the role bit it sets.
 const FLOWER_KIND := "flower"
 const FLOWER_BIT := 32
@@ -385,6 +388,16 @@ static func held_wet_keep(role: int, bed: float, shore: float) -> float:
 	var dry := 1.0 - smoothstep(WET_CLEAR_START, WET_CLEAR_FULL, bed)
 	var ring := smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore)
 	return dry * (1.0 - held_shore_clear(role) * ring)
+
+
+## The scale a still solid (rock, log, litter) of plan role `role` keeps under a held stroke at wet
+## dressing `bed`, `shore` with the water `depth` metres deep at its origin (the CPU twin of
+## live_solid_keep at full strength; tests): the finished rule's keep, but only once the water
+## stands there (the plants' give-way's depth ease), so a solid ahead of the water or on a film
+## stands.
+static func held_solid_keep(role: int, bed: float, shore: float, depth: float) -> float:
+	var give := 1.0 - smoothstep(0.0, LIVE_GIVE_DEPTH_M, depth)
+	return maxf(held_wet_keep(role, bed, shore), give)
 
 
 ## held_shore_clear() of the species rule `rule` (AuthoredScatter's species record).

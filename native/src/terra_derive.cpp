@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 26 water layer rect";
+	return "terra 27 chute water level";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {

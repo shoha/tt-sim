@@ -1805,6 +1805,9 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 			double h = H0[o];
 			double cut = 1e30, fill = -1e30, ctrl_c = 1e30, ctrl_l = 0.0, ctrl_b = 0.0;
 			bool ctrl = false, ctrl_zone = false;
+			// The water level of each river channel over the sample (its ctrl_b), for the WL below.
+			double chans[8];
+			int n_chans = 0;
 			for (int ri : near_rivers) {
 				const River &rv = w.rivers[ri];
 				double best = 1e30, bt = 0.0;
@@ -1824,7 +1827,8 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				}
 				// The bed follows the carve's level line (River::chute: down a chute's ramp, else
 				// across a step over its one segment); the water stands at the nearer point's
-				// reach, so WL holds one level per reach (the bridge's bodies).
+				// reach, so WL holds one level per reach (the bridge's bodies), but in a chute's
+				// channel, where it follows the line down the ramp (below).
 				double L = rv.chute[bk] + (double(rv.chute[bk + 1]) - rv.chute[bk]) * bt;
 				double Lw = bt < 0.5 ? rv.level[bk] : rv.level[bk + 1];
 				// On a chute's ramp the water meets the bank at the line, above the reach's level
@@ -1846,6 +1850,9 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				double hw = rv.hw;
 				double c, f = -1e30;
 				if (d < hw) {
+					if (n_chans < 8) {
+						chans[n_chans++] = Lb;
+					}
 					double u = d / hw;
 					c = L - rv.depth * (1.0 - u * u);
 				} else {
@@ -1902,11 +1909,27 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 			}
 			float out = float(hh);
 			H1[o] = out;
-			if (ctrl && ((ctrl_zone && out < float(ctrl_l)) || out >= float(ctrl_l))) {
-				WL[o] = float(ctrl_l);
-			} else {
-				WL[o] = out - 1.0f;
+			// In a chute's channel the water stands at the carve's level line, ctrl_b (card
+			// water-chute-dry): the ramp's bed is cut to that line, and the reach's level left the
+			// ramp's upper part dry (its bed stands up to the drop less the depth over the lower
+			// level), where the painted field drew the ramp's water over no bed and no wet hide.
+			// Off a ramp ctrl_b is the reach's (or the pond's) level and nothing changes.
+			const float wl_at = float(ctrl_zone ? ctrl_b : ctrl_l);
+			float wl = out - 1.0f;
+			if (ctrl && ((ctrl_zone && out < wl_at) || out >= wl_at)) {
+				wl = wl_at;
 			}
+			// Any river channel whose water stands over the ground holds the sample, the highest
+			// winning (TerraWaterField's fill draws the same): at a join the receiver's bank can cut
+			// lower than the tributary's channel and control the sample, which left the end of a
+			// chute's ramp over that bank dry under the drawn water.
+			for (int q = 0; q < n_chans; q++) {
+				const float lq = float(chans[q]);
+				if (out < lq && (wl <= out || lq > wl)) {
+					wl = lq;
+				}
+			}
+			WL[o] = wl;
 			LN[o] = ctrl ? float(ctrl_l) : NO_LEVEL;
 		}
 	}

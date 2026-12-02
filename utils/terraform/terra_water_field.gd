@@ -8,10 +8,10 @@ extends RefCounted
 ## PainterWaterField and painter_water.gdshader as today's field does.
 ##
 ## The model. Per document sample (the derive's even samples): the surface is WL where WL stands
-## over the ground (one level per reach, a pond's level), DRY elsewhere. Each river of
-## water_records() (its downstream line, its carve's level line "chute", its half width and depth)
-## gets an arc table the way WaterFieldStroke.table makes one: the surface along the arc is the
-## level line (a chute eases down its ramp, which WL's one level per reach leaves dry), and below a
+## over the ground (a reach's level, on a chute's ramp the chute's line, a pond's level), DRY
+## elsewhere. Each river of water_records() (its downstream line, its carve's level line "chute",
+## its half width and depth) gets an arc table the way WaterFieldStroke.table makes one: the surface
+## along the arc is the level line (a chute eases down its ramp, as WL does there), and below a
 ## fall record's lip it follows WaterCarve.fall_shape, today's soft lip (the water curves over and
 ## down, never a step); the riffle white, the brink and face core, the foot foam and the foot
 ## coordinate are WaterFieldStroke.table's formulas over the record's drop. The native fill

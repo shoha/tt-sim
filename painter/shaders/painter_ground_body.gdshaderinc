@@ -456,6 +456,8 @@ const float DAB_ORDER_M = 0.001;
 const float DAB_BAND_M = 0.3;
 uniform highp sampler2D dab_lobes : filter_nearest, repeat_disable;
 const int DAB_ROW = 256;
+// A held Water stroke's water (live_dab_keep): the dab of a body the finished scatter drops goes with it.
+#include "res://shaders/live_water_hide.gdshaderinc"
 // A long body's outline (a log) carries half the line its foot is a strip round in its third
 // texel's z and w: its foot is the distance from that line. A body wholly in shade has no mark of
 // its own: the owner judged "Fine: the cast shadow grounds them" (card painter-terrain-contact; a
@@ -1112,6 +1114,10 @@ void vertex() {
 	// A dab's vertex: its slot for the pixels, and the ground's own point.
 	v_site = CUSTOM3.w;
 	v_loss = CUSTOM3.y;
+	// Under a held Water stroke the patch draws in toward its foot's centre as its body sinks
+	// (live_dab_keep; VERTEX.xz and the centre are both map XZ in the terrain's frame).
+	vec2 foot = dab_lobe_of(CUSTOM3.w, 0).xy;
+	VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep((MODEL_MATRIX * vec4(foot.x, VERTEX.y, foot.y, 1.0)).xyz));
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_wy = wp.y;
 	// Toward the eye along the pixel's ray (an orthographic camera's is its direction): the
