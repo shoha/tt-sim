@@ -114,6 +114,7 @@ func test_a_toast_action_runs_once_and_dismisses() -> void:
 func test_an_event_toast_wears_its_icon_and_a_stack_aligns() -> void:
 	var toasts: ToastContainer = TOAST_SCENE.instantiate()
 	add_child_autofree(toasts)
+	var glyph: String = EventPresets.DROP_BRIDGE_ICONS[EventPresets.DROP_BRIDGE_GLYPH]
 	toasts.show_toast(
 		"The bridge fell",
 		ToastContainer.ToastType.INFO,
@@ -121,7 +122,7 @@ func test_an_event_toast_wears_its_icon_and_a_stack_aligns() -> void:
 		"",
 		Callable(),
 		"",
-		"bridge-broken"
+		glyph
 	)
 	toasts.show_toast(
 		"The trees fell for everyone at the table",
@@ -132,7 +133,8 @@ func test_an_event_toast_wears_its_icon_and_a_stack_aligns() -> void:
 	)
 	var shown: Array = toasts._active_toasts
 	var icon := (shown[0] as Control).find_child("Icon", true, false) as TextureRect
-	assert_eq(icon.texture, IconButton.load_icon("bridge-broken"), "the event's picture")
+	assert_not_null(icon.texture, "the glyph loads")
+	assert_eq(icon.texture, IconButton.load_icon(glyph), "the event's picture")
 	var info: Array = ToastContainer.KINDS[ToastContainer.ToastType.INFO]
 	assert_eq(icon.self_modulate, ThemeColors.GLASS_ROLES[info[1]], "in the kind's tint")
 	await wait_frames(2)
