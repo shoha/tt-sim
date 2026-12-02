@@ -196,6 +196,7 @@ const TEST_PREFIXES: Array[String] = [
 	"_clipmap3_",
 	"_clipmap4_",
 	"_p3shore_",
+	"_look-atmosphere_",
 ]
 const NET_PREFIX := "_nettest_"
 const BASIN := {"id": 21, "at": [-17, -14], "r": 4.0, "depth": "waist"}

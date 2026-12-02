@@ -65,8 +65,10 @@ const NUMBER_PROPS: Array[String] = ["sun-energy", "ambient-energy"]
 ## dry leaves (PainterTreeTones), and the
 ## buildings' walls and timber (PainterBuildings: plaster, a stone wall, log and board walls, the
 ## beams, frames and doors) and the water's (PainterWater: the three depth bands of the wash, the
-## lighter and the darker stroke, the white water, the sun's glint and the ice).
+## lighter and the darker stroke, the white water, the sun's glint and the ice), and the valley
+## air's (PainterScene.valley_air_color: the air that settles in the map's hollows, by the hour).
 const DEFAULT_ROLES: Array[String] = [
+	"valley-air",
 	"needle",
 	"plaster",
 	"wall-stone",
@@ -165,8 +167,18 @@ const DEFAULT_ROLES: Array[String] = [
 ## The painted key light (PainterScene.key_rotation; 0 leaves the level's sun as it is): the
 ## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
 ## elevation in degrees, the key turned to the far side of the sky while the sun is under the
-## horizon (moon-el).
+## horizon (moon-el). The valley air's strength (valley-air-amount: how much of the air the lowest
+## ground takes, 0 for none; PainterScene.valley_air_amount) and the far darks' (far-air-amount:
+## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount). The
+## life in the air (PainterLife.life_amounts): the share of the sunlit motes that show
+## (mote-amount, 0 to 1), the mist on the water while the sun stands east of noon (mist-amount)
+## and after it (dusk-mist-amount).
 const DEFAULT_NUMBERS: Array[String] = [
+	"valley-air-amount",
+	"far-air-amount",
+	"mote-amount",
+	"mist-amount",
+	"dusk-mist-amount",
 	"shade-hue",
 	"shade-pull",
 	"shade-depth",

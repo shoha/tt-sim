@@ -204,6 +204,9 @@ static func covered_shaders() -> PackedStringArray:
 	var all := base_shaders()
 	all.append_array(bare_shaders())
 	all.append(SKY)
+	# The air's life (PainterLife): the motes and the mist ribbons, sampled in collect().
+	all.append(PainterLife.MOTE_SHADER)
+	all.append(PainterLife.MIST_SHADER)
 	return all
 
 
@@ -393,6 +396,10 @@ static func collect(bare: bool) -> Array[Dictionary]:
 	_add(samples, "water", WATER, LAYOUT_PLAIN, 0)
 	_add(samples, "water_framed", WATER, LAYOUT_WATER, FRAME_FLAGS)
 	_add(samples, "waterfall", WATERFALL, LAYOUT_FALL, FRAME_FLAGS)
+	# Painted life (PainterLife): the mist ribbons are plain meshes, the motes one MultiMesh.
+	_add(samples, "life_mist", PainterLife.MIST_SHADER, LAYOUT_PLAIN, 0)
+	_add(samples, "life_mote", PainterLife.MOTE_SHADER, LAYOUT_PLAIN, 0)
+	samples[-1]["multimesh"] = true
 	return samples
 
 
