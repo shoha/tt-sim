@@ -313,6 +313,28 @@ static func _sheet(step: Dictionary) -> String:
 	return "sheet %s (%dx%d) err %d missing %s" % [file, w * cols, h * rows, err, missing]
 
 
+## Life round 8: how many of the game's ribbons [param game] match the probe's [param probe],
+## transform and custom data alike, and the largest gap between two origins (metres).
+static func _ribbon_match(game: MultiMesh, probe: MultiMesh) -> String:
+	var same := 0
+	var gap := 0.0
+	var custom := game.use_custom_data and probe.use_custom_data
+	for i in mini(game.instance_count, probe.instance_count):
+		var a := game.get_instance_transform(i)
+		var b := probe.get_instance_transform(i)
+		gap = maxf(gap, a.origin.distance_to(b.origin))
+		var data_same := (
+			not custom
+			or game.get_instance_custom_data(i).is_equal_approx(probe.get_instance_custom_data(i))
+		)
+		if a.is_equal_approx(b) and data_same:
+			same += 1
+	return (
+		"game vs probe ribbons: %d of %d/%d the same (custom data %s), largest origin gap %.5f m"
+		% [same, game.instance_count, probe.instance_count, str(custom), gap]
+	)
+
+
 ## Life round 7: where the game's and the probe's mist ribbons sit against the water's surface
 ## (PainterLife.water_boxes(), the zones' tops) and how the mist and the water draw (render
 ## priority, the shader's render_mode, the drawn water's height).
@@ -331,6 +353,10 @@ static func _mist_info(base: Node) -> String:
 				found.append(node)
 	for node in found:
 		lines.append(_ribbon_line(node, boxes))
+	if is_instance_valid(life):
+		lines.append("life bounds %s" % str(life.get("bounds")))
+		if found.size() >= 2:
+			lines.append(_ribbon_match(found[0].multimesh, found[1].multimesh))
 	var seen := {}
 	for item in root.find_children("*", "GeometryInstance3D", true, false):
 		var geo := item as GeometryInstance3D

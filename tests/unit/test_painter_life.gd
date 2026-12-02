@@ -88,6 +88,56 @@ func test_water_boxes_and_mote_count() -> void:
 	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(900, 1, 900))), PainterLife.MOTE_MAX)
 
 
+## The mist's grid follows the map's own bounds (life round 8): on the probe's 88 m map centred on
+## the world origin it is the probe's grid; on a 100 x 60 m map whose corner is the origin a pond
+## near the far corner gets every ribbon (the probe's square about the origin never reached it).
+func test_mist_follows_the_map_bounds() -> void:
+	var n := PainterLife.MIST_GRID
+	var probe_map := AABB(Vector3(-45.72, -7.55, -45.72), Vector3(91.44, 7.55, 91.44))
+	var square := PainterLife.mist_grid(probe_map)
+	assert_eq(square.size(), n * n)
+	var first := lerpf(-44.0, 44.0, 0.5 / float(n))
+	var near := Vector2(1e-5, 1e-5)
+	assert_almost_eq(square[0], Vector2(first, first), near, "the probe's grid on its map")
+	var last := lerpf(-44.0, 44.0, (float(n) - 0.5) / float(n))
+	assert_almost_eq(square[n * n - 1], Vector2(last, last), near)
+	var map := AABB(Vector3(0, -3, 0), Vector3(100, 4, 60))
+	var inside := true
+	for at in PainterLife.mist_grid(map):
+		inside = inside and map.has_point(Vector3(at.x, 0.0, at.y))
+	assert_true(inside, "the grid covers the map")
+	# Flat ground at 0 in four slabs round a 30 x 22 m hole near the far corner, and under it all a
+	# pond bed 2 m down.
+	var slabs: Array[Rect2] = [
+		Rect2(0, 0, 100, 35), Rect2(0, 35, 65, 25), Rect2(95, 35, 5, 25), Rect2(65, 57, 30, 3)
+	]
+	slabs.append(Rect2(0, 0, 100, 60))
+	var body := StaticBody3D.new()
+	for k in slabs.size():
+		var box := BoxShape3D.new()
+		box.size = Vector3(slabs[k].size.x, 1.0, slabs[k].size.y)
+		var collider := CollisionShape3D.new()
+		collider.shape = box
+		var top := -2.0 if k == slabs.size() - 1 else 0.0
+		collider.position = Vector3(slabs[k].get_center().x, top - 0.5, slabs[k].get_center().y)
+		body.add_child(collider)
+	_root.add_child(body)
+	var life := PainterLife.new()
+	_root.add_child(life)
+	add_child(_root)
+	life.place(map, Vector2(-2.0, 0.0))
+	await wait_physics_frames(PainterLife.SETTLE_FRAMES + 4)
+	remove_child(_root)
+	assert_eq(life.ribbons, PainterLife.MIST_MAX)
+	assert_eq(life.mist_origins.size(), life.ribbons)
+	var pond := Rect2(65, 35, 30, 22)
+	var over := 0
+	for at in life.mist_origins:
+		if pond.has_point(Vector2(at.x, at.z)):
+			over += 1
+	assert_eq(over, life.ribbons, "every ribbon over the pond: %s" % str(life.mist_origins))
+
+
 ## The life node draws under Painted and hides outside it; the debug switch zeroes it.
 func test_life_draws_only_under_painted() -> void:
 	var level := LevelData.new()
