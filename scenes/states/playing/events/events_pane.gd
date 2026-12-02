@@ -70,6 +70,8 @@ const NO_BRIDGE := "No bridge on this map"
 ## The rail hub Brushes leave out: its one entry in play is the Start a fire preset.
 const FIRE_IN_PRESETS := FireTool.ID
 const TOOL_TILE_SIZE := Vector2(64, 56)
+## A Happenings tile: a Brushes tile with room for a two-line name.
+const PRESET_TILE_SIZE := Vector2(64, 72)
 const TOOL_COLUMNS := 3
 const BIOME_COLUMNS := 3
 ## Each brush's gesture line. Water and Bridge show theirs in place of their authoring panes'
@@ -189,13 +191,26 @@ func _ready() -> void:
 	add_child(notice)
 	preset_field = _tiles_field("EventsPresetField", EventPresets.HEADING, EventPresets.all())
 	# Each Happenings name stands at least 12 px from its rim ("Topple trees" stood about 5 px
-	# from it, critic r3 P2): the row takes fewer, wider tiles rather than crowd a label.
+	# from it, critic r3 P2), on two lines, so the three stand as three equal tiles in one row (a
+	# one-line fit took two columns and left an empty cell, critic r6 P3).
 	preset_field.tiles.label_side_pad = 12.0
+	preset_field.tiles.wrap_labels = true
+	preset_field.tiles.tile_min_size = PRESET_TILE_SIZE
+	preset_field.tiles.columns = EventPresets.all().size()
 	add_child(preset_field)
 	preset_note = _caption("EventsPresetNote", NO_BRIDGE)
-	# A status, not a heading: a step quieter than "Happenings" and "Brushes" (critic r3 P3).
+	# A status, not a heading: a step quieter than "Happenings" and "Brushes" (critic r3 P3). It is
+	# Drop bridge's own reason, under its tile and as wide (critic r6 P3: it read as the row's).
 	preset_note.theme_type_variation = &"CaptionQuiet"
 	preset_note.visible = false
+	preset_note.size_flags_horizontal = Control.SIZE_SHRINK_END
+	preset_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	preset_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var drop := preset_field.tiles.get_node_or_null(NodePath(String(EventPresets.COLLAPSE)))
+	if drop is Control:
+		(drop as Control).resized.connect(
+			func() -> void: preset_note.custom_minimum_size.x = (drop as Control).size.x
+		)
 	add_child(preset_note)
 	tool_field = _tiles_field("EventsToolField", "Brushes", [])
 	for hub: Dictionary in brush_hubs():
@@ -297,6 +312,11 @@ func show_tool(tool_id: StringName, pressed: bool = true) -> void:
 	_set_size_row(path)
 	if tool_id == PaintTool.ID:
 		ensure_paint_tiles()
+	# An empty holder still takes the pane's gap: the card's foot stood about 10 px deeper than its
+	# sides with no brush armed (critic r6 P3).
+	_options_holder.visible = _options_holder.get_children().any(
+		func(child: Node) -> bool: return child is Control and (child as Control).visible
+	)
 
 
 ## Selects Start a fire's Shape tile for `shape` (IgniteMode.Shape; -1 leaves it) without

@@ -106,6 +106,33 @@ func test_one_play_card_open_at_a_time() -> void:
 	assert_true(hud.events_card.visible, "the Events card opens over no other card")
 
 
+## Keyboard focus never reflows the section row (critic r6 P3: Tab widened the focused pebble with
+## its word and shifted the row about 80 px): the word stands in a chip under the pebble.
+func test_section_focus_word_never_moves_the_row() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var hud := menu.get("hud") as PlayHud
+	hud.show()
+	hud.set_time("Noon", true, "")
+	await _settle()
+	var weather := hud.section_pebble(&"weather")
+	var sky := hud.section_pebble(&"sky")
+	assert_not_null(weather, "the Weather section pebble")
+	var before := [weather.global_position.x, sky.global_position.x, weather.size.x]
+	weather.grab_focus()
+	await _settle()
+	assert_true(weather.has_focus(true), "keyboard focus")
+	assert_eq([weather.global_position.x, sky.global_position.x, weather.size.x], before)
+	assert_true(hud.focus_word.visible, "the word chip shows")
+	var chip := hud.focus_word.get_global_rect()
+	assert_gt(chip.position.y, weather.get_global_rect().end.y, "under the pebble")
+	assert_almost_eq(chip.get_center().x, weather.get_global_rect().get_center().x, 1.0)
+	weather.release_focus()
+	await _settle()
+	assert_false(hud.focus_word.visible, "gone with the focus")
+
+
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
 	var layer := CanvasLayer.new()
 	_host.add_child(layer)

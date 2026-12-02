@@ -27,6 +27,8 @@ const CHIP_WIDTH := 56.0
 const CHIP_WIDTH_FORMATTED := 100.0
 const TICK_SIZE := 14.0
 const TICKS_HEIGHT := 16.0
+## The strip's opacity while a toggle row is off: its words fade with the SliderOff slider.
+const OFF_STRIP_ALPHA := 0.45
 const OVERRIDE_TOOLTIP := "Overridden. Right-click to reset to the preset value."
 ## The label column of a row on a sheet (Settings), so every tab's controls line up on one
 ## edge. A drawer row keeps the narrower label_min_width.
@@ -164,6 +166,7 @@ func _ready() -> void:
 	_sync_range()
 	_refresh_override()
 	_refresh_ticks()
+	_refresh_slider_state()
 
 
 func set_value_no_signal(new_value: float) -> void:
@@ -189,13 +192,17 @@ func slider_live() -> bool:
 
 
 ## A toggle row's slider is drawn off (SliderOff) and takes no input while its check is off, so
-## a switched-off effect never shows a live value.
+## a switched-off effect never shows a live value. Its words under the slider (Fog's Thin and
+## Thick) fade with it, so no part of the off slider stays in full ink (critic r6 P3).
 func _refresh_slider_state() -> void:
 	if _slider == null:
 		return
 	var live := slider_live()
 	_slider.editable = live
-	_slider.theme_type_variation = &"" if live or not editable else &"SliderOff"
+	var off := not live and editable
+	_slider.theme_type_variation = &"SliderOff" if off else &""
+	if _ticks:
+		_ticks.modulate.a = OFF_STRIP_ALPHA if off else 1.0
 	if _chip:
 		_chip.editable = live
 

@@ -9,10 +9,9 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- A tree standing on a measured ground line: the World section's scale and plant sway. -->
-  <path d="M8 9a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" />
-  <path d="M12 13v5" />
-  <path d="M3 18h18" />
-  <path d="M5 18v2" />
-  <path d="M19 18v2" />
+  <!-- A landscape: a tall hill behind a lower one on the ground line, the World section's land,
+       scale and plant sway. -->
+  <path d="M3 19h18" />
+  <path d="M3 19c1 -4.7 2.6 -7.5 5 -7.5c1.3 0 2.3 .8 2.9 2.3" />
+  <path d="M8 19c1.5 -4.5 4 -7 7 -7c3 0 5.5 2.5 6 7" />
 </svg>

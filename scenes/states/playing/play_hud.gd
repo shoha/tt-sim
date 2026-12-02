@@ -49,6 +49,9 @@ var leave_pebble: Pebble
 var events_card: PanelContainer
 ## The Events card's padded body, where the gameplay menu puts the pane.
 var events_body: MarginContainer
+## The keyboard-focused section's word, a chip under its pebble and outside the row's layout, so
+## Tab never moves the row (critic r6 P3: the focused pebble widened and the row shifted 80 px).
+var focus_word: PanelContainer
 
 var _left: VBoxContainer
 var _actions: HBoxContainer
@@ -59,6 +62,9 @@ var _section_pebbles: Dictionary = {}
 var _picked_section: StringName = &""
 ## The plate column's fade while the room card is open (fade_plates), replaced by the next.
 var _plates_fade: Tween
+var _focus_label: Label
+## The section pebble that holds keyboard focus, or null.
+var _focused_section: Pebble
 
 
 func _init() -> void:
@@ -183,8 +189,8 @@ func fade_plates(out: bool) -> void:
 
 ## The GM's Visuals sections, one small pebble each left of the time pebble (which is Sun), for
 ## `items` (LevelEditPanel.RAIL_ITEMS entries: id, icon, tooltip); a press calls `on_press` with
-## the section's id. A pebble is its icon at rest; it wears its word while its section is open or
-## it has keyboard focus, and its tooltip always says it.
+## the section's id. A pebble is always its icon alone; under keyboard focus its word stands in a
+## chip under it (focus_word), and its tooltip always says it.
 func add_sections(items: Array, on_press: Callable) -> void:
 	_sections = HBoxContainer.new()
 	_sections.name = "Sections"
@@ -200,6 +206,15 @@ func add_sections(items: Array, on_press: Callable) -> void:
 		pebble.focus_exited.connect(_word_section.bind(item.id))
 		_sections.add_child(pebble)
 		_section_pebbles[item.id] = pebble
+	focus_word = PanelContainer.new()
+	focus_word.name = "SectionFocusWord"
+	focus_word.theme_type_variation = &"TooltipPanel"
+	focus_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_word.visible = false
+	_focus_label = Label.new()
+	_focus_label.theme_type_variation = &"TooltipLabel"
+	focus_word.add_child(_focus_label)
+	add_child(focus_word)
 	_sections.minimum_size_changed.connect(_layout)
 	_sections.visible = time_pebble.chevron
 	_layout.call_deferred()
@@ -229,13 +244,33 @@ func settle() -> void:
 		_sections.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 
-## A section pebble wears its word while it holds keyboard focus. Open, it reads picked and the
-## card's heading under it names the section, so a click never widens it: the row stays still
-## under the pointer (critic r3 P2, the clicked icon jumped about 80 px) and the name is not said
-## twice (r3 P3). A click's focus is hidden focus, which has_focus(true) does not count.
-func _word_section(id: StringName) -> void:
-	var pebble := _section_pebbles[id] as Pebble
-	pebble.words = pebble.hint if pebble.has_focus(true) else ""
+## A section pebble is its icon alone: open, it reads picked and the card's heading under it names
+## the section, so a click never widens it (critic r3 P2, the clicked icon jumped about 80 px).
+## Under keyboard focus its word stands in a chip under it (focus_word), never in the pebble, so
+## Tab never moves the row either (r6 P3). A click's focus is hidden focus, which has_focus(true)
+## does not count.
+func _word_section(_id: StringName) -> void:
+	_focused_section = null
+	for key: StringName in _section_pebbles:
+		var pebble := _section_pebbles[key] as Pebble
+		if pebble.has_focus(true):
+			_focused_section = pebble
+	focus_word.visible = _focused_section != null
+	if _focused_section != null:
+		_focus_label.text = _focused_section.hint
+		_place_focus_word()
+
+
+## The focus chip centred under its pebble, kept on the canvas.
+func _place_focus_word() -> void:
+	if _focused_section == null or not focus_word.visible:
+		return
+	var chip := focus_word.get_combined_minimum_size()
+	focus_word.size = chip
+	var pebble := _focused_section
+	var centre := _sections.position.x + pebble.position.x + pebble.size.x * 0.5
+	var x := clampf(roundf(centre - chip.x * 0.5), EDGE, maxf(EDGE, size.x - EDGE - chip.x))
+	focus_word.position = Vector2(x, _sections.position.y + pebble.size.y + GAP)
 
 
 ## The rect the compass stands under (CameraCompass.SHELF_GROUP): the time pebble's, in canvas
@@ -290,6 +325,7 @@ func _layout() -> void:
 	if sections.x > 0.0:
 		_sections.size = sections
 		_sections.position = Vector2(time_pebble.position.x - GAP - sections.x, EDGE)
+		_place_focus_word()
 	var leave_size := leave_pebble.get_combined_minimum_size()
 	leave_pebble.size = leave_size
 	leave_pebble.position = canvas - Vector2(EDGE, EDGE) - leave_size
