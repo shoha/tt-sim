@@ -12,10 +12,13 @@ extends GutTest
 const RIVER_ID := 1
 
 var _rigs: Array[TerraRig] = []
+## The handover's wall-clock cap as the game sets it, restored after each test.
+var _cap := TerraBridgeLive.handover_cap_usec
 
 
 func after_each() -> void:
 	TerraCore.switch_override = null
+	TerraBridgeLive.handover_cap_usec = _cap
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -220,6 +223,9 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	TerraCore.switch_override = true
+	# The hand-over's asserts count frames, not wall-clock time: a slow runner's stepped frames must
+	# not reach the cap and release the give-way early (CI on 4b63fe52).
+	TerraBridgeLive.handover_cap_usec = 60000000
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")

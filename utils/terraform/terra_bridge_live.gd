@@ -24,8 +24,9 @@ extends RefCounted
 ## and its own frame; the painted water notes its installs.
 
 ## How long the handover (hand_over) waits for the finished scatter's work to start before it gives
-## the plants back anyway.
-const HANDOVER_CAP_USEC := 3000000
+## the plants back anyway. A var, not a const: a headless test on a slow runner raises it, since
+## its stepped frames can take longer than the cap on wall-clock time.
+static var handover_cap_usec := 3000000
 
 ## The pointer frame of the held derive landing now (TerraBridge.land), read by the painted water's
 ## follow for its log; -1 outside a live landing.
@@ -132,7 +133,7 @@ static func drop(bridge: TerraBridge, keep_plants := false) -> void:
 ## drop at R+0.06 s, a few frames with nothing running, the regeneration's shrinks from R+0.16 s
 ## to about R+1.2 s), so a handover that took any regeneration for the takeover released in that
 ## gap and let the grass back over the water for a second. If no shrink starts within
-## HANDOVER_CAP_USEC (a stroke through no plants), the give-way goes then, and says so.
+## handover_cap_usec (a stroke through no plants), the give-way goes then, and says so.
 static func hand_over(bridge: TerraBridge) -> void:
 	if not WaterGrid.handed() or bridge.live_hold or bridge.water_pending():
 		return
@@ -142,7 +143,7 @@ static func hand_over(bridge: TerraBridge) -> void:
 	if settling(bridge):
 		return
 	if not _handover_seen:
-		if Time.get_ticks_usec() - _handover_usec < HANDOVER_CAP_USEC:
+		if Time.get_ticks_usec() - _handover_usec < handover_cap_usec:
 			return
 		print("TerraBridgeLive.hand_over: no shrinks since the drop; the give-way goes at the cap")
 	_handover_seen = false
