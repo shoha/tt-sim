@@ -55,13 +55,25 @@ const MIST_SEED := 7
 const PROBE_MOTES := 900
 const PROBE_MOTE_DRAWS := 7
 const MIST_CULL_MARGIN := 200.0
-const MIST_HEIGHT := 0.35
+## Life round 9 (the critic: bands cut at the waterline): the ribbons hang higher, turn more and
+## run deeper than the probe's, and the shader feathers them where the bank rises through them, so
+## the mist lies over the water and spills a little onto the banks.
+const MIST_HEIGHT := 0.7
+const MIST_TURN := 4.0
+const MIST_DEEPEN := 2.2
 const MIST_RAY_UP := 4.0
 const MIST_RAY_DOWN := 0.5
 ## How far the mist's colour is mixed from the hour's haze toward white (the spike's 0.55), the
 ## opacity per unit of the sheet's amount (the spike's 0.5 at the morning's 0.64), and the most of
 ## the amount the sheet can ask for.
 const MIST_LIFT := 0.55
+## The mist is light added to the frame (life round 9; mixed toward the warm haze it read as a
+## lilac sheen over the blue water): a cool white taking MIST_HUE of the hour's lifted haze, so
+## it brightens the water without draining its blue.
+const MIST_COOL := Color(0.74, 0.86, 1.0)
+const MIST_HUE := 0.15
+## The power the mist's amount is eased by before it sets the opacity (1 is the sheet's own fade).
+const MIST_TAIL := 0.6
 const MIST_OPACITY := 0.5 / 0.64
 const MIST_MAX_AMOUNT := 0.8
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
@@ -106,6 +118,8 @@ func _init() -> void:
 	top_level = true
 	_mote_material.shader = load(MOTE_SHADER)
 	_mist_material.shader = load(MIST_SHADER)
+	# Added light drawn after the water (life round 9), so the water's blend never covers it.
+	_mist_material.render_priority = 1
 	set_physics_process(false)
 
 
@@ -148,7 +162,10 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 	mote_amount = amounts.x
 	mist_amount = amounts.y
 	_mote_material.set_shader_parameter(&"amount", mote_amount)
-	_mist_material.set_shader_parameter(&"amount", mist_amount * MIST_OPACITY)
+	# The sheet's amount eased by MIST_TAIL (life round 9), so a faint trace lasts to mid-morning
+	# and the mist reads as burning off rather than gone by 10:00.
+	var eased := MIST_MAX_AMOUNT * pow(mist_amount / MIST_MAX_AMOUNT, MIST_TAIL)
+	_mist_material.set_shader_parameter(&"amount", eased * MIST_OPACITY)
 	if sheet.has(mood):
 		_mist_material.set_shader_parameter(&"mist_color", mist_color(sheet, mood, elevation))
 	visible = mote_amount > 0.0 or mist_amount > 0.0
@@ -168,11 +185,12 @@ static func life_amounts(
 	return Vector2(clampf(motes, 0.0, 1.0), clampf(mist, 0.0, MIST_MAX_AMOUNT))
 
 
-## The mist's colour: the sheet's haze (the hour's far air) mixed MIST_LIFT of the way to white,
-## as the spike mixed it, so the mist is a pale light with the hour's hue. Pure.
+## The mist's colour: MIST_COOL taking MIST_HUE of the sheet's haze (the hour's far air) mixed
+## MIST_LIFT of the way to white, so the mist is a cool luminous white with a hint of the hour.
+## Pure.
 static func mist_color(sheet: Dictionary, mood: String, elevation: float) -> Color:
 	var haze := PainterSheet.color_of_lch(PainterSheet.tone_lch(sheet, mood, "haze", elevation))
-	return haze.lerp(Color.WHITE, MIST_LIFT)
+	return MIST_COOL.lerp(haze.lerp(Color.WHITE, MIST_LIFT), MIST_HUE)
 
 
 # Lays the motes and the ribbons; false when most rays found no ground (the map not in yet).
@@ -191,6 +209,9 @@ func _place_now() -> bool:
 	var count := mote_count(bounds)
 	motes.instance_count = count
 	var hits := 0
+	# The ground rays pass through the water (a zone is on no layer), so a mote over a pond is
+	# lifted onto its surface: under it, it would never show (life round 9).
+	var waters := water_boxes(get_tree().current_scene)
 	for i in count:
 		var x := rng.randf_range(bounds.position.x, bounds.end.x)
 		var z := rng.randf_range(bounds.position.z, bounds.end.z)
@@ -199,6 +220,7 @@ func _place_now() -> bool:
 			y = lerpf(ground.x, ground.y, 0.5)
 		else:
 			hits += 1
+		y = maxf(y, _water_top(waters, x, z, y))
 		y += rng.randf_range(MOTE_LOW, MOTE_HIGH)
 		motes.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y, z)))
 		# Phase, life length, size and the rank the sheet's amount shows up to.
@@ -234,6 +256,17 @@ static func water_boxes(root: Node) -> Array[AABB]:
 			var world: AABB = (shape as CollisionShape3D).global_transform * local
 			world.size.y -= WaterZone.SURFACE_MARGIN
 			out.append(world)
+	return out
+
+
+# The highest water surface of [param waters] over (x, z) whose box reaches down to [param y],
+# else y. Pure.
+static func _water_top(waters: Array[AABB], x: float, z: float, y: float) -> float:
+	var out := y
+	for box in waters:
+		var inside := x >= box.position.x and x <= box.end.x and z >= box.position.z
+		if inside and z <= box.end.z and y <= box.end.y and y >= box.position.y - 1.0:
+			out = maxf(out, box.end.y)
 	return out
 
 
@@ -295,8 +328,10 @@ func _ribbons(space: PhysicsDirectSpaceState3D) -> MultiMesh:
 	mist_origins.resize(ribbons)
 	for i in mm.instance_count:
 		var at: Vector3 = lows[i * lows.size() / maxi(mm.instance_count, 1)]
-		var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(
-			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4))
+		# The probe's draws, spread wider (life round 9): a turn of up to 1.6 rad and a depth of
+		# 2.2 times the probe's, so the soft ellipses read as patches, not long parallel bands.
+		var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4) * MIST_TURN).scaled(
+			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4) * MIST_DEEPEN)
 		)
 		var probe := PhysicsRayQueryParameters3D.create(
 			at + Vector3(0.0, MIST_RAY_UP, 0.0), at - Vector3(0.0, MIST_RAY_DOWN, 0.0), 0xFFFFFFFF

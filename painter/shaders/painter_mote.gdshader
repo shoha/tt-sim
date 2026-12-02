@@ -22,9 +22,10 @@ uniform vec3 tint : source_color = vec3(1.0, 0.84, 0.6);
 uniform float gain = 1.0;
 // The smallest and largest quad's width, metres. About 78 px/m at the home view at 1080p; the
 // disc's visible core is about 0.43 of its quad, so 0.16 m reads as a 5 px glint and 0.4 m as a
-// 13 px soft disc (life round 3; 0.08 m read as pinpoint specks in round 2).
-uniform float small = 0.16;
-uniform float large = 0.4;
+// 13 px soft disc (life round 3; 0.08 m read as pinpoint specks in round 2). Round 9 (the critic:
+// slightly larger and softer) 0.2 and 0.5 m, with a wider soft fall-off in fragment().
+uniform float small = 0.2;
+uniform float large = 0.5;
 // Metres a mote drifts over one life in a calm, and more per unit of sway.
 uniform float drift_calm = 0.4;
 uniform float drift_sway = 2.0;
@@ -76,9 +77,9 @@ void vertex() {
 
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
-	float soft = 1.0 - smoothstep(0.1, 1.0, d);
+	float soft = 1.0 - smoothstep(0.0, 1.0, d);
 	ALBEDO = tint;
-	ALPHA = soft * soft * v_alpha;
+	ALPHA = soft * sqrt(soft) * v_alpha;
 }
 
 void light() {
