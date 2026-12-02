@@ -26,6 +26,9 @@ static var _serial: int = 0
 ## instances down itself (ForestFall) holds them, so the rebuild that removes them lets them go
 ## at once instead of standing them up again to shrink.
 static var _held: Dictionary = {}
+## Shrinking nodes standing now (a node counts from its start until it leaves the tree): a live
+## water stroke's plants keep giving way until none is left (TerraBridgeLive.hand_over).
+static var running: int = 0
 
 
 ## Holds the instances of `parent`'s scatter standing at `origins` (see _held).
@@ -120,7 +123,13 @@ static func start(
 	else:
 		ScatterArrival.shrink_out(tween, node, by_shader, transforms, centre, delay, depth)
 	tween.tween_callback(node.queue_free)
+	running += 1
+	node.tree_exiting.connect(_ended)
 	return node
+
+
+static func _ended() -> void:
+	running = maxi(running - 1, 0)
 
 
 ## Shrinks out the rows at `indices` of a cell's flat `rows` (MapDocument.ROW_STRIDE) under

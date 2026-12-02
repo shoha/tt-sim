@@ -230,7 +230,8 @@ void vertex() {
 	if (painter_placed > 0.5) {
 		kept = 1.0;
 	}
-	kept *= grow_scale(o) * (grass_mark_on(o, back) ? 1.0 : 0.0);
+	// The live water is applied per vertex below (live_water_give, probe water-giveway).
+	kept *= grow_arrival(o) * (grass_mark_on(o, back) ? 1.0 : 0.0);
 	if (kept < 0.002) {
 		break;
 	}
@@ -311,6 +312,18 @@ void vertex() {
 	float top = H * cp * 1.42 + 2.0 * R * sp;
 	w += (mat3(MODEL_MATRIX) * sway) * clamp((pm.y + R * sp) / max(top, 1.0e-3), 0.0, 1.0);
 	w = mix(o, w, kept);
+	// The held water gives way per tuft over the card's ground footprint as the eye sees it (probe
+	// water-giveway-2): the card stands at its root and hides the ground behind it, a screen height h
+	// covering the ground h / sin(pitch) farther along `far`. The finished scatter's water rule
+	// (live_wet_keep: the bed and the sand ring) at the root, the middle and the top of that footprint;
+	// the tuft folds into its root when most of it stands over the held water or the ring, so a tuft
+	// rooted on the dry bank that leans over the pond from this view goes too, and no tuft is torn.
+	vec3 root = o + L * vec3(off.x, 0.0, off.y);
+	vec3 far3 = vec3(far.x, 0.0, far.y) * ((H * cp * 1.2 + L * sp) / max(sp, 0.35));
+	float foot = (live_wet_keep(root) + live_wet_keep(root + 0.5 * far3) + live_wet_keep(root + far3))
+		/ 3.0;
+	vec2 r0 = L * m_proj(rx, off) * keep_size;
+	w = mix(o + right * r0.x + up * r0.y + back * lift, w, smoothstep(0.35, 0.65, foot));
 	live = true;
 	} while (false);
 	if (live) {

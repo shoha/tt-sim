@@ -149,6 +149,7 @@ func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
 		_wet.create_from_images(images)
 		for m in _wet_bound:
 			m.set_shader_parameter(&"grid_wd", _wet)
+		_bind_plant_wet()
 		return images.size()
 	var tiles := _tiles_in(rect.grow(1) if rect.has_area() else rect, TILE / 2)
 	for t in tiles:
@@ -162,6 +163,20 @@ func set_wet_tiles(on: bool) -> void:
 	_wet_on = on
 	for m in _wet_bound:
 		m.set_shader_parameter(&"grid_wd_on", on and _wet != null)
+	_bind_plant_wet()
+
+
+## The plants' held give-way reads the same layers (probe water-giveway-2, the global live_wet_tex
+## in shaders/live_water_hide.gdshaderinc, read only while the live water's grid is on): bound once
+## at the press or when the layers are first made, refilled in place by upload_wet.
+func _bind_plant_wet() -> void:
+	if _wet_on and _wet != null:
+		RenderingServer.global_shader_parameter_set(&"live_wet_tex", _wet)
+
+
+func _exit_tree() -> void:
+	if WaterGrid.handed():
+		WaterGrid.release_plants()  # the map closed: no handed-over live give-way outlives it
 
 
 ## True while the bound materials read the wet dressing's layers (a settled landing keeps them up).

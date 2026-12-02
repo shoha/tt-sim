@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 25 water tiles";
+	return "terra 26 water layer rect";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -1422,10 +1422,15 @@ Dictionary TerraDerive::derive_now() {
 			}
 		}
 		out["paint_rect"] = pu.empty() ? Rect2i() : Rect2i(pu.x0, pu.y0, pu.x1 - pu.x0, pu.y1 - pu.y0);
-		// The water level's changed region (derive samples): the tiles WaterGrid re-uploads.
+		// The water layer's changed region (derive samples): the tiles WaterGrid re-uploads. tile_bytes
+		// kind 7 reads WL, LN and H2, so a change to any of them moves the layer: a pond's carve wets
+		// cells inside its old reach without moving WL (the control zone already stood at the level
+		// there, dry over higher ground), and only H2 says so.
 		Rect wu;
-		for (const Rect &c : ps.changed[A_WL].t) {
-			wu = wu.unite(c);
+		for (int a : { int(A_WL), int(A_LN), int(A_H2) }) {
+			for (const Rect &c : ps.changed[a].t) {
+				wu = wu.unite(c);
+			}
 		}
 		out["wl_rect"] = wu.empty() ? Rect2i() : Rect2i(wu.x0, wu.y0, wu.x1 - wu.x0, wu.y1 - wu.y0);
 		// The Painted outputs' changed rects, in DOCUMENT samples (what their consumers update).

@@ -151,6 +151,10 @@ const SHRUB_SHORE_KEEP := 0.3
 const TALL_SHORE_START := 0.2
 const TALL_SHORE_FULL := 0.7
 const FLOWER_SHORE_THIN := 0.5
+## A species the finished rule keeps at least this share of on a full shore is kept on the sand ring
+## by a held stroke's give-way too (held_shore_clear): flowers (1 - FLOWER_SHORE_THIN) stay, shrubs
+## (SHRUB_SHORE_KEEP) go.
+const HELD_SHORE_KEEP := 0.4
 ## Species kind the flower thinning applies to, and the role bit it sets.
 const FLOWER_KIND := "flower"
 const FLOWER_BIT := 32
@@ -364,6 +368,28 @@ static func wet_factor(role: int, water: Vector3) -> float:
 	if (role & FLOWER_BIT) != 0:
 		return dry * (1.0 - FLOWER_SHORE_THIN * shore)
 	return dry
+
+
+## What a held Water stroke's give-way clears of a species of plan role `role` on the sand ring
+## (shaders/live_water_hide.gdshaderinc, instance uniform live_shore_clear): 1.0 when the finished
+## rule (wet_factor) takes most of it off a full shore (tall cover, shrubs, trees, arid species),
+## 0.0 when it keeps it there (ground cover, flowers, rocks, bank and emergent species), so the
+## held stroke hides nothing the finished scatter brings back at the settle.
+static func held_shore_clear(role: int) -> float:
+	return 1.0 if wet_factor(role, Vector3(0.0, 1.0, 0.0)) < HELD_SHORE_KEEP else 0.0
+
+
+## The held give-way's keep for plan role `role` at wet dressing `bed`, `shore` (the CPU twin
+## of live_wet_keep at full strength; tests).
+static func held_wet_keep(role: int, bed: float, shore: float) -> float:
+	var dry := 1.0 - smoothstep(WET_CLEAR_START, WET_CLEAR_FULL, bed)
+	var ring := smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore)
+	return dry * (1.0 - held_shore_clear(role) * ring)
+
+
+## held_shore_clear() of the species rule `rule` (AuthoredScatter's species record).
+static func shore_clear_of(rule: Dictionary) -> float:
+	return held_shore_clear(plan_role(rule))
 
 
 ## The path fringe for the samples of `rect` as a whole-grid array (see the header): the
