@@ -83,6 +83,20 @@ const BARK_CAST_TINT := Vector3(0.66, 0.66, 0.68)
 const BUSH_CELL_M := 15.0
 const BUSH_ELL_PER_INST := 4
 const BUSH_SLOT_PER_INST := 10
+## The held water's give-way (card tree-giveway-ease; the shaders' live_tree_keep): a tree the held
+## water reaches (its origin's sample at least ScatterHide.DEPTH_M deep, live_water_keep's rule) is
+## stamped with the second its give-way starts, in the tree table's texel 7 w on the trees' own
+## clock (the materials' water_clock), and shrinks into its foot over WATER_EASE_S, crown, limbs
+## and stems together. Trees one landing reaches together start by depth: the deepest at once, one
+## the water only just covers WATER_STAGGER_S later, so a pond's flood goes from its middle out.
+const WATER_EASE_S := 0.45
+const WATER_STAGGER_S := 0.3
+const WATER_STAGGER_DEPTH := 0.6
+const WATER_CLOCK := &"water_clock"
+## The float of a tree's row that holds its stamp: texel 7 w (PainterTreePack.tree_row leaves it 0).
+const WATER_TEXEL := 31
+## Off: no stamps, so the shaders keep the binary collapse (the A/B and the films' before).
+static var water_ease := true
 
 ## key (PainterTreeSpecies.key_of) -> {"row", "d", "pos", "cell", "species", "bush", "seed"} for
 ## every tree and bush drawn ("seed" the one it grew from: a moved tree keeps its first).
@@ -107,6 +121,10 @@ var _materials: Array[ShaderMaterial] = []
 ## tree_uniforms.json: "block" and "stroke" (in leaf), "bare" (what a bare season sets instead).
 var _uniforms: Dictionary = {}
 var _hidden: Dictionary = {}
+## Tree row -> the water clock's second its give-way starts (water_reached); cleared once the
+## live water's strength is back at 0.
+var _water_at: Dictionary = {}
+var _water_ticking := false
 var _free_rows: Array[int] = []
 var _rows: Array[Dictionary] = []
 var _tree_cap := 256
@@ -430,6 +448,85 @@ static func of(scatter: Node) -> PainterTrees:
 	return (ref as WeakRef).get_ref() as PainterTrees if ref is WeakRef else null
 
 
+## A held water landing (TerraBridgeLive._trees_reached): every tree and bush in the world x, z
+## box `box` that `grid` (a WaterGrid: depth_world) now holds in water, and that has no stamp yet,
+## starts its give-way (WATER_EASE_S, the header's). Returns the trees stamped.
+func water_reached(grid: Object, box: Rect2) -> int:
+	if not water_ease or grid == null or not is_instance_valid(_root) or not _root.is_inside_tree():
+		return 0
+	var now := _water_clock()
+	var to_world := _root.global_transform
+	var n := 0
+	for bush in [false, true]:
+		var store: Dictionary = bush_cells if bush else cells
+		var m: float = BUSH_CELL_M if bush else CELL_M
+		var local := to_world.affine_inverse() * Vector3(box.position.x, 0.0, box.position.y)
+		var far := to_world.affine_inverse() * Vector3(box.end.x, 0.0, box.end.y)
+		var c0 := Vector2i(floori(minf(local.x, far.x) / m), floori(minf(local.z, far.z) / m))
+		var c1 := Vector2i(floori(maxf(local.x, far.x) / m), floori(maxf(local.z, far.z) / m))
+		for cx in range(c0.x, c1.x + 1):
+			for cz in range(c0.y, c1.y + 1):
+				var cell: Dictionary = store.get(Vector2i(cx, cz), {})
+				for key: Vector3i in cell.get("keys", {}):
+					var t: Dictionary = trees[key]
+					var row: int = t["row"]
+					if _water_at.has(row):
+						continue
+					var depth: float = grid.call(&"depth_world", to_world * (t["pos"] as Vector3))
+					if depth < ScatterHide.DEPTH_M:
+						continue
+					_water_at[row] = now + water_delay(depth)
+					_tree_data[row * PainterTreePack.TREE_W * 4 + WATER_TEXEL] = _water_at[row]
+					n += 1
+	if n > 0 and _tree_tex != null:
+		_tree_tex.update(_tree_image())
+		_set_all(WATER_CLOCK, now)
+		if not _water_ticking:
+			_water_ticking = true
+			Engine.get_main_loop().process_frame.connect(_water_tick, CONNECT_ONE_SHOT)
+	return n
+
+
+## The seconds a tree the held water reaches at `depth` metres waits before it gives way: 0 at
+## WATER_STAGGER_DEPTH and deeper, WATER_STAGGER_S where the water only just covers it.
+static func water_delay(depth: float) -> float:
+	var deep := clampf(
+		(depth - ScatterHide.DEPTH_M) / (WATER_STAGGER_DEPTH - ScatterHide.DEPTH_M), 0.0, 1.0
+	)
+	return WATER_STAGGER_S * (1.0 - deep)
+
+
+## The share of its size a tree keeps `since` seconds after its stamp (the shaders'
+## live_tree_keep at full strength): 1 before, easing to 0 over WATER_EASE_S, the last frames
+## moving the least.
+static func water_keep(since: float) -> float:
+	var t := clampf(since / WATER_EASE_S, 0.0, 1.0)
+	return 1.0 - t * t * (3.0 - 2.0 * t)
+
+
+## The trees' water clock: seconds since the engine started.
+static func _water_clock() -> float:
+	return Time.get_ticks_usec() / 1e6
+
+
+## Each frame while a stamp stands: the materials' water_clock follows the clock; once the live
+## water is off (WaterGrid.strength() back at 0: the release's fade has ended, or an undo) the
+## stamps go and the rows read 0 again.
+func _water_tick() -> void:
+	_water_ticking = false
+	if _water_at.is_empty() or _tree_tex == null:
+		return
+	if WaterGrid.strength() <= 0.0:
+		for row: int in _water_at:
+			_tree_data[row * PainterTreePack.TREE_W * 4 + WATER_TEXEL] = 0.0
+		_water_at.clear()
+		_tree_tex.update(_tree_image())
+		return
+	_set_all(WATER_CLOCK, _water_clock())
+	_water_ticking = true
+	Engine.get_main_loop().process_frame.connect(_water_tick, CONNECT_ONE_SHOT)
+
+
 ## Hands the painted tree standing at `position` (a scatter row's place, map frame) to an event:
 ## the tree leaves its cell's nodes and is drawn by its own five under a pivot added to `parent`
 ## (a node in the map frame) that the event moves, so no pack is rebuilt and the other trees of the
@@ -747,6 +844,7 @@ func _erase_tree(key: Vector3i, dirty: Dictionary) -> void:
 	e["layer"] = -1
 	e["texels"] = 0
 	_free_rows.append(row)
+	_water_at.erase(row)
 	var bush: bool = t["bush"]
 	((bush_cells if bush else cells)[t["cell"]]["keys"] as Dictionary).erase(key)
 	dirty[_dirty_key(t["cell"], bush)] = true
@@ -830,6 +928,7 @@ func _write_row(row: int) -> void:
 	var w := row * PainterTreePack.TREE_W * 4
 	for k in r.size():
 		_tree_data[w + k] = r[k]
+	_tree_data[w + WATER_TEXEL] = _water_at.get(row, 0.0)
 	_tree_dirty = true
 
 

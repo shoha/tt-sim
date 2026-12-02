@@ -59,6 +59,38 @@ global uniform vec4 canopy_cut;
 #include "res://shaders/screen_dither_include.gdshaderinc"
 // A held live Water stroke's water collapses the trees standing in it (W2b).
 #include "res://shaders/live_water_hide.gdshaderinc"
+// The eased give-way (card tree-giveway-ease, PainterTrees "The held water's give-way"): the trees'
+// clock (PainterTrees sets it each frame while a stamp stands) and the ease's seconds
+// (PainterTrees.WATER_EASE_S, which a test pins).
+uniform float water_clock = 0.0;
+const float TREE_WATER_EASE_S = 0.45;
+
+// The share of its size a tree whose origin is world `origin` keeps in a held stroke's water, its
+// stamp `start` (tree_tex texel 7 w, 0 none): a stamped tree eases out from its stamp over
+// TREE_WATER_EASE_S, the last frames moving the least (PainterTrees.water_keep); one with no stamp
+// keeps the binary collapse (live_water_keep). Mixed toward 1 by the give-way's strength, so a tree
+// the finished scatter keeps unfolds over the release's fade.
+float live_tree_keep(vec3 origin, float start) {
+	float s = live_give_strength();
+	if (s <= 0.0) {
+		return 1.0;
+	}
+	float k;
+	if (start > 0.0) {
+		float t = clamp((water_clock - start) / TREE_WATER_EASE_S, 0.0, 1.0);
+		k = 1.0 - t * t * (3.0 - 2.0 * t);
+	} else {
+		k = live_water_keep(origin);
+		s = step(0.5, s);
+	}
+	return mix(1.0, k, s);
+}
+
+// A view-space point `v` of a tree drawn at `keep` of its size: it shrinks into the tree's foot
+// (`foot`, view space; 1 as drawn, 0 collapses every point to the foot, nothing drawn).
+vec3 live_tree_shrink(vec3 v, vec3 foot, float keep) {
+	return keep >= 1.0 ? v : mix(foot, v, keep);
+}
 // 1 = flat faces get broad strokes in the neighbouring tone and edge accents (round 4);
 // 0 = round 3's cut-paper faces, for the before and after.
 uniform float flat_fix = 1.0;
