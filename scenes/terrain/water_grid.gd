@@ -73,6 +73,8 @@ var _step := Vector2.ONE
 var _origin := Vector2.ZERO
 ## True once hand_plants() gave the plants' globals away: freeing the grid leaves them on.
 var _handed := false
+## The terrain's transform (map frame to world) as read at the attach.
+var _to_world := Transform3D()
 
 
 ## A water grid for `derive` added under `terrain` (an earlier one there is freed), drawn with
@@ -234,6 +236,7 @@ func _set_plant_hide(on: bool) -> void:
 	var to_world := Transform3D()
 	if parent != null and parent.is_inside_tree():
 		to_world = parent.global_transform
+	_to_world = to_world
 	var o := to_world * Vector3(_origin.x, 0.0, _origin.y)
 	var scale := to_world.basis.get_scale()
 	var per_m := Vector2(1.0 / (_step.x * scale.x), 1.0 / (_step.y * scale.z))
@@ -247,12 +250,36 @@ func _set_plant_hide(on: bool) -> void:
 ## nearest map point `at`: the plants' collapse rule (live_water_hide), asked on the CPU at the
 ## release (TerraBridgeLive.drop).
 func deep_at(at: Vector2) -> bool:
+	return depth_at(at) >= ScatterHide.DEPTH_M
+
+
+## The water's depth in the layers as uploaded at the derive sample nearest map point `at` (0 off
+## the grid).
+func depth_at(at: Vector2) -> float:
 	var s := Vector2i(((at - _origin) / _step).round())
 	if s.x < 0 or s.y < 0 or s.x >= _w or s.y >= _h:
-		return false
+		return 0.0
 	var t := s / TILE
 	var img := _images[t.y * _tx + t.x]
-	return img.get_pixel(s.x - t.x * TILE + 1, s.y - t.y * TILE + 1).g >= ScatterHide.DEPTH_M
+	return img.get_pixel(s.x - t.x * TILE + 1, s.y - t.y * TILE + 1).g
+
+
+## depth_at() for world point `p` (the painted trees' give-way, card tree-giveway-ease: the shaders'
+## live_water_keep sample, asked on the CPU when a landing reaches a tree).
+func depth_world(p: Vector3) -> float:
+	var m := _to_world.affine_inverse() * p
+	return depth_at(Vector2(m.x, m.z))
+
+
+## The world x, z box of derive samples `wl` (the whole grid when empty), grown by one sample.
+func world_rect(wl: Rect2i) -> Rect2:
+	var r := wl if wl.has_area() else Rect2i(0, 0, _w, _h)
+	var lo := _origin + Vector2(r.position - Vector2i.ONE) * _step
+	var hi := _origin + Vector2(r.end + Vector2i.ONE) * _step
+	var a := _to_world * Vector3(lo.x, 0.0, lo.y)
+	var b := _to_world * Vector3(hi.x, 0.0, hi.y)
+	var p := Vector2(minf(a.x, b.x), minf(a.z, b.z))
+	return Rect2(p, (Vector2(b.x, b.z) - Vector2(a.x, a.z)).abs())
 
 
 func _image(derive: RefCounted, t: int) -> Image:

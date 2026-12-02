@@ -519,8 +519,13 @@ void vertex() {
 		alive = false;
 	}
 #endif
-	// A tree standing in a held live Water stroke's water collapses (live_water_hide, W2b).
-	alive = alive && live_water_keep(MODEL_MATRIX[3].xyz) > 0.5;
+	// A tree standing in a held live Water stroke's water gives way into its foot, masses and limbs
+	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree).
+	if (live_water_b.y > 0.0) {
+		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);
+		alive = alive && wk > 0.0;
+		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
+	}
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.

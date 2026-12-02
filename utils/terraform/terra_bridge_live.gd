@@ -23,6 +23,9 @@ extends RefCounted
 ## bed notes the frame of the pointer sample its derive was started from (TerraBridge.live_flight)
 ## and its own frame; the painted water notes its installs.
 
+## The scatter's meta that holds a WeakRef to the painted trees' host (PainterTrees.HOST_META).
+const PAINTED_TREES_META := &"painter_trees_host"
+
 ## How long the handover (hand_over) waits for the finished scatter's work to start before it gives
 ## the plants back anyway. A var, not a const: a headless test on a slow runner raises it, since
 ## its stepped frames can take longer than the cap on wall-clock time.
@@ -152,6 +155,19 @@ static func hand_over(bridge: TerraBridge) -> void:
 	WaterGrid.release_plants(WaterGrid.RELEASE_FADE_S)  # unfolds over the fade, not in one frame
 
 
+## The painted trees the landing's water reached start their eased give-way (card tree-giveway-ease,
+## PainterTrees.water_reached over the derive samples `wl`, the whole grid when empty). Found by the
+## scatter's meta, so this script never names the painter's classes; nothing under Classic.
+static func _trees_reached(bridge: TerraBridge, water: WaterGrid, wl: Rect2i) -> void:
+	var scatter := bridge._scatter()
+	if water == null or scatter == null or not scatter.has_meta(PAINTED_TREES_META):
+		return
+	var ref: Variant = scatter.get_meta(PAINTED_TREES_META)
+	var host: Object = (ref as WeakRef).get_ref() if ref is WeakRef else null
+	if host != null:
+		host.call(&"water_reached", water, water.world_rect(wl))
+
+
 ## The landing (see the header); `held` also grows the stroke's wet rect (`live_wet`).
 static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 	var session := bridge.session
@@ -175,9 +191,11 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 		water = _attach(bridge, derive, terrain)
 		bridge.live_wet = Rect2i()
 		note("water", sample)
+		_trees_reached(bridge, water, Rect2i())
 	elif wl.has_area() and water != null:
 		layers += water.upload(wl, derive)
 		note("water", sample)
+		_trees_reached(bridge, water, wl)
 	var t1 := Time.get_ticks_usec()
 	var ground := terrain.ground_grid
 	if not fresh and wd.has_area() and ground != null and (held or ground.wet_tiles()):
