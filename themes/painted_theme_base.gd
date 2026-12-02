@@ -236,6 +236,27 @@ func _define_buttons() -> void:
 	# Resets read as chips (the Settings group headings), where words alone say "nothing to do".
 	ghost.disabled = bare
 	define_variant_style("Ghost", "Button", ghost)
+	# The Ghost that ends a heading row (the look panes' Defaults): no pad at its right, so its
+	# words end on the column's right edge with the fields and switches under it. Its hover and
+	# press fills still reach a pad past the words (an expand margin), so the chip keeps its shape.
+	# That pad is the scroll's side gutter (ShadowGutter.SIDE), on both sides so the chip stays even:
+	# a full control pad ran 4 px past the gutter, and the pane's scroll clipped the chip's end.
+	var end_pad := ShadowGutter.SIDE
+	var end_bare: Dictionary = inherit(bare, {content_margin_left = end_pad, content_margin_right = 0})
+	var end_fill := {
+		content_margin_left = end_pad, content_margin_right = 0, expand_margin_right = end_pad
+	}
+	var ghost_end := _button(
+		end_bare,
+		inherit(bare, end_fill, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
+		inherit(bare, end_fill, {bg_color = c(ThemeColors.SURFACE_PRESS)}),
+		ThemeColors.TEXT_SOFT,
+		ThemeColors.TEXT
+	)
+	ghost_end.font_disabled_color = c(ThemeColors.TRACK)
+	ghost_end.icon_disabled_color = c(ThemeColors.TRACK)
+	ghost_end.disabled = end_bare
+	define_variant_style("GhostEnd", "Button", ghost_end)
 	# A quiet action set in a column of words (the map panel's Add details): no pad at its sides,
 	# so its icon stands on the words' left edge, the caption size, soft ink at rest and ink under
 	# the pointer; the focus ring still draws outside it.
@@ -373,8 +394,20 @@ func _define_flat_buttons() -> void:
 	tile_style.font_disabled_color = off_ink
 	tile_style.icon_disabled_color = off_ink
 	define_variant_style("Tile", "Button", tile_style)
-	# A tile whose picture is the choice (the Sky card's skies): no glyph cap, it fills the tile.
-	define_variant_style("SkyTile", "Tile", {icon_max_width = 0})
+	# A tile whose picture is the choice (the Sky card's skies, the Water card's colourways): no glyph
+	# cap, it fills the tile, set PICTURE_INSET in from the rim (a glyph's 4 px left the picture's
+	# corners crowding the tile's) so the picture's rounded corners, the tile's radius less this
+	# inset (SwatchTextures.TILE_PICTURE_RADIUS), nest inside the tile's (UI_TASTE 2026-12-02).
+	var inset := {
+		content_margin_left = PICTURE_INSET,
+		content_margin_right = PICTURE_INSET,
+		content_margin_top = PICTURE_INSET,
+	}
+	var picture_tile: Dictionary = tile_style.duplicate()
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		picture_tile[state] = inherit(picture_tile[state], inset)
+	picture_tile.icon_max_width = 0
+	define_variant_style("SkyTile", "Tile", picture_tile)
 	# A status line under a card's tiles (the Events card's "No bridge on this map"): a caption a
 	# warm step quieter than the field headings over it, which are captions too (critic r3 P3):
 	# the off ink a little toward the raised parchment, 5.6:1 on the card, 4.7 on the pebble.

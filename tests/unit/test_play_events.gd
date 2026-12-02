@@ -495,7 +495,8 @@ func test_a_preset_stays_armed_after_it_fires_until_no_bridge_is_left() -> void:
 		var toasts: ToastContainer = UIManager.get("_toast_container")
 		var newest: Control = toasts.get("_active_toasts").back()
 		var icon := newest.find_child("Icon", true, false) as TextureRect
-		assert_eq(icon.texture, IconButton.load_icon("bridge-broken"), "the event's own icon")
+		var glyph: String = EventPresets.DROP_BRIDGE_ICONS[EventPresets.DROP_BRIDGE_GLYPH]
+		assert_eq(icon.texture, IconButton.load_icon(glyph), "the event's own icon")
 		assert_not_null(newest.find_child("Action", true, false), "with Undo")
 		if left > 0:
 			assert_false(_pane.preset_note.visible, "a bridge still stands")

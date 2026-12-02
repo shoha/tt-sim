@@ -30,7 +30,9 @@ const SKY_TILES := [
 	["night_sky", "Night", ""],
 ]
 const PREVIEW_HEIGHT := 70
-const SKY_TILE_SIZE := Vector2(52, 64)
+## 68 tall, not 72: at the 1280x720 window the three rows at 72 left the card 8 px short of room
+## for its look foot, and the pane scrolled under Show values.
+const SKY_TILE_SIZE := Vector2(52, 68)
 const CAPTION_NONE := "No sky: background colour only"
 const CAPTION_MAP := "The map's own sky"
 const SKY_FIELD := "Sky picture"
@@ -68,14 +70,17 @@ func _build() -> void:
 
 	# Not "Sky" again under the heading: the tiles pick the picture overhead.
 	_sky_field = _add_tile_field(SKY_FIELD, [])
-	# Ten tiles as two even rows of five, tall enough that each sky's picture fills the top half.
+	# Nine shown tiles as three even rows of three, tall enough that each sky's picture fills the top
+	# half: with the picture inset (PaintedThemeKit.PICTURE_INSET, ui-play-polish-3) five no longer
+	# fit their words and the row fell to four, Night alone on a third line.
 	_sky_field.tiles.tile_min_size = SKY_TILE_SIZE
-	_sky_field.tiles.columns = 5
+	_sky_field.tiles.columns = 3
 	for spec in SKY_TILES:
 		var key: String = spec[0]
 		var painted: Texture2D = null
 		if EnvironmentPresets.SKY_PRESETS.has(key):
-			painted = SwatchTextures.sky_gradient(key)
+			# Rounded, nested inside the tile's own corners (UI_TASTE 2026-12-02).
+			painted = SwatchTextures.sky_tile(key)
 		var tile := _sky_field.tiles.add_tile(
 			StringName(key),
 			spec[1],
@@ -354,7 +359,7 @@ func _refresh_sky_preview() -> void:
 		_sky_preview.visible = false
 		_sky_caption.text = CAPTION_NONE
 	else:
-		_sky_preview.texture = SwatchTextures.sky_preview(key)
+		_sky_preview.texture = SwatchTextures.sky_preview_picture(key)
 		_sky_preview.visible = true
 		_sky_caption.text = EnvironmentPresets.get_sky_preset_description(key)
 

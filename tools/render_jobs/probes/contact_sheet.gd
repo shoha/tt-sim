@@ -57,6 +57,11 @@ static func run(_base: Node, step: Dictionary) -> String:
 		var at := cell * (tile + Vector2i(GAP_PX, GAP_PX)) + (tile - size) / 2
 		sheet.blit_rect(image, Rect2i(Vector2i.ZERO, size), at)
 		filled += 1
-	var out := dir.path_join(String(step.get("out", "sheet")) + ".png")
-	sheet.save_png(out)
+	# "jpg": a board picture (docs/review_board), smaller than the PNG; else PNG.
+	var jpg := String(step.get("format", "png")) == "jpg"
+	var out := dir.path_join(String(step.get("out", "sheet")) + (".jpg" if jpg else ".png"))
+	if jpg:
+		sheet.save_jpg(out, 0.9)
+	else:
+		sheet.save_png(out)
 	return "sheet %s: %d of %d tiles" % [out, filled, names.size()]

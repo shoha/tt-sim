@@ -73,15 +73,9 @@ const FOLD_RADIUS := 20.0
 const FOLD_PAD := 8.0
 const FOLD_GAP := 6.0
 const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
-## The disc's "N", upright on its own small pebble riding the rim at the view's north: its size,
-## the outline that thickens its strokes (13 with no outline read as a speck at 720, round 7), the
-## bead's radius and how far out it rides. 17 on a 9.5 bead still read small at 1280x720
-## (ui-play-polish-2 round 2), so the bead is about a pebble's half height and rides further out,
-## past the rim, where the N no longer crowds the needle.
-const N_FONT_PX := 21
-const N_WEIGHT_PX := 1
-const N_BEAD_R := 12.0
-const N_RIDE := 20.0
+## The disc carries no letter: the needle alone says north (UI_TASTE 2026-12-02, board item 127,
+## "let's try without any N at all"; the N on its bead riding the rim was rounds 7 to 9 of the
+## play polish).
 ## The gap a card beside the compass leaves to it (keep_clear_rect).
 const CLEAR_GAP := 8.0
 ## The two-tone needle through the disc's centre: each half's reach and its half width.
@@ -166,11 +160,10 @@ func shelf_rect() -> Rect2:
 
 
 ## The rect a card beside the compass keeps out of, in canvas units: where the compass is placed,
-## grown by the N's bead where it rides past the disc's rim, and by CLEAR_GAP. The look card that
-## hangs under its pebble (LevelEditPanel.hang_at) stops short of it, so both show.
+## grown by CLEAR_GAP. The look card that hangs under its pebble (LevelEditPanel.hang_at) stops
+## short of it, so both show.
 func keep_clear_rect() -> Rect2:
-	var bead := maxf(N_RIDE + N_BEAD_R - FOLD_RADIUS - 4.0, 0.0) if _folds else 0.0
-	return Rect2(target, size).grow(bead + CLEAR_GAP)
+	return Rect2(target, size).grow(CLEAR_GAP)
 
 
 ## Whether the compass is one disc (under the play HUD), and whether its card is out.
@@ -408,31 +401,17 @@ func _draw_folded() -> void:
 	_draw_pebble(centre, FOLD_RADIUS, _disc_hover or _open)
 	var north := Vector2.UP.rotated(needle_angle())
 	var across := Vector2.RIGHT.rotated(needle_angle()) * NEEDLE_HALF_W
-	var ink := _role(ThemeColors.TEXT)
-	# A two-tone needle through the centre (the critic's P2-f: the tilted N and a one-ended needle
-	# merged into one diagonal stroke, a pen): the north half ink, the south half a warm soft ink,
-	# the off ink washed toward the sheet (about 2.3:1 on the disc; the soft role washed white read
-	# as a cool grey at 1.9, critic r3 P3).
-	draw_colored_polygon(
-		PackedVector2Array([centre + north * NEEDLE_REACH, centre + across, centre - across]), ink
+	# A two-tone needle through the centre, the only north cue now the N is gone: the north half
+	# solid ink (the glass leaf's text role drew it 2.75:1 on the disc, ui-play-polish-3 r2 P2-a),
+	# the south half hollow, a pale sheet fill in a soft ink outline, so the ends never read alike.
+	var tip := PackedVector2Array([centre + north * NEEDLE_REACH, centre + across, centre - across])
+	draw_colored_polygon(tip, ThemeColors.INK)
+	var tail := PackedVector2Array(
+		[centre - north * NEEDLE_REACH, centre - across, centre + across, centre - north * NEEDLE_REACH]
 	)
-	draw_colored_polygon(
-		PackedVector2Array([centre - north * NEEDLE_REACH, centre - across, centre + across]),
-		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
-	)
-	draw_circle(centre, 1.5, _role(ThemeColors.TEXT_SOFT))
-	# An upright N on its own small pebble riding the rim at the view's north.
-	var bead := centre + north * N_RIDE
-	_draw_pebble(bead, N_BEAD_R, false)
-	var font := get_theme_font(&"font", &"Label")
-	if font != null:
-		var wide := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX).x
-		var base := (font.get_ascent(N_FONT_PX) - font.get_descent(N_FONT_PX)) * 0.5
-		var at := bead + Vector2(-wide * 0.5, base)
-		draw_string_outline(
-			font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, N_WEIGHT_PX, ink
-		)
-		draw_string(font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, ink)
+	draw_colored_polygon(tail.slice(0, 3), ThemeColors.SHEET)
+	draw_polyline(tail, ThemeColors.INK_SOFT, 1.5, true)
+	draw_circle(centre, 1.5, ThemeColors.INK)
 
 
 func _draw() -> void:

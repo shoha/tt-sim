@@ -37,6 +37,12 @@ const TICK_LABEL_GAP := 8.0
 ## than between a row's own lines, which sit flush (2026-10-10 round 2: at a 24 px pitch a
 ## hint line sat as close to the next label as to its own slider).
 const STACKED_ROW_GAP := 8.0
+## A colour swatch's width, and the rim of the button left round its colour.
+const SWATCH_WIDTH := 28.0
+const SWATCH_RIM := 3.0
+## The fill's corner radius: the button's (the themes' RADIUS_CONTROL, 10) less the rim, so the
+## colour's corners nest inside the button's.
+const SWATCH_FILL_RADIUS := 7
 
 @export var label: String = "":
 	set(value):
@@ -145,6 +151,8 @@ var _readout: Label
 var _label: Label
 var _check: CheckBox
 var _picker: ColorPickerButton
+## The colour swatch's fill (_draw_swatch_fill), its colour set at each draw.
+var _swatch_box: StyleBoxFlat
 var _slider: HSlider
 var _chip: LineEdit
 var _ticks: Control
@@ -176,6 +184,19 @@ func set_value_no_signal(new_value: float) -> void:
 func set_color_no_signal(new_color: Color) -> void:
 	if _picker:
 		_picker.color = new_color
+
+
+## Where a colour swatch of `swatch_size` shows its colour: the swatch inset by SWATCH_RIM, so the
+## button's rim and a thread of its paper frame the colour. Pure.
+static func swatch_fill_rect(swatch_size: Vector2) -> Rect2:
+	var rim := Vector2(SWATCH_RIM, SWATCH_RIM)
+	return Rect2(rim, (swatch_size - rim * 2.0).max(Vector2.ZERO))
+
+
+## Paints the set colour into the swatch inside its rim, rounded to sit inside the button's corners.
+func _draw_swatch_fill() -> void:
+	_swatch_box.bg_color = _picker.color
+	_picker.draw_style_box(_swatch_box, swatch_fill_rect(_picker.size))
 
 
 func set_checked_no_signal(on: bool) -> void:
@@ -287,8 +308,14 @@ func _build_row() -> void:
 	if show_color:
 		_picker = ColorPickerButton.new()
 		_picker.name = "Color"
-		_picker.custom_minimum_size = Vector2(28, 0)
+		_picker.custom_minimum_size = Vector2(SWATCH_WIDTH, 0)
 		_picker.color_changed.connect(_on_color_changed)
+		# The set colour fills the swatch inside its rim, drawn over the button: the picker's own
+		# colour rect sits inside Button's 14 px side pads, which leave it no width at 28 px, so the
+		# swatch showed an empty pill (ui-play-polish-3 r2 P1-a). The picker redraws on every colour.
+		_swatch_box = StyleBoxFlat.new()
+		_swatch_box.set_corner_radius_all(SWATCH_FILL_RADIUS)
+		_picker.draw.connect(_draw_swatch_fill)
 
 	# Beside the label, the check and swatch sit before the slider; stacked, they end the
 	# label's line, so the slider starts on the same edge as every other row's.
@@ -317,7 +344,9 @@ func _build_row() -> void:
 
 	if not show_slider:
 		_slider.visible = false
-		if not show_color and not show_check:
+		# The label takes the line, so a colour row's swatch ends it on the edge a stacked row's
+		# swatch ends on (Ambient's) and its words are never cut short (critic r4: "Shallows col...").
+		if not show_check:
 			_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_refresh_chip_visibility()
 

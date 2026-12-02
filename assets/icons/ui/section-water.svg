@@ -1,0 +1,20 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- Open water: three soft wave lines, the nearest widest and tallest, the farthest short and low, so
+       the stack reads as a surface running away rather than as an object. Drawn for the play row's
+       Water pebble, where the drop sat beside Weather's rain cloud and the two shared a motif
+       (UI_TASTE 2026-12-02, one icon one meaning); the pond before it read as a pan at 26 px. No curls
+       at the ends, which is wind's mark. -->
+  <path d="M6 6.5c1.7 0 2.3 -1.5 4 -1.5s2.3 1.5 4 1.5 2.3 -1.5 4 -1.5" />
+  <path d="M4 12c1.7 0 2.3 -2 4 -2s2.3 2 4 2 2.3 -2 4 -2 2.3 2 4 2" />
+  <path d="M2 18c2.1 0 2.9 -2.5 5 -2.5s2.9 2.5 5 2.5 2.9 -2.5 5 -2.5 2.9 2.5 5 2.5" />
+</svg>
