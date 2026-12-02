@@ -520,9 +520,12 @@ void vertex() {
 	}
 #endif
 	// A tree standing in a held live Water stroke's water gives way into its foot, masses and limbs
-	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree).
-	if (live_water_b.y > 0.0) {
-		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);
+	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
+	// so does a tree a landing drops or brings (its stamp, card tree-settle) and one the brush's
+	// window ducks (tree_brush_keep).
+	if (tree_keep_live()) {
+		float wk = min(live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w),
+			tree_brush_keep(MODEL_MATRIX[3].xyz));
 		alive = alive && wk > 0.0;
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}

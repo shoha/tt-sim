@@ -65,25 +65,57 @@ global uniform vec4 canopy_cut;
 uniform float water_clock = 0.0;
 const float TREE_WATER_EASE_S = 0.45;
 
-// The share of its size a tree whose origin is world `origin` keeps in a held stroke's water, its
-// stamp `start` (tree_tex texel 7 w, 0 none): a stamped tree eases out from its stamp over
-// TREE_WATER_EASE_S, the last frames moving the least (PainterTrees.water_keep); one with no stamp
-// keeps the binary collapse (live_water_keep). Mixed toward 1 by the give-way's strength, so a tree
-// the finished scatter keeps unfolds over the release's fade.
-float live_tree_keep(vec3 origin, float start) {
-	float s = live_give_strength();
-	if (s <= 0.0) {
+// The share of its size a tree whose origin is world `origin` keeps, its stamp `stamp` (tree_tex
+// texel 7 w; PainterTreeSettle): above 0 it has shrunk since that second, below 0 it has grown since
+// minus that second, each over TREE_WATER_EASE_S as (1 - t)^3 (1 + 3 t) (PainterTreeSettle.keep: no
+// speed at either end, a long tail). The CPU turns a held-water shrink into a grow once the give-way
+// lets go, so a stamp never reads the strength. A tree with no stamp keeps the held water's binary
+// collapse (live_water_keep).
+float live_tree_keep(vec3 origin, float stamp) {
+	if (stamp != 0.0) {
+		float t = clamp((water_clock - abs(stamp)) / TREE_WATER_EASE_S, 0.0, 1.0);
+		float k = (1.0 - t) * (1.0 - t) * (1.0 - t) * (1.0 + 3.0 * t);
+		return stamp > 0.0 ? k : 1.0 - k;
+	}
+	return live_give_strength() >= 0.5 ? live_water_keep(origin) : 1.0;
+}
+
+// The brush window's duck (card tree-settle; CanopyFade "The brush window"): 1 for PainterTrees
+// .brush_duck, 0 for round 1's window (crowns opened, trunks and stems kept).
+uniform float brush_duck = 1.0;
+// Where the duck tests a tree: its foot inside the ring's disc, and points TREE_DUCK_UP metres up its
+// stem against the column from the ring to the camera (the window's law, CanopyFade's numbers: the
+// column starts 0.3 m ahead of the ring and is full 1.2 m on), full only inside a quarter of the
+// radius, so a tree ducks over most of the window's opening sweep rather than in a few frames.
+const vec3 TREE_DUCK_UP = vec3(1.5, 3.5, 6.0);
+const vec3 TREE_DUCK_LAW = vec3(0.25, 0.3, 1.2);
+
+// The share of its size a tree whose foot is world `origin` keeps under a fading brush's window
+// (canopy_brush, already eased by CanopyFade as it opens, closes and hops): a tree that would stand
+// over the ring ducks into its foot whole, crown, limbs and stems together, never a bare skeleton.
+// The same in both passes, so its shadow goes with it.
+float tree_brush_keep(vec3 origin) {
+	if (brush_duck < 0.5 || canopy_brush.w <= 0.0) {
 		return 1.0;
 	}
-	float k;
-	if (start > 0.0) {
-		float t = clamp((water_clock - start) / TREE_WATER_EASE_S, 0.0, 1.0);
-		k = 1.0 - t * t * (3.0 - 2.0 * t);
-	} else {
-		k = live_water_keep(origin);
-		s = step(0.5, s);
+	vec3 back = canopy_fade_view.xyz;
+	float r = canopy_brush.w;
+	vec3 o = origin - canopy_brush.xyz;
+	float d = 1.0 - smoothstep(r * TREE_DUCK_LAW.x, r, length(o.xz));
+	for (int i = 0; i < 3; i++) {
+		vec3 p = o + vec3(0.0, TREE_DUCK_UP[i], 0.0);
+		float ahead = dot(p, back);
+		float across = length(p - back * ahead);
+		d = max(d, smoothstep(TREE_DUCK_LAW.y, TREE_DUCK_LAW.y + TREE_DUCK_LAW.z, ahead)
+			* (1.0 - smoothstep(r * TREE_DUCK_LAW.x, r, across)));
 	}
-	return mix(1.0, k, s);
+	return 1.0 - d * d * (3.0 - 2.0 * d);
+}
+
+// True when a tree's size may differ from as drawn this frame: a held stroke's water, a stamp
+// standing (the clock runs only then) or the brush's duck.
+bool tree_keep_live() {
+	return live_water_b.y > 0.0 || water_clock > 0.0 || (brush_duck > 0.5 && canopy_brush.w > 0.0);
 }
 
 // A view-space point `v` of a tree drawn at `keep` of its size: it shrinks into the tree's foot
@@ -997,7 +1029,7 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 		fade = max(smoothstep(-TREE_CUT_BEHIND, 0.0, ahead) * (1.0 - smoothstep(inner, outer, across)),
 			1.0 - smoothstep(inner, outer, length(offset.xz)));
 	}
-	if (!trunk && canopy_brush.w > 0.0) {
+	if (!trunk && canopy_brush.w > 0.0 && brush_duck < 0.5) {
 		vec3 offset = world - canopy_brush.xyz;
 		float ahead = dot(offset, back);
 		float across = length(offset - back * ahead);

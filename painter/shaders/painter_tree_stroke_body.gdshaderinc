@@ -1209,9 +1209,12 @@ void vertex() {
 	// tt-sim: the canopy fade's key for the whole stroke; a stem's strokes stay (-1).
 	v_key = stem18 ? -1.0 : fract(rnd * 7.31 + 0.13);
 	// A tree standing in a held live Water stroke's water gives way into its foot, crown and stems
-	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree).
-	if (live_water_b.y > 0.0) {
-		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
+	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
+	// so does a tree a landing drops or brings (its stamp, card tree-settle) and one the brush's
+	// window ducks (tree_brush_keep).
+	if (tree_keep_live()) {
+		float wk = min(live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w),
+			tree_brush_keep(MODEL_MATRIX[3].xyz));
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
 }

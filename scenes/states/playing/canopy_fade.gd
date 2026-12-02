@@ -45,6 +45,9 @@ const GLOBAL_EYE_GRASS := &"eye_grass"
 ## How long the brush window takes to open and to close, in seconds.
 const BRUSH_OPEN_S := 0.15
 const BRUSH_CLOSE_S := 0.4
+## How long an open window takes to close before it opens at a new place it hops to (set_brush):
+## the hop's whole ease is this and BRUSH_OPEN_S, about 0.4 s, never a one-frame jump.
+const BRUSH_HOP_S := 0.25
 ## The cut's shape, as the shader's CANOPY_CUT_* (tests pin the pair): leaf cards are full inside
 ## CUT_INNER of the radius, bark is full out to the radius and gone by CUT_BARK times it, and the
 ## column to the camera starts CUT_BEHIND_M behind the piece (docs/systems/villages.md quotes
@@ -59,6 +62,9 @@ static var eye_fade_enabled := true
 ## False holds the eye view's near grass off (EyeCanopy GRASS_*: thinned, softened tufts near the
 ## eye); on by default. A switch for render probes (before and after stills, the cost A/B).
 static var eye_grass_enabled := true
+## False lets the brush window jump to a far new centre in one frame, as before card tree-settle (a
+## switch for the films' before half).
+static var hop_ease := true
 
 static var _last_view := Vector4(INF, INF, INF, INF)
 static var _last_brush := Vector4(INF, INF, INF, INF)
@@ -70,6 +76,8 @@ static var _brush_asked := Vector4.ZERO
 static var _brush_window := Vector4.ZERO
 ## How far the window is open, 0 to 1.
 static var _brush_open := 0.0
+## The window a hop waits to open (set_brush), w 0 when none.
+static var _brush_hop := Vector4.ZERO
 static var _last_cut := Vector4(INF, INF, INF, INF)
 ## The cut asked for and the last one held while it closes, as the brush window's.
 static var _cut_asked := Vector4.ZERO
@@ -81,13 +89,27 @@ static var _cut_open := 0.0
 ## view plane), or moves it there while it is open.
 static func set_brush(centre: Vector3, radius: float) -> void:
 	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
-	if _brush_asked.w > 0.0:
-		_brush_window = _brush_asked
+	if _brush_asked.w <= 0.0:
+		return
+	if hop_ease and _brush_open > 0.0 and hops(_brush_window, _brush_asked):
+		_brush_hop = _brush_asked
+		return
+	_brush_hop = Vector4.ZERO
+	_brush_window = _brush_asked
 
 
 ## Lets the brush window close (it shrinks back over BRUSH_CLOSE_S).
 static func clear_brush() -> void:
 	_brush_asked = Vector4.ZERO
+	_brush_hop = Vector4.ZERO
+
+
+## Whether a window open at `from` would jump to reach `to` (centre, radius): its centre moves
+## further than the larger radius (a new stroke elsewhere, a scripted cursor), not a brush gliding
+## on. Pure.
+static func hops(from: Vector4, to: Vector4) -> bool:
+	var d := Vector3(to.x - from.x, to.y - from.y, to.z - from.z).length()
+	return d > maxf(from.w, to.w)
 
 
 ## Whether the brush window is asked for (it may still be opening). For tests.
@@ -98,6 +120,13 @@ static func brush_asked() -> Vector4:
 ## The brush window after `seconds` more of opening or closing: (centre, radius scaled by how
 ## far it is open), zero once shut. Advances the window's state.
 static func step_brush(seconds: float) -> Vector4:
+	if _brush_hop.w > 0.0:
+		# A hop: the window closes where it stands over BRUSH_HOP_S, then opens at the new place.
+		_brush_open = clampf(_brush_open - maxf(seconds, 0.0) / BRUSH_HOP_S, 0.0, 1.0)
+		if _brush_open <= 0.0:
+			_brush_window = _brush_hop
+			_brush_hop = Vector4.ZERO
+		return scaled(_brush_window, _brush_open)
 	_brush_open = opened(_brush_open, _brush_asked.w > 0.0, seconds)
 	return scaled(_brush_window, _brush_open)
 

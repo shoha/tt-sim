@@ -97,6 +97,10 @@ const WATER_CLOCK := &"water_clock"
 const WATER_TEXEL := 31
 ## Off: no stamps, so the shaders keep the binary collapse (the A/B and the films' before).
 static var water_ease := true
+## The brush window's duck (card tree-settle; the shaders' tree_brush_keep): on, a tree whose crown
+## stands over a fading brush's ring shrinks into its foot as a whole; off, round 1's window, which
+## opened the crowns and kept the trunks and stems (the films' before).
+static var brush_duck := true
 
 ## key (PainterTreeSpecies.key_of) -> {"row", "d", "pos", "cell", "species", "bush", "seed"} for
 ## every tree and bush drawn ("seed" the one it grew from: a moved tree keeps its first).
@@ -121,10 +125,10 @@ var _materials: Array[ShaderMaterial] = []
 ## tree_uniforms.json: "block" and "stroke" (in leaf), "bare" (what a bare season sets instead).
 var _uniforms: Dictionary = {}
 var _hidden: Dictionary = {}
-## Tree row -> the water clock's second its give-way starts (water_reached); cleared once the
-## live water's strength is back at 0.
-var _water_at: Dictionary = {}
-var _water_ticking := false
+## The stamps of the eased changes (PainterTreeSettle: water, leave, arrive).
+var _settle := PainterTreeSettle.new(self)
+## Whether the landing sync_cells follows now was animated (the scatter's last_animated).
+var _landing_animated := false
 var _free_rows: Array[int] = []
 var _rows: Array[Dictionary] = []
 var _tree_cap := 256
@@ -257,9 +261,12 @@ func sync() -> void:
 			_erase_tree(key, dirty)
 	var todo: Array = []
 	for key: Vector3i in _want:
-		if not trees.has(key) and not _pending.has(key):
+		if trees.has(key):
+			_settle.stay(key)
+		elif not _pending.has(key):
 			todo.append(key)
 	_rebuild(dirty)
+	_settle.flush()
 	if not todo.is_empty():
 		_grow(todo, _want)
 	# The index of the rows as they are now: a later landing's sync_cells reads what its cells held
@@ -280,6 +287,7 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 	if cells.is_empty() or not scatter.has_method("cell_keys") or not _scatters.has(scatter):
 		sync()
 		return
+	_landing_animated = WaterGrid.plants_on or WaterGrid.handed()
 	var index := _cell_index(scatter)
 	var fresh := {}
 	var old: Array = []
@@ -313,16 +321,21 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 		elif to != null and not trees.has(to):
 			retire.append(key)
 		else:
-			_erase_tree(key, dirty)
+			_leave(key, dirty)
 	var todo: Array = []
 	for key: Vector3i in fresh:
 		_want[key] = fresh[key]
-		if not trees.has(key) and not _pending.has(key):
+		if trees.has(key):
+			_settle.stay(key)
+		elif not _pending.has(key):
 			todo.append(key)
 	last_listed = fresh.size()
+	if PainterTreeSettle.log_settle:
+		print(PainterTreeSettle.describe(old, fresh, trees))
 	_rebuild(dirty)
+	_settle.flush()
 	if not todo.is_empty():
-		_grow(todo, _want, retire)
+		_grow(todo, _want, retire, _eased())
 	elif not retire.is_empty() and not _batches.is_empty():
 		# (Their replacements grow in a batch already in flight: they go with its last one.)
 		(_batches[-1]["retire"] as Array).append_array(retire)
@@ -366,6 +379,7 @@ func release() -> void:
 		if is_instance_valid(pivot):
 			pivot.queue_free()
 	_held.clear()
+	_settle.clear()
 	_burn_materials.clear()
 	for scatter in _scatters:
 		if is_instance_valid(scatter) and scatter.child_entered_tree.is_connected(_on_scatter_child):
@@ -454,7 +468,7 @@ static func of(scatter: Node) -> PainterTrees:
 func water_reached(grid: Object, box: Rect2) -> int:
 	if not water_ease or grid == null or not is_instance_valid(_root) or not _root.is_inside_tree():
 		return 0
-	var now := _water_clock()
+	var now := PainterTreeSettle.clock()
 	var to_world := _root.global_transform
 	var n := 0
 	for bush in [false, true]:
@@ -470,20 +484,15 @@ func water_reached(grid: Object, box: Rect2) -> int:
 				for key: Vector3i in cell.get("keys", {}):
 					var t: Dictionary = trees[key]
 					var row: int = t["row"]
-					if _water_at.has(row):
+					if _settle.shrinking(row):
 						continue
 					var depth: float = grid.call(&"depth_world", to_world * (t["pos"] as Vector3))
 					if depth < ScatterHide.DEPTH_M:
 						continue
-					_water_at[row] = now + water_delay(depth)
-					_tree_data[row * PainterTreePack.TREE_W * 4 + WATER_TEXEL] = _water_at[row]
+					_settle.water(row, now + water_delay(depth))
 					n += 1
 	if n > 0 and _tree_tex != null:
-		_tree_tex.update(_tree_image())
-		_set_all(WATER_CLOCK, now)
-		if not _water_ticking:
-			_water_ticking = true
-			Engine.get_main_loop().process_frame.connect(_water_tick, CONNECT_ONE_SHOT)
+		_settle.flush()
 	return n
 
 
@@ -497,34 +506,64 @@ static func water_delay(depth: float) -> float:
 
 
 ## The share of its size a tree keeps `since` seconds after its stamp (the shaders'
-## live_tree_keep at full strength): 1 before, easing to 0 over WATER_EASE_S, the last frames
-## moving the least.
+## live_tree_keep): 1 before, easing to 0 over WATER_EASE_S (PainterTreeSettle.keep).
 static func water_keep(since: float) -> float:
-	var t := clampf(since / WATER_EASE_S, 0.0, 1.0)
-	return 1.0 - t * t * (3.0 - 2.0 * t)
+	return PainterTreeSettle.keep(since)
 
 
-## The trees' water clock: seconds since the engine started.
-static func _water_clock() -> float:
-	return Time.get_ticks_usec() / 1e6
+## The settle's stamps (tests).
+func settle() -> PainterTreeSettle:
+	return _settle
 
 
-## Each frame while a stamp stands: the materials' water_clock follows the clock; once the live
-## water is off (WaterGrid.strength() back at 0: the release's fade has ended, or an undo) the
-## stamps go and the rows read 0 again.
-func _water_tick() -> void:
-	_water_ticking = false
-	if _water_at.is_empty() or _tree_tex == null:
-		return
-	if WaterGrid.strength() <= 0.0:
-		for row: int in _water_at:
-			_tree_data[row * PainterTreePack.TREE_W * 4 + WATER_TEXEL] = 0.0
-		_water_at.clear()
+## Writes `stamp` into row `row`'s stamp float (PainterTreeSettle; uploaded by upload_table).
+func put_stamp(row: int, stamp: float) -> void:
+	if row * PainterTreePack.TREE_W * 4 + WATER_TEXEL < _tree_data.size():
+		_tree_data[row * PainterTreePack.TREE_W * 4 + WATER_TEXEL] = stamp
+
+
+## Uploads the tree table whole (a stamp changed).
+func upload_table() -> void:
+	if _tree_tex != null:
 		_tree_tex.update(_tree_image())
-		return
-	_set_all(WATER_CLOCK, _water_clock())
-	_water_ticking = true
-	Engine.get_main_loop().process_frame.connect(_water_tick, CONNECT_ONE_SHOT)
+
+
+## Sets the materials' water_clock (0: no stamp stands, the shaders skip it).
+func set_clock(seconds: float) -> void:
+	_set_all(WATER_CLOCK, seconds)
+
+
+## Erases the leaving tree of `key` once its shrink has run, unless a landing or an event wants it
+## again; true when it went (its cell joins `dirty`).
+func erase_left(key: Vector3i, dirty: Dictionary) -> bool:
+	if _want.has(key) or _held.has(key) or not trees.has(key):
+		return false
+	_erase_tree(key, dirty)
+	return true
+
+
+## Rebuilds the cells of `dirty` and the tables (the settle's erasures).
+func rebuild_cells(dirty: Dictionary) -> void:
+	_rebuild(dirty)
+
+
+## Whether a landing's changes ease (PainterTreeSettle.settle_ease, a drawn root, and a landing of
+## a live Water stroke or its release: WaterGrid.plants_on or handed(); a map's build is not eased).
+func _eased() -> bool:
+	return (
+		PainterTreeSettle.settle_ease
+		and _landing_animated
+		and is_instance_valid(_root)
+		and _root.is_inside_tree()
+	)
+
+
+## A landing dropped the tree of `key`: it shrinks out (eased) or goes now.
+func _leave(key: Vector3i, dirty: Dictionary) -> void:
+	if _eased():
+		_settle.leave(key)
+	else:
+		_erase_tree(key, dirty)
 
 
 ## Hands the painted tree standing at `position` (a scatter row's place, map frame) to an event:
@@ -609,6 +648,7 @@ func _make_materials() -> void:
 	_tree_data.resize(_tree_cap * PainterTreePack.TREE_W * 4)
 	_tree_tex = ImageTexture.create_from_image(_tree_image())
 	_set_all(&"tree_tex", _tree_tex)
+	_set_all(&"brush_duck", 1.0 if brush_duck else 0.0)
 
 
 func _set_all(uniform_name: StringName, value: Variant) -> void:
@@ -654,8 +694,8 @@ func _on_scatter_child(node: Node) -> void:
 
 
 ## Grows the trees of `keys` (entries of `want`) on the pool; `retire`: the trees they replace
-## (the header's swap).
-func _grow(keys: Array, want: Dictionary, retire: Array = []) -> void:
+## (the header's swap); `ease`: they grow out of their feet once installed (PainterTreeSettle).
+func _grow(keys: Array, want: Dictionary, retire: Array = [], ease := false) -> void:
 	var camera := _map.get_viewport().get_camera_3d() if _map.is_inside_tree() else null
 	var at := Vector2(camera.global_position.x, camera.global_position.z) if camera else Vector2.ZERO
 	keys.sort_custom(
@@ -689,6 +729,7 @@ func _grow(keys: Array, want: Dictionary, retire: Array = []) -> void:
 			"waited": waited,
 			"next": 0,
 			"retire": retire.duplicate(),
+			"ease": ease,
 		}
 	)
 	_queue_step()
@@ -760,9 +801,12 @@ func _install_some(budget_us: float) -> void:
 		_pending.erase(key)
 		if _want.has(key) and not trees.has(key):
 			_install_tree(key, b["jobs"][next], b["out"][next], dirty)
+			if b["ease"] and PainterTreeSettle.settle_ease:
+				_settle.arrive(trees[key]["row"])
 		b["out"][next] = null
 		b["next"] = next + 1
 	_rebuild(dirty)
+	_settle.flush()
 
 
 ## True when every chunk of batch `b` has grown.
@@ -777,7 +821,7 @@ func _grown(b: Dictionary) -> bool:
 func _retire(keys: Array, dirty: Dictionary) -> void:
 	for key: Vector3i in keys:
 		if trees.has(key) and not _want.has(key) and not _held.has(key):
-			_erase_tree(key, dirty)
+			_leave(key, dirty)
 
 
 ## Waits for every chunk in flight (release() and complete()).
@@ -844,7 +888,8 @@ func _erase_tree(key: Vector3i, dirty: Dictionary) -> void:
 	e["layer"] = -1
 	e["texels"] = 0
 	_free_rows.append(row)
-	_water_at.erase(row)
+	_settle.forget(key, row)
+	put_stamp(row, 0.0)
 	var bush: bool = t["bush"]
 	((bush_cells if bush else cells)[t["cell"]]["keys"] as Dictionary).erase(key)
 	dirty[_dirty_key(t["cell"], bush)] = true
@@ -928,7 +973,7 @@ func _write_row(row: int) -> void:
 	var w := row * PainterTreePack.TREE_W * 4
 	for k in r.size():
 		_tree_data[w + k] = r[k]
-	_tree_data[w + WATER_TEXEL] = _water_at.get(row, 0.0)
+	_tree_data[w + WATER_TEXEL] = _settle.stamps.get(row, 0.0)
 	_tree_dirty = true
 
 

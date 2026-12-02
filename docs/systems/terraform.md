@@ -683,7 +683,29 @@ the hand-over: pond worst box step 20.6, now 7.6; river 21.6, now 11.5). The han
 referenced until the fade ends (freed, `live_water_tex` would read empty and let every plant go at once).
 Round 6's report that this mix left the plants standing through the hold did not reproduce (a diagnostic
 film folded them with it; a failed shader compile draws white default cards, so it was not that either);
-the trees' per-origin collapse (`live_water_keep`) still switches at 0.5.
+only an unstamped tree's per-origin collapse (`live_water_keep`) still switches at 0.5.
+
+The painted trees settle on their own clock (cards tree-giveway-ease and tree-settle,
+`PainterTreeSettle`, `painter/trees/tree_settle.gd`): each tree's row carries one stamp (tree table
+texel 7 w) that `live_tree_keep` reads, never the strength. A tree the held water reaches shrinks into
+its foot over 0.45 s, deepest first; once the give-way lets go (the release's fade, an undo, a cancel:
+`WaterGrid.plants_on` drops) its stamp turns into a grow from the size it reached, so a kept tree
+finishes its grow-back. The finished scatter's landing then changes only what differs: a tree whose row
+is in both states is untouched, a dropped row's tree shrinks out over the same ease and is erased after
+it, a new row's tree grows out of its foot, and a row a landing brings back while it leaves turns round
+from the size it has. The ease is `(1 - t)^3 (1 + 3 t)`: no speed at either end and a long tail (round
+1's smoothstep spent its last 40 percent in three frames once the water cut the foot). Only landings
+the scatter animates ease (`AuthoredScatter.last_animated`), so a map's build is drawn at once. Why the
+finished scatter differs at all (film log, 2026-12-02): it re-rolls the rows of the changed region, so
+besides the rows the water now excludes, a few trees move a metre or two or change species (a rowan
+left at 31.9, 28.2 and one arrived at 33.8, 27.7); those now cross-ease instead of swapping. Rocks and
+other GLB rows already grow in and shrink out with `ScatterArrival`.
+
+The brush window (CanopyFade, card tree-settle) no longer opens crowns over kept trunks: a tree whose
+crown stands over a fading brush's ring ducks into its foot whole (`tree_brush_keep` in
+`painter_tree.gdshaderinc`, both passes, so its shadow goes too), and a window that would jump to a far
+new centre (a new stroke elsewhere) closes where it stands over `BRUSH_HOP_S` and opens at the new
+place, never in one frame. Its purpose is unchanged: the author sees the ground under the ring.
 
 The held mass shoulder (card water-ring round 2): a grass mass's tufts stand back `shoulder_m` (1.2 m on
 the meadow and savanna masses, `ScatterMass.shoulder_keep`) from where their ground thins, so the finished
