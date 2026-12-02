@@ -10,7 +10,8 @@ extends VBoxContainer
 signal changed
 
 const ROW_SEPARATION := 6
-## The Defaults button on the Sky and Color panes (_add_look_heading): both edit one look. It
+## The Defaults button on the Sky and Color panes (_add_look_heading; Water's takes its water
+## back to the default the same way): Sky and Color edit one look. It
 ## takes Sky and Color back to the Look picked (the drawer's Revert look puts every pane back as
 ## last saved), so its words say what it undoes and to what.
 const LOOK_CLEAR_WORD := "Defaults"
@@ -18,6 +19,10 @@ const LOOK_CLEAR_WORD := "Defaults"
 const LOOK_CLEAR_ICON := "restore"
 const LOOK_CLEAR_TIP := "Back to the map's defaults"
 const LOOK_CLEARED := "Sky and Color changes undone."
+
+## The pane's title row (its heading, or the heading with Defaults): LevelEditPanel pins it above
+## the scroll, so the card still names its section while a long pane scrolls under it.
+var _title_row: Control
 
 
 func _ready() -> void:
@@ -42,12 +47,18 @@ func write_state(_state: LevelVisualState) -> void:
 	pass
 
 
+## The pane's title row (see _title_row), or null for a pane with no heading.
+func title_row() -> Control:
+	return _title_row
+
+
 func _add_heading(text: String) -> Label:
 	var heading := Label.new()
 	heading.text = text
 	heading.theme_type_variation = &"SectionHeader"
 	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(heading)
+	_title_row = heading
 	return heading
 
 
@@ -71,10 +82,12 @@ func _add_look_heading(text: String) -> Button:
 	clear.name = "ClearLook"
 	clear.text = LOOK_CLEAR_WORD
 	clear.icon = IconButton.load_icon(LOOK_CLEAR_ICON)
-	clear.theme_type_variation = &"Ghost"
+	# GhostEnd: a Ghost with no right pad, so its words end on the edge the rows under it share.
+	clear.theme_type_variation = &"GhostEnd"
 	clear.focus_mode = Control.FOCUS_ALL
 	clear.tooltip_text = LOOK_CLEAR_TIP
 	header.add_child(clear)
+	_title_row = header
 	show_look_clear(clear, false)
 	return clear
 

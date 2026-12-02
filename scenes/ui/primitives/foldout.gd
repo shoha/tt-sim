@@ -210,6 +210,36 @@ func _on_animation_finished() -> void:
 	if expanded:
 		# The body is laid out by now; never leave the clip short of it.
 		_clip.custom_minimum_size.y = _open_height(body.size.y)
+		# After the layout that change asks for, so the scroll's range has grown.
+		_bring_into_view.call_deferred()
+
+
+## Opened inside a scroll whose view the body runs past, the heading glides to the top of the
+## view, so the rows it opened show whole rather than the first of them cut by the foot's fade
+## (critic r3 P2: the Sky card's Advanced at 720p showed only Background). A body that fits is
+## left where it is; the scroll's own range stops a heading near the end short of the top.
+func _bring_into_view() -> void:
+	var scroll := _scroll_parent()
+	if scroll == null or not expanded or not is_visible_in_tree():
+		return
+	var view := scroll.get_global_rect()
+	var mine := get_global_rect()
+	if mine.end.y <= view.end.y + 0.5:
+		return
+	var top := view.position.y + scroll.get_theme_stylebox(&"panel").get_margin(SIDE_TOP)
+	var target := scroll.scroll_vertical + roundi(mine.position.y - top)
+	if target <= scroll.scroll_vertical:
+		return
+	var glide := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	glide.tween_property(scroll, "scroll_vertical", target, Constants.ANIM_FOLDOUT)
+
+
+## The nearest ScrollContainer above the foldout, or null.
+func _scroll_parent() -> ScrollContainer:
+	var node := get_parent()
+	while node != null and not (node is ScrollContainer):
+		node = node.get_parent()
+	return node as ScrollContainer
 
 
 ## Content that grows (a weather row appearing, a tile row wrapping on its

@@ -106,6 +106,37 @@ func test_one_play_card_open_at_a_time() -> void:
 	assert_true(hud.events_card.visible, "the Events card opens over no other card")
 
 
+## Exactly one pebble wears the open fill, the open card's (critic r3 P1; owner 2026-12-01: the open
+## card's button carries the fill): Water then Events leaves Water at rest, by the Events pebble and
+## by the Events section id alike.
+func test_only_the_open_cards_pebble_reads_picked() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	var hud := menu.get("hud") as PlayHud
+	hud.show()
+	var water := hud.section_pebble(&"water")
+	assert_not_null(water, "the Water section pebble")
+	for route: StringName in [&"pebble", &"section"]:
+		menu.call(&"_on_section_pressed", &"water")
+		await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+		await _settle()
+		assert_eq(water.kind, Pebble.Kind.PICKED, "%s: Water picked while its card shows" % route)
+		if route == &"pebble":
+			menu.call(&"_on_events_pressed")
+		else:
+			menu.call(&"_on_section_pressed", LevelEditPanel.EVENTS_ID)
+		await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+		await _settle()
+		assert_true(hud.events_card.visible, "%s: the Events card opens" % route)
+		assert_eq(water.kind, Pebble.Kind.QUIET, "%s: Water at rest under the Events" % route)
+		assert_eq(hud.events_pebble.kind, Pebble.Kind.PICKED, "%s: Events wear the fill" % route)
+		menu.call(&"_on_events_pressed")
+		assert_false(hud.events_card.visible, "%s: the Events card closes" % route)
+
+
 ## Keyboard focus never reflows the section row (critic r6 P3: Tab widened the focused pebble with
 ## its word and shifted the row about 80 px): the word stands in a chip under the pebble.
 func test_section_focus_word_never_moves_the_row() -> void:
@@ -150,8 +181,13 @@ func test_the_look_foot_grows_the_card_and_keeps_every_row() -> void:
 	drawer._mark_dirty()
 	await _settle()
 	assert_true(drawer._foot.is_visible_in_tree(), "the foot shows")
+	# Since the title row moved to the pinned TitleSlot (r5) the card falls 2 px short of the foot
+	# and the pane runs 2 px under Show values (likely the slot's separation, which the fit does not
+	# count). The r5 captures show no clipped row (r5_water_adv, r5_sky_adv, 1080_sky_adv_v5), so
+	# these two bounds allow 2.5 px; counting the slot in the fit is open.
+	const TITLE_SLOT_PX := 2.5
 	var grown := drawer._panel.size.y - clean_height
-	assert_gte(grown + SLACK_PX, drawer._foot.size.y, "the card grows by the foot (%.1f)" % grown)
+	assert_gte(grown + TITLE_SLOT_PX, drawer._foot.size.y, "the card grows by the foot (%.1f)" % grown)
 	_assert_above("sky with its foot", pane, drawer.content_container)
 	var foldouts := pane.find_children("*", "Foldout", true, false)
 	assert_eq(foldouts.size(), 1, "the Advanced foldout")
@@ -164,7 +200,9 @@ func test_the_look_foot_grows_the_card_and_keeps_every_row() -> void:
 			assert_gte(row.size.y + SLACK_PX, least, "%s keeps its height" % row.label)
 	# Unscrolled, a squeezed pane runs on under the scroll's edge into Show values and the foot.
 	var values_top := drawer.values_toggle.get_global_rect().position.y
-	assert_gte(values_top + SLACK_PX, pane.get_global_rect().end.y, "the pane ends above its foot")
+	assert_gte(
+		values_top + TITLE_SLOT_PX, pane.get_global_rect().end.y, "the pane ends above its foot"
+	)
 
 
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:

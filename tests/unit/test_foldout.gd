@@ -141,3 +141,31 @@ func test_finish_snaps_clip_to_laid_out_body_height() -> void:
 	foldout._on_animation_finished()
 	assert_eq(foldout._clip.custom_minimum_size.y, 96.0)
 	assert_true(foldout.body.visible)
+
+
+## Opened past the foot of its scroll, the heading glides to the top of the view (critic r3 P2:
+## Sky > Advanced at 720p left only its first row in view, cut by the fade).
+func test_opening_past_the_view_scrolls_the_heading_to_the_top() -> void:
+	var scroll := ScrollContainer.new()
+	scroll.size = Vector2(300, 200)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	var column := VBoxContainer.new()
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(column)
+	var lead := Control.new()
+	lead.custom_minimum_size = Vector2(0, 150)
+	column.add_child(lead)
+	var foldout := Foldout.new()
+	var row := Control.new()
+	row.custom_minimum_size = Vector2(0, 300)
+	foldout.add_child(row)
+	column.add_child(foldout)
+	add_child_autofree(scroll)
+	await wait_seconds(0.1)
+	assert_eq(scroll.scroll_vertical, 0, "at rest nothing is scrolled")
+	foldout.expanded = true
+	await wait_seconds(Constants.ANIM_FOLDOUT * 2.0 + 0.3)
+	var pad := scroll.get_theme_stylebox(&"panel").get_margin(SIDE_TOP)
+	var offset := foldout.get_global_rect().position.y - scroll.get_global_rect().position.y
+	assert_gt(scroll.scroll_vertical, 0, "the view scrolled")
+	assert_almost_eq(offset, pad, 2.0, "the heading stands at the top of the view")

@@ -1,0 +1,18 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- Drop bridge, option C: option A's broken arch (two halves, the right one tipped down) with
+       a short down arrow in the opening under the gap, saying the span is falling. -->
+  <path d="M2 18V6h8.5v4.5a4 4 0 0 0-4 4V18z" />
+  <path d="M14 9.5l8 2.5V20h-4v-3a4 4 0 0 0-4-4z" />
+  <path d="M12 16.5V22" />
+  <path d="M9.5 19.5l2.5 2.5l2.5-2.5" />
+</svg>

@@ -1,0 +1,17 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- The Water card's Gentle motion: one broad, soft swell across the whole tile, at Lively's
+       stroke weight and reach (round 3's low swell drew a third of the height and the tile read
+       empty). Its own mark: the plain cloud names Weather (UI_TASTE 2026-12-02, one icon one
+       meaning), and Rough's stacked lines stay Rough's. -->
+  <path d="M2 12c3 -7.3 7 -7.3 10 0s7 7.3 10 0" />
+</svg>

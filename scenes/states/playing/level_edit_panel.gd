@@ -69,12 +69,22 @@ const RAIL_ITEMS: Array[Dictionary] = [
 	# ground line (ui-play-polish r7).
 	{"id": &"sky", "icon": "section-sky", "tooltip": "Sky"},
 	{"id": &"color", "icon": "section-color", "tooltip": "Color"},
-	{"id": &"weather", "icon": "cloud-rain", "tooltip": "Weather"},
+	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it (board item
+	# 119, option A, ui-play-polish-3; ROW_ICON_OPTIONS holds the three options on the board).
+	{"id": &"weather", "icon": "cloud", "tooltip": "Weather"},
 	{"id": &"water", "icon": "droplet", "tooltip": "Water"},
 	{"id": &"film", "icon": "section-film", "tooltip": "Film"},
 	{"id": &"world", "icon": "section-world", "tooltip": "World"},
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
+## TEMPORARY (ui-play-polish-3, until the owner picks on board item 119): the row's Weather and
+## Water icons for each option, so a render job can show all three on one build
+## (apply_row_icon_option). A: rain dropped, the drop kept; B: rain kept, a pond for Water; C: both.
+const ROW_ICON_OPTIONS := {
+	"A": {&"weather": "cloud", &"water": "droplet"},
+	"B": {&"weather": "cloud-rain", &"water": "section-water"},
+	"C": {&"weather": "cloud", &"water": "section-water"},
+}
 ## The foot's check that shows every row's number.
 const VALUES_WORDS := "Show values"
 const VALUES_TIP := "Show each slider's number beside it"
@@ -135,6 +145,9 @@ var _shown_pane: StringName = &"sun"
 ## The foot's fade in, replaced by the next one.
 var _foot_tween: Tween
 var _fit_queued := false
+## Above the stack: each look pane's title row (title and Defaults), pinned there when the pane is
+## made, the one on show visible, so the card names its section while Advanced scrolls under it.
+var _title_slot: VBoxContainer
 
 @onready var save_button: Button = %SaveButton
 @onready var revert_button: Button = %RevertButton
@@ -168,11 +181,23 @@ func _on_ready() -> void:
 
 	_env_model.changed.connect(_on_env_model_changed)
 
+	_title_slot = VBoxContainer.new()
+	_title_slot.name = "TitleSlot"
+	_title_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_slot.visible = false
+	content_container.add_child(_title_slot)
+
 	_stack = PaneStack.new()
 	_stack.name = "PaneStack"
 	_stack.slide_from_right = true
 	_stack.bar_in_margin = true
+	# A card the window cuts (Sky or Water with Advanced open at 720p) shows the band's chevron
+	# under its fade, as the authoring drawer does, so the foot says more waits below (critic r3).
+	# The chevron stands under the stack, clear of the last slider's knob (critic r4 P3).
+	_stack.more_below_fade = true
+	_stack.fade_chevron_below = true
 	content_container.add_child(_stack)
+	_stack.pane_changed.connect(_show_title)
 	for id in PANE_IDS:
 		_stack.add_pane_builder(id, _make_pane.bind(id))
 	_stack.add_pane_builder(EVENTS_ID, EventsPane.new)
@@ -253,6 +278,8 @@ func _make_pane(id: StringName) -> LevelEditPane:
 ## state the drawer was last initialized with, and the Events pane is announced to its controller.
 func _on_pane_built(id: StringName, pane: Control) -> void:
 	_apply_values_to(pane)
+	if pane is LevelEditPane:
+		_pin_title(id, pane as LevelEditPane)
 	if id == EVENTS_ID:
 		events_pane_built.emit(pane as EventsPane)
 		return
@@ -261,6 +288,27 @@ func _on_pane_built(id: StringName, pane: Control) -> void:
 	if pane is SkyPane:
 		(pane as SkyPane).set_map_options(_has_map_defaults, _has_map_sky)
 	(pane as LevelEditPane).load_state(_state)
+
+
+## Moves look pane `id`'s title row out of its scroll into the slot above the stack (critic r4 P2:
+## the card named no section once Advanced scrolled). The card's fit still counts it: it is the
+## margin's now, not the pane's.
+func _pin_title(id: StringName, pane: LevelEditPane) -> void:
+	var title := pane.title_row()
+	if title == null or title.get_parent() == _title_slot:
+		return
+	title.reparent(_title_slot, false)
+	title.set_meta(&"pane_id", id)
+	_show_title(_stack.current)
+
+
+## Shows the pinned title of pane `id` alone; the slot hides for a pane with none (Events).
+func _show_title(id: StringName) -> void:
+	var any := false
+	for title: Control in _title_slot.get_children():
+		title.visible = title.get_meta(&"pane_id", &"") == id
+		any = any or title.visible
+	_title_slot.visible = any
 
 
 ## Refits the card to the pane on show at the end of this frame (changes coalesce).
@@ -378,6 +426,16 @@ func _compass_inset() -> float:
 	if compass == null or not compass.is_visible_in_tree() or compass.target == Vector2.ZERO:
 		return 0.0
 	return get_global_rect().end.x - compass.keep_clear_rect().position.x
+
+
+## TEMPORARY (board item 119): puts option `option` of ROW_ICON_OPTIONS ("A", "B" or "C") on
+## `hud`'s Weather and Water pebbles, for the render job that shows the three side by side.
+static func apply_row_icon_option(hud: PlayHud, option: String) -> void:
+	var icons: Dictionary = ROW_ICON_OPTIONS.get(option, {})
+	for id: StringName in icons:
+		var pebble := hud.section_pebble(id)
+		if pebble != null:
+			pebble.icon_name = String(icons[id])
 
 
 func _on_values_toggled(on: bool) -> void:

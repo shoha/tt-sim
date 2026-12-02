@@ -49,6 +49,9 @@ const RADIUS_CHIP := 6
 const RADIUS_CONTROL := 10
 const RADIUS_CARD := 16
 const RADIUS_SHEET := 20
+## How far a picture tile's picture stands in from the tile's rim (the SkyTile variation): its
+## rounded corners are RADIUS_CONTROL less this, 4 px, so the two curves read as nested.
+const PICTURE_INSET := 6
 ## StyleBoxFlat clamps a radius to half the box, so this draws a pill at any height.
 const RADIUS_PILL := 64
 ## The ink ring that marks a picked card or row, on its own edge (inside it, so it moves

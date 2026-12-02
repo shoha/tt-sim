@@ -9,15 +9,14 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- A strip of film with its sprocket rails: the Film section's camera looks (grain, vignette,
-       pixels, colour fade). -->
-  <path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2z" />
-  <path d="M8 4v16" />
-  <path d="M16 4v16" />
-  <path d="M4 8h4" />
-  <path d="M4 12h4" />
-  <path d="M4 16h4" />
-  <path d="M16 8h4" />
-  <path d="M16 12h4" />
-  <path d="M16 16h4" />
+  <!-- A film frame with its sprocket holes above and below: the Film section's camera looks
+       (grain, vignette, pixels, colour fade). An outline at the row's stroke weight, open between
+       its parts: the strip with solid rails filled in to a dark block at 20 px (critic r4). -->
+  <path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
+  <path d="M6 3h2" />
+  <path d="M11 3h2" />
+  <path d="M16 3h2" />
+  <path d="M6 21h2" />
+  <path d="M11 21h2" />
+  <path d="M16 21h2" />
 </svg>

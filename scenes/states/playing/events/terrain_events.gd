@@ -179,7 +179,7 @@ static func label_for(kind: int) -> String:
 
 
 ## The Tabler icon an event of `kind` wears in its toasts: its preset tile's
-## ("bridge-broken"), or "" for the toast kind's own. Pure.
+## (EventPresets.DROP_BRIDGE_GLYPH's for a dropped bridge), or "" for the toast kind's own. Pure.
 static func icon_for(kind: int) -> String:
 	var preset := EventPresets.for_kind(kind)
 	return preset.icon if preset != null else ""
