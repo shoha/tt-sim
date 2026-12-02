@@ -168,9 +168,11 @@ const DEFAULT_ROLES: Array[String] = [
 ## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
 ## elevation in degrees, the key turned to the far side of the sky while the sun is under the
 ## horizon (moon-el). The valley air's strength (valley-air-amount: how much of the air the lowest
-## ground takes, 0 for none; PainterScene.valley_air_amount).
+## ground takes, 0 for none; PainterScene.valley_air_amount) and the far darks' (far-air-amount:
+## how far the far ground's darks are drawn toward the sky's hue, 0 to 1; far_air_amount).
 const DEFAULT_NUMBERS: Array[String] = [
 	"valley-air-amount",
+	"far-air-amount",
 	"shade-hue",
 	"shade-pull",
 	"shade-depth",

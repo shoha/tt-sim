@@ -257,9 +257,9 @@ func test_valley_air_follows_the_sheet_by_the_hour() -> void:
 
 
 ## Valley air under Painted: the air pass (PainterAir, in the WorldEnvironment's compositor) takes
-## the sheet's valley-air tone and amount over the ground's spread, plus the far darks; the fog
-## stays Classic's; the debug switch and leaving Painted zero both amounts; the Environment is
-## restored exactly.
+## the sheet's valley-air tone and amount over the ground's spread, plus the far darks by the
+## sheet's far-air-amount; the fog stays Classic's; the debug switch and leaving Painted zero both
+## amounts; the Environment is restored exactly.
 func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 	var manager := _manager("outdoor_day", 20.0)
 	var world := manager.get_world_environment()
@@ -286,7 +286,12 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 		assert_gt(amount, 0.0)
 		assert_almost_eq(air.share, amount, 1e-4, "the lowest ground takes the sheet's amount")
 		assert_almost_eq(air.top, -2.0 + 10.0 * PainterScene.VALLEY_TOP, 1e-4)
-		assert_almost_eq(air.darks, PainterScene.DARKS_AMOUNT, 1e-6)
+		var far := PainterScene.far_air_amount(sheet, mood, el)
+		assert_gt(far, 0.0)
+		assert_almost_eq(air.darks, far, 1e-6, "the far darks take the sheet's amount")
+		var noon := PainterScene.far_air_amount(sheet, "summer", 48.0)
+		assert_gt(noon, 0.5, "the far darks read as depth by day")
+		assert_lt(PainterScene.far_air_amount(sheet, "summer", 3.8), noon * 0.5, "a hint at dusk")
 		assert_almost_eq(air.knee, PainterScene.DARKS_KNEE, 1e-6)
 		assert_almost_eq(air.ground_mid, 3.0, 1e-6)
 		PainterScene.valley_air_on = false

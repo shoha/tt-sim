@@ -6,17 +6,23 @@ extends CompositorEffect
 ## takes none of it. It carries two terms, both from the depth buffer of the table's orthographic
 ## camera (a perspective camera, the eye view, is left alone):
 ##
-## Valley air. The pixel's world height, rebuilt from its depth, gives an amount on Godot's height
-## fog profile (PainterScene.valley_fog: [member share] at the lowest ground, 0 at the air's top).
-## The blend is in OKLab and is not a fog: hue and chroma move toward the air's colour at the
-## pixel's own lightness, and lightness is lifted toward the air's only in proportion to the
-## pixel's own (squared), so a lit face glows and a shade keeps nearly its value and takes the
-## air's hue. A dark is never pulled toward a light colour, so the low ground does not go milky.
+## Valley air. The pixel's world height, rebuilt from its depth, gives an amount k on an
+## exponential height profile (PainterScene.valley_fog: [member share] at the lowest ground, 0 at
+## the air's top). The blend is in OKLab and is a glaze, not a fog: the air's colour is added onto
+## the ground's own at k * [member warmth] times the pixel's lightness share of the air's
+## (rel = L / L_air), so the ground keeps its chroma and turns toward the air's hue, and the
+## lightness is lifted toward the air's by k * [member glow] times rel squared, so a lit face
+## glows and a shade keeps nearly its value. A dark is never pulled toward a light colour, so the
+## low ground does not go milky.
 ##
 ## Far darks (round 5's bands B). From [member far_from] of the way up the screen's ground to its
 ## top edge, darks under [member knee] linear luminance are lifted and cooled toward
-## [member dark] (the sky's hue at a mid lightness), as distant shadows turn blue in a background
-## painting. Lights and mid-tones keep their colour.
+## [member dark] (the sky's hue at a mid lightness) by [member darks] (the sheet's far-air-amount
+## by the hour), as distant shadows turn blue in a background painting. Lights and mid-tones keep
+## their colour.
+##
+## Cost: one full-screen compute dispatch (8x8 groups) with a depth read and two OKLab
+## conversions per pixel; round 6 measured it inside the noise of a 3 ms frame at 1920x1080.
 ##
 ## The camera terms are read on the main thread before each frame is drawn (frame_pre_draw), from
 ## [member viewport]'s camera: round 6's first build rebuilt them on the render thread from the
@@ -95,8 +101,8 @@ void main() {
 		vec3 lab = to_lab(c.rgb);
 		float rel = clamp(lab.x / max(p.air.x, 0.001), 0.0, 1.0);
 		vec3 o = lab;
-		o.yz = mix(lab.yz, p.air.yz * rel, k);
-		o.x = lab.x + k * max(p.air.x - lab.x, 0.0) * rel * rel;
+		o.yz = lab.yz + p.air.yz * (k * rel * p.clip.w);
+		o.x = lab.x + min(k * p.clip.z, 1.0) * max(p.air.x - lab.x, 0.0) * rel * rel;
 		float kd = p.dark.w * t * (1.0 - smoothstep(0.0, p.band.z, lum));
 		o.x = mix(o.x, max(o.x, p.dark.x), kd);
 		o.yz = mix(o.yz, p.dark.yz, kd);
@@ -109,9 +115,14 @@ void main() {
 ## The valley air's colour (OKLab L, a, b) and the most of it any ground takes (0: none).
 var air := Vector3(0.85, 0.0, 0.0)
 var share := 0.0
-## The valley air's top (world metres) and falloff (Godot's fog_height, fog_height_density).
+## The valley air's top (world metres) and falloff (an exponential height profile, as Godot's
+## fog_height and fog_height_density; PainterScene.valley_fog).
 var top := 0.0
 var falloff := 0.0
+## The valley air's lightness lift per unit of its amount (capped at the full lift) and the share
+## of its colour added onto the ground's own (round 7: at 1 and a hue mix, read as nothing).
+var glow := 1.6
+var warmth := 1.2
 ## The far darks' air (OKLab L, a, b) and their full amount (0: none).
 var dark := Vector3(0.55, 0.0, 0.0)
 var darks := 0.0
@@ -214,7 +225,8 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	if buffers == null:
 		return
 	var size := buffers.get_internal_size()
-	var push := PackedFloat32Array([_ycam.x, _ycam.y, _ycam.z, _ycam.w, _clip.x, _clip.y, 0.0, 0.0])
+	var push := PackedFloat32Array([_ycam.x, _ycam.y, _ycam.z, _ycam.w])
+	push.append_array([_clip.x, _clip.y, glow, warmth])
 	push.append_array([air.x, air.y, air.z, share, top, falloff, float(size.x), float(size.y)])
 	push.append_array([dark.x, dark.y, dark.z, darks])
 	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])

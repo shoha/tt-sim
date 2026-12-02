@@ -7,12 +7,11 @@ extends RefCounted
 ## A Rig node in the world viewport holds the switched-on directions and re-applies their
 ## Environment overrides every frame (after the painter's own writes), restoring what it changed
 ## on the next switch:
-##   valley  Godot's height fog alone (density 0): air thickens below a height set from the
-##           ground's own spread, in the painter's haze lifted toward the sky.
+##   air     the game's air pass (PainterAir: valley air and far darks); proofs dbgair (the
+##           valley amount) and dbgairdist (the far darks' distance).
+##   valley_probe  Godot's height fog alone (density 0), the round 1 spike.
 ##   bands   a full-screen pass keyed on view depth: far planes lighter, cooler, softer (A).
-##   darks   bands B: a compositor pass after the water, keyed on view depth, that pulls only the
-##           darks toward a cool sky blue (params darks 0.55, darks_l 0.55, darks_knee 0.12).
-##   body    glow on bright highlights, the darks lifted toward the sky, a warm wash sunward.
+##   body   glow on bright highlights, the darks lifted toward the sky, a warm wash sunward.
 ##   agx     the AgX tonemap at an exposure matched to today's mean luminance (luma match).
 ##   life    drifting sunlit motes and low mist ribbons over the low ground, on the rig's clock.
 ##   vol     Godot's volumetric fog with sun scattering, plus fog volumes over the low ground.
@@ -29,7 +28,6 @@ extends RefCounted
 const SCREEN_SHADER := "res://tools/render_jobs/probes/atmo/atmo_screen.gdshader"
 const MOTE_SHADER := "res://tools/render_jobs/probes/atmo/atmo_mote.gdshader"
 const MIST_SHADER := "res://tools/render_jobs/probes/atmo/atmo_mist.gdshader"
-const DARKS_EFFECT := "res://tools/render_jobs/probes/atmo/atmo_darks.gd"
 const RIG_NAME := "AtmoRig"
 
 static var _ref_luma := -1.0
@@ -54,12 +52,10 @@ static func run(base: Node, step: Dictionary) -> String:
 						dirs.append(part)
 			else:
 				dirs = Array(raw)
-			# Round 3: valley air is the game's own (PainterScene); "valley" switches it on as
-			# Godot's height fog (round 5), "air" as the air pass (round 6, PainterAir), whose
+			# The air is the game's own (PainterScene, PainterAir): "air" switches it on; its
 			# proofs are "dbgair" (the valley amount) and "dbgairdist" (the far darks' distance).
 			var proof := 1 if dirs.has("dbgair") else (2 if dirs.has("dbgairdist") else 0)
-			PainterScene.valley_air_on = dirs.has("valley") or dirs.has("air") or proof != 0
-			PainterScene.valley_air_fog = dirs.has("valley")
+			PainterScene.valley_air_on = dirs.has("air") or proof != 0
 			_manager(base).apply_render_style()
 			var painter: Object = _manager(base).get("_painter")
 			var air: Object = painter.get("air") if painter != null else null
@@ -295,8 +291,6 @@ class Rig:
 	var _saved: Dictionary = {}
 	var _nodes: Array[Node] = []
 	var _screen: ShaderMaterial = null
-	var _darks: CompositorEffect = null
-	var _compositor_saved: Compositor = null
 	var _motes: ShaderMaterial = null
 	var _mist: ShaderMaterial = null
 
@@ -326,14 +320,6 @@ class Rig:
 			quad.extra_cull_margin = 16384.0
 			quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_add(quad)
-		var proofs := "dbgdist" in dirs or "dbgfog" in dirs
-		if ("darks" in dirs or proofs) and camera != null:
-			# Bands B (round 4): the painter's aerial perspective on the darks, after the water.
-			_darks = load(DARKS_EFFECT).new()
-			_compositor_saved = camera.compositor
-			var compositor := Compositor.new()
-			compositor.compositor_effects = [_darks]
-			camera.compositor = compositor
 		if "life" in dirs:
 			_build_life()
 		if "vol" in dirs:
@@ -350,10 +336,6 @@ class Rig:
 			if is_instance_valid(node):
 				node.queue_free()
 		_nodes = []
-		if _darks != null and camera != null:
-			camera.compositor = _compositor_saved
-		_darks = null
-		_compositor_saved = null
 		_screen = null
 		_motes = null
 		_mist = null
@@ -421,8 +403,6 @@ class Rig:
 			_put("volumetric_fog_sky_affect", 0.0)
 		if _screen != null:
 			_screen_uniforms(sky, horizon, sun_tone)
-		if _darks != null:
-			_darks_uniforms(sky)
 		if _motes != null:
 			_motes.set_shader_parameter(&"clock", clock)
 			_motes.set_shader_parameter(&"mote_color", sun_tone.lerp(Color.WHITE, 0.35))
@@ -472,38 +452,6 @@ class Rig:
 		var screen_dir := Vector2(local.x, local.y)
 		screen_dir = screen_dir.normalized() if screen_dir.length() > 0.01 else Vector2.RIGHT
 		_screen.set_shader_parameter(&"sun_screen", screen_dir)
-
-	# Bands B: the darks pulled toward the sky's hue at a dark-to-mid lightness (OKLCH 0.55, chroma
-	# the sky's or 0.09), as distant shadows turn blue in a background painting.
-	func _darks_uniforms(sky: Color) -> void:
-		var sky_lch := PainterSheet.lch_of_color(sky)
-		var air_lch := Vector3(float(params.get("darks_l", 0.55)), maxf(sky_lch.y, 0.09), sky_lch.z)
-		var air := PainterSheet.color_of_lch(air_lch).srgb_to_linear()
-		_darks.set(&"air", air)
-		# Round 5: a knee of 0.25 took the far meadow's mid-tones too (a teal film over the top
-		# third at 15:00); 0.15 keeps it to the shade and the crowns' darks.
-		_darks.set(&"amount", float(params.get("darks", 0.7)) if "darks" in dirs else 0.0)
-		_darks.set(&"knee", float(params.get("darks_knee", 0.15)))
-		# Round 5: the pull starts darks_from of the way from the nearest to the furthest ground,
-		# so the near ground keeps its shadows deep and the far, upper third takes it.
-		_darks.set(&"near_d", lerpf(near_d, far_d, float(params.get("darks_from", 0.35))))
-		_darks.set(&"far_d", far_d)
-		_darks.set(&"cam_near", camera.near)
-		_darks.set(&"cam_far", camera.far)
-		_darks.set(&"debug", 1 if "dbgdist" in dirs else (2 if "dbgfog" in dirs else 0))
-		var view := camera.get_viewport().get_visible_rect().size
-		var half_h := camera.size * 0.5
-		var half_w := half_h * view.x / maxf(view.y, 1.0)
-		if camera.keep_aspect == Camera3D.KEEP_WIDTH:
-			half_w = camera.size * 0.5
-			half_h = half_w * view.y / maxf(view.x, 1.0)
-		var basis := camera.global_basis
-		_darks.set(
-			&"ycam",
-			Vector4(camera.global_position.y, basis.x.y * half_w, basis.y.y * half_h, -basis.z.y)
-		)
-		var lowest: Vector2 = painter.get("ground") if painter != null else Vector2.ZERO
-		_darks.set(&"fogp", Vector4(env.fog_height, env.fog_height_density, lowest.x, 0.0))
 
 	func _put(key: String, value: Variant) -> void:
 		if not _saved.has(key):

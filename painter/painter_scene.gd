@@ -29,16 +29,17 @@ extends RefCounted
 ## (key_lit(), key_rotation(), key_shadow()). The tones follow the true sun's elevation throughout
 ## (the sheets' optional dusk and blue keyframes).
 ##
-## Valley air (card look-atmosphere). Painted settles a luminous air in the map's hollows: Godot's
-## height fog, from the lowest ground (MapViewFit's range, set_ground()) up VALLEY_TOP of the
-## ground's spread, the lowest ground taking the sheet's valley-air-amount of the sheet's valley-air
-## tone (both by the sun's height, like every role). It keys on world height, so it reads from the
-## tilted and the overhead view alike. It meets the depth fog in Godot's one fog: per pixel the
-## larger of the two amounts, in the valley air's tone. The depth fog's on and density stay the
-## preset's and the weather's (with neither on, the fog is switched on at density 0 for the valley
-## alone and off again on release); an authored height fog (the Sky card's Fog row) wins over the
-## valley air, which then leaves the height terms as they are. The eye view's own fog (EyeSky)
-## sets the height density to 0, so no valley air there.
+## Air (card look-atmosphere). Painted lays two kinds of air over the table view with its air
+## pass (PainterAir, a compositor effect after the opaque pass, so the painted water draws over it
+## and keeps its blue). Valley air: a luminous glaze in the map's hollows, from the lowest ground
+## (MapViewFit's range, set_ground()) up VALLEY_TOP of the ground's spread on an exponential
+## height profile (valley_fog()), the lowest ground taking the sheet's valley-air-amount of the
+## sheet's valley-air tone. Far darks: the darks of the far ground drawn toward the sky's hue, by
+## the sheet's far-air-amount. Both follow the sun's height like every role, so the morning can
+## hold a warm air in the hollow, the midday a deep blue distance and the dusk only a hint of
+## either. Both key on world height or view depth, so they read from the tilted and the overhead
+## view alike; the eye view's perspective camera takes neither. An authored height fog (the Sky
+## card's Fog row) wins over the valley air.
 ##
 ## Exact restore. take() remembers every property it is about to write, once per Environment and
 ## per sun, and release_env() / release_sun() put those values back. The manager releases before
@@ -76,14 +77,11 @@ const VALLEY_FULL_SPREAD := 3.0
 const VALLEY_MAX_AMOUNT := 0.45
 ## The valley air's least OKLCH chroma: a coloured air, never a grey one.
 const VALLEY_MIN_CHROMA := 0.03
-## The share of the valley air the painted water takes (painter_water.gdshader): the lowest surface
-## took the most air, and a cream or violet air over blue water read lilac-grey (round 3).
-const VALLEY_WATER_SHARE := 0.12
 ## The air pass's far darks (PainterAir): their air's OKLCH lightness and least chroma (the sky's
-## hue), their full amount, the linear luminance knee and where up the screen's ground they start.
+## hue), the linear luminance knee and where up the screen's ground they start. Their amount is
+## the sheet's far-air-amount (far_air_amount()).
 const DARKS_L := 0.55
 const DARKS_MIN_CHROMA := 0.09
-const DARKS_AMOUNT := 0.7
 const DARKS_KNEE := 0.15
 const DARKS_FROM := 0.35
 ## Environment properties Painted writes (and restores).
@@ -101,9 +99,6 @@ const ENV_PROPS: Array[StringName] = [
 	&"ssao_enabled",
 	&"adjustment_enabled",
 	&"fog_light_color",
-	&"fog_height",
-	&"fog_height_density",
-	&"fog_sky_affect",
 ]
 ## Sun properties Painted writes (and restores). The rotation only moves where the sheet's
 ## key-min or moon-el aims the key away from the level's sun (key_rotation()), and the shadow
@@ -114,8 +109,6 @@ const SUN_PROPS: Array[StringName] = [
 
 ## Valley air on (the default) or off: a debug switch for side-by-side looks (render jobs).
 static var valley_air_on := true
-## Probe switch (round 6 comparison): the valley air as Godot's height fog instead of the air pass.
-static var valley_air_fog := false
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
@@ -134,8 +127,6 @@ var _sun: DirectionalLight3D = null
 var _sun_saved: Dictionary = {}
 var _sky: Sky = null
 var _material: ShaderMaterial = null
-## The depth fog's density while the valley air alone switched the fog on ({} otherwise).
-var _fog_saved: Dictionary = {}
 
 
 ## Draws [param env] and [param sun] (either may be null) in [param mood] of sheet
@@ -170,10 +161,6 @@ func take(
 
 ## Puts the Environment back as it was before the first take() since the last release.
 func release_env() -> void:
-	if is_instance_valid(_env):
-		_unlight_fog(_env)
-	_fog_saved = {}
-	_publish_water_air(Vector4.ZERO, Vector4.ZERO)
 	if air != null:
 		air.share = 0.0
 		air.darks = 0.0
@@ -260,53 +247,20 @@ func set_ground(span: Vector2) -> void:
 	_apply_valley(_env, sheet, mood, elevation, PainterSheet.tone(sheet, mood, "haze", elevation))
 
 
-# The fog's colour and height terms: the valley air's while it settles (see the header), else the
-# mood's haze over the level's own fog.
+# The fog's colour (the mood's haze over the level's own fog) and the air pass's terms.
 func _apply_valley(
 	env: Environment, sheet: Dictionary, mood: String, elevation: float, haze: Color
 ) -> void:
-	var height_density := float(_env_saved.get(&"fog_height_density", env.fog_height_density))
+	env.fog_light_color = haze
 	var amount := valley_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
-	var fog := valley_fog(amount, ground) if is_zero_approx(height_density) else Vector2.ZERO
-	_apply_air(sheet, mood, elevation, Vector2.ZERO if valley_air_fog else fog)
-	if fog.y <= 0.0 or not valley_air_fog:
-		env.fog_light_color = haze
-		env.fog_height = float(_env_saved.get(&"fog_height", env.fog_height))
-		env.fog_height_density = height_density
-		env.fog_sky_affect = float(_env_saved.get(&"fog_sky_affect", env.fog_sky_affect))
-		_unlight_fog(env)
-		_publish_water_air(Vector4.ZERO, Vector4.ZERO)
-		return
-	env.fog_light_color = valley_air_color(sheet, mood, elevation)
-	if not env.fog_enabled:
-		if _fog_saved.is_empty():
-			_fog_saved = {"fog_density": env.fog_density}
-		env.fog_density = 0.0
-		env.fog_enabled = true
-	# The valley alone keeps off the sky; a depth fog keeps the level's sky affect.
-	if not _fog_saved.is_empty():
-		env.fog_sky_affect = 0.0
-	env.fog_height = fog.x
-	env.fog_height_density = fog.y
-	var exponential := env.fog_mode == Environment.FOG_MODE_EXPONENTIAL
-	var tint := env.fog_light_color.srgb_to_linear() * env.fog_light_energy
-	_publish_water_air(
-		Vector4(fog.x, fog.y, env.fog_density if exponential else 0.0, VALLEY_WATER_SHARE),
-		Vector4(tint.r, tint.g, tint.b, ground.x)
-	)
+	var authored := not is_zero_approx(env.fog_height_density)
+	_apply_air(sheet, mood, elevation, Vector2.ZERO if authored else valley_fog(amount, ground))
 
 
-# The painted water's share of the valley air (painter_water.gdshader's valley_air globals): the
-# height fog's terms, the depth fog's density and the water's share, and the fog's linear colour
-# with the lowest ground's height. Zero while there is no valley air.
-static func _publish_water_air(air: Vector4, tint: Vector4) -> void:
-	RenderingServer.global_shader_parameter_set(&"valley_air", air)
-	RenderingServer.global_shader_parameter_set(&"valley_air_tint", tint)
-
-
-# The air pass (PainterAir): the valley air on the height fog's profile [param fog] (Vector2.ZERO:
-# none) in the sheet's valley-air tone, and the far darks toward the sky's hue while the valley air
-# is on. The painted water draws after the pass, so it takes none of either.
+# The air pass (PainterAir): the valley air on the height profile [param fog] (valley_fog();
+# Vector2.ZERO: none) in the sheet's valley-air tone, and the far darks toward the sky's hue by the
+# sheet's far-air-amount, both while the air is on. The painted water draws after the pass, so it
+# takes none of either.
 func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2) -> void:
 	if air == null:
 		if not valley_air_on:
@@ -318,7 +272,7 @@ func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2)
 	air.share = 1.0 - exp(-(fog.x - ground.x) * fog.y) if fog.y > 0.0 else 0.0
 	var sky := PainterSheet.lch_of_color(PainterSheet.tone(sheet, mood, "sky", elevation))
 	air.dark = lab_of_lch(Vector3(DARKS_L, maxf(sky.y, DARKS_MIN_CHROMA), sky.z))
-	air.darks = DARKS_AMOUNT if valley_air_on and not valley_air_fog else 0.0
+	air.darks = far_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
 	air.knee = DARKS_KNEE
 	air.far_from = DARKS_FROM
 	air.ground_mid = (ground.x + ground.y) * 0.5
@@ -330,15 +284,10 @@ static func lab_of_lch(lch: Vector3) -> Vector3:
 	return Vector3(lch.x, lch.y * cos(rad), lch.y * sin(rad))
 
 
-# Switches the fog off again where the valley air alone switched it on, unless something else (the
-# weather, the Fog row) has given it a depth fog since.
-func _unlight_fog(env: Environment) -> void:
-	if _fog_saved.is_empty():
-		return
-	if env.fog_enabled and is_zero_approx(env.fog_density):
-		env.fog_enabled = false
-		env.fog_density = float(_fog_saved["fog_density"])
-	_fog_saved = {}
+## The far darks' amount (the sheet's far-air-amount, 0 to 1) for [param mood] of [param sheet] at
+## a sun [param elevation] degrees up: strong where it reads as depth, a hint at dusk. Pure.
+static func far_air_amount(sheet: Dictionary, mood: String, elevation: float) -> float:
+	return clampf(PainterSheet.number(sheet, mood, "far-air-amount", elevation), 0.0, 1.0)
 
 
 ## The valley air's tone for [param mood] of [param sheet] at a sun [param elevation] degrees up:

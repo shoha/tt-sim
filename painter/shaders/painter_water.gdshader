@@ -110,12 +110,6 @@ uniform int skirt_seed = 0;
 uniform bool p_exit = false;
 global uniform bool water_quality_skip_fine_detail;
 global uniform vec4 foliage_sun;
-// The valley air (PainterScene): x Godot's fog_height, y fog_height_density (0: no valley air),
-// z the depth fog's exponential density, w the share of the height fog the water takes; the tint
-// is the fog's linear colour, its alpha the lowest ground's height (the water below it, a river
-// past the edge, takes no more than the lowest ground does).
-global uniform vec4 valley_air;
-global uniform vec4 valley_air_tint;
 
 // ---- The sheet's (PainterWater), LINEAR ------------------------------------------------------
 uniform vec3 p_shallow = vec3(0.35, 0.8, 0.75);
@@ -1822,29 +1816,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 	}
 #endif
 
-	// The valley air: the water takes valley_air.w of the height fog (look-atmosphere round 4: the
-	// lowest surface took the most air and a warm or violet air over blue water read lilac-grey).
-	// Godot mixes its fog f over this colour afterwards, so the colour is set so that the result is
-	// the colour under the water's own amount ft: mix(src', fog, f) = mix(src, fog, ft), with
-	// src' = src * (1 - ft) / (1 - f) - fog * (f - ft) / (1 - f). Zero cost while no valley air.
-	vec2 vf = vec2(0.0);
-	if (valley_air.y > 0.0) {
-		float dist = length(VERTEX);
-		float depth_f = 1.0 - exp(min(0.0, -dist * valley_air.z));
-		float height_f = 1.0 - exp(min(0.0, (world_pos.y - valley_air.x) * valley_air.y));
-		float floor_f = 1.0 - exp(min(0.0, (max(world_pos.y, valley_air_tint.a) - valley_air.x) * valley_air.y));
-		vf.x = min(max(depth_f, height_f), 0.95);
-		vf.y = min(max(depth_f, floor_f * valley_air.w), vf.x);
-	}
-	if (vf.x > vf.y && !(water_skirt_fade && skirt_backdrop_mode != 2)) {
-		float keep_v = (1.0 - vf.y) / (1.0 - vf.x);
-		ALBEDO *= keep_v;
-		EMISSION = EMISSION * keep_v - valley_air_tint.rgb * (vf.x - vf.y) / (1.0 - vf.x);
-	}
-
 	// Past the map edge (the river ribbon): the skirt's fade, lit water * a + backdrop * (1 - a),
-	// its fog times a (water.gdshader's block, exactly: the wash only changes what `lit` is). Under
-	// the valley air the lit share takes the water's own amount (ft above) in place of Godot's.
+	// its fog times a (water.gdshader's block, exactly: the wash only changes what `lit` is).
 	if (water_skirt_fade) {
 		float skirt_a = skirt_alpha_seeded(world_pos.xz, skirt_seed);
 		if (skirt_backdrop_mode == 2) {
@@ -1852,14 +1825,13 @@ if (fieldv && (shade_opt & 4) != 0) {
 		} else {
 			vec4 fog = skirt_fog_at(VERTEX, INV_VIEW_MATRIX);
 			float f = min(fog.a, 0.95);
-			float ft = vf.x > vf.y ? min(f, f - (vf.x - vf.y)) : f;
-			float keep = skirt_a * (1.0 - ft * skirt_a) / (1.0 - f);
+			float keep = skirt_a * (1.0 - f * skirt_a) / (1.0 - f);
 			ALBEDO *= keep;
 			vec3 backdrop = skirt_backdrop_color(INV_VIEW_MATRIX);
 			EMISSION = EMISSION * keep + max(
-				(1.0 - skirt_a) * (backdrop * (1.0 - ft * skirt_a) - fog.rgb * f) / (1.0 - f),
+				(1.0 - skirt_a) * (backdrop * (1.0 - f * skirt_a) - fog.rgb * f) / (1.0 - f),
 				vec3(0.0)
-			) - fog.rgb * skirt_a * (f - ft) / (1.0 - f);
+			);
 		}
 	}
 }

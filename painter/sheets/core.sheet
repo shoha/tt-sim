@@ -38,10 +38,11 @@
   /* The conifers' needles (the painted trees: each species keeps its own needle colour, moved as
      this one moves from the summer midday's). */
   needle: oklch(0.40 0.075 176);
-  /* Valley air (look-atmosphere): the luminous air that settles in the map's hollows, its tone
-     and its strength by the hour (PainterScene.valley_air_color, valley_air_amount: the share of
-     the air the lowest ground takes). Off unless a mood sets it; summer sets it per key. */
-  valley-air: oklch(0.93 0.045 90);  valley-air-amount: 0;
+  /* Air (look-atmosphere, PainterAir): the luminous valley air that settles in the map's hollows,
+     its tone and its strength by the hour (PainterScene.valley_air_color, valley_air_amount: the
+     share of the air the lowest ground takes), and the far darks drawn toward the sky's hue
+     (far-air-amount, 0 to 1). Off unless a mood sets them; summer sets them per key. */
+  valley-air: oklch(0.93 0.045 90);  valley-air-amount: 0;  far-air-amount: 0;
 
   /* The tone ramp (PainterTones.ramp): a role's shade is its lightness times shade-depth with
      shade-keep of its chroma, pulled toward shade-hue by shade-pull; its lit colour is lit-lift
@@ -250,7 +251,7 @@
        a richer, less light gold adds colour instead of white. Round 5: darker and richer again
        (0.88 0.090 85 still lifted the afternoon's shade into a grey-green veil: a light air over
        dark shade reads as milk, a saturated amber reads as warm light). */
-    valley-air: oklch(0.80 0.125 80);  valley-air-amount: 0.05;
+    valley-air: oklch(0.80 0.125 80);  valley-air-amount: 0.10;  far-air-amount: 0.7;
   }
   /* Golden hour. The sun goes gold, not red, and the shade stays a light blue-violet so walls
      facing away from it keep their own colour (the spike's cold front walls) and clay roofs do
@@ -274,7 +275,7 @@
     tree-cast: 0.45;  crown-lit-pull: 0.3;  crown-lit-lift: 0.05;  crown-lit-chroma: 1.05;
     crown-shade-lift: 0.07;
     /* A low sun's valley air: a warm cream morning haze, the strongest of the day. */
-    valley-air: oklch(0.92 0.070 78);  valley-air-amount: 0.28;
+    valley-air: oklch(0.92 0.070 78);  valley-air-amount: 0.40;  far-air-amount: 0.3;
   }
   /* Dusk, the last of the sun, held down to 1.25 degrees (19:30 under DefaultSun; card
      look-dusk-night round 4): the meadow an olive-gold, the light an apricot, the shade violet,
@@ -298,7 +299,7 @@
     tree-cast: 0.45;  crown-lit-pull: 0.55;  crown-lit-lift: 0.12;  crown-lit-chroma: 1.05;
     crown-shade-lift: 0.05;
     /* Dusk's valley air a luminous blue-violet (from the low key's cream it passes through rose). */
-    valley-air: oklch(0.80 0.070 300);  valley-air-amount: 0.26;
+    valley-air: oklch(0.80 0.070 300);  valley-air-amount: 0.22;  far-air-amount: 0.05;
   }
   /* The blue hour at the horizon (20:00; round 4): the sun is down and the board lies in one
      shade, a darker violet-blue than dusk's, before the moon's light comes in (PainterScene.key_lit()
@@ -333,7 +334,7 @@
     water-deep: oklch(0.51 0.085 266);  water-lit: oklch(0.66 0.065 300);
     water-shade: oklch(0.38 0.075 272);  water-foam: oklch(0.82 0.030 265);
     water-glint: oklch(0.84 0.060 340);  water-glints: 0.3;  water-strokes: 0.4;
-    valley-air: oklch(0.62 0.070 285);  valley-air-amount: 0.18;
+    valley-air: oklch(0.62 0.070 285);  valley-air-amount: 0.18;  far-air-amount: 0.05;
   }
   /* Moonlight: a deep blue night where the board still reads. The moon (the key from the far
      side of the sky, 35 degrees up) is a silver light strong enough to light a token's top (the
@@ -375,7 +376,7 @@
     water-shade: oklch(0.40 0.085 262);  water-foam: oklch(0.84 0.030 245);
     water-glint: oklch(0.94 0.035 240);  water-glints: 0.6;  water-strokes: 0.4;
     /* The night's valley air a faint cool blue. */
-    valley-air: oklch(0.56 0.060 255);  valley-air-amount: 0.10;
+    valley-air: oklch(0.56 0.060 255);  valley-air-amount: 0.10;  far-air-amount: 0.05;
   }
 }
 
