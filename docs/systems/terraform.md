@@ -667,13 +667,39 @@ On a release the grid's drawing goes once the painted water has drawn it all
 (`TerraBridgeLive.drop(keep_plants)`), but its layers stay bound to the plants
 (`WaterGrid.hand_plants`, `handed()`) until `TerraBridgeLive.hand_over` sees the finished scatter take
 over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back to 0, and nothing
-landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, which ramps
-`live_water_b.y` from 1 to 0 over 0.4 s. The shader reads y as a gate (on at 0.5 and above), so the
-plants let go at the ramp's midpoint, 0.2 s after the hand-over. Round 6 read it as a strength (each rule
-mixed toward 1 by `min(y, 1)`) for an unfolding fade. With that mix the plants stood through the whole
-hold, although the GPU held y = 1.0 and the same functions gave 0 over the bed in a fragment probe
-(water-giveway-2 round 9: films b2 and b5 against i1 and x1). The engine or driver cause is not found, so
-the fade waits for a measured route. The sand ring hides only the species the finished rule clears there: each AuthoredScatter
+landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, the release fade.
+
+The release fade (card water-ring round 3): `live_water_b.y` is the give-way's strength, eased from 1 to 0
+over `RELEASE_FADE_S` (0.5 s, quad ease-out since round 4, `WaterGrid.strength()`, `fading()`), and `live_wet_keep` and
+`live_water_give` mix toward 1 by it, so a plant the finished scatter keeps but the hold had partly folded
+unfolds over the fade instead of snapping back in one frame (round 2's gate at 0.5 did that 0.2 s after
+the hand-over: pond worst box step 20.6, now 7.6; river 21.6, now 11.5). The handed water layers stay
+referenced until the fade ends (freed, `live_water_tex` would read empty and let every plant go at once).
+Round 6's report that this mix left the plants standing through the hold did not reproduce (a diagnostic
+film folded them with it; a failed shader compile draws white default cards, so it was not that either);
+the trees' per-origin collapse (`live_water_keep`) still switches at 0.5.
+
+The held mass shoulder (card water-ring round 2): a grass mass's tufts stand back `shoulder_m` (1.2 m on
+the meadow and savanna masses, `ScatterMass.shoulder_keep`) from where their ground thins, so the finished
+scatter drops a band of tufts beyond the sand ring. `live_wet_keep` folds that band in the hold too: the
+instance uniform `live_shoulder_m` (`ScatterGround.shoulder_of`, set with the ring rule by
+`ScatterGround.set_live_rules` on every chunk and shrink node) scales a tuft's keep by the least of the wet
+rule `live_shoulder_m` away on four axes over its own (CPU twin `ScatterGround.held_shoulder_keep`); without
+it the settle's shrinks folded the band about 1.2 s after the release. Its cost, in-run A/B (shoulder reads
+on and off in alternating 12-frame blocks, 1920x1080, vsync off, 2026-12-02): held pond GPU 3.69 against
+3.27 ms (+0.43 ms), 0.00 ms after the release (3.231 against 3.233), wall unchanged (CPU-bound stroke).
+
+The hand-over inherits the held state (card water-ring round 4): along a river's banks the held twin and the
+finished shoulder fold at the same place (a transect probe on the finished document), so what still changes at
+the settle is the regeneration's own drops and the fade's unfold, and both now ease per instance. A tuft the
+finished scatter drops while the give-way holds the plants (`WaterGrid.plants_on`) shrinks from the size the
+held rule gave it with no swell, its drawn area easing out over `ScatterArrival.SETTLE_SHRINK_SECONDS` 0.45
+(`grow_clock.y` below `-SETTLE_MARK`, twin `ScatterArrival.settle_out`; the brush's back-ease collapse put the
+whole fold in its last two frames), and the grass mark decides its fold at full strength (`live_wet_held`) and
+scales the fold by the strength (mixing the keeps first let every folded tuft cross the fold's ease in the same
+0.075 s). River worst box step R+0.8..2.0: main 31.5, round 3 23.0, round 4 7.7.
+
+The sand ring hides only the species the finished rule clears there: each AuthoredScatter
 chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
 tall cover, shrubs and arid species, 0 for ground cover, flowers, rocks and bank species), so the
 ring's flowers no longer come back in one frame at the release. The regeneration that takes the stroke's

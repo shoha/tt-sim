@@ -807,7 +807,7 @@ func _place_settled(cell: Vector2i, asset_id: String, built: Dictionary) -> void
 	if node == null:  # never empty here: _set_settled frees an emptied node it does not keep
 		var suffix := ScatterChunker.cell_suffix(cell)
 		node = ScatterGlbUtils.chunk_node(self, multimesh, sp.stem, sp.wind_category, suffix)
-		node.set_instance_shader_parameter(SHORE_CLEAR_UNIFORM, sp.get("shore_clear", 1.0))
+		ScatterGround.set_live_rules(node, sp)
 		if not _nodes.has(cell):
 			_nodes[cell] = {}
 		_nodes[cell][asset_id] = node
@@ -892,7 +892,7 @@ func _new_chunk_node(
 		mass_anchors
 	)
 	if node != null:
-		node.set_instance_shader_parameter(SHORE_CLEAR_UNIFORM, species.get("shore_clear", 1.0))
+		ScatterGround.set_live_rules(node, species)
 	return node
 
 
@@ -961,6 +961,7 @@ func _species_for(asset_id: String) -> Dictionary:
 		else:
 			all_wind = false
 	var aabb := mesh.get_aabb()
+	var rule := RockKeep.rule_for_asset(asset_id, palette_root)
 	_species[asset_id] = {
 		"mesh": mesh,
 		"wind_category": category,
@@ -970,7 +971,8 @@ func _species_for(asset_id: String) -> Dictionary:
 		"height": maxf(aabb.end.y, 0.0),
 		"stage": ScatterArrival.stage_for(asset_id, palette_root),
 		"flower": template.get("flower", false) == true,
-		"shore_clear": ScatterGround.shore_clear_of(RockKeep.rule_for_asset(asset_id, palette_root)),
+		"shore_clear": ScatterGround.shore_clear_of(rule),
+		"shoulder": ScatterGround.shoulder_of(rule),
 	}
 	if not materials.is_empty():
 		species_added.emit(materials)

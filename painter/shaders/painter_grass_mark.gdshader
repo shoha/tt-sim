@@ -318,12 +318,19 @@ void vertex() {
 	// (live_wet_keep: the bed and the sand ring) at the root, the middle and the top of that footprint;
 	// the tuft folds into its root when most of it stands over the held water or the ring, so a tuft
 	// rooted on the dry bank that leans over the pond from this view goes too, and no tuft is torn.
-	vec3 root = o + L * vec3(off.x, 0.0, off.y);
-	vec3 far3 = vec3(far.x, 0.0, far.y) * ((H * cp * 1.2 + L * sp) / max(sp, 0.35));
-	float foot = (live_wet_keep(root) + live_wet_keep(root + 0.5 * far3) + live_wet_keep(root + far3))
-		/ 3.0;
-	vec2 r0 = L * m_proj(rx, off) * keep_size;
-	w = mix(o + right * r0.x + up * r0.y + back * lift, w, smoothstep(0.35, 0.65, foot));
+	// The fold is decided at full strength and then scaled by the strength (card water-ring round 4):
+	// mixing the keeps first made the release's fade cross the fold's narrow ease all at once, so
+	// every folded tuft stood back up in the same two frames.
+	float give = live_give_strength();
+	if (give > 0.0) {
+		vec3 root = o + L * vec3(off.x, 0.0, off.y);
+		vec3 far3 = vec3(far.x, 0.0, far.y) * ((H * cp * 1.2 + L * sp) / max(sp, 0.35));
+		float foot = (live_wet_held(root) + live_wet_held(root + 0.5 * far3)
+			+ live_wet_held(root + far3)) / 3.0;
+		vec2 r0 = L * m_proj(rx, off) * keep_size;
+		float fold = (1.0 - smoothstep(0.35, 0.65, foot)) * give;
+		w = mix(w, o + right * r0.x + up * r0.y + back * lift, fold);
+	}
 	live = true;
 	} while (false);
 	if (live) {

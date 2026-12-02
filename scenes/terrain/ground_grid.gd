@@ -40,6 +40,8 @@ const KIND_HEIGHTS := 4
 const KIND_FIELDS := 5
 ## The wet dressing per tile (34 x 34 RGBA8, document grid; live water, card water-tiles-build).
 const KIND_WET := 6
+## The held shore's tap offset in samples (held_shore): sqrt(2 / 3), the 3 x 3 box's deviation.
+const SHORE_TAP := 0.816
 ## AuthoredTerrain.FLAT_CHUNK_M: a tile flatter than this casts nothing.
 const FLAT_M := 0.02
 const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
@@ -182,6 +184,34 @@ func _exit_tree() -> void:
 ## True while the bound materials read the wet dressing's layers (a settled landing keeps them up).
 func wet_tiles() -> bool:
 	return _wet_on and _wet != null
+
+
+## The ground shader's shore role while it reads the wet layers (zone_shore in
+## painter_ground_body.gdshaderinc), as its CPU twin: max(r, g) of the wet dressing `wet` (RGBA8
+## per document sample, `sx` by `sz`) read bilinearly at four taps (+-SHORE_TAP, +-SHORE_TAP)
+## samples about the continuous sample `s` (centres at integers), averaged. The taps have the
+## variance of the zone map's 3 x 3 box (PainterZoneMaps.zone_region, ZONE_BLUR 1), so the held
+## sand lands where the finished sand will and the zone rebuild after the release moves no edge
+## (card water-ring).
+static func held_shore(wet: PackedByteArray, sx: int, sz: int, s: Vector2) -> float:
+	var sum := 0.0
+	for k in 4:
+		var o := Vector2(float(k & 1), float(k >> 1)) * (2.0 * SHORE_TAP) - Vector2.ONE * SHORE_TAP
+		sum += _shore_bilinear(wet, sx, sz, s + o)
+	return sum * 0.25
+
+
+## max(r, g) / 255 of `wet` read bilinearly at continuous sample `s`, clamped to the grid.
+static func _shore_bilinear(wet: PackedByteArray, sx: int, sz: int, s: Vector2) -> float:
+	var c := s.clamp(Vector2.ZERO, Vector2(sx - 1, sz - 1))
+	var x0 := mini(int(floor(c.x)), sx - 2)
+	var z0 := mini(int(floor(c.y)), sz - 2)
+	var f := c - Vector2(x0, z0)
+	var v := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for k in 4:
+		var i := ((z0 + (k >> 1)) * sx + x0 + (k & 1)) * 4
+		v[k] = maxf(wet[i], wet[i + 1]) / 255.0
+	return lerpf(lerpf(v[0], v[1], f.x), lerpf(v[2], v[3], f.x), f.y)
 
 
 func _wet_image(derive: RefCounted, t: int) -> Image:
