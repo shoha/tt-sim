@@ -667,9 +667,13 @@ On a release the grid's drawing goes once the painted water has drawn it all
 (`TerraBridgeLive.drop(keep_plants)`), but its layers stay bound to the plants
 (`WaterGrid.hand_plants`, `handed()`) until `TerraBridgeLive.hand_over` sees the finished scatter take
 over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back to 0, and nothing
-landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, which ramps the give-way's
-strength (`live_water_b.y`) from 1 to 0 over 0.4 s, so whatever it still bends unfolds as it folded
-(round 6). The sand ring hides only the species the finished rule clears there: each AuthoredScatter
+landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, which ramps
+`live_water_b.y` from 1 to 0 over 0.4 s. The shader reads y as a gate (on at 0.5 and above), so the
+plants let go at the ramp's midpoint, 0.2 s after the hand-over. Round 6 read it as a strength (each rule
+mixed toward 1 by `min(y, 1)`) for an unfolding fade. With that mix the plants stood through the whole
+hold, although the GPU held y = 1.0 and the same functions gave 0 over the bed in a fragment probe
+(water-giveway-2 round 9: films b2 and b5 against i1 and x1). The engine or driver cause is not found, so
+the fade waits for a measured route. The sand ring hides only the species the finished rule clears there: each AuthoredScatter
 chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
 tall cover, shrubs and arid species, 0 for ground cover, flowers, rocks and bank species), so the
 ring's flowers no longer come back in one frame at the release. The regeneration that takes the stroke's

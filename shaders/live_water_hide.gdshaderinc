@@ -15,6 +15,11 @@
 //   all four in one layer), eases the vertex in toward its instance origin from 1 at the dry
 //   edge to 0 at LIVE_WATER_GIVE_DEPTH, so a bank tuft loses only the blades over the water and
 //   the grass parts along the shore as the water comes.
+// live_water_b.y is a gate (on at 0.5 and above), not a strength. Round 6 mixed each rule toward 1
+// by min(y, 1) for a 0.4 s release fade; with that mix the plants stood through the whole hold,
+// although the GPU held y = 1.0 and the same functions gave 0 over the bed in a fragment probe
+// (water-giveway-2 round 9; the engine or driver cause is not found). WaterGrid's release ramp of y
+// therefore lets the plants go at its midpoint, RELEASE_FADE_S / 2 after the hand-over.
 #ifndef LIVE_WATER_HIDE
 #define LIVE_WATER_HIDE
 global uniform vec4 live_water;
@@ -60,16 +65,14 @@ instance uniform float live_shore_clear = 1.0;
 
 // What the finished scatter's water rule leaves of a plant whose ground point is world `p`, read from
 // the held wet dressing: 1.0 dry or with the live water off, 0.0 in the bed (and, for a species the
-// ring clears, on the sand ring). live_water_b.y is the give-way's strength: 1 while held, ramped to 0
-// over WaterGrid.RELEASE_FADE_S at the release so the plants unfold as they folded.
+// ring clears, on the sand ring).
 float live_wet_keep(vec3 p) {
-	if (live_water_b.y <= 0.0) {
+	if (live_water_b.y < 0.5) {
 		return 1.0;
 	}
 	vec2 w = live_wet_at(p);
-	float keep = (1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x))
+	return (1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x))
 		* (1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x, LIVE_SHORE_CLEAR.y, w.y));
-	return mix(1.0, keep, min(live_water_b.y, 1.0));
 }
 const int LIVE_WATER_TILE = 64;
 
@@ -91,7 +94,7 @@ float live_water_keep(vec3 origin) {
 // The factor a vertex at world `p` keeps of its offset from its instance origin: 1.0 on dry ground
 // or with the live water off, easing to 0.0 where the held water stands LIVE_WATER_GIVE_DEPTH deep.
 float live_water_give(vec3 p) {
-	if (live_water_b.y <= 0.0) {
+	if (live_water_b.y < 0.5) {
 		return 1.0;
 	}
 	vec2 f = (p.xz - live_water.xy) * live_water.zw;
@@ -107,6 +110,6 @@ float live_water_give(vec3 p) {
 	float d01 = texelFetch(live_water_tex, at + ivec3(0, 1, 0), 0).g;
 	float d11 = texelFetch(live_water_tex, at + ivec3(1, 1, 0), 0).g;
 	float depth = mix(mix(d00, d10, u.x), mix(d01, d11, u.x), u.y);
-	return mix(1.0, 1.0 - smoothstep(0.0, LIVE_WATER_GIVE_DEPTH, depth), min(live_water_b.y, 1.0));
+	return 1.0 - smoothstep(0.0, LIVE_WATER_GIVE_DEPTH, depth);
 }
 #endif
