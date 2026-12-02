@@ -43,7 +43,15 @@ static func run(base: Node, step: Dictionary) -> String:
 			var rig := _rig(base)
 			if rig == null:
 				return "no map"
-			return rig.switch(Array(step.get("dirs", [])), step)
+			var raw: Variant = step.get("dirs", [])
+			var dirs: Array = []
+			if raw is String:
+				for part in String(raw).split("+", false):
+					if part != "none":
+						dirs.append(part)
+			else:
+				dirs = Array(raw)
+			return rig.switch(dirs, step)
 		"luma":
 			return _luma(base, step)
 		"film":
@@ -301,7 +309,10 @@ class Rig:
 			_put("volumetric_fog_anisotropy", float(params.get("vol_aniso", 0.6)))
 			_put("volumetric_fog_length", far_d + 40.0)
 			_put("volumetric_fog_detail_spread", 2.0)
-			_put("volumetric_fog_ambient_inject", 0.2)
+			# Round 1 at 0.2 only darkened the board: the sun scatters little toward a camera
+			# looking down and away from it, so the air needs the sky's light injected.
+			_put("volumetric_fog_ambient_inject", float(params.get("vol_ambient", 1.0)))
+			_put("volumetric_fog_emission", haze * float(params.get("vol_glow", 0.03)))
 			_put("volumetric_fog_sky_affect", 0.0)
 		if _screen != null:
 			_screen_uniforms(sky, horizon, sun_tone)
@@ -328,7 +339,8 @@ class Rig:
 		_put("fog_sun_scatter", 0.0)
 		_put("fog_aerial_perspective", 0.0)
 		_put("fog_light_energy", 1.0)
-		_put("fog_light_color", haze.lerp(sky, 0.3).lerp(Color.WHITE, 0.2))
+		# Round 2: lighter and nearer the sky than round 1 (0.3, 0.2), which read grey-teal.
+		_put("fog_light_color", haze.lerp(sky, 0.4).lerp(Color.WHITE, 0.35))
 
 	func _screen_uniforms(sky: Color, horizon: Color, sun_tone: Color) -> void:
 		var bands := "bands" in dirs
@@ -427,6 +439,8 @@ class Rig:
 		_motes.shader = load(MOTE_SHADER)
 		_motes.set_shader_parameter(&"box_min", Vector3(-half, 0.0, -half))
 		_motes.set_shader_parameter(&"box_size", Vector3(half * 2.0, 0.0, half * 2.0))
+		# Round 1's 0.07 m motes were two pixels at half size: too small to read at table zoom.
+		_motes.set_shader_parameter(&"size", float(params.get("mote_size", 0.13)))
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -456,8 +470,20 @@ class Rig:
 			var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(
 				Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4))
 			)
-			var height := float(params.get("mist_height", 1.1))
-			ribbons.set_instance_transform(i, Transform3D(basis, at + Vector3(0.0, height, 0.0)))
+			# Round 1 hung the ribbons from the riverbed, under the water. A ray that also hits
+			# areas finds the water's surface (its wading zone) where there is one.
+			var space := camera.get_world_3d().direct_space_state
+			var probe := PhysicsRayQueryParameters3D.create(
+				at + Vector3(0.0, 4.0, 0.0), at - Vector3(0.0, 0.5, 0.0), 0xFFFFFFFF
+			)
+			probe.collide_with_areas = true
+			var top := space.intersect_ray(probe)
+			var surface := at.y
+			if not top.is_empty():
+				surface = clampf(Vector3(top["position"]).y, at.y, at.y + 3.0)
+			var height := float(params.get("mist_height", 0.35))
+			var origin := Vector3(at.x, surface + height, at.z)
+			ribbons.set_instance_transform(i, Transform3D(basis, origin))
 			ribbons.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 0.0))
 		_add(_multimesh(ribbons, _mist))
 
