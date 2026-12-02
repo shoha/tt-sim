@@ -125,19 +125,26 @@ static func drop(bridge: TerraBridge, keep_plants := false) -> void:
 
 
 ## The handover (TerraWaterLive's frame, only while WaterGrid.handed()): the plants' give-way goes
-## off on the first frame the finished scatter has taken over: its work (a regeneration or the
-## shrinks it starts) has been seen since the drop, and now no landing or regeneration is under way
-## (settling) and none of those shrinks still stands (ScatterShrink.running). The plants left then
-## are the ones the finished scatter keeps. If no such work starts within HANDOVER_CAP_USEC (a map
-## with no plants by the water), the give-way goes then.
+## off once the finished scatter's regeneration over the stroke has replaced its rows: the shrinks
+## it starts for the plants it takes out (ScatterShrink.running) have been seen since the drop and
+## are over, and no landing or regeneration is under way (settling). The old rows stand at full
+## size in those shrink nodes until they end (measured 2026-12-01, card water-giveway-2 round 4:
+## drop at R+0.06 s, a few frames with nothing running, the regeneration's shrinks from R+0.16 s
+## to about R+1.2 s), so a handover that took any regeneration for the takeover released in that
+## gap and let the grass back over the water for a second. If no shrink starts within
+## HANDOVER_CAP_USEC (a stroke through no plants), the give-way goes then, and says so.
 static func hand_over(bridge: TerraBridge) -> void:
 	if not WaterGrid.handed() or bridge.live_hold or bridge.water_pending():
 		return
-	if settling(bridge) or ScatterShrink.running > 0:
+	if ScatterShrink.running > 0:
 		_handover_seen = true
 		return
-	if not _handover_seen and Time.get_ticks_usec() - _handover_usec < HANDOVER_CAP_USEC:
+	if settling(bridge):
 		return
+	if not _handover_seen:
+		if Time.get_ticks_usec() - _handover_usec < HANDOVER_CAP_USEC:
+			return
+		print("TerraBridgeLive.hand_over: no shrinks since the drop; the give-way goes at the cap")
 	_handover_seen = false
 	WaterGrid.release_plants()
 
