@@ -64,6 +64,7 @@ func _build() -> void:
 		0.8,
 		{
 			"show_check": true,
+			"check_text": "On",
 			"allow_greater": true,
 			"hint_low": "Subtle",
 			"hint_high": "Intense",

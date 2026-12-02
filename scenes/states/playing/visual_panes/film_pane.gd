@@ -34,7 +34,7 @@ const STYLE_TILES := [
 ## [label, LofiSettings field, min, max, step, allow_greater, primary, hint_low, hint_high]
 const ROWS := [
 	["Pixelate", "pixelation", 0.0, 0.01, 0.0001, true, true, "Sharp", "Blocky"],
-	["Vignette", "vignette_strength", 0.0, 1.0, 0.01, false, true, "None", "Heavy"],
+	["Vignette", "vignette_strength", 0.0, 1.0, 0.01, false, true, "None", "Strong"],
 	["Grain", "grain_intensity", 0.0, 0.1, 0.001, true, true, "Clean", "Grainy"],
 	["Colours", "color_levels", 2.0, 256.0, 1.0, false, false, "Few", "Many"],
 	["Dither", "dither_strength", 0.0, 1.0, 0.01, false, false, "Smooth", "Dotted"],

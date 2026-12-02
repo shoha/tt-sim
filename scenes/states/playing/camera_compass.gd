@@ -76,9 +76,9 @@ const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
 ## The disc's "N", upright on its own small pebble riding the rim at the view's north: its size,
 ## the outline that thickens its strokes (13 with no outline read as a speck at 720, round 7), the
 ## bead's radius and how far out it rides.
-const N_FONT_PX := 14
+const N_FONT_PX := 17
 const N_WEIGHT_PX := 1
-const N_BEAD_R := 8.0
+const N_BEAD_R := 9.5
 const N_RIDE := 18.0
 ## The two-tone needle through the disc's centre: each half's reach and its half width.
 const NEEDLE_REACH := 12.0
