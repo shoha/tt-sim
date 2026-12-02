@@ -137,6 +137,8 @@ var _look: Dictionary = {}
 var _preset: String = ""
 var _sun_settings: SunSettings = null
 var _painter: RefCounted = null
+## The map's ground range the painted valley air settles in (set_valley_ground).
+var _valley_ground := Vector2.ZERO
 ## The last painted_look_changed state, and the PainterSurfaces that follows it.
 var _painted_state: Dictionary = {}
 var _surfaces: RefCounted = null
@@ -755,6 +757,14 @@ func get_painter() -> RefCounted:
 	return _painter
 
 
+## The map's ground height range (lowest, highest; world metres) for the painted valley air
+## (PainterScene.set_ground): MapViewFit sends it at each fit and refit.
+func set_valley_ground(ground: Vector2) -> void:
+	_valley_ground = ground
+	if _painter != null:
+		_painter.call("set_ground", ground)
+
+
 ## Draws the light in the effective style. Under Classic it lets go of anything Painted held;
 ## under Painted the scene host takes the Environment and the sun for the level sun's elevation.
 ## Always after the Classic writes of the same apply (see PainterScene's header).
@@ -775,6 +785,7 @@ func _apply_render_style() -> void:
 	_cancel_warmup_hold()
 	if _painter == null:
 		_painter = (load(PAINTER_SCENE) as GDScript).new()
+	_painter.set("ground", _valley_ground)
 	var env: Environment = (
 		_world_environment.environment if is_instance_valid(_world_environment) else null
 	)

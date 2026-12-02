@@ -51,6 +51,9 @@ static func run(base: Node, step: Dictionary) -> String:
 						dirs.append(part)
 			else:
 				dirs = Array(raw)
+			# Round 3: valley air is the game's own (PainterScene); "valley" switches it on.
+			PainterScene.valley_air_on = dirs.has("valley")
+			_manager(base).apply_render_style()
 			return rig.switch(dirs, step)
 		"luma":
 			return _luma(base, step)
@@ -285,7 +288,7 @@ class Rig:
 		var haze: Color = tones.get("haze", horizon)
 		var sun_tone: Color = tones.get("sun", Color(1.0, 0.9, 0.75))
 		_update_depths()
-		if "valley" in dirs:
+		if "valley_probe" in dirs:
 			_valley(haze, sky)
 		if "body" in dirs:
 			_put("glow_enabled", true)
@@ -347,10 +350,13 @@ class Rig:
 		var body := "body" in dirs
 		_screen.set_shader_parameter(&"near_d", near_d)
 		_screen.set_shader_parameter(&"far_d", far_d)
-		_screen.set_shader_parameter(
-			&"air_color", sky.lerp(horizon, 0.5).lerp(Color.WHITE, 0.25)
-		)
-		_screen.set_shader_parameter(&"air_amount", float(params.get("air", 0.45)) if bands else 0.0)
+		# Round 3 (quiet bands): toward the sky's hue at the horizon's lightness, chroma kept at
+		# the sky's or more (round 2's pale air at 0.45 greyed the top of the frame).
+		var sky_lch := PainterSheet.lch_of_color(sky)
+		var horizon_lch := PainterSheet.lch_of_color(horizon)
+		var air_lch := Vector3(horizon_lch.x, maxf(sky_lch.y, 0.08), sky_lch.z)
+		_screen.set_shader_parameter(&"air_color", PainterSheet.color_of_lch(air_lch))
+		_screen.set_shader_parameter(&"air_amount", float(params.get("air", 0.15)) if bands else 0.0)
 		_screen.set_shader_parameter(&"air_desat", 0.35)
 		_screen.set_shader_parameter(&"air_soften", 0.5 if bands else 0.0)
 		_screen.set_shader_parameter(&"lift_color", sky)
