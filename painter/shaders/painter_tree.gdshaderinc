@@ -86,6 +86,28 @@ float live_tree_keep(vec3 origin, float stamp) {
 // a hop moves a tree in one frame); 0 for round 1's window (crowns opened, trunks and stems kept).
 uniform float brush_duck = 1.0;
 
+// The brush window's ghost (card tree-settle round 3, PainterTreeSettle.window_mode "ghost"): a tree
+// the window reaches stays where it stands and fades in place, trunk and crown together, over
+// TREE_GHOST_EASE_S (a smoothstep) on its own ghost stamp (tree_tex texel 6 w, signed as the
+// shrink's: above 0 fading since that second, below 0 coming back since minus it). At full ghost
+// TREE_GHOST_CUT of its pixels drop by a fine screen dither (tree_ghost_cut) and the rest lighten
+// TREE_GHOST_PALE of the way to TREE_GHOST_TINT: a faint pale silhouette that still reads as a tree,
+// with the ground under the brush showing through. Nothing moves.
+const float TREE_GHOST_EASE_S = 0.2;
+const float TREE_GHOST_CUT = 0.75;
+const float TREE_GHOST_PALE = 0.45;
+const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
+
+// How far a tree whose ghost stamp is `stamp` has faded, 0 (as drawn) to 1 (PainterTreeSettle.ghost_at).
+float live_tree_ghost(float stamp) {
+	if (water_clock <= 0.0 || stamp == 0.0) {
+		return 0.0;
+	}
+	float t = clamp((water_clock - abs(stamp)) / TREE_GHOST_EASE_S, 0.0, 1.0);
+	float s = t * t * (3.0 - 2.0 * t);
+	return stamp > 0.0 ? s : 1.0 - s;
+}
+
 // True when a tree's size may differ from as drawn this frame: a held stroke's water or a stamp
 // standing (the clock runs only then: a landing's, the held water's or the brush window's).
 bool tree_keep_live() {
@@ -1011,6 +1033,17 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 			* (1.0 - smoothstep(canopy_brush.w * TREE_BRUSH_INNER, canopy_brush.w, across)));
 	}
 	if (fade > 0.0 && key < fade) {
+		discard;
+	}
+}
+
+// The ghost's dither of one tree fragment (`ghost` live_tree_ghost, `frag` FRAGCOORD.xy): only the
+// camera's pass, so the tree's shadow on the ground stays and does not move either.
+void tree_ghost_cut(float ghost, vec2 frag, mat4 inv_view_matrix) {
+	if (ghost <= 0.0 || dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) < 0.999) {
+		return;
+	}
+	if (bayer16(frag / world_px_cell()) < ghost * TREE_GHOST_CUT) {
 		discard;
 	}
 }

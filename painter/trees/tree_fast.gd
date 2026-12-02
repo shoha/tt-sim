@@ -57,11 +57,12 @@ static func split_masses(
 	nodes.append(twin)
 
 
-## Puts the shader `fast` should draw with now on it: the full one while a canopy fade is live (a
-## shader swap compiles, so only when a fade starts or ends), else the discard-free one.
-static func follow_fade(fast: ShaderMaterial, is_bare: bool) -> void:
+## Puts the shader `fast` should draw with now on it: the full one while a canopy fade is live or
+## `ghosting` (a brush-window ghost stands, PainterTreeSettle; a shader swap compiles, so only when
+## one starts or ends), else the discard-free one.
+static func follow_fade(fast: ShaderMaterial, is_bare: bool, ghosting: bool = false) -> void:
 	if fast == null:
 		return
-	var want := shader_path(is_bare, CanopyFade.live())
+	var want := shader_path(is_bare, CanopyFade.live() or ghosting)
 	if fast.shader == null or fast.shader.resource_path != want:
 		fast.shader = load(want) as Shader

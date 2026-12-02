@@ -9,6 +9,19 @@ const FRAME := 1.0 / 60.0
 func after_each() -> void:
 	CanopyFade.clear_brush()
 	CanopyFade.step_brush(10.0)
+	PainterTreeSettle.window_mode = PainterTreeSettle.WINDOW_GHOST
+
+
+## A host with trees `at` (key -> foot, rows in order) in cell (0, 0) (CELL_M 5).
+func _host_with(at: Array) -> PainterTrees:
+	var host := PainterTrees.new()
+	var keys := {}
+	for i in at.size():
+		var key := Vector3i(i, 0, 0)
+		host.trees[key] = {"row": i, "pos": at[i], "species": "oak", "bush": false}
+		keys[key] = true
+	host.cells[Vector2i(0, 0)] = {"keys": keys}
+	return host
 
 
 func test_keep_has_soft_ends_and_a_long_tail() -> void:
@@ -132,6 +145,14 @@ func test_every_tree_body_ducks_on_its_own_stamp() -> void:
 		assert_string_contains(src, "if (tree_keep_live())", body)
 		assert_string_contains(src, "float wk = live_tree_keep(MODEL_MATRIX[3].xyz", body)
 		assert_false(src.contains("tree_brush_keep"), body)
+		assert_string_contains(src, "live_tree_ghost(texelFetch(tree_tex, ivec2(6, ", body)
+		assert_string_contains(src, "tree_ghost_cut(v_ghost, FRAGCOORD.xy, INV_VIEW_MATRIX)", body)
+	assert_string_contains(
+		inc,
+		"const float TREE_GHOST_EASE_S = %s;" % PainterTreeSettle.GHOST_EASE_S,
+		"the shaders' ghost ease is the CPU's"
+	)
+	assert_eq(PainterTrees.GHOST_TEXEL, 27, "texel 6 w, which the pack leaves 0")
 
 
 func test_duck_depth_takes_the_disc_and_the_column_to_the_camera() -> void:
@@ -146,6 +167,7 @@ func test_duck_depth_takes_the_disc_and_the_column_to_the_camera() -> void:
 
 
 func test_the_brush_ducks_each_tree_on_its_own_stamp_and_a_hop_eases() -> void:
+	PainterTreeSettle.window_mode = PainterTreeSettle.WINDOW_SHRINK_R2
 	var host := PainterTrees.new()
 	var near := Vector3i(0, 0, 0)
 	var far := Vector3i(9, 0, 9)
@@ -169,4 +191,64 @@ func test_the_brush_ducks_each_tree_on_its_own_stamp_and_a_hop_eases() -> void:
 	settle.brush(Transform3D.IDENTITY, Vector4.ZERO, back)
 	assert_eq(settle.ducked_count(), 0, "let go: every tree grows back")
 	assert_false(settle.shrinking(1))
+	settle.clear()
+
+
+func test_the_ghost_eases_in_and_out_and_inverts() -> void:
+	var ease := PainterTreeSettle.GHOST_EASE_S
+	assert_eq(PainterTreeSettle.ghost_level(0.0), 0.0, "as drawn at its stamp")
+	assert_eq(PainterTreeSettle.ghost_level(ease), 1.0, "a full ghost at the ease's end")
+	assert_between(ease, 0.15, 0.3, "about a fifth of a second")
+	var last := 0.0
+	var worst := 0.0
+	var t := 0.0
+	while t <= ease + FRAME:
+		var g := PainterTreeSettle.ghost_level(t)
+		assert_true(g >= last - 1e-6, "never comes back while it fades")
+		worst = maxf(worst, g - last)
+		last = g
+		t += FRAME
+	assert_lt(worst, 0.15, "no frame takes more than 15 percent of the fade at 60 fps")
+	for g in [0.0, 0.2, 0.5, 0.9, 1.0]:
+		var s := PainterTreeSettle.ghost_since(g)
+		assert_almost_eq(PainterTreeSettle.ghost_level(s), float(g), 1e-4, "ghost_since(%s)" % g)
+	assert_almost_eq(PainterTreeSettle.ghost_at(-10.0, 10.0 + ease), 0.0, 1e-6, "back by the end")
+
+
+func test_the_ghost_window_fades_trees_in_place_and_lets_them_back() -> void:
+	var host := _host_with([Vector3(0.5, 0, 0.5)])
+	var settle := host.settle()
+	var back := Vector3(0, 1, 1).normalized()
+	settle.brush(Transform3D.IDENTITY, Vector4(0, 0, 0, 3), back)
+	assert_eq(settle.ducked_count(), 1, "the window reaches the tree")
+	assert_true(settle.ghosting(0), "it fades to its ghost")
+	assert_false(settle.shrinking(0), "and does not move: no shrink stamp")
+	assert_true(settle.stamps.is_empty())
+	assert_true(settle.has_ghosts(), "the camera masses keep the dithering shader")
+	var g := PainterTreeSettle.ghost_at(settle.ghosts[0], PainterTreeSettle.clock())
+	assert_almost_eq(g, 0.0, 0.1, "from as drawn: no one-frame fade")
+	settle.brush(Transform3D.IDENTITY, Vector4.ZERO, back)
+	assert_false(settle.ghosting(0), "let go: it comes back")
+	assert_lt(float(settle.ghosts.get(0, 0.0)), 0.0, "on its own stamp, from where it was")
+	settle.clear()
+
+
+func test_the_shrink_window_goes_back_to_front_and_returns_front_to_back() -> void:
+	PainterTreeSettle.window_mode = PainterTreeSettle.WINDOW_SHRINK
+	# Row 0 stands near the camera's side of the ring (+z, back axis toward +y +z), row 1 behind it.
+	var host := _host_with([Vector3(0.5, 0, 4.5), Vector3(0.5, 0, 0.2)])
+	var settle := host.settle()
+	var back := Vector3(0, 1, 1).normalized()
+	settle.brush(Transform3D.IDENTITY, Vector4(0, 0, 0, 6), back)
+	assert_eq(settle.ducked_count(), 2)
+	var lead: float = settle.stamps[0] - settle.stamps[1]
+	assert_between(lead, 0.03, 0.07, "the tree behind starts first, the front one waits")
+	# Both gone: the front one comes back first.
+	var past := PainterTreeSettle.clock() - 10.0
+	settle.stamps[0] = past
+	settle.stamps[1] = past
+	settle.brush(Transform3D.IDENTITY, Vector4.ZERO, back)
+	var front_start: float = -settle.stamps[0]
+	var back_start: float = -settle.stamps[1]
+	assert_lt(front_start, back_start, "the regrow runs front to back")
 	settle.clear()

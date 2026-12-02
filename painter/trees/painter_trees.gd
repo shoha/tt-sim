@@ -95,6 +95,9 @@ const WATER_STAGGER_DEPTH := 0.6
 const WATER_CLOCK := &"water_clock"
 ## The float of a tree's row that holds its stamp: texel 7 w (PainterTreePack.tree_row leaves it 0).
 const WATER_TEXEL := 31
+## The float that holds a tree's brush-window ghost stamp (PainterTreeSettle.ghosts): texel 6 w,
+## which PainterTreePack.tree_row leaves 0.
+const GHOST_TEXEL := 27
 ## Off: no stamps, so the shaders keep the binary collapse (the A/B and the films' before).
 static var water_ease := true
 ## The brush window's duck (card tree-settle; the shaders' tree_brush_keep): on, a tree whose crown
@@ -520,6 +523,12 @@ func settle() -> PainterTreeSettle:
 func put_stamp(row: int, stamp: float) -> void:
 	if row * PainterTreePack.TREE_W * 4 + WATER_TEXEL < _tree_data.size():
 		_tree_data[row * PainterTreePack.TREE_W * 4 + WATER_TEXEL] = stamp
+
+
+## Writes the ghost stamp `stamp` into row `row` (PainterTreeSettle.ghosts; upload_table sends it).
+func put_ghost(row: int, stamp: float) -> void:
+	if row * PainterTreePack.TREE_W * 4 + GHOST_TEXEL < _tree_data.size():
+		_tree_data[row * PainterTreePack.TREE_W * 4 + GHOST_TEXEL] = stamp
 
 
 ## Uploads the tree table whole (a stamp changed).
@@ -974,6 +983,7 @@ func _write_row(row: int) -> void:
 	for k in r.size():
 		_tree_data[w + k] = r[k]
 	_tree_data[w + WATER_TEXEL] = _settle.stamps.get(row, 0.0)
+	_tree_data[w + GHOST_TEXEL] = _settle.ghosts.get(row, 0.0)
 	_tree_dirty = true
 
 
@@ -1204,7 +1214,7 @@ func _on_frame() -> void:
 		_watching = false
 		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_on_frame)
 		return
-	PainterTreeFast.follow_fade(fast_material, _bare)
+	PainterTreeFast.follow_fade(fast_material, _bare, _settle.has_ghosts())
 	if is_instance_valid(_root) and _root.is_inside_tree():
 		var window := CanopyFade.brush_asked() if brush_duck else Vector4.ZERO
 		_settle.brush(_root.global_transform, window, CanopyFade.view_back())

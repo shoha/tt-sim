@@ -711,6 +711,21 @@ shader, so the ring's quick opening sweep, and a hop to a new stroke, still took
 frames (film 2026-12-02: b_pond press 38.9 then 13.3, d_sculpt hop 22.6 then 13.2; with stamps none
 above 2.5). Its purpose is unchanged: the author sees the ground under the ring.
 
+Round 3 (2026-12-02) made the window a GHOST by default (`PainterTreeSettle.window_mode`, "ghost"): a tree
+the same law reaches stays where it stands and fades in place, trunk and crown together, over
+`GHOST_EASE_S` (0.2 s, a smoothstep) on its own ghost stamp (tree table texel 6 w,
+`PainterTrees.GHOST_TEXEL`, signed as the shrink's). The shaders (`live_tree_ghost`, `tree_ghost_cut`)
+drop 75% of its pixels by a fine screen dither in the camera's pass only (its shadow stays) and lighten
+the rest 45% toward a pale tint, so it reads as a faint silhouette over the ground. The camera's crown
+masses keep the full shader while a ghost stands (`PainterTreeFast.follow_fade`). Nothing moves, so the
+window no longer reads as trees dying or a churning hole: in the films the share of pixels changing by
+more than 40 grey levels per frame during the hold fell from 0.3-0.6% (mean; bursts to 2.7-3.6%) to
+0.02-0.07% (bursts to 0.4%). "shrink" keeps round 2's duck with an order (back trees start first, front
+trees come back first, `ORDER_S`), which did not stop a conifer behind showing at full height (it entered
+the window later than the tree in front) and stayed as busy as round 2; "shrink_r2" is round 2's duck.
+The held water's give-way keeps its shrink (owner-approved): its 0.45 s law loses at most 6.7% of the
+height per frame at 60 fps (the derivative 12 t (1 - t)^2 peaks at t = 1/3), within the 8% rule.
+
 The held mass shoulder (card water-ring round 2): a grass mass's tufts stand back `shoulder_m` (1.2 m on
 the meadow and savanna masses, `ScatterMass.shoulder_keep`) from where their ground thins, so the finished
 scatter drops a band of tufts beyond the sand ring. `live_wet_keep` folds that band in the hold too: the
