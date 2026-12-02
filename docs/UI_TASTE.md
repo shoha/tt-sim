@@ -675,3 +675,21 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
 - **2026-12-01** The open section pebble (asked in session, revising item 112's "the open one shows its word"): "Keep
   fill + heading". The open pebble wears the ink fill and the card's heading names the section; the word shows only on
   hover and under keyboard focus, as a label under the pebble, so the row never moves on a click or a Tab.
+- **2026-12-02** Soften corners (a UI RULE, board item 121, note: "the sharp corners for the colorways looks bad next to
+  everything else being rounded. as a UI rule, i think we want to soften corners like those"; item 120, note: "the
+  sharp corners of the thumbnails next to the rounded borders feels wrong. maybe if we round the thumbnail images and
+  give it a bit more padding"). Every picture, swatch and thumbnail inside a rounded tile or card is rounded too (its
+  radius the container's radius less its inset), with enough padding that the two curves read as nested. No square
+  corner sits inside a rounded one anywhere in the UI.
+- **2026-12-02** One icon, one meaning (board items 119 and 121). Item 119, "Redraw some", note: "the weather icon
+  might be better as an icon without rain since it can be a little confusing next to the water drop. or maybe the
+  water drop should be more like a simple river or pond? let's try both". Item 121, note: "the reuse of the drop icon
+  is confusing. i think we need a better way to illustrate the actual choice being made". A glyph that names one thing
+  (water's drop) is never reused for another (a water colourway), and neighbouring icons must not share a motif (rain
+  beside a drop). A choice tile shows the choice itself (the water's colour as water), not a symbol for its category.
+- **2026-12-02** No faces (board item 122, "Not yet", note: "the drop bridge icon looks a bit too much like a face.").
+  Check every icon for pareidolia at the size it is drawn: two dots over a curve reads as a face.
+- **2026-12-02** The compass (board item 127, "Not yet", note: "let's try without any N at all"). Try the compass with
+  no letter: the needle alone says north.
+- **2026-12-02** Good (board items 126 host plate, 128 the cards' Defaults reset, 129 wind tiles, 130 words; merged
+  77e892ff as look-pending, now approved).

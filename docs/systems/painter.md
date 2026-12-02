@@ -4040,15 +4040,20 @@ the water under Painted in the table view; nothing under the eye view's perspect
 `LevelEnvironmentManager._draw_life()` makes it beside the WorldEnvironment on the first Painted
 take, places it over the map at each fit (`place()`) and draws the hour at each take (`draw()`).
 
-- Motes: one MultiMesh of billboards (`painter_mote.gdshader`, 0.13 per m2, 200 to 6000), lit by the
-  sun alone, drifting down the wind in patches; the sheet's `mote-amount` (0 to 1) is the share shown.
+- Motes: one MultiMesh of billboards (`painter_mote.gdshader`, 0.13 per m2, 200 to 6000, 0.11 to
+  0.28 m across since look-atmosphere-2, the owner's "smaller"), lit by the sun alone, drifting down
+  the wind in patches; the sheet's `mote-amount` (0 to 1) is the share shown.
 - Mist: 18 flat ribbons over the 40 lowest hits of a 28 x 28 ground ray grid, 0.35 m over the first
   surface (the probe's own placement and random draws), `painter_mist_probe.gdshader`. Colour: the
   hour's haze lifted 0.55 to white, then 0.6 on to cream (1, 0.97, 0.86). Opacity: `mist-amount`
   before noon, `dusk-mist-amount` after (0 to 0.8), times 0.5 / 0.64.
-- `PainterLife.mist_edge`: 0 (the default) the bank cuts the ribbons at the waterline; 1 lifts them
-  0.5 m and feathers them out over 1.4 m of rising ground (probe dir `edge1`; on the owner's board).
-  Life round 10's other mist designs (a FogVolume per water, mist painted into the water and ground
+- Edges (look-atmosphere-2, board items 123 and 124): the ribbons rise `EDGE_RISE` 0.5 m and feather
+  out over `EDGE_FEATHER` 1.4 m of depth as the ground behind them comes up (the owner's "B: feathers
+  onto the bank"; the flat ribbon's bank cut and the switch are gone), and draw at render priority
+  `MIST_PRIORITY` 1, after the water: the water is one transparent instance per 32-cell tile, sorted
+  against the one ribbon MultiMesh, so at priority 0 each tile nearer the camera than the ribbons'
+  centre drew over them and cut the mist in a straight line at its seam (the owner's "sharp edges").
+  Probe dir `main` puts main's 56379bf7 values back for an in-run A/B. Life round 10's other mist designs (a FogVolume per water, mist painted into the water and ground
   shaders, round 9's wisps) were removed at merge prep.
 - Switches for render jobs: `PainterLife.enabled` (probe dir `glife`) and `clock_override` (film).
 - Cost: about +0.1 ms on a 3.1 to 3.4 ms GPU frame at 7:15 (render-job arms, not the pinned

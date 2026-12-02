@@ -40,7 +40,7 @@ const PLANT_HIDE_B := &"live_water_b"
 const PLANT_HIDE_TEX := &"live_water_tex"
 ## How long the give-way takes to let go at the hand-over's release (live_water_b.y ramped from 1 to
 ## 0), so the plants it still bends unfold as they folded instead of in one frame (critic round 6).
-const RELEASE_FADE_S := 0.4
+const RELEASE_FADE_S := 0.5
 
 ## True while the plants' globals are on (tests; the render server's copy is not readable headless).
 static var plants_on := false
@@ -50,6 +50,8 @@ static var _handed_layers: Texture2DArray = null
 ## live_water_b as last set on (its y the strength the release's fade ramps), and that fade.
 static var _plant_b := Vector4.ZERO
 static var _fade: Tween = null
+## The handed layers a release's fade still reads, kept alive until it ends.
+static var _fading_layers: Texture2DArray = null
 
 ## Layers uploaded since build, and the microseconds and layers of the last upload().
 var layers_uploaded := 0
@@ -170,17 +172,37 @@ static func handed() -> bool:
 
 ## Turns the plants' give-way off: the finished scatter has taken over (TerraBridgeLive.hand_over,
 ## which fades it out over `seconds`, RELEASE_FADE_S), an undo, or the map closing (at once). The
-## flags drop at once; only the shader's strength ramps, one global set per frame of the fade.
+## flags drop at once; the shader's strength (live_water_b.y, which every per-vertex rule mixes
+## toward 1 by) eases to 0, one global set per frame, and the handed layers stay bound until it is
+## there (freed, the global would read an empty texture and let every plant go in one frame).
 static func release_plants(seconds := 0.0) -> void:
 	plants_on = false
+	ScatterArrival.settling = false
+	var layers := _handed_layers
 	_handed_layers = null
 	_stop_fade()
 	var tree := Engine.get_main_loop() as SceneTree
 	if seconds <= 0.0 or tree == null or _plant_b.y <= 0.0:
 		_set_strength(0.0)
 		return
+	_fading_layers = layers
 	_fade = tree.create_tween()
+	# Fast first, slow last: the plants' fold scales with the strength, so the last frames of the
+	# unfold move the least and it settles instead of stopping dead (card water-ring round 4).
+	_fade.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_fade.tween_method(func(s: float) -> void: _set_strength(s), _plant_b.y, 0.0, seconds)
+	_fade.tween_callback(func() -> void: _fading_layers = null)
+
+
+## The give-way's strength now (live_water_b.y as last set): 1 while held, easing to 0 over a
+## release's fade, 0 off.
+static func strength() -> float:
+	return _plant_b.y
+
+
+## True while a release's fade is running.
+static func fading() -> bool:
+	return _fade != null and _fade.is_valid() and _fade.is_running()
 
 
 ## live_water_b with its strength `s` (0 turns every rule off).
@@ -194,6 +216,7 @@ static func _stop_fade() -> void:
 	if _fade != null and _fade.is_valid():
 		_fade.kill()
 	_fade = null
+	_fading_layers = null
 
 
 ## The plants' collapse (shaders/live_water_hide.gdshaderinc) on over this grid's layers, or off.
@@ -204,6 +227,7 @@ func _set_plant_hide(on: bool) -> void:
 		release_plants()
 		return
 	plants_on = true
+	ScatterArrival.settling = true
 	_handed_layers = null  # a new stroke's grid takes a handed-over give-way over
 	_stop_fade()  # and one still fading out
 	var parent := get_parent() as Node3D

@@ -392,6 +392,42 @@ static func shore_clear_of(rule: Dictionary) -> float:
 	return held_shore_clear(plan_role(rule))
 
 
+## The mass shoulder (map metres) of the species rule `rule`: its clump's shoulder_m when it grows
+## in masses (ScatterMass.shoulder_keep stands each tuft back that far from where its ground thins),
+## else 0. A held Water stroke's give-way stands the species back as far (live_wet_keep).
+static func shoulder_of(rule: Dictionary) -> float:
+	var clump: Variant = rule.get("clump", {})
+	if not clump is Dictionary or float((clump as Dictionary).get("mass", 0.0)) < 0.5:
+		return 0.0
+	return maxf(float((clump as Dictionary).get("shoulder_m", 0.0)), 0.0)
+
+
+## Sets the held give-way's per-node rules of a species (AuthoredScatter's record `species`) on
+## its chunk node `node` (shaders/live_water_hide.gdshaderinc): the sand ring's clear and the mass
+## shoulder, the latter in world metres (the node's scale), so the hold folds what the finished
+## scatter drops.
+static func set_live_rules(node: GeometryInstance3D, species: Dictionary) -> void:
+	var clear: float = species.get("shore_clear", 1.0)
+	node.set_instance_shader_parameter(AuthoredScatter.SHORE_CLEAR_UNIFORM, clear)
+	var shoulder := float(species.get("shoulder", 0.0))
+	if shoulder > 0.0 and node.is_inside_tree():
+		shoulder *= absf(node.global_basis.get_scale().x)
+	node.set_instance_shader_parameter(&"live_shoulder_m", shoulder)  # the shader's instance uniform
+
+
+## The held give-way's keep of a mass tuft whose own held keep (held_wet_keep) is `own` and whose
+## four shoulder probes (shoulder_of() away along +x, -x, +z, -z) keep `probes`: ScatterMass
+## .shoulder_keep's ease over the least probe's share of `own`, times `own` (the CPU twin of
+## live_wet_keep with live_shoulder_m set; tests).
+static func held_shoulder_keep(own: float, probes: PackedFloat32Array) -> float:
+	if own <= 0.0:
+		return own
+	var least := 1.0
+	for probe in probes:
+		least = minf(least, probe / own)
+	return own * smoothstep(ScatterMass.SHOULDER_LO, ScatterMass.SHOULDER_HI, least)
+
+
 ## The path fringe for the samples of `rect` as a whole-grid array (see the header): the
 ## built weight box-averaged over FRINGE_RADIUS_M, or an empty array when nothing built is
 ## painted.
