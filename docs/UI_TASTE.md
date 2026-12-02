@@ -667,3 +667,8 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   photo developing. we don't need it when it already had a thumbnail. just when we are adding one in-place". A picture
   that lands in place over a placeholder develops in, like a photograph; a picture that was there when the screen
   opened shows at once.
+- **2026-12-01** The map picture develops in (board item 117, merged 3b000d60: the placeholder turns to warm blank
+  paper, the darks come up as a sepia print, then colour, 1.2 s; reduce motion cross-fades through warm paper; a wipe
+  across like a print in the tray was set aside as a loading shimmer): "Good". A placeholder never fades through grey:
+  its colours turn toward the paper in OKLCH round the warm side. The develop is a named exception to M1's 800 ms cap
+  (world, not chrome: nothing waits on it, and input stays live).
