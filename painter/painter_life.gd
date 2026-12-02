@@ -15,13 +15,14 @@ extends Node3D
 ## several seconds, fading in and out, and a slow large noise gathers the shown ones into patches,
 ## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
 ##
-## Mist. Broad flat ribbons (painter_mist.gdshader) a little above the water, placed where a
-## WaterZone's slab covers ground no higher than its surface (water_boxes()). Mixed toward the
-## hour's air colour lifted almost to white with a trace of its hue, the ribbon's shape as its
-## alpha, so it lies as a soft pale body lighter than the water, never a grey film (life round 4:
-## added light only read as a faint wash; round 5: the ribbons lay above the drawn water and drew
-## after it, but a cream mix over the light blue pond and a thin alpha profile hid them). The
-## sheet's mist-amount sets its opacity while the sun stands east of noon, dusk-mist-amount after.
+## Mist. The spike's mist as the owner liked it (probes/atmo.gd "life", ported as it is in life
+## round 6 after rounds 3 to 5 re-derived it and stayed faint): MIST_MAX broad flat ribbons
+## crowded over the lowest ground samples of the map (a MIST_GRID ray grid, its MIST_LOWS lowest
+## hits), hung MIST_HEIGHT over whatever a downward ray first meets there, so they overlap and
+## their alpha stacks over the valley floor and the water. Mixed (painter_mist.gdshader) toward
+## the hour's haze lifted MIST_LIFT of the way to white. The sheet's mist-amount sets its opacity
+## (MIST_OPACITY at the morning's 0.64, the spike's fixed 0.5) while the sun stands east of noon,
+## dusk-mist-amount after, so it fades with the hour.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
@@ -39,18 +40,20 @@ const MOTE_MAX := 6000
 ## A mote's height band above the ground, metres.
 const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
-## The most mist ribbons, their least spacing and their height over the water, metres.
+## The spike's mist: the most ribbons, the ray grid over the map (cells per side), how many of its
+## lowest hits the ribbons spread over, their height over a ray's first hit (metres) and the
+## ray's reach above and below the low sample.
 const MIST_MAX := 18
-const MIST_SPACING := 3.0
-const MIST_HEIGHT := 0.3
-## The ray grid that looks for water, cells per side.
-const WATER_GRID := 26
-## How far the mist's OKLCH lightness is lifted from the air's toward white, its least and most
-## chroma (round 5: the morning haze's own chroma mixed a cream that barely lifted the pond), and
-## the most of it the sheet can ask for (an opacity since life round 4).
-const MIST_LIFT := 0.8
-const MIST_MIN_CHROMA := 0.025
-const MIST_MAX_CHROMA := 0.035
+const MIST_GRID := 28
+const MIST_LOWS := 40
+const MIST_HEIGHT := 0.35
+const MIST_RAY_UP := 4.0
+const MIST_RAY_DOWN := 0.5
+## How far the mist's colour is mixed from the hour's haze toward white (the spike's 0.55), the
+## opacity per unit of the sheet's amount (the spike's 0.5 at the morning's 0.64), and the most of
+## the amount the sheet can ask for.
+const MIST_LIFT := 0.55
+const MIST_OPACITY := 0.5 / 0.64
 const MIST_MAX_AMOUNT := 0.8
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
 const CLOCK_WRAP := 3600.0
@@ -75,7 +78,7 @@ var mist_amount := 0.0
 ## The map's world bounds and ground range (lowest, highest) the last place() took.
 var bounds := AABB()
 var ground := Vector2.ZERO
-## How many grid cells the last placing found water in, and how many ribbons it laid.
+## How many low ground samples the last placing spread the mist over, and how many ribbons it laid.
 var water_cells := 0
 var ribbons := 0
 
@@ -92,8 +95,6 @@ func _init() -> void:
 	top_level = true
 	_mote_material.shader = load(MOTE_SHADER)
 	_mist_material.shader = load(MIST_SHADER)
-	# After the painted water (blend_mix), so the added light lies over it wherever it sorts.
-	_mist_material.render_priority = 1
 	set_physics_process(false)
 
 
@@ -136,7 +137,7 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 	mote_amount = amounts.x
 	mist_amount = amounts.y
 	_mote_material.set_shader_parameter(&"amount", mote_amount)
-	_mist_material.set_shader_parameter(&"amount", mist_amount)
+	_mist_material.set_shader_parameter(&"amount", mist_amount * MIST_OPACITY)
 	if sheet.has(mood):
 		_mist_material.set_shader_parameter(&"mist_color", mist_color(sheet, mood, elevation))
 	visible = mote_amount > 0.0 or mist_amount > 0.0
@@ -156,16 +157,11 @@ static func life_amounts(
 	return Vector2(clampf(motes, 0.0, 1.0), clampf(mist, 0.0, MIST_MAX_AMOUNT))
 
 
-## The mist's colour: the sheet's haze (the hour's far air, cool where the valley-air is warm; a
-## cream valley-air mixed over blue water read as a faint wash, life round 4) lifted MIST_LIFT of
-## the way to white
-## in lightness, its chroma held between MIST_MIN_CHROMA and MIST_MAX_CHROMA, so the mist is a
-## pale light with the hour's hue, never a grey and never a cream. Pure.
+## The mist's colour: the sheet's haze (the hour's far air) mixed MIST_LIFT of the way to white,
+## as the spike mixed it, so the mist is a pale light with the hour's hue. Pure.
 static func mist_color(sheet: Dictionary, mood: String, elevation: float) -> Color:
-	var lch := PainterSheet.tone_lch(sheet, mood, "haze", elevation)
-	var lift := lerpf(lch.x, 1.0, MIST_LIFT)
-	var chroma := clampf(lch.y, MIST_MIN_CHROMA, MIST_MAX_CHROMA)
-	return PainterSheet.color_of_lch(Vector3(lift, chroma, lch.z))
+	var haze := PainterSheet.color_of_lch(PainterSheet.tone_lch(sheet, mood, "haze", elevation))
+	return haze.lerp(Color.WHITE, MIST_LIFT)
 
 
 # Lays the motes and the ribbons; false when most rays found no ground (the map not in yet).
@@ -230,56 +226,47 @@ static func water_boxes(root: Node) -> Array[AABB]:
 	return out
 
 
-# The mist ribbons over the water the grid finds (a cell inside a zone's slab whose ground lies
-# no higher than the water's surface), MIST_SPACING apart.
+# The spike's mist ribbons: a MIST_GRID ray grid over the map, its MIST_LOWS lowest ground hits,
+# MIST_MAX ribbons spread evenly over them (neighbours a grid cell apart, so they overlap), each
+# MIST_HEIGHT over the first thing a short downward ray meets there (bodies and areas of every
+# layer), as probes/atmo.gd _build_life() places them.
 func _ribbons(
 	space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, top: float, bottom: float
 ) -> MultiMesh:
-	var boxes := water_boxes(get_tree().root if is_inside_tree() else null)
-	var found: Array[Vector3] = []
-	var rows := WATER_GRID if not boxes.is_empty() else 0
-	for iz in rows:
-		for ix in WATER_GRID:
-			var x := lerpf(bounds.position.x, bounds.end.x, (float(ix) + 0.5) / WATER_GRID)
-			var z := lerpf(bounds.position.z, bounds.end.z, (float(iz) + 0.5) / WATER_GRID)
-			var surface := NAN
-			for box in boxes:
-				if x >= box.position.x and x <= box.end.x and z >= box.position.z and z <= box.end.z:
-					surface = box.end.y if is_nan(surface) else maxf(surface, box.end.y)
-			if is_nan(surface):
-				continue
-			# A spanning water plane (terrain-paint) also covers dry banks standing above it.
-			var floor_y := _ray_y(space, x, z, top, bottom)
-			if is_nan(floor_y) or floor_y <= surface + 0.02:
-				found.append(Vector3(x, surface, z))
-	water_cells = found.size()
-	for i in range(found.size() - 1, 0, -1):
-		var j := rng.randi_range(0, i)
-		var swap := found[i]
-		found[i] = found[j]
-		found[j] = swap
-	var picks: Array[Vector3] = []
-	for p in found:
-		if picks.size() >= MIST_MAX:
-			break
-		var apart := picks.all(
-			func(q: Vector3) -> bool: return Vector2(q.x - p.x, q.z - p.z).length() >= MIST_SPACING
-		)
-		if apart:
-			picks.append(p)
-	ribbons = picks.size()
+	var points: Array[Vector3] = []
+	for iz in MIST_GRID:
+		for ix in MIST_GRID:
+			var x := lerpf(bounds.position.x, bounds.end.x, (float(ix) + 0.5) / MIST_GRID)
+			var z := lerpf(bounds.position.z, bounds.end.z, (float(iz) + 0.5) / MIST_GRID)
+			var y := _ray_y(space, x, z, top, bottom)
+			if not is_nan(y):
+				points.append(Vector3(x, y, z))
+	points.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
+	var lows := points.slice(0, mini(MIST_LOWS, points.size()))
+	water_cells = lows.size()
+	ribbons = mini(lows.size(), MIST_MAX)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
 	mm.mesh = plane
-	mm.instance_count = picks.size()
-	for i in picks.size():
+	mm.instance_count = ribbons
+	for i in ribbons:
+		var at: Vector3 = lows[i * lows.size() / maxi(ribbons, 1)]
 		var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(
-			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.8, 4.2))
+			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4))
 		)
-		mm.set_instance_transform(i, Transform3D(basis, picks[i] + Vector3.UP * MIST_HEIGHT))
+		var probe := PhysicsRayQueryParameters3D.create(
+			at + Vector3.UP * MIST_RAY_UP, at - Vector3.UP * MIST_RAY_DOWN, 0xFFFFFFFF
+		)
+		probe.collide_with_areas = true
+		var hit := space.intersect_ray(probe)
+		var surface := at.y
+		if not hit.is_empty():
+			surface = clampf(Vector3(hit["position"]).y, at.y, at.y + 3.0)
+		var origin := Vector3(at.x, surface + MIST_HEIGHT, at.z)
+		mm.set_instance_transform(i, Transform3D(basis, origin))
 		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 0.0))
 	return mm
 

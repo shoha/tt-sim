@@ -64,8 +64,8 @@ func test_life_follows_the_hour() -> void:
 	assert_between(dusk.y, 0.01, seven.y * 0.5, "a faint return at dusk")
 	for hour: float in [7.0, 18.5]:
 		var lch := PainterSheet.lch_of_color(PainterLife.mist_color(sheet, "summer", _elevation(hour)))
-		assert_gt(lch.y, PainterLife.MIST_MIN_CHROMA - 0.005, "the mist keeps its chroma")
-		assert_gt(lch.x, 0.85, "the mist is a light")
+		var haze := PainterSheet.tone_lch(sheet, "summer", "haze", _elevation(hour))
+		assert_gt(lch.x, haze.x, "the mist is lighter than the hour's haze")
 
 
 ## The mist finds the water from the zones' own slabs (a zone is on no collision layer, so a ray
