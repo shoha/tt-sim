@@ -50,10 +50,23 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 uniform int pattern = 0;
 uniform int pick = 0;
 // How a board or log wall is drawn (PainterMannerHost.wood_manner; card look-wood-walls): 0 one dark
-// line per board, 1 boards drawn like the stones (p_boards), 2 boards suggested in broad weathered
-// bands (p_board_bands), 3 p_boards over battens in the mesh (PainterMannerMesh.battens), 4 painted
-// wood, colour first: the boards of 1, honey in the sun, silver-blue in the shade, a moss-green foot.
+// line per board, 1 boards drawn like the stones (p_boards), 4 painted wood, colour first: the
+// boards of 1 at half their contrast under broad washes, honey in the sun, warm lilac in the shade
+// (a quarter of the boards keep a muted honey), an olive moss band at the foot. (2 and 3 retired.)
 uniform int wood_manner = 0;
+// Painted wood's palette (wood_manner 4): linear colours over their luminance (0.3, 0.55, 0.15), so
+// a tone keeps its value and takes the colour (round 3, the look critic's targets in sRGB): honey
+// (190,155,105), straw and amber 8 degrees either side, a warm lilac shade (140,126,146), a muted
+// honey (150,125,100) for the warm boards in the shade, olive moss (120,140,70). WOOD_LIFT lifts
+// the sun, the middle and the shade tones (round 2 read dark beside the stone house).
+const vec3 WOOD_HONEY = vec3(1.447, 0.921, 0.396);
+const vec3 WOOD_STRAW = vec3(1.328, 0.99, 0.377);
+const vec3 WOOD_AMBER = vec3(1.63, 0.829, 0.361);
+// (The lilac at 0.7 of the target's chroma: at the full ratio the shade read lavender.)
+const vec3 WOOD_LILAC = vec3(1.075, 0.918, 1.149);
+const vec3 WOOD_DUSK_HONEY = vec3(1.366, 0.918, 0.569);
+const vec3 WOOD_OLIVE = vec3(0.9, 1.25, 0.29);
+const vec3 WOOD_LIFT = vec3(1.3, 1.2, 1.6);
 uniform vec3 ramps[30];
 // A roof's: the OKLab of each ramp's middle tone in the mood a recipe's paint is read in
 // (PainterBuildings.paint_refs), what a roof piece with no record turns from to its own paint.
@@ -353,19 +366,18 @@ vec4 p_quoin(vec2 f, float cr, float ul, float fw, float seed) {
 	return vec4(max(beside, under) * 0.6 * dry, in_q * 0.32 * dry, (fract(h * 5.3) - 0.5) * 0.5, in_q);
 }
 
-// Boards drawn like the stones (wood_manner 1 and 3; card look-wood-walls: the board cottage read
+// Boards drawn like the stones (wood_manner 1 and 4; card look-wood-walls: the board cottage read
 // thin beside the stone house). On a board frame `g` (x along the boards, y across them, metres)
-// boards about `cr` wide, each its own width (a joint wanders up to a sixth of a board either way;
-// on the joints of `relief`, where the mesh lays a batten), tone and value: about a third darker, a
-// quarter lighter. A lapped joint: a lit catch along the proud board's edge and a dark shadow line
-// under it on the next, both broken; a butt joint across half the boards, each at its own height; a
-// few broad, sparse grain strokes along the boards. With `relief` the joint lines give way to the
-// batten (its own tone, paler) and a shadow line beside it. Returns (dark, light, the board's value
-// shift, the share that is a batten).
-vec4 p_boards(vec2 g, float cr, float fw, float seed, bool relief) {
+// boards about `cr` wide, each its own width (a joint wanders up to a sixth of a board either way),
+// tone and value: about a third darker, a quarter lighter, at `tone` of that (painted wood's boards
+// are half as contrasted: board after board read as a barcode). A lapped joint: a lit catch along
+// the proud board's edge and a dark shadow line under it on the next, both broken; a butt joint
+// across half the boards, each at its own height; a few broad, sparse grain strokes along the
+// boards. Returns (dark, light, the board's value shift, 0).
+vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone) {
 	float t = g.y / cr;
 	float k = floor(t + 0.5);
-	float bk = relief ? k : k + (p_hash(vec3(k, seed, 31.0)) - 0.5) * 0.34;
+	float bk = k + (p_hash(vec3(k, seed, 31.0)) - 0.5) * 0.34;
 	float bi = t < bk ? k - 1.0 : k;
 	float d = (t - bk) * cr;
 	float h = p_hash(vec3(bi, seed, 33.0));
@@ -378,49 +390,14 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, bool relief) {
 	float by = fract(g.x / bl + h * 3.0) * bl;
 	float butt = (1.0 - smoothstep(jw * 0.5, jw, by)) * step(0.5, h2) * step(0.05, abs(d));
 	vec2 gs = p_strokes(g, cr * 0.5, 1.4, 0.3, 0.4, 0.6, seed + 7.0);
-	float dk = smoothstep(0.62, 0.68, h) * mix(0.3, 0.6, fract(h * 13.1)) * dry + butt * 0.5 + gs.x * 0.35;
-	float lt = (1.0 - smoothstep(0.24, 0.3, h)) * mix(0.3, 0.55, fract(h * 17.3)) * dry + gs.y * 0.25;
+	float dk = (smoothstep(0.62, 0.68, h) * mix(0.3, 0.6, fract(h * 13.1)) * dry + gs.x * 0.35) * tone + butt * 0.5;
+	float lt = ((1.0 - smoothstep(0.24, 0.3, h)) * mix(0.3, 0.55, fract(h * 17.3)) * dry + gs.y * 0.25) * tone;
 	float z = fract(h * 3.7) - 0.5;
-	float batten = 0.0;
-	if (relief) {
-		batten = 1.0 - smoothstep(0.03, 0.04, abs(d));
-		float hb = p_hash(vec3(k, seed, 39.0));
-		float beside = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d - 0.036)) * step(0.036, d);
-		// The batten's other edge catches the light, a broken pale line, so it reads as a lath
-		// standing proud and not as a ruled stripe (round 2).
-		float catch_edge = (1.0 - smoothstep(jw * 0.3, jw, abs(d + 0.03))) * brk;
-		dk = mix(dk + beside * 0.6 * dry, smoothstep(0.7, 0.75, hb) * 0.3, batten);
-		lt = mix(lt, 0.25 + 0.2 * hb, batten) + catch_edge * 0.5;
-		z = mix(z, hb * 0.6 - 0.1, batten);
-	} else {
-		float lit_edge = (1.0 - smoothstep(jw * 0.6, jw * 1.3, -d)) * step(d, 0.0) * brk;
-		float shade = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d + (drag - 0.5) * 0.01)) * step(0.0, d);
-		dk += shade * 0.6 * mix(0.6, 1.0, brk);
-		lt += lit_edge * 0.45;
-	}
-	return vec4(dk, lt, z, batten);
-}
-
-// Boards suggested, not counted (wood_manner 2; card look-wood-walls): the boards gathered into
-// broad bands of weathered colour, three to six boards a band, each band its own value; a strong
-// drift of value across the wall (a sun-bleached stretch, a shaded one); a handful of seams picked
-// out confidently (every band's edge, a few boards' own) and the rest lost; a few long dry strokes.
-// On a board frame `g` as p_boards'. Returns (dark, light, the band's value shift, 0).
-vec4 p_board_bands(vec2 g, float cr, float fw, float seed) {
-	float t = g.y / cr;
-	float bi = floor(t);
-	float band = floor(p_n2(vec2(bi * 0.23, 0.5), seed) * 5.0);
-	float prev = floor(p_n2(vec2((bi - 1.0) * 0.23, 0.5), seed) * 5.0);
-	float bh = p_hash(vec3(band, seed, 41.0));
-	float jw = max(0.022, fw * 1.8);
-	float run = step(0.3, p_n2(vec2(g.x * 0.6, bi), seed + 2.0));
-	float pick_seam = band != prev ? 1.0 : step(0.82, p_hash(vec3(bi, seed, 43.0))) * run;
-	float seam = (1.0 - smoothstep(jw * 0.5, jw * 1.4, fract(t) * cr)) * pick_seam;
-	float drift = p_n2(vec2(g.y * 0.22, g.x * 0.3), seed + 45.0);
-	vec2 ws = p_strokes(g, cr * 1.5, 2.0, 0.25, 0.5, 0.5, seed + 9.0);
-	float dk = seam * 0.62 + smoothstep(0.5, 0.8, drift) * 0.35 + ws.x * 0.25 + smoothstep(0.6, 0.7, bh) * 0.3;
-	float lt = (1.0 - smoothstep(0.2, 0.5, drift)) * 0.4 + ws.y * 0.22 + (1.0 - smoothstep(0.3, 0.4, bh)) * 0.25;
-	return vec4(dk, lt, bh - 0.5, 0.0);
+	float lit_edge = (1.0 - smoothstep(jw * 0.6, jw * 1.3, -d)) * step(d, 0.0) * brk;
+	float shade = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d + (drag - 0.5) * 0.01)) * step(0.0, d);
+	dk += shade * 0.6 * mix(0.6, 1.0, brk);
+	lt += lit_edge * 0.45;
+	return vec4(dk, lt, z, 0.0);
 }
 
 void fragment() {
@@ -587,12 +564,13 @@ void fragment() {
 					* smoothstep(0.3, 0.6, p_n2(f * vec2(21.0, 27.0), 65.0)) * 0.45;
 				moss = max((1.0 - smoothstep(climb * 0.4, climb, hm)) * tongue, lichen * step(0.3, hm));
 			} else if ((pattern == 2 || pattern == 3) && wood_manner == 4) {
-				// Painted wood: a green tide up the boards from the foot, in ragged tongues, as on stone
-				// (a tint over the board's colour, not the leaf ramp a wood material lacks).
-				float mn = p_n2(vec2(f.x * 1.3, acc * 6.0), 61.0);
-				float climb = 0.35 + 0.9 * mn;
-				float tongue = 0.5 + 0.5 * smoothstep(0.35, 0.62, p_n2(f * vec2(9.0, 3.0) + acc * 3.0, 62.0));
-				wood_moss = (1.0 - smoothstep(climb * 0.35, climb, hm)) * tongue;
+				// Painted wood: an olive band of moss along the foot, about 30 cm with a ragged top, and a
+				// few dabs on the lower boards like the stone's lichen (a colour over the board's, not the
+				// leaf ramp a wood material lacks; round 2's tide climbed too thin to show).
+				float top = 0.3 + (p_n2(vec2(f.x * 2.2, acc * 6.0), 61.0) - 0.5) * 0.26;
+				float foot_band = 1.0 - smoothstep(top - 0.06, top + 0.02, hm);
+				float spots = smoothstep(0.74, 0.84, p_n2(f * vec2(3.5, 5.0) + acc * 3.0, 62.0));
+				wood_moss = max(foot_band, spots * 0.8 * (1.0 - smoothstep(0.6, 1.1, hm)));
 			}
 		}
 		float cr = course_m > 0.05 ? course_m : (pattern == 2 ? 0.3 : (pattern == 3 ? 0.24 : 0.34));
@@ -626,10 +604,10 @@ void fragment() {
 			// Boards and logs drawn (wood_manner; card look-wood-walls), the board frame along the
 			// boards: a log wall's courses run along the wall, a board wall's boards up it.
 			vec2 g = pattern == 2 ? f : f.yx;
-			vec4 bd = wood_manner == 2
-				? p_board_bands(g, cr, fw, 3.0 + acc * 17.0)
-				: p_boards(g, cr, fw, 3.0 + acc * 17.0, wood_manner == 3);
-			if (code == 1 && wood_manner != 2) {
+			// (Painted wood's boards at half the contrast, its logs less: the washes carry it.)
+			bool painted = wood_manner == 4;
+			vec4 bd = p_boards(g, cr, fw, 3.0 + acc * 17.0, painted ? (pattern == 3 ? 0.4 : 0.5) : 1.0);
+			if (code == 1) {
 				// Corner boards, as stone has quoins: a board 14 cm wide up each corner, paler,
 				// a dark line at its inner edge.
 				float cd = min(f.x, ul - f.x) + (p_n2(vec2(f.y * 3.0, acc), 15.0) - 0.5) * 0.01;
@@ -640,15 +618,17 @@ void fragment() {
 			block = 1.0 - smoothstep(0.15, 0.35, fw / cr);
 			dark += (bd.x - smoothstep(dab_hi, dab_hi + 0.1, bn) * dab) * block;
 			light += (bd.y - (1.0 - smoothstep(0.28, 0.38, bn)) * dab * 0.8) * block;
-			variant = clamp(variant + bd.z * 0.8 * block, 0.0, 1.0);
+			variant = clamp(variant + bd.z * (painted ? 0.35 : 0.8) * block, 0.0, 1.0);
 			wood_z = bd.z * block;
 			// Darker at the foot (splash and damp), silvered up the wall where the weather takes it.
 			float up_share = clamp(f.y / max(vl, 1.0), 0.0, 1.0);
 			dark += (1.0 - smoothstep(0.0, 0.7, f.y)) * 0.22;
 			wood_silver = smoothstep(0.3, 1.0, up_share) * mix(0.35, 0.75, p_n2(f * vec2(0.35, 0.5) + acc * 5.0, 47.0));
-			// (Painted wood keeps its honey in the sun: its silver is the shade's.)
-			wood_silver *= wood_manner == 4 ? 0.0 : 1.0;
-			wob = mix(wob, 0.5 + bd.z * (wood_manner == 4 ? 1.8 : 1.4), block);
+			// (Painted wood keeps its honey in the sun: its few silver boards are its own.)
+			wood_silver *= painted ? 0.0 : 1.0;
+			// (Painted wood's boards barely move the light: at 1.8 a sixth of the boards in full sun
+			// fell into the cast shade, a barcode of honey and lilac boards; round 3.)
+			wob = mix(wob, 0.5 + bd.z * (painted ? 0.8 : 1.4), block);
 		}
 		if (fw < 0.3) {
 			if (face || code == 2) {
@@ -1029,29 +1009,44 @@ void fragment() {
 			f_mid *= vec3(1.1, 1.01, 0.88);
 			f_shd *= vec3(0.9, 0.93, 1.3);
 		}
+	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner == 4) {
+		// Painted wood (D; card look-wood-walls round 3): colour first. Each tone keeps only its value
+		// (its luminance) and takes its colour from a small palette (WOOD_*): in the sun the honey
+		// family, straw to amber within about 8 degrees, the stretch of wall choosing more than the
+		// board, a tenth of the boards a soft silver; in the shade a warm lilac, a quarter of the
+		// boards (warm stretches first) a muted honey. Every colour of a tone has one luminance, so
+		// the boards differ in hue and not in value (round 2's sun read as a barcode of honey and
+		// silver). One value wash 1 to 2 m across the boards over both, like the stone's mottling,
+		// so the rhythm is the wall's and not board after board; an olive moss foot.
+		float c2 = 1.0 - cover;
+		vec3 yw = vec3(0.3, 0.55, 0.15);
+		float sk = p_n2(f * vec2(0.3, 0.45) + acc * 7.0, 83.0);
+		float hz = clamp((sk - 0.5) * 2.4 + wood_z * 0.6 + bk * 0.3, -1.0, 1.0);
+		vec3 sun_c = hz > 0.0 ? mix(WOOD_HONEY, WOOD_AMBER, hz) : mix(WOOD_HONEY, WOOD_STRAW, -hz);
+		// Logs lean straw gold and their brightest strokes lose a quarter of their colour (round 2's
+		// log cabin read varnished).
+		vec3 log_c = mix(mix(sun_c, WOOD_STRAW, 0.35), vec3(1.0), 0.12 + 0.25 * clamp(light, 0.0, 1.0));
+		sun_c = pattern == 3 ? log_c : sun_c;
+		sun_c = mix(sun_c, WOOD_LILAC, step(wood_z, -0.4) * 0.35);
+		// (The warm boards gather in the warm stretches: one by one they read as pale stripes.)
+		vec3 shade_c = mix(WOOD_LILAC, WOOD_DUSK_HONEY, smoothstep(0.12, 0.3, (sk - 0.5) * 1.2 + wood_z * 0.4));
+		float wash = 1.0 + (p_n2(f * vec2(0.6, 0.7) + acc * 3.0, 88.0) - 0.5) * 0.45;
+		vec3 new_lit = dot(f_lit, yw) * sun_c * (WOOD_LIFT.x * wash);
+		vec3 new_mid = dot(f_mid, yw) * mix(sun_c, shade_c, 0.25) * (WOOD_LIFT.y * wash);
+		vec3 new_shd = dot(f_shd, yw) * shade_c * (WOOD_LIFT.z * wash);
+		// (At 0.42 the olive over the lilac read as straw, not moss.)
+		float wm = wood_moss * 0.65;
+		new_lit = mix(new_lit, dot(new_lit, yw) * 0.9 * WOOD_OLIVE, wm);
+		new_mid = mix(new_mid, dot(new_mid, yw) * 0.9 * WOOD_OLIVE, wm);
+		new_shd = mix(new_shd, dot(new_shd, yw) * 0.9 * WOOD_OLIVE, wm);
+		f_lit = mix(f_lit, new_lit, c2);
+		f_mid = mix(f_mid, new_mid, c2);
+		f_shd = mix(f_shd, new_shd, c2);
 	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner > 0) {
 		// Wood has colour too (card look-wood-walls): each board leans honey or grey and each
 		// building its own way; the sun side weathers to silver up the wall (wood_silver), the
 		// shade leans cool.
 		float z = clamp(wood_z * 2.0 + bk * 0.4, -1.2, 1.2);
-		if (wood_manner == 4) {
-			// Painted wood (D): the light and the shade are two colours, not two values of one. Honey
-			// in the sun, each board and each stretch of the wall its own amber; silver-blue in the
-			// shade; a moss-green foot.
-			float c2 = 1.0 - cover;
-			float sk = p_n2(f * vec2(0.3, 0.45) + acc * 7.0, 83.0);
-			z = clamp(wood_z * 2.4 + (smoothstep(0.45, 0.7, sk) - (1.0 - smoothstep(0.25, 0.5, sk))) * 0.7 + bk * 0.4, -1.2, 1.2);
-			f_lit = mix(f_lit, f_lit * vec3(1.24 + 0.08 * z, 1.06 + 0.02 * z, 0.72 - 0.1 * z), c2);
-			f_mid = mix(f_mid, f_mid * vec3(1.12 + 0.06 * z, 1.0, 0.84 - 0.08 * z), c2);
-			vec3 sgrey = vec3(0.3, 0.55, 0.15);
-			f_shd = mix(f_shd, vec3(dot(f_shd, sgrey)) * vec3(0.9, 1.0, 1.3) * 1.15, 0.55 * c2);
-			vec3 mt = vec3(0.76, 1.02, 0.52);
-			float wm = wood_moss * 0.85 * c2;
-			f_lit = mix(f_lit, f_lit * mt, wm);
-			f_mid = mix(f_mid, f_mid * mt, wm);
-			f_shd = mix(f_shd, f_shd * vec3(0.8, 1.06, 0.72), wm);
-			z = 0.0;
-		}
 		f_lit *= vec3(1.0 + 0.06 * z, 1.0 + 0.01 * z, 1.0 - 0.1 * z);
 		f_mid *= vec3(1.0 + 0.05 * z, 1.0, 1.0 - 0.08 * z);
 		f_shd *= vec3(0.96, 0.98, 1.08);

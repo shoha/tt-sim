@@ -56,9 +56,9 @@ static var snow_body := true
 ## when a structure is dressed).
 static var hand := true
 ## How a board or log wall is drawn (card look-wood-walls, directions for the owner): 0 one dark
-## line per board (main's look), 1 boards drawn like the stones, 2 boards suggested in broad
-## weathered bands, 3 the boards of 1 over battens in the mesh (PainterMannerMesh.battens), 4
-## painted wood (the boards of 1, honey in the sun, silver-blue in the shade, a moss-green foot).
+## line per board (main's look), 1 boards drawn like the stones, 4 painted wood (the boards of 1 at
+## half their contrast under broad washes, honey in the sun, warm lilac in the shade, an olive
+## moss foot). 2 (broad bands) and 3 (battens in the mesh) were dropped in round 3.
 ## Read when a structure is dressed and a material made: change it, then release() and paint()
 ## again.
 static var wood_manner := 0
@@ -336,7 +336,6 @@ static func _field(feed: Dictionary, structure: Structure) -> Dictionary:
 		"eave": eave,
 		"walls": PainterMannerMesh.wall_normals(records),
 		"door_dir": PainterMannerMesh.door_dir(records),
-		"battens": wood_manner == 3
 	}
 	# A stone-walled building gets the mason's hand (card painter-buildings-fix4).
 	if hand:
