@@ -406,8 +406,9 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs) {
 	float z = fract(h * 3.7) - 0.5;
 	float lit_edge = (1.0 - smoothstep(jw * 0.6, jw * 1.3, -d)) * step(d, 0.0) * brk;
 	float shade = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d + (drag - 0.5) * 0.01)) * step(0.0, d);
-	dk += shade * 0.6 * mix(0.6, 1.0, brk);
-	lt += lit_edge * 0.45;
+	// (A log's own gap line draws its joint: the lapped board's shadow and catch would band it.)
+	dk += shade * 0.6 * mix(0.6, 1.0, brk) * (1.0 - 0.8 * logs);
+	lt += lit_edge * 0.45 * (1.0 - 0.8 * logs);
 	// How far up its board the point is, 0 at the joint below to 1 at the joint above (a log's
 	// round profile).
 	float b0 = bi + (p_hash(vec3(bi, seed, 31.0)) - 0.5) * jit;
@@ -628,8 +629,10 @@ void fragment() {
 			// (Painted wood's boards at half the contrast, its logs less: the washes carry it.)
 			bool painted = wood_manner == 4;
 			float logs = painted && pattern == 2 ? 1.0 : 0.0;
-			vec4 bd = p_boards(g, cr, fw, 3.0 + acc * 17.0, painted ? (pattern == 3 ? 0.4 : 0.5) : 1.0, logs);
-			if (code == 1) {
+			// (Round 7: painted logs at 0.3, a whole darker log read as a stripe.)
+			vec4 bd = p_boards(g, cr, fw, 3.0 + acc * 17.0, painted ? (pattern == 3 ? 0.4 : 0.3) : 1.0, logs);
+			// (No corner board on a log wall: its logs cross at the corner, round 7's owner.)
+			if (code == 1 && logs < 0.5) {
 				// Corner boards, as stone has quoins: a board 14 cm wide up each corner, paler,
 				// a dark line at its inner edge.
 				float cd = min(f.x, ul - f.x) + (p_n2(vec2(f.y * 3.0, acc), 15.0) - 0.5) * 0.01;
@@ -669,14 +672,19 @@ void fragment() {
 				// Round logs (pattern 2; round 4 drew them on the board walls, pattern 3, which read as
 				// corrugation, and its log cabin as planks): a darker underside band, about a quarter of
 				// each log, the crown catching the light, and a dark warm gap between two logs.
+				// Round 7 (the owner: the darker bands too prominent): the log's form by soft light, not
+				// stripes. The underside a gentle shade that fades up the log (round 6's 0.7 band over a
+				// quarter of it read as a dark stripe per log), the crown a soft lift, and the gap a thin,
+				// soft line; the dark umber logs at a third.
 				float u = bd.w;
 				float gap = min(u, 1.0 - u) * cr;
-				float ljw = max(0.025, fw * 2.0);
-				wood_paint.w = (1.0 - smoothstep(0.18, 0.3, u)) * 0.7 * block;
+				float ljw = max(0.014, fw * 1.1);
+				wood_paint.w = (1.0 - smoothstep(0.0, 0.42, u)) * 0.3 * block;
 				dark += wood_paint.w;
 				// (Each log's crown its own brightness, round 6: equal crowns read as corrugation.)
-				light += smoothstep(0.5, 0.75, u) * (1.0 - smoothstep(0.88, 1.0, u)) * 0.35 * (1.0 + 1.4 * bd.z) * block;
-				wood_ridge.z = max(wood_ridge.z, (1.0 - smoothstep(ljw * 0.6, ljw * 1.4, gap)) * block);
+				light += smoothstep(0.45, 0.75, u) * (1.0 - smoothstep(0.85, 1.0, u)) * 0.2 * (1.0 + 0.8 * bd.z) * block;
+				wood_ridge.z = max(wood_ridge.z * 0.5, (1.0 - smoothstep(ljw * 0.3, ljw * 1.5, gap)) * 0.6 * block);
+				wood_paint.y *= 0.35;
 			}
 			// Darker at the foot (splash and damp), silvered up the wall where the weather takes it.
 			float up_share = clamp(f.y / max(vl, 1.0), 0.0, 1.0);
@@ -716,7 +724,9 @@ void fragment() {
 					light += line * 0.55 * (1.0 - at_low);
 					dark += line * 0.5 * at_low;
 				} else {
-					dark += line * 0.45;
+					// (A painted log wall has no ruled corner line: its logs run through the corner.)
+					bool log_wall = pattern == 2 && wood_manner == 4;
+					dark += line * 0.45 * (log_wall ? 1.0 - at_side : 1.0);
 				}
 			}
 			if (wall) {

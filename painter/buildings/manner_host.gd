@@ -65,8 +65,8 @@ static var wood_manner := 0
 ## The bend (card look-wood-walls, owner: the stone houses' bend is too much): 0 the wander a fixed
 ## AMP_M and the mason's hand whole (main's look); 1 the wander follows the recipe's `wonk` (AMP_M
 ## at WONK_DEFAULT, none at 0) and the hand is BEND_HAND of that; 2 BEND_CALM of bend 1's wander and
-## hand. Read when a structure is dressed.
-static var bend := 0
+## hand, the default (the owner's calmest, 2026-12-02). Read when a structure is dressed.
+static var bend := 2
 
 ## Per structure built: {"id", "eval_ms", "source" ("build": the records came with the structure's
 ## parts; "eval": evaluated again), "record_bytes", "build_ms", "install_ms",
