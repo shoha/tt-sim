@@ -14,6 +14,10 @@ extends RefCounted
 ## happening (a span broken over the water, a tree leaning as it falls, a flame) so they never
 ## repeat a brush's picture.
 
+## The Drop bridge glyphs drawn for the owner's board (ui-play-polish-3 r5), each fewer parts than
+## r4's arch; DROP_BRIDGE_GLYPH picks one.
+enum DropBridgeGlyph { DECK_TIPPED, ARCH_BROKEN, DECK_FALLING }
+
 const COLLAPSE := &"collapse"
 const TOPPLE := &"topple"
 const IGNITE := &"ignite"
@@ -25,6 +29,11 @@ const TOPPLE_LABEL := ToppleMode.TEXT
 const IGNITE_LABEL := IgniteMode.IGNITE_TEXT
 ## The Drop bridge tile's tooltip while the map has no bridge to drop.
 const NO_BRIDGE_TOOLTIP := "No bridge stands on this map. Lay one with the Bridge brush first."
+## The Drop bridge glyph, on its tile and in its toasts. The owner's pick is this one line.
+const DROP_BRIDGE_GLYPH := DropBridgeGlyph.DECK_TIPPED
+## The icon of each DropBridgeGlyph: A a flat deck on two piers with its right half tipped into the
+## gap, B an arch broken at the keystone, C two banks with the piece between them falling.
+const DROP_BRIDGE_ICONS := ["bridge-broken-a", "bridge-broken-b", "bridge-broken-c"]
 
 static var _presets: Array[ToolDescriptor] = []
 
@@ -35,7 +44,7 @@ static func all() -> Array[ToolDescriptor]:
 		var drop := _make(
 			COLLAPSE,
 			DROP_LABEL,
-			"bridge-broken",
+			DROP_BRIDGE_ICONS[DROP_BRIDGE_GLYPH],
 			"A bridge breaks and falls into the water for everyone. Click a bridge.",
 			CollapseMode
 		)

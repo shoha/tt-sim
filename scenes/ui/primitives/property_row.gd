@@ -344,7 +344,9 @@ func _build_row() -> void:
 
 	if not show_slider:
 		_slider.visible = false
-		if not show_color and not show_check:
+		# The label takes the line, so a colour row's swatch ends it on the edge a stacked row's
+		# swatch ends on (Ambient's) and its words are never cut short (critic r4: "Shallows col...").
+		if not show_check:
 			_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_refresh_chip_visibility()
 

@@ -35,10 +35,12 @@ const MOTION_TILES := [
 ]
 ## [label, WaterSettings key]
 const COLOR_ROWS := [
-	["Deep color", "water_color"],
-	["Shallows color", "shore_color"],
-	["Foam color", "foam_color"],
+	["Deep colour", "water_color"],
+	["Shallows colour", "shore_color"],
+	["Foam colour", "foam_color"],
 ]
+## Defaults' tooltip: Water's takes the card back to the default water, not the map's look.
+const DEFAULTS_TIP := "Back to the default water"
 ## [label, WaterSettings key, min, max, step, hint_low, hint_high]
 const MOTION_ROWS := [
 	["Waves", "ripple_strength", 0.0, 1.5, 0.01, "Calm", "Choppy"],
@@ -67,16 +69,20 @@ var _motion_tiles: TileRow
 var _clarity_row: PropertyRow
 var _rows: Dictionary = {}
 var _color_rows: Dictionary = {}
+var _clear_button: Button
 
 
 func _build() -> void:
-	_add_heading("Water")
+	# Defaults always shown, as on Sky and Color (board 128; critic r4 P2): off at the default water.
+	_clear_button = _add_look_heading("Water")
+	_clear_button.tooltip_text = DEFAULTS_TIP
+	_clear_button.pressed.connect(_on_defaults_pressed)
 
 	var look_field := _add_tile_field("Look", LOOK_TILES)
 	_look_tiles = look_field.tiles
 	_look_tiles.selection_changed.connect(_on_look_selected)
 
-	var palette_field := _add_tile_field("Color", [])
+	var palette_field := _add_tile_field("Colour", [])
 	# Three to a line, each tile the water itself in its colourway (board item 121): a painted
 	# picture filling the tile above its word, rounded inside the tile's corners, as the Sky tiles.
 	palette_field.tiles.tile_min_size = PALETTE_TILE_SIZE
@@ -113,7 +119,7 @@ func _build() -> void:
 	_clarity_row.value_changed.connect(_on_clarity_changed)
 
 	var body := _add_foldout().body
-	_add_caption("Color", body)
+	_add_caption("Colour", body)
 	for spec in COLOR_ROWS:
 		var key: String = spec[1]
 		var row := _add_row(
@@ -133,6 +139,7 @@ func load_state(state: LevelVisualState) -> void:
 	_water = state.water.copy_settings()
 	_sync_rows()
 	_sync_tiles()
+	_sync_defaults()
 
 
 func write_state(state: LevelVisualState) -> void:
@@ -176,8 +183,22 @@ func _sync_tile_row(tiles: TileRow, id: String) -> void:
 
 
 func _emit() -> void:
+	_sync_defaults()
 	water_changed.emit(_water.to_dict())
 	changed.emit()
+
+
+## Defaults is able while the water differs from WaterSettings.default().
+func _sync_defaults() -> void:
+	show_look_clear(_clear_button, _water.to_dict() != WaterSettings.default().to_dict())
+
+
+## Defaults: every value back to the default water, the tiles and rows with it.
+func _on_defaults_pressed() -> void:
+	_water = WaterSettings.default()
+	_sync_rows()
+	_sync_tiles()
+	_emit()
 
 
 ## Tile presses: apply that group's values, refresh the rows, hide Custom for

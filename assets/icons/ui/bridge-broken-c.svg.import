@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvyj4qudktstd"
-path="res://.godot/imported/bridge-broken.svg-49c6d0152c428f5ed1fb635af08025ec.ctex"
+uid="uid://c6yc3srha517u"
+path="res://.godot/imported/bridge-broken-c.svg-d0aee426e4034cddf08b925466cf367d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/icons/ui/bridge-broken.svg"
-dest_files=["res://.godot/imported/bridge-broken.svg-49c6d0152c428f5ed1fb635af08025ec.ctex"]
+source_file="res://assets/icons/ui/bridge-broken-c.svg"
+dest_files=["res://.godot/imported/bridge-broken-c.svg-d0aee426e4034cddf08b925466cf367d.ctex"]
 
 [params]
 
