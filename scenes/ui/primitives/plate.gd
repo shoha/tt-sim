@@ -18,6 +18,10 @@ signal more_pressed
 signal row_built(index: int, row: Button)
 
 const WIDTH := 220.0
+## The widest a plate grows so its name and role ("host, you") both show whole: at 1280x720 the
+## plates still end well left of the board's middle. Past it the role shortens, then leaves for
+## the tooltip, and the plate stays WIDTH.
+const WIDTH_MAX := 288.0
 ## The mock's closed plate (30 px at 720 with the plate's pads) and its rows 32 px apart (round 5).
 const HEAD_H := 28.0
 const ROW_H := 34.0
@@ -283,12 +287,21 @@ func _fit_name() -> void:
 			others += control.get_combined_minimum_size().x
 	var gap := float(row.get_theme_constant(&"separation"))
 	var room := row.size.x - others - gap * maxi(shown - 1, 0)
+	# What the plate spends outside the name and its role, the same at any width.
+	var frame := size.x - room
 	var want := _text_width(_name, _name.text)
 	var role := ""
+	var width := WIDTH
 	for words: String in [_role_words, short_role(_role_words)]:
-		if want + gap + _text_width(_role, words) <= room:
+		var need := ceilf(frame + want + gap + _text_width(_role, words))
+		if need <= WIDTH_MAX:
 			role = words
+			width = maxf(WIDTH, need)
 			break
+	if not is_equal_approx(custom_minimum_size.x, width):
+		custom_minimum_size.x = width
+		if size.x > width and not (get_parent() is Container):
+			size.x = width
 	_role.text = role
 	_role.visible = not role.is_empty()
 	_name.size_flags_horizontal = (

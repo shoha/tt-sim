@@ -88,7 +88,7 @@ func test_no_map_defaults_offers_no_preset_and_an_honest_caption() -> void:
 ## under the heading is not called "Sky" again.
 func test_one_clear_in_the_heading() -> void:
 	var pane := _pane()
-	var header := pane.get_node("Header") as HBoxContainer
+	var header := pane.find_child("Header", true, false) as HBoxContainer
 	var buttons := header.find_children("*", "Button", true, false)
 	assert_eq(buttons.size(), 1, "one action in the heading, not two resets side by side")
 	assert_eq(pane._clear_button.tooltip_text, LevelEditPane.LOOK_CLEAR_TIP)
@@ -96,19 +96,22 @@ func test_one_clear_in_the_heading() -> void:
 	assert_eq(pane._clear_button.text, "Defaults")
 	assert_eq(pane._clear_button.theme_type_variation, &"Ghost")
 	assert_ne(pane._sky_field.caption, "Sky", "the field does not repeat the heading")
-	# Hidden while nothing is changed over the Look, so a clean pane shows no second revert
-	# beside the drawer's Revert look; the heading's line keeps its height either way.
+	assert_eq(pane._clear_button.icon, IconButton.load_icon(LevelEditPane.LOOK_CLEAR_ICON))
+	# Shown but disabled at the Look's defaults (T-S3), so the first edit moves nothing (critic
+	# r2: the row was 8 px taller once Defaults appeared); the heading's row is one height.
 	await wait_process_frames(1)
 	var line := header.size.y
-	assert_false(pane._clear_button.visible, "no eraser while clean")
+	assert_true(pane._clear_button.visible, "shown at defaults")
+	assert_true(pane._clear_button.disabled, "but off")
 	_model.set_override("fog_density", 0.05)
 	assert_true(pane._clear_button.visible)
 	assert_false(pane._clear_button.disabled)
 	await wait_process_frames(1)
-	assert_almost_eq(header.size.y, line, 0.5, "the heading does not jump")
+	assert_eq(header.size.y, line, "the heading row is one height at defaults and changed")
 	pane._on_clear_pressed()
 	assert_true(_model.overrides.is_empty())
-	assert_false(pane._clear_button.visible)
+	assert_true(pane._clear_button.visible)
+	assert_true(pane._clear_button.disabled)
 
 
 ## The Look dropdown takes the row's free width: the label stands at its words, so a name that

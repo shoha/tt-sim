@@ -14,7 +14,9 @@ const ROW_SEPARATION := 6
 ## takes Sky and Color back to the Look picked (the drawer's Revert look puts every pane back as
 ## last saved), so its words say what it undoes and to what.
 const LOOK_CLEAR_WORD := "Defaults"
-const LOOK_CLEAR_TIP := "Back to the Look: clear the changes made over it in Sky and Color"
+## The reset glyph before the word, so the Ghost reads as an action and not a status label.
+const LOOK_CLEAR_ICON := "restore"
+const LOOK_CLEAR_TIP := "Back to the map's defaults"
 const LOOK_CLEARED := "Sky and Color changes undone."
 
 
@@ -53,9 +55,10 @@ func _add_heading(text: String) -> Label:
 ## undo the look's changes at its end: a Ghost "Defaults" button, the same on both panes
 ## (LOOK_CLEAR_TIP; a group reset is a Ghost button that says Defaults, UI_TASTE T-S3, where a
 ## bare eraser beside the drawer's Revert look said nothing of what it undid).
-## Returns the button; the pane wires it to its model and shows it only while something is
-## changed over the Look (show_look_clear), so a clean pane offers no second revert beside the
-## drawer's Revert look. The heading's line keeps the button's height either way.
+## Returns the button; the pane wires it to its model and enables it only while something is
+## changed over the Look (show_look_clear). It always shows, disabled at the Look's defaults
+## (T-S3: shown but off, never hidden), so the first edit does not shift the card under the
+## pointer.
 func _add_look_heading(text: String) -> Button:
 	var header := HBoxContainer.new()
 	header.name = "Header"
@@ -67,19 +70,19 @@ func _add_look_heading(text: String) -> Button:
 	var clear := Button.new()
 	clear.name = "ClearLook"
 	clear.text = LOOK_CLEAR_WORD
+	clear.icon = IconButton.load_icon(LOOK_CLEAR_ICON)
 	clear.theme_type_variation = &"Ghost"
 	clear.focus_mode = Control.FOCUS_ALL
 	clear.tooltip_text = LOOK_CLEAR_TIP
 	header.add_child(clear)
-	header.custom_minimum_size.y = clear.get_combined_minimum_size().y
 	show_look_clear(clear, false)
 	return clear
 
 
-## The Defaults button `clear` shown (and able) while `is_changed`, hidden while the pane matches
-## its Look.
+## The Defaults button `clear` able while `is_changed`, shown but disabled while the pane
+## matches its Look.
 static func show_look_clear(clear: Button, is_changed: bool) -> void:
-	clear.visible = is_changed
+	clear.visible = true
 	clear.disabled = not is_changed
 
 

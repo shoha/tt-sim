@@ -56,6 +56,24 @@ func test_a_long_name_ends_in_an_ellipsis_and_the_role_gives_way() -> void:
 	assert_eq(_plate.size.x, Plate.WIDTH)
 
 
+## Critic r2 P2: "host" dropped though the board beside the plate was open. A name that fits
+## with its role under the cap shows both whole, the plate growing no wider than WIDTH_MAX.
+func test_a_name_that_fits_shows_its_role_whole() -> void:
+	_plate.setup("Hannah", 1, "host, you")
+	_plate.set_tokens(_names(2))
+	await wait_process_frames(4)
+	var name_label := _plate.find_child("Name", true, false) as Label
+	var role := _plate.find_child("Role", true, false) as Label
+	var font := name_label.get_theme_font(&"font")
+	var px := name_label.get_theme_font_size(&"font_size")
+	var want := font.get_string_size("Hannah", HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+	gut.p("plate %.1f, name %.1f of %.1f" % [_plate.size.x, name_label.size.x, want])
+	assert_true(role.visible, "the role shows")
+	assert_eq(role.text, "host, you", "whole, not shortened")
+	assert_gte(name_label.size.x, want, "the name is not cut")
+	assert_between(_plate.size.x, Plate.WIDTH, Plate.WIDTH_MAX + 0.5, "grown no wider than the cap")
+
+
 func test_few_tokens_all_show() -> void:
 	_plate.set_tokens(_names(3))
 	assert_eq(_plate.visible_rows(), 3)
