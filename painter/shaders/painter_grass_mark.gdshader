@@ -230,7 +230,8 @@ void vertex() {
 	if (painter_placed > 0.5) {
 		kept = 1.0;
 	}
-	kept *= grow_scale(o) * (grass_mark_on(o, back) ? 1.0 : 0.0);
+	// The live water is applied per vertex below (live_water_give, probe water-giveway).
+	kept *= grow_arrival(o) * (grass_mark_on(o, back) ? 1.0 : 0.0);
 	if (kept < 0.002) {
 		break;
 	}
@@ -310,7 +311,10 @@ void vertex() {
 		MODEL_MATRIX, TIME);
 	float top = H * cp * 1.42 + 2.0 * R * sp;
 	w += (mat3(MODEL_MATRIX) * sway) * clamp((pm.y + R * sp) / max(top, 1.0e-3), 0.0, 1.0);
-	w = mix(o, w, kept);
+	// The live water gives way at the mark vertex's own ground point (the mark faces the eye, so its
+	// sideways offset only; its height is not ground), so a bank tuft parts along the shore (probe
+	// water-giveway).
+	w = mix(o, w, kept * live_water_give(o + right * pm.x));
 	live = true;
 	} while (false);
 	if (live) {

@@ -21,11 +21,10 @@ const float GROW_BACK = 1.70158;
 // A held live Water stroke's water collapses the plants standing in it (W2b).
 #include "res://shaders/live_water_hide.gdshaderinc"
 
-// The factor a vertex of the instance at world `origin` is scaled by about its origin.
-float grow_scale(vec3 origin) {
-	if (live_water_keep(origin) < 0.5) {
-		return 0.0;
-	}
+// The arrival's factor alone: a vertex of the instance at world `origin` is scaled by it about its
+// origin. The real variants, painter plants and grass marks multiply in the live water per vertex
+// (live_water_give at the vertex's own world position, probe water-giveway).
+float grow_arrival(vec3 origin) {
 	if (grow_clock.x < 0.0) {
 		return grow;
 	}
@@ -33,4 +32,9 @@ float grow_scale(vec3 origin) {
 	float t = clamp((grow_clock.x - delay) / max(abs(grow_clock.y), 1e-3), 0.0, 1.0);
 	float u = (grow_clock.y >= 0.0 ? t : 1.0 - t) - 1.0;
 	return 1.0 + (GROW_BACK + 1.0) * u * u * u + GROW_BACK * u * u;
+}
+
+// The arrival's factor with the live water's binary per-origin collapse (the debug variants only).
+float grow_scale(vec3 origin) {
+	return live_water_keep(origin) < 0.5 ? 0.0 : grow_arrival(origin);
 }

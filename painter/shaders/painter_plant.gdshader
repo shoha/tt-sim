@@ -76,7 +76,10 @@ void vertex() {
 			? normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz) : normalize(INV_VIEW_MATRIX[2].xyz);
 		kept *= grass_mark_on(MODEL_MATRIX[3].xyz, back) ? 0.0 : 1.0;
 	}
-	VERTEX *= grow_scale(MODEL_MATRIX[3].xyz) * kept;
+	// The live water gives way per vertex, a mass drawn in toward its anchor where it overhangs the
+	// held water (probe water-giveway).
+	VERTEX *= grow_arrival(MODEL_MATRIX[3].xyz) * kept
+		* live_water_give((MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	v_os = vec4(MODEL_MATRIX[3].xyz, length(MODEL_MATRIX[1].xyz));
 	v_wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	v_wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

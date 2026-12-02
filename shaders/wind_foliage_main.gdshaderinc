@@ -108,7 +108,10 @@ void vertex() {
 	local_vertex_y = VERTEX.y;
 	vec3 rest = VERTEX;
 	VERTEX += wind_sway_vertex_offset(VERTEX, COLOR, MODEL_MATRIX, TIME);
-	float grown = grow_scale(MODEL_MATRIX[3].xyz);
+	// The live water gives way per vertex: the factor at the rest (unswayed) vertex's world position,
+	// so the wind does not move the shore line (probe water-giveway).
+	float grown = grow_arrival(MODEL_MATRIX[3].xyz)
+		* live_water_give((MODEL_MATRIX * vec4(rest, 1.0)).xyz);
 	VERTEX *= grown;
 	rest *= grown;
 	eye_grass_near = 0.0;
