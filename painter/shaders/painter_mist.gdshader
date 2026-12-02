@@ -33,12 +33,15 @@ float vnoise(vec2 p) {
 void vertex() {
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_custom = INSTANCE_CUSTOM;
-	if (PROJECTION_MATRIX[3][3] < 0.5 || amount <= 0.001) {
-		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
-	}
 }
 
 void fragment() {
+	// Nothing under a perspective camera (the eye view) or at no amount. Life round 7 moved this
+	// cut from a POSITION write in vertex() to a discard here, so the vertex stage is the probe's
+	// own; the round 7 hours and board were captured with it.
+	if (PROJECTION_MATRIX[3][3] < 0.5 || amount <= 0.001) {
+		discard;
+	}
 	vec2 uv = UV;
 	float edge = smoothstep(0.0, 0.3, uv.x) * smoothstep(1.0, 0.7, uv.x);
 	edge *= smoothstep(0.0, 0.45, uv.y) * smoothstep(1.0, 0.55, uv.y);

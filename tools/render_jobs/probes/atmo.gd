@@ -97,6 +97,19 @@ static func run(base: Node, step: Dictionary) -> String:
 					(button as Button).pressed.emit()
 					shut += 1
 			return "hint: %d button(s) pressed" % shut
+		"clock":
+			# Life round 7: pins the rig's clock and the game's life clock to one value (t), or
+			# frees both (t < 0), so the probe's and the game's mist draw the same noise.
+			var pinned := _rig(base)
+			var t := float(step.get("t", -1.0))
+			if pinned != null:
+				pinned.auto_clock = t < 0.0
+				if t >= 0.0:
+					pinned.clock = t
+			PainterLife.clock_override = t
+			return "clock %s" % ("pinned %.2f" % t if t >= 0.0 else "free")
+		"mistinfo":
+			return _mist_info(base)
 		"luma":
 			return _luma(base, step)
 		"film":
@@ -298,6 +311,97 @@ static func _sheet(step: Dictionary) -> String:
 	DirAccess.make_dir_recursive_absolute(file.get_base_dir())
 	var err := sheet.save_png(file)
 	return "sheet %s (%dx%d) err %d missing %s" % [file, w * cols, h * rows, err, missing]
+
+
+## Life round 7: where the game's and the probe's mist ribbons sit against the water's surface
+## (PainterLife.water_boxes(), the zones' tops) and how the mist and the water draw (render
+## priority, the shader's render_mode, the drawn water's height).
+static func _mist_info(base: Node) -> String:
+	var lines: Array[String] = []
+	var root := base.get_tree().current_scene
+	var boxes := PainterLife.water_boxes(root)
+	var found: Array[MultiMeshInstance3D] = []
+	var life: Object = _manager(base).get("_life")
+	if is_instance_valid(life) and life.get("_mist") is MultiMeshInstance3D:
+		found.append(life.get("_mist"))
+	var rig := _rig(base)
+	if rig != null:
+		for node in rig.get_children():
+			if node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh.mesh is PlaneMesh:
+				found.append(node)
+	for node in found:
+		lines.append(_ribbon_line(node, boxes))
+	var seen := {}
+	for item in root.find_children("*", "GeometryInstance3D", true, false):
+		var geo := item as GeometryInstance3D
+		var mat := geo.material_override as ShaderMaterial
+		if mat == null and geo is MeshInstance3D and (geo as MeshInstance3D).mesh != null:
+			var mesh := (geo as MeshInstance3D).mesh
+			if mesh.get_surface_count() > 0:
+				mat = mesh.surface_get_material(0) as ShaderMaterial
+		if mat == null or mat.shader == null:
+			continue
+		var path := mat.shader.resource_path
+		if seen.has(path) or not (path.contains("water") or path.contains("mist")):
+			continue
+		seen[path] = true
+		var box := geo.global_transform * geo.get_aabb()
+		var mode := ""
+		for code_line in mat.shader.code.split("\n"):
+			if code_line.begins_with("render_mode"):
+				mode = code_line.strip_edges()
+		lines.append(
+			(
+				"%s on %s: prio %d, y %.2f..%.2f, %s"
+				% [path.get_file(), geo.name, mat.render_priority, box.position.y, box.end.y, mode]
+			)
+		)
+	# The job log cuts a long line; the whole report goes to stdout too.
+	for line in lines:
+		print("MISTINFO ", line)
+	return " || ".join(lines)
+
+
+static func _ribbon_line(node: MultiMeshInstance3D, boxes: Array[AABB]) -> String:
+	var mm := node.multimesh
+	var over: Array[String] = []
+	var firsts: Array[String] = []
+	var lo := INF
+	var hi := -INF
+	for i in mm.instance_count:
+		var at := node.global_transform * mm.get_instance_transform(i).origin
+		lo = minf(lo, at.y)
+		hi = maxf(hi, at.y)
+		if i < 3:
+			firsts.append("(%.2f, %.2f, %.2f)" % [at.x, at.y, at.z])
+		for box in boxes:
+			var inside := at.x >= box.position.x and at.x <= box.end.x
+			if inside and at.z >= box.position.z and at.z <= box.end.z:
+				over.append("%+.2f" % (at.y - box.end.y))
+				break
+	var mat := node.material_override as ShaderMaterial
+	var game := mat.shader.resource_path.contains("painter")
+	return (
+		(
+			"%s: %d ribbons y %.2f..%.2f, first %s, over water (y - surface) %s, colour %s, "
+			+ "opacity %s, clock %s, prio %d, cull %.0f, at %s, shown %s"
+		)
+		% [
+			mat.shader.resource_path.get_file(),
+			mm.instance_count,
+			lo,
+			hi,
+			" ".join(firsts),
+			" ".join(over),
+			str(mat.get_shader_parameter(&"mist_color")),
+			str(mat.get_shader_parameter(&"amount" if game else &"opacity")),
+			str(mat.get_shader_parameter(&"clock")),
+			mat.render_priority,
+			node.extra_cull_margin,
+			str(node.global_position),
+			str(node.is_visible_in_tree()),
+		]
+	)
 
 
 ## Holds the switched-on directions and re-applies them every frame.

@@ -17,12 +17,14 @@ extends Node3D
 ##
 ## Mist. The spike's mist as the owner liked it (probes/atmo.gd "life", ported as it is in life
 ## round 6 after rounds 3 to 5 re-derived it and stayed faint): MIST_MAX broad flat ribbons
-## crowded over the lowest ground samples of the map (a MIST_GRID ray grid, its MIST_LOWS lowest
-## hits), hung MIST_HEIGHT over whatever a downward ray first meets there, so they overlap and
-## their alpha stacks over the valley floor and the water. Mixed (painter_mist.gdshader) toward
-## the hour's haze lifted MIST_LIFT of the way to white. The sheet's mist-amount sets its opacity
-## (MIST_OPACITY at the morning's 0.64, the spike's fixed 0.5) while the sun stands east of noon,
-## dusk-mist-amount after, so it fades with the hour.
+## crowded over the lowest ground samples of the probe's square (a MIST_GRID ray grid MIST_HALF
+## either side of the world origin, its MIST_LOWS lowest hits; life round 7 runs the probe's own
+## code, its random draws included, after two piecewise ports stayed faint), hung MIST_HEIGHT
+## over whatever a downward ray first meets there, so they overlap and their alpha stacks over
+## the valley floor and the water. Mixed (painter_mist.gdshader) toward the hour's haze lifted
+## MIST_LIFT of the way to white. The sheet's mist-amount sets its opacity (MIST_OPACITY at the
+## morning's 0.64, the spike's fixed 0.5) while the sun stands east of noon, dusk-mist-amount
+## after, so it fades with the hour.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
@@ -46,6 +48,13 @@ const MOTE_HIGH := 2.2
 const MIST_MAX := 18
 const MIST_GRID := 28
 const MIST_LOWS := 40
+## The probe's sample square (half its side, centred on the world origin), its random seed, the
+## motes it draws before the ribbons (seven draws each, skipped here so the ribbons' draws are the
+## probe's) and its cull margin.
+const MIST_HALF := 44.0
+const MIST_SEED := 7
+const PROBE_MOTES := 900
+const MIST_CULL_MARGIN := 200.0
 const MIST_HEIGHT := 0.35
 const MIST_RAY_UP := 4.0
 const MIST_RAY_DOWN := 0.5
@@ -193,8 +202,8 @@ func _place_now() -> bool:
 		# Phase, life length, size and the rank the sheet's amount shows up to.
 		var rank := (float(i) + 0.5) / float(count)
 		motes.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rank))
-	_motes = _put(_motes, motes, _mote_material)
-	_mist = _put(_mist, _ribbons(space, rng, top, bottom), _mist_material)
+	_motes = _put(_motes, motes, _mote_material, DRIFT_MARGIN)
+	_mist = _put(_mist, _ribbons(space), _mist_material, MIST_CULL_MARGIN)
 	return hits * 2 >= count
 
 
@@ -226,45 +235,59 @@ static func water_boxes(root: Node) -> Array[AABB]:
 	return out
 
 
-# The spike's mist ribbons: a MIST_GRID ray grid over the map, its MIST_LOWS lowest ground hits,
-# MIST_MAX ribbons spread evenly over them (neighbours a grid cell apart, so they overlap), each
-# MIST_HEIGHT over the first thing a short downward ray meets there (bodies and areas of every
-# layer), as probes/atmo.gd _build_life() places them.
-func _ribbons(
-	space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, top: float, bottom: float
-) -> MultiMesh:
+# The probe's mist ribbons, its code as it is (tools/render_jobs/probes/atmo.gd Rig
+# _sample_ground() and _build_life(), life round 7): a MIST_GRID ray grid over the probe's square
+# (MIST_HALF either side of the world origin, rays from 400 m down to -400 m on layer 1), its
+# MIST_LOWS lowest hits, MIST_MAX ribbons spread evenly over them (neighbours a grid cell apart,
+# so they overlap), each MIST_HEIGHT over the first thing a short downward ray meets there (bodies
+# and areas of every layer). The random draws are the probe's: seed MIST_SEED, its PROBE_MOTES
+# motes' seven draws each skipped, then per ribbon its turn, length and width, and after the ray
+# its phase and drift.
+func _ribbons(space: PhysicsDirectSpaceState3D) -> MultiMesh:
+	var half := MIST_HALF
+	var rng := RandomNumberGenerator.new()
+	rng.seed = MIST_SEED
+	var skipped := 0.0
+	for i in PROBE_MOTES:
+		skipped += rng.randf_range(-half, half) + rng.randf_range(-half, half)
+		skipped += rng.randf_range(0.3, 2.6)
+		skipped += rng.randf() + rng.randf() + rng.randf() + rng.randf()
 	var points: Array[Vector3] = []
-	for iz in MIST_GRID:
-		for ix in MIST_GRID:
-			var x := lerpf(bounds.position.x, bounds.end.x, (float(ix) + 0.5) / MIST_GRID)
-			var z := lerpf(bounds.position.z, bounds.end.z, (float(iz) + 0.5) / MIST_GRID)
-			var y := _ray_y(space, x, z, top, bottom)
-			if not is_nan(y):
-				points.append(Vector3(x, y, z))
+	var n := MIST_GRID
+	for iz in n:
+		for ix in n:
+			var x := lerpf(-half, half, (float(ix) + 0.5) / float(n))
+			var z := lerpf(-half, half, (float(iz) + 0.5) / float(n))
+			var query := PhysicsRayQueryParameters3D.create(
+				Vector3(x, 400.0, z), Vector3(x, -400.0, z), 1
+			)
+			var hit := space.intersect_ray(query)
+			if not hit.is_empty():
+				points.append(Vector3(hit["position"]))
 	points.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.y < b.y)
-	var lows := points.slice(0, mini(MIST_LOWS, points.size()))
+	var lows: Array = points.slice(0, mini(MIST_LOWS, points.size()))
 	water_cells = lows.size()
-	ribbons = mini(lows.size(), MIST_MAX)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE
+	plane.size = Vector2(1.0, 1.0)
 	mm.mesh = plane
-	mm.instance_count = ribbons
-	for i in ribbons:
-		var at: Vector3 = lows[i * lows.size() / maxi(ribbons, 1)]
+	mm.instance_count = mini(lows.size(), MIST_MAX)
+	ribbons = mm.instance_count
+	for i in mm.instance_count:
+		var at: Vector3 = lows[i * lows.size() / maxi(mm.instance_count, 1)]
 		var basis := Basis(Vector3.UP, rng.randf_range(-0.4, 0.4)).scaled(
 			Vector3(rng.randf_range(7.0, 11.0), 1.0, rng.randf_range(2.2, 3.4))
 		)
 		var probe := PhysicsRayQueryParameters3D.create(
-			at + Vector3.UP * MIST_RAY_UP, at - Vector3.UP * MIST_RAY_DOWN, 0xFFFFFFFF
+			at + Vector3(0.0, MIST_RAY_UP, 0.0), at - Vector3(0.0, MIST_RAY_DOWN, 0.0), 0xFFFFFFFF
 		)
 		probe.collide_with_areas = true
-		var hit := space.intersect_ray(probe)
+		var top := space.intersect_ray(probe)
 		var surface := at.y
-		if not hit.is_empty():
-			surface = clampf(Vector3(hit["position"]).y, at.y, at.y + 3.0)
+		if not top.is_empty():
+			surface = clampf(Vector3(top["position"]).y, at.y, at.y + 3.0)
 		var origin := Vector3(at.x, surface + MIST_HEIGHT, at.z)
 		mm.set_instance_transform(i, Transform3D(basis, origin))
 		mm.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), 0.0, 0.0))
@@ -283,13 +306,13 @@ static func _ray_y(
 
 
 func _put(
-	node: MultiMeshInstance3D, mm: MultiMesh, material: ShaderMaterial
+	node: MultiMeshInstance3D, mm: MultiMesh, material: ShaderMaterial, margin: float
 ) -> MultiMeshInstance3D:
 	if node == null:
 		node = MultiMeshInstance3D.new()
 		node.material_override = material
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.extra_cull_margin = DRIFT_MARGIN
+		node.extra_cull_margin = margin
 		add_child(node)
 	node.multimesh = mm
 	return node
