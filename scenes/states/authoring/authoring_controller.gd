@@ -519,7 +519,7 @@ func _refresh_bounds_after_edit() -> void:
 	tokens.reground_after_physics()
 	if not _view_fit.ground_moved():
 		return
-	_view_fit.refit()
+	_view_fit.refit(true)
 	_environment.apply_reflection_probe(_game_map.world_viewport)
 
 
