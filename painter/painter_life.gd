@@ -7,8 +7,8 @@ extends Node3D
 ## (loaded by path, like the PainterScene), places it over the map at each fit (place()) and
 ## draws the hour's amounts at each take (draw()); outside Painted it hides the node.
 ##
-## Motes. MOTE_COUNT billboards (one MultiMesh, painter_mote.gdshader) a little above the ground
-## over the map. Most are tiny, a few are large soft discs (out of focus); every one is lit by the
+## Motes. Billboards (one MultiMesh, painter_mote.gdshader, MOTE_DENSITY per square metre) a little
+## above the ground over the map, soft discs of mixed size; every one is lit by the
 ## sun alone (the light() pass takes the shadowed attenuation), so it shows only where it catches
 ## the sun, fades in the shade and takes the hour's sun colour. Each drifts down the wind (the
 ## global wind_dir: its sway scale and the player's motion scale set how far) over a life of
@@ -16,7 +16,8 @@ extends Node3D
 ## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
 ##
 ## Mist. Broad flat ribbons (painter_mist.gdshader) a little above the water, placed where a
-## ray finds a WaterZone over lower ground. Added light, never mixed, in the hour's air colour at a
+## WaterZone's slab covers ground no higher than its surface (water_boxes()). Added light, never
+## mixed, in the hour's air colour at a
 ## high lightness with its chroma kept, so it lifts the water toward the light and never greys it,
 ## and the water's own strokes keep their contrast under it. The sheet's mist-amount sets it while
 ## the sun stands east of noon and dusk-mist-amount after.
@@ -27,8 +28,13 @@ extends Node3D
 const MOTE_SHADER := "res://painter/shaders/painter_mote.gdshader"
 const MIST_SHADER := "res://painter/shaders/painter_mist.gdshader"
 const NODE_NAME := "PainterLife"
-## Motes over the map (the probe's 900 even specks read as "a bit intense", owner, 2026-12-01).
-const MOTE_COUNT := 360
+## Motes per square metre of the map, and the fewest and most laid. Life round 3: a fixed 360
+## over an 88 m map left one or two in the home view (about 400 m2 of ground); the probe's 0.12
+## per m2, all shown, read as "a bit intense" (owner, 2026-12-01). 0.13 thinned by the sheet's
+## share and the patches shows about half the probe's.
+const MOTE_DENSITY := 0.13
+const MOTE_MIN := 200
+const MOTE_MAX := 6000
 ## A mote's height band above the ground, metres.
 const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
@@ -42,7 +48,7 @@ const WATER_GRID := 26
 ## the most of it the sheet can ask for.
 const MIST_LIFT := 0.35
 const MIST_MIN_CHROMA := 0.04
-const MIST_MAX_AMOUNT := 0.6
+const MIST_MAX_AMOUNT := 0.8
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
 const CLOCK_WRAP := 3600.0
 ## Physics frames to wait before the rays (bodies added this frame are not in the space yet), and
@@ -169,12 +175,13 @@ func _place_now() -> bool:
 	motes.transform_format = MultiMesh.TRANSFORM_3D
 	motes.use_custom_data = true
 	motes.mesh = QuadMesh.new()
-	motes.instance_count = MOTE_COUNT
+	var count := mote_count(bounds)
+	motes.instance_count = count
 	var hits := 0
-	for i in MOTE_COUNT:
+	for i in count:
 		var x := rng.randf_range(bounds.position.x, bounds.end.x)
 		var z := rng.randf_range(bounds.position.z, bounds.end.z)
-		var y := _ray_y(space, x, z, top, bottom, false)
+		var y := _ray_y(space, x, z, top, bottom)
 		if is_nan(y):
 			y = lerpf(ground.x, ground.y, 0.5)
 		else:
@@ -182,27 +189,62 @@ func _place_now() -> bool:
 		y += rng.randf_range(MOTE_LOW, MOTE_HIGH)
 		motes.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(x, y, z)))
 		# Phase, life length, size and the rank the sheet's amount shows up to.
-		var rank := (float(i) + 0.5) / float(MOTE_COUNT)
+		var rank := (float(i) + 0.5) / float(count)
 		motes.set_instance_custom_data(i, Color(rng.randf(), rng.randf(), rng.randf(), rank))
 	_motes = _put(_motes, motes, _mote_material)
 	_mist = _put(_mist, _ribbons(space, rng, top, bottom), _mist_material)
-	return hits * 2 >= MOTE_COUNT
+	return hits * 2 >= count
 
 
-# The mist ribbons over the water the grid's rays find, MIST_SPACING apart.
+## How many motes a map of world [param map_bounds] holds: MOTE_DENSITY per square metre of its
+## ground, within MOTE_MIN and MOTE_MAX. Pure.
+static func mote_count(map_bounds: AABB) -> int:
+	var area := maxf(map_bounds.size.x, 0.0) * maxf(map_bounds.size.z, 0.0)
+	return clampi(roundi(area * MOTE_DENSITY), MOTE_MIN, MOTE_MAX)
+
+
+## The water's surfaces under [param root]: one world box per slab of each WaterZone, its top
+## the water's surface (WaterZone hangs its slabs SURFACE_MARGIN above it). Read from the zones
+## themselves: a zone is on no collision layer (it only watches tokens), so no ray finds it.
+static func water_boxes(root: Node) -> Array[AABB]:
+	var out: Array[AABB] = []
+	if root == null:
+		return out
+	for zone in root.find_children("*", "Area3D", true, false):
+		if not zone is WaterZone:
+			continue
+		for shape in zone.find_children("*", "CollisionShape3D", false, false):
+			var box := (shape as CollisionShape3D).shape as BoxShape3D
+			if box == null:
+				continue
+			var local := AABB(-box.size * 0.5, box.size)
+			var world: AABB = (shape as CollisionShape3D).global_transform * local
+			world.size.y -= WaterZone.SURFACE_MARGIN
+			out.append(world)
+	return out
+
+
+# The mist ribbons over the water the grid finds (a cell inside a zone's slab whose ground lies
+# no higher than the water's surface), MIST_SPACING apart.
 func _ribbons(
 	space: PhysicsDirectSpaceState3D, rng: RandomNumberGenerator, top: float, bottom: float
 ) -> MultiMesh:
+	var boxes := water_boxes(get_tree().root if is_inside_tree() else null)
 	var found: Array[Vector3] = []
-	for iz in WATER_GRID:
+	var rows := WATER_GRID if not boxes.is_empty() else 0
+	for iz in rows:
 		for ix in WATER_GRID:
 			var x := lerpf(bounds.position.x, bounds.end.x, (float(ix) + 0.5) / WATER_GRID)
 			var z := lerpf(bounds.position.z, bounds.end.z, (float(iz) + 0.5) / WATER_GRID)
-			var surface := _ray_y(space, x, z, top, bottom, true)
+			var surface := NAN
+			for box in boxes:
+				if x >= box.position.x and x <= box.end.x and z >= box.position.z and z <= box.end.z:
+					surface = box.end.y if is_nan(surface) else maxf(surface, box.end.y)
 			if is_nan(surface):
 				continue
-			var floor_y := _ray_y(space, x, z, top, bottom, false)
-			if is_nan(floor_y) or floor_y < surface - 0.05:
+			# A spanning water plane (terrain-paint) also covers dry banks standing above it.
+			var floor_y := _ray_y(space, x, z, top, bottom)
+			if is_nan(floor_y) or floor_y <= surface + 0.02:
 				found.append(Vector3(x, surface, z))
 	water_cells = found.size()
 	for i in range(found.size() - 1, 0, -1):
@@ -236,18 +278,13 @@ func _ribbons(
 	return mm
 
 
-# The height a straight-down ray at (x, z) first meets the ground (layer 1) or, with
-# [param water], a WaterZone; NAN for none.
+# The height a straight-down ray at (x, z) first meets the ground (layer 1); NAN for none.
 static func _ray_y(
-	space: PhysicsDirectSpaceState3D, x: float, z: float, top: float, bottom: float, water: bool
+	space: PhysicsDirectSpaceState3D, x: float, z: float, top: float, bottom: float
 ) -> float:
-	var query := PhysicsRayQueryParameters3D.create(
-		Vector3(x, top, z), Vector3(x, bottom, z), 0xFFFFFFFF if water else 1
-	)
-	query.collide_with_areas = water
-	query.collide_with_bodies = not water
+	var query := PhysicsRayQueryParameters3D.create(Vector3(x, top, z), Vector3(x, bottom, z), 1)
 	var hit := space.intersect_ray(query)
-	if hit.is_empty() or (water and not hit["collider"] is WaterZone):
+	if hit.is_empty():
 		return NAN
 	return Vector3(hit["position"]).y
 

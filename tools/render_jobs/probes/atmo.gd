@@ -71,7 +71,21 @@ static func run(base: Node, step: Dictionary) -> String:
 			if air != null:
 				air.set(&"debug", proof)
 				air.set(&"mode", maxi(look, 0))
-			return rig.switch(dirs, step)
+			var said := rig.switch(dirs, step)
+			var life: Object = _manager(base).get("_life")
+			if is_instance_valid(life):
+				said += (
+					" | life: motes %d, water cells %d, ribbons %d, amounts %.2f/%.2f, shown %s"
+					% [
+						PainterLife.mote_count(life.get("bounds")),
+						int(life.get("water_cells")),
+						int(life.get("ribbons")),
+						float(life.get("mote_amount")),
+						float(life.get("mist_amount")),
+						str(life.get("visible")),
+					]
+				)
+			return said
 		"hint":
 			# The "Your first strokes" card survives hide_ui after new_map: dismiss it through its
 			# own button's signal (never the mouse).

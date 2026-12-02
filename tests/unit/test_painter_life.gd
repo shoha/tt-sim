@@ -68,6 +68,26 @@ func test_life_follows_the_hour() -> void:
 		assert_gt(lch.x, 0.85, "the mist is a light")
 
 
+## The mist finds the water from the zones' own slabs (a zone is on no collision layer, so a ray
+## never finds it): each box's top is the surface. The motes scale with the map's area.
+func test_water_boxes_and_mote_count() -> void:
+	var tiles: Array[Rect2] = [Rect2(-4, -3, 8, 6), Rect2(10, 0, 2, 2)]
+	var zone := WaterZone.create_for_footprint("Pond", 1.5, tiles)
+	_root.add_child(zone)
+	add_child(_root)
+	var boxes := PainterLife.water_boxes(_root)
+	remove_child(_root)
+	assert_eq(boxes.size(), 2, "one box per slab")
+	if boxes.size() == 2:
+		assert_almost_eq(boxes[0].end.y, 1.5, 1e-4, "the top is the surface")
+		assert_almost_eq(boxes[0].position.x, -4.0, 1e-4)
+		assert_almost_eq(boxes[0].end.z, 3.0, 1e-4)
+	assert_eq(PainterLife.water_boxes(null).size(), 0)
+	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(88, 6, 88))), roundi(88 * 88 * 0.13))
+	assert_eq(PainterLife.mote_count(AABB()), PainterLife.MOTE_MIN, "the fewest")
+	assert_eq(PainterLife.mote_count(AABB(Vector3.ZERO, Vector3(900, 1, 900))), PainterLife.MOTE_MAX)
+
+
 ## The life node draws under Painted and hides outside it; the debug switch zeroes it.
 func test_life_draws_only_under_painted() -> void:
 	var level := LevelData.new()

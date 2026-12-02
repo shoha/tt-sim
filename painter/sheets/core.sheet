@@ -282,8 +282,9 @@
     /* A low sun's valley air: a warm cream morning haze, the strongest of the day. */
     valley-air: oklch(0.92 0.070 78);  valley-air-amount: 0.40;  far-air-amount: 0.3;
     /* Life: the most motes in the low sun, the morning's mist on the water (thinning toward the
-       high key, gone by noon); the evening holds none at this height. */
-    mote-amount: 1;  mist-amount: 0.45;  dusk-mist-amount: 0;
+       high key, gone by noon); the evening holds none at this height. Life round 3: 0.7 adds
+       about what the probe's mist mixed at 0.6 (the owner's pick) over the water at 7:00. */
+    mote-amount: 1;  mist-amount: 0.7;  dusk-mist-amount: 0;
   }
   /* Dusk, the last of the sun, held down to 1.25 degrees (19:30 under DefaultSun; card
      look-dusk-night round 4): the meadow an olive-gold, the light an apricot, the shade violet,

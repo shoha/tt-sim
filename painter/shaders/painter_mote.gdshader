@@ -4,8 +4,8 @@
 // hour's sun colour (through a warm tint). Added to the frame.
 //
 // Each mote lives a few seconds: it starts near its placed point, drifts down the wind (wind_dir,
-// its sway scale and the player's motion scale) and rises a little, fading in and out. Most are
-// tiny soft points; a few (the size's sixth power) are large, dim, soft-edged discs, out of focus.
+// its sway scale and the player's motion scale) and rises a little, fading in and out. Every one
+// is a soft disc; sizes are mixed (the size's square: most small, some large and a little dimmer).
 // A slow large noise gathers the shown ones into patches; the sheet's amount is the share of them
 // that show (each instance's rank). Nothing under a perspective camera (the eye view).
 shader_type spatial;
@@ -19,18 +19,18 @@ global uniform vec4 wind_gust;
 uniform float clock = 0.0;
 uniform float amount = 0.0;
 uniform vec3 tint : source_color = vec3(1.0, 0.84, 0.6);
-uniform float gain = 1.3;
-// A small mote's and the largest disc's width, metres. Life round 2: 0.08 m read as pinpoint specks
-// at the home view (about 78 px/m at 1080p, so a 3 px core); 0.18 m reads as a soft glint of light.
-uniform float tiny = 0.18;
-uniform float large = 0.5;
+uniform float gain = 1.0;
+// The smallest and largest quad's width, metres. About 78 px/m at the home view at 1080p; the
+// disc's visible core is about 0.43 of its quad, so 0.16 m reads as a 5 px glint and 0.4 m as a
+// 13 px soft disc (life round 3; 0.08 m read as pinpoint specks in round 2).
+uniform float small = 0.16;
+uniform float large = 0.4;
 // Metres a mote drifts over one life in a calm, and more per unit of sway.
 uniform float drift_calm = 0.4;
 uniform float drift_sway = 2.0;
 uniform float patch_scale = 0.07;
 
 varying float v_alpha;
-varying float v_disc;
 
 float hash11(float p) {
 	return fract(sin(p * 127.1) * 43758.5453);
@@ -61,15 +61,14 @@ void vertex() {
 	o.y += 0.3 * life + 0.1 * sin(clock * 0.6 + c.x * 6.2831);
 	o.x += 0.12 * sin(clock * 0.41 + c.x * 9.0);
 	o.z += 0.12 * cos(clock * 0.37 + c.y * 7.0);
-	float disc = pow(c.z, 6.0);
+	float size = c.z * c.z;
 	vec4 vp = VIEW_MATRIX * vec4(o, 1.0);
-	vp.xy += VERTEX.xy * mix(tiny, large, disc);
+	vp.xy += VERTEX.xy * mix(small, large, size);
 	POSITION = PROJECTION_MATRIX * vp;
 	float fade = sin(3.14159 * life);
-	float gather = smoothstep(0.4, 0.75, vnoise(origin.xz * patch_scale + vec2(clock * 0.01, 0.0)));
+	float gather = smoothstep(0.3, 0.7, vnoise(origin.xz * patch_scale + vec2(clock * 0.01, 0.0)));
 	float shown = 1.0 - smoothstep(amount - 0.06, amount, c.w);
-	v_alpha = fade * fade * gather * shown * mix(1.0, 0.3, disc) * mix(0.6, 1.0, amount);
-	v_disc = disc;
+	v_alpha = fade * fade * gather * shown * mix(1.0, 0.55, size) * mix(0.6, 1.0, amount);
 	if (PROJECTION_MATRIX[3][3] < 0.5 || v_alpha < 0.002) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);
 	}
@@ -77,10 +76,9 @@ void vertex() {
 
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
-	float point = 1.0 - smoothstep(0.0, 1.0, d);
-	float disc = 1.0 - smoothstep(0.45, 1.0, d);
+	float soft = 1.0 - smoothstep(0.1, 1.0, d);
 	ALBEDO = tint;
-	ALPHA = mix(point * point, disc, v_disc) * v_alpha;
+	ALPHA = soft * soft * v_alpha;
 }
 
 void light() {
