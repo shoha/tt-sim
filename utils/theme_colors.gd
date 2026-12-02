@@ -119,6 +119,9 @@ const PINE := Color("#125C54")
 ## Danger words and icons: madder turned a step toward brick, 5.3:1 on the hovered parchment.
 ## Madder itself sat 8.7 from ink for a protanope; the warmer lean lifts it to 17.1.
 const BRICK := Color("#892C1C")
+## The compass needle's north end (CameraCompass): a warm painterly vermilion between ember and
+## brick, the red a north needle traditionally carries, in the needle's ink outline (board 146).
+const VERMILION := Color("#C4452B")
 ## Warning marks (the alert triangle, the amber budget mark; their words stay ink): ochre deep
 ## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; ochre was 1.4).
 const OCHRE_INK := Color("#94651C")
