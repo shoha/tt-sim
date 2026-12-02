@@ -2987,6 +2987,85 @@ A per-handler timer on every `process_frame` connection put every handler at 0.0
 Left: the water field's check rect still includes the rule-field reach (7 samples) that the field does
 not read; the worker takes the cost off the frame, so it was not narrowed.
 
+#### The held river on the terrain core (card perf-held-river, 2026-12-02)
+
+The water audit (water-audit-1202) found the held river's pressed frames at 8.97-9.10 ms median
+against this section's 3.69-3.93, and a 65-117 ms frame after the second river's release and a 79-83
+ms one after the dry raise. Those recorded numbers were taken with the terrain core OFF: it flipped on
+on 2026-11-30 (terraform-flip), and since water-data-model and water-tiles-build a held river is a live
+water stroke whose derive lands every frame. Attributed in one process with the switches interleaved
+per map (A core on, B core on with `TerraWaterLive.join` off, C core off through
+`TerraCore.switch_override`; A B C A B C, two runs, the audit's bench at 320 ft hilltop seed 1234,
+windowed, quiet, lane held; rec cpu ms, pressed median / p95):
+
+| | A: core, join (W2b) | B: core, no join | C: core off |
+| --- | --- | --- | --- |
+| first river | 9.05 / 10.96, 9.53 / 11.60, 9.54 / 12.11, 9.15 / 11.06 | 4.83 / 6.77, 4.83 / 6.54, 4.96 / 6.89, 4.98 / 6.89 | 4.35 / 7.89, 4.32 / 7.76, 4.33 / 7.79, 4.00 / 7.95 |
+| second river | 6.91 / 13.21, 6.68 / 13.61, 7.30 / 13.75, 6.87 / 13.12 | 4.83 / 7.53, 4.86 / 7.70, 5.25 / 8.28, 4.70 / 7.51 | 4.13 / 8.10, 4.48 / 8.21, 4.43 / 8.07, 4.27 / 7.73 |
+| second river, release frame (game) | 39.8, 46.2, 42.6, 43.9 | 45.6, 43.8, 43.5, 43.9 | 68.8, 58.0, 55.2, 54.6 |
+| second river, slow frame after it | +5: 65.2, +3: 89.2, +5: 68.7, +5: 72.1 | +2: 112.6, +2: 116.8, +2: 116.0, +4: 79.7 | none over 33 before +170 |
+| held raise dry, frame +2 | 79.2, -, 79.7, - | -, -, 79.9, - | none (max 23-36) |
+| idle (drift reference) | 0.38, 0.32, 0.42, 0.37 | 0.41, 0.32, 0.39, 0.40 | 0.36, 0.30, 0.40, 0.29 |
+
+- **Pressed frame: the same-frame join.** The Joiner's landing (`TerraWaterLive.join_usec`) takes
+  4.96-5.16 ms median a frame on the first river and 6.78-7.17 on the second, of which 3.35-5.29 is
+  the wait for the frame's own derive; it is W2b's choice (one frame less pen to pixel, "a river's
+  3 ms: 9.6 ms frames against 6.7"; water-tiles-build measured 9.63-9.84 then, before any give-way
+  work). Without it the live river costs 0.4-0.8 ms median more than the core-off river and its p95 is
+  lower (the session's `_process` lands the derive a frame later, 1.7-2.0 ms). The plants', solids'
+  and ring's give-way add nothing measurable on the CPU: every other per-frame part is under 0.5 ms
+  except the brush mode's frame (0.6, 2.0 on the second river) and the pointer hit (0.5-0.6).
+- **The slow frame after a release: `HeightEditor._end_release`.** Named timers put 60.6-106.2 ms of
+  the second river's slow frame and 76.0-76.6 of the dry raise's in it: the external stroke's ground
+  record (`_fill_record`: the props copies, the crossings', walls' and structures' `follow`, and
+  `water.refresh`, whose callback starts the rock keeper or the regeneration), run on the frame the
+  release's snap drains. Not split further. Without the join it comes 2 frames after the release
+  rather than 3 to 5. The first river's +7/+8 frame (32-37 ms) is the conversion's landing
+  (`TerraBridge.step` 10.2-10.5, `TerraWaterLive.step` 12.7-14.3, height work 2.8-3.4).
+
+No code changed. Proposals: time `_fill_record`'s parts and move the dear one off the frame (as the
+river release cards did with the course fit and the readers); and an owner decision on the join (off:
+-4.2 to -4.7 ms median a held frame, one frame more to the pixel; or join only while the frame has the
+headroom). Evidence: `aud_rec_run1.txt`, `aud_detail_run1.txt` (run 1) and `aud_rec.txt`,
+`aud_detail.txt` (run 2, with the height-work split), with the bench and its recorder, in
+`D:/dev/tabletop/docs/research/2026-12-02-perf-held-river/`.
+
+Round 2 (same bench and machine, quiet, lane held). **The release hitch was a wait for a worker.**
+Timers inside `_fill_record` (2 maps x 3 strokes, core on, join on): the props copies, the area and
+the three `follow` calls are all under 0.5 ms; `water.refresh` is 36.7-77.2 ms, and in it
+`WaterEditor.finish_work()` waits 57.5-70.0 ms for a water worker still computing (the release's own
+water edit, just started) and then lands its follow-up parts at once (6.8-7.0 ms). With no edit in
+flight the same frame was 3.5 ms. The fix (`_fill_record`'s `defer`, from `_end_release` only): the
+record is filled at the same moment as before, and only the refresh waits, in `_release_water`, until
+the water editor is idle; `work()` then starts it, so the in-flight edit lands on its own frames
+first, as `finish_work()` would have landed it, and `has_work()` holds meanwhile. Before (split run,
+today): frames after the release 62.5-86.2 ms (second river, +5/+6) and 78.4 (dry raise, +2, 2 of 4
+strokes). After (6 maps, 18 strokes): no frame over 33 ms from `_end_release` in any stroke; the dry
+raise's worst frame 19.2 ms (6 of 6).
+
+What remains over 33 ms after a release, and why: the second river's release frame itself (+0,
+43.1-46.9 ms quiet, 64.1 on one map that was loaded throughout: `TerraWaterLive._release`'s step,
+the session's 15 ms, in every switch alike) and the first river's conversion landing (+5 to +8, 32-37
+ms; `TerraBridge.step` and `TerraWaterLive.step`, see above). Neither is `_end_release`; both are for
+a later card.
+
+**The join no longer waits** (`TerraBridgeLive.join`: a derive still busy at the Joiner's turn stays
+for the next frame's held send; `TerraWaterLive.join_wait` keeps W2b's waiting join for this A/B).
+Pressed cpu ms, median / p95, in one run (W waiting join, N the new join, B join off):
+
+| | W: join waits | N: join, no wait | B: no join |
+| --- | --- | --- | --- |
+| first river | 9.09 / 11.26, 9.37 / 11.53 | 5.45 / 10.69 (loaded map), 4.92 / 6.89 | 5.06 / 7.05, 5.08 / 6.97 |
+| second river | 7.28 / 13.15, 7.08 / 13.81 | 8.22 / 12.59 (loaded map), 4.92 / 7.79 | 5.05 / 8.12, 4.83 / 7.59 |
+
+The same-frame share is **0**: the new join landed 0 of 1452 held derives in their own frame (three
+strokes read: 547, 667 and 238 skipped), since the derive (about 3 ms on its thread) is never done by
+the Joiner's turn right after the brush starts it; the waiting join landed every one (497 of 497 and
+245 of 245 on its first map, waits 3.33 and 4.89 ms median). So the non-waiting join is the join switched off in practice: -4.2 to -4.5 ms a held
+frame, and one frame more from pen to pixel. Keeping that frame needs the derive started earlier in
+the frame (at the input event) or a bounded wait with headroom: an owner decision. Evidence:
+`aud_rec_r2.txt`, `aud_detail_r2.txt` in the research folder (the split run, then the after run).
+
 ### Walls and paths (card painter-wall-path, 2026-11-22)
 
 Attributed with named timers on the bench map (320 ft hilltop forest, seed 1234, two rivers drawn first):

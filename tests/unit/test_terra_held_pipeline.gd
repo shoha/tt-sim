@@ -306,6 +306,93 @@ func test_a_spread_release_snaps_the_plants_as_a_one_frame_drain() -> void:
 		(rig.get_meta("surfaces") as PainterSurfaces).release()
 
 
+## A released stroke's record is filled at once while a water edit still lands, and its water
+## refresh (the dressing, then the rock keeping or the regeneration) waits until that landing is
+## done instead of landing it whole in the frame (HeightEditor._fill_record; card perf-held-river).
+func test_a_release_record_fills_while_the_water_lands() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var e := rig.editor
+	var h := e.heights
+	var order: Array[String] = []
+	# A water landing's last part, still to run on a later frame (WaterEditor._follow).
+	e.water._follow = func() -> void:
+		order.append("late" if h._release_water.is_empty() else "landing")
+	e.water._follow_frame = Engine.get_process_frames()
+	var record := {}
+	var start := e.document.heights.duplicate()
+	h._fill_record(record, start, Rect2i(10, 10, 8, 8), e.document.water_dressing, true)
+	for key in ["props_before", "props_after", "kept", "props_bytes", "crossings", "walls"]:
+		assert_true(record.has(key), "the record holds %s at once" % key)
+	assert_true(record.has("structures"), "the record holds structures at once")
+	assert_false(h._release_water.is_empty(), "the refresh waits for the landing")
+	assert_true(h.has_work(), "and holds the height work meanwhile")
+	h.work()
+	assert_false(h._release_water.is_empty(), "not while the landing is under way")
+	await get_tree().process_frame
+	h.step()
+	assert_eq(order, ["landing"] as Array[String], "the landing ran first, the refresh waiting")
+	assert_true(h._release_water.is_empty(), "then the refresh started")
+	h.finish_work()
+	assert_false(e.water.is_working(), "and its dressing landed")
+
+
+## The same-frame join never waits (card perf-held-river): TerraBridgeLive.join takes the held
+## derive only when it is done, else leaves it pending for the next frame's held send (-2); with
+## `wait` it takes a busy one (W2b's join, the measuring job's A/B).
+func test_the_join_takes_only_a_done_derive() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	var rig := await TerraRig.build(self)
+	_rigs.append(rig)
+	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
+	var e := rig.editor
+	var te := e.terra
+	var bridge := te.session().bridge as TerraBridge
+	var a := Vector2(-6.0, -8.0)
+	var b := Vector2(6.0, -8.0)
+	te.water_live.on = true
+	assert_true(te.water_live.begin("river", 1, _ground(e, a)), "the press is live")
+	var line := PackedVector2Array()
+	var skipped := 0
+	var taken := 0
+	for k in 25:
+		var w := _ground(e, a.lerp(b, k / 24.0))
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, 1.5 * e.map_scale())
+		var got := TerraBridgeLive.join(bridge)
+		if got == -2:
+			skipped += 1
+			assert_true(te.session().held_pending(), "a busy derive stays for the next frame")
+		elif got >= 0:
+			taken += 1
+			assert_eq(got, 0, "a derive taken without waiting was done")
+		await get_tree().process_frame
+	gut.p("the join took %d done derives and left %d busy ones" % [taken, skipped])
+	assert_gt(taken + skipped, 0, "the held frames sent derives")
+	var w := _ground(e, b + Vector2(2.0, 0.0))
+	line.append(Vector2(w.x, w.z))
+	te.water_live.river_frame(line, 1.5 * e.map_scale())
+	if te.session().held_pending():
+		assert_gt(TerraBridgeLive.join(bridge, true), -1, "waiting, the join takes a busy derive")
+		assert_false(te.session().held_pending(), "and nothing stays pending")
+	te.water_live.cancel()
+
+
+## The ground point under map point `p` (world XZ).
+func _ground(e: AuthoringEditor, p: Vector2) -> Vector3:
+	var w := Vector3(p.x, 0.0, p.y)
+	w.y = e.ground_height_at(w)
+	return w
+
+
 ## compact() folds a long stroke's appends into its add exactly as concatenating them did.
 func test_compact_folds_many_appends_in_order() -> void:
 	var edits: Array = [{"op": "add", "kind": TerraCore.STROKE, "data": PackedFloat32Array([0.0])}]

@@ -27,6 +27,9 @@ var band_role: StringName = ThemeColors.SURFACE
 ## Draw the down chevron for a `source` list too (Paint's swatch window, which has no footer More
 ## below to say it; critic r3 P2-2). A stack's band always draws it.
 var chevron: bool = false
+## Draw the chevron centred just under the band's foot, in the gap below the list, instead of
+## inside the band: over a slider row the band's chevron sat on its knob (the Visuals card).
+var chevron_below: bool = false
 
 var _stack: PaneStack
 var _amount: float = 0.0
@@ -117,6 +120,8 @@ func _draw() -> void:
 	tint.a = _amount
 	# The chevron points right; a quarter turn about its centre points it down.
 	var centre := Vector2(size.x / 2.0, size.y - CHEVRON_PX * 0.75)
+	if chevron_below:
+		centre.y = size.y + CHEVRON_PX * 0.5
 	draw_set_transform(centre, PI / 2.0, Vector2.ONE)
 	draw_texture_rect(
 		glyph,

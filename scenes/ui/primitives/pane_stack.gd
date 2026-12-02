@@ -31,6 +31,9 @@ var bar_in_margin: bool = false
 ## Lay a MoreBelowFade over the foot (a band and a chevron while the pane can scroll further).
 ## Set before the first add_pane().
 var more_below_fade: bool = false
+## Draw the band's chevron just under the stack rather than over its last line, where it sat on a
+## slider's knob (MoreBelowFade.chevron_below). Set before the first add_pane().
+var fade_chevron_below: bool = false
 var current: StringName = &""
 
 var _wrappers: Dictionary = {}
@@ -110,6 +113,7 @@ func add_pane(id: StringName, pane: Control) -> void:
 		var band := get_node_or_null("MoreBelowFade")
 		if band == null:
 			band = MoreBelowFade.new()
+			band.chevron_below = fade_chevron_below
 			add_child(band)
 		move_child(band, -1)
 

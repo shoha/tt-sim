@@ -94,7 +94,7 @@ func test_one_clear_in_the_heading() -> void:
 	assert_eq(pane._clear_button.tooltip_text, LevelEditPane.LOOK_CLEAR_TIP)
 	# A group reset is a Ghost button that says what it does (UI_TASTE T-S3), not a bare glyph.
 	assert_eq(pane._clear_button.text, "Defaults")
-	assert_eq(pane._clear_button.theme_type_variation, &"Ghost")
+	assert_eq(pane._clear_button.theme_type_variation, &"GhostEnd", "a Ghost flush right")
 	assert_ne(pane._sky_field.caption, "Sky", "the field does not repeat the heading")
 	assert_eq(pane._clear_button.icon, IconButton.load_icon(LevelEditPane.LOOK_CLEAR_ICON))
 	# Shown but disabled at the Look's defaults (T-S3), so the first edit moves nothing (critic
@@ -215,13 +215,16 @@ func test_sky_tiles_are_ten_in_order_five_per_row_with_thumbnails() -> void:
 			&"night_sky",
 		]
 	)
-	assert_eq(pane._sky_tiles.columns, 5)
+	assert_eq(pane._sky_tiles.columns, 3)
 	assert_eq(pane._sky_tiles.tile_min_size, SkyPane.SKY_TILE_SIZE)
-	assert_same(pane._sky_tiles._tiles[&"storm"].icon, SwatchTextures.sky_gradient("storm"))
+	# The rounded picture, nested inside the tile's corners (UI_TASTE 2026-12-02).
+	assert_same(pane._sky_tiles._tiles[&"storm"].icon, SwatchTextures.sky_tile("storm"))
+	var corner := (SwatchTextures.sky_tile("storm").get_image() as Image).get_pixel(0, 0)
+	assert_almost_eq(corner.a, 0.0, 0.01, "the picture's corner is cut round")
 	# A sky's picture fills its tile above the word, uncapped; a glyph tile keeps the cap.
 	assert_true(pane._sky_tiles._tiles[&"storm"].expand_icon)
 	assert_false(pane._sky_tiles._tiles[&"map_default"].expand_icon)
-	assert_same(pane._sky_tiles._tiles[&"night_sky"].icon, SwatchTextures.sky_gradient("night_sky"))
+	assert_same(pane._sky_tiles._tiles[&"night_sky"].icon, SwatchTextures.sky_tile("night_sky"))
 	assert_false(pane._sky_tiles._tiles[&"map_default"].visible)
 
 
@@ -240,7 +243,7 @@ func test_fog_colour_lives_in_advanced_with_its_own_reset() -> void:
 func test_preview_shows_the_selected_sky_and_its_description() -> void:
 	var pane := _pane()
 	assert_true(pane._sky_preview.visible)
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("clear_day"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("clear_day"))
 	assert_eq(pane._sky_caption.text, EnvironmentPresets.get_sky_preset_description("clear_day"))
 
 
@@ -248,12 +251,12 @@ func test_hover_previews_without_touching_the_model_then_reverts() -> void:
 	var pane := _pane()
 	watch_signals(pane)
 	pane._on_sky_tile_hovered(&"storm")
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("storm"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("storm"))
 	assert_eq(pane._sky_caption.text, EnvironmentPresets.get_sky_preset_description("storm"))
 	assert_eq(_model.resolve().get("sky_preset", ""), "clear_day", "hover is not an edit")
 	assert_signal_not_emitted(pane, "changed")
 	pane._on_sky_tile_unhovered(&"storm")
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("clear_day"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("clear_day"))
 
 
 func test_none_and_map_hide_the_strip_with_honest_captions() -> void:
@@ -272,5 +275,5 @@ func test_none_and_map_hide_the_strip_with_honest_captions() -> void:
 func test_selecting_a_tile_updates_the_preview() -> void:
 	var pane := _pane()
 	pane._on_sky_selected(&"dusk")
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("dusk"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("dusk"))
 	assert_eq(pane._sky_caption.text, EnvironmentPresets.get_sky_preset_description("dusk"))

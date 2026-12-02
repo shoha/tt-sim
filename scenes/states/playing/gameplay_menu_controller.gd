@@ -195,6 +195,12 @@ func _on_name_pressed() -> void:
 ## A section pebble (board item 112, "C"): opens the Visuals card on that one section, hung under
 ## the pebble, or closes it when it shows that section already. Opening it closes the other cards.
 func _on_section_pressed(id: StringName) -> void:
+	# The Events have their own card over their own pebble (round 5): asked for by section id, they
+	# open there, never inside the Visuals card, which left the last section's pebble wearing the
+	# open fill over the Events (critic r3 P1; owner 2026-12-01: the open card's button carries it).
+	if id == LevelEditPanel.EVENTS_ID:
+		_on_events_pressed()
+		return
 	if level_edit_panel.open_pane_id() == id:
 		level_edit_panel.close()
 		return
