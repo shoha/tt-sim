@@ -721,6 +721,21 @@ new pond until R+1.2 s). A stroke whose regeneration starts no shrink gives the 
 (`HANDOVER_CAP_USEC`, printed). A new press takes the give-way over; a cancel, an undo or a map close
 releases it (`test_water_tiles`).
 
+Solids and dabs give way too (card water-solid-hide, 2026-12-02). A scattered rock, log or litter piece
+drawn with `painter_solid` (not a `painter_placed` prop) scales by `live_solid_keep` at its instance
+origin, the plants' finished-river rule (`live_wet_keep` max `live_water_give`), so a body the finished
+scatter drops in the river sinks as the water comes instead of standing until the regeneration. A small
+stone's dab (the patch of terrain triangles `PainterDabs` draws round its foot at the heights it was built
+on, under `PAINTER_DAB`) draws in to its foot's centre by `live_dab_keep`, the riverbed rule alone (no
+sand-ring clear) max the give at the foot; the held carve does not move the patch, so without it the dab
+stood out of the river as a tan shelf until the regeneration. Both are vertex stage. Placed props stay;
+Classic-look rocks keep their imported material and are not covered. Cost, in-run A/B (main's two shaders
+against these by material swap, ABBA phases, 1920x1080, vsync off, rocky badlands 320 seed 1234 with 741
+solid instances and 36 dabs): world GPU at home idle 2.887 against 2.873 ms (-0.01), mid zoom idle 2.940
+against 2.912 (-0.03), mid zoom with a river stroke held over the stones 2.967 against 3.003 (+0.04 ms,
++1.2%, below the held phases' own drift of +0.15 to +0.20 ms). A sharded gate ran in another checkout
+through the run, so the wall frame (CPU-bound, about 9.2 ms held) is indicative only.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
