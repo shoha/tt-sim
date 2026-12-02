@@ -33,10 +33,17 @@ const TILES_X_UNIFORM := &"wg_tiles_x"
 ## How far above and below a tile's ground its AABB reaches (the water stands within it).
 const AABB_PAD_M := 20.0
 ## The plants' collapse globals (shaders/live_water_hide.gdshaderinc; project.godot shader_globals):
-## on from the grid's attach until it is freed.
+## on from the grid's attach until it is freed, or, once the grid has handed them over at the
+## release's drop (hand_plants), until the finished scatter has taken over (release_plants).
 const PLANT_HIDE := &"live_water"
 const PLANT_HIDE_B := &"live_water_b"
 const PLANT_HIDE_TEX := &"live_water_tex"
+
+## True while the plants' globals are on (tests; the render server's copy is not readable headless).
+static var plants_on := false
+## The layers a dropped grid handed the plants' give-way over on (hand_plants), kept alive here
+## until release_plants() or the next grid's attach; null otherwise.
+static var _handed_layers: Texture2DArray = null
 
 ## Layers uploaded since build, and the microseconds and layers of the last upload().
 var layers_uploaded := 0
@@ -56,6 +63,8 @@ var _w := 0
 var _h := 0
 var _step := Vector2.ONE
 var _origin := Vector2.ZERO
+## True once hand_plants() gave the plants' globals away: freeing the grid leaves them on.
+var _handed := false
 
 
 ## A water grid for `derive` added under `terrain` (an earlier one there is freed), drawn with
@@ -137,8 +146,28 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
+	if what == NOTIFICATION_PREDELETE and not _handed:
 		_set_plant_hide(false)
+
+
+## Hands the plants' give-way over (TerraBridgeLive.drop): the globals stay on this grid's layers,
+## as they are now, after the grid is freed, until release_plants() or the next grid's attach.
+func hand_plants() -> void:
+	_handed = true
+	_handed_layers = _layers
+
+
+## True while a dropped grid's give-way is handed over (between the drop and the swap).
+static func handed() -> bool:
+	return _handed_layers != null
+
+
+## Turns the plants' give-way off: the finished scatter has taken over (TerraBridgeLive.hand_over),
+## an undo, or the map closing (AuthoredTerrain).
+static func release_plants() -> void:
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4.ZERO)
+	plants_on = false
+	_handed_layers = null
 
 
 ## The plants' collapse (shaders/live_water_hide.gdshaderinc) on over this grid's layers, or off.
@@ -146,8 +175,10 @@ func _notification(what: int) -> void:
 ## transform (a uniform scale and a shift) maps them, read once here.
 func _set_plant_hide(on: bool) -> void:
 	if not on:
-		RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, Vector4.ZERO)
+		release_plants()
 		return
+	plants_on = true
+	_handed_layers = null  # a new stroke's grid takes a handed-over give-way over
 	var parent := get_parent() as Node3D
 	var to_world := Transform3D()
 	if parent != null and parent.is_inside_tree():

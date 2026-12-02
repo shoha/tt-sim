@@ -52,6 +52,7 @@ static func prepare(bridge: TerraBridge) -> void:
 	var t0 := Time.get_ticks_usec()
 	var view := bridge.water_view()
 	var painted: Material = view.get("_material") if view != null else null
+	# (A give-way still handed over from the last stroke passes to the new grid.)
 	WaterGrid.attach(terrain, derive, painted)
 	if terrain.ground_grid != null:
 		terrain.ground_grid.upload_wet(Rect2i(), derive)
@@ -87,10 +88,13 @@ static func settling(bridge: TerraBridge) -> bool:
 ## The water grid goes (a release once the painted water has drawn it all, TerraWaterLive
 ## ._drop_step). The plants its layers collapsed in their shaders are collapsed on the CPU in the
 ## same frame (TerraBridge._hide_wet by the grid's own rule, WaterGrid.deep_at, over the stroke's
-## `live_wet`), so none draws again when the collapse's globals go off with the grid. The scatter's
-## regeneration has usually taken them out by then (it keeps plants out of the water written at the
-## release); the few it kept are dropped once it is done (TerraBridge._show_hidden).
-static func drop(bridge: TerraBridge) -> void:
+## `live_wet`); the scatter's regeneration has usually taken them out by then (it keeps plants out
+## of the water written at the release); the few it kept are dropped once it is done
+## (TerraBridge._show_hidden). With `keep_plants` (a released stroke, not a cancelled one) the
+## grid's drawing goes but the plants' give-way stays on its layers (WaterGrid.hand_plants) until
+## the finished scatter has taken over (hand_over), so what the give-way hid on the bank and the
+## sand ring does not come back between the drop and the end of the regeneration's shrinks.
+static func drop(bridge: TerraBridge, keep_plants := false) -> void:
 	var terrain := bridge._terrain()
 	if terrain == null:
 		return
@@ -102,7 +106,21 @@ static func drop(bridge: TerraBridge) -> void:
 		bridge.live_hid = bridge.last_hidden > 0 or bridge.live_hid
 		bridge.live_usec["drop_hidden"] = bridge.last_hidden
 		bridge.live_wet = Rect2i()
+	if keep_plants and WaterGrid.plants_on:
+		grid.hand_plants()
 	grid.queue_free()
+
+
+## The handover (TerraWaterLive's frame, only while WaterGrid.handed()): the plants' give-way goes
+## off on the first frame the finished scatter has taken over: no landing or regeneration under way
+## (settling) and none of the shrinks the regeneration started still standing
+## (ScatterShrink.running). The plants left then are the ones the finished scatter keeps.
+static func hand_over(bridge: TerraBridge) -> void:
+	if not WaterGrid.handed() or bridge.live_hold or bridge.water_pending():
+		return
+	if settling(bridge) or ScatterShrink.running > 0:
+		return
+	WaterGrid.release_plants()
 
 
 ## The landing (see the header); `held` also grows the stroke's wet rect (`live_wet`).

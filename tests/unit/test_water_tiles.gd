@@ -274,15 +274,64 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	brush.free()
 	# The game's release (W2d): its ground work runs on the frames after it.
 	te.water_live.defer = true
+	assert_true(WaterGrid.plants_on, "the plants give way while the stroke is held")
+	# A shrink the regeneration started still standing: the finished scatter has not taken over.
+	ScatterShrink.running += 1
 	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
 	assert_false(te.water_live.last_end_usec.has("finish_held"), "no ground work in the release")
 	assert_true(te.water_live.is_ending(), "the release's end is under way")
-	for i in 600:
-		if not te.water_live.is_ending():
-			break
-		te.step()
-		await get_tree().process_frame
+	await _step_until_dropped(te, terrain)
 	assert_false(te.water_live.is_ending(), "the release finished")
 	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
 	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
-	assert_null(WaterGrid.of(terrain), "the grid went once the water was drawn")
+	assert_null(WaterGrid.of(terrain), "the grid's drawing went once the water was drawn")
+	# The handover: the plants keep giving way to the dropped grid's layers until the swap.
+	assert_true(WaterGrid.plants_on, "the plants still give way after the drop")
+	assert_true(WaterGrid.handed(), "on the dropped grid's layers")
+	te.step()
+	await get_tree().process_frame
+	assert_true(WaterGrid.plants_on, "still, while a shrink stands")
+	ScatterShrink.running -= 1
+	te.step()
+	assert_false(WaterGrid.plants_on, "the give-way goes once the finished scatter has taken over")
+	assert_false(WaterGrid.handed(), "and the layers go with it")
+	# A new stroke before the swap takes the give-way over; its cancel ends it at its drop.
+	ScatterShrink.running += 1
+	await _release_river(te, e, terrain, Vector2(-6.0, 4.0), Vector2(6.0, 4.0))
+	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "held again after a release")
+	assert_true(te.water_live.begin("river", 1, _at(e, Vector2(-6.0, 10.0))), "a new press")
+	assert_false(WaterGrid.handed(), "the new stroke's grid takes the give-way over")
+	assert_true(WaterGrid.plants_on, "on the new grid's layers")
+	te.water_live.cancel()
+	await _step_until_dropped(te, terrain)
+	assert_false(WaterGrid.plants_on, "a cancelled stroke's give-way goes at its drop")
+	# An undo before the swap ends it at once.
+	await _release_river(te, e, terrain, Vector2(-6.0, 16.0), Vector2(6.0, 16.0))
+	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "held after a third release")
+	te.apply_edits([], {}, false)
+	assert_false(WaterGrid.plants_on, "an undo ends the give-way")
+	assert_false(WaterGrid.handed())
+	ScatterShrink.running -= 1
+
+
+## Steps the editor until a live stroke's release (or cancel) has dropped its water grid.
+func _step_until_dropped(te: Object, terrain: Node3D) -> void:
+	for i in 600:
+		if not te.water_live.is_ending() and WaterGrid.of(terrain) == null:
+			break
+		te.step()
+		await get_tree().process_frame
+
+
+## A live river from `a` to `b` (map XZ), held over a few frames and released, stepped to its drop.
+func _release_river(te: Object, e: Object, terrain: Node3D, a: Vector2, b: Vector2) -> void:
+	assert_true(te.water_live.begin("river", 1, _at(e, a)), "the press is live")
+	var line := PackedVector2Array()
+	for k in 9:
+		var w := _at(e, a.lerp(b, k / 8.0))
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, 1.5 * e.map_scale())
+		await get_tree().process_frame
+	te.finish_held()
+	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
+	await _step_until_dropped(te, terrain)

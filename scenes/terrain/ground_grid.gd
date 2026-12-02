@@ -174,6 +174,11 @@ func _bind_plant_wet() -> void:
 		RenderingServer.global_shader_parameter_set(&"live_wet_tex", _wet)
 
 
+func _exit_tree() -> void:
+	if WaterGrid.handed():
+		WaterGrid.release_plants()  # the map closed: no handed-over live give-way outlives it
+
+
 ## True while the bound materials read the wet dressing's layers (a settled landing keeps them up).
 func wet_tiles() -> bool:
 	return _wet_on and _wet != null
