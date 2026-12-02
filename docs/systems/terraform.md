@@ -693,11 +693,16 @@ The hand-over inherits the held state (card water-ring round 4): along a river's
 finished shoulder fold at the same place (a transect probe on the finished document), so what still changes at
 the settle is the regeneration's own drops and the fade's unfold, and both now ease per instance. A tuft the
 finished scatter drops while the give-way holds the plants (`WaterGrid.plants_on`) shrinks from the size the
-held rule gave it with no swell, its drawn area easing out over `ScatterArrival.SETTLE_SHRINK_SECONDS` 0.45
+held rule gave it with no swell, its drawn area easing out over `ScatterArrival.SETTLE_SHRINK_SECONDS` 0.35
 (`grow_clock.y` below `-SETTLE_MARK`, twin `ScatterArrival.settle_out`; the brush's back-ease collapse put the
 whole fold in its last two frames), and the grass mark decides its fold at full strength (`live_wet_held`) and
 scales the fold by the strength (mixing the keeps first let every folded tuft cross the fold's ease in the same
 0.075 s). River worst box step R+0.8..2.0: main 31.5, round 3 23.0, round 4 7.7.
+The dropped band recedes from the water outward (card water-ring-recede): each dropped instance waits by its reach
+to the held bed (`grow_water_reach`, twin `ScatterArrival.water_reach`, `SETTLE_STAGGER_SECONDS` 0.4 over 4 m)
+instead of rippling from the brush centre, and a grass mark's sub-tufts sink into their own roots rather than slide
+in to the instance's middle, which had dragged the standing dry-side sub-tufts out over the cleared band as a row of
+chips (river lip transient dark pixels 249 -> 18, worst box step 7.7 -> 3.3).
 
 The sand ring hides only the species the finished rule clears there: each AuthoredScatter
 chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
