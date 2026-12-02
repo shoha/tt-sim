@@ -50,6 +50,9 @@ const OWN_VARIATION_META := &"tile_own_variation"
 ## count by its widest word rather than its longest label (five village characters on one line,
 ## "Hill fort / village"), and tile_min_size's height should hold the lines.
 @export var wrap_labels: bool = false
+## The least room, in pixels, each side of a tile's label (0: the Tile style's own padding). A row
+## whose labels would come closer to their rims takes fewer, wider columns.
+@export var label_side_pad: float = 0.0
 ## Labels keep to one line and end in an ellipsis, the full name in the tooltip, and the picture
 ## alone sets the width a column needs, so a long name never drops a column or adds a line (the
 ## Paint swatches: "Forest floor litter" wrapped to a second line the window cut, ui-mix-build r5).
@@ -327,6 +330,7 @@ func _natural_width(tile: Button) -> float:
 			icon_width = minf(icon_width, float(cap))
 	var style := tile.get_theme_stylebox(&"normal")
 	var sides := style.get_margin(SIDE_LEFT) + style.get_margin(SIDE_RIGHT) if style else 0.0
+	sides = maxf(sides, 2.0 * label_side_pad)
 	return ceilf(maxf(text_width, icon_width) + sides)
 
 
