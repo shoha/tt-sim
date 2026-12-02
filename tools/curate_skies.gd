@@ -43,6 +43,13 @@ const TILE_CLEAR_LEVEL := 0.9
 const TILE_BRIGHTEST_SHARE := 0.92
 ## The tone curve's white point (extended Reinhard per channel).
 const TILE_WHITE := 4.0
+## Skies whose panorama carries too little colour for the tile to read as its word go through a
+## graduated colour filter, as on a camera lens, before exposure: each row is tinted from the
+## preset's sky_top_color at the top to its sky_horizon_color at the horizon (luminance kept),
+## mixed in by this strength. Sunset's panorama is near neutral above the horizon at every
+## azimuth (OKLCH chroma 0.015 at most, hue about 95; ui-play-polish r11), so no window or
+## exposure showed a warm band and its tile read as the stormiest grey sky.
+const TILE_GRAD_FILTER := {"sunset": 0.8}
 const SUN_BAND := 0.45
 const ENERGY_BAND := 0.5
 const ENERGY_MIN := 0.05
@@ -253,7 +260,12 @@ static func _bake_tiles() -> bool:
 		if image == null:
 			push_error("curate_skies: cannot load %s" % sky["panorama"])
 			return false
-		crops[key] = _sky_crop(image, float(sky.get("sun_azimuth_deg", 0.0)))
+		var crop := _sky_crop(image, float(sky.get("sun_azimuth_deg", 0.0)))
+		if TILE_GRAD_FILTER.has(key):
+			crop = _grad_filter(
+				crop, sky["sky_top_color"], sky["sky_horizon_color"], TILE_GRAD_FILTER[key]
+			)
+		crops[key] = crop
 	if not crops.has("clear_day"):
 		push_error("curate_skies: the tiles are exposed from clear_day, which has no panorama")
 		return false
@@ -292,6 +304,21 @@ static func _sky_crop(image: Image, sun_deg: float) -> Image:
 		crop.blit_rect(image, Rect2i(0, y0, span - first, rows), Vector2i(first, 0))
 	crop.resize(TILE_WIDTH, TILE_HEIGHT, Image.INTERPOLATE_CUBIC)
 	return crop
+
+
+## `image` (linear) through a graduated colour filter: each row's tint runs from `top` at the top
+## row to `horizon` at the bottom (sRGB colours, weighted toward the horizon), scaled to unit
+## luminance so it recolours without darkening, and mixed in by `strength`.
+static func _grad_filter(image: Image, top: Color, horizon: Color, strength: float) -> Image:
+	var out := image.duplicate() as Image
+	var h := image.get_height()
+	for y in range(h):
+		var tint := top.lerp(horizon, sqrt(float(y) / maxf(h - 1, 1))).srgb_to_linear()
+		var gain := Color(1, 1, 1).lerp(tint / maxf(_luminance(tint), 1e-6), strength)
+		for x in range(image.get_width()):
+			var c := image.get_pixel(x, y)
+			out.set_pixel(x, y, Color(c.r * gain.r, c.g * gain.g, c.b * gain.b, c.a))
+	return out
 
 
 static func _median_luminance(image: Image) -> float:

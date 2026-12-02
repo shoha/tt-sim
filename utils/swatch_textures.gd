@@ -22,7 +22,8 @@ static var _cache: Dictionary = {}
 
 
 ## A sky tile's picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT): the shipped tile PNG for an HDRI sky,
-## else the painted gradient from the top colour down to the horizon colour, sky only.
+## else the painted gradient from the top colour down to the horizon colour, sky only (a preset's
+## tile_top_color and tile_horizon_color, when it has them, override its in-play colours here).
 static func sky_gradient(preset_name: String) -> Texture2D:
 	return _sky_texture(
 		"sky:", preset_name, "tile", SKY_TILE_WIDTH, SKY_TILE_HEIGHT, SKY_TILE_HEIGHT
@@ -237,8 +238,8 @@ static func _sky_texture(
 			width,
 			height,
 			horizon,
-			sky.get("sky_top_color", FALLBACK),
-			sky.get("sky_horizon_color", FALLBACK),
+			sky.get(shipped_field + "_top_color", sky.get("sky_top_color", FALLBACK)),
+			sky.get(shipped_field + "_horizon_color", sky.get("sky_horizon_color", FALLBACK)),
 			sky.get("ground_horizon_color", FALLBACK),
 			sky.get("ground_bottom_color", FALLBACK)
 		)

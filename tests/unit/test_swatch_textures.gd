@@ -19,8 +19,42 @@ func test_painted_sky_tile_is_sky_only_top_to_horizon() -> void:
 	var top := image.get_pixel(0, 0)
 	var bottom := image.get_pixel(0, SwatchTextures.SKY_TILE_HEIGHT - 1)
 	assert_ne(top, bottom)
-	# Cropped above the horizon: the last row is the sky's horizon colour, not the ground's.
-	assert_almost_eq(bottom.b, (sky["sky_horizon_color"] as Color).b, 0.01)
+	# Cropped above the horizon: the last row is the tile's horizon colour, not the ground's.
+	assert_almost_eq(bottom.b, (sky["tile_horizon_color"] as Color).b, 0.01)
+
+
+## The Sky card critic (ui-play-polish r11): Sunset's tile read as the stormiest grey sky and
+## Night's as a missing picture. Sunset's mean colour is warm and coloured, Night's is lit.
+func test_sunset_tile_is_warm_and_night_tile_is_lit() -> void:
+	var sunset_path: String = EnvironmentPresets.SKY_PRESETS["sunset"]["tile"]
+	var sunset := _mean_oklch(Image.load_from_file(ProjectSettings.globalize_path(sunset_path)))
+	gut.p("sunset tile mean OKLCH %s" % sunset)
+	assert_between(sunset.z, 20.0, 80.0, "Sunset's mean hue is warm")
+	assert_gte(sunset.y, 0.05, "Sunset's mean chroma shows its colour")
+	var night := _mean_oklch(SwatchTextures.sky_gradient("night_sky").get_image())
+	gut.p("night tile mean OKLCH %s" % night)
+	assert_gte(night.x, 0.28, "Night is a deep blue, not a near-black slab")
+	assert_between(night.z, 250.0, 300.0, "Night keeps its blue hue")
+
+
+## Mean colour of `image` (sRGB) in OKLab, as OKLCH: (L, chroma, hue in degrees).
+func _mean_oklch(image: Image) -> Vector3:
+	image.convert(Image.FORMAT_RGBA8)
+	var sum := Vector3.ZERO
+	for y in image.get_height():
+		for x in image.get_width():
+			var c := image.get_pixel(x, y).srgb_to_linear()
+			var l := pow(0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b, 1.0 / 3.0)
+			var m := pow(0.2119034982 * c.r + 0.6806995451 * c.g + 0.1073969566 * c.b, 1.0 / 3.0)
+			var s := pow(0.0883024619 * c.r + 0.2817188376 * c.g + 0.6299787005 * c.b, 1.0 / 3.0)
+			sum += Vector3(
+				0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+				1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+				0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s
+			)
+	var mean := sum / float(image.get_width() * image.get_height())
+	var hue := fposmod(rad_to_deg(atan2(mean.z, mean.y)), 360.0)
+	return Vector3(mean.x, Vector2(mean.y, mean.z).length(), hue)
 
 
 func test_hdri_keys_use_the_shipped_tile_and_preview() -> void:
