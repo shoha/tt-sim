@@ -42,6 +42,8 @@ const AMP_M := 0.14
 const WONK_DEFAULT := 0.7
 ## The mason's hand's share under bend 1, at the default wonk.
 const BEND_HAND := 0.5
+## Bend 2's share of bend 1's wander and hand (the calmer level).
+const BEND_CALM := 0.5
 ## The structure's collision shape (AuthoredStructures._body).
 const COLLISION := "Collision/CollisionShape3D"
 
@@ -53,14 +55,17 @@ static var snow_body := true
 ## false builds it as before card painter-buildings-fix4 (an A/B switch for measurements, read
 ## when a structure is dressed).
 static var hand := true
-## How a board or log wall is drawn (card look-wood-walls, three directions for the owner): 0 one
-## dark line per board (main's look), 1 boards drawn like the stones, 2 boards suggested in broad
-## weathered bands, 3 the boards of 1 over battens in the mesh (PainterMannerMesh.battens). Read
-## when a structure is dressed and a material made: change it, then release() and paint() again.
+## How a board or log wall is drawn (card look-wood-walls, directions for the owner): 0 one dark
+## line per board (main's look), 1 boards drawn like the stones, 2 boards suggested in broad
+## weathered bands, 3 the boards of 1 over battens in the mesh (PainterMannerMesh.battens), 4
+## painted wood (the boards of 1, honey in the sun, silver-blue in the shade, a moss-green foot).
+## Read when a structure is dressed and a material made: change it, then release() and paint()
+## again.
 static var wood_manner := 0
 ## The bend (card look-wood-walls, owner: the stone houses' bend is too much): 0 the wander a fixed
 ## AMP_M and the mason's hand whole (main's look); 1 the wander follows the recipe's `wonk` (AMP_M
-## at WONK_DEFAULT, none at 0) and the hand is BEND_HAND of that. Read when a structure is dressed.
+## at WONK_DEFAULT, none at 0) and the hand is BEND_HAND of that; 2 BEND_CALM of bend 1's wander and
+## hand. Read when a structure is dressed.
 static var bend := 0
 
 ## Per structure built: {"id", "eval_ms", "source" ("build": the records came with the structure's
@@ -322,6 +327,8 @@ static func _field(feed: Dictionary, structure: Structure) -> Dictionary:
 			var top: float = (rec["origin"] as Vector3).y + float(rec["v_len"]) * (rec["v"] as Vector3).y
 			eave = maxf(eave, top)
 	var wonk := 1.0 if bend == 0 else wonk_of(structure) / WONK_DEFAULT
+	if bend == 2:
+		wonk *= BEND_CALM
 	var field := {
 		"amp": AMP_M * wonk,
 		"phase": PainterMannerMesh.phase_of(structure.seed_value),

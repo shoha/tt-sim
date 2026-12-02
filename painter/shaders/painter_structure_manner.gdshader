@@ -51,7 +51,8 @@ uniform int pattern = 0;
 uniform int pick = 0;
 // How a board or log wall is drawn (PainterMannerHost.wood_manner; card look-wood-walls): 0 one dark
 // line per board, 1 boards drawn like the stones (p_boards), 2 boards suggested in broad weathered
-// bands (p_board_bands), 3 p_boards over battens in the mesh (PainterMannerMesh.battens).
+// bands (p_board_bands), 3 p_boards over battens in the mesh (PainterMannerMesh.battens), 4 painted
+// wood, colour first: the boards of 1, honey in the sun, silver-blue in the shade, a moss-green foot.
 uniform int wood_manner = 0;
 uniform vec3 ramps[30];
 // A roof's: the OKLab of each ramp's middle tone in the mood a recipe's paint is read in
@@ -385,8 +386,11 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, bool relief) {
 		batten = 1.0 - smoothstep(0.03, 0.04, abs(d));
 		float hb = p_hash(vec3(k, seed, 39.0));
 		float beside = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d - 0.036)) * step(0.036, d);
-		dk = mix(dk + beside * 0.5 * dry, smoothstep(0.7, 0.75, hb) * 0.3, batten);
-		lt = mix(lt, 0.25 + 0.2 * hb, batten);
+		// The batten's other edge catches the light, a broken pale line, so it reads as a lath
+		// standing proud and not as a ruled stripe (round 2).
+		float catch_edge = (1.0 - smoothstep(jw * 0.3, jw, abs(d + 0.03))) * brk;
+		dk = mix(dk + beside * 0.6 * dry, smoothstep(0.7, 0.75, hb) * 0.3, batten);
+		lt = mix(lt, 0.25 + 0.2 * hb, batten) + catch_edge * 0.5;
 		z = mix(z, hb * 0.6 - 0.1, batten);
 	} else {
 		float lit_edge = (1.0 - smoothstep(jw * 0.6, jw * 1.3, -d)) * step(d, 0.0) * brk;
@@ -484,6 +488,8 @@ void fragment() {
 	// weathered to silver.
 	float wood_z = 0.0;
 	float wood_silver = 0.0;
+	// Painted wood's (wood_manner 4) moss-green foot.
+	float wood_moss = 0.0;
 	int chim_base = 0;
 	if (code == 4 && pick >= 6) {
 		chim_base = (pick == 7 && ul < 0.5) || (pick == 6 && v_bld.x < 0.42) ? 12 : 0;
@@ -580,6 +586,13 @@ void fragment() {
 				float lichen = smoothstep(0.78, 0.9, p_n2(f * vec2(5.5, 7.5) + acc * 7.0, 63.0))
 					* smoothstep(0.3, 0.6, p_n2(f * vec2(21.0, 27.0), 65.0)) * 0.45;
 				moss = max((1.0 - smoothstep(climb * 0.4, climb, hm)) * tongue, lichen * step(0.3, hm));
+			} else if ((pattern == 2 || pattern == 3) && wood_manner == 4) {
+				// Painted wood: a green tide up the boards from the foot, in ragged tongues, as on stone
+				// (a tint over the board's colour, not the leaf ramp a wood material lacks).
+				float mn = p_n2(vec2(f.x * 1.3, acc * 6.0), 61.0);
+				float climb = 0.35 + 0.9 * mn;
+				float tongue = 0.5 + 0.5 * smoothstep(0.35, 0.62, p_n2(f * vec2(9.0, 3.0) + acc * 3.0, 62.0));
+				wood_moss = (1.0 - smoothstep(climb * 0.35, climb, hm)) * tongue;
 			}
 		}
 		float cr = course_m > 0.05 ? course_m : (pattern == 2 ? 0.3 : (pattern == 3 ? 0.24 : 0.34));
@@ -633,7 +646,9 @@ void fragment() {
 			float up_share = clamp(f.y / max(vl, 1.0), 0.0, 1.0);
 			dark += (1.0 - smoothstep(0.0, 0.7, f.y)) * 0.22;
 			wood_silver = smoothstep(0.3, 1.0, up_share) * mix(0.35, 0.75, p_n2(f * vec2(0.35, 0.5) + acc * 5.0, 47.0));
-			wob = mix(wob, 0.5 + bd.z * 1.4, block);
+			// (Painted wood keeps its honey in the sun: its silver is the shade's.)
+			wood_silver *= wood_manner == 4 ? 0.0 : 1.0;
+			wob = mix(wob, 0.5 + bd.z * (wood_manner == 4 ? 1.8 : 1.4), block);
 		}
 		if (fw < 0.3) {
 			if (face || code == 2) {
@@ -1019,6 +1034,24 @@ void fragment() {
 		// building its own way; the sun side weathers to silver up the wall (wood_silver), the
 		// shade leans cool.
 		float z = clamp(wood_z * 2.0 + bk * 0.4, -1.2, 1.2);
+		if (wood_manner == 4) {
+			// Painted wood (D): the light and the shade are two colours, not two values of one. Honey
+			// in the sun, each board and each stretch of the wall its own amber; silver-blue in the
+			// shade; a moss-green foot.
+			float c2 = 1.0 - cover;
+			float sk = p_n2(f * vec2(0.3, 0.45) + acc * 7.0, 83.0);
+			z = clamp(wood_z * 2.4 + (smoothstep(0.45, 0.7, sk) - (1.0 - smoothstep(0.25, 0.5, sk))) * 0.7 + bk * 0.4, -1.2, 1.2);
+			f_lit = mix(f_lit, f_lit * vec3(1.24 + 0.08 * z, 1.06 + 0.02 * z, 0.72 - 0.1 * z), c2);
+			f_mid = mix(f_mid, f_mid * vec3(1.12 + 0.06 * z, 1.0, 0.84 - 0.08 * z), c2);
+			vec3 sgrey = vec3(0.3, 0.55, 0.15);
+			f_shd = mix(f_shd, vec3(dot(f_shd, sgrey)) * vec3(0.9, 1.0, 1.3) * 1.15, 0.55 * c2);
+			vec3 mt = vec3(0.76, 1.02, 0.52);
+			float wm = wood_moss * 0.85 * c2;
+			f_lit = mix(f_lit, f_lit * mt, wm);
+			f_mid = mix(f_mid, f_mid * mt, wm);
+			f_shd = mix(f_shd, f_shd * vec3(0.8, 1.06, 0.72), wm);
+			z = 0.0;
+		}
 		f_lit *= vec3(1.0 + 0.06 * z, 1.0 + 0.01 * z, 1.0 - 0.1 * z);
 		f_mid *= vec3(1.0 + 0.05 * z, 1.0, 1.0 - 0.08 * z);
 		f_shd *= vec3(0.96, 0.98, 1.08);
