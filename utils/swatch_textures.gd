@@ -8,7 +8,10 @@ extends RefCounted
 ## Loaded or painted once per name and cached for the process; unknown names
 ## paint a neutral grey.
 
-const SKY_SIZE := 24
+## A sky tile's picture: a 2:1 strip of sky down to the horizon, no ground, at twice the size it
+## shows at Interface 100% so it stays crisp at 200% (tools/curate_skies.gd bakes the HDRI ones).
+const SKY_TILE_WIDTH := 128
+const SKY_TILE_HEIGHT := 64
 const PREVIEW_WIDTH := 280
 const PREVIEW_HEIGHT := 70
 const SWATCH_SIZE := 16
@@ -18,9 +21,12 @@ const FALLBACK := Color(0.3, 0.3, 0.3)
 static var _cache: Dictionary = {}
 
 
-## 24x24 tile: the shipped tile PNG for an HDRI sky, else sky over ground bands.
+## A sky tile's picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT): the shipped tile PNG for an HDRI sky,
+## else the painted gradient from the top colour down to the horizon colour, sky only.
 static func sky_gradient(preset_name: String) -> Texture2D:
-	return _sky_texture("sky:", preset_name, "tile", SKY_SIZE, SKY_SIZE, int(SKY_SIZE * 2 / 3))
+	return _sky_texture(
+		"sky:", preset_name, "tile", SKY_TILE_WIDTH, SKY_TILE_HEIGHT, SKY_TILE_HEIGHT
+	)
 
 
 ## 280x70 preview strip: the shipped preview PNG for an HDRI sky, else painted.

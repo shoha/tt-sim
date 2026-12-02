@@ -64,12 +64,15 @@ const PANE_IDS: Array[StringName] = [
 const EVENTS_ID := &"events"
 const RAIL_ITEMS: Array[Dictionary] = [
 	{"id": &"sun", "icon": "sun", "tooltip": "Sun"},
-	{"id": &"sky", "icon": "haze", "tooltip": "Sky"},
-	{"id": &"color", "icon": "contrast", "tooltip": "Color"},
+	# The section-* icons are drawn for the play row, where the icon alone names its card: a sky
+	# window (no sun, which is the time pebble's), a palette, a film strip, a tree on a measured
+	# ground line (ui-play-polish r7).
+	{"id": &"sky", "icon": "section-sky", "tooltip": "Sky"},
+	{"id": &"color", "icon": "section-color", "tooltip": "Color"},
 	{"id": &"weather", "icon": "cloud-rain", "tooltip": "Weather"},
 	{"id": &"water", "icon": "droplet", "tooltip": "Water"},
-	{"id": &"film", "icon": "grain", "tooltip": "Film"},
-	{"id": &"world", "icon": "ruler-measure", "tooltip": "World"},
+	{"id": &"film", "icon": "section-film", "tooltip": "Film"},
+	{"id": &"world", "icon": "section-world", "tooltip": "World"},
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
 ## The foot's check that shows every row's number.

@@ -2,29 +2,47 @@ extends SceneTree
 
 ## Curates the shipped HDRI skies from tools/skies_manifest.json. For each entry it
 ## writes assets/skies/<key>.exr (1024x512, Lanczos) with a VRAM-compressed import
-## sidecar, <key>_tile.png (24x24, sky band over ground band, matching the painted
-## gradient tiles), <key>_preview.png (280x70, the full horizon band, tone-mapped),
-## measures the sun azimuth (brightest column above the horizon) and an exposure
-## multiplier that brings the sky band's mean luminance to the clear-day gradient's,
-## then writes assets/skies/curation_report.json and prints SKY_PRESETS entries and
-## licence rows to paste. Tile and preview PNGs are tone-mapped with a display exposure
-## normalised per sky, independent of the engine energy, so thumbnails stay readable
-## whatever energy is tuned to later. Idempotent; only touches assets/skies/.
+## sidecar, <key>_preview.png (280x70, the full horizon band, tone-mapped with a display
+## exposure normalised per sky), measures the sun azimuth (brightest column above the
+## horizon) and an exposure multiplier that brings the sky band's mean luminance to the
+## clear-day gradient's, then writes assets/skies/curation_report.json and prints
+## SKY_PRESETS entries and licence rows to paste. Idempotent; only touches assets/skies/.
 ## Run: godot --headless --editor --path . --script res://tools/curate_skies.gd --quit-after 3
 ## (--editor is required for Image.save_exr; --quit-after ends the editor process.)
+##
+## <key>_tile.png is the sky picture on the Sky card's tile, baked from the SHIPPED panorama
+## and the shipped SKY_PRESETS energy (so `-- --tiles` re-bakes only the tiles, without the
+## manifest's sources): a 2:1 strip of sky from about 45 degrees up down to the horizon, no
+## ground, a 100 degree window with the sun's glow near its left edge, exposed as in play
+## (one exposure for every sky times its energy, set so Clear's middle tone is a bright day
+## blue) and tone-mapped with a soft shoulder. No sky's middle tone passes Clear's: the
+## tiles were exposed one by one before (ui-play-polish r7), which made the sun-lit clear
+## day the dullest of them.
 
 const MANIFEST_PATH := "res://tools/skies_manifest.json"
 const OUT_DIR := "res://assets/skies/"
 const REPORT_PATH := "res://assets/skies/curation_report.json"
 const PANORAMA_WIDTH := 1024
-const TILE_SIZE := 24
-const TILE_HORIZON_ROW := 16
 const PREVIEW_WIDTH := 280
 const PREVIEW_HEIGHT := 70
 const PREVIEW_TOP := 0.20
 const PREVIEW_BOTTOM := 0.60
-const TILE_SKY_TOP := 0.15
-const TILE_GROUND_BOTTOM := 0.75
+## The tile's window on the panorama: rows (fractions of its height; 0.5 is the horizon) and
+## columns (degrees wide, its centre this far past the sun's azimuth).
+## SwatchTextures.SKY_TILE_WIDTH and SKY_TILE_HEIGHT (not referenced: SwatchTextures pulls in
+## scripts that need the autoloads, which a --script run does not have).
+const TILE_WIDTH := 128
+const TILE_HEIGHT := 64
+const TILE_SKY_TOP := 0.25
+const TILE_SKY_BOTTOM := 0.49
+const TILE_SPAN_DEG := 100.0
+const TILE_SUN_OFFSET_DEG := 35.0
+## Clear's median linear luminance after exposure, before the tone curve: a bright day.
+const TILE_CLEAR_LEVEL := 0.9
+## No other sky's median passes this share of Clear's.
+const TILE_BRIGHTEST_SHARE := 0.92
+## The tone curve's white point (extended Reinhard per channel).
+const TILE_WHITE := 4.0
 const SUN_BAND := 0.45
 const ENERGY_BAND := 0.5
 const ENERGY_MIN := 0.05
@@ -66,6 +84,9 @@ detect_3d/compress_to=0
 
 
 func _init() -> void:
+	if OS.get_cmdline_user_args().has("--tiles"):
+		quit(0 if _bake_tiles() else 1)
+		return
 	var manifest: Variant = JSON.parse_string(FileAccess.get_file_as_string(MANIFEST_PATH))
 	if manifest == null or not manifest is Array:
 		push_error("curate_skies: cannot read %s" % MANIFEST_PATH)
@@ -89,6 +110,8 @@ func _init() -> void:
 	report_file.store_string(JSON.stringify(report, "\t"))
 	report_file.close()
 	_print_entries(manifest, report)
+	# The tiles read SKY_PRESETS' energies: paste the printed entries, then run `-- --tiles`.
+	_bake_tiles()
 	if skipped > 0:
 		push_error("curate_skies: %d entr%s skipped" % [skipped, "y" if skipped == 1 else "ies"])
 		quit(1)
@@ -131,9 +154,6 @@ func _curate(entry: Dictionary, reference: float) -> Dictionary:
 	var display := _display_exposure(image)
 	var tile_path := OUT_DIR + key + "_tile.png"
 	var preview_path := OUT_DIR + key + "_preview.png"
-	if _tile(image, display).save_png(tile_path) != OK:
-		push_error("curate_skies: cannot write %s" % tile_path)
-		return {}
 	if _preview(image, display).save_png(preview_path) != OK:
 		push_error("curate_skies: cannot write %s" % preview_path)
 		return {}
@@ -221,17 +241,82 @@ static func _band(
 	return band
 
 
-## Sky band over ground band, the same layout SwatchTextures paints for gradients.
-static func _tile(image: Image, energy: float) -> Image:
-	# Same format as the bands: blit_rect requires matching formats.
-	var tile := Image.create(TILE_SIZE, TILE_SIZE, false, image.get_format())
-	var sky := _band(image, TILE_SKY_TOP, 0.5, TILE_SIZE, TILE_HORIZON_ROW)
-	var ground := _band(image, 0.5, TILE_GROUND_BOTTOM, TILE_SIZE, TILE_SIZE - TILE_HORIZON_ROW)
-	tile.blit_rect(sky, Rect2i(0, 0, TILE_SIZE, TILE_HORIZON_ROW), Vector2i.ZERO)
-	tile.blit_rect(
-		ground, Rect2i(0, 0, TILE_SIZE, TILE_SIZE - TILE_HORIZON_ROW), Vector2i(0, TILE_HORIZON_ROW)
-	)
-	return _tone_map(tile, energy)
+## Bakes every HDRI sky's <key>_tile.png from its shipped panorama (see the header). False when a
+## panorama cannot be read or a tile cannot be written.
+static func _bake_tiles() -> bool:
+	var crops := {}
+	for key in EnvironmentPresets.SKY_PRESETS:
+		var sky: Dictionary = EnvironmentPresets.SKY_PRESETS[key]
+		if not sky.has("panorama") or not sky.has("tile"):
+			continue
+		var image := Image.load_from_file(ProjectSettings.globalize_path(sky["panorama"]))
+		if image == null:
+			push_error("curate_skies: cannot load %s" % sky["panorama"])
+			return false
+		crops[key] = _sky_crop(image, float(sky.get("sun_azimuth_deg", 0.0)))
+	if not crops.has("clear_day"):
+		push_error("curate_skies: the tiles are exposed from clear_day, which has no panorama")
+		return false
+	var clear_energy := float(EnvironmentPresets.SKY_PRESETS["clear_day"].get("energy", 1.0))
+	var scale := TILE_CLEAR_LEVEL / maxf(_median_luminance(crops["clear_day"]) * clear_energy, 1e-6)
+	for key in crops:
+		var sky: Dictionary = EnvironmentPresets.SKY_PRESETS[key]
+		var crop: Image = crops[key]
+		var exposure := scale * float(sky.get("energy", 1.0))
+		var level := _median_luminance(crop) * exposure
+		var cap := TILE_CLEAR_LEVEL * (1.0 if key == "clear_day" else TILE_BRIGHTEST_SHARE)
+		if level > cap:
+			exposure *= cap / level
+		var tile := _tone_map_soft(crop, exposure)
+		if tile.save_png(sky["tile"]) != OK:
+			push_error("curate_skies: cannot write %s" % sky["tile"])
+			return false
+		print("tile %s: exposure %.3f median %.3f" % [key, exposure, minf(level, cap)])
+	return true
+
+
+## The tile's window on `image`: TILE_SPAN_DEG wide (wrapping round the seam), centred
+## TILE_SUN_OFFSET_DEG past `sun_deg`, rows TILE_SKY_TOP to TILE_SKY_BOTTOM, scaled to the
+## tile size. Linear radiance, unclamped.
+static func _sky_crop(image: Image, sun_deg: float) -> Image:
+	var w := image.get_width()
+	var h := image.get_height()
+	var span := int(w * TILE_SPAN_DEG / 360.0)
+	var x0 := int(fposmod(sun_deg + TILE_SUN_OFFSET_DEG - TILE_SPAN_DEG / 2.0, 360.0) / 360.0 * w)
+	var y0 := int(h * TILE_SKY_TOP)
+	var rows := int(h * TILE_SKY_BOTTOM) - y0
+	var crop := Image.create(span, rows, false, image.get_format())
+	var first := mini(span, w - x0)
+	crop.blit_rect(image, Rect2i(x0, y0, first, rows), Vector2i.ZERO)
+	if first < span:
+		crop.blit_rect(image, Rect2i(0, y0, span - first, rows), Vector2i(first, 0))
+	crop.resize(TILE_WIDTH, TILE_HEIGHT, Image.INTERPOLATE_CUBIC)
+	return crop
+
+
+static func _median_luminance(image: Image) -> float:
+	var values: Array[float] = []
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			values.append(_luminance(image.get_pixel(x, y)))
+	values.sort()
+	return values[values.size() / 2]
+
+
+## Extended Reinhard per channel with TILE_WHITE as white: a soft shoulder, so the sun's glow
+## rolls off rather than clipping in a hard white blot.
+static func _tone_map_soft(image: Image, exposure: float) -> Image:
+	var out := Image.create(image.get_width(), image.get_height(), false, Image.FORMAT_RGBA8)
+	var white2 := TILE_WHITE * TILE_WHITE
+	for y in range(image.get_height()):
+		for x in range(image.get_width()):
+			var c := image.get_pixel(x, y) * exposure
+			var mapped := Color(0, 0, 0, 1)
+			for i in 3:
+				var v := maxf(c[i], 0.0)
+				mapped[i] = clampf(v * (1.0 + v / white2) / (1.0 + v), 0.0, 1.0)
+			out.set_pixel(x, y, mapped.linear_to_srgb())
+	return out
 
 
 static func _preview(image: Image, energy: float) -> Image:

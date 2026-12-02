@@ -6,21 +6,27 @@ extends GutTest
 
 func test_sky_gradient_size_and_cache() -> void:
 	var first := SwatchTextures.sky_gradient("clear_day")
-	assert_eq(first.get_width(), SwatchTextures.SKY_SIZE)
-	assert_eq(first.get_height(), SwatchTextures.SKY_SIZE)
+	assert_eq(first.get_width(), SwatchTextures.SKY_TILE_WIDTH)
+	assert_eq(first.get_height(), SwatchTextures.SKY_TILE_HEIGHT)
 	assert_same(first, SwatchTextures.sky_gradient("clear_day"), "cached per name")
 
 
-func test_sky_gradient_top_and_ground_differ() -> void:
+func test_painted_sky_tile_is_sky_only_top_to_horizon() -> void:
 	var image := SwatchTextures.sky_gradient("night_sky").get_image()
+	assert_eq(image.get_width(), SwatchTextures.SKY_TILE_WIDTH)
+	assert_eq(image.get_height(), SwatchTextures.SKY_TILE_HEIGHT)
+	var sky: Dictionary = EnvironmentPresets.SKY_PRESETS["night_sky"]
 	var top := image.get_pixel(0, 0)
-	var bottom := image.get_pixel(0, SwatchTextures.SKY_SIZE - 1)
+	var bottom := image.get_pixel(0, SwatchTextures.SKY_TILE_HEIGHT - 1)
 	assert_ne(top, bottom)
+	# Cropped above the horizon: the last row is the sky's horizon colour, not the ground's.
+	assert_almost_eq(bottom.b, (sky["sky_horizon_color"] as Color).b, 0.01)
 
 
 func test_hdri_keys_use_the_shipped_tile_and_preview() -> void:
 	var tile := SwatchTextures.sky_gradient("clear_day")
-	assert_eq(tile.get_width(), SwatchTextures.SKY_SIZE)
+	assert_eq(tile.get_width(), SwatchTextures.SKY_TILE_WIDTH)
+	assert_eq(tile.get_height(), SwatchTextures.SKY_TILE_HEIGHT)
 	assert_false(tile is ImageTexture, "shipped PNG, not painted")
 	assert_same(tile, SwatchTextures.sky_gradient("clear_day"))
 	var preview := SwatchTextures.sky_preview("clear_day")
