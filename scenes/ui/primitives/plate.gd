@@ -18,6 +18,10 @@ signal more_pressed
 signal row_built(index: int, row: Button)
 
 const WIDTH := 220.0
+## The widest a plate grows so its name and role ("host, you") both show whole: at 1280x720 the
+## plates still end well left of the board's middle. Past it the role shortens, then leaves for
+## the tooltip, and the plate stays WIDTH.
+const WIDTH_MAX := 288.0
 ## The mock's closed plate (30 px at 720 with the plate's pads) and its rows 32 px apart (round 5).
 const HEAD_H := 28.0
 const ROW_H := 34.0
@@ -59,6 +63,8 @@ var _head: Button
 var _disc: SeatDisc
 var _name: Label
 var _role: Label
+## The role as setup() gave it; _fit_name shows it whole, shortened or not at all.
+var _role_words := ""
 var _count: PanelContainer
 var _count_label: Label
 var _chevron: TextureRect
@@ -93,6 +99,7 @@ func setup(who: String, seat: int, role: String = "") -> void:
 	_head.tooltip_text = who if role.is_empty() else "%s (%s)" % [who, role]
 	_disc.seat = seat
 	_disc.initial = SeatColours.initial_of(who)
+	_role_words = role
 	_role.text = role
 	_role.visible = not role.is_empty()
 	_name.size_flags_horizontal = (
@@ -251,10 +258,18 @@ func _notification(what: int) -> void:
 		_fit_name.call_deferred()
 
 
+## The role's short form: its last part ("host, you" gives "you"). Pure.
+static func short_role(role: String) -> String:
+	var parts := role.split(",")
+	return parts[parts.size() - 1].strip_edges()
+
+
 ## The name's width: its words, or the room the head row leaves it (measured in the tree only: a
-## Control's cached minimum size is not refreshed outside it).
+## Control's cached minimum size is not refreshed outside it). The name wins over the role: the
+## role shortens ("host, you" to "you"), then leaves for the tooltip (setup() puts it there)
+## before the name is cut; a name too long even alone ends in an ellipsis.
 func _fit_name() -> void:
-	if not _role.visible:
+	if _role_words.is_empty():
 		# The name expands into the free room on its own.
 		_name.custom_minimum_size.x = 0.0
 		return
@@ -265,16 +280,40 @@ func _fit_name() -> void:
 	var shown := 0
 	for child in row.get_children():
 		var control := child as Control
-		if control == null or not control.visible:
+		if control == null or control == _role or not (control.visible or control == _name):
 			continue
 		shown += 1
 		if control != _name:
 			others += control.get_combined_minimum_size().x
-	var room := row.size.x - others - row.get_theme_constant(&"separation") * maxi(shown - 1, 0)
-	var font := _name.get_theme_font(&"font")
-	var px := _name.get_theme_font_size(&"font_size")
-	var want := ceilf(font.get_string_size(_name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 1.0
-	_name.custom_minimum_size.x = clampf(want, 0.0, maxf(room, 0.0))
+	var gap := float(row.get_theme_constant(&"separation"))
+	var room := row.size.x - others - gap * maxi(shown - 1, 0)
+	# What the plate spends outside the name and its role, the same at any width.
+	var frame := size.x - room
+	var want := _text_width(_name, _name.text)
+	var role := ""
+	var width := WIDTH
+	for words: String in [_role_words, short_role(_role_words)]:
+		var need := ceilf(frame + want + gap + _text_width(_role, words))
+		if need <= WIDTH_MAX:
+			role = words
+			width = maxf(WIDTH, need)
+			break
+	if not is_equal_approx(custom_minimum_size.x, width):
+		custom_minimum_size.x = width
+		if size.x > width and not (get_parent() is Container):
+			size.x = width
+	_role.text = role
+	_role.visible = not role.is_empty()
+	_name.size_flags_horizontal = (
+		Control.SIZE_FILL if _role.visible else Control.SIZE_EXPAND_FILL
+	)
+	_name.custom_minimum_size.x = want if _role.visible else 0.0
+
+
+static func _text_width(label: Label, text: String) -> float:
+	var font := label.get_theme_font(&"font")
+	var px := label.get_theme_font_size(&"font_size")
+	return ceilf(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x) + 1.0
 
 
 func _rebuild() -> void:

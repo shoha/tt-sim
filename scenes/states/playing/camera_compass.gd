@@ -75,11 +75,15 @@ const FOLD_GAP := 6.0
 const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
 ## The disc's "N", upright on its own small pebble riding the rim at the view's north: its size,
 ## the outline that thickens its strokes (13 with no outline read as a speck at 720, round 7), the
-## bead's radius and how far out it rides.
-const N_FONT_PX := 14
+## bead's radius and how far out it rides. 17 on a 9.5 bead still read small at 1280x720
+## (ui-play-polish-2 round 2), so the bead is about a pebble's half height and rides further out,
+## past the rim, where the N no longer crowds the needle.
+const N_FONT_PX := 21
 const N_WEIGHT_PX := 1
-const N_BEAD_R := 8.0
-const N_RIDE := 18.0
+const N_BEAD_R := 12.0
+const N_RIDE := 20.0
+## The gap a card beside the compass leaves to it (keep_clear_rect).
+const CLEAR_GAP := 8.0
 ## The two-tone needle through the disc's centre: each half's reach and its half width.
 const NEEDLE_REACH := 12.0
 const NEEDLE_HALF_W := 4.0
@@ -159,6 +163,14 @@ func on_drawers_moved() -> void:
 func shelf_rect() -> Rect2:
 	var node := _shelf_node()
 	return node.call("compass_shelf") if node != null else Rect2()
+
+
+## The rect a card beside the compass keeps out of, in canvas units: where the compass is placed,
+## grown by the N's bead where it rides past the disc's rim, and by CLEAR_GAP. The look card that
+## hangs under its pebble (LevelEditPanel.hang_at) stops short of it, so both show.
+func keep_clear_rect() -> Rect2:
+	var bead := maxf(N_RIDE + N_BEAD_R - FOLD_RADIUS - 4.0, 0.0) if _folds else 0.0
+	return Rect2(target, size).grow(bead + CLEAR_GAP)
 
 
 ## Whether the compass is one disc (under the play HUD), and whether its card is out.

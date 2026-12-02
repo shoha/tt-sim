@@ -39,7 +39,7 @@ var _model: EnvironmentEditModel
 var _has_map_defaults: bool = false
 var _preset_row: PropertyRow
 var _preset_dropdown: OptionButton
-var _clear_button: IconButton
+var _clear_button: Button
 var _preset_caption: Label
 var _sky_field: TileField
 var _bg_row: PropertyRow

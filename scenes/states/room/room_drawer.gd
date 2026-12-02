@@ -31,10 +31,7 @@ const TOP := 64.0
 ## the play HUD and the plates into the start-up graph (Root names this drawer; test_boot_graph).
 const EDGE := 16.0
 ## What the card says alone at a table (no session, so no code and no shelf).
-const OFFLINE_WORDS := (
-	"You are playing alone, so there is no room. To invite players, host a game from the main"
-	+ " menu."
-)
+const OFFLINE_WORDS := "Playing alone. To invite players, host a session from the main menu."
 
 ## Cleared by tests before adding, so the panel never reads NetworkManager.
 @export var connect_network := true

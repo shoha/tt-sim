@@ -20,6 +20,20 @@ func _state() -> LevelVisualState:
 	return state
 
 
+## Every wind strength has a glyph of its own whose icon exists: WIND_GLYPHS is keyed by
+## WindPresets.PRESET_ORDER, and a key missing there fell back to wind's glyph (the Gale tile,
+## key "storm", once drew Windy's).
+func test_every_wind_strength_has_its_own_glyph() -> void:
+	var seen := {}
+	for preset_name: String in WindPresets.PRESET_ORDER:
+		assert_true(WeatherPane.WIND_GLYPHS.has(preset_name), "a glyph for %s" % preset_name)
+		var glyph: String = WeatherPane.WIND_GLYPHS.get(preset_name, "")
+		var path := "res://assets/icons/ui/%s.svg" % glyph
+		assert_true(ResourceLoader.exists(path), "%s's icon %s exists" % [preset_name, path])
+		seen[glyph] = true
+	assert_eq(seen.size(), WindPresets.PRESET_ORDER.size(), "the strengths draw distinct glyphs")
+
+
 func test_round_trip_every_field() -> void:
 	var pane := _pane()
 	var state := _state()

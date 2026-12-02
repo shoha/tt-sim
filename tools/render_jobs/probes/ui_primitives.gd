@@ -342,8 +342,8 @@ static func _sky_change(base: Node) -> String:
 		return "the visuals drawer is not open"
 	var check: CheckBox = panel.sky_pane._fog_row._check
 	check.button_pressed = not check.button_pressed
-	var clear: IconButton = panel.sky_pane._clear_button
-	return "fog %s, eraser shown %s" % [check.button_pressed, clear.visible]
+	var clear: Button = panel.sky_pane._clear_button
+	return "fog %s, Defaults shown %s" % [check.button_pressed, clear.visible]
 
 
 ## Picks on the Weather pane the way its chips do (card wind_de): `preset` (a strength chip),
