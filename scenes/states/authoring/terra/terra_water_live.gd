@@ -94,6 +94,9 @@ var _t0 := 0
 var _press := Vector2.ZERO
 ## Frames left before the release drops the water grid (-1: none), and the Joiner node.
 var _drop_frames := -1
+## True when the drop to come ends a release (the plants keep giving way until the finished scatter
+## takes over, TerraBridgeLive.drop), false when it ends a cancelled stroke.
+var _released := false
 var _joiner: Node = null
 
 
@@ -267,6 +270,7 @@ func cancel() -> void:
 	if not inverse.is_empty():
 		te.apply_edits(inverse, record, false)
 	_drop_frames = DROP_FRAMES
+	_released = false
 
 
 ## One frame (TerraEditor.step): ends the release once its conversion is done.
@@ -438,6 +442,7 @@ func _finish() -> void:
 	_convert = {}
 	bridge._follow_water(true)
 	_drop_frames = DROP_FRAMES
+	_released = true
 	var t1 := Time.get_ticks_usec()
 	var record := e.heights.end_external()
 	var t2 := Time.get_ticks_usec()
@@ -465,6 +470,8 @@ func _end_gesture(record: Dictionary) -> void:
 ## stroke's water (no update in flight, nothing waiting).
 func _drop_step() -> void:
 	if _drop_frames < 0:
+		if WaterGrid.handed() and _terra() != null and _terra().session() != null:
+			TerraBridgeLive.hand_over(_terra().session().bridge as TerraBridge)
 		return
 	var te := _terra()
 	var s := te.session() if te != null else null
@@ -484,7 +491,7 @@ func _drop_step() -> void:
 	if _drop_frames > 0:
 		return
 	_drop_frames = -1
-	TerraBridgeLive.drop(bridge)
+	TerraBridgeLive.drop(bridge, _released)
 
 
 func _bridge_set(key: String, value: Variant) -> void:

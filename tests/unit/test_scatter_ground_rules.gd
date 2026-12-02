@@ -399,3 +399,30 @@ func test_trees_keep_back_from_tier_faces_and_ground_cover_does_not() -> void:
 	assert_eq(
 		ScatterGround.role_of({"kind": "grass", "size_class": "ground"}), ScatterGround.ROLE_COVER
 	)
+
+
+# water-giveway-2 round 6 (critic P1): a held Water stroke's give-way hides on the sand ring only
+# what the finished scatter takes off it, so nothing pops back at the release.
+func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void:
+	var kept_roles := [
+		ScatterGround.ROLE_COVER,
+		ScatterGround.ROLE_COVER | ScatterGround.FLOWER_BIT,
+		ScatterGround.ROLE_ROCK,
+		ScatterGround.ROLE_SHRUB | ScatterGround.EDGE_BANK,
+	]
+	for role: int in kept_roles:
+		for shore in [0.3, 0.6, 1.0]:
+			var ring := Vector3(0.0, shore, 0.0)
+			assert_gt(ScatterGround.wet_factor(role, ring), 0.4, "finished keeps role %d" % role)
+			assert_eq(
+				ScatterGround.held_wet_keep(role, 0.0, shore), 1.0, "held keeps role %d" % role
+			)
+		assert_eq(ScatterGround.held_wet_keep(role, 1.0, 1.0), 0.0, "the bed still clears it")
+	for role: int in [ScatterGround.ROLE_TALL_COVER, ScatterGround.ROLE_SHRUB]:
+		assert_eq(ScatterGround.held_shore_clear(role), 1.0)
+		assert_lt(ScatterGround.held_wet_keep(role, 0.0, 1.0), 0.01, "tall cover still parts")
+	var src := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
+	assert_string_contains(src, "instance uniform float live_shore_clear = 1.0;")
+	assert_string_contains(src, "1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x")
+	var scatter := FileAccess.get_file_as_string("res://utils/authored_scatter.gd")
+	assert_eq(scatter.count("set_instance_shader_parameter(SHORE_CLEAR_UNIFORM"), 2)

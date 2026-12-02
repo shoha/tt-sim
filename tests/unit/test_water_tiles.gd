@@ -12,10 +12,13 @@ extends GutTest
 const RIVER_ID := 1
 
 var _rigs: Array[TerraRig] = []
+## The handover's wall-clock cap as the game sets it, restored after each test.
+var _cap := TerraBridgeLive.handover_cap_usec
 
 
 func after_each() -> void:
 	TerraCore.switch_override = null
+	TerraBridgeLive.handover_cap_usec = _cap
 	for rig in _rigs:
 		if is_instance_valid(rig.root):
 			rig.root.free()
@@ -103,6 +106,97 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 	assert_false((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "nothing moved, no rect")
 
 
+## The tiles a derive-sample rect touches, clipped to the grid (WaterGrid.upload's rule).
+func _tiles_of(r: Rect2i, tx: int, ty: int) -> Array[int]:
+	var out: Array[int] = []
+	if not r.has_area():
+		return out
+	var j0 := maxi(r.position.y / WaterGrid.TILE, 0)
+	var j1 := mini((r.end.y - 1) / WaterGrid.TILE, ty - 1)
+	var i0 := maxi(r.position.x / WaterGrid.TILE, 0)
+	var i1 := mini((r.end.x - 1) / WaterGrid.TILE, tx - 1)
+	for j in range(j0, j1 + 1):
+		for i in range(i0, i1 + 1):
+			out.append(j * tx + i)
+	return out
+
+
+## The derive-sample rect of the document samples whose WL differs between `a` and `b`,
+## grown by two.
+func _wl_moved(a: PackedFloat32Array, b: PackedFloat32Array, doc_w: int) -> Rect2i:
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-1, -1)
+	for k in a.size():
+		if a[k] != b[k]:
+			lo = Vector2i(mini(lo.x, k % doc_w), mini(lo.y, k / doc_w))
+			hi = Vector2i(maxi(hi.x, k % doc_w), maxi(hi.y, k / doc_w))
+	if hi.x < 0:
+		return Rect2i()
+	return Rect2i(lo * 2, (hi - lo) * 2 + Vector2i.ONE).grow(2)
+
+
+## Card water-held-tiles: a held pond's replace that leaves the level standing but carves new
+## water into the tile row next door (cells its old reach already held at the level, dry over
+## higher ground, so WL does not move there) still names those tiles in wl_rect, and a grid that
+## uploads the named tiles holds the derive's kind 7 after every landing.
+func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var doc := MapDocument.new()
+	doc.size_cells = Vector2i(40, 40)
+	var gd := TerraCore.grid_for(doc)
+	var n: RefCounted = TerraCore.make_derive_grid(gd["size"], gd["extent"])
+	n.call("set_prim", 9, TerraCore.PLANE, PackedFloat32Array([2.0, 0.0, 0.0]))
+	n.call("derive_full")
+	n.call("set_held", true)
+	var g: Dictionary = n.call("grid")
+	var tx := int(n.call("tiles_x"))
+	var ty := int(n.call("tiles_y"))
+	var doc_w := (int(g.w) - 1) / 2 + 1
+	# The tile row boundary near the middle, in map z.
+	var zb: float = (g.origin as Vector2).y + (ty / 2) * WaterGrid.TILE * (g.step as Vector2).y
+	var layers: Array[PackedByteArray] = []
+	for t in tx * ty:
+		layers.append(n.call("tile_bytes", t, WaterGrid.KIND_WATER))
+	# A capsule south of the boundary, then one just north of it that carves back across it.
+	var landings: Array[PackedFloat32Array] = [
+		PackedFloat32Array([-4.0, zb + 2.5, 4.0, zb + 2.5, 1.5]),
+		PackedFloat32Array([-3.0, zb - 1.0, 3.0, zb - 1.0, 1.5]),
+	]
+	var pond := PackedFloat32Array([0.6])
+	var wl := PackedFloat32Array()
+	wl.resize(doc_w * ((int(g.h) - 1) / 2 + 1))
+	n.call("write_doc", "WL", Rect2i(), wl)
+	var origin := g.origin as Vector2
+	var step := g.step as Vector2
+	var centre_row := int(round((zb + 2.5 - origin.y) / step.y)) / 2
+	var centre := centre_row * doc_w + int(round(-origin.x / step.x)) / 2
+	var missed_by_wl := 0
+	for k in landings.size():
+		pond.append_array(landings[k])
+		n.call("set_prim", 5, TerraCore.POND_DABS, pond)
+		var out: Dictionary = n.call("derive")
+		var before := wl.duplicate()
+		n.call("write_doc", "WL", Rect2i(), wl)
+		var rect: Rect2i = out.get("wl_rect", Rect2i())
+		var named := _tiles_of(rect.grow(1) if rect.has_area() else rect, tx, ty)
+		var by_wl := _tiles_of(_wl_moved(before, wl, doc_w), tx, ty)
+		var off: Array[int] = []
+		for t in tx * ty:
+			var want: PackedByteArray = n.call("tile_bytes", t, WaterGrid.KIND_WATER)
+			if want != layers[t] and not by_wl.has(t):
+				missed_by_wl += 1
+			if named.has(t):
+				layers[t] = want
+			if layers[t] != want:
+				off.append(t)
+		assert_eq(off, [] as Array[int], "landing %d: the named tiles hold every moved layer" % k)
+		if k > 0:
+			assert_eq(wl[centre], before[centre], "landing %d: the level stands" % k)
+	assert_gt(missed_by_wl, 0, "a landing moved a layer where WL did not move")
+
+
 ## World point of map XZ `p` on the ground as drawn now.
 func _at(e: AuthoringEditor, p: Vector2) -> Vector3:
 	var w := e.to_world(Vector3(p.x, 0.0, p.y))
@@ -129,6 +223,9 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	TerraCore.switch_override = true
+	# The hand-over's asserts count frames, not wall-clock time: a slow runner's stepped frames must
+	# not reach the cap and release the give-way early (CI on 4b63fe52).
+	TerraBridgeLive.handover_cap_usec = 60000000
 	var rig := await TerraRig.build(self)
 	_rigs.append(rig)
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
@@ -183,15 +280,80 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	brush.free()
 	# The game's release (W2d): its ground work runs on the frames after it.
 	te.water_live.defer = true
+	assert_true(WaterGrid.plants_on, "the plants give way while the stroke is held")
+	# A shrink the regeneration started still standing: the finished scatter has not taken over.
+	ScatterShrink.running += 1
 	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
 	assert_false(te.water_live.last_end_usec.has("finish_held"), "no ground work in the release")
 	assert_true(te.water_live.is_ending(), "the release's end is under way")
-	for i in 600:
-		if not te.water_live.is_ending():
-			break
-		te.step()
-		await get_tree().process_frame
+	await _step_until_dropped(te, terrain)
 	assert_false(te.water_live.is_ending(), "the release finished")
 	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
 	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
-	assert_null(WaterGrid.of(terrain), "the grid went once the water was drawn")
+	assert_null(WaterGrid.of(terrain), "the grid's drawing went once the water was drawn")
+	# The handover: the plants keep giving way to the dropped grid's layers until the swap.
+	assert_true(WaterGrid.plants_on, "the plants still give way after the drop")
+	assert_true(WaterGrid.handed(), "on the dropped grid's layers")
+	te.step()
+	await get_tree().process_frame
+	assert_true(WaterGrid.plants_on, "still, while a shrink stands")
+	ScatterShrink.running -= 1
+	te.step()
+	assert_false(WaterGrid.plants_on, "the give-way goes once the finished scatter has taken over")
+	assert_false(WaterGrid.handed(), "and the layers go with it")
+	# A new stroke before the swap takes the give-way over; its cancel ends it at its drop.
+	ScatterShrink.running += 1
+	await _release_river(te, e, terrain, Vector2(-6.0, 4.0), Vector2(6.0, 4.0))
+	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "held again after a release")
+	assert_true(te.water_live.begin("river", 1, _at(e, Vector2(-6.0, 10.0))), "a new press")
+	assert_false(WaterGrid.handed(), "the new stroke's grid takes the give-way over")
+	assert_true(WaterGrid.plants_on, "on the new grid's layers")
+	te.water_live.cancel()
+	await _step_until_dropped(te, terrain)
+	assert_false(WaterGrid.plants_on, "a cancelled stroke's give-way goes at its drop")
+	# An undo before the swap ends it at once.
+	await _release_river(te, e, terrain, Vector2(-6.0, 16.0), Vector2(6.0, 16.0))
+	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "held after a third release")
+	te.apply_edits([], {}, false)
+	assert_false(WaterGrid.plants_on, "an undo ends the give-way")
+	assert_false(WaterGrid.handed())
+	ScatterShrink.running -= 1
+	# Frames with nothing running after the drop are not the takeover: the regeneration that takes
+	# the plants out starts a few frames later, so the give-way waits for shrinks seen since the
+	# drop (the cap not reached) and goes only once they are over.
+	await _release_river(te, e, terrain, Vector2(-6.0, -2.0), Vector2(6.0, -2.0))
+	assert_true(WaterGrid.handed(), "held after a fourth release")
+	for i in 3:
+		te.step()
+		await get_tree().process_frame
+	assert_true(WaterGrid.handed(), "no shrink seen since the drop: the give-way stays")
+	ScatterShrink.running += 1
+	te.step()
+	assert_true(WaterGrid.handed(), "the regeneration's shrinks run: still bound")
+	ScatterShrink.running -= 1
+	te.step()
+	assert_false(WaterGrid.plants_on, "the shrinks seen since the drop are over: the give-way goes")
+	assert_false(WaterGrid.handed())
+
+
+## Steps the editor until a live stroke's release (or cancel) has dropped its water grid.
+func _step_until_dropped(te: Object, terrain: Node3D) -> void:
+	for i in 600:
+		if not te.water_live.is_ending() and WaterGrid.of(terrain) == null:
+			break
+		te.step()
+		await get_tree().process_frame
+
+
+## A live river from `a` to `b` (map XZ), held over a few frames and released, stepped to its drop.
+func _release_river(te: Object, e: Object, terrain: Node3D, a: Vector2, b: Vector2) -> void:
+	assert_true(te.water_live.begin("river", 1, _at(e, a)), "the press is live")
+	var line := PackedVector2Array()
+	for k in 9:
+		var w := _at(e, a.lerp(b, k / 8.0))
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, 1.5 * e.map_scale())
+		await get_tree().process_frame
+	te.finish_held()
+	assert_true(te.water_live.end_river(line, 1.5 * e.map_scale()), "the release made a river")
+	await _step_until_dropped(te, terrain)

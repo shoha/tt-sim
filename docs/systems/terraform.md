@@ -659,6 +659,31 @@ document's record (crossings, structures, walls and the save read them).
   Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
   `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
 
+A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
+the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass
+marks collapse every instance on the water grid's water and wet layers (`live_water_give` and
+`live_wet_keep` in `shaders/live_water_hide.gdshaderinc`, global `live_water_tex` and `live_wet_tex`).
+On a release the grid's drawing goes once the painted water has drawn it all
+(`TerraBridgeLive.drop(keep_plants)`), but its layers stay bound to the plants
+(`WaterGrid.hand_plants`, `handed()`) until `TerraBridgeLive.hand_over` sees the finished scatter take
+over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back to 0, and nothing
+landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, which ramps
+`live_water_b.y` from 1 to 0 over 0.4 s. The shader reads y as a gate (on at 0.5 and above), so the
+plants let go at the ramp's midpoint, 0.2 s after the hand-over. Round 6 read it as a strength (each rule
+mixed toward 1 by `min(y, 1)`) for an unfolding fade. With that mix the plants stood through the whole
+hold, although the GPU held y = 1.0 and the same functions gave 0 over the bed in a fragment probe
+(water-giveway-2 round 9: films b2 and b5 against i1 and x1). The engine or driver cause is not found, so
+the fade waits for a measured route. The sand ring hides only the species the finished rule clears there: each AuthoredScatter
+chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
+tall cover, shrubs and arid species, 0 for ground cover, flowers, rocks and bank species), so the
+ring's flowers no longer come back in one frame at the release. The regeneration that takes the stroke's
+plants out starts a few frames after the drop and its shrink nodes hold the old rows at full size for
+about a second (card water-giveway-2, 2026-12-01: drop R+0.08 s, regeneration R+0.14 s, shrinks to 0 and
+the release at R+1.22 s; a handover on "nothing running" released in the gap and the grass stood over the
+new pond until R+1.2 s). A stroke whose regeneration starts no shrink gives the plants back at the 3 s cap
+(`HANDOVER_CAP_USEC`, printed). A new press takes the give-way over; a cancel, an undo or a map close
+releases it (`test_water_tiles`).
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on

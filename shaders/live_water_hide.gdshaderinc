@@ -6,15 +6,74 @@
 //   live_water      xy the world x, z of derive sample 0; zw derive samples per world metre.
 //   live_water_b    x the tiles across, y 1 while on, zw the derive samples across and down.
 //   live_water_tex  one layer per derive tile: 66 x 66 RGF (level, depth), a one-sample apron.
-// A plant whose origin's nearest derive sample holds water at least LIVE_WATER_HIDE_DEPTH deep
-// (ScatterHide.DEPTH_M, the rule its release hide uses) collapses.
+// Two rules read it:
+// - live_water_keep(origin), binary, per instance origin: a plant whose origin's nearest derive
+//   sample holds water at least LIVE_WATER_HIDE_DEPTH deep (ScatterHide.DEPTH_M, the rule its
+//   release hide uses) collapses. Trees keep it (their parts are not drawn about their origin).
+// - live_water_give(p), eased, per VERTEX (probe water-giveway, "water wins live"): the depth at
+//   the vertex's own world xz, read bilinearly across the four nearest samples (the apron keeps
+//   all four in one layer), eases the vertex in toward its instance origin from 1 at the dry
+//   edge to 0 at LIVE_WATER_GIVE_DEPTH, so a bank tuft loses only the blades over the water and
+//   the grass parts along the shore as the water comes.
+// live_water_b.y is a gate (on at 0.5 and above), not a strength. Round 6 mixed each rule toward 1
+// by min(y, 1) for a 0.4 s release fade; with that mix the plants stood through the whole hold,
+// although the GPU held y = 1.0 and the same functions gave 0 over the bed in a fragment probe
+// (water-giveway-2 round 9; the engine or driver cause is not found). WaterGrid's release ramp of y
+// therefore lets the plants go at its midpoint, RELEASE_FADE_S / 2 after the hand-over.
 #ifndef LIVE_WATER_HIDE
 #define LIVE_WATER_HIDE
 global uniform vec4 live_water;
 global uniform vec4 live_water_b;
 global uniform sampler2DArray live_water_tex;
+// The held wet dressing (probe water-giveway-2): GroundGrid's kind 6 layers (34 x 34 RGBA8 per derive
+// tile on the document grid, half the derive's, with a one-sample apron; R bed weight, G shore
+// weight), the texture the held ground draws its bed and sand ring from, bound once at the press
+// (GroundGrid.set_wet_tiles) and refilled in place by upload_wet. Read only while live_water_b.y.
+global uniform sampler2DArray live_wet_tex;
 
 const float LIVE_WATER_HIDE_DEPTH = 0.05;
+const float LIVE_WATER_GIVE_DEPTH = 0.08;
+// ScatterGround's clear ramps (wet_factor): the bed weight clears every plant over WET_CLEAR, the
+// shore weight clears tall cover over TALL_SHORE (the strongest bank rule short of trees).
+const vec2 LIVE_WET_CLEAR = vec2(0.15, 0.5);
+const vec2 LIVE_SHORE_CLEAR = vec2(0.2, 0.7);
+const int LIVE_WET_TILE = 32;
+
+// The held wet dressing's (bed, shore) at world `p`, bilinear on the document grid; 0 outside.
+vec2 live_wet_at(vec3 p) {
+	vec2 f = (p.xz - live_water.xy) * live_water.zw * 0.5;
+	ivec2 s = ivec2(floor(f));
+	if (s.x < 0 || s.y < 0 || float(2 * s.x) >= live_water_b.z || float(2 * s.y) >= live_water_b.w) {
+		return vec2(0.0);
+	}
+	vec2 u = f - vec2(s);
+	ivec2 t = s / LIVE_WET_TILE;
+	ivec3 at = ivec3(s - t * LIVE_WET_TILE + 1, t.y * int(live_water_b.x) + t.x);
+	vec2 w00 = texelFetch(live_wet_tex, at, 0).rg;
+	vec2 w10 = texelFetch(live_wet_tex, at + ivec3(1, 0, 0), 0).rg;
+	vec2 w01 = texelFetch(live_wet_tex, at + ivec3(0, 1, 0), 0).rg;
+	vec2 w11 = texelFetch(live_wet_tex, at + ivec3(1, 1, 0), 0).rg;
+	return mix(mix(w00, w10, u.x), mix(w01, w11, u.x), u.y);
+}
+
+// The sand ring's clear for this node's species (round 6, the settle): 1.0 where the finished rule
+// (ScatterGround.wet_factor) takes it off a full shore (tall cover, shrubs, arid species), 0.0 where
+// it keeps it (ground cover, flowers, rocks, bank species). AuthoredScatter sets it per chunk node
+// from ScatterGround.held_shore_clear, so the held stroke hides nothing the finished scatter brings
+// back; a node that never set it clears (the rule before).
+instance uniform float live_shore_clear = 1.0;
+
+// What the finished scatter's water rule leaves of a plant whose ground point is world `p`, read from
+// the held wet dressing: 1.0 dry or with the live water off, 0.0 in the bed (and, for a species the
+// ring clears, on the sand ring).
+float live_wet_keep(vec3 p) {
+	if (live_water_b.y < 0.5) {
+		return 1.0;
+	}
+	vec2 w = live_wet_at(p);
+	return (1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x))
+		* (1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x, LIVE_SHORE_CLEAR.y, w.y));
+}
 const int LIVE_WATER_TILE = 64;
 
 // 0.0 where a plant at world `origin` stands in the live stroke's water, else 1.0.
@@ -30,5 +89,27 @@ float live_water_keep(vec3 origin) {
 	int layer = t.y * int(live_water_b.x) + t.x;
 	float depth = texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, layer), 0).g;
 	return depth >= LIVE_WATER_HIDE_DEPTH ? 0.0 : 1.0;
+}
+
+// The factor a vertex at world `p` keeps of its offset from its instance origin: 1.0 on dry ground
+// or with the live water off, easing to 0.0 where the held water stands LIVE_WATER_GIVE_DEPTH deep.
+float live_water_give(vec3 p) {
+	if (live_water_b.y < 0.5) {
+		return 1.0;
+	}
+	vec2 f = (p.xz - live_water.xy) * live_water.zw;
+	ivec2 s = ivec2(floor(f));
+	if (s.x < 0 || s.y < 0 || float(s.x) >= live_water_b.z || float(s.y) >= live_water_b.w) {
+		return 1.0;
+	}
+	vec2 u = f - vec2(s);
+	ivec2 t = s / LIVE_WATER_TILE;
+	ivec3 at = ivec3(s - t * LIVE_WATER_TILE + 1, t.y * int(live_water_b.x) + t.x);
+	float d00 = texelFetch(live_water_tex, at, 0).g;
+	float d10 = texelFetch(live_water_tex, at + ivec3(1, 0, 0), 0).g;
+	float d01 = texelFetch(live_water_tex, at + ivec3(0, 1, 0), 0).g;
+	float d11 = texelFetch(live_water_tex, at + ivec3(1, 1, 0), 0).g;
+	float depth = mix(mix(d00, d10, u.x), mix(d01, d11, u.x), u.y);
+	return 1.0 - smoothstep(0.0, LIVE_WATER_GIVE_DEPTH, depth);
 }
 #endif

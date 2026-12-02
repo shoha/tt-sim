@@ -180,14 +180,20 @@ func test_every_real_wind_variant_reads_the_arrival_uniforms() -> void:
 		var code := _expanded(path)
 		assert_string_contains(code, "instance uniform vec4 grow_wave", false)
 		assert_string_contains(code, "instance uniform vec2 grow_clock", false)
-		# Directly, or through one local the variant also scales its rest position by
-		# (rest_view, treewind).
+		# The debug variants scale by grow_scale (the arrival with the per-origin water collapse),
+		# directly or through one local; the shaded ones (wind_foliage_main) by the arrival's
+		# factor at the plant's origin times the live water's give per vertex (probe
+		# water-giveway), through one local they also scale their rest position by (rest_view,
+		# treewind). Either way the arrival scales the swayed vertex.
+		var scales := code.contains("VERTEX *= grown;")
 		var direct := code.contains("VERTEX *= grow_scale(MODEL_MATRIX[3].xyz);")
-		var shared := (
-			code.contains("float grown = grow_scale(MODEL_MATRIX[3].xyz);")
-			and code.contains("VERTEX *= grown;")
+		var shared := scales and code.contains("float grown = grow_scale(MODEL_MATRIX[3].xyz);")
+		var given := (
+			scales
+			and code.contains("float grown = grow_arrival(MODEL_MATRIX[3].xyz)")
+			and code.contains("* live_water_give((MODEL_MATRIX * vec4(rest, 1.0)).xyz)")
 		)
-		assert_true(direct or shared, "%s scales the swayed vertex by grow_scale" % path)
+		assert_true(direct or shared or given, "%s scales the swayed vertex by the arrival" % path)
 
 
 func test_the_burn_variant_gains_nothing() -> void:

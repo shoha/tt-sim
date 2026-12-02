@@ -65,6 +65,8 @@ const NODE_INFIX := "_MultiMesh"
 ## FoliageDensityController, by path so the play code stays off the start-up graph (boot2).
 const DENSITY_CONTROLLER := "res://scenes/states/playing/foliage_density_controller.gd"
 const GROWING_INFIX := "_grow"
+## The held give-way's per-node sand ring clear (shaders/live_water_hide.gdshaderinc).
+const SHORE_CLEAR_UNIFORM := &"live_shore_clear"
 ## Instance uniform in shaders/wind_foliage_include.gdshaderinc (0 = collapsed, 1 = full).
 const GROW_UNIFORM := &"grow"
 ## How long a new instance takes to grow in. Long enough to read as growth rather than a
@@ -805,6 +807,7 @@ func _place_settled(cell: Vector2i, asset_id: String, built: Dictionary) -> void
 	if node == null:  # never empty here: _set_settled frees an emptied node it does not keep
 		var suffix := ScatterChunker.cell_suffix(cell)
 		node = ScatterGlbUtils.chunk_node(self, multimesh, sp.stem, sp.wind_category, suffix)
+		node.set_instance_shader_parameter(SHORE_CLEAR_UNIFORM, sp.get("shore_clear", 1.0))
 		if not _nodes.has(cell):
 			_nodes[cell] = {}
 		_nodes[cell][asset_id] = node
@@ -879,7 +882,7 @@ func _new_chunk_node(
 	asset_id: String, cell: Vector2i, extra: String, transforms: Array[Transform3D]
 ) -> MultiMeshInstance3D:
 	var species: Dictionary = _species[asset_id]
-	return ScatterGlbUtils.build_chunk(
+	var node := ScatterGlbUtils.build_chunk(
 		self,
 		species.mesh,
 		species.stem,
@@ -888,6 +891,9 @@ func _new_chunk_node(
 		ScatterChunker.cell_suffix(cell) + extra,
 		mass_anchors
 	)
+	if node != null:
+		node.set_instance_shader_parameter(SHORE_CLEAR_UNIFORM, species.get("shore_clear", 1.0))
+	return node
 
 
 func _ordered_transforms(
@@ -964,6 +970,7 @@ func _species_for(asset_id: String) -> Dictionary:
 		"height": maxf(aabb.end.y, 0.0),
 		"stage": ScatterArrival.stage_for(asset_id, palette_root),
 		"flower": template.get("flower", false) == true,
+		"shore_clear": ScatterGround.shore_clear_of(RockKeep.rule_for_asset(asset_id, palette_root)),
 	}
 	if not materials.is_empty():
 		species_added.emit(materials)

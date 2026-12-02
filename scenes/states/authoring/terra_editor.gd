@@ -591,6 +591,8 @@ func apply_edits(
 	if not active():
 		push_warning("TerraEditor: a terrain edit arrived while the core is not active")
 		return false
+	if WaterGrid.handed():
+		WaterGrid.release_plants()  # an undo or redo ends a live stroke's handed-over give-way
 	if has_work():
 		_waiting.append([edits, ground, redo, spread, check, gesture])
 		return true
