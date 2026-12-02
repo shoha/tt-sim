@@ -128,9 +128,15 @@ var _dirty_last: int = 0
 var _tex_a: ImageTexture = null
 var _tex_b: ImageTexture = null
 var _tex_arrival: ImageTexture = null
-## A held stroke's worker update ({"doc" snapshot, "rect", "field" clone, then what _run_job adds};
-## only the task touches it until it lands) and its WorkerThreadPool task, -1 when none.
+## A worker update in flight (a held stroke's _start_job, a follow's _start_source_job) and its
+## WorkerThreadPool task, -1 when none. The two threads share no dictionary (card water-job-race:
+## concurrent inserts into one lost keys and corrupted reads). `_job` is the INPUT, this thread's:
+## filled before the launch and read-only from then on (a later write errors instead of racing).
+## The task reads its own shallow copy of it and writes only `_out`, the OUTPUT, which this thread
+## reads once the task has completed (_land_job). An abandoned task keeps writing into its own
+## output, which nobody reads.
 var _job: Dictionary = {}
+var _out: Dictionary = {}
 var _task: int = -1
 ## Time.get_ticks_msec() when the last settled follow landed (waiting()'s cap).
 var _settled_msec := 0
@@ -307,20 +313,22 @@ func finish_update() -> bool:
 	if WorkerThreadPool.is_task_completed(_task):
 		_land_job()
 		return true
-	# A dictionary of its own: the abandoned task still writes into its job's.
+	# An input and an output of their own (the input's copies come from the job's, read-only): the
+	# abandoned task still writes into its own output.
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
+	var out := {}
 	if _job.has("source"):
 		for key: String in ["snap", "settled", "now"]:
 			redo[key] = _job[key]
 		redo["source"] = source.clone()
 		redo["arrival"] = arrival.clone()
 		_cancel_job()
-		PainterWaterField._run_source_job(redo)
+		PainterWaterField._run_source_job(redo, out)
 	else:
 		redo["field"] = clone_field(field)
 		_cancel_job()
-		PainterWaterField._run_job(redo)
-	_install_job(redo)
+		PainterWaterField._run_job(redo, out)
+	_install_job(out.merged(redo))
 	return true
 
 
@@ -344,9 +352,8 @@ func follow(derive: Object, held := false) -> void:
 			"sample": TerraBridgeLive.landing_sample,
 		}
 		return
-	_start_source_job(took["snap"], rect, not held)
 	# Live water: the pointer frame this water shows (TerraBridgeLive's pen-to-pixel log).
-	_job["sample"] = TerraBridgeLive.landing_sample
+	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
 
 
 func _rebuild_all() -> void:
@@ -639,10 +646,18 @@ func _start_job(rect: Rect2i) -> void:
 	var doc := _terrain.document
 	_job = {"doc": _snapshot(doc), "rect": rect, "field": clone_field(field)}
 	_job_takes = Rect2i()
-	# The script's static function: the task never calls into this object, which may be freed first.
-	_task = WorkerThreadPool.add_task(
-		PainterWaterField._run_job.bind(_job), true, "PainterWaterField.update"
-	)
+	_launch(PainterWaterField._run_job, "PainterWaterField.update")
+
+
+## Puts `run` (a worker half, the script's static function: the task never calls into this object,
+## which may be freed first) on a worker over `_job`, frozen read-only first, with a fresh output
+## `_out`, polled once a frame until it lands. The task gets its own shallow copy of the input: a
+## read of a read-only dictionary goes through its one shared scratch slot, so two threads must
+## never read the same one.
+func _launch(run: Callable, label: String) -> void:
+	_job.make_read_only()
+	_out = {}
+	_task = WorkerThreadPool.add_task(run.bind(_job.duplicate(), _out), true, label)
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree != null and not tree.process_frame.is_connected(_poll_job):
 		tree.process_frame.connect(_poll_job)
@@ -668,17 +683,17 @@ static func _snapshot(doc: MapDocument) -> MapDocument:
 	return s
 
 
-## The worker's half: the update, then the mesh arrays and the texture images of the result, into
-## `job` (any thread; it reads only the job).
-static func _run_job(job: Dictionary) -> void:
+## The worker's half: the update of `job`'s field clone, then the mesh arrays and the texture images
+## of the result, into `out` (any thread; it reads only `job` and writes only `out` and the clone).
+static func _run_job(job: Dictionary, out: Dictionary) -> void:
 	var f: WaterField = job["field"]
 	var t0 := Time.get_ticks_usec()
 	var changed := f.update(job["doc"], job["rect"])
-	job["ms"] = (Time.get_ticks_usec() - t0) / 1000.0
-	job["changed"] = changed
+	out["ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+	out["changed"] = changed
 	if changed.has_area():
-		job["built"] = WaterFieldMesh.build(f)
-		job["images"] = _images(f, WaterFieldNative.pack_textures(f, DEPTH_FLOOR))
+		out["built"] = WaterFieldMesh.build(f)
+		out["images"] = _images(f, WaterFieldNative.pack_textures(f, DEPTH_FLOOR))
 
 
 func _poll_job() -> void:
@@ -698,9 +713,11 @@ func _unwatch_job() -> void:
 ## Lands the completed job (the wait returns at once: callers check first).
 func _land_job() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
-	var job := _job
+	# The task has completed: its output is this thread's now (merged into a writable copy).
+	var job := _out.merged(_job)
 	_task = -1
 	_job = {}
+	_out = {}
 	_unwatch_job()
 	_install_job(job)
 
@@ -734,6 +751,7 @@ func _cancel_job() -> void:
 		_abandon(_task)
 	_task = -1
 	_job = {}
+	_out = {}
 	_job_takes = Rect2i()
 
 
@@ -754,14 +772,16 @@ func _rebuild_source() -> void:
 	var took := source.take(derive, _terrain.document)
 	job["snap"] = took["snap"]
 	job["rect"] = took["rect"]
-	PainterWaterField._run_source_job(job)
-	_install_source_job(job)
+	var out := {}
+	PainterWaterField._run_source_job(job, out)
+	_install_source_job(out.merged(job))
 
 
 ## Starts the update of `rect` from `snap` (TerraWaterField.take) on a worker over a clone of the
 ## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
-## a settled landing's (its new water arrives), else a held frame's.
-func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool) -> void:
+## a settled landing's (its new water arrives), else a held frame's. `sample`: the pointer frame
+## this water shows (TerraBridgeLive.note at the landing), in the input before the launch.
+func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: int) -> void:
 	_job = {
 		"snap": snap,
 		"doc": _shape(_terrain.document),
@@ -770,27 +790,24 @@ func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool) -> void:
 		"arrival": arrival.clone(),
 		"settled": settled,
 		"now": _clock(),
+		"sample": sample,
 	}
 	_job_takes = Rect2i()
-	_task = WorkerThreadPool.add_task(
-		PainterWaterField._run_source_job.bind(_job), true, "PainterWaterField.follow"
-	)
-	var tree := Engine.get_main_loop() as SceneTree
-	if tree != null and not tree.process_frame.is_connected(_poll_job):
-		tree.process_frame.connect(_poll_job)
+	_launch(PainterWaterField._run_source_job, "PainterWaterField.follow")
 
 
-## The worker's half of a follow (any thread; it reads only the job): the source's update, then the
-## meshes of the tiles its changed rect reaches and the texture images.
-static func _run_source_job(job: Dictionary) -> void:
+## The worker's half of a follow (any thread; it reads only `job` and writes only `out` and the
+## job's clones): the source's update, then the meshes of the tiles its changed rect reaches and the
+## texture images.
+static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	var src: TerraWaterField = job["source"]
 	var t0 := Time.get_ticks_usec()
 	var old_depth := src.field.depth.duplicate()
 	var old_ew := src.field.ew.duplicate()
 	var changed := src.update_from(job["snap"], job["doc"], job["rect"])
 	var t1 := Time.get_ticks_usec()
-	job["ms"] = (t1 - t0) / 1000.0
-	job["changed"] = changed
+	out["ms"] = (t1 - t0) / 1000.0
+	out["changed"] = changed
 	if not changed.has_area():
 		return
 	var arr: PainterWaterArrival = job.get("arrival")
@@ -802,17 +819,17 @@ static func _run_source_job(job: Dictionary) -> void:
 		else:
 			moved = arr.hold(old_ew, src.field, changed, now)
 		if moved:
-			job["arrival_image"] = arr.image()
-		job["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
+			out["arrival_image"] = arr.image()
+		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	t1 = Time.get_ticks_usec()
 	var tiles := PainterWaterTiles.tiles_of(src.field, changed)
-	job["tiles"] = tiles
-	job["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
+	out["tiles"] = tiles
+	out["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
 	var t2 := Time.get_ticks_usec()
-	job["images"] = _images(src.field, WaterFieldNative.pack_textures(src.field, DEPTH_FLOOR))
-	job["worker_ms"] = {
-		"update": job["ms"],
-		"arrival": job.get("arrival_ms", 0.0),
+	out["images"] = _images(src.field, WaterFieldNative.pack_textures(src.field, DEPTH_FLOOR))
+	out["worker_ms"] = {
+		"update": out["ms"],
+		"arrival": out.get("arrival_ms", 0.0),
 		"tiles": (t2 - t1) / 1000.0,
 		"pack": (Time.get_ticks_usec() - t2) / 1000.0,
 	}
@@ -849,8 +866,12 @@ func _install_source_job(job: Dictionary) -> void:
 	if not _next.is_empty() and _task < 0:
 		var next := _next
 		_next = {}
-		_start_source_job(next["snap"], next["rect"], bool(next.get("settled", false)))
-		_job["sample"] = int(next.get("sample", -1))
+		_start_source_job(
+			next["snap"],
+			next["rect"],
+			bool(next.get("settled", false)),
+			int(next.get("sample", -1)),
+		)
 
 
 ## The arrival's texture on the material (fld_arr) and its switch on (arr_on).
