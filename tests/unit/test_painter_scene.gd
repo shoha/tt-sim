@@ -307,6 +307,13 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 	assert_eq(_props(env), before, "every Environment property is back")
 
 
+## The valley air keeps today's glaze (mode 0) and the directions' strength 1 until the owner picks.
+func test_air_defaults_keep_the_glaze() -> void:
+	var air := PainterAir.new()
+	assert_eq(air.mode, 0, "the round 7 glaze stays the default")
+	assert_eq(air.strength, 1.0, "the directions (modes 1 to 4) take their round 8 amounts")
+
+
 ## The air pass's far darks: the screen edges' depths on the ground's middle plane. Pure.
 func test_air_edge_depths() -> void:
 	# A camera 10 m up looking 45 degrees down: depth grows along -basis.z, height falls by 0.707.

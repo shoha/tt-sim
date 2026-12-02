@@ -4028,8 +4028,11 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
 - Debug: `PainterAir.debug` 1 shows the valley amount (blue), 2 the far darks' distance (blue near,
   red far); the probe `tools/render_jobs/probes/atmo.gd` switches them with the dirs `air`,
   `dbgair` and `dbgairdist`.
-- Modes: `PainterAir.mode` 0 (the default) to 3 are the looks on the owner's board (probe dirs
-  `air`, `airA`, `airB`, `airC`); the pick removes the others.
+- Modes: `PainterAir.mode` 0 (the default) to 4 are the looks on the owner's board (probe dirs
+  `air`, `airA`, `airB`, `airC`, `airBC`); the pick removes the others. Mode 4 (look-air-pick,
+  2026-12-02) is B then C: C's haze is a mix and covers lit ground half as much as alone, so it
+  never adds B's gold twice. `PainterAir.strength` (1.0; the probe's `set` step key `strength`)
+  scales the height share of modes 1 to 4, each term capped; mode 0 ignores it.
 - Tests: `test_painter_scene.gd` (`test_valley_air_follows_the_sheet_by_the_hour`,
   `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`).
 
