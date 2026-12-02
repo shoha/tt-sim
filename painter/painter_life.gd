@@ -20,9 +20,9 @@ extends Node3D
 ## lowest ground samples of the map (a MIST_GRID ray grid over the map's own bounds, mist_grid(),
 ## its MIST_LOWS lowest hits, the probe's own random draws), PROBE_HEIGHT over whatever a downward
 ## ray first meets, in the hour's haze lifted toward a warm cream (mist_color(),
-## painter_mist_probe.gdshader). [member mist_edge] picks how they meet the banks. The sheet's
-## mist-amount sets their opacity while the sun stands east of noon, dusk-mist-amount after, so
-## the mist fades with the hour.
+## painter_mist_probe.gdshader), raised EDGE_RISE and feathered onto the banks (EDGE_FEATHER). They
+## draw after the water (MIST_PRIORITY). The sheet's mist-amount sets their opacity while the sun
+## stands east of noon, dusk-mist-amount after, so the mist fades with the hour.
 ##
 ## Both draw nothing under a perspective camera (the eye view). Motion runs on [member clock],
 ## advanced each frame or pinned by a render job's film (clock_override).
@@ -66,12 +66,17 @@ const MIST_MAX_AMOUNT := 0.8
 ## way on to a cream white, so the mist stays luminous and warm and never leans lilac or grey.
 const MIST_CREAM := Color(1.0, 0.97, 0.86)
 const MIST_WARM := 0.6
-## mist_edge 1 (life round 11, an A/B for the owner): the ribbons EDGE_RISE metres higher, faded out
-## over EDGE_FEATHER metres of depth as the ground behind them comes up to meet them, so the mist
-## spills a metre or three onto the banks and thins where they rise, where at 0 the bank cuts the
-## flat ribbon in a hard line at the waterline.
+## The ribbons' edge on the banks (life round 11's B, the owner's pick on board item 124: "feathers
+## onto the bank"): EDGE_RISE metres higher, faded out over EDGE_FEATHER metres of depth as the
+## ground behind them comes up to meet them, so the mist spills a metre or three onto the banks and
+## thins where they rise. Flat and unfeathered, the bank cut each ribbon in a hard line.
 const EDGE_RISE := 0.5
 const EDGE_FEATHER := 1.4
+## The mist's render priority: after the water (priority 0). The water is drawn per 32-cell tile,
+## each its own transparent instance sorted against the one ribbon MultiMesh, so at priority 0 every
+## tile nearer the camera than the ribbons' centre drew over them and cut the mist in a straight
+## line at the tile's seam (look-atmosphere-2, the owner's "sharp edges" in board item 123).
+const MIST_PRIORITY := 1
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
 const CLOCK_WRAP := 3600.0
 ## Physics frames to wait before the rays (bodies added this frame are not in the space yet), and
@@ -86,9 +91,6 @@ const DRIFT_MARGIN := 8.0
 static var enabled := true
 ## A render job's film pins the clock here, seconds; below 0 the node keeps its own.
 static var clock_override := -1.0
-## The mist's edge on the banks (life round 11): 0 the waterline (the default), 1 feathered
-## (EDGE_RISE, EDGE_FEATHER). A switch for side-by-side looks; takes effect at the next draw().
-static var mist_edge := 0
 
 ## The motion clock, seconds (wraps at CLOCK_WRAP).
 var clock := 0.0
@@ -117,6 +119,9 @@ func _init() -> void:
 	top_level = true
 	_mote_material.shader = load(MOTE_SHADER)
 	_mist_material.shader = load(MIST_SHADER)
+	_mist_material.render_priority = MIST_PRIORITY
+	_mist_material.set_shader_parameter(&"rise", EDGE_RISE)
+	_mist_material.set_shader_parameter(&"feather", EDGE_FEATHER)
 	set_physics_process(false)
 
 
@@ -150,8 +155,7 @@ func place(map_bounds: AABB, span: Vector2) -> void:
 
 ## Draws the hour's life in [param mood] of sheet [param sheet_id] for a sun [param elevation]
 ## degrees up, [param morning] while it stands east of noon: the sheet's amounts (life_amounts()),
-## the mist in the hour's air (mist_color()) with its edge (mist_edge). Hidden when neither shows
-## or life is switched off.
+## the mist in the hour's air (mist_color()). Hidden when neither shows or life is switched off.
 func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> void:
 	var sheet: Dictionary = PainterSheet.load_sheet(sheet_id)
 	var amounts := life_amounts(sheet, mood, elevation, morning) if enabled else Vector2.ZERO
@@ -162,8 +166,6 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 	if sheet.has(mood):
 		_mist_material.set_shader_parameter(&"mist_color", mist_color(sheet, mood, elevation))
 	_mist_material.set_shader_parameter(&"amount", mist_amount * MIST_OPACITY)
-	_mist_material.set_shader_parameter(&"rise", EDGE_RISE if mist_edge == 1 else 0.0)
-	_mist_material.set_shader_parameter(&"feather", EDGE_FEATHER if mist_edge == 1 else 0.0)
 	if _mist != null:
 		_mist.visible = mist_amount > 0.0
 
