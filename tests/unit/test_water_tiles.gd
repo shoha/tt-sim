@@ -337,6 +337,13 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	# CI's runner starts the release's conversion only after the idle frames: the shrink stands
 	# until it has landed, so the handover sees it (round 5, run 46889104857).
 	await _until_landed(te, true)
+	# The step that lands the conversion ran hand_over while it was still pending (hand_over counts
+	# shrinks only once nothing is pending): one more frame with the shrink standing lets it count
+	# (main's CI run 46898238444 lifted the shrink first and the give-way never went).
+	te.step()
+	await get_tree().process_frame
+	gut.p("fourth release, the shrink seen: " + _bridge_state(te))
+	assert_true(TerraBridgeLive._handover_seen, "the hand-over saw the regeneration's shrink")
 	ScatterShrink.running -= 1
 	await _until_landed(te, true)
 	te.step()
@@ -420,6 +427,7 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	te.step()
 	await get_tree().process_frame
 	gut.p("press behind a derive, a shrink running: " + _bridge_state(te))
+	assert_true(TerraBridgeLive._handover_seen, "the hand-over saw the regeneration's shrink")
 	ScatterShrink.running -= 1
 	te.step()
 	gut.p("press behind a derive, the shrinks over: " + _bridge_state(te))
