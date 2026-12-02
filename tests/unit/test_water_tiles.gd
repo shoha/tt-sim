@@ -103,6 +103,89 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 	assert_false((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "nothing moved, no rect")
 
 
+## The tiles a derive-sample rect touches, clipped to the grid (WaterGrid.upload's rule).
+func _tiles_of(r: Rect2i, tx: int, ty: int) -> Array[int]:
+	var out: Array[int] = []
+	if not r.has_area():
+		return out
+	for j in range(maxi(r.position.y / WaterGrid.TILE, 0), mini((r.end.y - 1) / WaterGrid.TILE, ty - 1) + 1):
+		for i in range(maxi(r.position.x / WaterGrid.TILE, 0), mini((r.end.x - 1) / WaterGrid.TILE, tx - 1) + 1):
+			out.append(j * tx + i)
+	return out
+
+
+## The derive-sample rect of the document samples whose WL differs between `a` and `b`, grown by two.
+func _wl_moved(a: PackedFloat32Array, b: PackedFloat32Array, doc_w: int) -> Rect2i:
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-1, -1)
+	for k in a.size():
+		if a[k] != b[k]:
+			lo = Vector2i(mini(lo.x, k % doc_w), mini(lo.y, k / doc_w))
+			hi = Vector2i(maxi(hi.x, k % doc_w), maxi(hi.y, k / doc_w))
+	if hi.x < 0:
+		return Rect2i()
+	return Rect2i(lo * 2, (hi - lo) * 2 + Vector2i.ONE).grow(2)
+
+
+## Card water-held-tiles: a held pond's replace that leaves the level standing but carves new water
+## into the tile row next door (cells its old reach already held at the level, dry over higher
+## ground, so WL does not move there) still names those tiles in wl_rect, and a grid that uploads the
+## named tiles holds the derive's kind 7 after every landing.
+func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var doc := MapDocument.new()
+	doc.size_cells = Vector2i(40, 40)
+	var gd := TerraCore.grid_for(doc)
+	var n: RefCounted = TerraCore.make_derive_grid(gd["size"], gd["extent"])
+	n.call("set_prim", 9, TerraCore.PLANE, PackedFloat32Array([2.0, 0.0, 0.0]))
+	n.call("derive_full")
+	n.call("set_held", true)
+	var g: Dictionary = n.call("grid")
+	var tx := int(n.call("tiles_x"))
+	var ty := int(n.call("tiles_y"))
+	var doc_w := (int(g.w) - 1) / 2 + 1
+	# The tile row boundary near the middle, in map z.
+	var zb: float = (g.origin as Vector2).y + (ty / 2) * WaterGrid.TILE * (g.step as Vector2).y
+	var layers: Array[PackedByteArray] = []
+	for t in tx * ty:
+		layers.append(n.call("tile_bytes", t, WaterGrid.KIND_WATER))
+	# A capsule south of the boundary, then one just north of it that carves back across it.
+	var landings: Array[PackedFloat32Array] = [
+		PackedFloat32Array([-4.0, zb + 2.5, 4.0, zb + 2.5, 1.5]),
+		PackedFloat32Array([-3.0, zb - 1.0, 3.0, zb - 1.0, 1.5]),
+	]
+	var pond := PackedFloat32Array([0.6])
+	var wl := PackedFloat32Array()
+	wl.resize(doc_w * ((int(g.h) - 1) / 2 + 1))
+	n.call("write_doc", "WL", Rect2i(), wl)
+	var centre := (int(round((zb + 2.5 - (g.origin as Vector2).y) / (g.step as Vector2).y)) / 2) * doc_w + int(round(-(g.origin as Vector2).x / (g.step as Vector2).x)) / 2
+	var missed_by_wl := 0
+	for k in landings.size():
+		pond.append_array(landings[k])
+		n.call("set_prim", 5, TerraCore.POND_DABS, pond)
+		var out: Dictionary = n.call("derive")
+		var before := wl.duplicate()
+		n.call("write_doc", "WL", Rect2i(), wl)
+		var rect: Rect2i = out.get("wl_rect", Rect2i())
+		var named := _tiles_of(rect.grow(1) if rect.has_area() else rect, tx, ty)
+		var by_wl := _tiles_of(_wl_moved(before, wl, doc_w), tx, ty)
+		var off: Array[int] = []
+		for t in tx * ty:
+			var want: PackedByteArray = n.call("tile_bytes", t, WaterGrid.KIND_WATER)
+			if want != layers[t] and not by_wl.has(t):
+				missed_by_wl += 1
+			if named.has(t):
+				layers[t] = want
+			if layers[t] != want:
+				off.append(t)
+		assert_eq(off, [] as Array[int], "landing %d: the named tiles hold every moved layer" % k)
+		if k > 0:
+			assert_eq(wl[centre], before[centre], "landing %d: the level stands" % k)
+	assert_gt(missed_by_wl, 0, "a landing moved a layer where WL did not move")
+
+
 ## World point of map XZ `p` on the ground as drawn now.
 func _at(e: AuthoringEditor, p: Vector2) -> Vector3:
 	var w := e.to_world(Vector3(p.x, 0.0, p.y))
