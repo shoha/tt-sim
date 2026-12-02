@@ -114,6 +114,27 @@ func test_one_clear_in_the_heading() -> void:
 	assert_true(pane._clear_button.disabled)
 
 
+## The Color pane shares the Look heading (_add_look_heading): Defaults shown but off at its
+## defaults, and the heading row keeps one height once a change turns it on.
+func test_color_heading_keeps_one_height() -> void:
+	var model := EnvironmentEditModel.new()
+	model.load_from("outdoor_day", {}, {})
+	var pane := ColorPane.new()
+	pane.set_model(model)
+	add_child_autofree(pane)
+	pane.load_state(LevelVisualState.new())
+	var header := pane.find_child("Header", true, false) as HBoxContainer
+	await wait_process_frames(1)
+	var line := header.size.y
+	assert_gt(line, 0.0, "the heading row is laid out")
+	assert_true(pane.clear_button.visible, "shown at defaults")
+	assert_true(pane.clear_button.disabled, "but off")
+	model.set_override("glow_intensity", 1.4)
+	assert_false(pane.clear_button.disabled)
+	await wait_process_frames(1)
+	assert_eq(header.size.y, line, "the Color heading row is one height at defaults and changed")
+
+
 ## The Look dropdown takes the row's free width: the label stands at its words, so a name that
 ## fits (Outdoor Day) is never ellipsized with room left beside it.
 func test_the_look_dropdown_takes_the_free_width() -> void:
