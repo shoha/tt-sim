@@ -84,14 +84,16 @@ static func set_map_well(
 	var had_picture := picture.texture != null
 	var same := picture.texture == texture
 	picture.texture = texture
-	if same and PictureDevelop.is_developing(picture):
-		return
-	PictureDevelop.finish(picture)
+	var running: Variant = LevelCard.develop_script(false)
+	if running != null:
+		if same and running.is_developing(picture):
+			return
+		running.finish(picture)
 	placeholder.visible = texture == null
 	if texture == null:
 		placeholder.paint(key, mood, title)
 	elif develop:
-		PictureDevelop.develop(picture, placeholder, had_picture)
+		LevelCard.develop_script(true).develop(picture, placeholder, had_picture)
 
 
 ## Fade a map well's picture into the well (`on`: a map missing from the library), or not.
