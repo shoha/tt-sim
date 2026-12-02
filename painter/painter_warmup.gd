@@ -204,11 +204,9 @@ static func covered_shaders() -> PackedStringArray:
 	var all := base_shaders()
 	all.append_array(bare_shaders())
 	all.append(SKY)
-	# The air's life (PainterLife): not yet warmed, compiled on the first Painted draw (TODO).
+	# The air's life (PainterLife): the motes and the mist ribbons, sampled in collect().
 	all.append(PainterLife.MOTE_SHADER)
 	all.append(PainterLife.MIST_SHADER)
-	all.append(PainterLife.MIST_PROBE_SHADER)
-	all.append(PainterLife.MIST_FOG_SHADER)
 	return all
 
 
@@ -402,10 +400,6 @@ static func collect(bare: bool) -> Array[Dictionary]:
 	_add(samples, "life_mist", PainterLife.MIST_SHADER, LAYOUT_PLAIN, 0)
 	_add(samples, "life_mote", PainterLife.MOTE_SHADER, LAYOUT_PLAIN, 0)
 	samples[-1]["multimesh"] = true
-	# Life round 10's mist modes: the probe's ribbons are plain meshes. The fog shader draws through a
-	# FogVolume, not a mesh, so its sample only lists it (TODO: compile it beside SKY instead).
-	_add(samples, "life_mist_probe", PainterLife.MIST_PROBE_SHADER, LAYOUT_PLAIN, 0)
-	_add(samples, "life_mist_fog", PainterLife.MIST_FOG_SHADER, LAYOUT_PLAIN, 0)
 	return samples
 
 

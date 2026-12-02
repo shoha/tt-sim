@@ -4028,5 +4028,29 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
 - Debug: `PainterAir.debug` 1 shows the valley amount (blue), 2 the far darks' distance (blue near,
   red far); the probe `tools/render_jobs/probes/atmo.gd` switches them with the dirs `air`,
   `dbgair` and `dbgairdist`.
+- Modes: `PainterAir.mode` 0 (the default) to 3 are the looks on the owner's board (probe dirs
+  `air`, `airA`, `airB`, `airC`); the pick removes the others.
 - Tests: `test_painter_scene.gd` (`test_valley_air_follows_the_sheet_by_the_hour`,
   `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`).
+
+## Life (card look-atmosphere, 2026-12-02; look-pending)
+
+`painter/painter_life.gd` (PainterLife, a top-level Node3D) draws sunlit motes and a morning mist on
+the water under Painted in the table view; nothing under the eye view's perspective camera.
+`LevelEnvironmentManager._draw_life()` makes it beside the WorldEnvironment on the first Painted
+take, places it over the map at each fit (`place()`) and draws the hour at each take (`draw()`).
+
+- Motes: one MultiMesh of billboards (`painter_mote.gdshader`, 0.13 per m2, 200 to 6000), lit by the
+  sun alone, drifting down the wind in patches; the sheet's `mote-amount` (0 to 1) is the share shown.
+- Mist: 18 flat ribbons over the 40 lowest hits of a 28 x 28 ground ray grid, 0.35 m over the first
+  surface (the probe's own placement and random draws), `painter_mist_probe.gdshader`. Colour: the
+  hour's haze lifted 0.55 to white, then 0.6 on to cream (1, 0.97, 0.86). Opacity: `mist-amount`
+  before noon, `dusk-mist-amount` after (0 to 0.8), times 0.5 / 0.64.
+- `PainterLife.mist_edge`: 0 (the default) the bank cuts the ribbons at the waterline; 1 lifts them
+  0.5 m and feathers them out over 1.4 m of rising ground (probe dir `edge1`; on the owner's board).
+  Life round 10's other mist designs (a FogVolume per water, mist painted into the water and ground
+  shaders, round 9's wisps) were removed at merge prep.
+- Switches for render jobs: `PainterLife.enabled` (probe dir `glife`) and `clock_override` (film).
+- Cost: about +0.1 ms on a 3.1 to 3.4 ms GPU frame at 7:15 (render-job arms, not the pinned
+  procedure; within the 0.15 to 0.25 ms drift of each run). Warmed by PainterWarmup's samples.
+- Tests: `test_painter_life.gd`.

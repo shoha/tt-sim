@@ -108,8 +108,6 @@ instance uniform bool water_skirt_fade = false;
 uniform int skirt_seed = 0;
 // True once a river leaves the map (SkirtExits.ribbon_material): skirt_half_extent is then the map's.
 uniform bool p_exit = false;
-#include "res://painter/shaders/painter_life_mist.gdshaderinc"
-
 global uniform bool water_quality_skip_fine_detail;
 global uniform vec4 foliage_sun;
 
@@ -1769,11 +1767,6 @@ if (fieldv && (shade_opt & 4) != 0) {
 	vec3 emit_col = mix(p_foam, p_glint, glint * step(foam, glint));
 	f_lit = x;
 	f_shd = x * p_shade_mul;
-	// Life round 10, mist_mode 2: the painted mist lifts the water toward a cool white (in the shade
-	// too, a little less: it is light in the air, not a lit surface).
-	float life_m = life_mist_cover(world_pos.xz);
-	f_lit = life_mist_apply(f_lit, life_m);
-	f_shd = life_mist_apply(f_shd, life_m * 0.85);
 	ALBEDO = vec3(1.0 - emit_k);
 	EMISSION = emit_col * emit_k;
 	ROUGHNESS = 1.0;
