@@ -199,22 +199,24 @@ var far_from := 0.35
 var ground_mid := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
-## The valley air's look (round 8, three directions for the owner to choose from; 0 stays the
-## default until then): 0 the glaze above; 1 coloured light in the shade (low shade lifted by a
-## bounded amount toward a saturated hour colour, value contrast compressed a little, lit ground
-## barely touched); 2 golden light on lit ground (the glaze made visible, lit pixels only); 3 a
-## light haze (shade and, less, lit ground mixed toward a light hour colour of chroma 0.06 or
-## more, at about a third of round 1's fog). Modes 1 to 3 fall off with the height share to the
-## power 1.5, take nearly the same strength at every hour (so each hour's colour shows), and hold
-## chroma back on ground already leaning toward the air's hue (sand). 4 is B and C together
+## The valley air's look (round 8, three directions for the owner to choose from; the owner picked
+## 4 at strength 1.75 on 2026-12-02, board 138 to 142): 0 the round 7 glaze above; 1 coloured
+## light in the shade (low shade lifted by a bounded amount toward a saturated hour colour, value
+## contrast compressed a little, lit ground barely touched); 2 golden light on lit ground (the
+## glaze made visible, lit pixels only); 3 a light haze (shade and, less, lit ground mixed toward
+## a light hour colour of chroma 0.06 or more, at about a third of round 1's fog). Modes 1 to 3
+## fall off with the height share to the power 1.5, take nearly the same strength at every hour
+## (so each hour's colour shows), and hold chroma back on ground already leaning toward the air's
+## hue (sand). 4 is B and C together
 ## (look-air-pick, 2026-12-02: the owner kept both): B's gold on lit ground, then C's haze in front
 ## of it, at half its cover on lit ground so the gold still reads (the haze is a mix, so it never
 ## adds the gold twice); the shade and the distance take C whole.
-var mode := 0
+var mode := 4
 ## The valley-air directions' strength (modes 1 to 4; mode 0 ignores it): a multiplier on the
 ## height share, 1 the round 8 amounts. Each term is capped, so a strength near 2 saturates a term
-## at the lowest ground rather than overshooting the air's colour.
-var strength := 1.0
+## at the lowest ground rather than overshooting the air's colour. 1.75 is the owner's pick
+## ("Stronger", board 142).
+var strength := 1.75
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null
 

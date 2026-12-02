@@ -307,11 +307,11 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 	assert_eq(_props(env), before, "every Environment property is back")
 
 
-## The valley air keeps today's glaze (mode 0) and the directions' strength 1 until the owner picks.
-func test_air_defaults_keep_the_glaze() -> void:
+## The valley air is the owner's pick (2026-12-02, board 138 to 142): B and C together, stronger.
+func test_air_defaults_are_the_owners_pick() -> void:
 	var air := PainterAir.new()
-	assert_eq(air.mode, 0, "the round 7 glaze stays the default")
-	assert_eq(air.strength, 1.0, "the directions (modes 1 to 4) take their round 8 amounts")
+	assert_eq(air.mode, 4, "golden light on lit ground with the light haze in front of it")
+	assert_eq(air.strength, 1.75, "the stronger amount")
 
 
 ## The air pass's far darks: the screen edges' depths on the ground's middle plane. Pure.
