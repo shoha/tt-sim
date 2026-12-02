@@ -675,15 +675,17 @@ void fragment() {
 				// Round 7 (the owner: the darker bands too prominent): the log's form by soft light, not
 				// stripes. The underside a gentle shade that fades up the log (round 6's 0.7 band over a
 				// quarter of it read as a dark stripe per log), the crown a soft lift, and the gap a thin,
-				// soft line; the dark umber logs at a third.
+				// soft line; the dark umber logs at a third. Round 8 (procgen's flush log walls, crossed
+				// log ends at the corners): underside, crown and gap at two thirds, sunlit gap-to-crown
+				// measured 24 on the cabin's lit gable against the critic's 12-18.
 				float u = bd.w;
 				float gap = min(u, 1.0 - u) * cr;
 				float ljw = max(0.014, fw * 1.1);
-				wood_paint.w = (1.0 - smoothstep(0.0, 0.42, u)) * 0.3 * block;
+				wood_paint.w = (1.0 - smoothstep(0.0, 0.42, u)) * 0.2 * block;
 				dark += wood_paint.w;
 				// (Each log's crown its own brightness, round 6: equal crowns read as corrugation.)
-				light += smoothstep(0.45, 0.75, u) * (1.0 - smoothstep(0.85, 1.0, u)) * 0.2 * (1.0 + 0.8 * bd.z) * block;
-				wood_ridge.z = max(wood_ridge.z * 0.5, (1.0 - smoothstep(ljw * 0.3, ljw * 1.5, gap)) * 0.6 * block);
+				light += smoothstep(0.45, 0.75, u) * (1.0 - smoothstep(0.85, 1.0, u)) * 0.13 * (1.0 + 0.8 * bd.z) * block;
+				wood_ridge.z = max(wood_ridge.z * 0.5, (1.0 - smoothstep(ljw * 0.3, ljw * 1.5, gap)) * 0.4 * block);
 				wood_paint.y *= 0.35;
 			}
 			// Darker at the foot (splash and damp), silvered up the wall where the weather takes it.
