@@ -751,6 +751,21 @@ largest after 38 / 21.5). Cost: one valley-air redraw per frame for the 0.8 s, 2
 round's shadow probe (sun shadows off through the stroke) left the fall's release step as it was (69 /
 26.8): the dark bank that goes at the release is the held ground's own colour, not a stale caster.
 
+The fall's release step itself (card fall-handover-ground round 3) was the LINE: every held frame sent
+`gesture.line()` as drawn, while the release (`WaterBrush.end`) sent it through `through_rises()` (card
+painter-water-cut: points on a rise moved along the ray's ground track by the rise), so the release
+re-carved the upper river, its chute and banks in one frame: the held trench's dark rock walls became
+sand and grass and the chute's foam appeared. A probe that skipped each layer of the settled landing
+(carve, shade, bed, water, doc dressing) left the step in every case (59 to 85 pops), which ruled the
+settled layers out. Now the held frames send the same line (`WaterBrush._held_line`, the ground reader
+made once per stroke and reused by the release, the document being unwritten while the stroke is held),
+so the release sends nothing new. In-run A/B (static `WaterBrush.held_through_rises`, the fall off a tier
+sculpt): release R+0.03 s 72 / 29.4 and R+0.07 s 51 / 17.6 -> gone (largest after the release 19 / 7.3 at
+R+0.36 s, a tree's shadow; 18 / 6.9 at R+0.09 s along the water's edge); the draw's +1.2 s step 35 / 16.2
+-> gone too. Open: a one-frame white flash of the starting pool at press +0.2 s (19 blips / 10.4), not in
+the off case: likely the line crossing `StrokePath.MIN_LENGTH_M` (pool to river) with its moved points.
+The flat river (27 / 13.7 at R+0.37 s) is as before; the pond does not use the line.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on

@@ -101,6 +101,12 @@ const SURFACE_MIN_M := 0.02
 const SURFACE_TRIES := 4
 const SURFACE_MARCH := 8
 
+## True: a live river's held frames send the line through_rises() as the release does (card
+## fall-handover-ground), so the held carve stands where the finished one will. False: the line as
+## drawn (before it: the release moved the points on a rise and re-carved the river in one frame).
+## Only for A/B looks (tools/render_jobs); never set by the game.
+static var held_through_rises := true
+
 ## The tile (Shape), the depth class a stroke makes (WaterBody.Depth) and a river's flow
 ## speed (WaterBody speed).
 var shape: int = Shape.RIVER
@@ -132,6 +138,9 @@ var released_frame := -1
 var fill: String = LineRibbon.FILL
 
 var _refusal: String = ""
+## The held river's ground reader (ground_reader()), made once per stroke: the document a held
+## stroke reads is the one its release reads (the carve is written into it at the stroke's end).
+var _live_ground := Callable()
 ## The pond preview's shape (pond_shape()) and the dabs it was built from ([count, first, last]).
 var _pond_shape: Dictionary = {}
 var _pond_key: Array = []
@@ -476,6 +485,7 @@ func record_dab(hit: Vector3, dab_radius: float) -> void:
 func reset() -> void:
 	gesture.reset()
 	pond_dabs = PackedVector3Array()
+	_live_ground = Callable()
 
 
 ## The readout text now: when `erasing`, ERASE_TEXT with `erased_m`, the length of the rivers
@@ -794,7 +804,19 @@ func frame(brush: BrushTool) -> void:
 				_live_last = brush.hit
 			live.flush()
 		else:
-			live.river_frame(gesture.line(), radius(brush.get_radius()))
+			live.river_frame(_held_line(brush), radius(brush.get_radius()))
+
+
+## A live river's held line: the line a release now would carve (through_rises() over the gesture's
+## line, as end() sends it), so the release sends the line the last held frame did and re-carves
+## nothing; the line as drawn with `held_through_rises` off.
+func _held_line(brush: BrushTool) -> PackedVector2Array:
+	var line := gesture.line()
+	if not held_through_rises or line.size() < 2:
+		return line
+	if not _live_ground.is_valid():
+		_live_ground = ground_reader(brush.editor)
+	return through_rises(line, _live_ground, brush.ray_slant, brush.editor.map_scale())
 
 
 ## Keeps a pond stroke's dab for its preview.
@@ -813,9 +835,13 @@ func end(brush: BrushTool) -> void:
 		elif drawing:
 			var line := gesture.finish()
 			if not line.is_empty():
-				line = through_rises(
-					line, ground_reader(brush.editor), brush.ray_slant, brush.editor.map_scale()
+				# The held frames' reader when they made one, so the release's line is the last held one's.
+				var reader := (
+					_live_ground
+					if held_through_rises and _live_ground.is_valid()
+					else ground_reader(brush.editor)
 				)
+				line = through_rises(line, reader, brush.ray_slant, brush.editor.map_scale())
 				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
 			else:
 				brush.editor.terra.water_live.cancel()
