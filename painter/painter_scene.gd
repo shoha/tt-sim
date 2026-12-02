@@ -107,8 +107,13 @@ const SUN_PROPS: Array[StringName] = [
 	&"light_color", &"light_energy", &"shadow_blur", &"rotation", &"shadow_opacity"
 ]
 
+## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
+const GROUND_EASE_S := 0.8
+
 ## Valley air on (the default) or off: a debug switch for side-by-side looks (render jobs).
 static var valley_air_on := true
+## The eased ground range on (the default) or off: the in-run A/B's switch (render jobs, tests).
+static var ground_ease_on := true
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
@@ -127,6 +132,8 @@ var _sun: DirectionalLight3D = null
 var _sun_saved: Dictionary = {}
 var _sky: Sky = null
 var _material: ShaderMaterial = null
+## An eased set_ground()'s tween (null when none).
+var _ease: Tween = null
 
 
 ## Draws [param env] and [param sun] (either may be null) in [param mood] of sheet
@@ -232,14 +239,45 @@ func _apply_env(
 
 ## Remembers the map's ground range [param span] (lowest, highest; world metres) for the valley
 ## air (MapViewFit.refit through LevelEnvironmentManager.set_valley_ground) and redraws the valley
-## air at once while Painted holds the Environment with its own sky on (not over the eye view's).
-func set_ground(span: Vector2) -> void:
+## air while Painted holds the Environment with its own sky on (not over the eye view's): at once,
+## or with [param eased] (an edit that moved the range) over GROUND_EASE_S. The air's height
+## profile, its share and the far darks' middle all hang on the range, so a carve below the lowest
+## ground (a map's first river or fall) re-toned the whole view in one frame (card
+## fall-handover-ground round 2, 222 pops at the release's settle).
+func set_ground(span: Vector2, eased := false) -> void:
+	if _ease != null and _ease.is_valid():
+		_ease.kill()
+	_ease = null
 	if ground.is_equal_approx(span):
 		return
-	ground = span
-	if not is_instance_valid(_env) or _env_saved.is_empty() or applied.is_empty():
+	var tree := Engine.get_main_loop() as SceneTree
+	if not eased or not ground_ease_on or not _drawn() or tree == null:
+		_draw_ground(span)
 		return
-	if _env.sky != _sky:
+	_ease = tree.create_tween()
+	_ease.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_ease.tween_method(_draw_ground, ground, span, GROUND_EASE_S)
+
+
+## True while an eased set_ground() is still on its way.
+func easing_ground() -> bool:
+	return _ease != null and _ease.is_valid() and _ease.is_running()
+
+
+# True while the valley air is Painted's own to redraw (see set_ground()).
+func _drawn() -> bool:
+	return (
+		is_instance_valid(_env)
+		and not _env_saved.is_empty()
+		and not applied.is_empty()
+		and _env.sky == _sky
+	)
+
+
+# The valley air redrawn over ground range [param span] (an eased set_ground()'s every step).
+func _draw_ground(span: Vector2) -> void:
+	ground = span
+	if not _drawn():
 		return
 	var sheet: Dictionary = PainterSheet.load_sheet(String(applied["sheet"]))
 	var mood := String(applied["mood"])

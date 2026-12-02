@@ -307,6 +307,47 @@ func test_valley_air_settles_in_the_hollows_and_restores() -> void:
 	assert_eq(_props(env), before, "every Environment property is back")
 
 
+## An edit that moves the ground's range (a map's first river carves below its lowest ground) eases
+## the valley air to it over GROUND_EASE_S; a fit (eased false) still sets it at once (card
+## fall-handover-ground round 2: the jump re-toned the whole view in one frame, 222 pops).
+func test_an_edit_eases_the_valley_air_to_its_new_ground() -> void:
+	var manager := _manager("outdoor_day", 20.0)
+	var world := manager.get_world_environment()
+	world.environment.fog_height_density = 0.0
+	manager.set_valley_ground(Vector2(-2.0, 8.0))
+	RenderStyle.choice = RenderStyle.CHOICE_PAINTED
+	manager.apply_render_style()
+	var painter: PainterScene = manager.get("_painter")
+	var air: PainterAir = painter.air if painter != null else null
+	assert_not_null(air, "the air pass is made")
+	if air != null:
+		var old_top := -2.0 + 10.0 * PainterScene.VALLEY_TOP
+		var new_top := -4.0 + 12.0 * PainterScene.VALLEY_TOP
+		manager.set_valley_ground(Vector2(-4.0, 8.0), AABB(), true)
+		assert_true(painter.easing_ground(), "an edit's new range eases")
+		assert_almost_eq(air.top, old_top, 1e-4, "nothing moves in the edit's own frame")
+		await wait_seconds(PainterScene.GROUND_EASE_S * 0.5)
+		assert_between(air.top, new_top + 0.05, old_top - 0.05, "half way it is between")
+		await wait_seconds(PainterScene.GROUND_EASE_S * 0.5 + 0.2)
+		assert_false(painter.easing_ground())
+		assert_almost_eq(air.top, new_top, 1e-4, "it arrives at the new range")
+		assert_almost_eq(air.ground_mid, 2.0, 1e-4)
+		manager.set_valley_ground(Vector2(-2.0, 8.0))
+		assert_false(painter.easing_ground(), "a fit is not eased")
+		assert_almost_eq(air.top, old_top, 1e-4, "a fit sets the range at once")
+		PainterScene.ground_ease_on = false
+		manager.set_valley_ground(Vector2(-4.0, 8.0), AABB(), true)
+		PainterScene.ground_ease_on = true
+		assert_almost_eq(air.top, new_top, 1e-4, "the A/B switch off: at once")
+		# The ease's per-frame cost: one valley-air redraw (the only work it adds to a frame).
+		var t0 := Time.get_ticks_usec()
+		for i in 200:
+			painter.call("_draw_ground", Vector2(-4.0 + 0.01 * (i % 2), 8.0))
+		gut.p("valley air redraw: %.1f us per frame" % ((Time.get_ticks_usec() - t0) / 200.0))
+	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
+	manager.apply_render_style()
+
+
 ## The valley air is the owner's pick (2026-12-02, board 138 to 142): B and C together, stronger.
 func test_air_defaults_are_the_owners_pick() -> void:
 	var air := PainterAir.new()

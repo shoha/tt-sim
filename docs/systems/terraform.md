@@ -736,6 +736,21 @@ against 2.912 (-0.03), mid zoom with a river stroke held over the stones 2.967 a
 +1.2%, below the held phases' own drift of +0.15 to +0.20 ms). A sharded gate ran in another checkout
 through the run, so the wall frame (CPU-bound, about 9.2 ms held) is indicative only.
 
+A map's first water no longer re-tones the whole view (card fall-handover-ground round 2, 2026-12-02).
+Painted's valley air (`PainterScene`, the `PainterAir` pass) hangs on the ground's height range, and a
+stroke that carves below the lowest ground (any first river, fall or pond on a map) widens it when
+`AuthoringController._refresh_bounds_after_edit` refits the view after the settle. The air's top, its
+share and the far darks' middle jumped in that frame, a uniform tone step over every cell (ana: fall 223
+pops / 126 at R+0.44 s, flat river 158 / 63 at R+0.26 s, pond 265 / 140 at R+0.25 s). That refit now
+passes `eased` (`MapViewFit.refit(true)`, `LevelEnvironmentManager.set_valley_ground(..., true)`) and
+`PainterScene.set_ground` tweens the drawn range over `GROUND_EASE_S` (0.8 s, sine in-out); a map's fit,
+a view turn and Classic stay immediate. In-run A/B (static `PainterScene.ground_ease_on`): all three
+whole-screen events gone, the rest unchanged (fall release R+0.03 s 67 / 29.5 against 69 / 29.1; pond's
+largest after 38 / 21.5). Cost: one valley-air redraw per frame for the 0.8 s, 23 us on the CPU
+(`test_an_edit_eases_the_valley_air_to_its_new_ground`); the pass draws the same either way. The same
+round's shadow probe (sun shadows off through the stroke) left the fall's release step as it was (69 /
+26.8): the dark bank that goes at the release is the held ground's own colour, not a stale caster.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
