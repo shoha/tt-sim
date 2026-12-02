@@ -40,7 +40,7 @@ const PLANT_HIDE_B := &"live_water_b"
 const PLANT_HIDE_TEX := &"live_water_tex"
 ## How long the give-way takes to let go at the hand-over's release (live_water_b.y ramped from 1 to
 ## 0), so the plants it still bends unfold as they folded instead of in one frame (critic round 6).
-const RELEASE_FADE_S := 0.4
+const RELEASE_FADE_S := 0.5
 
 ## True while the plants' globals are on (tests; the render server's copy is not readable headless).
 static var plants_on := false
@@ -177,6 +177,7 @@ static func handed() -> bool:
 ## there (freed, the global would read an empty texture and let every plant go in one frame).
 static func release_plants(seconds := 0.0) -> void:
 	plants_on = false
+	ScatterArrival.settling = false
 	var layers := _handed_layers
 	_handed_layers = null
 	_stop_fade()
@@ -186,7 +187,9 @@ static func release_plants(seconds := 0.0) -> void:
 		return
 	_fading_layers = layers
 	_fade = tree.create_tween()
-	_fade.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	# Fast first, slow last: the plants' fold scales with the strength, so the last frames of the
+	# unfold move the least and it settles instead of stopping dead (card water-ring round 4).
+	_fade.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_fade.tween_method(func(s: float) -> void: _set_strength(s), _plant_b.y, 0.0, seconds)
 	_fade.tween_callback(func() -> void: _fading_layers = null)
 
@@ -224,6 +227,7 @@ func _set_plant_hide(on: bool) -> void:
 		release_plants()
 		return
 	plants_on = true
+	ScatterArrival.settling = true
 	_handed_layers = null  # a new stroke's grid takes a handed-over give-way over
 	_stop_fade()  # and one still fading out
 	var parent := get_parent() as Node3D

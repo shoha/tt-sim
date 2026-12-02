@@ -87,6 +87,49 @@ func test_plants_overshoot_and_settle() -> void:
 	assert_between(peak, 1.08, 1.12, "about 10 percent over full size")
 
 
+## Card water-ring round 4: the tufts a released Water stroke's finished scatter drops while the
+## give-way still holds the plants (a settle) inherit the size the held rule gave them and ease out
+## from it: no swell, the drawn area (size squared) falling by a smoothstep so the last frames take
+## the least (the back ease's collapse put the whole fold in its last two frames).
+func test_a_settle_shrink_starts_at_the_held_size_and_eases_out() -> void:
+	assert_almost_eq(ScatterArrival.settle_out(0.0), 1.0, 1e-6, "starts at the held size")
+	assert_almost_eq(ScatterArrival.settle_out(1.0), 0.0, 1e-6, "ends gone")
+	var steps := PackedFloat32Array()
+	var last := 1.0
+	for i in range(1, 21):
+		var area := pow(ScatterArrival.settle_out(i / 20.0), 2.0)
+		assert_true(area <= last + 1e-6, "never swells")
+		steps.append(last - area)
+		last = area
+	var peak := 0.0
+	for s in steps:
+		peak = maxf(peak, s)
+	assert_lt(steps[19], peak * 0.25, "the last frame takes the least")
+	assert_lt(steps[0], peak * 0.25, "and so does the first")
+	var code := _expanded("res://shaders/wind_foliage_grow.gdshaderinc")
+	assert_string_contains(code, "return sqrt(1.0 - t * t * (3.0 - 2.0 * t));")
+	assert_string_contains(code, "const float GROW_SETTLE = %.1f;" % ScatterArrival.SETTLE_MARK)
+	# shrink_out marks a settle's node while the give-way holds the plants, and only then.
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	for held: bool in [true, false]:
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		_map.add_child(node)
+		var was := ScatterArrival.settling
+		ScatterArrival.settling = held
+		var tween := node.create_tween()
+		ScatterArrival.shrink_out(tween, node, true, [Transform3D()], Vector3.ZERO, 0.0, 1.0)
+		ScatterArrival.settling = was
+		var clock: Vector2 = node.get_instance_shader_parameter(ScatterArrival.CLOCK_UNIFORM)
+		if held:
+			var want := -(ScatterArrival.SETTLE_SHRINK_SECONDS + ScatterArrival.SETTLE_MARK)
+			assert_almost_eq(clock.y, want, 1e-4, "a settle's shrink")
+		else:
+			assert_almost_eq(clock.y, -ScatterArrival.LIFE_SHRINK_SECONDS, 1e-4, "a brush's")
+		tween.kill()
+
+
 func test_rocks_drop_and_rebound() -> void:
 	assert_almost_eq(ScatterArrival.drop_height(0.0, 1.0), 1.0, 1e-6, "starts at its drop")
 	var fall := 1.0 - ScatterArrival.ROCK_SETTLE

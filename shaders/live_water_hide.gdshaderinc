@@ -83,15 +83,10 @@ float live_wet_rule(vec3 p) {
 }
 
 // What the finished scatter's water rule leaves of a plant whose ground point is world `p`, read from
-// the held wet dressing: 1.0 dry or with the live water off, 0.0 in the bed (and, for a species the
-// ring clears, on the sand ring); a mass species also eases out by its shoulder, the least of the
-// rule live_shoulder_m away along the four axes over its own (ScatterGround.held_shoulder_keep).
-// Mixed toward 1 by the strength, so a release's fade unfolds what it folded.
-float live_wet_keep(vec3 p) {
-	float s = live_give_strength();
-	if (s <= 0.0) {
-		return 1.0;
-	}
+// the held wet dressing at full strength: 1.0 dry, 0.0 in the bed (and, for a species the ring
+// clears, on the sand ring); a mass species also eases out by its shoulder, the least of the rule
+// live_shoulder_m away along the four axes over its own (ScatterGround.held_shoulder_keep).
+float live_wet_held(vec3 p) {
 	float own = live_wet_rule(p);
 	float kept = own;
 	if (live_shoulder_m > 0.0 && own > 0.0) {
@@ -101,7 +96,17 @@ float live_wet_keep(vec3 p) {
 			min(live_wet_rule(p + dz), live_wet_rule(p - dz)));
 		kept = own * smoothstep(LIVE_SHOULDER.x, LIVE_SHOULDER.y, min(least / own, 1.0));
 	}
-	return mix(1.0, kept, s);
+	return kept;
+}
+
+// live_wet_held mixed toward 1 by the strength (1.0 with the live water off), so a release's fade
+// unfolds what it folded in proportion to the strength.
+float live_wet_keep(vec3 p) {
+	float s = live_give_strength();
+	if (s <= 0.0) {
+		return 1.0;
+	}
+	return mix(1.0, live_wet_held(p), s);
 }
 const int LIVE_WATER_TILE = 64;
 

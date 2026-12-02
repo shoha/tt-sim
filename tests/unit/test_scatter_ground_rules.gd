@@ -466,5 +466,35 @@ func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
 	assert_string_contains(src, "instance uniform float live_shoulder_m = 0.0;")
 	assert_string_contains(src, "own * smoothstep(LIVE_SHOULDER.x, LIVE_SHOULDER.y")
 	# The release's fade: both per-vertex rules mix toward 1 by the strength (no 0.5 gate).
-	assert_string_contains(src, "return mix(1.0, kept, s);")
+	assert_string_contains(src, "return mix(1.0, live_wet_held(p), s);")
 	assert_string_contains(src, "LIVE_WATER_GIVE_DEPTH, depth), strength);")
+	# Round 4: the grass mark decides its fold at full strength and scales the fold by the strength,
+	# so the fade unfolds each tuft in proportion instead of crossing the fold's ease at once.
+	var mark := FileAccess.get_file_as_string("res://painter/shaders/painter_grass_mark.gdshader")
+	assert_string_contains(mark, "float fold = (1.0 - smoothstep(0.35, 0.65, foot)) * give;")
+	assert_false(mark.contains("live_wet_keep(root"), "no strength-mixed keep under the fold's ease")
+
+
+## Card water-ring round 4: the held keep and the finished keep agree along a fixture river's bank
+## (a straight channel 2 m wide with a sand ring to 4 m, the finished density thinning only by the
+## water as in a fresh map), for a mass tuft every 0.1 m: the held twin over the held dressing
+## equals the finished shoulder keep within 1e-5, so nothing the finished scatter keeps is held
+## folded.
+func test_the_held_keep_agrees_with_the_finished_one_along_a_river() -> void:
+	var shoulder := 1.2
+	for role: int in [ScatterGround.ROLE_COVER, ScatterGround.ROLE_TALL_COVER]:
+		var keep_at := func(at: Vector2, r: int) -> float:
+			var d := absf(at.y)
+			var bed := 1.0 - smoothstep(0.8, 1.0, d)
+			return ScatterGround.held_wet_keep(r, bed, 1.0 - smoothstep(2.5, 4.0, d))
+		var ctx := {"species_density_at": keep_at}
+		var entry := {"ground_role": role, "mass_zone": {"shoulder": shoulder}}
+		for i in 80:
+			var at := Vector2(0.37 * i, 0.5 + 0.1 * i)
+			var own: float = keep_at.call(at, role)
+			var probes := PackedFloat32Array()
+			for dir: Vector2 in ScatterMass.SHOULDER_DIRS:
+				probes.append(keep_at.call(at + dir * shoulder, role))
+			var finished := own * ScatterMass.shoulder_keep(ctx, entry, at.x, at.y)
+			var held := ScatterGround.held_shoulder_keep(own, probes)
+			assert_almost_eq(held, finished, 1e-5, "role %d at %s" % [role, at])

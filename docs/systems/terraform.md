@@ -670,7 +670,7 @@ over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back
 landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, the release fade.
 
 The release fade (card water-ring round 3): `live_water_b.y` is the give-way's strength, eased from 1 to 0
-over `RELEASE_FADE_S` (0.4 s, sine in-out, `WaterGrid.strength()`, `fading()`), and `live_wet_keep` and
+over `RELEASE_FADE_S` (0.5 s, quad ease-out since round 4, `WaterGrid.strength()`, `fading()`), and `live_wet_keep` and
 `live_water_give` mix toward 1 by it, so a plant the finished scatter keeps but the hold had partly folded
 unfolds over the fade instead of snapping back in one frame (round 2's gate at 0.5 did that 0.2 s after
 the hand-over: pond worst box step 20.6, now 7.6; river 21.6, now 11.5). The handed water layers stay
@@ -688,6 +688,16 @@ rule `live_shoulder_m` away on four axes over its own (CPU twin `ScatterGround.h
 it the settle's shrinks folded the band about 1.2 s after the release. Its cost, in-run A/B (shoulder reads
 on and off in alternating 12-frame blocks, 1920x1080, vsync off, 2026-12-02): held pond GPU 3.69 against
 3.27 ms (+0.43 ms), 0.00 ms after the release (3.231 against 3.233), wall unchanged (CPU-bound stroke).
+
+The hand-over inherits the held state (card water-ring round 4): along a river's banks the held twin and the
+finished shoulder fold at the same place (a transect probe on the finished document), so what still changes at
+the settle is the regeneration's own drops and the fade's unfold, and both now ease per instance. A tuft the
+finished scatter drops while the give-way holds the plants (`WaterGrid.plants_on`) shrinks from the size the
+held rule gave it with no swell, its drawn area easing out over `ScatterArrival.SETTLE_SHRINK_SECONDS` 0.45
+(`grow_clock.y` below `-SETTLE_MARK`, twin `ScatterArrival.settle_out`; the brush's back-ease collapse put the
+whole fold in its last two frames), and the grass mark decides its fold at full strength (`live_wet_held`) and
+scales the fold by the strength (mixing the keeps first let every folded tuft cross the fold's ease in the same
+0.075 s). River worst box step R+0.8..2.0: main 31.5, round 3 23.0, round 4 7.7.
 
 The sand ring hides only the species the finished rule clears there: each AuthoredScatter
 chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
