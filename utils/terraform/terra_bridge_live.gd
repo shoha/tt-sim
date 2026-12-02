@@ -210,14 +210,18 @@ static func _attach(bridge: TerraBridge, derive: RefCounted, terrain: Node3D) ->
 
 
 ## The same-frame landing (TerraWaterLive.join): takes the held derive the brush started earlier in
-## this frame, waiting for it, and lands it before the draw. Returns the microseconds waited (-1:
-## none in flight).
-static func join(bridge: TerraBridge) -> int:
+## this frame and lands it before the draw, only if it is done; a derive still busy stays for the
+## next frame's held send, as without the join (-2). `wait` waits for it instead (W2b's join, kept
+## for the measuring job's A/B: it cost the held frame 3.4-5.3 ms of waiting, card perf-held-river).
+## Returns the microseconds waited (-1: none in flight).
+static func join(bridge: TerraBridge, wait := false) -> int:
 	var session := bridge.session
 	if session == null or not session.held_pending():
 		return -1
 	var t0 := Time.get_ticks_usec()
 	var busy := bool(session._derive.call("is_busy"))
+	if busy and not wait:
+		return -2
 	if not session.take_held(true):
 		return -1
 	var waited := Time.get_ticks_usec() - t0 if busy else 0
