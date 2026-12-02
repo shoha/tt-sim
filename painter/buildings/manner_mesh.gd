@@ -420,6 +420,8 @@ static func build(
 			cut_idx.append_array(PackedInt32Array(tri))
 	if bool(opts.get("fringe", true)):
 		_fringe(m, recs, colours, cut_idx)
+	if bool(opts.get("battens", false)):
+		PainterMannerBattens.add(m, cut_idx)
 	if cut:
 		_hand(m, opts)
 	for k in m.pos.size():

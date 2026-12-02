@@ -49,6 +49,10 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 
 uniform int pattern = 0;
 uniform int pick = 0;
+// How a board or log wall is drawn (PainterMannerHost.wood_manner; card look-wood-walls): 0 one dark
+// line per board, 1 boards drawn like the stones (p_boards), 2 boards suggested in broad weathered
+// bands (p_board_bands), 3 p_boards over battens in the mesh (PainterMannerMesh.battens).
+uniform int wood_manner = 0;
 uniform vec3 ramps[30];
 // A roof's: the OKLab of each ramp's middle tone in the mood a recipe's paint is read in
 // (PainterBuildings.paint_refs), what a roof piece with no record turns from to its own paint.
@@ -348,6 +352,73 @@ vec4 p_quoin(vec2 f, float cr, float ul, float fw, float seed) {
 	return vec4(max(beside, under) * 0.6 * dry, in_q * 0.32 * dry, (fract(h * 5.3) - 0.5) * 0.5, in_q);
 }
 
+// Boards drawn like the stones (wood_manner 1 and 3; card look-wood-walls: the board cottage read
+// thin beside the stone house). On a board frame `g` (x along the boards, y across them, metres)
+// boards about `cr` wide, each its own width (a joint wanders up to a sixth of a board either way;
+// on the joints of `relief`, where the mesh lays a batten), tone and value: about a third darker, a
+// quarter lighter. A lapped joint: a lit catch along the proud board's edge and a dark shadow line
+// under it on the next, both broken; a butt joint across half the boards, each at its own height; a
+// few broad, sparse grain strokes along the boards. With `relief` the joint lines give way to the
+// batten (its own tone, paler) and a shadow line beside it. Returns (dark, light, the board's value
+// shift, the share that is a batten).
+vec4 p_boards(vec2 g, float cr, float fw, float seed, bool relief) {
+	float t = g.y / cr;
+	float k = floor(t + 0.5);
+	float bk = relief ? k : k + (p_hash(vec3(k, seed, 31.0)) - 0.5) * 0.34;
+	float bi = t < bk ? k - 1.0 : k;
+	float d = (t - bk) * cr;
+	float h = p_hash(vec3(bi, seed, 33.0));
+	float h2 = p_hash(vec3(bi, seed, 35.0));
+	float drag = p_n2(vec2(g.x * 3.0, g.y * 14.0), seed);
+	float dry = mix(0.55, 1.0, smoothstep(0.3, 0.6, drag));
+	float jw = max(0.018, fw * 1.5);
+	float brk = step(0.25, p_n2(vec2(g.x * 0.8, k), seed + 3.0));
+	float bl = mix(1.3, 2.6, h2);
+	float by = fract(g.x / bl + h * 3.0) * bl;
+	float butt = (1.0 - smoothstep(jw * 0.5, jw, by)) * step(0.5, h2) * step(0.05, abs(d));
+	vec2 gs = p_strokes(g, cr * 0.5, 1.4, 0.3, 0.4, 0.6, seed + 7.0);
+	float dk = smoothstep(0.62, 0.68, h) * mix(0.3, 0.6, fract(h * 13.1)) * dry + butt * 0.5 + gs.x * 0.35;
+	float lt = (1.0 - smoothstep(0.24, 0.3, h)) * mix(0.3, 0.55, fract(h * 17.3)) * dry + gs.y * 0.25;
+	float z = fract(h * 3.7) - 0.5;
+	float batten = 0.0;
+	if (relief) {
+		batten = 1.0 - smoothstep(0.03, 0.04, abs(d));
+		float hb = p_hash(vec3(k, seed, 39.0));
+		float beside = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d - 0.036)) * step(0.036, d);
+		dk = mix(dk + beside * 0.5 * dry, smoothstep(0.7, 0.75, hb) * 0.3, batten);
+		lt = mix(lt, 0.25 + 0.2 * hb, batten);
+		z = mix(z, hb * 0.6 - 0.1, batten);
+	} else {
+		float lit_edge = (1.0 - smoothstep(jw * 0.6, jw * 1.3, -d)) * step(d, 0.0) * brk;
+		float shade = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d + (drag - 0.5) * 0.01)) * step(0.0, d);
+		dk += shade * 0.6 * mix(0.6, 1.0, brk);
+		lt += lit_edge * 0.45;
+	}
+	return vec4(dk, lt, z, batten);
+}
+
+// Boards suggested, not counted (wood_manner 2; card look-wood-walls): the boards gathered into
+// broad bands of weathered colour, three to six boards a band, each band its own value; a strong
+// drift of value across the wall (a sun-bleached stretch, a shaded one); a handful of seams picked
+// out confidently (every band's edge, a few boards' own) and the rest lost; a few long dry strokes.
+// On a board frame `g` as p_boards'. Returns (dark, light, the band's value shift, 0).
+vec4 p_board_bands(vec2 g, float cr, float fw, float seed) {
+	float t = g.y / cr;
+	float bi = floor(t);
+	float band = floor(p_n2(vec2(bi * 0.23, 0.5), seed) * 5.0);
+	float prev = floor(p_n2(vec2((bi - 1.0) * 0.23, 0.5), seed) * 5.0);
+	float bh = p_hash(vec3(band, seed, 41.0));
+	float jw = max(0.022, fw * 1.8);
+	float run = step(0.3, p_n2(vec2(g.x * 0.6, bi), seed + 2.0));
+	float pick_seam = band != prev ? 1.0 : step(0.82, p_hash(vec3(bi, seed, 43.0))) * run;
+	float seam = (1.0 - smoothstep(jw * 0.5, jw * 1.4, fract(t) * cr)) * pick_seam;
+	float drift = p_n2(vec2(g.y * 0.22, g.x * 0.3), seed + 45.0);
+	vec2 ws = p_strokes(g, cr * 1.5, 2.0, 0.25, 0.5, 0.5, seed + 9.0);
+	float dk = seam * 0.62 + smoothstep(0.5, 0.8, drift) * 0.35 + ws.x * 0.25 + smoothstep(0.6, 0.7, bh) * 0.3;
+	float lt = (1.0 - smoothstep(0.2, 0.5, drift)) * 0.4 + ws.y * 0.22 + (1.0 - smoothstep(0.3, 0.4, bh)) * 0.25;
+	return vec4(dk, lt, bh - 0.5, 0.0);
+}
+
 void fragment() {
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
@@ -409,6 +480,10 @@ void fragment() {
 	// A stone's own shift (the p_stones value, -0.5 to 0.5, where the stones are drawn): it also
 	// turns the stone's colour, warm or cool (card painter-look-houses3: a flat khaki-grey wall).
 	float stone_z = 0.0;
+	// A board's (or band's) own shift where wood_manner draws them, and how far its sun side is
+	// weathered to silver.
+	float wood_z = 0.0;
+	float wood_silver = 0.0;
 	int chim_base = 0;
 	if (code == 4 && pick >= 6) {
 		chim_base = (pick == 7 && ul < 0.5) || (pick == 6 && v_bld.x < 0.42) ? 12 : 0;
@@ -534,6 +609,32 @@ void fragment() {
 			// own way (pale ovals of light on the wall read as glare, card painter-buildings-fix2).
 			wob = mix(wob, 0.5 + st.z * 1.4, block);
 		}
+		if (wall && (pattern == 2 || pattern == 3) && wood_manner > 0) {
+			// Boards and logs drawn (wood_manner; card look-wood-walls), the board frame along the
+			// boards: a log wall's courses run along the wall, a board wall's boards up it.
+			vec2 g = pattern == 2 ? f : f.yx;
+			vec4 bd = wood_manner == 2
+				? p_board_bands(g, cr, fw, 3.0 + acc * 17.0)
+				: p_boards(g, cr, fw, 3.0 + acc * 17.0, wood_manner == 3);
+			if (code == 1 && wood_manner != 2) {
+				// Corner boards, as stone has quoins: a board 14 cm wide up each corner, paler,
+				// a dark line at its inner edge.
+				float cd = min(f.x, ul - f.x) + (p_n2(vec2(f.y * 3.0, acc), 15.0) - 0.5) * 0.01;
+				float cb = 1.0 - smoothstep(0.13, 0.14, cd);
+				float inner = (1.0 - smoothstep(0.01, 0.025, abs(cd - 0.145))) * (1.0 - cb);
+				bd = vec4(bd.x * (1.0 - cb) + inner * 0.55, mix(bd.y, 0.3, cb), mix(bd.z, 0.2, cb), bd.w);
+			}
+			block = 1.0 - smoothstep(0.15, 0.35, fw / cr);
+			dark += (bd.x - smoothstep(dab_hi, dab_hi + 0.1, bn) * dab) * block;
+			light += (bd.y - (1.0 - smoothstep(0.28, 0.38, bn)) * dab * 0.8) * block;
+			variant = clamp(variant + bd.z * 0.8 * block, 0.0, 1.0);
+			wood_z = bd.z * block;
+			// Darker at the foot (splash and damp), silvered up the wall where the weather takes it.
+			float up_share = clamp(f.y / max(vl, 1.0), 0.0, 1.0);
+			dark += (1.0 - smoothstep(0.0, 0.7, f.y)) * 0.22;
+			wood_silver = smoothstep(0.3, 1.0, up_share) * mix(0.35, 0.75, p_n2(f * vec2(0.35, 0.5) + acc * 5.0, 47.0));
+			wob = mix(wob, 0.5 + bd.z * 1.4, block);
+		}
 		if (fw < 0.3) {
 			if (face || code == 2) {
 				// The ruled line just inside each edge (a hip face's sides follow its taper),
@@ -573,7 +674,7 @@ void fragment() {
 					vec2 m = p_wash(f, cr, cr * 3.0, 0.3, 0.22, 0.5, 11.0 + acc * 9.0);
 					dark += m.x * 0.3 * broad * (1.0 - block * 0.5);
 					light += m.y * 0.3 * broad * (1.0 - block);
-				} else if (pattern == 2 || pattern == 3) {
+				} else if ((pattern == 2 || pattern == 3) && wood_manner == 0) {
 					vec2 g = pattern == 2 ? f : f.yx;
 					dark += p_line(g.y / cr, 0.12) * step(0.3, p_n2(vec2(g.x * 0.9, floor(g.y / cr)), 4.0)) * 0.55;
 				} else {
@@ -913,6 +1014,17 @@ void fragment() {
 			f_mid *= vec3(1.1, 1.01, 0.88);
 			f_shd *= vec3(0.9, 0.93, 1.3);
 		}
+	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner > 0) {
+		// Wood has colour too (card look-wood-walls): each board leans honey or grey and each
+		// building its own way; the sun side weathers to silver up the wall (wood_silver), the
+		// shade leans cool.
+		float z = clamp(wood_z * 2.0 + bk * 0.4, -1.2, 1.2);
+		f_lit *= vec3(1.0 + 0.06 * z, 1.0 + 0.01 * z, 1.0 - 0.1 * z);
+		f_mid *= vec3(1.0 + 0.05 * z, 1.0, 1.0 - 0.08 * z);
+		f_shd *= vec3(0.96, 0.98, 1.08);
+		vec3 grey = vec3(0.3, 0.55, 0.15);
+		f_lit = mix(f_lit, vec3(dot(f_lit, grey)) * vec3(1.03, 1.04, 1.09) * 1.12, wood_silver * (1.0 - cover));
+		f_mid = mix(f_mid, vec3(dot(f_mid, grey)) * vec3(0.99, 1.0, 1.06) * 1.05, wood_silver * 0.6 * (1.0 - cover));
 	} else if (slate) {
 		// Slate is luminous, not grey: its sun side warm, its body and shade a bluer violet.
 		float sc2 = 1.0 - cover;
