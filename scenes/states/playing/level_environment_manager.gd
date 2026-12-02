@@ -763,6 +763,21 @@ func set_valley_ground(ground: Vector2) -> void:
 	_valley_ground = ground
 	if _painter != null:
 		_painter.call("set_ground", ground)
+		_attach_air()
+
+
+## Puts Painted's air pass (PainterAir) in the WorldEnvironment's compositor once the painter has
+## made it. It stays there: outside Painted its amounts are 0 and it draws nothing.
+func _attach_air() -> void:
+	var effect: CompositorEffect = _painter.get("air") if _painter != null else null
+	if effect == null or not is_instance_valid(_world_environment):
+		return
+	var compositor := _world_environment.compositor
+	if compositor != null and compositor.compositor_effects.has(effect):
+		return
+	compositor = Compositor.new()
+	compositor.compositor_effects = [effect]
+	_world_environment.compositor = compositor
 
 
 ## Draws the light in the effective style. Under Classic it lets go of anything Painted held;
@@ -792,6 +807,7 @@ func _apply_render_style() -> void:
 	var sun: DirectionalLight3D = _sun_light if is_instance_valid(_sun_light) else null
 	var elevation := _sun_settings.elevation_degrees if _sun_settings != null else 45.0
 	var taken: bool = _painter.call("take", env, sun, style["sheet"], style["mood"], elevation)
+	_attach_air()
 	_after_style_change()
 	_publish_painted(
 		{"sheet": style["sheet"], "mood": style["mood"], "elevation": elevation} if taken else {}

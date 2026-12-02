@@ -79,6 +79,13 @@ const VALLEY_MIN_CHROMA := 0.03
 ## The share of the valley air the painted water takes (painter_water.gdshader): the lowest surface
 ## took the most air, and a cream or violet air over blue water read lilac-grey (round 3).
 const VALLEY_WATER_SHARE := 0.12
+## The air pass's far darks (PainterAir): their air's OKLCH lightness and least chroma (the sky's
+## hue), their full amount, the linear luminance knee and where up the screen's ground they start.
+const DARKS_L := 0.55
+const DARKS_MIN_CHROMA := 0.09
+const DARKS_AMOUNT := 0.7
+const DARKS_KNEE := 0.15
+const DARKS_FROM := 0.35
 ## Environment properties Painted writes (and restores).
 const ENV_PROPS: Array[StringName] = [
 	&"background_mode",
@@ -107,6 +114,8 @@ const SUN_PROPS: Array[StringName] = [
 
 ## Valley air on (the default) or off: a debug switch for side-by-side looks (render jobs).
 static var valley_air_on := true
+## Probe switch (round 6 comparison): the valley air as Godot's height fog instead of the air pass.
+static var valley_air_fog := false
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
@@ -115,6 +124,9 @@ var ground := Vector2.ZERO
 ## The published sun's weight while the key is aimed away from the level's sun (the true sun's:
 ## the fire's lights and the plants' ambient cut follow the real time of day), -1 otherwise.
 var key_weight := -1.0
+## The air pass (null until the valley air first draws); LevelEnvironmentManager puts it in the
+## WorldEnvironment's compositor.
+var air: PainterAir = null
 
 var _env: Environment = null
 var _env_saved: Dictionary = {}
@@ -162,6 +174,9 @@ func release_env() -> void:
 		_unlight_fog(_env)
 	_fog_saved = {}
 	_publish_water_air(Vector4.ZERO, Vector4.ZERO)
+	if air != null:
+		air.share = 0.0
+		air.darks = 0.0
 	if is_instance_valid(_env) and not _env_saved.is_empty():
 		_restore(_env, _env_saved)
 	_env_saved = {}
@@ -253,7 +268,8 @@ func _apply_valley(
 	var height_density := float(_env_saved.get(&"fog_height_density", env.fog_height_density))
 	var amount := valley_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
 	var fog := valley_fog(amount, ground) if is_zero_approx(height_density) else Vector2.ZERO
-	if fog.y <= 0.0:
+	_apply_air(sheet, mood, elevation, Vector2.ZERO if valley_air_fog else fog)
+	if fog.y <= 0.0 or not valley_air_fog:
 		env.fog_light_color = haze
 		env.fog_height = float(_env_saved.get(&"fog_height", env.fog_height))
 		env.fog_height_density = height_density
@@ -286,6 +302,32 @@ func _apply_valley(
 static func _publish_water_air(air: Vector4, tint: Vector4) -> void:
 	RenderingServer.global_shader_parameter_set(&"valley_air", air)
 	RenderingServer.global_shader_parameter_set(&"valley_air_tint", tint)
+
+
+# The air pass (PainterAir): the valley air on the height fog's profile [param fog] (Vector2.ZERO:
+# none) in the sheet's valley-air tone, and the far darks toward the sky's hue while the valley air
+# is on. The painted water draws after the pass, so it takes none of either.
+func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2) -> void:
+	if air == null:
+		if not valley_air_on:
+			return
+		air = PainterAir.new()
+	air.air = lab_of_lch(PainterSheet.lch_of_color(valley_air_color(sheet, mood, elevation)))
+	air.top = fog.x
+	air.falloff = fog.y
+	air.share = 1.0 - exp(-(fog.x - ground.x) * fog.y) if fog.y > 0.0 else 0.0
+	var sky := PainterSheet.lch_of_color(PainterSheet.tone(sheet, mood, "sky", elevation))
+	air.dark = lab_of_lch(Vector3(DARKS_L, maxf(sky.y, DARKS_MIN_CHROMA), sky.z))
+	air.darks = DARKS_AMOUNT if valley_air_on and not valley_air_fog else 0.0
+	air.knee = DARKS_KNEE
+	air.far_from = DARKS_FROM
+	air.ground_mid = (ground.x + ground.y) * 0.5
+
+
+## OKLab (L, a, b) of the OKLCH colour [param lch] (hue in degrees). Pure.
+static func lab_of_lch(lch: Vector3) -> Vector3:
+	var rad := deg_to_rad(lch.z)
+	return Vector3(lch.x, lch.y * cos(rad), lch.y * sin(rad))
 
 
 # Switches the fog off again where the valley air alone switched it on, unless something else (the

@@ -54,10 +54,29 @@ static func run(base: Node, step: Dictionary) -> String:
 						dirs.append(part)
 			else:
 				dirs = Array(raw)
-			# Round 3: valley air is the game's own (PainterScene); "valley" switches it on.
-			PainterScene.valley_air_on = dirs.has("valley")
+			# Round 3: valley air is the game's own (PainterScene); "valley" switches it on as
+			# Godot's height fog (round 5), "air" as the air pass (round 6, PainterAir), whose
+			# proofs are "dbgair" (the valley amount) and "dbgairdist" (the far darks' distance).
+			var proof := 1 if dirs.has("dbgair") else (2 if dirs.has("dbgairdist") else 0)
+			PainterScene.valley_air_on = dirs.has("valley") or dirs.has("air") or proof != 0
+			PainterScene.valley_air_fog = dirs.has("valley")
 			_manager(base).apply_render_style()
+			var painter: Object = _manager(base).get("_painter")
+			var air: Object = painter.get("air") if painter != null else null
+			if air != null:
+				air.set(&"debug", proof)
 			return rig.switch(dirs, step)
+		"hint":
+			# The "Your first strokes" card survives hide_ui after new_map: dismiss it through its
+			# own button's signal (never the mouse).
+			var shut := 0
+			for card in base.get_tree().root.find_children("*", "PanelContainer", true, false):
+				if not card is AuthoringWelcome or not card.is_visible_in_tree():
+					continue
+				for button in card.find_children("*", "Button", true, false):
+					(button as Button).pressed.emit()
+					shut += 1
+			return "hint: %d button(s) pressed" % shut
 		"luma":
 			return _luma(base, step)
 		"film":
@@ -192,11 +211,18 @@ static func _measure(step: Dictionary) -> String:
 		return "measure: no mask capture"
 	var hue: Array = step.get("hue", [200.0, 270.0])
 	var cmin := float(step.get("chroma", 0.05))
+	# Round 6: {rect: [x0, y0, x1, y1]} (shares of the frame) and {lmax} (the shade: lightness at
+	# or under it in the mask capture) narrow the pixels to one fixed patch.
+	var rect: Array = step.get("rect", [0.0, 0.15, 1.0, 1.0])
+	var lmax := float(step.get("lmax", 2.0))
 	var w := mask.get_width()
+	var h := mask.get_height()
 	var picked: Array[Vector2i] = []
-	for y in range(int(mask.get_height() * 0.15), mask.get_height(), 3):
-		for x in range(0, w, 3):
+	for y in range(int(h * float(rect[1])), int(h * float(rect[3])), 3):
+		for x in range(int(w * float(rect[0])), int(w * float(rect[2])), 3):
 			var lch := PainterSheet.lch_of_color(mask.get_pixel(x, y))
+			if lch.x > lmax:
+				continue
 			if lch.y >= cmin and lch.z >= float(hue[0]) and lch.z <= float(hue[1]):
 				picked.append(Vector2i(x, y))
 	var out := "measure %s: %d px" % [String(step.get("label", "")), picked.size()]
