@@ -11,6 +11,15 @@ uniform float clock = 0.0;
 uniform vec3 mist_color : source_color = vec3(0.92, 0.95, 1.0);
 uniform float amount = 0.0;
 uniform float scale = 0.18;
+// Life round 11, PainterLife.mist_edge 1: the ribbon raised `rise` metres (its basis only turns
+// about the vertical, so its own up is the world's), drawn `edge_spread` times as large so it
+// reaches past the water, and faded out over `feather` metres of depth as the ground behind it
+// comes up to meet it, so it spills onto the banks and thins where they rise. With feather 0 (the
+// default) it is the probe's ribbon exactly.
+uniform float rise = 0.0;
+uniform float feather = 0.0;
+uniform float edge_spread = 1.6;
+uniform sampler2D depth_tex : hint_depth_texture, filter_nearest;
 
 varying vec3 v_world;
 varying vec4 v_custom;
@@ -31,6 +40,10 @@ float vnoise(vec2 p) {
 }
 
 void vertex() {
+	if (feather > 0.0) {
+		VERTEX.xz *= edge_spread;
+	}
+	VERTEX.y += rise;
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	v_custom = INSTANCE_CUSTOM;
 }
@@ -45,6 +58,12 @@ void fragment() {
 	vec2 q = v_world.xz * scale + vec2(clock * 0.06, clock * 0.015) + v_custom.x * 17.0;
 	float n = vnoise(q) * 0.65 + vnoise(q * 2.3 - vec2(clock * 0.04, 0.0)) * 0.35;
 	float breathe = 0.75 + 0.25 * sin(clock * 0.35 + v_custom.x * 6.2831);
+	float bank = 1.0;
+	if (feather > 0.0) {
+		float depth = texture(depth_tex, SCREEN_UV).r;
+		vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
+		bank = smoothstep(0.0, feather, VERTEX.z - behind.z / behind.w);
+	}
 	ALBEDO = mist_color;
-	ALPHA = edge * smoothstep(0.3, 0.7, n) * amount * breathe;
+	ALPHA = edge * smoothstep(0.3, 0.7, n) * amount * breathe * bank;
 }

@@ -30,6 +30,10 @@ uniform float large = 0.5;
 uniform float drift_calm = 0.4;
 uniform float drift_sway = 2.0;
 uniform float patch_scale = 0.07;
+// The disc's centre at this share of its fall-off's peak (life round 11, the critic: each mote's
+// core read too hot, a near-white 30-55 px blot at 960x540): the core dims by 1 - core, the soft
+// halo hardly at all.
+uniform float core = 0.6;
 
 varying float v_alpha;
 
@@ -78,8 +82,9 @@ void vertex() {
 void fragment() {
 	float d = length(UV - 0.5) * 2.0;
 	float soft = 1.0 - smoothstep(0.0, 1.0, d);
+	float fall = soft * sqrt(soft);
 	ALBEDO = tint;
-	ALPHA = soft * sqrt(soft) * v_alpha;
+	ALPHA = fall * mix(1.0, core, fall) * v_alpha;
 }
 
 void light() {

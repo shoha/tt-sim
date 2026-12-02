@@ -91,10 +91,22 @@ const MIST_HUE := 0.15
 const MIST_TAIL := 0.6
 const MIST_OPACITY := 0.5 / 0.64
 const MIST_MAX_AMOUNT := 0.8
+## Life round 11 (the critic: a faint lilac cast at 7:00): the colour of MIST_PROBE's ribbons and
+## MIST_PAINTED's paint, the lifted haze taken MIST_WARM of the way on to a cream white, so it stays
+## luminous and warm and never leans lilac or grey.
+const MIST_CREAM := Color(1.0, 0.97, 0.86)
+const MIST_WARM := 0.6
+## mist_edge 1 (life round 11, an A/B for the owner): the ribbons EDGE_RISE metres higher, faded out
+## over EDGE_FEATHER metres of depth as the ground behind them comes up to meet them, so the mist
+## spills a metre or three onto the banks and thins where they rise, where at 0 the bank cuts the
+## flat ribbon in a hard line at the waterline.
+const EDGE_RISE := 0.5
+const EDGE_FEATHER := 1.4
 ## MIST_VOLUME: the fog box's height over the water and its reach past the water's box (metres),
 ## the fog's density (extinction per metre) per unit of the eased amount, and the light it adds of
-## its own per unit of its colour, so it reads luminous rather than grey.
-const FOG_HEIGHT := 1.2
+## its own per unit of its colour, so it reads luminous rather than grey. Round 11: a thin layer
+## hugging the water (it was 1.2 m), its density swept by fog_scale.
+const FOG_HEIGHT := 0.6
 const FOG_SPILL := 1.5
 const FOG_DENSITY := 0.9
 const FOG_GLOW := 0.25
@@ -126,6 +138,11 @@ static var clock_override := -1.0
 ## The mist's design (MIST_PROBE, MIST_VOLUME, MIST_PAINTED, MIST_WISPS; below 0 none), a switch
 ## for side-by-side looks (life round 10); takes effect at the next draw().
 static var mist_mode := MIST_PROBE
+## The mist's edge on the banks (life round 11): 0 the waterline (the default), 1 feathered
+## (EDGE_RISE, EDGE_FEATHER). A switch for side-by-side looks; takes effect at the next draw().
+static var mist_edge := 0
+## MIST_VOLUME's density sweep (life round 11): FOG_DENSITY is multiplied by this.
+static var fog_scale := 1.0
 
 ## The motion clock, seconds (wraps at CLOCK_WRAP).
 var clock := 0.0
@@ -230,14 +247,18 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 	# and the mist reads as burning off rather than gone by 10:00.
 	var eased := MIST_MAX_AMOUNT * pow(mist_amount / MIST_MAX_AMOUNT, MIST_TAIL)
 	var cool := MIST_COOL
+	var warm := MIST_CREAM
 	if sheet.has(mood):
 		cool = mist_color(sheet, mood, elevation)
 		var haze := PainterSheet.color_of_lch(PainterSheet.tone_lch(sheet, mood, "haze", elevation))
-		_probe_material.set_shader_parameter(&"mist_color", haze.lerp(Color.WHITE, MIST_LIFT))
+		warm = haze.lerp(Color.WHITE, MIST_LIFT).lerp(MIST_CREAM, MIST_WARM)
+		_probe_material.set_shader_parameter(&"mist_color", warm)
 		_mist_material.set_shader_parameter(&"mist_color", cool)
 	_probe_material.set_shader_parameter(&"amount", mist_amount * MIST_OPACITY)
+	_probe_material.set_shader_parameter(&"rise", EDGE_RISE if mist_edge == 1 else 0.0)
+	_probe_material.set_shader_parameter(&"feather", EDGE_FEATHER if mist_edge == 1 else 0.0)
 	_mist_material.set_shader_parameter(&"amount", eased * MIST_OPACITY)
-	_fog_material.set_shader_parameter(&"density", eased * FOG_DENSITY)
+	_fog_material.set_shader_parameter(&"density", eased * FOG_DENSITY * fog_scale)
 	_fog_material.set_shader_parameter(&"albedo", cool)
 	_fog_material.set_shader_parameter(&"emission", cool * FOG_GLOW)
 	var mode := mist_mode if visible and eased > 0.0 else -1
@@ -247,7 +268,7 @@ func draw(sheet_id: String, mood: String, elevation: float, morning: bool) -> vo
 	for fog in _fogs:
 		fog.visible = mode == MIST_VOLUME
 	_set_volumetric(mode == MIST_VOLUME)
-	_paint_surfaces(eased * PAINT_LIFT if mode == MIST_PAINTED else 0.0, cool)
+	_paint_surfaces(eased * PAINT_LIFT if mode == MIST_PAINTED else 0.0, warm)
 
 
 ## Vector2(the share of motes shown, the mist's strength) for [param mood] of [param sheet] at a

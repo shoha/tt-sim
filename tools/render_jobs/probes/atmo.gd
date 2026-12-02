@@ -67,13 +67,19 @@ static func run(base: Node, step: Dictionary) -> String:
 			PainterLife.enabled = dirs.has("glife")
 			# Life round 10: "mist0" to "mist3" pick PainterLife.mist_mode (0 without one),
 			# "mistoff" draws no mist (the motes stay).
+			# Life round 11: "edge1" feathers the ribbons onto the banks (PainterLife.mist_edge),
+			# "fog<n>" scales MIST_VOLUME's density n times (PainterLife.fog_scale).
 			PainterLife.mist_mode = PainterLife.MIST_PROBE
+			PainterLife.mist_edge = 1 if dirs.has("edge1") else 0
+			PainterLife.fog_scale = 1.0
 			for dir: Variant in dirs:
 				var key := String(dir)
 				if key == "mistoff":
 					PainterLife.mist_mode = -1
 				elif key.begins_with("mist") and key.substr(4).is_valid_int():
 					PainterLife.mist_mode = key.substr(4).to_int()
+				elif key.begins_with("fog") and key.substr(3).is_valid_int():
+					PainterLife.fog_scale = float(key.substr(3).to_int())
 			_manager(base).apply_render_style()
 			var painter: Object = _manager(base).get("_painter")
 			var air: Object = painter.get("air") if painter != null else null
@@ -390,7 +396,11 @@ static func _mist_info(base: Node) -> String:
 	var rig := _rig(base)
 	if rig != null:
 		for node in rig.get_children():
-			if node is MultiMeshInstance3D and (node as MultiMeshInstance3D).multimesh.mesh is PlaneMesh:
+			# QuadMesh is a PlaneMesh too (the probe's motes): only the ribbons' plain PlaneMesh.
+			var mesh: Mesh = (
+				(node as MultiMeshInstance3D).multimesh.mesh if node is MultiMeshInstance3D else null
+			)
+			if mesh is PlaneMesh and not mesh is QuadMesh:
 				found.append(node)
 	for node in found:
 		lines.append(_ribbon_line(node, boxes))

@@ -1772,8 +1772,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 	// Life round 10, mist_mode 2: the painted mist lifts the water toward a cool white (in the shade
 	// too, a little less: it is light in the air, not a lit surface).
 	float life_m = life_mist_cover(world_pos.xz);
-	f_lit = mix(f_lit, life_mist_color, life_m);
-	f_shd = mix(f_shd, life_mist_color * 0.85, life_m);
+	f_lit = life_mist_apply(f_lit, life_m);
+	f_shd = life_mist_apply(f_shd, life_m * 0.85);
 	ALBEDO = vec3(1.0 - emit_k);
 	EMISSION = emit_col * emit_k;
 	ROUGHNESS = 1.0;

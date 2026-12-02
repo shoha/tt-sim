@@ -1719,8 +1719,8 @@ void fragment() {
 		vec2 life_uv = (life_g + 0.5) / vec2(textureSize(water_weights, 0));
 		float life_wet = grid_wd_on ? grid_wd_at(life_g).a : textureLod(water_weights, life_uv, 0.0).a;
 		float life_m = life_mist_cover(xz) * smoothstep(0.1, 0.6, life_wet);
-		f_lit = mix(f_lit, life_mist_color, life_m);
-		f_shd = mix(f_shd, life_mist_color * 0.85, life_m);
+		f_lit = life_mist_apply(f_lit, life_m);
+		f_shd = life_mist_apply(f_shd, life_m * 0.85);
 	}
 	f_cut =(cut_amp > 0.0 ? be_cut(st) * cut_amp : 0.0) - cast_end;
 	f_edge = p_noise(p * 0.55 + 71.0);
