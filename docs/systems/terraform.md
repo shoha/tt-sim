@@ -659,6 +659,22 @@ document's record (crossings, structures, walls and the save read them).
   Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
   `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
 
+A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
+the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass
+marks collapse every instance on the water grid's water and wet layers (`live_water_give` and
+`live_wet_keep` in `shaders/live_water_hide.gdshaderinc`, global `live_water_tex` and `live_wet_tex`).
+On a release the grid's drawing goes once the painted water has drawn it all
+(`TerraBridgeLive.drop(keep_plants)`), but its layers stay bound to the plants
+(`WaterGrid.hand_plants`, `handed()`) until `TerraBridgeLive.hand_over` sees the finished scatter take
+over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back to 0, and nothing
+landing or regenerating; then `WaterGrid.release_plants`. The regeneration that takes the stroke's
+plants out starts a few frames after the drop and its shrink nodes hold the old rows at full size for
+about a second (card water-giveway-2, 2026-12-01: drop R+0.08 s, regeneration R+0.14 s, shrinks to 0 and
+the release at R+1.22 s; a handover on "nothing running" released in the gap and the grass stood over the
+new pond until R+1.2 s). A stroke whose regeneration starts no shrink gives the plants back at the 3 s cap
+(`HANDOVER_CAP_USEC`, printed). A new press takes the give-way over; a cancel, an undo or a map close
+releases it (`test_water_tiles`).
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
