@@ -106,6 +106,37 @@ func test_one_play_card_open_at_a_time() -> void:
 	assert_true(hud.events_card.visible, "the Events card opens over no other card")
 
 
+## Exactly one pebble wears the open fill, the open card's (critic r3 P1; owner 2026-12-01: the open
+## card's button carries the fill): Water then Events leaves Water at rest, by the Events pebble and
+## by the Events section id alike.
+func test_only_the_open_cards_pebble_reads_picked() -> void:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	var hud := menu.get("hud") as PlayHud
+	hud.show()
+	var water := hud.section_pebble(&"water")
+	assert_not_null(water, "the Water section pebble")
+	for route: StringName in [&"pebble", &"section"]:
+		menu.call(&"_on_section_pressed", &"water")
+		await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+		await _settle()
+		assert_eq(water.kind, Pebble.Kind.PICKED, "%s: Water picked while its card shows" % route)
+		if route == &"pebble":
+			menu.call(&"_on_events_pressed")
+		else:
+			menu.call(&"_on_section_pressed", LevelEditPanel.EVENTS_ID)
+		await wait_until(func() -> bool: return not drawer._is_animating, 3.0)
+		await _settle()
+		assert_true(hud.events_card.visible, "%s: the Events card opens" % route)
+		assert_eq(water.kind, Pebble.Kind.QUIET, "%s: Water at rest under the Events" % route)
+		assert_eq(hud.events_pebble.kind, Pebble.Kind.PICKED, "%s: Events wear the fill" % route)
+		menu.call(&"_on_events_pressed")
+		assert_false(hud.events_card.visible, "%s: the Events card closes" % route)
+
+
 ## Keyboard focus never reflows the section row (critic r6 P3: Tab widened the focused pebble with
 ## its word and shifted the row about 80 px): the word stands in a chip under the pebble.
 func test_section_focus_word_never_moves_the_row() -> void:

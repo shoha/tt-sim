@@ -182,6 +182,9 @@ func _on_ready() -> void:
 	_stack.name = "PaneStack"
 	_stack.slide_from_right = true
 	_stack.bar_in_margin = true
+	# A card the window cuts (Sky or Water with Advanced open at 720p) shows the band's chevron
+	# under its fade, as the authoring drawer does, so the foot says more waits below (critic r3).
+	_stack.more_below_fade = true
 	content_container.add_child(_stack)
 	for id in PANE_IDS:
 		_stack.add_pane_builder(id, _make_pane.bind(id))

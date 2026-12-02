@@ -9,13 +9,12 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <!-- A span with one end dropped: the near deck, a thick slab, standing on its block pier, and the
-       far deck snapped at the break and tipped down toward the water, two stones falling after it.
-       Drawn as masses at the weight and reach of Topple and Fire: the earlier thin strokes read as
-       letters, and a pair of matched halves read as a face (UI_TASTE 2026-12-02, no faces). -->
-  <path d="M2 5.5h10.5v3.5h-10.5z" />
-  <path d="M4.5 9v11h4v-11" />
-  <path d="M14.5 7.2l5.6 6.6l-2.6 2.2l-5.6 -6.6z" />
-  <path d="M21 18.5h.01" />
-  <path d="M18.5 21h.01" />
+  <!-- A stone arch bridge between two banks, broken at its crown: the near half stands on its bank
+       with its arch, the far bank's post still stands, and the far half of the span hangs from it,
+       tipped down into the gap over the water. Masses at Topple's stroke weight and reach; no
+       matched pair of shapes, so it never reads as a face (UI_TASTE 2026-12-02). -->
+  <path d="M2 7h8v3.5a4.5 4.5 0 0 0 -4.5 4.5v5h-3.5z" />
+  <path d="M18.5 7h3.5v13h-3.5z" />
+  <path d="M15.7 8.1l2.6 1.8l-5 7l-2.6 -1.8z" />
+  <path d="M7.5 21c1.6 -1 3.2 -1 4.8 0s3.2 1 4.8 0" />
 </svg>
