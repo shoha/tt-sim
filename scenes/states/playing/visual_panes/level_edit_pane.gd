@@ -10,9 +10,10 @@ extends VBoxContainer
 signal changed
 
 const ROW_SEPARATION := 6
-## The eraser on the Sky and Color panes (_add_look_heading): both edit one look. It takes
-## Sky and Color back to the Look picked (the drawer's Revert look puts every pane back as
+## The Defaults button on the Sky and Color panes (_add_look_heading): both edit one look. It
+## takes Sky and Color back to the Look picked (the drawer's Revert look puts every pane back as
 ## last saved), so its words say what it undoes and to what.
+const LOOK_CLEAR_WORD := "Defaults"
 const LOOK_CLEAR_TIP := "Back to the Look: clear the changes made over it in Sky and Color"
 const LOOK_CLEARED := "Sky and Color changes undone."
 
@@ -49,11 +50,13 @@ func _add_heading(text: String) -> Label:
 
 
 ## The heading of a pane on the shared EnvironmentEditModel (Sky, Color) with the one way to
-## undo the look's changes at its end: the eraser, the same on both panes (LOOK_CLEAR_TIP).
-## Returns the eraser; the pane wires it to its model and shows it only while something is
+## undo the look's changes at its end: a Ghost "Defaults" button, the same on both panes
+## (LOOK_CLEAR_TIP; a group reset is a Ghost button that says Defaults, UI_TASTE T-S3, where a
+## bare eraser beside the drawer's Revert look said nothing of what it undid).
+## Returns the button; the pane wires it to its model and shows it only while something is
 ## changed over the Look (show_look_clear), so a clean pane offers no second revert beside the
-## drawer's Revert look. The heading's line keeps the eraser's height either way.
-func _add_look_heading(text: String) -> IconButton:
+## drawer's Revert look. The heading's line keeps the button's height either way.
+func _add_look_heading(text: String) -> Button:
 	var header := HBoxContainer.new()
 	header.name = "Header"
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -61,9 +64,11 @@ func _add_look_heading(text: String) -> IconButton:
 	var heading := _add_heading(text)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.reparent(header)
-	var clear := IconButton.new()
+	var clear := Button.new()
 	clear.name = "ClearLook"
-	clear.icon_name = "eraser"
+	clear.text = LOOK_CLEAR_WORD
+	clear.theme_type_variation = &"Ghost"
+	clear.focus_mode = Control.FOCUS_ALL
 	clear.tooltip_text = LOOK_CLEAR_TIP
 	header.add_child(clear)
 	header.custom_minimum_size.y = clear.get_combined_minimum_size().y
@@ -71,8 +76,9 @@ func _add_look_heading(text: String) -> IconButton:
 	return clear
 
 
-## The eraser `clear` shown (and able) while `is_changed`, hidden while the pane matches its Look.
-static func show_look_clear(clear: IconButton, is_changed: bool) -> void:
+## The Defaults button `clear` shown (and able) while `is_changed`, hidden while the pane matches
+## its Look.
+static func show_look_clear(clear: Button, is_changed: bool) -> void:
 	clear.visible = is_changed
 	clear.disabled = not is_changed
 

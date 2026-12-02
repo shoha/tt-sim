@@ -89,9 +89,12 @@ func test_no_map_defaults_offers_no_preset_and_an_honest_caption() -> void:
 func test_one_clear_in_the_heading() -> void:
 	var pane := _pane()
 	var header := pane.get_node("Header") as HBoxContainer
-	var buttons := header.find_children("*", "IconButton", true, false)
+	var buttons := header.find_children("*", "Button", true, false)
 	assert_eq(buttons.size(), 1, "one action in the heading, not two resets side by side")
 	assert_eq(pane._clear_button.tooltip_text, LevelEditPane.LOOK_CLEAR_TIP)
+	# A group reset is a Ghost button that says what it does (UI_TASTE T-S3), not a bare glyph.
+	assert_eq(pane._clear_button.text, "Defaults")
+	assert_eq(pane._clear_button.theme_type_variation, &"Ghost")
 	assert_ne(pane._sky_field.caption, "Sky", "the field does not repeat the heading")
 	# Hidden while nothing is changed over the Look, so a clean pane shows no second revert
 	# beside the drawer's Revert look; the heading's line keeps its height either way.

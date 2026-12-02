@@ -33,7 +33,7 @@ const GLOW_KEYS := ["glow_enabled", "glow_intensity"]
 
 var light_intensity_scale: float = 1.0
 ## Undo every change to the look (the Sky pane's eraser too: _add_look_heading).
-var clear_button: IconButton
+var clear_button: Button
 
 var _model: EnvironmentEditModel
 var _rows: Dictionary = {}
