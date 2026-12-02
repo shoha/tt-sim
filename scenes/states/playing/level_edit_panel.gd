@@ -69,12 +69,22 @@ const RAIL_ITEMS: Array[Dictionary] = [
 	# ground line (ui-play-polish r7).
 	{"id": &"sky", "icon": "section-sky", "tooltip": "Sky"},
 	{"id": &"color", "icon": "section-color", "tooltip": "Color"},
-	{"id": &"weather", "icon": "cloud-rain", "tooltip": "Weather"},
+	# Weather is a cloud with no rain, so it shares no motif with Water's drop beside it (board item
+	# 119, option A, ui-play-polish-3; ROW_ICON_OPTIONS holds the three options on the board).
+	{"id": &"weather", "icon": "cloud", "tooltip": "Weather"},
 	{"id": &"water", "icon": "droplet", "tooltip": "Water"},
 	{"id": &"film", "icon": "section-film", "tooltip": "Film"},
 	{"id": &"world", "icon": "section-world", "tooltip": "World"},
 	{"id": EVENTS_ID, "icon": "wand", "tooltip": "Events: change the map for everyone"},
 ]
+## TEMPORARY (ui-play-polish-3, until the owner picks on board item 119): the row's Weather and
+## Water icons for each option, so a render job can show all three on one build
+## (apply_row_icon_option). A: rain dropped, the drop kept; B: rain kept, a pond for Water; C: both.
+const ROW_ICON_OPTIONS := {
+	"A": {&"weather": "cloud", &"water": "droplet"},
+	"B": {&"weather": "cloud-rain", &"water": "section-water"},
+	"C": {&"weather": "cloud", &"water": "section-water"},
+}
 ## The foot's check that shows every row's number.
 const VALUES_WORDS := "Show values"
 const VALUES_TIP := "Show each slider's number beside it"
@@ -378,6 +388,16 @@ func _compass_inset() -> float:
 	if compass == null or not compass.is_visible_in_tree() or compass.target == Vector2.ZERO:
 		return 0.0
 	return get_global_rect().end.x - compass.keep_clear_rect().position.x
+
+
+## TEMPORARY (board item 119): puts option `option` of ROW_ICON_OPTIONS ("A", "B" or "C") on
+## `hud`'s Weather and Water pebbles, for the render job that shows the three side by side.
+static func apply_row_icon_option(hud: PlayHud, option: String) -> void:
+	var icons: Dictionary = ROW_ICON_OPTIONS.get(option, {})
+	for id: StringName in icons:
+		var pebble := hud.section_pebble(id)
+		if pebble != null:
+			pebble.icon_name = String(icons[id])
 
 
 func _on_values_toggled(on: bool) -> void:

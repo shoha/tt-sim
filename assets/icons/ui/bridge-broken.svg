@@ -9,11 +9,12 @@
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-
-  <path d="M2 9h5.5l2.5 4" />
-  <path d="M22 9h-5.5l-2.5 4" />
-  <path d="M5 9v4.5" />
-  <path d="M19 9v4.5" />
-  <path d="M11.5 15.5l1.5 1" />
+  <!-- A bridge whose far span has fallen: the near deck on its pier, a short stub on the far bank,
+       and the broken plank tipping into the water. Lopsided on purpose: the old pair of matched
+       halves over a dash and a wave read as a face (UI_TASTE 2026-12-02, no faces). -->
+  <path d="M2 8h9" />
+  <path d="M5.5 8v6" />
+  <path d="M22 8h-3" />
+  <path d="M13 10l4 6" />
   <path d="M3 20c3 -1.5 6 -1.5 9 0s6 1.5 9 0" />
 </svg>

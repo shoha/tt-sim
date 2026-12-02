@@ -73,15 +73,9 @@ const FOLD_RADIUS := 20.0
 const FOLD_PAD := 8.0
 const FOLD_GAP := 6.0
 const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
-## The disc's "N", upright on its own small pebble riding the rim at the view's north: its size,
-## the outline that thickens its strokes (13 with no outline read as a speck at 720, round 7), the
-## bead's radius and how far out it rides. 17 on a 9.5 bead still read small at 1280x720
-## (ui-play-polish-2 round 2), so the bead is about a pebble's half height and rides further out,
-## past the rim, where the N no longer crowds the needle.
-const N_FONT_PX := 21
-const N_WEIGHT_PX := 1
-const N_BEAD_R := 12.0
-const N_RIDE := 20.0
+## The disc carries no letter: the needle alone says north (UI_TASTE 2026-12-02, board item 127,
+## "let's try without any N at all"; the N on its bead riding the rim was rounds 7 to 9 of the
+## play polish).
 ## The gap a card beside the compass leaves to it (keep_clear_rect).
 const CLEAR_GAP := 8.0
 ## The two-tone needle through the disc's centre: each half's reach and its half width.
@@ -166,11 +160,10 @@ func shelf_rect() -> Rect2:
 
 
 ## The rect a card beside the compass keeps out of, in canvas units: where the compass is placed,
-## grown by the N's bead where it rides past the disc's rim, and by CLEAR_GAP. The look card that
-## hangs under its pebble (LevelEditPanel.hang_at) stops short of it, so both show.
+## grown by CLEAR_GAP. The look card that hangs under its pebble (LevelEditPanel.hang_at) stops
+## short of it, so both show.
 func keep_clear_rect() -> Rect2:
-	var bead := maxf(N_RIDE + N_BEAD_R - FOLD_RADIUS - 4.0, 0.0) if _folds else 0.0
-	return Rect2(target, size).grow(bead + CLEAR_GAP)
+	return Rect2(target, size).grow(CLEAR_GAP)
 
 
 ## Whether the compass is one disc (under the play HUD), and whether its card is out.
@@ -421,18 +414,6 @@ func _draw_folded() -> void:
 		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
 	)
 	draw_circle(centre, 1.5, _role(ThemeColors.TEXT_SOFT))
-	# An upright N on its own small pebble riding the rim at the view's north.
-	var bead := centre + north * N_RIDE
-	_draw_pebble(bead, N_BEAD_R, false)
-	var font := get_theme_font(&"font", &"Label")
-	if font != null:
-		var wide := font.get_string_size("N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX).x
-		var base := (font.get_ascent(N_FONT_PX) - font.get_descent(N_FONT_PX)) * 0.5
-		var at := bead + Vector2(-wide * 0.5, base)
-		draw_string_outline(
-			font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, N_WEIGHT_PX, ink
-		)
-		draw_string(font, at, "N", HORIZONTAL_ALIGNMENT_LEFT, -1, N_FONT_PX, ink)
 
 
 func _draw() -> void:

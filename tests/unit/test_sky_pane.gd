@@ -94,7 +94,7 @@ func test_one_clear_in_the_heading() -> void:
 	assert_eq(pane._clear_button.tooltip_text, LevelEditPane.LOOK_CLEAR_TIP)
 	# A group reset is a Ghost button that says what it does (UI_TASTE T-S3), not a bare glyph.
 	assert_eq(pane._clear_button.text, "Defaults")
-	assert_eq(pane._clear_button.theme_type_variation, &"Ghost")
+	assert_eq(pane._clear_button.theme_type_variation, &"GhostEnd", "a Ghost flush right")
 	assert_ne(pane._sky_field.caption, "Sky", "the field does not repeat the heading")
 	assert_eq(pane._clear_button.icon, IconButton.load_icon(LevelEditPane.LOOK_CLEAR_ICON))
 	# Shown but disabled at the Look's defaults (T-S3), so the first edit moves nothing (critic
@@ -215,13 +215,16 @@ func test_sky_tiles_are_ten_in_order_five_per_row_with_thumbnails() -> void:
 			&"night_sky",
 		]
 	)
-	assert_eq(pane._sky_tiles.columns, 5)
+	assert_eq(pane._sky_tiles.columns, 3)
 	assert_eq(pane._sky_tiles.tile_min_size, SkyPane.SKY_TILE_SIZE)
-	assert_same(pane._sky_tiles._tiles[&"storm"].icon, SwatchTextures.sky_gradient("storm"))
+	# The rounded picture, nested inside the tile's corners (UI_TASTE 2026-12-02).
+	assert_same(pane._sky_tiles._tiles[&"storm"].icon, SwatchTextures.sky_tile("storm"))
+	var corner := (SwatchTextures.sky_tile("storm").get_image() as Image).get_pixel(0, 0)
+	assert_almost_eq(corner.a, 0.0, 0.01, "the picture's corner is cut round")
 	# A sky's picture fills its tile above the word, uncapped; a glyph tile keeps the cap.
 	assert_true(pane._sky_tiles._tiles[&"storm"].expand_icon)
 	assert_false(pane._sky_tiles._tiles[&"map_default"].expand_icon)
-	assert_same(pane._sky_tiles._tiles[&"night_sky"].icon, SwatchTextures.sky_gradient("night_sky"))
+	assert_same(pane._sky_tiles._tiles[&"night_sky"].icon, SwatchTextures.sky_tile("night_sky"))
 	assert_false(pane._sky_tiles._tiles[&"map_default"].visible)
 
 

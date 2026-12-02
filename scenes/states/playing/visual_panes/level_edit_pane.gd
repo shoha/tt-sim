@@ -71,7 +71,8 @@ func _add_look_heading(text: String) -> Button:
 	clear.name = "ClearLook"
 	clear.text = LOOK_CLEAR_WORD
 	clear.icon = IconButton.load_icon(LOOK_CLEAR_ICON)
-	clear.theme_type_variation = &"Ghost"
+	# GhostEnd: a Ghost with no right pad, so its words end on the edge the rows under it share.
+	clear.theme_type_variation = &"GhostEnd"
 	clear.focus_mode = Control.FOCUS_ALL
 	clear.tooltip_text = LOOK_CLEAR_TIP
 	header.add_child(clear)

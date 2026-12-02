@@ -15,10 +15,14 @@ signal water_changed(overrides: Dictionary)
 ## Clarity is murkiness inverted so "more" sits on the right: slider value v
 ## maps to depth_absorption = CLARITY_MAX - v.
 const CLARITY_MAX := 6.0
+## A Color tile: tall enough that its water picture fills the top half above the word.
+const PALETTE_TILE_SIZE := Vector2(64, 64)
 ## [tile id, label, icon]
 const LOOK_TILES := [
 	["stylized", "Stylized", "brush"],
-	["realistic", "Realistic", "droplet"],
+	# A photo, not the drop: the drop names Water on the play row (UI_TASTE 2026-12-02, one icon one
+	# meaning).
+	["realistic", "Realistic", "photo"],
 	["custom", "Custom", "adjustments"],
 ]
 const MOTION_TILES := [
@@ -72,17 +76,23 @@ func _build() -> void:
 	_look_tiles.selection_changed.connect(_on_look_selected)
 
 	var palette_field := _add_tile_field("Color", [])
+	# Three to a line, each tile the water itself in its colourway (board item 121): a painted
+	# picture filling the tile above its word, rounded inside the tile's corners, as the Sky tiles.
+	palette_field.tiles.tile_min_size = PALETTE_TILE_SIZE
+	palette_field.tiles.columns = 3
 	for palette_name in WaterPresets.get_palette_names():
 		var tile := palette_field.tiles.add_tile(
 			StringName(palette_name),
 			palette_name.capitalize(),
 			"",
 			"",
-			SwatchTextures.water_swatch(palette_name)
+			SwatchTextures.water_tile(palette_name)
 		)
 		# The water is its own picture: the Tile's ink tint turned every unpicked one near-black
 		# (ui-play-polish r10 P2, as the Sky tiles in r6).
 		TileRow.untint(tile)
+		tile.theme_type_variation = &"SkyTile"
+		tile.expand_icon = true
 	palette_field.tiles.add_tile(&"custom", "Custom", "adjustments")
 	_palette_tiles = palette_field.tiles
 	_palette_tiles.selection_changed.connect(_on_palette_selected)
@@ -116,6 +126,15 @@ func _build() -> void:
 	_add_caption("Look", body)
 	_add_float_rows(LOOK_ROWS, body)
 	_sync_tiles()
+
+
+## TEMPORARY (board item 121, until the owner picks): repaints the Color tiles in `style`, one of
+## SwatchTextures.WATER_TILE_STYLES, for the render job that shows both treatments.
+func show_palette_style(style: StringName) -> void:
+	for palette_name in WaterPresets.get_palette_names():
+		var tile := _palette_tiles._tiles.get(StringName(palette_name)) as Button
+		if tile != null:
+			tile.icon = SwatchTextures.water_tile(palette_name, style)
 
 
 func load_state(state: LevelVisualState) -> void:

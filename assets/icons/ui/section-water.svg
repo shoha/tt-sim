@@ -1,0 +1,21 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  width="24"
+  height="24"
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="#ffffff"
+  stroke-width="2"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
+  <!-- A small pond: a flat oval of water with one ripple and two reeds at its far bank. Drawn for the
+       play row's Water pebble, where the drop sat beside Weather's rain cloud and the two shared a
+       motif (UI_TASTE 2026-12-02, one icon one meaning). The reeds stand off-centre so the oval and
+       its ripple never read as an eye. -->
+  <ellipse cx="11" cy="16" rx="9" ry="4.5" />
+  <path d="M7.5 16c1.2 -.8 2.3 -.8 3.5 0s2.3 .8 3.5 0" />
+  <path d="M18 13.2v-8.2" />
+  <path d="M15.5 12.1v-4.6" />
+  <path d="M18 5v2.5" stroke-width="3.4" />
+</svg>
