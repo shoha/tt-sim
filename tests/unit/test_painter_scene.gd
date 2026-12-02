@@ -236,7 +236,8 @@ func test_valley_air_follows_the_sheet_by_the_hour() -> void:
 			var color := PainterScene.valley_air_color(sheet, mood, elevation)
 			assert_gt(PainterSheet.lch_of_color(color).y, PainterScene.VALLEY_MIN_CHROMA - 0.01, at)
 	var hour := func(h: float) -> float: return DefaultSun.settings_for_time(h).elevation_degrees
-	var morning := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, "summer", hour.call(7.0)))
+	var early: float = hour.call(7.0)
+	var morning := PainterSheet.lch_of_color(PainterScene.valley_air_color(sheet, "summer", early))
 	var afternoon := PainterSheet.lch_of_color(
 		PainterScene.valley_air_color(sheet, "summer", hour.call(15.0))
 	)
