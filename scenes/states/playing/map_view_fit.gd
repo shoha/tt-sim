@@ -87,15 +87,16 @@ func fit(map_root: Node3D, document: MapDocument) -> void:
 
 
 ## Fits again to the current ground range and the map root's current transform. Does
-## nothing while no map is fit.
-func refit() -> void:
+## nothing while no map is fit. [param eased]: an edit moved the range, so the painted valley
+## air eases to it instead of re-toning the whole view in one frame.
+func refit(eased := false) -> void:
 	if not _has_map():
 		return
 	var ground := ground_range()
 	_fitted_ground = ground
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
 	if is_instance_valid(_environment):
-		_environment.set_valley_ground(ground, bounds)
+		_environment.set_valley_ground(ground, bounds, eased)
 	var fit_size := (
 		_game_map.fit_zoom_for_extent(
 			Vector2(bounds.size.x, bounds.size.z), ground.y + CONTENT_HEIGHT_M, ground.x

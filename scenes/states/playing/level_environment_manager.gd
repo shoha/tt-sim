@@ -764,13 +764,14 @@ func get_painter() -> RefCounted:
 
 ## The map's ground height range (lowest, highest; world metres) for the painted valley air
 ## (PainterScene.set_ground) and its world [param bounds] for the life in the air
-## (PainterLife.place): MapViewFit sends both at each fit and refit.
-func set_valley_ground(ground: Vector2, bounds := AABB()) -> void:
+## (PainterLife.place): MapViewFit sends both at each fit and refit. With [param eased] (a refit
+## after an edit) the valley air eases to the new range (PainterScene.set_ground).
+func set_valley_ground(ground: Vector2, bounds := AABB(), eased := false) -> void:
 	_valley_ground = ground
 	if bounds.size.x > 0.0:
 		_map_bounds = bounds
 	if _painter != null:
-		_painter.call("set_ground", ground)
+		_painter.call("set_ground", ground, eased)
 		_attach_air()
 	if is_instance_valid(_life):
 		_life.call("place", _map_bounds, _valley_ground)
