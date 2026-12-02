@@ -43,8 +43,17 @@ const LIFE_SHRINK_SECONDS := 0.3
 ## the plants (WaterGrid.plants_on), the instances the finished scatter drops ease out over this
 ## long without the swell (shaders/wind_foliage_grow.gdshaderinc, grow_clock.y below -SETTLE_MARK),
 ## so a tuft the held rule kept goes as the held ones went instead of collapsing in two frames.
-const SETTLE_SHRINK_SECONDS := 0.45
+const SETTLE_SHRINK_SECONDS := 0.35
 const SETTLE_MARK := 100.0
+## A settle's recede (card water-ring-recede): each dropped instance waits by its reach to the water
+## (water_reach, the held bed's edge), SETTLE_STAGGER_SECONDS over SETTLE_REACH_STEP *
+## SETTLE_REACH_STEPS metres, nearest first, instead of rippling from the brush centre (whose lip
+## tufts all sat near RIPPLE_MAX_SECONDS and went together). Mirrored by GROW_REACH_* in
+## wind_foliage_grow.gdshaderinc.
+const SETTLE_STAGGER_SECONDS := 0.4
+const SETTLE_REACH_STEP := 0.5
+const SETTLE_REACH_STEPS := 8
+const SETTLE_REACH_BED := 0.3
 ## The back ease's constant: about 10 percent past full size. Mirrored by GROW_BACK in
 ## wind_foliage_grow.gdshaderinc.
 const BACK := 1.70158
@@ -244,9 +253,9 @@ static func shrink_out(
 	var at := origin_of(parent, transforms, centre)
 	if by_shader:
 		var life := settle_shrink_seconds()
-		var span := life + _ripple_span(parent, transforms, at)
+		var span := life + (SETTLE_STAGGER_SECONDS if settling else _ripple_span(parent, transforms, at))
 		var mark := -(life + SETTLE_MARK) if settling else -life
-		node.set_instance_shader_parameter(WAVE_UNIFORM, _wave(at))
+		node.set_instance_shader_parameter(WAVE_UNIFORM, settle_wave() if settling else _wave(at))
 		_clock(0.0, node, mark)
 		if delay > 0.0:
 			tween.tween_interval(delay)
@@ -268,6 +277,38 @@ static func shrink_out(
 ## Water stroke's give-way holds the plants (a settle), LIFE_SHRINK_SECONDS otherwise.
 static func settle_shrink_seconds() -> float:
 	return SETTLE_SHRINK_SECONDS if settling else LIFE_SHRINK_SECONDS
+
+
+## A settle's grow_wave: z the seconds of wait per metre of reach, w the longest wait (xy unused).
+static func settle_wave() -> Vector4:
+	var reach := SETTLE_REACH_STEP * SETTLE_REACH_STEPS
+	return Vector4(0.0, 0.0, SETTLE_STAGGER_SECONDS / reach, SETTLE_STAGGER_SECONDS)
+
+
+## Seconds a dropped instance `reach` metres from the water waits in a settle (nearest first).
+static func settle_delay(reach: float) -> float:
+	var wave := settle_wave()
+	return minf(maxf(reach, 0.0) * wave.z, wave.w)
+
+
+## The GDScript twin of wind_foliage_grow.gdshaderinc's grow_water_reach: the metres from `p`
+## (world xz) to where `bed_at` (Callable(Vector2) -> float, the wet dressing's bed weight) reaches
+## SETTLE_REACH_BED along the four axes, in SETTLE_REACH_STEP rings, the crossing found between two
+## rings; SETTLE_REACH_STEP * SETTLE_REACH_STEPS when none does.
+static func water_reach(p: Vector2, bed_at: Callable) -> float:
+	var prev: float = bed_at.call(p)
+	if prev >= SETTLE_REACH_BED:
+		return 0.0
+	for k in range(1, SETTLE_REACH_STEPS + 1):
+		var r := k * SETTLE_REACH_STEP
+		var m := 0.0
+		for d: Vector2 in [Vector2(r, 0.0), Vector2(-r, 0.0), Vector2(0.0, r), Vector2(0.0, -r)]:
+			m = maxf(m, float(bed_at.call(p + d)))
+		if m >= SETTLE_REACH_BED:
+			var back := clampf((m - SETTLE_REACH_BED) / maxf(m - prev, 1e-3), 0.0, 1.0)
+			return r - SETTLE_REACH_STEP * back
+		prev = m
+	return SETTLE_REACH_STEP * SETTLE_REACH_STEPS
 
 
 static func _to_world(parent: Node3D) -> Transform3D:

@@ -54,9 +54,10 @@ static func run(base: Node, step: Dictionary) -> String:
 				dirs = Array(raw)
 			# The air is the game's own (PainterScene, PainterAir): "air" switches it on; its
 			# proofs are "dbgair" (the valley amount) and "dbgairdist" (the far darks' distance).
-			# Round 8: "airA", "airB", "airC" switch it on in PainterAir.mode 1, 2, 3.
+			# Round 8: "airA", "airB", "airC" switch it on in PainterAir.mode 1, 2, 3, "airBC" in
+			# mode 4 (B and C together); the step's "strength" sets PainterAir.strength (1 if absent).
 			var proof := 1 if dirs.has("dbgair") else (2 if dirs.has("dbgairdist") else 0)
-			var look := ["air", "airA", "airB", "airC"].find(
+			var look := ["air", "airA", "airB", "airC", "airBC"].find(
 				dirs.filter(func(d: Variant) -> bool: return String(d).begins_with("air")).front()
 				if dirs.any(func(d: Variant) -> bool: return String(d).begins_with("air"))
 				else ""
@@ -72,6 +73,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			if air != null:
 				air.set(&"debug", proof)
 				air.set(&"mode", maxi(look, 0))
+				air.set(&"strength", float(step.get("strength", 1.0)))
 			var said := rig.switch(dirs, step)
 			var life: Object = _manager(base).get("_life")
 			if is_instance_valid(life):

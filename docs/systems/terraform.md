@@ -553,7 +553,13 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   neighbour they differ from least, across any step but a section's bound, so where the slope
   steepens two riffles become a small fall and two falls a taller one. Every step of 0.75 m or more
   is a fall record; the carve's water stands at the nearer point's reach (the bed eases across the
-  step), so WL holds one level per reach and a reach is one flat `WaterBody` (card 2). The spike's
+  step), so WL holds one level per reach and a reach is one flat `WaterBody` (card 2). The law since
+  card water-chute-dry (terra 27, 2026-12-02): every wet sample stands at its reach's level, or, on a
+  chute's ramp, ON the chute's line (`water_records()` "chute", interpolated from the upper level to
+  the lower, never climbing downstream, within the ramp's extent), since the painted water draws the
+  chute there; where two rivers' channels hold a sample the higher water wins (a join).
+  `TerraCorpus.water_law` checks it within 0.05 m. `TerraWaterBodies` makes a ramp one zone per tile
+  whose slabs step down it (corpus square_40: 60 zones per level step -> 34). The spike's
   sloped rapids may return in phase 3. Measured (2026-11-22, before -> after): the corpus main river
   12 reaches of about 5 m with 0.25 m riffles -> 6 of about 10 m with 0.5 m; its tributary 4.8 m
   fall plus four 0.55 m riffles -> a 5.65 m fall and one 1.4 m fall; valley seed 7's river 6
@@ -693,11 +699,16 @@ The hand-over inherits the held state (card water-ring round 4): along a river's
 finished shoulder fold at the same place (a transect probe on the finished document), so what still changes at
 the settle is the regeneration's own drops and the fade's unfold, and both now ease per instance. A tuft the
 finished scatter drops while the give-way holds the plants (`WaterGrid.plants_on`) shrinks from the size the
-held rule gave it with no swell, its drawn area easing out over `ScatterArrival.SETTLE_SHRINK_SECONDS` 0.45
+held rule gave it with no swell, its drawn area easing out over `ScatterArrival.SETTLE_SHRINK_SECONDS` 0.35
 (`grow_clock.y` below `-SETTLE_MARK`, twin `ScatterArrival.settle_out`; the brush's back-ease collapse put the
 whole fold in its last two frames), and the grass mark decides its fold at full strength (`live_wet_held`) and
 scales the fold by the strength (mixing the keeps first let every folded tuft cross the fold's ease in the same
 0.075 s). River worst box step R+0.8..2.0: main 31.5, round 3 23.0, round 4 7.7.
+The dropped band recedes from the water outward (card water-ring-recede): each dropped instance waits by its reach
+to the held bed (`grow_water_reach`, twin `ScatterArrival.water_reach`, `SETTLE_STAGGER_SECONDS` 0.4 over 4 m)
+instead of rippling from the brush centre, and a grass mark's sub-tufts sink into their own roots rather than slide
+in to the instance's middle, which had dragged the standing dry-side sub-tufts out over the cleared band as a row of
+chips (river lip transient dark pixels 249 -> 18, worst box step 7.7 -> 3.3).
 
 The sand ring hides only the species the finished rule clears there: each AuthoredScatter
 chunk node carries the instance uniform `live_shore_clear` (`ScatterGround.held_shore_clear`: 1 for
@@ -710,6 +721,21 @@ new pond until R+1.2 s). A stroke whose regeneration starts no shrink gives the 
 (`HANDOVER_CAP_USEC`, printed). A new press takes the give-way over; a cancel, an undo or a map close
 releases it (`test_water_tiles`).
 
+Solids and dabs give way too (card water-solid-hide, 2026-12-02). A scattered rock, log or litter piece
+drawn with `painter_solid` (not a `painter_placed` prop) scales by `live_solid_keep` at its instance
+origin, the plants' finished-river rule (`live_wet_keep` max `live_water_give`), so a body the finished
+scatter drops in the river sinks as the water comes instead of standing until the regeneration. A small
+stone's dab (the patch of terrain triangles `PainterDabs` draws round its foot at the heights it was built
+on, under `PAINTER_DAB`) draws in to its foot's centre by `live_dab_keep`, the riverbed rule alone (no
+sand-ring clear) max the give at the foot; the held carve does not move the patch, so without it the dab
+stood out of the river as a tan shelf until the regeneration. Both are vertex stage. Placed props stay;
+Classic-look rocks keep their imported material and are not covered. Cost, in-run A/B (main's two shaders
+against these by material swap, ABBA phases, 1920x1080, vsync off, rocky badlands 320 seed 1234 with 741
+solid instances and 36 dabs): world GPU at home idle 2.887 against 2.873 ms (-0.01), mid zoom idle 2.940
+against 2.912 (-0.03), mid zoom with a river stroke held over the stones 2.967 against 3.003 (+0.04 ms,
++1.2%, below the held phases' own drift of +0.15 to +0.20 ms). A sharded gate ran in another checkout
+through the run, so the wall frame (CPU-bound, about 9.2 ms held) is indicative only.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
@@ -719,8 +745,8 @@ a worker with the meshes of the 32-cell tiles it reaches (`PainterWaterTiles`,
 bridged bodies: `snapshot(derive)` copies H2 and WL at the document's samples (`doc_heights`,
 `doc_water`) and the water and fall records on the main thread; `update_from(snap, doc, rect)` runs
 anywhere. The surface is WL where it stands over the ground; each river's arc table follows its
-carve's level line (`water_records()` "chute": a chute's ramp, which WL's one level per reach leaves
-dry) and, from a fall record's lip (the step segment's middle), `WaterCarve.fall_shape`'s bank, the
+carve's level line (`water_records()` "chute": a chute's ramp, where WL follows the same line) and,
+from a fall record's lip (the step segment's middle), `WaterCarve.fall_shape`'s bank, the
 soft lip. `TerraDerive.water_fill` (`native/src/terra_water_field.cpp`) writes surface, owner, flow
 coordinate, lateral, foot and white over the rect from the snapshots; WaterField's own native passes
 finish it. On the corpus it matches WaterField on the bridged document (mean 0.012 m, p95 0.10 m over

@@ -60,8 +60,8 @@ vec3 shade_light(vec3 lab, vec2 tgt, float kq, float w, float warm) {
 	float s = 1.0 - smoothstep(0.38, 0.72, lab.x);
 	vec3 o = lab;
 	o.x = lab.x + kq * w * s * 0.16;
-	o.x = mix(o.x, 0.62, kq * w * 0.15);
-	o.yz = hue_mix(lab.yz, tgt, kq * w * s * 0.9 * (1.0 - 0.6 * warm));
+	o.x = mix(o.x, 0.62, min(kq * w * 0.15, 1.0));
+	o.yz = hue_mix(lab.yz, tgt, min(kq * w * s * 0.9 * (1.0 - 0.6 * warm), 1.0));
 	return o;
 }
 
@@ -70,13 +70,13 @@ vec3 golden_light(vec3 lab, vec2 tgt, float kq, float w, float warm) {
 	float g = kq * w * lit;
 	vec3 o = lab;
 	o.yz = lab.yz + tgt * (g * 0.85 * (1.0 - 0.6 * warm));
-	o.x = lab.x + g * 0.8 * max(p.air.x - lab.x, 0.0);
+	o.x = lab.x + min(g * 0.8, 1.0) * max(p.air.x - lab.x, 0.0);
 	return o;
 }
 
 vec3 light_haze(vec3 lab, vec2 tgt, float kq, float w) {
 	float s = 1.0 - smoothstep(0.45, 0.80, lab.x);
-	float h = kq * (0.08 + 0.3 * w) * (0.7 + 0.6 * s);
+	float h = min(kq * (0.08 + 0.3 * w) * (0.7 + 0.6 * s), 1.0);
 	vec3 o = lab;
 	o.x = mix(lab.x, max(p.air.x, 0.80), h);
 	o.yz = hue_mix(lab.yz, tgt, h);
@@ -147,7 +147,7 @@ void main() {
 			o.x = lab.x + min(k * p.clip.z, 1.0) * max(p.air.x - lab.x, 0.0) * rel * rel;
 		} else {
 			float kn = k / max(p.air.w, 0.001);
-			float kq = kn * sqrt(kn);
+			float kq = kn * sqrt(kn) * p.look.y;
 			float ca = length(p.air.yz);
 			vec2 dir = p.air.yz / max(ca, 1e-5);
 			float warm = clamp(dot(lab.yz, dir) / 0.06, 0.0, 1.0);
@@ -156,8 +156,16 @@ void main() {
 				o = shade_light(lab, dir * max(ca * 1.4, 0.10), kq, w, warm);
 			} else if (look == 2) {
 				o = golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
-			} else {
+			} else if (look == 3) {
 				o = light_haze(lab, dir * max(ca, 0.06), kq, p.air.w);
+			} else {
+				// B and C together: the light lands on the ground, then the air in front hazes it.
+				// The haze is a mix (it moves a colour part of the way to the air's), so it never
+				// adds the gold twice; on lit ground it covers half as much as alone, so B's gold
+				// still reads, and the shade and the distance take C whole.
+				float lit = smoothstep(0.42, 0.75, lab.x);
+				o = golden_light(lab, dir * max(ca, 0.09), kq, w, warm);
+				o = light_haze(o, dir * max(ca, 0.06), kq * (1.0 - 0.5 * lit), p.air.w);
 			}
 		}
 		float kd = p.dark.w * t * (1.0 - smoothstep(0.0, p.band.z, lum));
@@ -191,15 +199,24 @@ var far_from := 0.35
 var ground_mid := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
-## The valley air's look (round 8, three directions for the owner to choose from; 0 stays the
-## default until then): 0 the glaze above; 1 coloured light in the shade (low shade lifted by a
-## bounded amount toward a saturated hour colour, value contrast compressed a little, lit ground
-## barely touched); 2 golden light on lit ground (the glaze made visible, lit pixels only); 3 a
-## light haze (shade and, less, lit ground mixed toward a light hour colour of chroma 0.06 or
-## more, at about a third of round 1's fog). Modes 1 to 3 fall off with the height share to the
-## power 1.5, take nearly the same strength at every hour (so each hour's colour shows), and hold
-## chroma back on ground already leaning toward the air's hue (sand).
-var mode := 0
+## The valley air's look (round 8, three directions for the owner to choose from; the owner picked
+## 4 at strength 1.75 on 2026-12-02, board 138 to 142): 0 the round 7 glaze above; 1 coloured
+## light in the shade (low shade lifted by a bounded amount toward a saturated hour colour, value
+## contrast compressed a little, lit ground barely touched); 2 golden light on lit ground (the
+## glaze made visible, lit pixels only); 3 a light haze (shade and, less, lit ground mixed toward
+## a light hour colour of chroma 0.06 or more, at about a third of round 1's fog). Modes 1 to 3
+## fall off with the height share to the power 1.5, take nearly the same strength at every hour
+## (so each hour's colour shows), and hold chroma back on ground already leaning toward the air's
+## hue (sand). 4 is B and C together
+## (look-air-pick, 2026-12-02: the owner kept both): B's gold on lit ground, then C's haze in front
+## of it, at half its cover on lit ground so the gold still reads (the haze is a mix, so it never
+## adds the gold twice); the shade and the distance take C whole.
+var mode := 4
+## The valley-air directions' strength (modes 1 to 4; mode 0 ignores it): a multiplier on the
+## height share, 1 the round 8 amounts. Each term is capped, so a strength near 2 saturates a term
+## at the lowest ground rather than overshooting the air's colour. 1.75 is the owner's pick
+## ("Stronger", board 142).
+var strength := 1.75
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null
 
@@ -296,7 +313,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	push.append_array([air.x, air.y, air.z, share, top, falloff, float(size.x), float(size.y)])
 	push.append_array([dark.x, dark.y, dark.z, darks])
 	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])
-	push.append_array([float(mode), 0.0, 0.0, 0.0])
+	push.append_array([float(mode), strength, 0.0, 0.0])
 	var bytes := push.to_byte_array()
 	for view in buffers.get_view_count():
 		var color := RDUniform.new()

@@ -48,6 +48,15 @@ func _settle(s: TerraSession) -> bool:
 	return s.is_ready()
 
 
+## Waits (frames) until no task or derive is parked, and returns how many are left.
+func _drain_parked() -> int:
+	for i in MAX_FRAMES:
+		if TerraSession.parked_count() == 0:
+			break
+		await get_tree().process_frame
+	return TerraSession.parked_count()
+
+
 ## The digests of a fresh full derive of `doc`'s terrain.
 func _fresh(doc: MapDocument) -> Dictionary:
 	return TerraCache.digests_of(TerraCache.derive_for(doc.terra as TerraDoc, doc))
@@ -200,7 +209,11 @@ func test_closing_mid_derive_never_waits() -> void:
 		return
 	var doc := _map()
 	var s := TerraSession.new()
-	var before := TerraSession.parked_count()
+	# The parked list is global: a task an earlier test parked can complete and be let go inside
+	# this test's own park (_park reaps at once), which kept the count level on a CI runner
+	# (2026-12-02). Count from an empty list.
+	var before := await _drain_parked()
+	assert_eq(before, 0, "the earlier tests' parked tasks are let go")
 	assert_true(s.attach(doc))
 	s.free()
 	assert_eq(TerraSession.parked_count(), before + 1, "the attach task is parked, not waited for")
