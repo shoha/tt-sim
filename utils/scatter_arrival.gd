@@ -39,6 +39,12 @@ const RIPPLE_MAX_SECONDS := 0.35
 ## for its overshoot to read) and to swell and collapse.
 const LIFE_GROW_SECONDS := 0.42
 const LIFE_SHRINK_SECONDS := 0.3
+## A settle's shrink (card water-ring round 4): while a released Water stroke's give-way still holds
+## the plants (WaterGrid.plants_on), the instances the finished scatter drops ease out over this
+## long without the swell (shaders/wind_foliage_grow.gdshaderinc, grow_clock.y below -SETTLE_MARK),
+## so a tuft the held rule kept goes as the held ones went instead of collapsing in two frames.
+const SETTLE_SHRINK_SECONDS := 0.45
+const SETTLE_MARK := 100.0
 ## The back ease's constant: about 10 percent past full size. Mirrored by GROW_BACK in
 ## wind_foliage_grow.gdshaderinc.
 const BACK := 1.70158
@@ -59,6 +65,10 @@ const _HIDDEN := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 ## For measurement and side-by-side films only: today's motion before this one (everything at
 ## once, a cubic ease over AuthoredScatter.grow_seconds, rocks rising out of the ground).
 static var classic: bool = false
+## True while a released Water stroke's give-way holds the plants (WaterGrid.plants_on, which sets
+## it): the shrinks started then are a settle's (SETTLE_SHRINK_SECONDS). Set from WaterGrid so this
+## class names nothing beyond utils (the start-up script graph).
+static var settling: bool = false
 
 
 ## A species' stage from its palette size class: large 0, medium 1, small 2, ground 3; an
@@ -87,6 +97,14 @@ static func ripple_delay(distance: float) -> float:
 static func back_out(t: float) -> float:
 	var u := clampf(t, 0.0, 1.0) - 1.0
 	return 1.0 + (BACK + 1.0) * u * u * u + BACK * u * u
+
+
+## A settle's shrink at `t` (0..1 of SETTLE_SHRINK_SECONDS): the size whose square eases from 1 to 0
+## by a smoothstep, so it starts at the size the held give-way left (no swell) and its last frames
+## take the least; the GDScript twin of wind_foliage_grow.gdshaderinc's settle branch.
+static func settle_out(t: float) -> float:
+	var u := clampf(t, 0.0, 1.0)
+	return sqrt(1.0 - u * u * (3.0 - 2.0 * u))
 
 
 ## A dropping rock's height above its bed at `t` (0..1 of ROCK_DROP_SECONDS): a fall that speeds
@@ -225,12 +243,14 @@ static func shrink_out(
 	var parent := node.get_parent() as Node3D
 	var at := origin_of(parent, transforms, centre)
 	if by_shader:
-		var span := LIFE_SHRINK_SECONDS + _ripple_span(parent, transforms, at)
+		var life := settle_shrink_seconds()
+		var span := life + _ripple_span(parent, transforms, at)
+		var mark := -(life + SETTLE_MARK) if settling else -life
 		node.set_instance_shader_parameter(WAVE_UNIFORM, _wave(at))
-		_clock(0.0, node, -LIFE_SHRINK_SECONDS)
+		_clock(0.0, node, mark)
 		if delay > 0.0:
 			tween.tween_interval(delay)
-		tween.tween_method(_clock.bind(node, -LIFE_SHRINK_SECONDS), 0.0, span, span)
+		tween.tween_method(_clock.bind(node, mark), 0.0, span, span)
 		return
 	var centroid := origin_of(parent, transforms, null)
 	var wait := delay + ripple_delay(Vector2(centroid.x - at.x, centroid.z - at.z).length())
@@ -242,6 +262,12 @@ static func shrink_out(
 		. set_trans(Tween.TRANS_BACK)
 		. set_ease(Tween.EASE_IN)
 	)
+
+
+## The seconds one wind instance takes to shrink out now: SETTLE_SHRINK_SECONDS while a released
+## Water stroke's give-way holds the plants (a settle), LIFE_SHRINK_SECONDS otherwise.
+static func settle_shrink_seconds() -> float:
+	return SETTLE_SHRINK_SECONDS if settling else LIFE_SHRINK_SECONDS
 
 
 static func _to_world(parent: Node3D) -> Transform3D:

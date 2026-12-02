@@ -349,11 +349,15 @@ func toggle_values() -> void:
 
 ## Stands the open card's left edge at canvas x `left` (the pebble that opened it), kept
 ## PlayHud.EDGE inside the canvas on both sides; a card that would pass the right edge stands
-## right-aligned. An open card glides there, a closed one opens there.
+## right-aligned. A card whose rows would run under the camera compass stands left of it instead
+## (CameraCompass.keep_clear_rect), so the compass still shows while the card is open (the World
+## card covered it at 1280x720, ui-play-polish-2). An open card glides there, a closed one opens
+## there.
 func hang_at(left: float) -> void:
 	var local := left - get_global_rect().position.x
+	var low := maxf(PlayHud.EDGE, _compass_inset())
 	var inset := clampf(
-		size.x - local - drawer_width, PlayHud.EDGE, maxf(size.x - drawer_width - PlayHud.EDGE, 0.0)
+		size.x - local - drawer_width, low, maxf(size.x - drawer_width - PlayHud.EDGE, low)
 	)
 	if is_equal_approx(inset, edge_inset):
 		return
@@ -362,6 +366,18 @@ func hang_at(left: float) -> void:
 		return
 	var glide := create_tween().set_trans(UiMotion.ARRIVE_TRANS).set_ease(Tween.EASE_OUT)
 	glide.tween_property(_sled, "position:x", _get_sled_x(), UiMotion.STATE_S)
+
+
+## How far in from this panel's right edge a card stands to stay clear of a shown camera compass,
+## in canvas units (0 with none).
+func _compass_inset() -> float:
+	if not is_inside_tree():
+		return 0.0
+	var compass := get_tree().get_first_node_in_group(CameraCompass.GROUP) as CameraCompass
+	# Not yet placed (target still the origin): no claim, rather than a card pushed off the canvas.
+	if compass == null or not compass.is_visible_in_tree() or compass.target == Vector2.ZERO:
+		return 0.0
+	return get_global_rect().end.x - compass.keep_clear_rect().position.x
 
 
 func _on_values_toggled(on: bool) -> void:

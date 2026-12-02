@@ -122,6 +122,52 @@ func test_the_grid_holds_the_derive_through_a_held_raise() -> void:
 	(m.root as Node).free()
 
 
+## The finished zone map's shore (channel a) at continuous sample `s`, read as the shader reads it
+## (bilinear, texel centres at integer samples).
+func _finished_shore(zone: Image, s: Vector2) -> float:
+	var x0 := int(floor(s.x))
+	var z0 := int(floor(s.y))
+	var f := s - Vector2(x0, z0)
+	var a0 := lerpf(zone.get_pixel(x0, z0).a, zone.get_pixel(x0 + 1, z0).a, f.x)
+	var a1 := lerpf(zone.get_pixel(x0, z0 + 1).a, zone.get_pixel(x0 + 1, z0 + 1).a, f.x)
+	return lerpf(a0, a1, f.y)
+
+
+## The held shore law (card water-ring): at a held pond whose wet dressing is the document's (a bed
+## disc and a hard-edged sand ring), the ground's held shore read (held_shore, the CPU twin of
+## zone_shore while the wet layers are on) matches the finished zone map's shore within 0.12 at
+## every quarter sample, where the raw read it replaced misses by more than twice as much: the zone
+## rebuild after the release moves no sand edge.
+func test_the_held_shore_matches_the_finished_zone_map() -> void:
+	var doc := MapDocument.create_flat(Vector2i(12, 12), "grass_meadow", "test", 7)
+	var sx := doc.samples_x()
+	var sz := doc.samples_z()
+	var wet := PackedByteArray()
+	wet.resize(sx * sz * 4)
+	var c := Vector2(sx, sz) * 0.5 + Vector2(0.3, -0.4)
+	for z in sz:
+		for x in sx:
+			var d := Vector2(x, z).distance_to(c)
+			var i := (z * sx + x) * 4
+			wet[i] = 255 if d < 6.0 else 0
+			wet[i + 1] = 255 if d >= 6.0 and d < 9.0 else 0
+			wet[i + 3] = 255 if d < 7.0 else 0
+	doc.water_dressing = wet
+	var maps := PainterZoneMaps.new()
+	maps.build(doc)
+	var held_err := 0.0
+	var raw_err := 0.0
+	for qz in range(int(c.y - 12.0) * 4, int(c.y + 12.0) * 4):
+		for qx in range(int(c.x - 12.0) * 4, int(c.x + 12.0) * 4):
+			var s := Vector2(qx, qz) * 0.25
+			var want := _finished_shore(maps.zone, s)
+			held_err = maxf(held_err, absf(GroundGrid.held_shore(wet, sx, sz, s) - want))
+			raw_err = maxf(raw_err, absf(GroundGrid._shore_bilinear(wet, sx, sz, s) - want))
+	gut.p("held shore err %.3f, raw err %.3f" % [held_err, raw_err])
+	assert_lt(held_err, 0.12, "the held shore is the finished one within 0.12")
+	assert_gt(raw_err, held_err * 2.0, "and the unblurred read was not")
+
+
 func test_both_looks_draw_the_grid() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

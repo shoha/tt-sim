@@ -17,6 +17,9 @@ instance uniform vec4 grow_wave = vec4(0.0);
 instance uniform vec2 grow_clock = vec2(-1.0, 1.0);
 // The back ease's constant (ScatterArrival.BACK).
 const float GROW_BACK = 1.70158;
+// grow_clock.y below minus this marks a settle's shrink, its seconds the rest (ScatterArrival
+// .SETTLE_MARK).
+const float GROW_SETTLE = 100.0;
 
 // A held live Water stroke's water collapses the plants standing in it (W2b).
 #include "res://shaders/live_water_hide.gdshaderinc"
@@ -29,7 +32,15 @@ float grow_arrival(vec3 origin) {
 		return grow;
 	}
 	float delay = min(distance(origin.xz, grow_wave.xy) * grow_wave.z, grow_wave.w);
-	float t = clamp((grow_clock.x - delay) / max(abs(grow_clock.y), 1e-3), 0.0, 1.0);
+	// A settle's shrink (y below -GROW_SETTLE, card water-ring round 4): the plants a released
+	// Water stroke's finished scatter drops give way as the held ones did, without the swell, their
+	// drawn area (the size squared) easing out so the last frames take the least.
+	bool settle = grow_clock.y < -GROW_SETTLE;
+	float span = settle ? -grow_clock.y - GROW_SETTLE : abs(grow_clock.y);
+	float t = clamp((grow_clock.x - delay) / max(span, 1e-3), 0.0, 1.0);
+	if (settle) {
+		return sqrt(1.0 - t * t * (3.0 - 2.0 * t));
+	}
 	float u = (grow_clock.y >= 0.0 ? t : 1.0 - t) - 1.0;
 	return 1.0 + (GROW_BACK + 1.0) * u * u * u + GROW_BACK * u * u;
 }

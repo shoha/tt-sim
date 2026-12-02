@@ -172,7 +172,13 @@ static func _start_transforms(
 	var wind: String = species.wind_category
 	var mesh: Mesh = species.mesh
 	var stem: String = species.stem
-	start(parent, mesh, stem, suffix, transforms, wind, depth, seconds, anchors, from, delay, centre)
+	var node := start(
+		parent, mesh, stem, suffix, transforms, wind, depth, seconds, anchors, from, delay, centre
+	)
+	if node != null:
+		# The held give-way's rules as on the species' settled nodes, so a row a water settle takes
+		# out stays folded as the hold left it while it shrinks (card water-ring).
+		ScatterGround.set_live_rules(node, species)
 
 
 ## Rows still growing in that a rebuild removes (a stroke's provisional result can drop what an

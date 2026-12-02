@@ -99,7 +99,7 @@ func test_solo_is_one_plate_with_every_token() -> void:
 
 
 func test_time_words_name_the_part_of_day_and_the_weather() -> void:
-	assert_eq(PlayWords.time_words(15.0, 0.0, 0.0, 0.0, 0.0), "Afternoon, clear sky")
+	assert_eq(PlayWords.time_words(15.0, 0.0, 0.0, 0.0, 0.0), "Afternoon", "no clear sky claimed")
 	assert_eq(PlayWords.time_words(6.0, 0.6, 0.0, 0.0, 0.0), "Dawn, rain")
 	assert_eq(PlayWords.time_words(23.0, 0.0, 0.5, 0.0, 0.0), "Night, snow")
 	assert_eq(PlayWords.fmt(&"set_by", ["Hana"]), "Set by Hana")

@@ -60,9 +60,13 @@ static func fmt(key: StringName, args: Array) -> String:
 
 
 ## The time pebble's words: the part of the day at `hour` (0-24) and the weather that leads,
-## "Afternoon, clear sky". Pure.
+## "Afternoon, rain"; with no weather named the part of the day alone ("Afternoon"), since "clear
+## sky" spoke against a None, Cloudy or Storm sky picture (part 2). Pure.
 static func time_words(hour: float, rain: float, snow: float, fog: float, wind: float) -> String:
-	return fmt(&"time_sky", [say(_part_of_day(hour)), say(_weather_word(rain, snow, fog, wind))])
+	var weather := _weather_word(rain, snow, fog, wind)
+	if weather == &"clear":
+		return say(_part_of_day(hour))
+	return fmt(&"time_sky", [say(_part_of_day(hour)), say(weather)])
 
 
 static func _part_of_day(hour: float) -> StringName:

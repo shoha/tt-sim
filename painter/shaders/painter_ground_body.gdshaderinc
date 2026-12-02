@@ -599,13 +599,21 @@ vec4 zone(vec2 xz) {
 // the ground reads the derive's wet dressing tiles (grid_wd_on: a live Water stroke and after it),
 // at least the dressing's own bed and shore there, as the zone map takes them
 // (PainterZoneMaps.zone_region: max of R and G), so a held stroke's sand lands with its bed instead
-// of when the zone map is rebuilt after the release (W2b).
+// of when the zone map is rebuilt after the release (W2b). Blurred as the zone map is (card
+// water-ring): the mean of four taps at (+-0.816, +-0.816) samples, the 3 x 3 box's variance, so the
+// held sand's edge is the finished one's and the rebuild moves none (GroundGrid.held_shore, its CPU
+// twin). The tone terms (wd.g, wd.a) and the plants' live_wet_tex stay unblurred.
 float zone_shore(vec2 xz, float zone_a) {
 	if (!grid_wd_on) {
 		return zone_a;
 	}
-	vec4 wd = grid_wd_at((xz - layer_grid_origin) / layer_grid_step);
-	return max(zone_a, max(wd.r, wd.g));
+	vec2 s = (xz - layer_grid_origin) / layer_grid_step;
+	float b = 0.0;
+	for (int k = 0; k < 4; k++) {
+		vec4 wd = grid_wd_at(s + vec2(float(k & 1), float(k >> 1)) * 1.632 - 0.816);
+		b += max(wd.r, wd.g);
+	}
+	return max(zone_a, b * 0.25);
 }
 
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
