@@ -65,9 +65,8 @@ static func run(base: Node, step: Dictionary) -> String:
 			# Life round 1: the game's own life (PainterLife) shows only with "glife"; "life" is the
 			# probe's round 1 motes and mist.
 			PainterLife.enabled = dirs.has("glife")
-			# Life round 11: "edge1" feathers the ribbons onto the banks (PainterLife.mist_edge).
-			PainterLife.mist_edge = 1 if dirs.has("edge1") else 0
 			_manager(base).apply_render_style()
+			_life_main(_manager(base).get("_life"), dirs.has("main"))
 			var painter: Object = _manager(base).get("_painter")
 			var air: Object = painter.get("air") if painter != null else null
 			if air != null:
@@ -124,6 +123,21 @@ static func run(base: Node, step: Dictionary) -> String:
 			var found := _rig(base)
 			return found.report() if found != null else "no map"
 	return "unknown action %s" % action
+
+
+# look-atmosphere-2: dir "main" puts main's life look (56379bf7) back on the game's PainterLife for
+# an in-run main | branch film: the flat mist drawn at the water's priority (the tile seams) and the
+# motes at 0.2 to 0.5 m. Without it, the branch's own values.
+static func _life_main(life: Object, main: bool) -> void:
+	if not is_instance_valid(life):
+		return
+	var mist: ShaderMaterial = life.get("_mist_material")
+	var motes: ShaderMaterial = life.get("_mote_material")
+	mist.render_priority = 0 if main else PainterLife.MIST_PRIORITY
+	mist.set_shader_parameter(&"rise", 0.0 if main else PainterLife.EDGE_RISE)
+	mist.set_shader_parameter(&"feather", 0.0 if main else PainterLife.EDGE_FEATHER)
+	motes.set_shader_parameter(&"small", 0.2 if main else 0.11)
+	motes.set_shader_parameter(&"large", 0.5 if main else 0.28)
 
 
 static func _manager(base: Node) -> LevelEnvironmentManager:
