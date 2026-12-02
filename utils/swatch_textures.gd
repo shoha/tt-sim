@@ -15,6 +15,7 @@ const SKY_TILE_HEIGHT := 64
 const PREVIEW_WIDTH := 280
 const PREVIEW_HEIGHT := 70
 const SWATCH_SIZE := 16
+const SWATCH_RADIUS := 4.0
 const WATER_SWATCH_SIZE := 24
 const FALLBACK := Color(0.3, 0.3, 0.3)
 ## Each water palette's tile, top to bottom: the water as it reads on the table in daylight over
@@ -68,8 +69,20 @@ static func sky_preview(preset_name: String) -> Texture2D:
 	)
 
 
-static func preset_swatch(preset_name: String) -> ImageTexture:
-	var key := "preset:" + preset_name
+## The Sky card's preview strip (sky_preview) with its corners rounded (TILE_PICTURE_RADIUS), cached
+## per name: a square picture inside the rounded card read wrong (UI_TASTE 2026-12-02).
+static func sky_preview_picture(preset_name: String) -> Texture2D:
+	var key := "skypreview:" + preset_name
+	if not _cache.has(key):
+		var image := sky_preview(preset_name).get_image()
+		_cache[key] = ImageTexture.create_from_image(rounded(image, TILE_PICTURE_RADIUS))
+	return _cache[key]
+
+
+## A Look preset's 16 px swatch (its background over its ambient colour) for the Look dropdown,
+## corners rounded to `radius` (SWATCH_RADIUS: soft, nested in the field's corners; 0: square).
+static func preset_swatch(preset_name: String, radius: float = SWATCH_RADIUS) -> ImageTexture:
+	var key := "preset:%s:%s" % [preset_name, radius]
 	if _cache.has(key):
 		return _cache[key]
 	var lookup := preset_name if EnvironmentPresets.PRESETS.has(preset_name) else ""
@@ -82,6 +95,8 @@ static func preset_swatch(preset_name: String) -> ImageTexture:
 		var color := background if y < split else ambient
 		for x in range(SWATCH_SIZE):
 			image.set_pixel(x, y, color)
+	if radius > 0.0:
+		image = rounded(image, radius)
 	var texture := ImageTexture.create_from_image(image)
 	_cache[key] = texture
 	return texture

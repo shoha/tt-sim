@@ -1490,7 +1490,7 @@ corner_radius_bottom_left = 10
 anti_aliasing_size = 0.7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_yfeoa"]
-content_margin_left = 14.0
+content_margin_left = 10.0
 content_margin_top = 10.0
 content_margin_right = 0.0
 content_margin_bottom = 10.0
@@ -1513,7 +1513,7 @@ ring_width = 3
 gap_width = 1
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_3mta2"]
-content_margin_left = 14.0
+content_margin_left = 10.0
 content_margin_top = 10.0
 content_margin_right = 0.0
 content_margin_bottom = 10.0
@@ -1522,11 +1522,11 @@ corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
-expand_margin_right = 14.0
+expand_margin_right = 10.0
 anti_aliasing_size = 0.7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ov7nf"]
-content_margin_left = 14.0
+content_margin_left = 10.0
 content_margin_top = 10.0
 content_margin_right = 0.0
 content_margin_bottom = 10.0
@@ -1535,11 +1535,11 @@ corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
-expand_margin_right = 14.0
+expand_margin_right = 10.0
 anti_aliasing_size = 0.7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ti2mh"]
-content_margin_left = 14.0
+content_margin_left = 10.0
 content_margin_top = 10.0
 content_margin_right = 0.0
 content_margin_bottom = 10.0
@@ -1551,7 +1551,7 @@ corner_radius_bottom_left = 10
 anti_aliasing_size = 0.7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_8yupb"]
-content_margin_left = 14.0
+content_margin_left = 10.0
 content_margin_top = 10.0
 content_margin_right = 0.0
 content_margin_bottom = 10.0
@@ -1560,7 +1560,7 @@ corner_radius_top_left = 10
 corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
-expand_margin_right = 14.0
+expand_margin_right = 10.0
 anti_aliasing_size = 0.7
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_t32lo"]

@@ -30,7 +30,9 @@ const SKY_TILES := [
 	["night_sky", "Night", ""],
 ]
 const PREVIEW_HEIGHT := 70
-const SKY_TILE_SIZE := Vector2(52, 72)
+## 68 tall, not 72: at the 1280x720 window the three rows at 72 left the card 8 px short of room
+## for its look foot, and the pane scrolled under Show values.
+const SKY_TILE_SIZE := Vector2(52, 68)
 const CAPTION_NONE := "No sky: background colour only"
 const CAPTION_MAP := "The map's own sky"
 const SKY_FIELD := "Sky picture"
@@ -357,7 +359,7 @@ func _refresh_sky_preview() -> void:
 		_sky_preview.visible = false
 		_sky_caption.text = CAPTION_NONE
 	else:
-		_sky_preview.texture = SwatchTextures.sky_preview(key)
+		_sky_preview.texture = SwatchTextures.sky_preview_picture(key)
 		_sky_preview.visible = true
 		_sky_caption.text = EnvironmentPresets.get_sky_preset_description(key)
 

@@ -243,7 +243,7 @@ func test_fog_colour_lives_in_advanced_with_its_own_reset() -> void:
 func test_preview_shows_the_selected_sky_and_its_description() -> void:
 	var pane := _pane()
 	assert_true(pane._sky_preview.visible)
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("clear_day"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("clear_day"))
 	assert_eq(pane._sky_caption.text, EnvironmentPresets.get_sky_preset_description("clear_day"))
 
 
@@ -251,12 +251,12 @@ func test_hover_previews_without_touching_the_model_then_reverts() -> void:
 	var pane := _pane()
 	watch_signals(pane)
 	pane._on_sky_tile_hovered(&"storm")
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("storm"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("storm"))
 	assert_eq(pane._sky_caption.text, EnvironmentPresets.get_sky_preset_description("storm"))
 	assert_eq(_model.resolve().get("sky_preset", ""), "clear_day", "hover is not an edit")
 	assert_signal_not_emitted(pane, "changed")
 	pane._on_sky_tile_unhovered(&"storm")
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("clear_day"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("clear_day"))
 
 
 func test_none_and_map_hide_the_strip_with_honest_captions() -> void:
@@ -275,5 +275,5 @@ func test_none_and_map_hide_the_strip_with_honest_captions() -> void:
 func test_selecting_a_tile_updates_the_preview() -> void:
 	var pane := _pane()
 	pane._on_sky_selected(&"dusk")
-	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview("dusk"))
+	assert_same(pane._sky_preview.texture, SwatchTextures.sky_preview_picture("dusk"))
 	assert_eq(pane._sky_caption.text, EnvironmentPresets.get_sky_preset_description("dusk"))

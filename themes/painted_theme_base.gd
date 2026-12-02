@@ -239,8 +239,13 @@ func _define_buttons() -> void:
 	# The Ghost that ends a heading row (the look panes' Defaults): no pad at its right, so its
 	# words end on the column's right edge with the fields and switches under it. Its hover and
 	# press fills still reach a pad past the words (an expand margin), so the chip keeps its shape.
-	var end_bare: Dictionary = inherit(bare, {content_margin_right = 0})
-	var end_fill := {content_margin_right = 0, expand_margin_right = CONTROL_PAD_H}
+	# That pad is the scroll's side gutter (ShadowGutter.SIDE), on both sides so the chip stays even:
+	# a full control pad ran 4 px past the gutter, and the pane's scroll clipped the chip's end.
+	var end_pad := ShadowGutter.SIDE
+	var end_bare: Dictionary = inherit(bare, {content_margin_left = end_pad, content_margin_right = 0})
+	var end_fill := {
+		content_margin_left = end_pad, content_margin_right = 0, expand_margin_right = end_pad
+	}
 	var ghost_end := _button(
 		end_bare,
 		inherit(bare, end_fill, {bg_color = c(ThemeColors.SURFACE_HOVER)}),
