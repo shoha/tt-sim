@@ -10,9 +10,10 @@ extends RefCounted
 ## develop() puts a per-picture copy of ui_picture_develop.gdshader on the picture for the run,
 ## tweens its `develop` from 0 to 1 over DEVELOP_S while the placeholder (its pastel wash and the
 ## map's letter) fades out over it, and at the end hands the picture back its resting material
-## (the shared card-thumb key), so a still card costs what it did. Two looks: Style.PHOTO, the
-## print rising out of a pale warm wash, and Style.TRAY, a calm wipe of developer across the
-## card. STYLE picks the shipped one. Under Reduce motion the placeholder only cross-fades away
+## (the shared card-thumb key), so a still card costs what it did. Two looks, both starting from
+## blank warm paper: Style.PHOTO, a darkroom print (warm sepia darks first, then the mid-tones,
+## colour last), and Style.TRAY, a calm wipe of developer across the card with a narrow wet
+## front. STYLE picks the shipped one. Under Reduce motion the placeholder only cross-fades away
 ## over REDUCED_S. A develop that is cut short (the picture changes, the card is set up again)
 ## snaps to its end (UI_TASTE M6).
 
