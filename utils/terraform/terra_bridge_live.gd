@@ -38,12 +38,6 @@ static var landing_sample := -1
 ## "bed", "sample", "frame"}.
 static var log_events := false
 static var events: Array[Dictionary] = []
-## Debug only (card live-fall-steady, the release bisect): the layers a live stroke's release skips
-## while it ends (TerraBridge.live_ending, from TerraWaterLive._release to its _finish), a bitmask:
-## 1 the ground grid's upload and shade, 2 the painted water's follow (the falls' curtains and
-## foam), 4 the water to play on and the grid tiles' settle, 8 the wet dressing and the paint, 16
-## the release frame's finish_held. 0 (the default) skips none.
-static var debug_release_skip := 0
 ## The handover's wait (hand_over): true once the finished scatter's work (a regeneration or its
 ## shrinks) has been seen since the drop, and the drop's microseconds. The regeneration that takes
 ## the stroke's plants out starts a few frames AFTER the drop (measured 2026-12-01, card
@@ -54,11 +48,6 @@ static var _handover_usec := 0
 ## True from a press that found no settled derive (prepare) until a landing while the stroke is held
 ## makes its grid (_follow_tiles); every press sets it.
 static var _attach_due := false
-
-
-## True when `bridge`'s live stroke is ending and debug_release_skip holds `bit` (debug only).
-static func skips(bridge: Object, bit: int) -> bool:
-	return bridge.live_ending and bridge.live_hold and (debug_release_skip & bit) != 0
 
 
 ## Logs that `ev` showed this frame for the pointer sample of frame `sample` (nothing for -1).

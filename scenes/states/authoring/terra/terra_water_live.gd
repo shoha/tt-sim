@@ -58,19 +58,6 @@ static var join := true
 ## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
 ## waits (the game, card perf-held-river).
 static var join_wait := false
-## True: held strokes take the steady held solve (TerraDerive.set_held_steady, card
-## live-fall-steady): nothing shown behind the pen drops, a fall's lip is pinned and its face
-## grows down with the pen. Off by default (a spike); TerraSession passes it to each held derive.
-static var held_steady := false
-## True: a held drawn river keeps the drawn order as downstream (TerraDerive.set_held_no_flip, card
-## live-fall-steady round 5): the press stays the source and the river never flips mid-stroke when
-## the pen climbs a rise (c_river_fall flipped from press +0.46 s to +1.11 s, and its flip back was
-## the 60k pop). The settled derive after the release decides the direction as before. Off.
-static var held_no_flip := false
-## G8 probe (card live-fall-steady round 3, off): true makes PainterWaterArrival.arrive start no
-## rise, so every follow shows its levels at once. Round 3's film set it at the release: the
-## fall's white still vanished for about 0.25 s, so the arrival rise is not G8's cause.
-static var probe_no_rise := false
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
@@ -257,9 +244,9 @@ func flush() -> void:
 
 
 ## Ends a live river with its final `line` and `half_width` (WaterBrush.end). True when it made a
-## river. Under held_no_flip a river already held lands as held: the final line (the gesture's
-## finished, rise-routed line) re-solves the whole river, and its carve landed over the held fall in
-## the release frame and hid its water for about 0.3 s (card live-fall-steady, G8).
+## river. A river already held lands as held (keeps_held): the final line (the gesture's finished,
+## rise-routed line) would re-solve the whole river, and its carve landed over a held fall in the
+## release frame and hid the fall's water for about 0.3 s (card live-fall-steady).
 func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
@@ -273,10 +260,9 @@ func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	return _release()
 
 
-## True when the release keeps the river as held (end_river): held_no_flip is on and a held edit
-## was sent.
+## True when the release keeps the river as held (end_river): a held edit was sent.
 func keeps_held() -> bool:
-	return held_no_flip and _id >= 0 and not _sent.is_empty()
+	return _id >= 0 and not _sent.is_empty()
 
 
 ## Ends a live pond stroke (TerraEditor.end_stroke): the last capsules sent.
@@ -404,7 +390,6 @@ func _release() -> bool:
 	var te := _terra()
 	var e := te._editor()
 	var t0 := Time.get_ticks_usec()
-	_bridge_set("live_ending", true)
 	e.heights.ending_external()
 	if defer and _id >= 0 and not _sent.is_empty():
 		_ending = true
@@ -445,7 +430,7 @@ func _release_frame() -> void:
 	if _release_step == 1:
 		if bridge != null and s.held_pending() and bool(s._derive.call("is_busy")):
 			return
-		if bridge != null and not TerraBridgeLive.skips(bridge, 16):
+		if bridge != null:
 			bridge.finish_held(false)
 		_release_step = 2
 		last_end_usec["finish_held"] = Time.get_ticks_usec() - t0
@@ -480,7 +465,6 @@ func _finish() -> void:
 	var record := e.heights.end_external()
 	var t2 := Time.get_ticks_usec()
 	_bridge_set("live_hold", false)
-	_bridge_set("live_ending", false)
 	last_end_usec.merge({"convert_land": t1 - t0, "external": t2 - t1})
 	if defer:
 		# (The gesture's record goes on the next frame: 4-7 ms of its own.)

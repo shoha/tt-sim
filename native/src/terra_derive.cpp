@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 27 chute water level";
+	return "terra 28 held keeps its line";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -605,7 +605,7 @@ void TerraDerive::solve_water(Pass &ps) {
 	Water old = std::move(water);
 	water = Water();
 	water_geometry(water, ps.river_p, ps.pond_p, g, &old);
-	water_topology(water, g, H0.data(), held && held_no_flip);
+	water_topology(water, g, H0.data(), held);
 	std::unordered_map<int, int> old_pond, old_river;
 	for (int i = 0; i < int(old.ponds.size()); i++) {
 		old_pond[old.ponds[i].id] = i;
@@ -659,14 +659,7 @@ void TerraDerive::solve_water(Pass &ps) {
 				return;
 			}
 		}
-		r.steady = held && held_steady && r.anchored;
-		// The steady solve's marks and pin last the stroke: carried from a steady landing to the next,
-		// dropped otherwise (the release, a switch change).
-		const bool carry = r.steady && o != nullptr && o->steady;
-		r.mark = carry ? o->mark : std::vector<double>();
-		r.face = carry ? o->face : std::vector<char>();
-		r.pin_s = carry ? o->pin_s : -1.0;
-		if (need || (o != nullptr && o->steady != r.steady)) {
+		if (need) {
 			double recv = NAN;
 			if (r.recv_pond >= 0) {
 				recv = water.ponds[r.recv_pond].level;
@@ -1869,14 +1862,6 @@ Dictionary TerraDerive::water_records() const {
 		d["depth"] = r.depth;
 		// True when the line runs against the drawn order (drawn uphill, or a stored flow sign of -1).
 		d["flipped"] = r.flipped;
-		d["flow"] = r.flow;
-		// The held steady solve (card live-fall-steady): engaged, and what this derive's solve did.
-		d["anchored"] = r.anchored;
-		d["steady"] = r.steady;
-		d["marked"] = r.held_marked;
-		d["held_pin"] = r.held_pin;
-		d["pin_s"] = r.pin_s;
-		d["mark_n"] = int64_t(r.mark.size());
 		// The carve's level line per point (River::chute): the level, eased down each chute's ramp.
 		PackedFloat32Array chute;
 		for (float v : r.chute) {
@@ -1975,8 +1960,6 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_water"), &TerraDerive::doc_water);
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
-	ClassDB::bind_method(D_METHOD("set_held_steady", "on"), &TerraDerive::set_held_steady);
-	ClassDB::bind_method(D_METHOD("set_held_no_flip", "on"), &TerraDerive::set_held_no_flip);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
 	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);
 	ClassDB::bind_method(D_METHOD("painted_fields", "rect"), &TerraDerive::painted_fields);

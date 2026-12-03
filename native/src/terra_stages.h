@@ -123,20 +123,6 @@ struct River {
 	int flow = 0; // the stored flow sign (kind 18: +1 drawn order is downstream, -1 reversed; 0 auto)
 	bool flipped = false; // l runs against the drawn order
 	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
-	// A held frame's solve under TerraDerive.set_held_steady (card live-fall-steady, off by default):
-	// anchored_down never takes back a level it showed (the brink lookahead, the fall from the lip,
-	// no riffle at the pen). A settled derive never sets it, so settled output is unchanged.
-	bool steady = false;
-	// The steady solve's state, carried from landing to landing while held and dropped at the release
-	// (TerraDerive's visit copies it from the old river only while both are steady): the shown level's
-	// high-water mark and the face flag per MARK_M of arc, and the pinned lip's arc (-1 when none).
-	std::vector<double> mark;
-	std::vector<char> face;
-	double pin_s = -1.0;
-	// What this derive's solve did with it (water_records; reset each derive): hold_mark ran, and the
-	// pin's station (-1 when none or not solved steady).
-	bool held_marked = false;
-	int held_pin = -1;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
@@ -204,7 +190,8 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 std::vector<float> condition_window(const float *pts, int count, double hw);
 /// The river course (the drawn Line the derive builds, before any flip) of a river primitive.
 Line river_course(const Prim &p);
-/// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order.
+/// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order. With
+/// `hold_drawn` (a held derive) a drawn river keeps its drawn order.
 void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn = false);
 void solve_pond(Pond &p, const Grid &g, const float *H0);
 /// Pond `pi`'s level as its rim holds it once the rivers that do not flow into it are carved

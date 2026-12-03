@@ -1062,9 +1062,10 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 /// by more than FLOW_GUARD_M: a sign decided on a misleading start (a stroke pressed on a bump that
 /// runs down a little, then climbs) gives way to the ground once the climb is clear, one whole-river
 /// re-land, and holds against any smaller disagreement (a later sculpt, a flat stretch).
-/// `hold_drawn` (a held derive under TerraDerive.set_held_no_flip, card live-fall-steady): a drawn
-/// (anchored) river keeps the drawn order as downstream whatever its sign or ends say, so the press stays
-/// the source while the pen climbs a rise; the settled derive after the release decides as above.
+/// `hold_drawn` (a held derive, card live-fall-steady): a drawn (anchored) river takes its stored sign
+/// (drawn order downstream unless the sign is -1) and never the ground's, so the press stays the source
+/// while the pen climbs a rise (a mid-stroke flip drained the pool above a fall); the settled derive
+/// decides as above.
 void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn) {
 	for (River &r : w.rivers) {
 		const Line &d = r.drawn;
@@ -1073,7 +1074,8 @@ void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn) {
 		r.l = d;
 		const double rise = double(b) - double(a); // from the drawn start to the drawn end
 		const bool contradicted = (r.flow > 0 && rise > FLOW_GUARD_M) || (r.flow < 0 && -rise > FLOW_GUARD_M);
-		r.flipped = (hold_drawn && r.anchored) ? false : ((r.flow != 0 && !contradicted) ? r.flow < 0 : b > a);
+		const bool by_sign = r.flow != 0 && !contradicted;
+		r.flipped = (hold_drawn && r.anchored) ? r.flow < 0 : (by_sign ? r.flow < 0 : b > a);
 		if (r.flipped) {
 			std::reverse(r.l.x.begin(), r.l.x.end());
 			std::reverse(r.l.z.begin(), r.l.z.end());
@@ -1358,157 +1360,11 @@ static double lead_slope(const std::vector<double> &base, const std::vector<doub
 /// group into fewer, taller ones (chutes, falls) as the outlet sweep groups them. In the tip zone
 /// (TIP_M) a short last group drops no lower than the end's ground, and a short last reach merges
 /// into the one above it. `raw` is the ground under the course less the freeboard, unquantized.
-/// The held steady solve's brink lookahead (River::steady, card live-fall-steady): the lip of the
-/// descent the open tip is on, when the lattice ground under the tip or up to LEAD_M ahead along its
-/// heading lies a fall's height under it; else -1. anchored_down treats the lip as a fall from the
-/// landing the tip leaves it, so the pool above stands at its own level instead of draining onto the
-/// face (G2) and standing again once the face is fall-sized (G6).
-static int brink_pin(const Line &l, const Grid &g, const float *H0, const std::vector<double> &m) {
-	const int n = int(m.size());
-	if (n < 2) {
-		return -1;
-	}
-	double hx = l.x[n - 1] - l.x[n - 2], hz = l.z[n - 1] - l.z[n - 2];
-	const double hl = std::sqrt(hx * hx + hz * hz);
-	if (hl <= 0.0) {
-		return -1;
-	}
-	hx /= hl;
-	hz /= hl;
-	double low = m[n - 1];
-	for (double d = 0.25; d <= LEAD_M + LEVEL_EPS; d += 0.25) {
-		low = std::min(low, level_lattice(g.bilinear(H0, l.x[n - 1] + hx * d, l.z[n - 1] + hz * d) - RIVER_FREEBOARD));
-	}
-	// The descent's top, walked back from the tip over flat lattice stations within FALL_RUN of the last
-	// rise found: round 1 stopped at the first equal pair, often the tip's own, and never pinned.
-	int lip = n - 1;
-	for (int k = n - 1; k > 0 && l.s[lip] - l.s[k - 1] <= FALL_RUN + LEVEL_EPS; k--) {
-		if (m[k - 1] > m[k] + LEVEL_EPS) {
-			lip = k - 1;
-		}
-	}
-	return lip < n - 1 && m[lip] - low >= FALL_MIN - LEVEL_EPS ? lip : -1;
-}
-
-/// The held steady solve's lip (card live-fall-steady): once brink_pin finds a brink its arc is kept
-/// across landings, so the lip stays at its station instead of jittering with the lattice (round 1
-/// measured 8.2 to 8.7 m); a brink found more than FALL_RUN past the kept one (the next fall) replaces
-/// it, and the pen turning back to the kept lip unpins it. Returns the pinned station, or -1.
-static int held_pin(River &r, const Grid &g, const float *H0, const std::vector<double> &m) {
-	const Line &l = r.l;
-	const int n = int(m.size());
-	if (r.pin_s >= 0.0 && l.s[n - 1] <= r.pin_s + LEVEL_EPS) {
-		r.pin_s = -1.0;
-	}
-	const int found = brink_pin(l, g, H0, m);
-	if (found >= 0 && (r.pin_s < 0.0 || l.s[found] > r.pin_s + FALL_RUN)) {
-		r.pin_s = l.s[found];
-	}
-	if (r.pin_s < 0.0) {
-		return -1;
-	}
-	int pin = 0;
-	for (int i = 1; i < n; i++) {
-		pin = std::abs(l.s[i] - r.pin_s) < std::abs(l.s[pin] - r.pin_s) ? i : pin;
-	}
-	return pin < n - 1 ? pin : -1;
-}
-
-/// The held steady solve's high-water marks are kept per this much arc of the line.
-static constexpr double MARK_M = 0.25;
-
-/// The held steady solve's high-water mark (card live-fall-steady): while held, a station's level may
-/// rise but never fall once it lies LEAD_M or more behind the pen. Within LEAD_M the mark follows the
-/// level (the hand still carves there) and notes whether the station is on a fall's face (the reach
-/// directly under a step of FALL_MIN or more); a station that left the pen on a face keeps following,
-/// so the white sheet lengthens down the face with its foot, while one that left it in a pool holds,
-/// so a lip cannot walk back upstream. A last pass raises any level under the one below it (water
-/// never steps uphill; nothing is lowered), and the marks take the result.
-static void face_ledge(const River &r, std::vector<double> &lv);
-
-static void hold_mark(River &r, std::vector<double> &lv) {
-	const Line &l = r.l;
-	const int n = int(lv.size());
-	face_ledge(r, lv);
-	std::vector<char> on_face(n, 0);
-	for (int i = 1; i < n; i++) {
-		const bool step = lv[i - 1] - lv[i] >= FALL_MIN - LEVEL_EPS;
-		on_face[i] = step || (on_face[i - 1] && std::abs(lv[i] - lv[i - 1]) <= LEVEL_EPS);
-	}
-	std::vector<int> bucket(n);
-	for (int i = 0; i < n; i++) {
-		const int b = std::max(int(std::lround(l.s[i] / MARK_M)), 0);
-		if (b >= int(r.mark.size())) {
-			r.mark.resize(b + 1, -1e30);
-			r.face.resize(b + 1, 0);
-		}
-		bucket[i] = b;
-		if (l.s[n - 1] - l.s[i] < LEAD_M) {
-			r.face[b] = on_face[i];
-		} else if (!r.face[b]) {
-			lv[i] = std::max(lv[i], r.mark[b]);
-		}
-	}
-	for (int i = n - 2; i >= 0; i--) {
-		lv[i] = std::max(lv[i], lv[i + 1]);
-	}
-	for (int i = 0; i < n; i++) {
-		r.mark[bucket[i]] = lv[i];
-	}
-}
-
-/// The held steady solve's face starts at its pinned lip (card live-fall-steady, round 3): the stations
-/// past the pin, up to the first fall-sized step within FALL_RUN of it, take the level under that step,
-/// so the pool brims straight to the lip and the white sheet starts there, not under a two-step ledge
-/// (round 2's stair: 7.75 at 5.80, 8.0 at 5.45, 8.25 at 5.15, the fall at 8.5). They join the face,
-/// so hold_mark lets them follow its foot. Nothing is raised; a step already at the pin is left alone.
-static void face_ledge(const River &r, std::vector<double> &lv) {
-	const Line &l = r.l;
-	const int n = int(lv.size());
-	if (r.pin_s < 0.0 || n < 3) {
-		return;
-	}
-	int pin = 0;
-	for (int i = 1; i < n; i++) {
-		pin = std::abs(l.s[i] - r.pin_s) < std::abs(l.s[pin] - r.pin_s) ? i : pin;
-	}
-	for (int j = pin + 1; j < n && l.s[j] - l.s[pin] <= FALL_RUN + LEVEL_EPS; j++) {
-		if (lv[j - 1] - lv[j] >= FALL_MIN - LEVEL_EPS) {
-			for (int i = pin + 1; i < j; i++) {
-				lv[i] = lv[j];
-			}
-			return;
-		}
-	}
-}
-
-/// The held steady solve's open end is brim full (card live-fall-steady): a step within LEAD_M of the
-/// pen that is neither the pinned lip nor a fall of `pinned` (the levels with the falls pinned) takes
-/// the level above it while the drawn ground holds that with HOLD_M to spare, so no riffle flickers at
-/// the tip (G1).
-static void pen_brim(std::vector<double> &lv, const std::vector<double> &pinned, const std::vector<double> &raw,
-		const std::vector<double> &s, int pin) {
-	const int n = int(lv.size());
-	for (int i = n - 1; i >= 1 && s[n - 1] - s[i] < LEAD_M; i--) {
-		if (lv[i - 1] - lv[i] <= LEVEL_EPS || i - 1 == pin || pinned[i - 1] - pinned[i] >= FALL_MIN - LEVEL_EPS) {
-			continue;
-		}
-		bool holds = true;
-		for (int j = i; j < n; j++) {
-			holds = holds && raw[j] + RIVER_FREEBOARD - HOLD_M >= lv[i - 1] - LEVEL_EPS;
-		}
-		for (int j = i; holds && j < n; j++) {
-			lv[j] = lv[i - 1];
-		}
-	}
-}
-
 static void anchored_down(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len,
-		const std::vector<double> &raw, double recv, int pin = -1) {
+		const std::vector<double> &raw, double recv) {
 	const int n = int(lv.size());
 	const std::vector<double> base(lv);
-	// `pin` (the held steady solve's brink, else -1) parts the reaches as a fall-sized step would.
-	auto cut = [&](int i) { return i == pin || base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
+	auto cut = [&](int i) { return base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
 	auto level_at = [&](int a) {
 		double slope = trail_slope(base, s, a, -1);
 		slope = slope >= 0.0 ? slope : lead_slope(base, raw, s, a);
@@ -1550,8 +1406,7 @@ static void anchored_down(std::vector<double> &lv, const std::vector<double> &s,
 			for (int i = a; i <= k; i++) {
 				holds = holds && raw[i] + RIVER_FREEBOARD - HOLD_M >= lv[a - 1] - LEVEL_EPS;
 			}
-			// Over a pinned brink the reach keeps its own level: the face below is still growing.
-			L = holds ? lv[a - 1] : (at_fall && k != pin && s[k] - s[a] < FALL_RUN ? level_at(k + 1) : L);
+			L = holds ? lv[a - 1] : (at_fall && s[k] - s[a] < FALL_RUN ? level_at(k + 1) : L);
 		}
 		for (int i = a; i <= k; i++) {
 			lv[i] = L;
@@ -1690,21 +1545,7 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		len[i] = (l.s[std::min(i + 1, n - 1)] - l.s[std::max(i - 1, 0)]) * 0.5;
 	}
 	if (r.anchored && !r.flipped) {
-		// The held steady solve (card live-fall-steady) only on an open tip; settled solves pass no pin.
-		const bool steady = r.steady && !join;
-		const int pin = steady ? held_pin(r, g, H0, m) : -1;
-		const std::vector<double> pinned(steady ? lv : std::vector<double>());
-		anchored_down(lv, l.s, len, raw, join ? recv_level : NAN, pin);
-		if (steady) {
-			pen_brim(lv, pinned, raw, l.s, pin);
-		}
-		// The high-water mark holds on a joined end too: the join only moves the end's own level, and
-		// without it the lip walked back the landing the tributary met the main river (round 2's log).
-		if (r.steady) {
-			hold_mark(r, lv);
-			r.held_marked = true;
-		}
-		r.held_pin = pin;
+		anchored_down(lv, l.s, len, raw, join ? recv_level : NAN);
 	} else if (r.anchored) {
 		anchored_up(lv, l.s, len);
 	} else {

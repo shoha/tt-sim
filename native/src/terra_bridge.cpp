@@ -214,14 +214,6 @@ Rect2i TerraDerive::doc_moved(
 	return Rect2i(x0, y0, x1 - x0, y1 - y0);
 }
 
-void TerraDerive::set_held_steady(bool on) {
-	held_steady = on;
-}
-
-void TerraDerive::set_held_no_flip(bool on) {
-	held_no_flip = on;
-}
-
 bool TerraDerive::set_held(bool on) {
 	held = on;
 	bool waiting = false;

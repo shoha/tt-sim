@@ -187,7 +187,7 @@ func arrive(
 	_fit(f.size)
 	count = 0
 	var r := rect.intersection(Rect2i(Vector2i.ZERO, f.size))
-	if first or not r.has_area() or TerraWaterLive.probe_no_rise:
+	if first or not r.has_area():
 		return 0
 	var nx := f.size.x
 	# The field's arrays read in the loops (a property read per sample costs more than the work).
