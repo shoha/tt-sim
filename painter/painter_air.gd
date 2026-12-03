@@ -65,11 +65,20 @@ vec3 shade_light(vec3 lab, vec2 tgt, float kq, float w, float warm) {
 	return o;
 }
 
+// The chroma [now] the gold brings a ground of chroma [was] to, held at [cap] (0: none; see
+// gold_chroma): the hue still turns, but no ground passes the cap, and one already past it keeps
+// its own chroma.
+vec2 chroma_cap(vec2 was, vec2 now, float cap) {
+	float c = length(now);
+	float most = max(cap, length(was));
+	return cap > 0.0 && c > most ? now * (most / c) : now;
+}
+
 vec3 golden_light(vec3 lab, vec2 tgt, float kq, float w, float warm) {
 	float lit = smoothstep(0.42, 0.75, lab.x);
 	float g = kq * w * lit;
 	vec3 o = lab;
-	o.yz = lab.yz + tgt * (g * 0.85 * (1.0 - 0.6 * warm));
+	o.yz = chroma_cap(lab.yz, lab.yz + tgt * (g * 0.85 * (1.0 - 0.6 * warm)), p.look.z);
 	o.x = lab.x + min(g * 0.8, 1.0) * max(p.air.x - lab.x, 0.0);
 	return o;
 }
@@ -217,6 +226,11 @@ var mode := 4
 ## at the lowest ground rather than overshooting the air's colour. 1.75 is the owner's pick
 ## ("Stronger", board 142).
 var strength := 1.75
+## The most OKLab chroma the golden light brings any ground to (modes 2 and 4; 0: no cap). The gold
+## is added onto the ground's own chroma, so ground that is already lighter and more chromatic than
+## the meadow (a fresh river carve's floor: the lowest dry ground, full gold) went past the meadow's
+## olive-gold to a lemon patch (card bank-gold, 2026-12-03). Ground over the cap keeps its own.
+var gold_chroma := 0.16
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null
 
@@ -262,6 +276,14 @@ static func height_terms(camera: Camera3D, view: Vector2) -> Vector4:
 		half_h = half_w * view.y / maxf(view.x, 1.0)
 	var basis := camera.global_basis
 	return Vector4(camera.global_position.y, basis.x.y * half_w, basis.y.y * half_h, -basis.z.y)
+
+
+## The OKLab chroma (a, b) [param now] that the gold brings a ground of chroma [param was] to, held
+## at [param cap] (0: none), as the pass computes it: the hue is kept, the length is at most the cap
+## or the ground's own, whichever is more. Pure.
+static func chroma_cap(was: Vector2, now: Vector2, cap: float) -> Vector2:
+	var most := maxf(cap, was.length())
+	return now * (most / now.length()) if cap > 0.0 and now.length() > most else now
 
 
 ## The view depths at which the plane at height [param mid] meets the bottom and the top edge of
@@ -313,7 +335,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	push.append_array([air.x, air.y, air.z, share, top, falloff, float(size.x), float(size.y)])
 	push.append_array([dark.x, dark.y, dark.z, darks])
 	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])
-	push.append_array([float(mode), strength, 0.0, 0.0])
+	push.append_array([float(mode), strength, gold_chroma, 0.0])
 	var bytes := push.to_byte_array()
 	for view in buffers.get_view_count():
 		var color := RDUniform.new()
