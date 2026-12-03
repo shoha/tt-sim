@@ -71,9 +71,11 @@ const REGROW_STAGGER_S := 0.35
 ## it has, keep()'s curve stretched over LEAVE_EASE_S (no speed at either end), each leave starting
 ## LEAVE_STAGGER_S after the last, nearest the brush window's last centre first, so two crowns never
 ## shrink together. The CPU re-stamps such a row every frame (leave_keep, stamp_for, tick); a row
-## already shrinking in the held water keeps its own shrink.
+## already shrinking in the held water keeps its own shrink. The stagger puts the next crown's
+## fastest fall (a third of the ease in) past the last one's (tree-swap, 2026-12-03: at 0.3 s two
+## pond-shore oaks overlapped into an 11k px peak).
 const LEAVE_EASE_S := 0.95
-const LEAVE_STAGGER_S := 0.3
+const LEAVE_STAGGER_S := 0.5
 ## The ghost's glass passes (glass): drawn after the water and every other transparent surface.
 const GLASS_PRIORITY := 100
 ## The stencil value both glass passes read and write (stencil_mode read, write,

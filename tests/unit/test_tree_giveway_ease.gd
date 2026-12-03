@@ -29,6 +29,31 @@ func test_ease_runs_over_its_seconds_with_no_pop() -> void:
 	assert_lt(late, 0.05, "the last frames move the least")
 
 
+# Card tree-swap: two staggered leaves never fall fast together. At the old 0.3 s two pond-shore
+# oaks overlapped into one 11k px peak; two crowns' summed per-frame step stays near one crown's.
+func test_two_staggered_leaves_never_fall_fast_together() -> void:
+	var lv := PainterTreeSettle.LEAVE_EASE_S
+	var gap := PainterTreeSettle.LEAVE_STAGGER_S
+	var dt := 1.0 / 60.0
+	var one := 0.0
+	var both := 0.0
+	var t := 0.0
+	while t <= lv + gap + 0.05:
+		var a := (
+			PainterTreeSettle.leave_keep(0.0, 1.0, t)
+			- PainterTreeSettle.leave_keep(0.0, 1.0, t + dt)
+		)
+		var b := (
+			PainterTreeSettle.leave_keep(gap, 1.0, t)
+			- PainterTreeSettle.leave_keep(gap, 1.0, t + dt)
+		)
+		one = maxf(one, a)
+		both = maxf(both, a + b)
+		t += dt
+	assert_gte(gap, lv / 3.0 + 0.15, "the next starts well after the last's fastest fall")
+	assert_lt(both, one * 1.3, "two leaves' summed step %.4f against one's %.4f" % [both, one])
+
+
 # Round 21: a row the finished scatter drops on the new shore leaves on its own slower ease, from
 # the size it has, and the stamp the CPU writes each frame draws exactly that size in the shaders.
 func test_a_dropped_row_leaves_slowly_from_rest_and_the_stamp_draws_its_size() -> void:

@@ -33,6 +33,9 @@ static func shader_path(is_bare: bool, fading: bool) -> String:
 static func make_material(source: ShaderMaterial) -> ShaderMaterial:
 	var fast := source.duplicate() as ShaderMaterial
 	fast.shader = load(SHADER) as Shader
+	# (tree-swap: on the full shader during a fade it still draws as this variant, so follow_fade's
+	# swap back at the fade's end changes no pixel; it was a one-frame twinkle over every crown.)
+	fast.set_shader_parameter(&"fast_look", true)
 	for meta: StringName in source.get_meta_list():
 		fast.set_meta(meta, source.get_meta(meta))
 	return fast

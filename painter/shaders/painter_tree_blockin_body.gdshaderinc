@@ -17,6 +17,10 @@
 #endif
 
 uniform float silhouette = 0.0;
+// tt-sim (tree-swap): the camera masses' material (PainterTreeFast) sets this, so while a canopy fade
+// puts them on this full shader they still draw as the discard-free variant (no thinning, rim break or
+// bush foot): the swap back at the fade's end then changes no pixel outside the fade.
+uniform bool fast_look = false;
 // A stem's step darker at its foot (PainterOcclusion: 0 off, the sheet's base-dark).
 uniform float base_dark = 0.0;
 uniform float lod_level = 1.0;
@@ -609,7 +613,7 @@ void fragment() {
 	// (Round 17: a bare crown draws nothing here; round 16's veil and its broken edge are gone. What
 	// is left of a bare willow, a few whips, is solid.)
 #ifndef TREE_FAST
-	if (foliage && v_form > 0.5 && f_rp3.y > 0.0 && (silhouette < 0.5 || silhouette > 1.5) && !(r16 > 0.5 && f_rp6.z > 0.5)) {
+	if (!fast_look && foliage && v_form > 0.5 && f_rp3.y > 0.0 && (silhouette < 0.5 || silhouette > 1.5) && !(r16 > 0.5 && f_rp6.z > 0.5)) {
 		if (!g_sun && p_noise(v_wp * 2.3 + 7.0) < f_rp3.y * near7) {
 			discard;
 		}
@@ -620,7 +624,7 @@ void fragment() {
 	// as slabs between the strokes (the strokes carry the crown's edge). Camera pass only.
 	bool bush_m = foliage && v_bseed > 1.5;
 #ifndef TREE_FAST
-	if (foliage && (v_form < 1.5 || bush_m) && !g_sun) {
+	if (!fast_look && foliage && (v_form < 1.5 || bush_m) && !g_sun) {
 		vec3 rim_eye = PROJECTION_MATRIX[3][3] == 0.0 ? normalize(INV_VIEW_MATRIX[3].xyz - v_wp) : normalize(INV_VIEW_MATRIX[2].xyz);
 		// (painter-perf-shadow: the noise is under 1, so a facing fragment cannot break: skip its lookup.)
 		float rim_d = abs(dot(normalize(v_wn), rim_eye));
@@ -629,7 +633,7 @@ void fragment() {
 			discard;
 		}
 	}
-	if (bush_m && !g_sun && v_height < BUSH_FOOT_H && v_height < BUSH_FOOT_H * p_noise(v_wp * 5.0 + 3.0)) {
+	if (!fast_look && bush_m && !g_sun && v_height < BUSH_FOOT_H && v_height < BUSH_FOOT_H * p_noise(v_wp * 5.0 + 3.0)) {
 		discard;
 	}
 	if (g_sun && shadow_simple < 0.5 && foliage && v_form < 1.5) {
