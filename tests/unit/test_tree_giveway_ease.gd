@@ -42,6 +42,59 @@ func test_stagger_takes_the_deepest_first() -> void:
 		prev = wait
 
 
+## Round 19 (tree-settle): the release's trees grow back by depth, the deepest last, so a stroke's
+## trees spread over about 0.8 s instead of starting in one frame; over trees of every depth the
+## share that rises each 60 fps frame starts small, never jumps by more than 1.5x the frame before
+## once it shows, stays under a tenth, and the rise takes at least 30 frames.
+func test_the_release_regrows_the_deepest_last_over_half_a_second() -> void:
+	var stagger := PainterTrees.WATER_STAGGER_S
+	var last := PainterTreeSettle.REGROW_STAGGER_S
+	assert_almost_eq(PainterTreeSettle.regrow_wait(0.0), last, 1e-6, "deepest last")
+	assert_eq(PainterTreeSettle.regrow_wait(stagger), 0.0, "the shallowest at once")
+	var waits: Array[float] = []
+	for i in 13:
+		waits.append(PainterTreeSettle.regrow_wait(stagger * i / 12.0))
+	for i in range(1, waits.size()):
+		assert_true(waits[i] <= waits[i - 1], "a shallower tree never waits longer (%d)" % i)
+	var risen: Array[float] = []
+	for f in 90:
+		var t := f / 60.0
+		var sum := 0.0
+		for w in waits:
+			sum += 1.0 - PainterTreeSettle.keep(t - w) if t >= w else 0.0
+		risen.append(sum / waits.size())
+	assert_almost_eq(risen[89], 1.0, 1e-6, "every tree back by 1.5 s")
+	var frames := 0
+	var worst := 0.0
+	for f in range(1, risen.size()):
+		var d := risen[f] - risen[f - 1]
+		assert_true(d >= -1e-9, "never shrinks back (frame %d)" % f)
+		worst = maxf(worst, d)
+		frames += 1 if d > 0.002 else 0
+		if risen[f - 1] - (risen[f - 2] if f >= 2 else 0.0) > 0.01:
+			var before := risen[f - 1] - (risen[f - 2] if f >= 2 else 0.0)
+			assert_lt(d, before * 1.5, "no frame over 1.5x the one before (frame %d)" % f)
+	assert_lt(risen[1], 0.01, "the first frame moves almost nothing (%.4f)" % risen[1])
+	assert_lt(worst, 0.1, "no frame carries a tenth of the regrow (%.3f)" % worst)
+	assert_gt(frames, 30, "the regrow takes at least 30 frames (%d)" % frames)
+
+
+## Round 19: the give-way's release fade on the plants eases from rest and settles
+## (WaterGrid.release_ease, (1 - u)^3 (1 + 3 u)), no longer a quad ease-out at full speed.
+func test_the_release_fade_starts_and_ends_at_rest() -> void:
+	assert_eq(WaterGrid.release_ease(0.0), 1.0, "full strength at the start")
+	assert_eq(WaterGrid.release_ease(1.0), 0.0, "none at the end")
+	assert_gt(WaterGrid.release_ease(1.0 / 48.0), 0.99, "its first 60 fps frame moves under 1%")
+	assert_lt(WaterGrid.release_ease(47.0 / 48.0), 0.001, "its last frame moves almost nothing")
+	assert_gte(WaterGrid.RELEASE_FADE_S, 0.5, "at least 30 frames at 60 fps")
+	var prev := 1.0
+	for i in range(1, 49):
+		var s := WaterGrid.release_ease(i / 48.0)
+		assert_true(s <= prev, "never back up (%d)" % i)
+		assert_lt(prev - s, 0.05, "no frame over a twentieth (%d)" % i)
+		prev = s
+
+
 func test_shader_ease_matches_the_cpu_twin() -> void:
 	var src := FileAccess.get_file_as_string(TREE_INC)
 	assert_string_contains(src, "const float TREE_WATER_EASE_S = %.2f;" % PainterTrees.WATER_EASE_S)

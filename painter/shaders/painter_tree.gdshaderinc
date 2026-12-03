@@ -69,15 +69,16 @@ const float TREE_WATER_EASE_S = 0.45;
 // texel 7 w; PainterTreeSettle): above 0 it has shrunk since that second, below 0 it has grown since
 // minus that second, each over TREE_WATER_EASE_S as (1 - t)^3 (1 + 3 t) (PainterTreeSettle.keep: no
 // speed at either end, a long tail). The CPU turns a held-water shrink into a grow once the give-way
-// lets go, so a stamp never reads the strength. A tree with no stamp keeps the held water's binary
-// collapse (live_water_keep).
+// lets go, so a stamp never reads the strength. A tree with no stamp keeps the held water's
+// collapse (live_water_covers), and a release's fade grows it back with the strength (tree-settle
+// round 19: the binary rule popped every such tree back in the frame the fade passed half).
 float live_tree_keep(vec3 origin, float stamp) {
 	if (stamp != 0.0) {
 		float t = clamp((water_clock - abs(stamp)) / TREE_WATER_EASE_S, 0.0, 1.0);
 		float k = (1.0 - t) * (1.0 - t) * (1.0 - t) * (1.0 + 3.0 * t);
 		return stamp > 0.0 ? k : 1.0 - k;
 	}
-	return live_give_strength() >= 0.5 ? live_water_keep(origin) : 1.0;
+	return live_water_covers(origin) ? 1.0 - live_give_strength() : 1.0;
 }
 
 // The brush window's duck (card tree-settle): 1 for PainterTrees.brush_duck, a tree the window

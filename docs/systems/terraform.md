@@ -676,11 +676,21 @@ over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back
 landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, the release fade.
 
 The release fade (card water-ring round 3): `live_water_b.y` is the give-way's strength, eased from 1 to 0
-over `RELEASE_FADE_S` (0.5 s, quad ease-out since round 4, `WaterGrid.strength()`, `fading()`), and `live_wet_keep` and
+over `RELEASE_FADE_S` (0.8 s since tree-settle round 19, `WaterGrid.release_ease`: (1 - u)^3 (1 + 3 u), at
+rest at both ends; round 4's quad ease-out started at full speed), on the fade's own clock (`_fade_step`, one step
+per frame, at most `RELEASE_MAX_STEP_S` 0.05 s each, timed from `release_plants`; the Tween before it counted the
+whole delta of the frame it was made in, so a hitch jumped the first frame and a slow test runner saw a 0.5 s
+fade end after 0.32 s; `fade_started_usec()` is its zero), and `live_wet_keep` and
 `live_water_give` mix toward 1 by it, so a plant the finished scatter keeps but the hold had partly folded
 unfolds over the fade instead of snapping back in one frame (round 2's gate at 0.5 did that 0.2 s after
 the hand-over: pond worst box step 20.6, now 7.6; river 21.6, now 11.5). The handed water layers stay
 referenced until the fade ends (freed, `live_water_tex` would read empty and let every plant go at once).
+Round 19 also eases the painted trees as the give-way lets go: an unstamped tree in the held water
+(`live_water_covers`) grows back with the strength instead of popping when it passes half, and the
+held-water shrinks grow back by depth, the shallowest at once and the deepest `PainterTreeSettle.REGROW_STAGGER_S`
+(0.35 s) later (`regrow_wait`). The round 19 film showed that the visible "regrow" 0.35 s after a release
+(the pond's light crown and teal conifer rising, `tree_window_*_v4.mp4`) is neither of these: the strength is
+still 1 and no tree grows on a stamp through r+90 (aud.gd's times.txt columns), so its driver is still open.
 Round 6's report that this mix left the plants standing through the hold did not reproduce (a diagnostic
 film folded them with it; a failed shader compile draws white default cards, so it was not that either);
 only an unstamped tree's per-origin collapse (`live_water_keep`) still switches at 0.5.

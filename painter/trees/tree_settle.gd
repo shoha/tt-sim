@@ -58,6 +58,12 @@ const DUCK_INNER := 0.25
 const DUCK_REACH_M := 11.0
 ## The ghost's fade, in and out (the shaders' TREE_GHOST_EASE_S, which a test pins).
 const GHOST_EASE_S := 0.2
+## The held water's regrow (round 19, _regrow): once the give-way lets go, the trees it shrank grow
+## back by depth, the shallowest at once and the deepest this much later, each over
+## PainterTrees.WATER_EASE_S, so the release's trees rise over about 0.8 s, the length of
+## WaterGrid.RELEASE_FADE_S, instead of all starting in one frame (round 18's film: a 44k px lurch
+## in three frames on the river, brisk pairs on the pond).
+const REGROW_STAGGER_S := 0.35
 ## The ghost's glass passes (glass): drawn after the water and every other transparent surface.
 const GLASS_PRIORITY := 100
 ## The stencil value both glass passes read and write (stencil_mode read, write,
@@ -97,7 +103,8 @@ static var _glass_cache: Dictionary = {}
 var stamps: Dictionary = {}
 ## row -> the signed ghost stamp (see the header).
 var ghosts: Dictionary = {}
-## row -> true: a held-water shrink (it grows back once the give-way lets go).
+## row -> the seconds its held-water shrink waited behind the deepest trees (0 deepest,
+## PainterTrees.WATER_STAGGER_S shallowest): it grows back once the give-way lets go (_regrow).
 var _water: Dictionary = {}
 ## row -> tree key: reached by the brush window (it comes back once the window leaves it).
 var _duck: Dictionary = {}
@@ -292,10 +299,11 @@ static func _glass_pass(base: ShaderMaterial, want: Shader) -> ShaderMaterial:
 
 ## A held-water stamp: row `row` shrinks from second `start`, or keeps its running shrink.
 func water(row: int, start: float) -> void:
-	_water[row] = true
+	var now := clock()
+	if not _water.has(row):
+		_water[row] = clampf(start - now, 0.0, PainterTrees.WATER_STAGGER_S)
 	if shrinking(row):
 		return
-	var now := clock()
 	var k := keep_at(stamps.get(row, 0.0), now)
 	_stamp(row, start if k >= 1.0 else now - since_for(k))
 
@@ -519,6 +527,23 @@ func _grow_from(row: int, now: float) -> void:
 	_stamp(row, -(now - since_for(1.0 - k)))
 
 
+## Row `row`, whose held-water shrink waited `press_delay` seconds behind the deepest trees, grows
+## back as the give-way lets go: a tree fully down waits REGROW_STAGGER_S times its depth share
+## (the deepest last), on a grow stamp in the future (keep_at reads 0 until it starts); a tree not
+## yet down turns at once from the size it has (_grow_from), so none jumps.
+func _regrow(row: int, now: float, press_delay: float) -> void:
+	if keep_at(stamps.get(row, 0.0), now) > 0.0:
+		_grow_from(row, now)
+		return
+	_stamp(row, -(now + regrow_wait(press_delay)))
+
+
+## The seconds after the give-way lets go at which a tree whose shrink waited `press_delay` behind
+## the deepest starts to grow back (_regrow's wait for a tree fully down). Pure.
+static func regrow_wait(press_delay: float) -> float:
+	return REGROW_STAGGER_S * (1.0 - clampf(press_delay / PainterTrees.WATER_STAGGER_S, 0.0, 1.0))
+
+
 func _start() -> void:
 	if _ticking or (stamps.is_empty() and ghosts.is_empty()):
 		return
@@ -538,7 +563,7 @@ func tick() -> void:
 	if not _water.is_empty() and (not WaterGrid.plants_on or WaterGrid.strength() < 1.0):
 		for row: int in _water:
 			if stamps.has(row) and not _duck.has(row):
-				_grow_from(row, now)
+				_regrow(row, now, _water[row])
 		_water.clear()
 	var dirty := {}
 	for key: Vector3i in _leaving.keys():

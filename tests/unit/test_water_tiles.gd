@@ -452,16 +452,22 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 ## The hand-over's release fades the give-way out (card water-ring round 3): the shader's strength
 ## (live_water_b.y, which every per-vertex rule mixes toward 1 by) eases from 1 to 0 over
 ## RELEASE_FADE_S through values in between, frame by frame, never by more than half in one frame
-## (the old gate let every plant go at once at 0.5), and ends at 0 with the fade gone.
+## (the old gate let every plant go at once at 0.5), and ends at 0 with the fade gone. Since
+## tree-settle round 19 it starts from rest (release_ease), no frame moves it by more than
+## RELEASE_MAX_STEP_S of its clock's worth, and it is timed from the fade's own start
+## (fade_started_usec): its clock never runs ahead of the wall, so a slow runner cannot end it short
+## (the Tween before it counted the delta of the frame it was made in, 0.32 s measured under load).
 func _assert_release_fades() -> void:
 	assert_true(WaterGrid.fading(), "the give-way fades out")
 	assert_gt(WaterGrid.strength(), 0.9, "from full strength")
 	var seen: Array[float] = [WaterGrid.strength()]
-	var started := Time.get_ticks_msec()
-	while WaterGrid.fading() and Time.get_ticks_msec() - started < 3000:
+	var started := WaterGrid.fade_started_usec()
+	while WaterGrid.fading() and Time.get_ticks_usec() - started < 10_000_000:
 		await get_tree().process_frame
 		seen.append(WaterGrid.strength())
-	var took := (Time.get_ticks_msec() - started) / 1000.0
+	var took := (Time.get_ticks_usec() - started) / 1e6
+	gut.p("release fade: %.3f s on the wall, %d frames" % [took, seen.size() - 1])
+	assert_lt(seen[0] - seen[1], 0.05, "it starts from rest (%.3f)" % (seen[0] - seen[1]))
 	assert_false(WaterGrid.fading(), "the fade ends")
 	assert_eq(WaterGrid.strength(), 0.0, "at no strength")
 	assert_false(WaterGrid.plants_on, "and the give-way stays off")
@@ -473,6 +479,7 @@ func _assert_release_fades() -> void:
 		assert_true(seen[i] <= seen[i - 1] + 1e-6, "never back up")
 		worst = maxf(worst, seen[i - 1] - seen[i])
 	assert_lt(worst, 0.5, "no step of half the strength in one frame (%.2f)" % worst)
+	assert_lt(worst, 0.15, "no frame moves it by more than a capped step's worth (%.3f)" % worst)
 
 
 ## Steps the editor until a live stroke's release (or cancel) has dropped its water grid.
