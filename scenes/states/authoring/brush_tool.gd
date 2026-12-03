@@ -771,9 +771,11 @@ func _structure_ray() -> Dictionary:
 
 ## A mode that `fades` makes the cursor the canopy fade's brush window (BrushMode.fade_focus),
 ## so the canopy over it opens up; any other mode, no ground under the pointer, or no press
-## held under `fade_held_only`, lets it close.
+## held under `fade_held_only` or CanopyFade.held_only (card tree-settle round 16: no window
+## before the press), lets it close.
 func _update_fade() -> void:
-	if _active and mode.fades and hit != Vector3.INF and (pressed or not fade_held_only):
+	var held := fade_held_only or CanopyFade.held_only
+	if _active and mode.fades and hit != Vector3.INF and (pressed or not held):
 		var focus := mode.fade_focus(self)
 		CanopyFade.set_brush(Vector3(focus.x, focus.y, focus.z), focus.w * fade_radius_factor)
 	else:

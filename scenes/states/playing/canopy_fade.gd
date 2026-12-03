@@ -45,6 +45,13 @@ const GLOBAL_EYE_GRASS := &"eye_grass"
 ## How long the brush window takes to open and to close, in seconds.
 const BRUSH_OPEN_S := 0.15
 const BRUSH_CLOSE_S := 0.4
+## How long an open window takes to close before it opens at a new place it hops to (set_brush):
+## the hop's whole ease is this and BRUSH_OPEN_S, about 0.4 s, never a one-frame jump.
+const BRUSH_HOP_S := 0.25
+## The most the steady window's ease moves in one frame (step_steady), so it spans at least 14
+## frames however long a frame takes: the press costs two or three long frames (30, 60 and 41 ms in
+## round 16's b_pond film), which fed whole into the ease opened the cutaway half way in one frame.
+const STEADY_MAX_STEP := 1.0 / 14.0
 ## The cut's shape, as the shader's CANOPY_CUT_* (tests pin the pair): leaf cards are full inside
 ## CUT_INNER of the radius, bark is full out to the radius and gone by CUT_BARK times it, and the
 ## column to the camera starts CUT_BEHIND_M behind the piece (docs/systems/villages.md quotes
@@ -59,6 +66,12 @@ static var eye_fade_enabled := true
 ## False holds the eye view's near grass off (EyeCanopy GRASS_*: thinned, softened tufts near the
 ## eye); on by default. A switch for render probes (before and after stills, the cost A/B).
 static var eye_grass_enabled := true
+## False lets the brush window jump to a far new centre in one frame, as before card tree-settle (a
+## switch for the films' before half).
+static var hop_ease := true
+## True: a brush opens its window only while a press is held, never on hover (card tree-settle
+## round 16, every window mode); false is the window before it (the films' "today" half).
+static var held_only := true
 
 static var _last_view := Vector4(INF, INF, INF, INF)
 static var _last_brush := Vector4(INF, INF, INF, INF)
@@ -70,36 +83,118 @@ static var _brush_asked := Vector4.ZERO
 static var _brush_window := Vector4.ZERO
 ## How far the window is open, 0 to 1.
 static var _brush_open := 0.0
+## The window a hop waits to open (set_brush), w 0 when none.
+static var _brush_hop := Vector4.ZERO
 static var _last_cut := Vector4(INF, INF, INF, INF)
 ## The cut asked for and the last one held while it closes, as the brush window's.
 static var _cut_asked := Vector4.ZERO
 static var _cut_window := Vector4.ZERO
 static var _cut_open := 0.0
+## The steady window of the cutaway and parting modes (step_steady): where it shows (centre, full
+## radius) and how far it has eased in, 0 to 1.
+static var _shown := Vector4.ZERO
+static var _shown_open := 0.0
 
 
 ## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
 ## view plane), or moves it there while it is open.
 static func set_brush(centre: Vector3, radius: float) -> void:
 	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
-	if _brush_asked.w > 0.0:
-		_brush_window = _brush_asked
+	if _brush_asked.w <= 0.0:
+		return
+	if hop_ease and _brush_open > 0.0 and hops(_brush_window, _brush_asked):
+		_brush_hop = _brush_asked
+		return
+	_brush_hop = Vector4.ZERO
+	_brush_window = _brush_asked
 
 
 ## Lets the brush window close (it shrinks back over BRUSH_CLOSE_S).
 static func clear_brush() -> void:
 	_brush_asked = Vector4.ZERO
+	_brush_hop = Vector4.ZERO
 
 
-## Whether the brush window is asked for (it may still be opening). For tests.
+## Shuts the brush, steady and cut windows at once, with no ease, and makes the next publish push
+## them again. The windows are static, so they outlive a map and a test: a window left part open
+## eases shut only as later frames step it (one STEADY_MAX_STEP a frame for the steady window).
+static func reset_windows() -> void:
+	_brush_asked = Vector4.ZERO
+	_brush_window = Vector4.ZERO
+	_brush_hop = Vector4.ZERO
+	_brush_open = 0.0
+	_cut_asked = Vector4.ZERO
+	_cut_window = Vector4.ZERO
+	_cut_open = 0.0
+	_shown = Vector4.ZERO
+	_shown_open = 0.0
+	_last_brush = Vector4(INF, INF, INF, INF)
+	_last_cut = Vector4(INF, INF, INF, INF)
+
+
+## Whether a window open at `from` would jump to reach `to` (centre, radius): its centre moves
+## further than the larger radius (a new stroke elsewhere, a scripted cursor), not a brush gliding
+## on. Pure.
+static func hops(from: Vector4, to: Vector4) -> bool:
+	var d := Vector3(to.x - from.x, to.y - from.y, to.z - from.z).length()
+	return d > maxf(from.w, to.w)
+
+
+## Whether the brush window is asked for (it may still be opening); the painted trees' duck
+## (PainterTreeSettle.brush) reads it each frame.
 static func brush_asked() -> Vector4:
 	return _brush_asked
+
+
+## The camera's back axis as last published (the brush window's column), zero before any.
+static func view_back() -> Vector3:
+	if not is_finite(_last_view.x):
+		return Vector3.ZERO
+	return Vector3(_last_view.x, _last_view.y, _last_view.z)
 
 
 ## The brush window after `seconds` more of opening or closing: (centre, radius scaled by how
 ## far it is open), zero once shut. Advances the window's state.
 static func step_brush(seconds: float) -> Vector4:
+	if _brush_hop.w > 0.0:
+		# A hop: the window closes where it stands over BRUSH_HOP_S, then opens at the new place.
+		_brush_open = clampf(_brush_open - maxf(seconds, 0.0) / BRUSH_HOP_S, 0.0, 1.0)
+		if _brush_open <= 0.0:
+			_brush_window = _brush_hop
+			_brush_hop = Vector4.ZERO
+		return scaled(_brush_window, _brush_open)
 	_brush_open = opened(_brush_open, _brush_asked.w > 0.0, seconds)
 	return scaled(_brush_window, _brush_open)
+
+
+## The steady window (PainterTreeSettle.window_mode cutaway and parting) after `seconds` more:
+## (centre, full radius) while it shows, zero once shut. Its strength (steady_strength) eases in
+## over `in_s` and out over `out_s`, never more than STEADY_MAX_STEP a frame; it follows a gliding
+## brush, and at a far new place (a hop) it eases out where it stands before it opens there, so it
+## never jumps. Advances its state.
+static func step_steady(seconds: float, in_s: float, out_s: float) -> Vector4:
+	var asked := _brush_asked
+	if asked.w > 0.0 and (_shown_open <= 0.0 or not hops(_shown, asked)):
+		_shown = asked
+	var opening := asked.w > 0.0 and _shown == asked
+	var rate := 1.0 / maxf(in_s if opening else out_s, 0.001)
+	var step := minf(rate * maxf(seconds, 0.0), STEADY_MAX_STEP)
+	_shown_open = clampf(_shown_open + (step if opening else -step), 0.0, 1.0)
+	return _shown if _shown_open > 0.0 else Vector4.ZERO
+
+
+## The steady window's strength, 0 to 1 (a smoothstep of its ease, so no frame carries more than
+## 1.5 / (frames of the ease) of the change).
+static func steady_strength() -> float:
+	return smoothstep(0.0, 1.0, _shown_open)
+
+
+## How far out the cutaway's disc edge stands at strength `strength`, as a share of its full radius:
+## sqrt, so the open area (front squared) grows and shrinks with the eased strength and each frame
+## opens or closes a thin band at the edge (card tree-settle round 18; the shader's tree_cutaway
+## computes `front = r * sqrt(s)`, a test pins the pair). Pure.
+static func cutaway_front(strength: float) -> float:
+	return sqrt(clampf(strength, 0.0, 1.0))
 
 
 ## Cuts every tree part (trunks and stems too) round the ground point `centre` out to `radius`
@@ -157,6 +252,13 @@ static func scaled(window: Vector4, open: float) -> Vector4:
 ## view's globals. Only pushes values that changed.
 static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	var brush := step_brush(seconds)
+	var ease := PainterTreeSettle.window_ease(PainterTreeSettle.window_mode)
+	var strength := 0.0
+	if ease != Vector2.ZERO:
+		# The cutaway and the parting canopy: the window at its full radius, its strength eased
+		# (canopy_fade_view.w).
+		brush = step_steady(seconds, ease.x, ease.y)
+		strength = steady_strength()
 	if brush != _last_brush:
 		_last_brush = brush
 		RenderingServer.global_shader_parameter_set(GLOBAL_BRUSH, brush)
@@ -164,13 +266,14 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	if cut != _last_cut:
 		_last_cut = cut
 		RenderingServer.global_shader_parameter_set(GLOBAL_CUT, cut)
+	var back := camera.global_basis.z.normalized()
 	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		_publish_eye(camera)
-		return
-	_push_eye(Vector4.ZERO)
-	_push_eye_grass(0.0)
-	var back := camera.global_basis.z.normalized()
-	_push_view(Vector4(back.x, back.y, back.z, 0.0))
+	else:
+		_push_eye(Vector4.ZERO)
+		_push_eye_grass(0.0)
+	# w: the steady window's strength (0 in the other modes).
+	_push_view(Vector4(back.x, back.y, back.z, strength))
 
 
 ## The eye view's fade (a perspective camera; EyeCanopy has the maths): `canopy_eye` carries the
@@ -178,10 +281,8 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 static func _publish_eye(camera: Camera3D) -> void:
 	var scale := map_scale(camera)
 	var eye := camera.global_position
-	var back := camera.global_basis.z.normalized()
 	_push_eye(Vector4(eye.x, eye.y, eye.z, scale if eye_fade_enabled else 0.0))
 	_push_eye_grass(scale if eye_grass_enabled else 0.0)
-	_push_view(Vector4(back.x, back.y, back.z, 0.0))
 
 
 ## The map's scale (world metres per map metre) as the eye sees it: the "LevelMap" under the

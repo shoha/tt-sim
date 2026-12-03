@@ -182,6 +182,7 @@ func _convert(
 		var cell_start: Dictionary = snap_start.get(cell, {})
 		var gained := {}
 		var starts := {}
+		var drawn_by_asset := {}
 		for asset_id in rows.keys():
 			var gone: Dictionary = removed.get(asset_id, {})
 			if gone.is_empty() or not rocks.has(asset_id):
@@ -196,6 +197,7 @@ func _convert(
 			var start_rows := PackedFloat32Array()
 			var radius := GroundSnap.footing_radius(rocks[asset_id])
 			var bedded := PackedFloat32Array()
+			var drawn := PackedFloat32Array()
 			@warning_ignore("integer_division")
 			for r in flat.size() / MapDocument.ROW_STRIDE:
 				var row := PropRows.row_at(flat, r)
@@ -206,12 +208,14 @@ func _convert(
 					rest.append_array(row)
 					continue
 				bedded.append_array(bed)
+				drawn.append_array(row)
 				start_rows.append_array(PropRows.row_at(split.start, r))
 			rows[asset_id] = rest
 			if bedded.is_empty():
 				continue
 			starts[asset_id] = start_rows
 			gained[asset_id] = bedded
+			drawn_by_asset[asset_id] = drawn
 		if gained.is_empty():
 			continue
 		scatter.set_cells({cell: rows}, false)
@@ -222,5 +226,9 @@ func _convert(
 			joined.append_array(gained[asset_id])
 			placed[asset_id] = joined
 		props.set_cells({cell: placed}, false)
+		# The kept rock eases from where the scatter drew it to its bedded seat (the re-seat, card
+		# release-rock-wet round 2: f_confluence's boulder dropped lower in one frame).
+		for asset_id in drawn_by_asset:
+			ScatterArrival.reseat(props, cell, asset_id, drawn_by_asset[asset_id])
 		out.scatter_start[cell] = starts
 	return out

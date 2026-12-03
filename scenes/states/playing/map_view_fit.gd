@@ -29,6 +29,15 @@ const ZOOM_FIT_MARGIN := 1.08
 ## Height the zoom-out fit leaves room for above the ground: the tallest palette trees.
 const CONTENT_HEIGHT_M := 12.0
 
+## A/B switch (render jobs; ships true): false gives the valley air the whole ground range again,
+## carved water beds included (the rule before card valley-air-range).
+static var air_skips_water := true
+## Debug switch (render jobs; ships true): false holds the valley air at the range it last took,
+## so a film can tell the air's retint from the ground's own change.
+static var air_follows := true
+## Debug switch (render jobs): true prints how long each refit's range reads took.
+static var log_range := false
+
 ## The world-space box the sun's shadows need to reach: the map's extent from its lowest
 ## ground to its highest plus CONTENT_HEIGHT_M. Empty while no map is fit.
 var shadow_bounds: AABB = AABB()
@@ -46,6 +55,8 @@ var _pans_on_extent: bool = false
 var _has_document: bool = false
 ## The ground range the last fit used.
 var _fitted_ground: Vector2 = Vector2.ZERO
+## The valley air's range the last fit gave the environment (air_range()).
+var _fitted_air: Vector2 = Vector2.ZERO
 
 
 ## The GameMap whose camera this fits and the environment whose sun it keeps in reach.
@@ -92,11 +103,23 @@ func fit(map_root: Node3D, document: MapDocument) -> void:
 func refit(eased := false) -> void:
 	if not _has_map():
 		return
+	var started := Time.get_ticks_usec()
 	var ground := ground_range()
+	var air := air_range() if air_follows or _fitted_air == Vector2.ZERO else _fitted_air
+	if log_range:
+		var usec := Time.get_ticks_usec() - started
+		var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+		var report := (
+			terrain.ground_grid.air_report()
+			if terrain != null and terrain.ground_grid != null
+			else ""
+		)
+		print("MapViewFit: ground %s air %s in %d us %s" % [ground, air, usec, report])
 	_fitted_ground = ground
+	_fitted_air = air
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
 	if is_instance_valid(_environment):
-		_environment.set_valley_ground(ground, bounds, eased)
+		_environment.set_valley_ground(air, bounds, eased)
 	var fit_size := (
 		_game_map.fit_zoom_for_extent(
 			Vector2(bounds.size.x, bounds.size.z), ground.y + CONTENT_HEIGHT_M, ground.x
@@ -148,6 +171,7 @@ func clear() -> void:
 	_set_eye_bounds(AABB())
 	shadow_bounds = AABB()
 	_fitted_ground = Vector2.ZERO
+	_fitted_air = Vector2.ZERO
 	max_zoom = PLAY_MAX_ZOOM
 	if is_instance_valid(_game_map):
 		_game_map.set_zoom_limits(MIN_ZOOM, PLAY_MAX_ZOOM)
@@ -160,6 +184,27 @@ func ground_range() -> Vector2:
 		return Vector2.ZERO
 	var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
 	return terrain.world_height_range() if terrain else Vector2.ZERO
+
+
+## The ground range the painted valley air settles in (world; lowest, highest): ground_range()
+## with carved water beds left out of the low, which takes the lowest standing water surface
+## instead (GroundGrid.air_range), so painting a pond or a river keeps the whole map's air where it
+## was, while a sculpt that moves the dry ground still moves it. A chunk-drawn map (no grid, no
+## water flags) keeps ground_range().
+func air_range() -> Vector2:
+	if not _has_map():
+		return Vector2.ZERO
+	var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	if terrain == null:
+		return Vector2.ZERO
+	if not air_skips_water or terrain.ground_grid == null:
+		return terrain.world_height_range()
+	var span := terrain.ground_grid.air_range()
+	if not terrain.is_inside_tree():
+		return span
+	var low := (terrain.global_transform * Vector3(0.0, span.x, 0.0)).y
+	var high := (terrain.global_transform * Vector3(0.0, span.y, 0.0)).y
+	return Vector2(minf(low, high), maxf(low, high))
 
 
 ## The world-space box of a map whose flat extent is `local_extent` in a root at `to_world`,

@@ -3,11 +3,14 @@ extends GutTest
 ## The arrival motion (utils/scatter_arrival.gd; card motion, 2026-10-20): species wait by size
 ## class, plants overshoot and ripple out from the brush centre a job carries, rocks drop and
 ## rebound, a row kept across landings never starts over, and every real wind shader variant
-## reads the new uniforms while the burn variant stays as it was.
+## reads the new uniforms while the burn variant stays as it was. The re-seat (card release-rock-wet
+## round 2): a staying tree, bush or kept rock whose row a landing changed eases there.
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"
 const BIG_BUDGET := 1_000_000_000
+## Seconds per frame of a 70 fps film (the re-seat tests).
+const RESEAT_FRAME_S := 1.0 / 70.0
 const REAL_VARIANTS := [
 	"res://shaders/wind_foliage.gdshader",
 	"res://shaders/wind_foliage_no_aa.gdshader",
@@ -20,6 +23,58 @@ const REAL_VARIANTS := [
 const BURN := "res://shaders/wind_foliage_burn.gdshader"
 
 var _map: Node3D = null
+
+
+## A row at (1, y, z), turned about Y by `yaw`, scale `s`, identity 3, 4.
+func _seat_row(y: float, yaw: float, s: float, z: float = 2.0) -> PackedFloat32Array:
+	var q := Quaternion(Vector3.UP, yaw)
+	return PackedFloat32Array([1.0, y, z, q.x, q.y, q.z, q.w, s, 3.0, 4.0])
+
+
+func test_reseat_row_runs_from_old_to_new_without_a_jump() -> void:
+	var a := _seat_row(2.0, 0.0, 1.2)
+	var b := _seat_row(1.4, 0.4, 1.0)
+	assert_true(ScatterArrival.RESEAT_SECONDS >= 0.5, "a re-seat takes at least half a second")
+	var start := ScatterArrival.reseat_row(a, b, 0.0)
+	var end := ScatterArrival.reseat_row(a, b, 1.0)
+	assert_almost_eq(start[1], 2.0, 1e-5, "starts where the old row stood")
+	assert_almost_eq(end[1], 1.4, 1e-5, "ends on the new seat")
+	assert_almost_eq(end[7], 1.0, 1e-5, "and at the new scale")
+	assert_eq(end[8], 3.0, "the identity is the new row's")
+	var worst := 0.0
+	var t := 0.0
+	var prev := start
+	while t < ScatterArrival.RESEAT_SECONDS:
+		t += RESEAT_FRAME_S
+		var now := ScatterArrival.reseat_row(a, b, t / ScatterArrival.RESEAT_SECONDS)
+		worst = maxf(worst, absf(now[1] - prev[1]) / 0.6)
+		prev = now
+	gut.p("re-seat: largest share of the drop in one 70 fps frame %.3f" % worst)
+	assert_lt(worst, 0.1, "no 70 fps frame carries 10 percent of the re-seat")
+
+
+func test_reseat_pairs_match_staying_rows_by_key() -> void:
+	var moved_old := _seat_row(2.0, 0.0, 1.0)
+	var moved_new := _seat_row(1.5, 0.2, 1.0)
+	var still := _seat_row(0.5, 0.0, 1.0, 9.0)
+	var rows := moved_new.duplicate()
+	rows.append_array(still)
+	var old := moved_old.duplicate()
+	old.append_array(still)
+	var keys := ScatterRows.row_keys(rows.to_byte_array().to_int32_array())
+	var order := PackedInt32Array([1, 0])
+	var pairs := ScatterArrival.reseat_pairs(order, keys, rows, old)
+	assert_eq(pairs.size(), 1, "only the row the landing changed re-seats")
+	assert_eq(pairs[0][0], 1, "by its instance index in the node's order")
+	assert_eq((pairs[0][1] as PackedFloat32Array)[1], 2.0, "from its old row")
+	var hidden := func(key: int) -> bool: return key == keys[0]
+	assert_eq(
+		ScatterArrival.reseat_pairs(order, keys, rows, old, hidden).size(),
+		0,
+		"a row hidden in the water is left alone"
+	)
+	var fresh := ScatterArrival.reseat_pairs(order, keys, rows, PackedFloat32Array())
+	assert_eq(fresh.size(), 0, "nothing to ease from: nothing re-seats")
 
 
 func before_each() -> void:
@@ -168,7 +223,9 @@ func test_a_settle_recedes_from_the_water_outward() -> void:
 	assert_eq(wave, ScatterArrival.settle_wave(), "a settle's wave is the stagger's")
 	tween.kill()
 	var span := ScatterArrival.SETTLE_SHRINK_SECONDS + ScatterArrival.SETTLE_STAGGER_SECONDS
-	assert_lt(span, 0.8, "the settle ends sooner than round 4's 0.45 + 0.35 ripple")
+	# Card release-rock-wet lengthened each instance's ease to 0.55 s (no tuft goes in a few
+	# frames); the stagger still ends the whole settle within a second.
+	assert_lt(span, 1.0, "the settle ends within a second")
 	var code := _expanded("res://shaders/wind_foliage_grow.gdshaderinc")
 	var step := ScatterArrival.SETTLE_REACH_STEP
 	assert_string_contains(code, "const float GROW_REACH_STEP = %.1f;" % step)
@@ -262,11 +319,36 @@ func test_a_row_leaving_mid_arrival_leaves_from_its_size() -> void:
 	var far := Transform3D(Basis(), Vector3(10.0, 0.0, 0.0))  # its ripple (0.35 s) not over
 	var shown := ScatterArrival.as_shown(entry, _map, [near, far], true, 1.0)
 	assert_eq(shown.size(), 1, "one not yet shown is left out")
-	assert_almost_eq(shown[0].basis.x.x, ScatterArrival.back_out(0.5), 1e-4, "the size it reached")
+	var grown := ScatterArrival.back_out(0.21 / ScatterArrival.LIFE_GROW_SECONDS)
+	assert_almost_eq(shown[0].basis.x.x, grown, 1e-4, "the size it reached")
 	var rock := ScatterArrival.as_shown(entry, _map, [near], false, 1.0)
-	var height := ScatterArrival.drop_height(0.21 / ScatterArrival.ROCK_DROP_SECONDS, 0.6)
+	var t := 0.21 / ScatterArrival.ROCK_DROP_SECONDS
+	var height := ScatterArrival.drop_height(t, 0.6)
 	assert_almost_eq(rock[0].origin.y, height, 1e-4, "a rock where its drop is")
+	assert_almost_eq(rock[0].basis.x.x, ScatterArrival.rock_size(t), 1e-4, "at the size it grew to")
 	tween.kill()
+
+
+# Card release-rock-wet: everything a released stroke changes settles over at least half a
+# second, and a rock grows from a speck while it drops rather than showing whole in one frame.
+func test_arrivals_and_leaves_take_at_least_half_a_second() -> void:
+	for seconds: float in [
+		ScatterArrival.LIFE_GROW_SECONDS,
+		ScatterArrival.LIFE_SHRINK_SECONDS,
+		ScatterArrival.SETTLE_SHRINK_SECONDS,
+		ScatterArrival.ROCK_DROP_SECONDS,
+		ScatterArrival.ROCK_SINK_SECONDS,
+	]:
+		assert_gte(seconds, 0.5)
+	assert_eq(ScatterArrival.rock_size(0.0), 0.0, "a rock starts as nothing")
+	assert_eq(ScatterArrival.rock_size(ScatterArrival.ROCK_GROW_SHARE), 1.0, "and is whole")
+	var step := 1.0 / (70.0 * ScatterArrival.ROCK_DROP_SECONDS)  # one frame at 70 fps
+	var most := 0.0
+	var t := 0.0
+	while t < 1.0:
+		most = maxf(most, ScatterArrival.rock_size(t + step) - ScatterArrival.rock_size(t))
+		t += step
+	assert_lt(most, 0.1, "no frame carries a tenth of its growth")
 
 
 func test_every_real_wind_variant_reads_the_arrival_uniforms() -> void:

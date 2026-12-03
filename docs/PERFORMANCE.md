@@ -3066,6 +3066,43 @@ frame, and one frame more from pen to pixel. Keeping that frame needs the derive
 the frame (at the input event) or a bounded wait with headroom: an owner decision. Evidence:
 `aud_rec_r2.txt`, `aud_detail_r2.txt` in the research folder (the split run, then the after run).
 
+Round 3 (card perf-release-step, 2026-12-03; main at acca1ce9, the same bench at 2 maps x 3 strokes, core
+on, join on, windowed, vsync off, lane held, no gate running). **Both frames named above had moved; one
+remained, and it was two CPU passes over the scatter in one frame.** Timers inside `TerraEditor.step`
+(its parts) and `end_river`:
+
+- The second river's release frame is no longer dear: 6.7-6.9 ms (2 of 2), 7.0-10.5 in the A/B below.
+  Since the front catches up after the pen lifts (`_catch`), `end_river` sends nothing at the release
+  (0.2-0.4 ms) and the deferred release's steps cost 1-11 ms each over the next 18-24 frames.
+- The conversion's landing (`_finish`, about +22 to +24) costs 4.6-7.1 ms (`gesture` the most).
+- The slow frame is the water grid's drop, 3 to 6 frames after it (+25 to +29): `TerraWaterLive.step`
+  8.5-11.3 ms, all of it `TerraBridgeLive.drop`'s `_hide_wet` (the drowned rows collapsed on the CPU by
+  the grid's rule, `last_hide_usec` 8.5-11.2), and then `TerraBridge.step` 8.6-15.0 ms in the same frame,
+  all of it `_show_hidden`'s `ScatterHide.drop_all` (the cells rebuilt without those rows). These were
+  round 1's "`TerraBridge.step` 10.2-10.5, `TerraWaterLive.step` 12.7-14.3".
+
+The fix (`ScatterHide.hid_now`, `hid_frame`; `ScatterHide.show_next_frame` false is the old way, for
+A/B): `TerraBridge._show_hidden` never runs in the frame a `hide_wet` hid rows, so the drop's rows leave the scatter one frame later. They are collapsed
+meanwhile (and the painted trees left them on the hide's frame), so nothing changes on screen; the
+order is the same; an undo between the two waits as before (`_show_hidden` waits for any landing or
+regeneration). In-run A/B, interleaved per map (A same frame, B next frame; A B A B), game ms of the
+drop frames, worst frame after the release, pressed cpu median / p95:
+
+| | A: same frame | B: next frame |
+| --- | --- | --- |
+| first river, drop frames | 30.8; 34.1 | 20.8 + 25.5; 20.8 + 25.0 |
+| second river, drop frames | 20.1; 29.7 | 18.7 + 18.3; 18.4 + 18.2 |
+| frames over 33 ms after a release (6 strokes) | 1 (34.1) | 0 |
+| worst frame after a release (first, dry raise, second) | 30.8, 19.8, 21.3; 34.1, 21.7, 29.7 | 25.5, 20.1, 20.4; 25.0, 24.9, 23.8 |
+| pressed, first river | 5.38 / 7.84; 6.67 / 9.79 | 6.16 / 8.77; 6.10 / 8.78 |
+| pressed, second river | 5.72 / 9.20; 6.25 / 9.85 | 6.54 / 10.36; 6.56 / 10.58 |
+
+The pressed frames do not run the changed code; their spread is drift (A1 to A2 on the first river:
++1.29 ms median). The B frame after the drop is 18-25 ms against its 9-13 ms of `drop_all` and a 5-7 ms
+base; the other 3-8 ms were not attributed. Not filmed (the card's budget ran out first): the film of a
+release, main against the branch, is the open check. Evidence: `aud_rec_r3.txt`, `aud_detail_r3.txt`,
+`aud_r3.gd`, `ab_r3.json` in the research folder.
+
 ### Walls and paths (card painter-wall-path, 2026-11-22)
 
 Attributed with named timers on the bench map (320 ft hilltop forest, seed 1234, two rivers drawn first):

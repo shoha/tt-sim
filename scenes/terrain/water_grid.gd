@@ -17,6 +17,9 @@ extends Node3D
 ## painted water, which a held stroke's landings also follow (PainterWaterField, on a worker, a few
 ## frames behind). Wherever the painted water already draws a sample (its field texture holds
 ## water there) the grid discards it, so the stroke is one water: the grid only leads it at the tip.
+## Since card fall-handover-ground round 6 the painted water lands every held follow in its own
+## frame, so the grid draws nothing under the painted look (`painted_draws`) and only its layers
+## serve, the plants' give-way and the drop's hide.
 ## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
 ## TerraBridgeLive drives it.
 
@@ -38,18 +41,37 @@ const AABB_PAD_M := 20.0
 const PLANT_HIDE := &"live_water"
 const PLANT_HIDE_B := &"live_water_b"
 const PLANT_HIDE_TEX := &"live_water_tex"
-## How long the give-way takes to let go at the hand-over's release (live_water_b.y ramped from 1 to
-## 0), so the plants it still bends unfold as they folded instead of in one frame (critic round 6).
-const RELEASE_FADE_S := 0.5
+## How long the give-way takes to let go at the hand-over's release (live_water_b.y eased from 1 to
+## 0 by release_ease), so the plants it still bends unfold as they folded instead of in one frame
+## (critic round 6), and as calmly as the painted trees grow back (card tree-settle round 19).
+const RELEASE_FADE_S := 0.8
+## The most one frame advances the fade's own clock: a slow frame (the finished scatter's swap
+## lands on the hand-over's frames) moves the plants no further than this, so the fade runs a
+## little longer instead of jumping (tree-settle round 19).
+const RELEASE_MAX_STEP_S := 0.05
 
 ## True while the plants' globals are on (tests; the render server's copy is not readable headless).
 static var plants_on := false
+## Whether the grid draws under the painted look (see _build): false while the painted water's held
+## follows are coherent (PainterWaterField.held_coherent; the in-run A/B sets both).
+static var painted_draws := false
 ## The layers a dropped grid handed the plants' give-way over on (hand_plants), kept alive here
 ## until release_plants() or the next grid's attach; null otherwise.
 static var _handed_layers: Texture2DArray = null
-## live_water_b as last set on (its y the strength the release's fade ramps), and that fade.
+## live_water_b as last set on (its y the strength the release's fade eases).
 static var _plant_b := Vector4.ZERO
-static var _fade: Tween = null
+## The release's fade on its own clock (release_plants, _fade_step): the strength it eases from,
+## its length, the seconds it has run (below 0 when no fade runs), the microseconds of its start
+## and of its last step, and a generation that retires the step a stopped fade still has queued.
+## Not a Tween: a Tween made during a frame counts that frame's whole delta, time that passed before
+## it existed (a 0.5 s tween made after a 300 ms frame ended 0.38 s later), so the release's first
+## frame jumped by a hitch's length.
+static var _fade_from := 0.0
+static var _fade_s := 0.0
+static var _fade_t := -1.0
+static var _fade_start_usec := 0
+static var _fade_usec := 0
+static var _fade_gen := 0
 ## The handed layers a release's fade still reads, kept alive until it ends.
 static var _fading_layers: Texture2DArray = null
 
@@ -143,6 +165,11 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 	_layers = Texture2DArray.new()
 	_layers.create_from_images(_images)
 	_painted = painted != null and painted.shader != null
+	# Under the painted look the painted water lands each held follow before the frame is drawn
+	# (PainterWaterField.held_coherent), so the grid leads nowhere: it keeps its layers for the
+	# plants' give-way and draws nothing (card fall-handover-ground round 6: its tiles, drawn where
+	# the painted water was a frame or more behind, were the press's flat white slab).
+	visible = not _painted or painted_draws
 	if _painted:
 		_material = painted
 	else:
@@ -188,12 +215,20 @@ static func release_plants(seconds := 0.0) -> void:
 		_set_strength(0.0)
 		return
 	_fading_layers = layers
-	_fade = tree.create_tween()
-	# Fast first, slow last: the plants' fold scales with the strength, so the last frames of the
-	# unfold move the least and it settles instead of stopping dead (card water-ring round 4).
-	_fade.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	_fade.tween_method(func(s: float) -> void: _set_strength(s), _plant_b.y, 0.0, seconds)
-	_fade.tween_callback(func() -> void: _fading_layers = null)
+	_fade_from = _plant_b.y
+	_fade_s = seconds
+	_fade_t = 0.0
+	_fade_start_usec = Time.get_ticks_usec()
+	_fade_usec = _fade_start_usec
+	_fade_next(tree)
+
+
+## The share of its starting strength the release's fade keeps `u` (0 to 1) of the way through:
+## (1 - u)^3 (1 + 3 u), PainterTreeSettle.keep's curve, no speed at either end and a long soft tail,
+## so the plants unfold from rest and settle (round 4's quad ease-out started at full speed). Pure.
+static func release_ease(u: float) -> float:
+	var t := clampf(u, 0.0, 1.0)
+	return pow(1.0 - t, 3.0) * (1.0 + 3.0 * t)
 
 
 ## The give-way's strength now (live_water_b.y as last set): 1 while held, easing to 0 over a
@@ -204,7 +239,40 @@ static func strength() -> float:
 
 ## True while a release's fade is running.
 static func fading() -> bool:
-	return _fade != null and _fade.is_valid() and _fade.is_running()
+	return _fade_t >= 0.0
+
+
+## Time.get_ticks_usec() at the running (or last) release fade's start, its clock's zero (tests).
+static func fade_started_usec() -> int:
+	return _fade_start_usec
+
+
+## Queues the fade's next step on the next frame (a connection made during process_frame's
+## emission is not called in it).
+static func _fade_next(tree: SceneTree) -> void:
+	var gen := _fade_gen
+	tree.process_frame.connect(func() -> void: _fade_step(gen), CONNECT_ONE_SHOT)
+
+
+## One frame of the release's fade: its clock advances by the wall time since its last step (the
+## first counts from release_plants), at most RELEASE_MAX_STEP_S, and the strength follows
+## release_ease; at the end the strength is 0 and the handed layers go.
+static func _fade_step(gen: int) -> void:
+	if gen != _fade_gen or _fade_t < 0.0:
+		return
+	var now := Time.get_ticks_usec()
+	var step := minf((now - _fade_usec) / 1e6, RELEASE_MAX_STEP_S)
+	_fade_usec = now
+	_fade_t = minf(_fade_t + step, _fade_s)
+	if _fade_t >= _fade_s:
+		_set_strength(0.0)
+		_fade_t = -1.0
+		_fading_layers = null
+		return
+	_set_strength(_fade_from * release_ease(_fade_t / _fade_s))
+	var tree := Engine.get_main_loop() as SceneTree
+	if tree != null:
+		_fade_next(tree)
 
 
 ## live_water_b with its strength `s` (0 turns every rule off).
@@ -215,9 +283,8 @@ static func _set_strength(s: float) -> void:
 
 
 static func _stop_fade() -> void:
-	if _fade != null and _fade.is_valid():
-		_fade.kill()
-	_fade = null
+	_fade_gen += 1
+	_fade_t = -1.0
 	_fading_layers = null
 
 

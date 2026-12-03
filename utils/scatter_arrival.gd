@@ -36,14 +36,16 @@ const STAGE_STEP := 0.12
 const RIPPLE_SECONDS_PER_M := 0.06
 const RIPPLE_MAX_SECONDS := 0.35
 ## Seconds one plant instance takes to grow in (the back ease needs a little longer than a cubic
-## for its overshoot to read) and to swell and collapse.
-const LIFE_GROW_SECONDS := 0.42
-const LIFE_SHRINK_SECONDS := 0.3
+## for its overshoot to read) and to swell and collapse. At least half a second each (card
+## release-rock-wet): what a released stroke changes settles in calmly, and at 0.42 / 0.3 s a
+## bush's first frames carried most of its change (a pop in a 70 fps film).
+const LIFE_GROW_SECONDS := 0.6
+const LIFE_SHRINK_SECONDS := 0.55
 ## A settle's shrink (card water-ring round 4): while a released Water stroke's give-way still holds
 ## the plants (WaterGrid.plants_on), the instances the finished scatter drops ease out over this
 ## long without the swell (shaders/wind_foliage_grow.gdshaderinc, grow_clock.y below -SETTLE_MARK),
 ## so a tuft the held rule kept goes as the held ones went instead of collapsing in two frames.
-const SETTLE_SHRINK_SECONDS := 0.35
+const SETTLE_SHRINK_SECONDS := 0.55
 const SETTLE_MARK := 100.0
 ## A settle's recede (card water-ring-recede): each dropped instance waits by its reach to the water
 ## (water_reach, the held bed's edge), SETTLE_STAGGER_SECONDS over SETTLE_REACH_STEP *
@@ -58,16 +60,33 @@ const SETTLE_REACH_BED := 0.3
 ## wind_foliage_grow.gdshaderinc.
 const BACK := 1.70158
 ## A rock's drop: its height times ROCK_DROP_FRACTION within the bounds, over ROCK_DROP_SECONDS,
-## the last ROCK_SETTLE share of which is a rebound of ROCK_REBOUND of the drop.
+## the last ROCK_SETTLE share of which is a rebound of ROCK_REBOUND of the drop. The rock grows
+## from nothing to its size over the first ROCK_GROW_SHARE of the drop (rock_size), so it never
+## shows whole in one frame: a boulder that appeared at its drop height was the largest single-
+## frame change after a water stroke's release (card release-rock-wet, f_confluence +0.32 s).
 const ROCK_DROP_FRACTION := 0.6
 const ROCK_DROP_MIN_M := 0.3
 const ROCK_DROP_MAX_M := 1.2
-const ROCK_DROP_SECONDS := 0.32
+const ROCK_DROP_SECONDS := 0.6
 const ROCK_SETTLE := 0.35
 const ROCK_REBOUND := 0.08
+const ROCK_GROW_SHARE := 0.8
+## A rock's leave: it sinks into the ground over ROCK_SINK_SECONDS by a sine ease, no hop (the
+## 0.3 s back ease read as the boulder vanishing, card release-rock-wet c_river_fall).
+const ROCK_SINK_SECONDS := 0.6
 const WAVE_UNIFORM := &"grow_wave"
 const CLOCK_UNIFORM := &"grow_clock"
 const GROW_UNIFORM := &"grow"
+## A re-seat (card release-rock-wet round 2): an instance that stays (same row key) but whose row a
+## landing changed, a tree or bush the settled landing moved onto the carved ground, or a rock the
+## keeper turns into a prop bedded lower (RockKeeper), eases from its old transform to its new one
+## over RESEAT_SECONDS by a smoothstep instead of jumping in one frame (f_confluence's boulder at
+## +0.32 s and c_river_fall's crown and bushes at +0.24 s, 6 to 8k pixels in one 70 fps frame). Only
+## the large and medium stages (trees, shrubs, boulders): ground cover is many rows a frame and a
+## small step there does not read. At most RESEAT_MAX instances per asset and cell; the rest snap.
+const RESEAT_SECONDS := 0.6
+const RESEAT_MAX_STAGE := 1
+const RESEAT_MAX := 256
 const _SIZE_CLASSES := ["large", "medium", "small", "ground"]
 const _HIDDEN := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
@@ -95,6 +114,109 @@ static func stage_for(asset_id: String, root: String) -> int:
 ## Seconds a species of `stage` waits on a brush landing before it starts.
 static func stage_delay(stage: int) -> float:
 	return 0.0 if classic else float(maxi(stage, 0)) * STAGE_STEP
+
+
+## The re-seat's pairs: for each instance i of a settled node (`order`: instance -> row index of
+## `rows`, `keys` their row keys) whose key `from_rows` also holds with a different row, [i, the old
+## row, the new row]; keys in `skip` (hidden in water) are left alone. At most RESEAT_MAX. Pure.
+static func reseat_pairs(
+	order: PackedInt32Array,
+	keys: PackedInt64Array,
+	rows: PackedFloat32Array,
+	from_rows: PackedFloat32Array,
+	skip: Callable = Callable()
+) -> Array:
+	var pairs: Array = []
+	if classic or from_rows.size() < MapDocument.ROW_STRIDE:
+		return pairs
+	var from_at := {}
+	var from_keys := ScatterRows.row_keys(from_rows.to_byte_array().to_int32_array())
+	for r in from_keys.size():
+		from_at[from_keys[r]] = r
+	for i in order.size():
+		var key := keys[order[i]]
+		if not from_at.has(key) or (skip.is_valid() and skip.call(key)):
+			continue
+		var a := PropRows.row_at(from_rows, from_at[key])
+		var b := PropRows.row_at(rows, order[i])
+		if a == b:
+			continue
+		pairs.append([i, a, b])
+		if pairs.size() >= RESEAT_MAX:
+			break
+	return pairs
+
+
+## The row between old row `a` and new row `b` at share `t` of the re-seat (smoothstep): position
+## and scale interpolated, rotation slerped, the rest (the row's identity) b's. Pure.
+static func reseat_row(
+	a: PackedFloat32Array, b: PackedFloat32Array, t: float
+) -> PackedFloat32Array:
+	var s := clampf(t, 0.0, 1.0)
+	s = s * s * (3.0 - 2.0 * s)
+	var out := b.duplicate()
+	for k in [0, 1, 2, 7]:
+		out[k] = lerpf(a[k], b[k], s)
+	var qa := Quaternion(a[3], a[4], a[5], a[6])
+	var qb := Quaternion(b[3], b[4], b[5], b[6])
+	if qa.length_squared() > 0.0 and qb.length_squared() > 0.0:
+		var q := qa.normalized().slerp(qb.normalized(), s)
+		out[3] = q.x
+		out[4] = q.y
+		out[5] = q.z
+		out[6] = q.w
+	return out
+
+
+## Eases the settled instances of `asset_id` in `cell` of AuthoredScatter `scatter` from where
+## `from_rows` drew them (same row keys) to their rows now, over RESEAT_SECONDS: RockKeeper's kept
+## rocks, moved from the scatter into the props at their bedded seat. Only large and medium species,
+## only inside the tree. A rebuild or free of the node mid-ease ends it (the rebuild draws the rows
+## as they are, so an undo lands exactly). Not for the scatter's own staying rows: tree_settle eases
+## those, and a second writer slid a birch for 0.6 s (round 3 film). Returns the instances eased.
+static func reseat(
+	scatter: Node, cell: Vector2i, asset_id: String, from_rows: PackedFloat32Array
+) -> int:
+	if from_rows.is_empty() or not scatter.is_inside_tree():
+		return 0
+	var nodes: Dictionary = scatter.get("_nodes")
+	var node: MultiMeshInstance3D = nodes.get(cell, {}).get(asset_id)
+	var cells: Dictionary = scatter.get("_cells")
+	var rows: PackedFloat32Array = cells.get(cell, {}).get(asset_id, PackedFloat32Array())
+	var orders: Dictionary = scatter.get("_orders")
+	var order: PackedInt32Array = orders.get(cell, {}).get(asset_id, PackedInt32Array())
+	if node == null or node.multimesh == null or rows.is_empty():
+		return 0
+	if order.size() != node.multimesh.instance_count:
+		return 0
+	if stage_for(asset_id, String(scatter.get("palette_root"))) > RESEAT_MAX_STAGE:
+		return 0
+	var keys := ScatterRows.row_keys(rows.to_byte_array().to_int32_array())
+	var hidden: Object = scatter.get("hidden")
+	var skip := Callable()
+	if hidden != null:
+		skip = func(key: int) -> bool: return hidden.call("has_key", cell, asset_id, key)
+	var pairs := reseat_pairs(order, keys, rows, from_rows, skip)
+	if pairs.is_empty():
+		return 0
+	var multimesh := node.multimesh
+	reseat_write(multimesh, pairs, 0.0)
+	# The step holds the node by id, not by reference: an undo or a rebuild may free it mid-ease, and
+	# a lambda whose captured node is freed raises an engine error on every later call.
+	var node_id := node.get_instance_id()
+	var step := func(t: float) -> void:
+		var live := instance_from_id(node_id) as MultiMeshInstance3D
+		if live != null and live.multimesh == multimesh:
+			reseat_write(multimesh, pairs, t)
+	scatter.create_tween().tween_method(step, 0.0, 1.0, RESEAT_SECONDS)
+	return pairs.size()
+
+
+## Writes the re-seat's `pairs` (reseat_pairs) into `multimesh` at share `t`.
+static func reseat_write(multimesh: MultiMesh, pairs: Array, t: float) -> void:
+	for pair: Array in pairs:
+		var row := reseat_row(pair[1], pair[2], t)
+		multimesh.set_instance_transform(pair[0], ScatterRows.row_transform(row, 0))
 
 
 ## The ripple delay of an instance `distance` metres from the brush centre.
@@ -125,6 +247,12 @@ static func drop_height(t: float, drop: float) -> float:
 		var u := t / fall
 		return drop * (1.0 - u * u)
 	return drop * ROCK_REBOUND * sin(PI * (t - fall) / ROCK_SETTLE)
+
+
+## A dropping rock's size at `t` (0..1 of ROCK_DROP_SECONDS): a smoothstep from 0 to 1 over the
+## first ROCK_GROW_SHARE of the drop, so its first frame shows a speck, not the whole rock.
+static func rock_size(t: float) -> float:
+	return smoothstep(0.0, ROCK_GROW_SHARE, t)
 
 
 ## How far a rock `height` metres tall drops in.
@@ -233,6 +361,7 @@ static func as_shown(
 		else:
 			var t := (clock - ripple) / ROCK_DROP_SECONDS
 			out.origin.y += drop_height(t, drop_of(height * xform.basis.get_scale().y))
+			out.basis = xform.basis * rock_size(t)
 		shown.append(out)
 	return shown
 
@@ -267,9 +396,9 @@ static func shrink_out(
 		tween.tween_interval(wait)
 	(
 		tween
-		. tween_method(_sink.bind(node, depth), 1.0, 0.0, LIFE_SHRINK_SECONDS)
-		. set_trans(Tween.TRANS_BACK)
-		. set_ease(Tween.EASE_IN)
+		. tween_method(_sink.bind(node, depth), 1.0, 0.0, ROCK_SINK_SECONDS)
+		. set_trans(Tween.TRANS_SINE)
+		. set_ease(Tween.EASE_IN_OUT)
 	)
 
 
@@ -400,6 +529,7 @@ static func _drop_frame(clock: float, drop: Dictionary) -> void:
 			xform.basis = _HIDDEN
 		elif t < 1.0:
 			xform.origin.y += drop_height(t, drops[i])
+			xform.basis = xform.basis * rock_size(t)
 		else:
 			rested[i] = 1
 		multimesh.set_instance_transform(i, xform)

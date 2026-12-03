@@ -33,6 +33,9 @@ static func shader_path(is_bare: bool, fading: bool) -> String:
 static func make_material(source: ShaderMaterial) -> ShaderMaterial:
 	var fast := source.duplicate() as ShaderMaterial
 	fast.shader = load(SHADER) as Shader
+	# (tree-swap: on the full shader during a fade it still draws as this variant, so follow_fade's
+	# swap back at the fade's end changes no pixel; it was a one-frame twinkle over every crown.)
+	fast.set_shader_parameter(&"fast_look", true)
 	for meta: StringName in source.get_meta_list():
 		fast.set_meta(meta, source.get_meta(meta))
 	return fast
@@ -57,11 +60,12 @@ static func split_masses(
 	nodes.append(twin)
 
 
-## Puts the shader `fast` should draw with now on it: the full one while a canopy fade is live (a
-## shader swap compiles, so only when a fade starts or ends), else the discard-free one.
-static func follow_fade(fast: ShaderMaterial, is_bare: bool) -> void:
+## Puts the shader `fast` should draw with now on it: the full one while a canopy fade is live or
+## `ghosting` (a brush-window ghost stands, PainterTreeSettle; a shader swap compiles, so only when
+## one starts or ends), else the discard-free one.
+static func follow_fade(fast: ShaderMaterial, is_bare: bool, ghosting: bool = false) -> void:
 	if fast == null:
 		return
-	var want := shader_path(is_bare, CanopyFade.live())
+	var want := shader_path(is_bare, CanopyFade.live() or ghosting)
 	if fast.shader == null or fast.shader.resource_path != want:
 		fast.shader = load(want) as Shader

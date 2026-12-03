@@ -1258,7 +1258,11 @@ also forced the full shader was removed on 2026-11-16 (owner decision, review bo
 a play view always draws the discard-free masses. Only authoring raises a fade now: while a map
 brush's window or the Village tool's cut is live (`CanopyFade.live()`, published with w above 0)
 `PainterTreeFast.follow_fade` puts the full shader on the camera masses, since those fades are
-discards; a shader swap compiles, so it happens only when one starts or ends. An event's tree (`take`) and the limb ribbons keep the full
+discards; a shader swap compiles, so it happens only when one starts or ends. The camera masses'
+material on the full shader sets `fast_look` (tree-swap, 2026-12-03), which skips the thinning,
+rim-break and bush-foot discards, so the swap back at a fade's end changes no pixel (it twinkled
+every crown in view for one frame before); slot 0's other uses and the shadow twin keep the full
+look. An event's tree (`take`) and the limb ribbons keep the full
 shaders and one node. Rules for a change to the block-in body: any new `discard` goes inside
 `#ifndef TREE_FAST ... #endif` (`tests/unit/test_painter_tree_fast.gd` cuts those regions out and
 asserts none is left); a new whole-fragment kill of a mass belongs in the vertex stage's TREE_FAST
@@ -4036,8 +4040,20 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
   `PainterAir.strength` (default 1.75; the probe's `set` step key `strength`) scales the height
   share of modes 1 to 4, each term capped; mode 0 ignores it. Cost of mode 4 against mode 2: +0.01
   ms at 1920x1080 inside 0.26 ms drift (render job, not the pinned procedure).
+- The gold's chroma cap (card bank-gold, 2026-12-03; look-pending): `PainterAir.gold_chroma`
+  (default 0.16, OKLab; 0 no cap) is the most chroma B's gold brings any ground to (`chroma_cap` in
+  the GLSL and its GDScript mirror): the hue still turns, ground already past the cap keeps its own.
+  Why: the gold is added onto the ground's own chroma, and a fresh river carve's flank is the lowest
+  dry ground (full gold) and was already lighter, yellower and more chromatic than the meadow before
+  the air (air off, C p90 0.139 against 0.118), so it went lemon. In c_river_fall's bank still
+  (strength 1.75, share 0.05 over a 1.5 m spread) the cap took the lemon pixels (OKLab C over 0.17,
+  hue 80 to 120) from 6320 to 3 and the patch's C p90 from 0.171 to 0.158, against the meadow's
+  0.148 to 0.152, and left the meadow's boxes and the home view's boxes exactly as they were (0.14
+  and under began to grey the meadow). Lowering the gold's height amount instead (a soft ceiling)
+  greyed the meadow as much as the patch, since the meadow sits near the floor of a flat map too.
 - Tests: `test_painter_scene.gd` (`test_valley_air_follows_the_sheet_by_the_hour`,
-  `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`).
+  `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`,
+  `test_air_gold_chroma_cap`).
 
 ## Life (card look-atmosphere, 2026-12-02; look-pending)
 
