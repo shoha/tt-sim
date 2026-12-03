@@ -214,9 +214,14 @@ motion, the user's pick "STAGED + LIFE" from the brushland feel probe, 2026-10-2
   (`shaders/wind_foliage_grow.gdshaderinc`: `grow_wave`, `grow_clock`, `grow_scale()`, included
   by `wind_foliage_main.gdshaderinc` and the three debug variants), so the CPU still writes one
   uniform per animating node per frame. Rocks drop in from 0.6x their height (0.3 to 1.2 m) over
-  0.32 s, a fall then an 8 percent rebound, each instance through its own MultiMesh transform
-  after its own delay (hidden until then, as a zero basis). Removed plants swell and collapse
-  over 0.3 s, rippling; removed rocks hop and sink.
+  0.6 s, a fall then an 8 percent rebound, each instance through its own MultiMesh transform
+  after its own delay (hidden until then, as a zero basis), growing from nothing to its size by
+  a smoothstep over the first 80 percent of the drop (`ScatterArrival.rock_size`), so no frame
+  shows a whole rock appear. Plants grow over 0.6 s; removed plants swell and collapse over
+  0.55 s (a settle's over 0.55 s), rippling; removed rocks sink over 0.6 s by a sine ease, no
+  hop. Card release-rock-wet (2026-12-03) set every one of these to at least half a second; its
+  films showed the release's remaining one-frame steps are not arrivals (a kept boulder re-seated,
+  a sand patch re-drawn, the water's edge band; `terraform.md` "Release events").
 - **Brush centres.** Each `ScatterRegen` job carries, per cell, the point its rows ripple from:
   the centre of the request nearest the cell's middle since the cell last landed current. A dab
   ripples from the dab, a stroke from the nearest point of its path (so a trail spreads out

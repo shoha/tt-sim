@@ -168,7 +168,9 @@ func test_a_settle_recedes_from_the_water_outward() -> void:
 	assert_eq(wave, ScatterArrival.settle_wave(), "a settle's wave is the stagger's")
 	tween.kill()
 	var span := ScatterArrival.SETTLE_SHRINK_SECONDS + ScatterArrival.SETTLE_STAGGER_SECONDS
-	assert_lt(span, 0.8, "the settle ends sooner than round 4's 0.45 + 0.35 ripple")
+	# Card release-rock-wet lengthened each instance's ease to 0.55 s (no tuft goes in a few
+	# frames); the stagger still ends the whole settle within a second.
+	assert_lt(span, 1.0, "the settle ends within a second")
 	var code := _expanded("res://shaders/wind_foliage_grow.gdshaderinc")
 	var step := ScatterArrival.SETTLE_REACH_STEP
 	assert_string_contains(code, "const float GROW_REACH_STEP = %.1f;" % step)
@@ -262,11 +264,36 @@ func test_a_row_leaving_mid_arrival_leaves_from_its_size() -> void:
 	var far := Transform3D(Basis(), Vector3(10.0, 0.0, 0.0))  # its ripple (0.35 s) not over
 	var shown := ScatterArrival.as_shown(entry, _map, [near, far], true, 1.0)
 	assert_eq(shown.size(), 1, "one not yet shown is left out")
-	assert_almost_eq(shown[0].basis.x.x, ScatterArrival.back_out(0.5), 1e-4, "the size it reached")
+	var grown := ScatterArrival.back_out(0.21 / ScatterArrival.LIFE_GROW_SECONDS)
+	assert_almost_eq(shown[0].basis.x.x, grown, 1e-4, "the size it reached")
 	var rock := ScatterArrival.as_shown(entry, _map, [near], false, 1.0)
-	var height := ScatterArrival.drop_height(0.21 / ScatterArrival.ROCK_DROP_SECONDS, 0.6)
+	var t := 0.21 / ScatterArrival.ROCK_DROP_SECONDS
+	var height := ScatterArrival.drop_height(t, 0.6)
 	assert_almost_eq(rock[0].origin.y, height, 1e-4, "a rock where its drop is")
+	assert_almost_eq(rock[0].basis.x.x, ScatterArrival.rock_size(t), 1e-4, "at the size it grew to")
 	tween.kill()
+
+
+# Card release-rock-wet: everything a released stroke changes settles over at least half a
+# second, and a rock grows from a speck while it drops rather than showing whole in one frame.
+func test_arrivals_and_leaves_take_at_least_half_a_second() -> void:
+	for seconds: float in [
+		ScatterArrival.LIFE_GROW_SECONDS,
+		ScatterArrival.LIFE_SHRINK_SECONDS,
+		ScatterArrival.SETTLE_SHRINK_SECONDS,
+		ScatterArrival.ROCK_DROP_SECONDS,
+		ScatterArrival.ROCK_SINK_SECONDS,
+	]:
+		assert_gte(seconds, 0.5)
+	assert_eq(ScatterArrival.rock_size(0.0), 0.0, "a rock starts as nothing")
+	assert_eq(ScatterArrival.rock_size(ScatterArrival.ROCK_GROW_SHARE), 1.0, "and is whole")
+	var step := 1.0 / (70.0 * ScatterArrival.ROCK_DROP_SECONDS)  # one frame at 70 fps
+	var most := 0.0
+	var t := 0.0
+	while t < 1.0:
+		most = maxf(most, ScatterArrival.rock_size(t + step) - ScatterArrival.rock_size(t))
+		t += step
+	assert_lt(most, 0.1, "no frame carries a tenth of its growth")
 
 
 func test_every_real_wind_variant_reads_the_arrival_uniforms() -> void:

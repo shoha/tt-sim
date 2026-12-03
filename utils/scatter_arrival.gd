@@ -36,14 +36,16 @@ const STAGE_STEP := 0.12
 const RIPPLE_SECONDS_PER_M := 0.06
 const RIPPLE_MAX_SECONDS := 0.35
 ## Seconds one plant instance takes to grow in (the back ease needs a little longer than a cubic
-## for its overshoot to read) and to swell and collapse.
-const LIFE_GROW_SECONDS := 0.42
-const LIFE_SHRINK_SECONDS := 0.3
+## for its overshoot to read) and to swell and collapse. At least half a second each (card
+## release-rock-wet): what a released stroke changes settles in calmly, and at 0.42 / 0.3 s a
+## bush's first frames carried most of its change (a pop in a 70 fps film).
+const LIFE_GROW_SECONDS := 0.6
+const LIFE_SHRINK_SECONDS := 0.55
 ## A settle's shrink (card water-ring round 4): while a released Water stroke's give-way still holds
 ## the plants (WaterGrid.plants_on), the instances the finished scatter drops ease out over this
 ## long without the swell (shaders/wind_foliage_grow.gdshaderinc, grow_clock.y below -SETTLE_MARK),
 ## so a tuft the held rule kept goes as the held ones went instead of collapsing in two frames.
-const SETTLE_SHRINK_SECONDS := 0.35
+const SETTLE_SHRINK_SECONDS := 0.55
 const SETTLE_MARK := 100.0
 ## A settle's recede (card water-ring-recede): each dropped instance waits by its reach to the water
 ## (water_reach, the held bed's edge), SETTLE_STAGGER_SECONDS over SETTLE_REACH_STEP *
@@ -58,13 +60,20 @@ const SETTLE_REACH_BED := 0.3
 ## wind_foliage_grow.gdshaderinc.
 const BACK := 1.70158
 ## A rock's drop: its height times ROCK_DROP_FRACTION within the bounds, over ROCK_DROP_SECONDS,
-## the last ROCK_SETTLE share of which is a rebound of ROCK_REBOUND of the drop.
+## the last ROCK_SETTLE share of which is a rebound of ROCK_REBOUND of the drop. The rock grows
+## from nothing to its size over the first ROCK_GROW_SHARE of the drop (rock_size), so it never
+## shows whole in one frame: a boulder that appeared at its drop height was the largest single-
+## frame change after a water stroke's release (card release-rock-wet, f_confluence +0.32 s).
 const ROCK_DROP_FRACTION := 0.6
 const ROCK_DROP_MIN_M := 0.3
 const ROCK_DROP_MAX_M := 1.2
-const ROCK_DROP_SECONDS := 0.32
+const ROCK_DROP_SECONDS := 0.6
 const ROCK_SETTLE := 0.35
 const ROCK_REBOUND := 0.08
+const ROCK_GROW_SHARE := 0.8
+## A rock's leave: it sinks into the ground over ROCK_SINK_SECONDS by a sine ease, no hop (the
+## 0.3 s back ease read as the boulder vanishing, card release-rock-wet c_river_fall).
+const ROCK_SINK_SECONDS := 0.6
 const WAVE_UNIFORM := &"grow_wave"
 const CLOCK_UNIFORM := &"grow_clock"
 const GROW_UNIFORM := &"grow"
@@ -125,6 +134,12 @@ static func drop_height(t: float, drop: float) -> float:
 		var u := t / fall
 		return drop * (1.0 - u * u)
 	return drop * ROCK_REBOUND * sin(PI * (t - fall) / ROCK_SETTLE)
+
+
+## A dropping rock's size at `t` (0..1 of ROCK_DROP_SECONDS): a smoothstep from 0 to 1 over the
+## first ROCK_GROW_SHARE of the drop, so its first frame shows a speck, not the whole rock.
+static func rock_size(t: float) -> float:
+	return smoothstep(0.0, ROCK_GROW_SHARE, t)
 
 
 ## How far a rock `height` metres tall drops in.
@@ -233,6 +248,7 @@ static func as_shown(
 		else:
 			var t := (clock - ripple) / ROCK_DROP_SECONDS
 			out.origin.y += drop_height(t, drop_of(height * xform.basis.get_scale().y))
+			out.basis = xform.basis * rock_size(t)
 		shown.append(out)
 	return shown
 
@@ -267,9 +283,9 @@ static func shrink_out(
 		tween.tween_interval(wait)
 	(
 		tween
-		. tween_method(_sink.bind(node, depth), 1.0, 0.0, LIFE_SHRINK_SECONDS)
-		. set_trans(Tween.TRANS_BACK)
-		. set_ease(Tween.EASE_IN)
+		. tween_method(_sink.bind(node, depth), 1.0, 0.0, ROCK_SINK_SECONDS)
+		. set_trans(Tween.TRANS_SINE)
+		. set_ease(Tween.EASE_IN_OUT)
 	)
 
 
@@ -400,6 +416,7 @@ static func _drop_frame(clock: float, drop: Dictionary) -> void:
 			xform.basis = _HIDDEN
 		elif t < 1.0:
 			xform.origin.y += drop_height(t, drops[i])
+			xform.basis = xform.basis * rock_size(t)
 		else:
 			rested[i] = 1
 		multimesh.set_instance_transform(i, xform)
