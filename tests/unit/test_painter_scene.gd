@@ -353,6 +353,28 @@ func test_air_defaults_are_the_owners_pick() -> void:
 	var air := PainterAir.new()
 	assert_eq(air.mode, 4, "golden light on lit ground with the light haze in front of it")
 	assert_eq(air.strength, 1.75, "the stronger amount")
+	assert_eq(air.gold_chroma, 0.16, "the gold's chroma cap (card bank-gold)")
+
+
+## The golden light's chroma cap (card bank-gold): the gold brings no ground past the cap, so a
+## fresh carve's already chromatic floor does not go lemon; a meadow under the cap takes the gold
+## whole; ground already past the cap keeps its own chroma; the hue still turns; 0 is no cap. Pure.
+func test_air_gold_chroma_cap() -> void:
+	var meadow := Vector2(-0.05, 0.08)
+	var meadow_gold := meadow + Vector2(0.01, 0.04)
+	assert_eq(PainterAir.chroma_cap(meadow, meadow_gold, 0.16), meadow_gold, "under the cap: whole")
+	var carve := Vector2(-0.03, 0.135)
+	var carve_gold := carve + Vector2(0.01, 0.06)
+	var held := PainterAir.chroma_cap(carve, carve_gold, 0.16)
+	assert_almost_eq(held.length(), 0.16, 1e-5, "the carve's floor stops at the cap")
+	assert_almost_eq(held.angle(), carve_gold.angle(), 1e-5, "the gold's hue turn is kept")
+	var vivid := Vector2(0.0, 0.2)
+	var vivid_gold := vivid + Vector2(0.01, 0.04)
+	assert_almost_eq(
+		PainterAir.chroma_cap(vivid, vivid_gold, 0.16).length(), 0.2, 1e-5, "past the cap: its own"
+	)
+	assert_eq(PainterAir.chroma_cap(carve, carve_gold, 0.0), carve_gold, "0 is no cap")
+	assert_true(PainterAir.GLSL.contains("chroma_cap(lab.yz, lab.yz + tgt"), "the pass caps the gold")
 
 
 ## The air pass's far darks: the screen edges' depths on the ground's middle plane. Pure.
