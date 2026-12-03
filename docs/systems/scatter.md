@@ -151,6 +151,15 @@ and grows new instances in ("Arrival motion" below). Removed
 scatter shrinks out ([authoring.md](authoring.md)), including rows a later apply drops while
 they are still growing in (from the size they reached).
 
+Regions stay local. The scatter regenerates only the rects `request_region()` names (an edit's
+own area grown by the rules' reach); `AuthoredTerrain.ground_edited` never reaches it, so the
+whole-grid mark of a re-table (the map's first water, which brings the bed and shore layers) redoes
+the ground's followers (clipmap, zone maps, occlusion), not the plants. `test_first_water_scatter.gd`
+pins it on a terrain-section map with the Painted stages on: a first pond, a second pond and a
+raised hill leave every plant and prop more than 8 m past the brush the same asset at the same
+place (card first-water-swap, 2026-12-02; 0 changes for all three before any fix, so the first
+water's far tree swap seen in the valley-air films is not in the scatter's rows).
+
 A biome stroke's frames are live requests (`request_region(rect, true)`, from
 `AuthoringEditor.flush()`). Under latest-wins alone nothing under a brush that is still down
 ever lands, so a live cell also gets lead jobs: its dirty work restricted to the species
