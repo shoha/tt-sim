@@ -275,10 +275,10 @@ func set_back_caster(on: bool) -> void:
 ## A landing: re-uploads the height layer of every tile `h2_rect` (derive samples) touches and the
 ## rule-field layer of every tile `fields_rect` (document samples) touches, from `derive`, and
 ## bounds the tiles whose heights moved. Returns the layers uploaded. `held_carve` (a live water
-## stroke's held landing, TerraBridge.live_hold; card fall-handover-ground round 7): each height layer
-## keeps, texel by texel, the lowest height already shown (ratchet_min), so the derive's re-solves of
-## the carve near the line's tip never lift a carve back on screen inside the hold; the release's
-## settled landing uploads the derive's heights as they are.
+## stroke's held landing, TerraBridge.live_hold; card fall-handover-ground round 7): each height
+## layer keeps, texel by texel, the lowest height already shown (ratchet_min), so the derive's
+## re-solves of the carve near the line's tip never lift a carve back on screen inside the hold;
+## the release's settled landing uploads the derive's heights as they are.
 func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted, held_carve := false) -> int:
 	var started := Time.get_ticks_usec()
 	var layers := 0
