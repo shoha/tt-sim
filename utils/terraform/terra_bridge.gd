@@ -646,11 +646,11 @@ func _draw_bed(bed: Dictionary) -> void:
 	TerraBridgeLive.draw_bed(self, bed)
 
 
-## Shows the rows _hide_wet() hid once nothing that decides them is still under way: the
-## conversion, the water editor's landing (its _finish asks the scatter for the region) and the
-## scatter's regeneration. The rows the regeneration kept are drawn again; it took out the rest.
+## Shows the rows _hide_wet() hid once nothing that decides them is under way (the conversion, the
+## water editor's landing, the scatter's regeneration) and never in a hide's frame (hid_now). The
+## rows the regeneration kept are drawn again; it took out the rest.
 func _show_hidden() -> void:
-	if not hiding or water_pending() or live_hold:
+	if not hiding or water_pending() or live_hold or ScatterHide.hid_now(_scatter()):
 		return
 	var editor := _editor_now()
 	var water: WaterEditor = editor.get("water") if editor != null else null
