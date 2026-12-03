@@ -399,7 +399,7 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	var changed := session.take_changed()
 	var terrain := _terrain()
 	var grid := terrain.ground_grid
-	grid.upload(changed, session.take_fields_changed(), derive, live_hold)  # The carve's ratchet.
+	grid.upload(changed, session.take_fields_changed(), derive)
 	grid.shade(session.take_shade_changed(), derive)
 	var started := Time.get_ticks_usec()
 	var rect := Rect2i()

@@ -49,8 +49,6 @@ const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 ## False draws the switch-on ground with chunks as before the grid (MapSourceLoader reads it at
 ## the load): only for A/B looks and benches (tools/render_jobs), never set by the game.
 static var enabled := true
-## The held carve's ratchet (upload's `held_carve`); false only for the A/B.
-static var held_ratchet := true
 ## True leaves the tiles next to water out of air_range()'s low with the wet ones (wet_reach);
 ## false leaves out only the tiles water stands in. A switch for A/B looks, never set by the game.
 static var air_skips_shoulders := true
@@ -382,17 +380,13 @@ func set_back_caster(on: bool) -> void:
 
 ## A landing: re-uploads the height layer of every tile `h2_rect` (derive samples) touches and the
 ## rule-field layer of every tile `fields_rect` (document samples) touches, from `derive`, and
-## bounds the tiles whose heights moved. Returns the layers uploaded. `held_carve` (a live water
-## stroke's held landing, TerraBridge.live_hold; card fall-handover-ground round 7): each height
-## layer keeps, texel by texel, the lowest height already shown (ratchet_min), so the derive's
-## re-solves of the carve near the line's tip never lift a carve back on screen inside the hold;
-## the release's settled landing uploads the derive's heights as they are.
-func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted, held_carve := false) -> int:
+## bounds the tiles whose heights moved. Returns the layers uploaded.
+func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted) -> int:
 	var started := Time.get_ticks_usec()
 	var layers := 0
 	# Grown by the apron: a sample on a tile's border is also in its neighbour's layer.
 	for t in _tiles_in(h2_rect.grow(1) if h2_rect.has_area() else h2_rect, TILE):
-		_set_layer(derive, t, KIND_HEIGHTS, held_carve)
+		_set_layer(derive, t, KIND_HEIGHTS)
 		_bound(t, derive)
 		layers += 1
 	if layers > 0:
@@ -450,32 +444,8 @@ func _image(derive: RefCounted, t: int, kind: int) -> Image:
 	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes)
 
 
-## The texel-wise minimum of `shown` and `fresh` (two height layers of one size; pure): the held
-## carve's ratchet (upload's `held_carve`).
-static func ratchet_min(shown: PackedFloat32Array, fresh: PackedFloat32Array) -> PackedFloat32Array:
-	if shown.size() != fresh.size() or shown == fresh:
-		return fresh
-	# Only the rows the landing changed are walked (a native compare per row first): the loop cost
-	# about 0.18 ms a 66 x 66 tile (round 8's bench), and a carve moves a few rows of most tiles.
-	var out := fresh.duplicate()
-	var row := APRON
-	for r0 in range(0, out.size(), row):
-		var r1 := mini(r0 + row, out.size())
-		if shown.slice(r0, r1) == fresh.slice(r0, r1):
-			continue
-		for i in range(r0, r1):
-			if shown[i] < out[i]:
-				out[i] = shown[i]
-	return out
-
-
-func _set_layer(derive: RefCounted, t: int, kind: int, held_carve := false) -> void:
+func _set_layer(derive: RefCounted, t: int, kind: int) -> void:
 	var image := _image(derive, t, kind)
-	if kind == KIND_HEIGHTS and held_carve and held_ratchet and t < _height_images.size():
-		var low := ratchet_min(
-			_height_images[t].get_data().to_float32_array(), image.get_data().to_float32_array()
-		)
-		image = Image.create_from_data(APRON, APRON, false, Image.FORMAT_RF, low.to_byte_array())
 	if kind == KIND_HEIGHTS:
 		_height_images[t] = image
 		_heights.update_layer(image, t)

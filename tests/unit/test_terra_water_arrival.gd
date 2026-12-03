@@ -230,55 +230,6 @@ func _bowl() -> WaterField:
 	return f
 
 
-## A held frame is coherent (card fall-handover-ground round 6, PainterWaterArrival.ease_held):
-## water that stood rises from the level it shows, new water rises with a head start (never a dry
-## carved floor, never a full pop), and a level that falls shows at once (no curtain of water).
-func test_a_held_frame_eases_its_water_in_and_never_jumps_up() -> void:
-	assert_eq(PainterWaterArrival.held_rise(1.0, 0.5, 0.0), 0.5, "a rise is timed whole")
-	assert_eq(PainterWaterArrival.held_rise(1.0, 0.0, 0.5), 0.0, "a fall shows at once")
-	assert_eq(PainterWaterArrival.held_rise(1.0, 0.01, 0.0), 0.0, "a tiny rise shows at once")
-	assert_eq(PainterWaterArrival.held_rise(0.0, 0.5, 0.0), 0.0, "no water, nothing timed")
-	var f := _bowl()
-	var n := f.size.x * f.size.y
-	var old_depth := PackedFloat32Array()
-	var old_ew := PackedFloat32Array()
-	old_depth.resize(n)
-	old_ew.resize(n)
-	for i in n:
-		var stood := f.ground[i] < -0.42
-		old_depth[i] = -0.4 - f.ground[i] if stood else 0.0
-		old_ew[i] = -0.4 if stood else WaterGeometry.DRY
-	var arr := PainterWaterArrival.new()
-	var rect := Rect2i(Vector2i.ZERO, f.size)
-	assert_true(arr.ease_held(old_depth, old_ew, f, rect, NOW), "the risen bowl is timed")
-	var rose := 0
-	var fresh := 0
-	for i in n:
-		if f.depth[i] <= 0.0:
-			continue
-		var done := arr.shown(i, f.ew[i], NOW + PainterWaterArrival.RISE_S)
-		assert_almost_eq(done, f.ew[i], 1e-4, "every sample reaches its level")
-		var now := arr.shown(i, f.ew[i], NOW)
-		if old_depth[i] > 0.0:
-			rose += 1
-			assert_almost_eq(now, -0.4, 1e-4, "old water starts where it stood: no jump")
-		elif f.ew[i] - f.ground[i] > 0.3:
-			fresh += 1
-			assert_gt(now, f.ground[i], "new water covers its floor in its first frame")
-			assert_lt(now, f.ew[i] - 0.05, "and rises the rest, not popping in full")
-	assert_gt(rose, 10, "old water rose")
-	assert_gt(fresh, 10, "new water came")
-	# The same bowl draining back: every level falls, and shows at once.
-	var full_depth := f.depth.duplicate()
-	var full_ew := f.ew.duplicate()
-	f.depth = old_depth
-	f.ew = old_ew
-	var back := PainterWaterArrival.new()
-	assert_false(back.ease_held(full_depth, full_ew, f, rect, NOW), "a fall times nothing")
-	for i in n:
-		assert_eq(back.left(i, NOW), 0.0, "no sample eases down")
-
-
 ## A pond fed by nothing fills as its level rises: its deepest sample first, and samples as deep
 ## start together whatever their direction on the grid, so in this round bowl the front is round
 ## (and in a real basin it follows the bed's contours; card arrival-preview: timed by the distance
@@ -571,8 +522,6 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	var s: TerraSession = m[1]
 	var c: TerraCorpus = m[2]
 	var bridge := s.bridge as TerraBridge
-	# The held frames' at-once path (held_coherent off; the coherent ease has its own test above).
-	PainterWaterField.held_coherent = false
 	var wf := PainterWaterField.new()
 	var mat := _material()
 	assert_true(wf.attach(root, mat), "the field draws the map")
@@ -638,7 +587,6 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 	assert_gt(left, 0, "the rise elsewhere goes on")
 	assert_true(wf.arrival.playing(NOW), "and is still under way")
 	wf.detach()
-	PainterWaterField.held_coherent = true
 	assert_false(bool(mat.get_shader_parameter(&"arr_on")), "the detach turns the arrival off")
 	root.free()
 

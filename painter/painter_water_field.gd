@@ -58,19 +58,11 @@ extends RefCounted
 ##
 ## Water arriving (card terraform-p3-arrival): a settled follow that brings new water or raises a
 ## level times its rise on the worker (PainterWaterArrival.arrive, over the update's changed rect,
-## from the water clock when it was taken), and the per-sample texture lands with the tiles. The
-## shader draws per pixel what has come so far on the clock: new water's edge travels across its
-## bed, old water's surface rises from its level. waiting() tells the stroke's preview and the wet
-## hide when the first new water shows.
-##
-## A held stroke's water is coherent (card fall-handover-ground round 6, `held_coherent`): a held
-## follow lands before the frame it was taken in is drawn (_land_held on frame_pre_draw, the
-## worker running meanwhile), so the carve and the water of one derive always show together (the
-## worker's one to three frames of lag showed each frame's new carve under the last frame's water,
-## and the water grid, which led at the tip in the painted material, came and went over it: the
-## press's white slab and dry basin); and it eases what it changes (PainterWaterArrival.ease_held),
-## so a level the held line moves never jumps. Off: the follow lands when the worker is done and
-## shows what it changed at once (PainterWaterArrival.hold).
+## from the water clock when it was taken), and the per-sample texture lands with the tiles; a held
+## follow starts nothing and shows what it changed at once (PainterWaterArrival.hold). The shader
+## draws per pixel what has come so far on the clock: new water's edge travels across its bed, old
+## water's surface rises from its level. waiting() tells the stroke's preview and the wet hide when
+## the first new water shows.
 
 ## The mesh's custom bounds margin: a surface is never above its tallest sample.
 const MARGIN_M := 0.5
@@ -100,11 +92,6 @@ const _CLONED: Array[StringName] = [
 	&"owner", &"flow_u", &"foot", &"_raw", &"_stroke_energy", &"_foot_raw", &"_base",
 ]
 
-## The held coherence's switches (the header; the in-run A/B's). WaterGrid draws nothing under the
-## painted look while held_coherent is on (WaterGrid.painted_draws). held_wait (round 9, off): the
-## main thread waits for a held follow on frame_pre_draw (15 ms a held frame), not its landing.
-static var held_coherent := true
-static var held_wait := false
 ## Tasks of dropped jobs, waited for (at once) once they have completed (PainterZoneMaps' rule:
 ## the main thread never waits on an unfinished task).
 static var _abandoned: PackedInt64Array = PackedInt64Array()
@@ -122,9 +109,6 @@ var counts: Dictionary = {}
 var source: TerraWaterField = null
 ## Follows of the source that landed (benches, tests).
 var landings := 0
-## Microseconds the last held landing before the draw took, its wait for the worker included
-## (_land_held; the measuring job's).
-var held_wait_usec := 0
 ## The rises of new water under way (source mode; see the header).
 var arrival := PainterWaterArrival.new()
 
@@ -334,7 +318,7 @@ func finish_update() -> bool:
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
 	var out := {}
 	if _job.has("source"):
-		for key: String in ["snap", "settled", "coherent", "now"]:
+		for key: String in ["snap", "settled", "now"]:
 			redo[key] = _job[key]
 		redo["source"] = source.clone()
 		redo["arrival"] = arrival.clone()
@@ -355,13 +339,11 @@ func finish_update() -> bool:
 func follow(derive: Object, held := false) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
-	var took := source.take(derive, _terrain.document, held and held_coherent)
+	var took := source.take(derive, _terrain.document)
 	timings["take"] = int(took["usec"]) / 1000.0
 	var rect: Rect2i = took["rect"]
 	if not rect.has_area():
 		return
-	if held and held_wait and not RenderingServer.frame_pre_draw.is_connected(_land_held):
-		RenderingServer.frame_pre_draw.connect(_land_held, CONNECT_ONE_SHOT)
 	if _task >= 0:
 		_next = {
 			"snap": took["snap"],
@@ -372,17 +354,6 @@ func follow(derive: Object, held := false) -> void:
 		return
 	# Live water: the pointer frame this water shows (TerraBridgeLive's pen-to-pixel log).
 	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
-
-
-## A held follow lands before the frame it was taken in is drawn (see the header): the update in
-## flight, and the one queued behind it, waited for and installed (frame_pre_draw, main thread).
-func _land_held() -> void:
-	var t0 := Time.get_ticks_usec()
-	var guard := 3
-	while _task >= 0 and guard > 0:
-		_land_job()
-		guard -= 1
-	held_wait_usec = Time.get_ticks_usec() - t0
 
 
 func _rebuild_all() -> void:
@@ -818,7 +789,6 @@ func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: in
 		"source": source.clone(),
 		"arrival": arrival.clone(),
 		"settled": settled,
-		"coherent": held_coherent,
 		"now": _clock(),
 		"sample": sample,
 	}
@@ -846,8 +816,6 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		var moved := arr.playing(now)
 		if job.get("settled", false):
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
-		elif job.get("coherent", false):
-			moved = arr.ease_held(old_depth, old_ew, src.field, changed, now) or moved
 		else:
 			moved = arr.hold(old_ew, src.field, changed, now)
 		if moved:
