@@ -1187,6 +1187,13 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
 	if (canopy_trail_n > 0.5) {
 		cut = trail_cut(wp, back, front, r);
 	}
+	// The band's low-coverage tail (card tree-window-specks, critic P2): where under about 15% of the
+	// leaf pixels survive, the smoothstep's slow approach to 1 left lone single-pixel specks floating
+	// over the water at full size. The kept fraction falls to none over the tail's lower half, so the
+	// stipple ends while its pixels still touch; the front and the band's outer 85% are unchanged.
+	const float TREE_CUTAWAY_TAIL = 0.15;
+	float keep = 1.0 - cut;
+	cut = 1.0 - keep * smoothstep(TREE_CUTAWAY_TAIL * 0.5, TREE_CUTAWAY_TAIL, keep);
 	if (cutaway_ign(frag) < cut) {
 		discard;
 	}

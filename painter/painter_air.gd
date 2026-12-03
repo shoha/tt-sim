@@ -231,6 +231,11 @@ var strength := 1.75
 ## the meadow (a fresh river carve's floor: the lowest dry ground, full gold) went past the meadow's
 ## olive-gold to a lemon patch (card bank-gold, 2026-12-03). Ground over the cap keeps its own.
 var gold_chroma := 0.16
+## The valley air's relief (0 to 1; PainterScene.air_relief, card valley-air-calm): the share of
+## strength the air takes, sent as part of the strength push value, so a flat meadow beside one
+## raised landform takes a little air and a valley the full (the height share alone cannot say it:
+## modes 1 to 4 divide it out, so the lowest ground took the full strength on any relief).
+var relief := 1.0
 ## The viewport whose camera the pass reads (LevelEnvironmentManager's world viewport).
 var viewport: Viewport = null
 
@@ -335,7 +340,7 @@ func _render_callback(callback_type: int, render_data: RenderData) -> void:
 	push.append_array([air.x, air.y, air.z, share, top, falloff, float(size.x), float(size.y)])
 	push.append_array([dark.x, dark.y, dark.z, darks])
 	push.append_array([lerpf(_edges.x, _edges.y, far_from), _edges.y, knee, float(debug)])
-	push.append_array([float(mode), strength, gold_chroma, 0.0])
+	push.append_array([float(mode), strength * relief, gold_chroma, 0.0])
 	var bytes := push.to_byte_array()
 	for view in buffers.get_view_count():
 		var color := RDUniform.new()
