@@ -277,26 +277,24 @@ func relief_lows() -> Vector2:
 	return air_lows(_ranges, PackedInt32Array(_tiles.keys()), wet)
 
 
-## Vector2(the lowest tile's low, carved beds included; the median of the dry tiles' lows) over
-## tiles [param tiles] with per-tile ranges [param ranges] and wet flags [param wet] (as air_span).
-## How far the second sits above the first says whether the map is a valley (the typical ground
-## well above its lowest, or a carved bed under it) or a flat meadow beside a raised landform (the
-## median on the floor). Vector2.ZERO for no tiles. Pure.
+## Vector2(the lowest dry tile's low; the median of the dry tiles' lows) over tiles [param tiles]
+## with per-tile ranges [param ranges] and wet flags [param wet] (as air_span: carved beds and, with
+## wet_reach, their shoulders count in neither). How far the second sits above the first says
+## whether the dry land is a valley (the typical ground well above its floor) or a flat meadow
+## beside a raised landform (the median on the floor). A painted river never makes a flat meadow a
+## valley (card valley-air-calm round 4: a carved bed armed the full air for the next raised hill).
+## Vector2.ZERO for no dry tiles. Pure.
 static func air_lows(
 	ranges: PackedVector2Array, tiles: PackedInt32Array, wet: PackedByteArray
 ) -> Vector2:
-	if tiles.is_empty():
-		return Vector2.ZERO
-	var low := INF
 	var dry := PackedFloat32Array()
 	for t in tiles:
-		low = minf(low, ranges[t].x)
 		if t >= wet.size() or wet[t] == 0:
 			dry.append(ranges[t].x)
 	if dry.is_empty():
-		return Vector2(low, low)
+		return Vector2.ZERO
 	dry.sort()
-	return Vector2(low, dry[int(dry.size() * 0.5)])
+	return Vector2(dry[0], dry[int(dry.size() * 0.5)])
 
 
 ## The tile lows behind air_range() for MapViewFit.log_range: the plain low, the lowest dry tile's,

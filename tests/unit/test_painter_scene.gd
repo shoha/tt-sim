@@ -359,8 +359,9 @@ func test_air_defaults_are_the_owners_pick() -> void:
 
 ## The valley air's relief (card valley-air-calm; owner 2026-12-03: one raised hill re-toned the
 ## whole flat meadow): a flat meadow with one 6.5 m hill keeps its median on the floor and takes a
-## little of the air; a valley's typical ground well above its floor, or a carved bed under the
-## meadow, takes it whole; a flat map none. Pure.
+## little of the air; a valley's typical ground well above its floor takes it whole; a flat map
+## none, and a carved river bed in a flat meadow (round 4: the bed and its shoulders are left out of
+## both lows) none either, so a hill raised next still takes only a little. Pure.
 func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	var tiles := PackedInt32Array([0, 1, 2, 3, 4])
 	var dry := PackedByteArray([0, 0, 0, 0, 0])
@@ -369,17 +370,20 @@ func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	var lows := GroundGrid.air_lows(hill, tiles, dry)
 	assert_eq(lows, Vector2.ZERO, "the hill's median is on the floor")
 	var calm := PainterScene.air_relief(lows.y - lows.x, 6.52)
-	assert_between(calm, 0.05, 0.15, "a flat meadow beside one hill: a little air")
+	assert_between(calm, 0.1, 0.25, "a flat meadow beside one hill: a little air")
 	var valley := PackedVector2Array(
 		[Vector2(-2.0, -1.0), Vector2(0.5, 1.5), Vector2(1.5, 2.5), Vector2(2.5, 3.5), Vector2(3.0, 6.0)]
 	)
 	lows = GroundGrid.air_lows(valley, tiles, dry)
 	assert_eq(lows, Vector2(-2.0, 1.5), "the lowest low and the dry median")
 	assert_almost_eq(PainterScene.air_relief(lows.y - lows.x, 8.0), 1.0, 1e-6, "a valley: whole")
-	var bed := PackedVector2Array([flat, flat, flat, Vector2(0.0, 1.5), Vector2(-1.2, 0.0)])
-	lows = GroundGrid.air_lows(bed, tiles, PackedByteArray([0, 0, 0, 0, 1]))
-	assert_eq(lows, Vector2(-1.2, 0.0), "the carved bed is the lowest, the meadow the median")
-	assert_almost_eq(PainterScene.air_relief(lows.y - lows.x, 1.5), 1.0, 1e-6, "a carved bed: whole")
+	var river := PackedVector2Array([flat, flat, Vector2(-0.3, 0.2), Vector2(-1.2, 0.0), flat])
+	lows = GroundGrid.air_lows(river, tiles, PackedByteArray([0, 0, 1, 1, 0]))
+	assert_eq(lows, Vector2.ZERO, "the bed and its shoulder count in neither low")
+	assert_almost_eq(PainterScene.air_relief(lows.y - lows.x, 0.2), 0.0, 1e-6, "a river: none")
+	var after := PainterScene.air_relief(lows.y - lows.x, 6.52)
+	assert_almost_eq(after, calm, 1e-6, "a hill raised beside the river: the same little air")
+	assert_eq(GroundGrid.air_lows(river, tiles, PackedByteArray([1, 1, 1, 1, 1])), Vector2.ZERO)
 	assert_eq(PainterScene.air_relief(0.0, 0.0), 0.0, "a flat map: none")
 
 

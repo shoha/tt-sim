@@ -4055,15 +4055,20 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
   out (kn = k / share), so the lowest ground took the full strength once the spread passed 0.5 m, and
   one 6.5 m hill raised on a flat map re-toned the whole meadow (owner: "way too much"). The strength
   is now scaled by `PainterScene.air_relief(depth, spread)` = max(smoothstep(0.15, 0.75, depth),
-  0.2 * smoothstep(0.5, 12, spread)) (`PainterAir.relief`, sent as strength * relief), where depth is
-  how far the dry tiles' median low sits above the lowest tile's low, carved beds included
-  (`GroundGrid.air_lows` and `relief_lows`, read at each refit by `MapViewFit.air_relief`, never per
-  frame) and spread is the air range's. A flat meadow beside one 6.5 m hill takes 0.108; a valley,
-  or a meadow over a carved bed, takes 1. It eases with the range over GROUND_EASE_S; the in-run
-  switch is `PainterScene.air_relief_on`. Measured on a flat 150 ft map, 3 s after a held raise (far
-  meadow boxes, luma / hue): 10:00 +26.8 / -13.2 before, +2.8 / -1.8 with the relief; 18:30 +42.5 /
-  -21.0 before, +5.5 / -4.8. c_river_fall and the valley test map are not yet measured (the carved
-  bed and the median are meant to keep them at 1).
+  0.3 * smoothstep(0.5, 12, spread)) (`PainterAir.relief`, sent as strength * relief), where depth is
+  how far the dry tiles' median low sits above the lowest DRY tile's low (`GroundGrid.air_lows` and
+  `relief_lows`, read at each refit by `MapViewFit.air_relief`, never per frame; round 4) and spread
+  is the air range's. Carved beds and their shoulders (`wet_reach`) count in neither low, so painting
+  a river never makes a flat meadow a valley: round 2 counted beds, and a river then armed the full
+  air for the next raised hill (the critic's P1). A flat meadow beside one 6.5 m hill takes 0.16,
+  with or without a river; a valley whose typical dry ground sits 0.75 m above its floor takes 1. It
+  eases with the range over GROUND_EASE_S; the in-run switch is `PainterScene.air_relief_on`.
+  Measured on a flat 150 ft map, 3 s after a held raise (far meadow boxes m2 / m3, luma; before |
+  with the relief): 10:00 +26.7, +17.2 | +5.5, +1.0; 18:30 +38.0, +40.8 | +8.4, +6.0; the same with
+  a waist river painted first: 10:00 +25.7, +15.0 | +5.1, +1.1; 18:30 +37.1, +40.9 | +7.5, +7.0.
+  The valley test map keeps 0.983 (within 0.4 luma). c_river_fall (a flat meadow plus a tier, the
+  same shape as the complaint) drops to 0.007 and loses its meadow gold: -19.9 luma at 10:00 and
+  -35.8 at 18:30 (chartreuse to mid-green, peach-orange to olive-khaki); the owner judges that.
 - Tests: `test_painter_scene.gd` (`test_valley_air_relief_grows_with_the_typical_ground`,
   `test_valley_air_follows_the_sheet_by_the_hour`,
   `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`,

@@ -110,11 +110,12 @@ const SUN_PROPS: Array[StringName] = [
 ## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
 const GROUND_EASE_S := 0.8
 ## The valley air's relief (air_relief(); card valley-air-calm): the typical dry ground's depth
-## above the lowest ground (metres) at which the air starts and at which it is full, and the share
-## a raised landform alone gives, full at a spread of RELIEF_PEAK_FULL metres.
+## above the lowest dry ground (metres) at which the air starts and at which it is full, and the
+## share a raised landform alone gives, full at a spread of RELIEF_PEAK_FULL metres (0.3: a 6.5 m
+## hill on a flat meadow warms it visibly but gently, round 4).
 const RELIEF_DEPTH_FROM := 0.15
 const RELIEF_DEPTH_FULL := 0.75
-const RELIEF_PEAK_SHARE := 0.2
+const RELIEF_PEAK_SHARE := 0.3
 const RELIEF_PEAK_FULL := 12.0
 
 ## Valley air on (the default) or off: a debug switch for side-by-side looks (render jobs).
@@ -280,9 +281,10 @@ func _draw_air(to: Vector3) -> void:
 
 
 ## The share of the valley air's strength (0 to 1) a map takes whose typical (median) dry ground
-## sits [param depth] metres above its lowest ground (carved beds included) and whose ground spreads
-## [param spread] metres above its lowest dry ground: a valley (the typical ground well above the
-## floor, or a carved bed under it) takes the full air; a flat meadow beside a raised landform only
+## sits [param depth] metres above its lowest dry ground (carved beds and their shoulders left out)
+## and whose ground spreads [param spread] metres above that floor: a valley (the typical ground
+## well above the floor) takes the full air; a flat meadow, a painted river in it or not, beside a
+## raised landform only
 ## up to RELIEF_PEAK_SHARE, more the higher it rises (owner, 2026-12-03: one raised hill re-toned
 ## the whole flat meadow, "way too much"). Pure.
 static func air_relief(depth: float, spread: float) -> float:
