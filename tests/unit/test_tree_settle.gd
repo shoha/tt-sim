@@ -146,7 +146,9 @@ func test_every_tree_body_ducks_on_its_own_stamp() -> void:
 		assert_string_contains(src, "float wk = live_tree_keep(MODEL_MATRIX[3].xyz", body)
 		assert_false(src.contains("tree_brush_keep"), body)
 		assert_string_contains(src, "live_tree_ghost(texelFetch(tree_tex, ivec2(6, ", body)
-		assert_string_contains(src, "tree_ghost_cut(v_ghost, FRAGCOORD.xy, INV_VIEW_MATRIX)", body)
+		# Both bodies wash and open the ghost through tree_ghost at a world point (round 4).
+		assert_string_contains(src, "tree_ghost(v_ghost, v_wp", body)
+		assert_string_contains(src, ", FRAGCOORD.xy, INV_VIEW_MATRIX));", body)
 	assert_string_contains(
 		inc,
 		"const float TREE_GHOST_EASE_S = %s;" % PainterTreeSettle.GHOST_EASE_S,

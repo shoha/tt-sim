@@ -1280,9 +1280,8 @@ void fragment() {
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
 	ROUGHNESS = 1.0;
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
-	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, TREE_GHOST_PALE * v_ghost);
-	tree_ghost_cut(v_ghost, FRAGCOORD.xy, INV_VIEW_MATRIX);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
 }
 
 // The colour is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool

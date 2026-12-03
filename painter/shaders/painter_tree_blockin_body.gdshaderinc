@@ -978,8 +978,7 @@ void fragment() {
 		// rim (painter-a2a4). The wood stays through the canopy fades to ground the tree.
 		float key = clamp(0.9 * p_noise(v_wp * 1.6 + 7.0) + 0.1 * bayer16(FRAGCOORD.xy / world_px_cell()), 0.0, 1.0);
 		tree_fades(VERTEX, INV_VIEW_MATRIX, key, kind10 > 0.5);
-		ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, TREE_GHOST_PALE * v_ghost);
-		tree_ghost_cut(v_ghost, FRAGCOORD.xy, INV_VIEW_MATRIX);
+		ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp, FRAGCOORD.xy, INV_VIEW_MATRIX));
 	}
 #endif
 }

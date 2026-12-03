@@ -90,13 +90,24 @@ uniform float brush_duck = 1.0;
 // the window reaches stays where it stands and fades in place, trunk and crown together, over
 // TREE_GHOST_EASE_S (a smoothstep) on its own ghost stamp (tree_tex texel 6 w, signed as the
 // shrink's: above 0 fading since that second, below 0 coming back since minus it). At full ghost
-// TREE_GHOST_CUT of its pixels drop by a fine screen dither (tree_ghost_cut) and the rest lighten
-// TREE_GHOST_PALE of the way to TREE_GHOST_TINT: a faint pale silhouette that still reads as a tree,
-// with the ground under the brush showing through. Nothing moves.
+// TREE_GHOST_DAB_CUT of it opens in bold world-anchored dabs (tree_ghost) and the few pale islands
+// left lighten TREE_GHOST_DAB_PALE of the way to TREE_GHOST_TINT, up to TREE_GHOST_RIM_PALE at a
+// hole's rim: a faint wash of the tree's own colour that still reads as one, with the ground under
+// the brush showing through. (Round 3's dither: TREE_GHOST_CUT, TREE_GHOST_PALE; a first round 4
+// tune, cut 0.75 and rims 0.8 toward the tint, left big near-white cloud shapes louder than the
+// tree.) Nothing moves.
 const float TREE_GHOST_EASE_S = 0.2;
 const float TREE_GHOST_CUT = 0.75;
 const float TREE_GHOST_PALE = 0.45;
+const float TREE_GHOST_DAB_CUT = 0.88;
+const float TREE_GHOST_DAB_PALE = 0.25;
+const float TREE_GHOST_RIM_PALE = 0.5;
+const float TREE_GHOST_RIM = 0.2;
+const float TREE_GHOST_DAB_F = 0.9;
 const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
+// 0: round 3's screen dither (the default); 1: round 4's world dabs, a probe not yet chosen (its
+// pieces read as grey cloud shapes louder than the tree; handoff tree-settle round 4).
+uniform float ghost_dabs = 0.0;
 
 // How far a tree whose ghost stamp is `stamp` has faded, 0 (as drawn) to 1 (PainterTreeSettle.ghost_at).
 float live_tree_ghost(float stamp) {
@@ -1037,15 +1048,35 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 	}
 }
 
-// The ghost's dither of one tree fragment (`ghost` live_tree_ghost, `frag` FRAGCOORD.xy): only the
-// camera's pass, so the tree's shadow on the ground stays and does not move either.
-void tree_ghost_cut(float ghost, vec2 frag, mat4 inv_view_matrix) {
-	if (ghost <= 0.0 || dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) < 0.999) {
-		return;
+// The ghost of one tree fragment (`ghost` live_tree_ghost, `wp` its world point, `frag` FRAGCOORD.xy):
+// how far its colour washes toward TREE_GHOST_TINT, and in the camera's pass only (so the tree's
+// shadow on the ground stays and does not move either) the holes it opens. Round 4: the holes are
+// bold soft dabs of a world noise about a crown stroke across (TREE_GHOST_DAB_F, two octaves, its
+// bunched middle spread to about even), so a ghosted tree breaks into a few large holes and pale
+// islands that stay put on the tree; the paint thins toward each hole (TREE_GHOST_RIM) the way a
+// wash does. ghost_dabs 0 is round 3's fine screen dither (the films' left half).
+float tree_ghost(float ghost, vec3 wp, vec2 frag, mat4 inv_view_matrix) {
+	if (ghost <= 0.0) {
+		return 0.0;
 	}
-	if (bayer16(frag / world_px_cell()) < ghost * TREE_GHOST_CUT) {
+	float wash = TREE_GHOST_PALE * ghost;
+	if (dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) < 0.999) {
+		return wash;
+	}
+	float cut = ghost * TREE_GHOST_CUT;
+	if (ghost_dabs < 0.5) {
+		if (bayer16(frag / world_px_cell()) < cut) {
+			discard;
+		}
+		return wash;
+	}
+	float n = 0.7 * p_noise(wp * TREE_GHOST_DAB_F + vec3(3.1, 7.7, 1.3)) + 0.3 * p_noise(wp * (TREE_GHOST_DAB_F * 2.3) + 11.0);
+	float key = smoothstep(0.3, 0.7, n);
+	float dab_cut = ghost * TREE_GHOST_DAB_CUT;
+	if (key < dab_cut) {
 		discard;
 	}
+	return ghost * mix(TREE_GHOST_DAB_PALE, TREE_GHOST_RIM_PALE, 1.0 - smoothstep(dab_cut, dab_cut + TREE_GHOST_RIM, key));
 }
 #endif
 
