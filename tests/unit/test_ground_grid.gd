@@ -7,6 +7,8 @@ extends GutTest
 ## and every tile's AABB spans the derive's tile_range over its vertices. Both looks draw the
 ## tiles: the Classic ground material and the painted one (PainterSurfaces) carry the grid's
 ## uniforms, and the painted back-face casters displace with the grid's own caster material.
+## The valley air's range (GroundGrid.air_span; card valley-air-range): a carved water bed leaves
+## the low where the dry ground had it, a raised hill and a dry dig still move it.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 600
@@ -166,6 +168,95 @@ func test_the_held_shore_matches_the_finished_zone_map() -> void:
 	gut.p("held shore err %.3f, raw err %.3f" % [held_err, raw_err])
 	assert_lt(held_err, 0.12, "the held shore is the finished one within 0.12")
 	assert_gt(raw_err, held_err * 2.0, "and the unblurred read was not")
+
+
+## Four tiles at 0..1.5 m, as the c_river_fall film's map (tiles 0..3).
+func _flat_ranges() -> PackedVector2Array:
+	return PackedVector2Array(
+		[Vector2(0.0, 1.5), Vector2(0.0, 1.0), Vector2(0.0, 0.5), Vector2(0.0, 1.2)]
+	)
+
+
+func test_the_air_leaves_carved_water_beds_out_of_its_low() -> void:
+	var ranges := _flat_ranges()
+	var tiles := PackedInt32Array([0, 1, 2, 3])
+	# A river carves tile 2's bed to -1.7 m, its level 0.8 m below the banks.
+	ranges[2] = Vector2(-1.7, 0.5)
+	var wet := PackedByteArray([0, 0, 1, 0])
+	assert_eq(GroundGrid.air_span(ranges, tiles, wet, -0.8), Vector2(0.0, 1.5), "the bed is left out")
+	# The same ground without the wet flag is a dry dig: the air follows it.
+	var dry := PackedByteArray([0, 0, 0, 0])
+	assert_eq(GroundGrid.air_span(ranges, tiles, dry, INF), Vector2(-1.7, 1.5), "a dig is counted")
+
+
+func test_the_air_follows_a_raised_hill_beside_water() -> void:
+	var ranges := _flat_ranges()
+	ranges[2] = Vector2(-1.7, 0.5)
+	ranges[0] = Vector2(0.0, 15.1)
+	var wet := PackedByteArray([0, 0, 1, 0])
+	var span := GroundGrid.air_span(ranges, PackedInt32Array([0, 1, 2, 3]), wet, -0.8)
+	assert_eq(span, Vector2(0.0, 15.1), "a hill moves the high, the bed still left out")
+
+
+func test_an_all_wet_map_takes_the_water_surface() -> void:
+	var ranges := _flat_ranges()
+	ranges[0] = Vector2(-2.0, 1.5)
+	var tiles := PackedInt32Array([0, 1])
+	var wet := PackedByteArray([1, 1, 0, 0])
+	assert_eq(GroundGrid.air_span(ranges, tiles, wet, -0.3), Vector2(-0.3, 1.5), "the surface")
+	assert_eq(GroundGrid.air_span(ranges, tiles, wet, INF), Vector2(-2.0, 1.5), "no surface: plain")
+	assert_eq(GroundGrid.air_span(ranges, PackedInt32Array(), wet, -0.3), Vector2.ZERO, "no tiles")
+
+
+## A 3 x 3 tile grid, flat at 0..1, as wet_reach and air_span read it.
+func _grid_ranges() -> PackedVector2Array:
+	var ranges := PackedVector2Array()
+	for t in 9:
+		ranges.append(Vector2(0.0, 1.0))
+	return ranges
+
+
+func test_wet_reach_marks_the_eight_neighbours_of_water() -> void:
+	var wet := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0])
+	wet[0] = 1
+	assert_eq(
+		GroundGrid.wet_reach(wet, 3),
+		PackedByteArray([1, 1, 0, 1, 1, 0, 0, 0, 0]),
+		"a corner tile's neighbours"
+	)
+	assert_eq(GroundGrid.wet_reach(PackedByteArray([0, 0, 0, 0]), 2), PackedByteArray([0, 0, 0, 0]))
+
+
+func test_the_air_leaves_a_carved_bank_shoulder_out() -> void:
+	# The river stands in tile 1; its carve dips the dry tile 4 beside it 0.34 m (measured, v2 film).
+	var ranges := _grid_ranges()
+	ranges[1] = Vector2(-1.65, 1.0)
+	ranges[4] = Vector2(-0.34, 1.0)
+	var wet := PackedByteArray([0, 1, 0, 0, 0, 0, 0, 0, 0])
+	var tiles := PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
+	assert_almost_eq(
+		GroundGrid.air_span(ranges, tiles, wet, -0.8).x, -0.34, 1e-5, "wet flags alone: the shoulder"
+	)
+	var near := GroundGrid.wet_reach(wet, 3)
+	assert_eq(GroundGrid.air_span(ranges, tiles, near, -0.8), Vector2(0.0, 1.0), "shoulder left out")
+
+
+func test_a_dry_dig_and_a_hill_still_move_the_air_beside_water() -> void:
+	var ranges := _grid_ranges()
+	var tiles := PackedInt32Array([0, 1, 2, 3, 4, 5, 6, 7, 8])
+	var near := GroundGrid.wet_reach(PackedByteArray([1, 0, 0, 0, 0, 0, 0, 0, 0]), 3)
+	# A 5 m pit two tiles from the pond, with no water in it.
+	ranges[8] = Vector2(-5.0, 1.0)
+	assert_eq(GroundGrid.air_span(ranges, tiles, near, -0.1).x, -5.0, "the dig moves the low")
+	# A 13.6 m hill raised beside the pond.
+	ranges[1] = Vector2(0.0, 13.6)
+	assert_almost_eq(
+		GroundGrid.air_span(ranges, tiles, near, -0.1).y, 13.6, 1e-5, "the hill moves the high"
+	)
+	# A dry map: the air is the plain range.
+	var dry := GroundGrid.wet_reach(PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0]), 3)
+	var span := GroundGrid.air_span(ranges, tiles, dry, INF)
+	assert_almost_eq(span, Vector2(-5.0, 13.6), Vector2(1e-5, 1e-5), "dry: plain range")
 
 
 func test_both_looks_draw_the_grid() -> void:
