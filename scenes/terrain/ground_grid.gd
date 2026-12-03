@@ -51,6 +51,9 @@ const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 static var enabled := true
 ## The held carve's ratchet (upload's `held_carve`); false only for the A/B.
 static var held_ratchet := true
+## True leaves the tiles next to water out of air_range()'s low with the wet ones (wet_reach);
+## false leaves out only the tiles water stands in. A switch for A/B looks, never set by the game.
+static var air_skips_shoulders := true
 
 ## A fed held stroke's live heights (HeightEditor.external_derived: the document's grid, the
 ## derive's heights the document takes at the stroke's end), shared by reference while the stroke
@@ -77,6 +80,11 @@ var _caster: ShaderMaterial = null
 var _tiles: Dictionary[int, MeshInstance3D] = {}
 ## Per tile: Vector2(min, max) of its vertices' heights (tile_range at stride 2).
 var _ranges := PackedVector2Array()
+## Per tile: 1 where water stands in it (TerraDerive.tile_has_water, kept with _ranges).
+var _wet_tiles := PackedByteArray()
+## The lowest standing water surface (map frame; INF for none): lowest_water() at the build and at
+## every landing that moved heights.
+var _water_low := INF
 var _back := false
 var _tx := 0
 var _ty := 0
@@ -255,6 +263,106 @@ func height_range() -> Vector2:
 	return span
 
 
+## The ground range the painted valley air settles in (map frame; card valley-air-range):
+## height_range() with the tiles where water stands left out of the low. A carved pond or river bed
+## then leaves the whole map's air where it was, while a sculpt of the dry ground still moves it.
+## Vector2.ZERO for no tiles.
+func air_range() -> Vector2:
+	var wet := wet_reach(_wet_tiles, _tx) if air_skips_shoulders else _wet_tiles
+	return air_span(_ranges, PackedInt32Array(_tiles.keys()), wet, _water_low)
+
+
+## The tile lows behind air_range() for MapViewFit.log_range: the plain low, the lowest dry tile's,
+## the lowest tile's away from water (wet_reach), the 5th percentile of the dry tiles' lows, and the
+## wet and near-water tile counts.
+func air_report() -> String:
+	var near := wet_reach(_wet_tiles, _tx)
+	var plain := INF
+	var dry := INF
+	var away := INF
+	var lows := PackedFloat32Array()
+	var counts := Vector2i.ZERO
+	for t in _tiles:
+		plain = minf(plain, _ranges[t].x)
+		counts += Vector2i(_wet_tiles[t], near[t])
+		if _wet_tiles[t] == 0:
+			dry = minf(dry, _ranges[t].x)
+			lows.append(_ranges[t].x)
+		if near[t] == 0:
+			away = minf(away, _ranges[t].x)
+	lows.sort()
+	var p5 := lows[int(lows.size() * 0.05)] if not lows.is_empty() else INF
+	return (
+		"plain %.3f dry %.3f away %.3f p5 %.3f wet %d near %d of %d"
+		% [plain, dry, away, p5, counts.x, counts.y, _tiles.size()]
+	)
+
+
+## Per tile: 1 where water stands in it or in one of its eight neighbours, from per-tile wet flags
+## [param wet] on a grid [param tiles_x] tiles wide. A river's carve lowers its banks past the tile
+## the water stands in (measured: a dry tile beside a waist river dipped 0.23 m), so the tiles next
+## to water are left out of the air's low with it. Pure.
+static func wet_reach(wet: PackedByteArray, tiles_x: int) -> PackedByteArray:
+	var out := wet.duplicate()
+	if tiles_x <= 0:
+		return out
+	var rows := ceili(wet.size() / float(tiles_x))
+	for t in wet.size():
+		if wet[t] == 0:
+			continue
+		var tx := t % tiles_x
+		var ty := t / tiles_x
+		for y in range(maxi(ty - 1, 0), mini(ty + 2, rows)):
+			for x in range(maxi(tx - 1, 0), mini(tx + 2, tiles_x)):
+				if y * tiles_x + x < out.size():
+					out[y * tiles_x + x] = 1
+	return out
+
+
+## The air's range over tiles [param tiles] with per-tile ranges [param ranges] (min, max) and wet
+## flags [param wet] (1 where water stands, or near it: wet_reach): the high is every tile's, the
+## low the lowest dry tile's. Water surfaces do not count while any tile is dry: a river's level
+## sits most of a metre below its banks (measured: a waist river 0.8 m, a pond 0.1 m), so the
+## ground beyond its banks is the better floor. With every tile wet the low is the lowest standing
+## water surface [param water_low], or the plain low when that is INF. Vector2.ZERO for no tiles.
+## Pure.
+static func air_span(
+	ranges: PackedVector2Array, tiles: PackedInt32Array, wet: PackedByteArray, water_low: float
+) -> Vector2:
+	if tiles.is_empty():
+		return Vector2.ZERO
+	var span := Vector2(INF, -INF)
+	var dry_low := INF
+	for t in tiles:
+		span.x = minf(span.x, ranges[t].x)
+		span.y = maxf(span.y, ranges[t].y)
+		if t >= wet.size() or wet[t] == 0:
+			dry_low = minf(dry_low, ranges[t].x)
+	var low := dry_low if is_finite(dry_low) else water_low
+	if is_finite(low):
+		span.x = clampf(low, span.x, span.y)
+	return span
+
+
+## The lowest standing water surface in [param derive]'s water records (map frame; INF for none):
+## every pond's level and every river's lowest level along its line.
+static func lowest_water(derive: RefCounted) -> float:
+	if derive == null or not derive.has_method(&"water_records"):
+		return INF
+	var records: Dictionary = derive.call("water_records")
+	var low := INF
+	for pond: Dictionary in records.get("ponds", []):
+		var level := float(pond.get("level", INF))
+		if is_finite(level):
+			low = minf(low, level)
+	for river: Dictionary in records.get("rivers", []):
+		var levels: PackedFloat32Array = river.get("level", PackedFloat32Array())
+		for v in levels:
+			if is_finite(v):
+				low = minf(low, v)
+	return low
+
+
 ## The ground's box in world space: the map's XZ and height_range() (the bounds walks read it in
 ## place of the tiles' flat mesh AABBs).
 func world_bounds() -> AABB:
@@ -287,6 +395,8 @@ func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted, held_carve
 		_set_layer(derive, t, KIND_HEIGHTS, held_carve)
 		_bound(t, derive)
 		layers += 1
+	if layers > 0:
+		_water_low = lowest_water(derive)
 	for t in _tiles_in(fields_rect.grow(1) if fields_rect.has_area() else fields_rect, TILE / 2):
 		_set_layer(derive, t, KIND_FIELDS)
 		layers += 1
@@ -313,6 +423,8 @@ func _build(derive: RefCounted, material: ShaderMaterial) -> void:
 	_tx = int(derive.call("tiles_x"))
 	_ty = int(derive.call("tiles_y"))
 	_ranges.resize(_tx * _ty)
+	_wet_tiles.resize(_tx * _ty)
+	_water_low = lowest_water(derive)
 	for t in _tx * _ty:
 		_height_images.append(_image(derive, t, KIND_HEIGHTS))
 		_field_images.append(_image(derive, t, KIND_FIELDS))
@@ -457,6 +569,7 @@ func _bound(t: int, derive: RefCounted) -> void:
 		return
 	var span: Vector2 = derive.call("tile_range", t, 2)
 	_ranges[t] = span
+	_wet_tiles[t] = 1 if derive.call("tile_has_water", t) else 0
 	var flat := node.mesh.get_aabb()
 	(node.mesh as ArrayMesh).custom_aabb = AABB(
 		Vector3(flat.position.x, span.x, flat.position.z),
