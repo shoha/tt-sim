@@ -8,6 +8,55 @@ extends GutTest
 const BACK_Y := 0.36812454
 
 
+func test_the_rest_gate_fades_a_whole_crown_over_the_water_and_not_its_neighbour() -> void:
+	# canopy-rest: a rested window opens whole crowns (CanopyFade.rest_gate, the shader's
+	# tree_rest_gate). The camera looks down BACK_Y; the trail runs along x at z 0, share 0.5 of a
+	# 4 m front, so a 2 m half width. A tree whose crown point (6 m up) sits on the camera's line
+	# through the water gates fully; one 12 m nearer the camera (its crown 4.4 m off the line,
+	# beyond the half width and half a crown) stays whole; a live trail gates nothing.
+	var back := Vector3(0.0, BACK_Y, sqrt(1.0 - BACK_Y * BACK_Y))
+	var trail := PackedVector4Array(
+		[
+			CanopyFade.trail_point(Vector3.ZERO, 0.5, true),
+			CanopyFade.trail_point(Vector3(10.0, 0.0, 0.0), 0.5, false),
+		]
+	)
+	var rested := PackedFloat32Array([1.0, 1.0])
+	var z_over := 6.0 / BACK_Y * back.z
+	var over := CanopyFade.rest_gate(Vector3(5.0, 0.0, z_over), 1.0, trail, rested, 4.0, back, 2.0)
+	var foot := Vector3(5.0, 0.0, z_over + 12.0)
+	var beside := CanopyFade.rest_gate(foot, 1.0, trail, rested, 4.0, back, 2.0)
+	var live := CanopyFade.rest_gate(
+		Vector3(5.0, 0.0, z_over), 1.0, trail, PackedFloat32Array([0.0, 0.0]), 4.0, back, 2.0
+	)
+	assert_almost_eq(over, 1.0, 0.001, "the crown over the water fades whole")
+	assert_eq(beside, 0.0, "the tree beside it stays whole and solid")
+	assert_eq(live, 0.0, "a live trail leaves the gate to the band (A unchanged)")
+	# Halfway between, the gate is partial and the same for every pixel of the tree (one value).
+	foot = Vector3(5.0, 0.0, z_over + 5.4)
+	var edge := CanopyFade.rest_gate(foot, 1.0, trail, rested, 4.0, back, 2.0)
+	assert_between(edge, 0.05, 0.95, "a crown at the window's edge fades part way, as a whole")
+
+
+func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:
+	# canopy-rest: past TRAIL_SOFT_CAP the trail marks every other point to leave and slides it
+	# onto its neighbours' chord over TRAIL_SLIDE_S; nothing leaves in one frame.
+	CanopyFade.reset_windows()
+	CanopyFade.water_tool = true
+	CanopyFade.set_brush(Vector3.ZERO, 1.0)
+	for k in CanopyFade.TRAIL_SOFT_CAP + 2:
+		CanopyFade.set_brush(Vector3(k * 1.6, 0.0, sin(k * 0.7) * 2.0), 1.0)
+		CanopyFade.step_trail(1.0 / 60.0)
+	var before := CanopyFade.trail_points().size()
+	CanopyFade.step_trail(1.0 / 60.0)
+	assert_eq(CanopyFade.trail_points().size(), before, "no point leaves in one frame")
+	for f in 60:
+		CanopyFade.step_trail(1.0 / 60.0)
+	assert_lt(CanopyFade.trail_points().size(), before, "the slid points leave once on their chords")
+	CanopyFade.water_tool = false
+	CanopyFade.reset_windows()
+
+
 func test_the_view_centre_window_is_gone() -> void:
 	# Removed 2026-11-16 (review board d_canopy): no setting, no globals, no per-frame ray.
 	var source := FileAccess.get_file_as_string("res://scenes/states/playing/canopy_fade.gd")

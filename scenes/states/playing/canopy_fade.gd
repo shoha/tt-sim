@@ -63,6 +63,10 @@ const CUT_BEHIND_M := 0.5
 ## water dressing's bed byte from which a sample counts as water (rest_points).
 const CUTAWAY_R := 1.3
 const REST_BED := 128
+## canopy-rest: the trail starts thinning past this many points (of the shaders' 32), and a
+## thinned point slides onto its neighbours' chord over TRAIL_SLIDE_S before it goes.
+const TRAIL_SOFT_CAP := 24
+const TRAIL_SLIDE_S := 0.5
 
 ## False holds the eye view's near fade and the ghost's range fade off (EyeCanopy), the way the
 ## orbit view has them; on by default. A switch for render probes (before and after stills).
@@ -364,7 +368,68 @@ static func water_params() -> Dictionary:
 	var trail := trail_points() if linger else PackedVector4Array()
 	var trail_n := trail.size()
 	trail.resize(32)
-	return {&"canopy_trail": trail, &"canopy_trail_n": float(trail_n)}
+	var rest := trail_rest() if linger else PackedFloat32Array()
+	var rest_on := 0.0
+	for w in rest:
+		rest_on = maxf(rest_on, w)
+	rest.resize(32)
+	return {
+		&"canopy_trail": trail,
+		&"canopy_trail_n": float(trail_n),
+		&"canopy_trail_rest": rest,
+		&"canopy_rest_on": rest_on,
+	}
+
+
+## Card canopy-rest: each trail point's rest weight as the shaders read it (canopy_trail_rest): 1
+## for a rested point, the settle's smoothstep for a point settling onto the water, 0 while live.
+## A rested segment opens whole crowns (tree_rest_gate) where a live one cuts a band.
+static func trail_rest() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	var e := smoothstep(0.0, 1.0, _rest_t) if _rest.size() == _trail.size() else 0.0
+	for i in _trail.size():
+		var rested := i < _trail_meta.size() and _trail_meta[i].z > 0.5
+		out.append(1.0 if rested else e)
+	return out
+
+
+## The shaders' tree_rest_gate (painter_tree.gdshaderinc) on the CPU, for tests; keep the two in
+## step. The gate of a tree whose foot is `origin` and height scale `scale`, over `trail`
+## (trail_point) with rest weights `rest` (trail_rest), the window's front `front` metres, `back`
+## the camera's back axis and `reach` the brush radius (the depth gate's span). Pure.
+static func rest_gate(
+	origin: Vector3,
+	scale: float,
+	trail: PackedVector4Array,
+	rest: PackedFloat32Array,
+	front: float,
+	back: Vector3,
+	reach: float
+) -> float:
+	const PART_UP := 6.0
+	const PART_CROWN := 3.0
+	var crown := origin + Vector3(0.0, PART_UP * scale, 0.0)
+	var soft := 0.5 * PART_CROWN * scale
+	var gate := 0.0
+	for i in mini(trail.size(), rest.size()):
+		var pb := trail[i]
+		var ia := i if is_start(pb) else maxi(i - 1, 0)
+		var pa := trail[ia]
+		var a := Vector3(pa.x, pa.y, pa.z)
+		var ab := Vector3(pb.x, pb.y, pb.z) - a
+		var ab_p := ab - back * ab.dot(back)
+		var t := clampf((crown - a).dot(ab_p) / maxf(ab_p.dot(ab_p), 1.0e-6), 0.0, 1.0)
+		var w := lerpf(rest[ia], rest[i], t)
+		var o := lerpf(open_of(pa), open_of(pb), t)
+		if w * o <= 0.001:
+			continue
+		var d := crown - (a + ab * t)
+		var ahead := d.dot(back)
+		var across := (d - back * ahead).length()
+		var half_w := front * o
+		var g := 1.0 - smoothstep(half_w - soft, half_w + soft, across)
+		gate = maxf(gate, g * smoothstep(-reach, 0.0, ahead) * w)
+	return gate
 
 
 ## A's envelope, 0 to 1 (linear). For tests.
@@ -465,6 +530,7 @@ static func _trail_add(centre: Vector3, radius: float) -> void:
 			_trail_fill(Vector3(head.x, head.y, head.z), centre, radius)
 		_trail.append(trail_point(centre, 0.0 if hop else open_of(head), false))
 		_trail_meta.append(own)
+	_mark_leaving()
 	_halve_trail()
 	water_version += 1
 
@@ -510,6 +576,69 @@ static func _halve_trail() -> void:
 		_trail_meta.remove_at(0)
 
 
+## Card canopy-rest (round 8): the trail thins BEFORE it fills. Past TRAIL_SOFT_CAP points (and with
+## none already leaving, no settle running) every other interior point is marked to leave (meta z
+## -1 - progress for a live point, 2 + progress for a rested one, which stays rested), the live ones
+## first, the rested ones only when no live point can go. _slide then moves each onto the chord
+## between its neighbours over TRAIL_SLIDE_S and drops it there, where it no longer changes the
+## window. The old halving dropped them in one frame, and every chord cut the outside of a curved
+## stroke's window: on b_pond (C) a's rested river held room, so the pond's live points halved twice
+## mid-hold (critic r7's f207 and f269 crown steps; A halved once, its f268 1.6k step).
+static func _mark_leaving() -> void:
+	if _trail.size() <= TRAIL_SOFT_CAP or not _rest.is_empty():
+		return
+	for m: Vector3 in _trail_meta:
+		if m.z < -0.5 or m.z > 1.5:
+			return
+	for rested: bool in [false, true]:
+		var marked := false
+		for i in range(1, _trail.size() - 1):
+			var meta := _trail_meta[i]
+			if i % 2 == 0 or is_start(_trail[i]) or is_start(_trail[i + 1]):
+				continue
+			if (meta.z > 0.5) != rested:
+				continue
+			_trail_meta[i] = Vector3(meta.x, meta.y, 2.0 if rested else -1.0)
+			marked = true
+		if marked:
+			return
+
+
+## Moves each leaving point (_mark_leaving) `seconds` further onto the chord between its
+## neighbours, its share toward theirs interpolated there, and drops the points that arrived. True
+## when anything moved.
+static func _slide(seconds: float) -> bool:
+	var moved := false
+	var gone: Array[int] = []
+	for i in range(1, mini(_trail.size(), _trail_meta.size()) - 1):
+		var m := _trail_meta[i]
+		var rested := m.z > 1.5
+		if not rested and m.z > -0.5:
+			continue
+		var was := m.z - 2.0 if rested else -m.z - 1.0
+		var now := minf(was + seconds / TRAIL_SLIDE_S, 1.0)
+		var p := _trail[i]
+		var a := _trail[i - 1]
+		var b := _trail[i + 1]
+		var at := Vector3(p.x, p.y, p.z)
+		var from := Vector3(a.x, a.y, a.z)
+		var to := Vector3(b.x, b.y, b.z)
+		var la := at.distance_to(from)
+		var t := la / maxf(la + at.distance_to(to), 0.001)
+		var k := (now - was) / maxf(1.0 - was, 0.001)
+		var share := lerpf(open_of(p), lerpf(open_of(a), open_of(b), t), k)
+		_trail[i] = trail_point(at.lerp(from.lerp(to, t), k), share, false)
+		_trail_meta[i] = Vector3(m.x, m.y, 2.0 + now if rested else -1.0 - now)
+		moved = true
+		if now >= 1.0:
+			gone.append(i)
+	gone.reverse()
+	for i in gone:
+		_trail.remove_at(i)
+		_trail_meta.remove_at(i)
+	return moved
+
+
 ## A's (and C's) state after `seconds` more. The envelope opens at the close's rate while the
 ## window is wanted (a Water stroke held, the hold after its release, C's rest while the Water tool
 ## stays) and closes at that rate once it has been unwanted for linger_debounce_s; until the rest,
@@ -547,6 +676,7 @@ static func step_trail(seconds: float) -> void:
 				var share := minf(open_of(p) + step, to)
 				_trail[i] = trail_point(Vector3(p.x, p.y, p.z), share, is_start(p))
 				moved = true
+		moved = _slide(dt) or moved
 	if _trail_open <= 0.0 and not pressed:
 		_trail.clear()
 		_trail_meta.clear()

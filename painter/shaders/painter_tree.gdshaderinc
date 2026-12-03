@@ -104,6 +104,59 @@ const float TREE_PART_R = 1.2;
 const float TREE_PART_UP = 6.0;
 const float TREE_PART_CROWN = 3.0;
 const float TREE_PART_CORE = 1.0;
+// Card canopy-rest (C's per-tree gate, CanopyFade.probe_rest): each trail point's rest weight, 0
+// while the stroke is live, easing to 1 as its window settles onto the water and 1 once rested
+// (CanopyFade.trail_rest), and whether any point carries one. A rested segment opens whole crowns
+// (tree_rest_gate) instead of a band through them (trail_cut narrows its own window by 1 - weight).
+uniform float canopy_trail_rest[32];
+uniform float canopy_rest_on = 0.0;
+
+// The per-tree gate (0 to 1) of a tree whose foot is world `origin`, `scale` its instance's height
+// scale: the largest over the trail's rested segments of how far the tree's crown point (TREE_PART_UP
+// up its stem) stands inside that segment's window, across the camera's line, soft over
+// TREE_PART_CROWN (a crown whose centre is inside fades whole; one whose centre is half a crown
+// outside stays whole and solid), times the segment's rest weight. Taken once per tree in the vertex
+// pass and passed flat, so every pixel of a crown fades together; it moves only as the shares and
+// weights ease, so a tree never pops. Zero with no rested point.
+float tree_rest_gate(vec3 origin, float scale) {
+	float s = canopy_fade_view.w;
+	if (canopy_rest_on <= 0.0 || canopy_trail_n < 0.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
+		return 0.0;
+	}
+	vec3 back = canopy_fade_view.xyz;
+	float front = canopy_brush.w * TREE_CUTAWAY_R * sqrt(s);
+	vec3 crown = origin + vec3(0.0, TREE_PART_UP * scale, 0.0);
+	float soft = 0.5 * TREE_PART_CROWN * scale;
+	float gate = 0.0;
+	int n = int(canopy_trail_n + 0.5);
+	for (int i = 0; i < 32; i++) {
+		if (i >= n) {
+			break;
+		}
+		vec4 pb = canopy_trail[i];
+		bool start = pb.w < -0.5;
+		int ia = start ? i : max(i - 1, 0);
+		vec4 pa = canopy_trail[ia];
+		float ob = start ? -pb.w - 1.0 : pb.w;
+		float oa = pa.w < -0.5 ? -pa.w - 1.0 : pa.w;
+		vec3 ab = pb.xyz - pa.xyz;
+		vec3 ab_p = ab - back * dot(ab, back);
+		float t = clamp(dot(crown - pa.xyz, ab_p) / max(dot(ab_p, ab_p), 1.0e-6), 0.0, 1.0);
+		float w = mix(canopy_trail_rest[ia], canopy_trail_rest[i], t);
+		float o = mix(oa, ob, t);
+		if (w * o <= 0.001) {
+			continue;
+		}
+		vec3 d = crown - (pa.xyz + ab * t);
+		float ahead = dot(d, back);
+		float across = length(d - back * ahead);
+		float half_w = front * o;
+		float g = (1.0 - smoothstep(half_w - soft, half_w + soft, across))
+			* smoothstep(-canopy_brush.w, 0.0, ahead);
+		gate = max(gate, g * w);
+	}
+	return gate;
+}
 
 // C's lean of a tree point `p` (world) whose foot is `base` (world): crowns in front of the brush
 // whose crown point stands within the window's reach of the camera's line through the brush move
@@ -1135,7 +1188,9 @@ float trail_cut(vec3 wp, vec3 back, float front, float r) {
 		vec3 ab = pb.xyz - a;
 		vec3 ab_p = ab - back * dot(ab, back);
 		float t = clamp(dot(wp - a, ab_p) / max(dot(ab_p, ab_p), 1.0e-6), 0.0, 1.0);
-		float o = mix(oa, ob, t);
+		// canopy-rest: a rested segment's band gives way to the per-tree gate (tree_rest_gate).
+		float rest_w = mix(canopy_trail_rest[start ? i : max(i - 1, 0)], canopy_trail_rest[i], t);
+		float o = mix(oa, ob, t) * (1.0 - rest_w);
 		if (o <= 0.001) {
 			continue;
 		}
@@ -1162,7 +1217,11 @@ float trail_cut(vec3 wp, vec3 back, float front, float r) {
 // cutaway_ign): every layer on a pixel (cards, masses, trunk) shares it, so a pixel opens through
 // the whole crown at once and the rim thins as a fine even stipple. Round 17's leaf-clump rim was
 // dropped on the owner's word ("extra busy visually and the softer edge is better").
-void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
+// canopy-rest: `rest` is the tree's own gate (tree_rest_gate, flat over the tree) and `key` its
+// stroke's or mass's fade key (below 0 for a stem: the stipple alone): the gate drops the pixels
+// whose threshold, half the stipple and half the key, falls under it, so a gated crown thins in bold
+// soft pieces all over at once and never along a line.
+void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag, float rest, float key) {
 	float s = canopy_fade_view.w;
 	if (window_mode < 1.5 || window_mode > 2.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
 		return;
@@ -1194,8 +1253,16 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
 	const float TREE_CUTAWAY_TAIL = 0.15;
 	float keep = 1.0 - cut;
 	cut = 1.0 - keep * smoothstep(TREE_CUTAWAY_TAIL * 0.5, TREE_CUTAWAY_TAIL, keep);
-	if (cutaway_ign(frag) < cut) {
+	float ign = cutaway_ign(frag);
+	if (ign < cut) {
 		discard;
+	}
+	if (rest > 0.0) {
+		float rest_keep = 1.0 - rest;
+		float gate = 1.0 - rest_keep * smoothstep(TREE_CUTAWAY_TAIL * 0.5, TREE_CUTAWAY_TAIL, rest_keep);
+		if ((key < 0.0 ? ign : 0.5 * (ign + key)) < gate) {
+			discard;
+		}
 	}
 }
 
