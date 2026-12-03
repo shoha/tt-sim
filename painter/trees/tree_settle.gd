@@ -594,14 +594,25 @@ func _assign(host: PainterTrees, now: float) -> void:
 		func(k: Vector3i) -> bool: return _exit.has(k) and host.trees.has(k)
 	)
 	_queue.clear()
-	keys.sort_custom(
-		func(a: Vector3i, b: Vector3i) -> bool:
-			return _ground_at(host, a).distance_to(at) < _ground_at(host, b).distance_to(at)
-	)
+	var gap := LEAVE_STAGGER_S
+	if PainterTreeCorridor.enabled:
+		# The riparian corridor (card canopy-water round 2): the bank first, outward, the whole
+		# queue within its SPAN_S (rows in the water itself count as at the bank).
+		var by := PainterTreeCorridor.dropped
+		keys.sort_custom(
+			func(a: Vector3i, b: Vector3i) -> bool:
+				return float(by.get(a, 0.0)) < float(by.get(b, 0.0))
+		)
+		gap = minf(LEAVE_STAGGER_S, PainterTreeCorridor.SPAN_S / maxf(keys.size(), 1.0))
+	else:
+		keys.sort_custom(
+			func(a: Vector3i, b: Vector3i) -> bool:
+				return _ground_at(host, a).distance_to(at) < _ground_at(host, b).distance_to(at)
+		)
 	for key: Vector3i in keys:
 		var start := maxf(now, _next_leave)
 		(_exit[key] as Array)[0] = start
-		_next_leave = start + LEAVE_STAGGER_S
+		_next_leave = start + gap
 
 
 static func _ground_at(host: PainterTrees, key: Vector3i) -> Vector2:
