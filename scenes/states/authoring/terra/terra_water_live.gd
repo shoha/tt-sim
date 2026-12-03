@@ -48,6 +48,11 @@ const POND_LABEL := TerraWaterTools.POND_LABEL
 const DROP_FRAMES := 2
 ## The pool's stub (map metres) before the pointer has moved.
 const POOL_STUB_M := 0.1
+## The press's pool grows in (card fall-handover-ground round 8; with `front`): its width and its
+## carve's depth start at POOL_GROW_MIN of theirs and reach them POOL_GROW_S after the press (12
+## frames at 50 fps), so the pool and its basin open together instead of landing whole.
+const POOL_GROW_S := 0.25
+const POOL_GROW_MIN := 0.3
 
 ## The held derive cost past which the Joiner lets it land on the next frame (W2b, at the Joiner).
 const JOIN_MAX_USEC := 5000
@@ -58,12 +63,32 @@ static var join := true
 ## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
 ## waits (the game, card perf-held-river).
 static var join_wait := false
+## True (card fall-handover-ground round 6): until the line is a river the pool stays the press's
+## own stub (POOL_STUB_M), never stretched to the pointer. Stretched, its level followed the lowest
+## ground the stub reached, so the press's pool drained step by step as the hand moved downhill
+## (1.35 to 0.30 m over five frames on the tier fall) and its last frame flooded the dip the river
+## then drained. False: the stub runs from the press to the pointer (the A/B).
+static var stub_fixed := true
+## The held flow front's speed, map metres a second (card fall-handover-ground round 7,
+## TerraFlowFront; with `front`): the held send cuts the line at a front that advances this fast
+## from the press, so the carve and the water reveal together behind it and a fast hand never lands
+## a reach in one frame. 0: the line as drawn (the A/B).
+static var front_m_s := 4.0
+## The front's follow (round 11, TerraFlowFront.advance's `lag`, seconds): it closes its gap to the
+## pen within about this, so it trails a hand by the hand's speed times this (about 1.3 m at 6 m/s)
+## rather than by more each second. At 4 m/s alone the front trailed a 6 m/s hand by 7 m at the
+## release and the derive's record trailed the front by another 3 to 4 m, so the tier fall's water
+## stayed at the head pool for 2.6 s of a 3.6 s hold. 0: the fixed speed alone (the A/B).
+static var front_lag_s := 0.2
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
 ## True: the release's ground work runs over the frames after it (see the header; the game).
 ## False: all of it in the release frame (tests, as before).
 var defer := false
+## True: a held river reveals behind the flow front (front_m_s; the game). False: each held frame
+## sends the line to the pointer (tests, as before).
+var front := false
 ## One entry per held frame sent (see the header), and the release's costs.
 var frames: Array[Dictionary] = []
 var last_end_usec: Dictionary = {}
@@ -103,6 +128,10 @@ var _drop_frames := -1
 ## takes over, TerraBridgeLive.drop), false when it ends a cancelled stroke.
 var _released := false
 var _joiner: Node = null
+## The flow front (map metres along the line from the press), and a release waiting for it to reach
+## the line's end ({"line", "w"} while the front catches up, see end_river; {} none).
+var _front_m := 0.0
+var _catch: Dictionary = {}
 
 
 func _init(terra: TerraEditor = null) -> void:
@@ -156,6 +185,8 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	_dabs = PackedFloat32Array()
 	_run = {}
 	_grew = false
+	_front_m = 0.0
+	_catch = {}
 	frames.clear()
 	_t0 = Time.get_ticks_msec()
 	te.begin_gesture()
@@ -184,7 +215,7 @@ class Joiner:
 	func _process(_delta: float) -> void:
 		if live == null or not TerraWaterLive.join:
 			return
-		if not (live.is_drawing() or live.is_stroking()):
+		if not (live.is_drawing() or live.is_stroking() or not live._catch.is_empty()):
 			return
 		# W2b's decision: the join's wait is the derive's time on the frame's critical path, so it
 		# joins only while the stroke's derive is cheap (a river's 3 ms: 9.6 ms frames against 6.7 a
@@ -212,11 +243,39 @@ class Joiner:
 func river_frame(line: PackedVector2Array, half_width: float) -> void:
 	if not is_drawing() or not _ground_ready():
 		return
+	_send_front(line, half_width)
+
+
+## Sends `line` (world XZ) cut at the flow front, which advances one frame first (`front`;
+## TerraFlowFront), when the data moved. True once the front stands at the line's end.
+func _send_front(line: PackedVector2Array, half_width: float) -> bool:
 	var t0 := Time.get_ticks_usec()
-	var data := river_data(line, half_width)
-	if data.is_empty() or data == _sent:
+	var shown := line
+	var reached := true
+	if front and front_m_s > 0.0 and line.size() >= 2:
+		var scale := _terra()._editor().map_scale()
+		var length := StrokePath.line_length(line) / scale
+		var tree := Engine.get_main_loop() as SceneTree
+		var dt := minf(tree.root.get_process_delta_time(), 0.1) if tree != null else 0.0
+		_front_m = TerraFlowFront.advance(_front_m, length, front_m_s, dt, front_lag_s)
+		reached = _front_m >= length - 1e-4
+		shown = TerraFlowFront.cut(line, _front_m * scale)
+	var data := river_data(shown, half_width)
+	if not data.is_empty() and data != _sent:
+		_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, shown.size())
+	return reached
+
+
+## A release waiting for the flow front (end_river): one more held frame of the front; once it
+## stands at the line's end, the release goes on as end_river's.
+func _catch_step() -> void:
+	var line: PackedVector2Array = _catch.line
+	var w := float(_catch.w)
+	if not _send_front(line, w):
 		return
-	_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size())
+	_catch = {}
+	_ending = false
+	end_river(line, w)
 
 
 ## One frame's capsule of a live pond (world points, world radius).
@@ -233,11 +292,18 @@ func dab(from: Vector3, to: Vector3, radius: float) -> void:
 
 
 ## One frame of a live pond (TerraEditor.flush): the capsules go out when they grew.
-func flush() -> void:
-	if not is_stroking() or not _grew or not _ground_ready():
+func flush(whole := false) -> void:
+	if not is_stroking() or not _ground_ready():
+		return
+	# The press's pond grows in as a river's pool does (round 11; with `front`): its new capsules'
+	# radii from POOL_GROW_MIN of theirs over POOL_GROW_S, a send each frame until they stand whole.
+	# `whole` (the release): the capsules as drawn, so a quick tap keeps its whole pond.
+	var age := (Time.get_ticks_msec() - _t0) / 1000.0
+	var growing := front and not whole and age < POOL_GROW_S + 0.1
+	if not _grew and not growing and not whole:
 		return
 	_grew = false
-	var data := _base + _dabs
+	var data := _base + (grown_dabs(_dabs, pool_share(age)) if growing else _dabs)
 	if data.size() < 1 + PondOutline.DAB or data == _sent:
 		return
 	_send(data, TerraCore.POND_DABS, 0, _dabs.size() / PondOutline.DAB)
@@ -248,6 +314,12 @@ func flush() -> void:
 func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
+	# The front still short of the pen (`front`, the game's deferred release): the release waits while
+	# it finishes (step(), _catch_step), so the last reach flows in rather than landing at once.
+	if front and defer and _id >= 0 and _ground_ready() and not _send_front(line, half_width):
+		_catch = {"line": line, "w": half_width}
+		_ending = true
+		return true
 	if _ground_ready():
 		var t0 := Time.get_ticks_usec()
 		var data := river_data(line, half_width)
@@ -260,7 +332,7 @@ func end_river(line: PackedVector2Array, half_width: float) -> bool:
 func end_pond() -> bool:
 	if not is_stroking():
 		return false
-	flush()
+	flush(true)
 	return _release()
 
 
@@ -285,6 +357,9 @@ func cancel() -> void:
 ## One frame (TerraEditor.step): ends the release once its conversion is done.
 func step() -> void:
 	_drop_step()
+	if not _catch.is_empty():
+		_catch_step()
+		return
 	if _release_step > 0:
 		_release_frame()
 		return
@@ -293,6 +368,20 @@ func step() -> void:
 	if not WorkerThreadPool.is_task_completed(int(_convert.task)):
 		return
 	_finish()
+
+
+## The share of its width and depth the press's pool has `elapsed_s` seconds after the press
+## (POOL_GROW_S; pure, smooth).
+static func pool_share(elapsed_s: float) -> float:
+	return lerpf(POOL_GROW_MIN, 1.0, smoothstep(0.0, POOL_GROW_S, elapsed_s))
+
+
+## `dabs` (PondOutline.DAB floats each) with each radius `share` of its own (pure).
+static func grown_dabs(dabs: PackedFloat32Array, share: float) -> PackedFloat32Array:
+	var out := dabs.duplicate()
+	for i in range(PondOutline.DAB - 1, out.size(), PondOutline.DAB):
+		out[i] *= share
+	return out
 
 
 ## The drawn river's data (kind 18) for `line` (world XZ) `half_width` wide: the line as drawn,
@@ -311,9 +400,16 @@ func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Arr
 	var depth_m: float = WaterBody.DEPTH_M[clampi(_depth, 0, 2)]
 	if points.size() < 2 or StrokePath.line_length(points) < StrokePath.MIN_LENGTH_M:
 		var tip := points[points.size() - 1] if not points.is_empty() else _press
-		if _press.distance_to(tip) < POOL_STUB_M:
+		# Coherent (stub_fixed): the pool stays the press's own, never reaching toward the pointer.
+		if stub_fixed or _press.distance_to(tip) < POOL_STUB_M:
 			tip = _press + Vector2(POOL_STUB_M, 0.0)
 		points = PackedVector2Array([_press, tip])
+		# The press's pool grows in (with the front, the game's held stroke): its width and its
+		# carve's depth from POOL_GROW_MIN of theirs to all over POOL_GROW_S, a send each frame.
+		if front and not _ending:
+			var g := pool_share((Time.get_ticks_msec() - _t0) / 1000.0)
+			w = maxf(w * g, WaterBody.MIN_HALF_WIDTH_M)
+			depth_m *= g
 		widths = PackedFloat32Array([w, w])
 		return TerraWaterTools.drawn_river_data(points, widths, depth_m, 0)
 	if _flow == 0:
