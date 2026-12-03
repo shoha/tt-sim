@@ -260,6 +260,7 @@
         "door_frame": true,
         "frames": false,
         "lintels": false,
+        "log_ends": true,
         "role": "wood",
         "shutters": true,
         "sills": true,

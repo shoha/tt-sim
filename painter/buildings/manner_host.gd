@@ -38,6 +38,12 @@ const SNOW_KEY := "roof_snow"
 const SKIP_PREFIXES: Array[String] = ["dressing", "decor", "cap_", "wheel_", "vane_"]
 ## The wander amplitude (metres at full height).
 const AMP_M := 0.14
+## The recipes' default `wonk` (procgen's handmade default), at which bend 1 keeps AMP_M.
+const WONK_DEFAULT := 0.7
+## The mason's hand's share under bend 1, at the default wonk.
+const BEND_HAND := 0.5
+## Bend 2's share of bend 1's wander and hand (the calmer level).
+const BEND_CALM := 0.5
 ## The structure's collision shape (AuthoredStructures._body).
 const COLLISION := "Collision/CollisionShape3D"
 
@@ -49,6 +55,18 @@ static var snow_body := true
 ## false builds it as before card painter-buildings-fix4 (an A/B switch for measurements, read
 ## when a structure is dressed).
 static var hand := true
+## How a board or log wall is drawn (card look-wood-walls, directions for the owner): 0 one dark
+## line per board (main's look), 1 boards drawn like the stones, 4 painted wood (the boards of 1 at
+## half their contrast under broad washes, honey in the sun, warm lilac in the shade, an olive
+## moss foot). 2 (broad bands) and 3 (battens in the mesh) were dropped in round 3.
+## Read when a structure is dressed and a material made: change it, then release() and paint()
+## again.
+static var wood_manner := 0
+## The bend (card look-wood-walls, owner: the stone houses' bend is too much): 0 the wander a fixed
+## AMP_M and the mason's hand whole (main's look); 1 the wander follows the recipe's `wonk` (AMP_M
+## at WONK_DEFAULT, none at 0) and the hand is BEND_HAND of that; 2 BEND_CALM of bend 1's wander and
+## hand, the default (the owner's calmest, 2026-12-02). Read when a structure is dressed.
+static var bend := 2
 
 ## Per structure built: {"id", "eval_ms", "source" ("build": the records came with the structure's
 ## parts; "eval": evaluated again), "record_bytes", "build_ms", "install_ms",
@@ -308,18 +326,32 @@ static func _field(feed: Dictionary, structure: Structure) -> Dictionary:
 		if str(rec["kind"]) == "wall_face":
 			var top: float = (rec["origin"] as Vector3).y + float(rec["v_len"]) * (rec["v"] as Vector3).y
 			eave = maxf(eave, top)
+	var wonk := 1.0 if bend == 0 else wonk_of(structure) / WONK_DEFAULT
+	if bend == 2:
+		wonk *= BEND_CALM
 	var field := {
-		"amp": AMP_M,
+		"amp": AMP_M * wonk,
 		"phase": PainterMannerMesh.phase_of(structure.seed_value),
 		"foot": foot,
 		"eave": eave,
 		"walls": PainterMannerMesh.wall_normals(records),
-		"door_dir": PainterMannerMesh.door_dir(records)
+		"door_dir": PainterMannerMesh.door_dir(records),
 	}
 	# A stone-walled building gets the mason's hand (card painter-buildings-fix4).
 	if hand:
 		field.merge(PainterMannerMesh.hand_frame(records, eave))
+		if field.has("hand") and bend != 0:
+			field["hand"] = BEND_HAND * wonk
 	return field
+
+
+## The `wonk` of `structure` (its override, else its recipe's default; WONK_DEFAULT when the recipe
+## is unknown or has none). Worker-safe.
+static func wonk_of(structure: Structure) -> float:
+	var recipe := StructureRecipes.document(structure.recipe)
+	if recipe == null or StructureEdit.param_spec(recipe.interface, "wonk").is_empty():
+		return WONK_DEFAULT
+	return StructureEdit.param_value(structure.params, recipe.interface, "wonk")
 
 
 # ---------------------------------------------------------------- main thread
@@ -527,6 +559,7 @@ func _surface_material(key: String) -> ShaderMaterial:
 	material.set_shader_parameter(&"pattern", int(kind[1]))
 	material.set_shader_parameter(&"pick", int(kind[3]))
 	material.set_shader_parameter(&"snow_body", snow_body)
+	material.set_shader_parameter(&"wood_manner", wood_manner)
 	_shared[key] = material
 	_materials.append([material, key])
 	var owner := _owner_ref.get_ref() as PainterBuildings
