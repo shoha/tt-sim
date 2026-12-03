@@ -806,6 +806,25 @@ maxima, main / round 5 / round 6): press to +0.5 s 33.4k / 38.6k / 20.4k px, who
 hold (the derive's own), and the draw's lower reach landing 20k in a frame. Cost: the held landing's wait
 for the worker on the main thread, 1.3 to 5.5 ms a held frame (median about 2 ms; film run, rough).
 
+The held flow front (card fall-handover-ground round 7; `TerraFlowFront`, `TerraWaterLive.front` in the game,
+`front_m_s` 4 map metres a second, 0 for the A/B). The held send cuts the line at a front that advances from
+the press at that speed (forward only, never past the drawn line), so the derive carves and fills only the
+reach behind it. It sits at the source because that is the one place where carve and water already agree: one
+derive makes both, and the ground mesh, the bed and the painted water all land from it, so no dry trench leads
+the water and no reach lands in one frame. While the front is short of the pen it keeps sending with the
+pointer still, and a release waits while it finishes (`_catch_step`, the deferred release only), so the last
+reach flows in. The carve's ratchet (`GroundGrid.upload`'s `held_carve`, from `TerraBridge.live_hold`;
+`GroundGrid.held_ratchet` for the A/B): a held height layer keeps, texel by texel, the lowest height already
+shown, so the derive's re-solves near the line's tip never lift a carve inside the hold; the release's settled
+landing uploads the derive as it is. Fall off the tier (frame-diff maxima, main / round 6 / round 7): press to
++0.5 s 33.4k / 20.4k / 15.5k px (the press frame itself), whole hold 61.5k / 22.7k / 20.1k, release to +1 s
+66.0k / 10.5k / 7.3k. Flat river hold 5.5k / 6.0k / 5.0k; pond unchanged (its path has no front). Still open:
+the river switch (the front passing `StrokePath.MIN_LENGTH_M`) paints the pool as a white slab for about 14
+frames and then drains it to the river's level (about 20k at each end); masking the field's `energy` and
+`steep` to steep ground did not remove it (tried and reverted), so the white is the shader's reading of the
+short river's near-vertical surface, and the fix is a level ratchet on the painted water or a longer pool
+phase.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
