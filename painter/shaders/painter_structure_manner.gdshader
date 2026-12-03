@@ -73,6 +73,9 @@ const vec3 WOOD_GLAZE = vec3(0.82, 0.8, 0.95);
 const vec3 WOOD_DARK = vec3(0.56, 0.51, 0.5);
 const vec3 WOOD_DRIP = vec3(0.8, 0.77, 0.8);
 const vec3 WOOD_SEAM = vec3(0.5, 0.4, 0.32);
+// A board wall's seam weight at every joint (round 14; round 5's broken seams, two joints in five,
+// were 1): soft in the shade, faint in the sun.
+const float BOARD_SEAM = 0.6;
 const vec3 WOOD_OLIVE = vec3(0.9, 1.25, 0.29);
 const vec3 WOOD_LIFT = vec3(1.65, 1.65, 1.4);
 uniform vec3 ramps[30];
@@ -409,7 +412,9 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs) {
 	float lit_edge = (1.0 - smoothstep(jw * 0.6, jw * 1.3, -d)) * step(d, 0.0) * brk;
 	float shade = (1.0 - smoothstep(jw * 0.5, jw * 1.6, d + (drag - 0.5) * 0.01)) * step(0.0, d);
 	// (A log's own gap line draws its joint: the lapped board's shadow and catch would band it.)
-	dk += shade * 0.6 * mix(0.6, 1.0, brk) * (1.0 - 0.8 * logs);
+	// The shadow line is whole and of one weight from foot to eave (round 14, the owner: "some of the
+	// plank seams are cut off"; its strength broke with `brk` along the board); the catch still breaks.
+	dk += shade * 0.55 * (1.0 - 0.8 * logs);
 	lt += lit_edge * 0.45 * (1.0 - 0.8 * logs);
 	// How far up its board the point is, 0 at the joint below to 1 at the joint above (a log's
 	// round profile).
@@ -673,7 +678,15 @@ void fragment() {
 				float sgap = min(bd.w, 1.0 - bd.w) * cr;
 				float sj = floor(g.y / cr + 0.5);
 				float seam = step(0.6, p_hash(vec3(sj, acc, 41.0))) * step(0.3, p_n2(vec2(g.x * 0.7, sj), 43.0));
-				wood_ridge = vec3(bd.x, bd.y, seam * (1.0 - smoothstep(sjw * 0.5, sjw * 1.2, sgap))) * block;
+				float seam_w = 1.0 - smoothstep(sjw * 0.5, sjw * 1.2, sgap);
+				// Round 14 (the owner, board 158: "some of the plank seams are cut off"): a board wall's
+				// seams every joint, whole from foot to eave and of one soft weight; round 5's two in
+				// five, each broken along its length by a noise, started and stopped partway up.
+				if (pattern == 3) {
+					seam = BOARD_SEAM;
+					seam_w = 1.0 - smoothstep(sjw * 0.3, sjw * 1.4, sgap);
+				}
+				wood_ridge = vec3(bd.x, bd.y, seam * seam_w) * block;
 				// The stone house's block-scale patches (round 6, the critic's Lsd16): a patch of two to
 				// four boards a metre or so long, lighter and warmer or darker and cooler, its sides on the
 				// joints (sampled at the board's middle). About one board in ten dark umber over part of
