@@ -100,16 +100,6 @@ const POND_DISSOLVE := 0.25
 const SURFACE_MIN_M := 0.02
 const SURFACE_TRIES := 4
 const SURFACE_MARCH := 8
-## Held frames over which a live river's moved points ease in once its line is a river (_held_line).
-const ROUTE_EASE_FRAMES := 8
-
-## True: a live river's held frames send the line through_rises() as the release does (card
-## fall-handover-ground), so the held carve stands where the finished one will. False: the line as
-## drawn (before it: the release moved the points on a rise and re-carved the river in one frame).
-## Only for A/B looks (tools/render_jobs); never set by the game.
-static var held_through_rises := true
-## Held frames since the line became a river, to ROUTE_EASE_FRAMES (_held_line; the pool zeroes it).
-static var _route_frames := 0
 
 ## The tile (Shape), the depth class a stroke makes (WaterBody.Depth) and a river's flow
 ## speed (WaterBody speed).
@@ -140,18 +130,8 @@ var released_frame := -1
 ## The river's fill (LineRibbon.FILLS; the firefeat_line_tool job shows "even" beside the
 ## default to compare), the fire line's always the same.
 var fill: String = LineRibbon.FILL
-## What the last held frame's line cost (_held_line: the ground read at its new points and the
-## pass through_rises makes), microseconds; read by the render-job probes.
-var held_usec := 0
 
 var _refusal: String = ""
-## The held river's ground reader (ground_reader()), made once per stroke: the document a held
-## stroke reads is the one its release reads (the carve is written into it at the stroke's end).
-var _live_ground := Callable()
-## The last held line (world XZ) and the ground the reader gave under each of its points
-## (held_ground(): a frame reads only the points that moved, the tip).
-var _held_points := PackedVector2Array()
-var _held_ground := PackedFloat32Array()
 ## The pond preview's shape (pond_shape()) and the dabs it was built from ([count, first, last]).
 var _pond_shape: Dictionary = {}
 var _pond_key: Array = []
@@ -241,42 +221,13 @@ static func ground_reader(editor: AuthoringEditor) -> Callable:
 static func through_rises(
 	line: PackedVector2Array, ground_of: Callable, slant_of: Callable, scale: float = 1.0
 ) -> PackedVector2Array:
-	if line.size() < 2 or not slant_of.is_valid():
-		return line.duplicate()
+	var out := line.duplicate()
+	var count := line.size()
+	if count < 2 or not slant_of.is_valid():
+		return out
 	var ground := PackedFloat32Array()
 	for p in line:
 		ground.append(ground_of.call(p))
-	return rises_moved(line, ground, slant_of, scale)
-
-
-## The ground under each point of `line` (world XZ; `ground_of`), reusing `ground`, read under
-## `points` (the line a frame before), over the prefix whose points did not move: a held line grows
-## at its tip, so a frame reads only its new points. Pure.
-static func held_ground(
-	line: PackedVector2Array,
-	points: PackedVector2Array,
-	ground: PackedFloat32Array,
-	ground_of: Callable
-) -> PackedFloat32Array:
-	var keep := 0
-	var most := mini(mini(points.size(), ground.size()), line.size())
-	while keep < most and points[keep] == line[keep]:
-		keep += 1
-	var out := ground.slice(0, keep)
-	for i in range(keep, line.size()):
-		out.append(ground_of.call(line[i]))
-	return out
-
-
-## through_rises() over the ground already read under each point of `line` (`ground`, one per
-## point). Pure.
-static func rises_moved(
-	line: PackedVector2Array, ground: PackedFloat32Array, slant_of: Callable, scale: float = 1.0
-) -> PackedVector2Array:
-	var out := line.duplicate()
-	var count := line.size()
-	if count < 2 or ground.size() != count or not slant_of.is_valid():
-		return out
 	var uphill := WaterFallPlan.is_uphill(ground)
 	var low := INF
 	for k in count:
@@ -525,9 +476,6 @@ func record_dab(hit: Vector3, dab_radius: float) -> void:
 func reset() -> void:
 	gesture.reset()
 	pond_dabs = PackedVector3Array()
-	_live_ground = Callable()
-	_held_points = PackedVector2Array()
-	_held_ground = PackedFloat32Array()
 
 
 ## The readout text now: when `erasing`, ERASE_TEXT with `erased_m`, the length of the rivers
@@ -846,39 +794,7 @@ func frame(brush: BrushTool) -> void:
 				_live_last = brush.hit
 			live.flush()
 		else:
-			live.river_frame(_held_line(brush), radius(brush.get_radius()))
-
-
-## A live river's held line, as the release would carve it (through_rises(), reading the ground only
-## where the line moved; as drawn with `held_through_rises` off). With TerraWaterLive.stub_fixed off
-## the move eases in over ROUTE_EASE_FRAMES (the stretched stub flooded a dip; terraform.md).
-func _held_line(brush: BrushTool) -> PackedVector2Array:
-	var t := Time.get_ticks_usec()
-	var line := gesture.line()
-	if not held_through_rises or line.size() < 2:
-		return line
-	if not _live_ground.is_valid():
-		_live_ground = ground_reader(brush.editor)
-	_held_ground = held_ground(line, _held_points, _held_ground, _live_ground)
-	_held_points = line
-	var out := rises_moved(line, _held_ground, brush.ray_slant, brush.editor.map_scale())
-	var river := StrokePath.line_length(line) / brush.editor.map_scale() >= StrokePath.MIN_LENGTH_M
-	var step := ROUTE_EASE_FRAMES if TerraWaterLive.stub_fixed else _route_frames + 1
-	_route_frames = mini(step, ROUTE_EASE_FRAMES) if river else 0
-	if river and _route_frames < ROUTE_EASE_FRAMES:
-		out = eased_toward(line, out, float(_route_frames) / ROUTE_EASE_FRAMES)
-	held_usec = Time.get_ticks_usec() - t
-	return out
-
-
-## `drawn` (world XZ) moved `share` (0..1) of the way to `moved` (the same points routed). Pure.
-static func eased_toward(
-	drawn: PackedVector2Array, moved: PackedVector2Array, share: float
-) -> PackedVector2Array:
-	var out := moved.duplicate()
-	for i in mini(out.size(), drawn.size()):
-		out[i] = drawn[i].lerp(moved[i], share)
-	return out
+			live.river_frame(gesture.line(), radius(brush.get_radius()))
 
 
 ## Keeps a pond stroke's dab for its preview.
@@ -897,14 +813,10 @@ func end(brush: BrushTool) -> void:
 		elif drawing:
 			var line := gesture.finish()
 			if not line.is_empty():
-				# The held frames' reader, ground and ease, so the line is exactly the last held one.
-				if not _live_ground.is_valid():
-					_live_ground = ground_reader(brush.editor)
-				var ground := held_ground(line, _held_points, _held_ground, _live_ground)
-				var moved := rises_moved(line, ground, brush.ray_slant, brush.editor.map_scale())
-				if held_through_rises and _route_frames > 0 and _route_frames < ROUTE_EASE_FRAMES:
-					moved = eased_toward(line, moved, float(_route_frames) / ROUTE_EASE_FRAMES)
-				brush.editor.terra.water_live.end_river(moved, radius(brush.get_radius()))
+				line = through_rises(
+					line, ground_reader(brush.editor), brush.ray_slant, brush.editor.map_scale()
+				)
+				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
 			else:
 				brush.editor.terra.water_live.cancel()
 		reset()
