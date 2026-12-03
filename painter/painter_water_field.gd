@@ -100,9 +100,11 @@ const _CLONED: Array[StringName] = [
 	&"owner", &"flow_u", &"foot", &"_raw", &"_stroke_energy", &"_foot_raw", &"_base",
 ]
 
-## The held coherence's switch (see the header; the in-run A/B's). WaterGrid draws nothing under
-## the painted look while it is on (WaterGrid.painted_draws).
+## The held coherence's switches (the header; the in-run A/B's). WaterGrid draws nothing under the
+## painted look while held_coherent is on (WaterGrid.painted_draws). held_wait (round 9, off): the
+## main thread waits for a held follow on frame_pre_draw (15 ms a held frame), not its landing.
 static var held_coherent := true
+static var held_wait := false
 ## Tasks of dropped jobs, waited for (at once) once they have completed (PainterZoneMaps' rule:
 ## the main thread never waits on an unfinished task).
 static var _abandoned: PackedInt64Array = PackedInt64Array()
@@ -358,7 +360,7 @@ func follow(derive: Object, held := false) -> void:
 	var rect: Rect2i = took["rect"]
 	if not rect.has_area():
 		return
-	if held and held_coherent and not RenderingServer.frame_pre_draw.is_connected(_land_held):
+	if held and held_wait and not RenderingServer.frame_pre_draw.is_connected(_land_held):
 		RenderingServer.frame_pre_draw.connect(_land_held, CONNECT_ONE_SHOT)
 	if _task >= 0:
 		_next = {

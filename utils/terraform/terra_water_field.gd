@@ -54,6 +54,10 @@ const HELD_EASE := 0.12
 ## grows in over at least 8 frames (round 8: a switch's chute streaked the pool's front in one).
 const WHITE_GROW := 0.12
 
+## The held rules above on (the default) or off (a held landing shows the derive's own levels and
+## white, as a settled one does): the switch of an in-run A/B (round 9).
+static var held_rules := true
+
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
 ## The flow map, RG8 over the field's grid: the owning segment's direction (128, 128 still).
@@ -258,7 +262,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	if not rect.has_area():
 		return Rect2i()
 	f.ground = h
-	var held := bool(snap.get("held", false))
+	var held := held_rules and bool(snap.get("held", false))
 	rivers = _rivers_of(
 		snap.get("records", {}),
 		snap.get("falls", PackedFloat32Array()),

@@ -68,3 +68,11 @@ func test_the_press_pool_grows_in_over_eight_frames() -> void:
 		var s := TerraWaterLive.pool_share(k / 50.0)
 		assert_true(s >= last, "monotone")
 		last = s
+
+
+# Round 9: the held rules and the coherent ease ship on; the main thread's wait for the held follow
+# (15 ms a held frame, measured) ships off. An A/B run that leaves a switch flipped fails here.
+func test_the_held_switches_ship_with_the_wait_off() -> void:
+	assert_true(TerraWaterField.held_rules, "the held level rules on")
+	assert_true(PainterWaterField.held_coherent, "the coherent held follow on")
+	assert_false(PainterWaterField.held_wait, "no main-thread wait for the held follow")

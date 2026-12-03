@@ -837,6 +837,19 @@ carve depth from 0.3 to all over 0.25 s. Frame-diff (round 7 / round 8, before `
 carve between the tier bands at f205-f211), release to +1 s 7.3k / 12.5k (the lower reach landing as the
 front catches up). Open: the release's lower reach, and the carve between the bands.
 
+Cost (round 9, in-run A/B, vsync off, the c_river_fall stroke, held frame median / release+30 max): the
+coherent held follow's wait on `frame_pre_draw` (`PainterWaterField._land_held`) was the whole cost: 15 ms
+a held frame (its worker: `update_from` 5 ms, `ease_held` 6.4 ms, tiles 1.4, pack 1.7), held median 22 ms
+against 7 ms with every round 6-8 switch off. The wait is now its own switch, `held_wait`, off: the follow
+still takes the held snapshot and eases, but lands when its worker is done. With it off, on 9.4 / 10.2 ms
+against off 9.2 ms, release+30 max 13.3 / 14.8 against 23.5 ms, GPU 3.6 against 3.8 ms (a shared machine;
+rough). The film shows no new seam from the frame of lag: the front and the ratchet keep carve and water
+close. `TerraWaterField.held_rules` switches the held level rules for the A/B. Frame-diff (round 8 with
+the wait / round 9 without): press 8.2k / 9.0k, hold 17.1k / 14.8k (the pool switch's box-shaped block
+with white streaks on its front, f80-f87; the carve between the bands, f209), release to +1 s 9.0k / 8.6k.
+The saturated yellow ground halo round the lower water after the release is on main too (the release's
+wet and air retint of the ground, owned by `release-rock-wet` and `valley-air-range`).
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
