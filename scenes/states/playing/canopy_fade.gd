@@ -115,6 +115,23 @@ static func clear_brush() -> void:
 	_brush_hop = Vector4.ZERO
 
 
+## Shuts the brush, steady and cut windows at once, with no ease, and makes the next publish push
+## them again. The windows are static, so they outlive a map and a test: a window left part open
+## eases shut only as later frames step it (one STEADY_MAX_STEP a frame for the steady window).
+static func reset_windows() -> void:
+	_brush_asked = Vector4.ZERO
+	_brush_window = Vector4.ZERO
+	_brush_hop = Vector4.ZERO
+	_brush_open = 0.0
+	_cut_asked = Vector4.ZERO
+	_cut_window = Vector4.ZERO
+	_cut_open = 0.0
+	_shown = Vector4.ZERO
+	_shown_open = 0.0
+	_last_brush = Vector4(INF, INF, INF, INF)
+	_last_cut = Vector4(INF, INF, INF, INF)
+
+
 ## Whether a window open at `from` would jump to reach `to` (centre, radius): its centre moves
 ## further than the larger radius (a new stroke elsewhere, a scripted cursor), not a brush gliding
 ## on. Pure.

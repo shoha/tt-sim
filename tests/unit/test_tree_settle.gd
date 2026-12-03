@@ -8,6 +8,12 @@ const FRAME := 1.0 / 60.0
 const _SKIP_DIRS := ["addons", "procgen", "libraries", "native", "docs", "tests", "export"]
 
 
+## The fade's windows are static: a script earlier in the shard (any orbit-view frame with a brush
+## asked) can leave the steady window part open, and one step closes at most STEADY_MAX_STEP.
+func before_each() -> void:
+	CanopyFade.reset_windows()
+
+
 func after_each() -> void:
 	CanopyFade.clear_brush()
 	CanopyFade.step_brush(10.0)
