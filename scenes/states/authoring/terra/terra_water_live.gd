@@ -257,16 +257,26 @@ func flush() -> void:
 
 
 ## Ends a live river with its final `line` and `half_width` (WaterBrush.end). True when it made a
-## river.
+## river. Under held_no_flip a river already held lands as held: the final line (the gesture's
+## finished, rise-routed line) re-solves the whole river, and its carve landed over the held fall in
+## the release frame and hid its water for about 0.3 s (card live-fall-steady, G8).
 func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
+	if keeps_held():
+		return _release()
 	if _ground_ready():
 		var t0 := Time.get_ticks_usec()
 		var data := river_data(line, half_width)
 		if not data.is_empty() and data != _sent:
 			_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size(), false)
 	return _release()
+
+
+## True when the release keeps the river as held (end_river): held_no_flip is on and a held edit
+## was sent.
+func keeps_held() -> bool:
+	return held_no_flip and _id >= 0 and not _sent.is_empty()
 
 
 ## Ends a live pond stroke (TerraEditor.end_stroke): the last capsules sent.

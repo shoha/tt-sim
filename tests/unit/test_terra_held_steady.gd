@@ -28,6 +28,26 @@ const BUCKET_M := 0.25
 const PRINT_EVENTS := 10
 
 
+## G8 (round 11): with held_no_flip a held river's release keeps the held route and carve
+## (end_river sends no final line), so no settled carve lands over the held fall; off, or with
+## nothing held yet, the final line is sent as on main.
+func test_no_flip_release_keeps_the_held_river() -> void:
+	var was := TerraWaterLive.held_no_flip
+	var live := TerraWaterLive.new()
+	live._id = 3
+	live._sent = PackedFloat32Array([1.0, 2.0, 3.0])
+	TerraWaterLive.held_no_flip = false
+	assert_false(live.keeps_held(), "off: the final line re-solves the river, as on main")
+	TerraWaterLive.held_no_flip = true
+	assert_true(live.keeps_held(), "no-flip: the held river lands as held")
+	live._sent = PackedFloat32Array()
+	assert_false(live.keeps_held(), "nothing held yet: the final line is sent")
+	live._sent = PackedFloat32Array([1.0])
+	live._id = -1
+	assert_false(live.keeps_held(), "no held edit: the final line is sent")
+	TerraWaterLive.held_no_flip = was
+
+
 func test_steady_held_river_never_drops() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
