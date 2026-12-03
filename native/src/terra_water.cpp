@@ -1355,11 +1355,61 @@ static double lead_slope(const std::vector<double> &base, const std::vector<doub
 /// group into fewer, taller ones (chutes, falls) as the outlet sweep groups them. In the tip zone
 /// (TIP_M) a short last group drops no lower than the end's ground, and a short last reach merges
 /// into the one above it. `raw` is the ground under the course less the freeboard, unquantized.
+/// The held steady solve's brink lookahead (River::steady, card live-fall-steady): the lip of the
+/// descent the open tip is on, when the lattice ground under the tip or up to LEAD_M ahead along its
+/// heading lies a fall's height under it; else -1. anchored_down treats the lip as a fall from the
+/// landing the tip leaves it, so the pool above stands at its own level instead of draining onto the
+/// face (G2) and standing again once the face is fall-sized (G6).
+static int brink_pin(const Line &l, const Grid &g, const float *H0, const std::vector<double> &m) {
+	const int n = int(m.size());
+	if (n < 2) {
+		return -1;
+	}
+	double hx = l.x[n - 1] - l.x[n - 2], hz = l.z[n - 1] - l.z[n - 2];
+	const double hl = std::sqrt(hx * hx + hz * hz);
+	if (hl <= 0.0) {
+		return -1;
+	}
+	hx /= hl;
+	hz /= hl;
+	double low = m[n - 1];
+	for (double d = 0.25; d <= LEAD_M + LEVEL_EPS; d += 0.25) {
+		low = std::min(low, level_lattice(g.bilinear(H0, l.x[n - 1] + hx * d, l.z[n - 1] + hz * d) - RIVER_FREEBOARD));
+	}
+	int lip = n - 1;
+	while (lip > 0 && m[lip - 1] > m[lip] + LEVEL_EPS) {
+		lip--;
+	}
+	return lip < n - 1 && m[lip] - low >= FALL_MIN - LEVEL_EPS ? lip : -1;
+}
+
+/// The held steady solve's open end is brim full (card live-fall-steady): a step within LEAD_M of the
+/// pen that is neither the pinned lip nor a fall of `pinned` (the levels with the falls pinned) takes
+/// the level above it while the drawn ground holds that with HOLD_M to spare, so no riffle flickers at
+/// the tip (G1).
+static void pen_brim(std::vector<double> &lv, const std::vector<double> &pinned, const std::vector<double> &raw,
+		const std::vector<double> &s, int pin) {
+	const int n = int(lv.size());
+	for (int i = n - 1; i >= 1 && s[n - 1] - s[i] < LEAD_M; i--) {
+		if (lv[i - 1] - lv[i] <= LEVEL_EPS || i - 1 == pin || pinned[i - 1] - pinned[i] >= FALL_MIN - LEVEL_EPS) {
+			continue;
+		}
+		bool holds = true;
+		for (int j = i; j < n; j++) {
+			holds = holds && raw[j] + RIVER_FREEBOARD - HOLD_M >= lv[i - 1] - LEVEL_EPS;
+		}
+		for (int j = i; holds && j < n; j++) {
+			lv[j] = lv[i - 1];
+		}
+	}
+}
+
 static void anchored_down(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len,
-		const std::vector<double> &raw, double recv) {
+		const std::vector<double> &raw, double recv, int pin = -1) {
 	const int n = int(lv.size());
 	const std::vector<double> base(lv);
-	auto cut = [&](int i) { return base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
+	// `pin` (the held steady solve's brink, else -1) parts the reaches as a fall-sized step would.
+	auto cut = [&](int i) { return i == pin || base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
 	auto level_at = [&](int a) {
 		double slope = trail_slope(base, s, a, -1);
 		slope = slope >= 0.0 ? slope : lead_slope(base, raw, s, a);
@@ -1401,7 +1451,8 @@ static void anchored_down(std::vector<double> &lv, const std::vector<double> &s,
 			for (int i = a; i <= k; i++) {
 				holds = holds && raw[i] + RIVER_FREEBOARD - HOLD_M >= lv[a - 1] - LEVEL_EPS;
 			}
-			L = holds ? lv[a - 1] : (at_fall && s[k] - s[a] < FALL_RUN ? level_at(k + 1) : L);
+			// Over a pinned brink the reach keeps its own level: the face below is still growing.
+			L = holds ? lv[a - 1] : (at_fall && k != pin && s[k] - s[a] < FALL_RUN ? level_at(k + 1) : L);
 		}
 		for (int i = a; i <= k; i++) {
 			lv[i] = L;
@@ -1540,7 +1591,14 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		len[i] = (l.s[std::min(i + 1, n - 1)] - l.s[std::max(i - 1, 0)]) * 0.5;
 	}
 	if (r.anchored && !r.flipped) {
-		anchored_down(lv, l.s, len, raw, join ? recv_level : NAN);
+		// The held steady solve (card live-fall-steady) only on an open tip; settled solves pass no pin.
+		const bool steady = r.steady && !join;
+		const int pin = steady ? brink_pin(l, g, H0, m) : -1;
+		const std::vector<double> pinned(steady ? lv : std::vector<double>());
+		anchored_down(lv, l.s, len, raw, join ? recv_level : NAN, pin);
+		if (steady) {
+			pen_brim(lv, pinned, raw, l.s, pin);
+		}
 	} else if (r.anchored) {
 		anchored_up(lv, l.s, len);
 	} else {

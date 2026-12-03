@@ -123,6 +123,10 @@ struct River {
 	int flow = 0; // the stored flow sign (kind 18: +1 drawn order is downstream, -1 reversed; 0 auto)
 	bool flipped = false; // l runs against the drawn order
 	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
+	// A held frame's solve under TerraDerive.set_held_steady (card live-fall-steady, off by default):
+	// anchored_down never takes back a level it showed (the brink lookahead, the fall from the lip,
+	// no riffle at the pen). A settled derive never sets it, so settled output is unchanged.
+	bool steady = false;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).

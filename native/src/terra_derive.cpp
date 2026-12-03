@@ -659,7 +659,8 @@ void TerraDerive::solve_water(Pass &ps) {
 				return;
 			}
 		}
-		if (need) {
+		r.steady = held && held_steady && r.anchored;
+		if (need || (o != nullptr && o->steady != r.steady)) {
 			double recv = NAN;
 			if (r.recv_pond >= 0) {
 				recv = water.ponds[r.recv_pond].level;
@@ -1960,6 +1961,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_water"), &TerraDerive::doc_water);
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
+	ClassDB::bind_method(D_METHOD("set_held_steady", "on"), &TerraDerive::set_held_steady);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
 	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);
 	ClassDB::bind_method(D_METHOD("painted_fields", "rect"), &TerraDerive::painted_fields);
