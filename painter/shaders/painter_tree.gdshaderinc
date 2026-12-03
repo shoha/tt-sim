@@ -1104,13 +1104,17 @@ float cutaway_ign(vec2 frag) {
 	return fract(52.9829189 * fract(dot(floor(frag), vec2(0.06711056, 0.00583715))));
 }
 
-// Card canopy-water A: (across, ahead) of world point `wp` to the nearest segment of the trail, as
-// tree_cutaway measures them to the brush's centre: across in the view plane, ahead along `back`.
-// Across is divided by the open share interpolated along the segment (the points' w), so each point
-// opens its own disc at its own pace and a thin share draws a thin window; a piece's first point
-// (w below -0.5) joins no segment to the point before it.
-vec2 trail_across(vec3 wp, vec3 back) {
-	vec2 best = vec2(1.0e6, 0.0);
+// Card canopy-water A: the cut (0 to 1) of world point `wp` by the trail, the largest over its
+// segments of the soft oval tree_cutaway draws round the brush (across in the view plane, ahead
+// along `back`, `front` and `r` as there). Each segment's window is `front` times the open share
+// interpolated along it (the points' w), so each point opens its own disc at its own pace and a
+// thin share draws a thin window; a piece's first point (w below -0.5) joins no segment to the
+// point before it. Round 6: the rim fades over the full window's band (r * TREE_CUTAWAY_EDGE), or
+// over the outer half of a window thinner than that, never narrower (dividing across by the share
+// narrowed the band with the window, so v4's thin pond window read as a hard bar), and the largest
+// cut joins the segments with no seam (the nearest segment's depth gate switched along a line).
+float trail_cut(vec3 wp, vec3 back, float front, float r) {
+	float cut = 0.0;
 	int n = int(canopy_trail_n + 0.5);
 	for (int i = 0; i < 32; i++) {
 		if (i >= n) {
@@ -1131,12 +1135,14 @@ vec2 trail_across(vec3 wp, vec3 back) {
 		}
 		vec3 d = wp - (a + ab * t);
 		float ahead = dot(d, back);
-		float across = length(d - back * ahead) / o;
-		if (across < best.x) {
-			best = vec2(across, ahead);
-		}
+		float across = length(d - back * ahead);
+		float half_w = front * o;
+		float band = max(r * TREE_CUTAWAY_EDGE * o, min(r * TREE_CUTAWAY_EDGE, 0.5 * half_w));
+		float c = (1.0 - smoothstep(half_w - band, half_w, across))
+			* smoothstep(-canopy_brush.w, 0.0, ahead);
+		cut = max(cut, c);
 	}
-	return best;
+	return cut;
 }
 
 // B, the cutaway (window_mode 2, the owner's pick on 2026-12-03, "B, the soft cutaway"): every tree
@@ -1160,11 +1166,6 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
 	vec3 offset = wp - canopy_brush.xyz;
 	float ahead = dot(offset, back);
 	float across = length(offset - back * ahead);
-	if (canopy_trail_n > 0.5) {
-		vec2 near = trail_across(wp, back);
-		across = near.x;
-		ahead = near.y;
-	}
 	// Round 18: the strength moves the disc's EDGE, not a threshold over the whole disc (which left
 	// the last pieces to cross it floating alone over the water, then refilled the crown in a rush):
 	// the front grows from the brush out and shrinks back in at r * sqrt(s) (CanopyFade.cutaway_front),
@@ -1174,6 +1175,9 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
 	float front = r * sqrt(s);
 	float cut = (1.0 - smoothstep(front - r * TREE_CUTAWAY_EDGE, front, across))
 		* smoothstep(-canopy_brush.w, 0.0, ahead);
+	if (canopy_trail_n > 0.5) {
+		cut = trail_cut(wp, back, front, r);
+	}
 	if (cutaway_ign(frag) < cut) {
 		discard;
 	}

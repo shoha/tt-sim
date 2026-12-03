@@ -49,8 +49,10 @@ func test_the_water_trail_eases_and_debounces() -> void:
 	assert_almost_eq(CanopyFade.trail_open(), first, 0.000001, "one frame at the close's rate")
 	CanopyFade.set_brush(Vector3(20.0, 0.0, 0.0), 4.0)
 	var points := CanopyFade.trail_points()
-	assert_eq(points.size(), 2, "a hop adds a point")
-	assert_almost_eq(CanopyFade.open_of(points[1]), 0.0, 0.000001, "a hopped point starts shut")
+	assert_eq(points.size(), 9, "a 20 m hop fills the jump: 7 points between, at most 8 steps")
+	for i in range(1, points.size()):
+		assert_almost_eq(CanopyFade.open_of(points[i]), 0.0, 0.000001, "a hop's points start shut")
+		assert_false(CanopyFade.is_start(points[i]), "a hop inside a stroke stays one piece")
 	CanopyFade.clear_brush()
 	CanopyFade.step_trail(0.2)
 	CanopyFade.set_brush(Vector3(20.5, 0.0, 0.0), 4.0)

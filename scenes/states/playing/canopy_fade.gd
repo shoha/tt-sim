@@ -111,16 +111,17 @@ static var _shown_open := 0.0
 ## the linger goes on the same trail, as a new piece (P1-2's blink).
 ## C, probe_rest (with A): after the hold the window settles over `rest_settle_s` to a thin
 ## one along the released water itself, found in the document's water (rest_points: each
-## trail point moved into the water's cross-section, `rest_share` of its width, against the
-## camera-side shore with `rest_near` (the near shore's crowns are the ones that hide the
-## water), else in its middle), and stays while the Water tool is active (`water_tool`, set by
-## the brush tool each frame); with another tool or in play it closes softly. Each point keeps
+## trail point moved into the water's cross-section, `rest_share` of its width, in its middle;
+## `rest_near`, off since round 6, slides it against a shore instead: on the river it lost the
+## winding stream and on the pond it left a thin bar), and stays while the Water tool is
+## active (`water_tool`, set by the brush tool each frame); with another tool or in play it
+## closes softly. Each point keeps
 ## the ring radius it was drawn with, and a rested piece keeps its window when a new stroke
 ## starts (round 4: a press used to resize and re-open every rested window). painter_trees
 ## pushes the trail whenever `water_version` moves (water_params).
 static var probe_linger := false
 static var probe_rest := false
-static var rest_near := true
+static var rest_near := false
 static var trail_step_m := 1.5
 static var linger_hold_s := 3.0
 static var linger_close_s := 1.5
@@ -456,10 +457,23 @@ static func _trail_add(centre: Vector3, radius: float) -> void:
 		_trail[n - 1] = trail_point(centre, keep, is_start(head))
 		_trail_meta[n - 1] = own
 	else:
+		if hop:
+			_trail_fill(Vector3(head.x, head.y, head.z), centre, radius)
 		_trail.append(trail_point(centre, 0.0 if hop else open_of(head), false))
 		_trail_meta.append(own)
 	_halve_trail()
 	water_version += 1
+
+
+## A hop inside a held stroke: shut points every trail_step_m (at most 8) from the head to `to`,
+## so the window opens along the jump at the close's rate. Round 6: with only the hopped point,
+## the segment from the open head drew its share down the whole jump in one frame (v4's b_pond
+## f166 to f167, a 36k frame against main's 13k).
+static func _trail_fill(from: Vector3, to: Vector3, radius: float) -> void:
+	var count := mini(floori(from.distance_to(to) / maxf(trail_step_m, 0.1)), 8)
+	for k in range(1, count):
+		_trail.append(trail_point(from.lerp(to, float(k) / count), 0.0, false))
+		_trail_meta.append(Vector3(radius, 1.0, 0.0))
 
 
 ## C: freezes the rest window as drawn now: each point takes its settled place and share and
