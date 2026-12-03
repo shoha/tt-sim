@@ -135,7 +135,11 @@ varying float v_value;
 varying float v_height;
 varying flat float v_inst;
 varying flat float v_row;
-varying flat float v_moss;
+// The tree's moss (x) and the brush window's ghost of it, 0..1 (y, live_tree_ghost): one varying,
+// since the block-in already uses all 32 the renderer allows.
+varying flat vec2 v_moss_ghost;
+#define v_moss v_moss_ghost.x
+#define v_ghost v_moss_ghost.y
 // (Round 12: the role's rows 2 and 3 are fetched in the fragment stage; the varyings ran out.)
 // tt-sim: this shader is at the real renderer's 32-varying limit (the headless dummy renderer
 // does not check it), so the canopy fade's key is a world noise and a fine screen dither, not a
@@ -505,6 +509,8 @@ void vertex() {
 		wp += mass_sway(wphase, ww_v);
 		wp += edge_push(v_wp, ww_v * (0.25 + 0.75 * rho_v * rho_v));
 	}
+	// Round 16 C: the parting canopy's lean (zero unless window_mode 3 is open).
+	wp += tree_part(v_wp, MODEL_MATRIX[3].xyz);
 	// The fragment stage's VERTEX and NORMAL are this point and its normal, in view space
 	// (skip_vertex_transform): the token fade, the canopy fades, the haze and the sun's shadow
 	// lookup all read VERTEX. (painter-a2a5: with POSITION alone, Godot's VERTEX was the mesh's own
@@ -520,12 +526,18 @@ void vertex() {
 	}
 #endif
 	// A tree standing in a held live Water stroke's water gives way into its foot, masses and limbs
-	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree).
-	if (live_water_b.y > 0.0) {
+	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
+	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
+	// tree-settle).
+	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, trow), 0).w) : 0.0;
+	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);
 		alive = alive && wk > 0.0;
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#ifdef TREE_GLASS
+	alive = alive && tree_glass_drawn(v_ghost, INV_VIEW_MATRIX);
+#endif
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
@@ -971,7 +983,13 @@ void fragment() {
 		// rim (painter-a2a4). The wood stays through the canopy fades to ground the tree.
 		float key = clamp(0.9 * p_noise(v_wp * 1.6 + 7.0) + 0.1 * bayer16(FRAGCOORD.xy / world_px_cell()), 0.0, 1.0);
 		tree_fades(VERTEX, INV_VIEW_MATRIX, key, kind10 > 0.5);
+		tree_cutaway(VERTEX, INV_VIEW_MATRIX, 0.0);
+		ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp, FRAGCOORD.xy, INV_VIEW_MATRIX));
 	}
+#endif
+#ifdef TREE_GLASS
+	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
+	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
 }
 

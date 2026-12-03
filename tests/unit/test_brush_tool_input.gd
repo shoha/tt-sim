@@ -150,6 +150,9 @@ func test_thin_ring_is_the_canopy_brush_window() -> void:
 	brush.activate()
 	brush.hit = Vector3(3.0, 0.5, -2.0)
 	brush._update_fade()
+	assert_eq(CanopyFade.brush_asked(), Vector4.ZERO, "no window on hover, before the press")
+	brush.pressed = true
+	brush._update_fade()
 	var radius := BrushTool.session_radius * BrushTool.FADE_RADIUS_FACTOR
 	assert_eq(
 		CanopyFade.brush_asked(), Vector4(3.0, 0.5, -2.0, radius), "ring centre, widened radius"
@@ -163,6 +166,7 @@ func test_thin_ring_is_the_canopy_brush_window() -> void:
 	brush._update_fade()
 	assert_eq(CanopyFade.brush_asked(), Vector4.ZERO, "no ground under the pointer")
 	brush.hit = Vector3.ZERO
+	brush.pressed = false
 	brush.fade_held_only = true
 	brush._update_fade()
 	assert_eq(CanopyFade.brush_asked(), Vector4.ZERO, "the play brush: not before a press")

@@ -87,6 +87,8 @@ varying vec2 v_uv;
 // tt-sim: the stroke's canopy fade key (-1 a stem stroke, kept); the fragment's world point for
 // light()'s cast step (light() has no VERTEX).
 varying flat float v_key;
+// The brush window's ghost of this tree, 0..1 (live_tree_ghost).
+varying flat float v_ghost;
 varying vec3 v_wp_light;
 
 vec4 mt(int addr, int layer) {
@@ -1063,6 +1065,8 @@ void vertex() {
 			}
 			vec3 centre = wp + bx * shift * len;
 			wp = centre + bx * (UV.x - 0.5) * len + by * (UV.y - 0.5) * wid;
+			// Round 16 C: the parting canopy's lean, one shift per card (zero unless window_mode 3).
+			wp += tree_part(centre, MODEL_MATRIX[3].xyz);
 			VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 			v_brush = brush;
 			bool flip = fract(rnd * 5.3) > 0.5;
@@ -1209,11 +1213,19 @@ void vertex() {
 	// tt-sim: the canopy fade's key for the whole stroke; a stem's strokes stay (-1).
 	v_key = stem18 ? -1.0 : fract(rnd * 7.31 + 0.13);
 	// A tree standing in a held live Water stroke's water gives way into its foot, crown and stems
-	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree).
-	if (live_water_b.y > 0.0) {
+	// together (live_tree_keep, card tree-giveway-ease; W2b's binary collapse for an unstamped tree);
+	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
+	// tree-settle).
+	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, int(INSTANCE_CUSTOM.x + 0.5)), 0).w) : 0.0;
+	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#ifdef TREE_GLASS
+	if (!tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)) {
+		VERTEX = vec3(0.0, 0.0, 1.0e4);
+	}
+#endif
 }
 
 void fragment() {
@@ -1272,10 +1284,22 @@ void fragment() {
 	} else {
 		ALPHA = texture(brushes, vec3(v_uv, floor(v_brush + 0.5))).r;
 	}
+#ifdef TREE_GLASS
+	if (ALPHA < 0.5) {
+		discard;
+	}
+#else
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#endif
 	ROUGHNESS = 1.0;
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
+	tree_cutaway(VERTEX, INV_VIEW_MATRIX, v_key >= 0.0 ? v_key - 0.5 : 0.0);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
+#ifdef TREE_GLASS
+	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
+	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
+#endif
 }
 
 // The colour is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool

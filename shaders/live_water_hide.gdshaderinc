@@ -110,19 +110,26 @@ float live_wet_keep(vec3 p) {
 }
 const int LIVE_WATER_TILE = 64;
 
-// 0.0 where a plant at world `origin` stands in the live stroke's water, else 1.0.
-float live_water_keep(vec3 origin) {
-	if (live_water_b.y < 0.5) {
-		return 1.0;
+// True where a plant at world `origin` stands in the live stroke's water (its origin's nearest
+// derive sample at least LIVE_WATER_HIDE_DEPTH deep) while the give-way has any strength.
+bool live_water_covers(vec3 origin) {
+	if (live_water_b.y <= 0.0) {
+		return false;
 	}
 	ivec2 s = ivec2(floor((origin.xz - live_water.xy) * live_water.zw + 0.5));
 	if (s.x < 0 || s.y < 0 || float(s.x) >= live_water_b.z || float(s.y) >= live_water_b.w) {
-		return 1.0;
+		return false;
 	}
 	ivec2 t = s / LIVE_WATER_TILE;
 	int layer = t.y * int(live_water_b.x) + t.x;
 	float depth = texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, layer), 0).g;
-	return depth >= LIVE_WATER_HIDE_DEPTH ? 0.0 : 1.0;
+	return depth >= LIVE_WATER_HIDE_DEPTH;
+}
+
+// 0.0 where a plant at world `origin` stands in the live stroke's water, else 1.0 (binary: off
+// once a release's fade has passed half strength).
+float live_water_keep(vec3 origin) {
+	return live_water_b.y >= 0.5 && live_water_covers(origin) ? 0.0 : 1.0;
 }
 
 // The factor a vertex at world `p` keeps of its offset from its instance origin: 1.0 on dry ground
