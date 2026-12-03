@@ -49,6 +49,14 @@ const DUCK_REACH_M := 11.0
 const GHOST_EASE_S := 0.2
 ## The ghost's glass passes (glass): drawn after the water and every other transparent surface.
 const GLASS_PRIORITY := 100
+## The stencil value both glass passes read and write (stencil_mode read, write,
+## compare_not_equal), so a pixel takes one wash however many strokes and ghosted crowns cover
+## it. Godot's stencil_mode has no mask, so this is a whole value, not a bit: the only other user
+## is TokenGhost.GROUND_STENCIL (1), which the ground writes in the opaque pass and the token
+## ghost's line pass reads at render_priority 8, before these passes (GLASS_PRIORITY) overwrite
+## it. Shaders cannot read this constant; test_tree_settle checks that the two glass shaders use
+## it and that nothing else does.
+const GLASS_STENCIL := 2
 const GLASS_BLOCK_SHADER := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
 const GLASS_STROKE_SHADER := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
 ## The two glass shaders, held for the whole run (PainterWarmup compiles them at load): a ghost's

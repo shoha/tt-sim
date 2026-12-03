@@ -99,13 +99,19 @@ const float TREE_GHOST_PALE = 0.45;
 const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
 // Round 5, true translucency: 1 on a material that carries the glass passes (PainterTreeSettle.glass).
 // Its camera pass drops a ghosted tree whole, and the glass next pass (TREE_GLASS: the wash, after
-// the water) draws it as a wash of itself, TREE_GLASS_ALPHA strong and TREE_GLASS_PALE paler, over
-// whatever stands behind it. Round 11 dropped the depth mask pass that went before the wash: from
-// some frames of a held pond its depth hid a ghosted tree no wash then drew; without it a veil is
-// denser where ghosted crowns overlap.
+// the water) draws it as a wash of itself, TREE_GLASS_ALPHA strong, over whatever stands behind it.
+// Round 11 dropped the depth mask pass that went before the wash (from some frames of a held pond
+// its depth hid a ghosted tree no wash then drew). Round 13: the wash draws each screen pixel once
+// through the stencil (the glass shaders' stencil_mode, value TREE_GLASS_STENCIL in
+// PainterTreeSettle), so a crown's own strokes and overlapping ghosted crowns no longer stack into a
+// grey veil; and its colour is the tree's own, more saturated (TREE_GLASS_SAT) and lifted toward
+// light (TREE_GLASS_LIFT, TREE_GLASS_PALE), not mixed toward grey (tree_glass_tint).
 uniform float ghost_glass = 0.0;
 const float TREE_GLASS_ALPHA = 0.3;
-const float TREE_GLASS_PALE = 0.25;
+const float TREE_GLASS_SAT = 1.35;
+const float TREE_GLASS_LIFT = 0.5;
+const float TREE_GLASS_LIFT_LUMA = 0.45;
+const float TREE_GLASS_PALE = 0.15;
 
 // How far a tree whose ghost stamp is `stamp` has faded, 0 (as drawn) to 1 (PainterTreeSettle.ghost_at).
 float live_tree_ghost(float stamp) {
@@ -1062,7 +1068,7 @@ float tree_ghost(float ghost, vec3 wp, vec2 frag, mat4 inv_view_matrix) {
 		return wash;
 	}
 #ifdef TREE_GLASS
-	return TREE_GLASS_PALE * ghost;
+	return 0.0;
 #else
 	if (ghost_glass > 0.5) {
 		discard;
@@ -1084,6 +1090,18 @@ bool tree_glass_drawn(float ghost, mat4 inv_view_matrix) {
 // The wash's alpha: it eases from the whole tree (1) to TREE_GLASS_ALPHA of it over the ghost's ease.
 float tree_glass_alpha(float ghost) {
 	return 1.0 - (1.0 - TREE_GLASS_ALPHA) * ghost;
+}
+
+// The wash's colour, over the ghost's ease: the tree's own colour pushed TREE_GLASS_SAT more
+// saturated, its brightness raised TREE_GLASS_LIFT of the way to TREE_GLASS_LIFT_LUMA at the same hue,
+// then TREE_GLASS_PALE toward white. A lift toward white alone, or round 5's mix toward
+// TREE_GHOST_TINT, greys a dark green; this keeps it a light-filled green.
+vec3 tree_glass_tint(vec3 albedo, float ghost) {
+	float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+	vec3 sat = max(mix(vec3(luma), albedo, TREE_GLASS_SAT), vec3(0.0));
+	float target = mix(luma, max(luma, TREE_GLASS_LIFT_LUMA), TREE_GLASS_LIFT);
+	vec3 lit = clamp(sat * (target / max(luma, 0.02)), 0.0, 1.0);
+	return mix(albedo, mix(lit, vec3(1.0), TREE_GLASS_PALE), ghost);
 }
 #endif
 #endif

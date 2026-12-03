@@ -719,10 +719,19 @@ on its own ghost stamp (tree table texel 6 w, `PainterTrees.GHOST_TEXEL`, signed
 camera's crown masses, which keep the full shader then, `PainterTreeFast.follow_fade`): the wash, a
 copy of the material under `painter_tree_*_glass.gdshader` (`TREE_GLASS`), drawn after the water
 (`GLASS_PRIORITY`). The camera pass drops a ghosted tree whole (`ghost_glass`; the sun pass keeps it,
-so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.3, `TREE_GLASS_PALE` paler. Round 5
-put a depth mask pass before the wash so a crown read as one even wash; round 11 dropped it, because
-from some frames of a held pond the mask's depth hid a ghosted tree that no wash then drew (a tree
-gone whole until the release). The cost: the veil is denser where ghosted crowns or strokes overlap.
+so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.3 in a luminous tint of the tree's
+own colour (`tree_glass_tint`: more saturated, lifted toward light at the same hue, a little toward
+white; round 5's mix toward a pale grey read as grey smoke once washes stacked). Round 5 put a depth
+mask pass before the wash so a crown read as one even wash; round 11 dropped it, because from some
+frames of a held pond the mask's depth hid a ghosted tree that no wash then drew (a tree gone whole
+until the release). Round 13 gets the even wash back through the stencil instead: both glass shaders
+carry `stencil_mode read, write, compare_not_equal, 2;` (`PainterTreeSettle.GLASS_STENCIL`) and
+`depth_draw_never`, so a screen pixel takes one wash however many strokes and ghosted crowns cover it,
+and the wash writes no depth, so it can never hide another tree. Godot's `stencil_mode` has no mask:
+the value is the whole stencil byte. The only other user is `TokenGhost.GROUND_STENCIL` (1, written by
+the ground in the opaque pass, read by the token ghost's line pass at render priority 8, before the
+glass passes overwrite it); `test_tree_settle` checks nothing else uses 2. Where ghosted crowns
+overlap, the farthest tree's wash wins (transparent passes draw back to front; the greens are close).
 Every uniform write on a built tree material goes through `PainterTreeSettle.set_param`, which also
 writes the material's wash, hung or cached, so the two never disagree. The glass passes collapse
 every other tree's vertices, and come off once the last ghost is back. Bare and burning materials have no

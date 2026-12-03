@@ -985,6 +985,7 @@ void fragment() {
 	}
 #endif
 #ifdef TREE_GLASS
+	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
 	ALPHA = tree_glass_alpha(v_ghost);
 #endif
 }

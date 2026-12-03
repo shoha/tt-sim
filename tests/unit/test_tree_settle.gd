@@ -4,6 +4,8 @@ extends GutTest
 ## the size reached) and the brush window's duck and hop (CanopyFade, painter_tree.gdshaderinc).
 
 const FRAME := 1.0 / 60.0
+## Folders the glass-stencil walk skips: vendored, generated or data, with no shader of ours.
+const _SKIP_DIRS := ["addons", "procgen", "libraries", "native", "docs", "tests", "export"]
 
 
 func after_each() -> void:
@@ -255,7 +257,7 @@ func test_the_ghost_hangs_its_glass_wash_and_takes_it_off() -> void:
 	assert_null(burn.next_pass, "no glass variant: the screen dither stays")
 	for path in [PainterTreeSettle.GLASS_BLOCK_SHADER, PainterTreeSettle.GLASS_STROKE_SHADER]:
 		var src := FileAccess.get_file_as_string(path)
-		assert_string_contains(src, "depth_draw_always", path)
+		assert_string_contains(src, "depth_draw_never", path)
 		assert_string_contains(src, "#define TREE_GLASS", path)
 	for body in ["painter_tree_stroke_body", "painter_tree_blockin_body"]:
 		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
@@ -289,3 +291,45 @@ func test_every_uniform_write_reaches_the_glass_wash() -> void:
 		assert_false(src.contains("glass_mask"), "no mask pass: " + path)
 	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
 	assert_false(inc.contains("glass_mask"), "no mask uniform")
+
+
+## Round 13: both glass passes draw a pixel once through the stencil (value GLASS_STENCIL, read and
+## written), with no depth writes and a luminous tint, and no other shader, material or script in
+## the
+## project uses that stencil value.
+func test_the_glass_wash_takes_each_pixel_once_through_its_own_stencil() -> void:
+	var mode := "stencil_mode read, write, compare_not_equal, %d;" % PainterTreeSettle.GLASS_STENCIL
+	var glass := [PainterTreeSettle.GLASS_BLOCK_SHADER, PainterTreeSettle.GLASS_STROKE_SHADER]
+	for path: String in glass:
+		assert_string_contains(FileAccess.get_file_as_string(path), mode, path)
+	assert_ne(PainterTreeSettle.GLASS_STENCIL, TokenGhost.GROUND_STENCIL, "not the ground's value")
+	for body in ["painter_tree_stroke_body", "painter_tree_blockin_body"]:
+		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
+		assert_string_contains(src, "ALBEDO = tree_glass_tint(ALBEDO, v_ghost);", body)
+	var files: Array[String] = []
+	_collect("res://", files)
+	assert_gt(files.size(), 50, "the walk found the project's shaders and scripts")
+	var value := ", %d;" % PainterTreeSettle.GLASS_STENCIL
+	var ref := "stencil_reference = %d" % PainterTreeSettle.GLASS_STENCIL
+	var others: Array[String] = []
+	for path: String in files:
+		if path in glass:
+			continue
+		for line in FileAccess.get_file_as_string(path).split("\n"):
+			var text := line.strip_edges()
+			if (text.begins_with("stencil_mode") and text.ends_with(value)) or text.contains(ref):
+				others.append("%s: %s" % [path, text])
+	assert_eq(others, [] as Array[String], "nothing else uses the glass stencil value")
+
+
+
+func _collect(dir_path: String, out: Array[String]) -> void:
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return
+	for sub in dir.get_directories():
+		if not sub.begins_with(".") and not sub in _SKIP_DIRS:
+			_collect(dir_path.path_join(sub), out)
+	for f in dir.get_files():
+		if f.get_extension() in ["gdshader", "gdshaderinc", "tres", "tscn", "gd"]:
+			out.append(dir_path.path_join(f))
