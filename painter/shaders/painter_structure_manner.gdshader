@@ -74,7 +74,7 @@ const vec3 WOOD_DARK = vec3(0.56, 0.51, 0.5);
 const vec3 WOOD_DRIP = vec3(0.8, 0.77, 0.8);
 const vec3 WOOD_SEAM = vec3(0.5, 0.4, 0.32);
 // A board wall's seam weight at every joint (round 14; round 5's broken seams, two joints in five,
-// were 1): soft in the shade, faint in the sun.
+// were 1): soft in the shade, lighter in the sun, where since round 15 it is the joint's only line.
 const float BOARD_SEAM = 0.6;
 const vec3 WOOD_OLIVE = vec3(0.9, 1.25, 0.29);
 const vec3 WOOD_LIFT = vec3(1.65, 1.65, 1.4);
@@ -387,9 +387,10 @@ vec4 p_quoin(vec2 f, float cr, float ul, float fw, float seed) {
 // the proud board's edge and a dark shadow line under it on the next, both broken; a butt joint
 // across half the boards, each at its own height; a few broad, sparse grain strokes along the
 // boards. `logs` 1 draws painted logs: each log's height wanders a quarter either way (round 5's
-// courses read metronomic) and no butt joints cross them. Returns (dark, light, the board's value
-// shift, the position up the board).
-vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs) {
+// courses read metronomic) and no butt joints cross them. `whole` 1 draws no joint of its own (no
+// shadow line, catch or butt joint): a painted board wall's seams are one whole line the caller draws
+// on both faces. Returns (dark, light, the board's value shift, the position up the board).
+vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs, float whole) {
 	float t = g.y / cr;
 	float k = floor(t + 0.5);
 	float jit = 0.34 + 0.16 * logs;
@@ -404,7 +405,7 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs) {
 	float brk = step(0.25, p_n2(vec2(g.x * 0.8, k), seed + 3.0));
 	float bl = mix(1.3, 2.6, h2);
 	float by = fract(g.x / bl + h * 3.0) * bl;
-	float butt = (1.0 - smoothstep(jw * 0.5, jw, by)) * step(0.5, h2) * step(0.05, abs(d)) * (1.0 - logs);
+	float butt = (1.0 - smoothstep(jw * 0.5, jw, by)) * step(0.5, h2) * step(0.05, abs(d)) * (1.0 - logs) * (1.0 - whole);
 	vec2 gs = p_strokes(g, cr * 0.5, 1.4, 0.3, 0.4, 0.6, seed + 7.0);
 	float dk = (smoothstep(0.62, 0.68, h) * mix(0.3, 0.6, fract(h * 13.1)) * dry + gs.x * 0.35) * tone + butt * 0.5;
 	float lt = ((1.0 - smoothstep(0.24, 0.3, h)) * mix(0.3, 0.55, fract(h * 17.3)) * dry + gs.y * 0.25) * tone;
@@ -414,8 +415,10 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs) {
 	// (A log's own gap line draws its joint: the lapped board's shadow and catch would band it.)
 	// The shadow line is whole and of one weight from foot to eave (round 14, the owner: "some of the
 	// plank seams are cut off"; its strength broke with `brk` along the board); the catch still breaks.
-	dk += shade * 0.55 * (1.0 - 0.8 * logs);
-	lt += lit_edge * 0.45 * (1.0 - 0.8 * logs);
+	// Round 15: on a painted board wall neither (`whole`): in the sun the catch, on beside the shadow
+	// line in a quarter of the board and off in the rest, and the line's dragged edge read as dashes.
+	dk += shade * 0.55 * (1.0 - 0.8 * logs) * (1.0 - whole);
+	lt += lit_edge * 0.45 * (1.0 - 0.8 * logs) * (1.0 - whole);
 	// How far up its board the point is, 0 at the joint below to 1 at the joint above (a log's
 	// round profile).
 	float b0 = bi + (p_hash(vec3(bi, seed, 31.0)) - 0.5) * jit;
@@ -651,7 +654,9 @@ void fragment() {
 			bool painted = wood_manner == 4;
 			float logs = painted && pattern == 2 ? 1.0 : 0.0;
 			// (Round 7: painted logs at 0.3, a whole darker log read as a stripe.)
-			vec4 bd = p_boards(g, cr, fw, 3.0 + acc * 17.0, painted ? (pattern == 3 ? 0.4 : 0.3) : 1.0, logs);
+			// (Round 15: a painted board wall's joints only the whole seam below, sun and shade alike.)
+			float whole = painted && pattern == 3 ? 1.0 : 0.0;
+			vec4 bd = p_boards(g, cr, fw, 3.0 + acc * 17.0, painted ? (pattern == 3 ? 0.4 : 0.3) : 1.0, logs, whole);
 			// (Round 13: a round log's facets carry their place in the course; a piece without it, a
 			// ledge or an older mesh, keeps the painted courses.)
 			bool round_log = logs > 0.5 && fwidth(v_fuv.w) > 1e-6;
@@ -1171,10 +1176,12 @@ void fragment() {
 		new_mid *= acc_l;
 		new_shd *= acc_s;
 		// A few seams and every log's gap a warm dark line; a board's seams faint in the sun, a log's
-		// gap softer there (round 5's sunlit logs read as corrugation).
+		// gap softer there (round 5's sunlit logs read as corrugation). Round 15: a board wall's sun seam
+		// is this one line too (p_boards draws none there), at three quarters of the shade's, 0.34.
 		float sm = wood_ridge.z * (pattern == 2 ? 0.85 : 0.75);
-		new_lit *= mix(vec3(1.0), WOOD_SEAM, sm * (pattern == 2 ? 0.55 : 0.45));
-		new_mid *= mix(vec3(1.0), WOOD_SEAM, sm * (pattern == 2 ? 0.55 : 0.45));
+		float sun_sm = sm * (pattern == 2 ? 0.55 : 0.75);
+		new_lit *= mix(vec3(1.0), WOOD_SEAM, sun_sm);
+		new_mid *= mix(vec3(1.0), WOOD_SEAM, sun_sm);
 		new_shd *= mix(vec3(1.0), WOOD_SEAM, sm);
 		// (At 0.42 the olive over the lilac read as straw, not moss.)
 		float wm = wood_moss * 0.65;
