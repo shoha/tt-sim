@@ -127,6 +127,12 @@ struct River {
 	// anchored_down never takes back a level it showed (the brink lookahead, the fall from the lip,
 	// no riffle at the pen). A settled derive never sets it, so settled output is unchanged.
 	bool steady = false;
+	// The steady solve's state, carried from landing to landing while held and dropped at the release
+	// (TerraDerive's visit copies it from the old river only while both are steady): the shown level's
+	// high-water mark and the face flag per MARK_M of arc, and the pinned lip's arc (-1 when none).
+	std::vector<double> mark;
+	std::vector<char> face;
+	double pin_s = -1.0;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).

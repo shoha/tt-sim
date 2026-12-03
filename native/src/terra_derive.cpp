@@ -660,6 +660,12 @@ void TerraDerive::solve_water(Pass &ps) {
 			}
 		}
 		r.steady = held && held_steady && r.anchored;
+		// The steady solve's marks and pin last the stroke: carried from a steady landing to the next,
+		// dropped otherwise (the release, a switch change).
+		const bool carry = r.steady && o != nullptr && o->steady;
+		r.mark = carry ? o->mark : std::vector<double>();
+		r.face = carry ? o->face : std::vector<char>();
+		r.pin_s = carry ? o->pin_s : -1.0;
 		if (need || (o != nullptr && o->steady != r.steady)) {
 			double recv = NAN;
 			if (r.recv_pond >= 0) {
