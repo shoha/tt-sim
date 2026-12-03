@@ -58,6 +58,12 @@ static var join := true
 ## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
 ## waits (the game, card perf-held-river).
 static var join_wait := false
+## True (card fall-handover-ground round 6): until the line is a river the pool stays the press's
+## own stub (POOL_STUB_M), never stretched to the pointer. Stretched, its level followed the lowest
+## ground the stub reached, so the press's pool drained step by step as the hand moved downhill
+## (1.35 to 0.30 m over five frames on the tier fall) and its last frame flooded the dip the river
+## then drained. False: the stub runs from the press to the pointer (the A/B).
+static var stub_fixed := true
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
@@ -311,7 +317,8 @@ func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Arr
 	var depth_m: float = WaterBody.DEPTH_M[clampi(_depth, 0, 2)]
 	if points.size() < 2 or StrokePath.line_length(points) < StrokePath.MIN_LENGTH_M:
 		var tip := points[points.size() - 1] if not points.is_empty() else _press
-		if _press.distance_to(tip) < POOL_STUB_M:
+		# Coherent (stub_fixed): the pool stays the press's own, never reaching toward the pointer.
+		if stub_fixed or _press.distance_to(tip) < POOL_STUB_M:
 			tip = _press + Vector2(POOL_STUB_M, 0.0)
 		points = PackedVector2Array([_press, tip])
 		widths = PackedFloat32Array([w, w])

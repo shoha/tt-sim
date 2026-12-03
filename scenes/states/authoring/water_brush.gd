@@ -849,10 +849,9 @@ func frame(brush: BrushTool) -> void:
 			live.river_frame(_held_line(brush), radius(brush.get_radius()))
 
 
-## A live river's held line, as the release would carve it (through_rises(); the ground is read
-## only where the line moved: held_ground()); as drawn with `held_through_rises` off. The move
-## eases in over ROUTE_EASE_FRAMES once the line is a river: the pool's stub moves nothing and
-## can flood a dip the river's moved tip drained in one frame (terraform.md, the press flash).
+## A live river's held line, as the release would carve it (through_rises(), reading the ground only
+## where the line moved; as drawn with `held_through_rises` off). With TerraWaterLive.stub_fixed off
+## the move eases in over ROUTE_EASE_FRAMES (the stretched stub flooded a dip; terraform.md).
 func _held_line(brush: BrushTool) -> PackedVector2Array:
 	var t := Time.get_ticks_usec()
 	var line := gesture.line()
@@ -864,7 +863,8 @@ func _held_line(brush: BrushTool) -> PackedVector2Array:
 	_held_points = line
 	var out := rises_moved(line, _held_ground, brush.ray_slant, brush.editor.map_scale())
 	var river := StrokePath.line_length(line) / brush.editor.map_scale() >= StrokePath.MIN_LENGTH_M
-	_route_frames = mini(_route_frames + 1, ROUTE_EASE_FRAMES) if river else 0
+	var step := ROUTE_EASE_FRAMES if TerraWaterLive.stub_fixed else _route_frames + 1
+	_route_frames = mini(step, ROUTE_EASE_FRAMES) if river else 0
 	if river and _route_frames < ROUTE_EASE_FRAMES:
 		out = eased_toward(line, out, float(_route_frames) / ROUTE_EASE_FRAMES)
 	held_usec = Time.get_ticks_usec() - t

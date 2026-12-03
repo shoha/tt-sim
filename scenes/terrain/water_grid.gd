@@ -17,6 +17,9 @@ extends Node3D
 ## painted water, which a held stroke's landings also follow (PainterWaterField, on a worker, a few
 ## frames behind). Wherever the painted water already draws a sample (its field texture holds
 ## water there) the grid discards it, so the stroke is one water: the grid only leads it at the tip.
+## Since card fall-handover-ground round 6 the painted water lands every held follow in its own
+## frame, so the grid draws nothing under the painted look (`painted_draws`) and only its layers
+## serve, the plants' give-way and the drop's hide.
 ## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
 ## TerraBridgeLive drives it.
 
@@ -44,6 +47,9 @@ const RELEASE_FADE_S := 0.5
 
 ## True while the plants' globals are on (tests; the render server's copy is not readable headless).
 static var plants_on := false
+## Whether the grid draws under the painted look (see _build): false while the painted water's held
+## follows are coherent (PainterWaterField.held_coherent; the in-run A/B sets both).
+static var painted_draws := false
 ## The layers a dropped grid handed the plants' give-way over on (hand_plants), kept alive here
 ## until release_plants() or the next grid's attach; null otherwise.
 static var _handed_layers: Texture2DArray = null
@@ -143,6 +149,11 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 	_layers = Texture2DArray.new()
 	_layers.create_from_images(_images)
 	_painted = painted != null and painted.shader != null
+	# Under the painted look the painted water lands each held follow before the frame is drawn
+	# (PainterWaterField.held_coherent), so the grid leads nowhere: it keeps its layers for the
+	# plants' give-way and draws nothing (card fall-handover-ground round 6: its tiles, drawn where
+	# the painted water was a frame or more behind, were the press's flat white slab).
+	visible = not _painted or painted_draws
 	if _painted:
 		_material = painted
 	else:

@@ -782,6 +782,30 @@ and no frame is taken back. Ruled out: deciding the moved line only past MIN_LEN
 the line as drawn, the first river frame sent unmoved (the flash moves one frame later, 30 blips / 15.0),
 and routing the stub's tip over 9 samples of the straight stub (flash unchanged, 25 / 12.5).
 
+Held water is temporally coherent (round 6, scored by the critic's frame-diff metric: pixels of the
+930 x 560 river crop that moved more than 12% from the frame before, reverting changes counted in full).
+The press strobe was three things on consecutive frames: the pool stub stretched from the press to the
+pointer, so its level followed the lowest ground it reached and the press's pool drained step by step
+(1.35 to 0.30 m over five frames) and then flooded the dip; the painted water's held follow landed one to
+three frames after the carve of the same derive, so each frame showed a new carve under the last frame's
+water (a dry basin, then a fill); and the water grid, leading in the painted material where the painted
+water lagged, drew a flat white slab over the basin. Now (switches for the A/B: `TerraWaterLive.stub_fixed`,
+`PainterWaterField.held_coherent`, `WaterGrid.painted_draws`): the pool stays the press's own stub until the
+line is a river, and the first river frame takes the whole routed line (the 8-frame ease would flood the
+dip from the line as drawn); a held follow lands before the frame it was taken in is drawn
+(`PainterWaterField._land_held` on `frame_pre_draw`, the worker running meanwhile), so carve and water of
+one derive always show together; the grid draws nothing under the painted look (its layers still drive
+the plants' give-way); and a held follow eases what it raises (`PainterWaterArrival.ease_held`): water that
+stood rises from the level it shows over `RISE_S`, new water rises from under its bed with `HELD_HEAD_S`
+(0.1 s) of its rise done, so a fresh carve's floor is wet in its first frame. A level that falls shows at
+once: eased down, the surface stood over the carve as a curtain of water. Fall off the tier (frame-diff
+maxima, main / round 5 / round 6): press to +0.5 s 33.4k / 38.6k / 20.4k px, whole hold 61.5k / 38.6k /
+22.7k, release to +1 s 66.0k / 13.6k / 10.5k. Flat river and pond unchanged (hold 5.5k / 6.0k; pond press
+28.8k / 28.5k, release 29.6k / 28.5k). Still open: the white sheet over the pool at the river switch
+(painted white from the derive's fall, f70 to f78), one flood and drain of the dip about 0.45 s into the
+hold (the derive's own), and the draw's lower reach landing 20k in a frame. Cost: the held landing's wait
+for the worker on the main thread, 1.3 to 5.5 ms a held frame (median about 2 ms; film run, rough).
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on

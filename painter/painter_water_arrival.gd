@@ -26,8 +26,10 @@ extends RefCounted
 ## in), not where the mesh's triangles meet the ground (round 3's zigzag along every bank). Only
 ## water that stood there before rises as a surface (the vertex stage lowers a sample whose rise is
 ## under its depth); new water's surface stands at its level and draws nothing until it comes. A
-## held frame never starts an arrival: what it changes shows its new level at once (hold()), so the
-## water follows the hand as before, and a rise in flight elsewhere goes on. The buried ring round
+## held frame eases what it changes (ease_held(), PainterWaterField.held_coherent): a level moves to
+## its new one over RISE_S from where it shows, and new water rises with a head start, so a held
+## stroke's water never jumps between frames; with the switch off it shows its new level at once
+## (hold()), and a rise in flight elsewhere goes on. The buried ring round
 ## new water carries its wet neighbour's rise, so the blend toward the shore stays under the bed
 ## until the front reaches it. first_t is when a landing's first new water shows: the stroke's
 ## preview and the hide of the plants in it wait for it (PainterWaterField.waiting).
@@ -64,6 +66,9 @@ const FILL_KNOTS := 8
 ## it at once, the edge bent where the rise handed over to the front: 0.0625 m off round).
 const FILL_FIRST_SHARE := 0.5
 const FILL_FIRST_PACE := 0.2
+## How much of a held frame's new water's rise is done in the frame it lands (s of RISE_S's
+## smoothstep: a quarter of its depth), so a fresh carve's floor is never shown dry (ease_held).
+const HELD_HEAD_S := 0.1
 
 const _PENDING := -2.0
 const _UNTIMED := -1.0
@@ -294,6 +299,62 @@ func hold(old_ew: PackedFloat32Array, f: WaterField, rect: Rect2i, clock: float)
 				data[2 * i + 1] = NONE_T
 				any = true
 	return any
+
+
+## A held frame, coherent (card fall-handover-ground round 6; any thread, `f` after its update over
+## `rect`, `old_depth` and `old_ew` its depth and drawn surface before): no water pops in. Water
+## that stood there rises from the level it shows now (a rise under way taken where it stands) to
+## its new one over RISE_S; new water rises from SINK_M under its bed with HELD_HEAD_S of its rise
+## already done, so the floor of a carve that lands with it is wet in that frame and the rest fills
+## over the next 10 or so. A level that falls, or water that went, shows at once (held_rise). False
+## when nothing was timed.
+func ease_held(
+	old_depth: PackedFloat32Array,
+	old_ew: PackedFloat32Array,
+	f: WaterField,
+	rect: Rect2i,
+	clock: float
+) -> bool:
+	var n := f.size.x * f.size.y
+	if old_depth.size() != n or old_ew.size() != n:
+		return false
+	_fit(f.size)
+	var r := rect.intersection(Rect2i(Vector2i.ZERO, size))
+	var ew := f.ew
+	var depth := f.depth
+	var ground := f.ground
+	var last := NONE_T
+	for z in range(r.position.y, r.end.y):
+		var row := z * size.x
+		for x in range(r.position.x, r.end.x):
+			var i := row + x
+			var y: float = ew[i]
+			if y == old_ew[i]:
+				continue
+			var from := ground[i] - SINK_M
+			var start := clock - HELD_HEAD_S
+			if old_depth[i] > 0.0:
+				from = old_ew[i] - left(i, clock)
+				start = clock
+			var rise := held_rise(depth[i], y, from)
+			data[2 * i] = rise
+			data[2 * i + 1] = start if rise != 0.0 else NONE_T
+			if rise != 0.0:
+				last = maxf(last, start)
+	if last == NONE_T:
+		return false
+	end_t = maxf(end_t, last + RISE_S)
+	return true
+
+
+## The rise a held frame times for a sample of `depth` (m) whose new level `y` it shows from `from`
+## (pure; ease_held): none where it holds no water now, the rise is under RISE_MIN_M, or the level
+## falls (a fall shows at once: eased down, the surface stood over the carve as a curtain of water
+## where its neighbours had gone, round 6's film).
+static func held_rise(depth: float, y: float, from: float) -> float:
+	if depth <= 0.0 or y - from < RISE_MIN_M:
+		return 0.0
+	return y - from
 
 
 func _fit(grid: Vector2i) -> void:
