@@ -1258,7 +1258,11 @@ also forced the full shader was removed on 2026-11-16 (owner decision, review bo
 a play view always draws the discard-free masses. Only authoring raises a fade now: while a map
 brush's window or the Village tool's cut is live (`CanopyFade.live()`, published with w above 0)
 `PainterTreeFast.follow_fade` puts the full shader on the camera masses, since those fades are
-discards; a shader swap compiles, so it happens only when one starts or ends. An event's tree (`take`) and the limb ribbons keep the full
+discards; a shader swap compiles, so it happens only when one starts or ends. The camera masses'
+material on the full shader sets `fast_look` (tree-swap, 2026-12-03), which skips the thinning,
+rim-break and bush-foot discards, so the swap back at a fade's end changes no pixel (it twinkled
+every crown in view for one frame before); slot 0's other uses and the shadow twin keep the full
+look. An event's tree (`take`) and the limb ribbons keep the full
 shaders and one node. Rules for a change to the block-in body: any new `discard` goes inside
 `#ifndef TREE_FAST ... #endif` (`tests/unit/test_painter_tree_fast.gd` cuts those regions out and
 asserts none is left); a new whole-fragment kill of a mass belongs in the vertex stage's TREE_FAST
