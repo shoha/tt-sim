@@ -29,8 +29,8 @@ func test_ease_runs_over_its_seconds_with_no_pop() -> void:
 	assert_lt(late, 0.05, "the last frames move the least")
 
 
-# Card tree-swap: two staggered leaves never fall fast together. At the old 0.3 s two pond-shore oaks
-# overlapped into one 11k px peak; the two crowns' summed per-frame step stays near one crown's.
+# Card tree-swap: two staggered leaves never fall fast together. At the old 0.3 s two pond-shore
+# oaks overlapped into one 11k px peak; two crowns' summed per-frame step stays near one crown's.
 func test_two_staggered_leaves_never_fall_fast_together() -> void:
 	var lv := PainterTreeSettle.LEAVE_EASE_S
 	var gap := PainterTreeSettle.LEAVE_STAGGER_S
