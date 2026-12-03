@@ -49,6 +49,9 @@ const CASTER_SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"
 ## False draws the switch-on ground with chunks as before the grid (MapSourceLoader reads it at
 ## the load): only for A/B looks and benches (tools/render_jobs), never set by the game.
 static var enabled := true
+## True leaves the tiles next to water out of air_range()'s low with the wet ones (wet_reach);
+## false leaves out only the tiles water stands in. A switch for A/B looks, never set by the game.
+static var air_skips_shoulders := true
 
 ## A fed held stroke's live heights (HeightEditor.external_derived: the document's grid, the
 ## derive's heights the document takes at the stroke's end), shared by reference while the stroke
@@ -263,15 +266,64 @@ func height_range() -> Vector2:
 ## then leaves the whole map's air where it was, while a sculpt of the dry ground still moves it.
 ## Vector2.ZERO for no tiles.
 func air_range() -> Vector2:
-	return air_span(_ranges, PackedInt32Array(_tiles.keys()), _wet_tiles, _water_low)
+	var wet := wet_reach(_wet_tiles, _tx) if air_skips_shoulders else _wet_tiles
+	return air_span(_ranges, PackedInt32Array(_tiles.keys()), wet, _water_low)
+
+
+## The tile lows behind air_range() for MapViewFit.log_range: the plain low, the lowest dry tile's,
+## the lowest tile's away from water (wet_reach), the 5th percentile of the dry tiles' lows, and the
+## wet and near-water tile counts.
+func air_report() -> String:
+	var near := wet_reach(_wet_tiles, _tx)
+	var plain := INF
+	var dry := INF
+	var away := INF
+	var lows := PackedFloat32Array()
+	var counts := Vector2i.ZERO
+	for t in _tiles:
+		plain = minf(plain, _ranges[t].x)
+		counts += Vector2i(_wet_tiles[t], near[t])
+		if _wet_tiles[t] == 0:
+			dry = minf(dry, _ranges[t].x)
+			lows.append(_ranges[t].x)
+		if near[t] == 0:
+			away = minf(away, _ranges[t].x)
+	lows.sort()
+	var p5 := lows[int(lows.size() * 0.05)] if not lows.is_empty() else INF
+	return (
+		"plain %.3f dry %.3f away %.3f p5 %.3f wet %d near %d of %d"
+		% [plain, dry, away, p5, counts.x, counts.y, _tiles.size()]
+	)
+
+
+## Per tile: 1 where water stands in it or in one of its eight neighbours, from per-tile wet flags
+## [param wet] on a grid [param tiles_x] tiles wide. A river's carve lowers its banks past the tile
+## the water stands in (measured: a dry tile beside a waist river dipped 0.23 m), so the tiles next
+## to water are left out of the air's low with it. Pure.
+static func wet_reach(wet: PackedByteArray, tiles_x: int) -> PackedByteArray:
+	var out := wet.duplicate()
+	if tiles_x <= 0:
+		return out
+	var rows := ceili(wet.size() / float(tiles_x))
+	for t in wet.size():
+		if wet[t] == 0:
+			continue
+		var tx := t % tiles_x
+		var ty := t / tiles_x
+		for y in range(maxi(ty - 1, 0), mini(ty + 2, rows)):
+			for x in range(maxi(tx - 1, 0), mini(tx + 2, tiles_x)):
+				if y * tiles_x + x < out.size():
+					out[y * tiles_x + x] = 1
+	return out
 
 
 ## The air's range over tiles [param tiles] with per-tile ranges [param ranges] (min, max) and wet
-## flags [param wet] (1 where water stands): the high is every tile's, the low the lowest dry
-## tile's. Water surfaces do not count while any tile is dry: a river's level sits most of a metre
-## below its banks (measured: a waist river 0.8 m, a pond 0.1 m), so the banks, which lie in dry
-## tiles beside it, are the better floor. With every tile wet the low is the lowest standing water
-## surface [param water_low], or the plain low when that is INF. Vector2.ZERO for no tiles. Pure.
+## flags [param wet] (1 where water stands, or near it: wet_reach): the high is every tile's, the
+## low the lowest dry tile's. Water surfaces do not count while any tile is dry: a river's level
+## sits most of a metre below its banks (measured: a waist river 0.8 m, a pond 0.1 m), so the
+## ground beyond its banks is the better floor. With every tile wet the low is the lowest standing
+## water surface [param water_low], or the plain low when that is INF. Vector2.ZERO for no tiles.
+## Pure.
 static func air_span(
 	ranges: PackedVector2Array, tiles: PackedInt32Array, wet: PackedByteArray, water_low: float
 ) -> Vector2:

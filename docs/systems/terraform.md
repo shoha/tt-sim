@@ -759,11 +759,28 @@ the pan bounds and the shadow bounds keep. The high is every tile's; the low is 
 with its `tile_range` at every landing). Water surfaces count only when every tile is wet
 (`GroundGrid.lowest_water`, from `water_records`): a waist river's level sits 0.8 m below its banks and
 a pond's 0.1 m below its rim (measured), and on the film's 1.5 m-range map taking the river's level
-still re-toned the upper map by -16 luma (against main's -17). A chunk-drawn map (terra off) keeps the
-plain range. Sculpting dry ground still moves the air over the 0.8 s ease (a 13.6 m hill: +5.7 luma
-over 1 s). In-run A/B switches: static `MapViewFit.air_skips_water` (false: main's rule),
-`air_follows` (false: the air holds its range) and `log_range` (prints each refit's two range reads,
-17 to 73 us together). The yellow halo on the new banks after a fall's release is not the air: with
+still re-toned the upper map by -16 luma (against main's -17). The tiles NEXT to a wet one are left
+out too (`GroundGrid.wet_reach`, the eight neighbours; round 2): the carve lowers its banks past the
+tile the water stands in, and on the film's 13 x 13 tile map a dry tile beside a waist river dipped
+0.34 m, which still re-toned the upper map by -7.3 luma. With the neighbours out the river leaves the
+air's range exactly where it was (8 wet tiles, 24 near water of 169): the upper-left corner changes
+-0.02 luma, hue 0.0, against main's -17.1 (+13.3 deg). A 5th-percentile low was the other candidate
+(it also gave 0 here) but would ignore a dig smaller than 5% of the map; the neighbour rule leaves a
+dry map's air the plain range, so a dig moves it unless it lies within one tile of water. A
+chunk-drawn map (terra off) keeps the plain range. Sculpting dry ground still moves the air over the
+0.8 s ease (a 13.6 m hill: +5.7 luma over 1 s). In-run A/B switches: static
+`MapViewFit.air_skips_water` (false: main's rule), `GroundGrid.air_skips_shoulders` (false: the wet
+tiles alone), `air_follows` (false: the air holds its range) and `log_range` (prints each refit's two
+range reads, 17 to 73 us together, and `GroundGrid.air_report()`: the plain, dry, away-from-water
+and 5th-percentile lows).
+
+The first water's whole-frame brightening at a pond's release is not the air either (round 2, unfixed):
+at release +0.40 and +0.46 s the frame steps +2.0 luma twice (the upper-left corner +24.8), with
+shadows off too, while no ground uniform the film probes changes (zone, shade, form, water weights,
+char, biome, `g_lit`, `water_present`). The frames show the trees across the upper map replaced (a
+large canopy gives way to a smaller tree and a rock): the first water re-tables the ground's layers
+(bed and shore join) and emits `ground_edited` over the whole grid, and by the frames the scatter
+re-lands different trees far from the pond (the path from the re-table to the scatter is not traced). Main has the same steps (+1.55, masked by its air retint). The yellow halo on the new banks after a fall's release is not the air: with
 the air held (`air_follows` false) it stays, as the bank's own colour; main's air retint only washed
 it out by +1 s.
 

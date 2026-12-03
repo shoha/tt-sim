@@ -108,7 +108,13 @@ func refit(eased := false) -> void:
 	var air := air_range() if air_follows or _fitted_air == Vector2.ZERO else _fitted_air
 	if log_range:
 		var usec := Time.get_ticks_usec() - started
-		print("MapViewFit: ground %s air %s in %d us" % [ground, air, usec])
+		var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+		var report := (
+			terrain.ground_grid.air_report()
+			if terrain != null and terrain.ground_grid != null
+			else ""
+		)
+		print("MapViewFit: ground %s air %s in %d us %s" % [ground, air, usec, report])
 	_fitted_ground = ground
 	_fitted_air = air
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
