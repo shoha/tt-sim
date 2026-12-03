@@ -64,6 +64,16 @@ const GHOST_EASE_S := 0.2
 ## WaterGrid.RELEASE_FADE_S, instead of all starting in one frame (round 18's film: a 44k px lurch
 ## in three frames on the river, brisk pairs on the pond).
 const REGROW_STAGGER_S := 0.35
+## A row the finished scatter drops by the water's own rule leaves on its own slower ease (round 21:
+## the new shore's wetness takes the tree density to 0 on rows up to about 2 m from the water,
+## outside the held water, so they stand through the hold and go once the scatter lands; round 20's
+## film showed two such crowns on the held water's 0.45 s shrink as one 20k px bell). From the size
+## it has, keep()'s curve stretched over LEAVE_EASE_S (no speed at either end), each leave starting
+## LEAVE_STAGGER_S after the last, nearest the brush window's last centre first, so two crowns never
+## shrink together. The CPU re-stamps such a row every frame (leave_keep, stamp_for, tick); a row
+## already shrinking in the held water keeps its own shrink.
+const LEAVE_EASE_S := 0.95
+const LEAVE_STAGGER_S := 0.3
 ## The ghost's glass passes (glass): drawn after the water and every other transparent surface.
 const GLASS_PRIORITY := 100
 ## The stencil value both glass passes read and write (stencil_mode read, write,
@@ -112,6 +122,12 @@ var _duck: Dictionary = {}
 var _leaving: Dictionary = {}
 ## The window's last ground centre (its regrow order after it is let go).
 var _centre := Vector3.ZERO
+## tree key -> [start second (INF while queued), size at the leave]: a slow leave (LEAVE_EASE_S).
+var _exit: Dictionary = {}
+## Slow leaves waiting for their start (_assign, at the next tick).
+var _queue: Array[Vector3i] = []
+## The earliest second the next slow leave may start.
+var _next_leave := 0.0
 ## The last logged count of trees the window reaches by foot, by crown, by crown only (log_settle).
 var _census := Vector3i.ZERO
 var _ticking := false
@@ -151,6 +167,19 @@ static func keep_at(stamp: float, now: float) -> float:
 	if stamp < 0.0:
 		return 1.0 - keep(now + stamp)
 	return 1.0
+
+
+## The share of its size a slow leave keeps at clock `now`: `k0` (its size at the leave) until
+## `start`, then k0 times keep()'s curve stretched over LEAVE_EASE_S, 0 from its end. Pure.
+static func leave_keep(start: float, k0: float, now: float) -> float:
+	var u := clampf((now - start) / LEAVE_EASE_S, 0.0, 1.0)
+	return k0 * pow(1.0 - u, 3.0) * (1.0 + 3.0 * u)
+
+
+## The shrink stamp that draws keep `k` at clock `now` (keep_at(stamp_for(k, now), now) is k; at 0
+## exactly the shrink's end, so the tree reads as gone). Pure.
+static func stamp_for(k: float, now: float) -> float:
+	return now - (PainterTrees.WATER_EASE_S if k <= 0.0 else since_for(k))
 
 
 ## How far a tree has faded `since` seconds into its ghost: 0 before, 1 from GHOST_EASE_S, a
@@ -308,8 +337,9 @@ func water(row: int, start: float) -> void:
 	_stamp(row, start if k >= 1.0 else now - since_for(k))
 
 
-## The tree of `key` leaves: it shrinks from the size it has (a running shrink goes on) and is
-## erased once the shrink has run (tick).
+## The tree of `key` leaves: a running shrink (the held water's) goes on; a standing tree queues a
+## slow leave from the size it has (LEAVE_EASE_S, started by _assign). Erased once its shrink has
+## run (tick).
 func leave(key: Vector3i) -> void:
 	var host := _host.get_ref() as PainterTrees
 	if host == null or not host.trees.has(key):
@@ -320,7 +350,11 @@ func leave(key: Vector3i) -> void:
 	_leaving[key] = true
 	if not shrinking(row):
 		var now := clock()
-		_stamp(row, now - since_for(keep_at(stamps.get(row, 0.0), now)))
+		var k0 := keep_at(stamps.get(row, 0.0), now)
+		if k0 > 0.0 and not _exit.has(key):
+			_exit[key] = [INF, k0]
+			_queue.append(key)
+		_stamp(row, stamp_for(k0, now))
 	_start()
 
 
@@ -329,6 +363,7 @@ func stay(key: Vector3i) -> void:
 	if not _leaving.has(key):
 		return
 	_leaving.erase(key)
+	_exit.erase(key)
 	var host := _host.get_ref() as PainterTrees
 	if host != null and host.trees.has(key):
 		_grow_from(host.trees[key]["row"], clock())
@@ -351,6 +386,7 @@ func forget(key: Vector3i, row: int) -> void:
 	_water.erase(row)
 	_duck.erase(row)
 	_leaving.erase(key)
+	_exit.erase(key)
 
 
 ## Forgets everything (the host's release).
@@ -360,6 +396,8 @@ func clear() -> void:
 	_water.clear()
 	_duck.clear()
 	_leaving.clear()
+	_exit.clear()
+	_queue.clear()
 
 
 ## How deep the brush window `window` (ground centre, radius; CanopyFade.brush_asked) reaches a tree
@@ -544,6 +582,31 @@ static func regrow_wait(press_delay: float) -> float:
 	return REGROW_STAGGER_S * (1.0 - clampf(press_delay / PainterTrees.WATER_STAGGER_S, 0.0, 1.0))
 
 
+## Gives each queued slow leave its start: nearest the brush window's last centre first, each
+## LEAVE_STAGGER_S after the one before (and never before `now`).
+func _assign(host: PainterTrees, now: float) -> void:
+	if _queue.is_empty():
+		return
+	var at := Vector2(_centre.x, _centre.z)
+	var keys: Array = _queue.filter(
+		func(k: Vector3i) -> bool: return _exit.has(k) and host.trees.has(k)
+	)
+	_queue.clear()
+	keys.sort_custom(
+		func(a: Vector3i, b: Vector3i) -> bool:
+			return _ground_at(host, a).distance_to(at) < _ground_at(host, b).distance_to(at)
+	)
+	for key: Vector3i in keys:
+		var start := maxf(now, _next_leave)
+		(_exit[key] as Array)[0] = start
+		_next_leave = start + LEAVE_STAGGER_S
+
+
+static func _ground_at(host: PainterTrees, key: Vector3i) -> Vector2:
+	var p: Vector3 = host.trees[key]["pos"]
+	return Vector2(p.x, p.z)
+
+
 func _start() -> void:
 	if _ticking or (stamps.is_empty() and ghosts.is_empty()):
 		return
@@ -566,16 +629,22 @@ func tick() -> void:
 				_regrow(row, now, _water[row])
 		_water.clear()
 	var dirty := {}
+	_assign(host, now)
 	for key: Vector3i in _leaving.keys():
 		if not host.trees.has(key):
 			_leaving.erase(key)
+			_exit.erase(key)
 			continue
 		var row: int = host.trees[key]["row"]
+		if _exit.has(key):
+			var e: Array = _exit[key]
+			_stamp(row, stamp_for(leave_keep(e[0], e[1], now), now))
 		if keep_at(stamps.get(row, 0.0), now) > 0.0:
 			continue
 		if host.erase_left(key, dirty):
 			continue
 		_leaving.erase(key)
+		_exit.erase(key)
 		_grow_from(row, now)
 	for row: int in stamps.keys():
 		var stamp: float = stamps[row]

@@ -29,6 +29,40 @@ func test_ease_runs_over_its_seconds_with_no_pop() -> void:
 	assert_lt(late, 0.05, "the last frames move the least")
 
 
+# Round 21: a row the finished scatter drops on the new shore leaves on its own slower ease, from
+# the size it has, and the stamp the CPU writes each frame draws exactly that size in the shaders.
+func test_a_dropped_row_leaves_slowly_from_rest_and_the_stamp_draws_its_size() -> void:
+	var lv := PainterTreeSettle.LEAVE_EASE_S
+	assert_between(lv, 0.9, 1.0, "the card's 0.9 to 1.0 s")
+	assert_gt(PainterTreeSettle.LEAVE_STAGGER_S, 0.0, "leaves are staggered")
+	assert_eq(PainterTreeSettle.leave_keep(INF, 0.8, 5.0), 0.8, "a queued leave holds its size")
+	assert_eq(PainterTreeSettle.leave_keep(10.0, 1.0, 9.0), 1.0, "whole before its start")
+	assert_almost_eq(PainterTreeSettle.leave_keep(10.0, 1.0, 11.0 + lv), 0.0, 1e-9, "gone at its end")
+	var prev := 1.0
+	var worst := 0.0
+	var first := 0.0
+	var t := 1.0 / 60.0
+	while t <= lv + 0.05:
+		var k := PainterTreeSettle.leave_keep(0.0, 1.0, t)
+		assert_true(k <= prev + 1e-6, "never grows back while it leaves (%.3f s)" % t)
+		worst = maxf(worst, prev - k)
+		if first == 0.0:
+			first = prev - k
+		prev = k
+		t += 1.0 / 60.0
+	assert_lt(first, 0.005, "starts from rest (first frame %.4f)" % first)
+	assert_lt(worst, 0.06, "the largest one-frame step at 60 fps (%.3f)" % worst)
+	for k: float in [1.0, 0.75, 0.3, 0.02, 0.0]:
+		var now := 1234.5
+		var drawn := PainterTreeSettle.keep_at(PainterTreeSettle.stamp_for(k, now), now)
+		assert_almost_eq(drawn, k, 1e-4, "the stamp draws keep %.2f" % k)
+	assert_eq(
+		PainterTreeSettle.keep_at(PainterTreeSettle.stamp_for(0.0, 50.0), 50.0),
+		0.0,
+		"a finished leave reads as gone, so tick erases it"
+	)
+
+
 func test_stagger_takes_the_deepest_first() -> void:
 	var deep := PainterTrees.water_delay(PainterTrees.WATER_STAGGER_DEPTH + 0.2)
 	var just := PainterTrees.water_delay(ScatterHide.DEPTH_M)
