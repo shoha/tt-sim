@@ -637,27 +637,6 @@ func test_points_drawn_on_a_rise_land_where_the_author_pointed() -> void:
 	assert_eq(WaterBrush.through_rises(hits, seen, Callable()), hits, "no view, no move")
 
 
-func test_a_held_line_reads_the_ground_only_at_its_new_points() -> void:
-	# Card fall-handover-ground: a live river's held frames route the line as the release does, and
-	# reuse the ground read under the points that did not move, so each frame reads only its tip.
-	var reads := [0]
-	var ground := func(p: Vector2) -> float:
-		reads[0] += 1
-		return 3.0 * clampf((2.0 - absf(p.y)) / 1.0, 0.0, 1.0)
-	var slant := func(_at: Vector3) -> Vector2: return Vector2(1.0, 0.0)
-	var line := PackedVector2Array()
-	for k in range(-20, 21):
-		line.append(Vector2(0.0, k * 0.5))
-	var before := line.slice(0, 30)
-	var first := WaterBrush.held_ground(before, PackedVector2Array(), PackedFloat32Array(), ground)
-	assert_eq(reads[0], 30, "a first frame reads every point")
-	before[29] = Vector2(0.3, before[29].y)
-	var grown := WaterBrush.held_ground(line, before, first, ground)
-	assert_eq(reads[0], 30 + 12, "the next reads the moved tip and the new points only")
-	var whole := WaterBrush.through_rises(line, ground, slant)
-	assert_eq(WaterBrush.rises_moved(line, grown, slant), whole, "the same line as one read")
-
-
 func test_a_gesture_over_walls_lands_every_part_in_one_entry() -> void:
 	# Card painter-water-climb-2: the author's gesture is not lost. The line over three walls lands
 	# as several streams, each running down from a crest, in ONE history entry.

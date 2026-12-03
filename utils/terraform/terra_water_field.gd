@@ -46,20 +46,6 @@ const FLOW_SPEED := 0.8
 ## of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step itself is white
 ## whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the blobs as it fades.
 const RIFFLE_WHITE := 0.9
-## A held landing's share of the way a river's level falls toward the derive's (card
-## fall-handover-ground round 8; held_level): 0.12 a frame closes 95 % of a fall in about 24 frames,
-## half a second, so a reach the tip window re-solves lower drains instead of dropping in one frame.
-const HELD_EASE := 0.12
-## The most a held landing raises a sample's white water (energy) or curtain share (steep): white
-## grows in over at least 8 frames (round 8: a switch's chute streaked the pool's front in one).
-const WHITE_GROW := 0.12
-
-## The held rules above on (the default) or off (a held landing shows the derive's own levels and
-## white, as a settled one does): the switch of an in-run A/B (round 9).
-static var held_rules := true
-## Which held rules run while held_rules is on, for a bisection (round 11): 1 the eased arc tables,
-## 2 the head pool's WL hold, 4 the white's grow.
-static var held_parts := 7
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -70,11 +56,6 @@ var timings := {}
 ## The rivers of the last update: {"id", "points", "arc", "hw", "depth", "widths", "total",
 ## "table", "steps"} each.
 var rivers: Array[Dictionary] = []
-## A held stroke's shown levels (card fall-handover-ground round 8; see update_from): per river id
-## its eased arc table's level, and per document sample of a held river's head pool the WL shown.
-## Replaced whole by each update (so a clone shares them), emptied by a settled one.
-var held_tables: Dictionary = {}
-var held_heads: Dictionary = {}
 
 ## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
 var _h := PackedFloat32Array()
@@ -90,17 +71,14 @@ func clone() -> TerraWaterField:
 	c.field = PainterWaterField.clone_field(field)
 	c.flow = flow.duplicate()
 	c.rivers = rivers
-	c.held_tables = held_tables
-	c.held_heads = held_heads
 	c.timings = timings.duplicate()
 	return c
 
 
 ## What moved in `derive` (main thread, the derive idle) since the last take() over `doc`'s grid:
 ## {"snap": snapshot()'s form, its arrays copies of the kept ones; "rect": the document samples
-## to redo (the whole grid on the first take), empty when nothing moved; "usec"}. `held`: a held
-## stroke's landing (the snapshot says so, and update_from eases its levels).
-func take(derive: Object, doc: MapDocument, held := false) -> Dictionary:
+## to redo (the whole grid on the first take), empty when nothing moved; "usec"}.
+func take(derive: Object, doc: MapDocument) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	var grid := Rect2i(Vector2i.ZERO, Vector2i(doc.samples_x(), doc.samples_z()))
 	var records: Dictionary = derive.call("water_records")
@@ -125,7 +103,6 @@ func take(derive: Object, doc: MapDocument, held := false) -> Dictionary:
 		"records": records,
 		"falls": falls,
 		"derive": derive,
-		"held": held,
 	}
 	return {"snap": snap, "rect": rect, "usec": Time.get_ticks_usec() - started}
 
@@ -237,18 +214,6 @@ static func snapshot(derive: Object) -> Dictionary:
 ## Redoes the field inside `dirty` (document samples) and what the rings and the shore reach from
 ## it, from `snap` (snapshot()) over `doc`'s grid; returns the sample rect whose outputs may have
 ## changed. Reads only `snap`, `doc`'s grid shape and this field, so it runs on any thread.
-##
-## A held landing (`snap.held`, card fall-handover-ground round 8) shows the derive's levels eased.
-## The tip window re-solves every level within 12 m of the tip each frame, and on a short line that
-## reaches the press's pool: on the tier fall it alternated between a chute from the pool's level
-## straight down into the dip (its whole length riffle white, the pool's surface a white slab) and
-## the whole head at 0.65 to 0.95 m under the pool (the pool drained in one frame), while the
-## settled river keeps the pool at its level and starts down beyond it. So, held: a river's head
-## pool (its first half width of arc, and the WL of the samples that close to its first point)
-## never falls, and every other level falls by HELD_EASE of the way a frame (held_level); rises
-## show at once (the arrival eases them). The riffle white is taken from the eased level, so a pool
-## held flat stays blue and a chute's white grows in with its slope. A settled landing shows the
-## derive's own and forgets the held levels.
 func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	var t0 := Time.get_ticks_usec()
 	var f := field
@@ -265,22 +230,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	if not rect.has_area():
 		return Rect2i()
 	f.ground = h
-	var held := held_rules and bool(snap.get("held", false))
-	rivers = _rivers_of(
-		snap.get("records", {}),
-		snap.get("falls", PackedFloat32Array()),
-		held_tables if held and held_parts & 1 else {}
-	)
-	if held:
-		var tables := {}
-		for river in rivers:
-			tables[river["id"]] = river["table"]["level"]
-		if held_parts & 2:
-			wl = _hold_heads(wl, h, rect)
-		held_tables = tables
-	else:
-		held_tables = {}
-		held_heads = {}
+	rivers = _rivers_of(snap.get("records", {}), snap.get("falls", PackedFloat32Array()))
 	var t1 := Time.get_ticks_usec()
 	var list := []
 	f._foot_rects = []
@@ -311,13 +261,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	f.foot = WaterFieldNative.foot_seams(f, rect.grow(1).intersection(grid))
 	var t2 := Time.get_ticks_usec()
 	var inner := rect.grow(WaterField.RING_MARGIN).intersection(grid)
-	var old_white: Array[PackedFloat32Array] = []
-	if held and held_parts & 4 and f.energy.size() == h.size() and f.steep.size() == h.size():
-		old_white = [f.energy.duplicate(), f.steep.duplicate()]
 	f._derive(inner)
-	if not old_white.is_empty():
-		f.energy = grown(old_white[0], f.energy, inner, f.size.x, WHITE_GROW)
-		f.steep = grown(old_white[1], f.steep, inner, f.size.x, WHITE_GROW)
 	var t3 := Time.get_ticks_usec()
 	var outer := inner.grow(WaterField.SHORE_MARGIN).intersection(grid)
 	f._shore(outer)
@@ -361,87 +305,9 @@ func _fill_args(h: PackedFloat32Array, wl: PackedFloat32Array) -> Dictionary:
 	}
 
 
-## The level a held landing shows for a sample (pure; update_from's held levels): `y` the derive's,
-## `was` the one shown before. Rises, dry water and a sample that was dry show `y` (`wet` false when
-## either is dry); a fall is held (`hold`, a head pool) or closes `a` of the way.
-static func held_level(y: float, was: float, wet: bool, hold: bool, a: float) -> float:
-	if not wet or y >= was:
-		return y
-	return was if hold else was + (y - was) * a
-
-
-## `now` with each sample of `rect` (a grid `stride` samples wide) raised at most `step` over `was`
-## (pure; a held landing's white grows in). Falls show at once.
-static func grown(
-	was: PackedFloat32Array, now: PackedFloat32Array, rect: Rect2i, stride: int, step: float
-) -> PackedFloat32Array:
-	for z in range(rect.position.y, rect.end.y):
-		var row := z * stride
-		if now.slice(row + rect.position.x, row + rect.end.x) == was.slice(
-			row + rect.position.x, row + rect.end.x
-		):
-			continue
-		for i in range(row + rect.position.x, row + rect.end.x):
-			if now[i] > was[i] + step:
-				now[i] = was[i] + step
-	return now
-
-
-## A held river's arc table level `lev` eased against the one shown before, `prev` (pure): over
-## `prev`'s length, and held flat at its last level over the first `hold_n` entries (the head pool,
-## which the switch from the press's stub finds two entries long), see held_level.
-static func held_levels(
-	lev: PackedFloat32Array, prev: PackedFloat32Array, hold_n: int, a: float
-) -> PackedFloat32Array:
-	if prev.is_empty():
-		return lev
-	var out := lev.duplicate()
-	for t in mini(out.size(), maxi(prev.size(), hold_n)):
-		out[t] = held_level(lev[t], prev[mini(t, prev.size() - 1)], true, t < hold_n, a)
-	return out
-
-
-## `wl` (document-grid WL) with the head pools of the rivers held last frame never falling (see
-## update_from): the samples inside `rect` within a half width (and a sample) of a held river's
-## first point keep the level shown before while they stay wet. Notes what it shows in held_heads.
-func _hold_heads(
-	wl: PackedFloat32Array, h: PackedFloat32Array, rect: Rect2i
-) -> PackedFloat32Array:
-	var f := field
-	var out := wl
-	var copied := false
-	var heads := held_heads.duplicate()
-	for river in rivers:
-		if not held_tables.has(river["id"]):
-			continue
-		var head: Vector2 = (river["points"] as PackedVector2Array)[0]
-		var r: float = float(river["hw"]) + f.step.x
-		var cells := _cells_of(head, head, r, f).intersection(rect)
-		for z in range(cells.position.y, cells.end.y):
-			for x in range(cells.position.x, cells.end.x):
-				if (f.origin + Vector2(x, z) * f.step).distance_to(head) > r:
-					continue
-				var i := z * f.size.x + x
-				var y := out[i]
-				if held_heads.has(i):
-					var was: float = held_heads[i]
-					var kept := held_level(y, was, y > h[i] and was > h[i], true, 0.0)
-					if kept != y:
-						if not copied:
-							out = out.duplicate()
-							copied = true
-						out[i] = kept
-						y = kept
-				heads[i] = y
-	held_heads = heads
-	return out
-
-
 ## The rivers of `records` (water_records()) with their fall steps from `falls` (falls()) and
-## arc tables; `held` (river id: level shown) eases a held stroke's (table()'s `prev`).
-static func _rivers_of(
-	records: Dictionary, falls: PackedFloat32Array, held: Dictionary = {}
-) -> Array[Dictionary]:
+## arc tables.
+static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for r: Dictionary in records.get("rivers", []):
 		var raw: PackedFloat32Array = r.get("pts", PackedFloat32Array())
@@ -467,9 +333,7 @@ static func _rivers_of(
 			"total": arc[-1],
 		}
 		river["steps"] = _steps(river, falls)
-		river["table"] = table(
-			river, line, river["steps"], held.get(river["id"], PackedFloat32Array())
-		)
+		river["table"] = table(river, line, river["steps"])
 		out.append(river)
 	return out
 
@@ -503,14 +367,7 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector
 ## WaterFieldStroke.table's arrays for a derived river: {"level", "energy", "core", "foot",
 ## "has_fall"} every TABLE_STEP of arc. The level is the carve's level line `line` (per point),
 ## and from each fall's lip WaterCarve.fall_shape's bank (today's soft lip) down to the lower level.
-## `prev`: a held stroke's level shown last frame (held_levels; the riffle white reads the eased
-## level).
-static func table(
-	river: Dictionary,
-	line: PackedFloat32Array,
-	steps: Array[Vector4],
-	prev := PackedFloat32Array()
-) -> Dictionary:
+static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vector4]) -> Dictionary:
 	var ts := WaterFieldStroke.TABLE_STEP
 	var count := int(ceil(float(river["total"]) / ts)) + 1
 	var lev := PackedFloat32Array()
@@ -568,8 +425,6 @@ static func table(
 			var none := foot[t] > WaterFieldStroke.NO_FOOT * 0.5
 			if absf(real) < WaterFieldStroke.FOOT_RANGE_M and (none or absf(d) < absf(foot[t])):
 				foot[t] = d
-	if not prev.is_empty():
-		lev = held_levels(lev, prev, int(ceil(float(river["hw"]) / ts)) + 1, HELD_EASE)
 	var carry := int(WaterFieldStroke.RIFFLE_CARRY_M / ts)
 	var rs := WaterFieldStroke.RIFFLE_SLOPE
 	for from in range(1, count - 1):
