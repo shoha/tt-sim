@@ -83,6 +83,12 @@ const SCATTER_HIDE := "res://utils/scatter_hide.gd"
 ## card terraform-p3-shore-and-rock). False is the GDScript WaterDressing as before (an A/B switch
 ## for looks and benches).
 static var derive_wet := true
+## Debug only (card live-fall-steady, the release bisect): the layers a live stroke's release skips
+## while it ends (`live_ending`, from TerraWaterLive._release to its _finish), a bitmask: 1 the
+## ground grid's upload and shade, 2 the painted water's follow (the falls' curtains and foam), 4
+## the water to play on and the grid tiles' settle, 8 the wet dressing and the paint, 16 the
+## release frame's finish_held. 0 (the default) skips none.
+static var debug_release_skip := 0
 
 ## Microseconds and samples of the last land(), by part (the held-stroke budget's timers): the
 ## native diff, the row writes, the queue, and the samples written.
@@ -136,6 +142,8 @@ var bed_msec := 0
 ## last derived), for the pen-to-pixel log; `live_wet` the document samples the stroke's landings
 ## moved the water of (the release's plant hide, TerraBridgeLive.drop).
 var live_hold := false
+## True from a live stroke's release until its end (TerraWaterLive._release to _finish).
+var live_ending := false
 var live_hid := false
 var live_usec: Dictionary = {}
 var live_flight := -1
@@ -275,14 +283,17 @@ func land(is_held: bool) -> Rect2i:
 	if live:
 		TerraBridgeLive.follow(self, rect)
 		live_usec["land_start"] = t_land
-	elif not is_held:
+	elif not is_held and not release_skips(4):
 		TerraBridgeLive.settle(self)
 	var wet := Rect2i()
 	if not is_held:
-		wet = _follow_bodies()
+		wet = _follow_bodies() if not release_skips(4) else Rect2i()
 		# The derive's own dressing, before the water lands (so its bed draws from this frame).
-		_derive_dressing()
-	if not (is_held and _land_held_paint()):
+		if not release_skips(8):
+			_derive_dressing()
+	if release_skips(8):
+		pass
+	elif not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
 			# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
@@ -308,6 +319,11 @@ func land(is_held: bool) -> Rect2i:
 	if live_usec.has("land_start"):
 		live_usec["land"] = Time.get_ticks_usec() - int(live_usec["land_start"])
 	return rect
+
+
+## True when a live stroke's release is ending and debug_release_skip holds `bit` (debug only).
+func release_skips(bit: int) -> bool:
+	return live_ending and live_hold and (debug_release_skip & bit) != 0
 
 
 ## True while a water conversion runs on its worker (land(); step() or finish_water() lands it).
@@ -362,7 +378,7 @@ func heights_only() -> Rect2i:
 	var grid := terrain.ground_grid if terrain != null else null
 	var fields := session.take_fields_changed()
 	var shade := session.take_shade_changed()
-	if grid != null:
+	if grid != null and not release_skips(1):
 		grid.upload(changed, fields, derive)  # Its own timers: last_upload_usec, last_layers.
 		grid.shade(shade, derive)
 	if not changed.has_area():
@@ -445,6 +461,8 @@ func land_held(rect: Rect2i) -> bool:
 ## GDScript dressing waited for the release too), and the load once the Painted stages are on.
 ## Returns the document rect that moved (last_wet_usec times it).
 func land_wet() -> Rect2i:
+	if release_skips(8):
+		return Rect2i()
 	var rect := session.take_wet_changed() if session != null else Rect2i()
 	var derive := session.settled_derive() if session != null else null
 	if not wet_derived():
@@ -589,6 +607,8 @@ func water_view() -> Object:
 ## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
 ## settled landing's new water arrives (card terraform-p3-arrival).
 func _follow_water(is_held: bool) -> void:
+	if release_skips(2):
+		return
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:

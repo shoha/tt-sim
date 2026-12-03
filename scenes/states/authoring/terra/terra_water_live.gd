@@ -394,6 +394,7 @@ func _release() -> bool:
 	var te := _terra()
 	var e := te._editor()
 	var t0 := Time.get_ticks_usec()
+	_bridge_set("live_ending", true)
 	e.heights.ending_external()
 	if defer and _id >= 0 and not _sent.is_empty():
 		_ending = true
@@ -434,7 +435,7 @@ func _release_frame() -> void:
 	if _release_step == 1:
 		if bridge != null and s.held_pending() and bool(s._derive.call("is_busy")):
 			return
-		if bridge != null:
+		if bridge != null and not bridge.release_skips(16):
 			bridge.finish_held(false)
 		_release_step = 2
 		last_end_usec["finish_held"] = Time.get_ticks_usec() - t0
@@ -469,6 +470,7 @@ func _finish() -> void:
 	var record := e.heights.end_external()
 	var t2 := Time.get_ticks_usec()
 	_bridge_set("live_hold", false)
+	_bridge_set("live_ending", false)
 	last_end_usec.merge({"convert_land": t1 - t0, "external": t2 - t1})
 	if defer:
 		# (The gesture's record goes on the next frame: 4-7 ms of its own.)
