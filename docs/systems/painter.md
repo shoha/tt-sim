@@ -1258,7 +1258,13 @@ also forced the full shader was removed on 2026-11-16 (owner decision, review bo
 a play view always draws the discard-free masses. Only authoring raises a fade now: while a map
 brush's window or the Village tool's cut is live (`CanopyFade.live()`, published with w above 0)
 `PainterTreeFast.follow_fade` puts the full shader on the camera masses, since those fades are
-discards; a shader swap compiles, so it happens only when one starts or ends. The camera masses'
+discards; a shader swap compiles, so it happens only when one starts or ends. The Water tool's
+cutaway lingers (`CanopyFade.linger`, on by default; owner approved 2026-12-03, board 169,
+"Good"): while a Water stroke is held the soft cutaway follows the stroke's whole trail, after
+the release it stays open `linger_hold_s` (3 s), then closes over `linger_close_s` (1.5 s), so
+the water just drawn stays visible under the crowns. Water strokes only; other brushes keep the
+short close. `CanopyFade.probe_rest` (C, a thin resting window along the released water that
+stays while the Water tool is active) is an unfinished spike, off by default. The camera masses'
 material on the full shader sets `fast_look` (tree-swap, 2026-12-03), which skips the thinning,
 rim-break and bush-foot discards, so the swap back at a fade's end changes no pixel (it twinkled
 every crown in view for one frame before); slot 0's other uses and the shadow twin keep the full

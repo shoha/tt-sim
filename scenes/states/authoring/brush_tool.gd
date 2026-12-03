@@ -178,6 +178,8 @@ var _stroke_exposure: float = 0.0
 ## the sound follows the pointer as a dab stroke's does.
 var _own_gesture: bool = false
 var _sound_at: Vector3 = Vector3.INF
+## The mode that last drew a live Water stroke (card canopy-water: CanopyFade.water_tool).
+var _water_mode: BrushMode = null
 
 
 ## What an input event means to the brush, given whether the mode `picks` targets, whether a
@@ -284,6 +286,8 @@ func _exit_tree() -> void:
 
 ## Lets go of the canopy fade's brush window and the Village tool's cut (they close over time).
 func _release_canopy() -> void:
+	CanopyFade.water_tool = false
+	CanopyFade.water_doc = null
 	CanopyFade.clear_brush()
 	CanopyFade.clear_cut()
 
@@ -774,6 +778,11 @@ func _structure_ray() -> Dictionary:
 ## held under `fade_held_only` or CanopyFade.held_only (card tree-settle round 16: no window
 ## before the press), lets it close.
 func _update_fade() -> void:
+	# Card canopy-water: the trail and its rest window belong to the Water tool alone.
+	if _live_water():
+		_water_mode = mode
+	CanopyFade.water_tool = _active and editor != null and mode == _water_mode
+	CanopyFade.water_doc = editor.document if CanopyFade.water_tool else null
 	var held := fade_held_only or CanopyFade.held_only
 	if _active and mode.fades and hit != Vector3.INF and (pressed or not held):
 		var focus := mode.fade_focus(self)
