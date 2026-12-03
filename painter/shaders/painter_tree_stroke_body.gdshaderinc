@@ -1221,10 +1221,6 @@ void vertex() {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
-	// Card canopy-water B: the tree makes way for lasting water (CanopyFade.probe_canopy).
-	if (canopy_ways_n > 1.5) {
-		VERTEX = tree_make_way(VERTEX, MODEL_MATRIX[3].xyz, VIEW_MATRIX, INV_VIEW_MATRIX);
-	}
 #ifdef TREE_GLASS
 	if (!tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)) {
 		VERTEX = vec3(0.0, 0.0, 1.0e4);

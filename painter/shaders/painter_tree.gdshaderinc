@@ -91,69 +91,11 @@ uniform float brush_duck = 1.0;
 // the parting canopy (C, tree_part: no transparency, the trees lean out of the camera's line to the
 // brush). B and C read the window's eased strength from canopy_fade_view.w (CanopyFade).
 uniform float window_mode = 2.0;
-// Card canopy-water A (CanopyFade.probe_linger): the stroke's trail, (centre, ring radius) per point,
-// its count 0 when off; tree_cutaway measures to the trail's segments instead of the brush's centre.
+// Card canopy-water A (CanopyFade.probe_linger): the Water stroke's trail, (centre, open share) per
+// point (a stroke piece's first point stored as -1 - share), its count 0 when off; tree_cutaway
+// measures to the trail's segments instead of the brush's centre (trail_across).
 uniform vec4 canopy_trail[32];
 uniform float canopy_trail_n = 0.0;
-// Card canopy-water B (CanopyFade.probe_canopy): lasting water, (x, z, half width, start second) per
-// point, the half width negative on a stroke's first point, and the clock its eases run on.
-uniform vec4 canopy_ways[64];
-uniform float canopy_ways_n = 0.0;
-uniform float canopy_way_clock = 0.0;
-const float TREE_WAY_EASE_S = 1.2;
-const float TREE_WAY_STAGGER_S = 0.5;
-const float TREE_WAY_CROWN = 3.0;
-const float TREE_WAY_LEAN = 2.5;
-
-// Card canopy-water B: the view-space vertex `vertex_view` of the tree whose foot is world `origin`,
-// moved so the tree makes way for the lasting water (canopy_ways): its crown leans away from the
-// nearest water, bent from the foot (quadratic up the stem, full at 6 m), and draws in (at most a
-// quarter narrower and a fifth lower) by how far it overhung; it keeps 15 to 50 percent of a crown's
-// reach over the water by a hash of its foot, so the gap is irregular. Each tree eases on the
-// give-way's law (1 - t)^3 (1 + 3 t) over TREE_WAY_EASE_S, the nearest first (TREE_WAY_STAGGER_S
-// over 6 m). A tree standing in the water is left to the scatter, which removes it. Every variant
-// (the fast masses too) and both passes, so the shadows follow.
-vec3 tree_make_way(vec3 vertex_view, vec3 origin, mat4 view_matrix, mat4 inv_view_matrix) {
-	int n = int(canopy_ways_n + 0.5);
-	vec2 foot = origin.xz;
-	float best = 1.0e6;
-	vec4 hit = vec4(0.0);
-	for (int i = 1; i < 64; i++) {
-		if (i >= n) {
-			break;
-		}
-		vec4 b = canopy_ways[i];
-		if (b.z < 0.0) {
-			continue;
-		}
-		vec4 a = canopy_ways[i - 1];
-		vec2 ab = b.xy - a.xy;
-		float t = clamp(dot(foot - a.xy, ab) / max(dot(ab, ab), 1.0e-6), 0.0, 1.0);
-		vec2 d = foot - (a.xy + ab * t);
-		float len = length(d);
-		if (len < best) {
-			best = len;
-			hit = vec4(d / max(len, 1.0e-4), abs(b.z), b.w);
-		}
-	}
-	float over = hit.z + TREE_WAY_CROWN - best;
-	if (over <= 0.0 || best < hit.z * 0.6) {
-		return vertex_view;
-	}
-	float key = fract(sin(dot(foot, vec2(12.9898, 78.233))) * 43758.5453);
-	float wait = TREE_WAY_STAGGER_S * clamp((best - hit.z) / 6.0, 0.0, 1.0);
-	float t = clamp((canopy_way_clock - hit.w - wait) / TREE_WAY_EASE_S, 0.0, 1.0);
-	float e = 1.0 - (1.0 - t) * (1.0 - t) * (1.0 - t) * (1.0 + 3.0 * t);
-	float close = clamp(over / (TREE_WAY_CROWN + hit.z), 0.0, 1.0) * e;
-	float push = clamp(over - TREE_WAY_CROWN * (0.15 + 0.35 * key), 0.0, TREE_WAY_LEAN) * e;
-	vec3 w = (inv_view_matrix * vec4(vertex_view, 1.0)).xyz;
-	float h = w.y - origin.y;
-	float up = clamp(h / 6.0, 0.0, 1.2);
-	vec2 rel = (w.xz - foot) * (1.0 - 0.25 * close * smoothstep(0.2, 1.0, up));
-	w.xz = foot + rel + hit.xy * push * up * up;
-	w.y = origin.y + (h > 0.0 ? h * (1.0 - 0.2 * close) : h);
-	return (view_matrix * vec4(w, 1.0)).xyz;
-}
 const float TREE_CUTAWAY_R = 1.3;
 const float TREE_CUTAWAY_EDGE = 0.3;
 const float TREE_PART_R = 1.2;
@@ -1164,6 +1106,9 @@ float cutaway_ign(vec2 frag) {
 
 // Card canopy-water A: (across, ahead) of world point `wp` to the nearest segment of the trail, as
 // tree_cutaway measures them to the brush's centre: across in the view plane, ahead along `back`.
+// Across is divided by the open share interpolated along the segment (the points' w), so each point
+// opens its own disc at its own pace and a thin share draws a thin window; a piece's first point
+// (w below -0.5) joins no segment to the point before it.
 vec2 trail_across(vec3 wp, vec3 back) {
 	vec2 best = vec2(1.0e6, 0.0);
 	int n = int(canopy_trail_n + 0.5);
@@ -1171,13 +1116,22 @@ vec2 trail_across(vec3 wp, vec3 back) {
 		if (i >= n) {
 			break;
 		}
-		vec3 a = canopy_trail[max(i - 1, 0)].xyz;
-		vec3 ab = canopy_trail[i].xyz - a;
+		vec4 pb = canopy_trail[i];
+		bool start = pb.w < -0.5;
+		vec4 pa = start ? pb : canopy_trail[max(i - 1, 0)];
+		float ob = start ? -pb.w - 1.0 : pb.w;
+		float oa = pa.w < -0.5 ? -pa.w - 1.0 : pa.w;
+		vec3 a = pa.xyz;
+		vec3 ab = pb.xyz - a;
 		vec3 ab_p = ab - back * dot(ab, back);
 		float t = clamp(dot(wp - a, ab_p) / max(dot(ab_p, ab_p), 1.0e-6), 0.0, 1.0);
+		float o = mix(oa, ob, t);
+		if (o <= 0.001) {
+			continue;
+		}
 		vec3 d = wp - (a + ab * t);
 		float ahead = dot(d, back);
-		float across = length(d - back * ahead);
+		float across = length(d - back * ahead) / o;
 		if (across < best.x) {
 			best = vec2(across, ahead);
 		}

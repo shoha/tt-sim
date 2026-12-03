@@ -59,6 +59,10 @@ const STEADY_MAX_STEP := 1.0 / 14.0
 const CUT_INNER := 0.6
 const CUT_BARK := 1.5
 const CUT_BEHIND_M := 0.5
+## Card canopy-water C: the shaders' TREE_CUTAWAY_R (the window's front over the radius), and the
+## water dressing's bed byte from which a sample counts as water (rest_points).
+const CUTAWAY_R := 1.3
+const REST_BED := 128
 
 ## False holds the eye view's near fade and the ghost's range fade off (EyeCanopy), the way the
 ## orbit view has them; on by default. A switch for render probes (before and after stills).
@@ -95,40 +99,54 @@ static var _cut_open := 0.0
 static var _shown := Vector4.ZERO
 static var _shown_open := 0.0
 
-## Card canopy-water (a probe: two options for the owner, both off by default). A river or pond
-## drawn through a forest vanished under the canopy once the pen lifted, because the cutaway closed
-## about 0.45 s after the release (water audit 1203). Both options read the stroke's TRAIL: the
-## centres the pressed brush passed, `trail_step_m` apart, its current centre last (`_trail`,
-## (centre, radius)). A, probe_linger: the cutaway opens along the whole trail (the shaders'
-## tree_cutaway measures to the trail's segments instead of the brush's centre, same soft
-## oval), stays open
-## `linger_hold_s` after the release, then closes over `linger_close_s`.
-## B, probe_canopy: the released trail stays as lasting water (`_ways`), and the trees whose crowns
-## overhang it lean and shrink their crowns away from it (the shaders' tree_make_way), the nearest
-## first, from `way_delay_s` after the release, on the give-way's ease.
-## painter_trees pushes the uniforms whenever `water_version` moves (water_params).
+## Card canopy-water (probes for the owner, off by default). A river or pond drawn through a forest
+## vanished under the canopy once the pen lifted, because the cutaway closed about 0.45 s after the
+## release (water audit 1203). A, probe_linger: while a Water stroke is held the cutaway opens along
+## its TRAIL (the centres the pressed brush passed, `trail_step_m` apart, its current centre last;
+## the shaders' trail_across measures to the trail's segments, same soft oval), stays open
+## `linger_hold_s` after the release, then closes over `linger_close_s`. Every opening eases at the
+## close's rate: the window's envelope (`_trail_open`) and each point's own open share (the trail's
+## w), so a point the pen jumps to opens over linger_close_s, never in one frame (critic r1 P1-1). A
+## close starts only once the window has been unwanted for `linger_debounce_s`, and a press within
+## the linger goes on the same trail, as a new piece (P1-2's blink).
+## C, probe_rest (with A): after the hold the window settles over `rest_settle_s` to a thin
+## one along the released water itself, found in the document's water (rest_points: each
+## trail point moved to the middle of the water's cross-section, `rest_share` of its width), and
+## stays while the Water tool is active (`water_tool`, set by the brush tool each frame); with
+## another tool or in play it closes softly. painter_trees pushes the trail whenever
+## `water_version` moves (water_params).
 static var probe_linger := false
-static var probe_canopy := false
+static var probe_rest := false
 static var trail_step_m := 1.5
 static var linger_hold_s := 3.0
 static var linger_close_s := 1.5
-static var way_delay_s := 0.6
+static var linger_debounce_s := 0.3
+static var rest_settle_s := 1.5
+static var rest_share := 0.4
+static var water_tool := false
+static var water_doc: MapDocument = null
 static var water_version := 0
+## The trail: (centre, open share 0 to 1) per point, a piece's first point stored as -1 - share.
 static var _trail := PackedVector4Array()
-## A's strength, 0 to 1 (linear; published as a smoothstep) and the seconds it still holds open.
+## The ring's radius (the last pressed one), as published while the trail shows.
+static var _trail_r := 0.0
+## C: the rest window, (centre, open share) per trail point, empty until found; its settle 0 to 1.
+static var _rest := PackedVector4Array()
+static var _rest_t := 0.0
+## A's envelope, 0 to 1 (linear; published as a smoothstep), the seconds the hold still keeps it
+## open, the seconds it has been unwanted, and whether the next press starts a new piece.
 static var _trail_open := 0.0
 static var _linger_left := 0.0
-## B: (x, z, half width, start second), the half width negative on a stroke's first point.
-static var _ways := PackedVector4Array()
-static var _way_clock := 0.0
-static var _way_until := 0.0
+static var _unwanted_s := 0.0
+static var _let_go_s := 0.0
+static var _piece := false
 
 
 ## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
 ## view plane), or moves it there while it is open.
 static func set_brush(centre: Vector3, radius: float) -> void:
-	if radius > 0.0 and (probe_linger or probe_canopy):
-		_trail_add(centre, radius, _brush_asked.w <= 0.0)
+	if radius > 0.0 and probe_linger and water_tool:
+		_trail_add(centre, radius)
 	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
 	if _brush_asked.w <= 0.0:
 		return
@@ -142,7 +160,10 @@ static func set_brush(centre: Vector3, radius: float) -> void:
 ## Lets the brush window close (it shrinks back over BRUSH_CLOSE_S).
 static func clear_brush() -> void:
 	if _brush_asked.w > 0.0 and _trail.size() > 0:
-		_trail_release()
+		# A: the hold runs from the release; a press again goes on as a new piece.
+		_linger_left = linger_hold_s
+		_let_go_s = 0.0
+		_piece = true
 	_brush_asked = Vector4.ZERO
 	_brush_hop = Vector4.ZERO
 
@@ -162,6 +183,13 @@ static func reset_windows() -> void:
 	_shown_open = 0.0
 	_last_brush = Vector4(INF, INF, INF, INF)
 	_last_cut = Vector4(INF, INF, INF, INF)
+	_trail.clear()
+	_rest.clear()
+	_trail_open = 0.0
+	_linger_left = 0.0
+	_unwanted_s = 0.0
+	_piece = false
+	water_version += 1
 
 
 ## Whether a window open at `from` would jump to reach `to` (centre, radius): its centre moves
@@ -292,15 +320,12 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		brush = step_steady(seconds, ease.x, ease.y)
 		strength = steady_strength()
 		if probe_linger and _trail.size() > 0:
-			# A: the trail holds the window open past the release, the ring's radius at its last point.
-			_step_linger(seconds)
-			if _trail_open > 0.0:
-				brush = _trail[_trail.size() - 1]
-				strength = maxf(strength, smoothstep(0.0, 1.0, _trail_open))
-	if probe_canopy:
-		_way_clock += maxf(seconds, 0.0)
-		if _way_clock <= _way_until + maxf(seconds, 0.0):
-			water_version += 1
+			# A: the trail's own envelope, at the ring's radius at its head, replaces the steady window.
+			step_trail(seconds)
+			if _trail.size() > 0:
+				var head := _trail[_trail.size() - 1]
+				brush = Vector4(head.x, head.y, head.z, _trail_r)
+				strength = smoothstep(0.0, 1.0, _trail_open)
 	if brush != _last_brush:
 		_last_brush = brush
 		RenderingServer.global_shader_parameter_set(GLOBAL_BRUSH, brush)
@@ -318,80 +343,191 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	_push_view(Vector4(back.x, back.y, back.z, strength))
 
 
-## The probes' tree uniforms (card canopy-water): A's trail while probe_linger is on, B's lasting
-## water and its clock, each array padded to the shaders' size (32 and 64).
+## The probe's tree uniforms (card canopy-water): A's trail as drawn (trail_points) while
+## probe_linger is on, padded to the shaders' 32.
 static func water_params() -> Dictionary:
-	var trail := _trail.duplicate() if probe_linger else PackedVector4Array()
+	var trail := trail_points() if probe_linger else PackedVector4Array()
 	var trail_n := trail.size()
 	trail.resize(32)
-	var ways := _ways.duplicate()
-	var ways_n := ways.size()
-	ways.resize(64)
-	return {
-		&"canopy_trail": trail,
-		&"canopy_trail_n": float(trail_n),
-		&"canopy_ways": ways,
-		&"canopy_ways_n": float(ways_n),
-		&"canopy_way_clock": _way_clock,
-	}
+	return {&"canopy_trail": trail, &"canopy_trail_n": float(trail_n)}
 
 
-## Adds the pressed brush's centre to the trail (a new stroke when `fresh`): a new point once the
-## brush is `trail_step_m` past the one before the last, else the last point follows the brush, so
-## the trail always ends at the ring. Halves the points past 32, keeping the last.
-static func _trail_add(centre: Vector3, radius: float, fresh: bool) -> void:
-	if fresh:
-		_trail.clear()
-	var point := Vector4(centre.x, centre.y, centre.z, radius)
+## A's envelope, 0 to 1 (linear). For tests.
+static func trail_open() -> float:
+	return _trail_open
+
+
+## The trail as the shaders draw it: during C's settle each point eased from the trail toward its
+## rest (centre and open share on a smoothstep of the settle), a piece's first point kept marked.
+static func trail_points() -> PackedVector4Array:
+	if _rest.size() != _trail.size():
+		return _trail
+	var e := smoothstep(0.0, 1.0, _rest_t)
+	var out := PackedVector4Array()
+	for i in _trail.size():
+		var p := _trail[i]
+		var q := _rest[i]
+		var at := Vector3(p.x, p.y, p.z).lerp(Vector3(q.x, q.y, q.z), e)
+		out.append(trail_point(at, lerpf(open_of(p), q.w, e), is_start(p)))
+	return out
+
+
+## A trail point at `at` open `open` (0 to 1), marked as a piece's first point when `start`. Pure.
+static func trail_point(at: Vector3, open: float, start: bool) -> Vector4:
+	var o := clampf(open, 0.0, 1.0)
+	return Vector4(at.x, at.y, at.z, -1.0 - o if start else o)
+
+
+## A trail point's open share, 0 to 1. Pure.
+static func open_of(point: Vector4) -> float:
+	return -point.w - 1.0 if point.w < -0.5 else point.w
+
+
+## Whether a trail point starts a piece (no segment joins it to the point before). Pure.
+static func is_start(point: Vector4) -> bool:
+	return point.w < -0.5
+
+
+## Adds the pressed Water brush's centre to the trail: a new point once the brush is
+## `trail_step_m` past the one before the head, else the head follows the brush, so the trail
+## always ends at the ring. A point keeps the head's open share while the pen glides on, takes
+## the share of the point before when the head comes back near it, and starts at 0 (then opens
+## at the close's rate) when the pen hopped further than the ring. A press after a release goes
+## on as a new piece, unless it comes back within linger_debounce_s where the pen let go.
+## Halves the points past 32, keeping the pieces' ends.
+static func _trail_add(centre: Vector3, radius: float) -> void:
+	_trail_r = radius
+	if _trail.is_empty():
+		_rest.clear()
+		_piece = false
+		_trail.append(trail_point(centre, 1.0, false))
+		water_version += 1
+		return
+	var fresh := _piece
+	if _piece:
+		_piece = false
+		if not _rest.is_empty():
+			_trail = trail_points()
+			_rest.clear()
 	var n := _trail.size()
-	var before := _trail[n - 2] if n >= 2 else Vector4.INF
-	if n >= 2 and Vector3(before.x, before.y, before.z).distance_to(centre) < trail_step_m:
-		_trail[n - 1] = point
+	var head := _trail[n - 1]
+	var hop := Vector3(head.x, head.y, head.z).distance_to(centre) > radius
+	var before := _trail[n - 2] if n >= 2 and not is_start(head) else Vector4.INF
+	var near_before := is_finite(before.x)
+	if near_before:
+		near_before = Vector3(before.x, before.y, before.z).distance_to(centre) < trail_step_m
+	if fresh and (hop or _let_go_s >= linger_debounce_s):
+		_trail.append(trail_point(centre, 0.0, true))
+	elif near_before:
+		var keep := open_of(before) if hop else open_of(head)
+		_trail[n - 1] = trail_point(centre, keep, is_start(head))
 	else:
-		_trail.append(point)
+		_trail.append(trail_point(centre, 0.0 if hop else open_of(head), false))
 	if _trail.size() > 32:
 		var kept := PackedVector4Array()
-		for i in range(0, _trail.size() - 1, 2):
-			kept.append(_trail[i])
-		kept.append(_trail[_trail.size() - 1])
+		var last := _trail.size() - 1
+		for i in last:
+			if i % 2 == 0 or is_start(_trail[i]) or is_start(_trail[i + 1]):
+				kept.append(_trail[i])
+		kept.append(_trail[last])
+		while kept.size() > 32:
+			kept.remove_at(0)
 		_trail = kept
 	water_version += 1
 
 
-## The pen lifted from a stroke with a trail: A holds the trail open, B keeps it as lasting water
-## (half width 0.6 of the ring, the first point's negative) whose trees make way from
-## `way_delay_s` on.
-static func _trail_release() -> void:
-	_linger_left = linger_hold_s
-	if not probe_canopy:
-		return
-	var start := _way_clock + way_delay_s
-	for i in _trail.size():
-		var p := _trail[i]
-		_ways.append(Vector4(p.x, p.z, p.w * (-0.6 if i == 0 else 0.6), start))
-	while _ways.size() > 64:
-		_ways.remove_at(0)
-	# The trees' ease (1.2 s) and its stagger (0.5 s) run out before the clock stops moving.
-	_way_until = start + 1.8
-	water_version += 1
-
-
-## A's strength after `seconds` more: it follows the pen's ease while pressed, holds for
-## `linger_hold_s` after the release, then closes over `linger_close_s` (at most STEADY_MAX_STEP a
-## frame); the trail is dropped once shut.
-static func _step_linger(seconds: float) -> void:
+## A's (and C's) state after `seconds` more. The envelope opens at the close's rate while the
+## window is wanted (a Water stroke held, the hold after its release, C's rest while the Water tool
+## stays) and closes at that rate once it has been unwanted for linger_debounce_s; until the rest,
+## each point's own share opens at the same rate. At the hold's end C finds the rest window in
+## water_doc (rest_points) and settles to it over rest_settle_s. At most STEADY_MAX_STEP a frame;
+## the trail is dropped once shut.
+static func step_trail(seconds: float) -> void:
 	var dt := maxf(seconds, 0.0)
-	if _brush_asked.w > 0.0:
-		_trail_open = _shown_open
-		_linger_left = linger_hold_s
-		return
-	if _linger_left > 0.0:
+	var step := minf(dt / maxf(linger_close_s, 0.001), STEADY_MAX_STEP)
+	var pressed := _brush_asked.w > 0.0 and water_tool
+	_let_go_s = 0.0 if pressed else _let_go_s + dt
+	if not pressed and _linger_left > 0.0:
 		_linger_left -= dt
-		return
-	_trail_open = maxf(_trail_open - minf(dt / maxf(linger_close_s, 0.001), STEADY_MAX_STEP), 0.0)
-	if _trail_open <= 0.0:
+		if _linger_left <= 0.0 and probe_rest and water_tool:
+			_rest = rest_points(water_doc, _trail, _trail_r)
+			_rest_t = 0.0
+	var resting := not _rest.is_empty()
+	var wanted := pressed or _linger_left > 0.0 or (resting and water_tool)
+	_unwanted_s = 0.0 if wanted else _unwanted_s + dt
+	var was := _trail_open
+	if wanted:
+		_trail_open = minf(_trail_open + step, 1.0)
+	elif _unwanted_s >= linger_debounce_s:
+		_trail_open = maxf(_trail_open - step, 0.0)
+	var moved := _trail_open != was
+	if resting and _rest_t < 1.0:
+		_rest_t = minf(_rest_t + dt / maxf(rest_settle_s, 0.001), 1.0)
+		moved = true
+	elif not resting:
+		for i in _trail.size():
+			var p := _trail[i]
+			if open_of(p) < 1.0:
+				_trail[i] = trail_point(Vector3(p.x, p.y, p.z), open_of(p) + step, is_start(p))
+				moved = true
+	if _trail_open <= 0.0 and not pressed:
 		_trail.clear()
+		_rest.clear()
+		moved = true
+	if moved:
 		water_version += 1
+
+
+## C: the rest window for the trail `trail` (points as trail_point) and ring radius `radius` over
+## the water of `doc`, one (centre, open share) per point.
+## Each point moves to the middle of the water's
+## cross-section through it (across the trail, out to two radii each side, the wet run nearest the
+## point; wet: a bed weight of at least REST_BED), its share the one that draws the window
+## `rest_share` of that width (the shaders' front is CUTAWAY_R times the radius); a point with no
+## water near keeps its place and shuts (share 0). Empty with no document or water dressing. Pure.
+static func rest_points(
+	doc: MapDocument, trail: PackedVector4Array, radius: float
+) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	if doc == null or doc.sample_count() <= 0 or radius <= 0.0:
+		return out
+	var field := doc.water_dressing
+	if field.size() != doc.sample_count() * WaterDressing.CHANNELS:
+		return out
+	var cell: Vector2 = doc.sample_step()
+	var h := maxf(minf(cell.x, cell.y) * 0.5, 0.05)
+	var steps := ceili(radius * 2.0 / h)
+	for i in trail.size():
+		var p := trail[i]
+		var a := trail[maxi(i - 1, 0)]
+		var b := trail[mini(i + 1, trail.size() - 1)]
+		var along := Vector2(b.x - a.x, b.z - a.z)
+		var side := Vector2(-along.y, along.x).normalized() if along.length() > 0.001 else Vector2.RIGHT
+		var foot := Vector2(p.x, p.z)
+		var near := steps + 1
+		for j in range(-steps, steps + 1):
+			if absi(j) < absi(near) and _wet(doc, field, foot + side * (j * h)):
+				near = j
+		if near > steps:
+			out.append(Vector4(p.x, p.y, p.z, 0.0))
+			continue
+		var lo := near
+		var hi := near
+		while lo > -steps and _wet(doc, field, foot + side * ((lo - 1) * h)):
+			lo -= 1
+		while hi < steps and _wet(doc, field, foot + side * ((hi + 1) * h)):
+			hi += 1
+		var mid := foot + side * ((lo + hi) * 0.5 * h)
+		var share := rest_share * (hi - lo + 1) * h * 0.5 / (CUTAWAY_R * radius)
+		out.append(Vector4(mid.x, p.y, mid.y, clampf(share, 0.0, 1.0)))
+	return out
+
+
+static func _wet(doc: MapDocument, field: PackedByteArray, xz: Vector2) -> bool:
+	var s := doc.world_to_sample(xz)
+	var x := clampi(roundi(s.x), 0, doc.samples_x() - 1)
+	var z := clampi(roundi(s.y), 0, doc.samples_z() - 1)
+	return field[doc.sample_index(x, z) * WaterDressing.CHANNELS] >= REST_BED
 
 
 ## The eye view's fade (a perspective camera; EyeCanopy has the maths): `canopy_eye` carries the
