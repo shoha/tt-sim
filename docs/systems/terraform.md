@@ -818,12 +818,24 @@ reach flows in. The carve's ratchet (`GroundGrid.upload`'s `held_carve`, from `T
 shown, so the derive's re-solves near the line's tip never lift a carve inside the hold; the release's settled
 landing uploads the derive as it is. Fall off the tier (frame-diff maxima, main / round 6 / round 7): press to
 +0.5 s 33.4k / 20.4k / 15.5k px (the press frame itself), whole hold 61.5k / 22.7k / 20.1k, release to +1 s
-66.0k / 10.5k / 7.3k. Flat river hold 5.5k / 6.0k / 5.0k; pond unchanged (its path has no front). Still open:
-the river switch (the front passing `StrokePath.MIN_LENGTH_M`) paints the pool as a white slab for about 14
-frames and then drains it to the river's level (about 20k at each end); masking the field's `energy` and
-`steep` to steep ground did not remove it (tried and reverted), so the white is the shader's reading of the
-short river's near-vertical surface, and the fix is a level ratchet on the painted water or a longer pool
-phase.
+66.0k / 10.5k / 7.3k. Flat river hold 5.5k / 6.0k / 5.0k; pond unchanged (its path has no front).
+
+Held levels (card fall-handover-ground round 8; `TerraWaterField.update_from` with `snap.held`, from
+`PainterWaterField.follow`'s held follows). The switch's white slab and drain were the derive's tip window:
+it re-solves every level within 12 m of the tip, and on the tier fall the short line alternated between a
+chute from the pool's level (1.35 m) straight down into the dip, its whole 2 m riffle white
+(`RIFFLE_WHITE` 0.9 from the level's slope, no fall record), and the whole head 0.65 to 0.95 m under the
+pool (the drain), until the front was 12 m out; the settled river keeps the pool at 1.35 m with almost no
+white. So a held landing shows: a river's head pool (its first half width of arc in the arc table, and the
+WL of the document samples that close to its first point, `held_heads`) never falls; every other level
+falls `HELD_EASE` (0.12) of the way a frame, 95 % in about 24 frames; rises show at once (the arrival eases
+them); the riffle white is read from the eased level, so the held pool stays blue; and energy and steep
+rise at most `WHITE_GROW` (0.12) a landing, so white grows in over 8 or more frames. A settled landing
+shows the derive's own. The press's pool grows in (`TerraWaterLive.pool_share`, with the front): width and
+carve depth from 0.3 to all over 0.25 s. Frame-diff (round 7 / round 8, before `WHITE_GROW`): press to +0.5 s
+15.5k / 8.2k, hold 20.1k / 15.9k (the switch's chute streaks at f88; a head outline flip at f165; the
+carve between the tier bands at f205-f211), release to +1 s 7.3k / 12.5k (the lower reach landing as the
+front catches up). Open: the release's lower reach, and the carve between the bands.
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples

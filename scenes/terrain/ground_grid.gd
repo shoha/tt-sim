@@ -341,12 +341,19 @@ func _image(derive: RefCounted, t: int, kind: int) -> Image:
 ## The texel-wise minimum of `shown` and `fresh` (two height layers of one size; pure): the held
 ## carve's ratchet (upload's `held_carve`).
 static func ratchet_min(shown: PackedFloat32Array, fresh: PackedFloat32Array) -> PackedFloat32Array:
-	if shown.size() != fresh.size():
+	if shown.size() != fresh.size() or shown == fresh:
 		return fresh
+	# Only the rows the landing changed are walked (a native compare per row first): the loop cost
+	# about 0.18 ms a 66 x 66 tile (round 8's bench), and a carve moves a few rows of most tiles.
 	var out := fresh.duplicate()
-	for i in out.size():
-		if shown[i] < out[i]:
-			out[i] = shown[i]
+	var row := APRON
+	for r0 in range(0, out.size(), row):
+		var r1 := mini(r0 + row, out.size())
+		if shown.slice(r0, r1) == fresh.slice(r0, r1):
+			continue
+		for i in range(r0, r1):
+			if shown[i] < out[i]:
+				out[i] = shown[i]
 	return out
 
 

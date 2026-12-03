@@ -48,6 +48,11 @@ const POND_LABEL := TerraWaterTools.POND_LABEL
 const DROP_FRAMES := 2
 ## The pool's stub (map metres) before the pointer has moved.
 const POOL_STUB_M := 0.1
+## The press's pool grows in (card fall-handover-ground round 8; with `front`): its width and its
+## carve's depth start at POOL_GROW_MIN of theirs and reach them POOL_GROW_S after the press (12
+## frames at 50 fps), so the pool and its basin open together instead of landing whole.
+const POOL_GROW_S := 0.25
+const POOL_GROW_MIN := 0.3
 
 ## The held derive cost past which the Joiner lets it land on the next frame (W2b, at the Joiner).
 const JOIN_MAX_USEC := 5000
@@ -352,6 +357,12 @@ func step() -> void:
 	_finish()
 
 
+## The share of its width and depth the press's pool has `elapsed_s` seconds after the press
+## (POOL_GROW_S; pure, smooth).
+static func pool_share(elapsed_s: float) -> float:
+	return lerpf(POOL_GROW_MIN, 1.0, smoothstep(0.0, POOL_GROW_S, elapsed_s))
+
+
 ## The drawn river's data (kind 18) for `line` (world XZ) `half_width` wide: the line as drawn,
 ## or the pool at the press while it is shorter than StrokePath.MIN_LENGTH_M (see the header). The
 ## flow sign is decided once, from the ground the stroke started from at its ends.
@@ -372,6 +383,12 @@ func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Arr
 		if stub_fixed or _press.distance_to(tip) < POOL_STUB_M:
 			tip = _press + Vector2(POOL_STUB_M, 0.0)
 		points = PackedVector2Array([_press, tip])
+		# The press's pool grows in (with the front, the game's held stroke): its width and its
+		# carve's depth from POOL_GROW_MIN of theirs to all over POOL_GROW_S, a send each frame.
+		if front and not _ending:
+			var g := pool_share((Time.get_ticks_msec() - _t0) / 1000.0)
+			w = maxf(w * g, WaterBody.MIN_HALF_WIDTH_M)
+			depth_m *= g
 		widths = PackedFloat32Array([w, w])
 		return TerraWaterTools.drawn_river_data(points, widths, depth_m, 0)
 	if _flow == 0:

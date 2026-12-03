@@ -353,7 +353,7 @@ func finish_update() -> bool:
 func follow(derive: Object, held := false) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
-	var took := source.take(derive, _terrain.document)
+	var took := source.take(derive, _terrain.document, held and held_coherent)
 	timings["take"] = int(took["usec"]) / 1000.0
 	var rect: Rect2i = took["rect"]
 	if not rect.has_area():
