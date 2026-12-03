@@ -74,6 +74,12 @@ static var stub_fixed := true
 ## from the press, so the carve and the water reveal together behind it and a fast hand never lands
 ## a reach in one frame. 0: the line as drawn (the A/B).
 static var front_m_s := 4.0
+## The front's follow (round 11, TerraFlowFront.advance's `lag`, seconds): it closes its gap to the
+## pen within about this, so it trails a hand by the hand's speed times this (about 1.3 m at 6 m/s)
+## rather than by more each second. At 4 m/s alone the front trailed a 6 m/s hand by 7 m at the
+## release and the derive's record trailed the front by another 3 to 4 m, so the tier fall's water
+## stayed at the head pool for 2.6 s of a 3.6 s hold. 0: the fixed speed alone (the A/B).
+static var front_lag_s := 0.2
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
@@ -251,7 +257,7 @@ func _send_front(line: PackedVector2Array, half_width: float) -> bool:
 		var length := StrokePath.line_length(line) / scale
 		var tree := Engine.get_main_loop() as SceneTree
 		var dt := minf(tree.root.get_process_delta_time(), 0.1) if tree != null else 0.0
-		_front_m = TerraFlowFront.advance(_front_m, length, front_m_s, dt)
+		_front_m = TerraFlowFront.advance(_front_m, length, front_m_s, dt, front_lag_s)
 		reached = _front_m >= length - 1e-4
 		shown = TerraFlowFront.cut(line, _front_m * scale)
 	var data := river_data(shown, half_width)
@@ -286,11 +292,18 @@ func dab(from: Vector3, to: Vector3, radius: float) -> void:
 
 
 ## One frame of a live pond (TerraEditor.flush): the capsules go out when they grew.
-func flush() -> void:
-	if not is_stroking() or not _grew or not _ground_ready():
+func flush(whole := false) -> void:
+	if not is_stroking() or not _ground_ready():
+		return
+	# The press's pond grows in as a river's pool does (round 11; with `front`): its new capsules'
+	# radii from POOL_GROW_MIN of theirs over POOL_GROW_S, a send each frame until they stand whole.
+	# `whole` (the release): the capsules as drawn, so a quick tap keeps its whole pond.
+	var age := (Time.get_ticks_msec() - _t0) / 1000.0
+	var growing := front and not whole and age < POOL_GROW_S + 0.1
+	if not _grew and not growing and not whole:
 		return
 	_grew = false
-	var data := _base + _dabs
+	var data := _base + (grown_dabs(_dabs, pool_share(age)) if growing else _dabs)
 	if data.size() < 1 + PondOutline.DAB or data == _sent:
 		return
 	_send(data, TerraCore.POND_DABS, 0, _dabs.size() / PondOutline.DAB)
@@ -319,7 +332,7 @@ func end_river(line: PackedVector2Array, half_width: float) -> bool:
 func end_pond() -> bool:
 	if not is_stroking():
 		return false
-	flush()
+	flush(true)
 	return _release()
 
 
@@ -361,6 +374,14 @@ func step() -> void:
 ## (POOL_GROW_S; pure, smooth).
 static func pool_share(elapsed_s: float) -> float:
 	return lerpf(POOL_GROW_MIN, 1.0, smoothstep(0.0, POOL_GROW_S, elapsed_s))
+
+
+## `dabs` (PondOutline.DAB floats each) with each radius `share` of its own (pure).
+static func grown_dabs(dabs: PackedFloat32Array, share: float) -> PackedFloat32Array:
+	var out := dabs.duplicate()
+	for i in range(PondOutline.DAB - 1, out.size(), PondOutline.DAB):
+		out[i] *= share
+	return out
 
 
 ## The drawn river's data (kind 18) for `line` (world XZ) `half_width` wide: the line as drawn,

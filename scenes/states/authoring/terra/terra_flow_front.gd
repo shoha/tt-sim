@@ -10,11 +10,18 @@ extends RefCounted
 
 
 ## The front `front` (metres along the line) one frame of `dt` seconds later at `speed` metres a
-## second, for a line `length` metres long: forward only, never past the line's end.
-static func advance(front: float, length: float, speed: float, dt: float) -> float:
+## second, for a line `length` metres long: forward only, never past the line's end. `lag` > 0
+## (seconds): the front goes at least as fast as closes its gap to the line's end in `lag`, so it
+## follows a hand faster than `speed` about `lag` behind (the hand's speed times `lag`, metres)
+## instead of falling further behind each second, and still closes a jump over several frames.
+static func advance(front: float, length: float, speed: float, dt: float, lag := 0.0) -> float:
 	if speed <= 0.0:
 		return length
-	return minf(length, maxf(front, 0.0) + speed * maxf(dt, 0.0))
+	var at := maxf(front, 0.0)
+	var v := speed
+	if lag > 0.0:
+		v = maxf(speed, (length - at) / lag)
+	return minf(length, at + v * maxf(dt, 0.0))
 
 
 ## The head of `line` up to `dist` along it (the same units), its last point interpolated on the

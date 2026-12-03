@@ -22,6 +22,40 @@ func test_front_advances_monotone_and_capped() -> void:
 	assert_almost_eq(seen[0], 0.08, 1e-5, "one frame from the press")
 
 
+func test_front_with_a_lag_follows_a_fast_hand_a_bounded_gap_behind() -> void:
+	# Round 11: a hand at 6 m/s (faster than the 4 m/s floor) for 4 s at 60 fps. Without the lag the
+	# front falls 8 m behind; with 0.2 s it trails by about 6 * 0.2 m and never jumps a reach.
+	var dt := 1.0 / 60.0
+	var slow := 0.0
+	var fast := 0.0
+	var most_step := 0.0
+	for i in 240:
+		var length := 6.0 * dt * (i + 1)
+		slow = TerraFlowFront.advance(slow, length, 4.0, dt)
+		var next := TerraFlowFront.advance(fast, length, 4.0, dt, 0.2)
+		assert_true(next >= fast - 1e-6 and next <= length + 1e-6, "forward, capped (frame %d)" % i)
+		most_step = maxf(most_step, next - fast)
+		fast = next
+	var length_end := 6.0 * dt * 240
+	assert_almost_eq(length_end - slow, 8.0, 0.05, "the floor alone trails by 2 m a second")
+	assert_true(length_end - fast < 1.35, "the lag trails by about 1.2 m: %.2f" % (length_end - fast))
+	assert_true(most_step < 0.15, "no frame moves a reach: %.3f m" % most_step)
+	# A 10 m jump of the pen closes over many frames, not one.
+	var front := TerraFlowFront.advance(2.0, 12.0, 4.0, dt, 0.2)
+	assert_true(front < 3.0, "a jump closes in steps: %.2f" % front)
+	assert_almost_eq(TerraFlowFront.advance(2.0, 12.0, 4.0, dt, 0.0), 2.0 + 4.0 * dt, 1e-5, "lag 0")
+
+
+func test_a_held_pond_grows_its_capsules_radii() -> void:
+	# Round 11: TerraWaterLive.grown_dabs scales only the radius of each capsule (ax, az, bx, bz, r).
+	var dabs := PackedFloat32Array([1, 2, 3, 4, 2.0, 5, 6, 7, 8, 1.5])
+	var out := TerraWaterLive.grown_dabs(dabs, 0.5)
+	assert_eq(out, PackedFloat32Array([1, 2, 3, 4, 1.0, 5, 6, 7, 8, 0.75]), "radii halved")
+	assert_eq(dabs[4], 2.0, "the input untouched")
+	assert_almost_eq(TerraWaterLive.pool_share(0.0), TerraWaterLive.POOL_GROW_MIN, 1e-6, "from min")
+	assert_almost_eq(TerraWaterLive.pool_share(TerraWaterLive.POOL_GROW_S), 1.0, 1e-6, "to whole")
+
+
 func test_front_follows_a_shortened_line_and_off_is_the_line() -> void:
 	assert_almost_eq(TerraFlowFront.advance(9.0, 5.0, 4.0, 0.02), 5.0, 1e-6, "takes the line back")
 	assert_almost_eq(TerraFlowFront.advance(0.0, 7.0, 0.0, 0.02), 7.0, 1e-6, "speed 0: the line")

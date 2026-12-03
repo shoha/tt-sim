@@ -57,6 +57,9 @@ const WHITE_GROW := 0.12
 ## The held rules above on (the default) or off (a held landing shows the derive's own levels and
 ## white, as a settled one does): the switch of an in-run A/B (round 9).
 static var held_rules := true
+## Which held rules run while held_rules is on, for a bisection (round 11): 1 the eased arc tables,
+## 2 the head pool's WL hold, 4 the white's grow.
+static var held_parts := 7
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -266,13 +269,14 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	rivers = _rivers_of(
 		snap.get("records", {}),
 		snap.get("falls", PackedFloat32Array()),
-		held_tables if held else {}
+		held_tables if held and held_parts & 1 else {}
 	)
 	if held:
 		var tables := {}
 		for river in rivers:
 			tables[river["id"]] = river["table"]["level"]
-		wl = _hold_heads(wl, h, rect)
+		if held_parts & 2:
+			wl = _hold_heads(wl, h, rect)
 		held_tables = tables
 	else:
 		held_tables = {}
@@ -308,7 +312,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	var t2 := Time.get_ticks_usec()
 	var inner := rect.grow(WaterField.RING_MARGIN).intersection(grid)
 	var old_white: Array[PackedFloat32Array] = []
-	if held and f.energy.size() == h.size() and f.steep.size() == h.size():
+	if held and held_parts & 4 and f.energy.size() == h.size() and f.steep.size() == h.size():
 		old_white = [f.energy.duplicate(), f.steep.duplicate()]
 	f._derive(inner)
 	if not old_white.is_empty():

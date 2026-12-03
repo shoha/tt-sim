@@ -850,6 +850,23 @@ with white streaks on its front, f80-f87; the carve between the bands, f209), re
 The saturated yellow ground halo round the lower water after the release is on main too (the release's
 wet and air retint of the ground, owned by `release-rock-wet` and `valley-air-range`).
 
+The front's follow (round 11; `TerraFlowFront.advance`'s `lag`, `TerraWaterLive.front_lag_s` 0.2 s, 0 for the
+A/B). A frame-diff alone scored round 9's hold calm because the water below the fall was missing, so the
+films now pair it with a presence count (water-coloured pixels in the lower terrace below the drop). Round
+9: first water below the drop 3.6 s after the press (main 1.0 s), none at mid-hold. A bisection of every
+held switch (round 6-9) moved presence only with the front off: at a fixed 4 m/s the front fell 2 m a second
+behind a 6 m/s hand (more on the routed line, which `through_rises` makes up to 25 % longer), and the derive's
+river record trails what is sent by another 3 to 4 m of pipeline, so the fall arrived at the release. The
+front now goes at least as fast as closes its gap to the pen within `front_lag_s`: it trails a hand by its
+speed times that (about 1.2 m at 6 m/s) and closes a jump over several frames. Fall off the tier: first water
+below the drop +1.34 s, mid-hold 0.58 of main's settled area (main 0.60), the whole lower reach in place
+before the release. A held pond's capsules grow in as the river's pool does (`grown_dabs`, radii from 0.3
+over 0.25 s; the release sends them whole). Frame-diff (round 11): press 12.2k (the switch), hold 16.6k (the
+lower reach landing at f148), release to +1 s 11.5k. Open: the pool switch at the stub's end (a ghost ring,
+then a flat block with a vertical face and thin white bars, at about 0.25 s), and the lower reach landing over
+four frames; the next step is a spill sheet the preview owns (the handoff). Cost (in-run A/B, vsync off): held
+median 7.1 / 6.9 ms against 6.8 ms with the switches off, release+30 max 15.9 / 17.6 against 20.1 ms.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on
