@@ -16,8 +16,8 @@ core:adobe_house 2bcaee107d0d4b46ffd4474de3428354 1134
 core:slate_house 522033d2fadcfa3249e190ff48860de9 3346
 core:alpine_chalet ec212c32835d7374020c9a33a53b2f7d 5040
 core:thatched_cottage 9f77a9759dc36bfe945b3cff5d99e308 2850
-core:log_cabin 71e13067816817b6776ffbac9dcb3b3d 2766
-core:turf_longhouse 8dbb6b3fb9ee9f7ae3fe07f3b68189ac 1292
+core:log_cabin be54a9f69646e6158815be14906b56ff 2766
+core:turf_longhouse 13b7fc454bd7e0d1eb235ee7dcd7b6cc 1292
 core:brick_terrace 86605138ac56cfd4dccd2db7402bc048 3594
 core:canal_house cd794762de0635b8ff83ee0a645032cf 4446
 core:barn 99bb59aa11f3b00b0b95d7ba80d8e96e 1034
@@ -48,7 +48,7 @@ core:inn_gallery 2fa5d4c30d4d7be0ee327816d0acba1d 1866
 core:dormered_house 70ec0e0b39d7adf0e7ec4d2607342400 1296
 core:stilt_house 523c6f01fcca925b88bbc3a0a69e5c95 1894
 core:lake_dwelling 5be6c60fdff18ccdd9ed1d14cd3d9e18 2346
-core:stabbur e9420dd3ed814443ac272c68401f6ebb 1482
+core:stabbur 6ed8d62920769f19cf173c0341694bbf 1482
 core:coaching_inn 4fbf306a6c28867c6b5ac918d7cfd431 8616
 core:siheyuan ecedc54c334022e6527ee6573366c22b 4610
 core:hof_farm c7433cde576411c5ec50616381a5395c 7166
