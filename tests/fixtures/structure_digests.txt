@@ -16,7 +16,7 @@ core:adobe_house 2bcaee107d0d4b46ffd4474de3428354 1134
 core:slate_house 522033d2fadcfa3249e190ff48860de9 3346
 core:alpine_chalet ec212c32835d7374020c9a33a53b2f7d 5040
 core:thatched_cottage 9f77a9759dc36bfe945b3cff5d99e308 2850
-core:log_cabin be54a9f69646e6158815be14906b56ff 2766
+core:log_cabin 5f55b1315c1a1bbaa89bd25cb98f8496 2478
 core:turf_longhouse 13b7fc454bd7e0d1eb235ee7dcd7b6cc 1292
 core:brick_terrace 86605138ac56cfd4dccd2db7402bc048 3594
 core:canal_house cd794762de0635b8ff83ee0a645032cf 4446
