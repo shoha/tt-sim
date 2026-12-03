@@ -83,15 +83,8 @@ const SCATTER_HIDE := "res://utils/scatter_hide.gd"
 ## card terraform-p3-shore-and-rock). False is the GDScript WaterDressing as before (an A/B switch
 ## for looks and benches).
 static var derive_wet := true
-## Debug only (card live-fall-steady, the release bisect): the layers a live stroke's release skips
-## while it ends (`live_ending`, from TerraWaterLive._release to its _finish), a bitmask: 1 the
-## ground grid's upload and shade, 2 the painted water's follow (the falls' curtains and foam), 4
-## the water to play on and the grid tiles' settle, 8 the wet dressing and the paint, 16 the
-## release frame's finish_held. 0 (the default) skips none.
-static var debug_release_skip := 0
 
-## Microseconds and samples of the last land(), by part (the held-stroke budget's timers): the
-## native diff, the row writes, the queue, and the samples written.
+## Microseconds and samples of the last land() by part (the held-stroke budget's timers).
 var last_diff_usec := 0
 var last_write_usec := 0
 var last_queue_usec := 0
@@ -103,20 +96,17 @@ var water_landings := 0
 var last_water_usec := 0
 ## Why the last water conversion was refused (a cap), or "".
 var last_water_error := ""
-## The record of the last water landing (WaterEditor.land_external fills it as it finishes:
-## "water_before", "water_after", the dressing, props, kept rocks, followers, "region",
-## "landed"), for the gesture whose edit moved the water; {} before any.
+## The last water landing's record (WaterEditor.land_external: "water_before", "water_after", the
+## dressing, props, kept rocks, followers, "region", "landed"), or {} before any.
 var last_water_record: Dictionary = {}
 ## Landings that wrote paint bytes, and the microseconds of the last one's read and write.
 var paint_landings := 0
 var last_paint_usec := 0
-## Microseconds of the last held frame's session edit (TerraSession.apply_held: the synchronous
-## derive when the session was free).
+## Microseconds of the last held frame's session edit (TerraSession.apply_held).
 var last_held_usec := 0
 ## Microseconds the last held() or finish_held() spent taking a pipelined held derive (its wait).
 var last_take_usec := 0
-## Microseconds of the last fed held frame's live heights and snap (_held_heights), and of the last
-## stroke end's document write (land_held).
+## Microseconds of the last fed held frame's _held_heights and of the last land_held's write.
 var last_follow_usec := 0
 var last_land_usec := 0
 ## Hide the scatter rows standing in new water on its landing (the header; an A/B switch).
@@ -162,8 +152,7 @@ var _ids_moved := false
 ## planes meanwhile (GroundLayerBinding.held_surfaces).
 var _held_paint := Rect2i()
 var _held_terrain: WeakRef = null
-## The painted water drawn from this session's derive (PainterWaterField.follow; card
-## terraform-p3-water), held weakly, or null.
+## The painted water drawn from this session's derive (PainterWaterField.follow), weakly, or null.
 var _water_view: WeakRef = null
 ## True when a settled landing's painted water waits for its bed (_land_job follows it).
 var _follow_due := false
@@ -225,11 +214,9 @@ func swap_water() -> bool:
 
 ## A held frame of a gesture: the edit through TerraSession.apply_held and, when it derived at
 ## once, land(true). With `lag`, on a stroke fed from the derive (_fed_heights), the frame before's
-## pipelined derive lands first once done (else this edit queues behind it) and this one starts on
-## the derive's thread, landing on the next frame (TerraSession "Pipelined held frames"; card
-## terraform-p3-held-path). Without it a pipelined derive still in flight is waited for and taken
-## first, and lands with this edit's (one landing: the session keeps the union of their rects).
-## Returns the edit's id, or -1 when refused.
+## pipelined derive lands first once done and this one starts on the derive's thread, landing on
+## the next frame (TerraSession "Pipelined held frames"). Without it a pipelined derive still in
+## flight is waited for and lands with this edit's. Returns the edit's id, or -1 when refused.
 func held(edit: Dictionary, lag := false) -> int:
 	var started := Time.get_ticks_usec()
 	var took := session.take_held(not lag)
@@ -248,11 +235,9 @@ func held(edit: Dictionary, lag := false) -> int:
 
 
 ## Lands a pipelined held frame still in flight at once (waiting for its derive) and derives what
-## queued behind it, so the session is ready on return (a stroke's end or cancel; held()). The
-## stroke's wet dressing lands then too (land_wet: held frames leave it), so the plants its release
-## regrows read the shore its ground has, whether its settled derive has landed yet or not.
-## `ending` false lands only the frame (a test standing in for the next held frame's lag): the
-## wet dressing waits for the stroke's end, as on held frames.
+## queued behind it, so the session is ready on return (a stroke's end or cancel; held()). With
+## `ending` the stroke's wet dressing lands too (land_wet; held frames leave it), so the plants its
+## release regrows read its shore; false lands only the frame (a test standing in for the next lag).
 func finish_held(ending := true) -> void:
 	var started := Time.get_ticks_usec()
 	if session != null and session.take_held(true):
@@ -283,17 +268,15 @@ func land(is_held: bool) -> Rect2i:
 	if live:
 		TerraBridgeLive.follow(self, rect)
 		live_usec["land_start"] = t_land
-	elif not is_held and not release_skips(4):
+	elif not is_held and not TerraBridgeLive.skips(self,4):
 		TerraBridgeLive.settle(self)
 	var wet := Rect2i()
 	if not is_held:
-		wet = _follow_bodies() if not release_skips(4) else Rect2i()
+		wet = _follow_bodies() if not TerraBridgeLive.skips(self,4) else Rect2i()
 		# The derive's own dressing, before the water lands (so its bed draws from this frame).
-		if not release_skips(8):
+		if not TerraBridgeLive.skips(self,8):
 			_derive_dressing()
-	if release_skips(8):
-		pass
-	elif not (is_held and _land_held_paint()):
+	if not TerraBridgeLive.skips(self,8) and not (is_held and _land_held_paint()):
 		var painted := surfaces_only()
 		if _ids_moved and session.painted_on():
 			# A new surface table moves the Painted plan's inputs (the zone map's surfaces).
@@ -319,11 +302,6 @@ func land(is_held: bool) -> Rect2i:
 	if live_usec.has("land_start"):
 		live_usec["land"] = Time.get_ticks_usec() - int(live_usec["land_start"])
 	return rect
-
-
-## True when a live stroke's release is ending and debug_release_skip holds `bit` (debug only).
-func release_skips(bit: int) -> bool:
-	return live_ending and live_hold and (debug_release_skip & bit) != 0
 
 
 ## True while a water conversion runs on its worker (land(); step() or finish_water() lands it).
@@ -378,7 +356,7 @@ func heights_only() -> Rect2i:
 	var grid := terrain.ground_grid if terrain != null else null
 	var fields := session.take_fields_changed()
 	var shade := session.take_shade_changed()
-	if grid != null and not release_skips(1):
+	if grid != null and not TerraBridgeLive.skips(self,1):
 		grid.upload(changed, fields, derive)  # Its own timers: last_upload_usec, last_layers.
 		grid.shade(shade, derive)
 	if not changed.has_area():
@@ -461,7 +439,7 @@ func land_held(rect: Rect2i) -> bool:
 ## GDScript dressing waited for the release too), and the load once the Painted stages are on.
 ## Returns the document rect that moved (last_wet_usec times it).
 func land_wet() -> Rect2i:
-	if release_skips(8):
+	if TerraBridgeLive.skips(self,8):
 		return Rect2i()
 	var rect := session.take_wet_changed() if session != null else Rect2i()
 	var derive := session.settled_derive() if session != null else null
@@ -607,7 +585,7 @@ func water_view() -> Object:
 ## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
 ## settled landing's new water arrives (card terraform-p3-arrival).
 func _follow_water(is_held: bool) -> void:
-	if release_skips(2):
+	if TerraBridgeLive.skips(self,2):
 		return
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null

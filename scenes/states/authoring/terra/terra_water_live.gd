@@ -435,7 +435,7 @@ func _release_frame() -> void:
 	if _release_step == 1:
 		if bridge != null and s.held_pending() and bool(s._derive.call("is_busy")):
 			return
-		if bridge != null and not bridge.release_skips(16):
+		if bridge != null and not TerraBridgeLive.skips(bridge, 16):
 			bridge.finish_held(false)
 		_release_step = 2
 		last_end_usec["finish_held"] = Time.get_ticks_usec() - t0
