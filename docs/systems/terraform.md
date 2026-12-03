@@ -769,13 +769,18 @@ Cost (round 4): one `through_rises()` per held frame read the ground at every po
 the ground read under the points that did not move since the last frame (the line grows at its tip), and
 `rises_moved()` runs the pass over it; the release routes through the same pair, so its line is exactly
 the last held one. Measured in the same frames (film probe): 85 to 100 us at 94 points against 270 to 290.
-Open (round 4): a one-frame pale flash of the starting pool at press +0.2 s (19 to 21 blips / 10.4 to
-11.5) when the held line goes through the rises. It lands with the FIRST river frame after the pool
-(the line past `StrokePath.MIN_LENGTH_M`), whose last point `through_rises()` has already moved 3.8 m
-along its ray (the tip climbs the second tier band; the off case sends it unmoved and has no flash): the
-first river derive floods the basin between the bands for one frame. Ruled out: deciding the moved line
-only past MIN_LENGTH_M (flash unchanged) and deciding the flow sign from the line as drawn (flash
-unchanged, plus 10 to 17 more events at +1.1 to +1.5 s).
+The press flash (rounds 3 to 5): a one-frame pale sheet over the basin between the tier bands at press
++0.2 s (19 to 21 blips / 10.4 to 11.5). Attributed in round 5 by logging the water grid's wet texels per
+frame (live layers, depth over 1 cm): 714, 1238, 684. The sheet is the LAST POOL frame, not the first
+river: the pool's stub runs straight from the press to the pointer (3.6 m long by then) and its two points
+cannot see the dip between them, so nothing on it moves, and its water floods the dip; the first river
+frame's tip, moved 3.8 m past the far band, drains it in one frame. With the switch off the same flood
+stays (1245 to 1538 texels) until the release drains it. Fix: `WaterBrush._held_line` eases the move in
+over `ROUTE_EASE_FRAMES` (8) held frames once the line is a river (`eased_toward()`; a release inside the
+ease keeps the last held share), so the dip drains over 8 frames (1314, 1227, 1212, 1156, 1098 texels)
+and no frame is taken back. Ruled out: deciding the moved line only past MIN_LENGTH_M, the flow sign from
+the line as drawn, the first river frame sent unmoved (the flash moves one frame later, 30 blips / 15.0),
+and routing the stub's tip over 9 samples of the straight stub (flash unchanged, 25 / 12.5).
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples

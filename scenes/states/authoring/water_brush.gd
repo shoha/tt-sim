@@ -100,12 +100,16 @@ const POND_DISSOLVE := 0.25
 const SURFACE_MIN_M := 0.02
 const SURFACE_TRIES := 4
 const SURFACE_MARCH := 8
+## Held frames over which a live river's moved points ease in once its line is a river (_held_line).
+const ROUTE_EASE_FRAMES := 8
 
 ## True: a live river's held frames send the line through_rises() as the release does (card
 ## fall-handover-ground), so the held carve stands where the finished one will. False: the line as
 ## drawn (before it: the release moved the points on a rise and re-carved the river in one frame).
 ## Only for A/B looks (tools/render_jobs); never set by the game.
 static var held_through_rises := true
+## Held frames since the line became a river, to ROUTE_EASE_FRAMES (_held_line; the pool zeroes it).
+static var _route_frames := 0
 
 ## The tile (Shape), the depth class a stroke makes (WaterBody.Depth) and a river's flow
 ## speed (WaterBody speed).
@@ -845,10 +849,10 @@ func frame(brush: BrushTool) -> void:
 			live.river_frame(_held_line(brush), radius(brush.get_radius()))
 
 
-## A live river's held line: the line a release now would carve (through_rises() over the gesture's
-## line, as end() sends it), so the release sends the line the last held frame did and re-carves
-## nothing; the line as drawn with `held_through_rises` off. The ground is read only at the points
-## that moved since the last frame (held_ground()).
+## A live river's held line, as the release would carve it (through_rises(); the ground is read
+## only where the line moved: held_ground()); as drawn with `held_through_rises` off. The move
+## eases in over ROUTE_EASE_FRAMES once the line is a river: the pool's stub moves nothing and
+## can flood a dip the river's moved tip drained in one frame (terraform.md, the press flash).
 func _held_line(brush: BrushTool) -> PackedVector2Array:
 	var t := Time.get_ticks_usec()
 	var line := gesture.line()
@@ -859,7 +863,21 @@ func _held_line(brush: BrushTool) -> PackedVector2Array:
 	_held_ground = held_ground(line, _held_points, _held_ground, _live_ground)
 	_held_points = line
 	var out := rises_moved(line, _held_ground, brush.ray_slant, brush.editor.map_scale())
+	var river := StrokePath.line_length(line) / brush.editor.map_scale() >= StrokePath.MIN_LENGTH_M
+	_route_frames = mini(_route_frames + 1, ROUTE_EASE_FRAMES) if river else 0
+	if river and _route_frames < ROUTE_EASE_FRAMES:
+		out = eased_toward(line, out, float(_route_frames) / ROUTE_EASE_FRAMES)
 	held_usec = Time.get_ticks_usec() - t
+	return out
+
+
+## `drawn` (world XZ) moved `share` (0..1) of the way to `moved` (the same points routed). Pure.
+static func eased_toward(
+	drawn: PackedVector2Array, moved: PackedVector2Array, share: float
+) -> PackedVector2Array:
+	var out := moved.duplicate()
+	for i in mini(out.size(), drawn.size()):
+		out[i] = drawn[i].lerp(moved[i], share)
 	return out
 
 
@@ -879,16 +897,14 @@ func end(brush: BrushTool) -> void:
 		elif drawing:
 			var line := gesture.finish()
 			if not line.is_empty():
-				# The held frames' reader when they made one, so the release's line is the last held one's.
-				var reader := (
-					_live_ground
-					if held_through_rises and _live_ground.is_valid()
-					else ground_reader(brush.editor)
-				)
-				# And the ground the held frames read, so the line is exactly the last held one.
-				var ground := held_ground(line, _held_points, _held_ground, reader)
-				line = rises_moved(line, ground, brush.ray_slant, brush.editor.map_scale())
-				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
+				# The held frames' reader, ground and ease, so the line is exactly the last held one.
+				if not _live_ground.is_valid():
+					_live_ground = ground_reader(brush.editor)
+				var ground := held_ground(line, _held_points, _held_ground, _live_ground)
+				var moved := rises_moved(line, ground, brush.ray_slant, brush.editor.map_scale())
+				if held_through_rises and _route_frames > 0 and _route_frames < ROUTE_EASE_FRAMES:
+					moved = eased_toward(line, moved, float(_route_frames) / ROUTE_EASE_FRAMES)
+				brush.editor.terra.water_live.end_river(moved, radius(brush.get_radius()))
 			else:
 				brush.editor.terra.water_live.cancel()
 		reset()
