@@ -164,45 +164,61 @@ func test_section_focus_word_never_moves_the_row() -> void:
 	assert_false(hud.focus_word.visible, "gone with the focus")
 
 
-## The Sky card with its foot showing (critic r9 P2): the first change brings Revert look and Save
-## look in, and the card grows by them, so every row keeps its height and the Advanced foldout stays
-## on the card. Unfitted, the foot took its room from the pane, whose scroll cut Fog's Thin and
-## Thick to a sliver and hid the foldout (Show values moved up about 50 px).
-func test_the_look_foot_grows_the_card_and_keeps_every_row() -> void:
-	var play := PLAY_SCENE.instantiate()
-	_host.add_child(play)
-	var menu: Node = play.get_node("GameplayMenu")
-	var drawer := menu.get("level_edit_panel") as LevelEditPanel
-	drawer.initialize(LevelData.new())
-	drawer._on_rail_item_pressed(&"sky")
-	await _settle()
+## The Sky card with its foot showing, on a canvas with room for the whole card (critic r9 P2): the
+## first change brings Revert look and Save look in, and the card grows by them, so every row keeps
+## its height and the Advanced foldout stays on the card. Unfitted, the foot took its room from the
+## pane, whose scroll cut Fog's Thin and Thick to a sliver and hid the foldout (Show values moved up
+## about 50 px).
+func test_the_look_foot_grows_a_card_with_room_and_keeps_every_row() -> void:
+	# The 720p canvas's width, taller: the card with its foot (657 px since the title row moved to
+	# the pinned TitleSlot, r5) fits the window's limit with room to spare.
+	const TALL_CANVAS := Vector2i(1371, 900)
+	_host.size = TALL_CANVAS
+	var drawer: LevelEditPanel = await _open_sky()
 	var pane := drawer._stack.get_pane(&"sky")
 	var clean_height := drawer._panel.size.y
 	drawer._mark_dirty()
 	await _settle()
-	assert_true(drawer._foot.is_visible_in_tree(), "the foot shows")
-	# Since the title row moved to the pinned TitleSlot (r5) the card falls 2 px short of the foot
-	# and the pane runs 2 px under Show values (likely the slot's separation, which the fit does not
-	# count). The r5 captures show no clipped row (r5_water_adv, r5_sky_adv, 1080_sky_adv_v5), so
-	# these two bounds allow 2.5 px; counting the slot in the fit is open.
-	const TITLE_SLOT_PX := 2.5
+	assert_lt(drawer._fit_px, _room(drawer), "the canvas has room for the whole card")
+	assert_almost_eq(drawer._panel.size.y, drawer._fit_px, SLACK_PX, "the card takes its whole fit")
 	var grown := drawer._panel.size.y - clean_height
-	assert_gte(grown + TITLE_SLOT_PX, drawer._foot.size.y, "the card grows by the foot (%.1f)" % grown)
+	assert_gte(grown + SLACK_PX, drawer._foot.size.y, "the card grows by the foot (%.1f)" % grown)
 	_assert_above("sky with its foot", pane, drawer.content_container)
-	var foldouts := pane.find_children("*", "Foldout", true, false)
-	assert_eq(foldouts.size(), 1, "the Advanced foldout")
-	for node in foldouts:
-		assert_true((node as Control).is_visible_in_tree(), "Advanced stays on the card")
-	for node in pane.find_children("*", "PropertyRow", true, false):
-		var row := node as PropertyRow
-		if row.is_visible_in_tree():
-			var least := row.get_combined_minimum_size().y
-			assert_gte(row.size.y + SLACK_PX, least, "%s keeps its height" % row.label)
+	_assert_sky_rows(drawer, pane)
 	# Unscrolled, a squeezed pane runs on under the scroll's edge into Show values and the foot.
 	var values_top := drawer.values_toggle.get_global_rect().position.y
-	assert_gte(
-		values_top + TITLE_SLOT_PX, pane.get_global_rect().end.y, "the pane ends above its foot"
-	)
+	var pane_end := pane.get_global_rect().end.y
+	assert_gte(values_top + SLACK_PX, pane_end, "the pane ends above its foot")
+
+
+## The same card on the 720p canvas, where the card with its foot wants 14 px more than the
+## window's limit (643 px of room against a 657 px fit, since the r5 TitleSlot): the card stops
+## exactly at the limit and the pane's scroll takes the difference. Every row keeps its height, the
+## scroll reaches
+## the pane's last row, and Show values stays whole on the card under the scroll.
+func test_the_look_foot_stops_at_the_window_and_the_pane_scrolls() -> void:
+	var drawer: LevelEditPanel = await _open_sky()
+	var pane := drawer._stack.get_pane(&"sky")
+	drawer._mark_dirty()
+	await _settle()
+	var room := _room(drawer)
+	assert_gt(drawer._fit_px, room, "the card with its foot wants more than the window has")
+	assert_almost_eq(drawer._panel.size.y, room, SLACK_PX, "the card stops at the window's limit")
+	_assert_sky_rows(drawer, pane)
+	var scroll := drawer._stack.wrapper_of(&"sky")
+	var overrun := pane.get_global_rect().end.y - scroll.get_global_rect().end.y
+	assert_gt(overrun, 0.0, "the pane runs past its scroll (%.1f px)" % overrun)
+	var bar := scroll.get_v_scroll_bar()
+	var reach := bar.max_value - bar.page
+	assert_gte(reach + SLACK_PX, overrun, "the scroll reaches the overrun (%.1f px)" % reach)
+	scroll.scroll_vertical = int(ceilf(reach))
+	await _settle()
+	_assert_above("sky scrolled to its end", pane, scroll)
+	var values := drawer.values_toggle.get_global_rect()
+	var scroll_end := scroll.get_global_rect().end.y
+	assert_gte(values.position.y + SLACK_PX, scroll_end, "Show values sits under the scroll")
+	var card_end := drawer.content_container.get_global_rect().end.y
+	assert_gte(card_end + SLACK_PX, values.end.y, "Show values stays whole on the card")
 
 
 func test_every_authoring_pane_ends_on_the_card_content_edge() -> void:
@@ -256,6 +272,38 @@ func _assert_above(what: String, pane: Control, column: Control) -> void:
 			below.append("%s ends at %.1f" % [control.name, control.get_global_rect().end.y])
 	var listed := "; ".join(below)
 	assert_eq(below.size(), 0, "%s shows all of it above y=%.1f: %s" % [what, bottom, listed])
+
+
+## Opens the Visuals drawer on its Sky pane on the host canvas, settled.
+func _open_sky() -> LevelEditPanel:
+	var play := PLAY_SCENE.instantiate()
+	_host.add_child(play)
+	var menu: Node = play.get_node("GameplayMenu")
+	var drawer := menu.get("level_edit_panel") as LevelEditPanel
+	drawer.initialize(LevelData.new())
+	drawer._on_rail_item_pressed(&"sky")
+	await _settle()
+	return drawer
+
+
+## The window's limit on the card's height, as `DrawerContainer._apply_panel_height` takes it.
+func _room(drawer: DrawerContainer) -> float:
+	var edge := maxf(drawer.size.y - drawer.tab_top_margin * 2.0, 0.0)
+	return minf(edge, drawer.size.y * drawer.max_height_fraction)
+
+
+## The foot shows, the Sky pane keeps its Advanced foldout, and every row keeps its full height.
+func _assert_sky_rows(drawer: LevelEditPanel, pane: Control) -> void:
+	assert_true(drawer._foot.is_visible_in_tree(), "the foot shows")
+	var foldouts := pane.find_children("*", "Foldout", true, false)
+	assert_eq(foldouts.size(), 1, "the Advanced foldout")
+	for node in foldouts:
+		assert_true((node as Control).is_visible_in_tree(), "Advanced stays on the card")
+	for node in pane.find_children("*", "PropertyRow", true, false):
+		var row := node as PropertyRow
+		if row.is_visible_in_tree():
+			var least := row.get_combined_minimum_size().y
+			assert_gte(row.size.y + SLACK_PX, least, "%s keeps its height" % row.label)
 
 
 func _walk(node: Node, edge: float, past: PackedStringArray) -> void:
