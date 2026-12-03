@@ -658,7 +658,7 @@ func _stroke(step: Dictionary) -> bool:
 		# The modifiers held for the whole stroke (a `hover` step may have left Ctrl on).
 		brush.ctrl = _state.ctrl
 		brush.shift = _state.shift
-		_set_pointer(brush, _point_at(points, 0.0))
+		_aim(brush, step, points, 0.0)
 		return false
 	if _state.phase == 1:
 		brush.pressed = true
@@ -672,7 +672,7 @@ func _stroke(step: Dictionary) -> bool:
 	_state.dist += speed * get_process_delta_time()
 	var hold := float(step.get("hold", 0.0))
 	if _state.dist >= total:
-		_set_pointer(brush, _point_at(points, total))
+		_aim(brush, step, points, total)
 		_state.held = float(_state.get("held", 0.0)) + get_process_delta_time()
 		if _state.held < hold:
 			return false
@@ -685,8 +685,41 @@ func _stroke(step: Dictionary) -> bool:
 		else:
 			brush.finish_gesture()
 		return true
-	_set_pointer(brush, _point_at(points, _state.dist))
+	_aim(brush, step, points, _state.dist)
 	return false
+
+
+## The pointer at distance `dist` along a stroke's `points`. By default (`"driver": "world"`) it
+## aims at that map point on the ground the brush's pointer meets there (_set_pointer). With
+## `"driver": "screen"` it moves as a hand does: the points lie on the flat plane of the press's
+## ground, so the screen pointer runs on along the stroke at a steady pace and never back up the
+## screen where the line climbs a wall the camera cannot see (spike fall-driver: the world driver's
+## pointer moved back up while its target climbed a bank's hidden inner wall).
+func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> void:
+	var world := _point_at(points, dist)
+	if String(step.get("driver", "world")) != "screen":
+		_set_pointer(brush, world)
+		return
+	var cam := gm().camera_node
+	if not _state.has("plane_y"):
+		var start := _point_at(points, 0.0)
+		var c := ctrl()
+		var sculpt := c != null and c.editor != null and c.editor.can_sculpt()
+		_state.plane_y = brush.pointer_ground_height_at(start) if sculpt else 0.0
+		var end := _point_at(points, _length(points))
+		var from := cam.unproject_position(Vector3(start.x, _state.plane_y, start.z))
+		var to := cam.unproject_position(Vector3(end.x, _state.plane_y, end.z))
+		_state.screen_from = from
+		_state.screen_dir = (to - from).normalized()
+		_state.along = -INF
+	var screen := cam.unproject_position(Vector3(world.x, _state.plane_y, world.z))
+	var along: float = (screen - (_state.screen_from as Vector2)).dot(_state.screen_dir)
+	if along < float(_state.along):
+		# A hand never moves back along its stroke: the pointer holds where it was.
+		return
+	_state.along = along
+	brush.pointer = screen
+	brush.has_pointer = true
 
 
 func _set_pointer(brush: BrushTool, world: Vector3) -> void:
