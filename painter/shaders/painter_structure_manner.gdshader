@@ -1284,19 +1284,10 @@ void fragment() {
 	f_shd = burn_shd;
 	f_mid = burn_mid;
 	f_lit = burn_lit;
+	// A board wall's lap step (the narrow face between a proud board and the next, under a pixel at
+	// table zoom) carries the wall's normal from the recipe (procgen's _board_step), so it lights as the
+	// face and the seam alone draws the joint; a window's reveal keeps its own normal and its shade.
 	f_n = n;
-	// Round 16 (the critic's P1, the saltbox's sunlit end wall): a board wall's lap step, the narrow face
-	// between a proud board and the next, is under a pixel wide at table zoom, so it rasterises on some
-	// pixel rows and not others; facing away from the sun it lit in the shade's umber, a dashed dark line
-	// beside the whole seam (a debug of the crease ink, the seam and the paint's dark found none of them
-	// dashed). The facade's run (UV2 x) stands still across such a step, so the step lights as the face
-	// beside it (its normal turned to the face's, towards the camera) and the seam alone draws the joint.
-	vec2 fwf = fwidth(v_fuv.xy);
-	vec3 gn = normalize(v_wn);
-	if (pattern == 3 && code == 1 && abs(gn.y) < 0.5 && fwf.x < 0.25 * fwf.y) {
-		vec3 face_n = normalize(cross(gn, vec3(0.0, 1.0, 0.0)));
-		f_n = dot(face_n, INV_VIEW_MATRIX[2].xyz) < 0.0 ? -face_n : face_n;
-	}
 	f_wob = wob;
 	bool paint_slope = on_slope && cover < 0.5;
 	// A tree's shadow on a painted roof is a soft tint with a ragged edge, not a crisp dark shape (card
