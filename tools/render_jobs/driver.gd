@@ -713,13 +713,20 @@ func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> voi
 		_state.screen_dir = (to - from).normalized()
 		_state.along = -INF
 	var screen := cam.unproject_position(Vector3(world.x, _state.plane_y, world.z))
-	var along: float = (screen - (_state.screen_from as Vector2)).dot(_state.screen_dir)
-	if along < float(_state.along):
-		# A hand never moves back along its stroke: the pointer holds where it was.
+	var along := hand_along(screen, _state.screen_from, _state.screen_dir, _state.along)
+	if is_nan(along):
 		return
 	_state.along = along
 	brush.pointer = screen
 	brush.has_pointer = true
+
+
+## The screen driver's distance along its stroke for the pointer `screen` (the stroke runs from
+## `from` along `dir` on screen), or NAN where it would fall below `last`: a hand never moves back
+## along its stroke, so the pointer holds where it was. Pure.
+static func hand_along(screen: Vector2, from: Vector2, dir: Vector2, last: float) -> float:
+	var along := (screen - from).dot(dir)
+	return NAN if along < last else along
 
 
 func _set_pointer(brush: BrushTool, world: Vector3) -> void:
