@@ -253,7 +253,8 @@ func test_valley_air_follows_the_sheet_by_the_hour() -> void:
 	var fog := PainterScene.valley_fog(0.3, Vector2(0.0, 10.0))
 	assert_almost_eq(fog.x, 10.0 * PainterScene.VALLEY_TOP, 1e-5, "the top")
 	assert_almost_eq(1.0 - exp(-fog.x * fog.y), 0.3, 1e-4, "the lowest ground takes the amount")
-	assert_eq(PainterScene.valley_fog(0.3, Vector2(1.0, 1.2)), Vector2.ZERO, "a flat map has none")
+	assert_ne(PainterScene.valley_fog(0.3, Vector2(1.0, 1.2)), Vector2.ZERO, "a flat map has air")
+	assert_eq(PainterScene.valley_fog(0.0, Vector2(1.0, 1.2)), Vector2.ZERO, "no amount, no air")
 
 
 ## Valley air under Painted: the air pass (PainterAir, in the WorldEnvironment's compositor) takes
@@ -387,25 +388,40 @@ func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	assert_eq(PainterScene.air_relief(0.0, 0.0), 0.0, "a flat map: none")
 
 
-## The four valley-air rules (round 5, for the owner's pick): TODAY and ALWAYS take the full
-## strength, DRY the relief, BASE half rising with it; ALWAYS and BASE give a flat map air at its
-## floor and keep the floor's share when a hill rises, where TODAY's flat map has none. Pure.
-func test_valley_air_rules() -> void:
-	var calm := 0.16
-	assert_eq(PainterScene.rule_relief(PainterScene.AirRule.TODAY, calm), 1.0, "today: full")
-	assert_eq(PainterScene.rule_relief(PainterScene.AirRule.DRY, calm), calm, "dry: the relief")
-	assert_eq(PainterScene.rule_relief(PainterScene.AirRule.ALWAYS, calm), 1.0, "always: full")
-	var base := PainterScene.rule_relief(PainterScene.AirRule.BASE, calm)
-	assert_almost_eq(base, lerpf(PainterScene.AIR_BASE_SHARE, 1.0, calm), 1e-6, "base: half up")
-	assert_eq(PainterScene.valley_fog(0.3, Vector2(0.0, 0.05)), Vector2.ZERO, "today: a flat map none")
-	var flat := PainterScene.valley_fog(0.3, Vector2(0.0, 0.05), true)
-	assert_almost_eq(flat.x, PainterScene.AIR_MIN_DEPTH, 1e-6, "always: the least depth on a flat map")
-	var hill := PainterScene.valley_fog(0.3, Vector2(0.0, 6.5), true)
-	assert_almost_eq(hill.x, 6.5 * PainterScene.VALLEY_TOP, 1e-6, "always: a hill's own depth")
-	var floor_flat := 1.0 - exp(-flat.x * flat.y)
-	var floor_hill := 1.0 - exp(-hill.x * hill.y)
-	assert_almost_eq(floor_flat, 0.3, 1e-5, "always: the flat floor takes the share")
-	assert_almost_eq(floor_hill, floor_flat, 1e-5, "always: the floor keeps it after a raise")
+## The valley air's rule, base plus relief (owner's pick, board 168, 2026-12-03): a flat map has the
+## base air (AIR_BASE_SHARE of the strength, the profile at least AIR_MIN_DEPTH deep); a 6.5 m hill
+## raised on it leaves the meadow's air (the floor's share times the strength's) within a small
+## bound; a carved river alone raises no relief; a valley reaches the full air. Pure.
+func test_valley_air_base_plus_relief() -> void:
+	var tiles := PackedInt32Array([0, 1, 2, 3, 4])
+	var dry := PackedByteArray([0, 0, 0, 0, 0])
+	var flat_span := Vector2(0.0, 0.2)
+	var flat_fog := PainterScene.valley_fog(0.3, flat_span)
+	assert_almost_eq(flat_fog.x, PainterScene.AIR_MIN_DEPTH, 1e-6, "a flat map: the least depth")
+	var flat_floor := 1.0 - exp(-flat_fog.x * flat_fog.y)
+	assert_almost_eq(flat_floor, 0.3, 1e-5, "a flat map's floor takes the amount")
+	assert_eq(PainterScene.air_share(0.0), PainterScene.AIR_BASE_SHARE, "a flat map: the base air")
+	assert_almost_eq(PainterScene.air_share(0.0), 0.5, 1e-6, "half the air")
+	var flat_air := flat_floor * PainterScene.air_share(0.0)
+	# One 6.5 m hill on the flat meadow.
+	var hill_span := Vector2(0.0, 6.52)
+	var hill_fog := PainterScene.valley_fog(0.3, hill_span)
+	var hill_floor := 1.0 - exp(-hill_fog.x * hill_fog.y)
+	assert_almost_eq(hill_floor, flat_floor, 1e-5, "the meadow's floor keeps its fog share")
+	var flat := Vector2(0.0, 0.2)
+	var hill := PackedVector2Array([flat, flat, flat, Vector2(2.0, 6.52), flat])
+	var lows := GroundGrid.air_lows(hill, tiles, dry)
+	var calm := PainterScene.air_relief(lows.y - lows.x, 6.52)
+	var hill_air := hill_floor * PainterScene.air_share(calm)
+	assert_between(hill_air / flat_air, 1.0, 1.25, "a hill moves the meadow's air only a little")
+	# A carved river alone: the bed and its shoulder count in neither low.
+	var river := PackedVector2Array([flat, flat, Vector2(-0.3, 0.2), Vector2(-1.2, 0.0), flat])
+	lows = GroundGrid.air_lows(river, tiles, PackedByteArray([0, 0, 1, 1, 0]))
+	var river_relief := PainterScene.air_relief(lows.y - lows.x, 0.2)
+	assert_almost_eq(river_relief, 0.0, 1e-6, "a river alone raises no relief")
+	assert_eq(PainterScene.air_share(river_relief), PainterScene.AIR_BASE_SHARE, "a river: base air")
+	# A valley reaches the full air.
+	assert_almost_eq(PainterScene.air_share(1.0), 1.0, 1e-6, "a valley: the full air")
 
 
 ## The golden light's chroma cap (card bank-gold): the gold brings no ground past the cap, so a

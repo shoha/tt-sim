@@ -46,15 +46,11 @@ extends RefCounted
 ## each classic write and takes again after it, so what is remembered is always the Classic state
 ## and leaving Painted restores it to the bit (test_painter_scene.gd).
 
-## The valley air's rules (air_rule; card valley-air-calm round 5, for the owner's pick):
-## TODAY: the air fades in over the spread (VALLEY_MIN_SPREAD..VALLEY_FULL_SPREAD) at full strength,
-## so a flat map has none and one raised hill turns all of it on (main before the card).
-## DRY: TODAY's air scaled by the relief (air_relief(), round 4): a hill on a flat meadow gives at
-## most RELIEF_PEAK_SHARE of it. ALWAYS: no spread fade and no relief, the profile at least
-## AIR_MIN_DEPTH deep, so a flat map's floor takes the same air before and after a raise and a
-## hill takes less as it rises. BASE: ALWAYS's profile at AIR_BASE_SHARE of the strength, rising to
-## the full air with the relief.
-enum AirRule { TODAY, DRY, ALWAYS, BASE }
+## The valley air's rule (card valley-air-calm; the owner's pick, board 168, 2026-12-03, "base plus
+## relief"): the height profile has no spread fade and is at least AIR_MIN_DEPTH deep, so a flat
+## map has air and its floor takes the same air before and after a raise; the air's strength is
+## AIR_BASE_SHARE everywhere, rising to the full air with the map's dry relief (air_relief(),
+## air_share()). A hill on a flat meadow gives at most RELIEF_PEAK_SHARE of the relief.
 
 const SKY_SHADER :="res://painter/shaders/painter_sky.gdshader"
 ## The sun's shadow_blur under Painted (the level's is LevelEnvironmentManager's 2.0).
@@ -79,10 +75,8 @@ const KEY_DIP := 0.4
 const KEY_SHADOW := 0.4
 ## The valley air's top, as a share of the ground's spread above its lowest point.
 const VALLEY_TOP := 0.4
-## The ground's spread (metres) under which a map has no valley (none), and over which the valley
-## air takes its full amount: a flat map would only take an even veil.
+## The ground's spread (metres) under which a raised landform gives no relief (air_relief()).
 const VALLEY_MIN_SPREAD := 0.5
-const VALLEY_FULL_SPREAD := 3.0
 ## The most of the air any ground takes (the probe's 0.55 veiled the pond's blue).
 const VALLEY_MAX_AMOUNT := 0.45
 ## The valley air's least OKLCH chroma: a coloured air, never a grey one.
@@ -127,7 +121,7 @@ const RELIEF_DEPTH_FROM := 0.15
 const RELIEF_DEPTH_FULL := 0.75
 const RELIEF_PEAK_SHARE := 0.3
 const RELIEF_PEAK_FULL := 12.0
-## The valley air's least profile depth (metres) and BASE's share without relief (AirRule).
+## The valley air's least profile depth (metres) and its share of the strength without relief.
 const AIR_MIN_DEPTH := 1.75
 const AIR_BASE_SHARE := 0.5
 
@@ -135,8 +129,6 @@ const AIR_BASE_SHARE := 0.5
 static var valley_air_on := true
 ## The eased ground range on (the default) or off: the in-run A/B's switch (render jobs, tests).
 static var ground_ease_on := true
-## The valley air's rule (AirRule; DRY until the owner picks): the in-run A/B's switch.
-static var air_rule: int = AirRule.DRY
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
@@ -338,22 +330,17 @@ func _apply_valley(
 	env.fog_light_color = haze
 	var amount := valley_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
 	var authored := not is_zero_approx(env.fog_height_density)
-	var always := air_rule == AirRule.ALWAYS or air_rule == AirRule.BASE
-	var fog := Vector2.ZERO if authored else valley_fog(amount, ground, always)
+	var fog := Vector2.ZERO if authored else valley_fog(amount, ground)
 	_apply_air(sheet, mood, elevation, fog)
 	if air != null:
-		air.relief = rule_relief(air_rule, relief)
+		air.relief = air_share(relief)
 
 
-## The share of the valley air's strength (0 to 1) rule [param rule] (AirRule) gives a map of
-## relief [param map_relief] (air_relief()). Pure.
-static func rule_relief(rule: int, map_relief: float) -> float:
-	match rule:
-		AirRule.DRY:
-			return map_relief
-		AirRule.BASE:
-			return lerpf(AIR_BASE_SHARE, 1.0, map_relief)
-	return 1.0
+## The share of the valley air's strength (0 to 1) a map of relief [param map_relief] (air_relief())
+## takes: AIR_BASE_SHARE everywhere, rising to the full air with the relief (the owner's pick,
+## board 168, 2026-12-03). Pure.
+static func air_share(map_relief: float) -> float:
+	return lerpf(AIR_BASE_SHARE, 1.0, map_relief)
 
 
 # The air pass (PainterAir): the valley air on the height profile [param fog] (valley_fog();
@@ -406,19 +393,14 @@ static func valley_air_amount(sheet: Dictionary, mood: String, elevation: float)
 
 ## Godot's height fog for a valley air of [param amount] over a ground spanning [param span]
 ## (lowest, highest): Vector2(fog_height, fog_height_density), so the fog's amount is [param amount]
-## at the lowest ground and 0 at VALLEY_TOP of the spread, faded out on a nearly flat map unless
-## [param always] (AirRule ALWAYS and BASE: no fade, the profile at least AIR_MIN_DEPTH deep).
-## Vector2.ZERO for no valley air. Pure.
-static func valley_fog(amount: float, span: Vector2, always := false) -> Vector2:
+## at the lowest ground and 0 at VALLEY_TOP of the spread (at least AIR_MIN_DEPTH deep, so a flat
+## map's floor takes the same air before and after a raise). Vector2.ZERO for no valley air. Pure.
+static func valley_fog(amount: float, span: Vector2) -> Vector2:
 	var spread := span.y - span.x
 	var share := clampf(amount, 0.0, VALLEY_MAX_AMOUNT)
-	if not always:
-		share *= smoothstep(VALLEY_MIN_SPREAD, VALLEY_FULL_SPREAD, spread)
 	if share <= 0.001:
 		return Vector2.ZERO
-	var depth := spread * VALLEY_TOP
-	if always:
-		depth = maxf(depth, AIR_MIN_DEPTH)
+	var depth := maxf(spread * VALLEY_TOP, AIR_MIN_DEPTH)
 	return Vector2(span.x + depth, -log(1.0 - share) / depth)
 
 

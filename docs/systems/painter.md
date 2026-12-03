@@ -4013,7 +4013,7 @@ camera takes none of it. It replaced the round 4-5 valley air on Godot's height 
 over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the water's share of it.
 
 - Valley air: an amount k on an exponential height profile from the lowest ground (MapViewFit's
-  range) up VALLEY_TOP (0.4) of the ground's spread (`PainterScene.valley_fog`), k at the floor being
+  range) up VALLEY_TOP (0.4) of the ground's spread, at least 1.75 m (`PainterScene.valley_fog`), k at the floor being
   the sheet's `valley-air-amount`. In OKLab it is a glaze, not a fog: the air's colour
   (`valley-air`) is added onto the ground's own at k * warmth (1.2) * rel (rel = L / L_air), so the
   ground keeps its chroma, and L is lifted by min(k * glow (1.6), 1) * (L_air - L) * rel^2, so lit
@@ -4062,14 +4062,27 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
   a river never makes a flat meadow a valley: round 2 counted beds, and a river then armed the full
   air for the next raised hill (the critic's P1). A flat meadow beside one 6.5 m hill takes 0.16,
   with or without a river; a valley whose typical dry ground sits 0.75 m above its floor takes 1. It
-  eases with the range over GROUND_EASE_S; the in-run switch is `PainterScene.air_relief_on`.
+  eases with the range over GROUND_EASE_S.
   Measured on a flat 150 ft map, 3 s after a held raise (far meadow boxes m2 / m3, luma; before |
   with the relief): 10:00 +26.7, +17.2 | +5.5, +1.0; 18:30 +38.0, +40.8 | +8.4, +6.0; the same with
   a waist river painted first: 10:00 +25.7, +15.0 | +5.1, +1.1; 18:30 +37.1, +40.9 | +7.5, +7.0.
   The valley test map keeps 0.983 (within 0.4 luma). c_river_fall (a flat meadow plus a tier, the
   same shape as the complaint) drops to 0.007 and loses its meadow gold: -19.9 luma at 10:00 and
   -35.8 at 18:30 (chartreuse to mid-green, peach-orange to olive-khaki); the owner judges that.
-- Tests: `test_painter_scene.gd` (`test_valley_air_relief_grows_with_the_typical_ground`,
+- The rule: base plus relief (the owner's pick, board 168, 2026-12-03, from four rules compared in
+  round 5: today's, the relief alone, always, base plus relief; the others and `PainterScene.AirRule`
+  and `air_rule` are gone). The air is half the strength everywhere, rising to the full air with
+  the map's dry relief: `PainterAir.relief` is `PainterScene.air_share(air_relief(...))` =
+  lerp(`AIR_BASE_SHARE` 0.5, 1, relief). The height profile has no spread fade and is at least
+  `AIR_MIN_DEPTH` (1.75 m) deep (`valley_fog`), so a flat map's floor takes the same fog share before
+  and after a raise. Why: with the relief alone a flat map had no air at all, and the first hill
+  switched some on (the meadow changed on the raise); now a flat map has the base air and a 6.5 m hill
+  moves the far meadow only 2 to 6 luma (against 25 to 42 before the relief), its relief 0.16 taking
+  the air from 0.5 to 0.58. A valley still reaches the full air; a carved river alone raises no
+  relief, so it stays at the base. `RELIEF_PEAK_SHARE` 0.3, the 0.8 s ease and the dry-only lows
+  (`GroundGrid.air_lows`) are unchanged.
+- Tests: `test_painter_scene.gd` (`test_valley_air_base_plus_relief`,
+  `test_valley_air_relief_grows_with_the_typical_ground`,
   `test_valley_air_follows_the_sheet_by_the_hour`,
   `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`,
   `test_air_gold_chroma_cap`).
