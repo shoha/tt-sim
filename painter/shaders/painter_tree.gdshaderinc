@@ -91,7 +91,7 @@ uniform float brush_duck = 1.0;
 // the parting canopy (C, tree_part: no transparency, the trees lean out of the camera's line to the
 // brush). B and C read the window's eased strength from canopy_fade_view.w (CanopyFade).
 uniform float window_mode = 2.0;
-// Card canopy-water A (CanopyFade.probe_linger): the Water stroke's trail, (centre, open share) per
+// Card canopy-water A (CanopyFade.linger): the Water stroke's trail, (centre, open share) per
 // point (a stroke piece's first point stored as -1 - share), its count 0 when off; tree_cutaway
 // measures to the trail's segments instead of the brush's centre (trail_across).
 uniform vec4 canopy_trail[32];

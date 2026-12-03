@@ -35,12 +35,21 @@ func test_the_brush_window_opens_from_its_centre_and_closes_back_in() -> void:
 	assert_eq(CanopyFade.step_brush(CanopyFade.BRUSH_CLOSE_S), Vector4.ZERO, "shut")
 
 
+## Card canopy-water-ship: the linger (A) is the game's behaviour, the resting window (C, still in
+## progress) is not.
+func test_the_linger_is_on_by_default_and_the_resting_window_is_off() -> void:
+	assert_true(CanopyFade.linger, "the linger is on (owner approved, board 169)")
+	assert_false(CanopyFade.probe_rest, "the resting window stays an off-by-default spike")
+	assert_almost_eq(CanopyFade.linger_hold_s, 3.0, 0.0001, "3 s open after the release")
+	assert_almost_eq(CanopyFade.linger_close_s, 1.5, 0.0001, "then 1.5 s closing")
+
+
 ## Card canopy-water A: a held Water stroke's window eases open at the close's rate, a point the
 ## pen hops to starts shut, a press again within the debounce goes on as one piece, and a close
 ## starts only once the window has been unwanted for linger_debounce_s.
 func test_the_water_trail_eases_and_debounces() -> void:
-	var saved := [CanopyFade.probe_linger, CanopyFade.water_tool]
-	CanopyFade.probe_linger = true
+	var saved := [CanopyFade.linger, CanopyFade.water_tool]
+	CanopyFade.linger = true
 	CanopyFade.water_tool = true
 	CanopyFade.reset_windows()
 	CanopyFade.set_brush(Vector3.ZERO, 4.0)
@@ -66,7 +75,7 @@ func test_the_water_trail_eases_and_debounces() -> void:
 	CanopyFade.step_trail(0.2)
 	assert_lt(CanopyFade.trail_open(), held, "unwanted past the debounce: closing")
 	CanopyFade.reset_windows()
-	CanopyFade.probe_linger = saved[0]
+	CanopyFade.linger = saved[0]
 	CanopyFade.water_tool = saved[1]
 
 
@@ -74,8 +83,8 @@ func test_the_water_trail_eases_and_debounces() -> void:
 ## stroke with a larger ring (published as the trail's radius) leaves the earlier window's width
 ## in metres as it was.
 func test_a_new_stroke_resizes_no_earlier_window() -> void:
-	var saved := [CanopyFade.probe_linger, CanopyFade.water_tool]
-	CanopyFade.probe_linger = true
+	var saved := [CanopyFade.linger, CanopyFade.water_tool]
+	CanopyFade.linger = true
 	CanopyFade.water_tool = true
 	CanopyFade.reset_windows()
 	CanopyFade.set_brush(Vector3.ZERO, 4.0)
@@ -92,7 +101,7 @@ func test_a_new_stroke_resizes_no_earlier_window() -> void:
 	assert_almost_eq(kept, width, 0.0001, "the earlier window keeps its width")
 	assert_true(CanopyFade.is_start(points[points.size() - 1]), "the new stroke is its own piece")
 	CanopyFade.reset_windows()
-	CanopyFade.probe_linger = saved[0]
+	CanopyFade.linger = saved[0]
 	CanopyFade.water_tool = saved[1]
 
 

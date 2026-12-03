@@ -99,18 +99,20 @@ static var _cut_open := 0.0
 static var _shown := Vector4.ZERO
 static var _shown_open := 0.0
 
-## Card canopy-water (probes for the owner, off by default). A river or pond drawn through a forest
-## vanished under the canopy once the pen lifted, because the cutaway closed about 0.45 s after the
-## release (water audit 1203). A, probe_linger: while a Water stroke is held the cutaway opens along
-## its TRAIL (the centres the pressed brush passed, `trail_step_m` apart, its current centre last;
-## the shaders' trail_across measures to the trail's segments, same soft oval), stays open
+## Card canopy-water. A river or pond drawn through a forest vanished under the canopy once the pen
+## lifted, because the cutaway closed about 0.45 s after the release (water audit 1203). A, linger
+## (ON by default; the owner approved it on 2026-12-03, board 169: "Good"): while a Water stroke
+## is held the cutaway opens along its TRAIL (the centres the pressed brush passed, `trail_step_m`
+## apart, its current centre last; the shaders' trail_across measures to the trail's segments,
+## same soft oval), stays open
 ## `linger_hold_s` after the release, then closes over `linger_close_s`. Every opening eases at the
 ## close's rate: the window's envelope (`_trail_open`) and each point's own open share (the trail's
 ## w), so a point the pen jumps to opens over linger_close_s, never in one frame (critic r1 P1-1). A
 ## close starts only once the window has been unwanted for `linger_debounce_s`, and a press within
 ## the linger goes on the same trail, as a new piece (P1-2's blink).
-## C, probe_rest (with A): after the hold the window settles over `rest_settle_s` to a thin
-## one along the released water itself, found in the document's water (rest_points: each
+## C, probe_rest (with A; an unfinished spike, OFF by default, still in progress): after the hold
+## the window settles over `rest_settle_s` to a thin one along the released water itself, found in
+## the document's water (rest_points: each
 ## trail point moved into the water's cross-section, `rest_share` of its width, in its middle;
 ## `rest_near`, off since round 6, slides it against a shore instead: on the river it lost the
 ## winding stream and on the pond it left a thin bar; round 7 widened the share from 0.4 to
@@ -121,7 +123,7 @@ static var _shown_open := 0.0
 ## the ring radius it was drawn with, and a rested piece keeps its window when a new stroke
 ## starts (round 4: a press used to resize and re-open every rested window). painter_trees
 ## pushes the trail whenever `water_version` moves (water_params).
-static var probe_linger := false
+static var linger := true
 static var probe_rest := false
 static var rest_near := false
 static var trail_step_m := 1.5
@@ -156,7 +158,7 @@ static var _piece := false
 ## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
 ## view plane), or moves it there while it is open.
 static func set_brush(centre: Vector3, radius: float) -> void:
-	if radius > 0.0 and probe_linger and water_tool:
+	if radius > 0.0 and linger and water_tool:
 		_trail_add(centre, radius)
 	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
 	if _brush_asked.w <= 0.0:
@@ -332,7 +334,7 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		# (canopy_fade_view.w).
 		brush = step_steady(seconds, ease.x, ease.y)
 		strength = steady_strength()
-		if probe_linger and _trail.size() > 0:
+		if linger and _trail.size() > 0:
 			# A: the trail's own envelope, at the ring's radius at its head, replaces the steady window.
 			step_trail(seconds)
 			if _trail.size() > 0:
@@ -357,9 +359,9 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 
 
 ## The probe's tree uniforms (card canopy-water): A's trail as drawn (trail_points) while
-## probe_linger is on, padded to the shaders' 32.
+## linger is on, padded to the shaders' 32.
 static func water_params() -> Dictionary:
-	var trail := trail_points() if probe_linger else PackedVector4Array()
+	var trail := trail_points() if linger else PackedVector4Array()
 	var trail_n := trail.size()
 	trail.resize(32)
 	return {&"canopy_trail": trail, &"canopy_trail_n": float(trail_n)}
