@@ -113,7 +113,9 @@ static var _shown_open := 0.0
 ## one along the released water itself, found in the document's water (rest_points: each
 ## trail point moved into the water's cross-section, `rest_share` of its width, in its middle;
 ## `rest_near`, off since round 6, slides it against a shore instead: on the river it lost the
-## winding stream and on the pond it left a thin bar), and stays while the Water tool is
+## winding stream and on the pond it left a thin bar; round 7 widened the share from 0.4 to
+## 0.55, since v5's river stream was 0.32 of the new water against v3's 0.61), and stays while
+## the Water tool is
 ## active (`water_tool`, set by the brush tool each frame); with another tool or in play it
 ## closes softly. Each point keeps
 ## the ring radius it was drawn with, and a rested piece keeps its window when a new stroke
@@ -127,7 +129,7 @@ static var linger_hold_s := 3.0
 static var linger_close_s := 1.5
 static var linger_debounce_s := 0.3
 static var rest_settle_s := 1.5
-static var rest_share := 0.4
+static var rest_share := 0.55
 static var water_tool := false
 static var water_doc: MapDocument = null
 static var water_version := 0

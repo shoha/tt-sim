@@ -1109,10 +1109,16 @@ float cutaway_ign(vec2 frag) {
 // along `back`, `front` and `r` as there). Each segment's window is `front` times the open share
 // interpolated along it (the points' w), so each point opens its own disc at its own pace and a
 // thin share draws a thin window; a piece's first point (w below -0.5) joins no segment to the
-// point before it. Round 6: the rim fades over the full window's band (r * TREE_CUTAWAY_EDGE), or
-// over the outer half of a window thinner than that, never narrower (dividing across by the share
-// narrowed the band with the window, so v4's thin pond window read as a hard bar), and the largest
-// cut joins the segments with no seam (the nearest segment's depth gate switched along a line).
+// point before it. Round 7: every rim fades over the approved cutaway's band (r * TREE_CUTAWAY_EDGE,
+// at most the window's full width so a closing point still shuts), straddling the edge of a thin
+// window (half of the band's growth outside it) rather than inside it (round 6 squeezed a share-0.4
+// window's fade to 0.5 * half_w, about half the approved one, a short straight fade that read as a
+// bar along the pond's straight arm; a debug tint showed the depth gate holds no visible crown). A
+// thin window's width also swells and narrows along the trail by TRAIL_WOBBLE * (1 - share), fixed
+// in the world, so a straight run of water opens a painted stroke rather than a ruled band; a full
+// window (share 1) is round 16's disc exactly. The largest cut joins the segments with no seam.
+const float TRAIL_WOBBLE = 0.35;
+
 float trail_cut(vec3 wp, vec3 back, float front, float r) {
 	float cut = 0.0;
 	int n = int(canopy_trail_n + 0.5);
@@ -1133,12 +1139,15 @@ float trail_cut(vec3 wp, vec3 back, float front, float r) {
 		if (o <= 0.001) {
 			continue;
 		}
-		vec3 d = wp - (a + ab * t);
+		vec3 q = a + ab * t;
+		vec3 d = wp - q;
 		float ahead = dot(d, back);
 		float across = length(d - back * ahead);
-		float half_w = front * o;
-		float band = max(r * TREE_CUTAWAY_EDGE * o, min(r * TREE_CUTAWAY_EDGE, 0.5 * half_w));
-		float c = (1.0 - smoothstep(half_w - band, half_w, across))
+		float wob = sin(q.x * 0.73 + q.z * 0.41) * sin(q.z * 0.67 - q.x * 0.29 + 1.7);
+		float half_w = front * o * (1.0 + TRAIL_WOBBLE * (1.0 - o) * wob);
+		float band = min(r * TREE_CUTAWAY_EDGE, 2.0 * half_w);
+		float outer = half_w + 0.5 * band * (1.0 - o);
+		float c = (1.0 - smoothstep(outer - band, outer, across))
 			* smoothstep(-canopy_brush.w, 0.0, ahead);
 		cut = max(cut, c);
 	}
