@@ -965,6 +965,29 @@ with white streaks on its front, f80-f87; the carve between the bands, f209), re
 The saturated yellow ground halo round the lower water after the release is on main too (the release's
 wet and air retint of the ground, owned by `release-rock-wet` and `valley-air-range`).
 
+Release events (card release-rock-wet, 2026-12-03; films from the release to +1.5 s, pixels moved over
+12 percent at 960 x 540, 70 fps). Main: c_river_fall +0.24 s 8.0k (a crown's outline and two bushes
+by the upper bank, one frame) and +0.49 s 5.8k (a sand patch below the boulder redrawn larger and a
+sand-tinted sliver gone, one frame, 48 percent of its event); f_confluence +0.32 s 6.2k (the boulder
+by the confluence re-seated lower and smaller, one frame, 40 percent) and +0.46 s 3.2k (the water's
+edge band over the sand, one frame, 78 percent); b_pond and a_river_hold no single frame over 4k in
+the first second (their late 7.5k / 4.0k rises are the shore trees' 0.95 s leave, 20 frames and more).
+The card lengthened every scatter arrival and leave to at least 0.5 s (`scatter.md` "Arrival motion")
+and the four steps were unchanged (8.0k / 5.8k / 6.2k / 3.2k against 7.5k / 5.7k / 6.3k / 3.2k), so
+none is an arrival: they land with the settled landing (the kept rock's re-seat, the dressing's sand
+and wet line replacing the held tiles), in GroundGrid's held paths and the water field, which another
+card owns. Round 3 (films v2, main | branch): a kept rock now eases from where the scatter drew it to its
+bedded seat over 0.6 s (`ScatterArrival.reseat`, called from `RockKeeper._convert` only): f_confluence's
++0.32 s 6.2k step is gone (no frame over 3.4k after the release; the 3.4k is the water's edge band). The
+same ease on the scatter's own staying rows (`AuthoredScatter._rebuild_asset`, round 2) was dropped: it
+never touched c's crown step (still 6.7k in one frame at +0.25 s, unexplained) and it slid a birch by the
+confluence for 0.6 s at 11k to 14k a frame, two trunks showing, since tree_settle already writes those
+instances. The ease holds its node by id, so an undo that frees the node mid-ease ends it quietly and lands
+exactly. The yellow band round new banks is the valley air (`PainterAir` mode 4, `golden_light` at strength
+1.75): a still with the strength at 0 loses it whole. A fresh carve is the lowest lit ground, where the
+height share is 1 and the gold is at its full; the fix (cap the gold where the share is near 1, or key it
+to the natural low ground) is still open.
+
 The front's follow (round 11; `TerraFlowFront.advance`'s `lag`, `TerraWaterLive.front_lag_s` 0.2 s, 0 for the
 A/B). A frame-diff alone scored round 9's hold calm because the water below the fall was missing, so the
 films now pair it with a presence count (water-coloured pixels in the lower terrace below the drop). Round
