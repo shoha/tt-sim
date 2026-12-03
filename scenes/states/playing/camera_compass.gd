@@ -401,16 +401,19 @@ func _draw_folded() -> void:
 	_draw_pebble(centre, FOLD_RADIUS, _disc_hover or _open)
 	var north := Vector2.UP.rotated(needle_angle())
 	var across := Vector2.RIGHT.rotated(needle_angle()) * NEEDLE_HALF_W
-	# A two-tone needle through the centre, the only north cue now the N is gone: the north half
-	# solid ink (the glass leaf's text role drew it 2.75:1 on the disc, ui-play-polish-3 r2 P2-a),
-	# the south half hollow, a pale sheet fill in a soft ink outline, so the ends never read alike.
-	var tip := PackedVector2Array([centre + north * NEEDLE_REACH, centre + across, centre - across])
-	draw_colored_polygon(tip, ThemeColors.INK)
-	var tail := PackedVector2Array(
-		[centre - north * NEEDLE_REACH, centre - across, centre + across, centre - north * NEEDLE_REACH]
+	# A two-tone needle through the centre, the only north cue now the N is gone (board 127). Both
+	# halves are one size (the hollow south of ui-play-polish-3 read as the smaller end, board
+	# 146): the north half vermilion, as a compass needle's north end is, the south half the warm
+	# soft ink washed toward the sheet. No outline stroke (board 149).
+	var head := centre + north * NEEDLE_REACH
+	var tail := centre - north * NEEDLE_REACH
+	draw_colored_polygon(
+		PackedVector2Array([head, centre + across, centre - across]), ThemeColors.VERMILION
 	)
-	draw_colored_polygon(tail.slice(0, 3), ThemeColors.SHEET)
-	draw_polyline(tail, ThemeColors.INK_SOFT, 1.5, true)
+	draw_colored_polygon(
+		PackedVector2Array([tail, centre - across, centre + across]),
+		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
+	)
 	draw_circle(centre, 1.5, ThemeColors.INK)
 
 

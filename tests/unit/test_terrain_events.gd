@@ -174,8 +174,9 @@ func test_a_bridge_collapse_and_a_forest_fall_play_on_every_board_then_change_th
 	var toasts: ToastContainer = UIManager.get("_toast_container")
 	var chip: Control = toasts.get("_active_toasts").back()
 	var icon := chip.find_child("Icon", true, false) as TextureRect
-	var glyph: String = EventPresets.DROP_BRIDGE_ICONS[EventPresets.DROP_BRIDGE_GLYPH]
-	assert_eq(icon.texture, IconButton.load_icon(glyph), "in the event's own icon")
+	assert_eq(
+		icon.texture, IconButton.load_icon(EventPresets.DROP_BRIDGE_ICON), "in the event's own icon"
+	)
 	assert_null(chip.find_child("Action", true, false), "without Undo")
 	assert_eq(
 		(chip.get_child(0).get_child(1) as Label).text,
