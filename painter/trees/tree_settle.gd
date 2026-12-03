@@ -36,6 +36,14 @@ extends RefCounted
 ## whole, and the wash draws exactly the pixels it gave up. A material with no glass variant (bare,
 ## burning) keeps round 3's screen dither.
 
+## Round 16 (a probe, the owner picks; docs/systems/terraform.md "The brush window's modes"): which
+## brush window the trees show while a press is held (window_mode). HOLE is the window before card
+## tree-settle (crowns open by pieces over kept trunks; brush_duck off), GHOST the ghost wash above
+## with A's crown selection (crown_depth), CUTAWAY (B) every tree part fading per pixel in a soft
+## screen disc round the brush (the shaders' tree_cutaway), PARTING (C) the trees leaning out of the
+## camera's line to the brush (tree_part). B and C ease a strength the CPU publishes (window_ease).
+enum WindowMode { HOLE, GHOST, CUTAWAY, PARTING }
+
 ## The brush window's law (brush, duck_depth): a tree ducks once its depth reaches DUCK_IN and grows
 ## back once it falls under DUCK_OUT (no flicker at the ring's edge). Its foot inside the ring's
 ## disc, or a point DUCK_UP metres up its stem in the column from the ring to the camera (from
@@ -75,6 +83,11 @@ static var settle_ease := true
 static var log_settle := false
 ## The ghost drawn as true translucency (glass, round 5); off keeps round 3's screen dither.
 static var ghost_glass := true
+## The brush window the trees show (Window; the ghost until the owner picks).
+static var window_mode := WindowMode.GHOST
+## A's selection: a tree joins the ghost when its crown covers the ring on screen (crown_depth), not
+## only by its foot and stem (duck_depth); off is round 15's selection.
+static var crown_select := true
 ## Base material instance id -> its glass wash pass: built at the material's first ghost and
 ## kept, so a later ghost start copies no material (_glass_pass).
 static var _glass_cache: Dictionary = {}
@@ -91,6 +104,8 @@ var _duck: Dictionary = {}
 var _leaving: Dictionary = {}
 ## The window's last ground centre (its regrow order after it is let go).
 var _centre := Vector3.ZERO
+## The last logged count of trees the window reaches by foot, by crown, by crown only (log_settle).
+var _census := Vector3i.ZERO
 var _ticking := false
 var _dirty := false
 var _host: WeakRef = null
@@ -356,6 +371,32 @@ static func duck_depth(origin: Vector3, window: Vector4, back: Vector3) -> float
 	return d
 
 
+## How deep the brush window `window` reaches a tree by its crown (round 16, A): the crown's sphere
+## (world centre `crown`, radius `crown_r`) against the column from the ring to the camera whose
+## back axis is `back`: full once the sphere covers the ring's middle, 0 once it clears the ring or
+## stands behind it. Pure.
+static func crown_depth(crown: Vector3, crown_r: float, window: Vector4, back: Vector3) -> float:
+	var r := window.w
+	if r <= 0.0 or crown_r <= 0.0:
+		return 0.0
+	var o := crown - Vector3(window.x, window.y, window.z)
+	var ahead := o.dot(back)
+	var across := (o - back * ahead).length()
+	var front := smoothstep(-r, 0.0, ahead)
+	return front * (1.0 - smoothstep(crown_r + r * DUCK_INNER, crown_r + r, across))
+
+
+## The strength ease (in, out seconds) of a mode with a steady window (CanopyFade.step_steady):
+## the cutaway in 0.2 s and out 0.45 s, the parting 0.3 s each way; zero for the others.
+static func window_ease(mode: WindowMode) -> Vector2:
+	match mode:
+		WindowMode.CUTAWAY:
+			return Vector2(0.2, 0.45)
+		WindowMode.PARTING:
+			return Vector2(0.3, 0.3)
+	return Vector2.ZERO
+
+
 ## Each frame (the host's _on_frame): every tree the brush window `window`
 ## (CanopyFade.brush_asked, w 0 when let go) reaches fades to its ghost on its own stamp, and each
 ## it leaves comes back the same way, so neither the
@@ -367,10 +408,12 @@ func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
 		return
 	var now := clock()
 	var inside := {}
-	if window.w > 0.0:
+	# The other modes walk the trees only to log the census (the diagnosis of round 16).
+	if window.w > 0.0 and (window_mode == WindowMode.GHOST or log_settle):
 		_centre = Vector3(window.x, window.y, window.z)
 		var reach := window.w + DUCK_REACH_M
 		var c := to_world.affine_inverse() * _centre
+		var census := Vector3i.ZERO
 		for bush: bool in [false, true]:
 			var store: Dictionary = host.bush_cells if bush else host.cells
 			var m: float = PainterTrees.BUSH_CELL_M if bush else PainterTrees.CELL_M
@@ -378,11 +421,26 @@ func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
 				for cz in range(floori((c.z - reach) / m), floori((c.z + reach) / m) + 1):
 					var cell: Dictionary = store.get(Vector2i(cx, cz), {})
 					for key: Vector3i in cell.get("keys", {}):
-						var row: int = host.trees[key]["row"]
-						var at := to_world * (host.trees[key]["pos"] as Vector3)
+						var tree: Dictionary = host.trees[key]
+						var row: int = tree["row"]
+						var pos: Vector3 = tree["pos"]
 						var need := DUCK_OUT if _duck.has(row) else DUCK_IN
-						if duck_depth(at, window, back) >= need:
+						var foot := duck_depth(to_world * pos, window, back) >= need
+						var d: Dictionary = tree.get("d", {})
+						var cr: Vector3 = d.get("crown_r", Vector3.ZERO)
+						var crown_at: Vector3 = to_world * (pos + d.get("crown_c", Vector3.ZERO))
+						var wide := maxf(cr.x, cr.z) * to_world.basis.get_scale().x
+						var crowned := crown_depth(crown_at, wide, window, back) >= need
+						census += Vector3i(int(foot), int(crowned), int(crowned and not foot))
+						if foot or (crown_select and crowned):
 							inside[row] = key
+		if log_settle and census != _census:
+			_census = census
+			print("brush window: foot law %d, crown law %d, crown only %d" % [census.x, census.y, census.z])
+	elif _census != Vector3i.ZERO:
+		_census = Vector3i.ZERO
+	if window_mode != WindowMode.GHOST:
+		inside.clear()
 	_brush_ghost(inside, now)
 	flush()
 

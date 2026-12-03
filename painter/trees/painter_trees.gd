@@ -154,6 +154,8 @@ var _want: Dictionary = {}
 var _cell_keys: Dictionary = {}
 var _step_queued := false
 var _watching := false
+## The window mode last pushed to the materials (PainterTreeSettle.window_mode; -1 before any).
+var _window_mode := -1
 var _lod := -99.0
 ## Whether the last retone chose a bare season's shader variants (every slot of a tree is drawn
 ## then; in leaf only its live prefix, d "n_live": PainterTreeBurial).
@@ -663,6 +665,7 @@ func _make_materials() -> void:
 	_tree_tex = ImageTexture.create_from_image(_tree_image())
 	_set_all(&"tree_tex", _tree_tex)
 	_set_all(&"brush_duck", 1.0 if brush_duck else 0.0)
+	_window_mode = -1
 
 
 ## Sets a uniform on every tree material and on its ghost's glass wash (PainterTreeSettle.set_param,
@@ -1227,6 +1230,10 @@ func _on_frame() -> void:
 	for m in _materials:
 		PainterTreeSettle.glass(m, glassy)
 	PainterTreeSettle.glass(fast_material, glassy)
+	if _window_mode != PainterTreeSettle.window_mode:
+		# Round 16: the materials draw the brush window the settle's switch names.
+		_window_mode = PainterTreeSettle.window_mode
+		_set_all(&"window_mode", float(_window_mode))
 	if is_instance_valid(_root) and _root.is_inside_tree():
 		var window := CanopyFade.brush_asked() if brush_duck else Vector4.ZERO
 		_settle.brush(_root.global_transform, window, CanopyFade.view_back())

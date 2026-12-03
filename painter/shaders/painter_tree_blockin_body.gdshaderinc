@@ -509,6 +509,8 @@ void vertex() {
 		wp += mass_sway(wphase, ww_v);
 		wp += edge_push(v_wp, ww_v * (0.25 + 0.75 * rho_v * rho_v));
 	}
+	// Round 16 C: the parting canopy's lean (zero unless window_mode 3 is open).
+	wp += tree_part(v_wp, MODEL_MATRIX[3].xyz);
 	// The fragment stage's VERTEX and NORMAL are this point and its normal, in view space
 	// (skip_vertex_transform): the token fade, the canopy fades, the haze and the sun's shadow
 	// lookup all read VERTEX. (painter-a2a5: with POSITION alone, Godot's VERTEX was the mesh's own
@@ -981,6 +983,7 @@ void fragment() {
 		// rim (painter-a2a4). The wood stays through the canopy fades to ground the tree.
 		float key = clamp(0.9 * p_noise(v_wp * 1.6 + 7.0) + 0.1 * bayer16(FRAGCOORD.xy / world_px_cell()), 0.0, 1.0);
 		tree_fades(VERTEX, INV_VIEW_MATRIX, key, kind10 > 0.5);
+		tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
 		ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp, FRAGCOORD.xy, INV_VIEW_MATRIX));
 	}
 #endif

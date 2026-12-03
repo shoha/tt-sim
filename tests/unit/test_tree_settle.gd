@@ -341,6 +341,60 @@ func test_the_camera_pass_and_the_wash_split_pixels_by_one_rule() -> void:
 		assert_string_contains(src, "FRAGCOORD.xy, INV_VIEW_MATRIX)", body)
 
 
+## Round 16's shared rule: a steady window (cutaway, parting) eases in and out over at least 12
+## frames, no frame carrying more than 25% of the change, and shows nothing before it is asked for.
+func test_the_steady_windows_ease_over_twelve_frames_at_most_a_quarter_a_frame() -> void:
+	for mode: PainterTreeSettle.WindowMode in [
+		PainterTreeSettle.WindowMode.CUTAWAY, PainterTreeSettle.WindowMode.PARTING
+	]:
+		var ease := PainterTreeSettle.window_ease(mode)
+		CanopyFade.clear_brush()
+		CanopyFade.step_steady(10.0, ease.x, ease.y)
+		assert_eq(CanopyFade.steady_strength(), 0.0, "nothing before the press")
+		CanopyFade.set_brush(Vector3(1.0, 0.0, 2.0), 3.0)
+		for opening: bool in [true, false]:
+			if not opening:
+				CanopyFade.clear_brush()
+			var frames := 0
+			var last := CanopyFade.steady_strength()
+			var worst := 0.0
+			while frames < 200:
+				var shown := CanopyFade.step_steady(FRAME, ease.x, ease.y)
+				var s := CanopyFade.steady_strength()
+				worst = maxf(worst, absf(s - last))
+				last = s
+				frames += 1
+				if (opening and s >= 1.0) or (not opening and shown == Vector4.ZERO):
+					break
+			assert_gte(frames, 12, "%d %s: eases over 12 frames or more" % [mode, opening])
+			assert_lte(worst, 0.25, "%d %s: no frame over a quarter" % [mode, opening])
+	assert_eq(PainterTreeSettle.window_ease(PainterTreeSettle.WindowMode.GHOST), Vector2.ZERO)
+	assert_eq(PainterTreeSettle.window_ease(PainterTreeSettle.WindowMode.HOLE), Vector2.ZERO)
+	assert_true(CanopyFade.held_only, "no window on hover by default")
+
+
+## Round 16 A: a tree joins the ghost by its crown covering the ring on screen, not only its foot.
+func test_crown_depth_takes_a_crown_over_the_column_and_not_one_behind() -> void:
+	var back := Vector3(0.0, 1.0, 1.0).normalized()
+	var window := Vector4(0.0, 0.0, 0.0, 2.0)
+	assert_almost_eq(PainterTreeSettle.crown_depth(back * 8.0, 3.0, window, back), 1.0, 0.001)
+	assert_eq(PainterTreeSettle.crown_depth(Vector3(9.0, 6.0, 4.0), 2.0, window, back), 0.0)
+	assert_eq(PainterTreeSettle.crown_depth(-back * 8.0, 3.0, window, back), 0.0, "behind")
+
+
+## Round 16: each mode's switch reaches the shaders (window_mode) and both bodies call B and C.
+func test_every_window_mode_reaches_both_tree_bodies() -> void:
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_string_contains(inc, "uniform float window_mode = 1.0;")
+	assert_string_contains(inc, "void tree_cutaway(")
+	assert_string_contains(inc, "vec3 tree_part(")
+	for body: String in ["painter_tree_blockin_body", "painter_tree_stroke_body"]:
+		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
+		assert_string_contains(src, "tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);", body)
+		assert_string_contains(src, "wp += tree_part(", body)
+	var trees := FileAccess.get_file_as_string("res://painter/trees/painter_trees.gd")
+	assert_string_contains(trees, '_set_all(&"window_mode"')
+
 
 func _collect(dir_path: String, out: Array[String]) -> void:
 	var dir := DirAccess.open(dir_path)

@@ -65,6 +65,9 @@ static var eye_grass_enabled := true
 ## False lets the brush window jump to a far new centre in one frame, as before card tree-settle (a
 ## switch for the films' before half).
 static var hop_ease := true
+## True: a brush opens its window only while a press is held, never on hover (card tree-settle
+## round 16, every window mode); false is the window before it (the films' "today" half).
+static var held_only := true
 
 static var _last_view := Vector4(INF, INF, INF, INF)
 static var _last_brush := Vector4(INF, INF, INF, INF)
@@ -83,6 +86,10 @@ static var _last_cut := Vector4(INF, INF, INF, INF)
 static var _cut_asked := Vector4.ZERO
 static var _cut_window := Vector4.ZERO
 static var _cut_open := 0.0
+## The steady window of the cutaway and parting modes (step_steady): where it shows (centre, full
+## radius) and how far it has eased in, 0 to 1.
+static var _shown := Vector4.ZERO
+static var _shown_open := 0.0
 
 
 ## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
@@ -137,6 +144,27 @@ static func step_brush(seconds: float) -> Vector4:
 		return scaled(_brush_window, _brush_open)
 	_brush_open = opened(_brush_open, _brush_asked.w > 0.0, seconds)
 	return scaled(_brush_window, _brush_open)
+
+
+## The steady window (PainterTreeSettle.window_mode cutaway and parting) after `seconds` more:
+## (centre, full radius) while it shows, zero once shut. Its strength (steady_strength) eases in
+## over `in_s` and out over `out_s`; it follows a gliding brush, and at a far new place (a hop) it
+## eases out where it stands before it opens there, so it never jumps. Advances its state.
+static func step_steady(seconds: float, in_s: float, out_s: float) -> Vector4:
+	var asked := _brush_asked
+	if asked.w > 0.0 and (_shown_open <= 0.0 or not hops(_shown, asked)):
+		_shown = asked
+	var opening := asked.w > 0.0 and _shown == asked
+	var rate := 1.0 / maxf(in_s if opening else out_s, 0.001)
+	var step := (rate if opening else -rate) * maxf(seconds, 0.0)
+	_shown_open = clampf(_shown_open + step, 0.0, 1.0)
+	return _shown if _shown_open > 0.0 else Vector4.ZERO
+
+
+## The steady window's strength, 0 to 1 (a smoothstep of its ease, so no frame carries more than
+## 1.5 / (frames of the ease) of the change).
+static func steady_strength() -> float:
+	return smoothstep(0.0, 1.0, _shown_open)
 
 
 ## Cuts every tree part (trunks and stems too) round the ground point `centre` out to `radius`
@@ -194,6 +222,13 @@ static func scaled(window: Vector4, open: float) -> Vector4:
 ## view's globals. Only pushes values that changed.
 static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	var brush := step_brush(seconds)
+	var ease := PainterTreeSettle.window_ease(PainterTreeSettle.window_mode)
+	var strength := 0.0
+	if ease != Vector2.ZERO:
+		# The cutaway and the parting canopy: the window at its full radius, its strength eased
+		# (canopy_fade_view.w).
+		brush = step_steady(seconds, ease.x, ease.y)
+		strength = steady_strength()
 	if brush != _last_brush:
 		_last_brush = brush
 		RenderingServer.global_shader_parameter_set(GLOBAL_BRUSH, brush)
@@ -201,13 +236,14 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 	if cut != _last_cut:
 		_last_cut = cut
 		RenderingServer.global_shader_parameter_set(GLOBAL_CUT, cut)
+	var back := camera.global_basis.z.normalized()
 	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		_publish_eye(camera)
-		return
-	_push_eye(Vector4.ZERO)
-	_push_eye_grass(0.0)
-	var back := camera.global_basis.z.normalized()
-	_push_view(Vector4(back.x, back.y, back.z, 0.0))
+	else:
+		_push_eye(Vector4.ZERO)
+		_push_eye_grass(0.0)
+	# w: the steady window's strength (0 in the other modes).
+	_push_view(Vector4(back.x, back.y, back.z, strength))
 
 
 ## The eye view's fade (a perspective camera; EyeCanopy has the maths): `canopy_eye` carries the
@@ -215,10 +251,8 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 static func _publish_eye(camera: Camera3D) -> void:
 	var scale := map_scale(camera)
 	var eye := camera.global_position
-	var back := camera.global_basis.z.normalized()
 	_push_eye(Vector4(eye.x, eye.y, eye.z, scale if eye_fade_enabled else 0.0))
 	_push_eye_grass(scale if eye_grass_enabled else 0.0)
-	_push_view(Vector4(back.x, back.y, back.z, 0.0))
 
 
 ## The map's scale (world metres per map metre) as the eye sees it: the "LevelMap" under the

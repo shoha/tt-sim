@@ -732,6 +732,23 @@ the value is the whole stencil byte. The only other user is `TokenGhost.GROUND_S
 the ground in the opaque pass, read by the token ghost's line pass at render priority 8, before the
 glass passes overwrite it); `test_tree_settle` checks nothing else uses 2. Where ghosted crowns
 overlap, the farthest tree's wash wins (transparent passes draw back to front; the greens are close).
+The brush window's modes (round 16, a probe; the owner picks, the ghost stays the default until then):
+`PainterTreeSettle.window_mode` (`WindowMode`), pushed to every tree material as `window_mode`. Every mode
+opens only while a press is held (`CanopyFade.held_only`, never on hover) and eases each entry and exit
+over 12 frames or more, no frame over 25% of the change. HOLE is the window before card tree-settle
+(crowns open by pieces over kept trunks). GHOST (A) is the wash below; a tree joins it by its crown's
+sphere meeting the column from the ring to the camera (`crown_depth`) as well as by its foot and stem
+(`duck_depth`): round 15's foot law missed the crowns of trees standing nearer the camera, which hid the
+river in a_river (the census logged 3 to 6 crown-only trees per frame while the ring was held). The wash's
+tint is never darker than the tree as drawn. CUTAWAY (B, `tree_cutaway`) fades every tree part, trunks
+included, per pixel by a one-pixel bayer dither inside a soft screen disc of 1.3 times the ring (outer 30%
+soft) round the camera's line through the brush; PARTING (C, `tree_part`) uses no transparency: each tree
+in front of the brush whose crown point (6 m up its stem) stands within the window's reach of that line
+leans out of it in the screen plane, the most at the crown and none at the foot. B and C read one eased
+strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: B in 0.2 s and out 0.45 s, C 0.3 s
+each way) over a window at its full radius, which closes where it stands before it opens at a far new
+place. Round 16's films, visibility and frame diffs are in the tree-settle handoff.
+
 Round 14 cross-fades the two passes instead of swapping them in one frame: `tree_glass_pixel(ghost,
 frag)`, an ordered screen dither (`bayer16` over the global `world_px_cell`), splits every pixel of a
 tree between them by its ghost share, so the camera pass dithers out (it keeps 1 - ghost of the pixels,

@@ -85,6 +85,42 @@ float live_tree_keep(vec3 origin, float stamp) {
 // (PainterTreeSettle.brush on the CPU, each over TREE_WATER_EASE_S, so neither the ring's sweep nor
 // a hop moves a tree in one frame); 0 for round 1's window (crowns opened, trunks and stems kept).
 uniform float brush_duck = 1.0;
+// Round 16 probe (PainterTreeSettle.window_mode): 1 the ghost (A, below), 2 the cutaway (B,
+// tree_cutaway: every tree part fades out per pixel inside a soft screen disc round the brush), 3
+// the parting canopy (C, tree_part: no transparency, the trees lean out of the camera's line to the
+// brush). B and C read the window's eased strength from canopy_fade_view.w (CanopyFade).
+uniform float window_mode = 1.0;
+const float TREE_CUTAWAY_R = 1.3;
+const float TREE_CUTAWAY_EDGE = 0.3;
+const float TREE_PART_R = 1.2;
+// C: a tree's crown is taken TREE_PART_UP metres up its stem, TREE_PART_CROWN wide; the lean's
+// direction softens inside TREE_PART_CORE of the line, so no tree flips side in one frame.
+const float TREE_PART_UP = 6.0;
+const float TREE_PART_CROWN = 3.0;
+const float TREE_PART_CORE = 1.0;
+
+// C's lean of a tree point `p` (world) whose foot is `base` (world): crowns in front of the brush
+// whose crown point stands within the window's reach of the camera's line through the brush move
+// out to that reach, in the screen plane, the most at the crown and none at the foot (a bend like
+// grass parting). Zero in every other mode.
+vec3 tree_part(vec3 p, vec3 base) {
+	float s = canopy_fade_view.w;
+	if (window_mode < 2.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
+		return vec3(0.0);
+	}
+	vec3 back = canopy_fade_view.xyz;
+	float reach = canopy_brush.w * TREE_PART_R + TREE_PART_CROWN;
+	vec3 crown = base + vec3(0.0, TREE_PART_UP, 0.0) - canopy_brush.xyz;
+	vec3 across = crown - back * dot(crown, back);
+	float d = length(across);
+	float front = smoothstep(-canopy_brush.w, 0.0, dot(base - canopy_brush.xyz, back));
+	float push = s * front * max(reach - d, 0.0);
+	if (push <= 0.0) {
+		return vec3(0.0);
+	}
+	float b = clamp((p.y - base.y) / TREE_PART_UP, 0.0, 1.0);
+	return across / sqrt(d * d + TREE_PART_CORE * TREE_PART_CORE) * push * b * b * (3.0 - 2.0 * b);
+}
 
 // The brush window's ghost (card tree-settle round 3, PainterTreeSettle.window_mode "ghost"): a tree
 // the window reaches stays where it stands and fades in place, trunk and crown together, over
@@ -1055,6 +1091,30 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 	}
 }
 
+// B, the cutaway (window_mode 2): every tree part, trunk included, in front of the brush fades out
+// per pixel by a fine screen dither (one pixel cells, so it resolves at 1080p) inside a soft disc of
+// TREE_CUTAWAY_R times the ring round the camera's line through the brush, its outer
+// TREE_CUTAWAY_EDGE soft, at the window's eased strength (canopy_fade_view.w). Camera pass only.
+void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
+	float s = canopy_fade_view.w;
+	if (window_mode < 1.5 || window_mode > 2.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
+		return;
+	}
+	vec3 back = canopy_fade_view.xyz;
+	if (dot(inv_view_matrix[2].xyz, back) < 0.999) {
+		return;
+	}
+	vec3 offset = (inv_view_matrix * vec4(vertex_view, 1.0)).xyz - canopy_brush.xyz;
+	float ahead = dot(offset, back);
+	float across = length(offset - back * ahead);
+	float r = canopy_brush.w * TREE_CUTAWAY_R;
+	float cut = s * (1.0 - smoothstep(r * (1.0 - TREE_CUTAWAY_EDGE), r, across))
+		* smoothstep(-canopy_brush.w, 0.0, ahead);
+	if (bayer16(frag) < cut) {
+		discard;
+	}
+}
+
 // Round 14: whether a screen pixel (`frag` FRAGCOORD.xy) of a tree whose ghost share is `ghost`
 // (live_tree_ghost) belongs to its wash (true) or to its own camera pass (false), by an ordered
 // screen dither: the camera pass keeps 1 - ghost of the pixels and the wash takes exactly the others.
@@ -1130,7 +1190,8 @@ vec3 tree_glass_tint(vec3 albedo, float ghost) {
 	vec3 sat = max(mix(vec3(luma), albedo, TREE_GLASS_SAT), vec3(0.0));
 	float target = mix(luma, max(luma, TREE_GLASS_LIFT_LUMA), TREE_GLASS_LIFT);
 	vec3 lit = clamp(sat * (target / max(luma, 0.02)), 0.0, 1.0);
-	return mix(albedo, mix(lit, vec3(1.0), TREE_GLASS_PALE), ghost);
+	// Round 16: never darker than the tree as drawn, channel by channel.
+	return max(mix(albedo, mix(lit, vec3(1.0), TREE_GLASS_PALE), ghost), albedo);
 }
 #endif
 #endif

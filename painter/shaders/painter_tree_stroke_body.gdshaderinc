@@ -1065,6 +1065,8 @@ void vertex() {
 			}
 			vec3 centre = wp + bx * shift * len;
 			wp = centre + bx * (UV.x - 0.5) * len + by * (UV.y - 0.5) * wid;
+			// Round 16 C: the parting canopy's lean, one shift per card (zero unless window_mode 3).
+			wp += tree_part(centre, MODEL_MATRIX[3].xyz);
 			VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 			v_brush = brush;
 			bool flip = fract(rnd * 5.3) > 0.5;
@@ -1291,6 +1293,7 @@ void fragment() {
 #endif
 	ROUGHNESS = 1.0;
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
+	tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
 #ifdef TREE_GLASS
