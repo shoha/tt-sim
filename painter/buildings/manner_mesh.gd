@@ -338,14 +338,15 @@ static func records_of(
 
 
 ## A record's CUSTOM0 (z, w): z its kind's code plus, for a wall face, its course in metres (the
-## record's `course`, a boarded wall's `board_width`; at most 0.45) as the fraction; w its accent
+## record's `course`, a round-log wall's `log_course` (its geometry's course, which the painted logs
+## follow), a boarded wall's `board_width`; at most 0.45) as the fraction; w its accent
 ## plus, for a hip roof face, its taper (how far its hip runs along the eave a metre up the slope)
 ## in sixteenths as the whole part. Pure.
 static func code_and_accent(r: Dictionary) -> Vector2:
 	var code := float(CODES[str(r["kind"])])
 	var accent := clampf(float(r.get("accent", 0.5)), 0.0, 1.0) * 0.999
 	if str(r["kind"]) == "wall_face":
-		var course := float(r.get("course", 0.0))
+		var course := float(r.get("log_course", r.get("course", 0.0)))
 		if course <= 0.0:
 			course = float(r.get("board_width", 0.0))
 		code += clampf(course, 0.0, 0.45)
@@ -389,10 +390,21 @@ static func build(
 	var ledges := PackedVector2Array()
 	if arrays[Mesh.ARRAY_TEX_UV2] != null:
 		ledges = arrays[Mesh.ARRAY_TEX_UV2]
+	# The recipe's own UV (a log end's disc, centred on 0.5), carried to the draw mesh unchanged.
+	var uvs := PackedVector2Array()
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		uvs = arrays[Mesh.ARRAY_TEX_UV]
 	var recs := records_of(tags, table, records)
 	var m := Grow.new()
 	for k in src.size():
-		m.add(src[k], normals[k], colours[k], recs[k], ledges[k].y if k < ledges.size() else 0.0)
+		m.add(
+			src[k],
+			normals[k],
+			colours[k],
+			recs[k],
+			ledges[k].y if k < ledges.size() else 0.0,
+			uvs[k] if k < uvs.size() else Vector2.ZERO
+		)
 	_stand_off(m, opts.get("walls", {}))
 	var cut_idx := PackedInt32Array()
 	var mids: Dictionary = {}
@@ -442,6 +454,7 @@ static func build(
 	draw[Mesh.ARRAY_VERTEX] = m.pos
 	draw[Mesh.ARRAY_NORMAL] = m.nor
 	draw[Mesh.ARRAY_COLOR] = m.col
+	draw[Mesh.ARRAY_TEX_UV] = m.uv
 	draw[Mesh.ARRAY_TEX_UV2] = m.uv2
 	draw[Mesh.ARRAY_CUSTOM0] = m.cus
 	draw[Mesh.ARRAY_CUSTOM1] = m.ledge
@@ -458,6 +471,8 @@ class Grow:
 	var pos := PackedVector3Array()
 	var nor := PackedVector3Array()
 	var col := PackedColorArray()
+	## The recipe's UV (a log end's disc); zero where the source has none.
+	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
 	var cus := PackedFloat32Array()
 	## CUSTOM1: each vertex's ledge width (FORMAT).
@@ -467,10 +482,18 @@ class Grow:
 	## Record id -> its CUSTOM0 (z, w) (code_and_accent), made once per piece.
 	var _zw: Dictionary = {}
 
-	func add(p: Vector3, n: Vector3, c: Color, r_in: Variant, width: float = 0.0) -> int:
+	func add(
+		p: Vector3,
+		n: Vector3,
+		c: Color,
+		r_in: Variant,
+		width: float = 0.0,
+		uv_in: Vector2 = Vector2.ZERO
+	) -> int:
 		pos.append(p)
 		nor.append(n)
 		col.append(c)
+		uv.append(uv_in)
 		ledge.append(width)
 		rec.append(r_in)
 		var rec_v: Variant = r_in
@@ -499,6 +522,7 @@ class Grow:
 		pos.append((pos[a] + pos[b]) * 0.5)
 		nor.append((nor[a] + nor[b]).normalized())
 		col.append(col[a].lerp(col[b], 0.5))
+		uv.append((uv[a] + uv[b]) * 0.5)
 		uv2.append((uv2[a] + uv2[b]) * 0.5)
 		ledge.append((ledge[a] + ledge[b]) * 0.5)
 		cus.append_array(cus.slice(a * 4, a * 4 + 4))
