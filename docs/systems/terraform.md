@@ -762,9 +762,20 @@ made once per stroke and reused by the release, the document being unwritten whi
 so the release sends nothing new. In-run A/B (static `WaterBrush.held_through_rises`, the fall off a tier
 sculpt): release R+0.03 s 72 / 29.4 and R+0.07 s 51 / 17.6 -> gone (largest after the release 19 / 7.3 at
 R+0.36 s, a tree's shadow; 18 / 6.9 at R+0.09 s along the water's edge); the draw's +1.2 s step 35 / 16.2
--> gone too. Open: a one-frame white flash of the starting pool at press +0.2 s (19 blips / 10.4), not in
-the off case: likely the line crossing `StrokePath.MIN_LENGTH_M` (pool to river) with its moved points.
-The flat river (27 / 13.7 at R+0.37 s) is as before; the pond does not use the line.
+-> gone too. The flat river (27 / 13.7 at R+0.37 s) is as before; the pond does not use the line.
+
+Cost (round 4): one `through_rises()` per held frame read the ground at every point (about 3 us a point:
+270 to 290 us at 94 points, the last frames of a 3.9 s fall stroke). `WaterBrush.held_ground()` now reuses
+the ground read under the points that did not move since the last frame (the line grows at its tip), and
+`rises_moved()` runs the pass over it; the release routes through the same pair, so its line is exactly
+the last held one. Measured in the same frames (film probe): 85 to 100 us at 94 points against 270 to 290.
+Open (round 4): a one-frame pale flash of the starting pool at press +0.2 s (19 to 21 blips / 10.4 to
+11.5) when the held line goes through the rises. It lands with the FIRST river frame after the pool
+(the line past `StrokePath.MIN_LENGTH_M`), whose last point `through_rises()` has already moved 3.8 m
+along its ray (the tip climbs the second tier band; the off case sends it unmoved and has no flash): the
+first river derive floods the basin between the bands for one frame. Ruled out: deciding the moved line
+only past MIN_LENGTH_M (flash unchanged) and deciding the flow sign from the line as drawn (flash
+unchanged, plus 10 to 17 more events at +1.1 to +1.5 s).
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
