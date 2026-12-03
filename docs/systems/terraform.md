@@ -676,14 +676,129 @@ over: ScatterShrink nodes seen since the drop (`ScatterShrink.running`) and back
 landing or regenerating; then `WaterGrid.release_plants(RELEASE_FADE_S)`, the release fade.
 
 The release fade (card water-ring round 3): `live_water_b.y` is the give-way's strength, eased from 1 to 0
-over `RELEASE_FADE_S` (0.5 s, quad ease-out since round 4, `WaterGrid.strength()`, `fading()`), and `live_wet_keep` and
+over `RELEASE_FADE_S` (0.8 s since tree-settle round 19, `WaterGrid.release_ease`: (1 - u)^3 (1 + 3 u), at
+rest at both ends; round 4's quad ease-out started at full speed), on the fade's own clock (`_fade_step`, one step
+per frame, at most `RELEASE_MAX_STEP_S` 0.05 s each, timed from `release_plants`; the Tween before it counted the
+whole delta of the frame it was made in, so a hitch jumped the first frame and a slow test runner saw a 0.5 s
+fade end after 0.32 s; `fade_started_usec()` is its zero), and `live_wet_keep` and
 `live_water_give` mix toward 1 by it, so a plant the finished scatter keeps but the hold had partly folded
 unfolds over the fade instead of snapping back in one frame (round 2's gate at 0.5 did that 0.2 s after
 the hand-over: pond worst box step 20.6, now 7.6; river 21.6, now 11.5). The handed water layers stay
 referenced until the fade ends (freed, `live_water_tex` would read empty and let every plant go at once).
+Round 19 also eases the painted trees as the give-way lets go: an unstamped tree in the held water
+(`live_water_covers`) grows back with the strength instead of popping when it passes half, and the
+held-water shrinks grow back by depth, the shallowest at once and the deepest `PainterTreeSettle.REGROW_STAGGER_S`
+(0.35 s) later (`regrow_wait`). The round 19 film showed that the visible "regrow" 0.35 s after a release
+(the pond's light crown and teal conifer rising, `tree_window_*_v4.mp4`) is neither of these: the strength is
+still 1 and no tree grows on a stamp through r+90 (aud.gd's times.txt columns), so its driver is still open.
 Round 6's report that this mix left the plants standing through the hold did not reproduce (a diagnostic
 film folded them with it; a failed shader compile draws white default cards, so it was not that either);
-the trees' per-origin collapse (`live_water_keep`) still switches at 0.5.
+only an unstamped tree's per-origin collapse (`live_water_keep`) still switches at 0.5.
+
+The painted trees settle on their own clock (cards tree-giveway-ease and tree-settle,
+`PainterTreeSettle`, `painter/trees/tree_settle.gd`): each tree's row carries one stamp (tree table
+texel 7 w) that `live_tree_keep` reads, never the strength. A tree the held water reaches shrinks into
+its foot over 0.45 s, deepest first; once the give-way lets go (the release's fade, an undo, a cancel:
+`WaterGrid.plants_on` drops) its stamp turns into a grow from the size it reached, so a kept tree
+finishes its grow-back. The finished scatter's landing then changes only what differs: a tree whose row
+is in both states is untouched, a dropped row's tree shrinks out over the same ease and is erased after
+it, a new row's tree grows out of its foot, and a row a landing brings back while it leaves turns round
+from the size it has. The ease is `(1 - t)^3 (1 + 3 t)`: no speed at either end and a long tail (round
+1's smoothstep spent its last 40 percent in three frames once the water cut the foot). Only landings
+of a live Water stroke or its release ease (`WaterGrid.plants_on` or `handed()`), so a map's build and
+an ordinary brush landing are drawn at once. Why the
+finished scatter differs at all (film log, 2026-12-02): it re-rolls the rows of the changed region, so
+besides the rows the water now excludes, a few trees move a metre or two or change species (a rowan
+left at 31.9, 28.2 and one arrived at 33.8, 27.7); those now cross-ease instead of swapping. Rocks and
+other GLB rows already grow in and shrink out with `ScatterArrival`.
+
+The brush window (CanopyFade, card tree-settle) no longer opens crowns over kept trunks: a tree whose
+crown stands over a fading brush's ring ducks into its foot whole, on its own stamp
+(`PainterTreeSettle.brush`, each frame on the CPU: its foot in the ring's disc or a point up its stem in
+the column to the camera ducks it, and it grows back once the window leaves it, each over the same
+0.45 s ease, in both passes so its shadow goes too). Round 1 ducked by the window's radius in the
+shader, so the ring's quick opening sweep, and a hop to a new stroke, still took a bush in one or two
+frames (film 2026-12-02: b_pond press 38.9 then 13.3, d_sculpt hop 22.6 then 13.2; with stamps none
+above 2.5). Its purpose is unchanged: the author sees the ground under the ring.
+
+Round 3 (2026-12-02) made the window a GHOST, and the ducking went: a tree the same law reaches stays
+where it stands and fades in place, trunk and crown together, over `GHOST_EASE_S` (0.2 s, a smoothstep)
+on its own ghost stamp (tree table texel 6 w, `PainterTrees.GHOST_TEXEL`, signed as the shrink's;
+`live_tree_ghost` in the shaders). Round 5 draws the ghost as true translucency: while a ghost stands,
+`PainterTreeSettle.glass` hangs a next pass on the plain block-in and stroke materials (and the
+camera's crown masses, which keep the full shader then, `PainterTreeFast.follow_fade`): the wash, a
+copy of the material under `painter_tree_*_glass.gdshader` (`TREE_GLASS`), drawn after the water
+(`GLASS_PRIORITY`). The camera pass hands a ghosted tree to the wash (`ghost_glass`; the sun pass keeps
+it, so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.5 in a luminous tint of the tree's
+own colour (`tree_glass_tint`: more saturated, lifted toward light at the same hue, a little toward
+white; round 5's mix toward a pale grey read as grey smoke once washes stacked). Round 5 put a depth
+mask pass before the wash so a crown read as one even wash; round 11 dropped it, because from some
+frames of a held pond the mask's depth hid a ghosted tree that no wash then drew (a tree gone whole
+until the release). Round 13 gets the even wash back through the stencil instead: both glass shaders
+carry `stencil_mode read, write, compare_not_equal, 2;` (`PainterTreeSettle.GLASS_STENCIL`) and
+`depth_draw_never`, so a screen pixel takes one wash however many strokes and ghosted crowns cover it,
+and the wash writes no depth, so it can never hide another tree. Godot's `stencil_mode` has no mask:
+the value is the whole stencil byte. The only other user is `TokenGhost.GROUND_STENCIL` (1, written by
+the ground in the opaque pass, read by the token ghost's line pass at render priority 8, before the
+glass passes overwrite it); `test_tree_settle` checks nothing else uses 2. Where ghosted crowns
+overlap, the farthest tree's wash wins (transparent passes draw back to front; the greens are close).
+The brush window's modes (round 16, a probe; round 17 makes CUTAWAY, B, the default, the critic's pick,
+and keeps A and C behind the switch until the owner answers):
+`PainterTreeSettle.window_mode` (`WindowMode`), pushed to every tree material as `window_mode` (the
+shaders' uniform default is 2, B, too). Every mode
+opens only while a press is held (`CanopyFade.held_only`, never on hover) and eases each entry and exit
+over 14 frames or more, no frame over a fifth of the change. HOLE is the window before card tree-settle
+(crowns open by pieces over kept trunks). GHOST (A) is the wash below; a tree joins it by its crown's
+sphere meeting the column from the ring to the camera (`crown_depth`) as well as by its foot and stem
+(`duck_depth`): round 15's foot law missed the crowns of trees standing nearer the camera, which hid the
+river in a_river (the census logged 3 to 6 crown-only trees per frame while the ring was held). The wash's
+tint is never darker than the tree as drawn. CUTAWAY (B, `tree_cutaway`) fades every tree part, trunks
+included, inside a disc of 1.3 times the ring (outer 15% soft) round the camera's line through the brush.
+Round 17 replaced its one-pixel bayer dither (a halftone band 30 to 60 px wide round the disc at 1080p)
+with one key per view ray: a value noise of clumps about 0.25 m across on the plane facing the camera,
+anchored to the world, which every layer on the ray shares (so a spot opens through the whole crown at
+once; independent per-card keys bunched the opening's change late, since a pixel opened only when its
+last layer went), nudged by a leaf card's own stroke key (0.12) so clump edges follow the brush shapes.
+The key stays inside (0, 1): nothing opens before the press, everything is open at full strength. It
+runs in the camera pass only, so the trees' shadows stay in the window. PARTING (C, `tree_part`) uses no transparency: each tree
+in front of the brush whose crown point (6 m up its stem) stands within the window's reach of that line
+leans out of it in the screen plane, the most at the crown and none at the foot. B and C read one eased
+strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: B in 0.3 s and out 0.45 s, C 0.3 s
+each way) over a window at its full radius, which closes where it stands before it opens at a far new
+place. The ease moves at most `CanopyFade.STEADY_MAX_STEP` (1/14) a frame: the press costs two or three
+long frames (30, 60 and 41 ms in round 16's b_pond film), and fed whole into the ease they opened B half
+way in one frame (18.7k px; round 17: at most 5.5k, spread over about 20 frames). Round 18 moves B's
+disc EDGE with the strength instead of thresholding the clump key over the whole disc: the front stands
+at `r * sqrt(s)` (`CanopyFade.cutaway_front`), so it grows from the brush outward on the press and shrinks
+back in on the release, the open area follows the eased strength, and the clumps thin only in the soft
+band behind the front. A global threshold had closed the disc's high-key clumps first everywhere at once
+(dark spots floating over the water) and refilled the bulk of the crown in a rush in the middle of the
+ease; the key's clamped tails also flipped together on the ease's last frame (a step at each end). At
+full strength the disc is round 17's. Round 16's to 18's films, visibility and frame diffs are in the
+tree-settle handoff.
+
+Round 14 cross-fades the two passes instead of swapping them in one frame: `tree_glass_pixel(ghost,
+frag)`, an ordered screen dither (`bayer16` over the global `world_px_cell`), splits every pixel of a
+tree between them by its ghost share, so the camera pass dithers out (it keeps 1 - ghost of the pixels,
+opaque and with depth, and discards the rest) while the wash draws exactly the pixels it gave up
+(`tree_glass_alpha` discards the others). Over the 0.2 s ease the dots show; a standing ghost (share 1)
+is all wash. The wash claims stencil 2 only where it draws, so a nearly faded wash cannot hold back a
+nearer ghost's wash and let it pop in, and a nearer tree easing back covers a farther wash pixel by
+pixel (round 13 lost up to tens of thousands of pixels in one frame there; round 14's films hold every
+after-half frame under 10k changed pixels). The fast block-in masses (`TREE_FAST`) compile all of it
+out: they are used only while no ghost stands (`PainterTreeSettle.has_ghosts`).
+Every uniform write on a built tree material goes through `PainterTreeSettle.set_param`, which also
+writes the material's wash, hung or cached, so the two never disagree. The glass passes collapse
+every other tree's vertices, and come off once the last ghost is back. Bare and burning materials have no
+glass variant and keep round 3's look: 75% of the pixels dropped by a fine screen dither and the rest
+lightened 45% toward a pale tint (a visible fine dot grid at true size). Round 4's world-noise dabs read
+as grey smoke and were removed. Nothing moves, so the window no longer reads as trees dying or a
+churning hole: in the films the share of pixels changing by more than 40 grey levels per frame during
+the hold fell from 0.3-0.6% (mean; bursts to 2.7-3.6%) to 0.02-0.07% (bursts to 0.4%). Ducking the
+trees into their feet (round 2, and an ordered version, back trees first) let a tree behind show at full
+height as the one in front went.
+The held water's give-way keeps its shrink (owner-approved): its 0.45 s law loses at most 6.7% of the
+height per frame at 60 fps (the derivative 12 t (1 - t)^2 peaks at t = 1/3), within the 8% rule.
 
 The held mass shoulder (card water-ring round 2): a grass mass's tufts stand back `shoulder_m` (1.2 m on
 the meadow and savanna masses, `ScatterMass.shoulder_keep`) from where their ground thins, so the finished

@@ -65,25 +65,110 @@ global uniform vec4 canopy_cut;
 uniform float water_clock = 0.0;
 const float TREE_WATER_EASE_S = 0.45;
 
-// The share of its size a tree whose origin is world `origin` keeps in a held stroke's water, its
-// stamp `start` (tree_tex texel 7 w, 0 none): a stamped tree eases out from its stamp over
-// TREE_WATER_EASE_S, the last frames moving the least (PainterTrees.water_keep); one with no stamp
-// keeps the binary collapse (live_water_keep). Mixed toward 1 by the give-way's strength, so a tree
-// the finished scatter keeps unfolds over the release's fade.
-float live_tree_keep(vec3 origin, float start) {
-	float s = live_give_strength();
-	if (s <= 0.0) {
-		return 1.0;
+// The share of its size a tree whose origin is world `origin` keeps, its stamp `stamp` (tree_tex
+// texel 7 w; PainterTreeSettle): above 0 it has shrunk since that second, below 0 it has grown since
+// minus that second, each over TREE_WATER_EASE_S as (1 - t)^3 (1 + 3 t) (PainterTreeSettle.keep: no
+// speed at either end, a long tail). The CPU turns a held-water shrink into a grow once the give-way
+// lets go, so a stamp never reads the strength. A tree with no stamp keeps the held water's
+// collapse (live_water_covers), and a release's fade grows it back with the strength (tree-settle
+// round 19: the binary rule popped every such tree back in the frame the fade passed half).
+float live_tree_keep(vec3 origin, float stamp) {
+	if (stamp != 0.0) {
+		float t = clamp((water_clock - abs(stamp)) / TREE_WATER_EASE_S, 0.0, 1.0);
+		float k = (1.0 - t) * (1.0 - t) * (1.0 - t) * (1.0 + 3.0 * t);
+		return stamp > 0.0 ? k : 1.0 - k;
 	}
-	float k;
-	if (start > 0.0) {
-		float t = clamp((water_clock - start) / TREE_WATER_EASE_S, 0.0, 1.0);
-		k = 1.0 - t * t * (3.0 - 2.0 * t);
-	} else {
-		k = live_water_keep(origin);
-		s = step(0.5, s);
+	return live_water_covers(origin) ? 1.0 - live_give_strength() : 1.0;
+}
+
+// The brush window's duck (card tree-settle): 1 for PainterTrees.brush_duck, a tree the window
+// reaches ducks into its foot whole, crown, limbs and stems together, on its own stamp
+// (PainterTreeSettle.brush on the CPU, each over TREE_WATER_EASE_S, so neither the ring's sweep nor
+// a hop moves a tree in one frame); 0 for round 1's window (crowns opened, trunks and stems kept).
+uniform float brush_duck = 1.0;
+// Round 16 probe (PainterTreeSettle.window_mode): 1 the ghost (A, below), 2 the cutaway (B,
+// tree_cutaway: every tree part fades out per pixel inside a soft screen disc round the brush), 3
+// the parting canopy (C, tree_part: no transparency, the trees lean out of the camera's line to the
+// brush). B and C read the window's eased strength from canopy_fade_view.w (CanopyFade).
+uniform float window_mode = 2.0;
+const float TREE_CUTAWAY_R = 1.3;
+const float TREE_CUTAWAY_EDGE = 0.15;
+const float TREE_CUTAWAY_CLUMP = 0.25;
+const float TREE_CUTAWAY_CARD = 0.12;
+const float TREE_PART_R = 1.2;
+// C: a tree's crown is taken TREE_PART_UP metres up its stem, TREE_PART_CROWN wide; the lean's
+// direction softens inside TREE_PART_CORE of the line, so no tree flips side in one frame.
+const float TREE_PART_UP = 6.0;
+const float TREE_PART_CROWN = 3.0;
+const float TREE_PART_CORE = 1.0;
+
+// C's lean of a tree point `p` (world) whose foot is `base` (world): crowns in front of the brush
+// whose crown point stands within the window's reach of the camera's line through the brush move
+// out to that reach, in the screen plane, the most at the crown and none at the foot (a bend like
+// grass parting). Zero in every other mode.
+vec3 tree_part(vec3 p, vec3 base) {
+	float s = canopy_fade_view.w;
+	if (window_mode < 2.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
+		return vec3(0.0);
 	}
-	return mix(1.0, k, s);
+	vec3 back = canopy_fade_view.xyz;
+	float reach = canopy_brush.w * TREE_PART_R + TREE_PART_CROWN;
+	vec3 crown = base + vec3(0.0, TREE_PART_UP, 0.0) - canopy_brush.xyz;
+	vec3 across = crown - back * dot(crown, back);
+	float d = length(across);
+	float front = smoothstep(-canopy_brush.w, 0.0, dot(base - canopy_brush.xyz, back));
+	float push = s * front * max(reach - d, 0.0);
+	if (push <= 0.0) {
+		return vec3(0.0);
+	}
+	float b = clamp((p.y - base.y) / TREE_PART_UP, 0.0, 1.0);
+	return across / sqrt(d * d + TREE_PART_CORE * TREE_PART_CORE) * push * b * b * (3.0 - 2.0 * b);
+}
+
+// The brush window's ghost (card tree-settle round 3, PainterTreeSettle.window_mode "ghost"): a tree
+// the window reaches stays where it stands and fades in place, trunk and crown together, over
+// TREE_GHOST_EASE_S (a smoothstep) on its own ghost stamp (tree_tex texel 6 w, signed as the
+// shrink's: above 0 fading since that second, below 0 coming back since minus it). A material with
+// glass passes draws it as a translucent wash (below); one without (bare, burning) drops
+// TREE_GHOST_CUT of its pixels by a fine screen dither and lightens the rest TREE_GHOST_PALE toward
+// TREE_GHOST_TINT. (Round 4's world-noise dabs read as grey smoke louder than the tree.) Nothing moves.
+const float TREE_GHOST_EASE_S = 0.2;
+const float TREE_GHOST_CUT = 0.75;
+const float TREE_GHOST_PALE = 0.45;
+const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
+// Round 5, true translucency: 1 on a material that carries the glass passes (PainterTreeSettle.glass).
+// Its camera pass drops a ghosted tree whole, and the glass next pass (TREE_GLASS: the wash, after
+// the water) draws it as a wash of itself, TREE_GLASS_ALPHA strong, over whatever stands behind it.
+// Round 11 dropped the depth mask pass that went before the wash (from some frames of a held pond
+// its depth hid a ghosted tree no wash then drew). Round 13: the wash draws each screen pixel once
+// through the stencil (the glass shaders' stencil_mode, value TREE_GLASS_STENCIL in
+// PainterTreeSettle), so a crown's own strokes and overlapping ghosted crowns no longer stack into a
+// grey veil; and its colour is the tree's own, more saturated (TREE_GLASS_SAT) and lifted toward
+// light (TREE_GLASS_LIFT, TREE_GLASS_PALE), not mixed toward grey (tree_glass_tint). Round 14: the
+// change between drawn and ghost is a cross-fade over the ghost's ease (the camera pass dithers out
+// as the wash eases in, tree_ghost), and the wash is stronger (0.5, from 0.3) so a crown's own shape
+// still reads as a pale green mass; drawn once through the stencil, it does not stack into grey.
+uniform float ghost_glass = 0.0;
+const float TREE_GLASS_ALPHA = 0.5;
+const float TREE_GLASS_SAT = 1.35;
+const float TREE_GLASS_LIFT = 0.5;
+const float TREE_GLASS_LIFT_LUMA = 0.45;
+const float TREE_GLASS_PALE = 0.15;
+
+// How far a tree whose ghost stamp is `stamp` has faded, 0 (as drawn) to 1 (PainterTreeSettle.ghost_at).
+float live_tree_ghost(float stamp) {
+	if (water_clock <= 0.0 || stamp == 0.0) {
+		return 0.0;
+	}
+	float t = clamp((water_clock - abs(stamp)) / TREE_GHOST_EASE_S, 0.0, 1.0);
+	float s = t * t * (3.0 - 2.0 * t);
+	return stamp > 0.0 ? s : 1.0 - s;
+}
+
+// True when a tree's size may differ from as drawn this frame: a held stroke's water or a stamp
+// standing (the clock runs only then: a landing's, the held water's or the brush window's).
+bool tree_keep_live() {
+	return live_water_b.y > 0.0 || water_clock > 0.0;
 }
 
 // A view-space point `v` of a tree drawn at `keep` of its size: it shrinks into the tree's foot
@@ -997,7 +1082,7 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 		fade = max(smoothstep(-TREE_CUT_BEHIND, 0.0, ahead) * (1.0 - smoothstep(inner, outer, across)),
 			1.0 - smoothstep(inner, outer, length(offset.xz)));
 	}
-	if (!trunk && canopy_brush.w > 0.0) {
+	if (!trunk && canopy_brush.w > 0.0 && brush_duck < 0.5) {
 		vec3 offset = world - canopy_brush.xyz;
 		float ahead = dot(offset, back);
 		float across = length(offset - back * ahead);
@@ -1008,6 +1093,129 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 		discard;
 	}
 }
+
+// B, the cutaway (window_mode 2, the default since round 17): every tree part, trunk included, in
+// front of the brush fades out inside a disc of TREE_CUTAWAY_R times the ring round the camera's
+// line through the brush, its outer TREE_CUTAWAY_EDGE soft, at the window's eased strength
+// (canopy_fade_view.w). Camera pass only, so the trees' shadows stay in the window. Round 17: no
+// pixel dither (round 16's one-pixel bayer left a halftone band round the disc). The fade goes by
+// one key per view ray, a noise of clumps about TREE_CUTAWAY_CLUMP metres across on the plane
+// facing the camera, anchored to the world: every layer on a ray (cards, masses, trunk) shares it,
+// so a spot opens through the whole crown at once and the rim reads as soft clumps thinning, and
+// the opening's change follows the ease (independent per-card keys opened a pixel only when the
+// last of its layers went, bunching the change late: round 17's first film). A leaf card's own
+// stroke key (`card`, -0.5 to 0.5; 0 elsewhere) nudges it by TREE_CUTAWAY_CARD, so clump edges
+// follow the brush shapes. The key never reaches 0 or 1, so nothing opens before the press and
+// everything is open at full strength.
+void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, float card) {
+	float s = canopy_fade_view.w;
+	if (window_mode < 1.5 || window_mode > 2.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
+		return;
+	}
+	vec3 back = canopy_fade_view.xyz;
+	if (dot(inv_view_matrix[2].xyz, back) < 0.999) {
+		return;
+	}
+	vec3 wp = (inv_view_matrix * vec4(vertex_view, 1.0)).xyz;
+	vec3 offset = wp - canopy_brush.xyz;
+	float ahead = dot(offset, back);
+	float across = length(offset - back * ahead);
+	vec3 plane = wp - back * dot(wp, back);
+	// Round 18: the strength moves the disc's EDGE, not a threshold over the whole disc (which left
+	// the last clumps to cross it floating alone over the water, then refilled the crown in a rush):
+	// the front grows from the brush out and shrinks back in at r * sqrt(s) (CanopyFade.cutaway_front),
+	// so the open area follows the ease, and the clumps thin only in the band behind the front. At full
+	// strength the disc is round 17's exactly.
+	float r = canopy_brush.w * TREE_CUTAWAY_R;
+	float front = r * sqrt(s);
+	float cut = (1.0 - smoothstep(front - r * TREE_CUTAWAY_EDGE, front, across))
+		* smoothstep(-canopy_brush.w, 0.0, ahead);
+	float n = p_noise(plane / TREE_CUTAWAY_CLUMP + 7.0);
+	float k = clamp((n - 0.5) * 1.6 + 0.5 + card * TREE_CUTAWAY_CARD, 0.002, 0.998);
+	if (k < cut) {
+		discard;
+	}
+}
+
+// Round 14: whether a screen pixel (`frag` FRAGCOORD.xy) of a tree whose ghost share is `ghost`
+// (live_tree_ghost) belongs to its wash (true) or to its own camera pass (false), by an ordered
+// screen dither: the camera pass keeps 1 - ghost of the pixels and the wash takes exactly the others.
+// Both passes call it with the same v_ghost (one tree_tex texel, one water_clock) and the same
+// FRAGCOORD and global dither cell, so they cannot disagree.
+bool tree_glass_pixel(float ghost, vec2 frag) {
+	return bayer16(frag / world_px_cell()) < ghost;
+}
+
+// The ghost of one tree fragment (`ghost` live_tree_ghost, `wp` its world point, `frag` FRAGCOORD.xy):
+// how far its colour washes toward TREE_GHOST_TINT, and in the camera's pass only (so the tree's
+// shadow on the ground stays and does not move either) the holes it opens. Round 4: the holes are
+// bold soft dabs of a world noise about a crown stroke across (TREE_GHOST_DAB_F, two octaves, its
+// bunched middle spread to about even), so a ghosted tree breaks into a few large holes and pale
+// islands that stay put on the tree; the paint thins toward each hole (TREE_GHOST_RIM) the way a
+// wash does. ghost_dabs 0 is round 3's fine screen dither (the films' left half).
+float tree_ghost(float ghost, vec3 wp, vec2 frag, mat4 inv_view_matrix) {
+	if (ghost <= 0.0) {
+		return 0.0;
+	}
+	float wash = TREE_GHOST_PALE * ghost;
+	if (dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) < 0.999) {
+		return wash;
+	}
+#ifdef TREE_GLASS
+	return 0.0;
+#else
+	if (ghost_glass > 0.5) {
+		// Round 14, the cross-fade: the camera pass keeps 1 - ghost of the tree's pixels, opaque and
+		// with depth, and the wash takes the others (tree_glass_pixel); so a nearer tree easing back
+		// covers a farther ghost's wash pixel by pixel instead of in one frame (round 13's stencil let
+		// the farther wash claim those pixels first).
+		if (tree_glass_pixel(ghost, frag)) {
+			discard;
+		}
+		return 0.0;
+	}
+	if (bayer16(frag / world_px_cell()) < ghost * TREE_GHOST_CUT) {
+		discard;
+	}
+	return wash;
+#endif
+}
+#endif
+
+// The wash's helpers, like the fades above, stay out of the discard-free fast masses (TREE_FAST): the
+// guard opens again rather than nesting, so each TREE_FAST-off region ends at its own #endif.
+#ifndef TREE_FAST
+#ifdef TREE_GLASS
+// The glass passes draw a tree only while it is ghosted (`ghost` live_tree_ghost), and only for the
+// camera: every other vertex collapses, so a cell's other trees cost their vertices and no fragment.
+bool tree_glass_drawn(float ghost, mat4 inv_view_matrix) {
+	return ghost > 0.0 && dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) >= 0.999;
+}
+
+// The wash's alpha at one pixel (`frag` FRAGCOORD.xy): TREE_GLASS_ALPHA on the pixels the camera pass
+// gave up (tree_glass_pixel), none elsewhere. On average it eases from nothing to TREE_GLASS_ALPHA by
+// the same share and dither the camera pass eases out by, and it claims the stencil only where it
+// draws, so a nearly faded wash cannot hold back a ghost in front of it.
+float tree_glass_alpha(float ghost, vec2 frag) {
+	if (!tree_glass_pixel(ghost, frag)) {
+		discard;
+	}
+	return TREE_GLASS_ALPHA;
+}
+
+// The wash's colour, over the ghost's ease: the tree's own colour pushed TREE_GLASS_SAT more
+// saturated, its brightness raised TREE_GLASS_LIFT of the way to TREE_GLASS_LIFT_LUMA at the same hue,
+// then TREE_GLASS_PALE toward white. A lift toward white alone, or round 5's mix toward
+// TREE_GHOST_TINT, greys a dark green; this keeps it a light-filled green.
+vec3 tree_glass_tint(vec3 albedo, float ghost) {
+	float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+	vec3 sat = max(mix(vec3(luma), albedo, TREE_GLASS_SAT), vec3(0.0));
+	float target = mix(luma, max(luma, TREE_GLASS_LIFT_LUMA), TREE_GLASS_LIFT);
+	vec3 lit = clamp(sat * (target / max(luma, 0.02)), 0.0, 1.0);
+	// Round 16: never darker than the tree as drawn, channel by channel.
+	return max(mix(albedo, mix(lit, vec3(1.0), TREE_GLASS_PALE), ghost), albedo);
+}
+#endif
 #endif
 
 // The sun's cast shadow on a tree as a tone step (light() of both passes): 0 lit .. 1 shaded,
