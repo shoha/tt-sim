@@ -51,6 +51,11 @@ const GHOST_EASE_S := 0.2
 const GLASS_PRIORITY := 100
 const GLASS_BLOCK_SHADER := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
 const GLASS_STROKE_SHADER := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
+## The two glass shaders, held for the whole run (PainterWarmup compiles them at load): a ghost's
+## passes come and go, and a shader no material holds is freed and compiled again at its next load,
+## which cost round 5 a 190 ms frame at every ghost start.
+const GLASS_BLOCK := preload("res://painter/shaders/painter_tree_blockin_glass.gdshader")
+const GLASS_STROKE := preload("res://painter/shaders/painter_tree_stroke_glass.gdshader")
 
 ## Off: rows go and come in one frame as before (the films' before half; the water give-way keeps
 ## its own switch, PainterTrees.water_ease).
@@ -59,6 +64,9 @@ static var settle_ease := true
 static var log_settle := false
 ## The ghost drawn as true translucency (glass, round 5); off keeps round 3's screen dither.
 static var ghost_glass := true
+## Base material instance id -> its glass mask pass (the wash hangs on it): built at the
+## material's first ghost and kept, so a later ghost start copies no material (_glass_pass).
+static var _glass_cache: Dictionary = {}
 
 ## row -> the signed stamp (see the header).
 var stamps: Dictionary = {}
@@ -193,36 +201,59 @@ func has_ghosts() -> bool:
 
 
 ## Hangs the ghost's glass passes on `base` (a tree material) while `on`, else takes them off: a
-## depth mask that writes the ghosted trees' nearest depth, then the wash that draws them over it once
-## each, so a crown of many strokes reads as one even wash, not denser where strokes overlap. Both are
-## copies of `base` under the glass shader (PainterTrees._set_all keeps their uniforms in step). A
-## material without a glass variant (bare, burning) keeps the screen dither.
+## depth mask that writes the ghosted trees' nearest depth, then the wash that draws them over it
+## once each, so a crown of many strokes reads as one even wash, not denser where strokes
+## overlap. Both are copies of `base` under the glass shader (PainterTrees._set_all keeps their
+## uniforms in step while they hang). A material without a glass variant (bare, burning) keeps
+## the screen dither.
 static func glass(base: ShaderMaterial, on: bool) -> void:
 	if base == null or base.shader == null:
 		return
 	var path := base.shader.resource_path
-	var want := ""
+	var want: Shader = null
 	if path == PainterTrees.BLOCKIN_SHADER:
-		want = GLASS_BLOCK_SHADER
+		want = GLASS_BLOCK
 	elif path == PainterTrees.STROKE_SHADER:
-		want = GLASS_STROKE_SHADER
-	if not on or want == "":
+		want = GLASS_STROKE
+	if not on or want == null:
 		if base.next_pass != null:
 			base.next_pass = null
 			base.set_shader_parameter(&"ghost_glass", 0.0)
 		return
 	if base.next_pass != null:
 		return
-	var mask := base.duplicate() as ShaderMaterial
-	mask.shader = load(want) as Shader
+	base.next_pass = _glass_pass(base, want)
+	base.set_shader_parameter(&"ghost_glass", 1.0)
+
+
+## The mask pass of `base` under shader `want`, its wash hung on it: built once per material and
+## kept, and brought level with `base`'s uniforms at each later ghost start (PainterTrees._set_all
+## reaches a pass only while it hangs on its base).
+static func _glass_pass(base: ShaderMaterial, want: Shader) -> ShaderMaterial:
+	var id := base.get_instance_id()
+	var mask: ShaderMaterial = _glass_cache.get(id)
+	if mask != null and mask.shader == want and mask.next_pass != null:
+		var wash_pass := mask.next_pass as ShaderMaterial
+		for u: Dictionary in base.shader.get_shader_uniform_list():
+			if u.name == "glass_mask":
+				continue
+			var value: Variant = base.get_shader_parameter(u.name)
+			mask.set_shader_parameter(u.name, value)
+			wash_pass.set_shader_parameter(u.name, value)
+		return mask
+	mask = base.duplicate() as ShaderMaterial
+	mask.shader = want
 	mask.render_priority = GLASS_PRIORITY
 	mask.set_shader_parameter(&"glass_mask", 1.0)
 	var wash := mask.duplicate() as ShaderMaterial
 	wash.render_priority = GLASS_PRIORITY + 1
 	wash.set_shader_parameter(&"glass_mask", 0.0)
 	mask.next_pass = wash
-	base.next_pass = mask
-	base.set_shader_parameter(&"ghost_glass", 1.0)
+	for k: int in _glass_cache.keys():
+		if not is_instance_id_valid(k):
+			_glass_cache.erase(k)
+	_glass_cache[id] = mask
+	return mask
 
 
 ## A held-water stamp: row `row` shrinks from second `start`, or keeps its running shrink.
@@ -397,7 +428,8 @@ func _put_ghost(row: int, stamp: float) -> void:
 	_dirty = true
 
 
-## Row `row` grows back from the size it has (a tree part way down turns at once, so it never jumps).
+## Row `row` grows back from the size it has (a tree part way down turns at once, so it never
+## jumps).
 func _grow_from(row: int, now: float) -> void:
 	var k := keep_at(stamps.get(row, 0.0), now)
 	if k >= 1.0:
