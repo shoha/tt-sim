@@ -35,6 +35,65 @@ func test_the_brush_window_opens_from_its_centre_and_closes_back_in() -> void:
 	assert_eq(CanopyFade.step_brush(CanopyFade.BRUSH_CLOSE_S), Vector4.ZERO, "shut")
 
 
+## Card canopy-water A: a held Water stroke's window eases open at the close's rate, a point the
+## pen hops to starts shut, a press again within the debounce goes on as one piece, and a close
+## starts only once the window has been unwanted for linger_debounce_s.
+func test_the_water_trail_eases_and_debounces() -> void:
+	var saved := [CanopyFade.probe_linger, CanopyFade.water_tool]
+	CanopyFade.probe_linger = true
+	CanopyFade.water_tool = true
+	CanopyFade.reset_windows()
+	CanopyFade.set_brush(Vector3.ZERO, 4.0)
+	CanopyFade.step_trail(1.0 / 60.0)
+	var first := 1.0 / (60.0 * CanopyFade.linger_close_s)
+	assert_almost_eq(CanopyFade.trail_open(), first, 0.000001, "one frame at the close's rate")
+	CanopyFade.set_brush(Vector3(20.0, 0.0, 0.0), 4.0)
+	var points := CanopyFade.trail_points()
+	assert_eq(points.size(), 2, "a hop adds a point")
+	assert_almost_eq(CanopyFade.open_of(points[1]), 0.0, 0.000001, "a hopped point starts shut")
+	CanopyFade.clear_brush()
+	CanopyFade.step_trail(0.2)
+	CanopyFade.set_brush(Vector3(20.5, 0.0, 0.0), 4.0)
+	for p: Vector4 in CanopyFade.trail_points():
+		assert_false(CanopyFade.is_start(p), "a press within the debounce keeps one piece")
+	CanopyFade.clear_brush()
+	CanopyFade.step_trail(CanopyFade.linger_hold_s - 0.1)
+	var held := CanopyFade.trail_open()
+	CanopyFade.step_trail(0.2)
+	assert_eq(CanopyFade.trail_open(), held, "unwanted for about 0.1 s: no close yet")
+	CanopyFade.step_trail(0.2)
+	assert_lt(CanopyFade.trail_open(), held, "unwanted past the debounce: closing")
+	CanopyFade.reset_windows()
+	CanopyFade.probe_linger = saved[0]
+	CanopyFade.water_tool = saved[1]
+
+
+## Card canopy-water C round 4: each stroke keeps the ring radius it was drawn with, so a new
+## stroke with a larger ring (published as the trail's radius) leaves the earlier window's width
+## in metres as it was.
+func test_a_new_stroke_resizes_no_earlier_window() -> void:
+	var saved := [CanopyFade.probe_linger, CanopyFade.water_tool]
+	CanopyFade.probe_linger = true
+	CanopyFade.water_tool = true
+	CanopyFade.reset_windows()
+	CanopyFade.set_brush(Vector3.ZERO, 4.0)
+	CanopyFade.step_trail(0.5)
+	var p0 := CanopyFade.trail_points()[0]
+	var width := CanopyFade.open_of(p0) * CanopyFade.trail_radius()
+	assert_almost_eq(width, 4.0, 0.0001, "the first stroke at its own ring")
+	CanopyFade.clear_brush()
+	CanopyFade.step_trail(1.0)
+	CanopyFade.set_brush(Vector3(30.0, 0.0, 0.0), 8.0)
+	var points := CanopyFade.trail_points()
+	assert_almost_eq(CanopyFade.trail_radius(), 8.0, 0.0001, "the larger ring is published")
+	var kept := CanopyFade.open_of(points[0]) * CanopyFade.trail_radius()
+	assert_almost_eq(kept, width, 0.0001, "the earlier window keeps its width")
+	assert_true(CanopyFade.is_start(points[points.size() - 1]), "the new stroke is its own piece")
+	CanopyFade.reset_windows()
+	CanopyFade.probe_linger = saved[0]
+	CanopyFade.water_tool = saved[1]
+
+
 func test_the_cut_opens_and_closes_apart_from_the_brush_window() -> void:
 	CanopyFade.clear_brush()
 	CanopyFade.clear_cut()
