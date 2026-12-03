@@ -48,6 +48,10 @@ const BRUSH_CLOSE_S := 0.4
 ## How long an open window takes to close before it opens at a new place it hops to (set_brush):
 ## the hop's whole ease is this and BRUSH_OPEN_S, about 0.4 s, never a one-frame jump.
 const BRUSH_HOP_S := 0.25
+## The most the steady window's ease moves in one frame (step_steady), so it spans at least 14
+## frames however long a frame takes: the press costs two or three long frames (30, 60 and 41 ms in
+## round 16's b_pond film), which fed whole into the ease opened the cutaway half way in one frame.
+const STEADY_MAX_STEP := 1.0 / 14.0
 ## The cut's shape, as the shader's CANOPY_CUT_* (tests pin the pair): leaf cards are full inside
 ## CUT_INNER of the radius, bark is full out to the radius and gone by CUT_BARK times it, and the
 ## column to the camera starts CUT_BEHIND_M behind the piece (docs/systems/villages.md quotes
@@ -148,16 +152,17 @@ static func step_brush(seconds: float) -> Vector4:
 
 ## The steady window (PainterTreeSettle.window_mode cutaway and parting) after `seconds` more:
 ## (centre, full radius) while it shows, zero once shut. Its strength (steady_strength) eases in
-## over `in_s` and out over `out_s`; it follows a gliding brush, and at a far new place (a hop) it
-## eases out where it stands before it opens there, so it never jumps. Advances its state.
+## over `in_s` and out over `out_s`, never more than STEADY_MAX_STEP a frame; it follows a gliding
+## brush, and at a far new place (a hop) it eases out where it stands before it opens there, so it
+## never jumps. Advances its state.
 static func step_steady(seconds: float, in_s: float, out_s: float) -> Vector4:
 	var asked := _brush_asked
 	if asked.w > 0.0 and (_shown_open <= 0.0 or not hops(_shown, asked)):
 		_shown = asked
 	var opening := asked.w > 0.0 and _shown == asked
 	var rate := 1.0 / maxf(in_s if opening else out_s, 0.001)
-	var step := (rate if opening else -rate) * maxf(seconds, 0.0)
-	_shown_open = clampf(_shown_open + step, 0.0, 1.0)
+	var step := minf(rate * maxf(seconds, 0.0), STEADY_MAX_STEP)
+	_shown_open = clampf(_shown_open + (step if opening else -step), 0.0, 1.0)
 	return _shown if _shown_open > 0.0 else Vector4.ZERO
 
 

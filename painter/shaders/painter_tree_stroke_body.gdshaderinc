@@ -1293,7 +1293,7 @@ void fragment() {
 #endif
 	ROUGHNESS = 1.0;
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
-	tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
+	tree_cutaway(VERTEX, INV_VIEW_MATRIX, v_key >= 0.0 ? v_key - 0.5 : 0.0);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
 #ifdef TREE_GLASS

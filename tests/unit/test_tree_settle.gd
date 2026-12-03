@@ -179,6 +179,8 @@ func test_the_brush_ghosts_each_tree_on_its_own_stamp_and_a_hop_eases() -> void:
 	host.cells[Vector2i(8, 8)] = {"keys": {far: true}}
 	var settle := host.settle()
 	var back := Vector3(0, 1, 1).normalized()
+	var mode := PainterTreeSettle.window_mode
+	PainterTreeSettle.window_mode = PainterTreeSettle.WindowMode.GHOST
 	settle.brush(Transform3D.IDENTITY, Vector4(0, 0, 0, 3), back)
 	assert_eq(settle.ducked_count(), 1, "only the tree under the ring fades")
 	assert_true(settle.ghosting(0), "on its own stamp")
@@ -194,6 +196,7 @@ func test_the_brush_ghosts_each_tree_on_its_own_stamp_and_a_hop_eases() -> void:
 	assert_eq(settle.ducked_count(), 0, "let go: every tree comes back")
 	assert_false(settle.ghosting(1))
 	settle.clear()
+	PainterTreeSettle.window_mode = mode
 
 
 func test_the_ghost_eases_in_and_out_and_inverts() -> void:
@@ -221,6 +224,8 @@ func test_the_ghost_window_fades_trees_in_place_and_lets_them_back() -> void:
 	var host := _host_with([Vector3(0.5, 0, 0.5)])
 	var settle := host.settle()
 	var back := Vector3(0, 1, 1).normalized()
+	var mode := PainterTreeSettle.window_mode
+	PainterTreeSettle.window_mode = PainterTreeSettle.WindowMode.GHOST
 	settle.brush(Transform3D.IDENTITY, Vector4(0, 0, 0, 3), back)
 	assert_eq(settle.ducked_count(), 1, "the window reaches the tree")
 	assert_true(settle.ghosting(0), "it fades to its ghost")
@@ -233,6 +238,7 @@ func test_the_ghost_window_fades_trees_in_place_and_lets_them_back() -> void:
 	assert_false(settle.ghosting(0), "let go: it comes back")
 	assert_lt(float(settle.ghosts.get(0, 0.0)), 0.0, "on its own stamp, from where it was")
 	settle.clear()
+	PainterTreeSettle.window_mode = mode
 
 
 func test_the_ghost_hangs_its_glass_wash_and_takes_it_off() -> void:
@@ -341,9 +347,10 @@ func test_the_camera_pass_and_the_wash_split_pixels_by_one_rule() -> void:
 		assert_string_contains(src, "FRAGCOORD.xy, INV_VIEW_MATRIX)", body)
 
 
-## Round 16's shared rule: a steady window (cutaway, parting) eases in and out over at least 12
-## frames, no frame carrying more than 25% of the change, and shows nothing before it is asked for.
-func test_the_steady_windows_ease_over_twelve_frames_at_most_a_quarter_a_frame() -> void:
+## Round 16's shared rule, tightened in round 17: a steady window (cutaway, parting) eases in and
+## out over at least 14 frames, no frame carrying more than a fifth of the change, and shows nothing
+## before it is asked for.
+func test_the_steady_windows_ease_over_fourteen_frames_at_most_a_fifth_a_frame() -> void:
 	for mode: PainterTreeSettle.WindowMode in [
 		PainterTreeSettle.WindowMode.CUTAWAY, PainterTreeSettle.WindowMode.PARTING
 	]:
@@ -366,11 +373,47 @@ func test_the_steady_windows_ease_over_twelve_frames_at_most_a_quarter_a_frame()
 				frames += 1
 				if (opening and s >= 1.0) or (not opening and shown == Vector4.ZERO):
 					break
-			assert_gte(frames, 12, "%d %s: eases over 12 frames or more" % [mode, opening])
-			assert_lte(worst, 0.25, "%d %s: no frame over a quarter" % [mode, opening])
+			assert_gte(frames, 14, "%d %s: eases over 14 frames or more" % [mode, opening])
+			assert_lte(worst, 0.2, "%d %s: no frame over a fifth" % [mode, opening])
 	assert_eq(PainterTreeSettle.window_ease(PainterTreeSettle.WindowMode.GHOST), Vector2.ZERO)
 	assert_eq(PainterTreeSettle.window_ease(PainterTreeSettle.WindowMode.HOLE), Vector2.ZERO)
 	assert_true(CanopyFade.held_only, "no window on hover by default")
+
+
+## Round 17 (critic P2, the press snap): the press's long frames (round 16's b_pond film: 30, 60 and
+## 41 ms, then about 17) no longer open the cutaway half way in one frame. Each frame moves the ease
+## at most STEADY_MAX_STEP, so the opening still spans 14 frames or more and no frame carries more
+## than a fifth of it, however long a frame takes.
+func test_the_cutaway_eases_open_across_the_press_hitch() -> void:
+	var ease := PainterTreeSettle.window_ease(PainterTreeSettle.WindowMode.CUTAWAY)
+	CanopyFade.clear_brush()
+	CanopyFade.step_steady(10.0, ease.x, ease.y)
+	CanopyFade.set_brush(Vector3(1.0, 0.0, 2.0), 3.0)
+	var dts: Array[float] = [0.0305, 0.0595, 0.0408, 0.5]
+	var last := 0.0
+	var worst := 0.0
+	var frames := 0
+	while frames < 200 and last < 1.0:
+		var dt: float = dts[frames] if frames < dts.size() else FRAME
+		CanopyFade.step_steady(dt, ease.x, ease.y)
+		var s := CanopyFade.steady_strength()
+		worst = maxf(worst, s - last)
+		last = s
+		frames += 1
+	assert_gte(frames, 14, "the opening spans 14 frames or more")
+	assert_lte(worst, 0.2, "no press frame carries more than a fifth (worst %.3f)" % worst)
+	CanopyFade.clear_brush()
+	CanopyFade.step_steady(10.0, ease.x, ease.y)
+
+
+## Round 17: the cutaway (B) is the default window, in the CPU switch and in the shaders' uniform
+## default; the ghost (A) and the parting (C) stay behind the switch until the owner picks.
+func test_the_cutaway_is_the_default_window() -> void:
+	assert_eq(PainterTreeSettle.window_mode, PainterTreeSettle.WindowMode.CUTAWAY)
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_string_contains(inc, "uniform float window_mode = 2.0;")
+	assert_false(inc.contains("bayer16(frag) < cut"), "no one-pixel dither on the cutaway's rim")
+	assert_eq(PainterTreeSettle.WindowMode.size(), 4, "A and C kept behind the switch")
 
 
 ## Round 16 A: a tree joins the ghost by its crown covering the ring on screen, not only its foot.
@@ -385,12 +428,18 @@ func test_crown_depth_takes_a_crown_over_the_column_and_not_one_behind() -> void
 ## Round 16: each mode's switch reaches the shaders (window_mode) and both bodies call B and C.
 func test_every_window_mode_reaches_both_tree_bodies() -> void:
 	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
-	assert_string_contains(inc, "uniform float window_mode = 1.0;")
+	assert_string_contains(inc, "uniform float window_mode = 2.0;")
 	assert_string_contains(inc, "void tree_cutaway(")
 	assert_string_contains(inc, "vec3 tree_part(")
-	for body: String in ["painter_tree_blockin_body", "painter_tree_stroke_body"]:
+	# Round 17: one clump key per view ray; a leaf card nudges it by its own stroke key.
+	var keys := {
+		"painter_tree_blockin_body": "tree_cutaway(VERTEX, INV_VIEW_MATRIX, 0.0);",
+		"painter_tree_stroke_body":
+		"tree_cutaway(VERTEX, INV_VIEW_MATRIX, v_key >= 0.0 ? v_key - 0.5 : 0.0);",
+	}
+	for body: String in keys:
 		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
-		assert_string_contains(src, "tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);", body)
+		assert_string_contains(src, keys[body], body)
 		assert_string_contains(src, "wp += tree_part(", body)
 	var trees := FileAccess.get_file_as_string("res://painter/trees/painter_trees.gd")
 	assert_string_contains(trees, '_set_all(&"window_mode"')

@@ -83,8 +83,9 @@ static var settle_ease := true
 static var log_settle := false
 ## The ghost drawn as true translucency (glass, round 5); off keeps round 3's screen dither.
 static var ghost_glass := true
-## The brush window the trees show (Window; the ghost until the owner picks).
-static var window_mode := WindowMode.GHOST
+## The brush window the trees show (round 17: the cutaway, the critic's pick; the ghost and the
+## parting stay behind this switch until the owner answers).
+static var window_mode := WindowMode.CUTAWAY
 ## A's selection: a tree joins the ghost when its crown covers the ring on screen (crown_depth), not
 ## only by its foot and stem (duck_depth); off is round 15's selection.
 static var crown_select := true
@@ -387,11 +388,11 @@ static func crown_depth(crown: Vector3, crown_r: float, window: Vector4, back: V
 
 
 ## The strength ease (in, out seconds) of a mode with a steady window (CanopyFade.step_steady):
-## the cutaway in 0.2 s and out 0.45 s, the parting 0.3 s each way; zero for the others.
+## the cutaway in 0.3 s and out 0.45 s, the parting 0.3 s each way; zero for the others.
 static func window_ease(mode: WindowMode) -> Vector2:
 	match mode:
 		WindowMode.CUTAWAY:
-			return Vector2(0.2, 0.45)
+			return Vector2(0.3, 0.45)
 		WindowMode.PARTING:
 			return Vector2(0.3, 0.3)
 	return Vector2.ZERO

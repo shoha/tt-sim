@@ -89,9 +89,11 @@ uniform float brush_duck = 1.0;
 // tree_cutaway: every tree part fades out per pixel inside a soft screen disc round the brush), 3
 // the parting canopy (C, tree_part: no transparency, the trees lean out of the camera's line to the
 // brush). B and C read the window's eased strength from canopy_fade_view.w (CanopyFade).
-uniform float window_mode = 1.0;
+uniform float window_mode = 2.0;
 const float TREE_CUTAWAY_R = 1.3;
-const float TREE_CUTAWAY_EDGE = 0.3;
+const float TREE_CUTAWAY_EDGE = 0.15;
+const float TREE_CUTAWAY_CLUMP = 0.25;
+const float TREE_CUTAWAY_CARD = 0.12;
 const float TREE_PART_R = 1.2;
 // C: a tree's crown is taken TREE_PART_UP metres up its stem, TREE_PART_CROWN wide; the lean's
 // direction softens inside TREE_PART_CORE of the line, so no tree flips side in one frame.
@@ -1091,11 +1093,20 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 	}
 }
 
-// B, the cutaway (window_mode 2): every tree part, trunk included, in front of the brush fades out
-// per pixel by a fine screen dither (one pixel cells, so it resolves at 1080p) inside a soft disc of
-// TREE_CUTAWAY_R times the ring round the camera's line through the brush, its outer
-// TREE_CUTAWAY_EDGE soft, at the window's eased strength (canopy_fade_view.w). Camera pass only.
-void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
+// B, the cutaway (window_mode 2, the default since round 17): every tree part, trunk included, in
+// front of the brush fades out inside a disc of TREE_CUTAWAY_R times the ring round the camera's
+// line through the brush, its outer TREE_CUTAWAY_EDGE soft, at the window's eased strength
+// (canopy_fade_view.w). Camera pass only, so the trees' shadows stay in the window. Round 17: no
+// pixel dither (round 16's one-pixel bayer left a halftone band round the disc). The fade goes by
+// one key per view ray, a noise of clumps about TREE_CUTAWAY_CLUMP metres across on the plane
+// facing the camera, anchored to the world: every layer on a ray (cards, masses, trunk) shares it,
+// so a spot opens through the whole crown at once and the rim reads as soft clumps thinning, and
+// the opening's change follows the ease (independent per-card keys opened a pixel only when the
+// last of its layers went, bunching the change late: round 17's first film). A leaf card's own
+// stroke key (`card`, -0.5 to 0.5; 0 elsewhere) nudges it by TREE_CUTAWAY_CARD, so clump edges
+// follow the brush shapes. The key never reaches 0 or 1, so nothing opens before the press and
+// everything is open at full strength.
+void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, float card) {
 	float s = canopy_fade_view.w;
 	if (window_mode < 1.5 || window_mode > 2.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
 		return;
@@ -1104,13 +1115,17 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag) {
 	if (dot(inv_view_matrix[2].xyz, back) < 0.999) {
 		return;
 	}
-	vec3 offset = (inv_view_matrix * vec4(vertex_view, 1.0)).xyz - canopy_brush.xyz;
+	vec3 wp = (inv_view_matrix * vec4(vertex_view, 1.0)).xyz;
+	vec3 offset = wp - canopy_brush.xyz;
 	float ahead = dot(offset, back);
 	float across = length(offset - back * ahead);
 	float r = canopy_brush.w * TREE_CUTAWAY_R;
 	float cut = s * (1.0 - smoothstep(r * (1.0 - TREE_CUTAWAY_EDGE), r, across))
 		* smoothstep(-canopy_brush.w, 0.0, ahead);
-	if (bayer16(frag) < cut) {
+	vec3 plane = wp - back * dot(wp, back);
+	float n = p_noise(plane / TREE_CUTAWAY_CLUMP + 7.0);
+	float k = clamp((n - 0.5) * 1.6 + 0.5 + card * TREE_CUTAWAY_CARD, 0.002, 0.998);
+	if (k < cut) {
 		discard;
 	}
 }
