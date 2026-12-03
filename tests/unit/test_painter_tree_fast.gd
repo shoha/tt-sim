@@ -142,3 +142,25 @@ func test_a_live_canopy_fade_swaps_the_fast_masses_to_the_full_shader() -> void:
 	assert_eq(PainterTreeFast.shader_path(true, false), PainterTreeFast.BARE_SHADER)
 	assert_eq(PainterTreeFast.shader_path(true, true), PainterTrees.BLOCKIN_BARE_SHADER)
 	made[0].release()
+
+
+## Card tree-swap: the swap back at a fade's end was a one-frame twinkle over every crown (the full
+## shader's thinning, rim break and bush foot left with it). The camera masses carry `fast_look`
+## through the swap, so on the full shader they draw as the fast variant; the shared slots and the
+## shadow twin keep the full look.
+func test_the_camera_masses_keep_the_fast_look_on_the_full_shader() -> void:
+	var made := _painted()
+	var trees: PainterTrees = made[1]
+	var names: Array = []
+	for u: Dictionary in (load(PainterTrees.BLOCKIN_SHADER) as Shader).get_shader_uniform_list():
+		names.append(u["name"])
+	assert_has(names, "fast_look", "the full block-in shader takes fast_look")
+	_set_window("_last_brush", Vector4(0.0, 0.0, 0.0, 1.0))
+	trees.call("_on_frame")
+	assert_eq(trees.fast_material.shader.resource_path, PainterTrees.BLOCKIN_SHADER, "fading: full")
+	assert_eq(trees.fast_material.get_shader_parameter(&"fast_look"), true, "camera: fast look")
+	assert_ne(trees.materials()[0].get_shader_parameter(&"fast_look"), true, "slot 0: full look")
+	_set_window("_last_brush", Vector4.ZERO)
+	trees.call("_on_frame")
+	assert_eq(trees.fast_material.get_shader_parameter(&"fast_look"), true, "after: still fast")
+	made[0].release()
