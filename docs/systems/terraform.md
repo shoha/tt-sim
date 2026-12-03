@@ -718,8 +718,8 @@ on its own ghost stamp (tree table texel 6 w, `PainterTrees.GHOST_TEXEL`, signed
 `PainterTreeSettle.glass` hangs a next pass on the plain block-in and stroke materials (and the
 camera's crown masses, which keep the full shader then, `PainterTreeFast.follow_fade`): the wash, a
 copy of the material under `painter_tree_*_glass.gdshader` (`TREE_GLASS`), drawn after the water
-(`GLASS_PRIORITY`). The camera pass drops a ghosted tree whole (`ghost_glass`; the sun pass keeps it,
-so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.3 in a luminous tint of the tree's
+(`GLASS_PRIORITY`). The camera pass hands a ghosted tree to the wash (`ghost_glass`; the sun pass keeps
+it, so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.5 in a luminous tint of the tree's
 own colour (`tree_glass_tint`: more saturated, lifted toward light at the same hue, a little toward
 white; round 5's mix toward a pale grey read as grey smoke once washes stacked). Round 5 put a depth
 mask pass before the wash so a crown read as one even wash; round 11 dropped it, because from some
@@ -732,6 +732,16 @@ the value is the whole stencil byte. The only other user is `TokenGhost.GROUND_S
 the ground in the opaque pass, read by the token ghost's line pass at render priority 8, before the
 glass passes overwrite it); `test_tree_settle` checks nothing else uses 2. Where ghosted crowns
 overlap, the farthest tree's wash wins (transparent passes draw back to front; the greens are close).
+Round 14 cross-fades the two passes instead of swapping them in one frame: `tree_glass_pixel(ghost,
+frag)`, an ordered screen dither (`bayer16` over the global `world_px_cell`), splits every pixel of a
+tree between them by its ghost share, so the camera pass dithers out (it keeps 1 - ghost of the pixels,
+opaque and with depth, and discards the rest) while the wash draws exactly the pixels it gave up
+(`tree_glass_alpha` discards the others). Over the 0.2 s ease the dots show; a standing ghost (share 1)
+is all wash. The wash claims stencil 2 only where it draws, so a nearly faded wash cannot hold back a
+nearer ghost's wash and let it pop in, and a nearer tree easing back covers a farther wash pixel by
+pixel (round 13 lost up to tens of thousands of pixels in one frame there; round 14's films hold every
+after-half frame under 10k changed pixels). The fast block-in masses (`TREE_FAST`) compile all of it
+out: they are used only while no ghost stands (`PainterTreeSettle.has_ghosts`).
 Every uniform write on a built tree material goes through `PainterTreeSettle.set_param`, which also
 writes the material's wash, hung or cached, so the two never disagree. The glass passes collapse
 every other tree's vertices, and come off once the last ghost is back. Bare and burning materials have no

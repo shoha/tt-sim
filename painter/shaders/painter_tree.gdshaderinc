@@ -1098,7 +1098,11 @@ float tree_ghost(float ghost, vec3 wp, vec2 frag, mat4 inv_view_matrix) {
 	return wash;
 #endif
 }
+#endif
 
+// The wash's helpers, like the fades above, stay out of the discard-free fast masses (TREE_FAST): the
+// guard opens again rather than nesting, so each TREE_FAST-off region ends at its own #endif.
+#ifndef TREE_FAST
 #ifdef TREE_GLASS
 // The glass passes draw a tree only while it is ghosted (`ghost` live_tree_ghost), and only for the
 // camera: every other vertex collapses, so a cell's other trees cost their vertices and no fragment.

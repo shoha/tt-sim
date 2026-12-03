@@ -29,9 +29,12 @@ extends RefCounted
 ## coming back since minus it), and comes back the same way once the window leaves it. Nothing
 ## moves, so the window reads as a calm veil rather than trees dying (rounds 2 and 3 ducked trees
 ## into their feet instead: a hidden tree flashed into view as the one before it went). The wash is
-## true translucency (glass, round 5): the camera pass drops a ghosted tree and two next passes draw
-## it once, an even TREE_GLASS_ALPHA of itself; a material with no glass variant (bare, burning)
-## keeps round 3's screen dither.
+## true translucency (glass, round 5): a next pass draws it once, an even TREE_GLASS_ALPHA (0.5) of
+## itself, each screen pixel claiming stencil value 2 (GLASS_STENCIL) so overlapping strokes and
+## crowns take one wash. Round 14 cross-fades the passes by one ordered dither (tree_glass_pixel):
+## over the ease the camera pass dithers a ghosted tree out pixel by pixel, instead of dropping it
+## whole, and the wash draws exactly the pixels it gave up. A material with no glass variant (bare,
+## burning) keeps round 3's screen dither.
 
 ## The brush window's law (brush, duck_depth): a tree ducks once its depth reaches DUCK_IN and grows
 ## back once it falls under DUCK_OUT (no flicker at the ring's edge). Its foot inside the ring's
