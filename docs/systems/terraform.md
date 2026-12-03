@@ -751,6 +751,22 @@ largest after 38 / 21.5). Cost: one valley-air redraw per frame for the 0.8 s, 2
 round's shadow probe (sun shadows off through the stroke) left the fall's release step as it was (69 /
 26.8): the dark bank that goes at the release is the held ground's own colour, not a stale caster.
 
+The ease still re-toned the whole map, so the air's range now leaves carved water beds out (card
+valley-air-range, 2026-12-02). `MapViewFit.refit` gives the environment `air_range()`
+(`GroundGrid.air_range` in world space), not `ground_range()`, which the zoom fit,
+the pan bounds and the shadow bounds keep. The high is every tile's; the low is the lowest DRY tile's
+(a tile is wet when `TerraDerive.tile_has_water` finds water in it or one sample around it, refreshed
+with its `tile_range` at every landing). Water surfaces count only when every tile is wet
+(`GroundGrid.lowest_water`, from `water_records`): a waist river's level sits 0.8 m below its banks and
+a pond's 0.1 m below its rim (measured), and on the film's 1.5 m-range map taking the river's level
+still re-toned the upper map by -16 luma (against main's -17). A chunk-drawn map (terra off) keeps the
+plain range. Sculpting dry ground still moves the air over the 0.8 s ease (a 13.6 m hill: +5.7 luma
+over 1 s). In-run A/B switches: static `MapViewFit.air_skips_water` (false: main's rule),
+`air_follows` (false: the air holds its range) and `log_range` (prints each refit's two range reads,
+17 to 73 us together). The yellow halo on the new banks after a fall's release is not the air: with
+the air held (`air_follows` false) it stays, as the bank's own colour; main's air retint only washed
+it out by +1 s.
+
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
 (settled and held) calls `follow(derive)`, which diffs H2 and WL at the document samples
 (`TerraWaterField.take`, `write_doc("WL")`, plus a moved river stretch or fall) and redoes that rect on

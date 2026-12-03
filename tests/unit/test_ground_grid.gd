@@ -7,6 +7,8 @@ extends GutTest
 ## and every tile's AABB spans the derive's tile_range over its vertices. Both looks draw the
 ## tiles: the Classic ground material and the painted one (PainterSurfaces) carry the grid's
 ## uniforms, and the painted back-face casters displace with the grid's own caster material.
+## The valley air's range (GroundGrid.air_span; card valley-air-range): a carved water bed leaves
+## the low where the dry ground had it, a raised hill and a dry dig still move it.
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 600
@@ -166,6 +168,44 @@ func test_the_held_shore_matches_the_finished_zone_map() -> void:
 	gut.p("held shore err %.3f, raw err %.3f" % [held_err, raw_err])
 	assert_lt(held_err, 0.12, "the held shore is the finished one within 0.12")
 	assert_gt(raw_err, held_err * 2.0, "and the unblurred read was not")
+
+
+## Four tiles at 0..1.5 m, as the c_river_fall film's map (tiles 0..3).
+func _flat_ranges() -> PackedVector2Array:
+	return PackedVector2Array(
+		[Vector2(0.0, 1.5), Vector2(0.0, 1.0), Vector2(0.0, 0.5), Vector2(0.0, 1.2)]
+	)
+
+
+func test_the_air_leaves_carved_water_beds_out_of_its_low() -> void:
+	var ranges := _flat_ranges()
+	var tiles := PackedInt32Array([0, 1, 2, 3])
+	# A river carves tile 2's bed to -1.7 m, its level 0.8 m below the banks.
+	ranges[2] = Vector2(-1.7, 0.5)
+	var wet := PackedByteArray([0, 0, 1, 0])
+	assert_eq(GroundGrid.air_span(ranges, tiles, wet, -0.8), Vector2(0.0, 1.5), "the bed is left out")
+	# The same ground without the wet flag is a dry dig: the air follows it.
+	var dry := PackedByteArray([0, 0, 0, 0])
+	assert_eq(GroundGrid.air_span(ranges, tiles, dry, INF), Vector2(-1.7, 1.5), "a dig is counted")
+
+
+func test_the_air_follows_a_raised_hill_beside_water() -> void:
+	var ranges := _flat_ranges()
+	ranges[2] = Vector2(-1.7, 0.5)
+	ranges[0] = Vector2(0.0, 15.1)
+	var wet := PackedByteArray([0, 0, 1, 0])
+	var span := GroundGrid.air_span(ranges, PackedInt32Array([0, 1, 2, 3]), wet, -0.8)
+	assert_eq(span, Vector2(0.0, 15.1), "a hill moves the high, the bed still left out")
+
+
+func test_an_all_wet_map_takes_the_water_surface() -> void:
+	var ranges := _flat_ranges()
+	ranges[0] = Vector2(-2.0, 1.5)
+	var tiles := PackedInt32Array([0, 1])
+	var wet := PackedByteArray([1, 1, 0, 0])
+	assert_eq(GroundGrid.air_span(ranges, tiles, wet, -0.3), Vector2(-0.3, 1.5), "the surface")
+	assert_eq(GroundGrid.air_span(ranges, tiles, wet, INF), Vector2(-2.0, 1.5), "no surface: plain")
+	assert_eq(GroundGrid.air_span(ranges, PackedInt32Array(), wet, -0.3), Vector2.ZERO, "no tiles")
 
 
 func test_both_looks_draw_the_grid() -> void:
