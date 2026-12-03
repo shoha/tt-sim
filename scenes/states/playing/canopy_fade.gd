@@ -95,10 +95,40 @@ static var _cut_open := 0.0
 static var _shown := Vector4.ZERO
 static var _shown_open := 0.0
 
+## Card canopy-water (a probe: two options for the owner, both off by default). A river or pond
+## drawn through a forest vanished under the canopy once the pen lifted, because the cutaway closed
+## about 0.45 s after the release (water audit 1203). Both options read the stroke's TRAIL: the
+## centres the pressed brush passed, `trail_step_m` apart, its current centre last (`_trail`,
+## (centre, radius)). A, probe_linger: the cutaway opens along the whole trail (the shaders'
+## tree_cutaway measures to the trail's segments instead of the brush's centre, same soft
+## oval), stays open
+## `linger_hold_s` after the release, then closes over `linger_close_s`.
+## B, probe_canopy: the released trail stays as lasting water (`_ways`), and the trees whose crowns
+## overhang it lean and shrink their crowns away from it (the shaders' tree_make_way), the nearest
+## first, from `way_delay_s` after the release, on the give-way's ease.
+## painter_trees pushes the uniforms whenever `water_version` moves (water_params).
+static var probe_linger := false
+static var probe_canopy := false
+static var trail_step_m := 1.5
+static var linger_hold_s := 3.0
+static var linger_close_s := 1.5
+static var way_delay_s := 0.6
+static var water_version := 0
+static var _trail := PackedVector4Array()
+## A's strength, 0 to 1 (linear; published as a smoothstep) and the seconds it still holds open.
+static var _trail_open := 0.0
+static var _linger_left := 0.0
+## B: (x, z, half width, start second), the half width negative on a stroke's first point.
+static var _ways := PackedVector4Array()
+static var _way_clock := 0.0
+static var _way_until := 0.0
+
 
 ## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
 ## view plane), or moves it there while it is open.
 static func set_brush(centre: Vector3, radius: float) -> void:
+	if radius > 0.0 and (probe_linger or probe_canopy):
+		_trail_add(centre, radius, _brush_asked.w <= 0.0)
 	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
 	if _brush_asked.w <= 0.0:
 		return
@@ -111,6 +141,8 @@ static func set_brush(centre: Vector3, radius: float) -> void:
 
 ## Lets the brush window close (it shrinks back over BRUSH_CLOSE_S).
 static func clear_brush() -> void:
+	if _brush_asked.w > 0.0 and _trail.size() > 0:
+		_trail_release()
 	_brush_asked = Vector4.ZERO
 	_brush_hop = Vector4.ZERO
 
@@ -259,6 +291,16 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		# (canopy_fade_view.w).
 		brush = step_steady(seconds, ease.x, ease.y)
 		strength = steady_strength()
+		if probe_linger and _trail.size() > 0:
+			# A: the trail holds the window open past the release, the ring's radius at its last point.
+			_step_linger(seconds)
+			if _trail_open > 0.0:
+				brush = _trail[_trail.size() - 1]
+				strength = maxf(strength, smoothstep(0.0, 1.0, _trail_open))
+	if probe_canopy:
+		_way_clock += maxf(seconds, 0.0)
+		if _way_clock <= _way_until + maxf(seconds, 0.0):
+			water_version += 1
 	if brush != _last_brush:
 		_last_brush = brush
 		RenderingServer.global_shader_parameter_set(GLOBAL_BRUSH, brush)
@@ -274,6 +316,82 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		_push_eye_grass(0.0)
 	# w: the steady window's strength (0 in the other modes).
 	_push_view(Vector4(back.x, back.y, back.z, strength))
+
+
+## The probes' tree uniforms (card canopy-water): A's trail while probe_linger is on, B's lasting
+## water and its clock, each array padded to the shaders' size (32 and 64).
+static func water_params() -> Dictionary:
+	var trail := _trail.duplicate() if probe_linger else PackedVector4Array()
+	var trail_n := trail.size()
+	trail.resize(32)
+	var ways := _ways.duplicate()
+	var ways_n := ways.size()
+	ways.resize(64)
+	return {
+		&"canopy_trail": trail,
+		&"canopy_trail_n": float(trail_n),
+		&"canopy_ways": ways,
+		&"canopy_ways_n": float(ways_n),
+		&"canopy_way_clock": _way_clock,
+	}
+
+
+## Adds the pressed brush's centre to the trail (a new stroke when `fresh`): a new point once the
+## brush is `trail_step_m` past the one before the last, else the last point follows the brush, so
+## the trail always ends at the ring. Halves the points past 32, keeping the last.
+static func _trail_add(centre: Vector3, radius: float, fresh: bool) -> void:
+	if fresh:
+		_trail.clear()
+	var point := Vector4(centre.x, centre.y, centre.z, radius)
+	var n := _trail.size()
+	var before := _trail[n - 2] if n >= 2 else Vector4.INF
+	if n >= 2 and Vector3(before.x, before.y, before.z).distance_to(centre) < trail_step_m:
+		_trail[n - 1] = point
+	else:
+		_trail.append(point)
+	if _trail.size() > 32:
+		var kept := PackedVector4Array()
+		for i in range(0, _trail.size() - 1, 2):
+			kept.append(_trail[i])
+		kept.append(_trail[_trail.size() - 1])
+		_trail = kept
+	water_version += 1
+
+
+## The pen lifted from a stroke with a trail: A holds the trail open, B keeps it as lasting water
+## (half width 0.6 of the ring, the first point's negative) whose trees make way from
+## `way_delay_s` on.
+static func _trail_release() -> void:
+	_linger_left = linger_hold_s
+	if not probe_canopy:
+		return
+	var start := _way_clock + way_delay_s
+	for i in _trail.size():
+		var p := _trail[i]
+		_ways.append(Vector4(p.x, p.z, p.w * (-0.6 if i == 0 else 0.6), start))
+	while _ways.size() > 64:
+		_ways.remove_at(0)
+	# The trees' ease (1.2 s) and its stagger (0.5 s) run out before the clock stops moving.
+	_way_until = start + 1.8
+	water_version += 1
+
+
+## A's strength after `seconds` more: it follows the pen's ease while pressed, holds for
+## `linger_hold_s` after the release, then closes over `linger_close_s` (at most STEADY_MAX_STEP a
+## frame); the trail is dropped once shut.
+static func _step_linger(seconds: float) -> void:
+	var dt := maxf(seconds, 0.0)
+	if _brush_asked.w > 0.0:
+		_trail_open = _shown_open
+		_linger_left = linger_hold_s
+		return
+	if _linger_left > 0.0:
+		_linger_left -= dt
+		return
+	_trail_open = maxf(_trail_open - minf(dt / maxf(linger_close_s, 0.001), STEADY_MAX_STEP), 0.0)
+	if _trail_open <= 0.0:
+		_trail.clear()
+		water_version += 1
 
 
 ## The eye view's fade (a perspective camera; EyeCanopy has the maths): `canopy_eye` carries the
