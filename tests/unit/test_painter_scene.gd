@@ -387,6 +387,27 @@ func test_valley_air_relief_grows_with_the_typical_ground() -> void:
 	assert_eq(PainterScene.air_relief(0.0, 0.0), 0.0, "a flat map: none")
 
 
+## The four valley-air rules (round 5, for the owner's pick): TODAY and ALWAYS take the full
+## strength, DRY the relief, BASE half rising with it; ALWAYS and BASE give a flat map air at its
+## floor and keep the floor's share when a hill rises, where TODAY's flat map has none. Pure.
+func test_valley_air_rules() -> void:
+	var calm := 0.16
+	assert_eq(PainterScene.rule_relief(PainterScene.AirRule.TODAY, calm), 1.0, "today: full")
+	assert_eq(PainterScene.rule_relief(PainterScene.AirRule.DRY, calm), calm, "dry: the relief")
+	assert_eq(PainterScene.rule_relief(PainterScene.AirRule.ALWAYS, calm), 1.0, "always: full")
+	var base := PainterScene.rule_relief(PainterScene.AirRule.BASE, calm)
+	assert_almost_eq(base, lerpf(PainterScene.AIR_BASE_SHARE, 1.0, calm), 1e-6, "base: half up")
+	assert_eq(PainterScene.valley_fog(0.3, Vector2(0.0, 0.05)), Vector2.ZERO, "today: a flat map none")
+	var flat := PainterScene.valley_fog(0.3, Vector2(0.0, 0.05), true)
+	assert_almost_eq(flat.x, PainterScene.AIR_MIN_DEPTH, 1e-6, "always: the least depth on a flat map")
+	var hill := PainterScene.valley_fog(0.3, Vector2(0.0, 6.5), true)
+	assert_almost_eq(hill.x, 6.5 * PainterScene.VALLEY_TOP, 1e-6, "always: a hill's own depth")
+	var floor_flat := 1.0 - exp(-flat.x * flat.y)
+	var floor_hill := 1.0 - exp(-hill.x * hill.y)
+	assert_almost_eq(floor_flat, 0.3, 1e-5, "always: the flat floor takes the share")
+	assert_almost_eq(floor_hill, floor_flat, 1e-5, "always: the floor keeps it after a raise")
+
+
 ## The golden light's chroma cap (card bank-gold): the gold brings no ground past the cap, so a
 ## fresh carve's already chromatic floor does not go lemon; a meadow under the cap takes the gold
 ## whole; ground already past the cap keeps its own chroma; the hue still turns; 0 is no cap. Pure.
