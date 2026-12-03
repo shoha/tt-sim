@@ -141,6 +141,8 @@ var _sun_settings: SunSettings = null
 var _painter: RefCounted = null
 ## The map's ground range the painted valley air settles in (set_valley_ground).
 var _valley_ground := Vector2.ZERO
+## The valley air's relief (0 to 1, PainterScene.air_relief) MapViewFit sends with the ground.
+var _valley_relief := 1.0
 ## The map's world bounds (set_valley_ground) and Painted's life over them (_draw_life).
 var _map_bounds := AABB()
 var _life: Node3D = null
@@ -762,16 +764,14 @@ func get_painter() -> RefCounted:
 	return _painter
 
 
-## The map's ground height range (lowest, highest; world metres) for the painted valley air
-## (PainterScene.set_ground) and its world [param bounds] for the life in the air
-## (PainterLife.place): MapViewFit sends both at each fit and refit. With [param eased] (a refit
-## after an edit) the valley air eases to the new range (PainterScene.set_ground).
-func set_valley_ground(ground: Vector2, bounds := AABB(), eased := false) -> void:
+## MapViewFit's ground range (world), [param relief] (0 to 1) for the valley air (eased after an
+## edit, [param eased]; PainterScene.set_ground) and world [param bounds] for the life (place).
+func set_valley_ground(ground: Vector2, bounds := AABB(), eased := false, relief := 1.0) -> void:
 	_valley_ground = ground
-	if bounds.size.x > 0.0:
-		_map_bounds = bounds
+	_valley_relief = relief
+	_map_bounds = bounds if bounds.size.x > 0.0 else _map_bounds
 	if _painter != null:
-		_painter.call("set_ground", ground, eased)
+		_painter.call("set_ground", ground, eased, relief)
 		_attach_air()
 	if is_instance_valid(_life):
 		_life.call("place", _map_bounds, _valley_ground)
@@ -831,6 +831,7 @@ func _apply_render_style() -> void:
 	if _painter == null:
 		_painter = (load(PAINTER_SCENE) as GDScript).new()
 	_painter.set("ground", _valley_ground)
+	_painter.set("relief", _valley_relief)
 	var env: Environment = (
 		_world_environment.environment if is_instance_valid(_world_environment) else null
 	)

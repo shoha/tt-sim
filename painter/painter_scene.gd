@@ -109,16 +109,28 @@ const SUN_PROPS: Array[StringName] = [
 
 ## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
 const GROUND_EASE_S := 0.8
+## The valley air's relief (air_relief(); card valley-air-calm): the typical dry ground's depth
+## above the lowest ground (metres) at which the air starts and at which it is full, and the share
+## a raised landform alone gives, full at a spread of RELIEF_PEAK_FULL metres.
+const RELIEF_DEPTH_FROM := 0.15
+const RELIEF_DEPTH_FULL := 0.75
+const RELIEF_PEAK_SHARE := 0.2
+const RELIEF_PEAK_FULL := 12.0
 
 ## Valley air on (the default) or off: a debug switch for side-by-side looks (render jobs).
 static var valley_air_on := true
 ## The eased ground range on (the default) or off: the in-run A/B's switch (render jobs, tests).
 static var ground_ease_on := true
+## The valley air's relief on (the default) or off (the full air on any relief, as before card
+## valley-air-calm): the in-run A/B's switch (render jobs).
+static var air_relief_on := true
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
 ## The map's ground height range (lowest, highest; world metres) the valley air settles in.
 var ground := Vector2.ZERO
+## The valley air's relief (0 to 1, air_relief()) its strength takes, eased with the ground.
+var relief := 1.0
 ## The published sun's weight while the key is aimed away from the level's sun (the true sun's:
 ## the fire's lights and the plants' ambient cut follow the real time of day), -1 otherwise.
 var key_weight := -1.0
@@ -243,20 +255,40 @@ func _apply_env(
 ## or with [param eased] (an edit that moved the range) over GROUND_EASE_S. The air's height
 ## profile, its share and the far darks' middle all hang on the range, so a carve below the lowest
 ## ground (a map's first river or fall) re-toned the whole view in one frame (card
-## fall-handover-ground round 2, 222 pops at the release's settle).
-func set_ground(span: Vector2, eased := false) -> void:
+## fall-handover-ground round 2, 222 pops at the release's settle). [param relief_to] is the map's
+## relief (air_relief()), eased with the range.
+func set_ground(span: Vector2, eased := false, relief_to := 1.0) -> void:
 	if _ease != null and _ease.is_valid():
 		_ease.kill()
 	_ease = null
-	if ground.is_equal_approx(span):
+	if ground.is_equal_approx(span) and is_equal_approx(relief, relief_to):
 		return
 	var tree := Engine.get_main_loop() as SceneTree
+	var to := Vector3(span.x, span.y, relief_to)
 	if not eased or not ground_ease_on or not _drawn() or tree == null:
-		_draw_ground(span)
+		_draw_air(to)
 		return
 	_ease = tree.create_tween()
 	_ease.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_ease.tween_method(_draw_ground, ground, span, GROUND_EASE_S)
+	_ease.tween_method(_draw_air, Vector3(ground.x, ground.y, relief), to, GROUND_EASE_S)
+
+
+# An eased set_ground()'s every step: the ground range (x, y) and the relief (z).
+func _draw_air(to: Vector3) -> void:
+	relief = to.z
+	_draw_ground(Vector2(to.x, to.y))
+
+
+## The share of the valley air's strength (0 to 1) a map takes whose typical (median) dry ground
+## sits [param depth] metres above its lowest ground (carved beds included) and whose ground spreads
+## [param spread] metres above its lowest dry ground: a valley (the typical ground well above the
+## floor, or a carved bed under it) takes the full air; a flat meadow beside a raised landform only
+## up to RELIEF_PEAK_SHARE, more the higher it rises (owner, 2026-12-03: one raised hill re-toned
+## the whole flat meadow, "way too much"). Pure.
+static func air_relief(depth: float, spread: float) -> float:
+	var typical := smoothstep(RELIEF_DEPTH_FROM, RELIEF_DEPTH_FULL, depth)
+	var peak := RELIEF_PEAK_SHARE * smoothstep(VALLEY_MIN_SPREAD, RELIEF_PEAK_FULL, spread)
+	return maxf(typical, peak)
 
 
 ## True while an eased set_ground() is still on its way.
@@ -293,6 +325,8 @@ func _apply_valley(
 	var amount := valley_air_amount(sheet, mood, elevation) if valley_air_on else 0.0
 	var authored := not is_zero_approx(env.fog_height_density)
 	_apply_air(sheet, mood, elevation, Vector2.ZERO if authored else valley_fog(amount, ground))
+	if air != null:
+		air.relief = relief if air_relief_on else 1.0
 
 
 # The air pass (PainterAir): the valley air on the height profile [param fog] (valley_fog();

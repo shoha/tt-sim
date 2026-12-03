@@ -4051,7 +4051,21 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
   0.148 to 0.152, and left the meadow's boxes and the home view's boxes exactly as they were (0.14
   and under began to grey the meadow). Lowering the gold's height amount instead (a soft ceiling)
   greyed the meadow as much as the patch, since the meadow sits near the floor of a flat map too.
-- Tests: `test_painter_scene.gd` (`test_valley_air_follows_the_sheet_by_the_hour`,
+- The relief (card valley-air-calm, 2026-12-03; look-pending): modes 1 to 4 divide the height share
+  out (kn = k / share), so the lowest ground took the full strength once the spread passed 0.5 m, and
+  one 6.5 m hill raised on a flat map re-toned the whole meadow (owner: "way too much"). The strength
+  is now scaled by `PainterScene.air_relief(depth, spread)` = max(smoothstep(0.15, 0.75, depth),
+  0.2 * smoothstep(0.5, 12, spread)) (`PainterAir.relief`, sent as strength * relief), where depth is
+  how far the dry tiles' median low sits above the lowest tile's low, carved beds included
+  (`GroundGrid.air_lows` and `relief_lows`, read at each refit by `MapViewFit.air_relief`, never per
+  frame) and spread is the air range's. A flat meadow beside one 6.5 m hill takes 0.108; a valley,
+  or a meadow over a carved bed, takes 1. It eases with the range over GROUND_EASE_S; the in-run
+  switch is `PainterScene.air_relief_on`. Measured on a flat 150 ft map, 3 s after a held raise (far
+  meadow boxes, luma / hue): 10:00 +26.8 / -13.2 before, +2.8 / -1.8 with the relief; 18:30 +42.5 /
+  -21.0 before, +5.5 / -4.8. c_river_fall and the valley test map are not yet measured (the carved
+  bed and the median are meant to keep them at 1).
+- Tests: `test_painter_scene.gd` (`test_valley_air_relief_grows_with_the_typical_ground`,
+  `test_valley_air_follows_the_sheet_by_the_hour`,
   `test_valley_air_settles_in_the_hollows_and_restores`, `test_air_edge_depths`,
   `test_air_gold_chroma_cap`).
 

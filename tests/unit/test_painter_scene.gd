@@ -354,6 +354,33 @@ func test_air_defaults_are_the_owners_pick() -> void:
 	assert_eq(air.mode, 4, "golden light on lit ground with the light haze in front of it")
 	assert_eq(air.strength, 1.75, "the stronger amount")
 	assert_eq(air.gold_chroma, 0.16, "the gold's chroma cap (card bank-gold)")
+	assert_eq(air.relief, 1.0, "the full air until a fit sends the map's relief")
+
+
+## The valley air's relief (card valley-air-calm; owner 2026-12-03: one raised hill re-toned the
+## whole flat meadow): a flat meadow with one 6.5 m hill keeps its median on the floor and takes a
+## little of the air; a valley's typical ground well above its floor, or a carved bed under the
+## meadow, takes it whole; a flat map none. Pure.
+func test_valley_air_relief_grows_with_the_typical_ground() -> void:
+	var tiles := PackedInt32Array([0, 1, 2, 3, 4])
+	var dry := PackedByteArray([0, 0, 0, 0, 0])
+	var flat := Vector2(0.0, 0.2)
+	var hill := PackedVector2Array([flat, flat, flat, Vector2(2.0, 6.52), flat])
+	var lows := GroundGrid.air_lows(hill, tiles, dry)
+	assert_eq(lows, Vector2.ZERO, "the hill's median is on the floor")
+	var calm := PainterScene.air_relief(lows.y - lows.x, 6.52)
+	assert_between(calm, 0.05, 0.15, "a flat meadow beside one hill: a little air")
+	var valley := PackedVector2Array(
+		[Vector2(-2.0, -1.0), Vector2(0.5, 1.5), Vector2(1.5, 2.5), Vector2(2.5, 3.5), Vector2(3.0, 6.0)]
+	)
+	lows = GroundGrid.air_lows(valley, tiles, dry)
+	assert_eq(lows, Vector2(-2.0, 1.5), "the lowest low and the dry median")
+	assert_almost_eq(PainterScene.air_relief(lows.y - lows.x, 8.0), 1.0, 1e-6, "a valley: whole")
+	var bed := PackedVector2Array([flat, flat, flat, Vector2(0.0, 1.5), Vector2(-1.2, 0.0)])
+	lows = GroundGrid.air_lows(bed, tiles, PackedByteArray([0, 0, 0, 0, 1]))
+	assert_eq(lows, Vector2(-1.2, 0.0), "the carved bed is the lowest, the meadow the median")
+	assert_almost_eq(PainterScene.air_relief(lows.y - lows.x, 1.5), 1.0, 1e-6, "a carved bed: whole")
+	assert_eq(PainterScene.air_relief(0.0, 0.0), 0.0, "a flat map: none")
 
 
 ## The golden light's chroma cap (card bank-gold): the gold brings no ground past the cap, so a
