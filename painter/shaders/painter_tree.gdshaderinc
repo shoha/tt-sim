@@ -89,25 +89,23 @@ uniform float brush_duck = 1.0;
 // The brush window's ghost (card tree-settle round 3, PainterTreeSettle.window_mode "ghost"): a tree
 // the window reaches stays where it stands and fades in place, trunk and crown together, over
 // TREE_GHOST_EASE_S (a smoothstep) on its own ghost stamp (tree_tex texel 6 w, signed as the
-// shrink's: above 0 fading since that second, below 0 coming back since minus it). At full ghost
-// TREE_GHOST_DAB_CUT of it opens in bold world-anchored dabs (tree_ghost) and the few pale islands
-// left lighten TREE_GHOST_DAB_PALE of the way to TREE_GHOST_TINT, up to TREE_GHOST_RIM_PALE at a
-// hole's rim: a faint wash of the tree's own colour that still reads as one, with the ground under
-// the brush showing through. (Round 3's dither: TREE_GHOST_CUT, TREE_GHOST_PALE; a first round 4
-// tune, cut 0.75 and rims 0.8 toward the tint, left big near-white cloud shapes louder than the
-// tree.) Nothing moves.
+// shrink's: above 0 fading since that second, below 0 coming back since minus it). A material with
+// glass passes draws it as a translucent wash (below); one without (bare, burning) drops
+// TREE_GHOST_CUT of its pixels by a fine screen dither and lightens the rest TREE_GHOST_PALE toward
+// TREE_GHOST_TINT. (Round 4's world-noise dabs read as grey smoke louder than the tree.) Nothing moves.
 const float TREE_GHOST_EASE_S = 0.2;
 const float TREE_GHOST_CUT = 0.75;
 const float TREE_GHOST_PALE = 0.45;
-const float TREE_GHOST_DAB_CUT = 0.88;
-const float TREE_GHOST_DAB_PALE = 0.25;
-const float TREE_GHOST_RIM_PALE = 0.5;
-const float TREE_GHOST_RIM = 0.2;
-const float TREE_GHOST_DAB_F = 0.9;
 const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
-// 0: round 3's screen dither (the default); 1: round 4's world dabs, a probe not yet chosen (its
-// pieces read as grey cloud shapes louder than the tree; handoff tree-settle round 4).
-uniform float ghost_dabs = 0.0;
+// Round 5, true translucency: 1 on a material that carries the glass passes (PainterTreeSettle.glass).
+// Its camera pass drops a ghosted tree whole, and the glass next passes (TREE_GLASS: a depth mask,
+// then the wash, both after the water) draw it as one even wash of itself, TREE_GLASS_ALPHA strong
+// and TREE_GLASS_PALE paler, over whatever stands behind it.
+uniform float ghost_glass = 0.0;
+// TREE_GLASS: 1 on the mask pass (the tree's nearest depth, no colour), 0 on the wash pass.
+uniform float glass_mask = 0.0;
+const float TREE_GLASS_ALPHA = 0.3;
+const float TREE_GLASS_PALE = 0.25;
 
 // How far a tree whose ghost stamp is `stamp` has faded, 0 (as drawn) to 1 (PainterTreeSettle.ghost_at).
 float live_tree_ghost(float stamp) {
@@ -1063,21 +1061,32 @@ float tree_ghost(float ghost, vec3 wp, vec2 frag, mat4 inv_view_matrix) {
 	if (dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) < 0.999) {
 		return wash;
 	}
-	float cut = ghost * TREE_GHOST_CUT;
-	if (ghost_dabs < 0.5) {
-		if (bayer16(frag / world_px_cell()) < cut) {
-			discard;
-		}
-		return wash;
-	}
-	float n = 0.7 * p_noise(wp * TREE_GHOST_DAB_F + vec3(3.1, 7.7, 1.3)) + 0.3 * p_noise(wp * (TREE_GHOST_DAB_F * 2.3) + 11.0);
-	float key = smoothstep(0.3, 0.7, n);
-	float dab_cut = ghost * TREE_GHOST_DAB_CUT;
-	if (key < dab_cut) {
+#ifdef TREE_GLASS
+	return TREE_GLASS_PALE * ghost;
+#else
+	if (ghost_glass > 0.5) {
 		discard;
 	}
-	return ghost * mix(TREE_GHOST_DAB_PALE, TREE_GHOST_RIM_PALE, 1.0 - smoothstep(dab_cut, dab_cut + TREE_GHOST_RIM, key));
+	if (bayer16(frag / world_px_cell()) < ghost * TREE_GHOST_CUT) {
+		discard;
+	}
+	return wash;
+#endif
 }
+
+#ifdef TREE_GLASS
+// The glass passes draw a tree only while it is ghosted (`ghost` live_tree_ghost), and only for the
+// camera: every other vertex collapses, so a cell's other trees cost their vertices and no fragment.
+bool tree_glass_drawn(float ghost, mat4 inv_view_matrix) {
+	return ghost > 0.0 && dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) >= 0.999;
+}
+
+// The glass pass's alpha: the mask pass writes no colour, the wash eases from the whole tree (1) to
+// TREE_GLASS_ALPHA of it over the ghost's ease.
+float tree_glass_alpha(float ghost) {
+	return glass_mask > 0.5 ? 0.0 : 1.0 - (1.0 - TREE_GLASS_ALPHA) * ghost;
+}
+#endif
 #endif
 
 // The sun's cast shadow on a tree as a tone step (light() of both passes): 0 lit .. 1 shaded,

@@ -13,7 +13,7 @@ extends RefCounted
 ## Four things stamp a tree:
 ## - the held water reaching it (water_reached: deepest first), a shrink that grows back once the
 ##   give-way lets go (the release's fade, an undo, a cancel: WaterGrid.plants_on drops);
-## - the brush window reaching it (brush: a brush whose mode fades the canopy), by window_mode;
+## - the brush window reaching it (brush: a brush whose mode fades the canopy), a ghost stamp;
 ## - a landing that drops its row (leave(): the finished scatter over a released stroke, an erase
 ##   brush, a swap's old tree), a shrink after which the tree is erased;
 ## - a landing that brings a new row (arrive(): the finished scatter's new trees, a paint brush, a
@@ -22,15 +22,16 @@ extends RefCounted
 ## brings back while it leaves, or that leaves while it grows, never jumps. A tree whose row is in
 ## both states is not touched: a kept tree finishes its own grow-back.
 ##
-## The brush window (card tree-settle round 3) shows the author the ground under the brush. Its
-## default, "ghost", leaves every tree where it stands: a tree the window reaches fades in place,
-## trunk and crown together, to a faint pale silhouette over GHOST_EASE_S, on its own ghost stamp
-## (texel 6 w, PainterTrees.GHOST_TEXEL, signed as the shrink's: above 0 fading since that second,
-## below 0 coming back since minus it), and comes back the same way once the window leaves it.
-## Nothing moves, so the window reads as a calm veil rather than trees dying. "shrink" ducks the
-## tree into its foot as round 2 did, but in order: the trees farthest from the camera start first
-## and the nearest come back first (ORDER_S across the window), so no hidden tree flashes into view;
-## "shrink_r2" is round 2's duck, every tree at once (the films' left panel).
+## The brush window (card tree-settle) shows the author the ground under the brush as a ghost: it
+## leaves every tree where it stands, and a tree the window reaches fades in place, trunk and crown
+## together, to a faint pale wash of itself over GHOST_EASE_S, on its own ghost stamp (texel 6 w,
+## PainterTrees.GHOST_TEXEL, signed as the shrink's: above 0 fading since that second, below 0
+## coming back since minus it), and comes back the same way once the window leaves it. Nothing
+## moves, so the window reads as a calm veil rather than trees dying (rounds 2 and 3 ducked trees
+## into their feet instead: a hidden tree flashed into view as the one before it went). The wash is
+## true translucency (glass, round 5): the camera pass drops a ghosted tree and two next passes draw
+## it once, an even TREE_GLASS_ALPHA of itself; a material with no glass variant (bare, burning)
+## keeps round 3's screen dither.
 
 ## The brush window's law (brush, duck_depth): a tree ducks once its depth reaches DUCK_IN and grows
 ## back once it falls under DUCK_OUT (no flicker at the ring's edge). Its foot inside the ring's
@@ -46,21 +47,18 @@ const DUCK_INNER := 0.25
 const DUCK_REACH_M := 11.0
 ## The ghost's fade, in and out (the shaders' TREE_GHOST_EASE_S, which a test pins).
 const GHOST_EASE_S := 0.2
-## The shrink window's order: the spread of start times across the window, back to front on the
-## way down and front to back on the way up, over the depth ORDER_SPAN_M either side of the centre.
-const ORDER_S := 0.25
-const ORDER_SPAN_M := 8.0
-const WINDOW_GHOST := "ghost"
-const WINDOW_SHRINK := "shrink"
-const WINDOW_SHRINK_R2 := "shrink_r2"
+## The ghost's glass passes (glass): drawn after the water and every other transparent surface.
+const GLASS_PRIORITY := 100
+const GLASS_BLOCK_SHADER := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
+const GLASS_STROKE_SHADER := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
 
 ## Off: rows go and come in one frame as before (the films' before half; the water give-way keeps
 ## its own switch, PainterTrees.water_ease).
 static var settle_ease := true
 ## Prints each eased landing's kept, left and arrived trees (the films' diagnosis).
 static var log_settle := false
-## The brush window's look: WINDOW_GHOST (the default), WINDOW_SHRINK or WINDOW_SHRINK_R2.
-static var window_mode := WINDOW_GHOST
+## The ghost drawn as true translucency (glass, round 5); off keeps round 3's screen dither.
+static var ghost_glass := true
 
 ## row -> the signed stamp (see the header).
 var stamps: Dictionary = {}
@@ -142,12 +140,6 @@ static func ghost_since(g: float) -> float:
 	return (lo + hi) * 0.5 * GHOST_EASE_S
 
 
-## How near the camera a tree whose foot is world `at` stands in a window centred on `centre`,
-## 0 (ORDER_SPAN_M behind the centre or more) to 1 (that far in front), for a camera whose back
-## axis is `back`. Pure.
-static func front_of(at: Vector3, centre: Vector3, back: Vector3) -> float:
-	return clampf(0.5 + (at - centre).dot(back) / (2.0 * ORDER_SPAN_M), 0.0, 1.0)
-
 
 ## One landing's trees as a log line: of the rows its cells held (`old` keys) and hold now (`fresh`
 ## key -> row), how many are kept, how many leave and how many arrive, and the species and place of
@@ -198,6 +190,39 @@ func ghosting(row: int) -> bool:
 ## ghost's dither).
 func has_ghosts() -> bool:
 	return not ghosts.is_empty()
+
+
+## Hangs the ghost's glass passes on `base` (a tree material) while `on`, else takes them off: a
+## depth mask that writes the ghosted trees' nearest depth, then the wash that draws them over it once
+## each, so a crown of many strokes reads as one even wash, not denser where strokes overlap. Both are
+## copies of `base` under the glass shader (PainterTrees._set_all keeps their uniforms in step). A
+## material without a glass variant (bare, burning) keeps the screen dither.
+static func glass(base: ShaderMaterial, on: bool) -> void:
+	if base == null or base.shader == null:
+		return
+	var path := base.shader.resource_path
+	var want := ""
+	if path == PainterTrees.BLOCKIN_SHADER:
+		want = GLASS_BLOCK_SHADER
+	elif path == PainterTrees.STROKE_SHADER:
+		want = GLASS_STROKE_SHADER
+	if not on or want == "":
+		if base.next_pass != null:
+			base.next_pass = null
+			base.set_shader_parameter(&"ghost_glass", 0.0)
+		return
+	if base.next_pass != null:
+		return
+	var mask := base.duplicate() as ShaderMaterial
+	mask.shader = load(want) as Shader
+	mask.render_priority = GLASS_PRIORITY
+	mask.set_shader_parameter(&"glass_mask", 1.0)
+	var wash := mask.duplicate() as ShaderMaterial
+	wash.render_priority = GLASS_PRIORITY + 1
+	wash.set_shader_parameter(&"glass_mask", 0.0)
+	mask.next_pass = wash
+	base.next_pass = mask
+	base.set_shader_parameter(&"ghost_glass", 1.0)
 
 
 ## A held-water stamp: row `row` shrinks from second `start`, or keeps its running shrink.
@@ -283,8 +308,8 @@ static func duck_depth(origin: Vector3, window: Vector4, back: Vector3) -> float
 
 
 ## Each frame (the host's _on_frame): every tree the brush window `window`
-## (CanopyFade.brush_asked, w 0 when let go) reaches fades to its ghost or ducks into its foot
-## (window_mode) on its own stamp, and each it leaves comes back the same way, so neither the
+## (CanopyFade.brush_asked, w 0 when let go) reaches fades to its ghost on its own stamp, and each
+## it leaves comes back the same way, so neither the
 ## ring's sweep nor a hop to a new stroke changes a tree in one frame (a tree the held water or a
 ## landing holds keeps that). `to_world`: the trees' map frame; `back`: the camera's back axis.
 func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
@@ -293,7 +318,6 @@ func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
 		return
 	var now := clock()
 	var inside := {}
-	var front := {}
 	if window.w > 0.0:
 		_centre = Vector3(window.x, window.y, window.z)
 		var reach := window.w + DUCK_REACH_M
@@ -310,11 +334,7 @@ func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
 						var need := DUCK_OUT if _duck.has(row) else DUCK_IN
 						if duck_depth(at, window, back) >= need:
 							inside[row] = key
-							front[row] = front_of(at, _centre, back)
-	if window_mode == WINDOW_GHOST:
-		_brush_ghost(inside, now)
-	else:
-		_brush_shrink(to_world, inside, front, back, now)
+	_brush_ghost(inside, now)
 	flush()
 
 
@@ -332,35 +352,6 @@ func _brush_ghost(inside: Dictionary, now: float) -> void:
 		_duck[row] = inside[row]
 		if not ghosting(row):
 			_put_ghost(row, now - ghost_since(ghost_at(ghosts.get(row, 0.0), now)))
-
-
-## The shrink window's frame (brush): the rows `inside` duck into their foot, back to front by
-## `front` (row -> front_of; WINDOW_SHRINK_R2: all at once), and each the window leaves grows back
-## front to back.
-func _brush_shrink(
-	to_world: Transform3D, inside: Dictionary, front: Dictionary, back: Vector3, now: float
-) -> void:
-	var host := _host.get_ref() as PainterTrees
-	var ordered := window_mode == WINDOW_SHRINK
-	for row: int in _duck.keys():
-		if inside.has(row):
-			continue
-		var key: Vector3i = _duck[row]
-		_duck.erase(row)
-		if not _water.has(row) and not _leaving.has(key):
-			var wait := 0.0
-			if ordered and host.trees.has(key):
-				var at := to_world * (host.trees[key]["pos"] as Vector3)
-				wait = ORDER_S * (1.0 - front_of(at, _centre, back))
-			_grow_from(row, now, wait)
-	for row: int in inside:
-		if _leaving.has(inside[row]):
-			continue
-		_duck[row] = inside[row]
-		if not shrinking(row):
-			var k := keep_at(stamps.get(row, 0.0), now)
-			var wait: float = ORDER_S * front[row] if ordered and k >= 1.0 else 0.0
-			_stamp(row, now + wait - since_for(k))
 
 
 ## How many trees the brush window reaches now (tests).
@@ -406,9 +397,8 @@ func _put_ghost(row: int, stamp: float) -> void:
 	_dirty = true
 
 
-## Row `row` grows back from the size it has; a tree that is gone waits `wait` seconds first (the
-## shrink window's order; a tree part way down turns at once, so it never jumps).
-func _grow_from(row: int, now: float, wait: float = 0.0) -> void:
+## Row `row` grows back from the size it has (a tree part way down turns at once, so it never jumps).
+func _grow_from(row: int, now: float) -> void:
 	var k := keep_at(stamps.get(row, 0.0), now)
 	if k >= 1.0:
 		stamps.erase(row)
@@ -417,7 +407,7 @@ func _grow_from(row: int, now: float, wait: float = 0.0) -> void:
 			host.put_stamp(row, 0.0)
 		_dirty = true
 		return
-	_stamp(row, -(now + (wait if k <= 0.0 else 0.0) - since_for(1.0 - k)))
+	_stamp(row, -(now - since_for(1.0 - k)))
 
 
 func _start() -> void:

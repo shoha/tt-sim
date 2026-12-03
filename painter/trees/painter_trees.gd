@@ -663,6 +663,11 @@ func _make_materials() -> void:
 func _set_all(uniform_name: StringName, value: Variant) -> void:
 	for m in _all_materials():
 		m.set_shader_parameter(uniform_name, value)
+		# The ghost's glass passes (PainterTreeSettle.glass) read what their material reads.
+		var n := m.next_pass as ShaderMaterial
+		while n != null:
+			n.set_shader_parameter(uniform_name, value)
+			n = n.next_pass as ShaderMaterial
 
 
 ## The material set and the burning set (empty before the first burning tree).
@@ -1214,7 +1219,12 @@ func _on_frame() -> void:
 		_watching = false
 		(Engine.get_main_loop() as SceneTree).process_frame.disconnect(_on_frame)
 		return
-	PainterTreeFast.follow_fade(fast_material, _bare, _settle.has_ghosts())
+	var ghosting := _settle.has_ghosts()
+	PainterTreeFast.follow_fade(fast_material, _bare, ghosting)
+	var glassy := ghosting and PainterTreeSettle.ghost_glass
+	for m in _materials:
+		PainterTreeSettle.glass(m, glassy)
+	PainterTreeSettle.glass(fast_material, glassy)
 	if is_instance_valid(_root) and _root.is_inside_tree():
 		var window := CanopyFade.brush_asked() if brush_duck else Vector4.ZERO
 		_settle.brush(_root.global_transform, window, CanopyFade.view_back())

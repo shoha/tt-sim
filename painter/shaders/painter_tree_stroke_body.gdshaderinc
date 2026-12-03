@@ -1219,6 +1219,11 @@ void vertex() {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#ifdef TREE_GLASS
+	if (!tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)) {
+		VERTEX = vec3(0.0, 0.0, 1.0e4);
+	}
+#endif
 }
 
 void fragment() {
@@ -1277,11 +1282,20 @@ void fragment() {
 	} else {
 		ALPHA = texture(brushes, vec3(v_uv, floor(v_brush + 0.5))).r;
 	}
+#ifdef TREE_GLASS
+	if (ALPHA < 0.5) {
+		discard;
+	}
+#else
 	ALPHA_SCISSOR_THRESHOLD = 0.5;
+#endif
 	ROUGHNESS = 1.0;
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
+#ifdef TREE_GLASS
+	ALPHA = tree_glass_alpha(v_ghost);
+#endif
 }
 
 // The colour is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool

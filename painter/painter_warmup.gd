@@ -82,6 +82,9 @@ const TREE_STROKE_BURN := "res://painter/shaders/painter_tree_stroke_burn.gdshad
 const TREE_BLOCKIN_BURN := "res://painter/shaders/painter_tree_blockin_burn.gdshader"
 const TREE_STROKE_BARE_BURN := "res://painter/shaders/painter_tree_stroke_bare_burn.gdshader"
 const TREE_BLOCKIN_BARE_BURN := "res://painter/shaders/painter_tree_blockin_bare_burn.gdshader"
+## The brush window ghost's glass passes (PainterTreeSettle.glass, card tree-settle round 5).
+const TREE_STROKE_GLASS := "res://painter/shaders/painter_tree_stroke_glass.gdshader"
+const TREE_BLOCKIN_GLASS := "res://painter/shaders/painter_tree_blockin_glass.gdshader"
 ## The water's two shaders (PainterWater.SHADER, FALL_SHADER).
 const WATER := "res://painter/shaders/painter_water.gdshader"
 const WATERFALL := "res://painter/shaders/painter_waterfall.gdshader"
@@ -246,7 +249,9 @@ static func bare_shaders() -> PackedStringArray:
 			TREE_BLOCKIN_BARE,
 			TREE_BLOCKIN_FAST_BARE,
 			TREE_STROKE_BARE_BURN,
-			TREE_BLOCKIN_BARE_BURN
+			TREE_BLOCKIN_BARE_BURN,
+			TREE_STROKE_GLASS,
+			TREE_BLOCKIN_GLASS
 		]
 	)
 

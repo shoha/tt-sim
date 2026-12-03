@@ -533,6 +533,9 @@ void vertex() {
 		alive = alive && wk > 0.0;
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
 	}
+#ifdef TREE_GLASS
+	alive = alive && tree_glass_drawn(v_ghost, INV_VIEW_MATRIX);
+#endif
 	POSITION = alive ? PROJECTION_MATRIX * vec4(VERTEX, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
 	if (wood_v) {
 		// A limb stroke is painted in limb coordinates: its fragments get the axis point, not their own.
@@ -980,6 +983,9 @@ void fragment() {
 		tree_fades(VERTEX, INV_VIEW_MATRIX, key, kind10 > 0.5);
 		ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp, FRAGCOORD.xy, INV_VIEW_MATRIX));
 	}
+#endif
+#ifdef TREE_GLASS
+	ALPHA = tree_glass_alpha(v_ghost);
 #endif
 }
 
