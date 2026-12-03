@@ -8,12 +8,13 @@ extends GutTest
 const BACK_Y := 0.36812454
 
 
-func test_the_rest_gate_fades_a_whole_crown_over_the_water_and_not_its_neighbour() -> void:
-	# canopy-rest: a rested window opens whole crowns (CanopyFade.rest_gate, the shader's
-	# tree_rest_gate). The camera looks down BACK_Y; the trail runs along x at z 0, share 0.5 of a
-	# 4 m front, so a 2 m half width. A tree whose crown point (6 m up) sits on the camera's line
-	# through the water gates fully; one 12 m nearer the camera (its crown 4.4 m off the line,
-	# beyond the half width and half a crown) stays whole; a live trail gates nothing.
+func test_the_rest_gate_clears_whole_crowns_that_hide_the_water_from_the_camera() -> void:
+	# canopy-rest round 10: a rested window clears whole crowns gated on the view
+	# (CanopyFade.rest_gate, the shader's tree_rest_gate). The camera looks down BACK_Y; the rested
+	# water runs along x at z 0, 2 m half width. The crown's axis (3 to 9 m up) is measured across
+	# the camera's line: a tree in front whose crown sits on the line through the water clears, and
+	# so does a near-bank tree whose crown point stands off the line but whose low crown hides the
+	# water; a tree beside the water's end, or behind its far bank, stays whole.
 	var back := Vector3(0.0, BACK_Y, sqrt(1.0 - BACK_Y * BACK_Y))
 	var trail := PackedVector4Array(
 		[
@@ -21,21 +22,20 @@ func test_the_rest_gate_fades_a_whole_crown_over_the_water_and_not_its_neighbour
 			CanopyFade.trail_point(Vector3(10.0, 0.0, 0.0), 0.5, false),
 		]
 	)
-	var rested := PackedFloat32Array([1.0, 1.0])
+	var at := PackedVector4Array([Vector4(0.0, 0.0, 0.0, 2.0), Vector4(10.0, 0.0, 0.0, 2.0)])
 	var z_over := 6.0 / BACK_Y * back.z
-	var over := CanopyFade.rest_gate(Vector3(5.0, 0.0, z_over), 1.0, trail, rested, 4.0, back, 2.0)
-	var foot := Vector3(5.0, 0.0, z_over + 12.0)
-	var beside := CanopyFade.rest_gate(foot, 1.0, trail, rested, 4.0, back, 2.0)
-	var live := CanopyFade.rest_gate(
-		Vector3(5.0, 0.0, z_over), 1.0, trail, PackedFloat32Array([0.0, 0.0]), 4.0, back, 2.0
-	)
-	assert_almost_eq(over, 1.0, 0.001, "the crown over the water fades whole")
-	assert_eq(beside, 0.0, "the tree beside it stays whole and solid")
-	assert_eq(live, 0.0, "a live trail leaves the gate to the band (A unchanged)")
-	# Halfway between, the gate is partial and the same for every pixel of the tree (one value).
-	foot = Vector3(5.0, 0.0, z_over + 5.4)
-	var edge := CanopyFade.rest_gate(foot, 1.0, trail, rested, 4.0, back, 2.0)
-	assert_between(edge, 0.05, 0.95, "a crown at the window's edge fades part way, as a whole")
+	var gate := func(foot: Vector3, w: float, s: float) -> float:
+		var rest := PackedFloat32Array([w, w])
+		return CanopyFade.rest_gate(foot, 1.0, trail, rest, at, back, 2.0, s)
+	assert_almost_eq(gate.call(Vector3(5.0, 0.0, z_over), 1.0, 1.0), 1.0, 0.001, "in front")
+	assert_almost_eq(gate.call(Vector3(5.0, 0.0, 4.0), 1.0, 1.0), 1.0, 0.001, "near bank")
+	assert_eq(gate.call(Vector3(18.0, 0.0, z_over), 1.0, 1.0), 0.0, "beside the water stays")
+	assert_eq(gate.call(Vector3(5.0, 0.0, -6.0), 1.0, 1.0), 0.0, "behind the far bank stays")
+	assert_eq(gate.call(Vector3(5.0, 0.0, z_over), 0.0, 1.0), 0.0, "a live trail gates nothing")
+	assert_eq(gate.call(Vector3(5.0, 0.0, z_over), 1.0, 0.0), 0.0, "a shut window gates nothing")
+	# The settle eases the gate in time, one value for the whole tree (stipple only while it eases).
+	var easing: float = gate.call(Vector3(5.0, 0.0, z_over), 0.3, 1.0)
+	assert_between(easing, 0.05, 0.95, "a settling crown fades part way, as a whole")
 
 
 func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:

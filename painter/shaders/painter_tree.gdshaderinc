@@ -110,52 +110,68 @@ const float TREE_PART_CORE = 1.0;
 // (tree_rest_gate) instead of a band through them (trail_cut narrows its own window by 1 - weight).
 uniform float canopy_trail_rest[32];
 uniform float canopy_rest_on = 0.0;
+// Round 10: each trail point's rested water (CanopyFade.trail_rest_at): the centre its window settles
+// to (fixed from the moment the rest begins, so the gate does not move while the window settles) and
+// the water's half width there in metres (w; 0 where the point found no water).
+uniform vec4 canopy_rest_at[32];
+// The crown's footprint as the camera sees it: its axis from TREE_REST_LOW to TREE_REST_HIGH times
+// TREE_PART_UP up the stem, TREE_PART_CROWN wide; the gate's edge is soft over TREE_REST_SOFT metres
+// each side (narrow, so a resting tree is clear or whole, never half), and a tree clears over the first
+// TREE_REST_LEAD of the settle, before the narrowing band (trail_cut) uncovers it.
+const float TREE_REST_LOW = 0.5;
+const float TREE_REST_HIGH = 1.5;
+const float TREE_REST_SOFT = 0.25;
+const float TREE_REST_LEAD = 0.6;
 
 // The per-tree gate (0 to 1) of a tree whose foot is world `origin`, `scale` its instance's height
-// scale: the largest over the trail's rested segments of how far the tree's crown point (TREE_PART_UP
-// up its stem) stands inside that segment's window, across the camera's line, soft over
-// TREE_PART_CROWN (a crown whose centre is inside fades whole; one whose centre is half a crown
-// outside stays whole and solid), times the segment's rest weight. Taken once per tree in the vertex
-// pass and passed flat, so every pixel of a crown fades together; it moves only as the shares and
-// weights ease, so a tree never pops. Zero with no rested point.
+// scale (round 10, gated on the view): 1 where the crown hides rested water from the camera. Over the
+// trail's rested segments, the crown's axis (TREE_REST_LOW to TREE_REST_HIGH of TREE_PART_UP up its
+// stem) and the segment's rested water are taken across the camera's line (the view plane, as
+// tree_cutaway measures): the tree gates when the axis comes within the water's half width plus half
+// a crown of the water's centre line and the crown stands in front of it. The edge is narrow, so at
+// rest a tree is either fully clear or whole; the time ease (the segment's rest weight) and the
+// window's strength fade it, so it never pops. Taken once per tree in the vertex pass and passed
+// flat. Zero with no rested point. CanopyFade.rest_gate is its CPU twin.
 float tree_rest_gate(vec3 origin, float scale) {
 	float s = canopy_fade_view.w;
 	if (canopy_rest_on <= 0.0 || canopy_trail_n < 0.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
 		return 0.0;
 	}
 	vec3 back = canopy_fade_view.xyz;
-	float front = canopy_brush.w * TREE_CUTAWAY_R * sqrt(s);
+	vec3 up_p = vec3(0.0, 1.0, 0.0) - back * back.y;
+	float up_pp = max(dot(up_p, up_p), 1.0e-6);
 	vec3 crown = origin + vec3(0.0, TREE_PART_UP * scale, 0.0);
-	float soft = 0.5 * TREE_PART_CROWN * scale;
+	float low = TREE_REST_LOW * TREE_PART_UP * scale;
+	float high = TREE_REST_HIGH * TREE_PART_UP * scale;
+	float reach = 0.5 * TREE_PART_CROWN * scale;
 	float gate = 0.0;
 	int n = int(canopy_trail_n + 0.5);
 	for (int i = 0; i < 32; i++) {
 		if (i >= n) {
 			break;
 		}
-		vec4 pb = canopy_trail[i];
-		bool start = pb.w < -0.5;
-		int ia = start ? i : max(i - 1, 0);
-		vec4 pa = canopy_trail[ia];
-		float ob = start ? -pb.w - 1.0 : pb.w;
-		float oa = pa.w < -0.5 ? -pa.w - 1.0 : pa.w;
-		vec3 ab = pb.xyz - pa.xyz;
+		int ia = canopy_trail[i].w < -0.5 ? i : max(i - 1, 0);
+		vec4 ra = canopy_rest_at[ia];
+		vec4 rb = canopy_rest_at[i];
+		vec3 ab = rb.xyz - ra.xyz;
 		vec3 ab_p = ab - back * dot(ab, back);
-		float t = clamp(dot(crown - pa.xyz, ab_p) / max(dot(ab_p, ab_p), 1.0e-6), 0.0, 1.0);
+		float t = clamp(dot(crown - ra.xyz, ab_p) / max(dot(ab_p, ab_p), 1.0e-6), 0.0, 1.0);
 		float w = mix(canopy_trail_rest[ia], canopy_trail_rest[i], t);
-		float o = mix(oa, ob, t);
-		if (w * o <= 0.001) {
+		float span = mix(ra.w, rb.w, t);
+		if (w <= 0.001 || span <= 0.001) {
 			continue;
 		}
-		vec3 d = crown - (pa.xyz + ab * t);
+		vec3 d = origin - (ra.xyz + ab * t);
+		vec3 d_p = d - back * dot(d, back);
+		d.y += clamp(-dot(d_p, up_p) / up_pp, low, high);
 		float ahead = dot(d, back);
 		float across = length(d - back * ahead);
-		float half_w = front * o;
-		float g = (1.0 - smoothstep(half_w - soft, half_w + soft, across))
+		float edge = span + reach;
+		float g = (1.0 - smoothstep(edge - TREE_REST_SOFT, edge + TREE_REST_SOFT, across))
 			* smoothstep(-canopy_brush.w, 0.0, ahead);
-		gate = max(gate, g * w);
+		gate = max(gate, g * smoothstep(0.0, TREE_REST_LEAD, w));
 	}
-	return gate;
+	return gate * smoothstep(0.0, 1.0, s);
 }
 
 // C's lean of a tree point `p` (world) whose foot is `base` (world): crowns in front of the brush
@@ -1260,7 +1276,9 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag, float rest,
 	if (rest > 0.0) {
 		float rest_keep = 1.0 - rest;
 		float gate = 1.0 - rest_keep * smoothstep(TREE_CUTAWAY_TAIL * 0.5, TREE_CUTAWAY_TAIL, rest_keep);
-		if ((key < 0.0 ? ign : 0.5 * (ign + key)) < gate) {
+		// Round 10: a fully gated tree is gone, every pixel (the hold's open state), so no speck of a
+		// key at 1 rests over the water; the stipple shows only while the gate eases.
+		if (gate >= 1.0 || (key < 0.0 ? ign : 0.5 * (ign + key)) < gate) {
 			discard;
 		}
 	}

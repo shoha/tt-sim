@@ -373,10 +373,13 @@ static func water_params() -> Dictionary:
 	for w in rest:
 		rest_on = maxf(rest_on, w)
 	rest.resize(32)
+	var rest_at := trail_rest_at() if linger else PackedVector4Array()
+	rest_at.resize(32)
 	return {
 		&"canopy_trail": trail,
 		&"canopy_trail_n": float(trail_n),
 		&"canopy_trail_rest": rest,
+		&"canopy_rest_at": rest_at,
 		&"canopy_rest_on": rest_on,
 	}
 
@@ -393,43 +396,67 @@ static func trail_rest() -> PackedFloat32Array:
 	return out
 
 
+## Round 10: each trail point's rested water as the shaders read it (canopy_rest_at): the centre
+## its window settles to (the rest target while C settles, so the gate stays put; the point itself
+## once rested) and, in w, the water's half width there in metres (the rest share's window over
+## rest_share; 0 where the point found no water).
+static func trail_rest_at() -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var settling := _rest.size() == _trail.size()
+	for i in _trail.size():
+		var p := _rest[i] if settling else _trail[i]
+		var share := p.w if settling else open_of(p)
+		var radius := _trail_meta[i].x if i < _trail_meta.size() else 0.0
+		var half := share * CUTAWAY_R * radius / maxf(rest_share, 0.01)
+		out.append(Vector4(p.x, p.y, p.z, half))
+	return out
+
+
 ## The shaders' tree_rest_gate (painter_tree.gdshaderinc) on the CPU, for tests; keep the two in
-## step. The gate of a tree whose foot is `origin` and height scale `scale`, over `trail`
-## (trail_point) with rest weights `rest` (trail_rest), the window's front `front` metres, `back`
-## the camera's back axis and `reach` the brush radius (the depth gate's span). Pure.
+## step (round 10: gated on the view). The gate of a tree whose foot is `origin` and height scale
+## `scale`, over `trail` (trail_point; only its piece starts are read) with rest weights `rest`
+## (trail_rest) and rested water `rest_at` (trail_rest_at), `back` the camera's back axis, `reach`
+## the brush radius (the depth gate's span) and `strength` the window's. Pure.
 static func rest_gate(
 	origin: Vector3,
 	scale: float,
 	trail: PackedVector4Array,
 	rest: PackedFloat32Array,
-	front: float,
+	rest_at: PackedVector4Array,
 	back: Vector3,
-	reach: float
+	reach: float,
+	strength: float = 1.0
 ) -> float:
 	const PART_UP := 6.0
 	const PART_CROWN := 3.0
+	const LOW := 0.5
+	const HIGH := 1.5
+	const SOFT := 0.25
+	const LEAD := 0.6
+	var up_p := Vector3.UP - back * back.y
 	var crown := origin + Vector3(0.0, PART_UP * scale, 0.0)
-	var soft := 0.5 * PART_CROWN * scale
 	var gate := 0.0
-	for i in mini(trail.size(), rest.size()):
-		var pb := trail[i]
-		var ia := i if is_start(pb) else maxi(i - 1, 0)
-		var pa := trail[ia]
-		var a := Vector3(pa.x, pa.y, pa.z)
-		var ab := Vector3(pb.x, pb.y, pb.z) - a
+	for i in mini(mini(trail.size(), rest.size()), rest_at.size()):
+		var ia := i if is_start(trail[i]) else maxi(i - 1, 0)
+		var ra := rest_at[ia]
+		var a := Vector3(ra.x, ra.y, ra.z)
+		var ab := Vector3(rest_at[i].x, rest_at[i].y, rest_at[i].z) - a
 		var ab_p := ab - back * ab.dot(back)
 		var t := clampf((crown - a).dot(ab_p) / maxf(ab_p.dot(ab_p), 1.0e-6), 0.0, 1.0)
 		var w := lerpf(rest[ia], rest[i], t)
-		var o := lerpf(open_of(pa), open_of(pb), t)
-		if w * o <= 0.001:
+		var span := lerpf(ra.w, rest_at[i].w, t)
+		if w <= 0.001 or span <= 0.001:
 			continue
-		var d := crown - (a + ab * t)
+		var d := origin - (a + ab * t)
+		var d_p := d - back * d.dot(back)
+		var h := -d_p.dot(up_p) / maxf(up_p.dot(up_p), 1.0e-6)
+		d.y += clampf(h, LOW * PART_UP * scale, HIGH * PART_UP * scale)
 		var ahead := d.dot(back)
 		var across := (d - back * ahead).length()
-		var half_w := front * o
-		var g := 1.0 - smoothstep(half_w - soft, half_w + soft, across)
-		gate = maxf(gate, g * smoothstep(-reach, 0.0, ahead) * w)
-	return gate
+		var edge := span + 0.5 * PART_CROWN * scale
+		var g := 1.0 - smoothstep(edge - SOFT, edge + SOFT, across)
+		gate = maxf(gate, g * smoothstep(-reach, 0.0, ahead) * smoothstep(0.0, LEAD, w))
+	return gate * smoothstep(0.0, 1.0, strength)
 
 
 ## A's envelope, 0 to 1 (linear). For tests.
