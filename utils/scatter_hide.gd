@@ -27,8 +27,14 @@ const DEPTH_M := 0.05
 ## The basis a hidden instance is drawn with (every vertex at its origin: no fragment, no shadow).
 const COLLAPSED := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
+## hid_now() holds the show or drop of a hide's rows to the next frame (card perf-release-step).
+## False is the same-frame show or drop as before (an A/B switch for benches and films).
+static var show_next_frame := true
+
 ## Settled instances the last hide_wet() collapsed (tests: one per row it hid outside a grow-in).
 var last_collapsed := 0
+## Engine.get_process_frames() of the last hide_wet() that hid rows (hid_now).
+var hid_frame := -1
 
 ## cell -> {asset id -> {row key -> true}}: the rows hidden now.
 var _rows: Dictionary = {}
@@ -86,7 +92,22 @@ func hide_wet(scatter: AuthoredScatter, wet: Dictionary) -> int:
 			n += hit
 	if not cells.is_empty():
 		scatter.cells_applied.emit(cells)
+	if n > 0:
+		hid_frame = Engine.get_process_frames()
 	return n
+
+
+## True in the frame a hide_wet() of `scatter` hid rows (with show_next_frame): TerraBridge's
+## show or drop waits for the next frame then. A live stroke's water grid drop collapses its drowned
+## rows (8.5-11.2 ms at 320 ft) and the drop then rebuilt their cells without them (drop_all, 8.6-15
+## ms) in the same frame, 30-34 ms; the rows stay collapsed meanwhile, so nothing shows the wait.
+static func hid_now(scatter: AuthoredScatter) -> bool:
+	return (
+		show_next_frame
+		and scatter != null
+		and scatter.hidden != null
+		and int(scatter.hidden.get("hid_frame")) == Engine.get_process_frames()
+	)
 
 
 ## Shows every hidden row of `scatter` still in its cells as it is (its own transform) and
