@@ -132,9 +132,9 @@ instance uniform vec2 bld = vec2(0.5);
 // read as a brown slit (owner, final60) rather than wind.
 instance uniform float scour = 1.0;
 varying flat vec2 v_bld;
-varying vec2 v_fuv;
-// The mesh's own UVs: a log end's end grain spans them (round 9).
-varying vec2 v_uv;
+// xy: the facade UVs (UV2); zw: the mesh's own UVs, which a log end's end grain spans. One varying
+// for both: the shader sits at the 32-varying limit, and a separate one failed to compile.
+varying vec4 v_fuv;
 varying vec4 v_rec;
 // A narrow level face's width in metres (CUSTOM1, PainterMannerMesh.FORMAT: the source's UV2.y,
 // StructureGeometry.with_ledges; 0 wide or not level).
@@ -262,8 +262,7 @@ void vertex() {
 			v_tone = v_bld.y < 0.4 ? 1 : (v_bld.y < 0.82 ? 2 : 3);
 		}
 	}
-	v_fuv = UV2;
-	v_uv = UV;
+	v_fuv = vec4(UV2, UV);
 	v_rec = CUSTOM0;
 	v_ledge = CUSTOM1.x;
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
@@ -435,7 +434,7 @@ void fragment() {
 	float course_m = fract(v_rec.z + 0.01) - 0.01;
 	float taper = floor(v_rec.w) / 16.0;
 	float acc = fract(v_rec.w);
-	vec2 f = v_fuv;
+	vec2 f = v_fuv.xy;
 	float ul = v_rec.x;
 	float vl = v_rec.y;
 	bool on_course = code == 1 || code == 3;
@@ -1153,7 +1152,7 @@ void fragment() {
 			float top = smoothstep(0.55, 0.85, normalize(v_wn).y);
 			// The end grain: f.x stands still across it, so it alone has no run along the wall.
 			float grain = 1.0 - smoothstep(0.08, 0.25, fwidth(f.x) / max(fwidth(f.y), 1e-5));
-			float disc = (1.0 - smoothstep(0.25, 0.95, length(v_uv * 2.0 - 1.0))) * grain * (1.0 - top);
+			float disc = (1.0 - smoothstep(0.25, 0.95, length(v_fuv.zw * 2.0 - 1.0))) * grain * (1.0 - top);
 			vec3 end_k = mix(vec3(1.0), vec3(1.13, 1.09, 0.98), disc) * mix(1.0, 0.87, top);
 			f_lit *= end_k;
 			f_mid *= end_k;
