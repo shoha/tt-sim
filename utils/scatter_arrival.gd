@@ -170,9 +170,10 @@ static func reseat_row(
 
 ## Eases the settled instances of `asset_id` in `cell` of AuthoredScatter `scatter` from where
 ## `from_rows` drew them (same row keys) to their rows now, over RESEAT_SECONDS: RockKeeper's kept
-## rocks and AuthoredScatter._rebuild_asset's staying rows. Only large and medium species, only
-## inside the tree. A rebuild of the node mid-ease ends it (the rebuild draws the rows as they
-## are). Returns the number of instances eased.
+## rocks, moved from the scatter into the props at their bedded seat. Only large and medium species,
+## only inside the tree. A rebuild or free of the node mid-ease ends it (the rebuild draws the rows
+## as they are, so an undo lands exactly). Not for the scatter's own staying rows: tree_settle eases
+## those, and a second writer slid a birch for 0.6 s (round 3 film). Returns the instances eased.
 static func reseat(
 	scatter: Node, cell: Vector2i, asset_id: String, from_rows: PackedFloat32Array
 ) -> int:
@@ -200,8 +201,12 @@ static func reseat(
 		return 0
 	var multimesh := node.multimesh
 	reseat_write(multimesh, pairs, 0.0)
+	# The step holds the node by id, not by reference: an undo or a rebuild may free it mid-ease, and
+	# a lambda whose captured node is freed raises an engine error on every later call.
+	var node_id := node.get_instance_id()
 	var step := func(t: float) -> void:
-		if is_instance_valid(node) and node.multimesh == multimesh:
+		var live := instance_from_id(node_id) as MultiMeshInstance3D
+		if live != null and live.multimesh == multimesh:
 			reseat_write(multimesh, pairs, t)
 	scatter.create_tween().tween_method(step, 0.0, 1.0, RESEAT_SECONDS)
 	return pairs.size()

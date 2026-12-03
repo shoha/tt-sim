@@ -976,7 +976,17 @@ The card lengthened every scatter arrival and leave to at least 0.5 s (`scatter.
 and the four steps were unchanged (8.0k / 5.8k / 6.2k / 3.2k against 7.5k / 5.7k / 6.3k / 3.2k), so
 none is an arrival: they land with the settled landing (the kept rock's re-seat, the dressing's sand
 and wet line replacing the held tiles), in GroundGrid's held paths and the water field, which another
-card owns. The saturated yellow band round new banks is unchanged and still open.
+card owns. Round 3 (films v2, main | branch): a kept rock now eases from where the scatter drew it to its
+bedded seat over 0.6 s (`ScatterArrival.reseat`, called from `RockKeeper._convert` only): f_confluence's
++0.32 s 6.2k step is gone (no frame over 3.4k after the release; the 3.4k is the water's edge band). The
+same ease on the scatter's own staying rows (`AuthoredScatter._rebuild_asset`, round 2) was dropped: it
+never touched c's crown step (still 6.7k in one frame at +0.25 s, unexplained) and it slid a birch by the
+confluence for 0.6 s at 11k to 14k a frame, two trunks showing, since tree_settle already writes those
+instances. The ease holds its node by id, so an undo that frees the node mid-ease ends it quietly and lands
+exactly. The yellow band round new banks is the valley air (`PainterAir` mode 4, `golden_light` at strength
+1.75): a still with the strength at 0 loses it whole. A fresh carve is the lowest lit ground, where the
+height share is 1 and the gold is at its full; the fix (cap the gold where the share is near 1, or key it
+to the natural low ground) is still open.
 
 The front's follow (round 11; `TerraFlowFront.advance`'s `lag`, `TerraWaterLive.front_lag_s` 0.2 s, 0 for the
 A/B). A frame-diff alone scored round 9's hold calm because the water below the fall was missing, so the
