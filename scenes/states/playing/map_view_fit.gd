@@ -119,7 +119,7 @@ func refit(eased := false) -> void:
 	_fitted_air = air
 	var bounds := view_bounds(_local_extent, _map_root.global_transform, ground)
 	if is_instance_valid(_environment):
-		_environment.set_valley_ground(air, bounds, eased)
+		_environment.set_valley_ground(air, bounds, eased, air_relief(air))
 	var fit_size := (
 		_game_map.fit_zoom_for_extent(
 			Vector2(bounds.size.x, bounds.size.z), ground.y + CONTENT_HEIGHT_M, ground.x
@@ -134,6 +134,20 @@ func refit(eased := false) -> void:
 	shadow_bounds = bounds.expand(
 		Vector3(bounds.position.x, ground.y + CONTENT_HEIGHT_M, bounds.position.z)
 	)
+
+
+## The valley air's relief (0 to 1; PainterScene.air_relief, card valley-air-calm) over the air
+## range [param air] (world): how far the typical dry ground sits above the lowest ground, from the
+## authored terrain's grid (GroundGrid.relief_lows). 1 (the full air) for a map without a grid.
+func air_relief(air: Vector2) -> float:
+	if not _has_map():
+		return 1.0
+	var terrain := _map_root.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	if terrain == null or terrain.ground_grid == null:
+		return 1.0
+	var lows := terrain.ground_grid.relief_lows()
+	var scale := terrain.global_transform.basis.y.length() if terrain.is_inside_tree() else 1.0
+	return PainterScene.air_relief((lows.y - lows.x) * scale, air.y - air.x)
 
 
 ## True when the ground's range differs from the one the last fit used (a sculpt settled).

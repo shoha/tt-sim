@@ -1234,6 +1234,12 @@ func _on_frame() -> void:
 		# Round 16: the materials draw the brush window the settle's switch names.
 		_window_mode = PainterTreeSettle.window_mode
 		_set_all(&"window_mode", float(_window_mode))
+	if _window_mode >= 0 and get_meta(&"water_version", -1) != CanopyFade.water_version:
+		# Card canopy-water's probes: A's trail and B's lasting water (CanopyFade.water_params).
+		set_meta(&"water_version", CanopyFade.water_version)
+		var params := CanopyFade.water_params()
+		for key: StringName in params:
+			_set_all(key, params[key])
 	if is_instance_valid(_root) and _root.is_inside_tree():
 		var window := CanopyFade.brush_asked() if brush_duck else Vector4.ZERO
 		_settle.brush(_root.global_transform, window, CanopyFade.view_back())
