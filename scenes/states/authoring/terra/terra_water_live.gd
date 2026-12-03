@@ -62,6 +62,11 @@ static var join_wait := false
 ## live-fall-steady): nothing shown behind the pen drops, a fall's lip is pinned and its face
 ## grows down with the pen. Off by default (a spike); TerraSession passes it to each held derive.
 static var held_steady := false
+## True: a held drawn river keeps the drawn order as downstream (TerraDerive.set_held_no_flip, card
+## live-fall-steady round 5): the press stays the source and the river never flips mid-stroke when
+## the pen climbs a rise (c_river_fall flipped from press +0.46 s to +1.11 s, and its flip back was
+## the 60k pop). The settled derive after the release decides the direction as before. Off.
+static var held_no_flip := false
 ## G8 probe (card live-fall-steady round 3, off): true makes PainterWaterArrival.arrive start no
 ## rise, so every follow shows its levels at once. Round 3's film set it at the release: the
 ## fall's white still vanished for about 0.25 s, so the arrival rise is not G8's cause.

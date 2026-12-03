@@ -83,6 +83,9 @@ class TerraDerive : public RefCounted {
 	// The held river's steady solve (set_held_steady, card live-fall-steady; off by default): read only
 	// while `held`, so a settled derive never solves in it.
 	bool held_steady = false;
+	// A held drawn river keeps the drawn order as downstream (set_held_no_flip, card live-fall-steady; off by
+	// default): water_topology never flips it while `held`, so the press stays the source mid-stroke.
+	bool held_no_flip = false;
 	terra::Dirty deferred[terra::S_COUNT]; // per stage whose row says `defer`
 	// The smooth stage's heights over the region's bounding rect (terra::smooth_passes, run once per
 	// derive before its tiles copy from it; card terraform-p3-held-path): `smooth_f` is the rect held.
@@ -305,6 +308,7 @@ public:
 	/// Switches the held drawn river's steady solve (River::steady; card live-fall-steady): while held,
 	/// a level it showed is never taken back. Off by default; settled derives ignore it.
 	void set_held_steady(bool on);
+	void set_held_no_flip(bool on);
 	/// The river course (x, z pairs: the derive's drawn line, kind 18's conditioned by the windowed
 	/// smoother, then Chaikin and the 0.25 m resample; before any flip) of a river primitive of `kind`
 	/// with `data`. Pure: reads no document or ground.

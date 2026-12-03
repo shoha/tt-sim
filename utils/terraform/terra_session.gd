@@ -591,6 +591,7 @@ func _tell(change: Callable) -> void:
 func _derive_held() -> void:
 	_told = false
 	_derive.call("set_held_steady", TerraWaterLive.held_steady)
+	_derive.call("set_held_no_flip", TerraWaterLive.held_no_flip)
 	_derive.call("set_held", true)
 	var result: Dictionary = _derive.call("derive")
 	_derive.call("set_held", false)
@@ -603,6 +604,7 @@ func _derive_held() -> void:
 func _start_held() -> void:
 	_told = false
 	_derive.call("set_held_steady", TerraWaterLive.held_steady)
+	_derive.call("set_held_no_flip", TerraWaterLive.held_no_flip)
 	_derive.call("set_held", true)
 	_derive.call("derive_async")
 	_running = true

@@ -218,6 +218,10 @@ void TerraDerive::set_held_steady(bool on) {
 	held_steady = on;
 }
 
+void TerraDerive::set_held_no_flip(bool on) {
+	held_no_flip = on;
+}
+
 bool TerraDerive::set_held(bool on) {
 	held = on;
 	bool waiting = false;

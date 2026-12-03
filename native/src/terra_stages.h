@@ -205,7 +205,7 @@ std::vector<float> condition_window(const float *pts, int count, double hw);
 /// The river course (the drawn Line the derive builds, before any flip) of a river primitive.
 Line river_course(const Prim &p);
 /// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order.
-void water_topology(Water &w, const Grid &g, const float *H0);
+void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn = false);
 void solve_pond(Pond &p, const Grid &g, const float *H0);
 /// Pond `pi`'s level as its rim holds it once the rivers that do not flow into it are carved
 /// (card terraform-p3-water, GAP-P2: a pond across a river's bank stood over the carved bank): the

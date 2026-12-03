@@ -605,7 +605,7 @@ void TerraDerive::solve_water(Pass &ps) {
 	Water old = std::move(water);
 	water = Water();
 	water_geometry(water, ps.river_p, ps.pond_p, g, &old);
-	water_topology(water, g, H0.data());
+	water_topology(water, g, H0.data(), held && held_no_flip);
 	std::unordered_map<int, int> old_pond, old_river;
 	for (int i = 0; i < int(old.ponds.size()); i++) {
 		old_pond[old.ponds[i].id] = i;
@@ -1869,6 +1869,7 @@ Dictionary TerraDerive::water_records() const {
 		d["depth"] = r.depth;
 		// True when the line runs against the drawn order (drawn uphill, or a stored flow sign of -1).
 		d["flipped"] = r.flipped;
+		d["flow"] = r.flow;
 		// The held steady solve (card live-fall-steady): engaged, and what this derive's solve did.
 		d["anchored"] = r.anchored;
 		d["steady"] = r.steady;
@@ -1975,6 +1976,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
 	ClassDB::bind_method(D_METHOD("set_held_steady", "on"), &TerraDerive::set_held_steady);
+	ClassDB::bind_method(D_METHOD("set_held_no_flip", "on"), &TerraDerive::set_held_no_flip);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
 	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);
 	ClassDB::bind_method(D_METHOD("painted_fields", "rect"), &TerraDerive::painted_fields);
