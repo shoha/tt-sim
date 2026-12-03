@@ -418,6 +418,20 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs) {
 	return vec4(dk, lt, z, clamp((t - b0) / max(b1 - b0, 0.01), 0.0, 1.0));
 }
 
+// Painted logs over procgen's round logs (round 13; the owner: "bring the shape of the logs through
+// the walls"): the facets light each log, so the paint follows the geometry's courses instead of its
+// own. `u` is the place in the course (UV y, 0 at the lower joint, 1 at the upper) and `cr` the
+// geometry's course (the record's log_course), so a log's centre g.y + (0.5 - u) cr stands still
+// along it and names the log. Each log its own value shift, smooth in that centre (a hash would
+// flicker where the facets' place is not quite linear in height), and a few broad grain strokes.
+// Returns as p_boards.
+vec4 p_logs(vec2 g, float cr, float u, float seed, float tone) {
+	vec2 gs = p_strokes(g, cr * 0.5, 1.4, 0.3, 0.4, 0.6, seed + 7.0);
+	float c = (g.y + (0.5 - u) * cr) / cr;
+	float z = 0.5 * (0.6 * sin(c * 2.39996 + seed) + 0.4 * sin(c * 5.0832 + seed * 1.7));
+	return vec4(gs.x * 0.35 * tone, gs.y * 0.25 * tone, z, u);
+}
+
 void fragment() {
 	ALBEDO = vec3(1.0);
 	ROUGHNESS = 1.0;
@@ -633,6 +647,10 @@ void fragment() {
 			float logs = painted && pattern == 2 ? 1.0 : 0.0;
 			// (Round 7: painted logs at 0.3, a whole darker log read as a stripe.)
 			vec4 bd = p_boards(g, cr, fw, 3.0 + acc * 17.0, painted ? (pattern == 3 ? 0.4 : 0.3) : 1.0, logs);
+			// (Round 13: a round log's facets carry their place in the course; a piece without it, a
+			// ledge or an older mesh, keeps the painted courses.)
+			bool round_log = logs > 0.5 && fwidth(v_fuv.w) > 1e-6;
+			bd = round_log ? p_logs(g, cr, clamp(v_fuv.w, 0.0, 1.0), 3.0 + acc * 17.0, 0.3) : bd;
 			// (No corner board on a log wall: its logs cross at the corner, round 7's owner.)
 			if (code == 1 && logs < 0.5) {
 				// Corner boards, as stone has quoins: a board 14 cm wide up each corner, paler,
@@ -680,15 +698,19 @@ void fragment() {
 				// soft line; the dark umber logs at a third. Round 8 (procgen's flush log walls, crossed
 				// log ends at the corners): underside, crown and gap at two thirds, sunlit gap-to-crown
 				// measured 24 on the cabin's lit gable against the critic's 12-18.
+				// Round 13 (procgen's round logs, faceted in geometry): the facets give the light, so on
+				// a round log the paint keeps only a gentle tone across it (underside 0.06, crown 0.04),
+				// a softer joint line and its dark umber logs chosen per real log.
 				float u = bd.w;
 				float gap = min(u, 1.0 - u) * cr;
 				float ljw = max(0.014, fw * 1.1);
-				wood_paint.w = (1.0 - smoothstep(0.0, 0.42, u)) * 0.2 * block;
+				float rl = round_log ? 1.0 : 0.0;
+				wood_paint.w = (1.0 - smoothstep(0.0, mix(0.42, 0.5, rl), u)) * mix(0.2, 0.06, rl) * block;
 				dark += wood_paint.w;
 				// (Each log's crown its own brightness, round 6: equal crowns read as corrugation.)
-				light += smoothstep(0.45, 0.75, u) * (1.0 - smoothstep(0.85, 1.0, u)) * 0.13 * (1.0 + 0.8 * bd.z) * block;
-				wood_ridge.z = max(wood_ridge.z * 0.5, (1.0 - smoothstep(ljw * 0.3, ljw * 1.5, gap)) * 0.4 * block);
-				wood_paint.y *= 0.35;
+				light += smoothstep(0.45, 0.75, u) * (1.0 - smoothstep(0.85, 1.0, u)) * mix(0.13, 0.04, rl) * (1.0 + 0.8 * bd.z) * block;
+				wood_ridge.z = max(wood_ridge.z * 0.5, (1.0 - smoothstep(ljw * 0.3, ljw * 1.5, gap)) * mix(0.4, 0.3, rl) * block);
+				wood_paint.y = mix(wood_paint.y, smoothstep(0.34, 0.4, bd.z) * block, rl) * 0.35;
 			}
 			// Darker at the foot (splash and damp), silvered up the wall where the weather takes it.
 			float up_share = clamp(f.y / max(vl, 1.0), 0.0, 1.0);
@@ -1112,10 +1134,15 @@ void fragment() {
 		float glaze = smoothstep(0.38, 0.62, p_n2(f * vec2(0.55, 0.45) + acc * 11.0, 91.0)) * smoothstep(0.4, 1.0, f.y);
 		// (Logs warmer still and half glazed: round 6's log shade read taupe beside today's brown.)
 		float lg = pattern == 2 ? 1.0 : 0.0;
+		// Round 13 (the owner: the board walls' "shadows side is too splotchy"): a board wall's shade
+		// one calm, even warm umber: an even trace of the lilac in place of its patches, no block
+		// patches or dark boards, and its one broad value wash at a third. The sun keeps them all.
+		float calm = pattern == 3 ? 1.0 : 0.0;
+		glaze = mix(glaze, 0.2, calm);
 		vec3 shade_c = WOOD_UMBER * mix(vec3(1.0), vec3(1.06, 1.0, 0.86), lg) * mix(vec3(1.0), WOOD_GLAZE, glaze * (1.0 - 0.5 * lg));
 		float wash = 1.0 + (p_n2(f * vec2(0.6, 0.7) + acc * 3.0, 88.0) - 0.5) * 0.45;
 		// (The shade's washes at about half the sun's, near 6% of value over three to six boards.)
-		float wash_s = 1.0 + (wash - 1.0) * 0.55;
+		float wash_s = 1.0 + (wash - 1.0) * mix(0.55, 0.2, calm);
 		// The patches: lighter ones warmer, darker ones cooler, at full strength in the shade and half
 		// in the sun.
 		float pz = wood_paint.x;
@@ -1123,10 +1150,10 @@ void fragment() {
 		vec3 patch_l = mix(vec3(1.0), patch_s, 0.5);
 		vec3 new_lit = dot(f_lit, yw) * sun_c * (WOOD_LIFT.x * wash) * patch_l;
 		vec3 new_mid = dot(f_mid, yw) * sun_c * (WOOD_LIFT.y * wash) * patch_l;
-		vec3 new_shd = dot(f_shd, yw) * shade_c * (WOOD_LIFT.z * wash_s) * patch_s;
+		vec3 new_shd = dot(f_shd, yw) * shade_c * (WOOD_LIFT.z * wash_s) * mix(patch_s, vec3(1.0), calm);
 		// The accents: a few dark umber boards, softer in the sun, and drip streaks under the eave.
 		vec3 acc_l = mix(vec3(1.0), mix(vec3(1.0), WOOD_DARK, 0.65), wood_paint.y) * mix(vec3(1.0), WOOD_DRIP, wood_paint.z * 0.6);
-		vec3 acc_s = mix(vec3(1.0), WOOD_DARK, wood_paint.y) * mix(vec3(1.0), WOOD_DRIP, wood_paint.z);
+		vec3 acc_s = mix(vec3(1.0), WOOD_DARK, wood_paint.y * (1.0 - calm)) * mix(vec3(1.0), WOOD_DRIP, wood_paint.z * (1.0 - 0.5 * calm));
 		new_lit *= acc_l;
 		new_mid *= acc_l;
 		new_shd *= acc_s;
@@ -1152,9 +1179,12 @@ void fragment() {
 			float top = smoothstep(0.55, 0.85, normalize(v_wn).y);
 			// The end grain: f.x stands still across it, so it alone has no run along the wall.
 			float cap = 1.0 - smoothstep(0.08, 0.25, fwidth(f.x) / max(fwidth(f.y), 1e-5));
-			float disc = (1.0 - smoothstep(0.25, 0.95, length(v_fuv.zw * 2.0 - 1.0))) * cap * (1.0 - top);
+			float rr = length(v_fuv.zw * 2.0 - 1.0);
+			float disc = (1.0 - smoothstep(0.25, 0.95, rr)) * cap * (1.0 - top);
+			// (Round 13: four or five soft growth rings, gone where they would be under five pixels.)
+			float rings = (0.5 + 0.5 * cos(rr * 28.0)) * (1.0 - smoothstep(0.08, 0.2, fwidth(rr) * 4.5)) * (1.0 - smoothstep(0.85, 1.0, rr)) * cap * (1.0 - top);
 			// (Round 11: top x0.87 -> x0.80, the tops 195 and 201 against a lit crown of 186.)
-			vec3 end_k = mix(vec3(1.0), vec3(1.13, 1.09, 0.98), disc) * mix(1.0, 0.80, top);
+			vec3 end_k = mix(vec3(1.0), vec3(1.13, 1.09, 0.98), disc) * mix(vec3(1.0), vec3(0.9, 0.87, 0.84), rings * 0.6) * mix(1.0, 0.80, top);
 			f_lit *= end_k;
 			f_mid *= end_k;
 			f_shd *= end_k;

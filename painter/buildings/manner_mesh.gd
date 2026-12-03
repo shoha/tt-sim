@@ -338,14 +338,15 @@ static func records_of(
 
 
 ## A record's CUSTOM0 (z, w): z its kind's code plus, for a wall face, its course in metres (the
-## record's `course`, a boarded wall's `board_width`; at most 0.45) as the fraction; w its accent
+## record's `course`, a round-log wall's `log_course` (its geometry's course, which the painted logs
+## follow), a boarded wall's `board_width`; at most 0.45) as the fraction; w its accent
 ## plus, for a hip roof face, its taper (how far its hip runs along the eave a metre up the slope)
 ## in sixteenths as the whole part. Pure.
 static func code_and_accent(r: Dictionary) -> Vector2:
 	var code := float(CODES[str(r["kind"])])
 	var accent := clampf(float(r.get("accent", 0.5)), 0.0, 1.0) * 0.999
 	if str(r["kind"]) == "wall_face":
-		var course := float(r.get("course", 0.0))
+		var course := float(r.get("log_course", r.get("course", 0.0)))
 		if course <= 0.0:
 			course = float(r.get("board_width", 0.0))
 		code += clampf(course, 0.0, 0.45)
