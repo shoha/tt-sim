@@ -753,14 +753,14 @@ sphere meeting the column from the ring to the camera (`crown_depth`) as well as
 (`duck_depth`): round 15's foot law missed the crowns of trees standing nearer the camera, which hid the
 river in a_river (the census logged 3 to 6 crown-only trees per frame while the ring was held). The wash's
 tint is never darker than the tree as drawn. CUTAWAY (B, `tree_cutaway`) fades every tree part, trunks
-included, inside a disc of 1.3 times the ring (outer 15% soft) round the camera's line through the brush.
-Round 17 replaced its one-pixel bayer dither (a halftone band 30 to 60 px wide round the disc at 1080p)
-with one key per view ray: a value noise of clumps about 0.25 m across on the plane facing the camera,
-anchored to the world, which every layer on the ray shares (so a spot opens through the whole crown at
-once; independent per-card keys bunched the opening's change late, since a pixel opened only when its
-last layer went), nudged by a leaf card's own stroke key (0.12) so clump edges follow the brush shapes.
-The key stays inside (0, 1): nothing opens before the press, everything is open at full strength. It
-runs in the camera pass only, so the trees' shadows stay in the window. PARTING (C, `tree_part`) uses no transparency: each tree
+included, inside a soft oval: a disc of 1.3 times the ring (outer 30% soft) round the camera's line
+through the brush, the owner's pick ("B, the soft cutaway", 2026-12-03). Its rim thins by one threshold
+per screen pixel that every layer on the pixel shares (`cutaway_ign`, interleaved gradient noise, fixed
+on the screen), so a pixel opens through the whole crown at once. Round 16 used a one-pixel 4x4 bayer
+there, which read as a fine dotted grid at full size; round 17's leaf-clump keys (0.25 m world noise
+clumps nudged by each card's stroke key, rim 15%) were dropped on the owner's word ("extra busy visually
+and the softer edge is better", card tree-window-soft). It runs in the camera pass only, so the trees'
+shadows stay in the window. PARTING (C, `tree_part`) uses no transparency: each tree
 in front of the brush whose crown point (6 m up its stem) stands within the window's reach of that line
 leans out of it in the screen plane, the most at the crown and none at the foot. B and C read one eased
 strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: B in 0.3 s and out 0.45 s, C 0.3 s
@@ -768,13 +768,13 @@ each way) over a window at its full radius, which closes where it stands before 
 place. The ease moves at most `CanopyFade.STEADY_MAX_STEP` (1/14) a frame: the press costs two or three
 long frames (30, 60 and 41 ms in round 16's b_pond film), and fed whole into the ease they opened B half
 way in one frame (18.7k px; round 17: at most 5.5k, spread over about 20 frames). Round 18 moves B's
-disc EDGE with the strength instead of thresholding the clump key over the whole disc: the front stands
+disc EDGE with the strength instead of thresholding the key over the whole disc: the front stands
 at `r * sqrt(s)` (`CanopyFade.cutaway_front`), so it grows from the brush outward on the press and shrinks
-back in on the release, the open area follows the eased strength, and the clumps thin only in the soft
+back in on the release, the open area follows the eased strength, and the pixels thin only in the soft
 band behind the front. A global threshold had closed the disc's high-key clumps first everywhere at once
 (dark spots floating over the water) and refilled the bulk of the crown in a rush in the middle of the
 ease; the key's clamped tails also flipped together on the ease's last frame (a step at each end). At
-full strength the disc is round 17's. Round 16's to 18's films, visibility and frame diffs are in the
+full strength the disc is round 16's. Round 16's to 18's films, visibility and frame diffs are in the
 tree-settle handoff.
 
 Round 14 cross-fades the two passes instead of swapping them in one frame: `tree_glass_pixel(ghost,
@@ -866,105 +866,6 @@ largest after 38 / 21.5). Cost: one valley-air redraw per frame for the 0.8 s, 2
 round's shadow probe (sun shadows off through the stroke) left the fall's release step as it was (69 /
 26.8): the dark bank that goes at the release is the held ground's own colour, not a stale caster.
 
-The fall's release step itself (card fall-handover-ground round 3) was the LINE: every held frame sent
-`gesture.line()` as drawn, while the release (`WaterBrush.end`) sent it through `through_rises()` (card
-painter-water-cut: points on a rise moved along the ray's ground track by the rise), so the release
-re-carved the upper river, its chute and banks in one frame: the held trench's dark rock walls became
-sand and grass and the chute's foam appeared. A probe that skipped each layer of the settled landing
-(carve, shade, bed, water, doc dressing) left the step in every case (59 to 85 pops), which ruled the
-settled layers out. Now the held frames send the same line (`WaterBrush._held_line`, the ground reader
-made once per stroke and reused by the release, the document being unwritten while the stroke is held),
-so the release sends nothing new. In-run A/B (static `WaterBrush.held_through_rises`, the fall off a tier
-sculpt): release R+0.03 s 72 / 29.4 and R+0.07 s 51 / 17.6 -> gone (largest after the release 19 / 7.3 at
-R+0.36 s, a tree's shadow; 18 / 6.9 at R+0.09 s along the water's edge); the draw's +1.2 s step 35 / 16.2
--> gone too. The flat river (27 / 13.7 at R+0.37 s) is as before; the pond does not use the line.
-
-Cost (round 4): one `through_rises()` per held frame read the ground at every point (about 3 us a point:
-270 to 290 us at 94 points, the last frames of a 3.9 s fall stroke). `WaterBrush.held_ground()` now reuses
-the ground read under the points that did not move since the last frame (the line grows at its tip), and
-`rises_moved()` runs the pass over it; the release routes through the same pair, so its line is exactly
-the last held one. Measured in the same frames (film probe): 85 to 100 us at 94 points against 270 to 290.
-The press flash (rounds 3 to 5): a one-frame pale sheet over the basin between the tier bands at press
-+0.2 s (19 to 21 blips / 10.4 to 11.5). Attributed in round 5 by logging the water grid's wet texels per
-frame (live layers, depth over 1 cm): 714, 1238, 684. The sheet is the LAST POOL frame, not the first
-river: the pool's stub runs straight from the press to the pointer (3.6 m long by then) and its two points
-cannot see the dip between them, so nothing on it moves, and its water floods the dip; the first river
-frame's tip, moved 3.8 m past the far band, drains it in one frame. With the switch off the same flood
-stays (1245 to 1538 texels) until the release drains it. Fix: `WaterBrush._held_line` eases the move in
-over `ROUTE_EASE_FRAMES` (8) held frames once the line is a river (`eased_toward()`; a release inside the
-ease keeps the last held share), so the dip drains over 8 frames (1314, 1227, 1212, 1156, 1098 texels)
-and no frame is taken back. Ruled out: deciding the moved line only past MIN_LENGTH_M, the flow sign from
-the line as drawn, the first river frame sent unmoved (the flash moves one frame later, 30 blips / 15.0),
-and routing the stub's tip over 9 samples of the straight stub (flash unchanged, 25 / 12.5).
-
-Held water is temporally coherent (round 6, scored by the critic's frame-diff metric: pixels of the
-930 x 560 river crop that moved more than 12% from the frame before, reverting changes counted in full).
-The press strobe was three things on consecutive frames: the pool stub stretched from the press to the
-pointer, so its level followed the lowest ground it reached and the press's pool drained step by step
-(1.35 to 0.30 m over five frames) and then flooded the dip; the painted water's held follow landed one to
-three frames after the carve of the same derive, so each frame showed a new carve under the last frame's
-water (a dry basin, then a fill); and the water grid, leading in the painted material where the painted
-water lagged, drew a flat white slab over the basin. Now (switches for the A/B: `TerraWaterLive.stub_fixed`,
-`PainterWaterField.held_coherent`, `WaterGrid.painted_draws`): the pool stays the press's own stub until the
-line is a river, and the first river frame takes the whole routed line (the 8-frame ease would flood the
-dip from the line as drawn); a held follow lands before the frame it was taken in is drawn
-(`PainterWaterField._land_held` on `frame_pre_draw`, the worker running meanwhile), so carve and water of
-one derive always show together; the grid draws nothing under the painted look (its layers still drive
-the plants' give-way); and a held follow eases what it raises (`PainterWaterArrival.ease_held`): water that
-stood rises from the level it shows over `RISE_S`, new water rises from under its bed with `HELD_HEAD_S`
-(0.1 s) of its rise done, so a fresh carve's floor is wet in its first frame. A level that falls shows at
-once: eased down, the surface stood over the carve as a curtain of water. Fall off the tier (frame-diff
-maxima, main / round 5 / round 6): press to +0.5 s 33.4k / 38.6k / 20.4k px, whole hold 61.5k / 38.6k /
-22.7k, release to +1 s 66.0k / 13.6k / 10.5k. Flat river and pond unchanged (hold 5.5k / 6.0k; pond press
-28.8k / 28.5k, release 29.6k / 28.5k). Still open: the white sheet over the pool at the river switch
-(painted white from the derive's fall, f70 to f78), one flood and drain of the dip about 0.45 s into the
-hold (the derive's own), and the draw's lower reach landing 20k in a frame. Cost: the held landing's wait
-for the worker on the main thread, 1.3 to 5.5 ms a held frame (median about 2 ms; film run, rough).
-
-The held flow front (card fall-handover-ground round 7; `TerraFlowFront`, `TerraWaterLive.front` in the game,
-`front_m_s` 4 map metres a second, 0 for the A/B). The held send cuts the line at a front that advances from
-the press at that speed (forward only, never past the drawn line), so the derive carves and fills only the
-reach behind it. It sits at the source because that is the one place where carve and water already agree: one
-derive makes both, and the ground mesh, the bed and the painted water all land from it, so no dry trench leads
-the water and no reach lands in one frame. While the front is short of the pen it keeps sending with the
-pointer still, and a release waits while it finishes (`_catch_step`, the deferred release only), so the last
-reach flows in. The carve's ratchet (`GroundGrid.upload`'s `held_carve`, from `TerraBridge.live_hold`;
-`GroundGrid.held_ratchet` for the A/B): a held height layer keeps, texel by texel, the lowest height already
-shown, so the derive's re-solves near the line's tip never lift a carve inside the hold; the release's settled
-landing uploads the derive as it is. Fall off the tier (frame-diff maxima, main / round 6 / round 7): press to
-+0.5 s 33.4k / 20.4k / 15.5k px (the press frame itself), whole hold 61.5k / 22.7k / 20.1k, release to +1 s
-66.0k / 10.5k / 7.3k. Flat river hold 5.5k / 6.0k / 5.0k; pond unchanged (its path has no front).
-
-Held levels (card fall-handover-ground round 8; `TerraWaterField.update_from` with `snap.held`, from
-`PainterWaterField.follow`'s held follows). The switch's white slab and drain were the derive's tip window:
-it re-solves every level within 12 m of the tip, and on the tier fall the short line alternated between a
-chute from the pool's level (1.35 m) straight down into the dip, its whole 2 m riffle white
-(`RIFFLE_WHITE` 0.9 from the level's slope, no fall record), and the whole head 0.65 to 0.95 m under the
-pool (the drain), until the front was 12 m out; the settled river keeps the pool at 1.35 m with almost no
-white. So a held landing shows: a river's head pool (its first half width of arc in the arc table, and the
-WL of the document samples that close to its first point, `held_heads`) never falls; every other level
-falls `HELD_EASE` (0.12) of the way a frame, 95 % in about 24 frames; rises show at once (the arrival eases
-them); the riffle white is read from the eased level, so the held pool stays blue; and energy and steep
-rise at most `WHITE_GROW` (0.12) a landing, so white grows in over 8 or more frames. A settled landing
-shows the derive's own. The press's pool grows in (`TerraWaterLive.pool_share`, with the front): width and
-carve depth from 0.3 to all over 0.25 s. Frame-diff (round 7 / round 8, before `WHITE_GROW`): press to +0.5 s
-15.5k / 8.2k, hold 20.1k / 15.9k (the switch's chute streaks at f88; a head outline flip at f165; the
-carve between the tier bands at f205-f211), release to +1 s 7.3k / 12.5k (the lower reach landing as the
-front catches up). Open: the release's lower reach, and the carve between the bands.
-
-Cost (round 9, in-run A/B, vsync off, the c_river_fall stroke, held frame median / release+30 max): the
-coherent held follow's wait on `frame_pre_draw` (`PainterWaterField._land_held`) was the whole cost: 15 ms
-a held frame (its worker: `update_from` 5 ms, `ease_held` 6.4 ms, tiles 1.4, pack 1.7), held median 22 ms
-against 7 ms with every round 6-8 switch off. The wait is now its own switch, `held_wait`, off: the follow
-still takes the held snapshot and eases, but lands when its worker is done. With it off, on 9.4 / 10.2 ms
-against off 9.2 ms, release+30 max 13.3 / 14.8 against 23.5 ms, GPU 3.6 against 3.8 ms (a shared machine;
-rough). The film shows no new seam from the frame of lag: the front and the ratchet keep carve and water
-close. `TerraWaterField.held_rules` switches the held level rules for the A/B. Frame-diff (round 8 with
-the wait / round 9 without): press 8.2k / 9.0k, hold 17.1k / 14.8k (the pool switch's box-shaped block
-with white streaks on its front, f80-f87; the carve between the bands, f209), release to +1 s 9.0k / 8.6k.
-The saturated yellow ground halo round the lower water after the release is on main too (the release's
-wet and air retint of the ground, owned by `release-rock-wet` and `valley-air-range`).
-
 Release events (card release-rock-wet, 2026-12-03; films from the release to +1.5 s, pixels moved over
 12 percent at 960 x 540, 70 fps). Main: c_river_fall +0.24 s 8.0k (a crown's outline and two bushes
 by the upper bank, one frame) and +0.49 s 5.8k (a sand patch below the boulder redrawn larger and a
@@ -988,34 +889,11 @@ exactly. The yellow band round new banks is the valley air (`PainterAir` mode 4,
 height share is 1 and the gold is at its full; the fix (cap the gold where the share is near 1, or key it
 to the natural low ground) is still open.
 
-The front's follow (round 11; `TerraFlowFront.advance`'s `lag`, `TerraWaterLive.front_lag_s` 0.2 s, 0 for the
-A/B). A frame-diff alone scored round 9's hold calm because the water below the fall was missing, so the
-films now pair it with a presence count (water-coloured pixels in the lower terrace below the drop). Round
-9: first water below the drop 3.6 s after the press (main 1.0 s), none at mid-hold. A bisection of every
-held switch (round 6-9) moved presence only with the front off: at a fixed 4 m/s the front fell 2 m a second
-behind a 6 m/s hand (more on the routed line, which `through_rises` makes up to 25 % longer), and the derive's
-river record trails what is sent by another 3 to 4 m of pipeline, so the fall arrived at the release. The
-front now goes at least as fast as closes its gap to the pen within `front_lag_s`: it trails a hand by its
-speed times that (about 1.2 m at 6 m/s) and closes a jump over several frames. Fall off the tier: first water
-below the drop +1.34 s, mid-hold 0.58 of main's settled area (main 0.60), the whole lower reach in place
-before the release. A held pond's capsules grow in as the river's pool does (`grown_dabs`, radii from 0.3
-over 0.25 s; the release sends them whole). Frame-diff (round 11): press 12.2k (the switch), hold 16.6k (the
-lower reach landing at f148), release to +1 s 11.5k. Open: the pool switch at the stub's end (a ghost ring,
-then a flat block with a vertical face and thin white bars, at about 0.25 s), and the lower reach landing over
-four frames; the next step is a spill sheet the preview owns (the handoff). Cost (in-run A/B, vsync off): held
-median 7.1 / 6.9 ms against 6.8 ms with the switches off, release+30 max 15.9 / 17.6 against 20.1 ms.
-
-The pool switch's box (round 12, probes only, none kept). Five handovers were filmed side by side on the
-tier fall: a river from the press's first moved frame (no stub), a 0.3 s level blend from the pool's level
-at the switch, a spill paced from a fall's lip (and then from the head pool, 8 m/s, with no fall record
-needed) by setting the arc table's level dry past a paced end, and held levels bounded by their bed (depth
-plus 0.15 m over the carved ground). None moved the switch's frame-diff below 13k or removed the block:
-the derive's own short river at the switch is a chute from the pool down the tier front (with the held
-rules off it is one white slab), and its wet footprint does not follow the arc table at all (the table
-dry past the paced end left the block unchanged), so it comes from the document-grid WL the fill takes.
-The derive also has its own regime change as the line grows (one reach, then a chute), which a send
-without the stub cannot remove. The next step is a held wet-front reveal on the WL grid (new wet samples
-only within the pen's pace of the water shown last landing).
+The fall-handover-ground branch (rounds 3 to 12: the held line through rises, the coherent held follow,
+the held flow front `TerraFlowFront`, held levels and the carve's ratchet) was reverted (card
+fall-revert, 2026-12-03) after the owner rejected round 11's film (board item 163): "this is pretty
+horrible. neither is good, but the new one is jumpy, glitchy, disorienting, and the end result looks
+worse." The held fall is back to the behaviour above; its notes are in that merge (8993f81a).
 
 The ease still re-toned the whole map, so the air's range now leaves carved water beds out (card
 valley-air-range, 2026-12-02). `MapViewFit.refit` gives the environment `air_range()`

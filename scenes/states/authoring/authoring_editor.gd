@@ -143,7 +143,6 @@ static func create(
 	# The game's Water strokes are live (TerraWaterLive); tests take the release path unless set.
 	editor.terra.water_live.on = spread_presses
 	editor.terra.water_live.defer = spread_presses
-	editor.terra.water_live.front = spread_presses
 	editor.presses = GroundPresses.create(editor)
 	editor.presses.spread = spread_presses
 	editor._rng.randomize()
