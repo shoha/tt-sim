@@ -1153,7 +1153,8 @@ void fragment() {
 			// The end grain: f.x stands still across it, so it alone has no run along the wall.
 			float cap = 1.0 - smoothstep(0.08, 0.25, fwidth(f.x) / max(fwidth(f.y), 1e-5));
 			float disc = (1.0 - smoothstep(0.25, 0.95, length(v_fuv.zw * 2.0 - 1.0))) * cap * (1.0 - top);
-			vec3 end_k = mix(vec3(1.0), vec3(1.13, 1.09, 0.98), disc) * mix(1.0, 0.87, top);
+			// (Round 11: top x0.87 -> x0.80, the tops 195 and 201 against a lit crown of 186.)
+			vec3 end_k = mix(vec3(1.0), vec3(1.13, 1.09, 0.98), disc) * mix(1.0, 0.80, top);
 			f_lit *= end_k;
 			f_mid *= end_k;
 			f_shd *= end_k;

@@ -7,8 +7,9 @@ extends GutTest
 const MEASURED_GROUND := 0x800001037
 const MEASURED_LIT := 0x80000101f
 const MEASURED_TREE := 0x800001031
-## CUSTOM1 one float (the ledge width) since card snow-one-law round 4.
-const MEASURED_MANNER := 0x80004f0ef
+## CUSTOM1 one float (the ledge width) since card snow-one-law round 4; TEX_UV (a log end's disc)
+## since card look-wood-walls round 11.
+const MEASURED_MANNER := 0x80004f0ff
 const MEASURED_YARD := 0x80000100f
 
 
