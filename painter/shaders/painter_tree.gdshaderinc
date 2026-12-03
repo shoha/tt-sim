@@ -1119,10 +1119,16 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, float card) {
 	vec3 offset = wp - canopy_brush.xyz;
 	float ahead = dot(offset, back);
 	float across = length(offset - back * ahead);
-	float r = canopy_brush.w * TREE_CUTAWAY_R;
-	float cut = s * (1.0 - smoothstep(r * (1.0 - TREE_CUTAWAY_EDGE), r, across))
-		* smoothstep(-canopy_brush.w, 0.0, ahead);
 	vec3 plane = wp - back * dot(wp, back);
+	// Round 18: the strength moves the disc's EDGE, not a threshold over the whole disc (which left
+	// the last clumps to cross it floating alone over the water, then refilled the crown in a rush):
+	// the front grows from the brush out and shrinks back in at r * sqrt(s) (CanopyFade.cutaway_front),
+	// so the open area follows the ease, and the clumps thin only in the band behind the front. At full
+	// strength the disc is round 17's exactly.
+	float r = canopy_brush.w * TREE_CUTAWAY_R;
+	float front = r * sqrt(s);
+	float cut = (1.0 - smoothstep(front - r * TREE_CUTAWAY_EDGE, front, across))
+		* smoothstep(-canopy_brush.w, 0.0, ahead);
 	float n = p_noise(plane / TREE_CUTAWAY_CLUMP + 7.0);
 	float k = clamp((n - 0.5) * 1.6 + 0.5 + card * TREE_CUTAWAY_CARD, 0.002, 0.998);
 	if (k < cut) {

@@ -172,6 +172,14 @@ static func steady_strength() -> float:
 	return smoothstep(0.0, 1.0, _shown_open)
 
 
+## How far out the cutaway's disc edge stands at strength `strength`, as a share of its full radius:
+## sqrt, so the open area (front squared) grows and shrinks with the eased strength and each frame
+## opens or closes a thin band at the edge (card tree-settle round 18; the shader's tree_cutaway
+## computes `front = r * sqrt(s)`, a test pins the pair). Pure.
+static func cutaway_front(strength: float) -> float:
+	return sqrt(clampf(strength, 0.0, 1.0))
+
+
 ## Cuts every tree part (trunks and stems too) round the ground point `centre` out to `radius`
 ## metres, or moves the cut there while it is held; a radius of 0 lets it close.
 static func set_cut(centre: Vector3, radius: float) -> void:

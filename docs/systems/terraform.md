@@ -757,8 +757,15 @@ strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: B in 0.3 
 each way) over a window at its full radius, which closes where it stands before it opens at a far new
 place. The ease moves at most `CanopyFade.STEADY_MAX_STEP` (1/14) a frame: the press costs two or three
 long frames (30, 60 and 41 ms in round 16's b_pond film), and fed whole into the ease they opened B half
-way in one frame (18.7k px; round 17: at most 5.5k, spread over about 20 frames). Round 16's and 17's
-films, visibility and frame diffs are in the tree-settle handoff.
+way in one frame (18.7k px; round 17: at most 5.5k, spread over about 20 frames). Round 18 moves B's
+disc EDGE with the strength instead of thresholding the clump key over the whole disc: the front stands
+at `r * sqrt(s)` (`CanopyFade.cutaway_front`), so it grows from the brush outward on the press and shrinks
+back in on the release, the open area follows the eased strength, and the clumps thin only in the soft
+band behind the front. A global threshold had closed the disc's high-key clumps first everywhere at once
+(dark spots floating over the water) and refilled the bulk of the crown in a rush in the middle of the
+ease; the key's clamped tails also flipped together on the ease's last frame (a step at each end). At
+full strength the disc is round 17's. Round 16's to 18's films, visibility and frame diffs are in the
+tree-settle handoff.
 
 Round 14 cross-fades the two passes instead of swapping them in one frame: `tree_glass_pixel(ghost,
 frag)`, an ordered screen dither (`bayer16` over the global `world_px_cell`), splits every pixel of a

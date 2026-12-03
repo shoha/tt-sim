@@ -406,6 +406,47 @@ func test_the_cutaway_eases_open_across_the_press_hitch() -> void:
 	CanopyFade.step_steady(10.0, ease.x, ease.y)
 
 
+## Round 18 (critic P1 and P2): the cutaway's disc edge moves (front = sqrt of the strength, the
+## shader's `front = r * sqrt(s)`), so its open area (front squared) follows the capped ease. Across
+## the press hitch and the release, each way spans 10 frames or more, no frame opens or closes more
+## than a fifth of the disc, the close starts on the first frame after the release, and the last
+## frame of each way is at most 1.5 times the frame before it (no leftover snap).
+func test_the_cutaway_edge_grows_out_and_shrinks_in_without_a_snap() -> void:
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_string_contains(inc, "float front = r * sqrt(s);")
+	assert_almost_eq(CanopyFade.cutaway_front(0.25), 0.5, 0.0001)
+	assert_eq(CanopyFade.cutaway_front(0.0), 0.0)
+	assert_eq(CanopyFade.cutaway_front(2.0), 1.0)
+	var ease := PainterTreeSettle.window_ease(PainterTreeSettle.WindowMode.CUTAWAY)
+	CanopyFade.clear_brush()
+	# The capped ease closes at most STEADY_MAX_STEP a frame, so shut it frame by frame.
+	for i in 40:
+		CanopyFade.step_steady(FRAME, ease.x, ease.y)
+	assert_eq(CanopyFade.steady_strength(), 0.0, "shut before the press")
+	var dts: Array[float] = [0.0305, 0.0595, 0.0408]
+	for opening: bool in [true, false]:
+		if opening:
+			CanopyFade.set_brush(Vector3(1.0, 0.0, 2.0), 3.0)
+		else:
+			CanopyFade.clear_brush()
+		var area := pow(CanopyFade.cutaway_front(CanopyFade.steady_strength()), 2.0)
+		var steps: Array[float] = []
+		while steps.size() < 200:
+			var dt: float = dts[steps.size()] if opening and steps.size() < dts.size() else FRAME
+			CanopyFade.step_steady(dt, ease.x, ease.y)
+			var now := pow(CanopyFade.cutaway_front(CanopyFade.steady_strength()), 2.0)
+			steps.append(absf(now - area))
+			area = now
+			if (opening and area >= 1.0) or (not opening and area <= 0.0):
+				break
+		var label := "open" if opening else "close"
+		assert_gte(steps.size(), 10, "%s spans 10 frames or more" % label)
+		assert_lte(steps.max(), 0.2, "%s: no frame over a fifth of the disc" % label)
+		assert_gt(steps[0], 0.0, "%s starts on the first frame" % label)
+		var n := steps.size()
+		assert_lte(steps[n - 1], 1.5 * steps[n - 2], "%s ends without a snap" % label)
+
+
 ## Round 17: the cutaway (B) is the default window, in the CPU switch and in the shaders' uniform
 ## default; the ghost (A) and the parting (C) stay behind the switch until the owner picks.
 func test_the_cutaway_is_the_default_window() -> void:
