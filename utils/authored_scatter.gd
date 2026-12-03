@@ -725,11 +725,11 @@ func _rebuild_asset(
 			fresh.append(i)
 		else:
 			settled.append(i)
-	# Growth first, so a cell whose instances are all new keeps its settled node (empty
-	# until the merge) rather than freeing it and naming a new one.
+	# Growth first: a cell whose rows are all new keeps its settled node (empty till the merge).
 	if not fresh.is_empty():
 		_start_growth(cell, asset_id, rows, keys, fresh)
 	_set_settled(cell, asset_id, rows, keys, settled)
+	ScatterArrival.reseat(self, cell, asset_id, old_rows if grow else PackedFloat32Array())
 
 
 ## Drops rows that left the cell from its growing nodes (freeing a node left empty and

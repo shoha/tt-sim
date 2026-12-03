@@ -77,6 +77,16 @@ const ROCK_SINK_SECONDS := 0.6
 const WAVE_UNIFORM := &"grow_wave"
 const CLOCK_UNIFORM := &"grow_clock"
 const GROW_UNIFORM := &"grow"
+## A re-seat (card release-rock-wet round 2): an instance that stays (same row key) but whose row a
+## landing changed, a tree or bush the settled landing moved onto the carved ground, or a rock the
+## keeper turns into a prop bedded lower (RockKeeper), eases from its old transform to its new one
+## over RESEAT_SECONDS by a smoothstep instead of jumping in one frame (f_confluence's boulder at
+## +0.32 s and c_river_fall's crown and bushes at +0.24 s, 6 to 8k pixels in one 70 fps frame). Only
+## the large and medium stages (trees, shrubs, boulders): ground cover is many rows a frame and a
+## small step there does not read. At most RESEAT_MAX instances per asset and cell; the rest snap.
+const RESEAT_SECONDS := 0.6
+const RESEAT_MAX_STAGE := 1
+const RESEAT_MAX := 256
 const _SIZE_CLASSES := ["large", "medium", "small", "ground"]
 const _HIDDEN := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
 
@@ -104,6 +114,104 @@ static func stage_for(asset_id: String, root: String) -> int:
 ## Seconds a species of `stage` waits on a brush landing before it starts.
 static func stage_delay(stage: int) -> float:
 	return 0.0 if classic else float(maxi(stage, 0)) * STAGE_STEP
+
+
+## The re-seat's pairs: for each instance i of a settled node (`order`: instance -> row index of
+## `rows`, `keys` their row keys) whose key `from_rows` also holds with a different row, [i, the old
+## row, the new row]; keys in `skip` (hidden in water) are left alone. At most RESEAT_MAX. Pure.
+static func reseat_pairs(
+	order: PackedInt32Array,
+	keys: PackedInt64Array,
+	rows: PackedFloat32Array,
+	from_rows: PackedFloat32Array,
+	skip: Callable = Callable()
+) -> Array:
+	var pairs: Array = []
+	if classic or from_rows.size() < MapDocument.ROW_STRIDE:
+		return pairs
+	var from_at := {}
+	var from_keys := ScatterRows.row_keys(from_rows.to_byte_array().to_int32_array())
+	for r in from_keys.size():
+		from_at[from_keys[r]] = r
+	for i in order.size():
+		var key := keys[order[i]]
+		if not from_at.has(key) or (skip.is_valid() and skip.call(key)):
+			continue
+		var a := PropRows.row_at(from_rows, from_at[key])
+		var b := PropRows.row_at(rows, order[i])
+		if a == b:
+			continue
+		pairs.append([i, a, b])
+		if pairs.size() >= RESEAT_MAX:
+			break
+	return pairs
+
+
+## The row between old row `a` and new row `b` at share `t` of the re-seat (smoothstep): position
+## and scale interpolated, rotation slerped, the rest (the row's identity) b's. Pure.
+static func reseat_row(
+	a: PackedFloat32Array, b: PackedFloat32Array, t: float
+) -> PackedFloat32Array:
+	var s := clampf(t, 0.0, 1.0)
+	s = s * s * (3.0 - 2.0 * s)
+	var out := b.duplicate()
+	for k in [0, 1, 2, 7]:
+		out[k] = lerpf(a[k], b[k], s)
+	var qa := Quaternion(a[3], a[4], a[5], a[6])
+	var qb := Quaternion(b[3], b[4], b[5], b[6])
+	if qa.length_squared() > 0.0 and qb.length_squared() > 0.0:
+		var q := qa.normalized().slerp(qb.normalized(), s)
+		out[3] = q.x
+		out[4] = q.y
+		out[5] = q.z
+		out[6] = q.w
+	return out
+
+
+## Eases the settled instances of `asset_id` in `cell` of AuthoredScatter `scatter` from where
+## `from_rows` drew them (same row keys) to their rows now, over RESEAT_SECONDS: RockKeeper's kept
+## rocks and AuthoredScatter._rebuild_asset's staying rows. Only large and medium species, only
+## inside the tree. A rebuild of the node mid-ease ends it (the rebuild draws the rows as they
+## are). Returns the number of instances eased.
+static func reseat(
+	scatter: Node, cell: Vector2i, asset_id: String, from_rows: PackedFloat32Array
+) -> int:
+	if from_rows.is_empty() or not scatter.is_inside_tree():
+		return 0
+	var nodes: Dictionary = scatter.get("_nodes")
+	var node: MultiMeshInstance3D = nodes.get(cell, {}).get(asset_id)
+	var cells: Dictionary = scatter.get("_cells")
+	var rows: PackedFloat32Array = cells.get(cell, {}).get(asset_id, PackedFloat32Array())
+	var orders: Dictionary = scatter.get("_orders")
+	var order: PackedInt32Array = orders.get(cell, {}).get(asset_id, PackedInt32Array())
+	if node == null or node.multimesh == null or rows.is_empty():
+		return 0
+	if order.size() != node.multimesh.instance_count:
+		return 0
+	if stage_for(asset_id, String(scatter.get("palette_root"))) > RESEAT_MAX_STAGE:
+		return 0
+	var keys := ScatterRows.row_keys(rows.to_byte_array().to_int32_array())
+	var hidden: Object = scatter.get("hidden")
+	var skip := Callable()
+	if hidden != null:
+		skip = func(key: int) -> bool: return hidden.call("has_key", cell, asset_id, key)
+	var pairs := reseat_pairs(order, keys, rows, from_rows, skip)
+	if pairs.is_empty():
+		return 0
+	var multimesh := node.multimesh
+	reseat_write(multimesh, pairs, 0.0)
+	var step := func(t: float) -> void:
+		if is_instance_valid(node) and node.multimesh == multimesh:
+			reseat_write(multimesh, pairs, t)
+	scatter.create_tween().tween_method(step, 0.0, 1.0, RESEAT_SECONDS)
+	return pairs.size()
+
+
+## Writes the re-seat's `pairs` (reseat_pairs) into `multimesh` at share `t`.
+static func reseat_write(multimesh: MultiMesh, pairs: Array, t: float) -> void:
+	for pair: Array in pairs:
+		var row := reseat_row(pair[1], pair[2], t)
+		multimesh.set_instance_transform(pair[0], ScatterRows.row_transform(row, 0))
 
 
 ## The ripple delay of an instance `distance` metres from the brush centre.

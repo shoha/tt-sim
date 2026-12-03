@@ -3,11 +3,14 @@ extends GutTest
 ## The arrival motion (utils/scatter_arrival.gd; card motion, 2026-10-20): species wait by size
 ## class, plants overshoot and ripple out from the brush centre a job carries, rocks drop and
 ## rebound, a row kept across landings never starts over, and every real wind shader variant
-## reads the new uniforms while the burn variant stays as it was.
+## reads the new uniforms while the burn variant stays as it was. The re-seat (card release-rock-wet
+## round 2): a staying tree, bush or kept rock whose row a landing changed eases there.
 
 const BIOME := "temperate_forest_summer_s1"
 const OAK := BIOME + "/Tree_Oak_v0"
 const BIG_BUDGET := 1_000_000_000
+## Seconds per frame of a 70 fps film (the re-seat tests).
+const RESEAT_FRAME_S := 1.0 / 70.0
 const REAL_VARIANTS := [
 	"res://shaders/wind_foliage.gdshader",
 	"res://shaders/wind_foliage_no_aa.gdshader",
@@ -20,6 +23,58 @@ const REAL_VARIANTS := [
 const BURN := "res://shaders/wind_foliage_burn.gdshader"
 
 var _map: Node3D = null
+
+
+## A row at (1, y, z), turned about Y by `yaw`, scale `s`, identity 3, 4.
+func _seat_row(y: float, yaw: float, s: float, z: float = 2.0) -> PackedFloat32Array:
+	var q := Quaternion(Vector3.UP, yaw)
+	return PackedFloat32Array([1.0, y, z, q.x, q.y, q.z, q.w, s, 3.0, 4.0])
+
+
+func test_reseat_row_runs_from_old_to_new_without_a_jump() -> void:
+	var a := _seat_row(2.0, 0.0, 1.2)
+	var b := _seat_row(1.4, 0.4, 1.0)
+	assert_true(ScatterArrival.RESEAT_SECONDS >= 0.5, "a re-seat takes at least half a second")
+	var start := ScatterArrival.reseat_row(a, b, 0.0)
+	var end := ScatterArrival.reseat_row(a, b, 1.0)
+	assert_almost_eq(start[1], 2.0, 1e-5, "starts where the old row stood")
+	assert_almost_eq(end[1], 1.4, 1e-5, "ends on the new seat")
+	assert_almost_eq(end[7], 1.0, 1e-5, "and at the new scale")
+	assert_eq(end[8], 3.0, "the identity is the new row's")
+	var worst := 0.0
+	var t := 0.0
+	var prev := start
+	while t < ScatterArrival.RESEAT_SECONDS:
+		t += RESEAT_FRAME_S
+		var now := ScatterArrival.reseat_row(a, b, t / ScatterArrival.RESEAT_SECONDS)
+		worst = maxf(worst, absf(now[1] - prev[1]) / 0.6)
+		prev = now
+	gut.p("re-seat: largest share of the drop in one 70 fps frame %.3f" % worst)
+	assert_lt(worst, 0.1, "no 70 fps frame carries 10 percent of the re-seat")
+
+
+func test_reseat_pairs_match_staying_rows_by_key() -> void:
+	var moved_old := _seat_row(2.0, 0.0, 1.0)
+	var moved_new := _seat_row(1.5, 0.2, 1.0)
+	var still := _seat_row(0.5, 0.0, 1.0, 9.0)
+	var rows := moved_new.duplicate()
+	rows.append_array(still)
+	var old := moved_old.duplicate()
+	old.append_array(still)
+	var keys := ScatterRows.row_keys(rows.to_byte_array().to_int32_array())
+	var order := PackedInt32Array([1, 0])
+	var pairs := ScatterArrival.reseat_pairs(order, keys, rows, old)
+	assert_eq(pairs.size(), 1, "only the row the landing changed re-seats")
+	assert_eq(pairs[0][0], 1, "by its instance index in the node's order")
+	assert_eq((pairs[0][1] as PackedFloat32Array)[1], 2.0, "from its old row")
+	var hidden := func(key: int) -> bool: return key == keys[0]
+	assert_eq(
+		ScatterArrival.reseat_pairs(order, keys, rows, old, hidden).size(),
+		0,
+		"a row hidden in the water is left alone"
+	)
+	var fresh := ScatterArrival.reseat_pairs(order, keys, rows, PackedFloat32Array())
+	assert_eq(fresh.size(), 0, "nothing to ease from: nothing re-seats")
 
 
 func before_each() -> void:
