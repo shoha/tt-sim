@@ -56,15 +56,6 @@ static func want_rows(
 			var p := Vector3(rows[i * stride], rows[i * stride + 1], rows[i * stride + 2])
 			var key := PainterTreeSpecies.key_of(p)
 			var scale := rows[i * stride + PainterTreeSpecies.SCALE_AT]
-			if PainterTreeCorridor.enabled and not PainterTreeSpecies.is_bush(species):
-				# Card canopy-water round 2: the riparian corridor drops or lowers it.
-				var low := PainterTreeCorridor.judge(doc, p, key)
-				if low <= 0.0:
-					continue
-				if low < 1.0:
-					scale *= low
-					p.x += PainterTreeCorridor.LOW_NUDGE_M
-					key = PainterTreeSpecies.key_of(p)
 			out[key] = {
 				"pos": p,
 				"species": species,
@@ -86,13 +77,11 @@ static func keys_of(by_asset: Dictionary) -> Array:
 			continue
 		var rows: PackedFloat32Array = by_asset[asset_id]
 		for i in rows.size() / stride:
-			var p := Vector3(rows[i * stride], rows[i * stride + 1], rows[i * stride + 2])
-			keys.append(PainterTreeSpecies.key_of(p))
-			if PainterTreeCorridor.enabled:
-				# (The key a corridor-lowered row is drawn under: PainterTreeCorridor's header.)
-				keys.append(
-					PainterTreeSpecies.key_of(p + Vector3(PainterTreeCorridor.LOW_NUDGE_M, 0, 0))
+			keys.append(
+				PainterTreeSpecies.key_of(
+					Vector3(rows[i * stride], rows[i * stride + 1], rows[i * stride + 2])
 				)
+			)
 	return keys
 
 

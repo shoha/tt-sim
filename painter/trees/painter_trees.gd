@@ -301,9 +301,7 @@ func sync_cells(scatter: Node, cells: Array[Vector2i]) -> void:
 	var index := _cell_index(scatter)
 	var fresh := {}
 	var old: Array = []
-	# The riparian corridor (card canopy-water round 2) reaches past the landed cells.
-	var listed := PainterTreeCorridor.grown_cells(cells) if PainterTreeCorridor.enabled else cells
-	for cell: Vector2i in listed:
+	for cell: Vector2i in cells:
 		var by_asset := PainterTreeRows.drawn_rows(scatter, cell)
 		_hide_cell(scatter, cell, by_asset)
 		old.append_array(index.get(cell, []))
