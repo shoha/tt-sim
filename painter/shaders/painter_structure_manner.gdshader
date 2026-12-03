@@ -133,6 +133,8 @@ instance uniform vec2 bld = vec2(0.5);
 instance uniform float scour = 1.0;
 varying flat vec2 v_bld;
 varying vec2 v_fuv;
+// The mesh's own UVs: a log end's end grain spans them (round 9).
+varying vec2 v_uv;
 varying vec4 v_rec;
 // A narrow level face's width in metres (CUSTOM1, PainterMannerMesh.FORMAT: the source's UV2.y,
 // StructureGeometry.with_ledges; 0 wide or not level).
@@ -261,6 +263,7 @@ void vertex() {
 		}
 	}
 	v_fuv = UV2;
+	v_uv = UV;
 	v_rec = CUSTOM0;
 	v_ledge = CUSTOM1.x;
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
@@ -1142,6 +1145,20 @@ void fragment() {
 		f_lit = mix(f_lit, new_lit, c2);
 		f_mid = mix(f_mid, new_mid, c2);
 		f_shd = mix(f_shd, new_shd, c2);
+		// A log end (round 9; procgen's crossed log ends stand past the wall's face, f.x outside
+		// it): its top facet calmer (the critic's +22 luma over the brightest crown read as hot hex
+		// tops), its end grain one broad warm pale disc (its UVs 0.5 at the heart), no rings.
+		float past = max(-f.x, f.x - ul);
+		if (code == 1 && pattern == 2 && past > 0.004) {
+			float top = smoothstep(0.55, 0.85, normalize(v_wn).y);
+			// The end grain: f.x stands still across it, so it alone has no run along the wall.
+			float grain = 1.0 - smoothstep(0.08, 0.25, fwidth(f.x) / max(fwidth(f.y), 1e-5));
+			float disc = (1.0 - smoothstep(0.25, 0.95, length(v_uv * 2.0 - 1.0))) * grain * (1.0 - top);
+			vec3 end_k = mix(vec3(1.0), vec3(1.13, 1.09, 0.98), disc) * mix(1.0, 0.87, top);
+			f_lit *= end_k;
+			f_mid *= end_k;
+			f_shd *= end_k;
+		}
 	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner > 0) {
 		// Wood has colour too (card look-wood-walls): each board leans honey or grey and each
 		// building its own way; the sun side weathers to silver up the wall (wood_silver), the
