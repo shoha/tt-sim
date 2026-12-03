@@ -753,14 +753,14 @@ sphere meeting the column from the ring to the camera (`crown_depth`) as well as
 (`duck_depth`): round 15's foot law missed the crowns of trees standing nearer the camera, which hid the
 river in a_river (the census logged 3 to 6 crown-only trees per frame while the ring was held). The wash's
 tint is never darker than the tree as drawn. CUTAWAY (B, `tree_cutaway`) fades every tree part, trunks
-included, inside a disc of 1.3 times the ring (outer 15% soft) round the camera's line through the brush.
-Round 17 replaced its one-pixel bayer dither (a halftone band 30 to 60 px wide round the disc at 1080p)
-with one key per view ray: a value noise of clumps about 0.25 m across on the plane facing the camera,
-anchored to the world, which every layer on the ray shares (so a spot opens through the whole crown at
-once; independent per-card keys bunched the opening's change late, since a pixel opened only when its
-last layer went), nudged by a leaf card's own stroke key (0.12) so clump edges follow the brush shapes.
-The key stays inside (0, 1): nothing opens before the press, everything is open at full strength. It
-runs in the camera pass only, so the trees' shadows stay in the window. PARTING (C, `tree_part`) uses no transparency: each tree
+included, inside a soft oval: a disc of 1.3 times the ring (outer 30% soft) round the camera's line
+through the brush, the owner's pick ("B, the soft cutaway", 2026-12-03). Its rim thins by one threshold
+per screen pixel that every layer on the pixel shares (`cutaway_ign`, interleaved gradient noise, fixed
+on the screen), so a pixel opens through the whole crown at once. Round 16 used a one-pixel 4x4 bayer
+there, which read as a fine dotted grid at full size; round 17's leaf-clump keys (0.25 m world noise
+clumps nudged by each card's stroke key, rim 15%) were dropped on the owner's word ("extra busy visually
+and the softer edge is better", card tree-window-soft). It runs in the camera pass only, so the trees'
+shadows stay in the window. PARTING (C, `tree_part`) uses no transparency: each tree
 in front of the brush whose crown point (6 m up its stem) stands within the window's reach of that line
 leans out of it in the screen plane, the most at the crown and none at the foot. B and C read one eased
 strength (`CanopyFade.step_steady`, published in `canopy_fade_view.w`: B in 0.3 s and out 0.45 s, C 0.3 s
@@ -768,13 +768,13 @@ each way) over a window at its full radius, which closes where it stands before 
 place. The ease moves at most `CanopyFade.STEADY_MAX_STEP` (1/14) a frame: the press costs two or three
 long frames (30, 60 and 41 ms in round 16's b_pond film), and fed whole into the ease they opened B half
 way in one frame (18.7k px; round 17: at most 5.5k, spread over about 20 frames). Round 18 moves B's
-disc EDGE with the strength instead of thresholding the clump key over the whole disc: the front stands
+disc EDGE with the strength instead of thresholding the key over the whole disc: the front stands
 at `r * sqrt(s)` (`CanopyFade.cutaway_front`), so it grows from the brush outward on the press and shrinks
-back in on the release, the open area follows the eased strength, and the clumps thin only in the soft
+back in on the release, the open area follows the eased strength, and the pixels thin only in the soft
 band behind the front. A global threshold had closed the disc's high-key clumps first everywhere at once
 (dark spots floating over the water) and refilled the bulk of the crown in a rush in the middle of the
 ease; the key's clamped tails also flipped together on the ease's last frame (a step at each end). At
-full strength the disc is round 17's. Round 16's to 18's films, visibility and frame diffs are in the
+full strength the disc is round 16's. Round 16's to 18's films, visibility and frame diffs are in the
 tree-settle handoff.
 
 Round 14 cross-fades the two passes instead of swapping them in one frame: `tree_glass_pixel(ghost,
