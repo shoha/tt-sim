@@ -1421,9 +1421,12 @@ static constexpr double MARK_M = 0.25;
 /// so the white sheet lengthens down the face with its foot, while one that left it in a pool holds,
 /// so a lip cannot walk back upstream. A last pass raises any level under the one below it (water
 /// never steps uphill; nothing is lowered), and the marks take the result.
+static void face_ledge(const River &r, std::vector<double> &lv);
+
 static void hold_mark(River &r, std::vector<double> &lv) {
 	const Line &l = r.l;
 	const int n = int(lv.size());
+	face_ledge(r, lv);
 	std::vector<char> on_face(n, 0);
 	for (int i = 1; i < n; i++) {
 		const bool step = lv[i - 1] - lv[i] >= FALL_MIN - LEVEL_EPS;
@@ -1448,6 +1451,31 @@ static void hold_mark(River &r, std::vector<double> &lv) {
 	}
 	for (int i = 0; i < n; i++) {
 		r.mark[bucket[i]] = lv[i];
+	}
+}
+
+/// The held steady solve's face starts at its pinned lip (card live-fall-steady, round 3): the stations
+/// past the pin, up to the first fall-sized step within FALL_RUN of it, take the level under that step,
+/// so the pool brims straight to the lip and the white sheet starts there, not under a two-step ledge
+/// (round 2's stair: 7.75 at 5.80, 8.0 at 5.45, 8.25 at 5.15, the fall at 8.5). They join the face,
+/// so hold_mark lets them follow its foot. Nothing is raised; a step already at the pin is left alone.
+static void face_ledge(const River &r, std::vector<double> &lv) {
+	const Line &l = r.l;
+	const int n = int(lv.size());
+	if (r.pin_s < 0.0 || n < 3) {
+		return;
+	}
+	int pin = 0;
+	for (int i = 1; i < n; i++) {
+		pin = std::abs(l.s[i] - r.pin_s) < std::abs(l.s[pin] - r.pin_s) ? i : pin;
+	}
+	for (int j = pin + 1; j < n && l.s[j] - l.s[pin] <= FALL_RUN + LEVEL_EPS; j++) {
+		if (lv[j - 1] - lv[j] >= FALL_MIN - LEVEL_EPS) {
+			for (int i = pin + 1; i < j; i++) {
+				lv[i] = lv[j];
+			}
+			return;
+		}
 	}
 }
 

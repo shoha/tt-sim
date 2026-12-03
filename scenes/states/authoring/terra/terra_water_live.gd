@@ -58,6 +58,14 @@ static var join := true
 ## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
 ## waits (the game, card perf-held-river).
 static var join_wait := false
+## True: held strokes take the steady held solve (TerraDerive.set_held_steady, card
+## live-fall-steady): nothing shown behind the pen drops, a fall's lip is pinned and its face
+## grows down with the pen. Off by default (a spike); TerraSession passes it to each held derive.
+static var held_steady := false
+## G8 probe (card live-fall-steady round 3, off): true makes PainterWaterArrival.arrive start no
+## rise, so every follow shows its levels at once. Round 3's film set it at the release: the
+## fall's white still vanished for about 0.25 s, so the arrival rise is not G8's cause.
+static var probe_no_rise := false
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
