@@ -1062,7 +1062,11 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 /// by more than FLOW_GUARD_M: a sign decided on a misleading start (a stroke pressed on a bump that
 /// runs down a little, then climbs) gives way to the ground once the climb is clear, one whole-river
 /// re-land, and holds against any smaller disagreement (a later sculpt, a flat stretch).
-void water_topology(Water &w, const Grid &g, const float *H0) {
+/// `hold_drawn` (a held derive, card live-fall-steady): a drawn (anchored) river takes its stored sign
+/// (drawn order downstream unless the sign is -1) and never the ground's, so the press stays the source
+/// while the pen climbs a rise (a mid-stroke flip drained the pool above a fall); the settled derive
+/// decides as above.
+void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn) {
 	for (River &r : w.rivers) {
 		const Line &d = r.drawn;
 		float a = g.bilinear(H0, d.x[0], d.z[0]);
@@ -1070,7 +1074,8 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 		r.l = d;
 		const double rise = double(b) - double(a); // from the drawn start to the drawn end
 		const bool contradicted = (r.flow > 0 && rise > FLOW_GUARD_M) || (r.flow < 0 && -rise > FLOW_GUARD_M);
-		r.flipped = (r.flow != 0 && !contradicted) ? r.flow < 0 : b > a;
+		const bool by_sign = r.flow != 0 && !contradicted;
+		r.flipped = (hold_drawn && r.anchored) ? r.flow < 0 : (by_sign ? r.flow < 0 : b > a);
 		if (r.flipped) {
 			std::reverse(r.l.x.begin(), r.l.x.end());
 			std::reverse(r.l.z.begin(), r.l.z.end());

@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 27 chute water level";
+	return "terra 28 held keeps its line";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -605,7 +605,7 @@ void TerraDerive::solve_water(Pass &ps) {
 	Water old = std::move(water);
 	water = Water();
 	water_geometry(water, ps.river_p, ps.pond_p, g, &old);
-	water_topology(water, g, H0.data());
+	water_topology(water, g, H0.data(), held);
 	std::unordered_map<int, int> old_pond, old_river;
 	for (int i = 0; i < int(old.ponds.size()); i++) {
 		old_pond[old.ponds[i].id] = i;

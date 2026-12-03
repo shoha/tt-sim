@@ -665,6 +665,19 @@ document's record (crossings, structures, walls and the save read them).
   Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
   `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
 
+A held live river keeps its drawn order and lands as held (card live-fall-steady, look-pending, board
+170). While held, `water_topology` takes a drawn river's direction from its stored flow sign, never from the ground (`hold_drawn`, passed by every held
+derive): the press stays the source even when the pen climbs a rise. At the release
+`TerraWaterLive.end_river` sends no final line once a held edit was sent (`keeps_held`), so the river
+lands as it was last held and is not solved again. Why: the mid-stroke flip drained the pool above a
+fall to a bare scar, and the release's re-solve of the finished line moved the carve at a fall by up
+to 2.35 m, so the ground hid the fall's white for about 0.3 s (c_river_fall: hold frame-diff max
+39.7k to 19.4k px, release max 31.6k to 4.9k; b_pond and a_river unchanged). The cost: a held river
+gets no final curve fit and no rise routing (`WaterBrush.through_rises`) of its finished line, so a
+river drawn over a rise settles where it was held (c_river_fall: a fuller white lip at the top pond
+and a bank lump at the fall's foot). The settled derive after the release still decides the
+direction as before.
+
 A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass
 marks collapse every instance on the water grid's water and wet layers (`live_water_give` and
