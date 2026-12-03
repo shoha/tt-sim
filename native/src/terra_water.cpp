@@ -1699,7 +1699,9 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		// without it the lip walked back the landing the tributary met the main river (round 2's log).
 		if (r.steady) {
 			hold_mark(r, lv);
+			r.held_marked = true;
 		}
+		r.held_pin = pin;
 	} else if (r.anchored) {
 		anchored_up(lv, l.s, len);
 	} else {

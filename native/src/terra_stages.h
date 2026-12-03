@@ -133,6 +133,10 @@ struct River {
 	std::vector<double> mark;
 	std::vector<char> face;
 	double pin_s = -1.0;
+	// What this derive's solve did with it (water_records; reset each derive): hold_mark ran, and the
+	// pin's station (-1 when none or not solved steady).
+	bool held_marked = false;
+	int held_pin = -1;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).

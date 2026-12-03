@@ -1869,6 +1869,13 @@ Dictionary TerraDerive::water_records() const {
 		d["depth"] = r.depth;
 		// True when the line runs against the drawn order (drawn uphill, or a stored flow sign of -1).
 		d["flipped"] = r.flipped;
+		// The held steady solve (card live-fall-steady): engaged, and what this derive's solve did.
+		d["anchored"] = r.anchored;
+		d["steady"] = r.steady;
+		d["marked"] = r.held_marked;
+		d["held_pin"] = r.held_pin;
+		d["pin_s"] = r.pin_s;
+		d["mark_n"] = int64_t(r.mark.size());
 		// The carve's level line per point (River::chute): the level, eased down each chute's ramp.
 		PackedFloat32Array chute;
 		for (float v : r.chute) {
