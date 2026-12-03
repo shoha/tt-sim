@@ -459,8 +459,20 @@ func test_the_cutaway_is_the_default_window() -> void:
 	assert_eq(PainterTreeSettle.window_mode, PainterTreeSettle.WindowMode.CUTAWAY)
 	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
 	assert_string_contains(inc, "uniform float window_mode = 2.0;")
-	assert_false(inc.contains("bayer16(frag) < cut"), "no one-pixel dither on the cutaway's rim")
 	assert_eq(PainterTreeSettle.WindowMode.size(), 4, "A and C kept behind the switch")
+
+
+## tree-window-soft (owner, 2026-12-03: "the softer edge is better"): the cutaway's rim is round
+## 16's soft oval, 30% of the disc wide, thinned by one unstructured threshold per screen pixel
+## (interleaved gradient noise, no bayer grid), with no leaf-clump keys.
+func test_the_cutaway_rim_is_a_soft_oval_by_a_pixel_threshold() -> void:
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_string_contains(inc, "const float TREE_CUTAWAY_EDGE = 0.3;")
+	assert_string_contains(inc, "void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag)")
+	assert_string_contains(inc, "if (cutaway_ign(frag) < cut) {")
+	assert_false(inc.contains("bayer16(frag) < cut"), "no bayer grid on the cutaway's rim")
+	assert_false(inc.contains("TREE_CUTAWAY_CLUMP"), "no leaf-clump keys")
+	assert_false(inc.contains("TREE_CUTAWAY_CARD"), "no leaf-card nudge")
 
 
 ## Round 16 A: a tree joins the ghost by its crown covering the ring on screen, not only its foot.
@@ -478,15 +490,10 @@ func test_every_window_mode_reaches_both_tree_bodies() -> void:
 	assert_string_contains(inc, "uniform float window_mode = 2.0;")
 	assert_string_contains(inc, "void tree_cutaway(")
 	assert_string_contains(inc, "vec3 tree_part(")
-	# Round 17: one clump key per view ray; a leaf card nudges it by its own stroke key.
-	var keys := {
-		"painter_tree_blockin_body": "tree_cutaway(VERTEX, INV_VIEW_MATRIX, 0.0);",
-		"painter_tree_stroke_body":
-		"tree_cutaway(VERTEX, INV_VIEW_MATRIX, v_key >= 0.0 ? v_key - 0.5 : 0.0);",
-	}
-	for body: String in keys:
+	# tree-window-soft: both bodies thin the rim by the same screen-pixel threshold.
+	for body: String in ["painter_tree_blockin_body", "painter_tree_stroke_body"]:
 		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
-		assert_string_contains(src, keys[body], body)
+		assert_string_contains(src, "tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);", body)
 		assert_string_contains(src, "wp += tree_part(", body)
 	var trees := FileAccess.get_file_as_string("res://painter/trees/painter_trees.gd")
 	assert_string_contains(trees, '_set_all(&"window_mode"')
