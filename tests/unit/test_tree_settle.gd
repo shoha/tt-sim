@@ -262,7 +262,7 @@ func test_the_ghost_hangs_its_glass_wash_and_takes_it_off() -> void:
 	for body in ["painter_tree_stroke_body", "painter_tree_blockin_body"]:
 		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
 		assert_string_contains(src, "tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)", body)
-		assert_string_contains(src, "ALPHA = tree_glass_alpha(v_ghost);", body)
+		assert_string_contains(src, "ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);", body)
 
 
 ## Round 11: every uniform write on a built tree material reaches its glass wash, hung or kept, so
@@ -320,6 +320,25 @@ func test_the_glass_wash_takes_each_pixel_once_through_its_own_stencil() -> void
 			if (text.begins_with("stencil_mode") and text.ends_with(value)) or text.contains(ref):
 				others.append("%s: %s" % [path, text])
 	assert_eq(others, [] as Array[String], "nothing else uses the glass stencil value")
+
+
+## Round 14: the change between drawn and ghost is a cross-fade. The camera pass gives up a pixel
+## exactly where the wash takes it: both call tree_glass_pixel with the same share (v_ghost, read
+## once per body from tree_tex texel 6 on water_clock) and FRAGCOORD, so the two cannot disagree.
+func test_the_camera_pass_and_the_wash_split_pixels_by_one_rule() -> void:
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	inc = inc.replace("\r\n", "\n")
+	assert_string_contains(inc, "return bayer16(frag / world_px_cell()) < ghost;")
+	assert_string_contains(inc, "if (tree_glass_pixel(ghost, frag)) {\n\t\t\tdiscard;")
+	assert_string_contains(inc, "if (!tree_glass_pixel(ghost, frag)) {\n\t\tdiscard;")
+	assert_eq(inc.count("tree_glass_pixel("), 3, "defined once, called by the two passes only")
+	for body in ["painter_tree_stroke_body", "painter_tree_blockin_body"]:
+		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
+		src = src.replace("\r\n", "\n")
+		assert_eq(src.count("v_ghost = "), 1, body + ": one share per tree")
+		assert_string_contains(src, "ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);", body)
+		assert_string_contains(src, "tree_ghost(v_ghost, v_wp", body)
+		assert_string_contains(src, "FRAGCOORD.xy, INV_VIEW_MATRIX)", body)
 
 
 

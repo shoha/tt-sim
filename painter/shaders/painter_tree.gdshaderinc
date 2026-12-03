@@ -105,9 +105,12 @@ const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
 // through the stencil (the glass shaders' stencil_mode, value TREE_GLASS_STENCIL in
 // PainterTreeSettle), so a crown's own strokes and overlapping ghosted crowns no longer stack into a
 // grey veil; and its colour is the tree's own, more saturated (TREE_GLASS_SAT) and lifted toward
-// light (TREE_GLASS_LIFT, TREE_GLASS_PALE), not mixed toward grey (tree_glass_tint).
+// light (TREE_GLASS_LIFT, TREE_GLASS_PALE), not mixed toward grey (tree_glass_tint). Round 14: the
+// change between drawn and ghost is a cross-fade over the ghost's ease (the camera pass dithers out
+// as the wash eases in, tree_ghost), and the wash is stronger (0.5, from 0.3) so a crown's own shape
+// still reads as a pale green mass; drawn once through the stencil, it does not stack into grey.
 uniform float ghost_glass = 0.0;
-const float TREE_GLASS_ALPHA = 0.3;
+const float TREE_GLASS_ALPHA = 0.5;
 const float TREE_GLASS_SAT = 1.35;
 const float TREE_GLASS_LIFT = 0.5;
 const float TREE_GLASS_LIFT_LUMA = 0.45;
@@ -1052,6 +1055,15 @@ void tree_fades(vec3 vertex_view, mat4 inv_view_matrix, float key, bool trunk) {
 	}
 }
 
+// Round 14: whether a screen pixel (`frag` FRAGCOORD.xy) of a tree whose ghost share is `ghost`
+// (live_tree_ghost) belongs to its wash (true) or to its own camera pass (false), by an ordered
+// screen dither: the camera pass keeps 1 - ghost of the pixels and the wash takes exactly the others.
+// Both passes call it with the same v_ghost (one tree_tex texel, one water_clock) and the same
+// FRAGCOORD and global dither cell, so they cannot disagree.
+bool tree_glass_pixel(float ghost, vec2 frag) {
+	return bayer16(frag / world_px_cell()) < ghost;
+}
+
 // The ghost of one tree fragment (`ghost` live_tree_ghost, `wp` its world point, `frag` FRAGCOORD.xy):
 // how far its colour washes toward TREE_GHOST_TINT, and in the camera's pass only (so the tree's
 // shadow on the ground stays and does not move either) the holes it opens. Round 4: the holes are
@@ -1071,7 +1083,14 @@ float tree_ghost(float ghost, vec3 wp, vec2 frag, mat4 inv_view_matrix) {
 	return 0.0;
 #else
 	if (ghost_glass > 0.5) {
-		discard;
+		// Round 14, the cross-fade: the camera pass keeps 1 - ghost of the tree's pixels, opaque and
+		// with depth, and the wash takes the others (tree_glass_pixel); so a nearer tree easing back
+		// covers a farther ghost's wash pixel by pixel instead of in one frame (round 13's stencil let
+		// the farther wash claim those pixels first).
+		if (tree_glass_pixel(ghost, frag)) {
+			discard;
+		}
+		return 0.0;
 	}
 	if (bayer16(frag / world_px_cell()) < ghost * TREE_GHOST_CUT) {
 		discard;
@@ -1087,9 +1106,15 @@ bool tree_glass_drawn(float ghost, mat4 inv_view_matrix) {
 	return ghost > 0.0 && dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) >= 0.999;
 }
 
-// The wash's alpha: it eases from the whole tree (1) to TREE_GLASS_ALPHA of it over the ghost's ease.
-float tree_glass_alpha(float ghost) {
-	return 1.0 - (1.0 - TREE_GLASS_ALPHA) * ghost;
+// The wash's alpha at one pixel (`frag` FRAGCOORD.xy): TREE_GLASS_ALPHA on the pixels the camera pass
+// gave up (tree_glass_pixel), none elsewhere. On average it eases from nothing to TREE_GLASS_ALPHA by
+// the same share and dither the camera pass eases out by, and it claims the stencil only where it
+// draws, so a nearly faded wash cannot hold back a ghost in front of it.
+float tree_glass_alpha(float ghost, vec2 frag) {
+	if (!tree_glass_pixel(ghost, frag)) {
+		discard;
+	}
+	return TREE_GLASS_ALPHA;
 }
 
 // The wash's colour, over the ghost's ease: the tree's own colour pushed TREE_GLASS_SAT more

@@ -1295,7 +1295,7 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
 #ifdef TREE_GLASS
 	ALBEDO = tree_glass_tint(ALBEDO, v_ghost);
-	ALPHA = tree_glass_alpha(v_ghost);
+	ALPHA = tree_glass_alpha(v_ghost, FRAGCOORD.xy);
 #endif
 }
 
