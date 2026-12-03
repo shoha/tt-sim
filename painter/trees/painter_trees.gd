@@ -221,21 +221,26 @@ func retone(sheet: Dictionary, mood: String, elevation: float) -> void:
 		var own: Dictionary = _uniforms.get("block" if slot < 2 else "stroke", {})
 		for uniform_name: String in bare:
 			var v: String = bare[uniform_name] if is_bare else own.get(uniform_name, "0.0")
-			m.set_shader_parameter(uniform_name, str_to_var(v))
+			PainterTreeSettle.set_param(m, uniform_name, str_to_var(v))
 	if is_bare != _bare:
 		# The slots a tree draws change with the variant: its stroke instances are made again.
 		_bare = is_bare
 		_restroke()
+	var tone_lo: float = PainterSheet.number(sheet, mood, "tone-lo", elevation)
+	var tone_hi: float = PainterSheet.number(sheet, mood, "tone-hi", elevation)
+	var cut: float = PainterSheet.number(sheet, mood, "cut", elevation)
+	var cast: float = PainterSheet.number(sheet, mood, "tree-cast", elevation)
+	var deposit: float = PainterSheet.number(sheet, mood, "crown-deposit", elevation)
 	for m in all:
-		m.set_shader_parameter(&"crown_occ", crown_occ)
-		m.set_shader_parameter(&"leaf_fall", 1.0 - crown_occ)
-		m.set_shader_parameter(&"palette", palette)
-		m.set_shader_parameter(&"role_params", params)
-		m.set_shader_parameter(&"tone_lo", PainterSheet.number(sheet, mood, "tone-lo", elevation))
-		m.set_shader_parameter(&"tone_hi", PainterSheet.number(sheet, mood, "tone-hi", elevation))
-		m.set_shader_parameter(&"cut_amp", PainterSheet.number(sheet, mood, "cut", elevation))
-		m.set_shader_parameter(&"cast_amount", PainterSheet.number(sheet, mood, "tree-cast", elevation))
-		m.set_shader_parameter(&"deposit", PainterSheet.number(sheet, mood, "crown-deposit", elevation))
+		PainterTreeSettle.set_param(m, &"crown_occ", crown_occ)
+		PainterTreeSettle.set_param(m, &"leaf_fall", 1.0 - crown_occ)
+		PainterTreeSettle.set_param(m, &"palette", palette)
+		PainterTreeSettle.set_param(m, &"role_params", params)
+		PainterTreeSettle.set_param(m, &"tone_lo", tone_lo)
+		PainterTreeSettle.set_param(m, &"tone_hi", tone_hi)
+		PainterTreeSettle.set_param(m, &"cut_amp", cut)
+		PainterTreeSettle.set_param(m, &"cast_amount", cast)
+		PainterTreeSettle.set_param(m, &"deposit", deposit)
 
 
 ## The tree shader a material draws with: the block-in's (`block`) or the strokes', in leaf or in
@@ -660,14 +665,11 @@ func _make_materials() -> void:
 	_set_all(&"brush_duck", 1.0 if brush_duck else 0.0)
 
 
+## Sets a uniform on every tree material and on its ghost's glass wash (PainterTreeSettle.set_param,
+## the one write path once a material is built, so a wash never disagrees with its base).
 func _set_all(uniform_name: StringName, value: Variant) -> void:
 	for m in _all_materials():
-		m.set_shader_parameter(uniform_name, value)
-		# The ghost's glass passes (PainterTreeSettle.glass) read what their material reads.
-		var n := m.next_pass as ShaderMaterial
-		while n != null:
-			n.set_shader_parameter(uniform_name, value)
-			n = n.next_pass as ShaderMaterial
+		PainterTreeSettle.set_param(m, uniform_name, value)
 
 
 ## The material set and the burning set (empty before the first burning tree).
@@ -1233,9 +1235,9 @@ func _on_frame() -> void:
 		return
 	_lod = lod
 	for m in _materials:
-		m.set_shader_parameter(&"lod_level", lod)
+		PainterTreeSettle.set_param(m, &"lod_level", lod)
 	if fast_material != null:
-		fast_material.set_shader_parameter(&"lod_level", lod)
+		PainterTreeSettle.set_param(fast_material, &"lod_level", lod)
 	for store: Dictionary in [cells, bush_cells]:
 		for cell: Vector2i in store:
 			PainterTreeActors.show_levels(store[cell]["nodes"], lod)

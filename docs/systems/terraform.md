@@ -715,13 +715,16 @@ Round 3 (2026-12-02) made the window a GHOST, and the ducking went: a tree the s
 where it stands and fades in place, trunk and crown together, over `GHOST_EASE_S` (0.2 s, a smoothstep)
 on its own ghost stamp (tree table texel 6 w, `PainterTrees.GHOST_TEXEL`, signed as the shrink's;
 `live_tree_ghost` in the shaders). Round 5 draws the ghost as true translucency: while a ghost stands,
-`PainterTreeSettle.glass` hangs two next passes on the plain block-in and stroke materials (and the
-camera's crown masses, which keep the full shader then, `PainterTreeFast.follow_fade`): a depth mask
-(`glass_mask` 1) and the wash, both copies of the material under `painter_tree_*_glass.gdshader`
-(`TREE_GLASS`), drawn after the water (`GLASS_PRIORITY`). The camera pass drops a ghosted tree whole
-(`ghost_glass`; the sun pass keeps it, so its shadow stays), the mask writes its nearest depth and the
-wash draws it once per pixel at `TREE_GLASS_ALPHA` 0.3, `TREE_GLASS_PALE` paler, so a crown of many
-strokes reads as one even wash rather than denser where strokes overlap. The glass passes collapse
+`PainterTreeSettle.glass` hangs a next pass on the plain block-in and stroke materials (and the
+camera's crown masses, which keep the full shader then, `PainterTreeFast.follow_fade`): the wash, a
+copy of the material under `painter_tree_*_glass.gdshader` (`TREE_GLASS`), drawn after the water
+(`GLASS_PRIORITY`). The camera pass drops a ghosted tree whole (`ghost_glass`; the sun pass keeps it,
+so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.3, `TREE_GLASS_PALE` paler. Round 5
+put a depth mask pass before the wash so a crown read as one even wash; round 11 dropped it, because
+from some frames of a held pond the mask's depth hid a ghosted tree that no wash then drew (a tree
+gone whole until the release). The cost: the veil is denser where ghosted crowns or strokes overlap.
+Every uniform write on a built tree material goes through `PainterTreeSettle.set_param`, which also
+writes the material's wash, hung or cached, so the two never disagree. The glass passes collapse
 every other tree's vertices, and come off once the last ghost is back. Bare and burning materials have no
 glass variant and keep round 3's look: 75% of the pixels dropped by a fine screen dither and the rest
 lightened 45% toward a pale tint (a visible fine dot grid at true size). Round 4's world-noise dabs read

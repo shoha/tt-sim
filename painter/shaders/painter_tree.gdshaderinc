@@ -98,12 +98,12 @@ const float TREE_GHOST_CUT = 0.75;
 const float TREE_GHOST_PALE = 0.45;
 const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
 // Round 5, true translucency: 1 on a material that carries the glass passes (PainterTreeSettle.glass).
-// Its camera pass drops a ghosted tree whole, and the glass next passes (TREE_GLASS: a depth mask,
-// then the wash, both after the water) draw it as one even wash of itself, TREE_GLASS_ALPHA strong
-// and TREE_GLASS_PALE paler, over whatever stands behind it.
+// Its camera pass drops a ghosted tree whole, and the glass next pass (TREE_GLASS: the wash, after
+// the water) draws it as a wash of itself, TREE_GLASS_ALPHA strong and TREE_GLASS_PALE paler, over
+// whatever stands behind it. Round 11 dropped the depth mask pass that went before the wash: from
+// some frames of a held pond its depth hid a ghosted tree no wash then drew; without it a veil is
+// denser where ghosted crowns overlap.
 uniform float ghost_glass = 0.0;
-// TREE_GLASS: 1 on the mask pass (the tree's nearest depth, no colour), 0 on the wash pass.
-uniform float glass_mask = 0.0;
 const float TREE_GLASS_ALPHA = 0.3;
 const float TREE_GLASS_PALE = 0.25;
 
@@ -1081,10 +1081,9 @@ bool tree_glass_drawn(float ghost, mat4 inv_view_matrix) {
 	return ghost > 0.0 && dot(inv_view_matrix[2].xyz, canopy_fade_view.xyz) >= 0.999;
 }
 
-// The glass pass's alpha: the mask pass writes no colour, the wash eases from the whole tree (1) to
-// TREE_GLASS_ALPHA of it over the ghost's ease.
+// The wash's alpha: it eases from the whole tree (1) to TREE_GLASS_ALPHA of it over the ghost's ease.
 float tree_glass_alpha(float ghost) {
-	return glass_mask > 0.5 ? 0.0 : 1.0 - (1.0 - TREE_GLASS_ALPHA) * ghost;
+	return 1.0 - (1.0 - TREE_GLASS_ALPHA) * ghost;
 }
 #endif
 #endif

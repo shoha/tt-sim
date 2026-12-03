@@ -64,8 +64,8 @@ static var settle_ease := true
 static var log_settle := false
 ## The ghost drawn as true translucency (glass, round 5); off keeps round 3's screen dither.
 static var ghost_glass := true
-## Base material instance id -> its glass mask pass (the wash hangs on it): built at the
-## material's first ghost and kept, so a later ghost start copies no material (_glass_pass).
+## Base material instance id -> its glass wash pass: built at the material's first ghost and
+## kept, so a later ghost start copies no material (_glass_pass).
 static var _glass_cache: Dictionary = {}
 
 ## row -> the signed stamp (see the header).
@@ -200,12 +200,14 @@ func has_ghosts() -> bool:
 	return not ghosts.is_empty()
 
 
-## Hangs the ghost's glass passes on `base` (a tree material) while `on`, else takes them off: a
-## depth mask that writes the ghosted trees' nearest depth, then the wash that draws them over it
-## once each, so a crown of many strokes reads as one even wash, not denser where strokes
-## overlap. Both are copies of `base` under the glass shader (PainterTrees._set_all keeps their
-## uniforms in step while they hang). A material without a glass variant (bare, burning) keeps
-## the screen dither.
+## Hangs the ghost's glass pass on `base` (a tree material) while `on`, else takes it off: one
+## wash, a copy of `base` under the glass shader, that draws the ghosted trees pale over whatever
+## stands behind them. Round 11: no depth mask pass before it any more. The mask wrote the nearest
+## ghosted depth so a crown read as one even wash, but from some frames of a held pond its depth
+## hid a ghosted tree that no wash then drew (the films' pop: a tree gone whole for good); the cost
+## of the wash alone is a denser veil where ghosted crowns overlap (r10f). Every uniform write on
+## a tree material goes through set_param, so the wash never disagrees with its base. A material
+## without a glass variant (bare, burning) keeps the screen dither.
 static func glass(base: ShaderMaterial, on: bool) -> void:
 	if base == null or base.shader == null:
 		return
@@ -226,34 +228,39 @@ static func glass(base: ShaderMaterial, on: bool) -> void:
 	base.set_shader_parameter(&"ghost_glass", 1.0)
 
 
-## The mask pass of `base` under shader `want`, its wash hung on it: built once per material and
-## kept, and brought level with `base`'s uniforms at each later ghost start (PainterTrees._set_all
-## reaches a pass only while it hangs on its base).
+## Sets uniform `uniform_name` to `value` on tree material `m` and on its glass wash, hung or kept
+## in the cache: the one path for a tree material's uniform writes once it is built, so the wash
+## reads what its base reads at every frame, not only from its next ghost start.
+static func set_param(m: ShaderMaterial, uniform_name: StringName, value: Variant) -> void:
+	m.set_shader_parameter(uniform_name, value)
+	var wash: ShaderMaterial = _glass_cache.get(m.get_instance_id())
+	if wash != null:
+		wash.set_shader_parameter(uniform_name, value)
+	var n := m.next_pass as ShaderMaterial
+	while n != null:
+		if n != wash:
+			n.set_shader_parameter(uniform_name, value)
+		n = n.next_pass as ShaderMaterial
+
+
+## The wash pass of `base` under shader `want`: built once per material and kept, and brought
+## level with all of `base`'s uniforms at each later ghost start (a write that bypassed set_param,
+## such as a material built before its wash, cannot leave it stale).
 static func _glass_pass(base: ShaderMaterial, want: Shader) -> ShaderMaterial:
 	var id := base.get_instance_id()
-	var mask: ShaderMaterial = _glass_cache.get(id)
-	if mask != null and mask.shader == want and mask.next_pass != null:
-		var wash_pass := mask.next_pass as ShaderMaterial
+	var wash: ShaderMaterial = _glass_cache.get(id)
+	if wash != null and wash.shader == want:
 		for u: Dictionary in base.shader.get_shader_uniform_list():
-			if u.name == "glass_mask":
-				continue
-			var value: Variant = base.get_shader_parameter(u.name)
-			mask.set_shader_parameter(u.name, value)
-			wash_pass.set_shader_parameter(u.name, value)
-		return mask
-	mask = base.duplicate() as ShaderMaterial
-	mask.shader = want
-	mask.render_priority = GLASS_PRIORITY
-	mask.set_shader_parameter(&"glass_mask", 1.0)
-	var wash := mask.duplicate() as ShaderMaterial
-	wash.render_priority = GLASS_PRIORITY + 1
-	wash.set_shader_parameter(&"glass_mask", 0.0)
-	mask.next_pass = wash
+			wash.set_shader_parameter(u.name, base.get_shader_parameter(u.name))
+		return wash
+	wash = base.duplicate() as ShaderMaterial
+	wash.shader = want
+	wash.render_priority = GLASS_PRIORITY
 	for k: int in _glass_cache.keys():
 		if not is_instance_id_valid(k):
 			_glass_cache.erase(k)
-	_glass_cache[id] = mask
-	return mask
+	_glass_cache[id] = wash
+	return wash
 
 
 ## A held-water stamp: row `row` shrinks from second `start`, or keeps its running shrink.

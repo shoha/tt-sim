@@ -233,23 +233,19 @@ func test_the_ghost_window_fades_trees_in_place_and_lets_them_back() -> void:
 	settle.clear()
 
 
-func test_the_ghost_hangs_its_glass_passes_and_takes_them_off() -> void:
+func test_the_ghost_hangs_its_glass_wash_and_takes_it_off() -> void:
 	var base := ShaderMaterial.new()
 	base.shader = load(PainterTrees.BLOCKIN_SHADER) as Shader
 	base.set_shader_parameter(&"kind10", 1.0)
 	PainterTreeSettle.glass(base, true)
-	var mask := base.next_pass as ShaderMaterial
-	assert_not_null(mask, "the depth mask pass")
-	assert_eq(mask.shader.resource_path, PainterTreeSettle.GLASS_BLOCK_SHADER)
-	assert_eq(float(mask.get_shader_parameter(&"glass_mask")), 1.0)
-	assert_eq(float(mask.get_shader_parameter(&"kind10")), 1.0, "a copy of its material")
-	var wash := mask.next_pass as ShaderMaterial
-	assert_not_null(wash, "then the wash")
-	assert_eq(float(wash.get_shader_parameter(&"glass_mask")), 0.0)
-	assert_gt(wash.render_priority, mask.render_priority, "the mask draws first")
+	var wash := base.next_pass as ShaderMaterial
+	assert_not_null(wash, "the wash pass")
+	assert_eq(wash.shader.resource_path, PainterTreeSettle.GLASS_BLOCK_SHADER)
+	assert_eq(float(wash.get_shader_parameter(&"kind10")), 1.0, "a copy of its material")
+	assert_null(wash.next_pass, "round 11: the wash alone, no depth mask before it")
 	assert_eq(float(base.get_shader_parameter(&"ghost_glass")), 1.0, "its camera pass drops ghosts")
 	PainterTreeSettle.glass(base, true)
-	assert_same(base.next_pass, mask, "once while ghosts stand")
+	assert_same(base.next_pass, wash, "once while ghosts stand")
 	PainterTreeSettle.glass(base, false)
 	assert_null(base.next_pass, "off once the last ghost is back")
 	assert_eq(float(base.get_shader_parameter(&"ghost_glass")), 0.0)
@@ -265,3 +261,31 @@ func test_the_ghost_hangs_its_glass_passes_and_takes_them_off() -> void:
 		var src := FileAccess.get_file_as_string("res://painter/shaders/%s.gdshaderinc" % body)
 		assert_string_contains(src, "tree_glass_drawn(v_ghost, INV_VIEW_MATRIX)", body)
 		assert_string_contains(src, "ALPHA = tree_glass_alpha(v_ghost);", body)
+
+
+## Round 11: every uniform write on a built tree material reaches its glass wash, hung or kept, so
+## a wash and its base never disagree (round 10's pop came from a glass pass the base's writes
+## missed or a depth mask no wash matched).
+func test_every_uniform_write_reaches_the_glass_wash() -> void:
+	var base := ShaderMaterial.new()
+	base.shader = load(PainterTrees.BLOCKIN_SHADER) as Shader
+	PainterTreeSettle.glass(base, true)
+	var wash := base.next_pass as ShaderMaterial
+	PainterTreeSettle.set_param(base, &"lod_level", 0.25)
+	assert_eq(float(wash.get_shader_parameter(&"lod_level")), 0.25, "while it hangs")
+	PainterTreeSettle.glass(base, false)
+	PainterTreeSettle.set_param(base, &"lod_level", 0.75)
+	assert_eq(float(wash.get_shader_parameter(&"lod_level")), 0.75, "kept level while off")
+	PainterTreeSettle.glass(base, true)
+	assert_same(base.next_pass, wash, "the kept wash hangs again")
+	var trees := FileAccess.get_file_as_string("res://painter/trees/painter_trees.gd")
+	for uniform_name in ["lod_level", "crown_occ", "palette", "role_params", "deposit"]:
+		assert_false(
+			trees.contains('m.set_shader_parameter(&"%s"' % uniform_name),
+			"%s goes through PainterTreeSettle.set_param" % uniform_name
+		)
+	for path in [PainterTreeSettle.GLASS_BLOCK_SHADER, PainterTreeSettle.GLASS_STROKE_SHADER]:
+		var src := FileAccess.get_file_as_string(path)
+		assert_false(src.contains("glass_mask"), "no mask pass: " + path)
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_false(inc.contains("glass_mask"), "no mask uniform")
