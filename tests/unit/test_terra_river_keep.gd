@@ -1,0 +1,176 @@
+extends GutTest
+## A river drawn up onto a raised tier keeps its held fall through the release (card river-keep,
+## 2026-12-03; the owner: nothing may change at the release). The Water tool is driven as a hand
+## drives it: the press, one pointer sample per frame along the stroke (the tool decides the flow
+## from the ground at the ends: 0 on the meadow, -1 once the pen is on the tier), a rest at the top,
+## then the game's deferred release (end_river, _release, _release_frame, the conversion, _finish)
+## stepped frame by frame until the session settles. The held derive's levels, the document's drawn
+## river and the written bodies are traced to `TRACE` (the runner's output filter hides prints).
+
+const TIER_Y := 1.5
+const CELLS := Vector2i(64, 64)
+const TRACE := "user://river_keep_trace.txt"
+## The stations traced and compared along the stroke (map XZ indices into _stroke()).
+const STATIONS := 7
+
+var _rig: TerraRig = null
+var _cap := TerraBridgeLive.handover_cap_usec
+var _log := PackedStringArray()
+
+
+func after_each() -> void:
+	TerraCore.switch_override = null
+	TerraBridgeLive.handover_cap_usec = _cap
+	if _rig != null and is_instance_valid(_rig.root):
+		_rig.root.free()
+	_rig = null
+
+
+func test_a_river_drawn_up_onto_a_tier_keeps_its_fall_through_the_release() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	TerraBridgeLive.handover_cap_usec = 60000000
+	_rig = await _tier_rig()
+	assert_true(await TerraRig.settle(get_tree(), [_rig]), "the load settles")
+	var e := _rig.editor
+	var te := e.terra
+	var s := te.session()
+	var doc := e.document
+	te.water_live.on = true
+	te.water_live.defer = true
+	var pts := _stroke()
+	var hw := 1.5 * e.map_scale()
+	assert_true(te.water_live.begin("river", 1, _at(e, pts[0])), "the press is live")
+	var line := PackedVector2Array()
+	for p in pts:
+		var w := _at(e, p)
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, hw)
+		te.step()
+		await get_tree().process_frame
+	# The hand rests at the top until the held derive has landed.
+	for i in 120:
+		if not s.held_pending() and not bool(s._derive.call("is_busy")):
+			break
+		te.water_live.river_frame(line, hw)
+		te.step()
+		await get_tree().process_frame
+	var held_derive: RefCounted = s._derive
+	var held := _river(held_derive)
+	_trace("hold end", doc, held, pts)
+	assert_true(te.water_live.end_river(line, hw), "the release made a river")
+	for i in 600:
+		if not te.water_live.is_ending():
+			break
+		te.step()
+		await get_tree().process_frame
+	assert_false(te.water_live.is_ending(), "the release finished")
+	assert_true(await TerraRig.settle(get_tree(), [_rig]), "the release settles")
+	var settled_derive := s.settled_derive()
+	_log.append("settled_derive is the held frames' derive: %s" % is_same(settled_derive, held_derive))
+	var settled := _river(settled_derive) if settled_derive != null else {}
+	_trace("after release", doc, settled, pts)
+	var bodies := PackedFloat32Array()
+	for k in STATIONS:
+		var p := pts[k * (pts.size() - 1) / (STATIONS - 1)]
+		bodies.append(WaterGeometry.level_at(doc, p))
+	_log.append("bodies' levels, mouth to source: %s" % [bodies])
+	_write()
+	var hl: PackedFloat32Array = held.get("level", PackedFloat32Array())
+	var sl: PackedFloat32Array = settled.get("level", PackedFloat32Array())
+	assert_true(_fall(hl) > 1.0, "held: a fall off the tier (%.2f m)" % _fall(hl))
+	assert_eq(sl.size(), hl.size(), "the release keeps the held stations")
+	var worst := 0.0
+	for k in mini(hl.size(), sl.size()):
+		worst = maxf(worst, absf(hl[k] - sl[k]))
+	assert_true(sl.size() > 0 and worst <= 0.05, "settled within 0.05 m of held (%.3f)" % worst)
+	assert_true(
+		bodies[STATIONS - 1] - bodies[0] > 1.0,
+		"the written bodies keep the fall (%.2f m)" % (bodies[STATIONS - 1] - bodies[0])
+	)
+
+
+## A flat 64-cell map with a level tier 1.5 m high at x -8..8, z -36..-29 (map metres).
+func _tier_rig() -> TerraRig:
+	var rig := TerraRig.new()
+	rig.doc = MapDocument.create_flat(CELLS, "grass", "v", 3)
+	var c := TerraCorpus.new()
+	c.map_doc = rig.doc
+	rig.doc.terra = c.terra
+	c.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
+	var tier := PackedFloat32Array()
+	for z: float in [-34.0, -32.5, -31.0]:
+		tier.append_array(PackedFloat32Array([-6.0, z, 6.0, z, 2.5, TIER_Y, 0.0, 1]))
+	c.add(TerraCorpus.LEVEL, tier)
+	rig.root = await MapSourceLoader.new(get_tree()).build_async("", rig.doc)
+	rig._edit_under(self)
+	return rig
+
+
+## The l stroke in map XZ at 0.3 m: from the meadow at z -11 up onto the tier at z -34.
+static func _stroke() -> PackedVector2Array:
+	var corners := [Vector2(0, -11), Vector2(1, -19), Vector2(0.5, -27), Vector2(0, -34)]
+	var out := PackedVector2Array([corners[0]])
+	for k in range(1, corners.size()):
+		var a: Vector2 = corners[k - 1]
+		var b: Vector2 = corners[k]
+		var steps := maxi(1, ceili(a.distance_to(b) / 0.3))
+		for i in range(1, steps + 1):
+			out.append(a.lerp(b, float(i) / steps))
+	return out
+
+
+## World point of map XZ `p` on the ground as drawn now.
+static func _at(e: AuthoringEditor, p: Vector2) -> Vector3:
+	var w := e.to_world(Vector3(p.x, 0.0, p.y))
+	return Vector3(w.x, e.ground_height_at(w), w.z)
+
+
+static func _river(n: RefCounted) -> Dictionary:
+	var rivers: Array = n.call("water_records")["rivers"]
+	return rivers[0] if rivers.size() > 0 else {}
+
+
+static func _fall(levels: PackedFloat32Array) -> float:
+	if levels.is_empty():
+		return 0.0
+	var lo := INF
+	var hi := -INF
+	for v in levels:
+		lo = minf(lo, v)
+		hi = maxf(hi, v)
+	return hi - lo
+
+
+## Logs the drawn river prim (its size, head and tail floats) and the river record's levels.
+func _trace(tag: String, doc: MapDocument, river: Dictionary, pts: PackedVector2Array) -> void:
+	for p: Dictionary in (doc.terra as TerraDoc).prims:
+		if int(p["kind"]) == TerraCore.RIVER_DRAWN:
+			var d: PackedFloat32Array = p["data"]
+			_log.append(
+				(
+					"%s prim id %s size %d head %s tail %s"
+					% [tag, p.get("id"), d.size(), d.slice(0, 8), d.slice(d.size() - 6)]
+				)
+			)
+	var lv: PackedFloat32Array = river.get("level", PackedFloat32Array())
+	var picks := PackedStringArray()
+	for k in STATIONS:
+		var i := k * (lv.size() - 1) / (STATIONS - 1) if lv.size() > 1 else 0
+		picks.append("%d:%.2f" % [i, lv[i] if i < lv.size() else NAN])
+	_log.append(
+		(
+			"%s flipped %s stations %d fall %.2f levels %s (stroke points %d)"
+			% [tag, river.get("flipped"), lv.size(), _fall(lv), " ".join(picks), pts.size()]
+		)
+	)
+
+
+func _write() -> void:
+	var f := FileAccess.open(TRACE, FileAccess.WRITE)
+	if f != null:
+		f.store_string("\n".join(_log) + "\n")
+	for row in _log:
+		gut.p(row)
