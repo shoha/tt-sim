@@ -1460,12 +1460,83 @@ static void anchored_up(std::vector<double> &lv, const std::vector<double> &s, c
 	}
 }
 
+// A dip along the course narrower than this at its rims (the gap a Sculpt Tier outline leaves
+// between two of its strokes, a ditch, a notch) is bridged at its lower rim before the running
+// minimum, so a river from a raised tier keeps the tier's level across the gap to the lip and falls
+// there, instead of taking the gap's floor as its level and trenching the rest of the tier (card
+// fall-release, 2026-12-03: a radius-3 outline round a 7 m tier left a 1.5 m meadow-level gap, and
+// once the held line crossed it the whole river levelled to the meadow). Wider valleys keep the
+// running minimum: water is still only lowered across them.
+static constexpr double NOTCH_M = 4.0;
+
+/// `raw` with every dip narrower than NOTCH_M and at least FALL_MIN deep filled to its lower rim (a
+/// shallower dip is left as it is): the closing (a running
+/// maximum, then a running minimum, over NOTCH_M of arc) of the ground along the course, never
+/// lowered. Past the mouth the ground stays at the mouth's, so a profile falling to its mouth is
+/// unchanged there; past the source it is open, so a source in a dip within NOTCH_M / 2 of a rim
+/// takes the rim (a pen stopped in a tier's gap is on the tier).
+static std::vector<double> bridge_notches(const std::vector<double> &raw, const std::vector<double> &s) {
+	const int n = int(raw.size());
+	const double h = NOTCH_M * 0.5;
+	std::vector<double> dil(n), tail(n), out(raw);
+	for (int k = n - 1; k >= 0; k--) {
+		tail[k] = k + 1 < n ? std::max(raw[k], tail[k + 1]) : raw[k];
+	}
+	for (int k = 0; k < n; k++) {
+		double v = raw[k];
+		for (int j = k - 1; j >= 0 && s[k] - s[j] <= h; j--) {
+			v = std::max(v, raw[j]);
+		}
+		for (int j = k + 1; j < n && s[j] - s[k] <= h; j++) {
+			v = std::max(v, raw[j]);
+		}
+		dil[k] = v;
+	}
+	for (int k = 0; k < n; k++) {
+		double v = dil[k];
+		for (int j = k - 1; j >= 0 && s[k] - s[j] <= h; j--) {
+			v = std::min(v, dil[j]);
+		}
+		for (int j = k + 1; j < n && s[j] - s[k] <= h; j++) {
+			v = std::min(v, dil[j]);
+		}
+		if (s[n - 1] - s[k] < h) {
+			v = std::min(v, tail[k]);
+		}
+		out[k] = std::max(raw[k], v);
+	}
+	// Only a dip FALL_MIN or more under its rim (one deep enough to part a fall) is bridged: a
+	// shallower one stays the dead band's riffle, and the ground's ripples keep their levels.
+	for (int a = 0; a < n;) {
+		int b = a;
+		double deep = 0.0;
+		while (b < n && out[b] - raw[b] > LEVEL_EPS) {
+			deep = std::max(deep, out[b] - raw[b]);
+			b++;
+		}
+		if (b == a) {
+			a++;
+			continue;
+		}
+		if (deep < FALL_MIN - LEVEL_EPS) {
+			for (int i = a; i < b; i++) {
+				out[i] = raw[i];
+			}
+		}
+		a = b;
+	}
+	return out;
+}
+
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	const Line &l = r.l;
 	int n = l.n();
 	std::vector<double> m(n), raw(n);
 	for (int k = 0; k < n; k++) {
 		raw[k] = g.bilinear(H0, l.x[k], l.z[k]) - RIVER_FREEBOARD;
+	}
+	raw = bridge_notches(raw, l.s);
+	for (int k = 0; k < n; k++) {
 		double t = level_lattice(raw[k]);
 		m[k] = k == 0 ? t : std::min(m[k - 1], t);
 	}
