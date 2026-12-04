@@ -185,37 +185,86 @@ func test_a_named_picture_that_did_not_arrive_is_a_warning_and_the_icon_draws() 
 	assert_true(warned, str(checked["warnings"]))
 
 
-## The channel's path for a library of 60 pictured assets: the quote encodes them on workers, the
-## bundle a frame later reads them cached, and no frame spends more than about 2 ms of the main
-## thread in the pictures' code (tuned on the dev machine under the 8-shard gate: about 0.3 ms).
+## The channel's path for a library of 60 pictured assets: the quote encodes them on workers while
+## the main thread keeps its frames, and the bundle a frame later reads them cached. Each of RUNS
+## cold runs must encode all 61 pictures on workers and none on the main thread, and the quote must
+## wait at least one frame (a quote that blocked until the workers finished would wait none). The
+## timed bounds take each measure's best run, since on a loaded runner the scheduler can take the
+## main thread for a tick inside any one stretch (CI, 2026-12-02 and 12-04: 4.2 ms twice where the
+## work is under 1 ms). Tuned on the dev machine (2026-12-03): the longest frame while the workers
+## encode is the headless frame pacing, about 6.9 ms (the sixty encodes in one frame would be 50 to
+## 300 ms), and the most any frame spends in the pictures' code 0.6 to 1.1 ms (the sixty files'
+## modified times read there would add about 1.6 ms). The quote's own two passes, about 55 ms each
+## for this library in LibraryTransfer.quote outside the pictures, are printed, not bounded.
 func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
+	const RUNS := 3
+	const FRAME_BASE_US := 14000.0
+	const PICTURES_BASE_US := 2000.0
 	var ids := _add_pictured_assets(60)
 	var request := _request()
 	for id in ids:
 		(request["assets"] as Array).append(World.ALIEN_RUNTIME + "/" + id)
 	var host := _host_served()
-	LibraryPartialThumbs.clear()
-	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, host)
-	assert_true(reply["ok"], str(reply))
-	await get_tree().process_frame  # the stream is asked for after the player's answer
-	var bytes := LibraryTransfer.build_bundle(request, host)
-	var stats := LibraryPartialThumbs.stats
-	assert_eq(stats["encodes"], 61, "the spire's picture and the sixty, on workers")
-	assert_eq(stats["sync_encodes"], 0, "none on the main thread")
-	var spent := float(stats["main_usec_max"])
-	gut.p("main thread on pictures: at most %.3f ms in a frame" % (spent / 1000.0))
-	assert_lt(spent, TimingBudget.limit(2000.0), TimingBudget.describe(2000.0))
-	var files: Dictionary = LibraryPartial.decode(bytes)["files"]
+	var frame := INF
+	var spent := INF
+	var run := {}
+	for n in RUNS:
+		run = await _cold_transfer(request, host)
+		var stats: Dictionary = run["stats"]
+		var reply: Dictionary = run["reply"]
+		assert_true(reply["ok"], str(reply))
+		assert_eq(stats["encodes"], 61, "the spire's picture and the sixty, on workers")
+		assert_eq(stats["sync_encodes"], 0, "none on the main thread")
+		var gaps: Array = run["gaps"]
+		assert_gt(gaps.size(), 1, "the main thread kept its frames while the workers encoded")
+		var during := gaps.slice(1, gaps.size() - 1)
+		var longest := float(during.max()) if not during.is_empty() else 0.0
+		var share := float(stats["main_usec_max"])
+		var line := "run %d: %d frames, longest %.2f ms, pictures %.3f ms, quotes %.1f, %.1f ms"
+		var shown := [n, gaps.size() - 1, longest / 1e3, share / 1e3, gaps[0] / 1e3, gaps[-1] / 1e3]
+		gut.p(line % shown)
+		frame = minf(frame, longest)
+		spent = minf(spent, share)
+	gut.p("best of %d: frame %.2f ms, pictures %.3f ms" % [RUNS, frame / 1e3, spent / 1e3])
+	assert_lt(frame, TimingBudget.limit(FRAME_BASE_US), TimingBudget.describe(FRAME_BASE_US))
+	assert_lt(spent, TimingBudget.limit(PICTURES_BASE_US), TimingBudget.describe(PICTURES_BASE_US))
+	var files: Dictionary = LibraryPartial.decode(run["bytes"])["files"]
 	var total := 0
 	for data: PackedByteArray in files.values():
 		total += data.size()
-	assert_eq(reply["bytes"], total, "the quote is still the bundle's size")
+	assert_eq(run["reply"]["bytes"], total, "the quote is still the bundle's size")
 	var source := String(_paths["alien"]).path_join("assets/thumbs/%s.png" % ids[0])
 	assert_eq(
 		files["alienworld/" + LibraryPartialThumbs.wire_path(ids[0])],
 		LibraryPartialThumbs.encode_source(source),
 		"a worker's bytes are a main-thread encode's"
 	)
+
+
+## One transfer from an empty picture cache: the quote, timing the main thread's frames while it
+## runs, then the bundle a frame later. Returns {reply, bytes, stats (LibraryPartialThumbs.stats
+## after the bundle), gaps: the main thread's stretches in usec from the call to the reply, frame to
+## frame (the first holds the quote's collecting pass, the last the filled cache and the second
+## quote, the rest are the frames while the workers encode)}.
+func _cold_transfer(request: Dictionary, host: Variant) -> Dictionary:
+	LibraryPartialThumbs.clear()
+	var clock := {"last": Time.get_ticks_usec(), "gaps": []}
+	var tick := func() -> void:
+		var now := Time.get_ticks_usec()
+		(clock["gaps"] as Array).append(now - int(clock["last"]))
+		clock["last"] = now
+	get_tree().process_frame.connect(tick)
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, host)
+	get_tree().process_frame.disconnect(tick)
+	tick.call()  # the stretch from the last frame to the reply (the cache filled, the second quote)
+	await get_tree().process_frame  # the stream is asked for after the player's answer
+	var bytes := LibraryTransfer.build_bundle(request, host)
+	return {
+		"reply": reply,
+		"bytes": bytes,
+		"stats": LibraryPartialThumbs.stats.duplicate(),
+		"gaps": clock["gaps"],
+	}
 
 
 ## Adds `count` rock assets to the host's alienworld, each with a GLB and a copy of the spire's
