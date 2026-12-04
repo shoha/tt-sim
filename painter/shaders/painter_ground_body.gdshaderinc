@@ -380,6 +380,12 @@ uniform float shore_steps = 1.5;
 // between and past. On by default since look-relief read it from the landform map (form_map) in
 // place of averaged field taps, whose ghosts were the dark ovals, the bands and the dusk wedge.
 uniform float relief_on = 1.0;
+// The share of the lit step's warm hue that a sun-facing slope of grass takes under a high sun (card
+// bank-lime). The full warm multiply (RELIEF_WARM: red up, blue down) swung the lime meadow's hue
+// toward lemon on every sunlit bank (OKLab h 119 to 107, chroma up); a share of it keeps the grass's
+// own hue and lifts its value. Bare ground and a low sun keep the whole warm, the plateau's golden
+// dusk. 1 is the look before the card: for A/B looks, never set by the game.
+uniform float relief_warm_green = 0.25;
 // The landform map (GroundFormMap, bound by PainterGroundField beside the shading field): the slope
 // of the heights low-passed to about 4 m texels (rg) and to about 12 m (ba), over the same square of
 // the map as shade_map. Absent for a GLB map's ground, which then keeps no aspect light.
@@ -1843,6 +1849,7 @@ void light() {
 			float l_lit = lum(base);
 			float l_shd = lum(f_shd);
 			vec3 w_hue = mix(mix(RELIEF_WARM, RELIEF_WARM_LOW, low), RELIEF_WARM_AMBER, low * bare_crest);
+			w_hue = mix(vec3(1.0), w_hue, mix(relief_warm_green, 1.0, max(bare, low)));
 			vec3 warm = base * pow(w_hue, vec3(1.0 + 0.5 * gain));
 			float lift = mix(RELIEF_LIFT, RELIEF_LIFT_LOW, low) * (1.0 + gain);
 			warm *= l_lit * (1.0 + lift) / max(lum(warm), 1e-4);
