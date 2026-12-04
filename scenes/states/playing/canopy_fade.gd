@@ -413,10 +413,12 @@ static func trail_rest_at() -> PackedVector4Array:
 
 
 ## The shaders' tree_rest_gate (painter_tree.gdshaderinc) on the CPU, for tests; keep the two in
-## step (round 10: gated on the view). The gate of a tree whose foot is `origin` and height scale
-## `scale`, over `trail` (trail_point; only its piece starts are read) with rest weights `rest`
-## (trail_rest) and rested water `rest_at` (trail_rest_at), `back` the camera's back axis, `reach`
-## the brush radius (the depth gate's span) and `strength` the window's. Pure.
+## step (round 11: the crown's upper part on screen). The gate of a tree whose foot
+## is `origin` and height scale `scale`, over `trail` (trail_point; only its piece starts are read)
+## with rest weights `rest` (trail_rest) and rested water `rest_at` (trail_rest_at), `back` the
+## camera's back axis, `reach` the brush radius (the depth gate's span), `strength` the window's and
+## `crown_shape` the tree's crown in local metres (the shader's tree_rest_crown: radius, lowest
+## and highest centre of its disc; the default is a tree without a box). Pure.
 static func rest_gate(
 	origin: Vector3,
 	scale: float,
@@ -425,16 +427,15 @@ static func rest_gate(
 	rest_at: PackedVector4Array,
 	back: Vector3,
 	reach: float,
-	strength: float = 1.0
+	strength: float = 1.0,
+	crown_shape: Vector3 = Vector3(1.5, 3.0, 6.0)
 ) -> float:
-	const PART_UP := 6.0
-	const PART_CROWN := 3.0
-	const LOW := 0.5
-	const HIGH := 1.5
+	const OVER := 0.5
 	const SOFT := 0.25
 	const LEAD := 0.6
 	var up_p := Vector3.UP - back * back.y
-	var crown := origin + Vector3(0.0, PART_UP * scale, 0.0)
+	var radius := crown_shape.x * scale
+	var crown := origin + Vector3(0.0, crown_shape.z * scale, 0.0)
 	var gate := 0.0
 	for i in mini(mini(trail.size(), rest.size()), rest_at.size()):
 		var ia := i if is_start(trail[i]) else maxi(i - 1, 0)
@@ -450,10 +451,10 @@ static func rest_gate(
 		var d := origin - (a + ab * t)
 		var d_p := d - back * d.dot(back)
 		var h := -d_p.dot(up_p) / maxf(up_p.dot(up_p), 1.0e-6)
-		d.y += clampf(h, LOW * PART_UP * scale, HIGH * PART_UP * scale)
+		d.y += clampf(h, crown_shape.y * scale, crown_shape.z * scale)
 		var ahead := d.dot(back)
 		var across := (d - back * ahead).length()
-		var edge := span + 0.5 * PART_CROWN * scale
+		var edge := span + OVER * radius
 		var g := 1.0 - smoothstep(edge - SOFT, edge + SOFT, across)
 		gate = maxf(gate, g * smoothstep(-reach, 0.0, ahead) * smoothstep(0.0, LEAD, w))
 	return gate * smoothstep(0.0, 1.0, strength)

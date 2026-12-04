@@ -536,7 +536,8 @@ void vertex() {
 	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
 	// tree-settle).
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, trow), 0).w) : 0.0;
-	v_rest = tree_rest_gate(MODEL_MATRIX[3].xyz, length(MODEL_MATRIX[1].xyz));
+	v_rest = tree_rest_gate(MODEL_MATRIX[3].xyz, length(MODEL_MATRIX[1].xyz),
+			tree_rest_crown(texelFetch(tree_tex, ivec2(5, trow), 0), texelFetch(tree_tex, ivec2(6, trow), 0)));
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);
 		alive = alive && wk > 0.0;

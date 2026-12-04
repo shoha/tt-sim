@@ -114,25 +114,40 @@ uniform float canopy_rest_on = 0.0;
 // to (fixed from the moment the rest begins, so the gate does not move while the window settles) and
 // the water's half width there in metres (w; 0 where the point found no water).
 uniform vec4 canopy_rest_at[32];
-// The crown's footprint as the camera sees it: its axis from TREE_REST_LOW to TREE_REST_HIGH times
-// TREE_PART_UP up the stem, TREE_PART_CROWN wide; the gate's edge is soft over TREE_REST_SOFT metres
-// each side (narrow, so a resting tree is clear or whole, never half), and a tree clears over the first
-// TREE_REST_LEAD of the settle, before the narrowing band (trail_cut) uncovers it.
-const float TREE_REST_LOW = 0.5;
-const float TREE_REST_HIGH = 1.5;
+// Round 11 (narrowed): the gate measures the crown's upper part, from the tree's own box (tree_rest_crown):
+// a disc of the crown's real radius whose centre slides from the box's middle up to that radius below
+// its top. A tree clears only when that disc reaches more than (1 - TREE_REST_OVER) of its radius past
+// the water's edge as the camera sees it (the near edge, for a crown in front), so a crown that only
+// grazes the water stays. The edge is soft over TREE_REST_SOFT metres each side (narrow, so a resting
+// tree is clear or whole, never half), and a tree clears over the first TREE_REST_LEAD of the settle,
+// before the narrowing band (trail_cut) uncovers it.
+const float TREE_REST_OVER = 0.5;
 const float TREE_REST_SOFT = 0.25;
 const float TREE_REST_LEAD = 0.6;
 
+// The crown the rest gate measures, in the tree's local metres: x its radius (the box's mean half
+// width), y and z the lowest and highest centre of its disc (the box's middle, and the radius below
+// its top). `box_c` and `box_h` are the tree's box (tree_tex columns 5 and 6); a row without one
+// (box_c.w <= 0) takes TREE_PART_CROWN wide from half of TREE_PART_UP to all of it.
+vec3 tree_rest_crown(vec4 box_c, vec4 box_h) {
+	if (box_c.w <= 0.0) {
+		return vec3(0.5 * TREE_PART_CROWN, 0.5 * TREE_PART_UP, TREE_PART_UP);
+	}
+	float r = max(0.5 * (box_h.x + box_h.z), 0.25);
+	float high = max(box_c.y + box_h.y - r, 0.0);
+	return vec3(r, min(box_c.y, high), high);
+}
+
 // The per-tree gate (0 to 1) of a tree whose foot is world `origin`, `scale` its instance's height
-// scale (round 10, gated on the view): 1 where the crown hides rested water from the camera. Over the
-// trail's rested segments, the crown's axis (TREE_REST_LOW to TREE_REST_HIGH of TREE_PART_UP up its
-// stem) and the segment's rested water are taken across the camera's line (the view plane, as
-// tree_cutaway measures): the tree gates when the axis comes within the water's half width plus half
-// a crown of the water's centre line and the crown stands in front of it. The edge is narrow, so at
-// rest a tree is either fully clear or whole; the time ease (the segment's rest weight) and the
-// window's strength fade it, so it never pops. Taken once per tree in the vertex pass and passed
-// flat. Zero with no rested point. CanopyFade.rest_gate is its CPU twin.
-float tree_rest_gate(vec3 origin, float scale) {
+// scale and `shape` its crown (tree_rest_crown): 1 where the crown's upper part covers rested water
+// on screen. Over the trail's rested segments, the crown's disc (its centre at the point of its
+// upper axis nearest the water's centre line) and the segment's rested water are taken across the
+// camera's line (the view plane, as tree_cutaway measures): the tree gates when the disc reaches
+// well past the water's edge and the crown stands in front of it. The edge is narrow, so at rest a
+// tree is either fully clear or whole; the time ease (the segment's rest weight) and the window's
+// strength fade it, so it never pops. Taken once per tree in the vertex pass and passed flat. Zero
+// with no rested point. CanopyFade.rest_gate is its CPU twin.
+float tree_rest_gate(vec3 origin, float scale, vec3 shape) {
 	float s = canopy_fade_view.w;
 	if (canopy_rest_on <= 0.0 || canopy_trail_n < 0.5 || s <= 0.0 || canopy_brush.w <= 0.0) {
 		return 0.0;
@@ -140,10 +155,10 @@ float tree_rest_gate(vec3 origin, float scale) {
 	vec3 back = canopy_fade_view.xyz;
 	vec3 up_p = vec3(0.0, 1.0, 0.0) - back * back.y;
 	float up_pp = max(dot(up_p, up_p), 1.0e-6);
-	vec3 crown = origin + vec3(0.0, TREE_PART_UP * scale, 0.0);
-	float low = TREE_REST_LOW * TREE_PART_UP * scale;
-	float high = TREE_REST_HIGH * TREE_PART_UP * scale;
-	float reach = 0.5 * TREE_PART_CROWN * scale;
+	float radius = shape.x * scale;
+	float low = shape.y * scale;
+	float high = shape.z * scale;
+	vec3 crown = origin + vec3(0.0, high, 0.0);
 	float gate = 0.0;
 	int n = int(canopy_trail_n + 0.5);
 	for (int i = 0; i < 32; i++) {
@@ -166,7 +181,7 @@ float tree_rest_gate(vec3 origin, float scale) {
 		d.y += clamp(-dot(d_p, up_p) / up_pp, low, high);
 		float ahead = dot(d, back);
 		float across = length(d - back * ahead);
-		float edge = span + reach;
+		float edge = span + TREE_REST_OVER * radius;
 		float g = (1.0 - smoothstep(edge - TREE_REST_SOFT, edge + TREE_REST_SOFT, across))
 			* smoothstep(-canopy_brush.w, 0.0, ahead);
 		gate = max(gate, g * smoothstep(0.0, TREE_REST_LEAD, w));
