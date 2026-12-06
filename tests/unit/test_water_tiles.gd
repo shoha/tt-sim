@@ -289,6 +289,11 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	await _step_until_dropped(te, terrain)
 	assert_false(te.water_live.is_ending(), "the release finished")
 	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
+	# The bodies are written when the bridge's water conversion lands (TerraBridge.step), and the
+	# hand-over counts the shrink only once nothing is pending: a slow runner still has the
+	# conversion pending at the drop (main's CI run 47259630435, card tiles-flake), so wait for it
+	# to land and settle with the shrink standing, as the fourth release below does.
+	await _until_landed(te, true)
 	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
 	assert_null(WaterGrid.of(terrain), "the grid's drawing went once the water was drawn")
 	# The handover: the plants keep giving way to the dropped grid's layers until the swap.
@@ -467,6 +472,9 @@ func _assert_release_fades() -> void:
 		seen.append(WaterGrid.strength())
 	var took := (Time.get_ticks_usec() - started) / 1e6
 	gut.p("release fade: %.3f s on the wall, %d frames" % [took, seen.size() - 1])
+	assert_gt(seen.size(), 1, "the fade ran for a frame at least")
+	if seen.size() < 2:
+		return
 	assert_lt(seen[0] - seen[1], 0.05, "it starts from rest (%.3f)" % (seen[0] - seen[1]))
 	assert_false(WaterGrid.fading(), "the fade ends")
 	assert_eq(WaterGrid.strength(), 0.0, "at no strength")
