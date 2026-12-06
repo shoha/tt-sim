@@ -85,6 +85,18 @@ constexpr double BANK_SOFT = 0.45;
 // step of CHUTE_MAX_M or more is a fall, unchanged (round 3's POOL_TALL_M gating).
 constexpr double CHUTE_MAX_M = 2.5;
 constexpr double CHUTE_SLOPE = 0.3;
+// Steep steps fall straight down (card straight-falls, the owner's note of 2026-12-06: a river off a
+// lone 1.5 m Sculpt Tier ledge was a chute, its ramp and banked fill a slope of raised meadow 1.3 m
+// high below the lip). A step of FALL_MIN up to CHUTE_MAX_M is a fall record when the ground under
+// the course (after the gap fill, so a ledge with raised ground within GAP_M is the gap rule's) is
+// that steep somewhere within FALL_RUN of the step's shared point: its fall per metre over
+// STEEP_STEP_WINDOW_M of arc is STEEP_STEP_SLOPE or more. A Sculpt Tier face (74 degrees, softened
+// over a metre) reads about 1.27 per metre of its height (0.95 for a 0.75 m tier, 1.96 for 1.5 m);
+// the even slopes the reaches rule gathers into chutes read their own slope (0.15 to 0.25 in the
+// tests, 0.2 in the corpus). 0.8 (39 degrees) keeps a FALL_MIN tier a fall with margin and any
+// hillside under it a chute.
+constexpr double STEEP_STEP_SLOPE = 0.8;
+constexpr double STEEP_STEP_WINDOW_M = 0.5;
 /// A chute's run of arc for a step of `drop`: drop / CHUTE_SLOPE, never past `room` (the arc to the
 /// next step's shared point, or to the river's end), so chutes back to back meet end to start.
 /// WaterFalls.chute_run is the same function.

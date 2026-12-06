@@ -1578,6 +1578,32 @@ static std::vector<double> fill_gaps(const std::vector<double> &raw, const std::
 	return out;
 }
 
+/// Whether the ground `raw` under a course (arc `s`) falls STEEP_STEP_SLOPE or more per metre over
+/// some STEEP_STEP_WINDOW_M of arc lying within FALL_RUN of arc `s0` (a step's shared point): a
+/// ledge's face rather than an even slope (card straight-falls).
+static bool steep_step(const std::vector<double> &raw, const std::vector<double> &s, double s0) {
+	const int n = int(raw.size());
+	for (int a = 0, b = 0; a < n; a++) {
+		if (s[a] < s0 - FALL_RUN) {
+			continue;
+		}
+		if (s[a] > s0 + FALL_RUN) {
+			break;
+		}
+		b = std::max(b, a + 1);
+		while (b < n && s[b] - s[a] < STEEP_STEP_WINDOW_M - 1e-9) {
+			b++;
+		}
+		if (b >= n || s[b] > s0 + FALL_RUN + 1e-9) {
+			break;
+		}
+		if (raw[a] - raw[b] >= STEEP_STEP_SLOPE * (s[b] - s[a]) - LEVEL_EPS) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	const Line &l = r.l;
 	int n = l.n();
@@ -1713,21 +1739,22 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 			steps.push_back(i);
 		}
 	}
-	// A step of CHUTE_MAX_M or more is a fall record; a step of FALL_MIN up to it is a chute: the
-	// carve's level line eases down over chute_run of arc from the shared point (CHUTE_*), never past
-	// the next step's shared point, so it meets the next chute's start.
+	// A step of CHUTE_MAX_M or more is a fall record, and so is a step of FALL_MIN up to it whose
+	// ground is steep (steep_step, STEEP_STEP_*); any other step of FALL_MIN up to CHUTE_MAX_M is a
+	// chute: the carve's level line eases down over chute_run of arc from the shared point (CHUTE_*),
+	// never past the next step's shared point, so it meets the next chute's start.
 	r.chute.assign(r.level.begin(), r.level.end());
 	for (int q = 0; q < int(steps.size()); q++) {
 		int k = steps[q];
 		double drop = lv[k - 1] - lv[k];
-		if (drop >= CHUTE_MAX_M - LEVEL_EPS) {
+		double s0 = (l.s[k - 1] + l.s[k]) * 0.5;
+		if (drop >= CHUTE_MAX_M - LEVEL_EPS || (drop >= FALL_MIN - LEVEL_EPS && steep_step(raw, l.s, s0))) {
 			add_fall(k, lv[k - 1], lv[k]);
 			continue;
 		}
 		if (drop < FALL_MIN - LEVEL_EPS) {
 			continue;
 		}
-		double s0 = (l.s[k - 1] + l.s[k]) * 0.5;
 		double end = q + 1 < int(steps.size()) ? (l.s[steps[q + 1] - 1] + l.s[steps[q + 1]]) * 0.5 : l.s[n - 1];
 		double run = chute_run(drop, end - s0);
 		if (run <= 0.0) {
@@ -1992,12 +2019,16 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// Over a fall record the line is the soft lip (fall_level): the upper level up to the
 				// lip, then curving over and down the face; past the step's segment it only ever
 				// raises the line (a chute starting there keeps its ramp).
+				// Past the lip the bank's fill holds the water's own level, not the curving line
+				// (card straight-falls): the ground beside the curtain is never raised under it.
+				bool face = false;
 				for (const Fall &fa : rv.falls) {
 					if (s < fa.s0 || s > fa.lip + fa.run) {
 						continue;
 					}
 					double fl = fall_level(s - fa.lip, fa.top, fa.bottom, rv.depth);
 					L = s <= fa.s1 ? fl : std::max(L, fl);
+					face = face || s > fa.lip;
 				}
 				double hw = rv.hw;
 				double c, f = -1e30;
@@ -2014,7 +2045,8 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv, s);
 					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
-					f = std::min(c, L + 0.08 - std::max(0.0, x - shoulder) * 0.7);
+					double held = face ? std::min(L, Lw) : L;
+					f = std::min(c, held + 0.08 - std::max(0.0, x - shoulder) * 0.7);
 				}
 				// A filled gap (River::fill, GAP_M): the ground beside the channel stands at the gap's
 				// top out to GAP_SHOULDER_M past the water, then falls away; the cut still shapes the

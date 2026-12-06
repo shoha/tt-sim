@@ -11,9 +11,11 @@ extends RefCounted
 ## and one level per point. Every run of equal levels is one WaterBody.river at that level.
 ## Consecutive reaches share the midpoint of the segment their levels step across, where the
 ## derive's water changes level (the carve's water takes the nearer point's reach), and where a
-## step of CHUTE_MAX_M or more puts its fall record; WaterGeometry's flush end cuts each reach
+## step of CHUTE_MAX_M or more, or a steep one of FALL_MIN or more (card straight-falls,
+## terra_stages.h STEEP_STEP_*), puts its fall record; WaterGeometry's flush end cuts each reach
 ## there. Every body is marked WaterBody.chutes: a step of FALL_MIN up to CHUTE_MAX_M is a chute
-## the derive carves as a ramp (card terraform-p2-chutes), drawn as a riffle (WaterFalls.is_chute).
+## the derive carves as a ramp (card terraform-p2-chutes), drawn as a riffle (WaterFalls.is_chute),
+## but a reach whose step down has a fall record is not: that step is a fall (WaterFalls.is_drop).
 ## Within a reach the line keeps every LINE_STRIDE-th point (about 1 m; today's control lines are
 ## 2 m apart), since WaterGeometry smooths and rasterises the control line itself. Every point
 ## has the record's half width; the depth class the nearest to the primitive's depth (ties
@@ -71,7 +73,10 @@ static func bodies(records: Dictionary, falls: PackedFloat32Array, doc: MapDocum
 		next += 1
 		out.append(body)
 	if rivers > MapDocument.MAX_RIVERS:
-		return {"error": "too many rivers (%d reaches, the cap is %d)" % [rivers, MapDocument.MAX_RIVERS]}
+		return {
+			"error":
+			"too many rivers (%d reaches, the cap is %d)" % [rivers, MapDocument.MAX_RIVERS]
+		}
 	if out.size() > MapDocument.MAX_WATER_BODIES:
 		return {
 			"error":
@@ -136,7 +141,7 @@ static func river_reaches(
 		var body := WaterBody.river(
 			first_id + out.size(), pts, widths, depth as WaterBody.Depth, levels[run.x]
 		)
-		body.chutes = true
+		body.chutes = k == runs.size() - 1 or not _step_falls(inside, run.y, falls)
 		out.append(body)
 	if not out.is_empty():
 		out[0].beyond_up = split.up
@@ -381,6 +386,15 @@ static func _step_point(inside: PackedVector2Array, i: int, falls: PackedFloat32
 		if f.distance_to(mid) <= FALL_MATCH_M:
 			return f
 	return mid
+
+
+## Whether a fall record sits on the step from inside[i] to inside[i + 1] (at its midpoint).
+static func _step_falls(inside: PackedVector2Array, i: int, falls: PackedFloat32Array) -> bool:
+	var mid := (inside[i] + inside[i + 1]) * 0.5
+	for k in range(0, falls.size() - 6, 7):
+		if Vector2(falls[k], falls[k + 1]).distance_to(mid) <= FALL_MATCH_M:
+			return true
+	return false
 
 
 ## A primitive's float `index` (its depth), or `fallback` without one.
