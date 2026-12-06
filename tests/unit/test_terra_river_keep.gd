@@ -6,12 +6,18 @@ extends GutTest
 ## then the game's deferred release (end_river, _release, _release_frame, the conversion, _finish)
 ## stepped frame by frame until the session settles. The held derive's levels, the document's drawn
 ## river and the written bodies are traced to `TRACE` (the runner's output filter hides prints).
+## The sculpted case (card fall-release, 2026-12-03) builds the tier as the Sculpt tool's Tier
+## stroke does (a run of tier dabs round three sides of the film's rectangle) and sweeps where the
+## pen stops on it: a river whose source lies on the tier keeps the tier's level from its source to
+## the lip, then falls, wherever on the tier the pen stops.
 
 const TIER_Y := 1.5
 const CELLS := Vector2i(64, 64)
 const TRACE := "user://river_keep_trace.txt"
 ## The stations traced and compared along the stroke (map XZ indices into _stroke()).
 const STATIONS := 7
+## Where the pen stops on the sculpted tier (map z): its front half, middle, near and at its back.
+const STOPS: Array[float] = [-30.0, -32.0, -34.0, -35.5]
 
 var _rig: TerraRig = null
 var _cap := TerraBridgeLive.handover_cap_usec
@@ -32,31 +38,15 @@ func test_a_river_drawn_up_onto_a_tier_keeps_its_fall_through_the_release() -> v
 		return
 	TerraCore.switch_override = true
 	TerraBridgeLive.handover_cap_usec = 60000000
-	_rig = await _tier_rig()
+	_rig = await _tier_rig(_corpus_tier())
 	assert_true(await TerraRig.settle(get_tree(), [_rig]), "the load settles")
 	var e := _rig.editor
 	var te := e.terra
 	var s := te.session()
 	var doc := e.document
-	te.water_live.on = true
-	te.water_live.defer = true
 	var pts := _stroke()
 	var hw := 1.5 * e.map_scale()
-	assert_true(te.water_live.begin("river", 1, _at(e, pts[0])), "the press is live")
-	var line := PackedVector2Array()
-	for p in pts:
-		var w := _at(e, p)
-		line.append(Vector2(w.x, w.z))
-		te.water_live.river_frame(line, hw)
-		te.step()
-		await get_tree().process_frame
-	# The hand rests at the top until the held derive has landed.
-	for i in 120:
-		if not s.held_pending() and not bool(s._derive.call("is_busy")):
-			break
-		te.water_live.river_frame(line, hw)
-		te.step()
-		await get_tree().process_frame
+	var line := await _hold(pts)
 	var held_derive: RefCounted = s._derive
 	var held := _river(held_derive)
 	_trace("hold end", doc, held, pts)
@@ -92,26 +82,72 @@ func test_a_river_drawn_up_onto_a_tier_keeps_its_fall_through_the_release() -> v
 	)
 
 
-## A flat 64-cell map with a level tier 1.5 m high at x -8..8, z -36..-29 (map metres).
-func _tier_rig() -> TerraRig:
+func test_a_river_onto_a_sculpted_tier_keeps_its_fall_wherever_the_pen_stops() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraCore.switch_override = true
+	TerraBridgeLive.handover_cap_usec = 60000000
+	var failed := PackedStringArray()
+	for stop: float in STOPS:
+		_rig = await _tier_rig(_sculpt_tier())
+		assert_true(await TerraRig.settle(get_tree(), [_rig]), "the load settles")
+		var pts := _stroke(stop)
+		await _hold(pts)
+		var held := _river(_rig.editor.terra.session()._derive)
+		var lv: PackedFloat32Array = held.get("level", PackedFloat32Array())
+		_trace("sculpted tier, pen at z %.1f:" % stop, _rig.editor.document, held, pts)
+		var ground := PackedStringArray()
+		for i in 21:
+			var z := -27.0 - 0.5 * i
+			ground.append("%.1f:%.2f" % [z, _at(_rig.editor, Vector2(0.0, z)).y])
+		_log.append("  ground at x 0: %s" % " ".join(ground))
+		_log.append("  levels: %s" % " ".join(Array(lv).map(func(v: float) -> String: return "%.2f" % v)))
+		if not (_fall(lv) > 1.0 and _top(lv) > TIER_Y - 0.4):
+			failed.append("z %.1f (fall %.2f, source %.2f)" % [stop, _fall(lv), _top(lv)])
+		_rig.root.free()
+		_rig = null
+	_write()
+	assert_eq(failed.size(), 0, "held falls kept at every stop; lost at %s" % ", ".join(failed))
+
+
+## A flat 64-cell map with the level prim `tier` (map metres) on its plane.
+func _tier_rig(tier: PackedFloat32Array) -> TerraRig:
 	var rig := TerraRig.new()
 	rig.doc = MapDocument.create_flat(CELLS, "grass", "v", 3)
 	var c := TerraCorpus.new()
 	c.map_doc = rig.doc
 	rig.doc.terra = c.terra
 	c.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
-	var tier := PackedFloat32Array()
-	for z: float in [-34.0, -32.5, -31.0]:
-		tier.append_array(PackedFloat32Array([-6.0, z, 6.0, z, 2.5, TIER_Y, 0.0, 1]))
 	c.add(TerraCorpus.LEVEL, tier)
 	rig.root = await MapSourceLoader.new(get_tree()).build_async("", rig.doc)
 	rig._edit_under(self)
 	return rig
 
 
-## The l stroke in map XZ at 0.3 m: from the meadow at z -11 up onto the tier at z -34.
-static func _stroke() -> PackedVector2Array:
-	var corners := [Vector2(0, -11), Vector2(1, -19), Vector2(0.5, -27), Vector2(0, -34)]
+## A level tier 1.5 m high at x -8..8, z -36..-29: three tier dabs of radius 2.5 across it.
+static func _corpus_tier() -> PackedFloat32Array:
+	var tier := PackedFloat32Array()
+	for z: float in [-34.0, -32.5, -31.0]:
+		tier.append_array(PackedFloat32Array([-6.0, z, 6.0, z, 2.5, TIER_Y, 0.0, 1]))
+	return tier
+
+
+## The film's Sculpt Tier stroke: radius 3 round [-8,-36] -> [8,-36] -> [8,-29] -> [-8,-29].
+static func _sculpt_tier() -> PackedFloat32Array:
+	var corners := [Vector2(-8, -36), Vector2(8, -36), Vector2(8, -29), Vector2(-8, -29)]
+	var tier := PackedFloat32Array()
+	for k in range(1, corners.size()):
+		var a: Vector2 = corners[k - 1]
+		var b: Vector2 = corners[k]
+		tier.append_array(PackedFloat32Array([a.x, a.y, b.x, b.y, 3.0, TIER_Y, 0.0, 1]))
+	return tier
+
+
+## The l stroke in map XZ at 0.3 m: from the meadow at z -11 up onto the tier, the pen stopping at
+## z `stop`.
+static func _stroke(stop := -34.0) -> PackedVector2Array:
+	var corners := [Vector2(0, -11), Vector2(1, -19), Vector2(0.5, -27), Vector2(0, stop)]
 	var out := PackedVector2Array([corners[0]])
 	for k in range(1, corners.size()):
 		var a: Vector2 = corners[k - 1]
@@ -120,6 +156,32 @@ static func _stroke() -> PackedVector2Array:
 		for i in range(1, steps + 1):
 			out.append(a.lerp(b, float(i) / steps))
 	return out
+
+
+## Draws `pts` as a hand does (the press, one pointer sample per frame), then rests at the top
+## until the held derive has landed. Returns the held line (world XZ).
+func _hold(pts: PackedVector2Array) -> PackedVector2Array:
+	var e := _rig.editor
+	var te := e.terra
+	var s := te.session()
+	te.water_live.on = true
+	te.water_live.defer = true
+	var hw := 1.5 * e.map_scale()
+	assert_true(te.water_live.begin("river", 1, _at(e, pts[0])), "the press is live")
+	var line := PackedVector2Array()
+	for p in pts:
+		var w := _at(e, p)
+		line.append(Vector2(w.x, w.z))
+		te.water_live.river_frame(line, hw)
+		te.step()
+		await get_tree().process_frame
+	for i in 120:
+		if not s.held_pending() and not bool(s._derive.call("is_busy")):
+			break
+		te.water_live.river_frame(line, hw)
+		te.step()
+		await get_tree().process_frame
+	return line
 
 
 ## World point of map XZ `p` on the ground as drawn now.
@@ -136,12 +198,12 @@ static func _river(n: RefCounted) -> Dictionary:
 static func _fall(levels: PackedFloat32Array) -> float:
 	if levels.is_empty():
 		return 0.0
-	var lo := INF
-	var hi := -INF
-	for v in levels:
-		lo = minf(lo, v)
-		hi = maxf(hi, v)
-	return hi - lo
+	return _top(levels) - Array(levels).min()
+
+
+## The highest level: the source reach of a river that falls off a tier.
+static func _top(levels: PackedFloat32Array) -> float:
+	return Array(levels).max() if not levels.is_empty() else -INF
 
 
 ## Logs the drawn river prim (its size, head and tail floats) and the river record's levels.

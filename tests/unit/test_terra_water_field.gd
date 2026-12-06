@@ -11,8 +11,10 @@ extends GutTest
 ## update equals a whole build.
 
 ## Shares of the samples wet in either field that may be wet in only one (the waterline band: the
-## derive's carve and the bridged profile place the bank a sample apart in places).
-const WET_DISAGREE_MAX := 0.06
+## derive's carve and the bridged profile place the bank a sample apart in places). 0.065 since
+## card fall-release (corpus river 8 holds its source reach 0.6 m higher once the notch is
+## bridged: 165 of 2706 against main's 159 of 2711).
+const WET_DISAGREE_MAX := 0.065
 ## The mean and 95th percentile surface difference (m) over samples wet in both and no film in the
 ## bridged field (measured on the corpus 2026-11-29: mean 0.012, p95 0.100, max 0.21).
 const LEVEL_MEAN_MAX := 0.03
@@ -81,24 +83,27 @@ func test_the_derived_field_equals_the_bridged_one() -> void:
 	mean /= maxf(diffs.size(), 1.0)
 	var p95 := diffs[int(diffs.size() * 0.95)] if not diffs.is_empty() else 0.0
 	var share := float(only) / maxf(either, 1.0)
-	gut.p(
-		(
+	(
+		gut
+		. p(
 			(
-				"wet either %d, only one %d (%.3f), bridged film %d (water there %d), both %d: level"
-				+ " mean %.4f p95 %.4f max %.4f; %s"
+				(
+					"wet either %d, only one %d (%.3f), bridged film %d (water there %d), both %d: level"
+					+ " mean %.4f p95 %.4f max %.4f; %s"
+				)
+				% [
+					either,
+					only,
+					share,
+					films,
+					held,
+					diffs.size(),
+					mean,
+					p95,
+					diffs[-1] if diffs else 0.0,
+					derived.timings
+				]
 			)
-			% [
-				either,
-				only,
-				share,
-				films,
-				held,
-				diffs.size(),
-				mean,
-				p95,
-				diffs[-1] if diffs else 0.0,
-				derived.timings
-			]
 		)
 	)
 	assert_gte(
@@ -193,7 +198,9 @@ func test_the_carve_s_fall_line_is_the_soft_lip() -> void:
 			var foot := WaterCarve.fall_foot(drop, depth)
 			for i in int((foot + 1.5) / 0.02):
 				var x := -0.5 + i * 0.02
-				var want := WaterCarve.fall_shape(x, 10.0, 10.0 - drop, depth).x if x > 0.0 else 10.0
+				var want := (
+					WaterCarve.fall_shape(x, 10.0, 10.0 - drop, depth).x if x > 0.0 else 10.0
+				)
 				var got: float = n.call("fall_level", x, 10.0, 10.0 - drop, depth)
 				worst = maxf(worst, absf(got - want))
 	gut.p("largest native - GDScript difference %.6f m" % worst)
