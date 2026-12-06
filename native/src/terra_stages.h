@@ -50,6 +50,14 @@ constexpr double MIN_REACH_M = 6.0;
 // the gap). A wider valley keeps the drawn order's rule: drawn down into it, a fall; drawn up out of
 // it, a carve at the level the river started at. Start: 4 m, fall-release's NOTCH_M.
 constexpr double GAP_M = 4.0;
+// A held river's look-ahead (card held-today): the held frame's data asks the gap fill to read the
+// ground a reach past the pen (TerraWaterLive.AHEAD_M, GAP_M + 0.5) along the line's direction over
+// its last AHEAD_BACK_M, so a gap whose far rim the pen has not reached yet is bridged while held as
+// the finished river bridges it, instead of showing a fall there until the pen crosses it.
+constexpr double AHEAD_BACK_M = 1.5;
+// The drawn river's flow slot (d[2]) at or under this tags a held frame's look-ahead: its reach is
+// AHEAD_TAG - d[2] map metres (a saved map's slot is 1, 0 or -1, never a look-ahead).
+constexpr float AHEAD_TAG = -100.0f;
 // River::fill where the course crosses no filled gap.
 constexpr float NO_GAP_FILL = -1e30f;
 // A filled gap's ground holds its top this far past the water on either side, then falls away at
@@ -147,6 +155,11 @@ struct River {
 	std::vector<float> fill;
 	bool flipped = false; // l runs against the drawn order (a kind 4 course only)
 	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
+	// A held frame's look-ahead (card held-today): the reach (map metres) the gap fill reads past the
+	// line's end along its end direction, 0 for none (every settled river); see AHEAD_BACK_M.
+	double ahead = 0.0;
+	// Whether the look-ahead changed this solve (a gap at the tip filled that the line alone leaves).
+	bool ahead_used = false;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
