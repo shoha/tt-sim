@@ -16,6 +16,9 @@ const FALL_MIN_M := 0.75
 const CHUTE_MAX_M := 2.5
 ## The derive's smallest riffle, the dead band's floor (native/src/terra_stages.h).
 const REACH_DEAD_BAND_M := 0.5
+## A line point this close to a fall record lies on its face (dry by design; the record is the
+## step segment's midpoint, the profile's points 0.25 m apart).
+const FALL_FACE_M := 0.75
 ## Layout lines (metres on the corpus's 61 m drawing).
 const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const OVER_RISE := [Vector2(9, 41), Vector2(15, 40), Vector2(21, 40), Vector2(27, 40.5)]
@@ -300,6 +303,14 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 	)
 
 
+## Whether `p` lies on a fall's face: within FALL_FACE_M of a record of `falls` (7 floats each).
+static func _near_fall(falls: PackedFloat32Array, p: Vector2) -> bool:
+	for k in range(0, falls.size() - 6, 7):
+		if p.distance_to(Vector2(falls[k], falls[k + 1])) <= FALL_FACE_M:
+			return true
+	return false
+
+
 ## The receiver record `r`'s level at its point nearest `p`.
 func _level_near(r: Dictionary, p: Vector2) -> float:
 	var pts: PackedFloat32Array = r.pts
@@ -339,10 +350,15 @@ func test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	var s := rig.session()
 	var over := _record(rig, rise)
 	var pts: PackedFloat32Array = over.pts
+	var falls: PackedFloat32Array = s.settled_derive().call("falls")
 	var dry := 0
 	var top := -INF
 	for k in range(0, pts.size() - 1, 2):
 		top = maxf(top, s.height_at(pts[k], pts[k + 1]))
+		# A fall's face is dry by design (card straight-falls: the river's steep 0.9 m step into
+		# its receiver is a fall now, not a chute whose ramp water covered the face).
+		if _near_fall(falls, Vector2(pts[k], pts[k + 1])):
+			continue
 		if s.water_at(pts[k], pts[k + 1]) <= s.height_at(pts[k], pts[k + 1]) + 1e-3:
 			dry += 1
 	var start_level: float = (over.level as PackedFloat32Array)[0]

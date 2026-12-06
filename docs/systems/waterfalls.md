@@ -36,6 +36,16 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
 
 ## Model
 
+- **The terraforming core's rule (card straight-falls, 2026-12-06, `terra 31 steep steps fall`):**
+  the derive's water (`WaterBody.chutes`) makes a fall record of every step of 2.5 m
+  (`CHUTE_MAX_M`) or more and of every step of 0.75 m up to it whose ground is steep: it falls 0.8
+  per metre or more over some 0.5 m of arc within 1.5 m of the step (`STEEP_STEP_SLOPE`,
+  `STEEP_STEP_WINDOW_M`, `FALL_RUN` in `native/src/terra_stages.h`; a Sculpt Tier face). Any other
+  step of 0.75 m up to 2.5 m is a chute (a ramp of fast water drawn as a riffle), so a river off a
+  lone ledge falls straight down and one down an even slope runs its chutes. The bridge marks the
+  reach above a fall record `chutes = false`, so `is_drop` is true for it; past the lip the carve
+  never raises the ground beside the curtain. The numbers and the before/after profiles are in
+  [terraform.md](terraform.md) ("A steep step falls straight down").
 - **The rule (phase 4c, P4c-1, 2026-10-04; `WaterFalls` and `WaterFallPlan`,
   `utils/water_falls.gd` and `utils/water_fall_plan.gd`, pure):** a river drawn across a steep
   drop falls there by itself, a small drop stays a riffle, and there is no control. The decision

@@ -165,6 +165,24 @@ low-falls tests pin.
   not (rule 1 carves it). A wider gap follows rule 1. `water_records` gives each river's
   `gap_fill`; `tests/unit/test_terra_river_direction.gd` holds the rules (the c and l strokes, the
   tier's foot, 2 m and 8 m gaps).
+- **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
+  steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
+  chute, when the ground under the course (after the gap fill, so a ledge with other raised ground
+  within `GAP_M` is still rule 2's) falls `STEEP_STEP_SLOPE` (0.8 per metre, 39 degrees) or more over
+  some `STEEP_STEP_WINDOW_M` (0.5 m) of arc within `FALL_RUN` (1.5 m) of the step's shared point
+  (`steep_step` in `solve_river`). A Sculpt Tier face reads about 1.27 per metre of its height (0.95 for a
+  0.75 m tier, 1.96 for 1.5 m); the even slopes the reaches rule gathers into chutes read their own slope
+  (0.15 to 0.25), so they stay chutes, as do tall steps' rules (2.5 m or more: a fall either way). Past
+  any fall's lip the bank's fill holds the lower reach's level, not the soft lip's curving line, so the
+  ground beside the curtain is never raised (`carve_rect`, `face`). Before it the film's scene c (a river
+  off a 1.5 m Sculpt Tier outline) stepped 2.15 m as a chute: the meadow beside the channel was raised up
+  to 1.33 m and sloped back down over 3.75 m (the "ramp"); now it is one fall record and the ground
+  below the lip is not raised at all (0.00 m, on the line and 1.9 m either side; a 3 m ledge's fall had
+  raised its banks 0.99 m under the curtain). The bridge marks a reach whose step down has a fall
+  record `chutes = false`, so `WaterFalls.is_drop` draws it as a fall. The corpus digests: no river's
+  levels, falls or chutes moved (WL, LN, falls the same); the ground beside its tall falls did (H1, H2
+  and what reads them). `tests/unit/test_terra_straight_falls.gd` holds it (scene c, lone 1, 1.5, 2.4
+  and 3 m ledges, a 0.6 m one under `FALL_MIN`, a 0.25 slope that stays chutes).
 - **Its step grammar is kind 4's** (W1b): each reach stands its dead band under its top (a head or
   a fall's foot, with no arc behind it, reads the ground `LEAD_M` 6 m ahead: no brim-full head, a
   plunge pool under a fall); a reach shorter than 6 m runs on as the reach the ground would start
