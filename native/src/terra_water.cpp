@@ -1482,7 +1482,7 @@ static void anchored_down(std::vector<double> &lv, const std::vector<double> &s,
 /// `raw` plus RIVER_FREEBOARD, or NO_GAP_FILL; empty when nothing was filled). The gaps are
 /// found by the closing (a running maximum, then a running minimum, over GAP_M of arc) of the ground
 /// along the course. Past the mouth the ground stays at the mouth's, so a profile falling to its
-/// mouth is unchanged there; before the start it is open. solve_river puts the ground behind the
+/// mouth is unchanged there; before the start likewise (no rim past the first point). solve_river puts the ground behind the
 /// source (gap_lead) first, so a source in a gap between two rims is on the filled gap (a pen
 /// pressed in a tier outline's gap is on the tier) and one at the foot of a single rise is not.
 static std::vector<double> fill_gaps(const std::vector<double> &raw, const std::vector<double> &s,
@@ -1515,6 +1515,15 @@ static std::vector<double> fill_gaps(const std::vector<double> &raw, const std::
 		}
 		if (s[n - 1] - s[k] < h) {
 			v = std::min(v, tail[k]);
+		}
+		// Before the start likewise: no rim stands past the first point (for a river, the far end of
+		// the ground read behind its source, gap_lead), so a dip near the start needs its rim inside.
+		if (s[k] - s[0] < h) {
+			double head = raw[0];
+			for (int j = 1; j <= k; j++) {
+				head = std::max(head, raw[j]);
+			}
+			v = std::min(v, head);
 		}
 		out[k] = std::max(raw[k], v);
 	}
