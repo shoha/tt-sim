@@ -3,16 +3,18 @@ extends RefCounted
 ## The Water tool on terrain primitives (card terraform-p2-water; docs/systems/terraform.md
 ## "Tools"): with the terraforming core active, a river release, a pond stroke and a water erase
 ## are each one TerraEditor gesture of river (kind 4) and pond (kind 5) edits, and the derive does
-## the rest: levels found downhill, the bed carved, an uphill stroke flipped, ends joined at the
-## receiver's level, falls of FALL_MIN or more and riffles under it, a line over a rise cut
-## through. The bridge writes the derived water and WaterEditor.land_external dresses it (wet
+## the rest: levels found from the press (the drawn order is the flow: drawn up into high ground the
+## bed is carved through it, drawn down off it the river falls), ends joined at the receiver's
+## level, falls of FALL_MIN or more and riffles under it, a gap under GAP_M between two raised
+## grounds filled. The bridge writes the derived water and WaterEditor.land_external dresses it (wet
 ## dressing, AuthoredWater, wet rocks, the crossing follow, regrowth); its record becomes the
 ## gesture's water side (TerraEditor._land keeps it, undo and redo apply its props rows).
 ## Part of TerraEditor (`TerraEditor.water_tools`), split out by tool as each card adds its own.
 ##
 ## River. The drawn line (WaterBrush: smoothed, through_rises) in map XZ, one `add` of a drawn
-## river (kind 18, card water-data-model: [width, depth, flow, x, z...], drawn_river_data() and
-## flow_sign()) with the brush's width and the tile's depth (WaterBody.DEPTH_M): the derive
+## river (kind 18, card water-data-model: [width, depth, flow, x, z...], drawn_river_data(); the
+## drawn order is the flow, card river-direction) with the brush's width and the tile's depth
+## (WaterBody.DEPTH_M): the derive
 ## conditions the line itself (within half a half-width) and builds its reaches from the pressed end
 ## by the generators' grammar (kind 4's falls, chutes and riffles), so the live build (W2) can hold
 ## it. Points past the map edge are kept: the bridge makes them
@@ -53,10 +55,6 @@ const ERASE_LABEL := "Erase water"
 const MIN_REACH_M := 6.0
 const REACH_DEAD_BAND_M := 0.5
 const LEVEL_QUANTUM_M := 0.05
-## A drawn river's flow sign is decided once its ends differ by at least this in ground height
-## (flow_sign(); the probe water-live-data's rule); under it the derive compares the ends itself.
-## The derive lets the ground overrule a stored sign only past FLOW_GUARD_M (terra_stages.h).
-const FLOW_DECIDE_M := 0.15
 ## A pond or erase stroke's frames merge into one capsule while the merged one stays within this
 ## share of the brush radius of the frames' capsules (with_capsule()): 2 %, 6 cm on a 3 m brush, a
 ## quarter of the document's 0.25 m sample step.
@@ -127,8 +125,7 @@ func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth:
 	last_river = {"reach_bound": bound}
 	# Read before the add, as the off plan reads the water beside the stroke without its own.
 	var hints := end_hints(e.document, points, widths, ground)
-	var flow := flow_sign(ground)
-	var data := drawn_river_data(points, widths, WaterBody.DEPTH_M[clampi(depth, 0, 2)], flow)
+	var data := drawn_river_data(points, widths, WaterBody.DEPTH_M[clampi(depth, 0, 2)])
 	te.begin_gesture()
 	var id := te.edit({"op": "add", "kind": TerraCore.RIVER_DRAWN, "data": data})
 	if id < 0:
@@ -156,26 +153,14 @@ static func river_data(
 
 
 ## Drawn river primitive data (kind 18) for `points` as drawn (map XZ) with half-widths `widths`:
-## the widest half-width as the width, `depth_m`, the flow sign `flow` (flow_sign()), then the
-## points. Pure.
+## the widest half-width as the width, `depth_m`, the flow slot (always 1: the derive reads none,
+## the drawn order is the flow; card river-direction), then the points. Pure.
 static func drawn_river_data(
-	points: PackedVector2Array, widths: PackedFloat32Array, depth_m: float, flow: int
+	points: PackedVector2Array, widths: PackedFloat32Array, depth_m: float
 ) -> PackedFloat32Array:
 	var data := river_data(points, widths, depth_m)
-	data.insert(2, float(signi(flow)))
+	data.insert(2, 1.0)
 	return data
-
-
-## The flow sign of a line drawn over ground heights `ground` (one per point, drawn order): +1 when
-## its start stands at least FLOW_DECIDE_M over its end (drawn downstream), -1 when under it by as
-## much, else 0 (the derive compares the ends itself). Pure.
-static func flow_sign(ground: PackedFloat32Array) -> int:
-	if ground.size() < 2:
-		return 0
-	var drop := ground[0] - ground[ground.size() - 1]
-	if drop >= FLOW_DECIDE_M:
-		return 1
-	return -1 if drop <= -FLOW_DECIDE_M else 0
 
 
 ## The most reaches the derive can make of a river along `points` (map XZ) over ground heights

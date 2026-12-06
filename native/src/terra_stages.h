@@ -43,9 +43,19 @@ constexpr double REACH_DEAD_BAND_M = 0.5;
 constexpr double REACH_DEAD_BAND_MAX_M = 0.7;
 constexpr double REACH_TARGET_M = 8.0;
 constexpr double MIN_REACH_M = 6.0;
-// A drawn river's stored flow sign holds unless the ground at its ends contradicts it by more than
-// this (water_topology: the guard against a sign decided on a misleading start).
-constexpr double FLOW_GUARD_M = 0.5;
+// A gap along a drawn river's course between two raised grounds narrower than this (at its rims)
+// and at least FALL_MIN deep is FILLED (card river-direction, board item 171, rule 2): the river's
+// level and the ground beside its channel are raised to the gap's higher rim, so a river off a
+// Sculpt Tier outline runs across the outline's gap on raised ground (no aqueduct, no trench in
+// the gap). A wider valley keeps the drawn order's rule: drawn down into it, a fall; drawn up out of
+// it, a carve at the level the river started at. Start: 4 m, fall-release's NOTCH_M.
+constexpr double GAP_M = 4.0;
+// River::fill where the course crosses no filled gap.
+constexpr float NO_GAP_FILL = -1e30f;
+// A filled gap's ground holds its top this far past the water on either side, then falls away at
+// GAP_SIDE_SLOPE (a causeway's side, within the carve's reach).
+constexpr double GAP_SHOULDER_M = 1.5;
+constexpr double GAP_SIDE_SLOPE = 0.7;
 // A fall is a drop of FALL_MIN within FALL_RUN of arc (a sharp step), pinned as one step before
 // the conditioner runs (which never touches a fall-sized step); after a fall the next one waits
 // FALL_GAP of arc, so a hillside gets one or two confident falls with riffles between, not a stair
@@ -111,7 +121,7 @@ struct Fall {
 struct River {
 	int id = 0;
 	Line drawn; // the author's line, resampled, as drawn
-	Line l; // the line downstream (flipped when drawn uphill)
+	Line l; // the line downstream (a kind 4 course flipped when drawn uphill; kind 18 as drawn)
 	double hw = 1.0, depth = 0.5;
 	std::vector<float> level; // per point of l
 	std::vector<float> chute; // per point of l: the carve's level line (the level, eased down each chute)
@@ -120,8 +130,10 @@ struct River {
 	Rect rect; // samples it can change
 	Rect sample_rect; // samples its solve reads
 	std::vector<double> rx, rz; // the points its solve reads bilinearly (the exact hit test)
-	int flow = 0; // the stored flow sign (kind 18: +1 drawn order is downstream, -1 reversed; 0 auto)
-	bool flipped = false; // l runs against the drawn order
+	// Per point of l: the ground top a filled gap is raised to (GAP_M; the bridged level plus the
+	// freeboard), or -1e30 where the course crosses no filled gap. Empty when it crosses none.
+	std::vector<float> fill;
+	bool flipped = false; // l runs against the drawn order (a kind 4 course only)
 	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
 };
 
@@ -190,10 +202,11 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 std::vector<float> condition_window(const float *pts, int count, double hw);
 /// The river course (the drawn Line the derive builds, before any flip) of a river primitive.
 Line river_course(const Prim &p);
-/// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order. With
-/// `hold_drawn` (a held derive) a drawn river takes its direction from its stored flow sign, never
-/// from the ground, so it cannot flip while held.
-void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn = false);
+/// Sets each river's downstream line, finds receivers and the solve order. A drawn river (kind 18)
+/// flows in its drawn order, always (card river-direction, board item 171, rule 1: drawn from low
+/// ground up into high, it is carved through at the level it started at; drawn from high down to
+/// low, it falls); a generator's course (kind 4) drawn uphill (from H0 at its ends) is flipped.
+void water_topology(Water &w, const Grid &g, const float *H0);
 void solve_pond(Pond &p, const Grid &g, const float *H0);
 /// Pond `pi`'s level as its rim holds it once the rivers that do not flow into it are carved
 /// (card terraform-p3-water, GAP-P2: a pond across a river's bank stood over the carved bank): the

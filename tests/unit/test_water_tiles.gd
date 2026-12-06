@@ -83,8 +83,7 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 	var pool := TerraWaterTools.drawn_river_data(
 		PackedVector2Array([Vector2(0.0, -10.0), Vector2(0.1, -10.0)]),
 		PackedFloat32Array([1.5, 1.5]),
-		0.5,
-		0
+		0.5
 	)
 	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, pool)
 	var out: Dictionary = n.call("derive")
@@ -97,7 +96,7 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 	var line := PackedVector2Array()
 	for k in 40:
 		line.append(Vector2(2.0 * sin(k * 0.1), -10.0 + k * 0.6))
-	var river := TerraWaterTools.drawn_river_data(line, PackedFloat32Array([1.5]), 0.5, 1)
+	var river := TerraWaterTools.drawn_river_data(line, PackedFloat32Array([1.5]), 0.5)
 	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, river)
 	out = n.call("derive")
 	assert_true((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "the river moved the level")
@@ -210,7 +209,9 @@ func _wet_point(doc: MapDocument) -> Vector2:
 	var half := doc.extent_m() * 0.5
 	for j in 40:
 		for i in 40:
-			var p := Vector2(-half.x + (i + 0.5) * half.x / 20.0, -half.y + (j + 0.5) * half.y / 20.0)
+			var p := Vector2(
+				-half.x + (i + 0.5) * half.x / 20.0, -half.y + (j + 0.5) * half.y / 20.0
+			)
 			var level := WaterGeometry.level_at(doc, p, -1, courses)
 			var ground := float(ground_of.call(p))
 			if level != WaterGeometry.DRY and level > ground + 0.3:

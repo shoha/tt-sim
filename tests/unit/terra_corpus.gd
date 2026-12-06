@@ -142,7 +142,7 @@ static func add_river(terra: TerraDoc, kind: int, line: PackedVector2Array) -> v
 	var dense := PackedVector2Array()
 	for k in range(0, pts.size() - 1, 2):
 		dense.append(Vector2(pts[k], pts[k + 1]))
-	terra.add(kind, TerraWaterTools.drawn_river_data(dense, w, 0.6, 1))
+	terra.add(kind, TerraWaterTools.drawn_river_data(dense, w, 0.6))
 
 
 ## Layout polyline `pts` (x, z pairs) resampled every 0.6 layout metres, as a pointer records a
@@ -292,7 +292,9 @@ static func water_law(d: Object, doc: MapDocument, tol: float) -> Dictionary:
 		out.wet += 1
 		if levels.has(wl[i]):
 			continue
-		var err := _line_error(ramps, Vector2(i % w, i / w) * step - ext * 0.5, wl[i], step.length())
+		var err := _line_error(
+			ramps, Vector2(i % w, i / w) * step - ext * 0.5, wl[i], step.length()
+		)
 		if err <= tol:
 			out.ramp += 1
 			on_line[i] = 1

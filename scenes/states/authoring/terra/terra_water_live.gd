@@ -81,8 +81,6 @@ var _ending := false
 var _id := -1
 var _depth := 1
 var _sent := PackedFloat32Array()
-## River: the flow sign once decided (0: not yet).
-var _flow := 0
 ## Pond: the stroke's capsules, their merge run, the data before the stroke (the depth, and the
 ## capsules of the dabbed pond pressed inside) and whether the capsules grew since the last send.
 var _dabs := PackedFloat32Array()
@@ -152,7 +150,6 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	_kind = kind
 	_depth = depth
 	_sent = PackedFloat32Array()
-	_flow = 0
 	_dabs = PackedFloat32Array()
 	_run = {}
 	_grew = false
@@ -306,7 +303,7 @@ func step() -> void:
 
 ## The drawn river's data (kind 18) for `line` (world XZ) `half_width` wide: the line as drawn,
 ## or the pool at the press while it is shorter than StrokePath.MIN_LENGTH_M (see the header). The
-## flow sign is decided once, from the ground the stroke started from at its ends.
+## drawn order is the flow (card river-direction): the press is the source, held or settled.
 func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Array:
 	var e := _terra()._editor()
 	var w := clampf(
@@ -324,15 +321,7 @@ func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Arr
 			tip = _press + Vector2(POOL_STUB_M, 0.0)
 		points = PackedVector2Array([_press, tip])
 		widths = PackedFloat32Array([w, w])
-		return TerraWaterTools.drawn_river_data(points, widths, depth_m, 0)
-	if _flow == 0:
-		var ground_of := WaterBrush.ground_reader(e)
-		_flow = TerraWaterTools.flow_sign(
-			PackedFloat32Array(
-				[float(ground_of.call(line[0])), float(ground_of.call(line[line.size() - 1]))]
-			)
-		)
-	return TerraWaterTools.drawn_river_data(points, widths, depth_m, _flow)
+	return TerraWaterTools.drawn_river_data(points, widths, depth_m)
 
 
 # ============================================================================
@@ -394,7 +383,9 @@ func _release() -> bool:
 	if defer and _id >= 0 and not _sent.is_empty():
 		_ending = true
 		_release_step = 1
-		last_end_usec = {"frame": Engine.get_process_frames(), "release": Time.get_ticks_usec() - t0}
+		last_end_usec = {
+			"frame": Engine.get_process_frames(), "release": Time.get_ticks_usec() - t0
+		}
 		return true
 	te.finish_held()
 	var t1 := Time.get_ticks_usec()

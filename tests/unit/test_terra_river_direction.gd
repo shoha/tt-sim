@@ -1,0 +1,222 @@
+extends GutTest
+## The drawn order is the flow (card river-direction, board item 171, the owner's rules of
+## 2026-12-06): rule 1, a river drawn from low ground up into high is carved through the high
+## ground at the level it started at (no fall, no reversal), and one drawn from high down to low
+## falls; rule 2, a gap narrower than GAP_M (terra_stages.h) between two raised grounds is
+## filled: the ground beside the channel is raised to the gap's higher rim and the river runs
+## across on it at the upper level,
+## while a wider gap follows rule 1 (drawn down into it, a fall). Settled derives of a drawn river
+## (kind 18) over Sculpt Tier strokes (kind 17, the LEVEL prim) on a flat plane, map metres.
+
+const CELLS := Vector2i(64, 64)
+## The Sculpt Tier outline's height (test_terra_river_keep's tier).
+const TIER_Y := 1.5
+## The derive's least fall (terra_stages.h FALL_MIN; WaterFalls.FALL_MIN_DROP_M).
+const FALL_MIN := 0.75
+## The derive's freeboard (terra_stages.h RIVER_FREEBOARD).
+const FREEBOARD := 0.15
+## The gap scenes' platforms: the upper (pressed on) and the lower (the far side of the gap).
+const UPPER_Y := 2.5
+const LOWER_Y := 1.5
+## The river's half width in the gap scenes (TerraCorpus.add_river).
+const HW := 1.4
+
+
+## The c stroke (the film's): from the Sculpt Tier outline's back band down to the meadow. It falls.
+func test_c_a_river_drawn_off_the_tier_falls() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var line := _corners([Vector2(0, -34), Vector2(0.5, -27), Vector2(1, -19), Vector2(0, -11)])
+	var built := _built(_sculpt_tier(), line)
+	var r := _record(built.derive)
+	var lv: PackedFloat32Array = r["level"]
+	gut.p("c: levels %s" % _picks(lv))
+	assert_false(bool(r["flipped"]), "c: runs as drawn")
+	assert_gt(lv[0], TIER_Y - 0.4, "c: the source stands on the tier (%.2f)" % lv[0])
+	assert_gt(lv[0] - lv[-1], 1.0, "c: it falls off the tier (%.2f m)" % (lv[0] - lv[-1]))
+
+
+## The l stroke (the film's, the c line drawn the other way): from the meadow up onto the tier. It
+## is carved through the tier at the meadow's level: no step at all, the levels flat.
+func test_l_a_river_drawn_up_onto_the_tier_carves_through_it() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var line := _corners([Vector2(0, -11), Vector2(1, -19), Vector2(0.5, -27), Vector2(0, -34)])
+	var built := _built(_sculpt_tier(), line)
+	var r := _record(built.derive)
+	var lv: PackedFloat32Array = r["level"]
+	gut.p("l: levels %s" % _picks(lv))
+	assert_false(bool(r["flipped"]), "l: runs as drawn, never reversed")
+	assert_eq(int(r["falls"]), 0, "l: no fall")
+	assert_lt(_span(lv), FALL_MIN, "l: no step a fall could part (%.2f m)" % _span(lv))
+	assert_almost_eq(lv[0], -FREEBOARD, 0.06, "l: the level is the meadow's, where it started")
+	# The channel is cut through the tier: the bed on the tier stands under the meadow's level.
+	var bed := _h2(built, Vector2(0.3, -30.0))
+	assert_lt(bed, 0.0, "l: the bed is carved through the tier (%.2f)" % bed)
+
+
+## Pressed on the meadow at the tier's foot (within GAP_M / 2 of its edge) and drawn up onto it: the
+## press is in no gap (no rim behind it), so rule 1 carves it as from anywhere on the meadow.
+func test_a_press_at_the_tier_s_foot_drawn_up_carves_too() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var line := _corners([Vector2(0, -24.5), Vector2(0.5, -27), Vector2(0, -34)])
+	var r := _record(_built(_sculpt_tier(), line).derive)
+	var lv: PackedFloat32Array = r["level"]
+	gut.p("foot: levels %s" % _picks(lv))
+	assert_eq(int(r["falls"]), 0, "foot: no fall")
+	assert_almost_eq(lv[0], -FREEBOARD, 0.06, "foot: the meadow's level")
+	assert_lt(_span(lv), FALL_MIN, "foot: carved flat (%.2f m)" % _span(lv))
+
+
+## A 2 m gap between two raised platforms is filled: the ground beside the channel in the gap rises
+## to the upper platform, and the river crosses it at the upper platform's level, with no step in
+## the gap.
+func test_a_2_m_gap_is_filled_and_the_river_runs_on_it() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var got := _gap_scene(2.0)
+	gut.p("gap 2 m: %s" % str(got))
+	assert_almost_eq(got.gap_level, got.upper_level, 1e-4, "no step in the gap")
+	assert_gt(got.upper_level, UPPER_Y - 0.4, "the river stands on the upper platform")
+	assert_gt(
+		got.bank, UPPER_Y - 0.35, "the gap's ground beside the river is raised (%.2f)" % got.bank
+	)
+	assert_gt(got.channel, UPPER_Y - 1.0, "the channel's bed is on the raised ground")
+
+
+## An 8 m gap is not filled: the river drawn down into it from the upper platform falls, and the
+## gap's ground beside it stays at the meadow.
+func test_an_8_m_gap_is_not_filled() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var got := _gap_scene(8.0)
+	gut.p("gap 8 m: %s" % str(got))
+	var drop: float = got.upper_level - got.gap_level
+	assert_gt(drop, FALL_MIN, "the river steps down into the gap (%.2f m)" % drop)
+	assert_lt(got.bank, 0.5, "the gap's ground is left low (%.2f)" % got.bank)
+
+
+## The gap scene: the upper platform (UPPER_Y, z -gap - 7 .. -gap) and the lower (LOWER_Y,
+## z 0 .. 7), x -10 .. 10, each three tier strokes; a river pressed on the upper at z -gap - 5 and
+## drawn across the gap and the lower onto the meadow at z 16. {"upper_level", "gap_level" (at
+## the gap's middle), "bank" (the ground 1 m past the water there), "channel" (the bed on the
+## line there)}.
+func _gap_scene(gap: float) -> Dictionary:
+	var tiers := PackedFloat32Array()
+	for k in 3:
+		var z := -gap - 2.0 - 1.5 * k
+		tiers.append_array(PackedFloat32Array([-8.0, z, 8.0, z, 2.0, UPPER_Y, 0.0, 1]))
+	for k in 3:
+		var z := 2.0 + 1.5 * k
+		tiers.append_array(PackedFloat32Array([-8.0, z, 8.0, z, 2.0, LOWER_Y, 0.0, 1]))
+	var line := _corners([Vector2(0, -gap - 5.0), Vector2(0, 16.0)])
+	var built := _built(tiers, line)
+	var r := _record(built.derive)
+	var mid := Vector2(0.0, -gap * 0.5)
+	var rows := PackedStringArray()
+	for k in int((gap + 4.0) / 0.5) + 1:
+		var z := -gap - 3.0 + 0.5 * k
+		rows.append(
+			(
+				"%.1f:%.2f/%.2f/%.2f"
+				% [
+					z,
+					_h2(built, Vector2(0, z), "H0"),
+					_h2(built, Vector2(0, z)),
+					_level_at(r, Vector2(0, z))
+				]
+			)
+		)
+	gut.p("gap %.0f m, z:H0/H2/level %s" % [gap, " ".join(rows)])
+	return {
+		"upper_level": _level_at(r, Vector2(0.0, -gap - 2.0)),
+		"gap_level": _level_at(r, mid),
+		"bank": _h2(built, mid + Vector2(HW + 1.0, 0.0)),
+		"channel": _h2(built, mid),
+	}
+
+
+## A flat map with the tier prim `tiers` and a drawn river along `line`, derived whole.
+func _built(tiers: PackedFloat32Array, line: PackedVector2Array) -> Dictionary:
+	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
+	var terra := TerraDoc.new()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
+	terra.add(TerraCorpus.LEVEL, tiers)
+	TerraCorpus.add_river(terra, TerraCore.RIVER_DRAWN, line)
+	var d := TerraCache.derive_for(terra, doc)
+	return {"doc": doc, "derive": d}
+
+
+## The film's Sculpt Tier stroke: radius 3 round [-8,-36] -> [8,-36] -> [8,-29] -> [-8,-29].
+static func _sculpt_tier() -> PackedFloat32Array:
+	var corners := [Vector2(-8, -36), Vector2(8, -36), Vector2(8, -29), Vector2(-8, -29)]
+	var tier := PackedFloat32Array()
+	for k in range(1, corners.size()):
+		var a: Vector2 = corners[k - 1]
+		var b: Vector2 = corners[k]
+		tier.append_array(PackedFloat32Array([a.x, a.y, b.x, b.y, 3.0, TIER_Y, 0.0, 1]))
+	return tier
+
+
+## The polyline through `corners`, 1 m apart (add_river resamples it as a pointer does).
+static func _corners(corners: Array) -> PackedVector2Array:
+	var out := PackedVector2Array([corners[0]])
+	for k in range(1, corners.size()):
+		var a: Vector2 = corners[k - 1]
+		var b: Vector2 = corners[k]
+		var steps := maxi(1, ceili(a.distance_to(b)))
+		for i in range(1, steps + 1):
+			out.append(a.lerp(b, float(i) / steps))
+	return out
+
+
+static func _record(d: Object) -> Dictionary:
+	return (d.call("water_records") as Dictionary)["rivers"][0]
+
+
+## The level of record `r` at its point nearest `p`.
+static func _level_at(r: Dictionary, p: Vector2) -> float:
+	var pts: PackedFloat32Array = r["pts"]
+	var lv: PackedFloat32Array = r["level"]
+	var best := INF
+	var at := 0
+	for k in lv.size():
+		var d := Vector2(pts[2 * k], pts[2 * k + 1]).distance_squared_to(p)
+		if d < best:
+			best = d
+			at = k
+	return lv[at]
+
+
+static func _span(lv: PackedFloat32Array) -> float:
+	return Array(lv).max() - Array(lv).min()
+
+
+static func _picks(lv: PackedFloat32Array) -> String:
+	var out := PackedStringArray()
+	for k in 7:
+		out.append("%.2f" % lv[k * (lv.size() - 1) / 6])
+	return " ".join(out)
+
+
+## The carved ground (H2) of `built` at map XZ `p`, bilinear.
+static func _h2(built: Dictionary, p: Vector2, array := "H2") -> float:
+	var doc: MapDocument = built.doc
+	var d: Object = built.derive
+	var f: PackedFloat32Array = (d.call("array_bytes", array) as PackedByteArray).to_float32_array()
+	var w := 2 * (doc.samples_x() - 1) + 1
+	var h := 2 * (doc.samples_z() - 1) + 1
+	var ext := doc.extent_m()
+	var step := Vector2(ext.x / (w - 1), ext.y / (h - 1))
+	var g := ((p + ext * 0.5) / step).clamp(Vector2.ZERO, Vector2(w - 1.001, h - 1.001))
+	var i := floori(g.x)
+	var j := floori(g.y)
+	var a := lerpf(f[j * w + i], f[j * w + i + 1], g.x - i)
+	var b := lerpf(f[(j + 1) * w + i], f[(j + 1) * w + i + 1], g.x - i)
+	return lerpf(a, b, g.y - j)

@@ -3,8 +3,8 @@ extends GutTest
 ## water"), on the native derive with no switch: a drawn river (kind 18) held while its tip grows
 ## never moves a level more than FAR_M behind the tip, drawn downhill or uphill, and its release
 ## (the same primitive, the hold off) lands nothing; the windowed conditioner cuts a pointer curl
-## out and holds the course within half a half-width of the drawn line; a stored flow sign holds
-## until the ground at the ends contradicts it by more than FLOW_GUARD_M; a dabbed pond (kind 19)
+## out and holds the course within half a half-width of the drawn line; the drawn order is the flow
+## (card river-direction: no flip, the old flow slot ignored); a dabbed pond (kind 19)
 ## built by appends, wet and dry, equals a whole build bit for bit, and so does its undo (the
 ## replace with the dabs from before, a truncate the kept raster rebuilds whole).
 
@@ -12,8 +12,6 @@ const RIVER_ID := 10
 const POND_ID := 20
 ## Levels further behind the tip than this never move (the conditioner's tail is about 10 m).
 const FAR_M := 12.0
-## The derive's guard on a stored flow sign (native/src/terra_stages.h FLOW_GUARD_M).
-const FLOW_GUARD_M := 0.5
 
 
 ## A 200 ft map's derive over a plane sloping `slope_z` metres per metre in z, derived whole.
@@ -93,7 +91,7 @@ func test_a_river_drawn_uphill_keeps_its_levels_too() -> void:
 		return
 	var got := _hold(n, -1.0, true)
 	var flipped := bool(n.call("water_records")["rivers"][0]["flipped"])
-	assert_true(flipped, "it runs against its drawing")
+	assert_false(flipped, "it runs in its drawn order (carved up through the rise)")
 	assert_eq(got.x, 0, "no level more than %.0f m behind the tip moved" % FAR_M)
 	assert_eq(got.y, 0, "the release lands nothing")
 
@@ -156,20 +154,28 @@ func test_a_curl_is_cut_and_the_course_holds_the_cap() -> void:
 	assert_lte(_deviation(course, drawn), 0.5, "held within half a half-width of the drawn line")
 
 
-func test_a_stored_flow_sign_holds_until_the_ground_overrules_it() -> void:
-	# A river drawn toward -z (uphill on a -z slope) with the sign +1: the derive keeps it while the
-	# ends differ by FLOW_GUARD_M or less and turns it round past that.
-	for case: Array in [[0.4, false], [1.2, true]]:
-		var n := _derive(-0.04)
-		if n == null:
-			pending(TerraCorpus.NO_LIBRARY)
-			return
-		var length: float = case[0] / 0.04
-		n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, _river(length, 1.0, true))
-		n.call("derive")
-		var flipped := bool(n.call("water_records")["rivers"][0]["flipped"])
-		assert_eq(flipped, case[1], "%.1f m of climb against the sign" % case[0])
-	assert_gt(1.2, FLOW_GUARD_M)
+func test_the_drawn_order_is_the_flow_whatever_the_ground_or_the_stored_sign() -> void:
+	# A river drawn toward -z (uphill on a -z slope), 0.4 m and 1.2 m of climb, with every value of
+	# the old flow slot: never flipped, its levels never rise in drawn order, and its source reach
+	# stands at the press's ground (less the freeboard): it is carved through the rise.
+	for climb: float in [0.4, 1.2]:
+		for flow: float in [1.0, 0.0, -1.0]:
+			var n := _derive(-0.04)
+			if n == null:
+				pending(TerraCorpus.NO_LIBRARY)
+				return
+			n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, _river(climb / 0.04, flow, true))
+			n.call("derive")
+			var r: Dictionary = n.call("water_records")["rivers"][0]
+			var tag := "%.1f m of climb, slot %d" % [climb, int(flow)]
+			assert_false(bool(r["flipped"]), "%s: never flipped" % tag)
+			var lv: PackedFloat32Array = r["level"]
+			var rises := 0
+			for k in range(1, lv.size()):
+				rises += 1 if lv[k] > lv[k - 1] + 1e-5 else 0
+			assert_eq(rises, 0, "%s: the levels never rise downstream" % tag)
+			var press := 2.0 - 0.04 * 28.0
+			assert_almost_eq(lv[0], press - 0.15, 0.06, "%s: the source at the press's level" % tag)
 
 
 ## The pond's dabs: two rows of wet capsules, a dry stroke across them, a few wet dabs over it.
@@ -216,9 +222,16 @@ func test_an_appended_pond_equals_a_whole_build() -> void:
 		n.call("derive")
 		if k > 0:
 			us += n.call("dab_pond_us")
-	gut.p("dabbed pond: %d appends, rim build %.3f ms, raster update %.3f ms a frame (mean)" % [
-		dabs.size() - 1, us.x / 1000.0 / (dabs.size() - 1), us.y / 1000.0 / (dabs.size() - 1)
-	])
+	gut.p(
+		(
+			"dabbed pond: %d appends, rim build %.3f ms, raster update %.3f ms a frame (mean)"
+			% [
+				dabs.size() - 1,
+				us.x / 1000.0 / (dabs.size() - 1),
+				us.y / 1000.0 / (dabs.size() - 1)
+			]
+		)
+	)
 	assert_eq(str(n.call("digests")), _whole(all), "appends, wet and dry, = a whole build")
 	# The undo of the dry stroke and what followed: the replace with the dabs from before.
 	n.call("set_prim", POND_ID, TerraCore.POND_DABS, before)
@@ -242,7 +255,9 @@ func test_a_held_pond_rewriting_its_last_capsule_equals_a_whole_build() -> void:
 		# A circle of 3 m in 120 steps, a capsule growing over 6 of them; past 140 a dry one across.
 		var dry := step >= 140
 		var a := TAU * (step + 1) / 120.0
-		var tip := Vector2(cos(a), sin(a)) * 3.0 if not dry else Vector2(-3.0 + 0.6 * (step - 139), 0.2)
+		var tip := (
+			Vector2(cos(a), sin(a)) * 3.0 if not dry else Vector2(-3.0 + 0.6 * (step - 139), 0.2)
+		)
 		var r := 1.1 if not dry else -0.7
 		if step % 6 == 0 or step == 140:
 			start = tip if step == 140 else start
@@ -260,7 +275,9 @@ func test_a_held_pond_rewriting_its_last_capsule_equals_a_whole_build() -> void:
 		if step > 0:
 			us += n.call("dab_pond_us")
 		if step == 125:
-			assert_eq(str(n.call("digests")), _whole(data), "the loop back over its start = a whole build")
+			assert_eq(
+				str(n.call("digests")), _whole(data), "the loop back over its start = a whole build"
+			)
 	var per := us / 149000.0
 	gut.p("held pond: rim build %.3f ms, raster %.3f ms a frame (mean)" % [per.x, per.y])
 	assert_eq(str(n.call("digests")), _whole(data), "the dry capsule across = a whole build")
