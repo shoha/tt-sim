@@ -145,10 +145,26 @@ low-falls tests pin.
 - **Drawn river (18, `river_drawn`): [width, depth, flow, x, z ...]**, the line as recorded. The
   derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
   stations, every chord held within half a half-width), and its reaches are built from the pressed
-  end (`anchored_down`, or `anchored_up` when it runs against its drawing), so a tip that grows never
-  moves a level more than 12 m behind it and the release lands 0 m2. The flow sign (+1, -1, 0 for
-  the ground at the ends) holds unless the ends contradict it by more than `FLOW_GUARD_M` (0.5 m),
-  the guard against a sign decided on a misleading start.
+  end (`anchored_down`), so a tip that grows never moves a level more than 12 m behind it and the
+  release lands 0 m2.
+- **The drawn order is the flow** (card river-direction, board item 171, the owner's rules of
+  2026-12-06; `terra 30 drawn order flows`). Rule 1: a drawn river is never flipped, held or settled.
+  Pressed on low ground and drawn up into high ground, it is carved through the high ground at the
+  level it started at (the running minimum: no fall, no reversal); pressed high and drawn down, it
+  falls. The flow slot (`data[2]`) is written 1 and read by nothing; the flip of a river drawn uphill,
+  its stored sign, `FLOW_GUARD_M`, the held `hold_drawn` case and `anchored_up` are gone. A
+  generator's course (kind 4) drawn uphill is still flipped. Rule 2: a gap along the course narrower
+  than `GAP_M` (4 m, at its rims) and at least `FALL_MIN` deep, between two raised grounds, is
+  filled (`fill_gaps`, which replaced fall-release's `bridge_notches`): the river's ground across it
+  is raised to the higher rim's crest (the highest ground within `GAP_M / 2` on either side), so the
+  river runs on at the upper level and any step is at the lower rim's edge, and the carve raises the
+  ground beside the channel to the gap's top (`River::fill`, `GAP_SHOULDER_M` 1.5 m past the water,
+  then falling away at `GAP_SIDE_SLOPE` 0.7) so the water is on raised ground, never an aqueduct.
+  The solve reads the ground `GAP_M / 2` behind the source (`gap_lead`): a press in a Sculpt Tier
+  outline's gap is on the filled gap (a fall off the tier), a press at the foot of a single rise is
+  not (rule 1 carves it). A wider gap follows rule 1. `water_records` gives each river's
+  `gap_fill`; `tests/unit/test_terra_river_direction.gd` holds the rules (the c and l strokes, the
+  tier's foot, 2 m and 8 m gaps).
 - **Its step grammar is kind 4's** (W1b): each reach stands its dead band under its top (a head or
   a fall's foot, with no arc behind it, reads the ground `LEAD_M` 6 m ahead: no brim-full head, a
   plunge pool under a fall); a reach shorter than 6 m runs on as the reach the ground would start
@@ -175,8 +191,8 @@ low-falls tests pin.
   one a frame cost the derive and the bridge's mask per capsule, 355 for a 5 m pond stroke, and the
   water landed about 1 s after its carve; merged within 2 % of the radius it is 18, and the water
   lands with the carve); the bridge rasterises a dabbed pond's mask row by row
-  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) with the flow sign
-  of its ends (`TerraWaterTools.flow_sign`: decided at 0.15 m of drop).
+  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) in the order drawn
+  (the drawn order is the flow; there is no flow sign any more).
 - **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
   river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
 
@@ -666,7 +682,8 @@ document's record (crossings, structures, walls and the save read them).
   `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
 
 A held live river keeps its drawn order and lands as held (card live-fall-steady, look-pending, board
-170). While held, `water_topology` takes a drawn river's direction from its stored flow sign, never from the ground (`hold_drawn`, passed by every held
+170; since card river-direction a drawn river keeps its drawn order held or settled, and
+`hold_drawn` is gone: "The drawn order is the flow" above). Until then, while held, `water_topology` takes a drawn river's direction from its stored flow sign, never from the ground (`hold_drawn`, passed by every held
 derive): the press stays the source even when the pen climbs a rise. At the release
 `TerraWaterLive.end_river` sends no final line once a held edit was sent (`keeps_held`), so the river
 lands as it was last held and is not solved again. Why: the mid-stroke flip drained the pool above a

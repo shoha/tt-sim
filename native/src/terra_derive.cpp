@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 29 notches bridged";
+	return "terra 30 drawn order flows";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -605,7 +605,7 @@ void TerraDerive::solve_water(Pass &ps) {
 	Water old = std::move(water);
 	water = Water();
 	water_geometry(water, ps.river_p, ps.pond_p, g, &old);
-	water_topology(water, g, H0.data(), held);
+	water_topology(water, g, H0.data());
 	std::unordered_map<int, int> old_pond, old_river;
 	for (int i = 0; i < int(old.ponds.size()); i++) {
 		old_pond[old.ponds[i].id] = i;
@@ -671,6 +671,7 @@ void TerraDerive::solve_water(Pass &ps) {
 		} else {
 			r.level = o->level;
 			r.chute = o->chute;
+			r.fill = o->fill;
 			r.falls = o->falls;
 		}
 		if (!o) {
@@ -725,6 +726,10 @@ void TerraDerive::solve_water(Pass &ps) {
 			bool lv = std::memcmp(&r.level[k], &o->level[q], sizeof(float)) != 0;
 			bool ch = q >= int(o->chute.size()) || k >= int(r.chute.size()) ||
 					std::memcmp(&r.chute[k], &o->chute[q], sizeof(float)) != 0;
+			// A filled gap's ground (GAP_M) recarves its own reach of the banks, as a chute line does.
+			const float fr = k < int(r.fill.size()) ? r.fill[k] : NO_GAP_FILL;
+			const float fo = q < int(o->fill.size()) ? o->fill[q] : NO_GAP_FILL;
+			ch = ch || std::memcmp(&fr, &fo, sizeof(float)) != 0;
 			if (lv || ch) {
 				k0 = (k0 < 0 || k < k0) ? k : k0;
 				k1 = std::max(k1, k);
@@ -1860,8 +1865,15 @@ Dictionary TerraDerive::water_records() const {
 		d["pts"] = pts;
 		d["hw"] = r.hw;
 		d["depth"] = r.depth;
-		// True when the line runs against the drawn order (drawn uphill, or a stored flow sign of -1).
+		// True when the line runs against the drawn order (a generator's course drawn uphill only).
 		d["flipped"] = r.flipped;
+		// Per point of the line: the ground top a filled gap raises it to (GAP_M), or NAN; empty when
+		// the course crosses no filled gap.
+		PackedFloat32Array gap_fill;
+		for (float v : r.fill) {
+			gap_fill.push_back(v > NO_GAP_FILL ? v : NAN);
+		}
+		d["gap_fill"] = gap_fill;
 		// The carve's level line per point (River::chute): the level, eased down each chute's ramp.
 		PackedFloat32Array chute;
 		for (float v : r.chute) {

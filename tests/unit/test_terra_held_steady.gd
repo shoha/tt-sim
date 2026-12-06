@@ -1,10 +1,9 @@
 extends GutTest
-## A held drawn river keeps its line (card live-fall-steady). While held, a drawn river keeps the
-## drawn order as downstream (water_topology's hold_drawn): a mid-stroke flip, when the pen climbed
-## a rise, drained the pool above a fall. At the release a river already held lands as held
-## (TerraWaterLive.keeps_held): the final line's re-solve moved the carve at a fall by up to 2.35 m
-## and the ground hid the fall's white for about 0.3 s. The settled derive decides the direction as
-## before; the digests pin that settled output did not move.
+## A held drawn river keeps its line (card live-fall-steady). A drawn river keeps the drawn order as
+## downstream, held or settled (card river-direction replaced live-fall-steady's held-only rule): a
+## mid-stroke flip, when the pen climbed a rise, drained the pool above a fall. At the release a
+## river already held lands as held (TerraWaterLive.keeps_held): the final line's re-solve moved the
+## carve at a fall by up to 2.35 m and the ground hid the fall's white for about 0.3 s.
 
 ## The drawn tributary's header floats (half width, depth, flow) before its x, z pairs.
 const HEADER := 3
@@ -24,8 +23,8 @@ func test_release_keeps_the_held_river() -> void:
 	assert_false(live.keeps_held(), "no held edit: the final line is sent")
 
 
-## The corpus's drawn tributary, which runs off a hill's flank, drawn backwards (uphill): held, it
-## keeps the drawn order; the settled derive after the release flips it as before.
+## The corpus's drawn tributary, which runs off a hill's flank, drawn backwards (uphill): held and
+## settled it keeps the drawn order (card river-direction: the drawn order is the flow, always).
 func test_held_river_drawn_uphill_never_flips() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -56,7 +55,7 @@ func test_held_river_drawn_uphill_never_flips() -> void:
 	gut.p("held flipped %s, settled flipped %s" % [held.get("flipped"), settled.get("flipped")])
 	assert_false(held.is_empty() or settled.is_empty(), "the tributary has records")
 	assert_false(bool(held.get("flipped", true)), "held: the drawn order stays downstream")
-	assert_true(bool(settled.get("flipped", false)), "settled: the river drawn uphill flips")
+	assert_false(bool(settled.get("flipped", true)), "settled: the drawn order stays downstream")
 
 
 ## The tributary's record (the second river), or {} when it has none yet.

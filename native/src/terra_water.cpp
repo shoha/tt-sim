@@ -935,6 +935,36 @@ static void pond_box(const Pond &p, double &x0, double &z0, double &x1, double &
 	}
 }
 
+/// The lead past one end of `l` (its start, or its end when `tail`): points every RIVER_DS out to
+/// GAP_M / 2, nearest first, along the line's direction over its last metre there. The ground there
+/// is the rim behind a source (fill_gaps): a press in a gap between two raised grounds is on the
+/// filled gap (rule 2), one at the foot of a single rise is not (rule 1 carves it).
+static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vector<double> &z) {
+	x.clear();
+	z.clear();
+	const int n = l.n();
+	if (n < 2) {
+		return;
+	}
+	const int e = tail ? n - 1 : 0;
+	int q = tail ? n - 2 : 1;
+	while (q > 0 && q < n - 1 && std::abs(l.s[q] - l.s[e]) < 1.0) {
+		q += tail ? -1 : 1;
+	}
+	double dx = l.x[e] - l.x[q], dz = l.z[e] - l.z[q];
+	double len = std::sqrt(dx * dx + dz * dz);
+	if (len <= 0.0) {
+		return;
+	}
+	dx /= len;
+	dz /= len;
+	const int count = int(std::floor(GAP_M * 0.5 / RIVER_DS + 1e-9));
+	for (int k = 1; k <= count; k++) {
+		x.push_back(l.x[e] + dx * RIVER_DS * k);
+		z.push_back(l.z[e] + dz * RIVER_DS * k);
+	}
+}
+
 static bool river_line(const Prim &pr, River &r) {
 	const bool drawn = pr.type == KIND_RIVER_DRAWN;
 	const size_t head = drawn ? 3 : 2;
@@ -944,7 +974,7 @@ static bool river_line(const Prim &pr, River &r) {
 	r.id = pr.id;
 	r.hw = pr.d[0] * 0.5;
 	r.depth = pr.d[1];
-	r.flow = drawn ? (pr.d[2] > 0.5f ? 1 : (pr.d[2] < -0.5f ? -1 : 0)) : 0;
+	// d[2], the drawn river's old flow sign, is read by nothing: the drawn order is the flow.
 	r.anchored = drawn;
 	const float *pts = pr.d.data() + head;
 	int count = int((pr.d.size() - head) / 2);
@@ -1048,34 +1078,41 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 		double x0, z0, x1, z1;
 		r.drawn.bounds(x0, z0, x1, z1);
 		double reach = r.hw + BANK_REACH;
-		r.sample_rect = g.rect_world(x0, z0, x1, z1);
+		// The solve also reads the ground GAP_M / 2 on past each end (gap_lead: a source in a gap needs
+		// its rim behind the press).
+		const double lead = GAP_M * 0.5;
+		r.sample_rect = g.rect_world(x0 - lead, z0 - lead, x1 + lead, z1 + lead);
 		r.rect = g.rect_world(x0 - reach, z0 - reach, x1 + reach, z1 + reach);
 		r.l = r.drawn;
-		r.rx = r.drawn.x; // the topology and the solve read H0 at the line's points only
+		r.rx = r.drawn.x; // the topology and the solve read H0 at the line's points and leads only
 		r.rz = r.drawn.z;
+		for (bool tail : { false, true }) {
+			std::vector<double> lx, lz;
+			gap_lead(r.drawn, tail, lx, lz);
+			r.rx.insert(r.rx.end(), lx.begin(), lx.end());
+			r.rz.insert(r.rz.end(), lz.begin(), lz.end());
+		}
 		w.rivers.push_back(r);
 	}
 }
 
-/// Flips each river drawn uphill, finds every receiver and the solve order (receivers first). A
-/// stored flow sign (kind 18) decides the direction unless the ground at the two ends contradicts it
-/// by more than FLOW_GUARD_M: a sign decided on a misleading start (a stroke pressed on a bump that
-/// runs down a little, then climbs) gives way to the ground once the climb is clear, one whole-river
-/// re-land, and holds against any smaller disagreement (a later sculpt, a flat stretch).
-/// `hold_drawn` (a held derive, card live-fall-steady): a drawn (anchored) river takes its stored sign
-/// (drawn order downstream unless the sign is -1) and never the ground's, so the press stays the source
-/// while the pen climbs a rise (a mid-stroke flip drained the pool above a fall); the settled derive
-/// decides as above.
-void water_topology(Water &w, const Grid &g, const float *H0, bool hold_drawn) {
+/// Sets each river's downstream line, finds every receiver and the solve order (receivers first).
+/// A drawn river (kind 18) flows in its drawn order, always (card river-direction, board item 171,
+/// rule 1): the press is the source, held or settled, so a stroke from low ground up into high is
+/// carved through at its source's level (the running minimum) and one from high down to low falls.
+/// This replaced the flip of a river drawn uphill, its stored flow sign and its held special case
+/// (cards water-data-model, live-fall-steady). A generator's course (kind 4) drawn uphill (by H0 at
+/// its ends) is still flipped.
+void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
 		const Line &d = r.drawn;
-		float a = g.bilinear(H0, d.x[0], d.z[0]);
-		float b = g.bilinear(H0, d.x[d.n() - 1], d.z[d.n() - 1]);
 		r.l = d;
-		const double rise = double(b) - double(a); // from the drawn start to the drawn end
-		const bool contradicted = (r.flow > 0 && rise > FLOW_GUARD_M) || (r.flow < 0 && -rise > FLOW_GUARD_M);
-		const bool by_sign = r.flow != 0 && !contradicted;
-		r.flipped = (hold_drawn && r.anchored) ? r.flow < 0 : (by_sign ? r.flow < 0 : b > a);
+		r.flipped = false;
+		if (!r.anchored) {
+			float a = g.bilinear(H0, d.x[0], d.z[0]);
+			float b = g.bilinear(H0, d.x[d.n() - 1], d.z[d.n() - 1]);
+			r.flipped = b > a;
+		}
 		if (r.flipped) {
 			std::reverse(r.l.x.begin(), r.l.x.end());
 			std::reverse(r.l.z.begin(), r.l.z.end());
@@ -1286,9 +1323,10 @@ static void merge_short_reaches(std::vector<double> &lv, const std::vector<doubl
 // reaches and low-falls tests run every ground as both kinds): a band under each reach's top, short
 // reaches grouped into fewer, taller steps (chutes, falls), a fall with no riffle on its lip and a
 // plunge pool under it; only the tip zone (TIP_M) is re-decided as the outlet sweep would, so an
-// open river's last few metres may keep a step the sweep would have merged 25 m back. Drawn downhill
-// the press is the source (anchored_down); drawn uphill it is the outlet (anchored_up). A drawn
-// river with flow 0 takes its first point as the pressed end. Both read `base`, the running minimum
+// open river's last few metres may keep a step the sweep would have merged 25 m back. The press is
+// the source (anchored_down), whichever way the ground runs (card river-direction: the drawn order is
+// the flow; anchored_up, the outlet-first rule of a river drawn uphill, went with the flip). It reads
+// `base`, the running minimum
 // with the falls pinned (causal from the source: a sharp drop's face takes its foot's level within
 // FALL_RUN and the cliff's run), and set each reach from the points on the pressed side of it, its
 // own and, where it has no trailing arc, the ground LEAD_M ahead.
@@ -1429,55 +1467,30 @@ static void anchored_down(std::vector<double> &lv, const std::vector<double> &s,
 	}
 }
 
-/// Reaches built from the outlet up (drawn uphill: today's sweep, from its pressed end). A reach
-/// stands at base of its lowest point and runs up while base stays within the dead band of its
-/// trailing slope (the arc below it) and no fall-sized step comes; one shorter than MIN_REACH_M
-/// runs on up regardless (the upper dropping onto it, today's merge). The last, at the tip (the
-/// source), merges into the reach below when it is shorter than MIN_REACH_M, unless a fall parts
-/// them and it is a pool of FALL_RUN or more (a fall's lip at the source has no pool above it).
-static void anchored_up(std::vector<double> &lv, const std::vector<double> &s, const std::vector<double> &len) {
-	const int n = int(lv.size());
-	const std::vector<double> base(lv);
-	auto cut = [&](int i) { return base[i] - base[i + 1] >= FALL_MIN - LEVEL_EPS; };
-	int b = n - 1;
-	while (b >= 0) {
-		const double L = base[b];
-		double band = std::clamp(trail_slope(base, s, b, 1) * REACH_TARGET_M, REACH_DEAD_BAND_M,
-				REACH_DEAD_BAND_MAX_M);
-		int k = b;
-		double length = len[b];
-		while (k > 0 && !cut(k - 1) && (base[k - 1] - L < band - LEVEL_EPS || length < MIN_REACH_M)) {
-			k--;
-			length += len[k];
-		}
-		const bool top = k == 0 && b < n - 1;
-		const double arc = s[b] - s[0];
-		const double to = top && arc < MIN_REACH_M && (!cut(b) || arc < FALL_RUN) ? lv[b + 1] : L;
-		for (int i = k; i <= b; i++) {
-			lv[i] = to;
-		}
-		b = k - 1;
-	}
-}
+// A gap along the course narrower than GAP_M at its rims (the gap a Sculpt Tier outline leaves
+// between two of its strokes, a ditch, a notch between two raised grounds) is FILLED before the
+// running minimum (card river-direction, board item 171, rule 2): the river's ground there is raised
+// to the gap's higher rim, so a river from a raised tier keeps the tier's level across the gap and
+// the carve raises the ground beside its channel to match (River::fill, carve_rect), instead of
+// taking the gap's floor as its level and trenching the rest of the tier (card fall-release,
+// 2026-12-03: a radius-3 outline round a 7 m tier left a 1.5 m meadow-level gap) or carrying the
+// water over the gap as an aqueduct (fall-release raised the level only). Wider valleys keep the
+// running minimum: water is only lowered across them, a fall where it was drawn down into one.
 
-// A dip along the course narrower than this at its rims (the gap a Sculpt Tier outline leaves
-// between two of its strokes, a ditch, a notch) is bridged at its lower rim before the running
-// minimum, so a river from a raised tier keeps the tier's level across the gap to the lip and falls
-// there, instead of taking the gap's floor as its level and trenching the rest of the tier (card
-// fall-release, 2026-12-03: a radius-3 outline round a 7 m tier left a 1.5 m meadow-level gap, and
-// once the held line crossed it the whole river levelled to the meadow). Wider valleys keep the
-// running minimum: water is still only lowered across them.
-static constexpr double NOTCH_M = 4.0;
-
-/// `raw` with every dip narrower than NOTCH_M and at least FALL_MIN deep filled to its lower rim (a
-/// shallower dip is left as it is): the closing (a running
-/// maximum, then a running minimum, over NOTCH_M of arc) of the ground along the course, never
-/// lowered. Past the mouth the ground stays at the mouth's, so a profile falling to its mouth is
-/// unchanged there; past the source it is open, so a source in a dip within NOTCH_M / 2 of a rim
-/// takes the rim (a pen stopped in a tier's gap is on the tier).
-static std::vector<double> bridge_notches(const std::vector<double> &raw, const std::vector<double> &s) {
+/// `raw` with every gap narrower than GAP_M and at least FALL_MIN deep filled to its higher rim (a
+/// shallower dip is left as it is), and `fill` (per point: the filled gap's ground top, the raised
+/// `raw` plus RIVER_FREEBOARD, or NO_GAP_FILL; empty when nothing was filled). The gaps are
+/// found by the closing (a running maximum, then a running minimum, over GAP_M of arc) of the ground
+/// along the course. Past the mouth the ground stays at the mouth's, so a profile falling to its
+/// mouth is unchanged there; before the start likewise (no rim past the first point). solve_river puts the ground behind the
+/// source (gap_lead) first, so a source in a gap between two rims is on the filled gap (a pen
+/// pressed in a tier outline's gap is on the tier) and one at the foot of a single rise is not.
+static std::vector<double> fill_gaps(const std::vector<double> &raw, const std::vector<double> &s,
+		std::vector<float> &fill) {
 	const int n = int(raw.size());
-	const double h = NOTCH_M * 0.5;
+	const double h = GAP_M * 0.5;
+	fill.clear();
+	std::vector<char> filled(n, 0);
 	std::vector<double> dil(n), tail(n), out(raw);
 	for (int k = n - 1; k >= 0; k--) {
 		tail[k] = k + 1 < n ? std::max(raw[k], tail[k + 1]) : raw[k];
@@ -1503,10 +1516,22 @@ static std::vector<double> bridge_notches(const std::vector<double> &raw, const 
 		if (s[n - 1] - s[k] < h) {
 			v = std::min(v, tail[k]);
 		}
+		// Before the start likewise: no rim stands past the first point (for a river, the far end of
+		// the ground read behind its source, gap_lead), so a dip near the start needs its rim inside.
+		if (s[k] - s[0] < h) {
+			double head = raw[0];
+			for (int j = 1; j <= k; j++) {
+				head = std::max(head, raw[j]);
+			}
+			v = std::min(v, head);
+		}
 		out[k] = std::max(raw[k], v);
 	}
-	// Only a dip FALL_MIN or more under its rim (one deep enough to part a fall) is bridged: a
-	// shallower one stays the dead band's riffle, and the ground's ripples keep their levels.
+	// Only a gap FALL_MIN or more under its rim (one deep enough to part a fall) is filled: a
+	// shallower one stays the dead band's riffle, and the ground's ripples keep their levels. A filled
+	// gap takes its higher rim (the ground just outside it on either side; only the one there is at
+	// the source or the mouth), so the river runs on at the upper ground's level and any step is at
+	// the lower rim's edge, never inside the gap.
 	for (int a = 0; a < n;) {
 		int b = a;
 		double deep = 0.0;
@@ -1522,8 +1547,33 @@ static std::vector<double> bridge_notches(const std::vector<double> &raw, const 
 			for (int i = a; i < b; i++) {
 				out[i] = raw[i];
 			}
+		} else {
+			// Each rim's crest: the highest ground within GAP_M / 2 of the gap on its side (a tier's
+			// soft edge lies between its top and the gap's floor), and the gap reaches out to both.
+			int cu = -1, cd = -1;
+			for (int j = a - 1; j >= 0 && s[a] - s[j] <= h; j--) {
+				cu = (cu < 0 || raw[j] > raw[cu]) ? j : cu;
+			}
+			for (int j = b; j < n && s[j] - s[b - 1] <= h; j++) {
+				cd = (cd < 0 || raw[j] > raw[cd]) ? j : cd;
+			}
+			double rim = std::max(cu >= 0 ? raw[cu] : -1e30, cd >= 0 ? raw[cd] : -1e30);
+			if (fill.empty()) {
+				fill.assign(n, NO_GAP_FILL);
+			}
+			const int end = cd >= 0 ? cd : n;
+			for (int i = cu + 1; i < end; i++) {
+				out[i] = std::max(out[i], rim);
+				filled[i] = 1;
+			}
+			b = std::max(b, end); // the next gap is looked for past this one's far crest
 		}
 		a = b;
+	}
+	for (int i = 0; i < n; i++) {
+		if (filled[i]) {
+			fill[i] = float(out[i] + RIVER_FREEBOARD);
+		}
 	}
 	return out;
 }
@@ -1535,7 +1585,35 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	for (int k = 0; k < n; k++) {
 		raw[k] = g.bilinear(H0, l.x[k], l.z[k]) - RIVER_FREEBOARD;
 	}
-	raw = bridge_notches(raw, l.s);
+	{
+		// The ground behind the source (gap_lead) goes first, so a source in a gap has both rims.
+		std::vector<double> lx, lz;
+		gap_lead(l, false, lx, lz);
+		const int m = int(lx.size());
+		std::vector<double> ext(m + n), es(m + n);
+		for (int k = 0; k < m; k++) {
+			ext[m - 1 - k] = g.bilinear(H0, lx[k], lz[k]) - RIVER_FREEBOARD;
+			es[m - 1 - k] = -RIVER_DS * (k + 1);
+		}
+		for (int k = 0; k < n; k++) {
+			ext[m + k] = raw[k];
+			es[m + k] = l.s[k];
+		}
+		std::vector<float> fill;
+		ext = fill_gaps(ext, es, fill);
+		raw.assign(ext.begin() + m, ext.end());
+		r.fill.clear();
+		if (!fill.empty()) {
+			r.fill.assign(fill.begin() + m, fill.end());
+			bool any = false;
+			for (float v : r.fill) {
+				any = any || v > NO_GAP_FILL;
+			}
+			if (!any) {
+				r.fill.clear();
+			}
+		}
+	}
 	for (int k = 0; k < n; k++) {
 		double t = level_lattice(raw[k]);
 		m[k] = k == 0 ? t : std::min(m[k - 1], t);
@@ -1615,10 +1693,8 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	for (int i = 0; i < n; i++) {
 		len[i] = (l.s[std::min(i + 1, n - 1)] - l.s[std::max(i - 1, 0)]) * 0.5;
 	}
-	if (r.anchored && !r.flipped) {
+	if (r.anchored) {
 		anchored_down(lv, l.s, len, raw, join ? recv_level : NAN);
-	} else if (r.anchored) {
-		anchored_up(lv, l.s, len);
 	} else {
 		std::vector<double> dead;
 		std::vector<char> cut;
@@ -1939,6 +2015,17 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
 					f = std::min(c, L + 0.08 - std::max(0.0, x - shoulder) * 0.7);
+				}
+				// A filled gap (River::fill, GAP_M): the ground beside the channel stands at the gap's
+				// top out to GAP_SHOULDER_M past the water, then falls away; the cut still shapes the
+				// channel and its banks into it, so the river runs on raised ground, never an aqueduct.
+				if (!rv.fill.empty()) {
+					const float g0 = rv.fill[bk], g1 = rv.fill[bk + 1];
+					if (g0 > NO_GAP_FILL || g1 > NO_GAP_FILL) {
+						double top = g0 > NO_GAP_FILL && g1 > NO_GAP_FILL ? g0 + (double(g1) - g0) * bt
+								: std::max(g0, g1);
+						f = std::max(f, top - std::max(0.0, d - hw - GAP_SHOULDER_M) * GAP_SIDE_SLOPE);
+					}
 				}
 				cut = std::min(cut, c);
 				fill = std::max(fill, f);

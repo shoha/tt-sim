@@ -163,7 +163,9 @@ func _pond_level(rig: TerraRig, id: int) -> float:
 func test_a_traced_dab_is_its_disc_and_a_ring_fills() -> void:
 	var disc := PondOutline.trace(PackedFloat32Array([0, 0, 0, 0, 3.0]))
 	var area := PondOutline.area(disc)
-	assert_almost_eq(area, PI * 9.0, PI * 9.0 * 0.02, "a dab's outline holds its disc (%.2f)" % area)
+	assert_almost_eq(
+		area, PI * 9.0, PI * 9.0 * 0.02, "a dab's outline holds its disc (%.2f)" % area
+	)
 	var worst := 0.0
 	for p in disc:
 		worst = maxf(worst, absf(p.length() - 3.0))
@@ -201,7 +203,8 @@ func test_the_reach_bound_and_the_tributary_rule() -> void:
 	]
 	var dab := PackedFloat32Array([2, 0, 2, 0, 0.5])
 	assert_eq(
-		TerraWaterTools.erased_rivers(terra, records, dab), [main, trib, twig] as Array[int],
+		TerraWaterTools.erased_rivers(terra, records, dab),
+		[main, trib, twig] as Array[int],
 		"the river and every tributary ending in it"
 	)
 	var on_twig := PackedFloat32Array([8, 9, 8, 9, 0.5])
@@ -289,8 +292,12 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 	rig.history.redo()
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
 	assert_eq(rig.digests(), after, "redo: the river again")
-	gut.p("flank river: %d points, %d falls, end %.3f at join %.3f" % [
-		lv.size(), falls, lv[-1], at_join])
+	gut.p(
+		(
+			"flank river: %d points, %d falls, end %.3f at join %.3f"
+			% [lv.size(), falls, lv[-1], at_join]
+		)
+	)
 
 
 ## The receiver record `r`'s level at its point nearest `p`.
@@ -306,7 +313,9 @@ func _level_near(r: Dictionary, p: Vector2) -> float:
 	return level
 
 
-func test_uphill_flips_a_rise_is_cut_and_the_edge_runs_on() -> void:
+## Drawn uphill, a river runs in its drawn order (card river-direction, rule 1: carved up into the
+## hill, never flipped); a rise is cut, and a line past the map's edge runs on into the skirt.
+func test_uphill_runs_as_drawn_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -323,7 +332,10 @@ func test_uphill_flips_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	var r := _record(rig, id)
 	var hill_end := rig.corpus.at(46, 11)
 	var first := Vector2(r.pts[0], r.pts[1])
-	assert_lt(first.distance_to(hill_end), 2.0, "drawn uphill, it runs from the hill")
+	assert_false(bool(r.get("flipped", true)), "drawn uphill, it is not flipped")
+	assert_gt(first.distance_to(hill_end), 2.0, "drawn uphill, its source is the press")
+	var lv: PackedFloat32Array = r.level
+	assert_lte(lv[lv.size() - 1], lv[0] + 1e-4, "its levels never rise up the hill: carved")
 	var s := rig.session()
 	var over := _record(rig, rise)
 	var pts: PackedFloat32Array = over.pts
@@ -342,10 +354,11 @@ func test_uphill_flips_a_rise_is_cut_and_the_edge_runs_on() -> void:
 	assert_gt(beyond, 0, "the line past the edge runs on into the skirt")
 
 
-## A chute's painted water stands in the derive's water (card water-chute-dry). Drawn uphill, the
-## east flank river runs from the hill down a 1.9 m chute whose ramp the join at its end cuts short,
-## and every sample the painted field (TerraWaterField, from the derive) draws in its channel is wet
-## in the derive's WL. On main about 120 were dry: WL held the join's level on the ramp, under the
+## A chute's painted water stands in the derive's water (card water-chute-dry). Drawn from the hill
+## (the drawn order is the flow since card river-direction), the east flank river runs from the
+## hill to its join (drawn uphill it once stepped down a 1.9 m chute the join cut short), and every
+## sample the painted field (TerraWaterField, from the derive) draws in its channel is wet in the
+## derive's WL. On main about 120 were dry: WL held the join's level on the ramp, under the
 ## ramp's upper bed, and at the join the receiver's lower bank cut controlled the ramp's end, while
 ## the field drew the carve's level line on both. The bank band past the channel is left out: there
 ## the field holds dry bank within WaterField.BANK_HOLD_M of the surface on every river (the exact
@@ -355,9 +368,7 @@ func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
 	var rig := await _rig()
-	var up := EAST_FLANK.duplicate()
-	up.reverse()
-	var id := _river(rig, up)
+	var id := _river(rig, EAST_FLANK.duplicate())
 	assert_gt(id, 0)
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
 	var r := _record(rig, id)
@@ -366,7 +377,10 @@ func test_a_chute_s_painted_water_stands_in_the_derive_s_water() -> void:
 	var ramp := 0
 	for k in line.size():
 		ramp += 1 if line[k] > level[k] + 0.05 else 0
-	assert_gt(ramp, 5, "the river steps down a chute (%d points on its ramp)" % ramp)
+	# Drawn from the hill the reaches are built from the press (anchored_down), which makes no chute
+	# here (the 1.9 m chute was the outlet-first grammar of the old flip, card river-direction); the
+	# chute ramps' water law is test_terra_low_falls'. The channel check below still holds.
+	gut.p("east flank drawn from the hill: %d points on a chute's ramp" % ramp)
 	var derive: Object = rig.session().settled_derive()
 	var f := TerraWaterField.build(derive, rig.doc).field
 	var h: PackedFloat32Array = derive.call("doc_heights")
@@ -393,7 +407,9 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	rig.history.recorded.connect(func(entry: Dictionary) -> void: entries.append(entry))
 	var terra := rig.doc.terra as TerraDoc
 	var ponds := func() -> int:
-		return terra.prims.filter(func(p: Dictionary) -> bool: return TerraCore.is_pond(p.kind)).size()
+		return (
+			terra.prims.filter(func(p: Dictionary) -> bool: return TerraCore.is_pond(p.kind)).size()
+		)
 	var count: int = ponds.call()
 	assert_true(_stroke(rig, [NEW_POND, NEW_POND + Vector2(4, 0)], 1.8), "a new pond")
 	assert_eq(ponds.call(), count + 1, "one pond added")
@@ -419,8 +435,12 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	var settled := _pond_level(rig, old)
 	assert_false(is_nan(settled), "its level settles to the new rim (%.3f)" % settled)
 	assert_eq(entries.size(), 3, "one entry per gesture")
-	gut.p("pond: %.1f -> %.1f -> %.1f m2, level %.3f -> %.3f -> %.3f" % [
-		old_area, grown, shrunk, level, extended, settled])
+	gut.p(
+		(
+			"pond: %.1f -> %.1f -> %.1f m2, level %.3f -> %.3f -> %.3f"
+			% [old_area, grown, shrunk, level, extended, settled]
+		)
+	)
 
 
 ## Card perf-pond-release: with use_worker (the Water tool) a pond or erase release traces its

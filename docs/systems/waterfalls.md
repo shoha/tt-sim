@@ -61,7 +61,11 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   the pool under it, and its level is that pool's lowest ground minus the freeboard: the carve
   takes the slope away. Every other segment changing ground (falling or rising) by more than
   `REACH_DROP_M` is subdivided, so no step that is not a fall reaches 0.75 m (a 0.6 m steep
-  bump is two riffle steps). Orientation: a stroke whose last point stands 0.75 m or more
+  bump is two riffle steps). With the terraforming core on (the default) none of this
+  orientation applies: the drawn order is the flow (card river-direction, board item 171; a
+  stroke drawn up into high ground is carved through it, one drawn down off it falls, and a gap
+  under 4 m between two raised grounds is filled; terraform.md "The drawn order is the flow").
+  Without the core (the legacy path): a stroke whose last point stands 0.75 m or more
   above its first is reversed (`WaterFallPlan.is_uphill()`, `WaterFallPlan.orient()`), so water
   always runs downhill and falls face downstream; a flat or gently rising stroke keeps its
   drawn direction, and a hump inside a stroke is never a fall (a negative drop stays as it

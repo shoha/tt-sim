@@ -186,8 +186,9 @@ After editing files, format them so output matches project style. See `.cursor/r
   the incremental rebuild takes seconds, a first build with godot-cpp about a minute; the result
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
   `ttscatter 10 curves water chunk fields wfield2 terra` or `test_scatter_native` fails, and
-  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 28 held keeps its line` since
-  card live-fall-steady (a held derive never flips a drawn river: `water_topology`'s `hold_drawn`), before
+  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 30 drawn order flows` since
+  card river-direction (a drawn river is never flipped, held or settled; a gap under `GAP_M` is filled),
+  before that `terra 28 held keeps its line` since card live-fall-steady, before
   that `terra 27 chute water level` since card water-chute-dry (WL follows a chute's ramp in its channel, and a river channel holding a
   sample over the ground wets it even where another river's bank cut controls it), before that
   `terra 26 water layer rect` since card water-held-tiles (`wl_rect` now covers every change kind 7 reads, WL, LN and H2, so a held

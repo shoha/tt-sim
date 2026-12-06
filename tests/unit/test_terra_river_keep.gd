@@ -1,15 +1,17 @@
 extends GutTest
-## A river drawn up onto a raised tier keeps its held fall through the release (card river-keep,
-## 2026-12-03; the owner: nothing may change at the release). The Water tool is driven as a hand
-## drives it: the press, one pointer sample per frame along the stroke (the tool decides the flow
-## from the ground at the ends: 0 on the meadow, -1 once the pen is on the tier), a rest at the top,
+## A river drawn up onto a raised tier keeps its held course through the release (card river-keep,
+## 2026-12-03; the owner: nothing may change at the release), and since card river-direction (board
+## item 171, rule 1) that course is the drawn order: carved through the tier at the meadow's level.
+## The Water tool is driven as a hand
+## drives it: the press, one pointer sample per frame along the stroke, a rest at the top,
 ## then the game's deferred release (end_river, _release, _release_frame, the conversion, _finish)
 ## stepped frame by frame until the session settles. The held derive's levels, the document's drawn
 ## river and the written bodies are traced to `TRACE` (the runner's output filter hides prints).
 ## The sculpted case (card fall-release, 2026-12-03) builds the tier as the Sculpt tool's Tier
 ## stroke does (a run of tier dabs round three sides of the film's rectangle) and sweeps where the
-## pen stops on it: a river whose source lies on the tier keeps the tier's level from its source to
-## the lip, then falls, wherever on the tier the pen stops.
+## pen is pressed on it, the stroke drawn down to the meadow (the c stroke): a river whose source
+## lies on the tier keeps the tier's level from its source across the outline's gap (filled, rule 2)
+## to the lip, then falls, wherever on the tier it is pressed.
 
 const TIER_Y := 1.5
 const CELLS := Vector2i(64, 64)
@@ -32,7 +34,7 @@ func after_each() -> void:
 	_rig = null
 
 
-func test_a_river_drawn_up_onto_a_tier_keeps_its_fall_through_the_release() -> void:
+func test_a_river_drawn_up_onto_a_tier_is_carved_through_it_held_and_settled() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -59,7 +61,9 @@ func test_a_river_drawn_up_onto_a_tier_keeps_its_fall_through_the_release() -> v
 	assert_false(te.water_live.is_ending(), "the release finished")
 	assert_true(await TerraRig.settle(get_tree(), [_rig]), "the release settles")
 	var settled_derive := s.settled_derive()
-	_log.append("settled_derive is the held frames' derive: %s" % is_same(settled_derive, held_derive))
+	_log.append(
+		"settled_derive is the held frames' derive: %s" % is_same(settled_derive, held_derive)
+	)
 	var settled := _river(settled_derive) if settled_derive != null else {}
 	_trace("after release", doc, settled, pts)
 	var bodies := PackedFloat32Array()
@@ -70,19 +74,22 @@ func test_a_river_drawn_up_onto_a_tier_keeps_its_fall_through_the_release() -> v
 	_write()
 	var hl: PackedFloat32Array = held.get("level", PackedFloat32Array())
 	var sl: PackedFloat32Array = settled.get("level", PackedFloat32Array())
-	assert_true(_fall(hl) > 1.0, "held: a fall off the tier (%.2f m)" % _fall(hl))
+	# Rule 1 (card river-direction): drawn from the meadow up onto the tier, the river is carved
+	# through the tier at the meadow's level, held and settled: no fall, no reversal.
+	assert_false(bool(held.get("flipped", true)), "held: runs as drawn")
+	assert_false(bool(settled.get("flipped", true)), "settled: runs as drawn")
+	assert_true(hl.size() > 0 and _fall(hl) < 0.75, "held: no fall (%.2f m)" % _fall(hl))
+	assert_true(_top(hl) < 0.1, "held: the meadow's level (%.2f)" % _top(hl))
 	assert_eq(sl.size(), hl.size(), "the release keeps the held stations")
 	var worst := 0.0
 	for k in mini(hl.size(), sl.size()):
 		worst = maxf(worst, absf(hl[k] - sl[k]))
 	assert_true(sl.size() > 0 and worst <= 0.05, "settled within 0.05 m of held (%.3f)" % worst)
-	assert_true(
-		bodies[STATIONS - 1] - bodies[0] > 1.0,
-		"the written bodies keep the fall (%.2f m)" % (bodies[STATIONS - 1] - bodies[0])
-	)
+	var span: float = Array(bodies).max() - Array(bodies).min()
+	assert_true(span < 0.75, "the written bodies stay level (%.2f m)" % span)
 
 
-func test_a_river_onto_a_sculpted_tier_keeps_its_fall_wherever_the_pen_stops() -> void:
+func test_a_river_off_a_sculpted_tier_keeps_its_fall_wherever_it_is_pressed() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -92,7 +99,9 @@ func test_a_river_onto_a_sculpted_tier_keeps_its_fall_wherever_the_pen_stops() -
 	for stop: float in STOPS:
 		_rig = await _tier_rig(_sculpt_tier())
 		assert_true(await TerraRig.settle(get_tree(), [_rig]), "the load settles")
+		# The c stroke: pressed on the tier at z `stop`, drawn down to the meadow (rule 1: a fall).
 		var pts := _stroke(stop)
+		pts.reverse()
 		await _hold(pts)
 		var held := _river(_rig.editor.terra.session()._derive)
 		var lv: PackedFloat32Array = held.get("level", PackedFloat32Array())
@@ -102,13 +111,18 @@ func test_a_river_onto_a_sculpted_tier_keeps_its_fall_wherever_the_pen_stops() -
 			var z := -27.0 - 0.5 * i
 			ground.append("%.1f:%.2f" % [z, _at(_rig.editor, Vector2(0.0, z)).y])
 		_log.append("  ground at x 0: %s" % " ".join(ground))
-		_log.append("  levels: %s" % " ".join(Array(lv).map(func(v: float) -> String: return "%.2f" % v)))
-		if not (_fall(lv) > 1.0 and _top(lv) > TIER_Y - 0.4):
+		_log.append(
+			"  levels: %s" % " ".join(Array(lv).map(func(v: float) -> String: return "%.2f" % v))
+		)
+		# Pressed on the tier and drawn down, the source reach stands within its band (up to
+		# REACH_DEAD_BAND_MAX_M, 0.7 m, read from the steep ground ahead) and the freeboard of the
+		# tier's top: a river drawn uphill used to be flipped and filled its source to the brim.
+		if not (_fall(lv) > 1.0 and _top(lv) > TIER_Y - 0.9):
 			failed.append("z %.1f (fall %.2f, source %.2f)" % [stop, _fall(lv), _top(lv)])
 		_rig.root.free()
 		_rig = null
 	_write()
-	assert_eq(failed.size(), 0, "held falls kept at every stop; lost at %s" % ", ".join(failed))
+	assert_eq(failed.size(), 0, "held falls kept at every press; lost at %s" % ", ".join(failed))
 
 
 ## A flat 64-cell map with the level prim `tier` (map metres) on its plane.
