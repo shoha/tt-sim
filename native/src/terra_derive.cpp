@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 31 steep steps fall";
+	return "terra 32 held looks ahead";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -1867,6 +1867,10 @@ Dictionary TerraDerive::water_records() const {
 		d["depth"] = r.depth;
 		// True when the line runs against the drawn order (a generator's course drawn uphill only).
 		d["flipped"] = r.flipped;
+		// True when a held frame's look-ahead (River::ahead) changed the solve (card held-today).
+		d["ahead_used"] = r.ahead_used;
+		// True when a held frame's line was ended at the lip of the face its pen is on (held_face).
+		d["face_held"] = r.face_held;
 		// Per point of the line: the ground top a filled gap raises it to (GAP_M), or NAN; empty when
 		// the course crosses no filled gap.
 		PackedFloat32Array gap_fill;

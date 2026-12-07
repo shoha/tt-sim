@@ -165,6 +165,21 @@ low-falls tests pin.
   not (rule 1 carves it). A wider gap follows rule 1. `water_records` gives each river's
   `gap_fill`; `tests/unit/test_terra_river_direction.gd` holds the rules (the c and l strokes, the
   tier's foot, 2 m and 8 m gaps).
+- **A held river looks ahead for the gap fill** (card held-today, the owner's board 174 note: the held
+  brush never drops at a ledge the finished river bridges; `terra 32 held looks ahead`). While the pen is
+  in such a gap its far rim is not on the line yet, so the held solve saw a lone step: a fall at +0.46 s,
+  and in the pool phase (line under 2 m) the pool's level sank 1.30 to 0.65 m frame by frame. Each held
+  frame's kind 18 data now carries `AHEAD_TAG` (-100) less a reach (`TerraWaterLive.AHEAD_M`, 4.5 m) in
+  the old flow slot; the solve reads the ground that far past the tip along the line's last 1.5 m for
+  `fill_gaps` only (never carved, never a level; `water_records` `ahead_used`). With no rim ahead
+  nothing changes, so a real fall appears when it did. Saved maps' slot is 1, 0 or -1 (no look-ahead),
+  and the release sends the untagged line. `test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim`.
+  The same tag holds a fall's foot (round 2, `held_face` in `terra_water.cpp`, `FACE_*` in
+  `terra_stages.h`): with the pen on a falling face (steps of 0.3 m/m or more, within 4 m behind the tip,
+  0.1 m down already, and the ground 1 m ahead still falling or the tip under 1.5 m past the foot) the
+  held line ends at the face's lip, so no foot pool is carved or shown at an in-between bottom (the
+  film's 0.35, -0.15, then a -0.15 foot deepened to -0.80); the fall lands once, at full height, when
+  the pen is 1.5 m past the foot. `water_records` `face_held`; `test_a_held_fall_lands_only_at_the_face_s_foot`.
 - **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
   steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
   chute, when the ground under the course (after the gap fill, so a ledge with other raised ground

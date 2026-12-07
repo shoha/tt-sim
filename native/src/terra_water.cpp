@@ -938,8 +938,11 @@ static void pond_box(const Pond &p, double &x0, double &z0, double &x1, double &
 /// The lead past one end of `l` (its start, or its end when `tail`): points every RIVER_DS out to
 /// GAP_M / 2, nearest first, along the line's direction over its last metre there. The ground there
 /// is the rim behind a source (fill_gaps): a press in a gap between two raised grounds is on the
-/// filled gap (rule 2), one at the foot of a single rise is not (rule 1 carves it).
-static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vector<double> &z) {
+/// filled gap (rule 2), one at the foot of a single rise is not (rule 1 carves it). With `reach`
+/// over 0 the lead runs that far instead, its direction over the last `back` metres (a held river's
+/// look-ahead past its tip, River::ahead).
+static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vector<double> &z,
+		double reach = 0.0, double back = 1.0) {
 	x.clear();
 	z.clear();
 	const int n = l.n();
@@ -948,7 +951,7 @@ static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vect
 	}
 	const int e = tail ? n - 1 : 0;
 	int q = tail ? n - 2 : 1;
-	while (q > 0 && q < n - 1 && std::abs(l.s[q] - l.s[e]) < 1.0) {
+	while (q > 0 && q < n - 1 && std::abs(l.s[q] - l.s[e]) < back) {
 		q += tail ? -1 : 1;
 	}
 	double dx = l.x[e] - l.x[q], dz = l.z[e] - l.z[q];
@@ -958,7 +961,8 @@ static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vect
 	}
 	dx /= len;
 	dz /= len;
-	const int count = int(std::floor(GAP_M * 0.5 / RIVER_DS + 1e-9));
+	const double span = reach > 0.0 ? reach : GAP_M * 0.5;
+	const int count = int(std::floor(span / RIVER_DS + 1e-9));
 	for (int k = 1; k <= count; k++) {
 		x.push_back(l.x[e] + dx * RIVER_DS * k);
 		z.push_back(l.z[e] + dz * RIVER_DS * k);
@@ -974,8 +978,11 @@ static bool river_line(const Prim &pr, River &r) {
 	r.id = pr.id;
 	r.hw = pr.d[0] * 0.5;
 	r.depth = pr.d[1];
-	// d[2], the drawn river's old flow sign, is read by nothing: the drawn order is the flow.
+	// d[2], the drawn river's old flow slot (1, 0 or -1 in saved maps: read by nothing, the drawn
+	// order is the flow), holds AHEAD_TAG less the look-ahead's reach on a held frame's data only
+	// (River::ahead, card held-today; TerraWaterLive.AHEAD_M).
 	r.anchored = drawn;
+	r.ahead = drawn && pr.d[2] <= AHEAD_TAG ? std::min(double(AHEAD_TAG - pr.d[2]), 2.0 * GAP_M) : 0.0;
 	const float *pts = pr.d.data() + head;
 	int count = int((pr.d.size() - head) / 2);
 	std::vector<float> fit;
@@ -1080,7 +1087,8 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 		double reach = r.hw + BANK_REACH;
 		// The solve also reads the ground GAP_M / 2 on past each end (gap_lead: a source in a gap needs
 		// its rim behind the press).
-		const double lead = GAP_M * 0.5;
+		// A held frame's look-ahead reads further past the tip (River::ahead).
+		const double lead = std::max(GAP_M * 0.5, r.ahead);
 		r.sample_rect = g.rect_world(x0 - lead, z0 - lead, x1 + lead, z1 + lead);
 		r.rect = g.rect_world(x0 - reach, z0 - reach, x1 + reach, z1 + reach);
 		r.l = r.drawn;
@@ -1088,12 +1096,58 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 		r.rz = r.drawn.z;
 		for (bool tail : { false, true }) {
 			std::vector<double> lx, lz;
-			gap_lead(r.drawn, tail, lx, lz);
+			gap_lead(r.drawn, tail, lx, lz, tail ? r.ahead : 0.0, tail && r.ahead > 0.0 ? AHEAD_BACK_M : 1.0);
 			r.rx.insert(r.rx.end(), lx.begin(), lx.end());
 			r.rz.insert(r.rz.end(), lz.begin(), lz.end());
 		}
 		w.rivers.push_back(r);
 	}
+}
+
+/// A held frame's river (River::ahead) whose pen is on a falling face (FACE_*, terra_stages.h):
+/// `r.drawn` ends at the face's lip instead, so the held solve shows no fall foot or pool at an
+/// in-between bottom; the fall lands once the pen is at the foot. Sets River::face_held.
+static void held_face(River &r, const Grid &g, const float *H0) {
+	r.face_held = false;
+	Line &d = r.drawn;
+	const int n = d.n();
+	if (!r.anchored || r.ahead <= 0.0 || n < 3) {
+		return;
+	}
+	auto ground = [&](int k) { return double(g.bilinear(H0, d.x[k], d.z[k])); };
+	// Still falling past the tip: the ground FACE_PEEK_M on is that much lower again.
+	std::vector<double> ax, az;
+	gap_lead(d, true, ax, az, FACE_PEEK_M, AHEAD_BACK_M);
+	if (ax.empty()) {
+		return;
+	}
+	const double tip = ground(n - 1);
+	const double peek = RIVER_DS * double(ax.size());
+	constexpr double eps = 1e-9; // LEVEL_EPS (declared further down)
+	auto steep = [&](int k) { return ground(k - 1) - ground(k) >= FACE_SLOPE * (d.s[k] - d.s[k - 1]) - eps; };
+	// Past the face's foot by less than FACE_FOOT_M (the ground ahead level): back over the foot's
+	// level ground to the face's bottom. FACE_FOOT_M of it means the pen is at the foot: no cut.
+	int q = n - 1;
+	if (tip - double(g.bilinear(H0, ax.back(), az.back())) < FACE_SLOPE * peek - eps) {
+		while (q > 0 && !steep(q)) {
+			if (d.s[n - 1] - d.s[q - 1] > FACE_FOOT_M) {
+				return;
+			}
+			q--;
+		}
+	}
+	// The face behind it: back while each step rises at FACE_SLOPE or more.
+	int p = q;
+	while (p > 0 && steep(p)) {
+		p--;
+	}
+	if (p < 1 || d.s[q] - d.s[p] > FACE_MAX_M || ground(p) - tip < FACE_MIN_DROP_M - eps) {
+		return;
+	}
+	d.x.resize(p + 1);
+	d.z.resize(p + 1);
+	d.s.resize(p + 1);
+	r.face_held = true;
 }
 
 /// Sets each river's downstream line, finds every receiver and the solve order (receivers first).
@@ -1105,6 +1159,7 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 /// its ends) is still flipped.
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
+		held_face(r, g, H0);
 		const Line &d = r.drawn;
 		r.l = d;
 		r.flipped = false;
@@ -1616,7 +1671,15 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		std::vector<double> lx, lz;
 		gap_lead(l, false, lx, lz);
 		const int m = int(lx.size());
-		std::vector<double> ext(m + n), es(m + n);
+		// A held frame's look-ahead (River::ahead): the ground past the tip goes last, so a gap the
+		// pen is in whose far rim lies ahead is filled now, as the finished river fills it; the
+		// lead's own values are dropped (never carved, never levels).
+		std::vector<double> ax, az;
+		if (r.ahead > 0.0) {
+			gap_lead(l, true, ax, az, r.ahead, AHEAD_BACK_M);
+		}
+		const int t = int(ax.size());
+		std::vector<double> ext(m + n + t), es(m + n + t);
 		for (int k = 0; k < m; k++) {
 			ext[m - 1 - k] = g.bilinear(H0, lx[k], lz[k]) - RIVER_FREEBOARD;
 			es[m - 1 - k] = -RIVER_DS * (k + 1);
@@ -1625,9 +1688,29 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 			ext[m + k] = raw[k];
 			es[m + k] = l.s[k];
 		}
+		for (int k = 0; k < t; k++) {
+			ext[m + n + k] = g.bilinear(H0, ax[k], az[k]) - RIVER_FREEBOARD;
+			es[m + n + k] = l.s[n - 1] + RIVER_DS * (k + 1);
+		}
 		std::vector<float> fill;
-		ext = fill_gaps(ext, es, fill);
-		raw.assign(ext.begin() + m, ext.end());
+		r.ahead_used = false;
+		if (t > 0) {
+			// Whether the look-ahead decides anything: the fill of the line alone, compared.
+			std::vector<double> alone(ext.begin(), ext.begin() + m + n), as(es.begin(), es.begin() + m + n);
+			std::vector<float> fill_alone;
+			alone = fill_gaps(alone, as, fill_alone);
+			std::vector<double> with = fill_gaps(ext, es, fill);
+			for (int k = 0; k < n && !r.ahead_used; k++) {
+				r.ahead_used = with[m + k] != alone[m + k];
+			}
+			ext = with;
+		} else {
+			ext = fill_gaps(ext, es, fill);
+		}
+		raw.assign(ext.begin() + m, ext.begin() + m + n);
+		if (t > 0 && !fill.empty()) {
+			fill.resize(m + n);
+		}
 		r.fill.clear();
 		if (!fill.empty()) {
 			r.fill.assign(fill.begin() + m, fill.end());
