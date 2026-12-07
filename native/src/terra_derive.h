@@ -9,7 +9,6 @@
 #pragma once
 
 #include <atomic>
-#include <chrono>
 #include <map>
 #include <memory>
 #include <set>
@@ -82,15 +81,6 @@ class TerraDerive : public RefCounted {
 	// here instead of running; the next derive without it runs them over it too (card terraform-p3-held).
 	bool held = false;
 	terra::Dirty deferred[terra::S_COUNT]; // per stage whose row says `defer`
-	// The held ease (set_held_ease): the rates (metres a second; 0 off), the last eased derive's
-	// clock, this derive's step (metres) and the carve's tiles still short of their target (one flag a
-	// tile, set by the tile's own worker).
-	double ease_ground = 0.0, ease_water = 0.0;
-	std::chrono::steady_clock::time_point ease_last;
-	bool ease_has_last = false, easing = false;
-	float ease_step_g = 0.0f, ease_step_w = 0.0f;
-	std::vector<uint8_t> ease_left;
-	void ease_tile(const terra::Rect &r, const std::vector<uint8_t> &h1, const std::vector<uint8_t> &wl, int t);
 	// The smooth stage's heights over the region's bounding rect (terra::smooth_passes, run once per
 	// derive before its tiles copy from it; card terraform-p3-held-path): `smooth_f` is the rect held.
 	terra::Rect smooth_f;
@@ -309,12 +299,6 @@ public:
 	/// grid's field layers and the ground's dressing follow at the release) to the next derive without
 	/// it. True while a deferred region waits.
 	bool set_held(bool on);
-	/// The held ease (card held-ease; TerraWaterLive): while both rates are above 0, a held derive's
-	/// carve (H1, and WL as a depth over it) moves at most `ground` and `water` metres a second from
-	/// what the last derive showed toward the solve's target, so a live river's carve, its falls and
-	/// pools grow in instead of landing in one frame. The tiles still on their way run the carve again
-	/// at the next derive (held or not), so a derive with the ease off lands the exact target there.
-	void set_held_ease(double ground, double water);
 	/// The river course (x, z pairs: the derive's drawn line, kind 18's conditioned by the windowed
 	/// smoother, then Chaikin and the 0.25 m resample; before any flip) of a river primitive of `kind`
 	/// with `data`. Pure: reads no document or ground.

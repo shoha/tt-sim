@@ -223,44 +223,6 @@ bool TerraDerive::set_held(bool on) {
 	return waiting;
 }
 
-void TerraDerive::set_held_ease(double ground, double water) {
-	ease_ground = std::max(ground, 0.0);
-	ease_water = std::max(water, 0.0);
-	ease_has_last = false;
-}
-
-// The held ease over one carve tile (set_held_ease): `h1` and `wl` the tile's H1 and WL as the last
-// derive left them (run_rect's snapshot, row by row over r), the arrays holding the carve's target.
-// The ground moves at most ease_step_g toward its target; the water as a depth over it (a dry sample
-// is depth 0, so water rises from its bed and sinks into it) at most ease_step_w, and a sample whose
-// depth is 0 or less is dry (WL under H1 by the target's offset). Sets ease_left[t] when any
-// sample is still short of its target.
-void TerraDerive::ease_tile(const terra::Rect &r, const std::vector<uint8_t> &h1, const std::vector<uint8_t> &wl, int t) {
-	const int rw = r.x1 - r.x0;
-	const float *oh = reinterpret_cast<const float *>(h1.data());
-	const float *ow = reinterpret_cast<const float *>(wl.data());
-	bool left = false;
-	for (int j = r.y0; j < r.y1; j++) {
-		for (int i = r.x0; i < r.x1; i++) {
-			const int64_t at = int64_t(j) * g.w + i;
-			const size_t k = size_t(j - r.y0) * rw + (i - r.x0);
-			const float th = H1[at], tw = WL[at];
-			const float ph = oh[k], pw = ow[k];
-			const float td = std::max(tw - th, 0.0f), pd = std::max(pw - ph, 0.0f);
-			const float h = th > ph ? std::min(th, ph + ease_step_g) : std::max(th, ph - ease_step_g);
-			const float d = td > pd ? std::min(td, pd + ease_step_w) : std::max(td, pd - ease_step_w);
-			if (h == th && d == td) {
-				continue; // at its target: the carve's own bits
-			}
-			left = true;
-			H1[at] = h;
-			// Dry: the target's own offset under its ground (the carve's H1 - 1, or a bank's level).
-			WL[at] = d > 0.0f ? h + d : h + std::min(tw - th, 0.0f);
-		}
-	}
-	ease_left[t] = left ? 1 : 0;
-}
-
 PackedByteArray TerraDerive::doc_surfaces(const Rect2i &rect) const {
 	const int dw = doc_samples(g.w), dh = doc_samples(g.h);
 	PackedByteArray out;

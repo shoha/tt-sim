@@ -1,6 +1,6 @@
 {
 	"comment": "Golden digests of TerraDerive over tests/unit/terra_corpus.gd (test_terra_golden.gd). Every platform must derive exactly these; regenerate only when the derive changes on purpose.",
-	"version": "terra 33 held eases in",
+	"version": "terra 32 held looks ahead",
 	"cases": {
 		"folded_40x48": {
 			"CT": "6571928157692956058",
