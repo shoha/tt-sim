@@ -180,6 +180,19 @@ low-falls tests pin.
   held line ends at the face's lip, so no foot pool is carved or shown at an in-between bottom (the
   film's 0.35, -0.15, then a -0.15 foot deepened to -0.80); the fall lands once, at full height, when
   the pen is 1.5 m past the foot. `water_records` `face_held`; `test_a_held_fall_lands_only_at_the_face_s_foot`.
+  Once landed the foot holds (card held-ease, `terra 33 held foot holds`): the fall pin's arcs are sums
+  of the resampled line's segments, so an arc of exactly `FALL_RUN` (six 0.25 m steps) or
+  `FALL_CLIFF_RUN` lands one last bit either side of it, and which side changed with every frame's line.
+  The foot flipped by one point (0.00 or -0.15 there), the reach below it by a lattice step (bottom -0.80
+  or -0.65), and the carve under the curtain with it, on alternate held derives for the rest of the hold:
+  the owner's "jitter" at 3-4 s (board 175b). An arc within 1e-9 of the run counts as within (the rule
+  as written, `<=`), held and settled alike, so a release lands the held foot and a settled river no
+  longer depends on float noise (or platform). It moved one corpus river (80 of 198 digests: the
+  tributary off the west hill in square, wide, terraced and switchback): its fall's lip moves two points
+  (0.5 m) upstream, where the sixth point of the run now reaches `FALL_MIN`, and the reach above, freed
+  of the face's shoulder samples, stands at 5.80 instead of 5.55 (the fall 5.90 m, was 5.65).
+  `test_a_held_fall_s_bottom_does_not_alternate`, `test_the_settled_fall_s_bottom_is_the_held_one`
+  (test_terra_river_direction.gd).
 - **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
   steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
   chute, when the ground under the course (after the gap fill, so a ledge with other raised ground

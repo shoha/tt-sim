@@ -1770,17 +1770,25 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	// the whole drop is one step, which the conditioner below never moves. A fall runs on down the
 	// cliff while each further FALL_CLIFF_RUN of arc still drops at FALL_CLIFF_SLOPE or more, so a
 	// riser is one tall fall at its lip, not a stair of small ones down its face.
+	// The arcs are sums of the resampled line's segments (resample: total + t), so an arc of
+	// exactly FALL_RUN (six RIVER_DS steps) or FALL_CLIFF_RUN (four) lands a last bit either side
+	// of it, and which side moves with every point of the line. On a held frame the pen's tip
+	// reshapes the line each frame, so the fall's foot flipped by one point (its bottom by a
+	// lattice step, the carve under the curtain with it) on alternate held derives (card held-ease:
+	// -0.80 / -0.65 m over 0.15 m a frame), and a settled river took either foot by the same noise
+	// (and so by platform). Such an arc counts as within, as the rule is written (<=), held or not.
+	constexpr double arc_eps = 1e-9;
 	double last_fall_s = -1e30;
 	for (int k = 1; k < n;) {
 		if (lv[k] < lv[k - 1]) {
 			int j = k;
-			while (j + 1 < n && l.s[j + 1] - l.s[k - 1] <= FALL_RUN && lv[j + 1] < lv[j]) {
+			while (j + 1 < n && l.s[j + 1] - l.s[k - 1] <= FALL_RUN + arc_eps && lv[j + 1] < lv[j]) {
 				j++;
 			}
 			if (lv[k - 1] - lv[j] >= FALL_MIN - LEVEL_EPS && l.s[k] - last_fall_s >= FALL_GAP) {
 				for (;;) {
 					int q = j;
-					while (q + 1 < n && l.s[q + 1] - l.s[j] <= FALL_CLIFF_RUN) {
+					while (q + 1 < n && l.s[q + 1] - l.s[j] <= FALL_CLIFF_RUN + arc_eps) {
 						q++;
 					}
 					if (q == j || lv[j] - lv[q] < FALL_CLIFF_SLOPE * (l.s[q] - l.s[j]) - LEVEL_EPS) {

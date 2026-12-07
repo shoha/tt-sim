@@ -20,6 +20,8 @@ const UPPER_Y := 2.5
 const LOWER_Y := 1.5
 ## The river's half width in the gap scenes (TerraCorpus.add_river).
 const HW := 1.4
+## The film's c stroke, held sends from the fall's landing on (test_a_held_fall_s_bottom_...).
+const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
 
 
 ## The c stroke (the film's): from the Sculpt Tier outline's back band down to the meadow. It falls.
@@ -183,6 +185,75 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 	var whole := _record(_built_data(_sculpt_tier(), full, true).derive)
 	assert_false(bool(whole["face_held"]), "the whole line ends on the meadow: no cut")
 	assert_eq(whole["level"], _record(_built_data(_sculpt_tier(), full, false).derive)["level"])
+
+
+## The held fall's bottom holds (card held-ease, board 175b: the owner's "jitter" at 3-4 s). The
+## film's c stroke (render job held-ease snd: the new map's Sculpt Tier stroke, kind 17, and 16
+## consecutive held sends of the river, kind 18, from the frame the fall landed, the pen walking on
+## down the meadow in about 0.26 m steps) replayed as full derives. The fall pin's arc of exactly
+## FALL_RUN (six samples) lands a last bit either side of it as the line changes, so without the
+## held tolerance the foot flipped by a point and the bottom by a lattice step (-0.80 / -0.65) on
+## 4 of the 16 sends (7 reversals); held, it lands once and stays.
+func test_a_held_fall_s_bottom_does_not_alternate() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var held := _walk_bottoms(true)
+	gut.p("held bottoms %s" % str(held))
+	assert_eq(_reversals(held), 0, "held: the bottom never moves back once the fall has landed")
+	assert_eq(Array(held).min(), Array(held).max(), "held: one bottom over the whole walk")
+
+
+## The settled solve takes the same tolerance (card held-ease follow-up): the same 16 sends untagged
+## (the release's data) give the held bottom on every send, so a release never lands the other foot
+## (before, the settled solve flipped to -0.65 on the same 4 sends).
+func test_the_settled_fall_s_bottom_is_the_held_one() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var held := _walk_bottoms(true)
+	var plain := _walk_bottoms(false)
+	gut.p("plain bottoms %s" % str(plain))
+	assert_eq(plain, held, "settled: the held bottom on every send")
+
+
+## The fall bottoms of the walk fixture's sends, `held` as sent (the look-ahead tag) or untagged.
+func _walk_bottoms(held: bool) -> PackedFloat32Array:
+	var f := FileAccess.open(WALK_FIXTURE, FileAccess.READ)
+	var walk: Dictionary = f.get_var()
+	f.close()
+	var out := PackedFloat32Array()
+	for data: PackedFloat32Array in walk["sends"]:
+		var sent := data.duplicate()
+		if not held:
+			sent[2] = 1.0
+		out.append(_walk_bottom(walk, sent))
+	return out
+
+
+## The bottom of the fall a full derive of the walk fixture's ground with the river `data` makes
+## (NAN when it makes none).
+static func _walk_bottom(walk: Dictionary, data: PackedFloat32Array) -> float:
+	var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+	for p in walk["prims"]:
+		d.call("set_prim", p["id"], p["kind"], p["data"])
+	d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, data)
+	d.call("derive_full")
+	var fl: PackedFloat32Array = d.call("falls")
+	return fl[5] if fl.size() >= 7 else NAN
+
+
+## How often the series turns back (a change against the direction of the change before it).
+static func _reversals(series: PackedFloat32Array) -> int:
+	var turns := 0
+	var last := 0.0
+	for k in range(1, series.size()):
+		var step := series[k] - series[k - 1]
+		if absf(step) < 1e-6:
+			continue
+		turns += 1 if last != 0.0 and signf(step) != signf(last) else 0
+		last = step
+	return turns
 
 
 ## As _built, with the drawn river's data written here, `held` tagging the look-ahead.
