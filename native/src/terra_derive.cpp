@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 32 held looks ahead";
+	return "terra 33 held eases in";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -1168,6 +1168,9 @@ int TerraDerive::run_rect(const StageDef &s, const Dirty &region, Pass &ps) {
 			}
 		}
 		rect_body(s.id, r, ps);
+		if (s.id == S_CARVE && easing) {
+			ease_tile(r, old[0], old[1], t); // outs: H1, WL, LN
+		}
 		for (size_t q = 0; q < outs.size(); q++) {
 			const int a = outs[q];
 			if (ARRAYS[a].kind != K_DOC) {
@@ -1298,6 +1301,36 @@ Dictionary TerraDerive::derive_now() {
 	work["compose_tail"] = ps.tail ? int(tail.d.size() / 5) : -1;
 	tail_id = -1;
 	tail_broken = false;
+	// The held ease (set_held_ease): this derive's step from the clock since the last eased one (a
+	// frame's worth for the first, at most 0.1 s), and the tiles the last derive left on their way,
+	// which the carve runs again (the ease off, they land at their target).
+	easing = held && ease_ground > 0.0 && ease_water > 0.0;
+	if (easing) {
+		const Clock::time_point now = Clock::now();
+		double dt = ease_has_last ? std::chrono::duration<double>(now - ease_last).count() : 1.0 / 60.0;
+		dt = std::min(std::max(dt, 0.0), 0.1);
+		ease_step_g = float(ease_ground * dt);
+		ease_step_w = float(ease_water * dt);
+		ease_last = now;
+		ease_has_last = true;
+	}
+	if (ease_left.size() != size_t(g.ntiles())) {
+		ease_left.assign(size_t(g.ntiles()), 0);
+	}
+	Dirty eased;
+	eased.init(g);
+	int eased_tiles = 0;
+	for (int t = 0; t < g.ntiles(); t++) {
+		if (ease_left[t]) {
+			eased.add(g.tile_rect(t), g);
+			ease_left[t] = 0;
+			eased_tiles++;
+		}
+	}
+	const bool ease_note = easing || eased_tiles > 0; // the work keys only for an eased stroke
+	if (ease_note) {
+		work["ease_rerun"] = eased_tiles;
+	}
 	for (const StageDef &s : STAGES) {
 		Clock::time_point t0 = Clock::now();
 		if (s.id >= S_PAINTED_FIRST && !pplan.on) {
@@ -1350,7 +1383,18 @@ Dictionary TerraDerive::derive_now() {
 				work[s.name] = run_rect(s, region, ps);
 			}
 		} else if (s.shape != SHAPE_GRAPH) {
-			work[s.name] = run_rect(s, ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g), ps);
+			Dirty region = ps.full ? all : stage_region(s, ps.changed, ps.own[s.id], g);
+			if (s.id == S_CARVE && eased_tiles > 0) {
+				region.merge(eased, g);
+			}
+			work[s.name] = run_rect(s, region, ps);
+			if (s.id == S_CARVE && ease_note) {
+				int left = 0;
+				for (uint8_t v : ease_left) {
+					left += v;
+				}
+				work["ease_left"] = left;
+			}
 		}
 		// A sample set from outside the chain (debug_set_sample) counts as changed by its writer.
 		for (int a = 0; a < A_COUNT; a++) {
@@ -1976,6 +2020,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("doc_water"), &TerraDerive::doc_water);
 	ClassDB::bind_method(D_METHOD("water_fill", "rect", "rivers", "c"), &TerraDerive::water_fill);
 	ClassDB::bind_method(D_METHOD("set_held", "on"), &TerraDerive::set_held);
+	ClassDB::bind_method(D_METHOD("set_held_ease", "ground", "water"), &TerraDerive::set_held_ease);
 	ClassDB::bind_method(D_METHOD("set_painted_plan", "plan"), &TerraDerive::set_painted_plan);
 	ClassDB::bind_method(D_METHOD("painted_bytes", "name", "rect"), &TerraDerive::painted_bytes);
 	ClassDB::bind_method(D_METHOD("painted_fields", "rect"), &TerraDerive::painted_fields);

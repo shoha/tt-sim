@@ -23,6 +23,15 @@ extends RefCounted
 ## carved, never a level, and moves with the pen. With no rim ahead nothing changes, so a real
 ## fall appears exactly when it did. The release sends the line as drawn, without the tag.
 ##
+## Ease (card held-ease, the owner's board 175b note: jitter and rapid changes at a fall's foot). A
+## held solve can change a lot between two frames: a fall lands, its foot pool is cut, a bottom
+## level flips by a lattice step. While a live stroke is held the derive therefore eases its carve
+## (TerraDerive.set_held_ease): the ground moves at most `ease_ground` metres a second toward the
+## solve, the water as a depth over it at most `ease_water`, so ground and water move together and
+## a fall's pool fills from its bed. A pen that stops sends its line again while tiles are still on
+## their way. The release turns the ease off and sends the line once more, so the landing the
+## release keeps is the exact solve (no residue), the whole stroke's tiles included.
+##
 ## Pond. Each frame's capsule joins the stroke's capsules (TerraWaterTools.with_capsule), and every
 ## flush that grew them sends the dabbed pond (kind 19: the depth, then the capsules) whole: a new
 ## pond's `add`, then `replace`, or a `replace` of the dabbed pond pressed inside (its capsules and
@@ -79,6 +88,9 @@ static var join := true
 ## True: the Joiner waits for a busy derive (W2b's join, the measuring job's A/B); false: it never
 ## waits (the game, card perf-held-river).
 static var join_wait := false
+## The held ease's rates (metres a second, see the header); 0 turns it off (the film's A/B).
+static var ease_ground := 2.5
+static var ease_water := 3.0
 
 ## True: a Water press on an active core is live (the game). False: the release path.
 var on := false
@@ -184,6 +196,7 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	join_usec = PackedInt32Array()
 	join_skips = 0
 	TerraBridgeLive.prepare(te.session().bridge as TerraBridge)
+	_ease(ease_ground, ease_water)
 	if join and (_joiner == null or not is_instance_valid(_joiner)):
 		_joiner = Joiner.new()
 		_joiner.name = "WaterLiveJoiner"
@@ -232,7 +245,7 @@ func river_frame(line: PackedVector2Array, half_width: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var data := river_data(line, half_width, look_ahead)
-	if data.is_empty() or data == _sent:
+	if data.is_empty() or (data == _sent and not _easing()):
 		return
 	_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size())
 
@@ -269,14 +282,16 @@ func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
 	if keeps_held():
-		if _sent[2] <= AHEAD_TAG:
-			# The held data asked for the look-ahead: the release sends the same line without it,
-			# so the record is the line as drawn (where the look-ahead decided nothing the derive
-			# solves it the same, and lands nothing new).
-			var plain := _sent.duplicate()
+		# The line once more with the ease off (see the header) and, when the held data asked for
+		# the look-ahead, without it, so the record is the line as drawn (where the look-ahead
+		# decided nothing the derive solves it the same, and lands nothing new).
+		_ease(0.0, 0.0)
+		var plain := _sent.duplicate()
+		if plain[2] <= AHEAD_TAG:
 			plain[2] = 1.0
-			_send(plain, TerraCore.RIVER_DRAWN, 0, (plain.size() - 3) / 2, false)
+		_send(plain, TerraCore.RIVER_DRAWN, 0, (plain.size() - 3) / 2, false)
 		return _release()
+	_ease(0.0, 0.0)
 	if _ground_ready():
 		var t0 := Time.get_ticks_usec()
 		var data := river_data(line, half_width)
@@ -295,6 +310,9 @@ func end_pond() -> bool:
 	if not is_stroking():
 		return false
 	flush()
+	_ease(0.0, 0.0)
+	if not _sent.is_empty() and _ground_ready():
+		_send(_sent, TerraCore.POND_DABS, 0, _dabs.size() / PondOutline.DAB, false)
 	return _release()
 
 
@@ -305,6 +323,7 @@ func cancel() -> void:
 	var te := _terra()
 	var e := te._editor()
 	_kind = ""
+	_ease(0.0, 0.0)
 	e.heights.ending_external()
 	te.finish_held()
 	var record := e.heights.end_external()
@@ -363,6 +382,25 @@ func river_data(line: PackedVector2Array, half_width: float, ahead := false) -> 
 # ============================================================================
 # Internals
 # ============================================================================
+
+
+## Sets the derive's held ease (TerraDerive.set_held_ease; 0 off). Nothing without a derive or on a
+## library built before it.
+func _ease(ground: float, water: float) -> void:
+	var te := _terra()
+	var s := te.session() if te != null else null
+	var derive: Object = s._derive if s != null else null
+	if derive != null and derive.has_method("set_held_ease"):
+		derive.call("set_held_ease", ground, water)
+
+
+## True while the last held derive left carve tiles short of their target (its work "ease_left").
+func _easing() -> bool:
+	var te := _terra()
+	var s := te.session() if te != null else null
+	if s == null or s.held_pending():
+		return false
+	return int((s.last_held_stages.get("work", {}) as Dictionary).get("ease_left", 0)) > 0
 
 
 ## True once the external stroke has begun (it waits for the ground work before it, as Sculpt's).

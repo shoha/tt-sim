@@ -165,6 +165,18 @@ low-falls tests pin.
   not (rule 1 carves it). A wider gap follows rule 1. `water_records` gives each river's
   `gap_fill`; `tests/unit/test_terra_river_direction.gd` holds the rules (the c and l strokes, the
   tier's foot, 2 m and 8 m gaps).
+- **A live water stroke's held carve eases in** (card held-ease, the owner's board 175b note: jitter at the
+  c stroke's lower ledge; `terra 33 held eases in`). Measured on main: after the fall landed, its bottom
+  flipped between -0.80 and -0.65 m on alternate held derives (the lattice level at the moving tip), so the
+  foot's carve moved 0.15 m every frame (5-7k px a frame for 0.5 s); the fall itself landed in one derive
+  (1.51 m of carve, 21k px), and for two derives before it the lip pool reached one more station (0.33 m
+  carved, then back). `TerraDerive.set_held_ease(ground, water)` (on from TerraWaterLive's press,
+  `ease_ground` 2.5 and `ease_water` 3.0 m/s) clamps the carve stage's H1, and WL as a depth over it, to
+  that rate from the last derive's values (run_rect's snapshot, `ease_tile`), and runs the carve again
+  next derive over the tiles still on their way; the release turns it off and sends the line once more,
+  so the kept landing is the exact solve. The fall records (curtain) are not eased: easing the bottom
+  drew a tilted glassy slab over the lip (round 1). c: per-frame ground change 2.83 m to 0.12 m, frames
+  over 0.15 m 34 to 0; the curtain still lands in one frame (about 9.9k px against 21k).
 - **A held river looks ahead for the gap fill** (card held-today, the owner's board 174 note: the held
   brush never drops at a ledge the finished river bridges; `terra 32 held looks ahead`). While the pen is
   in such a gap its far rim is not on the line yet, so the held solve saw a lone step: a fall at +0.46 s,
