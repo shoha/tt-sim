@@ -185,11 +185,14 @@ low-falls tests pin.
   `FALL_CLIFF_RUN` lands one last bit either side of it, and which side changed with every frame's line.
   The foot flipped by one point (0.00 or -0.15 there), the reach below it by a lattice step (bottom -0.80
   or -0.65), and the carve under the curtain with it, on alternate held derives for the rest of the hold:
-  the owner's "jitter" at 3-4 s (board 175b). Held, an arc within 1e-9 of the run counts as within (the
-  rule as written, `<=`). The settled solve keeps the bare comparison, so its digests stay pinned; a
-  settled river can still take either foot by the same noise (40 or 80 corpus digests move if it is
-  given the tolerance either way), and a release lands the settled foot (a 0.15 m step once, at release,
-  when they differ). `test_a_held_fall_s_bottom_does_not_alternate` (test_terra_river_direction.gd).
+  the owner's "jitter" at 3-4 s (board 175b). An arc within 1e-9 of the run counts as within (the rule
+  as written, `<=`), held and settled alike, so a release lands the held foot and a settled river no
+  longer depends on float noise (or platform). It moved one corpus river (80 of 198 digests: the
+  tributary off the west hill in square, wide, terraced and switchback): its fall's lip moves two points
+  (0.5 m) upstream, where the sixth point of the run now reaches `FALL_MIN`, and the reach above, freed
+  of the face's shoulder samples, stands at 5.80 instead of 5.55 (the fall 5.90 m, was 5.65).
+  `test_a_held_fall_s_bottom_does_not_alternate`, `test_the_settled_fall_s_bottom_is_the_held_one`
+  (test_terra_river_direction.gd).
 - **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
   steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
   chute, when the ground under the course (after the gap fill, so a ledge with other raised ground

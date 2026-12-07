@@ -193,27 +193,42 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 ## down the meadow in about 0.26 m steps) replayed as full derives. The fall pin's arc of exactly
 ## FALL_RUN (six samples) lands a last bit either side of it as the line changes, so without the
 ## held tolerance the foot flipped by a point and the bottom by a lattice step (-0.80 / -0.65) on
-## 4 of the 16 sends; held, it lands once and stays. The plain (settled) solve keeps the bare
-## comparison and still flips on the same sends, which shows the replay reaches the noise.
+## 4 of the 16 sends (7 reversals); held, it lands once and stays.
 func test_a_held_fall_s_bottom_does_not_alternate() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
+	var held := _walk_bottoms(true)
+	gut.p("held bottoms %s" % str(held))
+	assert_eq(_reversals(held), 0, "held: the bottom never moves back once the fall has landed")
+	assert_eq(Array(held).min(), Array(held).max(), "held: one bottom over the whole walk")
+
+
+## The settled solve takes the same tolerance (card held-ease follow-up): the same 16 sends untagged
+## (the release's data) give the held bottom on every send, so a release never lands the other foot
+## (before, the settled solve flipped to -0.65 on the same 4 sends).
+func test_the_settled_fall_s_bottom_is_the_held_one() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var held := _walk_bottoms(true)
+	var plain := _walk_bottoms(false)
+	gut.p("plain bottoms %s" % str(plain))
+	assert_eq(plain, held, "settled: the held bottom on every send")
+
+
+## The fall bottoms of the walk fixture's sends, `held` as sent (the look-ahead tag) or untagged.
+func _walk_bottoms(held: bool) -> PackedFloat32Array:
 	var f := FileAccess.open(WALK_FIXTURE, FileAccess.READ)
 	var walk: Dictionary = f.get_var()
 	f.close()
-	var held := PackedFloat32Array()
-	var plain := PackedFloat32Array()
+	var out := PackedFloat32Array()
 	for data: PackedFloat32Array in walk["sends"]:
-		held.append(_walk_bottom(walk, data))
-		var untagged := data.duplicate()
-		untagged[2] = 1.0
-		plain.append(_walk_bottom(walk, untagged))
-	gut.p("held bottoms %s" % str(held))
-	gut.p("plain bottoms %s" % str(plain))
-	assert_eq(_reversals(held), 0, "held: the bottom never moves back once the fall has landed")
-	assert_eq(Array(held).min(), Array(held).max(), "held: one bottom over the whole walk")
-	assert_gt(_reversals(plain), 0, "the replay reaches the noise (the plain solve flips)")
+		var sent := data.duplicate()
+		if not held:
+			sent[2] = 1.0
+		out.append(_walk_bottom(walk, sent))
+	return out
 
 
 ## The bottom of the fall a full derive of the walk fixture's ground with the river `data` makes

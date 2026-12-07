@@ -1772,12 +1772,12 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 	// riser is one tall fall at its lip, not a stair of small ones down its face.
 	// The arcs are sums of the resampled line's segments (resample: total + t), so an arc of
 	// exactly FALL_RUN (six RIVER_DS steps) or FALL_CLIFF_RUN (four) lands a last bit either side
-	// of it, and which side moves with every point of the line. On a held frame (River::ahead) the
-	// pen's tip reshapes the line each frame, so the fall's foot flipped by one point (its bottom
-	// by a lattice step, the carve under the curtain with it) on alternate held derives (card
-	// held-ease: -0.80 / -0.65 m over 0.15 m a frame). Held, such an arc counts as within, as the
-	// rule is written (<=). The settled solve keeps the bare comparison (its digests are pinned).
-	const double arc_eps = r.ahead > 0.0 ? 1e-9 : 0.0;
+	// of it, and which side moves with every point of the line. On a held frame the pen's tip
+	// reshapes the line each frame, so the fall's foot flipped by one point (its bottom by a
+	// lattice step, the carve under the curtain with it) on alternate held derives (card held-ease:
+	// -0.80 / -0.65 m over 0.15 m a frame), and a settled river took either foot by the same noise
+	// (and so by platform). Such an arc counts as within, as the rule is written (<=), held or not.
+	constexpr double arc_eps = 1e-9;
 	double last_fall_s = -1e30;
 	for (int k = 1; k < n;) {
 		if (lv[k] < lv[k - 1]) {
