@@ -37,7 +37,10 @@ func _request_all() -> Dictionary:
 
 func _catalog_of(files: Dictionary) -> Dictionary:
 	var parsed: Dictionary = JSON.parse_string(
-		(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray).get_string_from_utf8()
+		(
+			(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray)
+			. get_string_from_utf8()
+		)
 	)
 	var out := {}
 	for entry: Dictionary in parsed["assets"]:
@@ -163,7 +166,10 @@ func test_the_client_refuses_a_hostile_picture() -> void:
 	# A catalog thumb that points anywhere but its fixed path.
 	var moved := files.duplicate()
 	var catalog: Dictionary = JSON.parse_string(
-		(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray).get_string_from_utf8()
+		(
+			(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray)
+			. get_string_from_utf8()
+		)
 	)
 	for entry: Dictionary in catalog["assets"]:
 		if entry["id"] == "Crystal_Spire_v0":
@@ -280,19 +286,22 @@ func _add_pictured_assets(count: int) -> Array[String]:
 		World.write_glb(alien.path_join(relative), id + "_LOD0")
 		var glb := FileAccess.get_file_as_bytes(alien.path_join(relative))
 		World.write_bytes(alien.path_join("assets/thumbs/%s.png" % id), picture)
-		entries.append(
-			{
-				"id": id,
-				"category": "rock",
-				"wind_category": "",
-				"size_class": "small",
-				"dimensions_m": [1.0, 1.0, 1.0],
-				"file": relative,
-				"node": id + "_LOD0",
-				"bytes": glb.size(),
-				"sha256": World.sha256_of(glb),
-				"thumb": "assets/thumbs/%s.png" % id,
-			}
+		(
+			entries
+			. append(
+				{
+					"id": id,
+					"category": "rock",
+					"wind_category": "",
+					"size_class": "small",
+					"dimensions_m": [1.0, 1.0, 1.0],
+					"file": relative,
+					"node": id + "_LOD0",
+					"bytes": glb.size(),
+					"sha256": World.sha256_of(glb),
+					"thumb": "assets/thumbs/%s.png" % id,
+				}
+			)
 		)
 		ids.append(id)
 	World.edit_json(
@@ -300,6 +309,89 @@ func _add_pictured_assets(count: int) -> Array[String]:
 		func(catalog: Dictionary) -> void: (catalog["assets"] as Array).append_array(entries)
 	)
 	return ids
+
+
+## A whole (every catalog asset), a partial (the widened spire map) and a delta (one asset, its
+## surfaces held) request against the host's alienworld (`partial` is made before the host serves:
+## _request() turns the registry into the client's).
+func _three_requests(partial: Dictionary, host: Dictionary) -> Dictionary:
+	var read: Dictionary = LibraryRegistry.scanned(String(host["alienworld"]["folder"]))["read"]
+	var whole := partial.duplicate(true)
+	var biome := String(whole["assets"][0]).get_slice("/", 0)
+	whole["assets"] = (read["catalog"] as Dictionary).keys().map(
+		func(local: String) -> String: return biome + "/" + local
+	)
+	var delta := partial.duplicate(true)
+	delta["assets"] = [partial["assets"][0]]
+	delta["held_surfaces"] = LibraryPartial.select(read, partial)["surfaces"]
+	return {"whole": whole, "partial": partial, "delta": delta}
+
+
+## The served table with alienworld's folder spelled so the registry's scan does not match it:
+## the quote reads the folder from disk, as every quote did before card quote-perf.
+func _unscanned(host: Dictionary) -> Dictionary:
+	var out := host.duplicate(true)
+	var folder := String(host["alienworld"]["folder"])
+	out["alienworld"]["folder"] = ProjectSettings.globalize_path(folder)
+	assert_ne(String(out["alienworld"]["folder"]), folder, "a second spelling of the folder")
+	return out
+
+
+func test_the_async_quote_equals_the_plain_quote_and_a_quote_read_from_disk() -> void:
+	var partial := _request_all()
+	var host := _host_served()
+	var requests := _three_requests(partial, host)
+	for name: String in requests:
+		var reply: Dictionary = await LibraryPartialThumbs.quote_async(requests[name], host)
+		assert_true(reply["ok"], name)
+		assert_eq(reply, LibraryTransfer.quote(requests[name], host), name + ": the plain quote")
+		assert_eq(
+			reply,
+			LibraryTransfer.quote(requests[name], _unscanned(host)),
+			name + ": the quote that reads the folder"
+		)
+	var whole := LibraryTransfer.quote(requests["whole"], host)
+	assert_eq(
+		int(whole["libraries"][0]["assets"]),
+		(requests["whole"]["assets"] as Array).size(),
+		"the whole request keeps every asset"
+	)
+
+
+func test_an_async_quote_reads_a_library_folder_once_and_a_scanned_one_never() -> void:
+	var request := _request_all()
+	var host := _host_served()
+	var before := LibraryTransfer.disk_reads
+	await LibraryPartialThumbs.quote_async(request, host)
+	assert_eq(LibraryTransfer.disk_reads - before, 0, "the registry's scan serves a scanned folder")
+	before = LibraryTransfer.disk_reads
+	LibraryPartialThumbs.clear()
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, _unscanned(host))
+	assert_true(reply["ok"])
+	assert_eq(LibraryPartialThumbs.stats["encodes"], 2, "both passes ran: the pictures encoded")
+	assert_eq(LibraryTransfer.disk_reads - before, 1, "two passes, one read of the folder")
+
+
+func test_a_quote_sees_a_catalog_edited_after_the_scan() -> void:
+	var request := _request_all()
+	var host := _host_served()
+	var first := LibraryTransfer.quote(request, host)
+	var alien := String(_paths["alien"])
+	# The modified time has a resolution of a second: move it on before the edit is checked.
+	var stamp := FileAccess.get_modified_time(alien.path_join(LibraryPartial.CATALOG_FILE))
+	while Time.get_unix_time_from_system() <= stamp + 1:
+		OS.delay_msec(100)
+	World.edit_json(
+		alien.path_join(LibraryPartial.CATALOG_FILE),
+		func(catalog: Dictionary) -> void:
+			for entry: Dictionary in catalog["assets"]:
+				if String(entry.get("id", "")) == "Crystal_Spire_v0":
+					entry["name"] = "Crystal Spire, renamed after the scan"
+	)
+	var before := LibraryTransfer.disk_reads
+	var second := LibraryTransfer.quote(request, host)
+	assert_eq(LibraryTransfer.disk_reads - before, 1, "a stale scan is not used")
+	assert_ne(second, first, "the quote describes the edited catalog")
 
 
 func test_a_protocol_1_request_is_refused() -> void:
