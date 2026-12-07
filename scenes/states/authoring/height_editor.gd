@@ -839,8 +839,9 @@ func _snap_cell(cell: Vector2i, window: Rect2) -> int:
 			var rows: PackedFloat32Array = current[asset_id]
 			var from: PackedFloat32Array = start.get(asset_id, PackedFloat32Array())
 			if from.size() != rows.size():
-				# Regenerated since the stroke began: start from what is drawn.
-				from = rows.duplicate()
+				# The cell's rows changed since the stroke began (a regeneration, or a live water's
+				# drowned rows taken out, ScatterHide.drop_all): each row still there keeps its start.
+				from = restarted_rows(from, rows)
 				start[asset_id] = from
 			var tilt := _aligned.has(asset_id)
 			var cap := RockKeep.MAX_TILT_RAD if _rocks.has(asset_id) else PI
@@ -865,6 +866,32 @@ func _snap_cell(cell: Vector2i, window: Rect2) -> int:
 			)
 			moved += _apply_moved(e.props, cell, asset_id, snapped_rows)
 	return moved
+
+
+## The snap's start rows for `rows` (the cell's rows drawn now, in their order) when the cell's rows
+## changed since `start` was taken: a row of `start` (same identity, ScatterRows.row_keys: X, Z and
+## scale) keeps its start row, a row new since then starts as drawn (it was generated on the ground
+## the stroke started from: the document's heights stay the start's until the stroke ends). Taking
+## the drawn rows whole re-snapped rows the stroke had already moved: a held river's release drops
+## its drowned rows, and the snap after it tilted and bedded every rock again (card
+## scatter-after-stroke). Pure.
+static func restarted_rows(
+	start: PackedFloat32Array, rows: PackedFloat32Array
+) -> PackedFloat32Array:
+	var stride := MapDocument.ROW_STRIDE
+	var at := {}
+	var start_keys := ScatterRows.row_keys(start.to_byte_array().to_int32_array())
+	for r in start_keys.size():
+		at[start_keys[r]] = r
+	var out := rows.duplicate()
+	var keys := ScatterRows.row_keys(rows.to_byte_array().to_int32_array())
+	for r in keys.size():
+		if not at.has(keys[r]):
+			continue
+		var s: int = at[keys[r]] * stride
+		for k in stride:
+			out[r * stride + k] = start[s + k]
+	return out
 
 
 static func _apply_moved(
