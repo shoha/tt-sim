@@ -189,6 +189,7 @@
 		"res://tests/unit/test_scatter_native_chunk.gd",
 		"res://tests/unit/test_scatter_native_landforms_dry.gd",
 		"res://tests/unit/test_scatter_native_landforms_wet.gd",
+		"res://tests/unit/test_scatter_after_stroke.gd",
 		"res://tests/unit/test_scatter_apply.gd",
 		"res://tests/unit/test_scatter_arrival.gd",
 		"res://tests/unit/test_scatter_refresh.gd",
