@@ -7421,6 +7421,44 @@ Fast keeps MSAA and puts the foliage on its plain-cutout twin.
   pixel-identical to the plain cutout (max 0 levels) and costs the same, since the engine sets
   alpha to 1 after the scissor unless the edge is written.
 
+## Library transfer quote on the host (card quote-perf, 2026-12-07)
+
+When a guest asks the host for a partial collection, `LibraryTransferChannel.decide` runs
+`LibraryPartialThumbs.quote_async`, which ran `LibraryTransfer.quote` twice on the main thread (a
+pass that collects the picture files, the worker encodes, then the real pass). Every pass read the
+whole library folder again: the listing, every JSON text (`LibraryRegistry.read_sources`), the
+parse (`LibraryReader.read`) and a file open per sent file for its size. card thumbs-timing measured
+50 to 60 ms a pass on a smaller library; on core-sized text it is about 150 ms.
+
+**How.** Headless probe (not committed), worktree `tt-sim-quote-perf`, 24 threads, no lane: core
+copied to `user://_quoteperf_/qpcore` with its id changed (core itself is never sent), served as a
+user library; picture cache warm; 5 runs a row, median, ms. Whole = all 293 assets, 9 biomes, 127
+structures; partial = 42 assets, 2 biomes, 3 structures (a map's use); delta = 5 assets, surfaces
+held. "Not scanned" is the folder read from disk, today's path for every quote before the change.
+
+| request | one quote, before | quote_async main thread, before | one quote, after | quote_async main thread, after |
+|---|---|---|---|---|
+| whole | 237 | 478 | 20.8 | 38.4 |
+| partial | 171 | 332 | 3.0 | 4.9 |
+| delta | 152 | 302 | 1.1 | 1.4 |
+
+Before, a pass split as: `read_sources` 60 to 66, `LibraryReader.read` 85 to 92, a size per file
+0.7 (delta) to 32 (whole: 293 GLB opens), structures 13 (whole), JSON 0.1 to 7, select and the
+cached pictures under 3. All of it but the pictures was the same in the second pass.
+
+**Fix.** The registry already reads every folder at its scan (`_entry_of`): it now also keeps each
+file's size and a stamp (modified times of library.json, the catalog and the biome-defs,
+`LibraryScanStamp`), and `LibraryRegistry.scanned(folder)` hands the quote that read, listing and
+sizes while the stamp matches (11 stats for core). A folder the registry did not scan is read
+once per `memo`, which quote_async's two passes share (`LibraryTransfer.disk_reads` counts
+reads; 1 per quote_async for an unscanned folder, 0 for a scanned one). The reply is unchanged:
+the probe and `test_library_partial_thumbs` compare the scanned, async and disk-read replies for
+a whole, a partial and a delta request. `trim_catalog` looks ids up in a dictionary (it was
+quadratic). **Left:** a whole-collection request still spends about 20 ms a pass (JSON of the
+trimmed catalog and library, 127 structure entries copied, picture lookups), 38 ms over the two
+passes; a map's partial or a delta is under 5 ms. A first quote after a library changed on disk
+without a rescan reads the folder (about 150 ms on core-sized text) once.
+
 ## Worker saves (topic perfaudit, card authsave, 2026-11-09)
 
 Every save and the 30 s autosave serialized, deflated and wrote the whole map on the main thread

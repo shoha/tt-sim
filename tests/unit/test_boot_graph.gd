@@ -44,16 +44,18 @@ extends GutTest
 ## the graph already holds.
 ## 357 with SwatchFrame (UI mix card 4): the Paint swatches' round frame, which names only
 ## ThemeColors and PickRingOverlay.
-const LIMIT_SCRIPTS := 357
+## 358 with LibraryScanStamp (quote-perf): the sizes and stamp LibraryRegistry keeps of a scanned
+## folder (split out to keep the registry under the line cap); it names only LibraryRegistry.
+const LIMIT_SCRIPTS := 358
 
 var _classes: Dictionary = {}
 var _strings := RegEx.create_from_string(
-	"\"\"\"[\\s\\S]*?\"\"\"|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'"
+	'"""[\\s\\S]*?"""|"(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\''
 )
 var _idents := RegEx.create_from_string("\\b[A-Z][A-Za-z0-9_]*\\b")
-var _preloads := RegEx.create_from_string("preload\\(\\s*\"([^\"]+)\"\\s*\\)")
-var _extends := RegEx.create_from_string("(?m)^extends\\s+\"([^\"]+)\"")
-var _ext_res := RegEx.create_from_string("\\[ext_resource[^\\]]*?path=\"([^\"]+)\"")
+var _preloads := RegEx.create_from_string('preload\\(\\s*"([^"]+)"\\s*\\)')
+var _extends := RegEx.create_from_string('(?m)^extends\\s+"([^"]+)"')
+var _ext_res := RegEx.create_from_string('\\[ext_resource[^\\]]*?path="([^"]+)"')
 
 
 func test_the_start_up_script_graph_stays_within_its_limit() -> void:
@@ -81,15 +83,19 @@ func test_the_start_up_script_graph_stays_within_its_limit() -> void:
 		scripts,
 		LIMIT_SCRIPTS,
 		(
-			"the start-up now compiles %d scripts, over the limit of %d (measured 2026-11-09): see"
-			+ " this file's header"
+			(
+				"the start-up now compiles %d scripts, over the limit of %d (measured 2026-11-09): see"
+				+ " this file's header"
+			)
+			% [scripts, LIMIT_SCRIPTS]
 		)
-		% [scripts, LIMIT_SCRIPTS]
 	)
 	gut.p("start-up script graph: %d scripts (limit %d)" % [scripts, LIMIT_SCRIPTS])
 	# The painted look (painter-a1): the Settings helper and LevelData name RenderStyle, which names
 	# nothing else; the sheet and the scene host load by path on the first Painted level.
-	var painter := seen.keys().filter(func(p: String) -> bool: return p.begins_with("res://painter/"))
+	var painter := seen.keys().filter(
+		func(p: String) -> bool: return p.begins_with("res://painter/")
+	)
 	assert_eq(painter, ["res://painter/render_style.gd"], "the start-up compiles only RenderStyle")
 
 
@@ -223,7 +229,7 @@ func _deps(path: String) -> Array[String]:
 			out.append(_path(m.get_string(1)))
 		for m in _extends.search_all(text):
 			out.append(_path(m.get_string(1)))
-		var lines := _strings.sub(text, "\"\"", true).split("\n")
+		var lines := _strings.sub(text, '""', true).split("\n")
 		for i in lines.size():
 			var hash_at := lines[i].find("#")
 			if hash_at >= 0:
