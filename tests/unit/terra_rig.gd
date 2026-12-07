@@ -7,6 +7,8 @@ extends RefCounted
 
 const CELLS := Vector2i(24, 24)
 const MAX_FRAMES := 900
+## How long settle waits, in seconds of wall time, for every rig to be idle.
+const SETTLE_S := 20.0
 
 var root: Node3D = null
 var doc: MapDocument = null
@@ -65,24 +67,45 @@ func session() -> TerraSession:
 ## structure builds in flight (a press that waited starts its build late; on 4 worker threads
 ## it landed after the rest, card noblock3).
 func busy() -> bool:
+	return not busy_parts().is_empty()
+
+
+## The names of the parts busy() waits on that are still working (empty when idle), for a
+## settle that runs out of time to say what it was waiting for.
+func busy_parts() -> PackedStringArray:
 	var s := session()
 	var scatter := root.get_node_or_null(MapSourceLoader.SCATTER_NODE) as AuthoredScatter
 	var water := root.get_node_or_null(AuthoredWater.NODE_NAME) as AuthoredWater
 	var structures := AuthoredStructures.of_map(root)
-	return (
-		editor.has_height_work()
-		or editor.water.is_working()
-		or (structures != null and structures.pending_count() > 0)
-		or (water != null and water.is_refreshing())
-		or (s != null and not s.is_ready())
-		or (scatter != null and (scatter.is_regenerating() or scatter.is_growing()))
-	)
+	var parts := PackedStringArray()
+	if editor.has_height_work():
+		parts.append("height work")
+	if editor.terra != null and editor.terra.water_tools.is_tracing():
+		parts.append("pond trace")
+	if editor.water.is_working():
+		parts.append("water editor")
+	if structures != null and structures.pending_count() > 0:
+		parts.append("structure builds")
+	if water != null and water.is_refreshing():
+		parts.append("water refresh")
+	if s != null and not s.is_ready():
+		parts.append("derive")
+	if scatter != null and scatter.is_regenerating():
+		parts.append("scatter regeneration")
+	if scatter != null and scatter.is_growing():
+		parts.append("scatter grow-in")
+	return parts
 
 
 ## Frames, stepping the editor (and `queue`, a peer's LiveEditCodec.Queue, which applies its ops)
-## until every rig in `rigs` is idle. False past MAX_FRAMES.
+## until every rig in `rigs` is idle. False, printing what was still working, past SETTLE_S of wall
+## time. The bound is time, not frames: the work runs on pool workers (the water refresh, the
+## derive, a pond trace), and on a loaded runner a headless frame keeps its pace while the workers
+## starve (card flake-traced-release: 900 frames, about 6.5 s, ran out with the water refresh
+## still working under CPU load, where it settles in about 500 frames on an idle machine).
 static func settle(tree: SceneTree, rigs: Array, queue: LiveEditCodec.Queue = null) -> bool:
-	for i in MAX_FRAMES:
+	var deadline := Time.get_ticks_msec() + int(SETTLE_S * 1000.0)
+	while true:
 		var busy := queue != null and not queue.is_idle()
 		for rig: TerraRig in rigs:
 			if queue == null or rig.editor != queue.editor:
@@ -92,7 +115,17 @@ static func settle(tree: SceneTree, rigs: Array, queue: LiveEditCodec.Queue = nu
 			queue.step()
 		if not busy:
 			return true
+		if Time.get_ticks_msec() > deadline:
+			break
 		await tree.process_frame
+	var waiting := PackedStringArray()
+	if queue != null and not queue.is_idle():
+		waiting.append("the peer's queue")
+	for i in rigs.size():
+		var parts := (rigs[i] as TerraRig).busy_parts()
+		if not parts.is_empty():
+			waiting.append("rig %d: %s" % [i, ", ".join(parts)])
+	print("TerraRig.settle: not settled after %.0f s: %s" % [SETTLE_S, "; ".join(waiting)])
 	return false
 
 
