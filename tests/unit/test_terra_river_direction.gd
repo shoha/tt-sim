@@ -123,7 +123,8 @@ func test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim() -> void:
 		assert_eq(int(held["falls"]), 0, "n %d: held, no fall in a gap the river bridges" % n)
 		assert_almost_eq(lv[lv.size() - 1], upper, 1e-4, "n %d: at the finished level" % n)
 		assert_true(bool(held["ahead_used"]), "n %d: the look-ahead decided it" % n)
-	for n in [6, 10, 12]:
+	# (n 10 and 11 have the pen on the front band's face: the next test.)
+	for n in [6, 14]:
 		var line := full.slice(0, n)
 		var plain := _record(_built_data(_sculpt_tier(), line, false).derive)
 		var held := _record(_built_data(_sculpt_tier(), line, true).derive)
@@ -132,6 +133,56 @@ func test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim() -> void:
 	var whole := _record(_built_data(_sculpt_tier(), full, true).derive)
 	assert_eq(whole["level"], finished["level"], "the whole line: the same levels")
 	assert_false(bool(whole["ahead_used"]), "the whole line: nothing decided by the look-ahead")
+
+
+## The held fall's foot (card held-today round 2, board 174: the brush stays at terrain level).
+## With the pen walking down the soft face of the outline's front band, the line alone falls to each
+## in-between bottom on the face (a foot pool carved and shown there, then removed); held, the line
+## ends at the face's lip (face_held) and its water stays at the upper level until the pen is at the
+## foot, where the fall lands once at the finished river's bottom.
+func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var full := _corners([Vector2(0, -34), Vector2(0.5, -27), Vector2(1, -19), Vector2(0, -11)])
+	var settled := _record(_built_data(_sculpt_tier(), full, false).derive)
+	var finished: PackedFloat32Array = settled["level"]
+	var upper := finished[0]
+	var bottom := finished[finished.size() - 1]
+	var cut := 0
+	var between := 0
+	for n in range(6, 18):
+		var line := full.slice(0, n)
+		var plain: PackedFloat32Array = _record(_built_data(_sculpt_tier(), line, false).derive)["level"]
+		var held := _record(_built_data(_sculpt_tier(), line, true).derive)
+		var lv: PackedFloat32Array = held["level"]
+		var low := lv[lv.size() - 1]
+		gut.p(
+			(
+				"n %d tip z %.1f: plain low %.2f, held low %.2f falls %d face_held %s"
+				% [
+					n,
+					line[n - 1].y,
+					plain[plain.size() - 1],
+					low,
+					int(held["falls"]),
+					held["face_held"]
+				]
+			)
+		)
+		cut += 1 if bool(held["face_held"]) else 0
+		var plain_low := plain[plain.size() - 1]
+		if plain_low < upper - FALL_MIN and plain_low > bottom + 0.1:
+			between += 1
+		if low < upper - FALL_MIN:
+			assert_almost_eq(low, bottom, 0.1, "n %d: held, a fall lands only at the foot" % n)
+		else:
+			assert_eq(int(held["falls"]), 0, "n %d: held, no fall on the face" % n)
+	assert_gt(between, 0, "the line alone falls to an in-between bottom on the face")
+	assert_gt(cut, 0, "held, the line is ended at the lip while the pen is on the face")
+	var whole := _record(_built_data(_sculpt_tier(), full, true).derive)
+	assert_false(bool(whole["face_held"]), "the whole line ends on the meadow: no cut")
+	assert_eq(whole["level"], _record(_built_data(_sculpt_tier(), full, false).derive)["level"])
 
 
 ## As _built, with the drawn river's data written here, `held` tagging the look-ahead.

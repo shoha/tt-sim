@@ -1104,6 +1104,52 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 	}
 }
 
+/// A held frame's river (River::ahead) whose pen is on a falling face (FACE_*, terra_stages.h):
+/// `r.drawn` ends at the face's lip instead, so the held solve shows no fall foot or pool at an
+/// in-between bottom; the fall lands once the pen is at the foot. Sets River::face_held.
+static void held_face(River &r, const Grid &g, const float *H0) {
+	r.face_held = false;
+	Line &d = r.drawn;
+	const int n = d.n();
+	if (!r.anchored || r.ahead <= 0.0 || n < 3) {
+		return;
+	}
+	auto ground = [&](int k) { return double(g.bilinear(H0, d.x[k], d.z[k])); };
+	// Still falling past the tip: the ground FACE_PEEK_M on is that much lower again.
+	std::vector<double> ax, az;
+	gap_lead(d, true, ax, az, FACE_PEEK_M, AHEAD_BACK_M);
+	if (ax.empty()) {
+		return;
+	}
+	const double tip = ground(n - 1);
+	const double peek = RIVER_DS * double(ax.size());
+	constexpr double eps = 1e-9; // LEVEL_EPS (declared further down)
+	auto steep = [&](int k) { return ground(k - 1) - ground(k) >= FACE_SLOPE * (d.s[k] - d.s[k - 1]) - eps; };
+	// Past the face's foot by less than FACE_FOOT_M (the ground ahead level): back over the foot's
+	// level ground to the face's bottom. FACE_FOOT_M of it means the pen is at the foot: no cut.
+	int q = n - 1;
+	if (tip - double(g.bilinear(H0, ax.back(), az.back())) < FACE_SLOPE * peek - eps) {
+		while (q > 0 && !steep(q)) {
+			if (d.s[n - 1] - d.s[q - 1] > FACE_FOOT_M) {
+				return;
+			}
+			q--;
+		}
+	}
+	// The face behind it: back while each step rises at FACE_SLOPE or more.
+	int p = q;
+	while (p > 0 && steep(p)) {
+		p--;
+	}
+	if (p < 1 || d.s[q] - d.s[p] > FACE_MAX_M || ground(p) - tip < FACE_MIN_DROP_M - eps) {
+		return;
+	}
+	d.x.resize(p + 1);
+	d.z.resize(p + 1);
+	d.s.resize(p + 1);
+	r.face_held = true;
+}
+
 /// Sets each river's downstream line, finds every receiver and the solve order (receivers first).
 /// A drawn river (kind 18) flows in its drawn order, always (card river-direction, board item 171,
 /// rule 1): the press is the source, held or settled, so a stroke from low ground up into high is
@@ -1113,6 +1159,7 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 /// its ends) is still flipped.
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
+		held_face(r, g, H0);
 		const Line &d = r.drawn;
 		r.l = d;
 		r.flipped = false;

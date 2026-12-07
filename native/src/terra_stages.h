@@ -58,6 +58,20 @@ constexpr double AHEAD_BACK_M = 1.5;
 // The drawn river's flow slot (d[2]) at or under this tags a held frame's look-ahead: its reach is
 // AHEAD_TAG - d[2] map metres (a saved map's slot is 1, 0 or -1, never a look-ahead).
 constexpr float AHEAD_TAG = -100.0f;
+// A held river whose pen is on a falling face (held_face, round 2 of card held-today, board 174: the
+// brush stays at the terrain's level): the line's last points lie down a face that started within
+// FACE_MAX_M behind the tip, falling FACE_SLOPE or more per metre, FACE_MIN_DROP_M or more already,
+// and either the ground FACE_PEEK_M on past the tip still falls at FACE_SLOPE or the tip is less than
+// FACE_FOOT_M past the face's foot. The held solve then ends the line at the face's top (its lip), so
+// no fall foot and no pool is carved or shown at an in-between bottom on the face, nor a shallow foot
+// the next frames deepen (a reach under FACE_FOOT_M below the fall solves to another level: -0.15
+// then -0.80 m on the film's c line); once the pen is FACE_FOOT_M past the foot the fall lands once
+// at its full height. Settled rivers never cut (River::ahead is 0).
+constexpr double FACE_SLOPE = 0.3;
+constexpr double FACE_MIN_DROP_M = 0.1;
+constexpr double FACE_MAX_M = 4.0;
+constexpr double FACE_PEEK_M = 1.0;
+constexpr double FACE_FOOT_M = 1.5;
 // River::fill where the course crosses no filled gap.
 constexpr float NO_GAP_FILL = -1e30f;
 // A filled gap's ground holds its top this far past the water on either side, then falls away at
@@ -160,6 +174,8 @@ struct River {
 	double ahead = 0.0;
 	// Whether the look-ahead changed this solve (a gap at the tip filled that the line alone leaves).
 	bool ahead_used = false;
+	// Whether a held frame's line was ended at the lip of the face its pen is on (FACE_*).
+	bool face_held = false;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).

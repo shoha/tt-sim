@@ -174,6 +174,12 @@ low-falls tests pin.
   `fill_gaps` only (never carved, never a level; `water_records` `ahead_used`). With no rim ahead
   nothing changes, so a real fall appears when it did. Saved maps' slot is 1, 0 or -1 (no look-ahead),
   and the release sends the untagged line. `test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim`.
+  The same tag holds a fall's foot (round 2, `held_face` in `terra_water.cpp`, `FACE_*` in
+  `terra_stages.h`): with the pen on a falling face (steps of 0.3 m/m or more, within 4 m behind the tip,
+  0.1 m down already, and the ground 1 m ahead still falling or the tip under 1.5 m past the foot) the
+  held line ends at the face's lip, so no foot pool is carved or shown at an in-between bottom (the
+  film's 0.35, -0.15, then a -0.15 foot deepened to -0.80); the fall lands once, at full height, when
+  the pen is 1.5 m past the foot. `water_records` `face_held`; `test_a_held_fall_lands_only_at_the_face_s_foot`.
 - **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
   steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
   chute, when the ground under the course (after the gap fill, so a ledge with other raised ground
