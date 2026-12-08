@@ -241,6 +241,7 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 		var table: Dictionary = river["table"]
 		if table["has_fall"]:
 			f._foot_rects.append(ras["cells"])
+			_cut_face_banks(ras, river)
 		for key: String in ["points", "arc", "hw", "id"]:
 			ras[key] = river[key]
 		for key: String in ["level", "energy", "core", "foot"]:
@@ -477,3 +478,66 @@ func _raster(river: Dictionary, clip: Rect2i) -> Dictionary:
 		}
 	)
 	return {"cells": cells, "distance": raster["distance"], "along": raster["along"]}
+
+
+## Card fall-jitter: on a fall's face only the curtain itself is the river's. The fill's bank rule
+## (a sample past the half width holds the river's surface where it stands over dry ground by at
+## most BANK_HOLD_M) laid the face's falling level on the ledge's sides beside the curtain: pale
+## sheets standing off its edges that changed shape with every held send as the carve under them
+## moved (scene c's film: 150 to 2200 px of sheet stepping on and off beside the curtain between
+## sends, and staying after the stroke). Every sample of `ras` before a step's foot that is not the
+## curtain itself (its arc past the lip and within the half width) and lies beside the face (its arc
+## past the lip) or past the lip's line (on the outside of a bend at the lip a sample reads the
+## reach above and stood the upper level over the face's top: a flap beside the curtain) is moved
+## out of the reach, so the fill skips it and the derive's own WL (the pool, or dry ground) stands
+## there.
+func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
+	var cells: Rect2i = ras["cells"]
+	var dist: PackedFloat32Array = ras["distance"]
+	var along: PackedFloat32Array = ras["along"]
+	var steps: Array[Vector4] = river["steps"]
+	var pts: PackedVector2Array = river["points"]
+	var arc: PackedFloat32Array = river["arc"]
+	var hw: float = river["hw"]
+	var reach := hw + WaterGeometry.RIVER_BANK_M
+	var f := field
+	for st in steps:
+		# The face's cells: the line's points over the step's arc (and one either side), grown by the
+		# reach.
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for k in pts.size():
+			var a0 := arc[k - 1] if k > 0 else arc[k]
+			var a1 := arc[k + 1] if k + 1 < arc.size() else arc[k]
+			if a1 >= st.x and a0 <= st.y:
+				lo = lo.min(pts[k])
+				hi = hi.max(pts[k])
+		if lo.x > hi.x:
+			continue
+		var a := Vector2i(((lo - Vector2(reach, reach) - f.origin) / f.step).floor())
+		var b := Vector2i(((hi + Vector2(reach, reach) - f.origin) / f.step).ceil())
+		var box := Rect2i(a, b - a + Vector2i.ONE).intersection(cells)
+		var lip := _at_arc(pts, arc, st.x)
+		var dir := (_at_arc(pts, arc, minf(st.x + 1.0, st.y)) - lip).normalized()
+		for z in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var k := (z - cells.position.y) * cells.size.x + (x - cells.position.x)
+				var s := along[k]
+				if dist[k] > reach or s >= st.y or (s > st.x and dist[k] <= hw):
+					continue
+				# Beside the face (its arc past the lip), or past the lip's line while the sample reads
+				# the reach above (the outside of the bend at the lip: the upper level stood over the
+				# face's top as a flap beside the curtain).
+				var p := f.origin + Vector2(x, z) * f.step
+				if s > st.x or (dir != Vector2.ZERO and (p - lip).dot(dir) > 0.0):
+					dist[k] = reach + 1.0
+	ras["distance"] = dist
+
+
+## The point of the polyline `pts` (arc lengths `arc`) at arc `s`.
+static func _at_arc(pts: PackedVector2Array, arc: PackedFloat32Array, s: float) -> Vector2:
+	for k in range(1, pts.size()):
+		if arc[k] >= s:
+			var span := maxf(arc[k] - arc[k - 1], 1e-6)
+			return pts[k - 1].lerp(pts[k], clampf((s - arc[k - 1]) / span, 0.0, 1.0))
+	return pts[-1]
