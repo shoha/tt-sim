@@ -783,10 +783,13 @@ func _update_fade() -> void:
 		_water_mode = mode
 	CanopyFade.water_tool = _active and editor != null and mode == _water_mode
 	CanopyFade.water_doc = editor.document if CanopyFade.water_tool else null
-	var held := fade_held_only or CanopyFade.held_only
+	# Card canopy-rest D: the Water tool's window follows the cursor on hover (the lantern).
+	var lamp := CanopyFade.lantern() and CanopyFade.water_tool
+	var held := fade_held_only or (CanopyFade.held_only and not lamp)
 	if _active and mode.fades and hit != Vector3.INF and (pressed or not held):
 		var focus := mode.fade_focus(self)
-		CanopyFade.set_brush(Vector3(focus.x, focus.y, focus.z), focus.w * fade_radius_factor)
+		var at := Vector3(focus.x, focus.y, focus.z)
+		CanopyFade.set_brush(at, focus.w * fade_radius_factor, pressed)
 	else:
 		CanopyFade.clear_brush()
 	var cut := mode.fade_cut(self) if _active else Vector4.ZERO

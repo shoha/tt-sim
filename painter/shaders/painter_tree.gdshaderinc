@@ -129,13 +129,17 @@ const float TREE_REST_LEAD = 0.6;
 // width), y and z the lowest and highest centre of its disc (the box's middle, and the radius below
 // its top). `box_c` and `box_h` are the tree's box (tree_tex columns 5 and 6); a row without one
 // (box_c.w <= 0) takes TREE_PART_CROWN wide from half of TREE_PART_UP to all of it.
+// Round 12 (C'): no slide; the disc is fixed at the crown's top, its centre one radius below the box's
+// top (low = high), so a bank tree whose top stands beyond the far bank keeps its lower crown over
+// the water as a glimpse instead of clearing.
 vec3 tree_rest_crown(vec4 box_c, vec4 box_h) {
 	if (box_c.w <= 0.0) {
-		return vec3(0.5 * TREE_PART_CROWN, 0.5 * TREE_PART_UP, TREE_PART_UP);
+		float top = TREE_PART_UP - 0.5 * TREE_PART_CROWN;
+		return vec3(0.5 * TREE_PART_CROWN, top, top);
 	}
 	float r = max(0.5 * (box_h.x + box_h.z), 0.25);
 	float high = max(box_c.y + box_h.y - r, 0.0);
-	return vec3(r, min(box_c.y, high), high);
+	return vec3(r, high, high);
 }
 
 // The per-tree gate (0 to 1) of a tree whose foot is world `origin`, `scale` its instance's height
@@ -1292,8 +1296,13 @@ void tree_cutaway(vec3 vertex_view, mat4 inv_view_matrix, vec2 frag, float rest,
 		float rest_keep = 1.0 - rest;
 		float gate = 1.0 - rest_keep * smoothstep(TREE_CUTAWAY_TAIL * 0.5, TREE_CUTAWAY_TAIL, rest_keep);
 		// Round 10: a fully gated tree is gone, every pixel (the hold's open state), so no speck of a
-		// key at 1 rests over the water; the stipple shows only while the gate eases.
-		if (gate >= 1.0 || (key < 0.0 ? ign : 0.5 * (ign + key)) < gate) {
+		// key at 1 rests over the water; the stipple shows only while the gate eases. Round 12: the
+		// threshold is clamped and squeezed under TREE_REST_DONE, so the last pixels thin to none while
+		// the gate eases and the whole-tree drop at 1 takes nothing still drawn (round 11's f665 pop:
+		// a faint ghost vanished in one frame).
+		const float TREE_REST_DONE = 0.85;
+		float th = clamp(key < 0.0 ? ign : 0.5 * (ign + key), 0.0, 1.0) * TREE_REST_DONE;
+		if (gate >= 1.0 || th < gate) {
 			discard;
 		}
 	}

@@ -67,6 +67,9 @@ const REST_BED := 128
 ## thinned point slides onto its neighbours' chord over TRAIL_SLIDE_S before it goes.
 const TRAIL_SOFT_CAP := 24
 const TRAIL_SLIDE_S := 0.5
+## Round 12: probe_rest's modes (rest_mode), C' and D's lantern.
+const REST_CLEAR := 0
+const REST_LANTERN := 1
 
 ## False holds the eye view's near fade and the ghost's range fade off (EyeCanopy), the way the
 ## orbit view has them; on by default. A switch for render probes (before and after stills).
@@ -127,8 +130,15 @@ static var _shown_open := 0.0
 ## the ring radius it was drawn with, and a rested piece keeps its window when a new stroke
 ## starts (round 4: a press used to resize and re-open every rested window). painter_trees
 ## pushes the trail whenever `water_version` moves (water_params).
+## Round 12: probe_rest's two answers. REST_CLEAR is C' (the settled water clears whole crowns, the
+## gate's disc fixed at each crown's top). REST_LANTERN is D, the hover lantern: nothing clears at
+## rest (the trail closes as A's); while the Water tool is up the soft cutaway window follows the
+## cursor without a press (the steady window, drawn as one more trail piece while a trail shows), so
+## the author sees the water wherever they point, and it eases shut when the tool is put away
+## (REST_CLEAR and REST_LANTERN, with the constants above).
 static var linger := true
 static var probe_rest := false
+static var rest_mode := REST_CLEAR
 static var rest_near := false
 static var trail_step_m := 1.5
 static var linger_hold_s := 3.0
@@ -157,13 +167,31 @@ static var _linger_left := 0.0
 static var _unwanted_s := 0.0
 static var _let_go_s := 0.0
 static var _piece := false
+## Whether the brush is pressed (a hover window under the lantern is asked but not pressed; with
+## the lantern off it is the same as an asked window).
+static var _press := false
+## D: the lantern as the trail draws it (a piece's lone first point, share already scaled; w 0 when
+## none) and the factor every real trail point's share takes beside it.
+static var _lamp := Vector4.ZERO
+static var _trail_k := 1.0
+
+
+## Whether D's lantern is on: probe_rest in REST_LANTERN mode (the window then eases shut by itself
+## once the tool is put away, so this does not read water_tool).
+static func lantern() -> bool:
+	return probe_rest and rest_mode == REST_LANTERN
 
 
 ## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
-## view plane), or moves it there while it is open.
-static func set_brush(centre: Vector3, radius: float) -> void:
-	if radius > 0.0 and linger and water_tool:
+## view plane), or moves it there while it is open. `press` false is a hover (D's lantern): it opens
+## the window but never draws the trail, and ends a held stroke as a release does.
+static func set_brush(centre: Vector3, radius: float, press: bool = true) -> void:
+	var now := radius > 0.0 and (press or not lantern())
+	if now and linger and water_tool:
 		_trail_add(centre, radius)
+	elif _press and _trail.size() > 0:
+		_release_trail()
+	_press = now
 	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
 	if _brush_asked.w <= 0.0:
 		return
@@ -176,13 +204,18 @@ static func set_brush(centre: Vector3, radius: float) -> void:
 
 ## Lets the brush window close (it shrinks back over BRUSH_CLOSE_S).
 static func clear_brush() -> void:
-	if _brush_asked.w > 0.0 and _trail.size() > 0:
-		# A: the hold runs from the release; a press again goes on as a new piece.
-		_linger_left = linger_hold_s
-		_let_go_s = 0.0
-		_piece = true
+	if _press and _trail.size() > 0:
+		_release_trail()
+	_press = false
 	_brush_asked = Vector4.ZERO
 	_brush_hop = Vector4.ZERO
+
+
+## A: the hold runs from the release; a press again goes on as a new piece.
+static func _release_trail() -> void:
+	_linger_left = linger_hold_s
+	_let_go_s = 0.0
+	_piece = true
 
 
 ## Shuts the brush, steady and cut windows at once, with no ease, and makes the next publish push
@@ -208,6 +241,9 @@ static func reset_windows() -> void:
 	_linger_left = 0.0
 	_unwanted_s = 0.0
 	_piece = false
+	_press = false
+	_lamp = Vector4.ZERO
+	_trail_k = 1.0
 	water_version += 1
 
 
@@ -338,6 +374,11 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		# (canopy_fade_view.w).
 		brush = step_steady(seconds, ease.x, ease.y)
 		strength = steady_strength()
+		var lamp := brush if lantern() else Vector4.ZERO
+		var lamp_s := strength
+		var was_lamp := _lamp
+		_lamp = Vector4.ZERO
+		_trail_k = 1.0
 		if linger and _trail.size() > 0:
 			# A: the trail's own envelope, at the ring's radius at its head, replaces the steady window.
 			step_trail(seconds)
@@ -345,6 +386,11 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 				var head := _trail[_trail.size() - 1]
 				brush = Vector4(head.x, head.y, head.z, _trail_r)
 				strength = smoothstep(0.0, 1.0, _trail_open)
+				if lamp.w > 0.0 and lamp_s > 0.0:
+					brush = _light_trail(brush, strength, lamp, lamp_s)
+					strength = maxf(strength, lamp_s)
+		if _lamp != was_lamp:
+			water_version += 1
 	if brush != _last_brush:
 		_last_brush = brush
 		RenderingServer.global_shader_parameter_set(GLOBAL_BRUSH, brush)
@@ -360,6 +406,20 @@ static func publish(camera: Camera3D, seconds: float = 0.0) -> void:
 		_push_eye_grass(0.0)
 	# w: the steady window's strength (0 in the other modes).
 	_push_view(Vector4(back.x, back.y, back.z, strength))
+
+
+## D: joins the lantern `lamp` (the steady window, strength `lamp_s`) to the showing trail, whose
+## window is `brush` at strength `trail_s`: the published window takes the larger radius and
+## strength, and each share is rescaled so every piece keeps its own size (the cutaway's front is
+## the radius times the square root of the strength). Sets _lamp and _trail_k; returns the window.
+static func _light_trail(brush: Vector4, trail_s: float, lamp: Vector4, lit: float) -> Vector4:
+	var lamp_s := lit
+	var r := maxf(brush.w, lamp.w)
+	var s := maxf(trail_s, lamp_s)
+	_trail_k = brush.w / r * sqrt(trail_s / s)
+	var share := lamp.w / r * sqrt(lamp_s / s)
+	_lamp = trail_point(Vector3(lamp.x, lamp.y, lamp.z), share, true)
+	return Vector4(brush.x, brush.y, brush.z, r)
 
 
 ## The probe's tree uniforms (card canopy-water): A's trail as drawn (trail_points) while
@@ -428,7 +488,7 @@ static func rest_gate(
 	back: Vector3,
 	reach: float,
 	strength: float = 1.0,
-	crown_shape: Vector3 = Vector3(1.5, 3.0, 6.0)
+	crown_shape: Vector3 = Vector3(1.5, 4.5, 4.5)
 ) -> float:
 	const OVER := 0.5
 	const SOFT := 0.25
@@ -480,8 +540,11 @@ static func trail_points() -> PackedVector4Array:
 	var out := PackedVector4Array()
 	for i in settled.size():
 		var p := settled[i]
-		var share := open_of(p) * _trail_meta[i].x / _trail_r
+		var share := open_of(p) * _trail_meta[i].x / _trail_r * _trail_k
 		out.append(trail_point(Vector3(p.x, p.y, p.z), share, is_start(p)))
+	if _lamp != Vector4.ZERO and out.size() < 32:
+		# D: the lantern, one more piece of a lone point.
+		out.append(_lamp)
 	return out
 
 
@@ -676,11 +739,11 @@ static func _slide(seconds: float) -> bool:
 static func step_trail(seconds: float) -> void:
 	var dt := maxf(seconds, 0.0)
 	var step := minf(dt / maxf(linger_close_s, 0.001), STEADY_MAX_STEP)
-	var pressed := _brush_asked.w > 0.0 and water_tool
+	var pressed := _press and water_tool
 	_let_go_s = 0.0 if pressed else _let_go_s + dt
 	if not pressed and _linger_left > 0.0:
 		_linger_left -= dt
-		if _linger_left <= 0.0 and probe_rest and water_tool:
+		if _linger_left <= 0.0 and probe_rest and rest_mode == REST_CLEAR and water_tool:
 			_rest = _rest_for_trail()
 			_rest_t = 0.0
 	var resting := not _rest.is_empty()
