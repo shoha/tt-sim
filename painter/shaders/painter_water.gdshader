@@ -175,6 +175,17 @@ uniform bool arr_on = false;
 // The p_clock every rise has finished by (PainterWaterArrival.end_t): past it nothing is fetched.
 uniform float arr_end = 0.0;
 uniform sampler2D fld_arr : filter_nearest, repeat_disable, hint_default_black;
+// A new fall pouring in (PainterFallLanding, card fall-pour): within fl_r of the fall's record (fl_xz),
+// above the foot (fl_bot), the curtain draws nothing below a ragged front at height fl_front that runs
+// from the lip down past the foot, and white at the front's leading edge; the pool's white (near
+// fl_bot) blooms out from fl_foot as fl_bloom goes 0 to 1. Its water shows at once.
+uniform bool fl_on = false;
+uniform vec2 fl_xz = vec2(0.0);
+uniform vec2 fl_foot = vec2(0.0);
+uniform float fl_r = 4.0;
+uniform float fl_bot = 0.0;
+uniform float fl_front = -1000.0;
+uniform float fl_bloom = 1.0;
 // PainterWaterArrival.RISE_S: one sample's rise (smoothstep in time).
 const float ARR_RISE_S = 0.3;
 // PainterWaterArrival.EDGE_M: the arriving water fades in as its rising level comes from this far
@@ -1725,6 +1736,23 @@ if (fieldv && (shade_opt & 4) != 0) {
 		}
 	}
 	foam *= 1.0 - ice_k * 0.85 * (1.0 - open_water);
+	float fl_show = 1.0;
+	if (fl_on) {
+		// A new fall pouring in (see the fl_ uniforms): on the face nothing below the ragged front and
+		// a white head just above it; in the pool the ring opening out from the foot.
+		float fl_in = 1.0 - smoothstep(fl_r, fl_r + 1.0, length(world_pos.xz - fl_xz));
+		float fl_n = (wn_xz(world_pos.xz * 1.7, 5.0) - 0.5) * 0.5;
+		float fl_y = world_pos.y + fl_n;
+		float fl_face = smoothstep(fl_front - 0.1, fl_front + 0.1, fl_y);
+		float fl_head = fl_face * (1.0 - smoothstep(fl_front + 0.2, fl_front + 0.55, fl_y));
+		float fl_ring = fl_bloom * (fl_r + 0.5);
+		float fl_pool = (1.0 - smoothstep(fl_ring - 0.8, fl_ring, length(world_pos.xz - fl_foot) + fl_n)) * step(0.001, fl_bloom);
+		float fl_low = 1.0 - smoothstep(fl_bot + 0.15, fl_bot + 0.5, world_pos.y);
+		float fl_curtain = fl_in * (1.0 - fl_low);
+		foam = mix(foam, max(foam, fl_head) * fl_face, fl_curtain);
+		foam *= mix(1.0, fl_pool, fl_in * fl_low);
+		fl_show = 1.0 - fl_curtain * (1.0 - fl_face);
+	}
 	a = max(a, foam * 0.96);
 
 	// ---- Glints: ticks on the sun's side ------------------------------------------------------
@@ -1762,7 +1790,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 		glint *= 1.0 - hide;
 	}
 	// Arriving water draws nothing, white or wash, where its level has not reached the bed yet.
-	a *= arr_a;
+	a *= arr_a * fl_show;
+	glint *= fl_show;
 	float emit_k = clamp(max(foam, glint), 0.0, 1.0);
 	vec3 emit_col = mix(p_foam, p_glint, glint * step(foam, glint));
 	f_lit = x;

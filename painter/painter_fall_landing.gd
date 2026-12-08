@@ -1,0 +1,143 @@
+class_name PainterFallLanding
+extends Node
+
+## How a held river's new waterfall lands on screen: the pour (card fall-pour, the owner's
+## pick on board 185 from the fall-land options). The derive lands the whole fall (the carve,
+## the curtain and the foot pool) in one frame (PainterWaterField.follow, _land_now); this
+## eases the PICTURE of the water only. The painted water shader (fl_* uniforms of
+## painter_water.gdshader) draws nothing of the curtain below a front that runs down the face
+## from the lip over `pour_s`, with white at its ragged leading edge, so the fall reads as
+## water pouring over the brink onto the bare carved face rather than as a glassy sheet that
+## whitens later. The foot pool's water shows at once; its foam ring blooms out from the foot
+## over BLOOM_S as the front arrives. One node per landing, freed when done.
+##
+## The water field's fall bookkeeping lives here too (records, new_fall): the field keeps the
+## last records and calls landed().
+
+## The front falls slower at the lip and faster at the foot (front_y): its speed at the lip
+## as a share of the mean.
+const LIP_SPEED := 0.5
+## Metres under the fall's top the front starts from.
+const LIP_M := 0.2
+## The pool's foam ring blooms over this long, starting as the front comes within BLOOM_LEAD
+## of the foot (a share of pour_s).
+const BLOOM_S := 0.3
+const BLOOM_LEAD := 0.15
+## Metres the front runs past the foot before the landing ends (soft edge and noise cleared).
+const CLEAR_M := 0.7
+## Metres around a fall's record its region reaches beyond the drop (lip to foot pool).
+const MARGIN_M := 2.5
+
+## Seconds from the landing until the front reaches the fall's foot (owner, board 185: "slow
+## down the pour a bit so it actually reads"; fall-land had 0.18). A static var so a film can
+## compare durations.
+static var pour_s := 0.45
+
+var _t0_usec := 0
+var _material: ShaderMaterial = null
+var _fall := {}
+
+
+## The fall records (TerraDerive.falls(), 7 floats each) of a take (TerraWaterField.take). Pure.
+static func records(took: Dictionary) -> PackedFloat32Array:
+	return (took.get("snap", {}) as Dictionary).get("falls", PackedFloat32Array())
+
+
+## Starts the pour of the first fall in `now` that `before` did not hold (records as above), under
+## `map`, on the painted water `material`. Does nothing when no new fall is found.
+static func landed(
+	map: Node3D, material: Material, now: PackedFloat32Array, before: PackedFloat32Array
+) -> void:
+	if map == null or not map.is_inside_tree() or not material is ShaderMaterial:
+		return
+	var fall := new_fall(now, before)
+	if fall.is_empty():
+		return
+	for old in map.get_children():
+		if old is PainterFallLanding:
+			# The new pour takes over the uniforms; the old one must not switch them off.
+			(old as PainterFallLanding)._material = null
+			old.name = "FallLandingDone"
+			old.queue_free()
+	var node := PainterFallLanding.new()
+	node.name = "FallLanding"
+	node._fall = fall
+	node._material = material as ShaderMaterial
+	map.add_child(node)
+	node._begin()
+
+
+## The region of the first record of `now` with no record of `before` within a metre of it:
+## {"xz", "dir": Vector2 (zero when the record holds none), "top", "bot", "r"}; empty when `now`
+## holds no new record. Pure.
+static func new_fall(now: PackedFloat32Array, before: PackedFloat32Array) -> Dictionary:
+	for k in range(0, now.size() - 6, 7):
+		var xz := Vector2(now[k], now[k + 1])
+		var seen := false
+		for j in range(0, before.size() - 6, 7):
+			if Vector2(before[j], before[j + 1]).distance_to(xz) < 1.0:
+				seen = true
+				break
+		if seen:
+			continue
+		var dir := Vector2(now[k + 2], now[k + 3])
+		dir = dir.normalized() if dir.length() > 0.5 and dir.length() < 1.5 else Vector2.ZERO
+		var top := now[k + 4]
+		var bot := now[k + 5]
+		return {"xz": xz, "dir": dir, "top": top, "bot": bot, "r": MARGIN_M + (top - bot)}
+	return {}
+
+
+## The height of the pour's front `age` seconds after the landing of a fall from `top` to `bot`: the
+## lip at 0 (LIP_M under it: the brink's own water stays drawn), the foot at pour_s (slow at the
+## lip, quicker as it falls), then on down. Pure.
+static func front_y(top: float, bot: float, age: float) -> float:
+	var k := maxf(age, 0.0) / pour_s
+	var lip := top - LIP_M
+	return lip + (bot - lip) * k * (LIP_SPEED + (1.0 - LIP_SPEED) * k)
+
+
+## How far the foot's foam ring has bloomed (0 to 1) `age` seconds after the landing. Pure.
+static func bloom(age: float) -> float:
+	return clampf((age - pour_s * (1.0 - BLOOM_LEAD)) / BLOOM_S, 0.0, 1.0)
+
+
+## Whether the pour of a fall from `top` to `bot` is over `age` seconds after the landing. Pure.
+static func done(top: float, bot: float, age: float) -> bool:
+	return bloom(age) >= 1.0 and front_y(top, bot, age) <= bot - CLEAR_M
+
+
+func _begin() -> void:
+	_t0_usec = Time.get_ticks_usec()
+	var xz: Vector2 = _fall["xz"]
+	var dir: Vector2 = _fall["dir"]
+	_material.set_shader_parameter(&"fl_on", true)
+	_material.set_shader_parameter(&"fl_xz", xz)
+	_material.set_shader_parameter(&"fl_foot", xz + dir * 0.5)
+	_material.set_shader_parameter(&"fl_r", float(_fall["r"]))
+	_material.set_shader_parameter(&"fl_bot", float(_fall["bot"]))
+	_step(0.0)
+
+
+func _process(_delta: float) -> void:
+	_step((Time.get_ticks_usec() - _t0_usec) / 1e6)
+
+
+func _step(age: float) -> void:
+	var top: float = _fall["top"]
+	var bot: float = _fall["bot"]
+	_material.set_shader_parameter(&"fl_front", front_y(top, bot, age))
+	_material.set_shader_parameter(&"fl_bloom", bloom(age))
+	if done(top, bot, age):
+		_end()
+		queue_free()
+
+
+func _end() -> void:
+	if _material != null:
+		_material.set_shader_parameter(&"fl_on", false)
+		_material = null
+
+
+func _exit_tree() -> void:
+	_end()
