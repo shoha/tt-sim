@@ -13,8 +13,11 @@ const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
 ## swing 0.00 deg, max step 0.00 deg (the line's chord there turned 81.6 -> 127.1 -> 117 deg).
 const MAX_FACING_SWING_DEG := 2.0
 const MAX_FACING_STEP_DEG := 1.0
-## The front measured along the final stroke on a 0.1 m walk (card fall-combine's memory): 0.20 m.
-const MAX_FRONT_BACK_M := 0.25
+## The front measured along the final stroke on a 0.1 m walk (card fall-combine's memory): 0.20 m,
+## 0.30 m since card fall-pool carries the held flow down the ledge instead of along the pen's
+## heading (the pool no longer overshoots the turning stroke by 0.8 m nor carves a pit 3 m past it,
+## at the price of one 0.1 m sample more step-back measured along the turn).
+const MAX_FRONT_BACK_M := 0.35
 
 var _frames: Array[Dictionary] = []
 

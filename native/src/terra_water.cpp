@@ -1016,13 +1016,18 @@ static void hold_bottom(std::vector<double> &lv) {
 // where the line crosses the ledge very obliquely: from 50 deg off the downhill (none) to 75 deg
 // (all), so a river drawn nearly along a ledge still pours off it the way it runs.
 static constexpr double FACE_DISC_M = 1.5, FACE_DIFF_M = 0.5, FACE_GRID_M = 0.5;
+// The summed drop (fall_facing's return) under which the ground round a held pen counts as flat and
+// its carried flow keeps the pen's heading (card fall-pool): four samples at FACE_SLOPE's worth.
+static constexpr double FLOW_FACE_DROP_M = 4.0 * FACE_SLOPE * FACE_DIFF_M;
 
 /// The facing (unit XZ) of a fall at (cx, cz) whose line crosses the lip along unit (lx, lz), on the
 /// ground `H0` before the water carves it. The downhill gradient summed over the disc (steep cells
 /// weigh most, so the face itself decides, not the flat above and below it); the line's direction
-/// where the ground is flat there, or where the downhill points back up the line.
-static void fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx,
-		double lz, double &fx, double &fz) {
+/// where the ground is flat there, or where the downhill points back up the line. With `oblique`
+/// false the line never steers it (the held flow past a pen, fall_flow_extend). Returns the summed
+/// drop the downhill was read from (weighted metres over FACE_DIFF_M; 0 when flat).
+static double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx,
+		double lz, double &fx, double &fz, bool oblique = true) {
 	fx = lx;
 	fz = lz;
 	const double rad = std::max(FACE_DISC_M, hw);
@@ -1048,21 +1053,22 @@ static void fall_facing(const Grid &g, const float *H0, double cx, double cz, do
 	}
 	const double len = std::sqrt(gx * gx + gz * gz);
 	if (len < 1e-6) {
-		return;
+		return 0.0;
 	}
 	const double dx = -gx / len, dz = -gz / len;
 	const double c = dx * lx + dz * lz;
 	if (c <= 0.0) {
-		return;
+		return 0.0;
 	}
 	// The blend runs on the cosine (no libm trigonometry in the derive, terra_math.h): weight 0 at
 	// cos FACE_OBLIQUE_DEG or closer, 1 at cos (FACE_OBLIQUE_DEG + FACE_BLEND_DEG) = cos 75 or wider.
 	constexpr double C0 = 0.64278760968653933, C1 = 0.25881904510252074;
-	const double u = std::clamp((C0 - c) / (C0 - C1), 0.0, 1.0);
+	const double u = oblique ? std::clamp((C0 - c) / (C0 - C1), 0.0, 1.0) : 0.0;
 	const double bx = dx + (lx - dx) * u, bz = dz + (lz - dz) * u;
 	const double bl = std::sqrt(bx * bx + bz * bz);
 	fx = bx / bl;
 	fz = bz / bl;
+	return len;
 }
 
 static bool river_line(const Prim &pr, River &r) {
@@ -1251,6 +1257,24 @@ static bool fall_flow_extend(River &r, const Grid &g, const float *H0, double re
 	const int m = int(ax.size()) + 1;
 	if (m < 2) {
 		return false;
+	}
+	// Card fall-pool: the carried water runs down the ledge (the ground's downhill round the pen,
+	// fall_facing without the line's oblique steer), not on along the pen's heading: a stroke turning
+	// on the face swung the straight lead with it, carving a pit 3 m past where the stroke went and
+	// sliding the pool past its settled place and back (the c film, 1.7..2.0 s).
+	{
+		const double hx = (ax[0] - d.x[n - 1]) / RIVER_DS, hz = (az[0] - d.z[n - 1]) / RIVER_DS;
+		double fx, fz;
+		const double drop = fall_facing(g, H0, d.x[n - 1], d.z[n - 1], r.hw, hx, hz, fx, fz, false);
+		// Near-flat ground round the pen (no face within the disc) keeps the pen's heading.
+		if (drop < FLOW_FACE_DROP_M) {
+			fx = hx;
+			fz = hz;
+		}
+		for (int k = 0; k < m - 1; k++) {
+			ax[k] = d.x[n - 1] + fx * RIVER_DS * (k + 1);
+			az[k] = d.z[n - 1] + fz * RIVER_DS * (k + 1);
+		}
 	}
 	std::vector<double> px(m), pz(m), ph(m);
 	px[0] = d.x[n - 1];
