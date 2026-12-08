@@ -147,8 +147,8 @@ var _job_takes: Rect2i = Rect2i()
 var _tiles: PainterWaterTiles = null
 var _session: Node = null
 var _next: Dictionary = {}
-## The derive's fall count at the last follow (lands_now).
-var _falls_seen := 0
+## The derive's fall records at the last follow (lands_now; PainterFallLanding.records).
+var _falls := PackedFloat32Array()
 
 
 ## Draws the water of `map` (a map root with an AuthoredTerrain and an AuthoredWater) with
@@ -344,12 +344,13 @@ func follow(derive: Object, held := false) -> void:
 	var took := source.take(derive, _terrain.document)
 	timings["take"] = int(took["usec"]) / 1000.0
 	var rect: Rect2i = took["rect"]
-	var seen := _falls_seen
-	_falls_seen = PainterWaterField.falls_in(took)
+	var seen := _falls
+	_falls = PainterFallLanding.records(took)
 	if not rect.has_area():
 		return
-	# A held landing that brings a new fall draws in its own frame (see _land_now).
-	if held and _falls_seen > seen:
+	# A held landing that brings a new fall draws in its own frame (_land_now) and pours in.
+	if held and _falls.size() > seen.size():
+		PainterFallLanding.landed(_map, _material, _falls, seen)
 		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 		return
 	if _task >= 0:
