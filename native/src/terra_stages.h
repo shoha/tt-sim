@@ -93,6 +93,9 @@ constexpr double BANK_SLOPE = 0.28;
 constexpr double BANK_NOISE = 0.22;
 constexpr double BANK_CURVE = 0.16;
 constexpr double BANK_SOFT = 0.45;
+// Below a fall, the lower reach's bank keeps ground within this of the fall's top level or above it
+// near the fall (the ledge behind the face), blending in over this band below the top (m).
+constexpr double FALL_LEDGE_M = 0.3;
 // Chutes (card terraform-p2-chutes, from spike terraform-low-falls-probe): a step of FALL_MIN up to
 // CHUTE_MAX_M is no fall. The reaches rule gathers riffles on an even slope into such steps (1.4 m
 // below the corpus tributary's last riffles on a 0.2 slope), and carved as a face over one 0.25 m

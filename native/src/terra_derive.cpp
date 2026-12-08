@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 35 cap holds its level";
+	return "terra 36 lower bank keeps the ledge";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
