@@ -1263,8 +1263,17 @@ cutaway lingers (`CanopyFade.linger`, on by default; owner approved 2026-12-03, 
 "Good"): while a Water stroke is held the soft cutaway follows the stroke's whole trail, after
 the release it stays open `linger_hold_s` (3 s), then closes over `linger_close_s` (1.5 s), so
 the water just drawn stays visible under the crowns. Water strokes only; other brushes keep the
-short close. `CanopyFade.probe_rest` (C, a thin resting window along the released water that
-stays while the Water tool is active) is an unfinished spike, off by default. The camera masses'
+short close. A trail past `TRAIL_SOFT_CAP` (24) points thins by sliding every other point onto
+its neighbours' chord over `TRAIL_SLIDE_S`, so a long stroke's window never steps.
+
+The lantern (card canopy-rest; owner board 179, 2026-12-08, chosen on a river, a pond and a
+confluence, its hover "Good"): while the Water tool is active the soft cutaway window follows the
+cursor on hover, with no press (the steady window; `BrushTool._update_fade` lifts `held_only` for
+the Water tool alone), so an author sees the water and banks under the canopy wherever they point
+before and after drawing. A press draws the trail as above, and a hover after a press ends that
+stroke as a release does. Putting the tool away lets the brush go and the window eases shut.
+Nothing clears at rest: the owner picked the lantern over C and C' (crowns cleared over the
+settled water), which were removed. The camera masses'
 material on the full shader sets `fast_look` (tree-swap, 2026-12-03), which skips the thinning,
 rim-break and bush-foot discards, so the swap back at a fade's end changes no pixel (it twinkled
 every crown in view for one frame before); slot 0's other uses and the shadow twin keep the full
