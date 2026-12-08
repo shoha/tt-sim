@@ -35,6 +35,7 @@
 		"res://tests/unit/test_structure_burn.gd",
 		"res://tests/unit/test_structure_fire.gd",
 		"res://tests/unit/test_painter_water.gd",
+		"res://tests/unit/test_painter_water_landing.gd",
 		"res://tests/unit/test_painter_manner.gd",
 		"res://tests/unit/test_painter_trees.gd",
 		"res://tests/unit/test_painter_trees_draw.gd",

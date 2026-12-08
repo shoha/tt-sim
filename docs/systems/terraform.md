@@ -190,6 +190,15 @@ low-falls tests pin.
   `FACE_SLOPE`, the ground `FACE_PEEK_M` on `FACE_MIN_DROP_M` lower). Held only: settled rivers and the
   corpus digests are unchanged. `test_a_held_river_s_water_never_crosses_the_lip` (27 film sends,
   `tests/fixtures/held_lip_walk.bin`: the water is never deeper than its channel).
+  How the landing draws is an open owner choice (card water-draw round 2, `PainterWaterLanding.mode`,
+  off by default, held only, GDScript): today the carve and the live grid land in the derive's frame and
+  the painted curtain one or two frames later (a jagged grid pool for a frame). CONSISTENT updates the
+  painted field of the follow whose derive brings a new fall on the main thread in that frame, so the
+  whole landing shows in one frame; UNROLL adds an arrival (`PainterWaterArrival.unroll`) that draws the
+  new water from the lip's height down to the foot pool's over `UNROLL_S` 0.25 s (each sample's 0.3 s
+  rise after it), the rock face shown at once. Neither softens the carve itself (the frame's 50k changed
+  px); an eased drop shared by the carve and the water (option 2) needs native held work.
+  `test_painter_water_landing.gd`.
   Once landed the foot holds (card held-ease, `terra 33 held foot holds`): the fall pin's arcs are sums
   of the resampled line's segments, so an arc of exactly `FALL_RUN` (six 0.25 m steps) or
   `FALL_CLIFF_RUN` lands one last bit either side of it, and which side changed with every frame's line.

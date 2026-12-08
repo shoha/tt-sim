@@ -87,10 +87,10 @@ const WAIT_CAP_MS := 1500
 ## frame of bare bed with only that speck in it).
 const SHOWN_S := 0.1
 ## WaterField's packed arrays, copied by clone_field().
-const _CLONED: Array[StringName] = [
-	&"ground", &"w", &"ew", &"depth", &"energy", &"steep", &"shore", &"lateral", &"spill", &"calm",
-	&"owner", &"flow_u", &"foot", &"_raw", &"_stroke_energy", &"_foot_raw", &"_base",
-]
+const _CLONED := (
+	"ground w ew depth energy steep shore lateral spill calm owner flow_u foot"
+	+ " _raw _stroke_energy _foot_raw _base"
+)
 
 ## Tasks of dropped jobs, waited for (at once) once they have completed (PainterZoneMaps' rule:
 ## the main thread never waits on an unfinished task).
@@ -147,6 +147,8 @@ var _job_takes: Rect2i = Rect2i()
 var _tiles: PainterWaterTiles = null
 var _session: Node = null
 var _next: Dictionary = {}
+## The derive's fall count at the last follow (PainterWaterLanding.decide).
+var _falls_seen := 0
 
 
 ## Draws the water of `map` (a map root with an AuthoredTerrain and an AuthoredWater) with
@@ -318,7 +320,7 @@ func finish_update() -> bool:
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
 	var out := {}
 	if _job.has("source"):
-		for key: String in ["snap", "settled", "now"]:
+		for key: String in ["snap", "settled", "now", "sample", "unroll"]:
 			redo[key] = _job[key]
 		redo["source"] = source.clone()
 		redo["arrival"] = arrival.clone()
@@ -342,7 +344,13 @@ func follow(derive: Object, held := false) -> void:
 	var took := source.take(derive, _terrain.document)
 	timings["take"] = int(took["usec"]) / 1000.0
 	var rect: Rect2i = took["rect"]
+	# A held landing that brings a new fall, under a PainterWaterLanding option: this frame.
+	var chose := PainterWaterLanding.decide(took, held, _falls_seen)
+	_falls_seen = chose[1]
 	if not rect.has_area():
+		return
+	if chose[0]:
+		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 		return
 	if _task >= 0:
 		_next = {
@@ -354,6 +362,17 @@ func follow(derive: Object, held := false) -> void:
 		return
 	# Live water: the pointer frame this water shows (TerraBridgeLive's pen-to-pixel log).
 	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
+
+
+## The held follow of `rect` from `snap` on this thread (PainterWaterLanding): the job in flight
+## lands first, waiting for it, then this update is installed in the derive's own frame.
+func _land_now(snap: Dictionary, rect: Rect2i) -> void:
+	_next = {}
+	if _task >= 0:
+		_land_job()
+	var unroll := PainterWaterLanding.keeps_rises()
+	_start_source_job(snap, rect, false, TerraBridgeLive.landing_sample, unroll)
+	finish_update()
 
 
 func _rebuild_all() -> void:
@@ -531,9 +550,7 @@ func _remember(doc: MapDocument) -> void:
 
 
 static func _signature(body: WaterBody) -> int:
-	return [
-		body.kind, body.depth, body.level_m, body.speed, body.points, body.half_widths
-	].hash()
+	return [body.kind, body.depth, body.level_m, body.speed, body.points, body.half_widths].hash()
 
 
 static func _merge(a: Rect2i, b: Rect2i) -> Rect2i:
@@ -781,7 +798,9 @@ func _rebuild_source() -> void:
 ## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
 ## a settled landing's (its new water arrives), else a held frame's. `sample`: the pointer frame
 ## this water shows (TerraBridgeLive.note at the landing), in the input before the launch.
-func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: int) -> void:
+func _start_source_job(
+	snap: Dictionary, rect: Rect2i, settled: bool, sample: int, unroll := false
+) -> void:
 	_job = {
 		"snap": snap,
 		"doc": _shape(_terrain.document),
@@ -791,6 +810,7 @@ func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: in
 		"settled": settled,
 		"now": _clock(),
 		"sample": sample,
+		"unroll": unroll,
 	}
 	_job_takes = Rect2i()
 	_launch(PainterWaterField._run_source_job, "PainterWaterField.follow")
@@ -816,6 +836,10 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		var moved := arr.playing(now)
 		if job.get("settled", false):
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
+		elif job.get("unroll", false):
+			moved = arr.unroll(old_depth, src.field, changed, now) > 0 or moved
+		elif PainterWaterLanding.keeps_rises():
+			moved = false
 		else:
 			moved = arr.hold(old_ew, src.field, changed, now)
 		if moved:
@@ -929,7 +953,7 @@ static func clone_field(f: WaterField) -> WaterField:
 	c.size = f.size
 	c.step = f.step
 	c.origin = f.origin
-	for key: StringName in _CLONED:
+	for key in _CLONED.split(" "):
 		c.set(key, f.get(key).duplicate())
 	c.marks.film = f.marks.film.duplicate()
 	c.marks.bank = f.marks.bank.duplicate()
@@ -954,7 +978,11 @@ static func _reap() -> void:
 			left.append(task)
 	_abandoned = left
 	var tree := Engine.get_main_loop() as SceneTree
-	if left.is_empty() and tree != null and tree.process_frame.is_connected(PainterWaterField._reap):
+	if (
+		left.is_empty()
+		and tree != null
+		and tree.process_frame.is_connected(PainterWaterField._reap)
+	):
 		tree.process_frame.disconnect(PainterWaterField._reap)
 
 

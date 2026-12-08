@@ -12,7 +12,9 @@ const MAX_FRAMES := 600
 const DABS := 24
 const STRESS := 40
 ## A follow job's input keys (PainterWaterField._start_source_job), sorted.
-const INPUT_KEYS := ["arrival", "doc", "now", "rect", "sample", "settled", "snap", "source"]
+const INPUT_KEYS := [
+	"arrival", "doc", "now", "rect", "sample", "settled", "snap", "source", "unroll"
+]
 const KEYS: Array[String] = [
 	"w", "ew", "depth", "energy", "steep", "shore", "lateral", "flow_u", "foot", "owner"
 ]
@@ -68,7 +70,9 @@ func _map() -> Array:
 func _equals_build(wf: PainterWaterField, derive: Object, doc: MapDocument, label: String) -> void:
 	var fresh := TerraWaterField.build(derive, doc)
 	for key in KEYS:
-		assert_true(wf.field.get(key) == fresh.field.get(key), "%s: %s equals a build" % [label, key])
+		assert_true(
+			wf.field.get(key) == fresh.field.get(key), "%s: %s equals a build" % [label, key]
+		)
 	var whole := WaterFieldMesh.build(fresh.field)
 	assert_eq(wf.counts.get("triangles", -1), whole.triangles, label + ": the tiles draw the mesh")
 
@@ -157,22 +161,26 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 			checked += 1
 		if wf.field.depth != before:
 			moved += 1
-			lands.append(float(wf.timings.get("mesh", 0.0)) + float(wf.timings.get("textures", 0.0)))
+			lands.append(
+				float(wf.timings.get("mesh", 0.0)) + float(wf.timings.get("textures", 0.0))
+			)
 	takes.sort()
 	lands.sort()
 	_report(
 		(
-			"held: %d frames followed on a worker, the field moved on %d; take median %.3f ms, "
-			+ "landing (tiles + textures) median %.3f max %.3f ms; last worker %s"
+			(
+				"held: %d frames followed on a worker, the field moved on %d; take median %.3f ms, "
+				+ "landing (tiles + textures) median %.3f max %.3f ms; last worker %s"
+			)
+			% [
+				followed,
+				moved,
+				takes[takes.size() / 2],
+				lands[lands.size() / 2] if lands else 0.0,
+				lands[-1] if lands else 0.0,
+				wf.timings.get("worker", {}),
+			]
 		)
-		% [
-			followed,
-			moved,
-			takes[takes.size() / 2],
-			lands[lands.size() / 2] if lands else 0.0,
-			lands[-1] if lands else 0.0,
-			wf.timings.get("worker", {}),
-		]
 	)
 	assert_gt(followed, DABS / 2, "the held frames hand their derive to the field")
 	assert_gt(moved, 0, "the water moves mid-stroke (the raise lifts a bank under a river)")
@@ -227,7 +235,9 @@ func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 			landed += 1
 		while wf.updating():
 			var until := Time.get_ticks_msec() + 10000
-			while not WorkerThreadPool.is_task_completed(wf._task) and Time.get_ticks_msec() < until:
+			while (
+				not WorkerThreadPool.is_task_completed(wf._task) and Time.get_ticks_msec() < until
+			):
 				reads += 1 if wf.waiting() else 0
 				OS.delay_msec(1)
 			var keys := wf._job.keys()
@@ -241,8 +251,10 @@ func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 			landed += 1
 		await _settle(s, wf)
 	gut.p(
-		"stress: %d follows started, %d landed (%d checked on completion), %d waiting reads"
-		% [started, landed, checked, reads]
+		(
+			"stress: %d follows started, %d landed (%d checked on completion), %d waiting reads"
+			% [started, landed, checked, reads]
+		)
 	)
 	assert_gt(started, STRESS / 2, "the held frames start jobs")
 	assert_gt(checked, STRESS / 4, "completed jobs were checked before landing")

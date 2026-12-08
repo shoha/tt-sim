@@ -296,6 +296,53 @@ func hold(old_ew: PackedFloat32Array, f: WaterField, rect: Rect2i, clock: float)
 	return any
 
 
+## A held landing that brings a new fall, under PainterWaterLanding.UNROLL (a probe; any thread,
+## `f` after its update over `rect`, `old_depth` its depth before): the landing's new water, the
+## curtain, its foot pool and the run below, unrolls down the drop from the lip instead of showing
+## at once. Each new sample rises from under its bed as a settled arrival's does (RISE_S, so the
+## shader draws it per pixel as its level passes the bed), starting PainterWaterLanding.UNROLL_S
+## times its share of the new water's height range below the highest: the lip first, the foot
+## pool and the run below it last (a flow-coordinate order, tried first, left the pool for
+## 0.3 s and more). Returns how many samples were timed.
+func unroll(old_depth: PackedFloat32Array, f: WaterField, rect: Rect2i, now: float) -> int:
+	var n := f.size.x * f.size.y
+	_fit(f.size)
+	count = 0
+	var r := rect.intersection(Rect2i(Vector2i.ZERO, f.size))
+	if old_depth.size() != n or not r.has_area():
+		return 0
+	var nx := f.size.x
+	var depth := f.depth
+	var ew := f.ew
+	var ground := f.ground
+	var fresh := PackedInt32Array()
+	var lo := INF
+	var hi := -INF
+	for z in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var i := z * nx + x
+			if depth[i] <= 0.0 or old_depth[i] > 0.0:
+				continue
+			fresh.append(i)
+			lo = minf(lo, ew[i])
+			hi = maxf(hi, ew[i])
+	if fresh.is_empty():
+		return 0
+	# Down the drop: the highest new surface (the lip's) first, the foot pool's last.
+	var span := maxf(hi - lo, 0.01)
+	var last := NONE_T
+	for i in fresh:
+		var share := (hi - ew[i]) / span
+		var t := now + PainterWaterLanding.UNROLL_S * clampf(share, 0.0, 1.0)
+		data[2 * i] = ew[i] - ground[i] + SINK_M
+		data[2 * i + 1] = t
+		last = maxf(last, t)
+	_sink_ring(f, fresh)
+	end_t = maxf(end_t, last + RISE_S)
+	count = fresh.size()
+	return count
+
+
 func _fit(grid: Vector2i) -> void:
 	if size == grid and data.size() == grid.x * grid.y * 2:
 		return
@@ -316,7 +363,10 @@ func _fit(grid: Vector2i) -> void:
 ## 45-degree camera shows as a rectangle growing in the pond (card terraform-p3-arrival part 3).
 @warning_ignore("integer_division")
 func _spread_still(
-	f: WaterField, old_depth: PackedFloat32Array, arriving: PackedInt32Array, delay: PackedFloat32Array
+	f: WaterField,
+	old_depth: PackedFloat32Array,
+	arriving: PackedInt32Array,
+	delay: PackedFloat32Array
 ) -> void:
 	var nx := f.size.x
 	var nz := f.size.y
@@ -419,8 +469,12 @@ func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32A
 		var width := knots[k] - knots[k + 1]
 		var within := clampf((knots[k] - d) / width, 0.0, 1.0) if width > 0.0 else 0.0
 		var share := (k + within) / bands
-		delay[j] = span * (
-			minf(share, FILL_FIRST_SHARE) * FILL_FIRST_PACE + maxf(share - FILL_FIRST_SHARE, 0.0)
+		delay[j] = (
+			span
+			* (
+				minf(share, FILL_FIRST_SHARE) * FILL_FIRST_PACE
+				+ maxf(share - FILL_FIRST_SHARE, 0.0)
+			)
 		)
 
 
