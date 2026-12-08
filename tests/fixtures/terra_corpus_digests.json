@@ -1,6 +1,6 @@
 {
 	"comment": "Golden digests of TerraDerive over tests/unit/terra_corpus.gd (test_terra_golden.gd). Every platform must derive exactly these; regenerate only when the derive changes on purpose.",
-	"version": "terra 33 held foot holds",
+	"version": "terra 34 held lip holds",
 	"cases": {
 		"square_40": {
 			"Hraw": "-4676517691062732625",

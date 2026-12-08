@@ -1104,9 +1104,44 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 	}
 }
 
+static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip);
+
+/// The arc of a held line's lip when the pen is within the channel's half width before a falling
+/// face (the first step past the tip that falls at FACE_SLOPE or more, with the ground FACE_PEEK_M
+/// past it FACE_MIN_DROP_M or more below the tip), or -1 when there is none.
+static double lip_ahead(const River &r, const Grid &g, const float *H0) {
+	const Line &d = r.drawn;
+	const int n = d.n();
+	std::vector<double> ax, az;
+	gap_lead(d, true, ax, az, r.hw + FACE_PEEK_M, AHEAD_BACK_M);
+	if (ax.empty()) {
+		return -1.0;
+	}
+	constexpr double eps = 1e-9;
+	const double tip = g.bilinear(H0, d.x[n - 1], d.z[n - 1]);
+	if (tip - double(g.bilinear(H0, ax.back(), az.back())) < FACE_MIN_DROP_M - eps) {
+		return -1.0;
+	}
+	double prev = tip;
+	const int reach = std::min(int(ax.size()), int(std::floor(r.hw / RIVER_DS + 1e-9)));
+	for (int j = 0; j < reach; j++) {
+		const double gj = g.bilinear(H0, ax[j], az[j]);
+		if (prev - gj >= FACE_SLOPE * RIVER_DS - eps) {
+			return d.s[n - 1] + RIVER_DS * j;
+		}
+		prev = gj;
+	}
+	return -1.0;
+}
+
 /// A held frame's river (River::ahead) whose pen is on a falling face (FACE_*, terra_stages.h):
 /// `r.drawn` ends at the face's lip instead, so the held solve shows no fall foot or pool at an
 /// in-between bottom; the fall lands once the pen is at the foot. Sets River::face_held.
+/// The held end is then cut back by the channel's half width from the lip, and so is a pen within
+/// that of a lip (lip_ahead): the channel's round end reaches hw past its last point, and over the
+/// face it stood the upper level's water over the lower ground (card water-draw-polish, the teal
+/// ring at the lip before the fall landed). Nothing of the held river crosses the lip until the
+/// fall is decided.
 static void held_face(River &r, const Grid &g, const float *H0) {
 	r.face_held = false;
 	Line &d = r.drawn;
@@ -1114,6 +1149,29 @@ static void held_face(River &r, const Grid &g, const float *H0) {
 	if (!r.anchored || r.ahead <= 0.0 || n < 3) {
 		return;
 	}
+	int last = n - 1;
+	double lip = -1.0;
+	held_face_lip(r, g, H0, last, lip);
+	if (lip < 0.0) {
+		lip = lip_ahead(r, g, H0);
+	}
+	if (lip >= 0.0) {
+		while (last > 1 && d.s[last] > lip - r.hw + 1e-9) {
+			last--;
+		}
+	}
+	if (last < n - 1) {
+		d.x.resize(last + 1);
+		d.z.resize(last + 1);
+		d.s.resize(last + 1);
+	}
+}
+
+/// held_face's face test: with the pen on a falling face, `last` the face's lip point, `lip` its
+/// arc, and River::face_held set; else nothing changes.
+static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip) {
+	Line &d = r.drawn;
+	const int n = d.n();
 	auto ground = [&](int k) { return double(g.bilinear(H0, d.x[k], d.z[k])); };
 	// Still falling past the tip: the ground FACE_PEEK_M on is that much lower again.
 	std::vector<double> ax, az;
@@ -1144,9 +1202,8 @@ static void held_face(River &r, const Grid &g, const float *H0) {
 	if (p < 1 || d.s[q] - d.s[p] > FACE_MAX_M || ground(p) - tip < FACE_MIN_DROP_M - eps) {
 		return;
 	}
-	d.x.resize(p + 1);
-	d.z.resize(p + 1);
-	d.s.resize(p + 1);
+	last = p;
+	lip = d.s[p];
 	r.face_held = true;
 }
 

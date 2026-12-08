@@ -180,6 +180,16 @@ low-falls tests pin.
   held line ends at the face's lip, so no foot pool is carved or shown at an in-between bottom (the
   film's 0.35, -0.15, then a -0.15 foot deepened to -0.80); the fall lands once, at full height, when
   the pen is 1.5 m past the foot. `water_records` `face_held`; `test_a_held_fall_lands_only_at_the_face_s_foot`.
+  Nothing crosses the lip before the fall lands (card water-draw-polish, `terra 34 held lip holds`): the
+  held end was the lip's point, but a channel's round end reaches its half width past its last point, so
+  over the face the end cap stood the upper reach's water (1.35) over the lower ground (0.00 and 0.29 in
+  the film's c stroke: 1.35 m deep in a 0.9 m channel, no fill inside a channel), drawn as the teal ring
+  round the pool for the second before the landing; when the smoothing let the line one sample further
+  (two landings) it reached further still. The held end is now cut back to the lip less the half width,
+  and so is a pen within the half width before a lip (`lip_ahead`: the first step past the tip falling at
+  `FACE_SLOPE`, the ground `FACE_PEEK_M` on `FACE_MIN_DROP_M` lower). Held only: settled rivers and the
+  corpus digests are unchanged. `test_a_held_river_s_water_never_crosses_the_lip` (27 film sends,
+  `tests/fixtures/held_lip_walk.bin`: the water is never deeper than its channel).
   Once landed the foot holds (card held-ease, `terra 33 held foot holds`): the fall pin's arcs are sums
   of the resampled line's segments, so an arc of exactly `FALL_RUN` (six 0.25 m steps) or
   `FALL_CLIFF_RUN` lands one last bit either side of it, and which side changed with every frame's line.

@@ -22,6 +22,8 @@ const LOWER_Y := 1.5
 const HW := 1.4
 ## The film's c stroke, held sends from the fall's landing on (test_a_held_fall_s_bottom_...).
 const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
+## The film's c stroke, held sends from the approach to the lip until before the fall landed.
+const LIP_FIXTURE := "res://tests/fixtures/held_lip_walk.bin"
 
 
 ## The c stroke (the film's): from the Sculpt Tier outline's back band down to the meadow. It falls.
@@ -215,6 +217,43 @@ func test_the_settled_fall_s_bottom_is_the_held_one() -> void:
 	var plain := _walk_bottoms(false)
 	gut.p("plain bottoms %s" % str(plain))
 	assert_eq(plain, held, "settled: the held bottom on every send")
+
+
+## Nothing of a held river crosses the lip before its fall lands (card water-draw-polish, the teal
+## ring). The film's c stroke again (render job water-draw film, LIP_FIXTURE: the Sculpt Tier and
+## 27 held sends from the pen's approach to the lip until the frame before the fall landed). The
+## held line ended at the face's lip, but the channel's round end reaches its half width past its
+## last point, and over the face it stood the upper level's water over the lower ground: 1.35 m
+## deep in a 0.9 m channel, a pit drawn as a teal ring round the pool for the second before the
+## landing. Held, the water is never deeper than the channel anywhere.
+func test_a_held_river_s_water_never_crosses_the_lip() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var f := FileAccess.open(LIP_FIXTURE, FileAccess.READ)
+	var walk: Dictionary = f.get_var()
+	f.close()
+	var worst := 0.0
+	var falls := 0
+	for data: PackedFloat32Array in walk["sends"]:
+		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+		for p in walk["prims"]:
+			d.call("set_prim", p["id"], p["kind"], p["data"])
+		d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, data)
+		d.call("derive_full")
+		falls += 1 if (d.call("falls") as PackedFloat32Array).size() > 0 else 0
+		var over := 0.0
+		for j in 57:
+			for i in 29:
+				var x := -4.0 + 0.25 * i
+				var z := -34.0 + 0.25 * j
+				var h := float(d.call("height_at", x, z))
+				var w := float(d.call("water_at", x, z))
+				over = maxf(over, w - h - data[1])
+		worst = maxf(worst, over)
+	gut.p("held lip walk: deepest water over the channel's depth %.2f m" % worst)
+	assert_eq(falls, 0, "no send of the approach lands the fall")
+	assert_lt(worst, 0.05, "the held water is never deeper than its channel (no pit over the lip)")
 
 
 ## The fall bottoms of the walk fixture's sends, `held` as sent (the look-ahead tag) or untagged.
