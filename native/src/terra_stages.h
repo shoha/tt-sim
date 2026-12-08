@@ -179,7 +179,19 @@ struct River {
 	bool ahead_used = false;
 	// Whether a held frame's line was ended at the lip of the face its pen is on (FACE_*).
 	bool face_held = false;
+	// Card fall-flow: whether a held frame's line was carried on past the pen down a face it found
+	// ahead (fall_flow_extend).
+	bool flow_extended = false;
 };
+
+// Card fall-flow (board 181, the "inertia" at the ledge; picked on board 182, card fall-final): a
+// held river meeting a falling face is carried on along the look-ahead ground to FACE_FOOT_M past
+// the face's foot as soon as the pen is within hw of the lip or on the face, so the fall lands as
+// the pen crosses the lip instead of once the pen is past the foot.
+// The look-ahead fall_flow_extend reads past a held pen (and the held solve samples): the c film's
+// face is 2.1 m of arc, so the gap fill's 4.5 m reach saw its foot's run only with the pen 0.6 m
+// past the lip (measured, card fall-flow).
+constexpr double FLOW_AHEAD_M = 7.0;
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
 struct Buckets {

@@ -174,7 +174,7 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 				]
 			)
 		)
-		cut += 1 if bool(held["face_held"]) else 0
+		cut += 1 if bool(held["face_held"]) or bool(held["flow_extended"]) else 0
 		var plain_low := plain[plain.size() - 1]
 		if plain_low < upper - FALL_MIN and plain_low > bottom + 0.1:
 			between += 1
@@ -183,7 +183,7 @@ func test_a_held_fall_lands_only_at_the_face_s_foot() -> void:
 		else:
 			assert_eq(int(held["falls"]), 0, "n %d: held, no fall on the face" % n)
 	assert_gt(between, 0, "the line alone falls to an in-between bottom on the face")
-	assert_gt(cut, 0, "held, the line is ended at the lip while the pen is on the face")
+	assert_gt(cut, 0, "held, the line is cut at the lip or carried to the foot on the face")
 	var whole := _record(_built_data(_sculpt_tier(), full, true).derive)
 	assert_false(bool(whole["face_held"]), "the whole line ends on the meadow: no cut")
 	assert_eq(whole["level"], _record(_built_data(_sculpt_tier(), full, false).derive)["level"])
@@ -251,9 +251,30 @@ func test_a_held_river_s_water_never_crosses_the_lip() -> void:
 				var w := float(d.call("water_at", x, z))
 				over = maxf(over, w - h - data[1])
 		worst = maxf(worst, over)
-	gut.p("held lip walk: deepest water over the channel's depth %.2f m" % worst)
-	assert_eq(falls, 0, "no send of the approach lands the fall")
+	# Since fall-flow (card fall-final) the approach's last sends land the fall from the look-ahead
+	# (test_fall_flow_look_ahead_lands_the_fall_once); the water is never deeper than the channel.
+	gut.p("held lip walk: %d sends land the fall, deepest over the channel %.2f m" % [falls, worst])
 	assert_lt(worst, 0.05, "the held water is never deeper than its channel (no pit over the lip)")
+
+
+## Card fall-flow (the default since fall-final): the approach lands the fall from the look-ahead
+## ground before the pen reaches the foot, once (never undecided again), where the lip cut alone
+## landed it on none of these sends.
+func test_fall_flow_look_ahead_lands_the_fall_once() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var f := FileAccess.open(LIP_FIXTURE, FileAccess.READ)
+	var walk: Dictionary = f.get_var()
+	f.close()
+	var decided := PackedInt32Array()
+	for data: PackedFloat32Array in walk["sends"]:
+		decided.append(0 if is_nan(_walk_bottom(walk, data)) else 1)
+	gut.p("fall-flow decided per send %s" % str(decided))
+	var first := decided.find(1)
+	assert_gt(first, -1, "the look-ahead lands the fall during the approach")
+	for k in range(maxi(first, 0), decided.size()):
+		assert_eq(decided[k], 1, "send %d: once landed, the fall stays decided" % k)
 
 
 ## The fall bottoms of the walk fixture's sends, `held` as sent (the look-ahead tag) or untagged.

@@ -186,8 +186,10 @@ After editing files, format them so output matches project style. See `.cursor/r
   the incremental rebuild takes seconds, a first build with godot-cpp about a minute; the result
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
   `ttscatter 10 curves water chunk fields wfield2 terra` or `test_scatter_native` fails, and
-  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 34 held lip holds` since
-  card water-draw-polish (a held river's end stays its half width behind a lip until the fall lands,
+  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 37 fall flows from the lip`
+  since card fall-final (a held river nearing a lip is carried on along the look-ahead ground to past
+  the face's foot, so its fall lands as the pen crosses the lip; terra 35 and 36 came from card
+  water-bits), before that `terra 34 held lip holds` since card water-draw-polish (a held river's end stays its half width behind a lip until the fall lands,
   so its round end never stands the upper water over the face), before that `terra 33 held foot holds` since
   card held-ease (a held fall's foot no longer flips by a point on float noise in an arc of exactly
   FALL_RUN, so its bottom does not alternate between held derives), before that `terra 32 held looks ahead` since

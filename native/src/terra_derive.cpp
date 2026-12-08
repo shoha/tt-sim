@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 36 lower bank keeps the ledge";
+	return "terra 37 fall flows from the lip";
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -1871,6 +1871,8 @@ Dictionary TerraDerive::water_records() const {
 		d["ahead_used"] = r.ahead_used;
 		// True when a held frame's line was ended at the lip of the face its pen is on (held_face).
 		d["face_held"] = r.face_held;
+		// True when a held frame's line was carried on past the pen down a face (card fall-flow).
+		d["flow_extended"] = r.flow_extended;
 		// Per point of the line: the ground top a filled gap raises it to (GAP_M), or NAN; empty when
 		// the course crosses no filled gap.
 		PackedFloat32Array gap_fill;
