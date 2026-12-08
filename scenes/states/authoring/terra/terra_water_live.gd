@@ -14,6 +14,15 @@ extends RefCounted
 ## behind the pen never moves. Until the line is StrokePath.MIN_LENGTH_M long the stroke is a pool
 ## of the brush's width at the press (a drawn river over a stub), so water shows at once.
 ##
+## Look-ahead (card held-today, the owner's board 174 note: the held river never drops at a ledge
+## the finished river bridges). A gap narrower than GAP_M between two raised grounds (a Sculpt Tier
+## outline's) is bridged by the derive, but while the pen is in it its far rim is not on the line
+## yet, so the held solve saw a lone step and showed a fall the finished river does not have. Each
+## held frame's data therefore asks the derive (the flow slot, AHEAD_TAG) to read the ground
+## AHEAD_M past the pen along the line's end direction for the gap fill only: the reach is never
+## carved, never a level, and moves with the pen. With no rim ahead nothing changes, so a real
+## fall appears exactly when it did. The release sends the line as drawn, without the tag.
+##
 ## Pond. Each frame's capsule joins the stroke's capsules (TerraWaterTools.with_capsule), and every
 ## flush that grew them sends the dabbed pond (kind 19: the depth, then the capsules) whole: a new
 ## pond's `add`, then `replace`, or a `replace` of the dabbed pond pressed inside (its capsules and
@@ -51,6 +60,18 @@ const POOL_STUB_M := 0.1
 
 ## The held derive cost past which the Joiner lets it land on the next frame (W2b, at the Joiner).
 const JOIN_MAX_USEC := 5000
+## The look-ahead's reach past the pen (map metres, see the header): GAP_M (terra_stages.h) and
+## half a metre, so the far rim of any gap the derive bridges is in view from the gap's near edge.
+const AHEAD_M := 4.5
+## The drawn river's flow slot at or under this tags a held frame's look-ahead (terra_stages.h
+## AHEAD_TAG: the reach is AHEAD_TAG less the slot).
+const AHEAD_TAG := -100.0
+## The least pen travel (map metres) from the press that gives the pool's line a direction to look
+## ahead along.
+const AHEAD_DIR_M := 0.5
+
+## True: held frames ask for the look-ahead (the game); false: today's held line (the film's A/B).
+static var look_ahead := true
 
 ## The same-frame landing (see the header), taken only while the last held derive cost at most
 ## JOIN_MAX_USEC, and only when the derive is done by the Joiner's turn (TerraBridgeLive.join).
@@ -81,8 +102,6 @@ var _ending := false
 var _id := -1
 var _depth := 1
 var _sent := PackedFloat32Array()
-## River: the flow sign once decided (0: not yet).
-var _flow := 0
 ## Pond: the stroke's capsules, their merge run, the data before the stroke (the depth, and the
 ## capsules of the dabbed pond pressed inside) and whether the capsules grew since the last send.
 var _dabs := PackedFloat32Array()
@@ -152,7 +171,6 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 	_kind = kind
 	_depth = depth
 	_sent = PackedFloat32Array()
-	_flow = 0
 	_dabs = PackedFloat32Array()
 	_run = {}
 	_grew = false
@@ -213,7 +231,7 @@ func river_frame(line: PackedVector2Array, half_width: float) -> void:
 	if not is_drawing() or not _ground_ready():
 		return
 	var t0 := Time.get_ticks_usec()
-	var data := river_data(line, half_width)
+	var data := river_data(line, half_width, look_ahead)
 	if data.is_empty() or data == _sent:
 		return
 	_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size())
@@ -244,16 +262,32 @@ func flush() -> void:
 
 
 ## Ends a live river with its final `line` and `half_width` (WaterBrush.end). True when it made a
-## river.
+## river. A river already held lands as held (keeps_held): the final line (the gesture's finished,
+## rise-routed line) would re-solve the whole river, and its carve landed over a held fall in the
+## release frame and hid the fall's water for about 0.3 s (card live-fall-steady).
 func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
+	if keeps_held():
+		if _sent[2] <= AHEAD_TAG:
+			# The held data asked for the look-ahead: the release sends the same line without it,
+			# so the record is the line as drawn (where the look-ahead decided nothing the derive
+			# solves it the same, and lands nothing new).
+			var plain := _sent.duplicate()
+			plain[2] = 1.0
+			_send(plain, TerraCore.RIVER_DRAWN, 0, (plain.size() - 3) / 2, false)
+		return _release()
 	if _ground_ready():
 		var t0 := Time.get_ticks_usec()
 		var data := river_data(line, half_width)
 		if not data.is_empty() and data != _sent:
 			_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size(), false)
 	return _release()
+
+
+## True when the release keeps the river as held (end_river): a held edit was sent.
+func keeps_held() -> bool:
+	return _id >= 0 and not _sent.is_empty()
 
 
 ## Ends a live pond stroke (TerraEditor.end_stroke): the last capsules sent.
@@ -297,8 +331,9 @@ func step() -> void:
 
 ## The drawn river's data (kind 18) for `line` (world XZ) `half_width` wide: the line as drawn,
 ## or the pool at the press while it is shorter than StrokePath.MIN_LENGTH_M (see the header). The
-## flow sign is decided once, from the ground the stroke started from at its ends.
-func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Array:
+## drawn order is the flow (card river-direction): the press is the source, held or settled. With
+## `ahead` (a held frame, `look_ahead`) a line past the pool asks the derive for the look-ahead.
+func river_data(line: PackedVector2Array, half_width: float, ahead := false) -> PackedFloat32Array:
 	var e := _terra()._editor()
 	var w := clampf(
 		half_width / e.map_scale(), WaterBody.MIN_HALF_WIDTH_M, WaterBody.MAX_HALF_WIDTH_M
@@ -313,17 +348,16 @@ func river_data(line: PackedVector2Array, half_width: float) -> PackedFloat32Arr
 		var tip := points[points.size() - 1] if not points.is_empty() else _press
 		if _press.distance_to(tip) < POOL_STUB_M:
 			tip = _press + Vector2(POOL_STUB_M, 0.0)
+		# The pool's line keeps the look-ahead once the pen has a direction (AHEAD_DIR_M): the
+		# film's first-ledge drop was here, the pool's level sinking 1.30 to 0.65 m over 0.3 s
+		# into a gap whose far rim the 2 m pool line never reached.
+		ahead = ahead and _press.distance_to(tip) >= AHEAD_DIR_M
 		points = PackedVector2Array([_press, tip])
 		widths = PackedFloat32Array([w, w])
-		return TerraWaterTools.drawn_river_data(points, widths, depth_m, 0)
-	if _flow == 0:
-		var ground_of := WaterBrush.ground_reader(e)
-		_flow = TerraWaterTools.flow_sign(
-			PackedFloat32Array(
-				[float(ground_of.call(line[0])), float(ground_of.call(line[line.size() - 1]))]
-			)
-		)
-	return TerraWaterTools.drawn_river_data(points, widths, depth_m, _flow)
+	var data := TerraWaterTools.drawn_river_data(points, widths, depth_m)
+	if ahead:
+		data[2] = AHEAD_TAG - AHEAD_M
+	return data
 
 
 # ============================================================================
@@ -385,7 +419,9 @@ func _release() -> bool:
 	if defer and _id >= 0 and not _sent.is_empty():
 		_ending = true
 		_release_step = 1
-		last_end_usec = {"frame": Engine.get_process_frames(), "release": Time.get_ticks_usec() - t0}
+		last_end_usec = {
+			"frame": Engine.get_process_frames(), "release": Time.get_ticks_usec() - t0
+		}
 		return true
 	te.finish_held()
 	var t1 := Time.get_ticks_usec()

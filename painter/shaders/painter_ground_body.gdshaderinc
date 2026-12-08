@@ -357,6 +357,10 @@ uniform bool water_present = false;
 // in place of water_weights while grid_wd_on, so a held landing's bed and shore draw in its own frame.
 uniform sampler2DArray grid_wd : hint_default_black, filter_linear, repeat_disable;
 uniform bool grid_wd_on = false;
+// The held bank's debug switch (card bank-lime; 0 in play): 1 drops the wet dressing's held term from
+// the shore role (zone_shore reads the zone map alone), 3 paints that held term red over the ground,
+// so a capture shows where the held sand lands against what the eye reads as sand.
+uniform int debug_bank = 0;
 
 // The wet dressing at document sample `s` (continuous, sample centres at integers) from grid_wd.
 vec4 grid_wd_at(vec2 s) {
@@ -376,6 +380,12 @@ uniform float shore_steps = 1.5;
 // between and past. On by default since look-relief read it from the landform map (form_map) in
 // place of averaged field taps, whose ghosts were the dark ovals, the bands and the dusk wedge.
 uniform float relief_on = 1.0;
+// The share of the lit step's warm hue that a sun-facing slope of grass takes under a high sun (card
+// bank-lime). The full warm multiply (RELIEF_WARM: red up, blue down) swung the lime meadow's hue
+// toward lemon on every sunlit bank (OKLab h 119 to 107, chroma up); a share of it keeps the grass's
+// own hue and lifts its value. Bare ground and a low sun keep the whole warm, the plateau's golden
+// dusk. 1 is the look before the card: for A/B looks, never set by the game.
+uniform float relief_warm_green = 0.25;
 // The landform map (GroundFormMap, bound by PainterGroundField beside the shading field): the slope
 // of the heights low-passed to about 4 m texels (rg) and to about 12 m (ba), over the same square of
 // the map as shade_map. Absent for a GLB map's ground, which then keeps no aspect light.
@@ -606,7 +616,7 @@ vec4 zone(vec2 xz) {
 // held sand's edge is the finished one's and the rebuild moves none (GroundGrid.held_shore, its CPU
 // twin). The tone terms (wd.g, wd.a) and the plants' live_wet_tex stay unblurred.
 float zone_shore(vec2 xz, float zone_a) {
-	if (!grid_wd_on) {
+	if (!grid_wd_on || debug_bank == 1) {
 		return zone_a;
 	}
 	vec2 s = (xz - layer_grid_origin) / layer_grid_step;
@@ -1027,6 +1037,11 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		float band = smoothstep(WET_EDGE - wet_w, WET_EDGE + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
 		lit = mix(lit, lit * wet_tint, band);
 		shd = mix(shd, shd * wet_tint, band);
+		if (debug_bank == 3) {
+			float held = zone_shore(q, 0.0);
+			lit = mix(lit, vec3(1.0, 0.0, 0.0), held);
+			shd = mix(shd, vec3(1.0, 0.0, 0.0), held);
+		}
 	}
 	// A mark's own small step in value.
 	float vk = 1.0 + (fract(h * 41.7 + 0.3) - 0.5) * 0.1 * min(mk, 1.0);
@@ -1834,6 +1849,7 @@ void light() {
 			float l_lit = lum(base);
 			float l_shd = lum(f_shd);
 			vec3 w_hue = mix(mix(RELIEF_WARM, RELIEF_WARM_LOW, low), RELIEF_WARM_AMBER, low * bare_crest);
+			w_hue = mix(vec3(1.0), w_hue, mix(relief_warm_green, 1.0, max(bare, low)));
 			vec3 warm = base * pow(w_hue, vec3(1.0 + 0.5 * gain));
 			float lift = mix(RELIEF_LIFT, RELIEF_LIFT_LOW, low) * (1.0 + gain);
 			warm *= l_lit * (1.0 + lift) / max(lum(warm), 1e-4);

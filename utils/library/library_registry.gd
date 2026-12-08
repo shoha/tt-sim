@@ -552,19 +552,19 @@ static func _entry_of(folder: String, source: String) -> Dictionary:
 		(entry["reasons"] as Array).append(
 			"folder '%s' must be named after the library id '%s'" % [folder.get_file(), entry["id"]]
 		)
-	entry["bytes"] = _size_of(folder, sources["files"])
+	entry.merge(LibraryScanStamp.of(folder, sources["files"]), true)
 	return entry
 
 
 ## The total size on disk of `files` (library-relative) under `folder`.
-static func _size_of(folder: String, files: Array) -> int:
-	var total := 0
-	for relative: Variant in files:
-		var file := FileAccess.open(folder.path_join(String(relative)), FileAccess.READ)
-		if file != null:
-			total += file.get_length()
-			file.close()
-	return total
+## The last refresh()'s read of the folder `folder` for a reader that would read it again
+## (LibraryTransfer's quote): {read (shared: read-only), files, sizes}, or {} when it was not
+## scanned or changed since (LibraryScanStamp).
+static func scanned(folder: String) -> Dictionary:
+	for entry in _entries:
+		if String(entry.get("folder", "")) == folder and LibraryScanStamp.matches(entry):
+			return {"read": entry["read"], "files": entry["files"], "sizes": entry["sizes"]}
+	return {}
 
 
 # ---- compiling one folder (the CLI, tests) ----

@@ -20,9 +20,20 @@ extends RefCounted
 ##
 ## LibraryTransferChannel (autoloads/ side: scenes/library_transfer_channel.gd) carries the
 ## messages and the chunked bytes (AssetStreamer's windowed transfer).
+##
+## The host's quote runs on its main thread, so it reads no folder it does not have to: a served
+## library's text (library.json, catalog, biome-defs, structures), its listing and its file sizes
+## come from the registry's last scan (LibraryRegistry.scanned, checked against the modified times
+## of library.json, the catalog and the biome-defs), and only a folder the registry did not scan
+## is read here, once per `memo` (quote_async's two passes share one). Reading core-sized text
+## again cost about 150 ms a pass (card quote-perf, docs/PERFORMANCE.md).
 
 ## What one request may ask for, in bytes of the bundle (LibraryPartial.MAX_TOTAL_BYTES).
 const MAX_REQUEST_BYTES := LibraryPartial.MAX_TOTAL_BYTES
+
+## How many library folders a quote or bundle read from disk (a registry miss, at most once per
+## memo); tests count it.
+static var disk_reads: int = 0
 
 # ---- client: what to ask for ----
 
@@ -334,15 +345,18 @@ static func authorize(request: Dictionary, usage: Dictionary) -> String:
 ## The partial for `request` from the served library: {ok, code, error, parts: [part]} where a
 ## part is {id, name, version, author, assets_only, files: {path: bytes or {} when !with_data},
 ## sizes: {path: int}, bytes, count, skipped}. `served` is LibraryRegistry.served() (null reads
-## it). `with_data` false measures (a quote) and true reads every file (a bundle).
-static func prepare(request: Dictionary, with_data: bool, served: Variant = null) -> Dictionary:
+## it). `with_data` false measures (a quote) and true reads every file (a bundle). `memo` (a
+## Dictionary, or null) keeps each folder read here for the next call given the same one.
+static func prepare(
+	request: Dictionary, with_data: bool, served: Variant = null, memo: Variant = null
+) -> Dictionary:
 	var out := {"ok": false, "code": "", "error": "", "parts": []}
 	var problem := LibraryPartial.request_problem(request)
 	if problem != "":
 		return _fail(out, "request", problem)
 	var table: Dictionary = served if served is Dictionary else LibraryRegistry.served()
 	var id := String(request["library"])
-	var main := _part(id, request, null, with_data, table, out)
+	var main := _part(id, request, null, with_data, table, out, memo)
 	if not out["error"].is_empty():
 		return out
 	var parts: Array = [main["part"]]
@@ -356,7 +370,7 @@ static func prepare(request: Dictionary, with_data: bool, served: Variant = null
 		if host_dep.is_empty() or bool(host_dep.get("official", false)):
 			continue
 		var dep_part := _part(
-			dep, request, main["selection"]["dependency_assets"][dep], with_data, table, out
+			dep, request, main["selection"]["dependency_assets"][dep], with_data, table, out, memo
 		)
 		if not out["error"].is_empty():
 			return out
@@ -396,6 +410,30 @@ static func _have_satisfies(library: Dictionary, dep: String, have: Dictionary) 
 	return true
 
 
+## The library at `folder` as a quote reads it: {read, files (the listing), sizes ({relative
+## path: bytes} known so far), owned (sizes may be added to)} or {error}. The registry's scan when
+## it still matches the disk (shared, read-only), else the folder read here (disk_reads) and kept
+## in `memo` when one is given.
+static func _source_of(folder: String, memo: Variant) -> Dictionary:
+	if memo is Dictionary and (memo as Dictionary).has(folder):
+		return memo[folder]
+	var found := LibraryRegistry.scanned(folder)
+	if found.is_empty():
+		var sources := LibraryRegistry.read_sources(folder)
+		if sources.has("error"):
+			return {"error": String(sources["error"])}
+		disk_reads += 1
+		found = {
+			"read": LibraryReader.read(sources),
+			"files": sources["files"],
+			"sizes": {},
+			"owned": true,
+		}
+	if memo is Dictionary:
+		memo[folder] = found
+	return found
+
+
 ## One library's part. `only` is null for the requested library (a full selection), or the list
 ## of local ids of a dependency (assets only).
 static func _part(
@@ -404,7 +442,8 @@ static func _part(
 	only: Variant,
 	with_data: bool,
 	table: Dictionary,
-	out: Dictionary
+	out: Dictionary,
+	memo: Variant = null
 ) -> Dictionary:
 	var found: Dictionary = table.get(id, {})
 	if found.is_empty():
@@ -414,11 +453,11 @@ static func _part(
 		_fail(out, "official", "'%s' ships with the game and is not sent" % id)
 		return {}
 	var folder := String(found["folder"])
-	var sources := LibraryRegistry.read_sources(folder)
-	if sources.has("error"):
-		_fail(out, "unreadable", String(sources["error"]))
+	var source := _source_of(folder, memo)
+	if source.has("error"):
+		_fail(out, "unreadable", String(source["error"]))
 		return {}
-	var read := LibraryReader.read(sources)
+	var read: Dictionary = source["read"]
 	if not read["ok"]:
 		_fail(out, "unreadable", "the host's copy of '%s' does not read" % id)
 		return {}
@@ -439,9 +478,7 @@ static func _part(
 		selection = LibraryPartial.select(read, request)
 	else:
 		selection = LibraryPartial.select_assets_only(read, only as Array)
-	var built := _files_of(
-		folder, read, selection, sources["files"], only != null, with_data, found
-	)
+	var built := _files_of(folder, read, selection, source, only != null, with_data, found)
 	if built.has("error"):
 		_fail(out, "unreadable", String(built["error"]))
 		return {}
@@ -476,11 +513,12 @@ static func _files_of(
 	folder: String,
 	read: Dictionary,
 	selection: Dictionary,
-	listing: Array,
+	source: Dictionary,
 	assets_only: bool,
 	with_data: bool,
 	found: Dictionary
 ) -> Dictionary:
+	var listing: Array = source["files"]
 	var files := {}
 	var sizes := {}
 	var payload := 0
@@ -489,7 +527,7 @@ static func _files_of(
 	var catalog := LibraryPartial.trim_catalog(read, kept)
 	for entry: Dictionary in catalog["assets"]:
 		var relative := String(entry["file"])
-		var data := _read_file(folder, relative, with_data)
+		var data := _read_file(folder, relative, with_data, source)
 		if data.has("error"):
 			return data
 		sizes[relative] = int(data["size"])
@@ -506,7 +544,7 @@ static func _files_of(
 	for name: String in selection["surfaces"]:
 		for relative: String in listing:
 			if relative.begins_with("surfaces/%s/" % name):
-				var data := _read_file(folder, relative, with_data)
+				var data := _read_file(folder, relative, with_data, source)
 				if data.has("error"):
 					return data
 				sizes[relative] = int(data["size"])
@@ -518,7 +556,7 @@ static func _files_of(
 		if String(entry.get("thumb", "")) != "":
 			wanted.append(String(entry["thumb"]))
 		for relative in wanted:
-			var data := _read_file(folder, relative, with_data)
+			var data := _read_file(folder, relative, with_data, source)
 			if data.has("error"):
 				return data
 			sizes[relative] = int(data["size"])
@@ -560,9 +598,16 @@ static func _files_of(
 	return {"files": files, "sizes": sizes, "bytes": total}
 
 
-static func _read_file(folder: String, relative: String, with_data: bool) -> Dictionary:
+## One file of the partial: {size, data (empty without `with_data`)} or {error}. A quote takes the
+## size from `source` (_source_of) when it holds it, and an owned source keeps a size measured here.
+static func _read_file(
+	folder: String, relative: String, with_data: bool, source: Dictionary = {}
+) -> Dictionary:
 	if not LibraryIds.path_problems(relative).is_empty():
 		return {"error": "unsafe path %s" % relative}
+	var known: Dictionary = source.get("sizes", {})
+	if not with_data and known.has(relative):
+		return {"size": int(known[relative]), "data": PackedByteArray()}
 	var path := folder.path_join(relative)
 	if not FileAccess.file_exists(path):
 		return {"error": "missing file %s" % relative}
@@ -572,6 +617,8 @@ static func _read_file(folder: String, relative: String, with_data: bool) -> Dic
 			return {"error": "cannot read %s" % relative}
 		var size := file.get_length()
 		file.close()
+		if bool(source.get("owned", false)):
+			known[relative] = size
 		return {"size": size, "data": PackedByteArray()}
 	var data := FileAccess.get_file_as_bytes(path)
 	return {"size": data.size(), "data": data}
@@ -580,8 +627,9 @@ static func _read_file(folder: String, relative: String, with_data: bool) -> Dic
 ## The quote the host sends before any bytes: {ok, protocol, libraries: [{id, name, version,
 ## author, assets, files, bytes, assets_only}], bytes, files, skipped} or {ok: false, code,
 ## error}. Sizes are the bundle's own (JSON included).
-static func quote(request: Dictionary, served: Variant = null) -> Dictionary:
-	var made := prepare(request, false, served)
+## `memo` as in prepare().
+static func quote(request: Dictionary, served: Variant = null, memo: Variant = null) -> Dictionary:
+	var made := prepare(request, false, served, memo)
 	if not made["ok"]:
 		return {
 			"ok": false,

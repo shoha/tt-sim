@@ -145,10 +145,90 @@ low-falls tests pin.
 - **Drawn river (18, `river_drawn`): [width, depth, flow, x, z ...]**, the line as recorded. The
   derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
   stations, every chord held within half a half-width), and its reaches are built from the pressed
-  end (`anchored_down`, or `anchored_up` when it runs against its drawing), so a tip that grows never
-  moves a level more than 12 m behind it and the release lands 0 m2. The flow sign (+1, -1, 0 for
-  the ground at the ends) holds unless the ends contradict it by more than `FLOW_GUARD_M` (0.5 m),
-  the guard against a sign decided on a misleading start.
+  end (`anchored_down`), so a tip that grows never moves a level more than 12 m behind it and the
+  release lands 0 m2.
+- **The drawn order is the flow** (card river-direction, board item 171, the owner's rules of
+  2026-12-06; `terra 30 drawn order flows`). Rule 1: a drawn river is never flipped, held or settled.
+  Pressed on low ground and drawn up into high ground, it is carved through the high ground at the
+  level it started at (the running minimum: no fall, no reversal); pressed high and drawn down, it
+  falls. The flow slot (`data[2]`) is written 1 and read by nothing; the flip of a river drawn uphill,
+  its stored sign, `FLOW_GUARD_M`, the held `hold_drawn` case and `anchored_up` are gone. A
+  generator's course (kind 4) drawn uphill is still flipped. Rule 2: a gap along the course narrower
+  than `GAP_M` (4 m, at its rims) and at least `FALL_MIN` deep, between two raised grounds, is
+  filled (`fill_gaps`, which replaced fall-release's `bridge_notches`): the river's ground across it
+  is raised to the higher rim's crest (the highest ground within `GAP_M / 2` on either side), so the
+  river runs on at the upper level and any step is at the lower rim's edge, and the carve raises the
+  ground beside the channel to the gap's top (`River::fill`, `GAP_SHOULDER_M` 1.5 m past the water,
+  then falling away at `GAP_SIDE_SLOPE` 0.7) so the water is on raised ground, never an aqueduct.
+  The solve reads the ground `GAP_M / 2` behind the source (`gap_lead`): a press in a Sculpt Tier
+  outline's gap is on the filled gap (a fall off the tier), a press at the foot of a single rise is
+  not (rule 1 carves it). A wider gap follows rule 1. `water_records` gives each river's
+  `gap_fill`; `tests/unit/test_terra_river_direction.gd` holds the rules (the c and l strokes, the
+  tier's foot, 2 m and 8 m gaps).
+- **A held river looks ahead for the gap fill** (card held-today, the owner's board 174 note: the held
+  brush never drops at a ledge the finished river bridges; `terra 32 held looks ahead`). While the pen is
+  in such a gap its far rim is not on the line yet, so the held solve saw a lone step: a fall at +0.46 s,
+  and in the pool phase (line under 2 m) the pool's level sank 1.30 to 0.65 m frame by frame. Each held
+  frame's kind 18 data now carries `AHEAD_TAG` (-100) less a reach (`TerraWaterLive.AHEAD_M`, 4.5 m) in
+  the old flow slot; the solve reads the ground that far past the tip along the line's last 1.5 m for
+  `fill_gaps` only (never carved, never a level; `water_records` `ahead_used`). With no rim ahead
+  nothing changes, so a real fall appears when it did. Saved maps' slot is 1, 0 or -1 (no look-ahead),
+  and the release sends the untagged line. `test_a_held_tip_in_the_outline_s_gap_looks_ahead_to_its_far_rim`.
+  The same tag holds a fall's foot (round 2, `held_face` in `terra_water.cpp`, `FACE_*` in
+  `terra_stages.h`): with the pen on a falling face (steps of 0.3 m/m or more, within 4 m behind the tip,
+  0.1 m down already, and the ground 1 m ahead still falling or the tip under 1.5 m past the foot) the
+  held line ends at the face's lip, so no foot pool is carved or shown at an in-between bottom (the
+  film's 0.35, -0.15, then a -0.15 foot deepened to -0.80); the fall lands once, at full height, when
+  the pen is 1.5 m past the foot. `water_records` `face_held`; `test_a_held_fall_lands_only_at_the_face_s_foot`.
+  Nothing crosses the lip before the fall lands (card water-draw-polish, `terra 34 held lip holds`): the
+  held end was the lip's point, but a channel's round end reaches its half width past its last point, so
+  over the face the end cap stood the upper reach's water (1.35) over the lower ground (0.00 and 0.29 in
+  the film's c stroke: 1.35 m deep in a 0.9 m channel, no fill inside a channel), drawn as the teal ring
+  round the pool for the second before the landing; when the smoothing let the line one sample further
+  (two landings) it reached further still. The held end is now cut back to the lip less the half width,
+  and so is a pen within the half width before a lip (`lip_ahead`: the first step past the tip falling at
+  `FACE_SLOPE`, the ground `FACE_PEEK_M` on `FACE_MIN_DROP_M` lower). Held only: settled rivers and the
+  corpus digests are unchanged. `test_a_held_river_s_water_never_crosses_the_lip` (27 film sends,
+  `tests/fixtures/held_lip_walk.bin`: the water is never deeper than its channel).
+  The landing shows in one frame (card water-draw round 2, GDScript): the carve and the live grid land in
+  the derive's frame, and the painted curtain used to follow one or two frames later from its worker (a
+  jagged grid pool with no curtain for a frame). The held follow whose derive holds more falls than the
+  one before (`PainterWaterField.falls_in`) is now updated on the main thread in that frame
+  (`_land_now`), so carve, curtain and foot pool appear together. It does not soften the carve itself
+  (the frame's 50k changed px): an eased drop shared by the carve and the water would need native held
+  work. An unroll of the curtain in the arrival was tried and dropped (0.3 s of bare carved basin).
+  `test_painter_water_landing.gd`.
+  Once landed the foot holds (card held-ease, `terra 33 held foot holds`): the fall pin's arcs are sums
+  of the resampled line's segments, so an arc of exactly `FALL_RUN` (six 0.25 m steps) or
+  `FALL_CLIFF_RUN` lands one last bit either side of it, and which side changed with every frame's line.
+  The foot flipped by one point (0.00 or -0.15 there), the reach below it by a lattice step (bottom -0.80
+  or -0.65), and the carve under the curtain with it, on alternate held derives for the rest of the hold:
+  the owner's "jitter" at 3-4 s (board 175b). An arc within 1e-9 of the run counts as within (the rule
+  as written, `<=`), held and settled alike, so a release lands the held foot and a settled river no
+  longer depends on float noise (or platform). It moved one corpus river (80 of 198 digests: the
+  tributary off the west hill in square, wide, terraced and switchback): its fall's lip moves two points
+  (0.5 m) upstream, where the sixth point of the run now reaches `FALL_MIN`, and the reach above, freed
+  of the face's shoulder samples, stands at 5.80 instead of 5.55 (the fall 5.90 m, was 5.65).
+  `test_a_held_fall_s_bottom_does_not_alternate`, `test_the_settled_fall_s_bottom_is_the_held_one`
+  (test_terra_river_direction.gd).
+- **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
+  steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
+  chute, when the ground under the course (after the gap fill, so a ledge with other raised ground
+  within `GAP_M` is still rule 2's) falls `STEEP_STEP_SLOPE` (0.8 per metre, 39 degrees) or more over
+  some `STEEP_STEP_WINDOW_M` (0.5 m) of arc within `FALL_RUN` (1.5 m) of the step's shared point
+  (`steep_step` in `solve_river`). A Sculpt Tier face reads about 1.27 per metre of its height (0.95 for a
+  0.75 m tier, 1.96 for 1.5 m); the even slopes the reaches rule gathers into chutes read their own slope
+  (0.15 to 0.25), so they stay chutes, as do tall steps' rules (2.5 m or more: a fall either way). Past
+  any fall's lip the bank's fill holds the lower reach's level, not the soft lip's curving line, so the
+  ground beside the curtain is never raised (`carve_rect`, `face`). Before it the film's scene c (a river
+  off a 1.5 m Sculpt Tier outline) stepped 2.15 m as a chute: the meadow beside the channel was raised up
+  to 1.33 m and sloped back down over 3.75 m (the "ramp"); now it is one fall record and the ground
+  below the lip is not raised at all (0.00 m, on the line and 1.9 m either side; a 3 m ledge's fall had
+  raised its banks 0.99 m under the curtain). The bridge marks a reach whose step down has a fall
+  record `chutes = false`, so `WaterFalls.is_drop` draws it as a fall. The corpus digests: no river's
+  levels, falls or chutes moved (WL, LN, falls the same); the ground beside its tall falls did (H1, H2
+  and what reads them). `tests/unit/test_terra_straight_falls.gd` holds it (scene c, lone 1, 1.5, 2.4
+  and 3 m ledges, a 0.6 m one under `FALL_MIN`, a 0.25 slope that stays chutes).
 - **Its step grammar is kind 4's** (W1b): each reach stands its dead band under its top (a head or
   a fall's foot, with no arc behind it, reads the ground `LEAD_M` 6 m ahead: no brim-full head, a
   plunge pool under a fall); a reach shorter than 6 m runs on as the reach the ground would start
@@ -175,8 +255,8 @@ low-falls tests pin.
   one a frame cost the derive and the bridge's mask per capsule, 355 for a 5 m pond stroke, and the
   water landed about 1 s after its carve; merged within 2 % of the radius it is 18, and the water
   lands with the carve); the bridge rasterises a dabbed pond's mask row by row
-  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) with the flow sign
-  of its ends (`TerraWaterTools.flow_sign`: decided at 0.15 m of drop).
+  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) in the order drawn
+  (the drawn order is the flow; there is no flow sign any more).
 - **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
   river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
 
@@ -664,6 +744,20 @@ document's record (crossings, structures, walls and the save read them).
   regeneration are done; a regeneration that removes a hidden row does not shrink it into view.
   Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
   `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
+
+A held live river keeps its drawn order and lands as held (card live-fall-steady, look-pending, board
+170; since card river-direction a drawn river keeps its drawn order held or settled, and
+`hold_drawn` is gone: "The drawn order is the flow" above). Until then, while held, `water_topology` takes a drawn river's direction from its stored flow sign, never from the ground (`hold_drawn`, passed by every held
+derive): the press stays the source even when the pen climbs a rise. At the release
+`TerraWaterLive.end_river` sends no final line once a held edit was sent (`keeps_held`), so the river
+lands as it was last held and is not solved again. Why: the mid-stroke flip drained the pool above a
+fall to a bare scar, and the release's re-solve of the finished line moved the carve at a fall by up
+to 2.35 m, so the ground hid the fall's white for about 0.3 s (c_river_fall: hold frame-diff max
+39.7k to 19.4k px, release max 31.6k to 4.9k; b_pond and a_river unchanged). The cost: a held river
+gets no final curve fit and no rise routing (`WaterBrush.through_rises`) of its finished line, so a
+river drawn over a rise settles where it was held (c_river_fall: a fuller white lip at the top pond
+and a bank lump at the fall's foot). The settled derive after the release still decides the
+direction as before.
 
 A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass

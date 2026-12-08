@@ -83,8 +83,7 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 	var pool := TerraWaterTools.drawn_river_data(
 		PackedVector2Array([Vector2(0.0, -10.0), Vector2(0.1, -10.0)]),
 		PackedFloat32Array([1.5, 1.5]),
-		0.5,
-		0
+		0.5
 	)
 	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, pool)
 	var out: Dictionary = n.call("derive")
@@ -97,7 +96,7 @@ func test_the_water_layer_is_the_derive_levels() -> void:
 	var line := PackedVector2Array()
 	for k in 40:
 		line.append(Vector2(2.0 * sin(k * 0.1), -10.0 + k * 0.6))
-	var river := TerraWaterTools.drawn_river_data(line, PackedFloat32Array([1.5]), 0.5, 1)
+	var river := TerraWaterTools.drawn_river_data(line, PackedFloat32Array([1.5]), 0.5)
 	n.call("set_prim", RIVER_ID, TerraCore.RIVER_DRAWN, river)
 	out = n.call("derive")
 	assert_true((out.get("wl_rect", Rect2i()) as Rect2i).has_area(), "the river moved the level")
@@ -210,7 +209,9 @@ func _wet_point(doc: MapDocument) -> Vector2:
 	var half := doc.extent_m() * 0.5
 	for j in 40:
 		for i in 40:
-			var p := Vector2(-half.x + (i + 0.5) * half.x / 20.0, -half.y + (j + 0.5) * half.y / 20.0)
+			var p := Vector2(
+				-half.x + (i + 0.5) * half.x / 20.0, -half.y + (j + 0.5) * half.y / 20.0
+			)
 			var level := WaterGeometry.level_at(doc, p, -1, courses)
 			var ground := float(ground_of.call(p))
 			if level != WaterGeometry.DRY and level > ground + 0.3:
@@ -289,6 +290,11 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	await _step_until_dropped(te, terrain)
 	assert_false(te.water_live.is_ending(), "the release finished")
 	assert_true(te.water_live.last_end_usec.has("wet"), "the wet dressing landed on a later frame")
+	# The bodies are written when the bridge's water conversion lands (TerraBridge.step), and the
+	# hand-over counts the shrink only once nothing is pending: a slow runner still has the
+	# conversion pending at the drop (main's CI run 47259630435, card tiles-flake), so wait for it
+	# to land and settle with the shrink standing, as the fourth release below does.
+	await _until_landed(te, true)
 	assert_gt(doc.water_bodies.size(), bodies_before, "the release wrote the river's bodies")
 	assert_null(WaterGrid.of(terrain), "the grid's drawing went once the water was drawn")
 	# The handover: the plants keep giving way to the dropped grid's layers until the swap.
@@ -467,6 +473,9 @@ func _assert_release_fades() -> void:
 		seen.append(WaterGrid.strength())
 	var took := (Time.get_ticks_usec() - started) / 1e6
 	gut.p("release fade: %.3f s on the wall, %d frames" % [took, seen.size() - 1])
+	assert_gt(seen.size(), 1, "the fade ran for a frame at least")
+	if seen.size() < 2:
+		return
 	assert_lt(seen[0] - seen[1], 0.05, "it starts from rest (%.3f)" % (seen[0] - seen[1]))
 	assert_false(WaterGrid.fading(), "the fade ends")
 	assert_eq(WaterGrid.strength(), 0.0, "at no strength")

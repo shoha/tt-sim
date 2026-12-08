@@ -37,7 +37,10 @@ func _request_all() -> Dictionary:
 
 func _catalog_of(files: Dictionary) -> Dictionary:
 	var parsed: Dictionary = JSON.parse_string(
-		(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray).get_string_from_utf8()
+		(
+			(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray)
+			. get_string_from_utf8()
+		)
 	)
 	var out := {}
 	for entry: Dictionary in parsed["assets"]:
@@ -163,7 +166,10 @@ func test_the_client_refuses_a_hostile_picture() -> void:
 	# A catalog thumb that points anywhere but its fixed path.
 	var moved := files.duplicate()
 	var catalog: Dictionary = JSON.parse_string(
-		(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray).get_string_from_utf8()
+		(
+			(files["alienworld/" + LibraryPartial.CATALOG_FILE] as PackedByteArray)
+			. get_string_from_utf8()
+		)
 	)
 	for entry: Dictionary in catalog["assets"]:
 		if entry["id"] == "Crystal_Spire_v0":
@@ -185,37 +191,86 @@ func test_a_named_picture_that_did_not_arrive_is_a_warning_and_the_icon_draws() 
 	assert_true(warned, str(checked["warnings"]))
 
 
-## The channel's path for a library of 60 pictured assets: the quote encodes them on workers, the
-## bundle a frame later reads them cached, and no frame spends more than about 2 ms of the main
-## thread in the pictures' code (tuned on the dev machine under the 8-shard gate: about 0.3 ms).
+## The channel's path for a library of 60 pictured assets: the quote encodes them on workers while
+## the main thread keeps its frames, and the bundle a frame later reads them cached. Each of RUNS
+## cold runs must encode all 61 pictures on workers and none on the main thread, and the quote must
+## wait at least one frame (a quote that blocked until the workers finished would wait none). The
+## timed bounds take each measure's best run, since on a loaded runner the scheduler can take the
+## main thread for a tick inside any one stretch (CI, 2026-12-02 and 12-04: 4.2 ms twice where the
+## work is under 1 ms). Tuned on the dev machine (2026-12-03): the longest frame while the workers
+## encode is the headless frame pacing, about 6.9 ms (the sixty encodes in one frame would be 50 to
+## 300 ms), and the most any frame spends in the pictures' code 0.6 to 1.1 ms (the sixty files'
+## modified times read there would add about 1.6 ms). The quote's own two passes, about 55 ms each
+## for this library in LibraryTransfer.quote outside the pictures, are printed, not bounded.
 func test_sixty_pictures_are_encoded_off_the_main_thread() -> void:
+	const RUNS := 3
+	const FRAME_BASE_US := 14000.0
+	const PICTURES_BASE_US := 2000.0
 	var ids := _add_pictured_assets(60)
 	var request := _request()
 	for id in ids:
 		(request["assets"] as Array).append(World.ALIEN_RUNTIME + "/" + id)
 	var host := _host_served()
-	LibraryPartialThumbs.clear()
-	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, host)
-	assert_true(reply["ok"], str(reply))
-	await get_tree().process_frame  # the stream is asked for after the player's answer
-	var bytes := LibraryTransfer.build_bundle(request, host)
-	var stats := LibraryPartialThumbs.stats
-	assert_eq(stats["encodes"], 61, "the spire's picture and the sixty, on workers")
-	assert_eq(stats["sync_encodes"], 0, "none on the main thread")
-	var spent := float(stats["main_usec_max"])
-	gut.p("main thread on pictures: at most %.3f ms in a frame" % (spent / 1000.0))
-	assert_lt(spent, TimingBudget.limit(2000.0), TimingBudget.describe(2000.0))
-	var files: Dictionary = LibraryPartial.decode(bytes)["files"]
+	var frame := INF
+	var spent := INF
+	var run := {}
+	for n in RUNS:
+		run = await _cold_transfer(request, host)
+		var stats: Dictionary = run["stats"]
+		var reply: Dictionary = run["reply"]
+		assert_true(reply["ok"], str(reply))
+		assert_eq(stats["encodes"], 61, "the spire's picture and the sixty, on workers")
+		assert_eq(stats["sync_encodes"], 0, "none on the main thread")
+		var gaps: Array = run["gaps"]
+		assert_gt(gaps.size(), 1, "the main thread kept its frames while the workers encoded")
+		var during := gaps.slice(1, gaps.size() - 1)
+		var longest := float(during.max()) if not during.is_empty() else 0.0
+		var share := float(stats["main_usec_max"])
+		var line := "run %d: %d frames, longest %.2f ms, pictures %.3f ms, quotes %.1f, %.1f ms"
+		var shown := [n, gaps.size() - 1, longest / 1e3, share / 1e3, gaps[0] / 1e3, gaps[-1] / 1e3]
+		gut.p(line % shown)
+		frame = minf(frame, longest)
+		spent = minf(spent, share)
+	gut.p("best of %d: frame %.2f ms, pictures %.3f ms" % [RUNS, frame / 1e3, spent / 1e3])
+	assert_lt(frame, TimingBudget.limit(FRAME_BASE_US), TimingBudget.describe(FRAME_BASE_US))
+	assert_lt(spent, TimingBudget.limit(PICTURES_BASE_US), TimingBudget.describe(PICTURES_BASE_US))
+	var files: Dictionary = LibraryPartial.decode(run["bytes"])["files"]
 	var total := 0
 	for data: PackedByteArray in files.values():
 		total += data.size()
-	assert_eq(reply["bytes"], total, "the quote is still the bundle's size")
+	assert_eq(run["reply"]["bytes"], total, "the quote is still the bundle's size")
 	var source := String(_paths["alien"]).path_join("assets/thumbs/%s.png" % ids[0])
 	assert_eq(
 		files["alienworld/" + LibraryPartialThumbs.wire_path(ids[0])],
 		LibraryPartialThumbs.encode_source(source),
 		"a worker's bytes are a main-thread encode's"
 	)
+
+
+## One transfer from an empty picture cache: the quote, timing the main thread's frames while it
+## runs, then the bundle a frame later. Returns {reply, bytes, stats (LibraryPartialThumbs.stats
+## after the bundle), gaps: the main thread's stretches in usec from the call to the reply, frame to
+## frame (the first holds the quote's collecting pass, the last the filled cache and the second
+## quote, the rest are the frames while the workers encode)}.
+func _cold_transfer(request: Dictionary, host: Variant) -> Dictionary:
+	LibraryPartialThumbs.clear()
+	var clock := {"last": Time.get_ticks_usec(), "gaps": []}
+	var tick := func() -> void:
+		var now := Time.get_ticks_usec()
+		(clock["gaps"] as Array).append(now - int(clock["last"]))
+		clock["last"] = now
+	get_tree().process_frame.connect(tick)
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, host)
+	get_tree().process_frame.disconnect(tick)
+	tick.call()  # the stretch from the last frame to the reply (the cache filled, the second quote)
+	await get_tree().process_frame  # the stream is asked for after the player's answer
+	var bytes := LibraryTransfer.build_bundle(request, host)
+	return {
+		"reply": reply,
+		"bytes": bytes,
+		"stats": LibraryPartialThumbs.stats.duplicate(),
+		"gaps": clock["gaps"],
+	}
 
 
 ## Adds `count` rock assets to the host's alienworld, each with a GLB and a copy of the spire's
@@ -231,19 +286,22 @@ func _add_pictured_assets(count: int) -> Array[String]:
 		World.write_glb(alien.path_join(relative), id + "_LOD0")
 		var glb := FileAccess.get_file_as_bytes(alien.path_join(relative))
 		World.write_bytes(alien.path_join("assets/thumbs/%s.png" % id), picture)
-		entries.append(
-			{
-				"id": id,
-				"category": "rock",
-				"wind_category": "",
-				"size_class": "small",
-				"dimensions_m": [1.0, 1.0, 1.0],
-				"file": relative,
-				"node": id + "_LOD0",
-				"bytes": glb.size(),
-				"sha256": World.sha256_of(glb),
-				"thumb": "assets/thumbs/%s.png" % id,
-			}
+		(
+			entries
+			. append(
+				{
+					"id": id,
+					"category": "rock",
+					"wind_category": "",
+					"size_class": "small",
+					"dimensions_m": [1.0, 1.0, 1.0],
+					"file": relative,
+					"node": id + "_LOD0",
+					"bytes": glb.size(),
+					"sha256": World.sha256_of(glb),
+					"thumb": "assets/thumbs/%s.png" % id,
+				}
+			)
 		)
 		ids.append(id)
 	World.edit_json(
@@ -251,6 +309,89 @@ func _add_pictured_assets(count: int) -> Array[String]:
 		func(catalog: Dictionary) -> void: (catalog["assets"] as Array).append_array(entries)
 	)
 	return ids
+
+
+## A whole (every catalog asset), a partial (the widened spire map) and a delta (one asset, its
+## surfaces held) request against the host's alienworld (`partial` is made before the host serves:
+## _request() turns the registry into the client's).
+func _three_requests(partial: Dictionary, host: Dictionary) -> Dictionary:
+	var read: Dictionary = LibraryRegistry.scanned(String(host["alienworld"]["folder"]))["read"]
+	var whole := partial.duplicate(true)
+	var biome := String(whole["assets"][0]).get_slice("/", 0)
+	whole["assets"] = (read["catalog"] as Dictionary).keys().map(
+		func(local: String) -> String: return biome + "/" + local
+	)
+	var delta := partial.duplicate(true)
+	delta["assets"] = [partial["assets"][0]]
+	delta["held_surfaces"] = LibraryPartial.select(read, partial)["surfaces"]
+	return {"whole": whole, "partial": partial, "delta": delta}
+
+
+## The served table with alienworld's folder spelled so the registry's scan does not match it:
+## the quote reads the folder from disk, as every quote did before card quote-perf.
+func _unscanned(host: Dictionary) -> Dictionary:
+	var out := host.duplicate(true)
+	var folder := String(host["alienworld"]["folder"])
+	out["alienworld"]["folder"] = ProjectSettings.globalize_path(folder)
+	assert_ne(String(out["alienworld"]["folder"]), folder, "a second spelling of the folder")
+	return out
+
+
+func test_the_async_quote_equals_the_plain_quote_and_a_quote_read_from_disk() -> void:
+	var partial := _request_all()
+	var host := _host_served()
+	var requests := _three_requests(partial, host)
+	for name: String in requests:
+		var reply: Dictionary = await LibraryPartialThumbs.quote_async(requests[name], host)
+		assert_true(reply["ok"], name)
+		assert_eq(reply, LibraryTransfer.quote(requests[name], host), name + ": the plain quote")
+		assert_eq(
+			reply,
+			LibraryTransfer.quote(requests[name], _unscanned(host)),
+			name + ": the quote that reads the folder"
+		)
+	var whole := LibraryTransfer.quote(requests["whole"], host)
+	assert_eq(
+		int(whole["libraries"][0]["assets"]),
+		(requests["whole"]["assets"] as Array).size(),
+		"the whole request keeps every asset"
+	)
+
+
+func test_an_async_quote_reads_a_library_folder_once_and_a_scanned_one_never() -> void:
+	var request := _request_all()
+	var host := _host_served()
+	var before := LibraryTransfer.disk_reads
+	await LibraryPartialThumbs.quote_async(request, host)
+	assert_eq(LibraryTransfer.disk_reads - before, 0, "the registry's scan serves a scanned folder")
+	before = LibraryTransfer.disk_reads
+	LibraryPartialThumbs.clear()
+	var reply: Dictionary = await LibraryPartialThumbs.quote_async(request, _unscanned(host))
+	assert_true(reply["ok"])
+	assert_eq(LibraryPartialThumbs.stats["encodes"], 2, "both passes ran: the pictures encoded")
+	assert_eq(LibraryTransfer.disk_reads - before, 1, "two passes, one read of the folder")
+
+
+func test_a_quote_sees_a_catalog_edited_after_the_scan() -> void:
+	var request := _request_all()
+	var host := _host_served()
+	var first := LibraryTransfer.quote(request, host)
+	var alien := String(_paths["alien"])
+	# The modified time has a resolution of a second: move it on before the edit is checked.
+	var stamp := FileAccess.get_modified_time(alien.path_join(LibraryPartial.CATALOG_FILE))
+	while Time.get_unix_time_from_system() <= stamp + 1:
+		OS.delay_msec(100)
+	World.edit_json(
+		alien.path_join(LibraryPartial.CATALOG_FILE),
+		func(catalog: Dictionary) -> void:
+			for entry: Dictionary in catalog["assets"]:
+				if String(entry.get("id", "")) == "Crystal_Spire_v0":
+					entry["name"] = "Crystal Spire, renamed after the scan"
+	)
+	var before := LibraryTransfer.disk_reads
+	var second := LibraryTransfer.quote(request, host)
+	assert_eq(LibraryTransfer.disk_reads - before, 1, "a stale scan is not used")
+	assert_ne(second, first, "the quote describes the edited catalog")
 
 
 func test_a_protocol_1_request_is_refused() -> void:

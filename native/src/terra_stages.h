@@ -43,9 +43,41 @@ constexpr double REACH_DEAD_BAND_M = 0.5;
 constexpr double REACH_DEAD_BAND_MAX_M = 0.7;
 constexpr double REACH_TARGET_M = 8.0;
 constexpr double MIN_REACH_M = 6.0;
-// A drawn river's stored flow sign holds unless the ground at its ends contradicts it by more than
-// this (water_topology: the guard against a sign decided on a misleading start).
-constexpr double FLOW_GUARD_M = 0.5;
+// A gap along a drawn river's course between two raised grounds narrower than this (at its rims)
+// and at least FALL_MIN deep is FILLED (card river-direction, board item 171, rule 2): the river's
+// level and the ground beside its channel are raised to the gap's higher rim, so a river off a
+// Sculpt Tier outline runs across the outline's gap on raised ground (no aqueduct, no trench in
+// the gap). A wider valley keeps the drawn order's rule: drawn down into it, a fall; drawn up out of
+// it, a carve at the level the river started at. Start: 4 m, fall-release's NOTCH_M.
+constexpr double GAP_M = 4.0;
+// A held river's look-ahead (card held-today): the held frame's data asks the gap fill to read the
+// ground a reach past the pen (TerraWaterLive.AHEAD_M, GAP_M + 0.5) along the line's direction over
+// its last AHEAD_BACK_M, so a gap whose far rim the pen has not reached yet is bridged while held as
+// the finished river bridges it, instead of showing a fall there until the pen crosses it.
+constexpr double AHEAD_BACK_M = 1.5;
+// The drawn river's flow slot (d[2]) at or under this tags a held frame's look-ahead: its reach is
+// AHEAD_TAG - d[2] map metres (a saved map's slot is 1, 0 or -1, never a look-ahead).
+constexpr float AHEAD_TAG = -100.0f;
+// A held river whose pen is on a falling face (held_face, round 2 of card held-today, board 174: the
+// brush stays at the terrain's level): the line's last points lie down a face that started within
+// FACE_MAX_M behind the tip, falling FACE_SLOPE or more per metre, FACE_MIN_DROP_M or more already,
+// and either the ground FACE_PEEK_M on past the tip still falls at FACE_SLOPE or the tip is less than
+// FACE_FOOT_M past the face's foot. The held solve then ends the line at the face's top (its lip), so
+// no fall foot and no pool is carved or shown at an in-between bottom on the face, nor a shallow foot
+// the next frames deepen (a reach under FACE_FOOT_M below the fall solves to another level: -0.15
+// then -0.80 m on the film's c line); once the pen is FACE_FOOT_M past the foot the fall lands once
+// at its full height. Settled rivers never cut (River::ahead is 0).
+constexpr double FACE_SLOPE = 0.3;
+constexpr double FACE_MIN_DROP_M = 0.1;
+constexpr double FACE_MAX_M = 4.0;
+constexpr double FACE_PEEK_M = 1.0;
+constexpr double FACE_FOOT_M = 1.5;
+// River::fill where the course crosses no filled gap.
+constexpr float NO_GAP_FILL = -1e30f;
+// A filled gap's ground holds its top this far past the water on either side, then falls away at
+// GAP_SIDE_SLOPE (a causeway's side, within the carve's reach).
+constexpr double GAP_SHOULDER_M = 1.5;
+constexpr double GAP_SIDE_SLOPE = 0.7;
 // A fall is a drop of FALL_MIN within FALL_RUN of arc (a sharp step), pinned as one step before
 // the conditioner runs (which never touches a fall-sized step); after a fall the next one waits
 // FALL_GAP of arc, so a hillside gets one or two confident falls with riffles between, not a stair
@@ -75,6 +107,18 @@ constexpr double BANK_SOFT = 0.45;
 // step of CHUTE_MAX_M or more is a fall, unchanged (round 3's POOL_TALL_M gating).
 constexpr double CHUTE_MAX_M = 2.5;
 constexpr double CHUTE_SLOPE = 0.3;
+// Steep steps fall straight down (card straight-falls, the owner's note of 2026-12-06: a river off a
+// lone 1.5 m Sculpt Tier ledge was a chute, its ramp and banked fill a slope of raised meadow 1.3 m
+// high below the lip). A step of FALL_MIN up to CHUTE_MAX_M is a fall record when the ground under
+// the course (after the gap fill, so a ledge with raised ground within GAP_M is the gap rule's) is
+// that steep somewhere within FALL_RUN of the step's shared point: its fall per metre over
+// STEEP_STEP_WINDOW_M of arc is STEEP_STEP_SLOPE or more. A Sculpt Tier face (74 degrees, softened
+// over a metre) reads about 1.27 per metre of its height (0.95 for a 0.75 m tier, 1.96 for 1.5 m);
+// the even slopes the reaches rule gathers into chutes read their own slope (0.15 to 0.25 in the
+// tests, 0.2 in the corpus). 0.8 (39 degrees) keeps a FALL_MIN tier a fall with margin and any
+// hillside under it a chute.
+constexpr double STEEP_STEP_SLOPE = 0.8;
+constexpr double STEEP_STEP_WINDOW_M = 0.5;
 /// A chute's run of arc for a step of `drop`: drop / CHUTE_SLOPE, never past `room` (the arc to the
 /// next step's shared point, or to the river's end), so chutes back to back meet end to start.
 /// WaterFalls.chute_run is the same function.
@@ -111,7 +155,7 @@ struct Fall {
 struct River {
 	int id = 0;
 	Line drawn; // the author's line, resampled, as drawn
-	Line l; // the line downstream (flipped when drawn uphill)
+	Line l; // the line downstream (a kind 4 course flipped when drawn uphill; kind 18 as drawn)
 	double hw = 1.0, depth = 0.5;
 	std::vector<float> level; // per point of l
 	std::vector<float> chute; // per point of l: the carve's level line (the level, eased down each chute)
@@ -120,9 +164,18 @@ struct River {
 	Rect rect; // samples it can change
 	Rect sample_rect; // samples its solve reads
 	std::vector<double> rx, rz; // the points its solve reads bilinearly (the exact hit test)
-	int flow = 0; // the stored flow sign (kind 18: +1 drawn order is downstream, -1 reversed; 0 auto)
-	bool flipped = false; // l runs against the drawn order
+	// Per point of l: the ground top a filled gap is raised to (GAP_M; the bridged level plus the
+	// freeboard), or -1e30 where the course crosses no filled gap. Empty when it crosses none.
+	std::vector<float> fill;
+	bool flipped = false; // l runs against the drawn order (a kind 4 course only)
 	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
+	// A held frame's look-ahead (card held-today): the reach (map metres) the gap fill reads past the
+	// line's end along its end direction, 0 for none (every settled river); see AHEAD_BACK_M.
+	double ahead = 0.0;
+	// Whether the look-ahead changed this solve (a gap at the tip filled that the line alone leaves).
+	bool ahead_used = false;
+	// Whether a held frame's line was ended at the lip of the face its pen is on (FACE_*).
+	bool face_held = false;
 };
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
@@ -190,7 +243,10 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 std::vector<float> condition_window(const float *pts, int count, double hw);
 /// The river course (the drawn Line the derive builds, before any flip) of a river primitive.
 Line river_course(const Prim &p);
-/// Flips rivers drawn uphill (from H0 at their ends), finds receivers and the solve order.
+/// Sets each river's downstream line, finds receivers and the solve order. A drawn river (kind 18)
+/// flows in its drawn order, always (card river-direction, board item 171, rule 1: drawn from low
+/// ground up into high, it is carved through at the level it started at; drawn from high down to
+/// low, it falls); a generator's course (kind 4) drawn uphill (from H0 at its ends) is flipped.
 void water_topology(Water &w, const Grid &g, const float *H0);
 void solve_pond(Pond &p, const Grid &g, const float *H0);
 /// Pond `pi`'s level as its rim holds it once the rivers that do not flow into it are carved

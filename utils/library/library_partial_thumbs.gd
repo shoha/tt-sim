@@ -54,7 +54,13 @@ const CACHE_CAP := 1024
 ## back through a _Batch.
 static var _cache: Dictionary = {}
 static var stats: Dictionary = {
-	"encodes": 0, "sync_encodes": 0, "hits": 0, "main_usec_max": 0, "frame": -1, "frame_usec": 0
+	"encodes": 0,
+	"sync_encodes": 0,
+	"hits": 0,
+	"main_usec_max": 0,
+	"frame": -1,
+	"frame_usec": 0,
+	"quote_main_usec": 0,
 }
 ## While an Array: attach() collects the source files it would read here and encodes nothing
 ## (quote_async's first pass).
@@ -123,15 +129,23 @@ static func encode_file(file: String) -> PackedByteArray:
 ## LibraryTransfer.quote(request, served) without encoding on the main thread: a first pass
 ## collects the source files the pictures come from, encode_async brings each up to date on the
 ## workers, and the quote is run again from the cache.
+## The two passes share one memo, so a folder the registry did not scan is read once; their
+## main-thread time together is stats["quote_main_usec"].
 static func quote_async(request: Dictionary, served: Variant = null) -> Dictionary:
 	var sources: Array[String] = []
+	var memo := {}
+	var started := Time.get_ticks_usec()
 	_collecting = sources
-	var reply := LibraryTransfer.quote(request, served)
+	var reply := LibraryTransfer.quote(request, served, memo)
 	_collecting = null
+	stats["quote_main_usec"] = Time.get_ticks_usec() - started
 	if sources.is_empty() or not reply["ok"]:
 		return reply
 	await encode_async(sources)
-	return LibraryTransfer.quote(request, served)
+	started = Time.get_ticks_usec()
+	reply = LibraryTransfer.quote(request, served, memo)
+	stats["quote_main_usec"] = int(stats["quote_main_usec"]) + Time.get_ticks_usec() - started
+	return reply
 
 
 ## Brings the cache up to date for `files` (absolute) on WorkerThreadPool: each worker reads its
@@ -195,6 +209,7 @@ static func _fresh_stats() -> Dictionary:
 		"main_usec_max": 0,
 		"frame": -1,
 		"frame_usec": 0,
+		"quote_main_usec": 0,
 	}
 
 
@@ -203,9 +218,7 @@ static func _fresh_stats() -> Dictionary:
 ## encodes within the caps gets `thumb` = wire_path(id). Returns {files: {path: bytes, empty
 ## without `with_data`}, sizes: {path: int}, bytes}. The sizes are the real encoded sizes either
 ## way, so a quote equals its bundle.
-static func attach(
-	folder: String, read: Dictionary, entries: Array, with_data: bool
-) -> Dictionary:
+static func attach(folder: String, read: Dictionary, entries: Array, with_data: bool) -> Dictionary:
 	var started := Time.get_ticks_usec()
 	var out := {"files": {}, "sizes": {}, "bytes": 0}
 	var catalog: Dictionary = read.get("catalog", {})

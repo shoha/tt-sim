@@ -36,6 +36,16 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
 
 ## Model
 
+- **The terraforming core's rule (card straight-falls, 2026-12-06, `terra 31 steep steps fall`):**
+  the derive's water (`WaterBody.chutes`) makes a fall record of every step of 2.5 m
+  (`CHUTE_MAX_M`) or more and of every step of 0.75 m up to it whose ground is steep: it falls 0.8
+  per metre or more over some 0.5 m of arc within 1.5 m of the step (`STEEP_STEP_SLOPE`,
+  `STEEP_STEP_WINDOW_M`, `FALL_RUN` in `native/src/terra_stages.h`; a Sculpt Tier face). Any other
+  step of 0.75 m up to 2.5 m is a chute (a ramp of fast water drawn as a riffle), so a river off a
+  lone ledge falls straight down and one down an even slope runs its chutes. The bridge marks the
+  reach above a fall record `chutes = false`, so `is_drop` is true for it; past the lip the carve
+  never raises the ground beside the curtain. The numbers and the before/after profiles are in
+  [terraform.md](terraform.md) ("A steep step falls straight down").
 - **The rule (phase 4c, P4c-1, 2026-10-04; `WaterFalls` and `WaterFallPlan`,
   `utils/water_falls.gd` and `utils/water_fall_plan.gd`, pure):** a river drawn across a steep
   drop falls there by itself, a small drop stays a riffle, and there is no control. The decision
@@ -61,7 +71,11 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   the pool under it, and its level is that pool's lowest ground minus the freeboard: the carve
   takes the slope away. Every other segment changing ground (falling or rising) by more than
   `REACH_DROP_M` is subdivided, so no step that is not a fall reaches 0.75 m (a 0.6 m steep
-  bump is two riffle steps). Orientation: a stroke whose last point stands 0.75 m or more
+  bump is two riffle steps). With the terraforming core on (the default) none of this
+  orientation applies: the drawn order is the flow (card river-direction, board item 171; a
+  stroke drawn up into high ground is carved through it, one drawn down off it falls, and a gap
+  under 4 m between two raised grounds is filled; terraform.md "The drawn order is the flow").
+  Without the core (the legacy path): a stroke whose last point stands 0.75 m or more
   above its first is reversed (`WaterFallPlan.is_uphill()`, `WaterFallPlan.orient()`), so water
   always runs downhill and falls face downstream; a flat or gently rising stroke keeps its
   drawn direction, and a hump inside a stroke is never a fall (a negative drop stays as it

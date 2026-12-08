@@ -732,7 +732,13 @@ only the assets a given map uses. The messages and the network rules are in
   modified time against the cached one and encodes only a changed or new picture on its own
   private Image), waits a frame at a time, fills the cache and runs the quote again; the bundle
   the stream asks for later reads the same cache. A main-thread encode remains only as the
-  fallback for a bundle with no quote before it. Measured: on core's 293 pictures every worker
+  fallback for a bundle with no quote before it. The quote reads no folder it does not have to
+  (card quote-perf, 2026-12-07): a served library's text, listing and file sizes come from the
+  registry's last scan (`LibraryRegistry.scanned`, valid while the modified times of library.json,
+  the catalog and the biome-defs match, `LibraryScanStamp`; a rescan, `LibraryRegistry.refresh`,
+  replaces it), and an unscanned folder is read once for both passes. A map's quote_async costs
+  about 5 ms of main thread on core-sized text (was 330 ms), a whole collection 38 ms
+  (docs/PERFORMANCE.md "Library transfer quote on the host"). Measured: on core's 293 pictures every worker
   encode is byte-identical to a main-thread one (306 ms wall over 45 frames on 24 threads, at most
   0.24 ms of main-thread time in a frame); `test_library_partial_thumbs` prepares a 60-picture
   library through the channel's path and asserts at most 2 ms (`TimingBudget`) of main-thread

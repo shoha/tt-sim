@@ -527,8 +527,11 @@ static func trim_library(library: Dictionary, info: Dictionary) -> Dictionary:
 static func trim_catalog(read: Dictionary, kept: Array[String]) -> Dictionary:
 	var catalog: Dictionary = read.get("catalog", {})
 	var entries: Array = []
+	var wanted := {}
+	for id in kept:
+		wanted[id] = true
 	for id: String in read.get("catalog_order", []):
-		if id in kept:
+		if wanted.has(id):
 			var entry: Dictionary = (catalog[id] as Dictionary).duplicate(true)
 			entry.erase("thumb")
 			entry.erase("sidecar")

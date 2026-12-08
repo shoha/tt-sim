@@ -186,8 +186,18 @@ After editing files, format them so output matches project style. See `.cursor/r
   the incremental rebuild takes seconds, a first build with godot-cpp about a minute; the result
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
   `ttscatter 10 curves water chunk fields wfield2 terra` or `test_scatter_native` fails, and
-  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 27 chute water level` since
-  card water-chute-dry (WL follows a chute's ramp in its channel, and a river channel holding a
+  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 34 held lip holds` since
+  card water-draw-polish (a held river's end stays its half width behind a lip until the fall lands,
+  so its round end never stands the upper water over the face), before that `terra 33 held foot holds` since
+  card held-ease (a held fall's foot no longer flips by a point on float noise in an arc of exactly
+  FALL_RUN, so its bottom does not alternate between held derives), before that `terra 32 held looks ahead` since
+  card held-today (a held river's gap fill reads 4.5 m past the pen, so a gap the finished river bridges
+  never shows a fall while held), before that `terra 31 steep steps fall` since
+  card straight-falls (a steep step of 0.75 m up to 2.5 m is a fall record, not a chute; no bank fill
+  under a fall's curtain), before that `terra 30 drawn order flows` since
+  card river-direction (a drawn river is never flipped, held or settled; a gap under `GAP_M` is filled),
+  before that `terra 28 held keeps its line` since card live-fall-steady, before
+  that `terra 27 chute water level` since card water-chute-dry (WL follows a chute's ramp in its channel, and a river channel holding a
   sample over the ground wets it even where another river's bank cut controls it), before that
   `terra 26 water layer rect` since card water-held-tiles (`wl_rect` now covers every change kind 7 reads, WL, LN and H2, so a held
   pond's carve inside its old reach uploads its tiles; before it, card water-tiles-build's live
