@@ -9,7 +9,8 @@
 //   a river holds a sample of its course raster (TerraWaterField: its downstream line, the arc
 //   table of its surface, WaterFieldStroke.table's white, core and foot) in its channel where its
 //   own surface at the sample's arc stands over the ground, and on its bank where that surface is
-//   within `own` of WL's, or stands over dry ground by at most `hold`; there the surface is the
+//   within `own` of WL's, or stands over dry ground by at most `hold` (past the line's
+//   downstream end, in its round cap, only where WL stands within `own` of it); there the surface is the
 //   river's own (its carve's level line: a chute's ramp, which WL follows too, and a fall's soft
 //   lip, which WL does not hold), and the river's flow coordinate, lateral, foot, white and flow map
 //   are written. Where two rivers hold a sample the higher surface wins.
@@ -137,8 +138,19 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				const int ti = clamp_int(int(std::round(s / ts)), 0, levels - 1);
 				const float surf = lev[ti];
 				const bool was_wet = wl[at] > h[at];
+				const Vector2 p = origin + Vector2(float(sx), float(sz)) * step;
+				// Past the line's downstream end (its round cap) the channel rule, and the bank's hold
+				// over dry ground, stood the end's level over whatever ground lies there: over a held
+				// river's lip, a soft teal sheet of upper water down the face's top before the fall
+				// lands (card water-bits round 5: base 1.35 on samples 1.6 to 2.2 m past the end, ground
+				// 1.15 to 1.33 on the face, WL 0.15 to 0.33). There the river holds only where the
+				// derive's own WL stands at its level.
+				const bool past = s >= double(ab[arc.size() - 1]) - 1e-4 &&
+						(pts[segs + 1] - pts[segs]).dot(p - pts[segs + 1]) > 0.0;
 				bool holds;
-				if (d <= hw) {
+				if (past) {
+					holds = was_wet && std::fabs(double(wl[at]) - double(surf)) <= own;
+				} else if (d <= hw) {
 					holds = surf > h[at];
 				} else if (was_wet) {
 					holds = std::fabs(double(wl[at]) - double(surf)) <= own;
@@ -154,7 +166,6 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				const int lb = int(std::lower_bound(ab, ab + arc.size(), float(s)) - ab);
 				const int seg = clamp_int(lb - 1, 0, segs);
 				const Vector2 tangent = (pts[seg + 1] - pts[seg]).normalized();
-				const Vector2 p = origin + Vector2(float(sx), float(sz)) * step;
 				const real_t side = tangent.cross(p - pts[seg]);
 				pb[at] = surf;
 				pf[at] = float(s + drop_k * (double(lev[0]) - double(surf)));

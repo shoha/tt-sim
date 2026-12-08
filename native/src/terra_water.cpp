@@ -2193,6 +2193,20 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv, s);
 					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
+					// Below a fall the lower reach's bank never cuts back into the ledge the fall drops
+					// from (card water-bits g2): where the line bends after the face, the lower bank
+					// reached the upper ground behind the face and left a flat-topped fin of ledge
+					// between it and the upper channel's bank. Ground at the fall's top or above, near
+					// the fall, keeps its height (BANK_SOFT over it, so the smooth minimum leaves it).
+					for (const Fall &fa : rv.falls) {
+						if (s <= fa.lip || L >= fa.top - FALL_LEDGE_M) {
+							continue;
+						}
+						double near = 1.0 - smoothstep(hw + BANK_REACH, 2.0 * (hw + BANK_REACH),
+								std::hypot(g.wx(i) - fa.x, z - fa.z));
+						double keep = near * smoothstep(fa.top - FALL_LEDGE_M, fa.top, h);
+						c += (std::max(c, h + BANK_SOFT) - c) * keep;
+					}
 					double held = face ? std::min(L, Lw) : L;
 					f = std::min(c, held + 0.08 - std::max(0.0, x - shoulder) * 0.7);
 				}
