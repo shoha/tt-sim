@@ -1,32 +1,29 @@
 extends GutTest
-## Card fall-steady2 (board 182, "flickering while the fall is rotated"): with the authoring view
-## set (TerraCore.set_held_view), a held river's look-ahead lands where a pen moving straight on
-## screen will, so the fall that appears at a lip faces about where it settles and turns smoothly
-## while the pen's real points arrive, and the water front along the final stroke does not pull
-## back.
+## Card fall-face (board 182, "flickering/rapid changes while the falls it getting rotated"): a
+## fall faces down the ledge it drops over (the ground's downhill across its lip), not along the
+## drawn line, so a held fall that appears as the pen nears a lip keeps its facing while the pen's
+## real points replace the look-ahead and the line near the lip re-shapes. Before, the facing was
+## the line's chord there and swung about 45 deg over 0.8 s on the c film.
 ## The stroke is the c film's (held_fall_walk.bin's last send) cut to each pen prefix, as the pen
-## draws it, under the view the lead fit measured (cot 2.10, the home yaw's direction), with the
-## held stroke's memory armed as the live sender arms it (card fall-combine, set_held_hold).
+## draws it, with the held stroke's memory armed as the live sender arms it (card fall-combine,
+## set_held_hold).
 
 const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
-const VIEW_DIR := Vector2(-0.70710678, 0.70710678)
-const VIEW_COT := 2.10
-## Measured 2026-12-08: 2.76 deg (6.74 with the straight look-ahead and the one-segment facing).
-const MAX_FACING_STEP_DEG := 3.5
-## The front measured along the final stroke on a 0.1 m walk. Measured 2026-12-08 with the memory:
-## 0.20 m at most (n 25, 30, 38, 40: the held front's arc never shrinks, but the look-ahead it runs
-## along turns a little off the final stroke); 0.20 m without it too, at other prefixes.
+## Measured 2026-12-08 (card fall-face): the fall lands at prefix 22 facing 90.0 deg and holds it,
+## swing 0.00 deg, max step 0.00 deg (the line's chord there turned 81.6 -> 127.1 -> 117 deg).
+const MAX_FACING_SWING_DEG := 2.0
+const MAX_FACING_STEP_DEG := 1.0
+## The front measured along the final stroke on a 0.1 m walk (card fall-combine's memory): 0.20 m.
 const MAX_FRONT_BACK_M := 0.25
 
 var _frames: Array[Dictionary] = []
 
 
 func after_all() -> void:
-	TerraCore.set_held_view(Vector2.ZERO, 0.0)
 	TerraCore.set_held_hold(false)
 
 
-func test_the_held_fall_turns_smoothly_as_the_pen_crosses_the_lip() -> void:
+func test_the_held_fall_keeps_its_facing_as_the_pen_crosses_the_lip() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
@@ -34,6 +31,9 @@ func test_the_held_fall_turns_smoothly_as_the_pen_crosses_the_lip() -> void:
 	var first := -1
 	var worst := 0.0
 	var prev := INF
+	var lo := INF
+	var hi := -INF
+	var base := INF
 	for k in frames.size():
 		var fr: Dictionary = frames[k]
 		if not fr["fall"]:
@@ -41,12 +41,22 @@ func test_the_held_fall_turns_smoothly_as_the_pen_crosses_the_lip() -> void:
 			continue
 		first = k if first < 0 else first
 		var ang: float = fr["facing"]
+		base = ang if base == INF else base
+		var rel := wrapf(ang - base, -180.0, 180.0)
+		lo = minf(lo, rel)
+		hi = maxf(hi, rel)
 		if prev != INF:
 			worst = maxf(worst, absf(wrapf(ang - prev, -180.0, 180.0)))
 		prev = ang
 	var from: int = frames[maxi(first, 0)]["n"]
-	gut.p("held view: fall from prefix %d, facing max step %.2f deg" % [from, worst])
+	gut.p(
+		(
+			"fall facing: from prefix %d at %.1f deg, swing %.2f deg, max step %.2f deg"
+			% [from, base, hi - lo, worst]
+		)
+	)
 	assert_gt(first, -1, "the fall lands while the pen draws")
+	assert_lt(hi - lo, MAX_FACING_SWING_DEG, "the fall's facing stays put while the pen draws")
 	assert_lt(worst, MAX_FACING_STEP_DEG, "the fall's facing never jumps between sends")
 
 
@@ -58,7 +68,7 @@ func test_the_held_front_never_pulls_back_along_the_stroke() -> void:
 	var back := 0.0
 	for k in range(1, frames.size()):
 		back = maxf(back, float(frames[k - 1]["front"]) - float(frames[k]["front"]))
-	gut.p("held view: front steps back at most %.2f m" % back)
+	gut.p("fall facing: front steps back at most %.2f m" % back)
 	assert_lt(back, MAX_FRONT_BACK_M, "the water front along the final stroke does not pull back")
 
 
@@ -75,7 +85,7 @@ func test_the_held_fall_bottom_never_reverses() -> void:
 	for k in range(2, levels.size()):
 		if (levels[k] - levels[k - 1]) * (levels[k - 1] - levels[k - 2]) < 0.0:
 			reversals += 1
-	gut.p("held view: fall bottom levels %s, %d reversals" % [levels, reversals])
+	gut.p("fall facing: bottom levels %s, %d reversals" % [levels, reversals])
 	assert_eq(reversals, 0, "the held fall's bottom level never goes back while held")
 
 
@@ -95,7 +105,6 @@ func _walk() -> Array[Dictionary]:
 	var arc := PackedFloat32Array([0.0])
 	for k in range(1, pts.size()):
 		arc.append(arc[k - 1] + pts[k].distance_to(pts[k - 1]))
-	TerraCore.set_held_view(VIEW_DIR, VIEW_COT)
 	TerraCore.set_held_hold(true)
 	for n in range(18, pts.size() + 1):
 		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
@@ -121,7 +130,6 @@ func _walk() -> Array[Dictionary]:
 				"front": front,
 			}
 		)
-	TerraCore.set_held_view(Vector2.ZERO, 0.0)
 	TerraCore.set_held_hold(false)
 	return _frames
 

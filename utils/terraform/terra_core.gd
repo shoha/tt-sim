@@ -25,7 +25,7 @@ const SWITCH_SETTING := "tt_sim/terrain/core"
 ## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
 const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 39 the held fall holds"
+const NATIVE_VERSION := "terra 40 the fall faces down the ledge"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -79,17 +79,6 @@ static func native_available() -> bool:
 		return false
 	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
 	return probe.call("version") == NATIVE_VERSION
-
-
-## Card fall-steady2: the view held rivers are drawn under, process-wide in the native library
-## (TerraDerive.set_view): `dir` the view's horizontal direction away from the camera in map XZ,
-## `cot` the cotangent of the view ray's pitch; cot 0 (or no library) is the straight look-ahead.
-static func set_held_view(dir: Vector2, cot: float) -> void:
-	if not ClassDB.class_exists(CLASS_NAME):
-		return
-	var n: RefCounted = ClassDB.instantiate(CLASS_NAME)
-	if n.has_method("set_view"):
-		n.call("set_view", dir.x, dir.y, cot)
 
 
 ## Card fall-combine: arms (true) or disarms the held stroke's memory in the native library and

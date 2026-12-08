@@ -375,34 +375,11 @@ func _ground_ready() -> bool:
 	return e.heights.is_external() or e.heights.begin_external(false)
 
 
-## Card fall-steady2: hands the native look-ahead the view this stroke is drawn under (TerraCore.
-## set_held_view), so a held river's look-ahead lands where the pen moving straight on screen will
-## over lower ground instead of straight on in the world: the fall at a lip then no longer swings
-## round as the pen's real points arrive. The view ray is the camera's centre ray; no 3D camera or a
-## level view sets none (the straight look-ahead).
-func _set_view(e: AuthoringEditor) -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	var cam := tree.root.get_camera_3d() if tree != null else null
-	if cam == null:
-		TerraCore.set_held_view(Vector2.ZERO, 0.0)
-		return
-	var fwd := -cam.global_basis.z
-	var flat := Vector2(fwd.x, fwd.z)
-	if flat.length() < 1e-4 or fwd.y > -1e-4:
-		TerraCore.set_held_view(Vector2.ZERO, 0.0)
-		return
-	var at := cam.global_position
-	var v := e.to_map_xz(at + Vector3(flat.x, 0.0, flat.y)) - e.to_map_xz(at)
-	TerraCore.set_held_view(v, flat.length() / -fwd.y)
-
-
 ## Sends `data` as the stroke's held edit (add, then replace; `lag` pipelines it) and logs the
 ## frame's costs (`prep_usec`: the line's data; `n` points or capsules).
 func _send(data: PackedFloat32Array, kind: int, prep_usec: int, n: int, lag := true) -> void:
 	var te := _terra()
 	var s := te.session()
-	if kind == TerraCore.RIVER_DRAWN:
-		_set_view(te._editor())
 	var change := (
 		{"op": "add", "kind": kind, "data": data, "flags": 0}
 		if _id < 0

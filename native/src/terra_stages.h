@@ -192,19 +192,11 @@ struct River {
 // face is 2.1 m of arc, so the gap fill's 4.5 m reach saw its foot's run only with the pen 0.6 m
 // past the lip (measured, card fall-flow).
 constexpr double FLOW_AHEAD_M = 7.0;
-// A fall's facing (Fall tx, tz) is its line's chord this far either side of the lip (card
-// fall-steady2: the one segment at a held lip swung 37 deg in one send, the 1.5 m chord 4 deg).
+// The line's crossing direction at a lip is its chord this far either side of the lip (card
+// fall-steady2: the one segment at a held lip swung 37 deg in one send, the 1.5 m chord 4 deg). A
+// fall faces down the ledge (fall_facing, card fall-face); the chord only steers an oblique crossing.
 constexpr double FALL_FACING_M = 1.5;
 
-// Card fall-steady2 (board 182, "flickering while the fall is rotated"): the camera a held stroke is
-// drawn under. A pen moving straight on screen lands further from the camera over lower ground (a
-// 1.4 m drop at the home pitch moves the hit about 3.5 m along the view), so the drawn world line
-// kinks at a lip and a look-ahead carried straight on in the world swings over as the real points
-// arrive. With a view set, the look-ahead is built in screen terms: the line's end direction is read
-// with its points lifted back to the tip's height along the view, carried on, and each point dropped
-// onto the ground along the view ray (view_lead). Process-wide, set by the live sender per held send;
-// cot 0 (the default) is the straight look-ahead.
-void set_held_view(double vx, double vz, double cot);
 // Arms (true) or disarms the held stroke's memory (terra_water.cpp, card fall-combine) and clears it:
 // the live sender arms it on a river's press and disarms it on the release or a cancel.
 void set_held_hold(bool on);

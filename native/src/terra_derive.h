@@ -147,11 +147,6 @@ public:
 	/// "terra 21 digests": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
-	/// Card fall-steady2: the authoring camera's view for held strokes (process-wide, every derive):
-	/// (vx, vz) the view's horizontal direction away from the camera, `cot` the cotangent of the view
-	/// ray's pitch. A held river's look-ahead then lands where a pen moving straight on screen will
-	/// (set_held_view, terra_stages.h); cot 0 (the default) keeps the straight look-ahead.
-	void set_view(double vx, double vz, double cot);
 	/// Arms or disarms (and clears) the held stroke's memory: a held fall's bottom level and its
 	/// flow front never reverse between sends (set_held_hold, terra_stages.h).
 	void set_hold(bool on);
