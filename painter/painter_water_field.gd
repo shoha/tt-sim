@@ -147,7 +147,7 @@ var _job_takes: Rect2i = Rect2i()
 var _tiles: PainterWaterTiles = null
 var _session: Node = null
 var _next: Dictionary = {}
-## The derive's fall count at the last follow (PainterWaterLanding.decide).
+## The derive's fall count at the last follow (lands_now).
 var _falls_seen := 0
 
 
@@ -320,7 +320,7 @@ func finish_update() -> bool:
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
 	var out := {}
 	if _job.has("source"):
-		for key: String in ["snap", "settled", "now", "sample", "unroll"]:
+		for key: String in ["snap", "settled", "now", "sample"]:
 			redo[key] = _job[key]
 		redo["source"] = source.clone()
 		redo["arrival"] = arrival.clone()
@@ -344,12 +344,12 @@ func follow(derive: Object, held := false) -> void:
 	var took := source.take(derive, _terrain.document)
 	timings["take"] = int(took["usec"]) / 1000.0
 	var rect: Rect2i = took["rect"]
-	# A held landing that brings a new fall, under a PainterWaterLanding option: this frame.
-	var chose := PainterWaterLanding.decide(took, held, _falls_seen)
-	_falls_seen = chose[1]
+	var seen := _falls_seen
+	_falls_seen = PainterWaterField.falls_in(took)
 	if not rect.has_area():
 		return
-	if chose[0]:
+	# A held landing that brings a new fall draws in its own frame (see _land_now).
+	if held and _falls_seen > seen:
 		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 		return
 	if _task >= 0:
@@ -364,14 +364,21 @@ func follow(derive: Object, held := false) -> void:
 	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
 
 
-## The held follow of `rect` from `snap` on this thread (PainterWaterLanding): the job in flight
-## lands first, waiting for it, then this update is installed in the derive's own frame.
+## How many falls the derive of `took` (TerraWaterField.take) holds (7 floats each in falls()).
+static func falls_in(took: Dictionary) -> int:
+	var snap: Dictionary = took.get("snap", {})
+	return (snap.get("falls", PackedFloat32Array()) as PackedFloat32Array).size() / 7
+
+
+## The held follow whose derive brings a new fall (card water-draw round 2): updated on this thread,
+## the job in flight landed first, so the carve and the live grid (TerraBridge.land, this frame)
+## and the curtain and foot pool show in one frame; on the worker the grid drew a jagged pool with
+## no curtain for a frame or two.
 func _land_now(snap: Dictionary, rect: Rect2i) -> void:
 	_next = {}
 	if _task >= 0:
 		_land_job()
-	var unroll := PainterWaterLanding.keeps_rises()
-	_start_source_job(snap, rect, false, TerraBridgeLive.landing_sample, unroll)
+	_start_source_job(snap, rect, false, TerraBridgeLive.landing_sample)
 	finish_update()
 
 
@@ -798,9 +805,7 @@ func _rebuild_source() -> void:
 ## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
 ## a settled landing's (its new water arrives), else a held frame's. `sample`: the pointer frame
 ## this water shows (TerraBridgeLive.note at the landing), in the input before the launch.
-func _start_source_job(
-	snap: Dictionary, rect: Rect2i, settled: bool, sample: int, unroll := false
-) -> void:
+func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: int) -> void:
 	_job = {
 		"snap": snap,
 		"doc": _shape(_terrain.document),
@@ -810,7 +815,6 @@ func _start_source_job(
 		"settled": settled,
 		"now": _clock(),
 		"sample": sample,
-		"unroll": unroll,
 	}
 	_job_takes = Rect2i()
 	_launch(PainterWaterField._run_source_job, "PainterWaterField.follow")
@@ -836,10 +840,6 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		var moved := arr.playing(now)
 		if job.get("settled", false):
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
-		elif job.get("unroll", false):
-			moved = arr.unroll(old_depth, src.field, changed, now) > 0 or moved
-		elif PainterWaterLanding.keeps_rises():
-			moved = false
 		else:
 			moved = arr.hold(old_ew, src.field, changed, now)
 		if moved:
