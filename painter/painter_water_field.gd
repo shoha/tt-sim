@@ -847,11 +847,14 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 			out["arrival_image"] = arr.image()
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	t1 = Time.get_ticks_usec()
-	var tiles := PainterWaterTiles.tiles_of(src.field, changed)
+	# Water going out stays drawn while it sinks (card fall-recede): ghosts patched in, then out.
+	var saved := arr.patch(src.field) if arr != null else {}
+	var tiles := PainterWaterTiles.tiles_of(src.field, arr.reach(changed) if arr != null else changed)
 	out["tiles"] = tiles
 	out["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
 	var t2 := Time.get_ticks_usec()
 	out["images"] = _images(src.field, WaterFieldNative.pack_textures(src.field, DEPTH_FLOOR))
+	PainterWaterArrival.restore(src.field, saved)
 	out["worker_ms"] = {
 		"update": out["ms"],
 		"arrival": out.get("arrival_ms", 0.0),

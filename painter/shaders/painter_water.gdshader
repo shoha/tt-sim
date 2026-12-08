@@ -896,7 +896,9 @@ if (fieldv) {
 		arr_rem = arr_remaining(v_mp);
 	}
 	fa.x -= arr_rem;
-	float arr_a = arr_rem > 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
+	// Receding water (a drop, arr_rem under 0: card fall-recede) fades out by the same edge as its
+	// shown depth sinks under the bed; water that stays wet never reaches it.
+	float arr_a = arr_rem != 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
 	float posterise = POSTERISE * (1.0 - smoothstep(0.0, ARR_SOFT_M, arr_rem));
 	// ---- Foot rule (card painter-water-foot-spike) -----------------------------------------------
 	// fd: the signed arc distance to the fall's foot (negative on the face, positive in the plunge

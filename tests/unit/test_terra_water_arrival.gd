@@ -822,3 +822,73 @@ func _drawn_in_water(rig: TerraRig) -> int:
 		for asset_id: String in by_asset:
 			n += ScatterHide.wet_rows(by_asset[asset_id], wet).size()
 	return n
+
+
+## The bowl of _bowl() with its level at `level` (m): samples with their bed under it wet.
+func _bowl_at(level: float) -> WaterField:
+	var f := _bowl()
+	for i in f.ground.size():
+		var wet := f.ground[i] < level - 0.02
+		f.depth[i] = level - f.ground[i] if wet else 0.0
+		f.ew[i] = level if wet else WaterGeometry.DRY
+		f.w[i] = level if wet else WaterGeometry.DRY
+	return f
+
+
+## The eased held path (cards fall-ease2, fall-recede): a held landing that lowers a pond eases its
+## wet samples down from the level they showed, keeps the samples that went dry drawn as ghosts
+## sinking into their beds over RISE_S (patch() puts them in the drawn field, restore() takes them
+## out exactly), lets them go once sunk, and a settled landing converges to the derive's levels.
+func test_a_held_drop_eases_and_water_going_out_sinks_before_it_goes() -> void:
+	var eased := PainterWaterArrival.held_ease
+	PainterWaterArrival.held_ease = true
+	var high := _bowl_at(0.0)
+	var low := _bowl_at(-0.4)
+	var whole := Rect2i(Vector2i.ZERO, high.size)
+	var a := PainterWaterArrival.new()
+	assert_true(a.hold(high.depth, high.ew, low, whole, NOW), "a held drop changes the texture")
+	var t0 := NOW + PainterWaterArrival.LEAD_S
+	var t1 := t0 + PainterWaterArrival.RISE_S
+	var centre := BOWL_C * high.size.x + BOWL_C
+	assert_almost_eq(a.shown(centre, low.ew[centre], t0), 0.0, EPS, "wet water starts where it was")
+	assert_almost_eq(a.shown(centre, low.ew[centre], t1), -0.4, EPS, "and ends at its new level")
+	# A sample by the old shore: wet at 0, dry at -0.4.
+	var edge := -1
+	for i in high.size.x * high.size.y:
+		if high.depth[i] > 0.1 and low.depth[i] <= 0.0:
+			edge = i
+			break
+	assert_true(edge >= 0, "the drop dries a band of the bowl")
+	assert_true(a.ghosts.has(edge), "water going out is kept as a ghost")
+	var sink: float = low.ground[edge] - PainterWaterArrival.SINK_M
+	assert_almost_eq(a.ghosts[edge], sink, EPS, "it sinks to under its bed")
+	assert_almost_eq(a.shown(edge, sink, t0), 0.0, EPS, "from the level it showed")
+	var mid := a.shown(edge, sink, t0 + PainterWaterArrival.RISE_S * 0.5)
+	assert_true(mid < 0.0 and mid > sink, "half way it is between (%.3f)" % mid)
+	assert_almost_eq(a.shown(edge, sink, t1), sink, EPS, "and ends under its bed")
+	# The drawn field holds the ghost while it sinks; restore() gives the derive's field back.
+	var before := [low.depth.duplicate(), low.ew.duplicate(), low.w.duplicate()]
+	var saved := a.patch(low)
+	assert_true(low.depth[edge] > 0.0, "the patched field draws the ghost's cells")
+	assert_almost_eq(low.ew[edge], sink, EPS, "at its sink level")
+	PainterWaterArrival.restore(low, saved)
+	assert_true(
+		low.depth == before[0] and low.ew == before[1] and low.w == before[2], "restore is exact"
+	)
+	# Water back where a ghost sinks: on from the level the ghost shows, not from under the bed.
+	var back := a.clone()
+	back.hold(low.depth, low.ew, high, whole, t0 + 0.1)
+	assert_false(back.ghosts.has(edge), "water back ends the ghost")
+	var shown_then := a.shown(edge, sink, t0 + 0.1)
+	assert_almost_eq(
+		back.shown(edge, high.ew[edge], t0 + 0.1), shown_then, 0.01, "it goes on from where it was"
+	)
+	# Once sunk the ghosts go (their tiles rebuilt), and a settled landing ends on the derive.
+	a.arrive(low.depth, low.ew, low, whole, t1 + 0.01)
+	assert_true(a.ghosts.is_empty(), "sunk ghosts are let go")
+	assert_true(a.pruned.has_area(), "and their tiles are named for a rebuild")
+	for i in low.size.x * low.size.y:
+		if low.depth[i] > 0.0 and absf(a.shown(i, low.ew[i], t1 + 1.0) - low.ew[i]) > EPS:
+			fail_test("sample %d settled off its level" % i)
+			break
+	PainterWaterArrival.held_ease = eased

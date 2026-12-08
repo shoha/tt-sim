@@ -76,9 +76,15 @@ const _UNTIMED := -1.0
 const _DX: Array[int] = [1, -1, 0, 0, 1, -1, 1, -1]
 const _DZ: Array[int] = [0, 0, 1, -1, 1, 1, -1, -1]
 
+## A ghost's depth in the drawn field (patch()): over 0, so the mesh keeps its cells; its drawn
+## surface stands under the bed (SINK_M), so the depth the shader reads is under 0.
+const GHOST_DEPTH := 1.0e-4
+
 ## True: a held frame eases the levels it moves (hold(), the game); false: it shows them at once
 ## (the film's A/B switch, set before a stroke).
 static var held_ease := true
+## True: hold() prints what each held landing dried and how far the water still wet moved (films).
+static var trace := false
 
 ## The sample grid's size (the field's).
 var size := Vector2i.ZERO
@@ -92,6 +98,13 @@ var end_t := NONE_T
 var first_t := NONE_T
 ## The samples the last arrive() timed (tests, benches).
 var count := 0
+## Water going out (card fall-recede): per sample that went dry while easing was on, the level its
+## drawn surface sinks to (SINK_M under its bed). Its drop is an arrival entry like a held one, from
+## the level it showed to that one, and patch() keeps it in the drawn field until the drop is done,
+## so receding water sinks into the bed over RISE_S instead of leaving the mesh at once.
+var ghosts := {}
+## The samples prune() let go, as a grid rect (their tiles are rebuilt without them).
+var pruned := Rect2i()
 
 
 ## A copy that shares nothing writable (the worker's job runs on it).
@@ -101,7 +114,76 @@ func clone() -> PainterWaterArrival:
 	c.data = data.duplicate()
 	c.end_t = end_t
 	c.first_t = first_t
+	c.ghosts = ghosts.duplicate()
 	return c
+
+
+## Lets go of every ghost whose drop has finished by `clock` (or was cleared); `pruned` is their
+## rect, grown by one for the ring patch() drew round them.
+@warning_ignore("integer_division")
+func prune(clock: float) -> void:
+	pruned = Rect2i()
+	for i: int in ghosts.keys():
+		var start := start_of(i)
+		if start != NONE_T and start + RISE_S > clock:
+			continue
+		ghosts.erase(i)
+		var cell := Rect2i(i % size.x - 1, i / size.x - 1, 3, 3)
+		pruned = cell if not pruned.has_area() else pruned.merge(cell)
+
+
+## The rect whose tiles a landing that changed `changed` rebuilds: one sample wider while ghosts
+## are drawn (patch()'s ring reaches past them), with the tiles of the ghosts prune() let go (so
+## they are rebuilt without them), inside the grid.
+func reach(changed: Rect2i) -> Rect2i:
+	var r := changed.grow(1) if not ghosts.is_empty() else changed
+	if pruned.has_area():
+		r = r.merge(pruned)
+	return r.intersection(Rect2i(Vector2i.ZERO, size)) if size != Vector2i.ZERO else changed
+
+
+## Puts the ghosts into `f` (the worker's clone of the field, just before its meshes and textures
+## are built): each ghost is wet by GHOST_DEPTH with its surface at its sink level, and each dry
+## neighbour without a surface gets one SINK_M under its own bed, so the mesh draws the ghost's
+## cells. Returns what it overwrote, for restore().
+@warning_ignore("integer_division")
+func patch(f: WaterField) -> Dictionary:
+	var saved := {}
+	if ghosts.is_empty() or f.size != size:
+		return saved
+	var nx := size.x
+	var nz := size.y
+	for i: int in ghosts:
+		saved[i] = Vector3(f.depth[i], f.ew[i], f.w[i])
+		var y: float = ghosts[i]
+		f.depth[i] = maxf(f.depth[i], GHOST_DEPTH)
+		f.ew[i] = y
+		f.w[i] = y
+	for i: int in ghosts:
+		var x := i % nx
+		var z := i / nx
+		for k in 8:
+			var xx: int = x + _DX[k]
+			var zz: int = z + _DZ[k]
+			if xx < 0 or zz < 0 or xx >= nx or zz >= nz:
+				continue
+			var j := zz * nx + xx
+			if saved.has(j) or f.w[j] != WaterGeometry.DRY:
+				continue
+			saved[j] = Vector3(f.depth[j], f.ew[j], f.w[j])
+			var y: float = f.ground[j] - SINK_M
+			f.ew[j] = y
+			f.w[j] = y
+	return saved
+
+
+## Puts back what patch() overwrote, so the field is the derive's again.
+static func restore(f: WaterField, saved: Dictionary) -> void:
+	for i: int in saved:
+		var v: Vector3 = saved[i]
+		f.depth[i] = v.x
+		f.ew[i] = v.y
+		f.w[i] = v.z
 
 
 ## Whether a rise is still under way at `clock`.
@@ -195,6 +277,7 @@ func arrive(
 	var first := old_depth.size() != n or old_ew.size() != n
 	_fit(f.size)
 	count = 0
+	prune(now)
 	var r := rect.intersection(Rect2i(Vector2i.ZERO, f.size))
 	if first or not r.has_area():
 		return 0
@@ -216,6 +299,18 @@ func arrive(
 		for x in range(r.position.x, r.end.x):
 			var i := row + x
 			var y: float = ew[i]
+			# A ghost (water sinking out, card fall-recede) sinks on while dry, and where water comes
+			# back eases on from the level it shows; water going out sinks as a held frame's does.
+			if ghosts.has(i):
+				if depth[i] <= 0.0:
+					continue
+				var from := float(ghosts[i]) - left(i, now)
+				ghosts.erase(i)
+				_ease_to(i, y - from, now + LEAD_S)
+				continue
+			if held_ease and depth[i] <= 0.0 and old_depth[i] > 0.0:
+				_sink(i, old_ew[i] - left(i, now), ground[i], now + LEAD_S)
+				continue
 			# A sample whose surface did not move keeps a rise under way; one that moved and does not
 			# rise shows its level at once.
 			if y != old_ew[i]:
@@ -334,43 +429,97 @@ func _ease_held(
 	clock: float
 ) -> bool:
 	var r := rect.intersection(Rect2i(Vector2i.ZERO, size))
-	var any := false
+	var had := ghosts.size()
+	prune(clock)
+	var any := ghosts.size() != had
 	var ew := f.ew
 	var depth := f.depth
 	var t := clock + LEAD_S
-	var skip := RISE_S - HELD_GROW_S
-	var k := skip / RISE_S
-	var grow_share := 1.0 - k * k * (3.0 - 2.0 * k)
+	var dried := 0
+	var dried_m := 0.0
+	var wet_n := 0
+	var wet_m := 0.0
 	for z in range(r.position.y, r.end.y):
 		var row := z * size.x
 		for x in range(r.position.x, r.end.x):
 			var i := row + x
 			var y: float = ew[i]
-			if y == old_ew[i]:
+			var wet := depth[i] > 0.0
+			var was := old_depth[i] > 0.0
+			if y == old_ew[i] and wet == was:
+				continue
+			if ghosts.has(i):
+				if not wet:
+					continue
+				# Water back where a ghost was sinking: on from the level the ghost shows.
+				var from := float(ghosts[i]) - left(i, clock)
+				ghosts.erase(i)
+				any = _ease_to(i, y - from, t) or any
+				continue
+			# Water going out sinks into its bed from the level it shows (card fall-recede).
+			if was and not wet:
+				var shown := old_ew[i] - left(i, clock)
+				dried += 1
+				dried_m += shown - f.ground[i]
+				any = _sink(i, shown, f.ground[i], t) or any
 				continue
 			# New water (a dry bed's) shows at once: eased up from under the bed, a forming fall's
 			# curtain restarted with every send and stayed hidden for 0.4 s (round 1 of fall-ease2).
-			if depth[i] <= 0.0 or old_depth[i] <= 0.0:
+			if not wet or not was:
 				if data[2 * i + 1] != NONE_T:
 					data[2 * i + 1] = NONE_T
 					any = true
 				continue
-			var gap := y - (old_ew[i] - left(i, clock))
-			if absf(gap) < HELD_MIN_M:
-				if data[2 * i + 1] != NONE_T:
-					data[2 * i + 1] = NONE_T
-					any = true
-				continue
-			any = true
-			if gap > 0.0:
-				data[2 * i] = gap / grow_share
-				data[2 * i + 1] = t - skip
-				end_t = maxf(end_t, t + HELD_GROW_S)
-			else:
-				data[2 * i] = gap
-				data[2 * i + 1] = t
-				end_t = maxf(end_t, t + RISE_S)
+			wet_n += 1
+			wet_m += y - old_ew[i]
+			any = _ease_to(i, y - (old_ew[i] - left(i, clock)), t) or any
+	if trace:
+		print(
+			(
+				"recede t %.2f dried %d (mean depth %.3f) wet moved %d (mean %+.4f) ghosts %d"
+				% [clock, dried, dried_m / maxi(dried, 1), wet_n, wet_m / maxi(wet_n, 1), ghosts.size()]
+			)
+		)
 	return any
+
+
+## Eases sample `i` by `gap` (its new level less the level it shows) from `t`: a rise over the last
+## HELD_GROW_S of the smoothstep, a drop over all of RISE_S, a gap under HELD_MIN_M at once.
+## Whether its entry changed.
+func _ease_to(i: int, gap: float, t: float) -> bool:
+	if absf(gap) < HELD_MIN_M:
+		if data[2 * i + 1] == NONE_T:
+			return false
+		data[2 * i + 1] = NONE_T
+		return true
+	if gap > 0.0:
+		var skip := RISE_S - HELD_GROW_S
+		var k := skip / RISE_S
+		data[2 * i] = gap / (1.0 - k * k * (3.0 - 2.0 * k))
+		data[2 * i + 1] = t - skip
+		end_t = maxf(end_t, t + HELD_GROW_S)
+	else:
+		data[2 * i] = gap
+		data[2 * i + 1] = t
+		end_t = maxf(end_t, t + RISE_S)
+	return true
+
+
+## Sample `i`, gone dry while showing water at `shown` over its bed at `ground`, becomes a ghost:
+## its drawn surface drops from there to SINK_M under the bed over RISE_S from `t`. One that showed
+## no water over its bed goes at once. Whether its entry changed.
+func _sink(i: int, shown: float, ground: float, t: float) -> bool:
+	var to := ground - SINK_M
+	if shown - ground <= 0.0:
+		if data[2 * i + 1] == NONE_T:
+			return false
+		data[2 * i + 1] = NONE_T
+		return true
+	ghosts[i] = to
+	data[2 * i] = to - shown
+	data[2 * i + 1] = t
+	end_t = maxf(end_t, t + RISE_S)
+	return true
 
 
 func _fit(grid: Vector2i) -> void:
@@ -383,6 +532,7 @@ func _fit(grid: Vector2i) -> void:
 		data[k] = 0.0
 	end_t = NONE_T
 	first_t = NONE_T
+	ghosts.clear()
 
 
 ## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
