@@ -178,7 +178,8 @@ uniform sampler2D fld_arr : filter_nearest, repeat_disable, hint_default_black;
 // A new fall pouring in (PainterFallLanding, card fall-pour): within fl_r of the fall's record (fl_xz),
 // above the foot (fl_bot), the curtain draws nothing below a ragged front at height fl_front that runs
 // from the lip down past the foot, and white at the front's leading edge; the pool's white (near
-// fl_bot) blooms out from fl_foot as fl_bloom goes 0 to 1. Its water shows at once.
+// fl_bot) blooms out from fl_foot as fl_bloom goes 0 to 1, and so does its water (card fall-form:
+// shown at once it stood detached below the bare face, cut by a hard level line).
 uniform bool fl_on = false;
 uniform vec2 fl_xz = vec2(0.0);
 uniform vec2 fl_foot = vec2(0.0);
@@ -1751,7 +1752,9 @@ if (fieldv && (shade_opt & 4) != 0) {
 		float fl_curtain = fl_in * (1.0 - fl_low);
 		foam = mix(foam, max(foam, fl_head) * fl_face, fl_curtain);
 		foam *= mix(1.0, fl_pool, fl_in * fl_low);
-		fl_show = 1.0 - fl_curtain * (1.0 - fl_face);
+		// The pool fills as the pour arrives (card fall-form): its water opens out with the ring
+		// instead of standing ready below the bare face, so the fall forms as one event.
+		fl_show = 1.0 - fl_curtain * (1.0 - fl_face) - fl_in * fl_low * (1.0 - fl_pool);
 	}
 	a = max(a, foam * 0.96);
 

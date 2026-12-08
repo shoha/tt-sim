@@ -8,15 +8,17 @@ extends Node
 ## painter_water.gdshader) draws nothing of the curtain below a front that runs down the face
 ## from the lip over `pour_s`, with white at its ragged leading edge, so the fall reads as
 ## water pouring over the brink onto the bare carved face rather than as a glassy sheet that
-## whitens later. The foot pool's water shows at once; its foam ring blooms out from the foot
-## over BLOOM_S as the front arrives. One node per landing, freed when done.
+## whitens later. The foot pool's water and its foam ring open out from the foot over BLOOM_S
+## as the front arrives (card fall-form: water shown at once stood detached below the bare
+## face). One node per landing, freed when done.
 ##
 ## The water field's fall bookkeeping lives here too (records, new_fall): the field keeps the
 ## last records and calls landed().
 
 ## The front falls slower at the lip and faster at the foot (front_y): its speed at the lip
-## as a share of the mean.
-const LIP_SPEED := 0.5
+## as a share of the mean. Card fall-form raised it from 0.5: the slow start held the white front
+## at the lip as a band over the bare face for a third of the pour.
+const LIP_SPEED := 0.75
 ## Metres under the fall's top the front starts from.
 const LIP_M := 0.2
 ## The pool's foam ring blooms over this long, starting as the front comes within BLOOM_LEAD
