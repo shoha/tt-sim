@@ -141,11 +141,9 @@ varying flat float v_inst;
 varying flat float v_row;
 // The tree's moss (x) and the brush window's ghost of it, 0..1 (y, live_tree_ghost): one varying,
 // since the block-in already uses all 32 the renderer allows.
-varying flat vec3 v_moss_ghost;
+varying flat vec2 v_moss_ghost;
 #define v_moss v_moss_ghost.x
 #define v_ghost v_moss_ghost.y
-// canopy-rest: the resting window's per-tree gate (tree_rest_gate), in the same varying.
-#define v_rest v_moss_ghost.z
 // (Round 12: the role's rows 2 and 3 are fetched in the fragment stage; the varyings ran out.)
 // tt-sim: this shader is at the real renderer's 32-varying limit (the headless dummy renderer
 // does not check it), so the canopy fade's key is a world noise and a fine screen dither, not a
@@ -536,8 +534,6 @@ void vertex() {
 	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
 	// tree-settle).
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, trow), 0).w) : 0.0;
-	v_rest = tree_rest_gate(MODEL_MATRIX[3].xyz, length(MODEL_MATRIX[1].xyz),
-			tree_rest_crown(texelFetch(tree_tex, ivec2(5, trow), 0), texelFetch(tree_tex, ivec2(6, trow), 0)));
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, trow), 0).w);
 		alive = alive && wk > 0.0;
@@ -991,7 +987,7 @@ void fragment() {
 		// rim (painter-a2a4). The wood stays through the canopy fades to ground the tree.
 		float key = clamp(0.9 * p_noise(v_wp * 1.6 + 7.0) + 0.1 * bayer16(FRAGCOORD.xy / world_px_cell()), 0.0, 1.0);
 		tree_fades(VERTEX, INV_VIEW_MATRIX, key, kind10 > 0.5);
-		tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy, v_rest, kind10 > 0.5 ? -1.0 : key);
+		tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
 		ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp, FRAGCOORD.xy, INV_VIEW_MATRIX));
 	}
 #endif

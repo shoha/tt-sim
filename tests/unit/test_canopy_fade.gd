@@ -8,52 +8,6 @@ extends GutTest
 const BACK_Y := 0.36812454
 
 
-func test_the_rest_gate_clears_whole_crowns_that_hide_the_water_from_the_camera() -> void:
-	# canopy-rest round 10: a rested window clears whole crowns gated on the view
-	# (CanopyFade.rest_gate, the shader's tree_rest_gate). The camera looks down BACK_Y; the rested
-	# water runs along x at z 0, 2 m half width. The crown's top (round 12: a disc of the crown's
-	# radius fixed one radius below its top; a tree without a box is 1.5 m wide at 4.5 m) is measured
-	# across the camera's line: a tree in front whose crown sits on the line through the water clears,
-	# and so does a tree 6 m out whose top hides the water; a bank tree whose top stands beyond the far
-	# bank on screen, a tree beside the water's end, behind its far bank, or whose crown stands a
-	# crown's width in front of the near bank as the camera sees it, stays whole.
-	var back := Vector3(0.0, BACK_Y, sqrt(1.0 - BACK_Y * BACK_Y))
-	var trail := PackedVector4Array(
-		[
-			CanopyFade.trail_point(Vector3.ZERO, 0.5, true),
-			CanopyFade.trail_point(Vector3(10.0, 0.0, 0.0), 0.5, false),
-		]
-	)
-	var at := PackedVector4Array([Vector4(0.0, 0.0, 0.0, 2.0), Vector4(10.0, 0.0, 0.0, 2.0)])
-	var z_over := 6.0 / BACK_Y * back.z
-	var gate := func(foot: Vector3, w: float, s: float) -> float:
-		var rest := PackedFloat32Array([w, w])
-		return CanopyFade.rest_gate(foot, 1.0, trail, rest, at, back, 2.0, s)
-	assert_almost_eq(gate.call(Vector3(5.0, 0.0, z_over), 1.0, 1.0), 1.0, 0.001, "in front")
-	assert_almost_eq(gate.call(Vector3(5.0, 0.0, 6.0), 1.0, 1.0), 1.0, 0.001, "6 m out")
-	assert_eq(gate.call(Vector3(5.0, 0.0, 2.5), 1.0, 1.0), 0.0, "a bank tree keeps its glimpse")
-	assert_eq(gate.call(Vector3(18.0, 0.0, z_over), 1.0, 1.0), 0.0, "beside the water stays")
-	assert_eq(gate.call(Vector3(5.0, 0.0, -6.0), 1.0, 1.0), 0.0, "behind the far bank stays")
-	# A 5 m tree (crown 1 m in radius, its disc 4 m up) whose disc stands a crown's width in
-	# front of the near bank on screen: round 10's 3 to 9 m axis took it; the real crown does not.
-	var short_crown := Vector3(1.0, 4.0, 4.0)
-	var z_short := (2.0 + 3.0 * short_crown.x + short_crown.z * back.z) / BACK_Y
-	var rest_on := PackedFloat32Array([1.0, 1.0])
-	var short_gate := CanopyFade.rest_gate(
-		Vector3(5.0, 0.0, z_short), 1.0, trail, rest_on, at, back, 2.0, 1.0, short_crown
-	)
-	assert_eq(short_gate, 0.0, "a crown a crown's width in front of the near bank stays")
-	var old_axis := CanopyFade.rest_gate(
-		Vector3(5.0, 0.0, z_short), 1.0, trail, rest_on, at, back, 2.0, 1.0, Vector3(1.5, 3.0, 9.0)
-	)
-	assert_gt(old_axis, 0.99, "the same foot under round 10's 9 m axis was cleared")
-	assert_eq(gate.call(Vector3(5.0, 0.0, z_over), 0.0, 1.0), 0.0, "a live trail gates nothing")
-	assert_eq(gate.call(Vector3(5.0, 0.0, z_over), 1.0, 0.0), 0.0, "a shut window gates nothing")
-	# The settle eases the gate in time, one value for the whole tree (stipple only while it eases).
-	var easing: float = gate.call(Vector3(5.0, 0.0, z_over), 0.3, 1.0)
-	assert_between(easing, 0.05, 0.95, "a settling crown fades part way, as a whole")
-
-
 func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:
 	# canopy-rest: past TRAIL_SOFT_CAP the trail marks every other point to leave and slides it
 	# onto its neighbours' chord over TRAIL_SLIDE_S; nothing leaves in one frame.
@@ -71,6 +25,15 @@ func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:
 	assert_lt(CanopyFade.trail_points().size(), before, "the slid points leave once on their chords")
 	CanopyFade.water_tool = false
 	CanopyFade.reset_windows()
+
+
+func test_the_shader_params_never_pad_the_trail_itself() -> void:
+	# Packed arrays pass by reference: water_params once padded an empty trail to 32 points in
+	# place, so the next stroke's trail ran past its meta (out-of-bounds errors in a render job).
+	CanopyFade.reset_windows()
+	var params := CanopyFade.water_params()
+	assert_eq((params[&"canopy_trail"] as PackedVector4Array).size(), 32, "padded for the shaders")
+	assert_eq(CanopyFade.trail_points().size(), 0, "the trail itself stays empty")
 
 
 func test_the_view_centre_window_is_gone() -> void:
@@ -100,11 +63,9 @@ func test_the_brush_window_opens_from_its_centre_and_closes_back_in() -> void:
 	assert_eq(CanopyFade.step_brush(CanopyFade.BRUSH_CLOSE_S), Vector4.ZERO, "shut")
 
 
-## Card canopy-water-ship: the linger (A) is the game's behaviour, the resting window (C, still in
-## progress) is not.
-func test_the_linger_is_on_by_default_and_the_resting_window_is_off() -> void:
+## Card canopy-water-ship: the linger (A) is the game's behaviour.
+func test_the_linger_is_on_by_default() -> void:
 	assert_true(CanopyFade.linger, "the linger is on (owner approved, board 169)")
-	assert_false(CanopyFade.probe_rest, "the resting window stays an off-by-default spike")
 	assert_almost_eq(CanopyFade.linger_hold_s, 3.0, 0.0001, "3 s open after the release")
 	assert_almost_eq(CanopyFade.linger_close_s, 1.5, 0.0001, "then 1.5 s closing")
 
@@ -170,32 +131,54 @@ func test_a_new_stroke_resizes_no_earlier_window() -> void:
 	CanopyFade.water_tool = saved[1]
 
 
-## Card canopy-rest round 12, D: under the lantern a hover opens the window but draws no trail, and
-## a hover after a press ends that stroke as a release does (its linger starts).
-func test_the_lantern_hover_draws_no_trail() -> void:
-	var saved := [
-		CanopyFade.linger, CanopyFade.water_tool, CanopyFade.probe_rest, CanopyFade.rest_mode
-	]
+## Card canopy-rest, the lantern (owner board 179): with the Water tool up a hover opens the window
+## where the cursor is but draws no trail, a press draws it, a hover after a press ends that stroke
+## as a release does (its linger starts), and once the tool is put away (the brush let go) the
+## window eases shut rather than closing in one frame.
+func test_the_lantern_follows_the_hover_and_eases_shut_when_the_tool_is_put_away() -> void:
+	var saved := [CanopyFade.linger, CanopyFade.water_tool]
 	CanopyFade.linger = true
 	CanopyFade.water_tool = true
-	CanopyFade.probe_rest = true
-	CanopyFade.rest_mode = CanopyFade.REST_LANTERN
 	CanopyFade.reset_windows()
 	CanopyFade.set_brush(Vector3.ZERO, 2.0, false)
 	assert_eq(CanopyFade.trail_points().size(), 0, "a hover draws no trail")
 	assert_gt(CanopyFade.brush_asked().w, 0.0, "a hover asks for the window")
-	CanopyFade.set_brush(Vector3(1.0, 0.0, 0.0), 2.0, true)
+	CanopyFade.set_brush(Vector3(1.0, 0.0, 0.0), 2.0, false)
+	var shown := CanopyFade.step_steady(0.5, 0.3, 0.3)
+	assert_eq(Vector3(shown.x, shown.y, shown.z), Vector3(1.0, 0.0, 0.0), "it follows the cursor")
+	CanopyFade.set_brush(Vector3(1.5, 0.0, 0.0), 2.0, true)
 	var drawn := CanopyFade.trail_points().size()
 	assert_gt(drawn, 0, "a press draws the trail")
 	CanopyFade.set_brush(Vector3(6.0, 0.0, 0.0), 2.0, false)
 	assert_eq(CanopyFade.trail_points().size(), drawn, "hovering on draws nothing more")
 	CanopyFade.step_trail(0.5)
 	assert_gt(CanopyFade.trail_open(), 0.0, "the released stroke lingers")
+	# One STEADY_MAX_STEP at most a call, so the ease runs frame by frame.
+	for f in 120:
+		CanopyFade.step_steady(1.0 / 60.0, 0.3, 0.3)
+	assert_almost_eq(CanopyFade.steady_strength(), 1.0, 0.0001, "the lantern is open")
+	# The tool is put away: the brush tool sets water_tool false and lets the brush go.
+	CanopyFade.water_tool = false
+	CanopyFade.clear_brush()
+	CanopyFade.step_steady(1.0 / 60.0, 0.3, 0.3)
+	assert_between(CanopyFade.steady_strength(), 0.01, 0.999, "easing shut, not gone in a frame")
+	for f in 60:
+		CanopyFade.step_steady(1.0 / 60.0, 0.3, 0.3)
+	assert_eq(CanopyFade.steady_strength(), 0.0, "shut")
 	CanopyFade.reset_windows()
 	CanopyFade.linger = saved[0]
 	CanopyFade.water_tool = saved[1]
-	CanopyFade.probe_rest = saved[2]
-	CanopyFade.rest_mode = saved[3]
+
+
+func test_the_resting_window_is_gone() -> void:
+	# Card canopy-rest: C and C' (crowns cleared over settled water) were dropped on the owner's
+	# word (board 179); the lantern needs no switch.
+	var source := FileAccess.get_file_as_string("res://scenes/states/playing/canopy_fade.gd")
+	for gone: String in ["probe_rest", "rest_mode", "rest_gate", "rest_points", "func lantern("]:
+		assert_false(source.contains(gone), gone)
+	var inc := FileAccess.get_file_as_string("res://painter/shaders/painter_tree.gdshaderinc")
+	assert_false(inc.contains("canopy_trail_rest"), "no rest uniforms")
+	assert_false(inc.contains("tree_rest_gate"), "no per-tree gate")
 
 
 func test_the_cut_opens_and_closes_apart_from_the_brush_window() -> void:

@@ -87,11 +87,8 @@ varying vec2 v_uv;
 // tt-sim: the stroke's canopy fade key (-1 a stem stroke, kept); the fragment's world point for
 // light()'s cast step (light() has no VERTEX).
 varying flat float v_key;
-// The brush window's ghost of this tree, 0..1 (live_tree_ghost), and (canopy-rest) the resting
-// window's per-tree gate (tree_rest_gate), in one varying.
-varying flat vec2 v_ghost_rest;
-#define v_ghost v_ghost_rest.x
-#define v_rest v_ghost_rest.y
+// The brush window's ghost of this tree, 0..1 (live_tree_ghost).
+varying flat float v_ghost;
 varying vec3 v_wp_light;
 
 vec4 mt(int addr, int layer) {
@@ -1220,9 +1217,6 @@ void vertex() {
 	// so does a tree a landing drops or brings and one the brush's window ducks (its stamp, card
 	// tree-settle).
 	v_ghost = water_clock > 0.0 ? live_tree_ghost(texelFetch(tree_tex, ivec2(6, int(INSTANCE_CUSTOM.x + 0.5)), 0).w) : 0.0;
-	int rest_row = int(INSTANCE_CUSTOM.x + 0.5);
-	v_rest = tree_rest_gate(MODEL_MATRIX[3].xyz, length(MODEL_MATRIX[1].xyz),
-			tree_rest_crown(texelFetch(tree_tex, ivec2(5, rest_row), 0), texelFetch(tree_tex, ivec2(6, rest_row), 0)));
 	if (tree_keep_live()) {
 		float wk = live_tree_keep(MODEL_MATRIX[3].xyz, texelFetch(tree_tex, ivec2(7, int(INSTANCE_CUSTOM.x + 0.5)), 0).w);
 		VERTEX = live_tree_shrink(VERTEX, (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz, wk);
@@ -1299,7 +1293,7 @@ void fragment() {
 #endif
 	ROUGHNESS = 1.0;
 	tree_fades(VERTEX, INV_VIEW_MATRIX, v_key, v_key < 0.0);
-	tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy, v_rest, v_key);
+	tree_cutaway(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy);
 	v_wp_light = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	ALBEDO = mix(ALBEDO, TREE_GHOST_TINT, tree_ghost(v_ghost, v_wp_light, FRAGCOORD.xy, INV_VIEW_MATRIX));
 #ifdef TREE_GLASS

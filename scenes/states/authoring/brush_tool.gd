@@ -287,7 +287,6 @@ func _exit_tree() -> void:
 ## Lets go of the canopy fade's brush window and the Village tool's cut (they close over time).
 func _release_canopy() -> void:
 	CanopyFade.water_tool = false
-	CanopyFade.water_doc = null
 	CanopyFade.clear_brush()
 	CanopyFade.clear_cut()
 
@@ -778,14 +777,13 @@ func _structure_ray() -> Dictionary:
 ## held under `fade_held_only` or CanopyFade.held_only (card tree-settle round 16: no window
 ## before the press), lets it close.
 func _update_fade() -> void:
-	# Card canopy-water: the trail and its rest window belong to the Water tool alone.
+	# Card canopy-water: the trail and the lantern belong to the Water tool alone.
 	if _live_water():
 		_water_mode = mode
 	CanopyFade.water_tool = _active and editor != null and mode == _water_mode
-	CanopyFade.water_doc = editor.document if CanopyFade.water_tool else null
-	# Card canopy-rest D: the Water tool's window follows the cursor on hover (the lantern).
-	var lamp := CanopyFade.lantern() and CanopyFade.water_tool
-	var held := fade_held_only or (CanopyFade.held_only and not lamp)
+	# The lantern (card canopy-rest, owner board 179): the Water tool's window follows the cursor
+	# on hover; a press draws the trail.
+	var held := fade_held_only or (CanopyFade.held_only and not CanopyFade.water_tool)
 	if _active and mode.fades and hit != Vector3.INF and (pressed or not held):
 		var focus := mode.fade_focus(self)
 		var at := Vector3(focus.x, focus.y, focus.z)
