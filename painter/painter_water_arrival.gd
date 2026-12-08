@@ -65,11 +65,20 @@ const FILL_KNOTS := 8
 const FILL_FIRST_SHARE := 0.5
 const FILL_FIRST_PACE := 0.2
 
+## A held rise eases over this last part of RISE_S (a drop over all of it): growth answers sooner.
+const HELD_GROW_S := 0.2
+## A held move smaller than this (m) shows at once.
+const HELD_MIN_M := 0.005
+
 const _PENDING := -2.0
 const _UNTIMED := -1.0
 ## The neighbours' offsets: the first four the sides, all eight with the corners.
 const _DX: Array[int] = [1, -1, 0, 0, 1, -1, 1, -1]
 const _DZ: Array[int] = [0, 0, 1, -1, 1, 1, -1, -1]
+
+## True: a held frame eases the levels it moves (hold(), the game); false: it shows them at once
+## (the film's A/B switch, set before a stroke).
+static var held_ease := true
 
 ## The sample grid's size (the field's).
 var size := Vector2i.ZERO
@@ -277,11 +286,26 @@ func arrive(
 	return count
 
 
-## A held frame (any thread; `f` after its update over `rect`, `old_ew` its drawn surface before):
-## nothing starts, and every sample whose surface it moved shows its level at once; a rise under
-## way elsewhere goes on. False when nothing under way was stopped.
-func hold(old_ew: PackedFloat32Array, f: WaterField, rect: Rect2i, clock: float) -> bool:
-	if not playing(clock) or size != f.size or old_ew.size() != f.size.x * f.size.y:
+## A held frame (any thread; `f` after its update over `rect`, `old_depth` and `old_ew` its depth
+## and drawn surface before). With `held_ease` (card fall-ease2: the owner's board 190 note, the
+## foot of a held fall grew and shrank in cycles) each moved sample that was wet and still is
+## eases from the level it shows now to its new one (_ease_held); without it, or for new water,
+## every moved sample shows its level at once. A rise under way elsewhere goes on. False when the
+## texture did not change.
+func hold(
+	old_depth: PackedFloat32Array,
+	old_ew: PackedFloat32Array,
+	f: WaterField,
+	rect: Rect2i,
+	clock: float
+) -> bool:
+	var n := f.size.x * f.size.y
+	if old_ew.size() != n or old_depth.size() != n:
+		return false
+	if held_ease:
+		_fit(f.size)
+		return _ease_held(old_depth, old_ew, f, rect, clock)
+	if not playing(clock) or size != f.size:
 		return false
 	var r := rect.intersection(Rect2i(Vector2i.ZERO, size))
 	var any := false
@@ -293,6 +317,59 @@ func hold(old_ew: PackedFloat32Array, f: WaterField, rect: Rect2i, clock: float)
 			if data[2 * i + 1] != NONE_T and ew[i] != old_ew[i]:
 				data[2 * i + 1] = NONE_T
 				any = true
+	return any
+
+
+## The held easing (see hold()): per moved sample of `rect` wet before and after, the gap between
+## the level it shows at `clock` (its old level less what of an easing is still to come) and its
+## new level. A rise eases over the last HELD_GROW_S of the smoothstep (it starts part way in, so
+## it answers at once), a drop over the whole RISE_S; a gap under HELD_MIN_M shows at once. The
+## next landing eases on from wherever this one has got to, and a settled one (arrive()) ends it,
+## so nothing is left offset. A sample that goes dry leaves the mesh and still shows at once.
+func _ease_held(
+	old_depth: PackedFloat32Array,
+	old_ew: PackedFloat32Array,
+	f: WaterField,
+	rect: Rect2i,
+	clock: float
+) -> bool:
+	var r := rect.intersection(Rect2i(Vector2i.ZERO, size))
+	var any := false
+	var ew := f.ew
+	var depth := f.depth
+	var t := clock + LEAD_S
+	var skip := RISE_S - HELD_GROW_S
+	var k := skip / RISE_S
+	var grow_share := 1.0 - k * k * (3.0 - 2.0 * k)
+	for z in range(r.position.y, r.end.y):
+		var row := z * size.x
+		for x in range(r.position.x, r.end.x):
+			var i := row + x
+			var y: float = ew[i]
+			if y == old_ew[i]:
+				continue
+			# New water (a dry bed's) shows at once: eased up from under the bed, a forming fall's
+			# curtain restarted with every send and stayed hidden for 0.4 s (round 1 of fall-ease2).
+			if depth[i] <= 0.0 or old_depth[i] <= 0.0:
+				if data[2 * i + 1] != NONE_T:
+					data[2 * i + 1] = NONE_T
+					any = true
+				continue
+			var gap := y - (old_ew[i] - left(i, clock))
+			if absf(gap) < HELD_MIN_M:
+				if data[2 * i + 1] != NONE_T:
+					data[2 * i + 1] = NONE_T
+					any = true
+				continue
+			any = true
+			if gap > 0.0:
+				data[2 * i] = gap / grow_share
+				data[2 * i + 1] = t - skip
+				end_t = maxf(end_t, t + HELD_GROW_S)
+			else:
+				data[2 * i] = gap
+				data[2 * i + 1] = t
+				end_t = maxf(end_t, t + RISE_S)
 	return any
 
 

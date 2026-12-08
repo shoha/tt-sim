@@ -842,7 +842,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		if job.get("settled", false):
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
 		else:
-			moved = arr.hold(old_ew, src.field, changed, now)
+			moved = arr.hold(old_depth, old_ew, src.field, changed, now) or moved
 		if moved:
 			out["arrival_image"] = arr.image()
 		out["arrival_ms"] = (Time.get_ticks_usec() - t1) / 1000.0

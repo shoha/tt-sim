@@ -542,6 +542,9 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 		return c.dabs([[44.0, 24.0 + k * 0.3, 2.5, 0.25, 0]])
 	var id := s.apply({"op": "add", "kind": TerraCore.STROKE, "data": dab.call(0)})
 	assert_true(await _settle(s, wf), "the press lands")
+	# The snap law (held_ease off; the eased law starts a drop or rise on purpose, card fall-ease2).
+	var eased := PainterWaterArrival.held_ease
+	PainterWaterArrival.held_ease = false
 	wf.finish_update()
 	var before := wf.arrival.data.duplicate()
 	var timed := 0
@@ -571,6 +574,7 @@ func test_a_landing_arrives_and_a_held_frame_does_not_restart_it() -> void:
 				cleared += 1 if t1 == PainterWaterArrival.NONE_T else 0
 				stale += 0 if t1 == PainterWaterArrival.NONE_T else 1
 		before = now_data.duplicate()
+	PainterWaterArrival.held_ease = eased
 	var left := 0
 	for i in before.size() / 2:
 		left += 0 if before[2 * i + 1] == PainterWaterArrival.NONE_T else 1
