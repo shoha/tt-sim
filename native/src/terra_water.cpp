@@ -4,6 +4,7 @@
 // bank fill so a level is always held; the controlling body's level is the water surface, one
 // level per reach).
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -969,6 +970,100 @@ static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vect
 	}
 }
 
+// The held view (set_held_view): the view's horizontal direction away from the camera and the
+// cotangent of its pitch; cot 0 is the straight look-ahead.
+static std::atomic<double> g_view_vx{ 0.0 }, g_view_vz{ 0.0 }, g_view_cot{ 0.0 };
+
+void set_held_view(double vx, double vz, double cot) {
+	const double len = std::sqrt(vx * vx + vz * vz);
+	const bool on = len > 1e-6 && std::isfinite(cot) && cot > 0.0;
+	g_view_vx.store(on ? vx / len : 0.0);
+	g_view_vz.store(on ? vz / len : 0.0);
+	g_view_cot.store(on ? std::min(cot, 20.0) : 0.0);
+}
+
+/// A held line's look-ahead past its tip as the pen will draw it (card fall-steady2): with a view
+/// set (set_held_view), the end direction over the last `back` metres is read with those points
+/// lifted along the view to the tip's height (where a screen-straight pen's points sit before the
+/// ground drops under them), the lead carried on along it at the tip's height, and each lead point
+/// dropped along the view ray onto the ground (the first hit; ground above the tip keeps the point).
+/// The dropped path is resampled every RIVER_DS out to `reach` of arc, nearest first, as gap_lead's.
+/// With the pen already past a lip (`lip`, its arc, else -1) the direction is the approach's, the
+/// `back` metres before the lip: the stroke on the face is kinked by the drop itself, and its short
+/// chord there turned the lead by tens of degrees per send.
+/// No view: gap_lead's straight lead.
+static void view_lead(const Line &l, const Grid &g, const float *H0, std::vector<double> &x,
+		std::vector<double> &z, double reach, double back, double lip = -1.0) {
+	const double cot = g_view_cot.load();
+	if (cot <= 0.0) {
+		gap_lead(l, true, x, z, reach, back);
+		return;
+	}
+	x.clear();
+	z.clear();
+	const int n = l.n();
+	if (n < 2) {
+		return;
+	}
+	const double vx = g_view_vx.load(), vz = g_view_vz.load();
+	int e = n - 1;
+	while (lip >= 0.0 && e > 1 && l.s[e] > lip + 1e-9) {
+		e--;
+	}
+	int q = e - 1;
+	while (q > 0 && std::abs(l.s[q] - l.s[e]) < back) {
+		q--;
+	}
+	const double ex = l.x[n - 1], ez = l.z[n - 1];
+	const double h_ref = g.bilinear(H0, ex, ez);
+	const double lift_e = (h_ref - double(g.bilinear(H0, l.x[e], l.z[e]))) * cot;
+	const double lift_q = (h_ref - double(g.bilinear(H0, l.x[q], l.z[q]))) * cot;
+	double dx = (l.x[e] - vx * lift_e) - (l.x[q] - vx * lift_q);
+	double dz = (l.z[e] - vz * lift_e) - (l.z[q] - vz * lift_q);
+	const double len = std::sqrt(dx * dx + dz * dz);
+	if (len <= 0.0) {
+		return;
+	}
+	dx /= len;
+	dz /= len;
+	// The view ray through a lead point at the tip's height falls 1 / cot per metre along v.
+	constexpr double DT = 0.05, T_MAX = 12.0;
+	std::vector<double> px{ ex }, pz{ ez };
+	const int count = int(std::floor(reach / RIVER_DS + 1e-9));
+	for (int k = 1; k <= count; k++) {
+		const double bx = ex + dx * RIVER_DS * k, bz = ez + dz * RIVER_DS * k;
+		double prev = h_ref - double(g.bilinear(H0, bx, bz));
+		double t = 0.0;
+		if (prev > 0.0) {
+			for (double u = DT; u <= T_MAX + 1e-9; u += DT) {
+				const double f = h_ref - u / cot - double(g.bilinear(H0, bx + vx * u, bz + vz * u));
+				if (f <= 0.0) {
+					t = u - DT * f / (f - prev);
+					break;
+				}
+				prev = f;
+				t = u;
+			}
+		}
+		px.push_back(bx + vx * t);
+		pz.push_back(bz + vz * t);
+	}
+	// Resample the dropped path by arc.
+	double walked = 0.0;
+	double next = RIVER_DS;
+	for (size_t k = 1; k < px.size() && int(x.size()) < count; k++) {
+		const double sx = px[k] - px[k - 1], sz = pz[k] - pz[k - 1];
+		const double seg = std::sqrt(sx * sx + sz * sz);
+		while (seg > 0.0 && next <= walked + seg + 1e-9 && int(x.size()) < count) {
+			const double u = (next - walked) / seg;
+			x.push_back(px[k - 1] + sx * u);
+			z.push_back(pz[k - 1] + sz * u);
+			next += RIVER_DS;
+		}
+		walked += seg;
+	}
+}
+
 static bool river_line(const Prim &pr, River &r) {
 	const bool drawn = pr.type == KIND_RIVER_DRAWN;
 	const size_t head = drawn ? 3 : 2;
@@ -1111,13 +1206,15 @@ static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, d
 /// the fall at its full height now. `foot` is the drawn foot's arc when the pen is already past it
 /// (held_face_lip), else -1; with the pen not yet on the face, the face's lip must lie within
 /// `reach` of it. False (nothing changed) when the look-ahead does not reach the foot's run.
-/// The carried line is straight along the pen's heading; a stroke that turns at the foot leaves it,
-/// so the water measured along the final stroke steps back as the pen turns (card fall-final).
-static bool fall_flow_extend(River &r, const Grid &g, const float *H0, double reach, double foot) {
+/// The carried line is the look-ahead (view_lead: where a screen-straight pen lands with a view set;
+/// `lip` the arc of the lip the pen is already past, else -1). Without a view it is straight along
+/// the pen's heading, and a stroke that turns at the foot leaves it, so the water measured along the
+/// final stroke steps back as the pen turns (card fall-final).
+static bool fall_flow_extend(River &r, const Grid &g, const float *H0, double reach, double foot, double lip) {
 	Line &d = r.drawn;
 	const int n = d.n();
 	std::vector<double> ax, az;
-	gap_lead(d, true, ax, az, FLOW_AHEAD_M, AHEAD_BACK_M);
+	view_lead(d, g, H0, ax, az, FLOW_AHEAD_M, AHEAD_BACK_M, lip);
 	const int m = int(ax.size()) + 1;
 	if (m < 2) {
 		return false;
@@ -1186,7 +1283,7 @@ static double lip_ahead(const River &r, const Grid &g, const float *H0) {
 	const Line &d = r.drawn;
 	const int n = d.n();
 	std::vector<double> ax, az;
-	gap_lead(d, true, ax, az, r.hw + FACE_PEEK_M, AHEAD_BACK_M);
+	view_lead(d, g, H0, ax, az, r.hw + FACE_PEEK_M, AHEAD_BACK_M);
 	if (ax.empty()) {
 		return -1.0;
 	}
@@ -1228,7 +1325,7 @@ static void held_face(River &r, const Grid &g, const float *H0) {
 	held_face_lip(r, g, H0, last, lip, foot);
 	// Card fall-flow: decide the fall from the look-ahead ground (the pen within hw of the lip or on
 	// the face) instead of cutting at the lip; the cut below is the fallback before that.
-	if (fall_flow_extend(r, g, H0, r.hw, foot)) {
+	if (fall_flow_extend(r, g, H0, r.hw, foot, lip)) {
 		r.face_held = false;
 		return;
 	}
@@ -1878,7 +1975,17 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		if (a == b) {
 			a = std::max(b - 1, 0);
 		}
-		double tx = l.x[b] - l.x[a], tz = l.z[b] - l.z[a];
+		// The facing is the line's chord FALL_FACING_M either side of the lip, not the one segment
+		// straddling it (card fall-steady2): a stroke kinks at a lip as the pen's ground drops, and the
+		// segment there turned tens of degrees per send as the smoothing met new points.
+		int fa = a, fb = b;
+		while (fa > 0 && l.s[a] - l.s[fa] < FALL_FACING_M - 1e-9) {
+			fa--;
+		}
+		while (fb < n - 1 && l.s[fb] - l.s[b] < FALL_FACING_M - 1e-9) {
+			fb++;
+		}
+		double tx = l.x[fb] - l.x[fa], tz = l.z[fb] - l.z[fa];
 		double len = std::sqrt(tx * tx + tz * tz);
 		len = len > 0.0 ? len : 1.0;
 		Fall f;

@@ -147,6 +147,11 @@ public:
 	/// "terra 21 digests": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
+	/// Card fall-steady2: the authoring camera's view for held strokes (process-wide, every derive):
+	/// (vx, vz) the view's horizontal direction away from the camera, `cot` the cotangent of the view
+	/// ray's pitch. A held river's look-ahead then lands where a pen moving straight on screen will
+	/// (set_held_view, terra_stages.h); cot 0 (the default) keeps the straight look-ahead.
+	void set_view(double vx, double vz, double cot);
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
 	double fall_level(double x, double top, double bottom, double depth) const;
