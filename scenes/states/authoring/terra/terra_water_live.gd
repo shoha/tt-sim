@@ -170,6 +170,9 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 		return false
 	_kind = kind
 	_depth = depth
+	# Card fall-combine: a held river's fall level and front never reverse while held (the native
+	# memory, cleared here and on the release).
+	TerraCore.set_held_hold(kind == "river")
 	_sent = PackedFloat32Array()
 	_dabs = PackedFloat32Array()
 	_run = {}
@@ -305,6 +308,7 @@ func cancel() -> void:
 	var te := _terra()
 	var e := te._editor()
 	_kind = ""
+	TerraCore.set_held_hold(false)
 	e.heights.ending_external()
 	te.finish_held()
 	var record := e.heights.end_external()
@@ -438,6 +442,7 @@ func _release() -> bool:
 	var te := _terra()
 	var e := te._editor()
 	var t0 := Time.get_ticks_usec()
+	TerraCore.set_held_hold(false)
 	e.heights.ending_external()
 	if defer and _id >= 0 and not _sent.is_empty():
 		_ending = true

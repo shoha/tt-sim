@@ -982,6 +982,45 @@ void set_held_view(double vx, double vz, double cot) {
 	g_view_cot.store(on ? std::min(cot, 20.0) : 0.0);
 }
 
+// The held stroke's memory (set_held_hold, card fall-combine): the derive is stateless, so a held
+// fall's foot level flipped on the level lattice and the look-ahead's front stepped back as each send
+// moved the lead a little. While armed, a held river (River::ahead) keeps its last bottom level unless
+// the new one moves by more than HOLD_BAND_M, and its flow extension reaches at least as far along the
+// line as the last one did. Only held frames read it; the release's line has no look-ahead.
+static std::atomic<bool> g_hold_on{ false };
+static std::atomic<double> g_hold_bottom{ std::nan("") }, g_hold_front{ -1.0 };
+// Wider than the lattice flips measured on the c film's face (0.20 m between -0.75 and -0.55).
+static constexpr double HOLD_BAND_M = 0.25;
+
+void set_held_hold(bool on) {
+	g_hold_on.store(on);
+	g_hold_bottom.store(std::nan(""));
+	g_hold_front.store(-1.0);
+}
+
+/// The held bottom (set_held_hold) on a held river's solved levels `lv` (downstream): the foot level of
+/// its first step of FALL_MIN or more, when within HOLD_BAND_M of the held one, moves to it (the water
+/// past the foot within the band raised to it, or lowered to it); otherwise the new foot level is held
+/// from now on.
+static void hold_bottom(std::vector<double> &lv) {
+	const int n = int(lv.size());
+	int k = 1;
+	while (k < n && lv[k - 1] - lv[k] < FALL_MIN - 1e-6) {
+		k++;
+	}
+	if (k >= n) {
+		return;
+	}
+	const double b = lv[k];
+	const double held = g_hold_bottom.load();
+	if (!std::isnan(held) && b != held && std::abs(b - held) <= HOLD_BAND_M + 1e-9 && lv[k - 1] > held) {
+		for (int i = k; i < n; i++) {
+			lv[i] = b < held ? (lv[i] >= b - 1e-9 ? std::max(lv[i], held) : lv[i]) : std::min(lv[i], held);
+		}
+	}
+	g_hold_bottom.store(lv[k]);
+}
+
 /// A held line's look-ahead past its tip as the pen will draw it (card fall-steady2): with a view
 /// set (set_held_view), the end direction over the last `back` metres is read with those points
 /// lifted along the view to the tip's height (where a screen-straight pen's points sit before the
@@ -1201,6 +1240,38 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 
 static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip, double &foot);
 
+/// The held front (set_held_hold, card fall-combine): once a fall's flow extension has carried the
+/// held line to some arc, every later held frame's line reaches at least that far, carried on along
+/// the look-ahead, so the water down the face and over its foot never pulls back as the pen nears the
+/// foot or the lead turns. True when it carried the line on (River::flow_extended, no face cut).
+static bool hold_front(River &r, const Grid &g, const float *H0) {
+	Line &d = r.drawn;
+	const int n = d.n();
+	const double floor_s = g_hold_front.load();
+	if (!g_hold_on.load() || n < 2 || floor_s <= d.s[n - 1] + 1e-9) {
+		return false;
+	}
+	std::vector<double> ax, az;
+	view_lead(d, g, H0, ax, az, floor_s - d.s[n - 1] + RIVER_DS, AHEAD_BACK_M);
+	const int need = std::min(int(ax.size()), int(std::ceil((floor_s - d.s[n - 1]) / RIVER_DS - 1e-9)));
+	if (need < 1) {
+		return false;
+	}
+	const double s0 = d.s[n - 1];
+	for (int k = 0; k < need; k++) {
+		d.x.push_back(ax[k]);
+		d.z.push_back(az[k]);
+		d.s.push_back(s0 + RIVER_DS * (k + 1));
+	}
+	double x0, z0, x1, z1;
+	d.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	r.rect = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.flow_extended = true;
+	r.face_held = false;
+	return true;
+}
+
 /// Card fall-flow: carries a held line on past its pen along the look-ahead ground (River::ahead)
 /// down the face ahead and FACE_FOOT_M over the level ground past its foot, so the held solve lands
 /// the fall at its full height now. `foot` is the drawn foot's arc when the pen is already past it
@@ -1263,6 +1334,9 @@ static bool fall_flow_extend(River &r, const Grid &g, const float *H0, double re
 		return end < 1;
 	}
 	const double s0 = d.s[n - 1];
+	if (g_hold_on.load()) {
+		g_hold_front.store(std::max(g_hold_front.load(), s0 + RIVER_DS * end));
+	}
 	for (int k = 1; k <= end; k++) {
 		d.x.push_back(px[k]);
 		d.z.push_back(pz[k]);
@@ -1327,6 +1401,10 @@ static void held_face(River &r, const Grid &g, const float *H0) {
 	// the face) instead of cutting at the lip; the cut below is the fallback before that.
 	if (fall_flow_extend(r, g, H0, r.hw, foot, lip)) {
 		r.face_held = false;
+		hold_front(r, g, H0);
+		return;
+	}
+	if (hold_front(r, g, H0)) {
 		return;
 	}
 	if (lip < 0.0) {
@@ -2063,6 +2141,9 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		section_bands(lv, l.s, dead, cut);
 		sweep_levels(lv, dead, cut);
 		merge_short_reaches(lv, len, dead, cut);
+	}
+	if (r.ahead > 0.0 && r.flow_extended && g_hold_on.load()) {
+		hold_bottom(lv);
 	}
 	for (int i = 0; i < n; i++) {
 		r.level[i] = float(lv[i]);

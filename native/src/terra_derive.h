@@ -152,6 +152,9 @@ public:
 	/// ray's pitch. A held river's look-ahead then lands where a pen moving straight on screen will
 	/// (set_held_view, terra_stages.h); cot 0 (the default) keeps the straight look-ahead.
 	void set_view(double vx, double vz, double cot);
+	/// Arms or disarms (and clears) the held stroke's memory: a held fall's bottom level and its
+	/// flow front never reverse between sends (set_held_hold, terra_stages.h).
+	void set_hold(bool on);
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
 	double fall_level(double x, double top, double bottom, double depth) const;

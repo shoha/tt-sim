@@ -205,6 +205,9 @@ constexpr double FALL_FACING_M = 1.5;
 // onto the ground along the view ray (view_lead). Process-wide, set by the live sender per held send;
 // cot 0 (the default) is the straight look-ahead.
 void set_held_view(double vx, double vz, double cot);
+// Arms (true) or disarms the held stroke's memory (terra_water.cpp, card fall-combine) and clears it:
+// the live sender arms it on a river's press and disarms it on the release or a cancel.
+void set_held_hold(bool on);
 
 /// A uniform bucket grid (CSR) over world XZ (the dabbed pond's dabs and rim samples).
 struct Buckets {

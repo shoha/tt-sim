@@ -5,15 +5,17 @@ extends GutTest
 ## while the pen's real points arrive, and the water front along the final stroke does not pull
 ## back.
 ## The stroke is the c film's (held_fall_walk.bin's last send) cut to each pen prefix, as the pen
-## draws it, under the view the lead fit measured (cot 2.10, the home yaw's direction).
+## draws it, under the view the lead fit measured (cot 2.10, the home yaw's direction), with the
+## held stroke's memory armed as the live sender arms it (card fall-combine, set_held_hold).
 
 const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
 const VIEW_DIR := Vector2(-0.70710678, 0.70710678)
 const VIEW_COT := 2.10
 ## Measured 2026-12-08: 2.76 deg (6.74 with the straight look-ahead and the one-segment facing).
 const MAX_FACING_STEP_DEG := 3.5
-## Measured 2026-12-08: 0.20 m, while the pen is on the face (0.30 m straight, and the fall landed
-## 4.7 m later).
+## The front measured along the final stroke on a 0.1 m walk. Measured 2026-12-08 with the memory:
+## 0.20 m at most (n 25, 30, 38, 40: the held front's arc never shrinks, but the look-ahead it runs
+## along turns a little off the final stroke); 0.20 m without it too, at other prefixes.
 const MAX_FRONT_BACK_M := 0.25
 
 var _frames: Array[Dictionary] = []
@@ -21,6 +23,7 @@ var _frames: Array[Dictionary] = []
 
 func after_all() -> void:
 	TerraCore.set_held_view(Vector2.ZERO, 0.0)
+	TerraCore.set_held_hold(false)
 
 
 func test_the_held_fall_turns_smoothly_as_the_pen_crosses_the_lip() -> void:
@@ -59,8 +62,25 @@ func test_the_held_front_never_pulls_back_along_the_stroke() -> void:
 	assert_lt(back, MAX_FRONT_BACK_M, "the water front along the final stroke does not pull back")
 
 
-## Per pen prefix from 4 m before the lip on: whether a fall is there, its facing (deg) and the
-## water front's arc along the final stroke. Derived once per run.
+func test_the_held_fall_bottom_never_reverses() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var frames := _walk()
+	var levels := PackedFloat32Array()
+	for fr in frames:
+		if fr["fall"] and (levels.is_empty() or not is_equal_approx(levels[-1], fr["bottom"])):
+			levels.append(fr["bottom"])
+	var reversals := 0
+	for k in range(2, levels.size()):
+		if (levels[k] - levels[k - 1]) * (levels[k - 1] - levels[k - 2]) < 0.0:
+			reversals += 1
+	gut.p("held view: fall bottom levels %s, %d reversals" % [levels, reversals])
+	assert_eq(reversals, 0, "the held fall's bottom level never goes back while held")
+
+
+## Per pen prefix from 4 m before the lip on: whether a fall is there, its facing (deg), its bottom
+## level and the water front's arc along the final stroke. Derived once per run.
 func _walk() -> Array[Dictionary]:
 	if not _frames.is_empty():
 		return _frames
@@ -76,6 +96,7 @@ func _walk() -> Array[Dictionary]:
 	for k in range(1, pts.size()):
 		arc.append(arc[k - 1] + pts[k].distance_to(pts[k - 1]))
 	TerraCore.set_held_view(VIEW_DIR, VIEW_COT)
+	TerraCore.set_held_hold(true)
 	for n in range(18, pts.size() + 1):
 		var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
 		for p in walk["prims"]:
@@ -96,10 +117,12 @@ func _walk() -> Array[Dictionary]:
 				"n": n,
 				"fall": has,
 				"facing": rad_to_deg(atan2(fl[3], fl[2])) if has else 0.0,
+				"bottom": fl[5] if has else 0.0,
 				"front": front,
 			}
 		)
 	TerraCore.set_held_view(Vector2.ZERO, 0.0)
+	TerraCore.set_held_hold(false)
 	return _frames
 
 

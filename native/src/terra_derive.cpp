@@ -326,11 +326,15 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 38 the look-ahead follows the pen";
+	return "terra 39 the held fall holds";
 }
 
 void TerraDerive::set_view(double vx, double vz, double cot) {
 	::set_held_view(vx, vz, cot);
+}
+
+void TerraDerive::set_hold(bool on) {
+	::set_held_hold(on);
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -1938,6 +1942,7 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("dab_pond_us"), &TerraDerive::dab_pond_us);
 	ClassDB::bind_method(D_METHOD("version"), &TerraDerive::version);
 	ClassDB::bind_method(D_METHOD("set_view", "vx", "vz", "cot"), &TerraDerive::set_view);
+	ClassDB::bind_method(D_METHOD("set_hold", "on"), &TerraDerive::set_hold);
 	ClassDB::bind_method(D_METHOD("fall_level", "x", "top", "bottom", "depth"), &TerraDerive::fall_level);
 	ClassDB::bind_method(D_METHOD("setup", "w", "h", "extent"), &TerraDerive::setup);
 	ClassDB::bind_method(D_METHOD("set_threads", "n"), &TerraDerive::set_threads);
