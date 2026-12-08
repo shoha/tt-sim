@@ -303,10 +303,20 @@ func test_a_river_down_the_flank_joins_and_steps_by_the_rule() -> void:
 	)
 
 
-## Whether `p` lies on a fall's face: within FALL_FACE_M of a record of `falls` (7 floats each).
+## Whether `p` lies on a fall's face: within FALL_FACE_M of a record of `falls` (7 floats each:
+## x, z, facing x, z, top, bottom, width), or down its facing from the record within the face
+## profile's run (WaterCarve.fall_run of its drop) and FALL_FACE_M either side. Card fall-curtain2:
+## a drawn river runs straight down the ledge from the lip, so its line crosses the whole face
+## (0.87 m past the record on the rise's 1.85 m fall), not one step segment.
 static func _near_fall(falls: PackedFloat32Array, p: Vector2) -> bool:
 	for k in range(0, falls.size() - 6, 7):
-		if p.distance_to(Vector2(falls[k], falls[k + 1])) <= FALL_FACE_M:
+		var at := Vector2(falls[k], falls[k + 1])
+		if p.distance_to(at) <= FALL_FACE_M:
+			return true
+		var facing := Vector2(falls[k + 2], falls[k + 3])
+		var along := (p - at).dot(facing)
+		var run := WaterCarve.fall_run(falls[k + 4] - falls[k + 5])
+		if along >= 0.0 and along <= run and absf((p - at).cross(facing)) <= FALL_FACE_M:
 			return true
 	return false
 

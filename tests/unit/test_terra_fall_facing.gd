@@ -7,11 +7,16 @@ extends GutTest
 ## The stroke is the c film's (held_fall_walk.bin's last send) cut to each pen prefix, as the pen
 ## draws it, with the held stroke's memory armed as the live sender arms it (card fall-combine,
 ## set_held_hold).
+## Card fall-curtain: the facing measured is the DRAWN curtain's, not the fall record's: the record
+## held 90.0 deg on every send while the curtain the painter draws (along the river's line from the
+## lip to WaterCarve.fall_foot past it, _curtain) turned 81 -> 134 -> 120 deg with the pen, because
+## the line ran down the face the way the pen went. The derive now redraws each face as a straight
+## run down the ledge (terra_water.cpp straighten_faces).
 
 const WALK_FIXTURE := "res://tests/fixtures/held_fall_walk.bin"
-## Measured 2026-12-08 (card fall-face): the fall lands at prefix 22 facing 90.0 deg and holds it,
-## swing 0.00 deg, max step 0.00 deg (the line's chord there turned 81.6 -> 127.1 -> 117 deg).
-const MAX_FACING_SWING_DEG := 2.0
+## Measured 2026-12-08 (card fall-curtain): the drawn curtain lands at prefix 22 at 89.5 deg and
+## swings 2.2 deg in all, at most 0.4 deg per send (before: 53.5 deg, 9.0 deg per send).
+const MAX_FACING_SWING_DEG := 4.0
 const MAX_FACING_STEP_DEG := 1.0
 ## The front measured along the final stroke on a 0.1 m walk (card fall-combine's memory): 0.20 m,
 ## 0.30 m since card fall-pool carries the held flow down the ledge instead of along the pen's
@@ -124,17 +129,47 @@ func _walk() -> Array[Dictionary]:
 			t += 0.1
 		var fl: PackedFloat32Array = d.call("falls")
 		var has := fl.size() >= 7
+		var run := _curtain(d, fl) if has else PackedVector2Array()
+		var v := run[1] - run[0] if run.size() == 2 else Vector2.ZERO
 		_frames.append(
 			{
 				"n": n,
 				"fall": has,
-				"facing": rad_to_deg(atan2(fl[3], fl[2])) if has else 0.0,
+				"facing": rad_to_deg(atan2(v.y, v.x)) if has else 0.0,
 				"bottom": fl[5] if has else 0.0,
 				"front": front,
 			}
 		)
 	TerraCore.set_held_hold(false)
 	return _frames
+
+
+## The drawn curtain's run [lip, foot] in world XZ, as the painter places it (TerraWaterField._steps
+## and table): along the river's downstream line from the lip, the middle of the line's segment
+## nearest the fall record, to WaterCarve.fall_foot of the drop past it. Empty when none matches.
+static func _curtain(d: RefCounted, fl: PackedFloat32Array) -> PackedVector2Array:
+	var rec: Dictionary = d.call("water_records")
+	var at := Vector2(fl[0], fl[1])
+	for r in rec["rivers"]:
+		var p: PackedFloat32Array = r["pts"]
+		var pts := PackedVector2Array()
+		var arc := PackedFloat32Array()
+		for k in range(0, p.size() - 1, 2):
+			pts.append(Vector2(p[k], p[k + 1]))
+			arc.append(0.0 if arc.is_empty() else arc[-1] + pts[-1].distance_to(pts[-2]))
+		var best := INF
+		var kb := -1
+		for k in range(1, pts.size()):
+			var dd := ((pts[k] + pts[k - 1]) * 0.5).distance_to(at)
+			if dd < best:
+				best = dd
+				kb = k
+		if kb < 1 or best > 1.0:
+			continue
+		var lip := (arc[kb - 1] + arc[kb]) * 0.5
+		var foot := lip + WaterCarve.fall_foot(fl[4] - fl[5], float(r["depth"]))
+		return PackedVector2Array([_at(pts, arc, lip), _at(pts, arc, foot)])
+	return PackedVector2Array()
 
 
 static func _at(pts: PackedVector2Array, arc: PackedFloat32Array, s: float) -> Vector2:

@@ -1456,6 +1456,166 @@ static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, d
 /// This replaced the flip of a river drawn uphill, its stored flow sign and its held special case
 /// (cards water-data-model, live-fall-steady). A generator's course (kind 4) drawn uphill (by H0 at
 /// its ends) is still flipped.
+/// Card fall-curtain (board: "the falls are still rotating with the cursor"): the painted curtain,
+/// the carve and the water down a face all follow the river's downstream line (fall_level along its
+/// arc), and a drawn line crosses a face the way the pen went, so a stroke turning on the face drew
+/// its curtain diagonally and turned it with the pen (52 deg over the c film's walk, max 7.5 deg per
+/// send, while the fall record's facing held 90). Each face a drawn river (kind 18) falls down is
+/// redrawn as a straight run from its lip down the ledge (fall_facing at the lip, the line's approach
+/// over FALL_FACING_M steering only an oblique crossing) to the drop's foot; from there the line
+/// rejoins the stroke at its nearest point past the stroke's own foot, so the river bends in the pool
+/// below the fall, not on the face. The lip and the approach are behind the pen once it is on the
+/// face, so the run holds still while the pen turns. A face the stroke climbs out of again within
+/// GAP_M (a gap the fill bridges, read on past a held pen over its look-ahead) is left as drawn.
+/// Card fall-curtain2: only a fall is straightened, the drop the fall code calls one (FALL_MIN or more
+/// down the ledge, and CHUTE_MAX_M or more or as steep as STEEP_STEP_SLOPE over STEEP_STEP_WINDOW_M):
+/// a chute's ramp, a held frame cut at the lip (face_held) and a stroke that ends on its face (no foot
+/// yet: the release keeps the line the author drew) keep their line.
+static void straighten_faces(River &r, const Grid &g, const float *H0) {
+	const Line &l = r.l;
+	const int n = l.n();
+	if (!r.anchored || r.face_held || n < 3) {
+		return;
+	}
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	auto gk = [&](int k) { return ground(l.x[k], l.z[k]); };
+	// The first point of the stroke FACE_FOOT_M of arc past point k (or its end).
+	auto ahead = [&](int k) {
+		int j = k;
+		while (j < n - 1 && l.s[j] - l.s[k] < FACE_FOOT_M - eps) {
+			j++;
+		}
+		return j;
+	};
+	const int foot_steps = int(std::ceil(FACE_FOOT_M / RIVER_DS - eps));
+	const int max_steps = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
+	std::vector<double> ox, oz;
+	bool changed = false;
+	int k = 0;
+	while (k < n) {
+		ox.push_back(l.x[k]);
+		oz.push_back(l.z[k]);
+		if (k + 1 >= n || gk(k) - gk(k + 1) < FACE_SLOPE * (l.s[k + 1] - l.s[k]) - eps) {
+			k++;
+			continue;
+		}
+		const int p = k;
+		const double px = l.x[p], pz = l.z[p], top = gk(p);
+		// The stroke's own foot: the first point past which FACE_FOOT_M more of it falls less than
+		// FACE_MIN_DROP_M.
+		int q = p + 1;
+		while (q < n - 1 && gk(q) - gk(ahead(q)) >= FACE_MIN_DROP_M - eps) {
+			q++;
+		}
+		const double drop = top - gk(q);
+		bool gap = false;
+		for (int j = q; j < n && l.s[j] - l.s[q] <= GAP_M + eps; j++) {
+			gap = gap || gk(j) > top - 0.5 * drop;
+		}
+		// A held frame's gap fill reads r.ahead past the pen along the line's end: a far rim there is
+		// the fill's too.
+		const double left = GAP_M - (l.s[n - 1] - l.s[q]);
+		if (!gap && r.ahead > 0.0 && left > 0.0) {
+			int b = n - 1;
+			while (b > 0 && l.s[n - 1] - l.s[b] < AHEAD_BACK_M - eps) {
+				b--;
+			}
+			const double ex = l.x[n - 1] - l.x[b], ez = l.z[n - 1] - l.z[b];
+			const double el = std::sqrt(ex * ex + ez * ez);
+			for (double t = RIVER_DS; el > eps && t <= std::min(left, r.ahead) + eps; t += RIVER_DS) {
+				gap = gap || ground(l.x[n - 1] + ex / el * t, l.z[n - 1] + ez / el * t) > top - 0.5 * drop;
+			}
+		}
+		if (q >= n - 1 || drop < FACE_MIN_DROP_M - eps || l.s[q] - l.s[p] > 2.0 * FACE_MAX_M || gap) {
+			k++;
+			continue;
+		}
+		int a = p;
+		while (a > 0 && l.s[p] - l.s[a] < FALL_FACING_M - eps) {
+			a--;
+		}
+		double lx = a < p ? px - l.x[a] : l.x[p + 1] - px, lz = a < p ? pz - l.z[a] : l.z[p + 1] - pz;
+		const double ll = std::sqrt(lx * lx + lz * lz);
+		if (ll < eps) {
+			k++;
+			continue;
+		}
+		double fx, fz;
+		fall_facing(g, H0, px, pz, r.hw, lx / ll, lz / ll, fx, fz);
+		auto ray = [&](int m) { return ground(px + fx * RIVER_DS * m, pz + fz * RIVER_DS * m); };
+		int m = 1;
+		while (m < max_steps && ray(m) - ray(m + foot_steps) >= FACE_MIN_DROP_M - eps) {
+			m++;
+		}
+		const double ledge = top - ray(m);
+		const int win = std::max(1, int(std::floor(STEEP_STEP_WINDOW_M / RIVER_DS + 0.5)));
+		double steep = 0.0;
+		for (int i = 0; i < m; i++) {
+			steep = std::max(steep, (ray(i) - ray(i + win)) / (win * RIVER_DS));
+		}
+		if (m >= max_steps || ledge < FALL_MIN - eps || (ledge < CHUTE_MAX_M - eps && steep < STEEP_STEP_SLOPE - eps)) {
+			k++;
+			continue;
+		}
+		// The painted curtain runs the carve's fall profile past the lip (fall_level's run, the
+		// painter's WaterCarve.fall_foot), longer than the ground's own face; the run goes on straight
+		// over it and the channel's half width, so the bend to the stroke starts in the pool.
+		double run = 0.0;
+		fall_level(0.0, top, ray(m), r.depth, &run);
+		m = std::max(m, int(std::ceil((run + r.hw) / RIVER_DS - eps)));
+		const double footx = px + fx * RIVER_DS * m, footz = pz + fz * RIVER_DS * m;
+		for (int i = 1; i <= m; i++) {
+			ox.push_back(px + fx * RIVER_DS * i);
+			oz.push_back(pz + fz * RIVER_DS * i);
+		}
+		// Rejoin the stroke at its nearest point at or past its own foot, across the pool.
+		int j = q;
+		double best = 1e30;
+		for (int i = q; i < n; i++) {
+			const double dd = (l.x[i] - footx) * (l.x[i] - footx) + (l.z[i] - footz) * (l.z[i] - footz);
+			if (dd < best) {
+				best = dd;
+				j = i;
+			}
+		}
+		const int c = int(std::floor(std::sqrt(best) / RIVER_DS + 0.5));
+		for (int i = 1; i < c; i++) {
+			const double u = double(i) / c;
+			ox.push_back(footx + (l.x[j] - footx) * u);
+			oz.push_back(footz + (l.z[j] - footz) * u);
+		}
+		changed = true;
+		k = j;
+		if (c < 1) {
+			k = j + 1; // the foot sits on the stroke's point j: it stands in for it
+		}
+	}
+	if (!changed) {
+		return;
+	}
+	Line out;
+	out.x = ox;
+	out.z = oz;
+	out.s.assign(ox.size(), 0.0);
+	for (size_t i = 1; i < ox.size(); i++) {
+		out.s[i] = out.s[i - 1] + std::sqrt((ox[i] - ox[i - 1]) * (ox[i] - ox[i - 1]) + (oz[i] - oz[i - 1]) * (oz[i] - oz[i - 1]));
+	}
+	r.l = out;
+	r.rx.insert(r.rx.end(), ox.begin(), ox.end());
+	r.rz.insert(r.rz.end(), oz.begin(), oz.end());
+	double x0, z0, x1, z1;
+	r.l.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	const Rect a = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.rect = { std::min(r.rect.x0, a.x0), std::min(r.rect.y0, a.y0), std::max(r.rect.x1, a.x1),
+		std::max(r.rect.y1, a.y1) };
+	const double lead = GAP_M * 0.5;
+	const Rect b = g.rect_world(x0 - lead, z0 - lead, x1 + lead, z1 + lead);
+	r.sample_rect = { std::min(r.sample_rect.x0, b.x0), std::min(r.sample_rect.y0, b.y0),
+		std::max(r.sample_rect.x1, b.x1), std::max(r.sample_rect.y1, b.y1) };
+}
+
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
 		held_face(r, g, H0);
@@ -1475,6 +1635,7 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 				r.l.s[k] = total - d.s[d.n() - 1 - k];
 			}
 		}
+		straighten_faces(r, g, H0);
 		r.recv_river = -1;
 		r.recv_pond = -1;
 	}
