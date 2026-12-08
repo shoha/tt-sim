@@ -1089,6 +1089,7 @@ static bool river_line(const Prim &pr, River &r) {
 	int count = int((pr.d.size() - head) / 2);
 	std::vector<float> fit;
 	if (drawn) {
+		r.raw.assign(pts, pts + count * 2);
 		fit = condition_window(pts, count, r.hw);
 		pts = fit.data();
 		count = int(fit.size() / 2);
@@ -1616,8 +1617,135 @@ static void straighten_faces(River &r, const Grid &g, const float *H0) {
 		std::max(r.sample_rect.x1, b.x1), std::max(r.sample_rect.y1, b.y1) };
 }
 
+/// Card fall-slide (board 189, "still quite a bit of jitter around the falls"): the conditioner fits
+/// each point over a window of COND_WIN samples either side and the stations every COND_STATION_M, so
+/// the pen's points past a lip re-shaped the line above it: on the c film the pen turns west on the
+/// face and the lip slid 0.64 -> -0.41 -> -0.27 m in x (1.06 m, up to 0.17 m per send) while it drew,
+/// carrying the whole fall sideways. A drawn river (kind 18) whose pen has crossed the lip of a fall
+/// is conditioned in pieces split at each such lip, so the line up to a lip reads only the pen's
+/// points before it and holds still once the pen is past, held or settled alike (the derive stays
+/// stateless: the release lands where the held frames showed). A lip is found on the pen's own points
+/// resampled every RIVER_DS from the press (a prefix's samples never move): a step falling FACE_SLOPE
+/// or more whose face, straight on down the ledge (fall_facing) while the ground FACE_FOOT_M on falls
+/// FACE_MIN_DROP_M or more, drops FALL_MIN or more, and CHUTE_MAX_M or more or as steep as
+/// STEEP_STEP_SLOPE (straighten_faces' fall, not a chute). Each piece past one starts at its lip;
+/// straighten_faces then redraws the face.
+static void split_at_lip(River &r, const Grid &g, const float *H0) {
+	if (!r.anchored || r.raw.size() < 8) {
+		return;
+	}
+	const int count = int(r.raw.size() / 2);
+	const Line s = resample(r.raw.data(), count, RIVER_DS);
+	const int n = s.n();
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	const int win = std::max(1, int(std::floor(STEEP_STEP_WINDOW_M / RIVER_DS + 0.5)));
+	const int reach = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
+	const int foot_steps = int(std::ceil(FACE_FOOT_M / RIVER_DS - eps));
+	std::vector<int> lips;
+	// The hit test reads what the split read (River::rx): the pen's samples and each ray walked.
+	r.rx.insert(r.rx.end(), s.x.begin(), s.x.end());
+	r.rz.insert(r.rz.end(), s.z.begin(), s.z.end());
+	for (int i = 1; i + 1 < n; i++) {
+		const double top = ground(s.x[i], s.z[i]);
+		if (top - ground(s.x[i + 1], s.z[i + 1]) < FACE_SLOPE * RIVER_DS - eps) {
+			continue;
+		}
+		// Down the ledge (fall_facing, as straighten_faces runs the face), not along the pen: a pen
+		// crossing the lip obliquely walks the face at a slant that reads as a chute.
+		double dx, dz;
+		fall_facing(g, H0, s.x[i], s.z[i], r.hw, (s.x[i + 1] - s.x[i]) / RIVER_DS, (s.z[i + 1] - s.z[i]) / RIVER_DS, dx, dz);
+		// The face runs on while the ground FACE_FOOT_M further falls FACE_MIN_DROP_M or more
+		// (straighten_faces' ledge), so a drop further on is not this step's.
+		auto ray = [&](int m) {
+			const double x = s.x[i] + dx * RIVER_DS * m, z = s.z[i] + dz * RIVER_DS * m;
+			r.rx.push_back(x);
+			r.rz.push_back(z);
+			return ground(x, z);
+		};
+		int m = 1;
+		while (m < reach && ray(m) - ray(m + foot_steps) >= FACE_MIN_DROP_M - eps) {
+			m++;
+		}
+		double steep = 0.0;
+		for (int j = 0; j < m; j++) {
+			steep = std::max(steep, (ray(j) - ray(j + win)) / (win * RIVER_DS));
+		}
+		const double ledge = top - ray(m);
+		// A face the pen climbs out of again within GAP_M of its foot is a gap the fill bridges, as
+		// straighten_faces leaves it: no split.
+		bool gap = false;
+		for (int j = i + 1; j < n && s.s[j] - s.s[i] <= RIVER_DS * m + GAP_M + eps; j++) {
+			gap = gap || (s.s[j] - s.s[i] >= RIVER_DS * m - eps && ground(s.x[j], s.z[j]) > top - 0.5 * ledge);
+		}
+		if (!gap && m < reach && ledge >= FALL_MIN - eps && (ledge >= CHUTE_MAX_M - eps || steep >= STEEP_STEP_SLOPE - eps)) {
+			lips.push_back(i);
+			i += m; // the next fall starts past this one's face
+		}
+	}
+	{
+		double x0 = 1e30, z0 = 1e30, x1 = -1e30, z1 = -1e30;
+		for (size_t q = 0; q < r.rx.size(); q++) {
+			x0 = std::min(x0, r.rx[q]);
+			x1 = std::max(x1, r.rx[q]);
+			z0 = std::min(z0, r.rz[q]);
+			z1 = std::max(z1, r.rz[q]);
+		}
+		const Rect b = g.rect_world(x0, z0, x1, z1);
+		r.sample_rect = { std::min(r.sample_rect.x0, b.x0), std::min(r.sample_rect.y0, b.y0),
+			std::max(r.sample_rect.x1, b.x1), std::max(r.sample_rect.y1, b.y1) };
+	}
+	if (lips.empty()) {
+		return;
+	}
+	// Pieces of the pen's points split at each lip: each ends on the lip and the next starts on it.
+	std::vector<std::vector<float>> pieces(1);
+	double arc = 0.0;
+	size_t next = 0;
+	for (int k = 0; k < count; k++) {
+		if (k > 0) {
+			arc += std::hypot(double(r.raw[2 * k]) - r.raw[2 * k - 2], double(r.raw[2 * k + 1]) - r.raw[2 * k - 1]);
+		}
+		while (next < lips.size() && arc >= s.s[lips[next]] - 1e-6) {
+			const float lx = float(s.x[lips[next]]), lz = float(s.z[lips[next]]);
+			pieces.back().push_back(lx);
+			pieces.back().push_back(lz);
+			pieces.push_back({ lx, lz });
+			next++;
+		}
+		const std::vector<float> &cur = pieces.back();
+		if (cur.empty() ||
+				std::hypot(double(r.raw[2 * k]) - cur[cur.size() - 2], double(r.raw[2 * k + 1]) - cur[cur.size() - 1]) > 1e-4) {
+			pieces.back().push_back(r.raw[2 * k]);
+			pieces.back().push_back(r.raw[2 * k + 1]);
+		}
+	}
+	std::vector<float> line;
+	for (const std::vector<float> &p : pieces) {
+		if (p.size() < 4) {
+			continue; // a lip on the press or the tip: nothing to split
+		}
+		const std::vector<float> fit = condition_window(p.data(), int(p.size() / 2), r.hw);
+		const std::vector<float> c = chaikin(fit.data(), int(fit.size() / 2), 3);
+		line.insert(line.end(), c.begin() + (line.empty() ? 0 : 2), c.end());
+	}
+	if (line.size() < 4) {
+		return;
+	}
+	r.drawn = resample(line.data(), int(line.size() / 2), RIVER_DS);
+	r.rx.insert(r.rx.end(), r.drawn.x.begin(), r.drawn.x.end());
+	r.rz.insert(r.rz.end(), r.drawn.z.begin(), r.drawn.z.end());
+	double x0, z0, x1, z1;
+	r.drawn.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	const Rect ra = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.rect = { std::min(r.rect.x0, ra.x0), std::min(r.rect.y0, ra.y0), std::max(r.rect.x1, ra.x1),
+		std::max(r.rect.y1, ra.y1) };
+}
+
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
+		split_at_lip(r, g, H0);
 		held_face(r, g, H0);
 		const Line &d = r.drawn;
 		r.l = d;

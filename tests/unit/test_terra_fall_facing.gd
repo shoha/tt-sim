@@ -23,6 +23,11 @@ const MAX_FACING_STEP_DEG := 1.0
 ## heading (the pool no longer overshoots the turning stroke by 0.8 m nor carves a pit 3 m past it,
 ## at the price of one 0.1 m sample more step-back measured along the turn).
 const MAX_FRONT_BACK_M := 0.35
+## The drawn lip (card fall-slide): still once the pen is this far past it, a step under this while
+## the pen crosses it.
+const MAX_LIP_PEN_M := 1.0
+const MAX_LIP_STEP_PAST_M := 0.03
+const MAX_LIP_STEP_M := 0.16
 
 var _frames: Array[Dictionary] = []
 
@@ -66,6 +71,34 @@ func test_the_held_fall_keeps_its_facing_as_the_pen_crosses_the_lip() -> void:
 	assert_gt(first, -1, "the fall lands while the pen draws")
 	assert_lt(hi - lo, MAX_FACING_SWING_DEG, "the fall's facing stays put while the pen draws")
 	assert_lt(worst, MAX_FACING_STEP_DEG, "the fall's facing never jumps between sends")
+
+
+## Card fall-slide (board 189): the drawn lip holds still once the pen has reached it and is
+## MAX_LIP_PEN_M past it. Before the conditioner was split at the lip, the pen turning west on the
+## face slid the lip 1.06 m in x (up to 0.17 m per send); measured after: 0.000 m with the pen past,
+## 0.14 m at most per send while the pen nears and crosses it (the look-ahead's lip).
+func test_the_held_lip_stays_put_once_the_pen_is_past() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var past := 0.0
+	var any := 0.0
+	var prev := Vector2.INF
+	var reached := false
+	for fr in _walk():
+		if not fr["fall"]:
+			continue
+		var lip: Vector2 = fr["lip"]
+		reached = reached or lip.distance_to(fr["tip"]) < 0.5 * MAX_LIP_PEN_M
+		if prev != Vector2.INF:
+			var step := prev.distance_to(lip)
+			any = maxf(any, step)
+			if reached and lip.distance_to(fr["tip"]) > MAX_LIP_PEN_M:
+				past = maxf(past, step)
+		prev = lip
+	gut.p("fall lip: max step %.3f m, %.3f m with the pen past it" % [any, past])
+	assert_lt(past, MAX_LIP_STEP_PAST_M, "the lip holds still once the pen is past it")
+	assert_lt(any, MAX_LIP_STEP_M, "the lip never jumps while the pen crosses it")
 
 
 func test_the_held_front_never_pulls_back_along_the_stroke() -> void:
@@ -138,6 +171,8 @@ func _walk() -> Array[Dictionary]:
 				"facing": rad_to_deg(atan2(v.y, v.x)) if has else 0.0,
 				"bottom": fl[5] if has else 0.0,
 				"front": front,
+				"lip": run[0] if run.size() == 2 else Vector2.ZERO,
+				"tip": pts[n - 1],
 			}
 		)
 	TerraCore.set_held_hold(false)

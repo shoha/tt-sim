@@ -158,6 +158,7 @@ struct Fall {
 struct River {
 	int id = 0;
 	Line drawn; // the author's line, resampled, as drawn
+	std::vector<float> raw; // kind 18: the pen's points before the conditioner (xz pairs; split_at_lip)
 	Line l; // the line downstream (a kind 4 course flipped when drawn uphill; kind 18 as drawn)
 	double hw = 1.0, depth = 0.5;
 	std::vector<float> level; // per point of l

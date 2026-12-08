@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 42 the fall runs down the ledge";
+	return "terra 43 the held fall stays put";
 }
 
 void TerraDerive::set_hold(bool on) {
