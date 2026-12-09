@@ -6,9 +6,11 @@ extends SceneTree
 ##       [--films user://render_jobs/river_testbed] [--cases c,perp] [--arms off,on] [--no-replay]
 ##       [--no-sheets]
 ## Columns (frame numbers are the film's; px are 1280 x 720 pixels, counted on a nearest 1/4 grid):
-##   lip>full   ms from the pen crossing the lip (its hit drops LIP_DROP_M below its highest point
-##              so far) to the first drawn step's weight reaching 1 (the full curtain); "-" when no
-##              lip or no full weight. lip>fall: to the painted field's first fall record.
+##   lip>full   ms from the pen crossing the lip (its last recorded point reaching the first fall
+##              record's brink along its facing; with no record, its hit dropping LIP_DROP_M below
+##              its highest point) to the first drawn step's weight reaching 1 (the full
+##              curtain); "-" when no lip or no full weight. lip>fall: to the painted
+##              field's first fall record.
 ##   falls      the most fall records and drawn steps seen (a two-ledge stroke should reach 2).
 ##   bare       frames, from the press to 1.5 s after the release, with more than BARE_FRAC of the
 ##              final water outline showing carved bare ground (brown, changed from the ground
@@ -276,20 +278,33 @@ func _is_bare(r: int, g: int, b: int) -> bool:
 	return r > b + 20 and r >= g - 5 and maxi(r, maxi(g, b)) < 230
 
 
-## Lip and curtain times and fall counts from view.txt.
+## Lip and curtain times and fall counts from view.txt. Card river-drape: the lip is the first held
+## frame whose pen's last recorded point stands on or past the brink (the first fall record's point,
+## along its facing); before, it was the pen hit's height dropping, which on c, perp and wig came 1
+## to 4 s before the pen reached the brink. A film with no fall record keeps the old rule. With a
+## record the fall and the full curtain count from the press, so a curtain whole before the pen's
+## recorded point crosses (the record lands on the pointer's crossing) reads negative.
 func _view(dir: String, t: Dictionary, m: Dictionary) -> void:
 	var st: PackedInt64Array = t["stamps"]
+	var lines := FileAccess.get_file_as_string(dir.path_join("view.txt")).split("\n", false)
+	var brink := _brink(lines)
 	var top := -INF
 	var lip := -1
 	var full := -1
 	var fall := -1
 	var falls := 0
 	var steps := 0
-	for line in FileAccess.get_file_as_string(dir.path_join("view.txt")).split("\n", false):
+	for line in lines:
 		var p := line.split(" ")
 		var fr := int(p[0])
+		var held: bool = fr >= t["press"] and fr < t["release"]
+		var pen := p.find("pen")
+		if not brink.is_empty() and held and lip < 0 and pen >= 0 and p[pen + 1] != "-":
+			var at := Vector2(float(p[pen + 1]), float(p[pen + 2]))
+			if (at - (brink["at"] as Vector2)).dot(brink["dir"]) >= 0.0:
+				lip = fr
 		var hit := p.find("hit")
-		if hit >= 0 and fr >= t["press"] and fr < t["release"]:
+		if brink.is_empty() and hit >= 0 and held:
 			var y := float(p[hit + 3])
 			top = maxf(top, y)
 			if lip < 0 and y < top - LIP_DROP_M:
@@ -297,18 +312,35 @@ func _view(dir: String, t: Dictionary, m: Dictionary) -> void:
 		var fi := p.find("falls")
 		if fi >= 0:
 			falls = maxi(falls, int(p[fi + 1]))
-			if lip >= 0 and fall < 0 and int(p[fi + 1]) > 0:
+			if (lip >= 0 or not brink.is_empty()) and fall < 0 and int(p[fi + 1]) > 0:
 				fall = fr
 		var wi := p.find("w")
 		if wi >= 0:
 			steps = maxi(steps, int(p[wi + 3]))
-			if lip >= 0 and full < 0 and float(p[wi + 1]) >= 0.999:
+			var early: bool = not brink.is_empty() and fr >= t["press"]
+			if (lip >= 0 or early) and full < 0 and float(p[wi + 1]) >= 0.999:
 				full = fr
 	m["falls"] = falls
 	m["steps"] = steps
 	m["lip"] = lip
 	m["lip_full"] = "%d" % ((st[full] - st[lip]) / 1000) if lip >= 0 and full >= 0 else "-"
 	m["lip_fall"] = "%d" % ((st[fall] - st[lip]) / 1000) if lip >= 0 and fall >= 0 else "-"
+
+
+## The first fall record's brink in view.txt's `lines`: {"at": its point, "dir": its facing}, or {}.
+func _brink(lines: PackedStringArray) -> Dictionary:
+	for line in lines:
+		var p := line.split(" ")
+		var fi := p.find("falls")
+		var fa := p.find("facing")
+		var ai := p.find("at")
+		if fi >= 0 and int(p[fi + 1]) > 0 and fa >= 0 and ai >= 0:
+			var deg := deg_to_rad(float(p[fa + 1]))
+			return {
+				"at": Vector2(float(p[ai + 1]), float(p[ai + 2])),
+				"dir": Vector2(cos(deg), sin(deg)),
+			}
+	return {}
 
 
 func _derive(dir: String) -> String:
