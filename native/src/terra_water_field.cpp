@@ -17,6 +17,7 @@
 // The surface of a sample reads only its own ground, level and the rivers' rasters, so a rect
 // refill equals a whole one over the rect. Reads nothing of the derive, so it runs on any thread.
 #include "terra_derive.h"
+#include "terra_stages.h"
 
 #include <algorithm>
 #include <cmath>
@@ -55,7 +56,35 @@ constexpr double BRINK_EDGE_M = 0.75;
 constexpr double DRAPE0_M = 0.12;
 constexpr double DRAPE1_M = 0.57;
 constexpr double DRAPE_FILM_M = 0.06;
-constexpr double DRAPE_WHITE = 0.75;
+constexpr double DRAPE_WHITE = 1.0;
+
+// Card river-dome: the drape keeps pouring after the record lands. The first record of a forming fall
+// comes at a low weight (scene c: w 0.10), where the table's lip shape stands only behind the fall's
+// front (fall_front) and the line's level stood over the rest of the face: a glassy blue dome over the
+// ledge for one to three frames between the cap's pour and the curtain. Ahead of the front a sample on
+// the face pours the same way (DRAPE0_M to DRAPE1_M under the lip's ground, `forming_pour`), so the
+// pour hands over to the curtain as the front runs down the face. Past the foot it fades over
+// DRAPE_FOOT_M (the pool's own level stands there).
+constexpr double DRAPE_FOOT_M = 0.5;
+
+// How much a forming fall's face pours at sample point `p` (arc `s` in the brink frame, ground `g`):
+// `lips` six floats per fall (brink_arc), `weights` each fall's weight, `lip_h` the ground at each lip.
+inline double forming_pour(const PackedFloat32Array &lips, const PackedFloat32Array &weights,
+		const std::vector<double> &lip_h, double s, double g) {
+	double pour = 0.0;
+	for (int64_t q = 0; q + 5 < lips.size() && q / 6 < weights.size(); q += 6) {
+		const double w = weights[q / 6];
+		const double lip = lips[q], foot = lips[q + 1];
+		if (w >= 1.0 || s < lip - FALL_FRONT_BACK_M || s > foot + DRAPE_FOOT_M) {
+			continue;
+		}
+		const double ahead = 1.0 - fall_front(s, lip, foot - lip, w);
+		const double fell = Math::smoothstep(DRAPE0_M, DRAPE1_M, lip_h[size_t(q / 6)] - g);
+		const double tail = 1.0 - Math::smoothstep(foot, foot + DRAPE_FOOT_M, s);
+		pour = std::max(pour, ahead * fell * tail);
+	}
+	return pour;
+}
 
 // The arc the table is read at for sample point `p` of arc `s`; `lips` holds six floats per fall
 // (lip arc, foot arc, lip x, z, facing x, z; TerraWaterField._lips).
@@ -179,6 +208,14 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 		const bool drape = bool(rv.get("drape", false));
 		const Vector2 tip = pts[segs + 1];
 		const double tip_h = drape ? double(c_ground(h, origin, step, nx, nz, tip)) : 0.0;
+		// Card river-dome: each fall's weight, and the ground at its lip, for forming_pour.
+		const PackedFloat32Array lip_w = rv.get("lip_w", PackedFloat32Array());
+		std::vector<double> lip_h;
+		bool forming = false;
+		for (int64_t q = 0; q + 5 < lips.size() && q / 6 < lip_w.size(); q += 6) {
+			lip_h.push_back(double(c_ground(h, origin, step, nx, nz, Vector2(lips[q + 2], lips[q + 3]))));
+			forming = forming || lip_w[q / 6] < 1.0f;
+		}
 		for (int j = 0; j < cells.size.y; j++) {
 			for (int i = 0; i < cells.size.x; i++) {
 				const int k = j * cells.size.x + i;
@@ -218,7 +255,10 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				}
 				best = surf;
 				// The drape: a cap sample over the face pours (see DRAPE0_M).
-				const double pour = drape && past ? Math::smoothstep(DRAPE0_M, DRAPE1_M, tip_h - double(h[at])) : 0.0;
+				double pour = drape && past ? Math::smoothstep(DRAPE0_M, DRAPE1_M, tip_h - double(h[at])) : 0.0;
+				if (forming) {
+					pour = std::max(pour, forming_pour(lips, lip_w, lip_h, sl, double(h[at])));
+				}
 				const float drawn = pour > 0.0
 						? float(Math::lerp(double(surf), std::min(double(surf), double(h[at]) + DRAPE_FILM_M), pour))
 						: surf;

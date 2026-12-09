@@ -363,6 +363,8 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 		ras["lips"] = river.get("lips", PackedFloat32Array())
 		# Card river-drape2: before its first fall record a profile river's cap pours over a face.
 		ras["drape"] = river.has("lips") and (ras["lips"] as PackedFloat32Array).is_empty()
+		# Card river-dome: and a forming fall's face pours ahead of its front (the weights, per lip).
+		ras["lip_w"] = river.get("step_w", PackedFloat32Array())
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
 		list.append(ras)

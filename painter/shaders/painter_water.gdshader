@@ -445,6 +445,11 @@ varying vec4 v_f2;
 // field's own ground: a bare bank is the lap's edge, not a second white line along it.
 const float WRAP_LIFT_LO = 0.06;
 const float WRAP_LIFT_HI = 0.16;
+// Card river-dome: the field knows its ground only on its grid, so where that ground is steep the
+// bilinear read at the hit lies up to a cell's change of it off the real rock: the lift threshold
+// rises by WRAP_STEEP_K times the ground's change over one cell there. Without it a fall's curtain
+// drew a dashed white hairline down its side, the wrap firing on the gorge wall behind it.
+const float WRAP_STEEP_K = 1.5;
 varying flat float v_rings;
 varying float v_wob;
 // The white water: how much the energy whitens, the blob size (m).
@@ -1560,7 +1565,11 @@ if (fieldv && (shade_opt & 4) != 0) {
 		vec3 hit = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
 		vec2 tch = (hit.xz - p + v_mp - fld_origin) * fld_inv_step + 0.5;
 		float lift = texture(fld_a, tch / fld_dim).r - (world_pos.y - hit.y);
-		edge_foam *= smoothstep(WRAP_LIFT_LO, WRAP_LIFT_HI, lift);
+		// The ground's change over a cell there (central differences, two cells apart).
+		float gx = texture(fld_a, (tch + vec2(1.0, 0.0)) / fld_dim).r - texture(fld_a, (tch - vec2(1.0, 0.0)) / fld_dim).r;
+		float gz = texture(fld_a, (tch + vec2(0.0, 1.0)) / fld_dim).r - texture(fld_a, (tch - vec2(0.0, 1.0)) / fld_dim).r;
+		float bed_err = WRAP_STEEP_K * 0.5 * length(vec2(gx, gz));
+		edge_foam *= smoothstep(WRAP_LIFT_LO + bed_err, WRAP_LIFT_HI + bed_err, lift);
 	}
 #endif
 #endif
