@@ -472,6 +472,19 @@ const float FACE_KEEP_GEO = 0.85;
 const float FACE_BODY_FOAM = 0.55;
 const float FACE_BODY_TINT = 0.6;
 const float FACE_BODY_A = 0.88;
+// Card river-milk: the milky body and the wider white are the FORMING face's look (no glassy box
+// while the record is young); as the fall's energy comes up with its record the face relaxes,
+// continuously, toward the settled look: luminous blue-teal water between bold white columns. The
+// settle weight is the field's energy on the face (fa.y, before the shore fade) from FACE_SETTLE_LO
+// to FACE_SETTLE_HI; a settled face keeps FACE_BODY_SETTLED of the body and FACE_KEEP_SETTLED of
+// the energy (the old face 0.62), and its body turns from the milky tone to a luminous teal (the lit
+// tone toward the shallow one by FACE_TEAL_SHALLOW): bright water between the columns, neither milk
+// nor the cliff showing grey through glass.
+const float FACE_SETTLE_LO = 0.35;
+const float FACE_SETTLE_HI = 0.9;
+const float FACE_BODY_SETTLED = 0.5;
+const float FACE_KEEP_SETTLED = 0.62;
+const float FACE_TEAL_SHALLOW = 0.4;
 // Live water (card water-tiles-build, WaterGrid): a tile of a held Water stroke's water drawn with
 // this material. wg_on per instance (only the grid's tiles); wg_layers the derive's kind 7 layer
 // per tile (R the level, G the depth), wg_tiles_x the derive's tiles across. The vertex stands at
@@ -1348,8 +1361,11 @@ if (fieldv && (shade_opt & 4) != 0) {
 	// under its white columns, so water hanging over a drop never reads as clear glass with the cliff
 	// showing through it, however deep it stands there (a forming fall's sheet stood a metre off its
 	// face: a glassy box with white outlines for 0.2 s).
-	float face_body = curtain * p_face_geo;
-	x = mix(x, mix(p_lit, p_foam, FACE_BODY_FOAM), face_body * FACE_BODY_TINT);
+	float face_settle = smoothstep(FACE_SETTLE_LO, FACE_SETTLE_HI, clamp(fa.y * p_white, 0.0, 1.0));
+	float face_body = curtain * p_face_geo * mix(1.0, FACE_BODY_SETTLED, face_settle);
+	// (card river-milk: the forming face milky, the settled one luminous teal; see FACE_SETTLE_*)
+	vec3 face_tone = mix(mix(p_lit, p_foam, FACE_BODY_FOAM), mix(p_lit, p_shallow, FACE_TEAL_SHALLOW), face_settle);
+	x = mix(x, face_tone, face_body * FACE_BODY_TINT);
 	a = max(a, face_body * FACE_BODY_A);
 
 	// ---- Whites -----------------------------------------------------------------------------
@@ -1645,7 +1661,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 		// On the face the white thins to streaks; the brink and the foot keep it full. The geometric face
 		// keeps more (FACE_KEEP_GEO): broad white columns with blue between from its first frame, where
 		// the old one drew thin streaks over glass until the foot's white floor came with the record.
-		float en_c = mix(en, en * mix(0.62, FACE_KEEP_GEO, p_face_geo), curtain);
+		float face_keep = mix(FACE_KEEP_GEO, FACE_KEEP_SETTLED, face_settle);
+		float en_c = mix(en, en * mix(0.62, face_keep, p_face_geo), curtain);
 		// A white floor on the lower face: the sheet breaks into foam towards the foot, and its reach
 		// below the foot is a tongue length that varies smoothly across the flow (a value noise, not a
 		// hash per column: a hash steps between columns and its edge ends in cusps) and drifts on the
