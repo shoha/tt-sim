@@ -68,6 +68,18 @@ constexpr double DRAPE_FILM_M = 0.06;
 // DRAPE_FOOT_M (the pool's own level stands there).
 constexpr double DRAPE_FOOT_M = 0.5;
 
+// Card river-pour: the whole face pours while the fall forms, behind its front too. Behind the front
+// the table's level (the line blended toward the soft lip by the weight) stood off the face over the
+// part-cut ledge: a square white box with a flat bottom in mid air at weight 0.3, then a pale glassy
+// dome bulging out over the curtain for three or four frames as the weight went 0.4 to 0.8 (scene c,
+// river-next film +82..+86). Poured, every sample of the face is a film over its own ground, so the
+// forming curtain hugs the face and the shader whitens it by its steepness from the first frame. The
+// pour hands over to the table's curtain as the weight goes POUR_HAND0 to 1: any table level blended
+// part way stands the dome (0.7 left one glassy dome frame at weight 0.93), so the hand-over is late.
+constexpr double POUR_HAND0 = 0.95;
+// The pour reaches whole this far past the lip (brink frame arc), from nothing at the lip.
+constexpr double POUR_LIP_M = 0.3;
+
 // How much a forming fall's face pours at sample point `p` (arc `s` in the brink frame, ground `g`):
 // `lips` six floats per fall (brink_arc), `weights` each fall's weight, `lip_h` the ground at each lip.
 inline double forming_pour(const PackedFloat32Array &lips, const PackedFloat32Array &weights,
@@ -80,9 +92,14 @@ inline double forming_pour(const PackedFloat32Array &lips, const PackedFloat32Ar
 			continue;
 		}
 		const double ahead = 1.0 - fall_front(s, lip, foot - lip, w);
-		const double fell = Math::smoothstep(DRAPE0_M, DRAPE1_M, lip_h[size_t(q / 6)] - g);
+		const double hand = 1.0 - Math::smoothstep(POUR_HAND0, 1.0, w);
+		// Over the face: ground well under the lip's, or (card river-pour) past the lip in the brink
+		// frame. The lip's ground is the channel's carved bed, and the forming carve cuts the face only
+		// part way, so by the ground alone most of the face's top stood at the table's level.
+		const double fell = std::max(Math::smoothstep(DRAPE0_M, DRAPE1_M, lip_h[size_t(q / 6)] - g),
+				Math::smoothstep(lip, lip + POUR_LIP_M, s));
 		const double tail = 1.0 - Math::smoothstep(foot, foot + DRAPE_FOOT_M, s);
-		pour = std::max(pour, ahead * fell * tail);
+		pour = std::max(pour, std::max(ahead, hand) * fell * tail);
 	}
 	return pour;
 }
