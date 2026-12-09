@@ -18,7 +18,7 @@
     {"op": "look_at", "at": [0, -2]},
     {"op": "stroke", "mode": "sculpt", "tile": "tier", "radius": 3.0, "speed": 6.0, "keep_active": true, "points": [[-8, -17], [8, -17], [8, -13], [-8, -13], [-8, -9], [8, -9], [8, -5], [-8, -5], [-8, -1], [8, -1]]},
     {"op": "wait_ready", "settle": 1.0},
-    {"op": "stroke", "mode": "sculpt", "tile": "tier", "radius": 3.0, "speed": 6.0, "keep_active": true, "points": [[-8, -17], [8, -17], [8, -13], [-8, -13]]},
+    {"op": "stroke", "mode": "sculpt", "tile": "tier", "radius": 3.0, "speed": 6.0, "keep_active": true, "points": [[0, -12], [-7, -12], [-7, -15], [7, -15], [7, -12], [0, -12]]},
     {"op": "wait_ready", "settle": 1.0},
     {"op": "zoom", "size": 24.0},
     {"op": "settle"},
