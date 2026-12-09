@@ -777,18 +777,28 @@ it showed vanished in one frame with no word (river-explore's extend film). Now
 what stays, a small pool or spring, and an undo takes it back. A click with no drag leaves the same
 small pool.
 
-Redraw merge (card river-gesture; a spike behind `TerraRiverMerge.on`, default off). A river drawn
-along a drawn river already there (60 % of its points within that river's half-width) merges into it
-at the release, as edits of the stroke's own gesture (`TerraWaterLive._merge`): the stroke's
-primitive is removed and the old river's line replaced by the old line up to the stroke's start, the
-stroke (turned round when drawn against the old flow), and the old line on from its end; the width is
-the wider, the depth the old river's. The derive stays a pure function of the document and a peer
-applies the same edits. While the stroke is held it still draws as a second river; the merge lands
-at the release. Off, a redraw lays a second river over the first (doubled fall, dark patch at its
-foot). Filmed on (river-gesture): the merge lands (one drawn river in the document, the peer rebuild
-equal) but the merged river still settles with the doubled-width curtain and the dark patch, and a
-reversed redraw is worse (a slab over a pit beside the curtain, two parallel lower channels); why the
-single merged river derives wide is not found yet, so the switch stays off.
+Redraw merge (card river-gesture's spike, the default since card river-merge; `TerraRiverMerge.on`
+is the A/B switch). A river drawn along a drawn river already there edits that river instead of
+laying a second one over it, as edits of the stroke's own gesture, so undo takes it back whole, the
+derive stays a pure function of the document and a peer applies the same edits:
+- Pressed inside a river (`TerraRiverMerge.river_at`: within the two half-widths of its line), the
+  stroke edits that river from its first held frame (`TerraWaterLive._merged`): each frame sends the
+  river with the line so far spliced in (the old line up to the stroke's start, the stroke turned
+  round when drawn against the old flow, the old line on from its end; the wider width, the old
+  depth). Nothing is sent until the line is `StrokePath.MIN_LENGTH_M` long, so a click in a river
+  changes nothing. A line carried on past an end extends the river; one that leaves it sideways
+  (under 60 % of its points within reach or past an end, `share_along`) puts the river back and goes
+  on as a river of its own, so a branch drawn out of a river still works. No held hold while merging.
+- Pressed outside and run along a river (60 % of its points within reach, `merge_of`), the merge
+  lands at the release (`TerraWaterLive._merge`): the stroke's primitive removed, the old line
+  replaced.
+Why the spike still showed two falls (card river-merge, probed with a dump of the document and
+fresh derives per primitive): the derive was never doubled; its merge ran only at the release, so
+the held stroke was a second river all the way down, and the testbed's screen driver laid the
+second stroke on the plane of its press's ground, the first river's carved bed, 2-3 m off the first
+stroke on the plateau, so the merged fall moved 1.9 m and the reversed redraw did not merge at all.
+The reach is the two half-widths added for the same reason a hand gives: the pointer meets the bed
+under the water, a metre off the surface it traces.
 
 A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass

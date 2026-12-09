@@ -1,22 +1,31 @@
 class_name TerraRiverMerge
 extends RefCounted
-## A river drawn along a river already there merges into it (card river-gesture, item 3; a spike
-## behind `on`, default off). Drawn twice along one line, the document held two drawn rivers (kind
-## 18) over each other: the derive solved both, the upper pool swelled, the fall doubled in width
-## and a dark carved patch stayed at its foot.
+## A river drawn along a river already there merges into it (card river-gesture item 3, made the
+## default by card river-merge). Drawn twice along one line, the document held two drawn rivers
+## (kind 18) over each other: the derive solved both, the upper pool swelled, the fall doubled in
+## width and a dark carved patch stayed at its foot.
 ##
-## Where it happens: at the stroke's commit, in the document, as edits of the stroke's own gesture
-## (TerraWaterLive.end_river): the new river's primitive is removed and the old one's line is
-## replaced by the merged line. So the merge is one history entry with the stroke (undo takes both
-## back), and a peer applies the same edits as the host (nothing is decided in the derive, so the
-## derive stays a pure function of the document).
+## Where it happens: in the document, as edits of the stroke's own gesture, so the merge is one
+## history entry with the stroke (undo takes it back) and a peer applies the same edits as the host
+## (nothing is decided in the derive, which stays a pure function of the document). Two ways in:
+## - pressed inside a river (river_at), the stroke edits that river from its first held frame
+##   (TerraWaterLive._merged): every frame sends the river with the line so far spliced in, so no
+##   second river is ever drawn, held or settled. A line that leaves the river puts it back and
+##   goes on as a river of its own (a branch drawn out of a river).
+## - pressed outside and run along a river (merge_of, at the release, TerraWaterLive._merge): the
+##   stroke's primitive is removed and the old river's line replaced by the merged line.
+## Card river-merge found why the spike's film still showed two falls: its merge ran only at the
+## release, so the held stroke was a second river all the way down, and the testbed's screen
+## driver drew the second stroke 2-3 m off the first (it lays the stroke on the plane of the
+## press's ground, which the first river had carved), so the reversed redraw was never merged.
 ##
 ## The rule (pure, map XZ): the new line merges into the drawn river it runs along, the one with the
-## largest share of its points within that river's half-width (or its own, the wider), at least
-## SHARE_MIN. Its direction is read against the old line's (the sum of its segments along the old
-## tangent) and a reversed stroke is turned round, so the old river's flow is kept. The merged line
-## is the old line up to the stroke's start, the stroke, and the old line on from its end, the old
-## points within a half-width of each splice dropped so the joins do not kink; a stroke that runs
+## largest share of its points within reach (reach_of: the two half-widths, the bands overlap), at
+## least SHARE_MIN. Its direction is read against the old line's (the sum of its segments along
+## the old tangent) and a reversed stroke is turned round, so the old river's flow is kept. The
+## merged line is the old line up to the stroke's start, the stroke, and the old line on from its
+## end, the old points within a half-width of each splice dropped so the joins do not kink; a stroke
+## that runs
 ## past either end of the old river extends it there. The width is the wider of the two, the depth
 ## the old river's. A tributary that only touches the river at its end has a small share and stays
 ## its own river.
@@ -25,7 +34,7 @@ extends RefCounted
 const SHARE_MIN := 0.6
 
 ## The switch (the film's A/B; off: a stroke along a river adds a second river, as before).
-static var on := false
+static var on := true
 
 
 ## The merge of a drawn river `new_points` (map XZ, flow order as drawn) of half-width `new_hw`
@@ -45,22 +54,63 @@ static func merge_of(
 		var old := points_of(data)
 		if old.size() < 2:
 			continue
-		var reach := maxf(data[0] * 0.5, new_hw)
-		var share := share_within(new_points, old, reach)
+		var share := share_within(new_points, old, reach_of(data, new_hw))
 		if share >= best_share:
 			best_share = share
-			best = {"id": int(p.id), "data": data, "old": old}
+			best = {"id": int(p.id), "data": data}
 	if best.is_empty():
 		return {}
-	var old_data: PackedFloat32Array = best.data
+	var out := merge_into(best.data, new_points, new_hw)
+	return {} if out.is_empty() else {"id": int(best.id), "data": out}
+
+
+## The drawn river (kind 18) of `terra` whose band holds map point `p`, for a stroke of half-width
+## `new_hw` pressed there (the nearest by distance less reach), or -1. A stroke pressed inside a
+## river edits that river from its first frame (TerraWaterLive). Pure.
+static func river_at(terra: TerraDoc, p: Vector2, new_hw: float) -> int:
+	var best := -1
+	var best_gap := 0.0
+	for prim: Dictionary in terra.prims:
+		if int(prim.kind) != TerraCore.RIVER_DRAWN or TerraDoc.is_muted(prim):
+			continue
+		var data: PackedFloat32Array = prim.data
+		var line := points_of(data)
+		if line.size() < 2:
+			continue
+		var gap := _project(line, p).y - reach_of(data, new_hw)
+		if gap <= best_gap:
+			best_gap = gap
+			best = int(prim.id)
+	return best
+
+
+## The reach within which a stroke of half-width `new_hw` runs along the river `data`: the two
+## half-widths added, so the stroke's band overlaps the river's (overlapping bands are what drew
+## the double river). A hand tracing a river wobbles and the pointer meets the bed under the
+## water, so the stroke's centre line is often a metre off the river's. Pure.
+static func reach_of(data: PackedFloat32Array, new_hw: float) -> float:
+	return data[0] * 0.5 + new_hw
+
+
+## The merged data of the river `old_data` (kind 18) and a stroke `new_points` of half-width
+## `new_hw` (see the header), or an empty array when the stroke does not run along it (a share
+## under SHARE_MIN) or doubles back on itself along it. Pure.
+static func merge_into(
+	old_data: PackedFloat32Array, new_points: PackedVector2Array, new_hw: float
+) -> PackedFloat32Array:
+	var old := points_of(old_data)
+	if old.size() < 2 or new_points.size() < 2:
+		return PackedFloat32Array()
+	if share_along(new_points, old, reach_of(old_data, new_hw)) < SHARE_MIN:
+		return PackedFloat32Array()
 	var hw := maxf(old_data[0] * 0.5, new_hw)
-	var line := merged_line(best.old, new_points, hw)
+	var line := merged_line(old, new_points, hw)
 	if line.size() < 2:
-		return {}
+		return PackedFloat32Array()
 	var out := PackedFloat32Array([2.0 * hw, old_data[1], old_data[2]])
 	for q in line:
 		out.append_array([q.x, q.y])
-	return {"id": int(best.id), "data": out}
+	return out
 
 
 ## The share of `points` within `reach` of the polyline `line`. Pure.
@@ -70,6 +120,21 @@ static func share_within(
 	var n := 0
 	for q in points:
 		if _project(line, q).y <= reach:
+			n += 1
+	return float(n) / float(maxi(points.size(), 1))
+
+
+## The share of `points` that run along the polyline `line`: within `reach` of it, or past one of
+## its ends (a stroke that carries a river on past its end extends it; only points beside the
+## river's run, a branch, count against). Pure.
+static func share_along(
+	points: PackedVector2Array, line: PackedVector2Array, reach: float
+) -> float:
+	var total := _arcs(line)[line.size() - 1]
+	var n := 0
+	for q in points:
+		var at := _project(line, q)
+		if at.y <= reach or at.x <= 1e-3 or at.x >= total - 1e-3:
 			n += 1
 	return float(n) / float(maxi(points.size(), 1))
 

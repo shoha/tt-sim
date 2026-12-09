@@ -30,6 +30,8 @@ var only: PackedStringArray = []
 var full: bool = false
 var _i: int = -1
 var _state: Dictionary = {}
+## The last screen stroke's plane height (`"plane": "last"`, _aim).
+var _last_plane_y := NAN
 var _log: PackedStringArray = []
 var _last_usec: int = 0
 var _recording: bool = false
@@ -694,7 +696,10 @@ func _stroke(step: Dictionary) -> bool:
 ## `"driver": "screen"` it moves as a hand does: the points lie on the flat plane of the press's
 ## ground, so the screen pointer runs on along the stroke at a steady pace and never back up the
 ## screen where the line climbs a wall the camera cannot see (spike fall-driver: the world driver's
-## pointer moved back up while its target climbed a bank's hidden inner wall).
+## pointer moved back up while its target climbed a bank's hidden inner wall). With `"plane":
+## "last"` a screen stroke lies on the previous screen stroke's plane, so a stroke drawn over an
+## earlier one runs where the hand ran on screen (card river-merge: pressed in a river the first
+## stroke carved, the press's ground is the bed, and the stroke landed 2-3 m off the first).
 func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> void:
 	var world := _point_at(points, dist)
 	if String(step.get("driver", "world")) != "screen":
@@ -706,6 +711,9 @@ func _aim(brush: BrushTool, step: Dictionary, points: Array, dist: float) -> voi
 		var c := ctrl()
 		var sculpt := c != null and c.editor != null and c.editor.can_sculpt()
 		_state.plane_y = brush.pointer_ground_height_at(start) if sculpt else 0.0
+		if String(step.get("plane", "")) == "last" and not is_nan(_last_plane_y):
+			_state.plane_y = _last_plane_y
+		_last_plane_y = _state.plane_y
 		var end := _point_at(points, _length(points))
 		var from := cam.unproject_position(Vector3(start.x, _state.plane_y, start.z))
 		var to := cam.unproject_position(Vector3(end.x, _state.plane_y, end.z))

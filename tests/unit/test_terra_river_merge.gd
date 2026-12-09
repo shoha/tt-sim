@@ -72,6 +72,37 @@ func test_the_stroke_itself_is_skipped() -> void:
 	assert_eq(TerraRiverMerge.merge_of(terra, old, 1.5, int(terra.prims[0].id)), {})
 
 
+func test_a_press_inside_a_river_finds_it() -> void:
+	var terra := _terra_with(_river(Array(_line(Vector2(0, -20), Vector2(0, 20), 21))))
+	var id := int(terra.prims[0].id)
+	assert_eq(TerraRiverMerge.river_at(terra, Vector2(1.0, 3.0), 0.5), id, "inside the band")
+	assert_eq(TerraRiverMerge.river_at(terra, Vector2(1.9, 3.0), 0.5), id, "within the reach")
+	assert_eq(TerraRiverMerge.river_at(terra, Vector2(4.0, 3.0), 0.5), -1, "beside it")
+
+
+func test_a_stroke_a_metre_off_still_merges() -> void:
+	# A hand tracing a river meets the bed under the water: its line runs a metre or so off.
+	var old := _river(Array(_line(Vector2(0, -20), Vector2(0, 20), 21)))
+	var out := TerraRiverMerge.merge_into(old, _line(Vector2(2.2, -8), Vector2(2.2, 8), 9), 1.5)
+	assert_false(out.is_empty(), "the two bands overlap: one river")
+	assert_eq(out[0], 3.0, "the width kept")
+
+
+func test_a_stroke_on_past_the_end_stays_merged() -> void:
+	var old := _river(Array(_line(Vector2(0, -20), Vector2(0, 0), 11)))
+	var out := TerraRiverMerge.merge_into(old, _line(Vector2(0, -3), Vector2(0, 15), 19), 1.5)
+	assert_false(out.is_empty(), "carrying the river on is an extension, not a branch")
+	var line := TerraRiverMerge.points_of(out)
+	assert_eq(line[0], Vector2(0, -20))
+	assert_eq(line[line.size() - 1], Vector2(0, 15))
+
+
+func test_a_branch_out_of_the_river_leaves_it() -> void:
+	var old := _river(Array(_line(Vector2(0, -20), Vector2(0, 20), 21)))
+	var branch := _line(Vector2(0, 0), Vector2(-12, 2), 13)
+	assert_true(TerraRiverMerge.merge_into(old, branch, 1.5).is_empty(), "a branch is its own")
+
+
 func test_at_once_ends_every_rise_in_the_rect() -> void:
 	var arr := PainterWaterArrival.new()
 	var grid := Vector2i(8, 8)

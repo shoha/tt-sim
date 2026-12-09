@@ -15,6 +15,10 @@ extends RefCounted
 ## of the brush's width at the press (a drawn river over a stub), so water shows at once, and a
 ## release before then keeps that pool (card river-gesture: what the held stroke showed stays).
 ##
+## Redraw (card river-merge, TerraRiverMerge). A river pressed inside a drawn river edits that river
+## instead: each held frame replaces it with the line so far spliced in (`_merged`), so a stroke
+## along a river never draws a second river over it, held or settled.
+##
 ## Look-ahead (card held-today, the owner's board 174 note: the held river never drops at a ledge
 ## the finished river bridges). A gap narrower than GAP_M between two raised grounds (a Sculpt Tier
 ## outline's) is bridged by the derive, but while the pen is in it its far rim is not on the line
@@ -103,6 +107,9 @@ var _ending := false
 var _id := -1
 var _depth := 1
 var _sent := PackedFloat32Array()
+## River pressed inside a drawn river (card river-merge): that river's data before the stroke, the
+## stroke editing it (`_id`) while it runs along it; empty for a new river.
+var _into := PackedFloat32Array()
 ## Pond: the stroke's capsules, their merge run, the data before the stroke (the depth, and the
 ## capsules of the dabbed pond pressed inside) and whether the capsules grew since the last send.
 var _dabs := PackedFloat32Array()
@@ -171,9 +178,20 @@ func begin(kind: String, depth: int, hit: Vector3) -> bool:
 		return false
 	_kind = kind
 	_depth = depth
+	# Card river-merge: a river pressed inside a drawn river edits that river (see `_into`).
+	_into = PackedFloat32Array()
+	if kind == "river" and TerraRiverMerge.on:
+		# (The brush's width is not known at the press: the least river's half-width stands in.)
+		var target := TerraRiverMerge.river_at(
+			te.session().terra, _press, WaterBody.MIN_HALF_WIDTH_M
+		)
+		if target >= 0:
+			_id = target
+			_into = te.session().terra.find(target).data
 	# Card fall-combine: a held river's fall level and front never reverse while held (the native
-	# memory, cleared here and on the release).
-	TerraCore.set_held_hold(kind == "river")
+	# memory, cleared here and on the release). Not for a merging stroke: its held river is a
+	# settled one whose fall is already there.
+	TerraCore.set_held_hold(kind == "river" and _into.is_empty())
 	_sent = PackedFloat32Array()
 	_dabs = PackedFloat32Array()
 	_run = {}
@@ -266,9 +284,32 @@ func river_frame(line: PackedVector2Array, half_width: float) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	var data := river_data(line, half_width, look_ahead)
+	if not _into.is_empty():
+		data = _merged(line, half_width)
 	if data.is_empty() or data == _sent:
 		return
 	_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size())
+
+
+## A merging stroke's data (see `_into`): the river it was pressed in with the line spliced in;
+## empty while the line is too short to say anything (the river stays as it was). A line that
+## leaves the river (a branch drawn from inside it) puts the river back as it was and goes on as
+## a new river of its own.
+func _merged(line: PackedVector2Array, half_width: float) -> PackedFloat32Array:
+	var data := river_data(line, half_width)
+	var points := TerraRiverMerge.points_of(data)
+	if StrokePath.line_length(points) < StrokePath.MIN_LENGTH_M:
+		return PackedFloat32Array()
+	var merged := TerraRiverMerge.merge_into(_into, points, data[0] * 0.5)
+	if not merged.is_empty():
+		return merged
+	if not _sent.is_empty():
+		_send(_into, TerraCore.RIVER_DRAWN, 0, 0)
+	_into = PackedFloat32Array()
+	_id = -1
+	_sent = PackedFloat32Array()
+	TerraCore.set_held_hold(true)
+	return river_data(line, half_width, look_ahead)
 
 
 ## One frame's capsule of a live pond (world points, world radius).
@@ -302,6 +343,19 @@ func flush() -> void:
 func end_river(line: PackedVector2Array, half_width: float) -> bool:
 	if not is_drawing():
 		return false
+	if not _into.is_empty():
+		# A merging stroke keeps its last held merge (as a held river does, below); a click inside
+		# a river changes nothing.
+		if _sent.is_empty() and _ground_ready():
+			# (Its first line long enough comes at the release: a merge, or a new river when it
+			# left the river already.)
+			var merged := _merged(line, half_width)
+			if not merged.is_empty():
+				merged[2] = maxf(merged[2], 1.0)
+				_send(merged, TerraCore.RIVER_DRAWN, 0, line.size(), false)
+		if _sent.is_empty():
+			_id = -1
+		return _release()
 	if keeps_held():
 		if _sent[2] <= AHEAD_TAG:
 			# The held data asked for the look-ahead: the release sends the same line without it,
