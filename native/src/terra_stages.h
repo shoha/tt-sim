@@ -191,6 +191,9 @@ struct River {
 	// plunge pool widens and deepens both at a fall's foot), and the pool weight in [0, 1].
 	bool profile = false;
 	std::vector<float> fw, phw, pdepth, pool;
+	// Spike river-sketch2: per point of l, the weight of the face profile_shape found there (its run
+	// from SHARPEN_FAR_M above the brink to its end), -1 off every face; caps the solve's fall weight.
+	std::vector<float> face_w;
 };
 
 // Spike river-profile: the continuous river model's switch (process-wide, off by default) and its
@@ -200,6 +203,11 @@ bool river_profile_on();
 /// The pen's points (xz pairs) smoothed by a short symmetric window along their arc that shrinks at
 /// both ends, resampled at RIVER_DS: a new pen point moves only the last PROFILE_SMOOTH_M of line.
 std::vector<float> profile_condition(const float *pts, int count);
+/// Spike river-sketch2: each face the drawn line `r.l` goes over is weighted by the ground's own ledge
+/// down it (read along the face's downhill from the brink) and by how far the pen has gone over the
+/// brink; by that weight the line is blended onto a straight run down the face and, while the pen
+/// is still on the face, carried on to the run's end. Grows r.rect, r.sample_rect and r.rx/rz.
+void profile_shape(River &r, const Grid &g, const float *H0);
 /// The continuous profile of a drawn river on its line `r.l`: level, fall weight, cross-section.
 void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_level);
 // The bridge's bodies read a profile river's level floored to this (terra_derive.cpp water_records).

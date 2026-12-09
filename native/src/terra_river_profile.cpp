@@ -130,6 +130,186 @@ std::vector<float> profile_condition(const float *pts, int count) {
 	return out;
 }
 
+// Spike river-sketch2: the face shaping (profile_shape). A face's brink is where the line's ground has
+// fallen BRINK_DROP_M below the top of its first steep segment (interpolated, so it slides).
+constexpr double BRINK_DROP_M = 0.1;
+// The pen has crossed the brink by the ground the drawn line has fallen past it within GATE_READ_M:
+// weight 0 at GATE0_M, 1 at GATE1_M (on a 45 degree face, a third of a metre past the brink).
+constexpr double GATE_READ_M = 1.0;
+constexpr double GATE0_M = 0.02;
+constexpr double GATE1_M = 0.15;
+// ... and by how far the drawn line runs past the brink: weight 0 at the brink, 1 POUR_M past it.
+constexpr double POUR_M = 1.0;
+// The approach eases onto the straight run over this much arc above the brink; past the run's end the
+// line eases back to the stroke over SHAPE_REJOIN_M.
+constexpr double SHAPE_APPROACH_M = 1.0;
+constexpr double SHAPE_REJOIN_M = 1.5;
+
+void profile_shape(River &r, const Grid &g, const float *H0) {
+	const Line &l = r.l;
+	const int n = l.n();
+	if (n < 3) {
+		return;
+	}
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	std::vector<double> G(n);
+	for (int k = 0; k < n; k++) {
+		G[k] = ground(l.x[k], l.z[k]);
+	}
+	const int foot_steps = int(std::ceil(FACE_FOOT_M / RIVER_DS - eps));
+	const int max_steps = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
+	const int gap_steps = int(std::ceil(GAP_M / RIVER_DS - eps));
+	struct Face {
+		double sb, bx, bz, fx, fz, run, w;
+	};
+	std::vector<Face> faces;
+	std::vector<double> reads_x, reads_z;
+	int k = 0;
+	while (k < n - 1) {
+		if (G[k] - G[k + 1] < FACE_SLOPE * (l.s[k + 1] - l.s[k]) - eps) {
+			k++;
+			continue;
+		}
+		const int p = k;
+		// The drawn face's foot: the first point whose next segment is no longer steep.
+		int q = p + 1;
+		while (q < n - 1 && G[q] - G[q + 1] >= FACE_SLOPE * (l.s[q + 1] - l.s[q]) - eps) {
+			q++;
+		}
+		// The brink, interpolated: where the line's ground first stands BRINK_DROP_M under G[p].
+		const double top = G[p];
+		int b = p + 1;
+		while (b < n - 1 && G[b] > top - BRINK_DROP_M) {
+			b++;
+		}
+		const double gb0 = G[b - 1], gb1 = G[b];
+		const double t = gb0 - gb1 > eps ? std::clamp((gb0 - (top - BRINK_DROP_M)) / (gb0 - gb1), 0.0, 1.0) : 1.0;
+		const double sb = l.s[b - 1] + (l.s[b] - l.s[b - 1]) * t;
+		const double bx = l.x[b - 1] + (l.x[b] - l.x[b - 1]) * t;
+		const double bz = l.z[b - 1] + (l.z[b] - l.z[b - 1]) * t;
+		// The approach heading: the chord over FALL_FACING_M up to the brink (the segment's own at the
+		// source).
+		int a = b - 1;
+		while (a > 0 && sb - l.s[a] < FALL_FACING_M - eps) {
+			a--;
+		}
+		double lx = a < b - 1 || sb - l.s[a] > eps ? bx - l.x[a] : l.x[b] - l.x[b - 1];
+		double lz = a < b - 1 || sb - l.s[a] > eps ? bz - l.z[a] : l.z[b] - l.z[b - 1];
+		const double ll = std::sqrt(lx * lx + lz * lz);
+		if (ll < eps) {
+			k = q;
+			continue;
+		}
+		double fx, fz;
+		fall_facing(g, H0, bx, bz, r.hw, lx / ll, lz / ll, fx, fz);
+		auto ray = [&](int i) { return ground(bx + fx * RIVER_DS * i, bz + fz * RIVER_DS * i); };
+		int m = 1;
+		while (m < max_steps && ray(m) - ray(m + foot_steps) >= FACE_MIN_DROP_M - eps) {
+			m++;
+		}
+		const double gtop = ground(bx, bz) + BRINK_DROP_M;
+		const double ledge = gtop - ray(m);
+		// A ledge whose ground climbs back within GAP_M past its foot (along the run or the stroke) is a
+		// gap the solve's closing fills, not a fall.
+		double rise = -1e30;
+		for (int i = m; i <= m + gap_steps; i++) {
+			rise = std::max(rise, ray(i));
+			reads_x.push_back(bx + fx * RIVER_DS * i);
+			reads_z.push_back(bz + fz * RIVER_DS * i);
+		}
+		for (int j = q + 1; j < n && l.s[j] - l.s[q] <= GAP_M + eps; j++) {
+			rise = std::max(rise, G[j]);
+		}
+		const double lw = smoothstep(FALL_W0_M, FALL_W1_M, ledge);
+		const double gw = 1.0 - smoothstep(gtop - 0.6 * ledge, gtop - 0.4 * ledge, rise);
+		double low = G[b - 1];
+		for (int j = b; j < n && l.s[j] - sb <= GATE_READ_M + eps; j++) {
+			low = std::min(low, G[j]);
+		}
+		// The pour: the pen over the brink (its drawn ground falling past it) and how far past, so the
+		// fall pours out ahead of the pen over its first POUR_M rather than landing in one pen point.
+		const double gate = smoothstep(GATE0_M, GATE1_M, gtop - BRINK_DROP_M - low) *
+				smoothstep(0.0, POUR_M, l.s[n - 1] - sb);
+		const double w = lw * gw * gate;
+		double run = 0.0;
+		fall_level(0.0, gtop, ray(m), r.depth, &run);
+		const double flat = std::max(m * RIVER_DS, run + r.hw);
+		if (w > 0.0) {
+			faces.push_back({ sb, bx, bz, fx, fz, flat, w });
+			for (int i = 1; i <= m; i++) {
+				reads_x.push_back(bx + fx * RIVER_DS * i);
+				reads_z.push_back(bz + fz * RIVER_DS * i);
+			}
+		}
+		int next = q;
+		while (w > 0.0 && next < n - 1 && l.s[next] < sb + flat) {
+			next++;
+		}
+		k = std::max(next, p + 1);
+	}
+	r.rx.insert(r.rx.end(), reads_x.begin(), reads_x.end());
+	r.rz.insert(r.rz.end(), reads_z.begin(), reads_z.end());
+	if (faces.empty()) {
+		return;
+	}
+	// Blend each point toward its face's straight run (B + F (s - sb)) by the face's weight, eased in
+	// over the approach and out past the run; then carry the tip on down an unfinished run.
+	std::vector<float> pts;
+	pts.reserve(size_t(n) * 2 + 64);
+	for (int j = 0; j < n; j++) {
+		double x = l.x[j], z = l.z[j];
+		for (const Face &f : faces) {
+			const double s = l.s[j];
+			const double tau = smoothstep(f.sb - SHAPE_APPROACH_M, f.sb, s) *
+					(1.0 - smoothstep(f.sb + f.run, f.sb + f.run + SHAPE_REJOIN_M, s));
+			const double beta = f.w * tau;
+			if (beta <= 0.0) {
+				continue;
+			}
+			x += (f.bx + f.fx * (s - f.sb) - x) * beta;
+			z += (f.bz + f.fz * (s - f.sb) - z) * beta;
+		}
+		pts.push_back(float(x));
+		pts.push_back(float(z));
+	}
+	const Face &last = faces.back();
+	const double tip = l.s[n - 1];
+	if (tip < last.sb + last.run) {
+		const double ext = last.w * (last.sb + last.run - tip);
+		const double ex = pts[pts.size() - 2], ez = pts[pts.size() - 1];
+		for (double d = RIVER_DS; d < ext + RIVER_DS - eps; d += RIVER_DS) {
+			const double e = std::min(d, ext);
+			if (e <= eps) {
+				break;
+			}
+			pts.push_back(float(ex + last.fx * e));
+			pts.push_back(float(ez + last.fz * e));
+		}
+	}
+	r.l = resample(pts.data(), int(pts.size() / 2), RIVER_DS);
+	r.face_w.assign(size_t(r.l.n()), -1.0f);
+	for (int j = 0; j < r.l.n(); j++) {
+		for (const Face &f : faces) {
+			if (r.l.s[j] >= f.sb - SHARPEN_FAR_M && r.l.s[j] <= f.sb + f.run + SHAPE_REJOIN_M) {
+				r.face_w[j] = std::max(r.face_w[j], float(f.w));
+			}
+		}
+	}
+	r.rx.insert(r.rx.end(), r.l.x.begin(), r.l.x.end());
+	r.rz.insert(r.rz.end(), r.l.z.begin(), r.l.z.end());
+	double x0, z0, x1, z1;
+	r.l.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	const Rect ra = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.rect = { std::min(r.rect.x0, ra.x0), std::min(r.rect.y0, ra.y0), std::max(r.rect.x1, ra.x1),
+		std::max(r.rect.y1, ra.y1) };
+	const double lead = GAP_M * 0.5;
+	const Rect rb = g.rect_world(x0 - lead, z0 - lead, x1 + lead, z1 + lead);
+	r.sample_rect = { std::min(r.sample_rect.x0, rb.x0), std::min(r.sample_rect.y0, rb.y0),
+		std::max(r.sample_rect.x1, rb.x1), std::max(r.sample_rect.y1, rb.y1) };
+}
+
 void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_level) {
 	const Line &l = r.l;
 	const int n = l.n();
@@ -204,11 +384,19 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 			lv[k] = std::min(lv[k], lv[k - 1]);
 		}
 	}
-	// The fall weight and the local drop.
+	// The fall weight and the local drop. Spike river-sketch2: the drop of the ground's own running
+	// minimum m, not of the averaged level (W starts down a metre early and reached its full drop only
+	// with the pen past the foot); profile_shape carries the line down a face the pen is over, so m
+	// holds the ledge's drop as the pen crosses the brink.
 	std::vector<double> drop(n), fw(n);
 	for (int k = 0; k < n; k++) {
-		drop[k] = at_arc(lv, l.s, l.s[k] - FALL_HALF_M) - at_arc(lv, l.s, l.s[k] + FALL_HALF_M);
+		drop[k] = at_arc(m, l.s, l.s[k] - FALL_HALF_M) - at_arc(m, l.s, l.s[k] + FALL_HALF_M);
 		fw[k] = smoothstep(FALL_W0_M, FALL_W1_M, drop[k]);
+		// A face profile_shape weighed: no more than its weight (the ledge's drop saturates the
+		// smoothstep long before the pour is whole).
+		if (k < int(r.face_w.size()) && r.face_w[k] >= 0.0f) {
+			fw[k] = std::min(fw[k], double(r.face_w[k]));
+		}
 	}
 	// Spike river-sketch: the SHARPENED level. The averaged level W starts down a metre before the
 	// ground does (a sloped white ramp at the face, the profile film's look). The level blends from W to

@@ -46,6 +46,9 @@ const FLOW_SPEED := 0.8
 ## of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step itself is white
 ## whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the blobs as it fades.
 const RIFFLE_WHITE := 0.9
+## Spike river-sketch2: a forming fall's painted look (lip, curtain, foot) is whole once its weight
+## reaches this; the carve under it cuts by the weight itself, so the water leads the cut.
+const SHOW_W := 0.35
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -405,7 +408,9 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 	for i in steps.size():
 		var st := steps[i]
 		# Spike river-sketch: a forming fall's look (lip shape, white, foot ring) scales by its weight.
-		var fw := weights[i] if i < weights.size() else 1.0
+		# Spike river-sketch2: the water shows ahead of the carve (which cuts by the weight itself):
+		# full by SHOW_W, so no bare carved face stands under a faint veil while a fall forms.
+		var fw := smoothstep(0.0, SHOW_W, weights[i]) if i < weights.size() else 1.0
 		var lip := st.x
 		var drop := st.z - st.w
 		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
@@ -518,7 +523,15 @@ func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
 	var hw: float = river["hw"]
 	var reach := hw + WaterGeometry.RIVER_BANK_M
 	var f := field
-	for st in steps:
+	var weights: PackedFloat32Array = river.get("step_w", PackedFloat32Array())
+	for i in steps.size():
+		var st := steps[i]
+		# Spike river-sketch2: a forming fall cuts its face banks by its weight, the cut band growing
+		# outward from the curtain's edge to the reach.
+		var show := smoothstep(0.0, SHOW_W, weights[i]) if i < weights.size() else 1.0
+		if show <= 0.0:
+			continue
+		var edge := hw + (reach - hw) * (1.0 - show)
 		# The face's cells: the line's points over the step's arc (and one either side), grown by the
 		# reach.
 		var lo := Vector2(INF, INF)
@@ -541,6 +554,8 @@ func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
 				var k := (z - cells.position.y) * cells.size.x + (x - cells.position.x)
 				var s := along[k]
 				if dist[k] > reach or s >= st.y or (s > st.x and dist[k] <= hw):
+					continue
+				if show < 1.0 and dist[k] <= edge:
 					continue
 				# Beside the face (its arc past the lip), or past the lip's line while the sample reads
 				# the reach above (the outside of the bend at the lip: the upper level stood over the

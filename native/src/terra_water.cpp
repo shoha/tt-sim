@@ -1777,6 +1777,8 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 		}
 		if (!profile) {
 			straighten_faces(r, g, H0);
+		} else {
+			profile_shape(r, g, H0);
 		}
 		r.recv_river = -1;
 		r.recv_pond = -1;
@@ -2742,7 +2744,14 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// Past the lip the bank's fill holds the water's own level, not the curving line
 				// (card straight-falls): the ground beside the curtain is never raised under it.
 				bool face = false;
+				// Spike river-sketch2: over a forming fall's face (lip to run end, and the channel's half
+				// width round it) a profile river cuts the ground by the fall's weight only, so the
+				// carve never runs ahead of the painted curtain (no bare carved pit while it forms).
+				double hold = 1.0;
 				for (const Fall &fa : rv.falls) {
+					if (rv.profile && s >= fa.s0 - hw && s <= fa.lip + fa.run + hw) {
+						hold = std::min(hold, fa.weight);
+					}
 					if (s < fa.s0 || s > fa.lip + fa.run) {
 						continue;
 					}
@@ -2793,6 +2802,9 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 								: std::max(g0, g1);
 						f = std::max(f, top - std::max(0.0, d - hw - GAP_SHOULDER_M) * GAP_SIDE_SLOPE);
 					}
+				}
+				if (hold < 1.0 && h > c) {
+					c += (h - c) * (1.0 - hold);
 				}
 				cut = std::min(cut, c);
 				fill = std::max(fill, f);
