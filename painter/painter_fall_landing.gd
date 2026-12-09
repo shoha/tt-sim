@@ -36,6 +36,9 @@ const SNAP_LIP_SPEED := 0.6
 const SNAP_MIN_DROP_M := 0.45
 ## Card river-snapground: a snapped fall's region beyond the drop (MARGIN_M for the reach model).
 const SNAP_MARGIN_M := 4.5
+## Card river-snap3: what rule SNAP_EXIT adds to that region (its straight exit, native
+## SNAP_EXIT_HW half widths of a 1.4 m river, plus its bank).
+const SNAP_EXIT_M := 3.5
 
 ## Seconds from the landing until the front reaches the fall's foot (owner, board 185: "slow
 ## down the pour a bit so it actually reads"; fall-land had 0.18). A static var so a film can
@@ -89,6 +92,10 @@ static func landed(
 	# basin showed ahead of the curtain on c and wig), so its pour and carve reveal reach further.
 	if TerraRiverProfile.snap():
 		fall["r"] = SNAP_MARGIN_M + float(fall["top"]) - float(fall["bot"])
+		# Card river-snap3: rule SNAP_EXIT's straight exit leaves the pool beyond that; its water and
+		# trench showed ahead of the curtain as a detached block, so they bloom with the pool.
+		if TerraRiverProfile.snap_rule(TerraRiverProfile.SNAP_EXIT):
+			fall["r"] = float(fall["r"]) + SNAP_EXIT_M
 	for old in map.get_children():
 		if old is PainterFallLanding:
 			# The new pour takes over the uniforms; the old one must not switch them off.

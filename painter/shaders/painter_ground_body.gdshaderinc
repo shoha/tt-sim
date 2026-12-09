@@ -417,6 +417,7 @@ float grid_wd_reveal(vec2 xz) {
 // floor, so a form's shade does not know where the map ends. Absent for a GLB map's ground, which
 // keeps the mesh's normal.
 uniform sampler2D shade_map : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D shade_pre : hint_default_black, filter_linear, repeat_disable;
 uniform bool shade_present = false;
 // Where a graded path moved the ground (PainterBankMap, on the zone map's grid): read only by ground
 // that would be rock, which is earth where it reads past a half (the earth bank, fragment()). Absent
@@ -648,9 +649,17 @@ float zone_shore(vec2 xz, float zone_a) {
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
 // of the band-limited heights, z the convexity, w the nearest steep face. One bilinear fetch: the
 // field is band-limited when it is baked, so its contours carry no texel kink.
+// Card river-snap3: while a snapped fall pours (gr_on), the ground its reveal has not reached is lit
+// from shade_pre, the field before the carve (PainterGroundField._on_pour), so no rim or notch of
+// the carve shows in the light ahead of the water.
 vec4 shade_field(vec2 xz) {
 	vec2 size = vec2(textureSize(shade_map, 0));
-	return textureLod(shade_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0);
+	vec2 uv = ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size;
+	vec4 v = textureLod(shade_map, uv, 0.0);
+	if (gr_on) {
+		v = mix(textureLod(shade_pre, uv, 0.0), v, grid_wd_reveal(xz));
+	}
+	return v;
 }
 
 // The landform's slope at a map-frame point (GroundFormMap: rg the fine landform's dh/dx and dh/dz,

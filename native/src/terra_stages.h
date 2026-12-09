@@ -221,7 +221,7 @@ void set_river_profile(bool on);
 bool river_profile_on();
 // Card river-snap2: the snapped fall's switches, a bit mask (0 off; acts on profile rivers only).
 // SNAP_ON the snapped fall (card river-snap); each rule below adds to it, for A/B films:
-// SNAP_EDGE the brink on the ledge's edge line nearest where the pen crosses; SNAP_POOL one fall per
+// SNAP_EDGE the brink on the ledge's edge line nearest the deciding pen point; SNAP_POOL one fall per
 // ledge, its pool from the drop and width; SNAP_FREEZE nothing of a decided fall follows the pen;
 // SNAP_EXIT the lower river leaves the pool straight along the fall; SNAP_TIMED every arriving water
 // reveals on a timer (the painter's, TerraRiverProfile.snap_rule).
@@ -231,6 +231,10 @@ constexpr int SNAP_POOL = 4;
 constexpr int SNAP_FREEZE = 8;
 constexpr int SNAP_EXIT = 16;
 constexpr int SNAP_TIMED = 32;
+// Card river-snap3: TT_RIVER_SNAP=1 alone gives the recommended set; SNAP_BARE in it (TT_RIVER_SNAP=64)
+// gives the snapped fall with no rule. set_river_snap takes its mask as given.
+constexpr int SNAP_BARE = 64;
+constexpr int SNAP_DEFAULT = SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE;
 void set_river_snap(int flags);
 int river_snap_flags();
 /// Rebuilds r.l from the pen's points r.raw around every snapped fall, filling r.snaps; whether any.

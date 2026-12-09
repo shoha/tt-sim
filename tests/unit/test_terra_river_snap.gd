@@ -123,15 +123,14 @@ func test_an_oblique_stroke_arrives_square_to_the_ledge() -> void:
 	assert_gt(run.normalized().dot(fdir), 0.99, "the line runs down F from B")
 
 
-## Rule SNAP_EDGE: the pen heads for the face, turns to walk west along the tier's top and comes
-## down 3 m west of where its heading met the edge (the c film's walk). The brink sits on the edge
-## line (its ground at the face's top less the brink drop) where the pen crossed, not where the
-## heading met it.
-func test_the_edge_rule_puts_the_brink_where_the_pen_crosses() -> void:
+## Rule SNAP_EDGE (pinned, card river-snap3): an oblique stroke's brink is the edge point nearest
+## the deciding pen point, on the edge line (its ground at the face's top less the brink drop),
+## straight across the edge from it rather than where the heading met the edge.
+func test_the_edge_rule_puts_the_brink_across_from_the_deciding_point() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var pen := _pen([Vector2(0, -34), Vector2(0, -28.5), Vector2(-3, -28.5), Vector2(-3, -15)])
+	var pen := _pen([Vector2(-6, -34), Vector2(5, -15)])
 	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
 	var base: Array = _falls(pen)
 	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_EDGE)
@@ -141,13 +140,37 @@ func test_the_edge_rule_puts_the_brink_where_the_pen_crosses() -> void:
 		return
 	var f: Dictionary = edge[0]
 	var b := Vector2(f["bx"], f["bz"])
-	assert_almost_eq(_ground(b), float(f["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
-	# The pen comes down the face along x -3.
 	var b0 := Vector2(base[0]["bx"], base[0]["bz"])
 	gut.p("edge brink %s, heading brink %s" % [b, b0])
-	assert_lt(absf(b.x + 3.0), 0.3, "the brink is where the pen crossed (x %.2f)" % b.x)
-	assert_gt(absf(b0.x + 3.0), 2.0, "the heading's brink was not (x %.2f)" % b0.x)
+	assert_almost_eq(_ground(b), float(f["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
 	assert_almost_eq(b.y, b0.y, 0.2, "both on the straight edge line")
+	assert_lt(b.x, b0.x - 0.3, "the brink sits back toward the pen, across from where it decided")
+
+
+## Rule SNAP_EDGE is pinned (card river-snap3): the pen decides heading for the face, then walks
+## west along the tier's top and comes down 3 m west. Every send from the decision on keeps the
+## same brink and facing, bit for bit (river-snap2's edge followed the walk, 0.33 m on perp).
+func test_the_edge_brink_never_moves_while_held() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON | TerraRiverProfile.SNAP_EDGE)
+	var full := _pen([Vector2(0, -34), Vector2(0, -28.5), Vector2(-3, -28.5), Vector2(-3, -15)])
+	var first := {}
+	for n in range(4, full.size() / 2 + 1):
+		var falls := _falls(full.slice(0, 2 * n))
+		if falls.is_empty():
+			assert_true(first.is_empty(), "no fall goes away once decided (send %d)" % n)
+			continue
+		var f: Dictionary = falls[0]
+		if first.is_empty():
+			first = f
+			continue
+		for key in ["bx", "bz", "fx", "fz", "top", "foot"]:
+			assert_eq(f[key], first[key], "%s stays (send %d)" % [key, n])
+	assert_false(first.is_empty(), "the fall is decided")
+	var b := Vector2(first["bx"], first["bz"])
+	assert_almost_eq(_ground(b), float(first["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
 
 
 ## The snapped falls of pen points `pen`.

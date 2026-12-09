@@ -30,6 +30,10 @@ extends Node3D
 
 ## The derive's shade texels changed over a document rect (shade(); read `derive` only in the call).
 signal shade_changed(rect: Rect2i, derive: RefCounted)
+## A pouring fall's carve reveal began (reveal() with gr_on true: `xz` its record, `r` its region)
+## or ended (`on` false). PainterGroundField lights the unrevealed ground from its form before the
+## carve (card river-snap3).
+signal pour_changed(on: bool, xz: Vector2, r: float)
 
 const NAME := "GroundGrid"
 const TILE_PREFIX := "GridTile"
@@ -159,6 +163,10 @@ func reveal(values: Dictionary) -> void:
 		if is_instance_valid(material):
 			for key: StringName in values:
 				material.set_shader_parameter(key, values[key])
+	if values.has(&"gr_on"):
+		pour_changed.emit(
+			bool(values[&"gr_on"]), values.get(&"gr_xz", Vector2.ZERO), values.get(&"gr_r", 0.0)
+		)
 
 
 ## Re-uploads the wet dressing's layer of every tile document rect `rect`

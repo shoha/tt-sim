@@ -169,6 +169,7 @@ double downhill_at(const Grid &g, const float *H0, double cx, double cz, double 
 	dz = -gz / len;
 	return len;
 }
+
 } // namespace
 
 void set_river_profile(bool on) {
@@ -246,15 +247,19 @@ constexpr double SHAPE_TURN_M = 0.4;
 // the decision and the lower ground (hesitating at the brink, walking along it, down the face) shape
 // nothing. Every input is the stroke's own prefix and the ground, so a peer derives the same fall; the
 // reveal over time is the painter's (PainterFallLanding).
-// Card river-snap2: a bit mask of SNAP_* (terra_stages.h). TT_RIVER_SNAP=1 is the snapped fall alone;
-// a number adds its rules (TT_RIVER_SNAP=63 every rule); any other value is 1.
+// Card river-snap2: a bit mask of SNAP_* (terra_stages.h); a number adds its rules (TT_RIVER_SNAP=63
+// every rule); any other value is 1. Card river-snap3: TT_RIVER_SNAP=1 alone is the recommended set
+// SNAP_DEFAULT; SNAP_BARE (64) asks for the snapped fall with no rule, for A/B.
 int snap_env() {
 	const char *v = std::getenv("TT_RIVER_SNAP");
 	if (v == nullptr) {
 		return 0;
 	}
-	const int f = std::atoi(v);
-	return (f > 0 ? f : 0) | SNAP_ON;
+	const int f = std::max(std::atoi(v), 0);
+	if (f <= SNAP_ON) {
+		return SNAP_DEFAULT;
+	}
+	return (f & ~SNAP_BARE) | SNAP_ON;
 }
 std::atomic<int> g_snap{ snap_env() };
 
@@ -324,8 +329,7 @@ bool snap_ledge(double bx, double bz, double hx, double hz, double hw, const Gri
 	double rise = -1e30;
 	for (int s = m; s <= m + gap_steps; s++) {
 		rise = std::max(rise, ray(s));
-	}
-	const double lw = smoothstep(FALL_W0_M, FALL_W1_M, ledge);
+	}	const double lw = smoothstep(FALL_W0_M, FALL_W1_M, ledge);
 	const double gw = 1.0 - smoothstep(gtop - 0.6 * ledge, gtop - 0.4 * ledge, rise);
 	if (lw * gw < SNAP_DECIDE) {
 		return false;
@@ -507,16 +511,11 @@ bool snap_line(River &r, const Grid &g, const float *H0) {
 			f = SnapFall();
 		}
 		if (f.k >= 0 && (flags & SNAP_EDGE)) {
-			// Rule SNAP_EDGE: where the pen crosses the brink (its first settled point under the brink's
-			// level), or, until it does, its last settled point; the brink is the edge point nearest it.
-			int jp = f.k;
-			for (int j = f.k + 1; j < n && a.s[j] <= settled + eps; j++) {
-				jp = j;
-				if (ground(a.x[j], a.z[j]) <= f.top - BRINK_DROP_M) {
-					break;
-				}
-			}
-			snap_edge(f, a.x[jp], a.z[jp], r.hw, g, H0, r.rx, r.rz);
+			// Rule SNAP_EDGE: the brink is the edge point nearest the deciding pen point, pinned there.
+			// Card river-snap3: river-snap2 followed the pen's last settled point until it crossed, so
+			// the brink slid along the edge while the pen walked the brink (0.33 m on perp); the
+			// deciding point never moves once settled, so neither does the brink.
+			snap_edge(f, a.x[f.k], a.z[f.k], r.hw, g, H0, r.rx, r.rz);
 		}
 		if (f.k < 0) {
 			for (int j = start; j < n; j++) {
@@ -680,8 +679,7 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 		}
 		for (int j = q + 1; j < n && l.s[j] - l.s[q] <= GAP_M + eps; j++) {
 			rise = std::max(rise, G[j]);
-		}
-		const double lw = smoothstep(FALL_W0_M, FALL_W1_M, ledge);
+		}		const double lw = smoothstep(FALL_W0_M, FALL_W1_M, ledge);
 		const double gw = 1.0 - smoothstep(gtop - 0.6 * ledge, gtop - 0.4 * ledge, rise);
 		double low = G[b - 1];
 		for (int j = b; j < n && l.s[j] - sb <= GATE_READ_M + eps; j++) {

@@ -15,15 +15,18 @@ extends RefCounted
 const POOL_WHITE := 0.95
 ## Card river-snap2: the snapped fall's switches (native terra_stages.h SNAP_*, the same bits).
 ## SNAP_ON the snapped fall; each rule adds to it: SNAP_EDGE the brink on the ledge's edge line
-## nearest where the pen crosses, SNAP_POOL one fall per ledge with a pool sized by its drop,
-## SNAP_FREEZE nothing of a decided fall follows the pen, SNAP_EXIT a straight exit from the pool,
-## SNAP_TIMED every arriving water revealed on a timer (PainterWaterArrival, held frames too).
+## nearest the deciding pen point (pinned, card river-snap3), SNAP_POOL one fall per ledge with a
+## pool sized by its drop, SNAP_FREEZE nothing of a decided fall follows the pen, SNAP_EXIT a
+## straight exit from the pool, SNAP_TIMED every arriving water revealed on a timer
+## (PainterWaterArrival, held frames too). SNAP_DEFAULT is what TT_RIVER_SNAP=1 gives.
 const SNAP_ON := 1
 const SNAP_EDGE := 2
 const SNAP_POOL := 4
 const SNAP_FREEZE := 8
 const SNAP_EXIT := 16
 const SNAP_TIMED := 32
+const SNAP_BARE := 64
+const SNAP_DEFAULT := SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE
 
 ## The cached switches (snap_flags), -1 until read.
 static var _snap_flags := -1
@@ -55,8 +58,9 @@ static func snap_rule(bit: int) -> bool:
 
 
 ## Card river-snap2: the snapped fall's switches, a bit mask of SNAP_* (0 off), process-wide in the
-## native derive. The environment variable TT_RIVER_SNAP sets it at start (1 the snapped fall
-## alone, a number adds its rules); tests and probes set it here. Read once and kept.
+## native derive. The environment variable TT_RIVER_SNAP sets it at start (card river-snap3: 1 the
+## recommended set SNAP_DEFAULT, 64 the snapped fall alone, any other number its rules); tests and
+## probes set it here, as given. Read once and kept.
 static func snap_flags() -> int:
 	if _snap_flags < 0:
 		var derive: Object = ClassDB.instantiate("TerraDerive")
