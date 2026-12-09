@@ -5,6 +5,7 @@ extends GutTest
 
 const TOP := 10.0
 const BOT := 8.5
+const WATER_SHADER := "res://painter/shaders/painter_water.gdshader"
 
 var _saved_pour_s := 0.0
 
@@ -67,7 +68,7 @@ func test_a_land_without_a_new_fall_makes_no_landing_look() -> void:
 	var map := Node3D.new()
 	add_child_autofree(map)
 	var mat := ShaderMaterial.new()
-	mat.shader = load("res://painter/shaders/painter_water.gdshader")
+	mat.shader = load(WATER_SHADER)
 	var one := _record(4.0, 5.0)
 	PainterFallLanding.landed(map, mat, one, one)
 	PainterFallLanding.landed(map, mat, PackedFloat32Array(), PackedFloat32Array())
@@ -79,3 +80,32 @@ func test_a_land_without_a_new_fall_makes_no_landing_look() -> void:
 	assert_eq(mat.get_shader_parameter(&"fl_on"), true)
 	map.get_child(0).free()
 	assert_eq(mat.get_shader_parameter(&"fl_on"), false, "off once the pour is gone")
+
+
+func test_a_snapped_pour_reveals_the_ground_with_the_water() -> void:
+	# Card river-snapground: the pour drives the ground grid's gr_* uniforms with its own front and
+	# bloom, and turns them off when it ends (the settled ground is the derive's).
+	var map := Node3D.new()
+	add_child_autofree(map)
+	var water := ShaderMaterial.new()
+	water.shader = load(WATER_SHADER)
+	var ground := ShaderMaterial.new()
+	ground.shader = load(GroundGrid.CASTER_SHADER)
+	var grid: GroundGrid = autofree(GroundGrid.new())
+	grid._wet_bound.append(ground)
+	var node := PainterFallLanding.new()
+	node._fall = PainterFallLanding.new_fall(_record(4.0, 5.0), PackedFloat32Array())
+	node._material = water
+	node._grid = grid
+	map.add_child(node)
+	node._begin()
+	assert_eq(ground.get_shader_parameter(&"gr_on"), true)
+	assert_eq(ground.get_shader_parameter(&"gr_bot"), BOT)
+	assert_almost_eq(
+		float(ground.get_shader_parameter(&"gr_front")),
+		float(water.get_shader_parameter(&"fl_front")),
+		1e-6,
+		"the ground's front is the water's"
+	)
+	node.free()
+	assert_eq(ground.get_shader_parameter(&"gr_on"), false, "off once the pour is gone")

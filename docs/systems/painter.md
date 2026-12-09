@@ -4004,6 +4004,21 @@ teal hue: a multiply on the warm stone read olive mud) and moss tongues hanging 
 The bed under the water (more than 0.1 m under the level: a forming fall's face) keeps its colour.
 Only on the grid path (the terraforming core's ground); chunks and GLB maps are unchanged.
 
+### A snapped fall's carve arrives with its water (card river-snapground, 2026-12-09; look-pending)
+
+Under TT_RIVER_SNAP the derive lands a decided fall's whole carve (lip notch, face run, plunge pool) in
+one frame while its water pours in over SNAP_POUR_S, so the bare dug ground showed ahead of the water.
+The ground grid now hides the carve until the pour reaches it, on screen only: PainterFallLanding
+drives the gr_* uniforms of ground_grid.gdshaderinc (GroundGrid.reveal, every bound material: terrain,
+caster, painted ground) with its own front and bloom, and grid_h() shows a carved sample (the ground
+before the carve over its height) as mix(before, after, grid_reveal()). grid_reveal() mirrors the water
+shader's fl_show without its noise: within the fall's region (SNAP_MARGIN_M 4.5 + drop) a face sample
+shows its carve once its water's level (kind 4's carve level, else its height) stands above the front,
+a pool sample once the foot's bloom ring passes it. gorge_wall and the wet dressing (grid_wd_reveal)
+take the same share, so the unreached carve keeps dry, unwalled ground. When the pour ends gr_on goes
+off and the heights are the derive's (settled frames unchanged); the document, the derive and the water
+field are untouched, so peers are unaffected.
+
 ## Earth banks (card look-banks, 2026-11-30; look-pending)
 
 The cut and the fill a graded path makes paint as warm earth, not as the rock role's slab: a path

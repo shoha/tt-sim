@@ -23,13 +23,46 @@ uniform int grid_tiles_x = 1;
 uniform ivec2 grid_size = ivec2(1);
 uniform vec2 grid_step = vec2(0.125);
 uniform vec2 grid_origin = vec2(0.0);
+// A snapped fall's carve revealed with its pour (card river-snapground; PainterFallLanding sets
+// these with the painted water's fl_* uniforms, GroundGrid.reveal): within gr_r of the fall's record
+// gr_xz the carve (the ground before it, b, eased to the derive's height, r) shows only where the
+// pour's water is drawn: on the face where the water's level stands above the front gr_front, in
+// the foot pool (under gr_bot + 0.5) inside the ring that blooms from gr_foot with gr_bloom. The
+// same bands as painter_water.gdshader's fl_show, without its noise. Off, the heights are the
+// derive's; display only (the derive, the document and the water field are unchanged).
+uniform bool gr_on = false;
+uniform vec2 gr_xz = vec2(0.0);
+uniform vec2 gr_foot = vec2(0.0);
+uniform float gr_r = 4.0;
+uniform float gr_bot = 0.0;
+uniform float gr_front = -1000.0;
+uniform float gr_bloom = 1.0;
+
+// The share (0 to 1) of the carve shown at map point `xz` whose water stands at level `y`.
+float grid_reveal(vec2 xz, float y) {
+	if (!gr_on) {
+		return 1.0;
+	}
+	float inside = 1.0 - smoothstep(gr_r, gr_r + 1.0, length(xz - gr_xz));
+	float face = smoothstep(gr_front - 0.1, gr_front + 0.1, y);
+	float ring = gr_bloom * (gr_r + 0.5);
+	float pool = (1.0 - smoothstep(ring - 0.8, ring, length(xz - gr_foot))) * step(0.001, gr_bloom);
+	float low = 1.0 - smoothstep(gr_bot + 0.15, gr_bot + 0.5, y);
+	return 1.0 - inside * (1.0 - mix(face, pool, low));
+}
 
 // The derive's ground height at global sample `g` (clamped to the grid). The owning tile is
 // always read, so the aprons are never needed and a border sample lives in one layer only.
+// While a fall pours (gr_on), a carved sample its water has not reached keeps its ground.
 float grid_h(ivec2 g) {
 	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
 	ivec2 t = c / 64;
-	return texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0).r;
+	vec4 v = texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0);
+	if (gr_on && v.b > v.r + 0.005) {
+		float level = v.g > -1.0e8 ? max(v.g, v.r) : v.r;
+		return mix(v.b, v.r, grid_reveal(grid_origin + vec2(c) * grid_step, level));
+	}
+	return v.r;
 }
 
 // The water's carve at the derive sample nearest map point `xz` (card river-walls): x the level of

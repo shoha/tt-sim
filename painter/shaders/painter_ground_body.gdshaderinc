@@ -399,6 +399,17 @@ uniform sampler2D form_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool form_present = false;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
+
+// The share of the wet dressing drawn at map point `xz`: 1, except under a pouring fall's carve
+// that its water has not reached (grid_reveal, card river-snapground), which stays dry.
+float grid_wd_reveal(vec2 xz) {
+	if (!gr_on) {
+		return 1.0;
+	}
+	vec2 cv = grid_carve(xz);
+	ivec2 g = ivec2(round((xz - grid_origin) / grid_step));
+	return grid_reveal(xz, cv.x > -1.0e8 ? cv.x : grid_h(g));
+}
 // The shading field (GroundShadeField, on the zone map's grid): the authored terrain is lit from
 // it, not from the mesh's normal (card painter-ground-robust). The skirt reads the same texture
 // (card painter-terrain-edge): past the map's edge the read clamps to the border's texel, which is
@@ -631,7 +642,7 @@ float zone_shore(vec2 xz, float zone_a) {
 		vec4 wd = grid_wd_at(s + vec2(float(k & 1), float(k >> 1)) * 1.632 - 0.816);
 		b += max(wd.r, wd.g);
 	}
-	return max(zone_a, b * 0.25);
+	return max(zone_a, b * 0.25 * grid_wd_reveal(xz));
 }
 
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
@@ -1019,7 +1030,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	if (water_present || grid_wd_on) {
 		vec2 size = vec2(textureSize(water_weights, 0));
 		vec2 muv = ((q - layer_grid_origin) / layer_grid_step + 0.5) / size;
-		vec4 wd = grid_wd_on ? grid_wd_at((q - layer_grid_origin) / layer_grid_step) : textureLod(water_weights, muv, 0.0);
+		vec4 wd = grid_wd_on ? grid_wd_at((q - layer_grid_origin) / layer_grid_step) * grid_wd_reveal(q) : textureLod(water_weights, muv, 0.0);
 		float wet = wd.a;
 		// The step is about two pixels wide, at most the 0.14 of the wet line it used to be at every
 		// zoom: the line falls over 0.8 m and the noise as fast again, so close up that 0.14 was a
@@ -1111,7 +1122,9 @@ void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
 		return;
 	}
 	float rise = wy - cv.x;
-	float k = smoothstep(GORGE_DEPTH.x, GORGE_DEPTH.y, cv.y - cv.x) * step(-GORGE_BED_M, rise);
+	// A pouring fall's carve its water has not reached is no wall yet (grid_reveal).
+	float k = smoothstep(GORGE_DEPTH.x, GORGE_DEPTH.y, cv.y - cv.x) * step(-GORGE_BED_M, rise)
+		* grid_reveal(xz, cv.x);
 	if (k <= 0.0) {
 		return;
 	}

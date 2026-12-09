@@ -34,6 +34,8 @@ const MARGIN_M := 2.5
 const SNAP_POUR_S := 0.35
 const SNAP_LIP_SPEED := 0.6
 const SNAP_MIN_DROP_M := 0.45
+## Card river-snapground: a snapped fall's region beyond the drop (MARGIN_M for the reach model).
+const SNAP_MARGIN_M := 4.5
 
 ## Seconds from the landing until the front reaches the fall's foot (owner, board 185: "slow
 ## down the pour a bit so it actually reads"; fall-land had 0.18). A static var so a film can
@@ -44,6 +46,10 @@ static var lip_speed := LIP_SPEED
 
 var _t0_usec := 0
 var _material: ShaderMaterial = null
+## Card river-snapground: a snapped fall's ground grid, whose carve is revealed with the pour (the
+## gr_* uniforms, GroundGrid.reveal: a carved sample shows its new ground only where the pour's
+## water is drawn), so no bare notch or basin shows before the water. Null when not snapped.
+var _grid: GroundGrid = null
 var _fall := {}
 
 
@@ -79,18 +85,31 @@ static func landed(
 	# A profile river's weightless step record (a 0.24 m step on wig) is no fall to pour.
 	if TerraRiverProfile.snap() and float(fall["top"]) - float(fall["bot"]) < SNAP_MIN_DROP_M:
 		return
+	# Card river-snapground: a snapped fall's pool spills past MARGIN_M (a sliver of pool and its
+	# basin showed ahead of the curtain on c and wig), so its pour and carve reveal reach further.
+	if TerraRiverProfile.snap():
+		fall["r"] = SNAP_MARGIN_M + float(fall["top"]) - float(fall["bot"])
 	for old in map.get_children():
 		if old is PainterFallLanding:
 			# The new pour takes over the uniforms; the old one must not switch them off.
 			(old as PainterFallLanding)._material = null
+			(old as PainterFallLanding)._grid = null
 			old.name = "FallLandingDone"
 			old.queue_free()
 	var node := PainterFallLanding.new()
 	node.name = "FallLanding"
 	node._fall = fall
 	node._material = material as ShaderMaterial
+	if TerraRiverProfile.snap():
+		node._grid = ground_grid(map)
 	map.add_child(node)
 	node._begin()
+
+
+## The grid that draws `map`'s authored ground, or null (a GLB map, or chunks).
+static func ground_grid(map: Node3D) -> GroundGrid:
+	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
+	return terrain.ground_grid if terrain != null else null
 
 
 ## The region of the first record of `now` with no record of `before` within a metre of it:
@@ -142,6 +161,16 @@ func _begin() -> void:
 	_material.set_shader_parameter(&"fl_foot", xz + dir * 0.5)
 	_material.set_shader_parameter(&"fl_r", float(_fall["r"]))
 	_material.set_shader_parameter(&"fl_bot", float(_fall["bot"]))
+	if _grid != null:
+		_grid.reveal(
+			{
+				&"gr_on": true,
+				&"gr_xz": xz,
+				&"gr_foot": xz + dir * 0.5,
+				&"gr_r": float(_fall["r"]),
+				&"gr_bot": float(_fall["bot"]),
+			}
+		)
 	_step(0.0)
 
 
@@ -154,6 +183,8 @@ func _step(age: float) -> void:
 	var bot: float = _fall["bot"]
 	_material.set_shader_parameter(&"fl_front", front_y(top, bot, age))
 	_material.set_shader_parameter(&"fl_bloom", bloom(age))
+	if _grid != null and is_instance_valid(_grid):
+		_grid.reveal({&"gr_front": front_y(top, bot, age), &"gr_bloom": bloom(age)})
 	if done(top, bot, age):
 		_end()
 		queue_free()
@@ -163,6 +194,9 @@ func _end() -> void:
 	if _material != null:
 		_material.set_shader_parameter(&"fl_on", false)
 		_material = null
+	if _grid != null and is_instance_valid(_grid):
+		_grid.reveal({&"gr_on": false})
+	_grid = null
 
 
 func _exit_tree() -> void:

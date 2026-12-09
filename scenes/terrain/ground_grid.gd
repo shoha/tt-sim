@@ -152,6 +152,15 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 		grid._wet_bound.append(material)
 
 
+## Sets a pouring fall's carve reveal (the gr_* uniforms of shaders/ground_grid.gdshaderinc, card
+## river-snapground) on every material that draws the tiles: `values` by uniform name. Display only.
+func reveal(values: Dictionary) -> void:
+	for material in _wet_bound:
+		if is_instance_valid(material):
+			for key: StringName in values:
+				material.set_shader_parameter(key, values[key])
+
+
 ## Re-uploads the wet dressing's layer of every tile document rect `rect`
 ## touches from `derive` (made whole on the first call). Once made, every landing keeps them up to
 ## date (TerraBridgeLive._follow_tiles, has_wet), so a press uploads only what changed since the
