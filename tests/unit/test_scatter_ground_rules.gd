@@ -407,7 +407,6 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 	var kept_roles := [
 		ScatterGround.ROLE_COVER,
 		ScatterGround.ROLE_COVER | ScatterGround.FLOWER_BIT,
-		ScatterGround.ROLE_ROCK,
 		ScatterGround.ROLE_SHRUB | ScatterGround.EDGE_BANK,
 	]
 	for role: int in kept_roles:
@@ -418,7 +417,10 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 				ScatterGround.held_wet_keep(role, 0.0, shore), 1.0, "held keeps role %d" % role
 			)
 		assert_eq(ScatterGround.held_wet_keep(role, 1.0, 1.0), 0.0, "the bed still clears it")
-	for role: int in [ScatterGround.ROLE_TALL_COVER, ScatterGround.ROLE_SHRUB]:
+	# Card river-sketch6: rocks clear off the ring as tall cover does.
+	for role: int in [
+		ScatterGround.ROLE_TALL_COVER, ScatterGround.ROLE_SHRUB, ScatterGround.ROLE_ROCK
+	]:
 		assert_eq(ScatterGround.held_shore_clear(role), 1.0)
 		assert_lt(ScatterGround.held_wet_keep(role, 0.0, 1.0), 0.01, "tall cover still parts")
 	var src := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
@@ -443,11 +445,17 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	assert_eq(ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.0), 1.0, "stands until water comes")
 	var half := ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.03)
 	assert_true(half > 0.0 and half < 1.0, "eases as the water deepens: %f" % half)
-	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.99, "finished keeps the bank")
-	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, deep), 1.0, "held keeps the bank's rock")
-	assert_eq(ScatterGround.held_solid_keep(rock, 0.05, 0.6, 0.01), 1.0, "a film keeps it")
+	# Card river-sketch6: a rock on the sand ring goes (a boulder rooted there stood half in the
+	# water), held as finished, as the ring arrives whether or not the water stands at its origin.
+	assert_lt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.01, "finished drops it")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, 0.0), 0.0, "held sinks the ring's rock")
+	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 0.1, 0.0)), 0.99, "finished keeps the bank")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 0.1, deep), 1.0, "held keeps the bank's rock")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.05, 0.1, 0.01), 1.0, "a film keeps it")
 	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
-	assert_string_contains(hide, "return max(live_wet_keep(origin), live_water_give(origin));")
+	assert_string_contains(
+		hide, "return max(mix(1.0, bed, s), live_water_give(origin)) * mix(1.0, ring, s);"
+	)
 	var give := "const float LIVE_WATER_GIVE_DEPTH = %s;" % ScatterGround.LIVE_GIVE_DEPTH_M
 	assert_string_contains(hide, give)
 	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")

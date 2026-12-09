@@ -209,7 +209,8 @@ double Ground::wet_factor(int role, Vector3 water) const {
 		double thin = smoothstep(c.shrub_shore_start, c.shrub_shore_full, shore);
 		return dry * (1.0 - (1.0 - c.shrub_shore_keep) * thin);
 	}
-	if (base == c.role_tall_cover) {
+	// Card river-sketch6: rocks clear off the sand ring as tall cover does (ScatterGround.wet_factor).
+	if (base == c.role_tall_cover || base == c.role_rock) {
 		return dry * (1.0 - smoothstep(c.tall_shore_start, c.tall_shore_full, shore));
 	}
 	if ((role & c.flower_bit) != 0) {

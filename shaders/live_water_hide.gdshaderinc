@@ -162,8 +162,18 @@ float live_water_give(vec3 p) {
 // there, eased over LIVE_WATER_GIVE_DEPTH), so a solid ahead of the water or on the bank's film stands
 // and one the finished scatter drops sinks into its own foot as the water comes, whole (a per-vertex
 // give-way would bend a rock's faces). Mixed toward 1 by the strength, as the plants' rules.
+// Card river-sketch6: the sand ring's part apart, so a rock the ring clears (live_shore_clear 1, the
+// finished rule's ROLE_ROCK) sinks as the held ring arrives rather than standing half in the water
+// until the settle's regeneration drops it.
 float live_solid_keep(vec3 origin) {
-	return max(live_wet_keep(origin), live_water_give(origin));
+	float s = live_give_strength();
+	if (s <= 0.0) {
+		return 1.0;
+	}
+	vec2 w = live_wet_at(origin);
+	float bed = 1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x);
+	float ring = 1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x, LIVE_SHORE_CLEAR.y, w.y);
+	return max(mix(1.0, bed, s), live_water_give(origin)) * mix(1.0, ring, s);
 }
 
 // The share of its size a body's dab (PainterDabs: the patch of the terrain's triangles round a scattered

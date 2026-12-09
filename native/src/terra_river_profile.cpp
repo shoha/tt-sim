@@ -84,6 +84,51 @@ double at_arc(const std::vector<double> &v, const std::vector<double> &arc, doub
 	double t = std::clamp((s - arc[k]) / span, 0.0, 1.0);
 	return v[k] + (v[k + 1] - v[k]) * t;
 }
+
+// Card river-sketch6: the held tail. Before a fall forms, the level near the tip followed the ground
+// down a ledge's rounded rim (m, the running minimum, falls with it while the drop is still under
+// FALL_W0_M, so no fall weight sharpens it): the channel's round end sank up to 0.3 m under the pool
+// and its banks were cut to that lower level, a brown U notch in the rim for as long as the pen
+// hesitated at the brink. Here a point within TAIL_FULL_M of the tip keeps the level TAIL_BACK_M
+// upstream of it, easing out by TAIL_FAR_M, while the lift is small (under TAIL_LIFT0_M, none by
+// TAIL_LIFT1_M: the ground under a long face is never overflown) and no fall forms near the tail
+// (none by a tail fall weight of TAIL_FW1). Every factor is a smoothstep of continuous inputs, so the
+// water ends level at the brink and lets go continuously as the fall's drape takes over.
+constexpr double TAIL_BACK_M = 1.5;
+constexpr double TAIL_FULL_M = 1.0;
+constexpr double TAIL_FAR_M = 2.5;
+constexpr double TAIL_LIFT0_M = 0.3;
+constexpr double TAIL_LIFT1_M = 0.6;
+constexpr double TAIL_FW1 = 0.3;
+
+void tail_hold(const Line &l, const std::vector<double> &fw, std::vector<double> &L) {
+	const int n = l.n();
+	if (n < 2) {
+		return;
+	}
+	const double tip = l.s[n - 1];
+	double fw_tail = 0.0;
+	for (int k = n - 1; k >= 0 && tip - l.s[k] < TAIL_FAR_M + FALL_HALF_M; k--) {
+		fw_tail = std::max(fw_tail, fw[k]);
+	}
+	const double free = 1.0 - smoothstep(0.0, TAIL_FW1, fw_tail);
+	if (free <= 0.0) {
+		return;
+	}
+	const std::vector<double> L0(L);
+	for (int k = n - 1; k > 0 && tip - l.s[k] < TAIL_FAR_M; k--) {
+		const double lift = at_arc(L0, l.s, l.s[k] - TAIL_BACK_M) - L0[k];
+		if (lift <= 0.0) {
+			continue;
+		}
+		const double w = free * (1.0 - smoothstep(TAIL_FULL_M, TAIL_FAR_M, tip - l.s[k])) *
+				(1.0 - smoothstep(TAIL_LIFT0_M, TAIL_LIFT1_M, lift));
+		L[k] = L0[k] + lift * w;
+	}
+	for (int k = 1; k < n; k++) {
+		L[k] = std::min(L[k], L[k - 1]);
+	}
+}
 } // namespace
 
 void set_river_profile(bool on) {
@@ -489,6 +534,7 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 			L[k] = std::min(L[k], L[k - 1]);
 		}
 	}
+	tail_hold(l, fw, L);
 	// One fall record per run: top and bottom the blended level at its ends, its weight the run's peak
 	// fall weight. The carve shapes the soft lip and the painted field draws 190's curtain, brink and
 	// foot from it, each scaled by the weight.
