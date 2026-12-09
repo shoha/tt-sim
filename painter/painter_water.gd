@@ -237,6 +237,8 @@ func _bind_field(map: Node3D) -> void:
 	_field_map = map
 	_field.set_enabled(field_enabled)
 	_field.attach(map, _water)
+	# Card river-hitch: the water's pipelines compile now, not in the first stroke's held frames.
+	PainterWaterWarm.warm(map, _water)
 
 
 func _restore(material: ShaderMaterial, classic: Shader) -> void:
