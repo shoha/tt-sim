@@ -33,8 +33,15 @@ extends RefCounted
 ## The least share of the new line's points within the old river's reach that merges it.
 const SHARE_MIN := 0.6
 
+## The most projections _project remembers before it starts over.
+const MEMO_MAX := 8192
+
 ## The switch (the film's A/B; off: a stroke along a river adds a second river, as before).
 static var on := true
+## _project's memo: the line it was made for and its projections by point. Main thread only (the
+## live stroke and the release).
+static var _memo_line := PackedVector2Array()
+static var _memo := {}
 
 
 ## The merge of a drawn river `new_points` (map XZ, flow order as drawn) of half-width `new_hw`
@@ -176,8 +183,21 @@ static func _along(old: PackedVector2Array, stroke: PackedVector2Array) -> float
 
 
 ## The projection of `q` onto polyline `line`: (arc length along it, distance to it, the segment's
-## index). Pure.
+## index). Pure; remembered per point for the last line (_memo), since a merging stroke projects
+## its whole line onto the same river every held frame (card river-speed: 1.4 ms a frame).
 static func _project(line: PackedVector2Array, q: Vector2) -> Vector3:
+	if line != _memo_line or _memo.size() > MEMO_MAX:
+		_memo_line = line
+		_memo = {}
+	var hit: Variant = _memo.get(q)
+	if hit != null:
+		return hit
+	var at := _project_now(line, q)
+	_memo[q] = at
+	return at
+
+
+static func _project_now(line: PackedVector2Array, q: Vector2) -> Vector3:
 	var best := Vector3(0.0, INF, 0.0)
 	var run := 0.0
 	for i in range(line.size() - 1):

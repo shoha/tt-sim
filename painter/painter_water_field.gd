@@ -361,8 +361,11 @@ func follow(derive: Object, held := false, at_once := false) -> void:
 	# A held landing that brings a new fall (or moves a forming one) draws in its own frame.
 	if held and (_falls.size() > seen.size() or source.get("fall_forming") == true):
 		PainterFallLanding.landed(_map, _material, _falls, seen)
-		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
-		return
+		# Card river-speed: with lockstep the Joiner installs the worker's job in the same frame, so
+		# the main thread no longer runs it whole (PainterWaterLockstep.forming_joined).
+		if not PainterWaterLockstep.forming_joined():
+			_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
+			return
 	if held:
 		PainterWaterLockstep.before_held(self)  # Lockstep: the Joiner lands this one in its frame.
 	if _task >= 0:
@@ -837,6 +840,10 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 		"arrival": out.get("arrival_ms", 0.0),
 		"tiles": (t2 - t1) / 1000.0,
 		"pack": (t3 - t2) / 1000.0,
+		"u_tables": src.timings.get("tables", 0.0),
+		"u_fill": src.timings.get("fill", 0.0),
+		"u_derive": src.timings.get("derive", 0.0),
+		"u_shore": src.timings.get("shore", 0.0),
 		"start_us": t0,
 		"end_us": t3,
 	}

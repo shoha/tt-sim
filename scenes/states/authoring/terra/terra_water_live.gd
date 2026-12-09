@@ -283,9 +283,10 @@ func river_frame(line: PackedVector2Array, half_width: float) -> void:
 	if not is_drawing() or not _ground_ready():
 		return
 	var t0 := Time.get_ticks_usec()
-	var data := river_data(line, half_width, look_ahead)
-	if not _into.is_empty():
-		data = _merged(line, half_width)
+	# A merging stroke's data is the merge alone (card river-speed: the plain line was built too).
+	var data := (
+		river_data(line, half_width, look_ahead) if _into.is_empty() else _merged(line, half_width)
+	)
 	if data.is_empty() or data == _sent:
 		return
 	_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size())

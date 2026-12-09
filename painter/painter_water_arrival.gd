@@ -474,6 +474,12 @@ func _ease_held(
 	var wet_m := 0.0
 	for z in range(r.position.y, r.end.y):
 		var row := z * size.x
+		# Card river-speed: a row whose surface and depth did not move holds no sample to ease (the
+		# loop below skips each of them), found by two native compares instead of a GDScript pass.
+		var a := row + r.position.x
+		var b := row + r.end.x
+		if ew.slice(a, b) == old_ew.slice(a, b) and depth.slice(a, b) == old_depth.slice(a, b):
+			continue
 		for x in range(r.position.x, r.end.x):
 			var i := row + x
 			var y: float = ew[i]

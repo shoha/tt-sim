@@ -27,6 +27,12 @@ static var on := true
 ## starting at the next frame's held send about a millisecond before the join. False: as before.
 static var early := true
 
+## True: a held landing that brings or moves a forming fall runs its update on the worker like any
+## held follow, joined in the same frame (card river-speed: on this thread, the whole job and two
+## clones of the field, it made the held frame's p95, 10 to 13 ms of a landing). False: on this
+## thread at the landing (PainterWaterField._land_now), as before (the film's A/B).
+static var forming_on_worker := true
+
 ## Joins with the follow's frame: microseconds spent waiting for the worker, and the landings
 ## joined (the measuring job).
 static var waits := PackedInt32Array()
@@ -38,6 +44,13 @@ static var record := false
 static var stages: Array[Dictionary] = []
 ## The newest landing followed: what the field equals once its queued work has landed.
 static var _tail := -1
+
+
+## True when a held forming fall's follow goes to the worker and is joined (forming_on_worker,
+## with lockstep on, a live stroke's landing: only those are joined): its job lands in the frame its
+## carve does, as the main-thread update did.
+static func forming_joined() -> bool:
+	return on and forming_on_worker and TerraBridgeLive.landing_sample >= 0
 
 
 ## A follow of landing `seq` begins; `moved` false when it redoes nothing.
