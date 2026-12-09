@@ -57,6 +57,8 @@ const CROPS := {
 	"up": Rect2i(320, 20, 960, 540),
 }
 const DEFAULT_CROP := Rect2i(160, 90, 960, 540)
+const BRINK_HOLD := 3
+const BRINK_NEAR_M := 1.0
 const STEP_M := 0.25
 const MARGIN_M := 4.0
 const WET_M := 0.03
@@ -312,12 +314,13 @@ func _view(dir: String, t: Dictionary, m: Dictionary) -> void:
 		var fi := p.find("falls")
 		if fi >= 0:
 			falls = maxi(falls, int(p[fi + 1]))
-			if (lip >= 0 or not brink.is_empty()) and fall < 0 and int(p[fi + 1]) > 0:
+			var real: bool = brink.is_empty() or fr >= int(brink["from"])
+			if (lip >= 0 or not brink.is_empty()) and fall < 0 and int(p[fi + 1]) > 0 and real:
 				fall = fr
 		var wi := p.find("w")
 		if wi >= 0:
 			steps = maxi(steps, int(p[wi + 3]))
-			var early: bool = not brink.is_empty() and fr >= t["press"]
+			var early: bool = not brink.is_empty() and fr >= maxi(t["press"], int(brink["from"]))
 			if (lip >= 0 or early) and full < 0 and float(p[wi + 1]) >= 0.999:
 				full = fr
 	m["falls"] = falls
@@ -327,19 +330,30 @@ func _view(dir: String, t: Dictionary, m: Dictionary) -> void:
 	m["lip_fall"] = "%d" % ((st[fall] - st[lip]) / 1000) if lip >= 0 and fall >= 0 else "-"
 
 
-## The first fall record's brink in view.txt's `lines`: {"at": its point, "dir": its facing}, or {}.
+## The first fall record's brink in view.txt's `lines`: {"at": its point, "dir": its facing, "from":
+## its first frame}, or {}. Card river-drape2: a record that holds for fewer than BRINK_HOLD frames
+## running within BRINK_NEAR_M of its first point is passed over (perp's film had a one-frame record
+## at the river's source from a stray pen point, and its lip>full read 1.2 s from it).
 func _brink(lines: PackedStringArray) -> Dictionary:
+	var cand := {}
+	var run := 0
 	for line in lines:
 		var p := line.split(" ")
 		var fi := p.find("falls")
 		var fa := p.find("facing")
 		var ai := p.find("at")
-		if fi >= 0 and int(p[fi + 1]) > 0 and fa >= 0 and ai >= 0:
+		if not (fi >= 0 and int(p[fi + 1]) > 0 and fa >= 0 and ai >= 0):
+			cand = {}
+			run = 0
+			continue
+		var at := Vector2(float(p[ai + 1]), float(p[ai + 2]))
+		if cand.is_empty() or at.distance_to(cand["at"]) > BRINK_NEAR_M:
 			var deg := deg_to_rad(float(p[fa + 1]))
-			return {
-				"at": Vector2(float(p[ai + 1]), float(p[ai + 2])),
-				"dir": Vector2(cos(deg), sin(deg)),
-			}
+			cand = {"at": at, "dir": Vector2(cos(deg), sin(deg)), "from": int(p[0])}
+			run = 0
+		run += 1
+		if run >= BRINK_HOLD:
+			return cand
 	return {}
 
 
