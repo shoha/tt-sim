@@ -94,11 +94,13 @@ constexpr double BANK_NOISE = 0.22;
 constexpr double BANK_CURVE = 0.16;
 constexpr double BANK_SOFT = 0.45;
 // Card river-uphill: a profile river's bank where the ground stands well over its line (a gorge cut
-// into a tier) rises as a wall of GORGE_SLOPE (about 63 degrees), weighted from GORGE0_M of ground over
-// the line to GORGE1_M (carve_rect).
+// into a tier) rises as a wall of GORGE_SLOPE, weighted from GORGE0_M of ground over the line to
+// GORGE1_M (carve_rect). Card river-gorge: 3.5 (about 74 degrees, as steep as a tier's own riser) in
+// place of 2.0 (63): at 2.0 a 1.5 m tier showed a 0.8 m wide band of bare lit wall along each side
+// of the slot, which the up case's camera saw face-on as a long cream-orange scar over the water.
 constexpr double GORGE0_M = 0.6;
 constexpr double GORGE1_M = 1.3;
-constexpr double GORGE_SLOPE = 2.0;
+constexpr double GORGE_SLOPE = 3.5;
 // Below a fall, the lower reach's bank keeps ground within this of the fall's top level or above it
 // near the fall (the ledge behind the face), blending in over this band below the top (m).
 constexpr double FALL_LEDGE_M = 0.3;
