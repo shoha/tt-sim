@@ -1026,8 +1026,8 @@ static constexpr double FLOW_FACE_DROP_M = 4.0 * FACE_SLOPE * FACE_DIFF_M;
 /// where the ground is flat there, or where the downhill points back up the line. With `oblique`
 /// false the line never steers it (the held flow past a pen, fall_flow_extend). Returns the summed
 /// drop the downhill was read from (weighted metres over FACE_DIFF_M; 0 when flat).
-static double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx,
-		double lz, double &fx, double &fz, bool oblique = true) {
+double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx, double lz,
+		double &fx, double &fz, bool oblique) {
 	fx = lx;
 	fz = lz;
 	const double rad = std::max(FACE_DISC_M, hw);
@@ -2747,7 +2747,9 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 						continue;
 					}
 					double fl = fall_level(s - fa.lip, fa.top, fa.bottom, rv.depth);
-					L = s <= fa.s1 ? fl : std::max(L, fl);
+					double to = s <= fa.s1 ? fl : std::max(L, fl);
+					// Spike river-sketch: a forming fall (weight under 1) shapes the line by its weight.
+					L = fa.weight >= 1.0 ? to : L + (to - L) * fa.weight;
 					face = face || s > fa.lip;
 				}
 				double c, f = -1e30;
@@ -2775,7 +2777,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 						}
 						double near = 1.0 - smoothstep(hw + BANK_REACH, 2.0 * (hw + BANK_REACH),
 								std::hypot(g.wx(i) - fa.x, z - fa.z));
-						double keep = near * smoothstep(fa.top - FALL_LEDGE_M, fa.top, h);
+						double keep = near * smoothstep(fa.top - FALL_LEDGE_M, fa.top, h) * fa.weight;
 						c += (std::max(c, h + BANK_SOFT) - c) * keep;
 					}
 					double held = face ? std::min(L, Lw) : L;

@@ -337,7 +337,12 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 			"widths": widths,
 			"total": arc[-1],
 		}
-		river["steps"] = _steps(river, falls)
+		if bool(r.get("profile", false)):
+			# Spike river-sketch: a profile river's records carry how far each fall has formed.
+			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()))
+			river["step_w"] = r.get("fall_w", PackedFloat32Array())
+		else:
+			river["steps"] = _steps(river, falls)
 		river["table"] = table(river, line, river["steps"])
 		if bool(r.get("profile", false)):
 			TerraRiverProfile.paint_table(river, r)
@@ -396,14 +401,18 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		var span := maxf(arc[k] - arc[k - 1], 1e-6)
 		lev[t] = lerpf(line[k - 1], line[k], clampf((s - arc[k - 1]) / span, 0.0, 1.0))
 	var v0 := WaterFallMesh.V0_BASE + WaterFallMesh.V0_PER_SPEED * 1.0
-	for st in steps:
+	var weights: PackedFloat32Array = river.get("step_w", PackedFloat32Array())
+	for i in steps.size():
+		var st := steps[i]
+		# Spike river-sketch: a forming fall's look (lip shape, white, foot ring) scales by its weight.
+		var fw := weights[i] if i < weights.size() else 1.0
 		var lip := st.x
 		var drop := st.z - st.w
 		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
 		# start down before it), from it the bank of the carve's fall shape down to the lower level.
 		var back := mini(int(floor(lip / ts)), count - 1)
 		while back >= 0 and lev[back] < st.z:
-			lev[back] = st.z
+			lev[back] = st.z if fw >= 1.0 else lerpf(lev[back], st.z, fw)
 			back -= 1
 		for t in range(maxi(int(floor(lip / ts)), 0), count):
 			var x := t * ts - lip
@@ -411,12 +420,14 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 				continue
 			if x > st.y - lip:
 				break
-			lev[t] = WaterCarve.fall_shape(x, st.z, st.w, depth).x
+			var shaped := WaterCarve.fall_shape(x, st.z, st.w, depth).x
+			lev[t] = shaped if fw >= 1.0 else lerpf(lev[t], shaped, fw)
 		var land := maxf(v0 * sqrt(2.0 * drop / WaterFieldStroke.G), st.y - st.x)
 		var decay := WaterFieldStroke.FOOT_DECAY_M + WaterFieldStroke.FOOT_DECAY_PER_DROP * drop
-		var strength := clampf(drop, 0.6, 1.0)
+		var strength := clampf(drop, 0.6, 1.0) * fw
 		var face_m := maxf(st.y - lip, 0.5)
 		var kk := clampf(drop / WaterFieldStroke.FOOT_DROP_REF, WaterFieldStroke.FOOT_SCALE_MIN, 1.0)
+		kk = maxf(kk * fw, 1e-3)
 		for t in count:
 			var x := t * ts - lip
 			if x <= 0.0:

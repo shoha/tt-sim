@@ -49,6 +49,15 @@ constexpr double PLUNGE_PER_DROP = 0.3;
 constexpr double PLUNGE_MIN_M = 0.2;
 constexpr double PLUNGE_MAX_M = 0.9;
 constexpr double POOL_WIDEN = 0.6;
+// Spike river-sketch: the pool's centre this far past the middle of the soft lip's run.
+constexpr double POOL_FOOT_M = 0.6;
+// The sharpen weight reads fall weights within SHARPEN_NEAR_M at full, easing out by SHARPEN_FAR_M.
+constexpr double SHARPEN_NEAR_M = 1.0;
+constexpr double SHARPEN_FAR_M = 2.0;
+// A run of fall weight makes a record only when its level drops at least this much.
+constexpr double FALL_REC_MIN_M = 0.05;
+// A run's lip is where the running minimum has fallen this share of the run's drop.
+constexpr double LIP_SHARE = 0.1;
 
 double hump(double u) {
 	double v = 1.0 - u * u;
@@ -201,18 +210,114 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 		drop[k] = at_arc(lv, l.s, l.s[k] - FALL_HALF_M) - at_arc(lv, l.s, l.s[k] + FALL_HALF_M);
 		fw[k] = smoothstep(FALL_W0_M, FALL_W1_M, drop[k]);
 	}
-	// The plunge pool: each weighted point pushes a hump downstream of it; the pool at a point is the
-	// largest push it receives, less where the point is itself on the face.
-	std::vector<double> pool(n, 0.0), plunge(n, 0.0);
+	// Spike river-sketch: the SHARPENED level. The averaged level W starts down a metre before the
+	// ground does (a sloped white ramp at the face, the profile film's look). The level blends from W to
+	// a sharp target S (below) by the sharpen weight a (the largest fall weight within SHARPEN_NEAR_M,
+	// easing to 0 by SHARPEN_FAR_M), so as a fall forms its drop gathers into one step at the ledge,
+	// continuously. Kept monotone; never under W.
+	std::vector<double> a(n, 0.0), L(n);
 	for (int k = 0; k < n; k++) {
 		if (fw[k] <= 0.0) {
 			continue;
 		}
-		double run = POOL_RUN_M + POOL_RUN_PER_DROP * drop[k];
-		double deep = std::clamp(PLUNGE_PER_DROP * drop[k], PLUNGE_MIN_M, PLUNGE_MAX_M);
-		for (int j = k; j < n && l.s[j] - l.s[k] <= 2.0 * run; j++) {
-			// The hump peaks `run` past the point and is zero at the point and 2 * run past it.
-			double w = fw[k] * hump((l.s[j] - l.s[k] - run) / run);
+		for (int j = k; j >= 0 && l.s[k] - l.s[j] < SHARPEN_FAR_M; j--) {
+			a[j] = std::max(a[j], fw[k] * (1.0 - smoothstep(SHARPEN_NEAR_M, SHARPEN_FAR_M, l.s[k] - l.s[j])));
+		}
+		for (int j = k + 1; j < n && l.s[j] - l.s[k] < SHARPEN_FAR_M; j++) {
+			a[j] = std::max(a[j], fw[k] * (1.0 - smoothstep(SHARPEN_NEAR_M, SHARPEN_FAR_M, l.s[j] - l.s[k])));
+		}
+	}
+	// The target S: m, but over each run of weighted points a STEP (sketch v2: m itself follows a tier's
+	// sloped face, a 45 degree white ramp; 190's level is a step the carve's soft lip then cuts into
+	// the ledge): the run's top up to its lip (at the brink, LIP_SHARE), its bottom after it.
+	struct Run {
+		int k0, k1, b;
+		double peak;
+	};
+	std::vector<Run> runs;
+	std::vector<double> S(m);
+	for (int k = 0; k < n;) {
+		if (fw[k] <= 0.0) {
+			k++;
+			continue;
+		}
+		int k0 = k;
+		double peak = 0.0;
+		while (k < n && fw[k] > 0.0) {
+			peak = std::max(peak, fw[k]);
+			k++;
+		}
+		int k1 = k - 1;
+		k0 = std::max(k0 - 1, 0);
+		k1 = std::min(k1 + 1, n - 1);
+		if (m[k0] - m[k1] < FALL_REC_MIN_M || k1 <= k0) {
+			continue;
+		}
+		// The lip at the ledge's brink, where m has fallen LIP_SHARE of the drop (at the middle of the
+		// face the soft lip's curve stood over the face's lower half: dry ground in the channel).
+		const double brink = m[k0] - LIP_SHARE * (m[k0] - m[k1]);
+		int b = k0 + 1;
+		while (b < k1 && m[b] > brink) {
+			b++;
+		}
+		for (int j = k0; j <= k1; j++) {
+			S[j] = j < b ? m[k0] : m[k1];
+		}
+		runs.push_back({ k0, k1, b, peak });
+	}
+	for (int k = 0; k < n; k++) {
+		L[k] = lv[k] + a[k] * (S[k] - lv[k]);
+		if (k > 0) {
+			L[k] = std::min(L[k], L[k - 1]);
+		}
+	}
+	// One fall record per run: top and bottom the blended level at its ends, its weight the run's peak
+	// fall weight. The carve shapes the soft lip and the painted field draws 190's curtain, brink and
+	// foot from it, each scaled by the weight.
+	for (const Run &run : runs) {
+		const int b = run.b;
+		const double peak = run.peak;
+		double top = L[run.k0], bottom = L[run.k1];
+		if (top - bottom < FALL_REC_MIN_M) {
+			continue;
+		}
+		int fa = b - 1, fb = b;
+		while (fa > 0 && l.s[b - 1] - l.s[fa] < FALL_FACING_M - 1e-9) {
+			fa--;
+		}
+		while (fb < n - 1 && l.s[fb] - l.s[b] < FALL_FACING_M - 1e-9) {
+			fb++;
+		}
+		double tx = l.x[fb] - l.x[fa], tz = l.z[fb] - l.z[fa];
+		double len = std::sqrt(tx * tx + tz * tz);
+		len = len > 0.0 ? len : 1.0;
+		Fall f;
+		f.x = (l.x[b - 1] + l.x[b]) * 0.5;
+		f.z = (l.z[b - 1] + l.z[b]) * 0.5;
+		fall_facing(g, H0, f.x, f.z, r.hw, tx / len, tz / len, f.tx, f.tz);
+		f.top = top;
+		f.bottom = bottom;
+		f.width = r.hw * 2.0;
+		f.s0 = l.s[b - 1];
+		f.s1 = l.s[b];
+		f.lip = (l.s[b - 1] + l.s[b]) * 0.5;
+		f.weight = peak;
+		fall_level(1.0, top, bottom, r.depth, &f.run);
+		r.falls.push_back(f);
+	}
+	// The plunge pool: a hump past each record's foot, scaled by its weight and drop, nothing on the
+	// face above the foot.
+	std::vector<double> pool(n, 0.0), plunge(n, 0.0);
+	for (const Fall &f : r.falls) {
+		const double d = f.top - f.bottom;
+		const double c = f.lip + 0.5 * f.run + POOL_FOOT_M;
+		const double run = POOL_RUN_M + POOL_RUN_PER_DROP * d;
+		const double deep = std::clamp(PLUNGE_PER_DROP * d, PLUNGE_MIN_M, PLUNGE_MAX_M);
+		for (int j = 0; j < n; j++) {
+			if (l.s[j] <= f.lip || l.s[j] > c + run) {
+				continue;
+			}
+			double w = f.weight * hump((l.s[j] - c) / run) * smoothstep(f.lip, c, l.s[j]);
 			if (w > pool[j]) {
 				pool[j] = w;
 				plunge[j] = deep * w;
@@ -226,13 +331,13 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 	r.pdepth.assign(n, 0.0f);
 	r.pool.assign(n, 0.0f);
 	for (int k = 0; k < n; k++) {
-		double p = pool[k] * (1.0 - fw[k]);
-		r.level[k] = float(lv[k]);
-		r.chute[k] = float(lv[k]);
+		double p = pool[k];
+		r.level[k] = float(L[k]);
+		r.chute[k] = float(L[k]);
 		r.fw[k] = float(fw[k]);
 		r.pool[k] = float(p);
 		r.phw[k] = float(r.hw * (1.0 + POOL_WIDEN * p));
-		r.pdepth[k] = float(r.depth + plunge[k] * (1.0 - fw[k]));
+		r.pdepth[k] = float(r.depth + plunge[k]);
 	}
 }
 

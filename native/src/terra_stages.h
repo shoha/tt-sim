@@ -149,9 +149,12 @@ struct Fall {
 	// Along the line (card terraform-p3-falls): the step segment's start, its middle (the lip, where
 	// WL steps) and its end, and the soft lip's run past the lip (fall_level). Follow the fields above.
 	double s0 = 0, lip = 0, s1 = 0, run = 0;
+	// Spike river-sketch: how far the fall has formed, 0..1 (a profile river's fall grows in with the
+	// fall weight; every record of the reach model is a whole fall, 1).
+	double weight = 1.0;
 	bool operator==(const Fall &o) const {
 		return x == o.x && z == o.z && tx == o.tx && tz == o.tz && top == o.top && bottom == o.bottom &&
-				width == o.width;
+				width == o.width && weight == o.weight;
 	}
 };
 
@@ -308,6 +311,10 @@ double fall_profile(double x, double drop);
 /// `top` at and before the lip, then down the profile of the rise to the plunge bed, never under
 /// `bottom`. Sets `run` to the profile's run (past it the line is `bottom`).
 double fall_level(double x, double top, double bottom, double depth, double *run = nullptr);
+/// The facing (unit XZ) of a fall at (cx, cz) whose line crosses the lip along unit (lx, lz): the
+/// ground's own downhill over a disc (terra_water.cpp). Returns the summed drop it was read from.
+double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx, double lz,
+		double &fx, double &fz, bool oblique = true);
 /// Stage 3 carve over a rect: H1 = H0 cut by every body's channel or basin, banks
 /// filled to hold the level; WL = the controlling body's level where wet or on ground above it,
 /// else H1 - 1; LN = the controlling body's level wherever a bank reaches, else NO_LEVEL (card

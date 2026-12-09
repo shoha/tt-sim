@@ -1886,6 +1886,16 @@ Dictionary TerraDerive::water_records() const {
 			d["fall_weight"] = fw;
 			d["widths"] = widths;
 			d["pool"] = pool;
+			// Spike river-sketch: the river's own fall records (falls()' 7 floats each) and their weights.
+			PackedFloat32Array own, weights;
+			for (const Fall &f : r.falls) {
+				for (double v : { f.x, f.z, f.tx, f.tz, f.top, f.bottom, f.width }) {
+					own.push_back(float(v));
+				}
+				weights.push_back(float(f.weight));
+			}
+			d["own_falls"] = own;
+			d["fall_w"] = weights;
 		}
 		d["falls"] = int64_t(r.falls.size());
 		// The downstream line the levels belong to, and the half width.
