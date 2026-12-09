@@ -973,11 +973,11 @@ func _species_for(asset_id: String) -> Dictionary:
 		"flower": template.get("flower", false) == true,
 		"shore_clear": ScatterGround.shore_clear_of(rule),
 		"shoulder": ScatterGround.shoulder_of(rule),
+		"rock": ScatterGround.rock_size_of(asset_id, rule, palette_root),
 	}
 	if not materials.is_empty():
 		species_added.emit(materials)
-	# After species_added: its handler may swap the wind shader variant (foliage AA), and
-	# the variant that will be drawn is the one to warm.
+	# After species_added: its handler may swap the wind shader variant (foliage AA); warm that.
 	_warm(_species[asset_id])
 	return _species[asset_id]
 

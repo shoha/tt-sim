@@ -434,6 +434,18 @@ static func set_live_rules(node: GeometryInstance3D, species: Dictionary) -> voi
 	if shoulder > 0.0 and node.is_inside_tree():
 		shoulder *= absf(node.global_basis.get_scale().x)
 	node.set_instance_shader_parameter(&"live_shoulder_m", shoulder)  # the shader's instance uniform
+	node.set_instance_shader_parameter(&"live_rock", species.get("rock", Vector2.ZERO))
+
+
+## The rock prop size the held sink reads (live_water_hide.gdshaderinc live_rock_sink, card
+## river-sketch8): (height, footprint radius) at scale 1, as WaterWetRocks.rule passes them to
+## WaterCarve.keeps_rock; Vector2.ZERO when asset `asset_id` (species rule `rule`) is not a rock.
+static func rock_size_of(asset_id: String, rule: Dictionary, palette_root: String) -> Vector2:
+	if not RockKeep.is_rock(rule):
+		return Vector2.ZERO
+	var size: Variant = PaletteLibrary.asset(asset_id, palette_root).get("dimensions_m")
+	var tall: float = (size as Vector3).y if size is Vector3 else 0.5
+	return Vector2(tall, RockKeep.footprint_radius(asset_id, palette_root))
 
 
 ## The held give-way's keep of a mass tuft whose own held keep (held_wet_keep) is `own` and whose

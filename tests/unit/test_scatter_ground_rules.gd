@@ -465,6 +465,27 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	assert_string_contains(body, "VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep(")
 
 
+func test_a_held_rock_prop_sinks_by_the_finished_rock_rule() -> void:
+	# Card river-sketch8: a rock prop (a sculpt's kept rock) skipped the held sink and stood cut flat
+	# by the pool's surface until the release dropped it (WaterWetRocks). The shader's rule carries
+	# WaterCarve.keeps_rock's numbers, and the size it reads is the one WaterWetRocks passes.
+	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
+	assert_string_contains(hide, "LIVE_ROCK_SUBMERGED = %s;" % WaterCarve.SUBMERGED_MARGIN_M)
+	assert_string_contains(hide, "LIVE_ROCK_BLOCKING = %s;" % WaterCarve.BLOCKING_SHARE)
+	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")
+	assert_string_contains(solid, "live_rock_sink(MODEL_MATRIX[3].xyz, live_rock,")
+	var rules := FileAccess.get_file_as_string("res://utils/scatter_ground.gd")
+	assert_string_contains(rules, 'set_instance_shader_parameter(&"live_rock"')
+	var root := PaletteLibrary.DEFAULT_ROOT
+	var rocks := RockKeep.rock_assets(PackedStringArray(["alpine_meadow_summer_s1"]), root)
+	assert_false(rocks.is_empty(), "the palette has rocks")
+	var asset_id: String = rocks.keys()[0]
+	var size := ScatterGround.rock_size_of(asset_id, RockKeep.rule_for_asset(asset_id, root), root)
+	assert_almost_eq(size.y, RockKeep.footprint_radius(asset_id, root), 1e-5)
+	assert_gt(size.x, 0.0, "a height")
+	assert_eq(ScatterGround.rock_size_of("x", {}, root), Vector2.ZERO, "not a rock")
+
+
 func test_the_held_mass_shoulder_matches_the_finished_one() -> void:
 	# Card water-ring round 2: a grass mass's tufts stand back clump shoulder_m from where their
 	# ground thins (ScatterMass.shoulder_keep), so the finished scatter drops a band beyond the ring

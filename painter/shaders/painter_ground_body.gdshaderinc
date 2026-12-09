@@ -299,6 +299,12 @@ const vec3 SHORE_BLEACH = vec3(1.08, 1.06, 1.0);
 const vec3 SHORE_WARM = vec3(1.03, 0.97, 0.86);
 const float SHORE_LOBE_FREQ = 0.4;
 const float SHORE_STEEP = 0.2;
+// The slope (1 - n.y) over which a held stroke's wet band leaves a steep face (card river-sketch8).
+const vec2 HELD_FACE_DRY = vec2(0.3, 0.45);
+// A held Water stroke's give-way strength (live_water_hide.gdshaderinc; the dab variant includes it).
+#ifndef PAINTER_DAB
+global uniform vec4 live_water_b;
+#endif
 // Shade on up-facing ground: the raw steepness (the field's a) under which ground faces up, and
 // what the sky does to its shade colour (linear).
 const float UP_STEEP = 0.3;
@@ -1035,6 +1041,10 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		}
 		vec3 wet_tint = mix(WET_TINT_LAND, WET_TINT_BED, smoothstep(0.93, 1.0, wet));
 		float band = smoothstep(WET_EDGE - wet_w, WET_EDGE + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
+		// Card river-sketch8: while a stroke is held, a steep face keeps its dry tone. The derive's water
+		// claims a forming fall's face frames before the painted curtain drapes it, and the wet band drew
+		// there as a dark scoop down the face under the pool's end. It comes in as the hold lets go.
+		band *= 1.0 - clamp(live_water_b.y, 0.0, 1.0) * smoothstep(HELD_FACE_DRY.x, HELD_FACE_DRY.y, slope);
 		lit = mix(lit, lit * wet_tint, band);
 		shd = mix(shd, shd * wet_tint, band);
 		if (debug_bank == 3) {
