@@ -322,7 +322,7 @@ func finish_update() -> bool:
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
 	var out := {}
 	if _job.has("source"):
-		for key: String in ["snap", "settled", "now", "sample", "seq"]:
+		for key: String in ["snap", "settled", "instant", "now", "sample", "seq"]:
 			redo[key] = _job[key]
 		redo["source"] = source.clone()
 		redo["arrival"] = arrival.clone()
@@ -340,7 +340,10 @@ func finish_update() -> bool:
 ## what moved since the last (TerraWaterField.take) is redone on a worker (_start_source_job), or,
 ## while one runs, merged into the follow that starts when it lands. A settled one (`held` false)
 ## times the rise of its new water (see the header); a merge of held and settled follows is settled.
-func follow(derive: Object, held := false) -> void:
+## `at_once` (a history step's landing, card river-gesture): updated on this thread and drawn in
+## this frame, every sample it moved at its level (PainterWaterArrival.at_once), so a redo's water
+## comes with its carve and an undo's goes with it.
+func follow(derive: Object, held := false, at_once := false) -> void:
 	if source == null or _terrain == null or derive == null:
 		return
 	var took := source.take(derive, _terrain.document)
@@ -350,6 +353,10 @@ func follow(derive: Object, held := false) -> void:
 	_falls = PainterFallLanding.records(took)
 	PainterWaterLockstep.followed(self, TerraBridgeLive.land_seq, rect.has_area())
 	if not rect.has_area():
+		return
+	if at_once:
+		# No pour either: the fall is back whole, as the undo took it whole.
+		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())), true)
 		return
 	# A held landing that brings a new fall (or moves a forming one) draws in its own frame.
 	if held and (_falls.size() > seen.size() or source.get("fall_forming") == true):
@@ -374,11 +381,12 @@ func follow(derive: Object, held := false) -> void:
 ## the job in flight landed first, so the carve and the live grid (TerraBridge.land, this frame)
 ## and the curtain and foot pool show in one frame; on the worker the grid drew a jagged pool with
 ## no curtain for a frame or two.
-func _land_now(snap: Dictionary, rect: Rect2i) -> void:
+## `at_once`: a history step's (follow()).
+func _land_now(snap: Dictionary, rect: Rect2i, at_once := false) -> void:
 	_next = {}
 	if _task >= 0:
 		_land_job()
-	_start_source_job(snap, rect, false, TerraBridgeLive.landing_sample)
+	_start_source_job(snap, rect, false, TerraBridgeLive.landing_sample, at_once)
 	finish_update()
 
 
@@ -764,7 +772,9 @@ func _rebuild_source() -> void:
 ## source and of the arrival, polled once a frame until it lands (_install_source_job). `settled`:
 ## a settled landing's (its new water arrives), else a held frame's. `sample`: the pointer frame
 ## this water shows (TerraBridgeLive.note at the landing), in the input before the launch.
-func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: int) -> void:
+func _start_source_job(
+	snap: Dictionary, rect: Rect2i, settled: bool, sample: int, at_once := false
+) -> void:
 	_job = {
 		"snap": snap,
 		"doc": _shape(_terrain.document),
@@ -772,6 +782,7 @@ func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: in
 		"source": source.clone(),
 		"arrival": arrival.clone(),
 		"settled": settled,
+		"instant": at_once,
 		"now": _clock(),
 		"sample": sample,
 		"seq": TerraBridgeLive.land_seq,
@@ -799,7 +810,9 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	var now := float(job.get("now", 0.0))
 	if arr != null:
 		var moved := arr.playing(now)
-		if job.get("settled", false):
+		if job.get("instant", false):
+			moved = arr.at_once(src.field.size, changed) or moved
+		elif job.get("settled", false):
 			moved = arr.arrive(old_depth, old_ew, src.field, changed, now) > 0 or moved
 		else:
 			moved = arr.hold(old_depth, old_ew, src.field, changed, now) or moved

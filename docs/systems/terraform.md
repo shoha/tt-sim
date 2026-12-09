@@ -674,6 +674,16 @@ document's record (crossings, structures, walls and the save read them).
   collision or zone there; it still makes the levels (the grid's ground), the flow map and the river
   exits. `WaterEditor.land_external` keeps the wet dressing, the followers, the wet rocks and the
   regrowth (`test_terra_water_play`).
+- **History steps land at once** (card river-gesture). An undo or a redo (TerraEditor notes its
+  stage in the bridge's `TerraBridgeLive.HISTORY_META`; `TerraBridgeLive.settle` reads it in the
+  bridge's land()) hands the derive to the painted water in its own landing frame with `at_once`
+  (`PainterWaterField.follow`: updated on the main thread, `PainterWaterArrival.at_once` ends every
+  rise and ghost in the changed rect, no fall pour), so a redo's water comes with its carve and an
+  undo's goes with it: undo and redo are both an instant cut. Before, the redo waited for the
+  water's conversion and then replayed the fill from upstream: a bare carved channel with a dark pit
+  at the brink for about 0.5 s, then 0.6 s of filling (river-explore's sheet_undo_5). The fill
+  belongs to drawing a river, not to stepping through history. A peer's live op (`spread`) still
+  arrives as a stroke does.
 - **Water arriving** (card terraform-p3-arrival; owner, phase 3 Q2: "Fill from upstream"). A
   settled landing that brings new water or raises a level does not pop it in: `PainterWaterArrival`
   (`painter/painter_water_arrival.gd`, on the follow's worker over the update's changed rect) gives
@@ -758,6 +768,27 @@ gets no final curve fit and no rise routing (`WaterBrush.through_rises`) of its 
 river drawn over a rise settles where it was held (c_river_fall: a fuller white lip at the top pond
 and a bank lump at the fall's foot). The settled derive after the release still decides the
 direction as before.
+
+A short river keeps its pool (card river-gesture). Until a held line is `StrokePath.MIN_LENGTH_M`
+(map metres) long the live stroke shows a pool at the press (`TerraWaterLive.river_data`'s stub); a
+release whose line is under the gesture's own 2 m (world) gate used to cancel the stroke, so the pool
+it showed vanished in one frame with no word (river-explore's extend film). Now
+`WaterBrush.end` keeps it whenever a held edit was sent (`keeps_held`): what the held stroke showed is
+what stays, a small pool or spring, and an undo takes it back. A click with no drag leaves the same
+small pool.
+
+Redraw merge (card river-gesture; a spike behind `TerraRiverMerge.on`, default off). A river drawn
+along a drawn river already there (60 % of its points within that river's half-width) merges into it
+at the release, as edits of the stroke's own gesture (`TerraWaterLive._merge`): the stroke's
+primitive is removed and the old river's line replaced by the old line up to the stroke's start, the
+stroke (turned round when drawn against the old flow), and the old line on from its end; the width is
+the wider, the depth the old river's. The derive stays a pure function of the document and a peer
+applies the same edits. While the stroke is held it still draws as a second river; the merge lands
+at the release. Off, a redraw lays a second river over the first (doubled fall, dark patch at its
+foot). Filmed on (river-gesture): the merge lands (one drawn river in the document, the peer rebuild
+equal) but the merged river still settles with the doubled-width curtain and the dark patch, and a
+reversed redraw is worse (a slab over a pit beside the curtain, two parallel lower channels); why the
+single merged river derives wide is not found yet, so the switch stays off.
 
 A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass

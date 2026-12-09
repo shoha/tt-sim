@@ -587,12 +587,12 @@ func water_view() -> Object:
 
 ## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
 ## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
-## settled landing's new water arrives (card terraform-p3-arrival).
-func _follow_water(is_held: bool) -> void:
+## settled landing's new water arrives (terraform-p3-arrival); `at_once`: an undo's or redo's.
+func _follow_water(is_held: bool, at_once := false) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
-		view.call("follow", derive, is_held)
+		view.call("follow", derive, is_held, at_once)
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,

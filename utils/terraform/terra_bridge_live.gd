@@ -25,6 +25,8 @@ extends RefCounted
 
 ## The scatter's meta that holds a WeakRef to the painted trees' host (PainterTrees.HOST_META).
 const PAINTED_TREES_META := &"painter_trees_host"
+## The bridge's meta that holds the session stage of a pending undo or redo (settle()).
+const HISTORY_META := &"history_stage"
 
 ## How long the handover (hand_over) waits for the finished scatter's work to start before it gives
 ## the plants back anyway. A var, not a const: a headless test on a slow runner raises it, since
@@ -104,8 +106,18 @@ static func follow(bridge: TerraBridge, heights: Rect2i) -> void:
 
 
 ## A settled landing: the water grid (while it stands) and the ground's wet layers follow it too.
+## The landing of an undo or a redo (the stage TerraEditor noted in the bridge's HISTORY_META, card
+## river-gesture) hands its derive to the painted water now, at once (PainterWaterField.follow
+## at_once): its water draws in the frame its carve does, with no arrival. The bridge's own follow
+## waits for the water's conversion (the bed) and then replays the fill from upstream, so a redo
+## showed the bare channel for about 0.5 s and then filled for 0.6 s; that later follow now finds
+## nothing moved.
 static func settle(bridge: TerraBridge) -> void:
 	_follow_tiles(bridge, -1, false)
+	var stage := int(bridge.get_meta(HISTORY_META, -1))
+	if stage >= 0 and bridge.session != null and bridge.session.settled_stage() >= stage:
+		bridge.remove_meta(HISTORY_META)
+		bridge._follow_water(false, true)
 
 
 ## True while the water editor lands the release's water or the scatter regenerates (its pending

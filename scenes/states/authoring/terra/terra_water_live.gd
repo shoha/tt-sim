@@ -12,7 +12,8 @@ extends RefCounted
 ## (TerraBridge.held with lag). The derive conditions the line in its tip window and keeps every
 ## level more than 12 m behind the tip where it was (card water-data-model's laws), so the water
 ## behind the pen never moves. Until the line is StrokePath.MIN_LENGTH_M long the stroke is a pool
-## of the brush's width at the press (a drawn river over a stub), so water shows at once.
+## of the brush's width at the press (a drawn river over a stub), so water shows at once, and a
+## release before then keeps that pool (card river-gesture: what the held stroke showed stays).
 ##
 ## Look-ahead (card held-today, the owner's board 174 note: the held river never drops at a ledge
 ## the finished river bridges). A gap narrower than GAP_M between two raised grounds (a Sculpt Tier
@@ -309,13 +310,31 @@ func end_river(line: PackedVector2Array, half_width: float) -> bool:
 			var plain := _sent.duplicate()
 			plain[2] = 1.0
 			_send(plain, TerraCore.RIVER_DRAWN, 0, (plain.size() - 3) / 2, false)
+		_merge()
 		return _release()
 	if _ground_ready():
 		var t0 := Time.get_ticks_usec()
 		var data := river_data(line, half_width)
 		if not data.is_empty() and data != _sent:
 			_send(data, TerraCore.RIVER_DRAWN, Time.get_ticks_usec() - t0, line.size(), false)
+	_merge()
 	return _release()
+
+
+## With TerraRiverMerge.on, a released river that runs along a drawn river merges into it (see
+## TerraRiverMerge): the stroke's primitive removed and the old river's line replaced, as held
+## edits of the stroke's own gesture, so the release lands the merged river.
+func _merge() -> void:
+	if not TerraRiverMerge.on or _id < 0 or _sent.size() < 7:
+		return
+	var te := _terra()
+	var points := TerraRiverMerge.points_of(_sent)
+	var merge := TerraRiverMerge.merge_of(te.session().terra, points, _sent[0] * 0.5, _id)
+	if merge.is_empty():
+		return
+	TerraCore.set_held_hold(false)
+	te.edit({"op": "remove", "id": _id}, true, false)
+	te.edit({"op": "replace", "id": int(merge.id), "data": merge.data}, true, false)
 
 
 ## True when the release keeps the river as held (end_river): a held edit was sent.

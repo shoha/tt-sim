@@ -826,6 +826,10 @@ func _apply_now(
 		"land": true,
 		"doc_digest": (e.document.terra as TerraDoc).digest_for(e.document),
 	}
+	if ok and not spread and not g.is_empty() and not edits.is_empty() and s.bridge != null:
+		# The host's undo or redo: its landing draws its water with its carve, no arrival
+		# (TerraBridgeLive.settle; card river-gesture).
+		s.bridge.set_meta(TerraBridgeLive.HISTORY_META, s.stage())
 	_arm(landing)
 	return ok
 

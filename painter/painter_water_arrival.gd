@@ -381,6 +381,33 @@ func arrive(
 	return count
 
 
+## A history step's landing (any thread; card river-gesture: an undo or a redo): every sample of
+## `rect` (grown by one for the buried ring) shows its level at once, a rise or a sink under way
+## there included, and the ghosts there go. The fill from upstream belongs to drawing a river; a
+## redo that replayed it showed the bare carved channel for half a second before the water. True
+## when the texture changed.
+@warning_ignore("integer_division")
+func at_once(grid: Vector2i, rect: Rect2i) -> bool:
+	_fit(grid)
+	var r := rect.grow(1).intersection(Rect2i(Vector2i.ZERO, size))
+	var any := false
+	for i: int in ghosts.keys():
+		if r.has_point(Vector2i(i % size.x, i / size.x)):
+			ghosts.erase(i)
+			var cell := Rect2i(i % size.x - 1, i / size.x - 1, 3, 3)
+			pruned = cell if not pruned.has_area() else pruned.merge(cell)
+	for z in range(r.position.y, r.end.y):
+		var row := z * size.x
+		for x in range(r.position.x, r.end.x):
+			var k := 2 * (row + x) + 1
+			if data[k] != NONE_T:
+				data[k] = NONE_T
+				any = true
+	if any:
+		first_t = NONE_T
+	return any
+
+
 ## A held frame (any thread; `f` after its update over `rect`, `old_depth` and `old_ew` its depth
 ## and drawn surface before). With `held_ease` (card fall-ease2: the owner's board 190 note, the
 ## foot of a held fall grew and shrank in cycles) each moved sample that was wet and still is
