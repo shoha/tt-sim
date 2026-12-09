@@ -6,8 +6,8 @@
 // - The line is the pen's points smoothed by a short symmetric window along their arc (no split
 //   points, no stations), so a new pen point moves only the last PROFILE_SMOOTH_M of line.
 // - The water level W(s) is the running minimum of the ground under the line (less the freeboard),
-//   averaged over a short window downstream (never above that minimum, so never over the ground) and
-//   kept monotone. No lattice, no reaches.
+//   monotone and never over the ground (card river-lip: no longer averaged downstream, which started
+//   the level down a metre before a brink). No lattice, no reaches.
 // - The fall weight f(s) in [0, 1] is a smoothstep of W's drop over a short run round s: a fall grows
 //   in as the drop appears. The plunge pool is a shape driven by the weight: just past a weighted run
 //   the cross-section widens and deepens by an amount that scales with the weight and the drop.
@@ -34,8 +34,6 @@ std::atomic<bool> g_profile{ std::getenv("TT_RIVER_PROFILE") != nullptr };
 
 // The line's smoothing half window along the pen's arc.
 constexpr double PROFILE_SMOOTH_M = 1.5;
-// W(s) averages the running minimum over this much arc downstream of s (triangle weights).
-constexpr double LEVEL_AHEAD_M = 1.0;
 // The fall weight reads W's drop between s - FALL_HALF_M and s + FALL_HALF_M ...
 constexpr double FALL_HALF_M = 0.75;
 // ... and is 0 at a drop of FALL_W0_M, 1 at FALL_W1_M (around FALL_MIN, 0.75).
@@ -510,21 +508,14 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 			m[k] = std::max(m[k], recv_level);
 		}
 	}
-	// W: the minimum averaged over LEVEL_AHEAD_M downstream (each term is at most m[k], so the water
-	// never stands over the running minimum), then kept monotone (a truncated window at the tip).
-	std::vector<double> lv(n);
-	for (int k = 0; k < n; k++) {
-		double sum = 0.0, sw = 0.0;
-		for (int j = k; j < n && l.s[j] - l.s[k] < LEVEL_AHEAD_M; j++) {
-			double w = 1.0 - (l.s[j] - l.s[k]) / LEVEL_AHEAD_M;
-			sum += m[j] * w;
-			sw += w;
-		}
-		lv[k] = sum / sw;
-		if (k > 0) {
-			lv[k] = std::min(lv[k], lv[k - 1]);
-		}
-	}
+	// W: the running minimum itself. Card river-lip: it was m averaged over LEVEL_AHEAD_M (1 m)
+	// downstream, which starts down a metre BEFORE the brink; the sharpen weight (a, below) takes that
+	// sag out only as the fall's weight grows, so while a fall formed (weight 0.25 to 0.98 over about
+	// five sends on c) the level line sank 0.2 to 0.4 m over the flat top up to 0.6 m above the lip,
+	// the carve cut the channel's bed under it, and the painted table, which holds the record's top up
+	// to the lip, stood the upper water over that pit: the forming box. m holds the top to the brink
+	// and follows the face's own ground past it, so the line never anticipates a drop.
+	const std::vector<double> &lv = m;
 	// The fall weight and the local drop. Spike river-sketch2: the drop of the ground's own running
 	// minimum m, not of the averaged level (W starts down a metre early and reached its full drop only
 	// with the pen past the foot); profile_shape carries the line down a face the pen is over, so m

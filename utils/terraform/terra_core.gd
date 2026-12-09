@@ -25,7 +25,7 @@ const SWITCH_SETTING := "tt_sim/terrain/core"
 ## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
 const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 48 the drape leaves its white to the face"
+const NATIVE_VERSION := "terra 49 the water ends at the brink"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).

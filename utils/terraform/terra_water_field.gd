@@ -573,10 +573,13 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		var drop := st.z - st.w
 		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
 		# start down before it), from it the bank of the carve's fall shape down to the lower level.
+		# Card river-lip: the level's shape blends by the weight along the whole fall (the carve's line
+		# does the same); by the front it stepped from the upper level down to the line in one cell, a
+		# wall of water walking down the face while the fall formed (the forming box).
+		var g := clampf(w_raw, 0.0, 1.0)
 		var back := mini(int(floor(lip / ts)), count - 1)
 		while back >= 0 and lev[back] < st.z:
-			var g := front(back * ts, lip, run, w_raw)
-			lev[back] = st.z if g >= 1.0 else lerpf(lev[back], st.z, g)
+			lev[back] = lerpf(lev[back], st.z, g)
 			back -= 1
 		for t in range(maxi(int(floor(lip / ts)), 0), count):
 			var x := t * ts - lip
@@ -585,8 +588,7 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 			if x > st.y - lip:
 				break
 			var shaped := WaterCarve.fall_shape(x, st.z, st.w, depth).x
-			var g := front(t * ts, lip, run, w_raw)
-			lev[t] = shaped if g >= 1.0 else lerpf(lev[t], shaped, g)
+			lev[t] = lerpf(lev[t], shaped, g)
 		var land := maxf(v0 * sqrt(2.0 * drop / WaterFieldStroke.G), st.y - st.x)
 		var decay := WaterFieldStroke.FOOT_DECAY_M + WaterFieldStroke.FOOT_DECAY_PER_DROP * drop
 		var strength := clampf(drop, 0.6, 1.0)

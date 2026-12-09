@@ -2735,6 +2735,19 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// On a chute's ramp the water meets the bank at the line, above the reach's level
 				// (CHUTE_SHOULDER_M): the smooth minimum is gated on it and the fill holds a wider
 				// shoulder. Off a ramp the line is the level and nothing changes.
+				// Card river-lip: past a profile river's tip (the round end of its last segment) the channel
+				// holds water only where the ground stands at its level or above (a bowl). Where the ground
+				// falls under it (the pen at or over a ledge's brink) the round end's cut and its water
+				// stood out over the face at the upper level, a box of water as wide as the channel and
+				// reaching up to a half width past the pen, for as long as the pen approached and crossed
+				// the brink before the fall formed (scene c: about 15 frames).
+				if (rv.profile && bk == rv.l.n() - 2) {
+					const int e = rv.l.n() - 1;
+					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
+					if ((x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez > 0.0 && h < L) {
+						continue;
+					}
+				}
 				bool ramp = rv.chute[bk] != rv.level[bk] || rv.chute[bk + 1] != rv.level[bk + 1];
 				double Lb = ramp ? std::max(L, Lw) : Lw;
 				double s = rv.l.s[bk] + (rv.l.s[bk + 1] - rv.l.s[bk]) * bt;
@@ -2750,9 +2763,16 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// Spike river-sketch3: by the fall's front (fall_front) rather than its weight alone: the cut
 				// and the line's shape stand whole behind a front that runs down the face with the weight,
 				// as the painted curtain does, so no carved face stands ahead of the water.
+				// Card river-lip: the shape is blended by the fall's WEIGHT along the whole face, not by
+				// the front. Behind the front the line stood whole at the soft lip (the upper level held
+				// past the brink) and ahead of it at the line, so the level and the bed stepped down
+				// at the front in one cell: a vertical wall of water that walked down the face as the
+				// weight grew, the forming box. Blended by the weight the line goes from the face's own
+				// ground (the running minimum) to the curtain's shape everywhere at once, continuously.
+				// The painted field's white still grows down the face behind the front.
 				double hold = 1.0;
 				for (const Fall &fa : rv.falls) {
-					const double fw = rv.profile ? fall_front(s, fa.lip, fa.run, fa.weight) : fa.weight;
+					const double fw = fa.weight;
 					if (rv.profile && s >= fa.s0 - hw && s <= fa.lip + fa.run + hw) {
 						hold = std::min(hold, fw);
 					}

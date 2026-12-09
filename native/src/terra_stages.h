@@ -210,9 +210,9 @@ void set_river_profile(bool on);
 bool river_profile_on();
 /// Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1): a front that runs from
 /// FALL_FRONT_BACK_M above the lip down to the run's end as the weight `w` goes 0 to 1, soft over
-/// FALL_FRONT_EDGE_M either side; whole everywhere at w 1. The carve's face cut and the painted curtain
-/// (TerraWaterField.front, the same numbers) both read it, so the curtain grows down the face with the
-/// cut and never lags it.
+/// FALL_FRONT_EDGE_M either side; whole everywhere at w 1. The painted curtain's white
+/// (TerraWaterField.front, the same numbers) and the fill's drape read it. Card river-lip: the carve's
+/// line and the painted level blend by the weight instead (a front stepped them down in one cell).
 constexpr double FALL_FRONT_BACK_M = 0.5;
 constexpr double FALL_FRONT_EDGE_M = 0.25;
 inline double fall_front(double s, double lip, double run, double w) {
