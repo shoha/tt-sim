@@ -332,27 +332,49 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 	// First the ground profile CLOSED over GAP_M (a max over a window, then a min over a window: a
 	// dip narrower than GAP_M is filled to its lower rim, a monotone step is left as it is). The
 	// closing is continuous in the ground: a far rim the pen climbs raises the fill with it.
-	std::vector<double> raw(n), dil(n), clo(n), m(n);
+	// Card river-sketch4: the closing reads the GROUND AHEAD of the tip (GAP_M along the tip's heading)
+	// rather than stopping at the pen. Cut off at the tip, the closing's windows saw only ground behind
+	// it, so a pen just over a ledge closed the drop up to the ledge's top: for the first half GAP_M past
+	// the brink the fill raised a green causeway out over the face with the upper pool on it, then
+	// dropped it in one frame. The ground ahead tells a dip (its far rim is there, so it fills as before,
+	// ahead of the pen) from a ledge (no rim: nothing fills, the water runs over the brink).
+	std::vector<double> sx(l.s.begin(), l.s.end()), raw(n);
 	for (int k = 0; k < n; k++) {
 		raw[k] = g.bilinear(H0, l.x[k], l.z[k]) - RIVER_FREEBOARD;
 	}
+	if (n >= 2) {
+		double hx = l.x[n - 1] - l.x[n - 2], hz = l.z[n - 1] - l.z[n - 2];
+		const double hl = std::sqrt(hx * hx + hz * hz);
+		if (hl > 1e-9) {
+			hx /= hl;
+			hz /= hl;
+			for (double d = RIVER_DS; d <= GAP_M + 1e-9; d += RIVER_DS) {
+				sx.push_back(l.s[n - 1] + d);
+				raw.push_back(g.bilinear(H0, l.x[n - 1] + hx * d, l.z[n - 1] + hz * d) - RIVER_FREEBOARD);
+				r.rx.push_back(l.x[n - 1] + hx * d);
+				r.rz.push_back(l.z[n - 1] + hz * d);
+			}
+		}
+	}
+	const int ne = int(raw.size());
+	std::vector<double> dil(ne), clo(n), m(n);
 	const double half = GAP_M * 0.5;
-	for (int k = 0; k < n; k++) {
+	for (int k = 0; k < ne; k++) {
 		double v = raw[k];
-		for (int j = k - 1; j >= 0 && l.s[k] - l.s[j] <= half; j--) {
+		for (int j = k - 1; j >= 0 && sx[k] - sx[j] <= half; j--) {
 			v = std::max(v, raw[j]);
 		}
-		for (int j = k + 1; j < n && l.s[j] - l.s[k] <= half; j++) {
+		for (int j = k + 1; j < ne && sx[j] - sx[k] <= half; j++) {
 			v = std::max(v, raw[j]);
 		}
 		dil[k] = v;
 	}
 	for (int k = 0; k < n; k++) {
 		double v = dil[k];
-		for (int j = k - 1; j >= 0 && l.s[k] - l.s[j] <= half; j--) {
+		for (int j = k - 1; j >= 0 && sx[k] - sx[j] <= half; j--) {
 			v = std::min(v, dil[j]);
 		}
-		for (int j = k + 1; j < n && l.s[j] - l.s[k] <= half; j++) {
+		for (int j = k + 1; j < ne && sx[j] - sx[k] <= half; j++) {
 			v = std::min(v, dil[j]);
 		}
 		clo[k] = std::max(v, raw[k]);

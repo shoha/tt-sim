@@ -2799,7 +2799,21 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// A filled gap (River::fill, GAP_M): the ground beside the channel stands at the gap's
 				// top out to GAP_SHOULDER_M past the water, then falls away; the cut still shapes the
 				// channel and its banks into it, so the river runs on raised ground, never an aqueduct.
-				if (!rv.fill.empty()) {
+				// Card river-sketch4: past a profile river's tip (the round end of its last segment) no
+				// bank or gap fill raises the ground. There the water ends; the fill stood a round green
+				// mound out in front of the pen (the level over ground that falls away ahead: a ledge the
+				// pen is about to cross, or any downhill tip), and the upper pool sat on it until the fall
+				// formed.
+				bool past_tip = false;
+				if (rv.profile && bk == rv.l.n() - 2) {
+					const int e = rv.l.n() - 1;
+					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
+					past_tip = (x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez > 0.0;
+				}
+				if (past_tip) {
+					f = -1e30;
+				}
+				if (!rv.fill.empty() && !past_tip) {
 					const float g0 = rv.fill[bk], g1 = rv.fill[bk + 1];
 					if (g0 > NO_GAP_FILL || g1 > NO_GAP_FILL) {
 						double top = g0 > NO_GAP_FILL && g1 > NO_GAP_FILL ? g0 + (double(g1) - g0) * bt
