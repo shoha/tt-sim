@@ -359,6 +359,8 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 			_cut_face_banks(ras, river)
 		for key: String in ["points", "arc", "hw", "id"]:
 			ras[key] = river[key]
+		# Card river-drape: a profile river's falls, so the fill reads its table in the brink frame.
+		ras["lips"] = river.get("lips", PackedFloat32Array())
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
 		list.append(ras)
@@ -456,6 +458,7 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 			# Spike river-sketch: a profile river's records carry how far each fall has formed.
 			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()), true)
 			river["step_w"] = r.get("fall_w", PackedFloat32Array())
+			river["lips"] = _lips(river, r.get("own_falls", PackedFloat32Array()))
 		else:
 			river["steps"] = _steps(river, falls)
 		river["table"] = table(river, line, river["steps"])
@@ -494,6 +497,36 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array, slide := false)
 				var on := Geometry2D.get_closest_point_to_segment(at, pts[k_best - 1], pts[k_best])
 				lip = arc[k_best - 1] + on.distance_to(pts[k_best - 1])
 			out.append(Vector4(lip, lip + WaterCarve.fall_foot(top - bottom, depth), top, bottom))
+	return out
+
+
+## Card river-drape: a profile river's lips for the fill's brink frame, six floats per step of
+## `river["steps"]` (the same records, matched as _steps(slide)): lip arc, foot arc, the line's
+## point at the lip (x, z) and the record's facing (x, z, unit). Near a fall the fill reads the
+## table at the lip arc plus the distance past the lip along the facing, so the curtain's top runs
+## along the ledge; by the arc alone it ran across the bent tip of a held line, a diagonal step a
+## sample wide that drew as white and blue teeth at the brink's side while the fall formed. Pure.
+static func _lips(river: Dictionary, falls: PackedFloat32Array) -> PackedFloat32Array:
+	var pts: PackedVector2Array = river["points"]
+	var arc: PackedFloat32Array = river["arc"]
+	var steps: Array[Vector4] = river["steps"]
+	var out := PackedFloat32Array()
+	var i := 0
+	for j in range(0, falls.size() - 6, 7):
+		var at := Vector2(falls[j], falls[j + 1])
+		var best := INF
+		for k in range(1, pts.size()):
+			var on := Geometry2D.get_closest_point_to_segment(at, pts[k - 1], pts[k])
+			best = minf(best, on.distance_to(at))
+		if best >= FALL_MATCH_M or i >= steps.size():
+			continue
+		var st := steps[i]
+		i += 1
+		var lip := _at_arc(pts, arc, st.x)
+		var face := Vector2(falls[j + 2], falls[j + 3]).normalized()
+		if face == Vector2.ZERO:
+			face = (_at_arc(pts, arc, st.x + 0.5) - lip).normalized()
+		out.append_array(PackedFloat32Array([st.x, st.y, lip.x, lip.y, face.x, face.y]))
 	return out
 
 

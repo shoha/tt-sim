@@ -37,6 +37,30 @@ inline int clamp_int(int v, int lo, int hi) {
 	return v < lo ? lo : (v > hi ? hi : v);
 }
 
+// Card river-drape: the brink frame. Near a fall of a profile river (from BRINK_BACK_M + BRINK_EDGE_M
+// above its lip to BRINK_EDGE_M past its foot, soft over BRINK_EDGE_M at both ends) the table is read
+// at the lip arc plus the sample's distance past the lip along the fall's facing, so the curtain's top
+// lies along the ledge. By the arc alone it lay across the held line's bent tip: on scene c's forming
+// fall the row above the ledge read arcs 7.40 to 7.75 across the channel (lip 7.65), and the level
+// stepped 1.33 to 0.72 m between neighbouring samples along a diagonal, white and blue teeth.
+constexpr double BRINK_BACK_M = 0.5;
+constexpr double BRINK_EDGE_M = 0.75;
+
+// The arc the table is read at for sample point `p` of arc `s`; `lips` holds six floats per fall
+// (lip arc, foot arc, lip x, z, facing x, z; TerraWaterField._lips).
+inline double brink_arc(const PackedFloat32Array &lips, double s, const Vector2 &p) {
+	for (int64_t q = 0; q + 5 < lips.size(); q += 6) {
+		const double lip = lips[q], foot = lips[q + 1];
+		const double in = Math::smoothstep(lip - BRINK_BACK_M - BRINK_EDGE_M, lip - BRINK_BACK_M, s) *
+				(1.0 - Math::smoothstep(foot, foot + BRINK_EDGE_M, s));
+		if (in > 0.0) {
+			const double past = double(p.x - lips[q + 2]) * lips[q + 4] + double(p.y - lips[q + 3]) * lips[q + 5];
+			return Math::lerp(s, lip + past, in);
+		}
+	}
+	return s;
+}
+
 inline uint8_t unorm8(double v) {
 	return uint8_t(std::clamp(v * 255.0, 0.0, 255.0));
 }
@@ -125,6 +149,8 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 			continue;
 		}
 		const float *ab = arc.ptr();
+		// Card river-drape: a profile river's falls, for the brink frame (brink_arc).
+		const PackedFloat32Array lips = rv.get("lips", PackedFloat32Array());
 		for (int j = 0; j < cells.size.y; j++) {
 			for (int i = 0; i < cells.size.x; i++) {
 				const int k = j * cells.size.x + i;
@@ -135,10 +161,11 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				const int sx = cells.position.x + i, sz = cells.position.y + j;
 				const int64_t at = int64_t(sz) * nx + sx;
 				const double s = along[k];
-				const int ti = clamp_int(int(std::round(s / ts)), 0, levels - 1);
+				const Vector2 p = origin + Vector2(float(sx), float(sz)) * step;
+				const double sl = brink_arc(lips, s, p);
+				const int ti = clamp_int(int(std::round(sl / ts)), 0, levels - 1);
 				const float surf = lev[ti];
 				const bool was_wet = wl[at] > h[at];
-				const Vector2 p = origin + Vector2(float(sx), float(sz)) * step;
 				// Past the line's downstream end (its round cap) the channel rule, and the bank's hold
 				// over dry ground, stood the end's level over whatever ground lies there: over a held
 				// river's lip, a soft teal sheet of upper water down the face's top before the fall
@@ -168,7 +195,7 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				const Vector2 tangent = (pts[seg + 1] - pts[seg]).normalized();
 				const real_t side = tangent.cross(p - pts[seg]);
 				pb[at] = surf;
-				pf[at] = float(s + drop_k * (double(lev[0]) - double(surf)));
+				pf[at] = float(sl + drop_k * (double(lev[0]) - double(surf)));
 				pl[at] = float(side < 0.0 ? -d : d);
 				pr[at] = foot_t[ti];
 				po[at] = id + 2;
