@@ -87,8 +87,11 @@ func _press(rig: TerraRig, kind: String) -> void:
 			if lot != null:
 				assert_true(e.structures.add(lot) >= 0, "the cottage is placed (or queued)")
 		"crossing":
+			# Upstream of the flank's fall: the ground drops about 1.9 m between corpus x 37.5
+			# and 33, so the river model may record a fall there, and a crossing keeps clear of
+			# it (CrossingPlacement.fall_near refuses x 35 to 41 with TT_RIVER_PROFILE on).
 			assert_true(
-				e.crossings.place(Crossing.Kind.PLANK, _world(rig, 40, 8), _world(rig, 40, 13)) >= 0,
+				e.crossings.place(Crossing.Kind.PLANK, _world(rig, 43, 8), _world(rig, 43, 13)) >= 0,
 				"the plank bridge is placed (or queued)"
 			)
 		"settlement":
