@@ -185,8 +185,9 @@ After editing files, format them so output matches project style. See `.cursor/r
   must lead PATH for the build. The exact local command (PowerShell, verified 2026-10-25, S12c;
   the incremental rebuild takes seconds, a first build with godot-cpp about a minute; the result
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
-  `ttscatter 10 curves water chunk fields wfield2 terra` or `test_scatter_native` fails, and
-  `TerraDerive.version()` must read `TerraCore.NATIVE_VERSION`, `terra 41 the pool holds` since card
+  `ttscatter 11 curves water chunk fields wfield2 terra` (11 since card river-box: water_derive reads
+  the hang key) or `test_scatter_native` fails, and `TerraDerive.version()` must read
+  `TerraCore.NATIVE_VERSION`, now `terra 48 the drape leaves its white to the face` (card river-box), `terra 41 the pool holds` since card
   fall-pool (the held front stops carrying a held line on once the pen is down on the fall's foot
   ground, so no pit opens where a turning stroke never goes), before that `terra 40 the fall faces
   down the ledge` since card fall-face (a fall faces the ground's downhill across its lip, not the drawn

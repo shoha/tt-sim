@@ -461,6 +461,10 @@ uniform float p_blob_m = 0.9;
 // a drop; the energy (a fall's record) only adds the brink and the foot. 0 is the old look (A/B only:
 // TT_CURTAIN_OLD=1).
 uniform float p_face_geo = 1.0;
+// Card river-box: the lap keeps off a facet that stands up, fading out as the facet's normal tilts
+// from LAP_UP_HI to LAP_UP_LO of vertical (a curtain's side wall).
+const float LAP_UP_LO = 0.35;
+const float LAP_UP_HI = 0.7;
 // The share of the energy a geometric face keeps (the old face 0.62).
 const float FACE_KEEP_GEO = 0.85;
 // A geometric face's body: how far its wash turns to aerated water (the lit tone toward the foam by
@@ -1608,6 +1612,17 @@ if (fieldv && (shade_opt & 4) != 0) {
 #endif
 	edge_foam *= edge_band;
 	shore_foam *= edge_band;
+	// Card river-box: the lap is a ribbon on lying water. A face has none (its walls are a hanging
+	// sheet's edge, not a shore: the lap drew thin white outlines round a forming fall's sheet and a
+	// pale line down a curtain's side wall), and neither has any facet of the mesh that stands up
+	// (the side wall's own curtain share is under 1; LAP_UP_* on the facet's normal, taken from the
+	// surface's screen derivatives). Under the old face look (p_face_geo 0) the lap is as it was.
+	vec3 facet_n = cross(dFdx(world_pos), dFdy(world_pos));
+	float facet_up = abs(facet_n.y) / max(length(facet_n), 1e-8);
+	if (fieldv) {
+		float lap_keep = (1.0 - curtain) * smoothstep(LAP_UP_LO, LAP_UP_HI, facet_up);
+		shore_foam *= mix(1.0, lap_keep, p_face_geo);
+	}
 	float foam = clamp(max(max(shore_foam, edge_foam), max(ring_cov, wake_cov)) * foam_k, 0.0, 1.0);
 	if (fieldv) {
 		// White water from the field's energy, ONE shape over a riffle, an inflow, a brink, a face

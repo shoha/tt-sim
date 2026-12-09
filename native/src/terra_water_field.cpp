@@ -51,12 +51,13 @@ constexpr double BRINK_EDGE_M = 0.75;
 // line's tip holds the upper level over the face's top (the derive's WL is that level there), a flat
 // untextured sheet hanging over the brink for 0.35 to 0.45 s. There the cap pours instead: a sample
 // whose ground lies DRAPE0_M to DRAPE1_M under the tip's ground draws a film DRAPE_FILM_M over its own
-// ground (so the surface falls with the face and reads as a curtain) and white up to DRAPE_WHITE, both
-// by how far the face has fallen there, so the pour grows continuously as the pen hangs further over.
+// ground (so the surface falls with the face and reads as a curtain) by how far the face has fallen
+// there, so the pour grows continuously as the pen hangs further over. Its white is the painter's: a
+// draped face is steep, and the shader whitens by the curtain share (card river-box removed the
+// energy the drape wrote, DRAPE_WHITE, which only doubled it).
 constexpr double DRAPE0_M = 0.12;
 constexpr double DRAPE1_M = 0.57;
 constexpr double DRAPE_FILM_M = 0.06;
-constexpr double DRAPE_WHITE = 1.0;
 
 // Card river-dome: the drape keeps pouring after the record lands. The first record of a forming fall
 // comes at a low weight (scene c: w 0.10), where the table's lip shape stands only behind the fall's
@@ -272,7 +273,7 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				pl[at] = float(side < 0.0 ? -d : d);
 				pr[at] = foot_t[ti];
 				po[at] = id + 2;
-				pe[at] = float(std::max({ double(pe[at]), double(core[ti]), double(en[ti]) * mid, DRAPE_WHITE * pour }));
+				pe[at] = float(std::max({ double(pe[at]), double(core[ti]), double(en[ti]) * mid }));
 				pm[at * 2] = unorm8(0.5 + 0.5 * double(tangent.x) * speed);
 				pm[at * 2 + 1] = unorm8(0.5 - 0.5 * double(tangent.y) * speed);
 			}

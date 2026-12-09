@@ -1324,7 +1324,7 @@ merging `terra 7 reaches`, 15 of 105 golden digests moved against it (PI, PW and
 unchanged); before it `terra 7 reaches`, the
 slope-scaled flat reaches, and `terra 6 sculpt kinds`: the level and sculpt kinds, `consolidate`, the smooth
 stage's exposure model), and the golden fixture's `version` follows it. The scatter library's string carries `terra`
-(`ttscatter 10 curves water chunk fields wfield2 terra`), so a stale DLL fails
+(`ttscatter 11 curves water chunk fields wfield2 terra`), so a stale DLL fails
 `test_scatter_native`. After pulling a change here, rebuild `native/` (AGENTS.md "Testing").
 Without the library every terra test is pending with "the native library is not built", which CI
 treats as a failure.
