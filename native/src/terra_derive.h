@@ -150,6 +150,10 @@ public:
 	/// Arms or disarms (and clears) the held stroke's memory: a held fall's bottom level and its
 	/// flow front never reverse between sends (set_held_hold, terra_stages.h).
 	void set_hold(bool on);
+	/// Spike river-profile: drawn rivers take the continuous profile model (terra_river_profile.cpp)
+	/// instead of today's reaches, lips and holds. Process-wide, off by default.
+	void set_river_profile(bool on);
+	bool river_profile() const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
 	double fall_level(double x, double top, double bottom, double depth) const;

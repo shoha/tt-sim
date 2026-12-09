@@ -333,6 +333,14 @@ void TerraDerive::set_hold(bool on) {
 	::set_held_hold(on);
 }
 
+void TerraDerive::set_river_profile(bool on) {
+	::set_river_profile(on);
+}
+
+bool TerraDerive::river_profile() const {
+	return ::river_profile_on();
+}
+
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
 	return ::fall_level(x, top, bottom, depth);
 }
@@ -677,6 +685,11 @@ void TerraDerive::solve_water(Pass &ps) {
 			r.chute = o->chute;
 			r.fill = o->fill;
 			r.falls = o->falls;
+			r.profile = o->profile;
+			r.fw = o->fw;
+			r.phw = o->phw;
+			r.pdepth = o->pdepth;
+			r.pool = o->pool;
 		}
 		if (!o) {
 			river_moved[ri] = 1;
@@ -1856,9 +1869,24 @@ Dictionary TerraDerive::water_records() const {
 		d["id"] = r.id;
 		PackedFloat32Array lv;
 		for (float v : r.level) {
-			lv.push_back(v);
+			// A profile river's level is continuous; the bridge's bodies (gameplay's water, one per run
+			// of equal levels) read it floored to PROFILE_BODY_M, so a river is a few bodies, not one per
+			// point. The carve, WL and the painted field read the continuous line ("chute").
+			lv.push_back(r.profile ? float(std::floor(v / PROFILE_BODY_M) * PROFILE_BODY_M) : v);
 		}
 		d["level"] = lv;
+		d["profile"] = r.profile;
+		if (r.profile) {
+			PackedFloat32Array fw, widths, pool;
+			for (size_t k = 0; k < r.fw.size(); k++) {
+				fw.push_back(r.fw[k]);
+				widths.push_back(r.phw[k]);
+				pool.push_back(r.pool[k]);
+			}
+			d["fall_weight"] = fw;
+			d["widths"] = widths;
+			d["pool"] = pool;
+		}
 		d["falls"] = int64_t(r.falls.size());
 		// The downstream line the levels belong to, and the half width.
 		PackedFloat32Array pts;
@@ -1938,6 +1966,8 @@ void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("dab_pond_us"), &TerraDerive::dab_pond_us);
 	ClassDB::bind_method(D_METHOD("version"), &TerraDerive::version);
 	ClassDB::bind_method(D_METHOD("set_hold", "on"), &TerraDerive::set_hold);
+	ClassDB::bind_method(D_METHOD("set_river_profile", "on"), &TerraDerive::set_river_profile);
+	ClassDB::bind_method(D_METHOD("river_profile"), &TerraDerive::river_profile);
 	ClassDB::bind_method(D_METHOD("fall_level", "x", "top", "bottom", "depth"), &TerraDerive::fall_level);
 	ClassDB::bind_method(D_METHOD("setup", "w", "h", "extent"), &TerraDerive::setup);
 	ClassDB::bind_method(D_METHOD("set_threads", "n"), &TerraDerive::set_threads);

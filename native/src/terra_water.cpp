@@ -1088,6 +1088,15 @@ static bool river_line(const Prim &pr, River &r) {
 	const float *pts = pr.d.data() + head;
 	int count = int((pr.d.size() - head) / 2);
 	std::vector<float> fit;
+	if (drawn && river_profile_on()) {
+		// Spike river-profile: the short symmetric smoothing, no conditioner windows or lips, and no
+		// look-ahead (the world follows the stroke, nothing past it).
+		r.ahead = 0.0;
+		r.raw.assign(pts, pts + count * 2);
+		fit = profile_condition(pts, count);
+		r.drawn = resample(fit.data(), int(fit.size() / 2), RIVER_DS);
+		return r.drawn.n() >= 2;
+	}
 	if (drawn) {
 		r.raw.assign(pts, pts + count * 2);
 		fit = condition_window(pts, count, r.hw);
@@ -1745,8 +1754,11 @@ static void split_at_lip(River &r, const Grid &g, const float *H0) {
 
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
-		split_at_lip(r, g, H0);
-		held_face(r, g, H0);
+		const bool profile = r.anchored && river_profile_on();
+		if (!profile) {
+			split_at_lip(r, g, H0);
+			held_face(r, g, H0);
+		}
 		const Line &d = r.drawn;
 		r.l = d;
 		r.flipped = false;
@@ -1763,7 +1775,9 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 				r.l.s[k] = total - d.s[d.n() - 1 - k];
 			}
 		}
-		straighten_faces(r, g, H0);
+		if (!profile) {
+			straighten_faces(r, g, H0);
+		}
 		r.recv_river = -1;
 		r.recv_pond = -1;
 	}
@@ -2248,6 +2262,11 @@ static bool steep_step(const std::vector<double> &raw, const std::vector<double>
 }
 
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
+	if (r.anchored && river_profile_on()) {
+		solve_river_profile(r, g, H0, recv_level);
+		return;
+	}
+	r.profile = false;
 	const Line &l = r.l;
 	int n = l.n();
 	std::vector<double> m(n), raw(n);
@@ -2703,6 +2722,14 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// channel, where it follows the line down the ramp (below).
 				double L = rv.chute[bk] + (double(rv.chute[bk + 1]) - rv.chute[bk]) * bt;
 				double Lw = bt < 0.5 ? rv.level[bk] : rv.level[bk + 1];
+				// Spike river-profile: the level is continuous along the line, so the water stands
+				// at the line itself, and the cross-section (half width, bed depth) is the point's.
+				double hw = rv.hw, depth = rv.depth;
+				if (rv.profile) {
+					Lw = L;
+					hw = rv.phw[bk] + (double(rv.phw[bk + 1]) - rv.phw[bk]) * bt;
+					depth = rv.pdepth[bk] + (double(rv.pdepth[bk + 1]) - rv.pdepth[bk]) * bt;
+				}
 				// On a chute's ramp the water meets the bank at the line, above the reach's level
 				// (CHUTE_SHOULDER_M): the smooth minimum is gated on it and the fill holds a wider
 				// shoulder. Off a ramp the line is the level and nothing changes.
@@ -2723,14 +2750,13 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					L = s <= fa.s1 ? fl : std::max(L, fl);
 					face = face || s > fa.lip;
 				}
-				double hw = rv.hw;
 				double c, f = -1e30;
 				if (d < hw) {
 					if (n_chans < 8) {
 						chans[n_chans++] = Lb;
 					}
 					double u = d / hw;
-					c = L - rv.depth * (1.0 - u * u);
+					c = L - depth * (1.0 - u * u);
 				} else {
 					// Round 3: a bank that eases out of the water and steepens with distance (a
 					// valley side, never a trench wall at the reach).

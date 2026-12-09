@@ -183,7 +183,24 @@ struct River {
 	// Card fall-flow: whether a held frame's line was carried on past the pen down a face it found
 	// ahead (fall_flow_extend).
 	bool flow_extended = false;
+	// Spike river-profile (terra_river_profile.cpp): solved by the continuous profile model. Per point
+	// of l: the fall weight in [0, 1], the half width and the bed depth of the cross-section (the
+	// plunge pool widens and deepens both at a fall's foot), and the pool weight in [0, 1].
+	bool profile = false;
+	std::vector<float> fw, phw, pdepth, pool;
 };
+
+// Spike river-profile: the continuous river model's switch (process-wide, off by default) and its
+// entry points (terra_river_profile.cpp).
+void set_river_profile(bool on);
+bool river_profile_on();
+/// The pen's points (xz pairs) smoothed by a short symmetric window along their arc that shrinks at
+/// both ends, resampled at RIVER_DS: a new pen point moves only the last PROFILE_SMOOTH_M of line.
+std::vector<float> profile_condition(const float *pts, int count);
+/// The continuous profile of a drawn river on its line `r.l`: level, fall weight, cross-section.
+void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_level);
+// The bridge's bodies read a profile river's level floored to this (terra_derive.cpp water_records).
+constexpr double PROFILE_BODY_M = 0.5;
 
 // Card fall-flow (board 181, the "inertia" at the ledge; picked on board 182, card fall-final): a
 // held river meeting a falling face is carried on along the look-ahead ground to FACE_FOOT_M past

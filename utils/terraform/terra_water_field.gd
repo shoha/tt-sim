@@ -324,6 +324,10 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 		var widths := PackedFloat32Array()
 		widths.resize(pts.size())
 		widths.fill(hw)
+		# Spike river-profile: a profile river's cross-section widens at a fall's plunge pool.
+		var own: PackedFloat32Array = r.get("widths", PackedFloat32Array())
+		if own.size() == pts.size():
+			widths = own
 		var river := {
 			"id": int(r["id"]),
 			"points": pts,
@@ -335,6 +339,8 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 		}
 		river["steps"] = _steps(river, falls)
 		river["table"] = table(river, line, river["steps"])
+		if bool(r.get("profile", false)):
+			TerraRiverProfile.paint_table(river, r)
 		out.append(river)
 	return out
 
