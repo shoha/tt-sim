@@ -348,8 +348,8 @@ func follow(derive: Object, held := false) -> void:
 	_falls = PainterFallLanding.records(took)
 	if not rect.has_area():
 		return
-	# A held landing that brings a new fall draws in its own frame (_land_now) and pours in.
-	if held and _falls.size() > seen.size():
+	# A held landing that brings a new fall (or moves a forming one) draws in its own frame.
+	if held and (_falls.size() > seen.size() or source.get("fall_forming") == true):
 		PainterFallLanding.landed(_map, _material, _falls, seen)
 		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 		return

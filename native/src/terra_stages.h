@@ -200,6 +200,22 @@ struct River {
 // entry points (terra_river_profile.cpp).
 void set_river_profile(bool on);
 bool river_profile_on();
+/// Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1): a front that runs from
+/// FALL_FRONT_BACK_M above the lip down to the run's end as the weight `w` goes 0 to 1, soft over
+/// FALL_FRONT_EDGE_M either side; whole everywhere at w 1. The carve's face cut and the painted curtain
+/// (TerraWaterField.front, the same numbers) both read it, so the curtain grows down the face with the
+/// cut and never lags it.
+constexpr double FALL_FRONT_BACK_M = 0.5;
+constexpr double FALL_FRONT_EDGE_M = 0.25;
+inline double fall_front(double s, double lip, double run, double w) {
+	if (w >= 1.0) {
+		return 1.0;
+	}
+	const double f = lip - FALL_FRONT_BACK_M + std::max(w, 0.0) * (run + FALL_FRONT_BACK_M + FALL_FRONT_EDGE_M);
+	const double x = std::min(s, lip + run);
+	const double t = std::clamp((x - (f - FALL_FRONT_EDGE_M)) / (2.0 * FALL_FRONT_EDGE_M), 0.0, 1.0);
+	return 1.0 - t * t * (3.0 - 2.0 * t);
+}
 /// The pen's points (xz pairs) smoothed by a short symmetric window along their arc that shrinks at
 /// both ends, resampled at RIVER_DS: a new pen point moves only the last PROFILE_SMOOTH_M of line.
 std::vector<float> profile_condition(const float *pts, int count);

@@ -2747,10 +2747,14 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// Spike river-sketch2: over a forming fall's face (lip to run end, and the channel's half
 				// width round it) a profile river cuts the ground by the fall's weight only, so the
 				// carve never runs ahead of the painted curtain (no bare carved pit while it forms).
+				// Spike river-sketch3: by the fall's front (fall_front) rather than its weight alone: the cut
+				// and the line's shape stand whole behind a front that runs down the face with the weight,
+				// as the painted curtain does, so no carved face stands ahead of the water.
 				double hold = 1.0;
 				for (const Fall &fa : rv.falls) {
+					const double fw = rv.profile ? fall_front(s, fa.lip, fa.run, fa.weight) : fa.weight;
 					if (rv.profile && s >= fa.s0 - hw && s <= fa.lip + fa.run + hw) {
-						hold = std::min(hold, fa.weight);
+						hold = std::min(hold, fw);
 					}
 					if (s < fa.s0 || s > fa.lip + fa.run) {
 						continue;
@@ -2758,7 +2762,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					double fl = fall_level(s - fa.lip, fa.top, fa.bottom, rv.depth);
 					double to = s <= fa.s1 ? fl : std::max(L, fl);
 					// Spike river-sketch: a forming fall (weight under 1) shapes the line by its weight.
-					L = fa.weight >= 1.0 ? to : L + (to - L) * fa.weight;
+					L = fw >= 1.0 ? to : L + (to - L) * fw;
 					face = face || s > fa.lip;
 				}
 				double c, f = -1e30;

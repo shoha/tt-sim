@@ -140,6 +140,8 @@ constexpr double GATE0_M = 0.02;
 constexpr double GATE1_M = 0.15;
 // ... and by how far the drawn line runs past the brink: weight 0 at the brink, 1 POUR_M past it.
 constexpr double POUR_M = 1.0;
+// Spike river-sketch3: ... or by how far the tip's ground has come down the face, as a share of the ledge.
+constexpr double POUR_DROP_SHARE = 0.5;
 // The approach eases onto the straight run over this much arc above the brink; past the run's end the
 // line eases back to the stroke over SHAPE_REJOIN_M.
 constexpr double SHAPE_APPROACH_M = 1.0;
@@ -229,8 +231,14 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 		}
 		// The pour: the pen over the brink (its drawn ground falling past it) and how far past, so the
 		// fall pours out ahead of the pen over its first POUR_M rather than landing in one pen point.
-		const double gate = smoothstep(GATE0_M, GATE1_M, gtop - BRINK_DROP_M - low) *
-				smoothstep(0.0, POUR_M, l.s[n - 1] - sb);
+		// Spike river-sketch3: or by how far the pen has come down the face (the tip's ground under the
+		// brink, whole at POUR_DROP_SHARE of the ledge): seen from below a fall the pointer picks the
+		// face itself and walks down it while its arc past the brink barely grows (front film: the pen
+		// held about 0.5 s on the face with the weight at 0).
+		const double tip_drop = gtop - BRINK_DROP_M - G[n - 1];
+		const double pour = std::max(smoothstep(0.0, POUR_M, l.s[n - 1] - sb),
+				l.s[n - 1] > sb ? smoothstep(0.0, POUR_DROP_SHARE * std::max(ledge, 0.1), tip_drop) : 0.0);
+		const double gate = smoothstep(GATE0_M, GATE1_M, gtop - BRINK_DROP_M - low) * pour;
 		const double w = lw * gw * gate;
 		double run = 0.0;
 		fall_level(0.0, gtop, ray(m), r.depth, &run);

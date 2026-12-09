@@ -52,6 +52,10 @@ static func landed(
 ) -> void:
 	if map == null or not map.is_inside_tree() or not material is ShaderMaterial:
 		return
+	# Spike river-sketch3: a profile river's fall grows down its face with the pen (its front,
+	# TerraWaterField.front); a timed pour over it would bare the carved face behind it.
+	if TerraRiverProfile.enabled():
+		return
 	var fall := new_fall(now, before)
 	if fall.is_empty():
 		return

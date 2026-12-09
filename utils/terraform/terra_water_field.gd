@@ -46,9 +46,10 @@ const FLOW_SPEED := 0.8
 ## of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step itself is white
 ## whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the blobs as it fades.
 const RIFFLE_WHITE := 0.9
-## Spike river-sketch2: a forming fall's painted look (lip, curtain, foot) is whole once its weight
-## reaches this; the carve under it cuts by the weight itself, so the water leads the cut.
-const SHOW_W := 0.35
+## Spike river-sketch3: a forming fall's front (front(); the native fall_front's FALL_FRONT_BACK_M
+## and FALL_FRONT_EDGE_M): the painted curtain and the carve under it stand whole behind it.
+const FRONT_BACK_M := 0.5
+const FRONT_EDGE_M := 0.25
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -59,6 +60,11 @@ var timings := {}
 ## The rivers of the last update: {"id", "points", "arc", "hw", "depth", "widths", "total",
 ## "table", "steps"} each.
 var rivers: Array[Dictionary] = []
+## Spike river-sketch3: true when the last take() holds a fall still forming, or the one before it
+## did: PainterWaterField.follow draws such a held landing in its own frame, so the curtain grows
+## with the carve under it (on the worker it lagged the carve by a frame: a bare pit flashed).
+var fall_forming := false
+var _forming_was := false
 
 ## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
 var _h := PackedFloat32Array()
@@ -100,6 +106,9 @@ func take(derive: Object, doc: MapDocument) -> Dictionary:
 			rect = MaskBrush.merge_rect(rect, moved.intersection(grid))
 	_records = records
 	_falls = falls
+	var forming := _forming(records)
+	fall_forming = forming or _forming_was
+	_forming_was = forming
 	var snap := {
 		"h": _h.duplicate(),
 		"wl": _wl.duplicate(),
@@ -108,6 +117,16 @@ func take(derive: Object, doc: MapDocument) -> Dictionary:
 		"derive": derive,
 	}
 	return {"snap": snap, "rect": rect, "usec": Time.get_ticks_usec() - started}
+
+
+## Spike river-sketch3: whether a profile river of `records` (water_records) holds a fall still
+## forming (a weight under 1). Pure.
+static func _forming(records: Dictionary) -> bool:
+	for r: Dictionary in records.get("rivers", []):
+		for w in r.get("fall_w", PackedFloat32Array()):
+			if w < 1.0:
+				return true
+	return false
 
 
 ## The document samples whose river outputs may move between records `was` and `now` (and falls
@@ -408,16 +427,20 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 	for i in steps.size():
 		var st := steps[i]
 		# Spike river-sketch: a forming fall's look (lip shape, white, foot ring) scales by its weight.
-		# Spike river-sketch2: the water shows ahead of the carve (which cuts by the weight itself):
-		# full by SHOW_W, so no bare carved face stands under a faint veil while a fall forms.
-		var fw := smoothstep(0.0, SHOW_W, weights[i]) if i < weights.size() else 1.0
+		# Spike river-sketch3: a forming fall's look stands behind its front (front(), the carve's own
+		# fall_front), which runs down the face with the weight: the curtain grows down the face with
+		# the cut under it, and the foot's pool and ring come as the front reaches the foot.
+		var w_raw := weights[i] if i < weights.size() else 1.0
 		var lip := st.x
+		var run := st.y - st.x
+		var fw := front(st.y, lip, run, w_raw)
 		var drop := st.z - st.w
 		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
 		# start down before it), from it the bank of the carve's fall shape down to the lower level.
 		var back := mini(int(floor(lip / ts)), count - 1)
 		while back >= 0 and lev[back] < st.z:
-			lev[back] = st.z if fw >= 1.0 else lerpf(lev[back], st.z, fw)
+			var g := front(back * ts, lip, run, w_raw)
+			lev[back] = st.z if g >= 1.0 else lerpf(lev[back], st.z, g)
 			back -= 1
 		for t in range(maxi(int(floor(lip / ts)), 0), count):
 			var x := t * ts - lip
@@ -426,10 +449,11 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 			if x > st.y - lip:
 				break
 			var shaped := WaterCarve.fall_shape(x, st.z, st.w, depth).x
-			lev[t] = shaped if fw >= 1.0 else lerpf(lev[t], shaped, fw)
+			var g := front(t * ts, lip, run, w_raw)
+			lev[t] = shaped if g >= 1.0 else lerpf(lev[t], shaped, g)
 		var land := maxf(v0 * sqrt(2.0 * drop / WaterFieldStroke.G), st.y - st.x)
 		var decay := WaterFieldStroke.FOOT_DECAY_M + WaterFieldStroke.FOOT_DECAY_PER_DROP * drop
-		var strength := clampf(drop, 0.6, 1.0) * fw
+		var strength := clampf(drop, 0.6, 1.0)
 		var face_m := maxf(st.y - lip, 0.5)
 		var kk := clampf(drop / WaterFieldStroke.FOOT_DROP_REF, WaterFieldStroke.FOOT_SCALE_MIN, 1.0)
 		kk = maxf(kk * fw, 1e-3)
@@ -437,12 +461,14 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 			var x := t * ts - lip
 			if x <= 0.0:
 				var brink := smoothstep(-WaterFieldStroke.BRINK_M, 0.0, x)
-				core[t] = maxf(core[t], brink * WaterFieldStroke.BRINK_PEAK * strength)
+				var at := strength * front(t * ts, lip, run, w_raw)
+				core[t] = maxf(core[t], brink * WaterFieldStroke.BRINK_PEAK * at)
 			elif x <= land:
 				var build := smoothstep(0.0, WaterFieldStroke.FACE_RAMP * face_m, x)
-				core[t] = maxf(core[t], strength * lerpf(WaterFieldStroke.FACE_TOP, 1.0, build))
+				var at := strength * front(t * ts, lip, run, w_raw)
+				core[t] = maxf(core[t], at * lerpf(WaterFieldStroke.FACE_TOP, 1.0, build))
 			else:
-				en[t] = maxf(en[t], exp(-(x - land) / decay) * strength)
+				en[t] = maxf(en[t], exp(-(x - land) / decay) * strength * fw)
 			var real := t * ts - st.y
 			var d := real / kk
 			var none := foot[t] > WaterFieldStroke.NO_FOOT * 0.5
@@ -458,6 +484,18 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		for c in mini(carry, count - 1 - from) + 1:
 			en[from + c] = maxf(en[from + c], e * (1.0 - float(c) / float(carry + 1)))
 	return {"level": lev, "energy": en, "core": core, "foot": foot, "has_fall": not steps.is_empty()}
+
+
+## Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1), the native fall_front
+## (terra_stages.h) with the same numbers: a front from FRONT_BACK_M above the `lip` down to the end
+## of its `run` as the weight `w` goes 0 to 1, soft over FRONT_EDGE_M either side; whole at w 1.
+## Pure.
+static func front(s: float, lip: float, run: float, w: float) -> float:
+	if w >= 1.0:
+		return 1.0
+	var f := lip - FRONT_BACK_M + maxf(w, 0.0) * (run + FRONT_BACK_M + FRONT_EDGE_M)
+	var x := minf(s, lip + run)
+	return 1.0 - smoothstep(f - FRONT_EDGE_M, f + FRONT_EDGE_M, x)
 
 
 ## Whether arc `s` lies on a fall's face (its own white is the core's, not a riffle's).
@@ -528,10 +566,8 @@ func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
 		var st := steps[i]
 		# Spike river-sketch2: a forming fall cuts its face banks by its weight, the cut band growing
 		# outward from the curtain's edge to the reach.
-		var show := smoothstep(0.0, SHOW_W, weights[i]) if i < weights.size() else 1.0
-		if show <= 0.0:
-			continue
-		var edge := hw + (reach - hw) * (1.0 - show)
+		# Spike river-sketch3: by the fall's front at each sample (front()), as the curtain.
+		var w_raw := weights[i] if i < weights.size() else 1.0
 		# The face's cells: the line's points over the step's arc (and one either side), grown by the
 		# reach.
 		var lo := Vector2(INF, INF)
@@ -555,7 +591,8 @@ func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
 				var s := along[k]
 				if dist[k] > reach or s >= st.y or (s > st.x and dist[k] <= hw):
 					continue
-				if show < 1.0 and dist[k] <= edge:
+				var show := front(s, st.x, st.y - st.x, w_raw)
+				if show <= 0.0 or (show < 1.0 and dist[k] <= hw + (reach - hw) * (1.0 - show)):
 					continue
 				# Beside the face (its arc past the lip), or past the lip's line while the sample reads
 				# the reach above (the outside of the bend at the lip: the upper level stood over the
