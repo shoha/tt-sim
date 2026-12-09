@@ -269,7 +269,7 @@ func land(is_held: bool) -> Rect2i:
 		_queue(rect, is_held)
 	var editing := not is_held and _editor_now() != null
 	var live := is_held and live_hold
-	TerraBridgeLive.landing_sample = live_flight if live else -1
+	TerraBridgeLive.landed(live_flight if live else -1)
 	if not editing:
 		_follow_water(is_held)
 	if live:

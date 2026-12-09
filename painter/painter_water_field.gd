@@ -51,9 +51,10 @@ extends RefCounted
 ## so the water follows a held stroke; the document's water and ground signals are not read.
 ## follow() takes what moved (TerraWaterField.take, main thread) and redoes it on a worker over the
 ## snapshot, with the touched tiles' meshes and the textures; the result lands on a later frame,
-## and a follow meanwhile waits for it (merged into one). While it draws, AuthoredWater makes no
-## surface or falls mesh (AuthoredWater.set_drawn false; true again on detach, so Classic draws its
-## own), and the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
+## and a follow meanwhile waits for it (merged into one); a held one lands in its own frame
+## (PainterWaterLockstep: ground and water of one derive). While it draws, AuthoredWater makes no
+## surface or falls mesh (set_drawn false; true again on detach, so Classic draws its own), and
+## the water to play on is the derive's too (TerraWaterBodies, outside the painter, so
 ## Classic has it). Switch off, or on a map without a section, nothing of this runs.
 ##
 ## Water arriving (card terraform-p3-arrival): a settled follow that brings new water or raises a
@@ -320,7 +321,7 @@ func finish_update() -> bool:
 	var redo := {"doc": _job["doc"], "rect": _job["rect"]}
 	var out := {}
 	if _job.has("source"):
-		for key: String in ["snap", "settled", "now", "sample"]:
+		for key: String in ["snap", "settled", "now", "sample", "seq"]:
 			redo[key] = _job[key]
 		redo["source"] = source.clone()
 		redo["arrival"] = arrival.clone()
@@ -346,6 +347,7 @@ func follow(derive: Object, held := false) -> void:
 	var rect: Rect2i = took["rect"]
 	var seen := _falls
 	_falls = PainterFallLanding.records(took)
+	PainterWaterLockstep.followed(self, TerraBridgeLive.land_seq, rect.has_area())
 	if not rect.has_area():
 		return
 	# A held landing that brings a new fall (or moves a forming one) draws in its own frame.
@@ -353,6 +355,8 @@ func follow(derive: Object, held := false) -> void:
 		PainterFallLanding.landed(_map, _material, _falls, seen)
 		_land_now(took["snap"], _merge(rect, _next.get("rect", Rect2i())))
 		return
+	if held:
+		PainterWaterLockstep.before_held(self)  # Lockstep: the Joiner lands this one in its frame.
 	if _task >= 0:
 		_next = {
 			"snap": took["snap"],
@@ -363,12 +367,6 @@ func follow(derive: Object, held := false) -> void:
 		return
 	# Live water: the pointer frame this water shows (TerraBridgeLive's pen-to-pixel log).
 	_start_source_job(took["snap"], rect, not held, TerraBridgeLive.landing_sample)
-
-
-## How many falls the derive of `took` (TerraWaterField.take) holds (7 floats each in falls()).
-static func falls_in(took: Dictionary) -> int:
-	var snap: Dictionary = took.get("snap", {})
-	return (snap.get("falls", PackedFloat32Array()) as PackedFloat32Array).size() / 7
 
 
 ## The held follow whose derive brings a new fall (card water-draw round 2): updated on this thread,
@@ -816,6 +814,7 @@ func _start_source_job(snap: Dictionary, rect: Rect2i, settled: bool, sample: in
 		"settled": settled,
 		"now": _clock(),
 		"sample": sample,
+		"seq": TerraBridgeLive.land_seq,
 	}
 	_job_takes = Rect2i()
 	_launch(PainterWaterField._run_source_job, "PainterWaterField.follow")
@@ -900,6 +899,7 @@ func _install_source_job(job: Dictionary) -> void:
 			bool(next.get("settled", false)),
 			int(next.get("sample", -1)),
 		)
+	PainterWaterLockstep.installed(self, int(job.get("seq", -1)))
 
 
 ## The arrival's texture on the material (fld_arr) and its switch on (arr_on).

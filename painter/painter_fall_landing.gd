@@ -40,6 +40,12 @@ var _material: ShaderMaterial = null
 var _fall := {}
 
 
+## How many falls the derive of `took` (TerraWaterField.take) holds (7 floats each in falls()).
+static func falls_in(took: Dictionary) -> int:
+	var snap: Dictionary = took.get("snap", {})
+	return (snap.get("falls", PackedFloat32Array()) as PackedFloat32Array).size() / 7
+
+
 ## The fall records (TerraDerive.falls(), 7 floats each) of a take (TerraWaterField.take). Pure.
 static func records(took: Dictionary) -> PackedFloat32Array:
 	return (took.get("snap", {}) as Dictionary).get("falls", PackedFloat32Array())

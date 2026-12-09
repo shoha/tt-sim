@@ -207,6 +207,16 @@ class Joiner:
 			return
 		if not (live.is_drawing() or live.is_stroking()):
 			return
+		_land_derive()
+		# Lockstep (card river-lockstep): the painted water of the landing the ground shows lands
+		# in this frame too, whichever frame's call landed it (this join or the brush's held send).
+		var s := live._terra().session() if live._terra() != null else null
+		var bridge := s.bridge as TerraBridge if s != null else null
+		var view: Object = bridge.water_view() if bridge != null else null
+		if view is PainterWaterField:
+			PainterWaterLockstep.join(view as PainterWaterField)
+
+	func _land_derive() -> void:
 		# W2b's decision: the join's wait is the derive's time on the frame's critical path, so it
 		# joins only while the stroke's derive is cheap (a river's 3 ms: 9.6 ms frames against 6.7 a
 		# frame later, and one frame less to the pixel); a dearer one (a pond's 9 ms: 19.0 ms frames

@@ -86,9 +86,11 @@ func clone() -> TerraWaterField:
 	c.rivers = rivers
 	c.timings = timings.duplicate()
 	# Card river-sketch5: the forming state, since the installed clone becomes the source (without it
-	# fall_forming started over at every landing). take()'s base (_h, _wl, _records) is NOT carried:
-	# so the take after each landing redoes the whole grid; carried, the rect updates miss part of the
-	# energy (test_terra_water_follow's last held frame), a lead for a later card.
+	# fall_forming started over at every landing). Card river-lockstep: take()'s base too (shared:
+	# take() replaces or writes copies), so the take after a landing redoes only what moved.
+	c._h = _h
+	c._wl = _wl
+	c._records = _records
 	c._falls = _falls
 	c._form_hold = _form_hold
 	c.fall_forming = fall_forming
@@ -223,6 +225,74 @@ static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> R
 	return _cells_of(lo, hi, reach, f)
 
 
+## The document samples whose river outputs moved between the rivers `was` and `now` (_rivers_of)
+## over field `f`'s grid: per river of both with one id, the stretch of arc where its table, widths
+## or steps differ, grown by its reach (the whole river when its points or table length moved). A
+## river only one of them holds is the record compare's (take()). Pure.
+static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: WaterField) -> Rect2i:
+	var before := {}
+	for r in was:
+		before[int(r["id"])] = r
+	var out := Rect2i()
+	for r in now:
+		var o: Dictionary = before.get(int(r["id"]), {})
+		if o.is_empty():
+			continue
+		var pts: PackedVector2Array = r["points"]
+		var arc: PackedFloat32Array = r["arc"]
+		var wide := float(r["hw"])
+		for w in r["widths"] as PackedFloat32Array:
+			wide = maxf(wide, w)
+		var reach := wide + WaterGeometry.RIVER_BANK_M + 1.0
+		var ta: Dictionary = r["table"]
+		var tb: Dictionary = o["table"]
+		var n := (ta["level"] as PackedFloat32Array).size()
+		if pts != o["points"] or n != (tb["level"] as PackedFloat32Array).size():
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
+			continue
+		if r["steps"] != o["steps"] or r.get("step_w") != o.get("step_w"):
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
+			continue
+		var ts := WaterFieldStroke.TABLE_STEP
+		var s0 := INF
+		var s1 := -INF
+		for key: String in ["level", "energy", "core", "foot"]:
+			var a: PackedFloat32Array = ta[key]
+			var b: PackedFloat32Array = tb[key]
+			if a == b:
+				continue
+			for i in mini(a.size(), b.size()):
+				if a[i] != b[i]:
+					s0 = minf(s0, (i - 1) * ts)
+					s1 = maxf(s1, (i + 1) * ts)
+		var wa: PackedFloat32Array = r["widths"]
+		var wb: PackedFloat32Array = o["widths"]
+		if wa != wb:
+			for k in mini(wa.size(), wb.size()):
+				if wa[k] != wb[k]:
+					s0 = minf(s0, arc[k] - 1.0)
+					s1 = maxf(s1, arc[k] + 1.0)
+		if s1 >= s0:
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, s0, s1, reach, f))
+	return out
+
+
+## The cells of the stretch `s0`..`s1` of arc along `pts` (arcs `arc`), grown by `reach` metres.
+static func _arc_cells(
+	pts: PackedVector2Array, arc: PackedFloat32Array, s0: float, s1: float, reach: float, f: WaterField
+) -> Rect2i:
+	s0 = clampf(s0, 0.0, arc[-1])
+	s1 = clampf(s1, s0, arc[-1])
+	var lo := _at_arc(pts, arc, s0)
+	var hi := lo.max(_at_arc(pts, arc, s1))
+	lo = lo.min(_at_arc(pts, arc, s1))
+	for k in pts.size():
+		if arc[k] >= s0 and arc[k] <= s1:
+			lo = lo.min(pts[k])
+			hi = hi.max(pts[k])
+	return _cells_of(lo, hi, reach, f)
+
+
 ## The document samples of world box `lo`..`hi` grown by `reach` metres on field `f`'s grid.
 static func _cells_of(lo: Vector2, hi: Vector2, reach: float, f: WaterField) -> Rect2i:
 	var a := ((lo - Vector2(reach, reach) - f.origin) / f.step).floor()
@@ -269,7 +339,13 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	if not rect.has_area():
 		return Rect2i()
 	f.ground = h
+	var was := rivers
 	rivers = _rivers_of(snap.get("records", {}), snap.get("falls", PackedFloat32Array()))
+	# Card river-lockstep: what a river's own outputs moved (its table, widths or steps) is redone
+	# too, wherever along it that is; the record compare of take() reaches only TAIL_M round a moved
+	# point, and a profile river's table moves past it (a fall's foam, a level held up the line).
+	if rect != grid:
+		rect = MaskBrush.merge_rect(rect, _tables_moved(was, rivers, f).intersection(grid))
 	var t1 := Time.get_ticks_usec()
 	var list := []
 	f._foot_rects = []

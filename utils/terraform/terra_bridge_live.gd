@@ -34,6 +34,13 @@ static var handover_cap_usec := 3000000
 ## The pointer frame of the held derive landing now (TerraBridge.land), read by the painted water's
 ## follow for its log; -1 outside a live landing.
 static var landing_sample := -1
+## The pairing log (card river-lockstep, PainterWaterLockstep): every land() is numbered
+## (`land_seq`), the ground shows the newest (`ground_seq`: every landing writes it in its frame)
+## and the painted water notes the landing its drawn field equals (`water_seq`). A frame whose two
+## differ draws ground and water of different derives.
+static var land_seq := 0
+static var ground_seq := 0
+static var water_seq := 0
 ## The pen-to-pixel log's switch (the measuring job) and its entries: {"ev": "carve" | "water" |
 ## "bed", "sample", "frame"}.
 static var log_events := false
@@ -48,6 +55,14 @@ static var _handover_usec := 0
 ## True from a press that found no settled derive (prepare) until a landing while the stroke is held
 ## makes its grid (_follow_tiles); every press sets it.
 static var _attach_due := false
+
+
+## A landing (TerraBridge.land, its heights written): numbered for the pairing log, and `sample`
+## (the pointer frame of a live held landing, else -1) for the painted water's follow.
+static func landed(sample: int) -> void:
+	landing_sample = sample
+	land_seq += 1
+	ground_seq = land_seq
 
 
 ## Logs that `ev` showed this frame for the pointer sample of frame `sample` (nothing for -1).
