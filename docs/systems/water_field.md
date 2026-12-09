@@ -89,7 +89,9 @@ and native equals GDScript (`tests/unit/test_water_field_native.gd`) all hold bi
   (distance transform and marching-triangles contour included), `RiverProfile.field`'s raster,
   `WaterFieldStroke.foot_seams` (`water_foot_seams`, through `WaterFieldNative.foot_seams`),
   `WaterFieldMesh.build` with the marks' CUSTOM2 in the same call (`water_mesh`'s `c2`) and
-  `PainterWaterField`'s texture packing (`WaterFieldNative.pack_textures`). The library's
+  `PainterWaterField`'s texture packing (`WaterFieldNative.pack_textures`, and `pack_rows` for a
+  band of whole rows: `PainterWaterPack` keeps the textures' CPU images and a follow's worker packs
+  only the rows its change reaches, blitted in before the whole upload; card river-perf). The library's
   `version()` carries `wfield2` since the seam pass and `c2` (`ScatterNative.CAPABILITY_WFIELD`): a
   library with only the first passes (`wfield`) is not used for the field at all, so a stale build
   runs the GDScript twins instead of missing an array.

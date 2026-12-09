@@ -12,7 +12,9 @@ const MAX_FRAMES := 600
 const DABS := 24
 const STRESS := 40
 ## A follow job's input keys (PainterWaterField._start_source_job), sorted.
-const INPUT_KEYS := ["arrival", "doc", "now", "rect", "sample", "seq", "settled", "snap", "source"]
+const INPUT_KEYS := [
+	"arrival", "band", "doc", "now", "rect", "sample", "seq", "settled", "snap", "source"
+]
 const KEYS: Array[String] = [
 	"w", "ew", "depth", "energy", "steep", "shore", "lateral", "flow_u", "foot", "owner"
 ]
@@ -20,6 +22,7 @@ const KEYS: Array[String] = [
 
 func after_each() -> void:
 	TerraCore.switch_override = null
+	PainterWaterPack.verify = false
 
 
 func _settle(s: TerraSession, wf: PainterWaterField) -> bool:
@@ -122,6 +125,10 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 	var c: TerraCorpus = m[2]
 	var doc: MapDocument = m[3]
 	var bridge := s.bridge as TerraBridge
+	# Card river-perf: every follow's band of the textures, blitted in, equals the whole pack.
+	PainterWaterPack.verify = true
+	PainterWaterPack.checked = 0
+	PainterWaterPack.mismatches = 0
 	var wf := PainterWaterField.new()
 	assert_true(wf.attach(root, _material()), "the field draws the map")
 	assert_not_null(wf.source, "a section map's field comes from the derive")
@@ -184,6 +191,9 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 	assert_true(await _settle(s, wf), "the release lands")
 	wf.finish_update()
 	_equals_build(wf, s.settled_derive(), doc, "the release")
+	_report("bands checked %d, differing %d" % [PainterWaterPack.checked, PainterWaterPack.mismatches])
+	assert_gt(PainterWaterPack.checked, 0, "the follows packed bands")
+	assert_eq(PainterWaterPack.mismatches, 0, "every band merged equals the whole pack")
 	wf.detach()
 	assert_null(bridge.water_view(), "a detached field lets the bridge go")
 	root.free()

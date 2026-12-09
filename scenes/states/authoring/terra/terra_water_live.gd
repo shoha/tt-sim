@@ -202,6 +202,26 @@ class Joiner:
 	extends Node
 	var live: TerraWaterLive = null
 
+	func _enter_tree() -> void:
+		if not RenderingServer.frame_post_draw.is_connected(_after_draw):
+			RenderingServer.frame_post_draw.connect(_after_draw)
+
+	func _exit_tree() -> void:
+		if RenderingServer.frame_post_draw.is_connected(_after_draw):
+			RenderingServer.frame_post_draw.disconnect(_after_draw)
+
+	## Card river-perf: once the frame is drawn, a held derive that is done lands now (never
+	## waited for), so the painted water's job for it runs through the next frame's process and
+	## the lockstep join finds it done or nearly. It shows in the same frame as before: the next.
+	func _after_draw() -> void:
+		if live == null or not TerraWaterLive.join or not PainterWaterLockstep.early:
+			return
+		if not (live.is_drawing() or live.is_stroking()):
+			return
+		var s := live._terra().session() if live._terra() != null else null
+		if s != null and s.bridge != null:
+			TerraBridgeLive.join(s.bridge as TerraBridge, false)
+
 	func _process(_delta: float) -> void:
 		if live == null or not TerraWaterLive.join:
 			return

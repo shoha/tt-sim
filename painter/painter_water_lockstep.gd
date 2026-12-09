@@ -22,10 +22,20 @@ extends RefCounted
 ## True: a held follow's update is joined in its landing's frame (the game). False: it lands on a
 ## later frame, as before (the film's A/B).
 static var on := true
+## True: a held derive done by the end of a frame's draw lands then (TerraWaterLive.Joiner
+## _after_draw, card river-perf), so its follow's job overlaps the next frame's process instead of
+## starting at the next frame's held send about a millisecond before the join. False: as before.
+static var early := true
 
 ## Joins with the follow's frame: microseconds spent waiting for the worker, and the landings
 ## joined (the measuring job).
 static var waits := PackedInt32Array()
+## The stage log (card river-perf's measuring job): while `record`, one row per installed follow,
+## {"frame", "seq", "worker" (PainterWaterField.timings' worker parts, ms, with the job's start_us
+## and end_us), "mesh", "textures" (ms, this thread's install), "at_us" (the install's end)}, and,
+## for a joined one, "join_us" (the Joiner's whole call) and "join_at_us" (its start).
+static var record := false
+static var stages: Array[Dictionary] = []
 ## The newest landing followed: what the field equals once its queued work has landed.
 static var _tail := -1
 
@@ -52,6 +62,16 @@ static func installed(f: PainterWaterField, seq: int) -> void:
 		seq = maxi(seq, _tail)
 	if seq >= 0:
 		TerraBridgeLive.water_seq = seq
+	if record:
+		var row := {
+			"frame": Engine.get_process_frames(),
+			"seq": seq,
+			"worker": f.timings.get("worker", {}),
+			"mesh": f.timings.get("mesh", 0.0),
+			"textures": f.timings.get("textures", 0.0),
+			"at_us": Time.get_ticks_usec(),
+		}
+		stages.append(row)
 
 
 ## The Joiner's turn (late in a held frame): waits for the held follow in flight and installs it, so
@@ -62,4 +82,8 @@ static func join(f: PainterWaterField) -> void:
 		return
 	var t0 := Time.get_ticks_usec()
 	f._land_job()
-	waits.append(Time.get_ticks_usec() - t0)
+	var spent := Time.get_ticks_usec() - t0
+	waits.append(spent)
+	if record and not stages.is_empty():
+		stages[-1]["join_us"] = spent
+		stages[-1]["join_at_us"] = t0
