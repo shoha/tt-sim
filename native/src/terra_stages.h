@@ -207,6 +207,10 @@ struct River {
 	// plunge pool widens and deepens both at a fall's foot), and the pool weight in [0, 1].
 	bool profile = false;
 	std::vector<float> fw, phw, pdepth, pool;
+	// Card river-gap: how far the ground past the tip holds the tip's level in [0, 1] (1: the closing
+	// bridges what lies ahead, a gap narrower than GAP_M or rising ground; 0: it falls away, a ledge).
+	// carve_rect drops its past-the-tip rules (no water, no bank) by this weight.
+	double tip_held = 0.0;
 	// Spike river-sketch2: per point of l, the weight of the face profile_shape found there (its run
 	// from SHARPEN_FAR_M above the brink to its end), -1 off every face; caps the solve's fall weight.
 	std::vector<float> face_w;

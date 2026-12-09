@@ -363,6 +363,8 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 		ras["lips"] = river.get("lips", PackedFloat32Array())
 		# Card river-drape2: before its first fall record a profile river's cap pours over a face.
 		ras["drape"] = river.has("lips") and (ras["lips"] as PackedFloat32Array).is_empty()
+		# Card river-gap: but not where the ground ahead holds the tip's level (a bridged gap).
+		ras["drape_w"] = 1.0 - float(river.get("tip_held", 0.0))
 		# Card river-dome: and a forming fall's face pours ahead of its front (the weights, per lip).
 		ras["lip_w"] = river.get("step_w", PackedFloat32Array())
 		for key: String in ["level", "energy", "core", "foot"]:
@@ -463,6 +465,7 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()), true)
 			river["step_w"] = r.get("fall_w", PackedFloat32Array())
 			river["lips"] = _lips(river, r.get("own_falls", PackedFloat32Array()))
+			river["tip_held"] = float(r.get("tip_held", 0.0))
 		else:
 			river["steps"] = _steps(river, falls)
 		river["table"] = table(river, line, river["steps"])

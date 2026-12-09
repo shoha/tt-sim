@@ -224,6 +224,8 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 		const PackedFloat32Array lips = rv.get("lips", PackedFloat32Array());
 		// Card river-drape2: the cap pours over a face before the record (the drape above).
 		const bool drape = bool(rv.get("drape", false));
+		// Card river-gap: by the share of the ground ahead that does not hold the tip's level.
+		const double drape_w = double(rv.get("drape_w", 1.0));
 		const Vector2 tip = pts[segs + 1];
 		const double tip_h = drape ? double(c_ground(h, origin, step, nx, nz, tip)) : 0.0;
 		// Card river-dome: each fall's weight, and the ground at its lip, for forming_pour.
@@ -273,7 +275,9 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 				}
 				best = surf;
 				// The drape: a cap sample over the face pours (see DRAPE0_M).
-				double pour = drape && past ? Math::smoothstep(DRAPE0_M, DRAPE1_M, tip_h - double(h[at])) : 0.0;
+				double pour = drape && past
+						? drape_w * Math::smoothstep(DRAPE0_M, DRAPE1_M, tip_h - double(h[at]))
+						: 0.0;
 				if (forming) {
 					pour = std::max(pour, forming_pour(lips, lip_w, lip_h, sl, double(h[at])));
 				}

@@ -728,6 +728,7 @@ void TerraDerive::solve_water(Pass &ps) {
 			r.phw = o->phw;
 			r.pdepth = o->pdepth;
 			r.pool = o->pool;
+			r.tip_held = o->tip_held;
 		}
 		if (!o) {
 			river_moved[ri] = 1;
@@ -1957,6 +1958,9 @@ Dictionary TerraDerive::water_records() const {
 			}
 			d["own_falls"] = own;
 			d["fall_w"] = weights;
+			// Card river-gap: how far the ground past the tip holds the level (River::tip_held); the
+			// painted field's drape pours the round end over a face only by the rest.
+			d["tip_held"] = r.tip_held;
 		}
 		d["falls"] = int64_t(r.falls.size());
 		// The downstream line the levels belong to, and the half width.

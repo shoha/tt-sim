@@ -14,6 +14,8 @@ const HW := 1.4
 ## The look-ahead's longest reach (native SNAP_AHEAD_MAX_M) and the brink's drop under the top.
 const AHEAD_MAX := 2.5
 const BRINK_DROP := 0.1
+## Card river-gap: the c film's walk (river-snap3's, snap 15) cut to four held sends at its start.
+const START_FIXTURE := "res://tests/fixtures/held_start_walk.bin"
 
 var _derive: Object = null
 
@@ -171,6 +173,62 @@ func test_the_edge_brink_never_moves_while_held() -> void:
 	assert_false(first.is_empty(), "the fall is decided")
 	var b := Vector2(first["bx"], first["bz"])
 	assert_almost_eq(_ground(b), float(first["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
+
+
+## Card river-gap (board 220): the c film's start, the pen pressed on the upper tier strip's rim and
+## walking down the slope into the 2 m trough between the two strips (sends 4, 10, 16, 24 of the
+## film's walk; the line a stub shorter than its half width). The closing bridges the trough at the
+## source's level, so the round end past the tip is an ordinary river end: no water stands over dry
+## ground more than 0.3 m under it (before the fix 4 to 20 such edges per send, up to 1.37 m: the
+## source's water over the bare slope, drawn as a white curtain into the trough).
+func test_the_start_beside_a_narrow_trough_leaves_no_open_water_edge() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var f := FileAccess.open(START_FIXTURE, FileAccess.READ)
+	var walk: Dictionary = f.get_var()
+	f.close()
+	var was := TerraRiverProfile.enabled()
+	TerraRiverProfile.set_enabled(true)
+	TerraCore.set_held_hold(true)
+	for snap in [0, TerraRiverProfile.SNAP_DEFAULT]:
+		TerraRiverProfile.set_snap(snap)
+		for i in (walk["sends"] as Array).size():
+			var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+			for p: Dictionary in walk["prims"]:
+				d.call("set_prim", p["id"], p["kind"], p["data"])
+			d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, walk["sends"][i])
+			d.call("derive_full")
+			var open := _open_edges(d)
+			assert_eq(open.x, 0.0, "snap %d send %d: open edges (worst %.2f m)" % [snap, i, open.y])
+	TerraCore.set_held_hold(false)
+	TerraRiverProfile.set_enabled(was)
+
+
+## The open water edges round the c film's source: wet samples (0.125 m lattice) beside a dry one
+## whose ground lies more than 0.3 m under the water. Vector2(count, worst drop).
+static func _open_edges(d: RefCounted) -> Vector2:
+	const STEP := 0.125
+	const NX := 40
+	const NZ := 36
+	var hs := PackedFloat32Array()
+	var ws := PackedFloat32Array()
+	for j in NZ:
+		for i in NX:
+			hs.append(d.call("height_at", -3.5 + i * STEP, -10.5 + j * STEP))
+			ws.append(d.call("water_at", -3.5 + i * STEP, -10.5 + j * STEP))
+	var count := 0
+	var worst := 0.0
+	for j in range(1, NZ - 1):
+		for i in range(1, NX - 1):
+			var o := j * NX + i
+			if ws[o] <= hs[o] + 0.01:
+				continue
+			for nb: int in [o - 1, o + 1, o - NX, o + NX]:
+				if ws[nb] <= hs[nb] + 0.01 and ws[o] - hs[nb] > 0.3:
+					count += 1
+					worst = maxf(worst, ws[o] - hs[nb])
+	return Vector2(count, worst)
 
 
 ## The snapped falls of pen points `pen`.

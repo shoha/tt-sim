@@ -2741,7 +2741,11 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// stood out over the face at the upper level, a box of water as wide as the channel and
 				// reaching up to a half width past the pen, for as long as the pen approached and crossed
 				// the brink before the fall formed (scene c: about 15 frames).
-				if (rv.profile && bk == rv.l.n() - 2) {
+				// Card river-gap: only where the ground ahead falls away (River::tip_held under 0.9: on
+				// scene c's ledge it steps 0.99, 0.55, 0 over the pen's last sends before the brink, and a
+				// bridged gap reads 1); where the closing bridges it the round end holds its water like
+				// any river's end.
+				if (rv.profile && bk == rv.l.n() - 2 && rv.tip_held < 0.9) {
 					const int e = rv.l.n() - 1;
 					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
 					if ((x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez > 0.0 && h < L) {
@@ -2844,16 +2848,21 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
 					past_tip = (x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez > 0.0;
 				}
-				if (past_tip) {
-					f = -1e30;
-				}
-				if (!rv.fill.empty() && !past_tip) {
+				// Card river-gap: where the closing bridges the ground ahead (River::tip_held) the end keeps
+				// its bank and the gap's fill, raised by that weight, so its water stands in a bowl.
+				const double tip_keep = past_tip ? rv.tip_held : 1.0;
+				if (!rv.fill.empty() && tip_keep > 0.0) {
 					const float g0 = rv.fill[bk], g1 = rv.fill[bk + 1];
 					if (g0 > NO_GAP_FILL || g1 > NO_GAP_FILL) {
 						double top = g0 > NO_GAP_FILL && g1 > NO_GAP_FILL ? g0 + (double(g1) - g0) * bt
 								: std::max(g0, g1);
 						f = std::max(f, top - std::max(0.0, d - hw - GAP_SHOULDER_M) * GAP_SIDE_SLOPE);
 					}
+				}
+				if (tip_keep <= 0.0) {
+					f = -1e30;
+				} else if (tip_keep < 1.0) {
+					f = f > h ? h + (f - h) * tip_keep : -1e30;
 				}
 				// Card river-sketch5: the carve follows the water. Inside the channel the cut is the
 				// forming line's own (L, shaped by the front, the level the painted field draws), so

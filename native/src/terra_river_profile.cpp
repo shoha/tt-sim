@@ -56,6 +56,11 @@ constexpr double SHARPEN_FAR_M = 2.0;
 constexpr double FALL_REC_MIN_M = 0.05;
 // A run's lip is where the running minimum has fallen this share of the run's drop.
 constexpr double LIP_SHARE = 0.1;
+// Card river-gap: the round end past the tip is held (an ordinary river end) while the closed ground
+// out to a half width past the tip lies at most TIP_HELD0_M under the tip's level, not at all from
+// TIP_HELD1_M (a ledge, or a downhill tip, keeps the past-the-tip rules: no green mound ahead of the pen).
+constexpr double TIP_HELD0_M = 0.03;
+constexpr double TIP_HELD1_M = 0.15;
 
 double hump(double u) {
 	double v = 1.0 - u * u;
@@ -863,6 +868,31 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 		}
 		clo[k] = std::max(v, raw[k]);
 		m[k] = k == 0 ? clo[k] : std::min(m[k - 1], clo[k]);
+	}
+	// Card river-gap: whether the ground past the tip holds the tip's level, read from the same closing
+	// over the ahead samples out to the round end's reach (a half width). On scene c the stroke starts on
+	// the upper tier's rim and its first sends head down the slope into the 2 m trough between the two
+	// tier strips: the closing held the level (the far rim lies within GAP_M), but carve_rect's
+	// past-the-tip rule, written for a pen over a ledge's brink, left every sample of the round end
+	// whose ground lies under the level dry and unbanked. While the line was shorter than its half width
+	// that end covered the trough's slope beside the source, so the source's water stood 1.37 m over
+	// the dry slope next to it (an open edge 1.3 m high, drawn as a white curtain into the trough) for
+	// about 30 sends. Where the closing bridges what lies ahead the end is a river's ordinary round end;
+	// over a ledge (the closed ground falls away) it is today's.
+	r.tip_held = 0.0;
+	if (n >= 1) {
+		double low = m[n - 1];
+		for (int k = n; k < ne && sx[k] - sx[n - 1] <= r.hw + 1e-9; k++) {
+			double v = dil[k];
+			for (int j = k - 1; j >= 0 && sx[k] - sx[j] <= half; j--) {
+				v = std::min(v, dil[j]);
+			}
+			for (int j = k + 1; j < ne && sx[j] - sx[k] <= half; j++) {
+				v = std::min(v, dil[j]);
+			}
+			low = std::min(low, std::max(v, raw[k]));
+		}
+		r.tip_held = 1.0 - smoothstep(TIP_HELD0_M, TIP_HELD1_M, m[n - 1] - low);
 	}
 	// The filled gap's ground top beside the channel (River::fill, read by carve_rect): the level
 	// plus a freeboard that eases in with the fill's height, so a fill starting is no step.
