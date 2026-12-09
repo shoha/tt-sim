@@ -166,6 +166,14 @@ struct Fall {
 	}
 };
 
+/// Card river-snap2: one snapped fall's template (terra_river_profile.cpp snap_line): the brink B, the
+/// cliff's downhill F, the ground at the face's top and foot, the straight run's length, and the
+/// deciding pen point k (resampled pen index).
+struct SnapRec {
+	double bx = 0, bz = 0, fx = 0, fz = 0, top = 0, foot = 0, flat = 0;
+	int k = -1;
+};
+
 struct River {
 	int id = 0;
 	Line drawn; // the author's line, resampled, as drawn
@@ -202,12 +210,31 @@ struct River {
 	// Spike river-sketch2: per point of l, the weight of the face profile_shape found there (its run
 	// from SHARPEN_FAR_M above the brink to its end), -1 off every face; caps the solve's fall weight.
 	std::vector<float> face_w;
+	// Card river-snap2: the snapped falls snap_line rebuilt l around (empty when none or the switch is
+	// off). A snapped line leaves the drawn one, so a change marks the whole river (solve_water).
+	std::vector<SnapRec> snaps;
 };
 
 // Spike river-profile: the continuous river model's switch (process-wide, off by default) and its
 // entry points (terra_river_profile.cpp).
 void set_river_profile(bool on);
 bool river_profile_on();
+// Card river-snap2: the snapped fall's switches, a bit mask (0 off; acts on profile rivers only).
+// SNAP_ON the snapped fall (card river-snap); each rule below adds to it, for A/B films:
+// SNAP_EDGE the brink on the ledge's edge line nearest where the pen crosses; SNAP_POOL one fall per
+// ledge, its pool from the drop and width; SNAP_FREEZE nothing of a decided fall follows the pen;
+// SNAP_EXIT the lower river leaves the pool straight along the fall; SNAP_TIMED every arriving water
+// reveals on a timer (the painter's, TerraRiverProfile.snap_rule).
+constexpr int SNAP_ON = 1;
+constexpr int SNAP_EDGE = 2;
+constexpr int SNAP_POOL = 4;
+constexpr int SNAP_FREEZE = 8;
+constexpr int SNAP_EXIT = 16;
+constexpr int SNAP_TIMED = 32;
+void set_river_snap(int flags);
+int river_snap_flags();
+/// Rebuilds r.l from the pen's points r.raw around every snapped fall, filling r.snaps; whether any.
+bool snap_line(River &r, const Grid &g, const float *H0);
 /// Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1): a front that runs from
 /// FALL_FRONT_BACK_M above the lip down to the run's end as the weight `w` goes 0 to 1, soft over
 /// FALL_FRONT_EDGE_M either side; whole everywhere at w 1. The painted curtain's white

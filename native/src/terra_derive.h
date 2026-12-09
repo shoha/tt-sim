@@ -154,6 +154,14 @@ public:
 	/// instead of today's reaches, lips and holds. Process-wide, off by default.
 	void set_river_profile(bool on);
 	bool river_profile() const;
+	/// Card river-snap2: the snapped fall's switches (terra_stages.h SNAP_*, a bit mask; 0 is off).
+	/// Process-wide; the environment variable TT_RIVER_SNAP sets it at start. For tests and probes.
+	void set_river_snap(int64_t flags);
+	int64_t river_snap() const;
+	/// Card river-snap2: the snapped line and its falls for pen points `pts` (xz pairs) of half width
+	/// `hw` over this derive's ground (H0): {"line": PackedFloat32Array xz, "falls": [{bx, bz, fx,
+	/// fz, foot, top, k}]}. Empty falls when the switch is off or nothing snaps. For the unit tests.
+	Dictionary snap_preview(const PackedFloat32Array &pts, double hw) const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
 	double fall_level(double x, double top, double bottom, double depth) const;

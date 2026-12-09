@@ -1,0 +1,208 @@
+extends GutTest
+## The snapped fall (cards river-snap, river-snap2; native terra_river_profile.cpp snap_line): a
+## drawn river whose pen comes within the look-ahead of a ledge it heads for is a fall decided from
+## the stroke's settled prefix, its brink B on the ledge's edge, its run straight down the cliff's
+## own downhill F. These read TerraDerive.snap_preview (the snapped line and its falls for pen
+## points over a derive's ground) with the switch set from the test (TerraRiverProfile.set_snap),
+## over the c film's Sculpt Tier (test_terra_river_direction's: a 1.5 m tier whose south face
+## falls to +z).
+
+const CELLS := Vector2i(64, 64)
+const TIER_Y := 1.5
+## The river's half width (TerraCorpus.add_river's).
+const HW := 1.4
+## The look-ahead's longest reach (native SNAP_AHEAD_MAX_M) and the brink's drop under the top.
+const AHEAD_MAX := 2.5
+const BRINK_DROP := 0.1
+
+var _derive: Object = null
+
+
+func before_all() -> void:
+	if not TerraCore.native_available():
+		return
+	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
+	var terra := TerraDoc.new()
+	terra.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
+	terra.add(TerraCorpus.LEVEL, _sculpt_tier())
+	_derive = TerraCache.derive_for(terra, doc)
+
+
+func after_each() -> void:
+	TerraRiverProfile.set_snap(0)
+
+
+## The switch is the test's: off gives no snapped fall; on, the c stroke snaps one fall, and a
+## rule turns the snapped fall on with it.
+func test_the_switch_is_set_from_a_test() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var pen := _pen([Vector2(0, -34), Vector2(0, -15)])
+	TerraRiverProfile.set_snap(0)
+	assert_eq(TerraRiverProfile.snap_flags(), 0, "off")
+	assert_eq(_falls(pen).size(), 0, "off: no snapped fall")
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
+	assert_eq(_falls(pen).size(), 1, "on: the c stroke snaps one fall")
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_EXIT)
+	assert_eq(
+		TerraRiverProfile.snap_flags(),
+		TerraRiverProfile.SNAP_ON | TerraRiverProfile.SNAP_EXIT,
+		"a rule turns the snapped fall on with it"
+	)
+
+
+## The same pen points over the same ground give the same line and fall, bit for bit.
+func test_the_snapped_line_is_deterministic() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
+	var pen := _pen([Vector2(-3, -34), Vector2(1, -22), Vector2(0, -12)])
+	var a: Dictionary = _derive.call("snap_preview", pen, HW)
+	var b: Dictionary = _derive.call("snap_preview", pen.duplicate(), HW)
+	assert_eq(a["line"], b["line"], "the same line")
+	assert_eq(a["falls"], b["falls"], "the same falls")
+	assert_eq((a["falls"] as Array).size(), 1, "one fall")
+
+
+## The pen walking down the c stroke: the fall is decided while the pen is still on the tier, at
+## most the look-ahead (plus a resample step and the settled segment) short of the brink, and from
+## then on every later send keeps the same brink and facing.
+func test_the_fall_is_decided_ahead_of_the_pen_and_stays() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
+	var full := _pen([Vector2(0, -34), Vector2(0, -12)])
+	var decided := -1
+	var first := {}
+	for n in range(4, full.size() / 2 + 1):
+		var falls := _falls(full.slice(0, 2 * n))
+		if falls.is_empty():
+			assert_eq(decided, -1, "no fall goes away once decided (send %d)" % n)
+			continue
+		var f: Dictionary = falls[0]
+		if decided < 0:
+			decided = n
+			first = f
+			var tip := Vector2(full[2 * n - 2], full[2 * n - 1])
+			var b := Vector2(f["bx"], f["bz"])
+			gut.p("decided at send %d: tip z %.2f, brink z %.2f" % [n, tip.y, b.y])
+			assert_lt(tip.y, b.y, "the pen is still above the brink")
+			assert_lt(b.y - tip.y, AHEAD_MAX + 1.5, "within the look-ahead of the brink")
+			continue
+		assert_eq(f["bx"], first["bx"], "the brink's x stays (send %d)" % n)
+		assert_eq(f["bz"], first["bz"], "the brink's z stays (send %d)" % n)
+		assert_eq(f["fx"], first["fx"], "the facing stays (send %d)" % n)
+	assert_gt(decided, 0, "the fall is decided")
+
+
+## An oblique stroke (about 30 degrees off the face's downhill) still arrives square: F is the
+## cliff's own downhill (+z), and the line leaves B straight along it down the face.
+func test_an_oblique_stroke_arrives_square_to_the_ledge() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
+	var pen := _pen([Vector2(-6, -34), Vector2(5, -15)])
+	var out: Dictionary = _derive.call("snap_preview", pen, HW)
+	var falls: Array = out["falls"]
+	assert_eq(falls.size(), 1, "one fall")
+	if falls.is_empty():
+		return
+	var f: Dictionary = falls[0]
+	var fdir := Vector2(f["fx"], f["fz"])
+	assert_gt(fdir.dot(Vector2(0, 1)), 0.98, "F is the face's downhill (%s)" % fdir)
+	var line: PackedFloat32Array = out["line"]
+	var b := Vector2(f["bx"], f["bz"])
+	var at := _nearest(line, b)
+	assert_lt(Vector2(line[2 * at], line[2 * at + 1]).distance_to(b), 0.15, "the line passes B")
+	var ahead := mini(at + 4, line.size() / 2 - 1)
+	var run := Vector2(line[2 * ahead] - line[2 * at], line[2 * ahead + 1] - line[2 * at + 1])
+	assert_gt(run.normalized().dot(fdir), 0.99, "the line runs down F from B")
+
+
+## Rule SNAP_EDGE: the pen heads for the face, turns to walk west along the tier's top and comes
+## down 3 m west of where its heading met the edge (the c film's walk). The brink sits on the edge
+## line (its ground at the face's top less the brink drop) where the pen crossed, not where the
+## heading met it.
+func test_the_edge_rule_puts_the_brink_where_the_pen_crosses() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var pen := _pen([Vector2(0, -34), Vector2(0, -28.5), Vector2(-3, -28.5), Vector2(-3, -15)])
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_ON)
+	var base: Array = _falls(pen)
+	TerraRiverProfile.set_snap(TerraRiverProfile.SNAP_EDGE)
+	var edge: Array = _falls(pen)
+	assert_eq(edge.size(), 1, "one fall")
+	if edge.is_empty() or base.is_empty():
+		return
+	var f: Dictionary = edge[0]
+	var b := Vector2(f["bx"], f["bz"])
+	assert_almost_eq(_ground(b), float(f["top"]) - BRINK_DROP, 0.03, "B stands on the edge line")
+	# The pen comes down the face along x -3.
+	var b0 := Vector2(base[0]["bx"], base[0]["bz"])
+	gut.p("edge brink %s, heading brink %s" % [b, b0])
+	assert_lt(absf(b.x + 3.0), 0.3, "the brink is where the pen crossed (x %.2f)" % b.x)
+	assert_gt(absf(b0.x + 3.0), 2.0, "the heading's brink was not (x %.2f)" % b0.x)
+	assert_almost_eq(b.y, b0.y, 0.2, "both on the straight edge line")
+
+
+## The snapped falls of pen points `pen`.
+func _falls(pen: PackedFloat32Array) -> Array:
+	return (_derive.call("snap_preview", pen, HW) as Dictionary)["falls"]
+
+
+## The ground before the carve (H0) at map XZ `p`, bilinear on the derive grid.
+func _ground(p: Vector2) -> float:
+	var bytes: PackedByteArray = _derive.call("array_bytes", "H0")
+	var f := bytes.to_float32_array()
+	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
+	var w := 2 * (doc.samples_x() - 1) + 1
+	var h := 2 * (doc.samples_z() - 1) + 1
+	var ext := doc.extent_m()
+	var step := Vector2(ext.x / (w - 1), ext.y / (h - 1))
+	var g := ((p + ext * 0.5) / step).clamp(Vector2.ZERO, Vector2(w - 1.001, h - 1.001))
+	var i := floori(g.x)
+	var j := floori(g.y)
+	var a := lerpf(f[j * w + i], f[j * w + i + 1], g.x - i)
+	var c := lerpf(f[(j + 1) * w + i], f[(j + 1) * w + i + 1], g.x - i)
+	return lerpf(a, c, g.y - j)
+
+
+## The index of the point of xz pairs `line` nearest `p`.
+static func _nearest(line: PackedFloat32Array, p: Vector2) -> int:
+	var best := INF
+	var at := 0
+	for k in line.size() / 2:
+		var d := Vector2(line[2 * k], line[2 * k + 1]).distance_squared_to(p)
+		if d < best:
+			best = d
+			at = k
+	return at
+
+
+## Pen points along the polyline through `corners`, 0.5 m apart (xz pairs).
+static func _pen(corners: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array([corners[0].x, corners[0].y])
+	for k in range(1, corners.size()):
+		var a: Vector2 = corners[k - 1]
+		var b: Vector2 = corners[k]
+		var steps := maxi(1, ceili(a.distance_to(b) / 0.5))
+		for i in range(1, steps + 1):
+			var p := a.lerp(b, float(i) / steps)
+			out.append_array(PackedFloat32Array([p.x, p.y]))
+	return out
+
+
+## The film's Sculpt Tier stroke: radius 3 round [-8,-36] -> [8,-36] -> [8,-29] -> [-8,-29].
+static func _sculpt_tier() -> PackedFloat32Array:
+	var corners := [Vector2(-8, -36), Vector2(8, -36), Vector2(8, -29), Vector2(-8, -29)]
+	var tier := PackedFloat32Array()
+	for k in range(1, corners.size()):
+		var a: Vector2 = corners[k - 1]
+		var b: Vector2 = corners[k]
+		tier.append_array(PackedFloat32Array([a.x, a.y, b.x, b.y, 3.0, TIER_Y, 0.0, 1]))
+	return tier

@@ -13,6 +13,20 @@ extends RefCounted
 
 ## The foam a full pool carries at its centre (the field's energy, 0..1).
 const POOL_WHITE := 0.95
+## Card river-snap2: the snapped fall's switches (native terra_stages.h SNAP_*, the same bits).
+## SNAP_ON the snapped fall; each rule adds to it: SNAP_EDGE the brink on the ledge's edge line
+## nearest where the pen crosses, SNAP_POOL one fall per ledge with a pool sized by its drop,
+## SNAP_FREEZE nothing of a decided fall follows the pen, SNAP_EXIT a straight exit from the pool,
+## SNAP_TIMED every arriving water revealed on a timer (PainterWaterArrival, held frames too).
+const SNAP_ON := 1
+const SNAP_EDGE := 2
+const SNAP_POOL := 4
+const SNAP_FREEZE := 8
+const SNAP_EXIT := 16
+const SNAP_TIMED := 32
+
+## The cached switches (snap_flags), -1 until read.
+static var _snap_flags := -1
 
 
 ## Turns the native continuous river model on or off for every derive in this process.
@@ -28,11 +42,34 @@ static func enabled() -> bool:
 	return derive != null and bool(derive.call("river_profile"))
 
 
-## Card river-snap: whether the snapped fall is on (the environment variable TT_RIVER_SNAP, read
-## by the native side at start; it acts on profile rivers only). A snapped fall is decided whole in
-## the derive, so its picture pours in over time (PainterFallLanding) as the reach model's does.
+## Card river-snap: whether the snapped fall is on (it acts on profile rivers only). A snapped fall
+## is decided whole in the derive, so its picture pours in over time (PainterFallLanding) as the
+## reach model's does.
 static func snap() -> bool:
-	return enabled() and OS.get_environment("TT_RIVER_SNAP") != ""
+	return enabled() and snap_flags() & SNAP_ON != 0
+
+
+## Card river-snap2: whether snap rule `bit` (SNAP_*) is on, with the snapped fall and the profile.
+static func snap_rule(bit: int) -> bool:
+	return snap() and snap_flags() & bit != 0
+
+
+## Card river-snap2: the snapped fall's switches, a bit mask of SNAP_* (0 off), process-wide in the
+## native derive. The environment variable TT_RIVER_SNAP sets it at start (1 the snapped fall
+## alone, a number adds its rules); tests and probes set it here. Read once and kept.
+static func snap_flags() -> int:
+	if _snap_flags < 0:
+		var derive: Object = ClassDB.instantiate("TerraDerive")
+		_snap_flags = int(derive.call("river_snap")) if derive != null else 0
+	return _snap_flags
+
+
+## Sets the snapped fall's switches (SNAP_* bits; any rule turns SNAP_ON on, 0 turns all off).
+static func set_snap(flags: int) -> void:
+	var derive: Object = ClassDB.instantiate("TerraDerive")
+	if derive != null:
+		derive.call("set_river_snap", flags)
+	_snap_flags = -1
 
 
 ## Adds the pool foam of profile record `rec` to `river`'s arc table (the one

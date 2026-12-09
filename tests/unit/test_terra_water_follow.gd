@@ -13,7 +13,18 @@ const DABS := 24
 const STRESS := 40
 ## A follow job's input keys (PainterWaterField._start_source_job), sorted.
 const INPUT_KEYS := [
-	"arrival", "band", "doc", "instant", "now", "rect", "sample", "seq", "settled", "snap", "source"
+	"arrival",
+	"band",
+	"doc",
+	"instant",
+	"now",
+	"rect",
+	"sample",
+	"seq",
+	"settled",
+	"snap",
+	"source",
+	"timed",
 ]
 const KEYS: Array[String] = [
 	"w", "ew", "depth", "energy", "steep", "shore", "lateral", "flow_u", "foot", "owner"
