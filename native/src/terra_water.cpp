@@ -2821,7 +2821,13 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 						f = std::max(f, top - std::max(0.0, d - hw - GAP_SHOULDER_M) * GAP_SIDE_SLOPE);
 					}
 				}
-				if (hold < 1.0 && h > c) {
+				// Card river-sketch5: the carve follows the water. Inside the channel the cut is the
+				// forming line's own (L, shaped by the front, the level the painted field draws), so
+				// its bed always lies under the drawn water. Held back toward the ground by the front
+				// there, it stood over the water wherever the ground stood over the line (the upper
+				// face): a part-cut bare pit under the curtain's growing lip for a frame or two. Only
+				// the banks, dry anyway, are still held.
+				if (hold < 1.0 && h > c && d >= hw) {
 					c += (h - c) * (1.0 - hold);
 				}
 				cut = std::min(cut, c);

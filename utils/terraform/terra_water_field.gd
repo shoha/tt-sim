@@ -50,6 +50,9 @@ const RIFFLE_WHITE := 0.9
 ## and FALL_FRONT_EDGE_M): the painted curtain and the carve under it stand whole behind it.
 const FRONT_BACK_M := 0.5
 const FRONT_EDGE_M := 0.25
+## Card river-sketch5: how many takes after a forming fall or a moved fall record held landings
+## still draw in their own frame (fall_forming).
+const FORMING_HOLD := 6
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -64,7 +67,8 @@ var rivers: Array[Dictionary] = []
 ## did: PainterWaterField.follow draws such a held landing in its own frame, so the curtain grows
 ## with the carve under it (on the worker it lagged the carve by a frame: a bare pit flashed).
 var fall_forming := false
-var _forming_was := false
+## Card river-sketch5: takes left in which a held landing still draws in its own frame.
+var _form_hold := 0
 
 ## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
 var _h := PackedFloat32Array()
@@ -81,6 +85,13 @@ func clone() -> TerraWaterField:
 	c.flow = flow.duplicate()
 	c.rivers = rivers
 	c.timings = timings.duplicate()
+	# Card river-sketch5: the forming state, since the installed clone becomes the source (without it
+	# fall_forming started over at every landing). take()'s base (_h, _wl, _records) is NOT carried:
+	# so the take after each landing redoes the whole grid; carried, the rect updates miss part of the
+	# energy (test_terra_water_follow's last held frame), a lead for a later card.
+	c._falls = _falls
+	c._form_hold = _form_hold
+	c.fall_forming = fall_forming
 	return c
 
 
@@ -104,11 +115,17 @@ func take(derive: Object, doc: MapDocument) -> Dictionary:
 		if records != _records or falls != _falls:
 			var moved := _moved_rivers(_records, records, _falls, falls, field)
 			rect = MaskBrush.merge_rect(rect, moved.intersection(grid))
+	# Card river-sketch5: a fall record that comes, goes or moves (the first record as the weight
+	# turns 1, its lip settling) is drawn in its own frame too, for FORMING_HOLD takes: on the worker
+	# its larger rect landed 2 or 3 frames after the carve, a bare pit under a thin lip.
+	var forming := _forming(records)
+	if forming or (falls != _falls and TerraRiverProfile.enabled()):
+		_form_hold = FORMING_HOLD
+	elif _form_hold > 0:
+		_form_hold -= 1
 	_records = records
 	_falls = falls
-	var forming := _forming(records)
-	fall_forming = forming or _forming_was
-	_forming_was = forming
+	fall_forming = forming or _form_hold > 0
 	var snap := {
 		"h": _h.duplicate(),
 		"wl": _wl.duplicate(),
