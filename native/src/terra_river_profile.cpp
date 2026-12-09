@@ -129,6 +129,48 @@ void tail_hold(const Line &l, const std::vector<double> &fw, std::vector<double>
 		L[k] = std::min(L[k], L[k - 1]);
 	}
 }
+
+// Card river-phantom: the closing's second look-ahead, along the ground's own downhill at the tip.
+// The read along the tip's heading alone flipped with the pen's last segment: on perp the pen walked
+// along a ledge's brink into the 2 m gap between two ridges at 16 deg to it, the heading ray ran 5.7 m
+// down the gap's floor before it met the far ridge (past GAP_M), so for one send the gap read as a
+// ledge (a fall 1.34 -> 0.33 and a white curtain over the pool), then filled again as the pen climbed
+// out. The downhill is where the water would leave the tip, so a far rim across it within GAP_M is the
+// gap's other side whatever the pen's heading. It is weighted by the tip's slope (DOWNHILL_W0/W1, in
+// fall_facing's summed-drop units: none on flat ground, where the downhill is noise) and its reads only
+// ever raise the heading's, so the closing is continuous in the stroke and in the ground.
+constexpr double DOWNHILL_W0 = 0.3;
+constexpr double DOWNHILL_W1 = 0.6;
+
+// The ground's downhill (unit XZ) round (cx, cz), summed over fall_facing's world-fixed disc lattice
+// with its soft rim; returns the summed drop (0 and the input unchanged where it is flat).
+double downhill_at(const Grid &g, const float *H0, double cx, double cz, double &dx, double &dz) {
+	constexpr double DISC_M = 1.5, DIFF_M = 0.5, GRID_M = 0.5;
+	const int span = int(std::ceil(DISC_M / GRID_M));
+	const double ox = std::floor(cx / GRID_M + 0.5) * GRID_M;
+	const double oz = std::floor(cz / GRID_M + 0.5) * GRID_M;
+	double gx = 0.0, gz = 0.0;
+	for (int i = -span; i <= span; i++) {
+		for (int j = -span; j <= span; j++) {
+			const double px = ox + i * GRID_M, pz = oz + j * GRID_M;
+			const double r = std::sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz));
+			if (r > DISC_M) {
+				continue;
+			}
+			const double w = std::clamp((DISC_M - r) / GRID_M, 0.0, 1.0);
+			const double h = DIFF_M * 0.5;
+			gx += w * (double(g.bilinear(H0, px + h, pz)) - double(g.bilinear(H0, px - h, pz)));
+			gz += w * (double(g.bilinear(H0, px, pz + h)) - double(g.bilinear(H0, px, pz - h)));
+		}
+	}
+	const double len = std::sqrt(gx * gx + gz * gz);
+	if (len < 1e-6) {
+		return 0.0;
+	}
+	dx = -gx / len;
+	dz = -gz / len;
+	return len;
+}
 } // namespace
 
 void set_river_profile(bool on) {
@@ -406,11 +448,22 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 		if (hl > 1e-9) {
 			hx /= hl;
 			hz /= hl;
+			const double tx = l.x[n - 1], tz = l.z[n - 1];
+			// Card river-phantom: the downhill read (downhill_at) raises the heading's by the tip's slope.
+			double ux = hx, uz = hz;
+			const double uw = smoothstep(DOWNHILL_W0, DOWNHILL_W1, downhill_at(g, H0, tx, tz, ux, uz));
 			for (double d = RIVER_DS; d <= GAP_M + 1e-9; d += RIVER_DS) {
 				sx.push_back(l.s[n - 1] + d);
-				raw.push_back(g.bilinear(H0, l.x[n - 1] + hx * d, l.z[n - 1] + hz * d) - RIVER_FREEBOARD);
-				r.rx.push_back(l.x[n - 1] + hx * d);
-				r.rz.push_back(l.z[n - 1] + hz * d);
+				const double ga = g.bilinear(H0, tx + hx * d, tz + hz * d);
+				double gd = ga;
+				if (uw > 0.0) {
+					gd = g.bilinear(H0, tx + ux * d, tz + uz * d);
+					r.rx.push_back(tx + ux * d);
+					r.rz.push_back(tz + uz * d);
+				}
+				raw.push_back(ga + uw * std::max(0.0, gd - ga) - RIVER_FREEBOARD);
+				r.rx.push_back(tx + hx * d);
+				r.rz.push_back(tz + hz * d);
 			}
 		}
 	}
