@@ -6,6 +6,12 @@ extends RefCounted
 ##   arm                  sets TerraRiverProfile from RT_ARM (before new_map and again after it)
 ##   film_start {case}    films every frame into <RT_FILMS>/<arm>_<case>/f_NNNNN.jpg (1280 x 720)
 ##   film_stop            writes the film's logs (below) and reports frames, press and release
+##   undo, redo           the authoring controller's undo or redo (Ctrl+Z / Ctrl+Y); the film counts
+##                        BUSY_FRAMES frames after each as held, so the sheets and the release
+##                        window take the history step in (card river-explore)
+##   rebuild_check        the peer's view, headless: a fresh derive of the session's document (what
+##                        a peer or a reload builds from the ops) against the live session's settled
+##                        derive and the drawn water field; writes rebuild.txt beside the film
 ## Logs beside the frames, read by rt_measure.gd:
 ##   times.txt   "n usec pressed held" per frame
 ##   view.txt    "n pressed held" then the pen (pen x z count hit x z y), the painted field's
@@ -14,6 +20,12 @@ extends RefCounted
 ##   derive.txt  "ms total_usec floats" per held send (TerraWaterLive.frames, the derive's "total")
 ##   walk.bin    {"grid", "prims", "sends", "arm"}: the held sends as the derive saw them, for the
 ##               replay (the river audit's walk format, tests/fixtures/held_fall_walk.bin)
+
+
+const BUSY_FRAMES := 6
+const FIELD_KEYS: Array[String] = [
+	"w", "ew", "depth", "energy", "steep", "shore", "lateral", "flow_u", "foot", "owner"
+]
 
 
 static func arm() -> String:
@@ -43,6 +55,7 @@ class Film:
 	var veiled: Array[CanvasLayer] = []
 	var walk := {}
 	var sends: Array = []
+	var busy := 0
 
 	func scan() -> void:
 		veiled.clear()
@@ -78,6 +91,10 @@ class Film:
 		var held := 0
 		if live != null and (bool(live.call("is_drawing")) or bool(live.call("is_stroking"))):
 			held = 1
+		if busy > 0:
+			pressed = 1
+			held = 1
+			busy -= 1
 		if live != null:
 			var sent: PackedFloat32Array = live.get("_sent")
 			if not sent.is_empty() and (sends.is_empty() or sends[sends.size() - 1] != sent):
@@ -182,6 +199,69 @@ class Film:
 		)
 
 
+## The peer's view (rebuild_check): a fresh derive of the session's document against the live
+## session's settled derive (the derive's outputs) and the drawn field (the field's keys). Each
+## line names what differs; "same" when nothing does.
+static func rebuild_check(tree: SceneTree, label: String) -> String:
+	var session: Node = null
+	for node in tree.root.find_children("TerraSession", "", true, false):
+		session = node
+	if session == null:
+		return "rebuild: no session"
+	var settled: Object = session.call("settled_derive")
+	if settled == null:
+		return "rebuild: the session is not settled"
+	var doc: MapDocument = session.get("doc")
+	var fresh: Object = TerraCache.derive_for(session.get("terra"), doc)
+	if fresh == null:
+		return "rebuild: no library"
+	var out := PackedStringArray()
+	for what in ["doc_heights", "doc_water", "water_records", "falls"]:
+		var a: Variant = settled.call(what)
+		var b: Variant = fresh.call(what)
+		out.append("%s %s" % [what, "same" if a == b else "DIFFERS " + _diff(a, b)])
+	var built := TerraWaterField.build(fresh, doc)
+	var wf: Object = null
+	var bridge: Object = session.get("bridge")
+	var wv: WeakRef = bridge.get("_water_view") if bridge != null else null
+	if wv != null:
+		wf = wv.get_ref()
+	if wf != null:
+		var field: Object = wf.get("field")
+		for key in FIELD_KEYS:
+			var a: Variant = field.get(key)
+			var b: Variant = built.field.get(key)
+			out.append("field %s %s" % [key, "same" if a == b else "DIFFERS " + _diff(a, b)])
+	var path := films_root().path_join("rebuild_%s_%s.txt" % [arm(), label])
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string("\n".join(out) + "\n")
+	f.close()
+	var bad := 0
+	for line in out:
+		bad += 1 if line.contains("DIFFERS") else 0
+	return "rebuild: %d of %d differ; %s" % [bad, out.size(), "; ".join(out)]
+
+
+## How two derive outputs differ: the count of differing entries and the largest difference.
+static func _diff(a: Variant, b: Variant) -> String:
+	if typeof(a) != typeof(b):
+		return "(types %d %d)" % [typeof(a), typeof(b)]
+	if a is PackedFloat32Array or a is PackedFloat64Array:
+		if a.size() != b.size():
+			return "(sizes %d %d)" % [a.size(), b.size()]
+		var n := 0
+		var worst := 0.0
+		for i in a.size():
+			var d := absf(float(a[i]) - float(b[i]))
+			if d > 0.0 or (is_nan(a[i]) != is_nan(b[i])):
+				n += 1
+				worst = maxf(worst, d)
+		return "(%d entries, max %.4f)" % [n, worst]
+	if a is Array or a is PackedByteArray or a is PackedInt32Array:
+		return "(sizes %d %d)" % [a.size(), b.size()]
+	return "(values)"
+
+
 static func run(base: Node, step: Dictionary) -> String:
 	var tree := base.get_tree()
 	var ctrl: Variant = base.get("_authoring_controller")
@@ -206,6 +286,16 @@ static func run(base: Node, step: Dictionary) -> String:
 			film.scan()
 			film.start_walk()
 			return "film to %s" % film.dir
+		"undo", "redo":
+			if ctrl == null:
+				return "no authoring controller"
+			ctrl.call(String(step.action))
+			var film := tree.root.get_node_or_null("RiverTestbedFilm")
+			if film != null:
+				film.set("busy", BUSY_FRAMES)
+			return "%s ran" % String(step.action)
+		"rebuild_check":
+			return rebuild_check(tree, String(step.get("case", "x")))
 		"film_stop":
 			var film := tree.root.get_node_or_null("RiverTestbedFilm")
 			if film == null:

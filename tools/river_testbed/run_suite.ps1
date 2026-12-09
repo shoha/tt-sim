@@ -41,7 +41,7 @@ if (-not $SkipFilm) {
                 $job = (Join-Path $kit "cases/$case.json") -replace "\\", "/"
                 Write-Output "== film $arm $case"
                 godot --path $wt --windowed --resolution 1920x1080 --position 320,120 --script res://tools/render_jobs/run.gd -- $job 2>&1 |
-                    Select-String -Pattern "RJ\|.*(film|error|ERROR|TIMEOUT|HANG|done in)" |
+                    Select-String -Pattern "RJ\|.*(film|rebuild|error|ERROR|TIMEOUT|HANG|done in)" |
                     ForEach-Object { $_.Line }
             }
         }
