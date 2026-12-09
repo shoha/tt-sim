@@ -46,6 +46,17 @@ inline int clamp_int(int v, int lo, int hi) {
 constexpr double BRINK_BACK_M = 0.5;
 constexpr double BRINK_EDGE_M = 0.75;
 
+// Card river-drape2: the drape. Before a profile river's fall record lands, the round cap past the
+// line's tip holds the upper level over the face's top (the derive's WL is that level there), a flat
+// untextured sheet hanging over the brink for 0.35 to 0.45 s. There the cap pours instead: a sample
+// whose ground lies DRAPE0_M to DRAPE1_M under the tip's ground draws a film DRAPE_FILM_M over its own
+// ground (so the surface falls with the face and reads as a curtain) and white up to DRAPE_WHITE, both
+// by how far the face has fallen there, so the pour grows continuously as the pen hangs further over.
+constexpr double DRAPE0_M = 0.12;
+constexpr double DRAPE1_M = 0.57;
+constexpr double DRAPE_FILM_M = 0.06;
+constexpr double DRAPE_WHITE = 0.75;
+
 // The arc the table is read at for sample point `p` of arc `s`; `lips` holds six floats per fall
 // (lip arc, foot arc, lip x, z, facing x, z; TerraWaterField._lips).
 inline double brink_arc(const PackedFloat32Array &lips, double s, const Vector2 &p) {
@@ -59,6 +70,19 @@ inline double brink_arc(const PackedFloat32Array &lips, double s, const Vector2 
 		}
 	}
 	return s;
+}
+
+// The ground `h` (the field's grid, `nx` by `nz` samples from `origin`, `step` apart) at world point
+// `p`, bilinear and clamped to the grid.
+inline float c_ground(const float *h, const Vector2 &origin, const Vector2 &step, int nx, int nz, const Vector2 &p) {
+	const double gx = std::clamp(double((p.x - origin.x) / step.x), 0.0, double(nx - 1));
+	const double gz = std::clamp(double((p.y - origin.y) / step.y), 0.0, double(nz - 1));
+	const int x0 = std::min(int(gx), std::max(nx - 2, 0)), z0 = std::min(int(gz), std::max(nz - 2, 0));
+	const int x1 = std::min(x0 + 1, nx - 1), z1 = std::min(z0 + 1, nz - 1);
+	const double fx = gx - x0, fz = gz - z0;
+	const double a = Math::lerp(double(h[int64_t(z0) * nx + x0]), double(h[int64_t(z0) * nx + x1]), fx);
+	const double b = Math::lerp(double(h[int64_t(z1) * nx + x0]), double(h[int64_t(z1) * nx + x1]), fx);
+	return float(Math::lerp(a, b, fz));
 }
 
 inline uint8_t unorm8(double v) {
@@ -151,6 +175,10 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 		const float *ab = arc.ptr();
 		// Card river-drape: a profile river's falls, for the brink frame (brink_arc).
 		const PackedFloat32Array lips = rv.get("lips", PackedFloat32Array());
+		// Card river-drape2: the cap pours over a face before the record (the drape above).
+		const bool drape = bool(rv.get("drape", false));
+		const Vector2 tip = pts[segs + 1];
+		const double tip_h = drape ? double(c_ground(h, origin, step, nx, nz, tip)) : 0.0;
 		for (int j = 0; j < cells.size.y; j++) {
 			for (int i = 0; i < cells.size.x; i++) {
 				const int k = j * cells.size.x + i;
@@ -189,17 +217,22 @@ Dictionary TerraDerive::water_fill(const Rect2i &p_rect, const Array &rivers, co
 					continue;
 				}
 				best = surf;
+				// The drape: a cap sample over the face pours (see DRAPE0_M).
+				const double pour = drape && past ? Math::smoothstep(DRAPE0_M, DRAPE1_M, tip_h - double(h[at])) : 0.0;
+				const float drawn = pour > 0.0
+						? float(Math::lerp(double(surf), std::min(double(surf), double(h[at]) + DRAPE_FILM_M), pour))
+						: surf;
 				const double mid = 1.0 - fade * Math::smoothstep(0.2, 1.0, d / std::max(hw, 0.1));
 				const int lb = int(std::lower_bound(ab, ab + arc.size(), float(s)) - ab);
 				const int seg = clamp_int(lb - 1, 0, segs);
 				const Vector2 tangent = (pts[seg + 1] - pts[seg]).normalized();
 				const real_t side = tangent.cross(p - pts[seg]);
-				pb[at] = surf;
-				pf[at] = float(sl + drop_k * (double(lev[0]) - double(surf)));
+				pb[at] = drawn;
+				pf[at] = float(sl + drop_k * (double(lev[0]) - double(drawn)));
 				pl[at] = float(side < 0.0 ? -d : d);
 				pr[at] = foot_t[ti];
 				po[at] = id + 2;
-				pe[at] = float(std::max(double(pe[at]), std::max(double(core[ti]), double(en[ti]) * mid)));
+				pe[at] = float(std::max({ double(pe[at]), double(core[ti]), double(en[ti]) * mid, DRAPE_WHITE * pour }));
 				pm[at * 2] = unorm8(0.5 + 0.5 * double(tangent.x) * speed);
 				pm[at * 2 + 1] = unorm8(0.5 - 0.5 * double(tangent.y) * speed);
 			}

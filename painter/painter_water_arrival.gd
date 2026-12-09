@@ -434,7 +434,13 @@ func _ease_held(
 	var any := ghosts.size() != had
 	var ew := f.ew
 	var depth := f.depth
-	var t := clock + LEAD_S
+	var steep := f.steep
+	# Card river-drape2: each ease starts at `clock`, where its gap was measured, so the level shown
+	# is continuous from one held landing to the next. From clock + LEAD_S a rise (started part way
+	# in) showed 1.25 times its gap under the level at `clock`, and with a landing every frame that
+	# offset compounded: a forming curtain sank under its bed for half a second (river-drape's lost
+	# curtain); a drop held its old level until LEAD_S, so a drop moved again every frame never began.
+	var t := clock
 	var dried := 0
 	var dried_m := 0.0
 	var wet_n := 0
@@ -447,6 +453,15 @@ func _ease_held(
 			var wet := depth[i] > 0.0
 			var was := old_depth[i] > 0.0
 			if y == old_ew[i] and wet == was:
+				continue
+			# Card river-drape2: a fall's curtain (any curtain share of its surface) follows the hand
+			# at once. Eased, the curtain moved every send while it formed, each send restarted its
+			# ease, and the pool-level sheet it replaced hung over the face for 0.3 to 0.4 s.
+			if wet and steep.size() == ew.size() and steep[i] > 0.0:
+				ghosts.erase(i)
+				if data[2 * i + 1] != NONE_T:
+					data[2 * i + 1] = NONE_T
+					any = true
 				continue
 			if ghosts.has(i):
 				if not wet:

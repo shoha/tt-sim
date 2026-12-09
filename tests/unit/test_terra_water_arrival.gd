@@ -835,6 +835,36 @@ func _bowl_at(level: float) -> WaterField:
 	return f
 
 
+## Card river-drape2: held landings every frame that keep raising (or lowering) the water ease it on
+## from the level it shows: the shown level never moves against the water (a rise started at clock +
+## LEAD_S showed under the level it had, and each landing compounded that, so a forming curtain sank
+## under its bed), and it gets most of the way within RISE_S of the last landing.
+func test_held_landings_every_frame_ease_on_without_sinking() -> void:
+	var eased := PainterWaterArrival.held_ease
+	PainterWaterArrival.held_ease = true
+	for dir in [1.0, -1.0]:
+		var a := PainterWaterArrival.new()
+		var centre := BOWL_C * _bowl_at(0.0).size.x + BOWL_C
+		var prev := _bowl_at(0.0)
+		var shown := 0.0
+		var clock := NOW
+		for k in range(1, 13):
+			var next := _bowl_at(dir * 0.05 * k)
+			a.hold(prev.depth, prev.ew, next, Rect2i(Vector2i.ZERO, next.size), clock)
+			var now := a.shown(centre, next.ew[centre], clock)
+			assert_almost_eq(now, shown, 0.002, "landing %d starts where the water showed" % k)
+			clock += 1.0 / 60.0
+			var later := a.shown(centre, next.ew[centre], clock)
+			assert_true(
+				(later - shown) * dir >= -0.0001, "landing %d moves with the water (%.3f)" % [k, later]
+			)
+			shown = later
+			prev = next
+		var end := a.shown(centre, prev.ew[centre], clock + PainterWaterArrival.RISE_S)
+		assert_almost_eq(end, prev.ew[centre], 0.01, "and settles on its level")
+	PainterWaterArrival.held_ease = eased
+
+
 ## The eased held path (cards fall-ease2, fall-recede): a held landing that lowers a pond eases its
 ## wet samples down from the level they showed, keeps the samples that went dry drawn as ghosts
 ## sinking into their beds over RISE_S (patch() puts them in the drawn field, restore() takes them
@@ -847,7 +877,7 @@ func test_a_held_drop_eases_and_water_going_out_sinks_before_it_goes() -> void:
 	var whole := Rect2i(Vector2i.ZERO, high.size)
 	var a := PainterWaterArrival.new()
 	assert_true(a.hold(high.depth, high.ew, low, whole, NOW), "a held drop changes the texture")
-	var t0 := NOW + PainterWaterArrival.LEAD_S
+	var t0 := NOW
 	var t1 := t0 + PainterWaterArrival.RISE_S
 	var centre := BOWL_C * high.size.x + BOWL_C
 	assert_almost_eq(a.shown(centre, low.ew[centre], t0), 0.0, EPS, "wet water starts where it was")

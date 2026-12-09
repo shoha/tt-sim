@@ -361,6 +361,8 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 			ras[key] = river[key]
 		# Card river-drape: a profile river's falls, so the fill reads its table in the brink frame.
 		ras["lips"] = river.get("lips", PackedFloat32Array())
+		# Card river-drape2: before its first fall record a profile river's cap pours over a face.
+		ras["drape"] = river.has("lips") and (ras["lips"] as PackedFloat32Array).is_empty()
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
 		list.append(ras)
