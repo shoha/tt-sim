@@ -2779,6 +2779,20 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv, s);
 					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
+					// Card river-uphill: a profile river cut deep into high ground (a stroke drawn up into a
+					// tier carves its path, the owner's rule) stands in a gorge. The valley side above
+					// reaches 2 m of ground only 2.8 m out, so the cut through a tier was a broad V of bare
+					// earth and sand up onto the plateau (the up case's dark trench and orange smear, and
+					// its release jump). Where the ground stands GORGE0_M over the line or more (full by
+					// GORGE1_M) the bank rises as a wall of GORGE_SLOPE from the waterline instead: a
+					// narrow slot with rock faces like the tier's own. Ordinary banks (ground a freeboard
+					// over the water) never reach it, and it is continuous in the ground.
+					if (rv.profile) {
+						const double gw = smoothstep(GORGE0_M, GORGE1_M, h - L);
+						if (gw > 0.0) {
+							c += (std::max(c, L + x * GORGE_SLOPE) - c) * gw;
+						}
+					}
 					// Below a fall the lower reach's bank never cuts back into the ledge the fall drops
 					// from (card water-bits g2): where the line bends after the face, the lower bank
 					// reached the upper ground behind the face and left a flat-topped fin of ledge
