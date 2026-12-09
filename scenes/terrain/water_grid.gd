@@ -17,6 +17,15 @@ extends Node3D
 ## painted water, which a held stroke's landings also follow (PainterWaterField, on a worker, a few
 ## frames behind). Wherever the painted water already draws a sample (its field texture holds
 ## water there) the grid discards it, so the stroke is one water: the grid only leads it at the tip.
+## With the lockstep (PainterWaterLockstep) the painted water lands every held frame's derive in
+## that frame, so the grid draws only on a frame whose painted water is behind the ground (`behind`,
+## checked after every other node's process: the press's first landing, before the lockstep's
+## Joiner runs, and a settled landing's frames until its job lands; card river-jag). Drawn on every
+## held frame, where the derive's level held water a little past the painted field's shore, the
+## grid drew a sliver ring cut on the field's sample grid, its triangles a vertex every second
+## sample, with the depth buffer's white lap on it: the held river's jagged white edge the owner saw
+## (2026-12-09), gone once the stroke settled and the grid went. Hidden, its layers still land
+## (the plants' give-way and depth_at read them).
 ## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
 ## TerraBridgeLive drives it.
 
@@ -32,6 +41,9 @@ const LAYERS_UNIFORM := &"wg_layers"
 const TILES_X_UNIFORM := &"wg_tiles_x"
 ## How far above and below a tile's ground its AABB reaches (the water stands within it).
 const AABB_PAD_M := 20.0
+## The grid's process priority: after the lockstep's Joiner (900) and every install of the painted
+## water, so `behind` reads the frame as it will draw.
+const PROCESS_LAST := 1000
 ## The plants' collapse globals (shaders/live_water_hide.gdshaderinc; project.godot shader_globals):
 ## on from the grid's attach until it is freed, or, once the grid has handed them over at the
 ## release's drop (hand_plants), until the finished scatter has taken over (release_plants).
@@ -88,6 +100,9 @@ static var _global_layers: Texture2DArray = null
 var layers_uploaded := 0
 var last_upload_usec := 0
 var last_layers := 0
+## When set, the grid draws only on a frame this returns true for (TerraBridgeLive._attach: the
+## painted water is behind the ground; see the header). Empty: always.
+var behind := Callable()
 
 var _layers: Texture2DArray = null
 ## The image each layer holds now (the bytes the grid law compares).
@@ -110,12 +125,17 @@ var _to_world := Transform3D()
 
 ## A water grid for `derive` added under `terrain` (an earlier one there is freed), drawn with
 ## `painted` (the painted water's material) when given, else its own flat wash.
-static func attach(terrain: Node3D, derive: RefCounted, painted: Material = null) -> WaterGrid:
+## `behind` (see the var) is set before the first frame draws.
+static func attach(
+	terrain: Node3D, derive: RefCounted, painted: Material = null, behind := Callable()
+) -> WaterGrid:
 	var old := terrain.get_node_or_null(NAME)
 	if old != null:
 		old.free()
 	var grid := WaterGrid.new()
 	grid.name = NAME
+	grid.behind = behind
+	grid.process_priority = PROCESS_LAST
 	grid._build(derive, painted as ShaderMaterial)
 	terrain.add_child(grid)
 	grid._set_plant_hide(true)
@@ -148,6 +168,15 @@ func shown() -> int:
 	for t in _tiles:
 		n += 1 if _tiles[t].visible else 0
 	return n
+
+
+## Draws this frame only while `behind` says the painted water is behind the ground (see the
+## header); the tiles keep their own wet visibility under it.
+func _process(_delta: float) -> void:
+	if behind.is_valid():
+		var on := bool(behind.call())
+		if visible != on:
+			visible = on
 
 
 ## Whether the tiles draw with the painted water's material (tests).

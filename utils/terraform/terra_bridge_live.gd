@@ -67,6 +67,12 @@ static func landed(sample: int) -> void:
 	ground_seq = land_seq
 
 
+## Whether the painted water draws an older landing than the ground does (the pairing log): the
+## live WaterGrid under the painted look draws only then (card river-jag, WaterGrid's header).
+static func painted_behind() -> bool:
+	return water_seq < ground_seq
+
+
 ## Logs that `ev` showed this frame for the pointer sample of frame `sample` (nothing for -1).
 static func note(ev: String, sample: int) -> void:
 	if sample < 0 or not log_events:
@@ -254,7 +260,9 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 static func _attach(bridge: TerraBridge, derive: RefCounted, terrain: Node3D) -> WaterGrid:
 	var view := bridge.water_view()
 	var painted: Material = view.get("_material") if view != null else null
-	var grid := WaterGrid.attach(terrain, derive, painted)
+	# The painted water draws the water of every frame it has caught up with (WaterGrid header).
+	var behind := Callable() if painted == null else painted_behind
+	var grid := WaterGrid.attach(terrain, derive, painted, behind)
 	var ground: GroundGrid = terrain.get("ground_grid")
 	if ground != null:
 		ground.upload_wet(Rect2i(), derive)

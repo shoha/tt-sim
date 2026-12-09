@@ -1985,6 +1985,22 @@ white falling water from its first frame; settled curtains are whiter between th
 still drive the foot (its white floor, veil and pool). `TT_CURTAIN_OLD=1` restores the old share and
 look for an A/B.
 
+**A held river's edge is the settled one's (card river-jag, 2026-12-09, look-pending).** The owner:
+"when drawing the river, the edges are made of sharp, jagged edges. they settle out smooth". The
+cause was the live stroke's `WaterGrid` (the derive's water tiles, kind 7, drawn with this material
+under `wg_on` wherever the field's texel is dry): the derive's level holds water a little past the
+painted field's shore, so every held frame the grid drew a sliver ring round the river cut on the
+field's sample grid (a nearest texel test), its triangles a vertex every second derive sample, with
+the depth buffer's white lap on it: a white saw-tooth edge that went when the stroke settled and the
+grid was dropped. A/B (scene c, held frame press+203): grid hidden, the edge is the settled soft teal
+rim. The grid was there to lead the painted water at the tip while it landed frames behind; with
+the lockstep the painted water lands every held derive in its frame, so under Painted the grid now
+draws only on a frame whose painted water is behind the ground (`TerraBridgeLive.painted_behind`:
+`water_seq < ground_seq`, read by the grid's own process after the Joiner): the press's first
+landing (before the Joiner runs; hidden, that frame showed a bare carved basin) and a settled
+landing's frames until its job lands. Its layers land on every landing (the plants' give-way,
+`depth_at`). Classic always draws it.
+
 Under Painted the water and the falls draw with the painter's shaders (card painter-water,
 2026-11-15; the research is `docs/research/2026-11-15-painted-water/report.md`, candidate C1).
 `PainterWater` (`painter/painter_water.gd`, loaded by path from `PainterSurfaces` like
