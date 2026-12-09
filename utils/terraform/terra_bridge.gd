@@ -363,7 +363,7 @@ func heights_only() -> Rect2i:
 	var fields := session.take_fields_changed()
 	var shade := session.take_shade_changed()
 	if grid != null:
-		grid.upload(changed, fields, derive)  # Its own timers: last_upload_usec, last_layers.
+		grid.upload(session.take_grid_changed(), fields, derive)  # Own timers: last_upload_usec.
 		grid.shade(shade, derive)
 	if not changed.has_area():
 		return Rect2i()
@@ -399,7 +399,7 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	var changed := session.take_changed()
 	var terrain := _terrain()
 	var grid := terrain.ground_grid
-	grid.upload(changed, session.take_fields_changed(), derive)
+	grid.upload(session.take_grid_changed(), session.take_fields_changed(), derive)
 	grid.shade(session.take_shade_changed(), derive)
 	var started := Time.get_ticks_usec()
 	var rect := Rect2i()

@@ -3960,6 +3960,20 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   crest should not shade its own back), which one shadow pass does not give. Until then the painted
   look keeps blur 1.0 and its hatch.
 
+## Carved river walls (card river-walls, 2026-12-09; look-pending)
+
+A steep face a river's carve cut (an uphill stroke's gorge through a tier, any deep river bank) is
+painted as a water-carved wall, not as a riser: the displaced grid's heights layer (TerraDerive
+tile_bytes kind 4, RGBAF since terra 44) carries, per derive sample, the level of the water whose
+bank carved it (only where the carve lowered the ground) and the ground before the carve, read by
+`grid_carve()` (shaders/ground_grid.gdshaderinc). `gorge_wall()` in painter_ground_body takes rock
+pixels there by how deep the river cut (0.5 to 1 m: nothing to whole): the planes stay, turned from
+the riser's ochre toward a cool grey-violet stone (65 %, so the warm highlights stay), a lighter
+violet shade, a cool wet band about 0.3 m over the water and moss tongues hanging from the rim
+(the grass colour where the face is within a noise-driven length below the ground's old height).
+The bed under the water (more than 0.1 m under the level: a forming fall's face) keeps its colour.
+Only on the grid path (the terraforming core's ground); chunks and GLB maps are unchanged.
+
 ## Earth banks (card look-banks, 2026-11-30; look-pending)
 
 The cut and the fill a graded path makes paint as warm earth, not as the rock role's slab: a path

@@ -1073,6 +1073,59 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	}
 }
 
+// A wall the water carved (card river-walls; owner: the up stroke's slot read as a raw cut, a scar
+// rather than a gorge). The derive names, per sample, the level of the water that carved it and the
+// ground before the carve (grid_carve(), GroundGrid's heights layer), so a steep face knows how deep
+// the river cut there (the gorge's height, GORGE_DEPTH: from nothing to whole) and its own height
+// over the water. Such a face keeps the rock's planes but turns from the riser's ochre to a cool
+// grey-violet stone, GORGE_COOL of the way (so the planes' warm highlights still show through), its
+// shade a lighter, luminous violet instead of the riser's mauve-brown hollow; a darker, cooler wet
+// band stands GORGE_WET_M (varied 0.7 to 1.3 times along the wall) over the water; and the grass
+// hangs over the rim in moss tongues: within GORGE_LIP_M of the ground's old height everywhere (a
+// soft rim, not a cut edge) and down to GORGE_TONGUE_LEN more where a noise along the wall peaks
+// past GORGE_TONGUE_AT. A noise of the map point is near constant down a sheer face, so each tongue
+// is a column. The bed under the water (below the level by more than GORGE_BED_M: a forming fall's
+// face, which the water's line follows down) keeps its own colour.
+const vec2 GORGE_DEPTH = vec2(0.5, 1.0);
+const float GORGE_COOL = 0.65;
+const vec3 GORGE_STONE = vec3(1.0, 0.96, 1.08);
+const vec3 GORGE_STONE_SHD = vec3(1.2, 1.22, 1.6);
+const float GORGE_WET_M = 0.3;
+const vec3 GORGE_WET = vec3(0.62, 0.72, 0.8);
+const vec3 GORGE_WET_SHD = vec3(0.78, 0.88, 0.98);
+const float GORGE_LIP_M = 0.03;
+const float GORGE_TONGUE_FREQ = 1.3;
+const float GORGE_TONGUE_AT = 0.45;
+const float GORGE_TONGUE_LEN = 0.9;
+const vec3 GORGE_MOSS = vec3(0.86, 0.96, 0.9);
+const float GORGE_BED_M = 0.1;
+
+// The carved wall's colours at map point `xz` (`p` its noise point, `wy` its height) over the
+// rock's `lit` and `shd`: unchanged where no water cut the ground.
+void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
+	vec2 cv = grid_carve(xz);
+	if (cv.x < -1.0e8) {
+		return;
+	}
+	float rise = wy - cv.x;
+	float k = smoothstep(GORGE_DEPTH.x, GORGE_DEPTH.y, cv.y - cv.x) * step(-GORGE_BED_M, rise);
+	if (k <= 0.0) {
+		return;
+	}
+	lit = mix(lit, vec3(lum(lit)) * GORGE_STONE, GORGE_COOL * k);
+	shd = mix(shd, vec3(lum(shd)) * GORGE_STONE_SHD, GORGE_COOL * k);
+	float wet_h = GORGE_WET_M * (0.7 + 0.6 * p_noise(p * 2.2 + 7.0));
+	float wet = (1.0 - step(wet_h, rise)) * k;
+	lit = mix(lit, lit * GORGE_WET, wet);
+	shd = mix(shd, shd * GORGE_WET_SHD, wet);
+	float tn = p_n2(xz * GORGE_TONGUE_FREQ, 23.0);
+	float tongue = GORGE_LIP_M + max(tn - GORGE_TONGUE_AT, 0.0) * (GORGE_TONGUE_LEN / (1.0 - GORGE_TONGUE_AT));
+	float moss = (1.0 - step(tongue, cv.y - wy)) * k;
+	float mv = p_noise(p * 0.6 + 47.0);
+	lit = mix(lit, role_col(true, 0, mv) * GORGE_MOSS, moss);
+	shd = mix(shd, role_col(false, 0, mv) * GORGE_MOSS, moss);
+}
+
 #ifdef PAINTER_DAB
 // A small stone's foot, `grow` times as wide, at offset `d` from its centre: `l0` its mean radius
 // (z), `l1` and `l2` the harmonics of the radius round the centre. Metres, positive inside.
@@ -1737,6 +1790,9 @@ void fragment() {
 		float foot = step(BANK_FOOT_Z, -hz);
 		lit = el * mix(vec3(1.0), BANK_LIP, under) * mix(vec3(1.0), BANK_FOOT, foot);
 		shd = es * mix(vec3(1.0), BANK_LIP, under) * mix(vec3(1.0), BANK_FOOT, foot);
+	}
+	if (ground_grid && fielded && !skirt && !bank_on && role_slope > 0.3) {
+		gorge_wall(xz, p, v_wy, lit, shd);
 	}
 	if (skirt) {
 		lit = mix(lit, foot_col, out_k);

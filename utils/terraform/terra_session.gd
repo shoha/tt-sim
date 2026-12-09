@@ -93,6 +93,8 @@ var _queued: Array[Callable] = []
 var _record_current := false
 ## The union of the H2 rects the landed derives changed since take_changed() (derive samples).
 var _changed := Rect2i()
+## The union of the displaced grid's heights layer rects (take_grid_changed()).
+var _grid_changed := Rect2i()
 ## The same union for the paint planes (take_paint_changed()).
 var _paint_changed := Rect2i()
 ## The same union for the Painted stages' rule fields, in DOCUMENT samples (take_fields_changed()).
@@ -359,6 +361,14 @@ func take_changed() -> Rect2i:
 	return out
 
 
+## As take_changed(), for the displaced grid's heights layer (GroundGrid.upload): the H2 rects and
+## the carve's (LN, H0, H1: the layer's gorge channels, card river-walls; the derive's grid_rect).
+func take_grid_changed() -> Rect2i:
+	var out := _grid_changed
+	_grid_changed = Rect2i()
+	return out
+
+
 ## As take_changed(), for the paint planes (PI, PW; card terraform-p2-paint-path).
 func take_paint_changed() -> Rect2i:
 	var out := _paint_changed
@@ -501,6 +511,7 @@ func _poll() -> void:
 		else:
 			var grid: Dictionary = _derive.call("grid")
 			_changed = Rect2i(0, 0, int(grid["w"]), int(grid["h"]))
+			_grid_changed = _changed
 			_paint_changed = _changed
 	elif _held_async:
 		# A pipelined held frame no held frame came to take: it lands as a held frame, never as a
@@ -623,6 +634,9 @@ func _note(result: Dictionary) -> void:
 	var r: Rect2i = result.get("h2_rect", Rect2i())
 	if r.has_area():
 		_changed = r if not _changed.has_area() else _changed.merge(r)
+	var gr: Rect2i = result.get("grid_rect", r)
+	if gr.has_area():
+		_grid_changed = gr if not _grid_changed.has_area() else _grid_changed.merge(gr)
 	var p: Rect2i = result.get("paint_rect", Rect2i())
 	if p.has_area():
 		_paint_changed = p if not _paint_changed.has_area() else _paint_changed.merge(p)

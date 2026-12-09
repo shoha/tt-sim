@@ -3,8 +3,9 @@
 // core's switch the ground's meshes are flat grids, one per derive tile, whose UV holds each
 // vertex's global derive sample (an integer, every second sample: the document's resolution).
 // Where `ground_grid` is on, vertex() moves the vertex to its height from the derive's H2 tiles
-// (`grid_h2`: one 64 x 64 tile per layer, 66 x 66 R32F with a one-sample apron, TerraDerive
-// tile_bytes kind 4) and takes TerrainMeshBuilder.shade_normal on the document grid (NORMAL_SPAN 2
+// (`grid_h2`: one 64 x 64 tile per layer, 66 x 66 RGBAF with a one-sample apron, TerraDerive
+// tile_bytes kind 4: r the height; g the level of the water that carved the sample, -1e9 where none,
+// and b the ground before the carve, grid_carve()) and takes TerrainMeshBuilder.shade_normal on the document grid (NORMAL_SPAN 2
 // document samples each side, [1 2 1] across, one-sided at the map edge), read across layers, so
 // two tiles' shared border vertices get the same position and normal. The rule fields the chunks
 // carry in UV2 (curvature, steepness nearby) come from `grid_rf` (tile_bytes kind 5: the tile's
@@ -29,6 +30,15 @@ float grid_h(ivec2 g) {
 	ivec2 c = clamp(g, ivec2(0), grid_size - 1);
 	ivec2 t = c / 64;
 	return texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0).r;
+}
+
+// The water's carve at the derive sample nearest map point `xz` (card river-walls): x the level of
+// the water whose bank carved it (-1e9 where no water cut the ground), y the ground's height before
+// the carve.
+vec2 grid_carve(vec2 xz) {
+	ivec2 c = clamp(ivec2(round((xz - grid_origin) / grid_step)), ivec2(0), grid_size - 1);
+	ivec2 t = c / 64;
+	return texelFetch(grid_h2, ivec3(c - t * 64 + 1, t.y * grid_tiles_x + t.x), 0).gb;
 }
 
 // The rule fields (curvature, steepness nearby) of the document sample at derive sample `g`.

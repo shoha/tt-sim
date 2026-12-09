@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 43 the held fall stays put";
+	return "terra 44 the ground knows its gorge";
 }
 
 void TerraDerive::set_hold(bool on) {
@@ -1436,6 +1436,15 @@ Dictionary TerraDerive::derive_now() {
 			u = u.unite(c);
 		}
 		out["h2_rect"] = u.empty() ? Rect2i() : Rect2i(u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0);
+		// The displaced grid's heights layer (tile_bytes kind 4) also carries the carve's level and the
+		// ground before it (card river-walls): its changed region adds LN's, H0's and H1's.
+		Rect gu = u;
+		for (int a : { int(A_LN), int(A_H0), int(A_H1) }) {
+			for (const Rect &c : ps.changed[a].t) {
+				gu = gu.unite(c);
+			}
+		}
+		out["grid_rect"] = gu.empty() ? Rect2i() : Rect2i(gu.x0, gu.y0, gu.x1 - gu.x0, gu.y1 - gu.y0);
 		// The bridge's paint region: every tile's changed PI or PW sub-rect.
 		Rect pu;
 		for (int a : { int(A_PI), int(A_PW) }) {
@@ -1487,6 +1496,10 @@ int64_t TerraDerive::tiles_y() const {
 	return g.ty;
 }
 
+// The least the water's carve lowers a sample (m) for kind 4 to name its level: a bank the carve
+// barely touched is no carved wall.
+static constexpr float CARVE_MARK_M = 0.02f;
+
 PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 	constexpr int L = TILE + 2;
 	PackedByteArray out;
@@ -1515,7 +1528,7 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 		}
 		return out;
 	}
-	int bpp = kind == 0 || kind == 3 || kind == 7 ? 8 : 4;
+	int bpp = kind == 4 ? 16 : (kind == 0 || kind == 3 || kind == 7 ? 8 : 4);
 	out.resize(L * L * bpp);
 	uint8_t *w = out.ptrw();
 	int ox = int(tile % g.tx) * TILE - 1, oy = int(tile / g.tx) * TILE - 1;
@@ -1531,7 +1544,14 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 			} else if (kind == 1) {
 				std::memcpy(p, &CT[o * 4], 4);
 			} else if (kind == 4) {
-				std::memcpy(p, &H2[o], 4);
+				// The displaced grid's heights, and what the painted ground's gorge walls read (card
+				// river-walls): the level of the water that carved the sample (its bank's LN, only
+				// where the carve lowered the ground) and the ground before the carve, so a wall
+				// knows its height over the water and how deep the river cut there.
+				const bool reach = !LN.empty() && LN[o] > NO_LEVEL * 0.5f;
+				const bool cut = !H0.empty() && !H1.empty() && H1[o] < H0[o] - CARVE_MARK_M;
+				const float v[4] = { H2[o], reach && cut ? LN[o] : NO_LEVEL, H0.empty() ? H2[o] : H0[o], 0.0f };
+				std::memcpy(p, v, 16);
 			} else if (kind == 7) {
 				// The water layer (WaterGrid): the level a vertex stands at, its depth.
 				const float depth = std::max(WL[o] - H2[o], 0.0f);

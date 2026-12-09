@@ -9,8 +9,10 @@ extends Node3D
 ## UV holds each vertex's global derive sample. The vertex shader (shaders/ground_grid.gdshaderinc,
 ## in the Classic ground's include, the painted ground's body and the back-face caster) moves each
 ## vertex to its height and normal from the derive's tiles, held in two Texture2DArrays with a
-## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 R32F) and the rule fields
-## the chunks carried in UV2 (kind 5, 34 x 34 RGF on the document grid).
+## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 RGBAF: H2, then the level
+## of the water that carved the sample and the ground before the carve, which the painted ground's
+## gorge walls read, card river-walls) and the rule fields the chunks carried in UV2 (kind 5,
+## 34 x 34 RGF on the document grid).
 ##
 ## A landing (TerraBridge.heights_only: a held frame or a settle) re-uploads only the layers of the
 ## tiles whose heights or rule fields changed (upload(): Image.create_from_data and
@@ -467,7 +469,7 @@ func _build(derive: RefCounted, material: ShaderMaterial) -> void:
 func _image(derive: RefCounted, t: int, kind: int) -> Image:
 	var bytes: PackedByteArray = derive.call("tile_bytes", t, kind)
 	if kind == KIND_HEIGHTS:
-		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RF, bytes)
+		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGBAF, bytes)
 	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes)
 
 

@@ -204,7 +204,9 @@ public:
 	int64_t tiles_y() const;
 	/// One tile layer, (64 + 2) squared with a one-sample apron: kind 0 RGF heights (ground,
 	/// water), 1 RGBA8 control, 2 RGBA8 fields (water, path, foot distances, slope), 3 RGF look
-	/// (band-limited height, convexity), 4 R32F ground (H2 alone, the displaced grid's heights).
+	/// (band-limited height, convexity), 4 RGBAF ground (the displaced grid's: H2, the water's carve
+	/// level LN where the water cut the sample (H1 under H0) and a reach holds one, else NO_LEVEL, the
+	/// ground before the carve H0, and 0; card river-walls: the painted ground's gorge walls).
 	/// Kind 5 is on the document grid: the tile's rule fields (RGF curvature, steep) over document
 	/// samples [32 tx - 1, 32 tx + 33) per axis, (32 + 2) squared, clamped at the map (zero before a
 	/// Painted plan). Kind 6 is the wet dressing WD on the document grid as kind 5 (RGBA8, the held
