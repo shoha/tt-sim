@@ -3968,8 +3968,10 @@ tile_bytes kind 4, RGBAF since terra 44) carries, per derive sample, the level o
 bank carved it (only where the carve lowered the ground) and the ground before the carve, read by
 `grid_carve()` (shaders/ground_grid.gdshaderinc). `gorge_wall()` in painter_ground_body takes rock
 pixels there by how deep the river cut (0.5 to 1 m: nothing to whole): the planes stay, turned from
-the riser's ochre toward a cool grey-violet stone (65 %, so the warm highlights stay), a lighter
-violet shade, a cool wet band about 0.3 m over the water and moss tongues hanging from the rim
+the riser's ochre half way toward a warm rose-violet stone (so the warm highlights stay; card
+river-blemish warmed it from 65 % toward a grey-lavender, which read flat next to the risers), a
+lifted luminous violet shade, a teal wet band about 0.5 m over the water (the stone's value in a
+teal hue: a multiply on the warm stone read olive mud) and moss tongues hanging from the rim
 (the grass colour where the face is within a noise-driven length below the ground's old height).
 The bed under the water (more than 0.1 m under the level: a forming fall's face) keeps its colour.
 Only on the grid path (the terraforming core's ground); chunks and GLB maps are unchanged.

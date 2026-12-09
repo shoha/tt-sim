@@ -1087,12 +1087,15 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 // is a column. The bed under the water (below the level by more than GORGE_BED_M: a forming fall's
 // face, which the water's line follows down) keeps its own colour.
 const vec2 GORGE_DEPTH = vec2(0.5, 1.0);
-const float GORGE_COOL = 0.65;
-const vec3 GORGE_STONE = vec3(1.0, 0.96, 1.08);
-const vec3 GORGE_STONE_SHD = vec3(1.2, 1.22, 1.6);
-const float GORGE_WET_M = 0.3;
-const vec3 GORGE_WET = vec3(0.62, 0.72, 0.8);
-const vec3 GORGE_WET_SHD = vec3(0.78, 0.88, 0.98);
+// Card river-blemish: the stone warmer (a rose-violet, half way: the grey-lavender read flat next to
+// the luminous risers), its shade lifted (the cove's back wall was a dark hollow), and the wet band
+// wider and a luminous teal (the stone's value in a teal hue) so it reads at the default zoom.
+const float GORGE_COOL = 0.5;
+const vec3 GORGE_STONE = vec3(1.07, 0.96, 1.02);
+const vec3 GORGE_STONE_SHD = vec3(1.5, 1.42, 1.78);
+const float GORGE_WET_M = 0.5;
+const vec3 GORGE_WET = vec3(0.6, 0.9, 0.88);
+const vec3 GORGE_WET_SHD = vec3(0.8, 1.12, 1.15);
 const float GORGE_LIP_M = 0.03;
 const float GORGE_TONGUE_FREQ = 1.3;
 const float GORGE_TONGUE_AT = 0.45;
@@ -1116,8 +1119,9 @@ void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
 	shd = mix(shd, vec3(lum(shd)) * GORGE_STONE_SHD, GORGE_COOL * k);
 	float wet_h = GORGE_WET_M * (0.7 + 0.6 * p_noise(p * 2.2 + 7.0));
 	float wet = (1.0 - step(wet_h, rise)) * k;
-	lit = mix(lit, lit * GORGE_WET, wet);
-	shd = mix(shd, shd * GORGE_WET_SHD, wet);
+	// The wet band takes the stone's value in a teal (a multiply on the warm stone read olive mud).
+	lit = mix(lit, vec3(lum(lit)) * GORGE_WET, wet);
+	shd = mix(shd, vec3(lum(shd)) * GORGE_WET_SHD, wet);
 	float tn = p_n2(xz * GORGE_TONGUE_FREQ, 23.0);
 	float tongue = GORGE_LIP_M + max(tn - GORGE_TONGUE_AT, 0.0) * (GORGE_TONGUE_LEN / (1.0 - GORGE_TONGUE_AT));
 	float moss = (1.0 - step(tongue, cv.y - wy)) * k;
