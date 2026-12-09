@@ -254,6 +254,7 @@ Dictionary water_derive(const Dictionary &args) {
 	PackedFloat32Array steep_a = a["steep"];
 	PackedFloat32Array energy_a = a["energy"];
 	const bool exact = (bool)a["exact"];
+	const bool hang = (bool)a["hang"];
 	const double tuck = a["tuck"];
 	const double edge_min = a["edge_min"];
 	const double step_x = a["step_x"];
@@ -354,16 +355,42 @@ Dictionary water_derive(const Dictionary &args) {
 		}
 		return false;
 	};
+	// WaterField._hang (card river-curtain): over the four neighbours, where one of the pair is wet and
+	// the other is not, the wet surface's height over the other's ground per step.
+	auto hang_of = [&](int64_t i, int x, int z) -> double {
+		static const int HX[4] = { 1, -1, 0, 0 };
+		static const int HZ[4] = { 0, 0, 1, -1 };
+		double best = 0.0;
+		const bool wet = depth[i] > 0.0f;
+		for (int k = 0; k < 4; k++) {
+			const int xx = x + HX[k];
+			const int zz = z + HZ[k];
+			if (xx < 0 || zz < 0 || xx >= width || zz >= height) {
+				continue;
+			}
+			const int64_t n = (int64_t)zz * width + xx;
+			if (w[n] == DRY || (depth[n] > 0.0f) == wet) {
+				continue;
+			}
+			const double top = wet ? (double)w[i] : (double)w[n];
+			const double under = wet ? (double)ground[n] : (double)ground[i];
+			best = maxf(best, (top - under) / (HX[k] != 0 ? step_x : step_y));
+		}
+		return best;
+	};
 	for (int z = inner.position.y; z < inner.position.y + inner.size.y; z++) {
 		for (int x = inner.position.x; x < inner.position.x + inner.size.x; x++) {
 			const int64_t i = (int64_t)z * width + x;
+			if (hang && w[i] != DRY) {
+				steep[i] = (float)Math::smoothstep(steep_lo, steep_hi, hang_of(i, x, z));
+			}
 			if (!(depth[i] > 0.0f)) {
 				continue;
 			}
 			const double gx = slope_axis(i, x, 1, width) / step_x;
 			const double gz = slope_axis(i, z, width, height) / step_y;
 			const double sl = std::sqrt(gx * gx + gz * gz);
-			steep[i] = (float)Math::smoothstep(steep_lo, steep_hi, sl);
+			steep[i] = (float)maxf((double)steep[i], Math::smoothstep(steep_lo, steep_hi, sl));
 			if (calm[i] == 0) {
 				energy[i] = (float)maxf((double)energy[i], Math::smoothstep(white_lo, white_hi, sl) * 0.6);
 			}

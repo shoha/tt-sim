@@ -215,6 +215,8 @@ func _swap() -> void:
 		_water.shader = load(SHADER) as Shader
 		_water.set_meta(META, true)
 		_water.set_shader_parameter(&"shade_opt", shade_opt)
+		# Card river-curtain: the face look from the geometry; the old one only for an A/B.
+		_water.set_shader_parameter(&"p_face_geo", 1.0 if WaterFieldHang.enabled else 0.0)
 		var tree := Engine.get_main_loop() as SceneTree
 		if tree != null and not tree.process_frame.is_connected(_tick):
 			_clock_us = Time.get_ticks_usec()
@@ -240,6 +242,7 @@ func _bind_field(map: Node3D) -> void:
 func _restore(material: ShaderMaterial, classic: Shader) -> void:
 	material.shader = classic
 	material.remove_meta(META)
+	material.set_shader_parameter(&"p_face_geo", null)
 	for uniform in tone_uniforms():
 		material.set_shader_parameter(uniform, null)
 

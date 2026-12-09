@@ -60,6 +60,7 @@ static func derive(native: Object, f: WaterField, inner: Rect2i) -> void:
 			"steep": f.steep,
 			"energy": f.energy,
 			"exact": WaterField.exact_shore,
+			"hang": WaterFieldHang.enabled,
 			"tuck": WaterField.TUCK_M,
 			"edge_min": WaterField.EDGE_MIN,
 			"step_x": f.step.x,

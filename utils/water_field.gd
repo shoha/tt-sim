@@ -729,12 +729,13 @@ func _derive(inner: Rect2i) -> void:
 	for z in range(inner.position.y, inner.end.y):
 		for x in range(inner.position.x, inner.end.x):
 			var i := z * size.x + x
+			steep[i] = WaterFieldHang.share(self, i, x, z)
 			if depth[i] <= 0.0:
 				continue
 			var gx := _slope_axis(i, x, 1, size.x) / step.x
 			var gz := _slope_axis(i, z, size.x, size.y) / step.y
 			var sl := sqrt(gx * gx + gz * gz)
-			steep[i] = smoothstep(STEEP.x, STEEP.y, sl)
+			steep[i] = maxf(steep[i], smoothstep(STEEP.x, STEEP.y, sl))
 			if calm[i] == 0:
 				energy[i] = maxf(energy[i], smoothstep(SLOPE_WHITE.x, SLOPE_WHITE.y, sl) * 0.6)
 			if _spill_near(x, z, 2, SPILL_POND):

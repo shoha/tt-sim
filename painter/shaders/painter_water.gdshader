@@ -455,6 +455,19 @@ varying float v_wob;
 // The white water: how much the energy whitens, the blob size (m).
 uniform float p_white = 1.0;
 uniform float p_blob_m = 0.9;
+// Card river-curtain: ONE face look from the geometry. Where the surface runs steeply (the field's
+// curtain share: its own slope, or its height over the lower ground beside it, WaterField.hang_share)
+// the face's white is the curtain's whatever the energy says, from the first frame a sheet hangs over
+// a drop; the energy (a fall's record) only adds the brink and the foot. 0 is the old look (A/B only:
+// TT_CURTAIN_OLD=1).
+uniform float p_face_geo = 1.0;
+// The share of the energy a geometric face keeps (the old face 0.62).
+const float FACE_KEEP_GEO = 0.85;
+// A geometric face's body: how far its wash turns to aerated water (the lit tone toward the foam by
+// FACE_BODY_FOAM) and the opacity it holds at least.
+const float FACE_BODY_FOAM = 0.55;
+const float FACE_BODY_TINT = 0.6;
+const float FACE_BODY_A = 0.88;
 // Live water (card water-tiles-build, WaterGrid): a tile of a held Water stroke's water drawn with
 // this material. wg_on per instance (only the grid's tiles); wg_layers the derive's kind 7 layer
 // per tile (R the level, G the depth), wg_tiles_x the derive's tiles across. The vertex stands at
@@ -1327,6 +1340,13 @@ if (fieldv && (shade_opt & 4) != 0) {
 	x = mix(x, mix(p_lit, p_foam, 0.4), foot_w * 0.24);
 	a = max(a, foot_w * 0.48);
 #endif
+	// Card river-curtain: a face is aerated water by its geometry (the curtain share), a milky body
+	// under its white columns, so water hanging over a drop never reads as clear glass with the cliff
+	// showing through it, however deep it stands there (a forming fall's sheet stood a metre off its
+	// face: a glassy box with white outlines for 0.2 s).
+	float face_body = curtain * p_face_geo;
+	x = mix(x, mix(p_lit, p_foam, FACE_BODY_FOAM), face_body * FACE_BODY_TINT);
+	a = max(a, face_body * FACE_BODY_A);
 
 	// ---- Whites -----------------------------------------------------------------------------
 	float foam_k = clamp(foam_strength, 0.5, 1.5);
@@ -1604,8 +1624,13 @@ if (fieldv && (shade_opt & 4) != 0) {
 		// A fall's pool outside its zone stays calm: the flat's blobs pass through it, they do not
 		// fill it (inside the zone the weight is 1: the fall's own white, unchanged).
 		en *= mix(1.0, POOL_WHITE_K, foot_near * (1.0 - fz));
-		// On the face the white thins to streaks over glass; the brink and the foot keep it full.
-		float en_c = mix(en, en * 0.62, curtain);
+		// A face is white water by its geometry alone (see p_face_geo): not faded by the shore distance,
+		// since a hanging sheet's walls are its edge.
+		en = max(en, curtain * p_face_geo);
+		// On the face the white thins to streaks; the brink and the foot keep it full. The geometric face
+		// keeps more (FACE_KEEP_GEO): broad white columns with blue between from its first frame, where
+		// the old one drew thin streaks over glass until the foot's white floor came with the record.
+		float en_c = mix(en, en * mix(0.62, FACE_KEEP_GEO, p_face_geo), curtain);
 		// A white floor on the lower face: the sheet breaks into foam towards the foot, and its reach
 		// below the foot is a tongue length that varies smoothly across the flow (a value noise, not a
 		// hash per column: a hash steps between columns and its edge ends in cusps) and drifts on the

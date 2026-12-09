@@ -1973,6 +1973,18 @@ steep part of that surface, and the paragraphs below about the curtain's white, 
 the river ribbon still take the depth-buffer path described here). `painter_waterfall.gdshader` is
 mist only (uniforms `p_foam`, `p_sky`).
 
+**One face look from the geometry (card river-curtain, 2026-12-09, look-pending):** the field's curtain
+share alone paints a face, whatever a fall record says. The share also counts water that HANGS over
+lower ground (`WaterFieldHang`, native `water_derive` "hang": a wet sample beside a not-wet one reads
+the wet surface's height over the other's ground per step on the `STEEP` ramp), and on a face the
+shader (`p_face_geo` 1) takes the energy as at least the share (after the shore fade), keeps
+`FACE_KEEP_GEO` 0.85 of it (old 0.62) and lays an aerated body under the columns (`FACE_BODY_*`: the
+wash toward `mix(p_lit, p_foam, 0.55)` by 0.6, opacity at least 0.88). A forming fall's sheet, which
+stood up to a metre off its face as clear glass with white outlines for about 0.2 s, reads as milky
+white falling water from its first frame; settled curtains are whiter between their columns. Records
+still drive the foot (its white floor, veil and pool). `TT_CURTAIN_OLD=1` restores the old share and
+look for an A/B.
+
 Under Painted the water and the falls draw with the painter's shaders (card painter-water,
 2026-11-15; the research is `docs/research/2026-11-15-painted-water/report.md`, candidate C1).
 `PainterWater` (`painter/painter_water.gd`, loaded by path from `PainterSurfaces` like
