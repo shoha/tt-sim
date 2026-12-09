@@ -454,7 +454,7 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 		}
 		if bool(r.get("profile", false)):
 			# Spike river-sketch: a profile river's records carry how far each fall has formed.
-			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()))
+			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()), true)
 			river["step_w"] = r.get("fall_w", PackedFloat32Array())
 		else:
 			river["steps"] = _steps(river, falls)
@@ -468,8 +468,9 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 ## The fall steps of `river`: Vector4(lip arc, foot arc, top, bottom) per fall record on its line
 ## (the record's step lies between line points k - 1 and k; the lip is that segment's middle, where
 ## WL steps and the bridge splits the reaches, the foot the lip plus WaterCarve.fall_foot of the
-## drop).
-static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector4]:
+## drop). Card river-front: with `slide` (a profile river, whose record sits anywhere along its
+## segment so the lip moves continuously) the lip is the record's own arc on the segment.
+static func _steps(river: Dictionary, falls: PackedFloat32Array, slide := false) -> Array[Vector4]:
 	var pts: PackedVector2Array = river["points"]
 	var arc: PackedFloat32Array = river["arc"]
 	var depth: float = river["depth"]
@@ -480,6 +481,8 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector
 		var k_best := -1
 		for k in range(1, pts.size()):
 			var d := ((pts[k] + pts[k - 1]) * 0.5).distance_to(at)
+			if slide:
+				d = Geometry2D.get_closest_point_to_segment(at, pts[k - 1], pts[k]).distance_to(at)
 			if d < best:
 				best = d
 				k_best = k
@@ -487,6 +490,9 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector
 			var top := falls[j + 4]
 			var bottom := falls[j + 5]
 			var lip := (arc[k_best - 1] + arc[k_best]) * 0.5
+			if slide:
+				var on := Geometry2D.get_closest_point_to_segment(at, pts[k_best - 1], pts[k_best])
+				lip = arc[k_best - 1] + on.distance_to(pts[k_best - 1])
 			out.append(Vector4(lip, lip + WaterCarve.fall_foot(top - bottom, depth), top, bottom))
 	return out
 

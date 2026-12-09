@@ -184,13 +184,17 @@ constexpr double GATE_READ_M = 1.0;
 constexpr double GATE0_M = 0.02;
 constexpr double GATE1_M = 0.15;
 // ... and by how far the drawn line runs past the brink: weight 0 at the brink, 1 POUR_M past it.
-constexpr double POUR_M = 1.0;
-// Spike river-sketch3: ... or by how far the tip's ground has come down the face, as a share of the ledge.
-constexpr double POUR_DROP_SHARE = 0.5;
+// Card river-front: 0.4 (was 1.0, lip to full curtain 1.1 s on the c and perp films).
+constexpr double POUR_M = 0.4;
+// Spike river-sketch3: ... or by how far the tip's ground has come down the face, as a share of the ledge
+// (card river-front: 0.3, was 0.5).
+constexpr double POUR_DROP_SHARE = 0.3;
 // The approach eases onto the straight run over this much arc above the brink; past the run's end the
 // line eases back to the stroke over SHAPE_REJOIN_M.
 constexpr double SHAPE_APPROACH_M = 1.0;
 constexpr double SHAPE_REJOIN_M = 1.5;
+// Card river-front: the approach is on the face's run once the pen is this far past the brink.
+constexpr double SHAPE_TURN_M = 0.4;
 
 void profile_shape(River &r, const Grid &g, const float *H0) {
 	const Line &l = r.l;
@@ -208,7 +212,7 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 	const int max_steps = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
 	const int gap_steps = int(std::ceil(GAP_M / RIVER_DS - eps));
 	struct Face {
-		double sb, bx, bz, fx, fz, run, w;
+		double sb, bx, bz, fx, fz, run, w, shape, turn;
 	};
 	std::vector<Face> faces;
 	std::vector<double> reads_x, reads_z;
@@ -285,11 +289,18 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 				l.s[n - 1] > sb ? smoothstep(0.0, POUR_DROP_SHARE * std::max(ledge, 0.1), tip_drop) : 0.0);
 		const double gate = smoothstep(GATE0_M, GATE1_M, gtop - BRINK_DROP_M - low) * pour;
 		const double w = lw * gw * gate;
+		// Card river-front: the line past the brink runs down the face by the ledge's own weight (lw gw,
+		// none of the pen's crossing in it), so the curtain faces down the ledge from the first frame it
+		// shows instead of turning from the pen's heading as the pour grows (18 deg on the fall-facing walk).
+		const double shape = lw * gw;
 		double run = 0.0;
 		fall_level(0.0, gtop, ray(m), r.depth, &run);
 		const double flat = std::max(m * RIVER_DS, run + r.hw);
-		if (w > 0.0) {
-			faces.push_back({ sb, bx, bz, fx, fz, flat, w });
+		if (shape > 0.0) {
+			// The approach turns onto the run within SHAPE_TURN_M of pen past the brink, before the pour's
+			// weight shows anything, so the curtain's top does not swing with it.
+			const double turn = std::max(w, shape * smoothstep(0.0, SHAPE_TURN_M, l.s[n - 1] - sb));
+			faces.push_back({ sb, bx, bz, fx, fz, flat, w, shape, turn });
 			for (int i = 1; i <= m; i++) {
 				reads_x.push_back(bx + fx * RIVER_DS * i);
 				reads_z.push_back(bz + fz * RIVER_DS * i);
@@ -316,7 +327,9 @@ void profile_shape(River &r, const Grid &g, const float *H0) {
 			const double s = l.s[j];
 			const double tau = smoothstep(f.sb - SHAPE_APPROACH_M, f.sb, s) *
 					(1.0 - smoothstep(f.sb + f.run, f.sb + f.run + SHAPE_REJOIN_M, s));
-			const double beta = f.w * tau;
+			// Above the brink the approach eases over as the pen gets past it; past the brink the face
+			// run holds by the ledge's weight alone.
+			const double beta = (s > f.sb ? f.shape : f.turn) * tau;
 			if (beta <= 0.0) {
 				continue;
 			}
@@ -555,16 +568,21 @@ void solve_river_profile(River &r, const Grid &g, const float *H0, double recv_l
 		double tx = l.x[fb] - l.x[fa], tz = l.z[fb] - l.z[fa];
 		double len = std::sqrt(tx * tx + tz * tz);
 		len = len > 0.0 ? len : 1.0;
+		// Card river-front: the lip slides along its segment where m crosses the brink level, so it
+		// moves continuously with the line instead of a whole RIVER_DS when b steps (0.23 m jumps).
+		const double brink = m[run.k0] - LIP_SHARE * (m[run.k0] - m[run.k1]);
+		const double dm = m[b - 1] - m[b];
+		const double u = dm > 1e-9 ? std::clamp((m[b - 1] - brink) / dm, 0.0, 1.0) : 0.5;
 		Fall f;
-		f.x = (l.x[b - 1] + l.x[b]) * 0.5;
-		f.z = (l.z[b - 1] + l.z[b]) * 0.5;
+		f.x = l.x[b - 1] + (l.x[b] - l.x[b - 1]) * u;
+		f.z = l.z[b - 1] + (l.z[b] - l.z[b - 1]) * u;
 		fall_facing(g, H0, f.x, f.z, r.hw, tx / len, tz / len, f.tx, f.tz);
 		f.top = top;
 		f.bottom = bottom;
 		f.width = r.hw * 2.0;
 		f.s0 = l.s[b - 1];
 		f.s1 = l.s[b];
-		f.lip = (l.s[b - 1] + l.s[b]) * 0.5;
+		f.lip = l.s[b - 1] + (l.s[b] - l.s[b - 1]) * u;
 		f.weight = peak;
 		fall_level(1.0, top, bottom, r.depth, &f.run);
 		r.falls.push_back(f);

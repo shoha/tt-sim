@@ -196,12 +196,19 @@ static func _curtain(d: RefCounted, fl: PackedFloat32Array) -> PackedVector2Arra
 		var kb := -1
 		for k in range(1, pts.size()):
 			var dd := ((pts[k] + pts[k - 1]) * 0.5).distance_to(at)
+			if bool(r.get("profile", false)):
+				dd = Geometry2D.get_closest_point_to_segment(at, pts[k - 1], pts[k]).distance_to(at)
 			if dd < best:
 				best = dd
 				kb = k
 		if kb < 1 or best > 1.0:
 			continue
 		var lip := (arc[kb - 1] + arc[kb]) * 0.5
+		# Card river-front: a profile river's record slides along its segment and the painter reads
+		# its own arc there (TerraWaterField._steps with slide).
+		if bool(r.get("profile", false)):
+			var on := Geometry2D.get_closest_point_to_segment(at, pts[kb - 1], pts[kb])
+			lip = arc[kb - 1] + on.distance_to(pts[kb - 1])
 		var foot := lip + WaterCarve.fall_foot(fl[4] - fl[5], float(r["depth"]))
 		return PackedVector2Array([_at(pts, arc, lip), _at(pts, arc, foot)])
 	return PackedVector2Array()
