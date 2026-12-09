@@ -236,7 +236,244 @@ constexpr double SHAPE_REJOIN_M = 1.5;
 // Card river-front: the approach is on the face's run once the pen is this far past the brink.
 constexpr double SHAPE_TURN_M = 0.4;
 
+// Card river-snap (owner, board 217): the simplified fall. A river whose pen comes within SNAP_AHEAD of
+// a ledge it is heading for IS a fall from that send on, and the fall is a template the stroke does not
+// move afterwards: its brink B is where the heading meets the ledge's edge, its run goes straight down
+// the cliff's own downhill F (fall_facing) whatever angle the stroke crossed at, its foot is the
+// cliff's base below B. The line is rebuilt from the pen's points: the upper river (smoothed, only the
+// part no later pen point can move), a curve onto B square to the edge, the run down the face to the
+// pool, and then the lower river from the first pen point down on the lower ground. Pen points between
+// the decision and the lower ground (hesitating at the brink, walking along it, down the face) shape
+// nothing. Every input is the stroke's own prefix and the ground, so a peer derives the same fall; the
+// reveal over time is the painter's (PainterFallLanding).
+std::atomic<bool> g_snap{ std::getenv("TT_RIVER_SNAP") != nullptr };
+// The look-ahead: twice the half width, clamped.
+constexpr double SNAP_AHEAD_MIN_M = 1.5;
+constexpr double SNAP_AHEAD_MAX_M = 2.5;
+// The heading at a pen point: the chord over this much arc back.
+constexpr double SNAP_HEAD_M = 1.0;
+// A ledge is a fall when its ledge weight times its no-gap weight reaches this.
+constexpr double SNAP_DECIDE = 0.5;
+// A pen point within this of the foot's ground stands on the lower river.
+constexpr double SNAP_LOWER_M = 0.35;
+// The lower river starts this many half widths from the run's end (the pool).
+constexpr double SNAP_POOL_HW = 1.5;
+
+struct SnapFall {
+	int k = -1; // the deciding pen point (index of the resampled pen points)
+	double bx = 0, bz = 0, fx = 0, fz = 0, flat = 0, foot = 0;
+};
+
+// The fall decided from pen point k (resampled pen points `a`), if any.
+bool snap_at(const Line &a, int k, double hw, const Grid &g, const float *H0, std::vector<double> &rx,
+		std::vector<double> &rz, SnapFall &out) {
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	int j = k;
+	while (j > 0 && a.s[k] - a.s[j] < SNAP_HEAD_M - eps) {
+		j--;
+	}
+	if (j == k) {
+		return false;
+	}
+	double hx = a.x[k] - a.x[j], hz = a.z[k] - a.z[j];
+	const double hl = std::sqrt(hx * hx + hz * hz);
+	if (hl < eps) {
+		return false;
+	}
+	hx /= hl;
+	hz /= hl;
+	const double ahead = std::clamp(2.0 * hw, SNAP_AHEAD_MIN_M, SNAP_AHEAD_MAX_M);
+	const int steps = int(std::ceil(ahead / RIVER_DS - eps));
+	auto at = [&](int i, double &x, double &z) {
+		x = a.x[k] + hx * RIVER_DS * i;
+		z = a.z[k] + hz * RIVER_DS * i;
+		rx.push_back(x);
+		rz.push_back(z);
+		return ground(x, z);
+	};
+	// The face's top along the heading: the first steep segment within the look-ahead.
+	double x0, z0, x1, z1;
+	double g0 = at(0, x0, z0);
+	int i = 0;
+	double g1 = at(1, x1, z1);
+	while (i < steps && g0 - g1 < FACE_SLOPE * RIVER_DS - eps) {
+		i++;
+		g0 = g1;
+		g1 = at(i + 1, x1, z1);
+	}
+	if (i >= steps) {
+		return false;
+	}
+	// The brink: where the ground along the heading stands BRINK_DROP_M under the face's top.
+	const double top = g0;
+	int b = i + 1;
+	double gp = g0, gb = g1;
+	double xb, zb;
+	at(b, xb, zb);
+	while (gb > top - BRINK_DROP_M && b < i + 1 + steps) {
+		gp = gb;
+		b++;
+		gb = at(b, xb, zb);
+	}
+	const double t = gp - gb > eps ? std::clamp((gp - (top - BRINK_DROP_M)) / (gp - gb), 0.0, 1.0) : 1.0;
+	const double bx = a.x[k] + hx * RIVER_DS * (b - 1 + t);
+	const double bz = a.z[k] + hz * RIVER_DS * (b - 1 + t);
+	double fx, fz;
+	fall_facing(g, H0, bx, bz, hw, hx, hz, fx, fz);
+	const int foot_steps = int(std::ceil(FACE_FOOT_M / RIVER_DS - eps));
+	const int max_steps = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
+	const int gap_steps = int(std::ceil(GAP_M / RIVER_DS - eps));
+	auto ray = [&](int s) {
+		const double x = bx + fx * RIVER_DS * s, z = bz + fz * RIVER_DS * s;
+		rx.push_back(x);
+		rz.push_back(z);
+		return ground(x, z);
+	};
+	int m = 1;
+	while (m < max_steps && ray(m) - ray(m + foot_steps) >= FACE_MIN_DROP_M - eps) {
+		m++;
+	}
+	const double gtop = ground(bx, bz) + BRINK_DROP_M;
+	const double foot = ray(m);
+	const double ledge = gtop - foot;
+	// A ledge whose ground climbs back within GAP_M past its foot is a gap the closing fills.
+	double rise = -1e30;
+	for (int s = m; s <= m + gap_steps; s++) {
+		rise = std::max(rise, ray(s));
+	}
+	const double lw = smoothstep(FALL_W0_M, FALL_W1_M, ledge);
+	const double gw = 1.0 - smoothstep(gtop - 0.6 * ledge, gtop - 0.4 * ledge, rise);
+	if (lw * gw < SNAP_DECIDE) {
+		return false;
+	}
+	double run = 0.0;
+	fall_level(0.0, gtop, foot, 0.5, &run);
+	out.k = k;
+	out.bx = bx;
+	out.bz = bz;
+	out.fx = fx;
+	out.fz = fz;
+	out.flat = std::max(m * RIVER_DS, run + hw);
+	out.foot = foot;
+	return true;
+}
+
+// Appends a cubic from (px, pz) leaving along unit (tx, tz) to (qx, qz) arriving along unit (ux, uz),
+// excluding its first point.
+void snap_curve(std::vector<float> &pts, double px, double pz, double tx, double tz, double qx, double qz,
+		double ux, double uz) {
+	const double d = std::sqrt((qx - px) * (qx - px) + (qz - pz) * (qz - pz));
+	const double c = d / 3.0;
+	const double ax = px + tx * c, az = pz + tz * c, bx = qx - ux * c, bz = qz - uz * c;
+	const int steps = std::max(2, int(std::ceil(d / RIVER_DS)));
+	for (int i = 1; i <= steps; i++) {
+		const double t = double(i) / steps, u = 1.0 - t;
+		pts.push_back(float(u * u * u * px + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * qx));
+		pts.push_back(float(u * u * u * pz + 3 * u * u * t * az + 3 * u * t * t * bz + t * t * t * qz));
+	}
+}
+
+// Rebuilds r.l from the pen's points around every snapped fall (see g_snap). Returns whether any fell.
+bool snap_line(River &r, const Grid &g, const float *H0) {
+	const int count = int(r.raw.size() / 2);
+	if (count < 2) {
+		return false;
+	}
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	const Line a = resample(r.raw.data(), count, RIVER_DS);
+	const std::vector<float> fit = profile_condition(r.raw.data(), count);
+	const int n = a.n();
+	if (int(fit.size()) != 2 * n) {
+		return false;
+	}
+	// The arc of the pen's last point but one along the resampled line.
+	double settled = 0.0;
+	for (int i = 1; i < count - 1; i++) {
+		const double dx = r.raw[2 * i] - r.raw[2 * i - 2], dz = r.raw[2 * i + 1] - r.raw[2 * i - 1];
+		settled += std::sqrt(dx * dx + dz * dz);
+	}
+	std::vector<float> pts;
+	int start = 0;
+	bool any = false;
+	// The tangent of the smoothed line at point j (unit), forward.
+	auto tangent = [&](int j, double &tx, double &tz) {
+		const int j0 = std::max(j - 1, 0), j1 = std::min(j + 1, n - 1);
+		tx = fit[2 * j1] - fit[2 * j0];
+		tz = fit[2 * j1 + 1] - fit[2 * j0 + 1];
+		const double tl = std::sqrt(tx * tx + tz * tz);
+		tx = tl > eps ? tx / tl : 1.0;
+		tz = tl > eps ? tz / tl : 0.0;
+	};
+	while (start < n) {
+		SnapFall f;
+		// Only points on the pen's settled segments: the last segment ends at the live pen and moves
+		// with it (a fall decided on it slid 4 cm a send and came and went on wig).
+		for (int k = start + 1; k < n - 1 && a.s[k] <= settled + eps; k++) {
+			if (snap_at(a, k, r.hw, g, H0, r.rx, r.rz, f)) {
+				break;
+			}
+		}
+		if (f.k < 0) {
+			for (int j = start; j < n; j++) {
+				pts.push_back(fit[2 * j]);
+				pts.push_back(fit[2 * j + 1]);
+			}
+			break;
+		}
+		any = true;
+		// The upper river: the smoothed points no later pen point moves (PROFILE_SMOOTH_M back).
+		int ju = start;
+		while (ju + 1 < f.k && a.s[f.k] - a.s[ju + 1] >= PROFILE_SMOOTH_M - eps) {
+			ju++;
+		}
+		for (int j = start; j <= ju; j++) {
+			pts.push_back(fit[2 * j]);
+			pts.push_back(fit[2 * j + 1]);
+		}
+		double tx, tz;
+		tangent(ju, tx, tz);
+		snap_curve(pts, fit[2 * ju], fit[2 * ju + 1], tx, tz, f.bx, f.bz, f.fx, f.fz);
+		// The run down the face to the pool.
+		for (double s = RIVER_DS; s < f.flat + eps; s += RIVER_DS) {
+			pts.push_back(float(f.bx + f.fx * s));
+			pts.push_back(float(f.bz + f.fz * s));
+		}
+		const double ex = f.bx + f.fx * f.flat, ez = f.bz + f.fz * f.flat;
+		// The lower river: from the first pen point on the lower ground that stands clear of the pool
+		// out from the cliff (along F). Round 1 took the first one clear of the pool in any direction:
+		// on c the pen came down beside the fall, so the lower river ran back along the cliff's toe and
+		// its bank cut a dark gash into the face beside the curtain, with a wide pool along the base.
+		int j1 = -1;
+		bool low = false;
+		for (int j = f.k + 1; j < n; j++) {
+			low = low || ground(a.x[j], a.z[j]) <= f.foot + SNAP_LOWER_M;
+			const double dx = fit[2 * j] - ex, dz = fit[2 * j + 1] - ez;
+			if (low && dx * f.fx + dz * f.fz >= SNAP_POOL_HW * r.hw) {
+				j1 = j;
+				break;
+			}
+		}
+		if (j1 < 0) {
+			break;
+		}
+		double ux, uz;
+		tangent(j1, ux, uz);
+		snap_curve(pts, ex, ez, f.fx, f.fz, fit[2 * j1], fit[2 * j1 + 1], ux, uz);
+		start = j1 + 1;
+	}
+	if (!any) {
+		return false;
+	}
+	r.l = resample(pts.data(), int(pts.size() / 2), RIVER_DS);
+	return true;
+}
+
 void profile_shape(River &r, const Grid &g, const float *H0) {
+	if (g_snap.load()) {
+		snap_line(r, g, H0);
+	}
 	const Line &l = r.l;
 	const int n = l.n();
 	if (n < 3) {

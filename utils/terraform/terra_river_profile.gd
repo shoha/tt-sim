@@ -28,6 +28,13 @@ static func enabled() -> bool:
 	return derive != null and bool(derive.call("river_profile"))
 
 
+## Card river-snap: whether the snapped fall is on (the environment variable TT_RIVER_SNAP, read
+## by the native side at start; it acts on profile rivers only). A snapped fall is decided whole in
+## the derive, so its picture pours in over time (PainterFallLanding) as the reach model's does.
+static func snap() -> bool:
+	return enabled() and OS.get_environment("TT_RIVER_SNAP") != ""
+
+
 ## Adds the pool foam of profile record `rec` to `river`'s arc table (the one
 ## TerraWaterField.table made from its level line and weighted steps). Every value is a max of the
 ## pool weights read at the table's arc, so it is as continuous as they are.

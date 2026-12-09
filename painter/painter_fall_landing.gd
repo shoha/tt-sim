@@ -29,11 +29,18 @@ const BLOOM_LEAD := 0.15
 const CLEAR_M := 0.7
 ## Metres around a fall's record its region reaches beyond the drop (lip to foot pool).
 const MARGIN_M := 2.5
+## Card river-snap: a snapped fall's pour, gravity-like (it starts slow from the river's own surface
+## and gathers speed down the face) and a little quicker than the reach model's.
+const SNAP_POUR_S := 0.35
+const SNAP_LIP_SPEED := 0.6
+const SNAP_MIN_DROP_M := 0.45
 
 ## Seconds from the landing until the front reaches the fall's foot (owner, board 185: "slow
 ## down the pour a bit so it actually reads"; fall-land had 0.18). A static var so a film can
 ## compare durations.
 static var pour_s := 0.45
+## The front's speed at the lip in use (LIP_SPEED, or SNAP_LIP_SPEED for a snapped fall).
+static var lip_speed := LIP_SPEED
 
 var _t0_usec := 0
 var _material: ShaderMaterial = null
@@ -60,10 +67,17 @@ static func landed(
 		return
 	# Spike river-sketch3: a profile river's fall grows down its face with the pen (its front,
 	# TerraWaterField.front); a timed pour over it would bare the carved face behind it.
-	if TerraRiverProfile.enabled():
+	# Card river-snap: a snapped fall lands whole in one derive, so it pours like the reach model's.
+	if TerraRiverProfile.enabled() and not TerraRiverProfile.snap():
 		return
+	if TerraRiverProfile.snap():
+		pour_s = SNAP_POUR_S
+		lip_speed = SNAP_LIP_SPEED
 	var fall := new_fall(now, before)
 	if fall.is_empty():
+		return
+	# A profile river's weightless step record (a 0.24 m step on wig) is no fall to pour.
+	if TerraRiverProfile.snap() and float(fall["top"]) - float(fall["bot"]) < SNAP_MIN_DROP_M:
 		return
 	for old in map.get_children():
 		if old is PainterFallLanding:
@@ -106,7 +120,7 @@ static func new_fall(now: PackedFloat32Array, before: PackedFloat32Array) -> Dic
 static func front_y(top: float, bot: float, age: float) -> float:
 	var k := maxf(age, 0.0) / pour_s
 	var lip := top - LIP_M
-	return lip + (bot - lip) * k * (LIP_SPEED + (1.0 - LIP_SPEED) * k)
+	return lip + (bot - lip) * k * (lip_speed + (1.0 - lip_speed) * k)
 
 
 ## How far the foot's foam ring has bloomed (0 to 1) `age` seconds after the landing. Pure.
