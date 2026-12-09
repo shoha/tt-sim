@@ -26,7 +26,7 @@
     {"op": "wait", "s": 0.6},
     {"op": "stroke", "mode": "water", "shape": "river", "depth": "waist", "radius": 1.5, "speed": 6.0, "curve": true, "keep_active": true, "driver": "screen", "points": [[-6, -9.5], [-3, -9], [0.3, -7.2]]},
     {"op": "wait", "s": 2.0},
-    {"op": "stroke", "mode": "water", "shape": "river", "depth": "waist", "radius": 1.5, "speed": 6.0, "curve": true, "keep_active": true, "driver": "screen", "points": [[0.3, -7.2], [0.5, -3], [1, 5], [0, 13]]},
+    {"op": "stroke", "mode": "water", "shape": "river", "depth": "waist", "radius": 1.5, "speed": 6.0, "curve": true, "keep_active": true, "driver": "screen", "plane": "last", "points": [[0.3, -7.2], [0.5, -3], [1, 5], [0, 13]]},
     {"op": "wait", "s": 2.5},
     {"op": "call", "script": "res://tools/river_testbed/rt_film.gd", "action": "film_stop"},
     {"op": "call", "script": "res://tools/river_testbed/rt_film.gd", "action": "rebuild_check", "case": "extend"},
