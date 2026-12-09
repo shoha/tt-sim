@@ -54,6 +54,8 @@ static var enabled := true
 ## True leaves the tiles next to water out of air_range()'s low with the wet ones (wet_reach);
 ## false leaves out only the tiles water stands in. A switch for A/B looks, never set by the game.
 static var air_skips_shoulders := true
+## The layers the global live_wet_tex was last set to (_bind_plant_wet).
+static var _plant_wet: Texture2DArray = null
 
 ## A fed held stroke's live heights (HeightEditor.external_derived: the document's grid, the
 ## derive's heights the document takes at the stroke's end), shared by reference while the stroke
@@ -151,7 +153,9 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 
 
 ## Re-uploads the wet dressing's layer of every tile document rect `rect`
-## touches from `derive` (made whole on the first call). Returns the layers uploaded.
+## touches from `derive` (made whole on the first call). Once made, every landing keeps them up to
+## date (TerraBridgeLive._follow_tiles, has_wet), so a press uploads only what changed since the
+## last landing. Returns the layers uploaded.
 func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
 	if _wet == null:
 		var images: Array[Image] = []
@@ -169,9 +173,23 @@ func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
 	return tiles.size()
 
 
+## True once the wet layers are made (they then follow every landing).
+func has_wet() -> bool:
+	return _wet != null
+
+
+## The wet dressing's layers made from `derive` at map load (PainterWaterWarm, card river-press) and
+## the plants' global pointed at them, so the first press makes no array and sets no global texture.
+func prime_wet(derive: RefCounted) -> void:
+	if _wet == null and derive != null and WaterGrid.reuse:
+		upload_wet(Rect2i(), derive)
+
+
 ## The bound materials read the wet dressing from upload_wet()'s layers (`on`) or from their
 ## whole-map texture.
 func set_wet_tiles(on: bool) -> void:
+	if on == _wet_on and WaterGrid.reuse:
+		return  # every press asks again; a set parameter rebuilds the material's uniform set
 	_wet_on = on
 	for m in _wet_bound:
 		m.set_shader_parameter(&"grid_wd_on", on and _wet != null)
@@ -181,9 +199,13 @@ func set_wet_tiles(on: bool) -> void:
 ## The plants' held give-way reads the same layers (probe water-giveway-2, the global live_wet_tex
 ## in shaders/live_water_hide.gdshaderinc, read only while the live water's grid is on): bound once
 ## at the press or when the layers are first made, refilled in place by upload_wet.
+## Set only when the layers change (card river-press): setting a global texture, even to the same
+## array, marks every plant material that reads it dirty (WaterGrid.reuse).
 func _bind_plant_wet() -> void:
-	if _wet_on and _wet != null:
+	var on := _wet_on or WaterGrid.reuse  # the plants read it only while live_water_b.y is on
+	if on and _wet != null and (_wet != _plant_wet or not WaterGrid.reuse):
 		RenderingServer.global_shader_parameter_set(&"live_wet_tex", _wet)
+		_plant_wet = _wet
 
 
 func _exit_tree() -> void:

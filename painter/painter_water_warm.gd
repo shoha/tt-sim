@@ -11,7 +11,10 @@ extends RefCounted
 ##
 ## On a map being authored (one with a TerraSession) the first water's ground layers (bed and
 ## shore, AuthoredTerrain.prepare_water) are queued here too: the Water pick queued them, and their
-## uploads, 5 to 15 ms a frame for about six frames, met a press made soon after the pick.
+## uploads, 5 to 15 ms a frame for about six frames, met a press made soon after the pick. So are
+## the press's textures (TerraBridgeLive.prime, card river-press): the plants' global textures set
+## at the press marked every plant material dirty, two slow frames after every press. And the Water
+## tool's falls material and flow carrier, which its first pick built (17 ms).
 
 const NODE_NAME := "PaintedWaterPipelineWarm"
 
@@ -22,10 +25,17 @@ static func warm(map: Node3D, material: Material) -> void:
 	if map == null or material == null:
 		return
 	var terrain := map.get_node_or_null(^"AuthoredTerrain") as AuthoredTerrain
-	if terrain != null and map.get_node_or_null(^"TerraSession") != null:
+	var session := map.get_node_or_null(^"TerraSession")
+	if terrain != null and session != null:
 		terrain.prepare_water()
+		TerraBridgeLive.prime(session.get("bridge") as TerraBridge)
 	if not PipelineWarmer.available(map):
 		return
+	if terrain != null and session != null:
+		# The Water tool's own warm-up (WaterTool.prepare) cost its first pick 17 ms (card
+		# river-press); idempotent, so the pick then finds both built.
+		AuthoredWater.warm_fall_material()
+		AuthoredWater.warm_flow_carrier()
 	var warmer := map.get_node_or_null(NODE_NAME) as PipelineWarmer
 	if warmer == null:
 		warmer = PipelineWarmer.new()
