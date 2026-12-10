@@ -2843,13 +2843,28 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// pen is about to cross, or any downhill tip), and the upper pool sat on it until the fall
 				// formed.
 				bool past_tip = false;
+				double ahead = 0.0;
 				if (rv.profile && bk == rv.l.n() - 2) {
 					const int e = rv.l.n() - 1;
 					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
-					past_tip = (x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez > 0.0;
+					const double proj = (x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez;
+					past_tip = proj > 0.0;
+					const double el = std::hypot(ex, ez);
+					ahead = past_tip && el > 1e-12 ? proj / el : 0.0;
 				}
 				// Card river-gap: where the closing bridges the ground ahead (River::tip_held) the end keeps
 				// its bank and the gap's fill, raised by that weight, so its water stands in a bowl.
+				// Card river-wedge2: the bank's own fill only as the round end's rim, though. It falls off at
+				// its side slope out to hw + BANK_REACH, so past the tip it stood a ramp of raised ground
+				// fanning down a ledge's face ahead of the pen: on scene c, sends before the fall record
+				// raised the face 3.2 m ahead +0.1 m a send (0.47 m in four) where the river had not reached,
+				// and the painted ground shaded it as a dark wedge until the fall's carve took it away. Past
+				// the tip the bank's raise eases out from a half width to GAP_SHOULDER_M beyond it. A gap's
+				// fill (below) is the closing's own bridge of the ground ahead and keeps its reach.
+				if (past_tip && f > -1e29) {
+					const double reach_keep = 1.0 - smoothstep(hw, hw + GAP_SHOULDER_M, ahead);
+					f = f > h ? h + (f - h) * reach_keep : -1e30;
+				}
 				const double tip_keep = past_tip ? rv.tip_held : 1.0;
 				if (!rv.fill.empty() && tip_keep > 0.0) {
 					const float g0 = rv.fill[bk], g1 = rv.fill[bk + 1];

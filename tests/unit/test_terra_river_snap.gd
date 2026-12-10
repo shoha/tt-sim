@@ -16,6 +16,10 @@ const AHEAD_MAX := 2.5
 const BRINK_DROP := 0.1
 ## Card river-gap: the c film's walk (river-snap3's, snap 15) cut to four held sends at its start.
 const START_FIXTURE := "res://tests/fixtures/held_start_walk.bin"
+## Card river-wedge2: the same walk's held sends 23..27, the pen nearing the ledge before its fall.
+const WEDGE_FIXTURE := "res://tests/fixtures/held_wedge_walk.bin"
+## Past the tip, the round end's rim: the half width (HW) plus native GAP_SHOULDER_M (1.5 m).
+const AHEAD_CLEAR_M := 2.9
 
 var _derive: Object = null
 
@@ -203,6 +207,61 @@ func test_the_start_beside_a_narrow_trough_leaves_no_open_water_edge() -> void:
 			assert_eq(open.x, 0.0, "snap %d send %d: open edges (worst %.2f m)" % [snap, i, open.y])
 	TerraCore.set_held_hold(false)
 	TerraRiverProfile.set_enabled(was)
+
+
+## Card river-wedge2: the c film's held sends 23..27, the pen 3.5 m short of the ledge's face and no
+## fall record yet. The carve builds no ground ahead of the river's tip: past the round end's rim
+## (a half width plus GAP_SHOULDER_M, 2.9 m) no sample stands over its uncarved ground. Before the
+## fix the end's bank fill fanned out down the face, +0.1 m a send (0.47 m by send 27), and
+## the painted ground shaded it as a dark wedge until the fall's carve arrived.
+func test_the_carve_raises_no_ground_ahead_of_the_tip() -> void:
+	if not TerraCore.native_available():
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var f := FileAccess.open(WEDGE_FIXTURE, FileAccess.READ)
+	var walk: Dictionary = f.get_var()
+	f.close()
+	var was := TerraRiverProfile.enabled()
+	TerraRiverProfile.set_enabled(true)
+	TerraCore.set_held_hold(true)
+	for snap in [0, TerraRiverProfile.SNAP_DEFAULT]:
+		TerraRiverProfile.set_snap(snap)
+		for i in (walk["sends"] as Array).size():
+			var d: RefCounted = TerraCore.make_derive_grid(walk["grid"]["size"], walk["grid"]["extent"])
+			for p: Dictionary in walk["prims"]:
+				d.call("set_prim", p["id"], p["kind"], p["data"])
+			var pen: PackedFloat32Array = walk["sends"][i]
+			d.call("set_prim", 9999, TerraCore.RIVER_DRAWN, pen)
+			d.call("derive_full")
+			var line: PackedFloat32Array = d.call("river_course", TerraCore.RIVER_DRAWN, pen)
+			var raise := _raise_ahead(d, line, walk["grid"]["extent"])
+			var msg := "snap %d send %d: ground raised ahead of the tip (%.2f m)" % [snap, i, raise]
+			assert_lt(raise, 0.01, msg)
+	TerraCore.set_held_hold(false)
+	TerraRiverProfile.set_enabled(was)
+
+
+## The most the carve (H1 over H0) raises any sample within 8 m of the course's tip that lies more
+## than AHEAD_CLEAR_M past it along its last segment.
+static func _raise_ahead(d: RefCounted, line: PackedFloat32Array, extent: Variant) -> float:
+	var m := line.size()
+	var tip := Vector2(line[m - 2], line[m - 1])
+	var dir := (tip - Vector2(line[m - 4], line[m - 3])).normalized()
+	var h0: PackedFloat32Array = (d.call("array_bytes", "H0") as PackedByteArray).to_float32_array()
+	var h1: PackedFloat32Array = (d.call("array_bytes", "H1") as PackedByteArray).to_float32_array()
+	var n := int(sqrt(float(h0.size())))
+	var ex := float(extent.x) if extent is Vector2 else float(extent)
+	var step := ex / float(n - 1)
+	var worst := 0.0
+	var lo := ((tip + Vector2(-8, -8) + Vector2(ex, ex) * 0.5) / step).floor()
+	var hi := ((tip + Vector2(8, 8) + Vector2(ex, ex) * 0.5) / step).ceil()
+	for z in range(maxi(0, int(lo.y)), mini(n, int(hi.y) + 1)):
+		for x in range(maxi(0, int(lo.x)), mini(n, int(hi.x) + 1)):
+			var p := Vector2(-ex * 0.5 + x * step, -ex * 0.5 + z * step)
+			if (p - tip).dot(dir) <= AHEAD_CLEAR_M or p.distance_to(tip) > 8.0:
+				continue
+			worst = maxf(worst, h1[z * n + x] - h0[z * n + x])
+	return worst
 
 
 ## The open water edges round the c film's source: wet samples (0.125 m lattice) beside a dry one
