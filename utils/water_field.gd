@@ -56,8 +56,8 @@ const BANK_HOLD_M := 0.3
 const RAMP_KEEP := 0.2
 ## Water thinner than this beside a spill sample is a wet slope, not a curtain.
 const RAMP_FLAT_M := 0.3
-## The surface slope that starts and fills the curtain share: a fall's face, not a riffle step.
-const STEEP := Vector2(1.2, 2.8)
+## The surface slope that starts and fills the curtain share (a fall's face; river-polish 2.0).
+const STEEP := Vector2(1.2, 2.0)
 ## The surface slope that makes white water on its own (inflow ramps, spills).
 const SLOPE_WHITE := Vector2(0.12, 0.45)
 ## How far (m) the shore distance is propagated; beyond it reads as this.
