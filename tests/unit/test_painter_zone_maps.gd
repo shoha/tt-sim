@@ -177,6 +177,27 @@ func test_a_changed_plan_rebuilds_whole() -> void:
 	assert_eq(_kept_bytes(maps), _whole_bytes(doc))
 
 
+## Card river-blemish2: while the ground reads the water's shore live from the wet tiles
+## (wet_live), the zone map's shore channel is the map with no dressing, and the map's only water
+## going is an edit like any other (no plan change, no whole build): the undo's sand never waits for
+## a worker build.
+func test_a_live_shore_leaves_the_dressing_out_of_the_zone_map() -> void:
+	var doc := _doc(Vector2i(10, 10), 9)
+	var wet := doc.water_dressing
+	var maps := PainterZoneMaps.new()
+	maps.wet_live = true
+	maps.build(doc)
+	doc.water_dressing = PackedByteArray()
+	assert_eq(maps.zone.get_data(), PainterZoneMaps.zone_image(doc).get_data(), "no dressing in it")
+	maps.update(doc, Rect2i(2, 2, 3, 3))
+	assert_false(maps.last_whole, "water gone changes no plan")
+	doc.water_dressing = wet
+	maps.wet_live = false
+	maps.update(doc, Rect2i(2, 2, 3, 3))
+	assert_true(maps.last_whole, "the dressing back in the map is a plan change")
+	assert_eq(_kept_bytes(maps), _whole_bytes(doc))
+
+
 func test_an_edit_keeps_the_texture_objects() -> void:
 	var doc := _doc(Vector2i(10, 10), 6)
 	var maps := PainterZoneMaps.new()
