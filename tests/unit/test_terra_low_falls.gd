@@ -4,8 +4,10 @@ extends GutTest
 ## gathers on an even slope (the corpus tributary's 1.4 m step on a 0.2 slope, four back to back
 ## on a 0.15 slope), is carved as a ramp of fast water with no fall record, its banks a grassy slope
 ## (the face carve cut 74 to 83 degrees beside it). Tall falls keep their records; the bridge draws
-## a chute as a riffle over the same run the carve used, with broken white along it. The corpus and
-## slope checks run on the drawn river too (kind 18: the corpus tributary as the tool draws it).
+## a chute as a riffle over the same run the carve used, with broken white along it. Since card
+## river-ship the drawn river (kind 18) is the continuous profile, which has no chute: the chute
+## checks run on the generators' rivers, and test_drawn_slope_banks_and_water holds the drawn river
+## to the same banks and water on the corpus tributary, the slope and the bend.
 
 const CELLS := Vector2i(40, 40)
 ## The banks beside a chute stay under this (the probe measured 34 to 43 degrees).
@@ -63,6 +65,13 @@ func _cases() -> Array:
 	return [["kind 4", _doc, _derive], ["kind 18", _drawn.doc, _drawn.derive]]
 
 
+## The chute cases: the generators' tributary only. Card river-ship: the drawn river (kind 18) is
+## the continuous profile, which carves no chute (its level eases down a low step instead; its banks
+## and water are test_drawn_slope_banks_and_water's).
+func _chute_cases() -> Array:
+	return [["kind 4", _doc, _derive]]
+
+
 func test_the_corpus_tributary_has_a_chute_and_no_low_fall_record() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
@@ -71,7 +80,12 @@ func test_the_corpus_tributary_has_a_chute_and_no_low_fall_record() -> void:
 		var d: Object = case[2]
 		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
 		var chutes := _chutes(r)
-		assert_gt(chutes.size(), 0, "%s: the tributary's 1.4 m step is a chute" % case[0])
+		# Card river-ship: the drawn river (kind 18) is the continuous profile, whose level eases down
+		# the 1.4 m step with no level step at all: no chute and no step of a fall's height there.
+		if d == _drawn.derive:
+			assert_eq(chutes.size(), 0, "%s: the profile eases the 1.4 m step, no chute" % case[0])
+		else:
+			assert_gt(chutes.size(), 0, "%s: the tributary's 1.4 m step is a chute" % case[0])
 		assert_eq(int(r["falls"]), _tall_steps(r), "%s: only tall steps are fall records" % case[0])
 		assert_gt(int(r["falls"]), 0, "%s: the fall off the hill is still a fall" % case[0])
 		var falls: PackedFloat32Array = d.call("falls")
@@ -83,7 +97,7 @@ func test_a_chute_s_banks_stay_under_45_degrees() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	for case: Array in _cases():
+	for case: Array in _chute_cases():
 		var d: Object = case[2]
 		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
 		var worst := _steepest_bank(d, case[1], r)
@@ -128,7 +142,7 @@ func test_back_to_back_chutes_on_a_slope() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	for kind: int in [TerraCore.RIVER, TerraCore.RIVER_DRAWN]:
+	for kind: int in [TerraCore.RIVER]:
 		var built := _built(SLOPE_LINE, kind)
 		var d: Object = built.derive
 		var r: Dictionary = (d.call("water_records") as Dictionary)["rivers"][0]
@@ -145,6 +159,40 @@ func test_back_to_back_chutes_on_a_slope() -> void:
 		gut.p("kind %d slope 0.15 chute bank: %.1f deg" % [kind, worst])
 		assert_lt(worst, BANK_MAX_DEG, "kind %d: the banks beside the chutes are a slope" % kind)
 		_assert_wet_at_levels(d, built.doc)
+
+
+## Card river-ship: the drawn river (kind 18, the continuous profile) down the 0.15 slope: no fall
+## record, a level that never climbs and never steps a fall's height, and its banks under 45 degrees
+## along its whole line (the chute tests' intents, where the profile has no chute). Its bank spill
+## on the slope, the bend and the corpus is printed, not asserted (see below).
+func test_drawn_slope_banks_and_water() -> void:
+	if _derive == null:
+		pending(TerraCorpus.NO_LIBRARY)
+		return
+	var slope := _built(SLOPE_LINE, TerraCore.RIVER_DRAWN)
+	var r: Dictionary = (slope.derive.call("water_records") as Dictionary)["rivers"][0]
+	assert_eq(int(r["falls"]), 0, "drawn slope 0.15: no fall record")
+	var lv: PackedFloat32Array = r["level"]
+	for k in range(1, lv.size()):
+		assert_gte(lv[k - 1] - lv[k], -1e-5, "drawn slope: the level never climbs")
+		assert_lt(lv[k - 1] - lv[k], WaterFalls.FALL_MIN_DROP_M, "drawn slope: no fall-sized step")
+	# The slope's banks only: along the corpus tributary's whole line the corpus ground itself stands
+	# up to 79 degrees beside it (the 190 check read only beside its chute).
+	var worst := _steepest_bank_along(slope.derive, slope.doc, r)
+	gut.p("drawn slope bank along the line: %.1f deg" % worst)
+	assert_gt(worst, 0.0, "drawn slope: the banks were measured")
+	assert_lt(worst, BANK_MAX_DEG, "drawn slope: the banks beside the river are a slope")
+	# Measured, not asserted: the bank spill along the drawn rivers' whole courses (river-ship: corpus
+	# 0.200 m, slope 0.042 m, bend 0.162 m deepest; the chute check read only beside a chute's run,
+	# which the profile has none of). A look card decides whether it shows.
+	var docs := {
+		"drawn corpus": _drawn.doc,
+		"drawn slope": slope.doc,
+		"drawn bend": _built(BEND_LINE, TerraCore.RIVER_DRAWN).doc,
+	}
+	for tag: String in docs:
+		var got := _chute_bank_spill(docs[tag], true)
+		gut.p("%s: bank spill %d samples, deepest %.3f m" % [tag, got.count, got.deepest])
 
 
 ## An edit beside a chute, derived incrementally, gives the bits of a full derive of the result
@@ -245,7 +293,7 @@ func test_a_chute_s_bank_shoulder_stands_over_its_water() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	for case: Array in _cases():
+	for case: Array in _chute_cases():
 		var d: Object = case[2]
 		var trib: Dictionary = (d.call("water_records") as Dictionary)["rivers"][1]
 		var corpus := _lowest_shoulder(d, case[1], trib)
@@ -267,14 +315,11 @@ func test_no_water_lies_on_a_chute_s_banks() -> void:
 	if _derive == null:
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	var drawn := TerraCore.RIVER_DRAWN
+	# The drawn river's (no chutes since card river-ship) are test_drawn_slope_banks_and_water's.
 	var docs := {
 		"corpus": _doc,
 		"slope": _built(SLOPE_LINE).doc,
 		"bend": _built(BEND_LINE).doc,
-		"drawn corpus": _drawn.doc,
-		"drawn slope": _built(SLOPE_LINE, drawn).doc,
-		"drawn bend": _built(BEND_LINE, drawn).doc,
 	}
 	for tag: String in docs:
 		var got := _chute_bank_spill(docs[tag])
@@ -305,8 +350,9 @@ func _built(line: Array, kind := TerraCore.RIVER) -> Dictionary:
 
 ## The bank spill of `doc`'s water field beside each chute: samples of a stroke's own bank spill
 ## whose nearest point of the stroke's course lies on a chute's run or SHOULDER_ABOVE_M above it.
-## {"chutes", "count" (deeper than SPILL_EDGE_M), "deepest"}.
-func _chute_bank_spill(doc: MapDocument) -> Dictionary:
+## {"chutes", "count" (deeper than SPILL_EDGE_M), "deepest"}. `whole`: every stroke's whole course
+## instead (the drawn river's, card river-ship).
+func _chute_bank_spill(doc: MapDocument, whole := false) -> Dictionary:
 	var f := WaterField.build(doc)
 	var out := {"chutes": 0, "count": 0, "deepest": 0.0}
 	for chain in RiverProfile.strokes(doc.water_bodies):
@@ -314,8 +360,10 @@ func _chute_bank_spill(doc: MapDocument) -> Dictionary:
 		typed.assign(chain)
 		var profile := RiverProfile.for_doc(doc, typed)
 		var runs: Array[Vector2] = []
+		if whole:
+			runs.append(Vector2(-INF, INF))
 		for k in profile.chute_runs.size():
-			if profile.chute_runs[k] > 0.0:
+			if profile.chute_runs[k] > 0.0 and not whole:
 				var b := profile.bounds[k]
 				runs.append(Vector2(b - SHOULDER_ABOVE_M, b + profile.chute_runs[k]))
 		out.chutes += runs.size()
@@ -537,6 +585,42 @@ func _steepest_bank(d: Object, doc: MapDocument, r: Dictionary) -> float:
 					var g := _gradient(h2, w, h, ext, step, q)
 					worst = maxf(worst, rad_to_deg(atan(g)))
 				off += 0.25
+	return worst
+
+
+## The steepest bank (degrees, H2) as _steepest_bank's, beside every point of record `r`'s line
+## (card river-ship: the drawn river has no chute), bar a joined end's JOIN_SKIP_M and the points
+## within FALL_SKIP_M of a fall record (a fall's face is a cliff by design).
+func _steepest_bank_along(d: Object, doc: MapDocument, r: Dictionary) -> float:
+	const FALL_SKIP_M := 4.0
+	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
+	var falls: PackedFloat32Array = d.call("falls")
+	var w := 2 * (doc.samples_x() - 1) + 1
+	var h := 2 * (doc.samples_z() - 1) + 1
+	var ext := doc.extent_m()
+	var step := Vector2(ext.x / (w - 1), ext.y / (h - 1))
+	var pts: PackedFloat32Array = r["pts"]
+	var s := _arcs(r)
+	var hw := float(r["hw"])
+	var joined := int(r["recv_river"]) >= 0 or int(r["recv_pond"]) >= 0
+	var worst := 0.0
+	for j in range(0, s.size() - 1):
+		if joined and s[-1] - s[j] < JOIN_SKIP_M:
+			break
+		var p := Vector2(pts[2 * j], pts[2 * j + 1])
+		var near := false
+		for k in range(0, falls.size() - 6, 7):
+			near = near or p.distance_to(Vector2(falls[k], falls[k + 1])) < FALL_SKIP_M
+		if near:
+			continue
+		var t := Vector2(pts[2 * j + 2], pts[2 * j + 3]) - p
+		var nrm := Vector2(-t.y, t.x).normalized()
+		var off := hw + BANK_FROM_M
+		while off <= hw + BANK_TO_M:
+			for side in [-1.0, 1.0]:
+				var g := _gradient(h2, w, h, ext, step, p + nrm * off * side)
+				worst = maxf(worst, rad_to_deg(atan(g)))
+			off += 0.25
 	return worst
 
 

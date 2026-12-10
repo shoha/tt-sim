@@ -8,8 +8,11 @@ extends RefCounted
 ## that weight (TerraWaterField.table), so a fall's look grows in with its weight. The record also
 ## carries a pool weight per point of its line ("pool"), whose foam this adds.
 ##
-## The switch is the native one (TerraDerive.set_river_profile, process-wide, off by default):
-## set_enabled() flips it from a render job or a probe.
+## The switch is the native one (TerraDerive.set_river_profile, process-wide). Card river-ship
+## (owner, board 223): the profile and the snapped fall's SNAP_DEFAULT are the game's default, on
+## every peer alike since both are the native library's; the environment variables
+## TT_RIVER_PROFILE=0 and TT_RIVER_SNAP=0 turn them off at start for A/B films, and set_enabled() /
+## set_snap() flip them from a render job, a test or a probe.
 
 ## The foam a full pool carries at its centre (the field's energy, 0..1).
 const POOL_WHITE := 0.95
@@ -18,7 +21,7 @@ const POOL_WHITE := 0.95
 ## nearest the deciding pen point (pinned, card river-snap3), SNAP_POOL one fall per ledge with a
 ## pool sized by its drop, SNAP_FREEZE nothing of a decided fall follows the pen, SNAP_EXIT a
 ## straight exit from the pool, SNAP_TIMED every arriving water revealed on a timer
-## (PainterWaterArrival, held frames too). SNAP_DEFAULT is what TT_RIVER_SNAP=1 gives.
+## (PainterWaterArrival, held frames too). SNAP_DEFAULT is the default (as TT_RIVER_SNAP=1).
 const SNAP_ON := 1
 const SNAP_EDGE := 2
 const SNAP_POOL := 4
@@ -58,9 +61,9 @@ static func snap_rule(bit: int) -> bool:
 
 
 ## Card river-snap2: the snapped fall's switches, a bit mask of SNAP_* (0 off), process-wide in the
-## native derive. The environment variable TT_RIVER_SNAP sets it at start (card river-snap3: 1 the
-## recommended set SNAP_DEFAULT, 64 the snapped fall alone, any other number its rules); tests and
-## probes set it here, as given. Read once and kept.
+## native derive, SNAP_DEFAULT unless the environment variable TT_RIVER_SNAP sets it at start (0
+## off, 1 SNAP_DEFAULT, 64 the snapped fall alone, any other number its rules); tests and probes
+## set it here, as given. Read once and kept.
 static func snap_flags() -> int:
 	if _snap_flags < 0:
 		var derive: Object = ClassDB.instantiate("TerraDerive")

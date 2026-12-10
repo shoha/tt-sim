@@ -219,8 +219,8 @@ struct River {
 	std::vector<SnapRec> snaps;
 };
 
-// Spike river-profile: the continuous river model's switch (process-wide, off by default) and its
-// entry points (terra_river_profile.cpp).
+// Spike river-profile: the continuous river model's switch (process-wide, on by default since card
+// river-ship; TT_RIVER_PROFILE=0 turns it off for A/B) and its entry points (terra_river_profile.cpp).
 void set_river_profile(bool on);
 bool river_profile_on();
 // Card river-snap2: the snapped fall's switches, a bit mask (0 off; acts on profile rivers only).
@@ -236,7 +236,8 @@ constexpr int SNAP_FREEZE = 8;
 constexpr int SNAP_EXIT = 16;
 constexpr int SNAP_TIMED = 32;
 // Card river-snap3: TT_RIVER_SNAP=1 alone gives the recommended set; SNAP_BARE in it (TT_RIVER_SNAP=64)
-// gives the snapped fall with no rule. set_river_snap takes its mask as given.
+// gives the snapped fall with no rule. set_river_snap takes its mask as given. Card river-ship: the
+// recommended set SNAP_DEFAULT is the default with the variable unset; TT_RIVER_SNAP=0 turns it off.
 constexpr int SNAP_BARE = 64;
 constexpr int SNAP_DEFAULT = SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE;
 void set_river_snap(int flags);

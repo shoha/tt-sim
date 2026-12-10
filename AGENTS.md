@@ -187,7 +187,9 @@ After editing files, format them so output matches project style. See `.cursor/r
   is `native/bin/libttscatter.windows.template_debug.x86_64.dll`, whose `version()` must read
   `ttscatter 11 curves water chunk fields wfield2 terra` (11 since card river-box: water_derive reads
   the hang key) or `test_scatter_native` fails, and `TerraDerive.version()` must read
-  `TerraCore.NATIVE_VERSION`, now `terra 50 the forming face pours` (card river-pour), `terra 49 the water ends at the brink` since card river-lip, `terra 48 the drape leaves its white to the face` since card river-box, `terra 41 the pool holds` since card
+  `TerraCore.NATIVE_VERSION`, now `terra 51 the river runs whole` (card river-ship: the continuous
+  river and the snapped fall, mask 15, are the default; `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` turn
+  them off for A/B), `terra 50 the forming face pours` since card river-pour, `terra 49 the water ends at the brink` since card river-lip, `terra 48 the drape leaves its white to the face` since card river-box, `terra 41 the pool holds` since card
   fall-pool (the held front stops carrying a held line on once the pen is down on the fall's foot
   ground, so no pit opens where a turning stroke never goes), before that `terra 40 the fall faces
   down the ledge` since card fall-face (a fall faces the ground's downhill across its lip, not the drawn

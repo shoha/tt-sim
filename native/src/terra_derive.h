@@ -151,11 +151,13 @@ public:
 	/// flow front never reverse between sends (set_held_hold, terra_stages.h).
 	void set_hold(bool on);
 	/// Spike river-profile: drawn rivers take the continuous profile model (terra_river_profile.cpp)
-	/// instead of today's reaches, lips and holds. Process-wide, off by default.
+	/// instead of the 190-line reaches, lips and holds. Process-wide, on by default (card river-ship);
+	/// TT_RIVER_PROFILE=0 turns it off at start, for A/B.
 	void set_river_profile(bool on);
 	bool river_profile() const;
 	/// Card river-snap2: the snapped fall's switches (terra_stages.h SNAP_*, a bit mask; 0 is off).
-	/// Process-wide; the environment variable TT_RIVER_SNAP sets it at start. For tests and probes.
+	/// Process-wide, SNAP_DEFAULT by default (card river-ship); the environment variable TT_RIVER_SNAP
+	/// overrides it at start (0 off). For tests and probes.
 	void set_river_snap(int64_t flags);
 	int64_t river_snap() const;
 	/// Card river-snap2: the snapped line and its falls for pen points `pts` (xz pairs) of half width

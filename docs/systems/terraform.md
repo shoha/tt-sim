@@ -146,7 +146,33 @@ low-falls tests pin.
   derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
   stations, every chord held within half a half-width), and its reaches are built from the pressed
   end (`anchored_down`), so a tip that grows never moves a level more than 12 m behind it and the
-  release lands 0 m2.
+  release lands 0 m2. (The reach grammar below is the generators' since card river-ship; a drawn
+  river takes the continuous profile, next bullet.)
+- **The continuous river and the snapped fall are the default** (card river-ship, owner board 223,
+  2026-12-10: "Merge it into the main game, snap on by default"; `terra 51 the river runs whole`).
+  A drawn river (18) is solved by `native/src/terra_river_profile.cpp`: its level is the ground under
+  the line less the freeboard, closed over gaps under `GAP_M` by a 1D morphological closing (so a
+  narrow trough is bridged at the LOWER rim's level, and a source beside one is an ordinary river end,
+  card river-gap) and taken as a running minimum, so it never climbs and has no reaches: on an even
+  slope it eases down in small steps with no fall record (up to 0.15; on 0.30 light records form),
+  and stands about 0.5 m under flat ground. A fall is a weighted record (`fall_w`, 0 at a 0.45 m drop
+  over the fall window, 1 at 1.05 m) with a plunge pool (`POOL_*`, `PLUNGE_PER_DROP` 0.3 of the drop).
+  The snapped fall (`SNAP_DEFAULT` = 15: `SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE`) decides a
+  fall as soon as the pen comes within the look-ahead of a ledge it heads for, from the stroke's
+  settled prefix and the ground only (peers derive the same fall): the brink pinned on the ledge's
+  edge line across from the deciding pen point, the run square down the cliff's own downhill whatever
+  the stroke's angle, one fall per ledge (a redraw over the same ledge reuses it) with a pool sized by
+  its drop, and nothing of a decided fall follows the pen afterwards. The painter reveals it over time
+  (`PainterFallLanding`; the carve hidden until its water reaches it, painter.md "A snapped fall's
+  carve arrives with its water"). The 190-line reach model is kept behind an escape hatch for A/B films
+  only: the environment variables `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` turn the profile and the
+  snapped fall off at process start (`TT_RIVER_SNAP=<mask>` picks rules; `TerraRiverProfile.set_enabled`
+  and `set_snap` from a test or a job). Both switches live in the native library, so every peer runs
+  the same model. Known open items (river-ship): a press at a tier's foot drawn up stands at the tier's
+  level (rule 1 below not met; `test_a_press_at_the_tier_s_foot_drawn_up_carves_too` pending), and on
+  the corpus east flank the painted field draws water at samples the derive holds dry
+  (`test_a_release_draws_its_preview_or_its_water_on_every_frame`'s lawn check and
+  `test_a_chute_s_painted_water_stands_in_the_derive_s_water` pending).
 - **The drawn order is the flow** (card river-direction, board item 171, the owner's rules of
   2026-12-06; `terra 30 drawn order flows`). Rule 1: a drawn river is never flipped, held or settled.
   Pressed on low ground and drawn up into high ground, it is carved through the high ground at the

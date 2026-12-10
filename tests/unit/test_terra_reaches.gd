@@ -4,7 +4,9 @@ extends GutTest
 ## between, not a ladder of 0.25 m steps. On uniform slopes the steps keep at least MIN_REACH_M
 ## apart and their count falls as the band widens; the corpus tributary's fall stays one tall fall;
 ## a steep flank is one fall at its lip. Every ground runs as the generators' course (kind 4) and as
-## the Water tool's drawn river (kind 18, card water-data-model W1b): one grammar.
+## the Water tool's drawn river (kind 18). Since card river-ship the drawn river is the continuous
+## profile, which has no reaches: its checks are the profile's grammar (no fall record on an even
+## slope, a level that never climbs or steps a fall's height, one record per tall fall).
 
 ## The reach rule's numbers (native/src/terra_stages.h).
 const MIN_REACH_M := 6.0
@@ -55,8 +57,20 @@ func test_uniform_slopes_step_rarely() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
 		return
-	for kind: int in KINDS:
-		_uniform_slopes(kind)
+	_uniform_slopes(TerraCore.RIVER)
+	# Card river-ship: the drawn river is the continuous profile, which has no reaches (its level
+	# follows the smoothed ground in small steps a few metres apart). Its grammar on the same slopes:
+	# no fall record up to 0.15, a level that never climbs, and no step of a fall's height. (On 0.30
+	# the drop over the fall window, 0.45 m, reaches the fall weight's floor FALL_W0_M: 56 light
+	# records along the line, measured at river-ship.)
+	for slope: float in [0.02, 0.05, 0.1, 0.15, 0.3]:
+		var r: Dictionary = _slope_derive(slope, TerraCore.RIVER_DRAWN).call("water_records")["rivers"][0]
+		if slope < 0.2:
+			assert_eq(int(r["falls"]), 0, "kind 18 slope %.2f: no fall record" % slope)
+		var lv: PackedFloat32Array = r["level"]
+		for k in range(1, lv.size()):
+			assert_gte(lv[k - 1] - lv[k], -1e-5, "kind 18 slope %.2f: never climbs" % slope)
+			assert_lt(lv[k - 1] - lv[k], FALL_MIN, "kind 18 slope %.2f: no fall-sized step" % slope)
 
 
 func _uniform_slopes(kind: int) -> void:
@@ -113,7 +127,18 @@ func _corpus_reaches(drawn: bool) -> void:
 		assert_lt(s, FALL_MIN, "the main river's steps are riffles")
 	var trib_steps: Array[float] = trib["steps"]
 	assert_gt(trib_steps.size(), 0, "the tributary steps")
-	assert_gte(trib_steps[0], 4.5, "the tributary's fall off the hill stays one tall fall")
+	if drawn:
+		# Card river-ship: the profile's fall off the hill is one weighted record over a continuous
+		# level (no one tall level step): one record, at least 4.5 m tall.
+		var falls: PackedFloat32Array = n.call("falls")
+		var tallest := 0.0
+		for k in range(0, falls.size() - 6, 7):
+			tallest = maxf(tallest, falls[k + 4] - falls[k + 5])
+		gut.p("drawn tributary: %d records, tallest %.2f m" % [int(rivers[1]["falls"]), tallest])
+		assert_eq(int(rivers[1]["falls"]), 1, "the drawn tributary's fall off the hill is one record")
+		assert_gte(tallest, 4.5, "and stays one tall fall")
+	else:
+		assert_gte(trib_steps[0], 4.5, "the tributary's fall off the hill stays one tall fall")
 	assert_lte(trib_steps.size(), 3, "below its fall the tributary has a step or two, not a ladder")
 	assert_eq(int(rivers[1]["falls"]), _count_falls(trib_steps), "every tall step is a record")
 	gut.p("corpus (drawn %s): main %s, tributary %s" % [str(drawn), str(main), str(trib)])
@@ -137,7 +162,12 @@ func test_steep_flank_is_one_fall() -> void:
 		var steps: Array[float] = got["steps"]
 		gut.p("kind %d steep flank: %s" % [kind, str(got)])
 		assert_eq(_count_falls(steps), 1, "kind %d: the hill's flank is one fall" % kind)
-		assert_lte(steps.size(), 3, "kind %d: a fall and a riffle or two" % kind)
+		# Card river-ship: the drawn river (the profile) steps in small level steps below its fall,
+		# not in reaches; it holds one fall record instead.
+		if kind == TerraCore.RIVER_DRAWN:
+			assert_eq(int(d.call("water_records")["rivers"][0]["falls"]), 1, "kind 18: one record")
+		else:
+			assert_lte(steps.size(), 3, "kind %d: a fall and a riffle or two" % kind)
 
 
 ## The steps that are fall records: CHUTE_MAX_M or more (a lower one is a chute, card

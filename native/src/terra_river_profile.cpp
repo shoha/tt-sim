@@ -28,9 +28,14 @@
 namespace terra {
 
 namespace {
-// Off by default; the environment variable TT_RIVER_PROFILE turns it on from the start (the spike's
-// test run with the model on).
-std::atomic<bool> g_profile{ std::getenv("TT_RIVER_PROFILE") != nullptr };
+// On by default (card river-ship, owner board 223: the continuous river is the game's model). The
+// environment variable TT_RIVER_PROFILE=0 turns it off from the start, an escape hatch for A/B films
+// against the 190-line reach model; any other value leaves it on.
+bool profile_env() {
+	const char *v = std::getenv("TT_RIVER_PROFILE");
+	return v == nullptr || std::atoi(v) != 0;
+}
+std::atomic<bool> g_profile{ profile_env() };
 
 // The line's smoothing half window along the pen's arc.
 constexpr double PROFILE_SMOOTH_M = 1.5;
@@ -254,14 +259,18 @@ constexpr double SHAPE_TURN_M = 0.4;
 // reveal over time is the painter's (PainterFallLanding).
 // Card river-snap2: a bit mask of SNAP_* (terra_stages.h); a number adds its rules (TT_RIVER_SNAP=63
 // every rule); any other value is 1. Card river-snap3: TT_RIVER_SNAP=1 alone is the recommended set
-// SNAP_DEFAULT; SNAP_BARE (64) asks for the snapped fall with no rule, for A/B.
+// SNAP_DEFAULT; SNAP_BARE (64) asks for the snapped fall with no rule, for A/B. Card river-ship: unset
+// is SNAP_DEFAULT too (the game's model), and TT_RIVER_SNAP=0 turns the snapped fall off for A/B.
 int snap_env() {
 	const char *v = std::getenv("TT_RIVER_SNAP");
 	if (v == nullptr) {
-		return 0;
+		return SNAP_DEFAULT;
 	}
 	const int f = std::max(std::atoi(v), 0);
-	if (f <= SNAP_ON) {
+	if (f == 0) {
+		return 0;
+	}
+	if (f == SNAP_ON) {
 		return SNAP_DEFAULT;
 	}
 	return (f & ~SNAP_BARE) | SNAP_ON;

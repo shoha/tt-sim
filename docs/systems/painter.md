@@ -4006,7 +4006,7 @@ Only on the grid path (the terraforming core's ground); chunks and GLB maps are 
 
 ### A snapped fall's carve arrives with its water (card river-snapground, 2026-12-09; look-pending)
 
-Under TT_RIVER_SNAP the derive lands a decided fall's whole carve (lip notch, face run, plunge pool) in
+With the snapped fall (the default since card river-ship) the derive lands a decided fall's whole carve (lip notch, face run, plunge pool) in
 one frame while its water pours in over SNAP_POUR_S, so the bare dug ground showed ahead of the water.
 The ground grid now hides the carve until the pour reaches it, on screen only: PainterFallLanding
 drives the gr_* uniforms of ground_grid.gdshaderinc (GroundGrid.reveal, every bound material: terrain,
@@ -4018,6 +4018,16 @@ a pool sample once the foot's bloom ring passes it. gorge_wall and the wet dress
 take the same share, so the unreached carve keeps dry, unwalled ground. When the pour ends gr_on goes
 off and the heights are the derive's (settled frames unchanged); the document, the derive and the water
 field are untouched, so peers are unaffected.
+
+Since card river-ship (2026-12-10) the continuous river and the snapped fall (mask 15: snap, pinned edge,
+one pool per ledge, freeze) are the game's default, not a switch; the model and its rules are
+terraform.md "Drawn water". On the painter's side that means: a profile river's falls are weighted
+records the field's arc table draws (`TerraRiverProfile.paint_table`, the pool foam), a held landing
+that forms or moves a fall draws in its own frame on the main thread (`PainterWaterField.follow`,
+`_land_now`), and every decided fall pours in through `PainterFallLanding` with its carve hidden by
+the reveal above (the shade field held to the ground before the stroke, `shade_pre`, card river-snap3).
+`PainterFallLanding`'s unsnapped profile path (profile on, snap off) stays only for the A/B escape hatch
+`TT_RIVER_SNAP=0`.
 
 ## Earth banks (card look-banks, 2026-11-30; look-pending)
 

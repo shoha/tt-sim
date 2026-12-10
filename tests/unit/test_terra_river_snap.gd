@@ -22,11 +22,15 @@ const WEDGE_FIXTURE := "res://tests/fixtures/held_wedge_walk.bin"
 const AHEAD_CLEAR_M := 2.9
 
 var _derive: Object = null
+## The process's switches before this script (SNAP_DEFAULT since card river-ship), restored after
+## each test so later scripts in the shard run the game's model.
+var _snap_was := 0
 
 
 func before_all() -> void:
 	if not TerraCore.native_available():
 		return
+	_snap_was = TerraRiverProfile.snap_flags()
 	var doc := MapDocument.create_flat(CELLS, "grass", "v", 3)
 	var terra := TerraDoc.new()
 	terra.add(TerraCore.PLANE, PackedFloat32Array([0.0, 0.0, 0.0]))
@@ -35,7 +39,7 @@ func before_all() -> void:
 
 
 func after_each() -> void:
-	TerraRiverProfile.set_snap(0)
+	TerraRiverProfile.set_snap(_snap_was)
 
 
 ## The switch is the test's: off gives no snapped fall; on, the c stroke snaps one fall, and a

@@ -326,7 +326,7 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 50 the forming face pours";
+	return "terra 51 the river runs whole";
 }
 
 void TerraDerive::set_hold(bool on) {
