@@ -322,10 +322,10 @@ func test_tile_exports() -> void:
 	var tx: int = n.call("tiles_x")
 	for t: int in [0, tx + 1, int(n.call("tiles_y")) * tx - 1]:
 		var heights: PackedByteArray = n.call("tile_bytes", t, 4)
-		assert_eq(heights.size(), 66 * 66 * 4, "kind 4 is 66 x 66 R32F")
+		assert_eq(heights.size(), 66 * 66 * 16, "kind 4 is 66 x 66 RGBAF")
 		var ground: PackedByteArray = n.call("tile_bytes", t, 0)
 		for k in 66 * 66:
-			if heights.decode_u32(k * 4) != ground.decode_u32(k * 8):
+			if heights.decode_u32(k * 16) != ground.decode_u32(k * 8):
 				fail_test("tile %d: kind 4 is kind 0's ground" % t)
 				break
 		var fields: PackedByteArray = n.call("tile_bytes", t, 5)

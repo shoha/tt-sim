@@ -9,8 +9,10 @@ extends Node3D
 ## UV holds each vertex's global derive sample. The vertex shader (shaders/ground_grid.gdshaderinc,
 ## in the Classic ground's include, the painted ground's body and the back-face caster) moves each
 ## vertex to its height and normal from the derive's tiles, held in two Texture2DArrays with a
-## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 R32F) and the rule fields
-## the chunks carried in UV2 (kind 5, 34 x 34 RGF on the document grid).
+## layer per tile: the heights (TerraDerive.tile_bytes kind 4, 66 x 66 RGBAF: H2, then the level
+## of the water that carved the sample and the ground before the carve, which the painted ground's
+## gorge walls read, card river-walls) and the rule fields the chunks carried in UV2 (kind 5,
+## 34 x 34 RGF on the document grid).
 ##
 ## A landing (TerraBridge.heights_only: a held frame or a settle) re-uploads only the layers of the
 ## tiles whose heights or rule fields changed (upload(): Image.create_from_data and
@@ -28,6 +30,10 @@ extends Node3D
 
 ## The derive's shade texels changed over a document rect (shade(); read `derive` only in the call).
 signal shade_changed(rect: Rect2i, derive: RefCounted)
+## A pouring fall's carve reveal began (reveal() with gr_on true: `xz` its record, `r` its region)
+## or ended (`on` false). PainterGroundField lights the unrevealed ground from its form before the
+## carve (card river-snap3).
+signal pour_changed(on: bool, xz: Vector2, r: float)
 
 const NAME := "GroundGrid"
 const TILE_PREFIX := "GridTile"
@@ -52,6 +58,8 @@ static var enabled := true
 ## True leaves the tiles next to water out of air_range()'s low with the wet ones (wet_reach);
 ## false leaves out only the tiles water stands in. A switch for A/B looks, never set by the game.
 static var air_skips_shoulders := true
+## The layers the global live_wet_tex was last set to (_bind_plant_wet).
+static var _plant_wet: Texture2DArray = null
 
 ## A fed held stroke's live heights (HeightEditor.external_derived: the document's grid, the
 ## derive's heights the document takes at the stroke's end), shared by reference while the stroke
@@ -148,8 +156,23 @@ static func bind(material: ShaderMaterial, grid: GroundGrid) -> void:
 		grid._wet_bound.append(material)
 
 
+## Sets a pouring fall's carve reveal (the gr_* uniforms of shaders/ground_grid.gdshaderinc, card
+## river-snapground) on every material that draws the tiles: `values` by uniform name. Display only.
+func reveal(values: Dictionary) -> void:
+	for material in _wet_bound:
+		if is_instance_valid(material):
+			for key: StringName in values:
+				material.set_shader_parameter(key, values[key])
+	if values.has(&"gr_on"):
+		pour_changed.emit(
+			bool(values[&"gr_on"]), values.get(&"gr_xz", Vector2.ZERO), values.get(&"gr_r", 0.0)
+		)
+
+
 ## Re-uploads the wet dressing's layer of every tile document rect `rect`
-## touches from `derive` (made whole on the first call). Returns the layers uploaded.
+## touches from `derive` (made whole on the first call). Once made, every landing keeps them up to
+## date (TerraBridgeLive._follow_tiles, has_wet), so a press uploads only what changed since the
+## last landing. Returns the layers uploaded.
 func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
 	if _wet == null:
 		var images: Array[Image] = []
@@ -167,9 +190,23 @@ func upload_wet(rect: Rect2i, derive: RefCounted) -> int:
 	return tiles.size()
 
 
+## True once the wet layers are made (they then follow every landing).
+func has_wet() -> bool:
+	return _wet != null
+
+
+## The wet dressing's layers made from `derive` at map load (PainterWaterWarm, card river-press) and
+## the plants' global pointed at them, so the first press makes no array and sets no global texture.
+func prime_wet(derive: RefCounted) -> void:
+	if _wet == null and derive != null and WaterGrid.reuse:
+		upload_wet(Rect2i(), derive)
+
+
 ## The bound materials read the wet dressing from upload_wet()'s layers (`on`) or from their
 ## whole-map texture.
 func set_wet_tiles(on: bool) -> void:
+	if on == _wet_on and WaterGrid.reuse:
+		return  # every press asks again; a set parameter rebuilds the material's uniform set
 	_wet_on = on
 	for m in _wet_bound:
 		m.set_shader_parameter(&"grid_wd_on", on and _wet != null)
@@ -179,9 +216,13 @@ func set_wet_tiles(on: bool) -> void:
 ## The plants' held give-way reads the same layers (probe water-giveway-2, the global live_wet_tex
 ## in shaders/live_water_hide.gdshaderinc, read only while the live water's grid is on): bound once
 ## at the press or when the layers are first made, refilled in place by upload_wet.
+## Set only when the layers change (card river-press): setting a global texture, even to the same
+## array, marks every plant material that reads it dirty (WaterGrid.reuse).
 func _bind_plant_wet() -> void:
-	if _wet_on and _wet != null:
+	var on := _wet_on or WaterGrid.reuse  # the plants read it only while live_water_b.y is on
+	if on and _wet != null and (_wet != _plant_wet or not WaterGrid.reuse):
 		RenderingServer.global_shader_parameter_set(&"live_wet_tex", _wet)
+		_plant_wet = _wet
 
 
 func _exit_tree() -> void:
@@ -467,7 +508,7 @@ func _build(derive: RefCounted, material: ShaderMaterial) -> void:
 func _image(derive: RefCounted, t: int, kind: int) -> Image:
 	var bytes: PackedByteArray = derive.call("tile_bytes", t, kind)
 	if kind == KIND_HEIGHTS:
-		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RF, bytes)
+		return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGBAF, bytes)
 	return Image.create_from_data(FIELDS_APRON, FIELDS_APRON, false, Image.FORMAT_RGF, bytes)
 
 

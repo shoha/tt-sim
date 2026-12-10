@@ -817,6 +817,11 @@ func end(brush: BrushTool) -> void:
 					line, ground_reader(brush.editor), brush.ray_slant, brush.editor.map_scale()
 				)
 				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
+			elif brush.editor.terra.water_live.keeps_held():
+				# Card river-gesture: a line under the minimum keeps the pool it showed while held
+				# (the stub at the press, TerraWaterLive.river_data). It used to vanish on release
+				# with no word: the live view promised water the release dropped.
+				brush.editor.terra.water_live.end_river(line, radius(brush.get_radius()))
 			else:
 				brush.editor.terra.water_live.cancel()
 		reset()

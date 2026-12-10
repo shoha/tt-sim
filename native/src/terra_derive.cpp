@@ -326,7 +326,57 @@ Dictionary TerraDerive::tile_collision(int64_t tile, int64_t stride) const {
 }
 
 String TerraDerive::version() const {
-	return "terra 36 lower bank keeps the ledge";
+	return "terra 51 the river runs whole";
+}
+
+void TerraDerive::set_hold(bool on) {
+	::set_held_hold(on);
+}
+
+void TerraDerive::set_river_profile(bool on) {
+	::set_river_profile(on);
+}
+
+bool TerraDerive::river_profile() const {
+	return ::river_profile_on();
+}
+
+void TerraDerive::set_river_snap(int64_t flags) {
+	::set_river_snap(int(flags));
+}
+
+int64_t TerraDerive::river_snap() const {
+	return ::river_snap_flags();
+}
+
+Dictionary TerraDerive::snap_preview(const PackedFloat32Array &pts, double hw) const {
+	Dictionary out;
+	Array falls;
+	River r;
+	r.hw = hw;
+	r.raw.assign(pts.ptr(), pts.ptr() + pts.size());
+	PackedFloat32Array line;
+	if (river_snap_flags() != 0 && !H0.empty() && pts.size() >= 4) {
+		snap_line(r, g, H0.data());
+		for (const SnapRec &s : r.snaps) {
+			Dictionary d;
+			d["bx"] = s.bx;
+			d["bz"] = s.bz;
+			d["fx"] = s.fx;
+			d["fz"] = s.fz;
+			d["foot"] = s.foot;
+			d["top"] = s.top;
+			d["k"] = s.k;
+			falls.push_back(d);
+		}
+		for (int k = 0; k < r.l.n(); k++) {
+			line.push_back(float(r.l.x[k]));
+			line.push_back(float(r.l.z[k]));
+		}
+	}
+	out["line"] = line;
+	out["falls"] = falls;
+	return out;
 }
 
 double TerraDerive::fall_level(double x, double top, double bottom, double depth) const {
@@ -673,6 +723,12 @@ void TerraDerive::solve_water(Pass &ps) {
 			r.chute = o->chute;
 			r.fill = o->fill;
 			r.falls = o->falls;
+			r.profile = o->profile;
+			r.fw = o->fw;
+			r.phw = o->phw;
+			r.pdepth = o->pdepth;
+			r.pool = o->pool;
+			r.tip_held = o->tip_held;
 		}
 		if (!o) {
 			river_moved[ri] = 1;
@@ -686,8 +742,11 @@ void TerraDerive::solve_water(Pass &ps) {
 		// (or a new width or depth) marks the whole river, old and new (set_prim seeded neither).
 		int common = r.l.n();
 		if (!same_shape) {
+			// Card river-snap2: a snapped line (snap_line) leaves the drawn one by metres (the run down the
+			// cliff, the pool, the lower river's join), so its change is not local to the drawn change: the
+			// extend case kept a dry patch of the first stroke's pool that a fresh derive fills.
 			bool local = o->flipped == r.flipped && o->hw == r.hw && o->depth == r.depth && o->drawn.n() >= 2 &&
-					r.drawn.n() >= 2;
+					r.drawn.n() >= 2 && o->snaps.empty() && r.snaps.empty();
 			river_moved[ri] = 1;
 			falls_changed = true;
 			if (!local) {
@@ -1419,6 +1478,15 @@ Dictionary TerraDerive::derive_now() {
 			u = u.unite(c);
 		}
 		out["h2_rect"] = u.empty() ? Rect2i() : Rect2i(u.x0, u.y0, u.x1 - u.x0, u.y1 - u.y0);
+		// The displaced grid's heights layer (tile_bytes kind 4) also carries the carve's level and the
+		// ground before it (card river-walls): its changed region adds LN's, H0's and H1's.
+		Rect gu = u;
+		for (int a : { int(A_LN), int(A_H0), int(A_H1) }) {
+			for (const Rect &c : ps.changed[a].t) {
+				gu = gu.unite(c);
+			}
+		}
+		out["grid_rect"] = gu.empty() ? Rect2i() : Rect2i(gu.x0, gu.y0, gu.x1 - gu.x0, gu.y1 - gu.y0);
 		// The bridge's paint region: every tile's changed PI or PW sub-rect.
 		Rect pu;
 		for (int a : { int(A_PI), int(A_PW) }) {
@@ -1470,6 +1538,10 @@ int64_t TerraDerive::tiles_y() const {
 	return g.ty;
 }
 
+// The least the water's carve lowers a sample (m) for kind 4 to name its level: a bank the carve
+// barely touched is no carved wall.
+static constexpr float CARVE_MARK_M = 0.02f;
+
 PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 	constexpr int L = TILE + 2;
 	PackedByteArray out;
@@ -1498,7 +1570,7 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 		}
 		return out;
 	}
-	int bpp = kind == 0 || kind == 3 || kind == 7 ? 8 : 4;
+	int bpp = kind == 4 ? 16 : (kind == 0 || kind == 3 || kind == 7 ? 8 : 4);
 	out.resize(L * L * bpp);
 	uint8_t *w = out.ptrw();
 	int ox = int(tile % g.tx) * TILE - 1, oy = int(tile / g.tx) * TILE - 1;
@@ -1514,7 +1586,14 @@ PackedByteArray TerraDerive::tile_bytes(int64_t tile, int64_t kind) const {
 			} else if (kind == 1) {
 				std::memcpy(p, &CT[o * 4], 4);
 			} else if (kind == 4) {
-				std::memcpy(p, &H2[o], 4);
+				// The displaced grid's heights, and what the painted ground's gorge walls read (card
+				// river-walls): the level of the water that carved the sample (its bank's LN, only
+				// where the carve lowered the ground) and the ground before the carve, so a wall
+				// knows its height over the water and how deep the river cut there.
+				const bool reach = !LN.empty() && LN[o] > NO_LEVEL * 0.5f;
+				const bool cut = !H0.empty() && !H1.empty() && H1[o] < H0[o] - CARVE_MARK_M;
+				const float v[4] = { H2[o], reach && cut ? LN[o] : NO_LEVEL, H0.empty() ? H2[o] : H0[o], 0.0f };
+				std::memcpy(p, v, 16);
 			} else if (kind == 7) {
 				// The water layer (WaterGrid): the level a vertex stands at, its depth.
 				const float depth = std::max(WL[o] - H2[o], 0.0f);
@@ -1852,9 +1931,37 @@ Dictionary TerraDerive::water_records() const {
 		d["id"] = r.id;
 		PackedFloat32Array lv;
 		for (float v : r.level) {
-			lv.push_back(v);
+			// A profile river's level is continuous; the bridge's bodies (gameplay's water, one per run
+			// of equal levels) read it floored to PROFILE_BODY_M, so a river is a few bodies, not one per
+			// point. The carve, WL and the painted field read the continuous line ("chute").
+			lv.push_back(r.profile ? float(std::floor(v / PROFILE_BODY_M) * PROFILE_BODY_M) : v);
 		}
 		d["level"] = lv;
+		d["profile"] = r.profile;
+		if (r.profile) {
+			PackedFloat32Array fw, widths, pool;
+			for (size_t k = 0; k < r.fw.size(); k++) {
+				fw.push_back(r.fw[k]);
+				widths.push_back(r.phw[k]);
+				pool.push_back(r.pool[k]);
+			}
+			d["fall_weight"] = fw;
+			d["widths"] = widths;
+			d["pool"] = pool;
+			// Spike river-sketch: the river's own fall records (falls()' 7 floats each) and their weights.
+			PackedFloat32Array own, weights;
+			for (const Fall &f : r.falls) {
+				for (double v : { f.x, f.z, f.tx, f.tz, f.top, f.bottom, f.width }) {
+					own.push_back(float(v));
+				}
+				weights.push_back(float(f.weight));
+			}
+			d["own_falls"] = own;
+			d["fall_w"] = weights;
+			// Card river-gap: how far the ground past the tip holds the level (River::tip_held); the
+			// painted field's drape pours the round end over a face only by the rest.
+			d["tip_held"] = r.tip_held;
+		}
 		d["falls"] = int64_t(r.falls.size());
 		// The downstream line the levels belong to, and the half width.
 		PackedFloat32Array pts;
@@ -1871,6 +1978,8 @@ Dictionary TerraDerive::water_records() const {
 		d["ahead_used"] = r.ahead_used;
 		// True when a held frame's line was ended at the lip of the face its pen is on (held_face).
 		d["face_held"] = r.face_held;
+		// True when a held frame's line was carried on past the pen down a face (card fall-flow).
+		d["flow_extended"] = r.flow_extended;
 		// Per point of the line: the ground top a filled gap raises it to (GAP_M), or NAN; empty when
 		// the course crosses no filled gap.
 		PackedFloat32Array gap_fill;
@@ -1929,8 +2038,14 @@ PackedFloat32Array TerraDerive::river_course(int64_t kind, const PackedFloat32Ar
 
 void TerraDerive::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("river_course", "kind", "data"), &TerraDerive::river_course);
+	ClassDB::bind_method(D_METHOD("set_river_snap", "flags"), &TerraDerive::set_river_snap);
+	ClassDB::bind_method(D_METHOD("river_snap"), &TerraDerive::river_snap);
+	ClassDB::bind_method(D_METHOD("snap_preview", "pts", "hw"), &TerraDerive::snap_preview);
 	ClassDB::bind_method(D_METHOD("dab_pond_us"), &TerraDerive::dab_pond_us);
 	ClassDB::bind_method(D_METHOD("version"), &TerraDerive::version);
+	ClassDB::bind_method(D_METHOD("set_hold", "on"), &TerraDerive::set_hold);
+	ClassDB::bind_method(D_METHOD("set_river_profile", "on"), &TerraDerive::set_river_profile);
+	ClassDB::bind_method(D_METHOD("river_profile"), &TerraDerive::river_profile);
 	ClassDB::bind_method(D_METHOD("fall_level", "x", "top", "bottom", "depth"), &TerraDerive::fall_level);
 	ClassDB::bind_method(D_METHOD("setup", "w", "h", "extent"), &TerraDerive::setup);
 	ClassDB::bind_method(D_METHOD("set_threads", "n"), &TerraDerive::set_threads);

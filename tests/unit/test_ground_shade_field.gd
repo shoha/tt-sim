@@ -47,6 +47,32 @@ func test_update_of_a_dirty_rect_equals_a_full_bake() -> void:
 	assert_true(field.bytes() == _baked(doc).bytes(), "update equals a full bake, bit for bit")
 
 
+## Card river-snap3: a field holding a carve's texels (copied from the derive, the document still
+## the ground before it) rebakes the document's form inside a rect into a clone; the field itself
+## keeps its texels.
+func test_restaged_rebakes_the_document_inside_the_rect_into_a_clone() -> void:
+	var doc := _document(_hills)
+	var before := _baked(doc).bytes()
+	var carved := _document(_hills)
+	var rect := Rect2i(50, 30, 28, 26)
+	var middle := carved.sample_to_world(Vector2(rect.get_center()))
+	var pit := func(p: Vector2, h: float) -> float:
+		return h - 1.5 * exp(-p.distance_squared_to(middle) / 4.0)
+	_apply(carved, rect, pit)
+	var field := _baked(doc)
+	field._bytes = _baked(carved).bytes().duplicate()
+	var held := field.bytes().duplicate()
+	var pre := field.restaged(doc, rect.grow(GroundShadeField.REACH))
+	assert_true(field.bytes() == held, "the field keeps its carved texels")
+	assert_not_null(pre.texture(), "the clone has its own texture")
+	var same := true
+	for z in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var o := (z * field.width + x) * 8
+			same = same and pre.bytes().slice(o, o + 8) == before.slice(o, o + 8)
+	assert_true(same, "inside the rect the clone is the document's form, bit for bit")
+
+
 func test_update_at_the_map_corner_and_over_a_wider_rect_equals_a_full_bake() -> void:
 	var doc := _document(_hills)
 	var field := _baked(doc)

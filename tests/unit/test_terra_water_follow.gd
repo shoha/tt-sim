@@ -12,7 +12,20 @@ const MAX_FRAMES := 600
 const DABS := 24
 const STRESS := 40
 ## A follow job's input keys (PainterWaterField._start_source_job), sorted.
-const INPUT_KEYS := ["arrival", "doc", "now", "rect", "sample", "settled", "snap", "source"]
+const INPUT_KEYS := [
+	"arrival",
+	"band",
+	"doc",
+	"instant",
+	"now",
+	"rect",
+	"sample",
+	"seq",
+	"settled",
+	"snap",
+	"source",
+	"timed",
+]
 const KEYS: Array[String] = [
 	"w", "ew", "depth", "energy", "steep", "shore", "lateral", "flow_u", "foot", "owner"
 ]
@@ -20,6 +33,7 @@ const KEYS: Array[String] = [
 
 func after_each() -> void:
 	TerraCore.switch_override = null
+	PainterWaterPack.verify = false
 
 
 func _settle(s: TerraSession, wf: PainterWaterField) -> bool:
@@ -122,6 +136,10 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 	var c: TerraCorpus = m[2]
 	var doc: MapDocument = m[3]
 	var bridge := s.bridge as TerraBridge
+	# Card river-perf: every follow's band of the textures, blitted in, equals the whole pack.
+	PainterWaterPack.verify = true
+	PainterWaterPack.checked = 0
+	PainterWaterPack.mismatches = 0
 	var wf := PainterWaterField.new()
 	assert_true(wf.attach(root, _material()), "the field draws the map")
 	assert_not_null(wf.source, "a section map's field comes from the derive")
@@ -143,7 +161,11 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 		var before := wf.field.depth
 		assert_eq(bridge.held({"op": "append", "id": id, "data": _dab(c, k)}), id)
 		takes.append(float(wf.timings.get("take", 0.0)))
-		followed += 1 if wf.updating() else 0
+		# Card river-ship: with the continuous river (the default) the raise across the corpus rivers
+		# forms a fall on its first dabs, and a held landing that forms a fall draws in its own frame
+		# on the main thread (PainterWaterField.follow, _land_now): handed over as surely as a job.
+		var forming: bool = wf.source.get("fall_forming") == true
+		followed += 1 if wf.updating() or forming or wf.field.depth != before else 0
 		# Headless frames outrun the worker: every other frame waits for its landing, the rest go on
 		# while it runs (the follows meanwhile merge into one).
 		for i in 100 if k % 2 == 0 else 1:
@@ -184,6 +206,9 @@ func test_the_water_follows_a_held_raise_and_lands_as_a_build() -> void:
 	assert_true(await _settle(s, wf), "the release lands")
 	wf.finish_update()
 	_equals_build(wf, s.settled_derive(), doc, "the release")
+	_report("bands checked %d, differing %d" % [PainterWaterPack.checked, PainterWaterPack.mismatches])
+	assert_gt(PainterWaterPack.checked, 0, "the follows packed bands")
+	assert_eq(PainterWaterPack.mismatches, 0, "every band merged equals the whole pack")
 	wf.detach()
 	assert_null(bridge.water_view(), "a detached field lets the bridge go")
 	root.free()
@@ -215,9 +240,12 @@ func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 	var checked := 0
 	var bad := 0
 	var reads := 0
+	var at_once := 0
 	for k in STRESS:
 		bridge.held({"op": "append", "id": id, "data": _dab(c, 1 + k % (DABS - 1))})
 		if not wf.updating():
+			# Card river-ship: a frame forming a fall lands on the main thread (no job to race).
+			at_once += 1 if wf.source.get("fall_forming") == true else 0
 			await _settle(s, wf)
 			continue
 		started += 1
@@ -241,11 +269,17 @@ func test_back_to_back_follows_share_no_dictionary_with_the_worker() -> void:
 			landed += 1
 		await _settle(s, wf)
 	gut.p(
-		"stress: %d follows started, %d landed (%d checked on completion), %d waiting reads"
-		% [started, landed, checked, reads]
+		(
+			"stress: %d follows started, %d forming at once, %d landed (%d checked on completion), "
+			+ "%d waiting reads"
+		)
+		% [started, at_once, landed, checked, reads]
 	)
-	assert_gt(started, STRESS / 2, "the held frames start jobs")
-	assert_gt(checked, STRESS / 4, "completed jobs were checked before landing")
+	# Card river-ship: the frames forming a fall land at once (the 190 model formed none here), so
+	# the jobs are the rest: the held frames start jobs or land at once, and the jobs are checked.
+	assert_gt(started + at_once, STRESS / 2, "the held frames start jobs or land a forming fall")
+	assert_gt(started, 0, "the held frames start jobs")
+	assert_gte(checked * 2, started, "completed jobs were checked before landing")
 	assert_eq(bad, 0, "every input stayed read-only and every output has ms and a Rect2i changed")
 	wf.detach()
 	root.free()

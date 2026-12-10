@@ -175,6 +175,18 @@ uniform bool arr_on = false;
 // The p_clock every rise has finished by (PainterWaterArrival.end_t): past it nothing is fetched.
 uniform float arr_end = 0.0;
 uniform sampler2D fld_arr : filter_nearest, repeat_disable, hint_default_black;
+// A new fall pouring in (PainterFallLanding, card fall-pour): within fl_r of the fall's record (fl_xz),
+// above the foot (fl_bot), the curtain draws nothing below a ragged front at height fl_front that runs
+// from the lip down past the foot, and white at the front's leading edge; the pool's white (near
+// fl_bot) blooms out from fl_foot as fl_bloom goes 0 to 1, and so does its water (card fall-form:
+// shown at once it stood detached below the bare face, cut by a hard level line).
+uniform bool fl_on = false;
+uniform vec2 fl_xz = vec2(0.0);
+uniform vec2 fl_foot = vec2(0.0);
+uniform float fl_r = 4.0;
+uniform float fl_bot = 0.0;
+uniform float fl_front = -1000.0;
+uniform float fl_bloom = 1.0;
 // PainterWaterArrival.RISE_S: one sample's rise (smoothstep in time).
 const float ARR_RISE_S = 0.3;
 // PainterWaterArrival.EDGE_M: the arriving water fades in as its rising level comes from this far
@@ -433,11 +445,46 @@ varying vec4 v_f2;
 // field's own ground: a bare bank is the lap's edge, not a second white line along it.
 const float WRAP_LIFT_LO = 0.06;
 const float WRAP_LIFT_HI = 0.16;
+// Card river-dome: the field knows its ground only on its grid, so where that ground is steep the
+// bilinear read at the hit lies up to a cell's change of it off the real rock: the lift threshold
+// rises by WRAP_STEEP_K times the ground's change over one cell there. Without it a fall's curtain
+// drew a dashed white hairline down its side, the wrap firing on the gorge wall behind it.
+const float WRAP_STEEP_K = 1.5;
 varying flat float v_rings;
 varying float v_wob;
 // The white water: how much the energy whitens, the blob size (m).
 uniform float p_white = 1.0;
 uniform float p_blob_m = 0.9;
+// Card river-curtain: ONE face look from the geometry. Where the surface runs steeply (the field's
+// curtain share: its own slope, or its height over the lower ground beside it, WaterField.hang_share)
+// the face's white is the curtain's whatever the energy says, from the first frame a sheet hangs over
+// a drop; the energy (a fall's record) only adds the brink and the foot. 0 is the old look (A/B only:
+// TT_CURTAIN_OLD=1).
+uniform float p_face_geo = 1.0;
+// Card river-box: the lap keeps off a facet that stands up, fading out as the facet's normal tilts
+// from LAP_UP_HI to LAP_UP_LO of vertical (a curtain's side wall).
+const float LAP_UP_LO = 0.35;
+const float LAP_UP_HI = 0.7;
+// The share of the energy a geometric face keeps (the old face 0.62).
+const float FACE_KEEP_GEO = 0.85;
+// A geometric face's body: how far its wash turns to aerated water (the lit tone toward the foam by
+// FACE_BODY_FOAM) and the opacity it holds at least.
+const float FACE_BODY_FOAM = 0.55;
+const float FACE_BODY_TINT = 0.6;
+const float FACE_BODY_A = 0.88;
+// Card river-milk: the milky body and the wider white are the FORMING face's look (no glassy box
+// while the record is young); as the fall's energy comes up with its record the face relaxes,
+// continuously, toward the settled look: luminous blue-teal water between bold white columns. The
+// settle weight is the field's energy on the face (fa.y, before the shore fade) from FACE_SETTLE_LO
+// to FACE_SETTLE_HI; a settled face keeps FACE_BODY_SETTLED of the body and FACE_KEEP_SETTLED of
+// the energy (the old face 0.62), and its body turns from the milky tone to a luminous teal (the lit
+// tone toward the shallow one by FACE_TEAL_SHALLOW): bright water between the columns, neither milk
+// nor the cliff showing grey through glass.
+const float FACE_SETTLE_LO = 0.35;
+const float FACE_SETTLE_HI = 0.9;
+const float FACE_BODY_SETTLED = 0.5;
+const float FACE_KEEP_SETTLED = 0.62;
+const float FACE_TEAL_SHALLOW = 0.4;
 // Live water (card water-tiles-build, WaterGrid): a tile of a held Water stroke's water drawn with
 // this material. wg_on per instance (only the grid's tiles); wg_layers the derive's kind 7 layer
 // per tile (R the level, G the depth), wg_tiles_x the derive's tiles across. The vertex stands at
@@ -884,7 +931,9 @@ if (fieldv) {
 		arr_rem = arr_remaining(v_mp);
 	}
 	fa.x -= arr_rem;
-	float arr_a = arr_rem > 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
+	// Receding water (a drop, arr_rem under 0: card fall-recede) fades out by the same edge as its
+	// shown depth sinks under the bed; water that stays wet never reaches it.
+	float arr_a = arr_rem != 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
 	float posterise = POSTERISE * (1.0 - smoothstep(0.0, ARR_SOFT_M, arr_rem));
 	// ---- Foot rule (card painter-water-foot-spike) -----------------------------------------------
 	// fd: the signed arc distance to the fall's foot (negative on the face, positive in the plunge
@@ -1308,6 +1357,16 @@ if (fieldv && (shade_opt & 4) != 0) {
 	x = mix(x, mix(p_lit, p_foam, 0.4), foot_w * 0.24);
 	a = max(a, foot_w * 0.48);
 #endif
+	// Card river-curtain: a face is aerated water by its geometry (the curtain share), a milky body
+	// under its white columns, so water hanging over a drop never reads as clear glass with the cliff
+	// showing through it, however deep it stands there (a forming fall's sheet stood a metre off its
+	// face: a glassy box with white outlines for 0.2 s).
+	float face_settle = smoothstep(FACE_SETTLE_LO, FACE_SETTLE_HI, clamp(fa.y * p_white, 0.0, 1.0));
+	float face_body = curtain * p_face_geo * mix(1.0, FACE_BODY_SETTLED, face_settle);
+	// (card river-milk: the forming face milky, the settled one luminous teal; see FACE_SETTLE_*)
+	vec3 face_tone = mix(mix(p_lit, p_foam, FACE_BODY_FOAM), mix(p_lit, p_shallow, FACE_TEAL_SHALLOW), face_settle);
+	x = mix(x, face_tone, face_body * FACE_BODY_TINT);
+	a = max(a, face_body * FACE_BODY_A);
 
 	// ---- Whites -----------------------------------------------------------------------------
 	float foam_k = clamp(foam_strength, 0.5, 1.5);
@@ -1546,7 +1605,11 @@ if (fieldv && (shade_opt & 4) != 0) {
 		vec3 hit = (INV_VIEW_MATRIX * vec4(scene_view, 1.0)).xyz;
 		vec2 tch = (hit.xz - p + v_mp - fld_origin) * fld_inv_step + 0.5;
 		float lift = texture(fld_a, tch / fld_dim).r - (world_pos.y - hit.y);
-		edge_foam *= smoothstep(WRAP_LIFT_LO, WRAP_LIFT_HI, lift);
+		// The ground's change over a cell there (central differences, two cells apart).
+		float gx = texture(fld_a, (tch + vec2(1.0, 0.0)) / fld_dim).r - texture(fld_a, (tch - vec2(1.0, 0.0)) / fld_dim).r;
+		float gz = texture(fld_a, (tch + vec2(0.0, 1.0)) / fld_dim).r - texture(fld_a, (tch - vec2(0.0, 1.0)) / fld_dim).r;
+		float bed_err = WRAP_STEEP_K * 0.5 * length(vec2(gx, gz));
+		edge_foam *= smoothstep(WRAP_LIFT_LO + bed_err, WRAP_LIFT_HI + bed_err, lift);
 	}
 #endif
 #endif
@@ -1565,6 +1628,17 @@ if (fieldv && (shade_opt & 4) != 0) {
 #endif
 	edge_foam *= edge_band;
 	shore_foam *= edge_band;
+	// Card river-box: the lap is a ribbon on lying water. A face has none (its walls are a hanging
+	// sheet's edge, not a shore: the lap drew thin white outlines round a forming fall's sheet and a
+	// pale line down a curtain's side wall), and neither has any facet of the mesh that stands up
+	// (the side wall's own curtain share is under 1; LAP_UP_* on the facet's normal, taken from the
+	// surface's screen derivatives). Under the old face look (p_face_geo 0) the lap is as it was.
+	vec3 facet_n = cross(dFdx(world_pos), dFdy(world_pos));
+	float facet_up = abs(facet_n.y) / max(length(facet_n), 1e-8);
+	if (fieldv) {
+		float lap_keep = (1.0 - curtain) * smoothstep(LAP_UP_LO, LAP_UP_HI, facet_up);
+		shore_foam *= mix(1.0, lap_keep, p_face_geo);
+	}
 	float foam = clamp(max(max(shore_foam, edge_foam), max(ring_cov, wake_cov)) * foam_k, 0.0, 1.0);
 	if (fieldv) {
 		// White water from the field's energy, ONE shape over a riffle, an inflow, a brink, a face
@@ -1581,8 +1655,14 @@ if (fieldv && (shade_opt & 4) != 0) {
 		// A fall's pool outside its zone stays calm: the flat's blobs pass through it, they do not
 		// fill it (inside the zone the weight is 1: the fall's own white, unchanged).
 		en *= mix(1.0, POOL_WHITE_K, foot_near * (1.0 - fz));
-		// On the face the white thins to streaks over glass; the brink and the foot keep it full.
-		float en_c = mix(en, en * 0.62, curtain);
+		// A face is white water by its geometry alone (see p_face_geo): not faded by the shore distance,
+		// since a hanging sheet's walls are its edge.
+		en = max(en, curtain * p_face_geo);
+		// On the face the white thins to streaks; the brink and the foot keep it full. The geometric face
+		// keeps more (FACE_KEEP_GEO): broad white columns with blue between from its first frame, where
+		// the old one drew thin streaks over glass until the foot's white floor came with the record.
+		float face_keep = mix(FACE_KEEP_GEO, FACE_KEEP_SETTLED, face_settle);
+		float en_c = mix(en, en * mix(0.62, face_keep, p_face_geo), curtain);
 		// A white floor on the lower face: the sheet breaks into foam towards the foot, and its reach
 		// below the foot is a tongue length that varies smoothly across the flow (a value noise, not a
 		// hash per column: a hash steps between columns and its edge ends in cusps) and drifts on the
@@ -1725,6 +1805,25 @@ if (fieldv && (shade_opt & 4) != 0) {
 		}
 	}
 	foam *= 1.0 - ice_k * 0.85 * (1.0 - open_water);
+	float fl_show = 1.0;
+	if (fl_on) {
+		// A new fall pouring in (see the fl_ uniforms): on the face nothing below the ragged front and
+		// a white head just above it; in the pool the ring opening out from the foot.
+		float fl_in = 1.0 - smoothstep(fl_r, fl_r + 1.0, length(world_pos.xz - fl_xz));
+		float fl_n = (wn_xz(world_pos.xz * 1.7, 5.0) - 0.5) * 0.5;
+		float fl_y = world_pos.y + fl_n;
+		float fl_face = smoothstep(fl_front - 0.1, fl_front + 0.1, fl_y);
+		float fl_head = fl_face * (1.0 - smoothstep(fl_front + 0.2, fl_front + 0.55, fl_y));
+		float fl_ring = fl_bloom * (fl_r + 0.5);
+		float fl_pool = (1.0 - smoothstep(fl_ring - 0.8, fl_ring, length(world_pos.xz - fl_foot) + fl_n)) * step(0.001, fl_bloom);
+		float fl_low = 1.0 - smoothstep(fl_bot + 0.15, fl_bot + 0.5, world_pos.y);
+		float fl_curtain = fl_in * (1.0 - fl_low);
+		foam = mix(foam, max(foam, fl_head) * fl_face, fl_curtain);
+		foam *= mix(1.0, fl_pool, fl_in * fl_low);
+		// The pool fills as the pour arrives (card fall-form): its water opens out with the ring
+		// instead of standing ready below the bare face, so the fall forms as one event.
+		fl_show = 1.0 - fl_curtain * (1.0 - fl_face) - fl_in * fl_low * (1.0 - fl_pool);
+	}
 	a = max(a, foam * 0.96);
 
 	// ---- Glints: ticks on the sun's side ------------------------------------------------------
@@ -1762,7 +1861,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 		glint *= 1.0 - hide;
 	}
 	// Arriving water draws nothing, white or wash, where its level has not reached the bed yet.
-	a *= arr_a;
+	a *= arr_a * fl_show;
+	glint *= fl_show;
 	float emit_k = clamp(max(foam, glint), 0.0, 1.0);
 	vec3 emit_col = mix(p_foam, p_glint, glint * step(foam, glint));
 	f_lit = x;

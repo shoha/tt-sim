@@ -46,6 +46,13 @@ const FLOW_SPEED := 0.8
 ## of one straight 4 % step: one slab, then two or three pieces). At 0.9 the step itself is white
 ## whatever the noise, and its carried tail (RIFFLE_CARRY_M) breaks into the blobs as it fades.
 const RIFFLE_WHITE := 0.9
+## Spike river-sketch3: a forming fall's front (front(); the native fall_front's FALL_FRONT_BACK_M
+## and FALL_FRONT_EDGE_M): the painted curtain and the carve under it stand whole behind it.
+const FRONT_BACK_M := 0.5
+const FRONT_EDGE_M := 0.25
+## Card river-sketch5: how many takes after a forming fall or a moved fall record held landings
+## still draw in their own frame (fall_forming).
+const FORMING_HOLD := 6
 
 ## The field: WaterField's arrays, filled from the derive.
 var field := WaterField.new()
@@ -56,6 +63,12 @@ var timings := {}
 ## The rivers of the last update: {"id", "points", "arc", "hw", "depth", "widths", "total",
 ## "table", "steps"} each.
 var rivers: Array[Dictionary] = []
+## Spike river-sketch3: true when the last take() holds a fall still forming, or the one before it
+## did: PainterWaterField.follow draws such a held landing in its own frame, so the curtain grows
+## with the carve under it (on the worker it lagged the carve by a frame: a bare pit flashed).
+var fall_forming := false
+## Card river-sketch5: takes left in which a held landing still draws in its own frame.
+var _form_hold := 0
 
 ## take()'s base: the document-grid H2 and WL, the water records and falls of the last take.
 var _h := PackedFloat32Array()
@@ -72,6 +85,15 @@ func clone() -> TerraWaterField:
 	c.flow = flow.duplicate()
 	c.rivers = rivers
 	c.timings = timings.duplicate()
+	# Card river-sketch5: the forming state, since the installed clone becomes the source (without it
+	# fall_forming started over at every landing). Card river-lockstep: take()'s base too (shared:
+	# take() replaces or writes copies), so the take after a landing redoes only what moved.
+	c._h = _h
+	c._wl = _wl
+	c._records = _records
+	c._falls = _falls
+	c._form_hold = _form_hold
+	c.fall_forming = fall_forming
 	return c
 
 
@@ -95,8 +117,17 @@ func take(derive: Object, doc: MapDocument) -> Dictionary:
 		if records != _records or falls != _falls:
 			var moved := _moved_rivers(_records, records, _falls, falls, field)
 			rect = MaskBrush.merge_rect(rect, moved.intersection(grid))
+	# Card river-sketch5: a fall record that comes, goes or moves (the first record as the weight
+	# turns 1, its lip settling) is drawn in its own frame too, for FORMING_HOLD takes: on the worker
+	# its larger rect landed 2 or 3 frames after the carve, a bare pit under a thin lip.
+	var forming := _forming(records)
+	if forming or (falls != _falls and TerraRiverProfile.enabled()):
+		_form_hold = FORMING_HOLD
+	elif _form_hold > 0:
+		_form_hold -= 1
 	_records = records
 	_falls = falls
+	fall_forming = forming or _form_hold > 0
 	var snap := {
 		"h": _h.duplicate(),
 		"wl": _wl.duplicate(),
@@ -105,6 +136,16 @@ func take(derive: Object, doc: MapDocument) -> Dictionary:
 		"derive": derive,
 	}
 	return {"snap": snap, "rect": rect, "usec": Time.get_ticks_usec() - started}
+
+
+## Spike river-sketch3: whether a profile river of `records` (water_records) holds a fall still
+## forming (a weight under 1). Pure.
+static func _forming(records: Dictionary) -> bool:
+	for r: Dictionary in records.get("rivers", []):
+		for w in r.get("fall_w", PackedFloat32Array()):
+			if w < 1.0:
+				return true
+	return false
 
 
 ## The document samples whose river outputs may move between records `was` and `now` (and falls
@@ -184,6 +225,74 @@ static func _moved_stretch(r: Dictionary, other: Dictionary, f: WaterField) -> R
 	return _cells_of(lo, hi, reach, f)
 
 
+## The document samples whose river outputs moved between the rivers `was` and `now` (_rivers_of)
+## over field `f`'s grid: per river of both with one id, the stretch of arc where its table, widths
+## or steps differ, grown by its reach (the whole river when its points or table length moved). A
+## river only one of them holds is the record compare's (take()). Pure.
+static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: WaterField) -> Rect2i:
+	var before := {}
+	for r in was:
+		before[int(r["id"])] = r
+	var out := Rect2i()
+	for r in now:
+		var o: Dictionary = before.get(int(r["id"]), {})
+		if o.is_empty():
+			continue
+		var pts: PackedVector2Array = r["points"]
+		var arc: PackedFloat32Array = r["arc"]
+		var wide := float(r["hw"])
+		for w in r["widths"] as PackedFloat32Array:
+			wide = maxf(wide, w)
+		var reach := wide + WaterGeometry.RIVER_BANK_M + 1.0
+		var ta: Dictionary = r["table"]
+		var tb: Dictionary = o["table"]
+		var n := (ta["level"] as PackedFloat32Array).size()
+		if pts != o["points"] or n != (tb["level"] as PackedFloat32Array).size():
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
+			continue
+		if r["steps"] != o["steps"] or r.get("step_w") != o.get("step_w"):
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, 0.0, INF, reach, f))
+			continue
+		var ts := WaterFieldStroke.TABLE_STEP
+		var s0 := INF
+		var s1 := -INF
+		for key: String in ["level", "energy", "core", "foot"]:
+			var a: PackedFloat32Array = ta[key]
+			var b: PackedFloat32Array = tb[key]
+			if a == b:
+				continue
+			for i in mini(a.size(), b.size()):
+				if a[i] != b[i]:
+					s0 = minf(s0, (i - 1) * ts)
+					s1 = maxf(s1, (i + 1) * ts)
+		var wa: PackedFloat32Array = r["widths"]
+		var wb: PackedFloat32Array = o["widths"]
+		if wa != wb:
+			for k in mini(wa.size(), wb.size()):
+				if wa[k] != wb[k]:
+					s0 = minf(s0, arc[k] - 1.0)
+					s1 = maxf(s1, arc[k] + 1.0)
+		if s1 >= s0:
+			out = MaskBrush.merge_rect(out, _arc_cells(pts, arc, s0, s1, reach, f))
+	return out
+
+
+## The cells of the stretch `s0`..`s1` of arc along `pts` (arcs `arc`), grown by `reach` metres.
+static func _arc_cells(
+	pts: PackedVector2Array, arc: PackedFloat32Array, s0: float, s1: float, reach: float, f: WaterField
+) -> Rect2i:
+	s0 = clampf(s0, 0.0, arc[-1])
+	s1 = clampf(s1, s0, arc[-1])
+	var lo := _at_arc(pts, arc, s0)
+	var hi := lo.max(_at_arc(pts, arc, s1))
+	lo = lo.min(_at_arc(pts, arc, s1))
+	for k in pts.size():
+		if arc[k] >= s0 and arc[k] <= s1:
+			lo = lo.min(pts[k])
+			hi = hi.max(pts[k])
+	return _cells_of(lo, hi, reach, f)
+
+
 ## The document samples of world box `lo`..`hi` grown by `reach` metres on field `f`'s grid.
 static func _cells_of(lo: Vector2, hi: Vector2, reach: float, f: WaterField) -> Rect2i:
 	var a := ((lo - Vector2(reach, reach) - f.origin) / f.step).floor()
@@ -230,7 +339,13 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 	if not rect.has_area():
 		return Rect2i()
 	f.ground = h
+	var was := rivers
 	rivers = _rivers_of(snap.get("records", {}), snap.get("falls", PackedFloat32Array()))
+	# Card river-lockstep: what a river's own outputs moved (its table, widths or steps) is redone
+	# too, wherever along it that is; the record compare of take() reaches only TAIL_M round a moved
+	# point, and a profile river's table moves past it (a fall's foam, a level held up the line).
+	if rect != grid:
+		rect = MaskBrush.merge_rect(rect, _tables_moved(was, rivers, f).intersection(grid))
 	var t1 := Time.get_ticks_usec()
 	var list := []
 	f._foot_rects = []
@@ -241,8 +356,17 @@ func update_from(snap: Dictionary, doc: MapDocument, dirty: Rect2i) -> Rect2i:
 		var table: Dictionary = river["table"]
 		if table["has_fall"]:
 			f._foot_rects.append(ras["cells"])
+			_cut_face_banks(ras, river)
 		for key: String in ["points", "arc", "hw", "id"]:
 			ras[key] = river[key]
+		# Card river-drape: a profile river's falls, so the fill reads its table in the brink frame.
+		ras["lips"] = river.get("lips", PackedFloat32Array())
+		# Card river-drape2: before its first fall record a profile river's cap pours over a face.
+		ras["drape"] = river.has("lips") and (ras["lips"] as PackedFloat32Array).is_empty()
+		# Card river-gap: but not where the ground ahead holds the tip's level (a bridged gap).
+		ras["drape_w"] = 1.0 - float(river.get("tip_held", 0.0))
+		# Card river-dome: and a forming fall's face pours ahead of its front (the weights, per lip).
+		ras["lip_w"] = river.get("step_w", PackedFloat32Array())
 		for key: String in ["level", "energy", "core", "foot"]:
 			ras[key] = table[key]
 		list.append(ras)
@@ -323,6 +447,10 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 		var widths := PackedFloat32Array()
 		widths.resize(pts.size())
 		widths.fill(hw)
+		# Spike river-profile: a profile river's cross-section widens at a fall's plunge pool.
+		var own: PackedFloat32Array = r.get("widths", PackedFloat32Array())
+		if own.size() == pts.size():
+			widths = own
 		var river := {
 			"id": int(r["id"]),
 			"points": pts,
@@ -332,8 +460,17 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 			"widths": widths,
 			"total": arc[-1],
 		}
-		river["steps"] = _steps(river, falls)
+		if bool(r.get("profile", false)):
+			# Spike river-sketch: a profile river's records carry how far each fall has formed.
+			river["steps"] = _steps(river, r.get("own_falls", PackedFloat32Array()), true)
+			river["step_w"] = r.get("fall_w", PackedFloat32Array())
+			river["lips"] = _lips(river, r.get("own_falls", PackedFloat32Array()))
+			river["tip_held"] = float(r.get("tip_held", 0.0))
+		else:
+			river["steps"] = _steps(river, falls)
 		river["table"] = table(river, line, river["steps"])
+		if bool(r.get("profile", false)):
+			TerraRiverProfile.paint_table(river, r)
 		out.append(river)
 	return out
 
@@ -341,8 +478,9 @@ static func _rivers_of(records: Dictionary, falls: PackedFloat32Array) -> Array[
 ## The fall steps of `river`: Vector4(lip arc, foot arc, top, bottom) per fall record on its line
 ## (the record's step lies between line points k - 1 and k; the lip is that segment's middle, where
 ## WL steps and the bridge splits the reaches, the foot the lip plus WaterCarve.fall_foot of the
-## drop).
-static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector4]:
+## drop). Card river-front: with `slide` (a profile river, whose record sits anywhere along its
+## segment so the lip moves continuously) the lip is the record's own arc on the segment.
+static func _steps(river: Dictionary, falls: PackedFloat32Array, slide := false) -> Array[Vector4]:
 	var pts: PackedVector2Array = river["points"]
 	var arc: PackedFloat32Array = river["arc"]
 	var depth: float = river["depth"]
@@ -353,6 +491,8 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector
 		var k_best := -1
 		for k in range(1, pts.size()):
 			var d := ((pts[k] + pts[k - 1]) * 0.5).distance_to(at)
+			if slide:
+				d = Geometry2D.get_closest_point_to_segment(at, pts[k - 1], pts[k]).distance_to(at)
 			if d < best:
 				best = d
 				k_best = k
@@ -360,7 +500,40 @@ static func _steps(river: Dictionary, falls: PackedFloat32Array) -> Array[Vector
 			var top := falls[j + 4]
 			var bottom := falls[j + 5]
 			var lip := (arc[k_best - 1] + arc[k_best]) * 0.5
+			if slide:
+				var on := Geometry2D.get_closest_point_to_segment(at, pts[k_best - 1], pts[k_best])
+				lip = arc[k_best - 1] + on.distance_to(pts[k_best - 1])
 			out.append(Vector4(lip, lip + WaterCarve.fall_foot(top - bottom, depth), top, bottom))
+	return out
+
+
+## Card river-drape: a profile river's lips for the fill's brink frame, six floats per step of
+## `river["steps"]` (the same records, matched as _steps(slide)): lip arc, foot arc, the line's
+## point at the lip (x, z) and the record's facing (x, z, unit). Near a fall the fill reads the
+## table at the lip arc plus the distance past the lip along the facing, so the curtain's top runs
+## along the ledge; by the arc alone it ran across the bent tip of a held line, a diagonal step a
+## sample wide that drew as white and blue teeth at the brink's side while the fall formed. Pure.
+static func _lips(river: Dictionary, falls: PackedFloat32Array) -> PackedFloat32Array:
+	var pts: PackedVector2Array = river["points"]
+	var arc: PackedFloat32Array = river["arc"]
+	var steps: Array[Vector4] = river["steps"]
+	var out := PackedFloat32Array()
+	var i := 0
+	for j in range(0, falls.size() - 6, 7):
+		var at := Vector2(falls[j], falls[j + 1])
+		var best := INF
+		for k in range(1, pts.size()):
+			var on := Geometry2D.get_closest_point_to_segment(at, pts[k - 1], pts[k])
+			best = minf(best, on.distance_to(at))
+		if best >= FALL_MATCH_M or i >= steps.size():
+			continue
+		var st := steps[i]
+		i += 1
+		var lip := _at_arc(pts, arc, st.x)
+		var face := Vector2(falls[j + 2], falls[j + 3]).normalized()
+		if face == Vector2.ZERO:
+			face = (_at_arc(pts, arc, st.x + 0.5) - lip).normalized()
+		out.append_array(PackedFloat32Array([st.x, st.y, lip.x, lip.y, face.x, face.y]))
 	return out
 
 
@@ -389,14 +562,27 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		var span := maxf(arc[k] - arc[k - 1], 1e-6)
 		lev[t] = lerpf(line[k - 1], line[k], clampf((s - arc[k - 1]) / span, 0.0, 1.0))
 	var v0 := WaterFallMesh.V0_BASE + WaterFallMesh.V0_PER_SPEED * 1.0
-	for st in steps:
+	var weights: PackedFloat32Array = river.get("step_w", PackedFloat32Array())
+	for i in steps.size():
+		var st := steps[i]
+		# Spike river-sketch: a forming fall's look (lip shape, white, foot ring) scales by its weight.
+		# Spike river-sketch3: a forming fall's look stands behind its front (front(), the carve's own
+		# fall_front), which runs down the face with the weight: the curtain grows down the face with
+		# the cut under it, and the foot's pool and ring come as the front reaches the foot.
+		var w_raw := weights[i] if i < weights.size() else 1.0
 		var lip := st.x
+		var run := st.y - st.x
+		var fw := front(st.y, lip, run, w_raw)
 		var drop := st.z - st.w
 		# The soft lip: up to the lip the upper level (the line's lerp over the step's segment would
 		# start down before it), from it the bank of the carve's fall shape down to the lower level.
+		# Card river-lip: the level's shape blends by the weight along the whole fall (the carve's line
+		# does the same); by the front it stepped from the upper level down to the line in one cell, a
+		# wall of water walking down the face while the fall formed (the forming box).
+		var g := clampf(w_raw, 0.0, 1.0)
 		var back := mini(int(floor(lip / ts)), count - 1)
 		while back >= 0 and lev[back] < st.z:
-			lev[back] = st.z
+			lev[back] = lerpf(lev[back], st.z, g)
 			back -= 1
 		for t in range(maxi(int(floor(lip / ts)), 0), count):
 			var x := t * ts - lip
@@ -404,22 +590,26 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 				continue
 			if x > st.y - lip:
 				break
-			lev[t] = WaterCarve.fall_shape(x, st.z, st.w, depth).x
+			var shaped := WaterCarve.fall_shape(x, st.z, st.w, depth).x
+			lev[t] = lerpf(lev[t], shaped, g)
 		var land := maxf(v0 * sqrt(2.0 * drop / WaterFieldStroke.G), st.y - st.x)
 		var decay := WaterFieldStroke.FOOT_DECAY_M + WaterFieldStroke.FOOT_DECAY_PER_DROP * drop
 		var strength := clampf(drop, 0.6, 1.0)
 		var face_m := maxf(st.y - lip, 0.5)
 		var kk := clampf(drop / WaterFieldStroke.FOOT_DROP_REF, WaterFieldStroke.FOOT_SCALE_MIN, 1.0)
+		kk = maxf(kk * fw, 1e-3)
 		for t in count:
 			var x := t * ts - lip
 			if x <= 0.0:
 				var brink := smoothstep(-WaterFieldStroke.BRINK_M, 0.0, x)
-				core[t] = maxf(core[t], brink * WaterFieldStroke.BRINK_PEAK * strength)
+				var at := strength * front(t * ts, lip, run, w_raw)
+				core[t] = maxf(core[t], brink * WaterFieldStroke.BRINK_PEAK * at)
 			elif x <= land:
 				var build := smoothstep(0.0, WaterFieldStroke.FACE_RAMP * face_m, x)
-				core[t] = maxf(core[t], strength * lerpf(WaterFieldStroke.FACE_TOP, 1.0, build))
+				var at := strength * front(t * ts, lip, run, w_raw)
+				core[t] = maxf(core[t], at * lerpf(WaterFieldStroke.FACE_TOP, 1.0, build))
 			else:
-				en[t] = maxf(en[t], exp(-(x - land) / decay) * strength)
+				en[t] = maxf(en[t], exp(-(x - land) / decay) * strength * fw)
 			var real := t * ts - st.y
 			var d := real / kk
 			var none := foot[t] > WaterFieldStroke.NO_FOOT * 0.5
@@ -435,6 +625,18 @@ static func table(river: Dictionary, line: PackedFloat32Array, steps: Array[Vect
 		for c in mini(carry, count - 1 - from) + 1:
 			en[from + c] = maxf(en[from + c], e * (1.0 - float(c) / float(carry + 1)))
 	return {"level": lev, "energy": en, "core": core, "foot": foot, "has_fall": not steps.is_empty()}
+
+
+## Spike river-sketch3: how much of a forming fall stands at arc `s` (0..1), the native fall_front
+## (terra_stages.h) with the same numbers: a front from FRONT_BACK_M above the `lip` down to the end
+## of its `run` as the weight `w` goes 0 to 1, soft over FRONT_EDGE_M either side; whole at w 1.
+## Pure.
+static func front(s: float, lip: float, run: float, w: float) -> float:
+	if w >= 1.0:
+		return 1.0
+	var f := lip - FRONT_BACK_M + maxf(w, 0.0) * (run + FRONT_BACK_M + FRONT_EDGE_M)
+	var x := minf(s, lip + run)
+	return 1.0 - smoothstep(f - FRONT_EDGE_M, f + FRONT_EDGE_M, x)
 
 
 ## Whether arc `s` lies on a fall's face (its own white is the core's, not a riffle's).
@@ -477,3 +679,75 @@ func _raster(river: Dictionary, clip: Rect2i) -> Dictionary:
 		}
 	)
 	return {"cells": cells, "distance": raster["distance"], "along": raster["along"]}
+
+
+## Card fall-jitter: on a fall's face only the curtain itself is the river's. The fill's bank rule
+## (a sample past the half width holds the river's surface where it stands over dry ground by at
+## most BANK_HOLD_M) laid the face's falling level on the ledge's sides beside the curtain: pale
+## sheets standing off its edges that changed shape with every held send as the carve under them
+## moved (scene c's film: 150 to 2200 px of sheet stepping on and off beside the curtain between
+## sends, and staying after the stroke). Every sample of `ras` before a step's foot that is not the
+## curtain itself (its arc past the lip and within the half width) and lies beside the face (its arc
+## past the lip) or past the lip's line (on the outside of a bend at the lip a sample reads the
+## reach above and stood the upper level over the face's top: a flap beside the curtain) is moved
+## out of the reach, so the fill skips it and the derive's own WL (the pool, or dry ground) stands
+## there.
+func _cut_face_banks(ras: Dictionary, river: Dictionary) -> void:
+	var cells: Rect2i = ras["cells"]
+	var dist: PackedFloat32Array = ras["distance"]
+	var along: PackedFloat32Array = ras["along"]
+	var steps: Array[Vector4] = river["steps"]
+	var pts: PackedVector2Array = river["points"]
+	var arc: PackedFloat32Array = river["arc"]
+	var hw: float = river["hw"]
+	var reach := hw + WaterGeometry.RIVER_BANK_M
+	var f := field
+	var weights: PackedFloat32Array = river.get("step_w", PackedFloat32Array())
+	for i in steps.size():
+		var st := steps[i]
+		# Spike river-sketch2: a forming fall cuts its face banks by its weight, the cut band growing
+		# outward from the curtain's edge to the reach.
+		# Spike river-sketch3: by the fall's front at each sample (front()), as the curtain.
+		var w_raw := weights[i] if i < weights.size() else 1.0
+		# The face's cells: the line's points over the step's arc (and one either side), grown by the
+		# reach.
+		var lo := Vector2(INF, INF)
+		var hi := -lo
+		for k in pts.size():
+			var a0 := arc[k - 1] if k > 0 else arc[k]
+			var a1 := arc[k + 1] if k + 1 < arc.size() else arc[k]
+			if a1 >= st.x and a0 <= st.y:
+				lo = lo.min(pts[k])
+				hi = hi.max(pts[k])
+		if lo.x > hi.x:
+			continue
+		var a := Vector2i(((lo - Vector2(reach, reach) - f.origin) / f.step).floor())
+		var b := Vector2i(((hi + Vector2(reach, reach) - f.origin) / f.step).ceil())
+		var box := Rect2i(a, b - a + Vector2i.ONE).intersection(cells)
+		var lip := _at_arc(pts, arc, st.x)
+		var dir := (_at_arc(pts, arc, minf(st.x + 1.0, st.y)) - lip).normalized()
+		for z in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var k := (z - cells.position.y) * cells.size.x + (x - cells.position.x)
+				var s := along[k]
+				if dist[k] > reach or s >= st.y or (s > st.x and dist[k] <= hw):
+					continue
+				var show := front(s, st.x, st.y - st.x, w_raw)
+				if show <= 0.0 or (show < 1.0 and dist[k] <= hw + (reach - hw) * (1.0 - show)):
+					continue
+				# Beside the face (its arc past the lip), or past the lip's line while the sample reads
+				# the reach above (the outside of the bend at the lip: the upper level stood over the
+				# face's top as a flap beside the curtain).
+				var p := f.origin + Vector2(x, z) * f.step
+				if s > st.x or (dir != Vector2.ZERO and (p - lip).dot(dir) > 0.0):
+					dist[k] = reach + 1.0
+	ras["distance"] = dist
+
+
+## The point of the polyline `pts` (arc lengths `arc`) at arc `s`.
+static func _at_arc(pts: PackedVector2Array, arc: PackedFloat32Array, s: float) -> Vector2:
+	for k in range(1, pts.size()):
+		if arc[k] >= s:
+			var span := maxf(arc[k] - arc[k - 1], 1e-6)
+			return pts[k - 1].lerp(pts[k], clampf((s - arc[k - 1]) / span, 0.0, 1.0))
+	return pts[-1]

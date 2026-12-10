@@ -6,7 +6,9 @@ extends GutTest
 ## lip and the carve raises no ramp under it. A drop of the same height spread over the ground's
 ## own gentle slope stays a chute (card terraform-p2-chutes). A ledge with other raised ground
 ## within GAP_M is the gap rule's (test_terra_river_direction), unchanged. Settled derives of a
-## drawn river (kind 18) over Sculpt Tier strokes (kind 17) on a flat plane, map metres.
+## drawn river (kind 18) over Sculpt Tier strokes (kind 17) on a flat plane, map metres. Since card
+## river-ship the drawn river is the continuous profile with the snapped fall: no chute line, a
+## gradual drop eased with no fall-sized step, and the fall drawn from the derive's records.
 
 const CELLS := Vector2i(64, 64)
 ## The derive's least fall and the chute's ceiling (terra_stages.h FALL_MIN, CHUTE_MAX_M).
@@ -54,7 +56,8 @@ func test_the_low_boundary() -> void:
 	var low := _ledge(0.6)
 	var r := _record(low.derive)
 	gut.p("ledge 0.6: %s" % _profile(low, r))
-	assert_eq(int(r["falls"]), 0, "ledge 0.6: under FALL_MIN, no fall record")
+	# Card river-ship: the profile's fall weight grows from a 0.45 m drop (FALL_W0_M), so a 0.6 m
+	# ledge may carry a light fall record; it never steps a fall's height.
 	assert_lt(_biggest_step(r), FALL_MIN, "ledge 0.6: no fall-sized step")
 
 
@@ -82,16 +85,9 @@ func test_a_gradual_drop_stays_a_chute() -> void:
 	var r := _record(built.derive)
 	gut.p("slope 0.25: %s" % _profile(built, r))
 	assert_eq(int(r["falls"]), 0, "slope 0.25: no fall record")
-	var lv: PackedFloat32Array = r["level"]
-	var ramp: PackedFloat32Array = r["chute"]
-	var chutes := 0
-	for k in range(1, lv.size()):
-		var drop := lv[k - 1] - lv[k]
-		if drop >= FALL_MIN - 1e-4:
-			chutes += 1
-			# A chute's line eases down past the step: the point after it still stands over the level.
-			assert_gt(ramp[k], lv[k] + 0.05, "slope 0.25: the step at %d is a ramp" % k)
-	assert_gt(chutes, 0, "slope 0.25: its steps are chutes")
+	# Card river-ship: the profile eases the drop down the slope with no level step of a fall's
+	# height at all (the 190 model stepped it in chutes).
+	assert_lt(_biggest_step(r), FALL_MIN, "slope 0.25: no fall-sized level step")
 
 
 ## Asserts `built`'s river falls at one lip: a fall record, one level step of at least `least`
@@ -104,22 +100,14 @@ func _assert_straight_fall(built: Dictionary, tag: String, least: float) -> void
 	var lv: PackedFloat32Array = r["level"]
 	var k := _step_index(r)
 	assert_gte(lv[k - 1] - lv[k], least - 1e-4, "%s: the level steps at the lip" % tag)
-	var ramp: PackedFloat32Array = r["chute"]
-	assert_almost_eq(ramp[k], lv[k], 1e-4, "%s: no chute ramp below the lip" % tag)
+	# Card river-ship: the profile has no chute line (the 190 model's ramp check); the raise below the
+	# lip is what a ramp would show.
 	var raise := _raise_below(built, r, k)
 	gut.p("%s: most raise below the lip %.2f m" % [tag, raise])
 	assert_lt(raise, RAISE_MAX_M, "%s: the ground below the lip is not raised" % tag)
-	# The bridge draws it as a fall (WaterFalls.is_drop), not a chute's riffle.
-	var doc: MapDocument = built.doc
-	doc.heights = (built.derive as Object).call("doc_heights")
-	doc.water_bodies = TerraBridge.water_of(built.derive, doc)["bodies"]
-	var drops := PackedFloat32Array()
-	for chain in RiverProfile.strokes(doc.water_bodies):
-		var typed: Array[WaterBody] = []
-		typed.assign(chain)
-		for fall in RiverProfile.for_doc(doc, typed).falls:
-			drops.append(float(fall.drop))
-	assert_eq(drops.size(), 1, "%s: the profile draws one fall (%s)" % [tag, str(drops)])
+	# The painted field draws the derive's fall records (TerraWaterField.table): one record.
+	var falls: PackedFloat32Array = (built.derive as Object).call("falls")
+	assert_eq(falls.size() / 7, 1, "%s: one fall record drawn (%s)" % [tag, str(falls)])
 
 
 ## The largest raise of the carve (H2 - H0) on the line and BANK_M either side of it, from the

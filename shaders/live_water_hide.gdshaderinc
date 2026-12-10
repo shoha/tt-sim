@@ -162,8 +162,87 @@ float live_water_give(vec3 p) {
 // there, eased over LIVE_WATER_GIVE_DEPTH), so a solid ahead of the water or on the bank's film stands
 // and one the finished scatter drops sinks into its own foot as the water comes, whole (a per-vertex
 // give-way would bend a rock's faces). Mixed toward 1 by the strength, as the plants' rules.
+// Card river-sketch6: the sand ring's part apart, so a rock the ring clears (live_shore_clear 1, the
+// finished rule's ROLE_ROCK) sinks as the held ring arrives rather than standing half in the water
+// until the settle's regeneration drops it.
 float live_solid_keep(vec3 origin) {
-	return max(live_wet_keep(origin), live_water_give(origin));
+	float s = live_give_strength();
+	if (s <= 0.0) {
+		return 1.0;
+	}
+	vec2 w = live_wet_at(origin);
+	float bed = 1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, w.x);
+	float ring = 1.0 - live_shore_clear * smoothstep(LIVE_SHORE_CLEAR.x, LIVE_SHORE_CLEAR.y, w.y);
+	return max(mix(1.0, bed, s), live_water_give(origin)) * mix(1.0, ring, s);
+}
+
+// A rock prop (card river-sketch8: an author's placed rock, or a scattered rock a sculpt kept as a prop,
+// RockKeep) under a held stroke's water. The finished edit drops such a rock by WaterCarve.keeps_rock
+// (WaterWetRocks at the landing): its base under the level and its top under the surface, or its
+// footprint wider than BLOCKING_SHARE of the channel. Before this the shader skipped every placed solid,
+// so a boulder at a pool's end stood whole, then sat cut flat by the pool's surface through the whole
+// formation and vanished at the release. live_rock: (height, footprint radius) of the asset at scale 1
+// (ScatterGround.set_live_rules), 0 for a prop that is not a rock.
+instance uniform vec2 live_rock = vec2(0.0);
+// WaterCarve.SUBMERGED_MARGIN_M, BLOCKING_SHARE.
+const float LIVE_ROCK_SUBMERGED = 0.05;
+const float LIVE_ROCK_BLOCKING = 0.5;
+// The channel's width is read by walking out from the rock along four axes (eight directions) to the
+// dry edge, in LIVE_ROCK_STEPS steps out to the width that would let the rock through.
+const int LIVE_ROCK_STEPS = 10;
+
+// The held water's (level, depth) at world `p`'s nearest derive sample; depth 0 outside.
+vec2 live_water_at(vec2 p) {
+	ivec2 s = ivec2(floor((p - live_water.xy) * live_water.zw + 0.5));
+	if (s.x < 0 || s.y < 0 || float(s.x) >= live_water_b.z || float(s.y) >= live_water_b.w) {
+		return vec2(0.0);
+	}
+	ivec2 t = s / LIVE_WATER_TILE;
+	return texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, t.y * int(live_water_b.x) + t.x), 0).rg;
+}
+
+// How far from world `p` along `dir` the held water stays wet, walked out to `reach` metres.
+float live_wet_run(vec2 p, vec2 dir, float reach) {
+	float step_m = reach / float(LIVE_ROCK_STEPS);
+	for (int i = 1; i <= LIVE_ROCK_STEPS; i++) {
+		if (live_water_at(p + dir * step_m * float(i)).y <= 0.0) {
+			return step_m * (float(i) - 0.5);
+		}
+	}
+	return reach;
+}
+
+// How far (0 standing, 1 gone under) a rock prop whose base is world `origin`, of asset size `rock`
+// (live_rock) drawn at `scale`, has sunk into a held stroke's water. 0 while the finished rule would keep
+// it; else the water's depth at its base against half its height, so it goes down as the water rises
+// round it and is under the surface before the pool is full, and its cast shadow goes with it.
+float live_rock_sink(vec3 origin, vec2 rock, float scale) {
+	float s = live_give_strength();
+	if (s <= 0.0 || rock.x <= 0.0) {
+		return 0.0;
+	}
+	vec2 w = live_water_at(origin.xz);
+	if (w.y <= 0.0 || origin.y >= w.x) {
+		return 0.0;
+	}
+	float top = origin.y + rock.x * scale;
+	bool drop = top <= w.x + LIVE_ROCK_SUBMERGED;
+	if (!drop) {
+		// Blocking: the channel narrower than the rock's footprint over BLOCKING_SHARE across any axis.
+		float need = 2.0 * rock.y * scale / LIVE_ROCK_BLOCKING;
+		vec2 d1 = vec2(0.7071, 0.7071);
+		vec2 d2 = vec2(0.7071, -0.7071);
+		float across = min(
+			min(live_wet_run(origin.xz, vec2(1.0, 0.0), need) + live_wet_run(origin.xz, vec2(-1.0, 0.0), need),
+				live_wet_run(origin.xz, vec2(0.0, 1.0), need) + live_wet_run(origin.xz, vec2(0.0, -1.0), need)),
+			min(live_wet_run(origin.xz, d1, need) + live_wet_run(origin.xz, -d1, need),
+				live_wet_run(origin.xz, d2, need) + live_wet_run(origin.xz, -d2, need)));
+		drop = across < need;
+	}
+	if (!drop) {
+		return 0.0;
+	}
+	return s * smoothstep(0.0, max(0.5 * rock.x * scale, 0.2), w.y);
 }
 
 // The share of its size a body's dab (PainterDabs: the patch of the terrain's triangles round a scattered

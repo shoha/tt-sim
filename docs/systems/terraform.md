@@ -146,7 +146,33 @@ low-falls tests pin.
   derive conditions it (`condition_window`: curls cut within 4 half-widths, a windowed smoother, 2 m
   stations, every chord held within half a half-width), and its reaches are built from the pressed
   end (`anchored_down`), so a tip that grows never moves a level more than 12 m behind it and the
-  release lands 0 m2.
+  release lands 0 m2. (The reach grammar below is the generators' since card river-ship; a drawn
+  river takes the continuous profile, next bullet.)
+- **The continuous river and the snapped fall are the default** (card river-ship, owner board 223,
+  2026-12-10: "Merge it into the main game, snap on by default"; `terra 51 the river runs whole`).
+  A drawn river (18) is solved by `native/src/terra_river_profile.cpp`: its level is the ground under
+  the line less the freeboard, closed over gaps under `GAP_M` by a 1D morphological closing (so a
+  narrow trough is bridged at the LOWER rim's level, and a source beside one is an ordinary river end,
+  card river-gap) and taken as a running minimum, so it never climbs and has no reaches: on an even
+  slope it eases down in small steps with no fall record (up to 0.15; on 0.30 light records form),
+  and stands about 0.5 m under flat ground. A fall is a weighted record (`fall_w`, 0 at a 0.45 m drop
+  over the fall window, 1 at 1.05 m) with a plunge pool (`POOL_*`, `PLUNGE_PER_DROP` 0.3 of the drop).
+  The snapped fall (`SNAP_DEFAULT` = 15: `SNAP_ON | SNAP_EDGE | SNAP_POOL | SNAP_FREEZE`) decides a
+  fall as soon as the pen comes within the look-ahead of a ledge it heads for, from the stroke's
+  settled prefix and the ground only (peers derive the same fall): the brink pinned on the ledge's
+  edge line across from the deciding pen point, the run square down the cliff's own downhill whatever
+  the stroke's angle, one fall per ledge (a redraw over the same ledge reuses it) with a pool sized by
+  its drop, and nothing of a decided fall follows the pen afterwards. The painter reveals it over time
+  (`PainterFallLanding`; the carve hidden until its water reaches it, painter.md "A snapped fall's
+  carve arrives with its water"). The 190-line reach model is kept behind an escape hatch for A/B films
+  only: the environment variables `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` turn the profile and the
+  snapped fall off at process start (`TT_RIVER_SNAP=<mask>` picks rules; `TerraRiverProfile.set_enabled`
+  and `set_snap` from a test or a job). Both switches live in the native library, so every peer runs
+  the same model. Known open items (river-ship): a press at a tier's foot drawn up stands at the tier's
+  level (rule 1 below not met; `test_a_press_at_the_tier_s_foot_drawn_up_carves_too` pending), and on
+  the corpus east flank the painted field draws water at samples the derive holds dry
+  (`test_a_release_draws_its_preview_or_its_water_on_every_frame`'s lawn check and
+  `test_a_chute_s_painted_water_stands_in_the_derive_s_water` pending).
 - **The drawn order is the flow** (card river-direction, board item 171, the owner's rules of
   2026-12-06; `terra 30 drawn order flows`). Rule 1: a drawn river is never flipped, held or settled.
   Pressed on low ground and drawn up into high ground, it is carved through the high ground at the
@@ -674,6 +700,16 @@ document's record (crossings, structures, walls and the save read them).
   collision or zone there; it still makes the levels (the grid's ground), the flow map and the river
   exits. `WaterEditor.land_external` keeps the wet dressing, the followers, the wet rocks and the
   regrowth (`test_terra_water_play`).
+- **History steps land at once** (card river-gesture). An undo or a redo (TerraEditor notes its
+  stage in the bridge's `TerraBridgeLive.HISTORY_META`; `TerraBridgeLive.settle` reads it in the
+  bridge's land()) hands the derive to the painted water in its own landing frame with `at_once`
+  (`PainterWaterField.follow`: updated on the main thread, `PainterWaterArrival.at_once` ends every
+  rise and ghost in the changed rect, no fall pour), so a redo's water comes with its carve and an
+  undo's goes with it: undo and redo are both an instant cut. Before, the redo waited for the
+  water's conversion and then replayed the fill from upstream: a bare carved channel with a dark pit
+  at the brink for about 0.5 s, then 0.6 s of filling (river-explore's sheet_undo_5). The fill
+  belongs to drawing a river, not to stepping through history. A peer's live op (`spread`) still
+  arrives as a stroke does.
 - **Water arriving** (card terraform-p3-arrival; owner, phase 3 Q2: "Fill from upstream"). A
   settled landing that brings new water or raises a level does not pop it in: `PainterWaterArrival`
   (`painter/painter_water_arrival.gd`, on the follow's worker over the update's changed rect) gives
@@ -758,6 +794,37 @@ gets no final curve fit and no rise routing (`WaterBrush.through_rises`) of its 
 river drawn over a rise settles where it was held (c_river_fall: a fuller white lip at the top pond
 and a bank lump at the fall's foot). The settled derive after the release still decides the
 direction as before.
+
+A short river keeps its pool (card river-gesture). Until a held line is `StrokePath.MIN_LENGTH_M`
+(map metres) long the live stroke shows a pool at the press (`TerraWaterLive.river_data`'s stub); a
+release whose line is under the gesture's own 2 m (world) gate used to cancel the stroke, so the pool
+it showed vanished in one frame with no word (river-explore's extend film). Now
+`WaterBrush.end` keeps it whenever a held edit was sent (`keeps_held`): what the held stroke showed is
+what stays, a small pool or spring, and an undo takes it back. A click with no drag leaves the same
+small pool.
+
+Redraw merge (card river-gesture's spike, the default since card river-merge; `TerraRiverMerge.on`
+is the A/B switch). A river drawn along a drawn river already there edits that river instead of
+laying a second one over it, as edits of the stroke's own gesture, so undo takes it back whole, the
+derive stays a pure function of the document and a peer applies the same edits:
+- Pressed inside a river (`TerraRiverMerge.river_at`: within the two half-widths of its line), the
+  stroke edits that river from its first held frame (`TerraWaterLive._merged`): each frame sends the
+  river with the line so far spliced in (the old line up to the stroke's start, the stroke turned
+  round when drawn against the old flow, the old line on from its end; the wider width, the old
+  depth). Nothing is sent until the line is `StrokePath.MIN_LENGTH_M` long, so a click in a river
+  changes nothing. A line carried on past an end extends the river; one that leaves it sideways
+  (under 60 % of its points within reach or past an end, `share_along`) puts the river back and goes
+  on as a river of its own, so a branch drawn out of a river still works. No held hold while merging.
+- Pressed outside and run along a river (60 % of its points within reach, `merge_of`), the merge
+  lands at the release (`TerraWaterLive._merge`): the stroke's primitive removed, the old line
+  replaced.
+Why the spike still showed two falls (card river-merge, probed with a dump of the document and
+fresh derives per primitive): the derive was never doubled; its merge ran only at the release, so
+the held stroke was a second river all the way down, and the testbed's screen driver laid the
+second stroke on the plane of its press's ground, the first river's carved bed, 2-3 m off the first
+stroke on the plateau, so the merged fall moved 1.9 m and the reversed redraw did not merge at all.
+The reach is the two half-widths added for the same reason a hand gives: the pointer meets the bed
+under the water, a metre off the surface it traces.
 
 A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass
@@ -1283,7 +1350,7 @@ merging `terra 7 reaches`, 15 of 105 golden digests moved against it (PI, PW and
 unchanged); before it `terra 7 reaches`, the
 slope-scaled flat reaches, and `terra 6 sculpt kinds`: the level and sculpt kinds, `consolidate`, the smooth
 stage's exposure model), and the golden fixture's `version` follows it. The scatter library's string carries `terra`
-(`ttscatter 10 curves water chunk fields wfield2 terra`), so a stale DLL fails
+(`ttscatter 11 curves water chunk fields wfield2 terra`), so a stale DLL fails
 `test_scatter_native`. After pulling a change here, rebuild `native/` (AGENTS.md "Testing").
 Without the library every terra test is pending with "the native library is not built", which CI
 treats as a failure.

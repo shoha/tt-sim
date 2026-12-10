@@ -77,6 +77,14 @@ var last_whole := false
 var builds := 0
 ## How many worker builds were started (probes: the frames between a start and its landing).
 var async_starts := 0
+## True leaves the water dressing's shore out of the zone map's shore channel (card river-blemish2):
+## set while the ground reads the dressing live from the derive's wet tiles (GroundGrid.wet_tiles),
+## whose zone_shore takes max(zone a, the tiles' blurred shore) in the frame the water lands. With
+## the dressing in the map, a water that went (an undo of the map's only river) left the old shore
+## as a pale sand sheet over the channel until the whole rebuild its changed plan needs landed, two
+## frames on: a max can raise the shore, never lower it. Out of the map, the shore follows the tiles
+## alone, and water coming or going no longer changes the plan. Part of the plan (_plan_of).
+var wet_live := false
 
 var _plan: Dictionary = {}
 var _zone_texture: ImageTexture = null
@@ -93,7 +101,7 @@ var _job: Dictionary = {}
 ## one is newer).
 func build(doc: MapDocument, plan_now: Dictionary = {}) -> void:
 	cancel()
-	var p := plan_now if not plan_now.is_empty() else plan(doc)
+	var p := plan_now if not plan_now.is_empty() else _plan_of(doc)
 	var grid := Rect2i(0, 0, p["sx"], p["sz"])
 	zone = _image_of(grid, Image.FORMAT_RGBA8, zone_region(doc, p, grid))
 	char_map = (
@@ -117,7 +125,7 @@ func build(doc: MapDocument, plan_now: Dictionary = {}) -> void:
 ## so `rect` then covers the samples changed since build_async().
 func update(doc: MapDocument, rect: Rect2i) -> void:
 	finish()
-	var p := plan(doc)
+	var p := _plan_of(doc)
 	if zone == null or p != _plan or PainterSurfaces.ZONE_BLUR != 1 or mini(p["sx"], p["sz"]) < 2:
 		# The region form relies on the three-tap blur (PainterFieldBlur.box at radius 1 on a field
 		# at least two samples wide), whose every output reads only its neighbours; a wider radius
@@ -175,7 +183,7 @@ func _write_region(
 ## built yet, the plan changed (update() would rebuild whole), or `rect` grown by the blur covers
 ## WORKER_SHARE of the grid or more.
 func wants_whole(doc: MapDocument, rect: Rect2i) -> bool:
-	var p := plan(doc)
+	var p := _plan_of(doc)
 	if zone == null or p != _plan:
 		return true
 	var grid := Rect2i(0, 0, p["sx"], p["sz"])
@@ -188,7 +196,7 @@ func wants_whole(doc: MapDocument, rect: Rect2i) -> bool:
 ## is dropped first (cancel()).
 ## `weights`, when given, stands for the document's surface weights in the snapshot (update_from).
 func build_async(doc: MapDocument, weights := PackedByteArray()) -> void:
-	var p := plan(doc)
+	var p := _plan_of(doc)
 	_start(doc, p, Rect2i(0, 0, p["sx"], p["sz"]), true, weights)
 
 
@@ -196,7 +204,7 @@ func build_async(doc: MapDocument, weights := PackedByteArray()) -> void:
 ## by the blur holds ASYNC_SAMPLES samples or more, and the maps are built on the same plan (else
 ## the update is a whole build: wants_whole()).
 func wants_worker(doc: MapDocument, rect: Rect2i) -> bool:
-	var p := plan(doc)
+	var p := _plan_of(doc)
 	if zone == null or p != _plan:
 		return false
 	var out := rect.grow(PainterSurfaces.ZONE_BLUR).intersection(Rect2i(0, 0, p["sx"], p["sz"]))
@@ -209,7 +217,7 @@ func wants_worker(doc: MapDocument, rect: Rect2i) -> bool:
 ## written now. The caller keeps the edits that arrive meanwhile, as for build_async(). A plan that
 ## differs from the maps' builds whole, synchronously (update()).
 func update_async(doc: MapDocument, rect: Rect2i) -> void:
-	var p := plan(doc)
+	var p := _plan_of(doc)
 	if zone == null or p != _plan:
 		update(doc, rect)
 		return
@@ -437,8 +445,9 @@ static func _blit(
 ## an untouched sample), the biome and surface roles' channels and targets, "has_biomes",
 ## "has_surfaces", "has_wet", "surface_char" (1 per ash surface), "char_any", "biome_targets"
 ## (each biome's channel in the biome zone map), "dominant" (_dominant_channel), "biome_present"}.
-## Two plans compare equal exactly when every texel reads the same constants.
-static func plan(doc: MapDocument) -> Dictionary:
+## Two plans compare equal exactly when every texel reads the same constants. `wet_out` drops the
+## water dressing from the shore channel (has_wet false; wet_live).
+static func plan(doc: MapDocument, wet_out := false) -> Dictionary:
 	var sx := doc.samples_x()
 	var sz := doc.samples_z()
 	var n := sx * sz
@@ -468,6 +477,7 @@ static func plan(doc: MapDocument) -> Dictionary:
 		surface_char.append(1 if role == "char" else 0)
 		char_any = char_any or role == "char"
 	var has_biomes := slots.size() == n and density.size() == n
+	# `wet_out`: the dressing's shore is read live by the ground instead (wet_live).
 	return {
 		"sx": sx,
 		"sz": sz,
@@ -479,13 +489,18 @@ static func plan(doc: MapDocument) -> Dictionary:
 		"surface_target": surface_target,
 		"has_biomes": has_biomes,
 		"has_surfaces": doc.surface_weights.size() == n * MapDocument.SURFACE_BYTES,
-		"has_wet": doc.water_dressing.size() == n * 4,
+		"has_wet": doc.water_dressing.size() == n * 4 and not wet_out,
 		"surface_char": surface_char,
 		"char_any": char_any,
 		"biome_targets": biome_targets,
 		"dominant": dominant,
 		"biome_present": biome_any and has_biomes,
 	}
+
+
+## This object's plan of `doc`: plan() with the dressing's shore left out while wet_live.
+func _plan_of(doc: MapDocument) -> Dictionary:
+	return plan(doc, wet_live)
 
 
 ## The biome zone map's channel (0 dry, 1 ash, 2 earth) of the map's dominant dry biome, -1 when

@@ -60,6 +60,7 @@ static func derive(native: Object, f: WaterField, inner: Rect2i) -> void:
 			"steep": f.steep,
 			"energy": f.energy,
 			"exact": WaterField.exact_shore,
+			"hang": WaterFieldHang.enabled,
 			"tuck": WaterField.TUCK_M,
 			"edge_min": WaterField.EDGE_MIN,
 			"step_x": f.step.x,
@@ -228,23 +229,63 @@ static func pack_textures(f: WaterField, depth_floor: float) -> Dictionary:
 	return {"a": a, "b": b}
 
 
+## pack_textures() of the grid rows `z0` to `z1` (end excluded) only: the same values, in a buffer
+## of (z1 - z0) whole rows (card river-perf: a held follow repacks the rows its change reaches).
+static func pack_rows(f: WaterField, depth_floor: float, z0: int, z1: int) -> Dictionary:
+	var i0 := z0 * f.size.x
+	var i1 := z1 * f.size.x
+	var native := instance()
+	if native != null:
+		return native.call("water_textures", _inputs(f, depth_floor, i0, i1))
+	var n := i1 - i0
+	var a := PackedFloat32Array()
+	var b := PackedFloat32Array()
+	a.resize(n * 4)
+	b.resize(n * 4)
+	for k in n:
+		var i := i0 + k
+		var d: float = f.depth[i]
+		if f.w[i] != WaterGeometry.DRY:
+			d = f.ew[i] - f.ground[i]
+		a[k * 4] = maxf(d, depth_floor)
+		a[k * 4 + 1] = f.energy[i]
+		a[k * 4 + 2] = f.shore[i]
+		a[k * 4 + 3] = f.steep[i]
+		var u: float = f.flow_u[i]
+		if u > WaterField.NO_FLOW_U * 0.5:
+			b[k * 4] = u
+			b[k * 4 + 1] = 1.0
+		var ft: float = f.foot[i]
+		if ft < WaterFieldStroke.NO_FOOT * 0.5:
+			b[k * 4 + 2] = ft
+			b[k * 4 + 3] = 1.0
+	return {"a": a, "b": b}
+
+
 static func _textures(native: Object, f: WaterField, depth_floor: float) -> Dictionary:
-	return native.call(
-		"water_textures",
-		{
-			"count": f.size.x * f.size.y,
-			"w": f.w,
-			"ew": f.ew,
-			"depth": f.depth,
-			"ground": f.ground,
-			"energy": f.energy,
-			"shore": f.shore,
-			"steep": f.steep,
-			"flow_u": f.flow_u,
-			"foot": f.foot,
-			"depth_floor": depth_floor,
-			"no_flow_u": WaterField.NO_FLOW_U,
-			"no_foot": WaterFieldStroke.NO_FOOT,
-		}
-	)
+	return native.call("water_textures", _inputs(f, depth_floor, 0, f.size.x * f.size.y))
+
+
+## The native water_textures input over samples `i0` to `i1` (the whole arrays when that is all
+## of them, else copied slices).
+static func _inputs(f: WaterField, depth_floor: float, i0: int, i1: int) -> Dictionary:
+	var arrays := {
+		"w": f.w,
+		"ew": f.ew,
+		"depth": f.depth,
+		"ground": f.ground,
+		"energy": f.energy,
+		"shore": f.shore,
+		"steep": f.steep,
+		"flow_u": f.flow_u,
+		"foot": f.foot,
+	}
+	if i0 != 0 or i1 != f.size.x * f.size.y:
+		for key: String in arrays:
+			arrays[key] = arrays[key].slice(i0, i1)
+	arrays["count"] = i1 - i0
+	arrays["depth_floor"] = depth_floor
+	arrays["no_flow_u"] = WaterField.NO_FLOW_U
+	arrays["no_foot"] = WaterFieldStroke.NO_FOOT
+	return arrays
 

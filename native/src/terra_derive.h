@@ -147,6 +147,23 @@ public:
 	/// "terra 21 digests": TerraCore.NATIVE_VERSION must equal it (a stale library fails its
 	/// tests).
 	String version() const;
+	/// Arms or disarms (and clears) the held stroke's memory: a held fall's bottom level and its
+	/// flow front never reverse between sends (set_held_hold, terra_stages.h).
+	void set_hold(bool on);
+	/// Spike river-profile: drawn rivers take the continuous profile model (terra_river_profile.cpp)
+	/// instead of the 190-line reaches, lips and holds. Process-wide, on by default (card river-ship);
+	/// TT_RIVER_PROFILE=0 turns it off at start, for A/B.
+	void set_river_profile(bool on);
+	bool river_profile() const;
+	/// Card river-snap2: the snapped fall's switches (terra_stages.h SNAP_*, a bit mask; 0 is off).
+	/// Process-wide, SNAP_DEFAULT by default (card river-ship); the environment variable TT_RIVER_SNAP
+	/// overrides it at start (0 off). For tests and probes.
+	void set_river_snap(int64_t flags);
+	int64_t river_snap() const;
+	/// Card river-snap2: the snapped line and its falls for pen points `pts` (xz pairs) of half width
+	/// `hw` over this derive's ground (H0): {"line": PackedFloat32Array xz, "falls": [{bx, bz, fx,
+	/// fz, foot, top, k}]}. Empty falls when the switch is off or nothing snaps. For the unit tests.
+	Dictionary snap_preview(const PackedFloat32Array &pts, double hw) const;
 	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
 	double fall_level(double x, double top, double bottom, double depth) const;
@@ -197,7 +214,9 @@ public:
 	int64_t tiles_y() const;
 	/// One tile layer, (64 + 2) squared with a one-sample apron: kind 0 RGF heights (ground,
 	/// water), 1 RGBA8 control, 2 RGBA8 fields (water, path, foot distances, slope), 3 RGF look
-	/// (band-limited height, convexity), 4 R32F ground (H2 alone, the displaced grid's heights).
+	/// (band-limited height, convexity), 4 RGBAF ground (the displaced grid's: H2, the water's carve
+	/// level LN where the water cut the sample (H1 under H0) and a reach holds one, else NO_LEVEL, the
+	/// ground before the carve H0, and 0; card river-walls: the painted ground's gorge walls).
 	/// Kind 5 is on the document grid: the tile's rule fields (RGF curvature, steep) over document
 	/// samples [32 tx - 1, 32 tx + 33) per axis, (32 + 2) squared, clamped at the map (zero before a
 	/// Painted plan). Kind 6 is the wet dressing WD on the document grid as kind 5 (RGBA8, the held

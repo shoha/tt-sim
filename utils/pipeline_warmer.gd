@@ -65,13 +65,16 @@ func warm(mesh: Mesh, stem: String, wind_category: String) -> void:
 
 
 ## Draws `mesh` through a plain MeshInstance3D for FRAMES frames, invisibly. For meshes the
-## game draws that way (terrain, water).
-func warm_mesh(mesh: Mesh, stem: String) -> void:
+## game draws that way (terrain, water). `shadows` false for a mesh that casts none (its shadow
+## pass is never drawn, so warming it would compile a pipeline nothing uses).
+func warm_mesh(mesh: Mesh, stem: String, shadows := true) -> void:
 	if not available(self):
 		return
 	var node := MeshInstance3D.new()
 	node.name = stem + NAME_SUFFIX
 	node.mesh = mesh
+	if not shadows:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.transform = _warm_transform()
 	add_child(node)
 	_track(node)

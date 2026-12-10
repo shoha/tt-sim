@@ -4,6 +4,7 @@
 // bank fill so a level is always held; the controlling body's level is the water surface, one
 // level per reach).
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstring>
@@ -969,6 +970,107 @@ static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vect
 	}
 }
 
+// The held stroke's memory (set_held_hold, card fall-combine): the derive is stateless, so a held
+// fall's foot level flipped on the level lattice and the look-ahead's front stepped back as each send
+// moved the lead a little. While armed, a held river (River::ahead) keeps its last bottom level unless
+// the new one moves by more than HOLD_BAND_M, and its flow extension reaches at least as far along the
+// line as the last one did. Only held frames read it; the release's line has no look-ahead.
+static std::atomic<bool> g_hold_on{ false };
+static std::atomic<double> g_hold_bottom{ std::nan("") }, g_hold_front{ -1.0 };
+// Wider than the lattice flips measured on the c film's face (0.20 m between -0.75 and -0.55).
+static constexpr double HOLD_BAND_M = 0.25;
+
+void set_held_hold(bool on) {
+	g_hold_on.store(on);
+	g_hold_bottom.store(std::nan(""));
+	g_hold_front.store(-1.0);
+}
+
+/// The held bottom (set_held_hold) on a held river's solved levels `lv` (downstream): the foot level of
+/// its first step of FALL_MIN or more, when within HOLD_BAND_M of the held one, moves to it (the water
+/// past the foot within the band raised to it, or lowered to it); otherwise the new foot level is held
+/// from now on.
+static void hold_bottom(std::vector<double> &lv) {
+	const int n = int(lv.size());
+	int k = 1;
+	while (k < n && lv[k - 1] - lv[k] < FALL_MIN - 1e-6) {
+		k++;
+	}
+	if (k >= n) {
+		return;
+	}
+	const double b = lv[k];
+	const double held = g_hold_bottom.load();
+	if (!std::isnan(held) && b != held && std::abs(b - held) <= HOLD_BAND_M + 1e-9 && lv[k - 1] > held) {
+		for (int i = k; i < n; i++) {
+			lv[i] = b < held ? (lv[i] >= b - 1e-9 ? std::max(lv[i], held) : lv[i]) : std::min(lv[i], held);
+		}
+	}
+	g_hold_bottom.store(lv[k]);
+}
+
+// A fall's facing (fall_facing, card fall-face): the ground's downhill direction averaged over a disc
+// of FACE_DISC_M or the curtain's half width round the lip, read with central differences FACE_DIFF_M
+// apart on a FACE_GRID_M lattice fixed in the world (not laid along the line, so the line's re-shaping
+// near the lip moves nothing but the disc's centre). The line's crossing direction steers it only
+// where the line crosses the ledge very obliquely: from 50 deg off the downhill (none) to 75 deg
+// (all), so a river drawn nearly along a ledge still pours off it the way it runs.
+static constexpr double FACE_DISC_M = 1.5, FACE_DIFF_M = 0.5, FACE_GRID_M = 0.5;
+// The summed drop (fall_facing's return) under which the ground round a held pen counts as flat and
+// its carried flow keeps the pen's heading (card fall-pool): four samples at FACE_SLOPE's worth.
+static constexpr double FLOW_FACE_DROP_M = 4.0 * FACE_SLOPE * FACE_DIFF_M;
+
+/// The facing (unit XZ) of a fall at (cx, cz) whose line crosses the lip along unit (lx, lz), on the
+/// ground `H0` before the water carves it. The downhill gradient summed over the disc (steep cells
+/// weigh most, so the face itself decides, not the flat above and below it); the line's direction
+/// where the ground is flat there, or where the downhill points back up the line. With `oblique`
+/// false the line never steers it (the held flow past a pen, fall_flow_extend). Returns the summed
+/// drop the downhill was read from (weighted metres over FACE_DIFF_M; 0 when flat).
+double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx, double lz,
+		double &fx, double &fz, bool oblique) {
+	fx = lx;
+	fz = lz;
+	const double rad = std::max(FACE_DISC_M, hw);
+	const int span = int(std::ceil(rad / FACE_GRID_M));
+	// The lattice is anchored to world multiples of FACE_GRID_M, so a sample point never slides.
+	const double ox = std::floor(cx / FACE_GRID_M + 0.5) * FACE_GRID_M;
+	const double oz = std::floor(cz / FACE_GRID_M + 0.5) * FACE_GRID_M;
+	double gx = 0.0, gz = 0.0;
+	for (int i = -span; i <= span; i++) {
+		for (int j = -span; j <= span; j++) {
+			const double px = ox + i * FACE_GRID_M, pz = oz + j * FACE_GRID_M;
+			const double r = std::sqrt((px - cx) * (px - cx) + (pz - cz) * (pz - cz));
+			if (r > rad) {
+				continue;
+			}
+			// A soft rim (weight 1 inside, falling to 0 over the last grid step) so a sample entering
+			// or leaving the disc as its centre moves never tips the sum.
+			const double w = std::clamp((rad - r) / FACE_GRID_M, 0.0, 1.0);
+			const double h = FACE_DIFF_M * 0.5;
+			gx += w * (double(g.bilinear(H0, px + h, pz)) - double(g.bilinear(H0, px - h, pz)));
+			gz += w * (double(g.bilinear(H0, px, pz + h)) - double(g.bilinear(H0, px, pz - h)));
+		}
+	}
+	const double len = std::sqrt(gx * gx + gz * gz);
+	if (len < 1e-6) {
+		return 0.0;
+	}
+	const double dx = -gx / len, dz = -gz / len;
+	const double c = dx * lx + dz * lz;
+	if (c <= 0.0) {
+		return 0.0;
+	}
+	// The blend runs on the cosine (no libm trigonometry in the derive, terra_math.h): weight 0 at
+	// cos FACE_OBLIQUE_DEG or closer, 1 at cos (FACE_OBLIQUE_DEG + FACE_BLEND_DEG) = cos 75 or wider.
+	constexpr double C0 = 0.64278760968653933, C1 = 0.25881904510252074;
+	const double u = oblique ? std::clamp((C0 - c) / (C0 - C1), 0.0, 1.0) : 0.0;
+	const double bx = dx + (lx - dx) * u, bz = dz + (lz - dz) * u;
+	const double bl = std::sqrt(bx * bx + bz * bz);
+	fx = bx / bl;
+	fz = bz / bl;
+	return len;
+}
+
 static bool river_line(const Prim &pr, River &r) {
 	const bool drawn = pr.type == KIND_RIVER_DRAWN;
 	const size_t head = drawn ? 3 : 2;
@@ -986,7 +1088,17 @@ static bool river_line(const Prim &pr, River &r) {
 	const float *pts = pr.d.data() + head;
 	int count = int((pr.d.size() - head) / 2);
 	std::vector<float> fit;
+	if (drawn && river_profile_on()) {
+		// Spike river-profile: the short symmetric smoothing, no conditioner windows or lips, and no
+		// look-ahead (the world follows the stroke, nothing past it).
+		r.ahead = 0.0;
+		r.raw.assign(pts, pts + count * 2);
+		fit = profile_condition(pts, count);
+		r.drawn = resample(fit.data(), int(fit.size() / 2), RIVER_DS);
+		return r.drawn.n() >= 2;
+	}
 	if (drawn) {
+		r.raw.assign(pts, pts + count * 2);
 		fit = condition_window(pts, count, r.hw);
 		pts = fit.data();
 		count = int(fit.size() / 2);
@@ -1088,7 +1200,7 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 		// The solve also reads the ground GAP_M / 2 on past each end (gap_lead: a source in a gap needs
 		// its rim behind the press).
 		// A held frame's look-ahead reads further past the tip (River::ahead).
-		const double lead = std::max(GAP_M * 0.5, r.ahead);
+		const double lead = std::max(GAP_M * 0.5, r.ahead > 0.0 ? FLOW_AHEAD_M : 0.0);
 		r.sample_rect = g.rect_world(x0 - lead, z0 - lead, x1 + lead, z1 + lead);
 		r.rect = g.rect_world(x0 - reach, z0 - reach, x1 + reach, z1 + reach);
 		r.l = r.drawn;
@@ -1104,7 +1216,135 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 	}
 }
 
-static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip);
+static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip, double &foot);
+
+/// The held front (set_held_hold, card fall-combine): once a fall's flow extension has carried the
+/// held line to some arc, every later held frame's line reaches at least that far, carried on along
+/// the look-ahead, so the water down the face and over its foot never pulls back as the pen nears the
+/// foot or the lead turns. True when it carried the line on (River::flow_extended, no face cut).
+static bool hold_front(River &r, const Grid &g, const float *H0) {
+	Line &d = r.drawn;
+	const int n = d.n();
+	const double floor_s = g_hold_front.load();
+	if (!g_hold_on.load() || n < 2 || floor_s <= d.s[n - 1] + 1e-9) {
+		return false;
+	}
+	std::vector<double> ax, az;
+	gap_lead(d, true, ax, az, floor_s - d.s[n - 1] + RIVER_DS, AHEAD_BACK_M);
+	const int need = std::min(int(ax.size()), int(std::ceil((floor_s - d.s[n - 1]) / RIVER_DS - 1e-9)));
+	if (need < 1) {
+		return false;
+	}
+	const double s0 = d.s[n - 1];
+	for (int k = 0; k < need; k++) {
+		d.x.push_back(ax[k]);
+		d.z.push_back(az[k]);
+		d.s.push_back(s0 + RIVER_DS * (k + 1));
+	}
+	double x0, z0, x1, z1;
+	d.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	r.rect = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.flow_extended = true;
+	r.face_held = false;
+	return true;
+}
+
+/// Card fall-flow: carries a held line on past its pen along the look-ahead ground (River::ahead)
+/// down the face ahead and FACE_FOOT_M over the level ground past its foot, so the held solve lands
+/// the fall at its full height now. `foot` is the drawn foot's arc when the pen is already past it
+/// (held_face_lip), else -1; with the pen not yet on the face, the face's lip must lie within
+/// `reach` of it. False (nothing changed) when the look-ahead does not reach the foot's run.
+/// The carried line is the straight look-ahead along the pen's heading (`lip`, the arc of the lip the
+/// pen is already past or -1, is unused since card fall-face removed the view-aware lead); a stroke
+/// that turns at the foot leaves it, so the water measured along the final stroke steps back a
+/// little as the pen turns (card fall-final).
+static bool fall_flow_extend(River &r, const Grid &g, const float *H0, double reach, double foot, double lip) {
+	Line &d = r.drawn;
+	const int n = d.n();
+	std::vector<double> ax, az;
+	gap_lead(d, true, ax, az, FLOW_AHEAD_M, AHEAD_BACK_M);
+	const int m = int(ax.size()) + 1;
+	if (m < 2) {
+		return false;
+	}
+	// Card fall-pool: the carried water runs down the ledge (the ground's downhill round the pen,
+	// fall_facing without the line's oblique steer), not on along the pen's heading: a stroke turning
+	// on the face swung the straight lead with it, carving a pit 3 m past where the stroke went and
+	// sliding the pool past its settled place and back (the c film, 1.7..2.0 s).
+	{
+		const double hx = (ax[0] - d.x[n - 1]) / RIVER_DS, hz = (az[0] - d.z[n - 1]) / RIVER_DS;
+		double fx, fz;
+		const double drop = fall_facing(g, H0, d.x[n - 1], d.z[n - 1], r.hw, hx, hz, fx, fz, false);
+		// Near-flat ground round the pen (no face within the disc) keeps the pen's heading.
+		if (drop < FLOW_FACE_DROP_M) {
+			fx = hx;
+			fz = hz;
+		}
+		for (int k = 0; k < m - 1; k++) {
+			ax[k] = d.x[n - 1] + fx * RIVER_DS * (k + 1);
+			az[k] = d.z[n - 1] + fz * RIVER_DS * (k + 1);
+		}
+	}
+	std::vector<double> px(m), pz(m), ph(m);
+	px[0] = d.x[n - 1];
+	pz[0] = d.z[n - 1];
+	for (int k = 1; k < m; k++) {
+		px[k] = ax[k - 1];
+		pz[k] = az[k - 1];
+	}
+	for (int k = 0; k < m; k++) {
+		ph[k] = g.bilinear(H0, px[k], pz[k]);
+	}
+	constexpr double eps = 1e-9;
+	auto steep = [&](int k) { return ph[k] - ph[k + 1] >= FACE_SLOPE * RIVER_DS - eps; };
+	int end;
+	if (foot >= 0.0) {
+		end = int(std::ceil((foot + FACE_FOOT_M - d.s[n - 1]) / RIVER_DS - 1e-9));
+	} else {
+		int k = 0;
+		if (!r.face_held) {
+			while (k + 1 < m && !steep(k)) {
+				k++;
+			}
+			if (k + 1 >= m || RIVER_DS * k > reach + eps) {
+				return false;
+			}
+		}
+		const int top = k;
+		// The foot: the first point the ground over the next FACE_FOOT_M of lead falls less than
+		// FACE_MIN_DROP_M from (a soft step mid-face is not a foot; measured on the c film's face).
+		const int run = int(std::ceil(FACE_FOOT_M / RIVER_DS - 1e-9));
+		while (k + run < m && ph[k] - ph[k + run] >= FACE_MIN_DROP_M - eps) {
+			k++;
+		}
+		if (k + run >= m) {
+			return false;
+		}
+		if (ph[top] - ph[k] < FACE_MIN_DROP_M - eps && !r.face_held) {
+			return false;
+		}
+		end = k + int(std::ceil(FACE_FOOT_M / RIVER_DS - 1e-9));
+	}
+	if (end >= m || end < 1) {
+		return end < 1;
+	}
+	const double s0 = d.s[n - 1];
+	if (g_hold_on.load()) {
+		g_hold_front.store(std::max(g_hold_front.load(), s0 + RIVER_DS * end));
+	}
+	for (int k = 1; k <= end; k++) {
+		d.x.push_back(px[k]);
+		d.z.push_back(pz[k]);
+		d.s.push_back(s0 + RIVER_DS * k);
+	}
+	double x0, z0, x1, z1;
+	d.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	r.rect = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.flow_extended = true;
+	return true;
+}
 
 /// The arc of a held line's lip when the pen is within the channel's half width before a falling
 /// face (the first step past the tip that falls at FACE_SLOPE or more, with the ground FACE_PEEK_M
@@ -1144,14 +1384,25 @@ static double lip_ahead(const River &r, const Grid &g, const float *H0) {
 /// fall is decided.
 static void held_face(River &r, const Grid &g, const float *H0) {
 	r.face_held = false;
+	r.flow_extended = false;
 	Line &d = r.drawn;
 	const int n = d.n();
 	if (!r.anchored || r.ahead <= 0.0 || n < 3) {
 		return;
 	}
 	int last = n - 1;
-	double lip = -1.0;
-	held_face_lip(r, g, H0, last, lip);
+	double lip = -1.0, foot = -1.0;
+	held_face_lip(r, g, H0, last, lip, foot);
+	// Card fall-flow: decide the fall from the look-ahead ground (the pen within hw of the lip or on
+	// the face) instead of cutting at the lip; the cut below is the fallback before that.
+	if (fall_flow_extend(r, g, H0, r.hw, foot, lip)) {
+		r.face_held = false;
+		hold_front(r, g, H0);
+		return;
+	}
+	if (hold_front(r, g, H0)) {
+		return;
+	}
 	if (lip < 0.0) {
 		lip = lip_ahead(r, g, H0);
 	}
@@ -1169,7 +1420,7 @@ static void held_face(River &r, const Grid &g, const float *H0) {
 
 /// held_face's face test: with the pen on a falling face, `last` the face's lip point, `lip` its
 /// arc, and River::face_held set; else nothing changes.
-static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip) {
+static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, double &lip, double &foot) {
 	Line &d = r.drawn;
 	const int n = d.n();
 	auto ground = [&](int k) { return double(g.bilinear(H0, d.x[k], d.z[k])); };
@@ -1204,6 +1455,7 @@ static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, d
 	}
 	last = p;
 	lip = d.s[p];
+	foot = q < n - 1 ? d.s[q] : -1.0;
 	r.face_held = true;
 }
 
@@ -1214,9 +1466,299 @@ static void held_face_lip(River &r, const Grid &g, const float *H0, int &last, d
 /// This replaced the flip of a river drawn uphill, its stored flow sign and its held special case
 /// (cards water-data-model, live-fall-steady). A generator's course (kind 4) drawn uphill (by H0 at
 /// its ends) is still flipped.
+/// Card fall-curtain (board: "the falls are still rotating with the cursor"): the painted curtain,
+/// the carve and the water down a face all follow the river's downstream line (fall_level along its
+/// arc), and a drawn line crosses a face the way the pen went, so a stroke turning on the face drew
+/// its curtain diagonally and turned it with the pen (52 deg over the c film's walk, max 7.5 deg per
+/// send, while the fall record's facing held 90). Each face a drawn river (kind 18) falls down is
+/// redrawn as a straight run from its lip down the ledge (fall_facing at the lip, the line's approach
+/// over FALL_FACING_M steering only an oblique crossing) to the drop's foot; from there the line
+/// rejoins the stroke at its nearest point past the stroke's own foot, so the river bends in the pool
+/// below the fall, not on the face. The lip and the approach are behind the pen once it is on the
+/// face, so the run holds still while the pen turns. A face the stroke climbs out of again within
+/// GAP_M (a gap the fill bridges, read on past a held pen over its look-ahead) is left as drawn.
+/// Card fall-curtain2: only a fall is straightened, the drop the fall code calls one (FALL_MIN or more
+/// down the ledge, and CHUTE_MAX_M or more or as steep as STEEP_STEP_SLOPE over STEEP_STEP_WINDOW_M):
+/// a chute's ramp, a held frame cut at the lip (face_held) and a stroke that ends on its face (no foot
+/// yet: the release keeps the line the author drew) keep their line.
+static void straighten_faces(River &r, const Grid &g, const float *H0) {
+	const Line &l = r.l;
+	const int n = l.n();
+	if (!r.anchored || r.face_held || n < 3) {
+		return;
+	}
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	auto gk = [&](int k) { return ground(l.x[k], l.z[k]); };
+	// The first point of the stroke FACE_FOOT_M of arc past point k (or its end).
+	auto ahead = [&](int k) {
+		int j = k;
+		while (j < n - 1 && l.s[j] - l.s[k] < FACE_FOOT_M - eps) {
+			j++;
+		}
+		return j;
+	};
+	const int foot_steps = int(std::ceil(FACE_FOOT_M / RIVER_DS - eps));
+	const int max_steps = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
+	std::vector<double> ox, oz;
+	bool changed = false;
+	int k = 0;
+	while (k < n) {
+		ox.push_back(l.x[k]);
+		oz.push_back(l.z[k]);
+		if (k + 1 >= n || gk(k) - gk(k + 1) < FACE_SLOPE * (l.s[k + 1] - l.s[k]) - eps) {
+			k++;
+			continue;
+		}
+		const int p = k;
+		const double px = l.x[p], pz = l.z[p], top = gk(p);
+		// The stroke's own foot: the first point past which FACE_FOOT_M more of it falls less than
+		// FACE_MIN_DROP_M.
+		int q = p + 1;
+		while (q < n - 1 && gk(q) - gk(ahead(q)) >= FACE_MIN_DROP_M - eps) {
+			q++;
+		}
+		const double drop = top - gk(q);
+		bool gap = false;
+		for (int j = q; j < n && l.s[j] - l.s[q] <= GAP_M + eps; j++) {
+			gap = gap || gk(j) > top - 0.5 * drop;
+		}
+		// A held frame's gap fill reads r.ahead past the pen along the line's end: a far rim there is
+		// the fill's too.
+		const double left = GAP_M - (l.s[n - 1] - l.s[q]);
+		if (!gap && r.ahead > 0.0 && left > 0.0) {
+			int b = n - 1;
+			while (b > 0 && l.s[n - 1] - l.s[b] < AHEAD_BACK_M - eps) {
+				b--;
+			}
+			const double ex = l.x[n - 1] - l.x[b], ez = l.z[n - 1] - l.z[b];
+			const double el = std::sqrt(ex * ex + ez * ez);
+			for (double t = RIVER_DS; el > eps && t <= std::min(left, r.ahead) + eps; t += RIVER_DS) {
+				gap = gap || ground(l.x[n - 1] + ex / el * t, l.z[n - 1] + ez / el * t) > top - 0.5 * drop;
+			}
+		}
+		if (q >= n - 1 || drop < FACE_MIN_DROP_M - eps || l.s[q] - l.s[p] > 2.0 * FACE_MAX_M || gap) {
+			k++;
+			continue;
+		}
+		int a = p;
+		while (a > 0 && l.s[p] - l.s[a] < FALL_FACING_M - eps) {
+			a--;
+		}
+		double lx = a < p ? px - l.x[a] : l.x[p + 1] - px, lz = a < p ? pz - l.z[a] : l.z[p + 1] - pz;
+		const double ll = std::sqrt(lx * lx + lz * lz);
+		if (ll < eps) {
+			k++;
+			continue;
+		}
+		double fx, fz;
+		fall_facing(g, H0, px, pz, r.hw, lx / ll, lz / ll, fx, fz);
+		auto ray = [&](int m) { return ground(px + fx * RIVER_DS * m, pz + fz * RIVER_DS * m); };
+		int m = 1;
+		while (m < max_steps && ray(m) - ray(m + foot_steps) >= FACE_MIN_DROP_M - eps) {
+			m++;
+		}
+		const double ledge = top - ray(m);
+		const int win = std::max(1, int(std::floor(STEEP_STEP_WINDOW_M / RIVER_DS + 0.5)));
+		double steep = 0.0;
+		for (int i = 0; i < m; i++) {
+			steep = std::max(steep, (ray(i) - ray(i + win)) / (win * RIVER_DS));
+		}
+		if (m >= max_steps || ledge < FALL_MIN - eps || (ledge < CHUTE_MAX_M - eps && steep < STEEP_STEP_SLOPE - eps)) {
+			k++;
+			continue;
+		}
+		// The painted curtain runs the carve's fall profile past the lip (fall_level's run, the
+		// painter's WaterCarve.fall_foot), longer than the ground's own face; the run goes on straight
+		// over it and the channel's half width, so the bend to the stroke starts in the pool.
+		double run = 0.0;
+		fall_level(0.0, top, ray(m), r.depth, &run);
+		m = std::max(m, int(std::ceil((run + r.hw) / RIVER_DS - eps)));
+		const double footx = px + fx * RIVER_DS * m, footz = pz + fz * RIVER_DS * m;
+		for (int i = 1; i <= m; i++) {
+			ox.push_back(px + fx * RIVER_DS * i);
+			oz.push_back(pz + fz * RIVER_DS * i);
+		}
+		// Rejoin the stroke at its nearest point at or past its own foot, across the pool.
+		int j = q;
+		double best = 1e30;
+		for (int i = q; i < n; i++) {
+			const double dd = (l.x[i] - footx) * (l.x[i] - footx) + (l.z[i] - footz) * (l.z[i] - footz);
+			if (dd < best) {
+				best = dd;
+				j = i;
+			}
+		}
+		const int c = int(std::floor(std::sqrt(best) / RIVER_DS + 0.5));
+		for (int i = 1; i < c; i++) {
+			const double u = double(i) / c;
+			ox.push_back(footx + (l.x[j] - footx) * u);
+			oz.push_back(footz + (l.z[j] - footz) * u);
+		}
+		changed = true;
+		k = j;
+		if (c < 1) {
+			k = j + 1; // the foot sits on the stroke's point j: it stands in for it
+		}
+	}
+	if (!changed) {
+		return;
+	}
+	Line out;
+	out.x = ox;
+	out.z = oz;
+	out.s.assign(ox.size(), 0.0);
+	for (size_t i = 1; i < ox.size(); i++) {
+		out.s[i] = out.s[i - 1] + std::sqrt((ox[i] - ox[i - 1]) * (ox[i] - ox[i - 1]) + (oz[i] - oz[i - 1]) * (oz[i] - oz[i - 1]));
+	}
+	r.l = out;
+	r.rx.insert(r.rx.end(), ox.begin(), ox.end());
+	r.rz.insert(r.rz.end(), oz.begin(), oz.end());
+	double x0, z0, x1, z1;
+	r.l.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	const Rect a = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.rect = { std::min(r.rect.x0, a.x0), std::min(r.rect.y0, a.y0), std::max(r.rect.x1, a.x1),
+		std::max(r.rect.y1, a.y1) };
+	const double lead = GAP_M * 0.5;
+	const Rect b = g.rect_world(x0 - lead, z0 - lead, x1 + lead, z1 + lead);
+	r.sample_rect = { std::min(r.sample_rect.x0, b.x0), std::min(r.sample_rect.y0, b.y0),
+		std::max(r.sample_rect.x1, b.x1), std::max(r.sample_rect.y1, b.y1) };
+}
+
+/// Card fall-slide (board 189, "still quite a bit of jitter around the falls"): the conditioner fits
+/// each point over a window of COND_WIN samples either side and the stations every COND_STATION_M, so
+/// the pen's points past a lip re-shaped the line above it: on the c film the pen turns west on the
+/// face and the lip slid 0.64 -> -0.41 -> -0.27 m in x (1.06 m, up to 0.17 m per send) while it drew,
+/// carrying the whole fall sideways. A drawn river (kind 18) whose pen has crossed the lip of a fall
+/// is conditioned in pieces split at each such lip, so the line up to a lip reads only the pen's
+/// points before it and holds still once the pen is past, held or settled alike (the derive stays
+/// stateless: the release lands where the held frames showed). A lip is found on the pen's own points
+/// resampled every RIVER_DS from the press (a prefix's samples never move): a step falling FACE_SLOPE
+/// or more whose face, straight on down the ledge (fall_facing) while the ground FACE_FOOT_M on falls
+/// FACE_MIN_DROP_M or more, drops FALL_MIN or more, and CHUTE_MAX_M or more or as steep as
+/// STEEP_STEP_SLOPE (straighten_faces' fall, not a chute). Each piece past one starts at its lip;
+/// straighten_faces then redraws the face.
+static void split_at_lip(River &r, const Grid &g, const float *H0) {
+	if (!r.anchored || r.raw.size() < 8) {
+		return;
+	}
+	const int count = int(r.raw.size() / 2);
+	const Line s = resample(r.raw.data(), count, RIVER_DS);
+	const int n = s.n();
+	constexpr double eps = 1e-9;
+	auto ground = [&](double x, double z) { return double(g.bilinear(H0, x, z)); };
+	const int win = std::max(1, int(std::floor(STEEP_STEP_WINDOW_M / RIVER_DS + 0.5)));
+	const int reach = int(std::ceil(2.0 * FACE_MAX_M / RIVER_DS - eps));
+	const int foot_steps = int(std::ceil(FACE_FOOT_M / RIVER_DS - eps));
+	std::vector<int> lips;
+	// The hit test reads what the split read (River::rx): the pen's samples and each ray walked.
+	r.rx.insert(r.rx.end(), s.x.begin(), s.x.end());
+	r.rz.insert(r.rz.end(), s.z.begin(), s.z.end());
+	for (int i = 1; i + 1 < n; i++) {
+		const double top = ground(s.x[i], s.z[i]);
+		if (top - ground(s.x[i + 1], s.z[i + 1]) < FACE_SLOPE * RIVER_DS - eps) {
+			continue;
+		}
+		// Down the ledge (fall_facing, as straighten_faces runs the face), not along the pen: a pen
+		// crossing the lip obliquely walks the face at a slant that reads as a chute.
+		double dx, dz;
+		fall_facing(g, H0, s.x[i], s.z[i], r.hw, (s.x[i + 1] - s.x[i]) / RIVER_DS, (s.z[i + 1] - s.z[i]) / RIVER_DS, dx, dz);
+		// The face runs on while the ground FACE_FOOT_M further falls FACE_MIN_DROP_M or more
+		// (straighten_faces' ledge), so a drop further on is not this step's.
+		auto ray = [&](int m) {
+			const double x = s.x[i] + dx * RIVER_DS * m, z = s.z[i] + dz * RIVER_DS * m;
+			r.rx.push_back(x);
+			r.rz.push_back(z);
+			return ground(x, z);
+		};
+		int m = 1;
+		while (m < reach && ray(m) - ray(m + foot_steps) >= FACE_MIN_DROP_M - eps) {
+			m++;
+		}
+		double steep = 0.0;
+		for (int j = 0; j < m; j++) {
+			steep = std::max(steep, (ray(j) - ray(j + win)) / (win * RIVER_DS));
+		}
+		const double ledge = top - ray(m);
+		// A face the pen climbs out of again within GAP_M of its foot is a gap the fill bridges, as
+		// straighten_faces leaves it: no split.
+		bool gap = false;
+		for (int j = i + 1; j < n && s.s[j] - s.s[i] <= RIVER_DS * m + GAP_M + eps; j++) {
+			gap = gap || (s.s[j] - s.s[i] >= RIVER_DS * m - eps && ground(s.x[j], s.z[j]) > top - 0.5 * ledge);
+		}
+		if (!gap && m < reach && ledge >= FALL_MIN - eps && (ledge >= CHUTE_MAX_M - eps || steep >= STEEP_STEP_SLOPE - eps)) {
+			lips.push_back(i);
+			i += m; // the next fall starts past this one's face
+		}
+	}
+	{
+		double x0 = 1e30, z0 = 1e30, x1 = -1e30, z1 = -1e30;
+		for (size_t q = 0; q < r.rx.size(); q++) {
+			x0 = std::min(x0, r.rx[q]);
+			x1 = std::max(x1, r.rx[q]);
+			z0 = std::min(z0, r.rz[q]);
+			z1 = std::max(z1, r.rz[q]);
+		}
+		const Rect b = g.rect_world(x0, z0, x1, z1);
+		r.sample_rect = { std::min(r.sample_rect.x0, b.x0), std::min(r.sample_rect.y0, b.y0),
+			std::max(r.sample_rect.x1, b.x1), std::max(r.sample_rect.y1, b.y1) };
+	}
+	if (lips.empty()) {
+		return;
+	}
+	// Pieces of the pen's points split at each lip: each ends on the lip and the next starts on it.
+	std::vector<std::vector<float>> pieces(1);
+	double arc = 0.0;
+	size_t next = 0;
+	for (int k = 0; k < count; k++) {
+		if (k > 0) {
+			arc += std::hypot(double(r.raw[2 * k]) - r.raw[2 * k - 2], double(r.raw[2 * k + 1]) - r.raw[2 * k - 1]);
+		}
+		while (next < lips.size() && arc >= s.s[lips[next]] - 1e-6) {
+			const float lx = float(s.x[lips[next]]), lz = float(s.z[lips[next]]);
+			pieces.back().push_back(lx);
+			pieces.back().push_back(lz);
+			pieces.push_back({ lx, lz });
+			next++;
+		}
+		const std::vector<float> &cur = pieces.back();
+		if (cur.empty() ||
+				std::hypot(double(r.raw[2 * k]) - cur[cur.size() - 2], double(r.raw[2 * k + 1]) - cur[cur.size() - 1]) > 1e-4) {
+			pieces.back().push_back(r.raw[2 * k]);
+			pieces.back().push_back(r.raw[2 * k + 1]);
+		}
+	}
+	std::vector<float> line;
+	for (const std::vector<float> &p : pieces) {
+		if (p.size() < 4) {
+			continue; // a lip on the press or the tip: nothing to split
+		}
+		const std::vector<float> fit = condition_window(p.data(), int(p.size() / 2), r.hw);
+		const std::vector<float> c = chaikin(fit.data(), int(fit.size() / 2), 3);
+		line.insert(line.end(), c.begin() + (line.empty() ? 0 : 2), c.end());
+	}
+	if (line.size() < 4) {
+		return;
+	}
+	r.drawn = resample(line.data(), int(line.size() / 2), RIVER_DS);
+	r.rx.insert(r.rx.end(), r.drawn.x.begin(), r.drawn.x.end());
+	r.rz.insert(r.rz.end(), r.drawn.z.begin(), r.drawn.z.end());
+	double x0, z0, x1, z1;
+	r.drawn.bounds(x0, z0, x1, z1);
+	const double rr = r.hw + BANK_REACH;
+	const Rect ra = g.rect_world(x0 - rr, z0 - rr, x1 + rr, z1 + rr);
+	r.rect = { std::min(r.rect.x0, ra.x0), std::min(r.rect.y0, ra.y0), std::max(r.rect.x1, ra.x1),
+		std::max(r.rect.y1, ra.y1) };
+}
+
 void water_topology(Water &w, const Grid &g, const float *H0) {
 	for (River &r : w.rivers) {
-		held_face(r, g, H0);
+		const bool profile = r.anchored && river_profile_on();
+		if (!profile) {
+			split_at_lip(r, g, H0);
+			held_face(r, g, H0);
+		}
 		const Line &d = r.drawn;
 		r.l = d;
 		r.flipped = false;
@@ -1232,6 +1774,11 @@ void water_topology(Water &w, const Grid &g, const float *H0) {
 			for (int k = 0; k < r.l.n(); k++) {
 				r.l.s[k] = total - d.s[d.n() - 1 - k];
 			}
+		}
+		if (!profile) {
+			straighten_faces(r, g, H0);
+		} else {
+			profile_shape(r, g, H0);
 		}
 		r.recv_river = -1;
 		r.recv_pond = -1;
@@ -1717,6 +2264,11 @@ static bool steep_step(const std::vector<double> &raw, const std::vector<double>
 }
 
 void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
+	if (r.anchored && river_profile_on()) {
+		solve_river_profile(r, g, H0, recv_level);
+		return;
+	}
+	r.profile = false;
 	const Line &l = r.l;
 	int n = l.n();
 	std::vector<double> m(n), raw(n);
@@ -1797,14 +2349,25 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		if (a == b) {
 			a = std::max(b - 1, 0);
 		}
-		double tx = l.x[b] - l.x[a], tz = l.z[b] - l.z[a];
+		// The line's crossing is its chord FALL_FACING_M either side of the lip, not the one segment
+		// straddling it (card fall-steady2): a stroke kinks at a lip as the pen's ground drops, and the
+		// segment there turned tens of degrees per send as the smoothing met new points. The facing is
+		// the ground's (fall_facing, card fall-face): even the chord swung 45 deg over 0.8 s on the c
+		// film as real points replaced the look-ahead, while the ledge it falls down stays put.
+		int fa = a, fb = b;
+		while (fa > 0 && l.s[a] - l.s[fa] < FALL_FACING_M - 1e-9) {
+			fa--;
+		}
+		while (fb < n - 1 && l.s[fb] - l.s[b] < FALL_FACING_M - 1e-9) {
+			fb++;
+		}
+		double tx = l.x[fb] - l.x[fa], tz = l.z[fb] - l.z[fa];
 		double len = std::sqrt(tx * tx + tz * tz);
 		len = len > 0.0 ? len : 1.0;
 		Fall f;
 		f.x = (l.x[a] + l.x[b]) * 0.5;
 		f.z = (l.z[a] + l.z[b]) * 0.5;
-		f.tx = tx / len;
-		f.tz = tz / len;
+		fall_facing(g, H0, f.x, f.z, r.hw, tx / len, tz / len, f.tx, f.tz);
 		f.top = top;
 		f.bottom = bottom;
 		f.width = r.hw * 2.0;
@@ -1875,6 +2438,9 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level) {
 		section_bands(lv, l.s, dead, cut);
 		sweep_levels(lv, dead, cut);
 		merge_short_reaches(lv, len, dead, cut);
+	}
+	if (r.ahead > 0.0 && r.flow_extended && g_hold_on.load()) {
+		hold_bottom(lv);
 	}
 	for (int i = 0; i < n; i++) {
 		r.level[i] = float(lv[i]);
@@ -2148,7 +2714,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 						bt = t;
 					}
 				}
-				double d = std::sqrt(best);
+				const double d = std::sqrt(best);
 				if (bk < 0 || d > rv.hw + BANK_REACH) {
 					continue;
 				}
@@ -2158,9 +2724,34 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// channel, where it follows the line down the ramp (below).
 				double L = rv.chute[bk] + (double(rv.chute[bk + 1]) - rv.chute[bk]) * bt;
 				double Lw = bt < 0.5 ? rv.level[bk] : rv.level[bk + 1];
+				// Spike river-profile: the level is continuous along the line, so the water stands
+				// at the line itself, and the cross-section (half width, bed depth) is the point's.
+				double hw = rv.hw, depth = rv.depth;
+				if (rv.profile) {
+					Lw = L;
+					hw = rv.phw[bk] + (double(rv.phw[bk + 1]) - rv.phw[bk]) * bt;
+					depth = rv.pdepth[bk] + (double(rv.pdepth[bk + 1]) - rv.pdepth[bk]) * bt;
+				}
 				// On a chute's ramp the water meets the bank at the line, above the reach's level
 				// (CHUTE_SHOULDER_M): the smooth minimum is gated on it and the fill holds a wider
 				// shoulder. Off a ramp the line is the level and nothing changes.
+				// Card river-lip: past a profile river's tip (the round end of its last segment) the channel
+				// holds water only where the ground stands at its level or above (a bowl). Where the ground
+				// falls under it (the pen at or over a ledge's brink) the round end's cut and its water
+				// stood out over the face at the upper level, a box of water as wide as the channel and
+				// reaching up to a half width past the pen, for as long as the pen approached and crossed
+				// the brink before the fall formed (scene c: about 15 frames).
+				// Card river-gap: only where the ground ahead falls away (River::tip_held under 0.9: on
+				// scene c's ledge it steps 0.99, 0.55, 0 over the pen's last sends before the brink, and a
+				// bridged gap reads 1); where the closing bridges it the round end holds its water like
+				// any river's end.
+				if (rv.profile && bk == rv.l.n() - 2 && rv.tip_held < 0.9) {
+					const int e = rv.l.n() - 1;
+					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
+					if ((x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez > 0.0 && h < L) {
+						continue;
+					}
+				}
 				bool ramp = rv.chute[bk] != rv.level[bk] || rv.chute[bk + 1] != rv.level[bk + 1];
 				double Lb = ramp ? std::max(L, Lw) : Lw;
 				double s = rv.l.s[bk] + (rv.l.s[bk + 1] - rv.l.s[bk]) * bt;
@@ -2170,22 +2761,41 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// Past the lip the bank's fill holds the water's own level, not the curving line
 				// (card straight-falls): the ground beside the curtain is never raised under it.
 				bool face = false;
+				// Spike river-sketch2: over a forming fall's face (lip to run end, and the channel's half
+				// width round it) a profile river cuts the ground by the fall's weight only, so the
+				// carve never runs ahead of the painted curtain (no bare carved pit while it forms).
+				// Spike river-sketch3: by the fall's front (fall_front) rather than its weight alone: the cut
+				// and the line's shape stand whole behind a front that runs down the face with the weight,
+				// as the painted curtain does, so no carved face stands ahead of the water.
+				// Card river-lip: the shape is blended by the fall's WEIGHT along the whole face, not by
+				// the front. Behind the front the line stood whole at the soft lip (the upper level held
+				// past the brink) and ahead of it at the line, so the level and the bed stepped down
+				// at the front in one cell: a vertical wall of water that walked down the face as the
+				// weight grew, the forming box. Blended by the weight the line goes from the face's own
+				// ground (the running minimum) to the curtain's shape everywhere at once, continuously.
+				// The painted field's white still grows down the face behind the front.
+				double hold = 1.0;
 				for (const Fall &fa : rv.falls) {
+					const double fw = fa.weight;
+					if (rv.profile && s >= fa.s0 - hw && s <= fa.lip + fa.run + hw) {
+						hold = std::min(hold, fw);
+					}
 					if (s < fa.s0 || s > fa.lip + fa.run) {
 						continue;
 					}
 					double fl = fall_level(s - fa.lip, fa.top, fa.bottom, rv.depth);
-					L = s <= fa.s1 ? fl : std::max(L, fl);
+					double to = s <= fa.s1 ? fl : std::max(L, fl);
+					// Spike river-sketch: a forming fall (weight under 1) shapes the line by its weight.
+					L = fw >= 1.0 ? to : L + (to - L) * fw;
 					face = face || s > fa.lip;
 				}
-				double hw = rv.hw;
 				double c, f = -1e30;
 				if (d < hw) {
 					if (n_chans < 8) {
 						chans[n_chans++] = Lb;
 					}
 					double u = d / hw;
-					c = L - rv.depth * (1.0 - u * u);
+					c = L - depth * (1.0 - u * u);
 				} else {
 					// Round 3: a bank that eases out of the water and steepens with distance (a
 					// valley side, never a trench wall at the reach).
@@ -2193,6 +2803,20 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 					double bs = BANK_SLOPE + BANK_NOISE * bank_noise(rv, s);
 					double shoulder = chute_beside(rv, bk) ? CHUTE_SHOULDER_M : BANK_SHOULDER_M;
 					c = L + x * bs + x * x * BANK_CURVE;
+					// Card river-uphill: a profile river cut deep into high ground (a stroke drawn up into a
+					// tier carves its path, the owner's rule) stands in a gorge. The valley side above
+					// reaches 2 m of ground only 2.8 m out, so the cut through a tier was a broad V of bare
+					// earth and sand up onto the plateau (the up case's dark trench and orange smear, and
+					// its release jump). Where the ground stands GORGE0_M over the line or more (full by
+					// GORGE1_M) the bank rises as a wall of GORGE_SLOPE from the waterline instead: a
+					// narrow slot with rock faces like the tier's own. Ordinary banks (ground a freeboard
+					// over the water) never reach it, and it is continuous in the ground.
+					if (rv.profile) {
+						const double gw = smoothstep(GORGE0_M, GORGE1_M, h - L);
+						if (gw > 0.0) {
+							c += (std::max(c, L + x * GORGE_SLOPE) - c) * gw;
+						}
+					}
 					// Below a fall the lower reach's bank never cuts back into the ledge the fall drops
 					// from (card water-bits g2): where the line bends after the face, the lower bank
 					// reached the upper ground behind the face and left a flat-topped fin of ledge
@@ -2204,7 +2828,7 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 						}
 						double near = 1.0 - smoothstep(hw + BANK_REACH, 2.0 * (hw + BANK_REACH),
 								std::hypot(g.wx(i) - fa.x, z - fa.z));
-						double keep = near * smoothstep(fa.top - FALL_LEDGE_M, fa.top, h);
+						double keep = near * smoothstep(fa.top - FALL_LEDGE_M, fa.top, h) * fa.weight;
 						c += (std::max(c, h + BANK_SOFT) - c) * keep;
 					}
 					double held = face ? std::min(L, Lw) : L;
@@ -2213,13 +2837,56 @@ void carve_rect(const Water &w, const Grid &g, const Rect &r, const float *H0, f
 				// A filled gap (River::fill, GAP_M): the ground beside the channel stands at the gap's
 				// top out to GAP_SHOULDER_M past the water, then falls away; the cut still shapes the
 				// channel and its banks into it, so the river runs on raised ground, never an aqueduct.
-				if (!rv.fill.empty()) {
+				// Card river-sketch4: past a profile river's tip (the round end of its last segment) no
+				// bank or gap fill raises the ground. There the water ends; the fill stood a round green
+				// mound out in front of the pen (the level over ground that falls away ahead: a ledge the
+				// pen is about to cross, or any downhill tip), and the upper pool sat on it until the fall
+				// formed.
+				bool past_tip = false;
+				double ahead = 0.0;
+				if (rv.profile && bk == rv.l.n() - 2) {
+					const int e = rv.l.n() - 1;
+					const double ex = rv.l.x[e] - rv.l.x[e - 1], ez = rv.l.z[e] - rv.l.z[e - 1];
+					const double proj = (x - rv.l.x[e]) * ex + (z - rv.l.z[e]) * ez;
+					past_tip = proj > 0.0;
+					const double el = std::hypot(ex, ez);
+					ahead = past_tip && el > 1e-12 ? proj / el : 0.0;
+				}
+				// Card river-gap: where the closing bridges the ground ahead (River::tip_held) the end keeps
+				// its bank and the gap's fill, raised by that weight, so its water stands in a bowl.
+				// Card river-wedge2: the bank's own fill only as the round end's rim, though. It falls off at
+				// its side slope out to hw + BANK_REACH, so past the tip it stood a ramp of raised ground
+				// fanning down a ledge's face ahead of the pen: on scene c, sends before the fall record
+				// raised the face 3.2 m ahead +0.1 m a send (0.47 m in four) where the river had not reached,
+				// and the painted ground shaded it as a dark wedge until the fall's carve took it away. Past
+				// the tip the bank's raise eases out from a half width to GAP_SHOULDER_M beyond it. A gap's
+				// fill (below) is the closing's own bridge of the ground ahead and keeps its reach.
+				if (past_tip && f > -1e29) {
+					const double reach_keep = 1.0 - smoothstep(hw, hw + GAP_SHOULDER_M, ahead);
+					f = f > h ? h + (f - h) * reach_keep : -1e30;
+				}
+				const double tip_keep = past_tip ? rv.tip_held : 1.0;
+				if (!rv.fill.empty() && tip_keep > 0.0) {
 					const float g0 = rv.fill[bk], g1 = rv.fill[bk + 1];
 					if (g0 > NO_GAP_FILL || g1 > NO_GAP_FILL) {
 						double top = g0 > NO_GAP_FILL && g1 > NO_GAP_FILL ? g0 + (double(g1) - g0) * bt
 								: std::max(g0, g1);
 						f = std::max(f, top - std::max(0.0, d - hw - GAP_SHOULDER_M) * GAP_SIDE_SLOPE);
 					}
+				}
+				if (tip_keep <= 0.0) {
+					f = -1e30;
+				} else if (tip_keep < 1.0) {
+					f = f > h ? h + (f - h) * tip_keep : -1e30;
+				}
+				// Card river-sketch5: the carve follows the water. Inside the channel the cut is the
+				// forming line's own (L, shaped by the front, the level the painted field draws), so
+				// its bed always lies under the drawn water. Held back toward the ground by the front
+				// there, it stood over the water wherever the ground stood over the line (the upper
+				// face): a part-cut bare pit under the curtain's growing lip for a frame or two. Only
+				// the banks, dry anyway, are still held.
+				if (hold < 1.0 && h > c && d >= hw) {
+					c += (h - c) * (1.0 - hold);
 				}
 				cut = std::min(cut, c);
 				fill = std::max(fill, f);

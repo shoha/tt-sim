@@ -773,6 +773,26 @@ Follow-ups:
   footing rule, and rocks that survive sculpting as tilted props. Decisions: tier edges are
   rock cliffs; the terrain dresses itself automatically and painting overrides it except on
   cliff faces; rocks are kept, never added, when sculpting changes the ground under them.
+- **Drawing a river (the continuous river with the snapped fall, the default since card river-ship,
+  owner board 223, 2026-12-10).** What the River tool does as you draw (model: `systems/terraform.md`
+  "Drawn water", reveal: `systems/painter.md` "A snapped fall's carve arrives with its water"):
+  - The river follows the ground under the pen and never climbs; a narrow trough or gap under 4 m is
+    bridged, so a stroke started beside one is an ordinary river end, not a spill into it.
+  - A fall is decided near the ledge, before the pen reaches the brink: as the pen comes within the
+    look-ahead of a ledge it heads for, the fall is fixed from the stroke so far and does not move
+    after, whatever the pen does at the brink.
+  - The fall meets the cliff square: its brink sits on the ledge's edge across from where the pen
+    decided it, and its run goes straight down the cliff's own slope whatever angle the stroke
+    crossed at. The water rolls white over the intact cliff, then its plunge pool opens with its
+    water (the carve shows only as the water reaches it).
+  - One fall per ledge: a redraw over the same ledge merges into the fall already there rather than
+    adding a second.
+  - Undo and redo are instant: the whole river, curtain and pool, goes or comes back in one frame.
+  - A short stroke keeps its pool: a fall decided on a short stroke keeps its plunge pool sized by its
+    drop.
+  - Peers rebuild the same river from the document (the same stroke and ground give the same fall).
+  - For A/B films only, the environment variables `TT_RIVER_PROFILE=0` and `TT_RIVER_SNAP=0` bring back
+    the older reach model and the unsnapped fall.
 - **Phase 4: water (done, 2026-09-27).** Carve rivers, streams, ponds and shores with a gesture: the stroke
   lowers a channel, paints its bed and banks, clears scatter, places the water surface and
   bakes a flow map in terrain-paint's format (`splines.json` is reserved in the document).

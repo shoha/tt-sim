@@ -368,6 +368,11 @@ static func wet_factor(role: int, water: Vector3) -> float:
 			return dry * (1.0 - (1.0 - SHRUB_SHORE_KEEP) * thin)
 		ROLE_TALL_COVER:
 			return dry * (1.0 - smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore))
+		# Card river-sketch6: rocks clear off the sand ring as tall cover does. A rock is judged by
+		# its origin, and a boulder rooted on the ring stood half in the water (scene c's lower
+		# river); a held stroke sinks them by the same ring (live_solid_keep).
+		ROLE_ROCK:
+			return dry * (1.0 - smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore))
 	if (role & FLOWER_BIT) != 0:
 		return dry * (1.0 - FLOWER_SHORE_THIN * shore)
 	return dry
@@ -392,12 +397,15 @@ static func held_wet_keep(role: int, bed: float, shore: float) -> float:
 
 ## The scale a still solid (rock, log, litter) of plan role `role` keeps under a held stroke at wet
 ## dressing `bed`, `shore` with the water `depth` metres deep at its origin (the CPU twin of
-## live_solid_keep at full strength; tests): the finished rule's keep, but only once the water
+## live_solid_keep at full strength; tests): the finished rule's bed keep, but only once the water
 ## stands there (the plants' give-way's depth ease), so a solid ahead of the water or on a film
-## stands.
+## stands; times its sand ring keep (card river-sketch6: a rock the ring clears sinks as the held
+## ring arrives, as the finished scatter drops it).
 static func held_solid_keep(role: int, bed: float, shore: float, depth: float) -> float:
 	var give := 1.0 - smoothstep(0.0, LIVE_GIVE_DEPTH_M, depth)
-	return maxf(held_wet_keep(role, bed, shore), give)
+	var in_bed := 1.0 - smoothstep(WET_CLEAR_START, WET_CLEAR_FULL, bed)
+	var ring := 1.0 - held_shore_clear(role) * smoothstep(TALL_SHORE_START, TALL_SHORE_FULL, shore)
+	return maxf(in_bed, give) * ring
 
 
 ## held_shore_clear() of the species rule `rule` (AuthoredScatter's species record).
@@ -426,6 +434,18 @@ static func set_live_rules(node: GeometryInstance3D, species: Dictionary) -> voi
 	if shoulder > 0.0 and node.is_inside_tree():
 		shoulder *= absf(node.global_basis.get_scale().x)
 	node.set_instance_shader_parameter(&"live_shoulder_m", shoulder)  # the shader's instance uniform
+	node.set_instance_shader_parameter(&"live_rock", species.get("rock", Vector2.ZERO))
+
+
+## The rock prop size the held sink reads (live_water_hide.gdshaderinc live_rock_sink, card
+## river-sketch8): (height, footprint radius) at scale 1, as WaterWetRocks.rule passes them to
+## WaterCarve.keeps_rock; Vector2.ZERO when asset `asset_id` (species rule `rule`) is not a rock.
+static func rock_size_of(asset_id: String, rule: Dictionary, palette_root: String) -> Vector2:
+	if not RockKeep.is_rock(rule):
+		return Vector2.ZERO
+	var size: Variant = PaletteLibrary.asset(asset_id, palette_root).get("dimensions_m")
+	var tall: float = (size as Vector3).y if size is Vector3 else 0.5
+	return Vector2(tall, RockKeep.footprint_radius(asset_id, palette_root))
 
 
 ## The held give-way's keep of a mass tuft whose own held keep (held_wet_keep) is `own` and whose

@@ -36,6 +36,8 @@ static var _abandoned := PackedInt64Array()
 var last_copied := 0
 ## Whole updates from the document's heights (tests, probes).
 var whole_updates := 0
+## Card river-snap3: the last pour field's rebake, in microseconds (probes).
+var last_pour_usec := 0
 
 var _field := GroundShadeField.new()
 var _form := GroundFormMap.new()
@@ -59,6 +61,8 @@ var _job: Dictionary = {}
 var _materials: Array = []
 ## The terrain's displaced grid while the field is fed from the derive (fed()), else null.
 var _grid: GroundGrid = null
+## Card river-snap3: the last pour's field before its carve (_on_pour).
+var _pour: GroundShadeField = null
 
 
 ## Brings the field up to `terrain`'s document and binds it to `materials` (the ground's). While a
@@ -95,10 +99,36 @@ func _feed(grid: GroundGrid) -> void:
 		return
 	if fed() and _grid.shade_changed.is_connected(_on_shade):
 		_grid.shade_changed.disconnect(_on_shade)
+		_grid.pour_changed.disconnect(_on_pour)
 	_grid = grid
 	if grid != null:
 		grid.shade_changed.connect(_on_shade)
+		grid.pour_changed.connect(_on_pour)
 		_whole = true
+
+
+## Card river-snap3: a snapped fall's carve is revealed with its pour (GroundGrid.reveal), but the
+## shading field is the derive's, carve and all: the pool's rim lit as a pale ridge on the grass and
+## the notch shaded the face under the lip before the water reached them. While it pours, the
+## ground reads `shade_pre` (this field rebaked from the document, still the ground before the held
+## stroke, over the fall's region) where the reveal has not reached (painter_ground_body's
+## shade_field). Bound once per pour; the materials keep it until the next.
+func _on_pour(on: bool, xz: Vector2, r: float) -> void:
+	if not on or not is_instance_valid(_terrain) or _terrain.document == null:
+		return
+	var doc := _terrain.document
+	if not _field.matches(doc):
+		return
+	var s := doc.sample_step()
+	var lo := ((xz - Vector2.ONE * (r + 1.0) + doc.extent_m() * 0.5) / s).floor()
+	var hi := ((xz + Vector2.ONE * (r + 1.0) + doc.extent_m() * 0.5) / s).ceil()
+	var rect := Rect2i(Vector2i(lo), Vector2i(hi - lo) + Vector2i.ONE)
+	var started := Time.get_ticks_usec()
+	_pour = _field.restaged(doc, rect)
+	last_pour_usec = Time.get_ticks_usec() - started
+	for material: ShaderMaterial in _materials:
+		if is_instance_valid(material):
+			material.set_shader_parameter(&"shade_pre", _pour.texture())
 
 
 ## The derive's shade texels changed over document rect `rect` (GroundGrid.shade, while `derive` is

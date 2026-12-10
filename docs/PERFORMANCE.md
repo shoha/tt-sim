@@ -3103,6 +3103,37 @@ base; the other 3-8 ms were not attributed. Not filmed (the card's budget ran ou
 release, main against the branch, is the open check. Evidence: `aud_rec_r3.txt`, `aud_detail_r3.txt`,
 `aud_r3.gd`, `ab_r3.json` in the research folder.
 
+#### The lockstep join's wait (card river-perf, 2026-12-09)
+
+Lockstep (card river-lockstep) joins the held follow's painted-water job before the draw. Per-stage log of
+every installed follow (`PainterWaterLockstep.record`, `stages`), the river test bed's films (320 ft
+meadow, 1920x1080 window, vsync off, a viewport readback every frame; NOT pinned: no override.cfg, the
+film's readback is in every frame, other cards' headless runs may have overlapped; arms in one run are
+comparable), held frames, ms median / p95, case c (perp, wig and long alike):
+
+| | update | arrival | tiles | pack | job | land to join | join | textures (main) | held frame |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| before (whole-grid pack) | 2.40/3.20 | 1.84/2.21 | 0.34/0.47 | 1.74/2.23 | 6.45/7.52 | 0.90/1.15 | 6.59/7.82 | 0.72/0.84 | 19.49/22.85 |
+| after (band pack, early landing) | 2.45/3.13 | 1.82/2.25 | 0.34/0.48 | 0.56/1.85 | 5.41/7.07 | 1.35/1.77 | 4.60/6.60 | 0.58/0.80 | 18.11/21.83 |
+| after, early landing off | 2.43/3.10 | 1.82/2.27 | 0.34/0.45 | 0.53/1.90 | 5.24/7.09 | 0.89/1.12 | 5.01/7.18 | 0.58/0.79 | 18.09/22.69 |
+| after, lockstep off | 3.44/4.84 | 3.11/3.97 | 0.51/0.71 | 1.57/2.62 | 9.00/11.36 | - | - | 0.67/0.86 | 17.57/30.60 (154 unpaired frames) |
+
+- **Band pack** (`PainterWaterPack`): the worker packs only the rows its change reaches
+  (`WaterFieldNative.pack_rows`) and the main thread blits them into the kept CPU images before the
+  whole upload: pack 1.74 to 0.56 ms. Bit-identical: with `PainterWaterPack.verify` the film compared
+  153 merged images with the worker's whole pack of the same field, 0 differed;
+  `test_terra_water_follow` checks it on every follow.
+- **Early landing** (`PainterWaterLockstep.early`, TerraWaterLive.Joiner `_after_draw`): a held derive done
+  by the frame's post-draw lands then, not at the next held send; its job starts about 0.45 ms earlier and
+  the join is about 0.4 ms shorter. Same frame on screen as before.
+- Held frames against the 190 line in the same run (median / p95): c 18.1/22.3 vs 17.9/22.7, perp
+  17.3/21.4 vs 17.4/20.9, wig 16.3/20.2 vs 16.7/19.4, long 19.1/24.1 vs 19.0/21.6.
+- What remains: the join still waits about 3.3 ms of a 5.4 ms job, since the next frame's process before
+  the Joiner is only about 1.3 ms. The job's dear parts are `update_from` (2.4 ms) and the arrival's
+  held easing (1.8 ms, a GDScript loop over the changed rect; its image is 0.15 ms). Taking the wait off
+  needs the job started before the previous frame's draw (chained after the derive on its thread) or
+  those two parts native.
+
 ### Walls and paths (card painter-wall-path, 2026-11-22)
 
 Attributed with named timers on the bench map (320 ft hilltop forest, seed 1234, two rivers drawn first):

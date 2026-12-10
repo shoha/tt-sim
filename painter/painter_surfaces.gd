@@ -673,6 +673,13 @@ func _rebuild_zone() -> void:
 	_field.sync(_terrain, siblings())
 	_banks.sync(doc, siblings())
 	var doc_key := [doc.get_instance_id(), doc.samples_x(), doc.samples_z()]
+	# The water's shore is read live from the wet tiles once the ground has them (card river-blemish2:
+	# PainterZoneMaps.wet_live); the change of plan rebuilds the map on a worker as any plan change.
+	var grid := _terrain.ground_grid
+	var live := grid != null and is_instance_valid(grid) and grid.wet_tiles()
+	if live != _zones.wet_live:
+		_zones.wet_live = live
+		_zone_dirty = Rect2i(0, 0, doc.samples_x(), doc.samples_z())
 	var fresh := _zone_whole or _zones.zone == null or (_zone_skirt and doc_key != _zone_doc)
 	if fresh:
 		_zones.build(doc)

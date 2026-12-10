@@ -33,7 +33,8 @@ void TTScatterNative::_bind_methods() {
 String TTScatterNative::version() const {
 	// `terra`: the library also holds TerraDerive (docs/systems/terraform.md), so a stale build
 	// without it fails test_scatter_native.
-	return String("ttscatter 10 curves water chunk fields wfield2 terra");
+	// 11: water_derive reads the "hang" key (card river-curtain), so a GD/DLL pair must match.
+	return String("ttscatter 11 curves water chunk fields wfield2 terra");
 }
 
 Dictionary TTScatterNative::water_spill(const Dictionary &args) const {

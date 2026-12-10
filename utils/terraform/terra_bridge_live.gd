@@ -25,6 +25,8 @@ extends RefCounted
 
 ## The scatter's meta that holds a WeakRef to the painted trees' host (PainterTrees.HOST_META).
 const PAINTED_TREES_META := &"painter_trees_host"
+## The bridge's meta that holds the session stage of a pending undo or redo (settle()).
+const HISTORY_META := &"history_stage"
 
 ## How long the handover (hand_over) waits for the finished scatter's work to start before it gives
 ## the plants back anyway. A var, not a const: a headless test on a slow runner raises it, since
@@ -34,6 +36,13 @@ static var handover_cap_usec := 3000000
 ## The pointer frame of the held derive landing now (TerraBridge.land), read by the painted water's
 ## follow for its log; -1 outside a live landing.
 static var landing_sample := -1
+## The pairing log (card river-lockstep, PainterWaterLockstep): every land() is numbered
+## (`land_seq`), the ground shows the newest (`ground_seq`: every landing writes it in its frame)
+## and the painted water notes the landing its drawn field equals (`water_seq`). A frame whose two
+## differ draws ground and water of different derives.
+static var land_seq := 0
+static var ground_seq := 0
+static var water_seq := 0
 ## The pen-to-pixel log's switch (the measuring job) and its entries: {"ev": "carve" | "water" |
 ## "bed", "sample", "frame"}.
 static var log_events := false
@@ -48,6 +57,20 @@ static var _handover_usec := 0
 ## True from a press that found no settled derive (prepare) until a landing while the stroke is held
 ## makes its grid (_follow_tiles); every press sets it.
 static var _attach_due := false
+
+
+## A landing (TerraBridge.land, its heights written): numbered for the pairing log, and `sample`
+## (the pointer frame of a live held landing, else -1) for the painted water's follow.
+static func landed(sample: int) -> void:
+	landing_sample = sample
+	land_seq += 1
+	ground_seq = land_seq
+
+
+## Whether the painted water draws an older landing than the ground does (the pairing log): the
+## live WaterGrid under the painted look draws only then (card river-jag, WaterGrid's header).
+static func painted_behind() -> bool:
+	return water_seq < ground_seq
 
 
 ## Logs that `ev` showed this frame for the pointer sample of frame `sample` (nothing for -1).
@@ -73,8 +96,14 @@ static func prepare(bridge: TerraBridge) -> void:
 	if _attach_due:
 		return
 	var t0 := Time.get_ticks_usec()
+	# What landed since the last landing was followed (held frames of another tool) goes into the
+	# kept layers first, so the attach finds them up to date (card river-press).
+	var live := bridge.session.take_live_water()
+	WaterGrid.follow_shared(live.wl, derive)
+	var ground: GroundGrid = terrain.get("ground_grid")
+	if ground != null and ground.has_wet():
+		ground.upload_wet(live.wd, derive)
 	_attach(bridge, derive, terrain)
-	bridge.session.take_live_water()
 	bridge.live_wet = Rect2i()
 	bridge.live_usec = {"prepare": Time.get_ticks_usec() - t0}
 
@@ -89,8 +118,18 @@ static func follow(bridge: TerraBridge, heights: Rect2i) -> void:
 
 
 ## A settled landing: the water grid (while it stands) and the ground's wet layers follow it too.
+## The landing of an undo or a redo (the stage TerraEditor noted in the bridge's HISTORY_META, card
+## river-gesture) hands its derive to the painted water now, at once (PainterWaterField.follow
+## at_once): its water draws in the frame its carve does, with no arrival. The bridge's own follow
+## waits for the water's conversion (the bed) and then replays the fill from upstream, so a redo
+## showed the bare channel for about 0.5 s and then filled for 0.6 s; that later follow now finds
+## nothing moved.
 static func settle(bridge: TerraBridge) -> void:
 	_follow_tiles(bridge, -1, false)
+	var stage := int(bridge.get_meta(HISTORY_META, -1))
+	if stage >= 0 and bridge.session != null and bridge.session.settled_stage() >= stage:
+		bridge.remove_meta(HISTORY_META)
+		bridge._follow_water(false, true)
 
 
 ## True while the water editor lands the release's water or the scatter regenerates (its pending
@@ -196,9 +235,11 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 		layers += water.upload(wl, derive)
 		note("water", sample)
 		_trees_reached(bridge, water, wl)
+	elif water == null:
+		layers += WaterGrid.follow_shared(wl, derive)  # the kept layers follow (card river-press)
 	var t1 := Time.get_ticks_usec()
 	var ground := terrain.ground_grid
-	if not fresh and wd.has_area() and ground != null and (held or ground.wet_tiles()):
+	if not fresh and wd.has_area() and ground != null and (held or ground.has_wet()):
 		layers += ground.upload_wet(wd, derive)
 		note("bed", sample)
 	var t2 := Time.get_ticks_usec()
@@ -219,12 +260,32 @@ static func _follow_tiles(bridge: TerraBridge, sample: int, held: bool) -> void:
 static func _attach(bridge: TerraBridge, derive: RefCounted, terrain: Node3D) -> WaterGrid:
 	var view := bridge.water_view()
 	var painted: Material = view.get("_material") if view != null else null
-	var grid := WaterGrid.attach(terrain, derive, painted)
+	# The painted water draws the water of every frame it has caught up with (WaterGrid header).
+	var behind := Callable() if painted == null else painted_behind
+	var grid := WaterGrid.attach(terrain, derive, painted, behind)
 	var ground: GroundGrid = terrain.get("ground_grid")
 	if ground != null:
 		ground.upload_wet(Rect2i(), derive)
 		ground.set_wet_tiles(true)
 	return grid
+
+
+## The press's textures made at map load (card river-press, PainterWaterWarm): the water grid's
+## layers and the ground's wet layers from the settled derive, with the plants' two global textures
+## pointed at them. A global texture set marks every plant material dirty (two frames of uniform
+## set rebuilds after each press, card river-hitch); made here, the press refills them in place.
+static func prime(bridge: TerraBridge) -> void:
+	if bridge == null or bridge.session == null:
+		return
+	var derive := bridge.session.settled_derive()
+	var terrain := bridge._terrain()
+	if derive == null or terrain == null:
+		return
+	var view := bridge.water_view()
+	WaterGrid.prime(derive, view.get("_material") if view != null else null)
+	var ground: GroundGrid = terrain.get("ground_grid")
+	if ground != null:
+		ground.prime_wet(derive)
 
 
 ## The same-frame landing (TerraWaterLive.join): takes the held derive the brush started earlier in

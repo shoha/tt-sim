@@ -299,6 +299,12 @@ const vec3 SHORE_BLEACH = vec3(1.08, 1.06, 1.0);
 const vec3 SHORE_WARM = vec3(1.03, 0.97, 0.86);
 const float SHORE_LOBE_FREQ = 0.4;
 const float SHORE_STEEP = 0.2;
+// The slope (1 - n.y) over which a held stroke's wet band leaves a steep face (card river-sketch8).
+const vec2 HELD_FACE_DRY = vec2(0.3, 0.45);
+// A held Water stroke's give-way strength (live_water_hide.gdshaderinc; the dab variant includes it).
+#ifndef PAINTER_DAB
+global uniform vec4 live_water_b;
+#endif
 // Shade on up-facing ground: the raw steepness (the field's a) under which ground faces up, and
 // what the sky does to its shade colour (linear).
 const float UP_STEEP = 0.3;
@@ -393,6 +399,17 @@ uniform sampler2D form_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool form_present = false;
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
+
+// The share of the wet dressing drawn at map point `xz`: 1, except under a pouring fall's carve
+// that its water has not reached (grid_reveal, card river-snapground), which stays dry.
+float grid_wd_reveal(vec2 xz) {
+	if (!gr_on) {
+		return 1.0;
+	}
+	vec2 cv = grid_carve(xz);
+	ivec2 g = ivec2(round((xz - grid_origin) / grid_step));
+	return grid_reveal(xz, cv.x > -1.0e8 ? cv.x : grid_h(g));
+}
 // The shading field (GroundShadeField, on the zone map's grid): the authored terrain is lit from
 // it, not from the mesh's normal (card painter-ground-robust). The skirt reads the same texture
 // (card painter-terrain-edge): past the map's edge the read clamps to the border's texel, which is
@@ -400,6 +417,7 @@ uniform vec2 layer_grid_step = vec2(0.25);
 // floor, so a form's shade does not know where the map ends. Absent for a GLB map's ground, which
 // keeps the mesh's normal.
 uniform sampler2D shade_map : hint_default_black, filter_linear, repeat_disable;
+uniform sampler2D shade_pre : hint_default_black, filter_linear, repeat_disable;
 uniform bool shade_present = false;
 // Where a graded path moved the ground (PainterBankMap, on the zone map's grid): read only by ground
 // that would be rock, which is earth where it reads past a half (the earth bank, fragment()). Absent
@@ -625,15 +643,23 @@ float zone_shore(vec2 xz, float zone_a) {
 		vec4 wd = grid_wd_at(s + vec2(float(k & 1), float(k >> 1)) * 1.632 - 0.816);
 		b += max(wd.r, wd.g);
 	}
-	return max(zone_a, b * 0.25);
+	return max(zone_a, b * 0.25 * grid_wd_reveal(xz));
 }
 
 // The shading field at a map-frame point (GroundShadeField; the zone map's grid): xy the gradient
 // of the band-limited heights, z the convexity, w the nearest steep face. One bilinear fetch: the
 // field is band-limited when it is baked, so its contours carry no texel kink.
+// Card river-snap3: while a snapped fall pours (gr_on), the ground its reveal has not reached is lit
+// from shade_pre, the field before the carve (PainterGroundField._on_pour), so no rim or notch of
+// the carve shows in the light ahead of the water.
 vec4 shade_field(vec2 xz) {
 	vec2 size = vec2(textureSize(shade_map, 0));
-	return textureLod(shade_map, ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size, 0.0);
+	vec2 uv = ((xz - layer_grid_origin) / layer_grid_step + 0.5) / size;
+	vec4 v = textureLod(shade_map, uv, 0.0);
+	if (gr_on) {
+		v = mix(textureLod(shade_pre, uv, 0.0), v, grid_wd_reveal(xz));
+	}
+	return v;
 }
 
 // The landform's slope at a map-frame point (GroundFormMap: rg the fine landform's dh/dx and dh/dz,
@@ -1013,7 +1039,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	if (water_present || grid_wd_on) {
 		vec2 size = vec2(textureSize(water_weights, 0));
 		vec2 muv = ((q - layer_grid_origin) / layer_grid_step + 0.5) / size;
-		vec4 wd = grid_wd_on ? grid_wd_at((q - layer_grid_origin) / layer_grid_step) : textureLod(water_weights, muv, 0.0);
+		vec4 wd = grid_wd_on ? grid_wd_at((q - layer_grid_origin) / layer_grid_step) * grid_wd_reveal(q) : textureLod(water_weights, muv, 0.0);
 		float wet = wd.a;
 		// The step is about two pixels wide, at most the 0.14 of the wet line it used to be at every
 		// zoom: the line falls over 0.8 m and the noise as fast again, so close up that 0.14 was a
@@ -1035,6 +1061,10 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		}
 		vec3 wet_tint = mix(WET_TINT_LAND, WET_TINT_BED, smoothstep(0.93, 1.0, wet));
 		float band = smoothstep(WET_EDGE - wet_w, WET_EDGE + wet_w, wet + (p_noise(p * 1.7 + 83.0) - 0.5) * 0.4 + (h - 0.5) * 0.12 * min(mk, 1.0));
+		// Card river-sketch8: while a stroke is held, a steep face keeps its dry tone. The derive's water
+		// claims a forming fall's face frames before the painted curtain drapes it, and the wet band drew
+		// there as a dark scoop down the face under the pool's end. It comes in as the hold lets go.
+		band *= 1.0 - clamp(live_water_b.y, 0.0, 1.0) * smoothstep(HELD_FACE_DRY.x, HELD_FACE_DRY.y, slope);
 		lit = mix(lit, lit * wet_tint, band);
 		shd = mix(shd, shd * wet_tint, band);
 		if (debug_bank == 3) {
@@ -1061,6 +1091,65 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 			lit = c;
 		}
 	}
+}
+
+// A wall the water carved (card river-walls; owner: the up stroke's slot read as a raw cut, a scar
+// rather than a gorge). The derive names, per sample, the level of the water that carved it and the
+// ground before the carve (grid_carve(), GroundGrid's heights layer), so a steep face knows how deep
+// the river cut there (the gorge's height, GORGE_DEPTH: from nothing to whole) and its own height
+// over the water. Such a face keeps the rock's planes but turns from the riser's ochre to a cool
+// grey-violet stone, GORGE_COOL of the way (so the planes' warm highlights still show through), its
+// shade a lighter, luminous violet instead of the riser's mauve-brown hollow; a darker, cooler wet
+// band stands GORGE_WET_M (varied 0.7 to 1.3 times along the wall) over the water; and the grass
+// hangs over the rim in moss tongues: within GORGE_LIP_M of the ground's old height everywhere (a
+// soft rim, not a cut edge) and down to GORGE_TONGUE_LEN more where a noise along the wall peaks
+// past GORGE_TONGUE_AT. A noise of the map point is near constant down a sheer face, so each tongue
+// is a column. The bed under the water (below the level by more than GORGE_BED_M: a forming fall's
+// face, which the water's line follows down) keeps its own colour.
+const vec2 GORGE_DEPTH = vec2(0.5, 1.0);
+// Card river-blemish: the stone warmer (a rose-violet, half way: the grey-lavender read flat next to
+// the luminous risers), its shade lifted (the cove's back wall was a dark hollow), and the wet band
+// wider and a luminous teal (the stone's value in a teal hue) so it reads at the default zoom.
+const float GORGE_COOL = 0.5;
+const vec3 GORGE_STONE = vec3(1.07, 0.96, 1.02);
+const vec3 GORGE_STONE_SHD = vec3(1.5, 1.42, 1.78);
+const float GORGE_WET_M = 0.5;
+const vec3 GORGE_WET = vec3(0.6, 0.9, 0.88);
+const vec3 GORGE_WET_SHD = vec3(0.8, 1.12, 1.15);
+const float GORGE_LIP_M = 0.03;
+const float GORGE_TONGUE_FREQ = 1.3;
+const float GORGE_TONGUE_AT = 0.45;
+const float GORGE_TONGUE_LEN = 0.9;
+const vec3 GORGE_MOSS = vec3(0.86, 0.96, 0.9);
+const float GORGE_BED_M = 0.1;
+
+// The carved wall's colours at map point `xz` (`p` its noise point, `wy` its height) over the
+// rock's `lit` and `shd`: unchanged where no water cut the ground.
+void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
+	vec2 cv = grid_carve(xz);
+	if (cv.x < -1.0e8) {
+		return;
+	}
+	float rise = wy - cv.x;
+	// A pouring fall's carve its water has not reached is no wall yet (grid_reveal).
+	float k = smoothstep(GORGE_DEPTH.x, GORGE_DEPTH.y, cv.y - cv.x) * step(-GORGE_BED_M, rise)
+		* grid_reveal(xz, cv.x);
+	if (k <= 0.0) {
+		return;
+	}
+	lit = mix(lit, vec3(lum(lit)) * GORGE_STONE, GORGE_COOL * k);
+	shd = mix(shd, vec3(lum(shd)) * GORGE_STONE_SHD, GORGE_COOL * k);
+	float wet_h = GORGE_WET_M * (0.7 + 0.6 * p_noise(p * 2.2 + 7.0));
+	float wet = (1.0 - step(wet_h, rise)) * k;
+	// The wet band takes the stone's value in a teal (a multiply on the warm stone read olive mud).
+	lit = mix(lit, vec3(lum(lit)) * GORGE_WET, wet);
+	shd = mix(shd, vec3(lum(shd)) * GORGE_WET_SHD, wet);
+	float tn = p_n2(xz * GORGE_TONGUE_FREQ, 23.0);
+	float tongue = GORGE_LIP_M + max(tn - GORGE_TONGUE_AT, 0.0) * (GORGE_TONGUE_LEN / (1.0 - GORGE_TONGUE_AT));
+	float moss = (1.0 - step(tongue, cv.y - wy)) * k;
+	float mv = p_noise(p * 0.6 + 47.0);
+	lit = mix(lit, role_col(true, 0, mv) * GORGE_MOSS, moss);
+	shd = mix(shd, role_col(false, 0, mv) * GORGE_MOSS, moss);
 }
 
 #ifdef PAINTER_DAB
@@ -1727,6 +1816,9 @@ void fragment() {
 		float foot = step(BANK_FOOT_Z, -hz);
 		lit = el * mix(vec3(1.0), BANK_LIP, under) * mix(vec3(1.0), BANK_FOOT, foot);
 		shd = es * mix(vec3(1.0), BANK_LIP, under) * mix(vec3(1.0), BANK_FOOT, foot);
+	}
+	if (ground_grid && fielded && !skirt && !bank_on && role_slope > 0.3) {
+		gorge_wall(xz, p, v_wy, lit, shd);
 	}
 	if (skirt) {
 		lit = mix(lit, foot_col, out_k);

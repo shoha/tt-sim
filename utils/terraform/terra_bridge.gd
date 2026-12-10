@@ -269,7 +269,7 @@ func land(is_held: bool) -> Rect2i:
 		_queue(rect, is_held)
 	var editing := not is_held and _editor_now() != null
 	var live := is_held and live_hold
-	TerraBridgeLive.landing_sample = live_flight if live else -1
+	TerraBridgeLive.landed(live_flight if live else -1)
 	if not editing:
 		_follow_water(is_held)
 	if live:
@@ -363,7 +363,7 @@ func heights_only() -> Rect2i:
 	var fields := session.take_fields_changed()
 	var shade := session.take_shade_changed()
 	if grid != null:
-		grid.upload(changed, fields, derive)  # Its own timers: last_upload_usec, last_layers.
+		grid.upload(session.take_grid_changed(), fields, derive)  # Own timers: last_upload_usec.
 		grid.shade(shade, derive)
 	if not changed.has_area():
 		return Rect2i()
@@ -399,7 +399,7 @@ func _held_heights(heights: HeightEditor) -> Rect2i:
 	var changed := session.take_changed()
 	var terrain := _terrain()
 	var grid := terrain.ground_grid
-	grid.upload(changed, session.take_fields_changed(), derive)
+	grid.upload(session.take_grid_changed(), session.take_fields_changed(), derive)
 	grid.shade(session.take_shade_changed(), derive)
 	var started := Time.get_ticks_usec()
 	var rect := Rect2i()
@@ -587,12 +587,12 @@ func water_view() -> Object:
 
 ## Hands the landed derive to the painted water (PainterWaterField.follow: what moved is redone on
 ## a worker; a held frame's derive too, so the water follows a held stroke). `is_held`: only a
-## settled landing's new water arrives (card terraform-p3-arrival).
-func _follow_water(is_held: bool) -> void:
+## settled landing's new water arrives (terraform-p3-arrival); `at_once`: an undo's or redo's.
+func _follow_water(is_held: bool, at_once := false) -> void:
 	var view := water_view()
 	var derive := session.settled_derive() if session != null else null
 	if view != null and derive != null:
-		view.call("follow", derive, is_held)
+		view.call("follow", derive, is_held, at_once)
 
 
 ## Hands the settled derive to the water to play on (TerraWaterBodies under the session's map root,

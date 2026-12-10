@@ -1973,6 +1973,34 @@ steep part of that surface, and the paragraphs below about the curtain's white, 
 the river ribbon still take the depth-buffer path described here). `painter_waterfall.gdshader` is
 mist only (uniforms `p_foam`, `p_sky`).
 
+**One face look from the geometry (card river-curtain, 2026-12-09, look-pending):** the field's curtain
+share alone paints a face, whatever a fall record says. The share also counts water that HANGS over
+lower ground (`WaterFieldHang`, native `water_derive` "hang": a wet sample beside a not-wet one reads
+the wet surface's height over the other's ground per step on the `STEEP` ramp), and on a face the
+shader (`p_face_geo` 1) takes the energy as at least the share (after the shore fade), keeps
+`FACE_KEEP_GEO` 0.85 of it (old 0.62) and lays an aerated body under the columns (`FACE_BODY_*`: the
+wash toward `mix(p_lit, p_foam, 0.55)` by 0.6, opacity at least 0.88). A forming fall's sheet, which
+stood up to a metre off its face as clear glass with white outlines for about 0.2 s, reads as milky
+white falling water from its first frame; settled curtains are whiter between their columns. Records
+still drive the foot (its white floor, veil and pool). `TT_CURTAIN_OLD=1` restores the old share and
+look for an A/B.
+
+**A held river's edge is the settled one's (card river-jag, 2026-12-09, look-pending).** The owner:
+"when drawing the river, the edges are made of sharp, jagged edges. they settle out smooth". The
+cause was the live stroke's `WaterGrid` (the derive's water tiles, kind 7, drawn with this material
+under `wg_on` wherever the field's texel is dry): the derive's level holds water a little past the
+painted field's shore, so every held frame the grid drew a sliver ring round the river cut on the
+field's sample grid (a nearest texel test), its triangles a vertex every second derive sample, with
+the depth buffer's white lap on it: a white saw-tooth edge that went when the stroke settled and the
+grid was dropped. A/B (scene c, held frame press+203): grid hidden, the edge is the settled soft teal
+rim. The grid was there to lead the painted water at the tip while it landed frames behind; with
+the lockstep the painted water lands every held derive in its frame, so under Painted the grid now
+draws only on a frame whose painted water is behind the ground (`TerraBridgeLive.painted_behind`:
+`water_seq < ground_seq`, read by the grid's own process after the Joiner): the press's first
+landing (before the Joiner runs; hidden, that frame showed a bare carved basin) and a settled
+landing's frames until its job lands. Its layers land on every landing (the plants' give-way,
+`depth_at`). Classic always draws it.
+
 Under Painted the water and the falls draw with the painter's shaders (card painter-water,
 2026-11-15; the research is `docs/research/2026-11-15-painted-water/report.md`, candidate C1).
 `PainterWater` (`painter/painter_water.gd`, loaded by path from `PainterSurfaces` like
@@ -3959,6 +3987,47 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   Open idea: a receiver-side test that knows the caster's thickness along the sun's ray (a thin
   crest should not shade its own back), which one shadow pass does not give. Until then the painted
   look keeps blur 1.0 and its hatch.
+
+## Carved river walls (card river-walls, 2026-12-09; look-pending)
+
+A steep face a river's carve cut (an uphill stroke's gorge through a tier, any deep river bank) is
+painted as a water-carved wall, not as a riser: the displaced grid's heights layer (TerraDerive
+tile_bytes kind 4, RGBAF since terra 44) carries, per derive sample, the level of the water whose
+bank carved it (only where the carve lowered the ground) and the ground before the carve, read by
+`grid_carve()` (shaders/ground_grid.gdshaderinc). `gorge_wall()` in painter_ground_body takes rock
+pixels there by how deep the river cut (0.5 to 1 m: nothing to whole): the planes stay, turned from
+the riser's ochre half way toward a warm rose-violet stone (so the warm highlights stay; card
+river-blemish warmed it from 65 % toward a grey-lavender, which read flat next to the risers), a
+lifted luminous violet shade, a teal wet band about 0.5 m over the water (the stone's value in a
+teal hue: a multiply on the warm stone read olive mud) and moss tongues hanging from the rim
+(the grass colour where the face is within a noise-driven length below the ground's old height).
+The bed under the water (more than 0.1 m under the level: a forming fall's face) keeps its colour.
+Only on the grid path (the terraforming core's ground); chunks and GLB maps are unchanged.
+
+### A snapped fall's carve arrives with its water (card river-snapground, 2026-12-09; look-pending)
+
+With the snapped fall (the default since card river-ship) the derive lands a decided fall's whole carve (lip notch, face run, plunge pool) in
+one frame while its water pours in over SNAP_POUR_S, so the bare dug ground showed ahead of the water.
+The ground grid now hides the carve until the pour reaches it, on screen only: PainterFallLanding
+drives the gr_* uniforms of ground_grid.gdshaderinc (GroundGrid.reveal, every bound material: terrain,
+caster, painted ground) with its own front and bloom, and grid_h() shows a carved sample (the ground
+before the carve over its height) as mix(before, after, grid_reveal()). grid_reveal() mirrors the water
+shader's fl_show without its noise: within the fall's region (SNAP_MARGIN_M 4.5 + drop) a face sample
+shows its carve once its water's level (kind 4's carve level, else its height) stands above the front,
+a pool sample once the foot's bloom ring passes it. gorge_wall and the wet dressing (grid_wd_reveal)
+take the same share, so the unreached carve keeps dry, unwalled ground. When the pour ends gr_on goes
+off and the heights are the derive's (settled frames unchanged); the document, the derive and the water
+field are untouched, so peers are unaffected.
+
+Since card river-ship (2026-12-10) the continuous river and the snapped fall (mask 15: snap, pinned edge,
+one pool per ledge, freeze) are the game's default, not a switch; the model and its rules are
+terraform.md "Drawn water". On the painter's side that means: a profile river's falls are weighted
+records the field's arc table draws (`TerraRiverProfile.paint_table`, the pool foam), a held landing
+that forms or moves a fall draws in its own frame on the main thread (`PainterWaterField.follow`,
+`_land_now`), and every decided fall pours in through `PainterFallLanding` with its carve hidden by
+the reveal above (the shade field held to the ground before the stroke, `shade_pre`, card river-snap3).
+`PainterFallLanding`'s unsnapped profile path (profile on, snap off) stays only for the A/B escape hatch
+`TT_RIVER_SNAP=0`.
 
 ## Earth banks (card look-banks, 2026-11-30; look-pending)
 

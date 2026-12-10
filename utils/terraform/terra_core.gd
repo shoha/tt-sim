@@ -25,7 +25,7 @@ const SWITCH_SETTING := "tt_sim/terrain/core"
 ## The switch's value when the project does not set SWITCH_SETTING (on since terraform-flip).
 const SWITCH_DEFAULT := true
 ## What TerraDerive.version() must return; a library built from older sources fails the tests.
-const NATIVE_VERSION := "terra 36 lower bank keeps the ledge"
+const NATIVE_VERSION := "terra 51 the river runs whole"
 ## The ground rule table (rows of [field, lo, hi, soft] terms, later rows over earlier ones).
 const RULES_PATH := "res://utils/terraform/rules/ground_rules.json"
 ## Rule term fields by name, in the order of the native Field enum (terra_stages.h).
@@ -79,6 +79,18 @@ static func native_available() -> bool:
 		return false
 	var probe: RefCounted = ClassDB.instantiate(CLASS_NAME)
 	return probe.call("version") == NATIVE_VERSION
+
+
+## Card fall-combine: arms (true) or disarms the held stroke's memory in the native library and
+## clears it (TerraDerive.set_hold): while armed, a held river's fall keeps its bottom level within
+## a hysteresis band and its flow front never pulls back between sends. The live sender arms it on a
+## river's press and disarms it on the release or a cancel.
+static func set_held_hold(on: bool) -> void:
+	if not ClassDB.class_exists(CLASS_NAME):
+		return
+	var n: RefCounted = ClassDB.instantiate(CLASS_NAME)
+	if n.has_method("set_hold"):
+		n.call("set_hold", on)
 
 
 ## True for a river kind (the generators' course or the drawn line).

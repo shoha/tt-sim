@@ -46,6 +46,13 @@ void vertex() {
 		kept *= live_solid_keep(MODEL_MATRIX[3].xyz);
 	}
 	VERTEX *= kept;
+	// A rock prop the finished edit drops (live_rock_sink, card river-sketch8) goes down through the
+	// water whole, its top under its own base by the end, as the water deepens round it.
+	if (painter_placed > 0.5) {
+		float sink = live_rock_sink(MODEL_MATRIX[3].xyz, live_rock, length(MODEL_MATRIX[1].xyz));
+		VERTEX.xz *= 1.0 - 0.3 * sink;
+		VERTEX.y -= sink * (live_rock.x * 1.1 + 0.05);
+	}
 	v_o = MODEL_MATRIX[3].xyz;
 	v_scale = length(MODEL_MATRIX[1].xyz);
 	float turn = p_hash(floor(v_o * 10.0) + vec3(5.0, 9.0, 2.0)) * 6.2832;

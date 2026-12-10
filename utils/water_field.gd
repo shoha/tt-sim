@@ -56,8 +56,8 @@ const BANK_HOLD_M := 0.3
 const RAMP_KEEP := 0.2
 ## Water thinner than this beside a spill sample is a wet slope, not a curtain.
 const RAMP_FLAT_M := 0.3
-## The surface slope that starts and fills the curtain share: a fall's face, not a riffle step.
-const STEEP := Vector2(1.2, 2.8)
+## The surface slope that starts and fills the curtain share (a fall's face; river-polish 2.0).
+const STEEP := Vector2(1.2, 2.0)
 ## The surface slope that makes white water on its own (inflow ramps, spills).
 const SLOPE_WHITE := Vector2(0.12, 0.45)
 ## How far (m) the shore distance is propagated; beyond it reads as this.
@@ -729,12 +729,13 @@ func _derive(inner: Rect2i) -> void:
 	for z in range(inner.position.y, inner.end.y):
 		for x in range(inner.position.x, inner.end.x):
 			var i := z * size.x + x
+			steep[i] = WaterFieldHang.share(self, i, x, z)
 			if depth[i] <= 0.0:
 				continue
 			var gx := _slope_axis(i, x, 1, size.x) / step.x
 			var gz := _slope_axis(i, z, size.x, size.y) / step.y
 			var sl := sqrt(gx * gx + gz * gz)
-			steep[i] = smoothstep(STEEP.x, STEEP.y, sl)
+			steep[i] = maxf(steep[i], smoothstep(STEEP.x, STEEP.y, sl))
 			if calm[i] == 0:
 				energy[i] = maxf(energy[i], smoothstep(SLOPE_WHITE.x, SLOPE_WHITE.y, sl) * 0.6)
 			if _spill_near(x, z, 2, SPILL_POND):

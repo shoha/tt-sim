@@ -407,7 +407,6 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 	var kept_roles := [
 		ScatterGround.ROLE_COVER,
 		ScatterGround.ROLE_COVER | ScatterGround.FLOWER_BIT,
-		ScatterGround.ROLE_ROCK,
 		ScatterGround.ROLE_SHRUB | ScatterGround.EDGE_BANK,
 	]
 	for role: int in kept_roles:
@@ -418,7 +417,10 @@ func test_held_give_way_keeps_on_the_ring_what_the_finished_rule_keeps() -> void
 				ScatterGround.held_wet_keep(role, 0.0, shore), 1.0, "held keeps role %d" % role
 			)
 		assert_eq(ScatterGround.held_wet_keep(role, 1.0, 1.0), 0.0, "the bed still clears it")
-	for role: int in [ScatterGround.ROLE_TALL_COVER, ScatterGround.ROLE_SHRUB]:
+	# Card river-sketch6: rocks clear off the ring as tall cover does.
+	for role: int in [
+		ScatterGround.ROLE_TALL_COVER, ScatterGround.ROLE_SHRUB, ScatterGround.ROLE_ROCK
+	]:
 		assert_eq(ScatterGround.held_shore_clear(role), 1.0)
 		assert_lt(ScatterGround.held_wet_keep(role, 0.0, 1.0), 0.01, "tall cover still parts")
 	var src := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
@@ -443,11 +445,17 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	assert_eq(ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.0), 1.0, "stands until water comes")
 	var half := ScatterGround.held_solid_keep(rock, 1.0, 0.0, 0.03)
 	assert_true(half > 0.0 and half < 1.0, "eases as the water deepens: %f" % half)
-	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.99, "finished keeps the bank")
-	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, deep), 1.0, "held keeps the bank's rock")
-	assert_eq(ScatterGround.held_solid_keep(rock, 0.05, 0.6, 0.01), 1.0, "a film keeps it")
+	# Card river-sketch6: a rock on the sand ring goes (a boulder rooted there stood half in the
+	# water), held as finished, as the ring arrives whether or not the water stands at its origin.
+	assert_lt(ScatterGround.wet_factor(rock, Vector3(0.0, 1.0, 0.0)), 0.01, "finished drops it")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 1.0, 0.0), 0.0, "held sinks the ring's rock")
+	assert_gt(ScatterGround.wet_factor(rock, Vector3(0.0, 0.1, 0.0)), 0.99, "finished keeps the bank")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.0, 0.1, deep), 1.0, "held keeps the bank's rock")
+	assert_eq(ScatterGround.held_solid_keep(rock, 0.05, 0.1, 0.01), 1.0, "a film keeps it")
 	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
-	assert_string_contains(hide, "return max(live_wet_keep(origin), live_water_give(origin));")
+	assert_string_contains(
+		hide, "return max(mix(1.0, bed, s), live_water_give(origin)) * mix(1.0, ring, s);"
+	)
 	var give := "const float LIVE_WATER_GIVE_DEPTH = %s;" % ScatterGround.LIVE_GIVE_DEPTH_M
 	assert_string_contains(hide, give)
 	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")
@@ -455,6 +463,27 @@ func test_a_dropped_solid_gives_way_while_held_and_a_kept_one_stands() -> void:
 	assert_string_contains(solid, "kept *= live_solid_keep(MODEL_MATRIX[3].xyz);")
 	var body := FileAccess.get_file_as_string("res://painter/shaders/painter_ground_body.gdshaderinc")
 	assert_string_contains(body, "VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep(")
+
+
+func test_a_held_rock_prop_sinks_by_the_finished_rock_rule() -> void:
+	# Card river-sketch8: a rock prop (a sculpt's kept rock) skipped the held sink and stood cut flat
+	# by the pool's surface until the release dropped it (WaterWetRocks). The shader's rule carries
+	# WaterCarve.keeps_rock's numbers, and the size it reads is the one WaterWetRocks passes.
+	var hide := FileAccess.get_file_as_string("res://shaders/live_water_hide.gdshaderinc")
+	assert_string_contains(hide, "LIVE_ROCK_SUBMERGED = %s;" % WaterCarve.SUBMERGED_MARGIN_M)
+	assert_string_contains(hide, "LIVE_ROCK_BLOCKING = %s;" % WaterCarve.BLOCKING_SHARE)
+	var solid := FileAccess.get_file_as_string("res://painter/shaders/painter_solid.gdshader")
+	assert_string_contains(solid, "live_rock_sink(MODEL_MATRIX[3].xyz, live_rock,")
+	var rules := FileAccess.get_file_as_string("res://utils/scatter_ground.gd")
+	assert_string_contains(rules, 'set_instance_shader_parameter(&"live_rock"')
+	var root := PaletteLibrary.DEFAULT_ROOT
+	var rocks := RockKeep.rock_assets(PackedStringArray(["alpine_meadow_summer_s1"]), root)
+	assert_false(rocks.is_empty(), "the palette has rocks")
+	var asset_id: String = rocks.keys()[0]
+	var size := ScatterGround.rock_size_of(asset_id, RockKeep.rule_for_asset(asset_id, root), root)
+	assert_almost_eq(size.y, RockKeep.footprint_radius(asset_id, root), 1e-5)
+	assert_gt(size.x, 0.0, "a height")
+	assert_eq(ScatterGround.rock_size_of("x", {}, root), Vector2.ZERO, "not a rock")
 
 
 func test_the_held_mass_shoulder_matches_the_finished_one() -> void:

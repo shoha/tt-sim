@@ -114,6 +114,22 @@ func clone() -> GroundShadeField:
 	return c
 
 
+## Card river-snap3: a clone whose texels inside sample rect `rect` are rebaked from `doc`'s
+## heights (every stage over the rect, whatever the copied texels held), with its own texture. While
+## a held stroke is fed from the derive the document still holds the ground before the stroke, so
+## this is the form a pouring fall's carve had not yet cut (PainterGroundField's pour field).
+func restaged(doc: MapDocument, rect: Rect2i) -> GroundShadeField:
+	var c := clone()
+	var grid := Rect2i(0, 0, width, depth)
+	var r := rect.intersection(grid)
+	if not matches(doc) or not r.has_area():
+		return c
+	c._read_heights(doc, r.grow(REACH).intersection(grid))
+	c._run_stages(r)
+	c.texture()
+	return c
+
+
 ## Takes the stages and texels of `other` (a clone() updated on a worker, for the same grid) and
 ## uploads them to this field's texture.
 func adopt(other: GroundShadeField) -> void:

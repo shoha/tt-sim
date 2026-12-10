@@ -17,6 +17,15 @@ extends Node3D
 ## painted water, which a held stroke's landings also follow (PainterWaterField, on a worker, a few
 ## frames behind). Wherever the painted water already draws a sample (its field texture holds
 ## water there) the grid discards it, so the stroke is one water: the grid only leads it at the tip.
+## With the lockstep (PainterWaterLockstep) the painted water lands every held frame's derive in
+## that frame, so the grid draws only on a frame whose painted water is behind the ground (`behind`,
+## checked after every other node's process: the press's first landing, before the lockstep's
+## Joiner runs, and a settled landing's frames until its job lands; card river-jag). Drawn on every
+## held frame, where the derive's level held water a little past the painted field's shore, the
+## grid drew a sliver ring cut on the field's sample grid, its triangles a vertex every second
+## sample, with the depth buffer's white lap on it: the held river's jagged white edge the owner saw
+## (2026-12-09), gone once the stroke settled and the grid went. Hidden, its layers still land
+## (the plants' give-way and depth_at read them).
 ## Without a painted material (Classic) the tiles take shaders/water_grid.gdshader's flat wash.
 ## TerraBridgeLive drives it.
 
@@ -32,6 +41,9 @@ const LAYERS_UNIFORM := &"wg_layers"
 const TILES_X_UNIFORM := &"wg_tiles_x"
 ## How far above and below a tile's ground its AABB reaches (the water stands within it).
 const AABB_PAD_M := 20.0
+## The grid's process priority: after the lockstep's Joiner (900) and every install of the painted
+## water, so `behind` reads the frame as it will draw.
+const PROCESS_LAST := 1000
 ## The plants' collapse globals (shaders/live_water_hide.gdshaderinc; project.godot shader_globals):
 ## on from the grid's attach until it is freed, or, once the grid has handed them over at the
 ## release's drop (hand_plants), until the finished scatter has taken over (release_plants).
@@ -68,11 +80,29 @@ static var _fade_usec := 0
 static var _fade_gen := 0
 ## The handed layers a release's fade still reads, kept alive until it ends.
 static var _fading_layers: Texture2DArray = null
+## One layer array kept from grid to grid (card river-press). live_water_tex is a global texture,
+## and setting a global texture (a new array, or the same one again) marks every material that
+## reads it dirty: every scatter plant's (live_water_hide), whose uniform sets were then rebuilt in
+## the two frames after each press (frame setup 2.5 and 13.6 ms, draws 18 and 29 ms, card
+## river-hitch). A new grid with the same tile count refills this array in place (only the layers
+## whose bytes differ) and the global is set only when the array itself changes (a new map).
+## `reuse` false restores the old way (a new array per grid; the measuring job's A/B).
+static var reuse := true
+static var _shared: Texture2DArray = null
+## The image each shared layer holds (the grid standing on the array writes it through _images).
+static var _shared_images: Array[Image] = []
+## The instance id of the derive the shared layers follow (follows()).
+static var _shared_owner := 0
+## The array live_water_tex was last set to.
+static var _global_layers: Texture2DArray = null
 
 ## Layers uploaded since build, and the microseconds and layers of the last upload().
 var layers_uploaded := 0
 var last_upload_usec := 0
 var last_layers := 0
+## When set, the grid draws only on a frame this returns true for (TerraBridgeLive._attach: the
+## painted water is behind the ground; see the header). Empty: always.
+var behind := Callable()
 
 var _layers: Texture2DArray = null
 ## The image each layer holds now (the bytes the grid law compares).
@@ -95,12 +125,17 @@ var _to_world := Transform3D()
 
 ## A water grid for `derive` added under `terrain` (an earlier one there is freed), drawn with
 ## `painted` (the painted water's material) when given, else its own flat wash.
-static func attach(terrain: Node3D, derive: RefCounted, painted: Material = null) -> WaterGrid:
+## `behind` (see the var) is set before the first frame draws.
+static func attach(
+	terrain: Node3D, derive: RefCounted, painted: Material = null, behind := Callable()
+) -> WaterGrid:
 	var old := terrain.get_node_or_null(NAME)
 	if old != null:
 		old.free()
 	var grid := WaterGrid.new()
 	grid.name = NAME
+	grid.behind = behind
+	grid.process_priority = PROCESS_LAST
 	grid._build(derive, painted as ShaderMaterial)
 	terrain.add_child(grid)
 	grid._set_plant_hide(true)
@@ -135,6 +170,15 @@ func shown() -> int:
 	return n
 
 
+## Draws this frame only while `behind` says the painted water is behind the ground (see the
+## header); the tiles keep their own wet visibility under it.
+func _process(_delta: float) -> void:
+	if behind.is_valid():
+		var on := bool(behind.call())
+		if visible != on:
+			visible = on
+
+
 ## Whether the tiles draw with the painted water's material (tests).
 func is_painted() -> bool:
 	return _painted
@@ -153,22 +197,111 @@ func _build(derive: RefCounted, painted: ShaderMaterial = null) -> void:
 	_origin = g.origin
 	_tx = int(derive.call("tiles_x"))
 	_ty = int(derive.call("tiles_y"))
-	_images.clear()
-	for t in _tx * _ty:
-		_images.append(_image(derive, t))
-	_layers = Texture2DArray.new()
-	_layers.create_from_images(_images)
+	_build_layers(derive)
 	_painted = painted != null and painted.shader != null
 	if _painted:
 		_material = painted
 	else:
 		_material = ShaderMaterial.new()
 		_material.shader = load(SHADER) as Shader
-	_material.set_shader_parameter(LAYERS_UNIFORM, _layers)
-	_material.set_shader_parameter(TILES_X_UNIFORM, _tx)
+	# Set only on change: a set parameter rebuilds the (painted water's) material's uniform set.
+	if _material.get_shader_parameter(LAYERS_UNIFORM) != _layers:
+		_material.set_shader_parameter(LAYERS_UNIFORM, _layers)
+	if _material.get_shader_parameter(TILES_X_UNIFORM) != _tx:
+		_material.set_shader_parameter(TILES_X_UNIFORM, _tx)
 	for t in _tx * _ty:
 		if bool(derive.call("tile_has_water", t)):
 			_show(t, true, derive)
+
+
+## The layers from `derive` (`reuse`: the shared array, as the landings have kept it, or refilled
+## when it follows another derive), else a new array.
+func _build_layers(derive: RefCounted) -> void:
+	if reuse:
+		if not follows(derive):
+			_fill_shared(derive)
+		_layers = _shared
+		_images = _shared_images
+		return
+	_images.clear()
+	for t in _tx * _ty:
+		_images.append(_image(derive, t))
+	_layers = Texture2DArray.new()
+	_layers.create_from_images(_images)
+
+
+## Makes the shared layers hold `derive`'s water (see `reuse`): refilled in place where a layer's
+## bytes changed when the tile count matches, else made new. Returns the layers written.
+static func _fill_shared(derive: RefCounted) -> int:
+	var n := int(derive.call("tiles_x")) * int(derive.call("tiles_y"))
+	var fresh: Array[Image] = []
+	for t in n:
+		fresh.append(_image(derive, t))
+	if _shared != null and _shared_images.size() == n:
+		var written := 0
+		for t in n:
+			if fresh[t].get_data() != _shared_images[t].get_data():
+				_shared_images[t] = fresh[t]
+				_shared.update_layer(fresh[t], t)
+				written += 1
+		_shared_owner = derive.get_instance_id()
+		return written
+	_shared = Texture2DArray.new()
+	_shared.create_from_images(fresh)
+	_shared_images = fresh
+	_shared_owner = derive.get_instance_id()
+	return n
+
+
+## True when the shared layers hold `derive`'s water as of its last landing: filled from it and
+## kept up by every landing since (follow_shared). A session keeps one derive for its life.
+static func follows(derive: RefCounted) -> bool:
+	return (
+		reuse
+		and _shared != null
+		and derive != null
+		and _shared_owner == derive.get_instance_id()
+		and _shared_images.size() == int(derive.call("tiles_x")) * int(derive.call("tiles_y"))
+	)
+
+
+## A landing while no grid stands (TerraBridgeLive._follow_tiles, prepare): re-uploads the shared
+## layers of every tile `wl_rect` (derive samples) touches, as upload() does for a standing grid.
+## Nothing when they follow another derive. Returns the layers uploaded.
+static func follow_shared(wl_rect: Rect2i, derive: RefCounted) -> int:
+	if not wl_rect.has_area() or not follows(derive):
+		return 0
+	var tx := int(derive.call("tiles_x"))
+	var ty := int(derive.call("tiles_y"))
+	var r := wl_rect.grow(1)
+	var t0 := Vector2i(clampi(r.position.x / TILE, 0, tx - 1), clampi(r.position.y / TILE, 0, ty - 1))
+	var t1 := Vector2i(
+		clampi((r.end.x - 1) / TILE, 0, tx - 1), clampi((r.end.y - 1) / TILE, 0, ty - 1)
+	)
+	var n := 0
+	for y in range(t0.y, t1.y + 1):
+		for x in range(t0.x, t1.x + 1):
+			var t := y * tx + x
+			_shared_images[t] = _image(derive, t)
+			_shared.update_layer(_shared_images[t], t)
+			n += 1
+	return n
+
+
+## The water's layers made at map load from `derive` (PainterWaterWarm, card river-press) and the
+## plants' global pointed at them while the give-way is off, so the first press refills them in
+## place and sets no global texture.
+static func prime(derive: RefCounted, painted: Material = null) -> void:
+	if not reuse or derive == null:
+		return
+	_fill_shared(derive)
+	var mat := painted as ShaderMaterial
+	if mat != null and mat.shader != null and mat.get_shader_parameter(LAYERS_UNIFORM) != _shared:
+		mat.set_shader_parameter(LAYERS_UNIFORM, _shared)
+		mat.set_shader_parameter(TILES_X_UNIFORM, int(derive.call("tiles_x")))
+	if _shared != _global_layers:
+		RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _shared)
+		_global_layers = _shared
 
 
 func _notification(what: int) -> void:
@@ -296,8 +429,10 @@ func _set_plant_hide(on: bool) -> void:
 	var o := to_world * Vector3(_origin.x, 0.0, _origin.y)
 	var scale := to_world.basis.get_scale()
 	var per_m := Vector2(1.0 / (_step.x * scale.x), 1.0 / (_step.y * scale.z))
-	RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
-	RenderingServer.global_shader_parameter_set(PLANT_HIDE, Vector4(o.x, o.z, per_m.x, per_m.y))
+	if _layers != _global_layers or not reuse:
+		RenderingServer.global_shader_parameter_set(PLANT_HIDE_TEX, _layers)
+		_global_layers = _layers
+	RenderingServer.global_shader_parameter_set(PLANT_HIDE,Vector4(o.x, o.z, per_m.x, per_m.y))
 	_plant_b = Vector4(_tx, 1.0, _w, _h)
 	RenderingServer.global_shader_parameter_set(PLANT_HIDE_B, _plant_b)
 
@@ -338,7 +473,7 @@ func world_rect(wl: Rect2i) -> Rect2:
 	return Rect2(p, (Vector2(b.x, b.z) - Vector2(a.x, a.z)).abs())
 
 
-func _image(derive: RefCounted, t: int) -> Image:
+static func _image(derive: RefCounted, t: int) -> Image:
 	var bytes: PackedByteArray = derive.call("tile_bytes", t, KIND_WATER)
 	return Image.create_from_data(APRON, APRON, false, Image.FORMAT_RGF, bytes)
 
