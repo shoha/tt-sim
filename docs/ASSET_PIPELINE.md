@@ -1455,6 +1455,11 @@ the one P2 bromeliad that stood on drawn mud (seed 2) is gone and no installed o
 
 ## 10. Avatar kit (figurine -> tt-sim, for player avatar tokens)
 
+> **RETIRED PATH (2026-12-11).** figurine is retired; this section describes the October kit that tt-sim
+> still ships, kept as history. New avatar work follows the class kits in
+> `D:/dev/tabletop/docs/research/2026-12-01-avatars/` (start at its `README.md`; contract in
+> `spikes/kit/CONTRACT.md`). This section will be rewritten when the first class kit lands in tt-sim.
+
 A third path: figurine (`D:/dev/tabletop/figurine`, a Blender 5.2 extension) generates a kit of
 painted, skinned parts that ships inside the game, and tt-sim builds a player's avatar
 token from it by a small recipe that every peer rebuilds from its own copy of the kit, the
