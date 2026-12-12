@@ -398,6 +398,13 @@
    "slot": "skin",
    "bone": "hand_r",
    "key": "acc12"
+  },
+  {
+   "name": "neck",
+   "slot": "skin",
+   "bone": "head",
+   "bone2": "neck_01",
+   "key": "neck"
   }
  ],
  "garments": [
@@ -776,6 +783,26 @@
    "shape": [
     168,
     3
+   ]
+  },
+  "neck_V": {
+   "dtype": "float32",
+   "shape": [
+    178,
+    3
+   ]
+  },
+  "neck_F": {
+   "dtype": "int32",
+   "shape": [
+    352,
+    3
+   ]
+  },
+  "neck_w": {
+   "dtype": "float32",
+   "shape": [
+    178
    ]
   },
   "gar0_tri": {

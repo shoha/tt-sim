@@ -55,10 +55,10 @@ func test_figure_builds_with_spawn_clip() -> void:
 
 
 ## The robe's covers drop more of the body under it than the robe's own triangles add (about
-## 10.2k bare, 8.1k robed).
+## 9.2k bare, 8.2k robed, with one ring of body kept at the robe's open edges).
 func test_robe_covers_the_body_under_it() -> void:
 	var bare := DriverSliceFigure.build(_slice, {"families": {"Storybook": 1.0}, "outfit": ""})
 	var robe := DriverSliceFigure.build(_slice, {"families": {"Storybook": 1.0}, "outfit": "robe"})
-	assert_lt(robe.triangles, bare.triangles - 1500, "covered body triangles are not drawn")
+	assert_lt(robe.triangles, bare.triangles - 500, "covered body triangles are not drawn")
 	bare.free()
 	robe.free()

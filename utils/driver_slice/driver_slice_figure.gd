@@ -21,6 +21,8 @@ extends Node3D
 const FIGURE_SHADER := preload("res://shaders/avatar_figure.gdshader")
 const KIT_JSON := "res://assets/avatar_kit/kit.json"
 const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
+## Rings of covered body kept at a garment's open edge (_cover).
+const COVER_KEEP_RINGS := 1
 ## Baked with the figure; the rest on first use (ensure_clip).
 const SPAWN_CLIPS := ["battlewait01"]
 ## Palette v (0 highlight .. 1 shadow) per part name prefix; everything else sits at the base.
@@ -135,14 +137,46 @@ func _outfit(slice: DriverSliceData) -> Array:
 	return out
 
 
-## Driver triangles not drawn: those accents replace (head, hands) and those garments cover.
+## Driver triangles not drawn: those garments cover, less COVER_KEEP_RINGS rings at the edge
+## where the body still shows (looking into a neckline or a cuff sees body there, not the
+## ground: back faces are culled), and those accents replace (head, hands), which are not
+## eroded (a kept ring of the driver's head is a second chin).
 func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
-	var cover := slice.drv_tri_hide.duplicate()
+	var garments := PackedByteArray()
+	garments.resize(slice.drv_tri_hide.size())
 	for g in outfit:
 		var mask := slice.raw(String(g["key"]) + "_cover")
-		for i in cover.size():
-			cover[i] = cover[i] | mask[i]
+		for i in garments.size():
+			garments[i] = garments[i] | mask[i]
+	for _ring in COVER_KEEP_RINGS:
+		garments = _erode(slice.drv_f, slice.drv_v.size(), garments)
+	var cover := slice.drv_tri_hide.duplicate()
+	for i in cover.size():
+		cover[i] = cover[i] | garments[i]
 	return cover
+
+
+## One ring off a triangle mask: a masked triangle with a corner on an unmasked one is unmasked.
+static func _erode(faces: PackedInt32Array, nv: int, mask: PackedByteArray) -> PackedByteArray:
+	var shown := PackedByteArray()
+	shown.resize(nv)
+	for t in mask.size():
+		if mask[t] == 0:
+			shown[faces[3 * t]] = 1
+			shown[faces[3 * t + 1]] = 1
+			shown[faces[3 * t + 2]] = 1
+	var out := mask.duplicate()
+	for t in mask.size():
+		if (
+			mask[t] == 1
+			and (
+				shown[faces[3 * t]] == 1
+				or shown[faces[3 * t + 1]] == 1
+				or shown[faces[3 * t + 2]] == 1
+			)
+		):
+			out[t] = 0
+	return out
 
 
 func _add_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray) -> void:
@@ -191,18 +225,32 @@ func _add_garment(slice: DriverSliceData, parts: MeshParts, g: Dictionary) -> vo
 func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> void:
 	var key := String(a["key"])
 	var bone := int(slice.bone_index[String(a["bone"])])
-	var verts := shape.carry(bone, slice.vec3(key + "_V"))
+	var rest := slice.vec3(key + "_V")
+	var verts := shape.carry(bone, rest)
 	var faces := slice.ints(key + "_F")
 	var bi := PackedInt32Array()
 	var bw := PackedFloat32Array()
-	for i in verts.size():
-		bi.append_array([bone, 0, 0, 0])
-		bw.append_array([1.0, 0.0, 0.0, 0.0])
+	if a.has("bone2"):
+		# Two bones (the neck plug): `key_w` is each vertex's weight on `bone`, the rest on
+		# `bone2`, for both its carried rest position and its skin.
+		var bone2 := int(slice.bone_index[String(a["bone2"])])
+		var lower := shape.carry(bone2, rest)
+		var w := slice.floats(key + "_w")
+		for i in verts.size():
+			verts[i] = verts[i] * w[i] + lower[i] * (1.0 - w[i])
+			bi.append_array([bone, bone2, 0, 0])
+			bw.append_array([w[i], 1.0 - w[i], 0.0, 0.0])
+	else:
+		for i in verts.size():
+			bi.append_array([bone, 0, 0, 0])
+			bw.append_array([1.0, 0.0, 0.0, 0.0])
 	var v := 0.5
 	for prefix in SLOT_V:
 		if String(a["name"]).begins_with(prefix):
 			v = SLOT_V[prefix]
-	parts.add(verts, faces, faces, bi, bw, String(a["slot"]), v)
+	# `debug_slots` (accent name -> slot) recolours parts for a probe.
+	var slot := String(recipe.get("debug_slots", {}).get(String(a["name"]), a["slot"]))
+	parts.add(verts, faces, faces, bi, bw, slot, v)
 
 
 func _make_skeleton(slice: DriverSliceData) -> void:
