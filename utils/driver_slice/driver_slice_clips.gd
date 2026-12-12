@@ -146,7 +146,12 @@ func _prepare() -> void:
 		_ellipsoids.append(_fit_ellipsoid(pts, int(data.bone_index[TRUNK[region]])))
 	_fist_proxies = _ellipsoids.duplicate()
 	var head := int(data.bone_index["head"])
-	if _driver_proxies():
+	if _shipped_proxies():
+		var tb: Dictionary = data.index["test_base"]
+		var style := String(opts.get("head_style", "round"))
+		var hp: Dictionary = tb["proxies"]["head"].get(style, tb["proxies"]["head"]["round"])
+		_fist_proxies.append(_carry_proxy(hp))
+	elif _driver_proxies():
 		var head_pts := PackedVector3Array()
 		for vi in shape.v.size():
 			if data.region_name(data.drv_dom_region[vi]) == "head":
@@ -210,12 +215,43 @@ func _driver_proxies() -> bool:
 	return String(opts.get("proxy_source", "accent")) == "driver"
 
 
+## A test-base figure uses the contact proxies its mesh ships (section 13: authored with the
+## parts, not fitted at runtime).
+func _shipped_proxies() -> bool:
+	return String(opts.get("base", "driver")) == "test" and not _driver_proxies()
+
+
+## A shipped proxy ({"c": neutral-frame centre, "r": radii or radius, "bone"}) carried by its
+## bone's map onto this figure: the centre carried, each radius as the carried length of that
+## axis. Returns {"c", "r", "bone"} with r a Vector3 (an ellipsoid) or a float (a sphere).
+func _carry_proxy(p: Dictionary) -> Dictionary:
+	var bone := int(data.bone_index[String(p["bone"])])
+	var c := Vector3(p["c"][0], p["c"][1], p["c"][2])
+	var pts := PackedVector3Array([c])
+	var radii := Vector3.ZERO
+	if p["r"] is float:
+		radii = Vector3.ONE * float(p["r"])
+	else:
+		radii = Vector3(p["r"][0], p["r"][1], p["r"][2])
+	pts.append_array(
+		[c + Vector3(radii.x, 0, 0), c + Vector3(0, radii.y, 0), c + Vector3(0, 0, radii.z)]
+	)
+	var q := shape.carry(bone, pts)
+	var r := Vector3((q[1] - q[0]).length(), (q[2] - q[0]).length(), (q[3] - q[0]).length())
+	if p["r"] is float:
+		return {"c": q[0], "r": (r.x + r.y + r.z) / 3.0, "bone": bone}
+	return {"c": q[0], "r": r, "bone": bone}
+
+
 ## The fist as a sphere centred on its points' mean, radius their mean distance from it: the
 ## mitten accent carried onto this figure (the thumb left out), or with driver proxies the
 ## driver's own hand region under the family's shape.
 func _fit_fist(side: String) -> Dictionary:
 	var hd := int(data.bone_index["hand_" + side])
 	var pts := PackedVector3Array()
+	if _shipped_proxies():
+		var fp := _carry_proxy(data.index["test_base"]["proxies"]["fist"][side])
+		return {"c": fp["c"], "r": fp["r"]}
 	if _driver_proxies():
 		for vi in shape.v.size():
 			if data.region_name(data.drv_dom_region[vi]) == "hand_" + side:

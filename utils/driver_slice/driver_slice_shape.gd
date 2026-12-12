@@ -116,6 +116,26 @@ func carry(bone: int, points: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
+## Points bound to the driver (a garment's or the test base's): each at its driver triangle's
+## barycentric point plus its offset in the triangle's (e1, e2, n) frame, on this shape.
+func bound(
+	tri: PackedInt32Array, bary: PackedVector3Array, off: PackedVector3Array
+) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(tri.size())
+	var f := data.drv_f
+	for i in tri.size():
+		var a := v[f[3 * tri[i]]]
+		var b := v[f[3 * tri[i] + 1]]
+		var c := v[f[3 * tri[i] + 2]]
+		var e1 := (b - a).normalized()
+		var n := (b - a).cross(c - a).normalized()
+		var e2 := n.cross(e1)
+		var w := bary[i]
+		out[i] = a * w.x + b * w.y + c * w.z + e1 * off[i].x + e2 * off[i].y + n * off[i].z
+	return out
+
+
 func _bone_map(params: Dictionary, i: int, head: Vector3, tail: Vector3) -> Basis:
 	var sc := _bone_scales(params, i)
 	if sc.x == sc.y and sc.y == sc.z:

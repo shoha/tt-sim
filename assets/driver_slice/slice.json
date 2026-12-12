@@ -573,6 +573,159 @@
    "key": "gar3"
   }
  ],
+ "test_base": {
+  "n_vis": 4910,
+  "styles": [
+   "round",
+   "long"
+  ],
+  "features": [
+   {
+    "name": "eye-1",
+    "slot": "eyes",
+    "key": "tbf0",
+    "style": "round"
+   },
+   {
+    "name": "brow-1",
+    "slot": "hair",
+    "key": "tbf1",
+    "style": "round"
+   },
+   {
+    "name": "ear-1",
+    "slot": "skin",
+    "key": "tbf2",
+    "style": "round"
+   },
+   {
+    "name": "eye1",
+    "slot": "eyes",
+    "key": "tbf3",
+    "style": "round"
+   },
+   {
+    "name": "brow1",
+    "slot": "hair",
+    "key": "tbf4",
+    "style": "round"
+   },
+   {
+    "name": "ear1",
+    "slot": "skin",
+    "key": "tbf5",
+    "style": "round"
+   },
+   {
+    "name": "hair",
+    "slot": "hair",
+    "key": "tbf6",
+    "style": "round"
+   },
+   {
+    "name": "eye-1",
+    "slot": "eyes",
+    "key": "tbf7",
+    "style": "long"
+   },
+   {
+    "name": "brow-1",
+    "slot": "hair",
+    "key": "tbf8",
+    "style": "long"
+   },
+   {
+    "name": "ear-1",
+    "slot": "skin",
+    "key": "tbf9",
+    "style": "long"
+   },
+   {
+    "name": "eye1",
+    "slot": "eyes",
+    "key": "tbf10",
+    "style": "long"
+   },
+   {
+    "name": "brow1",
+    "slot": "hair",
+    "key": "tbf11",
+    "style": "long"
+   },
+   {
+    "name": "ear1",
+    "slot": "skin",
+    "key": "tbf12",
+    "style": "long"
+   },
+   {
+    "name": "hair",
+    "slot": "hair",
+    "key": "tbf13",
+    "style": "long"
+   },
+   {
+    "name": "thumb_l",
+    "slot": "skin",
+    "key": "tbf14"
+   },
+   {
+    "name": "thumb_r",
+    "slot": "skin",
+    "key": "tbf15"
+   }
+  ],
+  "proxies": {
+   "head": {
+    "round": {
+     "c": [
+      -1.1180834903756573e-21,
+      1.7355860208333338,
+      0.05708516666666602
+     ],
+     "r": [
+      0.094,
+      0.128,
+      0.09383999999999999
+     ],
+     "bone": "head"
+    },
+    "long": {
+     "c": [
+      -1.1180834903756573e-21,
+      1.7375860208333338,
+      0.05308516666666603
+     ],
+     "r": [
+      0.082,
+      0.15,
+      0.08832000000000001
+     ],
+     "bone": "head"
+    }
+   },
+   "fist": {
+    "l": {
+     "c": [
+      0.5219285611007708,
+      1.071212918731783,
+      0.25124858799924654
+     ],
+     "r": 0.05746766713951501,
+     "bone": "hand_l"
+    },
+    "r": {
+     "c": [
+      -0.521928560988002,
+      1.0712129186583212,
+      0.2512485880372166
+     ],
+     "r": 0.05746766706112014,
+     "bone": "hand_r"
+    }
+   }
+  }
+ },
  "outfits": {
   "viking": [
    "pants",
@@ -1205,6 +1358,743 @@
    "dtype": "float32",
    "shape": [
     178
+   ]
+  },
+  "tb_keep": {
+   "dtype": "uint8",
+   "shape": [
+    9816
+   ]
+  },
+  "tb_F": {
+   "dtype": "int32",
+   "shape": [
+    2426,
+    3
+   ]
+  },
+  "tb_round_tri": {
+   "dtype": "int32",
+   "shape": [
+    1183
+   ]
+  },
+  "tb_round_bary": {
+   "dtype": "float32",
+   "shape": [
+    1183,
+    3
+   ]
+  },
+  "tb_round_off": {
+   "dtype": "float32",
+   "shape": [
+    1183,
+    3
+   ]
+  },
+  "tb_round_bi": {
+   "dtype": "int32",
+   "shape": [
+    1183,
+    4
+   ]
+  },
+  "tb_round_bw": {
+   "dtype": "float32",
+   "shape": [
+    1183,
+    4
+   ]
+  },
+  "tb_long_tri": {
+   "dtype": "int32",
+   "shape": [
+    1183
+   ]
+  },
+  "tb_long_bary": {
+   "dtype": "float32",
+   "shape": [
+    1183,
+    3
+   ]
+  },
+  "tb_long_off": {
+   "dtype": "float32",
+   "shape": [
+    1183,
+    3
+   ]
+  },
+  "tb_long_bi": {
+   "dtype": "int32",
+   "shape": [
+    1183,
+    4
+   ]
+  },
+  "tb_long_bw": {
+   "dtype": "float32",
+   "shape": [
+    1183,
+    4
+   ]
+  },
+  "tbf0_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf0_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf0_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf0_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf0_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf0_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf1_tri": {
+   "dtype": "int32",
+   "shape": [
+    62
+   ]
+  },
+  "tbf1_bary": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf1_off": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf1_bi": {
+   "dtype": "int32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf1_bw": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf1_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "tbf2_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf2_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf2_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf2_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf2_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf2_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf3_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf3_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf3_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf3_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf3_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf3_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf4_tri": {
+   "dtype": "int32",
+   "shape": [
+    62
+   ]
+  },
+  "tbf4_bary": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf4_off": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf4_bi": {
+   "dtype": "int32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf4_bw": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf4_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "tbf5_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf5_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf5_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf5_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf5_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf5_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf6_tri": {
+   "dtype": "int32",
+   "shape": [
+    362
+   ]
+  },
+  "tbf6_bary": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "tbf6_off": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "tbf6_bi": {
+   "dtype": "int32",
+   "shape": [
+    362,
+    4
+   ]
+  },
+  "tbf6_bw": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    4
+   ]
+  },
+  "tbf6_F": {
+   "dtype": "int32",
+   "shape": [
+    416,
+    3
+   ]
+  },
+  "tbf7_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf7_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf7_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf7_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf7_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf7_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf8_tri": {
+   "dtype": "int32",
+   "shape": [
+    62
+   ]
+  },
+  "tbf8_bary": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf8_off": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf8_bi": {
+   "dtype": "int32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf8_bw": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf8_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "tbf9_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf9_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf9_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf9_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf9_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf9_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf10_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf10_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf10_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf10_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf10_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf10_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf11_tri": {
+   "dtype": "int32",
+   "shape": [
+    62
+   ]
+  },
+  "tbf11_bary": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf11_off": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "tbf11_bi": {
+   "dtype": "int32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf11_bw": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    4
+   ]
+  },
+  "tbf11_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "tbf12_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf12_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf12_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf12_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf12_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf12_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf13_tri": {
+   "dtype": "int32",
+   "shape": [
+    362
+   ]
+  },
+  "tbf13_bary": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "tbf13_off": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "tbf13_bi": {
+   "dtype": "int32",
+   "shape": [
+    362,
+    4
+   ]
+  },
+  "tbf13_bw": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    4
+   ]
+  },
+  "tbf13_F": {
+   "dtype": "int32",
+   "shape": [
+    407,
+    3
+   ]
+  },
+  "tbf14_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf14_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf14_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf14_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf14_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf14_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "tbf15_tri": {
+   "dtype": "int32",
+   "shape": [
+    86
+   ]
+  },
+  "tbf15_bary": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf15_off": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "tbf15_bi": {
+   "dtype": "int32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf15_bw": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    4
+   ]
+  },
+  "tbf15_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
    ]
   },
   "gar0_tri": {

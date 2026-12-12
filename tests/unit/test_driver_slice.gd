@@ -90,6 +90,50 @@ func test_foot_ik_keeps_the_stout_walk_on_the_floor() -> void:
 	assert_lt(float(on.report["walk01"]["sole_float_cm"]), 0.5, "the planted foot stays down")
 
 
+## The test base's head and hands are lofted from the body's own boundary rings, so a bare figure's
+## skin is closed: no edge has only one triangle (a seam that opened would show the ground).
+func test_test_base_skin_is_closed() -> void:
+	for style in ["round", "long"]:
+		var fig := DriverSliceFigure.build(
+			_slice, {"families": {"Hulking": 1.0}, "outfit": "", "base": "test", "head_style": style}
+		)
+		var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
+		var idx: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var tb: Dictionary = _slice.index["test_base"]
+		var n_skin := int(tb["n_vis"]) + _slice.ints("tb_%s_tri" % style).size()
+		var uses := {}
+		for k in range(0, idx.size(), 3):
+			if idx[k] >= n_skin or idx[k + 1] >= n_skin or idx[k + 2] >= n_skin:
+				continue
+			for e in 3:
+				var a := idx[k + e]
+				var b := idx[k + (e + 1) % 3]
+				var key := Vector2i(mini(a, b), maxi(a, b))
+				uses[key] = int(uses.get(key, 0)) + 1
+		var open := 0
+		for key in uses:
+			if uses[key] == 1:
+				open += 1
+		assert_eq(open, 0, "%s head: the skin has no open edge" % style)
+		fig.free()
+
+
+## With the test base the fist goal uses the proxies the mesh ships; the Storybook guard sinks in
+## without it (9 cm) and clears with it.
+func test_fist_goal_uses_shipped_proxies() -> void:
+	var shape := DriverSliceShape.build(
+		_slice, DriverSliceShape.mix_params(_slice, {"Storybook": 1.0})
+	)
+	DriverSliceClips.fist_goal = false
+	var off := DriverSliceClips.make(shape, {"base": "test"})
+	off.bake(["punch01"])
+	DriverSliceClips.fist_goal = true
+	var on := DriverSliceClips.make(shape, {"base": "test"})
+	on.bake(["punch01"])
+	assert_gt(float(off.report["punch01"]["fist_inside_cm"]), 5.0, "the guard sinks into the head")
+	assert_eq(float(on.report["punch01"]["fist_inside_cm"]), 0.0, "the goal clears every frame")
+
+
 ## The robe's covers drop more of the body under it than the robe's own triangles add (about
 ## 9.2k bare, 8.2k robed, with one ring of body kept at the robe's open edges).
 func test_robe_covers_the_body_under_it() -> void:

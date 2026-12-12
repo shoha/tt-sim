@@ -69,12 +69,16 @@ func _build(slice: DriverSliceData) -> void:
 	var parts := MeshParts.new()
 	var outfit := _outfit(slice)
 	var cover := _cover(slice, outfit)
-	_add_body(slice, parts, cover)
+	if _test_base():
+		_add_test_body(slice, parts, cover)
+	else:
+		_add_body(slice, parts, cover)
 	var t2 := Time.get_ticks_usec()
 	for g in outfit:
 		_add_garment(slice, parts, g)
-	for a in slice.accents_for(recipe):
-		_add_accent(slice, parts, a)
+	if not _test_base():
+		for a in slice.accents_for(recipe):
+			_add_accent(slice, parts, a)
 	var t3 := Time.get_ticks_usec()
 	_make_skeleton(slice)
 	mesh_instance = MeshInstance3D.new()
@@ -156,6 +160,8 @@ func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
 			garments[i] = garments[i] | mask[i]
 	for _ring in COVER_KEEP_RINGS:
 		garments = _erode(slice.drv_f, slice.drv_v.size(), garments)
+	if _test_base():
+		return garments  # the test base hides by its own keep mask (_add_test_body)
 	var cover := slice.drv_tri_hide.duplicate()
 	for i in cover.size():
 		cover[i] = cover[i] | garments[i]
@@ -199,24 +205,13 @@ func _add_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray)
 	parts.add(verts, faces, kept, slice.ints("body_bi"), slice.floats("body_bw"), "skin", 0.5)
 
 
+## A part bound to the driver: a garment, or a test-base feature (eyes, brows, ears, hair, thumbs).
 func _add_garment(slice: DriverSliceData, parts: MeshParts, g: Dictionary) -> void:
 	var key := String(g["key"])
-	var tri := slice.ints(key + "_tri")
-	var bary := slice.vec3(key + "_bary")
-	var off := slice.vec3(key + "_off")
+	var verts := shape.bound(
+		slice.ints(key + "_tri"), slice.vec3(key + "_bary"), slice.vec3(key + "_off")
+	)
 	var faces := slice.ints(key + "_F")
-	var verts := PackedVector3Array()
-	verts.resize(tri.size())
-	var f := slice.drv_f
-	for i in tri.size():
-		var a := shape.v[f[3 * tri[i]]]
-		var b := shape.v[f[3 * tri[i] + 1]]
-		var c := shape.v[f[3 * tri[i] + 2]]
-		var e1 := (b - a).normalized()
-		var n := (b - a).cross(c - a).normalized()
-		var e2 := n.cross(e1)
-		var w := bary[i]
-		verts[i] = a * w.x + b * w.y + c * w.z + e1 * off[i].x + e2 * off[i].y + n * off[i].z
 	parts.add(
 		verts,
 		faces,
@@ -224,8 +219,62 @@ func _add_garment(slice: DriverSliceData, parts: MeshParts, g: Dictionary) -> vo
 		slice.ints(key + "_bi"),
 		slice.floats(key + "_bw"),
 		String(g["slot"]),
-		0.5
+		_slot_v(String(g["name"]))
 	)
+
+
+static func _slot_v(part_name: String) -> float:
+	for prefix in SLOT_V:
+		if part_name.begins_with(prefix):
+			return SLOT_V[prefix]
+	return 0.5
+
+
+func _test_base() -> bool:
+	return String(recipe.get("base", "driver")) == "test"
+
+
+## The test base (docs/research/.../slice/test_body/build.py): the visible body less the head and
+## hands it replaces, plus its own head (the recipe's head_style) and mitten hands, lofted from
+## the body's boundary rings so the seam vertices are the body's own. One part, so normals and
+## weights run continuously across the seams.
+func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray) -> void:
+	var faces := slice.ints("body_F")
+	var parent := slice.ints("body_parent")
+	var keep := slice.raw("tb_keep")
+	var tb: Dictionary = slice.index["test_base"]
+	var n_vis := int(tb["n_vis"])
+	var style := String(recipe.get("head_style", "round"))
+	if not style in tb["styles"]:
+		style = "round"
+	var verts := DriverSliceData.apply(slice.sparse("op"), shape.v, n_vis)
+	verts.append_array(
+		shape.bound(
+			slice.ints("tb_%s_tri" % style),
+			slice.vec3("tb_%s_bary" % style),
+			slice.vec3("tb_%s_off" % style)
+		)
+	)
+	var extra_faces := slice.ints("tb_F")
+	var all_faces := PackedInt32Array()
+	var drawn := PackedInt32Array()
+	for fi in parent.size():
+		if keep[fi] == 0:
+			continue
+		var tri := [faces[3 * fi], faces[3 * fi + 1], faces[3 * fi + 2]]
+		all_faces.append_array(tri)
+		if cover[parent[fi]] == 0:
+			drawn.append_array(tri)
+	all_faces.append_array(extra_faces)
+	drawn.append_array(extra_faces)
+	var bi := slice.ints("body_bi").duplicate()
+	bi.append_array(slice.ints("tb_%s_bi" % style))
+	var bw := slice.floats("body_bw").duplicate()
+	bw.append_array(slice.floats("tb_%s_bw" % style))
+	parts.add(verts, all_faces, drawn, bi, bw, "skin", 0.5)
+	for feature in tb["features"]:
+		if not feature.has("style") or String(feature["style"]) == style:
+			_add_garment(slice, parts, feature)
 
 
 func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> void:
