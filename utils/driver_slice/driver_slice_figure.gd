@@ -105,6 +105,12 @@ func _build(slice: DriverSliceData) -> void:
 	}
 
 
+## Drops a baked clip, so the next ensure_clip bakes it again (a probe's before/after).
+func forget_clip(clip_name: String) -> void:
+	if _library.has_animation(StringName(clip_name)):
+		_library.remove_animation(StringName(clip_name))
+
+
 ## Bakes clip `clip_name` if it is not yet (the first time it plays); returns its bake ms.
 func ensure_clip(clip_name: String) -> float:
 	if _library.has_animation(StringName(clip_name)):

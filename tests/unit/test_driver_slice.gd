@@ -23,9 +23,7 @@ func test_data_loads() -> void:
 func test_families_hit_height_and_pelvis() -> void:
 	var families: Dictionary = _slice.index["families"]
 	for fam in PELVIS:
-		var shape := DriverSliceShape.build(
-			_slice, DriverSliceShape.mix_params(_slice, {fam: 1.0})
-		)
+		var shape := DriverSliceShape.build(_slice, DriverSliceShape.mix_params(_slice, {fam: 1.0}))
 		var lo := INF
 		var hi := -INF
 		for p in shape.v:
@@ -52,6 +50,23 @@ func test_figure_builds_with_spawn_clip() -> void:
 	assert_true(fig.player.has_animation(&"walk01"))
 	assert_eq(fig.ensure_clip("walk01"), 0.0, "a baked clip is not baked again")
 	fig.free()
+
+
+## Punch_Cross holds its guard fists in Storybook's large head: without the fist goal they sink
+## in (3.7 cm measured), with it none is left inside the trunk or head proxies.
+func test_fist_goal_clears_punch_guard() -> void:
+	var shape := DriverSliceShape.build(
+		_slice, DriverSliceShape.mix_params(_slice, {"Storybook": 1.0})
+	)
+	DriverSliceClips.fist_goal = false
+	var off := DriverSliceClips.make(shape)
+	off.bake(["punch01"])
+	DriverSliceClips.fist_goal = true
+	var on := DriverSliceClips.make(shape)
+	on.bake(["punch01"])
+	assert_gt(float(off.report["punch01"]["fist_inside_cm"]), 1.0, "the guard sinks in without it")
+	assert_eq(float(on.report["punch01"]["fist_inside_cm"]), 0.0, "the goal clears every frame")
+	assert_gt(int(on.report["punch01"]["fist_frames"]), 0)
 
 
 ## The robe's covers drop more of the body under it than the robe's own triangles add (about

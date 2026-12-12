@@ -483,6 +483,20 @@
    "fps": 24,
    "loop": true,
    "key": "clip_walk01"
+  },
+  "punch01": {
+   "source": "Punch_Cross",
+   "frames": 25,
+   "fps": 24,
+   "loop": false,
+   "key": "clip_punch01"
+  },
+  "spell01": {
+   "source": "Spell_Simple_Shoot",
+   "frames": 13,
+   "fps": 24,
+   "loop": false,
+   "key": "clip_spell01"
   }
  },
  "files": {
@@ -1072,6 +1086,36 @@
    "dtype": "float32",
    "shape": [
     33,
+    3
+   ]
+  },
+  "clip_punch01_q": {
+   "dtype": "float32",
+   "shape": [
+    25,
+    53,
+    4
+   ]
+  },
+  "clip_punch01_t": {
+   "dtype": "float32",
+   "shape": [
+    25,
+    3
+   ]
+  },
+  "clip_spell01_q": {
+   "dtype": "float32",
+   "shape": [
+    13,
+    53,
+    4
+   ]
+  },
+  "clip_spell01_t": {
+   "dtype": "float32",
+   "shape": [
+    13,
     3
    ]
   }

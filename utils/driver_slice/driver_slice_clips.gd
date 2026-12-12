@@ -11,6 +11,14 @@ extends RefCounted
 ## - arm swing: an upper arm whose forearm or hand enters a trunk ellipsoid (chest, belly, hips,
 ##   sized from this figure's own driver vertices, carried by their bones) swings away along the
 ##   ellipsoid's normal until 1 cm clear (the spike used mesh tests; ellipsoids are the cheap form);
+## - fist contact goal: each fist (the mitten accent, as a sphere fitted on this figure) is kept
+##   FIST_CLEARANCE outside every trunk ellipsoid and the accent head's (the part that varies
+##   most between families, and where a guard holds its fists) by a two-bone IK reach (upper
+##   arm and forearm turn, the elbow stays in the clip's plane, the hand keeps its world
+##   orientation). The push runs along the proxy's normal, which moves a guard's fist sideways
+##   to the temple; keeping a clip's intent needs a push direction of its own. The swing
+##   owns the forearm and the goal owns the fist: a swing to clear fists held at the chest
+##   (Punch_Cross) throws the arm sideways and still does not clear them (the S2 spike);
 ## - ground lock: the pelvis moves so the lowest sampled body point is on the floor.
 
 const SAMPLE_STRIDE := 4
@@ -23,8 +31,18 @@ const ARM_REACH := 0.12
 const CLEARANCE := 0.01
 const SWING_STEPS := 8
 const SWING_MAX := 1.6
+## Gap (metres) kept between a fist's sphere and the trunk ellipsoids, and IK passes per frame
+## (a goal pushed out of one ellipsoid may land in another).
+const FIST_CLEARANCE := 0.01
+const FIST_PASSES := 3
+## The accent head's proxy: its bounding ellipsoid shrunk to sit on the face rather than past
+## the tapered jaw.
+const HEAD_PROXY_SCALE := 0.95
 const TRUNK := {"chest": "spine_03", "belly": "spine_02", "hips": "pelvis"}
 const NOT_INHERITED := ["Root", "pelvis", "spine_01", "spine_02", "spine_03"]
+
+## Off bakes the clips without the fist goal (before/after probes).
+static var fist_goal := true
 
 var shape: DriverSliceShape
 var data: DriverSliceData
@@ -38,6 +56,12 @@ var _ground_samples := PackedInt32Array()
 var _arm_samples := {}
 var _ellipsoids: Array = []
 var _in_arm := {}
+## Per side: the fist sphere ({"c": centre in the figure's rest frame, "r": radius}) and the arm
+## bones (upper arm, forearm, hand) with, per bone, which of them it descends from.
+var _fist := {}
+## What a fist keeps clear of: the trunk ellipsoids and the accent head's.
+var _fist_proxies: Array = []
+var _chain := {}
 
 
 static func make(fig_shape: DriverSliceShape) -> DriverSliceClips:
@@ -87,9 +111,9 @@ func _prepare() -> void:
 			(trunk_pts[region] as Array).append(shape.v[vi])
 		if vi % ARM_STRIDE != 0:
 			continue
-		if region == "lowerarm_l" or region == "hand_l":
+		if region == "lowerarm_l":
 			left.append(vi)
-		elif region == "lowerarm_r" or region == "hand_r":
+		elif region == "lowerarm_r":
 			right.append(vi)
 	arm_pts["l"] = left
 	arm_pts["r"] = right
@@ -97,10 +121,58 @@ func _prepare() -> void:
 	for region in TRUNK:
 		var pts := PackedVector3Array(trunk_pts[region])
 		_ellipsoids.append(_fit_ellipsoid(pts, int(data.bone_index[TRUNK[region]])))
+	_fist_proxies = _ellipsoids.duplicate()
+	var head := int(data.bone_index["head"])
+	for a in data.index["accents"]:
+		if String(a["name"]) == "head":
+			var pts := shape.carry(head, data.vec3(String(a["key"]) + "_V"))
+			var fitted := _fit_ellipsoid(pts, head, 0.0)
+			# Its sides taper toward the jaw; the box's ellipsoid would bulge past the chin.
+			fitted["r"] = Vector3(fitted["r"]) * HEAD_PROXY_SCALE
+			_fist_proxies.append(fitted)
+	for side in ["l", "r"]:
+		_fist[side] = _fit_fist(side)
+		var up := int(data.bone_index["upperarm_" + side])
+		var lo := int(data.bone_index["lowerarm_" + side])
+		var hd := int(data.bone_index["hand_" + side])
+		var under_lo := PackedByteArray()
+		var under_hd := PackedByteArray()
+		under_lo.resize(nb)
+		under_hd.resize(nb)
+		for i in nb:
+			under_lo[i] = 1 if _descends(i, lo) else 0
+			under_hd[i] = 1 if _descends(i, hd) else 0
+		_chain[side] = {"up": up, "lo": lo, "hd": hd, "under_lo": under_lo, "under_hd": under_hd}
 
 
-## An axis-aligned ellipsoid over the 4th to 96th percentile of the points, carried by `bone`.
-func _fit_ellipsoid(points: PackedVector3Array, bone: int) -> Dictionary:
+func _descends(i: int, ancestor: int) -> bool:
+	var j := i
+	while j >= 0 and j != ancestor:
+		j = data.parents[j]
+	return j == ancestor
+
+
+## The fist as a sphere: the mitten accent carried onto this figure, centred on its vertices'
+## mean, radius their mean distance from it (the thumb is left out).
+func _fit_fist(side: String) -> Dictionary:
+	var hd := int(data.bone_index["hand_" + side])
+	for a in data.index["accents"]:
+		if String(a["name"]) == "mitten_" + side:
+			var pts := shape.carry(hd, data.vec3(String(a["key"]) + "_V"))
+			var c := Vector3.ZERO
+			for p in pts:
+				c += p
+			c /= float(pts.size())
+			var r := 0.0
+			for p in pts:
+				r += p.distance_to(c)
+			return {"c": c, "r": r / float(pts.size())}
+	return {"c": shape.h[hd], "r": 0.04}
+
+
+## An axis-aligned ellipsoid over the `tail` to 1 - `tail` percentile of the points (trunk
+## regions: 4 %, so a stray vertex does not set it), carried by `bone`.
+func _fit_ellipsoid(points: PackedVector3Array, bone: int, tail: float = 0.04) -> Dictionary:
 	var lo := Vector3.ZERO
 	var hi := Vector3.ZERO
 	for axis in 3:
@@ -108,8 +180,8 @@ func _fit_ellipsoid(points: PackedVector3Array, bone: int) -> Dictionary:
 		for p in points:
 			vals.append(p[axis])
 		vals.sort()
-		lo[axis] = vals[int(0.04 * (vals.size() - 1))]
-		hi[axis] = vals[int(0.96 * (vals.size() - 1))]
+		lo[axis] = vals[int(tail * (vals.size() - 1))]
+		hi[axis] = vals[int((1.0 - tail) * (vals.size() - 1))]
 	return {"c": (lo + hi) * 0.5, "r": (hi - lo) * 0.5, "bone": bone}
 
 
@@ -227,6 +299,81 @@ func arm_swing(q: PackedFloat32Array, t: int, pelvis_t: Vector3) -> Array:
 	return [extra, total]
 
 
+## How far (metres) the fist on `side` must move out to be FIST_CLEARANCE clear of the trunk, and
+## the direction: [need, outward normal], need <= 0 when clear. The distance to an ellipsoid is
+## taken along its radius through the fist's centre (exact on a sphere, close on these).
+func _fist_need(side: String, rw: Array[Basis], hp: PackedVector3Array) -> Array:
+	var chain: Dictionary = _chain[side]
+	var hd: int = chain["hd"]
+	var fist: Dictionary = _fist[side]
+	var p: Vector3 = hp[hd] + rw[hd] * (Vector3(fist["c"]) - shape.h[hd])
+	var best := [0.0, Vector3.ZERO]
+	for e in _fist_proxies:
+		var b: int = e["bone"]
+		var r: Vector3 = e["r"]
+		var c: Vector3 = hp[b] + rw[b] * (Vector3(e["c"]) - shape.h[b])
+		var local: Vector3 = (rw[b].transposed() * (p - c)) / r
+		var len_q := local.length()
+		if len_q < 1e-6:
+			continue
+		var dist := (len_q - 1.0) * (r * (local / len_q)).length()
+		var need := float(fist["r"]) + FIST_CLEARANCE - dist
+		if need > float(best[0]):
+			best = [need, (rw[b] * (local / r)).normalized()]
+	return best
+
+
+## Moves the wrist on `side` by `delta` with a two-bone reach: the elbow stays in the plane of
+## shoulder, new wrist and old elbow; the upper arm and forearm turn by the least rotation; the
+## hand and everything under it keep their world orientation. Edits `rw` in place.
+func _reach(side: String, rw: Array[Basis], hp: PackedVector3Array, delta: Vector3) -> void:
+	var chain: Dictionary = _chain[side]
+	var up: int = chain["up"]
+	var lo: int = chain["lo"]
+	var hd: int = chain["hd"]
+	var s := hp[up]
+	var e := hp[lo]
+	var w := hp[hd]
+	var a := (e - s).length()
+	var b := (w - e).length()
+	var to := w + delta - s
+	var dist := clampf(to.length(), absf(a - b) + 1e-4, a + b - 1e-4)
+	var u := to.normalized()
+	var pole := (e - s) - u * (e - s).dot(u)
+	if pole.length() < 1e-6:
+		return
+	pole = pole.normalized()
+	var cos_a := clampf((a * a + dist * dist - b * b) / (2.0 * a * dist), -1.0, 1.0)
+	var e2 := s + (u * cos_a + pole * sqrt(1.0 - cos_a * cos_a)) * a
+	var w2 := s + u * dist
+	var r1 := Basis(Quaternion((e - s).normalized(), (e2 - s).normalized()))
+	var r2 := Basis(Quaternion((r1 * (w - e)).normalized(), (w2 - e2).normalized()))
+	var arm: PackedByteArray = _in_arm[side]
+	var under_lo: PackedByteArray = chain["under_lo"]
+	var under_hd: PackedByteArray = chain["under_hd"]
+	for i in rw.size():
+		if arm[i] == 0 or under_hd[i] == 1:
+			continue
+		rw[i] = (r2 * r1 * rw[i]) if under_lo[i] == 1 else (r1 * rw[i])
+
+
+## Keeps both fists clear of the trunk for one posed frame; returns the largest move (metres).
+## Edits `rw` and `hp` in place.
+func clear_fists(rw: Array[Basis], hp: PackedVector3Array, pelvis_t: Vector3) -> float:
+	var moved := 0.0
+	for side in ["l", "r"]:
+		for _pass in FIST_PASSES:
+			var need := _fist_need(side, rw, hp)
+			if float(need[0]) <= 1e-4:
+				break
+			_reach(side, rw, hp, Vector3(need[1]) * float(need[0]))
+			var fresh := posed_heads(rw, pelvis_t)
+			for i in hp.size():
+				hp[i] = fresh[i]
+			moved = maxf(moved, float(need[0]))
+	return moved
+
+
 ## Bakes `clip_names` into `lib` (a new library when none is given) and returns it.
 func bake(clip_names: Array, lib: AnimationLibrary = null) -> AnimationLibrary:
 	if lib == null:
@@ -254,8 +401,11 @@ func bake(clip_names: Array, lib: AnimationLibrary = null) -> AnimationLibrary:
 		var t_start := Time.get_ticks_usec()
 		var corrected := 0
 		var worst := 0.0
-		# Pass 1: every frame's pose, arm swing included.
+		# Pass 1: every frame's pose, arm swing and fist goal included.
 		var poses: Array = []
+		var fist_frames := 0
+		var fist_push := 0.0
+		var fist_left := 0.0
 		for t in frames:
 			var pelvis_t := tr[t] * hip_ratio
 			var swing := arm_swing(q, t, pelvis_t)
@@ -263,7 +413,15 @@ func bake(clip_names: Array, lib: AnimationLibrary = null) -> AnimationLibrary:
 				corrected += 1
 				worst = maxf(worst, float(swing[1]))
 			var rw := world_rotations(q, t, swing[0])
-			poses.append([rw, posed_heads(rw, pelvis_t)])
+			var hp := posed_heads(rw, pelvis_t)
+			if fist_goal:
+				var push := clear_fists(rw, hp, pelvis_t)
+				if push > 0.0:
+					fist_frames += 1
+					fist_push = maxf(fist_push, push)
+			for side in ["l", "r"]:
+				fist_left = maxf(fist_left, float(_fist_need(side, rw, hp)[0]))
+			poses.append([rw, hp])
 		# Pass 2: the ground lock on every GROUND_STRIDE-th frame and the last; it moves slowly.
 		var ground := PackedFloat32Array()
 		ground.resize(frames)
@@ -305,6 +463,9 @@ func bake(clip_names: Array, lib: AnimationLibrary = null) -> AnimationLibrary:
 			"frames": frames,
 			"swung_frames": corrected,
 			"max_swing_deg": snappedf(rad_to_deg(worst), 0.1),
+			"fist_frames": fist_frames,
+			"fist_push_cm": snappedf(fist_push * 100.0, 0.1),
+			"fist_inside_cm": snappedf(maxf(fist_left - FIST_CLEARANCE, 0.0) * 100.0, 0.1),
 			"ground_m": [snappedf(g_sorted[0], 0.001), snappedf(g_sorted[frames - 1], 0.001)],
 			"ms": snappedf((Time.get_ticks_usec() - t_start) / 1000.0, 0.1),
 		}
