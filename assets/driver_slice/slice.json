@@ -312,6 +312,7 @@
   "hand": 1.0,
   "foot": 1.0
  },
+ "neutral_height": 1.8341885262322315,
  "smooth_passes": 8,
  "src_pelvis_height": 0.916700005531311,
  "chain_roots": [
@@ -325,55 +326,64 @@
    "name": "head",
    "slot": "skin",
    "bone": "head",
-   "key": "acc0"
+   "key": "acc0",
+   "style": "round"
   },
   {
    "name": "eye-1",
    "slot": "eyes",
    "bone": "head",
-   "key": "acc1"
+   "key": "acc1",
+   "style": "round"
   },
   {
    "name": "brow-1",
    "slot": "hair",
    "bone": "head",
-   "key": "acc2"
+   "key": "acc2",
+   "style": "round"
   },
   {
    "name": "ear-1",
    "slot": "skin",
    "bone": "head",
-   "key": "acc3"
+   "key": "acc3",
+   "style": "round"
   },
   {
    "name": "eye1",
    "slot": "eyes",
    "bone": "head",
-   "key": "acc4"
+   "key": "acc4",
+   "style": "round"
   },
   {
    "name": "brow1",
    "slot": "hair",
    "bone": "head",
-   "key": "acc5"
+   "key": "acc5",
+   "style": "round"
   },
   {
    "name": "ear1",
    "slot": "skin",
    "bone": "head",
-   "key": "acc6"
+   "key": "acc6",
+   "style": "round"
   },
   {
    "name": "nose",
    "slot": "skin",
    "bone": "head",
-   "key": "acc7"
+   "key": "acc7",
+   "style": "round"
   },
   {
    "name": "hair",
    "slot": "hair",
    "bone": "head",
-   "key": "acc8"
+   "key": "acc8",
+   "style": "round"
   },
   {
    "name": "mitten_l",
@@ -398,6 +408,132 @@
    "slot": "skin",
    "bone": "hand_r",
    "key": "acc12"
+  },
+  {
+   "name": "head",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_long0",
+   "style": "long"
+  },
+  {
+   "name": "eye-1",
+   "slot": "eyes",
+   "bone": "head",
+   "key": "acc_long1",
+   "style": "long"
+  },
+  {
+   "name": "brow-1",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc_long2",
+   "style": "long"
+  },
+  {
+   "name": "ear-1",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_long3",
+   "style": "long"
+  },
+  {
+   "name": "eye1",
+   "slot": "eyes",
+   "bone": "head",
+   "key": "acc_long4",
+   "style": "long"
+  },
+  {
+   "name": "brow1",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc_long5",
+   "style": "long"
+  },
+  {
+   "name": "ear1",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_long6",
+   "style": "long"
+  },
+  {
+   "name": "nose",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_long7",
+   "style": "long"
+  },
+  {
+   "name": "hair",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc_long8",
+   "style": "long"
+  },
+  {
+   "name": "head",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_square0",
+   "style": "square"
+  },
+  {
+   "name": "eye-1",
+   "slot": "eyes",
+   "bone": "head",
+   "key": "acc_square1",
+   "style": "square"
+  },
+  {
+   "name": "brow-1",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc_square2",
+   "style": "square"
+  },
+  {
+   "name": "ear-1",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_square3",
+   "style": "square"
+  },
+  {
+   "name": "eye1",
+   "slot": "eyes",
+   "bone": "head",
+   "key": "acc_square4",
+   "style": "square"
+  },
+  {
+   "name": "brow1",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc_square5",
+   "style": "square"
+  },
+  {
+   "name": "ear1",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_square6",
+   "style": "square"
+  },
+  {
+   "name": "nose",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc_square7",
+   "style": "square"
+  },
+  {
+   "name": "hair",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc_square8",
+   "style": "square"
   },
   {
    "name": "neck",
@@ -796,6 +932,258 @@
    "dtype": "int32",
    "shape": [
     168,
+    3
+   ]
+  },
+  "acc_long0_V": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "acc_long0_F": {
+   "dtype": "int32",
+   "shape": [
+    720,
+    3
+   ]
+  },
+  "acc_long1_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_long1_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_long2_V": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "acc_long2_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "acc_long3_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_long3_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_long4_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_long4_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_long5_V": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "acc_long5_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "acc_long6_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_long6_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_long7_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_long7_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_long8_V": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "acc_long8_F": {
+   "dtype": "int32",
+   "shape": [
+    407,
+    3
+   ]
+  },
+  "acc_square0_V": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "acc_square0_F": {
+   "dtype": "int32",
+   "shape": [
+    720,
+    3
+   ]
+  },
+  "acc_square1_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_square1_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_square2_V": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "acc_square2_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "acc_square3_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_square3_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_square4_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_square4_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_square5_V": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "acc_square5_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "acc_square6_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_square6_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_square7_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc_square7_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc_square8_V": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "acc_square8_F": {
+   "dtype": "int32",
+   "shape": [
+    416,
     3
    ]
   },

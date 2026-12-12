@@ -24,7 +24,9 @@ static func mix_params(
 	slice: DriverSliceData, weights: Dictionary, extra: Dictionary = {}
 ) -> Dictionary:
 	var families: Dictionary = slice.index["families"]
-	var neutral: Dictionary = slice.index["neutral"]
+	# A name outside the table ("Neutral") is the driver as it is, at its own height.
+	var neutral: Dictionary = slice.index["neutral"].duplicate()
+	neutral["height"] = float(slice.index.get("neutral_height", 0.0))
 	var out := {"height": 0.0}
 	for k in neutral:
 		out[k] = 0.0

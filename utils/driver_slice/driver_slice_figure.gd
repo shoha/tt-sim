@@ -73,7 +73,7 @@ func _build(slice: DriverSliceData) -> void:
 	var t2 := Time.get_ticks_usec()
 	for g in outfit:
 		_add_garment(slice, parts, g)
-	for a in slice.index["accents"]:
+	for a in slice.accents_for(recipe):
 		_add_accent(slice, parts, a)
 	var t3 := Time.get_ticks_usec()
 	_make_skeleton(slice)
@@ -86,7 +86,7 @@ func _build(slice: DriverSliceData) -> void:
 	mesh_instance.skeleton = NodePath("..")
 	triangles = parts.indices.size() / 3
 	var t4 := Time.get_ticks_usec()
-	_clips = DriverSliceClips.make(shape)
+	_clips = DriverSliceClips.make(shape, recipe)
 	_library = AnimationLibrary.new()
 	player = AnimationPlayer.new()
 	player.name = "AnimationPlayer"
@@ -231,7 +231,7 @@ func _add_garment(slice: DriverSliceData, parts: MeshParts, g: Dictionary) -> vo
 func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> void:
 	var key := String(a["key"])
 	var bone := int(slice.bone_index[String(a["bone"])])
-	var rest := slice.vec3(key + "_V")
+	var rest := slice.accent_rest(a, recipe)
 	var verts := shape.carry(bone, rest)
 	var faces := slice.ints(key + "_F")
 	var bi := PackedInt32Array()

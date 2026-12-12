@@ -48,6 +48,7 @@ var shape: DriverSliceShape
 var data: DriverSliceData
 var d: Array[Basis] = []
 var hip_ratio := 1.0
+var opts: Dictionary = {}
 ## Per clip: frames, frames corrected by the arm swing, the largest swing (degrees) and the
 ## ground offsets' range (metres).
 var report: Dictionary = {}
@@ -64,10 +65,15 @@ var _fist_proxies: Array = []
 var _chain := {}
 
 
-static func make(fig_shape: DriverSliceShape) -> DriverSliceClips:
+## `opts` is the figure's recipe (head_style, mitten_scale pick the parts the fist and head
+## proxies are fitted to) or, for probes, `proxy_source: "driver"`: proxies fitted to the
+## driver's own head and hand regions under the family's shape, independent of the placeholder
+## accents.
+static func make(fig_shape: DriverSliceShape, opts: Dictionary = {}) -> DriverSliceClips:
 	var clips := DriverSliceClips.new()
 	clips.shape = fig_shape
 	clips.data = fig_shape.data
+	clips.opts = opts
 	clips._prepare()
 	return clips
 
@@ -123,13 +129,20 @@ func _prepare() -> void:
 		_ellipsoids.append(_fit_ellipsoid(pts, int(data.bone_index[TRUNK[region]])))
 	_fist_proxies = _ellipsoids.duplicate()
 	var head := int(data.bone_index["head"])
-	for a in data.index["accents"]:
-		if String(a["name"]) == "head":
-			var pts := shape.carry(head, data.vec3(String(a["key"]) + "_V"))
-			var fitted := _fit_ellipsoid(pts, head, 0.0)
-			# Its sides taper toward the jaw; the box's ellipsoid would bulge past the chin.
-			fitted["r"] = Vector3(fitted["r"]) * HEAD_PROXY_SCALE
-			_fist_proxies.append(fitted)
+	if _driver_proxies():
+		var head_pts := PackedVector3Array()
+		for vi in shape.v.size():
+			if data.region_name(data.drv_dom_region[vi]) == "head":
+				head_pts.append(shape.v[vi])
+		_fist_proxies.append(_fit_ellipsoid(head_pts, head))
+	else:
+		for a in data.accents_for(opts):
+			if String(a["name"]) == "head":
+				var pts := shape.carry(head, data.accent_rest(a, opts))
+				var fitted := _fit_ellipsoid(pts, head, 0.0)
+				# Its sides taper toward the jaw; the box's ellipsoid would bulge past the chin.
+				fitted["r"] = Vector3(fitted["r"]) * HEAD_PROXY_SCALE
+				_fist_proxies.append(fitted)
 	for side in ["l", "r"]:
 		_fist[side] = _fit_fist(side)
 		var up := int(data.bone_index["upperarm_" + side])
@@ -152,22 +165,34 @@ func _descends(i: int, ancestor: int) -> bool:
 	return j == ancestor
 
 
-## The fist as a sphere: the mitten accent carried onto this figure, centred on its vertices'
-## mean, radius their mean distance from it (the thumb is left out).
+func _driver_proxies() -> bool:
+	return String(opts.get("proxy_source", "accent")) == "driver"
+
+
+## The fist as a sphere centred on its points' mean, radius their mean distance from it: the
+## mitten accent carried onto this figure (the thumb left out), or with driver proxies the
+## driver's own hand region under the family's shape.
 func _fit_fist(side: String) -> Dictionary:
 	var hd := int(data.bone_index["hand_" + side])
-	for a in data.index["accents"]:
-		if String(a["name"]) == "mitten_" + side:
-			var pts := shape.carry(hd, data.vec3(String(a["key"]) + "_V"))
-			var c := Vector3.ZERO
-			for p in pts:
-				c += p
-			c /= float(pts.size())
-			var r := 0.0
-			for p in pts:
-				r += p.distance_to(c)
-			return {"c": c, "r": r / float(pts.size())}
-	return {"c": shape.h[hd], "r": 0.04}
+	var pts := PackedVector3Array()
+	if _driver_proxies():
+		for vi in shape.v.size():
+			if data.region_name(data.drv_dom_region[vi]) == "hand_" + side:
+				pts.append(shape.v[vi])
+	else:
+		for a in data.index["accents"]:
+			if String(a["name"]) == "mitten_" + side:
+				pts = shape.carry(hd, data.accent_rest(a, opts))
+	if pts.is_empty():
+		return {"c": shape.h[hd], "r": 0.04}
+	var c := Vector3.ZERO
+	for p in pts:
+		c += p
+	c /= float(pts.size())
+	var r := 0.0
+	for p in pts:
+		r += p.distance_to(c)
+	return {"c": c, "r": r / float(pts.size())}
 
 
 ## An axis-aligned ellipsoid over the `tail` to 1 - `tail` percentile of the points (trunk

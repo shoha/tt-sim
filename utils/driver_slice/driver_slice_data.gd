@@ -124,5 +124,44 @@ static func apply(op: Array, x: PackedVector3Array, n_out: int) -> PackedVector3
 	return out
 
 
+## The accents a figure with these options draws: head parts of `head_style` (default round),
+## and every part without a style.
+func accents_for(opts: Dictionary) -> Array:
+	var style := String(opts.get("head_style", "round"))
+	var out := []
+	for a in index["accents"]:
+		if not a.has("style") or String(a["style"]) == style:
+			out.append(a)
+	return out
+
+
+## An accent's rest vertices (neutral frame) under these options: mittens and thumbs scaled by
+## `mitten_scale` about their mitten's centre.
+func accent_rest(a: Dictionary, opts: Dictionary) -> PackedVector3Array:
+	var pts := vec3(String(a["key"]) + "_V")
+	var scale := float(opts.get("mitten_scale", 1.0))
+	var name := String(a["name"])
+	if scale == 1.0 or not (name.begins_with("mitten_") or name.begins_with("thumb_")):
+		return pts
+	var centre := mitten_centre(name.right(1))
+	var out := PackedVector3Array()
+	out.resize(pts.size())
+	for i in pts.size():
+		out[i] = centre + (pts[i] - centre) * scale
+	return out
+
+
+## The rest centre of the mitten on side `side` ("l" or "r").
+func mitten_centre(side: String) -> Vector3:
+	for a in index["accents"]:
+		if String(a["name"]) == "mitten_" + side:
+			var pts := vec3(String(a["key"]) + "_V")
+			var c := Vector3.ZERO
+			for p in pts:
+				c += p
+			return c / float(pts.size())
+	return Vector3.ZERO
+
+
 func region_name(i: int) -> String:
 	return String(index["regions"][i])
