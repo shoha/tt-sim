@@ -69,6 +69,27 @@ func test_fist_goal_clears_punch_guard() -> void:
 	assert_gt(int(on.report["punch01"]["fist_frames"]), 0)
 
 
+## On Stout's short legs the source walk dips the swinging foot's toe about 13 cm under the
+## floor. Without foot IK the lock lifts the whole body by it (9 cm of bob); with it, no sole
+## sinks, the planted foot stays down, and the bob is the clip's own (2.5 cm).
+func test_foot_ik_keeps_the_stout_walk_on_the_floor() -> void:
+	var shape := DriverSliceShape.build(
+		_slice, DriverSliceShape.mix_params(_slice, {"Stout": 1.0})
+	)
+	DriverSliceClips.foot_ik = false
+	var off := DriverSliceClips.make(shape)
+	off.bake(["walk01"])
+	DriverSliceClips.foot_ik = true
+	var on := DriverSliceClips.make(shape)
+	on.bake(["walk01"])
+	var g_off: Array = off.report["walk01"]["ground_m"]
+	var g_on: Array = on.report["walk01"]["ground_m"]
+	assert_gt(float(g_off[1]) - float(g_off[0]), 0.06, "the body bobs without it")
+	assert_lt(float(g_on[1]) - float(g_on[0]), 0.035, "the bob is the clip's own")
+	assert_eq(float(on.report["walk01"]["sole_sink_cm"]), 0.0, "no sole under the floor")
+	assert_lt(float(on.report["walk01"]["sole_float_cm"]), 0.5, "the planted foot stays down")
+
+
 ## The robe's covers drop more of the body under it than the robe's own triangles add (about
 ## 9.2k bare, 8.2k robed, with one ring of body kept at the robe's open edges).
 func test_robe_covers_the_body_under_it() -> void:

@@ -19,7 +19,11 @@ extends RefCounted
 ##   to the temple; keeping a clip's intent needs a push direction of its own. The swing
 ##   owns the forearm and the goal owns the fist: a swing to clear fists held at the chest
 ##   (Punch_Cross) throws the arm sideways and still does not clear them (the S2 spike);
-## - ground lock: the pelvis moves so the lowest sampled body point is on the floor.
+## - ground lock: the pelvis moves so the lowest sampled body point, or the planted foot's sole
+##   (the foot with the lower ankle), is on the floor;
+## - foot IK: a sole still below the floor (on short legs the source's swing does not lift a
+##   long foot clear: Stout's toe dipped 13 cm under and the lock lifted the whole body) lifts
+##   its ankle by the same two-bone reach, the foot keeping its world orientation.
 
 const SAMPLE_STRIDE := 4
 const GROUND_STRIDE := 4
@@ -43,6 +47,8 @@ const NOT_INHERITED := ["Root", "pelvis", "spine_01", "spine_02", "spine_03"]
 
 ## Off bakes the clips without the fist goal (before/after probes).
 static var fist_goal := true
+## Off bakes without foot IK: the ground lock then takes the lowest point of either foot.
+static var foot_ik := true
 
 var shape: DriverSliceShape
 var data: DriverSliceData
@@ -63,6 +69,10 @@ var _fist := {}
 ## What a fist keeps clear of: the trunk ellipsoids and the accent head's.
 var _fist_proxies: Array = []
 var _chain := {}
+## Per side: the leg as a _reach chain (thigh, calf, foot) and the foot's vertices.
+var _leg := {}
+var _foot_samples := {}
+var _foot_reach := {}
 
 
 ## `opts` is the figure's recipe (head_style, mitten_scale pick the parts the fist and head
@@ -109,9 +119,15 @@ func _prepare() -> void:
 	var arm_pts := {"l": PackedInt32Array(), "r": PackedInt32Array()}
 	var left := PackedInt32Array()
 	var right := PackedInt32Array()
+	var foot_l := PackedInt32Array()
+	var foot_r := PackedInt32Array()
 	for vi in shape.v.size():
 		var region := data.region_name(data.drv_dom_region[vi])
-		if vi % SAMPLE_STRIDE == 0 or region.begins_with("foot") or region == "head":
+		if region == "foot_l":
+			foot_l.append(vi)
+		elif region == "foot_r":
+			foot_r.append(vi)
+		elif vi % SAMPLE_STRIDE == 0 or region == "head":
 			_ground_samples.append(vi)
 		if trunk_pts.has(region):
 			(trunk_pts[region] as Array).append(shape.v[vi])
@@ -123,6 +139,7 @@ func _prepare() -> void:
 			right.append(vi)
 	arm_pts["l"] = left
 	arm_pts["r"] = right
+	_foot_samples = {"l": foot_l, "r": foot_r}
 	_arm_samples = arm_pts
 	for region in TRUNK:
 		var pts := PackedVector3Array(trunk_pts[region])
@@ -145,17 +162,41 @@ func _prepare() -> void:
 				_fist_proxies.append(fitted)
 	for side in ["l", "r"]:
 		_fist[side] = _fit_fist(side)
-		var up := int(data.bone_index["upperarm_" + side])
-		var lo := int(data.bone_index["lowerarm_" + side])
-		var hd := int(data.bone_index["hand_" + side])
-		var under_lo := PackedByteArray()
-		var under_hd := PackedByteArray()
-		under_lo.resize(nb)
-		under_hd.resize(nb)
-		for i in nb:
-			under_lo[i] = 1 if _descends(i, lo) else 0
-			under_hd[i] = 1 if _descends(i, hd) else 0
-		_chain[side] = {"up": up, "lo": lo, "hd": hd, "under_lo": under_lo, "under_hd": under_hd}
+		_chain[side] = _make_chain("upperarm_" + side, "lowerarm_" + side, "hand_" + side)
+		_leg[side] = _make_chain("thigh_" + side, "calf_" + side, "foot_" + side)
+		# Only the foot's underside (below half the ankle's height at rest) can be its lowest point
+		# within the angles a foot turns through.
+		var ankle := shape.h[int(_leg[side]["hd"])]
+		var reach := 0.0
+		var under := PackedInt32Array()
+		for vi in _foot_samples[side]:
+			reach = maxf(reach, shape.v[vi].distance_to(ankle))
+			if shape.v[vi].y < 0.5 * ankle.y:
+				under.append(vi)
+		_foot_reach[side] = reach
+		_foot_samples[side] = under
+
+
+## A two-bone chain for _reach: the three bones and, per bone, which of them it descends from.
+func _make_chain(up_name: String, lo_name: String, hd_name: String) -> Dictionary:
+	var nb := data.bones.size()
+	var up := int(data.bone_index[up_name])
+	var lo := int(data.bone_index[lo_name])
+	var hd := int(data.bone_index[hd_name])
+	var under_up := PackedByteArray()
+	var under_lo := PackedByteArray()
+	var under_hd := PackedByteArray()
+	under_up.resize(nb)
+	under_lo.resize(nb)
+	under_hd.resize(nb)
+	for i in nb:
+		under_up[i] = 1 if _descends(i, up) else 0
+		under_lo[i] = 1 if _descends(i, lo) else 0
+		under_hd[i] = 1 if _descends(i, hd) else 0
+	return {
+		"up": up, "lo": lo, "hd": hd,
+		"under_up": under_up, "under_lo": under_lo, "under_hd": under_hd,
+	}
 
 
 func _descends(i: int, ancestor: int) -> bool:
@@ -348,11 +389,11 @@ func _fist_need(side: String, rw: Array[Basis], hp: PackedVector3Array) -> Array
 	return best
 
 
-## Moves the wrist on `side` by `delta` with a two-bone reach: the elbow stays in the plane of
-## shoulder, new wrist and old elbow; the upper arm and forearm turn by the least rotation; the
-## hand and everything under it keep their world orientation. Edits `rw` in place.
-func _reach(side: String, rw: Array[Basis], hp: PackedVector3Array, delta: Vector3) -> void:
-	var chain: Dictionary = _chain[side]
+## Moves the end joint of `chain` (an arm's wrist or a leg's ankle) by `delta` with a two-bone
+## reach: the middle joint stays in the plane of root, new end and old middle; the two bones
+## turn by the least rotation; the end bone and everything under it keep their world
+## orientation. Edits `rw` in place.
+func _reach(chain: Dictionary, rw: Array[Basis], hp: PackedVector3Array, delta: Vector3) -> void:
 	var up: int = chain["up"]
 	var lo: int = chain["lo"]
 	var hd: int = chain["hd"]
@@ -373,13 +414,27 @@ func _reach(side: String, rw: Array[Basis], hp: PackedVector3Array, delta: Vecto
 	var w2 := s + u * dist
 	var r1 := Basis(Quaternion((e - s).normalized(), (e2 - s).normalized()))
 	var r2 := Basis(Quaternion((r1 * (w - e)).normalized(), (w2 - e2).normalized()))
-	var arm: PackedByteArray = _in_arm[side]
+	var under_up: PackedByteArray = chain["under_up"]
 	var under_lo: PackedByteArray = chain["under_lo"]
 	var under_hd: PackedByteArray = chain["under_hd"]
 	for i in rw.size():
-		if arm[i] == 0 or under_hd[i] == 1:
+		if under_up[i] == 0 or under_hd[i] == 1:
 			continue
 		rw[i] = (r2 * r1 * rw[i]) if under_lo[i] == 1 else (r1 * rw[i])
+
+
+## A floor under the foot's lowest point: its ankle's height less its reach (the farthest foot
+## vertex from the ankle). Above the floor, the foot cannot touch it, and posing it is skipped.
+func _sole_bound(hp: PackedVector3Array, side: String) -> float:
+	return hp[int(_leg[side]["hd"])].y - float(_foot_reach[side])
+
+
+## The lowest point (y, before the ground lock) of the foot on `side` in this pose.
+func _sole(rw: Array[Basis], hp: PackedVector3Array, side: String) -> float:
+	var low := INF
+	for vi in _foot_samples[side]:
+		low = minf(low, posed_vertex(vi, rw, hp).y)
+	return low
 
 
 ## Keeps both fists clear of the trunk for one posed frame; returns the largest move (metres).
@@ -391,7 +446,7 @@ func clear_fists(rw: Array[Basis], hp: PackedVector3Array, pelvis_t: Vector3) ->
 			var need := _fist_need(side, rw, hp)
 			if float(need[0]) <= 1e-4:
 				break
-			_reach(side, rw, hp, Vector3(need[1]) * float(need[0]))
+			_reach(_chain[side], rw, hp, Vector3(need[1]) * float(need[0]))
 			var fresh := posed_heads(rw, pelvis_t)
 			for i in hp.size():
 				hp[i] = fresh[i]
@@ -459,12 +514,52 @@ func bake(clip_names: Array, lib: AnimationLibrary = null) -> AnimationLibrary:
 			var low := INF
 			for vi in _ground_samples:
 				low = minf(low, posed_vertex(vi, poses[t][0], poses[t][1]).y)
+			if foot_ik:
+				# The planted foot (the lower ankle) and the body set the floor; the other
+				# foot is lifted by the reach below if it sinks.
+				var hp_t: PackedVector3Array = poses[t][1]
+				var l_ankle := hp_t[int(_leg["l"]["hd"])].y
+				var r_ankle := hp_t[int(_leg["r"]["hd"])].y
+				low = minf(low, _sole(poses[t][0], hp_t, "l" if l_ankle <= r_ankle else "r"))
+			else:
+				low = minf(low, minf(_sole(poses[t][0], poses[t][1], "l"),
+						_sole(poses[t][0], poses[t][1], "r")))
 			ground[t] = -low
 		for k in known.size() - 1:
 			var a := known[k]
 			var b := known[k + 1]
 			for t in range(a + 1, b):
 				ground[t] = lerpf(ground[a], ground[b], float(t - a) / float(b - a))
+		# Pass 2b: foot IK on every frame; a sole below the floor lifts its ankle.
+		var foot_frames := 0
+		var foot_lift := 0.0
+		var sink := 0.0
+		var float_h := 0.0
+		for t in frames:
+			var rw: Array[Basis] = poses[t][0]
+			var hp: PackedVector3Array = poses[t][1]
+			var lifted_any := false
+			# Per side the sole's height over the floor (a lower bound when the foot is high).
+			var soles := []
+			for side in ["l", "r"]:
+				var sole := _sole_bound(hp, side) + ground[t]
+				if sole <= 0.0:
+					sole = _sole(rw, hp, side) + ground[t]
+					if foot_ik and sole < -1e-4:
+						# The lift raises the ankle with the foot's orientation kept: the sole
+						# rises by the same amount unless the leg's reach clamps it.
+						_reach(_leg[side], rw, hp, Vector3(0, -sole, 0))
+						var fresh := posed_heads(rw, hp[pelvis] - shape.h[pelvis])
+						for i in hp.size():
+							hp[i] = fresh[i]
+						foot_lift = maxf(foot_lift, -sole)
+						lifted_any = true
+						sole = _sole(rw, hp, side) + ground[t]
+				soles.append(sole)
+			if lifted_any:
+				foot_frames += 1
+			sink = maxf(sink, -minf(soles[0], soles[1]))
+			float_h = maxf(float_h, minf(soles[0], soles[1]))
 		# Pass 3: keys. Bone rotations are local (parent^-1 * world); the pelvis carries the lock.
 		var root := data.parents[pelvis]
 		for t in frames:
@@ -492,6 +587,10 @@ func bake(clip_names: Array, lib: AnimationLibrary = null) -> AnimationLibrary:
 			"fist_push_cm": snappedf(fist_push * 100.0, 0.1),
 			"fist_inside_cm": snappedf(maxf(fist_left - FIST_CLEARANCE, 0.0) * 100.0, 0.1),
 			"ground_m": [snappedf(g_sorted[0], 0.001), snappedf(g_sorted[frames - 1], 0.001)],
+			"foot_frames": foot_frames,
+			"foot_lift_cm": snappedf(foot_lift * 100.0, 0.1),
+			"sole_sink_cm": snappedf(sink * 100.0, 0.1),
+			"sole_float_cm": snappedf(float_h * 100.0, 0.1),
 			"ms": snappedf((Time.get_ticks_usec() - t_start) / 1000.0, 0.1),
 		}
 	return lib
