@@ -15,6 +15,7 @@
 		"res://tests/unit/test_board_token_spawn_scale.gd",
 		"res://tests/unit/test_board_token_visibility.gd",
 		"res://tests/unit/test_draggable_token_submerge.gd",
+		"res://tests/unit/test_driver_slice.gd",
 		"res://tests/unit/test_eye_canopy.gd",
 		"res://tests/unit/test_token_animation_lod.gd",
 		"res://tests/unit/test_perf_budget.gd",

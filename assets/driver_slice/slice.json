@@ -1,0 +1,1057 @@
+{
+ "format": "driver-slice 1",
+ "frame": "metres, Y up, +Z front, +X the figure's left, floor y = 0",
+ "bones": [
+  "Root",
+  "pelvis",
+  "spine_01",
+  "spine_02",
+  "spine_03",
+  "clavicle_l",
+  "upperarm_l",
+  "lowerarm_l",
+  "hand_l",
+  "index_01_l",
+  "index_02_l",
+  "index_03_l",
+  "middle_01_l",
+  "middle_02_l",
+  "middle_03_l",
+  "pinky_01_l",
+  "pinky_02_l",
+  "pinky_03_l",
+  "ring_01_l",
+  "ring_02_l",
+  "ring_03_l",
+  "thumb_01_l",
+  "thumb_02_l",
+  "thumb_03_l",
+  "clavicle_r",
+  "upperarm_r",
+  "lowerarm_r",
+  "hand_r",
+  "index_01_r",
+  "index_02_r",
+  "index_03_r",
+  "middle_01_r",
+  "middle_02_r",
+  "middle_03_r",
+  "pinky_01_r",
+  "pinky_02_r",
+  "pinky_03_r",
+  "ring_01_r",
+  "ring_02_r",
+  "ring_03_r",
+  "thumb_01_r",
+  "thumb_02_r",
+  "thumb_03_r",
+  "neck_01",
+  "head",
+  "thigh_l",
+  "calf_l",
+  "foot_l",
+  "ball_l",
+  "thigh_r",
+  "calf_r",
+  "foot_r",
+  "ball_r"
+ ],
+ "parents": [
+  -1,
+  0,
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  8,
+  12,
+  13,
+  8,
+  15,
+  16,
+  8,
+  18,
+  19,
+  8,
+  21,
+  22,
+  4,
+  24,
+  25,
+  26,
+  27,
+  28,
+  29,
+  27,
+  31,
+  32,
+  27,
+  34,
+  35,
+  27,
+  37,
+  38,
+  27,
+  40,
+  41,
+  4,
+  43,
+  1,
+  45,
+  46,
+  47,
+  1,
+  49,
+  50,
+  51
+ ],
+ "groups": [
+  "root",
+  "hips",
+  "belly",
+  "belly",
+  "chest",
+  "chest",
+  "upperarm",
+  "lowerarm",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "chest",
+  "upperarm",
+  "lowerarm",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "hand",
+  "neck",
+  "head",
+  "thigh",
+  "calf",
+  "foot",
+  "foot",
+  "thigh",
+  "calf",
+  "foot",
+  "foot"
+ ],
+ "regions": [
+  "belly",
+  "calf_l",
+  "calf_r",
+  "chest",
+  "foot_l",
+  "foot_r",
+  "hand_l",
+  "hand_r",
+  "head",
+  "hips",
+  "lowerarm_l",
+  "lowerarm_r",
+  "neck",
+  "thigh_l",
+  "thigh_r",
+  "upperarm_l",
+  "upperarm_r"
+ ],
+ "families": {
+  "Storybook": {
+   "height": 1.6,
+   "head": 1.62,
+   "neck": 0.55,
+   "torso_len": 0.95,
+   "arm_len": 0.86,
+   "leg_len": 0.8,
+   "chest_w": 1.1,
+   "chest_d": 1.05,
+   "belly_w": 1.05,
+   "belly_d": 1.05,
+   "hips_w": 1.08,
+   "hips_d": 1.05,
+   "arm_g": 1.25,
+   "leg_g": 1.2,
+   "hand": 1.35,
+   "foot": 1.3
+  },
+  "Toy": {
+   "height": 1.15,
+   "head": 2.05,
+   "neck": 0.3,
+   "torso_len": 0.8,
+   "arm_len": 0.6,
+   "leg_len": 0.36,
+   "chest_w": 1.25,
+   "chest_d": 1.25,
+   "belly_w": 1.35,
+   "belly_d": 1.4,
+   "hips_w": 1.25,
+   "hips_d": 1.3,
+   "arm_g": 1.45,
+   "leg_g": 1.45,
+   "hand": 1.6,
+   "foot": 1.45
+  },
+  "Heroic": {
+   "height": 1.85,
+   "head": 1.28,
+   "neck": 0.85,
+   "torso_len": 1.0,
+   "arm_len": 0.98,
+   "leg_len": 0.98,
+   "chest_w": 1.3,
+   "chest_d": 1.1,
+   "belly_w": 0.95,
+   "belly_d": 0.95,
+   "hips_w": 1.0,
+   "hips_d": 1.0,
+   "arm_g": 1.3,
+   "leg_g": 1.2,
+   "hand": 1.25,
+   "foot": 1.15
+  },
+  "Willow": {
+   "height": 1.92,
+   "head": 1.08,
+   "neck": 1.15,
+   "torso_len": 1.0,
+   "arm_len": 1.08,
+   "leg_len": 1.12,
+   "chest_w": 0.85,
+   "chest_d": 0.85,
+   "belly_w": 0.8,
+   "belly_d": 0.8,
+   "hips_w": 0.88,
+   "hips_d": 0.85,
+   "arm_g": 0.85,
+   "leg_g": 0.85,
+   "hand": 1.0,
+   "foot": 0.95
+  },
+  "Stout": {
+   "height": 1.3,
+   "head": 1.5,
+   "neck": 0.35,
+   "torso_len": 0.9,
+   "arm_len": 0.78,
+   "leg_len": 0.4,
+   "chest_w": 1.45,
+   "chest_d": 1.35,
+   "belly_w": 1.5,
+   "belly_d": 1.45,
+   "hips_w": 1.35,
+   "hips_d": 1.3,
+   "arm_g": 1.55,
+   "leg_g": 1.5,
+   "hand": 1.55,
+   "foot": 1.45
+  },
+  "Hulking": {
+   "height": 2.1,
+   "head": 1.32,
+   "neck": 0.4,
+   "torso_len": 1.05,
+   "arm_len": 1.15,
+   "leg_len": 0.88,
+   "chest_w": 1.7,
+   "chest_d": 1.35,
+   "belly_w": 1.3,
+   "belly_d": 1.25,
+   "hips_w": 1.2,
+   "hips_d": 1.15,
+   "arm_g": 1.9,
+   "leg_g": 1.5,
+   "hand": 1.85,
+   "foot": 1.45
+  }
+ },
+ "neutral": {
+  "head": 1.0,
+  "neck": 1.0,
+  "torso_len": 1.0,
+  "arm_len": 1.0,
+  "leg_len": 1.0,
+  "chest_w": 1.0,
+  "chest_d": 1.0,
+  "belly_w": 1.0,
+  "belly_d": 1.0,
+  "hips_w": 1.0,
+  "hips_d": 1.0,
+  "arm_g": 1.0,
+  "leg_g": 1.0,
+  "hand": 1.0,
+  "foot": 1.0
+ },
+ "smooth_passes": 8,
+ "src_pelvis_height": 0.916700005531311,
+ "chain_roots": [
+  "upperarm_l",
+  "upperarm_r",
+  "thigh_l",
+  "thigh_r"
+ ],
+ "accents": [
+  {
+   "name": "head",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc0"
+  },
+  {
+   "name": "eye-1",
+   "slot": "eyes",
+   "bone": "head",
+   "key": "acc1"
+  },
+  {
+   "name": "brow-1",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc2"
+  },
+  {
+   "name": "ear-1",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc3"
+  },
+  {
+   "name": "eye1",
+   "slot": "eyes",
+   "bone": "head",
+   "key": "acc4"
+  },
+  {
+   "name": "brow1",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc5"
+  },
+  {
+   "name": "ear1",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc6"
+  },
+  {
+   "name": "nose",
+   "slot": "skin",
+   "bone": "head",
+   "key": "acc7"
+  },
+  {
+   "name": "hair",
+   "slot": "hair",
+   "bone": "head",
+   "key": "acc8"
+  },
+  {
+   "name": "mitten_l",
+   "slot": "skin",
+   "bone": "hand_l",
+   "key": "acc9"
+  },
+  {
+   "name": "thumb_l",
+   "slot": "skin",
+   "bone": "hand_l",
+   "key": "acc10"
+  },
+  {
+   "name": "mitten_r",
+   "slot": "skin",
+   "bone": "hand_r",
+   "key": "acc11"
+  },
+  {
+   "name": "thumb_r",
+   "slot": "skin",
+   "bone": "hand_r",
+   "key": "acc12"
+  }
+ ],
+ "garments": [
+  {
+   "name": "pants",
+   "source": "rehmanpolanski_viking_pants",
+   "slot": "secondary",
+   "layer": 1,
+   "key": "gar0"
+  },
+  {
+   "name": "boots",
+   "source": "rehmanpolanski_viking_boots",
+   "slot": "leather",
+   "layer": 2,
+   "key": "gar1"
+  },
+  {
+   "name": "tunic",
+   "source": "rehmanpolanski_viking_tunic",
+   "slot": "primary",
+   "layer": 2,
+   "key": "gar2"
+  },
+  {
+   "name": "robe",
+   "source": "donitz_monk_robe",
+   "slot": "accent",
+   "layer": 2,
+   "key": "gar3"
+  }
+ ],
+ "outfits": {
+  "viking": [
+   "pants",
+   "boots",
+   "tunic"
+  ],
+  "robe": [
+   "robe",
+   "boots"
+  ]
+ },
+ "clips": {
+  "battlewait01": {
+   "source": "Sword_Idle",
+   "frames": 41,
+   "fps": 24,
+   "loop": true,
+   "key": "clip_battlewait01"
+  },
+  "damage01": {
+   "source": "Hit_Chest",
+   "frames": 9,
+   "fps": 24,
+   "loop": false,
+   "key": "clip_damage01"
+  },
+  "down01_start": {
+   "source": "Death01",
+   "frames": 59,
+   "fps": 24,
+   "loop": false,
+   "key": "clip_down01_start"
+  },
+  "down01": {
+   "source": "Death01",
+   "frames": 1,
+   "fps": 24,
+   "loop": false,
+   "key": "clip_down01"
+  },
+  "walk01": {
+   "source": "Walk_Loop",
+   "frames": 33,
+   "fps": 24,
+   "loop": true,
+   "key": "clip_walk01"
+  }
+ },
+ "files": {
+  "drv_V": {
+   "dtype": "float32",
+   "shape": [
+    1229,
+    3
+   ]
+  },
+  "drv_F": {
+   "dtype": "int32",
+   "shape": [
+    2454,
+    3
+   ]
+  },
+  "drv_H": {
+   "dtype": "float32",
+   "shape": [
+    53,
+    3
+   ]
+  },
+  "drv_T": {
+   "dtype": "float32",
+   "shape": [
+    53,
+    3
+   ]
+  },
+  "drv_wi": {
+   "dtype": "int32",
+   "shape": [
+    1229,
+    6
+   ]
+  },
+  "drv_ww": {
+   "dtype": "float32",
+   "shape": [
+    1229,
+    6
+   ]
+  },
+  "drv_dom_region": {
+   "dtype": "int32",
+   "shape": [
+    1229
+   ]
+  },
+  "drv_tri_hide": {
+   "dtype": "uint8",
+   "shape": [
+    2454
+   ]
+  },
+  "lap_r": {
+   "dtype": "int32",
+   "shape": [
+    8591
+   ]
+  },
+  "lap_c": {
+   "dtype": "int32",
+   "shape": [
+    8591
+   ]
+  },
+  "lap_v": {
+   "dtype": "float32",
+   "shape": [
+    8591
+   ]
+  },
+  "op_r": {
+   "dtype": "int32",
+   "shape": [
+    23315
+   ]
+  },
+  "op_c": {
+   "dtype": "int32",
+   "shape": [
+    23315
+   ]
+  },
+  "op_v": {
+   "dtype": "float32",
+   "shape": [
+    23315
+   ]
+  },
+  "body_F": {
+   "dtype": "int32",
+   "shape": [
+    9816,
+    3
+   ]
+  },
+  "body_parent": {
+   "dtype": "int32",
+   "shape": [
+    9816
+   ]
+  },
+  "body_bi": {
+   "dtype": "int32",
+   "shape": [
+    4910,
+    4
+   ]
+  },
+  "body_bw": {
+   "dtype": "float32",
+   "shape": [
+    4910,
+    4
+   ]
+  },
+  "acc0_V": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "acc0_F": {
+   "dtype": "int32",
+   "shape": [
+    720,
+    3
+   ]
+  },
+  "acc1_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc1_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc2_V": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "acc2_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "acc3_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc3_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc4_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc4_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc5_V": {
+   "dtype": "float32",
+   "shape": [
+    62,
+    3
+   ]
+  },
+  "acc5_F": {
+   "dtype": "int32",
+   "shape": [
+    120,
+    3
+   ]
+  },
+  "acc6_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc6_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc7_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc7_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc8_V": {
+   "dtype": "float32",
+   "shape": [
+    362,
+    3
+   ]
+  },
+  "acc8_F": {
+   "dtype": "int32",
+   "shape": [
+    412,
+    3
+   ]
+  },
+  "acc9_V": {
+   "dtype": "float32",
+   "shape": [
+    146,
+    3
+   ]
+  },
+  "acc9_F": {
+   "dtype": "int32",
+   "shape": [
+    288,
+    3
+   ]
+  },
+  "acc10_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc10_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "acc11_V": {
+   "dtype": "float32",
+   "shape": [
+    146,
+    3
+   ]
+  },
+  "acc11_F": {
+   "dtype": "int32",
+   "shape": [
+    288,
+    3
+   ]
+  },
+  "acc12_V": {
+   "dtype": "float32",
+   "shape": [
+    86,
+    3
+   ]
+  },
+  "acc12_F": {
+   "dtype": "int32",
+   "shape": [
+    168,
+    3
+   ]
+  },
+  "gar0_tri": {
+   "dtype": "int32",
+   "shape": [
+    412
+   ]
+  },
+  "gar0_bary": {
+   "dtype": "float32",
+   "shape": [
+    412,
+    3
+   ]
+  },
+  "gar0_off": {
+   "dtype": "float32",
+   "shape": [
+    412,
+    3
+   ]
+  },
+  "gar0_F": {
+   "dtype": "int32",
+   "shape": [
+    762,
+    3
+   ]
+  },
+  "gar0_cover": {
+   "dtype": "uint8",
+   "shape": [
+    2454
+   ]
+  },
+  "gar0_bi": {
+   "dtype": "int32",
+   "shape": [
+    412,
+    4
+   ]
+  },
+  "gar0_bw": {
+   "dtype": "float32",
+   "shape": [
+    412,
+    4
+   ]
+  },
+  "gar1_tri": {
+   "dtype": "int32",
+   "shape": [
+    397
+   ]
+  },
+  "gar1_bary": {
+   "dtype": "float32",
+   "shape": [
+    397,
+    3
+   ]
+  },
+  "gar1_off": {
+   "dtype": "float32",
+   "shape": [
+    397,
+    3
+   ]
+  },
+  "gar1_F": {
+   "dtype": "int32",
+   "shape": [
+    757,
+    3
+   ]
+  },
+  "gar1_cover": {
+   "dtype": "uint8",
+   "shape": [
+    2454
+   ]
+  },
+  "gar1_bi": {
+   "dtype": "int32",
+   "shape": [
+    397,
+    4
+   ]
+  },
+  "gar1_bw": {
+   "dtype": "float32",
+   "shape": [
+    397,
+    4
+   ]
+  },
+  "gar2_tri": {
+   "dtype": "int32",
+   "shape": [
+    861
+   ]
+  },
+  "gar2_bary": {
+   "dtype": "float32",
+   "shape": [
+    861,
+    3
+   ]
+  },
+  "gar2_off": {
+   "dtype": "float32",
+   "shape": [
+    861,
+    3
+   ]
+  },
+  "gar2_F": {
+   "dtype": "int32",
+   "shape": [
+    1641,
+    3
+   ]
+  },
+  "gar2_cover": {
+   "dtype": "uint8",
+   "shape": [
+    2454
+   ]
+  },
+  "gar2_bi": {
+   "dtype": "int32",
+   "shape": [
+    861,
+    4
+   ]
+  },
+  "gar2_bw": {
+   "dtype": "float32",
+   "shape": [
+    861,
+    4
+   ]
+  },
+  "gar3_tri": {
+   "dtype": "int32",
+   "shape": [
+    1079
+   ]
+  },
+  "gar3_bary": {
+   "dtype": "float32",
+   "shape": [
+    1079,
+    3
+   ]
+  },
+  "gar3_off": {
+   "dtype": "float32",
+   "shape": [
+    1079,
+    3
+   ]
+  },
+  "gar3_F": {
+   "dtype": "int32",
+   "shape": [
+    1982,
+    3
+   ]
+  },
+  "gar3_cover": {
+   "dtype": "uint8",
+   "shape": [
+    2454
+   ]
+  },
+  "gar3_bi": {
+   "dtype": "int32",
+   "shape": [
+    1079,
+    4
+   ]
+  },
+  "gar3_bw": {
+   "dtype": "float32",
+   "shape": [
+    1079,
+    4
+   ]
+  },
+  "src_dir": {
+   "dtype": "float32",
+   "shape": [
+    53,
+    3
+   ]
+  },
+  "clip_battlewait01_q": {
+   "dtype": "float32",
+   "shape": [
+    41,
+    53,
+    4
+   ]
+  },
+  "clip_battlewait01_t": {
+   "dtype": "float32",
+   "shape": [
+    41,
+    3
+   ]
+  },
+  "clip_damage01_q": {
+   "dtype": "float32",
+   "shape": [
+    9,
+    53,
+    4
+   ]
+  },
+  "clip_damage01_t": {
+   "dtype": "float32",
+   "shape": [
+    9,
+    3
+   ]
+  },
+  "clip_down01_start_q": {
+   "dtype": "float32",
+   "shape": [
+    59,
+    53,
+    4
+   ]
+  },
+  "clip_down01_start_t": {
+   "dtype": "float32",
+   "shape": [
+    59,
+    3
+   ]
+  },
+  "clip_down01_q": {
+   "dtype": "float32",
+   "shape": [
+    1,
+    53,
+    4
+   ]
+  },
+  "clip_down01_t": {
+   "dtype": "float32",
+   "shape": [
+    1,
+    3
+   ]
+  },
+  "clip_walk01_q": {
+   "dtype": "float32",
+   "shape": [
+    33,
+    53,
+    4
+   ]
+  },
+  "clip_walk01_t": {
+   "dtype": "float32",
+   "shape": [
+    33,
+    3
+   ]
+  }
+ },
+ "licences": {
+  "driver": "Anny (Apache-2.0), MakeHuman-derived",
+  "garments": "MakeHuman community assets, CC0",
+  "clips": "Quaternius Universal Animation Library, CC0"
+ }
+}

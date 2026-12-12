@@ -1,0 +1,298 @@
+class_name DriverSliceFigure
+extends Node3D
+
+## A token figure rebuilt from a recipe on the driver (the driver-slice vertical slice;
+## docs/research/2026-12-12-character-design/DESIGN.md). Everything a peer needs is the recipe
+## plus DriverSliceData:
+##   {"families": {"Storybook": 0.5, "Hulking": 0.5}, "dials": {"head": 1.1},
+##    "outfit": "viking", "colours": {"skin": 1, "primary": 2, ...}}
+## Steps (each timed into `timings`, milliseconds):
+## 1. shape: the families' proportion field on the driver (DriverSliceShape);
+## 2. body: the visible body, one Loop step of the driver as a fixed linear operator, with the
+##    triangles under garments and accents removed (covers);
+## 3. garments: each bound vertex at its driver triangle's barycentric point plus its offset in
+##    the triangle's frame; accents carried by their bone's map;
+## 4. mesh: one skinned surface (every part, one draw), drawn with the shipped avatar figure
+##    shader; colours are palette slots (AvatarPalette, the kit's colour sets) picked by UV.x;
+## 5. clips: retargeted and baked with the correction layer (DriverSliceClips).
+## The skeleton's bones rest with an identity basis at the figure's own joint heads, so the
+## skin's bind poses are plain translations and an animation key is a world delta.
+
+const FIGURE_SHADER := preload("res://shaders/avatar_figure.gdshader")
+const KIT_JSON := "res://assets/avatar_kit/kit.json"
+const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
+## Baked with the figure; the rest on first use (ensure_clip).
+const SPAWN_CLIPS := ["battlewait01"]
+## Palette v (0 highlight .. 1 shadow) per part name prefix; everything else sits at the base.
+const SLOT_V := {"eye": 0.97, "brow": 0.75, "hair": 0.6}
+const DEFAULT_COLOURS := {
+	"skin": 1,
+	"hair": 1,
+	"eyes": 0,
+	"primary": 1,
+	"secondary": 2,
+	"accent": 2,
+	"leather": 0,
+	"metal": 0,
+}
+
+static var _colour_sets: Dictionary = {}
+
+var recipe: Dictionary = {}
+var shape: DriverSliceShape = null
+var skeleton: Skeleton3D = null
+var mesh_instance: MeshInstance3D = null
+var player: AnimationPlayer = null
+var timings: Dictionary = {}
+var triangles := 0
+var clip_report: Dictionary = {}
+var _clips: DriverSliceClips = null
+var _library: AnimationLibrary = null
+
+
+static func build(slice: DriverSliceData, fig_recipe: Dictionary) -> DriverSliceFigure:
+	var fig := DriverSliceFigure.new()
+	fig.recipe = fig_recipe
+	fig._build(slice)
+	return fig
+
+
+func _build(slice: DriverSliceData) -> void:
+	var t0 := Time.get_ticks_usec()
+	var params := DriverSliceShape.mix_params(
+		slice, recipe.get("families", {"Storybook": 1.0}), recipe.get("dials", {})
+	)
+	shape = DriverSliceShape.build(slice, params)
+	var t1 := Time.get_ticks_usec()
+	var parts := MeshParts.new()
+	var outfit := _outfit(slice)
+	var cover := _cover(slice, outfit)
+	_add_body(slice, parts, cover)
+	var t2 := Time.get_ticks_usec()
+	for g in outfit:
+		_add_garment(slice, parts, g)
+	for a in slice.index["accents"]:
+		_add_accent(slice, parts, a)
+	var t3 := Time.get_ticks_usec()
+	_make_skeleton(slice)
+	mesh_instance = MeshInstance3D.new()
+	mesh_instance.name = "Figure"
+	mesh_instance.mesh = parts.commit()
+	mesh_instance.skin = _make_skin(slice)
+	mesh_instance.material_override = _material()
+	skeleton.add_child(mesh_instance)
+	mesh_instance.skeleton = NodePath("..")
+	triangles = parts.indices.size() / 3
+	var t4 := Time.get_ticks_usec()
+	_clips = DriverSliceClips.make(shape)
+	_library = AnimationLibrary.new()
+	player = AnimationPlayer.new()
+	player.name = "AnimationPlayer"
+	add_child(player)
+	player.add_animation_library(&"", _library)
+	_clips.bake(SPAWN_CLIPS, _library)
+	clip_report = _clips.report
+	var t5 := Time.get_ticks_usec()
+	timings = {
+		"shape": (t1 - t0) / 1000.0,
+		"body": (t2 - t1) / 1000.0,
+		"garments_accents": (t3 - t2) / 1000.0,
+		"mesh_skeleton": (t4 - t3) / 1000.0,
+		"clips": (t5 - t4) / 1000.0,
+		"total": (t5 - t0) / 1000.0,
+	}
+
+
+## Bakes clip `clip_name` if it is not yet (the first time it plays); returns its bake ms.
+func ensure_clip(clip_name: String) -> float:
+	if _library.has_animation(StringName(clip_name)):
+		return 0.0
+	var t0 := Time.get_ticks_usec()
+	_clips.bake([clip_name], _library)
+	return (Time.get_ticks_usec() - t0) / 1000.0
+
+
+## Every clip baked, for probes that report them all.
+func bake_all() -> void:
+	for c in CLIPS:
+		ensure_clip(c)
+
+
+## Shows clip `clip_name` at `time` seconds, held there.
+func pose_at(clip_name: String, time: float) -> void:
+	ensure_clip(clip_name)
+	player.play(StringName(clip_name))
+	player.seek(time, true)
+	player.pause()
+
+
+func _outfit(slice: DriverSliceData) -> Array:
+	var names: Array = slice.index["outfits"].get(String(recipe.get("outfit", "")), [])
+	var out := []
+	for g in slice.index["garments"]:
+		if String(g["name"]) in names:
+			out.append(g)
+	return out
+
+
+## Driver triangles not drawn: those accents replace (head, hands) and those garments cover.
+func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
+	var cover := slice.drv_tri_hide.duplicate()
+	for g in outfit:
+		var mask := slice.raw(String(g["key"]) + "_cover")
+		for i in cover.size():
+			cover[i] = cover[i] | mask[i]
+	return cover
+
+
+func _add_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray) -> void:
+	var faces := slice.ints("body_F")
+	var parent := slice.ints("body_parent")
+	var n_out := 0
+	for f in faces:
+		n_out = maxi(n_out, f + 1)
+	var verts := DriverSliceData.apply(slice.sparse("op"), shape.v, n_out)
+	var kept := PackedInt32Array()
+	for fi in parent.size():
+		if cover[parent[fi]] == 0:
+			kept.append_array([faces[3 * fi], faces[3 * fi + 1], faces[3 * fi + 2]])
+	parts.add(verts, faces, kept, slice.ints("body_bi"), slice.floats("body_bw"), "skin", 0.5)
+
+
+func _add_garment(slice: DriverSliceData, parts: MeshParts, g: Dictionary) -> void:
+	var key := String(g["key"])
+	var tri := slice.ints(key + "_tri")
+	var bary := slice.vec3(key + "_bary")
+	var off := slice.vec3(key + "_off")
+	var faces := slice.ints(key + "_F")
+	var verts := PackedVector3Array()
+	verts.resize(tri.size())
+	var f := slice.drv_f
+	for i in tri.size():
+		var a := shape.v[f[3 * tri[i]]]
+		var b := shape.v[f[3 * tri[i] + 1]]
+		var c := shape.v[f[3 * tri[i] + 2]]
+		var e1 := (b - a).normalized()
+		var n := (b - a).cross(c - a).normalized()
+		var e2 := n.cross(e1)
+		var w := bary[i]
+		verts[i] = a * w.x + b * w.y + c * w.z + e1 * off[i].x + e2 * off[i].y + n * off[i].z
+	parts.add(
+		verts,
+		faces,
+		faces,
+		slice.ints(key + "_bi"),
+		slice.floats(key + "_bw"),
+		String(g["slot"]),
+		0.5
+	)
+
+
+func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> void:
+	var key := String(a["key"])
+	var bone := int(slice.bone_index[String(a["bone"])])
+	var verts := shape.carry(bone, slice.vec3(key + "_V"))
+	var faces := slice.ints(key + "_F")
+	var bi := PackedInt32Array()
+	var bw := PackedFloat32Array()
+	for i in verts.size():
+		bi.append_array([bone, 0, 0, 0])
+		bw.append_array([1.0, 0.0, 0.0, 0.0])
+	var v := 0.5
+	for prefix in SLOT_V:
+		if String(a["name"]).begins_with(prefix):
+			v = SLOT_V[prefix]
+	parts.add(verts, faces, faces, bi, bw, String(a["slot"]), v)
+
+
+func _make_skeleton(slice: DriverSliceData) -> void:
+	skeleton = Skeleton3D.new()
+	skeleton.name = "Skeleton3D"
+	add_child(skeleton)
+	for i in slice.bones.size():
+		skeleton.add_bone(slice.bones[i])
+		var p := slice.parents[i]
+		if p >= 0:
+			skeleton.set_bone_parent(i, p)
+		var rest := shape.h[i] if p < 0 else shape.h[i] - shape.h[p]
+		skeleton.set_bone_rest(i, Transform3D(Basis.IDENTITY, rest))
+	skeleton.reset_bone_poses()
+
+
+func _make_skin(slice: DriverSliceData) -> Skin:
+	var skin := Skin.new()
+	for i in slice.bones.size():
+		skin.add_named_bind(slice.bones[i], Transform3D(Basis.IDENTITY, -shape.h[i]))
+	return skin
+
+
+func _material() -> ShaderMaterial:
+	if _colour_sets.is_empty():
+		var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT_JSON))
+		_colour_sets = kit["colour_sets"]
+	var picks := DEFAULT_COLOURS.duplicate()
+	picks.merge(recipe.get("colours", {}), true)
+	var mat := ShaderMaterial.new()
+	mat.shader = FIGURE_SHADER
+	mat.set_shader_parameter("palette", AvatarPalette.build_texture(_colour_sets, picks))
+	mat.set_shader_parameter("has_detail", false)
+	return mat
+
+
+## Accumulates parts into one skinned surface.
+class MeshParts:
+	var positions := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colours := PackedColorArray()
+	var bones := PackedInt32Array()
+	var weights := PackedFloat32Array()
+	var indices := PackedInt32Array()
+
+	## A part: its vertices, all its faces (for smooth normals), the faces drawn, its top-4
+	## skin weights, its palette slot and v.
+	func add(
+		verts: PackedVector3Array,
+		all_faces: PackedInt32Array,
+		drawn: PackedInt32Array,
+		bi: PackedInt32Array,
+		bw: PackedFloat32Array,
+		slot: String,
+		v: float
+	) -> void:
+		var base := positions.size()
+		var nrm := PackedVector3Array()
+		nrm.resize(verts.size())
+		for k in range(0, all_faces.size(), 3):
+			var a := all_faces[k]
+			var b := all_faces[k + 1]
+			var c := all_faces[k + 2]
+			var fn := (verts[b] - verts[a]).cross(verts[c] - verts[a])
+			nrm[a] += fn
+			nrm[b] += fn
+			nrm[c] += fn
+		var uv := Vector2(AvatarPalette.slot_u(slot), v)
+		for i in verts.size():
+			positions.append(verts[i])
+			normals.append(nrm[i].normalized() if nrm[i].length() > 1e-12 else Vector3.UP)
+			uvs.append(uv)
+			colours.append(Color.WHITE)
+		bones.append_array(bi)
+		weights.append_array(bw)
+		# Godot's front faces wind clockwise seen from outside: the driver's are counter-clockwise.
+		for k in range(0, drawn.size(), 3):
+			indices.append_array([base + drawn[k], base + drawn[k + 2], base + drawn[k + 1]])
+
+	func commit() -> ArrayMesh:
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = positions
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		arrays[Mesh.ARRAY_TEX_UV] = uvs
+		arrays[Mesh.ARRAY_COLOR] = colours
+		arrays[Mesh.ARRAY_BONES] = bones
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		return mesh
