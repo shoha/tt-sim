@@ -5,7 +5,9 @@ extends GutTest
 ## reference puts it, and a recipe builds a skinned figure with its spawn clip baked and the
 ## others baked on first use.
 
-const PELVIS := {"Storybook": 0.790, "Heroic": 0.979, "Hulking": 1.082}
+## cd.Shape(smooth=8, fit=0.003) (2026-12-13: the edge fit lifts the head off the neck it was
+## folded into, and the height then lowers the pelvis 1-2 cm: 0.790, 0.979, 1.082 before).
+const PELVIS := {"Storybook": 0.772, "Heroic": 0.967, "Hulking": 1.062}
 
 var _slice: DriverSliceData
 
@@ -33,6 +35,26 @@ func test_families_hit_height_and_pelvis() -> void:
 		assert_almost_eq(hi, float(families[fam]["height"]), 1e-4, "%s height" % fam)
 		var pelvis := shape.h[_slice.bone_index["pelvis"]].y
 		assert_almost_eq(pelvis, float(PELVIS[fam]), 2e-3, "%s pelvis" % fam)
+
+
+## No family's drawn body is folded: no face of the visible (subdivided) body turns over from the
+## neutral one's (DriverSliceShape._fit_edges; before it, Toy's throat had 70 turned over, Stout's
+## 36; the coarse driver under it keeps 2 on Toy that the subdivision smooths away).
+func test_families_are_not_folded() -> void:
+	var f := _slice.ints("body_F")
+	var op := _slice.sparse("op")
+	var nv := int(_slice.index["test_base"]["n_vis"])
+	var v0 := DriverSliceData.apply(op, _slice.drv_v, nv)
+	for fam in _slice.index["families"]:
+		var shape := DriverSliceShape.build(_slice, DriverSliceShape.mix_params(_slice, {fam: 1.0}))
+		var v := DriverSliceData.apply(op, shape.v, nv)
+		var turned := 0
+		for k in range(0, f.size(), 3):
+			var n0 := (v0[f[k + 1]] - v0[f[k]]).cross(v0[f[k + 2]] - v0[f[k]])
+			var n := (v[f[k + 1]] - v[f[k]]).cross(v[f[k + 2]] - v[f[k]])
+			if n.dot(n0) < 0.0:
+				turned += 1
+		assert_eq(turned, 0, "%s faces turned over" % fam)
 
 
 func test_blend_is_between() -> void:

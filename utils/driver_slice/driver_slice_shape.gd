@@ -5,7 +5,17 @@ extends RefCounted
 ## the spike's cd.Shape). Each bone gets an affine map scaled along and across its own axis
 ## (length, width, depth) or uniformly (head, hands, feet); joint heads chain through the parent's
 ## map; vertices blend the maps by skin weight; the field's displacement is smoothed over the
-## driver surface (smooth_passes), and a uniform scale sets the height with the floor at y = 0.
+## driver surface (smooth_passes), refitted edge by edge where the blend folds it (fit_mu:
+## _fit_edges), and a uniform scale sets the height with the floor at y = 0.
+
+## The edge fit's conjugate gradient (_fit_edges): at most this many iterations, stopping when the
+## squared residual summed over the vertices falls under the tolerance (2026-12-13: 140-180
+## iterations on the families, about 70 ms).
+const FIT_ITERATIONS := 400
+const FIT_TOLERANCE := 1e-14
+const MEMO_SIZE := 64
+
+static var _memo: Dictionary = {}
 
 var data: DriverSliceData
 ## Rest vertices, bone heads and tails of this figure.
@@ -40,10 +50,18 @@ static func mix_params(
 	return out
 
 
+## A shape is never changed after it is built, so figures with the same parameters share one: the
+## edge fit costs about 80 ms a shape. Emptied when it holds MEMO_SIZE (a crowd of distinct dials).
 static func build(slice: DriverSliceData, params: Dictionary) -> DriverSliceShape:
+	var key := "%d %s" % [slice.get_instance_id(), var_to_str(params)]
+	if _memo.has(key):
+		return _memo[key]
 	var shape := DriverSliceShape.new()
 	shape.data = slice
 	shape._build(params)
+	if _memo.size() >= MEMO_SIZE:
+		_memo.clear()
+	_memo[key] = shape
 	return shape
 
 
@@ -83,6 +101,9 @@ func _build(params: Dictionary) -> void:
 			d = DriverSliceData.apply(lap, d, d.size())
 		for vi in vn.size():
 			vn[vi] = v0[vi] + d[vi]
+	var mu := float(data.index.get("fit_mu", 0.0))
+	if mu > 0.0:
+		vn = _fit_edges(vn, hn, tn, mu)
 	var lo := INF
 	var hi := -INF
 	for p in vn:
@@ -96,6 +117,132 @@ func _build(params: Dictionary) -> void:
 	t = _fix(tn)
 	for i in nb:
 		s[i] = s[i] * height_scale
+
+
+## The shape refitted to its bone maps edge by edge (cd.fit_edges, the Python original, says why):
+## the positions whose edges best match each edge's mean blended linear map applied to the neutral
+## edge, held to the blended shape `vn` by `mu`, by conjugate gradient from `vn`; the bones (`hn`,
+## `tn`, shifted in place) follow the skin they weight.
+func _fit_edges(
+	vn: PackedVector3Array, hn: PackedVector3Array, tn: PackedVector3Array, mu: float
+) -> PackedVector3Array:
+	var v0 := data.drv_v
+	var n := v0.size()
+	var m: Array[Basis] = []
+	m.resize(n)
+	for vi in n:
+		var acc := Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO)
+		for k in 6:
+			var w := data.drv_ww[6 * vi + k]
+			if w > 0.0:
+				var bs := s[data.drv_wi[6 * vi + k]]
+				acc = Basis(acc.x + bs.x * w, acc.y + bs.y * w, acc.z + bs.z * w)
+		m[vi] = acc
+	var nbr: Array = data._cached("drv_neighbours", _neighbours)
+	var b := PackedVector3Array()
+	b.resize(n)
+	for i in n:
+		var js: PackedInt32Array = nbr[i]
+		var e := Vector3.ZERO
+		for j in js:
+			var mm := Basis(m[i].x + m[j].x, m[i].y + m[j].y, m[i].z + m[j].z)
+			e += (mm * (v0[j] - v0[i])) * 0.5
+		b[i] = vn[i] * mu - e
+	var x := vn.duplicate()
+	var r := _sub(b, _screened(nbr, x, mu))
+	var p := r.duplicate()
+	var rr := _dots(r, r)
+	for _it in FIT_ITERATIONS:
+		if rr.x + rr.y + rr.z < FIT_TOLERANCE:
+			break
+		var ap := _screened(nbr, p, mu)
+		var pap := _dots(p, ap)
+		var alpha := Vector3(_ratio(rr.x, pap.x), _ratio(rr.y, pap.y), _ratio(rr.z, pap.z))
+		var rr2 := Vector3.ZERO
+		for i in n:
+			x[i] += alpha * p[i]
+			r[i] -= alpha * ap[i]
+			rr2 += r[i] * r[i]
+		var beta := Vector3(_ratio(rr2.x, rr.x), _ratio(rr2.y, rr.y), _ratio(rr2.z, rr.z))
+		rr = rr2
+		for i in n:
+			p[i] = r[i] + beta * p[i]
+	# each bone by the mean move of the skin it weights (weight squared); one weighting none by its
+	# parent's (parents come first)
+	var nb := data.bones.size()
+	var num := PackedVector3Array()
+	num.resize(nb)
+	var den := PackedFloat32Array()
+	den.resize(nb)
+	for vi in n:
+		var d := x[vi] - vn[vi]
+		for k in 6:
+			var w := data.drv_ww[6 * vi + k]
+			if w > 0.0:
+				var j := data.drv_wi[6 * vi + k]
+				num[j] += d * w * w
+				den[j] += w * w
+	var shift := PackedVector3Array()
+	shift.resize(nb)
+	for i in nb:
+		var par := data.parents[i]
+		if den[i] > 1e-9:
+			shift[i] = num[i] / den[i]
+		elif par >= 0:
+			shift[i] = shift[par]
+		hn[i] += shift[i]
+		tn[i] += shift[i]
+	return x
+
+
+## Each driver vertex's neighbours along the faces' edges.
+func _neighbours() -> Array:
+	var sets := []
+	sets.resize(data.drv_v.size())
+	for i in sets.size():
+		sets[i] = {}
+	var f := data.drv_f
+	for k in range(0, f.size(), 3):
+		for a in 3:
+			var i := f[k + a]
+			var j := f[k + (a + 1) % 3]
+			sets[i][j] = true
+			sets[j][i] = true
+	var out := []
+	for st in sets:
+		out.append(PackedInt32Array(st.keys()))
+	return out
+
+
+## (deg + mu) z_i - sum of z over i's neighbours: the screened system's matrix applied to z.
+static func _screened(nbr: Array, z: PackedVector3Array, mu: float) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	out.resize(z.size())
+	for i in z.size():
+		var js: PackedInt32Array = nbr[i]
+		var acc := z[i] * (js.size() + mu)
+		for j in js:
+			acc -= z[j]
+		out[i] = acc
+	return out
+
+
+static func _sub(a: PackedVector3Array, b: PackedVector3Array) -> PackedVector3Array:
+	var out := a.duplicate()
+	for i in out.size():
+		out[i] -= b[i]
+	return out
+
+
+static func _dots(a: PackedVector3Array, b: PackedVector3Array) -> Vector3:
+	var acc := Vector3.ZERO
+	for i in a.size():
+		acc += a[i] * b[i]
+	return acc
+
+
+static func _ratio(a: float, b: float) -> float:
+	return a / b if absf(b) > 1e-30 else 0.0
 
 
 func _fix(points: PackedVector3Array) -> PackedVector3Array:

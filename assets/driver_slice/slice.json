@@ -314,6 +314,7 @@
  },
  "neutral_height": 1.8341885262322315,
  "smooth_passes": 8,
+ "fit_mu": 0.003,
  "src_pelvis_height": 0.916700005531311,
  "chain_roots": [
   "upperarm_l",
@@ -550,10 +551,7 @@
    "slot": "secondary",
    "layer": 1,
    "key": "gar0",
-   "correctives": {
-    "Toy": "gar0_bcorr_Toy",
-    "Heroic": "gar0_bcorr_Heroic"
-   },
+   "correctives": {},
    "under": {
     "gar1": "gar0_under_gar1",
     "gar2": "gar0_under_gar2"
@@ -566,7 +564,9 @@
    "slot": "leather",
    "layer": 2,
    "key": "gar1",
-   "correctives": {},
+   "correctives": {
+    "Hulking": "gar1_bcorr_Hulking"
+   },
    "under": {
     "gar3": "gar1_under_gar3"
    },
@@ -583,9 +583,7 @@
    "correctives": {
     "Neutral": "gar2_bcorr_Neutral",
     "Storybook": "gar2_bcorr_Storybook",
-    "Toy": "gar2_bcorr_Toy",
     "Heroic": "gar2_bcorr_Heroic",
-    "Willow": "gar2_bcorr_Willow",
     "Stout": "gar2_bcorr_Stout",
     "Hulking": "gar2_bcorr_Hulking"
    },
@@ -621,12 +619,7 @@
    "layer": 3,
    "key": "gar4",
    "base_only": true,
-   "correctives": {
-    "Toy": "gar4_bcorr_Toy",
-    "Heroic": "gar4_bcorr_Heroic",
-    "Stout": "gar4_bcorr_Stout",
-    "Hulking": "gar4_bcorr_Hulking"
-   },
+   "correctives": {},
    "under": {},
    "over": {
     "gar5": "gar4_over_gar5",
@@ -2289,20 +2282,6 @@
     8022
    ]
   },
-  "gar0_bcorr_Toy": {
-   "dtype": "float32",
-   "shape": [
-    414,
-    3
-   ]
-  },
-  "gar0_bcorr_Heroic": {
-   "dtype": "float32",
-   "shape": [
-    414,
-    3
-   ]
-  },
   "gar1_tri": {
    "dtype": "int32",
    "shape": [
@@ -2395,6 +2374,13 @@
    "dtype": "uint16",
    "shape": [
     8022
+   ]
+  },
+  "gar1_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    503,
+    3
    ]
   },
   "gar2_tri": {
@@ -2505,21 +2491,7 @@
     3
    ]
   },
-  "gar2_bcorr_Toy": {
-   "dtype": "float32",
-   "shape": [
-    707,
-    3
-   ]
-  },
   "gar2_bcorr_Heroic": {
-   "dtype": "float32",
-   "shape": [
-    707,
-    3
-   ]
-  },
-  "gar2_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
     707,
@@ -2728,34 +2700,6 @@
    "dtype": "uint16",
    "shape": [
     8022
-   ]
-  },
-  "gar4_bcorr_Toy": {
-   "dtype": "float32",
-   "shape": [
-    389,
-    3
-   ]
-  },
-  "gar4_bcorr_Heroic": {
-   "dtype": "float32",
-   "shape": [
-    389,
-    3
-   ]
-  },
-  "gar4_bcorr_Stout": {
-   "dtype": "float32",
-   "shape": [
-    389,
-    3
-   ]
-  },
-  "gar4_bcorr_Hulking": {
-   "dtype": "float32",
-   "shape": [
-    389,
-    3
    ]
   },
   "gar5_bF": {
