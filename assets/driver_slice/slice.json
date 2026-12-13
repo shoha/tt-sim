@@ -551,7 +551,14 @@
    "slot": "secondary",
    "layer": 1,
    "key": "gar0",
-   "correctives": {},
+   "correctives": {
+    "Storybook": "gar0_bcorr_Storybook",
+    "Toy": "gar0_bcorr_Toy",
+    "Heroic": "gar0_bcorr_Heroic",
+    "Willow": "gar0_bcorr_Willow",
+    "Stout": "gar0_bcorr_Stout",
+    "Hulking": "gar0_bcorr_Hulking"
+   },
    "under": {
     "gar1": "gar0_under_gar1",
     "gar2": "gar0_under_gar2"
@@ -565,6 +572,11 @@
    "layer": 2,
    "key": "gar1",
    "correctives": {
+    "Storybook": "gar1_bcorr_Storybook",
+    "Toy": "gar1_bcorr_Toy",
+    "Heroic": "gar1_bcorr_Heroic",
+    "Willow": "gar1_bcorr_Willow",
+    "Stout": "gar1_bcorr_Stout",
     "Hulking": "gar1_bcorr_Hulking"
    },
    "under": {
@@ -583,7 +595,9 @@
    "correctives": {
     "Neutral": "gar2_bcorr_Neutral",
     "Storybook": "gar2_bcorr_Storybook",
+    "Toy": "gar2_bcorr_Toy",
     "Heroic": "gar2_bcorr_Heroic",
+    "Willow": "gar2_bcorr_Willow",
     "Stout": "gar2_bcorr_Stout",
     "Hulking": "gar2_bcorr_Hulking"
    },
@@ -619,7 +633,14 @@
    "layer": 3,
    "key": "gar4",
    "base_only": true,
-   "correctives": {},
+   "correctives": {
+    "Storybook": "gar4_bcorr_Storybook",
+    "Toy": "gar4_bcorr_Toy",
+    "Heroic": "gar4_bcorr_Heroic",
+    "Willow": "gar4_bcorr_Willow",
+    "Stout": "gar4_bcorr_Stout",
+    "Hulking": "gar4_bcorr_Hulking"
+   },
    "under": {},
    "over": {
     "gar5": "gar4_over_gar5",
@@ -633,7 +654,14 @@
    "layer": 1,
    "key": "gar5",
    "base_only": true,
-   "correctives": {},
+   "correctives": {
+    "Storybook": "gar5_bcorr_Storybook",
+    "Toy": "gar5_bcorr_Toy",
+    "Heroic": "gar5_bcorr_Heroic",
+    "Willow": "gar5_bcorr_Willow",
+    "Stout": "gar5_bcorr_Stout",
+    "Hulking": "gar5_bcorr_Hulking"
+   },
    "under": {
     "gar4": "gar5_under_gar4",
     "gar6": "gar5_under_gar6"
@@ -648,6 +676,11 @@
    "key": "gar6",
    "base_only": true,
    "correctives": {
+    "Storybook": "gar6_bcorr_Storybook",
+    "Toy": "gar6_bcorr_Toy",
+    "Heroic": "gar6_bcorr_Heroic",
+    "Willow": "gar6_bcorr_Willow",
+    "Stout": "gar6_bcorr_Stout",
     "Hulking": "gar6_bcorr_Hulking"
    },
    "under": {
@@ -2282,6 +2315,48 @@
     8022
    ]
   },
+  "gar0_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
+  "gar0_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
+  "gar0_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
+  "gar0_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
+  "gar0_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
+  "gar0_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
   "gar1_tri": {
    "dtype": "int32",
    "shape": [
@@ -2374,6 +2449,41 @@
    "dtype": "uint16",
    "shape": [
     8022
+   ]
+  },
+  "gar1_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    503,
+    3
+   ]
+  },
+  "gar1_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    503,
+    3
+   ]
+  },
+  "gar1_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    503,
+    3
+   ]
+  },
+  "gar1_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    503,
+    3
+   ]
+  },
+  "gar1_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    503,
+    3
    ]
   },
   "gar1_bcorr_Hulking": {
@@ -2491,7 +2601,21 @@
     3
    ]
   },
+  "gar2_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    707,
+    3
+   ]
+  },
   "gar2_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    707,
+    3
+   ]
+  },
+  "gar2_bcorr_Willow": {
    "dtype": "float32",
    "shape": [
     707,
@@ -2702,6 +2826,48 @@
     8022
    ]
   },
+  "gar4_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    389,
+    3
+   ]
+  },
+  "gar4_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    389,
+    3
+   ]
+  },
+  "gar4_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    389,
+    3
+   ]
+  },
+  "gar4_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    389,
+    3
+   ]
+  },
+  "gar4_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    389,
+    3
+   ]
+  },
+  "gar4_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    389,
+    3
+   ]
+  },
   "gar5_bF": {
    "dtype": "int32",
    "shape": [
@@ -2749,6 +2915,48 @@
     8022
    ]
   },
+  "gar5_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    441,
+    3
+   ]
+  },
+  "gar5_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    441,
+    3
+   ]
+  },
+  "gar5_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    441,
+    3
+   ]
+  },
+  "gar5_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    441,
+    3
+   ]
+  },
+  "gar5_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    441,
+    3
+   ]
+  },
+  "gar5_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    441,
+    3
+   ]
+  },
   "gar6_bF": {
    "dtype": "int32",
    "shape": [
@@ -2794,6 +3002,41 @@
    "dtype": "uint16",
    "shape": [
     8022
+   ]
+  },
+  "gar6_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    177,
+    3
+   ]
+  },
+  "gar6_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    177,
+    3
+   ]
+  },
+  "gar6_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    177,
+    3
+   ]
+  },
+  "gar6_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    177,
+    3
+   ]
+  },
+  "gar6_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    177,
+    3
    ]
   },
   "gar6_bcorr_Hulking": {
