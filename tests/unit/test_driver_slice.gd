@@ -181,6 +181,43 @@ func test_base_bound_outfits_hide_only_the_skin_they_enclose() -> void:
 			assert_eq(extra, 0, "%s alone hides nothing %s shows" % [g["name"], outfit_name])
 
 
+func test_garments_authored_on_the_base_layer_over_each_other() -> void:
+	var garments := {}
+	for g in _slice.index["garments"]:
+		garments[String(g["name"])] = g
+	var smock: Dictionary = garments["smock"]
+	var trews: Dictionary = garments["trews"]
+	assert_true(smock.get("base_only", false), "authored garments have no driver binding")
+	var outfit := [trews, smock]
+	# the trews' faces the smock encloses are not drawn with it on, the rest are
+	var faces := _slice.ints(String(trews["key"]) + "_bF")
+	var drawn := DriverSliceFigure._uncovered(_slice, faces, trews, outfit)
+	var alone := DriverSliceFigure._uncovered(_slice, faces, trews, [trews])
+	assert_eq(alone.size(), faces.size(), "trews alone are drawn whole")
+	assert_lt(drawn.size(), faces.size(), "the smock hides the trews it encloses")
+	assert_gt(drawn.size(), faces.size() / 2, "the legs below the smock stay drawn")
+	# the smock rises over the trews where they show, by no more than a few centimetres
+	var off := _slice.vec3(String(smock["key"]) + "_boff")
+	var lifted := DriverSliceFigure._lifted(_slice, off, smock, outfit)
+	var most := 0.0
+	for i in off.size():
+		assert_eq(lifted[i].x, off[i].x)
+		most = maxf(most, lifted[i].z - off[i].z)
+	assert_between(most, 0.001, 0.05, "the smock's largest lift over the trews")
+	var fig := DriverSliceFigure.build(
+		_slice, {"families": {"Hulking": 1.0}, "outfit": "authored", "base": "test"}
+	)
+	# the converter clears every vertex on its own family bodies; the runtime's body differs from
+	# those by its smoothing, by a millimetre or two at a crease (one vertex at the crotch)
+	assert_lt(_garment_vertices_inside(fig), 3, "authored garments clear Hulking's skin at rest")
+	fig.free()
+	var on_driver := DriverSliceFigure.build(
+		_slice, {"outfit": "authored", "base": "test", "garment_bind": "driver"}
+	)
+	assert_eq(on_driver._outfit(_slice).size(), 0, "a driver-bound figure leaves them out")
+	on_driver.free()
+
+
 ## Garment vertices more than 2 mm inside the skin at rest: the signed distance to the closest
 ## point on the skin's triangles within 4 cm, signed by the smooth normal interpolated there (a
 ## face normal misjudges a closest point on an edge).

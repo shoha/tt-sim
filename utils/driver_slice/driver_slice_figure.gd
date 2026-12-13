@@ -82,7 +82,7 @@ func _build(slice: DriverSliceData) -> void:
 		_add_body(slice, parts, cover)
 	var t2 := Time.get_ticks_usec()
 	for g in outfit:
-		_add_garment(slice, parts, g, is_garments_on_base())
+		_add_garment(slice, parts, g, is_garments_on_base(), outfit)
 	if not _test_base():
 		for a in slice.accents_for(recipe):
 			_add_accent(slice, parts, a)
@@ -149,6 +149,9 @@ func _outfit(slice: DriverSliceData) -> Array:
 	var names: Array = slice.index["outfits"].get(String(recipe.get("outfit", "")), [])
 	var out := []
 	for g in slice.index["garments"]:
+		# garments authored on the test base have no driver binding: drawn on that base alone
+		if g.get("base_only", false) and not is_garments_on_base():
+			continue
 		if String(g["name"]) in names:
 			out.append(g)
 	return out
@@ -160,14 +163,14 @@ func _outfit(slice: DriverSliceData) -> Array:
 ## eroded (a kept ring of the driver's head is a second chin). Garments bound to the test base
 ## hide by enclosure instead (_enclosed), per base face.
 func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
+	if is_garments_on_base():
+		return _enclosed(slice, outfit)
 	var garments := PackedByteArray()
 	garments.resize(slice.drv_tri_hide.size())
 	for g in outfit:
 		var mask := slice.raw(String(g["key"]) + "_cover")
 		for i in garments.size():
 			garments[i] = garments[i] | mask[i]
-	if is_garments_on_base():
-		return _enclosed(slice, outfit)
 	for _ring in COVER_KEEP_RINGS:
 		garments = _erode(slice.drv_f, slice.drv_v.size(), garments)
 	if _test_base():
@@ -238,28 +241,99 @@ func _add_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray)
 ## A part bound to the driver: a garment, or a test-base feature (eyes, brows, ears, hair, thumbs).
 ## `on_base`: a garment bound to the test base's surface instead (its _b* arrays), weights and all.
 func _add_garment(
-	slice: DriverSliceData, parts: MeshParts, g: Dictionary, on_base := false
+	slice: DriverSliceData, parts: MeshParts, g: Dictionary, on_base := false, outfit := []
 ) -> void:
 	var key := String(g["key"])
 	var b := "_b" if on_base else "_"
 	var tri := slice.ints(key + b + "tri")
 	var bary := slice.vec3(key + b + "bary")
 	var off := slice.vec3(key + b + "off")
+	if on_base and not g.get("correctives", {}).is_empty():
+		off = _corrected(slice, off, g, recipe.get("families", {"Storybook": 1.0}))
+	if on_base and not g.get("over", {}).is_empty():
+		off = _lifted(slice, off, g, outfit)
 	var verts := (
 		DriverSliceShape.bound_on(_base_v, _base_f, tri, bary, off)
 		if on_base
 		else shape.bound(tri, bary, off)
 	)
 	var faces := slice.ints(key + b + "F")
+	var drawn := faces
+	if on_base and not g.get("under", {}).is_empty():
+		drawn = _uncovered(slice, faces, g, outfit)
 	parts.add(
 		verts,
 		faces,
-		faces,
+		drawn,
 		slice.ints(key + b + "bi"),
 		slice.floats(key + b + "bw"),
 		String(g["slot"]),
 		_slot_v(String(g["name"]))
 	)
+
+
+## The faces of garment g that stay drawn under the outfit's other garments: each outer garment
+## worn with it ships, per face of g, the views out of it it blocks (the body blocking too); a
+## face every view of which the outer garments together block is hidden, as skin is (_enclosed).
+static func _uncovered(
+	slice: DriverSliceData, faces: PackedInt32Array, g: Dictionary, outfit: Array
+) -> PackedInt32Array:
+	var all := (1 << int(slice.index["test_base"].get("view_dirs", 16))) - 1
+	var under: Dictionary = g["under"]
+	var acc := PackedInt32Array()
+	acc.resize(faces.size() / 3)
+	for h in outfit:
+		if not under.has(h["key"]):
+			continue
+		var m := slice.raw(String(under[h["key"]]))
+		for i in acc.size():
+			acc[i] |= m.decode_u16(2 * i)
+	var out := PackedInt32Array()
+	for i in acc.size():
+		if acc[i] != all:
+			out.append_array([faces[3 * i], faces[3 * i + 1], faces[3 * i + 2]])
+	return out
+
+
+## Garment g's offsets with its family correctives blended by the recipe's family weights: per
+## family, the offsets that clear what the shared fit leaves on that family's body (garment_convert
+## _corrective). A family without one needs none.
+static func _corrected(
+	slice: DriverSliceData, off: PackedVector3Array, g: Dictionary, weights: Dictionary
+) -> PackedVector3Array:
+	var correctives: Dictionary = g["correctives"]
+	var out := off
+	for fam in weights:
+		if not correctives.has(fam) or float(weights[fam]) == 0.0:
+			continue
+		if out == off:
+			out = off.duplicate()
+		var w := float(weights[fam])
+		var c := slice.vec3(String(correctives[fam]))
+		for i in out.size():
+			out[i] += c[i] * w
+	return out
+
+
+## Garment g's offsets raised clear of the inner garments worn with it: each inner one ships, per
+## vertex of g, the rise of the normal offset that clears it where it shows (garment_convert
+## lift_over); the largest applies.
+static func _lifted(
+	slice: DriverSliceData, off: PackedVector3Array, g: Dictionary, outfit: Array
+) -> PackedVector3Array:
+	var over: Dictionary = g["over"]
+	var rise := PackedFloat32Array()
+	rise.resize(off.size())
+	for h in outfit:
+		if not over.has(h["key"]):
+			continue
+		var lift := slice.floats(String(over[h["key"]]))
+		for i in rise.size():
+			rise[i] = maxf(rise[i], lift[i])
+	var out := off.duplicate()
+	for i in out.size():
+		out[i].z += rise[i]
+	return out
 
 
 static func _slot_v(part_name: String) -> float:
