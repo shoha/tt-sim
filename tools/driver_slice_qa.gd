@@ -15,12 +15,19 @@ extends SceneTree
 ##            sees through the figure there.
 ##
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
-##       [outfits=robe,viking] [families=Toy,Hulking] [budget=N] [json=<path>]
+##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
 ##
 ## One line per family and outfit (each pose's poke/through/hole), the three worst bones, then per
-## outfit and pose the totals. `budget=N`: exit 1 when any outfit's total of any defect in any pose
-## is over N, so an export step can stop on a new asset that needs work. `json=`: the counts as a
-## file. The export (slice/export_slice.py) runs it after copying the assets in.
+## outfit and pose the totals. `data=`: an export folder to check instead of the installed assets.
+## `budget`: exit 1 when any one figure in any pose has more of a defect than BUDGET allows
+## (`budget=poke:12,through:48,hole:12` sets its own), so an export stops on an asset that needs
+## work. `json=`: the counts as a file. The slice's build (slice/build_slice.py) runs it on each
+## export and installs the assets only when it passes.
+
+## The most of each defect one figure may show in one pose: the worst figures of the two outfits
+## that render clean in close-ups (viking, authored; 2026-12-13: poke 11, through 44, hole 9, on
+## Toy and Hulking in battle and punch poses), rounded up.
+const BUDGET := {"poke": 12, "through": 48, "hole": 12}
 
 const REACH := 0.04
 const EPS := 0.002
@@ -55,20 +62,34 @@ const TWO_SIDED := 16
 
 
 func _initialize() -> void:
+	var args := OS.get_cmdline_user_args()
 	var slice := DriverSliceData.load_default()
+	for a in args:
+		if a.begins_with("data="):
+			slice = DriverSliceData.new()
+			if not slice.read(a.substr(5)):
+				quit(2)
+				return
+	if slice == null:
+		quit(2)
+		return
 	var outfits: Array = slice.index["outfits"].keys()
 	var fams: Array = FAMILIES
-	var budget := -1
+	var budget := {}
 	var json_path := ""
-	for a in OS.get_cmdline_user_args():
+	for a in args:
 		if a.begins_with("outfits="):
 			outfits = Array(a.substr(8).split(","))
 		elif a.begins_with("families="):
 			fams = Array(a.substr(9).split(","))
+		elif a == "budget":
+			budget = BUDGET
 		elif a.begins_with("budget="):
-			budget = int(a.substr(7))
+			for kv in a.substr(7).split(","):
+				budget[kv.get_slice(":", 0)] = int(kv.get_slice(":", 1))
 		elif a.begins_with("json="):
 			json_path = a.substr(5)
+	var over := []
 	var dirs := _cone(HOLE_DIRS, HOLE_CONE)
 	var t0 := Time.get_ticks_msec()
 	var totals := {}
@@ -86,6 +107,9 @@ func _initialize() -> void:
 				var res := _measure(slice, fig, _posed(slice, fig, p[0], p[1]), dirs)
 				line += " | %s %3d %3d %3d" % [String(p[0]).left(5), res.poke, res.through, res.hole]
 				row.poses[p[0]] = {"poke": res.poke, "through": res.through, "hole": res.hole}
+				for d in budget:
+					if int(res[d]) > int(budget[d]):
+						over.append("%s %s %s %s %d" % [fam, outfit, p[0], d, res[d]])
 				for b in res.bones:
 					worst[b] = int(worst.get(b, 0)) + int(res.bones[b])
 				var tk := "%s %s" % [outfit, p[0]]
@@ -102,21 +126,21 @@ func _initialize() -> void:
 			row["bones"] = worst
 			rows.append(row)
 			fig.free()
-	var over := []
 	print("QA| totals over %d families (poke through hole):" % fams.size())
 	for tk in totals:
 		var t: Dictionary = totals[tk]
 		print("QA|   %-22s %4d %4d %4d" % [tk, t.poke, t.through, t.hole])
-		for d in ["poke", "through", "hole"]:
-			if budget >= 0 and int(t[d]) > budget:
-				over.append("%s %s %d" % [tk, d, t[d]])
 	print("QA| %.1f s" % ((Time.get_ticks_msec() - t0) / 1000.0))
 	if not json_path.is_empty():
 		var f := FileAccess.open(json_path, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"rows": rows, "totals": totals, "budget": budget}, "\t"))
+		var record := {"rows": rows, "totals": totals, "budget": budget, "over": over}
+		f.store_string(JSON.stringify(record, "\t"))
 		f.close()
-	if not over.is_empty():
-		print("QA| OVER BUDGET %d: %s" % [budget, "; ".join(over)])
+	if not budget.is_empty():
+		print("QA| budget %s per figure and pose: %s" % [
+			budget, "passed" if over.is_empty() else "OVER in %d places" % over.size()])
+		for o in over:
+			print("QA| OVER %s" % o)
 	quit(1 if not over.is_empty() else 0)
 
 
