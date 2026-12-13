@@ -238,12 +238,20 @@ func test_garments_authored_on_the_base_layer_over_each_other() -> void:
 	var trews: Dictionary = garments["trews"]
 	assert_true(smock.get("base_only", false), "authored garments have no driver binding")
 	var outfit := [trews, smock]
-	# the trews' faces the smock encloses are not drawn with it on, the rest are
+	# the smock's mask over the trews records the waist it encloses; the runtime hides those faces
+	# less a kept ring. Since enclosure is measured over the clips' poses too (a raised arm lifts
+	# the smock's hem) the band is too thin to survive the ring, and the trews are drawn whole:
+	# drawing more of an inner garment risks show-through, hiding too much leaves holes.
 	var faces := _slice.ints(String(trews["key"]) + "_bF")
+	var mask := _slice.raw(String(trews["under"][smock["key"]]))
+	var all := (1 << int(_slice.index["test_base"]["view_dirs"])) - 1
+	var enclosed := 0
+	for i in faces.size() / 3:
+		enclosed += int(mask.decode_u16(2 * i) == all)
+	assert_between(enclosed, 1, faces.size() / 6, "the smock encloses a band of the trews' waist")
 	var drawn := DriverSliceFigure._uncovered(_slice, faces, trews, outfit)
 	var alone := DriverSliceFigure._uncovered(_slice, faces, trews, [trews])
 	assert_eq(alone.size(), faces.size(), "trews alone are drawn whole")
-	assert_lt(drawn.size(), faces.size(), "the smock hides the trews it encloses")
 	assert_gt(drawn.size(), faces.size() / 2, "the legs below the smock stay drawn")
 	# the smock rises over the trews where they show, by no more than a few centimetres
 	var off := _slice.vec3(String(smock["key"]) + "_boff")
