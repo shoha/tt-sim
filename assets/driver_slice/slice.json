@@ -724,7 +724,8 @@
      "bone": "hand_r"
     }
    }
-  }
+  },
+  "view_dirs": 16
  },
  "outfits": {
   "viking": [
@@ -2144,38 +2145,51 @@
     4
    ]
   },
+  "gar0_bF": {
+   "dtype": "int32",
+   "shape": [
+    693,
+    3
+   ]
+  },
   "gar0_btri": {
    "dtype": "int32",
    "shape": [
-    412
+    360
    ]
   },
   "gar0_bbary": {
    "dtype": "float32",
    "shape": [
-    412,
+    360,
     3
    ]
   },
   "gar0_boff": {
    "dtype": "float32",
    "shape": [
-    412,
+    360,
     3
    ]
   },
   "gar0_bbi": {
    "dtype": "int32",
    "shape": [
-    412,
+    360,
     4
    ]
   },
   "gar0_bbw": {
    "dtype": "float32",
    "shape": [
-    412,
+    360,
     4
+   ]
+  },
+  "gar0_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
    ]
   },
   "gar1_tri": {
@@ -2225,38 +2239,51 @@
     4
    ]
   },
+  "gar1_bF": {
+   "dtype": "int32",
+   "shape": [
+    373,
+    3
+   ]
+  },
   "gar1_btri": {
    "dtype": "int32",
    "shape": [
-    397
+    204
    ]
   },
   "gar1_bbary": {
    "dtype": "float32",
    "shape": [
-    397,
+    204,
     3
    ]
   },
   "gar1_boff": {
    "dtype": "float32",
    "shape": [
-    397,
+    204,
     3
    ]
   },
   "gar1_bbi": {
    "dtype": "int32",
    "shape": [
-    397,
+    204,
     4
    ]
   },
   "gar1_bbw": {
    "dtype": "float32",
    "shape": [
-    397,
+    204,
     4
+   ]
+  },
+  "gar1_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
    ]
   },
   "gar2_tri": {
@@ -2306,38 +2333,51 @@
     4
    ]
   },
+  "gar2_bF": {
+   "dtype": "int32",
+   "shape": [
+    1113,
+    3
+   ]
+  },
   "gar2_btri": {
    "dtype": "int32",
    "shape": [
-    861
+    577
    ]
   },
   "gar2_bbary": {
    "dtype": "float32",
    "shape": [
-    861,
+    577,
     3
    ]
   },
   "gar2_boff": {
    "dtype": "float32",
    "shape": [
-    861,
+    577,
     3
    ]
   },
   "gar2_bbi": {
    "dtype": "int32",
    "shape": [
-    861,
+    577,
     4
    ]
   },
   "gar2_bbw": {
    "dtype": "float32",
    "shape": [
-    861,
+    577,
     4
+   ]
+  },
+  "gar2_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
    ]
   },
   "gar3_tri": {
@@ -2387,38 +2427,51 @@
     4
    ]
   },
+  "gar3_bF": {
+   "dtype": "int32",
+   "shape": [
+    3450,
+    3
+   ]
+  },
   "gar3_btri": {
    "dtype": "int32",
    "shape": [
-    1079
+    1814
    ]
   },
   "gar3_bbary": {
    "dtype": "float32",
    "shape": [
-    1079,
+    1814,
     3
    ]
   },
   "gar3_boff": {
    "dtype": "float32",
    "shape": [
-    1079,
+    1814,
     3
    ]
   },
   "gar3_bbi": {
    "dtype": "int32",
    "shape": [
-    1079,
+    1814,
     4
    ]
   },
   "gar3_bbw": {
    "dtype": "float32",
    "shape": [
-    1079,
+    1814,
     4
+   ]
+  },
+  "gar3_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
    ]
   },
   "src_dir": {

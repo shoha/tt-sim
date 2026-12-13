@@ -157,7 +157,8 @@ func _outfit(slice: DriverSliceData) -> Array:
 ## Driver triangles not drawn: those garments cover, less COVER_KEEP_RINGS rings at the edge
 ## where the body still shows (looking into a neckline or a cuff sees body there, not the
 ## ground: back faces are culled), and those accents replace (head, hands), which are not
-## eroded (a kept ring of the driver's head is a second chin).
+## eroded (a kept ring of the driver's head is a second chin). Garments bound to the test base
+## hide by enclosure instead (_enclosed), per base face.
 func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
 	var garments := PackedByteArray()
 	garments.resize(slice.drv_tri_hide.size())
@@ -165,6 +166,8 @@ func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
 		var mask := slice.raw(String(g["key"]) + "_cover")
 		for i in garments.size():
 			garments[i] = garments[i] | mask[i]
+	if is_garments_on_base():
+		return _enclosed(slice, outfit)
 	for _ring in COVER_KEEP_RINGS:
 		garments = _erode(slice.drv_f, slice.drv_v.size(), garments)
 	if _test_base():
@@ -173,6 +176,26 @@ func _cover(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
 	for i in cover.size():
 		cover[i] = cover[i] | garments[i]
 	return cover
+
+
+## Test-base faces the outfit encloses: each garment ships, per base face, the views out of it it
+## blocks (VIEW_DIRS bits, garment_convert.py); a face is hidden when the outfit's garments together
+## block all of them. Faces seen through an opening keep a view out, so they stay drawn: no kept
+## ring and no declared covers.
+static func _enclosed(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
+	var all := (1 << int(slice.index["test_base"].get("view_dirs", 16))) - 1
+	var acc := PackedInt32Array()
+	for g in outfit:
+		var m := slice.raw(String(g["key"]) + "_bvis")
+		if acc.is_empty():
+			acc.resize(m.size() / 2)
+		for i in acc.size():
+			acc[i] |= m.decode_u16(2 * i)
+	var out := PackedByteArray()
+	out.resize(acc.size())
+	for i in acc.size():
+		out[i] = 1 if acc[i] == all else 0
+	return out
 
 
 ## One ring off a triangle mask: a masked triangle with a corner on an unmasked one is unmasked.
@@ -227,7 +250,7 @@ func _add_garment(
 		if on_base
 		else shape.bound(tri, bary, off)
 	)
-	var faces := slice.ints(key + "_F")
+	var faces := slice.ints(key + b + "F")
 	parts.add(
 		verts,
 		faces,
@@ -280,15 +303,26 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 	var extra_faces := slice.ints("tb_F")
 	var all_faces := PackedInt32Array()
 	var drawn := PackedInt32Array()
+	# Garments on the base: `cover` is per base face (kept body faces, then the extra faces; empty
+	# when nothing is worn). On the driver: per driver triangle, through each face's parent.
+	var per_base := is_garments_on_base()
+	var bf := 0
 	for fi in parent.size():
 		if keep[fi] == 0:
 			continue
 		var tri := [faces[3 * fi], faces[3 * fi + 1], faces[3 * fi + 2]]
 		all_faces.append_array(tri)
-		if cover[parent[fi]] == 0:
+		var hidden := (
+			(not cover.is_empty() and cover[bf] == 1) if per_base else cover[parent[fi]] == 1
+		)
+		if not hidden:
 			drawn.append_array(tri)
+		bf += 1
 	all_faces.append_array(extra_faces)
-	drawn.append_array(extra_faces)
+	for k in range(0, extra_faces.size(), 3):
+		if not (per_base and not cover.is_empty() and cover[bf] == 1):
+			drawn.append_array([extra_faces[k], extra_faces[k + 1], extra_faces[k + 2]])
+		bf += 1
 	var bi := slice.ints("body_bi").duplicate()
 	bi.append_array(slice.ints("tb_%s_bi" % style))
 	var bw := slice.floats("body_bw").duplicate()

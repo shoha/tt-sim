@@ -151,6 +151,36 @@ func test_garments_bound_to_the_test_base_clear_the_skin() -> void:
 	assert_eq(int(inside["base"]), 0, "base-bound garments clear the skin")
 
 
+func test_base_bound_outfits_hide_only_the_skin_they_enclose() -> void:
+	var garments := {}
+	for g in _slice.index["garments"]:
+		garments[String(g["name"])] = g
+	var n_extra := _slice.ints("tb_F").size() / 3
+	for outfit_name in ["viking", "robe"]:
+		var outfit := []
+		for name in _slice.index["outfits"][outfit_name]:
+			outfit.append(garments[String(name)])
+		var all := DriverSliceFigure._enclosed(_slice, outfit)
+		var hidden := 0
+		for h in all:
+			hidden += h
+		var n := all.size()
+		assert_between(hidden, n / 4, n * 3 / 4, "%s hides part of the body" % outfit_name)
+		# the head and mittens start at the neck and the wrist, which a collar and a cuff enclose
+		var extra_hidden := 0
+		for i in range(n - n_extra, n):
+			extra_hidden += all[i]
+		gut.p("%s hides %d of %d, %d of %d extra" % [outfit_name, hidden, n, extra_hidden, n_extra])
+		assert_lt(extra_hidden, n_extra / 10, "%s leaves the head and hands drawn" % outfit_name)
+		# each garment alone hides no face the whole outfit shows (the masks only add up)
+		for g in outfit:
+			var one := DriverSliceFigure._enclosed(_slice, [g])
+			var extra := 0
+			for i in n:
+				extra += int(one[i] == 1 and all[i] == 0)
+			assert_eq(extra, 0, "%s alone hides nothing %s shows" % [g["name"], outfit_name])
+
+
 ## Garment vertices more than 2 mm inside the skin at rest: the signed distance to the closest
 ## point on the skin's triangles within 4 cm, signed by the smooth normal interpolated there (a
 ## face normal misjudges a closest point on an edge).
