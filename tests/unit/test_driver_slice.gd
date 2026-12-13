@@ -151,6 +151,40 @@ func test_garments_bound_to_the_test_base_clear_the_skin() -> void:
 	assert_eq(int(inside["base"]), 0, "base-bound garments clear the skin")
 
 
+## Carried garments move with the fit of their source body onto the base (register.py): the
+## boots, made for MakeHuman's smaller foot, enclose the base's. Carried by the old one-way fit
+## they covered 118 of the 260 foot vertices, and toes and instep showed through.
+func test_carried_boots_enclose_the_base_foot() -> void:
+	var boots := {}
+	for g in _slice.index["garments"]:
+		if String(g["name"]) == "boots":
+			boots = g
+	var regions: Array = _slice.index["regions"]
+	var foot := [regions.find("foot_l"), regions.find("foot_r")]
+	var dom := _slice.ints("drv_dom_region")
+	var drv_f := _slice.ints("drv_F")
+	var parent := _slice.ints("body_parent")
+	var keep := _slice.raw("tb_keep")
+	var hidden := DriverSliceFigure._enclosed(_slice, [boots])
+	var n_foot := 0
+	var n_hidden := 0
+	var bf := 0
+	for fi in parent.size():
+		if keep[fi] == 0:
+			continue
+		var t := parent[fi]
+		var on_foot := true
+		for m in 3:
+			on_foot = on_foot and dom[drv_f[3 * t + m]] in foot
+		if on_foot:
+			n_foot += 1
+			n_hidden += hidden[bf]
+		bf += 1
+	gut.p("boots enclose %d of %d foot faces" % [n_hidden, n_foot])
+	assert_gt(n_foot, 100, "the foot region found")
+	assert_gt(n_hidden, n_foot * 9 / 10, "the boots enclose the foot")
+
+
 func test_base_bound_outfits_hide_only_the_skin_they_enclose() -> void:
 	var garments := {}
 	for g in _slice.index["garments"]:
@@ -207,9 +241,7 @@ func test_garments_authored_on_the_base_layer_over_each_other() -> void:
 	var fig := DriverSliceFigure.build(
 		_slice, {"families": {"Hulking": 1.0}, "outfit": "authored", "base": "test"}
 	)
-	# the converter clears every vertex on its own family bodies; the runtime's body differs from
-	# those by its smoothing, by a millimetre or two at a crease (one vertex at the crotch)
-	assert_lt(_garment_vertices_inside(fig), 3, "authored garments clear Hulking's skin at rest")
+	assert_eq(_garment_vertices_inside(fig), 0, "authored garments clear Hulking's skin at rest")
 	fig.free()
 	var on_driver := DriverSliceFigure.build(
 		_slice, {"outfit": "authored", "base": "test", "garment_bind": "driver"}
@@ -219,8 +251,10 @@ func test_garments_authored_on_the_base_layer_over_each_other() -> void:
 
 
 ## Garment vertices more than 2 mm inside the skin at rest: the signed distance to the closest
-## point on the skin's triangles within 4 cm, signed by the smooth normal interpolated there (a
-## face normal misjudges a closest point on an edge).
+## point on the skin's triangles within 4 cm, signed by that triangle's normal when the point is
+## inside it, by the smooth normal interpolated there when it is on an edge (a face normal
+## misjudges an edge; the smooth normal misjudges a face whose corners are shared with faces
+## turned the other way, as at a mitten's wrist, where it put a cuff 6 mm outside at -6 mm).
 func _garment_vertices_inside(fig: DriverSliceFigure) -> int:
 	var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
 	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -259,7 +293,9 @@ func _garment_vertices_inside(fig: DriverSliceFigure) -> int:
 						if g.distance_to(q) < best:
 							best = g.distance_to(q)
 							var w := Geometry3D.get_triangle_barycentric_coords(q, a, b, cc)
-							var n := nrm[f[k]] * w.x + nrm[f[k + 1]] * w.y + nrm[f[k + 2]] * w.z
+							var n := (cc - a).cross(b - a)
+							if minf(w.x, minf(w.y, w.z)) < 0.01:
+								n = nrm[f[k]] * w.x + nrm[f[k + 1]] * w.y + nrm[f[k + 2]] * w.z
 							signed = best if (g - q).dot(n) >= 0.0 else -best
 		if signed < -0.002:
 			count += 1
