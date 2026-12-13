@@ -114,7 +114,21 @@ float bayer4(vec2 p) {
 	return (float(m[i]) + 0.5) / 16.0;
 }
 
+// Cloth depth lead (driver slice, DriverSliceFigure): each vertex moves cloth_lead metres per
+// step of its place in the layer stack (COLOR.g x 8: 0 the skin, 1 the innermost garment, one
+// more per garment it is worn over) toward the camera along its view ray, so an outer layer wins
+// depth ties of a few millimetres against what a pose pushes through it (skinned with other
+// weights). Off (0) for every other figure, whose COLOR.g is not a rank.
+uniform float cloth_lead = 0.0;
+
 void vertex() {
+	float lead = cloth_lead * floor(COLOR.g * 8.0 + 0.5);
+	if (lead > 0.0) {
+		vec3 vp = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		// orthographic: along the view axis; perspective: toward the eye
+		vec3 toward = PROJECTION_MATRIX[3][3] != 0.0 ? vec3(0.0, 0.0, 1.0) : normalize(-vp);
+		VERTEX += (inverse(MODELVIEW_MATRIX) * vec4(toward * lead, 0.0)).xyz;
+	}
 	v_light = COLOR.r;
 	v_shade = shade;
 }

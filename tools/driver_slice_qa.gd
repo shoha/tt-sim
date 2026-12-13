@@ -5,11 +5,11 @@ extends SceneTree
 ## CPU from its own baked clips (the keys the GPU plays). Three defects, each a count of places:
 ##
 ##   poke     a garment vertex under a drawn surface it should sit over (the skin, or a garment
-##            it is worn over: _worn_over) by more than EPS: the cloth sinks in and the surface
+##            it is worn over: _worn_over) by more than TIE: the cloth sinks in and the surface
 ##            shows;
 ##   through  a drawn vertex of a lower surface in front of a higher garment's cloth (the cloth
-##            faces out within RAY under it, and no cloth lies over it within RAY): the skin, or
-##            the inner garment, shows through the outer one;
+##            faces out between TIE and RAY under it, and no cloth lies over it within RAY): the
+##            skin, or the inner garment, shows through the outer one;
 ##   hole     a face hidden as enclosed (skin under the outfit, an inner garment under outer ones)
 ##            that some view reaches past every drawn face: back faces are culled, so the view
 ##            sees through the figure there.
@@ -24,6 +24,10 @@ extends SceneTree
 
 const REACH := 0.04
 const EPS := 0.002
+## The depth the draw settles in favour of the outer layer (one step of the figure's cloth lead,
+## DriverSliceFigure.CLOTH_LEAD; the lead runs along the view ray, this along the normal, so it is
+## a measure, not an exact match): pokes and show-through shallower than this are not counted.
+const TIE := maxf(EPS, DriverSliceFigure.CLOTH_LEAD)
 const CELL := 0.04
 const RAY := 0.03
 ## Views of a hidden face: HOLE_DIRS directions over a cone of HOLE_CONE degrees about its normal,
@@ -232,7 +236,7 @@ func _measure(
 			var grid := _grid(posed, below_faces)
 			for vi in p.drawn_v:
 				var hit := _signed(posed[vi], posed, vn, below_faces, grid)
-				if hit[0] >= -EPS:
+				if hit[0] >= -TIE:
 					continue
 				var k: int = hit[1]
 				if below_drawn.has(Vector3i(below_faces[k], below_faces[k + 1], below_faces[k + 2])):
@@ -247,7 +251,7 @@ func _measure(
 				var outward := _ray(st, s, s + n * RAY, above)
 				if outward:
 					continue  # between layers: the outer cloth covers it
-				if _ray(st, s - n * EPS, s - n * RAY, front):
+				if _ray(st, s - n * TIE, s - n * RAY, front):
 					through += 1
 					_count(bone_hits, slice.bones[bones[4 * vi]])
 		# hole: hidden faces some view reaches

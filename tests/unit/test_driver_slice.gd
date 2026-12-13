@@ -200,6 +200,21 @@ func test_same_layer_garments_are_ordered_by_their_shapes() -> void:
 	assert_false(robe["under"].has(boots["key"]), "and not the other way round")
 
 
+## The shader's cloth lead steps by a part's place in the stack: the robe one step in front of the
+## boots it is worn over, the tunic and boots in front of the pants.
+func test_layer_ranks_follow_the_worn_order() -> void:
+	var garments := {}
+	for g in _slice.index["garments"]:
+		garments[String(g["name"])] = g
+	var robe_fit := [garments["robe"], garments["boots"]]
+	assert_eq(DriverSliceFigure._rank(garments["boots"], robe_fit), 1, "boots innermost")
+	assert_eq(DriverSliceFigure._rank(garments["robe"], robe_fit), 2, "robe over the boots")
+	var viking := [garments["pants"], garments["boots"], garments["tunic"]]
+	assert_eq(DriverSliceFigure._rank(garments["pants"], viking), 1, "pants innermost")
+	assert_eq(DriverSliceFigure._rank(garments["boots"], viking), 2, "boots over the pants")
+	assert_eq(DriverSliceFigure._rank(garments["tunic"], viking), 2, "tunic over the pants")
+
+
 func test_base_bound_outfits_hide_only_the_skin_they_enclose() -> void:
 	var garments := {}
 	for g in _slice.index["garments"]:

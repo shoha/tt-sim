@@ -31,6 +31,12 @@ const ENCLOSED_KEEP_RINGS_SKIN := 0
 const ENCLOSED_KEEP_RINGS_GARMENT := 1
 ## Rings of covered body kept at a garment's open edge (_cover).
 const COVER_KEEP_RINGS := 1
+## Metres per step of the layer stack a part is drawn toward the camera (avatar_figure.gdshaderinc
+## cloth_lead; the step is _rank, 0 the skin): an outer layer wins depth ties with what a pose
+## pushes a few millimetres through it. In close-ups of punch poses (2026-12-12) it took the boot
+## specks behind a striding robe's calves, trews specks at the smock's hem and a boot toe, with
+## no cloth drawn over a forearm across the chest. A recipe's "cloth_lead" overrides it (probes).
+const CLOTH_LEAD := 0.006
 ## Baked with the figure; the rest on first use (ensure_clip).
 const SPAWN_CLIPS := ["battlewait01"]
 ## Palette v (0 highlight .. 1 shadow) per part name prefix; everything else sits at the base.
@@ -284,8 +290,24 @@ func _add_garment(
 		String(g["slot"]),
 		_slot_v(String(g["name"])),
 		String(g["name"]),
-		int(g.get("layer", -1))
+		int(g.get("layer", -1)),
+		_rank(g, outfit)
 	)
+
+
+## Garment g's place in the outfit's stack, for its depth lead (CLOTH_LEAD): 1 plus the garments
+## it is worn over (the exported order: an inner one's "under" names it; else the declared
+## layers). A feature (no layer) ranks 1, over the skin.
+static func _rank(g: Dictionary, outfit: Array) -> int:
+	var rank := 1
+	for h in outfit:
+		if h["key"] == g["key"]:
+			continue
+		if h.get("under", {}).has(g["key"]):
+			rank += 1
+		elif not g.get("under", {}).has(h["key"]) and int(g["layer"]) > int(h["layer"]):
+			rank += 1
+	return rank
 
 
 ## The faces of garment g that stay drawn under the outfit's other garments: each outer garment
@@ -498,6 +520,7 @@ func _material() -> ShaderMaterial:
 	mat.shader = FIGURE_SHADER
 	mat.set_shader_parameter("palette", AvatarPalette.build_texture(_colour_sets, picks))
 	mat.set_shader_parameter("has_detail", false)
+	mat.set_shader_parameter("cloth_lead", float(recipe.get("cloth_lead", CLOTH_LEAD)))
 	return mat
 
 
@@ -515,8 +538,9 @@ class MeshParts:
 	var record: Array[Dictionary] = []
 
 	## A part: its vertices, all its faces (for smooth normals), the faces drawn, its top-4
-	## skin weights, its palette slot and v, and for probes its name and layer (0 the skin, a
-	## garment's own layer, -1 anything else).
+	## skin weights, its palette slot and v, for probes its name and layer (0 the skin, a
+	## garment's own layer, -1 anything else), and its rank in the layer stack (COLOR.g, the
+	## shader's depth lead: 0 the skin).
 	func add(
 		verts: PackedVector3Array,
 		all_faces: PackedInt32Array,
@@ -526,7 +550,8 @@ class MeshParts:
 		slot: String,
 		v: float,
 		part_name := "",
-		layer := -1
+		layer := -1,
+		rank := 0
 	) -> void:
 		var base := positions.size()
 		record.append(
@@ -547,7 +572,7 @@ class MeshParts:
 			positions.append(verts[i])
 			normals.append(nrm[i].normalized() if nrm[i].length() > 1e-12 else Vector3.UP)
 			uvs.append(uv)
-			colours.append(Color.WHITE)
+			colours.append(Color(1.0, rank / 8.0, 1.0))
 		bones.append_array(bi)
 		weights.append_array(bw)
 		# Godot's front faces wind clockwise seen from outside: the driver's are counter-clockwise.
