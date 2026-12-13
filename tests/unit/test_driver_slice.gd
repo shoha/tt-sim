@@ -134,6 +134,85 @@ func test_fist_goal_uses_shipped_proxies() -> void:
 	assert_eq(float(on.report["punch01"]["fist_inside_cm"]), 0.0, "the goal clears every frame")
 
 
+## Garments bound to the test base keep their clearance from the skin that is drawn on a family far
+## from Neutral; bound to the driver, the sleeves sink into Hulking's forearms (its visible skin
+## is the driver's subdivision, which the driver's offsets do not follow).
+func test_garments_bound_to_the_test_base_clear_the_skin() -> void:
+	var inside := {}
+	for bind in ["driver", "base"]:
+		var fig := DriverSliceFigure.build(
+			_slice,
+			{"families": {"Hulking": 1.0}, "outfit": "viking", "base": "test", "garment_bind": bind}
+		)
+		assert_eq(fig.is_garments_on_base(), bind == "base", "%s binding chosen" % bind)
+		inside[bind] = _garment_vertices_inside(fig)
+		fig.free()
+	assert_gt(int(inside["driver"]), 5, "driver-bound sleeves sink in")
+	assert_eq(int(inside["base"]), 0, "base-bound garments clear the skin")
+
+
+## Garment vertices more than 2 mm inside the skin at rest: the signed distance to the closest
+## point on the skin's triangles within 4 cm, signed by the smooth normal interpolated there (a
+## face normal misjudges a closest point on an edge).
+func _garment_vertices_inside(fig: DriverSliceFigure) -> int:
+	var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
+	var pos: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var f := fig.skin_faces
+	var nrm := PackedVector3Array()
+	nrm.resize(pos.size())
+	var grid := {}
+	for k in range(0, f.size(), 3):
+		var fn := (pos[f[k + 2]] - pos[f[k]]).cross(pos[f[k + 1]] - pos[f[k]])
+		for m in 3:
+			nrm[f[k + m]] += fn
+			var key := Vector3i((pos[f[k + m]] / 0.04).floor())
+			if not grid.has(key):
+				grid[key] = PackedInt32Array()
+			grid[key].append(k)
+	var cloth := []
+	for slot in ["primary", "secondary", "leather"]:
+		cloth.append(AvatarPalette.slot_u(slot))
+	var count := 0
+	for gi in pos.size():
+		if not uvs[gi].x in cloth:
+			continue
+		var g := pos[gi]
+		var c := Vector3i((g / 0.04).floor())
+		var best := 0.04
+		var signed := 0.0
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				for dz in [-1, 0, 1]:
+					for k in grid.get(c + Vector3i(dx, dy, dz), PackedInt32Array()):
+						var a := pos[f[k]]
+						var b := pos[f[k + 1]]
+						var cc := pos[f[k + 2]]
+						var q := _closest_on_triangle(g, a, b, cc)
+						if g.distance_to(q) < best:
+							best = g.distance_to(q)
+							var w := Geometry3D.get_triangle_barycentric_coords(q, a, b, cc)
+							var n := nrm[f[k]] * w.x + nrm[f[k + 1]] * w.y + nrm[f[k + 2]] * w.z
+							signed = best if (g - q).dot(n) >= 0.0 else -best
+		if signed < -0.002:
+			count += 1
+	return count
+
+
+static func _closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
+	var n := (b - a).cross(c - a).normalized()
+	var q := p - n * n.dot(p - a)
+	var w := Geometry3D.get_triangle_barycentric_coords(q, a, b, c)
+	if w.x >= 0.0 and w.y >= 0.0 and w.z >= 0.0:
+		return q
+	var best := Geometry3D.get_closest_point_to_segment(p, a, b)
+	for e in [[b, c], [c, a]]:
+		var s := Geometry3D.get_closest_point_to_segment(p, e[0], e[1])
+		if p.distance_squared_to(s) < p.distance_squared_to(best):
+			best = s
+	return best
+
+
 ## The robe's covers drop more of the body under it than the robe's own triangles add (about
 ## 9.2k bare, 8.2k robed, with one ring of body kept at the robe's open edges).
 func test_robe_covers_the_body_under_it() -> void:

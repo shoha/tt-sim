@@ -2144,6 +2144,40 @@
     4
    ]
   },
+  "gar0_btri": {
+   "dtype": "int32",
+   "shape": [
+    412
+   ]
+  },
+  "gar0_bbary": {
+   "dtype": "float32",
+   "shape": [
+    412,
+    3
+   ]
+  },
+  "gar0_boff": {
+   "dtype": "float32",
+   "shape": [
+    412,
+    3
+   ]
+  },
+  "gar0_bbi": {
+   "dtype": "int32",
+   "shape": [
+    412,
+    4
+   ]
+  },
+  "gar0_bbw": {
+   "dtype": "float32",
+   "shape": [
+    412,
+    4
+   ]
+  },
   "gar1_tri": {
    "dtype": "int32",
    "shape": [
@@ -2185,6 +2219,40 @@
    ]
   },
   "gar1_bw": {
+   "dtype": "float32",
+   "shape": [
+    397,
+    4
+   ]
+  },
+  "gar1_btri": {
+   "dtype": "int32",
+   "shape": [
+    397
+   ]
+  },
+  "gar1_bbary": {
+   "dtype": "float32",
+   "shape": [
+    397,
+    3
+   ]
+  },
+  "gar1_boff": {
+   "dtype": "float32",
+   "shape": [
+    397,
+    3
+   ]
+  },
+  "gar1_bbi": {
+   "dtype": "int32",
+   "shape": [
+    397,
+    4
+   ]
+  },
+  "gar1_bbw": {
    "dtype": "float32",
    "shape": [
     397,
@@ -2238,6 +2306,40 @@
     4
    ]
   },
+  "gar2_btri": {
+   "dtype": "int32",
+   "shape": [
+    861
+   ]
+  },
+  "gar2_bbary": {
+   "dtype": "float32",
+   "shape": [
+    861,
+    3
+   ]
+  },
+  "gar2_boff": {
+   "dtype": "float32",
+   "shape": [
+    861,
+    3
+   ]
+  },
+  "gar2_bbi": {
+   "dtype": "int32",
+   "shape": [
+    861,
+    4
+   ]
+  },
+  "gar2_bbw": {
+   "dtype": "float32",
+   "shape": [
+    861,
+    4
+   ]
+  },
   "gar3_tri": {
    "dtype": "int32",
    "shape": [
@@ -2279,6 +2381,40 @@
    ]
   },
   "gar3_bw": {
+   "dtype": "float32",
+   "shape": [
+    1079,
+    4
+   ]
+  },
+  "gar3_btri": {
+   "dtype": "int32",
+   "shape": [
+    1079
+   ]
+  },
+  "gar3_bbary": {
+   "dtype": "float32",
+   "shape": [
+    1079,
+    3
+   ]
+  },
+  "gar3_boff": {
+   "dtype": "float32",
+   "shape": [
+    1079,
+    3
+   ]
+  },
+  "gar3_bbi": {
+   "dtype": "int32",
+   "shape": [
+    1079,
+    4
+   ]
+  },
+  "gar3_bbw": {
    "dtype": "float32",
    "shape": [
     1079,

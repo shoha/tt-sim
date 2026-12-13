@@ -121,13 +121,24 @@ func carry(bone: int, points: PackedVector3Array) -> PackedVector3Array:
 func bound(
 	tri: PackedInt32Array, bary: PackedVector3Array, off: PackedVector3Array
 ) -> PackedVector3Array:
+	return bound_on(v, data.drv_f, tri, bary, off)
+
+
+## Points bound to any surface (`verts`, counter-clockwise `faces`) the same way: the driver, or
+## the test base for garments bound to it.
+static func bound_on(
+	verts: PackedVector3Array,
+	faces: PackedInt32Array,
+	tri: PackedInt32Array,
+	bary: PackedVector3Array,
+	off: PackedVector3Array
+) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	out.resize(tri.size())
-	var f := data.drv_f
 	for i in tri.size():
-		var a := v[f[3 * tri[i]]]
-		var b := v[f[3 * tri[i] + 1]]
-		var c := v[f[3 * tri[i] + 2]]
+		var a := verts[faces[3 * tri[i]]]
+		var b := verts[faces[3 * tri[i] + 1]]
+		var c := verts[faces[3 * tri[i] + 2]]
 		var e1 := (b - a).normalized()
 		var n := (b - a).cross(c - a).normalized()
 		var e2 := n.cross(e1)

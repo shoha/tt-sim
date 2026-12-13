@@ -11,7 +11,8 @@ extends Node3D
 ## 2. body: the visible body, one Loop step of the driver as a fixed linear operator, with the
 ##    triangles under garments and accents removed (covers);
 ## 3. garments: each bound vertex at its driver triangle's barycentric point plus its offset in
-##    the triangle's frame; accents carried by their bone's map;
+##    the triangle's frame (on the test base: its own surface's triangle, weights blended from
+##    its corners); accents carried by their bone's map;
 ## 4. mesh: one skinned surface (every part, one draw), drawn with the shipped avatar figure
 ##    shader; colours are palette slots (AvatarPalette, the kit's colour sets) picked by UV.x;
 ## 5. clips: retargeted and baked with the correction layer (DriverSliceClips).
@@ -48,7 +49,13 @@ var player: AnimationPlayer = null
 var timings: Dictionary = {}
 var triangles := 0
 var clip_report: Dictionary = {}
+## The skin part's every face, drawn or covered, in the mesh's index space and winding (probes).
+var skin_faces := PackedInt32Array()
 var _clips: DriverSliceClips = null
+## The test base's surface on this shape (vertices, counter-clockwise faces): what garments bound
+## to the base evaluate on.
+var _base_v := PackedVector3Array()
+var _base_f := PackedInt32Array()
 var _library: AnimationLibrary = null
 
 
@@ -75,7 +82,7 @@ func _build(slice: DriverSliceData) -> void:
 		_add_body(slice, parts, cover)
 	var t2 := Time.get_ticks_usec()
 	for g in outfit:
-		_add_garment(slice, parts, g)
+		_add_garment(slice, parts, g, is_garments_on_base())
 	if not _test_base():
 		for a in slice.accents_for(recipe):
 			_add_accent(slice, parts, a)
@@ -206,18 +213,27 @@ func _add_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray)
 
 
 ## A part bound to the driver: a garment, or a test-base feature (eyes, brows, ears, hair, thumbs).
-func _add_garment(slice: DriverSliceData, parts: MeshParts, g: Dictionary) -> void:
+## `on_base`: a garment bound to the test base's surface instead (its _b* arrays), weights and all.
+func _add_garment(
+	slice: DriverSliceData, parts: MeshParts, g: Dictionary, on_base := false
+) -> void:
 	var key := String(g["key"])
-	var verts := shape.bound(
-		slice.ints(key + "_tri"), slice.vec3(key + "_bary"), slice.vec3(key + "_off")
+	var b := "_b" if on_base else "_"
+	var tri := slice.ints(key + b + "tri")
+	var bary := slice.vec3(key + b + "bary")
+	var off := slice.vec3(key + b + "off")
+	var verts := (
+		DriverSliceShape.bound_on(_base_v, _base_f, tri, bary, off)
+		if on_base
+		else shape.bound(tri, bary, off)
 	)
 	var faces := slice.ints(key + "_F")
 	parts.add(
 		verts,
 		faces,
 		faces,
-		slice.ints(key + "_bi"),
-		slice.floats(key + "_bw"),
+		slice.ints(key + b + "bi"),
+		slice.floats(key + b + "bw"),
 		String(g["slot"]),
 		_slot_v(String(g["name"]))
 	)
@@ -232,6 +248,12 @@ static func _slot_v(part_name: String) -> float:
 
 func _test_base() -> bool:
 	return String(recipe.get("base", "driver")) == "test"
+
+
+## Garments on the test base bind to its surface (offsets from the skin that is drawn, weights
+## from its corners) unless the recipe asks for the driver ("garment_bind": "driver", probes).
+func is_garments_on_base() -> bool:
+	return _test_base() and String(recipe.get("garment_bind", "base")) == "base"
 
 
 ## The test base (docs/research/.../slice/test_body/build.py): the visible body less the head and
@@ -271,6 +293,11 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 	bi.append_array(slice.ints("tb_%s_bi" % style))
 	var bw := slice.floats("body_bw").duplicate()
 	bw.append_array(slice.floats("tb_%s_bw" % style))
+	_base_v = verts
+	_base_f = all_faces
+	var base := parts.positions.size()
+	for k in range(0, all_faces.size(), 3):
+		skin_faces.append_array([base + all_faces[k], base + all_faces[k + 2], base + all_faces[k + 1]])
 	parts.add(verts, all_faces, drawn, bi, bw, "skin", 0.5)
 	for feature in tb["features"]:
 		if not feature.has("style") or String(feature["style"]) == style:
