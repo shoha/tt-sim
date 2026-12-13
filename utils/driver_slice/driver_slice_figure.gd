@@ -22,6 +22,13 @@ extends Node3D
 const FIGURE_SHADER := preload("res://shaders/avatar_figure.gdshader")
 const KIT_JSON := "res://assets/avatar_kit/kit.json"
 const CLIPS := ["battlewait01", "damage01", "down01_start", "down01", "walk01"]
+## Rings kept drawn past what the rest pose measures as enclosed (_enclosed, _uncovered). A pose
+## lifts a hem off the inner garment it covered at rest, and hidden faces there left holes to the
+## ground (back faces are culled): one ring of garment closes them. Skin needs none: kept rings
+## drew skin that pokes through near openings (robe at rest, all families, 31 -> 53 with one
+## ring, 83 with two) and no skin hole showed without them.
+const ENCLOSED_KEEP_RINGS_SKIN := 0
+const ENCLOSED_KEEP_RINGS_GARMENT := 1
 ## Rings of covered body kept at a garment's open edge (_cover).
 const COVER_KEEP_RINGS := 1
 ## Baked with the figure; the rest on first use (ensure_clip).
@@ -288,9 +295,17 @@ static func _uncovered(
 		var m := slice.raw(String(under[h["key"]]))
 		for i in acc.size():
 			acc[i] |= m.decode_u16(2 * i)
+	var hide := PackedByteArray()
+	hide.resize(acc.size())
+	var nv := 0
+	for i in acc.size():
+		hide[i] = 1 if acc[i] == all else 0
+		nv = maxi(nv, maxi(faces[3 * i], maxi(faces[3 * i + 1], faces[3 * i + 2])) + 1)
+	for _ring in ENCLOSED_KEEP_RINGS_GARMENT:
+		hide = _erode(faces, nv, hide)
 	var out := PackedInt32Array()
 	for i in acc.size():
-		if acc[i] != all:
+		if hide[i] == 0:
 			out.append_array([faces[3 * i], faces[3 * i + 1], faces[3 * i + 2]])
 	return out
 
@@ -380,23 +395,23 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 	# Garments on the base: `cover` is per base face (kept body faces, then the extra faces; empty
 	# when nothing is worn). On the driver: per driver triangle, through each face's parent.
 	var per_base := is_garments_on_base()
-	var bf := 0
+	var parents := PackedInt32Array()
 	for fi in parent.size():
-		if keep[fi] == 0:
-			continue
-		var tri := [faces[3 * fi], faces[3 * fi + 1], faces[3 * fi + 2]]
-		all_faces.append_array(tri)
-		var hidden := (
-			(not cover.is_empty() and cover[bf] == 1) if per_base else cover[parent[fi]] == 1
-		)
-		if not hidden:
-			drawn.append_array(tri)
-		bf += 1
+		if keep[fi] == 1:
+			all_faces.append_array([faces[3 * fi], faces[3 * fi + 1], faces[3 * fi + 2]])
+			parents.append(parent[fi])
 	all_faces.append_array(extra_faces)
-	for k in range(0, extra_faces.size(), 3):
-		if not (per_base and not cover.is_empty() and cover[bf] == 1):
-			drawn.append_array([extra_faces[k], extra_faces[k + 1], extra_faces[k + 2]])
-		bf += 1
+	if per_base and not cover.is_empty():
+		for _ring in ENCLOSED_KEEP_RINGS_SKIN:
+			cover = _erode(all_faces, verts.size(), cover)
+	for t in all_faces.size() / 3:
+		var hidden := false
+		if per_base:
+			hidden = not cover.is_empty() and cover[t] == 1
+		elif t < parents.size():
+			hidden = cover[parents[t]] == 1
+		if not hidden:
+			drawn.append_array([all_faces[3 * t], all_faces[3 * t + 1], all_faces[3 * t + 2]])
 	var bi := slice.ints("body_bi").duplicate()
 	bi.append_array(slice.ints("tb_%s_bi" % style))
 	var bw := slice.floats("body_bw").duplicate()

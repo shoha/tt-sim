@@ -2665,41 +2665,41 @@
   "gar4_bF": {
    "dtype": "int32",
    "shape": [
-    749,
+    719,
     3
    ]
   },
   "gar4_btri": {
    "dtype": "int32",
    "shape": [
-    404
+    389
    ]
   },
   "gar4_bbary": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     3
    ]
   },
   "gar4_boff": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     3
    ]
   },
   "gar4_bbi": {
    "dtype": "int32",
    "shape": [
-    404,
+    389,
     4
    ]
   },
   "gar4_bbw": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     4
    ]
   },
@@ -2712,69 +2712,69 @@
   "gar4_bcorr_Toy": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     3
    ]
   },
   "gar4_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     3
    ]
   },
   "gar4_bcorr_Stout": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     3
    ]
   },
   "gar4_bcorr_Hulking": {
    "dtype": "float32",
    "shape": [
-    404,
+    389,
     3
    ]
   },
   "gar5_bF": {
    "dtype": "int32",
    "shape": [
-    858,
+    845,
     3
    ]
   },
   "gar5_btri": {
    "dtype": "int32",
    "shape": [
-    450
+    441
    ]
   },
   "gar5_bbary": {
    "dtype": "float32",
    "shape": [
-    450,
+    441,
     3
    ]
   },
   "gar5_boff": {
    "dtype": "float32",
    "shape": [
-    450,
+    441,
     3
    ]
   },
   "gar5_bbi": {
    "dtype": "int32",
    "shape": [
-    450,
+    441,
     4
    ]
   },
   "gar5_bbw": {
    "dtype": "float32",
    "shape": [
-    450,
+    441,
     4
    ]
   },
@@ -2858,19 +2858,19 @@
   "gar5_under_gar4": {
    "dtype": "uint16",
    "shape": [
-    858
+    845
    ]
   },
   "gar4_over_gar5": {
    "dtype": "float32",
    "shape": [
-    404
+    389
    ]
   },
   "gar5_under_gar6": {
    "dtype": "uint16",
    "shape": [
-    858
+    845
    ]
   },
   "gar6_over_gar5": {
@@ -2888,7 +2888,7 @@
   "gar4_over_gar6": {
    "dtype": "float32",
    "shape": [
-    404
+    389
    ]
   },
   "src_dir": {
