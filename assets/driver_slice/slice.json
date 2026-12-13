@@ -563,7 +563,8 @@
     "gar1": "gar0_under_gar1",
     "gar2": "gar0_under_gar2"
    },
-   "over": {}
+   "over": {},
+   "self_crossings": 0
   },
   {
    "name": "boots",
@@ -584,7 +585,8 @@
    },
    "over": {
     "gar0": "gar1_over_gar0"
-   }
+   },
+   "self_crossings": 1272
   },
   {
    "name": "tunic",
@@ -604,7 +606,8 @@
    "under": {},
    "over": {
     "gar0": "gar2_over_gar0"
-   }
+   },
+   "self_crossings": 309
   },
   {
    "name": "robe",
@@ -624,7 +627,8 @@
    "under": {},
    "over": {
     "gar1": "gar3_over_gar1"
-   }
+   },
+   "self_crossings": 1796
   },
   {
    "name": "smock",
@@ -645,7 +649,8 @@
    "over": {
     "gar5": "gar4_over_gar5",
     "gar6": "gar4_over_gar6"
-   }
+   },
+   "self_crossings": 1
   },
   {
    "name": "trews",
@@ -666,7 +671,8 @@
     "gar4": "gar5_under_gar4",
     "gar6": "gar5_under_gar6"
    },
-   "over": {}
+   "over": {},
+   "self_crossings": 0
   },
   {
    "name": "wraps",
@@ -688,7 +694,8 @@
    },
    "over": {
     "gar5": "gar6_over_gar5"
-   }
+   },
+   "self_crossings": 0
   }
  ],
  "test_base": {
