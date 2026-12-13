@@ -4,15 +4,16 @@ extends SceneTree
 ## outfit on every family on the test base, at rest and held in POSES, each figure skinned on the
 ## CPU from its own baked clips (the keys the GPU plays). Three defects, each a count of places:
 ##
-##   poke     a garment vertex under a drawn surface it should sit over (the skin, or a garment
-##            it is worn over: _worn_over) by more than TIE: the cloth sinks in and the surface
-##            shows;
+##   poke     a garment vertex under a drawn surface it should sit over (the skin, or the outward
+##            faces of a garment it is worn over: _worn_over, _outward_faces) by more than TIE:
+##            the cloth sinks in and the surface shows;
 ##   through  a drawn vertex of a lower surface in front of a higher garment's cloth (the cloth
 ##            faces out between TIE and RAY under it, and no cloth lies over it within RAY): the
 ##            skin, or the inner garment, shows through the outer one;
-##   hole     a face hidden as enclosed (skin under the outfit, an inner garment under outer ones)
-##            that some view reaches past every drawn face: back faces are culled, so the view
-##            sees through the figure there.
+##   hole     a face hidden as enclosed (skin under the outfit, an inner garment under outer ones):
+##            back faces are culled, so a view of it sees through the figure.
+## Each counts only where a camera sees it (_seen): a view no lower than any camera's reaches the
+## place past every drawn face.
 ##
 ##   godot --headless --path <project> --script res://tools/driver_slice_qa.gd -- \
 ##       [outfits=robe,viking] [families=Toy,Hulking] [data=<dir>] [budget] [json=<path>]
@@ -20,14 +21,14 @@ extends SceneTree
 ## One line per family and outfit (each pose's poke/through/hole), the three worst bones, then per
 ## outfit and pose the totals. `data=`: an export folder to check instead of the installed assets.
 ## `budget`: exit 1 when any one figure in any pose has more of a defect than BUDGET allows
-## (`budget=poke:12,through:48,hole:12` sets its own), so an export stops on an asset that needs
+## (`budget=poke:8,through:20,hole:8` sets its own), so an export stops on an asset that needs
 ## work. `json=`: the counts as a file. The slice's build (slice/build_slice.py) runs it on each
 ## export and installs the assets only when it passes.
 
 ## The most of each defect one figure may show in one pose: the worst figures of the two outfits
-## that render clean in close-ups (viking, authored; 2026-12-13: poke 11, through 44, hole 9, on
-## Toy and Hulking in battle and punch poses), rounded up.
-const BUDGET := {"poke": 12, "through": 48, "hole": 12}
+## that render clean in close-ups (viking, authored; 2026-12-13, places a camera sees: poke 6 on
+## Stout, through 16 on Toy punching, hole 7 on Hulking and Toy), rounded up.
+const BUDGET := {"poke": 8, "through": 20, "hole": 8}
 
 const REACH := 0.04
 const EPS := 0.002
@@ -37,7 +38,7 @@ const EPS := 0.002
 const TIE := maxf(EPS, DriverSliceFigure.CLOTH_LEAD)
 const CELL := 0.04
 const RAY := 0.03
-## Views of a hidden face: HOLE_DIRS directions over a cone of HOLE_CONE degrees about its normal,
+## Views of a place (_seen): HOLE_DIRS directions over a cone of HOLE_CONE degrees about its normal,
 ## from HOLE_REACH away (the converter's view test uses 16 over 75 degrees within 0.6 m; these
 ## fall between its directions).
 const HOLE_DIRS := 24
@@ -215,11 +216,12 @@ func _measure(
 		for f in drawn:
 			drawn_v[f] = true
 		parts.append({
-			"name": rec.name, "layer": int(rec.layer), "faces": faces, "drawn": drawn,
+			"name": rec.name, "layer": int(rec.layer), "base": base, "faces": faces, "drawn": drawn,
 			"drawn_v": drawn_v.keys()
 		})
 	for i in vn.size():
 		vn[i] = vn[i].normalized()
+	_outward_faces(slice, fig, parts)
 	var space := PhysicsServer3D.space_create()
 	PhysicsServer3D.space_set_active(space, true)
 	var rids := [space]
@@ -252,7 +254,7 @@ func _measure(
 			if _worn_over(garments, q, p):
 				above |= 1 << (TWO_SIDED + q.bit)
 			if _worn_over(garments, p, q):
-				below_faces.append_array(q.faces)
+				below_faces.append_array(q.outward)
 				for k in range(0, q.drawn.size(), 3):
 					below_drawn[Vector3i(q.drawn[k], q.drawn[k + 1], q.drawn[k + 2])] = true
 		# poke: this garment's drawn vertices under a lower drawn surface
@@ -264,6 +266,13 @@ func _measure(
 					continue
 				var k: int = hit[1]
 				if below_drawn.has(Vector3i(below_faces[k], below_faces[k + 1], below_faces[k + 2])):
+					# the surface over it, just above where it sank: seen from some camera?
+					var fa := posed[below_faces[k]]
+					var fn := (
+						(posed[below_faces[k + 1]] - fa).cross(posed[below_faces[k + 2]] - fa).normalized()
+					)
+					if not _seen(st, posed[vi] + fn * (0.002 - float(hit[0])), fn, dirs):
+						continue
 					poke += 1
 					_count(bone_hits, slice.bones[bones[4 * vi]])
 		# through: this surface's drawn vertices in front of a higher garment's cloth
@@ -275,7 +284,7 @@ func _measure(
 				var outward := _ray(st, s, s + n * RAY, above)
 				if outward:
 					continue  # between layers: the outer cloth covers it
-				if _ray(st, s - n * TIE, s - n * RAY, front):
+				if _ray(st, s - n * TIE, s - n * RAY, front) and _seen(st, s + n * 0.002, n, dirs):
 					through += 1
 					_count(bone_hits, slice.bones[bones[4 * vi]])
 		# hole: hidden faces some view reaches
@@ -296,19 +305,41 @@ func _measure(
 				continue
 			nn = nn.normalized()
 			var centre := (a + b + c) / 3.0
-			var basis := _frame(nn)
-			for d in dirs:
-				var dw: Vector3 = basis * d
-				if dw.y < HOLE_LOWEST:
-					continue
-				if not _ray(st, centre + dw * HOLE_REACH, centre + dw * 0.002, 0xFFFF):
-					hole += 1
-					_count(bone_hits, slice.bones[bones[4 * f.x]])
-					break
+			if _seen(st, centre + nn * 0.002, nn, dirs):
+				hole += 1
+				_count(bone_hits, slice.bones[bones[4 * f.x]])
 	for i in range(1, rids.size()):
 		PhysicsServer3D.free_rid(rids[i])  # bodies before their shapes, and both before the space
 	PhysicsServer3D.free_rid(space)
 	return {"poke": poke, "through": through, "hole": hole, "bones": bone_hits}
+
+
+## Per part its faces a garment worn over it must clear (`outward`): the skin's every face; of a
+## garment, the faces turned away from the skin they are bound over, at rest (the converter's
+## garment_convert.lift_over keeps the same faces). A lining (turned toward the skin) lies
+## inside: at a boot's cuff it is often the boot's nearest face to a robe point just outside,
+## which read as sunk under the boot (2026-12-13: 46 of the robe's 123 pokes under the boots).
+static func _outward_faces(slice: DriverSliceData, fig: DriverSliceFigure, parts: Array) -> void:
+	var rest: PackedVector3Array = fig.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var skin: Dictionary = parts[0]
+	var keys := {}
+	for g in slice.index["garments"]:
+		keys[String(g["name"])] = String(g["key"])
+	for p in parts:
+		p["outward"] = p.faces
+		if p.layer <= 0 or not keys.has(p.name) or not slice.index["files"].has(keys[p.name] + "_btri"):
+			continue
+		var btri := slice.ints(keys[p.name] + "_btri")
+		var out := PackedInt32Array()
+		for k in range(0, p.faces.size(), 3):
+			var a := rest[p.faces[k]]
+			var fn := (rest[p.faces[k + 1]] - a).cross(rest[p.faces[k + 2]] - a)
+			var t := 3 * btri[p.faces[k] - int(p.base)]
+			var s := rest[skin.faces[t]]
+			var sn := (rest[skin.faces[t + 1]] - s).cross(rest[skin.faces[t + 2]] - s)
+			if fn.dot(sn) > 0.0:
+				out.append_array([p.faces[k], p.faces[k + 1], p.faces[k + 2]])
+		p["outward"] = out
 
 
 ## Is part a worn over part b? Every garment is over the skin. Between garments the exported
@@ -362,6 +393,22 @@ static func _body(
 	PhysicsServer3D.body_set_collision_layer(body, 1 << bit)
 	PhysicsServer3D.body_set_space(body, space)
 	return [body, shp]
+
+
+## Does some camera see point o on a surface facing n: a view over the cone `dirs` about n, no
+## lower than HOLE_LOWEST, that reaches HOLE_REACH out from o past every drawn face (back faces
+## culled)? A defect no camera sees (inside a floor-length skirt's bell, looking up) is not one:
+## 2026-12-13, most of the robe's pokes and show-through over the boots were there, and the
+## renders showed none.
+static func _seen(st: PhysicsDirectSpaceState3D, o: Vector3, n: Vector3, dirs: Array) -> bool:
+	var basis := _frame(n)
+	for d in dirs:
+		var dw: Vector3 = basis * d
+		if dw.y < HOLE_LOWEST:
+			continue
+		if not _ray(st, o + dw * HOLE_REACH, o, 0xFFFF):
+			return true
+	return false
 
 
 static func _ray(st: PhysicsDirectSpaceState3D, from: Vector3, to: Vector3, mask: int) -> bool:
