@@ -58,6 +58,10 @@ var triangles := 0
 var clip_report: Dictionary = {}
 ## The skin part's every face, drawn or covered, in the mesh's index space and winding (probes).
 var skin_faces := PackedInt32Array()
+## Each part of the mesh, for probes (tools/driver_slice_qa.gd): name, layer (0 the skin, a
+## garment's own, -1 a feature), first vertex, and its every face and drawn faces, counter-clockwise
+## in its own vertex numbering.
+var part_record: Array[Dictionary] = []
 var _clips: DriverSliceClips = null
 ## The test base's surface on this shape (vertices, counter-clockwise faces): what garments bound
 ## to the base evaluate on.
@@ -98,6 +102,7 @@ func _build(slice: DriverSliceData) -> void:
 	mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "Figure"
 	mesh_instance.mesh = parts.commit()
+	part_record = parts.record
 	mesh_instance.skin = _make_skin(slice)
 	mesh_instance.material_override = _material()
 	skeleton.add_child(mesh_instance)
@@ -242,7 +247,9 @@ func _add_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteArray)
 	for fi in parent.size():
 		if cover[parent[fi]] == 0:
 			kept.append_array([faces[3 * fi], faces[3 * fi + 1], faces[3 * fi + 2]])
-	parts.add(verts, faces, kept, slice.ints("body_bi"), slice.floats("body_bw"), "skin", 0.5)
+	parts.add(
+		verts, faces, kept, slice.ints("body_bi"), slice.floats("body_bw"), "skin", 0.5, "skin", 0
+	)
 
 
 ## A part bound to the driver: a garment, or a test-base feature (eyes, brows, ears, hair, thumbs).
@@ -275,7 +282,9 @@ func _add_garment(
 		slice.ints(key + b + "bi"),
 		slice.floats(key + b + "bw"),
 		String(g["slot"]),
-		_slot_v(String(g["name"]))
+		_slot_v(String(g["name"])),
+		String(g["name"]),
+		int(g.get("layer", -1))
 	)
 
 
@@ -421,7 +430,7 @@ func _add_test_body(slice: DriverSliceData, parts: MeshParts, cover: PackedByteA
 	var base := parts.positions.size()
 	for k in range(0, all_faces.size(), 3):
 		skin_faces.append_array([base + all_faces[k], base + all_faces[k + 2], base + all_faces[k + 1]])
-	parts.add(verts, all_faces, drawn, bi, bw, "skin", 0.5)
+	parts.add(verts, all_faces, drawn, bi, bw, "skin", 0.5, "skin", 0)
 	for feature in tb["features"]:
 		if not feature.has("style") or String(feature["style"]) == style:
 			_add_garment(slice, parts, feature)
@@ -501,9 +510,13 @@ class MeshParts:
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
+	## Per part: its name, its layer, its first vertex, every face and the drawn faces (its own
+	## counter-clockwise faces, shared with the caller, not copied): DriverSliceFigure.part_record.
+	var record: Array[Dictionary] = []
 
 	## A part: its vertices, all its faces (for smooth normals), the faces drawn, its top-4
-	## skin weights, its palette slot and v.
+	## skin weights, its palette slot and v, and for probes its name and layer (0 the skin, a
+	## garment's own layer, -1 anything else).
 	func add(
 		verts: PackedVector3Array,
 		all_faces: PackedInt32Array,
@@ -511,9 +524,14 @@ class MeshParts:
 		bi: PackedInt32Array,
 		bw: PackedFloat32Array,
 		slot: String,
-		v: float
+		v: float,
+		part_name := "",
+		layer := -1
 	) -> void:
 		var base := positions.size()
+		record.append(
+			{"name": part_name, "layer": layer, "base": base, "faces": all_faces, "drawn": drawn}
+		)
 		var nrm := PackedVector3Array()
 		nrm.resize(verts.size())
 		for k in range(0, all_faces.size(), 3):

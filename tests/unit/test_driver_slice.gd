@@ -185,6 +185,21 @@ func test_carried_boots_enclose_the_base_foot() -> void:
 	assert_gt(n_hidden, n_foot * 9 / 10, "the boots enclose the foot")
 
 
+## Robe and boots share a declared layer; the export orders them from their bindings (the robe
+## stands farther off the shins), so the boots hide under the skirt and the skirt lifts over them.
+## Unordered, the boots came through the robe behind the calves in every pose.
+func test_same_layer_garments_are_ordered_by_their_shapes() -> void:
+	var garments := {}
+	for g in _slice.index["garments"]:
+		garments[String(g["name"])] = g
+	var robe: Dictionary = garments["robe"]
+	var boots: Dictionary = garments["boots"]
+	assert_eq(int(robe["layer"]), int(boots["layer"]), "one declared layer")
+	assert_true(boots["under"].has(robe["key"]), "the boots are worn under the robe")
+	assert_true(robe["over"].has(boots["key"]), "the robe lifts over the boots")
+	assert_false(robe["under"].has(boots["key"]), "and not the other way round")
+
+
 func test_base_bound_outfits_hide_only_the_skin_they_enclose() -> void:
 	var garments := {}
 	for g in _slice.index["garments"]:

@@ -551,6 +551,7 @@
    "layer": 1,
    "key": "gar0",
    "correctives": {
+    "Toy": "gar0_bcorr_Toy",
     "Heroic": "gar0_bcorr_Heroic"
    },
    "under": {
@@ -566,7 +567,9 @@
    "layer": 2,
    "key": "gar1",
    "correctives": {},
-   "under": {},
+   "under": {
+    "gar3": "gar1_under_gar3"
+   },
    "over": {
     "gar0": "gar1_over_gar0"
    }
@@ -607,7 +610,9 @@
     "Hulking": "gar3_bcorr_Hulking"
    },
    "under": {},
-   "over": {}
+   "over": {
+    "gar1": "gar3_over_gar1"
+   }
   },
   {
    "name": "smock",
@@ -649,7 +654,9 @@
    "layer": 2,
    "key": "gar6",
    "base_only": true,
-   "correctives": {},
+   "correctives": {
+    "Hulking": "gar6_bcorr_Hulking"
+   },
    "under": {
     "gar4": "gar6_under_gar4"
    },
@@ -2282,6 +2289,13 @@
     8022
    ]
   },
+  "gar0_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    414,
+    3
+   ]
+  },
   "gar0_bcorr_Heroic": {
    "dtype": "float32",
    "shape": [
@@ -2838,6 +2852,13 @@
     8022
    ]
   },
+  "gar6_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    177,
+    3
+   ]
+  },
   "gar0_under_gar1": {
    "dtype": "uint16",
    "shape": [
@@ -2860,6 +2881,18 @@
    "dtype": "float32",
    "shape": [
     707
+   ]
+  },
+  "gar1_under_gar3": {
+   "dtype": "uint16",
+   "shape": [
+    965
+   ]
+  },
+  "gar3_over_gar1": {
+   "dtype": "float32",
+   "shape": [
+    2546
    ]
   },
   "gar5_under_gar4": {
