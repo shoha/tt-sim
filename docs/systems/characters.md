@@ -56,7 +56,7 @@ regenerated only by rerunning those spikes.
 
 ## Model
 
-- A garment's only inputs are its mesh on the neutral base at rest, its layer and its role. The
+- A garment's only inputs are its mesh on the neutral base at rest, its layer and its colour. The
   converter clears it on every family at once, weights it from the skin it sits on (a skirt from
   both legs by its angle around the body), and records which views out of each body face it
   blocks; the runtime hides a body face when an outfit blocks every view out of it.
@@ -92,12 +92,22 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
   - *New Garment File* copies the template where you choose and opens it, framed on the base. A file
     in `garments/` is in the build; one anywhere else is work in progress, which the preview shows and
     the build does not take. *Add to Build* saves the open file into `garments/`.
-  - *Garment* edits the active object's `layer`, `role`, `outfits`, and *Rigid* with its *Bone*:
-    the custom properties the intake reads (`authoring.py` has the contract; the template carries
-    it as its README text). *Make Garment* moves the selected meshes into the `garments` collection.
-    Cloth is modelled as one sheet draped over what it is worn over; a hard piece is ticked Rigid,
-    kept 1 to 3 cm clear of the skin and open where the body leaves it (a helmet stops above the
-    jaw), and keeps its Solidify.
+  - *Garment* edits the active object's `layer`, `colour`, and *Rigid* with its *Bone*: the custom
+    properties the intake reads (`authoring.py` has the contract; the template carries it as its
+    README text). *Make Garment* moves the selected meshes into the `garments` collection. The
+    colour names one of the figure's palette colours (main, second, accent, leather, metal), not a
+    colour: each character picks the actual colours, and the preview's C key shows the lineup in
+    several. Files from before 2026-12-14 have `role` (top, bottom, robe, boot, metal), still read:
+    renamed because the names said what a garment was (a "boot" colour for belts and straps, a
+    "robe" one for the accent) rather than which colour it takes. Cloth is modelled as one sheet
+    draped over what it is worn over; a hard piece is ticked Rigid, kept 1 to 3 cm clear of the
+    skin and open where the body leaves it (a helmet stops above the jaw), and keeps its Solidify.
+  - *Outfits* lists every outfit there is (the installed slice's, the live preview's newest, those
+    the file's garments make), each with its garments and ticked when the active garment is worn
+    in it; *New Outfit* makes one, empty or starting with another outfit's garments. They edit the
+    `outfits` property (`name`, or `name:other` for a new outfit starting as a copy of `other`),
+    which was typed by hand before 2026-12-14 with no way to see the outfits there were. An
+    outfit to start as a copy of one there is not is flagged in the panel and the export log.
   - *Start Preview* starts a live session: the preview window, and a background Blender that converts
     the open file and the drop folder's files on each save. The panel shows the status, the
     converter's summary and the QA result. A save shows on all seven families 8 to 20 seconds later

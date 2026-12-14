@@ -3,8 +3,10 @@
 The 3D Viewport's sidebar gets a Garments tab:
 - File: start a garment file from the base template, see whether the open file is in the build (the drop
   folder, tools/character_pipeline/garments) or work in progress, and add it to the build;
-- Garment: the active object's garment settings (layer, role, outfits: the custom properties the intake
-  reads, authoring.py), or make the selected meshes garments;
+- Garment: the active object's garment settings (layer, colour, rigid and bone: the custom properties the
+  intake reads, authoring.py), or make the selected meshes garments;
+- Outfits: the outfits there are (the installed slice's, the live preview's newest, those this file's
+  garments make), each ticked if the active garment is worn in it, and New Outfit;
 - Live preview: start and stop the pipeline's live session (live.py's Session: a background Blender
   converting each save, and the preview window), with its status, report and QA counts here.
 
@@ -13,6 +15,7 @@ pipeline and follows it on every pull. The pipeline is found beside the add-on, 
 """
 import atexit
 import importlib.util
+import json
 import os
 import shutil
 import sys
@@ -32,13 +35,14 @@ bl_info = {
 }
 
 COLLECTION = 'garments'  # the collection the intake reads (authoring.py)
-ROLES = [  # the palette slot a garment takes (export_slice.SLOT)
-    ('top', 'Top', 'Primary colour: tunics, smocks, capes'),
-    ('bottom', 'Bottom', 'Secondary colour: trousers, skirts'),
-    ('boot', 'Boot', 'Leather colour'),
-    ('robe', 'Robe', 'Accent colour'),
-    ('metal', 'Metal', 'Metal colour: armour pieces, buckles'),
+COLOURS = [  # which of the figure's palette colours a garment takes (authoring.COLOURS)
+    ('main', 'Main', "The figure's main cloth colour"),
+    ('second', 'Second', "The figure's second cloth colour"),
+    ('accent', 'Accent', "The figure's accent cloth colour"),
+    ('leather', 'Leather', "The figure's leather colour: boots, belts, straps, gloves"),
+    ('metal', 'Metal', "The figure's metal colour: helmets, armour, buckles"),
 ]
+OLD_ROLES = {'top': 'main', 'bottom': 'second', 'robe': 'accent', 'boot': 'leather', 'metal': 'metal'}
 LAYER_HELP = 'Outward from the skin: 1 trews, 2 wraps, 3 a smock or habit, 4 anything worn over those'
 POLL_S = 0.5
 SUMMARY_LINES = 8
@@ -163,14 +167,21 @@ def _set_layer(ob, value):
     ob['layer'] = int(value)
 
 
-def _get_role(ob):
-    keys = [r[0] for r in ROLES]
-    role = ob.get('role', 'top')
-    return keys.index(role) if role in keys else 0
+def colour_name(ob) -> str:
+    """'colour', else the older 'role' (files from before 2026-12-14), else main."""
+    return str(ob.get('colour', '')) or OLD_ROLES.get(str(ob.get('role', '')), 'main')
 
 
-def _set_role(ob, value):
-    ob['role'] = ROLES[value][0]
+def _get_colour(ob):
+    keys = [c[0] for c in COLOURS]
+    name = colour_name(ob)
+    return keys.index(name) if name in keys else 0
+
+
+def _set_colour(ob, value):
+    ob['colour'] = COLOURS[value][0]
+    if 'role' in ob:
+        del ob['role']
 
 
 def _get_outfits(ob):
@@ -204,6 +215,62 @@ def _set_bone(ob, value):
         ob['bone'] = value.strip()
     elif 'bone' in ob:
         del ob['bone']
+
+
+def parse_outfits(text) -> list:
+    """The 'outfits' property as (outfit, the outfit it starts as a copy of, or '') pairs (authoring.py)."""
+    out = []
+    for entry in str(text).split(','):
+        name, _, like = entry.partition(':')
+        if name.strip():
+            out.append((name.strip(), like.strip()))
+    return out
+
+
+def format_outfits(pairs) -> str:
+    return ', '.join(f'{n}:{like}' if like else n for n, like in pairs)
+
+
+_indexes = {}  # slice.json path -> (its time, its outfits)
+
+
+def _slice_outfits(path) -> dict:
+    """A slice's outfits (name -> garment names), less the preview's own '(alone)' ones; read again only
+    when the file changes."""
+    try:
+        t = os.path.getmtime(path)
+    except OSError:
+        return {}
+    hit = _indexes.get(path)
+    if hit and hit[0] == t:
+        return hit[1]
+    try:
+        with open(path, encoding='utf-8') as f:
+            index = json.load(f)
+        alone = set(index.get('preview_outfits', []))
+        fits = {k: list(v) for k, v in index.get('outfits', {}).items() if k not in alone}
+    except (OSError, ValueError):
+        fits = {}
+    _indexes[path] = (t, fits)
+    return fits
+
+
+def known_outfits() -> dict:
+    """Every outfit there is (name -> its garments): the installed slice's, the live preview's newest,
+    and those this file's garments make or join."""
+    paths = [os.path.join(pipeline_dir(), '..', '..', 'assets', 'driver_slice', 'slice.json')]
+    if _session and _session.state().get('dir'):
+        paths.append(os.path.join(_session.state()['dir'], 'slice.json'))
+    fits = {}
+    for p in paths:
+        fits.update({k: list(v) for k, v in _slice_outfits(os.path.normpath(p)).items()})
+    coll = garments_collection()
+    for g in (coll.all_objects if coll else []):
+        for name, like in parse_outfits(g.get('outfits', '')):
+            names = fits.setdefault(name, list(fits.get(like, [])))
+            if g.name not in names:
+                names.append(g.name)
+    return fits
 
 
 def garments_collection():
@@ -269,7 +336,7 @@ class TTG_OT_add_to_build(bpy.types.Operator):
 
 
 class TTG_OT_make_garment(bpy.types.Operator):
-    """Move the selected meshes into the 'garments' collection, as garments (layer 2 and role Top unless
+    """Move the selected meshes into the 'garments' collection, as garments (layer 2 and colour Main unless
     already set)"""
     bl_idname = 'ttg.make_garment'
     bl_label = 'Make Garment'
@@ -294,10 +361,77 @@ class TTG_OT_make_garment(bpy.types.Operator):
             coll.objects.link(ob)
             if 'layer' not in ob:
                 ob['layer'] = 2
-            if 'role' not in ob:
-                ob['role'] = 'top'
+            if 'colour' not in ob and 'role' not in ob:
+                ob['colour'] = 'main'
             n += 1
         self.report({'INFO'}, f'{n} garment{"s" if n != 1 else ""} made')
+        return {'FINISHED'}
+
+
+class TTG_OT_toggle_outfit(bpy.types.Operator):
+    """Wear the garment in this outfit, or take it out"""
+    bl_idname = 'ttg.toggle_outfit'
+    bl_label = 'Wear in Outfit'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    outfit: StringProperty()
+
+    def execute(self, context):
+        ob = context.active_object
+        pairs = parse_outfits(_get_outfits(ob))
+        if any(n == self.outfit for n, _ in pairs):
+            pairs = [p for p in pairs if p[0] != self.outfit]
+        else:
+            pairs.append((self.outfit, ''))
+        _set_outfits(ob, format_outfits(pairs))
+        return {'FINISHED'}
+
+
+_start_items_kept = []  # Blender needs a dynamic enum's strings kept alive
+NOTHING = ':nothing'  # the "start with nothing" item (an outfit name has no colon)
+
+
+def _start_items(_self, _context):
+    global _start_items_kept
+    fits = known_outfits()
+    _start_items_kept = [(NOTHING, 'Nothing','The new outfit holds only this garment')] + [
+        (n, n, 'Starts with ' + (', '.join(fits[n]) or 'nothing')) for n in sorted(fits)]
+    return _start_items_kept
+
+
+class TTG_OT_new_outfit(bpy.types.Operator):
+    """Make a new outfit and wear the garment in it: empty, or starting with every garment of another outfit"""
+    bl_idname = 'ttg.new_outfit'
+    bl_label = 'New Outfit'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    name: StringProperty(name='Name', description='The new outfit\'s name')
+    start: EnumProperty(name='Start with', items=_start_items,
+                        description='The outfit whose garments the new one starts with (it is not changed)')
+
+    @classmethod
+    def poll(cls, context):
+        return is_garment(context.active_object)
+
+    def invoke(self, context, _event):
+        self.name = ''
+        return context.window_manager.invoke_props_dialog(self, width=360)
+
+    def draw(self, _context):
+        self.layout.prop(self, 'name')
+        self.layout.prop(self, 'start')
+
+    def execute(self, context):
+        name = self.name.strip()
+        if not name or ',' in name or ':' in name:
+            self.report({'ERROR'}, 'Give the outfit a name without commas or colons')
+            return {'CANCELLED'}
+        if name in known_outfits():
+            self.report({'ERROR'}, f"There is an outfit '{name}' already: tick it in the list instead")
+            return {'CANCELLED'}
+        ob = context.active_object
+        like = '' if self.start == NOTHING else self.start
+        _set_outfits(ob, format_outfits(parse_outfits(_get_outfits(ob)) + [(name, like)]))
         return {'FINISHED'}
 
 
@@ -369,6 +503,8 @@ class TTG_PT_garments(bpy.types.Panel):
         layout = self.layout
         self.draw_file(layout.box())
         self.draw_garment(layout.box(), context)
+        if is_garment(context.active_object):
+            self.draw_outfits(layout.box(), context.active_object)
         self.draw_preview(layout.box())
 
     def draw_file(self, box):
@@ -398,16 +534,13 @@ class TTG_PT_garments(bpy.types.Panel):
             if 'layer' not in ob:
                 col.label(text='No layer yet: set one', icon='ERROR')
             col.prop(ob, 'ttg_layer')
-            col.prop(ob, 'ttg_role')
-            col.prop(ob, 'ttg_outfits')
+            col.prop(ob, 'ttg_colour')
             col.separator()
             col.prop(ob, 'ttg_rigid')
             if _get_rigid(ob):
                 col.prop(ob, 'ttg_bone')
                 wrapped(col, 'Kept as modelled, carried by one bone: keep it 1 to 3 cm clear of the skin, '
                              'open where the body leaves it (a helmet stops above the jaw).', 'INFO')
-            if not _get_outfits(ob).strip():
-                wrapped(col, 'In no outfit: the preview shows it alone', 'INFO')
         elif ob and ob.type == 'MESH' and ob.name != 'base':
             box.label(text=f'{ob.name} is not a garment', icon='INFO')
         else:
@@ -419,8 +552,32 @@ class TTG_PT_garments(bpy.types.Panel):
             for g in sorted(coll.all_objects, key=lambda o: o.name):
                 if g.type == 'MESH':
                     rigid = ', rigid' if g.get('rigid', False) else ''
-                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {g.get("role", "top")}{rigid}',
+                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {colour_name(g)}{rigid}',
                               icon='DOT')
+
+    def draw_outfits(self, box, ob):
+        box.label(text=f'Outfits {ob.name} is worn in', icon='OUTLINER_COLLECTION')
+        mine = dict(parse_outfits(_get_outfits(ob)))
+        fits = known_outfits()
+        col = box.column(align=True)
+        for name in sorted(set(fits) | set(mine)):
+            worn = name in mine
+            row = col.row()
+            row.alignment = 'LEFT'
+            op = row.operator(TTG_OT_toggle_outfit.bl_idname, text=name, emboss=False,
+                              icon='CHECKBOX_HLT' if worn else 'CHECKBOX_DEHLT')
+            op.outfit = name
+            others = [g for g in fits.get(name, []) if g != ob.name]
+            like = mine.get(name, '')
+            if like and like not in fits:
+                wrapped(col, f"Starts as a copy of '{like}', which is no outfit: it starts empty", 'ERROR')
+            elif like:
+                wrapped(col, f'A copy of {like}: ' + (', '.join(others) or 'nothing else'), 'BLANK1')
+            else:
+                wrapped(col, 'With ' + (', '.join(others) or 'nothing else'), 'BLANK1')
+        if not mine:
+            wrapped(box, 'In no outfit: the preview shows it alone and no character wears it', 'INFO')
+        box.operator(TTG_OT_new_outfit.bl_idname, icon='ADD')
 
     def draw_preview(self, box):
         box.label(text='Live preview', icon='VIEW_CAMERA')
@@ -478,8 +635,8 @@ class TTG_Preferences(bpy.types.AddonPreferences):
         self.layout.prop(self, 'godot_path')
 
 
-CLASSES = (TTG_OT_new_file, TTG_OT_add_to_build, TTG_OT_make_garment, TTG_OT_preview, TTG_OT_open_log,
-           TTG_PT_garments, TTG_Preferences)
+CLASSES = (TTG_OT_new_file, TTG_OT_add_to_build, TTG_OT_make_garment, TTG_OT_toggle_outfit, TTG_OT_new_outfit,
+           TTG_OT_preview, TTG_OT_open_log, TTG_PT_garments, TTG_Preferences)
 
 
 def register():
@@ -487,8 +644,9 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.Object.ttg_layer = IntProperty(name='Layer', description=LAYER_HELP, min=1, max=6,
                                              get=_get_layer, set=_set_layer)
-    bpy.types.Object.ttg_role = EnumProperty(name='Role', description='The palette slot it takes',
-                                             items=ROLES, get=_get_role, set=_set_role)
+    bpy.types.Object.ttg_colour = EnumProperty(
+        name='Colour', items=COLOURS, get=_get_colour, set=_set_colour,
+        description="Which of the figure's colours it takes: each character picks the actual colours")
     bpy.types.Object.ttg_outfits = StringProperty(
         name='Outfits', get=_get_outfits, set=_set_outfits,
         description="Comma separated: 'name' puts it in that outfit (made if new); 'name:other' makes outfit "
@@ -515,7 +673,7 @@ def unregister():
     for handlers in (bpy.app.handlers.save_post, bpy.app.handlers.load_post):
         if on_file_change in handlers:
             handlers.remove(on_file_change)
-    del bpy.types.Object.ttg_layer, bpy.types.Object.ttg_role, bpy.types.Object.ttg_outfits
+    del bpy.types.Object.ttg_layer, bpy.types.Object.ttg_colour, bpy.types.Object.ttg_outfits
     del bpy.types.Object.ttg_rigid, bpy.types.Object.ttg_bone
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)

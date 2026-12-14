@@ -85,7 +85,7 @@ if SOLID:
     so.offset = 1.0
 ob.modifiers.new('smooth', 'SUBSURF').levels = 1
 ob['layer'] = 4
-ob['role'] = 'boot'  # leather
+ob['colour'] = 'leather'
 ob['outfits'] = f'{NAME}:habit'  # a new outfit: the habit's garments and this
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, '..', NAME + '.blend'))
 print(NAME, 'written')

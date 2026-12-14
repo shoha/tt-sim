@@ -44,7 +44,9 @@ CLIPS = {  # token clip name -> (UAL1 clip, hold the last frame only)
     'punch01': ('Punch_Cross', False), 'spell01': ('Spell_Simple_Shoot', False),
 }
 SLOT = {'skin': 'skin', 'hair': 'hair', 'eye': 'eyes', 'top': 'primary', 'bottom': 'secondary',
-        'boot': 'leather', 'robe': 'accent', 'metal': 'metal'}
+        'boot': 'leather', 'robe': 'accent', 'metal': 'metal',
+        # a modelled garment's colour (authoring.COLOURS); the names above are the scripted garments'
+        'main': 'primary', 'second': 'secondary', 'accent': 'accent', 'leather': 'leather'}
 # Carried garments: smoothing passes over both bodies in the surface transfer (mh.Transfer). After
 # conversion the boot covers all 260 base foot vertices either way; 8 passes show less skin through
 # (robe and viking, 7 families, 5 poses: 143 against 210 with 2 passes) and keep fewer triangles.
@@ -164,6 +166,9 @@ def join_outfits(out_fits, name, fits):
     outfit as a copy of outfit other)."""
     for fit in fits:
         fit, _, like = fit.partition(':')
+        if like and fit not in out_fits and like not in out_fits:
+            print(f"  warning: {name}: outfit '{fit}' is to start as a copy of '{like}', which is no outfit "
+                  f"(there are {', '.join(sorted(out_fits))}): it starts empty")
         out_fits.setdefault(fit, [n for n in out_fits.get(like, []) if n != name] if like else [])
         if name not in out_fits[fit]:
             out_fits[fit].append(name)

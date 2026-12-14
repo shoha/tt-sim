@@ -15,10 +15,16 @@ section edits these):
 - the object's name is the garment's name (unique across the slice);
 - custom property 'layer' (int, required): its layer, outward from the skin (trews 1, wraps 2, a
   smock or habit 3, anything worn over those 4);
-- custom property 'role' (optional, default 'top'): the palette slot (top, bottom, boot, robe, metal);
-- custom property 'outfits' (optional), comma separated: 'name' puts the garment in outfit name (made if
-  new); 'name:other' makes outfit name as a copy of outfit other (authored.OUTFITS or the store outfits)
-  and puts the garment in it;
+- custom property 'colour' (optional, default 'main'): which of the figure's palette colours it takes:
+  main, second, accent (cloth colours), leather or metal. The figure picks the actual colour of each
+  (its recipe, from the kit's colour sets), so one garment shows in every colour a character can have.
+  Files from before 2026-12-14 have 'role' instead, read as its colour (top main, bottom second, robe
+  accent, boot leather);
+- custom property 'outfits' (optional): the outfits the garment is worn in, comma separated. An entry
+  'name' puts it in outfit name (made if there is none); 'name:other' makes outfit name start as a
+  copy of outfit other (another garment's, authored.OUTFITS or the store outfits) and adds the garment.
+  The add-on edits this as a list of the outfits there are, with a New Outfit button; a garment in no
+  outfit is shown alone by the preview and worn by no character;
 - custom property 'rigid' (optional, default off): a hard piece (helmet, pauldron, buckle, horns), kept
   exactly as modelled and carried by one bone: it scales with that bone on each family and never bends.
   Model it clear of the skin (1 to 3 cm for a helmet) and open where the body leaves it (a helmet stops
@@ -52,6 +58,8 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, 'authoring', 'base_template.blend')
 GARMENTS = os.path.join(HERE, 'garments')
+COLOURS = ('main', 'second', 'accent', 'leather', 'metal')  # export_slice.SLOT maps each to a palette slot
+OLD_ROLES = {'top': 'main', 'bottom': 'second', 'robe': 'accent', 'boot': 'leather', 'metal': 'metal'}
 
 import numpy as np  # noqa: E402
 
@@ -94,7 +102,7 @@ def make_template(base, fams: dict, examples: list, path: str = TEMPLATE) -> Non
     sc.collection.children.link(cx)
     for name, role, layer, P, F in examples:
         g = _mesh_object(bpy, name, P, F, cx)
-        g['layer'], g['role'] = layer, role
+        g['layer'], g['colour'] = layer, OLD_ROLES[role]
     sc.view_layers[0].layer_collection.children['examples'].exclude = True
     sc.collection.children.link(bpy.data.collections.new('garments'))
     t = bpy.data.texts.new('README')
@@ -115,12 +123,34 @@ def make_template(base, fams: dict, examples: list, path: str = TEMPLATE) -> Non
     bpy.ops.wm.save_as_mainfile(filepath=path)
 
 
+def colour_of(props, where: str = '') -> str:
+    """A garment's colour from its custom properties: 'colour', else the older 'role', else main."""
+    c = str(props.get('colour', '')) or OLD_ROLES.get(str(props.get('role', '')), '') or 'main'
+    if c not in COLOURS:
+        raise ValueError(f"{where}colour '{c}' is not one of {', '.join(COLOURS)}")
+    return c
+
+
+def parse_outfits(text: str) -> list:
+    """The 'outfits' property as (outfit, the outfit it starts as a copy of, or '') pairs."""
+    out = []
+    for entry in str(text).split(','):
+        name, _, like = entry.partition(':')
+        if name.strip():
+            out.append((name.strip(), like.strip()))
+    return out
+
+
+def format_outfits(pairs: list) -> str:
+    return ', '.join(f'{n}:{like}' if like else n for n, like in pairs)
+
+
 def garment_files(folder: str = GARMENTS) -> list:
     return sorted(glob.glob(os.path.join(folder, '*.blend')))
 
 
 def load_garments(folder: str = GARMENTS) -> list:
-    """(name, role, layer, points, faces, outfits, file, opts) for each garment in the folder's .blend files,
+    """(name, colour, layer, points, faces, outfits, file, opts) for each garment in the folder's .blend files,
     points in the kit frame, modifiers and transforms applied, triangulated; opts {'rigid': bool, 'bone':
     the carrying bone a rigid piece names, else None}."""
     return [g for path in garment_files(folder) for g in load_file(path)]
@@ -167,9 +197,10 @@ def load_file(path: str) -> list:
                 used = np.unique(F)
                 remap = np.full(len(V), -1, np.int64)
                 remap[used] = np.arange(len(used))
-                outfits = [s.strip() for s in str(ob.get('outfits', '')).split(',') if s.strip()]
+                outfits = [f'{n}:{like}' if like else n for n, like in parse_outfits(ob.get('outfits', ''))]
                 opts = {'rigid': rigid, 'bone': str(ob['bone']) if rigid and str(ob.get('bone', '')) else None}
-                out.append((ob.name, str(ob.get('role', 'top')), int(ob['layer']), to_kit(V[used]), remap[F],
+                colour = colour_of(ob, f"{os.path.basename(path)}: garment '{ob.name}': ")
+                out.append((ob.name, colour, int(ob['layer']), to_kit(V[used]), remap[F],
                             outfits, os.path.basename(path), opts))
             bpy.context.scene.collection.children.unlink(coll)
     finally:
