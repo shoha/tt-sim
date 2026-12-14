@@ -586,6 +586,17 @@
    "over": {
     "gar0": "gar1_over_gar0"
    },
+   "lift_left": {
+    "pants": {
+     "Neutral": 5,
+     "Storybook": 5,
+     "Toy": 19,
+     "Heroic": 5,
+     "Willow": 4,
+     "Stout": 10,
+     "Hulking": 3
+    }
+   },
    "self_crossings": 1272
   },
   {
@@ -606,6 +617,17 @@
    "under": {},
    "over": {
     "gar0": "gar2_over_gar0"
+   },
+   "lift_left": {
+    "pants": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 5,
+     "Heroic": 0,
+     "Willow": 11,
+     "Stout": 0,
+     "Hulking": 3
+    }
    },
    "self_crossings": 309
   },
@@ -628,6 +650,17 @@
    "over": {
     "gar1": "gar3_over_gar1"
    },
+   "lift_left": {
+    "boots": {
+     "Neutral": 85,
+     "Storybook": 82,
+     "Toy": 107,
+     "Heroic": 75,
+     "Willow": 91,
+     "Stout": 93,
+     "Hulking": 67
+    }
+   },
    "self_crossings": 1796
   },
   {
@@ -649,6 +682,26 @@
    "over": {
     "gar5": "gar4_over_gar5",
     "gar6": "gar4_over_gar6"
+   },
+   "lift_left": {
+    "trews": {
+     "Neutral": 5,
+     "Storybook": 7,
+     "Toy": 7,
+     "Heroic": 7,
+     "Willow": 9,
+     "Stout": 11,
+     "Hulking": 13
+    },
+    "wraps": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 0,
+     "Heroic": 0,
+     "Willow": 0,
+     "Stout": 0,
+     "Hulking": 0
+    }
    },
    "self_crossings": 1
   },
@@ -699,6 +752,17 @@
    "over": {
     "gar5": "gar6_over_gar5"
    },
+   "lift_left": {
+    "trews": {
+     "Neutral": 11,
+     "Storybook": 12,
+     "Toy": 15,
+     "Heroic": 11,
+     "Willow": 14,
+     "Stout": 12,
+     "Hulking": 19
+    }
+   },
    "self_crossings": 0
   },
   {
@@ -723,6 +787,26 @@
     "gar5": "gar7_over_gar5",
     "gar6": "gar7_over_gar6"
    },
+   "lift_left": {
+    "trews": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 0,
+     "Heroic": 0,
+     "Willow": 0,
+     "Stout": 0,
+     "Hulking": 1
+    },
+    "wraps": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 0,
+     "Heroic": 0,
+     "Willow": 0,
+     "Stout": 0,
+     "Hulking": 0
+    }
+   },
    "self_crossings": 26
   },
   {
@@ -740,11 +824,44 @@
     "Stout": "gar8_bcorr_Stout",
     "Hulking": "gar8_bcorr_Hulking"
    },
+   "source_stamp": "8033cb8f8d96b76b8331468d2ff05f25f78d2785",
+   "outfits_declared": [
+    "capelet:habit"
+   ],
    "under": {},
    "over": {
     "gar5": "gar8_over_gar5",
     "gar6": "gar8_over_gar6",
     "gar7": "gar8_over_gar7"
+   },
+   "lift_left": {
+    "trews": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 0,
+     "Heroic": 0,
+     "Willow": 0,
+     "Stout": 0,
+     "Hulking": 0
+    },
+    "wraps": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 0,
+     "Heroic": 0,
+     "Willow": 0,
+     "Stout": 0,
+     "Hulking": 0
+    },
+    "habit": {
+     "Neutral": 0,
+     "Storybook": 0,
+     "Toy": 6,
+     "Heroic": 0,
+     "Willow": 0,
+     "Stout": 1,
+     "Hulking": 1
+    }
    },
    "self_crossings": 0
   }
