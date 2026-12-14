@@ -19,7 +19,7 @@ import sys
 
 import bpy
 from bpy.app.handlers import persistent
-from bpy.props import EnumProperty, IntProperty, StringProperty
+from bpy.props import BoolProperty, EnumProperty, IntProperty, StringProperty
 
 bl_info = {
     'name': 'tt-sim garments',
@@ -182,6 +182,28 @@ def _set_outfits(ob, value):
         ob['outfits'] = value
     elif 'outfits' in ob:
         del ob['outfits']
+
+
+def _get_rigid(ob):
+    return bool(ob.get('rigid', False))
+
+
+def _set_rigid(ob, value):
+    if value:
+        ob['rigid'] = True
+    elif 'rigid' in ob:
+        del ob['rigid']
+
+
+def _get_bone(ob):
+    return str(ob.get('bone', ''))
+
+
+def _set_bone(ob, value):
+    if value.strip():
+        ob['bone'] = value.strip()
+    elif 'bone' in ob:
+        del ob['bone']
 
 
 def garments_collection():
@@ -378,6 +400,12 @@ class TTG_PT_garments(bpy.types.Panel):
             col.prop(ob, 'ttg_layer')
             col.prop(ob, 'ttg_role')
             col.prop(ob, 'ttg_outfits')
+            col.separator()
+            col.prop(ob, 'ttg_rigid')
+            if _get_rigid(ob):
+                col.prop(ob, 'ttg_bone')
+                wrapped(col, 'Kept as modelled, carried by one bone: keep it 1 to 3 cm clear of the skin, '
+                             'open where the body leaves it (a helmet stops above the jaw).', 'INFO')
             if not _get_outfits(ob).strip():
                 wrapped(col, 'In no outfit: the preview shows it alone', 'INFO')
         elif ob and ob.type == 'MESH' and ob.name != 'base':
@@ -390,7 +418,8 @@ class TTG_PT_garments(bpy.types.Panel):
             col = box.column(align=True)
             for g in sorted(coll.all_objects, key=lambda o: o.name):
                 if g.type == 'MESH':
-                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {g.get("role", "top")}',
+                    rigid = ', rigid' if g.get('rigid', False) else ''
+                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {g.get("role", "top")}{rigid}',
                               icon='DOT')
 
     def draw_preview(self, box):
@@ -464,6 +493,14 @@ def register():
         name='Outfits', get=_get_outfits, set=_set_outfits,
         description="Comma separated: 'name' puts it in that outfit (made if new); 'name:other' makes outfit "
                     "name as a copy of outfit other and puts it there")
+    bpy.types.Object.ttg_rigid = BoolProperty(
+        name='Rigid', get=_get_rigid, set=_set_rigid,
+        description='A hard piece (helmet, pauldron, buckle): kept exactly as modelled and carried by one bone, '
+                    'instead of fitted to the body like cloth')
+    bpy.types.Object.ttg_bone = StringProperty(
+        name='Bone', get=_get_bone, set=_set_bone,
+        description="The bone that carries it, e.g. head, upperarm_l, spine_03 (empty: the bone the skin "
+                    "under it follows most)")
     bpy.app.handlers.save_post.append(on_file_change)
     bpy.app.handlers.load_post.append(on_file_change)
     bpy.app.timers.register(tick, first_interval=POLL_S, persistent=True)
@@ -479,5 +516,6 @@ def unregister():
         if on_file_change in handlers:
             handlers.remove(on_file_change)
     del bpy.types.Object.ttg_layer, bpy.types.Object.ttg_role, bpy.types.Object.ttg_outfits
+    del bpy.types.Object.ttg_rigid, bpy.types.Object.ttg_bone
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)

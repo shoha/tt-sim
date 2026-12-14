@@ -30,7 +30,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import export_slice as ex  # noqa: E402
-from export_slice import np, garment_convert, authoring  # noqa: E402
+from export_slice import np, authoring  # noqa: E402
 
 POLL_S = 0.3
 SETTLE_S = 0.4  # a file must keep its size and time this long (a save in progress is not read)
@@ -195,6 +195,10 @@ class Watcher:
             if g['name'] not in changed:
                 continue
             cv = self.converted[g['key']]
+            if getattr(cv, 'rigid', False):
+                out.append(f"{g['name']}: rigid, carried by {cv.bone}, {len(cv.F)} triangles kept as modelled")
+                out.append(f"  vertices inside the body: {places(cv.report.get('inside', {}))}")
+                continue
             # its own part of the log: from its header line to the next garment's
             head = f"{g['name']} (modelled on the base"
             start = next((i for i, line in enumerate(log) if line.startswith(head)), len(log))
@@ -235,8 +239,8 @@ class Watcher:
         keys = {g['key'] for g in old}
         gone = {g['name'] for g in old} - set(names)
         for n in list(files):
-            if any(n.startswith(k + '_b') or n.endswith('_' + k) or n.startswith(k + '_under_')
-                   or n.startswith(k + '_over_') for k in keys):
+            if any(n.startswith(k + '_b') or n.startswith(k + '_r') or n.endswith('_' + k)
+                   or n.startswith(k + '_under_') or n.startswith(k + '_over_') for k in keys):
                 del files[n]
         for g in garments:
             for d in ('under', 'over'):
@@ -250,12 +254,12 @@ class Watcher:
                 alone.discard(fit)
         index['garments'] = garments = [g for g in garments if g['name'] not in gone]
         used = {int(g['key'][3:]) for g in garments}
-        for gname, role, layer, P, Fg, fits, _ in loaded:
+        for gname, role, layer, P, Fg, fits, _, opts in loaded:
             prev = by_name.get(gname)
             key = prev['key'] if prev else f'gar{next(k for k in range(len(used) + 1) if k not in used)}'
             used.add(int(key[3:]))
             print(gname, f'(modelled on the base: {file})')
-            cv = garment_convert.convert_garment(P, Fg, layer, self.base, self.fams, poses=self.poses)
+            cv = ex.convert(P, Fg, layer, opts, self.base, self.fams, self.poses)
             ex.write_base(put, key, cv)
             self.converted[key] = cv
             rec = ex.record(gname, file, role, layer, key, cv, fits, ex.stamp(file, path))

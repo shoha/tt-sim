@@ -102,8 +102,19 @@ def neck_plug(drv):
     return V, F, w * w * (3 - 2 * w)
 
 
+def convert(P, F, layer, opts, base, fams, poses):
+    """One modelled garment: a rigid piece as modelled (garment_convert.rigid_piece), else cloth."""
+    if opts.get('rigid'):
+        return garment_convert.rigid_piece(P, F, base, fams, opts.get('bone'))
+    return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses)
+
+
 def write_base(put, key, cv):
-    """A garment's arrays on the test base (put(name, array, dtype) writes one)."""
+    """A garment's arrays on the test base (put(name, array, dtype) writes one). A rigid piece: its vertices
+    as modelled (neutral frame) and faces, carried at runtime by its record's bone."""
+    if getattr(cv, 'rigid', False):
+        put(key + '_rV', cv.P, '<f4'); put(key + '_rF', cv.F, '<i4')
+        return
     put(key + '_bF', cv.F, '<i4')
     put(key + '_btri', cv.tri, '<i4'); put(key + '_bbary', cv.bary, '<f4'); put(key + '_boff', cv.off, '<f4')
     put(key + '_bbi', cv.bi, '<i4'); put(key + '_bbw', cv.bw, '<f4')
@@ -118,6 +129,9 @@ def read_base(folder, g, files) -> 'garment_convert.Converted':
         f = files[name]
         return np.fromfile(os.path.join(folder, name + '.bin'), f['dtype']).reshape(f['shape'])
     key = g['key']
+    if g.get('rigid'):
+        return garment_convert.RigidPiece(get(key + '_rV').astype(np.float64), get(key + '_rF').astype(np.int64),
+                                          g['bone'], {})
     corr = {fam: get(n).astype(np.float64) for fam, n in g.get('correctives', {}).items()}
     return garment_convert.Converted(get(key + '_bF').astype(np.int64), get(key + '_btri').astype(np.int64),
                                      get(key + '_bbary').astype(np.float64), get(key + '_boff').astype(np.float64),
@@ -133,9 +147,12 @@ def stamp(name, path=None) -> str:
 
 
 def record(name, source, role, layer, key, cv, fits=None, src_stamp=None) -> dict:
-    """A base-only garment's index entry."""
-    g = {'name': name, 'source': source, 'slot': SLOT[role], 'layer': layer, 'key': key, 'base_only': True,
-         'correctives': {f: f'{key}_bcorr_{f}' for f in cv.corr}}
+    """A base-only garment's index entry (a rigid piece's names its bone and has no correctives)."""
+    g = {'name': name, 'source': source, 'slot': SLOT[role], 'layer': layer, 'key': key, 'base_only': True}
+    if getattr(cv, 'rigid', False):
+        g['rigid'], g['bone'] = True, cv.bone
+    else:
+        g['correctives'] = {f: f'{key}_bcorr_{f}' for f in cv.corr}
     if src_stamp is not None:
         g['source_stamp'] = src_stamp
         g['outfits_declared'] = list(fits or [])
@@ -165,6 +182,8 @@ def layer_pairs(put, garments, converted, out_fits, base, fams, poses, involving
                 g, h = by_name[gi], by_name[hi]
                 if g is h or h['key'] in g['under'] or g['key'] in h['under'] or h['layer'] < g['layer']:
                     continue
+                if g.get('rigid') or h.get('rigid'):
+                    continue  # a rigid piece neither hides nor lifts cloth: it is modelled clear of it
                 if involving is not None and gi not in involving and hi not in involving:
                     continue
                 cv_g, cv_h = converted[g['key']], converted[h['key']]
@@ -338,10 +357,10 @@ def main(out):
         put_base(key, cv)
         garments.append(record(name, 'authored on the test base', role, layer, key, cv))
     # Garments modelled by hand on the base (authoring.py: the template, the drop folder), read as they are.
-    for name, role, layer, P, Fg, fits, path in authoring.load_garments():
+    for name, role, layer, P, Fg, fits, path, opts in authoring.load_garments():
         key = f'gar{len(garments)}'
         print(name, f'(modelled on the base: {path})')
-        cv = garment_convert.convert_garment(P, Fg, layer, base, fams, poses=poses)
+        cv = convert(P, Fg, layer, opts, base, fams, poses)
         put_base(key, cv)
         garments.append(record(name, path, role, layer, key, cv, fits, stamp(path)))
         join_outfits(out_fits, name, fits)

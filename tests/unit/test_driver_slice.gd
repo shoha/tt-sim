@@ -384,3 +384,63 @@ func test_robe_covers_the_body_under_it() -> void:
 	assert_lt(robe.triangles, bare.triangles - 500, "covered body triangles are not drawn")
 	bare.free()
 	robe.free()
+
+
+## A rigid piece (garment_convert.py "rigid pieces", the "rigid" index entry) is drawn as modelled,
+## carried by its bone's map on each family (no bending: every distance in it scales by one
+## factor), skinned to that bone alone, and hides none of the skin. The piece is injected into a
+## private copy of the slice: a small cap of six points round the neutral head.
+func test_rigid_piece_is_carried_by_its_bone() -> void:
+	var slice := DriverSliceData.new()
+	assert_true(slice.read(DriverSliceData.DEFAULT_ROOT), "the slice reads")
+	var head := int(slice.bone_index["head"])
+	var c := slice.drv_h[head] + Vector3(0.0, 0.12, 0.01)
+	var pts := PackedVector3Array()
+	for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.BACK, Vector3.FORWARD]:
+		pts.append(c + d * Vector3(0.11, 0.06, 0.12))
+	var faces := PackedInt32Array(
+		[0, 2, 4, 2, 1, 4, 1, 3, 4, 3, 0, 4, 2, 0, 5, 1, 2, 5, 3, 1, 5, 0, 3, 5]
+	)
+	slice._cache["v:rig_rV"] = pts
+	slice._cache["i:rig_rF"] = faces
+	slice.index["garments"].append(
+		{
+			"name": "rigcap",
+			"key": "rig",
+			"slot": "metal",
+			"layer": 4,
+			"base_only": true,
+			"rigid": true,
+			"bone": "head"
+		}
+	)
+	slice.index["outfits"]["rigtest"] = ["rigcap"]
+	var factors := []
+	for family in ["Willow", "Hulking"]:
+		var recipe := {"families": {family: 1.0}, "base": "test"}
+		var bare := DriverSliceFigure.build(slice, recipe.merged({"outfit": ""}))
+		var fig := DriverSliceFigure.build(slice, recipe.merged({"outfit": "rigtest"}))
+		var rec: Dictionary = {}
+		for r in fig.part_record:
+			if r.name == "rigcap":
+				rec = r
+		assert_false(rec.is_empty(), "%s draws the rigid piece" % family)
+		var arrays := fig.mesh_instance.mesh.surface_get_arrays(0)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+		var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
+		var carried := fig.shape.carry(head, pts)
+		var base := int(rec.base)
+		for i in pts.size():
+			assert_almost_eq(verts[base + i], carried[i], Vector3.ONE * 1e-5, "carried by the head")
+			assert_eq(bones[4 * (base + i)], head, "skinned to the head")
+			assert_almost_eq(weights[4 * (base + i)], 1.0, 1e-6, "alone")
+		var f := verts[base].distance_to(verts[base + 1]) / pts[0].distance_to(pts[1])
+		for pair in [[2, 3], [4, 5], [0, 2], [1, 5]]:
+			var d := verts[base + pair[0]].distance_to(verts[base + pair[1]])
+			assert_almost_eq(d / pts[pair[0]].distance_to(pts[pair[1]]), f, 1e-4, "not bent")
+		factors.append(f)
+		assert_eq(fig.part_record[0].drawn.size(), bare.part_record[0].drawn.size(), "hides no skin")
+		bare.free()
+		fig.free()
+	assert_ne(factors[0], factors[1], "scaled with each family's head")

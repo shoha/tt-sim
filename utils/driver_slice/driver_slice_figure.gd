@@ -207,6 +207,8 @@ static func _enclosed(slice: DriverSliceData, outfit: Array) -> PackedByteArray:
 	var all := (1 << int(slice.index["test_base"].get("view_dirs", 16))) - 1
 	var acc := PackedInt32Array()
 	for g in outfit:
+		if g.get("rigid", false):
+			continue  # a rigid piece hides nothing (_add_rigid)
 		var m := slice.raw(String(g["key"]) + "_bvis")
 		if acc.is_empty():
 			acc.resize(m.size() / 2)
@@ -264,6 +266,9 @@ func _add_garment(
 	slice: DriverSliceData, parts: MeshParts, g: Dictionary, on_base := false, outfit := []
 ) -> void:
 	var key := String(g["key"])
+	if g.get("rigid", false):
+		_add_rigid(slice, parts, g, outfit)
+		return
 	var b := "_b" if on_base else "_"
 	var tri := slice.ints(key + b + "tri")
 	var bary := slice.vec3(key + b + "bary")
@@ -287,6 +292,34 @@ func _add_garment(
 		drawn,
 		slice.ints(key + b + "bi"),
 		slice.floats(key + b + "bw"),
+		String(g["slot"]),
+		_slot_v(String(g["name"])),
+		String(g["name"]),
+		int(g.get("layer", -1)),
+		_rank(g, outfit)
+	)
+
+
+## A rigid piece (a helmet, a pauldron: garment_convert.py "rigid pieces"): its vertices as
+## modelled on the neutral base, carried by its bone's map (as accents are) and skinned to that
+## bone alone, so it scales with the bone on each family and never bends. It hides no skin and no
+## cloth (it is modelled clear of both).
+func _add_rigid(slice: DriverSliceData, parts: MeshParts, g: Dictionary, outfit: Array) -> void:
+	var key := String(g["key"])
+	var bone := int(slice.bone_index[String(g["bone"])])
+	var verts := shape.carry(bone, slice.vec3(key + "_rV"))
+	var faces := slice.ints(key + "_rF")
+	var bi := PackedInt32Array()
+	var bw := PackedFloat32Array()
+	for i in verts.size():
+		bi.append_array([bone, 0, 0, 0])
+		bw.append_array([1.0, 0.0, 0.0, 0.0])
+	parts.add(
+		verts,
+		faces,
+		faces,
+		bi,
+		bw,
 		String(g["slot"]),
 		_slot_v(String(g["name"])),
 		String(g["name"]),

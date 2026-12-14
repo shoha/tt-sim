@@ -18,7 +18,14 @@ section edits these):
 - custom property 'role' (optional, default 'top'): the palette slot (top, bottom, boot, robe, metal);
 - custom property 'outfits' (optional), comma separated: 'name' puts the garment in outfit name (made if
   new); 'name:other' makes outfit name as a copy of outfit other (authored.OUTFITS or the store outfits)
-  and puts the garment in it.
+  and puts the garment in it;
+- custom property 'rigid' (optional, default off): a hard piece (helmet, pauldron, buckle, horns), kept
+  exactly as modelled and carried by one bone: it scales with that bone on each family and never bends.
+  Model it clear of the skin (1 to 3 cm for a helmet) and open where the body leaves it (a helmet stops
+  above the jaw); Solidify stays on. Custom property 'bone' (optional) names the bone, else the bone the
+  skin under it is most weighted to is used (the head, for a helmet). Cloth is never rigid: a sphere
+  converted as cloth, through the face and below the jaw, had vertices shoot 4 to 10 cm out of shape
+  (garment_convert, "rigid pieces").
 Modifiers are applied as they show in the viewport, transforms too, except Solidify: cloth is drawn as one
 sheet, and a 4 mm Solidify simplified to the converter's 4.5 cm edges crossed itself in 273 of 582 faces
 (2026-12-13), so the intake leaves it off. Which way a sheet's faces point does not matter either (the
@@ -113,8 +120,9 @@ def garment_files(folder: str = GARMENTS) -> list:
 
 
 def load_garments(folder: str = GARMENTS) -> list:
-    """(name, role, layer, points, faces, outfits, file) for each garment in the folder's .blend files,
-    points in the kit frame, modifiers and transforms applied, triangulated."""
+    """(name, role, layer, points, faces, outfits, file, opts) for each garment in the folder's .blend files,
+    points in the kit frame, modifiers and transforms applied, triangulated; opts {'rigid': bool, 'bone':
+    the carrying bone a rigid piece names, else None}."""
     return [g for path in garment_files(folder) for g in load_file(path)]
 
 
@@ -135,7 +143,9 @@ def load_file(path: str) -> list:
                     continue
                 if 'layer' not in ob:
                     raise ValueError(f"{os.path.basename(path)}: garment '{ob.name}' has no 'layer' property")
-                solid = [m for m in ob.modifiers if m.type == 'SOLIDIFY' and m.show_viewport]
+                rigid = bool(ob.get('rigid', False))
+                # cloth is drawn as one sheet (Solidify left off); a rigid piece is kept as modelled
+                solid = [] if rigid else [m for m in ob.modifiers if m.type == 'SOLIDIFY' and m.show_viewport]
                 for m in solid:
                     m.show_viewport = False
                 if solid:
@@ -158,8 +168,9 @@ def load_file(path: str) -> list:
                 remap = np.full(len(V), -1, np.int64)
                 remap[used] = np.arange(len(used))
                 outfits = [s.strip() for s in str(ob.get('outfits', '')).split(',') if s.strip()]
+                opts = {'rigid': rigid, 'bone': str(ob['bone']) if rigid and str(ob.get('bone', '')) else None}
                 out.append((ob.name, str(ob.get('role', 'top')), int(ob['layer']), to_kit(V[used]), remap[F],
-                            outfits, os.path.basename(path)))
+                            outfits, os.path.basename(path), opts))
             bpy.context.scene.collection.children.unlink(coll)
     finally:
         for coll in dst.collections:

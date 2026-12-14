@@ -73,9 +73,12 @@ class BaseMesh:
         extra = np.einsum('nk,nka->na', self.bary, tv) + np.einsum('nab,nb->na', fr, self.off)
         return np.concatenate([self.kit.OP(drv_V), extra])
 
+    def shape(self, name: str) -> 'cd.Shape':
+        """The driver deformed into family `name` (its bones' maps carry rigid pieces: RigidPiece)."""
+        return cd.Shape(self.drv, cd.mix_params({name: 1.0}), smooth=SMOOTH_PASSES, fit=FIT_MU)
+
     def family(self, name: str) -> np.ndarray:
-        sh = cd.Shape(self.drv, cd.mix_params({name: 1.0}), smooth=SMOOTH_PASSES, fit=FIT_MU)
-        return self.on(sh.V)
+        return self.on(self.shape(name).V)
 
 
 def _bvh(V, F):
@@ -691,6 +694,67 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
             break
     log(f'  crossing itself: {len(self_crossings(P, Fg))} face pairs')
     return P, Fg
+
+
+# ---- rigid pieces
+#
+# A hard piece (a helmet, a pauldron, a buckle, horns) is not cloth: the steps above (push-out, binding to
+# the nearest skin, the family envelope, weights from the skin around it) bend it to the body, and a part
+# standing off the skin, bound to a far triangle, swings out on other families. Tested 2026-12-14 on a
+# quadsphere helmet converted as cloth: 18 of its 98 vertices sat inside the head, one ended 0.37 m from the
+# triangle it was bound to, and it bent up to 0.10 m on the other families beyond their uniform scale.
+# A rigid piece is kept exactly as modelled and carried by one bone, the way the runtime carries the driver's
+# own accents (DriverSliceShape.carry): it scales with that bone's map on each family and moves with it in
+# every pose, so it never bends. Nothing is pushed or masked: it is modelled clear of the skin, and the
+# report counts the vertices that end up inside each family's body.
+
+class RigidPiece:
+    """A garment kept as modelled (P, F in the kit frame on the neutral base), carried by one bone."""
+    rigid = True
+
+    def __init__(self, P: np.ndarray, F: np.ndarray, bone: str, report: dict):
+        self.P, self.F, self.bone, self.report = P, F, bone, report
+
+    def rest(self, base=None) -> np.ndarray:
+        """The piece on the neutral base: as modelled."""
+        return self.P
+
+
+def carrying_bone(P: np.ndarray, base: BaseMesh) -> str:
+    """The bone a rigid piece goes with: the one the skin nearest its vertices is most weighted to."""
+    from mathutils import Vector
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(base.V))
+    for i, v in enumerate(base.V):
+        kd.insert(Vector(v), i)
+    kd.balance()
+    total = np.zeros(len(base.drv.bones))
+    for p in P:
+        i = kd.find(Vector(p))[1]
+        np.add.at(total, base.wi[i], base.ww[i])
+    return base.drv.bones[int(total.argmax())]
+
+
+def rigid_piece(P: np.ndarray, F: np.ndarray, base: BaseMesh, families: dict, bone: str | None = None,
+                log=print) -> RigidPiece:
+    """P, F: the piece on the neutral base. `bone`: the carrying bone, else the one carrying_bone finds."""
+    from mathutils import Vector
+    if bone is None:
+        bone = carrying_bone(P, base)
+    elif bone not in base.drv.index:
+        raise ValueError(f"no bone '{bone}' (bones: {', '.join(base.drv.bones)})")
+    inside = {}
+    for name, Vf in families.items():
+        Q = P if name == 'Neutral' else base.shape(name).carry(bone, P)
+        body = _bvh(Vf, base.F)
+        n = 0
+        for q in Q:
+            loc, nor = body.find_nearest(Vector(q))[:2]
+            n += (Vector(q) - loc).dot(nor) < 0
+        inside[name] = int(n)
+    log(f'  rigid: carried by {bone}, kept as modelled ({len(F)} triangles); '
+        f'vertices inside the body {inside}')
+    return RigidPiece(np.asarray(P, np.float64), np.asarray(F, np.int64), bone, {'bone': bone, 'inside': inside})
 
 
 def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, families: dict,

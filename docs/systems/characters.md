@@ -60,6 +60,14 @@ regenerated only by rerunning those spikes.
   converter clears it on every family at once, weights it from the skin it sits on (a skirt from
   both legs by its angle around the body), and records which views out of each body face it
   blocks; the runtime hides a body face when an outfit blocks every view out of it.
+- A rigid piece (custom property `rigid`: a helmet, a pauldron, a buckle) skips all of that: it is
+  kept exactly as modelled and carried by one bone (`bone`, else the bone the skin under it is most
+  weighted to), the way the runtime carries accents (`DriverSliceShape.carry`), so it scales with
+  that bone on each family and never bends. Its index entry has `rigid` and `bone` and its arrays
+  are `<key>_rV` and `<key>_rF`; it hides no skin and takes no part in cloth layer pairs, so it is
+  modelled clear of both. The converter reports its vertices inside each family's body. Why: a
+  quadsphere helmet converted as cloth (2026-12-14), passing through the face and below the jaw,
+  had vertices bound 0.37 m from their triangle and bent 4 to 10 cm on the other families.
 - The build installs an export only when no figure in any pose goes over the QA budget; `--force`
   installs anyway. The store robe has been over budget in 43 places since before the move
   (DESIGN.md rule 25), so today's build needs `--force`.
@@ -84,9 +92,12 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
   - *New Garment File* copies the template where you choose and opens it, framed on the base. A file
     in `garments/` is in the build; one anywhere else is work in progress, which the preview shows and
     the build does not take. *Add to Build* saves the open file into `garments/`.
-  - *Garment* edits the active object's `layer`, `role` and `outfits`: the custom properties the
-    intake reads (`authoring.py` has the contract; the template carries it as its README text). *Make
-    Garment* moves the selected meshes into the `garments` collection.
+  - *Garment* edits the active object's `layer`, `role`, `outfits`, and *Rigid* with its *Bone*:
+    the custom properties the intake reads (`authoring.py` has the contract; the template carries
+    it as its README text). *Make Garment* moves the selected meshes into the `garments` collection.
+    Cloth is modelled as one sheet draped over what it is worn over; a hard piece is ticked Rigid,
+    kept 1 to 3 cm clear of the skin and open where the body leaves it (a helmet stops above the
+    jaw), and keeps its Solidify.
   - *Start Preview* starts a live session: the preview window, and a background Blender that converts
     the open file and the drop folder's files on each save. The panel shows the status, the
     converter's summary and the QA result. A save shows on all seven families 8 to 20 seconds later
@@ -103,6 +114,9 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
 
 - `tests/unit/test_driver_slice.gd`: a family blend lands on its height, the pelvis where the Python
   reference puts it, and a recipe builds a skinned figure with its clips.
+- `test_driver_slice.gd` `test_rigid_piece_is_carried_by_its_bone`: a rigid piece injected into a
+  private copy of the slice is drawn at its bone's carry on Willow and Hulking, unbent, skinned to
+  the head alone, and hides no skin.
 - `tools/driver_slice_qa.gd`: the garment QA, run by the build on every export.
 - `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`).
 
