@@ -669,7 +669,8 @@
    },
    "under": {
     "gar4": "gar5_under_gar4",
-    "gar6": "gar5_under_gar6"
+    "gar6": "gar5_under_gar6",
+    "gar7": "gar5_under_gar7"
    },
    "over": {},
    "self_crossings": 0
@@ -690,12 +691,35 @@
     "Hulking": "gar6_bcorr_Hulking"
    },
    "under": {
-    "gar4": "gar6_under_gar4"
+    "gar4": "gar6_under_gar4",
+    "gar7": "gar6_under_gar7"
    },
    "over": {
     "gar5": "gar6_over_gar5"
    },
    "self_crossings": 0
+  },
+  {
+   "name": "habit",
+   "source": "authored on the test base",
+   "slot": "accent",
+   "layer": 3,
+   "key": "gar7",
+   "base_only": true,
+   "correctives": {
+    "Storybook": "gar7_bcorr_Storybook",
+    "Toy": "gar7_bcorr_Toy",
+    "Heroic": "gar7_bcorr_Heroic",
+    "Willow": "gar7_bcorr_Willow",
+    "Stout": "gar7_bcorr_Stout",
+    "Hulking": "gar7_bcorr_Hulking"
+   },
+   "under": {},
+   "over": {
+    "gar5": "gar7_over_gar5",
+    "gar6": "gar7_over_gar6"
+   },
+   "self_crossings": 26
   }
  ],
  "test_base": {
@@ -866,6 +890,11 @@
    "smock",
    "trews",
    "wraps"
+  ],
+  "habit": [
+   "trews",
+   "wraps",
+   "habit"
   ]
  },
  "clips": {
@@ -3053,6 +3082,95 @@
     3
    ]
   },
+  "gar7_bF": {
+   "dtype": "int32",
+   "shape": [
+    2031,
+    3
+   ]
+  },
+  "gar7_btri": {
+   "dtype": "int32",
+   "shape": [
+    1049
+   ]
+  },
+  "gar7_bbary": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_boff": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_bbi": {
+   "dtype": "int32",
+   "shape": [
+    1049,
+    4
+   ]
+  },
+  "gar7_bbw": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    4
+   ]
+  },
+  "gar7_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
+   ]
+  },
+  "gar7_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
+  "gar7_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    1049,
+    3
+   ]
+  },
   "gar0_under_gar1": {
    "dtype": "uint16",
    "shape": [
@@ -3123,6 +3241,30 @@
    "dtype": "float32",
    "shape": [
     389
+   ]
+  },
+  "gar5_under_gar7": {
+   "dtype": "uint16",
+   "shape": [
+    845
+   ]
+  },
+  "gar7_over_gar5": {
+   "dtype": "float32",
+   "shape": [
+    1049
+   ]
+  },
+  "gar6_under_gar7": {
+   "dtype": "uint16",
+   "shape": [
+    325
+   ]
+  },
+  "gar7_over_gar6": {
+   "dtype": "float32",
+   "shape": [
+    1049
    ]
   },
   "src_dir": {
