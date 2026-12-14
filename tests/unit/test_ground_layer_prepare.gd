@@ -86,7 +86,7 @@ func test_a_prepared_surface_is_bound_before_its_first_dab() -> void:
 	terrain.prepare_surfaces(PackedStringArray([surface, surface, before[0], "no_such_surface"]))
 	assert_true(binding.is_preparing())
 	var steps := GroundLayerArrays.KINDS.size() + (1 if _built(surface) else 0)
-	assert_eq(_finish(binding), steps, "one step per map, and one for a built surface's colour")
+	assert_eq(_finish(binding), steps, "one step per map, and one for a built surface's color")
 	var prepared := before.duplicate()
 	prepared.append(surface)
 	assert_eq(terrain.ground_layers(), prepared, "appended once, after the bound list")

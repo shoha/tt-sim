@@ -8,7 +8,7 @@ extends RefCounted
 ## The record holds only the kind (`Settlement.boundary`: "" for none, WALL, LOW_WALL or HEDGE),
 ## drawn by the Dress from the character and the seed (kind_for): a hill fort is always walled, a
 ## market town keeps a low wall on two seeds in three, a farming hamlet a hedge on one in two, a
-## harbour town and a modern town none. Everything else is derived on every peer from the record
+## harbor town and a modern town none. Everything else is derived on every peer from the record
 ## and the map:
 ##
 ## - The line (ring_of): the convex hull of the street's standing lots (their yards included), of
@@ -30,18 +30,18 @@ const HEDGE := "hedge"
 const KINDS: Array[String] = [WALL, LOW_WALL, HEDGE]
 ## Per character: the kind its villages are bounded by and `skip`: none on one seed in `skip`
 ## (0: always). Not every village is walled (the suite's no-sameness rule). A kit not listed
-## (harbour town; modern town, a town of kerbs and front gardens) has no boundary.
+## (harbor town; modern town, a town of curbs and front gardens) has no boundary.
 const KIT_RULES := {
 	"hill_fort_village": {"kind": WALL, "skip": 0},
 	"market_town": {"kind": LOW_WALL, "skip": 3},
 	"farming_hamlet": {"kind": HEDGE, "skip": 2},
 }
-## A stone kind's height and its gate piers' (metres), low and broad like the yards' walls.
+## A stone kind's height and its gate piers' (meters), low and broad like the yards' walls.
 ## A 0.6 m low wall was a hairline at home zoom (bounds_look round 1).
 const HEIGHT_M := {WALL: 1.0, LOW_WALL: 0.75}
 const PIER_HEIGHT_M := {WALL: 1.55, LOW_WALL: 1.2}
 const PIER_LENGTH_M := 0.7
-## The line stands this far outside the hull (metres) and is sampled this often.
+## The line stands this far outside the hull (meters) and is sampled this often.
 const MARGIN_M := 2.0
 const STEP_M := 0.5
 ## The street enters the hull widened this far past its road's edge on both sides, so a street

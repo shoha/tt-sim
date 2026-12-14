@@ -129,7 +129,7 @@ func test_frontage_gap_road_paint_and_bridge_width_agree_with_the_profile() -> v
 			)
 
 
-func test_a_modern_street_paves_both_pavements_from_kerb_to_facade() -> void:
+func test_a_modern_street_paves_both_pavements_from_curb_to_facade() -> void:
 	var doc := _doc_with_street(_modern, 8.4)
 	var plan := _plan(doc, "modern_town")
 	var ground := ProcgenSettlement.ground_of(ProcgenSettlement.kit_named("modern_town"))
@@ -137,13 +137,13 @@ func test_a_modern_street_paves_both_pavements_from_kerb_to_facade() -> void:
 	assert_eq(pavement.size(), 2, "one band each side of a straight street")
 	var sides := {}
 	for stroke in pavement:
-		assert_eq(stroke["surface"], ground["door_path"], "the kit's kerb paving, no new slot")
+		assert_eq(stroke["surface"], ground["door_path"], "the kit's curb paving, no new slot")
 		var from: Vector2 = stroke["from"]
 		var to: Vector2 = stroke["to"]
 		assert_almost_eq(from.y, to.y, 0.01, "along the street")
 		var inner := absf(from.y) - float(stroke["radius"])
 		var cover := absf(from.y) + float(stroke["radius"]) / SettlementGround.EDGE_REACH
-		assert_almost_eq(inner, 4.3, 0.15, "its soft edge reaches the kerb")
+		assert_almost_eq(inner, 4.3, 0.15, "its soft edge reaches the curb")
 		assert_gte(cover, 8.3, "its full cover reaches the facade")
 		sides[signf(from.y)] = true
 	assert_eq(sides.size(), 2, "both sides")

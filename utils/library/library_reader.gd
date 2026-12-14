@@ -91,6 +91,7 @@ static func read(sources: Dictionary) -> Dictionary:
 			)
 			if def.is_empty():
 				continue
+			with_current_keys(def)
 			if check_biome(def, file_name, errors, warnings):
 				(result["biomes"] as Array[Dictionary]).append({"file": file_name, "def": def})
 	if have_files:
@@ -432,6 +433,34 @@ static func _check_stats(library: Dictionary, result: Dictionary, warnings: Arra
 # ---- biomes/*.json ----
 
 
+## `def` (a parsed biome-def) with the keys its rules spelled the British way before 2026-12-14
+## renamed (in place; returned): `keep_colour` -> `keep_color`, in every rule, in a rule's own
+## season overrides and in each season's rule overrides. A rule that has both keeps `keep_color`.
+static func with_current_keys(def: Dictionary) -> Dictionary:
+	var overrides: Array[Dictionary] = []
+	for rule: Variant in def.get("rules", []) if def.get("rules") is Array else []:
+		if rule is Dictionary:
+			overrides.append(rule)
+			var own: Variant = (rule as Dictionary).get("seasons")
+			if own is Dictionary:
+				for season: Variant in own:
+					if (own as Dictionary)[season] is Dictionary:
+						overrides.append((own as Dictionary)[season])
+	for season: Variant in def.get("seasons", []) if def.get("seasons") is Array else []:
+		var over: Variant = (season as Dictionary).get("overrides") if season is Dictionary else null
+		var rules: Variant = (over as Dictionary).get("rules") if over is Dictionary else null
+		if rules is Dictionary:
+			for key: Variant in rules:
+				if (rules as Dictionary)[key] is Dictionary:
+					overrides.append((rules as Dictionary)[key])
+	for rule in overrides:
+		if rule.has("keep_colour"):
+			if not rule.has("keep_color"):
+				rule["keep_color"] = rule["keep_colour"]
+			rule.erase("keep_colour")
+	return def
+
+
 ## Checks a parsed biome-def; true when it is usable. `file_name` is the file under biomes/.
 static func check_biome(
 	def: Dictionary, file_name: String, errors: Array[String], warnings: Array[String]
@@ -550,7 +579,7 @@ static func _check_rule(
 	_check_query(rule.get("query"), label, errors, warnings)
 
 
-## The checks of a rule's value fields (numbers, response, align, keep_colour, pattern, clump,
+## The checks of a rule's value fields (numbers, response, align, keep_color, pattern, clump,
 ## habit), for a whole rule and for a season's override of some of them (BiomeSeasons.check).
 static func check_rule_values(
 	rule: Dictionary, label: String, errors: Array[String], warnings: Array[String]
@@ -568,8 +597,8 @@ static func check_rule_values(
 	_check_number(rule, "avoid_bare", 0.0, 1.0, true, label, errors)
 	if rule.get("align") != null and not _one_of(rule.get("align"), LibraryContracts.ALIGNS):
 		errors.append("%s: align must be upright or normal" % label)
-	if rule.get("keep_colour") != null and not rule.get("keep_colour") is bool:
-		errors.append("%s: keep_colour must be true or false" % label)
+	if rule.get("keep_color") != null and not rule.get("keep_color") is bool:
+		errors.append("%s: keep_color must be true or false" % label)
 	for object_field in ["pattern", "clump"]:
 		if rule.get(object_field) != null and not rule.get(object_field) is Dictionary:
 			errors.append("%s: %s must be an object or null" % [label, object_field])

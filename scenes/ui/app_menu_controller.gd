@@ -79,7 +79,7 @@ func _on_level_editor_button_pressed() -> void:
 ## Called from the button press or externally (e.g. from the edit drawer via Root).
 ##
 ## `level_path` names a saved level to edit, as the title screen's per-card Edit action
-## does. Empty (the default) keeps the original behaviour: edit whichever level is
+## does. Empty (the default) keeps the original behavior: edit whichever level is
 ## currently playing, if any.
 func open_level_editor(level_path: String = "") -> void:
 	# Only GM can access the level editor

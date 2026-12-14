@@ -8,7 +8,7 @@ extends Resource
 ## the procedure. Every peer ships the same book, so nothing about it travels over the network.
 ##
 ## Each layer is a TILE-sized RGBA8 Image with its mips, and stores what the draw thresholds, not
-## colours: R the flame field (0.5 at the edge), G the heat (the colour ramp's input), B the
+## colors: R the flame field (0.5 at the edge), G the heat (the color ramp's input), B the
 ## sparks, A a soft halo. `layers` holds every sequence's drawings in turn (sequence k's drawing
 ## d at k * drawings + d), then one tiling tear layer at `tear_layer` (the last): R and G a
 ## pattern of creases and ridges the draw adds to the field and the heat at a few times the
@@ -21,7 +21,7 @@ extends Resource
 ## drawings, in the tile's UV (left, top, right, bottom; top-left origin), one entry a sequence;
 ## the shader's array holds MAX_SEQUENCES, so its binder pads it.
 ##
-## Images rather than a Texture2DArray, because Images serialise from a headless packer run.
+## Images rather than a Texture2DArray, because Images serialize from a headless packer run.
 ## The runtime builds the GPU array once with create_texture() (the mips come from the Images,
 ## so no CPU mip work at load). `format` names the bake's binary layout ("TTFSIM02") and
 ## `source_sha256` the .bin the packer read, so a re-bake can be told from the shipped book.

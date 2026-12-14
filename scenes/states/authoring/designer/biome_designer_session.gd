@@ -32,7 +32,7 @@ signal focus_changed(rule_key: String)
 ## What the ground strip and the look editor write to changed (a season id, "" for every season).
 signal edit_target_changed(season: String)
 
-enum State { IDLE, WAITING, REGENERATING, CANCELLED }
+enum State { IDLE, WAITING, REGENERATING, CANCELED }
 
 ## Seconds after the last edit before the draft is compiled (a slider drag settles).
 const DEBOUNCE_SEC := 0.12
@@ -163,7 +163,7 @@ func cancel() -> void:
 	if made == null or state != State.REGENERATING:
 		return
 	ScatterRefresh.cancel(made)
-	state = State.CANCELLED
+	state = State.CANCELED
 	progress_changed.emit(state, progress())
 
 
@@ -301,7 +301,7 @@ func _on_model_changed(_reason: String) -> void:
 		_ground_hash = ground
 		_ground_pending = true
 		_ground_left = GROUND_DEBOUNCE_SEC
-	if state == State.IDLE or state == State.CANCELLED:
+	if state == State.IDLE or state == State.CANCELED:
 		state = State.WAITING
 		progress_changed.emit(state, progress())
 	set_process(true)
@@ -367,7 +367,7 @@ func _apply() -> Dictionary:
 
 
 ## Bakes the ground look again when a painted biome's look changed since the last time (one GPU
-## pass over the map, GroundLookBake.sync; the grass binds the new tuft and mass colours). Returns
+## pass over the map, GroundLookBake.sync; the grass binds the new tuft and mass colors). Returns
 ## true when the zone shapes the scatter reads moved too, so the plants that stand on them are
 ## generated again.
 func _refresh_look() -> bool:

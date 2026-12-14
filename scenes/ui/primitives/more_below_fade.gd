@@ -2,10 +2,10 @@ class_name MoreBelowFade
 extends Control
 
 ## A band over the foot of a PaneStack that says more of the pane on show waits below: the
-## surface colour rising from clear to nearly solid, with a small down chevron in it, so the row
+## surface color rising from clear to nearly solid, with a small down chevron in it, so the row
 ## the foot cuts reads as continuing and not as clipped. It shows only while the pane can scroll
 ## further and goes at the end of the scroll (UI_TASTE round 2: Place and Biome cut their last
-## tile row with only ScrollFade's soft mask to say so). Solid colours only, no texture. It eases
+## tile row with only ScrollFade's soft mask to say so). Solid colors only, no texture. It eases
 ## in and out over UiMotion.FEEDBACK_IN_S, and cuts under Reduce motion. It takes no input.
 ##
 ## Owned by a PaneStack (PaneStack.more_below_fade); it reads the stack's current pane's scroll.
@@ -22,12 +22,12 @@ const CHEVRON_PX := 16.0
 
 ## Returns the ScrollContainer on show, for a list outside a PaneStack (see above).
 var source: Callable
-## The colour role the band rises to (the surface the list stands on).
+## The color role the band rises to (the surface the list stands on).
 var band_role: StringName = ThemeColors.SURFACE
 ## Draw the down chevron for a `source` list too (Paint's swatch window, which has no footer More
 ## below to say it; critic r3 P2-2). A stack's band always draws it.
 var chevron: bool = false
-## Draw the chevron centred just under the band's foot, in the gap below the list, instead of
+## Draw the chevron centered just under the band's foot, in the gap below the list, instead of
 ## inside the band: over a slider row the band's chevron sat on its knob (the Visuals card).
 var chevron_below: bool = false
 
@@ -118,11 +118,11 @@ func _draw() -> void:
 		return
 	var tint := ThemeColors.of(self, ThemeColors.TEXT_SOFT)
 	tint.a = _amount
-	# The chevron points right; a quarter turn about its centre points it down.
-	var centre := Vector2(size.x / 2.0, size.y - CHEVRON_PX * 0.75)
+	# The chevron points right; a quarter turn about its center points it down.
+	var center := Vector2(size.x / 2.0, size.y - CHEVRON_PX * 0.75)
 	if chevron_below:
-		centre.y = size.y + CHEVRON_PX * 0.5
-	draw_set_transform(centre, PI / 2.0, Vector2.ONE)
+		center.y = size.y + CHEVRON_PX * 0.5
+	draw_set_transform(center, PI / 2.0, Vector2.ONE)
 	draw_texture_rect(
 		glyph,
 		Rect2(Vector2(-CHEVRON_PX, -CHEVRON_PX) / 2.0, Vector2(CHEVRON_PX, CHEVRON_PX)),

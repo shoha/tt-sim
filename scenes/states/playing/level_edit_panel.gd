@@ -134,7 +134,7 @@ var _has_map_defaults: bool = false
 var _has_map_sky: bool = false
 ## Whether every PropertyRow shows its numeric chip. Persisted per user.
 var _values_visible: bool = false
-## True once a live edit has been made and neither saved nor cancelled.
+## True once a live edit has been made and neither saved nor canceled.
 ## Only mark_clean() clears it -- reopening the drawer does not.
 var _dirty: bool = false
 ## The live "discard changes" prompt, while one is on screen. Kept so a second
@@ -485,7 +485,7 @@ func _mark_dirty() -> void:
 
 
 ## A changed pane's rail item takes the lake dot (it says what is, C5) and a tooltip that
-## names the state in words, since a dot alone is colour as the only cue.
+## names the state in words, since a dot alone is color as the only cue.
 func _on_pane_changed(id: StringName) -> void:
 	_mark_dirty()
 	set_rail_badge(id, true)

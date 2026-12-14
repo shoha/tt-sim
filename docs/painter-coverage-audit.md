@@ -55,9 +55,9 @@ classes marked no or partial below are still Classic. The look is nonetheless th
 | Splash, ripple, dust, sparkle bursts (`splash_burst`, `dust_burst`, `sparkle_burst`, water_zone) | no | no | no look switch in these scripts |
 | Fire: event puffs, smoke, ground burn | yes | yes | `FireVariants` edits of the three shaders; painted ground takes the fire bake (`mirror_glow`); painted trees burn |
 | Fire flames (`fire_flames`) | shared | yes | already a 12 Hz flipbook, same in both by decision |
-| Sky, sun, ambient, glow, fog colour | yes | yes | `PainterScene`: painter_sky, five moods; fog presence stays the preset's |
+| Sky, sun, ambient, glow, fog color | yes | yes | `PainterScene`: painter_sky, five moods; fog presence stays the preset's |
 | Eye-view sky and skirt fade | yes | yes | `EyeSky`, `skirt_backdrop.gd` reads the painted sky |
-| Weather particles and fog overlay (rain, snow) | no | no | `weather_renderer.gd` has no look switch; only the fog colour follows the mood |
+| Weather particles and fog overlay (rain, snow) | no | no | `weather_renderer.gd` has no look switch; only the fog color follows the mood |
 | Indoor and effect presets (indoor_neutral, both dungeons, cave, tavern, underwater, hell, ethereal, none, bright_editor) | none | no | `MOOD_FOR_PRESET` maps them to "": the whole level always draws Classic |
 | Pack tokens | yes | yes | `TokenToon`, its own Settings row (`token_shading`, default painted), same in both looks |
 | Avatar tokens (figurine) | shared | yes | `avatar_figure` shader, one form for both looks |
@@ -86,7 +86,7 @@ classes marked no or partial below are still Classic. The look is nonetheless th
    `PainterSurfaces` and `PainterTrees`.
 5. **Weather and bursts (M, only while active).** Rain and snow particles, splash, dust and sparkle
    bursts have no painted form; falling snow over a painted winter is the most visible. Small
-   shader cards, but the look judgement (stepped, brush-edged particles) is the work.
+   shader cards, but the look judgment (stepped, brush-edged particles) is the work.
 
 Below the line: round and profile roofs and Taper pieces (M, a few landmarks, needs procgen
 records), panes and metal (L, by design), user-library fallbacks (L), grid and selection overlays

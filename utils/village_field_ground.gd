@@ -18,7 +18,7 @@ extends RefCounted
 ##   (WallGeometry.row_lots). covers_building() is the test SettlementEditor refuses a field by and
 ##   the Village tool's ghost shows a refusal by; a field may brush a wall by BUILDING_GRACE_M.
 
-## The strips' spacing across the disc and how far inside the rim they stop (metres).
+## The strips' spacing across the disc and how far inside the rim they stop (meters).
 const CLEAR_PITCH_M := 2.0
 const CLEAR_INSET_M := 0.5
 ## A field's rim may reach this far over a building's wall before the field is refused.

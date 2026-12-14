@@ -4,7 +4,7 @@ extends "res://tests/net/enet_live_edits.gd"
 ## perfaudit net harness's view of what each live map edit costs on the wire. The scenario runs
 ## as enet_live_edits does; the counting peer wraps the ENet peer on the first frame it
 ## appears, before any client has connected, and a counting window closes at every phase
-## change, labelled with the phase it covered and the op index (NETW and NETM lines in each
+## change, labeled with the phase it covered and the op index (NETW and NETM lines in each
 ## role's log), so an op's bytes sit in the host's brushing / op windows of its index.
 ##
 ## Run (headless, own worktree user folder, its own port):

@@ -160,7 +160,7 @@ func test_a_finished_map_is_reported_held_and_the_next_one_starts() -> void:
 	assert_eq(_streamer.requests.back(), [FEN, "map", true])
 
 
-func test_a_map_that_leaves_the_shelf_is_cancelled() -> void:
+func test_a_map_that_leaves_the_shelf_is_canceled() -> void:
 	_prefetch.step([_ref(MILL), _ref(FEN)], "", "")
 	_streamer.progress(MILL, "map", 3, 10, 9000)
 	_prefetch.step([_ref(FEN)], "", "")

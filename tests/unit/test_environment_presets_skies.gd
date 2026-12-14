@@ -5,7 +5,7 @@ extends GutTest
 ## is missing), and sky rotation follows the sun only for HDRI keys.
 
 const HDRI_KEYS := ["clear_day", "cloudy", "overcast", "morning", "sunset", "dusk", "storm"]
-const COLOURS := [
+const COLORS := [
 	"sky_top_color", "sky_horizon_color", "ground_horizon_color", "ground_bottom_color"
 ]
 
@@ -18,8 +18,8 @@ func test_hdri_entries_point_at_shipped_files_with_sane_numbers() -> void:
 			assert_true(ResourceLoader.exists(entry[field]), "%s %s" % [key, field])
 		assert_between(float(entry["sun_azimuth_deg"]), 0.0, 360.0, key)
 		assert_between(float(entry["energy"]), 0.05, 4.0, key)
-		for colour in COLOURS:
-			assert_true(entry.has(colour), "%s keeps %s for the fallback" % [key, colour])
+		for color in COLORS:
+			assert_true(entry.has(color), "%s keeps %s for the fallback" % [key, color])
 		assert_false(String(entry["description"]).is_empty(), key + " described")
 	assert_false(EnvironmentPresets.is_hdri_sky("night_sky"))
 	assert_false(EnvironmentPresets.is_hdri_sky(""))

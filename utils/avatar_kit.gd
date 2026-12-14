@@ -4,7 +4,7 @@ extends RefCounted
 ## The avatar kit consumer (docs/ASSET_PIPELINE.md section 10): loads figurine's kit from
 ## res://assets/avatar_kit/ and assembles a figure from a recipe.
 ##
-## A kit is kit.json (parts, palette, face sheet, colour sets, skeleton, proportions,
+## A kit is kit.json (parts, palette, face sheet, color sets, skeleton, proportions,
 ## stances), skeleton.glb (the armature and the one-key stance clips), a GLB per part and the
 ## face sheet and mask. Every GLB is loaded as the imported PackedScene through
 ## ResourceLoader, which is what an exported pack holds (section 9 "Import path"); kit.json is
@@ -20,10 +20,10 @@ extends RefCounted
 ##   this figure's proportions);
 ## - hides: the body's surfaces are its regions, each named by its material, and every
 ##   region a chosen part `hides` is left out of the body's mesh but for its one-ring buffer
-##   at a boundary where a neighbour still shows (mesh_without; one cached mesh per set);
+##   at a boundary where a neighbor still shows (mesh_without; one cached mesh per set);
 ## - proportions also drive the parts' blend shapes (kit.json `shapes`): the plus-size body
 ##   from `build` and the five body attributes (frame, shoulders, hips, chest, waist), whose
-##   weights are signed about the modelled body at 0.5;
+##   weights are signed about the modeled body at 0.5;
 ## - a hat's `hair_mode` applies to the hair the same way (hair_trim): its `hat_trim`
 ##   regions are left out under a trimming hat, the whole hair under a hiding one;
 ## - optional slots (hat, cloak, gear) may be empty; a figure is built from whatever the
@@ -212,7 +212,7 @@ func resolve(recipe: Dictionary) -> Dictionary:
 		. resolve(
 			recipe,
 			parts_by_slot,
-			manifest.get("colour_sets", {}),
+			manifest.get("color_sets", {}),
 			face_counts(),
 			manifest.get("proportions", {}),
 			stance_names(),
@@ -317,7 +317,7 @@ static func _rest_matches(a: Transform3D, b: Transform3D) -> bool:
 ## The part's mesh with the regions named in `hidden` left out (a surface per region); the
 ## whole mesh when nothing of it is hidden. A hidden region keeps its one-ring buffer (section
 ## 10 "Regions and hiding"): of the runs its kit entry's `region_rings` lists, those `keep`
-## names at a boundary whose neighbour still shows (kept_runs), so a garment's opening never
+## names at a boundary whose neighbor still shows (kept_runs), so a garment's opening never
 ## shows a hollow edge; the surface's index buffer is filtered to those runs and a surface with
 ## nothing kept is dropped. Surfaces that are not hidden stay whole. Cached per part and
 ## region set.
@@ -366,8 +366,8 @@ func mesh_without(part_id: String, hidden: Array) -> ArrayMesh:
 
 
 ## The runs ([start, count] triangle ranges) of a hidden region that stay visible: from its
-## `region_rings` entry (`runs` and `keep`, the latter [run, [neighbour regions]]), each kept
-## run whose neighbours include a region not in `hidden` (`head` is never hidden). A region
+## `region_rings` entry (`runs` and `keep`, the latter [run, [neighbor regions]]), each kept
+## run whose neighbors include a region not in `hidden` (`head` is never hidden). A region
 ## without an entry keeps nothing (a kit from before the buffer drops it whole).
 static func kept_runs(ring: Dictionary, hidden: PackedStringArray) -> Array:
 	var runs: Array = ring.get("runs", [])
@@ -376,8 +376,8 @@ static func kept_runs(ring: Dictionary, hidden: PackedStringArray) -> Array:
 		var run := int(entry[0])
 		if run < 0 or run >= runs.size():
 			continue
-		for neighbour in entry[1]:
-			if not hidden.has(String(neighbour)):
+		for neighbor in entry[1]:
+			if not hidden.has(String(neighbor)):
 				out.append(runs[run])
 				break
 	return out
@@ -447,7 +447,7 @@ func build_figure(recipe: Dictionary) -> Node3D:
 		mi.skin = cache.skin(shape, part_id, part.skin)
 		sk.add_child(mi)
 		mi.skeleton = NodePath("..")
-		mi.material_override = cache.material(part_id, resolved.colours, resolved.face)
+		mi.material_override = cache.material(part_id, resolved.colors, resolved.face)
 		apply_blend_shapes(mi, weights)
 	return figure
 
@@ -488,13 +488,13 @@ static func apply_blend_shapes(mi: MeshInstance3D, weights: Dictionary) -> void:
 			mi.set_blend_shape_value(index, float(weights[name]))
 
 
-## Gives a built figure the colours and face cells of `recipe` (resolved), swapping its parts'
+## Gives a built figure the colors and face cells of `recipe` (resolved), swapping its parts'
 ## materials (cached, so a repeat is a lookup). The parts, proportions and stance are left as
 ## built; the caller rebuilds when those change. Updates the figure's "avatar_recipe".
 func apply_look(figure: Node3D, recipe: Dictionary) -> void:
 	var resolved := _restyle(figure, recipe)
 	for mi in figure_parts(figure):
-		mi.material_override = cache.material(String(mi.name), resolved.colours, resolved.face)
+		mi.material_override = cache.material(String(mi.name), resolved.colors, resolved.face)
 
 
 ## Stands a built figure in `recipe`'s stance (resolved), keeping its parts and proportions.
@@ -511,12 +511,12 @@ func apply_stance(figure: Node3D, recipe: Dictionary) -> void:
 		)
 
 
-## The figure's resolved recipe with `recipe`'s colours, face and stance resolved in, stored.
+## The figure's resolved recipe with `recipe`'s colors, face and stance resolved in, stored.
 func _restyle(figure: Node3D, recipe: Dictionary) -> Dictionary:
 	var built: Dictionary = figure.get_meta("avatar_recipe", {})
 	var fresh := resolve(recipe)
 	var out := built.duplicate(true)
-	for key in ["colours", "face", "stance"]:
+	for key in ["colors", "face", "stance"]:
 		out[key] = fresh[key]
 	figure.set_meta("avatar_recipe", out)
 	return out

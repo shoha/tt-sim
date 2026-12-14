@@ -26,7 +26,7 @@ var tip: Vector2 = Vector2.INF
 var height: float = 0.0
 
 
-## The capture spacing for a line `half_width` metres wide. Pure.
+## The capture spacing for a line `half_width` meters wide. Pure.
 static func spacing(half_width: float) -> float:
 	return maxf(StrokePath.DECIMATE_M, half_width * WIDTH_DECIMATE)
 
@@ -37,7 +37,7 @@ static func long_enough(drawn: PackedVector2Array) -> bool:
 
 
 ## The chip under the ring: `label`, then while a line `length_m` long is drawn (above 0) two
-## spaces and its length in the level's units (`cell_m` metres a cell, `per_cell` units a cell,
+## spaces and its length in the level's units (`cell_m` meters a cell, `per_cell` units a cell,
 ## named `unit`): "Line of fire  40 ft". Pure.
 static func chip(
 	label: String, length_m: float, cell_m: float, per_cell: float, unit: String
@@ -58,7 +58,7 @@ func begin(hit: Vector3) -> void:
 
 
 ## One frame with the pointer's ground point at `hit` (Vector3.INF: none) on a line
-## `half_width` metres wide: a point once it lies spacing() from the last.
+## `half_width` meters wide: a point once it lies spacing() from the last.
 func track(hit: Vector3, half_width: float) -> void:
 	if not drawing or hit == Vector3.INF:
 		return
@@ -80,7 +80,7 @@ func live(hit: Vector3) -> PackedVector2Array:
 	return StrokePath.smooth_line(StrokePath.with_tip(points, at, StrokePath.DECIMATE_M))
 
 
-## The length of the line a release makes now (metres; 0 while none is drawn).
+## The length of the line a release makes now (meters; 0 while none is drawn).
 func length() -> float:
 	return StrokePath.line_length(line()) if drawing else 0.0
 

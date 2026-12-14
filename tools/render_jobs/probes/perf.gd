@@ -8,7 +8,7 @@ extends RefCounted
 ##                         draw calls), scatter MultiMesh counts, viewport and camera size
 ##   mem {ws}              engine memory monitors; ws = true adds the process working set,
 ##                         peak working set and private bytes (one powershell call, ~0.5 s)
-##   gpu_state {name}      one nvidia-smi query: GPU utilisation, temperature, P-state, clock
+##   gpu_state {name}      one nvidia-smi query: GPU utilization, temperature, P-state, clock
 ##                         (the pinned procedure's idle check, logged in the run; P4b-3)
 ##   play {folder}         play a level and time its load (logged when it lands)
 ##   author {biome, size, seed, landform}  open a new map in authoring (landform: a
@@ -260,7 +260,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			)
 		"gpu_state":
 			# The pinned procedure's idle check (PERFORMANCE.md), from inside the run: one
-			# nvidia-smi query (utilisation, temperature, P-state, graphics clock).
+			# nvidia-smi query (utilization, temperature, P-state, graphics clock).
 			var res: Array = []
 			var query := "--query-gpu=utilization.gpu,temperature.gpu,pstate,clocks.gr"
 			var code := OS.execute("nvidia-smi", [query, "--format=csv,noheader"], res, true)

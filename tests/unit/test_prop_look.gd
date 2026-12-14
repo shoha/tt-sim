@@ -1,6 +1,6 @@
 extends GutTest
 
-## How a prop looks in the host (topic props_host): the PROP role (colours procgen painted kept,
+## How a prop looks in the host (topic props_host): the PROP role (colors procgen painted kept,
 ## ornament shader with a prop balance), the water of a well or a trough as WATER, cloth that sways
 ## (market stall awning, valance and apron; every piece of the washing on its own) and the yard a
 ## building gets but a prop does not.

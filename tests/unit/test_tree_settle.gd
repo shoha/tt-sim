@@ -133,7 +133,7 @@ func test_the_brush_window_hops_by_closing_then_opening() -> void:
 		t += FRAME
 		assert_lt(absf(w.w - last.w), 0.75, "the radius never jumps in one frame")
 		if w.w > 0.0 and last.w > 0.0:
-			assert_almost_eq(w.x, last.x, 1e-4, "the centre never jumps while the window is open")
+			assert_almost_eq(w.x, last.x, 1e-4, "the center never jumps while the window is open")
 		if moved_at < 0.0 and w.x > 10.0:
 			moved_at = t
 		last = w

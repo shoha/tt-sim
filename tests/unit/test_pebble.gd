@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Pebble (scenes/ui/primitives/pebble.gd): the 40 px pill, its kinds and their variations, the
-## words centred by cap height, min and max width with the ellipsis keeping the layout, the
+## words centered by cap height, min and max width with the ellipsis keeping the layout, the
 ## count and chevron slots, silent setters, and the variations' looks in both themes (a pebble
 ## at rest keeps its shape; the ghost is an outline; the contact shadow is small).
 
@@ -66,7 +66,7 @@ func test_kinds_pick_their_variations() -> void:
 		assert_eq(pebble.theme_type_variation, expected[kind])
 
 
-func test_words_centre_on_the_pebble_by_cap_height() -> void:
+func test_words_center_on_the_pebble_by_cap_height() -> void:
 	var pebble := _pebble("Host a room")
 	var words := pebble.words_label()
 	var font := words.get_theme_font(&"font")

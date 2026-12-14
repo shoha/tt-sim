@@ -25,7 +25,7 @@ func test_quads_overlap_by_more_than_the_margin() -> void:
 	var a := PackedVector2Array([Vector2(0, 0), Vector2(4, 0), Vector2(4, 4), Vector2(0, 4)])
 	var b := PackedVector2Array([Vector2(3, 1), Vector2(7, 1), Vector2(7, 5), Vector2(3, 5)])
 	var touching := PackedVector2Array([Vector2(4, 0), Vector2(8, 0), Vector2(8, 4), Vector2(4, 4)])
-	assert_true(StreetCrowding.quads_overlap(a, b, 0.1), "a metre deep")
+	assert_true(StreetCrowding.quads_overlap(a, b, 0.1), "a meter deep")
 	assert_false(StreetCrowding.quads_overlap(a, touching, 0.1), "backyards that only touch")
 	assert_false(StreetCrowding.quads_overlap(a, b, 1.5), "less than the margin")
 
@@ -142,7 +142,7 @@ func test_a_street_drawn_onto_another_is_refused_not_carried_off() -> void:
 	var doc := _doc()
 	doc.walls.append(_row(1, -20.0))
 	var got := StreetCrowding.nudge(doc, _row(2, -19.0), doc.extent_m())
-	assert_null(got["wall"], "a metre away is not a nudge")
+	assert_null(got["wall"], "a meter away is not a nudge")
 	assert_eq(got["blocked"], StreetCrowding.BLOCKED_STREET)
 
 

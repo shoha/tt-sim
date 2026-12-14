@@ -3,11 +3,11 @@ extends RefCounted
 
 ## One authored body of water in a MapDocument (`MapDocument.water_bodies`): a river drawn
 ## as a line or a pond painted as an area. Every body is flat: its surface is one level in
-## metres, and the water covers the samples of its area whose ground is below that level
+## meters, and the water covers the samples of its area whose ground is below that level
 ## (WaterGeometry.levels()). Summary and the level rules: docs/systems/water.md (Water model
 ## and flow bake).
 ##
-## River: `points` is the control polyline in map XZ (Vector2(x, z), metres, the frame of
+## River: `points` is the control polyline in map XZ (Vector2(x, z), meters, the frame of
 ## MapDocument.world_to_sample()), first point upstream, so the water flows from the first
 ## point to the last; `half_widths` holds the channel half-width at each point. Everything
 ## derived (wet area, carve, flow) follows its Chaikin-smoothed course
@@ -33,7 +33,7 @@ enum Kind { RIVER, POND }
 ## the surface in DEEP water.
 enum Depth { ANKLE, WAIST, DEEP }
 
-## Water depth below the level for each Depth, in metres (a 5 ft token is ~1.5 m tall).
+## Water depth below the level for each Depth, in meters (a 5 ft token is ~1.5 m tall).
 const DEPTH_M: Array[float] = [0.3, 0.9, 2.0]
 ## The names Depth and Kind take in splines.json.
 const DEPTH_NAMES: Array[String] = ["ankle", "waist", "deep"]
@@ -49,13 +49,13 @@ const MAX_BEYOND_POINTS := 16
 var id: int = 0
 var kind: Kind = Kind.RIVER
 var depth: Depth = Depth.WAIST
-## Flat water surface height in metres, the frame of MapDocument.heights.
+## Flat water surface height in meters, the frame of MapDocument.heights.
 var level_m: float = 0.0
 ## Rivers only: flow speed factor 0..MAX_SPEED.
 var speed: float = 0.0
 ## Rivers only: control polyline in map XZ, upstream first.
 var points: PackedVector2Array = PackedVector2Array()
-## Rivers only: half-width in metres at each point of `points`.
+## Rivers only: half-width in meters at each point of `points`.
 var half_widths: PackedFloat32Array = PackedFloat32Array()
 ## Rivers only: the drawn course past the map edge after the last point and before the first
 ## (see the header); empty when none was drawn.
@@ -95,7 +95,7 @@ static func pond(body_id: int, depth_class: Depth, level: float) -> WaterBody:
 	return body
 
 
-## Metres of water below the level for `depth_class`.
+## Meters of water below the level for `depth_class`.
 static func depth_for(depth_class: Depth) -> float:
 	return DEPTH_M[depth_class]
 

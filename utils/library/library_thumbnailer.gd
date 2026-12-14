@@ -24,7 +24,7 @@ const JPG_QUALITY := 0.8
 const MAX_BYTES := 131072
 ## The standard scene: a new map this many feet wide, painted with the biome (the starting
 ## cover: a glade ringed by groves), this map seed and placement seed, the camera this far out
-## (orthographic size, metres) looking at the map's centre. Fixed so a rebuild is reproducible.
+## (orthographic size, meters) looking at the map's center. Fixed so a rebuild is reproducible.
 const MAP_SIZE_FT := 100
 const MAP_SEED := 1234
 const PLACE_SEED := 1234
@@ -141,7 +141,7 @@ static func designer_writable(source: String, folder: String) -> bool:
 	return (source == "user" or source == "dev") and target_problem(folder) == ""
 
 
-## `image` (any size, any aspect) as the thumbnail picture: the largest centred square, scaled
+## `image` (any size, any aspect) as the thumbnail picture: the largest centered square, scaled
 ## to SIZE_PX with Lanczos. A copy; the input is not touched.
 static func frame(image: Image) -> Image:
 	var side := mini(image.get_width(), image.get_height())
@@ -175,10 +175,10 @@ static func jpg_problem(bytes: PackedByteArray) -> String:
 		return "is %dx%d, not square" % [image.get_width(), image.get_height()]
 	if image.get_width() > SIZE_PX:
 		return "is %d px, over the %d px cap" % [image.get_width(), SIZE_PX]
-	return "" if not is_blank(image) else "is one flat colour (nothing rendered)"
+	return "" if not is_blank(image) else "is one flat color (nothing rendered)"
 
 
-## Whether `image` is a single flat colour (a capture of an empty or failed render).
+## Whether `image` is a single flat color (a capture of an empty or failed render).
 static func is_blank(image: Image) -> bool:
 	var small := image.duplicate() as Image
 	small.resize(16, 16, Image.INTERPOLATE_NEAREST)

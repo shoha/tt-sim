@@ -14,8 +14,8 @@ extends RefCounted
 ##
 ## A pack needs a manifest (its credit lives there) and at least one asset: a folder with no
 ## models yet is skipped, so it adds neither an empty picker tab nor a credit line. This class is
-## the one reader of the folder, shared by AssetManager (the picker) and LicenceCatalog (the
-## Licences page), so the credit a player reads is the manifest that ships.
+## the one reader of the folder, shared by AssetManager (the picker) and LicenseCatalog (the
+## Licenses page), so the credit a player reads is the manifest that ships.
 
 const ROOT := "res://builtin_packs/"
 const MANIFEST := "manifest.json"
@@ -56,7 +56,7 @@ static func load_pack(pack_path: String, folder: String) -> AssetPack:
 
 
 ## What is wrong with a built-in pack's provenance, as messages (empty when fine): a shipped
-## pack must declare a licence and a credit line, and name its folder as its id.
+## pack must declare a license and a credit line, and name its folder as its id.
 static func problems(pack: AssetPack, folder: String) -> PackedStringArray:
 	var out := PackedStringArray()
 	if pack.pack_id != folder:

@@ -10,7 +10,7 @@ extends RefCounted
 ## is where the surface meets the ground (the shader fades by the interpolated depth).
 ##
 ## Vertex contract (painter_water.gdshader): VERTEX in map space (an identity transform at the map
-## origin), UV map-normalised (the flow map's frame), CUSTOM0 = (depth, energy, shore distance,
+## origin), UV map-normalized (the flow map's frame), CUSTOM0 = (depth, energy, shore distance,
 ## steep share), CUSTOM1 = (lateral coordinate (WaterField.lateral), FIELD_FLAG, 1 where the sample
 ## is within the foot coordinate's range of a fall's foot (WaterField.foot; the shader fetches the
 ## coordinate only there), the old spill enum: 1 a river's ramp into a pond, 0.5 a bank's thin
@@ -33,7 +33,7 @@ const FIELD_FLAG := -7.0
 const SPILL_POND_MARK := 1.0
 const SPILL_BANK_MARK := 0.5
 ## CUSTOM1.w on a stroke's film (undermined water the bridge does not span): the shader reads it
-## as mid-depth water, not as the few centimetres it is.
+## as mid-depth water, not as the few centimeters it is.
 const FILM_MARK := 0.125
 
 const _CORNERS: Array[Vector2i] = [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]
@@ -95,7 +95,7 @@ static func build(f: WaterField) -> Dictionary:
 				if index_of[s] < 0:
 					index_of[s] = verts.size()
 					# The surface as drawn (ew) and its depth over the ground: on the first buried ring the
-					# surface stands at the neighbour's extended level, so the waterline is exact.
+					# surface stands at the neighbor's extended level, so the waterline is exact.
 					var wet := f.w[s] != WaterGeometry.DRY
 					var y: float = f.ew[s] if wet else f.w[s]
 					var d: float = f.ew[s] - f.ground[s] if wet else f.depth[s]
@@ -158,7 +158,7 @@ static func _defined(f: WaterField, x: int, z: int) -> bool:
 	return true
 
 
-## The surface normal at sample (x, z) from its neighbours' heights.
+## The surface normal at sample (x, z) from its neighbors' heights.
 static func _normal(f: WaterField, x: int, z: int) -> Vector3:
 	var nx := f.size.x
 	var src := f.w

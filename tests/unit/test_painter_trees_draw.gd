@@ -102,7 +102,7 @@ func test_both_shaders_compile_against_the_wind_sun_and_fade_globals() -> void:
 	]:
 		assert_true(code.contains("global uniform vec4 %s;" % global_name), global_name)
 	for gone: String in ["canopy_fade_centre", "canopy_fade_shape", "TREE_FADE_START"]:
-		assert_false(code.contains(gone), "the view-centre canopy window's %s is gone" % gone)
+		assert_false(code.contains(gone), "the view-center canopy window's %s is gone" % gone)
 	assert_true(code.contains("screen_dither_include.gdshaderinc"), "the shared dither helpers")
 	assert_false(code.contains("occlusion_fade_include"), "the token occlusion fade is gone")
 	assert_false(code.contains("LIGHT_VERTEX"), "the shadow lookup never moves")
@@ -388,7 +388,7 @@ func test_the_tones_keep_each_species_and_follow_the_sheet() -> void:
 		palette.get_pixel(15, oak_leaf * 4 + 1), mid, "the species do not share one green"
 	)
 	var dusk: Image = PainterTreeTones.bake(sheet, "dusk", 10.0)["palette"]
-	assert_ne(dusk.get_pixel(15, birch_leaf * 4 + 1), mid, "the mood moves the colour")
+	assert_ne(dusk.get_pixel(15, birch_leaf * 4 + 1), mid, "the mood moves the color")
 
 
 ## CameraController.CANOPY_CLEARANCE stands over every painted tree at its oldest, strokes and
@@ -413,9 +413,9 @@ func test_the_canopy_clearance_stands_over_the_tallest_painted_tree() -> void:
 	)
 
 
-## painter-a2a3: the spike's shade pulls swung brown bark to maroon and cancelled a green crown
-## to grey. painter-a2a4: a 0.2 pull still read red beside the lit side. Every stem's shade stays
-## its own warm brown (or a near grey) in every mood and sun: within 12 degrees of its middle
+## painter-a2a3: the spike's shade pulls swung brown bark to maroon and canceled a green crown
+## to gray. painter-a2a4: a 0.2 pull still read red beside the lit side. Every stem's shade stays
+## its own warm brown (or a near gray) in every mood and sun: within 12 degrees of its middle
 ## tone's hue (the 0.2 pull turned it 15 to 22), and never past red into maroon or violet
 ## (under 10; a pine's own red-orange at dusk and night moods sits at 17 to 30); and a summer
 ## crown's shade keeps most of its green, leaning teal.
@@ -455,7 +455,7 @@ func test_a_bare_seasons_dry_leaf_shades_warm_never_black() -> void:
 		var shade := PainterSheet.lch_of_color(winter.get_pixel(0, leaf * 4 + 1))
 		var mid := PainterSheet.lch_of_color(winter.get_pixel(15, leaf * 4 + 1))
 		assert_gt(shade.x, mid.x * 0.7, "%s dry shade keeps its lightness" % species)
-		assert_gt(shade.y, 0.03, "%s dry shade keeps a colour" % species)
+		assert_gt(shade.y, 0.03, "%s dry shade keeps a color" % species)
 		assert_between(shade.z, 15.0, 110.0, "%s dry shade stays warm (%.0f)" % [species, shade.z])
 
 

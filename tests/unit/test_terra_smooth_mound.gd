@@ -1,7 +1,7 @@
 extends GutTest
 ## Smooth evens a held mound with the switch on as it does off (card terraform-p3-smooth, GAP-S1 in
 ## docs/research/2026-11-22-terraform-audit/phase2_parity.md). The parity sheet's raise row, moved
-## to the map's centre on a flank falling east: a Raise of radius 4 m dragged 10 m at 1 m/s and held
+## to the map's center on a flank falling east: a Raise of radius 4 m dragged 10 m at 1 m/s and held
 ## 3 s at its east end, then one Smooth pass of radius 4 m across the mound's east half at 2 m/s,
 ## held 0.5 s. Both ways from the same ground: HeightStroke on the map document, and stroke (kind 3)
 ## primitives on the derive. The raised mound is past the rock rule's start
@@ -31,7 +31,7 @@ const SMOOTH_FROM := Vector2(1.0, -4.0)
 const SMOOTH_TO := Vector2(7.0, 4.0)
 const SMOOTH_SPEED := 2.0
 const SMOOTH_HOLD := 0.5
-## The bounds on |on - off| (metres): at worst, and on average over the samples off moved.
+## The bounds on |on - off| (meters): at worst, and on average over the samples off moved.
 const WORST_M := 0.25
 const MEAN_M := 0.035
 ## On may stand this much steeper by the path than off (degrees).

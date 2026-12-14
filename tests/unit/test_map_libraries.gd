@@ -230,7 +230,7 @@ func test_the_gate_asks_and_cancel_changes_nothing() -> void:
 	var gate: Dictionary = await MapLibraryGate.run(read, cancel, _paths["base"])
 	assert_eq(asked[0], 1)
 	assert_false(gate["proceed"])
-	assert_true(read.scatter.has(SPIRE), "a cancelled open touches nothing")
+	assert_true(read.scatter.has(SPIRE), "a canceled open touches nothing")
 
 
 func test_open_without_those_plants_drops_them_and_says_so() -> void:

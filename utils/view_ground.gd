@@ -2,28 +2,28 @@ class_name ViewGround
 extends RefCounted
 
 ## Where a view ray lands on the ground at the eye, for the play tools that need "the ground
-## under the pointer" or "the ground the view is centred on" (the token drag, the sun gizmo, a
-## new token's landing point, the grid's fade centre).
+## under the pointer" or "the ground the view is centered on" (the token drag, the sun gizmo, a
+## new token's landing point, the grid's fade center).
 ##
 ## The orbit view is orthographic and steep: a ray through any pixel meets the y = 0 plane within
 ## the picture, so those tools intersect a plane. At the eye (a perspective camera 1.6 m up,
-## looking near the horizon) that fails three ways: the screen-centre ray meets the ground at the
-## horizon or never, a grazing ray is metres of ground per pixel, and a ray toward a token behind
+## looking near the horizon) that fails three ways: the screen-center ray meets the ground at the
+## horizon or never, a grazing ray is meters of ground per pixel, and a ray toward a token behind
 ## a house hits the facade first. So at the eye:
 ##   - a pointer ray marches the ground height field (`march`), so the first ground it meets is
 ##     the terrain and never a wall, roof or trunk, and a hill in the way is hit as it looks;
 ##   - a ray flatter than EyeRig.MIN_GROUND_RAY_DEG below the horizon finds no ground (a drag
 ##     target stays where it was);
-##   - "the view centre" is a point AHEAD_M ahead of the eye on the ground (`eye_point`).
+##   - "the view center" is a point AHEAD_M ahead of the eye on the ground (`eye_point`).
 ##
 ## All of it is pure maths on a ray and a height function (`func(world_xz: Vector2) -> float`),
-## so it is tested without a camera; `eye_centre` is the one wrapper that reads a GameMap.
+## so it is tested without a camera; `eye_center` is the one wrapper that reads a GameMap.
 
-## How far ahead of the eye the view centre is held on the ground, in metres.
+## How far ahead of the eye the view center is held on the ground, in meters.
 const AHEAD_M := 5.0
-## The longest pointer ray marched, in metres (the eye's far plane is 600).
+## The longest pointer ray marched, in meters (the eye's far plane is 600).
 const MARCH_MAX_M := 300.0
-## The march step: a fraction of the distance travelled, held between these bounds in metres.
+## The march step: a fraction of the distance traveled, held between these bounds in meters.
 const MARCH_STEP_FRACTION := 0.02
 const MARCH_MIN_STEP_M := 0.25
 const MARCH_MAX_STEP_M := 3.0
@@ -38,7 +38,7 @@ static func too_flat(dir: Vector3) -> bool:
 
 
 ## Where the ray from `origin` along `dir` first meets the ground `height_at` describes, or null:
-## the ray is too flat, starts below the ground, or leaves `max_distance` metres behind. The step
+## the ray is too flat, starts below the ground, or leaves `max_distance` meters behind. The step
 ## grows with the distance so a near hit is found finely and a far one cheaply, then the crossing
 ## is bisected. A ridge in the way is the hit, as it looks from the eye.
 static func march(
@@ -74,9 +74,9 @@ static func _below(origin: Vector3, d: Vector3, t: float, height_at: Callable) -
 	return p.y <= float(height_at.call(Vector2(p.x, p.z)))
 
 
-## The ground point the view is centred on at the eye: where the ray (`origin`, `dir`: the
-## screen-centre ray) meets the ground when it looks down far enough and lands within `ahead`
-## metres, else the point `ahead` metres along the ray's flat heading. Always defined. The height
+## The ground point the view is centered on at the eye: where the ray (`origin`, `dir`: the
+## screen-center ray) meets the ground when it looks down far enough and lands within `ahead`
+## meters, else the point `ahead` meters along the ray's flat heading. Always defined. The height
 ## is `height_at` there, or `plane_y` without a height function. Pure.
 static func eye_point(
 	origin: Vector3,
@@ -109,19 +109,19 @@ static func height_function(game_map: Node3D) -> Callable:
 	return field.world_height_at
 
 
-## The view centre on the ground at the eye (eye_point of the screen-centre ray), or null when
+## The view center on the ground at the eye (eye_point of the screen-center ray), or null when
 ## the camera is not perspective: the orbit view keeps its own plane maths.
-static func eye_centre(game_map: Node3D) -> Variant:
+static func eye_center(game_map: Node3D) -> Variant:
 	if game_map == null or game_map.camera_node == null or game_map.world_viewport == null:
 		return null
 	var camera: Camera3D = game_map.camera_node
 	if camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
 		return null
 	# Canvas units (the visible rect), not the viewport's output pixels (WorldView.canvas_size).
-	var centre: Vector2 = game_map.world_viewport.get_visible_rect().size * 0.5
+	var center: Vector2 = game_map.world_viewport.get_visible_rect().size * 0.5
 	return eye_point(
-		camera.project_ray_origin(centre),
-		camera.project_ray_normal(centre),
+		camera.project_ray_origin(center),
+		camera.project_ray_normal(center),
 		0.0,
 		height_function(game_map)
 	)

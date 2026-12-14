@@ -10,15 +10,15 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
  * foot are the ONE water surface's (WaterFieldMesh under painter_water.gdshader), so the curtain
  * and the ring of WaterFallMesh collapse to a point in vertex(). The vertex contract is
  * waterfall.gdshader's (WaterFallMesh): COLOR.g 0 curtain, 0.5 ring, 1 mist; a mist puff's four
- * vertices sit at its centre with UV2 the corner's offset in metres and COLOR.b its seed.
+ * vertices sit at its center with UV2 the corner's offset in meters and COLOR.b its seed.
  *
- * Unshaded: every colour is the sheet's, so a cliff's shadow cannot grey the white water. A puff
+ * Unshaded: every color is the sheet's, so a cliff's shadow cannot gray the white water. A puff
  * rises, grows, sways and fades continuously over its cycle (it stepped until card
  * painter-water-rings: a few large shapes jumping every half second). Quality Low drops the mist.
  *
  * The clock is the water's ONE clock (p_clock, integrated by PainterWater and handed to both
  * materials), not the engine's TIME: a render job that pins the water's clock pins the puffs too.
- * On TIME a frozen capture drew each puff at whichever of two neighbouring steps the run's own
+ * On TIME a frozen capture drew each puff at whichever of two neighboring steps the run's own
  * milliseconds had reached, so two runs of one job differed in soft pale shapes at every fall
  * (card painter-water-lap).
  */
@@ -110,7 +110,7 @@ void fragment() {
 	float l1 = 1.0 - smoothstep(inner.y, MIST_LOBE_RADII.y, length(w - c1));
 	float l2 = 1.0 - smoothstep(inner.z, MIST_LOBE_RADII.z, length(w - c2));
 	float cloud = l0 + l1 + l2;
-	// A soft cloud with no plateau and no rim: the lobes' falloff reaches their centres (MIST_LOBE_SOFT)
+	// A soft cloud with no plateau and no rim: the lobes' falloff reaches their centers (MIST_LOBE_SOFT)
 	// and the sum is not capped, so the alpha is a bump that thins into the glass and the veil under it;
 	// a capped sum read as a flat translucent disc laid over the face (cards painter-water-foot-spike
 	// and painter-water-foot2).

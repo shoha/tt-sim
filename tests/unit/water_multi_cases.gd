@@ -72,13 +72,13 @@ static func draw(
 
 ## A Tier stroke (the real sculpt profile) along the polyline `path` with brush `radius`, up to the
 ## tier the press picks (AuthoringEditor.tier_target: the ground under the first point, the
-## neighbours within the radius), the way the Sculpt tool's tile does. `_levels` is the tier the
+## neighbors within the radius), the way the Sculpt tool's tile does. `_levels` is the tier the
 ## integration run's author saw, unused.
 static func tiers(doc: MapDocument, path: Array, radius: float, _levels: int = 0) -> void:
 	var tier_m := doc.tier_height_m
 	var press := WaterGeometry.ground_at(doc, path[0])
 	var on_level := HeightBrush.tier_level(press, tier_m)
-	var near := HeightBrush.tier_neighbours(
+	var near := HeightBrush.tier_neighbors(
 		doc, path[0], radius, HeightBrush.tier_height(on_level, tier_m), tier_m
 	)
 	var level := HeightBrush.tier_target_level(press, tier_m, false, near.x == 1, near.y == 1)

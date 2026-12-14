@@ -72,7 +72,7 @@ func test_strokes_undo_and_redo_exactly() -> void:
 	assert_eq(_masks(), thinned)
 
 
-func test_a_cancelled_stroke_leaves_no_trace() -> void:
+func test_a_canceled_stroke_leaves_no_trace() -> void:
 	var editor := _editor()
 	_stroke(editor, MaskBrush.PAINT, BIOME, Vector3.ZERO)
 	var before := _masks()
@@ -92,9 +92,9 @@ func test_strokes_follow_the_map_root_frame() -> void:
 	# World (10, 0, 0) is the document origin; a 4 m world brush is 2 m of document.
 	editor.stroke_dab(Vector3(10, 0, 0), Vector3(10, 0, 0), 4.0, 1.0)
 	editor.end_stroke()
-	var centre := _doc.world_to_sample(Vector2.ZERO).round()
+	var center := _doc.world_to_sample(Vector2.ZERO).round()
 	var past := _doc.world_to_sample(Vector2(2.2, 0)).round()
-	assert_gt(_doc.biome_density[_doc.sample_index(int(centre.x), int(centre.y))], 200)
+	assert_gt(_doc.biome_density[_doc.sample_index(int(center.x), int(center.y))], 200)
 	assert_eq(_doc.biome_density[_doc.sample_index(int(past.x), int(past.y))], 0)
 
 
@@ -121,7 +121,7 @@ func test_placing_turning_and_removing_a_prop_round_trips() -> void:
 		1e-5,
 		"an oak is picked by its trunk"
 	)
-	assert_true(editor.prop_at(Vector3(4.0, 0, 4)).is_empty(), "not a metre from its trunk")
+	assert_true(editor.prop_at(Vector3(4.0, 0, 4)).is_empty(), "not a meter from its trunk")
 	editor.remove_prop(found)
 	assert_eq(MapDocument.row_count(editor.props.rows_by_asset()), 0)
 	_history.undo()
@@ -155,7 +155,7 @@ func test_scaling_stays_in_the_species_range_and_records_once() -> void:
 	assert_almost_eq(rows[handle.asset_id][7], 1.0, 1e-6)
 
 
-func test_a_cancelled_placement_is_not_recorded() -> void:
+func test_a_canceled_placement_is_not_recorded() -> void:
 	var editor := _editor(true)
 	var rule := editor.species_rule(BIOME, "boulder")
 	editor.place_prop(rule, Vector3(1, 0, 1), Vector3.UP)

@@ -27,7 +27,7 @@ extends RefCounted
 ## lowest ground on its new rim (erased_bodies()), so its water never stands against the
 ## erased part of its basin.
 
-## Spacing of a river's control points (metres).
+## Spacing of a river's control points (meters).
 const RESAMPLE_M := 2.0
 ## A river joining other water ends this far past that water's edge (join_line()).
 const JOIN_INSET_M := 0.6
@@ -120,7 +120,7 @@ static func model_bytes(model: Dictionary) -> int:
 	return total
 
 
-## `points` (with one half-width per point in `widths`) resampled every `spacing` metres of
+## `points` (with one half-width per point in `widths`) resampled every `spacing` meters of
 ## arc length, keeping both ends. [PackedVector2Array, PackedFloat32Array].
 static func resample(
 	points: PackedVector2Array, widths: PackedFloat32Array, spacing: float = RESAMPLE_M
@@ -180,9 +180,9 @@ static func resample(
 ## is turned round, as every line drawn uphill always was, so a line from low ground up a hill
 ## runs down it from the top and is cut only where it still has to climb. An end is not joined to
 ## water beside it when that would dig through a rise the line does not cross (JOIN_CUT_M).
-## `report` (filled when given) says what happened: {"conditioned", "max_disp" (metres the course
-## moved), "max_cut", "rise_cut" (the deepest rise cut through, metres, at "rise_pos"), "cut"
-## (that passes CUT_SAID_M; not said to the author), "level_moved" (metres a reach level moved),
+## `report` (filled when given) says what happened: {"conditioned", "max_disp" (meters the course
+## moved), "max_cut", "rise_cut" (the deepest rise cut through, meters, at "rise_pos"), "cut"
+## (that passes CUT_SAID_M; not said to the author), "level_moved" (meters a reach level moved),
 ## "blocked" (only with cut_through off), "hints" (WaterHints records)}. Pure: conditioning runs
 ## here once, on the authoring peer; the result is stored in the WaterBody list and never
 ## recomputed.
@@ -432,7 +432,7 @@ static func _descending(
 	return bodies
 
 
-## The length of polyline `points` (metres).
+## The length of polyline `points` (meters).
 static func polyline_length(points: PackedVector2Array) -> float:
 	var length := 0.0
 	for i in points.size() - 1:

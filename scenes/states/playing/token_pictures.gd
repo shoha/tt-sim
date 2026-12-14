@@ -75,7 +75,7 @@ func texture_for(token: BoardToken) -> Texture2D:
 
 
 ## The part of the picture in atlas cell `cell` the HUD shows, in atlas pixels: the middle CROP of
-## the map pin's picture (a head-and-chest crop with a margin of hair colour and background around
+## the map pin's picture (a head-and-chest crop with a margin of hair color and background around
 ## the face), so a portrait 40 px across reads as a face. Pure.
 static func crop_of(cell: int) -> Rect2:
 	var side := float(TokenPortraits.PICTURE_PX) * CROP

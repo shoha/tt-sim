@@ -16,22 +16,22 @@ extends RefCounted
 ## Plank footbridge (house style: chunky, a few big readable parts, nothing fussy at play
 ## zoom). The walking surface follows deck_y(): a quadratic arch through the three levels. On it
 ## lie planks across the span, one PLANK_PITCH_M apart, each with a little jitter in length,
-## offset, yaw, drop and colour so the deck reads as hand-laid boards; two stringers carry them
+## offset, yaw, drop and color so the deck reads as hand-laid boards; two stringers carry them
 ## along the arch onto a sill beam bedded in each bank; posts stand along both edges
 ## (POST_SPACING_M apart at most, one at each end) under a single top rail; a long span over
 ## ground well below the deck gets pile bents (two piles and a cap beam) down to the bed. The
 ## wood samples the palette's `planks` surface: each box's grain runs along its length, and its
 ## faces map into one board of the texture (WOOD_SWATCHES, clean runs between the texture's
-## own joints), so a modelled plank never shows a painted seam. The deck's collision is its
+## own joints), so a modeled plank never shows a painted seam. The deck's collision is its
 ## walking surface as a smooth strip (the planks' jitter stays visual).
 ##
 ## Stepping stones: flat-topped, slightly irregular stones along the line one stride apart
-## (the document's grid cell: about one 5 ft square per step), centred on the span, each
+## (the document's grid cell: about one 5 ft square per step), centered on the span, each
 ## rooted in the bed so it never floats. A stone's top is the middle level (just above the
 ## water), raised to STONE_ABOVE_GROUND_M over the ground where a bank rises under it. Flat
 ## shaded facets (a chamfered top ring, a shoulder, a flared root) read like the palette's
 ## rocks. The stones take a rock surface triplanar (AuthoredCrossings' material); their vertex
-## colour darkens the root below the top, where the water wets it. Collision is the stones'
+## color darkens the root below the top, where the water wets it. Collision is the stones'
 ## own triangles.
 ##
 ## Stone arch (phase 4d): CrossingArch builds it (abutments, barrel, spandrels, pier,
@@ -45,13 +45,13 @@ extends RefCounted
 ##
 ## Winding: clockwise seen from the front (Godot's front face, as the terrain and water).
 
-## Plank deck (metres).
+## Plank deck (meters).
 const PLANK_THICK_M := 0.06
 const PLANK_PITCH_M := 0.27
 const PLANK_GAP_M := 0.04
 const STRINGER_W_M := 0.12
 const STRINGER_H_M := 0.14
-## Stringer centre from the deck edge.
+## Stringer center from the deck edge.
 const STRINGER_INSET_M := 0.16
 const SILL_W_M := 0.24
 ## A sill's top sits this far above the bank ground at its anchor, its body at least SILL_H_M
@@ -97,12 +97,12 @@ const WOOD_SWATCHES: Array[Rect2] = [
 	Rect2(0.866, 0.4, 0.1, 0.59),
 	Rect2(0.27, 0.0, 0.138, 0.45),
 ]
-## Wood vertex colours: planks vary in lightness around 1, the frame is darker.
+## Wood vertex colors: planks vary in lightness around 1, the frame is darker.
 const PLANK_SHADE_MIN := 0.82
 const PLANK_SHADE_MAX := 1.08
 const FRAME_SHADE := 0.72
 const SILL_SHADE := 0.6
-## Stepping stones (metres unless noted).
+## Stepping stones (meters unless noted).
 const STONE_SIDES := 9
 ## The profile from the top down: a flat top out to STONE_TOP_INSET of the radius, a chamfer
 ## out to STONE_CHAMFER_INSET, STONE_CHAMFER_M lower, then the rounded shoulder at the full
@@ -122,7 +122,7 @@ const STONE_BURY_M := 0.15
 const STONE_ABOVE_GROUND_M := 0.06
 ## The first and last stone stand at least this far inside the anchors.
 const STONE_END_GAP_M := 0.55
-## Stone colours: top, shoulder, root (the wet part under the water).
+## Stone colors: top, shoulder, root (the wet part under the water).
 const STONE_TOP_SHADE := 1.0
 const STONE_SIDE_SHADE := 0.86
 const STONE_ROOT_SHADE := 0.55
@@ -152,7 +152,7 @@ class _Mesh:
 	var indices: PackedInt32Array = PackedInt32Array()
 
 	## A planar quad with corners `p` (four, in order around it) facing `normal`, UVs `uv` per
-	## corner and one colour. Emitted clockwise seen from the front whatever the corner order.
+	## corner and one color. Emitted clockwise seen from the front whatever the corner order.
 	func quad(p: Array[Vector3], uv: Array[Vector2], normal: Vector3, color: Color) -> void:
 		var base := vertices.size()
 		var du1 := uv[1] - uv[0]
@@ -378,7 +378,7 @@ static func deck_field(doc: MapDocument, crossings: Array[Crossing]) -> PackedFl
 ## `field` (a deck field of `doc`, or empty for none) with the decks of `crossings` added:
 ## deck_field() of every deck in `field` and in `crossings`, the same values, since a sample
 ## keeps the highest deck over it. AuthoredCrossings adds a placed deck this way instead of
-## re-rasterising every deck on the map. Pure; `field` is not changed.
+## re-rasterizing every deck on the map. Pure; `field` is not changed.
 static func deck_field_add(
 	doc: MapDocument, field: PackedFloat32Array, crossings: Array[Crossing]
 ) -> PackedFloat32Array:
@@ -506,10 +506,10 @@ static func _plank_bridge(doc: MapDocument, crossing: Crossing, mesh: _Mesh) -> 
 		)
 		var bottom := minf(top - SILL_H_M, ground - SILL_SINK_M)
 		var reach_v := half + 0.18
-		var centre := point(crossing, u, 0.0, (top + bottom) * 0.5)
+		var center := point(crossing, u, 0.0, (top + bottom) * 0.5)
 		_box(
 			mesh,
-			centre,
+			center,
 			left,
 			Vector3.UP,
 			Vector3(reach_v, (top - bottom) * 0.5, SILL_W_M * 0.5),
@@ -551,12 +551,12 @@ static func _planks(crossing: Crossing, rng: RandomNumberGenerator, mesh: _Mesh)
 		var offset := rng.randf_range(-0.04, 0.04)
 		var drop := rng.randf_range(0.0, 0.012)
 		var top := deck_y(crossing.levels, t) - drop
-		var centre := point(crossing, u, offset, top) - up * (PLANK_THICK_M * 0.5)
+		var center := point(crossing, u, offset, top) - up * (PLANK_THICK_M * 0.5)
 		var shade := rng.randf_range(PLANK_SHADE_MIN, PLANK_SHADE_MAX)
 		var warm := rng.randf_range(-0.03, 0.03)
 		_box(
 			mesh,
-			centre,
+			center,
 			across,
 			up,
 			Vector3(length, PLANK_THICK_M * 0.5, board * rng.randf_range(0.46, 0.5)),
@@ -598,10 +598,10 @@ static func _piles(
 		for side in [-1.0, 1.0]:
 			var v: float = side * (half - STRINGER_INSET_M)
 			var bottom := _ground(doc, point(crossing, u, v, 0)) - PILE_BURY_M
-			var centre := point(crossing, u, v, (cap_bottom + bottom) * 0.5)
+			var center := point(crossing, u, v, (cap_bottom + bottom) * 0.5)
 			_box(
 				mesh,
-				centre,
+				center,
 				Vector3.UP,
 				left,
 				Vector3((cap_bottom - bottom) * 0.5, PILE_W_M * 0.5, PILE_W_M * 0.5),
@@ -663,7 +663,7 @@ static func _rails(
 			)
 
 
-## A beam from `a` to `b` (its centre line), `width` across (along `side`, levelled) and
+## A beam from `a` to `b` (its center line), `width` across (along `side`, leveled) and
 ## `height` deep, grain along its length.
 static func _beam(
 	mesh: _Mesh,
@@ -692,13 +692,13 @@ static func _beam(
 	)
 
 
-## A box centred at `centre` whose grain runs along `along`, with `up` its second axis (the
+## A box centered at `center` whose grain runs along `along`, with `up` its second axis (the
 ## third is their cross product) and half extents `half` (along, up, third). Each face maps
 ## into one board of the wood texture (WOOD_SWATCHES): V along the grain at WOOD_TILE_M per
 ## repeat (squeezed to fit a board shorter than the face), U across the face's width.
 static func _box(
 	mesh: _Mesh,
-	centre: Vector3,
+	center: Vector3,
 	along: Vector3,
 	up: Vector3,
 	half: Vector3,
@@ -720,7 +720,7 @@ static func _box(
 			var n: Vector3 = axes[face] * facing
 			var s: int = (face + 1) % 3
 			var t: int = (face + 2) % 3
-			var o: Vector3 = centre + n * extents[face]
+			var o: Vector3 = center + n * extents[face]
 			var es: Vector3 = axes[s] * extents[s]
 			var et: Vector3 = axes[t] * extents[t]
 			var corners: Array[Vector3] = [o - es - et, o + es - et, o + es + et, o - es + et]
@@ -756,7 +756,7 @@ static func _box(
 ## Where `crossing`'s stones stand: one Dictionary per stone {"at": Vector2 map XZ, "radius",
 ## "aspect" (length over breadth of its outline), "yaw" (radians), "top" (map Y of its top),
 ## "bed" (map Y of the ground under it), "seed" (int, its outline)}. One stride (the
-## document's grid cell) apart along the span, centred on it, at least STONE_END_GAP_M inside
+## document's grid cell) apart along the span, centered on it, at least STONE_END_GAP_M inside
 ## each anchor, each nudged a little across and along the line. Pure and deterministic.
 static func stone_layout(doc: MapDocument, crossing: Crossing) -> Array[Dictionary]:
 	var stones: Array[Dictionary] = []
@@ -836,7 +836,7 @@ static func stone(spec: Dictionary, mesh: _Mesh) -> void:
 		)
 		rings[2].append(Vector3(at.x + o.x, shoulder + lift, at.y + o.y))
 		rings[3].append(Vector3(at.x + o.x * flare, bottom, at.y + o.y * flare))
-	var centre := Vector3(at.x, top + STONE_DOME_M, at.y)
+	var center := Vector3(at.x, top + STONE_DOME_M, at.y)
 	var tone := rng.randf_range(0.9, 1.06)
 	var shades: Array[float] = [
 		STONE_TOP_SHADE, lerpf(STONE_TOP_SHADE, STONE_SIDE_SHADE, 0.4), STONE_ROOT_SHADE
@@ -848,7 +848,7 @@ static func stone(spec: Dictionary, mesh: _Mesh) -> void:
 	for k in STONE_SIDES:
 		var n := (k + 1) % STONE_SIDES
 		# inner[k] sits between top corners k and k + 1.
-		mesh.triangle(centre, inner[k], inner[n], colors[0], Vector3.UP)
+		mesh.triangle(center, inner[k], inner[n], colors[0], Vector3.UP)
 		mesh.triangle(inner[k], rings[0][k], rings[0][n], colors[0], Vector3.UP)
 		mesh.triangle(inner[k], rings[0][n], inner[n], colors[0], Vector3.UP)
 		for band in 3:

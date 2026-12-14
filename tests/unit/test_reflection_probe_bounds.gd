@@ -18,7 +18,7 @@ func test_probe_box_encloses_the_whole_map() -> void:
 	assert_true(box.encloses(map), "probe box should cover every map mesh")
 
 
-func test_probe_box_is_centred_on_the_map() -> void:
+func test_probe_box_is_centered_on_the_map() -> void:
 	var map := AABB(Vector3(10.0, 0.0, -30.0), Vector3(40.0, 20.0, 60.0))
 
 	var box := LevelEnvironmentManager.compute_probe_box(map)
@@ -59,7 +59,7 @@ func test_a_flat_map_still_gets_a_usable_height() -> void:
 	var box := LevelEnvironmentManager.compute_probe_box(map)
 
 	assert_gte(box.size.y, MIN_HEIGHT, "flat map must still get a volume")
-	assert_almost_eq(box.get_center().y, 0.0, 0.001, "and stay centred on the ground")
+	assert_almost_eq(box.get_center().y, 0.0, 0.001, "and stay centered on the ground")
 
 
 func test_probe_is_sized_and_placed_from_the_map_bounds() -> void:

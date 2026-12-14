@@ -4,22 +4,22 @@ extends RefCounted
 ## Pure: the frontage records (procgen's ProcgenFrontage, one per street side) of a street, from
 ## the lots the Street tool builds it with (WallGeometry.row_lots, ProcgenRow.plan). The kit that
 ## dresses a street reads only this record, so a generated street and (later) hand-placed houses
-## are dressed by the same code. Plan coordinates are the document's map XZ, in document metres.
+## are dressed by the same code. Plan coordinates are the document's map XZ, in document meters.
 ##
-## The facade line of a side is the street's centre line pushed out by the setback towards that
+## The facade line of a side is the street's center line pushed out by the setback towards that
 ## side, with mitred corners; a lot is the range of arc length its front edge covers on it, its
 ## door the middle of the front (the street_row recipe puts the door in the middle of the front
-## side), the street the strip between that line and the kerb. Lots are named "l<index>" (the
+## side), the street the strip between that line and the curb. Lots are named "l<index>" (the
 ## index along the side, which counts empty plots, so a lot keeps its name when others change).
 ## The side key is "w<street id>l" or "w<street id>r".
 
-## The strip between facade and kerb is the street's profile's (StreetProfile.strip_m).
+## The strip between facade and curb is the street's profile's (StreetProfile.strip_m).
 const DOOR_WIDTH_M := 1.1
 const MIN_LOT_M := 1.0
 ## The widest a mitred corner may push out, in setbacks.
 const MITRE_LIMIT := 1.6
-## A building outside this of the street is no neighbour (map metres).
-const NEIGHBOUR_REACH_M := 14.0
+## A building outside this of the street is no neighbor (map meters).
+const NEIGHBOR_REACH_M := 14.0
 
 
 ## The frontages of street `wall` (a row of `doc`), one for each side it has lots on, left first.
@@ -27,7 +27,7 @@ static func of_street(doc: MapDocument, wall: Wall) -> Array[ProcgenFrontage]:
 	var out: Array[ProcgenFrontage] = []
 	if wall == null or not wall.is_row():
 		return out
-	return from_lots(wall, WallGeometry.row_lots(doc, wall), _neighbours(doc, wall))
+	return from_lots(wall, WallGeometry.row_lots(doc, wall), _neighbors(doc, wall))
 
 
 ## The frontages of `wall` from its `lots`; `obstacles` are {"at", "radius"} discs kept clear.
@@ -53,8 +53,8 @@ static func _side_frontage(wall: Wall, lots: Array[Dictionary], side: int) -> Pr
 	var frontage := ProcgenFrontage.new()
 	frontage.key = "w%d%s" % [wall.id, "l" if side > 0 else "r"]
 	frontage.line = facade_line(wall.points, wall.height_m, side)
-	# Walking with the street's centre line, the buildings on `side` lie to its `side` and the
-	# kerb to the other: ProcgenFrontage counts +1 for a street to the right of travel.
+	# Walking with the street's center line, the buildings on `side` lie to its `side` and the
+	# curb to the other: ProcgenFrontage counts +1 for a street to the right of travel.
 	frontage.street_side = -side
 	frontage.gap_m = StreetProfile.strip_m(wall)
 	frontage.open_start = true
@@ -103,7 +103,7 @@ static func _side_frontage(wall: Wall, lots: Array[Dictionary], side: int) -> Pr
 	return frontage
 
 
-## The centre line `points` pushed `offset` metres to its `side` (+1 left of travel as the Street
+## The center line `points` pushed `offset` meters to its `side` (+1 left of travel as the Street
 ## tool counts, which is the +across of ProcgenRow), corners mitred and clamped.
 static func facade_line(points: PackedVector2Array, offset: float, side: int) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -145,20 +145,20 @@ static func _arc_of(line: PackedVector2Array, p: Vector2) -> float:
 
 
 ## Buildings of the document near the street, as clearance discs.
-static func _neighbours(doc: MapDocument, wall: Wall) -> Array[Dictionary]:
+static func _neighbors(doc: MapDocument, wall: Wall) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for structure in doc.structures:
 		var box := Rect2(structure.footprint[0], Vector2.ZERO)
 		for p in structure.footprint:
 			box = box.expand(p)
-		var centre := box.get_center()
+		var center := box.get_center()
 		var radius := box.size.length() * 0.5
 		var near := INF
 		for k in range(1, wall.points.size()):
 			var closest := Geometry2D.get_closest_point_to_segment(
-				centre, wall.points[k - 1], wall.points[k]
+				center, wall.points[k - 1], wall.points[k]
 			)
-			near = minf(near, closest.distance_to(centre))
-		if near - radius < NEIGHBOUR_REACH_M:
-			out.append({"at": centre, "radius": radius})
+			near = minf(near, closest.distance_to(center))
+		if near - radius < NEIGHBOR_REACH_M:
+			out.append({"at": center, "radius": radius})
 	return out

@@ -8,18 +8,18 @@ extends CompositorEffect
 ##
 ## Valley air. The pixel's world height, rebuilt from its depth, gives an amount k on an
 ## exponential height profile (PainterScene.valley_fog: [member share] at the lowest ground, 0 at
-## the air's top). The blend is in OKLab and is a glaze, not a fog: the air's colour is added onto
+## the air's top). The blend is in OKLab and is a glaze, not a fog: the air's color is added onto
 ## the ground's own at k * [member warmth] times the pixel's lightness share of the air's
 ## (rel = L / L_air), so the ground keeps its chroma and turns toward the air's hue, and the
 ## lightness is lifted toward the air's by k * [member glow] times rel squared, so a lit face
-## glows and a shade keeps nearly its value. A dark is never pulled toward a light colour, so the
+## glows and a shade keeps nearly its value. A dark is never pulled toward a light color, so the
 ## low ground does not go milky.
 ##
 ## Far darks (round 5's bands B). From [member far_from] of the way up the screen's ground to its
 ## top edge, darks under [member knee] linear luminance are lifted and cooled toward
 ## [member dark] (the sky's hue at a mid lightness) by [member darks] (the sheet's far-air-amount
 ## by the hour), as distant shadows turn blue in a background painting. Lights and mid-tones keep
-## their colour.
+## their color.
 ##
 ## Cost: one full-screen compute dispatch (8x8 groups) with a depth read and two OKLab
 ## conversions per pixel; round 6 measured it inside the noise of a 3 ms frame at 1920x1080.
@@ -27,7 +27,7 @@ extends CompositorEffect
 ## The camera terms are read on the main thread before each frame is drawn (frame_pre_draw), from
 ## [member viewport]'s camera: round 6's first build rebuilt them on the render thread from the
 ## scene data's projection and read every pixel as below the valley floor. PainterScene sets the
-## colour and amount fields at each take and zeroes the amounts on release.
+## color and amount fields at each take and zeroes the amounts on release.
 
 const GLSL := """
 #version 450
@@ -45,7 +45,7 @@ layout(push_constant, std430) uniform Params {
 } p;
 
 // Moves the OKLab chroma [ab] toward [tgt] by [w] along the chord, with the chroma interpolated
-// on its own, so a mix between far-apart hues turns through a hue between them, never grey.
+// on its own, so a mix between far-apart hues turns through a hue between them, never gray.
 vec2 hue_mix(vec2 ab, vec2 tgt, float w) {
 	vec2 m = mix(ab, tgt, w);
 	float c = mix(length(ab), length(tgt), w);
@@ -169,7 +169,7 @@ void main() {
 				o = light_haze(lab, dir * max(ca, 0.06), kq, p.air.w);
 			} else {
 				// B and C together: the light lands on the ground, then the air in front hazes it.
-				// The haze is a mix (it moves a colour part of the way to the air's), so it never
+				// The haze is a mix (it moves a color part of the way to the air's), so it never
 				// adds the gold twice; on lit ground it covers half as much as alone, so B's gold
 				// still reads, and the shade and the distance take C whole.
 				float lit = smoothstep(0.42, 0.75, lab.x);
@@ -186,15 +186,15 @@ void main() {
 }
 """
 
-## The valley air's colour (OKLab L, a, b) and the most of it any ground takes (0: none).
+## The valley air's color (OKLab L, a, b) and the most of it any ground takes (0: none).
 var air := Vector3(0.85, 0.0, 0.0)
 var share := 0.0
-## The valley air's top (world metres) and falloff (an exponential height profile, as Godot's
+## The valley air's top (world meters) and falloff (an exponential height profile, as Godot's
 ## fog_height and fog_height_density; PainterScene.valley_fog).
 var top := 0.0
 var falloff := 0.0
 ## The valley air's lightness lift per unit of its amount (capped at the full lift) and the share
-## of its colour added onto the ground's own (round 7: at 1 and a hue mix, read as nothing).
+## of its color added onto the ground's own (round 7: at 1 and a hue mix, read as nothing).
 var glow := 1.6
 var warmth := 1.2
 ## The far darks' air (OKLab L, a, b) and their full amount (0: none).
@@ -204,18 +204,18 @@ var darks := 0.0
 var knee := 0.15
 ## The share of the way from the screen's nearest to its furthest ground where the darks start.
 var far_from := 0.35
-## The height of the ground's middle (world metres): the plane the darks' distances are taken on.
+## The height of the ground's middle (world meters): the plane the darks' distances are taken on.
 var ground_mid := 0.0
 ## 0 the pass, 1 the valley amount (blue), 2 the far darks' distance (blue near, red far).
 var debug := 0
 ## The valley air's look (round 8, three directions for the owner to choose from; the owner picked
-## 4 at strength 1.75 on 2026-12-02, board 138 to 142): 0 the round 7 glaze above; 1 coloured
-## light in the shade (low shade lifted by a bounded amount toward a saturated hour colour, value
+## 4 at strength 1.75 on 2026-12-02, board 138 to 142): 0 the round 7 glaze above; 1 colored
+## light in the shade (low shade lifted by a bounded amount toward a saturated hour color, value
 ## contrast compressed a little, lit ground barely touched); 2 golden light on lit ground (the
 ## glaze made visible, lit pixels only); 3 a light haze (shade and, less, lit ground mixed toward
-## a light hour colour of chroma 0.06 or more, at about a third of round 1's fog). Modes 1 to 3
+## a light hour color of chroma 0.06 or more, at about a third of round 1's fog). Modes 1 to 3
 ## fall off with the height share to the power 1.5, take nearly the same strength at every hour
-## (so each hour's colour shows), and hold chroma back on ground already leaning toward the air's
+## (so each hour's color shows), and hold chroma back on ground already leaning toward the air's
 ## hue (sand). 4 is B and C together
 ## (look-air-pick, 2026-12-02: the owner kept both): B's gold on lit ground, then C's haze in front
 ## of it, at half its cover on lit ground so the gold still reads (the haze is a mix, so it never
@@ -223,7 +223,7 @@ var debug := 0
 var mode := 4
 ## The valley-air directions' strength (modes 1 to 4; mode 0 ignores it): a multiplier on the
 ## height share, 1 the round 8 amounts. Each term is capped, so a strength near 2 saturates a term
-## at the lowest ground rather than overshooting the air's colour. 1.75 is the owner's pick
+## at the lowest ground rather than overshooting the air's color. 1.75 is the owner's pick
 ## ("Stronger", board 142).
 var strength := 1.75
 ## The most OKLab chroma the golden light brings any ground to (modes 2 and 4; 0: no cap). The gold

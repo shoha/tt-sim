@@ -15,7 +15,7 @@ func _doc(cells: Vector2i) -> MapDocument:
 	return doc
 
 
-## A slope of `grade` m/m along x with a 1 m bump one metre across in the middle.
+## A slope of `grade` m/m along x with a 1 m bump one meter across in the middle.
 func _slope_doc(cells: int, grade: float) -> MapDocument:
 	var doc := _doc(Vector2i(cells, cells))
 	var w := doc.samples_x()

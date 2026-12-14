@@ -90,7 +90,7 @@ func test_worker_tables_equal_a_whole_build_once_landed() -> void:
 		for r in line.size():
 			assert_eq(host._rows[row * PainterTrees.MAP_W + r], float(line[r]), "its role rows at once")
 		for r in range(9, PainterTrees.MAP_W):
-			assert_eq(host._rows[row * PainterTrees.MAP_W + r], -1.0, "no neighbours yet")
+			assert_eq(host._rows[row * PainterTrees.MAP_W + r], -1.0, "no neighbors yet")
 	assert_gt(fresh, 0, "new trees installed")
 	assert_true(host.is_busy(), "a whole pass follows")
 	var frames := 0
@@ -189,7 +189,7 @@ func test_a_landing_that_moves_rows_never_leaves_a_kept_tree_missing() -> void:
 	surfaces.release()
 
 
-## True when `trees` draws a tree at map XZ `at` (centimetres, as its keys hold them).
+## True when `trees` draws a tree at map XZ `at` (centimeters, as its keys hold them).
 static func _drawn_at(trees: PainterTrees, at: Vector2i) -> bool:
 	for key: Vector3i in trees.trees:
 		if key.x == at.x and key.z == at.y:
@@ -257,7 +257,7 @@ func _scatter() -> AuthoredScatter:
 	return scatter
 
 
-## `n` x `n` points 3 m apart from `origin` (near enough to be each other's neighbours).
+## `n` x `n` points 3 m apart from `origin` (near enough to be each other's neighbors).
 static func _grid(origin: Vector2, n: int) -> Array:
 	var out: Array = []
 	for z in n:

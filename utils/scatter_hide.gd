@@ -230,7 +230,7 @@ func clear() -> void:
 ## The indices of the rows of `rows` (MapDocument.scatter's flat form) whose nearest sample of
 ## `wet` holds water at least DEPTH_M deep. `wet`: {"h", "wl" (the document-grid H2 and WL,
 ## TerraWaterBodies.levels), "grid" (Vector2i samples), "origin" (map XZ of sample 0), "step"
-## (metres per sample), "rect" (the samples to test, Rect2i)}. Pure.
+## (meters per sample), "rect" (the samples to test, Rect2i)}. Pure.
 static func wet_rows(rows: PackedFloat32Array, wet: Dictionary) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var h: PackedFloat32Array = wet["h"]

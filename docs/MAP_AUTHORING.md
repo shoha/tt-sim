@@ -10,14 +10,14 @@ expressive maps. A newcomer gets something beautiful from the first few strokes;
 experienced author never hits a ceiling. The reference for in-game simplicity is Tiny
 Glade: direct gestures instead of forms, a world that responds with its own detail.
 
-This file is the hub. Detailed behaviour lives in the docs linked from the table below;
+This file is the hub. Detailed behavior lives in the docs linked from the table below;
 this file keeps the decisions, the verification status and the open work, which have no
 other committed home.
 
 ## Decisions (with the user, 2026-09-26)
 
 - **Map size:** tabletop battle maps, 100 x 100 ft typical, 200 x 200 ft maximum (about
-  30 m and 61 m). New maps are 20, 30 or 40 cells of 5 ft, centred on the origin so the
+  30 m and 61 m). New maps are 20, 30 or 40 cells of 5 ft, centered on the origin so the
   grid aligns by construction. **Custom width x depth (2026-10-09, v0.2):** under the New
   map screen's Advanced, any width by depth in whole 5 ft squares, recommended up to 250 ft
   a side (`NewMap.RECOMMENDED_MAX_FT`, quietly flagged above it) and capped at 320 ft, the
@@ -45,7 +45,7 @@ other committed home.
   loads exactly what the author saw. The painted masks are kept only for re-editing.
 - **Visual reference (2026-10-04):** painterly, Studio Ghibli; bright, lively and
   beautiful. Effects (water, falls, spray, weather) are a few bold soft-edged shapes in
-  luminous colour, never fine grey noise. Given during the waterfall look pass; applies to
+  luminous color, never fine gray noise. Given during the waterfall look pass; applies to
   everything after it. The suite `CLAUDE.md` carries the same rule.
 - **No sameness (2026-10-04, phase 5):** having everything appear in every map is
   distracting; each space should feel unique and beautiful. Not everywhere has a river,
@@ -104,7 +104,7 @@ other committed home.
   Choosing a two-shape brush's shape is one primitive too: Fire's Area / Line and Start a
   fire's Circle / Path use Water's River / Pond Shape field (same tiles, icons, order, Tab and
   wording), lifted into a shared helper (UI_TASTE "Fewer UI and UX primitives", 2026-10-11). Drawing a fire line (the Fire tool's Line, Start a
-  fire's Path) shows the same ribbon as driving a river, coloured ember orange for fire (user,
+  fire's Path) shows the same ribbon as driving a river, colored ember orange for fire (user,
   2026-10-11).
   Both reuse the fire look of card fire-look-3 (flames, ground fire, smoke as one family).
   Fire look (user, 2026-10-16): a base fire unifies the flames; the burning ground bridges
@@ -117,7 +117,7 @@ other committed home.
   plume over each of the largest blazes. Charred wood is a dark warm brown about twice as light
   as the first burnt forest's, so the fire's light can warm it (user, 2026-10-16). The look is
   aligned to external references once a first end-to-end version of the fire features is in the
-  game (user, 2026-10-16); open for that pass besides the day beds: the smoke's colour (five
+  game (user, 2026-10-16); open for that pass besides the day beds: the smoke's color (five
   critic rounds swung between muddy brown and candy pastel with no fixed reference) and a
   fire-facing side on lit trunks.
   Performance comes before that pass (user, 2026-10-16): with the cost passes of F4b-2 to F4b-4
@@ -167,7 +167,7 @@ other committed home.
 | Persistent fire (the plan: FireFires' fewer, bigger fires, the per-fire seed, the sorted splat, `plan_digest`; the stroke path and its worker; the shipped fire and smoke books and their lifecycle; the flames, the ground's sim bake, the smoke, the lights) | `scenes/terrain/fire_field.gd`, `fire_fires.gd`, `fire_plan_job.gd`, `fire_noise_bake.gd`, `fire_clusters.gd`, `fire_lights.gd`, `fire_field_smoke.gd`, `scenes/effects/fire_look.gd`, `resources/fire_book.gd`, `resources/fire_smoke_book.gd`, `assets/fire/`, `shaders/fire_flames.gdshader`, `fire_smoke_book.gdshader`, `fire_ground_bake.gdshader`, `fire_glow.gdshaderinc`, `fire_glow_noise.gdshaderinc`, `tools/fire_sim/` | `systems/fire.md`; the Fire tool in `systems/authoring.md` "Tools" |
 | Starting landforms (Valley, Hilltop, Terraces, Lakeshore, Gorge: the seeded frame, the shared steps, each recipe's shape and feature chances, the stage, the open path, the dialog's Landform row) | `utils/starting_landform.gd`, `utils/landform_recipes.gd`, `utils/landform_hilltop.gd`, `utils/landform_terraces.gd`, `utils/landform_lakeshore.gd`, `utils/landform_gorge.gd`, `utils/new_map.gd`, `scenes/states/authoring/new_map_dialog.gd` | `systems/landforms.md`, `UI_SYSTEMS.md` "New map dialog" |
 | Water past the map edge (a river's course past the edge, pond lobes, the skirt's channel patch, the opaque skirt and `SkirtBackdrop`) | `scenes/terrain/skirt_exits.gd`, `scenes/terrain/terrain_skirt.gd`, `scenes/terrain/skirt_backdrop.gd`, `utils/river_exit_mesh.gd`, `utils/pond_exits.gd` | `systems/water.md` "Past the map edge", `ARCHITECTURE.md` "Ground skirt" |
-| Trees at close and home zoom (the near plane held behind the camera; the view-centre canopy window was removed 2026-11-16) | `scenes/states/playing/camera_controller.gd`, `scenes/states/playing/canopy_fade.gd`, `shaders/wind_foliage_include.gdshaderinc` | `CONVENTIONS.md` "Camera System", `PERFORMANCE.md` "Close-zoom canopy fade" |
+| Trees at close and home zoom (the near plane held behind the camera; the view-center canopy window was removed 2026-11-16) | `scenes/states/playing/camera_controller.gd`, `scenes/states/playing/canopy_fade.gd`, `shaders/wind_foliage_include.gdshaderinc` | `CONVENTIONS.md` "Camera System", `PERFORMANCE.md` "Close-zoom canopy fade" |
 | Submerged token marker (the ring on the water over a hidden token, drag preview) | `scenes/board_token/submerged_marker.gd`, `shaders/submerged_marker.gdshader`, `utils/water_surface.gd` | `UI_SYSTEMS.md` "Submerged Token Marker" |
 | Authored map load on workers (dressing, water geometry, rule fields, chunk and skirt arrays, crossings) | `utils/authored_load_prep.gd`, `MapSourceLoader` | `ARCHITECTURE.md` Map Loading Flow, `PERFORMANCE.md` "P4b-0: authored map load on workers" |
 | First-use pipeline warm-up | `utils/pipeline_warmer.gd` | `PERFORMANCE.md` |
@@ -208,8 +208,8 @@ Phase 4 follow-ups (P4b-0, 2026-09-27, render job `p4b_badlands`, before and aft
 `user://render_jobs/p4b_badlands_before` / `_after`): the faint straight line by a boulder in
 a deep pool was the water shader's rock foam tracing the boulder's submerged flank against
 the bed (gone with edge foam off in the same frame; now limited to where the rock comes
-within a few centimetres of the surface, `EDGE_FOAM_REACH`); a painted path now runs into the
-shallows and fades under the water (`PAINT_FORD_*`) instead of yielding a few centimetres
+within a few centimeters of the surface, `EDGE_FOAM_REACH`); a painted path now runs into the
+shallows and fades under the water (`PAINT_FORD_*`) instead of yielding a few centimeters
 above the waterline, which on the badlands gravel bank read as a gap. The near bank of a
 crossing still ends at the bank's lip on screen: the camera cannot see that bank's
 underwater slope, so the Paint brush (and the author) cannot paint it either. Small tokens
@@ -228,7 +228,7 @@ authoring and after a save and play load, tokens stand on the deck (at its arch,
 at its bank end) and on the stones (dry, no submerged cue), a token wades beside the bridge,
 the drag resolver lands on the deck, and the grid runs across the deck and the stones and
 stays continuous on the water up to the deck's edge. Badlands takes sun-bleached planks and
-sandstone stones, the forest warm planks and grey rock. Unit-tested: the document entry
+sandstone stones, the forest warm planks and gray rock. Unit-tested: the document entry
 (round trip, caps, refusals, malformed input), the snapping rule and its refusals, the
 geometry (arch, stride, winding, collision, determinism), tokens landing and brush rays
 seeing the bed in physics, the grid's deck texture, the scatter clearance, the load's worker
@@ -263,8 +263,8 @@ authoring and in play with tokens on both decks and on the stones, a wading toke
 submerged ring beside the bridge, grid on. Every biome's crossings snap to both banks, carry
 tokens and the grid, and take their biome's wood tint and rock. Fixed from the verdict: the
 stones' moss is now the palette's moss surface on up-facing facets in patches (was a
-vertex-colour tint that read dull olive beside the palette's mossy boulders); the cold biomes'
-basalt stones are lifted to the boulders' light grey (they read as black holes in the water);
+vertex-color tint that read dull olive beside the palette's mossy boulders); the cold biomes'
+basalt stones are lifted to the boulders' light gray (they read as black holes in the water);
 trees keep 1.2 m and shrubs and rocks 0.6 m further back from a crossing, so no trunk or bush
 stands on a landing (this does not stop a tall canopy well in front of a bridge from covering
 it from the fixed camera: open work below); the Bridge tool's drawn line has a solid keyline
@@ -285,7 +285,7 @@ densest at the foot and inside the river; faint mist at the foot and one puff ov
 brink; the away-facing fall's white roll over its brink, with normal lighting on the
 curtain's back), two frames about 0.25 s apart with the shader clock frozen (the streaks move
 down, further near the pool than near the lip), Water Quality Low (no mist, one noise
-octave) and the Swamp palette recolouring the falls with the pool, plus an indicative GPU
+octave) and the Swamp palette recoloring the falls with the pool, plus an indicative GPU
 A/B of the falls node shown against hidden at zoom 8 (deltas 0.05-0.2 ms, inside drift).
 `falls_tools` (8 captures, 63 s) drives the Bridge and Water tools through real input events:
 a line across the plunge pool drawn red with "Too close to the waterfall. Bridges cross calm
@@ -336,7 +336,7 @@ at tabletop zoom; whether the brink beside the curtain reads grassy (the convex-
 hands back 60 % of the rock on the shoulders; the fallback is a fall-lip term in the
 dressing); thresholds, plunge size and mist density; whether grid cells show on the white
 roll (the fix would be a grid-shader test, not an ordering change). Verdict: ready. The
-carve and the rule are biome-independent (the same five falls to the centimetre in all
+carve and the rule are biome-independent (the same five falls to the centimeter in all
 eight); rock to the brink everywhere with no grassy hand-back, so no fall-lip dressing
 term; the ring at 1.1 x the crest width is right; the grid never draws on the curtain; the
 off-axis crease is not visible on screen; the v0.1.29 fixture gets a curtain over its
@@ -358,7 +358,7 @@ eight palette biomes a 150 ft map (seed 1234) with a straight waist river, a str
 stream and a deep pond, and through the crossing API a 2 m arch across the river (span 4.59,
 levels 0.35 / 0.81 / 0.35), a 2.5 m ford across it (crest 0.30 under a 0.15 level), a 2 m
 ford across the ankle stream, a 1.5 m plank bridge for scale and a 2.4 m arch along the pond
-(span 11.33, a mid-stream pier), the same five to the centimetre in all eight biomes;
+(span 11.33, a mid-stream pier), the same five to the centimeter in all eight biomes;
 captured in authoring at home and at zoom 8 on each crossing and in play with tokens on the
 arch's deck, wading both fords and on the plank deck, grid on (64 captures). Verdict: ready.
 The arch reads from home as a stone bridge in the biome's own rock with its own paving and,
@@ -370,8 +370,8 @@ coping is a course of stones each keyed for moss as one (the moss was a continuo
 stripe), the ford's crest holds downstream and dips upstream so the shader's depth foam draws
 a line along the downstream lip, the landings are rounded wandering tongues (were hard-edged
 rectangles), marker stones 0.62-0.78 m with two on a narrow stream (were small and crowded),
-voussoirs, graded spandrels, damp masonry and warm and cool casts on the arch (its grey read
-flat), cutwater noses and a cap course on the pier (a single-colour block), and a darker
+voussoirs, graded spandrels, damp masonry and warm and cool casts on the arch (its gray read
+flat), cutwater noses and a cap course on the pier (a single-color block), and a darker
 tint for the sandstone gravel (the landings vanished on the badlands sand and were a
 red-orange splat on the savanna). Open, none blocking: the gravel never shows through the
 water (the ford's underwater read is foam alone: shader work), an ankle-stream ford is
@@ -405,7 +405,7 @@ back-facing bank; fixed with `StartingLandform.VIEW` / `NEAR` as the one rule fo
 facing the camera (0bcda1d). Fixed from the verdict as well: gorge headings across the view,
 two tiers only from 150 ft and the stream at the far wall (4bf7ea9); the hill's spring a pool
 on the crown that falls off the face, the stage on the camera-facing shoulder, never a bare
-mound (2c11229); the lake centre at 0.5 of the half extent (43fbcab); the valley's one-tier
+mound (2c11229); the lake center at 0.5 of the half extent (43fbcab); the valley's one-tier
 bluff on the far bank (a46b3e4); then in P5-4b (8092d17) a flank ledge on every crownless hill
 with the crown chance at 0.85 (seed 12's two plain mounds were the set's weakest draw), and
 the lake's corner drawn from the three that are not the camera's own; then in P5-7 the far
@@ -421,7 +421,7 @@ Phase 6 (rivers past the map edge, 2026-10-05). The probe that chose the renderi
 `p6_probe` (P6-0, a waist river carved through the near edge of a 150 ft forest map, the level
 `_p6_probe`; captures and `VERDICT.md` in `user://render_jobs/p6_probe`): any transparent skirt
 is out of the depth and screen textures, so water over it read the backdrop as a flat slab;
-the skirt drawn opaque with its fade done in colour (the "tint") gave the river past the edge
+the skirt drawn opaque with its fade done in color (the "tint") gave the river past the edge
 its shallows, shore foam and refraction of the channel bed with no seam and no stipple, and
 was built in P6-1. The look pass is `p6_look` (P6-1, build and look; captures and `INDEX.md`
 in `user://render_jobs/p6_look`): `_p6_look_forest`, a waist river drawn on past the near edge
@@ -431,7 +431,7 @@ at home zoom, zoom 20 and zoom 8 on every exit with fog off and on, the valley u
 presets, and diagnostics with the ribbon, the channel patch or the rest of the skirt hidden.
 The iterations on these captures drove the P6-1 fixes (square patch cells out to 24 m so the
 waterline past the edge is smooth, a second gentler bend so a derived course meanders, the
-water past the edge keeping the river's colour as the skirt fades, the reflection probe
+water past the edge keeping the river's color as the skirt fades, the reflection probe
 reaching over the skirt so that water no longer glitters under a low sun); what the final
 captures still show is in Open work, "Edge follow-ups". P6-3 (2026-10-05) re-ran the job
 (build) after the edge follow-ups: the Valley's right exit's far bank and the ankle stream's
@@ -498,12 +498,12 @@ Trees at close zoom (Polish, 2026-10-05; the user's "Future ideas" note "the cam
 into tree canopies", done): render job `pol_trees` (temperate forest and boreal taiga, zoom 20
 down to 2, play with tokens, the Blender map Deciduous clusters). The cause was both: the
 camera's near plane, brought in with the zoom, sliced the canopies at the bottom of the frame
-flat, and with the slice removed the canopies in front of the view centre filled the frame.
+flat, and with the slice removed the canopies in front of the view center filled the frame.
 At every zoom the near plane now sits behind the camera, clear of the tallest canopy (a
 negative `near`, the camera unmoved, so fog and shadows are untouched), so no tree is sliced or
 culled, the home zoom included: there the near plane used to cut away whole trees near the
 bottom edge, which read as a clearing in the middle of a forest. At every play zoom the
-canopies in front of the view-centre ground now dissolve over a soft round window in the
+canopies in front of the view-center ground now dissolve over a soft round window in the
 middle of the screen, leaf card by leaf card and limb by limb, keeping every trunk and the
 dappled shadows; trees at the frame's edges stay whole. From home to zoom 20 the window is
 small (strength 0.9, 0.2 to 0.55 x size), so a dense taiga's home view opens onto its floor
@@ -533,7 +533,7 @@ plank bridge, an arch, a ford, a deep pond, the river past both edges; job
 `nettest_parity_build`, into the host's test data root, never the real library), downloads
 its `map.ttmap` to the client over real Steam, and compares `MapFingerprint`
 (`utils/map_fingerprint.gd`) on both peers: every key matched in three runs, a deck token and
-a wading token matched to the millimetre, and the wading token showed the submerged ring on
+a wading token matched to the millimeter, and the wading token showed the submerged ring on
 the client. (A ford is 0.17 m deep, so a token on it is correctly not submerged.) Host and
 client captures matched. Since 2026-10-10 the tokens are avatars, whose ring follows the
 swimmer's rule (NETWORKING.md "Automated runs"); passed on both sides.
@@ -582,7 +582,7 @@ bend the courses smoothly and junctions that blend two directions. Needs a desig
 layers, how crossings and the skirt treat it), then a look pass at the game camera.
 
 Ground look (the ground ship, contract 2026-10-15; `ASSET_PIPELINE.md` section 9 "Ground look
-and grass masses"): a biome's ground draws colour zones, painted light and grass masses from
+and grass masses"): a biome's ground draws color zones, painted light and grass masses from
 the palette's `ground_look`. Zones are drawn per biome from `ground_look` and the level's
 `map_seed`, so a level stores no zone field and two maps of one biome differ. The mass
 anchors (each grass tuft's offset to its mass's parent) are saved in the level as one
@@ -609,7 +609,7 @@ Waterfall follow-ups (phase 4c, P4c-1 to P4c-5, 2026-10-04; none blocking):
 - Noisy ground within 0.5 m of a cliff can leave the level step just under 0.75 m, so the
   runtime rule sees a riffle where the plan placed a fall (P4c-1; for the judgment set).
 - Narrow channels do not reach the full plunge depth: `section()`'s `MAX_SHORE_SLOPE` caps how
-  much of it the centreline reaches (ankle, half-width 0.55: about 0.5 m of the planned
+  much of it the centerline reaches (ankle, half-width 0.55: about 0.5 m of the planned
   0.9 m). Left as is (P4c-2).
 - Smoothing a fall's face alone may leave its curtain until the pool edge is smoothed too
   (`WaterFalls.face_search` catches the brush's own shoulder; P4c-5).
@@ -646,13 +646,13 @@ a ford's build 1.8 ms in game: `PERFORMANCE.md` "Swap and ford build (2026-10-05
 - Forest canopies in front of a crossing can hide it from the fixed camera (a 6 m canopy
   covers ground up to about 15 m behind it at the 21.6 degree view): in play the occlusion
   fade opens a hole over the tokens on it, not over the deck. Since the polish pass the
-  play-zoom canopy window thins the crowns in front of the view centre, so a crossing panned
-  there shows; one away from the centre can still be hidden. Candidate: count a crossing's
+  play-zoom canopy window thins the crowns in front of the view center, so a crossing panned
+  there shows; one away from the center can still be hidden. Candidate: count a crossing's
   deck as a fade focus in play, or let the author Thin in front of it (works today).
 - Savanna's stepping stones share badlands' sandstone and read a notch more orange than the
-  savanna's grey-brown boulders (a per-biome stone tint, like the basalt lift, would settle it).
+  savanna's gray-brown boulders (a per-biome stone tint, like the basalt lift, would settle it).
 - The grid on the brown deck is low contrast (review note; left as is: it matches the ground).
-- Palette boulders can stand in the water beside a bridge deck (their centres keep 0.95 m
+- Palette boulders can stand in the water beside a bridge deck (their centers keep 0.95 m
   from the footprint, a large boulder's body can still touch the rail); judged acceptable.
 
 With the terraforming switch on (`tt_sim/terrain/core`, the default since card terraform-flip; card terraform-p2-landforms, 2026-11-22) a new
@@ -833,7 +833,7 @@ Follow-ups:
   item; drag a line, live preview, refusals in plain words, Ctrl erase, width on Shift+wheel)
   and crossings following sculpt and water edits in the same undo entry. P4b-3 (done): the
   judgment set in all eight biomes (the stones' moss as the palette's moss surface, basalt
-  stones lifted to the boulders' grey, trees and shrubs kept back from landings, a readable
+  stones lifted to the boulders' gray, trees and shrubs kept back from landings, a readable
   drawn line), the pinned performance pass (`PERFORMANCE.md` "Phase 4b (crossings): pinned
   performance pass") and these docs. Phase 4b is done (2026-09-27); the stone arch and fords
   followed in phase 4d (below); crossings over a Blender map's own water are later work (Open
@@ -913,7 +913,7 @@ Follow-ups:
   paragraph per task); system doc `docs/systems/landforms.md`. P5-0 (done): the open path
   timed through the pure functions (the recipe's water stays before the open). P5-1 (done,
   aaa3231): `StartingLandform`, the seeded frame and shared steps, the Valley, `NewMap` taking a
-  landform and centring the glade on the stage. P5-3 (done, b226cfb): the dialog's Landform row,
+  landform and centering the glade on the stage. P5-3 (done, b226cfb): the dialog's Landform row,
   glyphs and caption, the loading line, the F1 row. P5-2 (done, 469c0d2): Hilltop, Terraces,
   Lakeshore and Gorge, the Valley deepened to 3.5 m. P5-4 (done, 4bf7ea9, 2c11229, 43fbcab,
   a46b3e4, 0bcda1d, 353a6ae): the judgment set and its fixes, among them the camera fix
@@ -927,7 +927,7 @@ Follow-ups:
   the edge and the river keeps that course (`WaterBody.beyond`, saved in `splines.json`), or
   derives a meandering one from the map seed; the ground skirt carries its channel in a patch
   of square cells and the real water material flows in it, both fading with the skirt; the
-  skirt became opaque with its fade done in colour, matched to the environment's backdrop and
+  skirt became opaque with its fade done in color, matched to the environment's backdrop and
   fog every frame by `SkirtBackdrop`; the reflection probe of an authored map reaches over the
   skirt. Scenery only (no collision, grid or tokens past the edge). P6-0 (done, 23fdd4c): the
   skirt water probe (`p6_probe`: any transparent skirt leaves the water reading the backdrop;

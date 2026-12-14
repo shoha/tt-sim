@@ -26,7 +26,7 @@ const DEEP := WaterBody.Depth.DEEP
 const BIOME := "temperate_forest_summer_s1"
 ## The half extent (m) of a layout's cell a view frames.
 const CELL_HALF := 9.0
-## The distance between the centres of neighbouring cells (m).
+## The distance between the centers of neighboring cells (m).
 const CELL_PITCH := 24.0
 ## The ground of map "steps": terraces stepping down along +x, [x of the cliff, its height].
 const STEPS := [[-18.0, 1.0], [0.0, 1.6], [18.0, 2.5]]
@@ -35,7 +35,7 @@ const TILT := 0.05
 
 
 ## The corpus: [{"name", "size_ft", "ground" ("flat", "tilt", "steps"), "layouts": [{"name", "at"
-## (the cell's centre), "ops": [{"p": points, "hw", "d"} a river stroke or {"pond": dab points,
+## (the cell's center), "ops": [{"p": points, "hw", "d"} a river stroke or {"pond": dab points,
 ## "r", "d"} a pond; points are relative to `at`]}]}].
 static func maps() -> Array[Dictionary]:
 	# The flat layouts fill two maps: one map of all 22 reached the document's body cap, and its
@@ -43,7 +43,7 @@ static func maps() -> Array[Dictionary]:
 	#
 	# Layouts must not touch each other (card painter-water-paths): a stroke end joins water
 	# within 1.5 of its half-widths (WaterPorts.snap_reach), so cells stand CELL_PITCH apart
-	# (strokes reach 8 m from a cell's centre: 8 m between neighbours, three widths of a waist
+	# (strokes reach 8 m from a cell's center: 8 m between neighbors, three widths of a waist
 	# stroke), and the widest brush (10 m half-width, a 15 m reach) is drawn first on its map
 	# (flat2) or alone on one (steps_wide).
 	var flat := _flat_layouts()
@@ -89,7 +89,7 @@ static func _layout(name: String, at: Vector2, ops: Array) -> Dictionary:
 	return {"name": name, "at": at, "ops": ops}
 
 
-## A sine meander from `a` to `b`: `waves` whole waves of amplitude `amp`, a point every metre.
+## A sine meander from `a` to `b`: `waves` whole waves of amplitude `amp`, a point every meter.
 static func _meander(a: Vector2, b: Vector2, amp: float, waves: float) -> Array:
 	var out := []
 	var n := maxi(2, roundi(a.distance_to(b)))
@@ -105,7 +105,7 @@ static func _v(x: float, z: float) -> Vector2:
 
 
 static func _flat_layouts() -> Array:
-	# Four columns and rows of cells on a 97 m map: centres at -36, -12, 12 and 36.
+	# Four columns and rows of cells on a 97 m map: centers at -36, -12, 12 and 36.
 	var c := func(col: int, row: int) -> Vector2:
 		return Vector2(col - 1.5, row - 1.5) * CELL_PITCH
 	var ring := []
@@ -399,7 +399,7 @@ static func add_stroke(
 	return report
 
 
-## The length of polyline `points` (metres).
+## The length of polyline `points` (meters).
 static func line_length(points: PackedVector2Array) -> float:
 	var total := 0.0
 	for i in points.size() - 1:
@@ -479,10 +479,10 @@ static func digest(doc: MapDocument) -> String:
 ## The field-side checks of a built map (no render): {"wet" samples, "nan" (a NaN or infinite
 ## value in a wet sample's channels), "lateral_out" (river samples whose |lateral| exceeds the
 ## widest half-width plus the bank and a sample), "foot_out" (a foot coordinate outside
-## [-NO_FOOT, NO_FOOT]), "perched" (wet samples standing over 0.3 m above a dry 4-neighbour's
-## ground), "u_jumps" (4-neighbour river pairs of ONE stroke whose flow coordinate differs by
+## [-NO_FOOT, NO_FOOT]), "perched" (wet samples standing over 0.3 m above a dry 4-neighbor's
+## ground), "u_jumps" (4-neighbor river pairs of ONE stroke whose flow coordinate differs by
 ## more than 2 m: the arc must be continuous inside a stroke), "lat_jumps" (the same for the
-## lateral coordinate, 1 m), "seam_pairs" (wet 4-neighbour pairs owned by different bodies: where
+## lateral coordinate, 1 m), "seam_pairs" (wet 4-neighbor pairs owned by different bodies: where
 ## a stroke-keyed coordinate meets another frame; information, the shader's risk scales with it),
 ## "events" (the field's own, by kind), "junctions" (WaterJunctions.find), "junction_seams" (the
 ## pairs u_jumps and lat_jumps would count that lie in a junction of a stroke with itself: a
@@ -527,7 +527,7 @@ static func field_report(doc: MapDocument) -> Dictionary:
 				r.foot_max = maxf(r.foot_max, f.foot[i])
 			if river and (is_nan(f.foot[i]) or (has_foot and absf(f.foot[i]) > 4.5)):
 				r.foot_out += 1
-			# A foot seam (WaterFieldStroke.foot_seams): a neighbour ahead whose coordinate has the
+			# A foot seam (WaterFieldStroke.foot_seams): a neighbor ahead whose coordinate has the
 			# other sign, further off than a foot's own crossing steps.
 			for ahead: int in [1, sx - 1, sx, sx + 1] if f.foot[i] < no_foot * 0.5 else []:
 				var other: float = f.foot[i + ahead] if i + ahead < f.foot.size() else no_foot
@@ -580,7 +580,7 @@ static func field_report(doc: MapDocument) -> Dictionary:
 
 ## The foot coordinate WaterFieldStroke.foot_seams makes from `raw` over a whole grid of `size`, by
 ## its definition and the way the pass first did it (card painter-water-climb-2): every sample
-## with a foot and an 8-neighbour of the other sign more than FOOT_SEAM_JUMP away is cleared. The
+## with a foot and an 8-neighbor of the other sign more than FOOT_SEAM_JUMP away is cleared. The
 ## oracle of the faster pass (card painter-water-editcost), which must clear exactly these.
 static func seam_rule(raw: PackedFloat32Array, size: Vector2i) -> PackedFloat32Array:
 	var none := WaterFieldStroke.NO_FOOT * 0.5

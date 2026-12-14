@@ -122,7 +122,7 @@ func test_a_cell_draws_its_masses_fast_and_casts_through_a_twin() -> void:
 ## The fast masses hold no fade discard, so a live canopy fade (an authoring brush's window or
 ## the Village tool's cut, published with a w above 0) puts the full shader on them, and the
 ## discard-free one comes back when it ends. Play raises neither, so a play view always draws
-## the discard-free masses (the view-centre window that also did was removed 2026-11-16).
+## the discard-free masses (the view-center window that also did was removed 2026-11-16).
 func test_a_live_canopy_fade_swaps_the_fast_masses_to_the_full_shader() -> void:
 	var made := _painted()
 	var trees: PainterTrees = made[1]

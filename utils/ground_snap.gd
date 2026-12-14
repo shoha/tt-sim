@@ -57,7 +57,7 @@ const BULK_BASE_MAX_M := 0.9
 const TILT_TOLERANCE_RAD := 0.0005
 
 
-## The base radius (metres, at scale 1) of a species rule for footing: trees a trunk, shrubs
+## The base radius (meters, at scale 1) of a species rule for footing: trees a trunk, shrubs
 ## a stem cluster, rocks and deadwood (logs) a share of their width, ground cover and small
 ## plants 0. Reads the rule's `width_m` (PaletteLibrary.species).
 static func footing_radius(rule: Dictionary) -> float:
@@ -91,7 +91,7 @@ static func footing_sag(height_at: Callable, p: Vector2, radius: float) -> float
 	return sag
 
 
-## How far (metres, >= 0) the lowest ground under a footprint of `radius` around map-frame
+## How far (meters, >= 0) the lowest ground under a footprint of `radius` around map-frame
 ## `p` lies below the ground at `p`, on `doc`'s heights (0 without them): what a placed prop is
 ## sunk by (AuthoringEditor.place_prop) and the Place cursor's warning.
 static func footing_drop(doc: MapDocument, p: Vector2, radius: float) -> float:

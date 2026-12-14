@@ -11,7 +11,7 @@ extends BrushMode
 ##          minimum length, the chip "Line of fire  Blaze  40 ft") and its ribbon (LineRibbon)
 ##          in the river's look in orange (lay_style(): LAY_HUE over the line tool's fill, by
 ##          default persimmon rails at both edges on an ember glow, lit on the cursor's glow
-##          layer, falling in a thin seam to clear along the centre line, chalk chevrons down
+##          layer, falling in a thin seam to clear along the center line, chalk chevrons down
 ##          the middle; card F5d's variant C, card F5h one look for both). The release lays it
 ##          (lay_line()): resampled evenly every LINE_SPACING radii and dabbed segment by segment
 ##          as capsules at a fixed exposure per segment, so a line is even whatever the drawing
@@ -27,7 +27,7 @@ extends BrushMode
 ## ash and snags. The ring is ember orange, the erase salmon (BrushCursor.CLEAR_TINT, every
 ## brush's erase) to put out; the put-out line's ribbon is the line tool's one erase
 ## (LineRibbon.ERASE_STYLE: the salmon edge and chevrons on ink, no wash), through which the
-## flames it is drawn on keep their colour. Every colour is a theme role or the erase tint.
+## flames it is drawn on keep their color. Every color is a theme role or the erase tint.
 
 enum Shape { LINE, AREA }
 
@@ -42,18 +42,18 @@ const BLAZE := 255
 const INTENSITY_LABELS: Array[String] = ["Embers", "Flames", "Blaze"]
 const TINT := ThemeColors.EMBER
 ## A laid line's dabs: one capsule every LINE_SPACING brush radii along the line, each with
-## LINE_SECONDS of exposure (times the brush's flow). Along the centre a sample gathers about
+## LINE_SECONDS of exposure (times the brush's flow). Along the center a sample gathers about
 ## 5.3 dabs' worth, about 1.2 s: 97 % of the way to the intensity, the edges falling off as
 ## an Area stroke's do. MAX_LINE_DABS bounds a very long line's work.
 const LINE_SPACING := 0.25
 const LINE_SECONDS := 0.22
 const MAX_LINE_DABS := 4096
 ## The fire line's hue over the line tool's look (LineRibbon.lay_style): the band and its edge
-## in persimmon, the glow in ember, the ring's colour; the river's RIBBON_HUE in orange (card
+## in persimmon, the glow in ember, the ring's color; the river's RIBBON_HUE in orange (card
 ## F5h: every width, alpha, edge, glow, ink, cap, chevron and fill one). Putting out along a
 ## line is the line tool's one erase (LineRibbon.ERASE_STYLE: the salmon lines on ink, no wash),
-## the flames showing through in their own colour: any wash shifted them (a lake at half
-## coverage left grey ghosts, card F5f; even a light lake at 0.08 to 0.14 cooled them, F5g).
+## the flames showing through in their own color: any wash shifted them (a lake at half
+## coverage left gray ghosts, card F5f; even a light lake at 0.08 to 0.14 cooled them, F5g).
 const LAY_HUE := {"tint": ThemeColors.PERSIMMON, "glow": ThemeColors.EMBER}
 
 ## The mask byte a lay approaches (EMBERS, FLAMES or BLAZE).
@@ -75,11 +75,11 @@ func _init() -> void:
 	fades = true
 
 
-## The dabs that lay `path` (world XZ, already smoothed) with a brush of `radius` metres at
+## The dabs that lay `path` (world XZ, already smoothed) with a brush of `radius` meters at
 ## `flow`: [from: Vector3, to: Vector3, seconds: float] each, world space on the plane y = 0
 ## (the fire mask reads XZ alone). The path is resampled evenly (StrokePath.resample) about
 ## LINE_SPACING radii apart, and each segment's exposure is LINE_SECONDS scaled by its length
-## over that spacing, so the exposure per metre, and with it the mask, does not depend on how
+## over that spacing, so the exposure per meter, and with it the mask, does not depend on how
 ## the line was captured. Pure.
 static func line_dabs(path: PackedVector2Array, radius: float, flow: float) -> Array:
 	var spacing := maxf(radius * LINE_SPACING, 0.05)
@@ -128,7 +128,7 @@ static func line_reach(mask_byte: int, flow: float, erase: bool) -> float:
 ## The dabs' worth of exposure a sample at `t` brush radii from a long straight laid line
 ## gathers (line_dabs()): the capsule beside it weighs MaskBrush.falloff(t) = c^4 (c^2 =
 ## 1 - t^2), and the ones along the line, LINE_SPACING radii apart, add their falloff's
-## integral along the line over the spacing, 16/15 c^5 / LINE_SPACING (5.3 at the centre). Pure.
+## integral along the line over the spacing, 16/15 c^5 / LINE_SPACING (5.3 at the center). Pure.
 static func line_exposure(t: float) -> float:
 	if t >= 1.0:
 		return 0.0
@@ -136,7 +136,7 @@ static func line_exposure(t: float) -> float:
 	return c2 * c2 + 16.0 / 15.0 * c2 * c2 * sqrt(c2) / LINE_SPACING
 
 
-## Lays the line `path` (world XZ, smoothed) on `editor` with a brush of `radius` metres: fire
+## Lays the line `path` (world XZ, smoothed) on `editor` with a brush of `radius` meters: fire
 ## toward `target` (0..1 of 255), or with `erase` put out along it, as one stroke (one history
 ## entry, FireEditor). A path too short for a line (LineGesture.long_enough) lays nothing. True
 ## when the fire changed.

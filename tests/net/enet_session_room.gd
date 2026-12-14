@@ -593,7 +593,7 @@ func _host_collect() -> void:
 			and not bool(table_b.get("token_a_in_gamestate", true))
 			and bool(table_b.get("token_b_in_gamestate"))
 		),
-		"hero_travelled":
+		"hero_traveled":
 		(
 			bool(table_b.get("hero_in_gamestate"))
 			and table_b.get("hero_peers") == [leaver_peer]
@@ -807,7 +807,7 @@ func _client_report_b() -> void:
 	_result["token_a_gone"] = (
 		GameState.get_token_state(token_a) == null and not _on_board(token_a)
 	)
-	_result["hero_travelled"] = GameState.get_token_state(hero) != null and _on_board(hero)
+	_result["hero_traveled"] = GameState.get_token_state(hero) != null and _on_board(hero)
 	_result["hero_control"] = _controls(hero)
 	_result["session_table"] = NetworkManager.session.get_table()
 	_result["shelf"] = _shelf_folders()
@@ -830,7 +830,7 @@ func _client_report_b() -> void:
 		"never_offline": _offline_events == 0,
 		"states": _states == expected_states[_role],
 		"token_a_gone": bool(_result.token_a_gone),
-		"hero_travelled": bool(_result.hero_travelled),
+		"hero_traveled": bool(_result.hero_traveled),
 		"hero_control": bool(_result.hero_control) == is_owner,
 		"control_at_a":
 		_role not in START_CLIENTS or bool(_result.get("control_at_a", not is_owner)) == is_owner,

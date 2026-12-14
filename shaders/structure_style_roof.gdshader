@@ -1,6 +1,6 @@
 // Roofs of built structures in the materials the tile shader does not draw (architecture styles
 // card 1, docs/systems/structures.md "Styles"): slate, shingle, thatch and turf. As the tile shader
-// (structure_roof.gdshader): the colour is the building's own roof tone (vertex colour, StructurePaint
+// (structure_roof.gdshader): the color is the building's own roof tone (vertex color, StructurePaint
 // draws it from the style's palette) and COLOR.a is the height up the roof, 0 at the eave to 1 at the
 // ridge; the slope's own axes are found from the face normal, so gable, hip and flat roofs need no
 // UVs. Each material is SUGGESTED, not drawn: slate small cool rectangles under a shadowed lip,
@@ -17,7 +17,7 @@ uniform vec3 eave_tone = vec3(0.82, 0.78, 0.90);
 uniform vec3 ridge_tone = vec3(1.12, 1.08, 0.96);
 uniform vec3 soil_tone = vec3(0.34, 0.24, 0.15);
 // A multiplier on the roof's own tone: slate leans from navy toward a teal slate (the roof tone
-// lists of the styles are blue greys; the painterly reference is greener, styles integration 3).
+// lists of the styles are blue grays; the painterly reference is greener, styles integration 3).
 uniform vec3 tone_shift = vec3(1.0);
 
 void fragment() {
@@ -29,7 +29,7 @@ void fragment() {
 	vec2 across = vec2(-down.y, down.x);
 	float s = dot(s_pos.xz, down) / max(up, 0.35);
 	float t = dot(s_pos.xz, across);
-	// Covering only on faces that look up; slab edges and the ridge beam get the colour alone.
+	// Covering only on faces that look up; slab edges and the ridge beam get the color alone.
 	float tiled = smoothstep(0.25, 0.5, up);
 	float h = clamp(COLOR.a, 0.0, 1.0);
 	vec3 m = vec3(1.0);
@@ -92,8 +92,8 @@ void fragment() {
 		vec2 cell_uv = vec2(t, s) / 0.45;
 		vec2 cell = floor(cell_uv);
 		float roll = s_hash2(cell + 13.0);
-		vec2 centre = vec2(s_hash2(cell + 2.0), s_hash2(cell + 7.0)) * 0.5 + 0.25;
-		float dot_m = 1.0 - smoothstep(0.17, 0.27, length(fract(cell_uv) - centre));
+		vec2 center = vec2(s_hash2(cell + 2.0), s_hash2(cell + 7.0)) * 0.5 + 0.25;
+		float dot_m = 1.0 - smoothstep(0.17, 0.27, length(fract(cell_uv) - center));
 		float pick = s_hash2(cell + 29.0);
 		vec3 bloom = pick < 0.4 ? vec3(2.6, 2.5, 2.2) : (pick < 0.75 ? vec3(2.7, 2.3, 0.7) : vec3(2.5, 1.5, 1.7));
 		float flower = step(0.84, roll) * dot_m * smoothstep(0.1, 0.35, h);

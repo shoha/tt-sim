@@ -38,7 +38,7 @@ static func _validate_surfaces(raw: Variant, warnings: Array[String]) -> Diction
 		}
 		for map_name in SURFACE_MAPS:
 			surface[map_name] = _path_or(entry.get(map_name), "")
-		# Optional (section 9): the albedo map's mean linear colour, a ground look's light
+		# Optional (section 9): the albedo map's mean linear color, a ground look's light
 		# reference (GroundLookUniforms.ref_linear measures it when absent or malformed).
 		var mean: Variant = entry.get("albedo_mean_linear")
 		var numeric := func(v: Variant) -> bool: return v is float or v is int

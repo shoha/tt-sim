@@ -25,7 +25,7 @@ const FIELDS: Array[String] = [
 	"near",
 	"avoid",
 	"avoid_bare",
-	"keep_colour",
+	"keep_color",
 	"habit",
 	"weight",
 	"size_class",

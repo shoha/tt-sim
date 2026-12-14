@@ -9,8 +9,8 @@ extends GutTest
 const CELL := 1.524
 
 
-## A flat 40-cell map burning in a disc of `radius` metres at `centre` with mask byte `heat`.
-func _doc(centre: Vector2, radius: float, heat: int) -> MapDocument:
+## A flat 40-cell map burning in a disc of `radius` meters at `center` with mask byte `heat`.
+func _doc(center: Vector2, radius: float, heat: int) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 5)
 	var mask := PackedByteArray()
 	mask.resize(doc.sample_count())
@@ -18,7 +18,7 @@ func _doc(centre: Vector2, radius: float, heat: int) -> MapDocument:
 	var step := doc.sample_step()
 	for iz in doc.samples_z():
 		for ix in doc.samples_x():
-			if (-half + Vector2(ix, iz) * step).distance_to(centre) <= radius:
+			if (-half + Vector2(ix, iz) * step).distance_to(center) <= radius:
 				mask[doc.sample_index(ix, iz)] = heat
 	doc.fire_mask = mask
 	return doc

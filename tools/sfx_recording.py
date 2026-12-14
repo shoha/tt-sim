@@ -14,7 +14,7 @@ and peak-normalize to the palette's target.
 
 The crossfade is what makes the loop seamless: the head begins as the tail's
 continuation and turns into the head over the overlap, so the loop's last
-sample runs into its first as any two neighbours do. Godot's forward loop
+sample runs into its first as any two neighbors do. Godot's forward loop
 wraps at the file's last frame (its import reads loop_end -1 as frames - 1,
 measured in card F7), so one guard sample, a copy of the first, ends the file:
 the loop plays every sample of the body and steps from its last to the guard

@@ -1,17 +1,17 @@
 extends RefCounted
 
 ## The Beasts and Farm Animals roster (tools/roster/build_beasts.gd): which source file becomes
-## which token and how tall it stands in metres. The sources are Quaternius's animals at an
-## arbitrary modeller scale, and tt-sim applies no automatic token scale (docs/ASSET_PIPELINE.md
-## section 7: 1 unit is 1 metre, a grid cell is 1.524 m), so the build bakes each real-world height
+## which token and how tall it stands in meters. The sources are Quaternius's animals at an
+## arbitrary modeler scale, and tt-sim applies no automatic token scale (docs/ASSET_PIPELINE.md
+## section 7: 1 unit is 1 meter, a grid cell is 1.524 m), so the build bakes each real-world height
 ## (head to hoof, ears and horns included) into the GLB's root node. A horse and a pug are then
 ## different token sizes with no manifest field and no user step.
 
 ## id -> {source, file, name, height_m}. `source` is the download it comes from ("farm": the
 ## Farm Animal Pack's FBX files; "animals": the Ultimate Animated Animal Pack's glTF files; the
-## build takes a folder for each). Heights are bounding-box heights at rest in metres, head
+## build takes a folder for each). Heights are bounding-box heights at rest in meters, head
 ## (antlers, raised neck) to hoof, in the idle pose. The Farm pack's Cow ships as a second cow, the
-## Holstein; its Horse is not built (the Animals pack's is richer, docs/licences).
+## Holstein; its Horse is not built (the Animals pack's is richer, docs/licenses).
 const ANIMALS := {
 	"horse": {"source": "animals", "file": "Horse.gltf", "name": "Horse", "height_m": 2.1},
 	"horse_white":

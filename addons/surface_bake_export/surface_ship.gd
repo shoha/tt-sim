@@ -17,7 +17,7 @@ extends RefCounted
 const KINDS: Array[String] = ["albedo", "normal", "orm"]
 const LIBRARIES_ROOT := "res://libraries"
 ## The editor's own raw cache (SurfaceCache's layout). Named here, not read from SurfaceCache.root:
-## in the editor a non-tool script's static vars are never initialised, so that one is empty.
+## in the editor a non-tool script's static vars are never initialized, so that one is empty.
 const EDITOR_CACHE := "user://library_cache"
 
 

@@ -12,7 +12,7 @@
     "villager_man": {"display_name": "Villager (man)", "variants": {"default": {"model": "villager_man.glb", "icon": "villager_man.png"}}},
     "farmhand_man": {"display_name": "Farmhand (man)", "variants": {"default": {"model": "farmhand_man.glb", "icon": "farmhand_man.png"}}},
     "elder_man": {"display_name": "Elder (man)", "variants": {"default": {"model": "elder_man.glb", "icon": "elder_man.png"}}},
-    "labourer_man": {"display_name": "Labourer (man)", "variants": {"default": {"model": "labourer_man.glb", "icon": "labourer_man.png"}}},
+    "labourer_man": {"display_name": "Laborer (man)", "variants": {"default": {"model": "labourer_man.glb", "icon": "labourer_man.png"}}},
     "woodsman_man": {"display_name": "Woodsman (man)", "variants": {"default": {"model": "woodsman_man.glb", "icon": "woodsman_man.png"}}},
     "scout_man": {"display_name": "Scout (man)", "variants": {"default": {"model": "scout_man.glb", "icon": "scout_man.png"}}},
     "hunter_man": {"display_name": "Hunter (man)", "variants": {"default": {"model": "hunter_man.glb", "icon": "hunter_man.png"}}},

@@ -8,7 +8,7 @@ extends RefCounted
 ## rule is testable on its own.
 ##
 ## Falloff. A dab weighs a sample by falloff(distance / radius) = (1 - t^2)^2: 1 at the
-## centre, 0.56 halfway, 0 at the rim, with a zero slope at both ends. A zero slope at the
+## center, 0.56 halfway, 0 at the rim, with a zero slope at both ends. A zero slope at the
 ## rim is what keeps a stroke from leaving a visible edge line (a linear or cone falloff
 ## has a crease there, and the painted density shows it as a ring of trees), and the flat
 ## top keeps the core of a stroke even.
@@ -47,8 +47,8 @@ const CLEAR := 2
 ## target (0 puts fire out, at CLEAR_GAIN so one pass does it).
 const FIRE := 3
 
-## Remaining-way fraction per second at the brush centre (see amount()). At 3 a sample
-## that spends a third of a second under the centre of a passing brush reaches about 0.6 of
+## Remaining-way fraction per second at the brush center (see amount()). At 3 a sample
+## that spends a third of a second under the center of a passing brush reaches about 0.6 of
 ## the target: a sweep at a natural speed lays an open cover, dwelling fills it in.
 const RATE := 3.0
 ## Clear moves this many times faster than thin, so one pass clears the core of a stroke.
@@ -121,7 +121,7 @@ static func sample_noise(map_seed: int, index: int) -> float:
 
 
 ## The samples (grid coordinates, position = first sample, size in samples) a capsule of
-## `radius` around the segment `from`-`to` (document-local XZ metres) can touch, clipped to
+## `radius` around the segment `from`-`to` (document-local XZ meters) can touch, clipped to
 ## the grid of `doc`. Empty when it misses the map.
 static func capsule_rect(doc: MapDocument, from: Vector2, to: Vector2, radius: float) -> Rect2i:
 	var low := doc.world_to_sample(from.min(to) - Vector2(radius, radius)).floor()

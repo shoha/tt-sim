@@ -14,8 +14,8 @@ extends RefCounted
 ##
 ## Phases: QUOTING (asked the host what it would send), ASKING (the player decides), RECEIVING,
 ## INSTALLING, then one of DONE, SKIPPED (the player said no), REFUSED (the quote is over the
-## size cap or the host said no: no question is asked), CANCELLED (the player cancelled while
-## receiving) or FAILED (a transfer or check error). A SKIPPED, REFUSED, CANCELLED or FAILED
+## size cap or the host said no: no question is asked), CANCELED (the player canceled while
+## receiving) or FAILED (a transfer or check error). A SKIPPED, REFUSED, CANCELED or FAILED
 ## transfer leaves the existing "Open without those ..." choice (MapLibraryGate) to the player.
 
 enum Phase {
@@ -26,7 +26,7 @@ enum Phase {
 	DONE,
 	SKIPPED,
 	REFUSED,
-	CANCELLED,
+	CANCELED,
 	FAILED,
 }
 
@@ -198,11 +198,11 @@ func done_text() -> String:
 	)
 
 
-## The player cancelled during RECEIVING.
+## The player canceled during RECEIVING.
 func cancel() -> void:
 	if phase == Phase.RECEIVING:
-		phase = Phase.CANCELLED
-		message = "Download cancelled."
+		phase = Phase.CANCELED
+		message = "Download canceled."
 
 
 ## A transfer, check or install error in RECEIVING or INSTALLING.
@@ -221,7 +221,7 @@ func total_assets() -> int:
 
 ## True once the transfer is over, whatever the outcome.
 func finished() -> bool:
-	return phase in [Phase.DONE, Phase.SKIPPED, Phase.REFUSED, Phase.CANCELLED, Phase.FAILED]
+	return phase in [Phase.DONE, Phase.SKIPPED, Phase.REFUSED, Phase.CANCELED, Phase.FAILED]
 
 
 ## True when the collections are installed (the gate then checks the libraries again).

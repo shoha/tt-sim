@@ -41,12 +41,12 @@ const REFUSED_INVALID := &"invalid"
 ## card terraform-p2-noblock2): not an id yet, not a refusal.
 const QUEUED := 0
 ## follow() keeps a crossing as it is when a new snap moves no anchor more than this and no
-## level more than FOLLOW_LEVEL_M (metres, map frame): the snap is only as exact as its
+## level more than FOLLOW_LEVEL_M (meters, map frame): the snap is only as exact as its
 ## waterline search, and an edit beside a crossing should not nudge it.
 const FOLLOW_MOVE_M := 0.03
 const FOLLOW_LEVEL_M := 0.02
 ## An edit reaches crossings whose footprint (CrossingGeometry.clear_bounds) comes within this
-## of its area (map metres): a bank a little past the landing still changes the snap.
+## of its area (map meters): a bank a little past the landing still changes the snap.
 const FOLLOW_REACH_M := 1.0
 
 ## Why the last plan(), place() or add() made nothing, or &"".
@@ -173,7 +173,7 @@ func remove(crossing_id: int) -> bool:
 
 
 ## Takes crossings `gone` out and puts `added` in (map frame, ids replaced: the ids of `gone`
-## first, in order, then free ones) as ONE history entry labelled `label`, or none when the list
+## first, in order, then free ones) as ONE history entry labeled `label`, or none when the list
 ## comes out the same: a village's Dress laying its bridges again (VillageBridges). An added
 ## crossing past MapDocument.MAX_CROSSINGS or one the writer would refuse is left out. Returns
 ## the ids the added crossings got, in order (a left-out one is missing).
@@ -234,7 +234,7 @@ static func _same_lists(a: Array[Crossing], b: Array[Crossing]) -> bool:
 
 
 ## The id of the crossing whose footprint holds world point `point` (within `margin` world
-## metres of its deck or stones, anchors included), the nearest one when several do, or -1:
+## meters of its deck or stones, anchors included), the nearest one when several do, or -1:
 ## what a Ctrl press over a crossing erases.
 func crossing_at(point: Vector3, margin: float = 0.3) -> int:
 	var e := _editor()

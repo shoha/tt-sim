@@ -19,15 +19,15 @@ extends Node
 ## as a share of the mean. Card fall-form raised it from 0.5: the slow start held the white front
 ## at the lip as a band over the bare face for a third of the pour.
 const LIP_SPEED := 0.75
-## Metres under the fall's top the front starts from.
+## Meters under the fall's top the front starts from.
 const LIP_M := 0.2
 ## The pool's foam ring blooms over this long, starting as the front comes within BLOOM_LEAD
 ## of the foot (a share of pour_s).
 const BLOOM_S := 0.3
 const BLOOM_LEAD := 0.15
-## Metres the front runs past the foot before the landing ends (soft edge and noise cleared).
+## Meters the front runs past the foot before the landing ends (soft edge and noise cleared).
 const CLEAR_M := 0.7
-## Metres around a fall's record its region reaches beyond the drop (lip to foot pool).
+## Meters around a fall's record its region reaches beyond the drop (lip to foot pool).
 const MARGIN_M := 2.5
 ## Card river-snap: a snapped fall's pour, gravity-like (it starts slow from the river's own surface
 ## and gathers speed down the face) and a little quicker than the reach model's.
@@ -119,7 +119,7 @@ static func ground_grid(map: Node3D) -> GroundGrid:
 	return terrain.ground_grid if terrain != null else null
 
 
-## The region of the first record of `now` with no record of `before` within a metre of it:
+## The region of the first record of `now` with no record of `before` within a meter of it:
 ## {"xz", "dir": Vector2 (zero when the record holds none), "top", "bot", "r"}; empty when `now`
 ## holds no new record. Pure.
 static func new_fall(now: PackedFloat32Array, before: PackedFloat32Array) -> Dictionary:

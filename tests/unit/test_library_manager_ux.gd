@@ -198,7 +198,7 @@ func test_failing_rows_show_a_pill_not_a_switch_and_every_chip_lines_up() -> voi
 		var words := failing.pill.find_child("Label", true, false) as Label
 		assert_eq(words.text, "Needs attention")
 		assert_not_null(
-			failing.pill.find_child("Icon", true, false), "an icon too, not colour alone"
+			failing.pill.find_child("Icon", true, false), "an icon too, not color alone"
 		)
 		assert_true(failing.pill.is_visible_in_tree())
 		var text := failing.button.get_node("Inner/Text") as Control
@@ -575,7 +575,7 @@ func test_escape_closes_an_open_card_first_then_the_manager() -> void:
 	assert_true(manager._closing, "the second Escape closes the sheet")
 
 
-func test_every_state_has_a_cue_that_is_not_colour() -> void:
+func test_every_state_has_a_cue_that_is_not_color() -> void:
 	_install_alien()
 	_write_needy("needsfuture", [{"id": "core", "version": "^9.0"}])
 	LibraryRegistry.set_enabled("alienworld", false)
@@ -775,7 +775,7 @@ func test_the_manager_says_how_to_add_collections_and_hides_the_catalog_link() -
 	_install_alien()
 	manager.rescan()
 	assert_true(manager.hint_label.is_visible_in_tree())
-	assert_eq(LibraryNames.CATALOG_URL, "", "the owner has not named a catalogue yet")
+	assert_eq(LibraryNames.CATALOG_URL, "", "the owner has not named a catalog yet")
 	assert_null(manager.catalog_button, "so the link is hidden")
 
 
@@ -793,7 +793,7 @@ func test_copy_path_is_offered_for_a_folder_the_player_can_reach() -> void:
 	assert_eq(manager.status_label.text, "Folder path copied.")
 
 
-func test_counts_are_pluralised_and_one_term_names_the_game_own_collection() -> void:
+func test_counts_are_pluralized_and_one_term_names_the_game_own_collection() -> void:
 	assert_eq(LibraryNames.count_of(1, "asset"), "1 asset")
 	assert_eq(LibraryNames.count_of(0, "asset"), "0 assets")
 	assert_eq(LibraryNames.count_of(2, "biome"), "2 biomes")
@@ -808,7 +808,7 @@ func test_counts_are_pluralised_and_one_term_names_the_game_own_collection() -> 
 		assert_ne(literal, "Part of the game", "one term for it")
 
 
-func test_the_placeholder_licence_reads_as_included_with_the_game() -> void:
+func test_the_placeholder_license_reads_as_included_with_the_game() -> void:
 	assert_eq(
 		LibraryNames.license_text("TBD (to be decided by the owner)"), LibraryNames.LICENSE_INCLUDED
 	)

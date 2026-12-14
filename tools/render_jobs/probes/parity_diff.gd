@@ -8,13 +8,13 @@ extends SceneTree
 ##
 ## The manifest: {"out_dir", "dilate_px" (default 6), "pairs": [{"view", "ref", "mine",
 ## "bare" (optional), "save_as" (optional)}]}. Per pair it prints, on 0-255 sRGB values: the
-## mean colour of both and the largest channel delta, the mean luma of the darkest and of the
+## mean color of both and the largest channel delta, the mean luma of the darkest and of the
 ## brightest tenth of the pixels and their deltas, the share of pixels whose largest channel
 ## differs by more than 2, and where those sit. `bare` is `mine` captured with the scatter
 ## hidden: a pixel where the two differ (dilated by `dilate_px`, so a blade swayed a few
 ## pixels and its moving shadow still count) is scatter, any other pixel ground. With
 ## `save_as` it writes `<save_as>.png` (a copy of `mine`), `diff_<save_as>.png` (a dimmed
-## `ref` with each differing pixel drawn grey on scatter and red on ground, brighter the larger
+## `ref` with each differing pixel drawn gray on scatter and red on ground, brighter the larger
 ## the difference) and, in `half/`, half-size copies of both plus `sheet_<save_as>.png` (ref,
 ## mine and diff side by side).
 
@@ -103,7 +103,7 @@ static func _compare(pair: Dictionary, out_dir: String, dilate: int) -> String:
 		if not on_scatter:
 			ground += 1
 			ground_abs += d
-		# A dimmed reference underneath; a differing pixel grey on scatter, red on ground.
+		# A dimmed reference underneath; a differing pixel gray on scatter, red on ground.
 		var px := Vector3i(la / 50, la / 50, la / 50)
 		if d > OVER:
 			over += 1

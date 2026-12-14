@@ -1,15 +1,15 @@
-// Roofs of built structures and street lots: tiles or shingles SUGGESTED, not drawn. The colour is
-// the building's own tile colour (vertex colour, StructurePaint); COLOR.a is the height up the roof,
+// Roofs of built structures and street lots: tiles or shingles SUGGESTED, not drawn. The color is
+// the building's own tile color (vertex color, StructurePaint); COLOR.a is the height up the roof,
 // 0 at the eave to 1 at the ridge. Courses run across the slope (found from the face normal, so
 // the same shader serves gable, hip and flat roofs with no UVs), each course a soft shadow under
-// its lip, each tile a little lighter or darker and warmer or cooler than its neighbours, the joints
+// its lip, each tile a little lighter or darker and warmer or cooler than its neighbors, the joints
 // barely there; broad warm and cool patches, a deeper cooler eave and a paler ridge on top.
 shader_type spatial;
 render_mode specular_disabled, diffuse_burley;
 
 #include "res://shaders/structure_painterly.gdshaderinc"
 
-// Course height and tile width, metres along the slope (a tile is a suggestion, about twice a
+// Course height and tile width, meters along the slope (a tile is a suggestion, about twice a
 // token base).
 uniform float course_m = 0.42;
 uniform float tile_m = 0.62;
@@ -31,7 +31,7 @@ void fragment() {
 	float s = dot(s_pos.xz, down) / max(up, 0.12);
 	float t = dot(s_pos.xz, across);
 	// Tiles only on faces that look up at all (a cone or spire's face is steep, its normal only a
-	// little up); vertical slab edges and the ridge beam get the colour alone.
+	// little up); vertical slab edges and the ridge beam get the color alone.
 	float tiled = smoothstep(0.06, 0.2, up);
 	float r = s / course_m;
 	float row = floor(r);

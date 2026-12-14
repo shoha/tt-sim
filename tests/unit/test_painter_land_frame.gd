@@ -74,7 +74,7 @@ func _kept(maps: PainterZoneMaps) -> Array:
 	]
 
 
-## Raises every height of `rect` by `by` metres.
+## Raises every height of `rect` by `by` meters.
 static func _raise(doc: MapDocument, rect: Rect2i, by: float) -> void:
 	var heights := doc.heights
 	for z in range(rect.position.y, rect.end.y):

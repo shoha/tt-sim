@@ -115,7 +115,7 @@ func test_empty_inputs_give_the_empty_fingerprint() -> void:
 	assert_eq((fp.crossings as Array).size(), 0)
 
 
-func test_heights_hash_ignores_sub_millimetre_noise() -> void:
+func test_heights_hash_ignores_sub_millimeter_noise() -> void:
 	var doc := _doc()
 	var before := MapFingerprint.of(null, doc).heights as String
 	var noisy := doc.heights.duplicate()

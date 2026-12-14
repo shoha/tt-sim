@@ -32,7 +32,7 @@ const KIND_TILES: Array[Dictionary] = [
 		"id": &"wall_fence",
 		"label": "Fence",
 		"icon": "fence",
-		"tooltip": "A post and rail fence: posts every couple of metres, two rails between",
+		"tooltip": "A post and rail fence: posts every couple of meters, two rails between",
 	},
 	{
 		"kind": Wall.Kind.ROW,

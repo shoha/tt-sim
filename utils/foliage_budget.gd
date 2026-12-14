@@ -25,7 +25,7 @@ const _UINT32_MASK: int = 0xffffffff
 ## and surface_get_primitive_type() are ArrayMesh methods, and calling them on a
 ## PrimitiveMesh fails outright. Imported glTF meshes are ArrayMesh, where reading the
 ## index length avoids copying any vertex data; BoxMesh and friends fall back to
-## get_faces(), which materialises the whole face array but only ever runs on small
+## get_faces(), which materializes the whole face array but only ever runs on small
 ## fixtures. A mesh whose primitive count cannot be determined counts as 0.
 static func primitives_per_instance(mesh: Mesh) -> int:
 	if mesh == null:

@@ -3,12 +3,12 @@ extends RefCounted
 
 ## The starting landform recipes StartingLandform.apply runs (phase 5): each a shape written
 ## into the heights plus the features the seed draws, composed from StartingLandform's shared
-## steps. Metres are written for a 150 ft map and scaled by StartingLandform.size_scale();
+## steps. Meters are written for a 150 ft map and scaled by StartingLandform.size_scale();
 ## shares are of the map's half extent so the stage keeps its proportions at every size.
 ##
 ## Valley (P5-1). A broad trough across the whole map: its axis is one of eight headings (a
-## wide map's own, valley_frame) through a point offset from the centre, bent once by
-## VALLEY_BEND_DEG downstream of the centre, and the ground follows the polyline's distance
+## wide map's own, valley_frame) through a point offset from the center, bent once by
+## VALLEY_BEND_DEG downstream of the center, and the ground follows the polyline's distance
 ## field (so the bend is smooth):
 ## flat on the floor, a cosine rise to the rim, the base height from the rim to the map edge,
 ## so the trough reads as ground falling away. The floor tilts VALLEY_FALL_M along the axis
@@ -25,16 +25,16 @@ extends RefCounted
 ## (the StartingLandform.VIEW side) when the valley crosses the view, on the outer bank
 ## (away from the stage) when it runs along the view (bluff_side_of). The stage is on the
 ## inner bank of
-## the bend, within a quarter of the map of the centre, the bend's own bank when that fits
+## the bend, within a quarter of the map of the center, the bend's own bank when that fits
 ## and otherwise as near the bend as fits. On a big or long map (LandformGrowth) the valley
 ## runs along a long map's length, may meander (a second bend upstream, the other way) and
 ## carries a wider river.
 
 ## Valley: the trough's depth and its floor's fall along the axis at 150 ft; the floor's
 ## half-width and the rim's distance from the axis as shares of the half extent (a floor a
-## third of the map wide); how far the axis may sit from the centre (an eighth of the map,
+## third of the map wide); how far the axis may sit from the center (an eighth of the map,
 ## which keeps the stage within a quarter of it); the bend's range and how far downstream
-## of the centre's foot it may lie. P5-2 deepened the trough from 2.5 m to 3.5 m and moved
+## of the center's foot it may lie. P5-2 deepened the trough from 2.5 m to 3.5 m and moved
 ## the rim in from 0.72 to 0.6 (a 6 m slope in place of 8.8 m): the P5-1 look found the
 ## shallower trough read only as a sunken channel from the home camera.
 const VALLEY_DEPTH_M := 3.5
@@ -80,7 +80,7 @@ const TRIBUTARY_SLOPE_SHARE := 0.6
 const TRIBUTARY_RUN_SHARE := 0.3
 const TRIBUTARY_SPACING_M := 3.0
 ## The stage: this share of the floor's half-width from the axis on the inner bank, within
-## STAGE_REACH_SHARE of the half extent from the centre (a quarter of the map).
+## STAGE_REACH_SHARE of the half extent from the center (a quarter of the map).
 const STAGE_BANK_SHARE := 0.7
 const STAGE_REACH_SHARE := 0.5
 ## A crossing is looked for within this share of the half extent of the stage (the whole
@@ -119,11 +119,11 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 	var axis: PackedVector2Array = frame.axis
 	var floor_half := half * VALLEY_FLOOR_SHARE
 	var rim := half * VALLEY_RIM_SHARE
-	var centreline := StartingLandform.map_line(doc, axis, EDGE_MARGIN_M, RIVER_SPACING_M)
-	if centreline.size() < 2:
+	var centerline := StartingLandform.map_line(doc, axis, EDGE_MARGIN_M, RIVER_SPACING_M)
+	if centerline.size() < 2:
 		return {"stage": Vector2.ZERO, "report": "valley: the axis misses the map; flat"}
-	var s0 := StartingLandform.nearest_on(axis, centreline[0]).y
-	var s1 := StartingLandform.nearest_on(axis, centreline[-1]).y
+	var s0 := StartingLandform.nearest_on(axis, centerline[0]).y
+	var s1 := StartingLandform.nearest_on(axis, centerline[-1]).y
 	var depth := VALLEY_DEPTH_M * scale
 	var fall := VALLEY_FALL_M * scale
 	var tier := doc.tier_height_m
@@ -159,7 +159,7 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 	var report := PackedStringArray(
 		[
 			(
-				"valley heading %d deg, axis %.1f m off centre, bend %.0f deg %.1f m downstream%s%s"
+				"valley heading %d deg, axis %.1f m off center, bend %.0f deg %.1f m downstream%s%s"
 				% [
 					frame.heading_deg,
 					frame.offset,
@@ -181,7 +181,7 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 	)
 	var course := StartingLandform.wobbled(
 		doc,
-		centreline,
+		centerline,
 		RIVER_WOBBLE_SHARE * 2.0 * floor_half,
 		StartingLandform.stream(seed_value, StartingLandform.STREAM_RIVER)
 	)
@@ -282,7 +282,7 @@ static func valley(doc: MapDocument, seed_value: int, biome_id: String, root: St
 ## The Valley's frame from the seed, for a map of half extent `half`: the axis polyline
 ## (upstream end, bend, downstream end, each run long enough to leave the map), the
 ## downstream directions of its two runs, the turn's sign (+1: the second run turns toward
-## the first's rotated(PI / 2) side, the inner bank), the arc positions of the centre's foot
+## the first's rotated(PI / 2) side, the inner bank), the arc positions of the center's foot
 ## and the bend along the axis, and the numbers the report quotes. On `doc` (when given) a long
 ## map turns a heading across it to run along it and the runs reach its far ends; a wide one
 ## lays the axis along `seed_value`'s own (LandformGrowth.own_axis, any line), run the way the
@@ -350,7 +350,7 @@ static func _meander(doc: MapDocument, frame: Dictionary, seed_value: int) -> fl
 
 ## The stage: the point of the inner-bank strip (STAGE_BANK_SHARE of `floor_half` from the
 ## axis on the turn's side) nearest the bend among those within STAGE_REACH_SHARE of `half`
-## from the centre. The strip's point at the centre's foot always qualifies (the axis offset
+## from the center. The strip's point at the center's foot always qualifies (the axis offset
 ## and the bank share are bounded for it), so there is always a stage.
 static func valley_stage(frame: Dictionary, floor_half: float, half: float) -> Vector2:
 	var axis: PackedVector2Array = frame.axis

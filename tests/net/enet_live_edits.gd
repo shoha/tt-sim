@@ -58,7 +58,7 @@ const FALL_RADIUS := 4.0
 ## Where the fire starts, and how far it burns (clear of the fall and the clear).
 const FIRE_AT := Vector2(-6, -13)
 const FIRE_RADIUS := 3.5
-## How far from FIRE_AT the fire may move to stand on a tree (_fire_centre).
+## How far from FIRE_AT the fire may move to stand on a tree (_fire_center).
 const FIRE_SEARCH_M := 6.0
 ## Where the Fire brush lays a persistent fire, and puts part of it out (on the forest the
 ## clear thinned, so its burnt-forest part has forest to burn).
@@ -385,7 +385,7 @@ func _run_op() -> void:
 			var middle := (bridge.start + bridge.end) * 0.5
 			why = events.start(TerrainEvent.bridge_collapse(bridge.id, middle, 9))
 		"fire":
-			why = events.start(TerrainEvent.fire(_fire_centre(), FIRE_RADIUS, 11))
+			why = events.start(TerrainEvent.fire(_fire_center(), FIRE_RADIUS, 11))
 		"undo":
 			_result["undid"] = _events().undo()
 	if why != "":
@@ -398,7 +398,7 @@ func _run_op() -> void:
 ## FIRE_AT moved onto the nearest standing tree within FIRE_SEARCH_M (FIRE_AT itself when there
 ## is none): the forest this level grows has no tree within FIRE_RADIUS of FIRE_AT, and the
 ## event refused with "Only a forest burns" (found 2026-10-16, on the base commit as well).
-func _fire_centre() -> Vector2:
+func _fire_center() -> Vector2:
 	var scatter := _edits().editor.scatter
 	var trees := FireSweep.burnable(scatter, FIRE_AT, FIRE_SEARCH_M, PaletteLibrary.DEFAULT_ROOT, 1)
 	if trees.is_empty():
@@ -600,7 +600,7 @@ func _client_follow_op() -> void:
 
 
 ## A client in a window (net_launcher --windowed=client) films its board once the host's Fire
-## lay has landed: the camera centred over the fire at FILM_ZOOM, FILM_FRAMES to draw, then the
+## lay has landed: the camera centered over the fire at FILM_ZOOM, FILM_FRAMES to draw, then the
 ## window at half size to FILM_FILE beside the run's logs. True once filmed, and at once when
 ## headless.
 func _filmed_fire() -> bool:
@@ -614,7 +614,7 @@ func _filmed_fire() -> bool:
 		cc.call("_update_camera_offset")
 		var at := LAY_FIRE_AT + Vector3(2, 0, 0.5)
 		at.y = _edits().editor.ground_height_at(at)
-		TerrainEventsProbe._centre_on(map, at)
+		TerrainEventsProbe._center_on(map, at)
 		_film_frames = FILM_FRAMES
 		return false
 	_film_frames -= 1

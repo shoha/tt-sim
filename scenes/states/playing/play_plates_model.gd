@@ -14,9 +14,9 @@ extends RefCounted
 ## the room's order (the GM, then by name), then Unowned when it holds anything. Alone at a table
 ## (no session) there is one plate, yours, holding every token.
 ##
-## Seats. A player's seat colour is their index in `seat_order`, the session ids in the order the
+## Seats. A player's seat color is their index in `seat_order`, the session ids in the order the
 ## session first listed them (SessionChannel keeps a player who left with peer 0, so a rejoin with
-## the same session id finds the same seat and the same colour).
+## the same session id finds the same seat and the same color).
 
 ## The id of the Unowned plate (no session id is empty).
 const UNOWNED := ""

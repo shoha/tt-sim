@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The painted look of pack tokens: each surface material of a pack token's meshes is swapped for
 ## a ShaderMaterial of shaders/token_toon.gdshader (three soft bands, a per-source shade tint, a
-## light rim; its header says how), so photographic PBR packs, chunky vertex-colour art and user
+## light rim; its header says how), so photographic PBR packs, chunky vertex-color art and user
 ## imports read as one family beside the avatar kit. Settings > Graphics > "Token shading"
 ## (graphics/token_shading: Painted, the default, or Original).
 ##
@@ -246,7 +246,7 @@ static func _build_shaders() -> Dictionary:
 
 ## GraphicsWarmup samples (the first-launch warm-up draws them): one triangle in each of the six
 ## variants on the two vertex layouts pack meshes come in (normal and UV; and with a vertex
-## colour), so a first pack token does not compile its shader and pipelines in the frame it
+## color), so a first pack token does not compile its shader and pipelines in the frame it
 ## lands. Safe on a worker thread: it only makes resources, and the shaders are the immutable
 ## ones the game draws.
 static func warmup_samples() -> Array[Dictionary]:

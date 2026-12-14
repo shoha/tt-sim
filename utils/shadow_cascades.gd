@@ -1,7 +1,7 @@
 class_name ShadowCascades
 extends RefCounted
 
-## Shadow cascades: how the sun's shadow map is split over the view and whether neighbouring
+## Shadow cascades: how the sun's shadow map is split over the view and whether neighboring
 ## splits blend (Settings > Graphics, beside Shadow quality; per player, never networked).
 ##
 ## The model. The sun draws its shadows into cascades, PSSM splits by view depth
@@ -56,7 +56,7 @@ static func mode_for(choice: int) -> DirectionalLight3D.ShadowMode:
 	return DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 
 
-## Whether [param choice] blends neighbouring splits.
+## Whether [param choice] blends neighboring splits.
 static func blends(choice: int) -> bool:
 	return sanitize(choice) == BLENDED
 

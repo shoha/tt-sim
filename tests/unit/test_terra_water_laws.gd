@@ -133,8 +133,8 @@ func test_pond_holds_water() -> void:
 	var ponds: Array = _n.call("water_records")["ponds"]
 	assert_eq(ponds.size(), 1, "one pond")
 	var c := TerraCorpus.build()
-	var centre := c.at(46.0, 34.0)
-	var ground: float = _n.call("height_at", centre.x, centre.y)
-	var water: float = _n.call("water_at", centre.x, centre.y)
-	assert_gt(water, ground, "the pond's centre is under water")
+	var center := c.at(46.0, 34.0)
+	var ground: float = _n.call("height_at", center.x, center.y)
+	var water: float = _n.call("water_at", center.x, center.y)
+	assert_gt(water, ground, "the pond's center is under water")
 	assert_almost_eq(water, float(ponds[0]["level"]), 1e-4, "at the pond's level")

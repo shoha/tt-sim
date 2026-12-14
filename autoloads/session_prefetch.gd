@@ -12,7 +12,7 @@ extends Node
 ## together and the map's progress is by bytes (map_percent()). A finished map lands in the
 ## download cache, where the table's load finds it (LevelPlayLoader._resolve_map_sources) with
 ## no second transfer, and the client reports its holdings at once. A map that leaves the
-## shelf is cancelled (its downloads dropped, the host told to stop); a map whose fetch fails
+## shelf is canceled (its downloads dropped, the host told to stop); a map whose fetch fails
 ## is not tried again this session (the table's load tries it again).
 ##
 ## Bandwidth: a prefetch never holds the table up. It takes none of the client's concurrent

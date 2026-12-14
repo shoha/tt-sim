@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The decor plants baked into one mesh per structure (topic polish3): StructureDecor.bake's
-## counts and positions, the colour scaling that stands in for each asset's mesh_height, and the
+## counts and positions, the color scaling that stands in for each asset's mesh_height, and the
 ## structure node a build makes. docs/systems/structures.md "Decor plants".
 
 const COTTAGE := "core:cottage"
@@ -98,7 +98,7 @@ func test_surfaces_of_different_materials_stay_apart_in_key_order() -> void:
 	assert_eq((arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size(), 3)
 
 
-func test_baked_colours_carry_the_assets_mesh_height_in_red_only() -> void:
+func test_baked_colors_carry_the_assets_mesh_height_in_red_only() -> void:
 	var colors := PackedColorArray([Color(1.0, 0.4, 0.7), Color(0.5, 0.1, 0.2)])
 	var out := StructureDecor.baked_colors(colors, StructureDecor.BAKE_MESH_HEIGHT * 0.5)
 	assert_almost_eq(out[0].r, 0.5, 0.0001)

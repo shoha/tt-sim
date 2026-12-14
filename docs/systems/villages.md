@@ -44,12 +44,12 @@ There is no separate Street tool. A street is `Wall.Kind.ROW`, one of the Wall t
 (`scenes/states/authoring/tools/wall_tool.gd:20`, "Build a stone wall, a fence or a street of buildings";
 `resources/wall.gd`).
 
-- **Drawing.** Drag along the street's centre line (a chain of drags bends or extends it), at least 6 m.
+- **Drawing.** Drag along the street's center line (a chain of drags bends or extends it), at least 6 m.
   Q and E choose the side (left, right, both), Shift+wheel or brackets the setback (1.5 to 10 m, default 3),
   R remixes (`WallBrush`, `walls.md` "Streets"). At most `MAX_WALLS` = 64 walls and streets
   (`resources/map_document.gd:127`).
 - **Lots are derived, never stored.** `WallGeometry.row_lots` (`utils/wall_geometry.gd:99`) calls procgen's
-  `ProcgenRow.plan` (`procgen/gen/row_gen.gd:88`): walking the centre line it draws, per lot, width, depth,
+  `ProcgenRow.plan` (`procgen/gen/row_gen.gd:88`): walking the center line it draws, per lot, width, depth,
   gap, height, pitch and ridge from the species, from `rng.sub("side<n>")`, with every draw made for every
   lot so a skipped plot shifts nobody (row_gen.gd:119). `skip_chance` leaves an empty plot; a lot over a bend
   turning more than 0.5 rad is left empty (`MAX_BEND`); the first 0.5 m is clear (`END_MARGIN_M`). A lot
@@ -57,7 +57,7 @@ There is no separate Street tool. A street is `Wall.Kind.ROW`, one of the Wall t
   `row_lots` then drops the lots on wet ground or on the street's crossing (`WallGeometry.row_plan` is the
   unfiltered plan; section 12 "Houses stand on dry ground"): a gap, never a reshuffle.
 - **Orientation.** Each lot's first side (the front) faces the street, a setback from the line; the gap is at
-  least both neighbours' yard margins.
+  least both neighbors' yard margins.
 - **Species.** `ProcgenStreetSpecies` (`recipes/species/*.json`, 11 of them) replaces the lot sizes, gaps,
   heights, roofs and yard, and draws walls, roofs, facade styles, trims and chimneys by weight; the six newer
   ones (pueblo, villa, alpine, canal, tudor, minka) draw whole building styles ("bundles") and carry `region`
@@ -79,7 +79,7 @@ There is no separate Street tool. A street is `Wall.Kind.ROW`, one of the Wall t
   same digest of the parts each time). Render job `batch_c_streets` (the pane with all 11 tiles, one
   24 m street of each newer species): all six read as buildings of their kind. Procgen-side notes (not
   fixed): the Tudor lane leaks one ray on flat ground (known); all six species share one roof
-  palette (orange, green, grey and red tile), so a pueblo has no flat adobe-coloured roof difference and a
+  palette (orange, green, gray and red tile), so a pueblo has no flat adobe-colored roof difference and a
   minka looks like a Western farm with a thatch tone; wall tones are pale (pueblo, Tudor, minka read
   nearly white under the game light); the species have no yard dressing beyond a fence or low wall.
 - **Yards.** The only yard dressing a street draws is a post and rail fence (1.0 m) or a low stone wall
@@ -88,7 +88,7 @@ There is no separate Street tool. A street is `Wall.Kind.ROW`, one of the Wall t
   a yard ("Not yet: ... a yard that is not fence or low wall (gardens, trees)", `walls.md`).
 - **Regions.** `StreetSplit.region_of` (`utils/street_split.gd:66-90`) names a street's region tags from the
   biome under its middle and its species; exclusive regions (desert, mediterranean, alpine, nordic) replace
-  the generic structure set, flavour regions (english, dutch) join it with `W_REGION` 4. `regional` is a tag
+  the generic structure set, flavor regions (english, dutch) join it with `W_REGION` 4. `regional` is a tag
   on 85 of 100 core structures (the Building palette dropped the chip because it filtered nothing).
 - **Split.** "Split into buildings" turns a street into `Structure` records, one per lot, matched by
   `StreetSplit.match_row` to the best core recipe; yards, trim and some facade detail are lost
@@ -117,13 +117,13 @@ ids 1..255 (`map_document.gd:129`, `structures.md` "Data"). Smallest default siz
   skirt and a swaying door path (alpha mesh draped on the terrain), and at most `MAX_CLUSTERS` = 11 prop
   blobs by family (cottage: flower shrubs, stepping stones, tufts, a woodpile half the time; townhouse: paved
   step and two planters; house: shrubs, boulders, a step), 250 to 650 triangles and 2 draws a building.
-  Clearance against water and neighbours (`NEIGHBOUR_CLEAR_M` 1.0, `NEIGHBOUR_RANGE_M` 14). This is
+  Clearance against water and neighbors (`NEIGHBOR_CLEAR_M` 1.0, `NEIGHBOR_RANGE_M` 14). This is
   the existing precedent for "a derived layer that answers to the building"; it is per building, so nothing
-  in it knows about the street, a neighbour's door, a plaza or a village.
+  in it knows about the street, a neighbor's door, a plaza or a village.
 - **Ornaments** (`StructureOrnaments`, nine kinds: ivy, corner turret, buttresses, rose window, weathervane,
   hanging sign, flower boxes, awning, banners) are stored as two reserved `params` entries, `ornaments` (a
   bit mask) and `ivy_amount` (`utils/structure_ornaments.gd:22-25`; `structures.md` "Ornaments"). "Surprise
-  me" picks two or three by theme. Jewel colours come from the structure's seed (`PAINT`, :86).
+  me" picks two or three by theme. Jewel colors come from the structure's seed (`PAINT`, :86).
 - **Decor plants.** Ivy and window planters are plantgen assets mounted on procgen **anchors**
   (`StructureDecor`, `structures.md` "Decor plants"): baked into ONE node per structure, capped at
   `MAX_TRIANGLES` 3000 (`structure_decor.gd:53`), shared wind materials; 30 decorated buildings are 30
@@ -166,7 +166,7 @@ stone wall round a green, paint a dirt path, put a plank bridge over a stream an
 The result is a row of good houses on bare ground. It reads as "buildings placed", not "somewhere people
 live", for these reasons:
 
-- no road, no centre of the village (well, green, market), nothing in the street at all;
+- no road, no center of the village (well, green, market), nothing in the street at all;
 - nothing between doors and street but a faded path; yards hold shrubs and a woodpile;
 - the same props per family (cottage yards all draw from one short list);
 - no variation of the whole place: one street, one species; wealth, trade and landscape do not show;
@@ -183,12 +183,12 @@ live", for these reasons:
 | Market stalls, awnings, banners | awning and banners ornaments on a building | free-standing stalls, plaza layout | prop + plaza rule |
 | Shrines, crosses, standing stones | none (temple family is a building) | wayside and village-centre pieces | prop |
 | Laundry lines, hay, woodpiles, coops, beehives | woodpile blob | yard life, character-specific | props + yard rule |
-| Plazas and greens | none | a shape the street opens into, with a centre piece and a rim of things | plaza gesture + rule |
+| Plazas and greens | none | a shape the street opens into, with a center piece and a rim of things | plaza gesture + rule |
 | Door paths and yard paving | skirt + path per building (alpha mesh) | paths that join the street, road surface, paved plazas | ground paint at Dress time |
 | Gardens, orchards, allotments | shrubs, flower shrubs in yards | vegetable beds, fruit trees in rows, hedges | plantgen decor + garden rule |
 | Boundary walls and gates | yard fence, stone wall, wall tool | gate pieces, village edge gate, wall that follows the settlement | gate props + boundary rule |
 | Bridges where a street crosses water | Bridge tool, manual | detect crossing, offer a bridge, choose by character | Hard (water + street intersect) |
-| Harbour | stilt houses, crossings | jetties, boats, nets, crates at the water edge | props + water-edge rule |
+| Harbor | stilt houses, crossings | jetties, boats, nets, crates at the water edge | props + water-edge rule |
 | Character by region and wealth | 11 street species (5 reachable), region tags, `regional` | one species per street, no wealth, no props or plants by character | kits |
 | Density | `skip_chance`, yard margin | nothing governs how full a street is; no emptiness rule | density rule |
 | Responds to edits | structures follow ground edits (`StructureEditor.follow`) | props do not exist | derived layer |
@@ -210,10 +210,10 @@ clockwise winding), same tags and provenance, same anchors for plants. What is n
   `StructurePalette.GROUPS` filter) so props do not appear among houses.
 - **Budget: under 500 triangles each**, 300 target (compare the building median 1,838, `structure_performance.md`;
   the yard blobs 250 to 650 per building). Verify's per-structure check adds a prop limit (fail over 500).
-- **Input is a point, not a polygon.** The host synthesises a small rectangle (centre, yaw, size) as the
+- **Input is a point, not a polygon.** The host synthesizes a small rectangle (center, yaw, size) as the
   guide. Because `ProcgenPlan.problems` refuses under 2 m2 (`procgen_plan.gd:19`), procgen needs a
   prop-aware entry (`evaluate_prop`, or `problems(points, min_area)`): a procgen change of a few lines,
-  keeping the building rules untouched. Prop recipes expose `width`, `height`, `variant`, colour hints.
+  keeping the building rules untouched. Prop recipes expose `width`, `height`, `variant`, color hints.
 - **Extra index keys** (read by procgen's `ProcgenStructureIndex`, the one place the key lists live):
   `slots` (where it may go: `street_edge`, `beside_door`, `yard`, `plaza`, `water_edge`, `village_edge`,
   `field`), `radius_m` (its clearance disc), `blocks` (`none`, `stand`, `solid`; section 3f) and `tint`
@@ -235,11 +235,11 @@ is the build order. All procgen props unless marked plantgen. Triangles are targ
 | # | Prop | Slot | Tris | Characters | Note |
 |---|------|------|------|-----------|------|
 | 1 | Barrel (single, pair) | beside door, street edge | 150 | all | cheapest, most common read of "lived in" |
-| 2 | Crate stack | beside door, quay | 120 | town, harbour | stand-on collision |
-| 3 | Well | plaza centre, junction, yard | 400 | all | the village centre; roofed or open |
-| 4 | Lamp post / hanging lantern | street edge | 200 | town, harbour, wealthy | warm accent; later emissive |
+| 2 | Crate stack | beside door, quay | 120 | town, harbor | stand-on collision |
+| 3 | Well | plaza center, junction, yard | 400 | all | the village center; roofed or open |
+| 4 | Lamp post / hanging lantern | street edge | 200 | town, harbor, wealthy | warm accent; later emissive |
 | 5 | Bench | street edge, plaza, green | 150 | town, wealthy | stand-on |
-| 6 | Market stall (awning, jewel palette) | plaza edge | 450 | market town | one or two awning colours from seed |
+| 6 | Market stall (awning, jewel palette) | plaza edge | 450 | market town | one or two awning colors from seed |
 | 7 | Hay stack / bale | yard, field | 250 | farming | painterly mound |
 | 8 | Woodpile (shared with the existing dressing blob) | yard, beside door | 200 | farming, highland | replace the blob |
 | 9 | Hand cart / wagon | street edge, yard | 450 | farming, market | stand-on bed |
@@ -247,12 +247,12 @@ is the build order. All procgen props unless marked plantgen. Triangles are targ
 | 11 | Wayside shrine / cross / standing stone | village edge, green | 300 | by character | character carries the variant |
 | 12 | Gate (field gate, yard gate, wall gate arch) | boundary, village edge | 250 | all | fixes the Wall tool's missing gate |
 | 13 | Water trough | street edge, yard | 160 | farming | beside a well |
-| 14 | Laundry line (two poles, cloth in jewel colours) | yard | 260 | town, poor | the cheapest source of colour |
+| 14 | Laundry line (two poles, cloth in jewel colors) | yard | 260 | town, poor | the cheapest source of color |
 | 15 | Hedge segment (plantgen) | boundary, yard | n/a | farming, English | clipped, tiled along an edge |
 | 16 | Garden bed / vegetable rows (plantgen) | yard, field | n/a | farming | painted row decor |
 | 17 | Beehive skeps | yard | 120 | farming | tiny, characterful |
-| 18 | Market cross / fountain (plaza centre piece) | plaza centre | 450 | market town | alternative to the well |
-| 19 | Jetty / mooring post with boat | water edge | 450 | harbour | needs the water-edge rule |
+| 18 | Market cross / fountain (plaza center piece) | plaza center | 450 | market town | alternative to the well |
+| 19 | Jetty / mooring post with boat | water edge | 450 | harbor | needs the water-edge rule |
 | 20 | Scarecrow / coop / dovecote | field, yard | 250 | farming | one prop file, three variants |
 
 Fruit trees for orchards are plantgen species placed in rows by the garden rule, not props.
@@ -282,7 +282,7 @@ reduce to a frontage list, **the same kit dresses a generated street and a hand-
 | `beside_door` | within 0.6 to 1.8 m of a door, off the path | barrel, crate, planter, bench |
 | `side_gap` | the gap between two lots | woodpile, hay, cart, hedge end |
 | `front_yard` / `back_yard` | inside a lot's plot | laundry, coop, garden bed, hive, hay |
-| `plaza` (`centre`, `edge`) | in a plaza shape | well or cross; stalls on the rim; benches |
+| `plaza` (`center`, `edge`) | in a plaza shape | well or cross; stalls on the rim; benches |
 | `junction` | where two streets meet or a street bends sharply | signpost, well, shrine |
 | `water_edge` | within 2.5 m of a bank | jetty, boat, crates, nets |
 | `village_edge` | the first and last 4 m of the street, and the boundary line | gate, signpost, shrine, hedge |
@@ -301,7 +301,7 @@ reduce to a frontage list, **the same kit dresses a generated street and a hand-
      "min_wealth": 0.4, "keep_from_door_m": 1.5, "pick": [{"prop": "lamp_post", "w": 1}]},
     {"id": "yard_life", "slot": "back_yard", "count": [0, 2],
      "pick": [{"prop": "haystack", "w": 2}, {"prop": "woodpile", "w": 2}, {"prop": "laundry_line", "w": 1}]},
-    {"id": "centre", "slot": "plaza.centre", "count": 1, "pick": [{"prop": "well", "w": 1}]},
+    {"id": "center", "slot": "plaza.centre", "count": 1, "pick": [{"prop": "well", "w": 1}]},
     {"id": "gate", "slot": "village_edge", "pick": [{"prop": "gate_field", "w": 1}]} ],
   "ornaments": {"flower_boxes": 0.4, "ivy": 0.3},
   "ground": {"door_path": "dirt", "plaza": "cobblestone", "yard": "grass_meadow"} }
@@ -314,10 +314,10 @@ range, which gates lamps, paving, planters, awnings and banners, and a **density
 | Character | Species | Draws |
 |-----------|---------|-------|
 | Farming hamlet | village / cottages | hay, woodpile, cart, trough, hedges, gardens, field gates; no lamps; dirt road |
-| Harbour town | canal row / guild houses | quay crates, jetties, boats, lamps, signs, stalls; paved edge |
+| Harbor town | canal row / guild houses | quay crates, jetties, boats, lamps, signs, stalls; paved edge |
 | Hill fort village | alpine hamlet / cottages | low walls, shrine, standing stone, gate, woodpiles, sheep trough |
 | Market town | terrace / guild houses | plaza with cross or fountain, stalls, benches, lamps, signs, laundry |
-| Modern town (2026-11-01) | modern row | kerb lamps, bins, post boxes, bollards, bike racks, parked cars, hero phone boxes, planters and bus shelters; asphalt road, kerb paving, concrete plaza |
+| Modern town (2026-11-01) | modern row | curb lamps, bins, post boxes, bollards, bike racks, parked cars, hero phone boxes, planters and bus shelters; asphalt road, curb paving, concrete plaza |
 
 Pueblo, minka and tudor species map to later kits (ovens, ladders, rice drying racks); regional props follow
 the `regional` tag convention: a prop tagged with a region joins only that region's kits.
@@ -326,7 +326,7 @@ the `regional` tag convention: a prop tagged with a region joins only that regio
 index) and its own stream `PlantRng.sub(slot key)`, exactly as `ProcgenRow.plan` isolates lots. Moving a
 house changes only the slots of that frontage. Candidates are tested against fixed-priority earlier
 placements only (clearance discs, footprints, water, slope, a spatial hash), never against later ones, so
-there are no cascades. Counts and offsets are computed on integer millimetre lattices so a boundary does not
+there are no cascades. Counts and offsets are computed on integer millimeter lattices so a boundary does not
 flip between platforms (the `floor` and `ceil` hazard in `structures.md` "Determinism"); positions are
 rounded to 1 cm. A golden digest file (`expected_settlement_digests.txt`) pins `kit x street x seed` to the
 list of `(prop, x, z, yaw, variant)`.
@@ -349,10 +349,10 @@ Options, with the facts that decide them:
 Decision: **C.** The village is a `Settlement` record; props are derived; the player's exceptions are
 overrides, each tiny and explicit.
 
-- **Record** (`resources/settlement.gd`, map entry `settlements.json`, `MapSettlementIO` modelled on
+- **Record** (`resources/settlement.gd`, map entry `settlements.json`, `MapSettlementIO` modeled on
   `MapStructureIO`): `id` (1..32), `kit` (`<library>:<name>` once kits are a library kind, else a procgen
   name), `seed`, `wealth` (0..1, 0.01 steps), `density` (0..1), `source` (a `Wall` id of a street, or a copy
-  of the centre line and side and setback after a split; so a settlement survives "Split into buildings",
+  of the center line and side and setback after a split; so a settlement survives "Split into buildings",
   which today erases all knowledge of the village), `plazas` (up to 4 polygons or discs), `fields` (phase 3),
   and three override lists: `removed` (slot keys), `pinned` (explicit props: `ref`, position at 1 cm, yaw,
   scale, variant) and `swapped` (slot key to another ref). Caps: 8 settlements, 64 overrides each.
@@ -394,7 +394,7 @@ All gestures write the `Settlement` record; none edits a prop directly unless th
    paints the road and door paths (3e below). Undo removes the whole dressing in one step.
 3. **Drag to add a plaza.** In the Village tool (phase 3), a drag from a point opens a round-edged plaza
    (disc or rounded rectangle) that the street flows into; the plaza's rim takes the plaza slot rules,
-   the centre piece comes from the kit, the ground under it is painted paving, and buildings that front it
+   the center piece comes from the kit, the ground under it is painted paving, and buildings that front it
    are not moved (the plaza only decides where props go; a building inside it is a warning chip, not an
    error). Resize by dragging the rim, delete with Del.
 4. **Paint a garden / field.** A second drag mode paints a free polygon (3..16 points) with a type tile:
@@ -412,8 +412,8 @@ All gestures write the `Settlement` record; none edits a prop directly unless th
 
 - **Roads and door paths use the existing Paint layer, written at Dress time (BUILT, topic villages2,
   2026-10-31: section 8).** The Dress command paints
-  the kit's `road` surface along the street's centre line (width from the setback), joins each door to the
-  street with the kit's `door_path` surface (a few world-metre strokes), and fills plazas with `plaza`
+  the kit's `road` surface along the street's center line (width from the setback), joins each door to the
+  street with the kit's `door_path` surface (a few world-meter strokes), and fills plazas with `plaza`
   surface. These are `SurfaceStroke`s through the paint editor, in the same history entry, so they undo
   with the dressing, clear plants under them (role `built`), tint their surroundings and appear for every
   peer through the existing `surface` live edit. Cost: they take painted-surface slots
@@ -450,7 +450,7 @@ rule decision still to make" (`walls.md` "Not yet"). Props follow the same line 
 How `stand` is built (`utils/prop_stand.gd`, `AuthoredSettlements._add_stand`). The boxes are MEASURED from
 each prop variant's own mesh, not tabulated, because a draw changes the shape (a crate stack is one to three
 crates tall, a hay stack a mound, a twin mound or bales): the variant's upward faces are sampled on a 0.12 m
-lattice, a cell takes the lowest top at its corners and centre (a token sinks a little into hay rather than
+lattice, a cell takes the lowest top at its corners and center (a token sinks a little into hay rather than
 floating over a slope), heights are floored to 0.06 m, and runs of equal height merge into boxes. If a variant
 needs more boxes than its limit (24, haystack 72) the height quantum grows by 1.5 until it fits. The boxes
 are placed with the mesh's own transform (tilt, yaw, drawn scale folded into the box size, since a physics shape
@@ -483,7 +483,7 @@ crate stack (-15.56, -20.7), y = 0.0). At the eye the bales and crates then go t
 torso. A footprint push-out (a pure box test: default size x placement scale x yaw, drop moved to the nearest
 ground outside by the token radius, four rounds) was prototyped and unit-tested, then dropped by the owner
 (2026-11-04: "collision", real collision as its own card, no push-out); it would also have kept the player from
-placing a token against a prop on purpose. The default sizes it used, width x depth in metres at scale 1
+placing a token against a prop on purpose. The default sizes it used, width x depth in meters at scale 1
 (procgen `props_and_settlements.md`), are the size table the collision faces can be checked against:
 
 | Prop | W x D | Prop | W x D |
@@ -497,7 +497,7 @@ placing a token against a prop on purpose. The default sizes it used, width x de
 | wayside_shrine | 1.1 x 1.1 | | |
 
 Low and thin props (bench, signpost, lamp post, gates, laundry) were left out as ones a token may stand
-against. Open points the prototype showed: a one-metre gap in a closed yard fits a 0.6 m token but a
+against. Open points the prototype showed: a one-meter gap in a closed yard fits a 0.6 m token but a
 push-out loop could eject it; synced moves are the host's landing, so any rule must run on the host; a
 reground on load must apply it too (a saved token already inside a prop stays).
 
@@ -512,14 +512,14 @@ one agent including tests and a render look round.
 | 1. First dressing | `prop` family: 8 props (barrel, crate stack, well, lamp post, bench, hay stack, woodpile, signpost); `ProcgenSettlement` rules v1 with slots `street_edge`, `beside_door`, `back_yard`, `side_gap`; 2 kits (farming hamlet, market town); `Settlement` record, editor, IO, live edit, fingerprint; derived baked cells; **Dress this street** button | 6-8 | procgen, core-library, tt-sim |
 | 2. Ground and yards (road, door paths and plaza paint DONE, villages2) | remaining props 9 to 14; road, door-path and yard paint at Dress time; gate prop in the yard fence; a decor `ground` mount in plantgen (hedge, garden bed); back-yard garden rule | 5-6 | procgen, plantgen, core-library, tt-sim |
 | 3. Gestures | Village tool: plaza drag, garden/field paint, prop select/remove/swap/pin; character picker with thumbnails; wealth and density sliders in the bar | 6-8 | tt-sim (Village tool, pane, hints), procgen |
-| 4. Characters and library kind | harbour and hill-fort kits (jetty, boat, shrine, standing stone, water-edge and village-edge rules); kits become a library kind (`kits/` folder: reader, hash, transfer, Verify, structgen kit editor view); boundary hull | 6-8 | procgen, tt-sim, core-library, structgen |
-| 5. Water and bridges | auto-suggest a bridge where a street crosses water; harbour quays; merge chunk LOD if measured necessary | 3-4 | tt-sim, procgen |
+| 4. Characters and library kind | harbor and hill-fort kits (jetty, boat, shrine, standing stone, water-edge and village-edge rules); kits become a library kind (`kits/` folder: reader, hash, transfer, Verify, structgen kit editor view); boundary hull | 6-8 | procgen, tt-sim, core-library, structgen |
+| 5. Water and bridges | auto-suggest a bridge where a street crosses water; harbor quays; merge chunk LOD if measured necessary | 3-4 | tt-sim, procgen |
 
 ### 4.1 Tests
 
 - **procgen** (module-only, `tools/procgen.ps1 test`): pure rule tests, a **golden placement digest** file
   (`kit x street preset x seed` to the list of props, rounded), slot tests (door clearance, water, slope,
-  neighbour footprint, density budget, move-one-house-only-changes-its-frontage), and per-prop **mesh check**
+  neighbor footprint, density budget, move-one-house-only-changes-its-frontage), and per-prop **mesh check**
   and triangle budget (under 500) via the existing structure pins (`pins.txt` gains the props).
 - **tt-sim** (gate): `test_settlement_io.gd` (round trip, hostile reader, caps, byte-identical re-save),
   `test_settlement_editor.gd` (history, live edit op end to end, `follow` after a sculpt and after moving a
@@ -547,7 +547,7 @@ nodes are 85k triangles, 10.8 MB.
 
 Plan: bake each cell's placements into one `ArrayMesh` with one surface per material kind (the
 `StructureDecor.bake` pattern, `structures.md` "Nodes (baked, polish3)"; arrays in and out, pure), wind
-weights in vertex colour for the few moving pieces (cloth, hedge), shadows on for tall props only. Total
+weights in vertex color for the few moving pieces (cloth, hedge), shadows on for tall props only. Total
 village draw calls: 60 structures about 430 + yard dressing 120 (2 per building) + props 18 to 27, so props
 add under 5 percent. A budget of 600 derived props per map and 400 per settlement, enforced by the density
 rule, keeps the worst case at 120k triangles. Measure with the render job and the `docs/PERFORMANCE.md`
@@ -579,7 +579,7 @@ the "Updating core" procedure.
 Why this slice: it touches every layer once (procgen data, library, record, editor, nodes, UI) so the design
 is proven end to end, while the high-risk items (plazas, bridges, library kind for kits) wait for what the
 slice teaches. Acceptance: a Village-species street of 12 houses with Dress gets 25 to 45 props whose
-spacing differs on each re-dress, none inside a door path, a wall, water or a neighbour; undo removes them in
+spacing differs on each re-dress, none inside a door path, a wall, water or a neighbor; undo removes them in
 one step; a saved and reloaded map and a live-edit peer show identical props; moving a house changes only
 the props of that frontage; added draws under 30; added triangles under 15k.
 
@@ -635,7 +635,7 @@ The first bullet of section 3e plus the `plazas` record field; details and numbe
   `"ground": {"road", "door_path", "plaza"}` in the four kits and `ProcgenSettlement.ground_of` validates it
   (three surfaces at most, two roles may share a slot).
 - Road width is `0.58 x setback` a side (1.74 m at the default), door paths are two strokes bent a few
-  centimetres, a plaza is one disc stroke; all refused on water, steep ground and buildings, counted.
+  centimeters, a plaza is one disc stroke; all refused on water, steep ground and buildings, counted.
 - Plazas are discs (not polygons yet), up to 4 per settlement, created through `SettlementEditor.add_plaza`
   only; the Village tool is phase 3.
 - Dress is one history group: props, record and paint undo together, and the paint reaches peers as `surface`
@@ -651,7 +651,7 @@ Two owner decisions after the villages2 look: "Clear removes only the paint Dres
 about a third". Details and numbers in `docs/systems/settlements.md` "Ground".
 
 - The settlement record now carries `ground`, the compact list of paint strokes its Dress laid (up to 256
-  capsules, 4 surfaces, a hundredth of a metre; validated, serialized like plazas, left out when empty, round
+  capsules, 4 surfaces, a hundredth of a meter; validated, serialized like plazas, left out when empty, round
   trip byte for byte, hostile input skips the record). It is what turns the paint from "the map's now" into
   something the village can take back.
 - Clear takes the record's strokes back with the record (one history entry, undo restores both); a re-dress,
@@ -672,15 +672,15 @@ makes the new ground usable by authors". Built as the design's section 3d.3 inte
 character pick. No bridges, walls, fields or touchable props. No new live-edit op kind, no format change.
 
 **A rail tool of its own** (`VillageTool`, `scenes/states/authoring/tools/village_tool.gd`, rail icon `village`,
-authoring only, no shortcut like its neighbours; disabled on a Blender map as Wall is). The Wall tool's picked-street
+authoring only, no shortcut like its neighbors; disabled on a Blender map as Wall is). The Wall tool's picked-street
 bar keeps "Dress this street"; the Village tool is where a village is edited once it exists. The code and UI taste
-favoured a rail item over growing the street bar: a plaza is not a property of one street, the street bar only
+favored a rail item over growing the street bar: a plaza is not a property of one street, the street bar only
 shows while a street is picked, and the Wall pane is already the longest.
 
 **Gestures** (`VillageBrush`, a `BrushMode`; pure rules in `VillagePlazas`, `utils/village_plazas.gd`):
 
 - Click bare ground: a plaza of `DEFAULT_RADIUS_M` (5 m) opens there. Drag from bare ground: the radius is how far
-  the pointer goes from the centre (2 to 16 m, tenths; a drag under 1.5 m is a click). The release is the edit.
+  the pointer goes from the center (2 to 16 m, tenths; a drag under 1.5 m is a click). The release is the edit.
   A kit can raise the tool's floor (`VillagePlazas.KIT_MIN_RADIUS_M`; the record still takes anything): the market
   town's is 6 m, since its stalls line a plaza's edge every 7 m and at 5 m hide the cobble (villagetool2 capture
   `j_market_5_6_7`: 5 m overstuffed, 6 m reads paved round the well, 7 m roomy). A market click lays 6 m; a rim grab
@@ -689,7 +689,7 @@ shows while a street is picked, and the Wall pane is already the longest.
   handle dots, the S6 44 px target): the rim follows the pointer without jumping where it was grabbed. Click inside a plaza: picks it; press inside and drag past the 1.5 m click threshold (topic
   plazamove, 2026-11-01): MOVES it (below). Delete or Backspace over a plaza (the Structure
   tool's `decide` table, `picks`/`has_target`) removes it; the pane's Remove does the same for the picked plaza;
-  `[` `]` and Shift+wheel over a plaza step it a metre (one history entry each); Escape drops a held gesture, then
+  `[` `]` and Shift+wheel over a plaza step it a meter (one history entry each); Escape drops a held gesture, then
   lets go of the picked plaza; right click puts the brush down as everywhere.
 - Which village a press joins: the nearest within 60 m of its street line or a plaza edge, the picked one keeping
   the press while it is at most 6 m farther than the nearest. Until the author picks a village (a press, a plaza
@@ -705,7 +705,7 @@ shows while a street is picked, and the Wall pane is already the longest.
 - **Moving a plaza** (topic plazamove). A press in a plaza's interior (the rim band and the handle dots keep
   sizing: `VillagePlazas.pick` gives the rim priority, and the dots are the 44 px target) is a pick until the pointer
   is `DRAG_MIN_M` (1.5 m) from where it landed, then a move (`GESTURE_MOVE`); once begun it stays a move. The disc
-  keeps its place under the pointer (`grab_offset`, `moved_to`, tenths of a metre), so it never jumps to the pointer.
+  keeps its place under the pointer (`grab_offset`, `moved_to`, tenths of a meter), so it never jumps to the pointer.
   Escape or right click drops it. The place is judged every frame it changes (`VillagePlazas.move_problem`, map
   facts built once at the start of the move): no village in reach (the 60 m rule, measured with the plaza itself
   taken out of its village: `destination_village`), a full village it would join, water, ground too steep across
@@ -732,7 +732,7 @@ village and between two, the brush).
 
 **Feedback** (`VillageRings`, round 2 topic villagetool2). Every plaza of the map is a soft ring on the ground (a glow,
 a dark keyline and a bright line over a faint fill) in four weights that keep the states apart: the ghost a thin
-chalk line (0.55 of the brush cursor's widths) over a disc of the kit's paving colour at half opacity (the plaza
+chalk line (0.55 of the brush cursor's widths) over a disc of the kit's paving color at half opacity (the plaza
 surface's average, lifted toward white, `VillageSwatch.paving_color`); a calm plaza quiet paper (0.9); the picked one
 the Wall tool's gold (1.35) with handle dots of 5.5 px; the one under the pointer heavier still (1.75) with 8 px dots.
 While a drag sizes a plaza its disc is a flat tint of the kit's paving at the new radius (no repave until the
@@ -743,7 +743,7 @@ move this plaza, click to pick it" (plazamove), over the picked one "Drag to mov
 across" while sizing, "Release to put it here" (or "... to move it to village 2") while a plaza is carried, a
 refusal in salmon). A carried plaza is a paving-tint disc in the picked gold with its handle dots, the place it left
 a calm ring at full ink, and over a refused place a disc washed in the erase salmon (0.28) inside the erase ring's
-5.5 px ink-backed stroke (plazamove fix round: the paving-grey fill turned bright grass chalky olive, so the carried
+5.5 px ink-backed stroke (plazamove fix round: the paving-gray fill turned bright grass chalky olive, so the carried
 disc and the ghost now share one warm wash, `WASH_TINT` pulled 0.7 over the kit's paving at 0.2 to 0.24 alpha; the
 handle dots carry an ink outline; the ghost is a dot and a pill, never a disc, where it would cross a standing plaza,
 `VillagePlazas.overlaps_any`); the pane's caption reads "Drag a plaza to move it, drag its edge to size it."; a field's pill keeps its old words ("Drag the edge to size it,
@@ -756,8 +756,8 @@ villages each street carries a glass chip with its name ("Village 2", gold when 
 character ("Character of village 2"), five tiles (the modern town's since topic moderntown) on one line, the name
 breaking between its words under a 24 px picture (`TileRow.wrap_labels`; the 2x2 rows beside-the-picture of round 4
 took a third row with the fifth and passed the 720 budget, 622 px against 589; now 588), each a small painted
-vignette of the kit's plaza (`VillageSwatch`, generated in code: the kit's plaza paving as a disc on a ground colour
-of its own, meadow green, warm ochre, harbour blue, heather slate, cool mint, with a well, a striped stall, barrels, a
+vignette of the kit's plaza (`VillageSwatch`, generated in code: the kit's plaza paving as a disc on a ground color
+of its own, meadow green, warm ochre, harbor blue, heather slate, cool mint, with a well, a striped stall, barrels, a
 lamp or a red phone box; the tooltip names the road and plaza surfaces in
 plain words); then the plazas: a body line saying how many more the village can hold ("Room for 3 more
 plazas", "Four plazas: the village is full"; short so it never meets the pane's edge, and it wraps), and for the picked plaza (or the one a drag is sizing) one row with the size slider (shown as the width
@@ -779,9 +779,9 @@ as every tile row (mouse; the slider and Remove take focus); a plaza only joins 
 frozen frontage in reach. Round 2 left: a picked plaza can sit under the left pane (no pan to clear it: the world
 renders in a scaled SubViewport and the brush holds no camera controller, so a framing pan needs plumbing of its own);
 until the author picks a village the pane follows the pointer, so crossing another village's ground on the way to the
-pane moves it (its chip on the board shows which); the paving colours of the four kits are close (pale sands and
-greys), so the ghost's tint says "paved here" more than which kit; only the market town's floor was measured (the
-harbour town's quay stalls may want one too).
+pane moves it (its chip on the board shows which); the paving colors of the four kits are close (pale sands and
+grays), so the ghost's tint says "paved here" more than which kit; only the market town's floor was measured (the
+harbor town's quay stalls may want one too).
 
 ## 11. Phase 3, first slice as built (topic fields, 2026-10-31)
 
@@ -796,8 +796,8 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
   0.42..0.55 scale, on a loose quincunx 3.4 m apart turned by the seed, bee skeps by some); garden (a small `grass_meadow`
   disc with two or three earth beds, one flower per bed in lavender or bloom mounds, one or two flowering shrubs at
   the rim). A kit decides the kinds and its default (`KIT_KINDS`): farming hamlet crops, orchard, garden; market
-  town garden, orchard; hill fort garden, crops; harbour town none; modern town garden, orchard (flower beds and
-  allotment orchards, never ploughland).
+  town garden, orchard; hill fort garden, crops; harbor town none; modern town garden, orchard (flower beds and
+  allotment orchards, never plowland).
 - **Paint** goes into the record's `ground` (role `field`, first in `SettlementGround.PAINT_ORDER`, so a road
   laid later runs over a field); `SettlementGroundIO.MAX_SURFACES` went from 4 to 8 to hold the field surfaces.
   Because the strokes follow from the record and the seed, a resize or a removal finds exactly a field's strokes
@@ -811,13 +811,13 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
 - **Tool and pane:** one "Lay out" row of four picture tiles above the character (round 2; moved up in round 4): Plaza, pictured by the
   village's own plaza vignette (`VillageSwatch.kit_texture`), then Crops, Orchard and Garden
   (`VillageSwatch.field_texture`); the kit's default kind is lit when a field is laid. A kind the character does
-  not keep is greyed, and the row's caption line says so in words (`VillageToolPane.missing_note`: "Market town
-  keeps no crops", "Harbour town keeps no fields"), not only in a tooltip. The tool's summary names plazas and
+  not keep is grayed, and the row's caption line says so in words (`VillageToolPane.missing_note`: "Market town
+  keeps no crops", "Harbor town keeps no fields"), not only in a tooltip. The tool's summary names plazas and
   fields; the hint line under it says the gesture for what is picked ("... to lay a crop field."). The brush picks
   plazas and fields alike (`VillageFields.pick_any`, `selected_group`), the ghost takes the kind's tint
   (`KIND_TINTS`) and default size, the pills name the field.
 - **Look (job `fields_look`, two rounds):** where a field lay on the board, the green rows on brown earth read as a
-  ploughed field in bold soft stripes, the scarecrow and haystack read well; but the job's map is 62.5 m across and
+  plowed field in bold soft stripes, the scarecrow and haystack read well; but the job's map is 62.5 m across and
   the fields sat in the board's fog margin, so the home-zoom read is NOT verified. Round 3 (320 ft map, the format's
   64-cell limit; villages on short streets with fields past their ends): the pane fits at 1280x720 with the room line
   and size row in view (`f_720_pane`, `h_720_pane_market`). The board does NOT pass: inside a crop field's picked
@@ -847,12 +847,12 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
   cover one, while a press there may still drag a field down to the kind's smallest size. Refused, not trimmed: a
   trimmed disc would need a shape the record does not have.
 - **Look, round 3** (job `fields_look`, captures in `render_jobs/fields_look`): at close zoom the crop fields read as
-  ploughed fields, broad dark furrows and pale gold rows inside their rings with a scarecrow and haystack and no
+  plowed fields, broad dark furrows and pale gold rows inside their rings with a scarecrow and haystack and no
   wild plant on them (`b_close_crops`, `g_close_crops_redressed`, the rows turned by the re-dress); the orchard is a
   grove of seven small trees on cleared meadow (`c_close_orchard`); the refusal pill shows by a house
   (`d_ghost_crops`). At home zoom (`a_home_fields`) the fields read as striped shapes but small, half hidden behind
   the hamlet's houses in this layout, and the biome's yellow patches and bushes still carry the board: not yet the
-  bold read wanted. The gold rows read more as straw than wheat, and an orchard's painted meadow is close in colour
+  bold read wanted. The gold rows read more as straw than wheat, and an orchard's painted meadow is close in color
   to the meadow round it.
 - **Round 4 (fields4): the home-zoom read.** Two different mechanisms were probed on the same hamlet at home zoom
   (job `fields_look`, captures `a0_home_plain`, `a1_home_hedge`, `a2_home_fringe`, `a3_home_both`): (1) a field
@@ -874,24 +874,24 @@ away): discs, up to 4 per village, three kinds, no polygons, no move, no bridges
   hairline about 1.2:1 over grass), and a click that would cover a house draws its refused disc in salmon. The pane
   puts "Lay out" (was "Lay") above the character in its largest tiles (76x96, 58 px pictures) and the character in a
   compact 2x2 row (picture beside the name); the "keeps no crops" reason sits on its own line under the tiles and the
-  greyed tile's tooltip says the same; the greyed label is the theme's solid disabled role (TEXT_SOFT, over 4.5:1 on
-  glass, `test_a_greyed_kind_reads_in_the_solid_disabled_role`); the room line is caption weight; no-break spaces keep
+  grayed tile's tooltip says the same; the grayed label is the theme's solid disabled role (TEXT_SOFT, over 4.5:1 on
+  glass, `test_a_grayed_kind_reads_in_the_solid_disabled_role`); the room line is caption weight; no-break spaces keep
   "a crop field." whole on the hint's last line; the refusal pill reads "Over a building: lay it on open ground". At
   1280x720 (content scale 1.4, a 771 px canvas) the pane is 508 px from y 122 with two villages; three villages and a
-  wrapped harbour note measure 534 px, inside the 589 px that leaves 60 px of slack
+  wrapped harbor note measure 534 px, inside the 589 px that leaves 60 px of slack
   (`test_the_pane_fits_720_with_three_villages_and_a_wrapped_note`). World labels under the pane are not hidden.
 - **Round 5 (fields5): the crop look.** The user judged round 4's crops bad: dark `dirt_peat` furrows under pale
   gold rows "read more like a striped chocolate desert". Three genuinely different looks were built behind a switch
   (`VillageCrops.look`, never saved or sent) and compared at home zoom in one sheet (job `fields_crops`,
-  `sheet_crops.png`, three neighbouring crop fields): (A) rows, broad soft crop rows over light earth with narrow
+  `sheet_crops.png`, three neighboring crop fields): (A) rows, broad soft crop rows over light earth with narrow
   furrows, one tone per field; (B) patchwork, three broad strips of different tones per field with a faint row hint;
   (C) plants, rows of real plants standing on the earth. A read as tan sand discs (thin painted rows lose to the light
   earth; ripe gold on tan is invisible); B as washed-out strips of lawn and sand; C as farmland, and won. C's four
   tones (`VillageCrops.TONES`): barley (meadow tall grass on the earth), young (the same grass on a `grass_alpine`
   disc), buckwheat (daisies in rows on `grass_alpine`) and ripe wheat (the savanna's golden tall grass), rows 1.15 m
   apart with a plant every 0.55 m at 1.3..1.7 scale (about 250 plants for an 8 m field, one MultiMesh per species
-  through AuthoredFieldPlants). Neighbouring fields take different tones: the tone is the field centre's cell on a
-  16 m lattice coloured (x + 2 z) mod 4, so cells touching on a side or corner differ, shifted by the seed so a
+  through AuthoredFieldPlants). Neighboring fields take different tones: the tone is the field center's cell on a
+  16 m lattice colored (x + 2 z) mod 4, so cells touching on a side or corner differ, shifted by the seed so a
   re-dress repaints the quilt. Verdict (`plants_home`, `--full`): golden wheat, white flowering buckwheat and a young
   yellow-green crop, each hedged, read as a quilt of farmland. The ripe field is close in hue to the biome's yellow
   paint patches and out-reads them only by its rows and hedge; the young field is close to the meadow green.
@@ -919,7 +919,7 @@ rest, and a peer receives it as the ordinary `crossings` op inside the group (no
   crossing. The width is the painted road's full width held to the kind's range (3 m for planks and arches at the
   default setback, 4 m for a ford). The road paint already stops at the water (`SettlementGround` refuses wet
   samples), so nothing paints on water.
-- **Kind by character** (`kinds_for`): planks for a farming hamlet and a harbour town, a stone arch for a market town,
+- **Kind by character** (`kinds_for`): planks for a farming hamlet and a harbor town, a stone arch for a market town,
   a hill fort and a modern town (the only built span there is), a ford first for a poor street (wealth under 0.25) where the water is wadeable. Each falls back to
   the next (a ford over deep water becomes the kit's bridge, an arch that will not stand becomes planks).
 - **Record:** `Settlement.bridges`, the ids of the crossings the last Dress laid (up to 8, ids 1..255, saved as a list,
@@ -949,7 +949,7 @@ rest, and a peer receives it as the ordinary `crossings` op inside the group (no
   dropped lots' triangles out by provenance path ("left/lot3"), their collision faces by where they stand.
   `key_of` adds the standing lots' paths on a map with water (water under a lot, not under the line, moves them).
   A map with no water body takes none of this: `row_lots` returns the plan itself and the key its old fields.
-- **Props stand clear of water and bridges** (`AuthoredSettlements._stand`): a prop is dropped when its centre or
+- **Props stand clear of water and bridges** (`AuthoredSettlements._stand`): a prop is dropped when its center or
   a ring at its drawn radius plus 0.5 m is wet (`VillageDryGround.prop_ring`), or when it stands within 1 m of a
   crossing's deck or 3 m past an anchor (`crossing_corridors`, every crossing, a hand-placed one too); the plan
   cache keys on the crossings, so a bridge laid or moved stands the props again.
@@ -976,7 +976,7 @@ pane switch, so the author can override it per village (see "The pane switch" be
   none until its next re-dress or change of character.
 - **Kind by character** (`VillageBoundary.kind_for`, `KIT_RULES`): a hill fort village always a stone wall (1.0 m,
   gate piers 1.55 m); a market town a low stone wall (0.75 m, piers 1.2 m) on two seeds in three; a farming hamlet a
-  hedge on one seed in two; a harbour town and a modern town (kerbs and front gardens, no ring wall) none. A re-dress draws again (no sameness).
+  hedge on one seed in two; a harbor town and a modern town (curbs and front gardens, no ring wall) none. A re-dress draws again (no sameness).
 - **The pane switch** (2026-11-01; a dropdown first, rebuilt as tiles after the UI critic's FAIL: an OptionButton had
   no visible edge and no sibling row uses one): a `TileField` under the Village pane's character tiles, captioned
   "Boundary of village N" (just "Boundary" with one village) like its sibling rows, five text tiles in one row: Auto
@@ -986,7 +986,7 @@ pane switch, so the author can override it per village (see "The pane switch" be
   character tiles 4 px shorter each. A choice is one
   `SettlementEditor` call and one history entry "Village boundary" (`VillageTool.apply_boundary`): `set_boundary`
   for None and the kinds, `auto_boundary` for Automatic. "Automatic" needs to be told apart from an author's None
-  (both are `boundary == ""` on a harbour town), so the record carries `Settlement.boundary_manual`: true once the
+  (both are `boundary == ""` on a harbor town), so the record carries `Settlement.boundary_manual`: true once the
   author picked (saved as `"boundary_manual": true`, left out when false, a non-flag skips the record). While it is
   set a re-dress and a change of character keep `boundary`; `auto_boundary` clears it and draws the kit's kind again
   (`kind_for`), so Automatic restores exactly the kit-driven result, including its seed draw. `VillagePlazas.state_of`
@@ -1044,16 +1044,16 @@ record") were saved, validated and applied by `SettlementPlan` since phase 1 and
   `VillageFurnishings`, `utils/village_furnishings.gd`). The pick table is the layer's own standing rows
   (`AuthoredSettlements.standing`, ground applied), so a piece the layer skipped (wet, steep) cannot be picked. A pointer
   is over a piece by where it is DRAWN (the critic's P1, 2026-11-02): the screen distance from the pointer to the piece's
-  drawn centre (0.8 of its radius above its foot) within 0.9 of its drawn radius (floor 0.45 m) plus a 10 px pad, the
-  nearest in share winning, and NOT when a building stands between the camera and that centre
+  drawn center (0.8 of its radius above its foot) within 0.9 of its drawn radius (floor 0.45 m) plus a 10 px pad, the
+  nearest in share winning, and NOT when a building stands between the camera and that center
   (`BrushTool.structure_blocks`, a physics segment against the authored structures AND the wall rows' houses; the pick
   through a roof to a piece behind it is gone, and a carried piece whose pointer is over a building
   (`BrushTool.building_under_pointer`) is refused as "Over a building", since the ground the brush ray reaches through a
   roof is hidden behind it). Without a camera (the unit tests) the ground point under the pointer is used instead.
   A piece beats a plaza's rim band and its interior (the plaza's stalls stand on the rim, so a rim that won would make
   them unpickable); the plaza is still sized from the rim where no piece stands. The
-  plaza's centre piece (the well or cross) is NOT touchable (`VillageFurnishings.is_centre_piece`): it stands where the
-  plaza's centre does and presses on it move the plaza. A hovered piece is outlined (`VillagePropRings`: the plaza rings' strokes at the piece's
+  plaza's center piece (the well or cross) is NOT touchable (`VillageFurnishings.is_center_piece`): it stands where the
+  plaza's center does and presses on it move the plaza. A hovered piece is outlined (`VillagePropRings`: the plaza rings' strokes at the piece's
   radius plus 0.2 m, handle-less: chalk under the pointer, the Wall tool's gold when picked) and the plaza under it is
   not highlighted, its ring faded to 0.35 while any piece is hovered or picked. Pill: "Drag to move this piece, click to
   pick it". The hint bar says which keys are live (`VillageTool.key_hints`: Drag Move piece, Q E Turn piece, R Re-roll,
@@ -1065,7 +1065,7 @@ record") were saved, validated and applied by `SettlementPlan` since phase 1 and
   leaves out; the rows still hold it), so only the copy is drawn and the place it left is the calm ring. The carried
   ring is gold ("Release to put it here"), or where `VillageFurnishings.problem` refuses the line tools' erase ring
   (`#FFB6A8`, 3 px (weight 1.2) over its ink outline, no wash, no cross; a picked piece's ring is weight 1.9, a hovered
-  neighbour's 1.2, so the pick always outweighs the hover: `VillagePropRings.PICKED_WEIGHT` / `HOVER_WEIGHT`) with the reason on the pill. Rings of pieces are
+  neighbor's 1.2, so the pick always outweighs the hover: `VillagePropRings.PICKED_WEIGHT` / `HOVER_WEIGHT`) with the reason on the pill. Rings of pieces are
   BARE (`style["bare"]` in `VillageRings.draw_plaza`: no interior disc), so a ring never dims a barrel or a bench. The
   reasons: water (the layer's ring test), ground steeper than the layer's 0.8 limit, a house
   (`VillageFieldGround.covers_building`), a bridge's deck and landings (`VillageDryGround.crossing_corridors`), more
@@ -1079,7 +1079,7 @@ record") were saved, validated and applied by `SettlementPlan` since phase 1 and
   `street_edge`, `junction` and `village_edge` pieces are the street's even when procgen names the lot they stand before
   as their owner (a lamp is owned by a lot but belongs to the street). The geometry is the frontage record's: a lot is
   its range of the facade line, the side gap after it included (the frontage gives it to the lot before), from its
-  back yard (`depth_m + yard_m`) to the kerb (`gap_m`), with 0.5 m of slack; a street is every side of it, from 0.5 m
+  back yard (`depth_m + yard_m`) to the curb (`gap_m`), with 0.5 m of slack; a street is every side of it, from 0.5 m
   behind the facades across to the facades opposite (twice the setback; a frozen village with no street keeps its
   strip and the narrowest road), 3 m past either end, plus 5 m round each junction point. A piece whose lot is gone
   (a pin after a re-plan) and a field's piece have no home and keep only the 60 m reach. Swap does not ask the home
@@ -1092,7 +1092,7 @@ record") were saved, validated and applied by `SettlementPlan` since phase 1 and
   (`SettlementEditor.restore_furnishing`, a new history entry, so it still works after newer edits). The toast is tagged
   (`UIManager.show_action_toast(..., tag)`, `UIManager.dismiss_toasts`) and `VillageProps.sync` takes it down once its
   piece is no longer removed (pane Put back, undo, redo, a peer) or its village or removal is gone (a re-dress, a clear).
-  Toasts stand on the centre line of the board the open drawers leave free, the hint bar's (`ToastContainer._process`). A field's own scarecrow, haystack or skeps can be picked and removed but not moved, turned or
+  Toasts stand on the center line of the board the open drawers leave free, the hint bar's (`ToastContainer._process`). A field's own scarecrow, haystack or skeps can be picked and removed but not moved, turned or
   swapped (they stand where their field puts them, `VillageFurnishings.is_field_piece`).
 - **Swap** (the pane's button). The candidates are the props the kit's rules draw for the same slot kind
   (`street_edge`, `beside_door`, `plaza.edge`, `back_yard` ...), in the kit's order, the piece's own included so it
@@ -1140,7 +1140,7 @@ record") were saved, validated and applied by `SettlementPlan` since phase 1 and
   drawn as polygons; the wealth and density sliders are still on the Wall tool's street bar; props stay walk-through.
 - **Verification (villages5).** `tests/unit/test_village_piece_home.gd`: `VillagePieceHome` (every planned piece of two
   kits and two seeds stands at home; the refusal table for plaza, lot and street; the refusal reasons `OFF_LOT` and
-  `OFF_STREET` are constants of `VillageFurnishings`) and the `VillagePieceButtons` layout, actions and press behaviour.
+  `OFF_STREET` are constants of `VillageFurnishings`) and the `VillagePieceButtons` layout, actions and press behavior.
   `tests/unit/test_canopy_fade.gd`: `CanopyFade.set_cut` / `step_cut` and `BrushMode.fade_cut` with no pick. Not
   covered by a test: `VillageBrush.fade_cut` itself and the shader's cut constants (`CANOPY_CUT_INNER`,
   `CANOPY_CUT_BARK`, `CANOPY_CUT_BEHIND` in `shaders/wind_foliage_include.gdshaderinc`; audit1, 2026-11-03). Render job

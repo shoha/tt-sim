@@ -24,9 +24,9 @@ extends RefCounted
 ## share the texture.
 
 ## The derive's shoulder (terra_kind_path.cpp PATH_SHOULDER): the grade blends into the ground over
-## this many metres past the half width.
+## this many meters past the half width.
 const SHOULDER_M := 1.2
-## Metres past the shoulder the mask still covers: the shading field is blurred, so a bank's lip
+## Meters past the shoulder the mask still covers: the shading field is blurred, so a bank's lip
 ## reads steep a little beyond the ground the path moved.
 const MARGIN_M := 0.4
 ## The width (m) of the mask's soft edge, inside its reach.
@@ -34,7 +34,7 @@ const FADE_M := 0.6
 ## The stamps' spacing along a path (m) and each one's paint at its middle.
 const STAMP_M := 0.25
 const STAMP_PAINT := 0.3
-## The sun's elevations (degrees) between which the banks' warm colour comes in (bank_warm): under
+## The sun's elevations (degrees) between which the banks' warm color comes in (bank_warm): under
 ## the first the dusk takes the earth's own shade (main's mauve-taupe sat in the light; the kept
 ## warm hue was a wine-red, the most saturated mass in frame), by the second the day's.
 const WARM_FROM := 2.0
@@ -115,7 +115,7 @@ static func mask_image(
 	return img
 
 
-## The share of the banks' warm colour at a sun `elevation` (degrees): 0 at dusk, 1 by day. Pure.
+## The share of the banks' warm color at a sun `elevation` (degrees): 0 at dusk, 1 by day. Pure.
 static func warmth(elevation: float) -> float:
 	return smoothstep(WARM_FROM, WARM_TO, elevation)
 

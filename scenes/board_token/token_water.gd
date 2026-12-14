@@ -2,7 +2,7 @@
 class_name TokenWater
 extends RefCounted
 
-## A DraggableToken's water behaviour, split out of the token so the drag code stays readable.
+## A DraggableToken's water behavior, split out of the token so the drag code stays readable.
 ## The token owns one (DraggableToken.water) and calls in at the moments that matter: a
 ## landing, a synced move settling, every frame of a drag, WaterZone entering or leaving.
 ##
@@ -21,7 +21,7 @@ extends RefCounted
 
 const SUBMERGE_SINK_AMOUNT: float = 0.04  # How far visuals sink while standing in water
 const SUBMERGE_TWEEN_DURATION: float = 0.25
-## A moving token re-checks its submerged cue once it has moved this far (metres, XZ).
+## A moving token re-checks its submerged cue once it has moved this far (meters, XZ).
 const SUBMERGED_CUE_STEP: float = 0.03
 
 ## Whether WaterZone has the token standing in water (set_submerged()).

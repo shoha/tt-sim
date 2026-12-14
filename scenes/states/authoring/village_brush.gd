@@ -11,8 +11,8 @@ extends BrushMode
 ## Gestures.
 ## - A press on bare ground starts a new plaza at that point; the village it joins is the nearest
 ##   in reach (VillagePlazas.village_for), the picked one keeping a press that is only a few
-##   metres nearer to another. A click lays a plaza of DEFAULT_RADIUS_M, a drag sizes it by how
-##   far the pointer goes from the centre.
+##   meters nearer to another. A click lays a plaza of DEFAULT_RADIUS_M, a drag sizes it by how
+##   far the pointer goes from the center.
 ## - A press on a plaza's rim (the soft ring, or near one of its handle dots) grabs the edge: the
 ##   drag sizes that plaza, the rim following the pointer. A press inside a plaza picks it; dragged
 ##   past a click's distance (VillagePlazas.DRAG_MIN_M) it moves the plaza instead, the disc
@@ -21,7 +21,7 @@ extends BrushMode
 ##   the release there changes nothing.
 ## - The release does the edit as one history entry; the ring drawn while dragging is the preview.
 ## - Delete or Backspace over a plaza, or the pane's Remove, removes it with its paving; the
-##   brackets and Shift+wheel over a plaza step its radius by a metre; Escape lets go of the
+##   brackets and Shift+wheel over a plaza step its radius by a meter; Escape lets go of the
 ##   picked plaza; RMB or Escape during a drag drops it.
 ##
 ## The picked village is what the pane shows. Until the author picks one (a press, a plaza, the
@@ -54,7 +54,7 @@ const RIM_PX := 12.0
 const HANDLE_HIT_PX := 22.0
 ## The pixels a pointer reaches past a piece's drawn radius (a barrel is small on screen).
 const PIECE_PAD_PX := 10.0
-## The canopy fade's reach round a plaza (metres, before the brush's fade factor).
+## The canopy fade's reach round a plaza (meters, before the brush's fade factor).
 const FADE_M := 3.0
 ## Plain-words reasons a press makes nothing.
 const NO_VILLAGE := "Dress a street with the Wall tool first: a plaza belongs to a village."
@@ -120,9 +120,9 @@ var _grab_plaza: int = -1
 var _grab_group: StringName = VillageFields.GROUP_PLAZAS
 var _grab_field_kind: String = ""
 var _grab_kit: String = ""
-var _centre: Vector2 = Vector2.ZERO
+var _center: Vector2 = Vector2.ZERO
 var _to: Vector2 = Vector2.ZERO
-## A press inside a plaza: where it landed, the plaza's centre from there, and (once it moves) the
+## A press inside a plaza: where it landed, the plaza's center from there, and (once it moves) the
 ## place the plaza would stand, with the verdict on it (VillagePlazas.move_problem) and the map
 ## facts that verdict reads, built when the move starts.
 var _press_at: Vector2 = Vector2.ZERO
@@ -227,21 +227,21 @@ func message() -> String:
 	return _message
 
 
-## The radius the held gesture is making now (metres in the map frame), or 0 with none.
+## The radius the held gesture is making now (meters in the map frame), or 0 with none.
 func preview_radius() -> float:
 	var field := _grab_group == VillageFields.GROUP_FIELDS
 	match gesture:
 		GESTURE_NEW:
 			if field:
-				return VillageFields.radius_for_drag(_centre, _to, _grab_field_kind)
-			return VillagePlazas.radius_for_drag(_centre, _to, _grab_kit)
+				return VillageFields.radius_for_drag(_center, _to, _grab_field_kind)
+			return VillagePlazas.radius_for_drag(_center, _to, _grab_kit)
 		GESTURE_RESIZE:
 			# A disc already under its tool floor is never pushed up by a grab alone.
 			var floor_m := minf(VillagePlazas.min_radius(_grab_kit), _start_radius)
 			if field:
 				floor_m = minf(VillageFields.clamp_radius(0.0, _grab_field_kind), _start_radius)
 			var radius := VillagePlazas.radius_for_rim_drag(
-				_start_radius, _grabbed_at, _centre.distance_to(_to), floor_m
+				_start_radius, _grabbed_at, _center.distance_to(_to), floor_m
 			)
 			if field:
 				radius = minf(radius, VillageFields.clamp_radius(INF, _grab_field_kind))
@@ -249,14 +249,14 @@ func preview_radius() -> float:
 	return 0.0
 
 
-## The held gesture's plaza centre (map XZ).
-func centre() -> Vector2:
-	return _centre
+## The held gesture's plaza center (map XZ).
+func center() -> Vector2:
+	return _center
 
 
-## Where the plaza a held move carries would stand (map XZ), or its own centre with none.
+## Where the plaza a held move carries would stand (map XZ), or its own center with none.
 func move_destination() -> Vector2:
-	return _dest if gesture == GESTURE_MOVE else _centre
+	return _dest if gesture == GESTURE_MOVE else _center
 
 
 ## Why the place a held move is over is refused (SettlementEditor.REFUSED_*), or &"".
@@ -340,7 +340,7 @@ func remove_selected(editor: AuthoringEditor) -> bool:
 	return remove(editor, selected_village, selected_plaza, selected_group)
 
 
-## Sets the picked disc's radius to `radius` metres (the pane's slider). False when it changes
+## Sets the picked disc's radius to `radius` meters (the pane's slider). False when it changes
 ## nothing or the editor refuses.
 func set_selected_radius(editor: AuthoringEditor, radius: float) -> bool:
 	return _resize(editor, selected_village, selected_group, selected_plaza, radius)
@@ -392,13 +392,13 @@ func press(brush: BrushTool) -> bool:
 		_grab_plaza = int(found["index"])
 		var disc := _disc(doc, village, _grab_group, _grab_plaza)
 		_grab_field_kind = str(disc.get("kind", ""))
-		_centre = disc["at"]
+		_center = disc["at"]
 		_start_radius = float(disc["radius"])
 		_to = p
-		_grabbed_at = _centre.distance_to(p)
+		_grabbed_at = _center.distance_to(p)
 		gesture = GESTURE_RESIZE if found["part"] == VillagePlazas.PART_RIM else GESTURE_PICK
 		_press_at = p
-		_offset = VillagePlazas.grab_offset(_centre, p)
+		_offset = VillagePlazas.grab_offset(_center, p)
 		select(village, _grab_plaza, true, _grab_group)
 		return false
 	var target := ghost_village(editor, p)
@@ -412,7 +412,7 @@ func press(brush: BrushTool) -> bool:
 	_grab_field_kind = laying_kind(doc, target)
 	_grab_group = VillageFields.GROUP_FIELDS if lay_field else VillageFields.GROUP_PLAZAS
 	_grab_plaza = -1
-	_centre = p
+	_center = p
 	_to = p
 	gesture = GESTURE_NEW
 	select(target, -1)
@@ -468,10 +468,10 @@ func frame(brush: BrushTool) -> void:
 		var scale := editor.map_scale()
 		_rim_m = maxf(
 			VillagePlazas.RIM_BAND_M,
-			StructureBrush.metres_for_pixels(camera, brush.hit, RIM_PX, scale)
+			StructureBrush.meters_for_pixels(camera, brush.hit, RIM_PX, scale)
 		)
 		_handle_m = maxf(
-			_rim_m, StructureBrush.metres_for_pixels(camera, brush.hit, HANDLE_HIT_PX, scale)
+			_rim_m, StructureBrush.meters_for_pixels(camera, brush.hit, HANDLE_HIT_PX, scale)
 		)
 		var p := editor.to_map_xz(brush.hit)
 		if props.gesture != &"":
@@ -485,7 +485,7 @@ func frame(brush: BrushTool) -> void:
 			hover_plaza = int(found.get("index", -1))
 			hover_group = found.get("group", VillageFields.GROUP_PLAZAS)
 			hover_part = found.get("part", &"")
-			var pad := StructureBrush.metres_for_pixels(camera, brush.hit, PIECE_PAD_PX, scale)
+			var pad := StructureBrush.meters_for_pixels(camera, brush.hit, PIECE_PAD_PX, scale)
 			props.set_view(camera, brush.pointer, brush.structure_blocks)
 			props.hover(editor, p, pad)
 			if props.has_hover():
@@ -548,7 +548,7 @@ func _track_move(editor: AuthoringEditor, p: Vector2) -> void:
 		gesture = GESTURE_MOVE
 		_world = SettlementGround.world_of(editor.document)
 		_plans = VillageFieldGround.footprints(editor.document)
-		_dest = _centre
+		_dest = _center
 		_verdict = {"village": _grab_village, "reason": &""}
 	if gesture != GESTURE_MOVE:
 		return
@@ -556,7 +556,7 @@ func _track_move(editor: AuthoringEditor, p: Vector2) -> void:
 	if at.is_equal_approx(_dest):
 		return
 	_dest = at
-	if at.is_equal_approx(_centre):
+	if at.is_equal_approx(_center):
 		# Back where it started: nothing to refuse, even if the plaza already covers a house.
 		_verdict = {"village": _grab_village, "reason": &""}
 		return
@@ -570,7 +570,7 @@ func _track_move(editor: AuthoringEditor, p: Vector2) -> void:
 func _end_move(brush: BrushTool) -> void:
 	var editor := brush.editor
 	var reason: StringName = _verdict.get("reason", &"")
-	if reason == &"" and not _dest.is_equal_approx(_centre):
+	if reason == &"" and not _dest.is_equal_approx(_center):
 		if editor.settlements.move_plaza(_grab_village, _grab_plaza, _dest):
 			var target := int(_verdict["village"])
 			if target != _grab_village:
@@ -605,12 +605,12 @@ func end(brush: BrushTool) -> void:
 	var done := true
 	var fields := _grab_group == VillageFields.GROUP_FIELDS
 	if gesture == GESTURE_NEW and fields:
-		done = editor.settlements.add_field(_grab_village, _centre, radius, _grab_field_kind)
+		done = editor.settlements.add_field(_grab_village, _center, radius, _grab_field_kind)
 		if done:
 			var count := editor.document.settlement(_grab_village).fields.size()
 			select(_grab_village, count - 1, true, _grab_group)
 	elif gesture == GESTURE_NEW:
-		done = editor.settlements.add_plaza(_grab_village, _centre, radius)
+		done = editor.settlements.add_plaza(_grab_village, _center, radius)
 		if done:
 			select(_grab_village, editor.document.settlement(_grab_village).plazas.size() - 1)
 	elif gesture == GESTURE_RESIZE and absf(radius - _start_radius) >= 0.1:
@@ -705,7 +705,7 @@ func _tell(brush: BrushTool, words: String) -> void:
 
 
 ## Shift+wheel over a plaza or a bracket key: the plaza under the pointer (else the picked one)
-## grows or shrinks a metre a notch.
+## grows or shrinks a meter a notch.
 func step(brush: BrushTool, steps: int) -> void:
 	var editor := brush.editor
 	if editor == null or gesture != &"":

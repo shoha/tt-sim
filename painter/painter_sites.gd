@@ -22,13 +22,13 @@ extends RefCounted
 ## of 0.045 m whatever the stone's size) broke it by construction: a lobe reached 1.26 box radii
 ## toward the sun, the wobble was half the radius of a 0.2 m stone, and a stone's box is wider than
 ## where it meets the ground. So the outline now starts from the stone's FOOT, measured:
-## - feet(): a body's plan sections at SLICES heights, each a centre and a radius round it as a
+## - feet(): a body's plan sections at SLICES heights, each a center and a radius round it as a
 ##   Fourier series (3 harmonics, fitted to DIRECTIONS rays), in the mesh's own frame. Made once
 ##   per body of a mesh (PainterOcclusion keeps them).
 ## - outline(): the section at the height where THIS stone meets THIS ground, turned and scaled as
 ##   the stone is; on sloped ground under an upright stone the section's first harmonic takes the
 ##   tilt (uphill the ground cuts the stone higher). 12 floats, three texels of PainterDabs'
-##   texture: the foot's centre, its mean radius, the stone's radius, and the three harmonics.
+##   texture: the foot's center, its mean radius, the stone's radius, and the three harmonics.
 ## - The shader (dab_value; value() is its copy) draws the foot SLIVER wider, joined by a smooth
 ##   union (no cusp) to the same foot CAST as wide moved SHOW stone radii (SHOW_LOW more under a
 ##   level sun) away from the sun. The moved copy is narrower than the foot, so across the sun's
@@ -57,7 +57,7 @@ extends RefCounted
 ## everywhere and the shader draws it at the ground's depth, moved toward the eye by under 3 mm
 ## along the pixel's own ray (no world lift: nothing that hugs the ground is hidden by it, and a
 ## pixel of the patch outside the mark is the ground's own). CUSTOM3 holds BASE, what the value
-## loses at this vertex (CUT per metre its ground lies past the stone's vertical reach from the
+## loses at this vertex (CUT per meter its ground lies past the stone's vertical reach from the
 ## ground at the stone: a dab at a ledge's edge ends there), 0 and the stone's slot plus one.
 
 ## The fields of a site (site()); those from YAW on only when its foot was measured (measured()).
@@ -66,20 +66,20 @@ enum { X, Z, RADIUS, AT, UP_M, YAW, SCALE, BOTTOM, HEIGHT, UPRIGHT, FEET }
 const HALF_M := 0.45
 const ASPECT := 1.6
 const MIN_M := 0.09
-## Metres a trunk's site (trunk()) reaches up and down from its foot: a slope cuts a trunk at
+## Meters a trunk's site (trunk()) reaches up and down from its foot: a slope cuts a trunk at
 ## its foot's height within about this.
 const TRUNK_UP_M := 0.4
 ## What a patch's vertex holds in CUSTOM3.x.
 const BASE := 8.0
 ## How far up and down from the ground at the stone a dab shows: UP of the stone's radius past
-## half its height, and the value lost per metre past that.
+## half its height, and the value lost per meter past that.
 const UP := 0.6
 const CUT := 12.0
 ## Floats a plain site is: its middle's world x and z, its radius, the height of its foot and its
-## vertical reach (metres).
+## vertical reach (meters).
 const SITE_FLOATS := 5
 ## A body's sections (feet()): SLICES of them, the first SLICE_FIRST of the body's height above its
-## underside and SLICE_STEP apart; each SLICE_FLOATS (centre x and z from the box's middle, the mean
+## underside and SLICE_STEP apart; each SLICE_FLOATS (center x and z from the box's middle, the mean
 ## radius, and the cosine and sine parts of harmonics 1 to 3), from DIRECTIONS rays.
 const SLICES := 5
 const SLICE_FIRST := 0.08
@@ -106,13 +106,13 @@ const SHOW_LOW := 0.15
 const CAST := 0.85
 const ROUND := 0.3
 const EDGE := 0.3
-## Metres of plain ground a patch keeps round the furthest outline (the edge's one soft pixel).
+## Meters of plain ground a patch keeps round the furthest outline (the edge's one soft pixel).
 const MARGIN_M := 0.03
 ## Floats an outline is (three RGBA texels).
 const OUTLINE_FLOATS := 12
 
 
-## The radius of the mark of a body of plan half extents `half` (metres) of ANY size, or 0 when it
+## The radius of the mark of a body of plan half extents `half` (meters) of ANY size, or 0 when it
 ## is too small for one: a long body's (longer than ASPECT times its narrower half: a log) is its
 ## narrower half, so its mark shows a third of its WIDTH away from the sun whatever its length; a
 ## round one's is the geometric mean of the two. Every body on an authored terrain is a site by
@@ -129,7 +129,7 @@ static func site_radius(half: Vector2, all: bool) -> float:
 	return body_radius(half) if all else radius(half)
 
 
-## The radius of the site a body of plan half extents `half` (metres) is where only small stones
+## The radius of the site a body of plan half extents `half` (meters) is where only small stones
 ## are sites (a GLB map: no heightfield to lay a dab on, so a larger body keeps its footprint in
 ## the field), or 0 when it is none: too large or too long, or too small for any mark.
 static func radius(half: Vector2) -> float:
@@ -167,7 +167,7 @@ static func measured(
 
 
 ## A tree's trunk as a site (card painter-trunk-contact): round and upright, its foot a disc of
-## the trunk's radius `r` (metres, the stem's at the ground) at world (x, z), standing at height
+## the trunk's radius `r` (meters, the stem's at the ground) at world (x, z), standing at height
 ## `at`. Its sections are that disc at every height, so outline() gives the trunk's own foot (not
 ## FOOT_SHARE of it) and its mark is a boulder's rule at the trunk's size: the sliver round the
 ## foot and SHOW of the radius away from the sun. TRUNK_UP_M is how far up and down it reaches.
@@ -219,10 +219,10 @@ static func feet(triangles: PackedVector3Array, box: AABB) -> PackedFloat32Array
 			out[at + AXIS + 1] = strips[s][4]
 			found = s
 			continue
-		var centre := Vector2.ZERO
+		var center := Vector2.ZERO
 		for p: Vector2 in ends:
-			centre += p
-		centre /= float(ends.size())
+			center += p
+		center /= float(ends.size())
 		var radii := PackedFloat32Array()
 		radii.resize(DIRECTIONS)
 		var mean := 0.0
@@ -235,7 +235,7 @@ static func feet(triangles: PackedVector3Array, box: AABB) -> PackedFloat32Array
 				var denom := u.cross(along)
 				if absf(denom) < 1.0e-9:
 					continue
-				var from := ends[e] - centre
+				var from := ends[e] - center
 				var w := from.cross(u) / denom
 				if w >= 0.0 and w <= 1.0:
 					far = maxf(far, from.cross(along) / denom)
@@ -247,8 +247,8 @@ static func feet(triangles: PackedVector3Array, box: AABB) -> PackedFloat32Array
 			out[at + 2] = -1.0
 			continue
 		mean /= float(hit)
-		out[at] = centre.x - mid.x
-		out[at + 1] = centre.y - mid.y
+		out[at] = center.x - mid.x
+		out[at + 1] = center.y - mid.y
 		out[at + 2] = mean
 		for k in DIRECTIONS:
 			var value := radii[k] if radii[k] > 0.0 else mean
@@ -307,10 +307,10 @@ static func _strip(ends: PackedVector2Array, like: Vector2) -> PackedFloat32Arra
 		widest = maxf(widest, absf(d.dot(side)))
 	var length := 0.5 * (high - low)
 	wide = minf(STRIP_WIDE * wide / float(ends.size()), minf(widest, length))
-	var centre := mean + axis * 0.5 * (low + high)
+	var center := mean + axis * 0.5 * (low + high)
 	var line := axis * maxf(length - wide, 0.0)
 	return PackedFloat32Array(
-		[centre.x, centre.y, wide, line.x, line.y, length, widest, axis.x, axis.y]
+		[center.x, center.y, wide, line.x, line.y, length, widest, axis.x, axis.y]
 	)
 
 
@@ -358,11 +358,11 @@ static func _crossings(triangles: PackedVector3Array, y: float) -> PackedVector2
 	return ends
 
 
-## The outline of `site_of`'s dab on this ground (OUTLINE_FLOATS: the foot's centre x and z, its
+## The outline of `site_of`'s dab on this ground (OUTLINE_FLOATS: the foot's center x and z, its
 ## mean radius, the stone's radius, then the cosine and sine parts of harmonics 1 to 3, with two
 ## spare floats), or nothing for a stone that does not stand on it (off the map, or its foot
 ## further than twice its reach from the ground). The site is in the terrain's own frame; `grid`
-## is the terrain's heights (`columns` by `rows` samples, `step` metres apart, centred on the
+## is the terrain's heights (`columns` by `rows` samples, `step` meters apart, centered on the
 ## origin: `half` is half its extent). One function of the stone and the ground under it.
 static func outline(
 	site_of: Array,
@@ -401,7 +401,7 @@ static func outline(
 	var b := a + SLICE_FLOATS
 	var scale: float = site_of[SCALE]
 	var yaw: float = site_of[YAW]
-	var centre := (
+	var center := (
 		Vector2(lerpf(sections[a], sections[b], w), lerpf(sections[a + 1], sections[b + 1], w)).rotated(
 			yaw
 		)
@@ -425,8 +425,8 @@ static func outline(
 		own[10] = line.x
 		own[11] = line.y
 	var foot := maxf(lerpf(sections[a + 2], sections[b + 2], w) * scale, 0.25 * r)
-	own[0] = x + centre.x
-	own[1] = z + centre.y
+	own[0] = x + center.x
+	own[1] = z + center.y
 	own[2] = foot
 	var waves := 0.0
 	for n in 3:
@@ -483,13 +483,13 @@ static func _height(
 	)
 
 
-## Metres from an outline's centre within which its dab can show, whatever the sun: round_reach()
+## Meters from an outline's center within which its dab can show, whatever the sun: round_reach()
 ## and, for a long body, half the line its foot is a strip round.
 static func reach(own: PackedFloat32Array) -> float:
 	return round_reach(own) + Vector2(own[10], own[11]).length()
 
 
-## Metres from an outline's centre (a long body's: from the line its foot is a strip round) within
+## Meters from an outline's center (a long body's: from the line its foot is a strip round) within
 ## which its dab can show, whatever the sun: the foot's furthest reach with its sliver, or the
 ## moved copy's under a level sun, the union's rounding, the edge's wobble and the margin.
 static func round_reach(own: PackedFloat32Array) -> float:
@@ -510,7 +510,7 @@ static func round_reach(own: PackedFloat32Array) -> float:
 	)
 
 
-## The foot of outline `own`, `grow` times as wide, at offset `d` from its centre: metres inside.
+## The foot of outline `own`, `grow` times as wide, at offset `d` from its center: meters inside.
 ## A long body's foot is that distance from the line it is a strip round.
 static func _foot(own: PackedFloat32Array, d: Vector2, grow: float) -> float:
 	var axis := Vector2(own[10], own[11])
@@ -544,7 +544,7 @@ static func value(
 
 
 ## The foot of `own` `grow` times as wide in a smooth union with the same foot CAST as wide whose
-## far edge lies `shift` metres past the foot along `away`, at offset `d` from the centre: metres
+## far edge lies `shift` meters past the foot along `away`, at offset `d` from the center: meters
 ## inside (painter_ground_body's dab_mark()).
 static func _mark(
 	own: PackedFloat32Array, d: Vector2, grow: float, away: Vector2, shift: float
@@ -561,7 +561,7 @@ static func _mark(
 ## vertex of `custom` (CUSTOM3: BASE, what the value loses, 0, and `slot` plus one, the stone's
 ## place in PainterDabs' texture of outlines) and its triangles' `indices`, counted from the
 ## patch's first vertex. The patch is the terrain's surface inside the square reach(own) round the
-## outline's centre: every cell's part of it, split along the cell's diagonal, each piece on its
+## outline's center: every cell's part of it, split along the cell's diagonal, each piece on its
 ## triangle's plane (a whole cell's two triangles on corners shared with the whole cells beside
 ## it). Pure: it reads only its arguments, so PainterDabs builds patches on worker threads.
 ## Returns the vertices it added.

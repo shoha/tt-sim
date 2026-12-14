@@ -183,7 +183,7 @@ func cancel_stroke() -> void:
 
 
 ## The Path tool's release (a line gesture; card terraform-p2-paint-path): one path primitive
-## (kind 6) of `width` metres along `line` (map XZ) painting palette surface `surface` ("" paints
+## (kind 6) of `width` meters along `line` (map XZ) painting palette surface `surface` ("" paints
 ## nothing), as one gesture whose landing benches and grades the ground (the paths stage) and
 ## lays the surface as a coat at the path's place. Its id, or -1 when refused (a line under two
 ## points, the table full, or the session refused it).
@@ -208,7 +208,7 @@ func add_path(line: PackedVector2Array, width: float, surface: String) -> int:
 
 
 ## The Path tool's Ctrl release: every path primitive whose line comes within its own half width
-## plus `half_width` (map metres) of `line` (map XZ) is removed, in one gesture "Erase path" whose
+## plus `half_width` (map meters) of `line` (map XZ) is removed, in one gesture "Erase path" whose
 ## landing takes back its grading and its surface. The number removed (0: none touched, nothing
 ## recorded).
 func erase_paths(line: PackedVector2Array, half_width: float) -> int:
@@ -256,7 +256,7 @@ static func _near(flat: PackedFloat32Array, line: PackedVector2Array, reach: flo
 
 ## A settlement's paving (SettlementPaint.lay while active): `strokes` (SettlementGround.plan's:
 ## {"surface", "from", "to", "radius", "seconds"}, map XZ) as one coat per run of one surface, in
-## one gesture labelled `label`. Returns the coats added (0: nothing, or the table is full).
+## one gesture labeled `label`. Returns the coats added (0: nothing, or the table is full).
 func lay_coats(strokes: Array[Dictionary], label: String) -> int:
 	var terra := _terra()
 	var s := terra.session()

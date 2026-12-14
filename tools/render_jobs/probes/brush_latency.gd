@@ -3,7 +3,7 @@ extends RefCounted
 ## Brush latency probe (card brush-latency, 2026-10-19; notes in
 ## D:/dev/tabletop/tt-sim/docs/plans/2026-10-19-brushland/latency.md). Times a brush's scatter
 ## regeneration from the press, per 10 m cell: when its generation was bumped (requests), when
-## jobs were taken, cancelled and finished, and when rows were applied (provisionally, while
+## jobs were taken, canceled and finished, and when rows were applied (provisionally, while
 ## the cell is still dirty, or for good). It also counts the rows each apply added and removed,
 ## the churn (rows one apply of this watch added and a later one removed), and samples the
 ## frame and process time from the press until the scatter settles.
@@ -13,15 +13,15 @@ extends RefCounted
 ##          A/B switch; reported missing on a build without it).
 ##   watch  `name`, `dir`: watches the next press until the brush is released and the scatter
 ##          has settled (at most 12 s), then logs a summary and writes `<dir>/<name>.txt`.
-##   film   `name`, `dir`, `seconds` (2.5), `crop` ([800, 450], centred), `scale` (0.8): keeps
-##          the window's centre crop of every drawn frame (or one per `gap` ms) from the press
+##   film   `name`, `dir`, `seconds` (2.5), `crop` ([800, 450], centered), `scale` (0.8): keeps
+##          the window's center crop of every drawn frame (or one per `gap` ms) from the press
 ##          for `seconds` of real time, then writes it resampled to 30 fps as `<name>_<NNN>.png`.
 ##   busy   how many watches and films are still running.
 ##   native `mode` "on" or "off": the native scatter generator, or every job forced to GDScript
 ##          (ScatterNative.force_gdscript; card native-scatter); resets its job counts.
 ##   counts ScatterNative's jobs by outcome since the last "native".
 ##   mode   `mode` "gdscript" (every job forced to GDScript, lead jobs without ground cover),
-##          "lead" (native, lead jobs without ground cover: card native-scatter's behaviour) or
+##          "lead" (native, lead jobs without ground cover: card native-scatter's behavior) or
 ##          "cover" (native, whole lead jobs: card native-cover); after new_map, since
 ##          attach_document sets whole_leads. Optional `interval` and `hold` (ms) set the live
 ##          throttle (ScatterRegen.live_interval_msec, live_hold_msec), and `landing` the
@@ -153,10 +153,10 @@ class Watcher:
 	var _gen := {}
 	## cell -> [count of frames with a request, first msec, last msec]
 	var _requests := {}
-	## cell -> Array of [kind, msec]: T taken, C cancel posted, D done, d done cancelled (each
+	## cell -> Array of [kind, msec]: T taken, C cancel posted, D done, d done canceled (each
 	## with the job's worker ms), a provisional apply, A final apply.
 	var _events := {}
-	## task id -> {"cells", "cancelled"}
+	## task id -> {"cells", "canceled"}
 	var _jobs := {}
 	## cell -> {asset id -> {row key -> msec added in this watch, 0 for rows already there}}
 	var _rows := {}
@@ -228,17 +228,17 @@ class Watcher:
 			var id: int = entry.id
 			alive[id] = true
 			if not _jobs.has(id):
-				_jobs[id] = {"cells": entry.job.cells, "cancelled": false, "result": entry.result}
+				_jobs[id] = {"cells": entry.job.cells, "canceled": false, "result": entry.result}
 				_event(entry.job.cells, "T", now)
-			if entry.get("cancelled", false) and not _jobs[id].cancelled:
-				_jobs[id].cancelled = true
+			if entry.get("canceled", false) and not _jobs[id].canceled:
+				_jobs[id].canceled = true
 				_event(entry.job.cells, "C", now)
 		for id in _jobs.keys():
 			if not alive.has(id):
 				# Done; the job's own worker time in brackets (the rest of take..done is queueing).
 				var job_usec := float((_jobs[id].result as Dictionary).get("usec", 0))
 				var worker_ms := roundi(job_usec / 1000.0)
-				var kind := ("d" if _jobs[id].cancelled else "D") + "[%d]" % worker_ms
+				var kind := ("d" if _jobs[id].canceled else "D") + "[%d]" % worker_ms
 				_event(_jobs[id].cells, kind, now)
 				_jobs.erase(id)
 		if _first_growth < 0 and _press >= 0 and scatter.is_growing():
@@ -427,7 +427,7 @@ class Watcher:
 		queue_free()
 
 
-## Films the window's centre crop from the press (see the header).
+## Films the window's center crop from the press (see the header).
 class Filmer:
 	extends Node
 

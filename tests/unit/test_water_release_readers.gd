@@ -5,7 +5,7 @@ extends GutTest
 ## WaterEdit.water_ground_at do, bit for bit, so join_line, the brush's through_rises and the fall
 ## profile land the same bytes as when they asked every river's whole course per point. The input
 ## is the bench's second river at its release (dumped from the windowed bench, 320 ft hilltop, seed
-## 1234): the map with the first river and five others on it, and the drawn line in map metres, a
+## 1234): the map with the first river and five others on it, and the drawn line in map meters, a
 ## bent 90 m stroke that crosses the first river.
 
 const MAP := "res://tests/fixtures/release_frame_bent_river.ttmap"

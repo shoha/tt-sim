@@ -30,7 +30,7 @@ static func check(test: GutTest, landform: String, curved: bool = false) -> void
 
 
 ## `species` with terrain response on every rule, a different mix by index: a slope minimum, a
-## slope curve, a height curve (metres), a wet curve, a water_dist curve (metres to water), and
+## slope curve, a height curve (meters), a wet curve, a water_dist curve (meters to water), and
 ## all of them together. Placement still varies (no curve zeroes a rule on every map), and a
 ## stale library that ignores the keys places different rows than GDScript.
 static func curved_species(species: Array[Dictionary]) -> Array[Dictionary]:

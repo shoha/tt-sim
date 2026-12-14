@@ -89,9 +89,9 @@ func test_the_cap_is_roofing_above_the_curb_and_the_axis_is_horizontal() -> void
 		assert_almost_eq(axis.length(), 1.0, 0.001, id)
 		assert_eq(axis.y, 0.0, "%s: horizontal" % id)
 		var hub: Vector3 = mill.hub
-		var centre: Vector3 = mill.centre
-		var reach := Vector3(hub.x - centre.x, 0.0, hub.z - centre.z).normalized()
-		assert_gt(reach.dot(axis), 0.999, "%s: from the centre to the hub" % id)
+		var center: Vector3 = mill.center
+		var reach := Vector3(hub.x - center.x, 0.0, hub.z - center.z).normalized()
+		assert_gt(reach.dot(axis), 0.999, "%s: from the center to the hub" % id)
 		assert_gt(hub.y, float(mill.curb_top), "%s: the hub is up the roof" % id)
 
 
@@ -118,8 +118,8 @@ func test_the_mill_node_turns_its_pivots() -> void:
 	add_child_autofree(pivot)
 	assert_not_null(pivot.wheel, "the wheel pivot")
 	assert_eq(pivot.wheel, pivot.get_node("Wheel"))
-	assert_eq(pivot.position, parts.mill.centre)
-	assert_eq(pivot.wheel.position, parts.mill.hub - parts.mill.centre)
+	assert_eq(pivot.position, parts.mill.center)
+	assert_eq(pivot.wheel.position, parts.mill.hub - parts.mill.center)
 	assert_gt(pivot.wheel.get_child_count(), 0, "the sails are under the wheel")
 	var before: Basis = pivot.wheel.basis
 	pivot.step(1.0)

@@ -51,8 +51,8 @@ var _room_screen: RoomScreen = null
 var _joining := false
 ## True from host_session() until hosting starts (ROOM) or fails (back to the title)
 var _hosting_requested := false
-## True after the player cancelled the "Opening a room..." wait, until a late HOSTING is closed
-var _host_cancelled := false
+## True after the player canceled the "Opening a room..." wait, until a late HOSTING is closed
+var _host_canceled := false
 
 
 ## Root, its TableMover and its loading overlay, which live as long as Root does. Call before
@@ -75,7 +75,7 @@ func _ready() -> void:
 	NetworkManager.session.room_opened.connect(_on_session_room_opened)
 	_table_mover.room_chosen.connect(_open_room)
 	_table_mover.keeper.host_requested.connect(host_session.bind(null))
-	_loading_overlay.cancel_requested.connect(_on_room_wait_cancelled)
+	_loading_overlay.cancel_requested.connect(_on_room_wait_canceled)
 
 
 ## The title hands over the level the host picked; it goes on the shelf when the room opens,
@@ -99,7 +99,7 @@ func host_session(level: LevelData) -> void:
 		return
 	_root.pending_level = level
 	_hosting_requested = true
-	_host_cancelled = false
+	_host_canceled = false
 	if _loading_overlay:
 		_loading_overlay.show_indeterminate(RoomScreen.OPENING, true, RoomScreen.OPENING_STEP)
 	NetworkManager.host_game()
@@ -107,11 +107,11 @@ func host_session(level: LevelData) -> void:
 
 ## The "Opening a room..." wait's Cancel: stop hosting and stay on the title. Hosting may
 ## still finish after this (Steam answers late); _on_network_state_changed drops it then.
-func _on_room_wait_cancelled() -> void:
+func _on_room_wait_canceled() -> void:
 	if not _hosting_requested:
 		return
 	_hosting_requested = false
-	_host_cancelled = true
+	_host_canceled = true
 	_root.pending_level = null
 	_end_room_wait()
 	NetworkManager.disconnect_game()
@@ -264,9 +264,9 @@ func _on_network_state_changed(
 		_hosting_requested = false
 		_root.change_state(RootScript.State.ROOM)
 		return
-	# Hosting the player cancelled finished late: close it again.
-	if new_state == NetworkManager.ConnectionState.HOSTING and _host_cancelled:
-		_host_cancelled = false
+	# Hosting the player canceled finished late: close it again.
+	if new_state == NetworkManager.ConnectionState.HOSTING and _host_canceled:
+		_host_canceled = false
 		NetworkManager.disconnect_game.call_deferred()
 		return
 	# Handle a disconnect at a table or in the room.

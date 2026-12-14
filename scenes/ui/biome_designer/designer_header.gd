@@ -204,7 +204,7 @@ func refresh() -> void:
 	_show_status()
 
 
-## The season dropdown's neighbours: the scrub slider over the seasons, the Seasons menu (add,
+## The season dropdown's neighbors: the scrub slider over the seasons, the Seasons menu (add,
 ## remove, clear the changes of the one on the map) and the A/B menu.
 func _build_season_controls(top: HBoxContainer) -> void:
 	_scrub = HSlider.new()
@@ -361,8 +361,8 @@ func _on_progress(state: int, progress: Dictionary) -> void:
 			)
 		BiomeDesignerSession.State.WAITING:
 			_progress_label.text = "Applying..."
-		BiomeDesignerSession.State.CANCELLED:
-			_progress_label.text = "Cancelled: the map mixes old and new rules"
+		BiomeDesignerSession.State.CANCELED:
+			_progress_label.text = "Canceled: the map mixes old and new rules"
 		_:
 			var stats := session.stats
 			_progress_label.text = (

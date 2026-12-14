@@ -88,14 +88,14 @@ func test_radius_is_held_to_the_plaza_range_in_tenths() -> void:
 
 
 func test_a_click_or_short_drag_makes_the_default_plaza_and_a_drag_sizes_it() -> void:
-	var centre := Vector2(3, 4)
-	assert_eq(VillagePlazas.radius_for_drag(centre, centre), VillagePlazas.DEFAULT_RADIUS_M)
+	var center := Vector2(3, 4)
+	assert_eq(VillagePlazas.radius_for_drag(center, center), VillagePlazas.DEFAULT_RADIUS_M)
 	assert_eq(
-		VillagePlazas.radius_for_drag(centre, centre + Vector2(1.2, 0)), VillagePlazas.DEFAULT_RADIUS_M
+		VillagePlazas.radius_for_drag(center, center + Vector2(1.2, 0)), VillagePlazas.DEFAULT_RADIUS_M
 	)
-	assert_eq(VillagePlazas.radius_for_drag(centre, centre + Vector2(0, 7.04)), 7.0)
-	assert_eq(VillagePlazas.radius_for_drag(centre, centre + Vector2(2, 0)), 2.0)
-	assert_eq(VillagePlazas.radius_for_drag(centre, centre + Vector2(40, 0)), 16.0, "clamped")
+	assert_eq(VillagePlazas.radius_for_drag(center, center + Vector2(0, 7.04)), 7.0)
+	assert_eq(VillagePlazas.radius_for_drag(center, center + Vector2(2, 0)), 2.0)
+	assert_eq(VillagePlazas.radius_for_drag(center, center + Vector2(40, 0)), 16.0, "clamped")
 
 
 func test_a_rim_drag_follows_the_pointer_without_jumping_where_it_grabbed() -> void:
@@ -148,7 +148,7 @@ func test_a_press_belongs_to_the_picked_village_in_reach_else_the_nearest() -> v
 	assert_eq(VillagePlazas.village_for(_doc, near_b, a, 30.0), b, "too far from it: the nearer one")
 	var between := Vector2(0, 1)
 	assert_eq(VillagePlazas.village_for(_doc, between, -1), b, "nearest when none is picked")
-	assert_eq(VillagePlazas.village_for(_doc, between, a), a, "the picked one by a few metres")
+	assert_eq(VillagePlazas.village_for(_doc, between, a), a, "the picked one by a few meters")
 	assert_eq(VillagePlazas.village_for(_doc, Vector2(0, 8), a), b, "but not by many")
 	assert_eq(VillagePlazas.village_for(_doc, Vector2(0, 0), -1, 20.0), -1, "out of everyone's reach")
 	assert_almost_eq(VillagePlazas.distance_to(_doc, _doc.settlement(a), near_a), 10.0, 0.01)
@@ -547,7 +547,7 @@ func test_delete_removes_the_plaza_under_the_pointer_and_keeps_the_pick_in_step(
 	assert_eq(BrushTool.decide(key, mode.picks, false, mode.has_target()), A.NONE, "nothing under it")
 
 
-func test_brackets_step_the_plaza_under_the_pointer_a_metre() -> void:
+func test_brackets_step_the_plaza_under_the_pointer_a_meter() -> void:
 	var editor := _editor()
 	var id := editor.settlements.dress(_street(editor), "farming_hamlet")
 	assert_true(editor.settlements.add_plaza(id, Vector2(0, 10), 4.0))

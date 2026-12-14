@@ -14,7 +14,7 @@ const ROCK := "Rock_Source"
 const ROCK_AT := Vector3(500.0, 0.0, 0.0)
 
 
-## Writes a map GLB to `path` with GLTFDocument: a flat ground `size` metres (X by Z, 0.5 m
+## Writes a map GLB to `path` with GLTFDocument: a flat ground `size` meters (X by Z, 0.5 m
 ## thick, top at `top_y`) as the visual mesh "Ground" and its collision twin
 ## "Ground-colonly", plus the scatter source ROCK at ROCK_AT, named in the scene extras'
 ## tt_scatter_instances with `rocks` instances on the ground. OK or the write's error.

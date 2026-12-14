@@ -14,19 +14,19 @@ extends RefCounted
 ## horizon, is (top - bottom) * cos(pitch) + 2 * reach * sin(pitch) tall on screen and
 ## 2 * reach wide.
 
-## Flesh and cloth round the bones, sideways and above the crown, in metres.
+## Flesh and cloth round the bones, sideways and above the crown, in meters.
 const REACH_PAD_M := 0.1
 const TOP_PAD_M := 0.02
 ## Air round the fitted figure, as a share of the view on each side.
 const MARGIN := 0.05
-## How far below the crown's middle the portrait centres, as a share of the view.
+## How far below the crown's middle the portrait centers, as a share of the view.
 const FACE_DROP := 0.05
 ## Slots whose parts ride the Head bone.
 const HEAD_SLOTS := ["head", "hair"]
 const HEAD_BONE := "Head"
 
 
-## The posed `figure`'s extent in its own space: {"bottom", "top" (metres), "reach" (the
+## The posed `figure`'s extent in its own space: {"bottom", "top" (meters), "reach" (the
 ## farthest bone from the vertical axis), "head" (AABB of the head part), "crown" (AABB of
 ## the head and hair parts)}. Empty for a figure without a skeleton.
 static func measure(figure: Node3D) -> Dictionary:
@@ -95,7 +95,7 @@ static func fit(bounds: Dictionary, pitch_rad: float, aspect: float) -> Vector2:
 
 ## The portrait of the head: {"size" (view height), "focus" (figure space)} with the head
 ## and hair `crown_share` of the view's height (or of its width, in a view `aspect` wide,
-## for wide hair), centred a little below the crown's middle so a hair bun keeps its air
+## for wide hair), centered a little below the crown's middle so a hair bun keeps its air
 ## above and the chin its air below. Empty without a head.
 static func face_view(bounds: Dictionary, crown_share: float, aspect: float) -> Dictionary:
 	var crown: AABB = bounds.get("crown", AABB())

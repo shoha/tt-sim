@@ -22,7 +22,7 @@ const PIECE_M := 1.4
 const SHUDDER_S := 0.35
 const BREAK_SPREAD_S := 0.55
 const SHUDDER_DEG := 1.4
-## Map metres a second squared.
+## Map meters a second squared.
 const GRAVITY := 9.8
 ## How far a piece sinks below the water before it is gone, and how fast it sinks there.
 const SINK_M := 1.0
@@ -35,7 +35,7 @@ const FOAM := Color(0.92, 0.98, 1.0, 0.75)
 const DUST := Color(0.95, 0.8, 0.56, 0.5)
 ## Drops are thrown up and fall back to the water (rising puffs alone read as steam).
 const SPRAY_GRAVITY := 9.0
-## A splash, a few bold shapes sized to the piece that makes it (SPLASH_M, metres): a crown, a
+## A splash, a few bold shapes sized to the piece that makes it (SPLASH_M, meters): a crown, a
 ## column of water shooting up where it fell and falling back; TONGUES leaning out round it;
 ## DROPS flung out on arcs; and a ring of foam spreading on the water and lingering. Eight
 ## tongues of spray a fifth of a plank wide read as confetti at tabletop zoom (the round 3
@@ -280,8 +280,8 @@ func _split(arrays: Array, span: float, count: int, parts: Array[Dictionary], so
 		for k in vertices.size():
 			indices[k] = k
 	for t in range(0, indices.size() - 2, 3):
-		var centre := (vertices[indices[t]] + vertices[indices[t + 1]] + vertices[indices[t + 2]]) / 3.0
-		var u := CrossingGeometry.local_of(_crossing, Vector2(centre.x, centre.z)).x
+		var center := (vertices[indices[t]] + vertices[indices[t + 1]] + vertices[indices[t + 2]]) / 3.0
+		var u := CrossingGeometry.local_of(_crossing, Vector2(center.x, center.z)).x
 		var piece := clampi(floori(u / span * count), 0, count - 1)
 		var part: Dictionary = parts[piece]
 		if not part.has(source):

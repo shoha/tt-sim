@@ -1,20 +1,20 @@
 class_name AvatarPalette
 extends RefCounted
 
-## The per-figure gradient palette of an avatar (docs/ASSET_PIPELINE.md section 10 "Colour"),
+## The per-figure gradient palette of an avatar (docs/ASSET_PIPELINE.md section 10 "Color"),
 ## a port of figurine's `palette.py` `build_palette` that matches it byte for byte.
 ##
-## A figure's colour comes from one 8 x 64 texture: a column per colour slot in the fixed
-## order of SLOTS, each a vertical gradient from the slot's shadow colour (v = 0, the bottom
-## row) through its base colour (v = 0.5) to its highlight (v = 1, the top row). A part's UV.x
-## picks the column centre and UV.y (glTF v, down) places the vertex along it, so the image is
+## A figure's color comes from one 8 x 64 texture: a column per color slot in the fixed
+## order of SLOTS, each a vertical gradient from the slot's shadow color (v = 0, the bottom
+## row) through its base color (v = 0.5) to its highlight (v = 1, the top row). A part's UV.x
+## picks the column center and UV.y (glTF v, down) places the vertex along it, so the image is
 ## stored the way it is sampled: row 0 is the highlight end. Each half of a column eases by
-## smoothstep and interpolates the encoded sRGB values, sampled at texel centres
+## smoothstep and interpolates the encoded sRGB values, sampled at texel centers
 ## (v = (row + 0.5) / 64), and every channel is stored as floor(x * 255 + 0.5), which is what
 ## paintkit's PNG writer does with figurine's floats.
 ##
-## A colour is a triple of "#rrggbb" strings, (base, shadow, highlight), picked by index from
-## the kit's `colour_sets`; `primary`, `secondary` and `accent` all pick from `cloth`.
+## A color is a triple of "#rrggbb" strings, (base, shadow, highlight), picked by index from
+## the kit's `color_sets`; `primary`, `secondary` and `accent` all pick from `cloth`.
 
 const SLOTS: Array[String] = [
 	"skin", "hair", "eyes", "primary", "secondary", "accent", "leather", "metal"
@@ -41,7 +41,7 @@ static func slot_index(slot: String) -> int:
 	return SLOTS.find(slot)
 
 
-## UV.x of a slot's column centre.
+## UV.x of a slot's column center.
 static func slot_u(slot: String) -> float:
 	return (slot_index(slot) + 0.5) / WIDTH
 
@@ -62,7 +62,7 @@ static func _smooth(t: float) -> float:
 	return t * t * (3.0 - 2.0 * t)
 
 
-## Colour (encoded sRGB floats) at palette position v for one triple: shadow -> base over
+## Color (encoded sRGB floats) at palette position v for one triple: shadow -> base over
 ## [0, 0.5], base -> highlight over [0.5, 1], each half eased by smoothstep.
 static func gradient(triple: Array, v: float) -> PackedFloat64Array:
 	return _gradient_rgb(
@@ -91,11 +91,11 @@ static func _gradient_rgb(
 
 
 ## The triple each slot uses for a set of picks (slot -> index into its set). A missing or
-## out-of-range pick takes the set's first entry, as figurine's `resolve_colours` does.
-static func resolve_triples(colour_sets: Dictionary, picks: Dictionary) -> Dictionary:
+## out-of-range pick takes the set's first entry, as figurine's `resolve_colors` does.
+static func resolve_triples(color_sets: Dictionary, picks: Dictionary) -> Dictionary:
 	var out := {}
 	for slot in SLOTS:
-		var entries: Array = colour_sets.get(SET_FOR_SLOT[slot], [])
+		var entries: Array = color_sets.get(SET_FOR_SLOT[slot], [])
 		if entries.is_empty():
 			out[slot] = ["#808080", "#404040", "#c0c0c0"]
 			continue
@@ -105,8 +105,8 @@ static func resolve_triples(colour_sets: Dictionary, picks: Dictionary) -> Dicti
 
 
 ## The figure palette as an 8 x 64 RGB8 image, row 0 the highlight end (glTF v = 0).
-static func build_image(colour_sets: Dictionary, picks: Dictionary) -> Image:
-	var triples := resolve_triples(colour_sets, picks)
+static func build_image(color_sets: Dictionary, picks: Dictionary) -> Image:
+	var triples := resolve_triples(color_sets, picks)
 	var image := Image.create_empty(WIDTH, HEIGHT, false, Image.FORMAT_RGB8)
 	for col in WIDTH:
 		image.blit_rect(column(triples[SLOTS[col]]), Rect2i(0, 0, 1, HEIGHT), Vector2i(col, 0))
@@ -114,7 +114,7 @@ static func build_image(colour_sets: Dictionary, picks: Dictionary) -> Image:
 
 
 ## One palette column (1 x HEIGHT, RGB8, row 0 the highlight end) for a triple. Columns are
-## cached by triple: a figure's palette is eight of them side by side, and a colour change
+## cached by triple: a figure's palette is eight of them side by side, and a color change
 ## in a builder computes only the column that changed.
 static func column(triple: Array) -> Image:
 	var key := "%s%s%s" % [triple[0], triple[1], triple[2]]
@@ -139,5 +139,5 @@ static func column(triple: Array) -> Image:
 
 
 ## The palette as a texture for the figure shader.
-static func build_texture(colour_sets: Dictionary, picks: Dictionary) -> ImageTexture:
-	return ImageTexture.create_from_image(build_image(colour_sets, picks))
+static func build_texture(color_sets: Dictionary, picks: Dictionary) -> ImageTexture:
+	return ImageTexture.create_from_image(build_image(color_sets, picks))

@@ -11,7 +11,7 @@ validation bridge, no Python and no shell script: one `godot` command runs the j
 
 This page is the quick reference. [REFERENCE.md](REFERENCE.md) holds the job file format,
 every op and probe script, the capture readers and the caveats; [JOBS.md](JOBS.md) is the
-catalogue of the jobs in `jobs/`.
+catalog of the jobs in `jobs/`.
 
 ## Running a job
 

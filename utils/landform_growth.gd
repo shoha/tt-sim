@@ -61,7 +61,7 @@ const PALETTES := {
 	"gorge": {TARN: 0.4, MEADOW: 0.4, KNOLL: 0.2},
 }
 ## Each extra's search (LandformPlacement.find_spot): its radius as a share of the half extent
-## within a range (metres), how far inside the map edge its centre must be (a share of its
+## within a range (meters), how far inside the map edge its center must be (a share of its
 ## radius), the gap it keeps from water (negative: water and the ground's shape do not matter,
 ## it is cover only), its lean toward high (+) or low (-) ground and its tie to the recipe's
 ## features.
@@ -84,7 +84,7 @@ const KNOLL_WARP := 0.2
 ## its radius, so the hill reads as a green dome above the trees round its foot (0.6 until
 ## the round 2 look, where the trees closed over it).
 const KNOLL_OPEN_SHARE := 0.95
-## A map whose shorter side is at least this (metres; 200 ft is 60.96) is wide (is_wide).
+## A map whose shorter side is at least this (meters; 200 ft is 60.96) is wide (is_wide).
 const WIDE_FROM_M := 60.0
 ## A wide map's heading is the seed's own (own_heading, own_axis): the seed times this many
 ## turns (the golden ratio's fraction, a low-discrepancy step) of the way round, so a random
@@ -92,7 +92,7 @@ const WIDE_FROM_M := 60.0
 ## a row 52 degrees or more on a full turn, six 32), where the frame's eight headings gave
 ## seeds 1, 4 and 7 the same 315 in every landform (2026-10-10).
 const WIDE_TURN := 0.6180339887498949
-## The scene camera's back axis rises this much per metre (game_map.tscn, 21.6 degrees of
+## The scene camera's back axis rises this much per meter (game_map.tscn, 21.6 degrees of
 ## pitch), so a line's slope on screen, measured from across the view, is this share of its
 ## slope on the ground: lines within 45 degrees of across the view all show within 20 degrees
 ## of level. own_axis spreads a line's axis evenly as the camera sees it, since spread evenly
@@ -109,7 +109,7 @@ const EXTRA_GAP_M := 6.0
 static func room(doc: MapDocument) -> float:
 	var extent := doc.extent_m()
 	var longer := maxf(extent.x, extent.y)
-	# A centimetre of slack: a 250 ft side is 76.2 m only to float precision.
+	# A centimeter of slack: a 250 ft side is 76.2 m only to float precision.
 	var by_size := clampf((longer - FROM_M - 0.01) / (FULL_M - FROM_M), 0.0, 1.0)
 	return maxf(by_size, long_room(doc))
 
@@ -144,7 +144,7 @@ static func long_dir(doc: MapDocument) -> Vector2:
 	return Vector2.RIGHT if extent.x >= extent.y else Vector2.DOWN
 
 
-## Half the map's longer side (metres).
+## Half the map's longer side (meters).
 static func long_half(doc: MapDocument) -> float:
 	var extent := doc.extent_m()
 	return maxf(extent.x, extent.y) * 0.5

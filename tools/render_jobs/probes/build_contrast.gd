@@ -78,10 +78,10 @@ static func _button_words(button: Button) -> Rect2:
 ## A strip across the picked swatch's ring at its left (`out` 0), or the card `out` px beyond it.
 static func _ring(tile: Button, out: float) -> Rect2:
 	var disc := SwatchFrame.disc_of(tile.size.x, tile.icon.get_size())
-	var centre: Vector2 = tile.get_global_position() + disc["centre"]
+	var center: Vector2 = tile.get_global_position() + disc["center"]
 	var ring_r: float = disc["radius"] + SwatchFrame.RING_GAP + SwatchFrame.RING * 0.5
-	var x := centre.x - ring_r - out
-	return Rect2(x - 1.0, centre.y - 2.0, 2.0, 4.0)
+	var x := center.x - ring_r - out
+	return Rect2(x - 1.0, center.y - 2.0, 2.0, 4.0)
 
 
 ## The rail: per item its disc's rim against the capsule, its glyph, its word and its key chip.

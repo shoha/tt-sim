@@ -6,7 +6,7 @@ extends RefCounted
 ## the tests read it, later cards' ground, plant and building painters will too.
 ##
 ## The model. A sheet is text in the painter spike's dialect (comments /* */, `name: value;`
-## declarations, colours as `oklch(L C H)` or `#rrggbb`, `var(--token)` references):
+## declarations, colors as `oklch(L C H)` or `#rrggbb`, `var(--token)` references):
 ##   sheet := ( ":world" "{" decl* "}" | "@mood" name "{" world? key* "}" )*
 ##   key   := "@key" (high | low | night) elevation-degrees "{" decl* "}"
 ## A mood holds up to three keyframes, each a complete tone set for one sun height: `high` (a
@@ -35,10 +35,10 @@ const HIGH_ONLY: Array[String] = []
 const KEYS: Array[String] = ["night", "blue", "dusk", "low", "high"]
 ## The keyframes every mood must set.
 const REQUIRED_KEYS: Array[String] = ["night", "low", "high"]
-## An optional keyframe starts from its neighbour's declarations and sets only what differs (the
+## An optional keyframe starts from its neighbor's declarations and sets only what differs (the
 ## dusk key holds the low key's grade, the blue key is the night's palette before the moon).
 const INHERITS: Dictionary = {"dusk": "low", "blue": "night"}
-## Colour roles every keyframe sets. The environment uses sun, sky, horizon, ambient and haze;
+## Color roles every keyframe sets. The environment uses sun, sky, horizon, ambient and haze;
 ## the rest are the tones later cards paint the ground, plants, trees and roofs with.
 const COLOR_ROLES: Array[String] = [
 	"sun",
@@ -59,7 +59,7 @@ const COLOR_ROLES: Array[String] = [
 ]
 ## Number properties every keyframe sets: the sun's and the ambient light's energy.
 const NUMBER_PROPS: Array[String] = ["sun-energy", "ambient-energy"]
-## Colour roles a keyframe may leave to a `:world` default (see the header): the ground's forest
+## Color roles a keyframe may leave to a `:world` default (see the header): the ground's forest
 ## floor and shore, the grass, the ground's pale drift and fallen-leaf marks, the six flower
 ## accents (PainterFlowerHue.ROLES), the conifers' needles and a bare season's clinging
 ## dry leaves (PainterTreeTones), and the
@@ -97,28 +97,28 @@ const DEFAULT_ROLES: Array[String] = [
 	"water-ice",
 ]
 ## Numbers a keyframe may leave to a `:world` default. The tone ramp (PainterTones.ramp: how a
-## role's shade and lit colours are drawn from it, the ground's own ramp under `ground-`), the
+## role's shade and lit colors are drawn from it, the ground's own ramp under `ground-`), the
 ## plants' light steps (tone-lo, tone-hi, N.L thresholds), the thinning of grass and flowers in
 ## groups (keep-*: the share kept, keep-freq-*: 1/m of the world noise that groups them; keep-litter
 ## the fallen leaves' and twigs' share, 0 under winter's snow, grouped by the grass's noise), the
 ## camera pitch in degrees below which a meadow tuft keeps its cards rather than its painted mark
 ## (grass-mark-pitch, PainterGrassMarks: 0 marks at every pitch), the
 ## flowers' value drifts (flower-mix, 1/m), the flowers' painted marks
-## (painter_flower_marks.gdshaderinc: flower-head, a head's width in metres; flower-floor, its least
+## (painter_flower_marks.gdshaderinc: flower-head, a head's width in meters; flower-floor, its least
 ## width in pixels; flower-thin and flower-bud, the shares of a clump's heads left out and drawn as
-## small buds; flower-own, the share of a plant's heads in its own colour; flower-far-lo and
-## flower-far-hi, the pixel footprints in metres between which a mound's heads blend into one
+## small buds; flower-own, the share of a plant's heads in its own color; flower-far-lo and
+## flower-far-hi, the pixel footprints in meters between which a mound's heads blend into one
 ## cushion), and the ground's brush marks (marks: the share of
 ## cells that hold one, mark-thin: how far a flat area thins them, drift-marks and litter-marks:
 ## how much of the small marks, patches: the block-in's variation, mark-px-*: the pixel footprints
-## in metres between which a mark fades out, cut: the shadow step's wiggle). The painted trees'
+## in meters between which a mark fades out, cut: the shadow step's wiggle). The painted trees'
 ## own (PainterTreeTones): a crown's shade hue, pull and keep and lit pull and a stem's shade pull
 ## and keep in place of the species' (crown-*, bark-*), how much less deep a stem's shade is than
 ## a role's (bark-shade-lift), a crown's lit step's extra lift and chroma factor and its shade's
 ## extra lift (crown-lit-lift, crown-lit-chroma, crown-shade-lift), the share of a crown's up side
 ## the frost deposit takes (crown-deposit), the share of a broadleaf's leaf clumps it keeps
 ## (leaf-keep, 1 in leaf; each species falls by its leaf role's `fall` from tree_roles.json), how
-## far a crown's kept leaves turn to the `dry-leaf` colour (leaf-turn) and how much less deep a
+## far a crown's kept leaves turn to the `dry-leaf` color (leaf-turn) and how much less deep a
 ## turned leaf's shade is (dry-shade-lift: the share of its lightness it keeps more), how much of
 ## its own chroma it keeps and how far it pulls to the crowns' shade hue (dry-shade-keep,
 ## dry-shade-pull), how much heavier the snow lies on a conifer's boughs
@@ -133,21 +133,21 @@ const DEFAULT_ROLES: Array[String] = [
 ## own turn and pull share (timber-shade-turn, timber-pull: a brown turned toward the violet
 ## shade goes the short way through red to maroon); and the share of the mood's lit-lift and
 ## lit-pull every building role takes (building-lit: a pale wall under the full lift is white);
-## and how much of a roof lies under snow (roof-snow, 0 to 1, in the drift role's colour).
+## and how much of a roof lies under snow (roof-snow, 0 to 1, in the drift role's color).
 ## The biome tones derived from a keyframed role (PainterGroundRoles.DERIVED, card
 ## painter-coverage): per name a target hue (degrees), a chroma factor and a lightness shift, so
 ## a dry biome's straw, an ash ground and a baked earth follow the mood and the sun the role they
 ## come from follows: dry- from `ground`, drygrass- from `grass`, ash- from `stone`, earth- from
 ## `path`.
 ## The ground's path surfaces and cliff stone (PainterGroundPaths): how far a path surface's own
-## measured colour moves the path tone (path-own, 0 to 1); the cliff stone's hue turn from
+## measured color moves the path tone (path-own, 0 to 1); the cliff stone's hue turn from
 ## `stone` (cliff-turn, degrees), chroma factor and lightness shift (cliff-chroma, cliff-lift), the
 ## share of the ground's shade pull its shade takes and how much less deep it is (cliff-pull,
 ## cliff-shade-lift), the light on a cliff's top edge and the dark at its foot (cliff-edge, a
 ## value step) and the faces' bands (cliff-strata, 0 to 1). The polish (painter-ground-polish):
 ## the share of the bare rock's own chroma and hue a mood's cliff takes over its stone's (cliff-own,
 ## 0 to 1: winter's, whose blue stone painted a badlands tier blue), the snow cap on a cliff's lip
-## (cliff-snow, 0 to 1), how far its foot and its lit face go to its shade colour (cliff-foot,
+## (cliff-snow, 0 to 1), how far its foot and its lit face go to its shade color (cliff-foot,
 ## cliff-face) and the lip's gold tint (cliff-warm); a path under snow lifted toward the snow and
 ## dusted at its edge (path-dust, 0 to 1). The meadow's swathes (PainterMeadowSwathes): the share
 ## of the meadow under gold and under moss (gold-share, moss-share) and each one's hue turn from
@@ -156,13 +156,13 @@ const DEFAULT_ROLES: Array[String] = [
 ## autumn ground turned by gold-turn read salmon) and the most of its tone a swathe takes over the
 ## meadow (swathe-mix, 0 to 1).
 ## The village fields (PainterFields): the tilled soil's hue, chroma factor and lightness shift
-## from `path` (soil-hue, soil-chroma, soil-lift); how far a crop's own measured colour moves the
+## from `path` (soil-hue, soil-chroma, soil-lift); how far a crop's own measured color moves the
 ## grass (crop-own, 0 to 1), a crop's lightness shift and chroma factor (crop-lift, crop-chroma);
 ## the share of snow over the rows (field-snow, 0 to 1: winter's).
 ## The water's (PainterWater, painter_water.gdshader): the share of the stroke lattice's cells that
-## hold a stroke (water-strokes), a stroke's length in metres (water-stroke-len), its boil's period
+## hold a stroke (water-strokes), a stroke's length in meters (water-stroke-len), its boil's period
 ## in seconds (water-boil), how much of the sun's side glints (water-glints), the wash's deepest
-## alpha (water-opacity), the shore ribbon's width in metres (water-foam-width) and how far still
+## alpha (water-opacity), the shore ribbon's width in meters (water-foam-width) and how far still
 ## water freezes (ice-over, 0 to 1: winter's).
 ## The painted key light (PainterScene.key_rotation; 0 leaves the level's sun as it is): the
 ## lowest elevation in degrees the key stands at while the sun is up (key-min), and the moon's
@@ -323,8 +323,8 @@ const DEFAULT_NUMBERS: Array[String] = [
 	"key-min",
 	"moon-el",
 ]
-## Below this OKLCH chroma a colour's hue is meaningless: a blend takes the other end's hue.
-const GREY_CHROMA := 0.02
+## Below this OKLCH chroma a color's hue is meaningless: a blend takes the other end's hue.
+const GRAY_CHROMA := 0.02
 ## The sheets the game ships, by id.
 const SHEETS_DIR := "res://painter/sheets/"
 
@@ -435,7 +435,7 @@ static func compile(parsed: Dictionary) -> Dictionary:
 	return out
 
 
-## The sRGB colour of `role` in `mood` for a sun `elevation` degrees above the horizon.
+## The sRGB color of `role` in `mood` for a sun `elevation` degrees above the horizon.
 static func tone(compiled: Dictionary, mood: String, role: String, elevation: float) -> Color:
 	return color_of_lch(tone_lch(compiled, mood, role, elevation))
 
@@ -468,7 +468,7 @@ static func tones(compiled: Dictionary, mood: String, elevation: float) -> Dicti
 	return out
 
 
-# ---------------------------------------------------------------- colour (OKLCH)
+# ---------------------------------------------------------------- color (OKLCH)
 
 
 ## "oklch(L C H)" (L may be a percent) or "#rrggbb" as OKLCH; Vector3(-1, 0, 0) when neither.
@@ -489,13 +489,13 @@ static func parse_color(text: String) -> Vector3:
 	return Vector3(-1.0, 0.0, 0.0)
 
 
-## The blend of two OKLCH colours: lightness and chroma straight, the hue the short way round
-## (a near-grey end takes the other end's hue, as CSS treats a powerless hue).
+## The blend of two OKLCH colors: lightness and chroma straight, the hue the short way round
+## (a near-gray end takes the other end's hue, as CSS treats a powerless hue).
 static func lerp_lch(a: Vector3, b: Vector3, t: float) -> Vector3:
 	var hue := a.z
-	if a.y < GREY_CHROMA and b.y >= GREY_CHROMA:
+	if a.y < GRAY_CHROMA and b.y >= GRAY_CHROMA:
 		hue = b.z
-	elif b.y >= GREY_CHROMA:
+	elif b.y >= GRAY_CHROMA:
 		hue = a.z + (fposmod(b.z - a.z + 180.0, 360.0) - 180.0) * t
 	return Vector3(lerpf(a.x, b.x, t), lerpf(a.y, b.y, t), fposmod(hue, 360.0))
 
@@ -506,7 +506,7 @@ static func oklab_of(lch: Vector3) -> Vector3:
 	return Vector3(lch.x, lch.y * cos(h), lch.y * sin(h))
 
 
-## An sRGB colour as OKLCH.
+## An sRGB color as OKLCH.
 static func lch_of_color(c: Color) -> Vector3:
 	var lin := c.srgb_to_linear()
 	var l := _cbrt(0.4122214708 * lin.r + 0.5363325363 * lin.g + 0.0514459929 * lin.b)
@@ -638,7 +638,7 @@ static func _resolve(value: String, vars: Dictionary) -> String:
 
 
 ## A keyframe's `name`: its own declaration, else the `:world` default of that name ("" if none).
-## A keyframe's declarations, over its INHERITS neighbour's when it has one in `keys`.
+## A keyframe's declarations, over its INHERITS neighbor's when it has one in `keys`.
 static func _key_props(keys: Dictionary, key_name: String) -> Dictionary:
 	var own: Dictionary = keys[key_name]["props"]
 	var parent := str(INHERITS.get(key_name, ""))
@@ -666,7 +666,7 @@ static func _lint_key(
 		if value.is_empty():
 			errors.append("%s: missing role %s" % [where, role])
 		elif parse_color(_resolve(value, vars)).x < 0.0:
-			errors.append("%s: %s is not a colour: %s" % [where, role, value])
+			errors.append("%s: %s is not a color: %s" % [where, role, value])
 	for prop: String in numbers:
 		var value := _prop(props, vars, prop)
 		if value.is_empty():

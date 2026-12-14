@@ -19,7 +19,7 @@ extends RefCounted
 ## MAX_LENGTH_M, about a 200 ft map's width). Design:
 ## docs/plans/2026-10-11-fire-features/design.md sections 2 and 3c.
 
-## A point is recorded once the pointer's ground point lies this far (metres) from the last.
+## A point is recorded once the pointer's ground point lies this far (meters) from the last.
 const DECIMATE_M := 0.6
 ## The shortest line a release makes anything of (a river's carve, a line of fire).
 const MIN_LENGTH_M := 2.0
@@ -66,7 +66,7 @@ static func with_tip(
 	return out
 
 
-## The length of a polyline (metres).
+## The length of a polyline (meters).
 static func line_length(points: PackedVector2Array) -> float:
 	var total := 0.0
 	for i in points.size() - 1:
@@ -75,7 +75,7 @@ static func line_length(points: PackedVector2Array) -> float:
 
 
 ## `points` resampled evenly by arc length: the same two ends, and as many points as fit at
-## least `min_spacing` apart (metres; 0: no floor), never more than `max_points` nor fewer
+## least `min_spacing` apart (meters; 0: no floor), never more than `max_points` nor fewer
 ## than two, all the same distance apart along the line. A line shorter than its spacing keeps
 ## its two ends; one with fewer than two points, or no length, comes back as it was.
 static func resample(
@@ -105,7 +105,7 @@ static func resample(
 	return out
 
 
-## `points` cut at `max_length` metres along the line (the last point moved back onto it), or
+## `points` cut at `max_length` meters along the line (the last point moved back onto it), or
 ## the whole line when it is no longer.
 static func capped(points: PackedVector2Array, max_length: float) -> PackedVector2Array:
 	var out := PackedVector2Array()

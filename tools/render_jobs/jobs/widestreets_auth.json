@@ -18,9 +18,9 @@
   {"op": "zoom", "size": 24.0},
   {"op": "look_at", "at": [0, -40]},
   {"op": "settle"},
-  {"op": "capture", "name": "b_auth_street_m40", "desc": "the z -40 street (buildings on its +z side) centred at x 0"},
+  {"op": "capture", "name": "b_auth_street_m40", "desc": "the z -40 street (buildings on its +z side) centered at x 0"},
   {"op": "look_at", "at": [0, 0]},
   {"op": "settle"},
-  {"op": "capture", "name": "c_auth_street_0", "desc": "the z 0 street (both sides) centred at x 0"}
+  {"op": "capture", "name": "c_auth_street_0", "desc": "the z 0 street (both sides) centered at x 0"}
  ]
 }

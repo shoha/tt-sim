@@ -16,7 +16,7 @@ extends RefCounted
 ## a grid of buckets each holding ScatterPlan.CANDIDATES_PER_BUCKET candidates whose
 ## position, priority and every later random choice come from hash(map seed, biome,
 ## field, bucket, index). A candidate's fate is a pure function of that field and the
-## inputs, evaluated lazily and memoized, so a chunk alone, with its neighbours, or inside
+## inputs, evaluated lazily and memoized, so a chunk alone, with its neighbors, or inside
 ## the whole map yields byte-identical rows. Exactly four candidates per bucket (not a
 ## Poisson count) keeps the delivered count stable at map scale while staying random
 ## inside a bucket.
@@ -40,7 +40,7 @@ extends RefCounted
 ##
 ## Species are resolved large -> ground (palette order). Relations and clearance only look
 ## at earlier species, and ask for their final instances near a point lazily, so a chunk
-## near a border sees exactly the boulders or trees the neighbouring chunk would hold.
+## near a border sees exactly the boulders or trees the neighboring chunk would hold.
 ## That laziness has a reach: repainting one chunk can change relation-driven instances
 ## (stones near a boulder) up to a relation's distance plus transition into the next one.
 
@@ -123,10 +123,10 @@ static func generate(
 ## `density_ceiling_at`, when valid, is Callable(p, role) -> float, at least what
 ## species_density_at gives there (document_fields' density_ceiling_at): a candidate whose
 ## uniform clears the response to it is rejected without asking species_density_at.
-## Once `cancel` is posted (cancelled()) generation stops between rows of buckets and hands back
+## Once `cancel` is posted (canceled()) generation stops between rows of buckets and hands back
 ## what it has; the caller drops it.
 ## `wet_at`, when valid, is Callable(p) -> shore weight 0..1 for the `wet` response axis (else 0);
-## `water_dist_at` Callable(p) -> metres to the nearest water for `water_dist` (else the maximum).
+## `water_dist_at` Callable(p) -> meters to the nearest water for `water_dist` (else the maximum).
 static func generate_species_cells(
 	biome_id: String,
 	species: Array[Dictionary],
@@ -158,7 +158,7 @@ static func generate_species_cells(
 	ctx["cancel"] = cancel
 	var result: Dictionary[String, PackedFloat32Array] = {}
 	for s in the_plan.species.size():
-		if cancelled(cancel):
+		if canceled(cancel):
 			break
 		var cells: Array[Vector2i] = []
 		if s < cells_by_species.size() and cells_by_species[s] is Array:
@@ -170,14 +170,14 @@ static func generate_species_cells(
 
 ## True once `cancel` (a job's, or null) has been posted. Thread-safe; the post is put back, so
 ## every later check, here or in the caller, sees it too.
-static func cancelled(cancel: Semaphore) -> bool:
+static func canceled(cancel: Semaphore) -> bool:
 	if cancel == null or not cancel.try_wait():
 		return false
 	cancel.post()
 	return true
 
 
-## How far, in metres, the painted density can reach into each species' instances: an
+## How far, in meters, the painted density can reach into each species' instances: an
 ## instance of species s at p depends on the density within species_reach(plan)[s] of p
 ## (plus one sample step for the bilinear lookup), and on nothing painted further away.
 ## Spacing, candidate positions and species choice never depend on paint, so a species
@@ -268,7 +268,7 @@ static func generate_for_document(
 
 ## The sampling fields generate() takes, built from a MapDocument for one biome:
 ## {density_at, rock_density_at, species_density_at, density_ceiling_at, height_at, normal_at,
-## wet_at (the shore weight, for the `wet` response axis), water_dist_at (metres to the nearest
+## wet_at (the shore weight, for the `wet` response axis), water_dist_at (meters to the nearest
 ## water, for `water_dist`; ScatterTerrain.water_dist_sampler), bounds}. Density
 ## is the biome's painted density (0 where another biome or none is painted), bilinear on
 ## the document's sample grid, times what the ground lets grow there for a ScatterGround
@@ -438,7 +438,7 @@ static func _context(
 ## (treecube _pattern): the noise texture is sampled at global coordinates times
 ## mapping_scale (0.1), then Blender's Noise Texture multiplies by its own scale (2 for
 ## medium and small, 3 for ground) before evaluating Perlin noise on a unit lattice. So
-## one lattice period is 1 / (0.1 * scale) metres: 5 m for scale 2, 3.3 m for scale 3,
+## one lattice period is 1 / (0.1 * scale) meters: 5 m for scale 2, 3.3 m for scale 3,
 ## i.e. dense and sparse patches about 2.5 m and 1.7 m across. FastNoiseLite's Perlin at
 ## frequency f has the same unit lattice scaled by f, so f = mapping_scale * scale. Detail
 ## 1 is two octaves at gain 0.5 in Blender, as here. Geoscatter's contrast 2 stretches
@@ -506,7 +506,7 @@ static func _generate_species(
 		if area.size.x <= 0.0 or area.size.y <= 0.0:
 			continue
 		for bj in range(floori(area.position.y / size), floori(area.end.y / size) + 1):
-			if cancel != null and cancelled(cancel):
+			if cancel != null and canceled(cancel):
 				break
 			for bi in range(floori(area.position.x / size), floori(area.end.x / size) + 1):
 				var cands := _bucket(field, bi, bj)
@@ -518,7 +518,7 @@ static func _generate_species(
 					if floori(x / chunk) != cell.x or floori(z / chunk) != cell.y:
 						continue
 					# A species nothing else asks about needs no memo; one that is asked
-					# about may already have been decided while resolving a neighbour.
+					# about may already have been decided while resolving a neighbor.
 					var placed := (
 						_final(ctx, s, cands, c) if referenced else _evaluate(ctx, entry, cands, c)
 					)
@@ -678,9 +678,9 @@ static func _evaluate(
 
 
 ## Matern III: true unless a surviving candidate of higher priority lies within the
-## field's spacing. Depth-first on an explicit stack, deciding higher-priority neighbours
+## field's spacing. Depth-first on an explicit stack, deciding higher-priority neighbors
 ## first (highest first, so a survivor is usually found in one step), memoized per field.
-## Most candidates of a sparse field have no higher neighbour at all, or have one already
+## Most candidates of a sparse field have no higher neighbor at all, or have one already
 ## decided, and return before the stack is built.
 static func _spaced_survives(field: Dictionary, cands: PackedFloat64Array, c: int) -> bool:
 	var memo: Dictionary = field.spaced
@@ -688,7 +688,7 @@ static func _spaced_survives(field: Dictionary, cands: PackedFloat64Array, c: in
 	var known: Variant = memo.get(id)
 	if known != null:
 		return known
-	var first := _higher_neighbours(field, cands[c], cands[c + 1], cands[c + 2], id)
+	var first := _higher_neighbors(field, cands[c], cands[c + 1], cands[c + 2], id)
 	if first.is_empty():
 		memo[id] = true
 		return true
@@ -705,13 +705,13 @@ static func _spaced_survives(field: Dictionary, cands: PackedFloat64Array, c: in
 		var survives := true
 		var pushed := false
 		while pos < list.size():
-			var neighbour := int(list[pos + 3])
-			var decided: Variant = memo.get(neighbour)
+			var neighbor := int(list[pos + 3])
+			var decided: Variant = memo.get(neighbor)
 			if decided == null:
 				positions[top] = pos
-				ids.append(neighbour)
+				ids.append(neighbor)
 				lists.append(
-					_higher_neighbours(field, list[pos], list[pos + 1], list[pos + 2], neighbour)
+					_higher_neighbors(field, list[pos], list[pos + 1], list[pos + 2], neighbor)
 				)
 				positions.append(0)
 				pushed = true
@@ -731,7 +731,7 @@ static func _spaced_survives(field: Dictionary, cands: PackedFloat64Array, c: in
 
 ## Candidates of `field` within its spacing of (x, z) with a higher priority than
 ## (priority, id), as flat [x, z, priority, id] records, highest priority first.
-static func _higher_neighbours(
+static func _higher_neighbors(
 	field: Dictionary, x: float, z: float, priority: float, id: int
 ) -> PackedFloat64Array:
 	var spacing: float = field.spacing
@@ -769,7 +769,7 @@ static func _higher_neighbours(
 
 ## Clump membership at a point (ScatterMass.membership; the parent goes to ctx.anchor): x = 0..1
 ## (1 inside a kept parent's radius, smoothly to 0 across the transition), y = the distance to
-## that parent over its reach (0 at the centre, 1 at the outer edge), for the clump scale
+## that parent over its reach (0 at the center, 1 at the outer edge), for the clump scale
 ## falloff. With additive clumps (ScatterPlan.additive_clumps) x is the summed membership of
 ## every clump over the point over ScatterPlan.CLUMP_SATURATION, capped at 1, y the nearest's.
 ## `refine` false leaves out a mass's zone and shoulder keeps (ScatterMass.refined). The kept
@@ -842,9 +842,9 @@ static func _occupied(
 
 ## Appends one instance row and returns its asset index. Y is the ground height; upright
 ## species stand on +Y, normal-aligned ones on the ground normal tilted by up to
-## NORMAL_TILT_MAX_RAD; yaw spans yaw_random_deg centred on zero; scale is uniform in
+## NORMAL_TILT_MAX_RAD; yaw spans yaw_random_deg centered on zero; scale is uniform in
 ## 1 +- scale_spread, shrunk where the pattern is low (scale_influence) and toward clump
-## edges for ground cover (`edge`, 0 at a clump centre, 1 at its rim), never below
+## edges for ground cover (`edge`, 0 at a clump center, 1 at its rim), never below
 ## scale_floor.
 static func _append_row(
 	ctx: Dictionary,

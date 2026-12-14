@@ -7,7 +7,7 @@ extends SceneTree
 ##
 ## This file only starts the work. A `--script` main script is compiled before the autoloads exist,
 ## so anything it names that names an autoload (StructureGeometry reaches `Wind` through its
-## dependencies) fails to compile and runs with its static initialisers skipped (`textured` read
+## dependencies) fails to compile and runs with its static initializers skipped (`textured` read
 ## false: nine houses and yard_gate pinned at other digests). The implementation is loaded here,
 ## in _initialize, when the autoloads are in the tree; it holds the documentation of the tool
 ## (tools/export_core_structures_run.gd).

@@ -1,5 +1,5 @@
 class_name TabUtils
-## Static helpers for consistent TabContainer behaviour.
+## Static helpers for consistent TabContainer behavior.
 ##
 ## Provides a shared cross-fade animation so every TabContainer in the project
 ## looks and sounds the same when switching tabs.

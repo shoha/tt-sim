@@ -8,7 +8,7 @@ extends RefCounted
 ##
 ## One mesh for all bodies, because the water shader has one flow sampler per level
 ## (WaterGlbUtils, one map-wide flow map, WaterFlowBaker): it sits at the map origin with an
-## identity transform and map-normalised UVs, u = (x + W/2) / W, v = (z + H/2) / H, the
+## identity transform and map-normalized UVs, u = (x + W/2) / W, v = (z + H/2) / H, the
 ## frame the flow bake is written in.
 ##
 ## Coverage, on the document's sample grid. Each sample takes the level of the highest body
@@ -78,13 +78,13 @@ const CASCADE_BACK_M := 1.0
 ## The sheet falls from the upper level to the lower no more steeply than this, over deep
 ## water too (a small step in a deep river).
 const CASCADE_SLOPE := 0.3
-## A free river end over a channel carved lower (_run_out): the surface's fall per metre
+## A free river end over a channel carved lower (_run_out): the surface's fall per meter
 ## (steep: a gentle one reads as a slab of glass leaning into the dry channel), then a film
 ## over the channel's bed this much further (white water trickling out).
 const RUN_OUT_SLOPE := 1.2
 const RUN_OUT_FILM_M := 1.5
 const CASCADE_TUCK_M := 0.05
-## Across its banks (P4-5) a sheet thins by this much per metre toward the carve's waterline,
+## Across its banks (P4-5) a sheet thins by this much per meter toward the carve's waterline,
 ## where it meets the ground, and sinks under the bank past it, down to CASCADE_TUCK_M
 ## below. The thinning spans more than a sample each side (0.3 m in, 0.25 m out), so the
 ## triangles, which are the ground's own, put the waterline on a smooth curve: cutting the
@@ -102,11 +102,11 @@ const LIP_TUCK_SAMPLES := 1.5
 const BANK_MARGIN_M := 0.25
 const BANK_HOLD_M := 0.1
 const HOLD_SLACK_M := 0.3
-## The fall per metre of perched water from the held water: steeper than a dug slope (about 1.2
+## The fall per meter of perched water from the held water: steeper than a dug slope (about 1.2
 ## m per m at the test map's ankle fall), so the surface leaves the pool in a short lip and then
-## hugs the ground as a film, instead of riding half a metre over the slope as a slab.
+## hugs the ground as a film, instead of riding half a meter over the slope as a slab.
 const PERCHED_SLOPE := 2.4
-## Side of the square tiles a body's WaterZone footprint is split into (metres).
+## Side of the square tiles a body's WaterZone footprint is split into (meters).
 const ZONE_TILE_M := 5.0
 
 ## The water of `doc`: {"arrays": Mesh arrays of the merged surface ([] with no water; CUSTOM0
@@ -245,7 +245,7 @@ static func fall_cells(
 	return out
 
 
-## The film a sheet keeps over its ground at edge offset `e` (metres past the carve's
+## The film a sheet keeps over its ground at edge offset `e` (meters past the carve's
 ## waterline, negative in the channel): CASCADE_FILM_M in the channel, thinning to nothing at
 ## the waterline and sinking to CASCADE_TUCK_M under the bank past it.
 static func _edge_film(e: float) -> float:
@@ -567,7 +567,7 @@ static func _perched(
 
 
 ## Two-pass chamfer distance over a row-major grid of `size` cells `step` apart, in place:
-## each cell of `d` becomes the least of its own value and a neighbour's plus the step to it.
+## each cell of `d` becomes the least of its own value and a neighbor's plus the step to it.
 static func _chamfer(d: PackedFloat32Array, size: Vector2i, step: Vector2) -> void:
 	var diagonal := step.length()
 	for z in size.y:
@@ -691,7 +691,7 @@ static func _tucked(
 
 
 ## The merged surface: one vertex per (sample, body) used, flat at the body's level, normal
-## up, map-normalised UV; two triangles per cell, clockwise seen from above (Godot's front
+## up, map-normalized UV; two triangles per cell, clockwise seen from above (Godot's front
 ## face, as TerrainMeshBuilder's chunks). Then the cascade sheets (`cascade`, cascades()):
 ## every cell with a sheet corner, in place of any flat cell there, its corners at the
 ## sheet's height, the owning body's level where the ground is under water, else tucked

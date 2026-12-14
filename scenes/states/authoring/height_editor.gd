@@ -46,7 +46,7 @@ const LABELS := {
 }
 
 ## A fed external stroke's held frames queue the snap only where the live height moved more than
-## this (metres) since it was last queued (external_derived; about one saved row step, so no plant
+## this (meters) since it was last queued (external_derived; about one saved row step, so no plant
 ## stands visibly off its ground), and its end queues every sample whose bits still differ
 ## (end_external). A held Smooth's far tail moves thousands of samples by less each frame (card
 ## terraform-p3-held-path: 96 x 108 bit-changed against 64 x 65 over 0.1 mm). Negative: every
@@ -720,7 +720,7 @@ func _queue_snap(sample_rect: Rect2i) -> void:
 		return
 	var doc := _editor().document
 	var grid := Rect2i(0, 0, doc.samples_x(), doc.samples_z())
-	# A row's height reads its triangle's corners and its normal their neighbours: two samples.
+	# A row's height reads its triangle's corners and its normal their neighbors: two samples.
 	var reach := sample_rect.grow(2).intersection(grid)
 	var window := MaskBrush.sample_rect_to_world(doc, reach)
 	for cell in ScatterGenerator.cells_in_bounds(window):

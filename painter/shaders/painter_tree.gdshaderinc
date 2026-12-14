@@ -20,7 +20,7 @@ uniform sampler2D role_params : filter_nearest, repeat_disable;
 // One line per instance (INSTANCE_CUSTOM.z): columns 0..8 the style row of each role, columns
 // 9..16 the form occluders near the instance (indices into occ_tex, -1 ends the list).
 uniform sampler2D row_map : filter_nearest, repeat_disable;
-// Form occluders, one column each: row 0 (centre xyz, kind: 0 leaf crown, 1 solid ellipsoid,
+// Form occluders, one column each: row 0 (center xyz, kind: 0 leaf crown, 1 solid ellipsoid,
 // 2 box), row 1 (radii or half extents xyz, box yaw).
 uniform sampler2D occ_tex : filter_nearest, repeat_disable;
 uniform float row_count = 64.0;
@@ -91,15 +91,15 @@ uniform float brush_duck = 1.0;
 // the parting canopy (C, tree_part: no transparency, the trees lean out of the camera's line to the
 // brush). B and C read the window's eased strength from canopy_fade_view.w (CanopyFade).
 uniform float window_mode = 2.0;
-// Card canopy-water A (CanopyFade.linger): the Water stroke's trail, (centre, open share) per
+// Card canopy-water A (CanopyFade.linger): the Water stroke's trail, (center, open share) per
 // point (a stroke piece's first point stored as -1 - share), its count 0 when off; tree_cutaway
-// measures to the trail's segments instead of the brush's centre (trail_across).
+// measures to the trail's segments instead of the brush's center (trail_across).
 uniform vec4 canopy_trail[32];
 uniform float canopy_trail_n = 0.0;
 const float TREE_CUTAWAY_R = 1.3;
 const float TREE_CUTAWAY_EDGE = 0.3;
 const float TREE_PART_R = 1.2;
-// C: a tree's crown is taken TREE_PART_UP metres up its stem, TREE_PART_CROWN wide; the lean's
+// C: a tree's crown is taken TREE_PART_UP meters up its stem, TREE_PART_CROWN wide; the lean's
 // direction softens inside TREE_PART_CORE of the line, so no tree flips side in one frame.
 const float TREE_PART_UP = 6.0;
 const float TREE_PART_CROWN = 3.0;
@@ -134,7 +134,7 @@ vec3 tree_part(vec3 p, vec3 base) {
 // shrink's: above 0 fading since that second, below 0 coming back since minus it). A material with
 // glass passes draws it as a translucent wash (below); one without (bare, burning) drops
 // TREE_GHOST_CUT of its pixels by a fine screen dither and lightens the rest TREE_GHOST_PALE toward
-// TREE_GHOST_TINT. (Round 4's world-noise dabs read as grey smoke louder than the tree.) Nothing moves.
+// TREE_GHOST_TINT. (Round 4's world-noise dabs read as gray smoke louder than the tree.) Nothing moves.
 const float TREE_GHOST_EASE_S = 0.2;
 const float TREE_GHOST_CUT = 0.75;
 const float TREE_GHOST_PALE = 0.45;
@@ -146,11 +146,11 @@ const vec3 TREE_GHOST_TINT = vec3(0.93, 0.95, 0.98);
 // its depth hid a ghosted tree no wash then drew). Round 13: the wash draws each screen pixel once
 // through the stencil (the glass shaders' stencil_mode, value TREE_GLASS_STENCIL in
 // PainterTreeSettle), so a crown's own strokes and overlapping ghosted crowns no longer stack into a
-// grey veil; and its colour is the tree's own, more saturated (TREE_GLASS_SAT) and lifted toward
-// light (TREE_GLASS_LIFT, TREE_GLASS_PALE), not mixed toward grey (tree_glass_tint). Round 14: the
+// gray veil; and its color is the tree's own, more saturated (TREE_GLASS_SAT) and lifted toward
+// light (TREE_GLASS_LIFT, TREE_GLASS_PALE), not mixed toward gray (tree_glass_tint). Round 14: the
 // change between drawn and ghost is a cross-fade over the ghost's ease (the camera pass dithers out
 // as the wash eases in, tree_ghost), and the wash is stronger (0.5, from 0.3) so a crown's own shape
-// still reads as a pale green mass; drawn once through the stencil, it does not stack into grey.
+// still reads as a pale green mass; drawn once through the stencil, it does not stack into gray.
 uniform float ghost_glass = 0.0;
 const float TREE_GLASS_ALPHA = 0.5;
 const float TREE_GLASS_SAT = 1.35;
@@ -179,7 +179,7 @@ bool tree_keep_live() {
 vec3 live_tree_shrink(vec3 v, vec3 foot, float keep) {
 	return keep >= 1.0 ? v : mix(foot, v, keep);
 }
-// 1 = flat faces get broad strokes in the neighbouring tone and edge accents (round 4);
+// 1 = flat faces get broad strokes in the neighboring tone and edge accents (round 4);
 // 0 = round 3's cut-paper faces, for the before and after.
 uniform float flat_fix = 1.0;
 
@@ -328,7 +328,7 @@ float form_occ(vec3 o, vec3 d, int inst) {
 }
 
 // painter-look-eyebush: a bush another form shades is not one flat dark tone. Its shade keeps a
-// value structure in broad lobes (BUSH_CAST_F per metre, the block-in's wobble and each stroke's
+// value structure in broad lobes (BUSH_CAST_F per meter, the block-in's wobble and each stroke's
 // own draw): the tops of the mound turn sky-lit mid teal, the sides break between deep and mid
 // teal, the underside stays the deepest. `q` is a 0..1 noise (lobe), `n_y` the surface's up.
 const float BUSH_CAST_F = 1.8;
@@ -375,13 +375,13 @@ vec3 edge_push(vec3 anchor, float wgt) {
 // 1 = round 15's rules that have no property of their own (willow hem marks).
 uniform float fix15 = 0.0;
 // contact: a painted contact shadow on the ground round a building's foot, and a darker foot on
-// its walls. One footprint per building: (centre x, centre z, half width, half depth), yaw.
+// its walls. One footprint per building: (center x, center z, half width, half depth), yaw.
 uniform vec4 foot15[4];
 uniform float foot_yaw15[4];
 uniform float foot_n15 = 0.0;
 uniform float contact15 = 0.0;
 // window-light: the panes of a few windows glow and their light spills on the ground in front.
-// One entry per lit window: its centre on the wall, and the wall's outward normal.
+// One entry per lit window: its center on the wall, and the wall's outward normal.
 uniform vec4 glow15[6];
 uniform vec4 glown15[6];
 uniform float glow_n15 = 0.0;
@@ -517,7 +517,7 @@ uniform sampler2D field16 : filter_linear, repeat_disable;
 uniform vec4 field_rect16 = vec4(-58.0, -62.0, 116.0, 116.0);
 // ground-shade: cast shadows are painted INTO the ground, per pixel, as the ground's own shade
 // tone (its palette row at the shade end), with a soft edge that wanders in broad scallops
-// (shade-scallop, metres) and a few soft holes of light inside a crown's shade (shade-holes).
+// (shade-scallop, meters) and a few soft holes of light inside a crown's shade (shade-holes).
 uniform float shade16 = 0.0;
 uniform float shade_scallop16 = 0.5;
 uniform float shade_holes16 = 0.4;
@@ -533,10 +533,10 @@ uniform float litter16 = 0.0;
 uniform vec3 litter_col16 : source_color = vec3(0.9, 0.7, 0.2);
 uniform float path16 = 0.0;
 uniform vec3 path_col16 : source_color = vec3(0.8, 0.75, 0.6);
-// mottle: 1 = round 15's fine broken colour on built faces, lower = fewer, broader patches.
+// mottle: 1 = round 15's fine broken color on built faces, lower = fewer, broader patches.
 uniform float mottle16 = 1.0;
 // Bare crowns (twig rows): how far the soft twig mass is set back in depth so the limbs show
-// through it (metres); twig-veil: the crown's own outline drawn as one veil, at this share of its
+// through it (meters); twig-veil: the crown's own outline drawn as one veil, at this share of its
 // radii (0 = clumps only). The share of sky in the mass is the leaf role's `sky`.
 uniform float twig_back16 = 2.2;
 uniform float twig_veil16 = 0.95;
@@ -578,7 +578,7 @@ float shade_at16(vec3 p) {
 	return max(crown, solid) * shade16;
 }
 
-// The ground's colour at a point: `t` its lit tone, `vo` and `value_o` a mark's own offsets.
+// The ground's color at a point: `t` its lit tone, `vo` and `value_o` a mark's own offsets.
 vec3 ground16(vec3 p, float row, float t, float vo, float value_o, float contact) {
 	float n1 = p_noise(vec3(p.x * 0.05, 0.0, p.z * 0.075) + 3.0);
 	float n2 = p_noise(vec3(p.x * 0.16, 1.7, p.z * 0.21) + 11.0);
@@ -597,13 +597,13 @@ vec3 ground16(vec3 p, float row, float t, float vo, float value_o, float contact
 	// Litter: a few soft drifts under and beside the crowns that shed it.
 	float l = litter16 * smoothstep(0.2, 0.6, f.b) * smoothstep(0.4, 0.56, p_noise(vec3(p.x * 0.45, 4.0, p.z * 0.6) + 90.0));
 	base = mix(base, litter_col16 * (0.9 + 0.2 * p_noise(p * 1.3 + 7.0)), l * 0.9);
-	// The path: one trodden band, soft at its edges, a little uneven in colour.
+	// The path: one trodden band, soft at its edges, a little uneven in color.
 	float pa = path16 * smoothstep(0.3, 0.62, f.a + (p_noise(p * 1.4 + 33.0) - 0.5) * 0.35);
 	base = mix(base, path_col16 * (0.93 + 0.14 * p_noise(p * vec3(0.7, 1.0, 0.7) + 19.0)), pa);
 	float sh = shade_at16(p);
 	sh = max(sh, cloud16 * 0.4 * smoothstep(0.45, 0.8, p_noise(vec3(p.x * 0.018, 5.0, p.z * 0.03) + 70.0)));
 	sh = max(sh, contact * 0.9);
-	// What lies on the ground takes the ground's shade: its own colour as much darker and as far
+	// What lies on the ground takes the ground's shade: its own color as much darker and as far
 	// toward the shade hue as the ground itself goes.
 	vec3 shaded = mix(shd, base * (shd / max(lit, vec3(0.001))), min(1.0, d * 0.85 + l * 0.9 + pa));
 	return mix(base, shaded, sh);
@@ -611,21 +611,21 @@ vec3 ground16(vec3 p, float row, float t, float vo, float value_o, float contact
 
 // ---- Round 17 (pasted after common16.txt): one hand. Everything on screen is a block-in shape or
 // a stroke. Nothing here is sampled as a gradient: the field map of round 16 survives only as a
-// mask that is cut hard (a block-in shape) or asked once per stroke (one flat colour a stroke).
+// mask that is cut hard (a block-in shape) or asked once per stroke (one flat color a stroke).
 // limb-snow: snow lies as one ridge along the upper side of a limb, by how level the limb is.
 uniform float limb_snow17 = 0.0;
-// bare-limb (metres): in a bare tree, a branch whose base is thinner than this is not drawn.
+// bare-limb (meters): in a bare tree, a branch whose base is thinner than this is not drawn.
 uniform float bare_limb17 = 0.0;
 // whips: the share of a bare willow's hanging strands that stay, as thin whips.
 uniform float whips17 = 0.4;
-// ground-ink: the share of ground strokes in shade that are thin ink hatching marks (and its colour).
+// ground-ink: the share of ground strokes in shade that are thin ink hatching marks (and its color).
 uniform float ground_ink17 = 0.0;
 uniform vec3 ink17 : source_color = vec3(0.05, 0.05, 0.08);
 // window-marks: the share of ground strokes in a lit window's reach that are warm marks.
 uniform float glow_marks17 = 0.0;
 // shade-keep: the share of a shadow's inner strokes that are drawn (its edge strokes all are).
 uniform float shade_keep17 = 0.3;
-// Aerial haze, laid into the colour of each stroke (once a stroke) and of the block-in.
+// Aerial haze, laid into the color of each stroke (once a stroke) and of the block-in.
 uniform vec3 haze_col17 : source_color = vec3(0.8, 0.85, 0.9);
 uniform float haze_amt17 = 0.0;
 uniform float haze_start17 = 50.0;
@@ -710,8 +710,8 @@ vec4 gflags17(vec3 p, float h, float is_stroke) {
 	return vec4(shade * (1.0 - hole), max(edge, hole), hole, path);
 }
 
-// The ground's colour for a block-in pixel (h 0.5, is_stroke 0: flat shapes with firm edges) or for
-// one stroke (its own hash: one flat colour). `t` its lit tone, `vo` and `value_o` the mark's own
+// The ground's color for a block-in pixel (h 0.5, is_stroke 0: flat shapes with firm edges) or for
+// one stroke (its own hash: one flat color). `t` its lit tone, `vo` and `value_o` the mark's own
 // offsets, `force` 1 = a shadow stroke (always the shade tone of what lies there).
 // Shade is the ground role's own shade tone, so the mood sets how far it is pushed to its shade hue.
 // `mark`: what gmark17 said this stroke is (0 for the block-in and for shadow strokes).
@@ -759,15 +759,15 @@ vec3 ground17(vec3 p, float row, float t, float vo, float value_o, float h, floa
 	if (contact15 > 0.0) {
 		sh = max(sh, step(0.5, contact_at(p) + (h - 0.5) * 0.3 * is_stroke) * 0.9);
 	}
-	// What lies on the ground takes the ground's shade: as much darker, and half way to its colour.
-	// (First version: its colour times shade over lit, channel by channel; at dusk, where the lit
+	// What lies on the ground takes the ground's shade: as much darker, and half way to its color.
+	// (First version: its color times shade over lit, channel by channel; at dusk, where the lit
 	// ground is olive and its shade violet, the path in shade came out electric blue.)
 	float lr = dot(shd, vec3(0.3, 0.59, 0.11)) / max(dot(lit, vec3(0.3, 0.59, 0.11)), 0.001);
 	vec3 shaded = own > 0.5 ? mix(base * lr, shd, 0.5) : shd;
 	vec3 col = mix(base, shaded, sh);
 	if (mark > 1.5) {
 		// Window light: a few small warm marks under the window that casts them.
-		// (0.85 of the window's colour at first: flat pale discs on a dark ground, like stepping stones.)
+		// (0.85 of the window's color at first: flat pale discs on a dark ground, like stepping stones.)
 		col = mix(col, glow_col15 * (0.75 + 0.2 * h2), 0.5);
 	}
 	return col;
@@ -780,10 +780,10 @@ vec3 ground17(vec3 p, float row, float t, float vo, float value_o, float h, floa
 uniform float crown_lo18 = -9.0;
 uniform float crown_hi18 = 9.0;
 // turn-half: a half tone either side of each of a crown's two tone edges, this share of the span
-// between them wide (0 = three tones). The palette has it: it is the tone between two neighbours.
+// between them wide (0 = three tones). The palette has it: it is the tone between two neighbors.
 uniform float turn_half18 = 0.0;
 // turn-big: the share of a crown's strokes that are a size larger and one half tone off their place
-// (the turn is broken by a few large marks of the neighbouring tone).
+// (the turn is broken by a few large marks of the neighboring tone).
 uniform float turn_big18 = 0.0;
 // crown-cast: the tone (0.1 shade .. 0.5 middle) foliage takes where another form shades it.
 uniform float crown_cast18 = 0.1;
@@ -796,7 +796,7 @@ uniform float limb_px18 = 0.0;
 uniform float limb_taper18 = 0.0;
 uniform float limb_far18 = 1.0;
 // snow-lump: the depth of the snow on a limb, as a share of the limb's (widened) radius; it lies in
-// lumps with gaps (a slow noise along the limb). snow-foot: metres of snow heaped against a stem's foot.
+// lumps with gaps (a slow noise along the limb). snow-foot: meters of snow heaped against a stem's foot.
 uniform float snow_lump18 = 1.2;
 uniform float snow_foot18 = 0.0;
 // snow-shelf: on evergreens the snow lies only on what faces up more than this (the cosine), as one
@@ -812,7 +812,7 @@ float far18(float px) {
 	return smoothstep(0.0128, 0.0352, px);
 }
 
-// The thinnest limb a bare tree draws (the radius at the limb's base, metres).
+// The thinnest limb a bare tree draws (the radius at the limb's base, meters).
 float limb_cut18(float px) {
 	return bare_limb17 * mix(1.0, limb_far18, far18(px));
 }
@@ -875,7 +875,7 @@ bool shelf18(float ny, float weight, vec3 p, float rnd) {
 }
 
 // ---- The ground of round 18.
-// window-spill: metres. A lit window near the ground casts a short warm spill that starts at the wall
+// window-spill: meters. A lit window near the ground casts a short warm spill that starts at the wall
 // under it, widens a little and is gone within this distance (0 = round 17's marks in a pool).
 uniform float spill18 = 0.0;
 // litter-shapes: 1 = fallen leaves lie as a few broad flat shapes in two tones under the broadleaf
@@ -883,10 +883,10 @@ uniform float spill18 = 0.0;
 uniform float litter_shape18 = 0.0;
 // drift-shade: snow drifts in the open: long low shapes, each with a crescent of shade on its lee side.
 uniform float drift_shade18 = 0.0;
-// mist: pale long shapes lying across the near ground, in the haze colour.
+// mist: pale long shapes lying across the near ground, in the haze color.
 uniform float mist18 = 0.0;
 // tufts, tuft-size, tuft-color: the share of open-ground marks, in a few clusters, that are upright
-// tufts (dry grass through snow, reeds), their height in metres and their colour.
+// tufts (dry grass through snow, reeds), their height in meters and their color.
 uniform float tufts18 = 0.0;
 uniform float tuft_size18 = 0.4;
 uniform vec3 fore_col18 : source_color = vec3(0.6, 0.5, 0.3);
@@ -982,7 +982,7 @@ vec3 ground18(vec3 p, float row, float t, float vo, float value_o, float h, floa
 // through the skeleton's nodes), turned to the eye, with a hand-drawn edge, tapering to a point, a
 // light and a shade side with a broken turn, and its bark marks in limb coordinates (0 = round 18's tube).
 uniform float wood19 = 0.0;
-// limb-bend: metres. The whole skeleton is carried by one slow warp (so joints stay joined): limbs
+// limb-bend: meters. The whole skeleton is carried by one slow warp (so joints stay joined): limbs
 // sweep and crook instead of running straight between forks.
 uniform float limb_bend19 = 0.0;
 // limb-edge: how far a limb's painted edge wanders, as a share of its radius.
@@ -994,25 +994,25 @@ uniform float limb_turn19 = 0.4;
 // limb-point: how far every limb narrows to a point at its end (1 = a point; a stem that ends in a
 // fork keeps its width there).
 uniform float limb_point19 = 1.0;
-// twig-limb: metres. A branch whose base is thinner than this is drawn in the twig manner: one thin
-// dry stroke (twig-px wide on screen), broken along its length (twig-break), in the twig colour
-// (the bare leaf role's colour) by twig-tone.
+// twig-limb: meters. A branch whose base is thinner than this is drawn in the twig manner: one thin
+// dry stroke (twig-px wide on screen), broken along its length (twig-break), in the twig color
+// (the bare leaf role's color) by twig-tone.
 uniform float twig_r19 = 0.03;
 uniform float twig_px19 = 1.3;
 uniform float twig_break19 = 0.3;
 uniform float twig_tone19 = 0.8;
 // twig-mass: 1 = a bare crown's outermost twigs are drawn as clusters of thin strokes at the twig
-// ends (near: sprays in the species' habit; far: a few broad dry-brush shapes). twig-back: metres the
+// ends (near: sprays in the species' habit; far: a few broad dry-brush shapes). twig-back: meters the
 // twig mass is set behind its limbs, so the limb strokes show through it.
 uniform float twig_mass19 = 0.0;
 uniform float twig_back19 = 0.4;
 // twig-far: how large a far twig-mass shape is, against its clump.
 uniform float twig_far19 = 1.5;
-// twig-haze: how far a far twig-mass shape's colour goes toward the snow (the haze where there is none).
+// twig-haze: how far a far twig-mass shape's color goes toward the snow (the haze where there is none).
 uniform float twig_haze19 = 0.35;
 // snow-cap: the share of twig-mass strokes on the crown's upper side that are snow caps.
 uniform float snow_cap19 = 0.0;
-// snow-drift: metres. The height of the soft snow mound painted against the foot of a bare stem.
+// snow-drift: meters. The height of the soft snow mound painted against the foot of a bare stem.
 uniform float snow_drift19 = 0.0;
 // snow-over: how far a snow lump stands out past the limb's upper edge, as a share of its radius.
 uniform float snow_over19 = 0.8;
@@ -1209,7 +1209,7 @@ bool tree_glass_pixel(float ghost, vec2 frag) {
 }
 
 // The ghost of one tree fragment (`ghost` live_tree_ghost, `wp` its world point, `frag` FRAGCOORD.xy):
-// how far its colour washes toward TREE_GHOST_TINT, and in the camera's pass only (so the tree's
+// how far its color washes toward TREE_GHOST_TINT, and in the camera's pass only (so the tree's
 // shadow on the ground stays and does not move either) the holes it opens. Round 4: the holes are
 // bold soft dabs of a world noise about a crown stroke across (TREE_GHOST_DAB_F, two octaves, its
 // bunched middle spread to about even), so a ghosted tree breaks into a few large holes and pale
@@ -1265,10 +1265,10 @@ float tree_glass_alpha(float ghost, vec2 frag) {
 	return TREE_GLASS_ALPHA;
 }
 
-// The wash's colour, over the ghost's ease: the tree's own colour pushed TREE_GLASS_SAT more
+// The wash's color, over the ghost's ease: the tree's own color pushed TREE_GLASS_SAT more
 // saturated, its brightness raised TREE_GLASS_LIFT of the way to TREE_GLASS_LIFT_LUMA at the same hue,
 // then TREE_GLASS_PALE toward white. A lift toward white alone, or round 5's mix toward
-// TREE_GHOST_TINT, greys a dark green; this keeps it a light-filled green.
+// TREE_GHOST_TINT, grays a dark green; this keeps it a light-filled green.
 vec3 tree_glass_tint(vec3 albedo, float ghost) {
 	float luma = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
 	vec3 sat = max(mix(vec3(luma), albedo, TREE_GLASS_SAT), vec3(0.0));
@@ -1288,17 +1288,17 @@ float tree_cast(float attenuation, vec3 wp) {
 	return (1.0 - smoothstep(0.44 + kv, 0.56 + kv, attenuation)) * cast_amount;
 }
 
-// painter-perf-forest, painter-perf-cull: a tree's box in view space (`c` its centre, `h` its half
+// painter-perf-forest, painter-perf-cull: a tree's box in view space (`c` its center, `h` its half
 // extents along the view's axes plus TREE_BOX_PAD; from its tree_tex texels 5
-// and 6: the centre in the tree's frame, w 1, and the half extents of its masses; w 0 = no box, `h`
+// and 6: the center in the tree's frame, w 1, and the half extents of its masses; w 0 = no box, `h`
 // then unbounded), and whether it lies inside the four side planes of this pass's view (the camera's,
-// or one sun cascade's) with `margin` metres to spare. The engine culls a cell's MultiMesh whole, so
+// or one sun cascade's) with `margin` meters to spare. The engine culls a cell's MultiMesh whole, so
 // before this every tree of a cell that touched the view built every stroke even off the screen
 // (forest tokens view: 21 of 58 cells drawn for 14 trees in view). Near and far are not tested.
 // `view_cull` 1 culls; 2 draws only the trees it would cull (a diagnostic); 0 is off.
 //
 // The margin is how far a stroke reaches past the masses' box: its quad (a size of the order of a
-// quarter metre to a metre, more far away: e_px metres a pixel) and the wind's sway. Measured
+// quarter meter to a meter, more far away: e_px meters a pixel) and the wind's sway. Measured
 // 2026-11-14 (painter-perf-cull): with tree wind off, a frame with the cull on at a 0.5 m margin is
 // pixel-identical to the frame with it off at tokens_45, tokens_winter_45, far_winter_45 and the
 // forest home, everywhere but where the tokens animate. (The "sliver" painter-perf-forest saw at
@@ -1308,7 +1308,7 @@ float tree_cast(float attenuation, vec3 wp) {
 uniform float view_cull = 1.0;
 uniform float view_margin = 1.0;
 const float TREE_VIEW_MARGIN_PX = 8.0;
-// The metres past a tree's box that a stroke or a clump reaches (PainterTreePack.BOUND_PAD, which a
+// The meters past a tree's box that a stroke or a clump reaches (PainterTreePack.BOUND_PAD, which a
 // test pins to this).
 const float TREE_BOX_PAD = 2.5;
 
@@ -1319,14 +1319,14 @@ vec3 tree_view_extent(mat3 vm, vec3 half_ext) {
 		dot(abs(vec3(vm[0][2], vm[1][2], vm[2][2])), half_ext));
 }
 
-bool tree_view_box(vec4 centre, vec4 half_ext, mat4 model, mat4 view, mat4 proj, float px,
+bool tree_view_box(vec4 center, vec4 half_ext, mat4 model, mat4 view, mat4 proj, float px,
 		out vec3 c, out vec3 h) {
 	c = vec3(0.0);
 	h = vec3(1e6);
-	if (centre.w <= 0.0) {
+	if (center.w <= 0.0) {
 		return true;
 	}
-	c = (view * (model * vec4(centre.xyz, 1.0))).xyz;
+	c = (view * (model * vec4(center.xyz, 1.0))).xyz;
 	mat3 vm = mat3(view) * mat3(model);
 	h = tree_view_extent(vm, half_ext.xyz + vec3(TREE_BOX_PAD));
 	if (view_cull < 0.5) {

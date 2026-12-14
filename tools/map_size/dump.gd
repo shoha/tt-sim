@@ -22,7 +22,7 @@ const LEVEL_PREFIX := "_psize_"
 const PAINT_SURFACES: Array[String] = [
 	"forest_floor", "moss", "pine_duff", "dirt", "dirt_peat", "grass", "grass_alpine", "mud"
 ]
-## Feature size of the paint patches, metres: about a brush stroke's width.
+## Feature size of the paint patches, meters: about a brush stroke's width.
 const PAINT_FEATURE_M := 6.0
 
 

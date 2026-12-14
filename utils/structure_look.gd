@@ -6,7 +6,7 @@ extends RefCounted
 ## surface kind gives the material (StructureMaterials). A house is not one material: walls, roofs,
 ## trim, chimneys and openings. Card S6 added the painterly part: the roof tile palette and wall
 ## leans a building draws from (ROOF_PALETTE, WALL_LEANS; StructurePaint paints them into the
-## vertex colours) and the roles of a street's provenance paths. The contract page
+## vertex colors) and the roles of a street's provenance paths. The contract page
 ## (ASSET_PIPELINE.md section 12) is where the role table is shared with structgen; structgen's own
 ## palette (StructPalette) is separate and was only a reference for the look.
 ##
@@ -16,16 +16,16 @@ const WALL := "wall"
 const ROOF := "roof"
 const TRIM := "trim"
 const CHIMNEY := "chimney"
-## The panes and door leaves: procgen's `glazing` node (surface kind `glass`, flat vertex colours).
+## The panes and door leaves: procgen's `glazing` node (surface kind `glass`, flat vertex colors).
 const OPENING := "opening"
-## The timber a building carries on its walls: the Timber Beams of a half-timbered storey, the vigas
+## The timber a building carries on its walls: the Timber Beams of a half-timbered story, the vigas
 ## of an adobe, a roof ladder and hatch (styles integration 2). Its own role so the beams keep their
 ## own dark honey tone instead of taking the plaster's wall tone (StructurePaint).
 const FRAME := "frame"
 ## The ornaments a player adds (ivy, a vane, an awning, banners, StructureOrnaments): procgen's
 ## `ornament` node. Its hard parts (a turret, buttresses) are in the wall's own kind and take the
 ## WALL role (material_role), so they match the wall; its soft and small parts, whose surface kinds
-## are ORNAMENT_KINDS, keep their own painted vertex colours (StructureMaterials.ornament).
+## are ORNAMENT_KINDS, keep their own painted vertex colors (StructureMaterials.ornament).
 const ORNAMENT := "ornament"
 ## A Tree Core's leaf canopy (`tree/canopy`, surface kind `leaf`): painted like an ornament (the
 ## greens procgen painted are kept) but drawn deeper, blotchier and with a faint sway
@@ -35,14 +35,14 @@ const CANOPY := "canopy"
 ## kind `glass`): a luminous cool tint with a gentle shimmer (StructureMaterials.water), not a pane.
 const WATER := "water"
 ## A prop's part (procgen's `prop` node, ProcgenProps: barrel, well, stall, ...; surface kinds wood,
-## stone, thatch, accent, cloth and glass). Every part keeps the colour procgen painted from the
+## stone, thatch, accent, cloth and glass). Every part keeps the color procgen painted from the
 ## prop's own palette (StructurePaint keeps it like an ornament's) and is drawn by the ornament
 ## shader, cloth with its wind sway, glass as an unshaded pane; the water of a well or a trough is
 ## the WATER role (role_of_slot).
 const PROP := "prop"
 ## A door (card streetdoors, 2026-11-03): the glazing node's leaf, panels, case and handle (tags
 ## with a "leaf" or "case" segment, role_of_slot), painted wood and a metal handle. Every piece
-## keeps the colour procgen painted and is drawn lit (StructureMaterials.door), so a green or blue
+## keeps the color procgen painted and is drawn lit (StructureMaterials.door), so a green or blue
 ## door stays its paint; it was a glass leaf that the pane shader settled into sky.
 ## A door still in the glass kind (a procgen before the streetdoors card) stays an OPENING
 ## (material_role), so its digest does not move.
@@ -64,10 +64,10 @@ const ROLES: Array[String] = [
 	WALL, ROOF, TRIM, CHIMNEY, OPENING, FRAME, ORNAMENT, WATER, CANOPY, PROP, DOOR
 ]
 ## The surface kind of the panes and leaves (ProcgenGlazing.KIND); drawn unshaded from the vertex
-## colours.
+## colors.
 const GLASS_KIND := "glass"
 ## The surface kind of a building style's accent (procgen toon styles: eave and floor bands, door
-## frames, porch posts, sign rims): coloured from the style's `palette_accent`, whatever its role.
+## frames, porch posts, sign rims): colored from the style's `palette_accent`, whatever its role.
 ## Without a palette it falls back to a timber brown (the contract says wood, then stone).
 const ACCENT_KIND := "trim"
 ## The accent a recipe without `palette_accent` falls back to (sRGB, a honey timber).
@@ -114,15 +114,15 @@ const NODE_ROLES: Dictionary = {
 	# Ornaments (ProcgenOrnaments): see ORNAMENT.
 	"ornament": ORNAMENT,
 	# The Tree Core (treehouse): bark trunk and roots, leaf canopy and rope ladder all keep the
-	# colours procgen painted and take the soft ornament light (ORNAMENT_KINDS holds `bark`).
+	# colors procgen painted and take the soft ornament light (ORNAMENT_KINDS holds `bark`).
 	"tree_core": ORNAMENT,
 	# A prop (ProcgenProps): see PROP.
 	"prop": PROP,
 }
 
 ## What each role multiplies a surface's tint by. A painterly wall or roof is drawn by the
-## structure_wall / structure_roof shaders from its vertex colours (StructurePaint), so these tints
-## reach only the modelled `stone` kind (coping, a placeholder plot) and the wall shader's albedo:
+## structure_wall / structure_roof shaders from its vertex colors (StructurePaint), so these tints
+## reach only the modeled `stone` kind (coping, a placeholder plot) and the wall shader's albedo:
 ## walls as the rock is, trim lifted and painted pale, a chimney a warm brick.
 const ROLE_TINTS: Dictionary = {
 	WALL: Color(1.0, 1.0, 1.0),
@@ -133,7 +133,7 @@ const ROLE_TINTS: Dictionary = {
 	FRAME: Color(1.0, 1.0, 1.0),
 }
 
-## The roof tile colours a building draws from (sRGB, as a painter names them), each with the share
+## The roof tile colors a building draws from (sRGB, as a painter names them), each with the share
 ## of buildings that wear it. The choice is a pure function of the record's seed and id
 ## (StructurePaint.palette_of), so every peer paints the same town. The shader multiplies this by a
 ## soft tile pattern and grades it from a deeper eave to a paler ridge.
@@ -146,7 +146,7 @@ const ROOF_PALETTE: Array[Dictionary] = [
 	{"name": "heather", "srgb": Color(0.64, 0.47, 0.52), "weight": 0.7},
 ]
 
-## The leans a building's walls draw from (multiplied into the wall vertex colours): warm cream,
+## The leans a building's walls draw from (multiplied into the wall vertex colors): warm cream,
 ## rose, ochre, sage, a cool pale. Small, so the rock still reads as the rock.
 const WALL_LEANS: Array[Color] = [
 	Color(1.0, 0.97, 0.90),

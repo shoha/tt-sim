@@ -6,7 +6,7 @@ extends GutTest
 ## filled: the ground beside the channel is raised to the gap's higher rim and the river runs
 ## across on it at the upper level,
 ## while a wider gap follows rule 1 (drawn down into it, a fall). Settled derives of a drawn river
-## (kind 18) over Sculpt Tier strokes (kind 17, the LEVEL prim) on a flat plane, map metres.
+## (kind 18) over Sculpt Tier strokes (kind 17, the LEVEL prim) on a flat plane, map meters.
 
 const CELLS := Vector2i(64, 64)
 ## The Sculpt Tier outline's height (test_terra_river_keep's tier).

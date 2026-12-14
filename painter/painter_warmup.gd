@@ -93,7 +93,7 @@ const SKY := "res://painter/shaders/painter_sky.gdshader"
 ## The vertex layouts the painter draws, as the slots each fills (the engine adds the tangent flag
 ## itself where there are normals), measured on a live Painted level and pinned by
 ## test_painter_warmup: the ground's chunks and skirt, a plant's or a stand-in's surface (with and
-## without vertex colour), a tree's blocks and strokes (PainterTreeMeshes), a structure's surface
+## without vertex color), a tree's blocks and strokes (PainterTreeMeshes), a structure's surface
 ## (StructureGeometry.surface_arrays), a yard's (StructureDressingShapes) and a manner mesh's
 ## (PainterMannerMesh.build).
 const LAYOUT_GROUND: Array[int] = [

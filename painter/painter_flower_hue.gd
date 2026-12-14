@@ -4,19 +4,19 @@ extends RefCounted
 ## The painted flowers' blooms (docs/systems/painter.md "Flowers", card painter-flowers): which
 ## surfaces of a flower asset are its blooms, which of the sheet's six flower roles each takes, and
 ## the shape of the one dab the plant shader draws for each bloom. Read once per surface when the
-## stand-in is made, from the asset's own material and mesh, never from a fixed colour, so a poppy
+## stand-in is made, from the asset's own material and mesh, never from a fixed color, so a poppy
 ## paints red, a bluebell blue and a buttercup gold in every mood, and two species never share one
 ## flat accent.
 ##
 ## The model. Core's flowers (plantgen) are three surfaces: `_Bark` (the stems), `_Leaf` (the
 ## leaves) and `_LeafB` (the blooms: small cards, UV 0..1 each, three crossed per head or many
-## tilted over a mound), whose texture holds the bloom's own colour on a teardrop or spike cut.
+## tilted over a mound), whose texture holds the bloom's own color on a teardrop or spike cut.
 ## A bloom surface is drawn whole as marks (painter_flower_marks.gdshaderinc): each head a
-## view-facing rosette, in the role its texture's mean colour sorts into (class_of), never under a
+## view-facing rosette, in the role its texture's mean color sorts into (class_of), never under a
 ## floor in pixels so it reads at the orbit view; a bloom mound's marks draw together into a cushion
 ## at far zoom. A stem or leaf surface is the grass ramp. A
 ## surface whose name says neither (a user library's flower in one atlas) keeps the old per-pixel
-## petal test, coloured by the mean of its non-green pixels. Pure functions; no state.
+## petal test, colored by the mean of its non-green pixels. Pure functions; no state.
 
 ## The six flower roles, in the selector's `accent` order (painter_selector.gdshaderinc).
 const ROLES: Array[String] = [
@@ -36,7 +36,7 @@ const BLOOM_WORDS: Array[String] = ["leafb", "petal", "petals", "bloom", "blosso
 const GREEN_WORDS: Array[String] = ["bark", "leaf", "leaves", "stem", "stalk"]
 ## OKLCH chroma under which a bloom is white.
 const WHITE_CHROMA := 0.05
-## OKLCH hue bounds (degrees) between the coloured roles: rose below RED_FROM and from ROSE_FROM
+## OKLCH hue bounds (degrees) between the colored roles: rose below RED_FROM and from ROSE_FROM
 ## up, red to GOLD_FROM, gold to BLUE_FROM (a green-yellow bloom is gold), blue to VIOLET_FROM,
 ## violet to ROSE_FROM. The core blooms sit well inside: poppy 33, bloom mound 355 and 85,
 ## buttercup 98, bluebell 270 to 276, bellflower and lavender 296 to 301 (test_painter_flowers).
@@ -50,23 +50,23 @@ const SAMPLES := 16
 ## The least share of a surface's opaque texels that must be non-green for a surface of an
 ## unknown name to carry petals.
 const PETAL_SHARE := 0.05
-## The width of the centres texture (texels; the shader's VERTEX_ID % CENTRE_WIDTH), and the most
+## The width of the centers texture (texels; the shader's VERTEX_ID % CENTER_WIDTH), and the most
 ## vertices a bloom surface may have for its cards to be grown (core's have 160 to 260).
-const CENTRE_WIDTH := 256
+const CENTER_WIDTH := 256
 const MAX_VERTICES := 16384
 ## A bloom surface is drawn as one carpet at the orbit view (carpet_of) when it has at least
-## CARPET_CARDS cards and its highest card's middle is under CARPET_TOP (mesh units, metres): core's
+## CARPET_CARDS cards and its highest card's middle is under CARPET_TOP (mesh units, meters): core's
 ## bloom and lavender mounds top out at 0.10 to 0.13, its poppies, daisies and bells on their stems
 ## at 0.29 to 0.41, every one 40 to 65 cards (measured 2026-11-19).
 const CARPET_CARDS := 12
 const CARPET_TOP := 0.2
-## A card is a crossed twin (twins_of) of an earlier card when their centres are within TWIN_NEAR
+## A card is a crossed twin (twins_of) of an earlier card when their centers are within TWIN_NEAR
 ## times the larger dab size; a surface of more than TWIN_MAX_CARDS cards is never searched.
 const TWIN_NEAR := 0.35
 const TWIN_MAX_CARDS := 400
 
 
-## The sheet role index (ROLES) a bloom of sRGB colour `c` takes.
+## The sheet role index (ROLES) a bloom of sRGB color `c` takes.
 static func class_of(c: Color) -> int:
 	var lch := PainterSheet.lch_of_color(c)
 	if lch.y < WHITE_CHROMA:
@@ -86,8 +86,8 @@ static func class_of(c: Color) -> int:
 ## `entry` (a KIND_FLOWER entry of PainterPlantRoles.of) for one surface of the asset, whose
 ## material is `material` (null allowed) and, when given, whose mesh surface is `surface` of `mesh`:
 ## a copy with `petal` (a ROLES index, or NONE), `dab` (true when the whole surface is blooms drawn
-## as dabs), and for a dab surface `dab_box` (the texture's opaque box in UV: centre x, y and half
-## extents) and `centres` (centres(): each vertex's card, null without a mesh, which leaves the
+## as dabs), and for a dab surface `dab_box` (the texture's opaque box in UV: center x, y and half
+## extents) and `centers` (centers(): each vertex's card, null without a mesh, which leaves the
 ## cards as they are).
 static func for_surface(
 	entry: Dictionary, material: Material, mesh: Mesh = null, surface: int = -1
@@ -110,7 +110,7 @@ static func for_surface(
 		out["dab"] = true
 		var box := opaque_box(image)
 		out["dab_box"] = box
-		out["centres"] = centres(mesh, surface, box)
+		out["centers"] = centers(mesh, surface, box)
 		return out
 	var petals := _mean(image, true)
 	if petals.a >= PETAL_SHARE:
@@ -118,7 +118,7 @@ static func for_surface(
 	return out
 
 
-## The UV box of `image`'s opaque texels (alpha over a half) as centre x, y and half extents, the
+## The UV box of `image`'s opaque texels (alpha over a half) as center x, y and half extents, the
 ## whole card when there is no image or nothing opaque.
 static func opaque_box(image: Image) -> Vector4:
 	if image == null:
@@ -141,16 +141,16 @@ static func opaque_box(image: Image) -> Vector4:
 
 
 ## Each vertex's card of surface `surface` of `mesh` (null when there is none, or more than
-## MAX_VERTICES): a float texture CENTRE_WIDTH texels wide, one texel per vertex in vertex order
-## (the shader's VERTEX_ID), holding its card's centre (xyz, mesh units) and the size of the dab
+## MAX_VERTICES): a float texture CENTER_WIDTH texels wide, one texel per vertex in vertex order
+## (the shader's VERTEX_ID), holding its card's center (xyz, mesh units) and the size of the dab
 ## drawn on it (w: the smaller of the card's UV-mapped width and height times the opaque box's,
 ## `box` opaque_box's); then as many rows again of card flags in the same order (r: 1 for a crossed
 ## twin, twins_of; g, b, a spare); and a last row whose first texel is carpet_of() the cards. So
-## the shader, with `rows` = (height - 1) / 2, reads a vertex id's centre at (id % CENTRE_WIDTH,
-## id / CENTRE_WIDTH) and its flags `rows` lower. A card is a set of triangles joined by shared
-## vertices; the plant shader draws each about its centre, so no card frame is assumed (core's bloom
+## the shader, with `rows` = (height - 1) / 2, reads a vertex id's center at (id % CENTER_WIDTH,
+## id / CENTER_WIDTH) and its flags `rows` lower. A card is a set of triangles joined by shared
+## vertices; the plant shader draws each about its center, so no card frame is assumed (core's bloom
 ## cards run every way).
-static func centres(mesh: Mesh, surface: int, box: Vector4) -> ImageTexture:
+static func centers(mesh: Mesh, surface: int, box: Vector4) -> ImageTexture:
 	if mesh == null or surface < 0 or surface >= mesh.get_surface_count():
 		return null
 	var arrays := mesh.surface_get_arrays(surface)
@@ -180,8 +180,8 @@ static func centres(mesh: Mesh, surface: int, box: Vector4) -> ImageTexture:
 		var root := _root(parent, i)
 		var s: Vector4 = sums.get(root, Vector4.ZERO)
 		sums[root] = s + Vector4(verts[i].x, verts[i].y, verts[i].z, 1.0)
-	var rows := ceili(float(verts.size()) / CENTRE_WIDTH)
-	var image := Image.create_empty(CENTRE_WIDTH, 2 * rows + 1, false, Image.FORMAT_RGBAF)
+	var rows := ceili(float(verts.size()) / CENTER_WIDTH)
+	var image := Image.create_empty(CENTER_WIDTH, 2 * rows + 1, false, Image.FORMAT_RGBAF)
 	var sized := {}
 	for root: int in sums:
 		var size: Vector2 = sizes.get(root, Vector2.ZERO) * Vector2(box.z, box.w) * 2.0
@@ -190,7 +190,7 @@ static func centres(mesh: Mesh, surface: int, box: Vector4) -> ImageTexture:
 	for i in verts.size():
 		var root := _root(parent, i)
 		var s: Vector4 = sums[root]
-		var at := Vector2i(i % CENTRE_WIDTH, i / CENTRE_WIDTH)
+		var at := Vector2i(i % CENTER_WIDTH, i / CENTER_WIDTH)
 		image.set_pixelv(at, Color(s.x / s.w, s.y / s.w, s.z / s.w, sized[root]))
 		image.set_pixelv(at + Vector2i(0, rows), Color(1.0 if twins.has(root) else 0.0, 0.0, 0.0, 0.0))
 	image.set_pixel(0, 2 * rows, carpet_of(sums.values()))
@@ -198,7 +198,7 @@ static func centres(mesh: Mesh, surface: int, box: Vector4) -> ImageTexture:
 
 
 ## The cards (roots) that are crossed twins of an earlier card of the same head, from each card's
-## vertex sum (xyz) and count (w) `sums` and its dab size `sized` (metres): a card whose centre lies
+## vertex sum (xyz) and count (w) `sums` and its dab size `sized` (meters): a card whose center lies
 ## within TWIN_NEAR of its size of an earlier kept card's is one (core's single heads are three
 ## crossed cards; the painted marks draw one card a head). None on a carpet (a bloom mound's cards
 ## overlap by design) nor on a surface of more than TWIN_MAX_CARDS cards. Pure.
@@ -222,11 +222,11 @@ static func twins_of(sums: Dictionary, sized: Dictionary) -> Dictionary:
 	return twins
 
 
-## The texel the shader reads last in the centres texture, from each card's vertex sum (xyz) and
+## The texel the shader reads last in the centers texture, from each card's vertex sum (xyz) and
 ## count (w): the cards' middle across (x, z), the top card's height (y), and 1 in alpha when the
 ## surface is a low carpet of blooms (CARPET_CARDS, CARPET_TOP: a bloom mound), else 0. At far zoom
 ## the plant shader draws a carpet's marks in toward that middle and up to that top over the leaves,
-## and grows them into one cushion, so a meadow keeps its colour mass instead of reading as speckle
+## and grows them into one cushion, so a meadow keeps its color mass instead of reading as speckle
 ## (painter_flower_marks' flower_card; the earlier carpet's growth was the owner's "one solid blot",
 ## board l44_mound). Pure.
 static func carpet_of(cards: Array) -> Color:
@@ -290,7 +290,7 @@ static func _texture_of(material: Material) -> Texture2D:
 	return null
 
 
-## A standard material's albedo colour (white for any other material).
+## A standard material's albedo color (white for any other material).
 static func _tint_of(material: Material) -> Color:
 	if material is BaseMaterial3D:
 		return (material as BaseMaterial3D).albedo_color
@@ -301,7 +301,7 @@ static func _mul(a: Color, b: Color) -> Color:
 	return Color(a.r * b.r, a.g * b.g, a.b * b.b)
 
 
-## The mean sRGB colour of `image`'s opaque texels (alpha over a half), only the non-green ones
+## The mean sRGB color of `image`'s opaque texels (alpha over a half), only the non-green ones
 ## (the selector's petal test: green under 0.02 over red and blue) when `petals`; its alpha is the
 ## share of the opaque texels counted (0 when none, or no image).
 static func _mean(image: Image, petals: bool) -> Color:

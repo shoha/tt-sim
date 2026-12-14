@@ -21,7 +21,7 @@ extends RefCounted
 ## Bridge tool's stone ghosts, filled as fans because a conformed outline can cross itself.
 ## Under the canvas's own drawing lies a glow layer (glow_item()), blended premultiplied, where
 ## a fill lit by LineRibbon.lit_fill() adds light as well as covering (every line tool's ribbon
-## fills there; the fire line's glows over green and a dark wood instead of greying); it is
+## fills there; the fire line's glows over green and a dark wood instead of graying); it is
 ## cleared at every
 ## drawing of the cursor, so what a mode lays there lasts one drawing as its lines do.
 
@@ -29,10 +29,10 @@ extends RefCounted
 ## (LAYER_GAMEPLAY_MENU, LAYER_AUTHORING), with the hint bar.
 const OVERLAY_LAYER := Constants.LAYER_INPUT_HINTS
 const RING_SEGMENTS := 48
-## Ring points re-conform to the ground when the centre moves this fraction of the radius.
+## Ring points re-conform to the ground when the center moves this fraction of the radius.
 const RING_REFRESH := 0.04
 const DOWNCAST_HEIGHT := 200.0
-## The centre dot's under-disc (and the play events' own outlines).
+## The center dot's under-disc (and the play events' own outlines).
 const SHADOW_COLOR := Color(0.05, 0.04, 0.05, 0.55)
 ## The one erase tint, every brush's (Clear, a Paint, Water or Fire erase, a Bridge erase, a
 ## Place footing warning, a line tool's erase ribbon): a light salmon toward chalk-pink, so with
@@ -52,7 +52,7 @@ const INK_ALPHA := 0.85
 const INK_WIDTH := 5.5
 const GLOW_ALPHA := 0.3
 const GLOW_WIDTH := 9.0
-## The glass accent: the brush is drawn over the live table, where ember is the action colour.
+## The glass accent: the brush is drawn over the live table, where ember is the action color.
 const PLACE_TINT := ThemeColors.EMBER
 ## The readout under the ring: a glass chip as the rulers' (MapOverlayUtils.draw_chip), this
 ## far below the ring's lowest point.
@@ -66,12 +66,12 @@ var _world_viewport: SubViewport = null
 var _canvas_layer: CanvasLayer = null
 var _glow_layer: Control = null
 var _ring_world := PackedVector3Array()
-var _ring_centre: Vector3 = Vector3.INF
+var _ring_center: Vector3 = Vector3.INF
 var _ring_radius: float = -1.0
 
 
 ## Triangle-fan indices filling a closed outline of `outline_count` points (the last one
-## repeating the first, as the ring's do) around a centre vertex at index `outline_count`:
+## repeating the first, as the ring's do) around a center vertex at index `outline_count`:
 ## drawn with explicit indices, so it never needs triangulating. Pure.
 static func fan_indices(outline_count: int) -> PackedInt32Array:
 	var indices := PackedInt32Array()
@@ -135,40 +135,40 @@ func draw_ring(brush: BrushTool, tint: Color, text: String, live: bool) -> void:
 		var strength := clampf(brush.dwell / BrushTool.DWELL_MAX, 0.0, 1.0)
 		var inner := _project(_ring_world, brush.hit, 0.54)
 		canvas.draw_polyline(inner, Color(tint, 0.25 + 0.6 * strength), 1.5, true)
-	var centre := camera.unproject_position(brush.hit)
-	canvas.draw_circle(centre, 2.5, SHADOW_COLOR)
-	canvas.draw_circle(centre, 1.5, tint)
+	var center := camera.unproject_position(brush.hit)
+	canvas.draw_circle(center, 2.5, SHADOW_COLOR)
+	canvas.draw_circle(center, 1.5, tint)
 	if text != "":
 		draw_readout(text, outline)
 
 
 ## Draws `text` in a glass chip (MapOverlayUtils.draw_chip: the hint bar's plum glass, chalk
 ## caption 14) just below the lowest point of `outline` on screen. The dark film it replaced
-## took the board's colour (olive over leaves) and its 13 px text was under the caption floor.
+## took the board's color (olive over leaves) and its 13 px text was under the caption floor.
 func draw_readout(text: String, outline: PackedVector2Array) -> void:
 	if text == "" or outline.is_empty():
 		return
 	var bottom := -INF
-	var centre_x := 0.0
+	var center_x := 0.0
 	for point in outline:
 		bottom = maxf(bottom, point.y)
-		centre_x += point.x
-	centre_x /= float(outline.size())
+		center_x += point.x
+	center_x /= float(outline.size())
 	var size := MapOverlayUtils.chip_size(canvas, text)
 	MapOverlayUtils.draw_chip(
-		canvas, Vector2(centre_x - size.x * 0.5, bottom + READOUT_GAP_PX - 4.0), text
+		canvas, Vector2(center_x - size.x * 0.5, bottom + READOUT_GAP_PX - 4.0), text
 	)
 
 
-## A flat ring of world `radius` at `centre` (a prop's footprint or the Place marker), in the
+## A flat ring of world `radius` at `center` (a prop's footprint or the Place marker), in the
 ## ring's stroke.
-func draw_flat_ring(centre: Vector3, radius: float, tint: Color) -> void:
+func draw_flat_ring(center: Vector3, radius: float, tint: Color) -> void:
 	var points := PackedVector2Array()
 	for i in RING_SEGMENTS + 1:
 		var angle := TAU * float(i) / float(RING_SEGMENTS)
 		points.append(
 			camera.unproject_position(
-				centre + Vector3(cos(angle), 0.05, sin(angle)) * Vector3(radius, 1.0, radius)
+				center + Vector3(cos(angle), 0.05, sin(angle)) * Vector3(radius, 1.0, radius)
 			)
 		)
 	_stroke_ring(points, tint)
@@ -177,12 +177,12 @@ func draw_flat_ring(centre: Vector3, radius: float, tint: Color) -> void:
 ## Re-conforms the ring's world points to the ground when the brush moved or resized; with
 ## `live`, every frame from the document's heights (the ground moves under a still ring while
 ## sculpting, and the collision only catches up when the stroke ends).
-func _conform_ring(brush: BrushTool, centre: Vector3, radius: float, live: bool) -> void:
+func _conform_ring(brush: BrushTool, center: Vector3, radius: float, live: bool) -> void:
 	if live:
 		_ring_world.resize(RING_SEGMENTS + 1)
 		for i in RING_SEGMENTS + 1:
 			var angle := TAU * float(i % RING_SEGMENTS) / float(RING_SEGMENTS)
-			var point := centre + Vector3(cos(angle), 0.0, sin(angle)) * radius
+			var point := center + Vector3(cos(angle), 0.0, sin(angle)) * radius
 			point.y = brush.editor.ground_height_at(point) + 0.05
 			_ring_world[i] = point
 		# Forces the cached path to re-conform when the tool changes.
@@ -191,18 +191,18 @@ func _conform_ring(brush: BrushTool, centre: Vector3, radius: float, live: bool)
 	if (
 		_ring_world.size() == RING_SEGMENTS + 1
 		and is_equal_approx(radius, _ring_radius)
-		and _ring_centre.distance_to(centre) < radius * RING_REFRESH
+		and _ring_center.distance_to(center) < radius * RING_REFRESH
 	):
 		return
-	_ring_centre = centre
+	_ring_center = center
 	_ring_radius = radius
 	_ring_world.resize(RING_SEGMENTS + 1)
 	var space := _world_viewport.find_world_3d().direct_space_state
 	for i in RING_SEGMENTS + 1:
 		var angle := TAU * float(i % RING_SEGMENTS) / float(RING_SEGMENTS)
-		var point := centre + Vector3(cos(angle), 0.0, sin(angle)) * radius
+		var point := center + Vector3(cos(angle), 0.0, sin(angle)) * radius
 		var ground := DragPlaceController.raycast_terrain_down(
-			space, point, centre.y + DOWNCAST_HEIGHT
+			space, point, center.y + DOWNCAST_HEIGHT
 		)
 		_ring_world[i] = (ground if ground != Vector3.INF else point) + Vector3.UP * 0.05
 
@@ -221,7 +221,7 @@ func _stroke_ring(points: PackedVector2Array, tint: Color) -> void:
 		canvas.draw_polyline(points, stroke[0], stroke[1], true)
 
 
-## A ring's strokes in `tint`, under to over, [colour, width] each: the glow, the ink, the line
+## A ring's strokes in `tint`, under to over, [color, width] each: the glow, the ink, the line
 ## (the class header; the stroke a line tool's edge takes, LineRibbon.STYLE). One weight for
 ## every tint, the erase salmon's as a lay's; a translucent tint fades its ink and glow with
 ## it. Pure.

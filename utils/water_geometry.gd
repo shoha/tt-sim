@@ -23,10 +23,10 @@ extends RefCounted
 ## from the river's level to the pond's where the river enters it (WaterMeshBuilder).
 ##
 ## Level rules (every body is flat). A river's level is the lowest ground along its
-## centreline minus FREEBOARD_M (reach_level()), so the surface sits below the banks all
+## centerline minus FREEBOARD_M (reach_level()), so the surface sits below the banks all
 ## along it and the carve cuts the channel down to it. A stroke over sloped ground is split
 ## into reaches (reach_ranges(): no reach spans more than REACH_DROP_M of ground height
-## along its centreline), each its own flat river body, the next reach starting at the
+## along its centerline), each its own flat river body, the next reach starting at the
 ## point where the previous one ends; the step between reaches is where a waterfall can go
 ## later. A pond's level is the lowest ground on the rim of its painted area minus
 ## FREEBOARD_M (pond_rim_level()), so it fills the basin without spilling.
@@ -36,13 +36,13 @@ const CHAIKIN_ITERATIONS := 2
 const RIVER_BANK_M := 1.0
 ## How far a new body's surface sits below the lowest bank or rim ground.
 const FREEBOARD_M := 0.15
-## Most ground height one flat river reach spans along its centreline.
+## Most ground height one flat river reach spans along its centerline.
 const REACH_DROP_M := 0.5
-## The square tiles (map metres) a level_reader() cuts the river courses to, once per tile.
+## The square tiles (map meters) a level_reader() cuts the river courses to, once per tile.
 const READER_TILE_M := 8.0
 ## The level of a sample no water covers.
 const DRY := -INF
-## Two river ends closer than this (squared metres) are one shared point (flush_ends()).
+## Two river ends closer than this (squared meters) are one shared point (flush_ends()).
 const JOIN_EPSILON_SQ := 1e-6
 ## A river ending in a pond at least this much lower feeds it (fed_ponds()).
 const FED_MIN_DROP_M := 0.02
@@ -456,7 +456,7 @@ static func water_ground_reader(doc: MapDocument, courses: Dictionary = {}) -> C
 ## points are taken in runs of `chunk`, and each run asks its rivers cut to the segments near
 ## its own bounding box (_course_near(), so level_at() answers the same), with the pond mask
 ## and the document's grid read once. A caller passes its points in an order where
-## neighbours are near (a grid row by row), so each run's box is small. 64-bit, as level_at()
+## neighbors are near (a grid row by row), so each run's box is small. 64-bit, as level_at()
 ## returns.
 static func levels_along(
 	doc: MapDocument, points: PackedVector2Array, courses: Dictionary, chunk: int = 28
@@ -632,7 +632,7 @@ static func grounds_at(doc: MapDocument, points: PackedVector2Array) -> PackedFl
 	return out
 
 
-## Splits a centreline whose ground heights are `ground` into flat reaches: inclusive
+## Splits a centerline whose ground heights are `ground` into flat reaches: inclusive
 ## index ranges Vector2i(first, last), each of at least two points, consecutive ranges
 ## sharing their boundary point, none spanning more than `max_drop` of ground unless a
 ## single step does (a cliff between two points becomes its own two-point reach).
@@ -696,7 +696,7 @@ static func reach_level(ground: PackedFloat32Array, reach: Vector2i) -> float:
 
 
 ## The level for the pond `body_id` of `doc`: the lowest ground on the rim of its area
-## (area samples with a 4-neighbour outside it or on the map edge) minus FREEBOARD_M.
+## (area samples with a 4-neighbor outside it or on the map edge) minus FREEBOARD_M.
 ## NAN when the pond has no area. Rim samples flagged in `floor_mask` (per sample, nonzero)
 ## count as at least `floor_m`: ground a stroke extending the pond finds already carved by
 ## its own basin (WaterEditor), which must not sink the pond by a freeboard per stroke.
@@ -704,7 +704,7 @@ static func reach_level(ground: PackedFloat32Array, reach: Vector2i) -> float:
 ## body's area (a river's channel and its bank) count as at least that water's level plus the
 ## freeboard, as a river plan reads it (WaterEdit.water_ground): a pond dug over a stream takes
 ## the stream's level (a junction, one bed), where the stream's carved bed on the rim sank it a
-## channel's depth under the stream (and the eased bank beside it a few centimetres).
+## channel's depth under the stream (and the eased bank beside it a few centimeters).
 static func pond_rim_level(
 	doc: MapDocument,
 	body_id: int,

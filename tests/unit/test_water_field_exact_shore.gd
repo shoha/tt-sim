@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The exact waterline (field-resolution spike F1, ported by the foot-2 spike): WaterField.ew, the
-## first buried ring standing at the neighbouring surface extended over the ground, and the
+## first buried ring standing at the neighboring surface extended over the ground, and the
 ## marching-triangles shore, on the canonical 61 m map test_water_field.gd uses.
 
 const FIXTURE := "res://tests/fixtures/water_field_canonical.ttmap"

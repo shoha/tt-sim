@@ -10,7 +10,7 @@ extends GutTest
 const DIR := "user://_terraform-p2-gaps_/"
 const PATH := DIR + "live.ttmap"
 const BARE_PATH := DIR + "bare.ttmap"
-## The wall: tangential on the north slope of the corpus's west hill (layout metres), as
+## The wall: tangential on the north slope of the corpus's west hill (layout meters), as
 ## test_terra_walls lays it.
 const HILL_WALL := [Vector2(10, 9), Vector2(18, 9)]
 

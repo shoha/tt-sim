@@ -55,7 +55,7 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
   (`MapDocument.pond_mask`, byte = pond id, like the biome masks, so a brush paints,
   erases and undoes it with the existing byte-mask machinery; a polygon would need its
   own editing and boolean operations). Every body is flat: one `level_m`. Depth classes
-  map to metres of water below the level (`WaterBody.DEPTH_M`: ankle 0.3, waist 0.9,
+  map to meters of water below the level (`WaterBody.DEPTH_M`: ankle 0.3, waist 0.9,
   deep 2.0); tokens stand on the bed in ankle and waist water and float in deep water.
   Ids are stable (`MapDocument.next_water_id()` never renumbers).
 - **Areas and wet samples** (`WaterGeometry`, `utils/water_geometry.gd`): everything
@@ -80,16 +80,16 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
   (`_perched()`), not by the flat, and is not wet (no collision, no zone); a free end that is
   itself perched gets no run-out. Before, the flat hung over the dug ground cut square along the
   river's area (the tall ankle fall of the round-2 map: a 3 m wide slab up to 3.4 m in the air).
-  `nearest_field()` is the shared per-segment rasteriser (distance, half-width and
+  `nearest_field()` is the shared per-segment rasterizer (distance, half-width and
   tangent of the nearest segment on any regular grid). Since P4-3 a river's area stops
   flush at an end another river continues from (the next reach of one stroke: its first
   point is this one's last, `flush_ends()`): the half-plane beyond the shared point is cut
   off, so a reach's flat water ends at the crest the carve leaves there instead of hanging
   round it over the riffle below.
-- **Level rules:** a river's level is the lowest ground along its centreline minus
+- **Level rules:** a river's level is the lowest ground along its centerline minus
   `FREEBOARD_M` (0.15 m), so the surface stays below its banks all along. A stroke over
   sloped ground is split into flat reaches (`reach_ranges()`: no reach spans more than
-  `REACH_DROP_M`, 0.5 m, of centreline ground; consecutive reaches share their boundary
+  `REACH_DROP_M`, 0.5 m, of centerline ground; consecutive reaches share their boundary
   point), each its own river body; a step of 0.75 m or more between reaches is a waterfall
   ([waterfalls.md](waterfalls.md)). A pond's level is the lowest ground on the rim of its
   area minus the freeboard (`pond_rim_level()`).
@@ -106,12 +106,12 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
   from `water_bodies` and the heights.
 - **Flow bake** (`WaterFlowBaker`, `utils/water_flow_baker.gd`): terrain-paint's
   `flow_bake.py` field ported exactly (nearest-segment tangent per river, inverse-square
-  weights within half-width plus bank, speed per body, not renormalised, box mean over
+  weights within half-width plus bank, speed per body, not renormalized, box mean over
   0.75 m, |F| clamped to 1, then the bank fade: the wet mask box-blurred 3x3
   `max(1, round(3N / 512))` times), with the wet mask read from document heights below
   the per-sample level instead of ray casts. Ponds add no flow. One map-wide flow map per
   map, because the water shader has one flow sampler per level. Resolution: about 4
-  texels per metre (`TEXEL_M` 0.25, the default sample spacing), 244 x 244 on a 200 ft
+  texels per meter (`TEXEL_M` 0.25, the default sample spacing), 244 x 244 on a 200 ft
   map; measured ~0.3 s there with three rivers of 40 points (128: 0.12 s, 256: 0.33 s,
   512: 1.2 s), so a bake on stroke release stays interactive. Deterministic; it ships in
   the document, so a peer bakes only a flow that arrives missing or stale. A fall's face samples
@@ -133,14 +133,14 @@ Phase 4, P4-1 is data and algorithms only; the surface, carve and tool follow. P
   have lengthened every load, so the cached flow stays. Bump `BAKE_VERSION` with any change to
   the bake's output.
 - **Frame (the contract with `water.gdshader` `water_flow()`):** the authored water mesh
-  sits at the map origin with an identity transform and map-normalised UVs,
+  sits at the map origin with an identity transform and map-normalized UVs,
   u = (x + W/2) / W, v = (z + H/2) / H. Texel (i, j) is Image column i, row j (row 0 is
-  the Image's first row, which Godot samples at v near 0); its centre is at
+  the Image's first row, which Godot samples at v near 0); its center is at
   u = (i + 0.5) / nx, v = (j + 0.5) / nz. R, G = (flow x, -flow z) * 0.5 + 0.5, because
   the shader reads f = rg * 2 - 1 as Blender-style local (x, y) and rotates local
   (f.x, 0, -f.y) through the model matrix. Border texels repeat the flow of the texel just
   inside them (they were still (128, 128) until painter-water-edge3: the in-map water's last
-  quarter metre read as still water, a pale hairline across a river at the map edge).
+  quarter meter read as still water, a pale hairline across a river at the map edge).
   `test_water_flow_baker.gd` decodes bakes through a mirror of `water_flow()`.
 
 ## Runtime
@@ -151,7 +151,7 @@ maps.
 
 - **One merged mesh** (`WaterMeshBuilder`, `utils/water_mesh_builder.gd`, pure): every body
   in one `MeshInstance3D` named `AuthoredWater-water`, because the water shader has one flow
-  sampler per level. Identity transform at the map origin, map-normalised UVs (the flow
+  sampler per level. Identity transform at the map origin, map-normalized UVs (the flow
   map's frame, above). Coverage is on the document's sample grid: each sample belongs to
   the highest body whose area holds it (`sample_owners()`, WaterGeometry's rule), a cell
   (the quad between four samples) is water when any corner is wet, flat at the level of its
@@ -209,7 +209,7 @@ maps.
   tokens) and one per Blender `-water` plane (`_attach_surface_body`, no float flag). A
   downward ray on `WALKABLE_MASK` (terrain and water) finds max(ground, water surface). A
   ray exactly through a vertex the surface triangles share can slip between them (seen at
-  the map origin); `water_below()` retries a millimetre aside and grid sampling is nudged.
+  the map origin); `water_below()` retries a millimeter aside and grid sampling is nudged.
 - **Float rule** (`WaterSurface.landing_y` / `landing_below`): a token stands on the bed in
   wadeable water and floats in deep water, its base `DRAFT_M` (0.2 m) below the surface,
   never below the bed (walking out onto a bank is continuous). Authored bodies float when
@@ -256,7 +256,7 @@ maps.
   ([water_field.md](water_field.md), "the master clock").
 - **Shallows in the shader (P4-5):** the refraction offset grows from nothing at the
   waterline over `refraction_depth_fade` (0.3 m of view depth): at full strength in
-  millimetres of water it smeared the lit bed dressing of a steep bank facing the camera (an
+  millimeters of water it smeared the lit bed dressing of a steep bank facing the camera (an
   ankle stream's far bank) into a pale glassy band. Deeper water refracts as before, on
   Blender water too. The shore foam and the waterline fade apply only where the surface under
   the water is ground (`shore_ground_gate`: its normal from the depth buffer's screen
@@ -269,7 +269,7 @@ maps.
   standing in a deep pool drew a thin straight light line down the water from its waterline
   to the bed (the side of its submerged flank, seen on the forest and badlands pools), and
   submerged reed blades and a wading token's legs were outlined the same way. The near side
-  is the shallowest of the pixel and its neighbours across the derivative pair (by
+  is the shallowest of the pixel and its neighbors across the derivative pair (by
   `FRAGCOORD` parity), so both pixels of a silhouette agree.
   The painted shader also ignores a jump whose far side is an opaque object IN FRONT of the
   surface (`EDGE_FRONT_MIN_M`, card painter-water-fringe 2026-11-20): the clamped bed depth of
@@ -282,11 +282,11 @@ maps.
   ground (the bed's world position from the depth buffer against the surface's) is under
   `CLEAR_END` 0.3 m, full from `CLEAR_FULL` 0.12 m, the bed shows through as a clear
   shallow: the absorption keeps `CLEAR_PATH` 0.15 of its path, the tint stays the shallows
-  colour, the bed is saturated as wet stone (`CLEAR_SATURATE`), the caustics keep the bed's
+  color, the bed is saturated as wet stone (`CLEAR_SATURATE`), the caustics keep the bed's
   hue (no white lift), shimmer and sky blend keep `CLEAR_GLOSS` 0.45 and the specular
   `CLEAR_SPECULAR` 0.35 (the sky's reflection outshone a dark bed). `CLEAR_EMIT` 0.85 of the
-  colour goes out as emission instead of albedo: the bed is the screen prepass, already lit,
-  and lit a second time a sunlit bar took the sky's blue and read as teal-grey water. A ford's
+  color goes out as emission instead of albedo: the bed is the screen prepass, already lit,
+  and lit a second time a sunlit bar took the sky's blue and read as teal-gray water. A ford's
   crest (0.15 m) now reads as a paler, warmer band of gravel across the channel with the
   stones' foam on its downstream lip, and every shore shows its bed along a thin margin. Water
   deeper than 0.3 m renders exactly as before (the deep pond and the waist river's body are
@@ -376,11 +376,11 @@ editor API the Water tool (P4-4) calls.
   pure): one profile per stroke, the one description of a carved river the carve reads. It
   holds the joined course (`WaterCarve.joined_course`), the reaches' levels and the steps' fall
   flags, gives along the arc length the bank level, the bed, the gorge share and the sill share
-  (`at()`), the rounded heads (`head()`) and the course rasterised on the sample grid
+  (`at()`), the rounded heads (`head()`) and the course rasterized on the sample grid
   (`field()`), and lists every fall as an entry of its own (`falls`: lip, carved foot and plunge
   pool end as arcs, with the two levels). `stations(doc, spacing)` samples it over a document's
   ground with an undermined flag per station (a bank point `WaterMeshBuilder.BANK_MARGIN_M` past
-  the half-width more than `BANK_HOLD_M` under the level, or the centre more than `HOLD_SLACK_M`
+  the half-width more than `BANK_HOLD_M` under the level, or the center more than `HOLD_SLACK_M`
   under the bed: the perched rule's tests per station; never on a fall's face or near an end
   in other water). `RiverProfile.strokes(bodies)` groups a document's river reaches into
   ordered strokes. Each fall's drop also sets the scale of the painted field's foot coordinate
@@ -407,7 +407,7 @@ editor API the Water tool (P4-4) calls.
   the grid's staircase as 0.25 m teeth on any river not along a grid axis. The buried corners
   (`cascades(doc, buried)`) are for the mesh only; the dressing and the flow see the sheet
   where it stands over the ground. River ends inside the map taper their depth
-  from zero over a few metres (a spring, a sink), and (P4-4) their width to a rounded head
+  from zero over a few meters (a spring, a sink), and (P4-4) their width to a rounded head
   (`WaterCarve.head_width`: a quarter ellipse over the longer of the depth taper and 2.2
   half-widths, with at least a 14 cm film of water toward the tip, `RiverProfile._end_depth`), so the
   water closes round the end instead of stopping in a straight shallow line across the
@@ -456,7 +456,7 @@ editor API the Water tool (P4-4) calls.
   A pond painted under a river's middle, or a sculpt dig, still leaves
   perched water for the mesh's perched rule. P4-4: the
   shore is a beach (`WaterCarve.pond_section`): the ground runs at `BEACH_SLOPE` (0.12) for
-  a metre above the waterline and 0.6 m below it, then the class's shore slope through a
+  a meter above the waterline and 0.6 m below it, then the class's shore slope through a
   rounded brink (`smooth_min` over 0.12 m). P4-3's shore met the water at a 15 cm cut bank
   (the freeboard) and read, on badlands sand, as a crisp elliptical edge standing on the
   ground; a steeper underwater drop after the beach was tried and dropped, because the water
@@ -487,7 +487,7 @@ editor API the Water tool (P4-4) calls.
   everything but painted rock, painted ground and built surfaces included as the water
   deepens (`PAINT_WATER_YIELD` 1 times a smoothstep of the depth, B, from `PAINT_FORD_START_M`
   0.05 to `PAINT_FORD_END_M` 0.35: a path runs on into the shallows like a ford and the bed
-  shows under it further out; P4-3 yielded at the bed's own edge, a few centimetres above the
+  shows under it further out; P4-3 yielded at the bed's own edge, a few centimeters above the
   waterline, and on a badlands gravel bank the path read as stopping short of the water),
   then the shore takes its share of the kept ground (paint on a bank stays paint). Each
   ground component hands the bed and shore shares to its dominant biome's
@@ -569,12 +569,12 @@ tokens past the edge. The probe that chose the rendering is P6-0
   bends, so the skirt columns whose radial lines pass within the channel's footprint (padded
   three columns) are cut out of the skirt (`skip_columns`) and redrawn as a patch with a ring
   every 0.25 m out to 24 m (the sample step, so the cells are square), every 0.5 m to 32 m and
-  every metre beyond, out to the course's reach, the skirt's own 8 rings included. Coarser
+  every meter beyond, out to the course's reach, the skirt's own 8 rings included. Coarser
   rings past 8 m (the first build) drew the waterline as sawtooth teeth with a pale band along
   the banks: the banks shaded smooth (smooth normals) but the water's depth-read shoreline
   traced the long triangles' true contour. That keeps the
   skirt's cost what it was everywhere else (more rings everywhere would multiply the vertices
-  of the whole ring for a few metres of river). The patch's outer columns carry no channel and
+  of the whole ring for a few meters of river). The patch's outer columns carry no channel and
   their extra vertices lie on the skirt's own edges, so there is no crack. Ring 0 is the map's
   boundary vertices (with the map's normals), so the channel meets the carve at the edge with
   no step. Past it the ground is the river's own cross-section on the edge (the map's boundary
@@ -603,16 +603,16 @@ tokens past the edge. The probe that chose the rendering is P6-0
   not monotonic along the course). It draws with the shared water material and fades by the
   skirt's own law (`water.gdshader` `water_skirt_fade`, the same function and seed as the
   skirt, `shaders/skirt_fade.gdshaderinc`): lit water times the fade plus the backdrop times
-  the rest, its colour set so that Godot's fog over it gives the skirt's fog times the fade
+  the rest, its color set so that Godot's fog over it gives the skirt's fog times the fade
   (writing FOG would take fog off every water surface); `SkirtBackdrop` keeps the backdrop and
   fog uniforms on the water material too. P6-1 faded its alpha by the share of lit ground left
   in the skirt's blend instead (`skirt_lit_share`, kept in the include): the river's own dark
-  colour then outlasted the pale faded ground, and the waist river's tail read as a darker
+  color then outlasted the pale faded ground, and the waist river's tail read as a darker
   stub ending in a point at full zoom-out (P6-3, captured with the ribbon and the channel
   hidden in turn: the water, not the channel). The skirt under it is lit ground
-  times the fade plus the backdrop, so the refracted bed went darker, greyer and streaky as
+  times the fade plus the backdrop, so the refracted bed went darker, grayer and streaky as
   the skirt faded: the water now takes the backdrop back out of what it refracts and refracts
-  less as the fade falls, so it keeps the in-map river's colour and luminosity and dissolves
+  less as the fade falls, so it keeps the in-map river's color and luminosity and dissolves
   by its own alpha alone. Under a low sun the water past the edge glittered white beside an
   in-map river in shade: the cause was the reflection probe, which covered the map plus 10 %,
   so the water past it reflected the open sky's radiance; on an authored map the probe now
@@ -628,7 +628,7 @@ tokens past the edge. The probe that chose the rendering is P6-0
   continues as a lobe, derived, never saved. Across, it starts as the edge's own waterline
   offsets either side of the span's middle (the cross-section read on the edge as a river's
   is, `RiverExitMesh.section`); each side runs on along the shoreline's direction at the edge
-  (the pond mask's run 2 m inside against its run on the edge, clamped to -0.6..0.8 per metre,
+  (the pond mask's run 2 m inside against its run on the edge, clamped to -0.6..0.8 per meter,
   followed for about 4 m and saturating at 40 % narrower or 60 % wider: a converging shore
   carried on straight met its other side in a point, which the narrow pond's first capture
   showed as a teardrop) and then closes into a rounded end over its last 0.7 half-spans (the
@@ -649,7 +649,7 @@ tokens past the edge. The probe that chose the rendering is P6-0
   channel is, never above the skirt. It draws in the rivers' patch (the windows, rings, wet
   dressing and normals are theirs; a window may hold a pond and a river). The water is a grid
   over the lobe at the pond's level (lowered with the skirt), its rows every 0.5 m across the
-  lobe's width plus the ribbon's 0.6 m margin, a vertex about every metre across (9 to 65), the
+  lobe's width plus the ribbon's 0.6 m margin, a vertex about every meter across (9 to 65), the
   first row on the edge at the level exactly (the in-map pond's water is flat at its level out
   to the boundary samples, so the two meet bit for bit), the last the first past which the
   fade is 0 everywhere or past the lobe's end; it is part of the ribbon surface, with the same
@@ -673,7 +673,7 @@ tokens past the edge. The probe that chose the rendering is P6-0
   rebuild, it cost a stroke carved to the edge 34 ms of its ground step (P6-3). **The cache**
   (P6-3): each window's patch and each mouth's ribbon is a piece keyed on what it reads (the
   near mouths' course, section, level and bank, the boundary heights around the window's
-  columns, the ring distances in whole micrometres, the fade), and AuthoredWater lends the
+  columns, the ring distances in whole micrometers, the fade), and AuthoredWater lends the
   skirt's current exits to its refresh worker, so a water edit rebuilds only the pieces it
   touched (`RiverExitMesh.build`, `p6_perf.gd cache_check`). A sculpt on the edge updates the
   skirt in place during the stroke; its stroke-end water refresh (`WaterEditor.refresh`)
@@ -694,7 +694,7 @@ tokens past the edge. The probe that chose the rendering is P6-0
 - **The skirt is opaque** (`authored_ground.gdshaderinc` SKIRT): the probe found any
   transparent skirt out of the depth and screen textures, so water over it read the backdrop.
   The rule is general: water reads its bed from the depth and screen textures, which hold only
-  opaque surfaces, so anything water lies over must be opaque. The fade is in colour; the backdrop and the fog are matched to the environment by
+  opaque surfaces, so anything water lies over must be opaque. The fade is in color; the backdrop and the fog are matched to the environment by
   `SkirtBackdrop` (ARCHITECTURE.md "Ground skirt").
 
 ## Verification
@@ -797,7 +797,7 @@ band (`BODY_RIM_M` 0.1 m plus up to 0.3 m of noise, alpha `BODY_RIM_ALPHA`), the
 mid and deep blue body. Narrow streams and fords keep their depth bands, the bed (`p_bed`) under a
 light glaze at the waterline. The ground's wet band beside the water is a warm umber
 ([painter.md](painter.md) "The wet band"). `DBG_BODY` (a compile-time define) shows what the body
-reads. A far-bank reflection band was tried (the bank's height from the depth buffer, its colour from
+reads. A far-bank reflection band was tried (the bank's height from the depth buffer, its color from
 the screen) and dropped: it showed on no shore of the test maps and cost a screen copy.
 
 **The outer dabs** (card painter-water-lap-2, 2026-11-21). Beyond the lap ribbon, on a gently
@@ -808,7 +808,7 @@ empty. A value noise is the stroke's half-width, not a cut: `DAB_HALF_M` (0.05 m
 the noise stands over `DAB_THR` (0.65), across the line `DAB_OUT` (1.75) lap widths from the
 waterline, measured in the smoothed shore distance without the lap's wobble (with it a slender
 stroke is a squiggle). The noise's lattice is turned 35 degrees off the world axes, has
-`DAB_FREQ` (1.6) cells a metre, and is re-drawn place by place on the dashes' 0.4 Hz ("The
+`DAB_FREQ` (1.6) cells a meter, and is re-drawn place by place on the dashes' 0.4 Hz ("The
 shore's white in motion" below). A stroke stands only beside a thin stretch of the lap (the
 lap's own reach noise under 0.6, gone by 0.85): beside a thick stretch it read as a doubled rim
 line. What it
@@ -889,18 +889,18 @@ differ, the bullets below are the second card's.
   crossing that line ended square on it. The noise is now read round a circle (the direction
   times 1.7). Since card painter-water-rings the arcs of nearby tokens are drawn once, on the
   smooth minimum of their distances (`ABL_RINGSTACK` puts each token's own rings back; painter.md
-  Water "Tokens"), and the gap noise reads the weighted mean direction, unnormalised, so it stays
+  Water "Tokens"), and the gap noise reads the weighted mean direction, unnormalized, so it stays
   continuous through the saddle between two tokens.
 - *The pool floor's rim* (`ABL_POOLRULED`). The mark the first card's item 2 meant: on a straight
   pond shore a pale-teal band of one width under the waterline, with a ruled lower edge, a block
   with square corners where a swell of the lap ended it, holding still. `ABL_NOPOOLFLOOR` moved
   the edge out into the pond and `ABL_NOFILMA` changed nothing: the edge is where the pool floor
   comes on, `smoothstep(0.04, 0.3, fa.z)`, a function of the shore distance alone that the wash
-  then posterises, so it is a contour of the shore distance (not a 0.25 m sample, not a clamp).
+  then posterizes, so it is a contour of the shore distance (not a 0.25 m sample, not a clamp).
   The distance is now stretched by a slow noise fixed in the world (`POOL_RIM_FREQ` cells a
-  metre, `POOL_RIM_LO` to `POOL_RIM_LO + POOL_RIM_VAR` times, read within `POOL_RIM_FAR_M` of the
+  meter, `POOL_RIM_LO` to `POOL_RIM_LO + POOL_RIM_VAR` times, read within `POOL_RIM_FAR_M` of the
   shore), so the pale shallows are lobes of uneven width. The stretch only shortens the rim: at
-  0.55 times a bridge of pale teal crossed a pool a metre wide. A fall's zone keeps the plain
+  0.55 times a bridge of pale teal crossed a pool a meter wide. A fall's zone keeps the plain
   distance. A blend of two washes by the ramp (a soft gradient, a second wash evaluation) was
   compared and not taken.
 - *The lap's start* (`ABL_LAPNOTCH`). On a steep bank the lap's distance is broken by a noise of
@@ -909,12 +909,12 @@ differ, the bullets below are the second card's.
   and left a notch of bare thin water between the straight waterline and itself. `ABL_NOSTEEP`
   repainted 453 of the 504 pixels of one such notch on the corpus pond; no other switch touched
   it. The start now reads the distance before the break; a fall's zone keeps the old cut. Its own
-  before and after on the corpus pond: with the switch two slits of bare bank-grey stand between
+  before and after on the corpus pond: with the switch two slits of bare bank-gray stand between
   the white waterline and the swell's white, without it the white runs through. An averaging of
   the steep share along the shore was tried first and removed: it did not touch the notch.
 - *The rim follows the room* (`ABL_NOROOM`). The lap's full width (reach up to 0.27 m, a steep
   bank's soft edge 0.35 m and break 0.25 m, on a distance the smoothing lowers where the far bank
-  is inside its taps) is more than the half-width of a pool a metre across, which drew white from
+  is inside its taps) is more than the half-width of a pool a meter across, which drew white from
   bank to bank (`ABL_NORIBBON` removed all of it, `ABL_NOWHITE` none). `room` is the largest shore
   distance at the fragment, at the smoothing's four taps and at one more tap `ROOM_FAR_M` (0.9 m)
   towards the open water, fetched only by a fragment that draws some lap and has found less than
@@ -952,7 +952,7 @@ and -0.001 ms. Evidence:
 **One frame, one velocity (card painter-water-frames, look-pending).** On the field surface every
 pattern is in the world frame, and what moves is carried by one vector: the flow map's
 (`WaterFlowBaker`: the inverse-distance mean of the strokes' tangents over all the water, not
-renormalised, box-averaged over 0.75 m, so it is zero in a pond and where two flows cancel, which
+renormalized, box-averaged over 0.75 m, so it is zero in a pond and where two flows cancel, which
 is simply still water). The strokes and glints drift by it; the flat's white (riffles, ramps,
 inflows) is two world copies of one noise cross-faded in time along it (`flow_blobs`), at
 `FLOW_CARRY` times the flow (0.8 m/s at full speed, each copy for `CARRY_PERIOD_S` = 4 s), so the
@@ -964,12 +964,12 @@ join and a tick at a crossing (t_y_join, t_cross), and the fallback depended on 
 the map origin. The rules that went: the coordinate blend, both world-projection fallbacks
 (`dot(p, dir) - 0.5 y`, `dot(p, across_dir)`), the per-fragment fetch of the stroke frame on flat
 white. The stroke's lie (`dir`, the wind blended into the flow direction) is used only relative to
-a mark's own centre and carries its own definedness (`dir_k`): where flow and wind cancel a stroke
+a mark's own center and carries its own definedness (`dir_k`): where flow and wind cancel a stroke
 shrinks to nothing instead of flipping across a contour. One exception stays, on purpose: **a
 fall's zone** (card painter-water-frames-finish). The owner approved the falls as main draws them,
 so inside the zone every term is main's, unchanged, the old frame included (the stroke's arc and
 lateral coordinate blended by the stroke's weight with the world projection, the foot's bend on
-the world fallback, the white travelling along the arc at `FLOW_C`). The zone weight `fz` is 1 on
+the world fallback, the white traveling along the arc at `FLOW_C`). The zone weight `fz` is 1 on
 a face (the steep share) and, in the foot coordinate, from `FALL_UP_M` = 6 above the foot (the face
 and the brink) to `FALL_DOWN_M` = 1.5 below it (the veil's reach), and fades to 0 over
 `FALL_FADE_M` = 1 either side; it cross-fades the two blob PATTERNS (the fall's and the world's),
@@ -987,7 +987,7 @@ rejected: cross-fading per-stroke patterns (needs each sample's own frame as new
 pattern that is not carried at all (no seam either, but a stream's white would not travel).
 Still open: a stroke reads the flow direction per fragment, so where the flow turns inside one
 stroke (a plunge pool below a step, a join) the stroke bends into a hook or shears along an edge.
-Reading the flow once at the stroke's own centre makes it rigid and removes that, but costs one
+Reading the flow once at the stroke's own center makes it rigid and removes that, but costs one
 flow map fetch per stroke cell: +0.04 ms at the fall view f1_o in the in-run A/B, over the card's
 +0.03 ms, and the code path cost about as much switched off, so it was taken out again (captures
 `a_*_rigid`, `strip_*_nwrigid` in the evidence). The finish card tried a cheaper rule (a stroke
@@ -1017,7 +1017,7 @@ f1_o8, wide, st_o):
   phase, cross-faded): +0.088 / +0.091 / +0.055 / +0.086 ms (twice the stroke layers) and
   translucent doubled strokes in every hand-over. Rejected.
 - (c) rigid strokes that travel (the look of strokes as instances on streamlines, probed as the
-  flow read once at each stroke's centre): +0.045 / +0.102 / +0.038 / +0.068 ms, over budget as
+  flow read once at each stroke's center): +0.045 / +0.102 / +0.038 / +0.068 ms, over budget as
   on the earlier card; instances would add a sorted transparent pass and a streamline placement per
   edit on top. Look: no different from main at these views.
 
@@ -1180,10 +1180,10 @@ no perched sample was added and, when the counted bodies report any event, at le
 (a join that changes nothing the field reports could still change what a later pond finds: seed
 10). The count is LOCAL since card painter-water-paths (`WaterPondFit.scoped_counts`): the pond, the
 joined strokes, their connectors, and whatever lies in the rectangles the connectors' carve lowered
-(a metre round them), never the whole map. Before, the same pond and three streams joined 3 ends
+(a meter round them), never the whole map. Before, the same pond and three streams joined 3 ends
 alone on a map and 0 beside unrelated crossings elsewhere on it (their film and bridged runs made
 "the map reports an event" true, and the join removed none); counting only the joined bodies was
-tried first and let joins through that undermined a neighbour (pond fuzz perched 47 off, 54 on, 2
+tried first and let joins through that undermined a neighbor (pond fuzz perched 47 off, 54 on, 2
 of 8 maps with more events), hence the carve rectangles. Dropped joins are always said
 (`end_near_water_below`). A join the document has no room for (`MapDocument.MAX_RIVERS`, 32) is
 said (`no_room`, card painter-water-junctions; it was skipped silently).

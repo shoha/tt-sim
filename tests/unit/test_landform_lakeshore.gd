@@ -4,7 +4,7 @@ extends GutTest
 ## every draw has one deep pond whose level lies below every sample round its rim and whose
 ## mask leaves the stage and the islet's top dry, forty seeds draw the stream and the stones
 ## near their chances and never break the map, the stream ends in the lake, the stones stand
-## on the stream, the stage is dry and near the centre.
+## on the stream, the stage is dry and near the center.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
@@ -29,7 +29,7 @@ func _pond(doc: MapDocument) -> WaterBody:
 	return null
 
 
-## The lowest ground just outside pond `id`'s mask (its 4-neighbours outside the area), the
+## The lowest ground just outside pond `id`'s mask (its 4-neighbors outside the area), the
 ## stream's own channel apart (its bed runs under the lake's level into the mouth).
 func _lowest_outside_rim(doc: MapDocument, id: int) -> float:
 	var lowest := INF
@@ -87,15 +87,15 @@ func test_the_lake_is_never_in_the_cameras_corner() -> void:
 		var frame := LandformLakeshore.lakeshore_frame(
 			22.86, StartingLandform.stream(seed_value, StartingLandform.STREAM_FRAME)
 		)
-		var centre: Vector2 = frame.centre
+		var center: Vector2 = frame.center
 		var seeds: PackedInt32Array = corners.get(frame.corner, PackedInt32Array())
 		seeds.append(seed_value)
 		corners[frame.corner] = seeds
 		assert_false(
-			centre.x * near.x > 0.0 and centre.y * near.y > 0.0,
+			center.x * near.x > 0.0 and center.y * near.y > 0.0,
 			(
-				"seed %d lake centre (%.1f, %.1f) in the camera's corner"
-				% [seed_value, centre.x, centre.y]
+				"seed %d lake center (%.1f, %.1f) in the camera's corner"
+				% [seed_value, center.x, center.y]
 			)
 		)
 	assert_eq(corners.size(), 3, "all three other corners over %d seeds" % SEEDS)
@@ -105,9 +105,9 @@ func test_the_lake_is_never_in_the_cameras_corner() -> void:
 
 func test_the_far_corner_is_drawn_most_and_a_side_lake_sits_inside_the_frame() -> void:
 	# P5-7: the far corner (opposite NEAR) fills the view; a side corner's smaller lake sits
-	# inside the home frame (about 12.3 m of ground either side of its centre): its centre at
+	# inside the home frame (about 12.3 m of ground either side of its center): its center at
 	# most LAKE_SIDE_SCREEN_M across the view, on the corner's side, up the view, and the whole
-	# lake on the map. Every size, since the frame is in metres and the map is not.
+	# lake on the map. Every size, since the frame is in meters and the map is not.
 	var near := StartingLandform.NEAR
 	var far := Vector2i(-roundi(signf(near.x)), -roundi(signf(near.y)))
 	var across := LandformLakeshore.ACROSS
@@ -120,29 +120,29 @@ func test_the_far_corner_is_drawn_most_and_a_side_lake_sits_inside_the_frame() -
 			half, StartingLandform.stream(seed_value, StartingLandform.STREAM_FRAME)
 		)
 		var corner: Vector2i = frame.corner
-		var centre: Vector2 = frame.centre
+		var center: Vector2 = frame.center
 		counts[corner] = int(counts.get(corner, 0)) + 1
 		assert_false(
-			centre.x * near.x > 0.0 and centre.y * near.y > 0.0,
+			center.x * near.x > 0.0 and center.y * near.y > 0.0,
 			(
-				"seed %d centre (%.1f, %.1f) in the camera's quadrant"
-				% [seed_value, centre.x, centre.y]
+				"seed %d center (%.1f, %.1f) in the camera's quadrant"
+				% [seed_value, center.x, center.y]
 			)
 		)
 		var radius: float = frame.radius
 		var label := "seed %d at half %.1f" % [seed_value, half]
 		assert_lte(
-			maxf(absf(centre.x), absf(centre.y)) + radius, half, "%s the lake is on the map" % label
+			maxf(absf(center.x), absf(center.y)) + radius, half, "%s the lake is on the map" % label
 		)
 		if corner == far:
 			assert_almost_eq(
-				centre.length(), half * LandformLakeshore.LAKE_CENTRE_SHARE * sqrt(2.0), 0.01
+				center.length(), half * LandformLakeshore.LAKE_CENTER_SHARE * sqrt(2.0), 0.01
 			)
 			continue
-		var lateral := centre.dot(across)
+		var lateral := center.dot(across)
 		assert_lte(absf(lateral), LandformLakeshore.LAKE_SIDE_SCREEN_M + 0.01, label)
 		assert_gt(lateral * Vector2(corner).dot(across), 0.0, "%s on the corner's side" % label)
-		assert_gt(centre.dot(StartingLandform.VIEW), 0.0, "%s up the view" % label)
+		assert_gt(center.dot(StartingLandform.VIEW), 0.0, "%s up the view" % label)
 		assert_lt(radius, half * LandformLakeshore.LAKE_RADIUS_SHARE, "%s a smaller lake" % label)
 	gut.p("lakeshore corner counts over %d seeds at three sizes: %s" % [SEEDS, counts])
 	var far_count := int(counts.get(far, 0))

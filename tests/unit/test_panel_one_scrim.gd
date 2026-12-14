@@ -2,7 +2,7 @@ extends GutTest
 
 ## One scrim (docs/UI_TASTE.md G1): a confirmation opened over the pause menu lays no scrim
 ## of its own and takes the place of the pause sheet, which comes back, with its focus, when
-## the confirmation is cancelled. A confirmation over no panel keeps its own scrim.
+## the confirmation is canceled. A confirmation over no panel keeps its own scrim.
 
 const PAUSE_SCENE := preload("res://scenes/states/paused/pause_overlay.tscn")
 ## Long enough for a panel's entrance and the cover fade to finish.

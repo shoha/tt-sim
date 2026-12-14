@@ -1,8 +1,8 @@
 extends GutTest
 
 ## MapDownloadWait (staged_load2): the level load of a client that downloads its map waits for the
-## coordinator (files, build, finalise with the structure wait) before it sets a token down, with
-## a fake coordinator and a fake finalise that stands the structures a few a frame.
+## coordinator (files, build, finalize with the structure wait) before it sets a token down, with
+## a fake coordinator and a fake finalize that stands the structures a few a frame.
 
 const FOLDER := "clearing"
 
@@ -50,7 +50,7 @@ func test_tokens_land_after_the_structures_stand() -> void:
 		for k in 4:
 			await get_tree().process_frame
 			_order.append("structure %d" % (k + 1))
-		_order.append("finalised")
+		_order.append("finalized")
 		_busy = false
 	finalize.call()
 	var done: bool = await _load_level()
@@ -63,10 +63,10 @@ func test_tokens_land_after_the_structures_stand() -> void:
 			"structure 2",
 			"structure 3",
 			"structure 4",
-			"finalised",
+			"finalized",
 			"tokens"
 		],
-		"the wait ends with the finalise, before any token"
+		"the wait ends with the finalize, before any token"
 	)
 
 

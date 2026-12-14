@@ -5,7 +5,7 @@ extends Node3D
 ## Something the player can pick up with the mouse: a Node3D that owns one physics body (the
 ## first CollisionObject3D below it) and hands presses on that body to the DragController. The
 ## controller moves the body; this node only reports the lifecycle back as signals
-## (dragging_started / dragging_stopped / dragging_cancelled, no arguments) and says how high
+## (dragging_started / dragging_stopped / dragging_canceled, no arguments) and says how high
 ## above the ground the body should ride (height_offset) and on which ground it rests
 ## (drag_resolver). DraggableToken is the one subclass: it adds the pickup spring, the lean,
 ## the settle and the network sync.
@@ -15,7 +15,7 @@ extends Node3D
 
 signal dragging_started
 signal dragging_stopped
-signal dragging_cancelled
+signal dragging_canceled
 
 ## How far above the ground point the body's origin rides while dragged. DraggableToken keeps
 ## this at half the token's height and tweens it up for the pickup spring.

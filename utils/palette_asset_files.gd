@@ -16,7 +16,7 @@ const MAX_ASSET_FILE_BYTES := 64 * 1024 * 1024
 ## uncompressed, no LODs, no shadow meshes) and the evidence for them are in
 ## docs/ASSET_PIPELINE.md section 9 "Import path". A GLB with no import (a user:// palette,
 ## the unit-test fixture) is parsed at runtime through GLTFDocument instead, the path
-## GlbUtils uses for user:// maps. Both give the same materials, vertex colours and
+## GlbUtils uses for user:// maps. Both give the same materials, vertex colors and
 ## unmipmapped textures, but not the same vertex buffers: the import compresses the vertex
 ## attributes of some surfaces and reorders every surface's vertices, while this parse
 ## compresses every surface (lookbench capture probe, 2026-10-20). So the two paths draw

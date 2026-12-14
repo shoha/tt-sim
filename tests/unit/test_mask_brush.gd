@@ -3,7 +3,7 @@ extends GutTest
 ## MaskBrush (utils/mask_brush.gd): the pure rules of the Biome and Thin / Clear brushes.
 
 
-func test_falloff_is_one_at_the_centre_and_zero_at_the_rim() -> void:
+func test_falloff_is_one_at_the_center_and_zero_at_the_rim() -> void:
 	assert_almost_eq(MaskBrush.falloff(0.0), 1.0, 1e-6)
 	assert_almost_eq(MaskBrush.falloff(1.0), 0.0, 1e-6)
 	assert_almost_eq(MaskBrush.falloff(1.5), 0.0, 1e-6)
@@ -13,9 +13,9 @@ func test_falloff_is_smooth_not_linear() -> void:
 	# (1 - t^2)^2: well above a linear ramp inside, flat at both ends.
 	assert_almost_eq(MaskBrush.falloff(0.5), 0.5625, 1e-6)
 	assert_gt(MaskBrush.falloff(0.25), 0.75 + 0.1, "flat-topped core")
-	var near_centre := (1.0 - MaskBrush.falloff(0.01)) / 0.01
+	var near_center := (1.0 - MaskBrush.falloff(0.01)) / 0.01
 	var near_rim := MaskBrush.falloff(0.99) / 0.01
-	assert_lt(near_centre, 0.05, "zero slope at the centre")
+	assert_lt(near_center, 0.05, "zero slope at the center")
 	assert_lt(near_rim, 0.05, "zero slope at the rim: no edge line")
 
 

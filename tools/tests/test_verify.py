@@ -73,7 +73,7 @@ class TestVerifyExitCode(unittest.TestCase):
 
     def test_verify_returns_one_when_a_sound_fails(self):
         # The exit code is the whole point of --verify. Declare an onset the
-        # renderer cannot possibly honour - a 500 ms attack on a 58 ms sound,
+        # renderer cannot possibly honor - a 500 ms attack on a 58 ms sound,
         # which envelope() clamps to the sound's length - so the gate sees a
         # real mismatch between declaration and render.
         #

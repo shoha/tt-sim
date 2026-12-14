@@ -124,7 +124,7 @@ func test_the_facade_line_stands_the_setback_from_the_street() -> void:
 	assert_almost_eq(line[0].y, -other[0].y, 0.001, "the sides are opposite")
 
 
-func test_a_neighbouring_building_becomes_an_obstacle() -> void:
+func test_a_neighboring_building_becomes_an_obstacle() -> void:
 	var street := _street(3)
 	var near := Structure.make(
 		1,

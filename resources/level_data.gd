@@ -75,7 +75,7 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 ## WaterGlbUtils.apply_water_settings(). See WaterPresets.
 @export var water_style: String = "stylized"
 
-## Full per-level water tuning, serialised under "water_overrides". water_style
+## Full per-level water tuning, serialized under "water_overrides". water_style
 ## above is kept as the matching Look (or "custom") so older builds that only
 ## understand the two style names still get the closest look; a level with no
 ## "water_overrides" is seeded from its water_style in from_dict().
@@ -83,16 +83,16 @@ const DEFAULT_DISPLAY_UNIT_PER_CELL := 5.0
 
 ## Visual Effects (lo-fi shader)
 @export_group("Effects")
-## Lo-fi post-processing parameters. Serialised under the "lofi_overrides" key
+## Lo-fi post-processing parameters. Serialized under the "lofi_overrides" key
 ## as a complete dictionary; older files with sparse dictionaries load with
 ## defaults for the missing keys. See resources/lofi_settings.gd.
 @export var lofi: LofiSettings = LofiSettings.default()
 
-## Weather effect intensities. Serialised under "weather_overrides". See
+## Weather effect intensities. Serialized under "weather_overrides". See
 ## resources/weather_settings.gd.
 @export var weather: WeatherSettings = WeatherSettings.default()
 
-## Wind-sway tuning per WindFoliage category. Serialised under
+## Wind-sway tuning per WindFoliage category. Serialized under
 ## "foliage_overrides". See resources/foliage_settings.gd.
 @export var foliage: FoliageSettings = FoliageSettings.default()
 

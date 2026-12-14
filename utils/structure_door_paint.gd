@@ -10,7 +10,7 @@ extends RefCounted
 ## (a split, any structure edit) draws the yard without the ribbon; a paint stroke alone does not
 ## rebuild a yard. Summary: docs/systems/settlements.md "Ground".
 
-## How far out of the door the paint is read, metres: inside the ribbon's first 2 m.
+## How far out of the door the paint is read, meters: inside the ribbon's first 2 m.
 const PROBES_M: Array[float] = [0.8, 1.8]
 ## The least painted cover (of 255) a probe point needs.
 const MIN_COVER := 128
@@ -20,8 +20,8 @@ const MIN_COVER := 128
 static func joined(doc: MapDocument, door_at: Vector2, out: Vector2) -> float:
 	if doc.surface_weights.is_empty():
 		return 0.0
-	for metres in PROBES_M:
-		if _cover(doc, door_at + out * metres) < MIN_COVER:
+	for meters in PROBES_M:
+		if _cover(doc, door_at + out * meters) < MIN_COVER:
 			return 0.0
 	return 1.0
 

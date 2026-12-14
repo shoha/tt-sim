@@ -2,7 +2,7 @@ class_name PipelineWarmer
 extends Node3D
 
 ## Draws meshes once, invisibly, so the GPU pipelines their first real draw needs (depth,
-## colour and shadow passes of that mesh and material as a MultiMesh) compile now rather than
+## color and shadow passes of that mesh and material as a MultiMesh) compile now rather than
 ## in the frame they first appear on screen. AuthoredScatter warms each species as it
 ## resolves, one per frame, which took the wind shader's draw-time compilations off the first
 ## stroke of a biome (docs/PERFORMANCE.md "First-use pipeline compilation in authoring").
@@ -11,14 +11,14 @@ extends Node3D
 ##
 ## A warm-up node is a real scatter chunk node (ScatterGlbUtils.build_chunk, so the same
 ## shadow and cull settings as the nodes it stands in for) holding one instance a thousandth
-## of its size just under the ground at the view centre: inside the frustum and the shadow
+## of its size just under the ground at the view center: inside the frustum and the shadow
 ## cascades, so every pass draws it, but covering no pixel. It lives FRAMES drawn frames. It
 ## carries no wind_foliage_category meta, so the density budget never
 ## sees it.
 
 const FRAMES := 2
 const SCALE := 0.001
-## How far below the ground under the view centre the instance sits.
+## How far below the ground under the view center the instance sits.
 const SINK_M := 0.05
 const NAME_SUFFIX := "_PipelineWarm"
 
@@ -37,12 +37,12 @@ static func available(node: Node) -> bool:
 	)
 
 
-## Where the centre of the view meets the horizontal plane at `ground_y`, or a point ahead
+## Where the center of the view meets the horizontal plane at `ground_y`, or a point ahead
 ## of the camera when the view runs parallel to it. Pure.
 static func view_ground_point(camera: Camera3D, viewport_size: Vector2, ground_y: float) -> Vector3:
-	var centre := viewport_size * 0.5
-	var origin := camera.project_ray_origin(centre)
-	var direction := camera.project_ray_normal(centre)
+	var center := viewport_size * 0.5
+	var origin := camera.project_ray_origin(center)
+	var direction := camera.project_ray_normal(center)
 	if absf(direction.y) < 0.001:
 		return origin + direction * 10.0
 	return origin + direction * ((ground_y - origin.y) / direction.y)
@@ -80,7 +80,7 @@ func warm_mesh(mesh: Mesh, stem: String, shadows := true) -> void:
 	_track(node)
 
 
-## The tiny, sunk placement at the view centre every warm-up instance uses.
+## The tiny, sunk placement at the view center every warm-up instance uses.
 func _warm_transform() -> Transform3D:
 	var viewport := get_viewport()
 	var at := view_ground_point(

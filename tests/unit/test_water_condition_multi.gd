@@ -165,7 +165,7 @@ func test_nearest_from_equals_the_full_scan() -> void:
 				rng.randf_range(box.position.x, box.end.x), rng.randf_range(box.position.y, box.end.y)
 			)
 			if k % 3 == 0:
-				# On the line itself (ties between neighbouring segments at their shared point).
+				# On the line itself (ties between neighboring segments at their shared point).
 				p = line[rng.randi_range(0, line.size() - 1)]
 			var want := WaterGeometry.nearest_on_polyline(line, p)
 			for h in [hint, -1, rng.randi_range(-1, line.size())]:

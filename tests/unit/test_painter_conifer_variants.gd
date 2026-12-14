@@ -2,7 +2,7 @@ extends GutTest
 
 ## The painted conifers' needle variants (PainterConiferVariants, PainterTreeTones' extra evergreen
 ## rows; docs/systems/painter.md "Trees", painter-look-taiga): a conifer paints several needle rows,
-## the pack gives each tree one by its seed so near neighbours differ, the rows stay luminous and
+## the pack gives each tree one by its seed so near neighbors differ, the rows stay luminous and
 ## in a green family, and a mood's quiet narrows them.
 
 
@@ -57,7 +57,7 @@ func test_a_quiet_mood_narrows_the_family() -> void:
 	assert_lt(spreads["grimdark"], spreads["summer"], "a dark mood narrows the family")
 
 
-func test_assign_gives_near_neighbours_different_variants() -> void:
+func test_assign_gives_near_neighbors_different_variants() -> void:
 	var trees := {}
 	for i in 40:
 		var p := Vector3(float(i % 8) * 4.0, 0.0, float(i / 8) * 4.0)
@@ -69,7 +69,7 @@ func test_assign_gives_near_neighbours_different_variants() -> void:
 		kinds[got[key]] = true
 		assert_between(int(got[key]), 0, PainterConiferVariants.count() - 1)
 	assert_eq(kinds.size(), PainterConiferVariants.count(), "every variant is used")
-	# The nearest neighbours (4 m apart on this grid) seldom share one: a seed-only pick would share
+	# The nearest neighbors (4 m apart on this grid) seldom share one: a seed-only pick would share
 	# a fifth of the time.
 	var pairs := 0
 	var shared := 0

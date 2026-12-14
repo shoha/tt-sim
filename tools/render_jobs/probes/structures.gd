@@ -10,7 +10,7 @@ extends RefCounted
 ##   report            the structure nodes of the open map: triangles, meshes per role, top, notes.
 ##   remove_all        removes every structure (one history entry each), for a clean run.
 ##   tile {ref, width, depth, yaw, seed}  (card S3, tools/render_structure_thumbnails.gd) removes
-##                     every structure and lays this one alone at the map's centre.
+##                     every structure and lays this one alone at the map's center.
 ##   styles            (architecture styles card 1) lays the ten style starters in two rows of five
 ##                     (STYLE_LOTS), then waits for their builds.
 ##   styles2           (styles integration 2) lays tudor, pueblo, two adobe kits, a round hut and the
@@ -23,7 +23,7 @@ extends RefCounted
 const CLOTH_AIM := preload("res://tools/render_jobs/probes/cloth_aim.gd")
 
 const STYLE_LOTS: Array = [
-	# recipe, centre x, centre z, width, depth, yaw degrees, seed
+	# recipe, center x, center z, width, depth, yaw degrees, seed
 	["core:villa_stucco", -30.0, -14.0, 7.0, 5.0, 0.0, 51],
 	["core:adobe_house", -15.0, -14.0, 6.0, 5.0, 0.0, 52],
 	["core:slate_house", 0.0, -14.0, 7.0, 5.0, 0.0, 53],
@@ -37,7 +37,7 @@ const STYLE_LOTS: Array = [
 ]
 
 const STYLES2_LOTS: Array = [
-	# recipe, centre x, centre z, width, depth, yaw degrees, seed (a round row's width is its diameter)
+	# recipe, center x, center z, width, depth, yaw degrees, seed (a round row's width is its diameter)
 	["core:tudor_townhouse", -30.0, -14.0, 5.0, 7.0, 0.0, 81],
 	["core:pueblo", -15.0, -14.0, 8.0, 6.0, 0.0, 82],
 	["core:adobe_parapet", 0.0, -14.0, 6.0, 5.0, 0.0, 83],
@@ -51,7 +51,7 @@ const STYLES2_LOTS: Array = [
 ]
 
 const STYLES3_LOTS: Array = [
-	# recipe, centre x, centre z, width, depth, yaw degrees, seed: the profile-roof, tower, battlement,
+	# recipe, center x, center z, width, depth, yaw degrees, seed: the profile-roof, tower, battlement,
 	# stepped-gable and arched styles of styles integration 3 (2026-10-28), in two rows
 	["core:gambrel_barn", -40.0, -24.0, 10.0, 7.0, 0.0, 101],
 	["core:mansard_townhouse", -20.0, -24.0, 6.0, 8.0, 0.0, 102],
@@ -69,7 +69,7 @@ const STYLES3_LOTS: Array = [
 ]
 
 const ROUND_LOTS: Array = [
-	# recipe, centre x, centre z, diameter, yaw degrees, seed (the hero roundhouse at the origin is
+	# recipe, center x, center z, diameter, yaw degrees, seed (the hero roundhouse at the origin is
 	# the one the selection captures edit)
 	["core:roundhouse", 0.0, 0.0, 7.2, 0.0, 71],
 	["core:roundhouse", -13.0, -7.0, 8.0, 20.0, 72],
@@ -81,7 +81,7 @@ const ROUND_LOTS: Array = [
 ]
 
 const BASIC_LOTS: Array = [
-	# recipe, centre x, centre z, width, depth, yaw degrees, seed
+	# recipe, center x, center z, width, depth, yaw degrees, seed
 	["core:cottage_chimneyed", -7.0, -3.0, 6.0, 4.0, 12.0, 11],
 	["core:townhouse_trimmed", 3.0, -5.0, 6.0, 5.0, -8.0, 21],
 	["core:townhouse", 10.0, 3.0, 5.0, 5.0, 0.0, 31],
@@ -128,7 +128,7 @@ static func run(base: Node, step: Dictionary) -> String:
 	return "unknown action %s" % step.get("action", "")
 
 
-## `count` structures on a grid around the map's centre (card S6 perf pass): the four recipes of
+## `count` structures on a grid around the map's center (card S6 perf pass): the four recipes of
 ## BASIC_LOTS in turn, 14 m apart, each with its own seed, then waits for the builds. Returns the
 ## triangles they add up to.
 static func _many(base: Node, step: Dictionary) -> String:
@@ -373,7 +373,7 @@ static func _dressing(base: Node, on: bool) -> String:
 	return "dressing %s, %d yard meshes" % ["on" if on else "off", meshes]
 
 
-## One structure alone at the centre (the thumbnail scene), the front turned `yaw` degrees.
+## One structure alone at the center (the thumbnail scene), the front turned `yaw` degrees.
 static func _tile(base: Node, step: Dictionary) -> String:
 	var editor := _editor(base)
 	if editor == null:
@@ -479,7 +479,7 @@ static func _coverage(doc: MapDocument, structure: Structure) -> String:
 
 
 ## How many scatter rows (plants, rocks) of the map root stand inside a structure's footprint,
-## and how many stand within a metre of one (scatter clearance should leave none inside).
+## and how many stand within a meter of one (scatter clearance should leave none inside).
 static func _inside(base: Node) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")
 	if ctrl == null or ctrl.map_root == null:

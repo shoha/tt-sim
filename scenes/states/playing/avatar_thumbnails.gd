@@ -43,7 +43,7 @@ static func request(recipe: Dictionary, done: Callable) -> Texture2D:
 	return null
 
 
-## The cache key of a recipe: a hash of its normalised JSON (sorted keys).
+## The cache key of a recipe: a hash of its normalized JSON (sorted keys).
 static func key_of(recipe: Dictionary) -> String:
 	return JSON.stringify(AvatarRecipe.normalized(recipe), "", true).md5_text()
 

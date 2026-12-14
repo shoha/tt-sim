@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painted look's scene host through LevelEnvironmentManager (PainterScene, docs/systems/
-## painter.md): Painted takes the sun's colour and energy, the sky, the ambient light, the tonemap,
+## painter.md): Painted takes the sun's color and energy, the sky, the ambient light, the tonemap,
 ## glow and SSAO from the sheet and keeps the level's sun direction; it follows the sun and the
 ## preset; and leaving it restores every Environment and DirectionalLight3D property exactly.
 
@@ -225,7 +225,7 @@ func test_a_level_apply_marks_its_world_stale_for_the_warm_up() -> void:
 
 
 ## Card look-atmosphere: the valley air's tone and strength come from the sheet by the sun's height
-## (every mood resolves both), the air is never grey, and its height fog fits the ground's spread.
+## (every mood resolves both), the air is never gray, and its height fog fits the ground's spread.
 func test_valley_air_follows_the_sheet_by_the_hour() -> void:
 	var sheet := PainterSheet.load_sheet("core")
 	for mood in PainterSheet.MOODS:
@@ -491,7 +491,7 @@ func test_a_sun_change_under_painted_restores_to_the_new_classic_sun() -> void:
 	assert_almost_eq(sun.rotation_degrees.x, -low.elevation_degrees, 1e-3, "direction from the level")
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	manager.apply_render_style()
-	assert_true(sun.light_color.is_equal_approx(low.color), "Classic shows the level's own colour")
+	assert_true(sun.light_color.is_equal_approx(low.color), "Classic shows the level's own color")
 	assert_almost_eq(sun.light_energy, low.energy, 1e-5)
 	assert_eq(sun.shadow_blur, 2.0)
 
@@ -546,7 +546,7 @@ func test_the_backdrop_follows_the_mood() -> void:
 	var summer := PainterBackdrop.uniforms(sheet, "summer", 50.0)
 	var grim := PainterBackdrop.uniforms(sheet, "grimdark", 27.0)
 	var dusk := PainterBackdrop.uniforms(sheet, "dusk", 24.0)
-	assert_gt(float(grim[&"cloud_cover"]), float(summer[&"cloud_cover"]), "a grey sky is clouded")
+	assert_gt(float(grim[&"cloud_cover"]), float(summer[&"cloud_cover"]), "a gray sky is clouded")
 	for mood: Dictionary in [summer, grim, dusk]:
 		var far := PainterSheet.lch_of_color(mood[&"hill_far_color"])
 		var near := PainterSheet.lch_of_color(mood[&"hill_near_color"])
@@ -557,4 +557,4 @@ func test_the_backdrop_follows_the_mood() -> void:
 	var light := PainterSheet.lch_of_color(summer[&"cloud_light_color"])
 	var shade := PainterSheet.lch_of_color(summer[&"cloud_shade_color"])
 	assert_gt(light.x, shade.x, "a cloud's top is lighter than its underside")
-	assert_gt(shade.y, 0.02, "the underside is coloured, never grey")
+	assert_gt(shade.y, 0.02, "the underside is colored, never gray")

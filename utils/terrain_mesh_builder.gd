@@ -12,7 +12,7 @@ extends RefCounted
 ## x0 + 40". Instead a chunk owns the sample columns from the first sample at or past its
 ## lower cell edge to the first sample at or past its upper edge, inclusive. Both ends use
 ## the same formula (first_sample_at), so a chunk's last column is exactly its
-## neighbour's first: the two meshes share those vertices bit for bit and cannot crack.
+## neighbor's first: the two meshes share those vertices bit for bit and cannot crack.
 ## A chunk therefore reaches up to one sample step past its cell, which is harmless for
 ## culling and invisible on screen.
 ##
@@ -23,7 +23,7 @@ extends RefCounted
 ## the ground shader's slope contours zigzag on the mesh's 0.25 m triangles (card
 ## painter-ground-artifacts), and a height edit moves a normal NORMAL_RADIUS samples out.
 ##
-## UVs are world XZ in metres; the ground shader divides by each surface's tile size.
+## UVs are world XZ in meters; the ground shader divides by each surface's tile size.
 ## UV2 carries the automatic dressing's per-vertex fields (phase 3, P3-4): x the curvature
 ## and y the steepness nearby of TerrainRules.sample_fields(), which read heights up to
 ## TerrainRules.CURVATURE_RADIUS_M away, so a height edit changes them that far out.
@@ -866,10 +866,10 @@ static func collision_heights(doc: MapDocument) -> PackedFloat32Array:
 
 
 ## Transform for the node carrying the collision HeightMapShape3D. The shape puts sample
-## (i, j) at local (i - (w - 1) / 2, h, j - (d - 1) / 2), one unit apart and centred on its
-## origin; the document is centred on the world origin too, so scaling X and Z by the real
+## (i, j) at local (i - (w - 1) / 2, h, j - (d - 1) / 2), one unit apart and centered on its
+## origin; the document is centered on the world origin too, so scaling X and Z by the real
 ## sample step lands every sample on doc.sample_to_world() exactly. Y is not scaled, so
-## heights stay in metres.
+## heights stay in meters.
 static func collision_transform(doc: MapDocument) -> Transform3D:
 	var step := doc.sample_step()
 	return Transform3D(Basis.from_scale(Vector3(step.x, 1.0, step.y)), Vector3.ZERO)

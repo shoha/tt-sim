@@ -22,7 +22,7 @@ the disconnect chip, the authoring panel, measure and ruler labels) sets
 `tests/unit/test_glass_roots.gd` fails when a new CanvasLayer scene or script is not sorted
 into one of the two.
 
-## Colour roles
+## Color roles
 
 `utils/theme_colors.gd` (`ThemeColors`) is the one role table, in the UI mix's material since
 2026-11-30 (mock round 10b; `docs/plans/2026-11-30-ui-mix-build/plan.md`). The two leaves keep
@@ -49,7 +49,7 @@ picks them.
 | `WARNING`, `WARNING_FILL` | ochre ink `#94651C` (3.1:1 on the hovered parchment, above 3.4 on parchment); ochre `#E0A23A` | the same | the warning icon and amber marks (their words stay `TEXT`); the warning chip's fill, ink words on it |
 | `DANGER`, `DANGER_FILL` (+ `_HOVER`, `_PRESS`), `ON_DANGER` | brick `#892C1C` (5.3:1 on the hovered parchment); madder fill, sheet words | the same | destructive words and icons; madder fills only a danger confirm |
 | `TRACK` | track ink `#766B57` (`TRACK_INK`: 3.4:1 on parchment, 4.4 on the cards) | the same | an unfilled slider or switch track, segment rims: 3:1 on every surface |
-| `EDGE`, `SHADOW`, `BACKDROP` | the pebble shadow (the board's shade `#24493C` at 0.35), the shade at 0.20 (0.28 lifted), sky | pebble shadow, pebble shadow, `#1E1A28` | the pebble's 2 px rim, shadows (the board's shade, never brown or black), a solid backdrop's colour (the transition overlay's fade; the screens outside play stand on the painted backdrop, `PaintedBackdrop`, UI_SYSTEMS.md) |
+| `EDGE`, `SHADOW`, `BACKDROP` | the pebble shadow (the board's shade `#24493C` at 0.35), the shade at 0.20 (0.28 lifted), sky | pebble shadow, pebble shadow, `#1E1A28` | the pebble's 2 px rim, shadows (the board's shade, never brown or black), a solid backdrop's color (the transition overlay's fade; the screens outside play stand on the painted backdrop, `PaintedBackdrop`, UI_SYSTEMS.md) |
 
 The semantic marks differ by lightness as well as hue (ink at L* 20, brick and pine about 35,
 ochre ink 45) and each toast kind has its own icon, so success, warning, danger and state stay
@@ -71,13 +71,13 @@ with `TEXT` words and icons and a `FOCUS` ring inside the picked face.
 | Type | Variations |
 |---|---|
 | `Label` (default: Nunito 400, body 16, text) | `Wordmark` (Nunito 900, 32), `Title` / `H1` (Nunito 800, 32 on the sheet; 22 on the glass leaf, a pebble panel's title, as the mock's drawers are), `Heading` / `H2` / `SectionHeader` / `PanelHeader` (Nunito 800, 22), `Eyebrow` (Nunito 700, 22, soft), `H3` (Nunito 800, 16), `Count` (H3 asking for tabular figures: a count that ticks in place, the table move's 3, 2, 1), `Body`, `Caption` / `RailLabel` (Nunito 600, 14, soft), `BodyState`, `CaptionState`, `Code` (Nunito 700, 22, one px between glyphs: a code read aloud; the room code is lowercase base 36, so its 0 at cap height and o at x-height differ), `CountBadgeLabel` (caption, strong, on the accent), `BodyOnSelected` / `CaptionOnSelected` (body and caption in ON_SELECTED: text on a selected fill), `SkyCaption` (the caption's size in ink: a caption standing on the sky, the title's version) |
-| `Button` (default: the quiet secondary, a pebble on both leaves: parchment with the 2 px rim and the contact shadow, Nunito 700 words) | `Primary` (one per screen: sunflower with ink words, Nunito 800), `Danger` (danger confirm only), `Ghost` (no fill, soft text), `Secondary` (alias of the default), `Framed` (the default with its frame at 3:1 in the track role in every state, for a button on a chip of its own colour: the table move's Stay here), `IconButton`, `IconButtonActive`, `IconButtonDisc` (the icon button on a small parchment disc with a 1 px edge, for a button over a picture: a level card's overflow menu), `Tile`, `ListRow` (a selectable list row, the room's shelf maps: clear at rest with no edge, the hover wash, the selected fill when picked), `Card`, `FoldoutHeader`, `InlineAction` (a quiet action set in a column of words, the map panel's Add details: no side pad so its icon stands on the words' edge, caption size, soft ink at rest and ink under the pointer), `SkyButton` (a labelled tool standing on the sky, the title's Avatars, Settings and Quit game: no fill at rest, ink words and icon, which read 4.5:1 on every mood's sky, paper under the pointer); `LineEdit`: `InlineField` (a field edited in place, the map panel's description and author: no content margins, so its words stand where its label's stood, its well reaching out round them by expand margins), `TitleField` (the same in the `Title` face), `ValueChip`, `FieldError`; `CheckBox`: `CheckInline` (a check at the end of a stacked `PropertyRow`'s label line, Fog and Glow: no room above or below its box, so the line is the label's height, its hover wash reaching out by expand margins); `HSlider`: `SliderOff` (a toggle row's slider while its check is off: the fill and knob in the soft text role, and the row makes it take no input) |
+| `Button` (default: the quiet secondary, a pebble on both leaves: parchment with the 2 px rim and the contact shadow, Nunito 700 words) | `Primary` (one per screen: sunflower with ink words, Nunito 800), `Danger` (danger confirm only), `Ghost` (no fill, soft text), `Secondary` (alias of the default), `Framed` (the default with its frame at 3:1 in the track role in every state, for a button on a chip of its own color: the table move's Stay here), `IconButton`, `IconButtonActive`, `IconButtonDisc` (the icon button on a small parchment disc with a 1 px edge, for a button over a picture: a level card's overflow menu), `Tile`, `ListRow` (a selectable list row, the room's shelf maps: clear at rest with no edge, the hover wash, the selected fill when picked), `Card`, `FoldoutHeader`, `InlineAction` (a quiet action set in a column of words, the map panel's Add details: no side pad so its icon stands on the words' edge, caption size, soft ink at rest and ink under the pointer), `SkyButton` (a labeled tool standing on the sky, the title's Avatars, Settings and Quit game: no fill at rest, ink words and icon, which read 4.5:1 on every mood's sky, paper under the pointer); `LineEdit`: `InlineField` (a field edited in place, the map panel's description and author: no content margins, so its words stand where its label's stood, its well reaching out round them by expand margins), `TitleField` (the same in the `Title` face), `ValueChip`, `FieldError`; `CheckBox`: `CheckInline` (a check at the end of a stacked `PropertyRow`'s label line, Fog and Glow: no room above or below its box, so the line is the label's height, its hover wash reaching out by expand margins); `HSlider`: `SliderOff` (a toggle row's slider while its check is off: the fill and knob in the soft text role, and the row makes it take no input) |
 | `PanelContainer` (default: a `Sheet`) | `Sheet`, `Inset` / `PanelInset`, `PanelElevated`, `PanelBordered`, `KeyChip`, `CodeChip` (the room code: a key chip with 12 / 6 padding), `CardStrip` / `CardStripSelected` (a card's caption strip: clear, or the selected fill when the card is selected), `PictureCard` (a picture on a card of its own, the card's paper and trim at rest: the room's selected map with its name, the title's New map card and map panel), `FieldCue` / `FieldCueLit` (behind a field's words while they read as text: nothing, or the `InlineField` well under the pointer or with the focus), `Chip` (a label over the board: a parchment pebble with its rim on glass, never a black box), `CountBadge` (the accent pill behind a count), `Toast` (every toast and the disconnect banner: one surface, a parchment pebble on glass with ink words, no side stripe; the kind is the icon tinted state, success, warning or danger, and the words); `Panel`: `Badge` (the unsaved dot, in the state role, ink: it says what is, and its item's tooltip says it in words); `TooltipPanel` (every tooltip: an ink chip with cream words on both leaves, 12.7:1), `CardThumb` (a card's thumbnail well: the inset wash, the shape the card clips its picture to; a map with no thumbnail paints its `MapPlaceholder` in it); `ProgressBar`: `ProgressSuccess`, `ProgressDanger` (a finished or failed bar) |
 | `HBoxContainer` / `ScrollContainer` | `PropertyRow` (a sheet's label-and-control row: 16 px gap; `PropertyRow.fit_sheet_row(row)` also sets the 184 px label column), `CardGrid` (a scrolling card grid: a clear panel whose 6 px margins keep a focused card's ring inside the clip), `LibraryGrid` (the title's grid, which runs to the window's left and bottom edges: 24 px at the sides, 12 at the top, 32 at the foot, room for a hovered card's shadow and the focus ring inside it); `VScrollBar` (default: an opaque grabber in the track role, 3:1 on its leaf's surfaces, soft text on hover, text while dragged, on a clear lane; content lists show only that handle, fading in while wanted, through `ScrollBarFade`: UI_SYSTEMS.md "Grid scrolling") |
 
 Focus and selection never share a mark (I1), and a pick has one rule (UI mix round 4): among
 small controls (a `Tile`, a `ToggleChip`, a segment, a rail tool or tab: `IconButtonActive`, the
-`IconRail` chip behind a labelled tab with its word in `RailLabelActive`) it is the ink fill with
+`IconRail` chip behind a labeled tab with its word in `RailLabelActive`) it is the ink fill with
 cream words or glyph; a picked card or row (`Card`, `ListRow`, `CardStripSelected` on a roster
 row) wears an ink ring on its own edge and keeps its ink words, never a dark fill. Focus is the
 double ring 4 px outside, so a focused picked item shows both, apart by shape. Rail keys are ink
@@ -114,12 +114,12 @@ builds them alike:
 
 ## Icons
 
-UI icons are Tabler Icons (MIT, https://tabler.io/icons) normalised for engine tinting and stored in `res://assets/icons/ui/` under their Tabler names (`cloud-rain.svg`; filled variants as `<name>-filled.svg`).
+UI icons are Tabler Icons (MIT, https://tabler.io/icons) normalized for engine tinting and stored in `res://assets/icons/ui/` under their Tabler names (`cloud-rain.svg`; filled variants as `<name>-filled.svg`).
 
 ### Adding an icon
 
 1. Download the outline (and optionally filled) SVG from the `@tabler/icons` package into a scratch folder.
-2. Run the normaliser, which replaces `currentColor` with `#ffffff`, strips `class` attributes and Tabler's invisible hit-box path, and never fetches anything:
+2. Run the normalizer, which replaces `currentColor` with `#ffffff`, strips `class` attributes and Tabler's invisible hit-box path, and never fetches anything:
 
    ```
    python tools/normalize_icons.py <scratch>/outline assets/icons/ui <name>
@@ -133,18 +133,18 @@ The Level Editor toolbar added `folder` (Load) and `upload` (Import JSON) alongs
 
 ### Why literal white
 
-Godot's SVG loader renders `currentColor` as black, and `modulate` multiplies the source colour, so a black icon stays black under any tint. A white source icon takes on whatever colour the theme applies: `Button` theme items `icon_normal_color`, `icon_hover_color`, `icon_pressed_color`, `icon_disabled_color` handle every state with no per-instance code.
+Godot's SVG loader renders `currentColor` as black, and `modulate` multiplies the source color, so a black icon stays black under any tint. A white source icon takes on whatever color the theme applies: `Button` theme items `icon_normal_color`, `icon_hover_color`, `icon_pressed_color`, `icon_disabled_color` handle every state with no per-instance code.
 
-### Standard icon colours
+### Standard icon colors
 
-| Context | Theme item / colour |
+| Context | Theme item / color |
 |---|---|
-| Icon-only buttons | `IconButton` variation: text colour, state on press |
+| Icon-only buttons | `IconButton` variation: text color, state on press |
 | Active rail item or tile | `IconButtonActive` / pressed `Tile`: state |
 | Muted marks (chevrons, slider ticks) | `ThemeColors.of(control, ThemeColors.TEXT_SOFT)` |
 | Drawer tab (single-tab mode) | `ThemeColors.of(control, ThemeColors.ACCENT)` |
 
-Licence text lives in `THIRD_PARTY_LICENSES.md` at the repo root.
+License text lives in `THIRD_PARTY_LICENSES.md` at the repo root.
 
 ---
 
@@ -231,7 +231,7 @@ window's `content_scale_factor` instead, so the virtual canvas shrinks and the U
     is too tall. Its fields share one track: six columns on the 960 sheet (biomes 6 + 3, the
     three sizes on the first three columns at biome width, the six landforms on all six),
     three on the 600 (sizes and biomes three across, landforms two to a biome column).
-  - The input hint bar (`InputHints`) centres in the board the open drawers leave free
+  - The input hint bar (`InputHints`) centers in the board the open drawers leave free
     (`DrawerContainer.free_span`), moves aside only as far as the play HUD's bottom-right
     buttons need (`InputHints.OBSTACLES`), and wraps its row onto a second line when the free
     span is narrower than the row (the measure tool's keys at 720p).
@@ -530,7 +530,7 @@ Reusable controls under `scenes/ui/primitives/`, built in code (no `.tscn`). Eve
 | `TileRow` | Enums with up to ten options (use `columns` beyond five); multi-select toggles | `add_tile(id, label, icon)`, `select(id)` (silent), `selection_changed`, `multi_select`, `tile_toggled`, `columns`, `tile_hovered`, `tile_unhovered`, `photo_icons` (picture icons such as palette thumbnails: own size, untinted) |
 | `TileField` | A captioned, full-width tile row (use instead of set_control(TileRow)) | caption, tiles, overridden, reset_requested |
 | `Foldout` | Advanced or secondary rows | `title`, `expanded`, `body`; children authored in a `.tscn` move into `body`; re-measures wrapping bodies mid-animation; the chevron is `CHEVRON_SIZE` (16 px) square (its `expand_mode` must be set before its size, or the 72 px icon texture wins) |
-| `PropertyRow` | Label + optional check and colour + slider + inline value | `value`, `min_value`, `max_value`, `step`, `show_check`, `show_color`, `show_slider`, `overridden`, `ticks` (`{"value", "icon"}` or `{"value", "label"}`: a word centred on its value), `hint_low`, `hint_high`, `values_visible`, `formatter`, `stacked` (the label and its value on one line over a full-width slider: every drawer slider row), `show_readout` (a stacked row's value shown at all times), `readout_text()`, `strip_words()` (the words under the slider, at least `TICK_LABEL_GAP` 8 px apart), `set_control(control)`, `value_changed`, `reset_requested` |
+| `PropertyRow` | Label + optional check and color + slider + inline value | `value`, `min_value`, `max_value`, `step`, `show_check`, `show_color`, `show_slider`, `overridden`, `ticks` (`{"value", "icon"}` or `{"value", "label"}`: a word centered on its value), `hint_low`, `hint_high`, `values_visible`, `formatter`, `stacked` (the label and its value on one line over a full-width slider: every drawer slider row), `show_readout` (a stacked row's value shown at all times), `readout_text()`, `strip_words()` (the words under the slider, at least `TICK_LABEL_GAP` 8 px apart), `set_control(control)`, `value_changed`, `reset_requested` |
 | `PaneStack` | One-visible-pane content area with crossfade; each pane scrolls with a `ScrollBarFade` bar | `add_pane(id, pane)`, `show_pane(id)`, `pane_changed` |
 | `ScrollBarFade` | A content list's scroll bar as the handle alone, clear at rest, fading in while the pointer is over the list and for `LINGER_S` (0.8 s) after a scroll (drawer panes, Settings tabs, the room; the library grid's own copy is to move to it) | `static attach(scroll)` (or add as a child of the `ScrollContainer`), `show_bar(on)`, `is_shown()` |
 | `LevelCard` | A saved level as a selectable, actionable card (title hub, level picker) | `setup(info)`, `set_selected(on)` (silent; fills the caption strip), static `caption_for(info, now_unix)`, static `initial_of(name)`, `locked`, `begin_rename()`, `selected`, `activated`, `action_requested`, `rename_committed` |
@@ -548,15 +548,15 @@ two leaves); the scripts only pick them by name and draw from roles, so they add
 
 | Primitive | Use it for | Key API |
 |---|---|---|
-| `Pebble` | Every control over play or the desk: the 40 px pill, icon 20 and words centred by Nunito's cap height (0.705 em), count chip and chevron slots | `kind` (`QUIET` Pebble, `PRIMARY` PebblePrimary sunflower, `PICKED` PebblePicked ink fill with cream words, `GHOST` PebbleGhost the outline with ink words for "Got it", a close X, Leave, `DESK` PebbleQuiet on the desk's cream), `words`, `icon_name`, `min_width`, `max_width` (past it an ellipsis, the whole text in the tooltip), `count`, `chevron`, `chevron_down`, `is_cut()`, static `make(text, icon, kind)`; an icon alone is a round 40 px pebble |
+| `Pebble` | Every control over play or the desk: the 40 px pill, icon 20 and words centered by Nunito's cap height (0.705 em), count chip and chevron slots | `kind` (`QUIET` Pebble, `PRIMARY` PebblePrimary sunflower, `PICKED` PebblePicked ink fill with cream words, `GHOST` PebbleGhost the outline with ink words for "Got it", a close X, Leave, `DESK` PebbleQuiet on the desk's cream), `words`, `icon_name`, `min_width`, `max_width` (past it an ellipsis, the whole text in the tooltip), `count`, `chevron`, `chevron_down`, `is_cut()`, static `make(text, icon, kind)`; an icon alone is a round 40 px pebble |
 | `InsetField` | The room code, search: the inset pill with a 2 px soft-ink rim (3:1 on the sheet, parchment and the desk's lightest wood) and an inner top shade, no contact shadow | `search` (a drawn magnifier and its room) |
-| `KeyChip` | A key's letter on an inset chip with a 1 px track rim | `text`, `place_inside(container, anchor, clear_px)` (a corner of its parent, at least 4 px from every edge, never tangent; follows resizes; false and centred when it cannot fit), `is_clear_inside()` |
-| `SeatColours` | A stable colour per seat (`ThemeColors.SEATS`), each at least `MIN_APART` 0.15 in OKLab from the sunflower and ink; the initial in ink or cream at 4.5:1 | static `of(seat)`, `initial_on(fill)`, `contrast(a, b)`, `oklab_distance(a, b)`, `initial_of(name)` |
+| `KeyChip` | A key's letter on an inset chip with a 1 px track rim | `text`, `place_inside(container, anchor, clear_px)` (a corner of its parent, at least 4 px from every edge, never tangent; follows resizes; false and centered when it cannot fit), `is_clear_inside()` |
+| `SeatColors` | A stable color per seat (`ThemeColors.SEATS`), each at least `MIN_APART` 0.15 in OKLab from the sunflower and ink; the initial in ink or cream at 4.5:1 | static `of(seat)`, `initial_on(fill)`, `contrast(a, b)`, `oklab_distance(a, b)`, `initial_of(name)` |
 | `SeatDisc` | A player's disc and initial | `seat`, `initial`, `diameter` (24), static `make(name, seat)` |
 | `Plate` | A player's plate: one width (220), head row 36 (disc, name with ellipsis, count chip, chevron), token rows 34 below an 8 px gap, open or closed | `setup(name, seat)`, `set_tokens(names)`, `open`, `row_cap` (5: past it "and N more" opens the full list), `show_all`, `visible_rows()`, `more_count()`, `open_changed`, `token_pressed`, `more_pressed` |
 | `SegmentPills` | A segmented choice on a card: sheet pills with 2 px track rims, the pick the ink fill with cream words | `add_segment(id, label)`, `select(id)` (silent), `selected`, `segment(id)`, `segment_selected` |
-| `TabPebbles` | A row of pebble tabs (the browser's Add token tabs): every tab a Pebble, the pick PebblePicked. Settings' sections stay a labelled `IconRail`, which carries the three strip picks | `add_tab(id, label, icon)`, `select(id)` (silent), `selected`, `tab(id)`, `tab_selected` |
-| `SettingCard` | One setting: the inset card, 72 tall, 24 in from each side, name (H3) over its one-line sentence (Caption), the control centred on the card's middle | static `make(title, sentence, control)`, `setup()`, `set_control()`, `control` |
+| `TabPebbles` | A row of pebble tabs (the browser's Add token tabs): every tab a Pebble, the pick PebblePicked. Settings' sections stay a labeled `IconRail`, which carries the three strip picks | `add_tab(id, label, icon)`, `select(id)` (silent), `selected`, `tab(id)`, `tab_selected` |
+| `SettingCard` | One setting: the inset card, 72 tall, 24 in from each side, name (H3) over its one-line sentence (Caption), the control centered on the card's middle | static `make(title, sentence, control)`, `setup()`, `set_control()`, `control` |
 | `SheetPanel` | The sheet that stops play: cream, 32 in, a 32 px heading over a 14 px caption, the close X a PebbleGhost | `setup(title, caption, closable)`, `body`, `close_requested` |
 
 The pick rule (one rule, round 3): among small controls (pebble tabs, segments, rail tools, and
@@ -567,12 +567,12 @@ picture, a thumbnail or a paint's crop) and a card (`Card`) pick with an ink rin
 (`PickRingStyle`, built by `picked_inside()`: the rim, a band of the fill, the ring), its words and
 any glyph staying ink. Focus stays OUTSIDE: 3 px of ink outside a 1 px cream gap, 4 px out, so a
 picked control, a focused one and one both picked and focused each read by shape. A focused
-labelled rail item draws its ring outside the whole item (`IconRail.focused_tab_rect()`, its glyph
+labeled rail item draws its ring outside the whole item (`IconRail.focused_tab_rect()`, its glyph
 `RailTabGlyph` with no ring of its own).
 
 The tab strips' pick (the owner on board item 103, 2026-12-01: "A: ink pill"): every tab strip
 marks its pick with the ink pill, round icon and word, cream on it. The Settings sections are a
-labelled `IconRail`, whose `_draw_chip` draws the pill behind the picked item (its first pill on
+labeled `IconRail`, whose `_draw_chip` draws the pill behind the picked item (its first pill on
 the cards' left edge through `SectionRailMargin`); the asset browser's kinds are a native
 `TabContainer` in the theme's own pill tabs. The folder tab on a rule (B) and the sunken well (C)
 were offered beside it and are gone, with `IconRail.PickLook`, `STRIP_PICK` and the
@@ -613,8 +613,8 @@ asserts none, and the gallery's wood pages lay out only the allowed kinds and re
 
 `KeyChip.place_inside` keeps 8 px from every edge (`CLEAR`), less down to 4 (`FLOOR`) on an axis
 that cannot hold 8; a parent too small for the floor is a layout fault: `push_error`, false, and
-the chip stays in its corner (never centred across the edges). A `SettingCard`'s sentence wraps
-between words and the card grows, never an ellipsis. Seat colours are deep enough for a 6.5:1
+the chip stays in its corner (never centered across the edges). A `SettingCard`'s sentence wraps
+between words and the card grows, never an ellipsis. Seat colors are deep enough for a 6.5:1
 cream initial. The switch is 52x28 (a 20 px cream knob 4 px in), flush with its button's right
 edge so a switch card's inset is the slider's 24; the slider a 6 px track and fill with a 22 px
 cream knob ringed in ink. A toast's kind glyph sits on a disc tinted toward its kind's hue (info
@@ -645,7 +645,7 @@ Sky tiles and the Sky preview strip come from `SwatchTextures` (shipped PNGs for
 godot --headless --editor --path . --script res://tools/regen_theme.gd --quit-after 3
 ```
 
-It preserves each theme resource's UID when it has one (captured before saving, restored with `ResourceSaver.set_uid()` after). `project.godot` and the in-play scenes reference the themes by path, so a UID change never breaks them. The switch, check and slider-knob icons are drawn from role colours as SVG in `painted_theme_controls.gd` and stored inside the `.tres`.
+It preserves each theme resource's UID when it has one (captured before saving, restored with `ResourceSaver.set_uid()` after). `project.godot` and the in-play scenes reference the themes by path, so a UID change never breaks them. The switch, check and slider-knob icons are drawn from role colors as SVG in `painted_theme_controls.gd` and stored inside the `.tres`.
 
 ## Motion
 
@@ -653,7 +653,7 @@ The numbers live in `UiMotion` (`utils/ui_motion.gd`), the one place motion is d
 `Constants.ANIM_*` are aliases for the call sites that read them. Principles and bands:
 UI_TASTE.md "2026-11-15 foundation pass". Use `UiMotion.fade_s()` / `travel()` /
 `stagger_step()` / `reduced()` in any new animation so Reduce motion (Settings > Graphics, saved
-`ui/reduce_motion`, plus the OS flag) is honoured: no scale, lift, slide or stagger, only short
+`ui/reduce_motion`, plus the OS flag) is honored: no scale, lift, slide or stagger, only short
 fades.
 
 | Token (`UiMotion`, alias in `Constants`) | Value | Used by |
@@ -671,8 +671,8 @@ fades.
 The theme is one design for both Looks (UI_TASTE.md says why). Remaining work is per screen,
 for the three menu cards (read off the `painter_ui1` captures, 1920x1080). Worst theme bypasses (counts from `tests/ui_bypass_baseline.json`,
 which may only fall): `drawer_container.gd` 12 overrides, `download_queue.gd` / `.tscn` 11,
-`avatar_swatch_row.gd` 7, `title_screen.tscn` 7 overrides and 4 colour literals,
-`help_overlay.gd` 6, `volume_overlay.gd` 4 and `sky_pane.gd` 3 colour literals.
+`avatar_swatch_row.gd` 7, `title_screen.tscn` 7 overrides and 4 color literals,
+`help_overlay.gd` 6, `volume_overlay.gd` 4 and `sky_pane.gd` 3 color literals.
 
 - **Settings (done 2026-11-15, card ui-settings):** the sheet sizes to the canvas (up to 720 x
   760 logical px) and keeps that height across sections; Graphics is split into Look and quality,
@@ -681,7 +681,7 @@ which may only fall): `drawer_container.gd` 12 overrides, `download_queue.gd` / 
   `Caption` under it, each group a quiet Reset, the footer an unsaved/applied line, the header a
   search box. The row table is `SettingsSpec` (docs/UI_SYSTEMS.md "Settings Menu" says how to add a
   row); UI_TASTE T-S1 to T-S5 (the settings pass) are the rules. Group headings use `Heading`, descriptions `Caption`,
-  Reset `Ghost`, the unsaved line `CaptionState`: no colour is set by hand.
+  Reset `Ghost`, the unsaved line `CaptionState`: no color is set by hand.
 - **Map building (authoring):** done by card ui-authoring (2026-11-15; UI_TASTE "2026-11-15 map
   building", UI_SYSTEMS "Map building chrome"): the tool drawer and rail are paper (a one-constant
   glass alternative), a card as tall as its pane, drawn by the `Drawer*` theme variations

@@ -3,7 +3,7 @@ extends GutTest
 ## Card painter-path-first: the first dab of a path in a surface not yet painted on the map. The
 ## path slot map's planes are kept in step while fewer than two path slots are painted
 ## (PainterPathSlotMap.follow), so the second surface's first dab costs its spans; the skirt's edge
-## surface is found in one walk; a picked built surface's mean colour is warmed with its layer
+## surface is found in one walk; a picked built surface's mean color is warmed with its layer
 ## (GroundLayerBinding.prepare). Each gives what the work it replaces gives.
 
 const IDS := ["grass_meadow", "cobblestone", "flagstone", "dirt_road_packed"]
@@ -305,7 +305,7 @@ func test_the_edge_surface_in_one_walk_reads_as_one_walk_a_slot() -> void:
 	assert_eq(TerrainSkirt.edge_surface(empty), _edge_reference(empty), "no weights")
 
 
-# --- the warmed colour ----------------------------------------------------------------------
+# --- the warmed color ----------------------------------------------------------------------
 
 
 func _terrain() -> AuthoredTerrain:
@@ -351,6 +351,6 @@ func test_a_warmed_built_surface_draws_as_a_cold_one() -> void:
 	while binding.is_preparing() and steps < 50:
 		binding.prepare_step()
 		steps += 1
-	assert_true(GroundBroadTint._colors.has(key), "the prepare warmed the colour")
+	assert_true(GroundBroadTint._colors.has(key), "the prepare warmed the color")
 	_paint(warm, surface)
 	assert_eq(_ground(warm), cold_ground, "the same tables, tints and layers as a cold start")

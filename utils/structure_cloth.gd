@@ -4,10 +4,10 @@ extends RefCounted
 ## How far each vertex of a banner, pennant or awning may move in the wind (topic wind_c,
 ## 2026-10-30; docs/systems/structures.md "Cloth in the wind"). procgen draws the cloth as plain
 ## sheets tagged `ornament/banner<k>/cloth` and `ornament/awning<k>/stripe<n>`; the host writes a
-## weight per vertex into the second UV set (x metres of reach from the attachment, y how far the
+## weight per vertex into the second UV set (x meters of reach from the attachment, y how far the
 ## piece leans downwind) and structure_ornament.gdshader moves the vertex by it under the global
-## wind. The weight is derived from the piece's own shape, so procgen needs no change; the colour
-## array is untouched, so StructureGeometry.digest_of (which hashes colours, not the second UV set)
+## wind. The weight is derived from the piece's own shape, so procgen needs no change; the color
+## array is untouched, so StructureGeometry.digest_of (which hashes colors, not the second UV set)
 ## does not move.
 ##
 ## Pure and thread-safe (StructureGeometry.build_one calls it on a worker).
@@ -31,13 +31,13 @@ const CURVE := 1.5
 ## times too fast at the free end and folded the tip into a kink (topic pennantkink, 2026-10-31).
 const PHASE_POW := 1.0 / CURVE
 const PHASE_SCALE := 1.14
-## Shorter than this (metres) a piece has no usable direction and stays still.
+## Shorter than this (meters) a piece has no usable direction and stays still.
 const MIN_EXTENT_M := 0.05
 ## A prop's cloth (tags `prop/<name>/<part>`, procgen ProcgenProps) that moves in the wind, by the
 ## tag path after `prop/`: the market stall's awning (an awning: attached at the post edge, the
 ## free edge moves), its valance and apron (hang from their top edge), and the laundry line's
 ## washing (every piece its own, hanging from the line). The stall's bolts of cloth, a wagon's
-## cover and the scarecrow's coat are cloth in colour only: they stay still.
+## cover and the scarecrow's coat are cloth in color only: they stay still.
 const PROP_MARK := "prop/"
 const PROP_CLOTH: PackedStringArray = [
 	"market_stall/awning",
@@ -67,7 +67,7 @@ static func group_of(path: String) -> String:
 	return ""
 
 
-## The distance (metres) from the attachment that a weight's reach `x` stands for, as the shader
+## The distance (meters) from the attachment that a weight's reach `x` stands for, as the shader
 ## derives it for the ripple's phase (see PHASE_SCALE).
 static func phase_distance(reach: float) -> float:
 	return PHASE_SCALE * pow(maxf(reach, 0.0), PHASE_POW)
@@ -172,7 +172,7 @@ static func _union(parent: PackedInt32Array, a: int, b: int) -> void:
 		parent[maxi(ra, rb)] = mini(ra, rb)
 
 
-## The weight of each of `points` (one piece, or one awning's stripes together): (metres of reach
+## The weight of each of `points` (one piece, or one awning's stripes together): (meters of reach
 ## from the attachment, lean). `awning` takes the attachment as the wall edge (the outward
 ## direction is where the surface falls); otherwise a piece longer than tall is a flag held at the
 ## end with the taller edge, and any other piece hangs from its top edge. `hanging` makes every
@@ -260,7 +260,7 @@ static func _from_distance(
 	return out
 
 
-## The vertical span (metres) of the points whose position along `axis` lies in [from, to].
+## The vertical span (meters) of the points whose position along `axis` lies in [from, to].
 static func _span_at(
 	points: PackedVector3Array, mean: Vector3, axis: Vector2, from: float, to: float
 ) -> float:

@@ -151,7 +151,7 @@ func test_fixed_slots_keep_their_index_and_a_rule_slot_can_become_ground() -> vo
 	assert_eq(second.scree_of[3], 2, "scree still routed to the same slot")
 
 
-func test_overflow_falls_back_by_role_then_colour_and_painted_forces_a_replan() -> void:
+func test_overflow_falls_back_by_role_then_color_and_painted_forces_a_replan() -> void:
 	var colors := {
 		"grass": Color(0.3, 0.5, 0.2),
 		"a": Color(0.5, 0.3, 0.2),
@@ -189,7 +189,7 @@ func test_overflow_falls_back_by_role_then_colour_and_painted_forces_a_replan() 
 	)
 	var the_plan := GroundLayerTable.plan(inputs, full)
 	assert_eq(the_plan.layers.size(), GroundLayerTable.MAX_LAYERS)
-	assert_eq(the_plan.fallbacks.get("near_a"), "a", "nearest ground slot by colour")
+	assert_eq(the_plan.fallbacks.get("near_a"), "a", "nearest ground slot by color")
 	assert_eq(the_plan.fallbacks.get("near_grass"), "", "the base is nearer")
 	assert_eq(the_plan.fallbacks.get("near_rock"), "rock", "a cliff falls back to a cliff")
 	assert_eq(the_plan.biome_layers, PackedInt32Array([BASE, 0, BASE]))

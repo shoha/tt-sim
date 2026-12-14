@@ -305,8 +305,8 @@ func test_a_rule_that_selects_nothing_is_dropped_with_a_warning_on_its_query() -
 
 func test_the_biome_edits() -> void:
 	var model := _model()
-	assert_true(DesignerBiomeEdits.set_ground(model, "cliff", "rock_grey"))
-	assert_eq(DesignerBiomeEdits.ground_value(model, "cliff"), "rock_grey")
+	assert_true(DesignerBiomeEdits.set_ground(model, "cliff", "rock_gray"))
+	assert_eq(DesignerBiomeEdits.ground_value(model, "cliff"), "rock_gray")
 	assert_true(DesignerBiomeEdits.set_ground(model, "cliff", ""))
 	assert_eq(DesignerBiomeEdits.ground_value(model, "cliff"), null)
 	assert_false(DesignerBiomeEdits.set_ground(model, "sky", "x"))

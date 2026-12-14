@@ -62,7 +62,7 @@ func _weight_at(p: Vector2, surface: String) -> int:
 	return _doc.surface_weight(_doc.sample_index(int(s.x), int(s.y)), _doc.surface_ids.find(surface))
 
 
-## How many samples farther than `corridor` metres from the street line (z = 0) differ between the
+## How many samples farther than `corridor` meters from the street line (z = 0) differ between the
 ## weights now and `then`.
 func _differing_outside(then: PackedByteArray, corridor: float) -> int:
 	var count := _doc.sample_count()

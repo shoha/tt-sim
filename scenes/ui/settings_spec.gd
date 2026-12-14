@@ -52,7 +52,7 @@ const TABS := {
 		},
 		{
 			"row": "Look",
-			"desc": "How the board is lit and coloured on your screen: Painted (default) or Classic.",
+			"desc": "How the board is lit and colored on your screen: Painted (default) or Classic.",
 		},
 		{
 			"row": "TokenShading",
@@ -185,7 +185,7 @@ const TABS := {
 			"desc": "Test builds arrive early and may be unstable. Leave off unless you want to try them.",
 		},
 		{"row": "CheckUpdates", "desc_node": "UpdateStatus"},
-		{"row": "Licences", "desc_node": "LicencesInfo"},
+		{"row": "Licenses", "desc_node": "LicensesInfo"},
 		{"row": "AboutCopyright", "note": true},
 		{"row": "CoreCredit", "note": true},
 	],

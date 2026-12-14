@@ -9,7 +9,7 @@ extends RefCounted
 ## Delivered density = packed density * expected keep. Packing is Matern III on a field
 ## of CANDIDATES_PER_BUCKET hashed candidates per bucket, sized by inverting a measured
 ## packing curve (PACKING_TIMES). The keep is the product of every thinning applied after
-## spacing, each modelled the way treecube models it for Geoscatter (pattern_keep,
+## spacing, each modeled the way treecube models it for Geoscatter (pattern_keep,
 ## relation_keep, clump coverage), plus the clearance smaller classes keep around larger
 ## ones. Where a model is measured rather than derived, the measurement is next to it.
 
@@ -28,7 +28,7 @@ const CLUMP_RADIUS_JITTER := 0.25
 ## Clump parents keep this share of the radius apart (treecube: radius * 0.5, so clumps
 ## read as separate tufts without culling a fifth of the parents).
 const CLUMP_PARENT_SPACING := 0.5
-## Clump coverage is modelled as 1 - exp(-gain * x), x = parents * disc area. Poisson
+## Clump coverage is modeled as 1 - exp(-gain * x), x = parents * disc area. Poisson
 ## parents would be gain 1; spaced, four-per-bucket parents overlap less and cover more,
 ## the more so the more they crowd. Measured 2026-09-26 on temperate_forest (membership
 ## averaged on a 0.25 m grid over 60 x 60 m): gain 1.09 to 1.14 at x = 0.4 to 0.5 (sparse
@@ -51,10 +51,10 @@ const CLUMP_SATURATION := 3.0
 ##   angle_jitter_deg each parent's own turn from it, uniform in +-this.
 ##   edge_shrink      the scale lost at the clump rim (ScatterGenerator.CLUMP_SCALE_SHRINK).
 ##   radius_jitter    each parent's radius spread (CLUMP_RADIUS_JITTER).
-##   core_scale       a tuft's width at the clump centre, times its own scale, easing to 1 at the
+##   core_scale       a tuft's width at the clump center, times its own scale, easing to 1 at the
 ##                    rim as 1 - edge^2 (ScatterMass.append_scale); core_height its height there
 ##                    (core_scale when absent); core_height_m caps a grown tuft's height in
-##                    metres (0: no cap); core_hold holds the core's growth out to this share of
+##                    meters (0: no cap); core_hold holds the core's growth out to this share of
 ##                    the reach (ScatterMass.held_edge).
 ##   follow           1: each parent's long axis runs along the nearest zone edge's contour
 ##                    (GroundZones.zone_flow; needs the biome's ground_look).
@@ -727,7 +727,7 @@ static func _packing(density: float, spacing: float) -> Vector2:
 	return Vector2(intensity, minf(1.0, reached / theta))
 
 
-## Expected share of a disc of radius r, centred uniformly in a square of side b, that
+## Expected share of a disc of radius r, centered uniformly in a square of side b, that
 ## lies inside the square: (pi r^2 - 8 r^3 / 3b + r^4 / 2b^2) / pi r^2 for r <= b, and
 ## about b^2 / pi r^2 beyond.
 static func _own_bucket_share(r: float, b: float) -> float:

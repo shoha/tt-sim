@@ -44,11 +44,11 @@ static func world(ground: Callable) -> MapDocument:
 	return doc
 
 
-## A disc pond at `centre` of `radius`, or the rectangle `box` when it is not empty, level at its
+## A disc pond at `center` of `radius`, or the rectangle `box` when it is not empty, level at its
 ## lowest rim, carved in as the editor does. Returns the pond's body.
 static func add_pond(
 	doc: MapDocument,
-	centre: Vector2,
+	center: Vector2,
 	radius: float,
 	depth: WaterBody.Depth = WaterBody.Depth.DEEP,
 	box: Rect2 = Rect2()
@@ -60,7 +60,7 @@ static func add_pond(
 	for z in doc.samples_z():
 		for x in doc.samples_x():
 			var p := doc.sample_to_world(Vector2(x, z))
-			var inside := box.has_point(p) if box.has_area() else p.distance_to(centre) < radius
+			var inside := box.has_point(p) if box.has_area() else p.distance_to(center) < radius
 			if inside:
 				mask[doc.sample_index(x, z)] = id
 	doc.pond_mask = mask
@@ -94,7 +94,7 @@ static func add_stroke(
 	return {"bodies": bodies, "report": report}
 
 
-## A straight line from `a` to `b` with a point every `gap` metres and gaussian position jitter
+## A straight line from `a` to `b` with a point every `gap` meters and gaussian position jitter
 ## `sigma` (seeded; the ends stay).
 static func jittered(
 	a: Vector2, b: Vector2, gap: float, sigma: float, seed_value: int
@@ -194,8 +194,8 @@ static func _plateau(flat: Callable) -> MapDocument:
 
 
 ## What the field and the audit say about `doc`: {"film_run", "bridged_run", "end_near" (event
-## counts), "film_m" (metres of film), "rises", "rise_m", "tiny", "falls", "reaches", "wet"
-## (samples), "perched" (wet samples over 0.3 m deep on the waterline), "field_rise_m" (metres
+## counts), "film_m" (meters of film), "rises", "rise_m", "tiny", "falls", "reaches", "wet"
+## (samples), "perched" (wet samples over 0.3 m deep on the waterline), "field_rise_m" (meters
 ## the field's surface climbs along strokes), "ms" (build time)}.
 static func metrics(doc: MapDocument) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
@@ -239,7 +239,7 @@ static func _wet_count(field: WaterField) -> int:
 	return count
 
 
-## Wet samples over 0.3 m deep with a dry or buried neighbour: water standing proud of its shore.
+## Wet samples over 0.3 m deep with a dry or buried neighbor: water standing proud of its shore.
 static func _perched(field: WaterField) -> int:
 	var count := 0
 	var w := field.size.x
@@ -257,7 +257,7 @@ static func _perched(field: WaterField) -> int:
 	return count
 
 
-## Metres the water surface climbs along each stroke (steps over 1 cm between 0.5 m samples).
+## Meters the water surface climbs along each stroke (steps over 1 cm between 0.5 m samples).
 static func _field_rises(doc: MapDocument, field: WaterField) -> float:
 	var total := 0.0
 	for chain in RiverProfile.strokes(doc.water_bodies):

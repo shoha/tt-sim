@@ -2,11 +2,11 @@ class_name CursorTints
 extends RefCounted
 
 ## The tint of a brush's ring for what it paints: a biome's or a palette surface's mean picture
-## colour, lifted toward white so the ring reads on dark ground too. AuthoringController tints the
+## color, lifted toward white so the ring reads on dark ground too. AuthoringController tints the
 ## Biome and Paint brushes with these; PlayEvents does the same for the GM's live brushes.
 
 
-## The cursor tint of a biome: its thumbnail's mean colour, lifted toward white so the ring
+## The cursor tint of a biome: its thumbnail's mean color, lifted toward white so the ring
 ## reads on dark ground too.
 static func biome_tint(biome_id: String, root: String = PaletteLibrary.DEFAULT_ROOT) -> Color:
 	var thumbnail: Variant = PaletteLibrary.biome(biome_id, root).get("thumbnail", "")
@@ -22,7 +22,7 @@ static func biome_tint(biome_id: String, root: String = PaletteLibrary.DEFAULT_R
 	return mean.lerp(Color.WHITE, 0.4)
 
 
-## The cursor tint of a palette surface: its swatch's mean colour, lifted toward white like
+## The cursor tint of a palette surface: its swatch's mean color, lifted toward white like
 ## biome_tint so the ring reads on dark ground.
 static func surface_tint(surface: String, root: String = PaletteLibrary.DEFAULT_ROOT) -> Color:
 	var albedo: Variant = PaletteLibrary.surfaces(root).get(surface, {}).get("albedo", "")

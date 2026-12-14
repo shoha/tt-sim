@@ -1,10 +1,10 @@
 extends GutTest
 
-## The theme-bypass ratchet (docs/UI_TASTE.md C1, C4, S1, T1, T2, G7): colour literals,
+## The theme-bypass ratchet (docs/UI_TASTE.md C1, C4, S1, T1, T2, G7): color literals,
 ## theme overrides and literal font sizes per file under scenes/ and autoloads/
 ## (tools/ui_audit/bypass_audit.gd says exactly what counts) against the committed
 ## tests/ui_bypass_baseline.json. A count may fall, never rise. On a failure, read the role,
-## variation or constant from the theme instead; a real exception (a 3D colour in a UI
+## variation or constant from the theme instead; a real exception (a 3D color in a UI
 ## script) raises that file's entry by hand, with the reason in the commit message. After a
 ## migration lowers counts, lower the baseline with this one command:
 ## `godot --headless --path D:/dev/tabletop/tt-sim
@@ -28,7 +28,7 @@ func test_no_file_adds_a_theme_bypass() -> void:
 	assert_eq(rises.size(), 0, "theme bypasses above the baseline:\n" + "\n".join(rises))
 
 
-func test_a_colour_literal_counts_and_a_role_does_not() -> void:
+func test_a_color_literal_counts_and_a_role_does_not() -> void:
 	var text := "\n".join(
 		[
 			'var a := Color("#2c1f2b")',
@@ -39,7 +39,7 @@ func test_a_colour_literal_counts_and_a_role_does_not() -> void:
 			"var f := SkyColor(1)",
 		]
 	)
-	assert_eq(Audit.count_text(text, false), {"colour": 2})
+	assert_eq(Audit.count_text(text, false), {"color": 2})
 
 
 func test_comment_lines_do_not_count_in_scripts() -> void:
@@ -60,7 +60,7 @@ func test_overrides_count_in_scripts_and_scenes() -> void:
 		+ "theme_override_constants/separation = 12\n"
 		+ 'theme_type_variation = &"Caption"\n'
 	)
-	assert_eq(Audit.count_text(scene, true), {"colour": 1, "override": 2})
+	assert_eq(Audit.count_text(scene, true), {"color": 1, "override": 2})
 
 
 func test_a_literal_font_size_counts_and_a_constant_does_not() -> void:
@@ -76,18 +76,18 @@ func test_a_literal_font_size_counts_and_a_constant_does_not() -> void:
 
 
 func test_the_ratchet_only_lowers() -> void:
-	var baseline := {"a.gd": {"colour": 3, "override": 2}, "gone.gd": {"colour": 1}}
-	var current := {"a.gd": {"colour": 1, "override": 4}, "new.gd": {"font_size": 1}}
+	var baseline := {"a.gd": {"color": 3, "override": 2}, "gone.gd": {"color": 1}}
+	var current := {"a.gd": {"color": 1, "override": 4}, "new.gd": {"font_size": 1}}
 	assert_eq(
 		Audit.rises(current, baseline),
 		PackedStringArray(["a.gd: override 4, baseline 2", "new.gd: font_size 1, baseline 0"])
 	)
 	assert_eq(
 		Audit.falls(current, baseline),
-		PackedStringArray(["a.gd: colour 1, baseline 3", "gone.gd: colour 0, baseline 1"])
+		PackedStringArray(["a.gd: color 1, baseline 3", "gone.gd: color 0, baseline 1"])
 	)
 	assert_eq(
 		Audit.lowered(current, baseline),
-		{"a.gd": {"colour": 1, "override": 2}},
+		{"a.gd": {"color": 1, "override": 2}},
 		"a rise keeps its baseline, a fall lowers it, a file at zero drops out"
 	)

@@ -1,7 +1,7 @@
 # Performance
 
 Measured findings for tt-sim's renderer, and the procedure that produced them. Read
-this before attempting any rendering optimisation -- several obvious-looking ideas are
+this before attempting any rendering optimization -- several obvious-looking ideas are
 already known dead ends, with numbers.
 
 ## Performance audit 2026-11
@@ -72,8 +72,8 @@ GPU.
 | GPU | Zoom-keyed ground thinning, then a gentler far end (foliagelod, tweaks; board perf-ground-thin: gentler) | -0.64 to -0.67 ms at zoom 20 at half kept; the gentler 2/3 keep is unmeasured (estimate about 0.4) | foliagelod, d711bfb3 |
 | GPU | Foliage and rock mipmaps (foliagelod; board perf-foliage-mips) | -0.20 home, -0.25 eye, -0.42 zoom-out for +5.9 MB | foliagelod |
 | GPU | Skirt shadow ring instead of a shadowless skirt (skirtring; look kept) | costs +0.12 ms home, +0.31 zoom 4 at an edge, +0.29 full zoom-out over the shadowless skirt (the original full skirt: +0.15-0.19, +0.30, +0.55) | skirtring |
-| System | Idle throttle: 15 fps unfocused, 5 fps minimised (sysidle; board perf-idle-throttle) | minimised 0.20-0.22 -> 0.005-0.016 cores | sysidle |
-| System | A new map's first open: swatches and biome colours from the decoded maps (never baked), dialog bakes ahead, strips paint over frames (coldopen) | sheet 8,165-8,188 -> 2,556-2,630 ms; cover settled and lane idle 11,481-11,496 -> 5,885-5,952 ms; dialog first frame 2,790-2,836 -> 158-160 ms; main-thread bakes 10 (about 8.4 s of BC7) -> 0 | f2ba68aa |
+| System | Idle throttle: 15 fps unfocused, 5 fps minimized (sysidle; board perf-idle-throttle) | minimized 0.20-0.22 -> 0.005-0.016 cores | sysidle |
+| System | A new map's first open: swatches and biome colors from the decoded maps (never baked), dialog bakes ahead, strips paint over frames (coldopen) | sheet 8,165-8,188 -> 2,556-2,630 ms; cover settled and lane idle 11,481-11,496 -> 5,885-5,952 ms; dialog first frame 2,790-2,836 -> 158-160 ms; main-thread bakes 10 (about 8.4 s of BC7) -> 0 | f2ba68aa |
 | System | First launch: the title shows at once and the graphics warm-up runs behind it; Host / Join / Resume / play / authoring wait under a progress bar; the warm-up's materials are kept for the session instead of freed (firstlaunch, S6) | exported debug, true cold, n 4: title on screen 22,982 -> 4,646 ms; worst launch frame 3,641 -> 228 ms; time in frames over 100 ms 6,737 -> 1,293 ms; warm-up done 19.3 -> 19.7 s (behind the title); same pixels (mean abs diff 0.248) | afb69e94 |
 | Look | Boot splash: a sharp painted d20 rendered from the model instead of the 400 px icon stretched 2.7x by the engine's default `stretch_mode` (splash; board perf-look-splash-d20) | 2160x2160 PNG, 1.06 MB, 1:1 at 4K; title interactive in an export +70 ms (3,325 -> 3,393 ms median), about 30 ms of it the PNG decode | c8f538d6 |
 | Tokens | Pack idle animation at 30 Hz on screen, none off screen (tokenmesh; board perf-token-anim: 30) | 500 tokens 8.09 -> 0.67 ms headless | tokenmesh |
@@ -117,7 +117,7 @@ dev-run texture numbers did not describe them (fixed by shipping the baked maps,
   pre-pass cost nothing measurable (1.385 -> 1.377 ms).
 - **The shadow tier and casters.** The sun's shadow-map render is 0.06 ms at every tier; the tier
   is a per-pixel cost of the opaque pass.
-- **Boot as a dev-run artefact.** An exported pack reaches the title in 6.4-7.7 s (median 7.4)
+- **Boot as a dev-run artifact.** An exported pack reaches the title in 6.4-7.7 s (median 7.4)
   against the dev run's 9.9 s: boot is a real player cost.
 - **Vsync-bound token loads.** Token loads are frame-bound: with hundreds of tokens alive a frame
   costs 20-25 ms besides the spawn, vsync or not.
@@ -251,7 +251,7 @@ is a decision to measure first.
 | Global shader uniform buffer slots | 262,144 | at least 262,144 | F-foliage-5 |
 | Default shadow quality tier | High | at most High | shadowtier |
 | Default Shadow cascades / Foliage edges | Blended / Smooth | the shipped look | gpuoptions |
-| Frame cap while the window is unfocused / minimised (idle throttle) | 15 / 5 | 15 / 5 | S4, sysidle |
+| Frame cap while the window is unfocused / minimized (idle throttle) | 15 / 5 | 15 / 5 | S4, sysidle |
 | Deflated bytes per scatter row in `map.ttmap` | 7.45 | 11 | mapformat |
 | Inner-ring skirt shaders without shadow reception | 0 | 0 | skirtring |
 | Width of the skirt's shadow-receiving inner ring | 10.48 m | 10.5 | skirtring |
@@ -420,7 +420,7 @@ alone suggests:
 One map-wide AABB per species cannot exploit any of that headroom; splitting into chunks
 is what lets frustum culling discard the part of the footprint the player cannot see.
 
-The map has a literal clearing at its centre: zero surviving scatter instances within
+The map has a literal clearing at its center: zero surviving scatter instances within
 plus or minus 10 units of the origin (16% of the map area), and only 4.8% of instances
 within plus or minus 15 units. The Home camera pose sits in that clearing. So at close
 zoom, chunking culls 100% of foliage where the unchunked build processes all 7,957,006
@@ -443,7 +443,7 @@ at all):
 | 8 | 1885 | 0 / 0 | 0 / 0 | 3 / 586,032 | 831 / 6,143,696 |
 | 5 | 2747 | 0 / 0 | 0 / 0 | 4 / 147,376 | 1193 / 5,310,072 |
 
-The chosen value is **10.0**. The geometric sweep above first favoured it over 25 (barely
+The chosen value is **10.0**. The geometric sweep above first favored it over 25 (barely
 better than unchunked while tripling node count) and over 15 (10 saves 62% more primitives
 at typical play zoom for three more draw calls, which is where players spend their time;
 15 only wins at full zoom-out, where the primitive budget rather than chunking is the
@@ -477,7 +477,7 @@ Home and full zoom-out, each pose sampled within a single run and segmented by t
 
 **Unchunked**, obtained through the real code path by setting the chunk size to 0, which
 `bucket_by_cell` maps to a single bucket per species (this is byte-for-byte the
-pre-chunking one-MultiMesh-per-species behaviour, not a simulation of it):
+pre-chunking one-MultiMesh-per-species behavior, not a simulation of it):
 
 | pose | frame_ms | FPS | visible prims | visible draws | shadow prims | shadow draws |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -500,7 +500,7 @@ What this confirms:
 2. **Chunking is a win at both poses.** Home goes 9.62 -> 8.41 ms, a 1.21 ms / 12.6%
    improvement (104.5 -> 119.6 FPS). Full zoom-out goes 13.42 -> 11.12 ms, a 2.30 ms /
    17.1% improvement (75.8 -> 91.7 FPS).
-3. **The draw-call risk did not materialise, and this reverses the previously stated
+3. **The draw-call risk did not materialize, and this reverses the previously stated
    open risk.** The worry was that roughly 731 extra draw calls at full zoom-out might
    cost more than the primitives they save. Measured, full zoom-out goes from 89 to 1,145
    visible draw calls -- 13x more -- and still gets 2.30 ms FASTER, the LARGER of the two
@@ -612,13 +612,13 @@ materials; it was not isolated on this 14-material scene. Draw calls fell by 2 f
 material sharing.
 
 Related change, same session: the sky-preset cache and the 100 ms live-broadcast
-throttle (`VisualBroadcastThrottle`) were verified behaviourally at runtime rather than
+throttle (`VisualBroadcastThrottle`) were verified behaviorally at runtime rather than
 frame-time measured, since the cost they remove was a one-off re-bake/RPC per edit tick,
 not a steady-state cost.
 
 ### Close-zoom canopy fade (Polish, 2026-10-05)
 
-(History: the view-centre window described here was removed on 2026-11-16, "Canopy window removed".)
+(History: the view-center window described here was removed on 2026-11-16, "Canopy window removed".)
 
 The cause of "the camera cuts into tree canopies at close zoom" was both candidates. The
 camera's offset scaled with the zoom (`_update_camera_offset`), so its near plane (0.001 in
@@ -627,7 +627,7 @@ near the bottom of the frame flat: crowns cut off birch trunks, round bushes sho
 It already does this at the home zoom for the tallest trees at the bottom edge (a 15 m pine
 there is culled whole; `pol_trees` `f_a_z13` against `f_a_z13_back`). Moving the camera
 back along its view axis (`probes/close_zoom.gd back`, same frame) removes the cut and shows
-the second cause: below about zoom 10 the canopies between the camera and the view centre
+the second cause: below about zoom 10 the canopies between the camera and the view center
 fill the frame with leaf cards (`f_a_z6_nofade`).
 
 The fix:
@@ -651,12 +651,12 @@ The fix:
   authoring zoom-out (size 39.3), far 1000 throughout. A token drag through DragController
   resolves to the same ground cell with the old and the new near, and `is_mouse_over_token`
   finds the same token.
-- The foliage shader dissolves the canopies in front of the view-centre ground over a soft
+- The foliage shader dissolves the canopies in front of the view-center ground over a soft
   round window in the middle of the screen (`apply_canopy_fade` in
   `wind_foliage_include.gdshaderinc`, globals from `CanopyFade`), at every play zoom (the
   user approved the fade at home, 2026-10-05): a depth band from 0.5 m in front of the
-  centre ground over 0.35 x size; at play zooms (home to 20) strength 0.9 and a small window,
-  full inside 0.2 x size of the centre ray and gone past 0.55 x size; below home it ramps to
+  center ground over 0.35 x size; at play zooms (home to 20) strength 0.9 and a small window,
+  full inside 0.2 x size of the center ray and gone past 0.55 x size; below home it ramps to
   the close-zoom clearing (strength 1, 0.3 to 0.75 x size) by 0.55 of the home size; past
   zoom 20 it fades away, gone by 30 (authoring's whole-map views show no fade). Chosen by
   eye on the forest and taiga maps against strength 0.55 to 1 and windows from 0.1/0.42 to
@@ -704,7 +704,7 @@ test scene, so `settings.cfg`'s vsync flag is not applied there), Home pose, 2 s
 tokens, B/A/B in one session (branch, main, branch), samples with `elapsed_s` 6-44 (idle)
 and 49-78 (a held drag started through the bridge with edge pan disabled), primitives
 identical across runs (24,543,623 idle, 24,546,111 drag). The GPU was shared with desktop
-applications at 40-70% utilisation throughout, so wall-clock frame time drifted by more
+applications at 40-70% utilization throughout, so wall-clock frame time drifted by more
 than the changes could move it:
 
 | Run | idle frame_ms | idle process_ms | idle camera_update_ms | drag frame_ms | drag camera_update_ms | drag grid_overlay_ms |
@@ -720,7 +720,7 @@ signal: 0.035 -> 0.024/0.025 ms idle and 0.027 -> 0.013/0.015 ms during a drag, 
 across both branch runs, which is the idle-zoom skip. The other changes remove work that
 was demonstrably redundant (per-event raycasts collapsing into one per frame, uniform
 pushes with nothing submerged, ImmediateMesh rebuilds with nothing moved) and were verified
-behaviourally at runtime (drag, drop indicator, water, undo) rather than by frame time.
+behaviorally at runtime (drag, drop indicator, water, undo) rather than by frame time.
 Method note: the log now carries a `process_time_avg_ms` column (main-thread
 `Performance.TIME_PROCESS`, no GPU or vsync wait) appended after the toggle columns; it is
 the column to compare for CPU-side changes when the frame is GPU-bound or vsync-capped.
@@ -807,7 +807,7 @@ trees are now 9,012 / 19,148 / 31,740 per instance, and the map's scatter load w
 19,170,768 to 9,473,704 primitives across the same 52,154 instances.
 
 Measured in one session, `tests/test_play_level.tscn` through the validation bridge,
-1920x1080 pinned via `override.cfg`, vsync off, RTX 3080 idle beforehand (1% utilisation,
+1920x1080 pinned via `override.cfg`, vsync off, RTX 3080 idle beforehand (1% utilization,
 44 C), Home pose (zoom 13.85), 40 s windows, old and new `map.glb` swapped on disk and
 reloaded with R in the same process, A/B/A order:
 
@@ -911,7 +911,7 @@ Two observations from this session that are not about the assets:
   at 0%, and the perf log stopped. No error was printed. Killed and relaunched, the
   identical map, pose and budget then ran clean for 90 s at the default budget, 90 s at
   24M, and through the whole A/B/A after that. Not reproduced, so not diagnosed; noted
-  here so a second occurrence is recognised as a pattern rather than a one-off.
+  here so a second occurrence is recognized as a pattern rather than a one-off.
 - After an R reload in `test_play_level.tscn`, the default-budget density came up lower
   than on the initial load (3.6M visible primitives at the Home pose after reload vs
   5.5M on first load, same map, same budget), for both maps alike. It did not affect
@@ -945,7 +945,7 @@ The main-thread apply stays a few milliseconds because only the rebuilt cells' n
 built and the density budget is re-planned map-wide only when the map is (or becomes) over
 budget; `FoliageBudget.plan` thins every species by one ratio, so over budget there is no
 cheaper correct update than the full re-plan. A cell painted exactly edge to edge also
-regenerates its eight neighbours in full: their instances within one sample step of the
+regenerates its eight neighbors in full: their instances within one sample step of the
 edge read the repainted samples through the bilinear lookup. A brush dab rarely lines up
 with cell edges, so this only matters for rectangular fills.
 
@@ -970,7 +970,7 @@ Fix: authoring loads the whole palette from the moment a map opens
 `AuthoringController._open_async`), and the loading screen waits for the first species
 (at most 2 s) plus three frames, so the one-time mesh compilations land under it; every
 resolved species is drawn once, invisibly, for two frames (`PipelineWarmer`: one instance
-at a thousandth of its size just under the ground at the view centre, a real chunk node so
+at a thousandth of its size just under the ground at the view center, a real chunk node so
 the shadow and cull settings match), which moves the surface compilations to resolve time,
 one species per frame. The rest of the palette resolves in about 4 s at one species per
 frame with no frame over 25 ms after the first two. Real render, 1920x1080, vsync on, GPU
@@ -1163,11 +1163,11 @@ followed (`StructureWarmup`, hitches2 and hitches3), and a player's first run ha
 or pipeline cache yet. `StructureWarmup.warmup_samples()` is now a fourth source of the graphics
 warm-up's samples (`GraphicsWarmup.sample_sources()`): one triangle per structure shader (wall,
 roof, style wall, style roof, pane, ornament, lantern, glow, water; a bare `ShaderMaterial`, since a
-pipeline does not depend on uniform values), the modelled stone (an `ORMMaterial3D` with albedo,
+pipeline does not depend on uniform values), the modeled stone (an `ORMMaterial3D` with albedo,
 normal and ORM textures, triplanar) and the two yard materials (`StructureMaterials.dressing_*`).
 They are built on the BUILD worker, which waits for their pipelines, and drawn in DRAW. The
 vertex layout is the real one: the triangle is made by `StructureGeometry.surface_arrays` (the
-function a building's surfaces use, now public) and the yard layout is vertex, normal, colour,
+function a building's surfaces use, now public) and the yard layout is vertex, normal, color,
 index; `test_structure_samples_have_the_real_layouts` compares both with a built inn. The
 session's own `StructureWarmup` now draws that triangle too: it had no tangent, so the layout it
 warmed was not a building's.
@@ -1237,7 +1237,7 @@ collecting (1.4 s, nothing else runs then) and the compiles.
 
 Dropping samples (idea 2) was probed by taking the whole structure source out at 8 threads:
 4.35 s against 5.7 s, so all 12 structure samples together cost 1.3 s now, and the 12 are 12
-different pipelines (9 shaders, the modelled stone, two yard materials that differ in transparency),
+different pipelines (9 shaders, the modeled stone, two yard materials that differ in transparency),
 so none is a duplicate, and five of the shaders were measured above to cost a 875 to 931 ms frame
 each when left out. Not pursued.
 
@@ -1339,7 +1339,7 @@ The doors were clicked in a real window during a true first launch: exported deb
 fresh user folder and NVIDIA cache per run (the driver wrote its two files there every run),
 1920x1080 windowed, RTX 3080 idle before each run, lane held, one run per case. The clicks are
 `DoorTrace` (`utils/door_trace.gd`, off unless `--boot-trace-doors=<plan>`; loaded only then):
-real mouse events at each control's centre through the window's input path, so the bar's sheet
+real mouse events at each control's center through the window's input path, so the bar's sheet
 takes a click as it would. Steam was not running, so Host, Join and Resume end in the "Steam is
 not running" answer on the title, which is what a player without Steam sees.
 
@@ -1452,7 +1452,7 @@ load's frame budget before its sheet drops (`collect_ahead_async`). `StructureWa
 prebake_surfaces()` puts the planks on the prebake lane at `PRIORITY_AHEAD`, behind the maps the
 load waits for. Nothing in the start-up script graph moved (test_boot_graph unchanged).
 `StructureWarmup.ahead_enabled` is the in-run A/B switch the numbers below use (false is main's
-behaviour). Alternated runs, worst frame in ms:
+behavior). Alternated runs, worst frame in ms:
 
 | When the tool is first opened | Before | After |
 |---|---|---|
@@ -1795,7 +1795,7 @@ material's own albedo, normal and ORM textures at the same tile size and set as
 `material_override` on the 64 chunks. Biome layers are painted straight into the document
 masks and pushed with `update_biome_region`: 1 = the whole map one forest layer, 4 = four
 surfaces (forest floor, pine duff, red sand, alpine grass) in quadrants meeting at the view
-centre, mix = the four in a 1 m checker at half density (the synthetic worst case), 0 = the
+center, mix = the four in a 1 m checker at half density (the synthetic worst case), 0 = the
 layer count forced to 0 (the bare-map path). Broad edge off = the shader hot-swapped
 without its `apply_broad_edge()` call. Two runs of the same job (the StandardMaterial3D and
 0-layer rows from the first, the layer and broad-edge rows from the second, whose 0-layer
@@ -1839,7 +1839,7 @@ hot-swapping the shader, three interleaved repetitions of original / discard / o
 
 -0.32 ms, a quarter of the skirt's cost, and the two captures are bit-identical (every
 pixel of the raw SubViewport equal). In play (fixed shader, painted forest, zoom 20) the
-skirt costs nothing with the camera centred and 0.63 ms (edge, 4.14 vs 3.50 ms) to 0.70 ms
+skirt costs nothing with the camera centered and 0.63 ms (edge, 4.14 vs 3.50 ms) to 0.70 ms
 (corner, 3.31 vs 2.61 ms) panned to the map's edge. What remains is the full ground shader
 over the faded part of the ring; cheaper shading there would change the look, so it stays.
 
@@ -2109,7 +2109,7 @@ cells (scratch jobs `docs/plans/2026-10-11-ground-layers/_g3_perf.json`).
 - The crowded map is not like for like: today drew 8 of its 14 painted surfaces and fell
   back cliff, gravel, pine_duff and cliff_basalt to other slots (warnings in its log); G3 draws
   every surface, so it samples more of them at the many multi-surface pixels.
-- Hot spots for G3b (not optimised in G3): the candidate loops are unrolled over four entries
+- Hot spots for G3b (not optimized in G3): the candidate loops are unrolled over four entries
   with dynamic `layer_tile_m[cl[k]]` and `layer_flags[...]` reads and a compare-and-select merge
   per contribution (five per ground component, up to five components); the two ground
   gathers and the paint gather run at every pixel even where one biome and no paint cover
@@ -2123,7 +2123,7 @@ cells (scratch jobs `docs/plans/2026-10-11-ground-layers/_g3_perf.json`).
 
 G4 replaced the broad edge's two RGBA8 slot maps (two B-spline fetches, then per slot a
 `textureLod` of its layer's last mip) with one RGBA half-float tint map (one B-spline fetch)
-and a per-layer colour uniform. Indicative, same session, same harness as above (RTX 3080, 1920x1080, vsync off,
+and a per-layer color uniform. Indicative, same session, same harness as above (RTX 3080, 1920x1080, vsync off,
 scatter hidden), on `_g4_multi` (the `_g3_multi` recipe: forest + taiga + 14 painted
 surfaces) at home zoom, G3 (df389b1, a `git worktree`) against G4, two samples per run, runs
 alternated G3, G4, G3, G4 (scratch job `docs/plans/2026-10-11-ground-layers/_g4_perf.json`):
@@ -2380,8 +2380,8 @@ first load in a process still has one 590-660 ms frame, Blender maps too.
   chunked (30 vs. 100, this session's re-test on the shipped chunk-10 build; frame time
   5.30 ms vs. 5.27 ms, within noise; shadow draw calls 264 in both cases). **Every caster
   really is already inside 30 units, and the lever does nothing. This is now verified
-  twice.** An earlier version of this entry hypothesised that the first null result was an
-  artefact of unchunked geometry -- one map-wide AABB per species intersecting every
+  twice.** An earlier version of this entry hypothesized that the first null result was an
+  artifact of unchunked geometry -- one map-wide AABB per species intersecting every
   shadow cascade regardless of distance -- and that chunking would unblock the lever. That
   hypothesis was tested directly and is WRONG, not merely unconfirmed: chunking changed
   nothing about the distance lever's effect. What chunking DOES do -- cut shadow-pass
@@ -2404,7 +2404,7 @@ first load in a process still has one 590-660 ms frame, Blender maps too.
   every material it converts or registers.
 
 Grass no longer casts shadows (measured -16% of frame time): Godot runs the shadow
-pass's `fragment()` with the same code as the colour pass (godot-proposals#4443), and
+pass's `fragment()` with the same code as the color pass (godot-proposals#4443), and
 the foliage shader's alpha-cutout `discard` disables early-Z for that draw, so dense
 overlapping grass pays full fragment cost per covered sample. A base-dark/tip-light
 albedo gradient in `WindFoliage.apply_material` replaces the contact darkening the real
@@ -2432,12 +2432,12 @@ All four are avoidable:
 4. **Absolute frame times are not comparable across sessions.** The identical shipped
    configuration, same map, same pose, byte-identical geometry (5,242,617 visible
    primitives every time), measured 8.41 ms in one session, 5.27 ms in a later session
-   with the GPU verified idle (10% utilisation, 47 C, P8), and 123.98 ms while an
-   unrelated game held the GPU at 99% utilisation. The 15x case was caught only because
+   with the GPU verified idle (10% utilization, 47 C, P8), and 123.98 ms while an
+   unrelated game held the GPU at 99% utilization. The 15x case was caught only because
    the foliage-hidden reference sample also collapsed (2.47 ms -> 59.58 ms) with
    primitive counts unchanged -- a uniform slowdown across all content with identical
    geometry means the device, not the code, changed. Practical rule: check GPU
-   utilisation (`nvidia-smi` or equivalent) before measuring, always capture an in-run
+   utilization (`nvidia-smi` or equivalent) before measuring, always capture an in-run
    reference configuration, and compare configurations by their delta against that
    reference rather than by absolute milliseconds.
 
@@ -2736,7 +2736,7 @@ two subtrees), both temporary:
 - **River 2's "untagged 15-19 ms node job" was the probe.** The render job driver
   (`process_priority` -100) ran the river probe's result step (a copy of the heights and a loop
   over every sample) inside the recorded window, 60 quiet frames after the landing. The job now
-  ends the recording first. The real neighbour, the water surface's refresh (field 12-14 ms),
+  ends the recording first. The real neighbor, the water surface's refresh (field 12-14 ms),
   stays under 33 alone.
 
 Same session, windowed `hitch.json` (as round 2, with the probe fix in both arms), main ba9fe9a5
@@ -2785,7 +2785,7 @@ worktree against the branch (worst of 120 frames; frames over 33):
 
 Frames over 33 ms: main 3 and 5, branch 2, 2, 2 (the wall rivers 2 and 3). `ident.json`'s
 digests equal main's at every step. A strip of the first river's frames (rec "shots", clock
-frozen, each shot frame about 600 ms by the readback) shows main's banks turn sand and grey in
+frozen, each shot frame about 600 ms by the readback) shows main's banks turn sand and gray in
 the frame the water appears, the one-task branch's a frame later (green banks for that frame);
 at real frame times the 8-band landing is 2 frames (about 10 ms) after the start.
 
@@ -2816,7 +2816,7 @@ stashed), after = the branch, one run each.
 | stone wall across it | 154 (27.6) | 104 (10.7) |
 | path, release | 202 (25.5) | 162 (20.6) |
 
-Neighbour shading lags the trees by 3 to 8 frames after each edit. The held strokes and the
+Neighbor shading lags the trees by 3 to 8 frames after each edit. The held strokes and the
 river release's worst frame (about 300 ms) are not in the plant landing path and did not move;
 they are the next thing to attribute. A forest-edge capture after the river and the wall is the
 same by eye before and after (every crown toned).
@@ -3229,7 +3229,7 @@ table); and the skirt's `TerrainSkirt.edge_surface`, 9-20 ms and growing with th
   (card painter-path-open, below).
 - `TerrainSkirt.edge_surface` sums every slot in one walk over the edge (1.7 ms).
 - `GroundLayerBinding.prepare` (a picked Paint tile, a biome, the Water tool, a Dress kit) also warms
-  a built surface's mean colour, one step after its uploads, so the retable reads it from the cache.
+  a built surface's mean color, one step after its uploads, so the retable reads it from the cache.
 
 `bench3.json` and `bench4.json` (`tools/render_jobs/local/painter-path-first/`: the same map, dirt,
 then cobblestone picked a second before, gravel picked as the stroke starts, dirt again), interleaved
@@ -3253,7 +3253,7 @@ during round 3, so its numbers are the least clean):
 
 A surface picked a moment before its first dab now costs a frame like any other. Picked in the
 stroke's own frame (the bench driver does this; a hand on the mouse cannot), the first frame still
-pays the new layer's upload and its mean colour (about 22 ms) and the pick's own tool switch, 40-48
+pays the new layer's upload and its mean color (about 22 ms) and the pick's own tool switch, 40-48
 ms. Same bytes: the ten `ident.json` digests equal main's (`today_attrib/path_first/ident_*.txt`);
 `test_painter_path_first.gd` checks the followed slot map against the full pass from no path through
 one, two and three and back, the one-walk edge surface against the walk per slot, and a warmed built
@@ -3644,7 +3644,7 @@ The two levels played one after the other (8 s windows, no tokens), GPU median m
 fewer primitives. The in-run A/B puts at most 0.05 ms of that on the falls mesh; the rest is
 the water itself (eleven bodies against five, 2,869 bed samples against 2,164, so more water
 surface in view, and the water shader is the dearest pixel on the map) plus drift (the falls
-level was measured last, the GPU at 72 C, P0, 83 % utilisation at the end). Not separated
+level was measured last, the GPU at 72 C, P0, 83 % utilization at the end). Not separated
 further.
 
 ### Load time and memory
@@ -3850,13 +3850,13 @@ upload); both are the next targets if a placement needs to go under a frame.
 ### Swap and ford build (2026-10-05)
 
 Profiled headless first (the `_p4d_` forest level's five crossings, medians of 15): the swap's
-largest share was not `moss_split` but the deck field, re-rasterised over every deck on the map
+largest share was not `moss_split` but the deck field, re-rasterized over every deck on the map
 for every placement whatever its kind (3.05 ms for five crossings, a `local_of` and a
 `sample_to_world` through the document's methods per sample); then `moss_split` (0.52 ms for
 the 5.4 m arch, 1.06 for the pier arch). The ford's build was its 280 bar samples' `level_at`
 (10 us each against the river course) and `ground_at` (3 us). Fixes, all byte-identical (the
 parts' and the moss split's digests before and after): the deck field changes only with a deck
-(a placed deck added onto it, `CrossingGeometry.deck_field_add`; re-rasterised when one left or
+(a placed deck added onto it, `CrossingGeometry.deck_field_add`; re-rasterized when one left or
 was rebuilt; untouched for a ford or stones) and reads the grid once (3.05 -> 0.60 ms; adding
 the pier arch 0.35); `moss_split` inline (0.52 -> 0.16, 1.06 -> 0.34); the ford's samples read
 in two batches (`WaterGeometry.grounds_at`, `levels_along`: rivers cut per run of four rows) and
@@ -4038,7 +4038,7 @@ static 293.5-294.5 / video 1,527.2 MB / working set 1,254-1,276 MB (flat), 295.2
 
 ## Phase 6 (rivers past the map edge): pinned performance pass (2026-10-05)
 
-What phase 6 costs: the ground skirt made opaque with a colour fade (it was transparent),
+What phase 6 costs: the ground skirt made opaque with a color fade (it was transparent),
 the per-exit channel patch and water ribbon, `SkirtBackdrop` polling the environment every
 frame, the exit geometry built on the load and refresh workers, and the main thread's
 `apply_river_exits` after a water edit. See `docs/systems/water.md` "Past the map edge".
@@ -4195,7 +4195,7 @@ arrays on the worker (`skirt_mirror_of`, 3.4 ms); the in-place refresh itself is
 (`RiverExitMesh.build`; `systems/water.md` "Past the map edge"). Its first in-game run missed
 every piece: the ring distances, hashed as doubles, gave different keys on the worker and
 the main thread though equal to nine decimals (`cache_check`); they enter the key in whole
-micrometres now, and `cache_check` finds 0 of 4 pieces to rebuild.
+micrometers now, and `cache_check` finds 0 of 4 pieces to rebuild.
 
 | `_p6_perf_exits`, zoom 24 | Before: CPU ms median / worst (n) | After | Worker build, before -> after |
 | --- | --- | --- | --- |
@@ -4517,7 +4517,7 @@ burning tree's materials to `wind_foliage_burn.gdshader`, which keeps its own `v
 (its output is unchanged: the shared include's new uniforms and functions sit inside
 `#ifdef FOLIAGE_PAINTED_LIGHT` blocks). So when a painted crown catches, it switches from the
 lime-to-teal painted shading to the ordinary Burley shading of its flat-toned cards in the same
-frame, a visible step in its colour. Giving the burn shader a painted twin (or the define) is
+frame, a visible step in its color. Giving the burn shader a painted twin (or the define) is
 the fire owner's call.
 
 **Low sun.** `FoliageLight.sun_value()` scales the sun's weight (`foliage_sun.w`, which sets how
@@ -4564,7 +4564,7 @@ Leaf cards popped in and out as the crowns swayed, and zooming in on a pine cut 
 of it. Both came from the edge-on cut: it took the card's face from the swayed position, so a
 card whose facing sat at `foliage_edge_on_band` crossed it with the flutter, and it used the
 perspective ray `normalize(-VERTEX)` under the orthographic orbit camera, whose origin moves in
-with the zoom to a few metres from a tall crown (or behind it, past the canopy near-plane hold).
+with the zoom to a few meters from a tall crown (or behind it, past the canopy near-plane hold).
 Measured on a 100 ft temperate forest new map, wind frozen, share of the half-size frame the cut
 removes: home 1.95%, zoom 5 4.10% (0.25% for the same frame with the camera 60 m back along its
 axis), zoom 3 0.99%. Now every wind variant writes a `rest_view` varying (the vertex's view-space
@@ -4666,7 +4666,7 @@ included).
    - *The look on: 0.13-0.45 ms of the full frame* (grassland 0.25-0.45, savanna 0.13-0.26),
      0.15-0.65 bare (`full_again` / `bare` against the gate off). On grassland mostly the rims
      (0.32-0.54 ms bare at home) and the accent shape's warp (0.29-0.39); the two overlap, since a
-     rim-listed accent's field runs through the warp three times (centre and two
+     rim-listed accent's field runs through the warp three times (center and two
      finite-difference probes), so they do not add. The savanna draws no rims (its rims stay off),
      so its 0.15-0.3 ms bare is the zones, the brush and the light.
 2. **Scatter content: up to 0.51 ms** (savanna z26; +0.24 grassland z26, +0.18 savanna home, none
@@ -4695,7 +4695,7 @@ included).
    own (the restamp in item 3 is the hitch). Card 4b's headless slowest job (0.79 s against
    0.40 s) is one job of nine run serially; in game they run in parallel.
 6. **The bake, once per map open (and per resize, restamp and sun turn).** GPU 0.43-0.54 ms per
-   slot at 1090 px (a 200 ft map: 61 m plus 48 m of margin at 10 texels per metre), 1.42-1.77 ms
+   slot at 1090 px (a 200 ft map: 61 m plus 48 m of margin at 10 texels per meter), 1.42-1.77 ms
    at the 2048 px cap (maps over about 500 ft), measured by rendering the slot every frame with
    measurement on (an UPDATE_ONCE viewport reads 0). CPU: `sync` 0.5-0.7 ms in a play load
    (21-22 ms on a session's first new map); the session's first grass bind 22-49 ms (each grass
@@ -4753,7 +4753,7 @@ bf3a1bb4 rims), and the `ground_std` reference repaired.
 
 **How.** Same machine; jobs `ground_opt_{build,parity,parity_bare,timing}.json` (JOBS.md) on
 `_timing_head_` levels of grassland, road (grassland plus round 20's road), savanna, taiga and
-mixed (taiga with a grassland stroke through the centre), seed 1234. The old code is the
+mixed (taiga with a grassland stroke through the center), seed 1234. The old code is the
 401bbf9e include swapped in through `Shader.code` from a checkout of that one file, inside the
 same run. Timing: no pinned `override.cfg` this time (the job deletes one), vsync off, GPU at P0
 and 97-98 % during the sweeps; the `std` reference read 0.928-0.949 ms in every window of the run,
@@ -4772,7 +4772,7 @@ old side): grassland, road, savanna, taiga and mixed all max channel diff 0, 0 c
 (`png_parity.gd`: 5 pairs, 0 differ). Variants bound: `authored_ground_looked` on grassland,
 road, savanna and mixed, plain `authored_ground` on taiga, and the swap recompiled 4 shaders each
 way. The bake: the same two dabs on the grassland level with the stamp materials kept and with them made
-anew before each stroke (the old behaviour) leave the same MD5 after each dab.
+anew before each stroke (the old behavior) leave the same MD5 after each dab.
 
 | Item | View | Old -> new, GPU ms median (two visits) | Gain |
 | --- | --- | --- | --- |
@@ -4909,7 +4909,7 @@ zone share (each mask 11-12 us), the spacing of mass children (1.1 s savanna) an
 Most of it is GDScript's per-call cost (dictionary lookups, static calls), so the next exact step
 is structural: per-entry constants hoisted out of the per-candidate calls, or the per-candidate
 loop moved to native code. **Inexact, not committed:** the zone weights asked once per 0.23 m child
-bucket instead of per child (the zones vary over metres; it would move some rows, so no).
+bucket instead of per child (the zones vary over meters; it would move some rows, so no).
 
 **Scatter generation, wall clock (ground-opt-cpu2, 2026-10-16).** Two approaches probed against
 each other. *A, the schedule:* in game a new map is 64 one-cell jobs (36 with rows; the edge ring is
@@ -4919,12 +4919,12 @@ the 24-thread Ryzen 9 5900X. Run one after another on one thread (a scratch harn
 game's jobs from a real new-map document, `ScatterRegen.run` per job), grassland's 64 jobs sum to
 15.5 s (slowest 0.48 s) and the dab's nine to 3.0-3.1 s (slowest 0.41 s), so the new map's 5.0 s
 was the sum over 4 slots plus the 0.35 s growth, and the dab three rounds of jobs: both bound by
-the slot count, not by a slowest job. One-cell jobs also redo their neighbours' work (against one
+the slot count, not by a slowest job. One-cell jobs also redo their neighbors' work (against one
 whole-map job: mass parents 5.1x, other species' candidates 2.3x, spacing misses 4.3x), and a
 stroke re-requests its cells every frame, so the jobs it started hold their slots until they
 finish and are then dropped. *B, the candidate:* counted per rejection stage, 140 k of the
 grassland dab's 157 k candidates (carpet alone 98 k) are rejected at the first test, the painted
-density's response: the starting cover paints 0.14 (centre) to 0.6, and ground cover's response
+density's response: the starting cover paints 0.14 (center) to 0.6, and ground cover's response
 lags. Each such reject paid one `ScatterGround` sampler call (normal, rule fields, heights, the
 rule weights, painted surfaces, water, crossings), which the headless bench (density 1, flat)
 never pays. Hoisting and inlining in the mass path (the round's original B) target the bench's
@@ -4943,7 +4943,7 @@ per-candidate costs, a few percent each. Both paid; three exact commits:
   peaked at 7, high-priority at 16), so 6 leaves one for GLB loads; a 4-core machine stays at 2.
 - *Stale jobs stop.* `ScatterRegen.cancel_stale` posts a running job's `Semaphore` once a newer
   request has touched all its cells (its rows would be dropped by `accept` anyway);
-  `ScatterGenerator.cancelled` is checked per species and per bucket row.
+  `ScatterGenerator.canceled` is checked per species and per bucket row.
 
 Exact: the bench's row MD5s of the nine biomes (generate path) unchanged, every cell's rows of a
 new map of each of the nine biomes (one whole-map job, and the 64 one-cell jobs for grassland) and
@@ -5075,7 +5075,7 @@ licks 0.08, the depth melt 0. At zoom 20: ground 0.70 (noise 0.43), flames 0.32.
 **What changed (look-neutral).** The ground term's broad fields (the mask read's warp, the char's
 edge, the dried band's width, the char's drift and blotches, the ash, the breathing's phase:
 about 27 of its 45 value noises) are a pure function of map XZ, so `FireNoiseBake` renders them
-once per map into an RGBA8 texture (`fire_glow_bake.gdshader`, 8 texels a metre, two halves), and
+once per map into an RGBA8 texture (`fire_glow_bake.gdshader`, 8 texels a meter, two halves), and
 `fire_glow` reads them with two fetches; the noises left (tufts, lobes, coal lumps, cracks, the
 drifting bed) run only where their result shows. The flames work out each drawing's tongues,
 bands, lick life, heat and age once per flame in `vertex()`, skip the noise where a noise-free
@@ -5118,11 +5118,11 @@ thread (deterministic per block; the save-reload parity test guards it).
 
 **What changed (look-neutral).** Everything in the ground's fire term that does not change
 with time is baked (`FireNoiseBake`): a static bake (`fire_ground_bake.gdshader`, three RGBA8
-tiles at 8 texels a metre, worked out from the mask, the flames' heat and pool rasters and the
-broad noise: the burn, the dried band, the char's colour weights, the ash, the pools, the
+tiles at 8 texels a meter, worked out from the mask, the flames' heat and pool rasters and the
+broad noise: the burn, the dried band, the char's color weights, the ash, the pools, the
 crowding, the cracks' strength, the breathing's phase), redrawn on each refresh only over the
 region its blocks reach (the viewport is never cleared; a ColorRect per tile covers the dirty
-texels), and a fine noise bake (`fire_glow_bake.gdshader`, 16 texels a metre, once per map: the
+texels), and a fine noise bake (`fire_glow_bake.gdshader`, 16 texels a meter, once per map: the
 tufts, lobes, coal lumps and cracks). Both hold the thresholds' arguments, not their results,
 so every edge keeps its width; the ground does one fetch where nothing burns and four where it
 does, then the thresholds, the drifting bed (one warped noise), the breathing and the specks.
@@ -5142,7 +5142,7 @@ by `bake_before`), at firefeat_look's views, full frames (`--full`), main agains
 | Night home | 0.053 | 0.355 | 47 | 0.065 % | 0.002 % |
 | Sunset z20 | 0.042 | 0.301 | 47 | 0.043 % | 0.002 % |
 
-The fine bake's spacing, pixels over 8: 8 a metre (3.9 MB) 0.12-0.26 %, max 91-127; 12 (5.1 MB)
+The fine bake's spacing, pixels over 8: 8 a meter (3.9 MB) 0.12-0.26 %, max 91-127; 12 (5.1 MB)
 0.07-0.12 %; 16 (6.8 MB, chosen) above; the static bake at 16 too (15.5 MB) 0.02-0.04 %. The
 diffs that remain are single-pixel traces along crack and coal-lump edges; at 4x gain the
 ground shows nothing else. The stroke-time partial redraws against a whole re-bake, and two
@@ -5221,17 +5221,17 @@ primitives) before trusting a number. Two mechanisms, from the code:
 - Home after the widest zoom lands south of the fire (429 objects against 471). The game's
   `CameraController._reset_camera_to_home()` clamps the home position with
   `_clamp_position_to_bounds()` at the camera's size when Home is pressed; from 0.6 of the
-  map-fitting size (`RECENTRE_START`; about 31 on 200 ft) `recentre_weight` narrows the pan range
-  onto the map centre, so at the widest zoom the tween goes to the centre and the zoom then eases
+  map-fitting size (`RECENTER_START`; about 31 on 200 ft) `recenter_weight` narrows the pan range
+  onto the map center, so at the widest zoom the tween goes to the center and the zoom then eases
   back to home's size there. Pressing Home from the whole-map view does not return to the home
   framing in play either. Game camera code; reported, not changed. From home's own size, zoom 8,
   20 or 30 the clamp is a no-op.
 - Zoom 20 after zoom 8 lands elsewhere (712 objects against 732). The probe (`fire.gd _view`) sets
   `_target_zoom` and places the holder at once from `_get_view_center_ground_offset()` at the
   current size, but the camera's offset scales with its size (`_update_camera_offset`, along a base
-  offset that is not exactly the view axis), so the screen centre's ground point moves while the
+  offset that is not exactly the view axis), so the screen center's ground point moves while the
   zoom eases in, by an amount that depends on the size it started from. The cursor sits at the
-  SubViewport's centre (960, 540 of 1920x1080, logged), so zoom-toward-cursor adds nothing.
+  SubViewport's center (960, 540 of 1920x1080, logged), so zoom-toward-cursor adds nothing.
   Logged holder positions repeat exactly: home (0, 0, 0) at 13.85, zoom 20 after home (3.20, 0,
   0.20) at 20.0, on both maps and under both skies.
 The timing jobs now take home and zoom 20 first and zoom 8 and the widest last (`fire_perf_play`
@@ -5277,7 +5277,7 @@ whole night home: on 3.974 / 3.981, ground off 3.508 / 3.509); between runs the 
 pose differs (third day home 0.064 and 0.190), so the cause is per process, not window noise.
 Not explained: the sim bake's SubViewport is `UPDATE_DISABLED` outside a refresh by design, but
 whether it redraws during the windows and how much the ground overdraws were not checked; a
-per-process pipeline state (Godot's ubershader fallback before a specialised pipeline compiles)
+per-process pipeline state (Godot's ubershader fallback before a specialized pipeline compiles)
 is a candidate, unverified. A per-term profile at whole night home (`fire_ab.gd patch`) is the next
 step.
 
@@ -5354,7 +5354,7 @@ ms there); a peer sees it about 170 ms later. The game's glow is 0.2 ms a frame 
 Plants appeared only after a biome brush lifted: the first grow-in came 0.95-1.10 s after a dab's
 press (held 0.5 s) and 1.41-1.65 s after a 1 s stroke's. Cause, from per-cell timelines
 (`tools/render_jobs/probes/brush_latency.gd`): the brush re-requests its cells every frame, so
-latest-wins cancelled every job under it, and only the jobs taken at release landed; those take
+latest-wins canceled every job under it, and only the jobs taken at release landed; those take
 500-800 ms of worker time in a painted cell (a grassland cell under a forest dab: 780 ms
 single-threaded, of which the grassland's ground cover is 750 and every large, medium and small
 species 1-3 ms). The fix (`ScatterRegen` "Live cells", `docs/systems/scatter.md`): a stroke's
@@ -5562,7 +5562,7 @@ with the frame read-back) ran 27-37 ms frames median on both sides.
 What it is and why: `TokenGhost` draws a token that foliage, trunks, rocks or walls cover a second
 time as a translucent silhouette (`shaders/token_ghost.gdshader`, a `material_overlay` on every mesh
 of the token, depth test off, kept where the depth buffer says something stands at least 0.5 m in
-front). It replaced the screen-centre canopy window as the way to see tokens in heavy foliage:
+front). It replaced the screen-center canopy window as the way to see tokens in heavy foliage:
 the window (`CanopyFade`, now Settings > Canopy fade, default off) follows the camera, which
 players found disruptive. Settings > Graphics > Token ghost, default on.
 
@@ -5578,7 +5578,7 @@ with it; temperate forest 9.73 and 9.96 without, 10.03 and 10.05 with: +0.1 to 0
 calls: +576 for 32 tokens (18 each, 5 meshes), 930 to 1506 on taiga and 1162 to 1738 on
 temperate forest; primitives +178k. The draw-call plan: the frustum already culls the overlays of
 off-screen tokens; above `TokenGhost.BUDGET_TOKENS` (16) on-screen tokens the extra ones go
-undressed, the selected or hovered first, then those nearest the screen centre (checked every
+undressed, the selected or hovered first, then those nearest the screen center (checked every
 0.5 s by `VisualEffectsController`, no per-frame cost within the budget): +288 draw calls at 32
 tokens (1218 and 1450), GPU time within noise of the uncapped run. Not done: dressing only
 tokens a CPU ray finds under a crown (saved nothing in forests; the ghost also serves rocks and
@@ -5586,7 +5586,7 @@ walls) and dropping the foliage half of the occlusion fade (it stays; its settin
 
 Rules: no ghost on a token hidden from players, on one the water hides (its SubmergedMarker is
 the cue) or on a loading placeholder; a dragged token keeps it; a multi-material pack token ghosts
-in its first material's colour. The shader is in `GraphicsWarmup.COVERED_SHADERS`. Only Forward+
+in its first material's color. The shader is in `GraphicsWarmup.COVERED_SHADERS`. Only Forward+
 was run; `hint_depth_texture` is also available on Mobile, not checked.
 
 ### Token ghost: self-occlusion fix (2026-10-24, topic ghostself)
@@ -5597,7 +5597,7 @@ front an occluder, but the buffer cannot say whose surface it is: a large token'
 of its own far legs by more than 0.5 m, counted. (A 0.5 m avatar never reached the threshold.)
 
 Fix, the analytic bound (no extra pass, no extra draw call): `TokenGhost.body_bounds` takes the
-token body's bounding cylinder (centre, horizontal radius to the farthest corner so a turn does
+token body's bounding cylinder (center, horizontal radius to the farthest corner so a turn does
 not change it, half height; the union of every mesh AABB in the body's frame) and `_set_bounds`
 hands it to each mesh's overlay in that mesh's own space (`bound_center`, `bound_extent`,
 `bound_up`: the body's up axis in mesh space, whose length through MODEL_MATRIX is the body's
@@ -5814,7 +5814,7 @@ indicative; CPU microseconds are less affected by the GPU than frame times):
   with 63 percent of the calls writing, because the test moves the sample position and clock
   hard) 9.6 microseconds per call; in play one frame in six at most (the 0.1 s interval) and a
   steady wind writes nothing.
-- **Amortised cost per frame** about 1.8 microseconds (0.0018 ms), against the 0.05 ms aim.
+- **Amortized cost per frame** about 1.8 microseconds (0.0018 ms), against the 0.05 ms aim.
   The whole `_process` (emitter positions, extents and AABBs, which existed before) is about
   6 microseconds.
 - **Counts and draws.** Rain 1000, snow 600 and streaks 200 particles as before; no node, mesh,
@@ -6007,7 +6007,7 @@ whether the ground re-tables, and `warm_report`, which prints `StructureWarmup.l
 unit's process frame and main-thread ms). Round 2's map, pose and settings; shared RTX 3080 at 35 to 40
 percent and P3 before each run. One run of the round-2 code (with the logging added) and three after it,
 back to back; idle median 4.7/4.2 ms (start/end) in all four runs and idle worst 9 to 12.6 (the noise
-floor, about 11), so no drift. Run 2 split each draw into a colour pass and a shadow-only pass (worse:
+floor, about 11), so no drift. Run 2 split each draw into a color pass and a shadow-only pass (worse:
 worst 36 ms, jank 178; reverted); the table's after is run 3. The warm-up cannot be A/B'd in one run (a
 shader compiles once per process), so the before and after are separate runs; the Clear fix was also
 seen in-run (`paint_split` against the real Clear, below).
@@ -6029,7 +6029,7 @@ whole map (68.7 ms on the 300 ft map) instead of the dressing's rectangle (6.2 m
 nothing anywhere (the trim drops only trailing slots without paint), so every tint the mirror holds is
 unchanged; the check now compares the common prefix. `tests/unit/test_build_hitches3.gd` trims a slot and
 checks the mirror is the same image, updated in place, with the bytes and tint table a fresh terrain
-builds; a recoloured kept slot still rebuilds. What is left of the gap to another Clear (71 against 53 ms)
+builds; a recolored kept slot still rebuilds. What is left of the gap to another Clear (71 against 53 ms)
 is the re-table itself (ground update 21.7 against 11 ms) and the trim's whole-map slot count (take-back
 45 against 34 ms).
 
@@ -6046,7 +6046,7 @@ next frame or the next `prepare`. The open now has no frame over 35 ms and one o
 target is not met: what is left is one unit per frame, the compile of one shader (plaster 29.7 ms, thatch
 20, masonry 16.7) or the first draw of one (26 to 32 ms frames), and neither can be split on the main
 thread in Godot 4.7's renderer (the shadow-only split showed the shadow pipelines are cheap: the cost is
-the colour and depth pipelines of the first draw).
+the color and depth pipelines of the first draw).
 
 Not done. The 72 ms frame of a cold first place (5 frames after the add; still not identified) and an
 async `ProcgenSettlement.place` (21 to 25 ms) were not attempted (budget).
@@ -6149,7 +6149,7 @@ returns 0 (`eye_light_weight`), not measured separately. The same card widened t
 ### Near grass at the eye (topic eyegrass, 2026-11-03)
 
 The near-grass term (`docs/lighting-and-environment.md` "The eye view's near grass": thinning by
-shrinking tufts into their foot, colour, taper; vertex and fragment work on grass only, eye pass
+shrinking tufts into their foot, color, taper; vertex and fragment work on grass only, eye pass
 only) measured in-run against itself switched off (`CanopyFade.eye_grass_enabled`, `eye_perf.gd`
 variant `grass`; job `eyegrass_perf`, the pinned procedure above, 4 rounds of 90 frames, debug
 build, GPU shared with nothing else known running). GPU ms, ship / off:
@@ -6207,7 +6207,7 @@ and 4K = the world viewport resized in-run. "Before" is the old path rebuilt in-
 (`gshader` spec `authored_ground.gdshaderinc#GROUND_LOOK,GROUND_PREPASS_FULL`, `gprio` -1 for the
 old order). Noise floor: the same configuration twice in a run, 0.002 ms; drift 0.99-1.07.
 
-Engine behaviour (probe shader: a 192-step hash loop feeding one output, swapped onto the
+Engine behavior (probe shader: a 192-step hash loop feeding one output, swapped onto the
 ground; pre-pass ms at home with SSAO): none 0.57, ALBEDO 0.58, AO 0.57, light() varying 0.57,
 BENT_NORMAL_MAP 0.56, NORMAL 1.00, ROUGHNESS 0.99, NORMAL_MAP 0.99; SSAO off all 0.44. The loop
 cost 0.30 ms in the opaque pass in every case.
@@ -6239,7 +6239,7 @@ constant ambient roughness (0.85 in that run; the full roughness in the pre-pass
 home, 0.18 steep), the max is the ambient on the interpolated normal. Half-size before/after pairs
 at home and the steep face show no difference to the eye. render_priority is pixel-identical (max 0).
 
-Verification run (a blaze laid across the map centre; flames, foliage and particles hidden;
+Verification run (a blaze laid across the map center; flames, foliage and particles hidden;
 `Engine.time_scale` 0 and the fire lights frozen, so the same configuration twice differs by 0 on
 every view). The light() replica with the normal still written is within 1 level under the fire's
 omni lights, the low sunset sun and the set night sun as under the day sun, so fire light needs no
@@ -6280,7 +6280,7 @@ High, MSAA off; 100 ft temperate_forest_summer_s1, valley, seed 1234). "Before" 
 rebuilt in-run without the render mode (`gshader` `authored_ground.gdshaderinc#GROUND_LOOK`).
 Noise floor: the same configuration twice 0.00-0.05 ms. Views: home; zoom 4 framed on the middle
 of an edge; full zoom-out (the skirt rasterizes 83 % of the screen, 30 % at home, 5 % in the
-eye view); the eye view at the map centre.
+eye view); the eye view at the map center.
 
 | View | Before | After | Saved | Skirt cost before -> after (vs hidden) |
 |---|---|---|---|---|
@@ -6291,7 +6291,7 @@ eye view); the eye view at the map centre.
 
 What the skirt's cost is, at full zoom-out in a first run (probe defines on the include, since
 removed): the skirt 1.19 ms; its texture work with the normal and ORM fetches dropped -0.04 to
--0.10; no texture work at all (the layer's mean colour) -0.20; every fragment discarded right after
+-0.10; no texture work at all (the layer's mean color) -0.20; every fragment discarded right after
 the fade -1.18 (rasterizing the ring and the fade's noise cost 0.03); shadows off -0.58, and -0.61
 with the albedo-only blend too. So a baked or simplified skirt blend buys little: the rest of the
 skirt's cost is the engine's per-pixel lighting (ambient, SSAO, light loop) on a lit material. An
@@ -6341,7 +6341,7 @@ old skirt at full zoom-out (4 rings: 0.13, 2 rings: 0.39) and shadows that reach
 visible ground past the edge (the fade starts at 3.1 m).
 
 **Look** (1080p captures, foliage and particles hidden, a sun pitched to -12 and -25 degrees
-travelling across the +X edge, three 13 m tree-like casters 1.5 m inside the edge; the casters'
+traveling across the +X edge, three 13 m tree-like casters 1.5 m inside the edge; the casters'
 shadows are 61 m and 28 m long). Levels of 255, ring against `full` (the pre-audit skirt), 3 rings:
 edge views at three yaws max 4 to 6, mean 0.013 to 0.021; full zoom-out at two yaws max 8, mean 0.017;
 sun -25 full zoom-out max 14, mean 0.095 (the tips of the long shadows beyond 10 m, where the
@@ -6372,7 +6372,7 @@ from 32 to 256 tokens (`OcclusionFadeManager.MAX_TOKENS`, a CPU bound, see below
 **How.** RTX 3080, idle before the run (P8, 4 %); the `perfaudit-tokens` harness map (new map,
 `temperate_forest_summer_s1`, 100 ft, seed 1234, home pose), 1920x1080 world viewport, vsync off,
 `max_fps` 0, default graphics (SSAO on, lo-fi on, shadow quality High), wind frozen, launched with
-`--gpu-profile`. Tokens on the harness's 1.25 m grid round the centre (pack = Beasts pack animals,
+`--gpu-profile`. Tokens on the harness's 1.25 m grid round the center (pack = Beasts pack animals,
 avatar = AvatarPresets figures). One run, an in-run A/B by hot-swapping the include's
 `ShaderInclude.code` (and re-setting each dependent `Shader.code`): `old` (the include before the
 tiles), `new` and `new2` (the tiles; two windows of one configuration = the noise floor), `new_noshadow`
@@ -6435,7 +6435,7 @@ on its own lean variant, `shaders/wind_foliage_ground.gdshader` and its no-AA tw
 in `apply_material`, kept across the antialiasing swap by `META_GROUND`). Lambert, no specular
 lobe, no ORM or normal map fetch, no backlight, and none of the canopy fades' inputs (rest
 position, authored wind phase, eye light). Kept: the sun and its cast shadow, the ambient and SSAO,
-the base darkening, the ground look's tuft colour and the eye view's near grass. The cards'
+the base darkening, the ground look's tuft color and the eye view's near grass. The cards'
 normals all point up and they carry no ORM or normal map, so the dropped terms showed nothing.
 Painted ground cover (`FoliageLight.is_painted`) keeps the painted shader: in
 `_build_shader_material` painted wins over ground.
@@ -6562,7 +6562,7 @@ GPU A/B (6 rounds) read 3.907 capped against 3.986 authored (ref again 3.964, no
 Daisy pixels that stand in a shadow (the ground around them dark), luminance in shade over lit, by
 strength (0 authored, 0.35, 0.65, 1.0): close view 0.85, 0.79, 0.72, 0.60; home view 0.86, 0.79,
 0.72, 0.60; slab frame 0.84, 0.77, 0.69, 0.56. Share of them below 0.75: 0, 12-29, 75-92, 78-90 %.
-0.65 reads clearly shaded and keeps a cool lilac; at 1.0 the petals dull to a grey-lilac.
+0.65 reads clearly shaded and keeps a cool lilac; at 1.0 the petals dull to a gray-lilac.
 
 ## Painted forest cost (card painter-perf-forest, 2026-11-14)
 
@@ -6636,7 +6636,7 @@ What each card moved (Painted ms, same run, on versus off or old versus new):
 | strokes | dropped marks build nothing, one triangle a stroke | -0.11 | -0.16 | -0.10 | -0.19 | -0.12 |
 
 The cull is on with `view_margin` 1.0 m plus 8 px of the stroke's pixel size past the masses' own
-box (`tree_tex` texels 5 and 6; the margin sweep at tokens summer cost about 0.4 ms a metre). Its
+box (`tree_tex` texels 5 and 6; the margin sweep at tokens summer cost about 0.4 ms a meter). Its
 margin is not a proven bound on stroke reach; it rests on cull-on equal to cull-off at 0.5 m in five
 forest views and the village. `view_cull` 2 draws only the culled trees (a diagnostic).
 The shadow card's 6x3 spheres (`PainterTreePack.ELL_SEGS` x `ELL_RINGS`, inflated by `ELL_FIT` 1.146
@@ -6650,7 +6650,7 @@ stroke vertex stage early (taken on the quad block, before the hoist and the tri
 | part of the stroke vertex stage | ms |
 |---|---|
 | derive from the data textures | 0.70 |
-| tone and colour | 0.34 |
+| tone and color | 0.34 |
 | token window | 0.28 |
 | wind and placement | 0.22 |
 | quad placement | 0.22 |
@@ -6765,7 +6765,7 @@ Dead ends (each measured; do not retry without new evidence):
   at the provoking vertex, constant-folded shader variants and a one-round prefetch of the derive's fetch
   chain: -0.00 to -0.09 ms, inside noise at forest tokens, forest home and taiga home. The provoking
   vertex is NOT the first one (UV 0,0) on this GPU and driver: do not rely on a vertex index for flat
-  varyings without testing (the coloured-vertex trial showed the strokes red).
+  varyings without testing (the colored-vertex trial showed the strokes red).
 - Compacting by rank (rows coherent for the level, density and thin tests, the roots' per-root
   back-face and burial tests incoherent): net +0.10 ms.
 - CPU-baking the burial bits before the pack-time list existed (about 0.1 to 0.7 s a tree by estimate for
@@ -6934,9 +6934,9 @@ a separate mechanism and stayed until it too was removed (next section).
 
 ## Canopy window removed (card painter-canopy-remove, 2026-11-16, look-pending)
 
-Owner decision 2026-11-16 (review board `d_canopy`, "Remove it"): the view-centre canopy window
+Owner decision 2026-11-16 (review board `d_canopy`, "Remove it"): the view-center canopy window
 (Settings > Canopy fade, default off, `CanopyFade.enabled`, `strength`, `shape`, the globals
-`canopy_fade_centre` and `canopy_fade_shape`, the per-frame ground ray, the eye view's focus window,
+`canopy_fade_center` and `canopy_fade_shape`, the per-frame ground ray, the eye view's focus window,
 the `apply_canopy_fade` and `tree_fades` window branches in both looks) is gone. The brush window,
 the Village tool's cut and the eye view's near fade (all separate, authoring or eye-view only) stay,
 so `CanopyFade.live()` stays for them: a play view never raises one, so the painted trees' crown
@@ -7340,7 +7340,7 @@ screenshot at Low showed the soft-shadow tap hatch (`docs/lighting-and-environme
 real 1920x1080 window (world viewport 1920x1080 logged in every run), vsync off and `max_fps` 0 at
 runtime, the player's graphics settings (SSAO on, MSAA off, lo-fi on, 8M foliage budget). Map: a new
 map, `temperate_forest_summer_s1`, 100 ft, seed 1234, valley. Two poses: home (zoom 13.85) and zoom 4
-centred on the computed crown shadow of an 11.7 m tree. An in-run A/B per pose: 6 rounds (the first
+centered on the computed crown shadow of an 11.7 m tree. An in-run A/B per pose: 6 rounds (the first
 discarded), each round the reference (Low), the ten configurations (order rotated each round,
 reversed on odd rounds) and the reference again; 30 settle plus 90 measured frames per
 configuration. Each number is the median of the 5 round medians, with their range. Drift
@@ -7396,7 +7396,7 @@ a probe then reads them each frame with `get_captured_timestamps_count`,
 `get_captured_timestamp_name` and `get_captured_timestamp_gpu_time` (nanoseconds), summing the
 interval to the next timestamp by name. The flag also prints a one-second GPU PROFILE to stdout. The
 probe was a one-use job (not in the repo); `probes/eye_perf.gd`'s `perf` action is the committed
-neighbour with the same in-run A/B loop, to which the timestamp read adds about 30 lines.
+neighbor with the same in-run A/B loop, to which the timestamp read adds about 30 lines.
 
 ## Shadow cascades and foliage edges (topic perfaudit, card gpuoptions, 2026-11-09)
 
@@ -7407,7 +7407,7 @@ jobs with `--gpu-profile`, `probes/perfaudit_gpu.gd` (knobs `blend`, `cascades`,
 from `perfaudit_gpu_knobs.gd`), 6 rounds, first discarded, 20 + 60 frames, wind frozen, nvidia-smi
 idle before each run; median of round medians against the mean of the two base readings (drift
 0.97-1.05). Map: new 100 ft temperate_forest_summer_s1, valley, seed 1234; shadow tier High, SSAO
-on. Home = zoom 13.85 orbit, MSAA off; eye = map centre, yaw 45, MSAA 4x (shipped).
+on. Home = zoom 13.85 orbit, MSAA off; eye = map center, yaw 45, MSAA 4x (shipped).
 
 **Shadow cascades** (`ShadowCascades`, beside Shadow quality): Blended (four splits, blended: the
 shipped sun), Unblended (four splits, `directional_shadow_blend_splits` off), Single
@@ -7436,7 +7436,7 @@ shipped sun), Unblended (four splits, `directional_shadow_blend_splits` off), Si
 Antialiasing setting, or the eye's 4x) the wind materials take their antialiased twins, which write
 `ALPHA_ANTIALIASING_EDGE`; Godot then classes them as transparent, so the foliage draws in the depth
 pre-pass and the transparent pass (0.89-1.03 ms) instead of the opaque pass (where it costs
-0.40-0.48 ms more). It is drawn once for colour, not twice; the transparent draw is the dearer one.
+0.40-0.48 ms more). It is drawn once for color, not twice; the transparent draw is the dearer one.
 Fast keeps MSAA and puts the foliage on its plain-cutout twin.
 
 | View | Base | Fast | Trees only plain | Cover only plain |
@@ -7542,7 +7542,7 @@ Scatter, props and mass anchors are binary integer columns on a 2^-10 m grid (`M
 `docs/systems/map_document.md` "Rows as binary"); the board answered "binary". Lossless for the
 rows the generator makes (they were already snapped; the grid moved from 6 decimals to 2^-10 so
 every value is an exact float32), at most 0.49 mm and 0.2 degree for a row built by hand. No look
-changes intended: the instance transforms move by under a millimetre and 0.1 degree, and the
+changes intended: the instance transforms move by under a millimeter and 0.1 degree, and the
 generated row count shifts by a few instances per 85,000 (84,919 to 84,911 at 320 ft; the
 coarser grid changes a few rejection decisions, cause not isolated further).
 
@@ -7766,7 +7766,7 @@ tokens under the canopy 1.5 % (max 85); two runs of the base against each other 
 (max 20) and 1.4 % (max 175). The differences are the run-to-run noise of the harness (README
 "Repeatable captures"), not a pass-by-pass zero; no systematic change.
 
-**Cost** (`perfaudit_gpu.gd perf`, in-run A/B, RTX 3080 at 30 % utilisation before the runs, real
+**Cost** (`perfaudit_gpu.gd perf`, in-run A/B, RTX 3080 at 30 % utilization before the runs, real
 windows, vsync off, SSAO on, MSAA off, lo-fi on, shadow High, temperate forest 100 ft, valley,
 home, 6 rounds, first discarded, 20 settle and 60 frames; GPU ms median [range]; drift 0.995-1.035
 except one 4K round 1.098):
@@ -7787,7 +7787,7 @@ cursor warped there, the real drag path): at 1920x1080, 2560x1440 and 3840x2160 
 and dragged by the same amount (-0.786, -0.534 m in all three), and the viewport mouse position
 and ground ray under 2 points are exact (0.000 m at 1080p and 4K, 0.003 m at 1440p from the
 cursor's whole-pixel warp). A window larger than the screen (4K on this 1440p monitor) needs the
-cursor inside the screen: the probe centres the window on it.
+cursor inside the screen: the probe centers the window on it.
 
 ## Token sync bytes (topic perfaudit, card netspawn, 2026-11-08)
 
@@ -7891,7 +7891,7 @@ save). `FoliageDensityController` (`scenes/states/playing/`) writes
 clumps, litter and flowers; trees, bushes, rocks and structure decor are never thinned) from the
 camera size: 1.0 up to 14 (a map whose home is further out keeps its own home), a smoothstep
 to 0.5 at 20 (scaled with the home; since topic tweaks the far end is two thirds, 21/32, see "Gentler
-far end" below), quantised to 1/32, so a step drops about 3 percent of the
+far end" below), quantized to 1/32, so a step drops about 3 percent of the
 ground cover while the zoom moves. `GroundThinner` (a child of the play map) reads the camera and
 calls `set_fraction`; the eye view never thins. Every chunk is already shuffled (seeded by its
 name), so a prefix is a spatially even sample and a thinner draw keeps the instances of a fuller
@@ -7921,7 +7921,7 @@ At zoom 20 the flowers are most of the saving: thinning the cards alone is -0.07
 (visible primitives -5.9 percent), the same rule with the flowers is -0.64 and -0.67 ms (-40.6
 percent of the visible primitives). A flower is about four cards of cost (352-400 triangles, three
 surfaces, the full shader). The first run's `cards_only` arm tested the node class "flower", which
-authored scatter does not set, so it equalled the shipped arm; run 2 tests the ground material
+authored scatter does not set, so it equaled the shipped arm; run 2 tests the ground material
 (`WindFoliage.META_GROUND`) and matches the earlier cards-only run (zoom 20 5.724 to 5.656, -0.071).
 Home, zoom 4 and zoom 10 are unchanged, as intended (thinning starts at camera size 14; this
 map's home is within it, a map with a further-out home keeps its own home). Zoom 17 (earlier run,
@@ -7934,7 +7934,7 @@ instances stay). The decision: ship, since the saving is well over the 0.2 ms ba
 ### Gentler far end (topic tweaks, 2026-11-09; look-pending)
 
 Board perf-look-thin, answer "gentler": `GROUND_KEEP` is 2/3 instead of 1/2, which the 1/32
-quantisation makes 21/32 = 0.656 from camera size 20 out; the onset (14, scaled with the home), the
+quantization makes 21/32 = 0.656 from camera size 20 out; the onset (14, scaled with the home), the
 smoothstep, the deterministic order and the eye view (never thinned) are unchanged. At the old
 numbers the saving at zoom 20 was -0.64 and -0.67 ms for 0.5 (drawn instances at zoom 20 down 40.6
 percent of the visible primitives); the draw cost follows the drawn ground cover almost linearly, so
@@ -7959,7 +7959,7 @@ with no mipmaps, while the foliage and rock shaders sample mipmapped, so a minif
 sampled the base level: aliasing and a poor cache hit rate. `FoliageMips` (`utils/foliage_mips.gd`)
 rebuilds each parsed mesh's textures with a mip chain: level 0 bytes are untouched; for an
 alpha-cutout texture each level's alpha is rescaled (a quantile of a strided sample, against the
-128 cutoff) so a leaf keeps its coverage when minified; colour edges are bled
+128 cutoff) so a leaf keeps its coverage when minified; color edges are bled
 (`fix_alpha_edges`). It is done at the consumer (tt-sim), in `AssetStore`, on every parse
 (`AssetStore.mips_enabled` turns it off for measurement); the cache of parsed assets is unchanged.
 plantgen and core-library were not edited. Producer side, if wanted: ship the textures as
@@ -7985,7 +7985,7 @@ Shimmer (the probe's `shimmer` action: the same view shifted by a fraction of a 
 and rms of the difference, `Image.compute_image_metrics`; lower is steadier), 41 meshes: at
 camera size 83.8, 0.25 px shift rms 8.74 flat, 8.35 mipped (-4.4 percent), 0.5 px 11.15 / 10.87
 (-2.6), 0.75 px 12.79 / 12.60 (-1.5); at home 4.03 / 3.86, 5.46 / 5.25, 6.43 / 6.24 (-3 to -4
-percent). A small gain: the foliage is mostly large, flat colour shapes.
+percent). A small gain: the foliage is mostly large, flat color shapes.
 
 VRAM: the reference map's 98 foliage and rock textures: 17,629,184 bytes flat, 23,505,448
 bytes mipped, +5,876,264 bytes (+33.3 percent: a full chain adds a third), raw RGBA8.
@@ -7998,10 +7998,10 @@ the change) and so says little. The eye pair shows no visible difference either.
 ## Idle throttle (topic sysidle, card sysidle, 2026-11-09)
 
 Register S4 (board perf-idle-throttle, answered "cap"). An idle game ran at full rate and a
-minimised one drew nothing but still spun its main loop at 145 iterations a second (the 6.9 ms
+minimized one drew nothing but still spun its main loop at 145 iterations a second (the 6.9 ms
 low-processor sleep), 0.20-0.22 of a core. `IdleThrottle` (`utils/idle_throttle.gd`, a Node Root
 adds once the title is up) caps `Engine.max_fps` at 15 while the window has lost the focus and at
-5 while it is minimised; Settings > Graphics > "Idle throttle" (`graphics/idle_throttle`, default
+5 while it is minimized; Settings > Graphics > "Idle throttle" (`graphics/idle_throttle`, default
 on) turns it off for second-monitor use. Details in the class header; the rules that matter:
 
 - A load behind the sheet is never slowed: `LoadPacing.cover` calls `IdleThrottle.release()` before
@@ -8016,20 +8016,20 @@ on) turns it off for second-monitor use. Details in the class header; the rules 
   (`IdleThrottle.runs_here()`): an agent's window is rarely focused and its timings must not
   change. A probe that wants the real throttle sets `IdleThrottle.allow_scripted` (the
   `perfaudit_system.gd` `throttle` action).
-- A window minimised by a script reported `focused true` throughout (measured), so the node reads
-  the window mode every frame (a few microseconds) and the minimised cap does not wait for a focus
+- A window minimized by a script reported `focused true` throughout (measured), so the node reads
+  the window mode every frame (a few microseconds) and the minimized cap does not wait for a focus
   loss.
 
 Measured 2026-11-09, the title screen of a dev run, a real 1280x720 or 1920x1080 window, process
 CPU time over 10 s (render job `cpu` action and a PowerShell driver that took the foreground away
-with a second window and minimised with `ShowWindow`; another agent's headless shards ran on the
+with a second window and minimized with `ShowWindow`; another agent's headless shards ran on the
 machine for part of the session, so absolute CPU is pessimistic, the ratios are the point):
 
 | State | Throttle off | Throttle on |
 |---|---|---|
 | Focused (title, vsync) | 0.058-0.092 cores, 60 fps | unchanged (0.058-0.069, 60 fps) |
 | Unfocused, visible | 0.053 cores, 60 fps | 0.030 cores, 15 fps |
-| Minimised | 0.200-0.217 cores, loop 145/s | 0.005-0.016 cores, loop 5.1/s |
+| Minimized | 0.200-0.217 cores, loop 145/s | 0.005-0.016 cores, loop 5.1/s |
 
 The title is cheap to draw, so the unfocused saving here is the small end: a loaded map costs a
 frame several times more (the audit's 3-4 ms GPU frame at home), and the 15 fps cap removes three
@@ -8059,7 +8059,7 @@ read the window mode; the application notifications still set it where no window
 
 Measured with an autoload probe added through an untracked `override.cfg` (so the game runs its own
 main loop and Root installs the throttle as for a player; dev run, `godot --path`, no warm-up), the
-player's `settings.cfg` (vsync on, SSAO, shadows High, lo-fi), a maximised window on the 1440p
+player's `settings.cfg` (vsync on, SSAO, shadows High, lo-fi), a maximized window on the 1440p
 monitor (world viewport 2560x1369), three play loads in one process, frames in the 3 s after
 `level_loading_completed`, wall ms mean / median / p95 / worst, `Engine.max_fps` read every frame.
 test_map is the 200 ft valley (format 4); "old map" is the same biome, landform, size and seed made
@@ -8092,7 +8092,7 @@ same install order, so it had the bug too), authoring (the cap is global: the ti
 Register S1 (board perf-boot-splash, answered "yes"). A launch waits about 3.5 s from a pack (7 s
 wall with the quit) before the first title frame with nothing on screen. The project now shows the
 orange d20 (`assets/icons/ui/ttsim-icon.png`, the app icon, the only logo the repo has: no new art)
-centred on the splash colour it already had (`application/boot_splash/bg_color`, which the icon's
+centered on the splash color it already had (`application/boot_splash/bg_color`, which the icon's
 own background matches), `show_image` on, `fullsize` off. The image is a plain file in the pack
 (checked in an exported `--export-pack`: `res://assets/icons/ui/ttsim-icon.png` is stored as is, 0
 bytes of pack growth because the window icon already needed it), and the editor binary running the
@@ -8152,7 +8152,7 @@ runs the warm-up behind it), so the title times after that merge will differ.
 
 Motion: the engine draws the splash once in Main::setup2 and has no animation setting; no project
 code runs a frame before every autoload is loaded. A probe first scene (a turning d20 on the splash
-colour that loads root.tscn with `load_threaded_request`, then `change_scene_to_packed`; dev run,
+color that loads root.tscn with `load_threaded_request`, then `change_scene_to_packed`; dev run,
 windowed, three runs alternated with plain runs) drew its first frame only after the last autoload,
 then 48-52 frames over 751-830 ms (worst 22-23 ms) while root.tscn loaded on the worker, then froze
 about 450 ms in Root's `_ready` (library serve, title build) before the title; title interactive
@@ -8271,7 +8271,7 @@ q4, SSAO and lofi on, six in-run rounds with a plain-second control (drift 0.98 
 - Edits: a 6 m cobblestone dab on the 200 ft map is correct in the next frame (the hole; the live blend
   inside it) while the stale windows alone show none of it; the patch rebake finishes 324 to 542 ms
   after the edit (250 ms of that is the quiet wait). The rebaked cobble reads a little softer than the
-  per-pixel one at home (L1 and L2 are 100 and 50 texels per metre).
+  per-pixel one at home (L1 and L2 are 100 and 50 texels per meter).
 
 ### Patches, parts and idle strips (card clipmap4, 2026-11-09)
 
@@ -8298,7 +8298,7 @@ a full-length 3D strip viewport is 12 MB alone, 2 MB of it the render target). A
 
 Skirt clipmap (item 3, not built): same map, six rounds, first discarded, drift 0.996 to 1.056. Home:
 skirt hidden +0.01 ms, skirt on a flat lit material +0.01 (the skirt costs nothing measurable there).
-Full zoom-out: base 1.63 ms; skirt hidden -0.37 (its whole cost, depth and colour, the ceiling); skirt
+Full zoom-out: base 1.63 ms; skirt hidden -0.37 (its whole cost, depth and color, the ceiling); skirt
 on a flat lit StandardMaterial3D +0.08 (dearer than its own shader, whose outer part is shadowless);
 map chunks on the flat material -0.36; clipmap read off -0.02. A baked read still draws the skirt's
 geometry and lights it, so it cannot reach the 0.3 ms bar there; a coarse level for the map at far
@@ -8333,11 +8333,11 @@ the outlier run).
 
 What was cut:
 
-- **Pictures never bake.** The 31 Paint swatches and the biome pictures' ground colours were made
+- **Pictures never bake.** The 31 Paint swatches and the biome pictures' ground colors were made
   from baked albedos: the sheet waited about 4.4 s for 31 BC7 bakes on the serial lane, and the
   dialog's first frame baked 10 albedos on the main thread (about 2 s). They now come from the
   map's decoded file (`SurfaceStore.picture_image`, `decode_picture`), within the compression's
-  error: a swatch at most 3 levels apart (39 core albedos), a mean colour at most 0.002.
+  error: a swatch at most 3 levels apart (39 core albedos), a mean color at most 0.002.
 - **Swatches decode on workers** (`SwatchTextures.warm_start`, a WorkerThreadPool group task
   started at the open's start; `warm_finish_async` polls it, never blocks).
 - **The dialog bakes its place's ground ahead** (`NewMapDialog._prebake_ground`, PRIORITY_AHEAD,
@@ -8605,7 +8605,7 @@ some forest floor between trees reads a little brighter and flatter (the AO's co
 the one place the board should judge. Lowest keeps the painterly masses and has no artifacts; flowers,
 grass and the dirt slope are a little softer at 1:1. Captures (downscaled for the board):
 `D:/dev/tabletop/docs/review_board/decisions/img/autoquality_{f100_home,f100_far,f200f_home,f200f_far}.jpg`
-(High | Low | Lowest, half size) and `autoquality_{f200f_home,f200f_far}_crop.jpg` (1:1 centre crops).
+(High | Low | Lowest, half size) and `autoquality_{f200f_home,f200f_far}_crop.jpg` (1:1 center crops).
 
 **On a 1060** (minspec2's factors on these deltas): Low takes the f200f home from about 17.5 to 13.6
 ms and Lowest to about 10; the filled 320 ft full zoom-out stays the worst view (about 17 at Lowest).

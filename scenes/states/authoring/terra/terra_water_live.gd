@@ -60,18 +60,18 @@ const RIVER_LABEL := TerraWaterTools.RIVER_LABEL
 const POND_LABEL := TerraWaterTools.POND_LABEL
 ## Frames the water grid outlives the painted water's catching up after a release.
 const DROP_FRAMES := 2
-## The pool's stub (map metres) before the pointer has moved.
+## The pool's stub (map meters) before the pointer has moved.
 const POOL_STUB_M := 0.1
 
 ## The held derive cost past which the Joiner lets it land on the next frame (W2b, at the Joiner).
 const JOIN_MAX_USEC := 5000
-## The look-ahead's reach past the pen (map metres, see the header): GAP_M (terra_stages.h) and
-## half a metre, so the far rim of any gap the derive bridges is in view from the gap's near edge.
+## The look-ahead's reach past the pen (map meters, see the header): GAP_M (terra_stages.h) and
+## half a meter, so the far rim of any gap the derive bridges is in view from the gap's near edge.
 const AHEAD_M := 4.5
 ## The drawn river's flow slot at or under this tags a held frame's look-ahead (terra_stages.h
 ## AHEAD_TAG: the reach is AHEAD_TAG less the slot).
 const AHEAD_TAG := -100.0
-## The least pen travel (map metres) from the press that gives the pool's line a direction to look
+## The least pen travel (map meters) from the press that gives the pool's line a direction to look
 ## ahead along.
 const AHEAD_DIR_M := 0.5
 
@@ -127,7 +127,7 @@ var _press := Vector2.ZERO
 ## Frames left before the release drops the water grid (-1: none), and the Joiner node.
 var _drop_frames := -1
 ## True when the drop to come ends a release (the plants keep giving way until the finished scatter
-## takes over, TerraBridgeLive.drop), false when it ends a cancelled stroke.
+## takes over, TerraBridgeLive.drop), false when it ends a canceled stroke.
 var _released := false
 var _joiner: Node = null
 
@@ -278,7 +278,7 @@ class Joiner:
 
 
 ## One frame of a live river: `line` the gesture's line (world XZ) ended at the pointer,
-## `half_width` world metres. Sends it when it moved (see the header).
+## `half_width` world meters. Sends it when it moved (see the header).
 func river_frame(line: PackedVector2Array, half_width: float) -> void:
 	if not is_drawing() or not _ground_ready():
 		return

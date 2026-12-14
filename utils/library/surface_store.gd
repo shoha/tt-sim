@@ -383,7 +383,7 @@ static func image_of(root: String, ref: String, kind: String) -> Image:
 
 
 ## The map at palette-relative `relative` under `root` as uncompressed pixels for a picture (a
-## Paint swatch, a biome picture's ground colour): a library map's own file decoded
+## Paint swatch, a biome picture's ground color): a library map's own file decoded
 ## (decode_picture), else the imported texture's image, decompressed; null when there is none.
 ## Main thread.
 static func picture_image(root: String, relative: String) -> Image:

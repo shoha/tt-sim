@@ -10,25 +10,25 @@ extends RefCounted
 ## chevrons every ARROW_M pointing the way the line runs (a river's, the way its water will
 ## flow). It is drawn on BrushCursor's overlay with its fill on the cursor's glow layer
 ## (BrushCursor.glow_item(), premultiplied), where a fill lit above gain 1 adds light as well as
-## covering (lit_fill()). It takes the scene's light (scene_light()): NIGHT_LIGHT of its colour
+## covering (lit_fill()). It takes the scene's light (scene_light()): NIGHT_LIGHT of its color
 ## under a sun well below the horizon, so at night it sits in the dark scene instead of glowing
-## over it, and its full colour from the horizon up (a dusk sun 2.5 degrees up weighs about
-## nothing while the scene is still bright, card F5d); an erase keeps its full colour, as the
+## over it, and its full color from the horizon up (a dusk sun 2.5 degrees up weighs about
+## nothing while the scene is still bright, card F5d); an erase keeps its full color, as the
 ## erase ring does (card F5h).
 ##
 ## What a tool changes is its style, as data: STYLE's keys, of which a tool passes only those it
 ## changes. A lay passes only its hue (TINT_KEYS: WaterBrush.RIBBON_HUE, FireBrush.LAY_HUE) over
 ## one of FILLS, the same for every tool (lay_style()); an erase passes ERASE_STYLE:
-##   tint                  the fill's colour, and the edge's and glow's where those are null
+##   tint                  the fill's color, and the edge's and glow's where those are null
 ##   alpha_up, alpha_down  the fill's coverage at the line's start and at its end
 ##   fill_profile          the coverage across the band: [offset, coverage] pairs from the edge
-##                         (offset 1) in to the centre line (0), each scaling the fill's alpha
-##                         there, mirrored about the centre; empty: even, edge to edge
+##                         (offset 1) in to the center line (0), each scaling the fill's alpha
+##                         there, mirrored about the center; empty: even, edge to edge
 ##   fill_gain             0: a plain fill; above 0 the fill premultiplied and lit by that gain
 ##                         for the glow layer (1 blends as a plain fill)
 ##   edge, edge_alpha, edge_width          the edge round the band (edge null: the tint)
 ##   shadow, shadow_alpha, shadow_width    the ink outline under the edge
-##   glow, glow_alpha, glow_width          a soft line under both (glow null: the edge's colour;
+##   glow, glow_alpha, glow_width          a soft line under both (glow null: the edge's color;
 ##                                         width 0: none)
 ##   chevrons              false: none
 ##   chevron, chevron_alpha, chevron_width, chevron_shadow_alpha, chevron_shadow_width
@@ -38,25 +38,25 @@ extends RefCounted
 ##   cap_start, cap_end    which ends are round when caps is on (a line drawn as stretches in
 ##                         two tints, Start a fire's Path, rounds only its own two ends, so
 ##                         the stretches join without an edge across the band)
-##   quiet_spans           arc spans (metres from the line's start, x to y) drawn quieter, in
+##   quiet_spans           arc spans (meters from the line's start, x to y) drawn quieter, in
 ##                         quiet_profile instead of fill_profile (Start a fire's Path where only
 ##                         the ground burns); the band narrows into a span and widens out of it
 ##                         over TAPER_RADII half-widths along the arc (quiet_at()), so the change
 ##                         reads as a soft narrowing inside one edge, never a cut across the band
 ##   quiet_profile         the quiet spans' fill_profile (QUIET_PROFILE), as many steps as
 ##                         fill_profile's so each step's offset eases from one to the other
-##   night_light           the share of its colour the ribbon keeps under no sun (1: all)
+##   night_light           the share of its color the ribbon keeps under no sun (1: all)
 ## An erase ribbon is the same shape at the same weights with the erase salmon
 ## (BrushCursor.CLEAR_TINT, every brush's erase) on its edge, glow and chevrons, and no wash
 ## inside (ERASE_STYLE, one for every tool), so what it erases shows through untouched. Every
-## colour is a theme role or the erase tint; the widths and the ink are the ring's
+## color is a theme role or the erase tint; the widths and the ink are the ring's
 ## (BrushCursor.LINE_WIDTH and the rest), and only the fills' alphas are set here.
 
-## Metres between chevrons along the line, the first half that from the start.
+## Meters between chevrons along the line, the first half that from the start.
 const ARROW_M := 2.5
 ## A round cap's half circle, in segments.
 const CAP_SEGMENTS := 12
-## The share of its colour a ribbon keeps under a sun well below the horizon (0.6 lost the thin
+## The share of its color a ribbon keeps under a sun well below the horizon (0.6 lost the thin
 ## lines in the dark, card F5d's first round).
 const NIGHT_LIGHT := 0.75
 ## The published sun's height (FoliageLight.last_sun's y) at and under which a ribbon is at its
@@ -118,18 +118,18 @@ const STYLE := {
 	"night_light": NIGHT_LIGHT,
 }
 ## The keys a tool's lay sets: its hue. The band and edge in `tint`, the glow under the edge in
-## `glow` (the tool's ring colour), each one of the theme's paired ramps, so two tools differ in
+## `glow` (the tool's ring color), each one of the theme's paired ramps, so two tools differ in
 ## hue alone (lake and light lake, persimmon and ember).
 const TINT_KEYS: Array[String] = ["tint", "glow"]
 ## The fills every tool's lay takes, one for all (card F5h): its coverage across and along the
 ## band and its light.
 ##   rails  a glowing tube (card F5d's variant C, the user's pick for the fire line, 2026-10-18):
 ##          the coverage high at the two edges and falling steeply to nearly clear along the
-##          centre line, lit by fill_gain on the glow layer, so the hue stands where it is
+##          center line, lit by fill_gain on the glow layer, so the hue stands where it is
 ##          solid and the ground and its plants show unmixed down the middle. The rails hold
 ##          their weight in to 0.62 radii, then fall to clear within 0.08 radii, so the
 ##          half-covered band where orange over green turns olive is a thin seam (a fall from
-##          0.78 read grey-teal over the pine's dark ground, F5d; F5e's fall to 0.12 at 0.5 radii
+##          0.78 read gray-teal over the pine's dark ground, F5d; F5e's fall to 0.12 at 0.5 radii
 ##          left an olive-ochre band a quarter of the band wide each side, F5f).
 ##   even   the river's even translucent band, faint upstream and stronger down, a plain blend
 ##          (persimmon at that coverage over green mixed to olive, card F5).
@@ -157,9 +157,9 @@ const QUIET_STYLE := {"fill_profile": QUIET_PROFILE}
 ## the erase salmon on the edge, its glow and the chevrons, every weight and the ink the lay's,
 ## and no wash inside, so what goes shows through untouched and the salmon lines alone say
 ## "erase". Any wash shifted what it lay on: at about half coverage (F5e) it hid the river as a
-## flat dusty rose and greyed the flames to mud, and even at 0.08 to 0.14 the salmon, the
+## flat dusty rose and grayed the flames to mud, and even at 0.08 to 0.14 the salmon, the
 ## water's complement, pulled the river's blue over red from about 40 to about 20, and a light
-## lake cooled the flames (F5f, F5g). Its salmon keeps its full colour at night, as the erase
+## lake cooled the flames (F5f, F5g). Its salmon keeps its full color at night, as the erase
 ## ring's does: dimmed with the scene it fell to about 2:1 over the river at night (card F5h).
 const ERASE_STYLE := {
 	"tint": BrushCursor.CLEAR_TINT,
@@ -177,7 +177,7 @@ static func lay_style(hue: Dictionary, fill: String = FILL) -> Dictionary:
 
 ## Draws the ribbon of `line` (world XZ; `ground` maps a point to the screen on the ground) at
 ## half-width `radius` in `style` on `cursor`: its lines on the cursor's canvas, its fill on the
-## glow layer, every colour in the scene's light under the published sun and times `strength`,
+## glow layer, every color in the scene's light under the published sun and times `strength`,
 ## its chevrons no larger than the reference zoom's in the canvas's view.
 static func draw(
 	cursor: BrushCursor,
@@ -257,9 +257,9 @@ static func scene_light(sun: Vector4, least: float) -> float:
 
 
 ## What draw() draws, as data: the fill's triangles ("points", "colors", "indices") and
-## "lines", [points, colour, width] per polyline in drawing order (the glow, the ink outline,
+## "lines", [points, color, width] per polyline in drawing order (the glow, the ink outline,
 ## the edge, then each chevron's outline and chevron; with caps the two edges are one closed
-## outline, and each cap a fan after the band's triangles), every colour times `strength` and
+## outline, and each cap a fan after the band's triangles), every color times `strength` and
 ## at `light` of itself (alpha kept), the chevrons clamped for a view `view_height` px tall
 ## (_chevrons()); {} for a line under two points. Pure but for `ground`.
 static func ribbon(
@@ -345,7 +345,7 @@ static func ribbon(
 	return in_light(shape, light)
 
 
-## The three world points of a chevron at `at` pointing along `tangent` (unit), `size` metres
+## The three world points of a chevron at `at` pointing along `tangent` (unit), `size` meters
 ## across: a barb either side behind, the tip ahead. Pure.
 static func chevron(at: Vector2, tangent: Vector2, size: float) -> PackedVector2Array:
 	var normal := Vector2(-tangent.y, tangent.x)
@@ -358,9 +358,9 @@ static func chevron(at: Vector2, tangent: Vector2, size: float) -> PackedVector2
 	)
 
 
-## A fill colour for a premultiplied-alpha canvas item: `fill` times its alpha and `gain`, the
+## A fill color for a premultiplied-alpha canvas item: `fill` times its alpha and `gain`, the
 ## alpha kept. A gain of 1 blends as a plain fill; above 1 the fill adds light as well as
-## covering, so it brightens what is under it instead of greying it (a fire line). Pure.
+## covering, so it brightens what is under it instead of graying it (a fire line). Pure.
 static func lit_fill(fill: Color, gain: float) -> Color:
 	var lit := fill * (fill.a * gain)
 	lit.a = fill.a
@@ -368,8 +368,8 @@ static func lit_fill(fill: Color, gain: float) -> Color:
 
 
 ## The fill's row across the band, left edge to right: [offset, coverage] pairs, the offset
-## signed (1 the left edge, -1 the right, 0 the centre line), from `profile` (STYLE's
-## fill_profile, edge in to centre) mirrored about the centre; an empty profile is the two
+## signed (1 the left edge, -1 the right, 0 the center line), from `profile` (STYLE's
+## fill_profile, edge in to center) mirrored about the center; an empty profile is the two
 ## edges at full coverage. Pure.
 static func fill_row(profile: Array) -> Array:
 	var half: Array = [[1.0, 1.0]] if profile.is_empty() else profile
@@ -414,9 +414,9 @@ static func rows_along(line: PackedVector2Array, radius: float, look: Dictionary
 	return {"line": stopped, "rows": rows}
 
 
-## How quiet a line `total` metres long is `at` metres along it, 0 (fill_profile) to 1
+## How quiet a line `total` meters long is `at` meters along it, 0 (fill_profile) to 1
 ## (quiet_profile), with quiet arc spans `spans`: 1 inside a span, easing in from 0 at a span's
-## end that meets a full stretch over its first `taper` metres (smoothstep), so the band narrows
+## end that meets a full stretch over its first `taper` meters (smoothstep), so the band narrows
 ## inside the quiet span and the full stretch keeps its whole rails; an end at the line's own
 ## start or end eases nothing. Pure.
 static func quiet_at(at: float, spans: PackedVector2Array, total: float, taper: float) -> float:
@@ -434,7 +434,7 @@ static func quiet_at(at: float, spans: PackedVector2Array, total: float, taper: 
 
 
 ## The arcs a quiet span's tapers are drawn at (rows_along()): TAPER_STEPS + 1 evenly over each
-## eased end's first `taper` metres into its span, within the span and the line. Pure.
+## eased end's first `taper` meters into its span, within the span and the line. Pure.
 static func _taper_stops(
 	spans: PackedVector2Array, total: float, taper: float
 ) -> PackedFloat32Array:
@@ -455,8 +455,8 @@ static func _taper_stops(
 	return inside
 
 
-## `line` with a point inserted at each arc of `arcs` (sorted, metres from its start) on the
-## segment it falls on, none within a centimetre of a point it has. Pure.
+## `line` with a point inserted at each arc of `arcs` (sorted, meters from its start) on the
+## segment it falls on, none within a centimeter of a point it has. Pure.
 static func _with_stops(line: PackedVector2Array, arcs: PackedFloat32Array) -> PackedVector2Array:
 	var out := PackedVector2Array([line[0]])
 	var walked := 0.0
@@ -475,7 +475,7 @@ static func _with_stops(line: PackedVector2Array, arcs: PackedFloat32Array) -> P
 	return out
 
 
-## `shape` with every colour, fill and line, at `light` of its own (alpha kept). Pure.
+## `shape` with every color, fill and line, at `light` of its own (alpha kept). Pure.
 static func in_light(shape: Dictionary, light: float) -> Dictionary:
 	if light >= 1.0:
 		return shape
@@ -491,7 +491,7 @@ static func in_light(shape: Dictionary, light: float) -> Dictionary:
 	return out
 
 
-## `c` with alpha `alpha` (a style's colours are theme roles; only their alpha is set here).
+## `c` with alpha `alpha` (a style's colors are theme roles; only their alpha is set here).
 static func _at_alpha(c: Color, alpha: float) -> Color:
 	var out := c
 	out.a = alpha
@@ -579,10 +579,10 @@ static func _outline(
 
 ## The band's arrays with a round cap at each end (ribbon()'s caps): per end, a ring of
 ## CAP_SEGMENTS - 1 arc points for every offset of that end's row (`rows`: the end's, then the
-## start's, one structure) off the centre line, from that offset's point on one side of the end's
-## row round to the other, strips between the rings and a fan to the centre (the row's centre
+## start's, one structure) off the center line, from that offset's point on one side of the end's
+## row round to the other, strips between the rings and a fan to the center (the row's center
 ## point, or a new one at the tip when the row has none). Every ring takes its row point's
-## colour, so a fill_profile's coverage runs round the end too. Returns the new "points",
+## color, so a fill_profile's coverage runs round the end too. Returns the new "points",
 ## "colors" and "indices" and "arcs" (each end's outer arc, the end's then the start's, empty
 ## for an end `rounded` leaves cut: [the end's, the start's]). Pure but for `ground`.
 static func _with_caps(
@@ -624,9 +624,9 @@ static func _with_caps(
 		var base: int = end[2]
 		var flip: bool = end[3]
 		var row: Array = rows[which]
-		var centre := base + middle
+		var center := base + middle
 		if middle < 0:
-			centre = points.size()
+			center = points.size()
 			points.append(ground.call(tip))
 			colors.append(colors[base + rings_n - 1])
 		var rings: Array[PackedInt32Array] = []
@@ -652,19 +652,19 @@ static func _with_caps(
 				)
 		var last := rings[rings_n - 1]
 		for j in last.size() - 1:
-			indices.append_array([centre, last[j], last[j + 1]])
+			indices.append_array([center, last[j], last[j + 1]])
 	return {"points": points, "colors": colors, "indices": indices, "arcs": arcs}
 
 
-## The half circle round a ribbon's end at world XZ `centre`, bulging toward `forward` (a unit
+## The half circle round a ribbon's end at world XZ `center`, bulging toward `forward` (a unit
 ## vector out of the ribbon), from the band's side on the left of `forward` to the right, through
 ## `ground` to the screen; the two side points themselves left out.
 static func _cap_arc(
-	ground: Callable, centre: Vector2, forward: Vector2, radius: float
+	ground: Callable, center: Vector2, forward: Vector2, radius: float
 ) -> PackedVector2Array:
 	var side := Vector2(-forward.y, forward.x)
 	var arc := PackedVector2Array()
 	for k in range(1, CAP_SEGMENTS):
 		var angle := PI * float(k) / CAP_SEGMENTS
-		arc.append(ground.call(centre + (side * cos(angle) + forward * sin(angle)) * radius))
+		arc.append(ground.call(center + (side * cos(angle) + forward * sin(angle)) * radius))
 	return arc

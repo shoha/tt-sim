@@ -7,13 +7,13 @@ extends RefCounted
 ## step.action:
 ## - "survey": casts one ray per document sample and logs how long that took, hits and
 ##   misses, the ground's lowest and highest Y, the document heights' range, the 10 m cell
-##   with the most relief (its centre, for placing a stroke), and every StaticBody3D on
+##   with the most relief (its center, for placing a stroke), and every StaticBody3D on
 ##   layer 1 under the map root.
 ## - "rows" (default): compares each authored scatter row's Y with the ground under it
 ##   (world frame): row count, mean and worst |dY|, rows off by more than 0.1 m, a few
 ##   examples, and the mean angle between each row's up axis and the ground normal for
 ##   the normal-aligned assets and the upright ones. step.near = [x, z, r] limits it to
-##   rows within r metres of (x, z).
+##   rows within r meters of (x, z).
 
 
 static func run(base: Node, step: Dictionary) -> String:
@@ -80,7 +80,7 @@ static func _survey(c: AuthoringController, space: PhysicsDirectSpaceState3D) ->
 	return (
 		(
 			"survey: %d samples (%dx%d, step %s) in %.1f ms, misses %d; ground Y %.3f..%.3f;"
-			+ " doc heights %.3f..%.3f; steepest cell %s centre (%.1f, %.1f) relief %.2f m;"
+			+ " doc heights %.3f..%.3f; steepest cell %s center (%.1f, %.1f) relief %.2f m;"
 			+ " layer-1 bodies %s; root xf %s"
 		)
 		% [

@@ -9,7 +9,7 @@ extends RefCounted
 ## or re-rolled one a pin (its whole placement, so it survives a re-dress of the same character).
 ## A piece is a row of AuthoredSettlements.standing: {"item" (a SettlementPlan placement), "y"}.
 
-## The nearest a pointer's reach floor is to a piece, in metres: a barrel is small on screen.
+## The nearest a pointer's reach floor is to a piece, in meters: a barrel is small on screen.
 const PICK_FLOOR_M := 0.45
 ## A pointer within this share of a piece's drawn radius (plus the caller's pixel pad) is over it.
 const PICK_SHARE := 0.9
@@ -18,7 +18,7 @@ const TURN_STEP := TAU / 24.0
 ## Two pieces keep at least this share of their radii apart (the plan keeps 0.7 plus 0.2 m).
 const CROWD_SHARE := 0.6
 ## The canopy cut round a picked piece (cut_radius): the ground kept clear past its drawn radius,
-## and the least cut, in metres.
+## and the least cut, in meters.
 const CUT_MARGIN_M := 1.0
 const CUT_FLOOR_M := 1.4
 ## The reasons a piece may not stand at a place (plain words: reason_text).
@@ -33,8 +33,8 @@ const OUTSIDE := &"outside"
 const OFF_LOT := &"off_lot"
 const OFF_STREET := &"off_street"
 
-## Kit name -> the rule ids of its plaza.centre slot (is_centre_piece), cached.
-static var _centre_rules: Dictionary = {}
+## Kit name -> the rule ids of its plaza.centre slot (is_center_piece), cached.
+static var _center_rules: Dictionary = {}
 
 
 ## The sentence-case name of prop `prop` ("market_stall" is "Market stall").
@@ -65,25 +65,25 @@ static func plaza_of(slot: String) -> int:
 	return -1
 
 
-## The plaza's centrepiece (a market's well, rule slot "plaza.centre") is the plaza's own heart: the
+## The plaza's centerpiece (a market's well, rule slot "plaza.centre") is the plaza's own heart: the
 ## pointer passes through it, so a press there picks, moves and sizes the plaza as before, and the
 ## piece itself is left to the kit.
-static func is_centre_piece(kit_name: String, slot: String) -> bool:
-	if not _centre_rules.has(kit_name):
+static func is_center_piece(kit_name: String, slot: String) -> bool:
+	if not _center_rules.has(kit_name):
 		var ids: Array[String] = []
 		for rule: Dictionary in ProcgenSettlement.kit_named(kit_name).get("rules", []):
 			if str(rule.get("slot", "")) == "plaza.centre":
 				ids.append(str(rule.get("id", "")))
-		_centre_rules[kit_name] = ids
-	return (_centre_rules[kit_name] as Array).has(rule_of(slot))
+		_center_rules[kit_name] = ids
+	return (_center_rules[kit_name] as Array).has(rule_of(slot))
 
 
-## How far from its origin piece `item` is drawn, metres (the clearance radius at the drawn scale).
+## How far from its origin piece `item` is drawn, meters (the clearance radius at the drawn scale).
 static func drawn_radius(item: Dictionary) -> float:
 	return ProcgenPropStyles.radius_of(str(item["prop"])) * SettlementBake.visual_scale(item)
 
 
-## The canopy cut round a picked piece (CanopyFade.set_cut), metres: its drawn radius and
+## The canopy cut round a picked piece (CanopyFade.set_cut), meters: its drawn radius and
 ## CUT_MARGIN_M of ground round it, at least CUT_FLOOR_M, so the bush a piece stands in goes
 ## stems and all while the ones a step further keep their crowns.
 static func cut_radius(item: Dictionary) -> float:
@@ -91,7 +91,7 @@ static func cut_radius(item: Dictionary) -> float:
 
 
 ## The row of `rows` under map point `p`, or {}: the one whose pointer distance, as a share of its
-## reach, is least. `pad_m` widens every piece's reach (a few pixels, in metres, from the camera).
+## reach, is least. `pad_m` widens every piece's reach (a few pixels, in meters, from the camera).
 static func pick(rows: Array[Dictionary], p: Vector2, pad_m: float = 0.0) -> Dictionary:
 	var best := {}
 	var best_share := INF

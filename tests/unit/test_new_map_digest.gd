@@ -13,20 +13,22 @@ extends GutTest
 ## whose flat crest across a channel, WaterCarve.FALL_CREST_TOE_SOFT_M, moves it once more; and
 ## for card painter-river-profile, whose sill runs on past the lip down the face uneased,
 ## RiverProfile.at(), so the fall keeps its width through the lip; and for card look-wood-walls,
-## whose log-built styles' structure documents gain `log_ends`, moving the core library's hash)
-## refreshes the digests: run each case and paste what it prints.
+## whose log-built styles' structure documents gain `log_ends`, moving the core library's hash;
+## and on 2026-12-14 for the American spelling pass, whose biome key `keep_color` and license
+## text move the core library's hash: with the old bytes every map matched, so no map content
+## moved) refreshes the digests: run each case and paste what it prints.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEED := 1234
 ## [size_ft, landform, the first 16 hex digits of the digest].
 const CASES: Array = [
-	[100, "flat", "f99c68582d8fc035"],
-	[100, "valley", "657906fbb995d1a6"],
-	[100, "hilltop", "ffaeefbfe7a0de2a"],
-	[100, "terraces", "ade41930a8f34304"],
-	[100, "lakeshore", "78e4fc0eac2ac916"],
-	[100, "gorge", "591e30eb53be3d60"],
-	[200, "valley", "5a92973bae38c3d7"],
+	[100, "flat", "efbb33305f675fd2"],
+	[100, "valley", "a42da335258deb2b"],
+	[100, "hilltop", "dd1d5d8abc5f3421"],
+	[100, "terraces", "321b08d16a6e250d"],
+	[100, "lakeshore", "41187dfeec77c3f9"],
+	[100, "gorge", "c85a11e659bf0a20"],
+	[200, "valley", "4877904b830f7c1f"],
 ]
 
 

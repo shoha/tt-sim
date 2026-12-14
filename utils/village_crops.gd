@@ -8,7 +8,7 @@ extends RefCounted
 ## (`LOOKS`, `look`):
 ##
 ## - rows: broad soft crop rows over the earth with narrow furrows between, low contrast; each
-##   field one crop tone (young green, barley gold-green, ripe gold or a fallow ploughed field).
+##   field one crop tone (young green, barley gold-green, ripe gold or a fallow plowed field).
 ## - patchwork: each field a few broad flat strips of different tones (medieval strip fields),
 ##   with only a faint hint of row direction across them.
 ## - plants: rows of real plants from the core library: tall meadow grass (barley on the earth,
@@ -20,13 +20,13 @@ extends RefCounted
 ## the light earth winning over thin painted rows. The plants look is the default; the painted
 ## looks stay behind the switch for the comparison job.
 ##
-## Neighbouring fields take different tones: a field's tone comes from the cell of a CELL_M
-## lattice its centre falls in, coloured so that cells touching on a side or a corner never share
+## Neighboring fields take different tones: a field's tone comes from the cell of a CELL_M
+## lattice its center falls in, colored so that cells touching on a side or a corner never share
 ## a tone ((x + 2 z) mod 4), plus the settlement's seed so a re-dress repaints the quilt. Pure:
 ## a function of the record and the seed, like everything in VillageFields.
 
 const LOOKS: Array[String] = ["rows", "patchwork", "plants"]
-## Light warm earth: the ploughed ground under every look and the fallow field's whole face.
+## Light warm earth: the plowed ground under every look and the fallow field's whole face.
 const EARTH := "dirt_opening"
 ## A shade darker, laid thinly: furrow lines on fallow ground and the patchwork's row hint.
 const FURROW := "dirt_road_packed"
@@ -120,7 +120,7 @@ static func strokes_of(field: Dictionary, seed_value: int, turn: float) -> Array
 						_cap(FURROW, mid - along * half, mid + along * half, HINT_RADIUS_M, HINT_SECONDS)
 					)
 		"plants":
-			# The tone's ground, then faint furrows under the plant rows; the plants carry the colour.
+			# The tone's ground, then faint furrows under the plant rows; the plants carry the color.
 			var tone: Dictionary = TONES[tone_of(at, seed_value)]
 			if str(tone["ground"]) != "":
 				out.append(_cap(str(tone["ground"]), at, at, radius * 0.97, SECONDS))

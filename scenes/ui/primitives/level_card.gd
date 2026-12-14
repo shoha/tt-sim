@@ -296,7 +296,7 @@ static func caption_for(info: Dictionary, now_unix: int) -> String:
 	return "%s, edited %s" % [tokens, relative_time(now_unix - modified, modified)]
 
 
-## How long ago, every unit spelt out as "days" is ("3 hours ago", "1 minute ago"), so a card
+## How long ago, every unit spelled out as "days" is ("3 hours ago", "1 minute ago"), so a card
 ## and the panel never mix "3 h" with "4 days". Pure.
 static func relative_time(seconds_ago: int, modified_unix: int) -> String:
 	if seconds_ago < 60:

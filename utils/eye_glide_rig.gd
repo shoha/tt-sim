@@ -38,7 +38,7 @@ const MAX_STEP_SECONDS := 0.05
 
 
 ## The distance from the pivot at which a camera of field of view `fov_deg` frames a view of height
-## `view_height` metres (974 m for the hamlet's 34 m tall home view at 2 degrees).
+## `view_height` meters (974 m for the hamlet's 34 m tall home view at 2 degrees).
 static func start_distance(view_height: float, fov_deg: float = START_FOV) -> float:
 	return view_height / (2.0 * tan(deg_to_rad(fov_deg) * 0.5))
 
@@ -71,13 +71,13 @@ static func far_plane(d: float) -> float:
 	return maxf(FAR_MIN, d + FAR_MARGIN)
 
 
-## How far to move the fog's begin and end out (metres) for a camera `d` from the pivot.
+## How far to move the fog's begin and end out (meters) for a camera `d` from the pivot.
 static func fog_offset(d: float) -> float:
 	return d
 
 
 ## The camera pose at progress `q`. `home_basis` is the orbit camera's basis, `pivot` the ground
-## point under the screen centre, `eye_basis` and `eye_position` the eye's pose, `d_start` the
+## point under the screen center, `eye_basis` and `eye_position` the eye's pose, `d_start` the
 ## distance at q = 0. At q = 0 the camera stands on the home axis `d_start` from the pivot; at
 ## q = 1 it is exactly the eye's.
 static func pose(

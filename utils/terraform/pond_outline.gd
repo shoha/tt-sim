@@ -7,17 +7,17 @@ extends RefCounted
 ## The mask is a field, not bits: at each corner of a CELL_M grid over the dabs, the largest
 ## `radius - distance` to any dab's capsule (clamped a few cells out), so the contour at zero is the
 ## union of the capsules' edges, interpolated between corners rather than stepped. Marching squares
-## (saddles split by the centre's value) gives closed loops; the loop of largest area is the outer
+## (saddles split by the center's value) gives closed loops; the loop of largest area is the outer
 ## edge (a ring painted round dry ground fills: a pond has no islands), simplified by
 ## Douglas-Peucker to SIMPLIFY_M. Extending and shrinking are Geometry2D's clipping on outlines:
 ## merged() and clipped() keep the largest outer piece, so a pond stays one body.
 
-## The scratch mask's cell (map metres), and the largest grid side (the cell grows past it).
+## The scratch mask's cell (map meters), and the largest grid side (the cell grows past it).
 const CELL_M := 0.25
 const MAX_SIDE := 512
-## Douglas-Peucker tolerance of the traced outline (map metres).
+## Douglas-Peucker tolerance of the traced outline (map meters).
 const SIMPLIFY_M := 0.05
-## An outline smaller than this (square metres) is no pond: a shrink to less removes it.
+## An outline smaller than this (square meters) is no pond: a shrink to less removes it.
 const MIN_AREA_M2 := 1.0
 ## Floats a dab takes in a capsule list: ax, az, bx, bz, radius.
 const DAB := 5
@@ -217,8 +217,8 @@ static func _link(links: Dictionary, a: int, b: int) -> void:
 
 
 ## The edge pairs a cell of case `case_id` joins (corner bits 0 top-left, 1 top-right, 2
-## bottom-right, 3 bottom-left); `centre_in` splits the two saddles.
-static func _case_pairs(case_id: int, centre_in: bool) -> Array[Vector2i]:
+## bottom-right, 3 bottom-left); `center_in` splits the two saddles.
+static func _case_pairs(case_id: int, center_in: bool) -> Array[Vector2i]:
 	match case_id:
 		1, 14:
 			return [Vector2i(3, 0)]
@@ -233,11 +233,11 @@ static func _case_pairs(case_id: int, centre_in: bool) -> Array[Vector2i]:
 		7, 8:
 			return [Vector2i(3, 2)]
 		5:
-			if centre_in:
+			if center_in:
 				return [Vector2i(3, 2), Vector2i(0, 1)]
 			return [Vector2i(3, 0), Vector2i(1, 2)]
 		10:
-			if centre_in:
+			if center_in:
 				return [Vector2i(3, 0), Vector2i(1, 2)]
 			return [Vector2i(0, 1), Vector2i(3, 2)]
 	return []

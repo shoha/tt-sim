@@ -16,7 +16,7 @@ const HOLD_MS := 6000
 const BOUND_MS := 3000
 
 
-## A painted document of `size` metres (biomes, densities, surfaces with an ash one, wet dressing).
+## A painted document of `size` meters (biomes, densities, surfaces with an ash one, wet dressing).
 func _doc(size: Vector2i, seed: int) -> MapDocument:
 	var doc := MapDocument.create_flat(size, "grass_meadow", "test", 7)
 	var n := doc.samples_x() * doc.samples_z()

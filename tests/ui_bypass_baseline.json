@@ -1,15 +1,15 @@
 {
-	"about": "Theme-bypass ratchet baseline: per file, today's count of each rule (colour literals, theme overrides, literal font sizes). A count may only fall. tests/unit/test_ui_theme_bypass.gd checks it; tools/ui_audit/bypass_baseline.gd lowers it after a migration.",
+	"about": "Theme-bypass ratchet baseline: per file, today's count of each rule (color literals, theme overrides, literal font sizes). A count may only fall. tests/unit/test_ui_theme_bypass.gd checks it; tools/ui_audit/bypass_baseline.gd lowers it after a migration.",
 	"files": {
 		"res://autoloads/constants.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/level_editor/level_editor.gd": {
-			"colour": 2,
+			"color": 2,
 			"override": 1
 		},
 		"res://scenes/level_editor/level_editor.tscn": {
-			"colour": 1,
+			"color": 1,
 			"override": 4
 		},
 		"res://scenes/states/authoring/authoring_actions.gd": {
@@ -25,40 +25,40 @@
 			"override": 1
 		},
 		"res://scenes/states/authoring/biome_brush.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/authoring/bridge_brush.gd": {
-			"colour": 19
+			"color": 19
 		},
 		"res://scenes/states/authoring/bridge_tool_pane.gd": {
 			"override": 1
 		},
 		"res://scenes/states/authoring/brush_cursor.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/authoring/cursor_tints.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/authoring/new_map_dialog.gd": {
 			"override": 1
 		},
 		"res://scenes/states/authoring/paint_brush.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/authoring/sculpt_brush.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/authoring/structure_brush.gd": {
-			"colour": 2
+			"color": 2
 		},
 		"res://scenes/states/authoring/thin_brush.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/authoring/wall_brush.gd": {
-			"colour": 19
+			"color": 19
 		},
 		"res://scenes/states/authoring/water_brush.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/authoring/water_tool_pane.gd": {
 			"override": 1
@@ -70,10 +70,10 @@
 			"override": 1
 		},
 		"res://scenes/states/playing/avatar_builder_preview.gd": {
-			"colour": 6
+			"color": 6
 		},
 		"res://scenes/states/playing/avatar_face_icons.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/playing/avatar_save_choice.gd": {
 			"override": 1
@@ -85,37 +85,37 @@
 			"override": 7
 		},
 		"res://scenes/states/playing/drag_place_controller.gd": {
-			"colour": 2
+			"color": 2
 		},
 		"res://scenes/states/playing/drag_ruler.gd": {
-			"colour": 2
+			"color": 2
 		},
 		"res://scenes/states/playing/events/bridge_collapse.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/playing/events/event_puffs.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/playing/events/fire_sweep.gd": {
-			"colour": 5
+			"color": 5
 		},
 		"res://scenes/states/playing/events/forest_fall.gd": {
-			"colour": 2
+			"color": 2
 		},
 		"res://scenes/states/playing/events/smoke_puffs.gd": {
-			"colour": 2
+			"color": 2
 		},
 		"res://scenes/states/playing/events/topple_mode.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/playing/game_map.gd": {
 			"override": 1
 		},
 		"res://scenes/states/playing/game_map.tscn": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/playing/grid_overlay.gd": {
-			"colour": 1
+			"color": 1
 		},
 		"res://scenes/states/playing/level_edit_panel.gd": {
 			"override": 4
@@ -124,23 +124,23 @@
 			"override": 1
 		},
 		"res://scenes/states/playing/measure_tool.gd": {
-			"colour": 4
+			"color": 4
 		},
 		"res://scenes/states/playing/sun_gizmo_tool.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/playing/token_context_menu.gd": {
-			"colour": 2,
+			"color": 2,
 			"override": 1
 		},
 		"res://scenes/states/playing/visual_panes/level_edit_pane.gd": {
 			"override": 1
 		},
 		"res://scenes/states/playing/visual_panes/sky_pane.gd": {
-			"colour": 3
+			"color": 3
 		},
 		"res://scenes/states/playing/volume_overlay.gd": {
-			"colour": 4
+			"color": 4
 		},
 		"res://scenes/states/title_screen/title_screen.tscn": {
 			"override": 4

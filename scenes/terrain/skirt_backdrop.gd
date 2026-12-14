@@ -3,9 +3,9 @@ extends Node
 
 ## Keeps the ground skirt's backdrop and fog uniforms (SKIRT in
 ## shaders/authored_ground.gdshaderinc) in step with the environment the camera renders under
-## (phase 6, P6-1). The skirt is opaque and fades into the backdrop in colour, so it must know
-## the colour the camera shows behind it: the environment's flat colour, or a panorama sky's
-## colour in the view direction, mixed toward the fog colour as Godot fogs the background, and
+## (phase 6, P6-1). The skirt is opaque and fades into the backdrop in color, so it must know
+## the color the camera shows behind it: the environment's flat color, or a panorama sky's
+## color in the view direction, mixed toward the fog color as Godot fogs the background, and
 ## the fog itself, which the skirt computes as Godot's fog_process does. The environment
 ## changes live (the Sky pane, presets, weather fog tweening its density), so a child of the
 ## skirt reads it every frame and sets the uniforms only when something changed: a handful of
@@ -14,10 +14,10 @@ extends Node
 ## its fog matched to the skirt's (water.gdshader, water_skirt_fade; P6-3).
 ##
 ## Sky backdrops: a PanoramaSkyMaterial is sampled by the shader itself in the camera's view
-## direction (MODE_SKY); a ProceduralSkyMaterial's colour there is computed here (its gradient,
+## direction (MODE_SKY); a ProceduralSkyMaterial's color there is computed here (its gradient,
 ## MODE_COLOR); any other sky material (physical, a map's own shader) falls back to the dither
-## (MODE_DITHER), which needs no colour. The eye view's painted sky (a ShaderMaterial with foot_on)
-## is the exception: the skirt fades to its foot colour, the depth fog colour (MODE_COLOR).
+## (MODE_DITHER), which needs no color. The eye view's painted sky (a ShaderMaterial with foot_on)
+## is the exception: the skirt fades to its foot color, the depth fog color (MODE_COLOR).
 
 const NODE_NAME := "SkirtBackdrop"
 const MODE_COLOR := 0
@@ -62,7 +62,7 @@ func sync() -> void:
 
 
 ## The skirt's backdrop and fog uniforms for environment `env` (null: the project's clear
-## colour, no fog) seen along `forward` (world, unit). Pure.
+## color, no fog) seen along `forward` (world, unit). Pure.
 static func uniforms(env: Environment, forward: Vector3) -> Dictionary:
 	var out := {
 		"skirt_backdrop_mode": MODE_COLOR,
@@ -115,12 +115,12 @@ static func _sky(env: Environment, forward: Vector3, energy: float, out: Diction
 		out.skirt_sky_energy = panorama.energy_multiplier * energy
 	elif sky_material is ShaderMaterial and sky_material.has_meta(&"painter_sky"):
 		# The painted look's sky (PainterScene): the skirt fades into its far-ground tone, the
-		# colour that sky shows below the horizon.
+		# color that sky shows below the horizon.
 		var painter := sky_material as ShaderMaterial
 		out.skirt_backdrop = _linear(painter.get_shader_parameter("foot_color"), energy)
 	elif sky_material is ShaderMaterial and is_painted_sky(sky_material as ShaderMaterial):
 		# The eye view's painted sky (EyeSky): the skirt and the water fade to the nearest ridge's
-		# foot colour, which is also the depth fog colour, so grass, skirt, fogged ground and ridge
+		# foot color, which is also the depth fog color, so grass, skirt, fogged ground and ridge
 		# foot are one tone.
 		var painted := sky_material as ShaderMaterial
 		out.skirt_backdrop = _linear(painted.get_shader_parameter("foot_color"), energy)
@@ -132,7 +132,7 @@ static func _sky(env: Environment, forward: Vector3, energy: float, out: Diction
 		out.skirt_backdrop_mode = MODE_DITHER
 
 
-## A ProceduralSkyMaterial's colour (linear) along `dir` (the sky's frame): its gradient as
+## A ProceduralSkyMaterial's color (linear) along `dir` (the sky's frame): its gradient as
 ## Godot's procedural sky shader computes it, without the sun disc (the camera looks down).
 static func procedural_color(sky: ProceduralSkyMaterial, dir: Vector3) -> Color:
 	var v_angle := acos(clampf(dir.y, -1.0, 1.0))

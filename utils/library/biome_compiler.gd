@@ -450,7 +450,7 @@ static func _compile_rule(
 		"weight": float(raw.get("weight", 1.0)),
 		"library": library_id,
 	}
-	for field: String in ["avoid_bare", "keep_colour"]:
+	for field: String in ["avoid_bare", "keep_color"]:
 		if raw.has(field) and raw[field] != null:
 			rule[field] = raw[field]
 	# Terrain response (S12): carried only when the rule has it, so legacy rules compile as before.

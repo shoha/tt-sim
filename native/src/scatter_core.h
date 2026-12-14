@@ -349,7 +349,7 @@ struct Grids {
 	/// WaterDressing's field (CHANNELS bytes per sample) when `wet`.
 	godot::PackedByteArray water_hold;
 	const uint8_t *water = nullptr;
-	/// ScatterTerrain.water_distance_grid (one float per sample, metres to the nearest water,
+	/// ScatterTerrain.water_distance_grid (one float per sample, meters to the nearest water,
 	/// capped at WATER_DIST_MAX_M) when `water_dist_ok`; otherwise the cap is read everywhere.
 	godot::PackedFloat32Array water_dist_hold;
 	const float *water_dist = nullptr;

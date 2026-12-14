@@ -30,7 +30,7 @@ var session: BiomeDesignerSession = null
 var active: bool = false
 ## The reference's spec (DesignerReference.options' form) with `runtime` filled in.
 var reference: Dictionary = {}
-## The divider's ground position along `right`, in map metres.
+## The divider's ground position along `right`, in map meters.
 var divider_t: float = 0.0
 ## The camera's right vector on the ground, in map XZ.
 var right: Vector2 = DEFAULT_RIGHT
@@ -186,7 +186,7 @@ func t_at_viewport_x(x: float) -> float:
 	return session.controller.editor.to_map_xz(hit).dot(right)
 
 
-## The camera's right direction on the ground, in map XZ metres (a unit vector).
+## The camera's right direction on the ground, in map XZ meters (a unit vector).
 func camera_right() -> Vector2:
 	if session.game_map == null or session.controller.editor == null:
 		return DEFAULT_RIGHT

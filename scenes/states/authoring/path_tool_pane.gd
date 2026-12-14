@@ -2,11 +2,11 @@ class_name PathToolPane
 extends VBoxContainer
 
 ## The Path tool's pane (the Paint hub's Path tab; PathTool): the gestures in a wrapped hint, a
-## Width row of three tiles (Footpath, Track, Lane: the path's width in metres, PathBrush.width;
+## Width row of three tiles (Footpath, Track, Lane: the path's width in meters, PathBrush.width;
 ## Shift+wheel steps between and past them) and a line naming the surface the path paints, the
 ## Paint tab's pick. Built in code; every interactive Control is named.
 
-## A width tile was picked: the path's width (world metres).
+## A width tile was picked: the path's width (world meters).
 signal width_selected(width: float)
 
 const TILE_SIZE := Vector2(64, 40)
@@ -82,7 +82,7 @@ func show_surface(surface: String) -> void:
 	)
 
 
-## Selects the width tile of `width` metres without emitting width_selected (none when a
+## Selects the width tile of `width` meters without emitting width_selected (none when a
 ## Shift+wheel left it between tiles).
 func select_width(width: float) -> void:
 	var picked: StringName = &""

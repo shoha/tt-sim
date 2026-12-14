@@ -290,7 +290,7 @@ func apply_environment_settings(preset: String, overrides: Dictionary) -> void:
 ## Callers that change those fields on level data (the drawer's Cancel path)
 ## call update_measure_tool_scale() themselves.
 func apply_visual_state(state: LevelVisualState) -> void:
-	# Defence in depth: both callers today (the drawer's Cancel path and the
+	# Defense in depth: both callers today (the drawer's Cancel path and the
 	# client receive path) already check for an active level, but applying
 	# visual settings against no level is never meaningful, so refuse it here
 	# too rather than trusting every future caller to remember.

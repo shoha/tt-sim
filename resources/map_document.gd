@@ -8,8 +8,8 @@ extends RefCounted
 ## Design: docs/superpowers/specs/2026-09-26-in-game-map-authoring-design.md (local,
 ## gitignored), "The map document"; summary in docs/ARCHITECTURE.md.
 ##
-## Geometry. The map is size_cells.x * cell_size_m by size_cells.y * cell_size_m metres,
-## centred on the world origin (X from -W/2 to W/2, Z from -H/2 to H/2), floor at Y = 0.
+## Geometry. The map is size_cells.x * cell_size_m by size_cells.y * cell_size_m meters,
+## centered on the world origin (X from -W/2 to W/2, Z from -H/2 to H/2), floor at Y = 0.
 ## Heights, the erase mask and the biome masks all share one sample grid: samples_x() by
 ## samples_z() samples, row-major with Z rows and X columns, the first sample at the
 ## (-W/2, -H/2) corner and the last at (W/2, H/2).
@@ -125,7 +125,7 @@ const PAINT_SURFACE_LIMIT := MAX_SURFACES
 const MAX_WATER_BODIES := 64
 const MAX_RIVERS := 32
 const MAX_RIVER_POINTS := 512
-## Largest flow map the reader accepts, per axis (the baker writes about 4 per metre).
+## Largest flow map the reader accepts, per axis (the baker writes about 4 per meter).
 const MAX_FLOW_TEXELS := 1024
 ## Crossings (bridges, stepping stones) per document.
 const MAX_CROSSINGS := 64
@@ -164,7 +164,7 @@ var tier_height_m: float = LevelData.DEFAULT_GRID_CELL_SIZE
 var base_surface: String = ""
 ## True when this document dresses a Blender-made map.glb in the same level folder.
 var has_base_map: bool = false
-## samples_x() * samples_z() heights in metres, row-major (Z rows, X columns).
+## samples_x() * samples_z() heights in meters, row-major (Z rows, X columns).
 var heights: PackedFloat32Array = PackedFloat32Array()
 ## Baked generator output: palette asset id -> flat rows (see the header).
 var scatter: Dictionary[String, PackedFloat32Array] = {}
@@ -216,7 +216,7 @@ var settlements: Array[Settlement] = []
 ## surface, a separate layer, so putting fire out never touches it.
 var fire_mask: PackedByteArray = PackedByteArray()
 ## The grass-mass anchors of the scatter rows (contract section 9, "Saved levels: mass
-## anchors"): per scatter asset id, (dx, dz) metres per row of scatter[asset id], in row order,
+## anchors"): per scatter asset id, (dx, dz) meters per row of scatter[asset id], in row order,
 ## from the row to its mass anchor (ScatterMass.anchors_entry). Saved rather than recomputed so a
 ## level does not depend on today's placement rules. Empty = none (an older level: each tuft takes
 ## its zone's hue where it stands).
@@ -276,7 +276,7 @@ static func size_in_range(cells: Vector2i) -> bool:
 	)
 
 
-## Samples along one axis of `extent_m` metres at a nominal `spacing_m`: never fewer than
+## Samples along one axis of `extent_m` meters at a nominal `spacing_m`: never fewer than
 ## two, so both edges always have a sample. Pure and static because the reader checks the
 ## sample cap from manifest values before any document exists.
 static func samples_for(extent_axis_m: float, spacing_m: float) -> int:
@@ -298,7 +298,7 @@ static func scatter_groups(rows_by_asset: Dictionary[String, PackedFloat32Array]
 	return groups
 
 
-## Map size in metres: (width along X, depth along Z).
+## Map size in meters: (width along X, depth along Z).
 func extent_m() -> Vector2:
 	return Vector2(size_cells) * cell_size_m
 
@@ -315,7 +315,7 @@ func sample_count() -> int:
 	return samples_x() * samples_z()
 
 
-## The real distance between neighbouring samples along X and Z (see the header).
+## The real distance between neighboring samples along X and Z (see the header).
 func sample_step() -> Vector2:
 	return extent_m() / Vector2(samples_x() - 1, samples_z() - 1)
 
@@ -352,7 +352,7 @@ func is_erased(world_xz: Vector2) -> bool:
 ## instances whose origin falls on an erased sample (is_erased of its X and Z), or an
 ## empty Callable when the mask erases nothing, so a caller can skip filtering entirely.
 ## Origins are in the GLB-root frame, which is the document's frame: a document that
-## dresses a map.glb sits under the same LevelMap, centred on the same origin.
+## dresses a map.glb sits under the same LevelMap, centered on the same origin.
 func erase_filter() -> Callable:
 	if erase_mask.size() != sample_count():
 		return Callable()

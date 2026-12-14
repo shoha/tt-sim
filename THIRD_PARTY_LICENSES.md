@@ -1,9 +1,9 @@
-# Third-party licences
+# Third-party licenses
 
 ## Tabler Icons (assets/icons/ui/)
 
 Icons in `assets/icons/ui/` are from Tabler Icons (https://tabler.io/icons),
-normalised for engine tinting (colour literals only; no shape changes).
+normalized for engine tinting (color literals only; no shape changes).
 
 MIT License
 
@@ -32,7 +32,7 @@ SOFTWARE.
 The panoramas in `assets/skies/` are ambientCG HDRIs released under the Creative
 Commons CC0 1.0 Universal Public Domain Dedication
 (https://creativecommons.org/publicdomain/zero/1.0/). They were downscaled to 1024x512
-and exposure-normalised by `tools/curate_skies.gd`; no attribution is required, and the
+and exposure-normalized by `tools/curate_skies.gd`; no attribution is required, and the
 sources are listed for provenance.
 
 | File | Source | Site | URL |
@@ -54,17 +54,17 @@ sources are listed for provenance. The processing is declared in `tools/sfx_spec
 (`RECORDINGS`, and `ORIGINALS` and `SHOTS` for the authoring sounds) and done by
 `tools/sfx_recording.py`.
 
-| File | Title | Author | URL | Licence | Processing |
+| File | Title | Author | URL | License | Processing |
 |---|---|---|---|---|---|
 | `assets/audio/sfx/fire_roar.wav` | R27-25-Large Fire Burning.wav (pack "Vintage Fire (Red Lib)") | craigsmith | https://freesound.org/people/craigsmith/sounds/483318/ | CC0 1.0 | 48 kHz 24-bit mono original: low-pass 10 kHz and halved to 24 kHz, high-pass 70 Hz, 49.8 Hz hum notched, trimmed to 2.0-59.3 s, the last 400 ms crossfaded into the head (equal power) as a seamless loop, peak-normalized to -3 dBFS, 16-bit |
 
 The authoring tools' sounds (`plant_*`, `prop_*`, `water_*`, `paint_*`, `sculpt_*`, `undo`,
 `redo`, each with takes `<name>.wav`, `<name>.v1.wav`, ...) are cut from the recordings below,
-each from Freesound's HQ MP3 preview decoded to 44.1 kHz mono (licence confirmed on each page on
+each from Freesound's HQ MP3 preview decoded to 44.1 kHz mono (license confirmed on each page on
 2026-10-19). Each take is low-passed and halved to 22.05 kHz, high-passed, trimmed to its range
 in `SHOTS`, faded in and out (raised cosine) and peak-normalized to -3 dBFS, 16-bit.
 
-| Used in | Title | Author | URL | Licence |
+| Used in | Title | Author | URL | License |
 |---|---|---|---|---|
 | `plant_*` | Rustling foilage 1.wav | GUS_MAN | https://freesound.org/people/GUS_MAN/sounds/190641/ | CC0 1.0 |
 | `plant_*` | Rustling foilage 3.wav | GUS_MAN | https://freesound.org/people/GUS_MAN/sounds/190639/ | CC0 1.0 |
@@ -78,7 +78,7 @@ in `SHOTS`, faded in and out (raised cosine) and peak-normalized to -3 dBFS, 16-
 
 ## Fonts (assets/fonts/)
 
-| File | Font | Licence |
+| File | Font | License |
 |---|---|---|
 | `assets/fonts/urbanist/Urbanist-Variable.ttf` | Urbanist, Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist) | SIL Open Font License 1.1, `assets/fonts/urbanist/OFL.txt` |
 | `assets/fonts/urbanist/Urbanist-Text.ttf` | Urbanist, modified: figures removed from the character map so they fall back to Inter (`tools/fonts/urbanist_text_font.gd`). A Modified Version under the OFL (Urbanist reserves no font name); Copyright 2021 The Urbanist Project Authors (https://github.com/coreyhu/Urbanist) | SIL Open Font License 1.1, `assets/fonts/urbanist/OFL.txt` |
@@ -86,9 +86,9 @@ in `SHOTS`, faded in and out (raised cosine) and peak-normalized to -3 dBFS, 16-
 
 ## Vendored addons
 
-Each addon under `addons/` carries its own licence file:
+Each addon under `addons/` carries its own license file:
 
-| Addon | Licence file |
+| Addon | License file |
 |---|---|
 | GUT | `addons/gut/LICENSE.md` |
 | Icon Explorer | `addons/icon_explorer/LICENSE.md` |
@@ -96,19 +96,19 @@ Each addon under `addons/` carries its own licence file:
 | theme_gen_save_sync | `addons/theme_gen_save_sync/LICENSE.md` |
 | GodotSteam | `addons/godotsteam/license.md` |
 
-`addons/brackeys_particle_controls` (Brackeys' Particle Controls, no licence file) was an
+`addons/brackeys_particle_controls` (Brackeys' Particle Controls, no license file) was an
 editor-only preview dock that nothing in the game used; it was removed on 2026-10-31.
 
 Valve's Steamworks redistributable (`steam_api64.dll`, with the matching libraries for macOS and
 Linux, shipped inside `addons/godotsteam/`) belongs to Valve and is used under Valve's Steamworks
-terms; it is not covered by this project's licence.
+terms; it is not covered by this project's license.
 
 ## Native scatter library (native/)
 
 The native scatter generator (`native/`, built into the game where its library is present)
 carries these third-party sources:
 
-| Source | Origin | Licence |
+| Source | Origin | License |
 |---|---|---|
 | `native/thirdparty/FastNoiseLite.h` | FastNoiseLite by Jordan Peck and contributors, as vendored in Godot 4.7.2-stable (`thirdparty/misc/FastNoiseLite.h`, https://github.com/godotengine/godot), unmodified | MIT, header of the file |
 | `native/godot-cpp/` (submodule) | godot-cpp 10.0.0-stable, https://github.com/godotengine/godot-cpp | MIT, `native/godot-cpp/LICENSE.md` |
@@ -126,14 +126,14 @@ development data under `tools/`, which every export preset leaves out; nothing h
 | `registered_base.npz` | MakeHuman's base mesh fitted onto the Anny body by this project's research spike | CC0 1.0 (from the base mesh) |
 | `ual1_clips.npz` | Clips of Quaternius' Universal Animation Library (https://quaternius.com/packs/universalanimationlibrary.html), read into arrays | CC0 1.0 |
 
-## Licences page
+## Licenses page
 
 The game lists all of the above, the Core library's CC BY 4.0 credit line and the Godot
 engine's own notices (`Engine.get_license_text()`, `get_copyright_info()`, `get_license_info()`)
-under Settings, About, Licences. The page reads `data/third_party.json`; add an entry there for
-every item added to this file (`tests/unit/test_third_party_licences.gd` fails when the two
+under Settings, About, Licenses. The page reads `data/third_party.json`; add an entry there for
+every item added to this file (`tests/unit/test_third_party_licenses.gd` fails when the two
 differ). Addons the export filter leaves out (GUT, Icon Explorer, theme_gen) are listed in that
-file's `not_shipped`, not on the page. The licence texts it points at ship through the export
+file's `not_shipped`, not on the page. The license texts it points at ship through the export
 presets' `include_filter`. The built-in token packs (`builtin_packs/`) are the exception: their
-credits are generated from each pack's `manifest.json` (`LicenceCatalog.pack_entries`), so they
+credits are generated from each pack's `manifest.json` (`LicenseCatalog.pack_entries`), so they
 are neither listed here nor in the data file (docs/ASSET_MANAGEMENT.md "Built-in Packs").

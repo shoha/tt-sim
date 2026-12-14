@@ -6,16 +6,16 @@ extends RefCounted
 ## the limits, validate() the consumer's lenient rules). A TARGET says where an edit lands:
 ## `season` "" is the biome's own look (every season), a season id is that season's override
 ## (`seasons[i].overrides.ground_look`, deep-merged over the biome's at compile, BiomeSeasons), so
-## a winter can change two colours and keep the rest. A field is addressed by (`group`, `key`)
+## a winter can change two colors and keep the rest. A field is addressed by (`group`, `key`)
 ## like `zones`, `strength`. Commands on a BiomeDesignerModel are static functions, each one
 ## undoable step; a drag folds into one through `merge`.
 ##
 ## The LIBRARY value of a field is its value in the biome as last saved (what the library ships):
 ## `reset_value` puts it back, `is_changed` says whether the draft differs from it.
-## Colours are stored in LINEAR light as the contract says; the panel shows them in sRGB.
+## Colors are stored in LINEAR light as the contract says; the panel shows them in sRGB.
 
 ## The look a biome without one starts as when the editor adds a look: four earthy zones and the
-## BASE for everything else (GroundLook.validate needs three or four zone colours).
+## BASE for everything else (GroundLook.validate needs three or four zone colors).
 const DEFAULT_COLORS: Array = [
 	[0.16, 0.30, 0.08], [0.05, 0.19, 0.09], [0.45, 0.30, 0.10], [0.28, 0.18, 0.36]
 ]
@@ -132,7 +132,7 @@ static func reset_all(model: BiomeDesignerModel, season: String) -> bool:
 	return _write(model, season, saved, "Reset ground look", false)
 
 
-## Sets zone colour `index` (0..3) to `srgb` (a colour as the picker shows it); the look keeps
+## Sets zone color `index` (0..3) to `srgb` (a color as the picker shows it); the look keeps
 ## it in linear light. `index` == the current count appends one (at most GroundLook.MAX_COLORS).
 static func set_zone_color(
 	model: BiomeDesignerModel, season: String, index: int, srgb: Color, merge: bool = false
@@ -149,7 +149,7 @@ static func set_zone_color(
 	return set_value(model, season, "zones", "colors_linear", colors, merge)
 
 
-## Removes zone colour `index` (the look keeps at least GroundLook.MIN_COLORS).
+## Removes zone color `index` (the look keeps at least GroundLook.MIN_COLORS).
 static func remove_zone_color(model: BiomeDesignerModel, season: String, index: int) -> bool:
 	var colors: Array = (value(model, season, "zones", "colors_linear") as Array).duplicate(true)
 	if colors.size() <= GroundLook.MIN_COLORS or index < 0 or index >= colors.size():
@@ -158,7 +158,7 @@ static func remove_zone_color(model: BiomeDesignerModel, season: String, index: 
 	return set_value(model, season, "zones", "colors_linear", colors)
 
 
-## `linear` (a stored colour triple) as the sRGB colour the picker shows.
+## `linear` (a stored color triple) as the sRGB color the picker shows.
 static func display_color(linear: Variant) -> Color:
 	if not linear is Array or (linear as Array).size() < 3:
 		return Color.BLACK
@@ -180,10 +180,10 @@ static func field_problem(
 	if name == "zones.colors_linear":
 		var count: int = (held as Array).size() if held is Array else 0
 		if count < GroundLook.MIN_COLORS or count > GroundLook.MAX_COLORS:
-			return "needs %d or %d colours" % [GroundLook.MIN_COLORS, GroundLook.MAX_COLORS]
+			return "needs %d or %d colors" % [GroundLook.MIN_COLORS, GroundLook.MAX_COLORS]
 		for triple: Variant in held as Array:
 			if not triple is Array or (triple as Array).size() != 3:
-				return "needs colours of three numbers"
+				return "needs colors of three numbers"
 			for item: Variant in triple as Array:
 				var problem := _number_problem(item, limits)
 				if problem != "":
@@ -201,7 +201,7 @@ static func field_problem(
 
 
 ## The consumer's lines about the draft's look for `season` (GroundLook.validate's warnings), and
-## whether the biome would fall back to today's ground (a look without usable zone colours).
+## whether the biome would fall back to today's ground (a look without usable zone colors).
 static func warnings(model: BiomeDesignerModel, season: String) -> Array[String]:
 	var out: Array[String] = []
 	var look := raw(model, season)

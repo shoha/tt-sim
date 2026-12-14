@@ -481,7 +481,7 @@ func layer_binding() -> GroundLayerBinding:
 
 
 ## The broad edge's CPU tint mirror (GroundBroadTint.tint_plane: RGBAF, one texel per sample,
-## premultiplied colour and weight). Do not modify.
+## premultiplied color and weight). Do not modify.
 func get_broad_tint() -> Image:
 	return _layers.tint_mirror
 
@@ -704,7 +704,7 @@ func get_collision_bodies() -> Array[StaticBody3D]:
 
 ## Rebuilds the meshes of the given chunk cells from the document's current heights,
 ## leaving every other chunk untouched. Cells outside the map are ignored. Normals read
-## neighbouring samples across chunk borders, so after a height edit pass every cell whose
+## neighboring samples across chunk borders, so after a height edit pass every cell whose
 ## samples are within one sample of the edit (a sculpt brush's dab rect grown by one step).
 ## The rule fields (UV2) are the ones kept since build() or the last queue_heights(): a
 ## height edit goes through queue_heights(), which refreshes them.

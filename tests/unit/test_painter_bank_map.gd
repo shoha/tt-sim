@@ -76,7 +76,7 @@ func test_sync_binds_a_mask_only_with_a_path() -> void:
 	)
 
 
-func test_the_warm_colour_is_gone_at_dusk() -> void:
+func test_the_warm_color_is_gone_at_dusk() -> void:
 	# The sun at 18.5 h stands at 3.75 degrees (DefaultSun), at 13 h at 59.
 	assert_lt(PainterBankMap.warmth(3.75), 0.1)
 	assert_almost_eq(PainterBankMap.warmth(59.0), 1.0, 1e-6)

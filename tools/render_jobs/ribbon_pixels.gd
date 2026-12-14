@@ -7,12 +7,12 @@ extends SceneTree
 ## outline is left out) and prints, for all of them, those over a golden board (yellow:
 ## red at least green, little blue) and those over grass (green over red), their count, their
 ## median relative luminance (WCAG), the board's under them, the median contrast ratio between
-## the two, and both mean colours.
+## the two, and both mean colors.
 ##   godot --headless --path D:/dev/tabletop/tt-sim
 ##     --script res://tools/render_jobs/ribbon_pixels.gd
 ##     -- <x0> <y0> <x1> <y1> <png>...
 ## Coordinates are the PNG's own pixels (half size unless the run passed --full). Keep the box
-## off the ring and its chip, drawn in the ring's colour whatever the ribbon's.
+## off the ring and its chip, drawn in the ring's color whatever the ribbon's.
 
 ## The least change (summed over r, g, b, 0..3) that counts as the ribbon's.
 const THRESHOLD := 0.15
@@ -63,8 +63,8 @@ func _read(path: String, box: Rect2i) -> String:
 	return out
 
 
-## The ribbon pixels `pairs` ([shown, board] colours) over one kind of board: their count, the
-## median luminance of each, the median contrast ratio between them and both mean colours.
+## The ribbon pixels `pairs` ([shown, board] colors) over one kind of board: their count, the
+## median luminance of each, the median contrast ratio between them and both mean colors.
 static func _summary(key: String, pairs: Array) -> String:
 	if pairs.is_empty():
 		return "%s: no ribbon pixels" % key

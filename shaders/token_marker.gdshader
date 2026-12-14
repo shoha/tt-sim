@@ -5,10 +5,10 @@ render_mode unshaded, depth_test_disabled, cull_disabled;
 // the board above a token. A round head holding the token's own picture (a cell of the portrait
 // atlas, scenes/board_token/token_portraits.gd) and a short tail whose tip touches the token.
 // One quad per token in a MultiMesh, turned to face the camera:
-//   COLOR           the pin's body colour (the token's vivid colour) and, in alpha, the strength
+//   COLOR           the pin's body color (the token's vivid color) and, in alpha, the strength
 //                   (the fade-in with pitch, and the GM's dimmed view of a hidden token);
 //   INSTANCE_CUSTOM xy = the picture's top-left in the atlas (UV), z = 1 when the picture is in
-//                   the atlas (0 draws the plain coloured disc), w = 1 for the hovered pin (a wider,
+//                   the atlas (0 draws the plain colored disc), w = 1 for the hovered pin (a wider,
 //                   whiter rim; the instance transform makes it a tenth larger).
 // The quad is QUAD_W by QUAD_H head diameters, its bottom edge at v = 0; the head's size is set
 // by the quad's scale. The constants below mirror TokenMarkers (QUAD_W, QUAD_H, TIP_Y).
@@ -20,8 +20,8 @@ uniform float picture_uv = 0.0546875;
 // The hovered pin (INSTANCE_CUSTOM.w = 1) has a wider, whiter one.
 uniform float rim_base = 0.03;
 uniform float rim_hover = 0.05;
-uniform vec3 rim_colour : source_color = vec3(1.0, 0.96, 0.86);
-uniform vec3 shadow_colour : source_color = vec3(0.16, 0.08, 0.26);
+uniform vec3 rim_color : source_color = vec3(1.0, 0.96, 0.86);
+uniform vec3 shadow_color : source_color = vec3(0.16, 0.08, 0.26);
 uniform float shadow_strength = 0.30;
 
 const float QUAD_W = 1.3;
@@ -31,11 +31,11 @@ const float HEAD_R = 0.5;
 const float TIP_R = 0.03;
 const float TAIL_H = 0.80;
 
-varying vec4 body_colour;
+varying vec4 body_color;
 varying vec4 cell;
 
 void vertex() {
-	body_colour = COLOR;
+	body_color = COLOR;
 	cell = INSTANCE_CUSTOM;
 }
 
@@ -82,19 +82,19 @@ void fragment() {
 	vec4 pic = texture(atlas, uv + du + dv) + texture(atlas, uv - du + dv)
 			+ texture(atlas, uv + du - dv) + texture(atlas, uv - du - dv);
 	pic *= 0.25;
-	// The body colour is a little lighter at the top: a hint of light on a painted button.
-	// The instance colour arrives as the sRGB colour it was written as; ALBEDO is linear.
-	vec3 body = pow(body_colour.rgb, vec3(2.2)) * (0.88 + 0.22 * clamp(local.y * 0.5 + 0.5, 0.0, 1.0));
-	// The picture is premultiplied in the atlas, so it lays straight over the body colour.
+	// The body color is a little lighter at the top: a hint of light on a painted button.
+	// The instance color arrives as the sRGB color it was written as; ALBEDO is linear.
+	vec3 body = pow(body_color.rgb, vec3(2.2)) * (0.88 + 0.22 * clamp(local.y * 0.5 + 0.5, 0.0, 1.0));
+	// The picture is premultiplied in the atlas, so it lays straight over the body color.
 	vec3 inner = mix(body, pic.rgb + body * (1.0 - pic.a), cell.z);
 	float in_picture = 1.0 - smoothstep(-aa, aa, length(q - vec2(0.0, head_c)) - (HEAD_R - rim));
 	vec3 fill = mix(body, inner, in_picture);
 	// The pale rim is whatever of the pin lies within `rim` of its outline.
 	float rim_mix = smoothstep(-rim - aa, -rim + aa, sd);
-	vec3 pin = mix(fill, mix(rim_colour, vec3(1.0), hover * 0.6), rim_mix);
+	vec3 pin = mix(fill, mix(rim_color, vec3(1.0), hover * 0.6), rim_mix);
 
 	float alpha = cover + shadow * (1.0 - cover);
-	vec3 colour = (pin * cover + shadow_colour * shadow * (1.0 - cover)) / max(alpha, 0.0001);
-	ALBEDO = colour;
-	ALPHA = alpha * body_colour.a;
+	vec3 color = (pin * cover + shadow_color * shadow * (1.0 - cover)) / max(alpha, 0.0001);
+	ALBEDO = color;
+	ALPHA = alpha * body_color.a;
 }

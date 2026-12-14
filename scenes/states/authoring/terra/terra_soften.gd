@@ -6,7 +6,7 @@ extends RefCounted
 ## frame, the dabs of strokes, levels and terraces under the ring keep 1 - k of their strength,
 ## k = 1 - exp(-RATE x seconds x falloff) (the falloff HeightBrush's (1 - t^2)^2 of the dab's
 ## distance to the frame's capsule over the brush radius), and a hill that lies wholly inside the
-## ring keeps 1 - k of its height (the falloff over the hill's own radius from its centre). A dab,
+## ring keeps 1 - k of its height (the falloff over the hill's own radius from its center). A dab,
 ## or such a hill, whose share of its strength at the press falls under DROP goes; a tier or
 ## terrace dab, which has no strength to scale, goes once it is half softened (TIER_DROP); a
 ## primitive left with no dab is removed. Pure: TerraSculpt applies the result as one replace or
@@ -19,7 +19,7 @@ extends RefCounted
 ## 2) along the frame's capsule there instead, so the ground under the ring softens and nothing
 ## outside it moves.
 
-## Rate of the softening (per second at the ring's centre): a one-second hold keeps 5 %.
+## Rate of the softening (per second at the ring's center): a one-second hold keeps 5 %.
 const RATE := 3.0
 ## Share of its strength at the press under which a dab or a hill goes.
 const DROP := 0.05
@@ -81,7 +81,7 @@ static func frame(
 
 
 ## True when the hill `data` lies wholly inside the capsule from `a` to `b` of `radius`: its
-## centre's distance to the segment plus its own radius within the ring.
+## center's distance to the segment plus its own radius within the ring.
 static func hill_inside(data: PackedFloat32Array, a: Vector2, b: Vector2, radius: float) -> bool:
 	return _to_segment(Vector2(data[0], data[1]), a, b) + data[3] <= radius
 
@@ -118,8 +118,8 @@ static func _falloff(t: float) -> float:
 static func _hill(
 	data: PackedFloat32Array, factors: PackedFloat32Array, from: Vector2, to: Vector2, seconds: float
 ) -> Dictionary:
-	var centre := Vector2(data[0], data[1])
-	var w := _falloff(_to_segment(centre, from, to) / maxf(data[3], 1e-3))
+	var center := Vector2(data[0], data[1])
+	var w := _falloff(_to_segment(center, from, to) / maxf(data[3], 1e-3))
 	if w <= 0.0:
 		return {}
 	var keep := exp(-RATE * seconds * w)
@@ -141,7 +141,7 @@ static func _strength_index(kind: int, item: PackedFloat32Array) -> int:
 	return -1
 
 
-## The distance from a dab to the brush segment: its centre, or for a level capsule the nearest of
+## The distance from a dab to the brush segment: its center, or for a level capsule the nearest of
 ## its ends and middle.
 static func _distance(item: PackedFloat32Array, kind: int, from: Vector2, to: Vector2) -> float:
 	var a := Vector2(item[0], item[1])

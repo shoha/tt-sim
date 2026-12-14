@@ -110,10 +110,10 @@ static func _micro(c: AuthoringController, reps: int, tag: String) -> String:
 	var binding := terrain.layer_binding()
 	var size := Vector2i(doc.samples_x(), doc.samples_z())
 	var step := doc.sample_step()
-	# A 4 m brush's rect at the map centre.
+	# A 4 m brush's rect at the map center.
 	var half := ceili(4.0 / step.x)
-	var centre := size / 2
-	var rect := Rect2i(centre - Vector2i(half, half), Vector2i(half, half) * 2)
+	var center := size / 2
+	var rect := Rect2i(center - Vector2i(half, half), Vector2i(half, half) * 2)
 	DirAccess.make_dir_recursive_absolute(TMP_DIR)
 	var path := TMP_DIR + "map.ttmap"
 	var heights := TerrainMeshBuilder.collision_heights(doc)

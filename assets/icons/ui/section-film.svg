@@ -10,7 +10,7 @@
   stroke-linejoin="round"
 >
   <!-- A film frame with its sprocket holes above and below: the Film section's camera looks
-       (grain, vignette, pixels, colour fade). An outline at the row's stroke weight, open between
+       (grain, vignette, pixels, color fade). An outline at the row's stroke weight, open between
        its parts: the strip with solid rails filled in to a dark block at 20 px (critic r4). -->
   <path d="M3 9a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v6a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" />
   <path d="M6 3h2" />

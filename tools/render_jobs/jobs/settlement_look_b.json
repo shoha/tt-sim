@@ -21,15 +21,15 @@
   {"op": "look_at", "at": [0, 0]},
   {"op": "zoom", "size": 60.0},
   {"op": "settle"},
-  {"op": "capture", "name": "01_home", "desc": "Harbour town street (left) and hill fort village street (right), forest, home"},
+  {"op": "capture", "name": "01_home", "desc": "Harbor town street (left) and hill fort village street (right), forest, home"},
   {"op": "look_at", "at": [-18, 0]},
   {"op": "zoom", "size": 24.0},
   {"op": "settle"},
-  {"op": "capture", "name": "02_harbour", "desc": "Harbour town street, close"},
+  {"op": "capture", "name": "02_harbour", "desc": "Harbor town street, close"},
   {"op": "look_at", "at": [18, 0]},
   {"op": "settle"},
   {"op": "capture", "name": "03_hillfort", "desc": "Hill fort village street, close"},
   {"op": "call", "script": "res://tools/render_jobs/probes/settlements.gd", "action": "report"},
-  {"op": "index", "title": "Settlement look B", "intro": "Harbour town and hill fort village in forest"}
+  {"op": "index", "title": "Settlement look B", "intro": "Harbor town and hill fort village in forest"}
  ]
 }

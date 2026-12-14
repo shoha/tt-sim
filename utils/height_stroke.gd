@@ -3,7 +3,7 @@ extends RefCounted
 
 ## One sculpt stroke on a MapDocument's heights: applies a HeightBrush operation over the
 ## capsule each frame's brush swept, in place, and records what it changed so the stroke can
-## be undone, redone or cancelled. The height counterpart of MaskStroke, with the same shape:
+## be undone, redone or canceled. The height counterpart of MaskStroke, with the same shape:
 ## begin(), dab(), take_pending(), finish(), revert(), apply_diff().
 ##
 ## Stroke start. begin() keeps a copy of the whole height grid as it was (start_heights;
@@ -17,7 +17,7 @@ extends RefCounted
 ## collision and plants, so all dabs of a frame make one update.
 ##
 ## Tiers (TIER, TIER_CUT). Every dab raises each sample's inset (how far inside the ring
-## grown by HeightBrush.TIER_SOFTEN_M the stroke has reached it, metres: the soft profile's
+## grown by HeightBrush.TIER_SOFTEN_M the stroke has reached it, meters: the soft profile's
 ## toe starts that far outside the ring; `_reach`, the largest over the stroke) and moves the
 ## sample toward HeightBrush.tier_goal() of its start height, the target and that inset
 ## (computed only when the inset grows and kept in `_aim`, since the soft profile costs a
@@ -39,7 +39,7 @@ const AMOUNT_STEPS := 256
 var doc: MapDocument = null
 ## HeightBrush operation.
 var op: int = HeightBrush.RAISE
-## Goal height (document metres) of FLATTEN and TIER.
+## Goal height (document meters) of FLATTEN and TIER.
 var target: float = 0.0
 ## The heights when the stroke began. Do not modify.
 var start_heights: PackedFloat32Array = PackedFloat32Array()
@@ -62,7 +62,7 @@ var _aim := PackedFloat32Array()
 
 
 ## Starts a stroke of HeightBrush operation `operation` on `document`; `goal` is the target
-## height (document metres) of FLATTEN and TIER. Null when the document has no height grid.
+## height (document meters) of FLATTEN and TIER. Null when the document has no height grid.
 static func begin(document: MapDocument, operation: int, goal: float = 0.0) -> HeightStroke:
 	if document.heights.size() != document.sample_count():
 		return null
@@ -81,7 +81,7 @@ static func begin(document: MapDocument, operation: int, goal: float = 0.0) -> H
 
 
 ## Applies `seconds` of exposure along the capsule of `radius` around `from`-`to`
-## (document-local XZ metres), each sample weighted by the operation's profile of its
+## (document-local XZ meters), each sample weighted by the operation's profile of its
 ## distance to the segment. Returns true when any height changed.
 @warning_ignore("integer_division")
 func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
@@ -89,7 +89,7 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 		return false
 	if HeightBrush.is_tier(op):
 		# The soft profile's toe starts TIER_SOFTEN_M outside the ring, so the face stands
-		# where the sharp one did: centred a face's half-width inside the ring's edge.
+		# where the sharp one did: centered a face's half-width inside the ring's edge.
 		var outer := radius + HeightBrush.TIER_SOFTEN_M
 		var tier_rect := MaskBrush.capsule_rect(doc, from, to, outer)
 		if not tier_rect.has_area():
@@ -108,7 +108,7 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 		means = HeightBrush.box_mean(doc.heights, width, doc.samples_z(), rect, k)
 	var steps := _amount_table(seconds)
 	var linear := op == HeightBrush.RAISE or op == HeightBrush.LOWER
-	var metres := (
+	var meters := (
 		HeightBrush.raise_speed(radius) * seconds * (-1.0 if op == HeightBrush.LOWER else 1.0)
 	)
 	var goal := target
@@ -147,7 +147,7 @@ func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 			var old := heights[i]
 			var value := old
 			if linear:
-				value = old + metres * w
+				value = old + meters * w
 			else:
 				var a: float = steps[int(w * lut_top)]
 				var aim := means[mean_row + x] if means.size() > 0 else goal
@@ -382,7 +382,7 @@ func finish() -> Dictionary:
 	return {"blocks": blocks, "rect": whole, "changed": changed, "bytes": total}
 
 
-## Puts every height the stroke wrote back (a cancelled stroke). Returns the sample
+## Puts every height the stroke wrote back (a canceled stroke). Returns the sample
 ## rectangle to refresh.
 @warning_ignore("integer_division")
 func revert() -> Rect2i:

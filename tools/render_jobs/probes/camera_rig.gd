@@ -51,7 +51,7 @@ static func run(base: Node, step: Dictionary) -> String:
 			return "scaled" + _scale(gm, step.get("scale", {}))
 		"atlas":
 			# Saves the pin portrait atlas (cropped to the used rows, 2x) to `path` and lists each
-			# token's pin facts: key, cell, footprint radius and half height, colour.
+			# token's pin facts: key, cell, footprint radius and half height, color.
 			return _atlas(gm, String(step.get("path", "user://render_jobs/atlas.png")))
 		"hover":
 			# Puts the pointer on a token's pin head (see _pointer for the choice) so the pin
@@ -90,9 +90,9 @@ static func run(base: Node, step: Dictionary) -> String:
 
 
 ## Moves the pointer onto a pin (or parks it) and optionally clicks it, all as events pushed into
-## the world viewport. The pin is the `nth` (0 first) of those within `radius` metres of `at`
+## the world viewport. The pin is the `nth` (0 first) of those within `radius` meters of `at`
 ## ([x, z]; every pin when absent) counted by head position from the left; `dx`, `dy` shift the
-## point from the head centre in pixels.
+## point from the head center in pixels.
 static func _pointer(gm: GameMap, step: Dictionary, mode: String) -> String:
 	var markers := gm.world_viewport.get_node_or_null("TokenMarkers") as TokenMarkers
 	if markers == null:
@@ -111,10 +111,10 @@ static func _pointer(gm: GameMap, step: Dictionary, mode: String) -> String:
 			var p := t.rigid_body.global_position
 			if at.size() == 2 and Vector2(p.x, p.z).distance_to(Vector2(at[0], at[1])) > float(step.get("radius", 4.0)):
 				continue
-			var centre: Vector2 = markers._hit_centres[i]
-			if not Rect2(Vector2.ZERO, Vector2(gm.world_viewport.size)).has_point(centre):
+			var center: Vector2 = markers._hit_centers[i]
+			if not Rect2(Vector2.ZERO, Vector2(gm.world_viewport.size)).has_point(center):
 				continue
-			cands.append([centre, t])
+			cands.append([center, t])
 		cands.sort_custom(func(a: Array, b: Array) -> bool: return a[0].x < b[0].x)
 		var nth := int(step.get("nth", 0))
 		if nth >= cands.size():
@@ -167,17 +167,17 @@ static func _atlas(gm: GameMap, path: String) -> String:
 			var b := mi.global_transform * mi.get_aabb()
 			mesh_box = b if first else mesh_box.merge(b)
 			first = false
-		var centre: Vector3 = body.global_position + (look.offset as Vector3)
+		var center: Vector3 = body.global_position + (look.offset as Vector3)
 		out.append(
-			"%s cell %d r %.2f hh %.2f colour %s | body px %s centre px %s | shape c %s s %s | mesh c %s s %s"
+			"%s cell %d r %.2f hh %.2f color %s | body px %s center px %s | shape c %s s %s | mesh c %s s %s"
 			% [
 				token.token_name,
 				portraits.cell_of(String(look.key)),
 				look.radius,
 				look.half_height,
-				(look.colour as Color).to_html(false),
+				(look.color as Color).to_html(false),
 				str(cam.unproject_position(body.global_position).round()),
-				str(cam.unproject_position(centre).round()),
+				str(cam.unproject_position(center).round()),
 				str(shapes.get_center().snapped(Vector3.ONE * 0.01)),
 				str(shapes.size.snapped(Vector3.ONE * 0.01)),
 				str(mesh_box.get_center().snapped(Vector3.ONE * 0.01)),

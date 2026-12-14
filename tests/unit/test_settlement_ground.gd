@@ -1,12 +1,12 @@
 extends GutTest
 
 ## Settlement ground (villages phase 2, docs/systems/settlements.md "Ground"): SettlementGround's
-## pure plan (the road along the centre line at a width from the setback, door paths joining each
+## pure plan (the road along the center line at a width from the setback, door paths joining each
 ## door, plaza discs, the slot budget, refusals for water, slope and buildings, determinism),
 ## SettlementEditor's one-undo Dress with its paint, the plazas of the record (round trip,
 ## hostile input, live edit) and the paint reaching a live-edit peer.
 
-## Every kit procgen ships (the modern town's asphalt, kerb paving and concrete plaza included).
+## Every kit procgen ships (the modern town's asphalt, curb paving and concrete plaza included).
 const KITS := Settlement.KIND_NAMES
 const POND_BED := -1.25
 const POND_LEVEL := -0.25
@@ -70,13 +70,13 @@ func _plan(kit: String = "farming_hamlet", record: Settlement = null) -> Diction
 	return SettlementGround.plan(_doc, settlement, _ground(kit), _known())
 
 
-func _carve_pond(centre: Vector2, radius: float) -> void:
+func _carve_pond(center: Vector2, radius: float) -> void:
 	var heights := _doc.heights.duplicate()
 	var mask := PackedByteArray()
 	mask.resize(_doc.sample_count())
 	for z in _doc.samples_z():
 		for x in _doc.samples_x():
-			if _doc.sample_to_world(Vector2(x, z)).distance_to(centre) <= radius:
+			if _doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				heights[_doc.sample_index(x, z)] = POND_BED
 				mask[_doc.sample_index(x, z)] = 2
 	_doc.heights = heights
@@ -122,7 +122,7 @@ func test_every_kits_ground_is_a_plant_clearing_surface_of_the_palette() -> void
 # --- the plan ----------------------------------------------------------------------------------
 
 
-func test_the_road_follows_the_centre_line_at_a_width_from_the_setback() -> void:
+func test_the_road_follows_the_center_line_at_a_width_from_the_setback() -> void:
 	var editor := _editor()
 	var street := _street(editor)
 	var wall := _doc.wall(street)
@@ -133,7 +133,7 @@ func test_the_road_follows_the_centre_line_at_a_width_from_the_setback() -> void
 	for stroke in road:
 		for key in ["from", "to"]:
 			var p: Vector2 = stroke[key]
-			assert_almost_eq(p.y, 0.0, 0.01, "on the centre line")
+			assert_almost_eq(p.y, 0.0, 0.01, "on the center line")
 			assert_between(p.x, -12.01, 12.01, "within the street")
 		assert_almost_eq(float(stroke["radius"]), half * SettlementGround.EDGE_REACH, 0.006)
 		assert_eq(stroke["surface"], _ground("farming_hamlet")["road"])
@@ -186,7 +186,7 @@ func test_each_door_is_joined_to_the_street_by_two_short_strokes() -> void:
 		assert_eq(paths[k + 1]["from"], middle, "the strokes join")
 		assert_almost_eq(absf(start.y), wall.height_m, 0.5, "starts at the facade line")
 		assert_lt(absf(end.y), half, "ends inside the road's edge")
-		assert_lt(start.distance_to(end), wall.height_m + 0.2, "a few metres long")
+		assert_lt(start.distance_to(end), wall.height_m + 0.2, "a few meters long")
 
 
 func test_the_plan_is_deterministic_and_does_not_move_with_the_seed() -> void:
@@ -350,8 +350,8 @@ func test_painted_cells_under_the_road_hold_the_road_surface() -> void:
 	editor.settlements.dress(street, "farming_hamlet")
 	var slot := _doc.surface_ids.find("dirt_road_packed")
 	assert_gte(slot, 0)
-	var centre := _doc.world_to_sample(Vector2(0, 0)).round()
-	var index := _doc.sample_index(int(centre.x), int(centre.y))
+	var center := _doc.world_to_sample(Vector2(0, 0)).round()
+	var index := _doc.sample_index(int(center.x), int(center.y))
 	var found := 0
 	var at := index * MapDocument.SURFACE_CHANNELS
 	var plane := _doc.sample_count() * MapDocument.SURFACE_CHANNELS
@@ -359,7 +359,7 @@ func test_painted_cells_under_the_road_hold_the_road_surface() -> void:
 		var weight := _doc.surface_weights[plane + at + e]
 		if _doc.surface_weights[at + e] == slot and weight > 0:
 			found = weight
-	assert_gt(found, 200, "the road is near full cover on its centre line")
+	assert_gt(found, 200, "the road is near full cover on its center line")
 
 
 func test_a_redress_repaints_the_same_ground_and_a_feel_change_paints_nothing() -> void:
@@ -418,7 +418,7 @@ func test_a_plaza_is_added_paved_furnished_and_undone_as_one_entry() -> void:
 	assert_eq(_history.undo_count(), entries + 1)
 	var record := _doc.settlement(id)
 	assert_eq(record.plazas.size(), 1)
-	assert_eq(record.plazas[0]["at"], Vector2(0, 8.12), "to a centimetre")
+	assert_eq(record.plazas[0]["at"], Vector2(0, 8.12), "to a centimeter")
 	assert_ne(_paint_state(_doc), before, "the plaza is paved")
 	assert_true(_doc.surface_ids.has("cobblestone"), "the market's plaza surface took a slot")
 	assert_ne(

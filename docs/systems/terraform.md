@@ -35,8 +35,8 @@ a pond's level re-solves after Ctrl; Terrace, Soften and the graded Path are new
 |---|---|
 | `native/src/terra_core.h` | `Grid`, `Rect`, `Dirty` (one sub-rect per 64-sample tile), `Prim`, `Line`, resample, Chaikin, block pruning, `reads_hit` |
 | `native/src/terra_math.h` | `det_exp`, `det_log`, `det_pow`, `det_atan`: the only transcendentals the derive uses |
-| `native/src/terra_stage_table.{h,cpp}` | `STAGES[]` and `ARRAYS[]`: every stage's reads, writes, halo (samples) and reach (metres), the body parameters the halos come from, and `stage_region`; the only place a halo is declared |
-| `native/src/terra_stages.h` | the stage functions' declarations and the water rules' constants (metres) |
+| `native/src/terra_stage_table.{h,cpp}` | `STAGES[]` and `ARRAYS[]`: every stage's reads, writes, halo (samples) and reach (meters), the body parameters the halos come from, and `stage_region`; the only place a halo is declared |
+| `native/src/terra_stages.h` | the stage functions' declarations and the water rules' constants (meters) |
 | `native/src/terra_pool.h` | the worker pool a stage splits its tiles over |
 | `native/src/terra_kinds.{h,cpp}` | the kind registry: `KindDef`, the self-registering `TERRA_KIND(...)`, `kind_def(id)` (see "Kinds") |
 | `native/src/kinds/terra_kind_<name>.cpp` | one kind each: plane, hill, ridge, stroke, terrace, level, sculpt (compose stamps), paint (the paint stamp), path and wall (the line kinds' geometry, solve and rect) |
@@ -72,8 +72,8 @@ is 489 squared samples at 0.12492 m, a 320 ft one 781 squared; the document's 64
 at most 1281 per axis. The two axes may differ by the document's rounding on a non-square map; the
 slope and the distance transform use each axis's own step.
 
-Primitive positions are world metres in that frame (the origin is the map centre); a plane's base
-is its height at the centre. Halos are in samples, constants in metres.
+Primitive positions are world meters in that frame (the origin is the map center); a plane's base
+is its height at the center. Halos are in samples, constants in meters.
 
 ## Primitives
 
@@ -240,9 +240,9 @@ low-falls tests pin.
 - **A steep step falls straight down** (card straight-falls, the owner's note of 2026-12-06; `terra 31
   steep steps fall`). A step of `FALL_MIN` (0.75 m) up to `CHUTE_MAX_M` (2.5 m) is a fall record, not a
   chute, when the ground under the course (after the gap fill, so a ledge with other raised ground
-  within `GAP_M` is still rule 2's) falls `STEEP_STEP_SLOPE` (0.8 per metre, 39 degrees) or more over
+  within `GAP_M` is still rule 2's) falls `STEEP_STEP_SLOPE` (0.8 per meter, 39 degrees) or more over
   some `STEEP_STEP_WINDOW_M` (0.5 m) of arc within `FALL_RUN` (1.5 m) of the step's shared point
-  (`steep_step` in `solve_river`). A Sculpt Tier face reads about 1.27 per metre of its height (0.95 for a
+  (`steep_step` in `solve_river`). A Sculpt Tier face reads about 1.27 per meter of its height (0.95 for a
   0.75 m tier, 1.96 for 1.5 m); the even slopes the reaches rule gathers into chutes read their own slope
   (0.15 to 0.25), so they stay chutes, as do tall steps' rules (2.5 m or more: a fall either way). Past
   any fall's lip the bank's fill holds the lower reach's level, not the soft lip's curving line, so the
@@ -272,7 +272,7 @@ low-falls tests pin.
   negative r is a dry dab (the last dab over a point decides it). The derive keeps the pond's signed
   distance per sample between derives, so an append updates only around its dab; an undo is the
   replace with the dabs from before (a truncate), which rebuilds it whole. A pond erased whole holds
-  no water and no record. The bridge rasterises its `pond_mask` from the dabs, holes included.
+  no water and no record. The bridge rasterizes its `pond_mask` from the dabs, holes included.
 - **Every river replace** (either kind) marks only from its first changed point (`solve_water`),
   and the bank noise reads the drawn arc, so a growing tip does not slide it.
 - **Tools.** The pond brush lays dabbed ponds (a press inside or a stroke touching one appends to
@@ -280,8 +280,8 @@ low-falls tests pin.
   merges into its outline. A stroke's frames are kept as few capsules (`TerraWaterTools.with_capsule`:
   one a frame cost the derive and the bridge's mask per capsule, 355 for a 5 m pond stroke, and the
   water landed about 1 s after its carve; merged within 2 % of the radius it is 18, and the water
-  lands with the carve); the bridge rasterises a dabbed pond's mask row by row
-  (`TerraWaterBridge.rasterise_dabs`). The river tool adds drawn rivers (kind 18) in the order drawn
+  lands with the carve); the bridge rasterizes a dabbed pond's mask row by row
+  (`TerraWaterBridge.rasterize_dabs`). The river tool adds drawn rivers (kind 18) in the order drawn
   (the drawn order is the flow; there is no flow sign any more).
 - **Laws:** `tests/unit/test_water_live_data.gd`. `TerraDerive.river_course(kind, data)` returns a
   river's course; `dab_pond_us()` the last derive's dabbed-pond rim build and raster update.
@@ -294,7 +294,7 @@ onto primitives for card 6's tools:
 - **Raise, Lower, Smooth: stroke (3).** The falloff is HeightBrush's `(1 - t^2)^2`. A held frame's
   capsule becomes point dabs at most radius / 4 apart (`StrokeKind.capsule_dabs`), sharing the
   frame's exposure so they lay down the capsule's volume (`KindLayout.capsule_points`); raise and
-  lower carry `HeightBrush.raise_speed(radius)` x seconds metres. Smooth dabs add seconds of
+  lower carry `HeightBrush.raise_speed(radius)` x seconds meters. Smooth dabs add seconds of
   exposure times the variance of HeightStroke's box for their radius (`smooth_box_var`: half width
   `HeightBrush.smooth_kernel`, 0.35 of the radius) to SW (m^2 s). HeightStroke's repeated per-dab
   smoothing is diffusion confined to the swept ground, so the smooth stage diffuses by `4 SW` in
@@ -395,7 +395,7 @@ is the wet dressing, which `WaterDressing.refresh` made in GDScript on the secti
 document sample it evaluates the ground table's wet rows (`ground_rules.json`: a class with `"wet":
 "bed"` or `"wet": "shore"`) over the same fields the rules stage reads, so the shore is painted once,
 by the table: R is the union of the bed rows (`1 - prod(1 - w)`), G the union of the shore rows, B the
-depth in centimetres and A the wet line (1 under water, falling over `WET_LINE_M` 0.8 m from it and
+depth in centimeters and A the wet line (1 under water, falling over `WET_LINE_M` 0.8 m from it and
 off as the bank rises 0.12 to 0.45 m above the water). The layout is `WaterDressing`'s, so the
 consumers (the Painted shader's `water_weights`, `PainterZoneMaps`, the scatter) read it unchanged.
 Two fields serve the shore: `rise` (H2 less LN, the level of the body that carved the sample, which
@@ -448,7 +448,7 @@ another transcendental adds it there. Hash noise is integer arithmetic.
 set (null without the library). Then `set_prim(id, kind, floats)`, `append_dabs`, `remove_prim`,
 `derive()` or `derive_full()`, and the queries: `height_at`, `water_at`, `raycast`, `falls()` (7
 floats a record), `walls()`, `water_records()`, `tile_bytes(tile, kind)`, `tile_collision(tile,
-stride)` (heights in metres and their step), `grid()`, `digests()` (FNV-1a of every array and record
+stride)` (heights in meters and their step), `grid()`, `digests()` (FNV-1a of every array and record
 list; the arrays hash in parallel on the pool, one chain each, unless an async derive holds it).
 C++ stages built on a derive read `derived()`, a view of every array. For tests and this
 doc: `stages()` (the table: name, shape, reads, writes, halo, reach_m), `arrays()` (name, kind,
@@ -608,7 +608,7 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   primitive's depth, ties deeper (so `WaterMeshBuilder.hold_depth` never calls the carved bed
   perched); points past the map edge as the first reach's `beyond_up` and the last one's
   `beyond` (`RiverExits.split_line`). Ponds: the record's level, the outline rounded as the derive
-  rounds it (Chaikin x3, closed) and rasterised into `pond_mask`. Ids: rivers in document order,
+  rounds it (Chaikin x3, closed) and rasterized into `pond_mask`. Ids: rivers in document order,
   their reaches downstream, then ponds, from 1, so a reload or a late joiner derives the same.
   Past `MAX_RIVERS` or `MAX_WATER_BODIES` it returns an error and the bridge leaves the water as
   it was (warned), never truncating; the tools check the caps first (card terraform-p2-water).
@@ -656,7 +656,7 @@ build from them unchanged. The bridge law (`test_terra_bridge_law.gd`): after ev
   (the pinned falls, the join); per section a dead band of its mean slope times `REACH_TARGET_M`
   (8 m) within `REACH_DEAD_BAND_M` (0.5 m) and `REACH_DEAD_BAND_MAX_M` (0.7 m, so the sweep makes
   riffles only) swept from the outlet up; reaches under `MIN_REACH_M` (6 m) merged into the
-  neighbour they differ from least, across any step but a section's bound, so where the slope
+  neighbor they differ from least, across any step but a section's bound, so where the slope
   steepens two riffles become a small fall and two falls a taller one. Every step of 0.75 m or more
   is a fall record; the carve's water stands at the nearer point's reach (the bed eases across the
   step), so WL holds one level per reach and a reach is one flat `WaterBody` (card 2). The law since
@@ -743,13 +743,13 @@ document's record (crossings, structures, walls and the save read them).
   stroke keeps its preview (a veil of water: a pond's dabs, or a river's line within its half-width,
   drawn as one soft-edged shape on the ground in the water's luminous shallow blue, 0.75 opaque)
   until its bed (below) draws, then dissolves it over 0.2 s, a pond's from its outline in and a
-  river's from its banks in onto its centre line, the front wobbled by soft 2 m blobs, so it gathers
+  river's from its banks in onto its center line, the front wobbled by soft 2 m blobs, so it gathers
   onto the first pool or thins to a thread while the river's water enters at the head
   (`WaterBrush.bed_share`, `pond_shape`, `river_shape`, `pond_cover`, `TerraBridge.bed_frame`; card
-  arrival-preview: held to the first water, the ribbon read as a grey film over the new bed and a
+  arrival-preview: held to the first water, the ribbon read as a gray film over the new bed and a
   pond's haze as water that drained before the real water came; round 7: a translucent blue over the
-  tan bed, and any alpha fade of it, mixed to grey; card arrival-river-preview: the river's faint
-  line-tool ribbon, faded by alpha, still showed a grey-blue film, and a veil drawing back from the
+  tan bed, and any alpha fade of it, mixed to gray; card arrival-river-preview: the river's faint
+  line-tool ribbon, faded by alpha, still showed a gray-blue film, and a veil drawing back from the
   tail toward the head reversed the motion just as the water set out), so
   the carved bed takes over and the water arrives over it; with no bed drawn it waits for the water
   (`WaterBrush.landing`, `TerraEditor.water_waiting`), so no frame shows none of the three. Switch
@@ -779,7 +779,7 @@ document's record (crossings, structures, walls and the save read them).
   rows the regeneration kept once the conversion, the water editor's landing and the scatter's
   regeneration are done; a regeneration that removes a hidden row does not shrink it into view.
   Cost: 1 to 4 ms on the landing frame at 320 ft (release worst frame unchanged in an in-run A/B);
-  `TerraBridge.hide_wet` false is the old behaviour (`test_terra_wet_hide`).
+  `TerraBridge.hide_wet` false is the old behavior (`test_terra_wet_hide`).
 
 A held live river keeps its drawn order and lands as held (card live-fall-steady, look-pending, board
 170; since card river-direction a drawn river keeps its drawn order held or settled, and
@@ -796,7 +796,7 @@ and a bank lump at the fall's foot). The settled derive after the release still 
 direction as before.
 
 A short river keeps its pool (card river-gesture). Until a held line is `StrokePath.MIN_LENGTH_M`
-(map metres) long the live stroke shows a pool at the press (`TerraWaterLive.river_data`'s stub); a
+(map meters) long the live stroke shows a pool at the press (`TerraWaterLive.river_data`'s stub); a
 release whose line is under the gesture's own 2 m (world) gate used to cancel the stroke, so the pool
 it showed vanished in one frame with no word (river-explore's extend film). Now
 `WaterBrush.end` keeps it whenever a held edit was sent (`keeps_held`): what the held stroke showed is
@@ -824,7 +824,7 @@ the held stroke was a second river all the way down, and the testbed's screen dr
 second stroke on the plane of its press's ground, the first river's carved bed, 2-3 m off the first
 stroke on the plateau, so the merged fall moved 1.9 m and the reversed redraw did not merge at all.
 The reach is the two half-widths added for the same reason a hand gives: the pointer meets the bed
-under the water, a metre off the surface it traces.
+under the water, a meter off the surface it traces.
 
 A held live water stroke (`TerraWaterLive`, `utils/terraform/terra_bridge_live.gd`) hides plants in
 the shaders instead: while `WaterGrid.plants_on`, the wind foliage and the Painted plant and grass
@@ -869,7 +869,7 @@ from the size it has. The ease is `(1 - t)^3 (1 + 3 t)`: no speed at either end 
 of a live Water stroke or its release ease (`WaterGrid.plants_on` or `handed()`), so a map's build and
 an ordinary brush landing are drawn at once. Why the
 finished scatter differs at all (film log, 2026-12-02): it re-rolls the rows of the changed region, so
-besides the rows the water now excludes, a few trees move a metre or two or change species (a rowan
+besides the rows the water now excludes, a few trees move a meter or two or change species (a rowan
 left at 31.9, 28.2 and one arrived at 33.8, 27.7); those now cross-ease instead of swapping. Rocks and
 other GLB rows already grow in and shrink out with `ScatterArrival`.
 
@@ -891,8 +891,8 @@ camera's crown masses, which keep the full shader then, `PainterTreeFast.follow_
 copy of the material under `painter_tree_*_glass.gdshader` (`TREE_GLASS`), drawn after the water
 (`GLASS_PRIORITY`). The camera pass hands a ghosted tree to the wash (`ghost_glass`; the sun pass keeps
 it, so its shadow stays) and the wash draws it at `TREE_GLASS_ALPHA` 0.5 in a luminous tint of the tree's
-own colour (`tree_glass_tint`: more saturated, lifted toward light at the same hue, a little toward
-white; round 5's mix toward a pale grey read as grey smoke once washes stacked). Round 5 put a depth
+own color (`tree_glass_tint`: more saturated, lifted toward light at the same hue, a little toward
+white; round 5's mix toward a pale gray read as gray smoke once washes stacked). Round 5 put a depth
 mask pass before the wash so a crown read as one even wash; round 11 dropped it, because from some
 frames of a held pond the mask's depth hid a ghosted tree that no wash then drew (a tree gone whole
 until the release). Round 13 gets the even wash back through the stencil instead: both glass shaders
@@ -953,8 +953,8 @@ writes the material's wash, hung or cached, so the two never disagree. The glass
 every other tree's vertices, and come off once the last ghost is back. Bare and burning materials have no
 glass variant and keep round 3's look: 75% of the pixels dropped by a fine screen dither and the rest
 lightened 45% toward a pale tint (a visible fine dot grid at true size). Round 4's world-noise dabs read
-as grey smoke and were removed. Nothing moves, so the window no longer reads as trees dying or a
-churning hole: in the films the share of pixels changing by more than 40 grey levels per frame during
+as gray smoke and were removed. Nothing moves, so the window no longer reads as trees dying or a
+churning hole: in the films the share of pixels changing by more than 40 gray levels per frame during
 the hold fell from 0.3-0.6% (mean; bursts to 2.7-3.6%) to 0.02-0.07% (bursts to 0.4%). Ducking the
 trees into their feet (round 2, and an ordered version, back trees first) let a tree behind show at full
 height as the one in front went.
@@ -982,7 +982,7 @@ scales the fold by the strength (mixing the keeps first let every folded tuft cr
 0.075 s). River worst box step R+0.8..2.0: main 31.5, round 3 23.0, round 4 7.7.
 The dropped band recedes from the water outward (card water-ring-recede): each dropped instance waits by its reach
 to the held bed (`grow_water_reach`, twin `ScatterArrival.water_reach`, `SETTLE_STAGGER_SECONDS` 0.4 over 4 m)
-instead of rippling from the brush centre, and a grass mark's sub-tufts sink into their own roots rather than slide
+instead of rippling from the brush center, and a grass mark's sub-tufts sink into their own roots rather than slide
 in to the instance's middle, which had dragged the standing dry-side sub-tufts out over the cleared band as a row of
 chips (river lip transient dark pixels 249 -> 18, worst box step 7.7 -> 3.3).
 
@@ -1002,7 +1002,7 @@ drawn with `painter_solid` (not a `painter_placed` prop) scales by `live_solid_k
 origin, the plants' finished-river rule (`live_wet_keep` max `live_water_give`), so a body the finished
 scatter drops in the river sinks as the water comes instead of standing until the regeneration. A small
 stone's dab (the patch of terrain triangles `PainterDabs` draws round its foot at the heights it was built
-on, under `PAINTER_DAB`) draws in to its foot's centre by `live_dab_keep`, the riverbed rule alone (no
+on, under `PAINTER_DAB`) draws in to its foot's center by `live_dab_keep`, the riverbed rule alone (no
 sand-ring clear) max the give at the foot; the held carve does not move the patch, so without it the dab
 stood out of the river as a tan shelf until the regeneration. Both are vertex stage. Placed props stay;
 Classic-look rocks keep their imported material and are not covered. Cost, in-run A/B (main's two shaders
@@ -1025,7 +1025,7 @@ whole-screen events gone, the rest unchanged (fall release R+0.03 s 67 / 29.5 ag
 largest after 38 / 21.5). Cost: one valley-air redraw per frame for the 0.8 s, 23 us on the CPU
 (`test_an_edit_eases_the_valley_air_to_its_new_ground`); the pass draws the same either way. The same
 round's shadow probe (sun shadows off through the stroke) left the fall's release step as it was (69 /
-26.8): the dark bank that goes at the release is the held ground's own colour, not a stale caster.
+26.8): the dark bank that goes at the release is the held ground's own color, not a stale caster.
 
 Release events (card release-rock-wet, 2026-12-03; films from the release to +1.5 s, pixels moved over
 12 percent at 960 x 540, 70 fps). Main: c_river_fall +0.24 s 8.0k (a crown's outline and two bushes
@@ -1054,7 +1054,7 @@ The fall-handover-ground branch (rounds 3 to 12: the held line through rises, th
 the held flow front `TerraFlowFront`, held levels and the carve's ratchet) was reverted (card
 fall-revert, 2026-12-03) after the owner rejected round 11's film (board item 163): "this is pretty
 horrible. neither is good, but the new one is jumpy, glitchy, disorienting, and the end result looks
-worse." The held fall is back to the behaviour above; its notes are in that merge (8993f81a).
+worse." The held fall is back to the behavior above; its notes are in that merge (8993f81a).
 
 The ease still re-toned the whole map, so the air's range now leaves carved water beds out (card
 valley-air-range, 2026-12-02). `MapViewFit.refit` gives the environment `air_range()`
@@ -1065,12 +1065,12 @@ with its `tile_range` at every landing). Water surfaces count only when every ti
 (`GroundGrid.lowest_water`, from `water_records`): a waist river's level sits 0.8 m below its banks and
 a pond's 0.1 m below its rim (measured), and on the film's 1.5 m-range map taking the river's level
 still re-toned the upper map by -16 luma (against main's -17). The tiles NEXT to a wet one are left
-out too (`GroundGrid.wet_reach`, the eight neighbours; round 2): the carve lowers its banks past the
+out too (`GroundGrid.wet_reach`, the eight neighbors; round 2): the carve lowers its banks past the
 tile the water stands in, and on the film's 13 x 13 tile map a dry tile beside a waist river dipped
-0.34 m, which still re-toned the upper map by -7.3 luma. With the neighbours out the river leaves the
+0.34 m, which still re-toned the upper map by -7.3 luma. With the neighbors out the river leaves the
 air's range exactly where it was (8 wet tiles, 24 near water of 169): the upper-left corner changes
 -0.02 luma, hue 0.0, against main's -17.1 (+13.3 deg). A 5th-percentile low was the other candidate
-(it also gave 0 here) but would ignore a dig smaller than 5% of the map; the neighbour rule leaves a
+(it also gave 0 here) but would ignore a dig smaller than 5% of the map; the neighbor rule leaves a
 dry map's air the plain range, so a dig moves it unless it lies within one tile of water. A
 chunk-drawn map (terra off) keeps the plain range. Sculpting dry ground still moves the air over the
 0.8 s ease (a 13.6 m hill: +5.7 luma over 1 s). In-run A/B switches: static
@@ -1086,7 +1086,7 @@ char, biome, `g_lit`, `water_present`). The frames show the trees across the upp
 large canopy gives way to a smaller tree and a rock): the first water re-tables the ground's layers
 (bed and shore join) and emits `ground_edited` over the whole grid, and by the frames the scatter
 re-lands different trees far from the pond (the path from the re-table to the scatter is not traced). Main has the same steps (+1.55, masked by its air retint). The yellow halo on the new banks after a fall's release is not the air: with
-the air held (`air_follows` false) it stays, as the bank's own colour; main's air retint only washed
+the air held (`air_follows` false) it stays, as the bank's own color; main's air retint only washed
 it out by +1 s.
 
 On a section map `PainterWaterField` takes a `TerraWaterField` as its source: `TerraBridge.land()`
@@ -1240,8 +1240,8 @@ Sculpt tile while `active()`; one stroke is one `TerraEditor` gesture and one hi
   one level primitive (kind 17), a capsule dab per frame toward the press's target (`LevelKind`). With
   the core on (`SculptTool.tiles()`: two rows of three) the pane adds **Terrace** (kind 16;
   `utils/terraform/kinds/terrace/terrace_tool.gd`, the tool half of the kind's folder: treads half a map
-  tier high, dabs every radius / 4 along the path travelled, since a terrace dab pulls fully at its
-  centre) and **Soften** (`TerraSoften`, the erase: each frame the strokes, levels and terraces under
+  tier high, dabs every radius / 4 along the path traveled, since a terrace dab pulls fully at its
+  center) and **Soften** (`TerraSoften`, the erase: each frame the strokes, levels and terraces under
   the ring keep `exp(-3 x seconds x falloff)` of their dabs' strength, a hill wholly inside the ring of
   its height; a dab or hill under 5 % of its strength at the press goes, a tier or terrace dab, which
   has no strength, once half softened; an emptied primitive is removed; one replace or remove per
@@ -1314,7 +1314,7 @@ under the chute's surface; beside the top of the corpus ramp the ground also sto
 fill's 0.36 m levee. WaterField spilled a calm sheet onto that bank (144 samples up to 0.12 m deep beside the corpus
 chute: the owner's "glassy patch"). Beside a ramp the smooth minimum is now gated on the ramp's line, and beside a
 ramp and over `CHUTE_SHOULDER_M` (1.25 m) of arc above it the bank's fill holds the line plus 0.08 m out to 1.25 m
-past the water (the field's bank reach, `WaterGeometry.RIVER_BANK_M`, and a quarter metre); a moved chute line
+past the water (the field's bank reach, `WaterGeometry.RIVER_BANK_M`, and a quarter meter); a moved chute line
 dirties that much more arc above it. Bank spill beside the corpus chute, the 0.15 slope's four and the bent
 river's four is now at most 0.016 m at the waterline (`test_no_water_lies_on_a_chute_s_banks`,
 `test_a_chute_s_bank_shoulder_stands_over_its_water`). H1, Hp, H2, SL, HB, CV and CT moved in all six golden cases

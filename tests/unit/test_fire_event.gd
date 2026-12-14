@@ -1,13 +1,13 @@
 extends GutTest
 
 ## The same along a path (card F6): the burnt biome only where trees stood and the ash the
-## whole way, and a path's ground matching a circle's of its radius on its centre line.
+## whole way, and a path's ground matching a circle's of its radius on its center line.
 ##
 ## A fire (TerrainEvent.Kind.FIRE, the Events pane's Start a fire) end to end without a
 ## network, on a forest level loaded as the GM's copy and a client's, each with its LiveEdits
 ## and TerrainEvents (as test_terrain_events does for a collapse and a fall). The event's bytes
 ## reach the client's service and both boards play the fire; only once it has burnt out does
-## the GM's side make the change, one history entry labelled "Start a fire" of two strokes,
+## the GM's side make the change, one history entry labeled "Start a fire" of two strokes,
 ## which reach the client as two ops (the burnt biome's mask, then the ash surface; a Clear and
 ## the peat on a palette without them). The maps then match; an undo restores the forest
 ## without playing anything, and a late joiner gets only the ops.
@@ -22,8 +22,8 @@ const FOREST_EDGE_X := 2.0
 ## takes (WorkerThreadPool jobs) grow with a slower, narrower machine, so a frame cap fails a
 ## slow CI runner (the measurements are at test_live_map_edits.gd's SETTLE_S).
 const SETTLE_S := 45.0
-const OLD_CENTRE := Vector2(-9.0, -8.0)
-const FIRE_CENTRE := Vector2(-9.0, 8.0)
+const OLD_CENTER := Vector2(-9.0, -8.0)
+const FIRE_CENTER := Vector2(-9.0, 8.0)
 const RADIUS := 5.0
 
 var _palette_saved := {}
@@ -180,18 +180,18 @@ func _biome_at(doc: MapDocument, at: Vector2) -> String:
 	return doc.biome_ids[slot - 1] if slot > 0 else ""
 
 
-## Starts a fire at `centre` on the GM's side, plays it on both boards and checks what each
+## Starts a fire at `center` on the GM's side, plays it on both boards and checks what each
 ## sees while it burns; returns the GM's history entry for it.
-func _burn(gm: Copy, client: Copy, centre: Vector2, seed_value: int) -> Dictionary:
+func _burn(gm: Copy, client: Copy, center: Vector2, seed_value: int) -> Dictionary:
 	var entries := []
 	var record := func(recorded: Dictionary) -> void: entries.append(recorded)
 	gm.edits.history.recorded.connect(record)
-	var fire := TerrainEvent.fire(centre, RADIUS, seed_value)
+	var fire := TerrainEvent.fire(center, RADIUS, seed_value)
 	var logged := gm.edits.op_log.size()
 	assert_eq(gm.edits.events.start(fire), "", "the GM's side starts the fire")
 	assert_eq(client.edits.events.active_count(), 1, "the client plays it too")
 	assert_eq(
-		gm.edits.events.start(TerrainEvent.fire(centre, RADIUS, 2)),
+		gm.edits.events.start(TerrainEvent.fire(center, RADIUS, 2)),
 		TerrainEvents.BUSY,
 		"a burning forest does not catch twice"
 	)
@@ -205,10 +205,10 @@ func _burn(gm: Copy, client: Copy, centre: Vector2, seed_value: int) -> Dictiona
 	gm.edits.history.recorded.disconnect(record)
 	assert_eq(entries.size(), 1, "one history entry")
 	var entry: Dictionary = entries[0] if not entries.is_empty() else {}
-	assert_eq(entry.get("label"), EventPresets.IGNITE_LABEL, "labelled as its tile")
+	assert_eq(entry.get("label"), EventPresets.IGNITE_LABEL, "labeled as its tile")
 	assert_eq(entry.get("preset"), TerrainEvent.Kind.FIRE)
 	assert_eq((entry.get("parts", []) as Array).size(), 2, "of two strokes")
-	await _settle([gm, client], "the fire at %s" % str(centre))
+	await _settle([gm, client], "the fire at %s" % str(center))
 	return entry
 
 
@@ -230,41 +230,41 @@ func test_a_fire_burns_the_forest_on_every_board_then_changes_the_map() -> void:
 		func(event: TerrainEvent) -> void: told.append(event.kind)
 	)
 	var scatter := gm.edits.editor.scatter
-	var standing := FireSweep.burnable(scatter, FIRE_CENTRE, RADIUS)
+	var standing := FireSweep.burnable(scatter, FIRE_CENTER, RADIUS)
 	assert_gt(standing.size(), 2, "a forest stands where the fire starts")
-	assert_gt(FireSweep.burnable(scatter, OLD_CENTRE, RADIUS).size(), 2)
+	assert_gt(FireSweep.burnable(scatter, OLD_CENTER, RADIUS).size(), 2)
 	# Off the forest nothing burns.
 	var meadow := TerrainEvent.fire(Vector2(12.0, 0.0), 3.0, 1)
 	assert_eq(gm.edits.events.start(meadow), TerrainEvents.NO_FOREST, "only a forest burns")
 
 	# A palette from before the fire (no ash, no burnt biome): a Clear and the peat.
 	_old_palette()
-	await _burn(gm, client, OLD_CENTRE, 5)
+	await _burn(gm, client, OLD_CENTER, 5)
 	assert_eq(_kinds(gm, 0), ["mask", "surface"], "a Clear, then the peat")
 	assert_eq(client.edits.op_log.size(), 2, "the client has both")
 	for copy: Copy in [gm, client]:
 		assert_true(copy.doc.surface_ids.has(FireSweep.ASH_FALLBACK), "peat laid")
-		assert_eq(_biome_at(copy.doc, OLD_CENTRE), "", "the forest cleared")
-		assert_eq(FireSweep.burnable(copy.edits.editor.scatter, OLD_CENTRE, RADIUS * 0.7).size(), 0)
+		assert_eq(_biome_at(copy.doc, OLD_CENTER), "", "the forest cleared")
+		assert_eq(FireSweep.burnable(copy.edits.editor.scatter, OLD_CENTER, RADIUS * 0.7).size(), 0)
 	_same(gm, client, "after a fire on an older palette")
 	_restore_palette()
 
 	# The palette's burnt forest and ash.
 	var burnt := FireSweep.burnt_biome()
 	assert_ne(burnt, "", "this palette has the burnt forest")
-	var entry := await _burn(gm, client, FIRE_CENTRE, 9)
+	var entry := await _burn(gm, client, FIRE_CENTER, 9)
 	assert_eq(told, [TerrainEvent.Kind.FIRE, TerrainEvent.Kind.FIRE], "a player is told each time")
 	assert_eq(_kinds(gm, 2), ["mask", "surface"], "the burnt biome, then the ash")
 	assert_eq(client.edits.op_log.size(), 4)
 	for copy: Copy in [gm, client]:
 		assert_true(copy.doc.surface_ids.has(FireSweep.ASH), "ash laid")
-		assert_eq(_biome_at(copy.doc, FIRE_CENTRE), burnt, "the burnt forest stands there")
-		var left := FireSweep.burnable(copy.edits.editor.scatter, FIRE_CENTRE, RADIUS * 0.7)
+		assert_eq(_biome_at(copy.doc, FIRE_CENTER), burnt, "the burnt forest stands there")
+		var left := FireSweep.burnable(copy.edits.editor.scatter, FIRE_CENTER, RADIUS * 0.7)
 		assert_eq(left.size(), 0, "no green tree stands where it burned")
 	_same(gm, client, "after the fire")
 	assert_eq(client.edits.events.active_count(), 0, "every effect is gone")
 	# The burnt forest does not burn again.
-	var again := TerrainEvent.fire(FIRE_CENTRE, RADIUS * 0.5, 3)
+	var again := TerrainEvent.fire(FIRE_CENTER, RADIUS * 0.5, 3)
 	assert_eq(gm.edits.events.start(again), TerrainEvents.NO_FOREST, "ash does not burn")
 
 	# Undo: one step takes both strokes back, and nothing plays.
@@ -273,8 +273,8 @@ func test_a_fire_burns_the_forest_on_every_board_then_changes_the_map() -> void:
 	assert_eq(gm.edits.events.active_count(), 0, "an undo plays no effect")
 	await _settle([gm, client], "the undo")
 	assert_eq(_kinds(gm, 4), ["surface", "mask"], "the ash first, then the forest")
-	assert_eq(_biome_at(gm.doc, FIRE_CENTRE), FOREST, "the forest is back")
-	var back := FireSweep.burnable(gm.edits.editor.scatter, FIRE_CENTRE, RADIUS)
+	assert_eq(_biome_at(gm.doc, FIRE_CENTER), FOREST, "the forest is back")
+	var back := FireSweep.burnable(gm.edits.editor.scatter, FIRE_CENTER, RADIUS)
 	assert_eq(back.size(), standing.size(), "every tree stands again")
 	_same(gm, client, "after the undo")
 
@@ -377,7 +377,7 @@ func test_a_fire_along_a_path_burns_the_forest_and_ashes_the_meadow() -> void:
 	gm.edits.history.recorded.disconnect(record)
 	assert_eq(entries.size(), 1, "one history entry")
 	var entry: Dictionary = entries[0] if not entries.is_empty() else {}
-	assert_eq(entry.get("label"), EventPresets.IGNITE_LABEL, "labelled as its tile")
+	assert_eq(entry.get("label"), EventPresets.IGNITE_LABEL, "labeled as its tile")
 	assert_eq(entry.get("preset"), TerrainEvent.Kind.FIRE)
 	assert_eq((entry.get("parts", []) as Array).size(), 2, "of two strokes")
 	await _settle([gm, client], "the path fire")
@@ -425,8 +425,8 @@ func _on_line(line: PackedVector2Array, x: float) -> Vector2:
 
 
 ## A path and a circle of one radius on twin copies of the forest leave the same ground: the
-## same burnt-biome density and ash weight (within 2 of 255) at the path's centre line as at
-## the circle's centre, the rim falling off alike, and one undo restores each copy.
+## same burnt-biome density and ash weight (within 2 of 255) at the path's center line as at
+## the circle's center, the rim falling off alike, and one undo restores each copy.
 func test_a_path_and_a_circle_leave_the_same_ground() -> void:
 	var made: bool = await _level_ready()
 	if not made:
@@ -435,9 +435,9 @@ func test_a_path_and_a_circle_leave_the_same_ground() -> void:
 	var path := await _load(true)
 	await _settle([circle, path], "the twins' loads")
 	var radius := 3.0
-	var line := _fire_line([FIRE_CENTRE + Vector2(-6, 0), FIRE_CENTRE + Vector2(6, 0)])
+	var line := _fire_line([FIRE_CENTER + Vector2(-6, 0), FIRE_CENTER + Vector2(6, 0)])
 	var copies: Array = [circle, path]
-	var events := [TerrainEvent.fire(FIRE_CENTRE, radius, 4), TerrainEvent.fire_path(line, radius, 4)]
+	var events := [TerrainEvent.fire(FIRE_CENTER, radius, 4), TerrainEvent.fire_path(line, radius, 4)]
 	var before := []
 	for k in 2:
 		var copy: Copy = copies[k]
@@ -448,7 +448,7 @@ func test_a_path_and_a_circle_leave_the_same_ground() -> void:
 	# Out to the half-width the two fall off alike; past it (where a line of capsules' u^2.5
 	# and a dab's u^2 part, FirePath.capsule_seconds) both are nearly gone.
 	for d: float in [0.0, 0.5, 1.0, 1.2]:
-		var at := FIRE_CENTRE + Vector2(0.0, d * radius)
+		var at := FIRE_CENTER + Vector2(0.0, d * radius)
 		var round_one := _after_at(circle.doc, at, burnt)
 		var long_one := _after_at(path.doc, at, burnt)
 		var where := "%.1f radii out: circle %s, path %s" % [d, round_one, long_one]
@@ -459,7 +459,7 @@ func test_a_path_and_a_circle_leave_the_same_ground() -> void:
 		var within := 2 if d == 0.0 else 16
 		assert_almost_eq(long_one.x, round_one.x, within, "ash alike " + where)
 		assert_almost_eq(long_one.y, round_one.y, within, "burnt forest alike " + where)
-	assert_gt(_after_at(circle.doc, FIRE_CENTRE, burnt).y, 240, "the centre is burnt through")
+	assert_gt(_after_at(circle.doc, FIRE_CENTER, burnt).y, 240, "the center is burnt through")
 	for k in 2:
 		var copy: Copy = copies[k]
 		assert_eq(copy.edits.history.undo(), EventPresets.IGNITE_LABEL)
@@ -568,7 +568,7 @@ func test_a_fire_fits_its_pools() -> void:
 	assert_lt(FireSweep.snag_transform(base, 6.3, landed).basis.y.length(), 1.0, "shrinking")
 	assert_eq(GroundBurn.char_at(6.0, landed), 1.0, "the char whole as the ash lands")
 	assert_eq(GroundBurn.char_at(landed + 1.0, landed), 0.0, "then under the ash")
-	# Held, the char drifts toward the ash's colour instead of sitting dark (card F6c): none
+	# Held, the char drifts toward the ash's color instead of sitting dark (card F6c): none
 	# while the fire burns, rising after its end, never past ASHEN of the way.
 	assert_eq(GroundBurn.ashen_at(3.9, 4.0), 0.0, "dark while it burns")
 	assert_gt(GroundBurn.ashen_at(5.5, 4.0), 0.0, "drifting while held")
@@ -607,7 +607,7 @@ func test_a_path_fits_its_pools_and_spans() -> void:
 	]
 	assert_eq(runs, expected, "forest and open stretches in order, covering the path")
 	assert_eq(FirePath.runs(PackedVector2Array(), 5.0), [[0.0, 5.0, false]], "no forest: all open")
-	# A line of capsules gathers about 1 + 16 r / 15 L dabs on its centre line.
+	# A line of capsules gathers about 1 + 16 r / 15 L dabs on its center line.
 	assert_almost_eq(FirePath.capsule_seconds(3.0, 1.0, 3.0), 3.0 / 4.2, 0.001)
 	assert_eq(FirePath.capsule_seconds(3.0, 0.0, 3.0), 3.0, "a point is a dab")
 	# Pools: every puff of the path's most trees at once; its front and burn within the event.
@@ -651,16 +651,16 @@ func test_the_smoke_pool() -> void:
 
 func test_the_smoke_crown() -> void:
 	# A billow is a crown of small puff cards in a low dome: four corners a card, each card's
-	# centre inside the dome, its half-size between the rim's and the middle's, its erosion rank
+	# center inside the dome, its half-size between the rim's and the middle's, its erosion rank
 	# 0..1; the shader has eaten every card by 0.8 of the billow's life.
 	var mesh := SmokePuffs.crown_mesh()
 	var arrays := mesh.surface_get_arrays(0)
-	var centres: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var centers: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var cards: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
-	assert_eq(centres.size(), SmokePuffs.CARDS * 4)
+	assert_eq(centers.size(), SmokePuffs.CARDS * 4)
 	assert_eq((arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size(), SmokePuffs.CARDS * 6)
-	for i in centres.size():
-		var c := centres[i] / SmokePuffs.CROWN
+	for i in centers.size():
+		var c := centers[i] / SmokePuffs.CROWN
 		assert_lte(c.length(), 1.001, "card %d inside the dome" % i)
 		assert_between(cards[i].x, SmokePuffs.CARD_HALF.y * 0.84, SmokePuffs.CARD_HALF.x * 1.16)
 		assert_between(cards[i].y, 0.0, 1.0)

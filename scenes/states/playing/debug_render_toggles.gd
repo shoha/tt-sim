@@ -211,8 +211,8 @@ func get_toggle_states() -> Dictionary:
 ##
 ## Added when the checkbox panel was believed unclickable through the validation
 ## bridge. That belief was wrong and the cause is no longer unexplained: the panel was
-## always hit-testable, but `controls` reports a Control's centre in CANVAS space while
-## a raw `click` takes WINDOW pixels, so a click sent at the reported centre landed
+## always hit-testable, but `controls` reports a Control's center in CANVAS space while
+## a raw `click` takes WINDOW pixels, so a click sent at the reported center landed
 ## somewhere else entirely -- on the 3D map, per `hovered_control` -- while still
 ## answering ok. `click_control` converts between the two spaces itself (see
 ## ValidationBridge._canvas_to_injected_point) and drives these checkboxes reliably;

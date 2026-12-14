@@ -46,7 +46,7 @@ enum WindowMode { HOLE, GHOST, CUTAWAY, PARTING }
 
 ## The brush window's law (brush, duck_depth): a tree ducks once its depth reaches DUCK_IN and grows
 ## back once it falls under DUCK_OUT (no flicker at the ring's edge). Its foot inside the ring's
-## disc, or a point DUCK_UP metres up its stem in the column from the ring to the camera (from
+## disc, or a point DUCK_UP meters up its stem in the column from the ring to the camera (from
 ## DUCK_AHEAD_M ahead of the ring, full DUCK_FULL_M on), full inside DUCK_INNER of the radius; trees
 ## up to DUCK_REACH_M beyond the radius are tested (a stem point 6 m up, seen from a low camera).
 const DUCK_IN := 0.5
@@ -69,7 +69,7 @@ const REGROW_STAGGER_S := 0.35
 ## outside the held water, so they stand through the hold and go once the scatter lands; round 20's
 ## film showed two such crowns on the held water's 0.45 s shrink as one 20k px bell). From the size
 ## it has, keep()'s curve stretched over LEAVE_EASE_S (no speed at either end), each leave starting
-## LEAVE_STAGGER_S after the last, nearest the brush window's last centre first, so two crowns never
+## LEAVE_STAGGER_S after the last, nearest the brush window's last center first, so two crowns never
 ## shrink together. The CPU re-stamps such a row every frame (leave_keep, stamp_for, tick); a row
 ## already shrinking in the held water keeps its own shrink. The stagger puts the next crown's
 ## fastest fall (a third of the ease in) past the last one's (tree-swap, 2026-12-03: at 0.3 s two
@@ -122,8 +122,8 @@ var _water: Dictionary = {}
 var _duck: Dictionary = {}
 ## tree key -> true: shrinking out, erased once its shrink has run.
 var _leaving: Dictionary = {}
-## The window's last ground centre (its regrow order after it is let go).
-var _centre := Vector3.ZERO
+## The window's last ground center (its regrow order after it is let go).
+var _center := Vector3.ZERO
 ## tree key -> [start second (INF while queued), size at the leave]: a slow leave (LEAVE_EASE_S).
 var _exit: Dictionary = {}
 ## Slow leaves waiting for their start (_assign, at the next tick).
@@ -402,7 +402,7 @@ func clear() -> void:
 	_queue.clear()
 
 
-## How deep the brush window `window` (ground centre, radius; CanopyFade.brush_asked) reaches a tree
+## How deep the brush window `window` (ground center, radius; CanopyFade.brush_asked) reaches a tree
 ## whose foot is world `origin`, 0 to 1, for a camera whose back axis is `back` (the header's law,
 ## DUCK_*). Pure.
 static func duck_depth(origin: Vector3, window: Vector4, back: Vector3) -> float:
@@ -421,7 +421,7 @@ static func duck_depth(origin: Vector3, window: Vector4, back: Vector3) -> float
 
 
 ## How deep the brush window `window` reaches a tree by its crown (round 16, A): the crown's sphere
-## (world centre `crown`, radius `crown_r`) against the column from the ring to the camera whose
+## (world center `crown`, radius `crown_r`) against the column from the ring to the camera whose
 ## back axis is `back`: full once the sphere covers the ring's middle, 0 once it clears the ring or
 ## stands behind it. Pure.
 static func crown_depth(crown: Vector3, crown_r: float, window: Vector4, back: Vector3) -> float:
@@ -459,9 +459,9 @@ func brush(to_world: Transform3D, window: Vector4, back: Vector3) -> void:
 	var inside := {}
 	# The other modes walk the trees only to log the census (the diagnosis of round 16).
 	if window.w > 0.0 and (window_mode == WindowMode.GHOST or log_settle):
-		_centre = Vector3(window.x, window.y, window.z)
+		_center = Vector3(window.x, window.y, window.z)
 		var reach := window.w + DUCK_REACH_M
-		var c := to_world.affine_inverse() * _centre
+		var c := to_world.affine_inverse() * _center
 		var census := Vector3i.ZERO
 		for bush: bool in [false, true]:
 			var store: Dictionary = host.bush_cells if bush else host.cells
@@ -584,12 +584,12 @@ static func regrow_wait(press_delay: float) -> float:
 	return REGROW_STAGGER_S * (1.0 - clampf(press_delay / PainterTrees.WATER_STAGGER_S, 0.0, 1.0))
 
 
-## Gives each queued slow leave its start: nearest the brush window's last centre first, each
+## Gives each queued slow leave its start: nearest the brush window's last center first, each
 ## LEAVE_STAGGER_S after the one before (and never before `now`).
 func _assign(host: PainterTrees, now: float) -> void:
 	if _queue.is_empty():
 		return
-	var at := Vector2(_centre.x, _centre.z)
+	var at := Vector2(_center.x, _center.z)
 	var keys: Array = _queue.filter(
 		func(k: Vector3i) -> bool: return _exit.has(k) and host.trees.has(k)
 	)

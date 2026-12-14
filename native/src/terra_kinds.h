@@ -83,7 +83,7 @@ struct KindDef {
 	int input() const;
 };
 
-/// Adds a kind to the table (TERRA_KIND calls it at load). Always true, so it can initialise a
+/// Adds a kind to the table (TERRA_KIND calls it at load). Always true, so it can initialize a
 /// static; a repeated id counts a conflict (kind_conflicts) and keeps the def whose name sorts first.
 bool register_kind(const KindDef &k);
 /// The kind with `id`, or null.
@@ -98,7 +98,7 @@ bool insert_kind(std::vector<KindDef> &table, const KindDef &k);
 
 /// The world box of a dab list with `stride` floats a dab, [cx, cz, radius, ...].
 bool dab_bounds(const Prim &p, int stride, double &x0, double &z0, double &x1, double &z1);
-/// The world box of the points after `skip` header floats, (x, z) pairs, grown by `grow` metres.
+/// The world box of the points after `skip` header floats, (x, z) pairs, grown by `grow` meters.
 bool line_bounds(const Prim &p, int skip, double grow, double &x0, double &z0, double &x1, double &z1);
 
 } // namespace terra

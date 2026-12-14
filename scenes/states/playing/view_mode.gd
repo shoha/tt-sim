@@ -6,7 +6,7 @@ extends RefCounted
 ## and holds exactly one ViewMode at a time; everything that depends on how the picture is made
 ## (the projection, how the pointer pans and zooms, the pan bounds, the near plane, what "at rest"
 ## means) is behind this interface. OrbitView is today's mode (orthographic, the pivot under the
-## screen centre); a second mode (an eye-level perspective camera) extends this class and is
+## screen center); a second mode (an eye-level perspective camera) extends this class and is
 ## swapped in with CameraController.set_view_mode, with no edit to OrbitView.
 ##
 ## Every method here is a hook with a harmless default, so a mode overrides only what it needs.
@@ -136,7 +136,7 @@ func apply_pitch(_pitch_deg: float) -> void:
 	pass
 
 
-## The XZ offset from the holder to the ground point under the screen centre (the pivot).
+## The XZ offset from the holder to the ground point under the screen center (the pivot).
 func view_center_offset() -> Vector2:
 	return Vector2.ZERO
 

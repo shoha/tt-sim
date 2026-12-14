@@ -262,7 +262,7 @@ static void build_caps_pond(Pond &p, const Prim &pr, const Pond *old) {
 	}
 	build_buckets(p.rim_b, 1.0, x0 - 1.0, z0 - 1.0, x1 + 1.0, z1 + 1.0, p.rx, p.rz, rx1, rz1);
 	// The union's nearest point from outside lies on an uncovered boundary, so only the dabs with a rim
-	// sample can hold it (a sliver narrower than the 0.25 m sampling is read from its neighbours).
+	// sample can hold it (a sliver narrower than the 0.25 m sampling is read from its neighbors).
 	std::vector<double> ex0, ez0, ex1, ez1;
 	std::vector<int> edge;
 	for (size_t k = 0; k < n; k++) {
@@ -563,7 +563,7 @@ static constexpr int COND_WIN = 8;
 static constexpr int COND_BEND_PASSES = 1;
 static constexpr double COND_STATION_M = 2.0;
 
-/// The penalised least squares of WaterCourseFit.solve over y[0..n) (xy pairs), weights lam, the
+/// The penalized least squares of WaterCourseFit.solve over y[0..n) (xy pairs), weights lam, the
 /// first point pinned when pin0 and the last when pin1; writes the fit of point `at` to out[0..1].
 static void solve_window(const double *yx, const double *yz, const double *lam, int n, bool pin0, bool pin1, int at,
 		double *out) {
@@ -937,10 +937,10 @@ static void pond_box(const Pond &p, double &x0, double &z0, double &x1, double &
 }
 
 /// The lead past one end of `l` (its start, or its end when `tail`): points every RIVER_DS out to
-/// GAP_M / 2, nearest first, along the line's direction over its last metre there. The ground there
+/// GAP_M / 2, nearest first, along the line's direction over its last meter there. The ground there
 /// is the rim behind a source (fill_gaps): a press in a gap between two raised grounds is on the
 /// filled gap (rule 2), one at the foot of a single rise is not (rule 1 carves it). With `reach`
-/// over 0 the lead runs that far instead, its direction over the last `back` metres (a held river's
+/// over 0 the lead runs that far instead, its direction over the last `back` meters (a held river's
 /// look-ahead past its tip, River::ahead).
 static void gap_lead(const Line &l, bool tail, std::vector<double> &x, std::vector<double> &z,
 		double reach = 0.0, double back = 1.0) {
@@ -1012,7 +1012,7 @@ static void hold_bottom(std::vector<double> &lv) {
 // A fall's facing (fall_facing, card fall-face): the ground's downhill direction averaged over a disc
 // of FACE_DISC_M or the curtain's half width round the lip, read with central differences FACE_DIFF_M
 // apart on a FACE_GRID_M lattice fixed in the world (not laid along the line, so the line's re-shaping
-// near the lip moves nothing but the disc's centre). The line's crossing direction steers it only
+// near the lip moves nothing but the disc's center). The line's crossing direction steers it only
 // where the line crosses the ledge very obliquely: from 50 deg off the downhill (none) to 75 deg
 // (all), so a river drawn nearly along a ledge still pours off it the way it runs.
 static constexpr double FACE_DISC_M = 1.5, FACE_DIFF_M = 0.5, FACE_GRID_M = 0.5;
@@ -1025,7 +1025,7 @@ static constexpr double FLOW_FACE_DROP_M = 4.0 * FACE_SLOPE * FACE_DIFF_M;
 /// weigh most, so the face itself decides, not the flat above and below it); the line's direction
 /// where the ground is flat there, or where the downhill points back up the line. With `oblique`
 /// false the line never steers it (the held flow past a pen, fall_flow_extend). Returns the summed
-/// drop the downhill was read from (weighted metres over FACE_DIFF_M; 0 when flat).
+/// drop the downhill was read from (weighted meters over FACE_DIFF_M; 0 when flat).
 double fall_facing(const Grid &g, const float *H0, double cx, double cz, double hw, double lx, double lz,
 		double &fx, double &fz, bool oblique) {
 	fx = lx;
@@ -1044,7 +1044,7 @@ double fall_facing(const Grid &g, const float *H0, double cx, double cz, double 
 				continue;
 			}
 			// A soft rim (weight 1 inside, falling to 0 over the last grid step) so a sample entering
-			// or leaving the disc as its centre moves never tips the sum.
+			// or leaving the disc as its center moves never tips the sum.
 			const double w = std::clamp((rad - r) / FACE_GRID_M, 0.0, 1.0);
 			const double h = FACE_DIFF_M * 0.5;
 			gx += w * (double(g.bilinear(H0, px + h, pz)) - double(g.bilinear(H0, px - h, pz)));
@@ -1914,7 +1914,7 @@ static void sweep_levels(std::vector<double> &lv, const std::vector<double> &dea
 	}
 }
 
-/// Every reach shorter than MIN_REACH_M merged into the neighbour it differs from least, the
+/// Every reach shorter than MIN_REACH_M merged into the neighbor it differs from least, the
 /// upper dropping onto the lower, never across a section's bound, then the dead band swept again
 /// (WaterConditioner._merge_short, without cuts). A merge may make a fall out of riffles or a
 /// taller fall out of two, so where the slope steepens the steps group into fewer, taller ones.
@@ -1982,7 +1982,7 @@ static void merge_short_reaches(std::vector<double> &lv, const std::vector<doubl
 // reaches and low-falls tests run every ground as both kinds): a band under each reach's top, short
 // reaches grouped into fewer, taller steps (chutes, falls), a fall with no riffle on its lip and a
 // plunge pool under it; only the tip zone (TIP_M) is re-decided as the outlet sweep would, so an
-// open river's last few metres may keep a step the sweep would have merged 25 m back. The press is
+// open river's last few meters may keep a step the sweep would have merged 25 m back. The press is
 // the source (anchored_down), whichever way the ground runs (card river-direction: the drawn order is
 // the flow; anchored_up, the outlet-first rule of a river drawn uphill, went with the flip). It reads
 // `base`, the running minimum
@@ -1991,7 +1991,7 @@ static void merge_short_reaches(std::vector<double> &lv, const std::vector<doubl
 // own and, where it has no trailing arc, the ground LEAD_M ahead.
 
 // A reach anchored at its top sinks under its bank by its band; on near-flat ground the band tapers
-// with the slope, so a reach there stays brim full (the slope times this many metres). The outlet
+// with the slope, so a reach there stays brim full (the slope times this many meters). The outlet
 // sweep's least dead band (REACH_DEAD_BAND_M) makes its reaches up to that band over the slope long:
 // 50 m on a 1 % meadow, one calm reach. At 25 m (W1b) the taper cut a gentle river every 25 m, a
 // riffle with a bank jog the sweep never makes (W1e: 1 % plane, a 0.35 m step 24 m down a 38 m line);
@@ -2033,7 +2033,7 @@ static constexpr double TIP_M = 11.0;
 // stands this much over that level (a lattice step; the freeboard is 0.15 m).
 static constexpr double HOLD_M = 0.05;
 
-/// The fall per metre of the unquantized ground `raw` (its running minimum) from point a over the
+/// The fall per meter of the unquantized ground `raw` (its running minimum) from point a over the
 /// arc ahead, up to LEAD_M and never across a fall-sized step of `base`; 0 under TRAIL_MIN_M of arc.
 static double lead_slope(const std::vector<double> &base, const std::vector<double> &raw, const std::vector<double> &s,
 		int a) {
@@ -2237,7 +2237,7 @@ static std::vector<double> fill_gaps(const std::vector<double> &raw, const std::
 	return out;
 }
 
-/// Whether the ground `raw` under a course (arc `s`) falls STEEP_STEP_SLOPE or more per metre over
+/// Whether the ground `raw` under a course (arc `s`) falls STEEP_STEP_SLOPE or more per meter over
 /// some STEEP_STEP_WINDOW_M of arc lying within FALL_RUN of arc `s0` (a step's shared point): a
 /// ledge's face rather than an even slope (card straight-falls).
 static bool steep_step(const std::vector<double> &raw, const std::vector<double> &s, double s0) {
@@ -2524,7 +2524,7 @@ double tier_g2(double x, double rise, double lip, double face, double w) {
 	return g2_top + g1_top * e + rise * e * e * 0.5;
 }
 
-// The sharp raising profile averaged over the tent of half-width TIER_SOFTEN_M centred on `x`.
+// The sharp raising profile averaged over the tent of half-width TIER_SOFTEN_M centered on `x`.
 double soft_tier_offset(double x, double rise, double lip, double face, double lip_width) {
 	double b = TIER_SOFTEN_M;
 	if (x + b <= 0.0) {

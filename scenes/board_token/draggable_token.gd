@@ -101,7 +101,7 @@ func _ready() -> void:
 
 		dragging_started.connect(_on_dragging_started)
 		dragging_stopped.connect(_on_dragging_stopped)
-		dragging_cancelled.connect(_on_dragging_cancelled)
+		dragging_canceled.connect(_on_dragging_canceled)
 
 	super()
 
@@ -286,7 +286,7 @@ func _on_dragging_stopped() -> void:
 		_send_drag_lock_release(board_token.network_id)
 
 
-func _on_dragging_cancelled() -> void:
+func _on_dragging_canceled() -> void:
 	_is_currently_dragging = false
 	if not _network_interpolating:
 		set_process(false)

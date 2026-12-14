@@ -3,7 +3,7 @@ extends RefCounted
 ## The terraforming test corpus (from spike terraform-s2-cpu, card terraform-p1-native): hills, a
 ## valley river with a bend and a tributary that falls off a hill and joins it, a pond, a path
 ## over a hill, a wall the river crosses, a few paint coats and a sculpt stroke. Laid out on a
-## 61 m square drawn from (0, 0) and placed on a map document's centred frame (scaled to its
+## 61 m square drawn from (0, 0) and placed on a map document's centered frame (scaled to its
 ## extent), so the same corpus serves every map size.
 ##
 ## The primitives are a TerraDoc (`terra`, card terraform-p1-document), so the corpus is also a
@@ -23,12 +23,12 @@ const LEVEL := 17
 var map_doc: MapDocument
 ## The corpus's terrain document (also set as map_doc.terra).
 var terra := TerraDoc.new()
-## Metres of map per metre of the 61 m layout, and the layout's origin in world metres.
+## Meters of map per meter of the 61 m layout, and the layout's origin in world meters.
 var scale := 1.0
 var origin := Vector2.ZERO
 
 
-## A corpus on a map of `cells` (x, z), the layout scaled to its x extent and centred.
+## A corpus on a map of `cells` (x, z), the layout scaled to its x extent and centered.
 ## `with_extras` false stops after the main river (the base a test grows one primitive at a
 ## time). `drawn_trib` lays the tributary down as the Water tool draws it (kind 18, as dense as a
 ## pointer records it, flow +1) in place of the generators' course (kind 4).
@@ -44,7 +44,7 @@ static func build(
 	c.scale = ext.x / 61.0
 	c.origin = -Vector2(61.0, 61.0) * c.scale * 0.5
 	var s := c.scale
-	# The plane's base is its height at the map centre: the layout's 2.0 at z = 0 tilted by -0.05/m.
+	# The plane's base is its height at the map center: the layout's 2.0 at z = 0 tilted by -0.05/m.
 	var tilt := -0.05 / s
 	c.add(TerraCore.PLANE, PackedFloat32Array([2.0 - tilt * c.origin.y, 0.0, tilt]))
 	var valley := [30, 0, 28, 12, 34, 22, 30, 32, 33, 42, 31, 52, 32, 61]
@@ -145,7 +145,7 @@ static func add_river(terra: TerraDoc, kind: int, line: PackedVector2Array) -> v
 	terra.add(kind, TerraWaterTools.drawn_river_data(dense, w, 0.6))
 
 
-## Layout polyline `pts` (x, z pairs) resampled every 0.6 layout metres, as a pointer records a
+## Layout polyline `pts` (x, z pairs) resampled every 0.6 layout meters, as a pointer records a
 ## stroke (its corners kept).
 static func pointer(pts: Array) -> Array:
 	var out: Array = [pts[0], pts[1]]
@@ -168,7 +168,7 @@ func capsule(x: float, z: float, dx: float, dz: float, rest: Array) -> PackedFlo
 
 
 ## A sculpt raster (kind 9) of `n` squared derive samples whose first sample is the one nearest
-## `corner`: a (1 - t^2)^2 bump of `height` metres, no smoothing layer.
+## `corner`: a (1 - t^2)^2 bump of `height` meters, no smoothing layer.
 func bump_raster(corner: Vector2, n: int, height: float) -> PackedFloat32Array:
 	var gd := TerraCore.grid_for(map_doc)
 	var size: Vector2i = gd["size"]
@@ -229,7 +229,7 @@ func splice(s: Dictionary) -> bool:
 	return terra.splice(s["remove"], s["insert"], s["at"], s["next_id"])
 
 
-## `count` terrace dabs from dab `from` of the stroke across the east hill (layout metres).
+## `count` terrace dabs from dab `from` of the stroke across the east hill (layout meters).
 static func terrace_dabs(count: int, from: int) -> Array:
 	var out: Array = []
 	for k in range(from, from + count):
@@ -248,7 +248,7 @@ func make_derive() -> RefCounted:
 	return n
 
 
-## A layout point (metres on the 61 m drawing) in world metres.
+## A layout point (meters on the 61 m drawing) in world meters.
 func at(x: float, z: float) -> Vector2:
 	return origin + Vector2(x, z) * scale
 
@@ -337,7 +337,7 @@ func line(header: Array, pts: Array) -> PackedFloat32Array:
 	return out
 
 
-## A dab list's floats: per dab its layout centre placed, the rest as given.
+## A dab list's floats: per dab its layout center placed, the rest as given.
 func dabs(list: Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	for d: Array in list:

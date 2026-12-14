@@ -21,10 +21,10 @@ extends RefCounted
 ## only shifts with its line, so the first try is usually the last). Frames: the map's. Pure and
 ## deterministic: the same document and line give the same nudge.
 
-## Two lots crowd each other when they overlap by more than this (metres, along the axis where the
+## Two lots crowd each other when they overlap by more than this (meters, along the axis where the
 ## overlap is least).
 const OVERLAP_M := 0.1
-## The farthest a new street is nudged (map metres): about a lot's depth. Further, the line was
+## The farthest a new street is nudged (map meters): about a lot's depth. Further, the line was
 ## drawn into the other street and is refused rather than carried away from where it was drawn.
 const MAX_NUDGE_M := 8.0
 ## How many times the nudge measures again from the moved line's lots.
@@ -61,8 +61,8 @@ static func crowded_by(doc: MapDocument, wall: Wall) -> int:
 
 ## New row `wall` moved clear of the row that crowds it (crowded_by): {"wall": the street to lay
 ## (`wall` itself when nothing crowds it, a moved copy when nudged, null when blocked), "moved_m":
-## how far it moved (map metres), "from": the id of the row it moved away from (-1: none),
-## "blocked": &"" or why it cannot be laid (BLOCKED_*)}. `extent` the map's size in metres
+## how far it moved (map meters), "from": the id of the row it moved away from (-1: none),
+## "blocked": &"" or why it cannot be laid (BLOCKED_*)}. `extent` the map's size in meters
 ## (MapDocument.extent_m). Pure.
 static func nudge(doc: MapDocument, wall: Wall, extent: Vector2) -> Dictionary:
 	var result := {"wall": wall, "moved_m": 0.0, "from": -1, "blocked": &""}
@@ -204,7 +204,7 @@ static func quads(doc: MapDocument, wall: Wall) -> Array:
 	return out
 
 
-## Whether convex polygons `a` and `b` overlap by more than `margin` metres on every axis of
+## Whether convex polygons `a` and `b` overlap by more than `margin` meters on every axis of
 ## their sides (separating axes). Pure.
 static func quads_overlap(a: PackedVector2Array, b: PackedVector2Array, margin: float) -> bool:
 	for poly: PackedVector2Array in [a, b]:

@@ -6,7 +6,7 @@ extends BoxContainer
 ## has to open) turns it off and calls [method select] itself.
 ##
 ## The pick is the mix's one rule for small controls: an ink pebble with a cream glyph (the
-## IconButtonActive variation on the button), and for a labelled item the whole item (icon and
+## IconButtonActive variation on the button), and for a labeled item the whole item (icon and
 ## word) on ink with a cream word. The rail draws that ink chip behind the item and slides it
 ## between items, so it is not a laid-out child. Its place is read from the selected item's
 ## laid-out rect, so it is recomputed after every sort of the rail's children
@@ -14,7 +14,7 @@ extends BoxContainer
 ## sorts, and a selection made before the first sort reads every item at x = 0. No stripe or
 ## underline: round 3 showed a pick four ways (a wash, a side stripe, an underline, a fill).
 ##
-## A labelled horizontal rail (the Settings sections) marks its pick with the same ink pill, round
+## A labeled horizontal rail (the Settings sections) marks its pick with the same ink pill, round
 ## icon and word, cream on it; the token browser's kinds use the theme's own pill tabs. The owner
 ## picked the pill over a folder tab on a rule and a sunken well (board item 103, 2026-12-01: "A:
 ## ink pill"), so it is the only treatment.
@@ -24,16 +24,16 @@ signal selection_changed(id: StringName)
 
 const ITEM_SIZE := 36.0
 const ITEM_GAP := 4
-## Between the labelled items of a horizontal rail (the Settings tabs): the labels are
+## Between the labeled items of a horizontal rail (the Settings tabs): the labels are
 ## wider than their icons, so ITEM_GAP left about 4 px between two words.
 const LABEL_GAP := 24
 ## The room kept under a horizontal rail's labels (where an underline stood), so the chip has
 ## a little air under the word.
 const INDICATOR_THICKNESS := 3.0
 ## The extra step between two groups of items (add_gap): with ITEM_GAP either side it reads as a
-## break, where one ITEM_GAP reads as a neighbour.
+## break, where one ITEM_GAP reads as a neighbor.
 const GROUP_GAP := 8.0
-## How far the chip of a labelled item reaches past its word each side.
+## How far the chip of a labeled item reaches past its word each side.
 const LABEL_CHIP_PAD := 8.0
 ## The chip's corner radius (the theme's control radius).
 const CHIP_RADIUS := 10
@@ -108,7 +108,7 @@ func add_item(id: StringName, icon_name: String, tooltip: String = "") -> IconBu
 	button.rail_glyph = chip or discs
 	button.pebble = chip and not discs
 	button.heavy_glyph = not chip and not discs
-	# A labelled item is one tab (icon and word on one chip): its focus ring goes outside the
+	# A labeled item is one tab (icon and word on one chip): its focus ring goes outside the
 	# whole item, drawn here, not round the glyph inside the chip (UI mix card 2 round 3).
 	button.tab_item = show_labels and not chip and not discs
 	button.focus_mode = Control.FOCUS_ALL if focusable else Control.FOCUS_NONE
@@ -157,7 +157,7 @@ static func disc_cell_width(disc_size: float) -> float:
 	return DISC_SIDE + disc_size + DISC_KEY_GAP + DISC_KEY_W + KeyChip.CLEAR
 
 
-## A disc item's cell: the bare glyph button at the disc's place and its word centred under it. The
+## A disc item's cell: the bare glyph button at the disc's place and its word centered under it. The
 ## cell is a plain Control (not a container), so the key chip placed in it keeps its place.
 func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
 	var cell := Control.new()
@@ -167,7 +167,7 @@ func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
 		disc_cell_width(item_size), item_size + DISC_WORD_GAP + DISC_WORD_H
 	)
 	cell.size = cell.custom_minimum_size
-	# The rail draws the disc (rest or ink); the button keeps its glyph colours and focus ring.
+	# The rail draws the disc (rest or ink); the button keeps its glyph colors and focus ring.
 	for state: StringName in [&"normal", &"hover", &"pressed", &"hover_pressed", &"disabled"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	button.position = Vector2(DISC_SIDE, 0.0)
@@ -180,7 +180,7 @@ func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
 	label.theme_type_variation = &"RailLabel"
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# A word that grows later (the picked word's weight) grows both ways, so it stays centred.
+	# A word that grows later (the picked word's weight) grows both ways, so it stays centered.
 	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	label.minimum_size_changed.connect(_place_word.bind(label))
 	cell.add_child(label)
@@ -188,7 +188,7 @@ func _disc_cell(id: StringName, button: IconButton, word: String) -> Control:
 	return cell
 
 
-## Centres a disc's word under its disc, a disc and its side room wide (wider for a long word).
+## Centers a disc's word under its disc, a disc and its side room wide (wider for a long word).
 ## Only in the tree: outside it a Control keeps the minimum size it first measured
 ## (update_minimum_size does nothing there), and the size is clamped to that, so a word set after
 ## its long tooltip while the drawer filled the rail kept the tooltip's width and stood right of
@@ -287,7 +287,7 @@ func _set_disc_key(cell: Control, text: String) -> void:
 	chip.visible = not text.is_empty()
 
 
-## The word under a labelled item, when it is not its tooltip (a disc's "Paint" under a tooltip
+## The word under a labeled item, when it is not its tooltip (a disc's "Paint" under a tooltip
 ## that also says the key and what the tool does).
 func set_item_word(id: StringName, text: String) -> void:
 	if _items.has(id):
@@ -329,7 +329,7 @@ func select(id: StringName) -> void:
 	selection_changed.emit(id)
 
 
-## A labelled item's word: cream on the ink chip while the item is picked or held on (ink under a
+## A labeled item's word: cream on the ink chip while the item is picked or held on (ink under a
 ## disc), else the rail's caption.
 func _paint_word(id: StringName) -> void:
 	var word := (_items[id] as Control).get_node_or_null(^"Word") as Label
@@ -369,7 +369,7 @@ func set_item_active(id: StringName, on: bool) -> void:
 
 
 ## A word under an item's icon ("Unsaved" on Save): empty text takes it away. The word is
-## the cue, so it does not rest on colour alone (UI_TASTE C7).
+## the cue, so it does not rest on color alone (UI_TASTE C7).
 func set_item_caption(id: StringName, text: String) -> void:
 	var button: Button = _buttons.get(id)
 	if button == null:
@@ -475,9 +475,9 @@ func _on_children_sorted() -> void:
 
 
 func _indicator_target() -> float:
-	# The chip's centre (a disc's is above its cell's, which holds the word too).
-	var centre := _chip_of(_items[selected] as Control).get_center()
-	return centre.y if vertical else centre.x
+	# The chip's center (a disc's is above its cell's, which holds the word too).
+	var center := _chip_of(_items[selected] as Control).get_center()
+	return center.y if vertical else center.x
 
 
 func _animate_indicator() -> void:
@@ -515,7 +515,7 @@ func chip_rect() -> Rect2:
 	return rect
 
 
-## The chip round `item`: its rect, a labelled item's reaching LABEL_CHIP_PAD past its word.
+## The chip round `item`: its rect, a labeled item's reaching LABEL_CHIP_PAD past its word.
 func _chip_of(item: Control) -> Rect2:
 	if discs:
 		return Rect2(item.position + Vector2(DISC_SIDE, 0.0), Vector2(item_size, item_size))
@@ -526,7 +526,7 @@ func _chip_of(item: Control) -> Rect2:
 	return rect
 
 
-## How far a labelled item's chip reaches past its word: LABEL_CHIP_PAD, or in a rail inset in its
+## How far a labeled item's chip reaches past its word: LABEL_CHIP_PAD, or in a rail inset in its
 ## parent (the Settings sheet's SectionRailMargin) that inset, so the first section's pill starts
 ## on the cards' left edge as the browser's tab does while the word stays on the content column
 ## (round 4c).
@@ -551,14 +551,14 @@ func _draw() -> void:
 		draw_style_box(get_theme_stylebox(&"focus", &"IconButton"), tab)
 
 
-## The rect of the labelled item whose glyph has visible keyboard focus, in the rail's own
+## The rect of the labeled item whose glyph has visible keyboard focus, in the rail's own
 ## coordinates (its chip's rect, where the focus ring is drawn outside), or an empty rect.
 func focused_tab_rect() -> Rect2:
 	var id := _focused_id()
 	return _chip_of(_items[id] as Control) if id != &"" else Rect2()
 
 
-## The id of the labelled item whose glyph has visible keyboard focus, or an empty name.
+## The id of the labeled item whose glyph has visible keyboard focus, or an empty name.
 func _focused_id() -> StringName:
 	for id: StringName in _buttons:
 		var button := _buttons[id] as IconButton
@@ -579,10 +579,10 @@ func _draw_rest_discs() -> void:
 		var item := _items[id] as Control
 		if not item.visible or id == selected or _held_active.has(id):
 			continue
-		var centre := _chip_of(item).get_center()
-		draw_circle(centre + Vector2(0.0, DISC_SHADOW_DROP), radius, shadow, true, -1.0, true)
-		draw_circle(centre, radius, paper, true, -1.0, true)
-		draw_arc(centre, radius - DISC_RIM * 0.5, 0.0, TAU, 64, rim, DISC_RIM, true)
+		var center := _chip_of(item).get_center()
+		draw_circle(center + Vector2(0.0, DISC_SHADOW_DROP), radius, shadow, true, -1.0, true)
+		draw_circle(center, radius, paper, true, -1.0, true)
+		draw_arc(center, radius - DISC_RIM * 0.5, 0.0, TAU, 64, rim, DISC_RIM, true)
 
 
 func _draw_chip(rect: Rect2, state: Color) -> void:

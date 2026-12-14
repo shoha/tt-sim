@@ -7,8 +7,8 @@ extends RefCounted
 ##   skeleton's local rests after apply_rests, the global rests, and each part's reshaped Skin,
 ##   built on first use. A Skin is a resource every MeshInstance3D bound to it shares; the
 ##   binding to a skeleton is per instance;
-## - per colour picks: the palette texture (AvatarPalette);
-## - per part, colour picks and face cells: the part's ShaderMaterial. Shared between figures:
+## - per color picks: the palette texture (AvatarPalette);
+## - per part, color picks and face cells: the part's ShaderMaterial. Shared between figures:
 ##   the per-figure values (`shade`, `hidden_fade`) are instance uniforms, never material
 ##   parameters.
 ## Keys are the resolved values (so equal recipes share), rounded so a slider's float noise
@@ -23,8 +23,8 @@ const KEY_DECIMALS := 0.0005
 var _kit_ref: WeakRef
 var _kit_rests: Dictionary = {}  # bone name -> global rest of the kit armature
 var _shapes: Dictionary = {}  # proportions key -> shape (see shape())
-var _palettes: Dictionary = {}  # colours key -> ImageTexture
-var _materials: Dictionary = {}  # part|colours|face key -> ShaderMaterial
+var _palettes: Dictionary = {}  # colors key -> ImageTexture
+var _materials: Dictionary = {}  # part|colors|face key -> ShaderMaterial
 
 
 func _init(kit: AvatarKit) -> void:
@@ -66,28 +66,28 @@ func skin(shape_entry: Dictionary, part_id: String, part_skin: Skin) -> Skin:
 	return skins[part_id]
 
 
-## The palette texture for resolved colour picks.
-func palette(colours: Dictionary) -> Texture2D:
-	var key := _key(colours)
+## The palette texture for resolved color picks.
+func palette(colors: Dictionary) -> Texture2D:
+	var key := _key(colors)
 	if not _palettes.has(key):
 		var kit: AvatarKit = _kit_ref.get_ref()
 		_store(
 			_palettes,
 			key,
-			AvatarPalette.build_texture(kit.manifest.get("colour_sets", {}), colours)
+			AvatarPalette.build_texture(kit.manifest.get("color_sets", {}), colors)
 		)
 	return _palettes[key]
 
 
-## Part `part_id`'s material for resolved colour picks and face cells.
-func material(part_id: String, colours: Dictionary, face: Dictionary) -> Material:
+## Part `part_id`'s material for resolved color picks and face cells.
+func material(part_id: String, colors: Dictionary, face: Dictionary) -> Material:
 	var kit: AvatarKit = _kit_ref.get_ref()
 	var entry: Dictionary = kit.parts_by_id.get(part_id, {})
 	var has_face := (entry.get("face_rect", []) as Array).size() == 4
-	var key := "%s|%s|%s" % [part_id, _key(colours), _key(face) if has_face else ""]
+	var key := "%s|%s|%s" % [part_id, _key(colors), _key(face) if has_face else ""]
 	if not _materials.has(key):
 		var part := kit.load_part(part_id)
-		_store(_materials, key, kit.make_material(entry, part, palette(colours), face))
+		_store(_materials, key, kit.make_material(entry, part, palette(colors), face))
 	return _materials[key]
 
 

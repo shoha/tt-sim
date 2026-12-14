@@ -44,7 +44,7 @@ static func settle(root: Node) -> int:
 	return structures.install_pending(NO_BUDGET_MS)
 
 
-## Forgets the queued installs of map root `root` (a load that was superseded or cancelled), so
+## Forgets the queued installs of map root `root` (a load that was superseded or canceled), so
 ## nothing keeps making nodes for a map that is going away.
 static func cancel(root: Node) -> void:
 	var structures := structures_of(root)
@@ -86,7 +86,7 @@ static func wait_settlements_async(
 
 ## Waits (one frame at a time) until map root `root` has no structure left to install. `progress`
 ## is Callable(done: int, total: int) -> void, called each frame (may be invalid).
-## `is_superseded` is Callable() -> bool; when it says so the queue is cancelled and false returns.
+## `is_superseded` is Callable() -> bool; when it says so the queue is canceled and false returns.
 ## True when everything stands. After MAX_FRAMES the rest is installed at once.
 static func wait_async(
 	tree: SceneTree, root: Node, is_superseded: Callable, progress: Callable = Callable()

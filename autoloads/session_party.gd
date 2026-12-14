@@ -234,10 +234,10 @@ static func owners(grants: Dictionary, network_id: String) -> Array[String]:
 	return found
 
 
-## `count` spots on a square-ish block centred on `centre`, `spacing` apart in X and Z, row
+## `count` spots on a square-ish block centered on `center`, `spacing` apart in X and Z, row
 ## by row. Pure.
 static func landing_spots(
-	centre: Vector3, count: int, spacing: float = SPACING_M
+	center: Vector3, count: int, spacing: float = SPACING_M
 ) -> Array[Vector3]:
 	var spots: Array[Vector3] = []
 	if count <= 0:
@@ -249,7 +249,7 @@ static func landing_spots(
 		var row := floori(float(i) / columns)
 		spots.append(
 			(
-				centre
+				center
 				+ Vector3(
 					(column - (columns - 1) / 2.0) * spacing, 0.0, (row - (rows - 1) / 2.0) * spacing
 				)
@@ -265,20 +265,20 @@ static func landing_point(level: LevelData, game_map: Node) -> Vector3:
 	return camera_ground_point(game_map)
 
 
-## Where the centre of `game_map`'s view meets the Y=0 plane, as the asset browser places a
+## Where the center of `game_map`'s view meets the Y=0 plane, as the asset browser places a
 ## new token; the camera holder's X/Z when the view never meets it, the origin without a
-## camera. At the eye (a perspective camera) the centre ray meets the ground at the horizon or
-## never, so it is the ground ViewGround.AHEAD_M ahead of the eye (ViewGround.eye_centre).
+## camera. At the eye (a perspective camera) the center ray meets the ground at the horizon or
+## never, so it is the ground ViewGround.AHEAD_M ahead of the eye (ViewGround.eye_center).
 static func camera_ground_point(game_map: Node) -> Vector3:
 	if game_map == null or game_map.camera_node == null or game_map.world_viewport == null:
 		return Vector3.ZERO
-	var eye: Variant = ViewGround.eye_centre(game_map)
+	var eye: Variant = ViewGround.eye_center(game_map)
 	if eye != null:
 		return eye
 	# Canvas units (the visible rect), not the viewport's output pixels (WorldView.canvas_size).
-	var centre: Vector2 = game_map.world_viewport.get_visible_rect().size / 2.0
-	var origin: Vector3 = game_map.camera_node.project_ray_origin(centre)
-	var direction: Vector3 = game_map.camera_node.project_ray_normal(centre)
+	var center: Vector2 = game_map.world_viewport.get_visible_rect().size / 2.0
+	var origin: Vector3 = game_map.camera_node.project_ray_origin(center)
+	var direction: Vector3 = game_map.camera_node.project_ray_normal(center)
 	if absf(direction.y) < 0.0001 or -origin.y / direction.y < 0.0:
 		var holder: Vector3 = game_map.cameraholder_node.global_position
 		return Vector3(holder.x, 0.0, holder.z)

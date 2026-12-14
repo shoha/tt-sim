@@ -12,12 +12,12 @@ extends RefCounted
 ## uniforms (row_params) and is the CPU twin of the shader's patch mask, so the coverage
 ## calibration is testable headless.
 ##
-## The mask. Per accent, three octaves of smooth value noise on a lattice of scale_m metres,
+## The mask. Per accent, three octaves of smooth value noise on a lattice of scale_m meters,
 ## the domain rotated (ROTATION) so the lattice's axes do not show and offset per surface and
 ## map (surface_offset: two biomes' patches of one surface line up across a border, two
 ## surfaces' patches are unrelated, and every map seed gets its own patches);
 ## n = (1 - DETAIL - FINE) * broad + DETAIL * detail + FINE * fine. The patch is
-## smoothstep(t - EDGE, t + EDGE, n): a ramp well under a metre wide at a 6 m scale, which the
+## smoothstep(t - EDGE, t + EDGE, n): a ramp well under a meter wide at a 6 m scale, which the
 ## shader's height blend then frays along the texture detail like every other surface edge.
 ## Judged at the game camera: two octaves and a wider ramp read as smooth, rounded
 ## camouflage blobs with a soft stain around them; the finest octave makes the outline ragged
@@ -281,7 +281,7 @@ static func sync_skirt(skirt: ShaderMaterial, ground: ShaderMaterial) -> void:
 	skirt.set_shader_parameter("accent_present", 0)
 
 
-## Binds the map's edge band on ground `material` for a map of half extent `half` (metres):
+## Binds the map's edge band on ground `material` for a map of half extent `half` (meters):
 ## the accent patches shrink away over the starting cover's feather depth
 ## (NewMap.edge_feather_m), so no patch sits on the rim where the cover has thinned out.
 static func bind_edge(material: ShaderMaterial, half: Vector2) -> void:

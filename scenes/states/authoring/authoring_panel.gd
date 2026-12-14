@@ -63,7 +63,7 @@ signal place_selected(biome_id: String, species_key: String)
 signal sculpt_selected(tile: int)
 ## A Paint tile was picked: palette surface `surface`.
 signal paint_selected(surface: String)
-## An Advanced row moved: brush radius (metres) or strength (flow multiplier).
+## An Advanced row moved: brush radius (meters) or strength (flow multiplier).
 signal brush_size_changed(radius: float)
 signal brush_strength_changed(flow: float)
 ## A Water tile was picked: the shape (WaterBrush.Shape) or the depth (WaterBody.Depth).
@@ -378,7 +378,7 @@ func set_tool_available(id: StringName, available: bool) -> void:
 		)
 
 
-## Shows the Water tool's exact width (metres, the full channel) and flow, without signals.
+## Shows the Water tool's exact width (meters, the full channel) and flow, without signals.
 func set_water_values(width: float, speed: float) -> void:
 	water_pane.set_values(width, speed)
 

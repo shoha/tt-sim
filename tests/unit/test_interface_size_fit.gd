@@ -51,7 +51,7 @@ const SESSIONS: Array[Dictionary] = [
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -652,9 +652,9 @@ func test_play_hud_visuals_drawer_and_asset_browser_fit() -> void:
 	await _assert_fits("play HUD with the asset browser", browser)
 
 
-## At 720p Auto the hint bar slides into the board the Visuals drawer leaves free, centred
-## there and whole, and comes back to the window's centre when the drawer closes.
-func test_hint_bar_centres_beside_the_visuals_drawer_at_720p_auto() -> void:
+## At 720p Auto the hint bar slides into the board the Visuals drawer leaves free, centered
+## there and whole, and comes back to the window's center when the drawer closes.
+func test_hint_bar_centers_beside_the_visuals_drawer_at_720p_auto() -> void:
 	_host.size = CANVAS_720P_AUTO
 	var play := PLAY_SCENE.instantiate()
 	_host.add_child(play)
@@ -666,13 +666,13 @@ func test_hint_bar_centres_beside_the_visuals_drawer_at_720p_auto() -> void:
 	_assert_uncovered("hint bar beside the drawer at 720p Auto", hints)
 	var bar := _drawn_rect(_backdrop(hints))
 	assert_almost_eq(_drawn_alpha(_backdrop(hints)), 1.0, 0.01, "the bar shows whole")
-	var free_centre := drawer.covered_span().x / 2.0
-	assert_almost_eq(bar.get_center().x, free_centre, 1.0, "centred in the free board")
+	var free_center := drawer.covered_span().x / 2.0
+	assert_almost_eq(bar.get_center().x, free_center, 1.0, "centered in the free board")
 	drawer.mark_clean()
 	drawer.close()
 	await _assert_fits("hint bar, drawer closed", _backdrop(hints), Vector2(CANVAS_720P_AUTO))
 	bar = _drawn_rect(_backdrop(hints))
-	assert_almost_eq(bar.get_center().x, CANVAS_720P_AUTO.x / 2.0, 1.0, "back in the centre")
+	assert_almost_eq(bar.get_center().x, CANVAS_720P_AUTO.x / 2.0, 1.0, "back in the center")
 
 
 ## The street (eye) hint row, the real set (CameraRig.play_hints), beside the Visuals drawer at

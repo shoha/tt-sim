@@ -116,7 +116,7 @@ func test_footing_sag_is_large_on_a_rim_and_zero_back_from_it_and_on_slopes() ->
 	var sag_rim := GroundSnap.footing_sag(fields.height_at, Vector2(top_edge, 0.0), r)
 	assert_gt(sag_rim, GroundSnap.FOOTING_SAG_M, "a trunk on the rim hangs over the drop")
 	var back := GroundSnap.footing_sag(fields.height_at, Vector2(top_edge + 1.0, 0.0), r)
-	assert_almost_eq(back, 0.0, 1e-5, "a metre back it stands on flat ground")
+	assert_almost_eq(back, 0.0, 1e-5, "a meter back it stands on flat ground")
 	var slope := func(p: Vector2) -> float: return p.x * 0.7
 	assert_almost_eq(GroundSnap.footing_sag(slope, Vector2(1, 2), r), 0.0, 1e-5, "even slope")
 	assert_eq(GroundSnap.footing_radius({"size_class": "ground", "width_m": 1.5}), 0.0)
@@ -128,7 +128,7 @@ func test_footing_sag_is_large_on_a_rim_and_zero_back_from_it_and_on_slopes() ->
 	)
 
 
-func test_no_generated_tree_stands_on_a_rim_and_trees_a_metre_back_remain() -> void:
+func test_no_generated_tree_stands_on_a_rim_and_trees_a_meter_back_remain() -> void:
 	var doc := _doc()
 	var fields := ScatterGenerator.document_fields(doc, FOREST)
 	var species: Array[Dictionary] = [_tree_rule()]
@@ -157,7 +157,7 @@ func test_no_generated_tree_stands_on_a_rim_and_trees_a_metre_back_remain() -> v
 		if p.x > face_x + 1.0 and p.x < face_x + 2.0:
 			back += 1
 	assert_eq(near_rim, 0, "no tree with its trunk over the rim")
-	assert_gt(back, 3, "trees a metre back from the rim remain")
+	assert_gt(back, 3, "trees a meter back from the rim remain")
 
 
 func test_a_prop_at_a_rim_beds_on_the_lowest_ground_under_its_base() -> void:
@@ -373,7 +373,7 @@ func test_trees_keep_back_from_tier_faces_and_ground_cover_does_not() -> void:
 	for side in [-1.0, 1.0]:
 		var lip := Vector2(face_x + side * 1.0, 0.0)
 		var clear := Vector2(face_x + side * 5.0, 0.0)
-		assert_lt(at.call(lip, ScatterGround.ROLE_TREE), 0.01, "no tree a metre from the face")
+		assert_lt(at.call(lip, ScatterGround.ROLE_TREE), 0.01, "no tree a meter from the face")
 		# (Below the face the scree thins it a little, as before P3-7.)
 		assert_gt(at.call(lip, ScatterGround.ROLE_COVER), base * 0.9, "cover stays")
 		assert_almost_eq(at.call(clear, ScatterGround.ROLE_TREE), base, 1e-6, "trees 5 m out")

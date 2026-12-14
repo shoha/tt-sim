@@ -145,10 +145,10 @@ func test_refresh_announces_only_a_change_that_worked() -> void:
 	assert_signal_emit_count(EventBus, "foliage_library_changed", 1)
 
 
-func test_analyse_names_the_assets_the_libraries_lack() -> void:
+func test_analyze_names_the_assets_the_libraries_lack() -> void:
 	var doc := _document([OLD, OAK])
 	doc.props[OLD] = PackedFloat32Array([1, 0, 1, 0, 0, 0, 1, 1, 1, 1])
-	var report := FoliageLibrary.analyse(doc, _paths["base"])
+	var report := FoliageLibrary.analyze(doc, _paths["base"])
 	assert_eq(report["missing_ids"], PackedStringArray([OLD]))
 	assert_eq(report["missing_rows"], 1)
 	assert_eq(report["props_missing"], 1)
@@ -165,7 +165,7 @@ func test_rows_the_libraries_lack_are_regenerated_from_the_biome_painting() -> v
 		assert_has(ids, asset_id, "every row now names an asset a library has")
 	assert_does_not_have(doc.scatter.keys(), OLD)
 	assert_string_contains(FoliageLibrary.describe(report), "rebuilt from the biome painting")
-	assert_true(FoliageLibrary.analyse(doc, _paths["base"])["missing_ids"].is_empty())
+	assert_true(FoliageLibrary.analyze(doc, _paths["base"])["missing_ids"].is_empty())
 	var rows := _row_count(doc)
 	var again: Dictionary = await FoliageLibrary.adapt_async(doc, get_tree(), _paths["base"])
 	assert_false(again["regenerated"], "nothing missing the second time")
@@ -190,7 +190,7 @@ func test_a_document_that_resolves_is_left_alone() -> void:
 	assert_eq(doc.scatter[OAK], before)
 
 
-## The documented behaviour for a map saved under the retired treecube asset ids (step S10): no
+## The documented behavior for a map saved under the retired treecube asset ids (step S10): no
 ## compatibility work. A painting that names a biome core still serves regenerates; one that names
 ## a biome no library serves regenerates nothing and the build skips the unknown rows.
 func test_rows_with_no_painting_to_regenerate_from_are_left_alone() -> void:

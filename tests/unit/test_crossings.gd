@@ -192,8 +192,8 @@ func test_a_crossing_keeps_clear_of_a_waterfall() -> void:
 	var upstream := CrossingPlacement.place(doc, up + Vector2(-0.5, 0), up + Vector2(0.5, 0), kind)
 	assert_eq(upstream.refusal, &"", "2 m upstream of the lip: calm water")
 	var radius := WaterFallMesh.ring_radius(2.0 * float(fall.half_width))
-	var centre := WaterFallMesh.ring_centre(lip, dir, WaterFalls.face_foot(doc, fall), radius)
-	var down := centre + dir * (radius + 2.0)
+	var center := WaterFallMesh.ring_center(lip, dir, WaterFalls.face_foot(doc, fall), radius)
+	var down := center + dir * (radius + 2.0)
 	var downstream := CrossingPlacement.place(
 		doc, down + Vector2(-0.5, 0), down + Vector2(0.5, 0), kind
 	)
@@ -477,9 +477,9 @@ func test_a_long_arch_gets_a_pier_and_keeps_one_deck_curve() -> void:
 		"without a water level, the mean springing"
 	)
 	for part: Dictionary in lay.arches:
-		var centre := (float(part.u0) + float(part.u1)) * 0.5
-		var crown := CrossingArch.intrados_at(lay, centre)
-		var deck := CrossingGeometry.deck_y(arch.levels, centre / span)
+		var center := (float(part.u0) + float(part.u1)) * 0.5
+		var crown := CrossingArch.intrados_at(lay, center)
+		var deck := CrossingGeometry.deck_y(arch.levels, center / span)
 		assert_almost_eq(crown, deck - CrossingArch.BARREL_THICK_M, EPSILON)
 		assert_gt(
 			crown, RIVER_LEVEL + CrossingPlacement.ARCH_CLEAR_M, "each crown clears the water"
@@ -773,7 +773,7 @@ func test_an_arch_node_carries_stone_moss_and_paving() -> void:
 	assert_eq(AuthoredCrossings.paving_surface("rocky_badlands_summer_s1"), "flagstone_sandstone")
 	assert_eq(AuthoredCrossings.paving_surface(""), AuthoredCrossings.DEFAULT_PAVING_SURFACE)
 	var paving: ORMMaterial3D = instance.mesh.surface_get_material(2)
-	assert_almost_eq(paving.uv1_scale.x, 1.0 / 3.0, EPSILON, "world metres at the tile")
+	assert_almost_eq(paving.uv1_scale.x, 1.0 / 3.0, EPSILON, "world meters at the tile")
 	assert_true(
 		SurfaceStore.available(
 			PaletteLibrary.DEFAULT_ROOT, String(PaletteLibrary.surfaces()["flagstone"]["albedo"])

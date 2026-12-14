@@ -184,10 +184,10 @@ func test_progress_counts_the_bytes_written() -> void:
 	assert_eq(progress.total, plan["total_bytes"])
 
 
-func test_a_cancelled_stage_leaves_nothing_behind() -> void:
+func test_a_canceled_stage_leaves_nothing_behind() -> void:
 	var plan := _plan_of(_entries())
 	var progress := LibraryImporter.Progress.new()
-	progress.cancelled = true
+	progress.canceled = true
 	var staged := LibraryImporter.stage(plan, progress)
 	assert_false(staged["ok"])
 	assert_eq(DirAccess.get_directories_at(LibraryImporter.incoming_root()).size(), 0)

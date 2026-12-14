@@ -7,7 +7,7 @@ extends GutTest
 ## arrays: headless runs cannot be trusted to read GPU-side resources back.
 
 const GRASS := "grass"
-## Collision must hit the document surface within a centimetre.
+## Collision must hit the document surface within a centimeter.
 const RAY_TOLERANCE_M := 0.01
 const EPSILON := 1e-4
 
@@ -110,7 +110,7 @@ func test_chunks_are_scatter_chunker_cells() -> void:
 			assert_eq(owner_cell, cell, "sample at %s belongs to its chunk's cell" % p)
 
 
-func test_neighbouring_chunks_share_border_vertices_exactly() -> void:
+func test_neighboring_chunks_share_border_vertices_exactly() -> void:
 	var doc := _sine(40)
 	var checked := 0
 	for cell in TerrainMeshBuilder.chunk_cells(doc):
@@ -154,7 +154,7 @@ func test_normals_are_continuous_across_chunk_borders() -> void:
 		var sz := rect.position.y + row
 		var expected := TerrainMeshBuilder.shade_normal(doc, sx, sz)
 		worst = maxf(worst, (norms[row * columns + columns - 1] - expected).length())
-	assert_lt(worst, EPSILON, "border normals use neighbours across the border")
+	assert_lt(worst, EPSILON, "border normals use neighbors across the border")
 	# And the step in normal across the border is no larger than one step inside a chunk.
 	var east_norms := _normals(doc, cell + Vector2i(1, 0))
 	var across := (east_norms[1] - norms[columns - 1]).length()
@@ -253,8 +253,8 @@ func test_rebuild_chunks_touches_only_the_given_chunks() -> void:
 		before[cell] = terrain.get_chunk(cell).mesh
 	var target := Vector2i(0, 0)
 	var rect := TerrainMeshBuilder.chunk_sample_rect(doc, target)
-	var centre := (rect.position + rect.end) / 2
-	doc.heights[doc.sample_index(centre.x, centre.y)] = 3.0
+	var center := (rect.position + rect.end) / 2
+	doc.heights[doc.sample_index(center.x, center.y)] = 3.0
 	terrain.rebuild_chunks([target] as Array[Vector2i])
 	for cell in terrain.chunk_cells():
 		var mesh: Mesh = terrain.get_chunk(cell).mesh
@@ -332,7 +332,7 @@ func test_skirt_has_a_shadow_receiving_inner_ring_surface() -> void:
 	assert_eq(mesh.surface_get_array_index_len(0), all - ring_indices, "and the rest")
 	var edge := TerrainSkirt.ring_edge_m(AuthoredTerrain.skirt_width_m())
 	assert_almost_eq(float(ring.get_shader_parameter("skirt_shadow_m")), edge, 1e-4)
-	assert_between(edge, 8.0, 24.0, "a few metres to tens of metres, inside the fade")
+	assert_between(edge, 8.0, 24.0, "a few meters to tens of meters, inside the fade")
 
 
 ## The ring material follows the skirt's: the looked shader with a look, every uniform copied.
@@ -678,10 +678,10 @@ func test_in_place_updates_rewrite_the_rule_fields() -> void:
 	assert_eq(stale, 0, "every in-place chunk carries the fields a rebuild would")
 
 
-func test_zoom_out_recentres_only_near_the_whole_map_view() -> void:
+func test_zoom_out_recenters_only_near_the_whole_map_view() -> void:
 	var fit := 50.0
-	assert_eq(CameraController.recentre_weight(20.0, fit), 0.0, "play zoom pans freely")
-	assert_eq(CameraController.recentre_weight(fit, fit), 1.0, "whole map: centred")
-	var partial := CameraController.recentre_weight(fit * 0.8, fit)
+	assert_eq(CameraController.recenter_weight(20.0, fit), 0.0, "play zoom pans freely")
+	assert_eq(CameraController.recenter_weight(fit, fit), 1.0, "whole map: centered")
+	var partial := CameraController.recenter_weight(fit * 0.8, fit)
 	assert_between(partial, 0.01, 0.99)
-	assert_eq(CameraController.recentre_weight(fit, INF), 0.0, "unknown fit")
+	assert_eq(CameraController.recenter_weight(fit, INF), 0.0, "unknown fit")

@@ -2,19 +2,19 @@ extends RefCounted
 
 ## Render-job probe (`call` op) for water drawn over the ground skirt (phase 6, P6-0): can a
 ## river that reaches the map edge continue into the skirt (TerrainSkirt) as scenery? Works
-## on the open authored map (authoring, or play). Positions are map XZ metres; a line's
+## on the open authored map (authoring, or play). Positions are map XZ meters; a line's
 ## `from` is moved along the line onto the map edge, so it may be any point inside the map on
 ## the river's course. step.action:
 ##   dip {from, to, width, depth, bank, rings}
 ##                         rebuilds the skirt mesh with `rings` rings (default RINGS, against
-##                         the game's 8, so a channel a few metres wide has vertices to bend)
+##                         the game's 8, so a channel a few meters wide has vertices to bend)
 ##                         and lowers it along the line `from` (on the map edge where the river
 ##                         leaves) to `to` (out into the skirt). By default the channel is the
 ##                         river's own cross-section 0.25 m inside the edge (the document's
-##                         ground over the wet span plus `bank` metres either side) carried
+##                         ground over the wet span plus `bank` meters either side) carried
 ##                         straight out; with `depth`, a synthetic one instead: `width` wide
 ##                         (default the wet span), its bed `depth` under the water level, easing
-##                         up to the skirt over `bank` metres either side.
+##                         up to the skirt over `bank` meters either side.
 ##                         The skirt keeps its material; ring 0 stays the map's boundary. Logs
 ##                         the level, the edge bed, the wet span and the vertex count.
 ##   undip                 puts the game's skirt mesh back.
@@ -28,8 +28,8 @@ extends RefCounted
 ##                         skirt_alpha(), same noise and seed), UVs on the in-map water's flow
 ##                         map grid (clamped past the edge, so the edge's flow carries on).
 ##                         mode "simple": a water material that reads no depth or screen
-##                         texture: the water's own colours, shallows and a foam lip by distance
-##                         from the ribbon's centre line, a few soft ripples, the same fade.
+##                         texture: the water's own colors, shallows and a foam lip by distance
+##                         from the ribbon's center line, a few soft ripples, the same fade.
 ##                         `priority`: the material's render_priority, default the skirt's + 1
 ##                         (at equal priority the skirt draws over the ribbon).
 ##   ribbon_visible {visible, name}  shows or hides the ribbon (GPU A/B).
@@ -39,7 +39,7 @@ extends RefCounted
 ##                         as a per-pixel dithered discard ahead of the texture work),
 ##                         "dissolve" (the same with world-space noise patches as the
 ##                         threshold), "tint" (opaque, no discard past the early one: the fade
-##                         as ALBEDO * a plus EMISSION = the environment's background colour *
+##                         as ALBEDO * a plus EMISSION = the environment's background color *
 ##                         (1 - a)). Variants are built from the
 ##                         repo files, written to user://render_jobs/p6_probe/skirt_<mode>
 ##                         .gdshader for reference and hot-swapped onto the skirt's material;
@@ -122,8 +122,8 @@ float p6_skirt_alpha(vec2 world_xz) {
 	return 1.0 - t * t * (3.0 - 2.0 * t);
 }
 """
-## The candidate simple ribbon: no depth or screen reads. UV2 is (metres along, metres
-## across from the centre line).
+## The candidate simple ribbon: no depth or screen reads. UV2 is (meters along, meters
+## across from the center line).
 const SIMPLE_CODE := """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_back, diffuse_burley, specular_schlick_ggx;
@@ -146,7 +146,7 @@ void fragment() {
 	}
 	float t = TIME * wave_speed;
 	vec2 p = world_pos.xz;
-	// 0 on the bank line, 1 on the centre line.
+	// 0 on the bank line, 1 on the center line.
 	float inner = clamp(1.0 - abs(UV2.y) / ribbon_half_width, 0.0, 1.0);
 	float deep = smoothstep(0.05, 0.75, inner);
 	vec3 col = mix(shore_color.rgb, water_color.rgb, deep);
@@ -166,7 +166,7 @@ void fragment() {
 """
 ## Screen-space dither for the opaque skirt: interleaved gradient noise.
 ## "dither": interleaved gradient noise per pixel. "dissolve": world-space value noise, so the
-## fade breaks into soft patches about a metre across instead of a stipple.
+## fade breaks into soft patches about a meter across instead of a stipple.
 const DITHER_CODE := """
 float p6_dither(vec2 frag, vec2 world_xz) {
 	return fract(52.9829189 * fract(dot(frag, vec2(0.06711056, 0.00583715))));
@@ -182,7 +182,7 @@ float p6_dither(vec2 frag, vec2 world_xz) {
 }
 
 """
-## "tint": the backdrop colour (the environment's flat background) and the fade in colour.
+## "tint": the backdrop color (the environment's flat background) and the fade in color.
 const TINT_UNIFORM := "uniform vec3 p6_backdrop : source_color = vec3(0.7, 0.75, 0.8);\n\n"
 const TINT_CODE := (
 	"\tALBEDO *= skirt_a;\n\tSPECULAR = 0.5 * skirt_a;\n"
@@ -199,7 +199,7 @@ static var _game_shader: Shader = null
 ## What dip found: the water level and the wet span just inside the edge.
 static var _level: float = 0.0
 static var _span: float = 3.0
-## The environment's fog before `fog` turned it on: [enabled, density, colour].
+## The environment's fog before `fog` turned it on: [enabled, density, color].
 static var _fog_saved: Array = []
 
 
@@ -358,7 +358,7 @@ static func _dip(base: Node, step: Dictionary) -> String:
 	return (
 		(
 			"dip: level %.3f, edge bed %.3f, wet span %.2f..%.2f (%.2f m), channel width %.2f"
-			+ " bed %.3f bank %.1f, %d rings x %d, %d vertices lowered | centre line %s"
+			+ " bed %.3f bank %.1f, %d rings x %d, %d vertices lowered | center line %s"
 		)
 		% [
 			_level,
@@ -372,13 +372,13 @@ static func _dip(base: Node, step: Dictionary) -> String:
 			rings,
 			count,
 			moved,
-			_centre_line(vertices, count, rings, from, dir),
+			_center_line(vertices, count, rings, from, dir),
 		]
 	)
 
 
 ## The vertex nearest the line on every fourth ring: "(distance out, y)".
-static func _centre_line(
+static func _center_line(
 	vertices: PackedVector3Array, count: int, rings: int, from: Vector2, dir: Vector2
 ) -> String:
 	var parts := PackedStringArray()
@@ -526,7 +526,7 @@ static func _ribbon(base: Node, step: Dictionary) -> String:
 	var material := _ribbon_material(mode, waterline, skirt_material)
 	if material == null:
 		return "no water material"
-	# At equal priority the skirt (one transparent mesh, origin at the map centre like the
+	# At equal priority the skirt (one transparent mesh, origin at the map center like the
 	# ribbon's) drew over the ribbon in the first captures; above it, the ribbon draws last.
 	material.render_priority = int(step.get("priority", skirt_material.render_priority + 1))
 	var instance := MeshInstance3D.new()
@@ -555,7 +555,7 @@ static func _ribbon(base: Node, step: Dictionary) -> String:
 
 ## The strip: rows every ROW_M from `from` to `to`, ACROSS vertices over `width`, flat at
 ## `level`. UV is the in-map water's flow-map grid (WaterMeshBuilder: the map extent mapped
-## to 0..1), UV2 (metres along, metres across).
+## to 0..1), UV2 (meters along, meters across).
 static func _strip(
 	doc: MapDocument, from: Vector2, to: Vector2, width: float, level: float
 ) -> ArrayMesh:
@@ -679,8 +679,8 @@ static func _skirt_depth(base: Node, mode: String) -> String:
 			include = include.replace(EARLY_DISCARD, DITHER_DISCARD)
 			include = include.replace("\tALPHA = skirt_a;", "\t// ALPHA: dithered discard above")
 		"tint":
-			# Opaque, the fade done in colour: lit ground * a + backdrop * (1 - a), which is
-			# what the alpha blend gives for diffuse light, over a flat-colour backdrop.
+			# Opaque, the fade done in color: lit ground * a + backdrop * (1 - a), which is
+			# what the alpha blend gives for diffuse light, over a flat-color backdrop.
 			wrapper = wrapper.replace(modes, "depth_draw_opaque")
 			include = include.replace("void vertex() {", TINT_UNIFORM + "void vertex() {")
 			include = include.replace("\tALPHA = skirt_a;", TINT_CODE)

@@ -11,7 +11,7 @@ const DIR := "user://_avatarlibrary_test/"
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -185,13 +185,13 @@ func test_editing_a_placed_library_avatar_updates_or_saves_new() -> void:
 	_scene.add_child(token)
 	var builder := AvatarBuilder.open_for_token(_scene, token)
 	assert_eq(builder.save_choice().update_id(), plum.id, "updating it is the default")
-	builder.pick_colour("hair", 3)
+	builder.pick_color("hair", 3)
 	builder.confirm()
 	assert_eq(AvatarLibrary.list().size(), 1)
-	assert_eq(int(AvatarLibrary.get_entry(String(plum.id)).recipe.colours.hair), 3)
+	assert_eq(int(AvatarLibrary.get_entry(String(plum.id)).recipe.colors.hair), 3)
 	var again := AvatarBuilder.open_for_token(_scene, token)
 	again.save_choice().choose_new(true)
-	again.pick_colour("hair", 4)
+	again.pick_color("hair", 4)
 	again.confirm()
 	assert_eq(AvatarLibrary.list().size(), 2, "or it saves a new one")
 	assert_ne(token.get_meta(AvatarBuilder.LIBRARY_META), plum.id, "and the token follows it")

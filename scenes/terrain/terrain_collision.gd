@@ -9,14 +9,14 @@ extends Node3D
 ##
 ## Layout (tile_starts). A tile is `size` x `size` quads, one sample more each way, square because
 ## Jolt builds a heightfield only for a square shape (any other falls back to a slower triangle
-## mesh). Neighbouring tiles share their border samples, and the last tile on an axis starts where
-## it ends on the map edge, overlapping its neighbour when the grid is not a multiple of the tile.
+## mesh). Neighboring tiles share their border samples, and the last tile on an axis starts where
+## it ends on the map edge, overlapping its neighbor when the grid is not a multiple of the tile.
 ## A shared or overlapping sample holds the same height in every tile that has it, so a ray on a
 ## border hits the same triangles whichever tile answers. The tile is TILE_QUADS, or the shorter
 ## side of a smaller map.
 ##
 ## This node carries TerrainMeshBuilder.collision_transform (the sample step on X and Z); each tile
-## body sits at its tile's centre in grid units, so every sample lands on its document position, as
+## body sits at its tile's center in grid units, so every sample lands on its document position, as
 ## with one shape over the whole grid. Bodies are on layer 1 / mask 1 with input_ray_pickable off,
 ## like the StaticBody3Ds GlbUtils makes for a map GLB. Separate bodies rather than one body of
 ## many shapes: Jolt rebuilds a body's compound shape on every shape change, which made four tile
@@ -263,7 +263,7 @@ func tile_count() -> int:
 	return _shapes.size()
 
 
-## The height (metres) a tile's shape holds at document sample (x, z), from the first tile that
+## The height (meters) a tile's shape holds at document sample (x, z), from the first tile that
 ## has it, or NAN outside the grid (tests and probes: the bridge's collision check).
 func height_at_sample(x: int, z: int) -> float:
 	if x < 0 or z < 0 or x >= _grid.x or z >= _grid.y:

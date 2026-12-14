@@ -2,18 +2,18 @@ class_name AvatarRecipe
 extends RefCounted
 
 ## Avatar recipes (docs/ASSET_PIPELINE.md section 10 "Recipe"), a port of figurine's
-## `recipe.py` `resolve`: a recipe names a part per slot, a colour pick per palette slot (an
-## index into that slot's colour set), one face cell per kind, the proportion controls and a
+## `recipe.py` `resolve`: a recipe names a part per slot, a color pick per palette slot (an
+## index into that slot's color set), one face cell per kind, the proportion controls and a
 ## stance. Resolving it against a kit gives concrete choices, falling back to the first entry
 ## wherever the kit lacks what the recipe names and noting each fallback, so a recipe from a
 ## newer client still shows a figure here. Optional slots (hat, cloak, gear) fall back to none
 ## instead, and a recipe may name null there.
 ##
 ## A recipe is the JSON dictionary of the contract:
-##   {"format": 1, "kit_version": "...", "parts": {slot: part id}, "colours": {slot: index},
+##   {"format": 1, "kit_version": "...", "parts": {slot: part id}, "colors": {slot: index},
 ##    "face": {kind: index}, "proportions": {control: 0..1}, "stance": "stance_ready"}
 ## The resolved form is a dictionary with "parts" (slot -> part id the kit has; `body` and
-## `head` always filled), "colours" (every palette slot -> a valid index), "face" (every kind
+## `head` always filled), "colors" (every palette slot -> a valid index), "face" (every kind
 ## -> a valid cell), "proportions" (every control -> 0..1), "stance" and "fallbacks" (the
 ## notes, in figurine's wording).
 
@@ -42,7 +42,7 @@ static func optional_slots(manifest: Dictionary) -> Array[String]:
 
 
 ## Resolves `recipe` against a kit: `parts_by_slot` (slot -> part ids in kit order),
-## `colour_sets` (kit.json's), `face_counts` (kind -> cells in the sheet), `controls` (kit.json's
+## `color_sets` (kit.json's), `face_counts` (kind -> cells in the sheet), `controls` (kit.json's
 ## `proportions`), `stances` (stance names, first is the fallback) and `optional` (the kit's
 ## optional slots). A required slot the kit has parts for is always filled: a recipe that
 ## omits it, names null or names a part the kit lacks gets the slot's first part (noted). An
@@ -51,7 +51,7 @@ static func optional_slots(manifest: Dictionary) -> Array[String]:
 static func resolve(
 	recipe: Dictionary,
 	parts_by_slot: Dictionary,
-	colour_sets: Dictionary,
+	color_sets: Dictionary,
 	face_counts: Dictionary,
 	controls: Dictionary,
 	stances: Array,
@@ -90,15 +90,16 @@ static func resolve(
 			chosen[slot] = String(available[0])
 		elif wanted != null:
 			notes.append("no %s parts in kit; '%s' dropped" % [slot, wanted])
-	var picks: Dictionary = recipe.get("colours", {}) if recipe.get("colours") is Dictionary else {}
-	var colours := {}
+	var raw: Variant = recipe.get("colors", recipe.get("colours"))  # "colours": before 2026-12-14
+	var picks: Dictionary = raw if raw is Dictionary else {}
+	var colors := {}
 	for slot in AvatarPalette.SLOTS:
 		var index := int(picks.get(slot, 0))
-		var size: int = (colour_sets.get(AvatarPalette.SET_FOR_SLOT[slot], []) as Array).size()
+		var size: int = (color_sets.get(AvatarPalette.SET_FOR_SLOT[slot], []) as Array).size()
 		if index < 0 or index >= size:
-			notes.append("colour %s=%d outside its set of %d; using 0" % [slot, index, size])
+			notes.append("color %s=%d outside its set of %d; using 0" % [slot, index, size])
 			index = 0
-		colours[slot] = index
+		colors[slot] = index
 	var face_picks: Dictionary = recipe.get("face", {}) if recipe.get("face") is Dictionary else {}
 	var face := {}
 	for kind in FACE_KINDS:
@@ -119,7 +120,7 @@ static func resolve(
 		stance = fallback
 	return {
 		"parts": chosen,
-		"colours": colours,
+		"colors": colors,
 		"face": face,
 		"proportions": props,
 		"stance": stance,
@@ -128,14 +129,16 @@ static func resolve(
 
 
 ## A deep copy of `recipe` with its numbers typed as the contract has them: `format` and
-## every colour and face pick an int, every proportion a float. A recipe read back from JSON
+## every color and face pick an int, every proportion a float. A recipe read back from JSON
 ## (a level file) carries floats everywhere, so two copies of one recipe compare equal only
-## after this. Keys the recipe has that this client does not know are kept as they are.
+## after this. Keys the recipe has that this client does not know are kept as they are. A
+## recipe saved before 2026-12-14 names its colors "colours" (the British spelling): read as
+## "colors".
 static func normalized(recipe: Dictionary) -> Dictionary:
-	var out := recipe.duplicate(true)
+	var out := with_current_keys(recipe.duplicate(true))
 	if out.has("format"):
 		out["format"] = int(out["format"])
-	for key in ["colours", "face"]:
+	for key in ["colors", "face"]:
 		if out.get(key) is Dictionary:
 			var picks: Dictionary = out[key]
 			for slot in picks:
@@ -145,6 +148,16 @@ static func normalized(recipe: Dictionary) -> Dictionary:
 		for control in values:
 			values[control] = float(values[control])
 	return out
+
+
+## `recipe` with its pre-2026-12-14 key "colours" renamed "colors" (in place; returned). A
+## recipe that has both keeps "colors".
+static func with_current_keys(recipe: Dictionary) -> Dictionary:
+	if recipe.has("colours"):
+		if not recipe.has("colors"):
+			recipe["colors"] = recipe["colours"]
+		recipe.erase("colours")
+	return recipe
 
 
 static func _repr(value: Variant) -> String:

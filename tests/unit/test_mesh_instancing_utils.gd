@@ -5,7 +5,7 @@ extends GutTest
 ## resource (Blender linked duplicates: Shift+D, or a Place Helper scatter stroke)
 ## into a single MultiMeshInstance3D.
 ##
-## Every "skipped" test below guards a behaviour that would otherwise break silently
+## Every "skipped" test below guards a behavior that would otherwise break silently
 ## rather than loudly -- collision disappearing with a freed parent, a token no longer
 ## fading into view behind a large prop, an animated prop freezing.
 

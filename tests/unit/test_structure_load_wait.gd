@@ -77,7 +77,7 @@ func test_a_staged_load_of_128_structures_finishes_with_nothing_pending() -> voi
 	assert_eq(nodes.keys(), StructureGeometry.keys_of(_doc, StructureDecor.available()))
 
 
-func test_cancelling_midway_clears_the_queue() -> void:
+func test_canceling_midway_clears_the_queue() -> void:
 	_lay(40)
 	var nodes := MapSourceLoader.add_authored_structures(_map, _doc, _built(), true)
 	var frames := {"n": 0}

@@ -77,10 +77,10 @@ func test_starting_biome_sets_its_ground_and_paints_its_cover() -> void:
 
 func test_cover_is_open_in_the_middle_and_denser_at_the_edges() -> void:
 	var half := Vector2(30.0, 30.0)
-	var centre := NewMap.starting_density(Vector2.ZERO, half, 0.0)
+	var center := NewMap.starting_density(Vector2.ZERO, half, 0.0)
 	var edge := NewMap.starting_density(Vector2(29.0, 0.0), half, 0.0)
-	assert_almost_eq(centre, NewMap.COVER_CENTRE_DENSITY, 0.001)
-	assert_gt(edge, centre * 3.0, "groves toward the edge")
+	assert_almost_eq(center, NewMap.COVER_CENTER_DENSITY, 0.001)
+	assert_gt(edge, center * 3.0, "groves toward the edge")
 	assert_eq(NewMap.starting_density(Vector2.ZERO, half, -1.0), 0.0, "noise opens clearings")
 
 

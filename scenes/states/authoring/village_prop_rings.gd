@@ -10,11 +10,11 @@ extends RefCounted
 ## drawing; no state.
 
 ## The ring stands this far outside a piece's drawn radius, and never gets smaller than the floor,
-## in metres.
+## in meters.
 const RING_GROW_M := 0.2
 const RING_FLOOR_M := 0.55
 ## Stroke weights (times the brush ring's 2.5 px line): the picked piece's ring always outweighs
-## the hover on a neighbour, and a refused place carries its pink line at 3 px so it does not
+## the hover on a neighbor, and a refused place carries its pink line at 3 px so it does not
 ## lean on its dark edge.
 const HOVER_WEIGHT := 1.2
 const PICKED_WEIGHT := 1.9
@@ -46,12 +46,12 @@ static func draw(brush: BrushTool, cursor: BrushCursor, mode: VillageBrush) -> b
 	if props.moving():
 		var reason := props.refusal()
 		var text := VillageProps.MOVE_HINT
-		var colour := VillageRings.READOUT_COLOR
+		var color := VillageRings.READOUT_COLOR
 		if reason != &"":
 			text = VillageFurnishings.short_reason(reason)
-			colour = VillageRings.REFUSED_COLOR
+			color = VillageRings.REFUSED_COLOR
 		BridgeBrush.draw_pill(
-			cursor.canvas, pill_at + Vector2(18, -22), text, colour, VillageProps.PILL_PX
+			cursor.canvas, pill_at + Vector2(18, -22), text, color, VillageProps.PILL_PX
 		)
 		return true
 	if props.gesture != &"" or hovered.is_empty() or mode.gesture != &"":

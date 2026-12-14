@@ -950,24 +950,24 @@ horizontal_alignment = 1
 [node name="HSeparator" type="HSeparator" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
 
-[node name="Licences" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
+[node name="Licenses" type="HBoxContainer" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content/Licences"]
+[node name="Label" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content/Licenses"]
 custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_type_variation = &"Body"
-text = "Licences"
+text = "Licenses"
 
-[node name="LicencesButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content/Licences"]
+[node name="LicensesButton" type="Button" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content/Licenses"]
 script = ExtResource("animated_btn")
 unique_name_in_owner = true
 layout_mode = 2
 theme_type_variation = &"Secondary"
-text = "View licences"
+text = "View licenses"
 
-[node name="LicencesInfo" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
+[node name="LicensesInfo" type="Label" parent="CenterContainer/PanelContainer/VBoxContainer/TabContainer/About/Margin/Content"]
 layout_mode = 2
 theme_type_variation = &"SettingSentence"
 text = "The Godot engine, the libraries, art and sounds

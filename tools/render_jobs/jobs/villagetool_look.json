@@ -53,7 +53,7 @@
   {"op": "settle"},
   {"op": "input", "events": [{"type": "move", "at": [18, -34]}]},
   {"op": "settle"},
-  {"op": "capture", "name": "h_ghost_harbour", "desc": "village 2 now a harbour town: the ghost in harbour paving"},
+  {"op": "capture", "name": "h_ghost_harbour", "desc": "village 2 now a harbor town: the ghost in harbor paving"},
   {"op": "look_at", "at": [-18, -28]},
   {"op": "settle"},
   {"op": "input", "events": [{"type": "move", "at": [-18, -34]}]},

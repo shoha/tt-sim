@@ -5,8 +5,8 @@ extends RefCounted
 ## painter.md "Fire and events"). Classic draws event_puff, fire_smoke and ground_burn as they
 ## are; under Painted each is the same shader with a few lines edited: time held in steps of
 ## STEP_HZ (a brush-drawn fire jumps between drawings, it does not glide), the flame's heart a
-## warmer yellow, an ember a small firm dab, the smoke a warm lilac-grey that takes more of the
-## sun's colour (so the mood tints it through the light, the way it tints a crown), the burn's
+## warmer yellow, an ember a small firm dab, the smoke a warm lilac-gray that takes more of the
+## sun's color (so the mood tints it through the light, the way it tints a crown), the burn's
 ## char a warm brown.
 ##
 ## The model. A variant is the original's source with EDITS applied, built once and cached, so no

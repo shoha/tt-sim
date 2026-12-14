@@ -63,7 +63,7 @@ func test_the_distance_follows_where_the_eye_stands() -> void:
 	assert_gt(corner, middle, "the far corner of the map is farther from a corner")
 
 
-func test_the_manager_applies_the_eye_fit_with_a_one_metre_dead_band() -> void:
+func test_the_manager_applies_the_eye_fit_with_a_one_meter_dead_band() -> void:
 	var manager := LevelEnvironmentManager.new()
 	var light := DirectionalLight3D.new()
 	add_child_autofree(light)

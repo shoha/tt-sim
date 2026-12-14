@@ -5,7 +5,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, alpha_to_covera
 // fade through the same include, plus a burn the fire drives per instance
 // (INSTANCE_CUSTOM.x, 0 untouched, rising past 1 as the tree burns). A tree catches in a few
 // bold patches, not all at once: each fragment's own moment (`catch_at`) comes from its height
-// up the tree and a slow noise about a metre across, so the heat climbs the crown in blotches.
+// up the tree and a slow noise about a meter across, so the heat climbs the crown in blotches.
 // Past its moment a patch flares hot yellow along the burn's leading edge, then burns on in one
 // of three bold patches laid by a second noise: glowing ember red-orange (emission, so it
 // burns in shade too), burnt autumn orange and deep red lit by the sun as the leaves were (a
@@ -18,7 +18,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx, alpha_to_covera
 
 #include "res://shaders/wind_foliage_include.gdshaderinc"
 
-// The burn's colours, linear. The scene's filmic tonemap shows a low linear value lighter than
+// The burn's colors, linear. The scene's filmic tonemap shows a low linear value lighter than
 // raising it to 1/2.2 does (0.07 shows about 0.37), so each is picked through that curve. The
 // hot core (shows about 1, 0.78, 0.3), the ember the patch burns on in (shows about 0.95, 0.36,
 // 0.1: at 0.22 green, emission and leaf green together, the crowns burnt yellow-orange like
@@ -29,10 +29,10 @@ const vec3 HOT = vec3(1.6, 0.42, 0.045);
 const vec3 EMBER = vec3(1.1, 0.066, 0.004);
 const vec3 EMBER_DEEP = vec3(0.43, 0.02, 0.003);
 const vec3 CHARCOAL = vec3(0.045, 0.032, 0.03);
-// A glowing patch's own colour under its glow, a scorched red-brown: the lit leaf green left
+// A glowing patch's own color under its glow, a scorched red-brown: the lit leaf green left
 // under the ember tinted it toward yellow.
 const vec3 SCORCH = vec3(0.05, 0.012, 0.004);
-// The burning leaf's own colour, lit by the sun as the foliage is (so the crown keeps its lit
+// The burning leaf's own color, lit by the sun as the foliage is (so the crown keeps its lit
 // flank and its shade side while it burns): an autumn orange and a deep red, times the leaf's
 // painted tone (its luminance over TONE_REF, held in TONE_RANGE), so its light and dark cards
 // still read. One flat emission over the crown read as an orange cut-out (fire-look-4).
@@ -40,7 +40,7 @@ const vec3 BURNT_ORANGE = vec3(0.62, 0.15, 0.018);
 const vec3 BURNT_RED = vec3(0.3, 0.04, 0.01);
 const float TONE_REF = 0.14;
 const vec2 TONE_RANGE = vec2(0.35, 1.5);
-// The burn's bold patches (a noise about PATCH_SCALE a metre): above PATCH_EMBER a patch
+// The burn's bold patches (a noise about PATCH_SCALE a meter): above PATCH_EMBER a patch
 // glows in full, below PATCH_CHAR it goes to char early (CHAR_EARLY burn units ahead), and
 // between them it is burnt leaf with a low ember glow (EMBER_LOW of the full).
 const float PATCH_SCALE = 0.8;
@@ -60,7 +60,7 @@ const float CHAR_FROM = 0.3;
 const float CHAR_TO = 0.6;
 const float GONE_FROM = 0.45;
 const float GONE_EDGE = 0.1;
-// A small crown (a bush, mesh_height under SMALL.y metres, fully below SMALL.x; treecube's round
+// A small crown (a bush, mesh_height under SMALL.y meters, fully below SMALL.x; treecube's round
 // bushes are 2.6 to 2.8 tall and 3.2 wide, its trees 10 to 15 tall) burnt as a round orange
 // ball (fire-look-5). On it the patches come SMALL_PATCHES times finer, its char patches drop
 // their leaf cards DROP_EARLY sooner, and its rim (past BUSH_RIM of BUSH_BALL.y of its height

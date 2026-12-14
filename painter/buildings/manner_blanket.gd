@@ -10,7 +10,7 @@ extends RefCounted
 ## slope and toward the ridge, where it piles, thinning to a soft edge at the verges and the eave
 ## (card painter-buildings-fix2: thick lips and caps round a thin flat field read as a tray). Over
 ## the slope a grid takes that thickness: MID_T_M at full hold (less on a steep slope) times a
-## taper at each verge and at the eave (an ease from a few centimetres at the edge to the whole a
+## taper at each verge and at the eave (an ease from a few centimeters at the edge to the whole a
 ## VERGE_R_M or EAVE_R_M in), a pile toward the top and a slow sag keyed to the world. Its normals
 ## follow the shape, so the light does the rest: a lit top, the light rolling off toward each
 ## verge and into the sags. Past the edges:
@@ -21,7 +21,7 @@ extends RefCounted
 ##   hip    little heaped, so a cap is the blanket itself, not a band; a ridge with no other half
 ##          (a porch roof against its wall) ends at the blanket's own thickness;
 ##   apex   a hip end's top: the blanket's own thickness.
-## Each vertex carries the manner's data: UV2 the slope's frame metres (the shader lays the snow's
+## Each vertex carries the manner's data: UV2 the slope's frame meters (the shader lays the snow's
 ## brush washes there, as on a roof), CUSTOM0 [u_len, v_len, CODE + 0.9 * shade, accent], the
 ## shade 0 on the blanket and up to 1 under the eave's lip. Pure and worker-safe.
 
@@ -60,14 +60,14 @@ const CREST_M := 0.05
 ## heavier toward the lee (a slow swell keyed to the world).
 const DOME := 0.18
 const LEE := 0.3
-## Grid steps in from an edge where a taper is drawn (metres); between them the field's step, up
+## Grid steps in from an edge where a taper is drawn (meters); between them the field's step, up
 ## the slope and along the eave (finer, so the lip's scallops and swell are drawn, not sampled
-## into straight runs a metre long).
+## into straight runs a meter long).
 const EDGE_STEPS: Array[float] = [0.0, 0.15, 0.45, 0.95]
 const TOP_STEPS: Array[float] = [0.0, 0.4]
 const FIELD_STEP_M := 1.2
 const FIELD_STEP_S_M := 0.5
-## Corners closer than this are one point (metres).
+## Corners closer than this are one point (meters).
 const JOIN_M := 0.15
 
 ## The step along the eave in use (FIELD_STEP_S_M; FIELD_STEP_M builds the grid as before card
@@ -231,27 +231,27 @@ static func _frame(roof: Dictionary, lay: Dictionary, hold: float, phase: Vector
 	return full
 
 
-## Grid stations from 0 to 1 over `length` metres: EDGE_STEPS in from the start (`lo`) and the end
-## (`hi`), the field's step (`step` metres at most) between. Pure.
+## Grid stations from 0 to 1 over `length` meters: EDGE_STEPS in from the start (`lo`) and the end
+## (`hi`), the field's step (`step` meters at most) between. Pure.
 static func stations(
 	length: float, lo: Array[float], hi: Array[float], step: float = FIELD_STEP_M
 ) -> PackedFloat32Array:
-	var metres: Array[float] = []
+	var meters: Array[float] = []
 	for d in lo:
 		if d < length * 0.5:
-			metres.append(d)
+			meters.append(d)
 	var a := lo[lo.size() - 1] if lo[lo.size() - 1] < length * 0.5 else length * 0.5
 	var b := length - (hi[hi.size() - 1] if hi[hi.size() - 1] < length * 0.5 else length * 0.5)
 	var count := ceili((b - a) / step)
 	for k in range(1, count):
-		metres.append(lerpf(a, b, float(k) / count))
+		meters.append(lerpf(a, b, float(k) / count))
 	for k in range(hi.size() - 1, -1, -1):
 		if hi[k] < length * 0.5:
-			metres.append(length - hi[k])
-	if metres[metres.size() - 1] < length - 0.001:
-		metres.append(length)
+			meters.append(length - hi[k])
+	if meters[meters.size() - 1] < length - 0.001:
+		meters.append(length)
 	var out := PackedFloat32Array()
-	for m in metres:
+	for m in meters:
 		var x := clampf(m / maxf(length, 0.001), 0.0, 1.0)
 		if out.is_empty() or x > out[out.size() - 1] + 0.001:
 			out.append(x)

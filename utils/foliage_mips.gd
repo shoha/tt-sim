@@ -12,7 +12,7 @@ extends RefCounted
 ## does for a texture it imports, plus the one thing a cutout needs that the importer does not do:
 ##
 ## - albedo with alpha (grass blades, leaf cards: the foliage shaders cut at alpha 0.5):
-##   transparent texels get the colour of their opaque neighbours before the chain is built (the
+##   transparent texels get the color of their opaque neighbors before the chain is built (the
 ##   importer's "fix alpha border", so a leaf edge does not darken with distance), and each mip's
 ##   alpha is scaled until the share of texels at or above the cutoff equals the base image's
 ##   (alpha coverage preservation). A plain box filter halves a one-texel blade's alpha at every

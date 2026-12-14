@@ -155,7 +155,7 @@ func update(start_position: Vector3) -> void:
 		_rebuild_line(start_position)
 
 	if _last_hit.is_empty():
-		# No terrain under the drag -- match the old per-frame-rebuild behaviour of
+		# No terrain under the drag -- match the old per-frame-rebuild behavior of
 		# not drawing a circle for a frame with no hit, instead of leaving it frozen
 		# at its last pose.
 		_circle_mesh_instance.hide()

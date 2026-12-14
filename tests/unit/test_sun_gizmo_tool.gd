@@ -4,8 +4,8 @@ extends GutTest
 ## (scenes/states/playing/sun_gizmo_tool.gd).
 ##
 ## The gizmo draws a ring on the Y=0 ground plane; the direction of the drag
-## offset around its centre sets azimuth and the distance from the centre sets
-## elevation, with the centre meaning overhead and the rim meaning horizon. The
+## offset around its center sets azimuth and the distance from the center sets
+## elevation, with the center meaning overhead and the rim meaning horizon. The
 ## mapping is world-space and camera-independent: the handle lies along the
 ## direction the light travels across the ground, so it points where the shadows
 ## fall.
@@ -79,7 +79,7 @@ func test_any_y_component_in_the_offset_is_ignored() -> void:
 # --- Elevation from radius (rotation-invariant, unchanged by the world-space fix)
 
 
-func test_centre_of_the_ring_is_overhead() -> void:
+func test_center_of_the_ring_is_overhead() -> void:
 	var result := SunGizmoTool.direction_from_ground_offset(Vector3.ZERO, RING)
 
 	assert_almost_eq(result.y, 90.0, 0.001)
@@ -118,7 +118,7 @@ func test_ground_offset_is_flat_on_the_ground_plane() -> void:
 		assert_almost_eq(offset.y, 0.0, 0.0001, "y for azimuth %f" % azimuth)
 
 
-func test_ground_offset_places_the_handle_at_the_centre_when_overhead() -> void:
+func test_ground_offset_places_the_handle_at_the_center_when_overhead() -> void:
 	var offset := SunGizmoTool.ground_offset_from_direction(0.0, 90.0, RING)
 
 	assert_almost_eq(offset.length(), 0.0, 0.001)
@@ -144,7 +144,7 @@ func test_ground_offset_round_trips_through_direction_from_ground_offset() -> vo
 			var back := SunGizmoTool.direction_from_ground_offset(offset, RING)
 
 			assert_almost_eq(back.y, elevation, 0.01, "elevation %f" % elevation)
-			# Azimuth is indeterminate exactly at the centre, where the handle
+			# Azimuth is indeterminate exactly at the center, where the handle
 			# has no direction to read.
 			if elevation < 90.0:
 				assert_almost_eq(back.x, azimuth, 0.01, "azimuth %f" % azimuth)

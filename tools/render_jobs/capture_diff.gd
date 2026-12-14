@@ -6,12 +6,12 @@ extends SceneTree
 ## `name.png` compares the file of that name in both folders; `a.png=b.png` compares a in A with b
 ## in B. Per pair it prints one `DIFF` line: the pixels that differ in any channel, the largest
 ## channel difference, how many differ by 1, 2-3, 4-15 and 16 or more levels, and their bounding
-## box; the first few 16+ pixels follow with both colours (they say which surface flips). With a
+## box; the first few 16+ pixels follow with both colors (they say which surface flips). With a
 ## mask folder, each differing pair also writes `mask_<name>`: A dimmed to a quarter with the
 ## differing pixels painted cyan (1-3), yellow (4-15) or red (16+).
 ## Read the DIFF lines first and open a mask only to see where.
 
-## How many 16+ pixels a pair prints with their colours.
+## How many 16+ pixels a pair prints with their colors.
 const SAMPLES := 8
 
 

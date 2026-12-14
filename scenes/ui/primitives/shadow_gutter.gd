@@ -72,7 +72,7 @@ static func variation_of(kind: Kind) -> StringName:
 
 ## `scroll`, wrapped, inside a holder (ShadowOutset) that reaches out by the room of `kind`: the
 ## holder takes the place of a scroll that must keep its content exactly where it was (rows that
-## line up with their neighbours), while the clip is wider by the room. Add the holder to the
+## line up with their neighbors), while the clip is wider by the room. Add the holder to the
 ## container in place of the scroll; the scroll stays reachable as the holder's child. The
 ## holder expands as the scroll does.
 static func outset(scroll: ScrollContainer, kind: Kind = Kind.RING) -> ShadowOutset:

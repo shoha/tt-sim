@@ -43,7 +43,7 @@ class StreamerDouble:
 	extends "res://autoloads/asset_streamer.gd"
 	var wire: Wire
 	var peer: Node = null  # the other end's streamer
-	var cancelled: Array[String] = []
+	var canceled: Array[String] = []
 	var deny: bool = false
 
 	func _send_chunk_rpc(_peer_id: int, parts: Array, index: int, chunk: PackedByteArray) -> void:
@@ -84,7 +84,7 @@ class StreamerDouble:
 		)
 
 	func _send_cancel(download: Dictionary) -> void:
-		cancelled.append(str(download.asset_id))
+		canceled.append(str(download.asset_id))
 		var key := (
 			"%s/%s/%s/%s"
 			% [download.pack_id, download.asset_id, download.variant_id, download.file_type]
@@ -407,7 +407,7 @@ func test_cancel_stops_the_download_and_installs_nothing() -> void:
 	_ui.cancel_now = true
 	var out := await _fetch(Tw.map_using_spire())
 	assert_eq(out["installed"], [])
-	assert_eq(out["results"][0]["phase"], LibraryTransferConsent.Phase.CANCELLED)
+	assert_eq(out["results"][0]["phase"], LibraryTransferConsent.Phase.CANCELED)
 	assert_eq(_client_streamer.get_active_download_count(), 0)
 	assert_false(DirAccess.dir_exists_absolute(_received().path_join("alienworld")))
 	assert_eq(_ui.ended, 1)
@@ -433,7 +433,7 @@ func test_cancel_drops_the_download_in_flight_at_both_ends() -> void:
 		guard += 1
 	assert_eq(box["out"]["installed"], [])
 	_wire.flush()
-	assert_eq(_client_streamer.cancelled.size(), 1, "the host is told to drop it")
+	assert_eq(_client_streamer.canceled.size(), 1, "the host is told to drop it")
 	assert_eq(_host_streamer._host_transfers.size(), 0, "and does")
 
 

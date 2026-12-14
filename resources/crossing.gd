@@ -7,10 +7,10 @@ extends RefCounted
 ## (CrossingGeometry), so a crossing ships as data in the document and every peer builds the
 ## same one. Summary: docs/systems/crossings.md.
 ##
-## `start` and `end` are the bank anchors in map XZ (Vector2(x, z), metres, the frame of
+## `start` and `end` are the bank anchors in map XZ (Vector2(x, z), meters, the frame of
 ## MapDocument.world_to_sample()): where the crossing meets dry ground on each side
 ## (CrossingPlacement snaps a drawn line to them). `levels` is the walking surface's height
-## at the start, the middle and the end (x, y, z of a Vector3, metres, the frame of
+## at the start, the middle and the end (x, y, z of a Vector3, meters, the frame of
 ## MapDocument.heights): a deck (plank or arch) rises from the start level through the middle
 ## one to the end level on a quadratic arch (CrossingGeometry.deck_y); stepping stones put
 ## their tops at the middle level (just above the water) and rise to the bank levels only
@@ -30,12 +30,12 @@ enum Kind { PLANK, STONES, ARCH, FORD }
 ## The names Kind takes in crossings.json.
 const KIND_NAMES: Array[String] = ["plank", "stones", "arch", "ford"]
 const MAX_ID := 255
-## Deck width (plank, arch), stone size (stones) or bar width (ford) range, metres, per Kind.
+## Deck width (plank, arch), stone size (stones) or bar width (ford) range, meters, per Kind.
 const MIN_WIDTH_M: Array[float] = [0.8, 0.4, 1.2, 1.5]
 const MAX_WIDTH_M: Array[float] = [3.0, 1.2, 3.0, 4.0]
 ## Stones default near their largest: at 1.05 m they read small at the home zoom (P4b-2).
 const DEFAULT_WIDTH_M: Array[float] = [1.5, 1.15, 2.0, 2.5]
-## Anchor to anchor, metres. Shorter is not a crossing; longer needs piers nobody drew.
+## Anchor to anchor, meters. Shorter is not a crossing; longer needs piers nobody drew.
 const MIN_SPAN_M := 0.5
 const MAX_SPAN_M := 24.0
 ## The middle level may sit at most this far from the ends' mean (an arch's rise, or stones
@@ -73,7 +73,7 @@ static func make(
 	return crossing
 
 
-## Anchor to anchor, metres.
+## Anchor to anchor, meters.
 func span_m() -> float:
 	return start.distance_to(end)
 

@@ -2,7 +2,7 @@ extends GutTest
 
 ## AuthoringEditor's height strokes (phase 3, P3-3a): a sculpt stroke changes the document's
 ## heights, the terrain and collision follow it, generated plants and placed props stay on
-## the ground, and one history entry undoes and redoes all of it; a cancelled stroke leaves
+## the ground, and one history entry undoes and redoes all of it; a canceled stroke leaves
 ## no trace. Uses the built-in palette (temperate forest), like test_authoring_editor.gd.
 ## MultiMesh transforms read back as identity headless, so rows are checked, not nodes.
 
@@ -46,7 +46,7 @@ func _rows(points: Array) -> PackedFloat32Array:
 	return rows
 
 
-## A raise of a 4 m brush: 0.4 m per second at the centre (HeightBrush.raise_speed), so the
+## A raise of a 4 m brush: 0.4 m per second at the center (HeightBrush.raise_speed), so the
 ## default six seconds make a hill about 2.4 m high.
 func _raise(editor: AuthoringEditor, at: Vector3, seconds: float = 6.0) -> void:
 	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
@@ -82,7 +82,7 @@ func test_a_sculpt_stroke_moves_plants_and_props_and_undoes_as_one() -> void:
 	# The bed is taken from the flank's exact normal, as GroundSnap.rebed_props does, not from the
 	# row's own up axis: the row's quaternion is on the ROW_STEP grid, which turns its up axis by up
 	# to about a milliradian (by how much depends on the random yaw), and over a footing of up to a
-	# metre that moves the bed by more than one step (measured 2026-11-09: 23 of 300 yaws).
+	# meter that moves the bed by more than one step (measured 2026-11-09: 23 of 300 yaws).
 	var grid := GroundSnap.grid_of(_doc)
 	var at: Vector2 = (Vector2(1, 1) + grid.half) / grid.step
 	var flank := ScatterGenerator.triangle_normal(_doc.heights, grid.columns, grid.rows, at, grid.step)
@@ -142,7 +142,7 @@ func test_a_rebedded_prop_sits_on_its_exact_bed_whatever_its_yaw() -> void:
 		_map.free()
 
 
-func test_a_cancelled_sculpt_leaves_no_trace() -> void:
+func test_a_canceled_sculpt_leaves_no_trace() -> void:
 	var editor := _editor()
 	var rows := _rows([Vector2(1.0, 1.0)])
 	editor.scatter.set_cells({Vector2i.ZERO: {GRASS: rows}}, false)

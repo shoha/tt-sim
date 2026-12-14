@@ -58,9 +58,9 @@ system's map and the rules the code keeps (moved from `AGENTS.md` Key Convention
   `MapFingerprint` key `structures` and the live-edit kind `structures`. Rules and shape:
   [structures.md](structures.md).
 - Fire (2026-10-11, card F1): `MapDocument.fire_mask`, one intensity byte per height sample
-  (0 none), saved as `fire.png` (8-bit greyscale, cap 4 MB, no format bump). Read as untrusted:
+  (0 none), saved as `fire.png` (8-bit grayscale, cap 4 MB, no format bump). Read as untrusted:
   the size is checked before the read, a wrong-sized or broken image is skipped with a warning
-  (the map loads without fire), any format is taken as greyscale, and an all-zero mask is
+  (the map loads without fire), any format is taken as grayscale, and an all-zero mask is
   dropped on read and never written (`MapDocumentIO.has_fire`). The ash it leaves is a painted
   surface (`surface_weights`), a separate layer. `MapFingerprint` carries a `fire` key. Drawn by
   `FireField` (`scenes/terrain/fire_field.gd`), which `MapSourceLoader` adds to every map root
@@ -84,7 +84,7 @@ ZIP's deflate sees runs) of zigzag deltas.
   lossless for it: a reload returns the rows bit for bit, which the `MapFingerprint` equality of
   a session and its reload needs. A row that is not snapped (a hand-built document) comes back
   snapped, within 0.49 mm and 0.2 degree; saving twice is stable. A quaternion on the grid has
-  length 1 only to about 1e-3, so a consumer normalises it before `Quaternion * Vector3`
+  length 1 only to about 1e-3, so a consumer normalizes it before `Quaternion * Vector3`
   (`ScatterRows.row_transform` does).
 - Columns. Positions are coded as deltas, since rows are emitted cell by cell; `qw` is
   predicted from the unit-quaternion constraint in integer arithmetic plus one IEEE sqrt
@@ -94,7 +94,7 @@ ZIP's deflate sees runs) of zigzag deltas.
   shared row budget (`MAX_TOTAL_ROWS`), and the column sizes against the asset's body. A
   truncated or inconsistent entry keeps the assets decoded before the fault and ignores the rest
   with one warning; an asset whose columns do not fit its body is skipped; a row with a value
-  beyond `MAX_ROW_COMPONENT` or a rotation that does not normalise is dropped (counted in one
+  beyond `MAX_ROW_COMPONENT` or a rotation that does not normalize is dropped (counted in one
   warning). Nothing allocates from an unchecked size.
 - Mass anchors. `mass_anchors.bin` (`TTAN`) is the same column form for the (dx, dz) offsets,
   coded on `MapAnchorsIO.STEP` = 1e-4 m; an asset is kept only when it has two offsets per scatter

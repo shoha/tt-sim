@@ -23,7 +23,7 @@ const MAX_FRAMES := 600
 const NOW := 100.0
 const FRAME_S := 1.0 / 30.0
 const EPS := 1.0e-4
-## The pure bowl's centre sample (its grid is 2 BOWL_C + 1 samples a side).
+## The pure bowl's center sample (its grid is 2 BOWL_C + 1 samples a side).
 const BOWL_C := 16
 ## An unfed pond's deepest half starts within this of its first sample (FILL_FIRST_SHARE at
 ## FILL_FIRST_PACE of the bowl's 0.46 s front: 0.046 s), under two frames at 30 fps.
@@ -289,7 +289,7 @@ func test_still_water_fills_in_circles_not_grid_steps() -> void:
 	# 2.5 m out is past the half (2.2 m in this bowl): about 0.14 of the front's 0.46 s.
 	assert_gt(axis, 0.04, "the front takes time past the first half")
 	assert_almost_eq(diagonal, axis, 0.01, "as far on the diagonal starts with the axis")
-	# A band 2 cm deep spans 2 % of the bowl's metre of depth: about 0.01 s of the fill here; the
+	# A band 2 cm deep spans 2 % of the bowl's meter of depth: about 0.01 s of the fill here; the
 	# grid-step front spread 0.2 s and more.
 	assert_lt(worst, 0.02, "every band of depth starts together")
 
@@ -348,7 +348,7 @@ func test_an_unfed_pond_grows_evenly_by_area() -> void:
 
 
 ## A pond's preview dissolves from its outline in (card arrival-preview round 7: faded by alpha, the
-## water's blue over the tan bed went grey): whole at strength 1 and gone at 0, on the way most of
+## water's blue over the tan bed went gray): whole at strength 1 and gone at 0, on the way most of
 ## it stands whole or is gone (a front, not a thin veil over all of it), the outline before the
 ## middle; drawn in the shallow blue at POND_ALPHA, premultiplied.
 func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
@@ -386,10 +386,10 @@ func test_a_pond_preview_dissolves_from_its_outline_in() -> void:
 
 
 ## A released river's preview is the pond's veil along its line and dissolves from its banks in
-## onto its centre line (card arrival-river-preview: the old ribbon in lake, faded by alpha over
-## the new sand channel, went grey-blue): whole at 1, gone at 0, at half strength a front rather
-## than a half-faded film over the whole band, the banks before the centre line, in the pond's
-## colour at POND_ALPHA; a brook's veil still reaches POND_ALPHA on its centre line.
+## onto its center line (card arrival-river-preview: the old ribbon in lake, faded by alpha over
+## the new sand channel, went gray-blue): whole at 1, gone at 0, at half strength a front rather
+## than a half-faded film over the whole band, the banks before the center line, in the pond's
+## color at POND_ALPHA; a brook's veil still reaches POND_ALPHA on its center line.
 func test_a_river_preview_dissolves_from_its_banks_in() -> void:
 	var flat := func(_p: Vector3) -> float: return 0.0
 	var line := PackedVector2Array([Vector2(0.0, 0.0), Vector2(6.0, 0.0), Vector2(12.0, 0.0)])
@@ -403,8 +403,8 @@ func test_a_river_preview_dissolves_from_its_banks_in() -> void:
 	var gone := 0
 	var partway := 0
 	var bank_late := 0
-	var centre := 0
-	var centre_standing := 0
+	var center := 0
+	var center_standing := 0
 	for k in points.size():
 		var p := Vector2(points[k].x, points[k].z)
 		assert_lt(absf(p.y), 1.8 + WaterBrush.POND_CELL_M + EPS, "within a cell of the band")
@@ -415,21 +415,21 @@ func test_a_river_preview_dissolves_from_its_banks_in() -> void:
 		if colors[k].a <= 0.0:
 			bank_late += 1 if WaterBrush.pond_cover(0.6, order[k]) >= 0.5 else 0
 		if absf(p.y) < 0.25 and p.x > 1.0 and p.x < 11.0:
-			centre += 1
-			centre_standing += 1 if WaterBrush.pond_cover(0.6, order[k]) == 1.0 else 0
+			center += 1
+			center_standing += 1 if WaterBrush.pond_cover(0.6, order[k]) == 1.0 else 0
 	gut.p("river preview: %d points, %d partway at half strength" % [points.size(), partway])
 	assert_eq(whole, points.size(), "whole at strength 1")
 	assert_eq(gone, points.size(), "gone at 0")
 	assert_lt(partway, points.size() * 0.4, "at half strength a front, not a film over the band")
 	assert_eq(bank_late, 0, "the banks go first")
-	assert_gt(centre, 0, "points on the centre line")
-	assert_eq(centre_standing, centre, "the centre line stands longest")
+	assert_gt(center, 0, "points on the center line")
+	assert_eq(center_standing, center, "the center line stands longest")
 	var deepest := 0
 	for k in points.size():
 		deepest = k if colors[k].a > colors[deepest].a else deepest
 	var c := colors[deepest]
 	assert_almost_eq(c.a, WaterBrush.POND_ALPHA, EPS, "the band at the pond's alpha")
-	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "in the pond's colour, premultiplied")
+	assert_almost_eq(c.b, WaterBrush.POND_COLOR.b * c.a, EPS, "in the pond's color, premultiplied")
 	var brook: PackedColorArray = WaterBrush.river_shape(line, 0.44, flat).colors
 	var most := 0.0
 	for b in brook:
@@ -442,7 +442,7 @@ func test_a_river_preview_dissolves_from_its_banks_in() -> void:
 
 
 ## Where the water `a` arrives over `f` draws at `clock` along the ray at `angle` from the bowl's
-## centre: the radius (m) of the first point, marching out at an eighth of a sample, whose depth
+## center: the radius (m) of the first point, marching out at an eighth of a sample, whose depth
 ## (bilinear, as the texture's) less the rise still to come (left_at, the shader's blend) is not
 ## drawn. Within MAX_R, where every sample round the point is wet.
 func _front(a: PainterWaterArrival, f: WaterField, angle: float, clock: float) -> float:
@@ -655,7 +655,7 @@ func _bed_drawn(rig: TerraRig) -> bool:
 ## water, the new water draws over its bed and never over lawn (round 5; the critic on round 4: "the
 ## first water sits on uncut lawn", the sand bed came with the water editor's dressing 0.5 s later),
 ## the preview fades over the bed from the frame the bed draws (card arrival-preview: held to the
-## first water, it read as a grey film over the new bed), and the meadow standing in it goes under
+## first water, it read as a gray film over the new bed), and the meadow standing in it goes under
 ## the held preview, its bed or its water (round 3: the preview went at the release and the plants
 ## on the landing, two frames before any water: a bare bed).
 func test_a_release_draws_its_preview_or_its_water_on_every_frame() -> void:
@@ -854,24 +854,24 @@ func test_held_landings_every_frame_ease_on_without_sinking() -> void:
 	PainterWaterArrival.held_ease = true
 	for dir in [1.0, -1.0]:
 		var a := PainterWaterArrival.new()
-		var centre := BOWL_C * _bowl_at(0.0).size.x + BOWL_C
+		var center := BOWL_C * _bowl_at(0.0).size.x + BOWL_C
 		var prev := _bowl_at(0.0)
 		var shown := 0.0
 		var clock := NOW
 		for k in range(1, 13):
 			var next := _bowl_at(dir * 0.05 * k)
 			a.hold(prev.depth, prev.ew, next, Rect2i(Vector2i.ZERO, next.size), clock)
-			var now := a.shown(centre, next.ew[centre], clock)
+			var now := a.shown(center, next.ew[center], clock)
 			assert_almost_eq(now, shown, 0.002, "landing %d starts where the water showed" % k)
 			clock += 1.0 / 60.0
-			var later := a.shown(centre, next.ew[centre], clock)
+			var later := a.shown(center, next.ew[center], clock)
 			assert_true(
 				(later - shown) * dir >= -0.0001, "landing %d moves with the water (%.3f)" % [k, later]
 			)
 			shown = later
 			prev = next
-		var end := a.shown(centre, prev.ew[centre], clock + PainterWaterArrival.RISE_S)
-		assert_almost_eq(end, prev.ew[centre], 0.01, "and settles on its level")
+		var end := a.shown(center, prev.ew[center], clock + PainterWaterArrival.RISE_S)
+		assert_almost_eq(end, prev.ew[center], 0.01, "and settles on its level")
 	PainterWaterArrival.held_ease = eased
 
 
@@ -889,9 +889,9 @@ func test_a_held_drop_eases_and_water_going_out_sinks_before_it_goes() -> void:
 	assert_true(a.hold(high.depth, high.ew, low, whole, NOW), "a held drop changes the texture")
 	var t0 := NOW
 	var t1 := t0 + PainterWaterArrival.RISE_S
-	var centre := BOWL_C * high.size.x + BOWL_C
-	assert_almost_eq(a.shown(centre, low.ew[centre], t0), 0.0, EPS, "wet water starts where it was")
-	assert_almost_eq(a.shown(centre, low.ew[centre], t1), -0.4, EPS, "and ends at its new level")
+	var center := BOWL_C * high.size.x + BOWL_C
+	assert_almost_eq(a.shown(center, low.ew[center], t0), 0.0, EPS, "wet water starts where it was")
+	assert_almost_eq(a.shown(center, low.ew[center], t1), -0.4, EPS, "and ends at its new level")
 	# A sample by the old shore: wet at 0, dry at -0.4.
 	var edge := -1
 	for i in high.size.x * high.size.y:

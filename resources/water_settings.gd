@@ -2,11 +2,11 @@ class_name WaterSettings
 extends Resource
 
 ## Typed per-level water tuning: one field per shaders/water.gdshader uniform the
-## Water pane can author. Modelled on FoliageSettings, with one difference:
+## Water pane can author. Modeled on FoliageSettings, with one difference:
 ## three fields are Colors, which do not survive JSON, so to_dict() writes them
 ## as hex strings (Color.to_html) and from_dict() reads either a hex string or a
 ## Color (in-process broadcasts and .tres levels never go through JSON). Use
-## colors_match() for round-trip comparison since hex serialisation quantises to 1/255.
+## colors_match() for round-trip comparison since hex serialization quantizes to 1/255.
 ##
 ## to_dict() is complete (every key, every time) and uses the uniform names as
 ## keys, so WaterGlbUtils.apply_water_settings() consumes it unchanged and a full
@@ -41,7 +41,7 @@ const KEYS: Array[String] = [
 	"flow_strength",
 ]
 const COLOR_KEYS: Array[String] = ["water_color", "shore_color", "foam_color"]
-## Hex serialisation quantises each channel to 1/255, so colours that went through
+## Hex serialization quantizes each channel to 1/255, so colors that went through
 ## to_dict()/from_dict() (or an 8-bit image) are compared with this tolerance, not
 ## is_equal_approx.
 const COLOR_TOLERANCE := 1.0 / 255.0
@@ -162,7 +162,7 @@ func matching_motion() -> String:
 
 ## The id of the preset in group whose every value matches this resource, or
 ## WaterPresets.CUSTOM_KEY. Floats compare with is_equal_approx and colors with
-## colors_match (a hex-quantisation tolerance) so a level that went through JSON
+## colors_match (a hex-quantization tolerance) so a level that went through JSON
 ## still matches the palette it was saved with.
 func _matching(group: Dictionary) -> String:
 	for id: String in group:

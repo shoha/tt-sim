@@ -31,7 +31,7 @@ const ROAD := "dirt_road_packed"
 ## 200 ft, the largest map authoring makes.
 const MAP_CELLS := 40
 const SEED := 4242
-## The forest covers the map west of this (map X, metres); the river runs east of it.
+## The forest covers the map west of this (map X, meters); the river runs east of it.
 const FOREST_EDGE_X := 6.0
 const RIVER: Array[Vector2] = [Vector2(12, -34), Vector2(13, 0), Vector2(14, 34)]
 const POND := Vector2(-13, 16)

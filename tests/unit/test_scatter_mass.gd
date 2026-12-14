@@ -124,7 +124,7 @@ func test_filled_drops_a_core_in_an_opening_and_counts_an_outer_one() -> void:
 		elif inner and outer_bare:
 			counted += 1
 			assert_true(ScatterMass.filled(entry, 0, c.x, c.y), "an outer point only misses")
-	assert_gt(dropped, 0, "some centre lies in an opening")
+	assert_gt(dropped, 0, "some center lies in an opening")
 	assert_gt(counted, 0, "some swathe touches one at its rim")
 
 
@@ -306,7 +306,7 @@ func test_ground_look_merges_over_base() -> void:
 	warnings.clear()
 	var colorless := {"zones": {"warp": 0.2}}
 	assert_eq(GroundLook.validate(colorless, "b", "turf", SURFACES, warnings), {})
-	assert_eq(warnings.size(), 1, "no colours: ignored with a warning")
+	assert_eq(warnings.size(), 1, "no colors: ignored with a warning")
 
 
 ## Species `avoid_bare` (ScatterPlan._plan_masses): the entry that sets it gets the biome's openings

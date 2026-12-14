@@ -27,7 +27,7 @@ namespace {
 constexpr float DRY = -INFINITY;
 constexpr double FAR_SQ = 1e20; // DistanceField.FAR
 
-// WaterField._NEIGHBOURS, in its order.
+// WaterField._NEIGHBORS, in its order.
 constexpr int NX[8] = { -1, 0, 1, -1, 1, -1, 0, 1 };
 constexpr int NZ[8] = { -1, -1, -1, 0, 0, 1, 1, 1 };
 
@@ -195,7 +195,7 @@ Dictionary water_spill(const Dictionary &args) {
 namespace {
 
 // WaterField._ring: `src` (over `sr`) restricted to `dr`, each dry sample there next to a wet one
-// standing at the highest neighbour's surface, but under its ground by `tuck`.
+// standing at the highest neighbor's surface, but under its ground by `tuck`.
 void ring_of(const std::vector<float> &src, const Rect2i &sr, const Rect2i &dr, const float *ground, int width,
 		double tuck, std::vector<float> &out) {
 	const int sw = sr.size.x;
@@ -325,7 +325,7 @@ Dictionary water_derive(const Dictionary &args) {
 			ew[i] = e;
 		}
 	}
-	// _slope_axis: half the central difference of w along one axis among wet neighbours.
+	// _slope_axis: half the central difference of w along one axis among wet neighbors.
 	auto slope_axis = [&](int64_t i, int c, int stride, int count) -> double {
 		const int64_t lo = (c > 0 && depth[i - stride] > 0.0f) ? i - stride : i;
 		const int64_t hi = (c < count - 1 && depth[i + stride] > 0.0f) ? i + stride : i;
@@ -355,7 +355,7 @@ Dictionary water_derive(const Dictionary &args) {
 		}
 		return false;
 	};
-	// WaterField._hang (card river-curtain): over the four neighbours, where one of the pair is wet and
+	// WaterField._hang (card river-curtain): over the four neighbors, where one of the pair is wet and
 	// the other is not, the wet surface's height over the other's ground per step.
 	auto hang_of = [&](int64_t i, int x, int z) -> double {
 		static const int HX[4] = { 1, -1, 0, 0 };
@@ -852,7 +852,7 @@ Dictionary water_foot_seams(const Dictionary &args) {
 			if (v >= none) {
 				continue;
 			}
-			// The four neighbours ahead: (x + 1, z), (x - 1, z + 1), (x, z + 1), (x + 1, z + 1).
+			// The four neighbors ahead: (x + 1, z), (x - 1, z + 1), (x, z + 1), (x + 1, z + 1).
 			const bool mine = here && x >= x0 && x < x1;
 			if (x + 1 < sx) {
 				const double o = raw[row + x + 1];

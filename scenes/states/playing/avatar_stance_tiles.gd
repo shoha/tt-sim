@@ -14,8 +14,8 @@ extends TileRow
 ## The largest silhouette render in pixels (a tile shows it at most this size).
 const CELL := Vector2i(270, 368)
 const MAX_CELL := Vector2i(480, 720)
-## The view's least height and width in metres (the camera widens it to keep both), and the
-## point it centres on: the figure, its raised arms and a turned stance's reach.
+## The view's least height and width in meters (the camera widens it to keep both), and the
+## point it centers on: the figure, its raised arms and a turned stance's reach.
 const VIEW_HEIGHT_M := 2.1
 const VIEW_WIDTH_M := 1.0
 const FOCUS_HEIGHT_M := 0.95

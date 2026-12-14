@@ -24,7 +24,7 @@ extends RefCounted
 ##    water upstream of it) was split where it rises: each part between a crest and a trough
 ##    lands as its own stream running downhill, a climbing part turned round (card
 ##    painter-water-climb; `detail.rise_m`, `detail.rises`; WaterEditor.last_report says how
-##    many parts landed, `pieces`, and the metres of parts too short to hold water,
+##    many parts landed, `pieces`, and the meters of parts too short to hold water,
 ##    `dropped_m`). It replaces that stroke's over_hill or blocked_cut hint;
 ##  - climb: a STORED stroke climbs (WaterField's `climb` event; a map saved before the rule, or a
 ##    document that was never conditioned): re-fit the water;
@@ -33,7 +33,7 @@ extends RefCounted
 ##  - end_below_water, end_near_water_below: a stroke end at or short of other water at another
 ##    level, kept as drawn;
 ##  - end_snapped: a stroke end was moved into the water it stopped short of (join, inflow, fall
-##    into, outlet), by `detail.displacement` metres;
+##    into, outlet), by `detail.displacement` meters;
 ##  - undermined_run: water that its banks cannot hold at the stored levels (the dig refit);
 ##  - too_short: the one hint that refuses (card painter-water-paths): the line is shorter than
 ##    its tapered ends need for its depth (WaterEdit.min_river_length), so it would carve ground
@@ -62,8 +62,8 @@ const SAID: Array[StringName] = [
 const KIND_TEXT := {
 	&"rise_removed": "Part of the river ran uphill; it now runs downhill.",
 	&"reversed_run": "A river that ran uphill was turned around to run downhill.",
-	&"blocked_cut": "The river was kept as drawn: levelling it would cut a deep gorge.",
-	&"over_hill": "The river crosses a hill and was kept as drawn: levelling it would cut a gorge.",
+	&"blocked_cut": "The river was kept as drawn: leveling it would cut a deep gorge.",
+	&"over_hill": "The river crosses a hill and was kept as drawn: leveling it would cut a gorge.",
 	&"stopped_at_rise": "Water cannot climb: the line was split so each part runs downhill.",
 	&"climb": "Part of the river stands higher than the water upstream of it.",
 	&"perched_head": "The river starts high above a lower pond and was kept as drawn.",

@@ -12,9 +12,9 @@ uniform vec3 mist_color : source_color = vec3(0.92, 0.95, 1.0);
 uniform float amount = 0.0;
 uniform float scale = 0.18;
 // The edge on the banks (life round 11's B, the owner's pick; PainterLife EDGE_RISE and
-// EDGE_FEATHER): the ribbon raised `rise` metres (its basis only turns about the vertical, so its
+// EDGE_FEATHER): the ribbon raised `rise` meters (its basis only turns about the vertical, so its
 // own up is the world's), drawn `edge_spread` times as large so it reaches past the water, and
-// faded out over `feather` metres of depth as the ground behind it comes up to meet it, so it
+// faded out over `feather` meters of depth as the ground behind it comes up to meet it, so it
 // spills onto the banks and thins where they rise. With feather 0 it is the probe's flat ribbon,
 // which the bank cuts in a hard line.
 uniform float rise = 0.5;

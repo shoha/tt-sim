@@ -4,13 +4,13 @@ extends RefCounted
 ## where a still needs it; the job takes the capture. Steps (`op: call`, script this file);
 ## `fade` (default true) is CanopyFade.eye_fade_enabled for that still, so a before and an after
 ## come from one run. `at` ([x, z]) is the eye spot of the map, given with the first step:
-##   {action: "tree", d, pitch, fade}   the tree nearest `at`: the eye `d` metres from its trunk
+##   {action: "tree", d, pitch, fade}   the tree nearest `at`: the eye `d` meters from its trunk
 ##                                      (diagonal), looking at it, at `pitch`
 ##   {action: "forest", yaw, pitch, fade}  the spot of the map with the most tall trees within
 ##                                      7 m, looking along `yaw` (the camera controller's)
-##   {action: "ghost", ahead, behind, width, toward, off, occl, fade}  a plank `width` metres wide
-##                                      and 14 m tall stands `ahead` metres from `at` (toward the
-##                                      world point `toward`, default the map centre), a token
+##   {action: "ghost", ahead, behind, width, toward, off, occl, fade}  a plank `width` meters wide
+##                                      and 14 m tall stands `ahead` meters from `at` (toward the
+##                                      world point `toward`, default the map center), a token
 ##                                      `behind` it; the eye looks `off` degrees to the side of the
 ##                                      token. `occl` is ignored (the per-token occlusion fade is
 ##                                      gone); only the token ghost shows the token through it.

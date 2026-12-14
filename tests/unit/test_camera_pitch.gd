@@ -255,7 +255,7 @@ func test_the_whole_map_fit_follows_the_basis() -> void:
 
 
 ## Runs `step` (one 1/60 s frame of a pan) for 48 frames from rest and returns the steady speed
-## over the last 12 as (ground metres a second, picture heights a second): the holder's move
+## over the last 12 as (ground meters a second, picture heights a second): the holder's move
 ## measured on the ground and in the camera's own plane against the camera size.
 func _pan_speed(cc: CameraController, step: Callable) -> Vector2:
 	var holder := _game_map.cameraholder_node

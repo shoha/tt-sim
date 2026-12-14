@@ -28,14 +28,14 @@ const LAYERS := 3
 const ROWS := 2
 ## The layer blend's phase in layer lengths (the shader's STEEP_PHASE).
 const PHASE := 0.5
-## A layer cell's density (half the look bake's: the finest field, the ragged edge, is a metre
+## A layer cell's density (half the look bake's: the finest field, the ragged edge, is a meter
 ## or more across) and its size limits.
 const TEXELS_PER_M := 5.0
 const MIN_PX := 8
 const MAX_PX := 1024
 ## vec4s per slot in look_steep_params (the shader's STEEP_PARAMS).
 const PARAMS := 12
-## The shortest layer length (metres) a field takes.
+## The shortest layer length (meters) a field takes.
 const MIN_LENGTH_M := 0.25
 
 
@@ -64,7 +64,7 @@ static func layer_weights(h: float) -> PackedFloat32Array:
 
 
 ## A field's value at height `h` (in its layer length) from its value in each layer (`values`,
-## LAYERS of them, centred on 0.5): the layers' weighted mix, its spread around 0.5 restored (two
+## LAYERS of them, centered on 0.5): the layers' weighted mix, its spread around 0.5 restored (two
 ## independent fields mixed half and half would read flatter than either).
 static func blend(values: PackedFloat32Array, h: float) -> float:
 	var w := layer_weights(h)
@@ -76,7 +76,7 @@ static func blend(values: PackedFloat32Array, h: float) -> float:
 	return 0.5 + (m - 0.5) / sqrt(norm)
 
 
-## Each field's layer length in metres for the merged look `look` (GroundLook): {"fields":
+## Each field's layer length in meters for the merged look `look` (GroundLook): {"fields":
 ## Vector4(zone 1, zone 2, zone 3, light), "rag": the ragged edge}, each its own scale
 ## (zones.scale_m, light.scale_m, zones.rag_m); a nested third zone takes the second's.
 static func layer_lengths(look: Dictionary) -> Dictionary:
@@ -95,7 +95,7 @@ static func layer_lengths(look: Dictionary) -> Dictionary:
 	}
 
 
-## One layer cell's texels for the bake rect `rect` (map-frame origin, size in metres).
+## One layer cell's texels for the bake rect `rect` (map-frame origin, size in meters).
 static func cell_px(rect: Vector4) -> Vector2i:
 	return Vector2i(
 		clampi(ceili(rect.z * TEXELS_PER_M), MIN_PX, MAX_PX),
@@ -127,7 +127,7 @@ static func tables(looks: Array, refs: Array, rect: Vector4, texture: Texture2D)
 
 
 ## look_steep_params (GroundLookUniforms.SLOTS * PARAMS vec4s; the layout is in
-## ground_steep_zones.gdshaderinc): per slot the zone colours, cover, edges and OKLab mode, the
+## ground_steep_zones.gdshaderinc): per slot the zone colors, cover, edges and OKLab mode, the
 ## light's key, pools and tints as the bake computes them, the layer lengths and the reference.
 static func params(looks: Array, refs: Array) -> PackedVector4Array:
 	var out := PackedVector4Array()

@@ -55,10 +55,10 @@ func test_luminance_falls_monotonically_with_strength() -> void:
 		last = now
 
 
-func test_hue_and_saturation_are_kept_not_greyed() -> void:
+func test_hue_and_saturation_are_kept_not_grayed() -> void:
 	var capped := FoliageLight.flower_shade(BELL, 1.0)
 	assert_gt(capped.z, capped.x, "a bluebell's shade stays blue")
-	assert_gt(_sat(capped), _sat(BELL), "a darker tone of the same hue is pushed, not left grey")
+	assert_gt(_sat(capped), _sat(BELL), "a darker tone of the same hue is pushed, not left gray")
 
 
 func test_a_floor_already_darker_than_the_default_is_never_lightened() -> void:

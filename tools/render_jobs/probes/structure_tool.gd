@@ -113,6 +113,6 @@ static func _report(base: Node) -> String:
 	if mode != null:
 		ghost = (
 			"; ghost %s size %s eased %s problem '%s' ref %s"
-			% [mode.ghost_centre, mode.ghost_size, str(mode.eased), mode.problem, mode.ref]
+			% [mode.ghost_center, mode.ghost_size, str(mode.eased), mode.problem, mode.ref]
 		)
 	return "structures in document %d; %s%s" % [count, "; ".join(lines), ghost]

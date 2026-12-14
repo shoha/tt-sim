@@ -2,8 +2,8 @@ extends RefCounted
 ## The Terrace tile of the Sculpt tool (card terraform-p2-sculpt): the tool half of the terrace
 ## kind's folder (terrace_kind.gd is the kind half). A stroke is one terrace primitive (kind 16);
 ## TerraSculpt adds it on the stroke's first frame and appends each later frame's frame_dabs().
-## A terrace dab pulls the ground fully onto its tiers at its centre, so a still brush adds
-## nothing: the dabs follow the path travelled, at most radius / 4 apart. The treads are half a
+## A terrace dab pulls the ground fully onto its tiers at its center, so a still brush adds
+## nothing: the dabs follow the path traveled, at most radius / 4 apart. The treads are half a
 ## map tier high (MapDocument.tier_height_m), so two terraces step up one tier.
 
 const Kind := preload("res://utils/terraform/kinds/terrace/terrace_kind.gd")
@@ -28,7 +28,7 @@ static func tread_m(tier_height_m: float) -> float:
 
 ## One held frame's dabs from `from` to `to` (map XZ) of `radius` for treads of `tread`: a dab at
 ## the press (`last` is INF), then one every SPACING radii along the path from the last dab.
-## Returns {"data": the dabs (maybe none), "last": the newest dab's centre}. Pure.
+## Returns {"data": the dabs (maybe none), "last": the newest dab's center}. Pure.
 static func frame_dabs(
 	from: Vector2, to: Vector2, radius: float, tread: float, last: Vector2
 ) -> Dictionary:

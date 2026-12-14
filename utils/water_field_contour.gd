@@ -9,7 +9,7 @@ extends RefCounted
 
 ## The contour of `ed` (depth per sample of `win`, row-major, -INF where there is no surface, wet
 ## when > 0) over the cells with a boundary sample (`has`), on a lattice at `origin` with `step`:
-## {"seg": 8 floats per cell (two triangles' segments, each ax, ay, bx, by in map metres), "ok": 2
+## {"seg": 8 floats per cell (two triangles' segments, each ax, ay, bx, by in map meters), "ok": 2
 ## flags per cell}, indexed like the window's samples. A cell's first triangle is (0,0),(1,0),(0,1),
 ## the second (1,0),(1,1),(0,1) (TerrainMeshBuilder's split).
 static func table(

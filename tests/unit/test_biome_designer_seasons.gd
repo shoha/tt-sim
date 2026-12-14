@@ -105,8 +105,8 @@ func test_a_season_can_have_no_accents_at_all() -> void:
 
 
 func test_a_seasons_look_is_laid_over_the_biomes() -> void:
-	var colours := [[0.1, 0.2, 0.1], [0.2, 0.3, 0.1], [0.3, 0.3, 0.1]]
-	_model.def["ground_look"] = {"zones": {"colors_linear": colours, "strength": 0.9}}
+	var colors := [[0.1, 0.2, 0.1], [0.2, 0.3, 0.1], [0.3, 0.3, 0.1]]
+	_model.def["ground_look"] = {"zones": {"colors_linear": colors, "strength": 0.9}}
 	assert_true(DesignerSeasonEdits.set_ground_look(_model, "autumn", {"zones": {"strength": 0.4}}))
 	assert_eq(DesignerSeasonEdits.look_override(_model, "autumn"), {"zones": {"strength": 0.4}})
 	assert_eq(_biome("summer")["ground_look"]["zones"]["strength"], 0.9)

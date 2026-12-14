@@ -58,8 +58,8 @@ func _scene() -> Dictionary:
 	assert_true(editor.settlements.add_plaza(id, Vector2(-6, 12), 5.0))
 	var rows: Array[Dictionary] = []
 	for row in VillageProps.rows_of(editor, id):
-		# The plaza's well is the plaza's heart, not a touchable piece (is_centre_piece).
-		if not VillageFurnishings.is_centre_piece("market_town", str(row["item"]["slot"])):
+		# The plaza's well is the plaza's heart, not a touchable piece (is_center_piece).
+		if not VillageFurnishings.is_center_piece("market_town", str(row["item"]["slot"])):
 			rows.append(row)
 	assert_gt(rows.size(), 6, "a dressed market town with a plaza has pieces")
 	return {"editor": editor, "id": id, "rows": rows}
@@ -141,7 +141,7 @@ func test_a_piece_is_under_the_pointer_by_where_it_is_drawn_and_a_hidden_one_is_
 	var all: Array[Dictionary] = [behind, front]
 	var props := VillageProps.new()
 	var pointer := camera.unproject_position(Vector3(0.05, 0, 0))
-	# Nothing in the way: the piece nearest the pointer's own drawn centre wins.
+	# Nothing in the way: the piece nearest the pointer's own drawn center wins.
 	props.set_view(camera, pointer, Callable())
 	assert_eq(props._pick_drawn(all)["item"]["slot"], "behind")
 	# A building between the camera and `behind`: the pointer is on what is drawn, the piece in front.
@@ -568,7 +568,7 @@ func test_the_removal_toast_goes_when_the_piece_returns_by_any_route() -> void:
 	for route in ["restore_one", "undo", "restore_all", "village_gone"]:
 		var item: Dictionary = {}
 		for row in VillageProps.rows_of(editor, id):
-			if not VillageFurnishings.is_centre_piece("market_town", str(row["item"]["slot"])):
+			if not VillageFurnishings.is_center_piece("market_town", str(row["item"]["slot"])):
 				item = row["item"]
 				break
 		_frame(mode, tool, item["position"])

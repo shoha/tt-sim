@@ -24,7 +24,7 @@ stencil_mode read, compare_not_equal, 1;
  *      another. The whole ring is the line. When `inner_px` is above 0 its outer `line_px` is
  *      the dark stroke and the rest the light one (the distance to the pushed surface's contour
  *      from f / (df/dpixel) of f = |N . V|, which is 2 d near a smooth surface's contour
- *      whatever its curvature, only splits the colours).
+ *      whatever its curvature, only splits the colors).
  * The line is where the depth buffer says something else is in front, below.
  *
  * What covers a token, by what it is, not how high (ghost-feet, 2026-11-23): the ground and the
@@ -37,7 +37,7 @@ stencil_mode read, compare_not_equal, 1;
  * surface (TokenGhost.GROUND_STENCIL_WRITERS: the Classic ground and ground-cover foliage, the
  * painted ground, its dabs and its meadow grass marks), and this pass only draws where the stencil
  * is not 1 (`stencil_mode` above). Every other surface leaves the stencil at 0: with the depth
- * prepass only the nearest surface's colour pass passes the depth test, so a wall drawn in front
+ * prepass only the nearest surface's color pass passes the depth test, so a wall drawn in front
  * of the ground leaves no mark whatever the draw order, and a cut-out fragment writes none
  * (measured in a probe, Forward+, MSAA off and 4x). The painted plants (painter_plant: bushes,
  * ferns, flowers and the grass cards below the grass marks' pitch) share one shader and count as
@@ -58,26 +58,26 @@ stencil_mode read, compare_not_equal, 1;
  * somebody else's and counts as an occluder. Without a bound (`bound_extent` 0) the stretch
  * is 0 and the margin is `min_gap`, as before.
  *
- * The line's colour comes from the token (`line_colour`, `line_inner`: TokenGhost derives them
- * from the token's most vivid palette colour, gold while it is selected or hovered).
+ * The line's color comes from the token (`line_color`, `line_inner`: TokenGhost derives them
+ * from the token's most vivid palette color, gold while it is selected or hovered).
  * `wobble_px` moves the band's width with low-frequency noise on the token's world-space
  * offset from its origin, a hand-drawn line instead of a ruled one.
  */
 
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
-// The stroke: its colour (the outer stroke of a double one), the light colour of the inner stroke,
+// The stroke: its color (the outer stroke of a double one), the light color of the inner stroke,
 // and their widths in pixels of a 1080-line view.
-uniform vec4 line_colour : source_color = vec4(1.0, 0.8, 0.2, 1.0);
+uniform vec4 line_color : source_color = vec4(1.0, 0.8, 0.2, 1.0);
 uniform vec4 line_inner : source_color = vec4(1.0, 0.95, 0.8, 1.0);
 uniform float line_px : hint_range(0.0, 8.0) = 2.0;
 uniform float inner_px : hint_range(0.0, 8.0) = 0.0;
 uniform float line_alpha : hint_range(0.0, 1.0) = 0.95;
-// How far the stroke's width wanders, in pixels, and how fast (cycles per metre).
+// How far the stroke's width wanders, in pixels, and how fast (cycles per meter).
 uniform float wobble_px : hint_range(0.0, 2.0) = 0.0;
 uniform float wobble_freq : hint_range(0.5, 20.0) = 6.0;
-// Metres of depth between the fragment and what is in front of it before it counts as hidden.
+// Meters of depth between the fragment and what is in front of it before it counts as hidden.
 uniform float min_gap : hint_range(0.0, 2.0) = 0.5;
-// Fade from nothing at min_gap to full over this many more metres, so a twig brushing the
+// Fade from nothing at min_gap to full over this many more meters, so a twig brushing the
 // figure gives a faint line and a crown a clear one.
 // With the token's bounds known the stretch above already covers its own parts, so only this
 // small margin (depth precision, a part grazing the fragment) is added to it instead of
@@ -87,15 +87,15 @@ uniform float gap_ramp : hint_range(0.01, 4.0) = 0.5;
 
 // The eye view's range fade (EyeCanopy.ghost_weight): w the map scale, 0 when the view is not
 // the eye's (CanopyFade publishes it with the eye position). A ghost further than
-// GHOST_START metres (times the scale) from the eye fades out, gone by GHOST_END, so a far
+// GHOST_START meters (times the scale) from the eye fades out, gone by GHOST_END, so a far
 // token does not draw through everything at 100 m. Only a perspective camera reads it; the
 // orbit camera sits far back on its view axis and its ghosts keep their full strength.
 global uniform vec4 canopy_eye;
 const float GHOST_START = 30.0;
 const float GHOST_END = 50.0;
 
-// The token's bounding cylinder in this mesh's local space: its centre, its radius and half
-// height in the token body's own metres (x, y; 0 = none), and the body's up axis in this
+// The token's bounding cylinder in this mesh's local space: its center, its radius and half
+// height in the token body's own meters (x, y; 0 = none), and the body's up axis in this
 // mesh's local space (its length through MODEL_MATRIX is the body's world scale).
 uniform vec3 bound_center = vec3(0.0);
 uniform vec2 bound_extent = vec2(0.0);
@@ -124,7 +124,7 @@ float hash13(vec3 p) {
 	return fract((p.x + p.y) * p.z);
 }
 
-// Value noise in 0..1, smooth, one cycle about every 1/freq metres.
+// Value noise in 0..1, smooth, one cycle about every 1/freq meters.
 float vnoise(vec3 p) {
 	vec3 i = floor(p);
 	vec3 f = fract(p);
@@ -136,7 +136,7 @@ float vnoise(vec3 p) {
 	return mix(a, b, f.z);
 }
 
-// How far a ray from `p` (relative to the cylinder's centre) along unit `d` runs inside a
+// How far a ray from `p` (relative to the cylinder's center) along unit `d` runs inside a
 // vertical cylinder of radius `r` and half height `h` before it leaves it (0 when `p` is
 // outside or the cylinder is empty).
 float chord_out(vec3 p, vec3 d, float r, float h) {
@@ -166,9 +166,9 @@ void fragment() {
 	float body_scale = length((MODEL_MATRIX * vec4(bound_up, 0.0)).xyz);
 	vec3 world_pos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 to_camera = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
-	vec3 centre = (MODEL_MATRIX * vec4(bound_center, 1.0)).xyz;
+	vec3 center = (MODEL_MATRIX * vec4(bound_center, 1.0)).xyz;
 	float own_stretch = chord_out(
-		world_pos - centre, to_camera, bound_extent.x * body_scale, bound_extent.y * body_scale)
+		world_pos - center, to_camera, bound_extent.x * body_scale, bound_extent.y * body_scale)
 		* abs(VIEW.z);
 	float gap_floor = bound_extent.x > 0.0 ? bound_gap : min_gap;
 	float hidden = smoothstep(gap_floor, gap_floor + gap_ramp, own_dist - scene_dist - own_stretch);
@@ -187,14 +187,14 @@ void fragment() {
 	float d = gradient < 1e-4 ? 0.0 : 0.5 * facing / gradient / scale;
 	d += (vnoise(anchor * wobble_freq) - 0.5) * 2.0 * wobble_px;
 	// The ring's width is the push-out itself (the mask pass removes everything inside the
-	// token's silhouette), so it is kept whole: the distance estimate only splits its colours,
+	// token's silhouette), so it is kept whole: the distance estimate only splits its colors,
 	// since where it is off (a flat-shaded or folded surface) a cut band came out dashed.
 	float aa = 0.6;
 	if (wobble_px > 0.0 && d > line_px + inner_px) {
 		discard; // only the hand-drawn variant trims its band by the estimate
 	}
 	float in_outer = 1.0 - smoothstep(line_px - aa, line_px + aa, d);
-	vec3 stroke = inner_px > 0.0 ? mix(line_inner.rgb, line_colour.rgb, in_outer) : line_colour.rgb;
+	vec3 stroke = inner_px > 0.0 ? mix(line_inner.rgb, line_color.rgb, in_outer) : line_color.rgb;
 	ALBEDO = stroke;
 	ALPHA = line_alpha * hidden;
 	// Just short of the nearest depth: fails where the mask pass wrote the nearest.

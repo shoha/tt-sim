@@ -155,7 +155,7 @@ func test_thin_ring_is_the_canopy_brush_window() -> void:
 	brush._update_fade()
 	var radius := BrushTool.session_radius * BrushTool.FADE_RADIUS_FACTOR
 	assert_eq(
-		CanopyFade.brush_asked(), Vector4(3.0, 0.5, -2.0, radius), "ring centre, widened radius"
+		CanopyFade.brush_asked(), Vector4(3.0, 0.5, -2.0, radius), "ring center, widened radius"
 	)
 	brush.use_tool(ToolRegistry.find(BiomeTool.ID))
 	brush._update_fade()

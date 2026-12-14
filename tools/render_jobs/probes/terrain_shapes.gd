@@ -6,18 +6,18 @@ extends RefCounted
 ## tool's own tiers are HeightBrush.tier_goal, see jobs/sculpt_look.json, and there is no
 ## Paint tool yet), then refreshes the terrain, collision, plants and ground the way an edit
 ## does.
-## step.action picks what it does (positions are map XZ metres):
+## step.action picks what it does (positions are map XZ meters):
 ##   plateau {at, size, tiers, tier_m, inset, corner, lip, lip_width}  stacked flat tiers
 ##                         with sharp faces (a one-sample step): tier k is the rectangle
-##                         `size` centred on `at`, shrunk by inset * (k - 1) each side,
+##                         `size` centered on `at`, shrunk by inset * (k - 1) each side,
 ##                         corners rounded by `corner`, at height k * tier_m (default 1.524,
-##                         the 5 ft tier); its top edge rounds down by `lip` metres over
+##                         the 5 ft tier); its top edge rounds down by `lip` meters over
 ##                         `lip_width` (default 0: a square edge), the user's "slightly
 ##                         rounded top lip" (the Sculpt tool's tiers have their own).
 ##   hill {at, height, radius}   a round cosine hill added to the heights.
 ##   hollow {at, radius, depth}  a round pit with a sharp wall, `depth` below the ground.
 ##   path {surface, points, width, soft}  paints `surface` along the polyline, full weight
-##                         within width / 2 and falling to 0 over `soft` metres.
+##                         within width / 2 and falling to 0 over `soft` meters.
 ##   area {surface, rect, corner, soft}   paints `surface` over rect [x0, z0, x1, z1].
 ##   stats {area}          logs the automatic dressing over `area` ([x0, z0, x1, z1]): the
 ##                         shares of samples by rule weight, from TerrainRules (the CPU
@@ -86,10 +86,10 @@ static func _vec(value: Variant, fallback: Vector2) -> Vector2:
 	return fallback
 
 
-## Signed distance from `p` to a rectangle centred on `centre` with half size `half` and
+## Signed distance from `p` to a rectangle centered on `center` with half size `half` and
 ## corner radius `corner` (negative inside).
-static func _rect_distance(p: Vector2, centre: Vector2, half: Vector2, corner: float) -> float:
-	var q := (p - centre).abs() - half + Vector2(corner, corner)
+static func _rect_distance(p: Vector2, center: Vector2, half: Vector2, corner: float) -> float:
+	var q := (p - center).abs() - half + Vector2(corner, corner)
 	return Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0) - corner
 
 

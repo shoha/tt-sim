@@ -5,7 +5,7 @@ extends RefCounted
 ## beyond WindState.seed_id. The gust field here is the one wind_foliage_include.gdshaderinc
 ## evaluates on the GPU, term for term, so CPU consumers (particles, mills) and plants agree.
 
-## Gust front wavelengths in metres (shader: k1, k2, and the storm ripple k3).
+## Gust front wavelengths in meters (shader: k1, k2, and the storm ripple k3).
 const WAVELENGTH_A := 12.0
 const WAVELENGTH_B := 19.0
 const WAVELENGTH_C := 7.0

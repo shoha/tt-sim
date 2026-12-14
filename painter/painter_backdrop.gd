@@ -4,9 +4,9 @@ extends RefCounted
 ## The painted eye view's backdrop tones (card painter-eye-backdrop): the far hills, the near
 ## tree-line and the clouds painter_sky.gdshader draws at the eye (eye_on, set by EyeSky), every
 ## one drawn from the mood's own tones at the sun's elevation, so a dusk range is violet, a winter
-## one snow under a pale sky and a grimdark one heavy, with no colour of its own. Pure:
+## one snow under a pale sky and a grimdark one heavy, with no color of its own. Pure:
 ## PainterScene sets the result on the painted sky's material at every take, beside the gradient's
-## colours, so the backdrop follows the sun and the preset by the same events.
+## colors, so the backdrop follows the sun and the preset by the same events.
 ##
 ## The model is aerial perspective in the mood's air, mixed in OKLab. The near range is the ground
 ## a little into the haze, the middle range further in and on toward the sky, the far range the
@@ -15,7 +15,7 @@ extends RefCounted
 ## lifts toward the sun. A cloud's lit top is the horizon pulled toward the sun as far as the sun
 ## is bright (cream at noon, gold at dusk, a dim silver at night); its underside is the sky turned
 ## toward the mood's shade hue (`shade-hue`, the hue the painted shade leans to everywhere else).
-## A grey sky is a clouded one: the share of the sky holding a bank grows as the sky's chroma
+## A gray sky is a clouded one: the share of the sky holding a bank grows as the sky's chroma
 ## falls (grimdark's overcast, winter's pale sky), so no mood needs a number of its own.
 
 ## How far each range is pulled into the haze (near, middle) and from there toward the sky
@@ -43,14 +43,14 @@ const SHADE_LIFT := 0.02
 const SHADE_KEEP := 0.6
 const SHADE_CHROMA := 0.01
 const SHADE_TURN := 0.6
-## The cloud cover at a grey sky and at a vivid one, and the sky chroma of each end.
-const COVER_GREY := 0.85
+## The cloud cover at a gray sky and at a vivid one, and the sky chroma of each end.
+const COVER_GRAY := 0.85
 const COVER_VIVID := 0.5
-const CHROMA_GREY := 0.02
+const CHROMA_GRAY := 0.02
 const CHROMA_VIVID := 0.08
 
 
-## The backdrop's shader uniforms (painter_sky.gdshader's `eye` group colours and cloud_cover) for
+## The backdrop's shader uniforms (painter_sky.gdshader's `eye` group colors and cloud_cover) for
 ## `mood` of the compiled `sheet` at a sun `elevation` degrees above the horizon.
 static func uniforms(sheet: Dictionary, mood: String, elevation: float) -> Dictionary:
 	var ground := PainterSheet.tone_lch(sheet, mood, "ground", elevation)
@@ -80,7 +80,7 @@ static func uniforms(sheet: Dictionary, mood: String, elevation: float) -> Dicti
 		sky.y * SHADE_KEEP + SHADE_CHROMA,
 		fposmod(sky.z + turn * SHADE_TURN, 360.0)
 	)
-	var vivid := smoothstep(CHROMA_GREY, CHROMA_VIVID, sky.y)
+	var vivid := smoothstep(CHROMA_GRAY, CHROMA_VIVID, sky.y)
 	return {
 		&"hill_far_color": PainterSheet.color_of_lch(far),
 		&"hill_mid_color": PainterSheet.color_of_lch(mid),
@@ -89,11 +89,11 @@ static func uniforms(sheet: Dictionary, mood: String, elevation: float) -> Dicti
 		&"hill_lit_color": PainterSheet.color_of_lch(lit),
 		&"cloud_light_color": PainterSheet.color_of_lch(cloud_light),
 		&"cloud_shade_color": PainterSheet.color_of_lch(cloud_shade),
-		&"cloud_cover": lerpf(COVER_GREY, COVER_VIVID, vivid),
+		&"cloud_cover": lerpf(COVER_GRAY, COVER_VIVID, vivid),
 	}
 
 
-## The OKLab mix of two OKLCH colours, as OKLCH (a near-grey end lends no hue).
+## The OKLab mix of two OKLCH colors, as OKLCH (a near-gray end lends no hue).
 static func mix(a: Vector3, b: Vector3, t: float) -> Vector3:
 	var lab := PainterSheet.oklab_of(a).lerp(PainterSheet.oklab_of(b), t)
 	var chroma := Vector2(lab.y, lab.z).length()

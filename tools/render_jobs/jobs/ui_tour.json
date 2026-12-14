@@ -40,7 +40,7 @@
    {"op": "capture", "name": "{value}_title_night", "desc": "{value}: the title in the night mood, Moonwell (outdoor_night) selected: moonlit periwinkle over a lavender horizon, light enough that the paper reads as lit; the ink wordmark, tools and headings still read; Moonwell in the panel"},
    {"op": "call", "script": "res://tools/render_jobs/probes/backdrop.gd", "action": "empty"},
    {"op": "wait", "s": 1.6},
-   {"op": "capture", "name": "{value}_title_empty", "desc": "{value}: the title over an empty library: Host stays the fill (Open a room; add maps there), and New map is the only card, larger and centred, its paper face with one ink plus, Make your first map: generate a place, or bring one in from Blender, Generate and Import...; no panel, the grid takes the width"},
+   {"op": "capture", "name": "{value}_title_empty", "desc": "{value}: the title over an empty library: Host stays the fill (Open a room; add maps there), and New map is the only card, larger and centered, its paper face with one ink plus, Make your first map: generate a place, or bring one in from Blender, Generate and Import...; no panel, the grid takes the width"},
    {"op": "call", "script": "res://tools/render_jobs/probes/backdrop.gd", "action": "restore"},
    {"op": "wait", "s": 1.6},
    {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "focus", "target": "title_play"},
@@ -110,7 +110,7 @@
    {"op": "call", "script": "res://tools/render_jobs/probes/ui_room.gd", "action": "close_room"},
    {"op": "call", "script": "res://tools/render_jobs/probes/ui_room.gd", "action": "host_room", "shelf": false},
    {"op": "wait", "s": 2.0},
-   {"op": "capture", "name": "{value}_room_no_map", "desc": "{value}: the GM's room with no map at all, as after Host a session: the default sky, an empty shelf, and in the centre a gradient placeholder over what the shelf is for, with Add a map as the screen's one fill (staged)"},
+   {"op": "capture", "name": "{value}_room_no_map", "desc": "{value}: the GM's room with no map at all, as after Host a session: the default sky, an empty shelf, and in the center a gradient placeholder over what the shelf is for, with Add a map as the screen's one fill (staged)"},
    {"op": "call", "script": "res://tools/render_jobs/probes/ui_room.gd", "action": "add_map"},
    {"op": "wait", "s": 1.2},
    {"op": "capture", "name": "{value}_room_add_map", "desc": "{value}: the Add a map picker over the empty room (the library, Mossy Hollow among the maps)"},
@@ -324,7 +324,7 @@
   {"op": "expand", "values": ["sky", "color", "weather", "water", "film", "world"], "template": [
    {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "drawer", "which": "visuals", "pane": "{value}"},
    {"op": "wait", "s": 1.0},
-   {"op": "capture", "name": "1280x720_visuals_{value}", "desc": "1280x720 (Auto 1.40): the Visuals drawer on its {value} pane, nothing changed: every slider row stacked, its label on a line of its own over a full-width slider; a toggle row (Sky's Fog, Color's Glow) with its check off has its slider drawn off (grey fill and knob), its label line the height of a plain row's; Sky and Color each end their heading with the one eraser (undo every change to the look), and Sky's tiles are captioned Sky picture, not Sky again"}
+   {"op": "capture", "name": "1280x720_visuals_{value}", "desc": "1280x720 (Auto 1.40): the Visuals drawer on its {value} pane, nothing changed: every slider row stacked, its label on a line of its own over a full-width slider; a toggle row (Sky's Fog, Color's Glow) with its check off has its slider drawn off (gray fill and knob), its label line the height of a plain row's; Sky and Color each end their heading with the one eraser (undo every change to the look), and Sky's tiles are captioned Sky picture, not Sky again"}
   ]},
   {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "drawer", "which": "visuals", "pane": "sky"},
   {"op": "wait", "s": 0.8},
@@ -360,7 +360,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/backdrop.gd", "action": "stage", "folder": "_ui_tour_room"},
   {"op": "call", "script": "res://tools/render_jobs/probes/backdrop.gd", "action": "fade", "from": "golden_hour", "to": "night", "at": 0.37},
   {"op": "wait", "s": 0.3},
-  {"op": "capture", "name": "fade_golden_night_037", "desc": "A change of light held part way: Moonwell (night) clicked over Lantern Bay (golden hour), held at 0.37 of the 0.6 s change. The gradient's stops mix in OKLCH, so the sky passes through rose and violet, never grey"},
+  {"op": "capture", "name": "fade_golden_night_037", "desc": "A change of light held part way: Moonwell (night) clicked over Lantern Bay (golden hour), held at 0.37 of the 0.6 s change. The gradient's stops mix in OKLCH, so the sky passes through rose and violet, never gray"},
   {"op": "call", "script": "res://tools/render_jobs/probes/backdrop.gd", "action": "fade", "from": "golden_hour", "to": "night", "at": 0.7},
   {"op": "wait", "s": 0.3},
   {"op": "capture", "name": "fade_golden_night_070", "desc": "The same change held at 0.7"},

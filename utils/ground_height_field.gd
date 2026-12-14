@@ -45,7 +45,7 @@ extends RefCounted
 ## GridOverlay.GROUND_TOLERANCE_M (0.2 m); at 0.5 m River's worst was 0.094 m and at 1 m
 ## 0.24 m (0.15 % of points past the tolerance). Rays cost about 2.3 us each there.
 
-## Sample spacing (metres, map frame) for a GLB map's ground.
+## Sample spacing (meters, map frame) for a GLB map's ground.
 const SPACING_M := 0.25
 ## Most samples a GLB map's ground takes; a bigger map spaces them wider (grid_for_bounds).
 const MAX_SAMPLES := 65536

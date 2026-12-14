@@ -16,13 +16,13 @@
 
 namespace terra {
 
-// Water rules, in metres (the opinionated constants of the slice).
+// Water rules, in meters (the opinionated constants of the slice).
 constexpr double RIVER_DS = 0.25; // arc spacing of a river's level profile
 constexpr double RIVER_FREEBOARD = 0.15; // level under the drawn ground
 constexpr double FALL_MIN = 0.75; // a step of at least this between reaches is a fall record
 // Card terraform-p2-bridge: river levels are flat reaches, so every reach converts to one flat
 // WaterBody exactly. The level lattice; a step under the dead band drops onto the level below it;
-// a reach shorter than MIN_REACH_M merges into the neighbour it differs from least.
+// a reach shorter than MIN_REACH_M merges into the neighbor it differs from least.
 // Card terraform-p2-reaches: the dead band scales with the slope, so a long even slope reads as a
 // few long pools with lively riffles between rather than a ladder of 0.25 m steps. The river is
 // split into sections at its fall-sized steps (the pinned falls, the join); each section's dead
@@ -56,11 +56,11 @@ constexpr double GAP_M = 4.0;
 // the finished river bridges it, instead of showing a fall there until the pen crosses it.
 constexpr double AHEAD_BACK_M = 1.5;
 // The drawn river's flow slot (d[2]) at or under this tags a held frame's look-ahead: its reach is
-// AHEAD_TAG - d[2] map metres (a saved map's slot is 1, 0 or -1, never a look-ahead).
+// AHEAD_TAG - d[2] map meters (a saved map's slot is 1, 0 or -1, never a look-ahead).
 constexpr float AHEAD_TAG = -100.0f;
 // A held river whose pen is on a falling face (held_face, round 2 of card held-today, board 174: the
 // brush stays at the terrain's level): the line's last points lie down a face that started within
-// FACE_MAX_M behind the tip, falling FACE_SLOPE or more per metre, FACE_MIN_DROP_M or more already,
+// FACE_MAX_M behind the tip, falling FACE_SLOPE or more per meter, FACE_MIN_DROP_M or more already,
 // and either the ground FACE_PEEK_M on past the tip still falls at FACE_SLOPE or the tip is less than
 // FACE_FOOT_M past the face's foot. The held solve then ends the line at the face's top (its lip), so
 // no fall foot and no pool is carved or shown at an in-between bottom on the face, nor a shallow foot
@@ -122,9 +122,9 @@ constexpr double CHUTE_SLOPE = 0.3;
 // lone 1.5 m Sculpt Tier ledge was a chute, its ramp and banked fill a slope of raised meadow 1.3 m
 // high below the lip). A step of FALL_MIN up to CHUTE_MAX_M is a fall record when the ground under
 // the course (after the gap fill, so a ledge with raised ground within GAP_M is the gap rule's) is
-// that steep somewhere within FALL_RUN of the step's shared point: its fall per metre over
+// that steep somewhere within FALL_RUN of the step's shared point: its fall per meter over
 // STEEP_STEP_WINDOW_M of arc is STEEP_STEP_SLOPE or more. A Sculpt Tier face (74 degrees, softened
-// over a metre) reads about 1.27 per metre of its height (0.95 for a 0.75 m tier, 1.96 for 1.5 m);
+// over a meter) reads about 1.27 per meter of its height (0.95 for a 0.75 m tier, 1.96 for 1.5 m);
 // the even slopes the reaches rule gathers into chutes read their own slope (0.15 to 0.25 in the
 // tests, 0.2 in the corpus). 0.8 (39 degrees) keeps a FALL_MIN tier a fall with margin and any
 // hillside under it a chute.
@@ -144,7 +144,7 @@ inline double chute_run(double drop, double room) {
 // minimum is gated on the ramp's line, and beside a ramp and over CHUTE_SHOULDER_M of arc above it
 // (the bend's downhill bank stood 0.10 m under the upper level there) the bank's fill holds a
 // shoulder at the line plus 0.08 m out to CHUTE_SHOULDER_M past the water (WaterGeometry
-// .RIVER_BANK_M, the field's bank reach, plus a quarter metre) before it falls away; elsewhere the
+// .RIVER_BANK_M, the field's bank reach, plus a quarter meter) before it falls away; elsewhere the
 // fill's shoulder stays BANK_SHOULDER_M. A moved chute line dirties that much more arc above it.
 constexpr double BANK_SHOULDER_M = 0.25;
 constexpr double CHUTE_SHOULDER_M = 1.25;
@@ -192,7 +192,7 @@ struct River {
 	std::vector<float> fill;
 	bool flipped = false; // l runs against the drawn order (a kind 4 course only)
 	bool anchored = false; // kind 18: reaches built from the pressed end (solve_river)
-	// A held frame's look-ahead (card held-today): the reach (map metres) the gap fill reads past the
+	// A held frame's look-ahead (card held-today): the reach (map meters) the gap fill reads past the
 	// line's end along its end direction, 0 for none (every settled river); see AHEAD_BACK_M.
 	double ahead = 0.0;
 	// Whether the look-ahead changed this solve (a gap at the tip filled that the line alone leaves).
@@ -346,7 +346,7 @@ void water_geometry(Water &w, const std::vector<const Prim *> &rivers, const std
 		const Grid &g, Water *old = nullptr);
 /// A drawn line (count xz pairs, kind 18) conditioned by the windowed smoother: points closer than
 /// 0.1 m dropped, pointer curls cut out (trim_curls), resampled every 0.5 m from the start, each fit
-/// point the centre of a local penalised least squares over COND_WIN samples either side (only the
+/// point the center of a local penalized least squares over COND_WIN samples either side (only the
 /// line's true ends pinned), a bend pass raising the weight where the fit bends tighter than 1.5
 /// widths, every point held within half a half-width of the drawn line, then stations every
 /// COND_STATION_M from the start with every chord held within that cap (hold_chords). A station
@@ -372,9 +372,9 @@ void solve_river(River &r, const Grid &g, const float *H0, double recv_level);
 /// The level of a river at the arc point nearest (x, z).
 double river_level_at(const River &r, double x, double z);
 /// WaterCarve.fall_profile (HeightBrush.soft_tier_offset with the fall's harder lip): how far a fall's
-/// face has dropped `x` metres past its lip, of `drop` in all.
+/// face has dropped `x` meters past its lip, of `drop` in all.
 double fall_profile(double x, double drop);
-/// The carve's level line `x` metres past a fall's lip from `top` into `bottom` over a channel
+/// The carve's level line `x` meters past a fall's lip from `top` into `bottom` over a channel
 /// `depth` deep: WaterCarve.fall_shape's bank (today's soft lip, the curve the painted curtain follows):
 /// `top` at and before the lip, then down the profile of the rise to the plunge bed, never under
 /// `bottom`. Sets `run` to the profile's run (past it the line is `bottom`).
@@ -410,7 +410,7 @@ struct Wall {
 
 // The line kinds' shared maths (terra_paths.cpp).
 /// A primitive's points after `skip` header floats, Chaikin-rounded `rounding` times and
-/// resampled every `ds` metres.
+/// resampled every `ds` meters.
 void line_from(const Prim &prim, int skip, double ds, Line &out, int rounding = 0);
 /// The window mean of v over +-half samples (fixed order, clamped at the ends).
 std::vector<double> window_mean(const std::vector<double> &v, int half);
@@ -462,7 +462,7 @@ void smooth_passes(const Grid &g, const Rect &r, const float *Hraw, const float 
 
 /// Slope in degrees over a rect (reach SLOPE_R).
 void slope_rect(const Grid &g, const Rect &r, const float *H2, float *SL);
-/// Distance in metres to the nearest sample with mask != 0, capped (reach = cap): an exact
+/// Distance in meters to the nearest sample with mask != 0, capped (reach = cap): an exact
 /// two-pass transform over the rect grown by the cap.
 void edt_rect(const Grid &g, const Rect &r, const uint8_t *mask, int cap, float *dist);
 
@@ -493,7 +493,7 @@ enum Field {
 constexpr float NO_LEVEL = -1e9f;
 /// `rise` there: past every rise term's reach.
 constexpr double NO_RISE = 1e3;
-/// How far the bank field's wander moves a band's edge (metres), and the wander noise's two scales.
+/// How far the bank field's wander moves a band's edge (meters), and the wander noise's two scales.
 /// Part 2 of the card: the broad scale was 7 m, about a pond's width, so a pond's apron came out an
 /// even ring; at 4.5 m a pond's rim gets a lobe and a gap, and with the wider wander and the shore
 /// row's ceiling below zero, where the wander is low the grass reaches the water.

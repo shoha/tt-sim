@@ -32,7 +32,7 @@ extends RefCounted
 ## drawn. Off with WaterEdit.conditioning_enabled (the editor then does not call this);
 ## idempotent: once an end is inside the pond's water it has nothing to decide.
 
-## The most a pond is dug below the level its rim gives it to meet a stream end (metres).
+## The most a pond is dug below the level its rim gives it to meet a stream end (meters).
 const LEVEL_BAND_M := 0.6
 ## The guard drops joins that remove no event when the concerned bodies report any (a join that
 ## changes nothing the field reports could still change what a later pond finds: measured, 2 of
@@ -67,7 +67,7 @@ static func fit_level(doc: MapDocument, pond: WaterBody, report: Dictionary) -> 
 ## The stream ends beside pond `pond` (in `doc.water_bodies` at its final level, its basin already
 ## carved into `doc.heights`) joined or said (rules 2 and 3 of the header): {"goals" (the carve
 ## of the joined strokes, merged, WaterCarve goals), "hints" (WaterHints records), "joined" (ends
-## joined), "moved" (the longest join, metres), "undone" (true when the guard dropped them),
+## joined), "moved" (the longest join, meters), "undone" (true when the guard dropped them),
 ## "guard" ({"before", "after"}: the guard's counts over the concerned bodies, scoped_counts();
 ## absent when nothing was joined)}. `doc`
 ## takes the connectors (new bodies; the stored ones are never touched) and the carve, so that the
@@ -117,8 +117,8 @@ static func join_ends(doc: MapDocument, pond: WaterBody) -> Dictionary:
 		out.joined += 1
 		out.moved = maxf(float(out.moved), float(decision.displacement))
 		joined_ends.append(end)
-		# What the connector's carve reaches is concerned too, whoever owns it (a neighbour's bank
-		# it undermines): the rectangle it lowered, in map metres, and a metre round it.
+		# What the connector's carve reaches is concerned too, whoever owns it (a neighbor's bank
+		# it undermines): the rectangle it lowered, in map meters, and a meter round it.
 		var cut: Rect2i = goals.rect
 		if cut.has_area():
 			var from := doc.sample_to_world(Vector2(cut.position))
@@ -177,7 +177,7 @@ static func scoped_counts(
 	return counts
 
 
-## Wet samples over 0.3 m deep with a dry neighbour (water standing proud of its shore: the steep
+## Wet samples over 0.3 m deep with a dry neighbor (water standing proud of its shore: the steep
 ## wall of a channel through a bank, the lip of a fall), the tests' "perched" metric. With `ids`
 ## or `near` only the samples those bodies own and those inside the map rectangles `near`.
 static func perched_count(field: WaterField, ids: Dictionary = {}, near: Array[Rect2] = []) -> int:

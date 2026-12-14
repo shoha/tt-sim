@@ -142,7 +142,7 @@ func _get_shortcut_data() -> Array:
 			"entries":
 			[
 				["Left-drag", "Move token"],
-				["Double-click", "Centre the camera on a token"],
+				["Double-click", "Center the camera on a token"],
 				["Right-click", "Actions (rename, duplicate, remove)"],
 				[InputProfile.label(&"rotate"), "Rotate token"],
 				[InputProfile.label(&"scale"), "Scale token"],

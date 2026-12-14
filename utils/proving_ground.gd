@@ -11,14 +11,14 @@ extends RefCounted
 ##   response and slope_min_deg show as rings, rocks gather at the steep foot);
 ## - a RIDGE in the north-east running north to south, up to about 45 degrees on its flanks and
 ##   3.4 m above the plain (the height curve, a tree line);
-## - a PATH BAND across the middle, a built surface two and a half metres wide (the fringe
-##   behaviour of plants at a path);
+## - a PATH BAND across the middle, a built surface two and a half meters wide (the fringe
+##   behavior of plants at a path);
 ## - a WATER CHANNEL along the south with its banks (the bank and emergent habits, the wet
 ##   curve);
 ## - a flat MEADOW between the path and the water, split into three painted DENSITY ZONES (full,
 ##   half and a fifth) from west to east.
 ##
-## build() returns the MapDocument; layout() names every region in world metres for the designer's
+## build() returns the MapDocument; layout() names every region in world meters for the designer's
 ## overlays and camera. Pure document work like NewMap.create (a worker thread may build it).
 ## Map and model: docs/systems/biome_designer.md.
 
@@ -34,7 +34,7 @@ const PATH_SOFT_M := 0.6
 const RIVER_HALF_WIDTH_M := 1.4
 const DENSITY_ZONES: Array[int] = [255, 128, 51]
 ## Region sizes and places as shares of the map's half extent.
-const DOME_CENTRE := Vector2(-0.5, -0.5)
+const DOME_CENTER := Vector2(-0.5, -0.5)
 const DOME_RADIUS := 0.4
 const RIDGE_X := 0.58
 const RIDGE_Z := Vector2(-0.92, -0.1)
@@ -74,7 +74,7 @@ static func build(biome_id: String, options: Dictionary = {}) -> MapDocument:
 	return doc
 
 
-## The named regions of the proving ground of `doc`, in map XZ metres: {"dome": {centre,
+## The named regions of the proving ground of `doc`, in map XZ meters: {"dome": {center,
 ## radius}, "ridge": {line, half_width, height}, "path": {line, width}, "river": {line,
 ## half_width}, "meadow": {rect}, "zones": [{rect, density}], "points": {name: Vector2} (places to
 ## aim the camera at)}.
@@ -104,12 +104,12 @@ static func layout(doc: MapDocument) -> Dictionary:
 		var from := meadow.position + Vector2(third * i, 0.0)
 		var area := Rect2(from, Vector2(third, meadow.size.y))
 		zones.append({"rect": area, "density": DENSITY_ZONES[i]})
-	var dome_centre := DOME_CENTRE * scale
+	var dome_center := DOME_CENTER * scale
 	var ridge_z := RIDGE_Z * scale
 	var ridge_top := Vector2(RIDGE_X * scale, ridge_z.x)
 	var ridge_bottom := Vector2(RIDGE_X * scale, ridge_z.y)
 	return {
-		"dome": {"centre": dome_centre, "radius": DOME_RADIUS * scale},
+		"dome": {"center": dome_center, "radius": DOME_RADIUS * scale},
 		"ridge":
 		{
 			"line": PackedVector2Array([ridge_top, ridge_bottom]),
@@ -122,18 +122,18 @@ static func layout(doc: MapDocument) -> Dictionary:
 		"zones": zones,
 		"points":
 		{
-			"dome": dome_centre,
-			"dome_foot": dome_centre + Vector2(DOME_RADIUS * scale * 0.8, 0.0),
+			"dome": dome_center,
+			"dome_foot": dome_center + Vector2(DOME_RADIUS * scale * 0.8, 0.0),
 			"ridge": Vector2(RIDGE_X * scale, (ridge_z.x + ridge_z.y) * 0.5),
 			"path": Vector2(0.0, PATH_Z * scale),
 			"river": river_line[1],
 			"meadow": meadow.get_center(),
-			"centre": Vector2.ZERO,
+			"center": Vector2.ZERO,
 		},
 	}
 
 
-## The slope in degrees the dome has at distance `r` from its centre (0 at the summit, 60 at the
+## The slope in degrees the dome has at distance `r` from its center (0 at the summit, 60 at the
 ## foot), for tests and the slope legend.
 static func dome_slope_deg(r: float, radius: float) -> float:
 	return DOME_FOOT_DEG * clampf(r / radius, 0.0, 1.0) if r < radius else 0.0
@@ -149,7 +149,7 @@ static func _shape(doc: MapDocument, regions: Dictionary) -> void:
 	StartingLandform.write_heights(
 		doc,
 		func(p: Vector2, h: float) -> float:
-			var r := p.distance_to(dome["centre"])
+			var r := p.distance_to(dome["center"])
 			var lift := 0.0
 			if r < float(dome["radius"]):
 				lift += (log(cos(k * float(dome["radius"]))) * -1.0 + log(cos(k * r))) / k

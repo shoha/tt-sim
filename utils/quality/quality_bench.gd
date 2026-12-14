@@ -61,7 +61,7 @@ const CAP_MS := 8000
 ## A developer's emulation knob (docs/PERFORMANCE.md "Quality presets"): the viewport is drawn
 ## at this many times the world render's size per axis, so a fast GPU pays a slow one's frame.
 const SCALE_ARG := "--quality-bench-scale="
-## The ground's side in metres and the foliage field's.
+## The ground's side in meters and the foliage field's.
 const GROUND_SIZE := 64.0
 const FIELD_SIZE := 52.0
 ## Foliage cards (three crossed quads each) and taller "trees" (the same, larger).
@@ -498,7 +498,7 @@ static func _card_arrays() -> Array:
 
 
 ## [param count] instance transforms (MultiMesh TRANSFORM_3D buffer layout) over the field,
-## [param low] to [param high] metres tall, a random yaw each.
+## [param low] to [param high] meters tall, a random yaw each.
 static func _instances(
 	rng: RandomNumberGenerator, count: int, low: float, high: float
 ) -> PackedFloat32Array:
@@ -526,7 +526,7 @@ static func _instances(
 	return buffer
 
 
-## A lit ground with colour, normal and roughness maps (made here, 256 px, mipmapped).
+## A lit ground with color, normal and roughness maps (made here, 256 px, mipmapped).
 static func _ground_material(rng: RandomNumberGenerator) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = _noise_texture(rng, Color(0.36, 0.5, 0.22), Color(0.55, 0.47, 0.3))

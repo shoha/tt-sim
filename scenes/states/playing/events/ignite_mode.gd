@@ -14,7 +14,7 @@ extends ToppleMode
 ##           through the line tools' gesture (LineGesture: capture, the live line to the
 ##           pointer, Esc or RMB dropping it and staying armed, the minimum length) and ribbon
 ##           (LineRibbon: the river's and the fire line's look in Start a fire's own hue,
-##           PATH_HUE, so the colour says which tool and the ribbon's shape which gesture). Its
+##           PATH_HUE, so the color says which tool and the ribbon's shape which gesture). Its
 ##           half-width is the brush size within TerrainEvent's 1-6 m (path_radius()). At rest
 ##           the ring at the half-width alone, as the River's and the Line of fire's: the chip's
 ##           words tell the shapes apart (a dash across it read as a no-entry sign, card F6c);
@@ -72,7 +72,7 @@ const HUE := "C"
 const REFUSED_HUE := {"tint": CollapseMode.REFUSED_TINT, "glow": CollapseMode.REFUSED_TINT}
 const REFUSED_FILL := {"alpha_up": 0.0, "alpha_down": 0.0}
 ## The forest spans of the line being drawn are found again at most this often (ms), and when
-## its length has changed by SPAN_REFRESH_M (metres).
+## its length has changed by SPAN_REFRESH_M (meters).
 const SPAN_REFRESH_MS := 200
 const SPAN_REFRESH_M := 0.5
 
@@ -84,13 +84,13 @@ var hue: String = HUE
 var gesture := LineGesture.new()
 
 ## The line being drawn's forest spans (FirePath.forest_spans along the live line, world
-## metres), the length they were found at, and when.
+## meters), the length they were found at, and when.
 var _spans := PackedVector2Array()
 var _spans_length := -1.0
 var _spans_msec := 0
 
 
-## The ring's colour and words while the ring holds a forest (`has_forest`) or not. Pure.
+## The ring's color and words while the ring holds a forest (`has_forest`) or not. Pure.
 static func ring_look(has_forest: bool) -> Dictionary:
 	if has_forest:
 		return {"tint": TINT, "text": IGNITE_TEXT}
@@ -140,7 +140,7 @@ func lay_style(stretch: int = Stretch.TREES) -> Dictionary:
 	return LineRibbon.lay_style(own, fill)
 
 
-## The style of a line `length` metres long drawn with forest spans `spans` (arc spans, as
+## The style of a line `length` meters long drawn with forest spans `spans` (arc spans, as
 ## FirePath.forest_spans), one ribbon: the TREES stretch's, the stretches between the spans
 ## its quiet_spans in the GROUND stretch's profile (the rails narrowing in and widening out
 ## along the arc, never a cut across the band); with no span at all the REFUSED stretch's.
@@ -193,12 +193,12 @@ func end(brush: BrushTool) -> void:
 	if not dragging:
 		return
 	dragging = false
-	if brush.editor == null or centre == Vector3.INF:
+	if brush.editor == null or center == Vector3.INF:
 		return
 	var editor := brush.editor
 	var radius := maxf(brush.get_radius(), reach) / _scale(brush)
 	reach = 0.0
-	var at := editor.to_map_xz(centre)
+	var at := editor.to_map_xz(center)
 	if FireSweep.burnable(editor.scatter, at, radius, editor.palette_root, 1).is_empty():
 		brush.refused.emit(TerrainEvents.NO_FOREST)
 		return
@@ -260,8 +260,8 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	if not dragging:
 		cursor.draw_ring(brush, look.tint, look.text, false)
 		return
-	cursor.draw_flat_ring(centre, stroke_radius(brush), look.tint)
-	var at := cursor.camera.unproject_position(centre)
+	cursor.draw_flat_ring(center, stroke_radius(brush), look.tint)
+	var at := cursor.camera.unproject_position(center)
 	cursor.canvas.draw_circle(at, 2.5, BrushCursor.SHADOW_COLOR)
 	cursor.canvas.draw_circle(at, 1.5, look.tint)
 
@@ -336,7 +336,7 @@ func _refresh_spans(brush: BrushTool) -> void:
 
 ## The Path's cursor: while drawn, its ribbon out to the pointer (path_style(): the forest spans
 ## and the ground between them in ochre, a path with no forest at all in chalk_soft), then the
-## ring with its chip in the tip's colour; at rest the ring at the half-width alone.
+## ring with its chip in the tip's color; at rest the ring at the half-width alone.
 func _draw_path(brush: BrushTool, cursor: BrushCursor) -> void:
 	if gesture.drawing and brush.editor != null:
 		var line := _live(brush)

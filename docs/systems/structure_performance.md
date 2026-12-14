@@ -19,7 +19,7 @@ size, median of 5 after a warm-up, 64 core structures:
 - Procgen `evaluate_structure` is about 60 percent of a build, so the largest remaining gain is in procgen
   (facade, layout and courtyard nodes), not in the host.
 - `StructurePaint.paint` is 15 to 20 percent of a build and `split_surface` about 10 percent, both
-  per-vertex GDScript loops that could be vectorised without changing output.
+  per-vertex GDScript loops that could be vectorized without changing output.
 
 ## The live drag preview
 
@@ -31,7 +31,7 @@ structure standing, and `keys_of` scales with the number of structures (0.36 ms 
 The real stall was feedback: the old code dropped the running build for every newer edit, so a build
 slower than the drag interval never landed. Over 4 s of drag at 10 Hz, `coaching_inn` landed 0 previews
 (a 4 s gap), `castle_keep` 8. Now the newest edit waits behind the running build, so they land 19 and 35
-times, with the longest gap 0.34 s and 0.31 s. A test fails on the old behaviour.
+times, with the longest gap 0.34 s and 0.31 s. A test fails on the old behavior.
 
 ## Load, instancing, materials, draw calls
 
@@ -71,7 +71,7 @@ Profiled (struct_perf2, job `struct_perf2_add`): of 2.3 s for 100 adds, `keys_of
 `request_region` 23 ms, the history and area work 11 ms. Two causes:
 
 - Each add re-sampled the ground under every standing structure, and every add changes the keys of the
-  dozen structures around it. `StructureGeometry.keys_memoised` (used by `AuthoredStructures.refresh`)
+  dozen structures around it. `StructureGeometry.keys_memoized` (used by `AuthoredStructures.refresh`)
   keeps each structure's key and its ground samples between refreshes. A hash of the heights, pond mask
   and every water body field (`ground_fingerprint`, 0.17 ms for a 97 m map) is part of the signature, so
   any ground edit invalidates it by content and no writer of those public fields has to bump a version
@@ -91,8 +91,8 @@ Job `tools/render_jobs/jobs/perf3_village.json`, probe `probes/structure_perf3.g
 cap), the 64 core recipes twice with an ornament mix (ivy, flower boxes, banner, vane, awning, sign),
 97 m map, 1920 by 1080, vsync off. Indicative only: GPU 37 to 42 percent busy before the run, a procgen
 agent running headless tests on the same machine, one run each (run-to-run spread of the small CPU
-numbers was about 1.7 times). Before = main at `ee56d459`; after = this branch up to the neighbour grid
-and the decor plan and install queue (the 8 m neighbour range came after the after run, see below).
+numbers was about 1.7 times). Before = main at `ee56d459`; after = this branch up to the neighbor grid
+and the decor plan and install queue (the 8 m neighbor range came after the after run, see below).
 
 | Measure | Before | After |
 |---|---|---|
@@ -108,23 +108,23 @@ and the decor plan and install queue (the 8 m neighbour range came after the aft
 | Add at 100 standing, main thread per add, median / max | 109 / 139 ms | 36 / 48 ms |
 | The 128th add / edit (turn) / removal, main ms | 150.7 / 71.9 / 171.5 | 39.5 / 31.8 / 61.0 |
 | The 129th add (refused at the cap) | 0.2 ms | 0.2 ms |
-| Landing of the 128th / of an edit | 1.7 s / 1.2 s | 1.9 s / 1.5 s (workers busy with the neighbours) |
+| Landing of the 128th / of an edit | 1.7 s / 1.2 s | 1.9 s / 1.5 s (workers busy with the neighbors) |
 | Hitch: 20 adds in 10 s at 100 standing: frames over 20 ms / over 33 ms / worst | 33 / 26 / 159.8 ms | 22 / 20 / 62.9 ms |
 | Consumers, all on screen: Wind.publish / 40 vanes / 2 mills | 43 us / 1.30 ms / 76 us | 25 us / 0.75 ms / 37 us |
 
 Ranked hotspots at village scale, by what a player feels:
 
 1. **Every add, edit and removal cost 90 to 170 ms on the main thread at 120 standing**, not the 2 to 8
-   ms of the second round (that job had no ornaments and fewer neighbours). `StructureDressing.neighbours`
+   ms of the second round (that job had no ornaments and fewer neighbors). `StructureDressing.neighbors`
    tested every structure against every other (14,400 pair tests, 91 ms measured in the render run) on
    every refresh, and `key_of` ran it again for each changed structure. Fixed: a uniform grid
-   (`neighbour_grid`, 8 m cells) and the list passed into `key_of`; a warm `keys_memoised` at 126
+   (`neighbor_grid`, 8 m cells) and the list passed into `key_of`; a warm `keys_memoized` at 126
    structures is 3.9 ms (was 93 to 97), a cold one 30 ms (was 390 to 470). Same lists, same order (test).
-2. **One add rebuilt about 19 neighbours.** A yard reads the footprints within `NEIGHBOUR_RANGE_M` (14 m)
+2. **One add rebuilt about 19 neighbors.** A yard reads the footprints within `NEIGHBOR_RANGE_M` (14 m)
    and the key includes them, so each add queued 19 builds of 40 to 130 ms; with four workers busy the
    main thread stays contended (the remaining 36 ms per add above is mostly that, not code on the main
-   thread). A yard reaches `REACH_MAX_M + NEIGHBOUR_CLEAR_M` = 7.5 m at most, so the range is now 8 m
-   (about 8 neighbours at 7.3 m spacing). Checked: a dense 8 by 8 village (8.5 m spacing) gives the
+   thread). A yard reaches `REACH_MAX_M + NEIGHBOR_CLEAR_M` = 7.5 m at most, so the range is now 8 m
+   (about 8 neighbors at 7.3 m spacing). Checked: a dense 8 by 8 village (8.5 m spacing) gives the
    same digest of every mesh and yard at 8 m and at 14 m. This came after the after run, so the table
    does not include it; the render job should be repeated for it.
 3. **Vanes: 32 us each when all stand on screen** (40 vanes 0.75 to 1.3 ms a frame; they only run on
@@ -137,7 +137,7 @@ Ranked hotspots at village scale, by what a player feels:
    of 1.5 ms per building was not met (5.9 to 4.5 ms). `AuthoredStructures.create(..., staged = true)`
    spreads them (not wired into `MapSourceLoader`, see below).
 6. `StructurePaint.paint` and `split_surface` (15 to 20 percent and 10 percent of a worker build):
-   not vectorised in this round (no budget left); the workers are not the felt cost.
+   not vectorized in this round (no budget left); the workers are not the felt cost.
 
 What changed in the code:
 
@@ -157,7 +157,7 @@ What changed in the code:
   wait for `pending_count() == 0`.
 - Hitch result: the worst frame while 20 structures were added fell from 160 to 63 ms and the frames
   over 20 ms from 33 to 22. It is not zero: the remaining hitches are the main thread waiting on the
-  allocator while four workers rebuild neighbours, and the add itself (36 ms).
+  allocator while four workers rebuild neighbors, and the add itself (36 ms).
 
 ## Fourth round: the staged load (perf4, 2026-10-31)
 
@@ -184,7 +184,7 @@ core recipes with ornament masks, 320 m map; indicative, the GPU was shared), tw
 Paint and split, kept (perf4): `StructurePaint.paint` with one palette (every structure; a street row's
 several palettes keep the per-vertex path `_paint_groups`) reads the palette, the mesh's role and kind tests and
 the height limits once per mesh and runs one tight loop per mode; `split_surface` finds each tag's material slot
-once, deals the triangles into per-role buckets in one pass and copies a role's vertices as runs of neighbours.
+once, deals the triangles into per-role buckets in one pass and copies a role's vertices as runs of neighbors.
 Output is byte-identical: `tests/unit/test_structure_paint_equal.gd` keeps the old implementations as the
 reference and compares every array of every mesh over the 100 structures and 72 prop draws (also with two
 palettes), and the pinned digests did not move. `build_one` on the main thread over those 172 builds, best of
@@ -228,18 +228,18 @@ parse is paid once there). The staged frames after `create` are unchanged within
 wind-dressed copies); warm 99.5 ms before, 76 and 74 ms after; 76 to 82 frames, median 22 to 26 ms
 (the 128 lots, unpinned machine).
 
-**Client download path.** `MapDownloadCoordinator._load_downloaded_map` now awaits the finalise, and
-`is_busy()` is true from the request until the downloaded map is built, finalised and its structures stand
+**Client download path.** `MapDownloadCoordinator._load_downloaded_map` now awaits the finalize, and
+`is_busy()` is true from the request until the downloaded map is built, finalized and its structures stand
 (a reset, a replaced request or a failure ends it). `LevelPlayLoader._play_level_async` waits right after the
 map step in `MapDownloadWait.wait_async` ("Downloading map..." on the loading bar) before it preloads models or
 sets any token down, so a client's tokens no longer land before the map exists or before the last roof has
 collision (before, the client spawned its tokens while the files were still coming). The structure wait
-inside the finalise is still bounded (`MAX_FRAMES`, 600); it now logs a warning when it hits the cap and then
+inside the finalize is still bounded (`MAX_FRAMES`, 600); it now logs a warning when it hits the cap and then
 makes the rest at once. The download itself is not time-limited by the wait: the streamer's failure
 signals, a level change or a reset end it, and the loader then goes on without the map as before.
-Tests: `test_map_download_wait.gd` (the wait ends with the finalise, before the first token; one
+Tests: `test_map_download_wait.gd` (the wait ends with the finalize, before the first token; one
 announcement; a superseded load drops), `test_map_download_coordinator.gd` (`is_busy` over download, load,
-finalise, reset, failure).
+finalize, reset, failure).
 
 **Live edits during the wait.** No gap: a client's `LiveEdits` service is made only after the structures
 stand (`start_live_edits`, last in `_finalize_map_loading`), so ops the host broadcasts earlier reach no

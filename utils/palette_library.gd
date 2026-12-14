@@ -55,7 +55,7 @@ const DEFAULT_WATER_SURFACES := PaletteFields.DEFAULT_WATER_SURFACES
 const MAX_FILE_BYTES := 4 * 1024 * 1024
 const MAX_ASSET_FILE_BYTES := PaletteAssetFiles.MAX_ASSET_FILE_BYTES
 ## At most this many individual warnings are printed per palette load; the rest are
-## summarised in one line so a badly broken file cannot flood the log.
+## summarized in one line so a badly broken file cannot flood the log.
 const MAX_WARNINGS_PRINTED := 20
 
 ## palette root -> validated palette (see validate_palette for the shape).
@@ -180,7 +180,7 @@ static func biome(biome_id: String, root: String = DEFAULT_ROOT) -> Dictionary:
 
 
 ## The species rules of one biome, in file order (large classes first, the order
-## treecube writes and a generator should honour), or [] for an unknown biome. Each rule
+## treecube writes and a generator should honor), or [] for an unknown biome. Each rule
 ## also carries `height_m` and `width_m`, the tallest and widest of its assets (manifest
 ## dimensions_m y, and the larger of x and z; 0 when none is known), which
 ## ScatterGround.role_of and GroundSnap.footing_radius read.

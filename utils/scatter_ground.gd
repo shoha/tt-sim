@@ -40,7 +40,7 @@ extends RefCounted
 ## Legibility (P3-7). Terraces under forest: trees (ROLE_TREE) keep back from tier faces and
 ## lips, and shrubs (ROLE_SHRUB) a little, so a GM sees the rock step and the edge of each
 ## top instead of an unbroken canopy (the rock rule already keeps plants off the face itself,
-## but a trunk a metre from the lip spreads its crown over the whole step). The measure is
+## but a trunk a meter from the lip spreads its crown over the whole step). The measure is
 ## face proximity: the steepness nearby (TerrainRules' 1.5 m box mean of the slope tail)
 ## box-averaged again over FACE_NEAR_RADIUS_M, so it fades out smoothly about 3.5 m from a
 ## face and grows where faces gather (a corner, a stack of tiers). Paths under tall cover:
@@ -62,7 +62,7 @@ const ROLE_ROCK := 1
 const ROLE_TREE := 2
 const ROLE_SHRUB := 3
 const ROLE_TALL_COVER := 4
-## Ground cover whose tallest asset stands at least this high (metres, the rule's height_m,
+## Ground cover whose tallest asset stands at least this high (meters, the rule's height_m,
 ## PaletteLibrary.species) is tall cover: the savanna's dry and seed grass, reeds, and the
 ## badlands' barrel cactus. Flowers never are, however tall (the meadow's lavender, 0.82 m):
 ## flowered verges, user 2026-10-14.
@@ -77,9 +77,9 @@ const TALL_COVER_M := 0.75
 ## their tall grass. Ferns (size class small) stay short cover.
 const GRASS_TALL_COVER_M := 0.34
 const GRASS_KIND := "grass"
-## Path fringe: half-width (metres) of the box mean of the built weight, and the smoothstep
-## over which it clears tall cover and shrubs: beside a road about a metre is clear and the
-## rest thins out by 1.5 m (tall grass leans a metre over the ground it stands on as the
+## Path fringe: half-width (meters) of the box mean of the built weight, and the smoothstep
+## over which it clears tall cover and shrubs: beside a road about a meter is clear and the
+## rest thins out by 1.5 m (tall grass leans a meter over the ground it stands on as the
 ## camera sees it). Judged at the game camera on a grassland meadow (P3-7 renders).
 const FRINGE_RADIUS_M := 1.5
 const FRINGE_START := 0.02
@@ -91,18 +91,18 @@ const FRINGE_FULL := 0.2
 ## becomes at least the excess) at that share of its bed density, still through its own
 ## pattern: a loose, broken band of the biome's own flowers along a road where the grass has
 ## thinned, not a planted border. The gather is strong because a new map's cover is light
-## (NewMap: 0.14 at the centre to 0.6 at the edge) and ground cover answers it late
-## (ScatterPlan.DENSITY_RESPONSE): times 1.3 left a road through the centre with one more
+## (NewMap: 0.14 at the center to 0.6 at the edge) and ground cover answers it late
+## (ScatterPlan.DENSITY_RESPONSE): times 1.3 left a road through the center with one more
 ## poppy; times 9 with a fill of 0.3 packed the meadow's verge into a planted border, and
 ## times 4 with 0.1 left it two beds. Times 6 brings the verge to the excess from a painted
 ## 0.17 up (a Thin pass below that still thins it) and a fill of 0.15 keeps it loose. Judged
 ## at the game camera on grassland and alpine meadow roads (path_shoulder_look).
 const FLOWER_VERGE_GATHER := 5.0
 const FLOWER_VERGE_FILL := 0.15
-## Face proximity: half-width (metres) of the second box mean over the steepness nearby, and
+## Face proximity: half-width (meters) of the second box mean over the steepness nearby, and
 ## the smoothstep over which it clears trees and shrubs. Along a straight tier face the
-## proximity is about 0.14 at the face, 0.08 two metres out and 0 by 3.7 m: trees are gone
-## within about two metres of a face and thin out to three; shrubs only within about one.
+## proximity is about 0.14 at the face, 0.08 two meters out and 0 by 3.7 m: trees are gone
+## within about two meters of a face and thin out to three; shrubs only within about one.
 ## Judged at the game camera on forest terraces (P3-7 renders).
 const FACE_NEAR_RADIUS_M := 2.0
 const TREE_FACE_START := 0.02
@@ -117,13 +117,13 @@ const SCREE_THIN := 0.5
 ## smoothstep(PAVED_CLEAR_START, PAVED_CLEAR_FULL, paved share), not in proportion. The
 ## ground shader height-blends a 0.75 road so it reads as road with a few grass blades, and
 ## a linear response left a quarter of the tall grass standing in its middle (P3-6 look
-## pass), and tall grass rooted on the shoulder (0.1..0.5 kept most of it) hid a metre-wide
+## pass), and tall grass rooted on the shoulder (0.1..0.5 kept most of it) hid a meter-wide
 ## path from the game camera; the faintest fringe of a stroke still keeps its plants, so a
 ## path's edge stays soft.
 const PAVED_CLEAR_START := 0.05
 const PAVED_CLEAR_FULL := 0.4
 ## Water (P4-3, see the header). Role bits a species' ScatterPlan ground_role carries on top
-## of its ROLE_* (plan_role): EDGE_BANK favours the wet bank (willow, poplar, ferns),
+## of its ROLE_* (plan_role): EDGE_BANK favors the wet bank (willow, poplar, ferns),
 ## EDGE_EMERGENT may also stand in shallow water (reeds, rushes). ROLE_BITS masks them off.
 const ROLE_BITS := 7
 const EDGE_BANK := 8
@@ -155,7 +155,7 @@ const FLOWER_SHORE_THIN := 0.5
 ## by a held stroke's give-way too (held_shore_clear): flowers (1 - FLOWER_SHORE_THIN) stay, shrubs
 ## (SHRUB_SHORE_KEEP) go.
 const HELD_SHORE_KEEP := 0.4
-## The held give-way's depth (metres) over which a plant's vertex, or a solid whole, gives way to
+## The held give-way's depth (meters) over which a plant's vertex, or a solid whole, gives way to
 ## the arriving water (live_water_hide.gdshaderinc LIVE_WATER_GIVE_DEPTH; held_solid_keep()).
 const LIVE_GIVE_DEPTH_M := 0.08
 ## Species kind the flower thinning applies to, and the role bit it sets.
@@ -346,7 +346,7 @@ static func sampler(
 
 ## What the water leaves of a species of plan role `role` (plan_role(): ROLE_* plus the
 ## water bits) at a point with wet dressing `water` (WaterDressing.sample(): bed weight,
-## shore weight, depth metres); see the header. Above 1 where an edge species gathers.
+## shore weight, depth meters); see the header. Above 1 where an edge species gathers.
 static func wet_factor(role: int, water: Vector3) -> float:
 	var bed := water.x
 	var shore := water.y
@@ -396,7 +396,7 @@ static func held_wet_keep(role: int, bed: float, shore: float) -> float:
 
 
 ## The scale a still solid (rock, log, litter) of plan role `role` keeps under a held stroke at wet
-## dressing `bed`, `shore` with the water `depth` metres deep at its origin (the CPU twin of
+## dressing `bed`, `shore` with the water `depth` meters deep at its origin (the CPU twin of
 ## live_solid_keep at full strength; tests): the finished rule's bed keep, but only once the water
 ## stands there (the plants' give-way's depth ease), so a solid ahead of the water or on a film
 ## stands; times its sand ring keep (card river-sketch6: a rock the ring clears sinks as the held
@@ -413,7 +413,7 @@ static func shore_clear_of(rule: Dictionary) -> float:
 	return held_shore_clear(plan_role(rule))
 
 
-## The mass shoulder (map metres) of the species rule `rule`: its clump's shoulder_m when it grows
+## The mass shoulder (map meters) of the species rule `rule`: its clump's shoulder_m when it grows
 ## in masses (ScatterMass.shoulder_keep stands each tuft back that far from where its ground thins),
 ## else 0. A held Water stroke's give-way stands the species back as far (live_wet_keep).
 static func shoulder_of(rule: Dictionary) -> float:
@@ -425,7 +425,7 @@ static func shoulder_of(rule: Dictionary) -> float:
 
 ## Sets the held give-way's per-node rules of a species (AuthoredScatter's record `species`) on
 ## its chunk node `node` (shaders/live_water_hide.gdshaderinc): the sand ring's clear and the mass
-## shoulder, the latter in world metres (the node's scale), so the hold folds what the finished
+## shoulder, the latter in world meters (the node's scale), so the hold folds what the finished
 ## scatter drops.
 static func set_live_rules(node: GeometryInstance3D, species: Dictionary) -> void:
 	var clear: float = species.get("shore_clear", 1.0)

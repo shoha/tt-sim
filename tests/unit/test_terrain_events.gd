@@ -6,7 +6,7 @@ extends GutTest
 ## collapse and a forest fall; the event's bytes reach the client's service (as
 ## NetworkGameSync would hand them over) and both boards play it: the bridge hidden behind its
 ## falling pieces, the trees hidden in their chunks behind toppling stand-ins. Only once it has
-## played does the GM's side make the map change, one history entry labelled for the event,
+## played does the GM's side make the map change, one history entry labeled for the event,
 ## which reaches the client as an op; the maps then match. An undo restores the trees without
 ## playing anything, and a late joiner gets only the ops.
 
@@ -21,7 +21,7 @@ const RIVER: Array[Vector2] = [Vector2(8, -20), Vector2(9, 0), Vector2(10, 20)]
 ## takes (WorkerThreadPool jobs) grow with a slower, narrower machine, so a frame cap fails a
 ## slow CI runner (the measurements are at test_live_map_edits.gd's SETTLE_S).
 const SETTLE_S := 45.0
-const FALL_CENTRE := Vector2(-9.0, 6.0)
+const FALL_CENTER := Vector2(-9.0, 6.0)
 const FALL_RADIUS := 5.0
 
 
@@ -204,12 +204,12 @@ func test_a_bridge_collapse_and_a_forest_fall_play_on_every_board_then_change_th
 	_same(gm, client, "after the collapse")
 
 	# The forest.
-	var gm_trees := ForestFall.trees_near(gm.edits.editor.scatter, FALL_CENTRE, FALL_RADIUS)
+	var gm_trees := ForestFall.trees_near(gm.edits.editor.scatter, FALL_CENTER, FALL_RADIUS)
 	assert_gt(gm_trees.size(), 2, "trees stand where the forest falls")
 	# Topple's cursor marks exactly the trees the fall takes, a spot on the ground at each
 	# tree's foot, inside the ring.
 	var editor := gm.edits.editor
-	var at := editor.to_world(Vector3(FALL_CENTRE.x, 0.0, FALL_CENTRE.y))
+	var at := editor.to_world(Vector3(FALL_CENTER.x, 0.0, FALL_CENTER.y))
 	var ring := FALL_RADIUS * editor.map_scale()
 	var marks := ToppleMode.base_marks(editor, at, ring)
 	assert_eq(marks.size(), gm_trees.size(), "one mark per tree that falls")
@@ -222,21 +222,21 @@ func test_a_bridge_collapse_and_a_forest_fall_play_on_every_board_then_change_th
 	gm.edits.history.recorded.connect(
 		func(entry: Dictionary) -> void: labels.append([entry.label, entry.get("preset", 0)])
 	)
-	var fall := TerrainEvent.forest_fall(FALL_CENTRE, FALL_RADIUS, 21)
+	var fall := TerrainEvent.forest_fall(FALL_CENTER, FALL_RADIUS, 21)
 	assert_eq(gm.edits.events.start(fall), "")
 	assert_eq(client.edits.events.active_count(), 1)
 	_advance([gm, client], 1.0)
 	assert_eq(gm.edits.op_log.size(), 1, "no op while the trees fall")
 	_advance([gm, client], fall.duration_s)
 	var topple := EventPresets.TOPPLE_LABEL
-	assert_eq(labels, [[topple, TerrainEvent.Kind.FOREST_FALL]], "labelled as its tile")
+	assert_eq(labels, [[topple, TerrainEvent.Kind.FOREST_FALL]], "labeled as its tile")
 	assert_eq(announced.client.back(), TerrainEvent.Kind.FOREST_FALL)
 	assert_eq(announced.gm, [], "never on the GM's side")
 	await _settle([gm, client], "the fall")
 	assert_eq(gm.edits.op_log.size(), 2)
 	assert_eq(client.edits.op_log.size(), 2)
 	for copy: Copy in [gm, client]:
-		var left := ForestFall.trees_near(copy.edits.editor.scatter, FALL_CENTRE, FALL_RADIUS)
+		var left := ForestFall.trees_near(copy.edits.editor.scatter, FALL_CENTER, FALL_RADIUS)
 		assert_eq(left.size(), 0, "no tree stands where the forest fell")
 	_same(gm, client, "after the fall")
 
@@ -245,7 +245,7 @@ func test_a_bridge_collapse_and_a_forest_fall_play_on_every_board_then_change_th
 	assert_eq(gm.edits.events.active_count(), 0, "an undo plays no effect")
 	await _settle([gm, client], "the undo")
 	assert_eq(client.edits.events.active_count(), 0)
-	var back := ForestFall.trees_near(gm.edits.editor.scatter, FALL_CENTRE, FALL_RADIUS)
+	var back := ForestFall.trees_near(gm.edits.editor.scatter, FALL_CENTER, FALL_RADIUS)
 	assert_eq(back.size(), gm_trees.size(), "the undo stands every tree up again")
 	_same(gm, client, "after the undo")
 
@@ -260,7 +260,7 @@ func test_a_bridge_collapse_and_a_forest_fall_play_on_every_board_then_change_th
 	_same(gm, joiner, "late joiner")
 
 	# Another table's event, or bytes that are no event, play nothing.
-	var other := TerrainEvent.forest_fall(FALL_CENTRE, FALL_RADIUS, 1)
+	var other := TerrainEvent.forest_fall(FALL_CENTER, FALL_RADIUS, 1)
 	other.table_key = key + 2
 	client.edits.events.receive(other.encode())
 	client.edits.events.receive(PackedByteArray([1, 2, 3]))

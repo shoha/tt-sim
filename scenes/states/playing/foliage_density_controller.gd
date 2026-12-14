@@ -18,7 +18,7 @@ extends RefCounted
 ## scatter, ScatterRows.instance_order for an authored map's, both deterministic and seeded by the
 ## chunk's name), so a prefix of it is a spatially even sample and a thinner draw keeps the
 ## instances of a fuller one. The same instances stay while the camera zooms (no shimmer); the
-## fraction moves in 1/STEPS steps over six metres of camera size, so a step drops about three
+## fraction moves in 1/STEPS steps over six meters of camera size, so a step drops about three
 ## percent of the ground cover, scattered over every chunk at once, while the zoom itself moves.
 ##
 ## Only ground cover is thinned: trees, bushes, rocks and a structure's decor are drawn in full at
@@ -30,7 +30,7 @@ extends RefCounted
 ## camera, and read by whoever sizes a chunk (AuthoredScatter when it builds one, apply() at
 ## load). The view's eye mode, a perspective camera at the ground, never thins.
 
-## Camera size (Camera3D.size, the orthographic height in metres) up to which every instance
+## Camera size (Camera3D.size, the orthographic height in meters) up to which every instance
 ## is drawn: the home zoom of a 100 ft map is 13.85, and half the ground cover missing there is
 ## visible at 1:1. A map whose home zoom is larger keeps its own home (keep_fraction's
 ## `full_until`).
@@ -41,7 +41,7 @@ const FULL_UNTIL_SIZE := 14.0
 const FLOOR_AT_SIZE := 20.0
 ## The share of ground cover still drawn at the far end of the ramp and beyond.
 ## Two thirds (user board perf-look-thin, "gentler", 2026-11-09; look-pending; it was one half),
-## which the 1 / STEPS quantisation makes 21 / 32 = 0.656 at the far end.
+## which the 1 / STEPS quantization makes 21 / 32 = 0.656 at the far end.
 const GROUND_KEEP := 2.0 / 3.0
 ## The fraction moves in steps of 1 / STEPS (1.0, 0.969, ... 0.656), so a zoom does not rewrite
 ## every chunk each frame.
@@ -58,7 +58,7 @@ static var fraction: float = 1.0
 
 ## The share of ground cover to draw at orthographic camera `camera_size`, `full_until` being
 ## the size up to which all of it is drawn (at least FULL_UNTIL_SIZE). 1.0 up to it, GROUND_KEEP
-## from `full_until` times FLOOR_AT_SIZE / FULL_UNTIL_SIZE, a smoothstep between, quantised to
+## from `full_until` times FLOOR_AT_SIZE / FULL_UNTIL_SIZE, a smoothstep between, quantized to
 ## 1 / STEPS.
 static func keep_fraction(camera_size: float, full_until: float = FULL_UNTIL_SIZE) -> float:
 	var start := maxf(full_until, FULL_UNTIL_SIZE)

@@ -84,13 +84,13 @@ static func create_from_placement(placement: TokenPlacement) -> BoardToken:
 	return token
 
 
-## Gives `token`'s figure `recipe`, rebuilding only what changed: new colours or face cells
+## Gives `token`'s figure `recipe`, rebuilding only what changed: new colors or face cells
 ## swap the parts' materials (AvatarKit.apply_look), a new stance re-poses the skeleton
 ## (apply_stance) and re-sizes the capsule, and new parts or proportions build a new figure.
 ## A changed capsule resizes the glow and drag height; the transform, hidden fade and
 ## everything else are kept. Returns false for a token that is not an avatar or when there
 ## is no kit. Local only: callers that need the change saved and synced use
-## LevelPlayController.set_avatar_recipe. New parts or colours re-dress the token ghost.
+## LevelPlayController.set_avatar_recipe. New parts or colors re-dress the token ghost.
 static func set_recipe(token: BoardToken, recipe: Dictionary) -> bool:
 	var done := _apply_recipe(token, recipe)
 	if done:
@@ -113,9 +113,9 @@ static func _apply_recipe(token: BoardToken, recipe: Dictionary) -> bool:
 	if reshaped:
 		view.set_figure(avatar_kit.build_figure(normalized))
 	else:
-		# Only what changed: colours and face are material swaps, a stance is a new pose
+		# Only what changed: colors and face are material swaps, a stance is a new pose
 		# (and a new capsule, below); neither touches the meshes or skins.
-		if fresh.colours != built.colours or fresh.face != built.face:
+		if fresh.colors != built.colors or fresh.face != built.face:
 			avatar_kit.apply_look(view.figure, normalized)
 		if fresh.stance == built.stance:
 			view.refresh_mesh()

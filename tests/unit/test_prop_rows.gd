@@ -38,7 +38,7 @@ func test_with_yaw_turns_about_the_row_up_axis_only() -> void:
 	assert_eq(turned[7], row[7], "scale kept")
 
 
-func test_scale_range_widens_narrow_species_for_heroes_and_honours_the_floor() -> void:
+func test_scale_range_widens_narrow_species_for_heroes_and_honors_the_floor() -> void:
 	var tree := PropRows.scale_range({"scale_spread": 0.15})
 	assert_almost_eq(tree, Vector2(0.75, 1.25), Vector2.ONE * 1e-6)
 	var wide := PropRows.scale_range({"scale_spread": 0.4})

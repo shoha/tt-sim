@@ -8,7 +8,7 @@ extends GutTest
 
 ## The longest a press or an undo may take here (ms): the call itself, never a derive's wait.
 const CALL_BOUND_MS := 50.0
-## The first wall: across the north slope of the corpus's west hill (layout metres).
+## The first wall: across the north slope of the corpus's west hill (layout meters).
 const WALL_A := [Vector2(10, 9), Vector2(18, 9)]
 ## The second: across the slope south of it.
 const WALL_B := [Vector2(8, 16), Vector2(16, 18)]

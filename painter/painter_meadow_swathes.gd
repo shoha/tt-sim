@@ -16,7 +16,7 @@ extends RefCounted
 ##   block-in takes each swathe in three steps over a wide rim and a brush mark takes it whole at
 ##   its middle, so the edge is brushed, never a gradient.
 ## - Gentle: a swathe takes at most `swathe-mix` of its tone over the meadow (round 4: the owner
-##   twice found the patches too strong, so they are a soft shift in the meadow's colour, not a
+##   twice found the patches too strong, so they are a soft shift in the meadow's color, not a
 ##   patch laid on it).
 ## - No sameness: the map's seed moves the field and each swathe's edge (up to SEED_EDGE of the
 ##   field, about a third of the share either way), so one map is mostly gold-flecked and the next

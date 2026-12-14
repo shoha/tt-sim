@@ -1,8 +1,8 @@
 extends RefCounted
 
-## Render-job probe (`call` op). Sets the live environment's background to a flat colour
+## Render-job probe (`call` op). Sets the live environment's background to a flat color
 ## (step.color = [r, g, b]); the cursor position zoom-toward-cursor uses (step.mouse = [x, y]);
-## whether the camera is clamped to the fitted map bounds (step.recentre); and the terrain
+## whether the camera is clamped to the fitted map bounds (step.recenter); and the terrain
 ## skirt's visibility (step.skirt).
 
 
@@ -23,8 +23,8 @@ static func run(base: Node, step: Dictionary) -> String:
 		var m: Array = step.mouse
 		cc.set("_last_mouse_position", Vector2(float(m[0]), float(m[1])))
 		out += "mouse %s " % str(m)
-	if step.has("recentre"):
-		if bool(step.recentre):
+	if step.has("recenter"):
+		if bool(step.recenter):
 			cc.set("_fit_size", cc.call("_fit_size_for_bounds", cc.get("_map_bounds")))
 		else:
 			cc.set("_fit_size", INF)

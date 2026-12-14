@@ -102,7 +102,7 @@ script = ExtResource("animated_btn")
 layout_mode = 2
 theme_type_variation = &"Secondary"
 text = "Edit Avatar"
-tooltip_text = "Change this avatar's pose, face, colours and shape"
+tooltip_text = "Change this avatar's pose, face, colors and shape"
 
 [node name="HSeparator7" type="HSeparator" parent="MenuPanel/VBoxContainer"]
 layout_mode = 2

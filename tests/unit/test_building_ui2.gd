@@ -230,7 +230,7 @@ func test_a_blocked_lot_says_why_in_red_words() -> void:
 	assert_eq(steep["text"], StructureBrush.STEEP_TEXT)
 	var odd := StructureNote.live("odd", "", false, "")
 	assert_eq(odd["text"], StructureBrush.INVALID_TEXT, "an unknown reason still says something")
-	assert_ne(StructureNote.colour(StructureNote.Level.BLOCKED), StructureNote.colour(0))
+	assert_ne(StructureNote.color(StructureNote.Level.BLOCKED), StructureNote.color(0))
 
 
 func test_a_moved_lot_says_what_it_moved_off_in_amber() -> void:
@@ -299,7 +299,7 @@ func test_the_moved_note_waits_for_the_pointer_to_rest_but_a_block_does_not() ->
 	assert_false(StructureNote.is_moved_text(held))
 
 
-func test_the_pointer_counts_as_moved_past_a_couple_of_centimetres() -> void:
+func test_the_pointer_counts_as_moved_past_a_couple_of_centimeters() -> void:
 	assert_true(StructureNote.pointer_moved(Vector2.INF, Vector2(1, 1)), "the first frame")
 	assert_false(StructureNote.pointer_moved(Vector2(1, 1), Vector2(1.005, 1)), "jitter")
 	assert_true(StructureNote.pointer_moved(Vector2(1, 1), Vector2(1.1, 1)))

@@ -313,7 +313,7 @@ func test_the_pane_offers_five_tiles_and_names_what_auto_gives() -> void:
 	_doc.settlements.append(Settlement.make(2, "harbour_town", 2, 5))
 	pane.show_state(VillagePlazas.state_of(_doc, 2, -1))
 	assert_eq(pane.boundary_field.caption, "Boundary of village 2", "like its sibling rows")
-	assert_eq(pane.boundary_field.note.text, "Auto: none", "a harbour town draws none")
+	assert_eq(pane.boundary_field.note.text, "Auto: none", "a harbor town draws none")
 	pane.show_state(VillagePlazas.state_of(_doc, -1, -1))
 	assert_false(pane.boundary_field.visible, "no village picked: no row")
 

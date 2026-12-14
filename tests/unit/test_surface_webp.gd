@@ -4,7 +4,7 @@ extends GutTest
 ## lossy) WebP as well as PNG, and core ships lossless WebP. A map served as WebP must bake to the
 ## same decompressed pixels as the same map served as PNG (within the BC7 bake's own 0 to 2 level
 ## run-to-run noise, card bakedet; height exactly), a set may mix the two, a folder holding both
-## for one kind uses the WebP, and a corrupt, truncated or mislabelled WebP is refused the way a
+## for one kind uses the WebP, and a corrupt, truncated or mislabeled WebP is refused the way a
 ## corrupt PNG is: by the header before anything is decoded, or by the decode.
 ##
 ## Fixture: the 16 px PNGs of tests/fixtures/library_surfaces/surfaces/lilac, re-encoded here as

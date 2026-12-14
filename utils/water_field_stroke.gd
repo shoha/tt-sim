@@ -17,7 +17,7 @@ const RIFFLE_WHITE := 0.6
 ## Fall white (card painter-water-lip): how far above the lip the brink line starts and how white it
 ## is (a thin soft line at the edge: the water above it is still glass), the white the face's top
 ## holds (a few bright columns) and the share of the face over which it builds to the full white of
-## the face's lower part, and the foot foam's decay length (base plus per metre of drop).
+## the face's lower part, and the foot foam's decay length (base plus per meter of drop).
 const BRINK_M := 0.5
 const BRINK_PEAK := 0.4
 const FACE_TOP := 0.3
@@ -59,7 +59,7 @@ const NO_FOOT := 99.0
 ## coordinate is divided by (the rules' lengths shrink to this share of themselves).
 const FOOT_DROP_REF := 3.0
 const FOOT_SCALE_MIN := 0.45
-## Two neighbouring samples whose foot coordinates have opposite signs and stand further apart
+## Two neighboring samples whose foot coordinates have opposite signs and stand further apart
 ## than this are on a seam (foot_seams()). Across a foot itself the coordinate passes through 0
 ## in steps of at most a sample's diagonal over FOOT_SCALE_MIN (0.8) plus a table entry (0.55).
 const FOOT_SEAM_JUMP := 2.0
@@ -114,7 +114,7 @@ static func table(profile: RiverProfile, chain: Array[WaterBody]) -> Dictionary:
 		var foot_s := float(fall.foot)
 		# The coordinate is stretched by the fall's own height (card painter-water-foot3): the shader's
 		# rules (the white floor above the foot, the tongues and the veil below it) are fixed lengths in
-		# the coordinate, so a low fall's get shorter in metres and a pool of calm blue shows at its foot
+		# the coordinate, so a low fall's get shorter in meters and a pool of calm blue shows at its foot
 		# at every size, where a tall fall keeps the full rules.
 		var k := clampf(float(fall.drop) / FOOT_DROP_REF, FOOT_SCALE_MIN, 1.0)
 		for t in count:
@@ -169,7 +169,7 @@ static func _chute_white(profile: RiverProfile, seed: int, en: PackedFloat32Arra
 			en[t] = maxf(en[t], e)
 
 
-## Chute `k` of the stroke `seed`: its lump length in metres (x) and its white peak (y), drawn
+## Chute `k` of the stroke `seed`: its lump length in meters (x) and its white peak (y), drawn
 ## from a hash in CHUTE_LUMP_VARY and CHUTE_PEAK_VARY of CHUTE_LUMP_M and CHUTE_WHITE_HI.
 static func chute_shape(seed: int, k: int) -> Vector2:
 	var cell := seed * 31 + k
@@ -198,7 +198,7 @@ static func _hash01(i: int, seed: int) -> float:
 ## Writes `out`, the foot coordinate the field hands the shader, from `raw`, the coordinate as
 ## the strokes wrote it, over `region` (samples) of a grid of `size`: `raw`, except NO_FOOT on
 ## every sample at a seam. A seam is where the coordinate jumps across zero between two of a
-## sample's eight neighbours (FOOT_SEAM_JUMP): the far end of one fall's plunge pool (positive)
+## sample's eight neighbors (FOOT_SEAM_JUMP): the far end of one fall's plunge pool (positive)
 ## beside the approach of the next fall (negative), which two falls of one stroke less than twice
 ## FOOT_RANGE_M apart have midway between their feet, and two strokes can have where they meet.
 ## The texture's filter draws every value between the two sides there, the foot's own among them
@@ -211,8 +211,8 @@ static func _hash01(i: int, seed: int) -> float:
 ## only there. Returns the array to keep: a copy of `raw` when `region` is the whole grid, else
 ## `out` with `region` rewritten.
 ##
-## The test is symmetric (a pair of neighbours on a seam clears both), so each pair is tested once,
-## from its first sample in row order against the four neighbours ahead of it, and only samples
+## The test is symmetric (a pair of neighbors on a seam clears both), so each pair is tested once,
+## from its first sample in row order against the four neighbors ahead of it, and only samples
 ## that hold a foot are tested at all. Over the whole grid the areas are scanned as the union of
 ## their rows' spans (overlapping areas once); over a dirty rect the rect grown by one sample is
 ## scanned (a pair across its edge is tested from its first sample) and only samples inside the
@@ -266,7 +266,7 @@ static func foot_seams(
 				var v := raw[row + x]
 				if v >= none:
 					continue
-				# The four neighbours ahead: (x + 1, z), (x - 1, z + 1), (x, z + 1), (x + 1, z + 1).
+				# The four neighbors ahead: (x + 1, z), (x - 1, z + 1), (x, z + 1), (x + 1, z + 1).
 				var mine := here and x >= x0 and x < x1
 				if x + 1 < sx:
 					var o := raw[row + x + 1]
@@ -343,16 +343,16 @@ static func without_bridged(lost: PackedByteArray, found: Array[Vector3i]) -> Pa
 ## for a bridged one), "body" (the stroke's first body id), "pos" (XZ of the run's middle
 ## station), "length" (m)} each, in station order.
 static func run_events(
-	body: int, found: Array[Vector3i], centres: PackedVector2Array
+	body: int, found: Array[Vector3i], centers: PackedVector2Array
 ) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for run in found:
-		var mid := mini((run.x + run.y) / 2, centres.size() - 1)
+		var mid := mini((run.x + run.y) / 2, centers.size() - 1)
 		out.append(
 			{
 				"kind": &"bridged_run" if run.z != 0 else &"film_run",
 				"body": body,
-				"pos": centres[mid],
+				"pos": centers[mid],
 				"length": (run.y - run.x) * STATION_STEP,
 			}
 		)

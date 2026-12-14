@@ -3,9 +3,9 @@ extends Node
 
 ## Caps the frame rate while the game is in the background (perf audit sysidle, finding S4).
 ##
-## An idle game ran at full rate, and a minimised one drew nothing yet still spent 0.18 to 0.23 of
+## An idle game ran at full rate, and a minimized one drew nothing yet still spent 0.18 to 0.23 of
 ## a core on its main loop (measured 2026-11, perfaudit). While the window has lost the focus the
-## frame cap (Engine.max_fps) drops to UNFOCUSED_FPS, and while it is minimised to MINIMIZED_FPS;
+## frame cap (Engine.max_fps) drops to UNFOCUSED_FPS, and while it is minimized to MINIMIZED_FPS;
 ## focus back restores the cap that stood before. Settings > Graphics > "Idle throttle" turns it
 ## off (a second monitor showing the table while another window has the focus).
 ##
@@ -22,11 +22,11 @@ extends Node
 ##   whose window is rarely focused; install() adds no node there.
 ##
 ## Root installs the node after the title is up. The cap policy is a pure function (cap_for) over
-## the focus, the minimised state and whether a host has peers; the node feeds it once a frame,
+## the focus, the minimized state and whether a host has peers; the node feeds it once a frame,
 ## and on every focus notification, from the windows' own focus and mode and the peer list (a few
-## microseconds: there is no notification for a minimise, and a window minimised by a script
-## reports no focus change, measured 2026-11-09: focused stayed true while minimised, so the
-## minimised cap does not wait for the focus to go).
+## microseconds: there is no notification for a minimize, and a window minimized by a script
+## reports no focus change, measured 2026-11-09: focused stayed true while minimized, so the
+## minimized cap does not wait for the focus to go).
 ##
 ## The focus is read from the windows every frame, never kept from a notification alone (card
 ## arrivalchop, 2026-11-10). Root installs the node before the first main-loop iteration has
@@ -40,7 +40,7 @@ extends Node
 
 ## The frame cap while the window is unfocused but visible.
 const UNFOCUSED_FPS := 15
-## The frame cap while the window is minimised: nothing is drawn, the loop only has to listen.
+## The frame cap while the window is minimized: nothing is drawn, the loop only has to listen.
 const MINIMIZED_FPS := 5
 ## The least a host with a connected peer runs at in the background.
 const HOSTING_FPS := 30
@@ -53,7 +53,7 @@ const DEFAULT := true
 static var enabled := DEFAULT
 ## Whether the window has the focus. Starts true; the node reads the real state when it enters.
 static var focused := true
-## Whether the window is minimised (read each frame by the node).
+## Whether the window is minimized (read each frame by the node).
 static var minimized := false
 ## A probe that runs as a script and wants the real throttle sets this before install().
 static var allow_scripted := false
@@ -94,7 +94,7 @@ static func stored(config: ConfigFile) -> bool:
 	return bool(value) if value is bool else DEFAULT
 
 
-## The cap for a window in the given state, 0 for none: a minimised window gets MINIMIZED_FPS
+## The cap for a window in the given state, 0 for none: a minimized window gets MINIMIZED_FPS
 ## whether or not it reports the focus, an unfocused one UNFOCUSED_FPS. A host with a peer keeps
 ## HOSTING_FPS.
 static func cap_for(
@@ -195,11 +195,11 @@ func _process(_delta: float) -> void:
 	_refresh()
 
 
-## Reads the windows' focus and mode (a minimise sends no notification, and a launch's first
+## Reads the windows' focus and mode (a minimize sends no notification, and a launch's first
 ## activation no application focus-in) and re-applies the cap for the focus, the mode and the
 ## host's peers.
 func _refresh() -> void:
-	# A headless display reports its window minimised, so it is never read there.
+	# A headless display reports its window minimized, so it is never read there.
 	minimized = (
 		DisplayServer.get_name() != "headless"
 		and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_MINIMIZED

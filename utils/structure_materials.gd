@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The materials of built structures and street lots (card S6), one per (surface kind, role, style)
 ## that the nodes share: the painterly wall shader over the baked masonry set or the planks, the
-## roof tile shader, the modelled-stone material and the unshaded panes. The look and the budget are
+## roof tile shader, the modeled-stone material and the unshaded panes. The look and the budget are
 ## in docs/systems/structures.md "Look"; the shaders are shaders/structure_wall.gdshader and
 ## structure_roof.gdshader (both include structure_painterly.gdshaderinc). Main thread only: it
 ## makes resources.
@@ -27,7 +27,7 @@ const LANTERN_SHADER := preload("res://shaders/structure_lantern.gdshader")
 const LANTERN_ENERGY := 1.35
 ## The halo round a lantern (StructureGlow): an alpha-soft disc, camera-facing, steady.
 const GLOW_SHADER := preload("res://shaders/structure_glow.gdshader")
-## Metal is lifted toward a warm gold, cloth a little brighter so a stripe stays a colour in shade.
+## Metal is lifted toward a warm gold, cloth a little brighter so a stripe stays a color in shade.
 const METAL_TONE := Vector3(1.25, 1.12, 0.9)
 const CLOTH_TONE := Vector3(1.1, 1.08, 1.05)
 const LEAF_TONE := Vector3(0.92, 1.18, 0.82)
@@ -48,7 +48,7 @@ const DOOR_SATURATION := 1.2
 const CANOPY_EXPOSURE := 0.5
 const CANOPY_SWAY_M := 0.05
 
-## The lift toward cream a grey rock gets (saturation about the texture's luminance, then a warm
+## The lift toward cream a gray rock gets (saturation about the texture's luminance, then a warm
 ## bias), for masonry, and for planks (already warm, so less).
 const MASONRY_SATURATION := 1.2
 const MASONRY_WARM := Vector3(1.12, 1.13, 1.07)
@@ -60,13 +60,13 @@ const TIMBER_WARM := Vector3(1.12, 1.08, 0.95)
 const TIMBER_CREAM := 0.6
 ## A lift on the planks' tint: the library's oak read a deep brown on a big barn (2026-10-28).
 const TIMBER_LIFT := Vector3(1.5, 1.5, 1.3)
-## A plank wall's painted boards (structure_wall `board_m`): a board's width in metres and how much
+## A plank wall's painted boards (structure_wall `board_m`): a board's width in meters and how much
 ## of the texture's own grain and knots is kept (0 flat, 1 all).
 const BOARD_M := 0.24
 const BOARD_TEX_KEEP := 0.45
 ## The plants' light model's balance for walls (structure_painterly.gdshaderinc defaults, tuned for
 ## roofs): shade leans a soft cream-lavender, lighter and warmer than the crowns' violet, so a
-## shaded stone face stays a colour instead of a brown or a mauve grey (look integration and ink
+## shaded stone face stays a color instead of a brown or a mauve gray (look integration and ink
 ## card, 2026-10-28). Timber takes more light.
 const WALL_SHADE_TINT := Vector3(0.96, 0.92, 1.0)
 const WALL_SHADE_FLOOR := Vector3(0.31, 0.27, 0.36)
@@ -74,19 +74,19 @@ const WALL_SHADE_FLOOR := Vector3(0.31, 0.27, 0.36)
 ## shaded face gets (the ramp tint is a small multiplier on top, which is why a warmer one changed
 ## nothing). WALL_SHADE_FLOOR's red over green (1.15) multiplied a warm cream's own red over green
 ## and read salmon; plaster takes a floor whose red sits under its green (0.93) and a neutral ramp,
-## so the shade is a soft lavender over cream, a warm grey beige.
+## so the shade is a soft lavender over cream, a warm gray beige.
 const PLASTER_SHADE_TINT := Vector3(0.92, 0.95, 1.0)
 const PLASTER_SHADE_FLOOR := Vector3(0.26, 0.30, 0.35)
 const STONE_LIT_GAIN := Vector3(1.42, 1.35, 1.2)
-## A castle's grey stone (the style's `stone_tone` hint): the rock's light and dark kept, its hue
-## replaced by a cool grey instead of warm cream.
-const GREY_TONE := "grey"
-const GREY_STONE_CREAM := Vector3(0.9, 1.0, 1.03)
-const GREY_STONE_AMOUNT := 0.9
-const GREY_STONE_WARM := Vector3(1.22, 1.22, 1.22)
-const GREY_STONE_SATURATION := 1.0
+## A castle's gray stone (the style's `stone_tone` hint): the rock's light and dark kept, its hue
+## replaced by a cool gray instead of warm cream.
+const GRAY_TONE := "grey"
+const GRAY_STONE_CREAM := Vector3(0.9, 1.0, 1.03)
+const GRAY_STONE_AMOUNT := 0.9
+const GRAY_STONE_WARM := Vector3(1.22, 1.22, 1.22)
+const GRAY_STONE_SATURATION := 1.0
 const TIMBER_LIT_GAIN := Vector3(1.6, 1.5, 1.25)
-## Slate leans from the styles' navy blue greys toward a teal slate (structure_style_roof
+## Slate leans from the styles' navy blue grays toward a teal slate (structure_style_roof
 ## `tone_shift`; styles integration 3, after the last look round called it navy).
 const SLATE_TONE_SHIFT := Vector3(0.78, 1.5, 1.36)
 
@@ -127,7 +127,7 @@ static func make(
 		"plaster", "adobe", "brick", "log":
 			material = _style_wall(kind)
 		StructureLook.ACCENT_KIND:
-			# The accent (toon styles): a flat painted tone from the vertex colours (StructurePaint),
+			# The accent (toon styles): a flat painted tone from the vertex colors (StructurePaint),
 			# drawn by the plainest wall shader.
 			material = _style_wall("plaster")
 		_:
@@ -137,7 +137,7 @@ static func make(
 	return material
 
 
-## The soft and small ornament parts (StructureLook.ORNAMENT_KINDS): the vertex colour under the
+## The soft and small ornament parts (StructureLook.ORNAMENT_KINDS): the vertex color under the
 ## painterly light, seen from both sides. Foliage breaks into soft blotches, metal is lifted warm.
 static func ornament(kind: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -145,7 +145,7 @@ static func ornament(kind: String) -> ShaderMaterial:
 	match kind:
 		"leaf", "leaf_b":
 			# A little more green than procgen paints, so ivy in the shade of a wall stays a leaf
-			# green instead of an olive grey (the fourth render round's look).
+			# green instead of an olive gray (the fourth render round's look).
 			material.set_shader_parameter("tone", LEAF_TONE)
 			material.set_shader_parameter("blotch", 0.6)
 		"metal":
@@ -160,7 +160,7 @@ static func ornament(kind: String) -> ShaderMaterial:
 
 ## A prop's part (StructureLook.PROP): the ornament material with a lighter exposure, more
 ## saturation and a warm light balance, so the palette procgen drew (honey wood, ruby cloth, bright
-## hay) stays a colour. Cloth is the ornament's cloth, with its wind sway (StructureCloth).
+## hay) stays a color. Cloth is the ornament's cloth, with its wind sway (StructureCloth).
 static func prop(kind: String) -> ShaderMaterial:
 	var material := ornament(kind)
 	material.set_shader_parameter("exposure", PROP_EXPOSURE)
@@ -172,7 +172,7 @@ static func prop(kind: String) -> ShaderMaterial:
 		# Laundry and awnings are small at the home camera: lean and flutter further than a banner's.
 		material.set_shader_parameter("cloth_wind", PROP_CLOTH_WIND)
 	if kind == "stone":
-		# Curbs and plinths read a pale lavender grey under the cool shade; warmer and a touch
+		# Curbs and plinths read a pale lavender gray under the cool shade; warmer and a touch
 		# deeper they stay a sunlit stone.
 		material.set_shader_parameter("tone", PROP_STONE_TONE)
 		material.set_shader_parameter("exposure", PROP_EXPOSURE * 0.9)
@@ -181,9 +181,9 @@ static func prop(kind: String) -> ShaderMaterial:
 
 ## A door's piece (StructureLook.DOOR: the painted wood leaf, panels and case, the metal handle):
 ## the prop material, so the paint procgen drew (honey oak, a green or blue door, the dark case)
-## stays a confident colour under the painterly light, and the handle is lifted toward gold. The
+## stays a confident color under the painterly light, and the handle is lifted toward gold. The
 ## paint is read as sRGB (the shader's `paint_srgb`): taken as linear, as props are, a blue door
-## came out a pale periwinkle grey and the dark case a red brown (streetdoors round 2).
+## came out a pale periwinkle gray and the dark case a red brown (streetdoors round 2).
 static func door(kind: String) -> ShaderMaterial:
 	var material := prop(kind)
 	material.set_shader_parameter("paint_srgb", true)
@@ -225,7 +225,7 @@ static func water() -> ShaderMaterial:
 	return material
 
 
-## Panes and door leaves: the vertex colour as a flat painted tone, seen from both sides. Unshaded,
+## Panes and door leaves: the vertex color as a flat painted tone, seen from both sides. Unshaded,
 ## because a pane in the shade of its own reveal went black when lit (judged 2026-10-28).
 static func pane() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -233,7 +233,7 @@ static func pane() -> ShaderMaterial:
 	return material
 
 
-## The soft ground patch and path of a building's yard (StructureDressing "ground"): vertex colour
+## The soft ground patch and path of a building's yard (StructureDressing "ground"): vertex color
 ## with alpha, blended over the terrain, no specular, seen from both sides.
 static func dressing_ground() -> ORMMaterial3D:
 	var material := ORMMaterial3D.new()
@@ -246,7 +246,7 @@ static func dressing_ground() -> ORMMaterial3D:
 	return material
 
 
-## The plants, stones and slabs of a building's yard (StructureDressing "props"): vertex colour,
+## The plants, stones and slabs of a building's yard (StructureDressing "props"): vertex color,
 ## matte, seen from both sides (the grass blades are single triangles).
 static func dressing_props() -> ORMMaterial3D:
 	var material := ORMMaterial3D.new()
@@ -269,7 +269,7 @@ static func _roof() -> ShaderMaterial:
 
 
 ## The roof of a style's roofing `kind` (slate, shingle, thatch, turf): one shader, a `pattern`
-## uniform and the light balance each wants. No textures; the colour is the building's own roof
+## uniform and the light balance each wants. No textures; the color is the building's own roof
 ## tone.
 static func _style_roof(kind: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -299,7 +299,7 @@ static func _style_roof(kind: String) -> ShaderMaterial:
 
 
 ## The wall of a style's `kind` (plaster, adobe, brick, log): one shader, a `pattern` uniform; the
-## wall's own tone is its vertex colour (StructurePaint), so one material serves every style.
+## wall's own tone is its vertex color (StructurePaint), so one material serves every style.
 static func _style_wall(kind: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = STYLE_WALL_SHADER
@@ -320,7 +320,7 @@ static func _style_wall(kind: String) -> ShaderMaterial:
 	return material
 
 
-## Textured masonry: the baked courses, the rock's mean colour as the tint, lifted toward cream.
+## Textured masonry: the baked courses, the rock's mean color as the tint, lifted toward cream.
 static func _masonry(style: String, root: String, role: String, tone: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = WALL_SHADER
@@ -351,11 +351,11 @@ static func _masonry(style: String, root: String, role: String, tone: String) ->
 	material.set_shader_parameter("saturation", MASONRY_SATURATION)
 	material.set_shader_parameter("warm_bias", MASONRY_WARM)
 	material.set_shader_parameter("cream_amount", MASONRY_CREAM)
-	if tone == GREY_TONE:
-		material.set_shader_parameter("saturation", GREY_STONE_SATURATION)
-		material.set_shader_parameter("warm_bias", GREY_STONE_WARM)
-		material.set_shader_parameter("cream", GREY_STONE_CREAM)
-		material.set_shader_parameter("cream_amount", GREY_STONE_AMOUNT)
+	if tone == GRAY_TONE:
+		material.set_shader_parameter("saturation", GRAY_STONE_SATURATION)
+		material.set_shader_parameter("warm_bias", GRAY_STONE_WARM)
+		material.set_shader_parameter("cream", GRAY_STONE_CREAM)
+		material.set_shader_parameter("cream_amount", GRAY_STONE_AMOUNT)
 	_balance_wall(material, STONE_LIT_GAIN)
 	return material
 
@@ -404,7 +404,7 @@ static func _balance_wall(material: ShaderMaterial, lit_gain: Vector3) -> void:
 	material.set_shader_parameter("lit_gain", lit_gain)
 
 
-## Modelled stone (coping, the placeholder plot): the wall materials of AuthoredWalls, triplanar.
+## Modeled stone (coping, the placeholder plot): the wall materials of AuthoredWalls, triplanar.
 static func _stone(style: String, root: String) -> ORMMaterial3D:
 	var surface := AuthoredCrossings.stone_surface(style, root)
 	var tint: Color = AuthoredWalls.WALL_SURFACE_TINTS.get(surface, AuthoredWalls.WALL_STONE_TINT)

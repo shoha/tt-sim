@@ -75,7 +75,7 @@ static func landing_y(
 	return maxf(bed_y, surface_y - draft)
 
 
-## How far below the surface a floating token `height` metres tall rides: DRAFT_M for a
+## How far below the surface a floating token `height` meters tall rides: DRAFT_M for a
 ## token, which bobs at the surface like a game piece; SWIM_DEPTH_SHARE of its height for a
 ## figure that `swims` (an avatar), so the surface crosses its chest. Pure.
 static func draft_for(height: float, swims: bool) -> float:
@@ -89,7 +89,7 @@ static func submerged_share_for(swims: bool) -> float:
 
 
 ## Whether a surface floats tokens: an authored body's own answer (`body_floats` a bool), or
-## for a Blender plane (null) whether the water `depth` metres deep reaches FLOAT_DEPTH_M.
+## for a Blender plane (null) whether the water `depth` meters deep reaches FLOAT_DEPTH_M.
 ## Pure.
 static func floats_for(body_floats: Variant, depth: float) -> bool:
 	if body_floats is bool:
@@ -113,7 +113,7 @@ static func is_submerged(
 
 
 ## The world Y of the water surface hiding a token whose base is at world `base` and which
-## stands `height` metres tall (is_submerged(), with `share`), or NAN when no water hides it.
+## stands `height` meters tall (is_submerged(), with `share`), or NAN when no water hides it.
 ## One or two rays on LAYER, cast from above the token's top.
 static func submerged_surface(
 	space: PhysicsDirectSpaceState3D, base: Vector3, height: float, share: float = SUBMERGED_SHARE

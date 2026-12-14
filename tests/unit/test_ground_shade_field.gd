@@ -172,7 +172,7 @@ func test_a_chunk_border_pixel_has_no_step() -> void:
 
 
 func test_a_short_sheer_step_keeps_its_steep_face() -> void:
-	# A sheer step along x = 0: half a metre high on the near half of the map, a quarter on the far.
+	# A sheer step along x = 0: half a meter high on the near half of the map, a quarter on the far.
 	var doc := _document(
 		func(p: Vector2, _h: float) -> float:
 			return (0.5 if p.y < 0.0 else 0.25) if p.x > 0.0 else 0.0
@@ -182,9 +182,9 @@ func test_a_short_sheer_step_keeps_its_steep_face() -> void:
 	var tall := field.texel(sx, 20)
 	var short := field.texel(sx, doc.samples_z() - 20)
 	var banded := 1.0 - 1.0 / sqrt(1.0 + tall.r * tall.r + tall.g * tall.g)
-	assert_lt(banded, 0.3, "the band-limited slope alone loses a half-metre step")
+	assert_lt(banded, 0.3, "the band-limited slope alone loses a half-meter step")
 	assert_gt(tall.a, 0.36, "the steep channel keeps it over the rock threshold (0.3 and its noise)")
-	assert_lt(short.a, 0.24, "a quarter-metre kerb stays ground")
+	assert_lt(short.a, 0.24, "a quarter-meter curb stays ground")
 	assert_almost_eq(field.texel(sx + 12, 20).a, 0.0, 0.001, "level ground beside it is not steep")
 
 
@@ -199,16 +199,16 @@ func test_the_steep_channel_reads_a_face_the_same_along_the_grid_and_across_it()
 	var d := across.texel(60, 60).a
 	assert_almost_eq(a, 1.0 - cos(deg_to_rad(50.0)), 0.005, "a ramp along the grid")
 	assert_almost_eq(d, a, 0.005, "the same ramp across the diagonal")
-	# A quarter-metre kerb across a 20 degree slope stays ground with the two axes joined.
+	# A quarter-meter curb across a 20 degree slope stays ground with the two axes joined.
 	var slope := tan(deg_to_rad(20.0))
-	var kerb := _baked(
+	var curb := _baked(
 		_document(
 			func(p: Vector2, _h: float) -> float: return p.y * slope + (0.25 if p.x > 0.0 else 0.0)
 		)
 	)
 	var doc := MapDocument.create_flat(SIZE_M, "", "", 0)
 	var sx := roundi(doc.world_to_sample(Vector2(0.0, 0.0)).x)
-	assert_lt(kerb.texel(sx, 60).a, 0.3, "a kerb on a 20 degree slope stays ground")
+	assert_lt(curb.texel(sx, 60).a, 0.3, "a curb on a 20 degree slope stays ground")
 
 
 func test_back_caster_twin_comes_and_goes() -> void:

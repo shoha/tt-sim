@@ -1,8 +1,8 @@
 class_name SunPane
 extends LevelEditPane
 
-## Sun direction, colour, energy and shadows. Time of day is a GENERATOR, not
-## the sun's interface: it regenerates direction, colour and energy from the
+## Sun direction, color, energy and shadows. Time of day is a GENERATOR, not
+## the sun's interface: it regenerates direction, color and energy from the
 ## keyframes, discarding hand-aiming; mode and shadow fields are user choices
 ## carried across. Editing any sun property while the mode is "auto" promotes
 ## it to "on", because an auto sun may be hidden by a map that brings its own
@@ -54,7 +54,7 @@ const SHADOW_SOFT_SOFTNESS := 1.5
 const SHADOW_HARD_MAX_SOFTNESS := 0.25
 const COMPASS := ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 const TIME_TOOLTIP := (
-	"Regenerates direction, colour and energy from this hour. "
+	"Regenerates direction, color and energy from this hour. "
 	+ "Any hand-aimed values are replaced."
 )
 
@@ -139,7 +139,7 @@ func _build() -> void:
 	)
 	_elevation_row.value_changed.connect(_on_elevation_changed)
 	_color_row = _add_row(
-		"Colour", 0.0, 1.0, 1.0, 0.0, {"show_slider": false, "show_color": true, "parent": body}
+		"Color", 0.0, 1.0, 1.0, 0.0, {"show_slider": false, "show_color": true, "parent": body}
 	)
 	_color_row.color_changed.connect(_on_color_changed)
 	_energy_row = _add_row(

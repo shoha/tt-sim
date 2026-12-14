@@ -4,9 +4,9 @@ extends RefCounted
 ## scripts/bench.py).
 ## `action`:
 ## - `grid` (`biome`, `species`, `n`, `cols`, `spacing` m, `shift` [dx, dz] m): places `n` props of
-##   the species on a grid centred `shift` from the ground point at the screen centre (its assets
+##   the species on a grid centered `shift` from the ground point at the screen center (its assets
 ##   dealt evenly, each row and column holding every one when there are as many columns), then pans
-##   the camera by `shift` so the grid sits at the centre of the view.
+##   the camera by `shift` so the grid sits at the center of the view.
 ## - `only` (`keep`: substrings): hides every MultiMeshInstance3D under the map whose name holds
 ##   none of them; `keep` empty hides them all. Logs a few names.
 ## - `show`: shows every MultiMeshInstance3D again.

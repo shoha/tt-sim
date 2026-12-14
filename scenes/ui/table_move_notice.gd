@@ -2,7 +2,7 @@ class_name TableMoveNotice
 extends CanvasLayer
 
 ## The notice everyone at the table sees before the table moves (TableMover, flow
-## recommendation "The flow" 4): a glass chip at the top centre that names the move, where the
+## recommendation "The flow" 4): a glass chip at the top center that names the move, where the
 ## table goes and, on a player's chip, who moves it, and counts it down: "Moving the table to
 ## Old Mill in 3", "Marigold is moving the table to Fen Crossing in 3". The GM's chip ends in
 ## Stay here, which calls the move off for everyone; that is the undo of a move (UI_TASTE I4),
@@ -19,7 +19,7 @@ extends CanvasLayer
 ## The seconds ran out (the move goes ahead).
 signal elapsed
 ## The GM pressed Stay here.
-signal cancelled
+signal canceled
 
 ## What a move does: the table goes to another map, everyone returns to the room, the map on
 ## the table is set back as it was saved (Discard changes on the table), or set out again from
@@ -131,7 +131,7 @@ func dismiss() -> void:
 func _build(can_cancel: bool) -> void:
 	layer = LAYER
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	# A column across the top, TOP_MARGIN down, that centres the chip.
+	# A column across the top, TOP_MARGIN down, that centers the chip.
 	var column := VBoxContainer.new()
 	column.theme = ThemeColors.glass_theme()
 	column.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -273,4 +273,4 @@ func _on_stay_pressed() -> void:
 	if _done:
 		return
 	dismiss()
-	cancelled.emit()
+	canceled.emit()

@@ -299,7 +299,7 @@ func test_a_stroke_over_walls_stops_at_the_rise_and_never_climbs() -> void:
 	var before := Cases.world(_walls)
 	Cases.add_stroke(before, line, 1.0, WAIST, true)
 	_mode(false, true)
-	assert_true(Cases.blocked, "levelling the walls would cut a gorge: blocked")
+	assert_true(Cases.blocked, "leveling the walls would cut a gorge: blocked")
 	assert_gt(_rise(before), 1.0, "as drawn the water climbs the walls")
 	assert_eq(_count_events(before, &"climb"), 3, "the field reports each climb")
 	var fit := WaterEdit.refit_document(before)
@@ -460,7 +460,7 @@ func _width_spread(bodies: Array[WaterBody]) -> float:
 
 func test_below_a_cut_the_river_keeps_its_width_and_has_no_crest_at_the_foot() -> void:
 	# Card painter-water-cutband: planned on the drawn ground, a rise's downstream face was a fall
-	# whose lip stayed a reach boundary once the fit levelled it (a riffle crest 5 cm under the
+	# whose lip stayed a reach boundary once the fit leveled it (a riffle crest 5 cm under the
 	# water at the rise's foot: a pale bar across the river) and whose plunge point widened the
 	# river below by WaterFallPlan.PLUNGE_WIDEN. Planned on the ground the cut leaves, neither.
 	var line := PackedVector2Array([Vector2(0, -13), Vector2(0, 12)])
@@ -617,7 +617,7 @@ func test_a_refit_cuts_a_stored_climb_and_never_turns_a_stream_round() -> void:
 
 
 func test_points_drawn_on_a_rise_land_where_the_author_pointed() -> void:
-	# A wall 3 m high across the line, seen along a ray that runs 1 m across (along -x) per metre
+	# A wall 3 m high across the line, seen along a ray that runs 1 m across (along -x) per meter
 	# it descends: the pointer met the wall's top 3 m short of the ground behind it.
 	var ground := func(p: Vector2) -> float: return 3.0 * clampf((2.0 - absf(p.y)) / 1.0, 0.0, 1.0)
 	var slant := func(_at: Vector3) -> Vector2: return Vector2(1.0, 0.0)

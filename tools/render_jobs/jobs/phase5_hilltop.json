@@ -33,7 +33,7 @@
    {"op": "capture", "name": "hilltop_forest_{value}_summit_z8", "desc": "Zoom 8 on the summit: the crown's flat top with its rock lip and the pool, or the bare summit"},
    {"op": "call", "script": "res://tools/render_jobs/probes/landform.gd", "action": "look", "at": "crossing", "landform": "hilltop", "phase": "look", "for": "hilltop_forest_{value}_feature_z8"},
    {"op": "wait", "s": 1.0, "phase": "look", "for": "hilltop_forest_{value}_feature_z8"},
-   {"op": "capture", "name": "hilltop_forest_{value}_feature_z8", "desc": "Zoom 8 on the stepping stones, else the stream's middle, else the lowest ground near the centre"},
+   {"op": "capture", "name": "hilltop_forest_{value}_feature_z8", "desc": "Zoom 8 on the stepping stones, else the stream's middle, else the lowest ground near the center"},
    {"op": "call", "script": "res://tools/render_jobs/probes/landform.gd", "action": "look", "at": "fall", "landform": "hilltop", "phase": "look", "for": "hilltop_forest_{value}_fall_z8"},
    {"op": "wait", "s": 1.0, "phase": "look", "for": "hilltop_forest_{value}_fall_z8"},
    {"op": "capture", "name": "hilltop_forest_{value}_fall_z8", "desc": "Zoom 8 on the first fall's lip: the crown pool spilling over the face (the stream's middle when the draw has no fall; the lowest ground when dry)"},

@@ -18,7 +18,7 @@ extends Node
 ## given the same --data-root), hosts,
 ## writes the room code to --rendezvous, starts the game once the client has joined, then
 ## places three avatar tokens through the ordinary spawn path (which syncs them to clients): one on
-## the arch's deck, one standing in the ford, one wading the river a few metres below the
+## the arch's deck, one standing in the ford, one wading the river a few meters below the
 ## ford. Once they settle it writes its fingerprint (MapFingerprint) and the tokens to
 ## <rendezvous>.host.json. It finishes when the client leaves.
 ## Client: drops any cached copy of the level's map files (and any same-named local level),
@@ -167,7 +167,7 @@ func _set_phase(phase: String) -> void:
 
 
 ## As steam_map_download.gd: agent runs have no steam_appid.txt in the working directory, so
-## the scenario initialises Steam with the test app id and tells NetworkManager it is ready.
+## the scenario initializes Steam with the test app id and tells NetworkManager it is ready.
 func _init_steam() -> bool:
 	var init: Dictionary = Steam.steamInitEx(APP_ID, false)
 	_log("steamInitEx -> %s" % str(init))
@@ -307,7 +307,7 @@ func _over_ground(at: Vector3) -> Vector3:
 	return Vector3(at.x, (hit.y if hit != Vector3.INF else 0.0) + 0.25, at.z)
 
 
-## The point `distance` metres downstream along the river nearest world point `at` (rivers
+## The point `distance` meters downstream along the river nearest world point `at` (rivers
 ## run from their first point to their last).
 func _downstream_of(at: Vector3, distance: float) -> Vector3:
 	var map := _lpc().loaded_map_instance
@@ -587,12 +587,12 @@ func _maybe_capture() -> void:
 	cc.call("_reset_camera_to_home")
 	await get_tree().create_timer(2.0).timeout
 	await _grab(dir, "home")
-	# Zoom first: the view centre's ground offset changes with the zoom (render jobs order it
+	# Zoom first: the view center's ground offset changes with the zoom (render jobs order it
 	# the same way).
 	cc.set("_target_zoom", CLOSE_ZOOM)
 	await get_tree().create_timer(1.5).timeout
 	for part in ["Arch", "Ford"]:
-		# The view offset centres a point on y = 0; a surface `h` higher projects like the
+		# The view offset centers a point on y = 0; a surface `h` higher projects like the
 		# plane point h / tan(pitch) further along the view (probes/landform.gd's parallax).
 		var top := _over_ground(_crossing_box(part).get_center()) - Vector3(0, 0.25, 0)
 		var forward := -gm.camera_node.global_transform.basis.z

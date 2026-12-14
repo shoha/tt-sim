@@ -22,7 +22,7 @@
   {
     "key": "overcast",
     "label": "Cloudy",
-    "description": "Flat grey overcast, shadowless and even",
+    "description": "Flat gray overcast, shadowless and even",
     "source": "D:/Blender/assets/HDRI/sky/DaySkyHDRI021A_4k.exr",
     "source_name": "Day Sky HDRI 021 A",
     "source_site": "ambientCG",

@@ -79,7 +79,7 @@ static func cut_ground(ground: PackedFloat32Array, from_m: float) -> PackedFloat
 
 ## How the reaches `ranges` over `ground` climb downstream as drawn, as
 ## WaterConditioner.condition_ranges counts it: {"rises" (reaches over the one before), "rise_m"
-## (their metres), "rise_at" (the first one's first point)}. Pure.
+## (their meters), "rise_at" (the first one's first point)}. Pure.
 static func drawn_rises(ground: PackedFloat32Array, ranges: Array[Vector2i]) -> Dictionary:
 	var rises := 0
 	var rise_m := 0.0
@@ -109,7 +109,7 @@ static func orient(
 	return [line, sizes, heights]
 
 
-## The ground along the polyline `points` every `step` metres of arc length (a little less,
+## The ground along the polyline `points` every `step` meters of arc length (a little less,
 ## so both ends are samples): {"arc": PackedFloat32Array, "points": PackedVector2Array,
 ## "ground": PackedFloat32Array of `ground_of`(point)}; empty arrays for fewer than two
 ## points.
@@ -133,7 +133,7 @@ static func fine_profile(
 	return {"arc": arc, "points": at, "ground": ground}
 
 
-## The fall per metre of step `k` of a fine profile (positive where the ground falls).
+## The fall per meter of step `k` of a fine profile (positive where the ground falls).
 static func slope(arc: PackedFloat32Array, ground: PackedFloat32Array, k: int) -> float:
 	return (ground[k] - ground[k + 1]) / maxf(arc[k + 1] - arc[k], 1e-6)
 
@@ -222,7 +222,7 @@ static func plan_lips(
 
 
 ## The control line `points` (half-widths `widths`, ground per point `ground`) with the plan's
-## lips, foot and plunge points inserted (`depth_m`, the stroke's water depth in metres,
+## lips, foot and plunge points inserted (`depth_m`, the stroke's water depth in meters,
 ## places the carved foot) and its over-steep non-fall segments subdivided (see the header):
 ## {"points", "widths", "ground" (per point; `ground_of`(point) for the new ones), "forced":
 ## PackedInt32Array of the lip indices (reach boundaries), "free": PackedByteArray per point,

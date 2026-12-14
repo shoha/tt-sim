@@ -8,12 +8,12 @@ extends Node3D
 ##
 ## A drag, as the player sees it:
 ##   1. Left press on a token arms a drag; nothing moves yet (DragState PENDING).
-##   2. Once the pointer has travelled drag_threshold_px the drag begins: dragging_started.
+##   2. Once the pointer has traveled drag_threshold_px the drag begins: dragging_started.
 ##   3. Each frame the body eases toward a target on the ground under the cursor (the physics
 ##      ray from the camera, snapped to the grid unless Shift is held, put on the terrain by the
 ##      ground_resolver, lifted by the token's own height and the mouse wheel's steps).
 ##   4. Left release drops (dragging_stopped, the body placed on the exact target XZ), right
-##      click or Escape cancels (dragging_cancelled; the token walks itself back).
+##      click or Escape cancels (dragging_canceled; the token walks itself back).
 ##
 ## The pure rules live in DragMath and DragState; this node is the input, the ray and the signals.
 ## The camera controller reads is_dragging() and edge_pan_direction to pan while a token is held
@@ -21,12 +21,12 @@ extends Node3D
 
 signal dragging_started(subject: Draggable3D)
 signal dragging_stopped(subject: Draggable3D)
-signal dragging_cancelled(subject: Draggable3D)
+signal dragging_canceled(subject: Draggable3D)
 
 ## The group every controller is in, so a draggable can find it without a path.
 const GROUP := &"drag_controller"
 
-## Length of the ground ray from the camera, in metres.
+## Length of the ground ray from the camera, in meters.
 @export var ray_depth: float = 100.0
 ## Physics layers the ground ray hits.
 @export_flags_3d_physics var collision_mask: int = 1
@@ -55,7 +55,7 @@ var edge_pan_direction: Vector2 = Vector2.ZERO
 ## When false, new drags are blocked (for example while the measure tool is active).
 var dragging_enabled: bool = true
 
-## Grid snap: when true, a held token aims at grid cell centres on XZ. GameMap configures it
+## Grid snap: when true, a held token aims at grid cell centers on XZ. GameMap configures it
 ## from LevelData. Hold Shift during a drag for a free move.
 var grid_snap_enabled: bool = false
 var grid_cell_size: float = 1.524
@@ -163,8 +163,8 @@ func cancel_drag() -> void:
 		_reset_drag()
 		return
 	edge_pan_direction = Vector2.ZERO
-	dragging_cancelled.emit(subject)
-	subject.dragging_cancelled.emit()
+	dragging_canceled.emit(subject)
+	subject.dragging_canceled.emit()
 	_reset_drag()
 
 

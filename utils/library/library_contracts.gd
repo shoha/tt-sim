@@ -117,8 +117,8 @@ const CLASS_DEFAULTS := {
 }
 
 ## The axes of a rule's `response` curves (step S12) and the range of each axis' x values:
-## slope in degrees, height in world metres (the ground's y), wet the shore weight 0..1 (the
-## stored wet dressing, which reaches 2.4 m from the waterline) and water_dist metres to the
+## slope in degrees, height in world meters (the ground's y), wet the shore weight 0..1 (the
+## stored wet dressing, which reaches 2.4 m from the waterline) and water_dist meters to the
 ## nearest water (S12c: 0 on water, capped at 64 m, ScatterTerrain.water_distance_grid). A curve is
 ## RESPONSE_MIN_POINTS to RESPONSE_MAX_POINTS [x, y] points, x strictly ascending, y 0..1,
 ## piecewise linear and flat beyond its ends; axes multiply and only ever lower a rule's density.
@@ -269,7 +269,7 @@ const RULE_KEYS: Array[String] = [
 	"near",
 	"avoid",
 	"avoid_bare",
-	"keep_colour",
+	"keep_color",
 	"habit",
 	"seasons",
 	"query",
@@ -310,7 +310,7 @@ const SEASON_RULE_FIELDS: Array[String] = [
 	"scale_floor",
 	"yaw_random_deg",
 	"avoid_bare",
-	"keep_colour",
+	"keep_color",
 	"response",
 	"habit",
 	"align",

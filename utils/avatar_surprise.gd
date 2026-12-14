@@ -3,14 +3,14 @@ extends RefCounted
 
 ## "Surprise me" for the avatar builder: random recipes (docs/ASSET_PIPELINE.md section 10
 ## "Recipe") drawn from the kit's curated sets so every draw is a figure someone would keep,
-## plus a reroll of one section at a time (stance, face, colours, shape, parts) that leaves
+## plus a reroll of one section at a time (stance, face, colors, shape, parts) that leaves
 ## the rest as it is. Everything here is a pure function of the kit's manifest and a
 ## RandomNumberGenerator, so a seeded generator gives the same avatar twice.
 ##
 ## What makes a draw harmonious:
 ## - the outfit's three cloth picks are related by hue: the trim (`secondary`) sits across
 ##   the wheel from the main cloth (`primary`) or is a neutral, and the accent is a saturated
-##   third colour clear of both, so no draw puts two near-identical reds side by side or
+##   third color clear of both, so no draw puts two near-identical reds side by side or
 ##   three muddy tones together;
 ## - a fantasy skin (a hue off the warm band) is drawn a third as often as a natural one;
 ## - "none" is the likeliest marks cell, so most faces are plain and a blush is a surprise;
@@ -19,7 +19,7 @@ extends RefCounted
 ##   the build is drawn evenly over its whole range, plus-size end included, and so is each
 ##   of the five body attributes (frame, shoulders, hips, chest, waist), independently: every
 ##   end of an attribute is a body someone would keep, and the mix is the figure's character.
-## The rules read the sets, not fixed indices, so a kit with more colours or parts keeps
+## The rules read the sets, not fixed indices, so a kit with more colors or parts keeps
 ## working without a change here.
 
 ## The builder's proportion step: sliders and random shapes land on multiples of it, so a
@@ -30,7 +30,7 @@ const SHAPE_MAX := 0.9
 ## Controls drawn over their whole 0..1 range (the build's high end is the plus-size body;
 ## an attribute's ends are its slender and broad, narrow and wide bodies).
 const FULL_RANGE_CONTROLS: Array[String] = ["build", "frame", "shoulders", "hips", "chest", "waist"]
-## A cloth colour below this saturation counts as a neutral (white, cream) and goes with
+## A cloth color below this saturation counts as a neutral (white, cream) and goes with
 ## anything.
 const NEUTRAL_SATURATION := 0.3
 ## The least hue distance (degrees) between the main cloth and its trim.
@@ -44,7 +44,7 @@ const FANTASY_SKIN_WEIGHT := 1.0 / 3.0
 const MARKS_NONE_WEIGHT := 3.0
 ## How often a surprise figure wears something in each optional slot (kit.json `slots`). Hair
 ## is a figure's signature and a hat trims or hides it, so most draws show their hair; a cloak
-## covers the outfit's colours and much of the silhouette from behind, so it is a sometimes
+## covers the outfit's colors and much of the silhouette from behind, so it is a sometimes
 ## thing; gear is small and adds character, so it comes up half the time; a top changes the
 ## outfit most and the body's own tee is a fine outfit too, so half the figures wear a kit top
 ## (figurine card B2a made the slot optional). Every draw stands on its own either way (no
@@ -52,7 +52,7 @@ const MARKS_NONE_WEIGHT := 3.0
 const WEAR_CHANCE := {"top": 0.5, "hat": 0.3, "cloak": 0.35, "gear": 0.5}
 const DEFAULT_WEAR_CHANCE := 0.4
 
-const SECTIONS: Array[StringName] = [&"stance", &"face", &"colours", &"shape", &"parts"]
+const SECTIONS: Array[StringName] = [&"stance", &"face", &"colors", &"shape", &"parts"]
 
 ## Names a new avatar may start with (the presets' names and friends).
 const NAMES: Array[String] = [
@@ -83,13 +83,13 @@ const NAMES: Array[String] = [
 ]
 
 
-## A whole random recipe over `kit`: a part per slot, harmonious colours, a face, a shape
+## A whole random recipe over `kit`: a part per slot, harmonious colors, a face, a shape
 ## and a stance.
 static func recipe(kit: AvatarKit, rng: RandomNumberGenerator) -> Dictionary:
 	return {
 		"format": AvatarRecipe.FORMAT,
 		"parts": parts(kit, rng),
-		"colours": colours(kit, rng),
+		"colors": colors(kit, rng),
 		"face": face(kit, rng),
 		"proportions": shape(kit, rng),
 		"stance": stance(kit, rng),
@@ -107,8 +107,8 @@ static func reroll(
 			out["stance"] = stance(kit, rng, String(out.get("stance", "")))
 		&"face":
 			out["face"] = face(kit, rng)
-		&"colours":
-			out["colours"] = colours(kit, rng)
+		&"colors":
+			out["colors"] = colors(kit, rng)
 		&"shape":
 			out["proportions"] = shape(kit, rng)
 		&"parts":
@@ -138,10 +138,10 @@ static func wear_chance(slot: String) -> float:
 	return float(WEAR_CHANCE.get(slot, DEFAULT_WEAR_CHANCE))
 
 
-## Colour picks for every palette slot: a weighted skin, a free hair and eye colour, a
+## Color picks for every palette slot: a weighted skin, a free hair and eye color, a
 ## harmonious outfit (harmonious_outfit) and a free pick for leather and metal.
-static func colours(kit: AvatarKit, rng: RandomNumberGenerator) -> Dictionary:
-	var sets: Dictionary = kit.manifest.get("colour_sets", {})
+static func colors(kit: AvatarKit, rng: RandomNumberGenerator) -> Dictionary:
+	var sets: Dictionary = kit.manifest.get("color_sets", {})
 	var out := {}
 	var skins: Array = sets.get("skin", [])
 	var skin_weights: Array[float] = []
@@ -159,9 +159,9 @@ static func colours(kit: AvatarKit, rng: RandomNumberGenerator) -> Dictionary:
 
 
 ## Three cloth picks (`primary`, `secondary`, `accent`) that go together: the trim across
-## the wheel from the main cloth (TRIM_HUE_DEG) or a neutral, the accent a saturated colour
+## the wheel from the main cloth (TRIM_HUE_DEG) or a neutral, the accent a saturated color
 ## clear of both (ACCENT_HUE_DEG, ACCENT_SATURATION). Each rule falls back to any other
-## colour when the set offers nothing that fits, so a small set still draws.
+## color when the set offers nothing that fits, so a small set still draws.
 static func harmonious_outfit(cloth: Array, rng: RandomNumberGenerator) -> Dictionary:
 	var count := cloth.size()
 	if count == 0:
@@ -271,21 +271,21 @@ static func weighted(weights: Array[float], rng: RandomNumberGenerator) -> int:
 	return weights.size() - 1
 
 
-## The shorter way round the hue wheel between two colours, in degrees.
+## The shorter way round the hue wheel between two colors, in degrees.
 static func hue_distance(a: Color, b: Color) -> float:
 	var d := absf(_hue_deg(a) - _hue_deg(b))
 	return minf(d, 360.0 - d)
 
 
-static func _hue_deg(colour: Color) -> float:
-	return colour.h * 360.0
+static func _hue_deg(color: Color) -> float:
+	return color.h * 360.0
 
 
-static func _is_neutral(colour: Color) -> bool:
-	return colour.s < NEUTRAL_SATURATION
+static func _is_neutral(color: Color) -> bool:
+	return color.s < NEUTRAL_SATURATION
 
 
-## The base colour of a kit triple (base, shadow, highlight).
+## The base color of a kit triple (base, shadow, highlight).
 static func _base(triple: Variant) -> Color:
 	if triple is Array and not (triple as Array).is_empty():
 		return Color.html(String((triple as Array)[0]))

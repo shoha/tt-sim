@@ -8,13 +8,13 @@ extends RefCounted
 ## (FireField.LatticeWindow); what stands on them:
 ##   - in the flames band a clump draws as one fire: a burning point (out of its clump's gap)
 ##     whose score (its clump value plus a little of the mask's heat) tops every other burning
-##     point within CENTRE_REACH lattice points is a centre. It stands one fire, about as wide as
+##     point within CENTER_REACH lattice points is a center. It stands one fire, about as wide as
 ##     it is tall, at the centroid of the burning points round it pulled halfway back to its own
-##     spot, sized by its clump value, its band and how much of its neighbourhood burns;
-##   - a burning point with no centre within COVER_REACH (a ragged edge, a thin line) is
-##     uncovered, and the uncovered point that tops its uncovered neighbours keeps one smaller
+##     spot, sized by its clump value, its band and how much of its neighborhood burns;
+##   - a burning point with no center within COVER_REACH (a ragged edge, a thin line) is
+##     uncovered, and the uncovered point that tops its uncovered neighbors keeps one smaller
 ##     single flame (a straggler), so no burn goes bare and no carpet comes back;
-##   - every other flames-band point stands nothing: its centre's fire covers it;
+##   - every other flames-band point stands nothing: its center's fire covers it;
 ##   - a blaze point stands FireField's own flame (its big flames and their licks, at the
 ##     lattice's spacing) at SIM_BLAZE_SCALE of its height and a mass's width (SIM_BLAZE_SHARE),
 ##     so a blaze merges into one mass with many small tongues inside it and no blaze flame
@@ -24,18 +24,18 @@ extends RefCounted
 ## (FireLook.fire_seed), and the plan is shuffled by it.
 ##
 ## Pure and deterministic, as FireField.plan_block: a point's decision reads only the lattice
-## window (MARGIN points past the block), so neighbouring blocks agree on every centre, and a
+## window (MARGIN points past the block), so neighboring blocks agree on every center, and a
 ## refresh re-plans every block within MARGIN points of a changed mask (FireField.blocks_to_replan).
 
-## Lattice points (0.9 m) a centre must top, and how far a centre's fire covers.
-const CENTRE_REACH := 3
+## Lattice points (0.9 m) a center must top, and how far a center's fire covers.
+const CENTER_REACH := 3
 const COVER_REACH := 3
-## The window's margin: a straggler's uncovered neighbours need their centres' neighbourhoods.
-const MARGIN := CENTRE_REACH + COVER_REACH + 1
-## How much the mask's heat (0..1) adds to a point's clump value in the centre score, so a thin
+## The window's margin: a straggler's uncovered neighbors need their centers' neighborhoods.
+const MARGIN := CENTER_REACH + COVER_REACH + 1
+## How much the mask's heat (0..1) adds to a point's clump value in the center score, so a thin
 ## line's fire stands on its hottest part.
 const HEAT_SCORE := 0.15
-## A fire's height (metres) from a clump's edge to its middle, then scaled by its band (from the
+## A fire's height (meters) from a clump's edge to its middle, then scaled by its band (from the
 ## flames band's start to its end) and by its own draw; its width as a share of its height (a
 ## mass, about as wide as it is tall).
 const FIRE_HEIGHT_M := Vector2(1.9, 2.9)
@@ -46,7 +46,7 @@ const FIRE_WIDTH := Vector2(0.9, 1.1)
 const SINGLE_SCALE := Vector2(0.8, 1.15)
 const SINGLE_WIDTH := Vector2(0.45, 0.7)
 ## A blaze flame's height as a share of FireField's own flame, and its width share: wide enough
-## that neighbours overlap into one blaze with tongues inside it.
+## that neighbors overlap into one blaze with tongues inside it.
 const SIM_BLAZE_SCALE := 0.6
 const SIM_BLAZE_SHARE := 1.05
 
@@ -70,8 +70,8 @@ static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 	var end := Vector2i(ceili(high.x / spacing), ceili(high.y / spacing))
 	var window := FireField.LatticeWindow.new(doc, first, end, MARGIN)
 	var score := scores(window)
-	var centre := centres(window, score)
-	var covered := covers(window, score, centre)
+	var center := centers(window, score)
+	var covered := covers(window, score, center)
 	var entries: Array = []
 	for iz in range(first.y, end.y):
 		for ix in range(first.x, end.x):
@@ -83,7 +83,7 @@ static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 			var entry := PackedFloat32Array()
 			if heat < FireField.FLAME_MIN or heat >= FireField.BLAZE_MIN:
 				entry = _own(doc.map_seed, key, window, i)
-			elif centre[i]:
+			elif center[i]:
 				entry = _fire(doc.map_seed, key, window, score, i)
 			elif score[i] >= 0.0 and not covered[i] and tops_uncovered(window, score, covered, i):
 				entry = _single(doc.map_seed, key, window, i)
@@ -101,31 +101,31 @@ static func plan_block(doc: MapDocument, block: Vector2i) -> PackedFloat32Array:
 	return out
 
 
-## The tallest fire this placement stands (metres): a centre's at the top of every range.
+## The tallest fire this placement stands (meters): a center's at the top of every range.
 static func largest_height_m() -> float:
 	return FIRE_HEIGHT_M.y * BAND_SCALE.y * OWN_SCALE.y
 
 
-## The farthest (metres, along either axis) a fire stands off its block: a centre's fire stands
-## at most half its neighbourhood's reach plus the lattice jitter off its lattice point (its
-## centroid lies within CENTRE_REACH points, and is pulled halfway back to the centre's own
+## The farthest (meters, along either axis) a fire stands off its block: a center's fire stands
+## at most half its neighborhood's reach plus the lattice jitter off its lattice point (its
+## centroid lies within CENTER_REACH points, and is pulled halfway back to the center's own
 ## jittered spot); every other flame stands on its own jittered spot.
 static func spill_m() -> float:
 	var spacing := FireField.FLAME_SPACING_M
 	var jitter := FireField.JITTER * spacing
-	return 0.5 * (CENTRE_REACH * spacing + jitter) + 0.5 * jitter
+	return 0.5 * (CENTER_REACH * spacing + jitter) + 0.5 * jitter
 
 
-## The farthest (metres, along either axis) a fire's heat kernel reaches past its block: spill_m
+## The farthest (meters, along either axis) a fire's heat kernel reaches past its block: spill_m
 ## plus FireField.HEAT_REACH past the widest fire. FireField.HEAT_GROW covers it.
 static func heat_reach_m() -> float:
 	var width := largest_height_m() * FIRE_WIDTH.y
 	return spill_m() + FireField.HEAT_REACH.x + FireField.HEAT_REACH.y * width
 
 
-## Each window point's centre score: its clump value plus a little heat where it burns in the
+## Each window point's center score: its clump value plus a little heat where it burns in the
 ## flames band out of its clump's gap, else -1 (a blaze point stands its own flame, so it
-## neither centres nor covers nor suppresses a centre).
+## neither centers nor covers nor suppresses a center).
 static func scores(window: FireField.LatticeWindow) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	out.resize(window.heat.size())
@@ -138,15 +138,15 @@ static func scores(window: FireField.LatticeWindow) -> PackedFloat32Array:
 	return out
 
 
-## Whether each window point is a centre (only points with their whole CENTRE_REACH inside the
+## Whether each window point is a center (only points with their whole CENTER_REACH inside the
 ## window are decided; the rest are false and never read for the block's own points).
-static func centres(window: FireField.LatticeWindow, score: PackedFloat32Array) -> Array[bool]:
+static func centers(window: FireField.LatticeWindow, score: PackedFloat32Array) -> Array[bool]:
 	var out: Array[bool] = []
 	out.resize(score.size())
 	out.fill(false)
 	@warning_ignore("integer_division")
 	var rows := score.size() / window.width
-	var r := CENTRE_REACH
+	var r := CENTER_REACH
 	for z in range(r, rows - r):
 		for x in range(r, window.width - r):
 			var i := z * window.width + x
@@ -169,9 +169,9 @@ static func centres(window: FireField.LatticeWindow, score: PackedFloat32Array) 
 	return out
 
 
-## Whether each window point has a centre within COVER_REACH (decided where the reach fits).
+## Whether each window point has a center within COVER_REACH (decided where the reach fits).
 static func covers(
-	window: FireField.LatticeWindow, score: PackedFloat32Array, centre: Array[bool]
+	window: FireField.LatticeWindow, score: PackedFloat32Array, center: Array[bool]
 ) -> Array[bool]:
 	var out: Array[bool] = []
 	out.resize(score.size())
@@ -185,7 +185,7 @@ static func covers(
 			var near := false
 			for dz in range(-r, r + 1):
 				for dx in range(-r, r + 1):
-					if dx * dx + dz * dz <= r * r + 1 and centre[i + dz * window.width + dx]:
+					if dx * dx + dz * dz <= r * r + 1 and center[i + dz * window.width + dx]:
 						near = true
 						break
 				if near:
@@ -194,7 +194,7 @@ static func covers(
 	return out
 
 
-## Whether uncovered burning point `i` tops its uncovered burning neighbours (eight ways): it
+## Whether uncovered burning point `i` tops its uncovered burning neighbors (eight ways): it
 ## stands a straggler.
 static func tops_uncovered(
 	window: FireField.LatticeWindow, score: PackedFloat32Array, covered: Array[bool], i: int
@@ -237,13 +237,13 @@ static func _own(
 	return entry
 
 
-## The fire of centre `i`: at the centroid of the burning points round it (score-weighted),
+## The fire of center `i`: at the centroid of the burning points round it (score-weighted),
 ## pulled halfway back to its own spot so a lopsided clump's fire still stands on fire; its size
-## from its clump value, its band and the share of its neighbourhood that burns.
+## from its clump value, its band and the share of its neighborhood that burns.
 static func _fire(
 	map_seed: int, key: int, window: FireField.LatticeWindow, score: PackedFloat32Array, i: int
 ) -> PackedFloat32Array:
-	var r := CENTRE_REACH
+	var r := CENTER_REACH
 	var sum := Vector2.ZERO
 	var weight := 0.0
 	var burning := 0
@@ -291,7 +291,7 @@ static func _single(
 	)
 
 
-## Whether a fire may stand at document point `p` (metres): on the map, not on the wet line, not
+## Whether a fire may stand at document point `p` (meters): on the map, not on the wet line, not
 ## steeper than the cliff rule.
 static func _stands(doc: MapDocument, p: Vector2, half: Vector2, step: Vector2) -> bool:
 	var columns := doc.samples_x()

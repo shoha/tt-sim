@@ -110,7 +110,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/perfaudit_gpu.gd", "action": "await"},
   {"op": "zoom", "size": 4.0},
   {"op": "settle"},
-  {"op": "capture", "name": "f100_close", "desc": "zoom 4 at the home centre"},
+  {"op": "capture", "name": "f100_close", "desc": "zoom 4 at the home center"},
   {"op": "call", "script": "res://tools/render_jobs/probes/perfaudit_gpu.gd", "action": "perf", "name": "f100_close",
    "rounds": 6, "warm": 1, "frames": 60, "settle": 20,
    "base": {"q": 4, "ssao": true, "lofi": true},
@@ -156,7 +156,7 @@
   {"op": "settle"},
   {"op": "call", "script": "res://tools/render_jobs/probes/perfaudit_gpu.gd", "action": "pose", "mode": "eye", "at": [0.0, 0.0], "yaw": 45.0, "pitch": 0.0},
   {"op": "settle"},
-  {"op": "capture", "name": "f100_eye", "desc": "eye view at the map centre, yaw 45, level"},
+  {"op": "capture", "name": "f100_eye", "desc": "eye view at the map center, yaw 45, level"},
   {"op": "call", "script": "res://tools/render_jobs/probes/perfaudit_gpu.gd", "action": "shots", "name": "f100_eye",
    "sets": [
     {"name": "base", "q": 4},

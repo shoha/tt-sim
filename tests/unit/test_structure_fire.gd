@@ -15,7 +15,7 @@ const MAP_CELLS := 24
 const SEED := 91
 const FOREST_EDGE_X := 2.0
 const SETTLE_S := 45.0
-const FIRE_CENTRE := Vector2(-9.0, 8.0)
+const FIRE_CENTER := Vector2(-9.0, 8.0)
 const RADIUS := 5.0
 const HOUSE := "core:stone_house"
 
@@ -135,12 +135,12 @@ func test_a_fire_burns_the_house_down_on_every_board_and_the_change_keeps_it() -
 	gm.edits.events.started.connect(client.edits.events.receive)
 	client.edits.receive_log(key, 0)
 	var before := gm.doc.structures[0].copy()
-	var reached := StructureBurn.ids_in(gm.doc, TerrainEvent.fire(FIRE_CENTRE, RADIUS, 9))
+	var reached := StructureBurn.ids_in(gm.doc, TerrainEvent.fire(FIRE_CENTER, RADIUS, 9))
 	assert_eq(reached, [1] as Array[int])
 
 	var entries := []
 	gm.edits.history.recorded.connect(func(recorded: Dictionary) -> void: entries.append(recorded))
-	var fire := TerrainEvent.fire(FIRE_CENTRE, RADIUS, 9)
+	var fire := TerrainEvent.fire(FIRE_CENTER, RADIUS, 9)
 	assert_eq(gm.edits.events.start(fire), "")
 	# Early in the fire the house is still standing and caught on both boards.
 	for copy: Copy in [gm, client]:
@@ -179,7 +179,7 @@ func test_a_fire_burns_the_house_down_on_every_board_and_the_change_keeps_it() -
 	assert_eq(client.edits.events.active_count(), 0, "every effect is gone")
 
 	# The ruin does not burn again; an undo is one step and brings the house back.
-	assert_eq(StructureBurn.ids_in(gm.doc, TerrainEvent.fire(FIRE_CENTRE, RADIUS, 9)).size(), 0)
+	assert_eq(StructureBurn.ids_in(gm.doc, TerrainEvent.fire(FIRE_CENTER, RADIUS, 9)).size(), 0)
 	assert_true(gm.edits.history.is_newest(entries[0]))
 	gm.edits.history.undo()
 	await _settle([gm, client], "the undo")
@@ -210,7 +210,7 @@ func test_under_classic_the_house_plays_nothing_and_still_becomes_its_ruin() -> 
 	await _settle([gm], "the load")
 	var entries := []
 	gm.edits.history.recorded.connect(func(recorded: Dictionary) -> void: entries.append(recorded))
-	var fire := TerrainEvent.fire(FIRE_CENTRE, RADIUS, 9)
+	var fire := TerrainEvent.fire(FIRE_CENTER, RADIUS, 9)
 	assert_eq(gm.edits.events.start(fire), "")
 	gm.edits.events.advance(0.1)
 	var effect := gm.edits.events.effects()[0] as FireSweep

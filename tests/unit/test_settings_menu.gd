@@ -141,7 +141,7 @@ func test_saved_shadow_quality_is_the_default_when_nothing_is_saved() -> void:
 	)
 
 
-func test_saved_shadow_quality_honours_every_saved_tier() -> void:
+func test_saved_shadow_quality_honors_every_saved_tier() -> void:
 	# The player's own choice is never raised: a saved Low stays Low, down to Very Low and Hard.
 	var config := ConfigFile.new()
 	config.set_value("graphics", "shadow_quality", RenderingServer.SHADOW_QUALITY_SOFT_LOW)

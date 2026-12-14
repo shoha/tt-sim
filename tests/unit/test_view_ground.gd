@@ -2,7 +2,7 @@ extends GutTest
 
 ## ViewGround (the ground a view ray lands on at the eye) and the front-of-camera line helpers
 ## of CameraRig (view_key, front_segment, screen_segment, screen_runs), the maths the play tools
-## use at the eye: the first ground a ray marches into, refused when grazing, the view centre
+## use at the eye: the first ground a ray marches into, refused when grazing, the view center
 ## ahead of the eye, and overlays that must not draw what is behind the camera.
 
 var _camera: Camera3D
@@ -91,7 +91,7 @@ func test_eye_point_is_held_ahead_when_the_ray_is_far_or_flat() -> void:
 	var far := ViewGround.eye_point(Vector3(0, 1.6, 0), _down(8.0), 0.0)
 	assert_almost_eq(far.z, -ViewGround.AHEAD_M, 0.001, "a far hit is held at the reach")
 	var level := ViewGround.eye_point(Vector3(0, 1.6, 0), Vector3(0, 0, -1), 0.0)
-	assert_almost_eq(level.z, -ViewGround.AHEAD_M, 0.001, "a level view is centred ahead")
+	assert_almost_eq(level.z, -ViewGround.AHEAD_M, 0.001, "a level view is centered ahead")
 	var up := ViewGround.eye_point(Vector3(0, 1.6, 0), Vector3(0, 0.6, -0.8), 0.0)
 	assert_almost_eq(up.z, -ViewGround.AHEAD_M, 0.001, "looking up too")
 

@@ -38,7 +38,7 @@ func _model() -> BiomeDesignerModel:
 func test_the_whole_map_is_painted_on_both_sides_of_the_divider() -> void:
 	var doc := _document()
 	var span := DesignerSplit.span(doc, RIGHT)
-	assert_almost_eq(span.x, -span.y, 0.001, "a square map is symmetric about its centre")
+	assert_almost_eq(span.x, -span.y, 0.001, "a square map is symmetric about its center")
 	var changed := DesignerSplit.paint(doc, RIGHT, NAN, 0.0)
 	assert_true(changed.has_area())
 	var left := _count(doc, DesignerSplit.DRAFT_SLOT)

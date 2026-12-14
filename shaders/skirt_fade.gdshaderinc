@@ -11,16 +11,16 @@
  * linear ramp. RiverExits.skirt_alpha (the orbit view's, no hold) ends at the same place.
  *
  * skirt_backdrop_color(): what the camera shows behind the skirt (the environment's flat
- * colour, or a panorama sky in the view direction), fogged as Godot fogs the background;
+ * color, or a panorama sky in the view direction), fogged as Godot fogs the background;
  * skirt_fog_at(): Godot's fog at a point. SkirtBackdrop (scenes/terrain/) keeps the uniforms
  * in step with the environment, on the skirt's material and the river ribbon's. The skirt
- * fades toward the backdrop in colour, and the water past the edge by the same law (lit * a +
+ * fades toward the backdrop in color, and the water past the edge by the same law (lit * a +
  * backdrop * (1 - a), water.gdshader), so it dissolves exactly as the ground beside it does.
  * skirt_lit_share() (the share of lit ground left in that blend) faded the water's alpha in
  * P6-1 and is kept for diagnostics.
  */
 
-// Half the map's extent in map metres: the skirt fades out from this rectangle.
+// Half the map's extent in map meters: the skirt fades out from this rectangle.
 uniform vec2 skirt_half_extent = vec2(30.0);
 // Distance past the map edge at which the skirt is fully faded.
 uniform float skirt_fade_m : hint_range(1.0, 100.0) = 24.0;
@@ -30,15 +30,15 @@ uniform float skirt_wobble : hint_range(0.0, 1.0) = 0.45;
 // 0 in the orbit view; at the eye (SkirtBackdrop.EYE_HOLD_M) the ground runs on past the edge
 // before it fades, instead of a teal veil starting at the edge line (card eyeedge).
 uniform float skirt_hold_m = 0.0;
-// The backdrop the fade goes to: 0 the flat colour skirt_backdrop (linear), 1 the panorama sky
+// The backdrop the fade goes to: 0 the flat color skirt_backdrop (linear), 1 the panorama sky
 // skirt_sky_panorama in the camera's view direction (turned by skirt_sky_basis, times
-// skirt_sky_energy), 2 a per-pixel dither of the fade instead of a colour.
+// skirt_sky_energy), 2 a per-pixel dither of the fade instead of a color.
 uniform int skirt_backdrop_mode = 0;
 uniform vec3 skirt_backdrop = vec3(0.3);
 uniform sampler2D skirt_sky_panorama : source_color, filter_linear, repeat_enable, hint_default_black;
 uniform mat3 skirt_sky_basis = mat3(1.0);
 uniform float skirt_sky_energy = 1.0;
-// The environment's fog: rgb its colour times its energy (linear), a 1 when it is on;
+// The environment's fog: rgb its color times its energy (linear), a 1 when it is on;
 // (density, height, height density, sky affect); (depth mode 1 / exponential 0, depth begin,
 // depth end, depth curve).
 uniform vec4 skirt_fog = vec4(0.0);
@@ -66,7 +66,7 @@ vec3 skirt_backdrop_color(mat4 inv_view) {
 	return backdrop;
 }
 
-// The share of lit ground in the skirt's colour where its fade is `a`: lit * a over
+// The share of lit ground in the skirt's color where its fade is `a`: lit * a over
 // lit * a + backdrop * (1 - a), with the backdrop's luminance weighed against SKIRT_LIT_LUMA:
 // over a bright sky the ground is swallowed early and the water with it, over a dark one both
 // stay longer.
@@ -77,7 +77,7 @@ float skirt_lit_share(float a, mat4 inv_view) {
 }
 
 // Godot's fog at view-space point `vertex` (scene_forward_clustered.glsl fog_process, without
-// sun scatter and aerial perspective, which no preset uses): its colour and amount.
+// sun scatter and aerial perspective, which no preset uses): its color and amount.
 vec4 skirt_fog_at(vec3 vertex, mat4 inv_view) {
 	if (skirt_fog.a <= 0.0) {
 		return vec4(0.0);

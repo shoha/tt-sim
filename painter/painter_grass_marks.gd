@@ -189,12 +189,12 @@ static func strokes(
 			index.append_array([last, last + 1, last + 2])
 			for _i in uv.size() - uv2.size():
 				uv2.append(id)
-		var centre := uv.size()
+		var center := uv.size()
 		uv.append(Vector2.ZERO)
 		for i in sides:
 			var angle := TAU * float(i) / float(sides)
 			uv.append(Vector2(cos(angle), sin(angle)))
-			index.append_array([centre, centre + 1 + i, centre + 1 + (i + 1) % sides])
+			index.append_array([center, center + 1 + i, center + 1 + (i + 1) % sides])
 		for _i in uv.size() - uv2.size():
 			uv2.append(Vector2(tuft, -1.0))
 	verts.resize(uv.size())

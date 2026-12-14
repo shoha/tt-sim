@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The painted look's surfaces: while a level is drawn Painted, the authored ground and the
 ## scatter tt-sim builds from GLBs (bushes, ferns, grass, flowers, rocks, logs) wear painted
-## materials coloured from the sheet (docs/systems/painter.md "Surfaces"). The scatter's mapped
+## materials colored from the sheet (docs/systems/painter.md "Surfaces"). The scatter's mapped
 ## trees are drawn by PainterTrees (painter/trees/painter_trees.gd, loaded by path here), which
 ## hides their GLB nodes, and the built structures' walls, roofs and timber by PainterBuildings
 ## (painter/painter_buildings.gd, loaded by path here too), the water and the falls by PainterWater
@@ -34,7 +34,7 @@ extends RefCounted
 ## entering and leaving the eye view) reaches the original in its place and never replaces the
 ## stand-in's shader (test_painter_surfaces.gd).
 ##
-## Tones. Every colour is the sheet's: the ground roles' ramps (PainterGroundRoles.TONE_ROLE,
+## Tones. Every color is the sheet's: the ground roles' ramps (PainterGroundRoles.TONE_ROLE,
 ## PainterTones.ramp with the ground's numbers), each plant's role ramp (PainterPlantRoles), the
 ## flower accents, and the numbers for thinning, marks and the shadow step. A new elevation
 ## (the level's sun) re-tones the same materials.
@@ -511,7 +511,7 @@ func scatters() -> Array:
 	return _scatters
 
 
-## The map's extent in metres (zero before a terrain is bound).
+## The map's extent in meters (zero before a terrain is bound).
 func map_extent() -> Vector2:
 	if is_instance_valid(_terrain) and _terrain.document != null:
 		return _terrain.document.extent_m()

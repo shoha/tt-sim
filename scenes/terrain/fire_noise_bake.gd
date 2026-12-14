@@ -11,11 +11,11 @@ extends Node
 ##     RGBA8 tiles side by side at SIM_PER_M: the albedo terms (the char's weight, the dried
 ##     band's mix, the scorch, the char's tone) and the glow terms (the glow before its
 ##     breathing, stored as its square root, and the breathing's phase);
-##   - each texel works out the static fields (the burn, the dried band, the char's colour
+##   - each texel works out the static fields (the burn, the dried band, the char's color
 ##     weights, the ash, the pools, the crowding, the cracks' strength) from the mask, the
 ##     rasters and the broad noise, and the fine noise (tufts, lobes, coal lumps, cracks) inline,
 ##     then the ground's terms from them (fire_sim_bake), so the cracks and coal lumps are
-##     thresholded before the bake and need the fine noise's spacing, 16 texels a metre.
+##     thresholded before the bake and need the fine noise's spacing, 16 texels a meter.
 ## Drawn whole once (UPDATE_ONCE) and then, as strokes land, only over the rectangle a refresh
 ## reaches (rebake; the viewport is never cleared). FireField makes one with the first fire
 ## mask, hands it the mask and the rasters (set_inputs) and binds the texture once it is drawn
@@ -26,7 +26,7 @@ signal baked
 
 const SHADER := preload("res://shaders/fire_ground_bake.gdshader")
 const NODE_NAME := "FireNoiseBake"
-## Texels a metre (card ground-cost: the cracks' and coal lumps' edges stay crisp, no texel
+## Texels a meter (card ground-cost: the cracks' and coal lumps' edges stay crisp, no texel
 ## steps at the pools' edges).
 const SIM_PER_M := 16.0
 const MARGIN_M := 1.0
@@ -51,7 +51,7 @@ func _init() -> void:
 	name = NODE_NAME
 
 
-## One side's size in texels at `per_m` texels a metre for a map of extent `extent` (metres).
+## One side's size in texels at `per_m` texels a meter for a map of extent `extent` (meters).
 ## Pure.
 static func tile_size(extent: Vector2, per_m: float) -> Vector2i:
 	var span := extent + Vector2.ONE * MARGIN_M * 2.0
@@ -60,20 +60,20 @@ static func tile_size(extent: Vector2, per_m: float) -> Vector2i:
 	)
 
 
-## A bake's frame at `per_m` texels a metre for a map of extent `extent` centred on the origin:
-## the map-frame XZ of its corner and its size in metres (whole texels of that spacing, or
-## coarser past MAX_PX), centred on the map. Pure.
+## A bake's frame at `per_m` texels a meter for a map of extent `extent` centered on the origin:
+## the map-frame XZ of its corner and its size in meters (whole texels of that spacing, or
+## coarser past MAX_PX), centered on the map. Pure.
 static func rect_for(extent: Vector2, per_m: float) -> Vector4:
 	var size := tile_size(extent, per_m)
 	var span := extent + Vector2.ONE * MARGIN_M * 2.0
-	var metres := Vector2(size) / per_m
-	metres.x = span.x if size.x == MAX_PX else metres.x
-	metres.y = span.y if size.y == MAX_PX else metres.y
-	return Vector4(-metres.x * 0.5, -metres.y * 0.5, metres.x, metres.y)
+	var meters := Vector2(size) / per_m
+	meters.x = span.x if size.x == MAX_PX else meters.x
+	meters.y = span.y if size.y == MAX_PX else meters.y
+	return Vector4(-meters.x * 0.5, -meters.y * 0.5, meters.x, meters.y)
 
 
 ## The texels of a tile `size` texels over frame `frame` (rect_for) that document region
-## `region` (map-frame metres) touches, within the tile. Pure.
+## `region` (map-frame meters) touches, within the tile. Pure.
 static func texels_of(region: Rect2, frame: Vector4, size: Vector2i) -> Rect2i:
 	var per := Vector2(size) / Vector2(frame.z, frame.w)
 	var lo := ((region.position - Vector2(frame.x, frame.y)) * per).floor()
@@ -82,7 +82,7 @@ static func texels_of(region: Rect2, frame: Vector4, size: Vector2i) -> Rect2i:
 	return box.intersection(Rect2i(Vector2i.ZERO, size))
 
 
-## Bakes for a map of extent `extent` (metres); `baked` follows once it is drawn whole.
+## Bakes for a map of extent `extent` (meters); `baked` follows once it is drawn whole.
 func bake(extent: Vector2) -> void:
 	_rect = rect_for(extent, SIM_PER_M)
 	_tile = tile_size(extent, SIM_PER_M)
@@ -112,7 +112,7 @@ func bake(extent: Vector2) -> void:
 
 
 ## The bake's inputs: the fire mask `mask` on the document's sample grid (its first sample at
-## `origin`, `step` metres apart) and the flames' rasters `heat` (FireField). A new texture
+## `origin`, `step` meters apart) and the flames' rasters `heat` (FireField). A new texture
 ## redraws the bake whole.
 func set_inputs(mask: Texture2D, heat: Texture2D, origin: Vector2, step: Vector2) -> void:
 	var mat := _material()
@@ -133,7 +133,7 @@ func set_inputs(mask: Texture2D, heat: Texture2D, origin: Vector2, step: Vector2
 		_redraw()
 
 
-## Redraws the bake over document region `region` (map-frame metres) at the next draw (after
+## Redraws the bake over document region `region` (map-frame meters) at the next draw (after
 ## its inputs changed there).
 func rebake(region: Rect2) -> void:
 	if _bake == null:

@@ -4,14 +4,14 @@ extends RefCounted
 ## How the painted look reads the nodes of a GLB map (docs/systems/painter.md "GLB maps"): the
 ## pure functions behind PainterGlbMap. A Blender-made map.glb usually has no role data, so the
 ## rules read what every file carries: node and material names, the mesh's own shape and its
-## materials' colours. The optional extras tt_paint_role and tt_ground (ASSET_PIPELINE.md "Painter
+## materials' colors. The optional extras tt_paint_role and tt_ground (ASSET_PIPELINE.md "Painter
 ## roles", read here and nowhere else) state a role outright and win over those rules: explicit
-## extra, then name and material, then shape and colour. Every function is pure and answers "leave
+## extra, then name and material, then shape and color. Every function is pure and answers "leave
 ## it as authored" ("" or false) when it cannot tell (the one side effect: a warning line, once, for
 ## an unknown extras value).
 
 ## [sheet role, words], first match wins (substrings of the lower-case material name, then node
-## name). The roles are sheet colour roles (PainterSheet.COLOR_ROLES), toned with
+## name). The roles are sheet color roles (PainterSheet.COLOR_ROLES), toned with
 ## PainterTones.ramp.
 const PROP_WORDS: Array = [
 	["roof-slate", ["slate"]],
@@ -133,8 +133,8 @@ const EXTRA_PROP_ROLES := {
 const EXTRA_GROUND_ZONES := {
 	"ground-meadow": "meadow", "ground-path": "path", "ground-rock": "rock",
 }
-## The colour (sRGB) of a one-texel stand-in albedo that the ground shader's zone read
-## (glb_classify) sorts into a zone: warm is path, neutral grey is rock. Meadow needs none
+## The color (sRGB) of a one-texel stand-in albedo that the ground shader's zone read
+## (glb_classify) sorts into a zone: warm is path, neutral gray is rock. Meadow needs none
 ## (base_meadow).
 const ZONE_SWATCH := {"path": Color(0.72, 0.56, 0.36), "rock": Color(0.55, 0.55, 0.55)}
 
@@ -229,9 +229,9 @@ static func forget_unknown() -> void:
 
 
 ## The sheet role a prop surface is painted in: the tt_paint_role in `extras` when it names one
-## (keep gives ""), else from its material's name, then the node's, then the material's own colour
+## (keep gives ""), else from its material's name, then the node's, then the material's own color
 ## when it has no texture; "" leaves the surface as authored (a light, a pane, ironwork, water, or a
-## textured surface whose name says nothing: its colour lives in a picture the painted look does not
+## textured surface whose name says nothing: its color lives in a picture the painted look does not
 ## read).
 static func prop_role(
 	material_name: String,
@@ -258,7 +258,7 @@ static func prop_role(
 	return role_of_color(color)
 
 
-## The role of a flat colour: greens are leaves, dark browns wood, reds clay roofs, dark greys
+## The role of a flat color: greens are leaves, dark browns wood, reds clay roofs, dark grays
 ## slate, everything else stone.
 static func role_of_color(color: Color) -> String:
 	var s := color.s
@@ -304,7 +304,7 @@ static func up_share_of(normals: PackedVector3Array) -> float:
 
 
 ## The planar mapping from the map's XZ to a mesh's UV: {"ok", "uv" (Vector4: the 2 x 2 matrix's
-## columns, as the ground shader's glb_uv), "b" (Vector2), "scale" (the larger UV per metre)} from
+## columns, as the ground shader's glb_uv), "b" (Vector2), "scale" (the larger UV per meter)} from
 ## `xz` (the vertices' world XZ) and `uvs`, the same length. "ok" is false when the vertices are
 ## not one affine map (a mesh unwrapped in pieces, or one with no area).
 static func uv_affine(xz: PackedVector2Array, uvs: PackedVector2Array) -> Dictionary:

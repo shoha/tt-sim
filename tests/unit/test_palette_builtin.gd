@@ -8,7 +8,7 @@ extends GutTest
 ## tt-sim relies on: the counts, the roles, the sidecars that ship the raw files in the pack, and
 ## every asset resolving with its wind data.
 ##
-## Headless CI has no GPU, so everything here asserts on structure (meshes, vertex colour arrays,
+## Headless CI has no GPU, so everything here asserts on structure (meshes, vertex color arrays,
 ## harvested material parameters, chunk nodes), never on pixels.
 
 const CORE_FOLDER := "res://libraries/core"
@@ -18,7 +18,7 @@ const BIOME_COUNT := 9
 const ASSET_COUNT := 293
 ## The palette lists an asset once per biome that places it (shared stems appear several times).
 const PALETTE_ASSET_COUNT := 288
-## 39 since the modern town's asphalt, kerb paving and concrete plaza (all built), 2026-11-01.
+## 39 since the modern town's asphalt, curb paving and concrete plaza (all built), 2026-11-01.
 const SURFACE_COUNT := 39
 ## Surfaces per role; the rest of SURFACE_COUNT is ground.
 const CLIFF_SURFACE_COUNT := 3
@@ -191,7 +191,7 @@ func test_every_asset_resolves_with_its_manifest_wind_data() -> void:
 		for surface in mesh.get_surface_count():
 			assert_true(
 				WindFoliage.surface_has_vertex_colors(mesh, surface),
-				"%s surface %d vertex colours" % [asset_id, surface]
+				"%s surface %d vertex colors" % [asset_id, surface]
 			)
 
 

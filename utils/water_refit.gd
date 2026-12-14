@@ -19,14 +19,14 @@ extends RefCounted
 ## ascending_runs() and reverse_chain() are the older rule's parts, kept for tools and tests.
 ## Loaded by path from WaterEdit.refit_document (test_boot_graph).
 
-## A run of reaches is reversed when its levels climb downstream by more than this (metres).
+## A run of reaches is reversed when its levels climb downstream by more than this (meters).
 const REVERSE_MIN_M := 0.3
 
 
 ## What re-fitting `doc`'s water would do: {"bodies" (Array[WaterBody], new copies in the
 ## document's order), "heights" (the ground after the strokes' new carve), "reversed" (always 0:
 ## no stroke is turned round), "cut" (strokes whose stored climb is cut through), "changed"
-## (bodies whose level moved), "moved" (largest level change, metres),
+## (bodies whose level moved), "moved" (largest level change, meters),
 ## "hints" (WaterHints records; none since the cut-through hint was removed), "before" and
 ## "after" (the WaterPorts.audit of the document and of the result)}.
 static func refit(doc: MapDocument) -> Dictionary:
@@ -75,7 +75,7 @@ static func refit(doc: MapDocument) -> Dictionary:
 
 ## The runs of reaches `levels` (one per reach of a chain, in order) climbs along: maximal
 ## stretches of two or more reaches that never descend and rise by more than REVERSE_MIN_M in all,
-## as inclusive index ranges. A single reach above its neighbours is a hump, not a stroke drawn the
+## as inclusive index ranges. A single reach above its neighbors is a hump, not a stroke drawn the
 ## wrong way round: the tree solve lowers it instead.
 static func ascending_runs(levels: PackedFloat64Array) -> Array[Vector2i]:
 	var out: Array[Vector2i] = []

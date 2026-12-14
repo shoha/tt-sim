@@ -36,13 +36,13 @@ func _key(s: Structure) -> int:
 	return StructureGeometry.key_of(_doc, s, {}, [], StructureDecor.available())
 
 
-func _plan(centre: Vector2 = Vector2.ZERO) -> PackedVector2Array:
+func _plan(center: Vector2 = Vector2.ZERO) -> PackedVector2Array:
 	return PackedVector2Array(
 		[
-			centre + Vector2(-3, -2),
-			centre + Vector2(3, -2),
-			centre + Vector2(3, 2),
-			centre + Vector2(-3, 2)
+			center + Vector2(-3, -2),
+			center + Vector2(3, -2),
+			center + Vector2(3, 2),
+			center + Vector2(-3, 2)
 		]
 	)
 
@@ -74,13 +74,13 @@ func _slope() -> void:
 	_doc.heights = rise
 
 
-## Raises a 5 by 5 block of ground samples around map point `at` by `amount` metres.
+## Raises a 5 by 5 block of ground samples around map point `at` by `amount` meters.
 func _raise(at: Vector2, amount: float) -> void:
 	var raised := _doc.heights.duplicate()
-	var centre := _doc.world_to_sample(at).round()
+	var center := _doc.world_to_sample(at).round()
 	for dz in range(-2, 3):
 		for dx in range(-2, 3):
-			raised[_doc.sample_index(int(centre.x) + dx, int(centre.y) + dz)] += amount
+			raised[_doc.sample_index(int(center.x) + dx, int(center.y) + dz)] += amount
 	_doc.heights = raised
 
 
@@ -127,9 +127,9 @@ func test_the_starter_set_resolves_and_an_unknown_reference_does_not() -> void:
 func test_params_clamp_to_the_interface_and_unknown_names_drop() -> void:
 	var recipe := StructureRecipes.document("core:townhouse")
 	var clamped := StructureRecipes.clamp_params(
-		recipe, {"height": 999.0, "roof_pitch": -5, "textured": true, "colour": 3.0}
+		recipe, {"height": 999.0, "roof_pitch": -5, "textured": true, "color": 3.0}
 	)
-	assert_eq(clamped.keys().size(), 3, "colour is not in the interface")
+	assert_eq(clamped.keys().size(), 3, "color is not in the interface")
 	assert_lte(float(clamped.height), 8.0)
 	assert_gte(float(clamped.roof_pitch), 15.0)
 	assert_eq(clamped.textured, 1.0, "a bool is 0 or 1")
@@ -261,9 +261,9 @@ func test_textured_stone_is_a_part_of_stone_structures() -> void:
 	var textured := StructureGeometry.build_one(_doc, _structure("core:townhouse"))
 	assert_true(_kinds(textured).has("masonry"), "the texture carries the courses")
 	StructureGeometry.textured = false
-	var modelled := StructureGeometry.build_one(_doc, _structure("core:townhouse"))
-	assert_false(_kinds(modelled).has("masonry"))
-	assert_gt(int(modelled.triangles), int(textured.triangles) * 3, "modelled blocks cost more")
+	var modeled := StructureGeometry.build_one(_doc, _structure("core:townhouse"))
+	assert_false(_kinds(modeled).has("masonry"))
+	assert_gt(int(modeled.triangles), int(textured.triangles) * 3, "modeled blocks cost more")
 
 
 func _kinds(parts: Dictionary) -> PackedStringArray:
@@ -302,15 +302,15 @@ func test_the_key_moves_with_everything_the_geometry_depends_on() -> void:
 	assert_ne(StructureGeometry.key_of(_doc, structure), key, "the textured switch")
 
 
-## The memoised keys (keys_memoised) must equal keys_of() after every kind of edit, and the memo
+## The memoized keys (keys_memoized) must equal keys_of() after every kind of edit, and the memo
 ## must never serve a key for a ground it did not see: each edit below changes some ground input
 ## (struct_perf2: the signature hashes the heights, the pond mask and every water body field).
-func test_memoised_keys_equal_the_plain_keys_after_every_ground_edit() -> void:
+func test_memoized_keys_equal_the_plain_keys_after_every_ground_edit() -> void:
 	_doc.structures.append(_structure("core:cottage", 1, Vector2(-5, 0)))
 	_doc.structures.append(_structure("core:cottage", 2, Vector2(5, 0)))
 	var memo := {}
-	assert_eq(StructureGeometry.keys_memoised(_doc, memo), StructureGeometry.keys_of(_doc), "cold")
-	assert_eq(StructureGeometry.keys_memoised(_doc, memo), StructureGeometry.keys_of(_doc), "hit")
+	assert_eq(StructureGeometry.keys_memoized(_doc, memo), StructureGeometry.keys_of(_doc), "cold")
+	assert_eq(StructureGeometry.keys_memoized(_doc, memo), StructureGeometry.keys_of(_doc), "hit")
 	var before := StructureGeometry.keys_of(_doc)
 	var edits: Dictionary[String, Callable] = {
 		"sculpt under a structure": func() -> void: _raise(Vector2(-5, 0), 0.4),
@@ -342,26 +342,26 @@ func test_memoised_keys_equal_the_plain_keys_after_every_ground_edit() -> void:
 	for label in edits:
 		edits[label].call()
 		var plain := StructureGeometry.keys_of(_doc)
-		assert_eq(StructureGeometry.keys_memoised(_doc, memo), plain, label)
+		assert_eq(StructureGeometry.keys_memoized(_doc, memo), plain, label)
 		if label in ["sculpt under a structure", "the river's level"]:
 			assert_ne(plain, before, label + " moves a key")
 		before = plain
 	var moved := _structure("core:cottage", 2, Vector2(6, 0))
 	_doc.structures[1] = moved
-	assert_eq(StructureGeometry.keys_memoised(_doc, memo), StructureGeometry.keys_of(_doc), "moved")
+	assert_eq(StructureGeometry.keys_memoized(_doc, memo), StructureGeometry.keys_of(_doc), "moved")
 	_doc.structures.remove_at(0)
-	assert_eq(StructureGeometry.keys_memoised(_doc, memo), StructureGeometry.keys_of(_doc), "gone")
+	assert_eq(StructureGeometry.keys_memoized(_doc, memo), StructureGeometry.keys_of(_doc), "gone")
 	assert_eq(memo.size(), 1, "the memo forgets a structure that left")
 
 
-func test_a_new_neighbour_changes_the_key_but_not_the_samples_taken() -> void:
+func test_a_new_neighbor_changes_the_key_but_not_the_samples_taken() -> void:
 	_doc.structures.append(_structure("core:cottage", 1, Vector2(-4, 0)))
 	var memo := {}
-	var alone := StructureGeometry.keys_memoised(_doc, memo)
+	var alone := StructureGeometry.keys_memoized(_doc, memo)
 	var samples: Array = memo[1]["samples"]
 	_doc.structures.append(_structure("core:cottage", 2, Vector2(6, 0)))
-	var joined := StructureGeometry.keys_memoised(_doc, memo)
-	assert_ne(joined[1], alone[1], "the yard of 1 sees its new neighbour")
+	var joined := StructureGeometry.keys_memoized(_doc, memo)
+	assert_ne(joined[1], alone[1], "the yard of 1 sees its new neighbor")
 	assert_same(memo[1]["samples"], samples, "the ground under 1 was not sampled again")
 	assert_eq(joined, StructureGeometry.keys_of(_doc), "same as the plain keys")
 

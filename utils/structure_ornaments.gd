@@ -122,7 +122,7 @@ const IVY_STEP := 0.05
 ## How many a "Surprise me" picks, at least and at most.
 const SURPRISE_MIN := 2
 const SURPRISE_MAX := 3
-## The painted parts' colours, a few jewel tones a building draws one from (sRGB hex): a sign, the
+## The painted parts' colors, a few jewel tones a building draws one from (sRGB hex): a sign, the
 ## first stripe of an awning, a banner. Which one is a pure function of the building's seed.
 const PAINT: Array[String] = ["#B5443A", "#2F6FA3", "#D79B2E", "#3E8A5A", "#8C4F9E", "#D0663A"]
 ## The kinds a building of each theme is likely to wear (Surprise me), best first.
@@ -221,7 +221,7 @@ static func without(params: Dictionary) -> Dictionary:
 
 
 ## The ornament entries `params` asks for, as ProcgenOrnaments entries: the ivy sized by its
-## amount, and a painted part (sign, awning, banners) in a colour drawn from `seed_value`.
+## amount, and a painted part (sign, awning, banners) in a color drawn from `seed_value`.
 static func entries(params: Dictionary, seed_value: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for kind in kinds_of(params):
@@ -237,7 +237,7 @@ static func entries(params: Dictionary, seed_value: int) -> Array[Dictionary]:
 	return out
 
 
-## The colour (hex) a painted ornament of `kind` wears on the building of `seed_value`: stable
+## The color (hex) a painted ornament of `kind` wears on the building of `seed_value`: stable
 ## across peers (a plain hash of two integers, not the engine's).
 static func paint_of(seed_value: int, kind: String) -> String:
 	var h := (seed_value * 73856093) ^ (KIND_BITS.find(kind) * 19349663)

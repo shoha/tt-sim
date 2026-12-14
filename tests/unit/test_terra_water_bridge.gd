@@ -35,7 +35,7 @@ func _bridged() -> Array:
 	return [doc, derive]
 
 
-## A dabbed pond's mask (rasterise_dabs, row by row, card water-data-model W1d) is exactly the
+## A dabbed pond's mask (rasterize_dabs, row by row, card water-data-model W1d) is exactly the
 ## samples a test of every sample against every dab in order gives: wet dabs set, dry ones clear,
 ## capsules at any angle, a still dab, and radii that put samples on the rim exactly.
 func test_a_dabbed_mask_is_every_sample_inside_its_dabs() -> void:
@@ -51,12 +51,12 @@ func test_a_dabbed_mask_is_every_sample_inside_its_dabs() -> void:
 		var b := a + Vector2(rng.randf_range(-4, 4), rng.randf_range(-4, 4)) * float(k % 5 != 0)
 		var r := rng.randf_range(0.3, 2.5) if k % 3 != 0 else step.x * float(1 + k % 4)
 		data.append_array([a.x, a.y, b.x, b.y, r if k % 7 != 6 else -r])
-	# Samples on the rim exactly: a dab centred on a sample with a radius of whole steps.
+	# Samples on the rim exactly: a dab centered on a sample with a radius of whole steps.
 	var c := doc.sample_to_world(Vector2(10, 12))
 	data.append_array([c.x, c.y, c.x, c.y, step.x * 3.0])
 	var mask := PackedByteArray()
 	mask.resize(doc.sample_count())
-	TerraWaterBridge.rasterise_dabs(data, doc, 7, mask)
+	TerraWaterBridge.rasterize_dabs(data, doc, 7, mask)
 	var want := PackedByteArray()
 	want.resize(doc.sample_count())
 	for k in range(1, data.size() - 4, 5):
@@ -106,7 +106,7 @@ func test_the_corpus_becomes_one_body_per_reach_and_pond() -> void:
 	assert_eq(MapWaterIO.grids_problem(doc, MapWaterIO.pond_ids(doc)), "", "and the mask")
 	var pond := doc.water_bodies[-1]
 	assert_false(pond.is_river())
-	assert_gt(doc.pond_mask.count(pond.id), 100, "the pond's outline rasterised")
+	assert_gt(doc.pond_mask.count(pond.id), 100, "the pond's outline rasterized")
 	var first_level := doc.water_bodies[0].level_m
 	assert_gt(first_level, doc.water_bodies[reaches - 1].level_m, "reaches run downstream")
 
@@ -138,7 +138,7 @@ func test_the_wet_set_matches_the_derive_but_at_the_shore() -> void:
 			wet += core[k]
 	# Card water-chute-dry: on a chute's ramp the derive's WL follows the chute's line, but the
 	# document's bodies are one flat level per reach (MapDocument.water_bodies, which
-	# WaterGeometry.levels rasterises), so a ramp has no body level; the Classic look draws it as
+	# WaterGeometry.levels rasterizes), so a ramp has no body level; the Classic look draws it as
 	# the riffle sheet between the two reaches. Wetting it here would need a sloped per-sample level
 	# in the document's water model and every reader of it, so the ramp's samples on the chute's
 	# line (TerraCorpus.water_law) are left out of the comparison.
@@ -290,7 +290,7 @@ func _built(root: Node3D, doc: MapDocument) -> void:
 	field.detach()
 
 
-## True when sample (a, b) lies on the shoreline of either wet set: an 8-neighbour of it is in the
+## True when sample (a, b) lies on the shoreline of either wet set: an 8-neighbor of it is in the
 ## other state in that set.
 func _on_shore(
 	core: PackedByteArray, today: PackedByteArray, nx: int, nz: int, a: int, b: int

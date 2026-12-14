@@ -2,14 +2,14 @@ extends GutTest
 
 ## The body-template kit in the consumer (docs/ASSET_PIPELINE.md section 10 "Regions and
 ## hiding", "Shape keys", "Recipe"): a hidden body region keeps its one-ring buffer runs at
-## every boundary where a neighbour still shows and loses the rest, the five body attributes
-## drive their signed shape keys from the recipe (0.5, the modelled body, when a recipe omits
+## every boundary where a neighbor still shows and loses the rest, the five body attributes
+## drive their signed shape keys from the recipe (0.5, the modeled body, when a recipe omits
 ## them), and the builder's Shape pane shows a slider per attribute that Surprise me draws.
 
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -160,7 +160,7 @@ func test_attribute_controls_drive_signed_shape_weights() -> void:
 	assert_almost_eq(float(low.frame), -1.0, 1e-6)
 	assert_almost_eq(float(low.chest), -0.35, 1e-6)
 	assert_almost_eq(float(low.waist), -0.6, 1e-6)
-	assert_almost_eq(float(low.shoulders), 0.0, 1e-6, "omitted: the modelled body")
+	assert_almost_eq(float(low.shoulders), 0.0, 1e-6, "omitted: the modeled body")
 	assert_almost_eq(float(low.hips), 0.0, 1e-6)
 	var high := _kit.shape_weights({"frame": 1.0, "hips": 0.75, "shoulders": 1.0})
 	assert_almost_eq(float(high.frame), 1.0, 1e-6)
@@ -179,7 +179,7 @@ func test_a_recipe_resolves_the_attributes_clamped_and_defaults_them() -> void:
 	var old := _kit.resolve(RECIPE)
 	for attribute in ATTRIBUTES:
 		assert_eq(
-			float(old.proportions[attribute]), 0.5, "%s defaults to the modelled body" % attribute
+			float(old.proportions[attribute]), 0.5, "%s defaults to the modeled body" % attribute
 		)
 	var recipe := RECIPE.duplicate(true)
 	recipe.proportions = {"frame": 1.7, "chest": -0.2, "waist": 0.3}
@@ -235,7 +235,7 @@ func test_the_shape_pane_has_an_attribute_slider_each_that_writes_the_recipe() -
 		assert_eq(row.hint_high, SLIDERS[attribute][2])
 		assert_eq(row.min_value, 0.0)
 		assert_eq(row.max_value, 1.0)
-		assert_eq(row.value, 0.5, "%s starts at the modelled body" % attribute)
+		assert_eq(row.value, 0.5, "%s starts at the modeled body" % attribute)
 		row.value_changed.emit(float(values[attribute]))
 	await get_tree().process_frame
 	await get_tree().process_frame

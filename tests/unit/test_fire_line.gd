@@ -2,7 +2,7 @@ extends GutTest
 
 ## The Fire tool's Line shape (FireBrush, card F5): a drawn line laid on release as even capsule
 ## dabs through AuthoringEditor.begin_fire_stroke. The same line captured at two spacings (a
-## slow hand and a fast one) lays the same mask along its centre; a Ctrl line puts fire out
+## slow hand and a fast one) lays the same mask along its center; a Ctrl line puts fire out
 ## along it and keeps the ash; a lay is one "Lay fire" entry whose one undo puts every layer
 ## back byte for byte; a release under 2 m lays nothing; and the brush's own press, frames and
 ## release draw and lay a line, Esc dropping it. Card F5b: a Ctrl line's chip names its length;
@@ -12,7 +12,7 @@ extends GutTest
 const MEADOW := "grassland_meadow_summer_s1"
 const RADIUS := 2.0
 ## The arc every test draws: a circle's top, about 15 m long across the map's middle.
-const ARC_CENTRE := Vector2(0.0, -10.0)
+const ARC_CENTER := Vector2(0.0, -10.0)
 const ARC_RADIUS := 12.0
 const ARC_FROM := deg_to_rad(130.0)
 const ARC_TO := deg_to_rad(50.0)
@@ -35,14 +35,14 @@ func _editor(meadow := false) -> AuthoringEditor:
 ## The arc at arc length `s` from its start.
 func _arc_at(s: float) -> Vector2:
 	var angle := ARC_FROM - s / ARC_RADIUS
-	return ARC_CENTRE + Vector2(cos(angle), sin(angle)) * ARC_RADIUS
+	return ARC_CENTER + Vector2(cos(angle), sin(angle)) * ARC_RADIUS
 
 
 func _arc_length() -> float:
 	return (ARC_FROM - ARC_TO) * ARC_RADIUS
 
 
-## The arc as a hand draws it: the pointer's ground point every `frame_m` metres (a frame's
+## The arc as a hand draws it: the pointer's ground point every `frame_m` meters (a frame's
 ## travel), decimated as a line is, ended at the release point and smoothed.
 func _captured(frame_m: float) -> PackedVector2Array:
 	var line := PackedVector2Array()
@@ -62,8 +62,8 @@ func _fire_at(editor: AuthoringEditor, xz: Vector2) -> int:
 	return doc.fire_mask[doc.sample_index(s.x, s.y)]
 
 
-## The mask along the arc's centre, every half metre over its middle (the ends taper).
-func _centre(editor: AuthoringEditor) -> PackedInt32Array:
+## The mask along the arc's center, every half meter over its middle (the ends taper).
+func _center(editor: AuthoringEditor) -> PackedInt32Array:
 	var out := PackedInt32Array()
 	var s := _arc_length() * 0.2
 	while s <= _arc_length() * 0.8:
@@ -91,12 +91,12 @@ func test_a_line_lays_the_same_whatever_the_drawing_speed() -> void:
 	assert_gt(fine.size(), coarse.size() * 2, "the slow hand recorded many more points")
 	assert_true(FireBrush.lay_line(slow, fine, RADIUS, 1.0, false))
 	assert_true(FireBrush.lay_line(fast, coarse, RADIUS, 1.0, false))
-	var a := _centre(slow)
-	var b := _centre(fast)
+	var a := _center(slow)
+	var b := _center(fast)
 	assert_gt(a.size(), 10)
 	for i in a.size():
-		assert_almost_eq(a[i], b[i], 2, "centre point %d: the same mask at either speed" % i)
-		assert_gt(a[i], 230, "the centre burns close to the intensity")
+		assert_almost_eq(a[i], b[i], 2, "center point %d: the same mask at either speed" % i)
+		assert_gt(a[i], 230, "the center burns close to the intensity")
 	assert_lte(_spread(a), 3, "and evenly along the line")
 
 
@@ -134,7 +134,7 @@ func test_one_undo_takes_a_line_back_byte_for_byte() -> void:
 	assert_eq(_layers(doc), after, "redo lays it all again")
 
 
-func test_a_release_under_two_metres_lays_nothing() -> void:
+func test_a_release_under_two_meters_lays_nothing() -> void:
 	var editor := _editor()
 	var count := editor.history.undo_count()
 	var short := PackedVector2Array([Vector2(0, 0), Vector2(1.9, 0)])

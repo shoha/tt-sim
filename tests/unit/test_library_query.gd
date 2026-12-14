@@ -525,7 +525,7 @@ func test_the_reader_checks_query_clauses_and_filters() -> void:
 	]
 	for query in bad_queries:
 		assert_false(_read(query)["ok"], "should be refused: %s" % JSON.stringify(query))
-	var odd := _read({"match": [{"category": "tree", "colour": "red"}, {}]})
+	var odd := _read({"match": [{"category": "tree", "color": "red"}, {}]})
 	assert_true(odd["ok"])
-	assert_true("colour" in str(odd["warnings"]), str(odd["warnings"]))
+	assert_true("color" in str(odd["warnings"]), str(odd["warnings"]))
 	assert_true("matches every asset" in str(odd["warnings"]))

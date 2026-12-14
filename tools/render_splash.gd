@@ -4,7 +4,7 @@ extends SceneTree
 ## (card splash, 2026-11-09). The engine draws that image once, before any script runs, scaled
 ## to fit the window (stretch mode Keep) on `boot_splash/bg_color`; so the image is square, as
 ## tall as a 4K window (2160 px, never upscaled at 4K, halved at 1080p), and fades to exactly
-## the splash colour at its border so the bars beside it are seamless.
+## the splash color at its border so the bars beside it are seamless.
 ##
 ## The look is painted, not lit: the die is the d20 mesh with a custom unshaded shader (a warm
 ## key ramp from rose shadow to pale gold, a cool violet fill, a soft wash across each face and
@@ -23,7 +23,7 @@ const OUT := "res://assets/splash/boot_splash.png"
 const BG := Color(0.12156863, 0.12156863, 0.14901961)
 ## The die's height as a share of the image height.
 const DIE_HEIGHT := 0.34
-## The die sits this share of the image height above the centre (optical centre).
+## The die sits this share of the image height above the center (optical center).
 const LIFT := 0.02
 const SUPERSAMPLE := 2
 
@@ -92,7 +92,7 @@ uniform vec3 bg : source_color;
 uniform vec3 warm : source_color;
 uniform vec3 haze : source_color;
 uniform vec3 glint : source_color;
-uniform vec2 centre;
+uniform vec2 center;
 uniform float extent = 1.0;
 
 varying vec3 wp;
@@ -108,7 +108,7 @@ float spark(vec2 p, vec2 at, float s) {
 }
 
 void fragment() {
-	vec2 p = (wp.xy - centre) / extent;
+	vec2 p = (wp.xy - center) / extent;
 	float r = length(p);
 	float fade = 1.0 - smoothstep(0.34, 0.49, r);
 	float h = exp(-pow(r / 0.3, 2.0)) * 0.5;
@@ -158,7 +158,7 @@ func _run() -> void:
 	quit()
 
 
-## The d20 mesh with each triangle's corners coloured (1,0,0), (0,1,0), (0,0,1), so the shader
+## The d20 mesh with each triangle's corners colored (1,0,0), (0,1,0), (0,0,1), so the shader
 ## knows how far a fragment is from the face's edges.
 func _barycentric_mesh() -> ArrayMesh:
 	var scene: Node = (load(MODEL) as PackedScene).instantiate()
@@ -198,8 +198,8 @@ func _face_on(mesh: ArrayMesh) -> Basis:
 	var best_dot := -2.0
 	for f in range(0, v.size(), 3):
 		var n := (v[f + 1] - v[f]).cross(v[f + 2] - v[f]).normalized()
-		var centre := (v[f] + v[f + 1] + v[f + 2]) / 3.0
-		if n.dot(centre) < 0.0:
+		var center := (v[f] + v[f + 1] + v[f + 2]) / 3.0
+		if n.dot(center) < 0.0:
 			n = -n
 		if n.z > best_dot:
 			best_dot = n.z
@@ -271,7 +271,7 @@ func _render(mesh: ArrayMesh, tilt: Vector2, size: int) -> Image:
 	bm.set_shader_parameter("warm", Color("ff9a48"))
 	bm.set_shader_parameter("haze", Color("3d4380"))
 	bm.set_shader_parameter("glint", Color("ffe6a8"))
-	bm.set_shader_parameter("centre", Vector2(0.0, extent * LIFT))
+	bm.set_shader_parameter("center", Vector2(0.0, extent * LIFT))
 	bm.set_shader_parameter("extent", extent)
 	back.material_override = bm
 	vp.add_child(back)

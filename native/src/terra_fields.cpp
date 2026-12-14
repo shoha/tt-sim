@@ -26,7 +26,7 @@ void edt_rect(const Grid &g, const Rect &r, const uint8_t *mask, int cap, float 
 	Rect win = r.grow(cap).clip(g.w, g.h);
 	int W = win.x1 - win.x0, RH = r.y1 - r.y0;
 	const double INF = 1e18;
-	// Distances are in metres with each axis's own step: the column pass keeps (dy sz)^2, the row
+	// Distances are in meters with each axis's own step: the column pass keeps (dy sz)^2, the row
 	// pass weighs the parabolas by sx^2. The cap is `cap` samples of the smaller step, so a source
 	// outside the window (more than `cap` samples away on an axis) is past the cap either way.
 	const double ax = g.sx * g.sx, sz = g.sz;

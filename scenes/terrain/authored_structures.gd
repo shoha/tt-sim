@@ -60,7 +60,7 @@ var _palette_root: String = PaletteLibrary.DEFAULT_ROOT
 var _materials: Dictionary = {}
 ## Per structure id, the StructureGeometry key its node was built from.
 var _keys: Dictionary = {}
-## Per structure id, {"sig", "key"}: what StructureGeometry.keys_memoised keeps so a refresh only
+## Per structure id, {"sig", "key"}: what StructureGeometry.keys_memoized keeps so a refresh only
 ## samples the ground under structures whose inputs changed.
 var _key_memo: Dictionary = {}
 var _tops: Dictionary = {}
@@ -189,7 +189,7 @@ static func missing_kinds_in(root: Node, structure_id: int, requested: Array) ->
 func refresh(doc: MapDocument, use_workers: bool = true) -> void:
 	StructureRecipes.ensure_served()
 	var decor := _decor()
-	var keys := StructureGeometry.keys_memoised(doc, _key_memo, decor)
+	var keys := StructureGeometry.keys_memoized(doc, _key_memo, decor)
 	var changed := false
 	for child in get_children():
 		if not keys.has(_id_of(child)):
@@ -418,7 +418,7 @@ func _start(structure: Structure, key: int, ground: MapDocument) -> void:
 		return
 	# A build still queued (no worker has it) is simply replaced by the newer edit, keeping its
 	# place in the queue: every add changes the keys of the dozen structures around it, and a
-	# queue of 100 would otherwise build each of them once per neighbour added.
+	# queue of 100 would otherwise build each of them once per neighbor added.
 	_pending.erase(structure.id)
 	_seq += 1
 	_jobs[structure.id] = {
@@ -672,25 +672,25 @@ func _mesh_instance(
 
 
 ## A windmill's turning parts (StructureMill.split's `mill`, without "rest") as a MillMotion node
-## named "Mill": it stands at the tower's centre and holds the cap meshes (prefix "cap_") and its
+## named "Mill": it stands at the tower's center and holds the cap meshes (prefix "cap_") and its
 ## child "Wheel", which stands at the hub and holds the sail meshes (prefix "wheel_"). The meshes
 ## keep their map-frame vertices and sit at minus the pivot, so the pose at rest is the built one.
 func mill_node(mill: Dictionary, seed_value: int, style: String, tone: String) -> MillMotion:
-	var centre: Vector3 = mill.centre
+	var center: Vector3 = mill.center
 	var hub: Vector3 = mill.hub
 	var pivot := MillMotion.new()
 	pivot.name = "Mill"
-	pivot.position = centre
+	pivot.position = center
 	var wheel := Node3D.new()
 	wheel.name = "Wheel"
-	wheel.position = hub - centre
+	wheel.position = hub - center
 	pivot.add_child(wheel)
 	var reach := 0.0
 	var cap_box := AABB()
 	var boxed := false
 	for mesh: Dictionary in mill.get("cap", []):
 		var instance := _mesh_instance(mesh, "cap_", style, tone)
-		instance.position = -centre
+		instance.position = -center
 		pivot.add_child(instance)
 		var box := instance.get_aabb()
 		box.position += instance.position
@@ -869,7 +869,7 @@ func _decor_entry(row: Dictionary) -> Dictionary:
 
 ## `mesh`'s surfaces as StructureDecor.bake's sources, each with the key of the material it
 ## shares (registering that material in _decor_baked_materials); empty when a surface is not a
-## wind material with vertex weights, positions, normals, colours, UVs and an index (the asset then
+## wind material with vertex weights, positions, normals, colors, UVs and an index (the asset then
 ## keeps its MultiMesh, so nothing about how it sways can change).
 func _bake_surfaces(mesh: Mesh, category: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []

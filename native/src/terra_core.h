@@ -42,13 +42,13 @@ struct Rect {
 	int64_t area() const { return empty() ? 0 : int64_t(x1 - x0) * int64_t(y1 - y0); }
 };
 
-/// The sample grid, in the map document's frame (corner-aligned and centred): the map spans
-/// [-ex / 2, ex / 2] x [-ez / 2, ez / 2] metres and sample (i, j) sits at world (x, z) =
+/// The sample grid, in the map document's frame (corner-aligned and centered): the map spans
+/// [-ex / 2, ex / 2] x [-ez / 2, ez / 2] meters and sample (i, j) sits at world (x, z) =
 /// (ox + i sx, oz + j sz), so sample (0, 0) is the (-ex / 2, -ez / 2) corner and (w - 1, h - 1)
 /// the opposite one. The steps are ex / (w - 1) and ez / (h - 1), so an axis may differ from the
 /// other by the document's rounding. TerraCore sizes it at 2 (n - 1) + 1 samples per axis of the
 /// document's n: every second derive sample is a document sample. Halos are in samples,
-/// constants in metres.
+/// constants in meters.
 struct Grid {
 	int w = 0, h = 0;
 	double sx = 0.125, sz = 0.125;
@@ -76,7 +76,7 @@ struct Grid {
 	/// A world x or z as a continuous sample coordinate (not clamped).
 	double fx(double x) const { return (x - ox) / sx; }
 	double fz(double z) const { return (z - oz) / sz; }
-	/// The smaller step: the metres a sample halo is at least.
+	/// The smaller step: the meters a sample halo is at least.
 	double step_min() const { return std::min(sx, sz); }
 	/// The samples whose positions fall inside a world box, one sample of margin, clipped.
 	Rect rect_world(double minx, double minz, double maxx, double maxz) const {
@@ -305,7 +305,7 @@ inline uint8_t unit_u8(double v) {
 
 /// Exact pruning of a nearest-segment search for a block of samples (round 2): of `in`, keeps in
 /// order the segments that can be the nearest for some point within `h` of (cx, cz). By the
-/// triangle inequality a segment farther than dc + 2h from the centre (dc: the nearest one's
+/// triangle inequality a segment farther than dc + 2h from the center (dc: the nearest one's
 /// distance) is strictly farther than the nearest for every point of the block, so the argmin,
 /// its tie-break and its value are those of the full search. `out` is empty when every point of
 /// the block is farther than `reach` from all of `in` (dc - h > reach).
@@ -334,8 +334,8 @@ inline void block_candidates(const Line &l, const std::vector<int> &in, double c
 	}
 }
 
-/// The 8 x 8 sample blocks of a rect, each with its world centre and the distance from that
-/// centre to its farthest sample: fn(block, cx, cz, h).
+/// The 8 x 8 sample blocks of a rect, each with its world center and the distance from that
+/// center to its farthest sample: fn(block, cx, cz, h).
 constexpr int BLOCK = 8;
 template <typename F>
 inline void for_blocks(const Grid &g, const Rect &r, F &&fn) {

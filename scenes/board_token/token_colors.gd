@@ -1,14 +1,14 @@
-class_name TokenColours
+class_name TokenColors
 extends RefCounted
 
-## What colours a token shows, read from its meshes' palette textures, materials and vertex
-## colours, and the one vivid colour that stands for it: the colour of its map pin
+## What colors a token shows, read from its meshes' palette textures, materials and vertex
+## colors, and the one vivid color that stands for it: the color of its map pin
 ## (TokenMarkers) and of its ghost outline (TokenGhost). Static and cached by source, so a
 ## palette that every part of an avatar shares is read once for the whole map.
 
-## The colour of a token whose colours cannot be read at all: a soft periwinkle, never white.
-const NO_COLOUR := Color(0.62, 0.66, 0.78)
-## Most vertex colours sampled from a mesh surface.
+## The color of a token whose colors cannot be read at all: a soft periwinkle, never white.
+const NO_COLOR := Color(0.62, 0.66, 0.78)
+## Most vertex colors sampled from a mesh surface.
 const VERTEX_SAMPLES := 64
 ## The hues (0..1, yellow-green to green) that `vivid` can count for less, and by how much.
 const FOLIAGE_HUE_MIN := 0.17
@@ -18,21 +18,21 @@ const FOLIAGE_WEIGHT := 0.12
 ## for a freed palette is only dead weight).
 const CACHE_LIMIT := 256
 
-## Palette, material or mesh (by instance id) -> its colours.
-static var _colours: Dictionary = {}
-## Hash of a token's source and mesh ids -> its vivid colour.
+## Palette, material or mesh (by instance id) -> its colors.
+static var _colors: Dictionary = {}
+## Hash of a token's source and mesh ids -> its vivid color.
 static var _vivid: Dictionary = {}
 
 
-## The most vivid of `colours` (saturation times value, ignoring near-white and near-black),
-## made readable on the board: at least half saturated (unless it is grey) and bright.
-## NO_COLOUR when there are none.
+## The most vivid of `colors` (saturation times value, ignoring near-white and near-black),
+## made readable on the board: at least half saturated (unless it is gray) and bright.
+## NO_COLOR when there are none.
 ## With `avoid_foliage` the greens count for an eighth (a ghost line in leaf green is lost on the
-## leaves it shows through: the line takes the token's next most vivid colour).
-static func vivid(colours: PackedColorArray, avoid_foliage: bool = false) -> Color:
-	var best := NO_COLOUR
+## leaves it shows through: the line takes the token's next most vivid color).
+static func vivid(colors: PackedColorArray, avoid_foliage: bool = false) -> Color:
+	var best := NO_COLOR
 	var best_score := -1.0
-	for c in colours:
+	for c in colors:
 		if c.a < 0.5 or c.v < 0.12 or (c.s < 0.12 and c.v > 0.92):
 			continue
 		var score := c.s * c.v + 0.05 * c.v
@@ -42,33 +42,33 @@ static func vivid(colours: PackedColorArray, avoid_foliage: bool = false) -> Col
 			best_score = score
 			best = c
 	if best_score < 0.0:
-		return NO_COLOUR
-	# A grey token keeps a grey pin (forcing saturation on it would paint it pink).
+		return NO_COLOR
+	# A gray token keeps a gray pin (forcing saturation on it would paint it pink).
 	var saturation := best.s if best.s < 0.15 else maxf(best.s, 0.5)
 	return Color.from_hsv(best.h, saturation, maxf(best.v, 0.8))
 
 
-## Up to `count` colours spread over a vertex colour array, each times `tint` (the material's
-## albedo colour).
-static func sample_colours(
-	vertex_colours: PackedColorArray, tint: Color, count: int = VERTEX_SAMPLES
+## Up to `count` colors spread over a vertex color array, each times `tint` (the material's
+## albedo color).
+static func sample_colors(
+	vertex_colors: PackedColorArray, tint: Color, count: int = VERTEX_SAMPLES
 ) -> PackedColorArray:
 	var out := PackedColorArray()
-	var step := maxi(1, vertex_colours.size() / maxi(count, 1))
-	for i in range(0, vertex_colours.size(), step):
-		out.append(vertex_colours[i] * tint)
+	var step := maxi(1, vertex_colors.size() / maxi(count, 1))
+	for i in range(0, vertex_colors.size(), step):
+		out.append(vertex_colors[i] * tint)
 	return out
 
 
-## The colours of every mesh in `meshes` (TokenGhost.source_of for each), joined.
-static func colours_of_meshes(meshes: Array[MeshInstance3D]) -> PackedColorArray:
+## The colors of every mesh in `meshes` (TokenGhost.source_of for each), joined.
+static func colors_of_meshes(meshes: Array[MeshInstance3D]) -> PackedColorArray:
 	var out := PackedColorArray()
 	for mi in meshes:
-		out.append_array(colours_of(TokenGhost.source_of(mi), mi.mesh))
+		out.append_array(colors_of(TokenGhost.source_of(mi), mi.mesh))
 	return out
 
 
-## A token's vivid colour (`vivid` of all its meshes' colours), remembered per set of sources
+## A token's vivid color (`vivid` of all its meshes' colors), remembered per set of sources
 ## and meshes: a token is dressed again at every highlight, and an avatar has about 18 meshes.
 static func vivid_of_meshes(
 	meshes: Array[MeshInstance3D], avoid_foliage: bool = false
@@ -81,17 +81,17 @@ static func vivid_of_meshes(
 	var key := hash(ids)
 	if _vivid.has(key):
 		return _vivid[key]
-	var out := vivid(colours_of_meshes(meshes), avoid_foliage)
+	var out := vivid(colors_of_meshes(meshes), avoid_foliage)
 	if _vivid.size() >= CACHE_LIMIT:
 		_vivid.clear()
 	_vivid[key] = out
 	return out
 
 
-## The colours a mesh source (a palette texture or a material) shows, a few dozen at most. A
-## material that takes its colour from the vertices (the free "chunky" game art does, its
-## albedo is plain white) is read from the mesh's vertex colours, which was the white pin.
-static func colours_of(source: Variant, mesh: Mesh) -> PackedColorArray:
+## The colors a mesh source (a palette texture or a material) shows, a few dozen at most. A
+## material that takes its color from the vertices (the free "chunky" game art does, its
+## albedo is plain white) is read from the mesh's vertex colors, which was the white pin.
+static func colors_of(source: Variant, mesh: Mesh) -> PackedColorArray:
 	var out := PackedColorArray()
 	if source == null:
 		return out
@@ -101,15 +101,15 @@ static func colours_of(source: Variant, mesh: Mesh) -> PackedColorArray:
 		and mesh != null
 	)
 	var key: int = mesh.get_instance_id() if from_vertices else (source as Object).get_instance_id()
-	if _colours.has(key):
-		return _colours[key]
+	if _colors.has(key):
+		return _colors[key]
 	var texture: Texture2D = null
 	if source is Texture2D:
 		texture = source
 	elif source is BaseMaterial3D:
 		var material := source as BaseMaterial3D
 		if from_vertices:
-			out.append_array(sample_colours(_vertex_colours(mesh), material.albedo_color))
+			out.append_array(sample_colors(_vertex_colors(mesh), material.albedo_color))
 		else:
 			out.append(material.albedo_color)
 		texture = material.albedo_texture
@@ -123,18 +123,18 @@ static func colours_of(source: Variant, mesh: Mesh) -> PackedColorArray:
 			for y in image.get_height():
 				for x in image.get_width():
 					out.append(image.get_pixel(x, y))
-	if _colours.size() >= CACHE_LIMIT:
-		_colours.clear()
-	_colours[key] = out
+	if _colors.size() >= CACHE_LIMIT:
+		_colors.clear()
+	_colors[key] = out
 	return out
 
 
-## Every surface's vertex colours, spread to at most VERTEX_SAMPLES each.
-static func _vertex_colours(mesh: Mesh) -> PackedColorArray:
+## Every surface's vertex colors, spread to at most VERTEX_SAMPLES each.
+static func _vertex_colors(mesh: Mesh) -> PackedColorArray:
 	var out := PackedColorArray()
 	for surface in mesh.get_surface_count():
 		var arrays := mesh.surface_get_arrays(surface)
-		var colours: Variant = arrays[Mesh.ARRAY_COLOR] if arrays.size() > Mesh.ARRAY_COLOR else null
-		if colours is PackedColorArray:
-			out.append_array(sample_colours(colours, Color.WHITE))
+		var colors: Variant = arrays[Mesh.ARRAY_COLOR] if arrays.size() > Mesh.ARRAY_COLOR else null
+		if colors is PackedColorArray:
+			out.append_array(sample_colors(colors, Color.WHITE))
 	return out

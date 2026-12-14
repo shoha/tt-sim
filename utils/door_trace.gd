@@ -2,7 +2,7 @@ class_name DoorTrace
 extends RefCounted
 
 ## The title's doors clicked during a first launch's graphics warm-up, as a player clicks them
-## (card firstlaunch2, 2026-11-09): real mouse events at each control's centre, through the
+## (card firstlaunch2, 2026-11-09): real mouse events at each control's center, through the
 ## window's own input path, so an overlay over the title takes the click as it would. Off unless
 ## the command line asks for it (BootTrace's `--boot-trace-doors=<plan>`), loaded only then.
 ##
@@ -166,7 +166,7 @@ static func _open(tree: SceneTree, root: Node, door: String) -> String:
 	return "unknown door"
 
 
-## A click at `control`'s centre as the OS would send it: a motion, then press and release on
+## A click at `control`'s center as the OS would send it: a motion, then press and release on
 ## frames of their own (validation_bridge.gd _inject_click has why). Returns what it clicked.
 static func _click(tree: SceneTree, control: Control) -> String:
 	if control == null or not is_instance_valid(control) or not control.is_visible_in_tree():

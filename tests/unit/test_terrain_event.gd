@@ -29,7 +29,7 @@ func test_an_event_round_trips_through_its_bytes() -> void:
 	assert_not_null(back)
 	assert_eq(back.kind, TerrainEvent.Kind.FOREST_FALL)
 	assert_eq(back.table_key, event.table_key)
-	assert_eq(back.centre, event.centre)
+	assert_eq(back.center, event.center)
 	assert_eq(back.radius_m, event.radius_m)
 	assert_almost_eq(back.duration_s, event.duration_s, 0.0001)
 	assert_almost_eq(back.lead_s, event.lead_s, 0.0001)
@@ -44,7 +44,7 @@ func test_an_event_round_trips_through_its_bytes() -> void:
 	assert_not_null(fire_back, "a fire is an event")
 	assert_eq(fire_back.kind, TerrainEvent.Kind.FIRE)
 	assert_eq(fire_back.crossing_id, 0)
-	assert_eq(fire_back.centre, Vector2(3.5, -2.0))
+	assert_eq(fire_back.center, Vector2(3.5, -2.0))
 	assert_almost_eq(fire_back.duration_s, TerrainEvent.DURATIONS[TerrainEvent.Kind.FIRE], 0.0001)
 	assert_lte(fire.duration_s, TerrainEvent.MAX_DURATION_S, "within the duration bound")
 
@@ -66,9 +66,9 @@ func test_decode_refuses_what_is_out_of_bounds() -> void:
 		"long": _sample().encode() + PackedByteArray([0]),
 		"version": _with(0, 9, true),
 		"kind": _with(1, 7, true),
-		"nan centre": _with(8, NAN),
+		"nan center": _with(8, NAN),
 		"inf radius": _with(16, INF),
-		"far centre": _with(12, TerrainEvent.MAX_COORD_M * 2.0),
+		"far center": _with(12, TerrainEvent.MAX_COORD_M * 2.0),
 		"small radius": _with(16, 0.2),
 		"big radius": _with(16, TerrainEvent.MAX_RADIUS_M + 1.0),
 		"long duration": _with(20, TerrainEvent.MAX_DURATION_S + 1.0),
@@ -91,7 +91,7 @@ func test_decode_refuses_what_is_out_of_bounds() -> void:
 	assert_null(TerrainEvent.decode(fire), "a fire past the radius bound")
 
 
-## A fire path of `n` points `step` metres apart along x from (-10, 2), resampled as
+## A fire path of `n` points `step` meters apart along x from (-10, 2), resampled as
 ## IgniteMode makes one when `step` is 0 (a 30 m curve).
 func _path(n: int = 0, step: float = 1.0) -> PackedVector2Array:
 	if n > 0:
@@ -119,7 +119,7 @@ func test_a_fire_path_round_trips_through_its_bytes() -> void:
 		return
 	assert_true(back.is_path())
 	assert_eq(back.path, line, "every point, in order")
-	assert_eq(back.centre, line[0], "it catches at its first point")
+	assert_eq(back.center, line[0], "it catches at its first point")
 	assert_eq(back.radius_m, 2.5)
 	assert_eq(back.crossing_id, 0)
 	assert_eq(back.table_key, event.table_key)
@@ -190,7 +190,7 @@ func test_decode_refuses_a_path_out_of_bounds() -> void:
 	assert_ne(TerrainEvent.problem_of(circle), "", "a circle over 4 s")
 
 
-## Two events' lines: a circle's is its centre; the busy check measures between them.
+## Two events' lines: a circle's is its center; the busy check measures between them.
 func test_events_measure_between_their_lines() -> void:
 	var line := _path(11, 1.0)
 	var path := TerrainEvent.fire_path(line, 2.0, 1)

@@ -82,7 +82,7 @@ func test_set_street_swaps_the_play_row_and_back() -> void:
 		keys.append(hint["key"])
 	assert_eq(_row_keys(), keys.map(func(k: String) -> String: return k.validate_node_name()))
 	assert_eq(street[1]["action"], "Walk")
-	assert_eq(_hints.chip_for("WASD").get_node("Action").text, "Walk", "the WASD chip is relabelled")
+	assert_eq(_hints.chip_for("WASD").get_node("Action").text, "Walk", "the WASD chip is relabeled")
 	_hints.set_street(false)
 	await wait_seconds(SETTLE_S)
 	assert_eq(_row_keys(), orbit_row, "the orbit row comes back in its order")
@@ -223,13 +223,13 @@ func test_a_wrapped_row_balances_its_lines() -> void:
 	assert_eq(InputHints.balanced_width([] as Array[float], 10.0, 600.0), 0.0)
 
 
-## The key caps stand centred in the backdrop: the gap above the topmost cap equals the gap below
+## The key caps stand centered in the backdrop: the gap above the topmost cap equals the gap below
 ## the lowest (2026-11-02: the bar was a fixed 52 px tall and its flow row sat at the top, 4 px
 ## under the edge and 9 px above the foot). Held for a single line and for a wrapped row.
-func test_key_caps_are_centred_in_the_backdrop() -> void:
+func test_key_caps_are_centered_in_the_backdrop() -> void:
 	_hints.set_hints([{"key": "WASD", "action": "Pan"}, {"key": "Scroll", "action": "Zoom"}])
 	await wait_seconds(SETTLE_S)
-	_assert_caps_centred("one line")
+	_assert_caps_centered("one line")
 	var keys := ["Esc", "WASD", "Scroll", "Q E", "Home", "M", "G", "Click", "Tab", "Ctrl + click"]
 	var many: Array[Dictionary] = []
 	for key in keys:
@@ -238,7 +238,7 @@ func test_key_caps_are_centred_in_the_backdrop() -> void:
 	await wait_seconds(SETTLE_S)
 	var caps := _cap_rects()
 	assert_gt(caps[caps.size() - 1].position.y, caps[0].position.y, "the row wrapped")
-	_assert_caps_centred("wrapped")
+	_assert_caps_centered("wrapped")
 
 
 func _cap_rects() -> Array[Rect2]:
@@ -248,7 +248,7 @@ func _cap_rects() -> Array[Rect2]:
 	return caps
 
 
-func _assert_caps_centred(label: String) -> void:
+func _assert_caps_centered(label: String) -> void:
 	var panel: Rect2 = _hints._backdrop.get_global_rect()
 	var top := INF
 	var bottom := -INF

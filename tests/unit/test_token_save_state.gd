@@ -1,7 +1,7 @@
 extends GutTest
 
 ## TokenSaveState: the table's tokens against the map as saved. A token moved, renamed, hurt,
-## added or removed counts; the few centimetres a token settles by after it is set out do not.
+## added or removed counts; the few centimeters a token settles by after it is set out do not.
 
 
 func _placement(id: String, position: Vector3) -> TokenPlacement:

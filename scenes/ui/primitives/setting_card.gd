@@ -6,7 +6,7 @@ extends PanelContainer
 ## properly and that there is a proper amount of padding to the cards"). The inset card, at
 ## least HEIGHT (72) tall and 24 px in from each side (the SettingCard variation); at the left
 ## the setting's name (H3) over its sentence (SettingSentence: the caption in ink), at the right
-## its control, centred
+## its control, centered
 ## on the card's middle. The alignment probe (tools/render_jobs/probes/ui_align.gd) measures
 ## every visible SettingCard from the window's pixels.
 
@@ -49,7 +49,7 @@ func _init() -> void:
 	sentence_label.theme_type_variation = &"SettingSentence"
 	# The sentence wraps between words and the card grows with it, never cut by an ellipsis (UI
 	# mix card 2 round 3, T6): a sentence is written to fit two lines; one line keeps the card at
-	# its 72 px, and the control stays centred on the card's middle either way.
+	# its 72 px, and the control stays centered on the card's middle either way.
 	sentence_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	sentence_label.custom_minimum_size = Vector2(MIN_WORDS_W, 0)
 	sentence_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -76,7 +76,7 @@ func setup(title: String, sentence: String) -> void:
 	sentence_label.visible = not sentence.is_empty()
 
 
-## Puts `new_control` at the card's right, centred on its middle (replacing any before it).
+## Puts `new_control` at the card's right, centered on its middle (replacing any before it).
 func set_control(new_control: Control) -> void:
 	if control and control.get_parent() == _slot:
 		_slot.remove_child(control)

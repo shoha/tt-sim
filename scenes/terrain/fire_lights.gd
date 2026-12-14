@@ -3,7 +3,7 @@ extends Node3D
 
 ## The persistent fire's lights (FireField; design section 4 "Light", the user's F3 decision
 ## of 2026-10-16): at most FireClusters.MAX_LIGHTS shared OmniLight3D, no shadows, range
-## RANGE_M, in the flames' warm colour (FireLook.LIGHT_COLOR), over the largest burning clusters
+## RANGE_M, in the flames' warm color (FireLook.LIGHT_COLOR), over the largest burning clusters
 ## (FireClusters.lights), each a little above its cluster's centroid. They carry the fire at
 ## dusk and night only: their energy follows FireLook.light_gate of the published sun
 ## (FoliageLight.last_sun, written whenever the level's sun changes), and they are hidden while
@@ -18,7 +18,7 @@ extends Node3D
 ## mesh beside up to four of a map's.
 
 const NODE_NAME := "FireLights"
-## How far a light reaches (metres) and its falloff (OmniLight3D.omni_attenuation; 1 is the
+## How far a light reaches (meters) and its falloff (OmniLight3D.omni_attenuation; 1 is the
 ## inverse distance). Broad and flat (round 2's dark probe, the harness's night with the ambient
 ## cut): at range 7 and falloff 1 a light only warmed the logs right under it, a low strong
 ## light blew out a yellow patch under itself, and range 12 at falloff 0.5 washed the ash, rock
@@ -73,7 +73,7 @@ func _init() -> void:
 		_cells.append(NONE)
 
 
-## Stands the lights over `clusters` (FireClusters.lights; document metres, this node's frame),
+## Stands the lights over `clusters` (FireClusters.lights; document meters, this node's frame),
 ## a cluster already lit keeping its light.
 func place(clusters: Array[Dictionary]) -> void:
 	var wanted: Array[Vector2i] = []

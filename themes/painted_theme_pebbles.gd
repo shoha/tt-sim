@@ -23,7 +23,7 @@ const PLATE_RADIUS := 16
 const CARD_RADIUS := 20
 ## A sheet's padding and the gap under its header (the mock's settings sheet: 32 and 14).
 const SHEET_PAD := 32
-## A toast's glyph discs all stand at this OKLab lightness (round 3: info read grey and warning
+## A toast's glyph discs all stand at this OKLab lightness (round 3: info read gray and warning
 ## barely amber at one lerp share each): each disc leans from the cream toward its hue as far as
 ## this lightness, so the four differ by hue alone.
 const GLYPH_DISC_L := 0.87
@@ -82,7 +82,7 @@ func _define_pebble_buttons() -> void:
 	# A control at rest that still acts (Settings' Reset all with nothing changed): the pebble
 	# with its words in the soft role, ink under the pointer; never bare words (round 4).
 	var soft := quiet.duplicate()
-	soft.merge(_on_colours(ThemeColors.TEXT_SOFT), true)
+	soft.merge(_on_colors(ThemeColors.TEXT_SOFT), true)
 	for state: String in ["hover_", "pressed_", "hover_pressed_"]:
 		soft["font_%scolor" % state] = c(ThemeColors.TEXT)
 		soft["icon_%scolor" % state] = c(ThemeColors.TEXT)
@@ -198,7 +198,7 @@ func _define_pebble_buttons() -> void:
 	# strong face so it reads as the way to the rest.
 	define_variant_style("PlateMore", "Button", inherit(row, {font = font_strong}))
 	# The Settings sections' row: the first tab's chip (IconRail.LABEL_CHIP_PAD past its word) starts
-	# on the cards' left edge, no room above or below (ruling 13: centred, the picked tab aligned
+	# on the cards' left edge, no room above or below (ruling 13: centered, the picked tab aligned
 	# to nothing; UI mix card 3: the cards start on the sheet's content column).
 	define_variant_style(
 		"SectionRailMargin",
@@ -233,7 +233,7 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("SettingLines", "VBoxContainer", {separation = SPACE_1})
 	# A setting's sentence (and the Settings sheet's caption): the caption's face and size in full
 	# ink. Soft ink measured 3.76-4.05:1 at 720p (Auto 1.40 draws it at 13 px, and a line that lands
-	# between pixel rows never reaches its colour; the same line one half pixel lower read 5.0-5.3),
+	# between pixel rows never reaches its color; the same line one half pixel lower read 5.0-5.3),
 	# so the sentences take ink, as the mock's own soft words did where they fell short at 720
 	# (ui-mix-settings r2).
 	define_variant_style(
@@ -257,7 +257,7 @@ func _define_pebble_buttons() -> void:
 	define_variant_style("SliderFocusRing", "Panel", {panel = ring(RADIUS_PILL)})
 
 
-## The words inside a pebble (Pebble lays them out itself, centred by Urbanist's cap height).
+## The words inside a pebble (Pebble lays them out itself, centered by Urbanist's cap height).
 func _define_pebble_words() -> void:
 	var words := {font = font_label, font_size = SIZE_BODY, font_color = c(ThemeColors.TEXT)}
 	define_variant_style("PebbleWords", "Label", words)
@@ -294,7 +294,7 @@ func _define_pebble_words() -> void:
 	# A pebble's count (the token count chips) ticks in place: the count role's tabular figures.
 	define_variant_style("PebbleCountLabel", "Label", inherit(small, {font = font_count}))
 	define_variant_style("KeyChipLabel", "Label", small)
-	# A seat's initial on its disc: the disc picks ink or cream by contrast (SeatColours).
+	# A seat's initial on its disc: the disc picks ink or cream by contrast (SeatColors).
 	define_variant_style("SeatInitial", "Label", small)
 
 
@@ -432,8 +432,8 @@ func _define_picture_tile() -> void:
 ## A toast's kind glyph sits on a disc tinted with its kind's hue (round 4: the tints rode on thin
 ## strokes alone): info a lake tint, success pine, warning a clear ochre, danger brick, each the
 ## sheet's cream leaning toward the hue until it reaches GLYPH_DISC_L, so the four sit at one
-## lightness step and the glyph keeps its contrast on each. No grey: info's glyph is ink, its disc
-## a clear lake (round 4: leaned from the cream toward the deep LAKE it read grey; LAKE_DISC is
+## lightness step and the glyph keeps its contrast on each. No gray: info's glyph is ink, its disc
+## a clear lake (round 4: leaned from the cream toward the deep LAKE it read gray; LAKE_DISC is
 ## already at the discs' lightness, so it is taken as it is, b* -20).
 func _define_glyph_discs() -> void:
 	var hues := {
@@ -454,13 +454,13 @@ func _define_glyph_discs() -> void:
 ## `from` leaned toward `hue` (an sRGB mix) as far as OKLab lightness `lightness`, or all the way
 ## when `hue` is lighter than that. Pure.
 static func tint_to_lightness(from: Color, hue: Color, lightness: float) -> Color:
-	if SeatColours.oklab(hue).x >= lightness:
+	if SeatColors.oklab(hue).x >= lightness:
 		return hue
 	var lo := 0.0
 	var hi := 1.0
 	for _i in 24:
 		var mid := (lo + hi) * 0.5
-		if SeatColours.oklab(from.lerp(hue, mid)).x > lightness:
+		if SeatColors.oklab(from.lerp(hue, mid)).x > lightness:
 			lo = mid
 		else:
 			hi = mid

@@ -40,7 +40,7 @@ const LAYER := 1
 const DIAL_RADIUS := 26.0
 ## The buttons' radius: 40 px across, the HUD's target floor (UI_TASTE S7; they were 34 and 26).
 const BUTTON_RADIUS := 20.0
-## Distance from the dial's centre to a button's centre.
+## Distance from the dial's center to a button's center.
 const BUTTON_REACH := 54.0
 const MARGIN := 16.0
 ## The width of the rail of drawer tabs at the right edge, which the compass stands left of.
@@ -78,7 +78,7 @@ const FOLD_WIDTH := (TILT_REACH + TILT_BUTTON_RADIUS) * 2.0 + FOLD_PAD * 2.0
 ## play polish).
 ## The gap a card beside the compass leaves to it (keep_clear_rect).
 const CLEAR_GAP := 8.0
-## The two-tone needle through the disc's centre: each half's reach and its half width.
+## The two-tone needle through the disc's center: each half's reach and its half width.
 const NEEDLE_REACH := 12.0
 const NEEDLE_HALF_W := 4.0
 
@@ -197,7 +197,7 @@ func needle_angle() -> float:
 
 ## Whether `point` is over the folded compass's disc.
 func disc_at(point: Vector2) -> bool:
-	return _folds and point.distance_to(_dial_centre()) <= FOLD_RADIUS
+	return _folds and point.distance_to(_dial_center()) <= FOLD_RADIUS
 
 
 func _shelf_node() -> Node:
@@ -239,9 +239,9 @@ func _card_rect() -> Rect2:
 
 
 ## Where the turn buttons stand: either side of the dial, or the folded card's first row.
-func _turn_centre() -> Vector2:
+func _turn_center() -> Vector2:
 	if not _folds:
-		return _dial_centre()
+		return _dial_center()
 	return Vector2(size.x * 0.5, _card_rect().position.y + FOLD_PAD + BUTTON_RADIUS)
 
 
@@ -287,9 +287,9 @@ func sync_keys(brush_owns_keys: bool) -> void:
 func button_at(point: Vector2) -> int:
 	if _folds and not _open:
 		return 0
-	var centre := _turn_centre()
+	var center := _turn_center()
 	for side in [-1, 1]:
-		if point.distance_to(centre + Vector2(_turn_reach() * side, 0.0)) <= BUTTON_RADIUS:
+		if point.distance_to(center + Vector2(_turn_reach() * side, 0.0)) <= BUTTON_RADIUS:
 			return side
 	return 0
 
@@ -298,11 +298,11 @@ func button_at(point: Vector2) -> int:
 func tilt_at(point: Vector2) -> Tilt:
 	if _folds and not _open:
 		return Tilt.NONE
-	var centre := Vector2(size.x * 0.5, _tilt_row_y())
-	if point.distance_to(centre) <= GAUGE_RADIUS:
+	var center := Vector2(size.x * 0.5, _tilt_row_y())
+	if point.distance_to(center) <= GAUGE_RADIUS:
 		return Tilt.TOP_DOWN
 	for side in [-1, 1]:
-		var at := centre + Vector2(TILT_REACH * side, 0.0)
+		var at := center + Vector2(TILT_REACH * side, 0.0)
 		if point.distance_to(at) <= TILT_BUTTON_RADIUS:
 			return Tilt.FLATTER if side < 0 else Tilt.STEEPER
 	return Tilt.NONE
@@ -371,18 +371,18 @@ func _on_mouse_exited() -> void:
 		queue_redraw()
 
 
-## The dial's centre; folded, the disc's, at the compass's right so it stays put as the card opens.
-func _dial_centre() -> Vector2:
+## The dial's center; folded, the disc's, at the compass's right so it stays put as the card opens.
+func _dial_center() -> Vector2:
 	if _folds:
 		return Vector2(size.x - FOLD_RADIUS - 4.0, FOLD_RADIUS + 4.0)
 	return Vector2(size.x * 0.5, DIAL_RADIUS + 4.0)
 
 
-## The y of the tilt row's centre: below the dial and the turn buttons (folded, below the card's
+## The y of the tilt row's center: below the dial and the turn buttons (folded, below the card's
 ## turn row).
 func _tilt_row_y() -> float:
 	if _folds:
-		return _turn_centre().y + BUTTON_RADIUS + TILT_ROW_GAP + GAUGE_RADIUS
+		return _turn_center().y + BUTTON_RADIUS + TILT_ROW_GAP + GAUGE_RADIUS
 	return DIAL_RADIUS * 2.0 + 8.0 + TILT_ROW_GAP + GAUGE_RADIUS
 
 
@@ -393,36 +393,36 @@ func _draw_folded() -> void:
 		var card := get_theme_stylebox(&"panel", &"PlayCard")
 		if card != null:
 			draw_style_box(card, _card_rect())
-		var turn := _turn_centre()
+		var turn := _turn_center()
 		for side in [-1, 1]:
 			_draw_button(turn + Vector2(_turn_reach() * side, 0.0), side)
 		_draw_tilt_row()
-	var centre := _dial_centre()
-	_draw_pebble(centre, FOLD_RADIUS, _disc_hover or _open)
+	var center := _dial_center()
+	_draw_pebble(center, FOLD_RADIUS, _disc_hover or _open)
 	var north := Vector2.UP.rotated(needle_angle())
 	var across := Vector2.RIGHT.rotated(needle_angle()) * NEEDLE_HALF_W
-	# A two-tone needle through the centre, the only north cue now the N is gone (board 127). Both
+	# A two-tone needle through the center, the only north cue now the N is gone (board 127). Both
 	# halves are one size (the hollow south of ui-play-polish-3 read as the smaller end, board
 	# 146): the north half vermilion, as a compass needle's north end is, the south half the warm
 	# soft ink washed toward the sheet. No outline stroke (board 149).
-	var head := centre + north * NEEDLE_REACH
-	var tail := centre - north * NEEDLE_REACH
+	var head := center + north * NEEDLE_REACH
+	var tail := center - north * NEEDLE_REACH
 	draw_colored_polygon(
-		PackedVector2Array([head, centre + across, centre - across]), ThemeColors.VERMILION
+		PackedVector2Array([head, center + across, center - across]), ThemeColors.VERMILION
 	)
 	draw_colored_polygon(
-		PackedVector2Array([tail, centre - across, centre + across]),
+		PackedVector2Array([tail, center - across, center + across]),
 		_role(ThemeColors.TEXT_OFF).lerp(ThemeColors.SHEET, 0.4)
 	)
-	draw_circle(centre, 1.5, ThemeColors.INK)
+	draw_circle(center, 1.5, ThemeColors.INK)
 
 
 func _draw() -> void:
 	if _folds:
 		_draw_folded()
 		return
-	var centre := _dial_centre()
-	_draw_pebble(centre, DIAL_RADIUS, false)
+	var center := _dial_center()
+	_draw_pebble(center, DIAL_RADIUS, false)
 	# North wedge: a tip at the rim and a notched tail, rotated to the heading.
 	var angle := CameraRig.north_angle(_yaw)
 	var tip := Vector2(0.0, -DIAL_RADIUS + 5.0).rotated(angle)
@@ -430,22 +430,22 @@ func _draw() -> void:
 	var right := Vector2(6.5, 5.0).rotated(angle)
 	var notch := Vector2(0.0, 1.0).rotated(angle)
 	draw_colored_polygon(
-		PackedVector2Array([centre + tip, centre + right, centre + notch, centre + left]),
+		PackedVector2Array([center + tip, center + right, center + notch, center + left]),
 		_role(ThemeColors.STATE)
 	)
 	# The tail, opposite the tip, a short soft-ink tick so the wedge reads as an arrow.
-	draw_line(centre - tip * 0.45, centre - tip * 0.1, _role(ThemeColors.TEXT_SOFT), 2.0, true)
+	draw_line(center - tip * 0.45, center - tip * 0.1, _role(ThemeColors.TEXT_SOFT), 2.0, true)
 	for side in [-1, 1]:
-		_draw_button(centre + Vector2(BUTTON_REACH * side, 0.0), side)
+		_draw_button(center + Vector2(BUTTON_REACH * side, 0.0), side)
 	_draw_tilt_row()
 
 
 ## The tilt row: a flatter arrow (chevron down), the elevation gauge, a steeper arrow (chevron up).
 func _draw_tilt_row() -> void:
-	var centre := Vector2(size.x * 0.5, _tilt_row_y())
+	var center := Vector2(size.x * 0.5, _tilt_row_y())
 	var ink := _role(ThemeColors.TEXT)
 	for side in [-1, 1]:
-		var at := centre + Vector2(TILT_REACH * side, 0.0)
+		var at := center + Vector2(TILT_REACH * side, 0.0)
 		var tilt := Tilt.FLATTER if side < 0 else Tilt.STEEPER
 		_draw_pebble(at, TILT_BUTTON_RADIUS, _tilt_hover == tilt)
 		var lean := 3.0 if side > 0 else -3.0  # chevron up when steeper, down when flatter
@@ -457,13 +457,13 @@ func _draw_tilt_row() -> void:
 			2.5,
 			true
 		)
-	_draw_pebble(centre, GAUGE_RADIUS, _tilt_hover == Tilt.TOP_DOWN)
+	_draw_pebble(center, GAUGE_RADIUS, _tilt_hover == Tilt.TOP_DOWN)
 	var state := _role(ThemeColors.STATE)
 	if _pitch >= CameraRig.TOP_DOWN_PITCH - 0.5:
 		# Top-down is on: the gauge's rim turns ink, as an on toggle does.
-		draw_arc(centre, GAUGE_RADIUS - RIM_WIDTH * 0.5, 0.0, TAU, 40, state, RIM_WIDTH, true)
+		draw_arc(center, GAUGE_RADIUS - RIM_WIDTH * 0.5, 0.0, TAU, 40, state, RIM_WIDTH, true)
 	# The elevation: a horizon tick and the camera's ray from its foot, rising with the pitch.
-	var foot := centre + Vector2(-5.0, 6.0)
+	var foot := center + Vector2(-5.0, 6.0)
 	var horizon := _role(ThemeColors.TEXT_SOFT)
 	draw_line(foot + Vector2(-4.0, 0.0), foot + Vector2(15.0, 0.0), horizon, 1.5, true)
 	var ray := Vector2.from_angle(-deg_to_rad(_pitch)) * 15.0
@@ -495,6 +495,6 @@ func _draw_pebble(at: Vector2, radius: float, lit: bool) -> void:
 	draw_arc(at, radius - RIM_WIDTH * 0.5, 0.0, TAU, 48, rim, RIM_WIDTH, true)
 
 
-## The colour `role` resolves to on the compass (the glass leaf's: it wears the glass theme).
+## The color `role` resolves to on the compass (the glass leaf's: it wears the glass theme).
 func _role(role: StringName) -> Color:
 	return ThemeColors.of(self, role)

@@ -45,7 +45,7 @@ static func run(base: Node, step: Dictionary) -> String:
 		"note":
 			var gm := base.get("_game_map") as GameMap
 			var mode := StructureTool.of(gm.get_brush_tool())
-			return "note %s ghost %s" % [mode.note, mode.ghost_centre]
+			return "note %s ghost %s" % [mode.note, mode.ghost_center]
 		"small":
 			if pane != null:
 				pane.small_tiles_button.button_pressed = bool(step.get("on", true))

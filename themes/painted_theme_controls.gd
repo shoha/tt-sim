@@ -4,8 +4,8 @@ extends "res://themes/painted_theme_kit.gd"
 ## The engine controls of the Painted Table themes: fields, toggles, ranges, tabs, popups,
 ## tooltips and lists (docs/UI_TASTE.md, "Engine surfaces are themed too"). Every control
 ## type here has normal, hover, pressed, disabled and focus styles (I1), so none falls back to
-## Godot's default look or to the primary fill (G2). Colours are roles, so the same code
-## draws paper and glass. The button item-set builders (`_button`, `_filled`, `_on_colours`)
+## Godot's default look or to the primary fill (G2). Colors are roles, so the same code
+## draws paper and glass. The button item-set builders (`_button`, `_filled`, `_on_colors`)
 ## live here too, for the buttons and tiles painted_theme_base defines.
 
 const _CHECK_BOX := '<rect x="2.75" y="2.75" width="14.5" height="14.5" rx="4"'
@@ -40,7 +40,7 @@ func _button(
 		font = font_label,
 		font_size = SIZE_LABEL,
 	}
-	style.merge(_on_colours(text), true)
+	style.merge(_on_colors(text), true)
 	if hover_text != &"":
 		for state: String in ["hover_", "pressed_", "hover_pressed_"]:
 			style["font_%scolor" % state] = c(hover_text)
@@ -63,20 +63,20 @@ func _filled(rest: StringName, hover: StringName, press: StringName, on: StringN
 	return style
 
 
-## Font and icon colours in `role` for every state but disabled, which takes the one warm soft
+## Font and icon colors in `role` for every state but disabled, which takes the one warm soft
 ## ink of what cannot act (TEXT_OFF, UI mix card 2 round 4).
-func _on_colours(role: StringName) -> Dictionary:
+func _on_colors(role: StringName) -> Dictionary:
 	var color := c(role)
-	var colours := {}
+	var colors := {}
 	for state: String in ["", "hover_", "pressed_", "hover_pressed_", "focus_"]:
-		colours["font_%scolor" % state] = color
-		colours["icon_%s" % ("normal_color" if state == "" else state + "color")] = color
-	colours.font_disabled_color = c(ThemeColors.TEXT_OFF)
-	colours.icon_disabled_color = c(ThemeColors.TEXT_OFF)
-	return colours
+		colors["font_%scolor" % state] = color
+		colors["icon_%s" % ("normal_color" if state == "" else state + "color")] = color
+	colors.font_disabled_color = c(ThemeColors.TEXT_OFF)
+	colors.icon_disabled_color = c(ThemeColors.TEXT_OFF)
+	return colors
 
 
-## Fields: a rimmed inset pebble with text-colour text, a soft placeholder and the focus ring.
+## Fields: a rimmed inset pebble with text-color text, a soft placeholder and the focus ring.
 ## The rim is the track role (3:1 and more on the sheet, the parchment and the well itself),
 ## so a field's edge is seen where the bare well (1.1:1 on cream) was not (the round 3 critic).
 func define_fields() -> void:
@@ -318,8 +318,8 @@ func define_ranges() -> void:
 	define_style("VSlider", _slider(true))
 	# A slider that cannot act (a toggle row with its check off: Fog, Glow; any slider set not
 	# editable takes this variation, as the engine has no disabled track): the one disabled form,
-	# so the track greys too (round 3): the rail hollow, an outline in the track role, the fill
-	# and the knob's ring in that role, no green-grey.
+	# so the track grays too (round 3): the rail hollow, an outline in the track role, the fill
+	# and the knob's ring in that role, no green-gray.
 	var off_rail := box(
 		Color(c(ThemeColors.SURFACE), 0.0),
 		RADIUS_PILL,
@@ -352,7 +352,7 @@ func define_ranges() -> void:
 	)
 	# The grabber is opaque, in the track role at rest (3:1 on every surface of its leaf: ink
 	# on paper, chalk on glass), deepening to the soft text role on hover and the text role
-	# while dragged. A translucent grey read 1.7:1 over a midday sky.
+	# while dragged. A translucent gray read 1.7:1 over a midday sky.
 	var thumb := box(c(ThemeColors.TRACK), RADIUS_PILL, 3, 3)
 	var lane := box(Color(c(ThemeColors.SURFACE_INSET), 0.0), RADIUS_PILL, 3, 3)
 	var bar := {
@@ -456,7 +456,7 @@ func define_popups() -> void:
 	)
 
 
-## Tree and ItemList: an inset well; selection is the selected fill with its on-colour text.
+## Tree and ItemList: an inset well; selection is the selected fill with its on-color text.
 func define_lists() -> void:
 	var selected := box(c(ThemeColors.SELECTED), RADIUS_CHIP)
 	var hovered := box(c(ThemeColors.SURFACE_HOVER), RADIUS_CHIP)
@@ -499,14 +499,14 @@ func define_lists() -> void:
 	)
 
 
-## A 20 px check box (or radio when `radio`): on is the state fill with an on-colour tick,
+## A 20 px check box (or radio when `radio`): on is the state fill with an on-color tick,
 ## off an outline in the soft text role. `alpha` dims the disabled pair.
 func check_icon(checked: bool, radio: bool, alpha: float) -> ImageTexture:
 	var fill := ThemeColors.STATE if checked else ThemeColors.SURFACE_RAISED
 	var line := ThemeColors.STATE if checked else ThemeColors.TEXT_SOFT
-	var colours := "%s %s" % [paint("fill", fill, alpha), paint("stroke", line, alpha)]
+	var colors := "%s %s" % [paint("fill", fill, alpha), paint("stroke", line, alpha)]
 	var outline := '<circle cx="10" cy="10" r="8.25"' if radio else _CHECK_BOX
-	var body := '%s %s stroke-width="1.5"/>' % [outline, colours]
+	var body := '%s %s stroke-width="1.5"/>' % [outline, colors]
 	if checked and radio:
 		body += '<circle cx="10" cy="10" r="3.5" %s/>' % paint("fill", ThemeColors.ON_STATE, alpha)
 	elif checked:
@@ -516,7 +516,7 @@ func check_icon(checked: bool, radio: bool, alpha: float) -> ImageTexture:
 
 ## The 52x28 switch (the mix's, card 2), a filled pill in both states so each holds 3:1
 ## against the surface: on is the state role with the knob at the right, off the track role
-## with the knob at the left. The 20 px knob is the on-state colour (cream) either way, 4 px in
+## with the knob at the left. The 20 px knob is the on-state color (cream) either way, 4 px in
 ## from the track's ends, so only its place and the track change.
 func _switch(checked: bool, alpha: float) -> ImageTexture:
 	var track_role := ThemeColors.STATE if checked else ThemeColors.TRACK
@@ -535,7 +535,7 @@ func _switch(checked: bool, alpha: float) -> ImageTexture:
 
 ## The disabled switch (UI mix card 2 round 3, the one disabled form): hollow, its track an
 ## outline in the track role (3:1 on the sheet and the parchment) and its knob the same role at
-## the off or on end, flat, with no green-grey (the ink at 0.45 was).
+## the off or on end, flat, with no green-gray (the ink at 0.45 was).
 func _switch_off(checked: bool) -> ImageTexture:
 	var track := '<rect x="1" y="1" width="50" height="26" rx="13" fill="none" %s stroke-width="2"/>'
 	var knob := '<circle cx="%d" cy="14" r="8" %s/>'
@@ -584,7 +584,7 @@ func _slider(vertical: bool) -> Dictionary:
 		grabber = _knob(ThemeColors.STATE, 1.0),
 		grabber_highlight = _knob_grown(ThemeColors.STATE_HOVER),
 		grabber_disabled = _knob(ThemeColors.TRACK, 1.0),
-		# A stepped slider's stops (tick_count, drawn on the track's centre under the knob): a 4 px
+		# A stepped slider's stops (tick_count, drawn on the track's center under the knob): a 4 px
 		# cream dot, a notch in the track and in the fill alike (ui-mix-settings r3).
 		tick = svg_icon(4, 4, '<circle cx="2" cy="2" r="2" %s/>' % paint("fill", ThemeColors.PANE, 1.0)),
 	}

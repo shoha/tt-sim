@@ -2,11 +2,11 @@ extends RefCounted
 
 ## Render-job probe (`call` op) for the avatar kit consumer (AvatarKit, 2026-10-06): places
 ## figures assembled from figurine's kit (res://assets/avatar_kit) on the open map, for the
-## look and perf runs of jobs/avatar_kit_look.json. Positions are map XZ metres; figures
+## look and perf runs of jobs/avatar_kit_look.json. Positions are map XZ meters; figures
 ## stand on the layer-1 ground under them. `action`:
 ## - `place` (`at` [x, z], `spacing` default 0.95): clears the figures and stands figurine's
 ##   three judging recipes (RECIPES, from figurine/scripts/render_figures.py) in a row along
-##   the screen's right axis centred on `at`, turned 8, -14 and 4 degrees from facing +Z as
+##   the screen's right axis centered on `at`, turned 8, -14 and 4 degrees from facing +Z as
 ##   figurine's renders are (the camera sees them three-quarter), each with its shade ray;
 ##   `builds` [b0, b1, b2] overrides each recipe's build (the plus-size range); `shapes`
 ##   [{control: value}, ...] merges proportion overrides into each recipe (the body
@@ -18,11 +18,11 @@ extends RefCounted
 ##   and the triangles per figure. `extra` [part id, ...] adds a copy of each named part's
 ##   mesh to every figure, bound to its skeleton: the triangle-budget multiplier.
 ## - `shade`: re-takes every figure's shade ray and logs the values.
-## - `look` (`index`, -1 the last figure; `height` default 0.78): pans so the screen centre
-##   looks at that figure `height` metres above its feet.
+## - `look` (`index`, -1 the last figure; `height` default 0.78): pans so the screen center
+##   looks at that figure `height` meters above its feet.
 ## - `hidden` (`index`, `fade` default 0.5): the figure's hidden_fade (the GM's view).
 ## - `params` (`params` {uniform: value}): sets material uniforms on every figure part;
-##   arrays of three become colours. Logs the old values.
+##   arrays of three become colors. Logs the old values.
 ## - `variant` (`name`): sets one of the VARIANTS look sets (laid over the shipped values)
 ##   on every figure part, for the figure lighting comparisons.
 ## - `near` (`points`, `recipe`, `yaw`): adds one figure at the first point in sun (the
@@ -30,7 +30,7 @@ extends RefCounted
 ## - `add` (`at`, `recipe`, `yaw`): adds one figure there, keeping the others.
 ## - `info`: triangles per part and figure, and the kit's load errors.
 ## - `env` (`ambient` [r, g, b] optional, sets figure_ambient directly): the live
-##   environment's ambient colour and energy (figure_ambient), tonemap and sun.
+##   environment's ambient color and energy (figure_ambient), tonemap and sun.
 ## - `sun` (`visible`): shows or hides the level sun (a dungeon-like light: ambient only).
 ## - `mipmaps` (`on`): AvatarKit.detail_mipmaps for figures placed after it (an A/B of the
 ##   detail textures with and without the mipmaps AvatarKit builds).
@@ -48,7 +48,7 @@ const RECIPES := [
 	{
 		"format": 1,
 		"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-		"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+		"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 		"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 		"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 		"stance": "stance_ready",
@@ -57,7 +57,7 @@ const RECIPES := [
 		"format": 1,
 		"parts":
 		{"body": "body_a", "head": "head_round", "hair": "hair_bun", "top": "top_longsleeve"},
-		"colours": {"skin": 0, "hair": 2, "eyes": 1, "primary": 3, "secondary": 5, "accent": 4},
+		"colors": {"skin": 0, "hair": 2, "eyes": 1, "primary": 3, "secondary": 5, "accent": 4},
 		"face": {"eyes": 3, "brows": 2, "mouths": 1, "marks": 1},
 		"proportions": {"height": 0.15, "build": 0.3, "head": 0.85},
 		"stance": "stance_relaxed",
@@ -72,7 +72,7 @@ const RECIPES := [
 			"top": "top_longsleeve",
 			"hat": "hat_witch",
 		},
-		"colours": {"skin": 3, "hair": 3, "eyes": 2, "primary": 10, "secondary": 6, "accent": 0},
+		"colors": {"skin": 3, "hair": 3, "eyes": 2, "primary": 10, "secondary": 6, "accent": 0},
 		"face": {"eyes": 4, "brows": 0, "mouths": 4, "marks": 2},
 		"proportions": {"height": 0.9, "build": 0.75, "head": 0.3},
 		"stance": "stance_heroic",
@@ -346,7 +346,7 @@ static func _near(base: Node, gm: GameMap, step: Dictionary) -> String:
 	return "sun figure at %s (tried %s)" % [str(fig.global_position), ", ".join(tried)]
 
 
-## Pans so the screen centre looks at figure `index` (-1: the last one) at `height` metres
+## Pans so the screen center looks at figure `index` (-1: the last one) at `height` meters
 ## above its feet, as the driver's look_at does for a ground point.
 static func _look(gm: GameMap, index: int, height: float) -> String:
 	var figs := _figures(gm)
@@ -453,7 +453,7 @@ static func _info() -> String:
 
 
 ## The live environment's ambient (what LevelEnvironmentManager pushes as figure_ambient),
-## its tonemap, and the sun's colour, energy and direction.
+## its tonemap, and the sun's color, energy and direction.
 static func _env(base: Node) -> String:
 	var found := base.get_tree().root.find_children(
 		"LevelEnvironment", "WorldEnvironment", true, false

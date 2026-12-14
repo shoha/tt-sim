@@ -3,15 +3,15 @@ extends RefCounted
 
 ## The pure maths of the eye-level view (EyeView owns the state and calls these every frame): the
 ## eye height, the lens, the walk, the foot's bounds and the grab-pan that keeps a dragged ground
-## point under the cursor. Lengths are world metres; a map scaled by `map_scale` has its eye
+## point under the cursor. Lengths are world meters; a map scaled by `map_scale` has its eye
 ## height and walking speed scaled the same (a half-scale map keeps a half-scale walker).
 ##
 ## The pitch here is the same scalar as the orbit rig's (CameraRig): degrees the camera looks down
 ## from the horizon, so a negative pitch looks up.
 
-## The eye above the ground, metres at map scale 1 (owner verdict SL4, 2026-11-02).
+## The eye above the ground, meters at map scale 1 (owner verdict SL4, 2026-11-02).
 const EYE_HEIGHT_M := 1.6
-## Walking speed in metres per second at map scale 1, and the multiplier while Shift is held.
+## Walking speed in meters per second at map scale 1, and the multiplier while Shift is held.
 const WALK_SPEED := 5.0
 const RUN_FACTOR := 2.0
 ## The lens (vertical field of view, degrees): the wheel moves it inside this range.
@@ -38,7 +38,7 @@ const HEIGHT_RATE := 6.5
 const GLIDE_RATE := 4.0
 const WALK_ACCEL := 15.0
 ## A glide eases out like a smoothing (GLIDE_RATE) but never moves faster than GLIDE_MAX_SPEED
-## (metres per second at map scale 1: a far double-click is a quick walk, not a jump) nor slower
+## (meters per second at map scale 1: a far double-click is a quick walk, not a jump) nor slower
 ## than GLIDE_MIN_SPEED (so its tail ends).
 const GLIDE_MAX_SPEED := 20.0
 const GLIDE_MIN_SPEED := 1.0
@@ -79,7 +79,7 @@ static func smooth_toward(current: float, target: float, rate: float, seconds: f
 	return lerpf(current, target, 1.0 - exp(-rate * seconds))
 
 
-## The walking velocity (world XZ, metres per second) for `input` (x: strafe right, y: forward,
+## The walking velocity (world XZ, meters per second) for `input` (x: strafe right, y: forward,
 ## each -1..1) at view yaw `yaw_deg`. Forward is the direction the camera faces, flattened.
 static func walk_velocity(
 	input: Vector2, yaw_deg: float, running: bool, map_scale: float

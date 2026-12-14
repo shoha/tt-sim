@@ -10,7 +10,7 @@ extends RefCounted
 ## than a gradient. Frame to frame the tongues lean and stretch on offset phases; the shader
 ## cross-fades the frames on its clock, so a flame licks with no per-frame work.
 ##
-## Red holds the heat (the shader's colour ramp: about 0.12 the rim, 0.57 amber, 1 the core),
+## Red holds the heat (the shader's color ramp: about 0.12 the rim, 0.57 amber, 1 the core),
 ## green the coverage (the rim band's silhouette). Row 0 holds the tips.
 ##
 ## Cost: FRAMES * SIZE pixels painted once, each tongue's width worked out per row, not per
@@ -53,10 +53,10 @@ static func paint() -> Image:
 	# Two bytes a pixel (heat, coverage), written straight into the image's data.
 	var data := PackedByteArray()
 	data.resize(width * SIZE.y * 2)
-	# One row's tongues, per band then tongue: the centre across and the half width (0: none).
-	var centres := PackedFloat32Array()
+	# One row's tongues, per band then tongue: the center across and the half width (0: none).
+	var centers := PackedFloat32Array()
 	var halves := PackedFloat32Array()
-	centres.resize(9)
+	centers.resize(9)
 	halves.resize(9)
 	for frame in FRAMES:
 		var phase := TAU * float(frame) / float(FRAMES)
@@ -71,14 +71,14 @@ static func paint() -> Image:
 					if r <= 0.0 or r >= 1.0:
 						continue
 					var lean := LEAN * sin(phase + i * 1.7) * r * r
-					centres[k] = TONGUE_X[i] * BAND_WIDE[band] + lean
+					centers[k] = TONGUE_X[i] * BAND_WIDE[band] + lean
 					# Round at the foot, drawn to a point at the tip.
 					halves[k] = TONGUE_WIDE[i] * BAND_WIDE[band] * 1.7 * sqrt(r) * pow(1.0 - r, 0.85)
 			for x in SIZE.x:
 				var u := (float(x) + 0.5) / float(SIZE.x) * 2.0 - 1.0
-				var rim := _band(u, centres, halves, 0)
-				var heat := HEAT.x + HEAT.y * _band(u, centres, halves, 3)
-				heat += HEAT.z * _band(u, centres, halves, 6)
+				var rim := _band(u, centers, halves, 0)
+				var heat := HEAT.x + HEAT.y * _band(u, centers, halves, 3)
+				heat += HEAT.z * _band(u, centers, halves, 6)
 				var at := (y * width + frame * SIZE.x + x) * 2
 				data[at] = roundi(clampf(heat, 0.0, 1.0) * 255.0)
 				data[at + 1] = roundi(rim * 255.0)
@@ -87,12 +87,12 @@ static func paint() -> Image:
 
 ## How much of the band whose tongues start at `first` covers `u` (0..1).
 static func _band(
-	u: float, centres: PackedFloat32Array, halves: PackedFloat32Array, first: int
+	u: float, centers: PackedFloat32Array, halves: PackedFloat32Array, first: int
 ) -> float:
 	var cover := 0.0
 	for k in range(first, first + 3):
 		var half := halves[k]
 		if half > 0.0:
-			var away := absf(u - centres[k])
+			var away := absf(u - centers[k])
 			cover = maxf(cover, 1.0 - smoothstep(half - EDGE.x, half + EDGE.y, away))
 	return cover

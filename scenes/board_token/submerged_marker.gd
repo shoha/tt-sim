@@ -23,7 +23,7 @@ extends Node3D
 const SHADER := preload("res://shaders/submerged_marker.gdshader")
 const NODE_NAME := "SubmergedMarker"
 ## The ring's radius against the token's footprint (half its widest collision extent),
-## clamped to MIN..MAX metres so a tiny token still gets a readable ring and a huge one a
+## clamped to MIN..MAX meters so a tiny token still gets a readable ring and a huge one a
 ## compact cue.
 const FOOTPRINT_SCALE := 1.15
 const MIN_RADIUS_M := 0.3

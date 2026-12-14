@@ -108,12 +108,12 @@ static func mark(layer: int, x: float, y: float, n1: float, n2: float) -> float:
 				d = minf(d, Vector2(x - cos(an) * 0.52, y - sin(an) * 0.52).length() / 0.25)
 			return 1.0 - smoothstep(0.9, 1.1, d)
 		10:
-			var centre := 0.16 * sin(x * 1.9 + 0.6) + 0.07 * sin(x * 4.3 + 2.0) + n1 * 0.05
+			var center := 0.16 * sin(x * 1.9 + 0.6) + 0.07 * sin(x * 4.3 + 2.0) + n1 * 0.05
 			var halfw := (
 				(0.52 + 0.1 * sin(x * 2.7 + 4.0)) * (1.0 - smoothstep(0.8, 0.98, absf(x)) * 0.85)
 			)
 			return (
-				(1.0 - smoothstep(halfw - 0.05, halfw + 0.05, absf(y - centre)))
+				(1.0 - smoothstep(halfw - 0.05, halfw + 0.05, absf(y - center)))
 				* (1.0 - smoothstep(0.93, 0.99, absf(x)))
 			)
 		11:

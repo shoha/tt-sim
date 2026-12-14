@@ -5,7 +5,7 @@
  * Needs painter_noise.gdshaderinc included first.
  */
 
-// The paint (linear RGB) in OKLab's colour plane: (a, b).
+// The paint (linear RGB) in OKLab's color plane: (a, b).
 vec2 paint_ab(vec3 c) {
 	vec3 lms = vec3(
 		0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b,
@@ -18,7 +18,7 @@ vec2 paint_ab(vec3 c) {
 }
 
 // The sheet roof tone a roof paint chooses (0 clay, 1 slate, 2 shingle, 3 turf: the spike's
-// _roof_tone): grey to slate, red-orange to clay, brown to shingle. `woody` never takes clay.
+// _roof_tone): gray to slate, red-orange to clay, brown to shingle. `woody` never takes clay.
 int roof_tone(vec3 c, bool woody) {
 	vec2 ab = paint_ab(c);
 	float hue = mod(degrees(atan(ab.y, ab.x)) + 360.0, 360.0);
@@ -67,26 +67,26 @@ int tone_of(int pick, vec3 c) {
 }
 
 // A roof with no manner record follows its recipe's paint (card painter-roofs-ivy: every round and
-// Taper roof read one blue-grey, where Classic draws red, brown, purple or pale blue). Its paint
+// Taper roof read one blue-gray, where Classic draws red, brown, purple or pale blue). Its paint
 // chooses the nearest role and the role's ramp is turned from the role's reference tone (paint_ref:
 // the middle in the mood a paint is read in) to the paint in OKLab: the hue by their difference, the
 // chroma and the lightness by their ratios (held to PAINT_CHROMA and PAINT_VALUE), so the mood's
-// own moves of the role (grimdark's darker, greyer roofs) carry over and the shade and lit steps
-// keep their relation. A paint under PAINT_GREY of chroma keeps its role and its hue, and takes
+// own moves of the role (grimdark's darker, grayer roofs) carry over and the shade and lit steps
+// keep their relation. A paint under PAINT_GRAY of chroma keeps its role and its hue, and takes
 // only the ratios (a cream felt, a charcoal tile); a roof of a fixed kind (a slate or shingle
-// roof: its role is its kind's, so the paint's hue is its only colour cue) turns its hue from
-// PAINT_GREY_KIND of saturation, chroma over lightness (an alpine lot's blue-grey shingle, 0.044,
-// drew brown when grey). Saturation, not chroma, since a recipe's paint varies a roof's faces in
-// value only, which scales its chroma with its lightness: the trullo's warm grey (C 0.013 to 0.016,
+// roof: its role is its kind's, so the paint's hue is its only color cue) turns its hue from
+// PAINT_GRAY_KIND of saturation, chroma over lightness (an alpine lot's blue-gray shingle, 0.044,
+// drew brown when gray). Saturation, not chroma, since a recipe's paint varies a roof's faces in
+// value only, which scales its chroma with its lightness: the trullo's warm gray (C 0.013 to 0.016,
 // saturation 0.023 on every face) straddled a chroma threshold of 0.015 and drew some faces of its
-// cone brown and the rest blue-grey (card painter-roof-round3); every street lot's fixed-kind paint
+// cone brown and the rest blue-gray (card painter-roof-round3); every street lot's fixed-kind paint
 // has 0.034 or more (a headless probe, presets 0 to 12). The lightness ratio's
 // range is wide enough for a pale or a dark paint to land on its own lightness (card
 // painter-roof-polish: at 0.82 to 1.22 the crystal spire's pale aqua, 1.45 times its role's,
 // drew a darker, more saturated azure), and a tone the ratio lifts past PAINT_KNEE rolls off
 // toward white instead of clipping.
-const float PAINT_GREY = 0.04;
-const float PAINT_GREY_KIND = 0.028;
+const float PAINT_GRAY = 0.04;
+const float PAINT_GRAY_KIND = 0.028;
 const vec2 PAINT_CHROMA = vec2(0.5, 2.6);
 const vec2 PAINT_VALUE = vec2(0.7, 1.5);
 const float PAINT_KNEE = 0.8;
@@ -97,14 +97,14 @@ bool paint_turns(int pattern, int pick) {
 	return pattern >= 5 && (pick == 1 || pick == 2 || (pick == 0 && (pattern == 6 || pattern == 7)));
 }
 
-// Whether paint `lab` is grey to a roof of pick mode `pick` (0 a fixed kind: by its saturation; a
+// Whether paint `lab` is gray to a roof of pick mode `pick` (0 a fixed kind: by its saturation; a
 // picked roof by its chroma).
-bool paint_grey(vec3 lab, int pick) {
+bool paint_gray(vec3 lab, int pick) {
 	float c = length(lab.yz);
-	return pick == 0 ? c < PAINT_GREY_KIND * max(lab.x, 0.05) : c < PAINT_GREY;
+	return pick == 0 ? c < PAINT_GRAY_KIND * max(lab.x, 0.05) : c < PAINT_GRAY;
 }
 
-// A LINEAR colour in OKLab (L, a, b).
+// A LINEAR color in OKLab (L, a, b).
 vec3 paint_lab(vec3 c) {
 	vec3 lms = vec3(
 		0.4122214708 * c.r + 0.5363325363 * c.g + 0.0514459929 * c.b,
@@ -117,7 +117,7 @@ vec3 paint_lab(vec3 c) {
 		0.0259040371 * lms.x + 0.7827717662 * lms.y - 0.8086757660 * lms.z);
 }
 
-// OKLab back to a LINEAR colour (out of gamut clipped at black).
+// OKLab back to a LINEAR color (out of gamut clipped at black).
 vec3 paint_linear(vec3 lab) {
 	vec3 lms = vec3(
 		lab.x + 0.3963377774 * lab.y + 0.2158037573 * lab.z,
@@ -130,7 +130,7 @@ vec3 paint_linear(vec3 lab) {
 		-0.0041960863 * lms.x - 0.7034186147 * lms.y + 1.7076147010 * lms.z), vec3(0.0));
 }
 
-// The picked roof role (0 clay, 1 slate, 2 shingle, 3 turf) nearest a coloured paint `lab`: red and
+// The picked roof role (0 clay, 1 slate, 2 shingle, 3 turf) nearest a colored paint `lab`: red and
 // orange the clay, ochre and brown the shingle, green the turf, the rest (blue, violet) the slate.
 int paint_roof_tone(vec3 lab) {
 	float hue = mod(degrees(atan(lab.z, lab.y)) + 360.0, 360.0);
@@ -143,22 +143,22 @@ int paint_roof_tone(vec3 lab) {
 	return hue < 200.0 ? 3 : 1;
 }
 
-// The tone a slate roof of a fixed kind takes by its coloured paint `lab`, among its material's own
+// The tone a slate roof of a fixed kind takes by its colored paint `lab`, among its material's own
 // ramps (0 the slate, 1 the moss's leaf, 2 the ridge cap's clay): a red, orange or ochre paint the
 // clay, a green or teal the leaf, the rest the slate, so its turn stays small (card
 // painter-roof-polish: the slate's ramp turned 146 degrees to a modern row's peach paint drew pink,
-// since its lit step is near grey, the sun's yellow pull cancelling the slate's blue).
+// since its lit step is near gray, the sun's yellow pull canceling the slate's blue).
 int paint_slate_tone(vec3 lab) {
 	int t = paint_roof_tone(lab);
 	return t == 0 || t == 2 ? 2 : (t == 3 ? 1 : 0);
 }
 
 // The turn from reference tone `ref` (OKLab) to paint `lab`: (cos, sin) of the hue turn (none for a
-// `grey` paint), the chroma ratio and the lightness ratio.
-vec4 paint_turn(vec3 lab, vec3 ref, bool grey) {
+// `gray` paint), the chroma ratio and the lightness ratio.
+vec4 paint_turn(vec3 lab, vec3 ref, bool gray) {
 	float c = length(lab.yz);
 	float rc = max(length(ref.yz), 0.005);
-	float turn = grey ? 0.0 : atan(lab.z, lab.y) - atan(ref.z, ref.y);
+	float turn = gray ? 0.0 : atan(lab.z, lab.y) - atan(ref.z, ref.y);
 	return vec4(cos(turn), sin(turn), clamp(c / rc, PAINT_CHROMA.x, PAINT_CHROMA.y),
 		clamp(lab.x / max(ref.x, 0.05), PAINT_VALUE.x, PAINT_VALUE.y));
 }

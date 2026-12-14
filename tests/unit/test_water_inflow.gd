@@ -7,12 +7,12 @@ extends GutTest
 
 const RIVER_LEVEL := -0.2
 const POND_LEVEL := -1.0
-const POND_CENTRE := Vector2(0.0, 4.0)
+const POND_CENTER := Vector2(0.0, 4.0)
 const POND_RADIUS := 3.0
 
 
 ## A flat map 2 m deep everywhere, a straight river along +Z ending at z = 2 inside a pond
-## (mask radius POND_RADIUS round POND_CENTRE, so the river meets it at z = 1), the pond at
+## (mask radius POND_RADIUS round POND_CENTER, so the river meets it at z = 1), the pond at
 ## `pond_level`.
 func _doc(pond_level: float = POND_LEVEL) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "", "", 0)
@@ -24,7 +24,7 @@ func _doc(pond_level: float = POND_LEVEL) -> MapDocument:
 	mask.resize(doc.sample_count())
 	for z in doc.samples_z():
 		for x in doc.samples_x():
-			if doc.sample_to_world(Vector2(x, z)).distance_to(POND_CENTRE) <= POND_RADIUS:
+			if doc.sample_to_world(Vector2(x, z)).distance_to(POND_CENTER) <= POND_RADIUS:
 				mask[doc.sample_index(x, z)] = 2
 	doc.pond_mask = mask
 	var river := WaterBody.new()
@@ -128,7 +128,7 @@ func test_water_whose_ground_was_dug_away_falls_to_a_film() -> void:
 	assert_true(perched.has(far) and sheets.has(far), "the dug part is a sheet")
 	assert_eq(built.wet[far], 0, "not wet")
 	assert_almost_eq(sheets[far], -2.0 + WaterMeshBuilder.CASCADE_FILM_M, 1e-4, "a film far off")
-	assert_lt(float(sheets[near]), -0.2, "it has left the level a quarter metre past")
+	assert_lt(float(sheets[near]), -0.2, "it has left the level a quarter meter past")
 	var vertices: PackedVector3Array = built.arrays[Mesh.ARRAY_VERTEX]
 	for v in vertices:
 		if v.z > 1.5:

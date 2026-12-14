@@ -95,7 +95,7 @@ func test_the_foliage_shader_carries_the_eye_light() -> void:
 	)
 
 
-func test_the_foliage_shader_carries_the_glow_colour() -> void:
+func test_the_foliage_shader_carries_the_glow_color() -> void:
 	var text := FileAccess.get_file_as_string("res://shaders/wind_foliage_include.gdshaderinc")
 	var found := RegEx.create_from_string(
 		"const vec3 CANOPY_EYE_GLOW = vec3\\(([0-9.]+), ([0-9.]+), ([0-9.]+)\\);"
@@ -199,7 +199,7 @@ func test_a_flower_material_carries_the_exemption_and_a_grass_one_does_not() -> 
 	assert_null(grass_material.get_shader_parameter("eye_flower"), "grass keeps the default")
 
 
-func test_far_grass_keeps_its_colour() -> void:
+func test_far_grass_keeps_its_color() -> void:
 	var lime := Vector3(0.3, 0.8, 0.02)
 	assert_eq(EyeCanopy.grass_albedo(lime, 0.5, 0.3, 0.0), lime)
 
@@ -236,7 +236,7 @@ func test_near_tufts_step_their_value_by_key() -> void:
 	for k in 20:
 		values.append(EyeCanopy.grass_albedo(a, 1.0, k / 20.0, 1.0).length())
 	values.sort()
-	assert_gt(values[-1] / values[0], 1.1, "neighbouring tufts differ in value")
+	assert_gt(values[-1] / values[0], 1.1, "neighboring tufts differ in value")
 	assert_lt(values[-1] / values[0], 1.3, "but only a step")
 
 

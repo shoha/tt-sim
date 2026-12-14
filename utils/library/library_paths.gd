@@ -3,10 +3,10 @@ extends RefCounted
 
 ## The one place a folder the library code may write to or delete from is decided
 ## (docs/systems/library.md "Destructive operations"). A path is answered as an ABSOLUTE,
-## normalised OS path that lies strictly inside the user data folder (`user://`), or as an error:
+## normalized OS path that lies strictly inside the user data folder (`user://`), or as an error:
 ## never as a path that quietly means "the working directory". An empty, relative, `res://`,
 ## `..`-bearing, drive-only or outside-the-user-folder path is refused, so a root that came out
-## empty or relative (a bad setting, a test, a not yet initialised autoload) can no longer resolve
+## empty or relative (a bad setting, a test, a not yet initialized autoload) can no longer resolve
 ## against the project folder. Godot treats "" and "." as the working directory, which in a
 ## developer run is the project itself; every library delete and write goes through here.
 ##
@@ -26,12 +26,12 @@ const RECEIVED_NAME := ".received"
 static var extra_anchors: Array[String] = []
 
 
-## The user data folder as a normalised absolute path with no trailing slash.
+## The user data folder as a normalized absolute path with no trailing slash.
 static func user_dir() -> String:
 	return clean(ProjectSettings.globalize_path("user://"))
 
 
-## The project folder, normalised, or "" in an exported game (where `res://` is a PCK).
+## The project folder, normalized, or "" in an exported game (where `res://` is a PCK).
 static func project_dir() -> String:
 	var globalized := ProjectSettings.globalize_path("res://")
 	if globalized.begins_with("res://") or globalized == "":
@@ -54,7 +54,7 @@ static func inside(path: String, base: String) -> bool:
 	return b != "" and a.begins_with(b.trim_suffix("/") + "/") and a != b
 
 
-## Resolves `path` to {ok, path (absolute, normalised), anchor, error}. The only paths that pass
+## Resolves `path` to {ok, path (absolute, normalized), anchor, error}. The only paths that pass
 ## are absolute (`user://`, a drive letter or a rooted path), have no `..` segment, and lie
 ## strictly inside the user data folder (or an extra anchor); never `res://`, never the project
 ## folder or one of its parents.

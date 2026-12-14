@@ -5,10 +5,10 @@ extends Control
 ## read-only): asks for the new collection's name, shows the id it will have (the name in
 ## lower-case words with underscores, made unique among the libraries that exist) and says what
 ## the copy is: the biome, with its plants still in the collection they came from, as a
-## dependency. Emits `confirmed(id, name)` or `cancelled`. The id rules are LibraryIds'.
+## dependency. Emits `confirmed(id, name)` or `canceled`. The id rules are LibraryIds'.
 
 signal confirmed(collection_id: String, collection_name: String)
-signal cancelled
+signal canceled
 
 const MAX_NAME := 48
 const MAX_ID := LibraryContracts.MAX_LIBRARY_ID
@@ -34,13 +34,13 @@ func _init(with_scrim: bool = true) -> void:
 		scrim.name = "Scrim"
 		scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(scrim)
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(centre)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
 	var sheet := PanelContainer.new()
 	sheet.custom_minimum_size = Vector2(460.0, 0.0)
-	centre.add_child(sheet)
+	center.add_child(sheet)
 	var column := VBoxContainer.new()
 	column.theme_type_variation = &"BoxContainerSpaced"
 	sheet.add_child(column)
@@ -68,7 +68,7 @@ func _init(with_scrim: bool = true) -> void:
 	cancel.name = "Cancel"
 	cancel.text = "Cancel"
 	cancel.theme_type_variation = &"Secondary"
-	cancel.pressed.connect(func() -> void: cancelled.emit())
+	cancel.pressed.connect(func() -> void: canceled.emit())
 	buttons.add_child(cancel)
 	_create = Button.new()
 	_create.name = "Create"

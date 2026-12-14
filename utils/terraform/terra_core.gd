@@ -10,8 +10,8 @@ extends RefCounted
 ## and every terra test shows as pending there.
 ##
 ## The derive grid is the map document's own frame, doubled: 2 (n - 1) + 1 samples per axis of
-## the document's n, corner-aligned and centred, so every second derive sample is a document
-## sample. Primitive positions are world metres in that frame (the origin is the map centre).
+## the document's n, corner-aligned and centered, so every second derive sample is a document
+## sample. Primitive positions are world meters in that frame (the origin is the map center).
 ##
 ## The core runs in the game behind its switch (enabled(): the project setting SWITCH_SETTING,
 ## default on since card terraform-flip, 2026-11-30), and then only as a TerraSession on a map
@@ -117,7 +117,7 @@ static func enabled() -> bool:
 
 
 ## The derive grid of a map document: {"size": Vector2i samples per axis, "extent": Vector2
-## metres}. Each axis has 2 (n - 1) + 1 samples, so the step is half the document's.
+## meters}. Each axis has 2 (n - 1) + 1 samples, so the step is half the document's.
 static func grid_for(doc: MapDocument) -> Dictionary:
 	var n := Vector2i(doc.samples_x(), doc.samples_z())
 	return {"size": Vector2i(2 * (n.x - 1) + 1, 2 * (n.y - 1) + 1), "extent": doc.extent_m()}
@@ -130,7 +130,7 @@ static func make_derive(doc: MapDocument) -> RefCounted:
 	return make_derive_grid(gd["size"], gd["extent"])
 
 
-## A TerraDerive on a `size` grid over a map of `extent` metres (tests and probes), or null.
+## A TerraDerive on a `size` grid over a map of `extent` meters (tests and probes), or null.
 static func make_derive_grid(size: Vector2i, extent: Vector2) -> RefCounted:
 	if not native_available():
 		return null

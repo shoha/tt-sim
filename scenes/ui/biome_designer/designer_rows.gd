@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Small builders for the rows the designer's inspector is made of, so each section script only
 ## says what it edits. They return the control; the section keeps the reference it needs to sync
-## the row from the model and connects its signal. No colour, size or spacing is set here: the
+## the row from the model and connects its signal. No color, size or spacing is set here: the
 ## theme's variations (Caption, Chip, H3) and PropertyRow's own layout decide.
 
 

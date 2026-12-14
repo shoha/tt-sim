@@ -9,10 +9,10 @@ extends RefCounted
 ## The boxes are measured from the prop variant's own mesh, not tabulated per prop, because a
 ## variant draw changes the shape (a crate stack is one to three crates tall, a hay stack a
 ## mound, a rick or bales). The upward faces of the variant are sampled on a lattice (CELL_M),
-## each cell takes the LOWEST top found at its corners and centre (a token sinks a little into
+## each cell takes the LOWEST top found at its corners and center (a token sinks a little into
 ## hay rather than float over a slope), heights are floored to QUANT_M, and runs of equal height
 ## merge into boxes. The result is in the variant's local frame (default size, scale 1, origin at
-## the prop's centre on the ground); `shapes_of` places it with the same transform the mesh gets
+## the prop's center on the ground); `shapes_of` places it with the same transform the mesh gets
 ## (SettlementBake.transform_of: tilt, yaw, scale), so the box sizes carry the placement scale (a
 ## physics shape cannot be scaled).
 
@@ -32,7 +32,7 @@ const STANDING := {
 	"farm_wagon": {},
 }
 
-## Lattice step of the height field, metres at default size. A little over five cells across a
+## Lattice step of the height field, meters at default size. A little over five cells across a
 ## barrel; a cell is lost where a yawed edge cuts it, so the box sits about a cell inside a crate.
 const CELL_M := 0.12
 ## Heights are floored to a multiple of this.
@@ -130,7 +130,7 @@ static func height_field(tris: PackedVector3Array, cell: float) -> Dictionary:
 
 
 ## Boxes from a height field: one height per cell (the lowest of its four corners and its
-## centre, all but one of which must have a surface, floored to `quant`), runs of equal height
+## center, all but one of which must have a surface, floored to `quant`), runs of equal height
 ## along x merged across z. Order is by row then column, so the same prop gives the same boxes.
 static func merge(field: Dictionary, quant: float) -> Array[Dictionary]:
 	var nx: int = field["nx"]
@@ -197,8 +197,8 @@ static func shapes_of(boxes: Array[Dictionary], placement: Transform3D) -> Array
 	return out
 
 
-## The top of cell (i, j): the lowest of its corner and centre samples floored to `quant`, 0
-## when the centre or more than one of the five has no surface.
+## The top of cell (i, j): the lowest of its corner and center samples floored to `quant`, 0
+## when the center or more than one of the five has no surface.
 static func _cell_top(
 	lattice: PackedFloat32Array, cols: int, i: int, j: int, quant: float
 ) -> float:

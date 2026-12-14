@@ -16,17 +16,17 @@ const TITLE_SINGULAR := "Collection"
 const TITLE_PLURAL := "Collections"
 ## The one term for a collection that comes with the game (the list chip, the card, the facts).
 const BUILT_IN := "Built in"
-## What the placeholder licence of the game's own collection reads as to a player.
+## What the placeholder license of the game's own collection reads as to a player.
 const LICENSE_INCLUDED := "Included with the game"
 ## The link of the "Find collections" button in the manager. Empty hides the button: the owner has
-## not named a catalogue yet (2026-10-25); set the URL here and the link appears.
+## not named a catalog yet (2026-10-25); set the URL here and the link appears.
 const CATALOG_URL := ""
-## The states a row and a card can be in, as the words a player reads (a state is never colour
+## The states a row and a card can be in, as the words a player reads (a state is never color
 ## alone: each also has an icon).
 const NEEDS_ATTENTION := "Needs attention"
 
 
-## "Collection" or "Collections" (capitalised), by count when `count` is given and not 1.
+## "Collection" or "Collections" (capitalized), by count when `count` is given and not 1.
 static func title(count: int = 1) -> String:
 	return TITLE_SINGULAR if count == 1 else TITLE_PLURAL
 
@@ -43,7 +43,7 @@ static func counted(count: int) -> String:
 	return "%d %s" % [count, lower(count)]
 
 
-## "1 asset", "3 assets": `count` and the noun, pluralised by adding an s unless `many` is given.
+## "1 asset", "3 assets": `count` and the noun, pluralized by adding an s unless `many` is given.
 ## The one helper for every counted noun in a dialog (a "(1 assets)" slip is a test failure).
 static func count_of(count: int, noun: String, many: String = "") -> String:
 	var word := noun if count == 1 else (many if many != "" else noun + "s")
@@ -85,7 +85,7 @@ static func attention_summary(count: int) -> String:
 	return "%s %s attention" % [counted(count), "needs" if count == 1 else "need"]
 
 
-## The licence as a player reads it: the game's own placeholder ("TBD (...)", the owner chooses
+## The license as a player reads it: the game's own placeholder ("TBD (...)", the owner chooses
 ## later) reads "Included with the game"; an empty one stays empty.
 static func license_text(raw: String) -> String:
 	if raw.strip_edges().to_upper().begins_with("TBD"):

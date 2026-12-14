@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The broad edge's one-map tint (ground layers card G4, GroundBroadTint): the tint plane's
-## colour and weight per sample on a two-biome border, a trampled path and a three-biome
+## color and weight per sample on a two-biome border, a trampled path and a three-biome
 ## junction, the shader's own-component subtraction through its CPU twin (tint_at), and that
 ## the shader's constants and defaults mirror the CPU's.
 
@@ -67,7 +67,7 @@ func test_two_biome_border_tints_the_base_and_cancels_between_the_biomes() -> vo
 	var on_taiga := GroundBroadTint.tint_at(
 		border, PackedColorArray([Color(TAIGA, 1.0)]), PackedFloat32Array([1.0])
 	)
-	assert_eq(on_taiga.a, 0.0, "a fully painted biome pixel is not tinted by its neighbour")
+	assert_eq(on_taiga.a, 0.0, "a fully painted biome pixel is not tinted by its neighbor")
 	var mixed := GroundBroadTint.tint_at(
 		border,
 		PackedColorArray([Color(TAIGA, 1.0), Color(FOREST, 1.0)]),
@@ -80,7 +80,7 @@ func test_two_biome_border_tints_the_base_and_cancels_between_the_biomes() -> vo
 	_assert_color(
 		on_base,
 		Color(FOREST, GroundBroadTint.STRENGTH * smoothstep(0.0, GroundBroadTint.FULL, 0.3)),
-		"the base beside the forest recolours toward it"
+		"the base beside the forest recolors toward it"
 	)
 
 
@@ -111,7 +111,7 @@ func test_a_trampled_path_tints_the_forest_it_crosses() -> void:
 	_assert_color(
 		forest,
 		Color(PATH, GroundBroadTint.STRENGTH * smoothstep(0.0, GroundBroadTint.FULL, k * 0.25)),
-		"the forest recolours toward the path"
+		"the forest recolors toward the path"
 	)
 	var on_path := GroundBroadTint.tint_at(
 		near, PackedColorArray([Color(FOREST, 1.0), Color(PATH, k)]), PackedFloat32Array([1.0, 1.0])
@@ -119,7 +119,7 @@ func test_a_trampled_path_tints_the_forest_it_crosses() -> void:
 	assert_eq(on_path.a, 0.0, "the path itself is not tinted toward itself")
 
 
-func test_three_biome_junction_leaves_each_biome_its_own_colour() -> void:
+func test_three_biome_junction_leaves_each_biome_its_own_color() -> void:
 	var doc := _doc(func(x: int, z: int) -> int: return 3 if z >= 15 else (1 if x < 15 else 2))
 	var plane := GroundBroadTint.tint_plane(doc, _biome_tints(), PackedColorArray(), _whole(doc))
 	_assert_color(_at(doc, plane, 20, 25), Color(ALPINE, 1.0), "the third biome")
@@ -141,9 +141,9 @@ func test_three_biome_junction_leaves_each_biome_its_own_colour() -> void:
 	var mean := Color(texel.r, texel.g, texel.b)
 	for c in 3:
 		assert_almost_eq(on_base[c], mean[c], 1e-5, "the base tints toward the mean")
-	# Snow painted on the base there keeps its colour: painted weight wins.
+	# Snow painted on the base there keeps its color: painted weight wins.
 	var snow := GroundBroadTint.tint_at(half, PackedColorArray(), PackedFloat32Array(), 1.0)
-	assert_eq(snow.a, 0.0, "a painted stroke holds its colour")
+	assert_eq(snow.a, 0.0, "a painted stroke holds its color")
 	var thin := GroundBroadTint.tint_at(half, PackedColorArray(), PackedFloat32Array(), 0.5)
 	assert_almost_eq(thin.a, on_base.a * 0.5, 1e-5, "half painted, half the tint")
 
@@ -159,7 +159,7 @@ func test_the_broad_image_filters_premultiplied_into_half_floats() -> void:
 	assert_eq(broad.get_size(), GroundBroadTint.broad_size(size))
 	var west := broad.get_pixel(0, 1)
 	assert_gt(west.a, 0.6, "the forest's texel")
-	assert_almost_eq(west.g / west.a, FOREST.g, 0.01, "its colour, un-premultiplied")
+	assert_almost_eq(west.g / west.a, FOREST.g, 0.01, "its color, un-premultiplied")
 	assert_lt(broad.get_pixel(broad.get_width() - 1, 1).a, 0.4, "the base's texel")
 
 

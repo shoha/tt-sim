@@ -12,7 +12,7 @@ extends RefCounted
 enum Health { HEALTHY, HURT, DOWN }
 
 ## HP at or under this share of the maximum reads as hurt (the bar turns to the danger role and
-## the words say so; colour is never the only cue, UI_TASTE C7).
+## the words say so; color is never the only cue, UI_TASTE C7).
 const HURT_SHARE := 0.4
 
 

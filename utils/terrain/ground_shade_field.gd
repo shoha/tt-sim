@@ -5,7 +5,7 @@ extends RefCounted
 ## place of the mesh's interpolated normal and its screen derivatives (card painter-ground-robust).
 ## One RGBA half-float texel per height sample of a MapDocument (texel i's middle lies on sample i,
 ## as the zone map's), read bilinearly:
-##   r, g  the gradient (d/dx, d/dz, metres per metre) of the BAND-LIMITED heights: the heights
+##   r, g  the gradient (d/dx, d/dz, meters per meter) of the BAND-LIMITED heights: the heights
 ##         under a binomial [1 4 6 4 1] blur run twice (sigma 1.41 samples). The shader's normal is
 ##         normalize(-r, 1, -g), so a threshold on N.L or on the slope has a smooth contour that no
 ##         triangle, sample or chunk border shows in.
@@ -13,7 +13,7 @@ extends RefCounted
 ##         rim, negative in a foot.
 ##   a     the nearest steep face: the steepest one-sample step of the RAW heights (the larger of
 ##         the forward and the backward step on each axis, the two axes as one gradient, as a
-##         slope 1 - n.y), softened [1 2 1]. A sheer step half a metre high is one sample wide and
+##         slope 1 - n.y), softened [1 2 1]. A sheer step half a meter high is one sample wide and
 ##         all but vanishes from the band-limited slope; this keeps its rock face.
 ## The model is a chain of stages, each a pure function of the stage before it at a fixed reach:
 ##   raw -> blur -> blur (smooth) -> gradient -> convexity      reach 2, 4, 5, 6 samples
@@ -26,7 +26,7 @@ extends RefCounted
 ## How far (samples) a changed height reaches into the field.
 const REACH := 6
 
-## The grid's size in samples and its step in metres.
+## The grid's size in samples and its step in meters.
 var width := 0
 var depth := 0
 var step := Vector2.ONE

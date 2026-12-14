@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Gameplay on relief (phase 3, P3-3b): the drag target's ground re-resolve after the grid
-## snap, the grid overlay's terrain height texture and fade centre, and the drag ruler's
+## snap, the grid overlay's terrain height texture and fade center, and the drag ruler's
 ## elevation label.
 
 const GRASS := "grass"
@@ -30,22 +30,22 @@ func _flat_doc(cells: int = 10) -> MapDocument:
 
 
 func test_snapped_cell_across_a_tier_edge_takes_the_tier_height() -> void:
-	# The cursor hits the low ground just short of the edge; the cell centre it snaps to is
+	# The cursor hits the low ground just short of the edge; the cell center it snaps to is
 	# on the plateau.
 	var hit := Vector3(0.4, 0.0, 0.3)
 	var target := DragMath.resolve_target_ground(hit, true, CELL, Vector2.ZERO, _two_tiers)
-	assert_almost_eq(target.x, CELL * 0.5, EPSILON, "snapped to the cell centre")
+	assert_almost_eq(target.x, CELL * 0.5, EPSILON, "snapped to the cell center")
 	assert_almost_eq(target.z, CELL * 0.5, EPSILON)
 	assert_almost_eq(target.y, TIER, EPSILON, "on the tier the cell is on")
 
 
 func test_snapped_cell_off_a_tier_drops_to_the_low_ground() -> void:
-	# The cursor hits the plateau's rim; the cell centre (x = 0 with this origin) is below it.
+	# The cursor hits the plateau's rim; the cell center (x = 0 with this origin) is below it.
 	var hit := Vector3(0.6, TIER, 0.3)
 	var target := DragMath.resolve_target_ground(
 		hit, true, CELL, Vector2(-CELL * 0.5, 0.0), _two_tiers
 	)
-	assert_almost_eq(target.x, 0.0, EPSILON, "the cell centre is on the low side")
+	assert_almost_eq(target.x, 0.0, EPSILON, "the cell center is on the low side")
 	assert_almost_eq(target.y, 0.0, EPSILON)
 
 

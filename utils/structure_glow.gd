@@ -5,8 +5,8 @@ extends RefCounted
 ## glow"). A prop's lantern is a small box of `glass` (procgen's lamp_post, the wayside shrine's
 ## light): lit and unshaded it was a flat cream box with no glow in daylight, because the
 ## environment's glow threshold only lifts what is very bright against a dark sky. The halo is drawn
-## instead: one quad per lantern, four vertices at the pane's centre, its corner in the UV (-1 or 1
-## each way) and its half-size in metres in the second UV set's x, which structure_glow.gdshader
+## instead: one quad per lantern, four vertices at the pane's center, its corner in the UV (-1 or 1
+## each way) and its half-size in meters in the second UV set's x, which structure_glow.gdshader
 ## turns into a camera-facing, alpha-soft disc. No light node, no extra texture; two triangles per
 ## lamp. The quads are NOT in StructureGeometry's `meshes` (so digests, budgets and every test of a
 ## mesh list stay as they were) but in `parts.glow`, and AuthoredStructures and AuthoredSettlements
@@ -20,9 +20,9 @@ const KIND := "glow"
 ## toward the quad's edge) is about two and a half panes across.
 const HALF_SIZE_K := 3.0
 ## The room a halo's mesh instance is given beyond its (empty) bounds so it is not culled at the
-## screen's edge, metres: a little over the largest halo.
+## screen's edge, meters: a little over the largest halo.
 const CULL_MARGIN_M := 2.5
-## Vertices closer than this (metres) are one corner of a box.
+## Vertices closer than this (meters) are one corner of a box.
 const WELD_M := 0.001
 
 
@@ -40,12 +40,12 @@ static func of(meshes: Array) -> Array:
 		if mesh.role != StructureLook.PROP or mesh.kind != StructureLook.GLASS_KIND:
 			continue
 		for box: Dictionary in boxes_of(mesh.arrays):
-			var centre: Vector3 = box.centre
+			var center: Vector3 = box.center
 			var extent: Vector3 = box.extent
 			var half := HALF_SIZE_K * maxf(extent.x, maxf(extent.y, extent.z))
 			var base := vertices.size()
 			for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-				vertices.append(centre)
+				vertices.append(center)
 				normals.append(Vector3.UP)
 				colors.append(Color.WHITE)
 				uvs.append(corner)
@@ -69,7 +69,7 @@ static func of(meshes: Array) -> Array:
 	return [{"kind": KIND, "role": StructureLook.PROP, "arrays": arrays, "tags": tags}]
 
 
-## The boxes (separate pieces of connected or coincident vertices) of a mesh: [{"centre", "extent"}]
+## The boxes (separate pieces of connected or coincident vertices) of a mesh: [{"center", "extent"}]
 ## with the middle of each one's bounds and its size. A lantern's pane is a box whose six faces have
 ## their own vertices, so faces that meet are joined by position.
 static func boxes_of(arrays: Array) -> Array[Dictionary]:
@@ -103,7 +103,7 @@ static func boxes_of(arrays: Array) -> Array[Dictionary]:
 	for root: int in roots:
 		var lo: Vector3 = low[root]
 		var hi: Vector3 = high[root]
-		out.append({"centre": (lo + hi) * 0.5, "extent": hi - lo})
+		out.append({"center": (lo + hi) * 0.5, "extent": hi - lo})
 	return out
 
 

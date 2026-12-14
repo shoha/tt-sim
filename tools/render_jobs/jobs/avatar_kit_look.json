@@ -134,7 +134,7 @@
   {"op": "wait", "s": 1.5, "phase": "look", "for": "attributes_closest"},
   {"op": "call", "script": "res://tools/render_jobs/probes/avatar_kit.gd", "action": "look", "index": 1, "height": 1.0, "phase": "look", "for": "attributes_closest"},
   {"op": "wait", "s": 1.0, "phase": "look", "for": "attributes_closest"},
-  {"op": "capture", "name": "attributes_closest", "desc": "Closest zoom on the middle figure (every attribute at 1) and its neighbours: the top's sleeves and hem over the reshaped body"},
+  {"op": "capture", "name": "attributes_closest", "desc": "Closest zoom on the middle figure (every attribute at 1) and its neighbors: the top's sleeves and hem over the reshaped body"},
 
   {"op": "vsync_off", "phase": "look", "for": "budget"},
   {"op": "home", "phase": "look", "for": "budget"},

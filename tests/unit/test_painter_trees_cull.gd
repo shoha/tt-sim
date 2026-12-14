@@ -101,21 +101,21 @@ func test_the_shaders_pad_equals_the_packs_and_the_cull_ships_on() -> void:
 	if hit != null:
 		assert_eq(hit.get_string(1).to_float(), PainterTreePack.BOUND_PAD)
 	assert_true(code.contains("uniform float view_cull = 1.0;"), "the cull is on by default")
-	assert_true(code.contains("uniform float view_margin = 1.0;"), "a metre of margin")
+	assert_true(code.contains("uniform float view_margin = 1.0;"), "a meter of margin")
 
 
 ## tree_view_box's test in GDScript: `view` is the camera's inverse transform, `proj` its
-## projection; true when the box (`centre`, `half` in the tree's frame, turned by `model`) is not
-## wholly outside one of the four side planes with `margin` metres to spare.
+## projection; true when the box (`center`, `half` in the tree's frame, turned by `model`) is not
+## wholly outside one of the four side planes with `margin` meters to spare.
 static func _in_view(
-	centre: Vector3,
+	center: Vector3,
 	half: Vector3,
 	model: Transform3D,
 	view: Transform3D,
 	proj: Projection,
 	margin: float
 ) -> bool:
-	var c: Vector3 = view * (model * centre)
+	var c: Vector3 = view * (model * center)
 	var vm := view.basis * model.basis
 	var h := Vector3(
 		(Vector3(vm.x.x, vm.y.x, vm.z.x).abs()).dot(half),
@@ -142,13 +142,13 @@ func _soundness(proj: Projection, eye: Transform3D) -> int:
 		var half := Vector3(
 			rng.randf_range(0.2, 6.0), rng.randf_range(0.2, 9.0), rng.randf_range(0.2, 6.0)
 		)
-		var centre := Vector3(rng.randf_range(-3, 3), rng.randf_range(0, 5), rng.randf_range(-3, 3))
+		var center := Vector3(rng.randf_range(-3, 3), rng.randf_range(0, 5), rng.randf_range(-3, 3))
 		var turn := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
 		var model := Transform3D(
 			turn.scaled(Vector3.ONE * rng.randf_range(0.8, 1.3)),
 			Vector3(rng.randf_range(-80, 80), 0.0, rng.randf_range(-60, 10))
 		)
-		var culled := not _in_view(centre, half, model, view, proj, 0.0)
+		var culled := not _in_view(center, half, model, view, proj, 0.0)
 		if not culled:
 			continue
 		checked += 1
@@ -157,7 +157,7 @@ func _soundness(proj: Projection, eye: Transform3D) -> int:
 			var sx := half.x if i & 1 else -half.x
 			var sy := half.y if i & 2 else -half.y
 			var sz := half.z if i & 4 else -half.z
-			var p: Vector3 = view * (model * (centre + Vector3(sx, sy, sz)))
+			var p: Vector3 = view * (model * (center + Vector3(sx, sy, sz)))
 			var clip := proj * Vector4(p.x, p.y, p.z, 1.0)
 			var in_view := absf(clip.x) <= clip.w + 1e-4 and absf(clip.y) <= clip.w + 1e-4
 			assert_false(in_view and clip.w > 0.0, "a culled box has a corner in view")
@@ -176,7 +176,7 @@ func test_the_extent_math_never_culls_a_box_with_a_corner_in_view_perspective() 
 	assert_gt(_soundness(proj, eye), 20, "a spread of culled boxes was checked")
 
 
-func test_a_box_a_metre_past_the_edge_is_kept_by_the_margin_and_far_past_it_is_culled() -> void:
+func test_a_box_a_meter_past_the_edge_is_kept_by_the_margin_and_far_past_it_is_culled() -> void:
 	var proj := Projection.create_orthogonal(-7.0, 7.0, -4.0, 4.0, 0.1, 200.0)
 	var view := Transform3D(Basis.IDENTITY, Vector3(0, 0, 10)).affine_inverse()
 	var half := Vector3(1.0, 1.0, 1.0)
@@ -185,5 +185,5 @@ func test_a_box_a_metre_past_the_edge_is_kept_by_the_margin_and_far_past_it_is_c
 	var far := Transform3D(Basis.IDENTITY, Vector3(11.0, 0, 0))
 	assert_true(_in_view(Vector3.ZERO, half, edge, view, proj, 0.0), "straddling the edge")
 	assert_false(_in_view(Vector3.ZERO, half, past, view, proj, 0.0), "wholly outside")
-	assert_true(_in_view(Vector3.ZERO, half, past, view, proj, 1.0), "kept by a metre of margin")
+	assert_true(_in_view(Vector3.ZERO, half, past, view, proj, 1.0), "kept by a meter of margin")
 	assert_false(_in_view(Vector3.ZERO, half, far, view, proj, 1.0), "far past it")

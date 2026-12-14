@@ -1,6 +1,6 @@
 extends GutTest
 
-## LevelData serialises its typed lofi/weather/foliage settings under the historical
+## LevelData serializes its typed lofi/weather/foliage settings under the historical
 ## JSON keys (lofi_overrides, weather_overrides, foliage_overrides) as complete
 ## dictionaries, and loads the sparse dictionaries older files contain. The on-disk
 ## format version is unchanged. The last test covers the other persistence path --
@@ -128,7 +128,7 @@ func test_legacy_set_covers_sun_overrides_and_rejects_unknown_properties() -> vo
 
 func test_typed_settings_survive_a_tres_save_and_load() -> void:
 	# LevelManager.save_level() persists through ResourceSaver, not to_dict(), so
-	# the three sub-resources have to survive .tres serialisation independently:
+	# the three sub-resources have to survive .tres serialization independently:
 	# a Resource-typed @export that failed to round-trip here would silently come
 	# back as null or as a fresh default.
 	var level := LevelData.new()

@@ -33,7 +33,7 @@ var _paths: Dictionary = {}
 var _dropped: Dictionary = {}
 ## Bumped on every request and reset, so a load finishing after either is discarded.
 var _generation: int = 0
-## The generation whose downloaded map is being loaded and finalised, else -1 (is_busy).
+## The generation whose downloaded map is being loaded and finalized, else -1 (is_busy).
 var _finalizing_generation: int = -1
 var _streamer_connected: bool = false
 
@@ -221,7 +221,7 @@ func is_map_downloading() -> bool:
 	return _pending_map_level_folder != ""
 
 
-## True from the request until the downloaded map is built and finalised (its structures standing),
+## True from the request until the downloaded map is built and finalized (its structures standing),
 ## or the request is replaced, reset or failed: what MapDownloadWait waits on.
 func is_busy() -> bool:
 	return _pending_map_level_folder != "" or _finalizing_generation == _generation

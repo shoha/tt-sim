@@ -135,7 +135,7 @@ func _world() -> void:
 	_root.add_child(WaterSurface.make_body("Test-water_surface", faces, null))
 
 
-## A token with a box collision `size` tall (its origin at the box centre), base at `base`.
+## A token with a box collision `size` tall (its origin at the box center), base at `base`.
 ## DraggableToken's _ready() reads get_tree().current_scene (see test_water_zone.gd).
 func _token(base: Vector3, size: float) -> DraggableToken:
 	if _scene_root == null:

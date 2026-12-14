@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The eye-level view: the pure maths in EyeRig (eye height, lens, walk, bounds, grab-pan) and
-## EyeView on a real GameMap camera (entering stands the foot at the screen centre, turning
+## EyeView on a real GameMap camera (entering stands the foot at the screen center, turning
 ## pivots on the foot, leaving puts the orbit camera back as it was).
 
 const GAME_MAP_SCENE := preload("res://scenes/states/playing/game_map.tscn")
@@ -217,7 +217,7 @@ func test_the_eye_is_the_map_scale_high() -> void:
 	assert_almost_eq(_camera().global_position.y - _holder().global_position.y, 0.8, 0.0001)
 
 
-func test_the_foot_starts_under_the_screen_centre_and_the_yaw_is_kept() -> void:
+func test_the_foot_starts_under_the_screen_center_and_the_yaw_is_kept() -> void:
 	var yaw := _controller.current_yaw()
 	var camera := _camera()
 	var vp := Vector2(_game_map.world_viewport.size) * 0.5

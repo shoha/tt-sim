@@ -20,7 +20,7 @@ extends RefCounted
 ##   rectangle it covers (world viewport pixels, from its posed vertices), for a pixel diff of
 ##   a skinned capture against a baked one (probes/avatar_diff.gd).
 ## - `params` (`pass` "body" or "hull", `params` {uniform: value}): sets uniforms on the shared
-##   material; arrays of three become colours. Logs the old values.
+##   material; arrays of three become colors. Logs the old values.
 ## - `adopt` (`index`, `highlight`, `hidden`): hides real token `index`'s meshes and stands a
 ##   skinned figure in its place under the token's rigid body, so the token's selection glow,
 ##   drag and visibility act on it; `highlight` adds the selection glow, `hidden` sets the
@@ -34,7 +34,7 @@ const HULL := preload("res://tools/render_jobs/probes/avatar_hull.gdshader")
 const HOLDER := "AvatarProbe"
 const PREFIX := "_avatarprobe_"
 
-## Palette rows, sRGB, one colour per block: skin, hair, top, skirt, cloak, boots, accent,
+## Palette rows, sRGB, one color per block: skin, hair, top, skirt, cloak, boots, accent,
 ## face marks.
 const PALETTES := [
 	[
@@ -121,7 +121,7 @@ static func _ensure() -> void:
 		return
 	_mesh = Figure.build_mesh()
 	_skin = Figure.build_skin()
-	# Two atlas rows per palette: lit, then the shadow colour (_shadow_of).
+	# Two atlas rows per palette: lit, then the shadow color (_shadow_of).
 	var img := Image.create(Figure.BLOCKS, PALETTES.size() * 2, false, Image.FORMAT_RGBA8)
 	for row in PALETTES.size():
 		for block in Figure.BLOCKS:
@@ -139,9 +139,9 @@ static func _ensure() -> void:
 	_material.next_pass = hull
 
 
-## A block's shadow colour, as an artist would pick it: hue turned toward red-magenta for
-## warm colours (skin, gold, orange) and toward blue-violet for the rest, more saturated,
-## at about 70 % value. Never toward grey.
+## A block's shadow color, as an artist would pick it: hue turned toward red-magenta for
+## warm colors (skin, gold, orange) and toward blue-violet for the rest, more saturated,
+## at about 70 % value. Never toward gray.
 static func _shadow_of(c: Color) -> Color:
 	var warm := c.h < 0.17 or c.h > 0.85
 	var target := 0.98 if warm else 0.70

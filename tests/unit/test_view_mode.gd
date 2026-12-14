@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The camera's view-mode seam (ViewMode, OrbitView, CameraController.set_view_mode) and the
-## projection-independent helpers the eye-level views need (CameraRig.metres_per_pixel, screen_of).
+## projection-independent helpers the eye-level views need (CameraRig.meters_per_pixel, screen_of).
 ## A fake second view stands in for the eye mode: it must swap in and out with no edit to OrbitView,
 ## and the orbit view must leave no input state behind when it is deactivated.
 
@@ -72,36 +72,36 @@ func _forward_key() -> InputEventAction:
 	return event
 
 
-# --- CameraRig.metres_per_pixel and screen_of ---
+# --- CameraRig.meters_per_pixel and screen_of ---
 
 
-func test_ortho_metres_per_pixel_is_size_over_extent() -> void:
-	assert_almost_eq(CameraRig.ortho_metres_per_pixel(13.85, 1080.0), 13.85 / 1080.0, 0.000001)
-	assert_eq(CameraRig.ortho_metres_per_pixel(10.0, 0.0), 0.0, "no viewport: zero, not a crash")
+func test_ortho_meters_per_pixel_is_size_over_extent() -> void:
+	assert_almost_eq(CameraRig.ortho_meters_per_pixel(13.85, 1080.0), 13.85 / 1080.0, 0.000001)
+	assert_eq(CameraRig.ortho_meters_per_pixel(10.0, 0.0), 0.0, "no viewport: zero, not a crash")
 
 
-func test_perspective_metres_per_pixel_grows_with_distance_and_fov() -> void:
-	var near := CameraRig.perspective_metres_per_pixel(60.0, 5.0, 1080.0)
-	var far := CameraRig.perspective_metres_per_pixel(60.0, 10.0, 1080.0)
-	assert_almost_eq(far, near * 2.0, 0.000001, "twice as far, twice the metres a pixel")
-	# fov 90 spans 2 * d metres at distance d.
-	assert_almost_eq(CameraRig.perspective_metres_per_pixel(90.0, 4.0, 100.0), 0.08, 0.000001)
-	assert_gt(CameraRig.perspective_metres_per_pixel(75.0, 5.0, 1080.0), near, "wider lens")
+func test_perspective_meters_per_pixel_grows_with_distance_and_fov() -> void:
+	var near := CameraRig.perspective_meters_per_pixel(60.0, 5.0, 1080.0)
+	var far := CameraRig.perspective_meters_per_pixel(60.0, 10.0, 1080.0)
+	assert_almost_eq(far, near * 2.0, 0.000001, "twice as far, twice the meters a pixel")
+	# fov 90 spans 2 * d meters at distance d.
+	assert_almost_eq(CameraRig.perspective_meters_per_pixel(90.0, 4.0, 100.0), 0.08, 0.000001)
+	assert_gt(CameraRig.perspective_meters_per_pixel(75.0, 5.0, 1080.0), near, "wider lens")
 
 
-func test_metres_per_pixel_dispatches_on_the_projection() -> void:
+func test_meters_per_pixel_dispatches_on_the_projection() -> void:
 	var camera := Camera3D.new()
 	add_child_autofree(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 20.0
-	assert_almost_eq(CameraRig.metres_per_pixel(camera, VIEWPORT, 99.0), 20.0 / 1080.0, 0.000001)
+	assert_almost_eq(CameraRig.meters_per_pixel(camera, VIEWPORT, 99.0), 20.0 / 1080.0, 0.000001)
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	camera.fov = 60.0
 	var expected := 2.0 * 8.0 * tan(deg_to_rad(30.0)) / 1080.0
-	assert_almost_eq(CameraRig.metres_per_pixel(camera, VIEWPORT, 8.0), expected, 0.000001)
+	assert_almost_eq(CameraRig.meters_per_pixel(camera, VIEWPORT, 8.0), expected, 0.000001)
 	camera.keep_aspect = Camera3D.KEEP_WIDTH
 	var by_width := 2.0 * 8.0 * tan(deg_to_rad(30.0)) / 1920.0
-	assert_almost_eq(CameraRig.metres_per_pixel(camera, VIEWPORT, 8.0), by_width, 0.000001)
+	assert_almost_eq(CameraRig.meters_per_pixel(camera, VIEWPORT, 8.0), by_width, 0.000001)
 
 
 func test_screen_of_is_null_behind_the_eye_and_a_position_in_front() -> void:
@@ -114,8 +114,8 @@ func test_screen_of_is_null_behind_the_eye_and_a_position_in_front() -> void:
 	assert_null(CameraRig.screen_of(camera, Vector3(2.0, 0.0, 0.0)), "level with the eye")
 	var ahead: Variant = CameraRig.screen_of(camera, Vector3(0.0, 0.0, -5.0))
 	assert_typeof(ahead, TYPE_VECTOR2)
-	var vp_centre := Vector2(camera.get_viewport().get_visible_rect().size) * 0.5
-	assert_true((ahead as Vector2).is_equal_approx(vp_centre), "straight ahead is the centre")
+	var vp_center := Vector2(camera.get_viewport().get_visible_rect().size) * 0.5
+	assert_true((ahead as Vector2).is_equal_approx(vp_center), "straight ahead is the center")
 
 
 func test_screen_of_matches_unproject_in_front_for_the_orthographic_camera() -> void:

@@ -8,7 +8,7 @@ extends GutTest
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",

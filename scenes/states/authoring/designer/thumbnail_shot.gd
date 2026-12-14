@@ -6,7 +6,7 @@ extends RefCounted
 ## render-job harness (`tools/render_library_thumbnails.gd`) and the biome designer's "Update
 ## thumbnail". The map is the standard scene `LibraryThumbnailer` describes; this class holds
 ## the plants still (the wind speeds at 0, the canopy fades off through `canopy_part` 0) and
-## the camera on the map's centre at the standard zoom, so two takes of one document
+## the camera on the map's center at the standard zoom, so two takes of one document
 ## on one machine draw the same pixels. `restore` puts everything back.
 
 ## The gust field no longer reads a material's speed: it follows the global wind clock, which

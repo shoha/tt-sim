@@ -4,7 +4,7 @@ extends RefCounted
 ## strokes through AuthoringEditor over real frames (there is no Sculpt tool yet) and
 ## measures and checks what they do. step.action picks what it does:
 ##   stroke {name, sculpt, points, radius, speed, hold, flow, target_at, target_y}
-##                         a height stroke along `points` ([[x, z], ...] world metres) at
+##                         a height stroke along `points` ([[x, z], ...] world meters) at
 ##                         `speed` m/s, then `hold` s at the end; sculpt is raise / lower /
 ##                         smooth / flatten / tier; each frame's exposure is its delta
 ##                         times `flow`; flatten and tier aim at the ground height under
@@ -406,11 +406,11 @@ static func run(base: Node, step: Dictionary) -> String:
 			var at: Array = step.get("at", [0, 0])
 			var radius := float(step.get("radius", 12.0))
 			var doc := ctrl.document
-			var centre := Vector2(float(at[0]), float(at[1]))
+			var center := Vector2(float(at[0]), float(at[1]))
 			var comparer := Comparer.new()
 			comparer.ctrl = ctrl
 			comparer.reps = int(step.get("reps", 10))
-			comparer.rect = MaskBrush.capsule_rect(doc, centre, centre, radius)
+			comparer.rect = MaskBrush.capsule_rect(doc, center, center, radius)
 			var world := MaskBrush.sample_rect_to_world(doc, comparer.rect.grow(1))
 			for cell in ScatterGenerator.cells_in_bounds(world.grow(doc.sample_step().x)):
 				if TerrainMeshBuilder.chunk_sample_rect(doc, cell).size != Vector2i.ZERO:
@@ -529,11 +529,11 @@ static func _snap_dense(ctrl: AuthoringController) -> String:
 			best = cell
 	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
 	var window := Rect2(Vector2(best) * size, Vector2(size, size))
-	var centre := window.get_center()
+	var center := window.get_center()
 	var results := PackedStringArray()
 	for rep in 3:
 		editor.begin_height_stroke(HeightBrush.RAISE)
-		editor.height_dab(Vector3(centre.x, 0, centre.y), Vector3(centre.x, 0, centre.y), 9.0, 0.3)
+		editor.height_dab(Vector3(center.x, 0, center.y), Vector3(center.x, 0, center.y), 9.0, 0.3)
 		# Snap only this cell, timed; the terrain and collision are not part of it.
 		var started := Time.get_ticks_usec()
 		var moved: int = editor.heights.call("_snap_cell", best, window.grow(0.5))
@@ -557,7 +557,7 @@ static func _check(ctrl: AuthoringController, gm: GameMap, area: Array) -> Strin
 		return ScatterGenerator.triangle_height(
 			heights, columns, rows_count, doc.world_to_sample(p)
 		)
-	# Rays (a token-sized footprint: the centre and four points 0.3 m around it).
+	# Rays (a token-sized footprint: the center and four points 0.3 m around it).
 	var space := gm.world_viewport.find_world_3d().direct_space_state
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7

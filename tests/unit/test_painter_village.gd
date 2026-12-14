@@ -260,7 +260,7 @@ func test_the_prop_paint_rule_sorts_the_recipes_palettes() -> void:
 	for c: Color in [Color("#3F82B8"), Color("#2F63B5"), Color("#8A5CA8"), Color("#1F9AA0")]:
 		assert_eq(PainterVillage.tone_of(c), 5, "%s is slate" % c.to_html(false))
 	assert_eq(PainterVillage.tone_of(Color("#F6ECD2")), 6, "cream cloth is plaster")
-	assert_eq(PainterVillage.tone_of(Color("#8C8C8C")), 1, "grey is stone")
+	assert_eq(PainterVillage.tone_of(Color("#8C8C8C")), 1, "gray is stone")
 
 
 func test_the_shader_loads_with_its_uniforms() -> void:

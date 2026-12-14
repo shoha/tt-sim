@@ -88,7 +88,7 @@
   {
    "op": "capture",
    "name": "savanna_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "call",
@@ -209,7 +209,7 @@
   {
    "op": "capture",
    "name": "temperate_forest_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "call",
@@ -330,7 +330,7 @@
   {
    "op": "capture",
    "name": "rocky_badlands_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "call",

@@ -4,7 +4,7 @@ extends RefCounted
 ## drawn order runs downstream, -1: against it, 0: from the ground at its ends). The derive
 ## conditions the line natively (a windowed smoother whose prefix is pinned, curls cut out, chords
 ## held within half a half-width), builds its reaches from the end the author pressed on, and lets
-## the ground overrule the stored sign only when its ends contradict it by more than half a metre;
+## the ground overrule the stored sign only when its ends contradict it by more than half a meter;
 ## so a held stroke and its release send the same primitive, and a growing tip never moves the
 ## water behind it. Kind 4 is the generators' finished course. Water is one graph solve, so its
 ## code is native/src/terra_water.cpp, not a kind file.

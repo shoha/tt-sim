@@ -56,7 +56,7 @@ float p_n2(vec2 p, float seed) {
 		mix(p_hash(vec3(i + vec2(0.0, 1.0), seed)), p_hash(vec3(i + vec2(1.0, 1.0), seed)), f.x), f.y);
 }
 
-// Broad brush washes along x in rows `row` metres high, one per `cell` metres at most and
+// Broad brush washes along x in rows `row` meters high, one per `cell` meters at most and
 // `share` of the cells drawn: each its own length (45 to 95 % of its cell), height in the row
 // and thickness (`thick` to twice it, a share of the row), tapered, dragged dry along x.
 // Returns (dark, light), `dark_share` of the washes dark.
@@ -70,9 +70,9 @@ vec2 p_wash(vec2 f, float row, float cell, float share, float thick, float dark_
 	float start = (1.0 - len) * p_hash(vec3(ri, ci, seed + 3.1));
 	float along = (fract(x) - start) / len;
 	float body = smoothstep(0.0, 0.14, along) * (1.0 - smoothstep(0.7, 1.0, along));
-	float centre = 0.5 + (p_hash(vec3(ri, ci, seed + 5.3)) - 0.5) * 0.35;
+	float center = 0.5 + (p_hash(vec3(ri, ci, seed + 5.3)) - 0.5) * 0.35;
 	float th = thick * mix(1.0, 2.0, p_hash(vec3(ri, ci, seed + 7.9)));
-	float across = abs(fract(r) - centre) / th;
+	float across = abs(fract(r) - center) / th;
 	body *= 1.0 - smoothstep(0.3, 0.5, across + (p_n2(vec2(f.x * 2.3, ri), seed) - 0.5) * 0.2);
 	float dry = smoothstep(0.2, 0.55, p_n2(vec2(f.x * 4.0, f.y * 16.0), seed));
 	float on = step(1.0 - share, h) * body * mix(0.25, 1.0, dry);

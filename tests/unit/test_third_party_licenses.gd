@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Licences page's data file (data/third_party.json) against what the repository says it
+## The Licenses page's data file (data/third_party.json) against what the repository says it
 ## ships: every item THIRD_PARTY_LICENSES.md names has an entry, every notice file exists and
 ## reaches the export, every addon folder is either listed or left out of the export, and the
 ## engine's own notices are non-empty.
@@ -11,11 +11,11 @@ const PRESETS_PATH := "res://export_presets.cfg"
 ## is itself the name of one item.
 const TABLE_HEADINGS: Array[String] = ["Fonts", "Vendored addons", "Native scatter library"]
 ## Headings that are not an item at all.
-const NOTE_HEADINGS: Array[String] = ["Licences page"]
+const NOTE_HEADINGS: Array[String] = ["Licenses page"]
 
 
 func test_the_data_file_parses_and_every_entry_is_complete() -> void:
-	var entries := LicenceCatalog.raw_entries()
+	var entries := LicenseCatalog.raw_entries()
 	assert_gt(entries.size(), 8, "the data file lists the shipped items")
 	var ids := {}
 	for entry in entries:
@@ -23,7 +23,7 @@ func test_the_data_file_parses_and_every_entry_is_complete() -> void:
 		assert_ne(id, "", "an entry has an id")
 		assert_false(ids.has(id), "id %s is unique" % id)
 		ids[id] = true
-		for key in ["group", "name", "what", "licence"]:
+		for key in ["group", "name", "what", "license"]:
 			assert_ne(str(entry.get(key, "")), "", "%s has %s" % [id, key])
 		var inline := str(entry.get("text", "")) != ""
 		var from_file := str(entry.get("text_path", "")) != ""
@@ -31,10 +31,10 @@ func test_the_data_file_parses_and_every_entry_is_complete() -> void:
 
 
 func test_every_text_path_exists_and_has_text() -> void:
-	for entry in LicenceCatalog.shipped_entries():
+	for entry in LicenseCatalog.shipped_entries():
 		assert_ne(entry["text"], "", "%s has a notice" % entry["id"])
-		assert_ne(entry["text"], LicenceCatalog.MISSING_TEXT, "%s: its text file reads" % entry["id"])
-	for entry in LicenceCatalog.raw_entries():
+		assert_ne(entry["text"], LicenseCatalog.MISSING_TEXT, "%s: its text file reads" % entry["id"])
+	for entry in LicenseCatalog.raw_entries():
 		var path := str(entry.get("text_path", ""))
 		if path != "":
 			assert_true(FileAccess.file_exists(path), "%s exists" % path)
@@ -42,10 +42,10 @@ func test_every_text_path_exists_and_has_text() -> void:
 
 func test_every_item_the_markdown_names_has_an_entry() -> void:
 	var covered := {}
-	for entry in LicenceCatalog.raw_entries():
+	for entry in LicenseCatalog.raw_entries():
 		for item in entry.get("covers", []):
 			covered[str(item)] = true
-	for record in LicenceCatalog.not_shipped():
+	for record in LicenseCatalog.not_shipped():
 		covered[str(record.get("name", ""))] = true
 	var names := _markdown_names()
 	assert_gt(names.size(), 10, "the markdown parses into item names")
@@ -55,17 +55,17 @@ func test_every_item_the_markdown_names_has_an_entry() -> void:
 
 func test_no_entry_covers_a_name_the_markdown_dropped() -> void:
 	var names := _markdown_names()
-	for entry in LicenceCatalog.raw_entries():
+	for entry in LicenseCatalog.raw_entries():
 		for item in entry.get("covers", []):
 			assert_true(names.has(str(item)), "%s: %s is not in the markdown" % [entry["id"], item])
 
 
 func test_every_addon_folder_is_listed_or_left_out_of_the_export() -> void:
 	var accounted := {}
-	for entry in LicenceCatalog.raw_entries():
+	for entry in LicenseCatalog.raw_entries():
 		for path in entry.get("paths", []):
 			accounted[str(path)] = true
-	for record in LicenceCatalog.not_shipped():
+	for record in LicenseCatalog.not_shipped():
 		accounted[str(record.get("path", ""))] = true
 	var dir := DirAccess.open("res://addons")
 	assert_not_null(dir)
@@ -78,12 +78,12 @@ func test_the_addons_left_out_are_excluded_in_every_preset_and_the_listed_ones_a
 	assert_gt(presets.size(), 0)
 	for preset in presets:
 		var excludes: String = preset["exclude_filter"]
-		for record in LicenceCatalog.not_shipped():
+		for record in LicenseCatalog.not_shipped():
 			var path := str(record["path"])
 			assert_true(
 				excludes.contains(path + "/*"), "%s is excluded from %s" % [path, preset["name"]]
 			)
-		for entry in LicenceCatalog.raw_entries():
+		for entry in LicenseCatalog.raw_entries():
 			for path in entry.get("paths", []):
 				assert_false(
 					excludes.contains(str(path) + "/*"),
@@ -95,7 +95,7 @@ func test_every_notice_file_reaches_the_export() -> void:
 	for preset in _presets():
 		var filters := _filters(preset["include_filter"])
 		var excludes := _filters(preset["exclude_filter"])
-		for entry in LicenceCatalog.raw_entries():
+		for entry in LicenseCatalog.raw_entries():
 			var path := str(entry.get("text_path", ""))
 			if path == "":
 				continue
@@ -112,15 +112,15 @@ func test_every_notice_file_reaches_the_export() -> void:
 
 
 func test_the_engine_supplies_its_notices() -> void:
-	var engine := LicenceCatalog.engine_entries()
+	var engine := LicenseCatalog.engine_entries()
 	assert_eq(engine.size(), 3)
 	for entry in engine:
-		assert_eq(entry["group"], LicenceCatalog.GROUP_ENGINE)
+		assert_eq(entry["group"], LicenseCatalog.GROUP_ENGINE)
 		assert_ne(str(entry["text"]).strip_edges(), "", "%s has text" % entry["id"])
 	assert_string_contains(engine[0]["text"], "Permission is hereby granted")
 
 
-func test_components_text_names_each_component_and_licence() -> void:
+func test_components_text_names_each_component_and_license() -> void:
 	var info: Array[Dictionary] = [
 		{
 			"name": "ThingLib",
@@ -128,26 +128,26 @@ func test_components_text_names_each_component_and_licence() -> void:
 			[{"files": ["a.c"], "copyright": ["2020 Someone", "2021 Another"], "license": "Zlib"}]
 		}
 	]
-	var text := LicenceCatalog.components_text(info)
+	var text := LicenseCatalog.components_text(info)
 	assert_string_contains(text, "ThingLib")
 	assert_string_contains(text, "Copyright 2021 Another")
-	assert_string_contains(text, "Licence: Zlib")
+	assert_string_contains(text, "License: Zlib")
 	assert_false(text.contains("a.c"), "file lists are left out")
 
 
 func test_reflow_joins_wrapped_lines_and_keeps_the_structure() -> void:
-	var notice := LicenceCatalog.reflow("Copyright 1\nCopyright 2\ntext\nmore")
+	var notice := LicenseCatalog.reflow("Copyright 1\nCopyright 2\ntext\nmore")
 	assert_eq(notice, "Copyright 1\nCopyright 2 text more")
 	var wrapped := "one\ntwo\n\n- item a\n  more\n- item b\n\nPREAMBLE\nThe goals\nof it."
 	var expected := "one two\n\n- item a more\n- item b\n\nPREAMBLE\nThe goals of it."
-	assert_eq(LicenceCatalog.reflow(wrapped), expected)
-	assert_eq(LicenceCatalog.reflow("# Licence\n\nsee `core`\nhere"), "Licence\n\nsee core here")
+	assert_eq(LicenseCatalog.reflow(wrapped), expected)
+	assert_eq(LicenseCatalog.reflow("# License\n\nsee `core`\nhere"), "License\n\nsee core here")
 	var mit := "AS IS, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED\nSOFTWARE."
-	assert_eq(LicenceCatalog.reflow(mit), mit.replace("\n", " "), "a capitals paragraph joins")
+	assert_eq(LicenseCatalog.reflow(mit), mit.replace("\n", " "), "a capitals paragraph joins")
 
 
-func test_licence_texts_are_sorted_under_their_ids() -> void:
-	var text := LicenceCatalog.licence_texts({"MIT": "mit text", "Apache-2.0": "apache text"})
+func test_license_texts_are_sorted_under_their_ids() -> void:
+	var text := LicenseCatalog.license_texts({"MIT": "mit text", "Apache-2.0": "apache text"})
 	assert_true(text.find("Apache-2.0") < text.find("MIT"))
 	assert_string_contains(text, "mit text")
 

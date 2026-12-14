@@ -18,9 +18,9 @@ extends RefCounted
 ## Collision vertices this far over the lowest one are the walls' feet (a roof's eave is higher on
 ## any ground a building stands on).
 const FOOT_M := 1.8
-## The least a footprint's corner is rounded (metres): a rectangle's pool has soft corners.
+## The least a footprint's corner is rounded (meters): a rectangle's pool has soft corners.
 const MIN_CORNER_M := 0.4
-## A pool's reach past the walls (metres): its least and most, before the structure's own share.
+## A pool's reach past the walls (meters): its least and most, before the structure's own share.
 const REACH_MIN_M := 0.4
 const REACH_MAX_M := 1.0
 ## How far one structure's reach may differ from another's of the same plan (a fraction each way).
@@ -28,7 +28,7 @@ const REACH_SPREAD := 0.15
 
 
 ## The footprint of structure node `root` (AuthoredStructures' `Structure_<id>`) in world x, z:
-## {"centre": Vector2, "yaw": float, "half": Vector2, "corner": float, "height": float}, from its
+## {"center": Vector2, "yaw": float, "half": Vector2, "corner": float, "height": float}, from its
 ## collision's lowest faces; from its meshes' bounds without the yard's dressing when it has no
 ## collision; {} when it has neither.
 static func of_structure(root: Node3D) -> Dictionary:
@@ -81,7 +81,7 @@ static func _of_meshes(root: Node3D) -> Dictionary:
 
 
 ## The smallest turned rectangle round `points` (world x, z), its corners rounded so the rounded
-## shape keeps the area of the points' convex hull: {"centre", "yaw" (its +x axis from world +x
+## shape keeps the area of the points' convex hull: {"center", "yaw" (its +x axis from world +x
 ## towards +z), "half", "corner"}. A rectangle's corners are MIN_CORNER_M; a regular polygon of
 ## six or more sides is about a disc. {} for fewer than three distinct points. Pure.
 static func fit(points: PackedVector2Array) -> Dictionary:
@@ -119,16 +119,16 @@ static func fit(points: PackedVector2Array) -> Dictionary:
 	if half.x <= 0.0 or half.y <= 0.0:
 		return {}
 	var mid := (lo + hi) * 0.5
-	var centre := axis * mid.x + Vector2(-axis.y, axis.x) * mid.y
+	var center := axis * mid.x + Vector2(-axis.y, axis.x) * mid.y
 	# A rounded rectangle of corner r has the area w h - (4 - PI) r^2.
 	var corner := sqrt(maxf(best - area, 0.0) / (4.0 - PI))
 	corner = clampf(corner, minf(MIN_CORNER_M, minf(half.x, half.y)), minf(half.x, half.y))
-	return {"centre": centre, "yaw": atan2(axis.y, axis.x), "half": half, "corner": corner}
+	return {"center": center, "yaw": atan2(axis.y, axis.x), "half": half, "corner": corner}
 
 
-## How far a structure's pool reaches past its walls (metres): more for a larger plan (`half`) and a
+## How far a structure's pool reaches past its walls (meters): more for a larger plan (`half`) and a
 ## taller building (`height`), within REACH_MIN_M..REACH_MAX_M, then its own share of REACH_SPREAD
-## from `key` (the structure's node name), so neighbours of one plan differ. Pure.
+## from `key` (the structure's node name), so neighbors of one plan differ. Pure.
 static func reach(half: Vector2, height: float, key: String) -> float:
 	var size := sqrt(4.0 * half.x * half.y)
 	var base := clampf(0.3 + 0.035 * size + 0.02 * height, REACH_MIN_M, REACH_MAX_M)

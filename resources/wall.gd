@@ -7,7 +7,7 @@ extends RefCounted
 ## recipes), so a wall ships as data in the document and every peer builds the same one.
 ## Summary: docs/systems/walls.md.
 ##
-## `points` are the line's vertices in map XZ (Vector2(x, z), metres, the frame of
+## `points` are the line's vertices in map XZ (Vector2(x, z), meters, the frame of
 ## MapDocument.world_to_sample()); the wall follows the ground between them, so no height is
 ## stored. `closed` joins the last point back to the first. `height_m` is the wall's height
 ## above the ground. `style` is the palette biome id whose rock a stone wall takes (the same
@@ -24,11 +24,11 @@ const KIND_NAMES: Array[String] = ["stone", "fence", "row"]
 const MAX_ID := 255
 const MIN_POINTS := 2
 const MAX_POINTS := 64
-## Height above the ground, metres, per Kind (a row's is its setback).
+## Height above the ground, meters, per Kind (a row's is its setback).
 const MIN_HEIGHT_M: Array[float] = [0.4, 0.5, 1.5]
 const MAX_HEIGHT_M: Array[float] = [2.0, 2.0, 10.0]
 const DEFAULT_HEIGHT_M: Array[float] = [0.9, 1.0, 3.0]
-## A row (a street of buildings along an open line) keeps its street's setback, in metres, in
+## A row (a street of buildings along an open line) keeps its street's setback, in meters, in
 ## `height_m` (the range above is then the setback's), the `side` of the street the buildings stand
 ## on (ROW_SIDES: left, right, both) and the `seed` that varies them. Its buildings are made from
 ## these (procgen's street_row recipe), never stored one by one.
@@ -77,7 +77,7 @@ static func make(
 	return wall
 
 
-## The line's length, metres, counting the closing side of a closed wall.
+## The line's length, meters, counting the closing side of a closed wall.
 func length_m() -> float:
 	var total := 0.0
 	for k in range(1, points.size()):

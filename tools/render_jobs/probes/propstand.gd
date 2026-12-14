@@ -8,8 +8,8 @@ extends RefCounted
 ##       Takes the first placed `prop` (a name), drops one avatar on its middle and one beside it
 ##       (along the view's right) the way a drop lands (TokenWater.landing_position), then saves
 ##       the composited window per view. `stands` false frees the Stand_ bodies first, which is
-##       the behaviour before the card (the landing finds the ground). Each view is {name, mode
-##       ("eye" or "home"), yaw, pitch, back (eye: metres in front of the prop), size (home),
+##       the behavior before the card (the landing finds the ground). Each view is {name, mode
+##       ("eye" or "home"), yaw, pitch, back (eye: meters in front of the prop), size (home),
 ##       scale (image scale, default 0.5)}.
 ##   {action: "sheet", dir, names, cols, out}
 ##       Joins dir/<name>.png into a grid and saves it to `out`.
@@ -156,9 +156,9 @@ class Rig:
 				if child is StaticBody3D:
 					child.free()
 			await get_tree().physics_frame
-			print("RJ| propstand stands removed (the behaviour before the card)")
+			print("RJ| propstand stands removed (the behavior before the card)")
 		var item: Dictionary = row["item"]
-		var centre: Vector2 = item["position"]
+		var center: Vector2 = item["position"]
 		var scale := SettlementBake.visual_scale(item)
 		var radius := ProcgenPropStyles.radius_of(prop) * scale
 		var cc := gm.get_camera_controller()
@@ -166,13 +166,13 @@ class Rig:
 		var eye_yaw := float(step.get("eye_yaw", 0.0))
 		var right := Vector2(cos(deg_to_rad(eye_yaw)), -sin(deg_to_rad(eye_yaw)))
 		var forward := Vector2(-sin(deg_to_rad(eye_yaw)), -cos(deg_to_rad(eye_yaw)))
-		var side := centre + right * float(step.get("side", 1.0)) * (radius + SIDE_GAP_M)
+		var side := center + right * float(step.get("side", 1.0)) * (radius + SIDE_GAP_M)
 		var back := float(step.get("back", 6.0))
 		cc.set_view_mode(cc.eye)
-		cc.eye.frame_ground(centre - forward * back, 0.0)
+		cc.eye.frame_ground(center - forward * back, 0.0)
 		cc.finish_zoom()
 		await _frames(40)
-		for at: Vector2 in [centre, side]:
+		for at: Vector2 in [center, side]:
 			var p := _ground(at.x, at.y)
 			var recipe := AvatarPresets.recipe(1 if at == side else 0)
 			tokens.append(lpc.spawn_avatar(recipe, "propstand", p + Vector3.UP * 1.5, true))
@@ -182,14 +182,14 @@ class Rig:
 			report.append(str(token.rigid_body.global_position))
 		print(
 			"RJ| propstand %s at %s radius %.2f token_on_top %s token_beside %s ground %.3f"
-			% [prop, str(centre), radius, report[0], report[1], _ground(centre.x, centre.y).y]
+			% [prop, str(center), radius, report[0], report[1], _ground(center.x, center.y).y]
 		)
 		UIManager.clear_hints()
 		for view in step.get("views", []):
 			var home: bool = String(view.get("mode", "eye")) == "home"
 			if home:
 				cc.set_view_mode(cc.orbit_view())
-				var mid := (centre + side) * 0.5
+				var mid := (center + side) * 0.5
 				cc.set_yaw_now(float(view.get("yaw", 0.0)))
 				cc.set_pitch_now(float(view.get("pitch", 62.0)))
 				cc.frame_ground(mid, float(view.get("size", 9.0)))
@@ -198,7 +198,7 @@ class Rig:
 					cc.set_view_mode(cc.eye)
 				var view_yaw := float(view.get("yaw", eye_yaw))
 				var view_forward := Vector2(-sin(deg_to_rad(view_yaw)), -cos(deg_to_rad(view_yaw)))
-				var mid := (centre + side) * 0.5
+				var mid := (center + side) * 0.5
 				cc.eye.frame_ground(mid - view_forward * float(view.get("back", back)), 0.0)
 				cc.finish_zoom()
 				cc.set_yaw_now(view_yaw)

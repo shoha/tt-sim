@@ -29,7 +29,7 @@ const MAX_ENTRIES := 4096
 ## Largest unreliable message (a drag's batch): under ENet's 1,392 B MTU and Steam's ~1,200 B
 ## unfragmented payload, about 20 tokens.
 const UNRELIABLE_BYTES := 1100
-## Two transforms closer than this in every component (metres, radians, scale) are the same.
+## Two transforms closer than this in every component (meters, radians, scale) are the same.
 const EPSILON := 0.0005
 
 

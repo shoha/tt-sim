@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The switch-off Path release, spread over frames (card terraform-p2-path-polish). With the terrain
 ## core off a drawn path is one Paint stroke along the line: capsules of half the width plus a soft
-## edge, one per LAY_SPACING metres (PathBrush.lay). Its SurfaceStroke dabs are GDScript, about
+## edge, one per LAY_SPACING meters (PathBrush.lay). Its SurfaceStroke dabs are GDScript, about
 ## 0.3 ms each, so a 54 m path laid in its release frame cost 27-35 ms of dabs alone and a 68 ms
 ## frame in all (quiet, 320 ft map). A PathLay holds the stroke's dabs and applies them a frame at a
 ## time: each frame up to `budget_usec` of dabs (at least one), then the frame's ground update
@@ -32,8 +32,8 @@ static func create(editor: AuthoringEditor, dabs: PackedFloat32Array) -> PathLay
 	return lay
 
 
-## The dabs of a switch-off path along `points` (world XZ, resampled every `spacing` metres) of
-## capsule `radius`, `seconds` of exposure per `spacing` metres: from.x, from.z, to.x, to.z, radius,
+## The dabs of a switch-off path along `points` (world XZ, resampled every `spacing` meters) of
+## capsule `radius`, `seconds` of exposure per `spacing` meters: from.x, from.z, to.x, to.z, radius,
 ## seconds per dab. Pure.
 static func dabs_of(
 	points: PackedVector2Array, radius: float, seconds: float, spacing: float

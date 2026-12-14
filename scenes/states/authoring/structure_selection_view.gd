@@ -9,7 +9,7 @@ extends RefCounted
 ## drawing over the brush's state; docs/systems/structures.md "Editing a building".
 
 
-## Draws the selection of `brush` on `canvas`; `units` is [metres per cell, display units per cell,
+## Draws the selection of `brush` on `canvas`; `units` is [meters per cell, display units per cell,
 ## label] (the readout's).
 static func draw(
 	brush: StructureBrush, canvas: Control, camera: Camera3D, editor: AuthoringEditor, units: Array
@@ -39,7 +39,7 @@ static func draw(
 			)
 			_draw_handle(canvas, camera, editor, plan, handle, lit, lit and stopped)
 	if stopped:
-		var from_point := StructureEdit.centre_of(plan)
+		var from_point := StructureEdit.center_of(plan)
 		if not active.is_empty() and not moving:
 			from_point = StructureEdit.handles(plan)[_handle_slot(plan, active)]["at"]
 		var a := project(editor, camera, from_point, 0.06)
@@ -53,7 +53,7 @@ static func draw(
 		)
 		BridgeBrush.draw_pill(
 			canvas,
-			project(editor, camera, StructureEdit.centre_of(plan), 0.1),
+			project(editor, camera, StructureEdit.center_of(plan), 0.1),
 			StructureBrush.readout(
 				name_text, size.x * scale, size.y * scale, units[0], units[1], units[2]
 			),
@@ -78,7 +78,7 @@ static func _handle_slot(plan: PackedVector2Array, handle: Dictionary) -> int:
 	return int(handle["index"]) + (plan.size() if handle["kind"] == StructureEdit.EDGE else 0)
 
 
-## A map point on the canvas, on the document's ground plus `lift` metres.
+## A map point on the canvas, on the document's ground plus `lift` meters.
 static func project(editor: AuthoringEditor, camera: Camera3D, p: Vector2, lift: float) -> Vector2:
 	var y := WaterGeometry.ground_at(editor.document, p) + lift
 	return camera.unproject_position(editor.to_world(Vector3(p.x, y, p.y)))

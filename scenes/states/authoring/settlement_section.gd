@@ -2,7 +2,7 @@ class_name SettlementSection
 extends VBoxContainer
 
 ## The "Dress this street" section of a picked street's bar (WallToolPane.selection_box): five
-## chips for the character (Farming hamlet, Market town, Harbour town, Hill fort village, Modern
+## chips for the character (Farming hamlet, Market town, Harbor town, Hill fort village, Modern
 ## town), one
 ## slider for how rich the street is and one for how busy, "Dress this street" (it reads "Re-dress"
 ## once dressed, and draws a new arrangement) and "Clear". Every press is one request; the editor
@@ -35,7 +35,7 @@ const CHIPS: Array[Dictionary] = [
 	},
 	{
 		"kit": "harbour_town",
-		"label": "Harbour town",
+		"label": "Harbor town",
 		"tip": "Crates, barrels, carts and lamps for a street by the water",
 	},
 	{

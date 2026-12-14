@@ -19,7 +19,7 @@ extends Node
 ## drawn. The strip viewports are made when a strip is due and freed after STRIPS_IDLE_S without
 ## one (their 3D buffers are most of the clipmap's memory past the windows).
 ##
-## Levels exist only from the finest one the view needs (from the screen's texels per metre, read
+## Levels exist only from the finest one the view needs (from the screen's texels per meter, read
 ## every frame) up to the map's coarsest; a level the view stopped needing goes after
 ## RELEASE_S. The bake follows the ground. A brush or zone edit (AuthoredTerrain.ground_edited)
 ## and a restamp of the ground look's grass masses (GroundLookBake.masses_restamped) mark their
@@ -45,7 +45,7 @@ const SETTLE_S := 0.4
 ## Seconds an edited rectangle must stay unedited (and the terrain's height work done) before its
 ## tiles rebake; a stroke's dabs keep the hole open and are rebaked once.
 const EDIT_QUIET_S := 0.25
-## Metres the hole grows past an edit (a sample step is added): the bake's filtering reaches.
+## Meters the hole grows past an edit (a sample step is added): the bake's filtering reaches.
 const HOLE_PAD_M := 0.15
 ## Seconds without a strip to draw before the strip viewports are freed (made again on demand).
 const STRIPS_IDLE_S := 2.0
@@ -95,7 +95,7 @@ var hole_off: bool = false:
 		hole_off = value
 		_bind_hole()
 
-var _dirty := Rect2()  # map-frame metres, valid while _has_dirty
+var _dirty := Rect2()  # map-frame meters, valid while _has_dirty
 var _has_dirty: bool = false
 var _dirty_quiet: float = 0.0
 var _dirty_since_msec: int = 0
@@ -383,7 +383,7 @@ func _on_edited(rect: Rect2i) -> void:
 	_mark(MaskBrush.sample_rect_to_world(doc, rect).grow(maxf(step.x, step.y) + HOLE_PAD_M))
 
 
-## The ground look restamped the grass masses over `world_rect` (world XZ metres): the bake there
+## The ground look restamped the grass masses over `world_rect` (world XZ meters): the bake there
 ## changed, as an edit's would (the look bake's own texel of filtering added).
 func _on_restamped(world_rect: Rect2) -> void:
 	var doc := terrain.document
@@ -399,7 +399,7 @@ func _on_restamped(world_rect: Rect2) -> void:
 	_mark(local.grow(1.0 / GroundLookBake.TEXELS_PER_M + HOLE_PAD_M))
 
 
-## Opens the hole over `world` (map-frame metres) and restarts the quiet before its patch.
+## Opens the hole over `world` (map-frame meters) and restarts the quiet before its patch.
 func _mark(world: Rect2) -> void:
 	if not _has_dirty:
 		_dirty_since_msec = Time.get_ticks_msec()
@@ -461,7 +461,7 @@ func _bind_hole() -> void:
 # ---- the view ----
 
 
-## The focus on the ground (map frame, metres) and the screen's texels per metre there; false
+## The focus on the ground (map frame, meters) and the screen's texels per meter there; false
 ## without a camera. The densest ground is at the bottom of the screen, so the finer of two rays.
 func _view() -> bool:
 	var vp := get_viewport()
@@ -697,7 +697,7 @@ func hold_drawing(on: bool) -> void:
 	_strips.set_update(mode)
 
 
-## Measurement only: points the `kind` strip cameras at the centre part of the centre column (or
+## Measurement only: points the `kind` strip cameras at the center part of the center column (or
 ## row) of level `l`'s block. The world rectangle it shows is strip_world_rect().
 func place_strip(l: int, kind: int) -> void:
 	var lv: Level = _levels[l]
@@ -706,17 +706,17 @@ func place_strip(l: int, kind: int) -> void:
 	_strips.frame(kind, strip_world_rect(l, kind), _cam_y, false)
 
 
-## The world rectangle (metres) of the centre part of `kind` on level `l` (empty if not held).
+## The world rectangle (meters) of the center part of `kind` on level `l` (empty if not held).
 func strip_world_rect(l: int, kind: int) -> Rect2:
 	var lv: Level = _levels[l]
 	if lv == null:
 		return Rect2()
 	var half := Vector2i(GroundClipmapPlan.TILES / 2, GroundClipmapPlan.TILES / 2)
-	var centre := lv.target.position + half
+	var center := lv.target.position + half
 	var back := GroundClipmapPlan.PART_TILES / 2
 	if kind == GroundClipmapPlan.Kind.COLUMN:
-		return GroundClipmapPlan.strip_rect(l, kind, centre.x, centre.y - back)
-	return GroundClipmapPlan.strip_rect(l, kind, centre.y, centre.x - back)
+		return GroundClipmapPlan.strip_rect(l, kind, center.x, center.y - back)
+	return GroundClipmapPlan.strip_rect(l, kind, center.y, center.x - back)
 
 
 ## The measured GPU ms of the held drawing: {column: both passes of a column part, row: the same

@@ -36,19 +36,19 @@ func test_values_are_in_range() -> void:
 			var value := float(look[key])
 			assert_between(value, limits.x, limits.y, "%s %s" % [biome, key])
 		for key in ["zenith_color", "horizon_color", "far_color", "near_color", "foot_color"]:
-			assert_true(look[key] is Color, "%s %s is a colour" % [biome, key])
+			assert_true(look[key] is Color, "%s %s is a color" % [biome, key])
 			var color: Color = look[key]
 			assert_between(color.get_luminance(), 0.05, 0.95, "%s %s luminance" % [biome, key])
 
 
-func test_no_two_biomes_share_a_skyline_or_a_foot_colour() -> void:
+func test_no_two_biomes_share_a_skyline_or_a_foot_color() -> void:
 	var seeds := {}
 	var feet := {}
 	for biome: String in StreetSkyLook.LOOKS:
 		var look := StreetSkyLook.look_for(biome)
 		assert_false(seeds.has(look["noise_seed"]), "%s seed is its own" % biome)
 		seeds[look["noise_seed"]] = biome
-		assert_false(feet.has(look["foot_color"]), "%s foot colour is its own" % biome)
+		assert_false(feet.has(look["foot_color"]), "%s foot color is its own" % biome)
 		feet[look["foot_color"]] = biome
 
 
@@ -159,7 +159,7 @@ func test_dominant_biome_is_the_one_covering_most() -> void:
 
 
 func test_the_reach_is_the_farthest_corner_at_every_yaw() -> void:
-	# A 150 ft (45.72 m) map centred on the origin, the eye at (10, 10): the far corner is
+	# A 150 ft (45.72 m) map centered on the origin, the eye at (10, 10): the far corner is
 	# 32.86 m away on each axis.
 	var bounds := AABB(Vector3(-22.86, 0.0, -22.86), Vector3(45.72, 4.0, 45.72))
 	var reach := StreetSkyLook.map_reach(Vector2(10.0, 10.0), bounds)
@@ -180,7 +180,7 @@ func test_the_fog_keeps_a_small_valley_clear_and_scales_with_the_map() -> void:
 	assert_lt(small.x, 46.47, "begins on the map")
 	assert_gt(small.y, 46.47, "ends past the farthest edge")
 	assert_lt(_fog_amount(small, 45.0), 0.1, "the far side of the valley is not a veil")
-	# A large map (about 1000 ft, eye at its centre): further out, still ending past the edge.
+	# A large map (about 1000 ft, eye at its center): further out, still ending past the edge.
 	var big := StreetSkyLook.fog_range(215.0)
 	assert_gt(big.x, small.x)
 	assert_gt(big.y, 215.0)
@@ -197,6 +197,6 @@ func test_the_fog_keeps_a_small_valley_clear_and_scales_with_the_map() -> void:
 	assert_true(StreetSkyLook.fog_range(60.0).x <= StreetSkyLook.fog_range(61.0).x)
 
 
-## Godot's depth fog amount at `d` metres for begin and end `fog` (curve 1, density 1).
+## Godot's depth fog amount at `d` meters for begin and end `fog` (curve 1, density 1).
 func _fog_amount(fog: Vector2, d: float) -> float:
 	return smoothstep(fog.x, fog.y, d)

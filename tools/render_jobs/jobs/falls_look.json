@@ -82,7 +82,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/falls.gd", "action": "quality", "low": false},
   {"op": "call", "script": "res://tools/render_jobs/probes/falls.gd", "action": "palette", "name": "swamp", "phase": "look", "for": "tier_fall_z10_swamp"},
   {"op": "wait", "s": 0.5, "phase": "look", "for": "tier_fall_z10_swamp"},
-  {"op": "capture", "name": "tier_fall_z10_swamp", "desc": "Zoom 10 with the Swamp palette: the falls take the palette's foam and water colours with the pool"},
+  {"op": "capture", "name": "tier_fall_z10_swamp", "desc": "Zoom 10 with the Swamp palette: the falls take the palette's foam and water colors with the pool"},
   {"op": "call", "script": "res://tools/render_jobs/probes/falls.gd", "action": "palette", "name": "lagoon"},
   {"op": "zoom", "size": 8.0, "phase": "look", "for": "falls_gpu"},
   {"op": "wait", "s": 1.5, "phase": "look", "for": "falls_gpu"},

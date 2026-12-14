@@ -1,6 +1,6 @@
 extends RefCounted
 
-## Render-job probe (`call` op) for the grey shards and straight-edged wedges on burnt ground
+## Render-job probe (`call` op) for the gray shards and straight-edged wedges on burnt ground
 ## (card F4b-2; job fire_shards). Actions:
 ##   only {keep}       hides every GeometryInstance3D under the map but those `keep` names:
 ##                     "ground" (the AuthoredTerrain's chunks), "skirt" (its skirt), "rest"
@@ -10,7 +10,7 @@ extends RefCounted
 ##                     the largest gap between a vertex's UV and its XZ
 ##   effects {on}      the scene's screen-space effects (SSAO, SSIL, SSR, SDFGI) off or back
 ##   debug {view}      the ground shader's code swapped in place for a debug view of its last
-##                     outputs (DEBUG_VIEWS: lit grey, unlit, the shading normal, the geometric
+##                     outputs (DEBUG_VIEWS: lit gray, unlit, the shading normal, the geometric
 ##                     normal, the char's weight, the sim fire bake's albedo tile as RGB: the
 ##                     char's weight, the dried band's mix, the scorch (card fire-prod-c4; F4b-5
 ##                     read the static bake's first tile), the albedo before the fire, the

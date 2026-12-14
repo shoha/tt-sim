@@ -13,11 +13,11 @@
  * tt-sim's terrain in the painter's ground manner (the prototype's, ported from the painter spike;
  * docs/systems/painter.md "Surfaces"). Two things are on screen:
  *   the BLOCK-IN: flat shapes, five close steps of a role's two variants from two low-frequency
- *   noises (neighbouring steps differ by a tenth of the variants' range, so a zone varies in
+ *   noises (neighboring steps differ by a tenth of the variants' range, so a zone varies in
  *   chroma and value without spots);
- *   the MARKS: brush marks over most of the ground. Each is ONE flat colour, asked once where its
+ *   the MARKS: brush marks over most of the ground. Each is ONE flat color, asked once where its
  *   middle lies: the role there (a mark that straddles the path's edge is all path or all meadow,
- *   so the edge is made of brush marks) and a neighbouring tone of that role.
+ *   so the edge is made of brush marks) and a neighboring tone of that role.
  * A mark's outline is a brush alpha (PainterBrushes: layers round, dry, flat), drawn in to a
  * point at both ends and stretched about 2 to 1 along `stroke_dir`, the camera's right, so every
  * mark lies level on screen. A mark is found per pixel from a hashed cell grid in the strokes'
@@ -28,7 +28,7 @@
  * Roles (PainterGroundRoles.ROLES): meadow 0, floor 1, path 2, rock 3, shore 4. PainterSurfaces
  * makes the zone map from the terrain material's own maps (r meadow share, g path, b rock,
  * a shore) and the role ramps from the sheet. The material is lit only as a SELECTOR: light()
- * reads the sun's ATTENUATION and N.L and writes the role's lit or shade colour, with the
+ * reads the sun's ATTENUATION and N.L and writes the role's lit or shade color, with the
  * shadow's step wiggled a little by a brush streak (`cut`), never moved off its caster.
  *
  * MANAGED BY: PainterSurfaces (painter/painter_surfaces.gd), as the chunks', the skirt's and the
@@ -47,7 +47,7 @@
 // draws no line there, so a hillside in front of a token's feet never outlines them.
 stencil_mode write, compare_always, 1;
 
-// Per role two variants (cool dark, warm light) of the lit and the shade colour, LINEAR.
+// Per role two variants (cool dark, warm light) of the lit and the shade color, LINEAR.
 uniform vec3 g_lit[18];
 uniform vec3 g_shd[18];
 uniform vec3 litter_col = vec3(0.5, 0.4, 0.15);
@@ -58,7 +58,7 @@ uniform float patches = 1.0;
 // The share of stroke cells that hold a mark at a zone edge, and how far they thin elsewhere.
 uniform float marks = 1.0;
 uniform float mark_thin = 0.25;
-// The pixel footprints (metres) between which the marks fade out, each at its own limit.
+// The pixel footprints (meters) between which the marks fade out, each at its own limit.
 uniform vec2 mark_px = vec2(0.06, 0.16);
 // The cast shadow step's wiggle (attenuation units) by the brush streak.
 uniform float cut_amp = 0.0;
@@ -66,7 +66,7 @@ uniform float cut_amp = 0.0;
 // day and night, 0 through the blue hour, where every plane takes the shade tone and no cast
 // shadow or terminator says where the key stands while it changes sides.
 uniform float key_lit = 1.0;
-// The path surfaces (PainterGroundPaths): per slot two variants of the lit and the shade colour
+// The path surfaces (PainterGroundPaths): per slot two variants of the lit and the shade color
 // (LINEAR) and a pattern (PainterGroundRoles.PATH_KINDS: 0 dirt, 1 cobble, 2 plates, 3 tiles,
 // 4 gravel, 5 planks); the slot map (R8, the slot index, 255 none) or, with no map, the one slot
 // the map paints (-1: the path role's own tone, the dirt pattern).
@@ -82,10 +82,10 @@ uniform bool path_map_present = false;
 uniform float cliff_edge = 0.0;
 uniform float cliff_strata = 0.0;
 // The polish (PainterGroundPaths): the lip's snow cap (the meadow's snow), the foot's share of the
-// way to its shade colour, the lip's gold tint; a path under snow dusted at its edges.
+// way to its shade color, the lip's gold tint; a path under snow dusted at its edges.
 uniform float cliff_snow = 0.0;
 uniform float cliff_foot = 0.0;
-// A cliff face's lit colour this share of the way to its shade (a middle value under the lit top).
+// A cliff face's lit color this share of the way to its shade (a middle value under the lit top).
 uniform float cliff_face = 0.0;
 uniform float cliff_warm = 0.0;
 uniform float path_dust = 0.0;
@@ -99,10 +99,10 @@ uniform vec4 sw_seed = vec4(0.0);
 // A stone's seam: how much darker the gap between cobbles, plates, tiles and boards is.
 const float SEAM_DARK = 0.38;
 // A path under snow (path_dust): the trodden track's packed snow, the ground's snow times these
-// (linear). Warmer and greyer, not bluer (card painter-winter-path, owner: a bluer, darker track
-// matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm grey-beige
+// (linear). Warmer and grayer, not bluer (card painter-winter-path, owner: a bluer, darker track
+// matched the snow's own cast shadows, the same hue, and read as more shade): lit a warm gray-beige
 // (on screen the lit snow (224,242,251) -> about (202,190,168); 0.84 0.64 0.50 gave (219,206,188),
-// a pale sand that hardly read), shade a warm grey under the blue shadow, so in shade it stays
+// a pale sand that hardly read), shade a warm gray under the blue shadow, so in shade it stays
 // warm against the blue around it. Then the glimpse noise's level above which its earth shows.
 const vec3 TRACK_LIT = vec3(0.70, 0.53, 0.39);
 const vec3 TRACK_SHD = vec3(1.08, 0.74, 0.44);
@@ -110,7 +110,7 @@ const float EARTH_AT = 0.69;
 // The strata bands' height (m) on a cliff face.
 const float STRATA_H = 0.6;
 // The rock's planes (card look-cliffs; owner, board item 52: "A: painted planes in the rock"): the
-// plane cells (m: across, up, across), so a face of a few metres holds a few planes, none a third
+// plane cells (m: across, up, across), so a face of a few meters holds a few planes, none a third
 // of a wall (round 2's 3.8 x 3.4 m cells merged into one flat mass on the gorge); the most a cell's
 // plane yaws off the face and tips up off it (radians: 35 and 15 degrees); the brush warp of the
 // cells' borders, a slow one that bends them and a quicker one that breaks them (m: soft noise,
@@ -132,12 +132,12 @@ const float ROCK_LOOKUP_M = 0.06;
 const float PLANE_STEP = 0.06;
 const float PLANE_HALF_AT = 0.1;
 const float PLANE_ROSE_AT = 0.05;
-// The planes' colour, multipliers on the rock's lit colour: a lit plane between ochre and cream, a
+// The planes' color, multipliers on the rock's lit color: a lit plane between ochre and cream, a
 // plane turned toward the sun a step brighter. One turned from it is a half tone, a warm, deeper
-// sienna of its own colour (PLANE_HALF), its value HALF_VARY lighter or darker per plane so two
-// turned neighbours never merge into one flat mass (round 2's one value made a third of a gorge
-// wall one cell). The owner chose these colours (board item 55, 2026-11-30: "Round 2's colours with
-// round 3's soft edges"): round 1 mixed the ochre toward the violet, a grey-mauve ("weird dark
+// sienna of its own color (PLANE_HALF), its value HALF_VARY lighter or darker per plane so two
+// turned neighbors never merge into one flat mass (round 2's one value made a third of a gorge
+// wall one cell). The owner chose these colors (board item 55, 2026-11-30: "Round 2's colors with
+// round 3's soft edges"): round 1 mixed the ochre toward the violet, a gray-mauve ("weird dark
 // blotches", "dark facets with the outlines"), and round 3 tilted the half tone toward a lilac. A
 // plane turned from the sun is the shade's violet-blue; in shade a rose for a plane turned toward a
 // low sun, the warm bounce at a face's foot (cut at a low sun, where it was a salmon stripe along
@@ -157,11 +157,11 @@ const float SCREE_LIFT = 1.06;
 // steep share at and past which a face stays rock even there (a cliff beside a path; the cut banks
 // measured 0.3 to 0.5); BANK_WARP: the share of the brush's wobble a bank's edges take; BANK_P: the
 // height period (m) of the fall-line read (fragment()); BANK_TILT: the gradient of the one plane a
-// bank is lit as (the field's read rounds a bank a metre or two tall into a tube, lit along its top
-// and shaded below: round 2's upper bank read as a log lying on the grass). The colour: the earth
+// bank is lit as (the field's read rounds a bank a meter or two tall into a tube, lit along its top
+// and shaded below: round 2's upper bank read as a log lying on the grass). The color: the earth
 // role's lit a little quieter (BANK_QUIET), its shade the lit hue at the shade's value half way
-// (BANK_KEEP) and turned red-violet (BANK_TINT) by day, so the shade is warm and coloured, never a
-// grey; at dusk (bank_warm 0) the rock's mauve shade, the lit BANK_DUSK of the way to its grey. The
+// (BANK_KEEP) and turned red-violet (BANK_TINT) by day, so the shade is warm and colored, never a
+// gray; at dusk (bank_warm 0) the rock's mauve shade, the lit BANK_DUSK of the way to its gray. The
 // tongues:
 // their noise's frequency (1/m), the noise level they start at (only its peaks, so they come singly
 // with clean lip between), their longest reach down the bank (m) and what every reach is cut short
@@ -186,7 +186,7 @@ const float BANK_THIN = 0.4;
 // through by its own wander (polish).
 const float BANK_GRASS = 0.22;
 // The band under the lip: its mean reach down the fall line (m), stretched 0.2 to 2 times along the
-// lip by a fall-line noise and broken at a bristle's scale (BANK_BAND_N, m), and its colour.
+// lip by a fall-line noise and broken at a bristle's scale (BANK_BAND_N, m), and its color.
 const float BANK_BAND = 0.15;
 const float BANK_BAND_N = 0.06;
 const vec3 BANK_LIP = vec3(0.8, 0.72, 0.79);
@@ -203,11 +203,11 @@ const float TURN_REL = 0.1;
 // painter-ground-rocks: at 0.4 for every hour a bank the midday sun reaches was a shade mass).
 const float TURN_NL = 0.07;
 // The form's light by its aspect (card look-relief): a landform's side that faces the sun steps up
-// and warmer, its side turned away falls toward its shade colour, as two broad masses. The normal is
+// and warmer, its side turned away falls toward its shade color, as two broad masses. The normal is
 // the LANDFORM's (GroundFormMap, one fetch: the slope of the heights low-passed to about 4 m texels
 // and to about 12 m, read a texel either side), where a hollow a bush wide or a bank's edge is not
 // seen: RELIEF_FINE of the fine slope (a bank, a riser) and the rest the coarse one, so a whole hill's
-// side is one plane. The shading field's own gradient averaged over taps a few metres away (the
+// side is one plane. The shading field's own gradient averaged over taps a few meters away (the
 // card's direction A, and the first relief, terraform-p3-shore-and-rock part b) drew a ghost of every
 // small steep feature at each tap's offset: the dark ovals on a sand flat, the bands beside a gorge
 // rim and the dusk wedge. On a face steeper than about RELIEF_STEEP (1 - N.y: a riser, a gorge wall)
@@ -217,27 +217,27 @@ const float TURN_NL = 0.07;
 // slope where it faces the sun), graded from RELIEF_T0 to RELIEF_T1. By bearing, not by N.L against
 // level ground's: under a high sun every steep face has less light than level ground, so both walls
 // of a gorge went to the half-tone. Wobbled by the brush (RELIEF_EDGE): broad light, not a cut-out.
-// Round 2 (the critic's round 1: too timid on grass, gone at dusk, a grey cut-out shade): the lit
+// Round 2 (the critic's round 1: too timid on grass, gone at dusk, a gray cut-out shade): the lit
 // side's step is carried in HUE (RELIEF_WARM, orange-gold RELIEF_WARM_LOW at a low sun) with its
 // value lift pinned (RELIEF_LIFT: a lit hill glows rather than washes out); the turned side's
-// colour goes RELIEF_HUE of the way to the shade's own, cooled toward blue-violet (RELIEF_COOL), its
-// chroma raised by RELIEF_SAT (a plain mix of the two greyed a tan rock to dusty mauve; the shade's
+// color goes RELIEF_HUE of the way to the shade's own, cooled toward blue-violet (RELIEF_COOL), its
+// chroma raised by RELIEF_SAT (a plain mix of the two grayed a tan rock to dusty mauve; the shade's
 // whole hue lifted turned a grass slope cyan), at a value RELIEF_HALF of the way from the lit one;
 // and the strength grows as the sun drops (low: 0 above about 50 degrees, 1 under about 15), where
 // the form also shows inside the shade: a steep face turned well away goes lavender (RELIEF_LAV,
 // from RELIEF_DEEP in the aspect; RELIEF_DEEP_FLAT of it on gentle ground, where a lavender grass
-// read grey), one nearer side-on to the sun keeps a warm rose glow (RELIEF_GLOW), so a gorge wall
+// read gray), one nearer side-on to the sun keeps a warm rose glow (RELIEF_GLOW), so a gorge wall
 // in a dusk shade keeps its planes.
 // Round 3 (the critic's round 2: too weak on grass and banks at home zoom, the dusk gorge one sheet):
 // on ground that is not rock (1 - f_rock: grass, a grassy bank, a shore) the steps grow by
 // RELIEF_GAIN near to RELIEF_GAIN_FAR at home zoom (the orthographic view's height from RELIEF_FAR_H.x
-// to .y metres), by RELIEF_GAIN_LOW of that at a low sun (the dusk gold shoulder stays one shape): the
+// to .y meters), by RELIEF_GAIN_LOW of that at a low sun (the dusk gold shoulder stays one shape): the
 // lit side's hue and lift, and the turned side's step to a cooler, bluer green (RELIEF_COOL_GREEN)
 // RELIEF_HALF_GREEN of the way down, so a hill side is a golden-green plane against a blue-green one.
 // The gain holds only where the ground's own normal falls as the landform's does (RELIEF_AGREE, the
 // share of the landform's slope the field shows along it): the low pass of a river or a pond reaches
 // the flat grass beside it, where the gain drew soft dark smudges (the first look round). Where the
-// fine landform is steeper than the coarse (a bank of a metre or two) the fine weighs up to
+// fine landform is steeper than the coarse (a bank of a meter or two) the fine weighs up to
 // RELIEF_FINE_BANK. Inside the shade a steep face is one of three firm planes by how far it turns
 // (RELIEF_PLANE, edges RELIEF_PLANE_W in the aspect): a rose glow side-on to a low sun, the deep tone,
 // and that a step darker (RELIEF_LAV_V), so a dusk wall that is all turned from the sun still shows
@@ -247,7 +247,7 @@ const float TURN_NL = 0.07;
 // (RELIEF_WARM_AMBER: the orange read as a filter on a sand face).
 // Card look-relief-polish (artifacts only): gentle ground takes the turned side's steps only where its
 // own slope follows the landform's (RELIEF_FOLLOW, the share along the landform's fall; the lit step is
-// never gated); bare ground (rock, or red over green in its lit colour, RELIEF_BARE) takes rock's
+// never gated); bare ground (rock, or red over green in its lit color, RELIEF_BARE) takes rock's
 // family (the sienna noon half-tone, no teal at noon, and on a crest the amber dusk lift); in the sun
 // the relief takes the place of the cliff's lit lip.
 const float RELIEF_FINE = 0.5;
@@ -292,7 +292,7 @@ const vec2 RELIEF_BARE = vec2(0.02, 0.12);
 // broad lobes (SHORE_LOBE_FREQ, 1/m) of bleached and of golden sand. Only on the water's own shore
 // (the dressing's shore channel, which ends where the bank rises), fading out on a slope steeper
 // than SHORE_STEEP. The golden lobe lifts red over blue, never darkens: at 0.86 / 0.8 / 0.7 it read
-// as grey-brown dirt on the flats (round 4's critic).
+// as gray-brown dirt on the flats (round 4's critic).
 const float SHORE_WASH_AT = 0.02;
 const vec3 SHORE_WASH = vec3(1.18, 1.15, 1.08);
 const vec3 SHORE_BLEACH = vec3(1.08, 1.06, 1.0);
@@ -306,21 +306,21 @@ const vec2 HELD_FACE_DRY = vec2(0.3, 0.45);
 global uniform vec4 live_water_b;
 #endif
 // Shade on up-facing ground: the raw steepness (the field's a) under which ground faces up, and
-// what the sky does to its shade colour (linear).
+// what the sky does to its shade color (linear).
 const float UP_STEEP = 0.3;
 const vec3 SHADE_SKY = vec3(1.10, 1.18, 1.34);
 // The field convexity (1/m) past which a rim takes its lit lip and a foot its dark one.
 const float LIP_CURV = 0.55;
 // The brush edge of every shape the ground's form makes (the rock role, the lip, the foot, the
 // terminator): the field is read at the pixel's map point moved by a noise of this frequency
-// (1/m: a wobble about half a metre long, a mark's width) and this reach (m, end to end; along the
+// (1/m: a wobble about half a meter long, a mark's width) and this reach (m, end to end; along the
 // ground, so it shrinks on a face).
 const float EDGE_FREQ = 1.9;
 const float EDGE_REACH = 0.5;
 // The wet band: the wet line's value that the band's edge sits at (low, so the band is wide), and
-// what it does to a colour (linear): darker and warm, one confident umber wet line on the land, and
+// what it does to a color (linear): darker and warm, one confident umber wet line on the land, and
 // under the water itself (wet 1) only half as dark, so the bed under the water's glaze stays warm
-// sand (card water-painted-body: a cool tint on tan earth read as a grey ring, and a dark bed
+// sand (card water-painted-body: a cool tint on tan earth read as a gray ring, and a dark bed
 // muddied the shallows).
 const float WET_EDGE = 0.3;
 const vec3 WET_TINT_LAND = vec3(0.6, 0.52, 0.4);
@@ -337,7 +337,7 @@ uniform sampler2D zone_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool zone_present = false;
 uniform float base_meadow = 1.0;
 // A GLB map's own ground (card painter-glb-parity; PainterGlbMap): the map frame is the world's XZ
-// (the mesh's UV is its texture's), and the zone is read from the mesh's baked albedo by its colour
+// (the mesh's UV is its texture's), and the zone is read from the mesh's baked albedo by its color
 // (glb_zone): uv = glb_uv * xz + glb_uv_b, the planar mapping fitted from the mesh's vertices.
 uniform bool world_frame = false;
 uniform bool glb_zone = false;
@@ -345,7 +345,7 @@ uniform sampler2D glb_albedo : source_color, filter_linear_mipmap, repeat_enable
 uniform vec4 glb_uv = vec4(1.0, 0.0, 0.0, 1.0);
 uniform vec2 glb_uv_b = vec2(0.0);
 uniform vec3 glb_tint = vec3(1.0);
-// The texels per metre of the baked albedo (for the colour read's mip level).
+// The texels per meter of the baked albedo (for the color read's mip level).
 uniform float glb_texels_per_m = 8.0;
 // The scorched ground's share (role 8, `char`: the scar a fire event leaves, the ash surface it
 // stamps), present only when the document names one (PainterSurfaces.char_image). A different thing
@@ -368,7 +368,7 @@ uniform bool grid_wd_on = false;
 // so a capture shows where the held sand lands against what the eye reads as sand.
 uniform int debug_bank = 0;
 
-// The wet dressing at document sample `s` (continuous, sample centres at integers) from grid_wd.
+// The wet dressing at document sample `s` (continuous, sample centers at integers) from grid_wd.
 vec4 grid_wd_at(vec2 s) {
 	ivec3 size = textureSize(grid_wd, 0);
 	int tx = max(grid_tiles_x, 1);
@@ -421,7 +421,7 @@ uniform sampler2D shade_pre : hint_default_black, filter_linear, repeat_disable;
 uniform bool shade_present = false;
 // Where a graded path moved the ground (PainterBankMap, on the zone map's grid): read only by ground
 // that would be rock, which is earth where it reads past a half (the earth bank, fragment()). Absent
-// on a map with no graded path. bank_warm: the banks' warm colour by the sun's height, 1 by day and 0
+// on a map with no graded path. bank_warm: the banks' warm color by the sun's height, 1 by day and 0
 // at dusk (PainterBankMap.warmth()).
 uniform sampler2D bank_map : hint_default_black, filter_linear, repeat_disable;
 uniform bool bank_present = false;
@@ -429,12 +429,12 @@ uniform float bank_warm = 1.0;
 // The distance (m) over which the skirt's mesh eases the border's heights down to the map floor
 // (AuthoredTerrain.SKIRT_FADE_M, TerrainMeshBuilder.skirt_height).
 uniform float skirt_fall = 24.0;
-// Metres past the map's edge within which the border's form is still drawn on the skirt
+// Meters past the map's edge within which the border's form is still drawn on the skirt
 // (fragment(): a form ends as a painter would end it, not where the mesh's fall does).
 const float SKIRT_END_M = 3.5;
 // The frequency (1/m, along the border) of the noise that distance varies by, 0.6 to 1.4 times.
 const float SKIRT_END_FREQ = 0.9;
-// Metres along the border within which a steep face counts as the border's form for the cast
+// Meters along the border within which a steep face counts as the border's form for the cast
 // shadow's end (fragment()).
 const float SKIRT_NEAR_M = 0.8;
 
@@ -453,9 +453,9 @@ uniform vec4 occ_tint = vec4(0.9, 1.0, 0.96, 0.35);
 // A small stone's dab is a patch of the terrain's triangles drawn with this body under PAINTER_DAB
 // (PainterSites, PainterDabs). Every vertex of a patch carries CUSTOM3 (x over 1: a dab; y what
 // the value loses there; z unused; w its stone's slot in dab_lobes plus one).
-// The stone's outline (PainterSites.outline: the centre of its foot, the foot's mean radius, the
+// The stone's outline (PainterSites.outline: the center of its foot, the foot's mean radius, the
 // stone's radius, then the cosine and sine parts of the radius's harmonics 1 to 3 round the
-// centre) is three RGBA32F texels of dab_lobes, DAB_ROW stones a row (PainterDabs.ROW), read
+// center) is three RGBA32F texels of dab_lobes, DAB_ROW stones a row (PainterDabs.ROW), read
 // where they are needed. (When the dabs were drawn with the ground's own shader, the ground paid
 // for their code on every pixel: three flat vec4 varyings cost the torture map's wide view 0.05
 // to 0.07 ms with no dab drawn, and the fragment's dab branch about 0.1 ms; card
@@ -501,11 +501,11 @@ uniform vec2 tok_k = vec2(0.0);
 // The sun (tt-sim's foliage_sun global: the direction toward it and its weight): the seam at a foot
 // leans to the side the shadow falls (card painter-tree-ground).
 global uniform vec4 foliage_sun;
-// How far below the shade colour the pool goes, and the seam's weight on sunlit ground (its full
+// How far below the shade color the pool goes, and the seam's weight on sunlit ground (its full
 // weight is in the shade).
 const float SHADE_DEEP = 0.8;
 const float SEAM_LIT = 0.6;
-// Metres the seam's centre moves away from the sun.
+// Meters the seam's center moves away from the sun.
 const float SEAM_LEAN_M = 0.3;
 varying vec3 v_n;
 varying float v_wy;
@@ -531,20 +531,20 @@ varying float f_lip;
 // The village fields' soil and crop rows (PainterFields).
 #include "res://painter/shaders/painter_field.gdshaderinc"
 
-// The painted ground fire's scale on the classic char: the classic colours are linear albedo for a
+// The painted ground fire's scale on the classic char: the classic colors are linear albedo for a
 // filmic tonemap, and the painted tonemap is linear at exposure 1.
 const float BURN_LIFT = 4.5;
 const vec3 BURN_STRAW = vec3(0.5, 0.38, 0.14);
 const vec3 BURN_SHADE = vec3(0.62, 0.6, 0.68);
 // The flames' ground (painted tongues, card look-fire round 3; the owner's pick, 2026-11-30). The
-// char keeps to the ground's own light (its lit colour's luminance over BURN_CHAR_REF, at least
+// char keeps to the ground's own light (its lit color's luminance over BURN_CHAR_REF, at least
 // BURN_CHAR_FLOOR of it), so it stays as much darker than the meadow at night as by day (a fixed
 // char was about as light as the night's meadow), a little warm (BURN_CHAR_TINT).
 const float BURN_CHAR_REF = 0.25;
 const float BURN_CHAR_FLOOR = 0.12;
 const vec3 BURN_CHAR_TINT = vec3(1.0, 0.85, 0.75);
 // The pools: one soft amber mass round each foot, brightest at its heart (card fire-default: three
-// crisp steps read as a fried egg, a light centre in a darker ring). Its colour runs outer, middle,
+// crisp steps read as a fried egg, a light center in a darker ring). Its color runs outer, middle,
 // heart over the glow's brightest channel from the first step to the last, and its edge fades in
 // from the first step to halfway to the second (the mass keeps its size). Each step is swayed by
 // the char's edge noise and its bold tone field, so the mass is lobed rather than a round disc
@@ -557,7 +557,7 @@ const vec3 BURN_POOL_MID = vec3(0.55, 0.13, 0.015);
 const vec3 BURN_POOL_HEART = vec3(0.75, 0.27, 0.03);
 
 // The persistent fire at map point `xz`: the dried band, the scorch and the char laid on the role's
-// lit and shade colours (the char in flat steps of its tone, its edge broken by a brush noise), and
+// lit and shade colors (the char in flat steps of its tone, its edge broken by a brush noise), and
 // the pool of light. One fetch where nothing burns, two where it does.
 vec3 burn_ground(vec2 xz, vec3 p, float clock, inout vec3 lit, inout vec3 shd) {
 	vec2 st = (xz - fire_sim_rect.xy) / fire_sim_rect.zw;
@@ -596,9 +596,9 @@ vec3 burn_ground(vec2 xz, vec3 p, float clock, inout vec3 lit, inout vec3 shd) {
 	return pool * mass;
 }
 
-// The zone of a baked ground colour `c` (LINEAR): soft shares of the roles, so the shader's brush
+// The zone of a baked ground color `c` (LINEAR): soft shares of the roles, so the shader's brush
 // noise bites at their edges as it does on the authored zone map: r meadow (green, and snow or pale
-// stone), g path (warm earth), b rock (grey), a shore (blue); a dark ground is none of them (the
+// stone), g path (warm earth), b rock (gray), a shore (blue); a dark ground is none of them (the
 // forest floor).
 vec4 glb_classify(vec3 c) {
 	float mx = max(c.r, max(c.g, c.b));
@@ -609,8 +609,8 @@ vec4 glb_classify(vec3 c) {
 	float blue = colored * smoothstep(1.0, 1.25, c.b / max(c.g, 0.0001)) * step(c.r, c.b);
 	float warm = colored * (1.0 - green) * (1.0 - blue) * smoothstep(0.1, 0.2, mx);
 	float pale = (1.0 - colored) * smoothstep(0.5, 0.7, mx);
-	float grey = (1.0 - colored) * (1.0 - smoothstep(0.5, 0.7, mx)) * smoothstep(0.03, 0.08, mx);
-	return vec4(max(green, pale), warm, grey, blue);
+	float gray = (1.0 - colored) * (1.0 - smoothstep(0.5, 0.7, mx)) * smoothstep(0.03, 0.08, mx);
+	return vec4(max(green, pale), warm, gray, blue);
 }
 
 // The zone map at a map-frame point (texel i's middle lies at origin + i * step).
@@ -735,11 +735,11 @@ int path_slot(vec2 q) {
 	return s < 8 ? s : -1;
 }
 
-// The pattern of path kind `kind` at map point `q` for a pixel `px` metres wide: x the stone's own
+// The pattern of path kind `kind` at map point `q` for a pixel `px` meters wide: x the stone's own
 // variant offset (about -0.5 to 0.5), y the seam (0 on a stone, 1 in the gap between), z the
-// stone's hash (its edge against the grass). One flat colour a stone, as a mark is one: a cobble
+// stone's hash (its edge against the grass). One flat color a stone, as a mark is one: a cobble
 // a rounded dab in courses, a flagstone a plate of a jittered cell grid (the nearest of nine
-// centres; the seam where the second is nearly as near), a tile a square, a pebble a dot, a board
+// centers; the seam where the second is nearly as near), a tile a square, a pebble a dot, a board
 // a run along x. The courses and grids wander with a slow warp, so no line is ruled. A stone
 // under three pixels fades to the flat block-in (no shimmer), its seam a little sooner.
 vec3 path_pattern(int kind, vec2 q, float px) {
@@ -859,9 +859,9 @@ vec3 facet_normal(vec3 n, vec3 h) {
 	return normalize(n + t * tan(yaw) * length(n.xz) + vec3(0.0, tan(tip), 0.0));
 }
 
-// The ground's lit and shade colour at `q`: for a block-in pixel (mk 0, h 0.5: flat shapes with
+// The ground's lit and shade color at `q`: for a block-in pixel (mk 0, h 0.5: flat shapes with
 // firm wandering edges) or for one mark (mk 1 a stroke, 2 a small drift or litter mark; `h` its
-// own hash, `vo` its offset to a neighbouring tone), asked once at the mark's middle. A path
+// own hash, `vo` its offset to a neighboring tone), asked once at the mark's middle. A path
 // surface with a pattern (path_pattern) is drawn in the block-in only, each stone asked at the
 // pixel; a stone's own hash moves the path's edge, so the edge is made of whole stones. On a
 // cliff face (rock, steep) the tone steps in soft strata bands by the pixel's height `wy`, each
@@ -930,7 +930,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	}
 	// Variation inside a zone: the role's own two variants by two slow noises. The block-in takes
 	// five close steps of it; a mark takes it unstepped, a little off by its own hash. The noises
-	// are so slow that a step's contour is near straight for metres: close up it was a ruled
+	// are so slow that a step's contour is near straight for meters: close up it was a ruled
 	// diagonal across a bank (card painter-ground-rocks). The block-in reads them at the pixel's
 	// point moved by the brush's wobble (`ew`, fragment()'s: the same hand as the form's edges), so
 	// each step ends in a brush edge at every zoom and the masses stay where they were.
@@ -977,7 +977,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	lit *= vstep;
 	shd *= vstep;
 	// A cliff face lit by the sun is still a middle value under its lit top (a pale sandstone face
-	// at the lit colour read as a cream band on the badlands' orange, a step that did not read).
+	// at the lit color read as a cream band on the badlands' orange, a step that did not read).
 	if (role == 3) {
 		// The planes' lit side stays luminous: the face's value is their split, not a middle tone.
 		lit = mix(lit, shd, smoothstep(0.3, 0.6, slope) * cliff_face * (fielded ? 0.35 : 1.0));
@@ -1035,7 +1035,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	// The wet band beside the water (card painter-water): the dressing's wet line (water_weights.a,
 	// 1 under the water and falling to 0 over 0.8 m above it) darkens and warms the ground in a band
 	// with a brush edge: its threshold wanders with a noise, and a mark takes it whole at its middle,
-	// so the edge is made of strokes. Not a gradient: one darker step, as the shade colour is.
+	// so the edge is made of strokes. Not a gradient: one darker step, as the shade color is.
 	if (water_present || grid_wd_on) {
 		vec2 size = vec2(textureSize(water_weights, 0));
 		vec2 muv = ((q - layer_grid_origin) / layer_grid_step + 0.5) / size;
@@ -1043,7 +1043,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 		float wet = wd.a;
 		// The step is about two pixels wide, at most the 0.14 of the wet line it used to be at every
 		// zoom: the line falls over 0.8 m and the noise as fast again, so close up that 0.14 was a
-		// soft edge a tenth of a metre wide, the one soft edge of the ground (card
+		// soft edge a tenth of a meter wide, the one soft edge of the ground (card
 		// painter-ground-rocks). px * 2.5 is the wet value's change over a pixel.
 		float wet_w = clamp(px * 2.5, 0.002, 0.07);
 		// The shore in a few values (the bold probe, shore_steps): the washed band by the water, then
@@ -1077,7 +1077,7 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 	float vk = 1.0 + (fract(h * 41.7 + 0.3) - 0.5) * 0.1 * min(mk, 1.0);
 	lit *= vk;
 	shd *= vk;
-	// What lies on the ground takes the ground's shade: as much darker, half way to its colour.
+	// What lies on the ground takes the ground's shade: as much darker, half way to its color.
 	float lr = lum(shd) / max(lum(lit), 0.001);
 	if (mk > 1.5) {
 		if (role == 1) {
@@ -1098,16 +1098,16 @@ void ground_at(vec2 q, float slope, float h, float mk, float vo, float px, float
 // ground before the carve (grid_carve(), GroundGrid's heights layer), so a steep face knows how deep
 // the river cut there (the gorge's height, GORGE_DEPTH: from nothing to whole) and its own height
 // over the water. Such a face keeps the rock's planes but turns from the riser's ochre to a cool
-// grey-violet stone, GORGE_COOL of the way (so the planes' warm highlights still show through), its
+// gray-violet stone, GORGE_COOL of the way (so the planes' warm highlights still show through), its
 // shade a lighter, luminous violet instead of the riser's mauve-brown hollow; a darker, cooler wet
 // band stands GORGE_WET_M (varied 0.7 to 1.3 times along the wall) over the water; and the grass
 // hangs over the rim in moss tongues: within GORGE_LIP_M of the ground's old height everywhere (a
 // soft rim, not a cut edge) and down to GORGE_TONGUE_LEN more where a noise along the wall peaks
 // past GORGE_TONGUE_AT. A noise of the map point is near constant down a sheer face, so each tongue
 // is a column. The bed under the water (below the level by more than GORGE_BED_M: a forming fall's
-// face, which the water's line follows down) keeps its own colour.
+// face, which the water's line follows down) keeps its own color.
 const vec2 GORGE_DEPTH = vec2(0.5, 1.0);
-// Card river-blemish: the stone warmer (a rose-violet, half way: the grey-lavender read flat next to
+// Card river-blemish: the stone warmer (a rose-violet, half way: the gray-lavender read flat next to
 // the luminous risers), its shade lifted (the cove's back wall was a dark hollow), and the wet band
 // wider and a luminous teal (the stone's value in a teal hue) so it reads at the default zoom.
 const float GORGE_COOL = 0.5;
@@ -1123,7 +1123,7 @@ const float GORGE_TONGUE_LEN = 0.9;
 const vec3 GORGE_MOSS = vec3(0.86, 0.96, 0.9);
 const float GORGE_BED_M = 0.1;
 
-// The carved wall's colours at map point `xz` (`p` its noise point, `wy` its height) over the
+// The carved wall's colors at map point `xz` (`p` its noise point, `wy` its height) over the
 // rock's `lit` and `shd`: unchanged where no water cut the ground.
 void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
 	vec2 cv = grid_carve(xz);
@@ -1153,8 +1153,8 @@ void gorge_wall(vec2 xz, vec3 p, float wy, inout vec3 lit, inout vec3 shd) {
 }
 
 #ifdef PAINTER_DAB
-// A small stone's foot, `grow` times as wide, at offset `d` from its centre: `l0` its mean radius
-// (z), `l1` and `l2` the harmonics of the radius round the centre. Metres, positive inside.
+// A small stone's foot, `grow` times as wide, at offset `d` from its center: `l0` its mean radius
+// (z), `l1` and `l2` the harmonics of the radius round the center. Meters, positive inside.
 float dab_foot(vec2 d, vec4 l0, vec4 l1, vec4 l2, float grow) {
 	// A long body: the offset from the nearest point of the line its foot is a strip round.
 	float along = dot(l2.zw, l2.zw);
@@ -1163,14 +1163,14 @@ float dab_foot(vec2 d, vec4 l0, vec4 l1, vec4 l2, float grow) {
 	}
 	float len = max(length(d), 1.0e-4);
 	vec2 u = d / len;
-	// The cosines and sines of twice and three times the angle round the centre.
+	// The cosines and sines of twice and three times the angle round the center.
 	vec2 two = vec2(u.x * u.x - u.y * u.y, 2.0 * u.x * u.y);
 	vec2 three = vec2(u.x * (4.0 * u.x * u.x - 3.0), u.y * (3.0 - 4.0 * u.y * u.y));
 	float rho = l0.z + dot(u, l1.xy) + dot(two, l1.zw) + dot(three, l2.xy);
 	return max(rho, 0.3 * l0.z) * grow - len;
 }
 
-// The value of a small stone's dab at map point `p`, in metres, positive inside
+// The value of a small stone's dab at map point `p`, in meters, positive inside
 // (PainterSites.value() is its copy): the foot a sliver wider, and the foot again, narrower,
 // moved away from the sun, in a smooth union.
 float dab_value(vec2 p, vec4 l0, vec4 l1, vec4 l2) {
@@ -1191,8 +1191,8 @@ vec4 dab_lobe_of(float site, int k) {
 	return texelFetch(dab_lobes, ivec2(3 * (i % DAB_ROW) + k, i / DAB_ROW), 0);
 }
 
-// The dab of the stone in slot `site` minus one at map point `p`: x its value in metres, y the
-// metres one unit of the mark's edge is (DAB_EDGE of the stone's radius).
+// The dab of the stone in slot `site` minus one at map point `p`: x its value in meters, y the
+// meters one unit of the mark's edge is (DAB_EDGE of the stone's radius).
 vec2 dab_value_of(vec2 p, float site) {
 	vec4 l0 = dab_lobe_of(site, 0);
 	return vec2(
@@ -1218,8 +1218,8 @@ void vertex() {
 	// A dab's vertex: its slot for the pixels, and the ground's own point.
 	v_site = CUSTOM3.w;
 	v_loss = CUSTOM3.y;
-	// Under a held Water stroke the patch draws in toward its foot's centre as its body sinks
-	// (live_dab_keep; VERTEX.xz and the centre are both map XZ in the terrain's frame).
+	// Under a held Water stroke the patch draws in toward its foot's center as its body sinks
+	// (live_dab_keep; VERTEX.xz and the center are both map XZ in the terrain's frame).
 	vec2 foot = dab_lobe_of(CUSTOM3.w, 0).xy;
 	VERTEX.xz = mix(foot, VERTEX.xz, live_dab_keep((MODEL_MATRIX * vec4(foot.x, VERTEX.y, foot.y, 1.0)).xyz));
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -1313,11 +1313,11 @@ void fragment() {
 	// terminator): the field is read once, at the pixel's map point moved by a brush-scale noise,
 	// and each edge is a hard step of that read. A band-limited field has smooth contours, so a
 	// round form keeps a round ring; the moved read gives the contour a brush's wobble of one size
-	// in metres whatever the field's gradient (a noise added to the VALUE moved a gentle form's
-	// edge by metres and a bank's by nothing, and a soft step on a slowly varying value was a
+	// in meters whatever the field's gradient (a noise added to the VALUE moved a gentle form's
+	// edge by meters and a bank's by nothing, and a soft step on a slowly varying value was a
 	// blurred band on screen). The noise is asked at the surface point, height included, so on a
 	// face it does not stretch into streaks, and its reach shrinks with the ground's tilt and with
-	// a sheer step near (a face a quarter metre deep in the map is not read from beyond its foot).
+	// a sheer step near (a face a quarter meter deep in the map is not read from beyond its foot).
 	// The skirt takes the same rule (card painter-terrain-edge): the field's read clamps to the
 	// border past the map's edge and fades with the skirt's own fall (skirt_keep), and the fall
 	// itself, the one slope the border's texel does not hold, comes from the mesh's normal. At the
@@ -1332,7 +1332,7 @@ void fragment() {
 	// The brush's wobble (also what the block-in's tone steps are read through, ground_at()).
 	vec3 sp = vec3(xz.x, v_wy, xz.y) * EDGE_FREQ;
 	vec2 warp = vec2(p_noise(sp + 57.0), p_noise(sp + 91.0)) - 0.5;
-	// Metres past the map's edge, and the slow noise the outer ground's fades wander by.
+	// Meters past the map's edge, and the slow noise the outer ground's fades wander by.
 	float out_m = 0.0;
 	float far_n = 0.5;
 	// How far the cast shadow's step is taken down on the skirt (0: the map's own step).
@@ -1344,7 +1344,7 @@ void fragment() {
 	if (fielded) {
 		vec4 here = shade_field(xz);
 		// A form ends where a painter would end it (card painter-terrain-marks): the skirt's mesh
-		// is the border's profile pushed straight out for skirt_fall metres, so a wall, a shade
+		// is the border's profile pushed straight out for skirt_fall meters, so a wall, a shade
 		// mass or a lip drawn as far as the mesh carries it ran on as a ruled extrusion. What is
 		// drawn of the border's form, the mesh's own outward fall included, dies within
 		// SKIRT_END_M of the border (0.6 to 1.4 times that, by the slow noise, so the end wanders
@@ -1364,7 +1364,7 @@ void fragment() {
 			drawn = 1.0 - smoothstep(0.15, 1.0, out_m / end_m);
 			// The cast shadow ends with the form (light(), through f_cut). Where the border carries
 			// a form (it stands off the map floor, or a steep face is near), the skirt's mesh is
-			// that form carried on for skirt_fall metres under level-ground paint, and the map's
+			// that form carried on for skirt_fall meters under level-ground paint, and the map's
 			// shadow received by it drew streaks down a wall nobody sees and a dashed line at its
 			// foot. A level border keeps every shadow that falls out of the map (a tree's, a
 			// rock's, the rim plants'). "Near" is SKIRT_NEAR_M along the border either way: the
@@ -1412,7 +1412,7 @@ void fragment() {
 	// The scree apron below a rock face: gentle ground with a steep face a little way uphill (the
 	// field's steep share read at three taps up the gradient), the reach swelling and shrinking along
 	// the foot by a slow noise so the apron comes down in lobes, not a ruled band. It is the rock role
-	// (its colour is set below, after ground_at()).
+	// (its color is set below, after ground_at()).
 	float scree_k = 0.0;
 	if (fielded && slope < 0.42 && dot(fld.xy, fld.xy) > 0.0025) {
 		vec2 up_dir = normalize(fld.xy);
@@ -1516,7 +1516,7 @@ void fragment() {
 				vec2 a = a_st.x * e1 + a_st.y * e2;
 				vec4 za = zone(a);
 				bool on_path = za.g > 0.5;
-				// A path mark lies over its green neighbours, and the small marks over both.
+				// A path mark lies over its green neighbors, and the small marks over both.
 				float pr = (layer == 2 ? 2.0 : (on_path ? 1.0 : 0.0)) + 0.01 + fract(h * 3.17) * 0.98;
 				if (pr < best) {
 					continue;
@@ -1525,7 +1525,7 @@ void fragment() {
 				if (!on_path && path_here > 0.72) {
 					continue;
 				}
-				// Half the mark's length and width in metres (a path mark is shorter: the band is
+				// Half the mark's length and width in meters (a path mark is shorter: the band is
 				// narrow); the brush fills about two thirds of its square.
 				vec2 half_m = layer == 2
 					? vec2(0.3, 0.13) * mix(0.5, 1.0, fract(h * 7.3))
@@ -1585,11 +1585,11 @@ void fragment() {
 	}
 	// A cliff's top edge (the ground convex, toward a steep drop) takes a lit lip, its foot
 	// (concave) a darker one: the mean curvature from the screen derivatives of the normal and
-	// the position, about 2 per metre at a terrace's rim, under 0.3 on rolling ground. Only where a
-	// steep face is near (the slope, or the slope half a metre on by its own gradient): a shallow
+	// the position, about 2 per meter at a terrace's rim, under 0.3 on rolling ground. Only where a
+	// steep face is near (the slope, or the slope half a meter on by its own gradient): a shallow
 	// crease on a tier's top (two strokes' caps meeting at a notch) bends the normal as fast but
 	// barely tilts it, and drew a thin light line there. The lip is a little gold (`cliff_warm`)
-	// and under snow takes the meadow's snow as a cap; the foot goes part way to its shade colour.
+	// and under snow takes the meadow's snow as a cap; the foot goes part way to its shade color.
 	if (cliff_edge > 0.0 && (fielded || !skirt)) {
 		float curv;
 		float near;
@@ -1598,7 +1598,7 @@ void fragment() {
 		float foot;
 		if (fielded) {
 			// From the field the convexity is a smooth function of the map point (no triangle
-			// blocks), and it varies slowly: fed to a soft step it drew a grey smudge, a gradient
+			// blocks), and it varies slowly: fed to a soft step it drew a gray smudge, a gradient
 			// with no shape, and a step firm in value was still a blurred band where the value
 			// hung near its threshold. Every factor is a HARD step of the one brush-edged read, so
 			// the lip and the foot are flat shapes with brush edges: convex (or concave) enough,
@@ -1633,7 +1633,7 @@ void fragment() {
 			foot = smoothstep(0.3, 0.8, -curv + brush) * rim * near;
 		}
 		vec3 warm = vec3(1.0 + cliff_warm * 0.5, 1.0, 1.0 - cliff_warm * 0.5);
-		// The lip stays in the shade colour, so a ledge's edge reads inside a shade mass; the foot's
+		// The lip stays in the shade color, so a ledge's edge reads inside a shade mass; the foot's
 		// darker lens there does not (with the field it was a shape with ruled edges in a bank's
 		// shade).
 		float in_shd = fielded ? 0.0 : 1.0;
@@ -1707,7 +1707,7 @@ void fragment() {
 		}
 		vec3 wp = vec3(xz.x, v_wy, xz.y);
 		if (bank_on) {
-			// The earth bank's colour is set after this block (below): drawn here, what it reads held
+			// The earth bank's color is set after this block (below): drawn here, what it reads held
 			// registers through the planes' peak and slowed all the ground by 0.13 ms (round 2's
 			// in-run A/B, the bank never drawn).
 		} else if (in_wall || slope >= 0.38) {
@@ -1744,14 +1744,14 @@ void fragment() {
 			float ka = dot(na, ls) - dot(nb, ls);
 			float half_k = step(kh, -PLANE_HALF_AT);
 			plit = mix(plit, plit * PLANE_BRIGHT, step(PLANE_STEP, ka) * (1.0 - half_k));
-			// Each turned plane its own value, so two turned neighbours do not merge into one mass.
+			// Each turned plane its own value, so two turned neighbors do not merge into one mass.
 			vec3 half_col = plit * PLANE_HALF * (1.0 + HALF_VARY * (2.0 * ha.x - 1.0));
 			plit = mix(plit, half_col, half_k);
 			lit = plit;
 			shd = pshd;
 			f_n = na;
 		} else if (scree_k > 0.0) {
-			// The scree: the planes' warm colour, paler (a cool grey gravel read as taupe mud close
+			// The scree: the planes' warm color, paler (a cool gray gravel read as taupe mud close
 			// up), and sparse stones (one in some 0.8 m cells, inside its cell, a brush-wobbled
 			// outline, its sunward half lighter and the rest a step darker in the same warm hue),
 			// gone before they are a few pixels.
@@ -1772,10 +1772,10 @@ void fragment() {
 			lit = mix(slit, stone_lit, stone);
 			shd = mix(sshd, stone_shd, stone);
 		} else {
-			// A deep tread, a cliff's top, its rim: the planes' warm colour and violet shade on its
+			// A deep tread, a cliff's top, its rim: the planes' warm color and violet shade on its
 			// own form, a step lighter or darker by a slow noise, so a long ledge varies along its
-			// length instead of running as one band (in the rock's plain colour each ledge was a
-			// grey-beige band between the warm faces). A noise, not the planes' cells: their search
+			// length instead of running as one band (in the rock's plain color each ledge was a
+			// gray-beige band between the warm faces). A noise, not the planes' cells: their search
 			// on every ledge pixel cost more than the budget.
 			float lv = step(0.5, p_noise(wp * 0.35 + 71.0));
 			lit *= mix(PLANE_OCHRE, PLANE_CREAM, 0.25 + 0.4 * lv) * (0.95 + 0.06 * lv);
@@ -1784,7 +1784,7 @@ void fragment() {
 	}
 	if (bank_on && role_slope > 0.3) {
 		// The earth bank (ground_at() gave it the earth role): one plain mass, its shade keeping the
-		// earth's colour by day (the lit hue at the shade's value mixed into the mood's pulled shade
+		// earth's color by day (the lit hue at the shade's value mixed into the mood's pulled shade
 		// and turned a little red-violet); at dusk (bank_warm 0) the rock's mauve shade (main's slab
 		// before the banks), the mood's own key for a face in shade: the earth's own dusk shade was a
 		// plum darker and more saturated than anything near it (round 3, the critic's 7).
@@ -1851,7 +1851,7 @@ void fragment() {
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {
 		vec3 lw = normalize((INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz);
-		// One flat shade colour behind a firm edge: the step sits in the middle of the penumbra.
+		// One flat shade color behind a firm edge: the step sits in the middle of the penumbra.
 		// On steep rock the edge is soft instead (card look-cliffs; owner, 2026-11-30: "the weirdly
 		// dithered shadows are showing up on the cliff faces"): the sun's soft filter turns its
 		// sample disc per pixel, so across the penumbra ATTENUATION is a dither, and the firm step
@@ -1887,10 +1887,10 @@ void light() {
 		float shade = mix(1.0, max(cast, turned), key_lit);
 		// The form's aspect (card look-relief): the landform's normal (the pixel's own on a steep face
 		// the landform falls with) along the sun's bearing. A side facing the sun takes a warm step up;
-		// a side facing away, short of the terminator, goes part way to its shade colour. So a hill
+		// a side facing away, short of the terminator, goes part way to its shade color. So a hill
 		// shows its two sides as masses and a riser or a gorge wall its lit and its shaded face, at
 		// every hour; the edges are graded and wobbled by the brush. The lit step is a hue at a pinned
-		// value, the turned side the shade's own colour cooled and raised, both grown on ground that is
+		// value, the turned side the shade's own color cooled and raised, both grown on ground that is
 		// not rock (more at home zoom); inside the shade a face turned away takes a deep tone that
 		// darkens as it turns further (lavender on rock at a low sun, burnt sienna under a high one,
 		// teal-green on gentle ground) and a steep face near side-on to a low sun glows rose.
@@ -1914,16 +1914,16 @@ void light() {
 			float follow = mix(smoothstep(RELIEF_FOLLOW.x, RELIEF_FOLLOW.y, agree), 1.0, steep);
 			float rk = key_lit * relief_on * follow;
 			float rk_lit = key_lit * relief_on;
-			// Bare ground (rock, and earth or sand: red over green in its lit colour, RELIEF_BARE)
+			// Bare ground (rock, and earth or sand: red over green in its lit color, RELIEF_BARE)
 			// takes rock's family: the sienna noon half-tone and shade, and on a crest (the cliff's
 			// lip) the amber dusk lift. Keyed on the slope's rock role alone, a riser's dirt lobe and a
 			// path's edge took grass's cool half-tone (dusty rose-taupe) and its orange dusk lift (a
-			// rim light); the amber held on every warm lit colour turned a golden plateau mustard.
+			// rim light); the amber held on every warm lit color turned a golden plateau mustard.
 			float red = (f_lit.r - f_lit.g) / max(f_lit.r, 1e-3);
 			float bare_c = smoothstep(RELIEF_BARE.x, RELIEF_BARE.y, red);
 			float bare = max(f_rock, bare_c);
 			float bare_crest = max(f_rock, bare_c * step(0.01, f_lip));
-			// The view's height in metres (an orthographic camera's size; a perspective one counts as
+			// The view's height in meters (an orthographic camera's size; a perspective one counts as
 			// far): the gain on ground that is not rock.
 			float view_h = PROJECTION_MATRIX[3][3] > 0.5 ? 2.0 / abs(PROJECTION_MATRIX[1][1]) : RELIEF_FAR_H.y;
 			float far = smoothstep(RELIEF_FAR_H.x, RELIEF_FAR_H.y, view_h);
@@ -1966,7 +1966,7 @@ void light() {
 		}
 		vec3 col = mix(lit_c, shd_c, shade);
 		// Contact occlusion (card painter-tree-ground): what stands on the ground shuts out the sky,
-		// not the sun, so the pool is a step below the shade colour (a little cooler) and only where
+		// not the sun, so the pool is a step below the shade color (a little cooler) and only where
 		// the ground is already in shade: each shadow is darkest at its root, and the sunlit ground
 		// beside a trunk stays lit (a pool there read as a second light). The seam at a foot leans
 		// toward the soil, full in the shade and lighter in the sun; a token's feet stand on a deeper

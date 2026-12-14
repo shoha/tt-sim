@@ -35,10 +35,10 @@ var start_delay_s: float = 1.5
 ## to 429 ms), so it runs while nobody is moving the pointer or typing, when a held frame on a
 ## still screen cannot be seen.
 var idle_s: float = 3.0
-## func(level: LevelData, tree: SceneTree, cancelled: Callable) -> Image, a coroutine: the
+## func(level: LevelData, tree: SceneTree, canceled: Callable) -> Image, a coroutine: the
 ## render. Tests swap in a stub.
-var render: Callable = func(level: LevelData, tree: SceneTree, cancelled: Callable) -> Image:
-	return await LevelThumbnail.render_document_async(level, tree, cancelled)
+var render: Callable = func(level: LevelData, tree: SceneTree, canceled: Callable) -> Image:
+	return await LevelThumbnail.render_document_async(level, tree, canceled)
 ## The last bake's wall time in ms and the process's peak static memory after it, in MB.
 var last_bake_ms: float = 0.0
 var last_peak_mb: float = 0.0
@@ -143,10 +143,10 @@ func _bake(info: Dictionary, generation: int) -> void:
 	if level == null or LevelThumbnail.has_picture(level, path):
 		_tried[path] = true
 		return
-	var cancelled := func() -> bool: return generation != _generation or not is_inside_tree()
+	var canceled := func() -> bool: return generation != _generation or not is_inside_tree()
 	var started := Time.get_ticks_usec()
-	var image: Image = await render.call(level, get_tree(), cancelled)
-	if cancelled.call():
+	var image: Image = await render.call(level, get_tree(), canceled)
+	if canceled.call():
 		return
 	_tried[path] = true
 	if image == null or not LevelManager.save_thumbnail(level, image, path):

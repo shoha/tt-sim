@@ -90,7 +90,7 @@
   {"op": "capture", "name": "l_720_piece_pane", "desc": "1280x720: a picked piece with the pointer over it: the 16 px pill, the piece box with its rule, heading and Swap / Remove, whole pane in view"},
   {"op": "input", "events": [{"type": "key", "key": "delete", "pressed": true}, {"type": "key", "key": "delete", "pressed": false}]},
   {"op": "wait", "s": 0.6},
-  {"op": "capture", "name": "m_720_toast_centre", "desc": "1280x720: a removal toast over the hint bar, for the centre-line measurement"},
+  {"op": "capture", "name": "m_720_toast_center", "desc": "1280x720: a removal toast over the hint bar, for the center-line measurement"},
   {"op": "index", "title": "villages4 look", "intro": "Touchable furnishings in the Village tool"}
  ]
 }

@@ -30,7 +30,7 @@ func _lattice_points(doc: MapDocument) -> float:
 	return doc.extent_m().x * doc.extent_m().y / pow(FireField.FLAME_SPACING_M, 2)
 
 
-## Sets the mask to `value` over the disc of `radius` metres round document point `at` (a hard
+## Sets the mask to `value` over the disc of `radius` meters round document point `at` (a hard
 ## dab); returns the samples' rect it covers.
 func _dab(doc: MapDocument, at: Vector2, radius: float, value: int) -> Rect2i:
 	var step := doc.sample_step()
@@ -296,10 +296,10 @@ func test_the_ground_bake_covers_the_map_at_its_spacing() -> void:
 	var extent := Vector2(60.96, 45.0)
 	var size := FireNoiseBake.tile_size(extent, per_m)
 	var span := extent + Vector2.ONE * FireNoiseBake.MARGIN_M * 2.0
-	assert_eq(size, Vector2i(ceili(span.x * per_m), ceili(span.y * per_m)), "16 texels a metre")
+	assert_eq(size, Vector2i(ceili(span.x * per_m), ceili(span.y * per_m)), "16 texels a meter")
 	var rect := FireNoiseBake.rect_for(extent, per_m)
 	assert_almost_eq(rect.z, size.x / per_m, 1e-4, "whole texels")
-	assert_almost_eq(rect.x, -rect.z * 0.5, 1e-4, "centred on the map")
+	assert_almost_eq(rect.x, -rect.z * 0.5, 1e-4, "centered on the map")
 	assert_lte(rect.x, -span.x * 0.5 + 1e-4, "the map and its margin inside")
 	assert_lte(rect.y, -span.y * 0.5 + 1e-4)
 	var big := Vector2(400.0, 300.0)
@@ -317,7 +317,7 @@ func test_the_bake_is_two_rgba8_tiles() -> void:
 	assert_eq(bake.memory_bytes(), 0, "nothing before the first bake")
 	bake.bake(extent)
 	var tile := FireNoiseBake.tile_size(extent, FireNoiseBake.SIM_PER_M)
-	assert_eq(tile, Vector2i(1008, 1008), "a 200 ft map at 16 texels a metre")
+	assert_eq(tile, Vector2i(1008, 1008), "a 200 ft map at 16 texels a meter")
 	assert_eq(FireNoiseBake.TILES, 2, "the albedo terms and the glow terms")
 	var viewports := bake.find_children("*", "SubViewport", false, false)
 	assert_eq(viewports.size(), 1, "one viewport, no static or fine bake beside it")
@@ -397,7 +397,7 @@ func test_a_refresh_lands_exactly_what_a_rebuild_plans() -> void:
 	var doc := _doc(30, 0)
 	var half := doc.extent_m() * 0.5
 	var block_m := MaskStroke.BLOCK * doc.sample_step().x
-	# Block lines (metres) near the middle of the map.
+	# Block lines (meters) near the middle of the map.
 	var a := -half.x + block_m * 2.0
 	var b := a + block_m
 	# A strong flames band over most of the map (big fires), a blaze across a block line.
@@ -411,9 +411,9 @@ func test_a_refresh_lands_exactly_what_a_rebuild_plans() -> void:
 		for k in plan.size() / FireField.STRIDE:
 			tallest = maxf(tallest, plan[k * FireField.STRIDE + FireField.HEIGHT])
 	assert_gt(tallest, 2.9, "big fires beside the dabs")
-	# [centre, radius, mask value]: inside a block, on a block line, across a corner, putting
+	# [center, radius, mask value]: inside a block, on a block line, across a corner, putting
 	# out the edge of a big fire across a line, a blaze across a line, a weak flame's corner;
-	# then small dabs about 3 m short of a block line, whose fires' neighbourhoods reach across.
+	# then small dabs about 3 m short of a block line, whose fires' neighborhoods reach across.
 	var dabs := [
 		[Vector2((a + b) * 0.5, (a + b) * 0.5), 2.0, 0],
 		[Vector2(a, (a + b) * 0.5 + 1.0), 2.0, 199],

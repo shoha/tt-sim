@@ -59,7 +59,7 @@ const LEVEL_QUANTUM_M := 0.05
 ## share of the brush radius of the frames' capsules (with_capsule()): 2 %, 6 cm on a 3 m brush, a
 ## quarter of the document's 0.25 m sample step.
 const MERGE_SHARE := 0.02
-## A frame's capsule continues the last one when it starts within this of its end (map metres: the
+## A frame's capsule continues the last one when it starts within this of its end (map meters: the
 ## floats are stored at single precision), and adds nothing when it also ends there.
 const LINK_M := 0.001
 
@@ -94,7 +94,7 @@ func _terra() -> TerraEditor:
 # ============================================================================
 
 
-## A river release (TerraEditor.river): `line` world XZ, `half_widths` world metres (one for all
+## A river release (TerraEditor.river): `line` world XZ, `half_widths` world meters (one for all
 ## points works), depth class `depth`. The new primitive's id, or -1 (last_refusal says why; ""
 ## for a line too short to carve, which makes nothing).
 func add_river(line: PackedVector2Array, half_widths: PackedFloat32Array, depth: int) -> int:
@@ -164,7 +164,7 @@ static func drawn_river_data(
 
 
 ## The most reaches the derive can make of a river along `points` (map XZ) over ground heights
-## `ground` (map metres, one per point): no more than one per MIN_REACH_M of length plus the
+## `ground` (map meters, one per point): no more than one per MIN_REACH_M of length plus the
 ## shorter head and tail, nor than one per smallest step (REACH_DEAD_BAND_M less a lattice step)
 ## of the running drop plus a fall and the end. Pure.
 static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) -> int:
@@ -180,7 +180,7 @@ static func reach_bound(points: PackedVector2Array, ground: PackedFloat32Array) 
 
 
 ## The hints a river released along `points` (map XZ as drawn, half-widths `widths`, ground heights
-## `ground`, map metres, one per point) raises on `doc` as it stands before the add (card
+## `ground`, map meters, one per point) raises on `doc` as it stands before the add (card
 ## terraform-p2-gaps, GAP-W1): the off plan's end decisions (WaterPorts.end_decision, worded by
 ## WaterHints.plan_hints) at the two ends in flow order (a line drawn uphill is turned round,
 ## WaterFallPlan.is_uphill, as the derive turns it), the head's level its ground and the tail's the
@@ -419,7 +419,7 @@ func _land(stroke: Dictionary, removed: Array[int], outline: PackedVector2Array)
 	return _land_edits(changes, POND_LABEL if stroke.kind == "pond" else ERASE_LABEL)
 
 
-## Applies `changes` as one gesture labelled `label`. True when it changed anything.
+## Applies `changes` as one gesture labeled `label`. True when it changed anything.
 func _land_edits(changes: Array[Dictionary], label: String) -> bool:
 	var te := _terra()
 	if changes.is_empty() or te == null or te.session() == null:

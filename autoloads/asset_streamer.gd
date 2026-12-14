@@ -273,7 +273,7 @@ func cancel_download(key: String) -> bool:
 	var download: Dictionary = _client_downloads[key]
 	_client_downloads.erase(key)
 	_send_cancel(download)
-	print("AssetStreamer: Cancelled %s" % key)
+	print("AssetStreamer: Canceled %s" % key)
 	_process_request_queue()
 	return true
 

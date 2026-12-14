@@ -5,7 +5,7 @@ extends GutTest
 ## (tools/export_core_structures.gd) from its own in-process copy, and a build must not depend on
 ## the order of the builds before it or on the state the process starts in. Three causes were
 ## found: a `--script` main script that compiles before the autoloads exist (StructureGeometry's
-## `textured` initialiser never ran: nine houses at ten times the triangles); the exporter pinning
+## `textured` initializer never ran: nine houses at ten times the triangles); the exporter pinning
 ## a prop at the style's default footprint instead of the served one (yard_gate); and nothing
 ## comparing the two. docs/systems/structures.md "Determinism".
 

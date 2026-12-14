@@ -3,7 +3,7 @@ extends GutTest
 ## The pure parts of how buildings follow the wind (utils/structure_wind.gd) and the windmill node
 ## that uses them (scenes/terrain/mill_motion.gd). Topic wind_c; docs/systems/wind.md "Phase (c)".
 
-const CENTRE := Vector3(0.2, 0.0, 1.0)
+const CENTER := Vector3(0.2, 0.0, 1.0)
 
 
 func _dir(deg: float) -> Vector3:
@@ -18,36 +18,36 @@ func test_wrap_angle_crosses_plus_minus_180() -> void:
 
 func test_cap_offset_is_clamped_to_the_cone_for_every_wind_direction() -> void:
 	for deg in range(0, 360, 5):
-		var offset := StructureWind.mill_cap_offset(_dir(float(deg)), CENTRE)
+		var offset := StructureWind.mill_cap_offset(_dir(float(deg)), CENTER)
 		assert_true(absf(offset) <= StructureWind.MILL_CONE_RAD + 0.0001, "wind %d" % deg)
 
 
 func test_cap_follows_the_wind_inside_the_cone_and_holds_the_edge_outside() -> void:
-	# A wind blowing straight away from the centre bearing faces the cap exactly onto the centre.
-	assert_almost_eq(StructureWind.mill_cap_offset(-CENTRE, CENTRE), 0.0, 0.0001)
-	# 20 degrees round from the centre bearing: follows.
-	var from_dir := Basis(Vector3.UP, deg_to_rad(20.0)) * CENTRE.normalized()
+	# A wind blowing straight away from the center bearing faces the cap exactly onto the center.
+	assert_almost_eq(StructureWind.mill_cap_offset(-CENTER, CENTER), 0.0, 0.0001)
+	# 20 degrees round from the center bearing: follows.
+	var from_dir := Basis(Vector3.UP, deg_to_rad(20.0)) * CENTER.normalized()
 	assert_almost_eq(
-		absf(StructureWind.mill_cap_offset(-from_dir, CENTRE)), deg_to_rad(20.0), 0.0001
+		absf(StructureWind.mill_cap_offset(-from_dir, CENTER)), deg_to_rad(20.0), 0.0001
 	)
 	# 120 degrees round, either way: pinned at the edge, with the sign of the side.
-	var left := Basis(Vector3.UP, deg_to_rad(120.0)) * CENTRE.normalized()
-	var right := Basis(Vector3.UP, deg_to_rad(-120.0)) * CENTRE.normalized()
-	var a := StructureWind.mill_cap_offset(-left, CENTRE)
-	var b := StructureWind.mill_cap_offset(-right, CENTRE)
+	var left := Basis(Vector3.UP, deg_to_rad(120.0)) * CENTER.normalized()
+	var right := Basis(Vector3.UP, deg_to_rad(-120.0)) * CENTER.normalized()
+	var a := StructureWind.mill_cap_offset(-left, CENTER)
+	var b := StructureWind.mill_cap_offset(-right, CENTER)
 	assert_almost_eq(absf(a), StructureWind.MILL_CONE_RAD, 0.0001)
 	assert_almost_eq(absf(b), StructureWind.MILL_CONE_RAD, 0.0001)
 	assert_lt(a * b, 0.0, "opposite sides")
-	assert_eq(StructureWind.mill_cap_offset(Vector3.ZERO, CENTRE), 0.0, "no wind, no turn")
+	assert_eq(StructureWind.mill_cap_offset(Vector3.ZERO, CENTER), 0.0, "no wind, no turn")
 
 
 func test_cap_offset_has_no_jump_across_the_back_of_the_wind() -> void:
-	# Sweeping the wind through the direction opposite the cone's centre: the offset flips from one
+	# Sweeping the wind through the direction opposite the cone's center: the offset flips from one
 	# edge to the other only there (the clamp), and is continuous elsewhere.
-	var previous := StructureWind.mill_cap_offset(_dir(0.0), CENTRE)
+	var previous := StructureWind.mill_cap_offset(_dir(0.0), CENTER)
 	var jumps := 0
 	for deg in range(1, 361):
-		var offset := StructureWind.mill_cap_offset(_dir(float(deg)), CENTRE)
+		var offset := StructureWind.mill_cap_offset(_dir(float(deg)), CENTER)
 		if absf(offset - previous) > 0.3:
 			jumps += 1
 		previous = offset
@@ -111,7 +111,7 @@ func test_mill_eases_and_stills() -> void:
 	for i in 600:
 		pivot.step_wind(0.05, storm, 0.0)
 	assert_almost_eq(pivot.spin_rate(), 0.0, 0.001, "motion 0 stills the sails")
-	assert_almost_eq(pivot.cap_offset(), 0.0, 0.001, "and rests the cap on the centre bearing")
+	assert_almost_eq(pivot.cap_offset(), 0.0, 0.001, "and rests the cap on the center bearing")
 	var spin := pivot.spin()
 	pivot.step_wind(0.5, storm, 0.0)
 	assert_almost_eq(pivot.spin(), spin, 0.001)

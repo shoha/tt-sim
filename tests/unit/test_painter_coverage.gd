@@ -127,7 +127,7 @@ func test_plank_houses_are_less_honey_than_their_fences() -> void:
 		var boards := PainterSheet.tone_lch(sheet, mood, PainterBuildings.HOUSE_WOOD_FROM, 40.0)
 		var house := PainterBuildings.house_wood_middle(sheet, mood, 40.0)
 		assert_lt(house.y, honey.y, "%s: less chroma than the honey" % mood)
-		assert_gt(house.y, minf(boards.y, honey.y) - 1e-5, "%s: no greyer than the boards" % mood)
+		assert_gt(house.y, minf(boards.y, honey.y) - 1e-5, "%s: no grayer than the boards" % mood)
 		assert_lt(absf(house.x - boards.x), absf(honey.x - boards.x) + 1e-5, mood)
 	var host := PainterBuildings.new()
 	host.applied = {"sheet": "core", "mood": "summer", "elevation": 40.0}
@@ -181,7 +181,7 @@ func test_a_crossings_stone_is_a_darker_quieter_wall_stone_in_every_mood() -> vo
 			assert_lt(tone.y, wall.y + 0.0001, "%s %.0f: no more chroma" % [mood, elevation])
 			assert_gt(tone.x, 0.1, "%s %.0f: not black" % [mood, elevation])
 	var summer := PainterBuildings.crossing_tone(sheet, "summer", 60.0)
-	assert_lt(summer.x, 0.68, "summer's crossing stone is a mid grey, not a cream")
+	assert_lt(summer.x, 0.68, "summer's crossing stone is a mid gray, not a cream")
 
 
 func test_the_crossing_stone_ramp_differs_from_the_wall_stone_ramp() -> void:

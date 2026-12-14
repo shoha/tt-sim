@@ -19,7 +19,7 @@ uniform bool ground_grid = false;
 uniform sampler2DArray grid_h2 : filter_nearest, repeat_disable;
 uniform sampler2DArray grid_rf : filter_nearest, repeat_disable;
 uniform int grid_tiles_x = 1;
-// The derive grid: samples per axis, metres between samples, sample 0's map position.
+// The derive grid: samples per axis, meters between samples, sample 0's map position.
 uniform ivec2 grid_size = ivec2(1);
 uniform vec2 grid_step = vec2(0.125);
 uniform vec2 grid_origin = vec2(0.0);

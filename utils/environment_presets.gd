@@ -48,7 +48,7 @@ const PROPERTY_DEFAULTS = {
 ##   panorama         res:// path of the 1024x512 EXR (VRAM compressed on import)
 ##   tile / preview   PNGs painted by tools/curate_skies.gd for the Sky pane
 ##   sun_azimuth_deg  brightest column above the horizon, panorama frame
-##   energy           PanoramaSkyMaterial.energy_multiplier (exposure normalised)
+##   energy           PanoramaSkyMaterial.energy_multiplier (exposure normalized)
 ## Add a sky by adding a manifest entry, running tools/curate_skies.gd, and pasting
 ## the printed entry here plus a tile in SkyPane.SKY_TILES.
 const SKY_PRESETS = {
@@ -80,7 +80,7 @@ const SKY_PRESETS = {
 	},
 	"overcast":
 	{
-		"description": "Flat grey overcast, shadowless and even",
+		"description": "Flat gray overcast, shadowless and even",
 		"sky_top_color": Color(0.45, 0.47, 0.52),
 		"sky_horizon_color": Color(0.58, 0.6, 0.63),
 		"ground_bottom_color": Color(0.25, 0.25, 0.25),
@@ -150,7 +150,7 @@ const SKY_PRESETS = {
 		"sky_horizon_color": Color(0.05, 0.05, 0.12),
 		"ground_bottom_color": Color(0.01, 0.01, 0.02),
 		"ground_horizon_color": Color(0.03, 0.04, 0.06),
-		# The Sky card tile's own gradient (SwatchTextures.sky_gradient): the in-play colours
+		# The Sky card tile's own gradient (SwatchTextures.sky_gradient): the in-play colors
 		# above read as a missing picture in the card, so the tile lifts them to a deep,
 		# saturated blue of the same hue.
 		"tile_top_color": Color(0.1, 0.1, 0.34),
@@ -408,7 +408,7 @@ const PRESETS = {
 		"glow_intensity": 0.6,
 		"glow_strength": 1.2,
 		"glow_bloom": 0.15,
-		# The wide, additive glow's wash is stronger and greyer per unit of bloom (EnvironmentGlow):
+		# The wide, additive glow's wash is stronger and grayer per unit of bloom (EnvironmentGlow):
 		# 0.38 matches the old glow's red wash on a map without fire (card fire-prod-c5c).
 		"glow_bloom_scale": 0.38,
 	},
@@ -429,7 +429,7 @@ const PRESETS = {
 		"glow_intensity": 0.7,
 		"glow_strength": 1.3,
 		"glow_bloom": 0.2,
-		# Scaled as hell's (else the wash turns the frame milky grey-green, the pond loses its
+		# Scaled as hell's (else the wash turns the frame milky gray-green, the pond loses its
 		# blue): 0.31 matches the old glow on a map without fire (card fire-prod-c5c).
 		"glow_bloom_scale": 0.31,
 	},
@@ -532,7 +532,7 @@ static func create_sky_from_preset(preset_name: String) -> Sky:
 
 
 ## Build a Sky from one SKY_PRESETS-shaped entry. A panorama that cannot be loaded
-## (missing file, headless import not run) falls back to the gradient colours and
+## (missing file, headless import not run) falls back to the gradient colors and
 ## warns once per path so a broken asset is visible without spamming.
 static func create_sky_from_config(config: Dictionary) -> Sky:
 	var sky := Sky.new()
@@ -617,7 +617,7 @@ static func get_preset_group(preset_name: String) -> String:
 
 
 ## Readable picker label: "" is the map's own lighting, otherwise the key with
-## underscores replaced and words capitalised ("outdoor_day" -> "Outdoor Day").
+## underscores replaced and words capitalized ("outdoor_day" -> "Outdoor Day").
 static func display_name(preset_name: String) -> String:
 	if preset_name.is_empty():
 		return "Map defaults"

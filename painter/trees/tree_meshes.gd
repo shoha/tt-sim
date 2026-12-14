@@ -32,7 +32,7 @@ static var _cache: Dictionary = {}
 ## The block-in's sphere block of `count` spheres (cached; the tree's sphere is ELL_SEGS x ELL_RINGS
 ## and its x and z are inflated by ELL_FIT, see PainterTreePack). A bush's cell instances fewer and
 ## rounder ones (PainterTrees.BUSH_ELL_PER_INST, BUSH_SEGS x BUSH_RINGS): one pad of a bush spans a
-## metre or two, and the tree's 8 x 5 sphere showed its faces there as straight-edged lit bands
+## meter or two, and the tree's 8 x 5 sphere showed its faces there as straight-edged lit bands
 ## (painter-bushes verdict, tokens_20).
 static func block(count: int = PainterTreePack.ELL_PER_INST, bush: bool = false) -> ArrayMesh:
 	var key := "block%d%s" % [count, "b" if bush else ""]

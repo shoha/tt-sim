@@ -146,6 +146,6 @@ func _mesh(kind: String, role: String, shade: float) -> Dictionary:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(0, 1, 0), Vector3(1, 1, 0)])
-	var grey := Color(shade, shade, shade)
-	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([grey, grey])
+	var gray := Color(shade, shade, shade)
+	arrays[Mesh.ARRAY_COLOR] = PackedColorArray([gray, gray])
 	return {"kind": kind, "role": role, "arrays": arrays, "tags": PackedInt32Array([-1, -1])}

@@ -307,7 +307,7 @@ static func _plateaus(terra: TerraDoc, doc: MapDocument, hint: Dictionary, base:
 	var reach := StartingLandform.half_extent(doc) * 1.5
 	for k in range(plateaus.size() - 1, -1, -1):
 		var plateau: Dictionary = plateaus[k]
-		var centre: Vector2 = plateau.centre
+		var center: Vector2 = plateau.center
 		var half_size: Vector2 = plateau.half_size
 		var radius := maxf(float(plateau.corner), HeightBrush.tier_span(tier))
 		var target := base + float(plateau.level) * tier
@@ -316,7 +316,7 @@ static func _plateaus(terra: TerraDoc, doc: MapDocument, hint: Dictionary, base:
 		var dabs := PackedFloat32Array()
 		for s in spines + 1:
 			var v := -across + 2.0 * across * s / spines
-			var top := centre + normal * v + dir * (half_size.x - radius)
+			var top := center + normal * v + dir * (half_size.x - radius)
 			var outline := top + dir * radius
 			top += dir * wobble * noise.get_noise_2d(outline.x, outline.y)
 			# From the downhill end back uphill, as far as the map (or the box) reaches.
@@ -359,17 +359,17 @@ static func _lake(
 		made.append("lake")
 
 
-## `outline` (a closed loop about `centre`) with a ring of `ring` about `islet` cut out of it by
+## `outline` (a closed loop about `center`) with a ring of `ring` about `islet` cut out of it by
 ## a slit from the loop's point nearest the islet's bearing (the pond's inside test leaves the
 ## ring dry; the slit's two sides coincide).
 static func _round_islet(
-	outline: PackedVector2Array, centre: Vector2, islet: Vector2, ring: float
+	outline: PackedVector2Array, center: Vector2, islet: Vector2, ring: float
 ) -> PackedVector2Array:
-	var bearing := (islet - centre).angle()
+	var bearing := (islet - center).angle()
 	var best := 0
 	for k in outline.size():
-		if absf(angle_difference((outline[k] - centre).angle(), bearing)) < absf(
-			angle_difference((outline[best] - centre).angle(), bearing)
+		if absf(angle_difference((outline[k] - center).angle(), bearing)) < absf(
+			angle_difference((outline[best] - center).angle(), bearing)
 		):
 			best = k
 	var out := PackedVector2Array()

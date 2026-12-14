@@ -421,7 +421,7 @@ bool Ctx::spaced_survives(LiveField &field, const List &cands, int c_) {
 	if (known) {
 		return *known != 0;
 	}
-	List first = higher_neighbours(field, cands[c_], cands[c_ + 1], cands[c_ + 2], id);
+	List first = higher_neighbors(field, cands[c_], cands[c_ + 1], cands[c_ + 2], id);
 	if (first.empty()) {
 		memo.set(id, 1);
 		return true;
@@ -442,12 +442,12 @@ bool Ctx::spaced_survives(LiveField &field, const List &cands, int c_) {
 		bool pushed = false;
 		while (pos < lists[top].size()) {
 			const List &list = lists[top];
-			int64_t neighbour = (int64_t)list[pos + 3];
-			const uint8_t *decided = memo.find(neighbour);
+			int64_t neighbor = (int64_t)list[pos + 3];
+			const uint8_t *decided = memo.find(neighbor);
 			if (!decided) {
 				positions[top] = pos;
-				List next = higher_neighbours(field, list[pos], list[pos + 1], list[pos + 2], neighbour);
-				ids.push_back(neighbour);
+				List next = higher_neighbors(field, list[pos], list[pos + 1], list[pos + 2], neighbor);
+				ids.push_back(neighbor);
 				lists.push_back(std::move(next));
 				positions.push_back(0);
 				pushed = true;
@@ -470,7 +470,7 @@ bool Ctx::spaced_survives(LiveField &field, const List &cands, int c_) {
 	return *memo.find(id) != 0;
 }
 
-List Ctx::higher_neighbours(LiveField &field, double x, double z, double priority, int64_t id) {
+List Ctx::higher_neighbors(LiveField &field, double x, double z, double priority, int64_t id) {
 	double spacing = field.plan->spacing;
 	double reach = spacing * spacing;
 	double size = field.plan->bucket;

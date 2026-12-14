@@ -115,9 +115,9 @@ func test_material_params_are_typed_and_split() -> void:
 
 ## Card 3c: round 20's probes set the light reference, the tuft reference and the accent tint
 ## on the ground and the grass (spatial materials) as a Color, which Godot converts from sRGB to
-## linear there; the bake (canvas) and the rim colour (a plain vector) took their values raw.
+## linear there; the bake (canvas) and the rim color (a plain vector) took their values raw.
 ## Parity with round 20's frames needs the same values on the GPU.
-func test_spatial_colours_reach_the_gpu_as_round_20s_did() -> void:
+func test_spatial_colors_reach_the_gpu_as_round_20s_did() -> void:
 	var look := _look(_fixture().ground_look)
 	var ref := Color(0.2711, 0.3928, 0.0485)
 	# What round 20's grass and ground got for grassland's reference (logged in the 3c run).
@@ -139,7 +139,7 @@ func test_spatial_colours_reach_the_gpu_as_round_20s_did() -> void:
 	assert_almost_eq(tables.look_accent_tint[0].y, tint.y, 1e-6, "the accent tint converted")
 	assert_almost_eq(tables.look_accent_tint[0].x, 1.0, 1e-6, "white stays white")
 	var rim: Array = tinted.rim.color_linear
-	assert_almost_eq(tables.look_rim_color[0].x, float(rim[0]), 1e-6, "the rim colour raw")
+	assert_almost_eq(tables.look_rim_color[0].x, float(rim[0]), 1e-6, "the rim color raw")
 
 
 func test_a_biome_without_a_look_leaves_every_gate_off() -> void:
@@ -295,16 +295,16 @@ func test_the_mass_collect_skips_painted_trees_with_the_same_sums() -> void:
 	tree.free()
 
 
-## A grass rule with `keep_colour` (a rosette) is never bound to the zone tuft colour; the other
+## A grass rule with `keep_color` (a rosette) is never bound to the zone tuft color; the other
 ## grass rules of the biome are.
-func test_a_keep_colour_grass_rule_is_not_bound_to_the_tuft_colour() -> void:
+func test_a_keep_color_grass_rule_is_not_bound_to_the_tuft_color() -> void:
 	PaletteLibrary.clear_cache()
 	var palette: Dictionary = PaletteLibrary.get_palette().duplicate(true)
 	for biome: Dictionary in palette.biomes:
 		if biome.id == ZONED[0]:
 			biome["species"] = [
 				{"key": "tuft", "kind": "grass", "assets": ["tuft_asset"]},
-				{"key": "rosette", "kind": "grass", "keep_colour": true, "assets": ["rosette_asset"]},
+				{"key": "rosette", "kind": "grass", "keep_color": true, "assets": ["rosette_asset"]},
 				{"key": "oak", "kind": "tree", "assets": ["oak_asset"]},
 			]
 	PaletteLibrary._palettes[PaletteLibrary.DEFAULT_ROOT] = palette
@@ -319,11 +319,11 @@ func test_a_keep_colour_grass_rule_is_not_bound_to_the_tuft_colour() -> void:
 	PaletteLibrary.clear_cache()
 
 
-func test_the_palette_keeps_keep_colour_and_defaults_it_off() -> void:
+func test_the_palette_keeps_keep_color_and_defaults_it_off() -> void:
 	PaletteLibrary.clear_cache()
 	for rule in PaletteLibrary.species(ZONED[0]):
-		assert_true(rule.has("keep_colour"), "every validated rule carries the flag")
-		assert_typeof(rule.keep_colour, TYPE_BOOL)
+		assert_true(rule.has("keep_color"), "every validated rule carries the flag")
+		assert_typeof(rule.keep_color, TYPE_BOOL)
 	PaletteLibrary.clear_cache()
 
 

@@ -1,10 +1,10 @@
 extends GutTest
 
-## FireFires' placement (fewer, bigger fires): a centre tops its CENTRE_REACH neighbourhood and
-## no two centres stand within it; every burning flames-band point is covered by a centre or
+## FireFires' placement (fewer, bigger fires): a center tops its CENTER_REACH neighborhood and
+## no two centers stand within it; every burning flames-band point is covered by a center or
 ## stands a straggler or climbs to one; blaze points stand FireField's own flames at
 ## SIM_BLAZE_SCALE with a SIM_BLAZE_SHARE width; sizes stay in range and the rasters' reach
-## (FireField.HEAT_GROW) covers the largest fire's; neighbouring blocks' windows agree on every
+## (FireField.HEAT_GROW) covers the largest fire's; neighboring blocks' windows agree on every
 ## point both decide.
 
 
@@ -39,8 +39,8 @@ func _ragged(cells: int = 30) -> MapDocument:
 	return doc
 
 
-## The window, scores, centres and cover of `block`, and its own lattice range:
-## {"window", "score", "centre", "covered", "first", "end"}.
+## The window, scores, centers and cover of `block`, and its own lattice range:
+## {"window", "score", "center", "covered", "first", "end"}.
 func _decide(doc: MapDocument, block: Vector2i) -> Dictionary:
 	var rect := MaskStroke.block_rect(doc, block)
 	var step := doc.sample_step()
@@ -52,12 +52,12 @@ func _decide(doc: MapDocument, block: Vector2i) -> Dictionary:
 	var end := Vector2i(ceili(high.x / s), ceili(high.y / s))
 	var window := FireField.LatticeWindow.new(doc, first, end, FireFires.MARGIN)
 	var score := FireFires.scores(window)
-	var centre := FireFires.centres(window, score)
-	var covered := FireFires.covers(window, score, centre)
+	var center := FireFires.centers(window, score)
+	var covered := FireFires.covers(window, score, center)
 	return {
 		"window": window,
 		"score": score,
-		"centre": centre,
+		"center": center,
 		"covered": covered,
 		"first": first,
 		"end": end
@@ -68,9 +68,9 @@ func _blocks(doc: MapDocument) -> Array[Vector2i]:
 	return FireField.blocks_of(doc, Rect2i(0, 0, doc.samples_x(), doc.samples_z()))
 
 
-func test_a_centre_tops_its_neighbourhood() -> void:
+func test_a_center_tops_its_neighborhood() -> void:
 	var doc := _ragged()
-	var r := FireFires.CENTRE_REACH
+	var r := FireFires.CENTER_REACH
 	var spots: Array[Vector2i] = []
 	for block in _blocks(doc):
 		var d := _decide(doc, block)
@@ -79,10 +79,10 @@ func test_a_centre_tops_its_neighbourhood() -> void:
 		for iz in range(d.first.y, d.end.y):
 			for ix in range(d.first.x, d.end.x):
 				var i := window.index(ix, iz)
-				if not d.centre[i]:
+				if not d.center[i]:
 					continue
 				spots.append(Vector2i(ix, iz))
-				assert_gte(score[i], 0.0, "a centre burns")
+				assert_gte(score[i], 0.0, "a center burns")
 				for dz in range(-r, r + 1):
 					for dx in range(-r, r + 1):
 						if (dx != 0 or dz != 0) and dx * dx + dz * dz <= r * r + 1:
@@ -115,8 +115,8 @@ func test_every_burning_flames_point_is_covered_or_climbs_to_a_straggler() -> vo
 				if FireFires.tops_uncovered(window, score, covered, i):
 					stragglers += 1
 					continue
-				# An uncovered point that does not top its neighbours has a higher uncovered
-				# burning neighbour, so a climb ends on a straggler.
+				# An uncovered point that does not top its neighbors has a higher uncovered
+				# burning neighbor, so a climb ends on a straggler.
 				var higher := false
 				for j in [i - window.width - 1, i - window.width, i - window.width + 1, i - 1]:
 					higher = higher or (score[j] >= 0.0 and not covered[j] and score[j] >= score[i])
@@ -141,7 +141,7 @@ func test_blaze_points_stand_shrunk_and_widened_flames() -> void:
 	for iz in range(d.first.y, d.end.y):
 		for ix in range(d.first.x, d.end.x):
 			var i := window.index(ix, iz)
-			assert_eq(d.score[i], -1.0, "a blaze point is never a centre")
+			assert_eq(d.score[i], -1.0, "a blaze point is never a center")
 			var own := FireField._flame(doc.map_seed, FireField._key(ix, iz), window.heat[i], window, i)
 			var spot := Vector2(window.px[i], window.pz[i])
 			if own.is_empty():
@@ -201,7 +201,7 @@ func test_sizes_stay_in_range() -> void:
 	assert_gte(feet, FireFires.spill_m() + FireField.HEAT_STEP_M, "and every foot's heat read")
 
 
-func test_neighbouring_blocks_agree() -> void:
+func test_neighboring_blocks_agree() -> void:
 	var doc := _ragged()
 	var compared := 0
 	for pair in [[Vector2i(1, 1), Vector2i(2, 1)], [Vector2i(2, 2), Vector2i(2, 3)]]:
@@ -209,8 +209,8 @@ func test_neighbouring_blocks_agree() -> void:
 		var two := _decide(doc, pair[1])
 		var w1: FireField.LatticeWindow = one.window
 		var w2: FireField.LatticeWindow = two.window
-		# Every point both windows see: the same score; a centre where both see its whole
-		# neighbourhood, the cover where both see its centres' neighbourhoods.
+		# Every point both windows see: the same score; a center where both see its whole
+		# neighborhood, the cover where both see its centers' neighborhoods.
 		var lo := w1.origin.max(w2.origin)
 		var hi := (w1.origin + _span(w1)).min(w2.origin + _span(w2))
 		for iz in range(lo.y, hi.y):
@@ -218,9 +218,9 @@ func test_neighbouring_blocks_agree() -> void:
 				var i := w1.index(ix, iz)
 				var j := w2.index(ix, iz)
 				assert_eq(one.score[i], two.score[j])
-				var reach := FireFires.CENTRE_REACH
+				var reach := FireFires.CENTER_REACH
 				if _inside(w1, ix, iz, reach) and _inside(w2, ix, iz, reach):
-					assert_eq(one.centre[i], two.centre[j], "centre at %d, %d" % [ix, iz])
+					assert_eq(one.center[i], two.center[j], "center at %d, %d" % [ix, iz])
 					compared += 1
 				reach += FireFires.COVER_REACH
 				if _inside(w1, ix, iz, reach) and _inside(w2, ix, iz, reach):

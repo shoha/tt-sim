@@ -21,19 +21,19 @@ const NODE_NAME := "AuthoredWalls"
 ## Set on every stone wall's collision body: the wall's id.
 const WALL_META := &"tt_wall"
 const STONE_NORMAL_SCALE := 0.8
-## What a textured wall's tint is lifted by over the rock's mean colour (judged beside the
+## What a textured wall's tint is lifted by over the rock's mean color (judged beside the
 ## boulders).
 const WALL_MASONRY_LIFT := Color(1.25, 1.3, 1.35)
 ## Per rock surface, a stronger lift (the basalt cliff's mean is near black and blue).
 const WALL_MASONRY_LIFTS := {"cliff_basalt": Color(2.0, 1.9, 1.55)}
-## The masonry tile is shown this much larger than baked: stones as big as the modelled ones.
+## The masonry tile is shown this much larger than baked: stones as big as the modeled ones.
 const MASONRY_SCALE_UP := 1.5
 ## A wall's masonry is lifted and warmed over a stepping stone's tint: its flat-shaded faces, the
 ## block shade and the dark foot average well under the palette boulders' value, and the cliff
-## surfaces read blue-grey beside their warm rocks (judged on alpine, badlands and forest, side by
+## surfaces read blue-gray beside their warm rocks (judged on alpine, badlands and forest, side by
 ## side with the boulders, 2026-10-27).
 const WALL_STONE_TINT := Color(1.2, 1.2, 1.17)
-## The cold biomes' basalt cliff is near black and blue; their boulders are olive grey. The
+## The cold biomes' basalt cliff is near black and blue; their boulders are olive gray. The
 ## badlands' sandstone reads pink beside their golden boulders.
 const WALL_SURFACE_TINTS := {
 	"cliff_basalt": Color(1.95, 1.85, 1.45), "cliff_sandstone": Color(1.3, 1.27, 1.06)
@@ -311,7 +311,7 @@ static func _body(faces: PackedVector3Array, wall_id: int) -> StaticBody3D:
 	return body
 
 
-## Panes and door leaves: the vertex colour as a flat painted tone, seen from both sides and
+## Panes and door leaves: the vertex color as a flat painted tone, seen from both sides and
 ## unshaded, settled toward the sky (StructureMaterials.pane, as AuthoredStructures draws them).
 func _glass_material() -> Material:
 	if _materials.has("glass"):
@@ -356,7 +356,7 @@ func _stone_material(style: String) -> Material:
 	return material
 
 
-## The baked masonry set (MasonryTextures) tinted by the style's rock colour: UVs are metres, the
+## The baked masonry set (MasonryTextures) tinted by the style's rock color: UVs are meters, the
 ## tile 3 by 1.2 m, the normal map and the joints' occlusion from the bake.
 func _masonry_material(style: String) -> Material:
 	var key := "masonry:" + style

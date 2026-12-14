@@ -28,7 +28,7 @@ extends RefCounted
 ## under its depth); new water's surface stands at its level and draws nothing until it comes. A
 ## held frame never starts an arrival: what it changes shows its new level at once (hold()), so the
 ## water follows the hand as before, and a rise in flight elsewhere goes on. The buried ring round
-## new water carries its wet neighbour's rise, so the blend toward the shore stays under the bed
+## new water carries its wet neighbor's rise, so the blend toward the shore stays under the bed
 ## until the front reaches it. first_t is when a landing's first new water shows: the stroke's
 ## preview and the hide of the plants in it wait for it (PainterWaterField.waiting).
 
@@ -72,7 +72,7 @@ const HELD_MIN_M := 0.005
 
 const _PENDING := -2.0
 const _UNTIMED := -1.0
-## The neighbours' offsets: the first four the sides, all eight with the corners.
+## The neighbors' offsets: the first four the sides, all eight with the corners.
 const _DX: Array[int] = [1, -1, 0, 0, 1, -1, 1, -1]
 const _DZ: Array[int] = [0, 0, 1, -1, 1, 1, -1, -1]
 
@@ -144,7 +144,7 @@ func reach(changed: Rect2i) -> Rect2i:
 
 ## Puts the ghosts into `f` (the worker's clone of the field, just before its meshes and textures
 ## are built): each ghost is wet by GHOST_DEPTH with its surface at its sink level, and each dry
-## neighbour without a surface gets one SINK_M under its own bed, so the mesh draws the ghost's
+## neighbor without a surface gets one SINK_M under its own bed, so the mesh draws the ghost's
 ## cells. Returns what it overwrote, for restore().
 @warning_ignore("integer_division")
 func patch(f: WaterField) -> Dictionary:
@@ -584,7 +584,7 @@ func _fit(grid: Vector2i) -> void:
 
 
 ## The delays of the arriving samples without a flow coordinate (`delay` _PENDING): outward from
-## where each is fed, by the distance in metres to the nearest sample it is fed at, the farthest
+## where each is fed, by the distance in meters to the nearest sample it is fed at, the farthest
 ## taking SPREAD_S (at least MIN_SPEED_MPS). A body fed by nothing fills by depth (_fill_by_depth).
 ## The distance is straight-line to that source, carried through the body: a count of grid steps
 ## (the rings of a breadth-first walk) draws its front as a diamond, whose straight sides the
@@ -597,7 +597,7 @@ func _spread_still(
 	var nz := f.size.y
 	var depth := f.depth
 	# Per sample: the time its source starts from, its source (-1: not reached) and the distance to
-	# it in metres.
+	# it in meters.
 	var base := PackedFloat32Array()
 	base.resize(nx * nz)
 	base.fill(0.0)
@@ -679,9 +679,9 @@ func _fill_by_depth(f: WaterField, body: PackedInt32Array, delay: PackedFloat32A
 	knots[bands] = sorted[0]
 	var half := 0.5 * (n - 1) / bands
 	for k in range(1, bands):
-		var centre := float(k) * (n - 1) / bands
-		var lo := maxi(0, roundi(centre - half))
-		var hi := mini(n - 1, roundi(centre + half))
+		var center := float(k) * (n - 1) / bands
+		var lo := maxi(0, roundi(center - half))
+		var hi := mini(n - 1, roundi(center + half))
 		var sum := 0.0
 		for r in range(lo, hi + 1):
 			sum += sorted[n - 1 - r]
@@ -728,8 +728,8 @@ func _body(
 
 
 ## From `front` (each its own source, `dist` 0) through the pending samples, by all eight
-## neighbours in breadth-first order: a sample takes the source of the neighbour that puts it
-## nearest (straight-line metres to that source) and that source's base, and passes it on, so a
+## neighbors in breadth-first order: a sample takes the source of the neighbor that puts it
+## nearest (straight-line meters to that source) and that source's base, and passes it on, so a
 ## lone source fills in circles and several in the shape of the nearest one. Returns every sample
 ## reached, `front` first.
 @warning_ignore("integer_division")
@@ -778,8 +778,8 @@ func _reach(
 
 
 ## The buried samples round the arriving ones (the mesh's ring: no depth, a surface height) carry
-## the largest rise and the latest start of their wet neighbours, so the shader's blend toward the
-## shore holds the water under the bed until the front has reached every neighbour (a ring left at
+## the largest rise and the latest start of their wet neighbors, so the shader's blend toward the
+## shore holds the water under the bed until the front has reached every neighbor (a ring left at
 ## no rise would draw a sliver of the shore before its water).
 @warning_ignore("integer_division")
 func _sink_ring(f: WaterField, arriving: PackedInt32Array) -> void:

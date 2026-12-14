@@ -151,7 +151,7 @@ static func _field(node_name: String, at: Vector3) -> MeshInstance3D:
 	return node
 
 
-## A flat one-surface slab `size` metres on X and Z, its own mesh, a green material.
+## A flat one-surface slab `size` meters on X and Z, its own mesh, a green material.
 static func _ground(node_name: String, size: Vector2, at: Vector3) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = node_name

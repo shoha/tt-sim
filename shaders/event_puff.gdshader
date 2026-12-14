@@ -3,8 +3,8 @@ shader_type spatial;
 // a splash where a bridge's plank meets the water. Painterly rather than particulate: a few
 // large luminous shapes with a lobed soft edge (seeded per puff by INSTANCE_CUSTOM.x, so no two
 // are the same), lighter on top as if lit from above with a cool shade underneath (pale blue
-// under white spray, a soft lilac grey under dust: a painted shadow, not a grey one), unshaded
-// so the colour stays bright in shade. Colour and alpha come from the per-instance colour.
+// under white spray, a soft lilac gray under dust: a painted shadow, not a gray one), unshaded
+// so the color stays bright in shade. Color and alpha come from the per-instance color.
 //
 // INSTANCE_CUSTOM: x the seed, y the shape (a blob's or plume's length over its width; a
 // ring's hole as a share of its radius), z the kind (EventPuffs.Kind: blob, plume, ring), w
@@ -20,39 +20,39 @@ shader_type spatial;
 // faint wash. Each melts into whatever it touches (a proximity fade on the depth buffer)
 // instead of cutting a hard line across it.
 //
-// Fire's flames and embers are luminous, not lit: no shade underneath, their colour running
-// from the instance colour at the rim through amber to a pale gold core. A flame stands on its
+// Fire's flames and embers are luminous, not lit: no shade underneath, their color running
+// from the instance color at the rim through amber to a pale gold core. A flame stands on its
 // base as a plume does: three tongues in flat bands, either banded tongues (flame_banded: the
 // fire's noise sways them and cuts them into crisp stepped bands, and erodes them as they age,
 // the rule the fire's smoke breaks up by, fire_noise.gdshaderinc) or the painted flipbook
-// (FlameAtlas), its frames cross-faded on the shader's clock. Both are seeded, so neighbours
+// (FlameAtlas), its frames cross-faded on the shader's clock. Both are seeded, so neighbors
 // never lick together. A crown flame is the same tongues tucked into a burning crown: barely
 // drawn toward the camera, so the leaf cards in front of it hide part of it, melting into them
 // over a shorter depth, and banded red, orange and a narrow amber heart with no pale core, so
 // nothing on a crown burns brighter than the ground ring's hot band. An ember is a small spark
 // with a soft halo that flickers. (A fire's smoke is fire_smoke.gdshader's.)
 //
-// Colours here and in the instance colours are linear, so they show far lighter than their
+// Colors here and in the instance colors are linear, so they show far lighter than their
 // numbers: a mid value (0.4) shows pale, which is why the first fire's amber and lilac read as
-// cream and pink mist. The fire's are picked as the colour they should show through the
+// cream and pink mist. The fire's are picked as the color they should show through the
 // scene's filmic tonemap, which shows a low value lighter still than raising it to 1/2.2 does
 // (0.05 shows about 0.31, 0.15 about 0.54).
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled;
 
 uniform sampler2D depth_texture : hint_depth_texture, filter_linear;
-// Metres over which a puff fades into the surface behind it.
+// Meters over which a puff fades into the surface behind it.
 uniform float proximity_fade = 0.6;
 // How far toward the camera a standing puff is drawn, as a share of its half length.
 uniform float toward_camera = 1.0;
 // The shade's tint under the lit top: cool, so a shaded underside reads as a painted shadow; a
-// clear pale blue under water, a light lilac under dust (a deeper one read as grey smoke over
+// clear pale blue under water, a light lilac under dust (a deeper one read as gray smoke over
 // the grass in the round 4 look).
 const vec3 SHADE_DUST = vec3(0.86, 0.82, 0.9);
 const vec3 SHADE_WATER = vec3(0.6, 0.75, 0.97);
 // Water's soft rim: bluer and clearer than its body, so a plume glows from inside instead of
 // sitting flat as a white cut-out.
 const vec3 RIM_WATER = vec3(0.72, 0.86, 1.0);
-// A fire's colours inward from the instance colour at its rim: amber (shows 1, 0.6, 0.15),
+// A fire's colors inward from the instance color at its rim: amber (shows 1, 0.6, 0.15),
 // then a pale gold core (shows 1, 0.9, 0.55).
 const vec3 FIRE_AMBER = vec3(1.0, 0.325, 0.015);
 const vec3 FIRE_CORE = vec3(1.0, 0.79, 0.27);
@@ -63,7 +63,7 @@ const float FLAME = 3.0;
 const float EMBER = 4.0;
 const float CROWN_FLAME = 5.0;
 // A crown flame: how far toward the camera it is drawn (a share of toward_camera) and the depth
-// it melts into the leaf cards over (a share of proximity_fade); its bands (the rim colour,
+// it melts into the leaf cards over (a share of proximity_fade); its bands (the rim color,
 // then orange from CROWN_BANDS.x of its depth, a narrow amber heart from CROWN_BANDS.y).
 const float CROWN_TOWARD = 0.25;
 const float CROWN_MELT = 0.4;
@@ -75,8 +75,8 @@ const vec3 CROWN_AMBER = vec3(1.0, 0.25, 0.012);
 uniform sampler2D flame_atlas : filter_linear, repeat_disable;
 const float FLAME_FRAMES = 4.0;
 const float FLAME_FPS = 7.0;
-// The banded flame instead of the flipbook: three tongues (centre x, height, width as shares of
-// the quad), swaying on the fire's noise, cut into flat stepped bands (the rim colour, amber,
+// The banded flame instead of the flipbook: three tongues (center x, height, width as shares of
+// the quad), swaying on the fire's noise, cut into flat stepped bands (the rim color, amber,
 // gold, a pale core) at FLAME_BANDS of their depth, eroded by the shared rule from
 // FLAME_ERODE_FROM of their life (a flame's age rides in INSTANCE_CUSTOM.w).
 uniform bool flame_banded = false;
@@ -139,17 +139,17 @@ void vertex() {
 		vec2 up = (VIEW_MATRIX * vec4(MODEL_MATRIX[1].xyz, 0.0)).xy;
 		up = length(up) > 1e-4 ? normalize(up) : vec2(0.0, 1.0);
 		vec2 right = vec2(up.y, -up.x);
-		vec3 centre = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
+		vec3 center = (VIEW_MATRIX * vec4(MODEL_MATRIX[3].xyz, 1.0)).xyz;
 		// A plume stands on its point, a flame on its base.
 		bool crown = is_kind(puff_kind, CROWN_FLAME);
 		float lift = is_kind(puff_kind, PLUME) || is_kind(puff_kind, FLAME) || crown ? 0.5 : 0.0;
-		centre.xy += up * length_m * lift;
-		centre.z += toward_camera * (crown ? CROWN_TOWARD : 1.0) * 0.5 * max(scale, length_m);
+		center.xy += up * length_m * lift;
+		center.z += toward_camera * (crown ? CROWN_TOWARD : 1.0) * 0.5 * max(scale, length_m);
 		MODELVIEW_MATRIX = mat4(
 			vec4(right * scale, 0.0, 0.0),
 			vec4(up * length_m, 0.0, 0.0),
 			vec4(0.0, 0.0, scale, 0.0),
-			vec4(centre, 1.0)
+			vec4(center, 1.0)
 		);
 		float half_y = 0.5 * (abs(right.y) * scale + abs(up.y) * length_m);
 		lit_y = (VERTEX.x * right.y * scale + VERTEX.y * up.y * length_m) / max(half_y, 1e-4);
@@ -165,10 +165,10 @@ void fragment() {
 	float edge = 1.0 + 0.09 * sin(3.0 * a + puff_seed * 6.283) + 0.05 * sin(5.0 * a + puff_seed * 17.0);
 	float inner = mix(0.44, 0.58, puff_bold) * edge;
 	float shape;
-	// Fire's kinds: how hot this fragment is (0 its rim colour, 1 FIRE_CORE).
+	// Fire's kinds: how hot this fragment is (0 its rim color, 1 FIRE_CORE).
 	float heat = -1.0;
 	bool crown = is_kind(puff_kind, CROWN_FLAME);
-	// A crown flame's colour, when it is one (its bands are its own, not heat's).
+	// A crown flame's color, when it is one (its bands are its own, not heat's).
 	vec3 crown_fire = vec3(-1.0);
 	if (crown && flame_banded) {
 		float inside = banded_flame(UV, puff_seed, puff_bold);
@@ -202,7 +202,7 @@ void fragment() {
 		float arcs = 0.65 + 0.35 * sin(4.0 * a + puff_seed * 11.0);
 		shape = band * arcs + 0.2 * (1.0 - smoothstep(0.0, hole, r));
 	} else if (is_kind(puff_kind, PLUME)) {
-		// A column: a round head (a circle in metres, whatever the column's height), sides
+		// A column: a round head (a circle in meters, whatever the column's height), sides
 		// narrowing to the foot like a sheet of water flung up, and a foot that melts into the
 		// water. Straight sides read as fingers in the round 4 look.
 		float head = min(1.0, 1.0 / max(puff_shape, 0.05));

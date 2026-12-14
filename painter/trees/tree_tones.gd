@@ -1,6 +1,6 @@
 class_name PainterTreeTones
 extends RefCounted
-## The painted trees' colours and stroke manner as the two textures the tree shaders read
+## The painted trees' colors and stroke manner as the two textures the tree shaders read
 ## (docs/systems/painter.md "Trees"). Pure static functions over a compiled sheet
 ## (PainterSheet.load_sheet) and tree_roles.json (each species' role props as the painterspike
 ## sheet resolved them, and that sheet's world defaults).
@@ -20,12 +20,12 @@ extends RefCounted
 ## (painter-winter-trees; 0 in leaf), and an evergreen row's settle is times the sheet's
 ## needle-snow.
 ##
-## Colours follow the sheet. A species keeps its own colour (the spike's tuned birch, oak,
+## Colors follow the sheet. A species keeps its own color (the spike's tuned birch, oak,
 ## spruce, ...), moved by how far the sheet's role at the level's mood and sun stands from the
-## spike world's colour of that role (SPIKE_ROLE, the one the species were tuned against):
+## spike world's color of that role (SPIKE_ROLE, the one the species were tuned against):
 ## lightness and chroma by their ratio (so a dark mood narrows the species' spread rather than
 ## pushing the darkest to black; a chroma gain above 1 by its square root, so a pale birch does
-## not go neon), hue the short way round, by less as the sheet's colour greys.
+## not go neon), hue the short way round, by less as the sheet's color grays.
 ## So the species never share one green, and each moves the way the sheet moves the plants.
 ##
 ## The ramp. A species keeps its own shade depth and lit numbers, moved by the sheet's ramp
@@ -35,7 +35,7 @@ extends RefCounted
 ## as rich, keyframed by the sun so a low sun gilds a crown's lit side; its shade
 ## `crown-shade-lift` less deep), a stem's (bark, trim) the mood's `shade-hue` with
 ## `bark-shade-pull` and `-keep`, its depth `bark-shade-lift` less. painter-a2a3 found the spike's
-## per-species pulls (oak 1.1, world 1.0, toward 305) cancelling a green crown's chroma to grey
+## per-species pulls (oak 1.1, world 1.0, toward 305) canceling a green crown's chroma to gray
 ## and swinging brown bark to maroon; the prototype's crowns shade to a deep teal green, and its
 ## stems (painter-a2a4) shade to their own warm brown a step under the lit side.
 
@@ -50,7 +50,7 @@ const GROUND_ROW := 1
 const ROLE_NAMES: Array[String] = [
 	"leaf", "bark", "stone", "wall", "roof", "trim", "ground", "deposit", "evergreen"
 ]
-## The sheet role each tree role follows, and the spike world colour it was tuned against.
+## The sheet role each tree role follows, and the spike world color it was tuned against.
 const SHEET_ROLE := {"leaf": "leaf", "bark": "bark", "trim": "bark", "evergreen": "needle"}
 const SPIKE_ROLE := {"leaf": "--leaf", "bark": "--bark", "trim": "--bark", "evergreen": "--needle"}
 ## The sheet prefix of each tree role's shade numbers (a crown's or a stem's).
@@ -60,7 +60,7 @@ const HUE_CHROMA := 0.04
 ## The share of crown-lit-pull a conifer's needles take (painter-trees-polish: a dark, low-chroma
 ## needle turned fully toward the dusk sun's hue read as a flat khaki slab).
 const NEEDLE_LIT_SHARE := 0.5
-## The sheet keyframe the species' own colours stand for.
+## The sheet keyframe the species' own colors stand for.
 const REFERENCE := {"mood": "summer", "elevation": 60.0}
 const SHAPE_KEYS: Array[String] = [
 	"shade-hue", "shade-pull", "shade-depth", "lit-hue", "lit-pull", "lit-lift"
@@ -180,7 +180,7 @@ static func bake(sheet: Dictionary, mood: String, elevation: float) -> Dictionar
 			var spike := PainterSheet.parse_color(str(world.get(SPIKE_ROLE[tag], "")))
 			lch = _moved(lch, spike, PainterSheet.tone_lch(sheet, mood, SHEET_ROLE[tag], elevation))
 			if tag == "leaf" and bush:
-				# A bush's leaf is the sheet's bush (bush_ramp's colour: the leaf a step deeper and
+				# A bush's leaf is the sheet's bush (bush_ramp's color: the leaf a step deeper and
 				# quieter), so it sits under the crowns in their family in every mood.
 				lch = _bush_lch(sheet, mood, elevation)
 				# A species' own step off the sheet's bush (a field's hedge: deeper and cooler; none
@@ -242,7 +242,7 @@ static func _variant_strength(
 ## PainterTones.steps; painter-winter-trees subtracted the lift, and the kept clumps' shade halves
 ## read as near-black dabs, oak #070304) by the sheet's `dry-shade-lift`, and its warm hue: its own
 ## chroma by `dry-shade-keep`, the pull to the crowns' shade hue by `dry-shade-pull` (the crown's
-## keep and pull greyed it to mauve, oak #504749). Each by `leaf-turn` (pure).
+## keep and pull grayed it to mauve, oak #504749). Each by `leaf-turn` (pure).
 static func _dry_shape(
 	shape: Dictionary, sheet: Dictionary, mood: String, elevation: float
 ) -> Dictionary:
@@ -260,7 +260,7 @@ static func _dry_shape(
 
 
 ## A species leaf `own` (tuned against the spike's leaf `spike`) as a dry leaf of the sheet's
-## `dry` colour: lightness and chroma by the species' ratio to the spike's leaf (chroma by its
+## `dry` color: lightness and chroma by the species' ratio to the spike's leaf (chroma by its
 ## square root), the hue the dry leaf's turned by the leaf role's `dry-turn` (degrees: a birch's
 ## or willow's goes golden, an oak's stays russet, a rowan's goes red) (pure).
 static func _dried(own: Vector3, spike: Vector3, dry: Vector3, turn: float) -> Vector3:
@@ -319,7 +319,7 @@ static func _bush_dried(
 	return PainterSheet.lerp_lch(lch, dried, share)
 
 
-## A bush's leaf colour (OKLCH): the sheet's leaf at `bush-value` of its lightness and `bush-chroma`
+## A bush's leaf color (OKLCH): the sheet's leaf at `bush-value` of its lightness and `bush-chroma`
 ## of its chroma.
 static func _bush_lch(sheet: Dictionary, mood: String, elevation: float) -> Vector3:
 	var leaf := PainterSheet.tone_lch(sheet, mood, "leaf", elevation)
@@ -330,7 +330,7 @@ static func _bush_lch(sheet: Dictionary, mood: String, elevation: float) -> Vect
 	)
 
 
-## The deposit's style: the spike world's deposit colour and ramp.
+## The deposit's style: the spike world's deposit color and ramp.
 static func _deposit(world: Dictionary) -> Dictionary:
 	var out := world.duplicate()
 	out["color"] = world.get("deposit-color", "oklch(0.925 0.020 240)")
@@ -360,7 +360,7 @@ static func _shape(props: Dictionary, world: Dictionary) -> Dictionary:
 	return out
 
 
-## A species colour `lch`, tuned against the spike world's `spike`, moved as the sheet's role
+## A species color `lch`, tuned against the spike world's `spike`, moved as the sheet's role
 ## `now` stands from it (pure).
 static func _moved(lch: Vector3, spike: Vector3, now: Vector3) -> Vector3:
 	var l_ratio := now.x / spike.x if spike.x > 0.001 else 1.0

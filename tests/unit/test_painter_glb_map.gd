@@ -112,7 +112,7 @@ func test_a_grown_tree_stands_as_tall_as_the_mesh_it_replaces() -> void:
 	)
 
 
-func test_a_prop_surface_takes_its_role_from_its_names_then_its_colour() -> void:
+func test_a_prop_surface_takes_its_role_from_its_names_then_its_color() -> void:
 	var white := Color(0.9, 0.9, 0.9)
 	assert_eq(PainterGlbRoles.prop_role("House_Roof", "House", white, false), "roof-clay")
 	assert_eq(

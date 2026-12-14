@@ -1,6 +1,6 @@
 class_name SteamNetConfig
 
-## Global Steam networking settings the game applies once Steam is initialised, before any
+## Global Steam networking settings the game applies once Steam is initialized, before any
 ## connection exists.
 ##
 ## Steam sends each connection at about 256 KB/s by default, so a 13 MB (compressed) level

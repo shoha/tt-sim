@@ -769,7 +769,7 @@
 				"charred": false,
 				"water": ""
 			},
-			"keep_colour": true,
+			"keep_color": true,
 			"key": "sprig",
 			"near": [],
 			"pattern": {

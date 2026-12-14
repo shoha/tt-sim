@@ -2,7 +2,7 @@ class_name CollapseMode
 extends BrushMode
 
 ## The Drop bridge preset's gestures on the play brush (EventPresets): hovering outlines the
-## bridge under the pointer in the presets' ochre (TINT, ToppleMode's ring colour: both events
+## bridge under the pointer in the presets' ochre (TINT, ToppleMode's ring color: both events
 ## undo, so neither wears the danger confirm's madder, UI_TASTE C5), a thin chalk edge just
 ## inside the ochre (EDGE: the ochre alone vanished over a warm plank deck in daylight), and
 ## "Drop bridge" in a glass chip under the outline's lowest point, as Topple's chip sits under
@@ -21,7 +21,7 @@ const TINT := ToppleMode.TINT
 const EDGE := ThemeColors.CHALK
 const EDGE_INSET_M := 0.1
 const EDGE_PX := 1.25
-## The small ring's colour over a crossing that does not fall (cool: it only says what is).
+## The small ring's color over a crossing that does not fall (cool: it only says what is).
 const REFUSED_TINT := ThemeColors.CHALK_SOFT
 const RING_M := 0.4
 const RING_SEGMENTS := 24
@@ -56,7 +56,7 @@ static func pill_text(crossing: Crossing) -> String:
 	return DROP if crossing.is_deck() else NOT_A_BRIDGE
 
 
-## The small ring's colour over `crossing` (null: off any crossing): the presets' ochre, or
+## The small ring's color over `crossing` (null: off any crossing): the presets' ochre, or
 ## REFUSED_TINT over a crossing that does not fall. Pure.
 static func ring_tint(crossing: Crossing) -> Color:
 	return REFUSED_TINT if crossing != null and not crossing.is_deck() else TINT

@@ -14,7 +14,7 @@ extends RefCounted
 ## TT_RIVER_PROFILE=0 and TT_RIVER_SNAP=0 turn them off at start for A/B films, and set_enabled() /
 ## set_snap() flip them from a render job, a test or a probe.
 
-## The foam a full pool carries at its centre (the field's energy, 0..1).
+## The foam a full pool carries at its center (the field's energy, 0..1).
 const POOL_WHITE := 0.95
 ## Card river-snap2: the snapped fall's switches (native terra_stages.h SNAP_*, the same bits).
 ## SNAP_ON the snapped fall; each rule adds to it: SNAP_EDGE the brink on the ledge's edge line

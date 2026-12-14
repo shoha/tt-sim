@@ -39,7 +39,7 @@ const SNAP_STEP := 90.0
 const TURN_SECONDS := 0.35
 ## The steepest slope an eased turn has, as a multiple of its mean speed (smoothstep: 1.5).
 const EASE_PEAK := 1.5
-## Never divide the vertical pan by less than this fraction of a metre of rise per metre.
+## Never divide the vertical pan by less than this fraction of a meter of rise per meter.
 const MIN_BACK_Y := 0.2
 ## How far in front of the near plane a line is cut when part of it is behind the camera.
 const FRONT_CLIP_M := 0.02
@@ -84,7 +84,7 @@ static func holder_basis(yaw_deg: float) -> Basis:
 
 
 ## `position` turned about the vertical axis through `pivot` by `delta_deg`, its height kept.
-## The rotation of a holder about the ground point under the screen centre: its basis turns by
+## The rotation of a holder about the ground point under the screen center: its basis turns by
 ## the same angle, and the pivot stays where it is on the screen.
 static func rotate_about_pivot(position: Vector3, pivot: Vector3, delta_deg: float) -> Vector3:
 	var turn := Basis(Vector3.UP, deg_to_rad(delta_deg))
@@ -146,7 +146,7 @@ static func clamp_pitch(pitch_deg: float) -> float:
 	return clampf(pitch_deg, MIN_PITCH, TOP_DOWN_PITCH)
 
 
-## The elevation in degrees of a camera whose back axis rises `back_y` per metre.
+## The elevation in degrees of a camera whose back axis rises `back_y` per meter.
 static func pitch_of_back_y(back_y: float) -> float:
 	return rad_to_deg(asin(clampf(back_y, -1.0, 1.0)))
 
@@ -312,17 +312,17 @@ static func turn_hint(brush_owns_keys: bool) -> Dictionary:
 	}
 
 
-## Metres across the view per screen pixel for an orthographic camera of `size` metres spanning
+## Meters across the view per screen pixel for an orthographic camera of `size` meters spanning
 ## `extent_px` pixels (the viewport height for KEEP_HEIGHT, its width for KEEP_WIDTH). Pure.
-static func ortho_metres_per_pixel(size: float, extent_px: float) -> float:
+static func ortho_meters_per_pixel(size: float, extent_px: float) -> float:
 	if extent_px <= 0.0:
 		return 0.0
 	return size / extent_px
 
 
-## Metres across the view per screen pixel for a perspective camera of field of view `fov_deg`
-## (across `extent_px` pixels, as Camera3D.fov is) at `distance` metres from the eye. Pure.
-static func perspective_metres_per_pixel(
+## Meters across the view per screen pixel for a perspective camera of field of view `fov_deg`
+## (across `extent_px` pixels, as Camera3D.fov is) at `distance` meters from the eye. Pure.
+static func perspective_meters_per_pixel(
 	fov_deg: float, distance: float, extent_px: float
 ) -> float:
 	if extent_px <= 0.0:
@@ -330,18 +330,18 @@ static func perspective_metres_per_pixel(
 	return 2.0 * maxf(distance, 0.0) * tan(deg_to_rad(fov_deg) * 0.5) / extent_px
 
 
-## Metres across the view (on a plane facing the camera) per screen pixel at the screen centre,
+## Meters across the view (on a plane facing the camera) per screen pixel at the screen center,
 ## for either projection: the orthographic `size` (depth independent, `distance` is ignored) or a
-## perspective camera's fov at `distance` metres from the eye. `viewport_px` is the viewport the
+## perspective camera's fov at `distance` meters from the eye. `viewport_px` is the viewport the
 ## camera renders to; Camera3D.keep_aspect picks whether size and fov span its height or width.
-## Ground metres per pixel along the screen's vertical divide this by the sine of the pitch.
-static func metres_per_pixel(
+## Ground meters per pixel along the screen's vertical divide this by the sine of the pitch.
+static func meters_per_pixel(
 	camera: Camera3D, viewport_px: Vector2, distance: float = 0.0
 ) -> float:
 	var extent := viewport_px.x if camera.keep_aspect == Camera3D.KEEP_WIDTH else viewport_px.y
 	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
-		return perspective_metres_per_pixel(camera.fov, distance, extent)
-	return ortho_metres_per_pixel(camera.size, extent)
+		return perspective_meters_per_pixel(camera.fov, distance, extent)
+	return ortho_meters_per_pixel(camera.size, extent)
 
 
 ## Where `world_point` lands on the screen (viewport pixels), or null when it is behind the eye

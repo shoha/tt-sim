@@ -30,7 +30,7 @@ extends RefCounted
 ## redrew a bank bush from its new key's seed). A reload grows it from the new key's seed.
 ##
 ## Every value of a tree is its row's (PainterTreeSpecies: species, age, openness from the
-## document's biome density at the row, seed), so a peer grows the same tree. Colours are
+## document's biome density at the row, seed), so a peer grows the same tree. Colors are
 ## PainterTreeTones' (the sheet's, following the mood and the sun); the sun's direction is the
 ## foliage_sun global the shaders read, the wind tt-sim's globals.
 ##
@@ -41,7 +41,7 @@ extends RefCounted
 ## texel 3 w is 2). Bushes sit
 ## in cells of their own, BUSH_CELL_M wide, whose nodes instance smaller blocks (BUSH_ELL_PER_INST
 ## spheres, BUSH_SLOT_PER_INST stroke slots), so a bush does not pay for a tree's 64 slots; and no
-## tree lists a bush among its neighbouring forms.
+## tree lists a bush among its neighboring forms.
 
 ## Emitted when trees were installed or erased (the ground's contact occlusion follows it).
 signal changed
@@ -78,7 +78,7 @@ const LEVELS := 3
 ## near-neutral step, so a stem in its crown's shadow stays its own brown (painter-a2a4: a red-heavy
 ## 0.6/0.55/0.55 read dark chocolate under every crown).
 const BARK_CAST_TINT := Vector3(0.66, 0.66, 0.68)
-## A bush cell's width (metres) and its nodes' instance blocks (a bush is at most four pads and,
+## A bush cell's width (meters) and its nodes' instance blocks (a bush is at most four pads and,
 ## but for a very large one, ten slots of two roots: PainterTreeBush; painter-look-bushes).
 const BUSH_CELL_M := 15.0
 const BUSH_ELL_PER_INST := 4
@@ -428,7 +428,7 @@ func is_active() -> bool:
 
 
 ## Whether rows are still growing or waiting to be installed, or the tables have not caught up with
-## them (PainterTreeTables: the neighbour shading lags the trees by a few frames).
+## them (PainterTreeTables: the neighbor shading lags the trees by a few frames).
 func is_growing() -> bool:
 	return not _batches.is_empty() or _tables_host.is_busy()
 
@@ -506,7 +506,7 @@ func water_reached(grid: Object, box: Rect2) -> int:
 	return n
 
 
-## The seconds a tree the held water reaches at `depth` metres waits before it gives way: 0 at
+## The seconds a tree the held water reaches at `depth` meters waits before it gives way: 0 at
 ## WATER_STAGGER_DEPTH and deeper, WATER_STAGGER_S where the water only just covers it.
 static func water_delay(depth: float) -> float:
 	var deep := clampf(
@@ -882,7 +882,7 @@ func _install_tree(key: Vector3i, w: Dictionary, d: Dictionary, dirty: Dictionar
 
 ## Moves the drawn tree of `old` to key `to` at `pos` (the same XZ: its cell, row, grown shape and
 ## seed stay); its cell redraws, and the tables' next whole pass places its occluder (a patch now
-## would drop its neighbours' crowns for a few frames).
+## would drop its neighbors' crowns for a few frames).
 func _move_tree(old: Vector3i, to: Vector3i, pos: Vector3, dirty: Dictionary) -> void:
 	# (A copy: a tables pass in flight reads the old entry from its shallow copy of the trees.)
 	var t: Dictionary = (trees[old] as Dictionary).duplicate()
@@ -1198,7 +1198,7 @@ static func level_shown(lod: float, level: int) -> bool:
 	return absf(clampf(lod, 0.0, 2.0) - float(level)) < 0.999
 
 
-## The stroke level for an orthographic camera of `size` metres.
+## The stroke level for an orthographic camera of `size` meters.
 static func lod_for(size: float) -> float:
 	return 1.0 - log(maxf(size, 0.01) / HOME_SIZE) / log(2.0)
 

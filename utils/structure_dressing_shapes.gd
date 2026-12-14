@@ -88,13 +88,13 @@ const ICO_FACES := [
 ]
 
 
-## The point above the ground at `at`, `lift` metres up.
+## The point above the ground at `at`, `lift` meters up.
 static func on_ground(doc: MapDocument, at: Vector2, lift: float) -> Vector3:
 	return Vector3(at.x, ground_height(doc, at) + lift, at.y)
 
 
 ## The ground's height at `at` on the triangles the terrain mesh is drawn with (the bilinear
-## WaterGeometry.ground_at can sit a few centimetres off them on bumpy ground, which would bury a
+## WaterGeometry.ground_at can sit a few centimeters off them on bumpy ground, which would bury a
 ## patch laid a hand's breadth above it).
 static func ground_height(doc: MapDocument, at: Vector2) -> float:
 	return ScatterGenerator.triangle_height(
@@ -108,15 +108,15 @@ static func vary(color: Color, rng: Rng) -> Color:
 	return Color(color.r * tone, color.g * tone, color.b * tone * rng.between(0.95, 1.05))
 
 
-## A small tetrahedron, a bloom. Its normals point out from its centre (a round dab's), so a
+## A small tetrahedron, a bloom. Its normals point out from its center (a round dab's), so a
 ## painted yard draws it as a soft dot (painter_yard.gdshader cuts its outline round; card
 ## painter-buildings-fix4: face normals drew hard little pyramids).
-static func soup_dot(soup: Soup, centre: Vector3, radius: float, color: Color) -> void:
+static func soup_dot(soup: Soup, center: Vector3, radius: float, color: Color) -> void:
 	var corners := [
-		centre + Vector3(0.0, radius, 0.0),
-		centre + Vector3(radius, -radius * 0.6, radius * 0.6),
-		centre + Vector3(-radius, -radius * 0.6, radius * 0.6),
-		centre + Vector3(0.0, -radius * 0.6, -radius),
+		center + Vector3(0.0, radius, 0.0),
+		center + Vector3(radius, -radius * 0.6, radius * 0.6),
+		center + Vector3(-radius, -radius * 0.6, radius * 0.6),
+		center + Vector3(0.0, -radius * 0.6, -radius),
 	]
 	var faces := [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]]
 	for face: Array in faces:
@@ -125,9 +125,9 @@ static func soup_dot(soup: Soup, centre: Vector3, radius: float, color: Color) -
 		var c: Vector3 = corners[face[2]]
 		# Alpha 0.5 marks a bloom for the painted yard (the Classic material is opaque).
 		var tint := Color(color.r, color.g, color.b, 0.5)
-		# From a point a little off the centre, so the top's normal is not quite upright (an
+		# From a point a little off the center, so the top's normal is not quite upright (an
 		# upright normal marks a flat piece in the painted yard).
-		var from := centre + Vector3(radius, 0.0, radius) * 0.06
+		var from := center + Vector3(radius, 0.0, radius) * 0.06
 		soup.tri(
 			soup.vertex(a, (a - from).normalized(), tint),
 			soup.vertex(b, (b - from).normalized(), tint),
@@ -141,7 +141,7 @@ static func soup_vertex(soup: Soup, position: Vector3, color: Color) -> int:
 
 
 ## A squashed, jittered icosahedron part sunk in the ground: a painted bush or boulder. Vertex
-## colour darkens toward the ground and warms toward the top; `sink` is the share of its height
+## color darkens toward the ground and warms toward the top; `sink` is the share of its height
 ## below the ground (0.3 for a bush, 0.3 for a rock).
 static func blob(
 	soup: Soup,
@@ -157,9 +157,9 @@ static func blob(
 	blob_at(soup, Vector3(at.x, ground + ry * (1.0 - 2.0 * sink), at.y), rx, ry, color, rng)
 
 
-## The blob of `blob` centred at `centre` (a dome on a planter).
+## The blob of `blob` centered at `center` (a dome on a planter).
 static func blob_at(
-	soup: Soup, centre: Vector3, rx: float, ry: float, color: Color, rng: Rng
+	soup: Soup, center: Vector3, rx: float, ry: float, color: Color, rng: Rng
 ) -> void:
 	var spin := rng.between(0.0, TAU)
 	var cs := cos(spin)
@@ -168,7 +168,7 @@ static func blob_at(
 	for v: Vector3 in ICO_VERTS:
 		var d := Vector3(v.x * cs - v.z * sn, v.y, v.x * sn + v.z * cs)
 		var wobble := rng.between(0.88, 1.12)
-		var position := centre + Vector3(d.x * rx, d.y * ry, d.z * rx) * wobble
+		var position := center + Vector3(d.x * rx, d.y * ry, d.z * rx) * wobble
 		var normal := Vector3(d.x / rx, d.y / ry, d.z / rx).normalized()
 		var up := d.y * 0.5 + 0.5
 		var shade := lerpf(0.8, 1.2, up)
@@ -195,10 +195,10 @@ static func disc(
 		soup.tri(middle, ring[k], ring[(k + 1) % 6])
 
 
-## A log end on a vertical face: a hexagon at `centre` facing `normal`, spanned by `across`.
+## A log end on a vertical face: a hexagon at `center` facing `normal`, spanned by `across`.
 static func end_disc(
 	soup: Soup,
-	centre: Vector3,
+	center: Vector3,
 	normal: Vector3,
 	across: Vector2,
 	radius: float,
@@ -206,11 +206,11 @@ static func end_disc(
 	rng: Rng
 ) -> void:
 	var u := Vector3(across.x, 0.0, across.y)
-	var middle := soup.vertex(centre, normal, color.lightened(0.08))
+	var middle := soup.vertex(center, normal, color.lightened(0.08))
 	var ring := PackedInt32Array()
 	for k in 6:
 		var angle := TAU * float(k) / 6.0
-		var p := centre + (u * cos(angle) + Vector3.UP * sin(angle)) * radius
+		var p := center + (u * cos(angle) + Vector3.UP * sin(angle)) * radius
 		ring.append(soup.vertex(p, normal, vary(color, rng).darkened(0.05)))
 	for k in 6:
 		soup.tri(middle, ring[k], ring[(k + 1) % 6])
@@ -267,7 +267,7 @@ static func slab(
 	soup.tri(t0, t2, t3)
 
 
-## The mesh arrays pieces are added to (vertex, normal, colour, index).
+## The mesh arrays pieces are added to (vertex, normal, color, index).
 class Soup:
 	extends RefCounted
 	var _vertices := PackedVector3Array()

@@ -13,7 +13,7 @@ extends RefCounted
 ## this many degrees BELOW it. No allowance is added (ScatterPlan.SLOPE_ALLOWANCE_DEG is for the
 ## maximum only).
 const SLOPE_MIN_FADE_DEG := 5.0
-## The longest distance to water the `water_dist` axis tells apart, metres: the axis range's end
+## The longest distance to water the `water_dist` axis tells apart, meters: the axis range's end
 ## (LibraryContracts.RESPONSE_AXES) and the cap of the distance grid. A point farther from any
 ## water (or on a map with no water) reads exactly this, so a curve's last value applies beyond it.
 const WATER_DIST_MAX_M := 64.0
@@ -42,14 +42,14 @@ static func wet_sampler(doc: MapDocument) -> Callable:
 		return WaterDressing.sample(field, columns, rows, (p + half) / step).y
 
 
-## The `water_dist` axis' grid for `doc`: one float32 per sample, the Euclidean distance in metres
+## The `water_dist` axis' grid for `doc`: one float32 per sample, the Euclidean distance in meters
 ## from that sample to the nearest water sample (a sample under the water, on a riffle or a fall's
 ## face: WaterDressing's wet-line byte at 255), 0 on water itself (never negative: a rule on the
 ## water is already kept off it by the bed weight, and an emergent rule asks for 0), capped at
 ## WATER_DIST_MAX_M. Exact (DistanceField) over the water's bounding rect grown by the cap; outside
 ## it every sample is at the cap by construction. Empty when the document has no wet dressing.
 ## A pure function of the document's stored dressing, never of a scatter window, so a cell
-## generated alone, with neighbours or in the whole map reads the same grid. Cached by the
+## generated alone, with neighbors or in the whole map reads the same grid. Cached by the
 ## dressing's content (newest first, WATER_GRID_CACHE entries, behind a mutex: workers share it),
 ## so a document pays the transform once per water change, not once per job.
 static func water_distance_grid(doc: MapDocument) -> PackedFloat32Array:
@@ -124,7 +124,7 @@ static func _build_water_grid(
 	return grid
 
 
-## Callable(Vector2 map XZ) -> float: the distance to the nearest water in metres, bilinear on
+## Callable(Vector2 map XZ) -> float: the distance to the nearest water in meters, bilinear on
 ## water_distance_grid (the same filter as the wet sampler), WATER_DIST_MAX_M everywhere on a
 ## document with no water. The grid is built on the first call, so a job whose rules have no
 ## water_dist curve never pays for it.
@@ -162,7 +162,7 @@ static func sample_grid(grid: PackedFloat32Array, columns: int, rows: int, s: Ve
 
 ## The product of a plan entry's terrain response at `p`, 0..1, only ever lowering the keep: the
 ## slope minimum band, then the slope, height (the ground's world y), wet (the shore weight) and
-## water_dist (metres to the nearest water) curves, each a ScatterPlan.curve_value. `normal` is
+## water_dist (meters to the nearest water) curves, each a ScatterPlan.curve_value. `normal` is
 ## the ground normal when the slope maximum already fetched it, else Vector3.ZERO.
 static func keep(ctx: Dictionary, entry: Dictionary, p: Vector2, normal: Vector3) -> float:
 	var result := 1.0

@@ -5,7 +5,7 @@ extends RefCounted
 ## the open authoring document: a sloped map, a winding river in three flat reaches, a pond
 ## and a basin, carved crudely by owner (WaterMeshBuilder.sample_owners: each sample's bed is
 ## its highest body's), then refreshes terrain, plants and water the way an edit does.
-## Positions are map XZ metres. step.action:
+## Positions are map XZ meters. step.action:
 ##   build {slope, depths}       the test map above; depths = the three reaches' classes
 ##                               (default ["ankle", "waist", "deep"]). Logs bodies, levels,
 ##                               mesh size and the refresh's worker and swap times.
@@ -30,7 +30,7 @@ extends RefCounted
 ##                               bed, its extent, depths, and the points later steps can name
 ##                               as "found:deep", "found:shallow", "found:dry", "found:across_a"
 ##                               and "found:across_b" (any point field takes them).
-##   look {at}                   pans the camera so the screen centre looks at `at`, the zoom
+##   look {at}                   pans the camera so the screen center looks at `at`, the zoom
 ##                               ease ended first; a framing step (`frames_view`).
 ## P4-3, through the AuthoringEditor water API (the carve, dressing and plants as an edit
 ## makes them):
@@ -395,7 +395,7 @@ static func _build(base: Node, step: Dictionary) -> String:
 			var p := doc.sample_to_world(Vector2(x, z))
 			heights[doc.sample_index(x, z)] -= slope * p.x
 	doc.heights = heights
-	# Three reaches of the river over the sloped ground, each flat at its lowest centreline
+	# Three reaches of the river over the sloped ground, each flat at its lowest centerline
 	# ground less the freeboard (WaterGeometry.reach_level).
 	var line := PackedVector2Array()
 	for p in RIVER:
@@ -545,7 +545,7 @@ static func _points_of(value: Variant) -> PackedVector2Array:
 	return out
 
 
-## Tilts the open document's ground by `slope` metres per metre along `axis` (map XZ), as a
+## Tilts the open document's ground by `slope` meters per meter along `axis` (map XZ), as a
 ## one-shot edit refreshed like an undo (terrain, collision, plants), so a river drawn across
 ## it splits into reaches.
 static func _tilt(base: Node, slope: float, axis: Vector2) -> String:
@@ -803,7 +803,7 @@ static func _check(base: Node) -> String:
 	)
 
 
-## Along every river's course, every `every` metres: the ground, the water level there (the
+## Along every river's course, every `every` meters: the ground, the water level there (the
 ## per-sample levels the surface is built from) and the depth; one line per body.
 static func _profile(base: Node, every: float) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")

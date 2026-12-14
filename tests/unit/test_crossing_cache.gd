@@ -62,7 +62,7 @@ func _stones(editor: AuthoringEditor, x: float = 7.0) -> int:
 	return editor.crossings.place(Crossing.Kind.STONES, Vector3(x, 0, -1), Vector3(x, 0, 1))
 
 
-## A Raise stroke centred at world `at`.
+## A Raise stroke centered at world `at`.
 func _raise(editor: AuthoringEditor, at: Vector3, radius: float, seconds: float) -> void:
 	assert_true(editor.begin_height_stroke(HeightBrush.RAISE))
 	editor.stroke_dab(at, at, radius, seconds)
@@ -436,7 +436,7 @@ func test_undo_and_redo_through_restore_rebuild_the_followed_crossing_once() -> 
 	var stones := _stones(editor)
 	var stones_node := node.get_crossing_node(stones)
 	var before := _doc.crossing(plank).copy()
-	# The bank under the plank's end rises half a metre: it follows, re-anchored (P4b-2).
+	# The bank under the plank's end rises half a meter: it follows, re-anchored (P4b-2).
 	_set_bank(0.5)
 	var record := editor.crossings.follow(Rect2(-2.5, 1.5, 5, 3.5))
 	assert_false(record.is_empty(), "the plank moved")

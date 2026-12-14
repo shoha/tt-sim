@@ -8,11 +8,11 @@ extends RefCounted
 ## (PainterTreeRows.tables) is GDScript over every drawn tree, 19 to 48 ms a call at 300 trees, and
 ## the trees asked for one on every landing frame and every install frame. Now update() patches each
 ## tree installed since the last pass started (note()) with its own role rows (variant 0) and
-## occluder and no neighbour crowns (the shader stops at the first -1), uploads that at once, and
+## occluder and no neighbor crowns (the shader stops at the first -1), uploads that at once, and
 ## asks for a whole pass on the WorkerThreadPool over a shallow copy of the trees (one pass at a
 ## time, the latest wins). A pass that lands re-patches the trees installed while it ran, and a
 ## change meanwhile starts one more, so the tables once settled equal a whole build. A new tree
-## draws toned from its first frame and gains its neighbours' shading a few frames later. A change
+## draws toned from its first frame and gains its neighbors' shading a few frames later. A change
 ## of the table's size (more rows than lines) builds whole on the main thread, as does finish().
 ##
 ## The main thread never waits for a pass that has not run (the PainterZoneMaps rule, b54cbfbe):
@@ -126,7 +126,7 @@ func _build_now(want_lines: int) -> void:
 	_upload()
 
 
-## Each tree installed since the pass started: its own role rows and occluder, no neighbours.
+## Each tree installed since the pass started: its own role rows and occluder, no neighbors.
 func _patch_since() -> void:
 	for key: Vector3i in _since:
 		var t: Dictionary = _trees.get(key, {})

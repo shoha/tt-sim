@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Play together card (PlayTogetherCard): at rest the seam is centred and nothing is
+## The Play together card (PlayTogetherCard): at rest the seam is centered and nothing is
 ## picked; hovering a face swings the seam away from it; the pill is one focus stop where Left
 ## and Right pick a face (and on an end face let focus move on); Accept presses (pad A too);
 ## Join opens in place with the field editing, and Esc, pad B or the disc goes back; a join
@@ -42,7 +42,7 @@ func _settle() -> void:
 		tween.custom_step(5.0)
 
 
-func test_at_rest_the_seam_is_centred_and_both_faces_show() -> void:
+func test_at_rest_the_seam_is_centered_and_both_faces_show() -> void:
 	var card := _card()
 	assert_eq(card.eyebrow.text, PlayTogetherCard.EYEBROW)
 	assert_eq(card.eyebrow.theme_type_variation, &"Eyebrow")
@@ -207,7 +207,7 @@ func test_a_join_submits_locks_and_fails_in_place() -> void:
 	assert_false(card.status_row.visible, "typing clears the error")
 	card.show_connecting()
 	card.close_join()
-	assert_signal_emitted(card, "join_cancelled")
+	assert_signal_emitted(card, "join_canceled")
 	assert_false(card.busy)
 
 

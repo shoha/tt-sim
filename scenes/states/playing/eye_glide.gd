@@ -11,7 +11,7 @@ extends RefCounted
 ## Each frame the glide writes the camera's world pose, field of view, near and far, the fog
 ## offset EyeSky adds to its begin and end (so the fog is measured from the pivot, not from a
 ## camera 974 m away). The sun's shadow distance follows by itself: MapViewFit.follow fits it to
-## the camera as it stands, and the camera is the glide's. There is no fade to the fog colour in
+## the camera as it stands, and the camera is the glide's. There is no fade to the fog color in
 ## the middle (owner verdict EN2, 2026-11-03): the straight path passes through whatever stands
 ## between the home camera and the pivot.
 ##
@@ -72,8 +72,8 @@ func fraction() -> float:
 
 
 ## Start a glide on `camera`. `home_basis` and `pivot` are the orbit camera's basis and the ground
-## point under its screen centre, `eye_basis` and `eye_position` the eye's pose, `view_height` the
-## orthographic view height (metres) the home picture frames, `lens` the eye's field of view.
+## point under its screen center, `eye_basis` and `eye_position` the eye's pose, `view_height` the
+## orthographic view height (meters) the home picture frames, `lens` the eye's field of view.
 ## The glide's first frame (the home picture going in, the eye going out) is written at once.
 func begin(camera: Camera3D, sky: EyeSky, entering: bool, anchors: Dictionary) -> void:
 	end()
@@ -106,7 +106,7 @@ func step(delta: float) -> bool:
 
 ## Hold the frame on screen now as a veil over the world (under the HUD) and dissolve it away over
 ## EyeGlideRig.VEIL_SECONDS: the glide's two ends switch between pictures that are the same but for
-## their haze (the orbit's grey skirt and sky against the eye's foot-coloured fog, and the shadows'
+## their haze (the orbit's gray skirt and sky against the eye's foot-colored fog, and the shadows'
 ## cascades), so the switch is covered by a dissolve of the last frame of the old view rather than
 ## a cut. Going in it is called with the last orbit frame, coming out with the last glide frame (the
 ## camera hardly moves in either, so nothing ghosts). Costs one read-back of the window. Returns

@@ -1,4 +1,4 @@
-"""Normalise Tabler SVG icons so Godot can tint them with modulate.
+"""Normalize Tabler SVG icons so Godot can tint them with modulate.
 
 Usage:
     python tools/normalize_icons.py SRC_DIR DEST_DIR [--suffix=-filled] NAME [NAME ...]
@@ -16,7 +16,7 @@ HITBOX = re.compile(r'<path[^>]*d="M0 0h24v24H0z"[^>]*/>')
 CLASS_ATTR = re.compile(r'\s+class="[^"]*"')
 
 
-def normalise(svg: str) -> str:
+def normalize(svg: str) -> str:
     svg = svg.replace("currentColor", "#ffffff")
     svg = HITBOX.sub("", svg)
     svg = CLASS_ATTR.sub("", svg)
@@ -45,7 +45,7 @@ def main(argv: list[str]) -> int:
             missing.append(name)
             continue
         target = dst / f"{name}{suffix}.svg"
-        target.write_text(normalise(source.read_text(encoding="utf-8")), encoding="utf-8")
+        target.write_text(normalize(source.read_text(encoding="utf-8")), encoding="utf-8")
         print(f"wrote {target}")
     if missing:
         print("missing:", " ".join(missing))

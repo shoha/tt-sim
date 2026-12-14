@@ -4,7 +4,7 @@ extends GutTest
 ## corpus"): every corpus map is built the way the Water tool builds it and its WaterField is read
 ## for what no render is needed to see. Hard rules: no NaN, the lateral coordinate inside the
 ## widest channel. Ratchets: the counts of discontinuities the corpus holds today (a stroke's
-## flow or lateral coordinate jumping between neighbouring samples, deep water standing beside dry
+## flow or lateral coordinate jumping between neighboring samples, deep water standing beside dry
 ## ground, the field's film and bridged runs) may fall, never rise; lower a number here when a
 ## change removes some. The path rules of card painter-water-paths are asserted per layout: the
 ## same drawing joins the same ends wherever and whenever it is drawn, a stream within its own
@@ -15,7 +15,7 @@ const Corpus := preload("res://tests/unit/water_corpus_cases.gd")
 
 ## Per map: [u_jumps, lat_jumps, perched, film_run, bridged_run, end_near_water] as of card
 ## painter-water-paths (2026-11-20), on the corpus as respaced by that card (cells 24 m apart, so
-## that no layout touches its neighbour). The same corpus on the code before the card: flat [2,
+## that no layout touches its neighbor). The same corpus on the code before the card: flat [2,
 ## 8, 0, 4, 12, 0], flat2 [0, 0, 0, 1, 0, 0], tilt [1, 14, 0, 3, 4, 0], steps [0, 0, 10, 0, 0, 1],
 ## steps_wide [0, 0, 2, 0, 2, 0]. What rose, and why it was accepted:
 ##  - flat: f_self_cross keeps its loop (a 32 m stroke was stored as its first 8 m), and a stroke

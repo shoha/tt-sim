@@ -102,7 +102,7 @@ public:
 	/// ScatterTerrain.wet_sampler: the shore weight (channel G) at the map position `p`, 0 on a
 	/// document with no wet dressing.
 	double wet_at(Vector2 p) const;
-	/// ScatterTerrain.water_dist_sampler: metres to the nearest water at the map position `p`,
+	/// ScatterTerrain.water_dist_sampler: meters to the nearest water at the map position `p`,
 	/// bilinear on the job's distance grid; WATER_DIST_MAX_M without one.
 	double water_dist_at(Vector2 p) const;
 
@@ -166,7 +166,7 @@ class Ctx {
 	bool evaluate(const Entry &entry, const List &cands, int c);
 	bool unfooted(Vector2 p, double radius) const;
 	bool spaced_survives(LiveField &field, const List &cands, int c);
-	List higher_neighbours(LiveField &field, double x, double z, double priority, int64_t id);
+	List higher_neighbors(LiveField &field, double x, double z, double priority, int64_t id);
 	Vector2 membership(int s, double x, double z, bool refine);
 	double proximity(const Relation &relation, double x, double z);
 	bool occupied(int field_index, double x, double z, double clearance);

@@ -3,10 +3,10 @@ extends SceneTree
 ## Curates the shipped HDRI skies from tools/skies_manifest.json. For each entry it
 ## writes assets/skies/<key>.exr (1024x512, Lanczos) with a VRAM-compressed import
 ## sidecar, <key>_preview.png (280x70, the full horizon band, tone-mapped with a display
-## exposure normalised per sky), measures the sun azimuth (brightest column above the
+## exposure normalized per sky), measures the sun azimuth (brightest column above the
 ## horizon) and an exposure multiplier that brings the sky band's mean luminance to the
 ## clear-day gradient's, then writes assets/skies/curation_report.json and prints
-## SKY_PRESETS entries and licence rows to paste. Idempotent; only touches assets/skies/.
+## SKY_PRESETS entries and license rows to paste. Idempotent; only touches assets/skies/.
 ## Run: godot --headless --editor --path . --script res://tools/curate_skies.gd --quit-after 3
 ## (--editor is required for Image.save_exr; --quit-after ends the editor process.)
 ##
@@ -28,7 +28,7 @@ const PREVIEW_HEIGHT := 70
 const PREVIEW_TOP := 0.20
 const PREVIEW_BOTTOM := 0.60
 ## The tile's window on the panorama: rows (fractions of its height; 0.5 is the horizon) and
-## columns (degrees wide, its centre this far past the sun's azimuth).
+## columns (degrees wide, its center this far past the sun's azimuth).
 ## SwatchTextures.SKY_TILE_WIDTH and SKY_TILE_HEIGHT (not referenced: SwatchTextures pulls in
 ## scripts that need the autoloads, which a --script run does not have).
 const TILE_WIDTH := 128
@@ -43,12 +43,12 @@ const TILE_CLEAR_LEVEL := 0.9
 const TILE_BRIGHTEST_SHARE := 0.92
 ## The tone curve's white point (extended Reinhard per channel).
 const TILE_WHITE := 4.0
-## Skies whose panorama carries too little colour for the tile to read as its word go through a
-## graduated colour filter, as on a camera lens, before exposure: each row is tinted from the
+## Skies whose panorama carries too little color for the tile to read as its word go through a
+## graduated color filter, as on a camera lens, before exposure: each row is tinted from the
 ## preset's sky_top_color at the top to its sky_horizon_color at the horizon (luminance kept),
 ## mixed in by this strength. Sunset's panorama is near neutral above the horizon at every
 ## azimuth (OKLCH chroma 0.015 at most, hue about 95; ui-play-polish r11), so no window or
-## exposure showed a warm band and its tile read as the stormiest grey sky.
+## exposure showed a warm band and its tile read as the stormiest gray sky.
 const TILE_GRAD_FILTER := {"sunset": 0.8}
 const SUN_BAND := 0.45
 const ENERGY_BAND := 0.5
@@ -193,7 +193,7 @@ static func _mean_luminance(image: Image, row_from: int, row_to: int) -> float:
 	return total / maxf(float(count), 1.0)
 
 
-## Exposure multiplier for tile/preview tone-mapping only, normalised so the sky band's
+## Exposure multiplier for tile/preview tone-mapping only, normalized so the sky band's
 ## mean luminance lands at a fixed, readable target. Independent of the engine energy
 ## written to the report, so thumbnails stay legible whatever energy is tuned to later.
 static func _display_exposure(image: Image) -> float:
@@ -217,8 +217,8 @@ static func _sun_azimuth(image: Image) -> float:
 
 
 ## Mean luminance of the clear-day gradient's sky half: the exposure every HDRI
-## is normalised to so the lighting presets' ambient values keep working. The gradient
-## colours are sRGB material colours; convert to linear first so the comparison is in
+## is normalized to so the lighting presets' ambient values keep working. The gradient
+## colors are sRGB material colors; convert to linear first so the comparison is in
 ## the same space as the EXR's linear radiance.
 static func _gradient_reference_luminance() -> float:
 	var sky: Dictionary = EnvironmentPresets.SKY_PRESETS["clear_day"]
@@ -287,7 +287,7 @@ static func _bake_tiles() -> bool:
 	return true
 
 
-## The tile's window on `image`: TILE_SPAN_DEG wide (wrapping round the seam), centred
+## The tile's window on `image`: TILE_SPAN_DEG wide (wrapping round the seam), centered
 ## TILE_SUN_OFFSET_DEG past `sun_deg`, rows TILE_SKY_TOP to TILE_SKY_BOTTOM, scaled to the
 ## tile size. Linear radiance, unclamped.
 static func _sky_crop(image: Image, sun_deg: float) -> Image:
@@ -306,9 +306,9 @@ static func _sky_crop(image: Image, sun_deg: float) -> Image:
 	return crop
 
 
-## `image` (linear) through a graduated colour filter: each row's tint runs from `top` at the top
-## row to `horizon` at the bottom (sRGB colours, weighted toward the horizon), scaled to unit
-## luminance so it recolours without darkening, and mixed in by `strength`.
+## `image` (linear) through a graduated color filter: each row's tint runs from `top` at the top
+## row to `horizon` at the bottom (sRGB colors, weighted toward the horizon), scaled to unit
+## luminance so it recolors without darkening, and mixed in by `strength`.
 static func _grad_filter(image: Image, top: Color, horizon: Color, strength: float) -> Image:
 	var out := image.duplicate() as Image
 	var h := image.get_height()
@@ -353,7 +353,7 @@ static func _preview(image: Image, energy: float) -> Image:
 
 
 func _print_entries(manifest: Array, report: Dictionary) -> void:
-	print("\n# SKY_PRESETS entries (add the gradient colours yourself):")
+	print("\n# SKY_PRESETS entries (add the gradient colors yourself):")
 	for entry in manifest:
 		var row: Dictionary = report.get(entry["key"], {})
 		if row.is_empty():
@@ -367,7 +367,7 @@ func _print_entries(manifest: Array, report: Dictionary) -> void:
 		print('\t\t"sun_azimuth_deg": %.1f,' % row["sun_azimuth_deg"])
 		print('\t\t"energy": %.3f,' % row["energy"])
 		print("\t},")
-	print("\n# Licence rows:")
+	print("\n# License rows:")
 	for entry in manifest:
 		print(
 			(

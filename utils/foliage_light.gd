@@ -32,7 +32,7 @@ const EXTRA_KEY := "tt_foliage_light"
 const PAINTED := "painted"
 ## The optional painted shade floor extra (section 6 "Painted shade floor"): three linear 0-1
 ## floats a painted material takes as its foliage_paint_shade uniform, the shade end of the
-## sun ramp, so a warm or grey species keeps its own shade instead of the shared green one.
+## sun ramp, so a warm or gray species keeps its own shade instead of the shared green one.
 const SHADE_KEY := "tt_foliage_shade"
 ## The uniform the shade floor sets (wind_foliage_include.gdshaderinc, FOLIAGE_PAINTED_LIGHT).
 const SHADE_UNIFORM := &"foliage_paint_shade"
@@ -43,7 +43,7 @@ const META_PAINTED := "foliage_painted"
 const GLOBAL_SUN := &"foliage_sun"
 ## Published when no sun lights the map (sun off and no map light): straight up, weight 0.
 const NO_SUN := Vector4(0.0, 1.0, 0.0, 0.0)
-## shadow_caster_push (metres) on a tree's alpha-scissor leaf cards, painted or not: at the
+## shadow_caster_push (meters) on a tree's alpha-scissor leaf cards, painted or not: at the
 ## shader's 0.6 the small round 5 cards and the pines' needle cards still showed a fine shadow
 ## stipple over their lit sides (treecube docs/looks/soft_crowns_probe.md, round 5). Costs a
 ## bush some of its ground contact shadow.
@@ -67,7 +67,7 @@ const SHADE_DEFAULT := Vector3(0.065, 0.19, 0.1)
 ## FLOWER_SHADE_STRENGTH too (flower_shadow_pull).
 const PAINT_SHADOW_DEFAULT := 0.7
 ## The chroma a capped flower floor gains over its authored relative saturation at full strength:
-## a darker tone of the same hue reads grey unless its saturation is pushed, so a shaded bluebell
+## a darker tone of the same hue reads gray unless its saturation is pushed, so a shaded bluebell
 ## stays a cool deep blue instead of going slate.
 const FLOWER_SHADE_SATURATION := 1.8
 
@@ -147,8 +147,8 @@ static func flower_shade(authored: Vector3, strength: float) -> Vector3:
 	if lum_a <= lum_t or s <= 0.0:
 		return authored
 	var lum := lerpf(lum_a, lum_t, s)
-	var grey := Vector3(lum_a, lum_a, lum_a)
-	var chroma := (authored - grey) / lum_a
+	var gray := Vector3(lum_a, lum_a, lum_a)
+	var chroma := (authored - gray) / lum_a
 	var out := Vector3(lum, lum, lum) + chroma * lum * lerpf(1.0, FLOWER_SHADE_SATURATION, s)
 	return out.clamp(Vector3.ZERO, Vector3.ONE)
 
@@ -159,7 +159,7 @@ static func flower_shadow_pull(strength: float) -> float:
 	return lerpf(PAINT_SHADOW_DEFAULT, 1.0, clampf(strength, 0.0, 1.0))
 
 
-## Rec. 709 luminance of a linear colour held in a Vector3.
+## Rec. 709 luminance of a linear color held in a Vector3.
 static func _luminance(c: Vector3) -> float:
 	return c.dot(Vector3(0.2126, 0.7152, 0.0722))
 

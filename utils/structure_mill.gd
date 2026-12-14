@@ -7,11 +7,11 @@ extends RefCounted
 ##
 ##  - the WHEEL is every triangle whose first vertex is tagged `sails/...`; it turns about the axis
 ##    through the centroid of the `sails/hub` vertices, along the horizontal direction from the
-##    tower's centre to the hub (the outward normal of the plan's first side turned by the style's
+##    tower's center to the hub (the outward normal of the plan's first side turned by the style's
 ##    `yaw`, which is how procgen puts the hub there);
 ##  - the CAP is every triangle of the ROOF role (its own roofing material, not a gable end or an
 ##    accent) lying wholly at or above the top of the `windmill/curb` ring; it turns with the wheel
-##    about the vertical axis through the tower's centre (the middle of the curb ring).
+##    about the vertical axis through the tower's center (the middle of the curb ring).
 ##
 ## Pure and thread-safe: it reads mesh dictionaries (StructureGeometry's) and returns new ones.
 
@@ -21,7 +21,7 @@ const WHEEL_SLOT := "sails/"
 const CURB_SLOT := "windmill/curb"
 ## A roof triangle counts as above the curb when its lowest vertex is within this of the curb's top.
 const CURB_EPSILON_M := 0.02
-## Shortest horizontal hub offset (metres) from the centre that still gives an axis.
+## Shortest horizontal hub offset (meters) from the center that still gives an axis.
 const MIN_REACH_M := 0.05
 
 
@@ -49,11 +49,11 @@ static func ids_where(tag_table: PackedStringArray, test: Callable) -> Dictionar
 ## Otherwise:
 ##   {"rest": meshes that stay, "wheel": meshes that turn about the axis, "cap": meshes that turn
 ##    with the cap, "hub": Vector3 (the wheel's pivot), "axis": Vector3 (horizontal, unit, from the
-##    tower's centre toward the hub), "centre": Vector3 (the cap's pivot, y 0), "curb_top": float}
-## `plan_centre` is the fallback tower centre when the style has no curb ring (then the cap stays
+##    tower's center toward the hub), "center": Vector3 (the cap's pivot, y 0), "curb_top": float}
+## `plan_center` is the fallback tower center when the style has no curb ring (then the cap stays
 ## fixed, as its height cannot be told; the wheel still turns).
 static func split(
-	meshes: Array, tag_table: PackedStringArray, plan_centre: Vector2 = Vector2.ZERO
+	meshes: Array, tag_table: PackedStringArray, plan_center: Vector2 = Vector2.ZERO
 ) -> Dictionary:
 	var hub_ids := ids_where(tag_table, func(p: String) -> bool: return is_slot(p, HUB_SLOT))
 	if hub_ids.is_empty():
@@ -80,8 +80,8 @@ static func split(
 	if hub_count == 0:
 		return {}
 	var hub := hub_sum / float(hub_count)
-	var centre_xz := curb_sum / float(curb_count) if curb_count > 0 else plan_centre
-	var reach := Vector2(hub.x - centre_xz.x, hub.z - centre_xz.y)
+	var center_xz := curb_sum / float(curb_count) if curb_count > 0 else plan_center
+	var reach := Vector2(hub.x - center_xz.x, hub.z - center_xz.y)
 	if reach.length() < MIN_REACH_M:
 		return {}
 	var axis := Vector3(reach.x, 0.0, reach.y).normalized()
@@ -100,7 +100,7 @@ static func split(
 		"cap": cap,
 		"hub": hub,
 		"axis": axis,
-		"centre": Vector3(centre_xz.x, 0.0, centre_xz.y),
+		"center": Vector3(center_xz.x, 0.0, center_xz.y),
 		"curb_top": curb_top if curb_count > 0 else INF,
 	}
 

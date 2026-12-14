@@ -3,7 +3,7 @@ extends GutTest
 ## Content-library surfaces (step S3): SurfaceBake / SurfaceReader / SurfaceCache / SurfaceStore
 ## and the library bindings (utils/library/). A surface set that comes from PNG files with no
 ## editor import must give the textures the import gives the installed palette's surfaces (same
-## format, size and mip chain; normal, ORM and height byte for byte, albedo the same colours), a
+## format, size and mip chain; normal, ORM and height byte for byte, albedo the same colors), a
 ## second load must come from the raw cache, a cache from another engine or a damaged one must be
 ## ignored and baked again, hostile files must be refused, and the library reader, compiler,
 ## registry and the ground code must carry a library's own surfaces and bindings through.
@@ -227,7 +227,7 @@ func test_png_header_reads_a_real_png_and_refuses_hostile_bytes() -> void:
 	assert_false(SurfaceBake.png_header(no_ihdr)["ok"], "no IHDR chunk")
 
 
-func test_png_sizes_depths_and_normal_colour_types_are_checked() -> void:
+func test_png_sizes_depths_and_normal_color_types_are_checked() -> void:
 	var errors: Array[String] = []
 	var warnings: Array[String] = []
 	var huge := {"ok": true, "width": 4096, "height": 4096, "bit_depth": 8, "color_type": 2}
@@ -242,14 +242,14 @@ func test_png_sizes_depths_and_normal_colour_types_are_checked() -> void:
 	SurfaceBake.check_png(deep, "orm", "surface x", errors, warnings)
 	assert_eq(errors.size(), 1, "4 bit")
 	errors.clear()
-	var grey := {"ok": true, "width": 1024, "height": 1024, "bit_depth": 8, "color_type": 0}
-	SurfaceBake.check_png(grey, "normal", "surface x", errors, warnings)
-	assert_eq(errors.size(), 1, "a grey normal map has no red and green")
+	var gray := {"ok": true, "width": 1024, "height": 1024, "bit_depth": 8, "color_type": 0}
+	SurfaceBake.check_png(gray, "normal", "surface x", errors, warnings)
+	assert_eq(errors.size(), 1, "a gray normal map has no red and green")
 	errors.clear()
 	warnings.clear()
 	var odd := {"ok": true, "width": 512, "height": 512, "bit_depth": 16, "color_type": 0}
 	SurfaceBake.check_png(odd, "height", "surface x", errors, warnings)
-	assert_eq(errors.size(), 0, "a 16 bit grey height map at 512 is usable")
+	assert_eq(errors.size(), 0, "a 16 bit gray height map at 512 is usable")
 	assert_eq(warnings.size(), 1, "but not the 1024 the arrays expect")
 	errors.clear()
 	SurfaceBake.check_png({"ok": false, "error": "not a PNG"}, "albedo", "s", errors, warnings)
@@ -917,7 +917,7 @@ func test_bindings_flatten_hostile_input_into_warnings() -> void:
 		LibraryBindings
 		. flatten(
 			{
-				"fire": {"ash_surface": "ash", "burnt_biome": "../x", "colour": "red"},
+				"fire": {"ash_surface": "ash", "burnt_biome": "../x", "color": "red"},
 				"crossings": ["planks"],
 				"water": {"bed": 5, "shore": "Mud"},
 				"paint": {"default": "a".repeat(100)},

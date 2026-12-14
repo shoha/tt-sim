@@ -307,7 +307,7 @@ static func _sheet(step: Dictionary) -> String:
 	sheet.fill(Color(0.1, 0.1, 0.1))
 	var missing: Array[String] = []
 	for i in names.size():
-		# "<name>@top": the top half's centre at 2x (the far ground, where bands B acts).
+		# "<name>@top": the top half's center at 2x (the far ground, where bands B acts).
 		var shot := String(names[i])
 		var top := shot.ends_with("@top")
 		shot = shot.trim_suffix("@top")
@@ -364,7 +364,7 @@ static func _ribbon_row(mm: MultiMesh, i: int) -> String:
 
 
 ## Life round 8: how many of the game's ribbons [param game] match the probe's [param probe],
-## transform and custom data alike, and the largest gap between two origins (metres).
+## transform and custom data alike, and the largest gap between two origins (meters).
 static func _ribbon_match(game: MultiMesh, probe: MultiMesh) -> String:
 	var same := 0
 	var gap := 0.0
@@ -464,7 +464,7 @@ static func _ribbon_line(node: MultiMeshInstance3D, boxes: Array[AABB]) -> Strin
 	var game := mat.shader.resource_path.contains("painter")
 	return (
 		(
-			"%s: %d ribbons y %.2f..%.2f, first %s, over water (y - surface) %s, colour %s, "
+			"%s: %d ribbons y %.2f..%.2f, first %s, over water (y - surface) %s, color %s, "
 			+ "opacity %s, clock %s, prio %d, cull %.0f, at %s, shown %s"
 		)
 		% [
@@ -639,7 +639,7 @@ class Rig:
 		_put("fog_sun_scatter", 0.0)
 		_put("fog_aerial_perspective", 0.0)
 		_put("fog_light_energy", 1.0)
-		# Round 2: lighter and nearer the sky than round 1 (0.3, 0.2), which read grey-teal.
+		# Round 2: lighter and nearer the sky than round 1 (0.3, 0.2), which read gray-teal.
 		_put("fog_light_color", haze.lerp(sky, 0.4).lerp(Color.WHITE, 0.35))
 
 	func _screen_uniforms(sky: Color, horizon: Color, sun_tone: Color) -> void:
@@ -648,7 +648,7 @@ class Rig:
 		_screen.set_shader_parameter(&"near_d", near_d)
 		_screen.set_shader_parameter(&"far_d", far_d)
 		# Round 3 (quiet bands): toward the sky's hue at the horizon's lightness, chroma kept at
-		# the sky's or more (round 2's pale air at 0.45 greyed the top of the frame).
+		# the sky's or more (round 2's pale air at 0.45 grayed the top of the frame).
 		var sky_lch := PainterSheet.lch_of_color(sky)
 		var horizon_lch := PainterSheet.lch_of_color(horizon)
 		var air_lch := Vector3(horizon_lch.x, maxf(sky_lch.y, 0.08), sky_lch.z)
@@ -675,7 +675,7 @@ class Rig:
 		add_child(node)
 		_nodes.append(node)
 
-	# The ground's view depth down the centre column of the screen: the nearest and furthest hit.
+	# The ground's view depth down the center column of the screen: the nearest and furthest hit.
 	func _update_depths() -> void:
 		if camera == null:
 			return

@@ -9,12 +9,12 @@ extends Node3D
 
 const TRANSITION_DURATION := 1.0
 const EMISSION_MARGIN := 1.25  # 25% beyond visible area to prevent pop-in at edges
-## Half-width of the weather box around the eye (metres): the eye view's stand-in for the
+## Half-width of the weather box around the eye (meters): the eye view's stand-in for the
 ## visible area.
 const EYE_HALF_EXTENT := 20.0
 const RAIN_VELOCITY_MIN := 12.0
 const RAIN_VELOCITY_MAX := 16.0
-const WIND_ALPHA := 0.4  # wind streak colour alpha in a lull; brightens with gustiness
+const WIND_ALPHA := 0.4  # wind streak color alpha in a lull; brightens with gustiness
 ## Drawn frames between rain or snow starting and their collision heightfield going in
 ## (_sync_rain_collision); a drop takes about 0.6 s to reach the ground.
 const COLLISION_DELAY_FRAMES := 2
@@ -33,7 +33,7 @@ var _snow_intensity := 0.0
 var _wind_intensity := 0.0
 
 # Global wind (docs/systems/wind.md phase b): the particles follow Wind, sampled at the view
-# centre and written to the process materials at most WindParticles.UPDATE_INTERVAL apart, only
+# center and written to the process materials at most WindParticles.UPDATE_INTERVAL apart, only
 # when the smoothed value moved.
 var _view_center := Vector3.ZERO
 var _wind_accum := 0.0
@@ -397,7 +397,7 @@ func _update_emitter_positions() -> void:
 		_rain_collision.size = Vector3(collision_extent, 20, collision_extent)
 
 
-## The half-width of the box the weather falls in, in metres. Orthographic: the visible area of
+## The half-width of the box the weather falls in, in meters. Orthographic: the visible area of
 ## a camera of `ortho_size` over a `viewport_px` window, plus EMISSION_MARGIN. At the eye
 ## (`perspective`): EYE_HALF_EXTENT around the eye, whatever the stale orthographic size says.
 static func emission_half_extent(

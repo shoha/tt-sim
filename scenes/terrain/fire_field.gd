@@ -22,7 +22,7 @@ extends Node3D
 ## CLUMP_CELL_M across, its lattices turned and warped off the map's axes so clumps are blobs,
 ## not hedges; it drops the points where it is lowest) stands one big fire, and the ragged
 ## edges keep single stragglers; in a blaze every lattice point stands this field's own flame
-## (_flame: the point whose clump value tops its eight lattice neighbours a big flame,
+## (_flame: the point whose clump value tops its eight lattice neighbors a big flame,
 ## BIG_SCALE, the blaze points beside it licks at its feet, LICK_SCALE, the rest scaled through
 ## the clump range), shrunk and widened so they merge into one mass. Each plan is emitted
 ## shuffled (ordered by its points' seeds), so any prefix of it is an even thinning.
@@ -31,7 +31,7 @@ extends Node3D
 ## (HEAT_STEP_M) sums each planned flame's height under a soft kernel, re-splatted around the
 ## region a refresh re-plans. The ground burns as a bed on that summed heat
 ## (fire_glow.gdshaderinc), and each drawn flame carries the heat at its foot, so a fire on a hot,
-## merged bed takes its shape jitter whole, shifts its colour bands and keeps its core's bloom by
+## merged bed takes its shape jitter whole, shifts its color bands and keeps its core's bloom by
 ## day (fire_flames.gdshader): a crowded clump reads as one hotter body. A second raster on
 ## the same grid, the feet's pools (POOL_REACH, round 4), marks where flames stand, so the
 ## ground glows under every foot and stays dark crust between. The rasters come
@@ -92,9 +92,9 @@ const WET_LINE_MIN := 128
 ## face's normal at it (its cosine as a literal, so no platform's cos moves a fire).
 const STEEP_DEG := TerrainRules.CLIFF_START_DEG
 const STEEP_NORMAL_Y := 0.719339800339
-## Floats per planned flame, and where each sits: x, y, z (document metres), intensity 0..1,
+## Floats per planned flame, and where each sits: x, y, z (document meters), intensity 0..1,
 ## seed (0..1, from the map seed and the lattice point; the shader's picks hash it), height and
-## width (metres), kind (FLAME, SPARK).
+## width (meters), kind (FLAME, SPARK).
 const STRIDE := 8
 const INTENSITY := 3
 const SEED := 4
@@ -103,7 +103,7 @@ const WIDTH := 6
 const KIND := 7
 const FLAME := 0.0
 const SPARK := 1.0
-## A flame's height (metres) at the flames band's start and end, and a blaze's, before its clump
+## A flame's height (meters) at the flames band's start and end, and a blaze's, before its clump
 ## scale; its width as a share of its height (a blaze takes the upper part). A blaze stands two
 ## to three times a field flame's height.
 const FLAME_HEIGHT_M := Vector2(0.55, 1.05)
@@ -115,7 +115,7 @@ const BLAZE_WIDTH_FROM := 0.55
 ## (Round 4: 3 m clumps of small flames over the whole burn shimmered like wallpaper at the home
 ## zoom; fewer, larger clumps with wider gaps read as separate fires.)
 const CLUMP_CELL_M := 4.2
-## The clump noise's warp: the broad noise's cell and how far (metres) it moves a point; and
+## The clump noise's warp: the broad noise's cell and how far (meters) it moves a point; and
 ## the turns of its two octaves' lattices off the map's axes (CLUMP_TURN, radians), each held
 ## as its (cos, sin) in literals so no platform's sin or cos moves a clump.
 const CLUMP_WARP := Vector2(6.0, 3.0)
@@ -124,11 +124,11 @@ const CLUMP_TURN_A := Vector2(0.847255111013, 0.531186197921)
 const CLUMP_TURN_B := Vector2(0.353019401219, 0.935616001553)
 const CLUMP_SCALE := Vector2(0.6, 1.6)
 ## How far a flame's own draw moves its place in the clump's scale range (either way), so a
-## clump's neighbours are not one height.
+## clump's neighbors are not one height.
 const SCALE_JITTER := 0.25
 const FLAME_GAP := Vector2(0.5, 0.36)
 const BLAZE_GAP := 0.2
-## The flames read the mask through a broad warp: its noise's cell and how far (metres) it can
+## The flames read the mask through a broad warp: its noise's cell and how far (meters) it can
 ## move the read, so a straight pass's band of flames wanders across the brush's width instead
 ## of standing in rows (a uniform mask is unaffected).
 const PLACE_WARP := Vector2(5.0, 2.0)
@@ -136,13 +136,13 @@ const PLACE_WARP := Vector2(5.0, 2.0)
 ## range).
 const BIG_SCALE := Vector2(1.62, 1.8)
 const LICK_SCALE := Vector2(0.45, 0.7)
-## About one ember point in this many throws a spark, and its size (metres: it must read at
+## About one ember point in this many throws a spark, and its size (meters: it must read at
 ## zoom 8).
 const SPARK_EVERY := 6
 const SPARK_SIZE_M := 0.16
 ## The flames' heat raster (the ground's bed, fire_glow.gdshaderinc; the user's 2026-10-16
 ## verdict: a base fire unifies the flames): a texel every HEAT_STEP_M from the document's first
-## sample; each flame adds its height (metres) times a soft kernel reaching HEAT_REACH.x plus
+## sample; each flame adds its height (meters) times a soft kernel reaching HEAT_REACH.x plus
 ## HEAT_REACH.y of its width, so a clump sums to a hot plateau and a lone flame to a dim pool; a
 ## texel's sum over HEAT_FULL_M is the bed's temperature (0..1).
 const HEAT_STEP_M := 0.5
@@ -161,7 +161,7 @@ const HEAT_GROW := 13
 ## Texels round a block its flames' feet read the heat raster at (each drawn flame carries the
 ## heat at its foot): FireFires.spill_m and the bilinear read's next texel.
 const FEET_GROW := 5
-## Metres the sim bake's redraw reaches past a refresh's blocks: the rasters' cleared rect
+## Meters the sim bake's redraw reaches past a refresh's blocks: the rasters' cleared rect
 ## (HEAT_GROW texels) and their B-spline, and the ground's mask reads (the wander, the fill's
 ## taps and the early-out's rings, under 6 m together).
 const BAKE_REACH_M := 8.0
@@ -313,7 +313,7 @@ func _finish_job() -> void:
 
 
 ## Installs `job`'s plans, cluster sums and rasters, re-shares the budget, draws the blocks
-## whose share or neighbourhood changed, redraws the ground's bake there and moves the lights
+## whose share or neighborhood changed, redraws the ground's bake there and moves the lights
 ## and smoke.
 func _land(job: FirePlanJob) -> void:
 	if document == null:
@@ -359,7 +359,7 @@ func _land(job: FirePlanJob) -> void:
 	_place_lights_and_smoke()
 
 
-## The document region (map-frame metres) whose ground bake a refresh of blocks `touched`
+## The document region (map-frame meters) whose ground bake a refresh of blocks `touched`
 ## changes: the blocks grown by BAKE_REACH_M. Pure.
 static func bake_region(doc: MapDocument, touched: Array[Vector2i]) -> Rect2:
 	var step := doc.sample_step()
@@ -413,7 +413,7 @@ func sound() -> FireSound:
 	return _sound
 
 
-## The fire mask of `doc` at document point `p` (metres, the map's frame), read bilinearly as the
+## The fire mask of `doc` at document point `p` (meters, the map's frame), read bilinearly as the
 ## flames read it (without their wander): 0..255, 0 off the map or without a mask. Pure.
 static func mask_at(doc: MapDocument, p: Vector2) -> float:
 	if doc == null or doc.fire_mask.size() != doc.sample_count():
@@ -451,7 +451,7 @@ static func band(intensity: int) -> int:
 	return 0
 
 
-## A flame's height (metres) at intensity `t` (0..1 of 255) before its clump scale; 0 in the
+## A flame's height (meters) at intensity `t` (0..1 of 255) before its clump scale; 0 in the
 ## ember band. Pure.
 static func base_height(t: float) -> float:
 	var heat := t * 255.0
@@ -464,7 +464,7 @@ static func base_height(t: float) -> float:
 	)
 
 
-## The clump noise at document point `p` (metres) of map seed `map_seed`, 0..1: two octaves of
+## The clump noise at document point `p` (meters) of map seed `map_seed`, 0..1: two octaves of
 ## value noise about CLUMP_CELL_M across, spread so both ends occur. Its lattices are turned off
 ## the map's axes and the point is first moved by a broad noise (CLUMP_WARP), so a clump is a
 ## blob whose edge follows no lattice line: on the axes, clumps stood as hedges along the game
@@ -568,7 +568,7 @@ static func heat_size(doc: MapDocument) -> Vector2i:
 	return Vector2i(ceili(extent.x / HEAT_STEP_M) + 1, ceili(extent.y / HEAT_STEP_M) + 1)
 
 
-## Adds the flames of `plan` (document metres; `half` the map's half extent) to the heat raster
+## Adds the flames of `plan` (document meters; `half` the map's half extent) to the heat raster
 ## `heat` of `size` texels, and to the feet's pools `pools` when it has the same size, inside
 ## texel rect `clip` only (sparks add nothing).
 static func splat_heat(
@@ -841,7 +841,7 @@ func _place_lights_and_smoke() -> void:
 
 ## The lattice around one block (`margin` points past it on every side, WINDOW_MARGIN at least;
 ## FireFires reads FireFires.MARGIN): each point's jittered spot, its mask value and its clump
-## value, so a point can see its neighbours across the block's edge without reading another
+## value, so a point can see its neighbors across the block's edge without reading another
 ## block's plan.
 class LatticeWindow:
 	var origin: Vector2i
@@ -898,23 +898,23 @@ class LatticeWindow:
 		return heat[i] >= BLAZE_MIN and clump[i] >= BLAZE_GAP
 
 	## Whether point `i` is its clump's big flame: a blaze point whose clump value tops every
-	## blaze neighbour's (ties to the lower index).
+	## blaze neighbor's (ties to the lower index).
 	func big(i: int) -> bool:
 		if not blaze(i):
 			return false
-		for j in _neighbours(i):
+		for j in _neighbors(i):
 			if blaze(j) and (clump[j] > clump[i] or (clump[j] == clump[i] and j < i)):
 				return false
 		return true
 
-	## Whether a neighbour of point `i` is a big flame.
+	## Whether a neighbor of point `i` is a big flame.
 	func beside_big(i: int) -> bool:
-		for j in _neighbours(i):
+		for j in _neighbors(i):
 			if big(j):
 				return true
 		return false
 
-	func _neighbours(i: int) -> PackedInt32Array:
+	func _neighbors(i: int) -> PackedInt32Array:
 		var out := PackedInt32Array()
 		@warning_ignore("integer_division")
 		var rows := heat.size() / width

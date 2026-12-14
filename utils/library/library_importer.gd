@@ -70,7 +70,7 @@ class Progress:
 	extends RefCounted
 	var done: int = 0
 	var total: int = 0
-	var cancelled: bool = false
+	var canceled: bool = false
 	var phase: String = ""
 
 
@@ -619,7 +619,7 @@ static func _is_junk_segment(segment: String) -> bool:
 ## Extracts or copies the files of an ok `plan` into a fresh quarantine folder:
 ## {ok, folder, error}. On any problem (a damaged entry, a size that disagrees with its
 ## directory, a full disk, a cancel) the folder is deleted and `error` says why. `progress`
-## (optional) is updated as bytes are written; set progress.cancelled to stop. Safe to call from
+## (optional) is updated as bytes are written; set progress.canceled to stop. Safe to call from
 ## a worker thread: it touches no scene, autoload or registry state.
 static func stage(plan: Dictionary, progress: Progress = null) -> Dictionary:
 	if not bool(plan.get("ok", false)):
@@ -648,8 +648,8 @@ static func stage(plan: Dictionary, progress: Progress = null) -> Dictionary:
 			return {"ok": false, "folder": "", "error": "The archive cannot be opened."}
 	var problem := ""
 	for item: Dictionary in plan["files"]:
-		if progress != null and progress.cancelled:
-			problem = "Cancelled."
+		if progress != null and progress.canceled:
+			problem = "Canceled."
 			break
 		problem = _write_one(item, folder, zip)
 		if problem != "":

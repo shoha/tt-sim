@@ -26,7 +26,7 @@ holds the sample):
   ballistic arc (the arc lies under the carved face on every fall of the spike's map).
 - A pond gives its mask its level. Where bodies overlap the highest wins (`owner` says which).
 - A river's water that its carve does not hold is `spill` (`SPILL_BANK` beyond the channel,
-  `SPILL_POND` over a lower pond): it stands at most a slope above its neighbours (1.2 m/m on a bank,
+  `SPILL_POND` over a lower pond): it stands at most a slope above its neighbors (1.2 m/m on a bank,
   0.3 m/m into a pond), so a river ends in a pond on a ramp. The result is the greatest surface under
   those caps (order independent).
 - A bank sample standing more than `BANK_HOLD_M` (0.3 m) over its own ground stays dry (no flat ear
@@ -49,7 +49,7 @@ holds the sample):
 Derived per sample (arrays of the grid's size, row-major, `index = z * size.x + x`, sample (0, 0) at
 `origin`): `depth` (w - ground, -INF dry, negative on the two buried outer rings that let a mesh
 end), `energy` (white water 0..1), `steep` (curtain share 0..1 from the surface slope), `shore`
-(signed metres to the waterline, positive in the water, clamped at 4 m), `river` (flow share),
+(signed meters to the waterline, positive in the water, clamped at 4 m), `river` (flow share),
 `spill`, `calm` and `owner`.
 
 ## Edits: the dirty rect
@@ -63,7 +63,7 @@ A river reach in `bodies` stands for its whole stroke: the stroke's arc, taper a
 every reach.
 
 Bit-for-bit equality with a full build holds because every stage is a function of a bounded
-neighbourhood: strokes and ponds per sample (the stroke's field is clipped to the rect,
+neighborhood: strokes and ponds per sample (the stroke's field is clipped to the rect,
 `RiverProfile.field(doc, reach, clip)`); spill as the unique greatest fixpoint under its caps,
 recomputed over the connected spill samples that touch the rect; depth, rings, slopes and energy
 within `RING_MARGIN` of what changed; shore from the exact distance transform of the boundary
@@ -98,7 +98,7 @@ and native equals GDScript (`tests/unit/test_water_field_native.gd`) all hold bi
   Each is ported expression for expression, every intermediate in the type GDScript holds it in,
   and the GDScript stays the reference and the fallback (`ScatterNative.force_gdscript_wfield`).
 - GDScript levers (also in the fallback): a stroke whose control points (grown by its widest half-width,
-  the bank and a metre) miss the dirty rect is skipped before its profile is built; each stroke's
+  the bank and a meter) miss the dirty rect is skipped before its profile is built; each stroke's
   `WaterFieldStroke.table` is kept in `_tables` while the profile's shape and the reaches' speeds
   stand (39 KB on the canonical map); `RiverProfile.level_at` is `at().x` without the bed and the
   taper (the table reads it every 5 cm); the riffle white is written from its sparse sources instead of
@@ -194,13 +194,13 @@ The foot coordinate: `WaterField.foot` is the signed arc distance to the nearest
 on the face, positive in the plunge pool), written within `FOOT_RANGE_M` (4 m) of it and across the
 pond samples a plunge lands on (a pond has no stroke to own them). It is divided by
 `clamp(drop / FOOT_DROP_REF, FOOT_SCALE_MIN, 1)` (3 m, 0.45), so the shader's rules, fixed lengths in
-the coordinate, are shorter in metres on a low fall. It rides `fld_b.b` premultiplied by its weight
+the coordinate, are shorter in meters on a low fall. It rides `fld_b.b` premultiplied by its weight
 `fld_b.a` (divided back in the shader), gated by the mesh flag CUSTOM1.z.
 
 Foot seams (card painter-water-climb-2, look-pending). Two falls of one stroke less than twice
 `FOOT_RANGE_M` apart share the pool between them: the coordinate is the upper fall's (positive)
 up to midway between the two feet and the lower fall's (negative) from there, a jump across zero
-between two neighbouring samples (+7.1 to -7.3 on the verdict map's stepped stream). The texture's
+between two neighboring samples (+7.1 to -7.3 on the verdict map's stepped stream). The texture's
 linear filter draws every value between the two, the foot's own among them, so the white floor,
 the tongues and the veil drew across the calm pool as a ruled white hairline about 3 cm wide,
 straight along the seam: the "straight white hairline across the pool" at stpool_z3 and st_w, one
@@ -208,17 +208,17 @@ between every two falls, and by the same mechanism the white rungs of a stepped 
 above. It was not the brink, a reach boundary or the mesh's edge: `DBG_FALL` shows the zone's red
 and the foot's contours packed into that one line, `ABL_NOWHITE` leaves only the veil's trace.
 `WaterFieldStroke.foot_seams` (switch `foot_seams_cleared`) clears the coordinate on every sample
-that has a neighbour of the other sign more than `FOOT_SEAM_JUMP` (2) away, both sides, so no
+that has a neighbor of the other sign more than `FOOT_SEAM_JUMP` (2) away, both sides, so no
 2 x 2 filter footprint holds the two signs, whatever the seam's angle to the grid and whether one
 stroke or two meet there; each side then ends as the coordinate ends at its range (weight 0). The
 strokes write `_foot_raw`, `foot` is made from it over the dirty rect grown by one sample (a
-function of a 3 x 3 neighbourhood: update equals build). A fall with no other foot in range is
+function of a 3 x 3 neighborhood: update equals build). A fall with no other foot in range is
 untouched, bit for bit. Cost: the test is symmetric, so the pass (card painter-water-editcost)
-tests each pair of neighbours once, from its first sample against the four ahead of it, only where
+tests each pair of neighbors once, from its first sample against the four ahead of it, only where
 a sample holds a foot: over the whole grid inside the union of the fall strokes' areas (row spans,
 overlaps once), over a dirty rect inside the rect grown by one sample, clearing only the rect. It
 runs natively (`water_foot_seams`; the GDScript is the twin): 0.06 ms a build and 0.03 ms an update
-on the verdict map (76 samples cleared), where the first pass, an 8-neighbour call per sample, took
+on the verdict map (76 samples cleared), where the first pass, an 8-neighbor call per sample, took
 8.8 and 2.7 ms. Its oracle is that first definition (`water_corpus_cases.seam_rule`):
 `test_water_corpus` asserts every corpus map clears exactly its samples, and
 `test_water_field_native` a random grid of both signs, native, GDScript and the rule, over the
@@ -233,7 +233,7 @@ step on it since 2026-11-21, so a render job that sets it with the time scale at
 thing of the painted water: `tools/render_jobs/README.md`), the veil (a milky glaze that tints and thickens the
 water, never covers it) reaches `FOOT_VEIL_M` and the white's edge is widened over its whole reach, so
 a calm pool shows blue at the foot. The pool's tint floor follows the water's own depth
-(`POOL_DEPTH_K` column per metre past 6 cm) so a thin stream pool reads deep and a lip stays shallow.
+(`POOL_DEPTH_K` column per meter past 6 cm) so a thin stream pool reads deep and a lip stays shallow.
 The lap ribbon reads the signed shore distance averaged over a cross of taps `LAP_SMOOTH_M` out (it
 rounds a ledge's corner and drops a thin shelf's finger: the claws the exact contour drew), the exact
 one still drives the wash, fade and floor. Known: the dL guardrail at the foot is 2 to 3 times main's
@@ -262,7 +262,7 @@ The soft brink (card painter-water-lip, look-pending): a fall's white is built d
 stamped at the lip. `WaterFieldStroke.table` writes the `core` as a thin brink line (`BRINK_M` 0.5 m
 ramp to `BRINK_PEAK` 0.4 at the lip) and a face that starts at `FACE_TOP` (0.3: a few bright columns
 over glass) and builds to the full sheet over `FACE_RAMP` (0.65) of the face's length; the foot foam
-decays faster (`FOOT_DECAY_M` 0.4 + 0.2 per metre of drop). The old 0.9 plateau for 0.6 m above the lip
+decays faster (`FOOT_DECAY_M` 0.4 + 0.2 per meter of drop). The old 0.9 plateau for 0.6 m above the lip
 drew an opaque white block under the lip at close zoom. The shader gives the brink's white a wide
 gradient edge (above the face where `fd` is under -1 and the steep share is low), the face floor starts
 1.4 m above the foot, tongues reach 0.35 m and the veil 1.5 m (glaze 0.24, alpha 0.48), so the pool
@@ -327,7 +327,7 @@ threshold and a thin line still draws along the wall.
 
 Tests (`test_water_field_marks.gd`): the marks in range and deterministic, update equals build
 (marks and `shore`) after ground edits, level changes and each stroke's removal, CUSTOM2 the same on
-both mesh paths; and the shoreline's invariant: along a stream's centre line through eleven corpus
+both mesh paths; and the shoreline's invariant: along a stream's center line through eleven corpus
 meetings (stream into pond, through a pond, two inflows, pond chain, pond over stream, fall into
 pond, tributary, crossing) `shore` never comes within the lap's reach (0.6 m) of a waterline.
 Native: the marks are written in GDScript (the stroke's per-sample write is GDScript too); the
@@ -339,7 +339,7 @@ Known defect of the one distance (measured 2026-11-20, not fixed: a native chang
 measures each sample to the crossing and contour piece of its NEAREST BOUNDARY SAMPLE only, and
 where two boundary samples tie it can take the one whose crossing lies further, so `shore` reads up
 to 0.18 m long on the second row of samples from a bank: steps of 0.33 m (corpus flat, 71 pairs)
-and 0.43 m (steps, 23 pairs) between neighbours 0.25 m apart, at notches of the bank; beyond
+and 0.43 m (steps, 23 pairs) between neighbors 0.25 m apart, at notches of the bank; beyond
 `EXACT_M` up to 0.13 m long along whole columns. A true distance steps at most 0.25 m. The fix:
 in `water_shore` (native and the `_shore` twin) compare the candidates of every boundary sample in
 the 3 by 3 round the nearest one (their crossings, and within `EXACT_M` their contour pieces), bump
@@ -360,7 +360,7 @@ shader's `DBG_DATA` and `DBG_LAP` views and with headless dumps of the channels.
   levels go 1.03, 0.58, 0.14, -0.15, then UP 0.08, 0.49, 0.95, down to -0.15, up to 0.94, down to
   -0.15, up to 1.14, down to -0.15 (the plan keeps such a course as drawn rather than cut a gorge:
   "Conditioning" below). Each pool below a fall therefore has water standing 1.1 to 1.3 m higher
-  just downstream. Across the course the higher pass wins its samples, so between two neighbouring
+  just downstream. Across the course the higher pass wins its samples, so between two neighboring
   samples `w` steps 1.29 m with deep water on both sides (st_o's pool, z = -10.75: 1.139 at
   x = 23.23, -0.148 at x = 23.48, ground 0.82 and -0.56, steep 1, slope white 0.6, both held, no
   spill flag). That step follows the samples the higher pass owns, so it is a staircase in plan:
@@ -389,7 +389,7 @@ shader's `DBG_DATA` and `DBG_LAP` views and with headless dumps of the channels.
   (measuring `shore` to the visible waterline instead moves the block a little and changes 4 to 9
   percent of the pixels of the falls frames).
   Measured 2026-11-21 (card painter-water-lap, nothing built): at the two corpus blocks
-  the middle row and column of a field dump show a bank that is gentle for a whole metre, not one
+  the middle row and column of a field dump show a bank that is gentle for a whole meter, not one
   sample. `f_pond_over_stream`, across the bank at z = -33.70: depth 0.036, 0.117, 0.245, 0.392,
   0.539 at shore 0.22, 0.46, 0.71, 0.97, 1.22 (depth over distance 0.16 to 0.44, all under the
   share's start of 0.5). `f_two_inflows`, along the wedge's end face at x = 10.90: seven samples
@@ -416,7 +416,7 @@ Evidence: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/painter_f
 ## Conditioning
 
 The events above are what a stroke can leave behind; conditioning removes the ones plan time can fix and turns the rest into
-hints. Parts, all pure: `WaterCourseFit` (Douglas-Peucker, loop trim, penalised least squares,
+hints. Parts, all pure: `WaterCourseFit` (Douglas-Peucker, loop trim, penalized least squares,
 displacement capped at 0.5 half-widths after thinning, width slope limit), `WaterConditioner`
 (`fit_levels`: lattice 0.05 m, cummin so water is only lowered, dead band 0.25 m swept from the
 outlet upstream, min reach 2 m, falls kept; `solve_tree` for the river and pond tree, ponds pinned),
@@ -431,7 +431,7 @@ edges 33 to 45, so `refit` carves again); conditioning runs once on the authorin
 bodies are stored; a plan that would cut a gorge is never forced: it is kept as drawn and said
 (`blocked_cut`, `over_hill`, `perched_head`) when as drawn it only descends, and cut to its
 descending part when it climbs (next section). Known limits: a re-drawn stroke's levels barely
-stabilise (spread 0.37 to 0.35 m, only the reach count settles); the dig refit trades film for
+stabilize (spread 0.37 to 0.35 m, only the reach count settles); the dig refit trades film for
 drained stretch; `refit` has no cut limit (next section).
 Tests: `test_water_conditioner.gd` (the units, the fuzzer, the tables), `test_water_condition_
 pipeline.gd` (plan_river on and off, the report, hints, the editor's undo and redo and worker,
@@ -460,7 +460,7 @@ parts. Switch `WaterEdit.cut_through` (true in every build; false brings back th
   the top and is cut only where it still has to climb; the other rule (the first point is always
   the source) would dig the whole line as a trench at its low start's level, as deep as the hill.
 - **The banks** (`WaterCarve.cut_stations`, `river_goals`; switch `WaterCarve.cut_banks`). Every
-  0.5 m along the course the carve reads the rise: the centreline's ground over the lowest ground
+  0.5 m along the course the carve reads the rise: the centerline's ground over the lowest ground
   upstream and over the bank level. From 0.75 m of rise the bank slope leaves the class's (0.33 to
   0.6) for 1.1 at 2 m and more (part rock by the cliff rule), the share spread 3 m along the course
   so an oblique wall is broken through; the reach grows with the rise (rise / slope + wander +
@@ -491,7 +491,7 @@ parts. Switch `WaterEdit.cut_through` (true in every build; false brings back th
   off one term at a time (`attr_sheet.png`: the white, the lap, the pool floor, the film and bank
   shares, the veil, the steep softening, at two clocks), every shader term left the band as it was;
   the field dump says what drew it: the fall plan ran on the DRAWN ground, so a rise's downstream
-  face was a fall whose lip stayed a reach boundary after the fit levelled the reach to the running
+  face was a fall whose lip stayed a reach boundary after the fit leveled the reach to the running
   minimum. The 0.4 m step left there is a riffle whose crest stands `CREST_M` (5 cm) under the water
   (depth 0.05 m over 1 m at the 3 m wall's foot, 0.9 m either side): shallow water reads pale teal,
   a bar across the river, and the bar's waterline is narrower (wet 2.13 m against 2.63). The plunge
@@ -518,12 +518,12 @@ parts. Switch `WaterEdit.cut_through` (true in every build; false brings back th
   them onto the water above (the running minimum) and the re-carve cuts the rise; `reversed` is
   always 0, `cut` counts the strokes (not said).
 - **The pointer.** The pointer's ray meets the TOP of a rise, short of where it meets the ground the
-  cut leaves (by the rise times the ray's slant: 2.5 m per metre in the authoring view), so the
+  cut leaves (by the rise times the ray's slant: 2.5 m per meter in the authoring view), so the
   river as carved would leave the line on the screen at every wall. `WaterBrush.through_rises`
   moves each drawn point on a rise along its ray's ground track (`BrushTool.ray_slant`, checked
   against the camera: 0.00 px) by its rise. Render job `stroke` steps aim at the lifted map point
   instead, so a job that must land a straight line over a rise uses `water.gd carve`.
-- **Left.** Reaches that the fit levelled keep their boundaries at the old lips (the verdict map's
+- **Left.** Reaches that the fit leveled keep their boundaries at the old lips (the verdict map's
   line over the walls is four reaches at one level); the up-face of a rise is subdivided like a
   drop (many points); `through_rises` has no end-to-end capture with a real pointer; any reach
   step of 0.3 m or more in a waist river is still a riffle with a 5 cm crest (a pale bar), now only
@@ -575,7 +575,7 @@ own plan would cut more than `WaterEdit.REST_CUT_M` (0.5 m, one reach's span) in
 ground: planned alone, a part over a 1.6 m wall levels the crest to its pool with a cut just
 under the 1.5 m limit that blocked the whole line (measured on the test walls: 2.72 m of ground
 removed against 1.44 m for the longest part alone), which is the gorge the rule exists to
-refuse. `WaterEditor.last_report` says how many landed (`pieces`) and the metres dropped
+refuse. `WaterEditor.last_report` says how many landed (`pieces`) and the meters dropped
 (`dropped_m`). One job, one landing, ONE history entry: undo removes every part. The test walls
 (a 25 m line over three walls, `test_a_gesture_over_walls_lands_every_part_in_one_entry`): more
 than the longest part lands, no stored climb, the pools at the feet one level, no cut more than
@@ -601,7 +601,7 @@ Evidence: `D:/dev/tabletop/docs/research/2026-11-09-prototypes/compare/painter_f
 
 ## Debug
 
-`WaterField.debug_image()` is a false-colour image (ground, depth, steepness, energy, shore) for a
+`WaterField.debug_image()` is a false-color image (ground, depth, steepness, energy, shore) for a
 probe to save as a PNG. There is no overlay toggle yet (a toggle would touch the authoring UI; the
 render card adds it with the mesh).
 

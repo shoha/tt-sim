@@ -6,7 +6,7 @@ extends CanvasLayer
 ## columns from the top of the window.
 ##
 ## The left column: the wordmark (the version a caption on its baseline) with Avatars, Settings
-## and Quit game beside it in one row of quiet labelled tools (SkyButton); under it the heading
+## and Quit game beside it in one row of quiet labeled tools (SkyButton); under it the heading
 ## of the section at the grid's top, which stays while the cards scroll (LevelGrid.top_section:
 ## "Your maps", then "Bundled with TTSim" once no line of the player's own maps is left under
 ## the clip, the in-flow Bundled heading's words hidden meanwhile); then the
@@ -19,8 +19,8 @@ extends CanvasLayer
 ## edited first; "Bundled with TTSim" and the Bundled maps last (LibraryFacts.ordered,
 ## LibraryPlays). Each card's caption is LibraryFacts.when_text, as the panel's is, and a
 ## Blender map whose source is newer says "Updated in Blender" on its picture. With no map of
-## the player's own nothing is selected: New map stands alone, larger and centred on the window
-## (_centre_empty_library), and the
+## the player's own nothing is selected: New map stands alone, larger and centered on the window
+## (_center_empty_library), and the
 ## Bundled maps are offered under it ("Or play one that comes with TTSim"); selecting one of
 ## them brings the panel in.
 ##
@@ -284,7 +284,7 @@ func _build_top_bar() -> void:
 	play_plaque.add_child(play_together)
 	play_together.host_pressed.connect(_on_host_pressed)
 	play_together.join_submitted.connect(join_requested.emit)
-	play_together.join_cancelled.connect(join_cancel_requested.emit)
+	play_together.join_canceled.connect(join_cancel_requested.emit)
 	# Resume belongs to the card: in the slot under it, where the join's line takes its place
 	# while Join is open, so neither moves the card or anything below it.
 	resume_entry = ResumeEntry.new()
@@ -295,7 +295,7 @@ func _build_top_bar() -> void:
 	play_together.join_mode_changed.connect(resume_entry.hold)
 
 
-## A quiet labelled tool on the sky: its icon and words in ink (SkyButton), a control's height.
+## A quiet labeled tool on the sky: its icon and words in ink (SkyButton), a control's height.
 func _tool(label: String, icon: String, parent: Control) -> Button:
 	var button := UiActions.secondary(label, icon, parent)
 	button.theme_type_variation = &"SkyButton"
@@ -336,7 +336,7 @@ func _build_library() -> void:
 	# The headings are sized to the grid's width; a disabled horizontal scroll would make that
 	# its minimum too and hold the grid at its old width when the window shrinks.
 	grid.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	grid.resized.connect(_centre_empty_library)
+	grid.resized.connect(_center_empty_library)
 	grid.selection_changed.connect(_on_selection_changed)
 	grid.level_activated.connect(play_solo_requested.emit)
 	grid.level_edit_requested.connect(_open_editor)
@@ -382,12 +382,12 @@ func _fit_panel() -> void:
 
 ## The empty library stands in the middle of the window, not of its column (the Play together
 ## plaque is the top bar's right end, not a column there): New map takes its width for the
-## canvas (NewMapCard.empty_width_for) and centres, with the Bundled offer under it, on the
-## window's middle line (LevelGrid.alone_centre).
-func _centre_empty_library() -> void:
+## canvas (NewMapCard.empty_width_for) and centers, with the Bundled offer under it, on the
+## window's middle line (LevelGrid.alone_center).
+func _center_empty_library() -> void:
 	var canvas := _hub.get_viewport_rect().size
 	new_map_card.set_empty_width(NewMapCard.empty_width_for(canvas.x))
-	grid.alone_centre = canvas.x * 0.5 - grid.get_global_rect().position.x
+	grid.alone_center = canvas.x * 0.5 - grid.get_global_rect().position.x
 
 
 ## The sticky heading says the section at the grid's top; its row takes no room with none.

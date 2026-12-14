@@ -88,7 +88,7 @@ void fragment() {
 	f_mul = mul;
 	f_wob = wob;
 	f_accent = petal;
-	f_centre = 0.0;
+	f_center = 0.0;
 	f_frost = snow;
 	// A solid does not take its own shadow from the map. A rock's faces turned near edge-on to the
 	// sun are where a shadow map stripes and stipples, and a low-poly rock's own shadow on itself

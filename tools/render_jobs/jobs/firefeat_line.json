@@ -57,7 +57,7 @@
    {"op": "eval", "expr": "_authoring_controller.brush.mode.set(\"put_out_tint\", Color(\"#887A8E\"))"},
    {"op": "gesture", "points": [[4.5, 6.2], [2, 5], [0, 3.4]], "speed": 3.0, "ctrl": true, "release": false},
    {"op": "wait", "s": 0.3},
-   {"op": "capture", "name": "{value}_erase_drag_a", "desc": "{value}: mid-drag of a Ctrl line over the blaze at zoom 8, interior (a) the ash plum-grey (ThemeColors.PAPER_TRACK) at the lay's coverage, salmon edge and chevrons on ink, round ends, chip Put out fire N ft"},
+   {"op": "capture", "name": "{value}_erase_drag_a", "desc": "{value}: mid-drag of a Ctrl line over the blaze at zoom 8, interior (a) the ash plum-gray (ThemeColors.PAPER_TRACK) at the lay's coverage, salmon edge and chevrons on ink, round ends, chip Put out fire N ft"},
    {"op": "eval", "expr": "_authoring_controller.brush.mode.set(\"put_out_tint\", Color(\"#2A6880\"))"},
    {"op": "eval", "expr": "_authoring_controller.brush.redraw()"},
    {"op": "wait", "s": 0.3},

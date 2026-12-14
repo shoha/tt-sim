@@ -14,7 +14,7 @@ extends RefCounted
 ##   cpu {frames}      the field's per-frame script work (FireField._process, the lights'
 ##                     flicker) called `frames` times in a row: microseconds a frame
 ##   refresh {at, radius, runs}  a brush dab's refresh at document point `at` (a square of
-##                     `radius` metres about it): FireField.refresh over its samples `runs`
+##                     `radius` meters about it): FireField.refresh over its samples `runs`
 ##                     times, the median of the whole and of its re-plan and heat parts
 ##   warm              starts the fire's ground surfaces loading as the Fire tool's arming does
 ##   first_burn {at, radius}  paints the palette's burnt forest biome over a disc with nothing

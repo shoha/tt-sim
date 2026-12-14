@@ -41,7 +41,7 @@ func after_all() -> void:
 
 
 ## A 20 x 20 document listing `surfaces` surfaces (NAMES first, then generated ids): every
-## sample carries two neighbouring slots whose weights sum to at most 250.
+## sample carries two neighboring slots whose weights sum to at most 250.
 func _painted_doc(surfaces: int) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass_alpine", "v", 1)
 	for slot in surfaces:
@@ -267,7 +267,7 @@ func test_unpainted_document_writes_no_surface_entries() -> void:
 		assert_false(entries.has(entry_name), entry_name)
 
 
-func test_writer_canonicalises_without_touching_the_document() -> void:
+func test_writer_canonicalizes_without_touching_the_document() -> void:
 	var doc := _painted_doc(2)
 	var raw := doc.surface_weights
 	# Sample 0 unsorted and over full; sample 1 names an unlisted slot.

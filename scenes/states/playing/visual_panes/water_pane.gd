@@ -35,9 +35,9 @@ const MOTION_TILES := [
 ]
 ## [label, WaterSettings key]
 const COLOR_ROWS := [
-	["Deep colour", "water_color"],
-	["Shallows colour", "shore_color"],
-	["Foam colour", "foam_color"],
+	["Deep color", "water_color"],
+	["Shallows color", "shore_color"],
+	["Foam color", "foam_color"],
 ]
 ## Defaults' tooltip: Water's takes the card back to the default water, not the map's look.
 const DEFAULTS_TIP := "Back to the default water"
@@ -82,8 +82,8 @@ func _build() -> void:
 	_look_tiles = look_field.tiles
 	_look_tiles.selection_changed.connect(_on_look_selected)
 
-	var palette_field := _add_tile_field("Colour", [])
-	# Three to a line, each tile the water itself in its colourway (board item 121): a painted
+	var palette_field := _add_tile_field("Color", [])
+	# Three to a line, each tile the water itself in its colorway (board item 121): a painted
 	# picture filling the tile above its word, rounded inside the tile's corners, as the Sky tiles.
 	palette_field.tiles.tile_min_size = PALETTE_TILE_SIZE
 	palette_field.tiles.columns = 3
@@ -119,7 +119,7 @@ func _build() -> void:
 	_clarity_row.value_changed.connect(_on_clarity_changed)
 
 	var body := _add_foldout().body
-	_add_caption("Colour", body)
+	_add_caption("Color", body)
 	for spec in COLOR_ROWS:
 		var key: String = spec[1]
 		var row := _add_row(

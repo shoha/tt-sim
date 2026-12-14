@@ -120,14 +120,14 @@ func sync_inputs(terrain: AuthoredTerrain) -> void:
 			mi.mesh = src.mesh
 
 
-## Points both passes' cameras of `kind` at `rect` (map-frame metres, a part's PART_TILES tiles)
+## Points both passes' cameras of `kind` at `rect` (map-frame meters, a part's PART_TILES tiles)
 ## from height `cam_y`, and with `draw` renders them once in this frame's draw.
 func frame(kind: int, rect: Rect2, cam_y: float, draw: bool) -> void:
-	var centre := rect.get_center()
+	var center := rect.get_center()
 	for vp: SubViewport in viewports[kind]:
 		var cam := vp.get_child(0) as Camera3D
 		cam.size = rect.size.y
-		cam.position = Vector3(centre.x, cam_y, centre.y)
+		cam.position = Vector3(center.x, cam_y, center.y)
 		if draw:
 			vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 

@@ -43,9 +43,9 @@ same method. A late joiner gets the settlements with the map document (they are 
 ## Pure code
 
 - `SettlementFrontage` (`utils/settlement_frontage.gd`): the `ProcgenFrontage` of each street side from
-  `WallGeometry.row_lots`. The facade line is the centre line pushed out by the setback (mitred corners); a
-  lot is the arc range of its front edge, its door the middle of the front (1.1 m), the strip to the kerb
-  the street profile's (below); neighbouring `Structure`s within 14 m become obstacle discs.
+  `WallGeometry.row_lots`. The facade line is the center line pushed out by the setback (mitred corners); a
+  lot is the arc range of its front edge, its door the middle of the front (1.1 m), the strip to the curb
+  the street profile's (below); neighboring `Structure`s within 14 m become obstacle discs.
 - `StreetProfile` (`utils/street_profile.gd`, tests `tests/unit/test_street_profile.gd`): the one place a
   street's cross-section comes from, `{setback, strip, road_half, pavement}` from its species (`Wall.preset`)
   and setback (`Wall.height_m`). The frontage strip, the road paint, the boundary's gates and the bridges
@@ -53,16 +53,16 @@ same method. A late joiner gets the settlements with the map document (they are 
   numbers byte for byte: strip `0.75 x setback` (1 to 4 m), road half `0.77 x setback` (1.2 to 3.2 m), so
   the road paint runs under most of the strip. A wide street (`StreetSpeciesInfo` `wide`: only the modern
   row) is a two-lane road between pavements: road half `0.512 x setback` (1.2 to 4.3 m), strip the rest
-  (at least 1 m), so road half plus strip is the setback and the kerb is where the road ends. The modern
+  (at least 1 m), so road half plus strip is the setback and the curb is where the road ends. The modern
   row's default setback is 8.4 m (was 3.6): road 8.6 m, pavements 4.1 m, 16.8 m between facades, the
   cross-section procgen's kit is tuned for (procgen `docs/modern_town.md` section 15; owner, 2026-11-02:
   "think two-lane street with ample sidewalks"). An author who moves the setback keeps the shape: both
-  parts scale. Two modern streets side by side need about 40 m between centre lines (each street's
+  parts scale. Two modern streets side by side need about 40 m between center lines (each street's
   buildings reach about 11 m past its facade line).
 - `SettlementPlan` (`utils/settlement_plan.gd`): `ProcgenSettlement.place` per side, then the overrides.
   Golden digests: `tests/fixtures/settlement_digests.txt` (11 species, frontage digest, plan digest, count).
 - `SettlementBake` (`utils/settlement_bake.gd`): the placements of a cell merged into one surface per
-  material, vertex colours and the cloth wind weights (UV2) kept.
+  material, vertex colors and the cloth wind weights (UV2) kept.
 
 ## The layer
 
@@ -105,7 +105,7 @@ two, a change of character drops all three.
 
 ## Split into buildings
 
-`WallEditor.split_street` freezes the frontage (`from_lots` without neighbour discs) into the settlement in
+`WallEditor.split_street` freezes the frontage (`from_lots` without neighbor discs) into the settlement in
 the same history group: `source` becomes 0 and the furnishings stay where they were. Phase 1 does NOT follow
 later house moves after a split (the design's "group of structures along the former street" is phase 3).
 Undo restores the street and the link.
@@ -113,7 +113,7 @@ Undo restores the street and the link.
 ## Look pass (topic settlement_look, 2026-10-31)
 
 - **Street clearance.** `WallGeometry.street_corridor` gives every row wall one plank-like clearing per
-  segment of its centre line, as wide as the facade lines are apart plus `STREET_CLEAR_EXTRA_M` (2 m) each side,
+  segment of its center line, as wide as the facade lines are apart plus `STREET_CLEAR_EXTRA_M` (2 m) each side,
   so a trunk stands behind the houses and a crown does not hang over the street. It is the scatter's existing
   mechanism (`WallGeometry.clearance_crossings`, read by `ScatterGround.sampler` and the native scatter), with no
   second one, and it applies to every street whether dressed or not. The yards keep their own clearings
@@ -123,13 +123,13 @@ Undo restores the street and the link.
   leaves bare ground beside it, not plants.
 - **Scale.** `SettlementBake.PROP_VISUAL_SCALE` 1.35 (`DOOR_VISUAL_SCALE` 1.12 for slots with `/d` or `/e`, the
   plan's door and entrance slots, so the door path keeps its width; the product is clamped to
-  `MAX_VISUAL_SCALE` 1.7 and never below the placement's own scale). The plan and its digests keep true metres;
+  `MAX_VISUAL_SCALE` 1.7 and never below the placement's own scale). The plan and its digests keep true meters;
   only the drawn mesh grows, about its origin. The plan keeps props 0.7 of a radius plus 0.2 m apart, so at 1.35
-  neighbours may touch at most.
-- **Colour.** The prop role (`StructureMaterials.prop`): exposure 0.86, saturation 1.6, lit gain
+  neighbors may touch at most.
+- **Color.** The prop role (`StructureMaterials.prop`): exposure 0.86, saturation 1.6, lit gain
   (1.34, 1.22, 1.06); the prop cloth leans and flutters 1.8 times a banner (`PROP_CLOTH_WIND`). Building
   materials are untouched.
-- **Slopes.** The ground is read at the centre and 0.8 of the drawn radius (0.3 to 1.6 m) to each side
+- **Slopes.** The ground is read at the center and 0.8 of the drawn radius (0.3 to 1.6 m) to each side
   (`AuthoredSettlements.footprint_reach`); a prop stands at the LOWEST of the five heights minus 3 cm and leans
   toward the ground's normal by at most 12 degrees (`SettlementBake.tilt_of`: identity on flat ground, never a
   flip). The slope limit (0.8 rise over run) uses the same reach. The tilt is in the cell key.
@@ -144,13 +144,13 @@ Undo restores the street and the link.
   the placement's scale times it, so a hero is drawn at up to 2.3, and `MAX_VISUAL_SCALE` is 2.4 (was
   1.7, which would have flattened every hero to the same size). Heroes ask the strip for less
   (`fit` 1.0): tt-sim's strip is 0.75 of the setback, 2.25 m at the Street tool's default, which an
-  ordinary-fit prop of a hero's size would never find room in. The plan and its pins use true metres as
+  ordinary-fit prop of a hero's size would never find room in. The plan and its pins use true meters as
   before; a hero's clearance disc is `radius_m` times its scale. Measured on the two-street render job
   `looks2_street` (hamlet and market town, default setback): 31 and 46 placements before, 33 and 48
   after, 4 heroes (cart 1.38, haystack 1.57, well 1.63, cart 1.40), triangles 5836 and 14040 before,
   6420 and 15180 after (the hamlet 4 surfaces before, 5 after; both streets 13 before, 14 after: a prop
   kind new to a street, here a well, adds its surfaces), so one more draw per street at most.
-  The home camera still hides most of a street's props behind the near house row; a hero at the kerb of
+  The home camera still hides most of a street's props behind the near house row; a hero at the curb of
   the far side or in a plaza is what it sees.
 - **Lantern glow.** A prop's `glass` part (the lamp posts' and wayside shrines' lanterns) is drawn by
   `StructureMaterials.lantern`, `shaders/structure_lantern.gdshader`: unshaded, the painted warm tone
@@ -161,7 +161,7 @@ Undo restores the street and the link.
 
 ## Ground (topic villages2, 2026-10-31; villages phase 2, first slice)
 
-A Dress gives the street a ground: a road along its centre line, a path from every door, and paving in
+A Dress gives the street a ground: a road along its center line, a path from every door, and paving in
 plazas. They are ordinary painted surfaces (the Paint tool's `SurfaceStroke` on the map's surface weights),
 laid at Dress time, so they clear plants under them (the kits name `built`-role surfaces), tint their
 surroundings with the trampled broad edge, show in the Paint tool, and reach every peer as the existing
@@ -171,19 +171,19 @@ surroundings with the trampled broad edge, show in the Paint tool, and reach eve
   (procgen `ProcgenSettlement.ground_of`; at most 3 different surfaces, so at most 3 of the map's 64 painted
   slots, and two roles may share one). Farming hamlet: dirt_road_packed road and door paths (one slot),
   flagstone_sandstone plaza. Market town: flagstone_sandstone road and door paths, cobblestone plaza.
-  Harbour town: dirt_road_caliche road, planks door paths, flagstone_sandstone plaza. Hill fort village:
+  Harbor town: dirt_road_caliche road, planks door paths, flagstone_sandstone plaza. Hill fort village:
   dirt_road_caliche road and door paths, flagstone_sandstone plaza. Chosen by eye: the dark cobblestone and
-  stone_tiles sets read as a grey band as a road at game light, the warm sandstone and caliche read lit and
+  stone_tiles sets read as a gray band as a road at game light, the warm sandstone and caliche read lit and
   painterly; cobblestone stays as a plaza accent. A surface missing from the palette is skipped (`unknown`).
 - **The plan** (`SettlementGround`, `utils/settlement_ground.gd`, pure, tests in
   `tests/unit/test_settlement_ground.gd`): capsule strokes `{role, surface, from, to, radius, seconds}` in map
-  metres (each held to a hundredth, so the record and the paint agree). Road: the centre line resampled every
+  meters (each held to a hundredth, so the record and the paint agree). Road: the center line resampled every
   1.5 m (corners kept), half width the street profile's road half: for a lane street `0.77 x setback` clamped
   to 1.2 to 3.2 m (2.31 m at the default 3 m; villages3
   widened it a third from 0.58 and 0.9 to 2.4 m, 1.74 m, because at home zoom the road hid behind the near
   house rows), brush radius 1.4 times that for the soft edge, nearly straight
   runs merged into one capsule (at most 30 m, under 4 degrees of drift), which cuts the dab cost about five
-  times. A sample is refused (and the road stops there) when the centre or an edge is wet
+  times. A sample is refused (and the road stops there) when the center or an edge is wet
   (`WaterGeometry.is_wet_at`), the ground rises more than 0.5 along or 0.7 across, or the road would touch a
   `Structure` footprint. Door paths: two strokes from each lot's door on the facade line to just inside the
   road's edge (half the half width), bent sideways up to 25 cm by a hash of street, side and lot (never the
@@ -191,9 +191,9 @@ surroundings with the trampled broad edge, show in the Paint tool, and reach eve
   than 0.6, blocked, or the road stretch they join was refused. A wide street (the modern row, `StreetProfile`
   `pavement`) gets its pavements instead of door paths (role `pavement`, painted after the road in the kit's
   door path surface, so no slot of its own): one band per side whose full cover runs from 0.15 of the strip
-  past the kerb to the facade and whose soft inner edge ends at the kerb; door paths are skipped there, since
+  past the curb to the facade and whose soft inner edge ends at the curb; door paths are skipped there, since
   they would only push paving 2 m into the road. Plazas: one disc stroke at 1.12 times the
-  radius, refused when the centre or a quarter of the rim is wet or the disc spans more than 0.45 slope.
+  radius, refused when the center or a quarter of the rim is wet or the disc spans more than 0.45 slope.
   Paint order: road, plaza, door paths (the newest paint wins a sample). Counts of every refusal are in
   `plan["refused"]`.
 - **The slot budget** (`SettlementGround.affordable`): roles are served road, door path, plaza; a surface the

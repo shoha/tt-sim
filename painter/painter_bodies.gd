@@ -12,7 +12,7 @@ extends RefCounted
 ## MANAGED BY: PainterOcclusion (painter/painter_occlusion.gd). Classic never loads this file.
 
 ## The most bodies of one mesh that get their own footprint (the largest), the largest mesh (in
-## vertices) that is split at all, and the grid (metres) its vertices are welded on.
+## vertices) that is split at all, and the grid (meters) its vertices are welded on.
 const MAX_ISLANDS := 12
 const MAX_SPLIT_VERTICES := 6000
 const WELD_M := 0.002
@@ -97,7 +97,7 @@ static func islands(mesh: Mesh) -> Array[AABB]:
 		return whole
 	# A body that lies mostly inside another's plan is part of it. Stones set side by side stay
 	# apart: their boxes overlap at the corners, and joined on any overlap the core library's
-	# cluster of five was one box again, its mark an oval a metre wide (card
+	# cluster of five was one box again, its mark an oval a meter wide (card
 	# painter-rocks-forms-finish).
 	var merged := true
 	while merged:

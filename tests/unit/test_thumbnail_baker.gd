@@ -52,7 +52,7 @@ func test_start_queues_one_run_and_stop_empties_it() -> void:
 	_baker = load(BAKER).new()
 	_baker.start_delay_s = 60.0
 	var renders := [0]
-	_baker.render = func(_level: LevelData, _tree: SceneTree, _cancelled: Callable) -> Image:
+	_baker.render = func(_level: LevelData, _tree: SceneTree, _canceled: Callable) -> Image:
 		renders[0] += 1
 		return null
 	add_child(_baker)

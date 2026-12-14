@@ -2,15 +2,15 @@ extends RefCounted
 
 ## Render-job probe for the eye-level windows (card eyewindows). Same probe camera as
 ## eye_probe.gd (controller process off, perspective fov 60, KEEP_HEIGHT, eye 1.6 m above the
-## terrain, near 0.05). Pitch and yaw come from looking at the window's centre.
+## terrain, near 0.05). Pitch and yaw come from looking at the window's center.
 ##   list {dir, street_x, z0}    logs the window panes west of the street line x = street_x
-##                               (facing +x) nearest z0: centre, normal, size. Reports to
+##                               (facing +x) nearest z0: center, normal, size. Reports to
 ##                               report_list.txt.
 ##   shots {dir, tag, windows, dists, ortho}
 ##                               per window {name, c:[x,y,z], n:[nx,nz]}: one still per distance
 ##                               (eye `dist` m out along the normal, 1.6 m up, looking at the
-##                               centre) named <tag>_<name>_d<dist>.png, and with `ortho` one
-##                               home-zoom still (the saved ortho camera, centred on the window)
+##                               center) named <tag>_<name>_d<dist>.png, and with `ortho` one
+##                               home-zoom still (the saved ortho camera, centered on the window)
 ##                               <tag>_<name>_home.png. Full viewport frames.
 ##   sheet {dir, tags, windows, dists, cell}
 ##                               one sheet per window: rows = views, columns = tags.

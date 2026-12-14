@@ -104,8 +104,8 @@ static func _aux(base: Node, step: Dictionary) -> String:
 	var img := Image.create(int(view.x), int(view.y), false, Image.FORMAT_RGBA8)
 	var layout := Corpus.layout_named(String(step.get("name", "")))
 	var at: Vector2 = layout.get("at", Vector2.ZERO)
-	var centre := Vector3(at.x, 0.0, at.y)
-	var px_per_m := cam.unproject_position(centre).distance_to(cam.unproject_position(centre + Vector3.RIGHT)) * scale
+	var center := Vector3(at.x, 0.0, at.y)
+	var px_per_m := cam.unproject_position(center).distance_to(cam.unproject_position(center + Vector3.RIGHT)) * scale
 	var half := int(ceil(px_per_m * f.step.x * 0.5)) + 1
 	var sx := f.size.x
 	var no_u := WaterField.NO_FLOW_U * 0.5

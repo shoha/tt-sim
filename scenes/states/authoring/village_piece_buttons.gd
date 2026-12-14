@@ -154,7 +154,7 @@ func board() -> Rect2:
 
 
 ## Shows `actions` beside picked row `row` (VillageProps.picked_row) of `editor`'s map, seen by
-## `camera`, its ring `ring_m` metres round; hides them when the piece is behind the camera.
+## `camera`, its ring `ring_m` meters round; hides them when the piece is behind the camera.
 func place(
 	camera: Camera3D,
 	editor: AuthoringEditor,

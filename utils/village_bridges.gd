@@ -13,7 +13,7 @@ extends RefCounted
 ## the water to the first after it, so the deck lines up with the street and its anchors are
 ## snapped to the real banks exactly as a drawn bridge's are.
 ##
-## The kind follows the character (`kinds_for`): planks for a farming hamlet and a harbour town,
+## The kind follows the character (`kinds_for`): planks for a farming hamlet and a harbor town,
 ## a stone arch for a market town and a hill fort, and a ford for a poor street (wealth under
 ## POOR_WEALTH) where the water is wadeable. Each kind falls back to the next when the placement
 ## refuses it (a ford over deep water becomes the kit's bridge, an arch that will not stand becomes
@@ -23,7 +23,7 @@ extends RefCounted
 ## SettlementEditor lays the plan through `CrossingEditor.swap` in the Dress's own history group
 ## and keeps the ids in `Settlement.bridges`, so Clear, Undo and a re-dress take back exactly them.
 
-## Street samples are taken this far apart along its arc (metres).
+## Street samples are taken this far apart along its arc (meters).
 const STEP_M := 0.25
 ## Wet samples across a dry gap shorter than this are one run (CrossingPlacement.MIN_ISLAND_M).
 const JOIN_GAP_M := 0.8
@@ -42,7 +42,7 @@ const REFUSED_FULL := &"full"
 
 ## The wet runs of polyline `points` (map XZ) under `is_wet` (a Callable(Vector2) -> bool): each
 ## {"from": the last dry sample before the water, "to": the first dry sample after it, "middle":
-## the middle wet sample, "wet_m": metres of wet street}, in order along the street. Runs joined
+## the middle wet sample, "wet_m": meters of wet street}, in order along the street. Runs joined
 ## over dry gaps under `join_gap`; runs with less than `min_wet` of wet street, or that reach either
 ## end of the street, are left out. Pure.
 static func wet_runs(
@@ -58,11 +58,11 @@ static func wet_runs(
 		return out
 	var wet: Array[bool] = []
 	var arc := PackedFloat32Array()
-	var travelled := 0.0
+	var traveled := 0.0
 	for i in samples.size():
 		if i > 0:
-			travelled += samples[i - 1].distance_to(samples[i])
-		arc.append(travelled)
+			traveled += samples[i - 1].distance_to(samples[i])
+		arc.append(traveled)
 		wet.append(bool(is_wet.call(samples[i])))
 	# Index pairs [first wet, last wet] of each raw run, then joined over short dry gaps.
 	var runs: Array[Vector2i] = []
@@ -120,7 +120,7 @@ static func kinds_for(kit: String, wealth: float) -> Array[Crossing.Kind]:
 	return out
 
 
-## The width (metres) of a `kind` crossing on a street of species `preset` (a lane street by
+## The width (meters) of a `kind` crossing on a street of species `preset` (a lane street by
 ## default) with setback `setback_m`: the painted road's full width (StreetProfile) held to the
 ## kind's range (a ford's width runs along the river, as the road's).
 static func width_for(kind: Crossing.Kind, setback_m: float, preset: int = 0) -> float:

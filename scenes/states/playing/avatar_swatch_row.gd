@@ -1,10 +1,10 @@
 class_name AvatarSwatchRow
 extends HFlowContainer
 
-## A row of colour swatches for one palette slot of the avatar builder: one toggle button
-## per entry of the kit's curated set, filled with the colour's base and edged with its
+## A row of color swatches for one palette slot of the avatar builder: one toggle button
+## per entry of the kit's curated set, filled with the color's base and edged with its
 ## shadow, so the swatch reads as the painted cloth would. The picked swatch carries the
-## theme's state colour as its edge (a pick is a state). Signals fire for clicks only;
+## theme's state color as its edge (a pick is a state). Signals fire for clicks only;
 ## select() is silent.
 
 signal picked(index: int)
@@ -27,7 +27,7 @@ func _ready() -> void:
 	_group.allow_unpress = false
 
 
-## Fills the row from `triples` (kit.json colour_sets entries: [base, shadow, highlight]).
+## Fills the row from `triples` (kit.json color_sets entries: [base, shadow, highlight]).
 func build(triples: Array) -> void:
 	for button in _buttons:
 		button.queue_free()

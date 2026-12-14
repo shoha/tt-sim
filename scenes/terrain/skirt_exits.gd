@@ -4,7 +4,7 @@ extends RefCounted
 ## The nodes AuthoredTerrain hangs under its ground skirt (phase 6, P6-1): the channel patch
 ## and the water of the rivers and ponds that leave the map (RiverExitMesh builds their
 ## geometry, PondExits the ponds' part), and
-## the SkirtBackdrop that keeps the opaque skirt's fade colour and fog in step with the
+## the SkirtBackdrop that keeps the opaque skirt's fade color and fog in step with the
 ## environment. Split out of AuthoredTerrain to keep that class a readable size.
 ##
 ## The channel patch draws with the skirt's own material. The ribbon draws with the shared

@@ -127,7 +127,7 @@ The grid overlay (`scenes/states/playing/grid_overlay.gd`) is a `MeshInstance3D`
 The drag ruler (`scenes/states/playing/drag_ruler.gd`) is a `Node` child of `GameMap`. Key integration points:
 
 - **Setup**: `GameMap.setup_drag_ruler()` creates it and connects DragController signals
-- **Activation**: Automatic — starts on `dragging_started`, stops on `dragging_stopped`/`dragging_cancelled`
+- **Activation**: Automatic — starts on `dragging_started`, stops on `dragging_stopped`/`dragging_canceled`
 - **Scale config**: `DragRuler.configure(grid_cell_size, display_unit, display_unit_per_cell, grid_snap_enabled)` — called from `GameMap.configure_grid()`
 - **Rendering**: 2D overlay on `Constants.LAYER_DRAG_RULER` (layer 7) — uses `MapOverlayUtils` for shared overlay and label creation
 

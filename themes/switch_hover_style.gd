@@ -6,7 +6,7 @@ extends StyleBox
 ## is never focus, and the switch's hover deepens the switch). CheckButton has no hover icon, only
 ## its box behind the switch, so this box draws a pill one step out round the switch in a deeper
 ## role: the track reads a size larger and darker under the pointer, and nothing else in the row
-## changes. CheckButton lays the switch against its right content margin, centred down, so the
+## changes. CheckButton lays the switch against its right content margin, centered down, so the
 ## pill is found from the rect, `switch_size` and this style's own right margin (the CheckButton
 ## styles share it).
 

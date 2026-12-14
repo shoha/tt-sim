@@ -10,12 +10,12 @@ extends GutTest
 ## for a non-square heightfield) let 40 of them through on two sample rows (measured 2026-11-08).
 
 const GRASS := "grass"
-## Jolt stores a heightfield's samples quantised against each shape's own height range, so a
-## tile and the whole-grid shape agree to well under a millimetre rather than bit for bit (the
-## worst measured was printed by the test; the collision itself is within a centimetre of the
+## Jolt stores a heightfield's samples quantized against each shape's own height range, so a
+## tile and the whole-grid shape agree to well under a millimeter rather than bit for bit (the
+## worst measured was printed by the test; the collision itself is within a centimeter of the
 ## document, test_authored_terrain).
 const HIT_TOLERANCE_M := 0.002
-## Vertical rays hit the document's own triangles within a centimetre, as test_authored_terrain
+## Vertical rays hit the document's own triangles within a centimeter, as test_authored_terrain
 ## asks of the collision.
 const DOCUMENT_TOLERANCE_M := 0.01
 ## The whole-grid reference shape sits on this physics layer only; the tiles are on layer 1.

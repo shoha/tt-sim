@@ -1,17 +1,17 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for pack tokens' collision shapes (jobs/collshape_look.json,
-## scenes/board_token/token_shape.gd). Positions are map XZ metres. `action`:
+## scenes/board_token/token_shape.gd). Positions are map XZ meters. `action`:
 ## - `debug` (`on` default true): a red wire of every token's collision shape, drawn over the
 ##   model (named PlaceholderModel so the token's own mesh readers skip it).
 ## - `report`: per token, its shape box, mesh box and the ratio of the two, the gap between the
-##   shape's base and the terrain, and two pick rays (down through the shape's centre, which
+##   shape's base and the terrain, and two pick rays (down through the shape's center, which
 ##   must hit the token, and 0.3 m beside the shape, which must miss it).
 ## - `table` (`at` [x, z], `size` default 1.6, `height` default 0.75): a slab standing on the
 ##   terrain. `put` (`at`, `token` a name), a step later: the token set on the ray's hit the way
 ##   a drop settles one (its shape's base on it), reporting the gap between the model's lowest
 ##   point and the slab's top.
-## - `onto` (`token`, `target`): the token moved over the target's centre, set on its top, to
+## - `onto` (`token`, `target`): the token moved over the target's center, set on its top, to
 ##   show their boxes (tokens do not collide with each other, so this is a placement check).
 ## - `wait_report`: the same as `report`, for a step after a move.
 
@@ -109,13 +109,13 @@ static func _report(gm: GameMap) -> String:
 		if shape.has_volume() and mesh.has_volume():
 			var ground := _ray_down(gm, Vector2(shape.get_center().x, shape.get_center().z), 1)
 			var gy: float = ground.position.y if not ground.is_empty() else NAN
-			var centre := _ray_down(gm, Vector2(shape.get_center().x, shape.get_center().z), TOKEN_LAYER)
+			var center := _ray_down(gm, Vector2(shape.get_center().x, shape.get_center().z), TOKEN_LAYER)
 			var beside := _ray_down(gm, Vector2(shape.end.x + 0.3, shape.get_center().z), TOKEN_LAYER)
-			line += " | ratio %.2f/%.2f | base-ground %.3f | pick centre %s beside %s" % [
+			line += " | ratio %.2f/%.2f | base-ground %.3f | pick center %s beside %s" % [
 				shape.size.x / mesh.size.x,
 				shape.size.z / mesh.size.z,
 				shape.position.y - gy,
-				str(not centre.is_empty() and centre.collider == token.rigid_body),
+				str(not center.is_empty() and center.collider == token.rigid_body),
 				str(not beside.is_empty() and beside.collider == token.rigid_body),
 			]
 		out.append(line)
@@ -184,9 +184,9 @@ static func _onto(gm: GameMap, step: Dictionary) -> String:
 	var rb := token.rigid_body
 	var own := TokenMarkers.shape_box(rb)
 	var base_offset := own.position.y - rb.global_position.y
-	var centre := target_box.get_center()
+	var center := target_box.get_center()
 	token.set_transform_immediate(
-		Vector3(centre.x, target_box.end.y - base_offset, centre.z), rb.global_rotation, rb.scale
+		Vector3(center.x, target_box.end.y - base_offset, center.z), rb.global_rotation, rb.scale
 	)
 	token.transform_changed.emit()
 	return "%s on %s: target top %.3f, token base %.3f" % [

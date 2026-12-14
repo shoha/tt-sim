@@ -128,12 +128,12 @@ func test_every_crossing_has_a_corridor_for_the_props() -> void:
 
 func test_a_prop_at_the_waters_edge_is_wet_by_its_ring() -> void:
 	var doc := _river_doc()
-	# A log pile 2.2 m from the river's middle (its bank at 1.5 m): its centre is dry, its drawn
+	# A log pile 2.2 m from the river's middle (its bank at 1.5 m): its center is dry, its drawn
 	# radius (0.6 / 0.8 m) and the bank strip reach the water.
 	var ring := VillageDryGround.prop_ring(Vector2(2.2, 5.0), 0.6)
 	assert_eq(ring.size(), VillageDryGround.PROP_RING_POINTS)
 	var wet := VillageDryGround.wet_flags(doc, ring, Rect2(-5, 0, 10, 10))
-	assert_eq(wet[0], 0, "the centre is on the bank")
+	assert_eq(wet[0], 0, "the center is on the bank")
 	assert_gt(Array(wet).count(1), 0, "the ring reaches the water")
 	var far := VillageDryGround.wet_flags(
 		doc, VillageDryGround.prop_ring(Vector2(6.0, 5.0), 0.6), Rect2(-5, 0, 15, 10)

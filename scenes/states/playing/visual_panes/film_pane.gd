@@ -1,7 +1,7 @@
 class_name FilmPane
 extends LevelEditPane
 
-## Lo-fi post-processing: pixelate, colour levels, dither, colour fade,
+## Lo-fi post-processing: pixelate, color levels, dither, color fade,
 ## vignette, grain. Edits go straight into a working LofiSettings and out as
 ## lofi_changed(to_dict()).
 
@@ -36,9 +36,9 @@ const ROWS := [
 	["Pixelate", "pixelation", 0.0, 0.01, 0.0001, true, true, "Sharp", "Blocky"],
 	["Vignette", "vignette_strength", 0.0, 1.0, 0.01, false, true, "None", "Strong"],
 	["Grain", "grain_intensity", 0.0, 0.1, 0.001, true, true, "Clean", "Grainy"],
-	["Colours", "color_levels", 2.0, 256.0, 1.0, false, false, "Few", "Many"],
+	["Colors", "color_levels", 2.0, 256.0, 1.0, false, false, "Few", "Many"],
 	["Dither", "dither_strength", 0.0, 1.0, 0.01, false, false, "Smooth", "Dotted"],
-	["Colour fade", "saturation", 0.0, 1.5, 0.01, false, false, "Faded", "Full"],
+	["Color fade", "saturation", 0.0, 1.5, 0.01, false, false, "Faded", "Full"],
 ]
 
 var _lofi: LofiSettings = LofiSettings.default()

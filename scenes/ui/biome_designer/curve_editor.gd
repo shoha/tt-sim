@@ -206,21 +206,21 @@ func _draw() -> void:
 		)
 		return
 	for i in points.size():
-		var centre := to_plot(Vector2(points[i][0], points[i][1]))
+		var center := to_plot(Vector2(points[i][0], points[i][1]))
 		var picked := i == selected or i == _drag
 		draw_circle(
-			centre, POINT_RADIUS + (2.0 if i == _hover else 0.0), accent if picked else state
+			center, POINT_RADIUS + (2.0 if i == _hover else 0.0), accent if picked else state
 		)
-		draw_circle(centre, POINT_RADIUS - 2.5, fill)
+		draw_circle(center, POINT_RADIUS - 2.5, fill)
 	if selected >= 0 and selected < points.size():
 		var label := "%s, %s" % [_number(points[selected][0]), _number(points[selected][1])]
-		var centre := to_plot(Vector2(points[selected][0], points[selected][1]))
+		var center := to_plot(Vector2(points[selected][0], points[selected][1]))
 		var width := font.get_string_size(label, 0, -1, font_size).x
 		var anchor := Vector2(
-			clampf(centre.x - width * 0.5, rect.position.x, rect.end.x - width), centre.y - 12.0
+			clampf(center.x - width * 0.5, rect.position.x, rect.end.x - width), center.y - 12.0
 		)
 		if anchor.y < rect.position.y + font_size:
-			anchor.y = centre.y + font_size + 10.0
+			anchor.y = center.y + font_size + 10.0
 		draw_string(font, anchor, label, 0, -1, font_size, text)
 
 

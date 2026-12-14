@@ -4,7 +4,7 @@ extends GutTest
 ## tools/roster/build_beasts.gd from Quaternius's CC0 Farm Animals): its manifest and credit, that
 ## every animal's model and icon exist and load, that each stands at its real-world height on y = 0,
 ## that the clips the token animation tree plays are present and the idle loops, and that the
-## Licences page carries the credit. The source download is not in the repo, so the build is not
+## Licenses page carries the credit. The source download is not in the repo, so the build is not
 ## rebuilt here.
 
 const SkinnedBounds := preload("res://tools/roster/skinned_bounds.gd")
@@ -28,7 +28,7 @@ func _load(asset_id: String) -> Node3D:
 	return doc.generate_scene(state) as Node3D
 
 
-func test_manifest_declares_the_credit_and_the_cc0_licence() -> void:
+func test_manifest_declares_the_credit_and_the_cc0_license() -> void:
 	var pack := _pack()
 	assert_not_null(pack, "the pack loads")
 	assert_eq(BuiltinPacks.problems(pack, "beasts"), PackedStringArray())
@@ -127,18 +127,18 @@ func test_every_icon_is_128_px_with_a_transparent_corner() -> void:
 		assert_gt(opaque, 200, "%s icon has the animal in the middle" % asset_id)
 
 
-func test_the_licences_page_credits_the_pack() -> void:
+func test_the_licenses_page_credits_the_pack() -> void:
 	var found := false
-	for entry in LicenceCatalog.pack_entries():
+	for entry in LicenseCatalog.pack_entries():
 		if entry["id"] == "tokens_beasts":
 			found = true
 			assert_eq(entry["credit"], "Animals by Quaternius (CC0)")
-			assert_eq(entry["licence"], "CC0-1.0")
+			assert_eq(entry["license"], "CC0-1.0")
 	assert_true(found, "a Token packs entry for the beasts")
 
 
-func test_the_provenance_record_exists_beside_the_licences() -> void:
-	var record := FileAccess.get_file_as_string("res://docs/licences/builtin_packs/beasts.md")
+func test_the_provenance_record_exists_beside_the_licenses() -> void:
+	var record := FileAccess.get_file_as_string("res://docs/licenses/builtin_packs/beasts.md")
 	assert_string_contains(record, "CC0")
 	assert_string_contains(record, "Obtained 2026-11-01")
 	assert_string_contains(record, "SHA-256")

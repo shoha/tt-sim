@@ -5,7 +5,7 @@ extends GutTest
 ## node.
 
 
-func test_view_ground_point_is_where_the_view_centre_meets_the_ground() -> void:
+func test_view_ground_point_is_where_the_view_center_meets_the_ground() -> void:
 	var camera := Camera3D.new()
 	add_child_autofree(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
@@ -17,7 +17,7 @@ func test_view_ground_point_is_where_the_view_centre_meets_the_ground() -> void:
 	var origin := camera.project_ray_origin(size * 0.5)
 	var toward := (at - origin).normalized()
 	assert_almost_eq(
-		toward.dot(camera.project_ray_normal(size * 0.5)), 1.0, 1e-3, "on the view centre's ray"
+		toward.dot(camera.project_ray_normal(size * 0.5)), 1.0, 1e-3, "on the view center's ray"
 	)
 
 

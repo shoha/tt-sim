@@ -206,8 +206,8 @@ func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
 	n.call("write_doc", "WL", Rect2i(), wl)
 	var origin := g.origin as Vector2
 	var step := g.step as Vector2
-	var centre_row := int(round((zb + 2.5 - origin.y) / step.y)) / 2
-	var centre := centre_row * doc_w + int(round(-origin.x / step.x)) / 2
+	var center_row := int(round((zb + 2.5 - origin.y) / step.y)) / 2
+	var center := center_row * doc_w + int(round(-origin.x / step.x)) / 2
 	var missed_by_wl := 0
 	for k in landings.size():
 		pond.append_array(landings[k])
@@ -229,7 +229,7 @@ func test_a_held_pond_landing_names_every_tile_its_layer_moved() -> void:
 				off.append(t)
 		assert_eq(off, [] as Array[int], "landing %d: the named tiles hold every moved layer" % k)
 		if k > 0:
-			assert_eq(wl[centre], before[centre], "landing %d: the level stands" % k)
+			assert_eq(wl[center], before[center], "landing %d: the level stands" % k)
 	assert_gt(missed_by_wl, 0, "a landing moved a layer where WL did not move")
 
 
@@ -360,7 +360,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 	assert_true(WaterGrid.plants_on, "on the new grid's layers")
 	te.water_live.cancel()
 	await _step_until_dropped(te, terrain)
-	assert_false(WaterGrid.plants_on, "a cancelled stroke's give-way goes at its drop")
+	assert_false(WaterGrid.plants_on, "a canceled stroke's give-way goes at its drop")
 	# An undo before the swap ends it at once.
 	await _release_river(te, e, terrain, Vector2(-6.0, 16.0), Vector2(6.0, 16.0))
 	assert_true(WaterGrid.plants_on and WaterGrid.handed(), "held after a third release")
@@ -405,7 +405,7 @@ func test_a_live_river_lands_on_the_grid_and_the_pen_keeps_its_ground() -> void:
 ## A press made while a derive is still in flight (a gesture, undo or peer op landing just before
 ## it, or any work pending ahead of the press; CI's slower runner, card water-ci-fix) finds no
 ## settled derive, so the press makes no grid; the stroke's first landing makes it, and the release
-## still hands the give-way over. A stroke cancelled before that landing never makes one.
+## still hands the give-way over. A stroke canceled before that landing never makes one.
 func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)
@@ -482,7 +482,7 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	te.step()
 	gut.p("press behind a derive, the shrinks over: " + _bridge_state(te))
 	assert_false(WaterGrid.handed(), "the give-way goes once the finished scatter has taken over")
-	# A stroke cancelled before any landing came never makes its grid after its drop.
+	# A stroke canceled before any landing came never makes its grid after its drop.
 	first = PackedVector2Array([first[0] + Vector2(0.0, 6.0), first[2] + Vector2(0.0, 6.0)])
 	te.begin_gesture()
 	data = te.water_live.river_data(first, 1.5 * e.map_scale())
@@ -494,7 +494,7 @@ func test_a_press_behind_a_derive_in_flight_gets_its_grid_at_the_first_landing()
 	for i in 30:
 		te.step()
 		await get_tree().process_frame
-	assert_null(WaterGrid.of(terrain), "no grid after a cancelled stroke's drop")
+	assert_null(WaterGrid.of(terrain), "no grid after a canceled stroke's drop")
 	assert_false(WaterGrid.plants_on, "and no give-way")
 
 

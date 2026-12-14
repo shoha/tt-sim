@@ -132,7 +132,7 @@ func test_the_painted_material_keeps_the_sources_look() -> void:
 	assert_eq(mat.get_shader_parameter("albedo_color"), source.albedo_color)
 	assert_true(mat.get_shader_parameter("use_tex"))
 	assert_eq(mat.get_shader_parameter("albedo_tex"), source.albedo_texture)
-	assert_true(mat.get_shader_parameter("use_vertex_color"), "vertex colour kept")
+	assert_true(mat.get_shader_parameter("use_vertex_color"), "vertex color kept")
 	assert_eq(mat.get_shader_parameter("emission_color"), source.emission)
 	assert_eq(mat.get_shader_parameter("emission_energy"), 2.0)
 	assert_almost_eq(float(mat.get_shader_parameter("alpha_cutoff")), 0.3, 0.0001)
@@ -213,7 +213,7 @@ func test_the_ghost_reads_the_original_material_of_a_painted_mesh() -> void:
 	var ghost := TokenGhost.overlay_of(_part(token))
 	assert_not_null(ghost, "dressed")
 	assert_same(ghost.get_meta(TokenGhost.SOURCE_META), source, "the original, not the painted one")
-	var line: Color = ghost.get_shader_parameter("line_colour")
+	var line: Color = ghost.get_shader_parameter("line_color")
 	assert_almost_eq(line.h, source.albedo_color.h, 0.08, "the line takes the source's blue")
 
 

@@ -104,7 +104,7 @@ func test_bucket_by_cell_is_deterministic() -> void:
 
 func test_bucket_by_cell_degrades_safely_on_a_nonpositive_chunk_size() -> void:
 	# A zero or negative chunk size would divide by zero. Falling back to one bucket
-	# reproduces the pre-chunking behaviour, which is safe rather than corrupt.
+	# reproduces the pre-chunking behavior, which is safe rather than corrupt.
 	var buckets := ScatterChunker.bucket_by_cell([_at(0.0, 0.0), _at(30.0, 0.0)], 0.0)
 	assert_eq(buckets.size(), 1)
 	assert_eq((buckets[Vector2i(0, 0)] as Array).size(), 2)

@@ -15,7 +15,7 @@ static func threshold_reached(anchor: Vector2, position: Vector2, threshold: flo
 	return position.distance_to(anchor) >= threshold
 
 
-## The ground point a drag aims at for cursor hit `hit`: snapped to the grid cell centre on XZ
+## The ground point a drag aims at for cursor hit `hit`: snapped to the grid cell center on XZ
 ## when `snap` (ScaleUtils.snap_to_grid keeps the hit's Y), then, when `resolver` is valid and
 ## finds ground there (not Vector3.INF), at that ground's height. A resolver miss (snapped off
 ## the terrain's edge) keeps the hit height, as a browser drop does.

@@ -98,7 +98,7 @@ def duration_ms(samples: Sequence[float], sample_rate: int = SAMPLE_RATE) -> flo
 
 def loop_seam_ratio(samples: Sequence[float]) -> float:
     """How far a loop steps at its seam, from its last sample back to its first,
-    over the RMS step between neighbouring samples inside it.
+    over the RMS step between neighboring samples inside it.
 
     A seamless loop's seam is one more step like any other (a ratio near 1); a
     loop cut from a longer recording jumps there, which the ear hears as a

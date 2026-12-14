@@ -1,15 +1,15 @@
-// The painted look's sky (docs/systems/painter.md). PainterScene sets every colour from the
+// The painted look's sky (docs/systems/painter.md). PainterScene sets every color from the
 // level's mood at the sun's elevation: a soft gradient from the horizon tone to the zenith, a
 // broad warm glow toward the sun (the level's sun, LIGHT0), and below the horizon the far ground
 // in haze, which is what the table view's narrow sky FOV shows past the board. Few bold, soft
-// shapes, no noise: the sheet's colours reach the screen as written (linear tonemap).
+// shapes, no noise: the sheet's colors reach the screen as written (linear tonemap).
 //
 // The eye backdrop (card painter-eye-backdrop). At the eye EyeSky sets eye_on and the map's
 // skyline numbers, and the visible pass paints a band of far hills (three layers, far to near:
 // a pale blue range, a middle range, and near rolling hills with a tree-line of round crowns that
 // rise out of the far ground's tone, so the ground skirt meets them without a line) under a few
 // large cloud banks, each its own heaped or long shape with a cool underside in the mood's shade
-// hue and a lit top toward the sun. Every colour is the mood's (PainterBackdrop); the shapes are
+// hue and a lit top toward the sun. Every color is the mood's (PainterBackdrop); the shapes are
 // the map's (the biome's silhouette from StreetSkyLook, the map's seed). The table view never sets
 // eye_on, so it draws exactly what it drew before. The cubemap pass (the radiance map) never
 // draws the backdrop either, so reflections are the gradient's at the eye too.
@@ -20,9 +20,9 @@ uniform vec3 zenith_color : source_color = vec3(0.62, 0.78, 0.95);
 uniform vec3 horizon_color : source_color = vec3(0.88, 0.93, 0.95);
 uniform vec3 foot_color : source_color = vec3(0.66, 0.74, 0.55);
 uniform vec3 glow_color : source_color = vec3(1.0, 0.96, 0.88);
-// How much of the sun's colour the sky gathers around it (0 none).
+// How much of the sun's color the sky gathers around it (0 none).
 uniform float glow_amount : hint_range(0.0, 1.0) = 0.35;
-// Below 1 the zenith colour reaches lower (a deeper sky).
+// Below 1 the zenith color reaches lower (a deeper sky).
 uniform float sky_curve : hint_range(0.1, 2.0) = 0.6;
 // The width of the soft band where the sky meets the far ground (EYEDIR.y).
 uniform float foot_blend : hint_range(0.001, 0.5) = 0.08;
@@ -133,10 +133,10 @@ vec3 cloud_banks(float az, float el, bool flat_base) {
 		for (int j = 0; j < 5; j++) {
 			float fj = float(j);
 			float u = (fj - 2.0) * 0.5;
-			float centre = 1.0 - abs(u) * 0.45;
+			float center = 1.0 - abs(u) * 0.45;
 			float ox = (fj - 2.0 + 0.35 * (h1(cw, 50.0 + fj) - 0.5)) * spacing;
-			float r = h * centre * (0.62 + 0.5 * h1(cw, 60.0 + fj));
-			float cy = base + r * 0.5 + max(h * (heap * 0.8 * centre * centre + 0.3 * lean * u), 0.0);
+			float r = h * center * (0.62 + 0.5 * h1(cw, 60.0 + fj));
+			float cy = base + r * 0.5 + max(h * (heap * 0.8 * center * center + 0.3 * lean * u), 0.0);
 			s_cell = min(s_cell, length(vec2((dx - ox) / ratio, el - cy)) / r - 1.0);
 		}
 		// A low body under the lobes, so a bank is one mass with a bumpy top, and a flat base.

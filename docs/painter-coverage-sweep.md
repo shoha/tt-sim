@@ -37,16 +37,16 @@ two, L more.
    all at the eye; in scatter on the meadow the white, yellow and red flowers of Classic nearly vanish and
    only purple dots remain, so a flowery meadow reads empty. Frames: `full_plants/h_eye_flowers_p.png` vs
    `_c`, `sheets/world_sheet1.png` row 2, `sheets/world_sheet3.png` row 3. Card `painter-flowers` (M):
-   the KIND_FLOWER stand-in in `painter/plant_roles.gd` and the flower shader: size, one dab per bloom, colour from the flower's own hue (a small palette of six); verify
+   the KIND_FLOWER stand-in in `painter/plant_roles.gd` and the flower shader: size, one dab per bloom, color from the flower's own hue (a small palette of six); verify
    meadow, alpine and wetland at orbit and the eye.
-4. **Round and Taper roofs are one blue-grey (M, a handful of landmarks in every village).** Round hut,
+4. **Round and Taper roofs are one blue-gray (M, a handful of landmarks in every village).** Round hut,
    roundhouse, yurt, dome hall, tulou, trullo, windmill caps, wizard tower, crystal spire and pagoda roofs
-   draw as one blotchy slate colour where Classic gives red, thatch, brown or purple; in winter the snow
+   draw as one blotchy slate color where Classic gives red, thatch, brown or purple; in winter the snow
    lands as cow-spot patches. Profile roofs (gambrel, mansard, dutch, saltbox, minka) are fine. Frames:
    `sheets/sheetA.png` rows 1 and 3-4, `sheets/sheetD.png` row 1, `full_struct/struct1_c3_p.png`. Card
    `painter-round-roofs` (L, crosses procgen): either procgen records for round and Taper surfaces (the
    roadmap A7 item) or, first and cheaper (S to M), choose the roof's tone from its paint in
-   `painter/painter_buildings.gd` KINDS so the mass look follows the recipe's roof colour and
+   `painter/painter_buildings.gd` KINDS so the mass look follows the recipe's roof color and
    the snow cap reads as a clean cap.
 5. **Every path surface is one sand stroke (M at orbit).** Cobblestone and flagstone read apart in
    Classic; Painted draws both as the same beige ribbon. Frames: `sheets/world_sheet3.png` row 3,
@@ -55,7 +55,7 @@ two, L more.
    `painter/shaders/painter_ground.gdshader` and the sheet's path roles; verify with all five path
    surfaces of two biomes.
 6. **Terrace and cliff faces read as dark purple smears (M, any sculpted map).** The tier faces are a
-   dark purple-grey and the tops barely lift; Classic reads as stepped stone. Frames:
+   dark purple-gray and the tops barely lift; Classic reads as stepped stone. Frames:
    `sheets/world_sheet2.png` row 2, `full_world/w6_tier_p.png`. Card `painter-cliffs` (S to M): the cliff
    role tone and a lit top edge in `painter_ground.gdshader`; verify on a tier, a slope cliff and a
    badlands cliff.
@@ -128,7 +128,7 @@ Ranked by gap (H, M, L), each with the proposed card:
    editor draw in both looks (the sweep's "drew nothing" was its harness). Under Painted the roof tone
    follows `painter_structure.gdshader`'s hue rule: Classic's red tiles become the sheet's clay, which
    reads mud-brown with dark camouflage blotches on the large guild roofs, and orange and green roofs
-   become brown and slate, so a dressed street loses its colour; at the eye the same. Walls,
+   become brown and slate, so a dressed street loses its color; at the eye the same. Walls,
    shutters, fences and the stone wall and fence read well. Frames: `round1/sheet_streets.png` rows 1
    and 3, `round1/sheet_crops_overlays.png` row 3. Card `painter-roof-clay` (S): a warmer terracotta
    clay ramp in the sheet and calmer roof patches on big roofs, judged on a guild and a village street
@@ -136,11 +136,11 @@ Ranked by gap (H, M, L), each with the proposed card:
    lilac ribbon is more evidence for gap 5.
 4. **Bursts are invisible (L to M, both looks).** Splash, dust and sparkle exist and draw (held for a
    capture: all three alive, visible, layer 1), but they are 2 to 7 cm and live 0.35 to 0.5 s, and the
-   splash and dust draw-pass meshes have no material, so the process colour and fade cannot apply
-   (inferred) and they draw as grey lit spheres; at orbit zoom 4 the dust is a few grey pixels, at the
+   splash and dust draw-pass meshes have no material, so the process color and fade cannot apply
+   (inferred) and they draw as gray lit spheres; at orbit zoom 4 the dust is a few gray pixels, at the
    default zoom nothing. The sweep's frames were empty because each burst frees itself on `finished`
    before its capture. Frames: `round2/sheet_snow_bursts.png` row 4. Card `bursts-readable` (S): a
-   vertex-colour unshaded material for splash and dust, puffs sized to read at orbit zoom 16, a longer
+   vertex-color unshaded material for splash and dust, puffs sized to read at orbit zoom 16, a longer
    life, a painted variant after; `scenes/effects/{splash,dust,sparkle}_burst.gd`; verify with a real
    token drop and water entry at zoom 16 and 8.
 5. **`chinese_hall` "invalid" (L, no recipe bug).** Its row (default 11 by 7 m, sides 6 to 18 m, area
@@ -154,7 +154,7 @@ Ranked by gap (H, M, L), each with the proposed card:
 6. **Fire (no gap).** The forest fire and the structure fire render after the merges: Painted chars the
    cottage, slumps it and leaves its ruin, the front ring glows, the ground ends dark brown; Classic
    burns the trees and pops the cottage to its ruin when the change lands (the owner's decision), the
-   ground ends grey ash. One bright teal conifer inside the Painted ring stands out (minor). Frames:
+   ground ends gray ash. One bright teal conifer inside the Painted ring stands out (minor). Frames:
    `round1/sheet_fire.png` (Painted), `round2/sheet_fire_pc.png` (both).
 7. **Grid, focus ring and ping, measure at the eye (no gap).** With the HUD on, the grid lines, the
    roster's focus ring and pin on a token and the measure line with its label draw the same in both

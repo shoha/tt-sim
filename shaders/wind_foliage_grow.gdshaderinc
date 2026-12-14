@@ -6,7 +6,7 @@
 //
 // A growing or shrinking node sets two per-node instance uniforms and each instance works out its
 // own size from them, so the ripple costs no per-instance work on the CPU:
-//   grow_wave   xy the brush centre (world x, z), z seconds of delay per metre from it, w the
+//   grow_wave   xy the brush center (world x, z), z seconds of delay per meter from it, w the
 //               longest delay.
 //   grow_clock  x seconds since the node's animation began; negative (the default) is off, and
 //               the per-node `grow` applies as it always has. y the seconds one instance takes,
@@ -24,7 +24,7 @@ const float GROW_SETTLE = 100.0;
 // A held live Water stroke's water collapses the plants standing in it (W2b).
 #include "res://shaders/live_water_hide.gdshaderinc"
 
-// A settle's reach (card water-ring-recede, ScatterArrival.water_reach): the metres from `origin` to
+// A settle's reach (card water-ring-recede, ScatterArrival.water_reach): the meters from `origin` to
 // the held bed (the wet dressing's bed weight at least GROW_REACH_BED) along the four axes, in
 // GROW_REACH_STEP rings out to GROW_REACH_STEPS of them, the crossing found between two rings.
 const float GROW_REACH_STEP = 0.5;
@@ -64,7 +64,7 @@ float grow_arrival(vec3 origin) {
 	// A settle's shrink (y below -GROW_SETTLE, card water-ring round 4): the plants a released
 	// Water stroke's finished scatter drops give way as the held ones did, without the swell, their
 	// drawn area (the size squared) easing out so the last frames take the least. Each waits by its
-	// reach to the water (card water-ring-recede: grow_wave z seconds per metre, w the longest), so
+	// reach to the water (card water-ring-recede: grow_wave z seconds per meter, w the longest), so
 	// the dropped band recedes from the water outward instead of going all at once.
 	bool settle = grow_clock.y < -GROW_SETTLE;
 	float delay = settle

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The token ghost: a token that foliage, a trunk, a rock or a wall covers is drawn a second
 ## time as an outline of its silhouette, a line of constant width in screen pixels in the token's
-## own most vivid colour (gold while it is selected or hovered; see the Style variants), only on
+## own most vivid color (gold while it is selected or hovered; see the Style variants), only on
 ## the pixels the depth buffer says are covered (shaders/token_ghost.gdshader, a
 ## material_overlay on every mesh of the token). Nothing in
 ## the plants or the map changes, so nothing carves, moves or flickers as the camera pans, and
@@ -22,7 +22,7 @@ extends RefCounted
 ##
 ## Dressing follows the token's life, not a timer: BoardTokenFactory._assemble_token (every
 ## token), BoardTokenFactory.apply_model_upgrade (a placeholder getting its model),
-## AvatarTokenFactory.set_recipe (new parts or colours), BoardToken highlight and
+## AvatarTokenFactory.set_recipe (new parts or colors), BoardToken highlight and
 ## visibility changes, DraggableToken.set_submerged, and the Settings toggle (set_enabled).
 ## dress() is idempotent: it adds, keeps or rebuilds the overlays a token needs.
 ##
@@ -32,12 +32,12 @@ extends RefCounted
 ##   gets no ghost: the marker is its cue.
 ## - A dragged token keeps its ghost, which helps place it under a crown.
 ## - A placeholder (loading) model gets none; the upgrade dresses the real model.
-## - A pack token with several materials ghosts in its first material's colour.
+## - A pack token with several materials ghosts in its first material's color.
 ## - Cost: two extra draw calls per mesh of an on-screen token since painter-look-ghost2 (the
 ##   mask pass and the line pass; was one, about 18 for an avatar, now about 36). The
 ##   frustum culls the rest. Above BUDGET_TOKENS on-screen tokens the extra ones go
 ##   undressed (apply_budget): the selected and hovered first, then the nearest the screen
-##   centre.
+##   center.
 
 ## The outline variants (see STYLE_PARAMS).
 enum Style { OUTLINE, DOUBLE, DRAWN }
@@ -60,7 +60,7 @@ const GROUND_STENCIL_WRITERS: Array[String] = [
 ]
 const GROUND_STENCIL_READER := "res://shaders/token_ghost.gdshader"
 ## Meta on an overlay material we made, and on it the source (palette texture or material)
-## its colours were read from, so a changed look rebuilds it.
+## its colors were read from, so a changed look rebuilds it.
 const GHOST_META := &"token_ghost"
 const SOURCE_META := &"token_ghost_source"
 ## Meta on a BoardToken the budget left undressed.
@@ -74,7 +74,7 @@ const SELECTED_RIM := Color.GOLD
 ## The ghost is ONE line round the outer silhouette of the covered part (painter-look-ghost2,
 ## 2026-11-15; the owner: "just the outermost edges would be lined", no fill, no part edges, no
 ## translucent model): constant width in screen pixels (the shader's header says how the union
-## of the token's meshes is outlined), in the token's own most vivid colour, gold while it is
+## of the token's meshes is outlined), in the token's own most vivid color, gold while it is
 ## selected or hovered. The variants, all in STYLE_PARAMS: OUTLINE the plain single line, DOUBLE
 ## a dark outer line with a thin light one inside it (reads on pale snow and dark spruce alike),
 ## DRAWN the single line with a hand-drawn wander of its width. `style` is the one in force;
@@ -91,7 +91,7 @@ const LOOK_META := &"token_ghost_look"
 ## At most this many on-screen tokens are dressed at once, and how often the budget looks.
 const BUDGET_TOKENS := 16
 const BUDGET_PERIOD_S := 0.5
-## Height above a token's base the budget aims at (the figure's chest), metres.
+## Height above a token's base the budget aims at (the figure's chest), meters.
 const CHEST_HEIGHT_M := 0.9
 ## Child names that are not the token's body.
 const SKIPPED_NAMES: Array[StringName] = [&"PlaceholderModel"]
@@ -165,7 +165,7 @@ static func dress(token: BoardToken) -> void:
 	var on := enabled and not suppressed(token)
 	var meshes := meshes_of(token.rigid_body)
 	var bounds := body_bounds(token.rigid_body, meshes) if on else {}
-	var vivid := TokenColours.vivid_of_meshes(meshes, true) if on else Color.WHITE
+	var vivid := TokenColors.vivid_of_meshes(meshes, true) if on else Color.WHITE
 	if on and not token.rigid_body.is_inside_tree():
 		# Made off the tree (the factories): the bounds need world transforms, so dress again
 		# once the body enters it.
@@ -190,8 +190,8 @@ static func _dress_entered(id: int) -> void:
 		dress(token)
 
 
-## The token body's bounding cylinder in the body's own frame and metres: {"center": Vector3,
-## "radius": float (horizontal, from the centre to the farthest corner, so a turn of the token
+## The token body's bounding cylinder in the body's own frame and meters: {"center": Vector3,
+## "radius": float (horizontal, from the center to the farthest corner, so a turn of the token
 ## does not change it), "half_height": float}; empty when no mesh is in the tree yet. The
 ## shader measures how far a view ray runs inside it (see the shader's header).
 static func body_bounds(body: Node3D, meshes: Array[MeshInstance3D]) -> Dictionary:
@@ -213,15 +213,15 @@ static func body_bounds(body: Node3D, meshes: Array[MeshInstance3D]) -> Dictiona
 	for p in corners:
 		lo = lo.min(p)
 		hi = hi.max(p)
-	var centre := (lo + hi) * 0.5
+	var center := (lo + hi) * 0.5
 	var radius := 0.0
 	for p in corners:
-		radius = maxf(radius, Vector2(p.x - centre.x, p.z - centre.z).length())
-	return {"center": centre, "radius": radius, "half_height": (hi.y - lo.y) * 0.5}
+		radius = maxf(radius, Vector2(p.x - center.x, p.z - center.z).length())
+	return {"center": center, "radius": radius, "half_height": (hi.y - lo.y) * 0.5}
 
 
 ## Hands `bounds` (body_bounds) to one mesh's overlay in that mesh's own space, which is where
-## the shader reads them: the centre moved into the mesh's frame, and the body's up axis in
+## the shader reads them: the center moved into the mesh's frame, and the body's up axis in
 ## it, whose length through the mesh's world transform is the body's world scale (exact
 ## whatever scale the mesh itself carries).
 static func _set_bounds(ghost: ShaderMaterial, mi: MeshInstance3D, bounds: Dictionary) -> void:
@@ -286,7 +286,7 @@ static func _dress_mesh(
 	_set_bounds(ghost, mi, bounds)
 
 
-## What a mesh's colours come from: an avatar part's palette texture, or a pack mesh's
+## What a mesh's colors come from: an avatar part's palette texture, or a pack mesh's
 ## material (its first surface's), or null for neither.
 static func source_of(mi: MeshInstance3D) -> Variant:
 	var own := mi.material_override
@@ -301,7 +301,7 @@ static func source_of(mi: MeshInstance3D) -> Variant:
 			return palette
 	var src: Material = own
 	if src == null:
-		# A painted mesh (TokenToon) shows a ShaderMaterial; its colours are the original's.
+		# A painted mesh (TokenToon) shows a ShaderMaterial; its colors are the original's.
 		src = TokenToon.source_of(mi, 0)
 	if src == null:
 		src = mi.get_surface_override_material(0)
@@ -337,18 +337,18 @@ static func look_key() -> int:
 	return (10 if painted else 0) + style
 
 
-## `colour` made readable as a line on the board: at least 60 percent saturated (a grey stays
-## grey) and bright.
-static func readable(colour: Color) -> Color:
-	var saturation := colour.s if colour.s < 0.15 else maxf(colour.s, 0.6)
-	return Color.from_hsv(colour.h, saturation, maxf(colour.v, 0.92))
+## `color` made readable as a line on the board: at least 60 percent saturated (a gray stays
+## gray) and bright.
+static func readable(color: Color) -> Color:
+	var saturation := color.s if color.s < 0.15 else maxf(color.s, 0.6)
+	return Color.from_hsv(color.h, saturation, maxf(color.v, 0.92))
 
 
-## The stroke colours for a token whose most vivid colour is `vivid`: {"line", "inner"}. A single
-## stroke is the readable colour itself; a double one is a deep dark of the hue outside and the
-## readable colour lightened inside. A selected or hovered token's is the selection glow's gold
-## (the glow disc itself is hidden by the foliage), whatever its own colour.
-static func stroke_colours(vivid: Color, highlighted: bool, double: bool) -> Dictionary:
+## The stroke colors for a token whose most vivid color is `vivid`: {"line", "inner"}. A single
+## stroke is the readable color itself; a double one is a deep dark of the hue outside and the
+## readable color lightened inside. A selected or hovered token's is the selection glow's gold
+## (the glow disc itself is hidden by the foliage), whatever its own color.
+static func stroke_colors(vivid: Color, highlighted: bool, double: bool) -> Dictionary:
 	var base := SELECTED_RIM if highlighted else readable(vivid)
 	if not double:
 		return {"line": base, "inner": base}
@@ -357,27 +357,27 @@ static func stroke_colours(vivid: Color, highlighted: bool, double: bool) -> Dic
 	# foliage does not have.
 	var leafy := (
 		base.s > 0.25
-		and base.h > TokenColours.FOLIAGE_HUE_MIN
-		and base.h < TokenColours.FOLIAGE_HUE_MAX
+		and base.h > TokenColors.FOLIAGE_HUE_MIN
+		and base.h < TokenColors.FOLIAGE_HUE_MAX
 	)
 	return {"line": dark, "inner": base.lerp(Color.WHITE, 0.85 if leafy else 0.6)}
 
 
-## Sets the overlay's stroke: colours and widths from the style and the token's highlight.
+## Sets the overlay's stroke: colors and widths from the style and the token's highlight.
 static func _set_stroke(ghost: ShaderMaterial, highlighted: bool, vivid: Color) -> void:
 	var params: Dictionary = STYLE_PARAMS[style]
 	var inner_px: float = params.inner_px
-	var colours := stroke_colours(vivid, highlighted, inner_px > 0.0)
+	var colors := stroke_colors(vivid, highlighted, inner_px > 0.0)
 	var width := SELECTED_WIDTH if highlighted else 1.0
-	ghost.set_shader_parameter("line_colour", colours.line)
-	ghost.set_shader_parameter("line_inner", colours.inner)
+	ghost.set_shader_parameter("line_color", colors.line)
+	ghost.set_shader_parameter("line_inner", colors.inner)
 	ghost.set_shader_parameter("line_px", (params.line_px as float) * width)
 	ghost.set_shader_parameter("inner_px", inner_px * width)
 	ghost.set_shader_parameter("wobble_px", params.wobble_px)
 
 
 ## Which of `candidates` ({id, highlighted: bool, distance: float}, the distance from the
-## screen centre) stay dressed under a budget of `limit`: the highlighted first, then the
+## screen center) stay dressed under a budget of `limit`: the highlighted first, then the
 ## nearest. Returns {id: true}.
 static func allowed(candidates: Array[Dictionary], limit: int) -> Dictionary:
 	var order := candidates.duplicate()
@@ -407,7 +407,7 @@ static func apply_budget(tree: SceneTree, camera: Camera3D) -> void:
 	if seen == _last_seen:
 		return
 	_last_seen = seen
-	var centre := camera.get_viewport().get_visible_rect().size * 0.5
+	var center := camera.get_viewport().get_visible_rect().size * 0.5
 	var candidates: Array[Dictionary] = []
 	var by_id := {}
 	for node in tokens:
@@ -423,7 +423,7 @@ static func apply_budget(tree: SceneTree, camera: Camera3D) -> void:
 			{
 				"id": token.get_instance_id(),
 				"highlighted": token.is_highlighted,
-				"distance": camera.unproject_position(chest).distance_to(centre),
+				"distance": camera.unproject_position(chest).distance_to(center),
 			}
 		)
 	var keep := allowed(candidates, budget)

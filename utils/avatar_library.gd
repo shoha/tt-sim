@@ -10,7 +10,7 @@ extends RefCounted
 ## its id:
 ##   {"format": 1, "id": "av_...", "name": "Plum", "recipe": {...},
 ##    "created": <unix seconds>, "updated": <unix seconds>}
-## `recipe` is an avatar recipe (docs/ASSET_PIPELINE.md section 10 "Recipe"), normalised on
+## `recipe` is an avatar recipe (docs/ASSET_PIPELINE.md section 10 "Recipe"), normalized on
 ## load (AvatarRecipe.normalized). A file that does not parse, lacks an id or a recipe, or
 ## carries a format this client does not know is skipped with a warning, never fatal, and
 ## is left on disk untouched.
@@ -146,7 +146,7 @@ static func _newer_first(a: Dictionary, b: Dictionary) -> bool:
 	return String(a.id) > String(b.id)
 
 
-## The entry in the file at `path`, normalised; empty (with a warning) when the file is
+## The entry in the file at `path`, normalized; empty (with a warning) when the file is
 ## unreadable, malformed or of an unknown format.
 static func _read(path: String) -> Dictionary:
 	var json := JSON.new()

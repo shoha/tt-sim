@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The play tools at the eye (card eyepick): the places that need a ground point under the view
-## centre have a defined answer when the centre ray never meets the ground, the weather box
+## center have a defined answer when the center ray never meets the ground, the weather box
 ## surrounds the eye instead of reading the stale orthographic size, and entering authoring leaves
 ## the eye. The pure ray maths is in test_view_ground.gd and the drag target in
 ## test_drag_controller.gd.
@@ -27,18 +27,18 @@ func before_each() -> void:
 	_controller = _game_map.get_camera_controller()
 
 
-# --- the view centre on the ground ------------------------------------------------------
+# --- the view center on the ground ------------------------------------------------------
 
 
-func test_the_orbit_view_has_no_eye_centre() -> void:
-	assert_null(ViewGround.eye_centre(_game_map), "the orbit view keeps its plane maths")
+func test_the_orbit_view_has_no_eye_center() -> void:
+	assert_null(ViewGround.eye_center(_game_map), "the orbit view keeps its plane maths")
 
 
 func test_the_orbit_landing_point_is_the_plane_hit_as_before() -> void:
 	var camera := _game_map.camera_node
-	var centre := Vector2(_game_map.world_viewport.size) / 2.0
-	var origin := camera.project_ray_origin(centre)
-	var dir := camera.project_ray_normal(centre)
+	var center := Vector2(_game_map.world_viewport.size) / 2.0
+	var origin := camera.project_ray_origin(center)
+	var dir := camera.project_ray_normal(center)
 	var hit := origin - dir * (origin.y / dir.y)
 	var point := SessionParty.camera_ground_point(_game_map)
 	assert_almost_eq(point.x, hit.x, 0.001)

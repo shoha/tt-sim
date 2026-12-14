@@ -88,7 +88,7 @@ func _report(runs: Array) -> void:
 	var worst: Array[float] = []
 	for run: Dictionary in runs:
 		worst.append(float(run.get("worst_frame_ms", 0.0)))
-		# Spans the trace measured itself (first_map_ms, second_map_ms) are summarised as marks.
+		# Spans the trace measured itself (first_map_ms, second_map_ms) are summarized as marks.
 		for key: String in run:
 			if key.ends_with("_ms") and key != "worst_frame_ms":
 				run["marks"].append({"label": "span " + key, "ms": run[key]})

@@ -29,13 +29,13 @@ func after_each() -> void:
 	StructureDressing.enabled = true
 
 
-func _plan(centre: Vector2 = Vector2.ZERO) -> PackedVector2Array:
+func _plan(center: Vector2 = Vector2.ZERO) -> PackedVector2Array:
 	return PackedVector2Array(
 		[
-			centre + Vector2(-3, -2),
-			centre + Vector2(3, -2),
-			centre + Vector2(3, 2),
-			centre + Vector2(-3, 2)
+			center + Vector2(-3, -2),
+			center + Vector2(3, -2),
+			center + Vector2(3, 2),
+			center + Vector2(-3, 2)
 		]
 	)
 
@@ -131,10 +131,10 @@ func test_dressing_is_not_in_the_digest_or_the_building_budget() -> void:
 	assert_eq(StructureGeometry.digest_of(parts), digest, "pins stay put")
 
 
-func test_a_yard_never_reaches_into_a_neighbours_footprint() -> void:
+func test_a_yard_never_reaches_into_a_neighbors_footprint() -> void:
 	var mine := _structure("core:cottage")
 	_doc.structures.append(mine)
-	# A terrace-like neighbour one metre from the east wall (x = 3): its footprint is x 4..10.
+	# A terrace-like neighbor one meter from the east wall (x = 3): its footprint is x 4..10.
 	var next_door := Structure.make(2, "core:townhouse", _plan(Vector2(7, 0)), 5)
 	_doc.structures.append(next_door)
 	var key := StructureGeometry.key_of(_doc, mine)
@@ -151,7 +151,7 @@ func test_a_yard_never_reaches_into_a_neighbours_footprint() -> void:
 	assert_ne(
 		StructureGeometry.key_of(_doc, mine),
 		key,
-		"a neighbour moving away redraws the yard (it is part of the key)"
+		"a neighbor moving away redraws the yard (it is part of the key)"
 	)
 
 
@@ -163,12 +163,12 @@ func test_the_workers_snapshot_draws_the_same_yard_as_the_document() -> void:
 	var direct := StructureDressing.build(_doc, mine, null)
 	var snapshot := StructureDressing.build(StructureGeometry.ground_snapshot(_doc), mine, null)
 	assert_eq(_vertices(direct.ground), _vertices(snapshot.ground), "the worker sees the water")
-	assert_eq(_vertices(direct.props), _vertices(snapshot.props), "and the neighbour")
+	assert_eq(_vertices(direct.props), _vertices(snapshot.props), "and the neighbor")
 
 
 func test_a_yard_stays_out_of_water() -> void:
 	# The fixture's pond covers x -12.7..-5.5, z 4.8..9.8 (dug below its level here); a house whose
-	# back wall is a metre and a quarter from it.
+	# back wall is a meter and a quarter from it.
 	_dig_pond()
 	assert_true(WaterGeometry.is_wet_at(_doc, Vector2(-9, 7)), "the pond holds water")
 	var plan := _plan(Vector2(-9, 1.5))

@@ -4,7 +4,7 @@ extends RefCounted
 ## The rules for editing a standing structure by direct gestures (the Structure tool's selection:
 ## StructureBrush, docs/systems/structures.md "Editing a building"). Pure functions of a plan, a
 ## recipe row and the document, so the handles, the tests and the editor agree. Frames: document
-## (map XZ metres).
+## (map XZ meters).
 ##
 ## Handles. A plan has a CORNER handle at each point and an EDGE handle (a tab just outside) at
 ## each edge's middle (`handles`, `pick_handle`). A corner drag resizes the plan and an edge drag
@@ -12,7 +12,7 @@ extends RefCounted
 ## edge (a rectangle, an L, a T, a U: `is_rectilinear`, in the frame of edge 0, so a turned house
 ## counts) keeps its square
 ## corners, as structgen's plan editor does (`StructPlan.move_point` with keep_axes): dragging a
-## corner takes its two neighbours along. With `single` (Shift) one point moves alone and the plan
+## corner takes its two neighbors along. With `single` (Shift) one point moves alone and the plan
 ## may leave the square.
 ##
 ## Clamps, never errors. A drag asks for a plan; what comes back is the nearest plan the rules
@@ -33,20 +33,20 @@ extends RefCounted
 ## What a handle is.
 const CORNER := &"corner"
 const EDGE := &"edge"
-## Sizes dragged by a handle snap to this (metres).
+## Sizes dragged by a handle snap to this (meters).
 const SIZE_SNAP_M := 0.5
-## A whole-plan move snaps to this (metres).
+## A whole-plan move snaps to this (meters).
 const MOVE_SNAP_M := 0.25
-## A side is axis-aligned in the plan's frame within this (metres across it).
+## A side is axis-aligned in the plan's frame within this (meters across it).
 const AXIS_EPS_M := 0.03
 ## Bisections a walked-back drag takes.
 const BISECT_STEPS := 10
-## An edge handle is a tab this far outside its side (metres), clear of the door mark on the
+## An edge handle is a tab this far outside its side (meters), clear of the door mark on the
 ## front.
 const EDGE_OUT_M := 0.8
 ## A corner handle is picked in preference to an edge handle this much farther away.
 const CORNER_BIAS := 0.8
-## Seats a duplicate may take beside its original (metres between).
+## Seats a duplicate may take beside its original (meters between).
 const COPY_GAP_M := 0.6
 ## Stepped recipe parameters: how far one press of the stepper moves each.
 const PARAM_STEPS := {
@@ -75,7 +75,7 @@ static func handles(plan: PackedVector2Array) -> Array[Dictionary]:
 	return out
 
 
-## The handle of `plan` nearest `at` within `radius` metres, or {}. A corner wins over an edge
+## The handle of `plan` nearest `at` within `radius` meters, or {}. A corner wins over an edge
 ## handle that is not clearly nearer (CORNER_BIAS), so the corners of a small house stay reachable.
 static func pick_handle(plan: PackedVector2Array, at: Vector2, radius: float) -> Dictionary:
 	var found := handles(plan)
@@ -85,8 +85,8 @@ static func pick_handle(plan: PackedVector2Array, at: Vector2, radius: float) ->
 	return pick_among(found, positions, at, radius)
 
 
-## The handle of `found` whose position (`positions`, parallel to it, in any one space: map metres,
-## or screen pixels) is nearest `at` within `radius`, corners favoured (CORNER_BIAS), or {}. The
+## The handle of `found` whose position (`positions`, parallel to it, in any one space: map meters,
+## or screen pixels) is nearest `at` within `radius`, corners favored (CORNER_BIAS), or {}. The
 ## tool picks in screen pixels, since a handle is a dot on the screen and a house in front of it
 ## hides the ground behind.
 static func pick_among(
@@ -148,7 +148,7 @@ static func extent_of(plan: PackedVector2Array) -> Vector2:
 
 
 ## The middle of `plan`'s bounding rectangle.
-static func centre_of(plan: PackedVector2Array) -> Vector2:
+static func center_of(plan: PackedVector2Array) -> Vector2:
 	var box := Rect2(plan[0], Vector2.ZERO)
 	for p in plan:
 		box = box.expand(p)
@@ -165,7 +165,7 @@ static func translated(plan: PackedVector2Array, delta: Vector2) -> PackedVector
 
 ## `plan` turned `radians` about its middle (positive turns toward +Z from +X, the way yaw does).
 static func turned(plan: PackedVector2Array, radians: float) -> PackedVector2Array:
-	var middle := centre_of(plan)
+	var middle := center_of(plan)
 	var out := PackedVector2Array()
 	for p in plan:
 		out.append(
@@ -192,7 +192,7 @@ static func front_to(plan: PackedVector2Array, edge: int) -> PackedVector2Array:
 
 
 ## The plan a drag of `handle` (from pick_handle) to map point `target` gives: {"plan", "clamped"}.
-## `row` is the recipe's palette row in document metres (StructureBrush.scaled_row). With `doc` the
+## `row` is the recipe's palette row in document meters (StructureBrush.scaled_row). With `doc` the
 ## plan must also stand on legal ground (StructurePlacement.lot_problem, the structure `except_id`
 ## itself not counting as in the way) unless it did not when the drag began. `single` moves one
 ## point alone (Shift). Never errors: what the rules refuse is walked back along the drag.
@@ -247,21 +247,21 @@ static func _attempt(
 	return {"plan": _corner_moved(plan, index, target, single), "clamped": false}
 
 
-## The circle of a regular polygon `plan`: {"centre", "radius" (the circumradius), "yaw" (the turn
+## The circle of a regular polygon `plan`: {"center", "radius" (the circumradius), "yaw" (the turn
 ## that StructurePlacement.round_plan was given: the front, edge 0, faces +Z at 0)}.
 static func round_of(plan: PackedVector2Array) -> Dictionary:
-	var centre := Vector2.ZERO
+	var center := Vector2.ZERO
 	for p in plan:
-		centre += p
-	centre /= maxf(plan.size(), 1)
+		center += p
+	center /= maxf(plan.size(), 1)
 	var radius := 0.0
 	for p in plan:
-		radius += p.distance_to(centre)
+		radius += p.distance_to(center)
 	radius /= maxf(plan.size(), 1)
 	var yaw := 0.0
 	if plan.size() >= 3 and ProcgenPlan.edge_length(plan, 0) > 1e-6:
 		yaw = wrapf(ProcgenPlan.outward(plan, 0).angle() - PI * 0.5, -PI, PI)
-	return {"centre": centre, "radius": radius, "yaw": yaw}
+	return {"center": center, "radius": radius, "yaw": yaw}
 
 
 ## A round plan scaled by a handle drag: a corner or a side tab both set the radius from the
@@ -272,19 +272,19 @@ static func _round_scaled(
 	plan: PackedVector2Array, handle: Dictionary, target: Vector2, row: Dictionary
 ) -> Dictionary:
 	var around := round_of(plan)
-	var centre: Vector2 = around["centre"]
+	var center: Vector2 = around["center"]
 	var radius := 0.0
 	if handle["kind"] == EDGE:
 		var normal := ProcgenPlan.outward(plan, int(handle["index"]))
-		var apothem := maxf((target - normal * EDGE_OUT_M - centre).dot(normal), 0.0)
+		var apothem := maxf((target - normal * EDGE_OUT_M - center).dot(normal), 0.0)
 		radius = apothem / cos(PI / plan.size())
 	else:
-		radius = target.distance_to(centre)
+		radius = target.distance_to(center)
 	var wanted := snappedf(radius * 2.0, SIZE_SNAP_M)
 	var diameter := StructurePlacement.clamp_size(Vector2(wanted, wanted), row).x
 	return {
 		"plan":
-		StructurePlacement.round_plan(centre, diameter * 0.5, float(around["yaw"]), plan.size()),
+		StructurePlacement.round_plan(center, diameter * 0.5, float(around["yaw"]), plan.size()),
 		"clamped": not is_equal_approx(diameter, wanted)
 	}
 
@@ -352,7 +352,7 @@ static func _rect_edge(
 
 
 ## `plan` with both ends of edge `index` carried by `offset`: the square corners of a rectilinear
-## plan are kept, the neighbouring sides just grow or shrink.
+## plan are kept, the neighboring sides just grow or shrink.
 static func _pushed(plan: PackedVector2Array, index: int, offset: Vector2) -> PackedVector2Array:
 	var out := plan.duplicate()
 	var next := (index + 1) % plan.size()
@@ -361,7 +361,7 @@ static func _pushed(plan: PackedVector2Array, index: int, offset: Vector2) -> Pa
 	return out
 
 
-## `plan` with corner `index` at `target`. A rectilinear plan carries a neighbour joined by a side
+## `plan` with corner `index` at `target`. A rectilinear plan carries a neighbor joined by a side
 ## along an axis of the plan's frame (structgen's keep_axes), unless `single`; a point between two
 ## sides on one line (a bump) moves alone.
 static func _corner_moved(
@@ -452,7 +452,7 @@ static func move_legal(
 	doc: MapDocument, plan: PackedVector2Array, want: Vector2, except_id: int
 ) -> Dictionary:
 	var asked := Vector2(snappedf(want.x, MOVE_SNAP_M), snappedf(want.y, MOVE_SNAP_M))
-	var area := Rect2(centre_of(plan) + asked, Vector2.ZERO).grow(
+	var area := Rect2(center_of(plan) + asked, Vector2.ZERO).grow(
 		StructurePlacement.REACH_M + maxf(extent_of(plan).x, extent_of(plan).y)
 	)
 	var courses := WaterGeometry.river_courses(doc, area) if not doc.water_bodies.is_empty() else {}
@@ -504,7 +504,7 @@ static func refit(plan: PackedVector2Array, row: Dictionary) -> PackedVector2Arr
 		if is_equal_approx(fitted_round, diameter):
 			return plan
 		return StructurePlacement.round_plan(
-			around["centre"], fitted_round * 0.5, float(around["yaw"]), plan.size()
+			around["center"], fitted_round * 0.5, float(around["yaw"]), plan.size()
 		)
 	if not is_rect(plan):
 		return plan
@@ -514,7 +514,7 @@ static func refit(plan: PackedVector2Array, row: Dictionary) -> PackedVector2Arr
 		return plan
 	var frame := frame_of(plan)
 	var inverse := frame.affine_inverse()
-	var middle: Vector2 = inverse * centre_of(plan)
+	var middle: Vector2 = inverse * center_of(plan)
 	var out := PackedVector2Array()
 	for p in plan:
 		var q: Vector2 = inverse * p

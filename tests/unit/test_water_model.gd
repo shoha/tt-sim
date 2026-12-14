@@ -190,9 +190,9 @@ func test_levels_and_wet_mask() -> void:
 	_add_pond(doc, 2, -0.5)
 	var at_level := WaterGeometry.levels(doc)
 	var wet := WaterGeometry.wet_mask(doc, at_level)
-	var centre := doc.sample_index(61, 61)
-	assert_almost_eq(at_level[centre], LEVEL, 1e-6, "the river's level on its course")
-	assert_eq(wet[centre], 1)
+	var center := doc.sample_index(61, 61)
+	assert_almost_eq(at_level[center], LEVEL, 1e-6, "the river's level on its course")
+	assert_eq(wet[center], 1)
 	var pond_sample := doc.sample_index(30, 100)
 	assert_eq(at_level[pond_sample], -0.5)
 	assert_eq(wet[pond_sample], 1)
@@ -243,7 +243,7 @@ func test_ground_at_is_bilinear_and_clamped() -> void:
 	assert_eq(along.size(), 2)
 
 
-func test_reaches_split_a_sloped_centreline() -> void:
+func test_reaches_split_a_sloped_centerline() -> void:
 	var flat := PackedFloat32Array([1.0, 1.1, 0.9, 1.0])
 	assert_eq(WaterGeometry.reach_ranges(flat, 0.5), [Vector2i(0, 3)] as Array[Vector2i])
 	var slope := PackedFloat32Array([3.0, 2.8, 2.6, 2.4, 2.2, 2.0, 1.8])

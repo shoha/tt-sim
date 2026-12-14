@@ -56,7 +56,7 @@ const BURN_S := Vector2(2.2, 2.6)
 const COLLAPSE_AT := 0.8
 const COLLAPSE_S := 1.8
 ## The share of its height the building's node sinks into the ground as it comes down, and its
-## shudder (metres) while the roof sags.
+## shudder (meters) while the roof sags.
 const SINK := 0.04
 const SHIVER_M := 0.06
 ## How far the burn value runs past BURN_RATE as it breaks up (the shader's ember seams glow and
@@ -75,7 +75,7 @@ const DUST_AGAIN_AT := 0.78
 ## How far out from the footprint's middle the ring of dust starts, in footprint radii: just
 ## outside the walls, so it reads beside the building and not behind its roof.
 const DUST_RING := 1.3
-## A dust puff's life (seconds, plus up to half a second) and its rise (metres a second, plus up to
+## A dust puff's life (seconds, plus up to half a second) and its rise (meters a second, plus up to
 ## a third more): a slow, gentle billow.
 const DUST_LIFE := 2.2
 const DUST_RISE := 0.55
@@ -126,7 +126,7 @@ static func host_of(structures: Node) -> Object:
 	return (ref as WeakRef).get_ref() if ref is WeakRef else null
 
 
-## The buildings `event` burns in `doc`: [{"id", "centre": the footprint's middle (map XZ),
+## The buildings `event` burns in `doc`: [{"id", "center": the footprint's middle (map XZ),
 ## "radius": the footprint's reach from it, "distance": from the event's start (a path: to its
 ## nearest point), "frame": StructureCollapse.frame_of its footprint}], nearest first, at most
 ## `limit`. A ruin is passed over (StructureRuin). Pure over the document and the served library.
@@ -136,7 +136,7 @@ static func find(
 	var found: Array[Dictionary] = []
 	if doc == null:
 		return found
-	var line := event.path if event.is_path() else PackedVector2Array([event.centre])
+	var line := event.path if event.is_path() else PackedVector2Array([event.center])
 	for structure in doc.structures:
 		var reach := reach_of(structure.footprint, line)
 		if reach > event.radius_m or StructureRuin.is_ruin(structure):
@@ -148,7 +148,7 @@ static func find(
 		found.append(
 			{
 				"id": structure.id,
-				"centre": middle,
+				"center": middle,
 				"radius": radius,
 				"distance": TerrainEvent.distance_to_line(middle, line),
 				"frame": StructureCollapse.frame_of(structure.footprint),
@@ -232,7 +232,7 @@ static func break_value(x: float) -> float:
 
 ## The transform a building's node takes `x` (0..1, collapse_amount) into its collapse (its
 ## pieces move under it, StructureCollapse.pose): a shudder while the roof sags (to
-## StructureCollapse.SAG_END) and a sink of `sink` metres that gathers speed. Never a scale; x = 0
+## StructureCollapse.SAG_END) and a sink of `sink` meters that gathers speed. Never a scale; x = 0
 ## is the identity. Pure.
 static func node_pose(x: float, sink: float = 0.0) -> Transform3D:
 	if x <= 0.0:
@@ -274,7 +274,7 @@ func setup(
 		var actor: Dictionary = _host.call("take", node, true)
 		if actor.is_empty():
 			continue
-		var centre: Vector2 = item.centre
+		var center: Vector2 = item.center
 		var burn := rng.randf_range(BURN_S.x, BURN_S.y)
 		var draws := PackedFloat32Array()
 		for i in DRAWS:
@@ -290,7 +290,7 @@ func setup(
 			"id": int(item.id),
 			"node": node,
 			"base": node.transform,
-			"pivot": Vector3(centre.x, box.position.y, centre.y),
+			"pivot": Vector3(center.x, box.position.y, center.y),
 			"radius": float(item.radius),
 			"height": box.size.y,
 			"start": float(item.get("start", 0.0)),
@@ -366,11 +366,11 @@ func _start_split(
 				materials.append(mi.get_active_material(k))
 				casts.append(mi.cast_shadow)
 				burnable.append(1 if taken.has(mi) else 0)
-	var middle: Vector2 = item.centre
+	var middle: Vector2 = item.center
 	var frame_of: Dictionary = item.get("frame", {})
 	var axis: Vector2 = frame_of.get("axis", Vector2.RIGHT)
 	var frame := {
-		"centre": Vector3(middle.x, box.position.y, middle.y),
+		"center": Vector3(middle.x, box.position.y, middle.y),
 		"axis": Vector3(axis.x, 0.0, axis.y),
 		"half": frame_of.get("half", Vector2(box.size.x, box.size.z) * 0.5),
 		"height": box.size.y,
@@ -378,7 +378,7 @@ func _start_split(
 	}
 	if frame_of.has("middle"):
 		var at: Vector2 = frame_of.middle
-		frame.centre = Vector3(at.x, box.position.y, at.y)
+		frame.center = Vector3(at.x, box.position.y, at.y)
 	var split := {}
 	entry.split = split
 	entry.sources = sources

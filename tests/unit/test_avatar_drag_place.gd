@@ -70,6 +70,6 @@ func test_begin_drag_shows_the_ghost_and_escape_cancels_without_placing() -> voi
 	escape.keycode = KEY_ESCAPE
 	escape.pressed = true
 	assert_true(controller.handle_input(escape), "Escape is taken")
-	assert_false(controller._drag_placing, "cancelled")
+	assert_false(controller._drag_placing, "canceled")
 	assert_false(controller._place_fn.is_valid(), "the placer is dropped")
 	assert_eq(placed.size(), 0, "nothing placed")

@@ -1,7 +1,7 @@
 // Painted life (card look-atmosphere, life round 1; PainterLife): motes in the sunlit air, one
 // camera-facing billboard per MultiMesh instance. Lit by the sun alone: light() takes the shadowed
 // attenuation, so a mote shows only where it catches the sun, fades in the shade and takes the
-// hour's sun colour (through a warm tint). Added to the frame.
+// hour's sun color (through a warm tint). Added to the frame.
 //
 // Each mote lives a few seconds: it starts near its placed point, drifts down the wind (wind_dir,
 // its sway scale and the player's motion scale) and rises a little, fading in and out. Every one
@@ -20,7 +20,7 @@ uniform float clock = 0.0;
 uniform float amount = 0.0;
 uniform vec3 tint : source_color = vec3(1.0, 0.84, 0.6);
 uniform float gain = 1.0;
-// The smallest and largest quad's width, metres. About 78 px/m at the home view at 1080p; the
+// The smallest and largest quad's width, meters. About 78 px/m at the home view at 1080p; the
 // disc's visible core is about 0.43 of its quad, so 0.16 m reads as a 5 px glint and 0.4 m as a
 // 13 px soft disc (life round 3; 0.08 m read as pinpoint specks in round 2). Round 9 (the critic:
 // slightly larger and softer) 0.2 and 0.5 m, with a wider soft fall-off in fragment().
@@ -28,11 +28,11 @@ uniform float gain = 1.0;
 // 0.11 and 0.28 m, the count and the glow unchanged.
 uniform float small = 0.11;
 uniform float large = 0.28;
-// Metres a mote drifts over one life in a calm, and more per unit of sway.
+// Meters a mote drifts over one life in a calm, and more per unit of sway.
 uniform float drift_calm = 0.4;
 uniform float drift_sway = 2.0;
 uniform float patch_scale = 0.07;
-// The disc's centre at this share of its fall-off's peak (life round 11, the critic: each mote's
+// The disc's center at this share of its fall-off's peak (life round 11, the critic: each mote's
 // core read too hot, a near-white 30-55 px blot at 960x540): the core dims by 1 - core, the soft
 // halo hardly at all.
 uniform float core = 0.6;

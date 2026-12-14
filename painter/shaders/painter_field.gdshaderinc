@@ -14,7 +14,7 @@
 
 uniform sampler2D field_map : hint_default_black, filter_nearest, repeat_disable;
 uniform bool field_present = false;
-// Per field: centre x, z, radius, the rows' angle; the first row's offset, the row count, the
+// Per field: center x, z, radius, the rows' angle; the first row's offset, the row count, the
 // pitch; style * 4 + crop (style 0 crop rows, 1 garden beds; crop a VillageCrops.TONES index).
 uniform vec4 f_geo[32];
 uniform vec4 f_row[32];
@@ -102,7 +102,7 @@ float field_paint(vec2 q, float px, float mk, float h, vec3 snow_l, vec3 snow_s,
 	if (length(d) + wob > rad * FIELD_DISC) {
 		return 0.0;
 	}
-	// The row's line wanders a little, as a ploughed furrow does.
+	// The row's line wanders a little, as a plowed furrow does.
 	float off = (u - u_row) + (p_noise(vec3(v * 0.3 + rh * 9.0, n * 1.7, 4.0) + 180.0) - 0.5) * 0.18;
 	float half_len = sqrt(max(rad * rad - u_row * u_row, 0.0)) * FIELD_REACH - FIELD_REACH_END;
 	bool row_ok = n >= 0.0 && n < r.y && half_len > 0.5;

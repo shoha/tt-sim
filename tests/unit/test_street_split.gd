@@ -86,10 +86,10 @@ func test_a_split_makes_one_structure_per_lot_where_the_lot_stood() -> void:
 		var middle := Vector2.ZERO
 		for p in points:
 			middle += Vector2(p.x, p.z) * 0.25
-		var centre := Vector2.ZERO
+		var center := Vector2.ZERO
 		for p in structure.footprint:
-			centre += p * 0.25
-		assert_lt(centre.distance_to(middle), 0.05, "lot %d stands where the lot did" % k)
+			center += p * 0.25
+		assert_lt(center.distance_to(middle), 0.05, "lot %d stands where the lot did" % k)
 		assert_eq(structure.seed_value, posmod(int(lots[k].seed), Structure.MAX_SEED + 1))
 	assert_eq(ids.size(), lots.size(), "every id is its own")
 	assert_eq(editor.walls.last_split_skipped, 0)
@@ -364,7 +364,7 @@ func test_params_keep_the_lots_height_and_pitch_where_they_differ_from_the_recip
 	assert_false(timber.has("textured"), "timber is not")
 
 
-func test_a_footprint_is_clamped_to_the_recipes_sides_and_keeps_its_centre() -> void:
+func test_a_footprint_is_clamped_to_the_recipes_sides_and_keeps_its_center() -> void:
 	var lot := {
 		"points":
 		PackedVector3Array(

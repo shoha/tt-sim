@@ -7,7 +7,7 @@ extends RefCounted
 ## precedent), so the record is all that is saved and synced. Summary: docs/systems/structures.md.
 ##
 ## `recipe` is `<library id>:<structure id>`, the cross-library reference grammar. `footprint` is
-## the closed plan polygon in map XZ metres (the frame of Wall.points); its edge 0, from point 0
+## the closed plan polygon in map XZ meters (the frame of Wall.points); its edge 0, from point 0
 ## to point 1, is the front and carries the door, so rotation is the point order and position.
 ## Points are float32 (PackedVector2Array), which survive a JSON round trip bit for bit; the
 ## editor snaps them to FOOTPRINT_STEP_M. `seed_value` is stored, not derived, so a copy keeps

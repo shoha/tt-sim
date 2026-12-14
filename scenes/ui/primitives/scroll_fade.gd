@@ -7,7 +7,7 @@ extends Node
 ##
 ## The container becomes its own mask: it draws an opaque rect that ends in an opaque to
 ## clear ramp at most HEIGHT tall, and clips its children to that alpha (CLIP_CHILDREN_ONLY),
-## so the fade works over any surface without knowing its colour. Scrolled to the end, the
+## so the fade works over any surface without knowing its color. Scrolled to the end, the
 ## mask is the whole rect and the last row shows whole.
 ##
 ## The ramp starts no higher than the top of the row the bottom edge cuts (or the bottom of

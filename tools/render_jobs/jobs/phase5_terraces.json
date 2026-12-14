@@ -30,7 +30,7 @@
    {"op": "capture", "name": "terraces_forest_{value}_stage_z8", "desc": "Zoom 8 on the stage on the middle (or lower) terrace"},
    {"op": "call", "script": "res://tools/render_jobs/probes/landform.gd", "action": "look", "at": "crossing", "landform": "terraces", "phase": "look", "for": "terraces_forest_{value}_feature_z8"},
    {"op": "wait", "s": 1.0, "phase": "look", "for": "terraces_forest_{value}_feature_z8"},
-   {"op": "capture", "name": "terraces_forest_{value}_feature_z8", "desc": "Zoom 8 on the plank bridge, else the river's middle, else the lowest ground near the centre (the step's foot)"},
+   {"op": "capture", "name": "terraces_forest_{value}_feature_z8", "desc": "Zoom 8 on the plank bridge, else the river's middle, else the lowest ground near the center (the step's foot)"},
    {"op": "title"},
    {"op": "wait", "s": 1.0}
   ]},

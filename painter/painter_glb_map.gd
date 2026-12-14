@@ -11,7 +11,7 @@ extends RefCounted
 ## ASSET_PIPELINE.md "Painter roles"; else by name, meta and shape):
 ##   * a terrain mesh (wide, shallow, facing up: PainterGlbRoles.is_ground) gets the painted ground
 ##     shader as its material_override, in the map's world frame; its zone (meadow, path, rock,
-##     shore) is read from its baked albedo's colour, so the artist's layout of paths and rock
+##     shore) is read from its baked albedo's color, so the artist's layout of paths and rock
 ##     stays and the sheet supplies the tones, the brush marks and the shade steps. Several
 ##     surfaces, a non-standard material or UVs that are not one planar map leave the mesh as
 ##     authored.
@@ -444,7 +444,7 @@ func _dress_ground(node: MeshInstance3D) -> bool:
 			&"glb_texels_per_m", float(fit["scale"]) * float(texture.get_width())
 		)
 	else:
-		# No texture to read (or UVs that are not one planar map): one role, by the colour.
+		# No texture to read (or UVs that are not one planar map): one role, by the color.
 		var meadow := PainterGlbRoles.role_of_color(material.albedo_color) == "leaf"
 		ground.set_shader_parameter(&"base_meadow", 1.0 if (meadow or texture != null) else 0.0)
 		if texture != null:
@@ -507,7 +507,7 @@ func _prop_entry(material: Material, node_name: String, extras: Dictionary) -> D
 
 
 ## Makes `ground` paint one zone ("meadow", "path" or "rock") everywhere: the meadow is the shader's
-## base zone, the others read a one-texel albedo of the colour the zone read sorts into that zone
+## base zone, the others read a one-texel albedo of the color the zone read sorts into that zone
 ## (PainterGlbRoles.ZONE_SWATCH), with every UV on that texel.
 func _force_zone(ground: ShaderMaterial, zone: String) -> void:
 	if zone == "meadow":

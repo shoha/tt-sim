@@ -19,7 +19,7 @@ extends RefCounted
 ##
 ## Overflow. At most MAX_LAYERS per map (the palette has 26 surfaces). A surface that finds
 ## no layer falls back, deterministically, to the layer whose surface is nearest by mean
-## albedo among those of the same role (any layer when none has it; the base when a colour
+## albedo among those of the same role (any layer when none has it; the base when a color
 ## is unknown); the caller warns once per surface. An accent never falls back (a patch of
 ## the wrong surface is not an accent): it is dropped. Priority, which decides who overflows
 ## first: the base, painted surfaces in document order, each biome's ground in document
@@ -34,7 +34,7 @@ extends RefCounted
 ##
 ## Per layer: flags (FLAG_CLIFF for a surface of role cliff, which a painted stroke holds
 ## against the automatic rules; FLAG_BUILT for role built, the trampled fringe) and the
-## tile size in metres, as arrays of the capacity's length for the shader's uniforms.
+## tile size in meters, as arrays of the capacity's length for the shader's uniforms.
 
 ## Layers per map: the shader's layer table and the arrays' largest capacity.
 const MAX_LAYERS := 64
@@ -224,7 +224,7 @@ static func layer_flags(layers: PackedStringArray, role_of: Callable) -> PackedI
 	return out
 
 
-## Per-layer tile sizes in metres for `layers`, capacity(layers.size()) entries,
+## Per-layer tile sizes in meters for `layers`, capacity(layers.size()) entries,
 ## DEFAULT_TILE_M for an unused layer or a size that is unknown or not positive.
 ## `tile_of`: Callable(surface) -> float or null (the palette's tile_m).
 static func layer_tiles(layers: PackedStringArray, tile_of: Callable) -> PackedFloat32Array:
@@ -301,7 +301,7 @@ static func _row_accents(inputs: Dictionary, row: int) -> Array:
 
 
 ## The surface among `layers` nearest to `surface` by mean albedo, among layers of the same
-## role (all layers when none has it); layer 0 (the base) when `surface`'s colour is
+## role (all layers when none has it); layer 0 (the base) when `surface`'s color is
 ## unknown, the first candidate when no candidate's is. Ties go to the earlier layer.
 static func _nearest(
 	surface: String, layers: PackedStringArray, role_of: Callable, color_of: Callable

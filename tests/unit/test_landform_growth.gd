@@ -3,7 +3,7 @@ extends GutTest
 ## LandformGrowth (big and long maps, 2026-10-09): a square map of 250 ft or less has no room
 ## and grows nothing, a big or long map has room; a long map's linear landforms turn along
 ## it, its hill and lake move toward an end and its terraces spread; a wide map's frames take
-## each seed's own heading, so neighbouring seeds stand apart; the extras are drawn
+## each seed's own heading, so neighboring seeds stand apart; the extras are drawn
 ## from the palette by the seed, and each lands on open ground clear of the stage, the water
 ## and the map edge, a tarn wet, a knoll raised, a meadow and a tarn's shore open in the
 ## cover. Built on small long maps (200 x 100 ft): a long map has full room at any size, so the
@@ -88,9 +88,9 @@ func test_the_long_map_shapes_spread_along_it() -> void:
 		half, StartingLandform.stream(1, StartingLandform.STREAM_FRAME), long
 	)
 	if LandformLakeshore._is_far(frame.corner):
-		var centre: Vector2 = frame.centre
-		var inward := half * (1.0 - LandformLakeshore.LAKE_CENTRE_SHARE)
-		assert_almost_eq(absf(centre.x), long_half - inward, 0.01, "in the map's own corner")
+		var center: Vector2 = frame.center
+		var inward := half * (1.0 - LandformLakeshore.LAKE_CENTER_SHARE)
+		assert_almost_eq(absf(center.x), long_half - inward, 0.01, "in the map's own corner")
 
 
 func test_a_big_valley_may_meander_and_keeps_its_foot() -> void:
@@ -190,7 +190,7 @@ func test_open_ground_is_painted_with_the_biomes_meadow_surface() -> void:
 	LandformPlacement.paint_open(doc, surface, {"at": Vector2(8.0, 0.0), "radius": 6.0}, rng)
 	var slot := doc.surface_ids.find(surface)
 	assert_gte(slot, 0)
-	assert_eq(_weight(doc, slot, Vector2(8.0, 0.0)), 255, "full at the centre")
+	assert_eq(_weight(doc, slot, Vector2(8.0, 0.0)), 255, "full at the center")
 	assert_eq(_weight(doc, slot, Vector2(8.0, 9.0)), 0, "nothing past the warped outline")
 
 
@@ -252,7 +252,7 @@ func test_a_wood_thins_the_groves_toward_the_open_side() -> void:
 	var drawn := NewMap.wood_density(grove, Vector2.ZERO, half, {"density": 1.0})
 	assert_almost_eq(drawn, grove, 0.001, "as drawn")
 	var thin := NewMap.wood_density(grove, Vector2.ZERO, half, {"density": 0.5})
-	assert_almost_eq(thin, lerpf(NewMap.COVER_CENTRE_DENSITY, grove, 0.5), 0.001, "thinned")
+	assert_almost_eq(thin, lerpf(NewMap.COVER_CENTER_DENSITY, grove, 0.5), 0.001, "thinned")
 	var glade := NewMap.wood_density(0.1, Vector2.ZERO, half, {"density": 0.0})
 	assert_eq(glade, 0.1, "the glade's own cover stays")
 	var wood := {"density": 1.0, "side": Vector2.RIGHT, "lean": 0.8}
@@ -280,7 +280,7 @@ func test_wide_hills_and_lakes_stand_toward_any_side_and_draw_their_wood() -> vo
 		)
 		places[frame.corner] = true
 		large += 1 if float(frame.radius) > 0.5 * StartingLandform.half_extent(wide) else 0
-		var reach := (frame.centre as Vector2).abs() + Vector2.ONE * float(frame.radius)
+		var reach := (frame.center as Vector2).abs() + Vector2.ONE * float(frame.radius)
 		var half := wide.extent_m() * 0.5
 		assert_lte(reach.x, half.x + 0.01, "seed %d on the map" % seed_value)
 		assert_lte(reach.y, half.y + 0.01, "seed %d on the map" % seed_value)
@@ -293,7 +293,7 @@ func test_wide_hills_and_lakes_stand_toward_any_side_and_draw_their_wood() -> vo
 		assert_true(shaped.has("wood"), "the hilltop draws a wood")
 		var off := float(shaped.report.split(", ")[1].split(" m")[0])
 		var half := StartingLandform.half_extent(doc)
-		assert_gte(off, half * LandformHilltop.HILL_WIDE_OFFSET_SHARE.x - 0.1, "well off centre")
+		assert_gte(off, half * LandformHilltop.HILL_WIDE_OFFSET_SHARE.x - 0.1, "well off center")
 		hill_sides[shaped.report.split(" deg")[0]] = true
 	assert_gt(hill_sides.size(), 2, "the hill stands toward several sides")
 
@@ -323,7 +323,7 @@ func test_a_wide_map_takes_each_seeds_own_heading() -> void:
 		gorges.append(_screen_deg(gorge_dir))
 		assert_lt(absf(gorge_dir.dot(StartingLandform.VIEW)), 0.87, "seed %d across" % seed_value)
 		var setting := StartingLandform.stream(seed_value, StartingLandform.STREAM_SETTING)
-		lakes.append(LandformLakeshore.wide_frame(wide, half, setting, seed_value).centre)
+		lakes.append(LandformLakeshore.wide_frame(wide, half, setting, seed_value).center)
 		# A map under 200 ft and a long map keep the frame's drawn (or turned) heading.
 		for doc: MapDocument in [small, long]:
 			var own := LandformTerraces.terraces_frame(half, draw.call(), doc, seed_value)
@@ -398,5 +398,5 @@ func _weight(doc: MapDocument, slot: int, p: Vector2) -> int:
 func test_a_clearing_opens_the_cover_and_leaves_the_rest() -> void:
 	var clearings: Array = [{"at": Vector2(5.0, 0.0), "radius": 8.0}]
 	var inside := NewMap.clearing_density(Vector2(5.0, 1.0), clearings, 0.6, 0.0)
-	assert_lte(inside, NewMap.COVER_CENTRE_DENSITY * NewMap.CLEARING_OPEN_SHARE + 0.001)
+	assert_lte(inside, NewMap.COVER_CENTER_DENSITY * NewMap.CLEARING_OPEN_SHARE + 0.001)
 	assert_eq(NewMap.clearing_density(Vector2(5.0, 12.0), clearings, 0.6, 0.0), 0.6)

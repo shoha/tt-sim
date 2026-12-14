@@ -16,21 +16,21 @@ extends MeshInstance3D
 ## shader reads the field's height texture and draws only where a pixel lies within
 ## GROUND_TOLERANCE_M of the ground under it, interpolated on the field's triangles, so every
 ## tier top and slope gets the grid while tokens and plants standing on it do not; the
-## existing steep-face normal filter keeps cliff faces clean. The fade centre follows the
+## existing steep-face normal filter keeps cliff faces clean. The fade center follows the
 ## ground too (look_center()). Where the field is a water surface (GroundHeightField, phase 4)
 ## the grid lies on the water, not on the bed under it; on a bridge deck (the field's deck
 ## texture, phase 4b) it lies on the planks.
 
 const FADE_DURATION := 0.2
-## Height above or below the ground (metres, world) a pixel may be and still get the grid.
+## Height above or below the ground (meters, world) a pixel may be and still get the grid.
 ## On authored terrain the shader's ground height matches the terrain mesh exactly (same
 ## triangles), so this only has to absorb depth reconstruction error and the grid's own line
 ## width; it is kept below a token base's rim and the bulk of grass and flowers. Judged in
 ## the P3-3b renders (tier tops, slopes, tokens and meadow plants at the game camera). A
-## Blender map's sampled ground is within a few centimetres of its collision
+## Blender map's sampled ground is within a few centimeters of its collision
 ## (GroundHeightField.SPACING_M), which leaves most of this margin.
 const GROUND_TOLERANCE_M := 0.2
-## Fixed-point steps projecting the view centre onto the terrain (look_center()).
+## Fixed-point steps projecting the view center onto the terrain (look_center()).
 const CENTER_ITERATIONS := 4
 ## Transparent sort priority above the water material's (0), so the grid composites over a
 ## water surface it lies on.
@@ -148,7 +148,7 @@ func _sync_ground() -> void:
 ## Where the ray from `origin` along `direction` meets the ground: first the plane
 ## Y = `floor_y`, then, when `height_at` (func(world_xz: Vector2) -> float, world Y) is
 ## valid, CENTER_ITERATIONS fixed-point steps onto the height it reports under the last
-## point. Only the grid's fade centre uses it, so an approximate answer beside a cliff is
+## point. Only the grid's fade center uses it, so an approximate answer beside a cliff is
 ## fine. Returns `origin` when the ray never reaches the plane. Pure.
 static func look_center(
 	origin: Vector3, direction: Vector3, floor_y: float, height_at: Callable = Callable()
@@ -308,8 +308,8 @@ func _process(_delta: float) -> void:
 			height_at
 		)
 		if cam.projection == Camera3D.PROJECTION_PERSPECTIVE:
-			# At the eye the centre ray meets the ground at the horizon or never: fade the grid
-			# around the ground a few metres ahead of the eye instead.
+			# At the eye the center ray meets the ground at the horizon or never: fade the grid
+			# around the ground a few meters ahead of the eye instead.
 			center = ViewGround.eye_point(
 				cam.project_ray_origin(center_screen),
 				cam.project_ray_normal(center_screen),

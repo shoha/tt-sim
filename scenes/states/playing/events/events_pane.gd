@@ -128,7 +128,7 @@ const IGNITE_SHAPE_TILES: Array[Dictionary] = [
 		"tooltip": "Click in a forest: the fire spreads out from the click",
 	},
 ]
-## The Advanced size row: the brush's Size, or a fire path's Width (its half-width, metres).
+## The Advanced size row: the brush's Size, or a fire path's Width (its half-width, meters).
 const SIZE_ROW := {"label": "Size", "low": "Small", "high": "Large"}
 const WIDTH_ROW := {"label": "Width", "low": "Narrow", "high": "Wide"}
 

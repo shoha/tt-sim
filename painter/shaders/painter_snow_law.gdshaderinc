@@ -22,13 +22,13 @@
  *                sheds sooner (snow_shed, card snow-steep-roofs): a long smooth slope of tile or
  *                slate holds none steeper than 60 degrees and all of it from about 52, so a spire,
  *                a tower's pointed hat and the steep part of a bell roof read clean in their own
- *                colour, while a cottage's roof (36 to 50 degrees) keeps its whole layer. (The
+ *                color, while a cottage's roof (36 to 50 degrees) keeps its whole layer. (The
  *                small rounded forms keep the steeper curve: a cap on a boulder's shoulder or a
  *                barrel's bevel is how snow sits on them; one curve for both no longer fits.)
  *                procgen declares no snow body for a cone steeper than the same 60 degrees
  *                (ProcgenSnowTops.CONE_UP_MIN 0.5);
  *   the edge     where a face holds only part, which part keeps it: a few bold soft shapes of one
- *                broad world noise (about two metres across), so a boulder's shoulder, a barrel's
+ *                broad world noise (about two meters across), so a boulder's shoulder, a barrel's
  *                bevel and a bell roof's flare break the same way and never in a stipple or a hard
  *                frost line (the painted cap a spire wore down from its tip, card snow-one-law, read
  *                as a smudge: owner, 2026-11-22);
@@ -38,7 +38,7 @@
  *   the ledge    a structure's level face narrower than a ledge holds none (snow_ledge, from the
  *                face's width the mesh carries: UV2.y on a street lot, CUSTOM1 on a hand-drawn
  *                house): a shutter's batten tops and a casing's jamb ends drew white ladders.
- * The edge is soft in metres (about 0.15 m on the broad shapes). Needs painter_noise.gdshaderinc
+ * The edge is soft in meters (about 0.15 m on the broad shapes). Needs painter_noise.gdshaderinc
  * first (p_noise). No texture reads, no derivatives (callers branch around it per fragment).
  */
 
@@ -52,7 +52,7 @@ const float SNOW_HOLD_HI = 0.44;
 // The same on a roof (snow_shed): 60 and about 52 degrees from flat.
 const float SNOW_SHED_LO = 0.5;
 const float SNOW_SHED_HI = 0.62;
-// The size of the broad shapes' noise (1/m): about two metres across.
+// The size of the broad shapes' noise (1/m): about two meters across.
 const float SNOW_EDGE_FREQ = 0.55;
 
 // The direction toward the sun (xyz) and its weight (FoliageLight), for the law's includers (the
@@ -70,7 +70,7 @@ float snow_shed(float on, float up) {
 	return clamp(on, 0.0, 1.0) * smoothstep(SNOW_SHED_LO, SNOW_SHED_HI, up);
 }
 
-// The ledge (card snow-one-law rounds 3 and 4): a level face narrower than SNOW_LEDGE_LO metres
+// The ledge (card snow-one-law rounds 3 and 4): a level face narrower than SNOW_LEDGE_LO meters
 // holds no snow, one from SNOW_LEDGE_HI holds it all. A shutter's batten tops (5 to 7.7 cm), a
 // window casing's jamb end (7.8 cm), a door case's head (6.5 cm) and a thin timber's top fall under
 // it; a frame head (15 cm), a lintel (16 cm) and a sill (19 cm) keep their snow.

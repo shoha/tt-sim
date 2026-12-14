@@ -24,7 +24,7 @@ const BASELINE_SHARE := 0.3
 ## A word's ink: a pixel this far from the pebble's fill (summed channels); soft words less.
 const INK := 0.45
 const SOFT_INK := 0.25
-## An offset past this is written OVER (the plan's centring bar).
+## An offset past this is written OVER (the plan's centering bar).
 const OVER_PX := 0.5
 
 
@@ -135,13 +135,13 @@ static func _cards(
 		return "no setting cards"
 	_strip(root, img, k, tag, card_lefts.min(), lines)
 	return (
-		"%d cards (%d OVER %.1f px), control off centre <= %.2f px, insets L %.1f-%.1f R %.1f-%.1f"
+		"%d cards (%d OVER %.1f px), control off center <= %.2f px, insets L %.1f-%.1f R %.1f-%.1f"
 		% [count, over, OVER_PX, worst, lefts.min(), lefts.max(), rights.min(), rights.max()]
 	)
 
 
 ## Board item 97: the picked section's left edge (its fill, by sub-pixel coverage from the sheet
-## at its left) against the cards' left edge, for every labelled horizontal IconRail on show.
+## at its left) against the cards' left edge, for every labeled horizontal IconRail on show.
 static func _strip(
 	root: Node, img: Image, k: Vector2, tag: String, cards_left: float, lines: PackedStringArray
 ) -> void:

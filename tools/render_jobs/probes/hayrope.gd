@@ -4,11 +4,11 @@ extends RefCounted
 ## Steps (`op: call`, script this file):
 ##   {action: "report"}
 ##       One line per surface of every settlement cell mesh (the baked, drawn surfaces): material
-##       shader, vertex count, mean vertex colour and how many vertices are rope-dark (luma
+##       shader, vertex count, mean vertex color and how many vertices are rope-dark (luma
 ##       under 0.3).
 ##   {action: "frame", index, back, side, yaw, pitch, fov}
-##       Puts the eye `back` metres from the `index`th placed haystack (along the view's own
-##       forward, `yaw` degrees), `side` metres to its right, at `pitch` and `fov`.
+##       Puts the eye `back` meters from the `index`th placed haystack (along the view's own
+##       forward, `yaw` degrees), `side` meters to its right, at `pitch` and `fov`.
 
 const Propstand := preload("res://tools/render_jobs/probes/propstand.gd")
 const DARK_LUMA := 0.3
@@ -66,12 +66,12 @@ static func _frame(gm: GameMap, step: Dictionary) -> String:
 	if row.is_empty():
 		return "no haystack placed"
 	var item: Dictionary = row["item"]
-	var centre: Vector2 = item["position"]
+	var center: Vector2 = item["position"]
 	var cc := gm.get_camera_controller()
 	var yaw := float(step.get("yaw", 0.0))
 	var forward := Vector2(-sin(deg_to_rad(yaw)), -cos(deg_to_rad(yaw)))
 	var right := Vector2(cos(deg_to_rad(yaw)), -sin(deg_to_rad(yaw)))
-	var foot := centre - forward * float(step.get("back", 4.0)) + right * float(step.get("side", 0.0))
+	var foot := center - forward * float(step.get("back", 4.0)) + right * float(step.get("side", 0.0))
 	cc.set_view_mode(cc.eye)
 	cc.eye.frame_ground(foot, 0.0)
 	cc.set_yaw_now(yaw)
@@ -79,5 +79,5 @@ static func _frame(gm: GameMap, step: Dictionary) -> String:
 	if step.has("fov"):
 		cc.view_mode().zoom_by(float(step.fov) - cc.view_mode().fov_deg())
 	cc.finish_zoom()
-	print("RJ| hayrope frame hay %s foot %s yaw %.1f" % [centre, foot, yaw])
+	print("RJ| hayrope frame hay %s foot %s yaw %.1f" % [center, foot, yaw])
 	return "framed"

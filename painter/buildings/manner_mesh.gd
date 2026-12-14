@@ -9,10 +9,10 @@ extends RefCounted
 ## piece that made it (AuthoredStructures.TAGS_META); the manner records give each piece a frame
 ## (origin, u, v, n, u_len, v_len) and a kind. From them, per mesh, pure and worker-safe:
 ##   draw    the mesh cut along its long horizontal edges where the piece wanders (walls, roof
-##           slopes, gable ends, the ridge: one cut per SEG_M metres, a rule per edge so the two
+##           slopes, gable ends, the ridge: one cut per SEG_M meters, a rule per edge so the two
 ##           triangles on an edge agree), every vertex moved by one smooth field per building
 ##           (`wander`: a lean that grows with height, eaves and ridges that wobble), and per vertex
-##           the piece's own coordinates in metres (UV2) and [u_len, v_len, code, accent] (CUSTOM0)
+##           the piece's own coordinates in meters (UV2) and [u_len, v_len, code, accent] (CUSTOM0)
 ##           so a shader draws strokes along the piece instead of along the world;
 ##   shadow  the uncut mesh moved by the same field: the shadow pass keeps the recipe's triangles;
 ##   fringe  a thatch roof's ragged teeth, a few triangles along each eave, appended to the draw;
@@ -36,9 +36,9 @@ const CODE_LEAF := 5
 const CODE_RIDGE := 6
 const CODE_FRINGE := 7
 const CODE_FLAT := 8
-## A record kind's code in CUSTOM0.z (a wall face's course in metres rides in its fraction). A
+## A record kind's code in CUSTOM0.z (a wall face's course in meters rides in its fraction). A
 ## piece of a kind not listed (or with no record: round and profile roofs, a Taper's pieces,
-## ornaments) draws the A3b patterns on the same wandered mesh, so it meets its neighbours.
+## ornaments) draws the A3b patterns on the same wandered mesh, so it meets its neighbors.
 const CODES: Dictionary = {
 	"wall_face": CODE_WALL,
 	"coping": CODE_WALL,
@@ -67,15 +67,15 @@ const CODES: Dictionary = {
 ## them more than doubled the recipe's triangles in round 1.)
 const CUT_CODES: Array[int] = [CODE_ROOF, CODE_GABLE, CODE_RIDGE]
 ## A wall's trim (a piece with `side` and `proud`, procgen's stand-off) stands at least this far
-## off the face plane: the uncut wall between its vertices strays up to a few centimetres from the
+## off the face plane: the uncut wall between its vertices strays up to a few centimeters from the
 ## field its trim follows, and a sill or beam flush with it would be buried there.
 const MIN_PROUD_M := 0.03
-## The longest horizontal run of a cut edge, metres.
+## The longest horizontal run of a cut edge, meters.
 const SEG_M := 1.0
-## A thatch tooth's width along the eave, metres, and its length when the record has no fringe.
+## A thatch tooth's width along the eave, meters, and its length when the record has no fringe.
 const TOOTH_M := 0.2
 const TOOTH_LEN_M := 0.22
-## A beam's cut along its axis, metres (a 3 m post in two, a 6 m plate in four; its back face,
+## A beam's cut along its axis, meters (a 3 m post in two, a 6 m plate in four; its back face,
 ## in the wall, is not cut; a finer cut tripled a post's triangles), and its brush: each long
 ## side moves out by BEAM_WIDEN_M plus up to BEAM_WANDER_M of a smooth wander along the beam, and
 ## the whole beam bows across itself by up to BEAM_BOW_M between its ends (card
@@ -93,20 +93,20 @@ const FRAME_KINDS: Array[String] = ["frame", "door_case"]
 ## zoom): its stack, cap and pots about one axis, the height unchanged.
 const CHIMNEY_SCALE := 1.35
 const CHIMNEY_VARY := 0.4
-## A door leaf's lean: metres along the wall per metre above the wall foot.
+## A door leaf's lean: meters along the wall per meter above the wall foot.
 const DOOR_LEAN := 0.045
 ## A collision triangle is cut like a roof when its lowest point is above this share of the way
 ## from the wall foot to the eave (walls, cut nowhere in the draw, stay whole).
 const COLLIDER_CUT_ABOVE := 0.6
 ## CUSTOM0 the piece's [u_len, v_len, code, accent]; CUSTOM1 (one float) a narrow level face's
-## width in metres, the source's UV2.y (StructureGeometry.with_ledges; 0 wide or not level), which
+## width in meters, the source's UV2.y (StructureGeometry.with_ledges; 0 wide or not level), which
 ## the snow law reads as the structure shader does (card snow-one-law round 4).
 const FORMAT := (
 	(Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	| (Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)
 )
 ## The shortest wall edge searched for a T (_wall_ts): the wander's bend across a shorter edge opens
-## under a millimetre or two, and the short reveals and sills are most of a wall's edges.
+## under a millimeter or two, and the short reveals and sills are most of a wall's edges.
 const T_EDGE_M := 0.5
 ## The mason's hand (hand_at; card painter-buildings-fix4) on a building whose wall faces are
 ## mostly of these materials: its walls are cut every WALL_SEG_M (in space, so a wall bends up its
@@ -122,7 +122,7 @@ const HAND_LEAN_M := 0.12
 const HAND_TRIM_SINK_M := 0.08
 const TRIM_SINK_BAND_M := 1.0
 ## The shadow caster of a cut piece (the recipe's uncut triangles, wandered) moved this far in
-## along its normals: between its vertices the drawn, cut surface strays a few centimetres from
+## along its normals: between its vertices the drawn, cut surface strays a few centimeters from
 ## the caster's chords, and where it fell behind them the piece shadowed itself (card
 ## painter-buildings-fix4: dark scalloped blots on the stone house's slate roof).
 const SHADOW_INSET_M := 0.04
@@ -130,7 +130,7 @@ const SHADOW_INSET_M := 0.04
 
 ## The wander at map point `p` (`foot` the wall foot and `eave` the eave height, map Y; `phase` from
 ## the structure's seed), three terms:
-##   lean  horizontal, `amp` metres a 3 m of height (none at the foot, so the building stays
+##   lean  horizontal, `amp` meters a 3 m of height (none at the foot, so the building stays
 ##         planted), of about 20 m wavelength: each house leans its own way, a wall stays near
 ##         flat between the vertices it already has (its openings' corners), so trim stays on it;
 ##   bow   horizontal, about 4.5 m, only above the eave: eaves, verges and ridges bend;
@@ -170,7 +170,7 @@ static func wander_at(p: Vector3, field: Dictionary) -> Vector3:
 
 ## The mason's hand on a stone-walled building (card painter-buildings-fix4: the stone house read
 ## as a ruled box beside the timber and thatch houses), three terms in the building's own frame
-## (`field` from hand_frame: "centre", "axis" along its long side, "half" its half extents, "top"
+## (`field` from hand_frame: "center", "axis" along its long side, "half" its half extents, "top"
 ## the ridge's height, "foot", "eave", "phase"):
 ##   sag    down, HAND_EAVE_SAG_M at the middle of the eave and HAND_SAG_M of the ridge, none at
 ##          the gable ends, growing with height (linear below the eave and above it, at about one
@@ -191,7 +191,7 @@ static func hand_at(p: Vector3, field: Dictionary) -> Vector3:
 	var foot := float(field.get("foot", 0.0))
 	var eave := float(field.get("eave", foot + 2.5))
 	var top := float(field.get("top", eave + 2.0))
-	var d: Vector3 = p - (field.get("centre", Vector3.ZERO) as Vector3)
+	var d: Vector3 = p - (field.get("center", Vector3.ZERO) as Vector3)
 	var ax := clampf(d.dot(axis) / maxf(half.x, 0.5), -1.0, 1.0)
 	var az := clampf(d.dot(across) / maxf(half.y, 0.5), -1.0, 1.0)
 	var sag := (
@@ -228,14 +228,14 @@ static func hand_frame(records: Dictionary, eave: float) -> Dictionary:
 			top = maxf(top, maxf(o.y, o.y + (rec["v"] as Vector3).y * float(rec["v_len"])))
 	if walls.is_empty() or stone * 2 < walls.size():
 		return {}
-	var centre := Vector3.ZERO
+	var center := Vector3.ZERO
 	var longest: Dictionary = walls[0]
 	for rec in walls:
 		var u: Vector3 = rec["u"]
-		centre += (rec["origin"] as Vector3) + u * float(rec["u_len"]) * 0.5
+		center += (rec["origin"] as Vector3) + u * float(rec["u_len"]) * 0.5
 		if float(rec["u_len"]) > float(longest["u_len"]):
 			longest = rec
-	centre /= walls.size()
+	center /= walls.size()
 	var axis: Vector3 = longest["u"]
 	axis.y = 0.0
 	axis = axis.normalized() if axis.length_squared() > 0.01 else Vector3.RIGHT
@@ -245,7 +245,7 @@ static func hand_frame(records: Dictionary, eave: float) -> Dictionary:
 			hz = maxf(hz, float(rec["u_len"]) * 0.5)
 	return {
 		"hand": 1.0,
-		"centre": centre,
+		"center": center,
 		"axis": axis,
 		"half": Vector2(float(longest["u_len"]) * 0.5, hz),
 		"top": maxf(top, eave + 0.5),
@@ -259,7 +259,7 @@ static func phase_of(seed_value: int) -> Vector3:
 	return Vector3(rng.randf() * TAU, rng.randf() * TAU, rng.randf() * TAU)
 
 
-## How far a beam's long side at map point `p` moves out (metres): BEAM_WIDEN_M plus a smooth
+## How far a beam's long side at map point `p` moves out (meters): BEAM_WIDEN_M plus a smooth
 ## wander of up to BEAM_WANDER_M along the beam. A function of the point only, so the vertices
 ## two faces share move together. Pure.
 static func brush_at(p: Vector3, phase: Vector3) -> float:
@@ -270,7 +270,7 @@ static func brush_at(p: Vector3, phase: Vector3) -> float:
 	return BEAM_WIDEN_M + BEAM_WANDER_M * (0.5 + 0.5 * s)
 
 
-## The lean of a door at map point `p` on a wall facing `n`: along the wall, DOOR_LEAN a metre
+## The lean of a door at map point `p` on a wall facing `n`: along the wall, DOOR_LEAN a meter
 ## above `foot`, to the side `phase` picks for the whole building. Pure.
 static func door_lean(p: Vector3, n: Vector3, foot: float, phase: Vector3) -> Vector3:
 	var side := Vector3.UP.cross(n)
@@ -337,10 +337,10 @@ static func records_of(
 	return out
 
 
-## A record's CUSTOM0 (z, w): z its kind's code plus, for a wall face, its course in metres (the
+## A record's CUSTOM0 (z, w): z its kind's code plus, for a wall face, its course in meters (the
 ## record's `course`, a round-log wall's `log_course` (its geometry's course, which the painted logs
 ## follow), a boarded wall's `board_width`; at most 0.45) as the fraction; w its accent
-## plus, for a hip roof face, its taper (how far its hip runs along the eave a metre up the slope)
+## plus, for a hip roof face, its taper (how far its hip runs along the eave a meter up the slope)
 ## in sixteenths as the whole part. Pure.
 static func code_and_accent(r: Dictionary) -> Vector2:
 	var code := float(CODES[str(r["kind"])])
@@ -375,12 +375,12 @@ static func build(
 ) -> Dictionary:
 	var src: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
-	var colours := PackedColorArray()
+	var colors := PackedColorArray()
 	if arrays[Mesh.ARRAY_COLOR] != null:
-		colours = arrays[Mesh.ARRAY_COLOR]
-	if colours.size() != src.size():
-		colours.resize(src.size())
-		colours.fill(Color(1, 1, 1, 0))
+		colors = arrays[Mesh.ARRAY_COLOR]
+	if colors.size() != src.size():
+		colors.resize(src.size())
+		colors.fill(Color(1, 1, 1, 0))
 	var index := PackedInt32Array()
 	if arrays[Mesh.ARRAY_INDEX] != null:
 		index = arrays[Mesh.ARRAY_INDEX]
@@ -390,7 +390,7 @@ static func build(
 	var ledges := PackedVector2Array()
 	if arrays[Mesh.ARRAY_TEX_UV2] != null:
 		ledges = arrays[Mesh.ARRAY_TEX_UV2]
-	# The recipe's own UV (a log end's disc, centred on 0.5), carried to the draw mesh unchanged.
+	# The recipe's own UV (a log end's disc, centered on 0.5), carried to the draw mesh unchanged.
 	var uvs := PackedVector2Array()
 	if arrays[Mesh.ARRAY_TEX_UV] != null:
 		uvs = arrays[Mesh.ARRAY_TEX_UV]
@@ -400,7 +400,7 @@ static func build(
 		m.add(
 			src[k],
 			normals[k],
-			colours[k],
+			colors[k],
 			recs[k],
 			ledges[k].y if k < ledges.size() else 0.0,
 			uvs[k] if k < uvs.size() else Vector2.ZERO
@@ -431,7 +431,7 @@ static func build(
 		else:
 			cut_idx.append_array(PackedInt32Array(tri))
 	if bool(opts.get("fringe", true)):
-		_fringe(m, recs, colours, cut_idx)
+		_fringe(m, recs, colors, cut_idx)
 	if cut:
 		_hand(m, opts)
 	for k in m.pos.size():
@@ -531,7 +531,7 @@ class Grow:
 		return pos.size() - 1
 
 
-## Cuts triangle `tri` at the middle of its longest edge until none is over `seg` metres, the
+## Cuts triangle `tri` at the middle of its longest edge until none is over `seg` meters, the
 ## edges measured in space (`space`: a hand's wall), along `axis` (a beam's own) or, where `axis`
 ## is zero, in plan (so a roof is cut along its eave and ridge only).
 static func _cut(
@@ -575,7 +575,7 @@ static func _is_beam(rec: Variant) -> bool:
 ## The Ts of a mesh's wall triangles: [vertex, edge end a, edge end b, share along a-b] for every
 ## vertex that lies inside another wall triangle's edge (an opening's corner on the long edge
 ## beside it). The wander bends such an edge's two ends but not the vertex's place on it, and the
-## gap, a few millimetres, drew a hairline down the plaster (card painter-buildings-fix3: gaps up
+## gap, a few millimeters, drew a hairline down the plaster (card painter-buildings-fix3: gaps up
 ## to 17 mm on the half-timber house; the T's vertex is often another wall record's, a pier's
 ## beside the opening). Only upright edges, which drew the hairlines: searching the level ones
 ## too (Ts under sills and at the eave, gaps up to 23 mm on the half-timber house, many under
@@ -665,7 +665,7 @@ static func door_dir(records: Dictionary) -> Vector3:
 ## the trim under the eave) sunk up to HAND_TRIM_SINK_M, in a band from TRIM_SINK_BAND_M below the
 ## eave to as far above it (card painter-roof-round5, owner on the townhouse's slate roof: "it's
 ## still there a bit through the roof"). The recipe sets the cornice snug under the roof, and the
-## roof moves a centimetre or two more than the cornice below it (the wander's bow grows above the
+## roof moves a centimeter or two more than the cornice below it (the wander's bow grows above the
 ## eave; the probable cause, read from the frames: a painted mesh does not build headless), so the
 ## cornice's middle showed through the roof near the eave as a pale hairline on both slopes.
 ## Sunk, it stays under the roof, where it is hidden.
@@ -720,7 +720,7 @@ static func _hand(m: Grow, opts: Dictionary) -> void:
 	var phase: Vector3 = opts.get("phase", Vector3.ZERO)
 	var foot := float(opts.get("foot", 0.0))
 	var dir: Vector3 = opts.get("door_dir", Vector3.ZERO)
-	var centres := _chimney_centres(m)
+	var centers := _chimney_centers(m)
 	var chimney_scale := chimney_growth(phase)
 	for k in m.pos.size():
 		var rec: Variant = m.rec[k]
@@ -741,8 +741,8 @@ static func _hand(m: Grow, opts: Dictionary) -> void:
 				var bow := sin(PI * clampf(s / length, 0.0, 1.0)) * sin(s * 1.3 + phase.y + length)
 				shift += v * bow * BEAM_BOW_M
 			m.pos[k] += shift
-		elif str(rec["kind"]) == "chimney" and centres.has(str(rec["id"])):
-			var c: Vector3 = centres[str(rec["id"])]
+		elif str(rec["kind"]) == "chimney" and centers.has(str(rec["id"])):
+			var c: Vector3 = centers[str(rec["id"])]
 			var p := m.pos[k]
 			m.pos[k] = Vector3(
 				c.x + (p.x - c.x) * chimney_scale, p.y, c.z + (p.z - c.z) * chimney_scale
@@ -755,7 +755,7 @@ static func _hand(m: Grow, opts: Dictionary) -> void:
 
 ## Record id -> the middle (the mean of the corner points' XZ, Y 0) of every chimney piece in `m`:
 ## what _hand scales a chimney's plan about, so its stack, cap and pots stay on one axis.
-static func _chimney_centres(m: Grow) -> Dictionary:
+static func _chimney_centers(m: Grow) -> Dictionary:
 	var sums: Dictionary = {}
 	for k in m.pos.size():
 		var rec: Variant = m.rec[k]
@@ -773,7 +773,7 @@ static func _chimney_centres(m: Grow) -> Dictionary:
 
 ## A thatch roof's teeth: along every eave edge of a thatch roof slope with vertices in this mesh,
 ## one thin wedge (front and back) per TOOTH_M, hanging down the slope by about the record's fringe.
-static func _fringe(m: Grow, recs: Array, colours: PackedColorArray, out: PackedInt32Array) -> void:
+static func _fringe(m: Grow, recs: Array, colors: PackedColorArray, out: PackedInt32Array) -> void:
 	var seen: Dictionary = {}
 	for k in recs.size():
 		var rec: Variant = recs[k]
@@ -785,8 +785,8 @@ static func _fringe(m: Grow, recs: Array, colours: PackedColorArray, out: Packed
 		var r: Dictionary = rec
 		var tooth := float(r.get("fringe", 0.0))
 		tooth = tooth if tooth > 0.05 else TOOTH_LEN_M
-		var colour := colours[k]
-		colour.a = 0.0
+		var color := colors[k]
+		color.a = 0.0
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash(str(r["id"]))
 		var n: Vector3 = r["n"]
@@ -803,9 +803,9 @@ static func _fringe(m: Grow, recs: Array, colours: PackedColorArray, out: Packed
 				var reach := tooth * rng.randf_range(0.55, 1.45)
 				var side := (b - a).normalized() * rng.randf_range(-0.06, 0.06)
 				var tip := (p0 + p1) * 0.5 + down * reach + side
-				var i0 := m.add(p0, n, colour, r)
-				var i1 := m.add(p1, n, colour, r)
-				var i2 := m.add(tip, n, colour, r)
+				var i0 := m.add(p0, n, color, r)
+				var i1 := m.add(p1, n, color, r)
+				var i2 := m.add(tip, n, color, r)
 				for j in [i0, i1, i2]:
 					m.cus[j * 4 + 2] = float(CODE_FRINGE)
 				out.append_array(PackedInt32Array([i0, i2, i1, i0, i1, i2]))

@@ -65,7 +65,7 @@ func test_the_chip_follows_its_parent_and_odd_sizes_keep_the_room() -> void:
 	assert_eq(chip.position, chip.position.round(), "whole pixels")
 
 
-func test_a_parent_too_small_fails_loudly_and_is_never_centred() -> void:
+func test_a_parent_too_small_fails_loudly_and_is_never_centered() -> void:
 	var chip := _chip("Shift")
 	_box.size = Vector2(16, 52)
 	assert_false(chip.place_inside(_box, CORNER_TOP_LEFT))

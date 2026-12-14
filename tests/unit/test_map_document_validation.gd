@@ -1,7 +1,7 @@
 extends GutTest
 
 ## MapDocumentIO.parse() on untrusted entries: manifest and geometry caps, heights, rows,
-## masks, biomes and the warning cap. File-level behaviour (round trips, atomic write,
+## masks, biomes and the warning cap. File-level behavior (round trips, atomic write,
 ## the ZIP guard) is in test_map_document_io.gd.
 
 const Fixtures := preload("res://tests/unit/map_document_fixtures.gd")
@@ -345,7 +345,7 @@ func test_erase_mask_not_a_png_is_ignored() -> void:
 	assert_true(Fixtures.has_warning(result, "not a PNG"))
 
 
-func test_erase_mask_in_colour_is_converted() -> void:
+func test_erase_mask_in_color_is_converted() -> void:
 	var image := Image.create_empty(GRID, GRID, false, Image.FORMAT_RGB8)
 	image.set_pixel(3, 0, Color.WHITE)
 	var result := _parse(Fixtures.minimal_entries({"erase.png": image.save_png_to_buffer()}))

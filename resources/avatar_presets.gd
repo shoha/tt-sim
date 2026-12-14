@@ -3,9 +3,9 @@ extends RefCounted
 
 ## The preset avatars: the recipes the avatar builder (AvatarBuilder) starts a new avatar
 ## from, in the contract's form (docs/ASSET_PIPELINE.md section 10 "Recipe") over the kit's
-## parts, colour sets, face cells and stances. The first three are figurine's judging
+## parts, color sets, face cells and stances. The first three are figurine's judging
 ## recipes (figurine/scripts/render_figures.py RECIPES); the rest use the stances those
-## leave out. Colour picks index the kit's colour_sets (primary, secondary and accent index
+## leave out. Color picks index the kit's color_sets (primary, secondary and accent index
 ## `cloth`).
 
 const PARTS := {"body": "body_a", "head": "head_round", "hair": "hair_bun"}
@@ -17,7 +17,7 @@ const PRESETS: Array[Dictionary] = [
 		{
 			"format": 1,
 			"parts": PARTS,
-			"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+			"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 			"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 			"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 			"stance": "stance_ready",
@@ -29,7 +29,7 @@ const PRESETS: Array[Dictionary] = [
 		{
 			"format": 1,
 			"parts": PARTS,
-			"colours": {"skin": 0, "hair": 2, "eyes": 1, "primary": 3, "secondary": 5, "accent": 4},
+			"colors": {"skin": 0, "hair": 2, "eyes": 1, "primary": 3, "secondary": 5, "accent": 4},
 			"face": {"eyes": 3, "brows": 2, "mouths": 1, "marks": 1},
 			"proportions": {"height": 0.15, "build": 0.3, "head": 0.85},
 			"stance": "stance_relaxed",
@@ -41,7 +41,7 @@ const PRESETS: Array[Dictionary] = [
 		{
 			"format": 1,
 			"parts": PARTS,
-			"colours":
+			"colors":
 			{"skin": 3, "hair": 3, "eyes": 2, "primary": 10, "secondary": 6, "accent": 0},
 			"face": {"eyes": 4, "brows": 0, "mouths": 4, "marks": 2},
 			"proportions": {"height": 0.9, "build": 0.75, "head": 0.3},
@@ -54,7 +54,7 @@ const PRESETS: Array[Dictionary] = [
 		{
 			"format": 1,
 			"parts": PARTS,
-			"colours":
+			"colors":
 			{"skin": 4, "hair": 6, "eyes": 4, "primary": 7, "secondary": 11, "accent": 8},
 			"face": {"eyes": 0, "brows": 1, "mouths": 3, "marks": 0},
 			"proportions": {"height": 0.7, "build": 0.55, "head": 0.45},
@@ -67,7 +67,7 @@ const PRESETS: Array[Dictionary] = [
 		{
 			"format": 1,
 			"parts": PARTS,
-			"colours": {"skin": 2, "hair": 7, "eyes": 6, "primary": 9, "secondary": 5, "accent": 3},
+			"colors": {"skin": 2, "hair": 7, "eyes": 6, "primary": 9, "secondary": 5, "accent": 3},
 			"face": {"eyes": 5, "brows": 3, "mouths": 2, "marks": 4},
 			"proportions": {"height": 0.6, "build": 0.35, "head": 0.6},
 			"stance": "stance_casting",
@@ -79,7 +79,7 @@ const PRESETS: Array[Dictionary] = [
 		{
 			"format": 1,
 			"parts": PARTS,
-			"colours": {"skin": 2, "hair": 5, "eyes": 1, "primary": 2, "secondary": 0, "accent": 1},
+			"colors": {"skin": 2, "hair": 5, "eyes": 1, "primary": 2, "secondary": 0, "accent": 1},
 			"face": {"eyes": 2, "brows": 0, "mouths": 1, "marks": 3},
 			"proportions": {"height": 0.3, "build": 0.6, "head": 0.7},
 			"stance": "stance_cheerful",

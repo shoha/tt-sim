@@ -96,9 +96,9 @@ static func _replay(doc: MapDocument, strokes: Array[Dictionary]) -> MapDocument
 
 ## One sample: lowers the weights of the surfaces the dressing laid, and gives the author's paint
 ## its room back where the dressing's paint was intact on a full sample. Reads `laid` (the replay's
-## weights) and edits `planes` (the document's) in place, with SurfaceEntries' rules spelt out: the
-## entries that carry weight, high to low with ties in entry order, written back in that canonical
-## order. `work` (WORK_SIZE ints, reused by every sample) holds the replay's
+## weights) and edits `planes` (the document's) in place, with SurfaceEntries' rules spelled out:
+## the entries that carry weight, high to low with ties in entry order, written back in that
+## canonical order. `work` (WORK_SIZE ints, reused by every sample) holds the replay's
 ## entries as real slots and weights, then the sample's own indices and weights; nothing is
 ## allocated per sample.
 static func _unpaint_sample(

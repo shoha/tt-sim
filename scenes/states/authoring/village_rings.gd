@@ -7,7 +7,7 @@ extends RefCounted
 ## the pill that says what a press does. Four ring weights keep the states apart at a glance:
 ## the ghost is a thin line over a faint disc of the kit's paving, a calm plaza a quiet paper
 ## ring, the picked one the Wall tool's gold and heavier, the one under the pointer heavier still
-## with larger handle dots. The colours of a disc are the kit's own paving (VillageSwatch), so the
+## with larger handle dots. The colors of a disc are the kit's own paving (VillageSwatch), so the
 ## author sees the ground a release will lay before it is laid. Static drawing; no state.
 
 ## Ring tints: the picked plaza in the Wall tool's gold, the one under the pointer in warm chalk,
@@ -24,9 +24,9 @@ const RING_POINTS := 56
 const FILL_ALPHA := 0.13
 const GHOST_FILL_ALPHA := 0.2
 const PREVIEW_FILL_ALPHA := 0.24
-## A disc the author carries or aims is a warm wash, not the paving's own grey: the kit's paving
-## colour is pulled this far toward WASH_TINT (warm paper gold), so a faint fill lights the grass
-## instead of turning it chalky olive (plazamove critic: the grey-khaki haze over bright grass,
+## A disc the author carries or aims is a warm wash, not the paving's own gray: the kit's paving
+## color is pulled this far toward WASH_TINT (warm paper gold), so a faint fill lights the grass
+## instead of turning it chalky olive (plazamove critic: the gray-khaki haze over bright grass,
 ## blue doubling while red and green stayed).
 const WASH_TINT := WallBrush.READOUT_COLOR
 const WASH_PULL := 0.7
@@ -107,7 +107,7 @@ static func draw(brush: BrushTool, cursor: BrushCursor, mode: VillageBrush) -> v
 			var style := ring_style(true, false)
 			var kit := doc.settlement(mode.selected_village).kit
 			style["fill"] = _fill(editor, kit, kind, PREVIEW_FILL_ALPHA)
-			draw_plaza(canvas, camera, editor, mode.centre(), radius, style)
+			draw_plaza(canvas, camera, editor, mode.center(), radius, style)
 		var noun := "Plaza" if kind == "" else str(VillageFields.KIND_LABELS.get(kind, "Field"))
 		BridgeBrush.draw_pill(
 			canvas,
@@ -178,14 +178,14 @@ static func _draw_move(brush: BrushTool, cursor: BrushCursor, mode: VillageBrush
 		style["handles"] = HANDLE_PX
 	var ring := draw_plaza(cursor.canvas, cursor.camera, editor, at, radius, style)
 	var text := VillageBrush.short_reason(reason)
-	var colour := REFUSED_COLOR
+	var color := REFUSED_COLOR
 	if reason == &"":
-		colour = READOUT_COLOR
+		color = READOUT_COLOR
 		text = VillageBrush.MOVE_HINT
 		if mode.move_village() != mode.selected_village and mode.move_village() > 0:
 			text = VillageBrush.MOVE_HINT_IN % VillagePlazas.village_name(mode.move_village()).to_lower()
 	BridgeBrush.draw_pill(
-		cursor.canvas, beside(ring, cursor.camera.unproject_position(brush.hit)), text, colour
+		cursor.canvas, beside(ring, cursor.camera.unproject_position(brush.hit)), text, color
 	)
 
 
@@ -261,7 +261,7 @@ static func beside(ring: PackedVector2Array, at: Vector2) -> Vector2:
 	return Vector2(right + PILL_GAP_PX - 16.0, at.y - 14.0)
 
 
-## The readout of a plaza (or the `noun` named disc) `radius_world` metres in radius: its width
+## The readout of a plaza (or the `noun` named disc) `radius_world` meters in radius: its width
 ## across in the level's units.
 static func readout(radius_world: float, units: Array, noun: String = "Plaza") -> String:
 	var across := roundi(
@@ -345,7 +345,7 @@ static func _fill(editor: AuthoringEditor, kit: String, kind: String, alpha: flo
 	return _paving(editor, kit, alpha)
 
 
-## Kit `kit`'s paving colour at `alpha`, from the editor's palette.
+## Kit `kit`'s paving color at `alpha`, from the editor's palette.
 static func _paving(editor: AuthoringEditor, kit: String, alpha: float) -> Color:
 	var paving := VillageSwatch.paving_color(kit, editor.palette_root)
 	return _alpha(paving.lerp(WASH_TINT, WASH_PULL), alpha)

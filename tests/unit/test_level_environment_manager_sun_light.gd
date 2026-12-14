@@ -211,7 +211,7 @@ func test_apply_sun_settings_reapplies_on_a_second_call() -> void:
 	assert_almost_eq(manager.get_sun_light().light_angular_distance, 4.0, 0.001)
 
 
-func test_apply_sun_settings_honours_mode_off() -> void:
+func test_apply_sun_settings_honors_mode_off() -> void:
 	var manager := _make_manager_with_loaded_level()
 	var settings := SunSettings.default()
 	settings.mode = "off"

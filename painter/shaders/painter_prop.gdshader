@@ -6,12 +6,12 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
  * ============================================================
  *
  * The street furniture of a dressed village (AuthoredSettlements: crates, barrels, carts, stalls,
- * wells, signposts, lamp posts, haystacks, laundry, benches ...) in the sheet's colours, instead of
- * Classic's saturated vertex colours. A prop's parts keep the colour procgen painted them from the
+ * wells, signposts, lamp posts, haystacks, laundry, benches ...) in the sheet's colors, instead of
+ * Classic's saturated vertex colors. A prop's parts keep the color procgen painted them from the
  * prop's own palette (one tone of wood, hay, accent, stone and cloth drawn per seed), and that
  * paint says which of eight sheet ramps a vertex takes (prop_tone: wood the timber's, hay the
  * thatch's, a red, orange or pink paint the clay, a green the turf, a blue, teal or violet the
- * slate, a cream or white the plaster, a grey the wall stone), so winter, dusk and grimdark tone a
+ * slate, a cream or white the plaster, a gray the wall stone), so winter, dusk and grimdark tone a
  * village's props as they tone its houses, and a market is still red, blue, green and gold cloth
  * over honey wood. How light or dark the paint is picks the ramp's variant (the sheet's two
  * lightnesses of each role), so two barrels are never the same brown; broad soft patches and a few
@@ -20,7 +20,7 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
  * (painter_snow.gdshaderinc).
  *
  * The selector light of the plants and buildings (painter_selector, painter_structure): ALBEDO
- * white, the ambient off, light() picks the shade, middle or lit colour from N.L and the sun's
+ * white, the ambient off, light() picks the shade, middle or lit color from N.L and the sun's
  * ATTENUATION, so a prop reads tt-sim's one directional shadow map. Seen from both sides (a
  * single-sided cloth or a plank), the normal turned to the eye's side. No fragment is ever cut
  * away: a prop is a handful of boxes, so a scalloped outline would only chew its corners.
@@ -43,7 +43,7 @@ uniform vec3 snow_ramp[3];
 // The N.L where the shade, middle and lit steps meet (sheet tone-lo, tone-hi).
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
-// How far a cast shadow steps a face into its shade colour.
+// How far a cast shadow steps a face into its shade color.
 uniform float cast_amount = 0.94;
 // -1: the tone comes from the paint; else every vertex takes this tone (a stone part, a hay part).
 uniform int force_tone = -1;

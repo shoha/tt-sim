@@ -18,7 +18,7 @@ extends RefCounted
 ##                    {"frame": "map_xz", "size": [nx, nz], "stamp": hex}, the stamp of the
 ##                    inputs it was baked from (WaterFlowBaker.stamp; a map loads with its flow
 ##                    rebaked when the stamp is missing or no longer matches)
-##   ponds.png        8-bit greyscale on the sample grid: the id of the pond holding each
+##   ponds.png        8-bit grayscale on the sample grid: the id of the pond holding each
 ##                    sample, 0 for none. Needs splines.json.
 ##   water_flow.png   the baked flow map (WaterFlowBaker), RG8 stored as an RGB PNG with
 ##                    B = 0, nx x nz texels, in the "map_xz" frame. Needs splines.json.
@@ -143,7 +143,7 @@ static func grids_problem(doc: MapDocument, ponds: Dictionary) -> String:
 	return ""
 
 
-## What is wrong with `body` in a map of `extent` metres, or "". Shared by the writer and
+## What is wrong with `body` in a map of `extent` meters, or "". Shared by the writer and
 ## the reader.
 static func body_problem(body: WaterBody, extent: Vector2) -> String:
 	if body.id < 1 or body.id > WaterBody.MAX_ID:
@@ -183,7 +183,7 @@ static func body_problem(body: WaterBody, extent: Vector2) -> String:
 
 
 ## What is wrong with a river's course past the edge `course` (WaterBody.beyond, beyond_up;
-## empty is none) in a map of `extent` metres, or "".
+## empty is none) in a map of `extent` meters, or "".
 static func beyond_problem(course: PackedVector2Array, extent: Vector2) -> String:
 	if course.size() > WaterBody.MAX_BEYOND_POINTS:
 		return "a course past the edge has more than %d points" % WaterBody.MAX_BEYOND_POINTS

@@ -6,7 +6,7 @@ extends RefCounted
 ##
 ## IDLE -> press() -> PENDING -> motion() past the threshold -> ACTIVE -> finish() -> IDLE
 ##
-## A press only arms the drag (PENDING). Nothing moves until the pointer has travelled the
+## A press only arms the drag (PENDING). Nothing moves until the pointer has traveled the
 ## threshold from where the button went down, so a plain click never nudges a token. The anchor
 ## is the press position itself, not the cursor's last cached position, which only follows real
 ## OS motion and so is stale for injected events. A pending press is dropped by a release

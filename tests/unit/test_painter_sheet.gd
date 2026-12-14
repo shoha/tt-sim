@@ -6,7 +6,7 @@ extends GutTest
 
 ## The largest OKLab change any role may make over one STEP_DEG of sun elevation: about one
 ## just-noticeable difference, so dragging the time of day never shows a jump. A keyframe pair far
-## apart in colour over a short span would need more and fails here.
+## apart in color over a short span would need more and fails here.
 const MAX_STEP_DELTA := 0.02
 const STEP_DEG := 0.25
 
@@ -215,20 +215,20 @@ func test_tones_change_smoothly_across_the_sun_elevation() -> void:
 	)
 
 
-func test_hue_blends_the_short_way_and_grey_takes_the_other_hue() -> void:
+func test_hue_blends_the_short_way_and_gray_takes_the_other_hue() -> void:
 	var a := Vector3(0.7, 0.1, 350.0)
 	var b := Vector3(0.7, 0.1, 30.0)
 	assert_almost_eq(PainterSheet.lerp_lch(a, b, 0.5).z, 10.0, 1e-4)
-	var grey := Vector3(0.7, 0.0, 200.0)
-	assert_almost_eq(PainterSheet.lerp_lch(grey, b, 0.5).z, 30.0, 1e-4)
+	var gray := Vector3(0.7, 0.0, 200.0)
+	assert_almost_eq(PainterSheet.lerp_lch(gray, b, 0.5).z, 30.0, 1e-4)
 
 
-func test_colours_parse_and_round_trip() -> void:
+func test_colors_parse_and_round_trip() -> void:
 	var lch := PainterSheet.parse_color("oklch(72% 0.135 131)")
 	assert_almost_eq(lch, Vector3(0.72, 0.135, 131.0), Vector3.ONE * 1e-5)
 	var color := PainterSheet.color_of_lch(lch)
 	var back := PainterSheet.lch_of_color(color)
 	assert_almost_eq(back.x, 0.72, 0.005)
 	assert_almost_eq(back.z, 131.0, 1.0)
-	assert_eq(PainterSheet.parse_color("blue").x, -1.0, "not a colour")
+	assert_eq(PainterSheet.parse_color("blue").x, -1.0, "not a color")
 	assert_almost_eq(PainterSheet.parse_color("#ffffff").x, 1.0, 1e-3)

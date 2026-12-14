@@ -20,7 +20,7 @@ func _profile(doc: MapDocument, bodies: Array[WaterBody]) -> RiverProfile:
 	return RiverProfile.for_doc(doc, bodies)
 
 
-## Samples in the band `band` (metres along the flow from the lip) within the half-width plus
+## Samples in the band `band` (meters along the flow from the lip) within the half-width plus
 ## 0.5 m whose ground lies under the fall's upper level.
 func _band(doc: MapDocument, fall: Dictionary, band: Vector2) -> int:
 	var lip: Vector2 = fall.lip
@@ -38,8 +38,8 @@ func _band(doc: MapDocument, fall: Dictionary, band: Vector2) -> int:
 	return count
 
 
-## The wetted width (metres, 5 cm steps over the bilinear ground under the upper level) across
-## the channel `along` metres past the lip.
+## The wetted width (meters, 5 cm steps over the bilinear ground under the upper level) across
+## the channel `along` meters past the lip.
 func _wetted(doc: MapDocument, fall: Dictionary, along: float) -> float:
 	var lip: Vector2 = fall.lip
 	var dir: Vector2 = fall.dir
@@ -213,7 +213,7 @@ func test_a_pond_dug_beside_a_stream_head_leaves_the_stream_its_water() -> void:
 		if WaterGeometry.ground_at(doc, Vector2(0, z)) < upper.level_m:
 			held += 1
 		z += 0.5
-	assert_eq(held, probes, "the upper reach keeps water at its centre all along")
+	assert_eq(held, probes, "the upper reach keeps water at its center all along")
 	assert_gt(
 		WaterGeometry.ground_at(doc, Vector2(0.7, -7.5)),
 		upper.level_m,
@@ -238,11 +238,11 @@ func test_stations_flag_water_whose_ground_was_dug_away() -> void:
 	doc.heights = heights
 	var dug := profile.stations(doc, 0.5)
 	var flags: PackedByteArray = dug.undermined
-	var centres: PackedVector2Array = dug.centre
+	var centers: PackedVector2Array = dug.center
 	for n in flags.size():
-		var inside := centres[n].x > 0.5 and centres[n].x < 3.5
-		var outside := centres[n].x < -1.0 or centres[n].x > 5.0
+		var inside := centers[n].x > 0.5 and centers[n].x < 3.5
+		var outside := centers[n].x < -1.0 or centers[n].x > 5.0
 		if inside:
-			assert_eq(flags[n], 1, "undermined at x %.1f" % centres[n].x)
+			assert_eq(flags[n], 1, "undermined at x %.1f" % centers[n].x)
 		elif outside:
-			assert_eq(flags[n], 0, "held at x %.1f" % centres[n].x)
+			assert_eq(flags[n], 0, "held at x %.1f" % centers[n].x)

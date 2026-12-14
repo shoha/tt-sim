@@ -1,7 +1,7 @@
 class_name GroundZones
 extends RefCounted
 
-## The CPU twin of the ground shader's colour zones (shaders/ground_light_field.gdshaderinc
+## The CPU twin of the ground shader's color zones (shaders/ground_light_field.gdshaderinc
 ## zone_color, ported in ground ship card 3b), so the grass masses follow the zones the ground
 ## draws (ScatterMass: a mass rule's `follow`, `zone_keep`, `zone_family`, `zone_core`,
 ## `zone_share` and `zone_fill`).
@@ -20,15 +20,15 @@ extends RefCounted
 
 ## The three zone shapes' noise offsets (ground_light_field.gdshaderinc zone_color).
 const ZONE_OFFSETS := [Vector2(17.3, -4.1), Vector2(-23.9, 11.7), Vector2(7.7, 29.3)]
-## The step (metres) of zone_flow's central differences.
+## The step (meters) of zone_flow's central differences.
 const ZONE_FLOW_STEP_M := 1.0
-## The seed offset's reach either way (metres).
+## The seed offset's reach either way (meters).
 const SEED_REACH_M := 300.0
 ## Slack over the rounding of the bounds that let _zone_mask skip noise it cannot need.
 const ZONE_BOUND_SLACK := 1e-6
 
 
-## The zone offset (metres) of a map seed, a few hundred metres either way, so two maps of one
+## The zone offset (meters) of a map seed, a few hundred meters either way, so two maps of one
 ## biome draw different zones; seed 0 draws the zones unshifted. The ground's zone_seed_m.
 static func seed_offset(map_seed: int) -> Vector2:
 	if map_seed == 0:
@@ -83,7 +83,7 @@ static func record(look: Dictionary, map_seed: int) -> Dictionary:
 	return out
 
 
-## Each zone's share of the ground colour at (x, z) as the ground draws it: zone k's soft mask
+## Each zone's share of the ground color at (x, z) as the ground draws it: zone k's soft mask
 ## (its edge widened by the strokes' edge and varied along the boundary) resolved per brush
 ## stroke (_stroke_pick) and laid over the zones before it, so [w0, w1, w2, w3] sum to 1.
 ##

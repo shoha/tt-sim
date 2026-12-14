@@ -139,7 +139,7 @@ instance uniform bool water_flow_present = false;
 // are set from the map's skirt and SkirtBackdrop), and by the skirt's own law: lit water * a +
 // backdrop * (1 - a), its fog times a, so its contrast against the backdrop falls exactly as
 // the ground's beside it does. (P6-1 faded its alpha by the share of lit ground instead; the
-// river's dark colour then outlasted the pale ground's and its tail read as a darker stub at
+// river's dark color then outlasted the pale ground's and its tail read as a darker stub at
 // full zoom-out, P6-3.) Under the dither backdrop the alpha takes the fade.
 instance uniform bool water_skirt_fade = false;
 uniform int skirt_seed = 0;
@@ -178,10 +178,10 @@ const vec2 SWELL_DIR = vec2(0.94, 0.34);
 // World units per second the surface travels at flow magnitude 1 (before flow_strength),
 // so the same curve reads at the same speed on a large and a small map.
 const float FLOW_SPEED_UNITS_PER_SEC = 0.6;
-// Below this decoded magnitude a texel is still water: 8-bit mid-grey decodes to 0.004.
+// Below this decoded magnitude a texel is still water: 8-bit mid-gray decodes to 0.004.
 const float FLOW_DEAD_ZONE = 0.02;
 // Above this it is not a baked texel at all (the format tops out at 1.0 plus 8-bit
-// quantisation); an unbound sampler reads black, which decodes to 1.41.
+// quantization); an unbound sampler reads black, which decodes to 1.41.
 const float FLOW_MAX_VALID = 1.1;
 // Two-phase flow-map advection: each copy of a drifting field is displaced along the
 // flow for this many seconds, then reset; the two copies are half a cycle apart and
@@ -205,7 +205,7 @@ const float WAKE_DRIFT = 0.5;
 // Wake foam: the downstream lobe of each token's teardrop is added to the foam sources,
 // gated by the current (still water adds none) and banded by the ring crests so it trails
 // as broken streaks rather than a solid smear. Onset is along * flow_speed, so the foam
-// starts a short way downstream of the token centre and reaches full strength inside the
+// starts a short way downstream of the token center and reaches full strength inside the
 // lobe; strength is the weight against the shore and rock foam. Tuned on the River level.
 const float WAKE_FOAM_STRENGTH = 1.2;
 const float WAKE_FOAM_ONSET = 0.3;
@@ -217,15 +217,15 @@ const float WAKE_FOAM_ONSET = 0.3;
 // straight foam line across the water (P4b-0, the badlands and forest pools).
 const float EDGE_FOAM_REACH = 0.3;
 // Clear shallows (P4d-4 follow-up): where the water column over ground is thinner than about
-// a hand (vertical world metres, from CLEAR_FULL fading out by CLEAR_END), the bed shows
+// a hand (vertical world meters, from CLEAR_FULL fading out by CLEAR_END), the bed shows
 // through like a Ghibli shallow rather than through the depth tint: a ford's crest (0.15 m)
 // shows its gravel bar and wet shading, and the thin margin along every shore shows its bed.
 // Anything deeper than CLEAR_END renders exactly as before. At full clearness: CLEAR_PATH is
 // the share of the light path the absorption keeps, CLEAR_GLOSS the share of the shimmer and
 // sky blend kept, CLEAR_SPECULAR the share of the specular (the sky's reflection outshone a
 // dark bed), CLEAR_SATURATE the saturation added to the bed as wet stone (a ford's bar is
-// already shaded wet in its vertex colours, so no darkening), CLEAR_EMIT the share of the
-// colour sent out as emission rather than lit a second time (see ALBEDO in fragment()).
+// already shaded wet in its vertex colors, so no darkening), CLEAR_EMIT the share of the
+// color sent out as emission rather than lit a second time (see ALBEDO in fragment()).
 const float CLEAR_FULL = 0.12;
 const float CLEAR_END = 0.3;
 const float CLEAR_PATH = 0.15;
@@ -348,7 +348,7 @@ vec2 water_flow(vec2 uv, mat4 model) {
 	if (speed <= FLOW_DEAD_ZONE) {
 		return vec2(0.0);
 	}
-	// The bake format's speed factor is 0..1 (plus 8-bit quantisation), so a larger
+	// The bake format's speed factor is 0..1 (plus 8-bit quantization), so a larger
 	// magnitude cannot come from a real map: it is the unbound sampler decoding black
 	// (0, 0) -> f = (-1, -1), a 1.41 diagonal. Treat it as still water rather than
 	// clamping it into a full-speed current in a direction nobody authored.
@@ -517,7 +517,7 @@ void fragment() {
 
 	// ---- Bed color: refracted screen prepass, absorbed and caustic-lit --------------
 	vec3 surface = tint;
-	// The share of the colour sent out as emission in the clear shallows (see ALBEDO below).
+	// The share of the color sent out as emission in the clear shallows (see ALBEDO below).
 	float clear_emit = 0.0;
 	float alpha = mix(shore_color.a, water_color.a, depth01) + fresnel * fresnel_strength;
 	// Past the map edge (water_skirt_fade): the skirt's fade here, 1 on the map.
@@ -537,9 +537,9 @@ void fragment() {
 		}
 		vec3 bed = textureLod(screen_tex, refract_uv, 0.0).rgb;
 		if (skirt_a < 1.0 && skirt_backdrop_mode != 2) {
-			// The skirt under the water is lit ground * a + backdrop * (1 - a) (its colour fade):
+			// The skirt under the water is lit ground * a + backdrop * (1 - a) (its color fade):
 			// take the backdrop back out, so the water shows its bed as the in-map water does,
-			// keeping the river's colour and luminosity, and dissolves by its own alpha alone.
+			// keeping the river's color and luminosity, and dissolves by its own alpha alone.
 			float a = max(skirt_a, 0.2);
 			bed = max((bed - skirt_backdrop_color(INV_VIEW_MATRIX) * (1.0 - a)) / a, vec3(0.0));
 		}
@@ -602,8 +602,8 @@ void fragment() {
 	float depth_slope = depth_jump / world_units_per_pixel;
 	float edge_foam = smoothstep(foam_edge_sensitivity, foam_edge_sensitivity * 3.0, depth_slope);
 	// The jump's near side must reach the surface: the shallowest of this pixel and its
-	// neighbours across the derivative pair (dFdx is right minus left of the pair, so the
-	// neighbour of an even column is to the right, of an odd one to the left; rows likewise).
+	// neighbors across the derivative pair (dFdx is right minus left of the pair, so the
+	// neighbor of an even column is to the right, of an odd one to the left; rows likewise).
 	float side_x = mod(floor(FRAGCOORD.x), 2.0) < 0.5 ? 1.0 : -1.0;
 	float side_y = mod(floor(FRAGCOORD.y), 2.0) < 0.5 ? 1.0 : -1.0;
 	float near_side = min(
@@ -621,14 +621,14 @@ void fragment() {
 	}
 	float foam_pattern = smoothstep(-0.25, 0.45, foam_noise);
 	// Token wakes join the shore and rock foam here so they share the breakup, the level's
-	// foam colour and the Foam slider (see the disturbance loop for the wake term).
+	// foam color and the Foam slider (see the disturbance loop for the wake term).
 	float foam_sources = shore_foam + edge_foam * 0.8 + wake_foam * WAKE_FOAM_STRENGTH;
 	float foam = clamp(foam_sources * foam_pattern * foam_strength, 0.0, 1.0);
 	surface = mix(surface, foam_color.rgb, foam * foam_color.a);
 
 	// Clear shallows: the bed seen through them is the screen prepass, already lit, so its
 	// share goes out as emission instead of being lit a second time as albedo (relit, a sunlit
-	// bar picked up the sky's blue and read as teal-grey water rather than its own warm
+	// bar picked up the sky's blue and read as teal-gray water rather than its own warm
 	// gravel). Foam stays lit. Zero everywhere deeper than CLEAR_END.
 	float emit_share = clear_emit * (1.0 - foam);
 	ALBEDO = surface * (1.0 - emit_share);
@@ -642,7 +642,7 @@ void fragment() {
 			ALPHA *= skirt_a;
 		} else {
 			// The skirt's fog is Godot's times a (its backdrop is fogged already). Writing FOG
-			// here would take Godot's fog off every water surface, so the colour is set so that
+			// here would take Godot's fog off every water surface, so the color is set so that
 			// Godot's fog `f` over it gives the skirt's: mix(src, fog, f) = mix(lit * a +
 			// backdrop * (1 - a), fog, f * a).
 			vec4 fog = skirt_fog_at(VERTEX, INV_VIEW_MATRIX);

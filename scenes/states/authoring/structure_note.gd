@@ -2,7 +2,7 @@ class_name StructureNote
 extends RefCounted
 
 ## The live note beside the Structure tool's ghost lot (StructureBrush.draw): in plain words why the
-## lot is not exactly what the author asked for, with a level that colours the note and the ghost.
+## lot is not exactly what the author asked for, with a level that colors the note and the ghost.
 ## BLOCKED: nothing within reach can hold the lot (red; a release lays nothing and toasts the same
 ## words). NOTE: the lot was eased off bad ground or held to the recipe's size range (amber; a
 ## release still lays it). Pure: no nodes, so tests call it directly. The brush works it out once
@@ -18,10 +18,10 @@ const MOVED_OCCUPIED := "Moved clear of the next building."
 const MOVED_ELSEWHERE := "Moved to the nearest good ground."
 const BIGGEST := "Biggest size this building goes: %d x %d %s."
 const SMALLEST := "Smallest size this building goes: %d x %d %s."
-## A side asked for must differ from the one given by more than this (metres) to count as held.
+## A side asked for must differ from the one given by more than this (meters) to count as held.
 const CLAMP_EPSILON_M := 0.01
 ## The "Moved ..." notes wait for the pointer to rest this long (seconds; owner, 2026-10-30), and
-## the pointer counts as moved past this distance in the map's XZ plane (metres).
+## the pointer counts as moved past this distance in the map's XZ plane (meters).
 const REST_S := 0.4
 const MOVE_EPSILON_M := 0.02
 ## The outline strength of an unselected building under the pointer (0.45 before the owner's answer
@@ -79,8 +79,8 @@ static func moved_text(why: String) -> String:
 
 
 ## The size stop ("Biggest size this building goes: 62 x 40 ft.") when `got` is not what was
-## `asked` (map metres, both), else "". A side shrunk means the biggest was hit, else the smallest.
-## The sizes read in the level's units (`cell_m` metres a cell, `per_cell` units a cell, `label`).
+## `asked` (map meters, both), else "". A side shrunk means the biggest was hit, else the smallest.
+## The sizes read in the level's units (`cell_m` meters a cell, `per_cell` units a cell, `label`).
 static func clamp_text(
 	asked: Vector2, got: Vector2, cell_m: float, per_cell: float, label: String
 ) -> String:
@@ -106,8 +106,8 @@ static func live(problem: String, why: String, moved: bool, clamp: String) -> Di
 	return {"text": "", "level": Level.NONE}
 
 
-## The colour a note's pill and the ghost's lines wear at `level`: the readout's own at NONE.
-static func colour(level: int) -> Color:
+## The color a note's pill and the ghost's lines wear at `level`: the readout's own at NONE.
+static func color(level: int) -> Color:
 	match level:
 		Level.BLOCKED:
 			return WallBrush.REFUSED_COLOR

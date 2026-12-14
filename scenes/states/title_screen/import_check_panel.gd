@@ -3,7 +3,7 @@ extends AnimatedCanvasLayerPanel
 
 ## The import check, shown before anything is written (contract: docs/ASSET_PIPELINE.md
 ## section 11): what a map file holds, read by GlbCheck, on a sheet over the library. Its rows
-## are the file and its size, the map's size in feet and metres (with the current map's size
+## are the file and its size, the map's size in feet and meters (with the current map's size
 ## beside it on Replace), where its ground sits against Y = 0, and what it holds in plain
 ## words; then each warning on a line of its own with the warning icon in the warning role,
 ## each saying what to do about it. Warnings never block. A refused file (a .gltf, a .tscn,
@@ -20,7 +20,7 @@ extends AnimatedCanvasLayerPanel
 ## only, and a map with no edits one Replace map. replace_confirmed carries the mode. No
 ## file name of the game's own appears in the copy.
 ##
-## Built in code (no scene): the scrim, the centring and the sheet the base class expects.
+## Built in code (no scene): the scrim, the centering and the sheet the base class expects.
 
 signal import_confirmed(path: String, level_name: String)
 signal replace_confirmed(folder: String, path: String, mode: String)
@@ -75,14 +75,14 @@ func _init() -> void:
 	scrim.name = "ColorRect"
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(scrim)
-	var centre := CenterContainer.new()
-	centre.name = "CenterContainer"
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
+	var center := CenterContainer.new()
+	center.name = "CenterContainer"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
 	var sheet := PanelContainer.new()
 	sheet.name = "PanelContainer"
 	sheet.custom_minimum_size.x = SHEET_WIDTH
-	centre.add_child(sheet)
+	center.add_child(sheet)
 	_body = VBoxContainer.new()
 	_body.name = "Body"
 	_body.theme_type_variation = &"BoxContainerSpaced"
@@ -129,9 +129,9 @@ static func fact_rows(check: Dictionary, now_ft := Vector2.ZERO) -> Array:
 	rows.append(["File", String(check.get("path", "")).get_file()])
 	rows.append(["File size", mb_text(float(check.get("mb", 0.0)))])
 	if bool(check.get("has_bounds", false)):
-		var metres: Vector2 = check.footprint_m
+		var meters: Vector2 = check.footprint_m
 		var feet := LibraryFacts.size_text(check.footprint_ft)
-		var size := "%s (%.1f × %.1f m)" % [feet, metres.x, metres.y]
+		var size := "%s (%.1f × %.1f m)" % [feet, meters.x, meters.y]
 		if now_ft != Vector2.ZERO:
 			rows.append(["Map size now", LibraryFacts.size_text(now_ft)])
 			rows.append(["New map size", size])

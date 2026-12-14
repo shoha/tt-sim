@@ -5,7 +5,7 @@ extends RefCounted
 ## shader, the landing ray and the shadow can be judged on a real render before the crossing
 ## kind is built. Works in authoring (the AuthoringController's document) and in play
 ## (LevelPlayController.loaded_map_document), where tokens can be dropped on it. Positions
-## are map XZ metres. step.action:
+## are map XZ meters. step.action:
 ##   bar {from, to, width, depth, name}
 ##                         adds a bar from `from` to `to` (across the channel, bank to bank),
 ##                         `width` wide along the channel, under the map root as
@@ -111,7 +111,7 @@ static func _bar(base: Node, step: Dictionary) -> String:
 			var ground := WaterGeometry.ground_at(doc, q)
 			var level := WaterGeometry.level_at(doc, q)
 			# Dry ground: the crest is under the ground, so the whole strip there is sunk (with
-			# the crest at the ground the centreline lay on it and drew as a pale patch).
+			# the crest at the ground the centerline lay on it and drew as a pale patch).
 			var crest := level - depth if level != WaterGeometry.DRY else ground - SINK_M
 			var edge := clampf((width * 0.5 - absf(u)) / SHOULDER_M, 0.0, 1.0)
 			var shoulder := edge * edge * (3.0 - 2.0 * edge)
@@ -220,7 +220,7 @@ static func _mesh(vertices: PackedVector3Array, faces: PackedVector3Array, rows:
 
 
 ## The palette's gravel surface as a triplanar ORM material at its tile size, the way
-## AuthoredCrossings builds its stone (a missing texture leaves a gravel-coloured albedo).
+## AuthoredCrossings builds its stone (a missing texture leaves a gravel-colored albedo).
 static func _gravel_material() -> ORMMaterial3D:
 	var root := PaletteLibrary.DEFAULT_ROOT
 	var surface: Dictionary = PaletteLibrary.surfaces(root).get(GRAVEL_SURFACE, {})

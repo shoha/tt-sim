@@ -202,7 +202,7 @@ static func _validate_species(
 	var rule := {
 		"key": key,
 		"kind": kind,
-		"keep_colour": entry.get("keep_colour") == true,
+		"keep_color": entry.get("keep_color") == true,
 		"size_class": _text_or(entry.get("size_class"), MAX_TEXT_LENGTH, ""),
 		"density_per_m2": density,
 		"min_spacing_m":

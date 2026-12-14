@@ -2,7 +2,7 @@ class_name GroundLook
 extends RefCounted
 
 ## A biome's ground look (contract: docs/ASSET_PIPELINE.md section 9, "Ground look and grass
-## masses"): the colour zones, the painted light, the grass-mass shading, the rim and the accent
+## masses"): the color zones, the painted light, the grass-mass shading, the rim and the accent
 ## shape a biome's `ground_look` asks for. tt-sim holds every base value (BASE, the contract
 ## table's Base column); a palette's `ground_look` carries only the biome's overrides of them, so
 ## each value lives once. validate() merges a biome's overrides over BASE under the consumer's
@@ -11,7 +11,7 @@ extends RefCounted
 ## always holds every key. PaletteLibrary keeps it on the biome; a biome without one (and every
 ## event biome) has {} and draws today's ground and grass.
 ##
-## Colours are linear, as the shaders take them; angles are radians; triples are RGB colours or
+## Colors are linear, as the shaders take them; angles are radians; triples are RGB colors or
 ## per-zone values (zones 1 to 3). The scatter reads only the zone shapes, strokes and accent
 ## shape (GroundZones.record); the ground shader's uniforms come from the same merged look.
 
@@ -213,7 +213,7 @@ const RANGES := {
 }
 ## Surface lists and the roles their names must have.
 const SURFACE_LISTS := {"zones.layers": ["ground"], "rim.surfaces": ["ground", "built"]}
-## At most this many names in a surface list, and three or four zone colours.
+## At most this many names in a surface list, and three or four zone colors.
 const MAX_SURFACES := 4
 const MIN_COLORS := 3
 const MAX_COLORS := 4
@@ -279,7 +279,7 @@ static func _ref_surface(
 	return ground
 
 
-## Three or four [r, g, b] colours clamped to 0..1, or [] when `value` is not that shape.
+## Three or four [r, g, b] colors clamped to 0..1, or [] when `value` is not that shape.
 static func _colors(value: Variant) -> Array:
 	if not value is Array or value.size() < MIN_COLORS or value.size() > MAX_COLORS:
 		return []

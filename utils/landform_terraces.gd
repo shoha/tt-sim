@@ -27,7 +27,7 @@ const TOP_EDGE_SHARE := -1.0 / 3.0
 const STEP_SHARE := 2.0 / 3.0
 ## A big or long map (LandformGrowth) adds a step with EXTRA_STEP_CHANCE at full room
 ## (scaled by the room); three steps spread evenly over this share of the span either side
-## of the centre.
+## of the center.
 const EXTRA_STEP_CHANCE := 0.7
 const FOUR_TIER_REACH := 0.5
 ## The plateaus' corners, their edge wobble, how wide across the heading the lowest raised
@@ -56,7 +56,7 @@ const JOG_SQUARE_M := 3.0
 ## inside the map.
 const BRIDGE_BACK_M := 5.0
 const BRIDGE_EDGE_M := 4.0
-## The stage: this far from the river across the heading (toward the centre), else this
+## The stage: this far from the river across the heading (toward the center), else this
 ## share of the half extent off the axis; this far down the lower terrace when there are two.
 const STAGE_RIVER_M := 6.0
 const STAGE_OFFSET_SHARE := 0.2
@@ -93,7 +93,7 @@ static func terraces(doc: MapDocument, seed_value: int, biome_id: String) -> Dic
 				var plateau: Dictionary = plateaus[k]
 				var distance := (
 					StartingLandform.box_distance(
-						p, plateau.centre, plateau.half_size, plateau.corner, dir
+						p, plateau.center, plateau.half_size, plateau.corner, dir
 					)
 					+ wobble
 				)
@@ -223,7 +223,7 @@ static func terraces_frame(
 	}
 
 
-## How far the steps spread along heading `dir` (metres, the half extent the step shares are
+## How far the steps spread along heading `dir` (meters, the half extent the step shares are
 ## of): `half` on a square map, up to the long half extent along a long map's length.
 static func span_of(doc: MapDocument, dir: Vector2, half: float) -> float:
 	var along := absf(dir.dot(LandformGrowth.long_dir(doc)))
@@ -231,11 +231,11 @@ static func span_of(doc: MapDocument, dir: Vector2, half: float) -> float:
 
 
 ## The raised plateaus, highest first: each {"level" (tiers over the base), "edge" (the
-## step's position along the heading, metres from the centre), "centre", "half_size" (along
+## step's position along the heading, meters from the center), "center", "half_size" (along
 ## the heading and across it), "corner"}. One or two steps: the top terrace's edge is at
 ## TOP_EDGE_SHARE of `span` (the half extent, or more along a long map: span_of), the next
 ## STEP_SHARE further; three (a big map's extra step): spread evenly over FOUR_TIER_REACH
-## either side of the centre. Each plateau runs from far uphill to its edge and is
+## either side of the center. Each plateau runs from far uphill to its edge and is
 ## WIDTH_STEP_M narrower across (a share of `half`) than the one below, drifting DRIFT_M off
 ## the set's offset.
 static func plateaus_of(
@@ -260,7 +260,7 @@ static func plateaus_of(
 				{
 					"level": count - j,
 					"edge": edge,
-					"centre": dir * along + normal * (float(frame.offset) + drift),
+					"center": dir * along + normal * (float(frame.offset) + drift),
 					"half_size": Vector2((edge + far) * 0.5, width),
 					"corner": corner,
 				}
@@ -272,7 +272,7 @@ static func plateaus_of(
 ## The stage: on the middle terrace (between the two steps) with three tiers, else
 ## STAGE_DOWN_SHARE of `half` down the lower terrace from the step; across the heading,
 ## STAGE_RIVER_M from the river (`river_v`, NAN when dry) toward the axis, else `stage_v`;
-## pulled toward the centre until within STAGE_REACH_SHARE of `half`.
+## pulled toward the center until within STAGE_REACH_SHARE of `half`.
 static func terraces_stage(
 	frame: Dictionary, plateaus: Array[Dictionary], half: float, river_v: float, stage_v: float
 ) -> Vector2:

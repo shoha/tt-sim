@@ -24,7 +24,7 @@ const PRESETS := {
 		"label": "D&D / Pathfinder (1.5 m squares)",
 		"grid_cell_size": LevelData.DEFAULT_GRID_CELL_SIZE,
 		"display_unit": "m",
-		# 5 ft expressed in metres: a display quantity, not the cell size, so it
+		# 5 ft expressed in meters: a display quantity, not the cell size, so it
 		# stays a literal even though it equals DEFAULT_GRID_CELL_SIZE today.
 		"display_unit_per_cell": 1.524,
 	},

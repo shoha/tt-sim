@@ -16,7 +16,7 @@ extends RefCounted
 ## instance-source nodes the scatter extras name are left out of it: tt-sim frees them on load
 ## and Blender may have left them anywhere (section 4).
 ##
-## The report: {"path", "error", "bytes", "mb", "has_bounds", "bounds" (AABB, metres, the
+## The report: {"path", "error", "bytes", "mb", "has_bounds", "bounds" (AABB, meters, the
 ## scene's frame), "footprint_m" and "footprint_ft" (Vector2, X by Z), "floor_m" (the lowest
 ## point), "top_m", "meshes", "collision_nodes", "water_planes", "lights", "images",
 ## "extras": {"ambient_light", "background_color", "scatter_species", "scatter_instances",
@@ -26,14 +26,14 @@ extends RefCounted
 ## once at about 1 MB/s (docs/NETWORKING.md), so the check says so.
 const STREAMING_BUDGET_MB := 32.0
 ## A map whose longer side is under this (two 5 ft squares) or over the next is almost
-## certainly in the wrong unit (centimetres or millimetres somewhere in the export).
+## certainly in the wrong unit (centimeters or millimeters somewhere in the export).
 const UNIT_MIN_M := 3.0
 const UNIT_MAX_M := 1000.0
 ## The floor is off Y = 0 when the lowest point is this far above it, when the whole map is
 ## below it, or when the lowest point is deeper than any tabletop gorge.
 const FLOOR_ABOVE_M := 0.5
 const FLOOR_BELOW_M := 10.0
-const METRES_PER_FOOT := 0.3048
+const METERS_PER_FOOT := 0.3048
 
 ## Warning codes.
 const WARN_UNIT := "unit"
@@ -311,7 +311,7 @@ static func _fill(report: Dictionary, gltf: Dictionary) -> void:
 		var bounds: AABB = measured.bounds
 		report.bounds = bounds
 		report.footprint_m = Vector2(bounds.size.x, bounds.size.z)
-		report.footprint_ft = report.footprint_m / METRES_PER_FOOT
+		report.footprint_ft = report.footprint_m / METERS_PER_FOOT
 		report.floor_m = bounds.position.y
 		report.top_m = bounds.end.y
 	for node: Variant in _array(gltf.get("nodes")):

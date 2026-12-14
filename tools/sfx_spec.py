@@ -24,7 +24,7 @@ sound's noise bed sit on its own timeline rather than always starting with
 the tone and outlasting it. This is what lets a splash be two events in
 sequence - a tonal impact, then a gap, then a spattering noise bed that
 diminishes as it falls - instead of one envelope covering both. Leaving all
-four at zero reproduces the original single-envelope behaviour exactly: a
+four at zero reproduces the original single-envelope behavior exactly: a
 full-length tone with the noise bed starting at sample zero and decaying at
 `decay_tau_ms * 2.0`.
 
@@ -118,7 +118,7 @@ class RecordedLoop:
     title: str
     author: str
     url: str
-    licence: str
+    license: str
     # The loop's range in the original; the last crossfade_ms fade into the head.
     start_s: float
     end_s: float
@@ -150,7 +150,7 @@ RECORDINGS = {
         title="R27-25-Large Fire Burning.wav",
         author="craigsmith",
         url="https://freesound.org/people/craigsmith/sounds/483318/",
-        licence="CC0 1.0",
+        license="CC0 1.0",
         # 1.75 s of quieter lead-in and a fade-out after 59.4 s are cut.
         start_s=2.0, end_s=59.3, crossfade_ms=400.0,
         highpass_hz=70.0, hum_hz=49.8, lowpass_hz=10000.0, sample_rate=24000,
@@ -179,7 +179,7 @@ class Original:
     title: str
     author: str
     url: str
-    licence: str = "CC0 1.0"
+    license: str = "CC0 1.0"
 
 
 @dataclass(frozen=True)
@@ -244,7 +244,7 @@ def _freesound(sound_id: int, author: str, title: str) -> Original:
 
 
 # Every recording the authoring sounds cut from; each page confirmed CC0 on
-# 2026-10-19 (its licence link the CC0 1.0 deed, no other licence named).
+# 2026-10-19 (its license link the CC0 1.0 deed, no other license named).
 ORIGINALS = {
     "foliage_1": _freesound(190641, "GUS_MAN", "Rustling foilage 1.wav"),
     "foliage_3": _freesound(190639, "GUS_MAN", "Rustling foilage 3.wav"),

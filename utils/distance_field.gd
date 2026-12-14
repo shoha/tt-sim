@@ -5,7 +5,7 @@ extends RefCounted
 ## separable lower-envelope algorithm), pure. Used by the water carve (a pond's signed
 ## distance to the edge of its painted area) and the water dressing (how far a dry sample is
 ## from the nearest wet one, and which one that is). The grid may be anisotropic: distances
-## are in metres, `step` apart on each axis.
+## are in meters, `step` apart on each axis.
 ##
 ## transform() returns, for every cell of a `width` x `height` grid whose `feature` byte is
 ## 0, the squared distance to the nearest cell whose byte is non-zero, and that cell's index;
@@ -17,7 +17,7 @@ extends RefCounted
 const FAR := 1e20
 
 
-## {"distance_sq": PackedFloat32Array (metres squared), "nearest": PackedInt32Array (row-
+## {"distance_sq": PackedFloat32Array (meters squared), "nearest": PackedInt32Array (row-
 ## major cell index of the nearest feature cell, -1 when none)} over the grid (see the
 ## header).
 static func transform(

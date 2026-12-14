@@ -6,7 +6,7 @@ extends Control
 ## over the right. The line stands where the session's BiomeDesignerCompare says the divider is on
 ## the ground, seen through the game camera, so it follows a pan or a zoom; dragging it asks the
 ## compare for a new ground position (the repaint and the regeneration are throttled there). The
-## rest of the overlay passes the pointer to the map. Nothing here sets a colour, a font or a
+## rest of the overlay passes the pointer to the map. Nothing here sets a color, a font or a
 ## size of its own: the theme's roles and variations do.
 
 const GRIP_WIDTH := 28.0

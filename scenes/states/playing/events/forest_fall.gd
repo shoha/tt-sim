@@ -6,16 +6,16 @@ extends Node3D
 ## the density budget's visible count) standing within the event's radius, the nearest
 ## MAX_TREES of them, are hidden in their chunk's MultiMesh (scaled to nothing in place) and
 ## drawn instead by one stand-in MultiMesh per species with the same mesh and materials, whose
-## transforms this animates. They topple away from the centre in a ripple: the nearest go
+## transforms this animates. They topple away from the center in a ripple: the nearest go
 ## first, each eased in like a falling trunk, with a small rebound where it lands and a soft
 ## dust puff over its crown, then they settle into the ground under the dust.
 ##
-## A falling tree goes still: the stand-in's instance colour multiplies the mesh's authored
+## A falling tree goes still: the stand-in's instance color multiplies the mesh's authored
 ## wind weights (vertex COLOR: R sway, G flutter), and calm_weight() takes both to 0 over the
 ## first part of its fall. That stops its sway and flutter, and the canopy fade, which always
 ## keeps a trunk (flutter under CANOPY_LIMB_FLUTTER), keeps the whole tree: a crown lying in
-## front of the view centre stays whole instead of dissolving card by card, which left bare
-## logs. A tree waiting for the ripple keeps colour 1, so it matches the tree it replaced.
+## front of the view center stays whole instead of dissolving card by card, which left bare
+## logs. A tree waiting for the ripple keeps color 1, so it matches the tree it replaced.
 ##
 ## The map change follows as a Clear over the area (TerrainEvents), and its rebuild drops the
 ## hidden instances; ScatterShrink holds their origins meanwhile, so that rebuild lets them go
@@ -47,7 +47,7 @@ const BOUNCE_S := 0.25
 ## How long a fallen tree lies, then how long it takes to settle away.
 const LIE_S := 0.15
 const SETTLE_S := 0.45
-## Spread of each tree's direction around "away from the centre".
+## Spread of each tree's direction around "away from the center".
 const SWAY_DEG := 16.0
 ## The share of its fall over which a tree's wind weights go to 0 (calm_weight).
 const CALM := 0.4
@@ -78,21 +78,21 @@ var _puffs: EventPuffs = null
 var _rng := RandomNumberGenerator.new()
 
 
-## The drawn tree instances of `scatter` standing within `radius` of map point `centre`, the
+## The drawn tree instances of `scatter` standing within `radius` of map point `center`, the
 ## nearest `limit` of them, nearest first: [{"node": the chunk's MultiMeshInstance3D, "index":
 ## its instance, "base": the instance's transform, "distance"}].
 ## Assets whose id starts with `skip` ("": none) are passed over (a fire's own snags).
 static func trees_near(
 	scatter: AuthoredScatter,
-	centre: Vector2,
+	center: Vector2,
 	radius: float,
 	limit: int = MAX_TREES,
 	skip: String = ""
 ) -> Array[Dictionary]:
 	var cells := {}
-	add_cells(cells, Rect2(centre, Vector2.ZERO).grow(radius))
+	add_cells(cells, Rect2(center, Vector2.ZERO).grow(radius))
 	var measure := func(at: Vector2) -> float:
-		var distance := at.distance_to(centre)
+		var distance := at.distance_to(center)
 		return distance if distance <= radius else -1.0
 	var found := trees_in(scatter, cells, measure, skip)
 	found.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.distance < b.distance)
@@ -284,7 +284,7 @@ func _drop_actors() -> void:
 
 ## The trees `event` takes on `editor`'s map (trees_near).
 func _find(_editor: AuthoringEditor, event: TerrainEvent) -> Array[Dictionary]:
-	return trees_near(_scatter, event.centre, event.radius_m)
+	return trees_near(_scatter, event.center, event.radius_m)
 
 
 ## The mesh a stand-in draws for `mesh`: the tree's own.
@@ -313,7 +313,7 @@ func _stand_in(mesh: Mesh, trees: Array, event: TerrainEvent) -> void:
 		transforms.append(tree.base)
 	var node := MultiMeshInstance3D.new()
 	node.name = "Fallen%d" % get_child_count()
-	# Instance colours (white: the authored wind weights as they are) let a falling tree go
+	# Instance colors (white: the authored wind weights as they are) let a falling tree go
 	# still (calm_weight); use_colors is set before the count, as MultiMesh requires.
 	var multimesh := MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -358,12 +358,12 @@ func _stand_in(mesh: Mesh, trees: Array, event: TerrainEvent) -> void:
 		_trees.append(entry)
 
 
-## The fall of `tree` (a trees_near entry) of mesh bounds `box`, `height` metres tall, in
-## `event`: its direction away from the centre, when it starts, how long it falls and where it
+## The fall of `tree` (a trees_near entry) of mesh bounds `box`, `height` meters tall, in
+## `event`: its direction away from the center, when it starts, how long it falls and where it
 ## comes to rest (_stand_in adds its stand-in, slot and base).
 func _tree_entry(tree: Dictionary, event: TerrainEvent, box: AABB, height: float) -> Dictionary:
 	var base: Transform3D = tree.base
-	var away := Vector2(base.origin.x, base.origin.z) - event.centre
+	var away := Vector2(base.origin.x, base.origin.z) - event.center
 	var heading := away.angle() if away.length() > 0.3 else _rng.randf_range(0.0, TAU)
 	heading += deg_to_rad(_rng.randf_range(-SWAY_DEG, SWAY_DEG))
 	var dir := Vector3(cos(heading), 0.0, sin(heading))
@@ -380,7 +380,7 @@ func _tree_entry(tree: Dictionary, event: TerrainEvent, box: AABB, height: float
 
 
 ## The angle from upright a tree of mesh bounds `box` at `inst_scale` comes to rest at:
-## propped on its crown, whose underside meets the ground (a crown of radius r centred d up
+## propped on its crown, whose underside meets the ground (a crown of radius r centered d up
 ## the trunk rests the trunk at acos(r / d) from upright, eased by CROWN_PROP since a crown
 ## gives a little), within REST_DEG. Lying flat at 90 degrees, a broad crown sank half into the
 ## ground and left a bare log (the first full-size look). Pure.

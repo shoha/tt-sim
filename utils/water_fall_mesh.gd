@@ -28,15 +28,15 @@ extends RefCounted
 ## the identity, so VERTEX is map space):
 ##   NORMAL  outward (the lower course's direction at the lip); the curtain's are its
 ##           surface normals oriented downstream, the ring's and the mist's up.
-##   UV      curtain: (metres across from its left edge, metres fallen from the lip);
-##           ring: metres (across, downstream) from its centre; mist: the quad's corner,
+##   UV      curtain: (meters across from its left edge, meters fallen from the lip);
+##           ring: meters (across, downstream) from its center; mist: the quad's corner,
 ##           (0, 0) to (1, 1).
 ##   UV2     curtain: (the fall's height, the lower level); ring: (its radius, the lower
-##           level); mist: the corner's offset from the puff's centre in metres (x to the
+##           level); mist: the corner's offset from the puff's center in meters (x to the
 ##           camera's right, y up), for the vertex billboard of P4c-0 probe (c).
 ##   COLOR   r: the edge fade (curtain: 0 at a side edge, 1 from EDGE_FADE_M in; ring: 1 at
-##           the centre, 0 at the rim; mist: 1); g: the kind flag, KIND_CURTAIN 0, KIND_RING
-##           0.5, KIND_MIST 1 (vertex colours are 8-bit, so the shader tests g against 0.25
+##           the center, 0 at the rim; mist: 1); g: the kind flag, KIND_CURTAIN 0, KIND_RING
+##           0.5, KIND_MIST 1 (vertex colors are 8-bit, so the shader tests g against 0.25
 ##           and 0.75); b: a per-puff seed for the mist, 0 otherwise; a: curtain: the fall's
 ##           wetted crest width over WIDTH_ENCODE_M, clamped (P4c-6c: the shader scales its
 ##           aeration and edge bite by the width, so a narrow fall is a white ribbon and a
@@ -49,14 +49,14 @@ extends RefCounted
 ##           the ring and the mist.
 ## Triangles wind clockwise seen from the front (Godot's front face), the front being the
 ## downstream side for the curtain and above for the ring. The mist quads are packed (all
-## four vertices at the puff's centre), so the mesh's own bounds miss them: build() returns
+## four vertices at the puff's center), so the mesh's own bounds miss them: build() returns
 ## the bounds grown by the largest puff for ArrayMesh.custom_aabb.
 ##
 ## Foam ring (Classic's: waterfall.gdshader draws it; the painted look collapses it and draws
 ## the pool's own foot white from the frame instead, card painter-fall-frame-foam): a flat disc
 ## RING_WIDTH_FACTOR x the fall's width across, RING_SEGMENTS rim
-## vertices round a centre, RING_LIFT_M over the lower level (the shader adds the water's
-## bob), centred where the middle column meets the pool, RING_FORWARD of its radius
+## vertices round a center, RING_LIFT_M over the lower level (the shader adds the water's
+## bob), centered where the middle column meets the pool, RING_FORWARD of its radius
 ## downstream (the churn spreads downstream; the part behind the face is under the rock).
 ## Mist: MIST_MIN to MIST_MAX puffs per fall, sized by the fall's width and drop (capped at
 ## MIST_HALF_MAX_M against overdraw), standing between the face's foot and the pool and
@@ -71,7 +71,7 @@ extends RefCounted
 ## peer and every rebuild gets the same mesh.
 
 const MESH_NAME := "AuthoredWater-falls"
-## Columns across the curtain and rows down it (metres across, metres of fall); the first
+## Columns across the curtain and rows down it (meters across, meters of fall); the first
 ## ROW_FALL_M of fall is split into ROLL_ROW_FALL_M rows (the lip roll).
 const COLUMN_M := 0.2
 const ROW_FALL_M := 0.12
@@ -110,12 +110,12 @@ const WIDTH_ENCODE_M := 8.0
 ## The foam ring: rim vertices, its width over the fall's (1.1: the shader thins the churn to
 ## nothing by RING_REACH of the radius, so the foam stays inside the fall's width, well within
 ## the widened plunge pool; at 1.4 the disc stood over the banks of a waist river, P4c-4),
-## its lift over the level, and how far downstream of the plunge its centre sits, in radii.
+## its lift over the level, and how far downstream of the plunge its center sits, in radii.
 const RING_SEGMENTS := 64
 const RING_WIDTH_FACTOR := 1.1
 const RING_LIFT_M := 0.01
 const RING_FORWARD := 0.3
-## Mist puffs per fall and their half-size (metres): base plus per metre of wetted
+## Mist puffs per fall and their half-size (meters): base plus per meter of wetted
 ## half-width and of drop, clamped; the share of the face the low puffs stagger up (capped),
 ## where between the lip and the plunge they stand (shares of the plunge distance) and how
 ## far across they spread; the high puff's shortest fall and its set-back; the shader's rise
@@ -129,7 +129,7 @@ const MIST_HALF_MIN_M := 0.35
 const MIST_HALF_MAX_M := 1.2
 ## A puff is never wider than the fall itself: its half-size is capped at this share of the
 ## wetted width (P4c-6: on a 1.1 m ankle stream the drop term alone made 1.5 m puffs that
-## read as grey discs on the grass beside the notch), never under MIST_HALF_MIN_M.
+## read as gray discs on the grass beside the notch), never under MIST_HALF_MIN_M.
 const MIST_HALF_PER_FALL_WIDTH := 0.5
 const MIST_LOW_SHARE := 0.33
 const MIST_RISE_MAX_M := 0.6
@@ -159,7 +159,7 @@ static func build(doc: MapDocument, falls: Array[Dictionary]) -> Dictionary:
 
 
 ## The falls mesh of the fall `frames` (WaterFallFrames.frames, which traced every curtain
-## column): {"arrays": Mesh arrays (vertex, normal, UV, UV2, colour, CUSTOM0, CUSTOM1, index; []
+## column): {"arrays": Mesh arrays (vertex, normal, UV, UV2, color, CUSTOM0, CUSTOM1, index; []
 ## with no fall; add them with WaterFallFrames.FORMAT), "aabb": the bounds grown by the largest
 ## mist puff at the shader's full growth plus its rise (for ArrayMesh.custom_aabb), "count": the
 ## falls built}.
@@ -221,7 +221,7 @@ static func crest_widths(
 	return out
 
 
-## The rows of a curtain over a fall of `drop` metres: the metres fallen at each, ascending:
+## The rows of a curtain over a fall of `drop` meters: the meters fallen at each, ascending:
 ## 0, the roll rows every ROLL_ROW_FALL_M up to ROW_FALL_M, then every ROW_FALL_M, the
 ## pool level (`drop`) and the end (`drop` + END_BELOW_M); two rows closer than half a roll
 ## row merge.
@@ -257,7 +257,7 @@ static func column_offsets(widths: Vector2) -> PackedFloat32Array:
 	return out
 
 
-## The height of a column's curtain `x` metres downstream of its lip point `origin` (see
+## The height of a column's curtain `x` meters downstream of its lip point `origin` (see
 ## the header): the ballistic path from the roll, floored FALL_CLEARANCE_M over the higher of
 ## the carved face (WaterCarve.fall_shape for a fall from `top` into `bottom` over water
 ## `depth` deep) and the document's ground there, never above `top`.
@@ -279,7 +279,7 @@ static func curtain_height(
 	return minf(top, maxf(free, floor_y))
 
 
-## One column's curtain: its point at every row of `rows` (row_falls(); metres fallen from
+## One column's curtain: its point at every row of `rows` (row_falls(); meters fallen from
 ## `top`), Vector3(map x, height, map z), the path traced from `origin` along `dir` every
 ## MARCH_M and each row placed where the path first reaches it (bisected within the step, so
 ## the vertex is on the path, not on a chord under the floor); a row the path never reaches
@@ -329,7 +329,7 @@ static func trajectory(
 	return out
 
 
-## The puff half-size for a fall `drop` metres high and `width` metres wide at the crest.
+## The puff half-size for a fall `drop` meters high and `width` meters wide at the crest.
 static func mist_half_size(drop: float, width: float) -> float:
 	var cap := maxf(width * MIST_HALF_PER_FALL_WIDTH, MIST_HALF_MIN_M)
 	return clampf(
@@ -339,20 +339,20 @@ static func mist_half_size(drop: float, width: float) -> float:
 	)
 
 
-## How many puffs a fall `drop` metres high and `width` metres wide gets.
+## How many puffs a fall `drop` meters high and `width` meters wide gets.
 static func mist_count(drop: float, width: float) -> int:
 	return clampi(2 + roundi(width * 0.4 + drop * 0.4), MIST_MIN, MIST_MAX)
 
 
-## The foam ring's radius for a fall `crest_width` metres wide at the crest (the wetted
+## The foam ring's radius for a fall `crest_width` meters wide at the crest (the wetted
 ## width; CrossingPlacement reads it with the channel's full width, a hair wider). Pure.
 static func ring_radius(crest_width: float) -> float:
 	return RING_WIDTH_FACTOR * crest_width * 0.5
 
 
-## The foam ring's centre: `pool_x` metres down the lower course from `lip` (where the
+## The foam ring's center: `pool_x` meters down the lower course from `lip` (where the
 ## curtain meets the pool) plus RING_FORWARD of the ring's `radius`, along `dir`. Pure.
-static func ring_centre(lip: Vector2, dir: Vector2, pool_x: float, radius: float) -> Vector2:
+static func ring_center(lip: Vector2, dir: Vector2, pool_x: float, radius: float) -> Vector2:
 	return lip + dir * (pool_x + RING_FORWARD * radius)
 
 
@@ -386,7 +386,7 @@ static func _fall(frame: Dictionary, buffers: _Buffers) -> float:
 	return _mist(buffers, frame.fall, lip, dir, across, pool_x, width, drop, top, bottom)
 
 
-## COLOR.a of a curtain `width` metres wide at the crest (see the header).
+## COLOR.a of a curtain `width` meters wide at the crest (see the header).
 static func width_code(width: float) -> float:
 	return clampf(width / WIDTH_ENCODE_M, 0.0, 1.0)
 
@@ -447,11 +447,11 @@ static func _ring(
 	bottom: float
 ) -> void:
 	var radius := ring_radius(width)
-	var centre := ring_centre(lip, dir, pool_x, radius)
+	var center := ring_center(lip, dir, pool_x, radius)
 	var y := bottom + RING_LIFT_M
 	var first := buffers.vertices.size()
 	buffers.add(
-		_point(centre, y),
+		_point(center, y),
 		Vector3.UP,
 		Vector2.ZERO,
 		Vector2(radius, bottom),
@@ -460,7 +460,7 @@ static func _ring(
 	for s in RING_SEGMENTS:
 		var angle := TAU * float(s) / float(RING_SEGMENTS)
 		var local := Vector2(cos(angle), sin(angle)) * radius
-		var p := centre + across * local.x + dir * local.y
+		var p := center + across * local.x + dir * local.y
 		buffers.add(
 			_point(p, y),
 			Vector3.UP,
@@ -506,14 +506,14 @@ static func _mist(
 			w = 0.0
 			x = pool_x * MIST_HIGH_BACK
 			y = top - size * MIST_HIGH_OVER
-		var centre := _point(lip + dir * x + across * w, maxf(y, bottom + size * 0.5))
+		var center := _point(lip + dir * x + across * w, maxf(y, bottom + size * 0.5))
 		var first := buffers.vertices.size()
 		var corners: Array[Vector2] = [
 			Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)
 		]
 		for corner in corners:
 			buffers.add(
-				centre,
+				center,
 				Vector3.UP,
 				(corner + Vector2.ONE) * 0.5,
 				corner * size,

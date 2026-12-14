@@ -3,14 +3,14 @@ extends RefCounted
 
 ## The baked masonry texture set a textured wall wears (assets/textures/masonry/: albedo, normal
 ## and ORM, from plantgen's tools/bake_masonry_cli.gd): irregular courses of stones with joints
-## and bevels, tileable, TILE_M wide and TILE_H_M high, in grey so the biome's rock colours it.
+## and bevels, tileable, TILE_M wide and TILE_H_M high, in gray so the biome's rock colors it.
 ## The files are raw PNGs (importer "keep"), read as images and made into mipmapped textures once.
 
 const FOLDER := "res://assets/textures/masonry/"
-## One tile covers this much wall, metres (the UVs of a textured wall are metres).
+## One tile covers this much wall, meters (the UVs of a textured wall are meters).
 const TILE_M := 6.0
 const TILE_H_M := 1.2
-## The mean sRGB tone of the albedo's stones, which a tint divides out to land on a target colour.
+## The mean sRGB tone of the albedo's stones, which a tint divides out to land on a target color.
 const MEAN_TONE := 0.6
 
 static var _set: Dictionary = {}
@@ -58,8 +58,8 @@ static func adopt(images: Dictionary) -> Dictionary:
 	return _set
 
 
-## The albedo colour that makes the grey tile read as `rock` (a palette surface's mean linear
-## colour), by `lift`.
+## The albedo color that makes the gray tile read as `rock` (a palette surface's mean linear
+## color), by `lift`.
 static func tint_of(mean_linear: Array, lift: Color = Color.WHITE) -> Color:
 	var target := Color(float(mean_linear[0]), float(mean_linear[1]), float(mean_linear[2]))
 	var srgb := target.linear_to_srgb()

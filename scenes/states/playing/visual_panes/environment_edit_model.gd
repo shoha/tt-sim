@@ -58,7 +58,7 @@ func set_adjustment_override(key: String, value: Variant) -> void:
 	_emit_changed()
 
 
-## A sky selects BG_SKY and sky ambient; "" reverts to the flat colour.
+## A sky selects BG_SKY and sky ambient; "" reverts to the flat color.
 func set_sky_preset(sky_name: String) -> void:
 	overrides["sky_preset"] = sky_name
 	if sky_name != "":

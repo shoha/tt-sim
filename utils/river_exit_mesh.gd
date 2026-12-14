@@ -12,8 +12,8 @@ extends RefCounted
 ##
 ## The channel. The skirt (TerrainMeshBuilder.build_skirt_arrays) is a ring of 8 rings
 ## stepping out from the map's boundary samples, too coarse across its width to carry a
-## channel a few metres wide that bends. Around each river exit a window of skirt columns is
-## cut out of it (skip_columns()) and rebuilt as a patch with a ring every quarter metre near
+## channel a few meters wide that bends. Around each river exit a window of skirt columns is
+## cut out of it (skip_columns()) and rebuilt as a patch with a ring every quarter meter near
 ## the map (coarser further out) to the channel's reach, the skirt's own 8 rings included, so the
 ## skirt's cost stays as it was
 ## everywhere else. The patch's two outer columns carry no channel; their extra vertices lie
@@ -27,7 +27,7 @@ extends RefCounted
 ## skirt at its sides and where the skirt's fade (RiverExits.skirt_alpha, the shader's twin)
 ## runs out. It never raises the skirt. UV2 carries the wet dressing (x the bed weight, y the
 ## shore weight) by height over the water, which the skirt shader routes to the base biome's
-## bed and shore surfaces (it reads the map's own dressing within a couple of metres of the
+## bed and shore surfaces (it reads the map's own dressing within a couple of meters of the
 ## edge, so the two meet without a seam).
 ##
 ## The ribbon. A strip of water along the course at the river's level (lowered with the skirt
@@ -228,7 +228,7 @@ static func _channel_key(
 			for dx in range(-1, 2):
 				var s := (sample + Vector2i(dx, dz)).clamp(Vector2i.ZERO, last)
 				heights.append(doc.heights[doc.sample_index(s.x, s.y)])
-	# The ring distances by the micrometre: as doubles, distances equal to nine decimals hashed
+	# The ring distances by the micrometer: as doubles, distances equal to nine decimals hashed
 	# differently on the refresh worker and on the main thread (p6_perf.gd cache_check), and
 	# every window missed the cache.
 	var rings := PackedInt32Array()
@@ -505,7 +505,7 @@ static func section(
 	return {"profile": profile, "wet": wet}
 
 
-## The point on the map edge through `mouth` that lies `u` metres across the course (`across`,
+## The point on the map edge through `mouth` that lies `u` meters across the course (`across`,
 ## the unit vector left of it) from the mouth: where the river's cross-section at offset `u`
 ## meets the edge. On the map's boundary line, so the ground there is the map's own boundary
 ## heights (linear between its samples, as its triangles draw it). At a corner (both edges
@@ -578,7 +578,7 @@ static func _out(doc: MapDocument, sample: Vector2i) -> Vector3:
 	)
 
 
-## The skirt's [position, normal] for boundary sample `sample` `distance` metres out
+## The skirt's [position, normal] for boundary sample `sample` `distance` meters out
 ## (TerrainMeshBuilder.skirt_vertex at any distance).
 static func _skirt_point(doc: MapDocument, sample: Vector2i, distance: float, fall: float) -> Array:
 	var inner := TerrainMeshBuilder.sample_position(doc, sample.x, sample.y)
@@ -705,7 +705,7 @@ static func _patch_vertex(
 	return [Vector3(point.x, y, point.z), skirt[1], wet, dipped]
 
 
-## The skirt's height `d` metres out from boundary sample `sample` (`skirt_y` as the skirt
+## The skirt's height `d` meters out from boundary sample `sample` (`skirt_y` as the skirt
 ## builds it) without the river's carve carried straight out: a column that starts in a
 ## mouth's channel would otherwise keep the carve's low edge as it rolls back up, a ghost
 ## trench running square off the edge wherever the river leaves at an angle. Its edge height
@@ -731,7 +731,7 @@ static func _unghosted(
 	return out
 
 
-## The channel of `mouth` at map point `xz`, `d` metres past the map, where the skirt is at
+## The channel of `mouth` at map point `xz`, `d` meters past the map, where the skirt is at
 ## `skirt_y` and its fade is `alpha`: Vector3(height, bed weight, shore weight). The height is
 ## never above the skirt's.
 static func channel_at(
@@ -760,17 +760,17 @@ static func dressed(y: float, surface: float, weight: float) -> Vector3:
 	return Vector3(y, bed, shore * weight)
 
 
-## How far the river past `mouth` moves `d` metres past the map: with the skirt as it settles
+## How far the river past `mouth` moves `d` meters past the map: with the skirt as it settles
 ## back to the map floor (TerrainMeshBuilder.skirt_height), so the channel stays a channel in
 ## it. From a sunken edge (a valley floor) that is up: held at the river's level instead, the
-## rising skirt would leave it in a gorge with walls metres high; carried up, it reads as the
+## rising skirt would leave it in a gorge with walls meters high; carried up, it reads as the
 ## valley's river arriving from, or running on into, higher ground as both fade.
 static func drop_at(mouth: Dictionary, d: float, fall: float) -> float:
 	var ground: float = mouth.ground
 	return TerrainMeshBuilder.skirt_height(ground, d, fall) - ground
 
 
-## The mouth's cross-section `u` metres across the course (left of it positive).
+## The mouth's cross-section `u` meters across the course (left of it positive).
 static func profile_at(mouth: Dictionary, u: float) -> float:
 	var profile: PackedFloat32Array = mouth.profile
 	var extent_half: float = mouth.get("profile_half", mouth.half)
@@ -848,8 +848,8 @@ static func _row_alpha(row: Array, wet: Vector2, half: Vector2, fade: Dictionary
 	return most
 
 
-## Points every `step` metres along `course` with the course's direction there (a chord over
-## a metre and a half, so a row turns smoothly round a corner of the polyline): [[point, dir]].
+## Points every `step` meters along `course` with the course's direction there (a chord over
+## a meter and a half, so a row turns smoothly round a corner of the polyline): [[point, dir]].
 static func _rows(course: PackedVector2Array, step: float) -> Array:
 	var arc := PackedFloat32Array([0.0])
 	for i in course.size() - 1:

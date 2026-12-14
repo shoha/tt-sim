@@ -6,7 +6,7 @@ extends RefCounted
 ## paint stroke of a record is a given plaza's paving, and the state the tool's pane shows. No
 ## scene tree, no editor: it reads a MapDocument and its Settlement records and returns values.
 ##
-## A plaza is `{"at": Vector2 (map XZ), "radius": metres}` in `Settlement.plazas`; its paving is the
+## A plaza is `{"at": Vector2 (map XZ), "radius": meters}` in `Settlement.plazas`; its paving is the
 ## one disc stroke SettlementGround lays (`from == to == at`, radius 1.12 times the plaza's), which
 ## is how a resize or a removal finds exactly that stroke in the record's `ground` list.
 
@@ -22,7 +22,7 @@ const RIM_BAND_M := 0.9
 const VILLAGE_REACH_M := 60.0
 ## The picked village keeps a press that is this much nearer to another village.
 const PICKED_SLACK_M := 6.0
-## A dragged plaza's centre is held to this step.
+## A dragged plaza's center is held to this step.
 const MOVE_STEP_M := 0.1
 ## The paving disc is this much wider than the plaza (SettlementGround).
 const PAVING_FACTOR := 1.12
@@ -50,7 +50,7 @@ static func min_radius(kit: String = "") -> float:
 	return float(KIT_MIN_RADIUS_M.get(kit, MIN_RADIUS_M))
 
 
-## `radius` held to the plaza range of kit `kit`, in tenths of a metre.
+## `radius` held to the plaza range of kit `kit`, in tenths of a meter.
 static func clamp_radius(radius: float, kit: String = "") -> float:
 	return clampf(snappedf(radius, 0.1), min_radius(kit), Settlement.PLAZA_MAX_RADIUS_M)
 
@@ -63,15 +63,15 @@ static func handle_points(at: Vector2, radius: float) -> PackedVector2Array:
 	return out
 
 
-## The radius a drag from `centre` to `to` makes for kit `kit`: a click or a short drag is
+## The radius a drag from `center` to `to` makes for kit `kit`: a click or a short drag is
 ## DEFAULT_RADIUS_M (or the kit's floor, min_radius, when that is larger).
-static func radius_for_drag(centre: Vector2, to: Vector2, kit: String = "") -> float:
-	var reach := centre.distance_to(to)
+static func radius_for_drag(center: Vector2, to: Vector2, kit: String = "") -> float:
+	var reach := center.distance_to(to)
 	return clamp_radius(DEFAULT_RADIUS_M if reach < DRAG_MIN_M else reach, kit)
 
 
 ## The radius a drag on the rim of a plaza of `start_radius` makes, the pointer having been
-## `grabbed_at` metres from the centre when it grabbed and being `now_at` now (so the rim follows
+## `grabbed_at` meters from the center when it grabbed and being `now_at` now (so the rim follows
 ## the pointer without jumping where it was grabbed), held at `floor_m` or above.
 static func radius_for_rim_drag(
 	start_radius: float, grabbed_at: float, now_at: float, floor_m: float = MIN_RADIUS_M
@@ -122,7 +122,7 @@ static func pick(
 	return best
 
 
-## The lines that locate `settlement`: its street's centre line, or the lines of its frozen
+## The lines that locate `settlement`: its street's center line, or the lines of its frozen
 ## frontages once the street was split.
 static func lines(doc: MapDocument, settlement: Settlement) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
@@ -139,7 +139,7 @@ static func lines(doc: MapDocument, settlement: Settlement) -> Array[PackedVecto
 
 
 ## Where `settlement`'s number is shown on the board: the middle of its first line (the street),
-## else its first plaza's centre, else Vector2.INF.
+## else its first plaza's center, else Vector2.INF.
 static func anchor_of(doc: MapDocument, settlement: Settlement) -> Vector2:
 	var found := lines(doc, settlement)
 	if not found.is_empty():
@@ -223,14 +223,14 @@ static func is_move(pressed_at: Vector2, now: Vector2) -> bool:
 	return pressed_at.distance_to(now) >= DRAG_MIN_M
 
 
-## Where a plaza's centre is from the pointer when it is grabbed: held through the drag, so the
+## Where a plaza's center is from the pointer when it is grabbed: held through the drag, so the
 ## disc follows the pointer without jumping to it.
-static func grab_offset(centre: Vector2, pointer: Vector2) -> Vector2:
-	return centre - pointer
+static func grab_offset(center: Vector2, pointer: Vector2) -> Vector2:
+	return center - pointer
 
 
-## The centre a dragged plaza takes with the pointer at `pointer` and the grab offset `offset`,
-## in tenths of a metre (like a drag's radius; the record then holds it to its own step).
+## The center a dragged plaza takes with the pointer at `pointer` and the grab offset `offset`,
+## in tenths of a meter (like a drag's radius; the record then holds it to its own step).
 static func moved_to(pointer: Vector2, offset: Vector2) -> Vector2:
 	var at := pointer + offset
 	return Vector2(snappedf(at.x, MOVE_STEP_M), snappedf(at.y, MOVE_STEP_M))
@@ -256,7 +256,7 @@ static func destination_village(
 
 ## Whether plaza `index` of village `from` may stand at map point `at`, and where it would belong:
 ## `{"village": id or -1, "reason": SettlementEditor.REFUSED_* or &""}`. Refused: no village in
-## reach (REFUSED_REACH), the village it would join holds four plazas (REFUSED_FULL), its centre or
+## reach (REFUSED_REACH), the village it would join holds four plazas (REFUSED_FULL), its center or
 ## a quarter of its rim in water (REFUSED_WATER), ground too steep across it (REFUSED_STEEP), or
 ## its disc over a building (REFUSED_BUILDING). `world` is SettlementGround.world_of and `plans`
 ## VillageFieldGround.footprints, built once by a caller that asks every frame.
@@ -360,7 +360,7 @@ static func state_of(doc: MapDocument, village: int, plaza: int) -> Dictionary:
 	return state
 
 
-## `state` (state_of) while a drag is sizing a plaza to `radius` metres: the pane's size reads
+## `state` (state_of) while a drag is sizing a plaza to `radius` meters: the pane's size reads
 ## the drag live (`sizing` true, `radius` the preview) before anything is laid.
 static func with_preview(state: Dictionary, radius: float) -> Dictionary:
 	var out := state.duplicate()

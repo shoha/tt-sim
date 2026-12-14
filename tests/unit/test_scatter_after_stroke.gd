@@ -14,7 +14,7 @@ const FOREST := "temperate_forest_summer_s1"
 const CELLS := Vector2i(64, 64)
 const SEED := 77
 const TIER_Y := 1.5
-## The forest is painted only within this many metres of the river's line (x 0), to keep it quick.
+## The forest is painted only within this many meters of the river's line (x 0), to keep it quick.
 const STRIP_M := 12.0
 const SETTLE_S := 60.0
 ## A kept rock's float within this of its expected row (the rows are saved to 1/1024).

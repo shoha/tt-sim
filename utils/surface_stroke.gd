@@ -4,7 +4,7 @@ extends RefCounted
 ## One stroke of the Paint tool on a MapDocument's painted surfaces (surface_ids /
 ## surface_weights; phase 3, P3-6): paints one palette surface, or erases every painted
 ## surface back toward the automatic ground, with MaskBrush's soft falloff and exposure, and
-## records what it changed so the stroke can be undone, redone or cancelled. The MaskStroke
+## records what it changed so the stroke can be undone, redone or canceled. The MaskStroke
 ## pattern, on the per-sample (index, weight) entries (MapDocument's header).
 ##
 ## Paint. The painted slot's coverage v (0..1, a float per touched sample, started from its
@@ -43,7 +43,7 @@ const ENTRIES := MapDocument.SURFACE_ENTRIES
 const BYTES := MapDocument.SURFACE_BYTES
 ## Paint rate over MaskBrush.RATE. A surface is a single layer rather than a density that
 ## thins trees, and a path should read after one pass at a natural speed: about 0.75 of full
-## cover under the centre of a brush that crosses a point in a third of a second.
+## cover under the center of a brush that crosses a point in a third of a second.
 const SURFACE_GAIN := 1.5
 ## Erase moves this much faster than paint, so one pass clears the core of a stroke.
 const ERASE_GAIN := 2.0
@@ -143,7 +143,7 @@ static func changes_plants(diff: Dictionary, surfaces: Dictionary) -> bool:
 
 
 ## Applies `seconds` of exposure along the capsule of `radius` around `from`-`to`
-## (document-local XZ metres), weighted by MaskBrush's falloff. Returns true when any byte
+## (document-local XZ meters), weighted by MaskBrush's falloff. Returns true when any byte
 ## changed.
 func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 	if radius <= 0.0 or seconds <= 0.0:
@@ -375,7 +375,7 @@ func finish() -> Dictionary:
 	}
 
 
-## Reverts everything the stroke wrote (a cancelled stroke). Returns the sample rectangle to
+## Reverts everything the stroke wrote (a canceled stroke). Returns the sample rectangle to
 ## refresh.
 func revert() -> Rect2i:
 	for block in _before:

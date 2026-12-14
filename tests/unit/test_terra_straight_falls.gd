@@ -6,7 +6,7 @@ extends GutTest
 ## lip and the carve raises no ramp under it. A drop of the same height spread over the ground's
 ## own gentle slope stays a chute (card terraform-p2-chutes). A ledge with other raised ground
 ## within GAP_M is the gap rule's (test_terra_river_direction), unchanged. Settled derives of a
-## drawn river (kind 18) over Sculpt Tier strokes (kind 17) on a flat plane, map metres. Since card
+## drawn river (kind 18) over Sculpt Tier strokes (kind 17) on a flat plane, map meters. Since card
 ## river-ship the drawn river is the continuous profile with the snapped fall: no chute line, a
 ## gradual drop eased with no fall-sized step, and the fall drawn from the derive's records.
 
@@ -72,7 +72,7 @@ func test_the_high_boundary() -> void:
 
 
 ## The same 1.5 m drop spread over 6 m of arc (the ground's own slope, 0.25) stays chutes: no fall
-## record, each step under CHUTE_MAX_M eased down its ramp (the existing behaviour).
+## record, each step under CHUTE_MAX_M eased down its ramp (the existing behavior).
 func test_a_gradual_drop_stays_a_chute() -> void:
 	if not TerraCore.native_available():
 		pending(TerraCorpus.NO_LIBRARY)

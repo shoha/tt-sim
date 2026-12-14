@@ -124,7 +124,7 @@ func _on_transform_changed(token: BoardToken) -> void:
 	var after := _pose(token)
 	_rest[token] = after
 	if before.is_empty() or _same_pose(before, after):
-		return  # A cancelled drag, or a click that moved nothing.
+		return  # A canceled drag, or a click that moved nothing.
 	_history.record(
 		{
 			"label": "Move token",

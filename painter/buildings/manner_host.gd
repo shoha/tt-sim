@@ -31,12 +31,12 @@ extends RefCounted
 const SHADER := "res://painter/shaders/painter_structure_manner.gdshader"
 const SHADOW := "MannerShadow"
 const SNOW := "MannerSnow"
-## The material the snow strips draw with (PainterBuildings.PICK_SNOW: a blanket's vertex colour
+## The material the snow strips draw with (PainterBuildings.PICK_SNOW: a blanket's vertex color
 ## names its roof's kind and paint, the strips' own code picks their branch).
 const SNOW_KEY := "roof_snow"
 ## Mesh names that are the yard, not the building (not wandered).
 const SKIP_PREFIXES: Array[String] = ["dressing", "decor", "cap_", "wheel_", "vane_"]
-## The wander amplitude (metres at full height).
+## The wander amplitude (meters at full height).
 const AMP_M := 0.14
 ## The recipes' default `wonk` (procgen's handmade default), at which bend 1 keeps AMP_M.
 const WONK_DEFAULT := 0.7

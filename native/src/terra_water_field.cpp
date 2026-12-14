@@ -43,7 +43,7 @@ inline int clamp_int(int v, int lo, int hi) {
 // at the lip arc plus the sample's distance past the lip along the fall's facing, so the curtain's top
 // lies along the ledge. By the arc alone it lay across the held line's bent tip: on scene c's forming
 // fall the row above the ledge read arcs 7.40 to 7.75 across the channel (lip 7.65), and the level
-// stepped 1.33 to 0.72 m between neighbouring samples along a diagonal, white and blue teeth.
+// stepped 1.33 to 0.72 m between neighboring samples along a diagonal, white and blue teeth.
 constexpr double BRINK_BACK_M = 0.5;
 constexpr double BRINK_EDGE_M = 0.75;
 

@@ -18,7 +18,7 @@ const SCALE_TILE_LABELS := {
 	"generic_squares": "Generic",
 	"custom": "Custom",
 }
-const METRES_PER_FOOT := 0.3048
+const METERS_PER_FOOT := 0.3048
 ## Wind presets over WIND_FIELDS, in that order.
 const WIND_FIELDS := [
 	"tree_sway_speed", "tree_sway_amplitude", "grass_sway_speed", "grass_sway_amplitude"
@@ -200,11 +200,11 @@ func _on_wind_selected(id: StringName) -> void:
 	changed.emit()
 
 
-static func format_cell_size(metres: float) -> String:
-	var feet := metres / METRES_PER_FOOT
+static func format_cell_size(meters: float) -> String:
+	var feet := meters / METERS_PER_FOOT
 	var feet_text: String
 	if abs(feet - round(feet)) <= 0.05:
 		feet_text = "%d" % int(round(feet))
 	else:
 		feet_text = "%.1f" % feet
-	return "%.2f m (%s ft)" % [metres, feet_text]
+	return "%.2f m (%s ft)" % [meters, feet_text]

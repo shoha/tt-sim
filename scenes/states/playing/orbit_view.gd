@@ -2,10 +2,10 @@ class_name OrbitView
 extends ViewMode
 
 ## The shipped view: an orthographic camera looking down at the map from a fixed distance, the
-## pivot (the ground point under the screen centre) kept where it is through every turn and tilt.
+## pivot (the ground point under the screen center) kept where it is through every turn and tilt.
 ## Everything that depends on the projection being orthographic lives here: pan by screen delta
 ## (depth independent), zoom as the camera's `size` toward the cursor, the soft pan bounds on the
-## ground-level view centre, the Camera3D offset that scales with `size`, the near plane pulled
+## ground-level view center, the Camera3D offset that scales with `size`, the near plane pulled
 ## back over the canopies, and the keys and edge pan in the holder's turned frame.
 ##
 ## CameraController owns one and forwards to it; CameraView (yaw and pitch) reaches it through the
@@ -17,9 +17,9 @@ const MAP_BOUNDS_MARGIN_FACTOR := 0.15
 ## Keep bottom-corner ray origins at least this far above the highest ground (ground_top_y).
 const NEAR_PLANE_GROUND_MARGIN := 0.5
 ## Zoomed out past this fraction of the size at which the whole map fits, the pan range
-## narrows toward the map centre, reaching it at that size (recentre_weight()), so a full
+## narrows toward the map center, reaching it at that size (recenter_weight()), so a full
 ## zoom-out frames the map instead of wherever zoom-toward-cursor left the view.
-const RECENTRE_START := 0.6
+const RECENTER_START := 0.6
 ## Smoothing rate for the edge pan's ramp-up and coast-out.
 const EDGE_PAN_SMOOTH_SPEED: float = 8.0
 
@@ -56,7 +56,7 @@ var fit_size: float = INF
 var _is_panning: bool = false
 var _pan_start_mouse: Vector2 = Vector2.ZERO
 var _rmb_pan_active: bool = false  # True when RMB is being used for panning
-var _initialised: bool = false
+var _initialized: bool = false
 var _home_basis: Basis = Basis.IDENTITY  # the camera's local pose in the scene
 var _home_offset: Vector3 = Vector3.ZERO
 var _right: Vector3 = Vector3.RIGHT  # the camera's horizontal right axis, local to the holder
@@ -71,12 +71,12 @@ func mode_name() -> StringName:
 func activate(owner_controller: CameraController, map: GameMap) -> void:
 	super.activate(owner_controller, map)
 	var camera_node := map.camera_node
-	if _initialised:
+	if _initialized:
 		camera_node.projection = Camera3D.PROJECTION_ORTHOGONAL
 		camera_node.size = corrected_size(target_zoom)
 		apply_pitch(controller.current_pitch())
 		return
-	_initialised = true
+	_initialized = true
 	# Capture the scene-default camera offset and size before any modification.
 	# These are the reference values for proportional offset scaling.
 	base_camera_offset = camera_node.position
@@ -227,9 +227,9 @@ func _hold_near_plane_over_canopies(camera_node: Camera3D, vp_size: Vector2) -> 
 	camera_node.near = base_camera_near - hold
 
 
-## How far (metres along the view axis) to pull the near plane back so that a ray origin at
+## How far (meters along the view axis) to pull the near plane back so that a ray origin at
 ## height `bottom_origin_y` on it rises to `floor_y`, for a back axis rising `back_y` per
-## metre. 0 when it is already there. Pure.
+## meter. 0 when it is already there. Pure.
 static func near_plane_hold(bottom_origin_y: float, floor_y: float, back_y: float) -> float:
 	if back_y <= 0.001 or bottom_origin_y >= floor_y:
 		return 0.0
@@ -397,7 +397,7 @@ func set_zoom_limits(low: float, high: float) -> void:
 
 
 ## The orthographic size (the 16:9 reference height, as target_zoom) at which a map of
-## `extent_m` (X by Z metres, centred on the origin) whose content spans heights
+## `extent_m` (X by Z meters, centered on the origin) whose content spans heights
 ## `floor_m` (the lowest ground, 0 unless sculpted below it) to `height_m` fits a camera
 ## with rotation `basis`: the larger of the view height the content spans and the view
 ## width it spans divided by `aspect`. Pure. For a 200 ft map at this camera's 45 degree
@@ -421,13 +421,13 @@ static func fit_size_for_extent(
 	return maxf(span.y, span.x / aspect)
 
 
-## How far the pan range has narrowed toward the map centre, 0 (full range) to 1 (the view
-## centre is the map centre), at camera size `size` for a map that fits at `fit`.
+## How far the pan range has narrowed toward the map center, 0 (full range) to 1 (the view
+## center is the map center), at camera size `size` for a map that fits at `fit`.
 ## Pure. Zero when the fit is unknown or not positive.
-static func recentre_weight(size: float, fit: float) -> float:
+static func recenter_weight(size: float, fit: float) -> float:
 	if fit <= 0.0 or is_inf(fit):
 		return 0.0
-	return smoothstep(fit * RECENTRE_START, fit, size)
+	return smoothstep(fit * RECENTER_START, fit, size)
 
 
 ## Smoothly center the camera on a world position.
@@ -619,7 +619,7 @@ func _compute_map_bounds() -> void:
 ## Compute the XZ offset from the camera holder to the ground-level view center.
 ## The isometric camera is positioned at a large local offset from the holder
 ## and looks downward at an angle, so the point on the ground that the screen
-## center maps to is NOT at the holder's XZ position. Zero when the centre ray is flatter than
+## center maps to is NOT at the holder's XZ position. Zero when the center ray is flatter than
 ## 0.001 (never meets the ground): an orthographic orbit never looks that flat.
 func view_center_offset() -> Vector2:
 	var vp_size := WorldView.canvas_size(game_map.world_viewport)
@@ -655,14 +655,14 @@ func _clamp_position_to_bounds(pos: Vector3) -> Vector3:
 	var map_min_z := map_bounds.position.z - margin_z
 	var map_max_z := map_bounds.position.z + map_bounds.size.z + margin_z
 
-	# Zooming out toward the whole-map view, the range narrows onto the map centre.
-	var recentre := recentre_weight(game_map.camera_node.size, corrected_size(fit_size))
-	if recentre > 0.0:
-		var centre := map_bounds.get_center()
-		map_min_x = lerpf(map_min_x, centre.x, recentre)
-		map_max_x = lerpf(map_max_x, centre.x, recentre)
-		map_min_z = lerpf(map_min_z, centre.z, recentre)
-		map_max_z = lerpf(map_max_z, centre.z, recentre)
+	# Zooming out toward the whole-map view, the range narrows onto the map center.
+	var recenter := recenter_weight(game_map.camera_node.size, corrected_size(fit_size))
+	if recenter > 0.0:
+		var center := map_bounds.get_center()
+		map_min_x = lerpf(map_min_x, center.x, recenter)
+		map_max_x = lerpf(map_max_x, center.x, recenter)
+		map_min_z = lerpf(map_min_z, center.z, recenter)
+		map_max_z = lerpf(map_max_z, center.z, recenter)
 
 	var vc_x := pos.x + view_off.x
 	var vc_z := pos.z + view_off.y

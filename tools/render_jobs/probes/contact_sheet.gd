@@ -9,7 +9,7 @@ extends RefCounted
 ##            x") is read from there, so another job's captures can sit beside this one's
 ##   columns  tiles per row (default 3)
 ##   tile     [width, height] of a tile in pixels (default [640, 360]); a capture keeps its
-##            aspect, fitted and centred in its tile
+##            aspect, fitted and centered in its tile
 ##   crop     [x, y, width, height], fractions of each capture: only that part is tiled (the
 ##            middle of a look, say; default the whole capture)
 ##   crops    one crop (or null for the whole) per name, in the names' order, over `crop`: a

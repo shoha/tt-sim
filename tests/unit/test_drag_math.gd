@@ -34,7 +34,7 @@ func test_resolve_without_snap_or_resolver_is_the_hit() -> void:
 	assert_eq(DragMath.resolve_target_ground(hit, false, 1.524, Vector2.ZERO, Callable()), hit)
 
 
-func test_resolve_with_snap_goes_to_the_cell_centre_and_keeps_the_hit_height() -> void:
+func test_resolve_with_snap_goes_to_the_cell_center_and_keeps_the_hit_height() -> void:
 	var hit := Vector3(0.2, 0.7, 0.3)
 	var target := DragMath.resolve_target_ground(hit, true, 1.524, Vector2.ZERO, Callable())
 	assert_almost_eq(target.x, 0.762, EPS)

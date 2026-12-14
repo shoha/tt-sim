@@ -164,7 +164,7 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	_out = out
 	_dnd.dragging_started.connect(func(_o: Variant) -> void: _events.append("started"))
 	_dnd.dragging_stopped.connect(func(_o: Variant) -> void: _events.append("stopped"))
-	_dnd.dragging_cancelled.connect(func(_o: Variant) -> void: _events.append("cancelled"))
+	_dnd.dragging_canceled.connect(func(_o: Variant) -> void: _events.append("canceled"))
 	_dnd.set("edge_pan_enabled", false)
 	var spawn_at := Vector3(0, 0, 0)
 	var space := gm.world_viewport.find_world_3d().direct_space_state
@@ -209,7 +209,7 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	var target := at + Vector2(240, 130)
 	var expected := _ground_at(target, token)
 	if bool(_dnd.get("grid_snap_enabled")):
-		# The map has a grid: the token aims at the cell centre under the cursor, not the raw hit.
+		# The map has a grid: the token aims at the cell center under the cursor, not the raw hit.
 		expected = ScaleUtils.snap_to_grid(
 			expected, float(_dnd.get("grid_cell_size")), _dnd.get("grid_origin")
 		)
@@ -270,7 +270,7 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	await _settle(token)
 	_say("cancel-esc: events %s final %s error %.4f" % [str(_events), _fmt(_body(token)), start.distance_to(_body(token))])
 
-	# 5. Drop onto a grid snap: the token lands on a cell centre.
+	# 5. Drop onto a grid snap: the token lands on a cell center.
 	_dnd.set("grid_snap_enabled", true)
 	_dnd.set("grid_cell_size", 1.524)
 	_dnd.set("grid_origin", Vector2.ZERO)
@@ -284,7 +284,7 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	_button(target, MOUSE_BUTTON_LEFT, false)
 	await _settle(token)
 	landed = _body(token)
-	_say("snap: raw ground %s snapped cell centre %s final %s xz error %.4f events %s" % [_fmt(expected), _fmt(snapped), _fmt(landed), Vector2(landed.x - snapped.x, landed.z - snapped.z).length(), str(_events)])
+	_say("snap: raw ground %s snapped cell center %s final %s xz error %.4f events %s" % [_fmt(expected), _fmt(snapped), _fmt(landed), Vector2(landed.x - snapped.x, landed.z - snapped.z).length(), str(_events)])
 	_dnd.set("grid_snap_enabled", false)
 
 	# 6. The wheel raises and lowers the held token by the height step (0.25 per notch).
@@ -324,12 +324,12 @@ func _scenarios(gm: GameMap, lpc: LevelPlayController, out: String) -> void:
 	queue_free()
 
 
-## A 480x270 window of the frame centred on the token (clamped to the frame), so the contact
+## A 480x270 window of the frame centered on the token (clamped to the frame), so the contact
 ## sheet shows the token's trail at a readable size.
 func _crop_around(frame: Image, token: BoardToken) -> Image:
-	var centre := _gm.camera_node.unproject_position(_body(token))
+	var center := _gm.camera_node.unproject_position(_body(token))
 	var size := Vector2i(480, 270)
-	var corner := Vector2i(int(centre.x) - size.x / 2, int(centre.y) - size.y / 2)
+	var corner := Vector2i(int(center.x) - size.x / 2, int(center.y) - size.y / 2)
 	corner.x = clampi(corner.x, 0, frame.get_width() - size.x)
 	corner.y = clampi(corner.y, 0, frame.get_height() - size.y)
 	return frame.get_region(Rect2i(corner, size))

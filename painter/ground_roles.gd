@@ -29,7 +29,7 @@ const ROLES: Array[String] = [
 ## The sheet role each ground role paints with (index for index with ROLES). A role in DERIVED
 ## paints with its base role's tone moved by the sheet's numbers. `ash` is a biome's ground (a burnt
 ## forest's, from the stone tone); `char` is the scorch a fire event leaves (painter-fire): the
-## floor's luminance in a warm charcoal tint (char_of), never a keyed colour, laid over whatever
+## floor's luminance in a warm charcoal tint (char_of), never a keyed color, laid over whatever
 ## ground was there. They are different things and both stay.
 const TONE_ROLE: Dictionary = {
 	"meadow": "ground",
@@ -132,7 +132,7 @@ static func biome_role(biome_id: String) -> String:
 	return _role(BIOME_RULES, biome_id)
 
 
-## The burnt ground's linear colour for the floor's `color` (linear): its luminance in CHAR_TINT, so
+## The burnt ground's linear color for the floor's `color` (linear): its luminance in CHAR_TINT, so
 ## the mood and the sun still light it and the green is gone.
 static func char_of(color: Vector3) -> Vector3:
 	# Capped: a winter floor is near white, and its char must still be dark (the capture's patch on

@@ -24,7 +24,7 @@ extends ViewMode
 ## - A camera shake (token drops) is added on top of the pose, in the holder.
 ## - The world viewport is raised to MSAA 4x while here (VisualEffectsController).
 ##
-## Entering from the orbit view stands the foot at the ground point under the screen centre and
+## Entering from the orbit view stands the foot at the ground point under the screen center and
 ## keeps the yaw; the orbit camera, holder, yaw pivot and pitch are remembered, and leaving puts
 ## them back (with any turn made at the eye applied about the orbit pivot), so the orbit view
 ## returns as it was. The sky is drawn at the camera's real field of view while here
@@ -32,9 +32,9 @@ extends ViewMode
 ## (EyeCanopy), picking, the weather box and the overlays that read Camera3D.size are adapted
 ## (docs/CONVENTIONS.md "Camera System").
 
-## The camera's far plane at the eye, metres (fog and the sky band hide the rest).
+## The camera's far plane at the eye, meters (fog and the sky band hide the rest).
 const FAR_PLANE := 600.0
-## The near plane at the eye, metres (eyeprobe: nothing slices at 0.05).
+## The near plane at the eye, meters (eyeprobe: nothing slices at 0.05).
 const NEAR_PLANE := 0.05
 
 ## The painted sky and edge fog installed in the level's environment while the eye is on
@@ -99,7 +99,7 @@ func eye_position() -> Vector3:
 	return Vector3(_foot.x, _foot_y + _eye_height(), _foot.y)
 
 
-## Put the camera at the eye: the foot goes to the ground point under the screen centre (the yaw
+## Put the camera at the eye: the foot goes to the ground point under the screen center (the yaw
 ## is kept), the pitch range widens, the projection turns perspective.
 func activate(owner_controller: CameraController, map: GameMap) -> void:
 	super.activate(owner_controller, map)
@@ -116,9 +116,9 @@ func activate(owner_controller: CameraController, map: GameMap) -> void:
 	_saved_holder = holder.global_position
 	_saved_pitch = owner_controller.current_pitch()
 	_saved_yaw = owner_controller.current_yaw()
-	# Before the camera changes: the ground point under the screen centre, as the orbit sees it.
-	var centre := _centre_ground_xz(camera, WorldView.canvas_size(map.world_viewport))
-	_saved_pivot = Vector3(centre.x, 0.0, centre.y)
+	# Before the camera changes: the ground point under the screen center, as the orbit sees it.
+	var center := _center_ground_xz(camera, WorldView.canvas_size(map.world_viewport))
+	_saved_pivot = Vector3(center.x, 0.0, center.y)
 	_entered = true
 	var orbit := owner_controller.orbit_view()
 	_fallback_bounds = orbit.map_bounds if orbit.has_map_bounds else AABB()
@@ -126,7 +126,7 @@ func activate(owner_controller: CameraController, map: GameMap) -> void:
 		_fallback_bounds = LevelEnvironmentManager.compute_map_bounds(map.map_container)
 	_refresh_bounds()
 	_terrain_looked = false
-	_foot = EyeRig.clamp_foot(centre, _bounds)
+	_foot = EyeRig.clamp_foot(center, _bounds)
 	_foot_y = _ground_y(_foot)
 	_clear_input()
 	camera.projection = Camera3D.PROJECTION_PERSPECTIVE
@@ -559,7 +559,7 @@ func _eye_height() -> float:
 	return EyeRig.eye_height(_map_scale())
 
 
-## The map root's scale (world metres per map metre), 1 with no map.
+## The map root's scale (world meters per map meter), 1 with no map.
 func _map_scale() -> float:
 	if not is_instance_valid(game_map) or not is_instance_valid(game_map.map_container):
 		return 1.0
@@ -603,11 +603,11 @@ func _pointer_ground(screen_pos: Vector2) -> Variant:
 	return EyeRig.ground_hit(origin, dir, y)
 
 
-## The XZ of the ground under the screen centre of `camera` (the y = 0 plane), or the holder's.
-func _centre_ground_xz(camera: Camera3D, viewport_px: Vector2) -> Vector2:
-	var centre := viewport_px * 0.5
-	var origin := camera.project_ray_origin(centre)
-	var dir := camera.project_ray_normal(centre)
+## The XZ of the ground under the screen center of `camera` (the y = 0 plane), or the holder's.
+func _center_ground_xz(camera: Camera3D, viewport_px: Vector2) -> Vector2:
+	var center := viewport_px * 0.5
+	var origin := camera.project_ray_origin(center)
+	var dir := camera.project_ray_normal(center)
 	if absf(dir.y) < 0.001:
 		var holder := game_map.cameraholder_node.global_position
 		return Vector2(holder.x, holder.z)
@@ -663,7 +663,7 @@ func _step_glide(delta: float) -> void:
 
 
 ## The foot after moving from `from` toward `to`, stopped at walls and slid along them
-## (EyeCollider). The sphere's centre is at the eye. A move of nothing, or with no map to touch,
+## (EyeCollider). The sphere's center is at the eye. A move of nothing, or with no map to touch,
 ## is returned as asked.
 func _collide(from: Vector2, to: Vector2) -> Vector2:
 	var motion := to - from

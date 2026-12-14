@@ -100,7 +100,7 @@ func _load(path: String) -> Node3D:
 	return doc.generate_scene(state) as Node3D
 
 
-## Centres the camera on the model's turned bounds and sizes the orthographic view to hold it.
+## Centers the camera on the model's turned bounds and sizes the orthographic view to hold it.
 func _fit(camera: Camera3D, model: Node3D) -> void:
 	var low := Vector3(INF, INF, INF)
 	var high := -low
@@ -111,15 +111,15 @@ func _fit(camera: Camera3D, model: Node3D) -> void:
 		var world := model.transform * point
 		low = low.min(world)
 		high = high.max(world)
-	var centre := (low + high) * 0.5
+	var center := (low + high) * 0.5
 	# The view height that holds the model's projected extent, in the camera's own axes.
 	var up := camera.basis.y
 	var right := camera.basis.x
 	var half_up := 0.0
 	var half_right := 0.0
 	for corner in 8:
-		var offset := (low + (high - low) * Vector3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1)) - centre
+		var offset := (low + (high - low) * Vector3(corner & 1, (corner >> 1) & 1, (corner >> 2) & 1)) - center
 		half_up = maxf(half_up, absf(offset.dot(up)))
 		half_right = maxf(half_right, absf(offset.dot(right)))
 	camera.size = maxf(half_up, half_right) * 2.0 * MARGIN
-	camera.position = centre + camera.basis.z * 10.0
+	camera.position = center + camera.basis.z * 10.0

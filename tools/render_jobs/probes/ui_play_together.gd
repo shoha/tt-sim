@@ -6,7 +6,7 @@ extends RefCounted
 ## sessions Resume lists are staged (the title's resume entry reads a sample list instead of
 ## SessionFile.list(), so nothing is written to user://sessions/). `action`:
 ## - `card` (`state`): put the card in a state, from rest first:
-##   - `rest`: seam centred, nothing picked, Join closed.
+##   - `rest`: seam centered, nothing picked, Join closed.
 ##   - `hover_host`, `hover_join`: a face picked as the pointer over it picks it (the seam
 ##     swings away from it over MOTION_WASH; the OS cursor is not moved).
 ##   - `focus`: keyboard focus on the pill, as Tab gives it (Host picked, the card's ring).
@@ -72,7 +72,7 @@ static func run(base: Node, step: Dictionary) -> String:
 ## window's own pixels, as CROPS/<name>.png: the card up close for a look, at a fraction of a
 ## full capture's size. `part` "seam" cuts the pill's middle third (the seam's whole travel)
 ## and "cap" its left 128 px (the blot of Join's opening), 8 px round; `scale` enlarges the cut
-## with nearest-neighbour sampling.
+## with nearest-neighbor sampling.
 static func _crop(card: PlayTogetherCard, crop_name: String, part: String, scale: int) -> String:
 	var viewport := card.get_viewport()
 	var image := viewport.get_texture().get_image()

@@ -28,7 +28,7 @@ const DISPLAY_RANGE := {
 ## Snap step per axis for x, and the step of y.
 const SNAP_X := {"slope": 1.0, "height": 0.25, "wet": 0.05, "water_dist": 1.0}
 const SNAP_Y := 0.05
-## The least gap between two neighbouring points, as a share of the displayed span.
+## The least gap between two neighboring points, as a share of the displayed span.
 const MIN_GAP_SHARE := 0.01
 const AXIS_LABELS := {
 	"slope": "Slope (degrees)",
@@ -155,7 +155,7 @@ static func remove_point(points: Array, index: int) -> Array:
 
 
 ## `points` with point `index` moved to (x, y): snapped, y held to 0..1, x held between its
-## neighbours (a point never passes one) and inside the axis range. `snap_it` false moves
+## neighbors (a point never passes one) and inside the axis range. `snap_it` false moves
 ## freely.
 static func move_point(
 	axis: String, points: Array, index: int, x: float, y: float, snap_it: bool = true

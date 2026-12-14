@@ -301,7 +301,7 @@ func test_the_channel_meets_the_map_without_a_step() -> void:
 			assert_almost_eq(v.y, WaterGeometry.ground_at(doc, xz), 1e-4, "boundary at %s" % xz)
 			on_edge += 1
 		elif d <= 0.51 and absf(xz.x) < WIDTH + 1.0:
-			# Half a metre out the channel is the river's own cross-section at the edge.
+			# Half a meter out the channel is the river's own cross-section at the edge.
 			var u: float = (xz - mouth.mouth).dot(mouth.across)
 			var section := RiverExitMesh.profile_at(mouth, u)
 			assert_almost_eq(v.y, section, 0.03, "cross-section at %s" % xz)
@@ -312,7 +312,7 @@ func test_the_channel_meets_the_map_without_a_step() -> void:
 	assert_lt(bed, LEVEL - 0.5, "the channel is carved below the water")
 
 
-## An ankle stream leaving the right edge at an angle, its end half a metre inside the edge
+## An ankle stream leaving the right edge at an angle, its end half a meter inside the edge
 ## (the forest look map's).
 func _ankle_doc() -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", 7)
@@ -770,7 +770,7 @@ func test_the_backdrop_follows_the_environment() -> void:
 	env.sky.sky_material = PhysicalSkyMaterial.new()
 	var other := SkirtBackdrop.uniforms(env, Vector3.FORWARD)
 	assert_eq(
-		other.skirt_backdrop_mode, SkirtBackdrop.MODE_DITHER, "dither where no colour is known"
+		other.skirt_backdrop_mode, SkirtBackdrop.MODE_DITHER, "dither where no color is known"
 	)
 	var gradient := ProceduralSkyMaterial.new()
 	env.sky.sky_material = gradient

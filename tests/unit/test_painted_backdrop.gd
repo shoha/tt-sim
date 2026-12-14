@@ -63,21 +63,21 @@ func test_the_backdrop_paints_a_gradient_and_no_scenery() -> void:
 		assert_eq(look.keys().size(), STOPS.size(), "mood %d: its stops only" % mood)
 		var near := Vector3.ONE * 0.002
 		assert_almost_eq(
-			BackdropPaint.colour_at(look, 0.0), look.sky_low, near, "horizon at the foot"
+			BackdropPaint.color_at(look, 0.0), look.sky_low, near, "horizon at the foot"
 		)
-		assert_almost_eq(BackdropPaint.colour_at(look, 1.0), look.sky_top, near, "top at the head")
+		assert_almost_eq(BackdropPaint.color_at(look, 1.0), look.sky_top, near, "top at the head")
 
 
-## Every mood's sky is luminous all the way down: no stretch of its gradient greys (a straight
-## mix of a blue top and a warm horizon is grey, so the middle stop is curated), and the top
+## Every mood's sky is luminous all the way down: no stretch of its gradient grays (a straight
+## mix of a blue top and a warm horizon is gray, so the middle stop is curated), and the top
 ## and the horizon differ enough to read as a gradient rather than a flat fill.
 func test_every_mood_is_a_luminous_gradient() -> void:
 	for mood in PaintedBackdrop.Mood.size():
 		var look := BackdropPaint.look_of(mood)
 		for i in 11:
 			var t := i / 10.0
-			var sky := BackdropPaint.to_oklch(BackdropPaint.colour_at(look, t))
-			assert_gte(sky.y, 0.025, "mood %d at %.1f: colour, not grey" % [mood, t])
+			var sky := BackdropPaint.to_oklch(BackdropPaint.color_at(look, t))
+			assert_gte(sky.y, 0.025, "mood %d at %.1f: color, not gray" % [mood, t])
 			assert_gte(sky.x, 0.38, "mood %d at %.1f: luminous, not murky" % [mood, t])
 		var top := BackdropPaint.to_oklch(look.sky_top)
 		var low := BackdropPaint.to_oklch(look.sky_low)
@@ -100,7 +100,7 @@ func test_the_first_mood_shows_at_once_and_a_change_fades() -> void:
 	PaintedBackdrop.last_mood = PaintedBackdrop.Mood.MORNING
 
 
-## A new mood part way through a fade starts from what is on screen: the colours do not jump.
+## A new mood part way through a fade starts from what is on screen: the colors do not jump.
 func test_an_interrupted_fade_starts_from_what_is_on_screen() -> void:
 	var backdrop := _backdrop()
 	backdrop.show_mood(PaintedBackdrop.Mood.MORNING)
@@ -135,7 +135,7 @@ func _stop(mood: int, stop: String) -> Vector3:
 
 
 ## A change of light keeps its saturation: every stop holds about as much chroma through the
-## mix (OKLCH) as the greyer end (a mix in RGB dipped to grey part way: golden hour to night's
+## mix (OKLCH) as the grayer end (a mix in RGB dipped to gray part way: golden hour to night's
 ## sky held a third of the chroma).
 func test_a_change_of_light_keeps_its_saturation() -> void:
 	for a in PaintedBackdrop.Mood.size():
@@ -151,7 +151,7 @@ func test_a_change_of_light_keeps_its_saturation() -> void:
 
 
 ## One route round the hue circle for the whole sky: half way through any change of light, two
-## stops that start in neighbouring hues and end in neighbouring hues have turned the same way
+## stops that start in neighboring hues and end in neighboring hues have turned the same way
 ## round, so the top and the horizon never pass through opposite hues.
 func test_a_change_of_light_turns_the_sky_one_way() -> void:
 	var near := deg_to_rad(50.0)
@@ -163,17 +163,17 @@ func test_a_change_of_light_turns_the_sky_one_way() -> void:
 			for one: String in STOPS:
 				for two: String in STOPS:
 					var turns := [_turn(from[one], mixed[one]), _turn(from[two], mixed[two])]
-					var colourful := [one, two].all(
-						func(key: String) -> bool: return _colourful(from[key], to[key])
+					var colorful := [one, two].all(
+						func(key: String) -> bool: return _colorful(from[key], to[key])
 					)
 					var moved := (
 						absf(turns[0]) > deg_to_rad(15.0) and absf(turns[1]) > deg_to_rad(15.0)
 					)
-					var neighbours := (
+					var neighbors := (
 						absf(_turn(from[one], from[two])) < near
 						and absf(_turn(to[one], to[two])) < near
 					)
-					if colourful and moved and neighbours:
+					if colorful and moved and neighbors:
 						var what := "%s and %s, %d -> %d: %s" % [one, two, a, b, turns]
 						assert_eq(signf(turns[0]), signf(turns[1]), what)
 
@@ -182,8 +182,8 @@ func _chroma(color: Vector3) -> float:
 	return BackdropPaint.to_oklch(color).y
 
 
-## Whether both ends have a hue worth turning (a near-grey end has none).
-func _colourful(one: Vector3, two: Vector3) -> bool:
+## Whether both ends have a hue worth turning (a near-gray end has none).
+func _colorful(one: Vector3, two: Vector3) -> bool:
 	return minf(_chroma(one), _chroma(two)) > 0.04
 
 
@@ -194,7 +194,7 @@ func _turn(from: Vector3, to: Vector3) -> float:
 
 
 ## Ink reads anywhere on every mood's sky, 4.5:1 or better from the horizon to the top, so the
-## title's wordmark, its labelled tools and its section headings can stand on the sky itself.
+## title's wordmark, its labeled tools and its section headings can stand on the sky itself.
 func test_ink_reads_anywhere_on_every_moods_sky() -> void:
 	for mood in PaintedBackdrop.Mood.size():
 		var look := BackdropPaint.look_of(mood)
@@ -267,7 +267,7 @@ func _words(screen: Node) -> Array[Control]:
 	return words
 
 
-## The colour a control's words are drawn in.
+## The color a control's words are drawn in.
 func _ink(control: Control) -> Color:
 	var button := control as Button
 	if button and button.disabled:
@@ -307,7 +307,7 @@ func _ground(control: Control) -> Color:
 				return wash
 		if node is MapPlaceholder:
 			var look := MapPlaceholder.look_for((node as MapPlaceholder).mood())
-			var sky := BackdropPaint.colour_at(look, 0.5)
+			var sky := BackdropPaint.color_at(look, 0.5)
 			return Color(sky.x, sky.y, sky.z)
 		var fill := _fill(node as Control)
 		if fill.a >= 1.0:
@@ -333,7 +333,7 @@ func _fill(control: Control) -> Color:
 	return flat.bg_color
 
 
-## WCAG 2.x contrast ratio of two opaque colours.
+## WCAG 2.x contrast ratio of two opaque colors.
 func _contrast(a: Color, b: Color) -> float:
 	return MapPlaceholder.contrast(a, b)
 

@@ -90,7 +90,7 @@ func setup(
 
 	drag_and_drop.dragging_started.connect(_on_dragging_started)
 	drag_and_drop.dragging_stopped.connect(_on_dragging_stopped)
-	drag_and_drop.dragging_cancelled.connect(_on_dragging_stopped)
+	drag_and_drop.dragging_canceled.connect(_on_dragging_stopped)
 
 
 ## Configure scale settings. Call after level load and when scale changes.
@@ -237,7 +237,7 @@ static func ruler_text(
 	return text
 
 
-## Whether a token dropped at `at` (document metres, the map's frame: XZ in the FireField's
+## Whether a token dropped at `at` (document meters, the map's frame: XZ in the FireField's
 ## frame) of `doc` stands in fire: the fire mask there (FireField.mask_at) at the flames band
 ## (FireField.FLAME_MIN) or above; embers do not count. False off the map, on a map without fire
 ## and without a document. Pure.

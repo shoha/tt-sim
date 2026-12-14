@@ -12,7 +12,7 @@ func test_a_loaded_map_starts_clean_and_an_edit_dirties_it() -> void:
 	assert_true(session.is_dirty())
 	assert_signal_emitted_with_parameters(session, "dirty_changed", [true])
 	session.mark_edited()
-	assert_signal_emit_count(session, "dirty_changed", 1, "only the change is signalled")
+	assert_signal_emit_count(session, "dirty_changed", 1, "only the change is signaled")
 
 
 func test_a_new_map_starts_unsaved() -> void:

@@ -212,7 +212,7 @@ func test_set_out_appears_only_once_a_shelf_map_is_selected() -> void:
 	assert_signal_not_emitted(panel, "set_out_requested")
 
 
-## An empty shelf: the centre paints a placeholder, says what goes there, and Add a map is the
+## An empty shelf: the center paints a placeholder, says what goes there, and Add a map is the
 ## screen's one fill (not a quiet button in the side sheet beside a dead Set out).
 func test_an_empty_room_offers_add_a_map_as_its_one_fill() -> void:
 	var panel := _panel()
@@ -242,7 +242,7 @@ func test_selecting_a_shelf_map_shows_it_with_the_one_fill_under_it() -> void:
 	)
 	var has := RoomRows.HAS_IT
 	var gets := RoomRows.GETS_IT
-	assert_eq(states, [has, gets, gets, has], "an icon and a word, never colour alone (C7)")
+	assert_eq(states, [has, gets, gets, has], "an icon and a word, never color alone (C7)")
 	assert_eq(_fills(panel), [panel.action_button], "exactly one fill, the action")
 	assert_true((panel.shelf_rows.get_child(1) as Button).button_pressed, "the row shows selected")
 	watch_signals(panel)
@@ -773,7 +773,7 @@ func _line_of(panel: RoomPanel, key: String, line: String) -> String:
 	return label.text if label.visible else ""
 
 
-## WCAG 2.x contrast ratio of two opaque colours.
+## WCAG 2.x contrast ratio of two opaque colors.
 func _contrast(a: Color, b: Color) -> float:
 	var la := _luminance(a)
 	var lb := _luminance(b)

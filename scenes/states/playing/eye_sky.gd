@@ -5,11 +5,11 @@ extends RefCounted
 ## is the camera, the level's Environment gets the shader sky (shaders/street_sky.gdshader: a
 ## painted gradient, clouds and layered ridges that hide where the map ends) and a depth fog
 ## scaled to the map (it ramps up toward the map's far side and never nearer than 25 to 85 m:
-## StreetSkyLook.fog_range) whose colour is the biome's foot colour; leaving puts every field back
+## StreetSkyLook.fog_range) whose color is the biome's foot color; leaving puts every field back
 ## as it was.
 ## The orthographic and top-down views never see any of this: nothing here runs outside the eye.
 ##
-## What the sky replaces is read from the Environment: a flat background colour (the default
+## What the sky replaces is read from the Environment: a flat background color (the default
 ## level) becomes the shader's flat_color, an HDRI (PanoramaSkyMaterial) its panorama and
 ## exposure. The shader returns exactly that in the pass that fills the radiance map, so ambient
 ## light and reflections are unchanged by construction (shaders/street_sky.gdshader header). A
@@ -22,15 +22,15 @@ extends RefCounted
 ##
 ## The biome look is StreetSkyLook (per-biome table); MapViewFit tells this object the map's
 ## dominant biome and seed. The ground skirt and the water backdrop read the shader's foot_on
-## and foot_color (SkirtBackdrop), so they fade to the same colour as the fog and the ridge foot.
+## and foot_color (SkirtBackdrop), so they fade to the same color as the fog and the ridge foot.
 ##
 ## Under the painted look (card painter-eye-backdrop) the Environment's sky is the painter's
 ## (a ShaderMaterial with the `painter_sky` meta, PainterScene's) and this object installs nothing:
 ## it switches that sky's own eye backdrop on (eye_on) and gives it the map's skyline (the biome's
 ## silhouette numbers from StreetSkyLook and the map's seed), and switches it off on leaving. The
-## backdrop's colours are the mood's, which PainterScene sets. The fog stays the preset's, but its
+## backdrop's colors are the mood's, which PainterScene sets. The fog stays the preset's, but its
 ## hold on the sky is capped at PAINTER_SKY_FOG while the eye looks: a preset fog with the default
-## fog_sky_affect of 1 paints the whole sky the haze colour (round 2: winter, dusk, grimdark and
+## fog_sky_affect of 1 paints the whole sky the haze color (round 2: winter, dusk, grimdark and
 ## autumn showed a flat sky), and at the cap the hills and clouds stand in the mist as pale shapes.
 ## The manager never writes fog_sky_affect, so it is read once on entering and put back on leaving.
 ## No painter script is named here: this file is in the start-up graph (test_boot_graph.gd).
@@ -52,10 +52,10 @@ static var enabled: bool = true
 ## Dominant biome id of the map and its seed (set at map load; "" and 0 for none).
 var biome: String = ""
 var map_seed: int = 0
-## Metres added to the fog's begin and end while the camera is far from what it looks at (the
+## Meters added to the fog's begin and end while the camera is far from what it looks at (the
 ## glide between the orbit view and the eye, EyeGlide: the camera starts 974 m back); 0 at the eye.
 var fog_offset: float = 0.0
-## The eye's reach on the map (StreetSkyLook.map_reach, metres; 0 for no map), which EyeView sets
+## The eye's reach on the map (StreetSkyLook.map_reach, meters; 0 for no map), which EyeView sets
 ## every frame: the fog's begin and end scale with it (StreetSkyLook.fog_range).
 var reach: float = 0.0
 
@@ -68,7 +68,7 @@ var _saved: Dictionary = {}
 var _saved_fog_mode: Dictionary = {}
 var _active: bool = false
 var _last_sun: Vector3 = Vector3.ZERO
-## The foot colour of the look of `_foot_biome` (_foot_color); `_foot_known` is false until read.
+## The foot color of the look of `_foot_biome` (_foot_color); `_foot_known` is false until read.
 var _foot_color_cache: Color = Color.BLACK
 var _foot_biome: String = ""
 var _foot_known: bool = false
@@ -96,7 +96,7 @@ func set_map(biome_id: String, seed_value: int) -> void:
 	map_seed = seed_value
 
 
-## Whether `env` has a sky this object can stand in for: a flat colour or an HDRI panorama.
+## Whether `env` has a sky this object can stand in for: a flat color or an HDRI panorama.
 static func can_paint(env: Environment) -> bool:
 	if env == null:
 		return false
@@ -176,7 +176,7 @@ static func painter_params(biome_id: String, seed_value: int) -> Dictionary:
 
 
 ## The painted look holds the Environment: drop a Classic eye sky installed before it took over
-## (the fog fields this object set go back; the sky and the fog colour stay Painted's), then switch
+## (the fog fields this object set go back; the sky and the fog color stay Painted's), then switch
 ## the painted sky's backdrop on and cap the fog's hold on the sky, writing the skyline only when
 ## the map or the material changed.
 func _sync_painter(env: Environment, painter: ShaderMaterial) -> void:
@@ -231,12 +231,12 @@ func _restore(keep: Array[String]) -> void:
 	_saved = {}
 
 
-## A re-applied environment is paintable when it is a flat colour again, an HDRI, or already ours.
+## A re-applied environment is paintable when it is a flat color again, an HDRI, or already ours.
 func _paintable_after_reapply(env: Environment) -> bool:
 	return (env.sky != null and env.sky == _sky) or can_paint(env)
 
 
-## The biome look's foot colour, looked up again only when the biome changed: sync() asks for it
+## The biome look's foot color, looked up again only when the biome changed: sync() asks for it
 ## every frame, and StreetSkyLook.look_for builds the whole merged look each time.
 func _foot_color() -> Color:
 	if not _foot_known or _foot_biome != biome:
@@ -258,7 +258,7 @@ func _still_ours(env: Environment, to_sun: Vector3) -> bool:
 
 
 ## The fog's begin and end scaled to the map (reach), moved out by the camera's distance from
-## what it looks at (fog_offset). Rewritten only when it moved by a few centimetres or more, so
+## what it looks at (fog_offset). Rewritten only when it moved by a few centimeters or more, so
 ## walking does not touch the environment every frame.
 func _apply_fog_depth(env: Environment) -> void:
 	var fog := StreetSkyLook.fog_range(reach)
@@ -314,7 +314,7 @@ func _install(env: Environment, to_sun: Vector3) -> void:
 	env.fog_height_density = 0.0
 
 
-## The panorama or flat colour the painted sky stands in for, from the values saved on entering.
+## The panorama or flat color the painted sky stands in for, from the values saved on entering.
 func _apply_replaced_sky(env: Environment) -> void:
 	var sky: Sky = _saved.get("sky")
 	var material: Material = sky.sky_material if sky != null else null

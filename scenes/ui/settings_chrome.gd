@@ -132,7 +132,7 @@ static func card_spans(tab: ScrollContainer) -> Array[Vector2]:
 
 
 ## A card the list's foot cuts, on any section, fades under a MoreBelowFade band in the sheet's
-## colour, so its top shows in the room above the footer and reads as continuing, not as a sliver.
+## color, so its top shows in the room above the footer and reads as continuing, not as a sliver.
 func _build_fade() -> void:
 	var fade := MoreBelowFade.new()
 	fade.source = _current

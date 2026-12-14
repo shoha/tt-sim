@@ -1,12 +1,12 @@
 // Spike (look-atmosphere): one full-screen pass for the screen-side atmosphere directions.
 // Painted depth bands (2): the further a pixel lies from the camera, the more it is pulled toward
-// a pale cool air colour. Light with body (3): the whole frame screen-lifted toward the sky
-// colour (darks gain the most: shadows filled with skylight), and a warm wash on the sun's side.
+// a pale cool air color. Light with body (3): the whole frame screen-lifted toward the sky
+// color (darks gain the most: shadows filled with skylight), and a warm wash on the sun's side.
 // A quad in front of the camera draws it; probes/atmo.gd sets every uniform.
 //
 // Round 2: no screen read. A hint_screen_texture copy is taken before the transparent pass, so a
 // quad that wrote it back erased the painted water (round 1). The pass is now one premultiplied
-// blend over the frame: dst * (1 - a)(1 - l)(1 - w) + the air, lift and wash colours.
+// blend over the frame: dst * (1 - a)(1 - l)(1 - w) + the air, lift and wash colors.
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, blend_premul_alpha, fog_disabled, shadows_disabled;
 

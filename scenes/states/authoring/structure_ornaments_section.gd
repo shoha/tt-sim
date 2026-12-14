@@ -6,7 +6,7 @@ extends VBoxContainer
 ## weathervane, hanging sign, flower boxes, awning, banners), "Surprise me" for a pleasing set
 ## drawn for the building's kind, "Clear", and, while ivy is on, one slider for how much. A click on
 ## a chip is one request (a history entry and a live preview); a chip the building cannot take is
-## greyed with the reason in its tooltip, and one its own style already draws shows on and locked.
+## grayed with the reason in its tooltip, and one its own style already draws shows on and locked.
 ## Built in code; every interactive Control is named. No state of its own beyond what show_for
 ## was last given: the record is the truth.
 
@@ -114,7 +114,7 @@ func _init() -> void:
 	ivy_row.add_child(ivy_value)
 
 
-## Shows the chips for `structure` (a record of the open document): which are on, which are greyed
+## Shows the chips for `structure` (a record of the open document): which are on, which are grayed
 ## and why, the ivy amount. No signal fires.
 func show_for(structure: Structure) -> void:
 	StructureRecipes.ensure_served()

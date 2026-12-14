@@ -1,19 +1,19 @@
 class_name PainterConiferVariants
 extends RefCounted
-## The painted conifers' needle colours, one family per tree (docs/systems/painter.md "Trees",
+## The painted conifers' needle colors, one family per tree (docs/systems/painter.md "Trees",
 ## painter-look-taiga). Pure static functions, no scene tree.
 ##
 ## The model. A conifer species has ONE evergreen style row (its needles), so every spruce of a
-## level drew in the same teal and a taiga read as one colour. The tone bake now paints COUNT rows
+## level drew in the same teal and a taiga read as one color. The tone bake now paints COUNT rows
 ## for the evergreen role of a conifer: row 0 is the species' own, rows 1.. are its variants, each
 ## the same row moved by SHIFTS (hue, lightness and chroma, and how far the lit step leans toward
 ## the mood's light hue: a warm tip). The pack gives every conifer one of the variants (`assign`):
-## its seed picks, and a variant a nearer tree already holds costs more, so near neighbours do not
+## its seed picks, and a variant a nearer tree already holds costs more, so near neighbors do not
 ## wear the same needles. The shaders are untouched: the row map's evergreen column names the row,
 ## and a stroke still takes its own value and hue spread from the row's four variants.
 
 ## One shift per variant: x hue (degrees), y lightness, z chroma, w extra lit pull (0..1).
-## Row 0 is the species' own colour, a deep teal; the others stay inside a painterly range, a
+## Row 0 is the species' own color, a deep teal; the others stay inside a painterly range, a
 ## blue-green, a fresh yellow-green, a warm deep green and a teal that turns gold at its tips.
 const SHIFTS: Array[Vector4] = [
 	Vector4(0.0, 0.0, 0.0, 0.0),
@@ -22,7 +22,7 @@ const SHIFTS: Array[Vector4] = [
 	Vector4(-18.0, 0.01, 0.03, 0.0),
 	Vector4(-8.0, 0.05, 0.02, 0.6),
 ]
-## Two conifers nearer than this (metres) hold different variants when a free one exists.
+## Two conifers nearer than this (meters) hold different variants when a free one exists.
 const NEAR_M := 9.0
 
 
@@ -31,7 +31,7 @@ static func count() -> int:
 	return SHIFTS.size()
 
 
-## The needle colour `lch` (lightness, chroma, hue) of variant `v`, moved by its shift (pure). Each
+## The needle color `lch` (lightness, chroma, hue) of variant `v`, moved by its shift (pure). Each
 ## move takes `strength` of its size (0..1), so a dark or quiet mood narrows the family.
 static func shifted(lch: Vector3, v: int, strength: float) -> Vector3:
 	var s: Vector4 = SHIFTS[clampi(v, 0, SHIFTS.size() - 1)]

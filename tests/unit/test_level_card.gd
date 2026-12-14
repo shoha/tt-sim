@@ -45,7 +45,7 @@ func test_caption_grammar_and_relative_times() -> void:
 		"2 tokens, edited 2 minutes ago"
 	)
 	assert_eq(LevelCard.caption_for(_info(), NOW), "2 tokens, edited 3 hours ago")
-	# Every unit spelt out as "days" is, one of each in the singular.
+	# Every unit spelled out as "days" is, one of each in the singular.
 	assert_eq(LevelCard.relative_time(60, NOW - 60), "1 minute ago")
 	assert_eq(LevelCard.relative_time(3600, NOW - 3600), "1 hour ago")
 	assert_eq(LibraryFacts.touched_text({"modified_at": NOW - 3 * 3600}, NOW), "Edited 3 hours ago")
@@ -135,7 +135,7 @@ func test_the_placeholder_is_a_gradient_with_the_maps_initial() -> void:
 
 ## A selected card wears the ink ring on its own edge (round 4: a card's pick is a ring, never a
 ## dark caption band): its strip stays clear and its name and caption stay ink, 4.5:1 on the
-## card's paper (C6), read from the colours the card draws with.
+## card's paper (C6), read from the colors the card draws with.
 func test_the_selected_card_wears_a_ring_and_keeps_its_words() -> void:
 	var card := LevelCard.new()
 	add_child_autofree(card)
@@ -168,7 +168,7 @@ func test_the_placeholder_is_a_step_deeper_than_the_sky() -> void:
 
 
 ## The initial reads on its picture in every mood, 4.5:1 or better across the stretch it
-## stands over, in one solid role: soft ink, ink or paper, never a dimmed colour.
+## stands over, in one solid role: soft ink, ink or paper, never a dimmed color.
 func test_the_placeholder_initial_reads_in_every_mood() -> void:
 	for mood in PaintedBackdrop.Mood.size():
 		var look := MapPlaceholder.look_for(mood)

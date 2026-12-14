@@ -2,14 +2,14 @@ extends GutTest
 
 ## The ground look editor's model (step S9): DesignerLookFields (the rows the editor builds, each
 ## inside the contract's ranges), DesignerLookEdits (reading and writing a field of the biome's
-## look or of one season's override, the library's value of a field, reset, zone colours in
+## look or of one season's override, the library's value of a field, reset, zone colors in
 ## linear light, the words about a field and the draft) and the session's look refresh through
 ## the palette. The library is the designer fixture; its biome gets a look in the tests that
 ## need one.
 
 const Fixture := preload("res://tests/unit/designer_fixture.gd")
 const FOLDER := "user://test_designer_look_edits/mini"
-const COLOURS := [[0.1, 0.2, 0.1], [0.2, 0.3, 0.1], [0.3, 0.3, 0.1]]
+const COLORS := [[0.1, 0.2, 0.1], [0.2, 0.3, 0.1], [0.3, 0.3, 0.1]]
 
 var _model: BiomeDesignerModel = null
 
@@ -18,7 +18,7 @@ func before_each() -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER + "/biomes")
 	var made := Fixture.context(FOLDER, true)
 	var def: Dictionary = made["read"]["biomes"][0]["def"]
-	def["ground_look"] = {"zones": {"colors_linear": COLOURS.duplicate(true), "strength": 0.8}}
+	def["ground_look"] = {"zones": {"colors_linear": COLORS.duplicate(true), "strength": 0.8}}
 	_model = BiomeDesignerModel.from_context(made, "meadow")
 	assert_eq(_model.error, "")
 
@@ -111,10 +111,10 @@ func test_a_season_target_edits_only_its_override() -> void:
 	assert_false(_model.def["seasons"][2].has("overrides"), "reset leaves no empty override")
 
 
-# ---- colours ----
+# ---- colors ----
 
 
-func test_zone_colours_are_stored_in_linear_light() -> void:
+func test_zone_colors_are_stored_in_linear_light() -> void:
 	var picked := Color("#d0402a")
 	assert_true(DesignerLookEdits.set_zone_color(_model, "", 0, picked))
 	var stored: Array = _model.def["ground_look"]["zones"]["colors_linear"][0]
@@ -125,10 +125,10 @@ func test_zone_colours_are_stored_in_linear_light() -> void:
 	var shown := DesignerLookEdits.display_color(stored)
 	assert_almost_eq(shown.r, picked.r, 0.01, "the picker shows what was picked")
 	assert_almost_eq(shown.b, picked.b, 0.01)
-	assert_eq(DesignerLookEdits.display_color("x"), Color.BLACK, "not a colour")
+	assert_eq(DesignerLookEdits.display_color("x"), Color.BLACK, "not a color")
 
 
-func test_zone_colours_come_and_go_between_three_and_four() -> void:
+func test_zone_colors_come_and_go_between_three_and_four() -> void:
 	assert_false(DesignerLookEdits.remove_zone_color(_model, "", 0), "three stay")
 	assert_true(DesignerLookEdits.set_zone_color(_model, "", 3, Color.RED), "a fourth")
 	assert_eq(_model.def["ground_look"]["zones"]["colors_linear"].size(), 4)
@@ -161,7 +161,7 @@ func test_a_value_outside_its_range_is_named() -> void:
 	_model.def["ground_look"]["zones"]["cover"] = [0.1, 0.2]
 	assert_true("3 numbers" in DesignerLookEdits.field_problem(_model, "", "zones", "cover"))
 	_model.def["ground_look"]["zones"]["colors_linear"] = [[0.1, 0.1, 0.1]]
-	assert_true("colours" in DesignerLookEdits.field_problem(_model, "", "zones", "colors_linear"))
+	assert_true("colors" in DesignerLookEdits.field_problem(_model, "", "zones", "colors_linear"))
 	assert_true(DesignerLookEdits.warnings(_model, "").size() > 0, "the consumer would ignore it")
 
 

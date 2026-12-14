@@ -1,7 +1,7 @@
 extends GutTest
 
 ## SunPane ports LevelEditSunSection: time of day regenerates direction,
-## colour and energy while keeping mode and shadow choices; any other edit
+## color and energy while keeping mode and shadow choices; any other edit
 ## while in auto promotes the mode to on; the regenerate button shows only
 ## when values diverge from the generator; gizmo drags update the rows.
 

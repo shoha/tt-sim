@@ -11,11 +11,11 @@ extends SceneTree
 ##
 ## Each trace line is `<map> <step> | key=value ...` with the Camera3D's global transform, size,
 ## near and far, the holder's global transform, the view's yaw and pitch (drawn and target), the
-## pivot (ground point under the screen centre), the pan bounds and fit size, and whether the
+## pivot (ground point under the screen center), the pan bounds and fit size, and whether the
 ## camera is at rest. The sequence: home; W then A for 30 frames; zoom in 3 and out 3; snap turns
 ## Q, E and four more; set pitch 45, 70, 90 and the O toggle from 45 and 70; an Alt + drag free
 ## yaw of 30 degrees; Home; W and D held into the bounds; edge pan right and up. Run on two maps'
-## bounds (square, and narrow and tall) so the clamp and the recentre both act. Everything uses
+## bounds (square, and narrow and tall) so the clamp and the recenter both act. Everything uses
 ## names that exist both before and after the ViewMode split (call / get on the controller's old
 ## private names).
 

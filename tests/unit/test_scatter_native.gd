@@ -9,7 +9,7 @@ extends GutTest
 
 const SIZE_FT := 200
 const SEED := 1234
-## How far past the cell the full-density paint reaches (metres).
+## How far past the cell the full-density paint reaches (meters).
 const PAINT_MARGIN_M := 2.0
 const NOISE_POINTS := 1500
 const Parity := preload("res://tests/unit/scatter_native_landform_parity.gd")
@@ -292,9 +292,9 @@ func _paint_surfaces(doc: MapDocument, built: PackedStringArray, cliff: PackedSt
 	var rows := doc.samples_z()
 	for k in names.size():
 		var slot := doc.ensure_surface(names[k])
-		var centre := Vector2i(columns / 2 + (k - 2) * 9, rows / 2 + (k % 2) * 7 - 3)
-		for z in range(maxi(centre.y - 30, 0), mini(centre.y + 30, rows)):
-			for x in range(maxi(centre.x - 26, 0), mini(centre.x + 26, columns)):
+		var center := Vector2i(columns / 2 + (k - 2) * 9, rows / 2 + (k % 2) * 7 - 3)
+		for z in range(maxi(center.y - 30, 0), mini(center.y + 30, rows)):
+			for x in range(maxi(center.x - 26, 0), mini(center.x + 26, columns)):
 				var value := 40 + ((x * 7 + z * 13 + k * 31) % 200)
 				doc.set_surface_weight(z * columns + x, slot, value)
 
@@ -381,7 +381,7 @@ func _dress_shore(doc: MapDocument) -> void:
 
 
 ## A round lake (radius 3 m at (5, 5)) laid over the stored field: wet line and bed at full, one
-## metre of depth, and a shore ring. The distance grid (water_dist axis) comes from the wet-line
+## meter of depth, and a shore ring. The distance grid (water_dist axis) comes from the wet-line
 ## byte alone. Creates the field when there is none.
 func _dress_lake(doc: MapDocument) -> void:
 	var columns := doc.samples_x()

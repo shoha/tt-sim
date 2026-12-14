@@ -3,18 +3,18 @@ extends RefCounted
 
 ## The picture on a Village tool character tile: a small painted vignette of that character's
 ## plaza. The kit's own plaza paving (its Paint tile thumbnail) is a disc seen a little from the
-## side, lying on a ground colour of the kit's own (meadow green for the farming hamlet, warm
-## ochre for the market town, harbour blue, heather slate for the hill fort village, a cool
+## side, lying on a ground color of the kit's own (meadow green for the farming hamlet, warm
+## ochre for the market town, harbor blue, heather slate for the hill fort village, a cool
 ## mid-century mint for the modern town), with one signature piece standing on it: a well, a
-## striped stall, barrels, a lamp, a red phone box. The ground colours sit far apart so the five
+## striped stall, barrels, a lamp, a red phone box. The ground colors sit far apart so the five
 ## tiles read apart at a glance even where two kits pave alike; the
 ## paving still says what the ground will be. Painted pixel by pixel with soft edges from a list
 ## of flat shapes (layers); every function here is pure.
 ##
 ## The same paving thumbnail gives the brush its flat preview tint (paving_color): the average
-## colour of the kit's plaza surface.
+## color of the kit's plaza surface.
 
-## Each kit's ground colour and piece. A kit not listed paints as the market town.
+## Each kit's ground color and piece. A kit not listed paints as the market town.
 const LOOKS := {
 	"farming_hamlet": {"ground": Color(0.46, 0.66, 0.3), "piece": &"well"},
 	"market_town": {"ground": Color(0.9, 0.6, 0.24), "piece": &"stall"},
@@ -22,9 +22,9 @@ const LOOKS := {
 	"hill_fort_village": {"ground": Color(0.46, 0.42, 0.6), "piece": &"lamp"},
 	"modern_town": {"ground": Color(0.5, 0.78, 0.72), "piece": &"phone_box"},
 }
-## The paving disc in the picture's unit square: its centre and half axes (wider than tall, a
+## The paving disc in the picture's unit square: its center and half axes (wider than tall, a
 ## plaza seen from the tabletop camera's height).
-const DISC_CENTRE := Vector2(0.5, 0.58)
+const DISC_CENTER := Vector2(0.5, 0.58)
 const DISC_RADII := Vector2(0.4, 0.31)
 const SHADE := Color(0.1, 0.08, 0.12, 0.32)
 const INK := Color(0.16, 0.12, 0.1, 0.55)
@@ -41,7 +41,7 @@ const LAMP_LIGHT := Color(1.0, 0.86, 0.42)
 const BOX_RED := Color(0.84, 0.16, 0.14)
 const BOX_RED_DARK := Color(0.6, 0.1, 0.1)
 const GLAZING := Color(0.86, 0.93, 0.92)
-## Field tiles: each kind's disc colour, and the colours drawn on it.
+## Field tiles: each kind's disc color, and the colors drawn on it.
 const FIELD_DISC := {
 	"crops": Color(0.6, 0.38, 0.2),
 	"orchard": Color(0.64, 0.78, 0.32),
@@ -55,12 +55,12 @@ const FLOWERS: Array[Color] = [
 	Color(0.92, 0.42, 0.62), Color(0.62, 0.48, 0.9), Color(1.0, 0.86, 0.4)
 ]
 
-## The average colour of each (palette root, kit) plaza surface, read once.
+## The average color of each (palette root, kit) plaza surface, read once.
 static var _paving: Dictionary = {}
 
 
 ## The tile picture of kit `kit` at `size` pixels, its paving from the surfaces of palette `root`
-## (a surface the palette lacks paints as the swatch fallback grey, SwatchTextures).
+## (a surface the palette lacks paints as the swatch fallback gray, SwatchTextures).
 static func kit_texture(kit: String, root: String, size: int) -> Texture2D:
 	return ImageTexture.create_from_image(vignette(kit, _plaza_image(kit, root, size)))
 
@@ -81,11 +81,11 @@ static func vignette(kit: String, paving: Image) -> Image:
 			var color := ground.lightened(0.18 * (1.0 - uv.y)).darkened(
 				0.22 * maxf(uv.distance_to(Vector2(0.5, 0.5)) - 0.45, 0.0) * 2.0
 			)
-			color = _over(color, SHADE, _ellipse(uv, DISC_CENTRE + Vector2(0.0, 0.035), DISC_RADII, px))
-			var on_disc := _ellipse(uv, DISC_CENTRE, DISC_RADII, px)
+			color = _over(color, SHADE, _ellipse(uv, DISC_CENTER + Vector2(0.0, 0.035), DISC_RADII, px))
+			var on_disc := _ellipse(uv, DISC_CENTER, DISC_RADII, px)
 			color = color.lerp(paving.get_pixel(x, y), on_disc)
-			var rim := _ellipse(uv, DISC_CENTRE, DISC_RADII, px)
-			rim -= _ellipse(uv, DISC_CENTRE, DISC_RADII - Vector2(px, px) * 1.4, px)
+			var rim := _ellipse(uv, DISC_CENTER, DISC_RADII, px)
+			rim -= _ellipse(uv, DISC_CENTER, DISC_RADII - Vector2(px, px) * 1.4, px)
 			color = _over(color, INK, maxf(rim, 0.0))
 			for layer in layers:
 				color = _over(color, _layer_color(layer, uv), _coverage(layer, uv, px))
@@ -95,10 +95,10 @@ static func vignette(kit: String, paving: Image) -> Image:
 
 
 ## The flat shapes of piece `piece` in the unit square, back to front: each
-## `{"kind": &"ellipse" or &"rect", "c": centre, "r": half size, "color"}`, a rect optionally with
+## `{"kind": &"ellipse" or &"rect", "c": center, "r": half size, "color"}`, a rect optionally with
 ## `"stripes": n` and `"alt": Color` (vertical bands alternating with `color`).
 static func piece_layers(piece: StringName) -> Array[Dictionary]:
-	var c := DISC_CENTRE
+	var c := DISC_CENTER
 	var out: Array[Dictionary] = []
 	match piece:
 		&"well":
@@ -144,7 +144,7 @@ static func piece_layers(piece: StringName) -> Array[Dictionary]:
 	return out
 
 
-## The flat preview colour of kit `kit`'s plaza paving in palette `root`: its surface's average.
+## The flat preview color of kit `kit`'s plaza paving in palette `root`: its surface's average.
 static func paving_color(kit: String, root: String) -> Color:
 	var key := "%s|%s" % [root, kit]
 	if not _paving.has(key):
@@ -172,7 +172,7 @@ static func _shape(kind: StringName, c: Vector2, r: Vector2, color: Color) -> Di
 	return {"kind": kind, "c": c, "r": r, "color": color}
 
 
-## The colour of `layer` at `uv`: its own, or on a striped rect the band's.
+## The color of `layer` at `uv`: its own, or on a striped rect the band's.
 static func _layer_color(layer: Dictionary, uv: Vector2) -> Color:
 	if not layer.has("stripes"):
 		return layer["color"]
@@ -200,8 +200,8 @@ static func field_image(kind: String, size: int) -> Image:
 		for x in size:
 			var uv := Vector2((x + 0.5) * px, (y + 0.5) * px)
 			var color := meadow.lightened(0.18 * (1.0 - uv.y))
-			color = _over(color, SHADE, _ellipse(uv, DISC_CENTRE + Vector2(0.0, 0.035), DISC_RADII, px))
-			var on_disc := _ellipse(uv, DISC_CENTRE, DISC_RADII, px)
+			color = _over(color, SHADE, _ellipse(uv, DISC_CENTER + Vector2(0.0, 0.035), DISC_RADII, px))
+			var on_disc := _ellipse(uv, DISC_CENTER, DISC_RADII, px)
 			color = color.lerp(disc, on_disc)
 			for layer in layers:
 				var amount := _coverage(layer, uv, px)
@@ -215,7 +215,7 @@ static func field_image(kind: String, size: int) -> Image:
 
 ## The shapes over a field kind's disc, back to front (`"clip"` keeps a shape on the disc).
 static func field_layers(kind: String) -> Array[Dictionary]:
-	var c := DISC_CENTRE
+	var c := DISC_CENTER
 	var out: Array[Dictionary] = []
 	match kind:
 		"crops":
@@ -256,7 +256,7 @@ static func _coverage(layer: Dictionary, uv: Vector2, px: float) -> float:
 	return clampf((r.x - d.x) / px + 0.5, 0.0, 1.0) * clampf((r.y - d.y) / px + 0.5, 0.0, 1.0)
 
 
-## The coverage of an ellipse (centre `c`, half axes `r`) at `uv`, soft over about a pixel.
+## The coverage of an ellipse (center `c`, half axes `r`) at `uv`, soft over about a pixel.
 static func _ellipse(uv: Vector2, c: Vector2, r: Vector2, px: float) -> float:
 	var reach := ((uv - c) / r).length()
 	return clampf((1.0 - reach) * minf(r.x, r.y) / px + 0.5, 0.0, 1.0)

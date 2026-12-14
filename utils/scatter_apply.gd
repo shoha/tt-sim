@@ -23,7 +23,7 @@ extends RefCounted
 ##   relation halo's leads at the brush edge): the cell's later landing carries the change.
 ##
 ## A current result (ScatterRegen.accept) always lands when its turn comes; only provisional
-## ones are skipped. `legacy` restores round 1's behaviour (in arrival order, no coalescing or
+## ones are skipped. `legacy` restores round 1's behavior (in arrival order, no coalescing or
 ## skipping, `max_leads` lead results a frame) for measurement.
 
 ## The rebuild time a frame may spend landing results, in microseconds. Chosen from cover_perf
@@ -91,10 +91,10 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 		var waiting := ready.size()
 		ready = _coalesced(ready, finished)
 		counts.dropped += waiting - ready.size()
-		var centre := regen.focus.get_center() / ScatterChunker.CHUNK_SIZE_WORLD_UNITS
+		var center := regen.focus.get_center() / ScatterChunker.CHUNK_SIZE_WORLD_UNITS
 		ready.sort_custom(
 			func(a: Dictionary, b: Dictionary) -> bool:
-				return _distance(a, centre) < _distance(b, centre)
+				return _distance(a, center) < _distance(b, center)
 		)
 	var started := Time.get_ticks_usec()
 	var spent := 0.0
@@ -117,7 +117,7 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 		var fresh: Dictionary = entry.result.get("rows_by_cell", {})
 		var current := regen.accept(job)
 		var shown: Array[Vector2i] = []
-		if not entry.get("cancelled", false):
+		if not entry.get("canceled", false):
 			shown = regen.provisional(job)
 		var by_cell := {}
 		for cell in current + shown:
@@ -130,7 +130,7 @@ func land(scatter: AuthoredScatter, finished: Array[Dictionary], regen: ScatterR
 		if by_cell.is_empty():
 			continue
 		var t := Time.get_ticks_usec()
-		scatter.rebuild_cells(by_cell, true, job.get("centres", {}))
+		scatter.rebuild_cells(by_cell, true, job.get("centers", {}))
 		var cost := float(Time.get_ticks_usec() - t)
 		spent += cost
 		counts.landed += 1
@@ -161,11 +161,11 @@ static func _coalesced(ready: Array[Dictionary], finished: Array[Dictionary]) ->
 	return kept
 
 
-## Distance (in cells) from `centre` to the nearest cell of a ready entry's job.
-static func _distance(entry: Dictionary, centre: Vector2) -> float:
+## Distance (in cells) from `center` to the nearest cell of a ready entry's job.
+static func _distance(entry: Dictionary, center: Vector2) -> float:
 	var best := INF
 	for cell: Vector2i in entry.job.cells:
-		best = minf(best, (Vector2(cell) + Vector2(0.5, 0.5)).distance_squared_to(centre))
+		best = minf(best, (Vector2(cell) + Vector2(0.5, 0.5)).distance_squared_to(center))
 	return best
 
 

@@ -10,9 +10,9 @@ extends RefCounted
 ## saved side is taken from the level's placements when it loads and right after a save;
 ## the live side from the spawned tokens, read through the same TokenPlacement sync, when
 ## asked. A token added or removed, renamed, hurt, hidden or moved past a small tolerance
-## counts; the few centimetres a token settles by after it is set out do not.
+## counts; the few centimeters a token settles by after it is set out do not.
 
-## How far a token may sit from its saved place across the ground, in metres, and up or
+## How far a token may sit from its saved place across the ground, in meters, and up or
 ## down (it settles onto the ground after it is set out), before it counts as moved.
 const MOVE_TOLERANCE_M := 0.1
 const HEIGHT_TOLERANCE_M := 0.3

@@ -5,7 +5,7 @@ extends RefCounted
 ## panel fills and shows them (RoomPanel "Showing").
 ##
 ## The room, full screen: the heading top left with the room code, Copy and Invite top right;
-## below, the side sheet (players, then the shelf with Add a map) and the stage in the centre
+## below, the side sheet (players, then the shelf with Add a map) and the stage in the center
 ## (the selected map large, its name, its readiness and the one action); the foot, Leave or
 ## End session, bottom left under the sheet. The side sheet ends at its content; a shelf too
 ## long for the screen scrolls inside a full-height sheet (RoomPanel._fit_side()). No word
@@ -249,7 +249,7 @@ static func _build_shelf(panel: RoomPanel) -> VBoxContainer:
 	return box
 
 
-## The selected map and its action. The room shows it large in the centre (with no map
+## The selected map and its action. The room shows it large in the center (with no map
 ## selected the picture is the painted placeholder under what goes there). The drawer has only
 ## the action, full width and named for the map (it wraps, its tooltip the whole), or in
 ## its place a caption saying what moves the table (RoomModel.drawer_hint()).

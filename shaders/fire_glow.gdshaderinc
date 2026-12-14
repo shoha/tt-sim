@@ -20,18 +20,18 @@
 //     lit the gaps the user asked to keep dark (round 6 dropped them).
 //   - The char: the albedo is replaced (a path or a light soil does not show through) by a painted
 //     value field in world space, brown-black drifting to a warmer brown, a few bold near-black
-//     shapes, and a little soft grey ash at the outskirts and between the clumps, stored as one
+//     shapes, and a little soft gray ash at the outskirts and between the clumps, stored as one
 //     tone on the path deep, char, warm, ash (fire_char_tone). Matte, its normals straight up
 //     (the including shader applies FIRE_FLATTEN), so no facet of the low-poly ground draws an
 //     edge on it. The heat for the char is the mask widened over a cool valley, so a narrow gap
 //     between two strokes is char, not a straight seam of the ground beneath.
 //   - The outline: the mask is read through a bold warp, so a straight stroke's edge swells into
 //     lobes, and eroded by a broad noise; outside it the grass is dried and browned in a band
-//     whose width wanders (none in places, a few metres in others).
+//     whose width wanders (none in places, a few meters in others).
 //   - The breathing: one slow sine (about 0.3 Hz, its phase by place) multiplies the whole glow.
 // Every pattern noise is the fire's value noise on lattices turned off the map's axes (the game
 // camera sees those axes as its diagonals) and warped by a broad noise, so no outline, band or
-// cell lines up with anything. Colours are linear emission, and zero outside the pools: the filmic
+// cell lines up with anything. Colors are linear emission, and zero outside the pools: the filmic
 // tonemap (white 1.0) lifts low emission about six times, so a dim fringe spread wide reads as a
 // red or plum wash.
 //
@@ -47,7 +47,7 @@
 
 uniform int fire_present = 0;
 // The sim bake (two tiles side by side: the albedo terms, then the glow terms) and one tile's
-// frame (the map-frame XZ of its corner, its size in metres).
+// frame (the map-frame XZ of its corner, its size in meters).
 uniform sampler2D fire_sim_map : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 fire_sim_rect = vec4(0.0, 0.0, 1.0, 1.0);
 
@@ -68,7 +68,7 @@ const float FIRE_DRY_MIX = 0.7;
 // Over what burn the char fades in at its edge.
 const float FIRE_EDGE_SOFT = 0.1;
 // How much of the ash shows between the clumps (round 4: the fewer, bigger fires left most of
-// the char pale grey, which with the pools' tail read as a pink-grey haze by day).
+// the char pale gray, which with the pools' tail read as a pink-gray haze by day).
 const float FIRE_ASH_SHARE = 0.25;
 // The ground's fire ramp, from a glow's fringe to its hottest (linear emission); the gold stays
 // below the flames' outer band (fire_flames.gdshader) in brightness.
@@ -100,10 +100,10 @@ vec3 fire_ramp(float t) {
 	return c * smoothstep(0.0, 0.25, t);
 }
 
-// The char's colour as one tone (0..1) on the path deep, char, warm, ash, by luminance (the
+// The char's color as one tone (0..1) on the path deep, char, warm, ash, by luminance (the
 // sim bake stores the tone; a dark blotch under ash comes back a little browner).
-float fire_char_tone(vec3 colour) {
-	float l = dot(colour, FIRE_LUMA);
+float fire_char_tone(vec3 color) {
+	float l = dot(color, FIRE_LUMA);
 	float l_deep = dot(FIRE_CHAR_DEEP, FIRE_LUMA);
 	float l_char = dot(FIRE_CHAR, FIRE_LUMA);
 	float l_warm = dot(FIRE_CHAR_WARM, FIRE_LUMA);
@@ -117,7 +117,7 @@ float fire_char_tone(vec3 colour) {
 	return (2.0 + clamp((l - l_warm) / (l_ash - l_warm), 0.0, 1.0)) / 3.0;
 }
 
-// The char's colour at tone `tone` (fire_char_tone's inverse along the path).
+// The char's color at tone `tone` (fire_char_tone's inverse along the path).
 vec3 fire_char_of(float tone) {
 	float s = tone * 3.0;
 	vec3 low = mix(FIRE_CHAR_DEEP, FIRE_CHAR, clamp(s, 0.0, 1.0));
@@ -126,7 +126,7 @@ vec3 fire_char_of(float tone) {
 }
 
 // The ground's fire worked out once in the sim bake (fire_ground_bake.gdshader) from its static
-// fields `a`, `b`, `c` (the burn, the dried band, the char's colour weights, the ash, the pools,
+// fields `a`, `b`, `c` (the burn, the dried band, the char's color weights, the ash, the pools,
 // the crowding, the cracks' strength, the breathing's phase) and the fine fields `fine`
 // (glow_fine_fields: the tufts, lobes, coal lumps and cracks), so the ground reads it with two
 // fetches and no noise.
@@ -143,13 +143,13 @@ void fire_sim_bake(vec4 a, vec4 b, vec4 c, vec4 fine, out vec4 albedo_terms, out
 	float dry_mix = dry * FIRE_DRY_MIX * (0.75 + 0.5 * (tuft - 0.5));
 	float scorch = smoothstep(-0.1 - 0.12 * a.z, 0.0, burn + (tuft - 0.5) * 0.06);
 	// The char: brown-black drifting to a warmer brown, a few bold near-black shapes, a little
-	// soft grey ash where the flames' heat is low.
+	// soft gray ash where the flames' heat is low.
 	float blotch = smoothstep(0.58, 0.7, b.y);
-	vec3 char_colour = mix(FIRE_CHAR, FIRE_CHAR_WARM, b.x);
-	char_colour = mix(char_colour, FIRE_CHAR_DEEP, blotch * 0.9);
+	vec3 char_color = mix(FIRE_CHAR, FIRE_CHAR_WARM, b.x);
+	char_color = mix(char_color, FIRE_CHAR_DEEP, blotch * 0.9);
 	float ash = smoothstep(0.0, 1.0, glow_unpack(b.z, GLOW_ASH_RANGE)) * b.w * FIRE_ASH_SHARE;
-	char_colour = mix(char_colour, FIRE_ASH, ash * 0.85);
-	albedo_terms = vec4(burnt, dry_mix, scorch, fire_char_tone(char_colour));
+	char_color = mix(char_color, FIRE_ASH, ash * 0.85);
+	albedo_terms = vec4(burnt, dry_mix, scorch, fire_char_tone(char_color));
 	glow_terms = vec4(0.0);
 	if (burnt <= 0.0) {
 		return;

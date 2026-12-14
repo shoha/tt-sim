@@ -3,9 +3,9 @@ extends BrushMode
 
 ## The Biome tool's mode (BiomeTool): an LMB drag paints `biome_id` onto the document's masks
 ## (AuthoringEditor.begin_stroke, MaskBrush.PAINT); holding still builds it up. The ring is
-## the biome's own colour. AuthoringController._use_biome sets both from the picked tile.
+## the biome's own color. AuthoringController._use_biome sets both from the picked tile.
 
-## The biome the brush paints, and the ring's tint (the biome's colour).
+## The biome the brush paints, and the ring's tint (the biome's color).
 var biome_id: String = ""
 var tint: Color = Color(0.7, 0.9, 0.6)
 

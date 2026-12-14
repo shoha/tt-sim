@@ -1,9 +1,9 @@
 // A lantern's glass (a street lamp, a wayside shrine's light): procgen's `glass` part of a prop, a warm
-// box painted in vertex colour (ProcgenPropsStreet.LIGHT). Unshaded and pushed past white so the
+// box painted in vertex color (ProcgenPropsStreet.LIGHT). Unshaded and pushed past white so the
 // environment's glow (EnvironmentGlow, a threshold a little over 1) lifts a soft halo round it, with a
 // deeper amber toward the edges and a bright core toward the middle of each face. Steady: tt-sim has
 // no day and night cycle to dim it by day or brighten it at dusk (owner, 2026-10-31: a steady warm
-// emissive). The numbers are in linear light (ALBEDO is read as linear and the vertex colour is sRGB).
+// emissive). The numbers are in linear light (ALBEDO is read as linear and the vertex color is sRGB).
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 

@@ -3,7 +3,7 @@ extends GutTest
 ## StartingLandform and the Valley recipe (P5-1): the same seed draws the same map, seeds
 ## differ, the trough has its depth with the rim at the base height, every draw is a
 ## writable document, rivers run downhill in reaches, crossings stand on the water, the
-## stage is dry and near the centre, and NewMap centres the glade on it.
+## stage is dry and near the center, and NewMap centers the glade on it.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
@@ -257,7 +257,7 @@ func test_dry_draw_paints_a_wash_of_the_scree_surface() -> void:
 	assert_eq(MapDocumentIO.serialize(doc).error, "")
 
 
-func test_new_map_centres_the_glade_on_the_stage() -> void:
+func test_new_map_centers_the_glade_on_the_stage() -> void:
 	# The round glade, which every recipe but the Valley keeps (P5-7: the Valley's glade is its
 	# floor; the next test). Was run on the Valley before P5-7.
 	if PaletteLibrary.biome(BIOME).is_empty():
@@ -273,7 +273,7 @@ func test_new_map_centres_the_glade_on_the_stage() -> void:
 	var stage: Vector2 = (
 		StartingLandform.apply(flat, StartingLandform.HILLTOP, seed_value, BIOME).stage
 	)
-	assert_gt(stage.length(), 5.0, "a stage off the centre makes the test mean something")
+	assert_gt(stage.length(), 5.0, "a stage off the center makes the test mean something")
 	assert_eq(doc.biome_slots.size(), doc.sample_count())
 	var half := doc.extent_m() * 0.5
 	var glade := 0.0
@@ -304,13 +304,13 @@ func test_new_map_centres_the_glade_on_the_stage() -> void:
 
 
 func test_a_valley_glade_opens_the_floor_and_keeps_the_rim_dense() -> void:
-	# P5-7: the Valley returns a line glade along its floor; the floor's centreline stays below
+	# P5-7: the Valley returns a line glade along its floor; the floor's centerline stays below
 	# the glade threshold (halfway between the glade's density and the groves') for most of its
 	# length, the far rim stays dense and the slope toward the camera stays thin.
 	if PaletteLibrary.biome(BIOME).is_empty():
 		pass_test("palette without %s" % BIOME)
 		return
-	var threshold := (NewMap.COVER_CENTRE_DENSITY + NewMap.COVER_EDGE_DENSITY) * 0.5 * 255.0
+	var threshold := (NewMap.COVER_CENTER_DENSITY + NewMap.COVER_EDGE_DENSITY) * 0.5 * 255.0
 	for seed_value in [3, 9, 21]:
 		var label := "seed %d" % seed_value
 		var shaped := _valley(150, seed_value)
@@ -350,12 +350,12 @@ func test_a_valley_glade_opens_the_floor_and_keeps_the_rim_dense() -> void:
 					near_n += 1
 		gut.p(
 			(
-				"%s: %d of %d centreline samples open, far rim mean %.0f, near slope mean %.0f"
+				"%s: %d of %d centerline samples open, far rim mean %.0f, near slope mean %.0f"
 				% [label, open, on_line, rim_sum / maxf(rim_n, 1.0), near_sum / maxf(near_n, 1.0)]
 			)
 		)
-		assert_gt(on_line, 20, "%s samples on the centreline" % label)
-		assert_gt(float(open) / on_line, 0.8, "%s the floor's centreline is open" % label)
+		assert_gt(on_line, 20, "%s samples on the centerline" % label)
+		assert_gt(float(open) / on_line, 0.8, "%s the floor's centerline is open" % label)
 		assert_gt(rim_n, 10, "%s samples on the far rim" % label)
 		assert_gt(rim_sum / rim_n, threshold, "%s the far rim stays dense" % label)
 		assert_gt(near_n, 10, "%s samples on the near slope" % label)

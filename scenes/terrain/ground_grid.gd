@@ -238,7 +238,7 @@ func wet_tiles() -> bool:
 ## The ground shader's shore role while it reads the wet layers (zone_shore in
 ## painter_ground_body.gdshaderinc), as its CPU twin: max(r, g) of the wet dressing `wet` (RGBA8
 ## per document sample, `sx` by `sz`) read bilinearly at four taps (+-SHORE_TAP, +-SHORE_TAP)
-## samples about the continuous sample `s` (centres at integers), averaged. The taps have the
+## samples about the continuous sample `s` (centers at integers), averaged. The taps have the
 ## variance of the zone map's 3 x 3 box (PainterZoneMaps.zone_region, ZONE_BLUR 1), so the held
 ## sand lands where the finished sand will and the zone rebuild after the release moves no edge
 ## (card water-ring).
@@ -364,7 +364,7 @@ func air_report() -> String:
 	)
 
 
-## Per tile: 1 where water stands in it or in one of its eight neighbours, from per-tile wet flags
+## Per tile: 1 where water stands in it or in one of its eight neighbors, from per-tile wet flags
 ## [param wet] on a grid [param tiles_x] tiles wide. A river's carve lowers its banks past the tile
 ## the water stands in (measured: a dry tile beside a waist river dipped 0.23 m), so the tiles next
 ## to water are left out of the air's low with it. Pure.
@@ -388,7 +388,7 @@ static func wet_reach(wet: PackedByteArray, tiles_x: int) -> PackedByteArray:
 ## The air's range over tiles [param tiles] with per-tile ranges [param ranges] (min, max) and wet
 ## flags [param wet] (1 where water stands, or near it: wet_reach): the high is every tile's, the
 ## low the lowest dry tile's. Water surfaces do not count while any tile is dry: a river's level
-## sits most of a metre below its banks (measured: a waist river 0.8 m, a pond 0.1 m), so the
+## sits most of a meter below its banks (measured: a waist river 0.8 m, a pond 0.1 m), so the
 ## ground beyond its banks is the better floor. With every tile wet the low is the lowest standing
 ## water surface [param water_low], or the plain low when that is INF. Vector2.ZERO for no tiles.
 ## Pure.
@@ -452,7 +452,7 @@ func set_back_caster(on: bool) -> void:
 func upload(h2_rect: Rect2i, fields_rect: Rect2i, derive: RefCounted) -> int:
 	var started := Time.get_ticks_usec()
 	var layers := 0
-	# Grown by the apron: a sample on a tile's border is also in its neighbour's layer.
+	# Grown by the apron: a sample on a tile's border is also in its neighbor's layer.
 	for t in _tiles_in(h2_rect.grow(1) if h2_rect.has_area() else h2_rect, TILE):
 		_set_layer(derive, t, KIND_HEIGHTS)
 		_bound(t, derive)

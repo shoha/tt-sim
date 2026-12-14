@@ -6,7 +6,7 @@ extends GutTest
 ## field's players exist only while flames do, stand at the strongest clusters, fade in and out
 ## and are freed once the fire is erased; pick hears the clusters near the view only, loudest
 ## first, each cluster by its flames (FireClusters.spots) rather than its centroid, so a view over
-## any flame hears the fire at the closest zoom, centred.
+## any flame hears the fire at the closest zoom, centered.
 
 const SOUND := &"fire_roar"
 const PATH := "res://assets/audio/sfx/fire_roar.wav"
@@ -14,8 +14,8 @@ const PATH := "res://assets/audio/sfx/fire_roar.wav"
 const SEAM_MAX_RATIO := 4.0
 
 
-## A flat 40-cell map burning at mask byte `heat` in discs of `radius` metres at `centres`.
-func _doc(centres: Array, radius: float, heat: int = 255) -> MapDocument:
+## A flat 40-cell map burning at mask byte `heat` in discs of `radius` meters at `centers`.
+func _doc(centers: Array, radius: float, heat: int = 255) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 5)
 	var mask := PackedByteArray()
 	mask.resize(doc.sample_count())
@@ -24,8 +24,8 @@ func _doc(centres: Array, radius: float, heat: int = 255) -> MapDocument:
 	for iz in doc.samples_z():
 		for ix in doc.samples_x():
 			var p := -half + Vector2(ix, iz) * step
-			for centre: Vector2 in centres:
-				if p.distance_to(centre) <= radius:
+			for center: Vector2 in centers:
+				if p.distance_to(center) <= radius:
 					mask[doc.sample_index(ix, iz)] = heat
 	doc.fire_mask = mask
 	return doc
@@ -48,17 +48,17 @@ func _clusters(doc: MapDocument) -> Array[Dictionary]:
 
 ## A band of flames along x, about 23 m long and 7 m wide.
 func _band() -> MapDocument:
-	var centres := []
+	var centers := []
 	for k in 5:
-		centres.append(Vector2(-8.0 + 4.0 * k, 0.0))
-	return _doc(centres, 3.5)
+		centers.append(Vector2(-8.0 + 4.0 * k, 0.0))
+	return _doc(centers, 3.5)
 
 
 func _cluster(cell: Vector2i, at: Vector3, size: float) -> Dictionary:
 	return {"cell": cell, "at": at, "size": size, "blaze": 0.0, "top": 1.0}
 
 
-## The RMS step between neighbouring samples of `pcm` (16-bit) over frames [from, to).
+## The RMS step between neighboring samples of `pcm` (16-bit) over frames [from, to).
 func _typical_step(pcm: PackedByteArray, from: int, to: int) -> float:
 	var sum := 0.0
 	var last := pcm.decode_s16(from * 2)
@@ -117,7 +117,7 @@ func test_the_loop_joins_its_start_without_a_click() -> void:
 		0.5 * (_typical_step(data, 0, second) + _typical_step(data, frames - 1 - second, frames - 1))
 	)
 	var seam := absf(float(data.decode_s16(0) - data.decode_s16((frames - 2) * 2)))
-	assert_lte(seam / typical, SEAM_MAX_RATIO, "the seam steps like any neighbour")
+	assert_lte(seam / typical, SEAM_MAX_RATIO, "the seam steps like any neighbor")
 
 
 func test_play_refuses_a_loop() -> void:
@@ -179,7 +179,7 @@ func test_pick_at_the_closest_zoom_hears_a_cluster_over_its_flames_off_its_centr
 	assert_eq(picked.size(), 1)
 	assert_almost_eq(float(picked[0]["gain"]), 1.0, 1e-6, "whole over its flames")
 	var at: Vector3 = picked[0]["at"]
-	assert_almost_eq(Vector2(at.x, at.z), Vector2(9.5, 0.0), Vector2.ONE * 1e-5, "centred")
+	assert_almost_eq(Vector2(at.x, at.z), Vector2(9.5, 0.0), Vector2.ONE * 1e-5, "centered")
 	var point: Array[Dictionary] = [_cluster(Vector2i.ZERO, centroid, 12.0)]
 	assert_eq(FireSound.pick(point, eye, Vector3.DOWN, 2.0).size(), 0, "its centroid alone: out")
 

@@ -185,7 +185,7 @@ what is there". See [Unsaved Changes](#unsaved-changes) below.
 
 A confirmation (any `AnimatedCanvasLayerPanel`) opened over a live panel that stands on a
 `Scrim`, such as the pause menu, lays no scrim of its own: a second scrim turned the sheet below
-grey-mauve (UI_TASTE G1). It stands on the scrim already there and takes the place of the sheet
+gray-mauve (UI_TASTE G1). It stands on the scrim already there and takes the place of the sheet
 below, which fades out (`cover(true)`) and comes back with its focus as the panel over it closes.
 With a third button (`add_alternate_action`) Cancel drops its 120 px minimum so the footer fits
 the 420 sheet. `hold_width(width)` keeps the sheet on a width token (420 or 600) whatever the
@@ -340,7 +340,7 @@ await loading_overlay.hide_loading()
 # A wait over a live screen with no known progress ("Opening a room..." over the title)
 loading_overlay.show_indeterminate("Opening a room...")
 
-# The same, cancellable: its step caption fills Cancel's band until Cancel is offered (4 s)
+# The same, cancelable: its step caption fills Cancel's band until Cancel is offered (4 s)
 loading_overlay.show_indeterminate(RoomScreen.OPENING, true, RoomScreen.OPENING_STEP)
 ```
 
@@ -388,21 +388,21 @@ pebble (it opens the in-play room under it; Tab still toggles it) and under it `
 own open with your tokens (a face drawn as a disc from `TokenPictures`' atlas, the name), the
 others closed to a count chip and a chevron, then Unowned. `PlayPlatesModel` groups the
 `TokenRosterModel` rows by owner through the CONTROL grants (session ids via `SessionChannel`'s
-players; a seat is the player's index in the session's player list, so a rejoin keeps its colour).
+players; a seat is the player's index in the session's player list, so a rejoin keeps its color).
 A row finds its token (`GameMap.focus_camera_on`, the pulse, the `TokenFocusMarker` ring), hover
 lights it, right click opens its menu. The plates rebuild on events (GameState token and
 permission signals, players joining or leaving, the session summary), never per frame; a face
 still being drawn is asked for again by a one-shot timer. Top right the time pebble ("Afternoon,
 clear sky", `PlayWords.time_words`): the GM's opens the Visuals drawer under it (its rail comes and
 goes with it), a player's is state ("Set by Hana" on its tooltip); the compass stands under it
-(`CameraCompass.SHELF_GROUP`). Bottom centre Tokens (GM: the Add token browser), Measure (its keys
+(`CameraCompass.SHELF_GROUP`). Bottom center Tokens (GM: the Add token browser), Measure (its keys
 on its tooltip), Settings and Events (GM: the Visuals drawer on its Events pane); bottom right
 Leave (the pause sheet). Words live in `PlayWords` (format strings, no concatenation). The section
 below describes the retired drawer, whose file stays until its tests move to the plates.
 
 `TokenRoster` (`scenes/states/playing/token_roster.gd`, a `DrawerContainer` in rail mode on the
 left edge, 304 px wide: a list, not a pane, so with its 60 px rail it ends left of the board
-centre of a 914 px canvas) is the HUD's way to find a token. The rail item (a chess piece, a 44 px
+center of a 914 px canvas) is the HUD's way to find a token. The rail item (a chess piece, a 44 px
 target, the word "Tokens" under it, tooltip "Tokens (T)") shows while a map is on the table, for
 the GM and for players; T opens and closes it when nothing else takes the key (the room drawer's
 rules; the hint bar's `T Tokens` chip says so). The room drawer's handle moved down to 112 px to
@@ -427,9 +427,9 @@ make room, and opening one of the two closes the other.
   under, and the words say it (C7). The HUD's portrait is the middle `TokenPictures.CROP` (78%)
   of the pin's picture, and the board marker's pin fills its inner disc with it (a textured
   circle).
-- A press selects the row, centres the camera on the token (`GameMap.focus_camera_on`, the double
+- A press selects the row, centers the camera on the token (`GameMap.focus_camera_on`, the double
   click's path), pulses its glow for `PULSE_S` and scrolls the list to the row. The foot card
-  holds only Find on map (centre and pulse again) and Actions (opens the token's own menu beside
+  holds only Find on map (center and pulse again) and Actions (opens the token's own menu beside
   the drawer): the name and health are in the row, not repeated under it. With nothing picked
   both stand disabled under "Pick a token"; with no tokens the card and its divider are hidden.
   The list's scroll bar is a `ScrollBarFade` (the handle alone, on hover; UI_TASTE 2026-10-10). A list longer than the
@@ -451,7 +451,7 @@ make room, and opening one of the two closes the other.
 
 ## Input Hints
 
-Contextual keybinding hints in a bar at the bottom centre of the screen (`InputHints`,
+Contextual keybinding hints in a bar at the bottom center of the screen (`InputHints`,
 `scenes/ui/input_hints.tscn` / `.gd`, owned by `UIManager`). Each hint is a chip: the key in a
 `KeyChip` key cap (the help overlay's shortcut style) beside a `Caption` action label.
 
@@ -461,7 +461,7 @@ Contextual keybinding hints in a bar at the bottom centre of the screen (`InputH
   the offsets against the top anchor and parked the bar at the top of the screen until
   2026-10-09. The bar slides only when it appears (first hint) or empties (last hint gone).
 - **Height**: the bar has no fixed height (`offset_top` is 0 and it grows up from the bottom
-  edge): it is as tall as its row, so the key caps stand centred in `%BackdropPanel`, a
+  edge): it is as tall as its row, so the key caps stand centered in `%BackdropPanel`, a
   `HintBackdrop` panel (the chip with 8 px, `space_2`, above and below its content instead of
   `Chip`'s 4; owner verdict 2026-11-02, "air"), plus the `MarginContainer` theme's 8 px between
   the backdrop and the screen edge and around it: 56 px for one line (backdrop 40). Until
@@ -471,13 +471,13 @@ Contextual keybinding hints in a bar at the bottom centre of the screen (`InputH
   equal gaps equal to `space_2` (within 1 px), and `jobs/hintbar_look.json` with
   `probes/hint_bar.gd` prints the rects and any bottom obstacle's overlap.
 - **Beside drawers and buttons**: the bar never lies under an open drawer or a bottom-corner
-  button. It centres in the board span the open drawers leave free
+  button. It centers in the board span the open drawers leave free
   (`DrawerContainer.free_span`; every drawer is in `DrawerContainer.GROUP` and calls
   `on_drawers_moved` on `DrawerContainer.WATCHERS` when it starts to open or close), sliding
   there with the drawer by `%BackdropPanel`'s `offset_transform_position.x`. Controls in
   `InputHints.OBSTACLES` (the play HUD's Add Token and Save Level, by scene group) end the span
   where they stand, and the bar moves aside only as far as they need. The row (`%HintRow`, a
-  centred `HFlowContainer`) is held to the clear span less 12 px each side, so a longer row
+  centered `HFlowContainer`) is held to the clear span less 12 px each side, so a longer row
   wraps onto a second line growing up from the bottom edge (the play row beside the room
   drawer at 1366x768) instead of running past the canvas. A row that wraps is held to the
   narrowest width that keeps its line count (`InputHints.balanced_width`), so its lines come
@@ -553,7 +553,7 @@ dialog, and the help overlay -- shares one structure, built from three primitive
 - **`UiMotion.stagger_in(UiMotion.visible_children(box), self)`** fades and lifts the body's
   visible children into place, one after another, once the screen has animated in.
 
-Semantic colour survives only where it started: `Success` and `Danger` fills belong to
+Semantic color survives only where it started: `Success` and `Danger` fills belong to
 `ConfirmationDialogUI`'s confirm button alone. A destructive menu row (Return to Title, Quit Game,
 Leave, Reset to Defaults) stays `Secondary` -- the confirmation dialog that follows it is what
 carries the red.
@@ -583,7 +583,7 @@ title-coherent-2): the panel never scrolls on a canvas the game gives.
 is the sky every screen outside play stands on: the title, the room (`RoomScreen`) and a map
 load (`LoadingOverlay`'s `%Sky`), and, in a small rect, the picture of a map with no thumbnail
 (`MapPlaceholder`), so a card and the screen behind it share one light. It is one soft
-gradient, no scenery (user direction 2026-10-10, UI_TASTE: solid colours and subtle gradients
+gradient, no scenery (user direction 2026-10-10, UI_TASTE: solid colors and subtle gradients
 until the UI's painterly side is revisited; the painted sun, clouds, hills and poplars, and
 `BackdropLayout`, which moved them clear of a screen's paper, are gone). The names keep
 "painted" so callers did not change.
@@ -592,12 +592,12 @@ until the UI's painterly side is revisited; the painted sun, clouds, hills and p
   midday, golden hour, dusk, overcast, night), chosen by the selected map's environment preset
   through one table (`PaintedBackdrop.mood_of`, `MOOD_OF_PRESET`; an unknown preset or none is
   morning) that the placeholders read too. The mood sets only the backdrop (UI_TASTE verdict
-  2026-10-09): controls and semantic colours never change with it. Each sky is three stops,
+  2026-10-09): controls and semantic colors never change with it. Each sky is three stops,
   top to horizon, in sRGB paint values (`Vector3`, the shader's vec3), not theme roles.
 - **The gradient.** The shader blends the three stops on one quadratic curve in OKLCH
   (`BackdropPaint.uniforms` hands it the stops as lightness, chroma and unwrapped hue;
-  `colour_at` is the same curve on the CPU), so the middle stop shapes the turn without a seam
-  at it and a blue top over a warm horizon never greys part way (an sRGB blend did), then adds
+  `color_at` is the same curve on the CPU), so the middle stop shapes the turn without a seam
+  at it and a blue top over a warm horizon never grays part way (an sRGB blend did), then adds
   half an 8-bit step of per-pixel dither so a long gradient does not band. Every mood is light
   enough all the way down for ink (`ThemeColors.INK`) to keep 4.5:1 anywhere on it
   (`BackdropPaint.ink_reads_on`; the darkest, dusk's violet top and night's, about 4.8:1):
@@ -613,7 +613,7 @@ until the UI's painterly side is revisited; the painted sun, clouds, hills and p
 - **A change is one gradient changing.** `show_map(preset, key)` (and `show_mood`) fades over
   `FADE_S` (0.6 s, sine in-out; the world changing, not chrome, so M1's named exception past
   the overlay band) by mixing the stops in OKLCH (`BackdropPaint.mix_looks`; lightness and
-  chroma straight across, a colour past the gamut gives up chroma, not hue; every stop's hue
+  chroma straight across, a color past the gamut gives up chroma, not hue; every stop's hue
   turns the same way round, `hue_route`). A change part way through a fade starts from what is
   on screen. The first look a backdrop shows comes at once. `last_mood` and `last_key` carry
   the light to the next backdrop (`show_last`), so the room opens in the title's light and a
@@ -621,7 +621,7 @@ until the UI's painterly side is revisited; the painted sun, clouds, hills and p
   `hold_drift` remain for their callers and do nothing.
 - **Words on the backdrop.** Soft words (captions, the soft text role) go on paper; only ink
   stands on the sky. On the title the wordmark (the version a `SkyCaption` beside it), the
-  labelled tools (`SkyButton`) and the section headings ("Your maps", "Bundled with TTSim", in
+  labeled tools (`SkyButton`) and the section headings ("Your maps", "Bundled with TTSim", in
   the `Heading` role) stand on the sky in ink; the Play together card is on a `Plaque`, the
   cards, New map and the map panel on card paper. The room's
   heading on a plaque on the side sheet's margin and as wide as the sheet (the sheet's
@@ -637,7 +637,7 @@ until the UI's painterly side is revisited; the painted sun, clouds, hills and p
   heading scrolls with the grid.
 - **Cost.** One full-screen fragment pass: an OKLCH-to-sRGB conversion and one hash per pixel
   (much cheaper than the painted pass it replaced, not re-measured). The CPU side mixes three
-  colours and sets three uniforms per frame of a 0.6 s change, and nothing at rest.
+  colors and sets three uniforms per frame of a 0.6 s change, and nothing at rest.
 
 ### Two columns
 
@@ -650,7 +650,7 @@ and the panel share one left edge and width.
 - **The left column**: `%TopBar` (in `HubStart`, 24 px in, on the cards' left edge) holds the
   `masthead`, the wordmark in ink on the sky (the version a caption on its baseline) and, one row
   beside it (`BoxContainerApart`), **Avatars**, **Settings** and **Quit game** as quiet
-  labelled tools (`SkyButton`: ink words and icon, paper under the pointer). Quit game has the
+  labeled tools (`SkyButton`: ink words and icon, paper under the pointer). Quit game has the
   pause menu's words and icon (`TitleScreen.QUIT`, `QUIT_ICON`); Avatars opens the [avatar
   roster](#avatar-library). Under it, 12 px down (`HubHeading`), the `sticky_heading` (below),
   then the `grid` directly, its hard clip 4 px under the heading.
@@ -698,7 +698,7 @@ yesterday", "Edited 3 days ago"), when it was last played for a Bundled map ("No
 it is never edited here); a Blender map whose source file is newer than its import says
 "Updated in Blender" on a lake `StateChip` on its card's picture (C5, C7), and the panel says it
 once, as Reload from Blender. With no map of the player's own nothing is selected and the panel's
-column is empty under the plaque: New map stands alone, larger and centred in the left column,
+column is empty under the plaque: New map stands alone, larger and centered in the left column,
 with "Or play one that comes with TTSim" and the Bundled maps under it (a Bundled name in view
 unscrolled at 1280x720); selecting one of those brings the panel in. `LibraryPlays` (`utils/library_plays.gd`, `Paths.library_plays_path()`, beside
 `levels/`, never in a level folder so a play never changes a level's revision) is written by
@@ -722,9 +722,9 @@ unscrolled at 1280x720); selecting one of those brings the panel in. `LibraryPla
   that it builds, opens and saves slowly. No From image, no Try. Generate emits
   `build_map_requested(preset)` ({"size_ft", "depth_ft", "seed"}); Root opens the new-map dialog
   with `NewMapDialog.preset`, which hides its Size field and names the size in its header, then
-  [authoring mode](#authoring-mode). No reroll: neighbouring seeds can draw the same coarse
+  [authoring mode](#authoring-mode). No reroll: neighboring seeds can draw the same coarse
   landform, so a fresh seed is drawn each time. In an empty library the card is larger
-  (`EMPTY_WIDTH` 420, a 2:1 face, a bigger glyph) and centred, with a caption line over its
+  (`EMPTY_WIDTH` 420, a 2:1 face, a bigger glyph) and centered, with a caption line over its
   buttons on one line, "Generate your first map, or bring one in from Blender".
 - **Map panel** (`MapPanel`, `scenes/states/title_screen/map_panel.gd`): one place and one shape
   for a map's details, whatever its source. A `PictureCard` paper card `MapPanel.WIDTH` 368 wide
@@ -801,10 +801,10 @@ in this layout at both sizes (the pointer parked on the sky first, so no tooltip
 
 `PlayTogetherCard` (`scenes/ui/play_together_card.gd`) answers one question, the italic
 Fraunces eyebrow **Play together?** (`Eyebrow`, the card's own question, never a category over
-a heading), on a 336x112 pill where two solid colour faces meet at a clean straight seam
-(`shaders/ui_wash_split.gdshader` on a `ColorRect`). Each face is its token colour with one
+a heading), on a 336x112 pill where two solid color faces meet at a clean straight seam
+(`shaders/ui_wash_split.gdshader` on a `ColorRect`). Each face is its token color with one
 subtle, smooth vertical gradient in OKLab lightness at its own hue: the token at the top,
-0.04 L darker at the bottom (user direction 2026-10-10: the UI goes to solid colours and subtle
+0.04 L darker at the bottom (user direction 2026-10-10: the UI goes to solid colors and subtle
 gradients for now; the painterly bloom, mottle, granulation, pooled rim and wandering seam
 landed sloppy and come back only when painterly is revisited). A thin crisp paper line (2 px)
 runs along the seam, and every edge on the card (the pill, the seam, its line, the round blot
@@ -822,7 +822,7 @@ right, "Enter a code". Two transparent face Buttons (`WashFace`) over the wash t
 and carry the tooltips; the words sit in fixed 118 px blocks 20 px from the outer edges
 (`WashTitle`, Fraunces 26, and `WashCaption`, Inter 15, both on-accent paper), so the seam's
 travel never reflows them and a long caption ellipsizes. The card's shadow is a filled pill
-(`WashShadow`, `WashShadowLifted`: with no centre StyleBoxFlat leaves a gap as tall as the
+(`WashShadow`, `WashShadowLifted`: with no center StyleBoxFlat leaves a gap as tall as the
 offset) and its ring `WashRing`.
 
 - **Pick and press.** Hover, or Left and Right on the focused pill (keys, D-pad, stick), picks
@@ -851,7 +851,7 @@ offset) and its ring `WashRing`.
   (a body line tall). Only a code no room has (`SessionFlow.NO_ROOM`) selects the code to
   correct; any other failure (the version gate's "Update TTSim to join this room", no answer)
   leaves it as typed (`show_error(message, code_wrong)`). Going back while a join is under way
-  drops it (`join_cancelled`, `SessionFlow.cancel_join()`).
+  drops it (`join_canceled`, `SessionFlow.cancel_join()`).
 - **One slot under the card.** The card's `slot` holds Resume (`set_under()`) and the join's
   line, which trade places (Resume is held while Join is open); it is as tall as the taller of
   Resume with its caption and a three-line failure in body type (measured as a label lays
@@ -873,7 +873,7 @@ in a quiet Ghost button by the local day it was last played ("Resume yesterday's
 a caption naming its maps ("Old Mill and 2 more maps", "Fen and 1 more map"), its words starting
 where the button's do (a spacer as wide as the button's padding, icon and gap), and the older
 ones, named the same way, in an overflow menu beside it, headed by its name, "Older sessions"
-(a labelled separator; also the icon button's tooltip and accessible name, W7). It sits in the
+(a labeled separator; also the icon button's tooltip and accessible name, W7). It sits in the
 card's slot (above). A choice emits `resume_requested(id)`, which Root answers with
 `TableMover.keeper.resume(id)`: a new room with the session's shelf, kept tables and party. In
 the room the GM's shelf rows then say what Resume found (`RoomPanel.notes_source`,
@@ -898,9 +898,9 @@ pictures with `clip_children` too, and inside the mask every picture drew blank 
 render (a headless test cannot see it; `test_title_screen` now asserts the grid has no mask).
 A fade there needs a way that is not a clip mask.
 
-With no map of the player's own, New map and the Bundled offer under it centre on the window's
-middle line rather than the left column's (`LevelGrid.alone_centre`, set by the title's
-`_centre_empty_library`; the grid pads its flow by `LevelGrid.alone_pad`), and New map takes
+With no map of the player's own, New map and the Bundled offer under it center on the window's
+middle line rather than the left column's (`LevelGrid.alone_center`, set by the title's
+`_center_empty_library`; the grid pads its flow by `LevelGrid.alone_pad`), and New map takes
 `NewMapCard.empty_width_for(canvas)` (0.29 of the canvas, 420 to 560 px). Its face is a two-tone
 paper wash (raised paper at the top left to inset paper at the foot, a `GradientTexture2D` the
 well clips), not a flat tan block.
@@ -913,7 +913,7 @@ shown only while it is open, in a `FieldHint` margin (4 px over the words' 4 px 
 stands them about 8 px clear of the open field's ring (about 4 before, ui-polish-3). Text
 selected in a field (here, and in every `LineEdit` and `TextEdit`) sits on the `SELECTION` role:
 opaque, a pale lake tint (`LAKE_TINT`, `#C4E2EE`) on paper and deep lake on glass; lake at 0.3
-over the cream well had mixed to a muddy grey-green (user verdict 2026-10-11); showing another map closes any open field and its keys (a field
+over the cream well had mixed to a muddy gray-green (user verdict 2026-10-11); showing another map closes any open field and its keys (a field
 left open by one map had its keys showing over the next, ui-polish-2). The description stands
 on `MapPanel.DESCRIPTION_LINES` (3) lines at most, the last ending in an ellipsis, its tooltip
 the whole text (only then: `description_clamped()`), the whole text in the open field. Words past
@@ -974,7 +974,7 @@ flag and its three checks.
 - **`AvatarLibrary`** (`utils/avatar_library.gd`): one JSON file per avatar in
   `user://avatars/<id>.json`: `{"format": 1, "id": "av_<ms>_<hex>", "name", "recipe",
   "created", "updated"}` (unix seconds; `recipe` per `ASSET_PIPELINE.md` section 10,
-  normalised on load). `list()` (newest made first), `get_entry`, `save` (new, or update
+  normalized on load). `list()` (newest made first), `get_entry`, `save` (new, or update
   by id), `duplicate_entry`, `rename`, `delete`. A broken, foreign or unknown-format file
   is skipped with a warning and left on disk. Every call takes an optional directory, and
   the static `directory` can be pointed elsewhere (tests, render jobs); `events().changed`
@@ -1036,7 +1036,7 @@ lobby, the client's waiting view, the lobby's Change and the in-play `PlayerList
 - **Layout.** The room: the heading (title and caption) top left, the code row (the caption
   Room code, the code in a `CodeChip`, Copy (toast "Code copied") and Invite) top right; a 396 px
   paper sheet on the left with Players and the Shelf below them (it scrolls); the selected map
-  large in the centre (16:9, up to 720 px wide), its name in Fraunces, how many have it, and its
+  large in the center (16:9, up to 720 px wide), its name in Fraunces, how many have it, and its
   one action directly under it; and the foot, Leave session (a player) or End session (the GM,
   asks first), bottom left under the sheet, apart from the lists. The two forms share one name
   for the room (`RoomModel.room_title()`: Your room for the GM, Marigold's room for a player;
@@ -1061,7 +1061,7 @@ lobby, the client's waiting view, the lobby's Change and the in-play `PlayerList
   yet). A shelf map: a `ListRow` toggle with a 64x36 `CardThumb` well and its name and caption
   ("On the table", or how many have it). Both rows hold their content 8 px (`ROW_INSET`) in
   from the column, so portraits and map pictures share one left edge. A map without a
-  thumbnail paints its `MapPlaceholder`, never a grey box.
+  thumbnail paints its `MapPlaceholder`, never a gray box.
 - **Rules** (`RoomModel`, pure, from a `SessionChannel.summary()`). Players here only (peer 0 is
   away), the GM first then by name. The one action is the GM's: Set out this map in the room,
   Move the table to the map by name in the drawer (shown only for a map other than the one
@@ -1072,7 +1072,7 @@ lobby, the client's waiting view, the lobby's Change and the in-play `PlayerList
   the table · 1 of 4 have it"); Set out never waits. The GM's selection goes to the session
   (`SessionChannel.select_map()`), so every client fetches that map next. A player never reads
   the GM's copy: with
-  nothing selected the centre says to look over the shelf, and with an empty shelf that the GM
+  nothing selected the center says to look over the shelf, and with an empty shelf that the GM
   is choosing the maps. The heading is computed from the current state every refresh (never
   "Host a game" or "pick a level" after a return). Copy says map, room, table, shelf, GM,
   party.
@@ -1123,7 +1123,7 @@ The mix's Settings (UI mix card 3, 2026-12-01; the owner's "Good: build it" on b
 (`%SearchBox`, an `InsetField` with its magnifier) at the right, six sections across the top
 (Display, Sound, Controls, Interface, Network, About), one `SettingCard` per setting, and a footer
 of More below, Reset this section (a ghost `Pebble`) and Done (the sheet's one sunflower `Pebble`,
-which closes it, as Escape does; there is no close X). Sections are chosen from a labelled
+which closes it, as Escape does; there is no close X). Sections are chosen from a labeled
 `IconRail` (`SECTIONS` in `settings_menu.gd`) rather than the `TabContainer`'s own tab bar, which is
 hidden; the rail drives `tab_container.current_tab`. The mix's mock drew the sections as tab
 pebbles; the rail stays, its pick the ink pill (the owner on board item 103, 2026-12-01: "A: ink
@@ -1146,7 +1146,7 @@ menu opens, `SettingsLayout` (`scenes/ui/settings_layout.gd`) makes the six tabs
 Graphics is Display and takes the Grid rows, Updates joins About, Interface is made from Interface
 size, Reduce motion and Wind motion) and lays each row on its own `SettingCard` in
 `SettingsSpec.TABS` order: the row's label is the card's title (or the spec's `title`), the spec's
-sentence its second line, and what is left of the row its control, right-aligned and centred on
+sentence its second line, and what is left of the row its control, right-aligned and centered on
 the card's middle (a slider 212 px wide with its value to its left). There are no group headings.
 OptionButtons of at most four short choices show as `SegmentPills` and Text size (the Interface
 size option) as a stepped slider that commits on release (`SettingsMirrors`,
@@ -1159,7 +1159,7 @@ chip starts on the cards' edge (`SectionRailMargin`).
 
 **Adding a setting row** (the card that brings one):
 
-1. Declare the row in `settings_menu.tscn` like its neighbours, anywhere under a tab's `Content`.
+1. Declare the row in `settings_menu.tscn` like its neighbors, anywhere under a tab's `Content`.
 2. Add `{"row": "<node name>", "desc": "<one plain sentence>"}` to its tab in `SettingsSpec.TABS`
    (the keys `title`, `desc_node`, `derived`, `attach`, `foldout`, `steps`, `bare` and `note` are
    documented there). A row the table misses is not lost: `SettingsLayout` puts it on a card at
@@ -1247,7 +1247,7 @@ live one ends the silence; see `docs/SOUND_EFFECTS.md`.
   with an ink rim, gold while selected or hovered, of a token that foliage, rocks or walls cover:
   `TokenGhost`, `shaders/token_ghost.gdshader`; the Painted look gives it its own wash). Its
   tooltip is in `SettingsSeeThrough.apply_tooltips`. (**Occlusion fade**, the per-token reveal of
-  map geometry, was removed 2026-11-15, and **Canopy fade**, the view-centre window of thinned
+  map geometry, was removed 2026-11-15, and **Canopy fade**, the view-center window of thinned
   crowns, on 2026-11-16; an old settings file's `graphics/occlusion_fade_enabled` and
   `graphics/canopy_fade_enabled` are ignored.)
 - **Wind motion** slider (`SettingsWindMotion`, `graphics/wind_motion`, 0 to 100 percent, default
@@ -1259,7 +1259,7 @@ live one ends the silence; see `docs/SOUND_EFFECTS.md`.
   the moment it is toggled like Interface size, `UiPreferences`): `UiMotion.reduced()` is true when
   it is on or the OS reduce-animation flag is. Every UI animation reads it (UI_TASTE.md "2026-11-15
   foundation pass": fades of at most 0.12 s, no scale, lift, slide or stagger; hover and press keep
-  their colour). Reset to defaults turns it off.
+  their color). Reset to defaults turns it off.
 - Antialiasing, shadow quality, water quality option buttons
 - **Eye view smoothing** (`graphics/eye_smoothing`, below Foliage edges, default on): the eye view's
   MSAA 4x raise; off keeps the Antialiasing setting there (`SettingsGpuOptions`)
@@ -1313,7 +1313,7 @@ rotate-clockwise, upload and folder) and Done (the one Primary). The body is two
 by a rule: at the left the summary ("2 collections need attention", with an alert icon, hidden
 when none does), a scrolling list, Verify all and its one result list, the cache row of the
 downloaded collections and the persistent hint ("Drop a .ttlib or .zip here, or use Import.", and
-a "Find collections" button only when `LibraryNames.CATALOG_URL` names a catalogue); at the right
+a "Find collections" button only when `LibraryNames.CATALOG_URL` names a catalog); at the right
 the selected one's card (`LibraryDetail`), each scrolling inside a height the canvas allows (the
 sheet fits the 1280x720 canvas, `test_library_manager.gd`).
 
@@ -1330,7 +1330,7 @@ collection says "Off" in its caption; a second folder holding an id already list
 folder's name in the caption and is addressed by the key `id@folder`. Core's and a developer
 override's switch is disabled with a tooltip saying so.
 
-The card is a heading, the version / author / licence line (the game's placeholder licence reads
+The card is a heading, the version / author / license line (the game's placeholder license reads
 "Included with the game"), the origin and state `Chip`s, the description, the reasons first when
 the collection fails (each a plain sentence and what to do, `LibraryReasons`: "This collection
 needs Core 9 or newer; this game has 1.0. Update the game or remove it."; the technical text sits
@@ -1369,7 +1369,7 @@ collections".
 
 Keyboard: Up and Down move the selection through the list, Right goes from a row to its switch and
 Left back, Enter and Space act as on any button, Escape closes an open card first and then the
-manager. Every state has a cue that is not colour alone: the switch position, "Off" in the caption,
+manager. Every state has a cue that is not color alone: the switch position, "Off" in the caption,
 the pill's icon and words, the marker on the selected row.
 
 Rescanning (nothing watches the disk, owner 2026-10-25): the folders are read again when the sheet
@@ -1448,7 +1448,7 @@ The room drawer's Move the table here and the pause menu's Move everyone to the 
 operation (`TableMover`, `scenes/table_mover.gd`; the engine side is in NETWORKING.md "Table
 moves"). A move asks nothing (direct gestures, not forms): the table is kept for the session as
 it is, and every peer sees `TableMoveNotice`, a glass chip (the `Toast` variation) at the top
-centre on layer 90. Its icon (map; users for the room; restore for a discard; floppy for a
+center on layer 90. Its icon (map; users for the room; restore for a discard; floppy for a
 reload after a save) is tinted with the lake role. Its sentence is one translated template
 with placeholders: the GM reads "Moving the table to <map> in 3", "Returning everyone to the
 room in 3" or "Putting <map> back as it was saved in 3"; a player reads who moves it and where,
@@ -1722,8 +1722,8 @@ a Size `TileField` (100 / 150 / 200 ft as words alone on 40 px tiles, 20 / 30 / 
 in the tooltips), a Start from `TileField` of the palette biomes' pictures plus Bare ground
 (the bare surface's albedo), three columns, `photo_icons` so pictures draw untinted at their
 size, with the ground the choice implies ("Ground: forest floor") at the end of its caption
-line (`TileField.show_note`). A biome's picture is `BiomeThumbnail.of()`: the palette's grey
-studio render with the grey keyed out over a small painted landscape (the backdrop's morning
+line (`TileField.show_note`). A biome's picture is `BiomeThumbnail.of()`: the palette's gray
+studio render with the gray keyed out over a small painted landscape (the backdrop's morning
 sky, a hazy far ridge the biome's id draws, the biome's own ground surface lifted luminous,
 the contact shadows kept as shade); the authoring drawer's Biome tiles and Place foldouts use
 it too. On the 1280x720 canvas (150% on 1080p) all three fields show without scrolling
@@ -1946,7 +1946,7 @@ except that Fire is last in the Events pane's order.
 binding (`ToolDescriptor.slot`, `ToolRegistry.for_digit`), the top-right digit corner on rail items
 (`IconRail.set_item_key` takes the letter alone), "or 5" in tooltips and F1 rows, the F1 "1 to 7"
 row and the welcome card's "or 1 to 7" are gone; in play the digits remain the F3 debug toggles
-(`game_map.gd`, unchanged). Place's first tab is labelled "Add" (`PlaceTool.ADD_LABEL`, tab id
+(`game_map.gd`, unchanged). Place's first tab is labeled "Add" (`PlaceTool.ADD_LABEL`, tab id
 `place` unchanged), so the card titled Place no longer has a tab also named Place; Water and Build
 never had the clash.
 
@@ -1978,12 +1978,12 @@ neither a pane nor the controller: the material, the footer actions and their wo
   the edit they act on ("Undo Raise (Ctrl+Z)", "Nothing to undo") and toast it ("Undid Raise"),
   Save says whether anything is unsaved and answers Ctrl+S, Leave says Esc. The map name field
   has no caption line (tooltip and accessible name instead).
-- **First strokes.** `AuthoringWelcome`: a paper card at the top centre of the board, two lines
+- **First strokes.** `AuthoringWelcome`: a paper card at the top center of the board, two lines
   and "Got it", shown the first time a user opens map building, put away by the button or by the
   first edit and then never again (`UiPreferences` `authoring_welcome_done`). It fades in
   (`UiMotion.fade_s`), never moves.
 - **Round 2 (2026-11-16, the critic's fixes).** `IconRail` gained `item_size` (46 px here),
-  `chip` (a state-colour wash behind the selected and held-active item, `chip_rect()`) and
+  `chip` (a state-color wash behind the selected and held-active item, `chip_rect()`) and
   `set_item_caption(id, word)`; `DrawerContainer` gained `rail_item_size`, `rail_group_gap`,
   `rail_chip` and `rail_footer_beside` (the footer items stand in an `ActionColumn` beside the
   tools, bottom-aligned; tab width follows), and `set_footer_badge(id, on, word)` (the "Unsaved"
@@ -2079,7 +2079,7 @@ passes across a face). Painting a Rock tile (Rock, Basalt, Sandstone) applies an
 face can be restyled deliberately, or bare rock laid on flat ground. Built surfaces and painted
 rock clear the plants under them when the stroke is released (they shrink away); a tree just
 beside a road keeps standing unless the paint covers its trunk, while tall grass and shrubs
-thin out in a metre-wide fringe beside built paint (short grass and flowers stay) so a narrow
+thin out in a meter-wide fringe beside built paint (short grass and flowers stay) so a narrow
 path still reads from the game camera. The paint's edge is frayed by a
 small warp and noise, so a path reads as worn into the ground rather than laid on it. A quick
 pass lays partial cover (a worn trail); lingering fills it in. Eight surfaces can be on a map at
@@ -2094,7 +2094,7 @@ below, or the press tier itself when higher ground is in reach (cutting it down 
 target stays that tier for the whole stroke, so passing over existing tiers never climbs.
 Every stroke ends exactly on `k * tier_height_m` (5 ft by default) with a rock face at the
 ring's edge, a rounded lip and scree at the foot (ARCHITECTURE.md "Sculpting"). The face is
-a soft profile (about 66 degrees at its steepest, its toe easing out up to half a metre past
+a soft profile (about 66 degrees at its steepest, its toe easing out up to half a meter past
 the ring), so a curved or diagonal tier reads as one continuous rock face rather than stair
 steps along the sample grid, and the grid overlay's edge follows the lip smoothly.
 
@@ -2118,19 +2118,19 @@ otherwise walk a rising hill toward the camera).
 The cursor is a ring on the ground at the pointer with the brush radius, re-conformed to the
 ground by downward rays when it moves, drawn on its own layer above the lo-fi pass and under
 every drawer and panel (`BrushCursor.OVERLAY_LAYER`, the hint bar's) with a dark under-stroke and a light over-stroke so it reads on any ground and in either lo-fi
-theme. Tint: the biome's thumbnail colour, warm white to thin, red to clear (Ctrl), the accent
+theme. Tint: the biome's thumbnail color, warm white to thin, red to clear (Ctrl), the accent
 for Place (a small marker where a prop will go, red where the prop's base would straddle a
 drop of more than 0.25 m, such as a tier's rim, since it is sunk to the lowest ground under
 its base so it never floats; a ring around a hovered prop, showing where a click takes it:
 the footprint for rocks, logs and shrubs, the trunk for trees, never under 0.35 m so a small
 stone is easy to hit, `PropRows.pick_radius`); for Sculpt,
-sand to raise or build a tier, blue-grey to lower or cut, the accent to flatten, pale green to
-smooth; for Paint, the surface's swatch colour lifted toward white
+sand to raise or build a tier, blue-gray to lower or cut, the accent to flatten, pale green to
+smooth; for Paint, the surface's swatch color lifted toward white
 (`AuthoringController.surface_tint`), red to erase (Ctrl); for Water, a light blue, red to
 erase (Ctrl). The ring is an outline only, in authoring and in play: its faint fill, drawn on
 the 2D layer, veiled the tree crowns standing in front of the ground it covered (the GM Events
 2a critic), so it went. `BrushCursor.fan_indices` stays for the Bridge tool's stone ghosts,
-filled as fans from the centre because a conformed outline can cross itself (a triangulated
+filled as fans from the center because a conformed outline can cross itself (a triangulated
 outline failed with "Invalid polygon data, triangulation failed" over raised ground or a
 Blender map's collision). While a stroke is held an inner ring at half strength brightens as
 dwell builds. Tier and Flatten add a small readout under the ring in the level's units
@@ -2174,17 +2174,17 @@ The drawer is a rail of seven panes (`SunPane`, `SkyPane`, `ColorPane`, `Weather
 
 | Rail item | Primary | Advanced |
 |---|---|---|
-| Sun | time of day (its hour at the label line's end, 17:45 24 h format; Dawn, Noon and Dusk as words at 06:00, 12:00, 18:00), Sunlight tiles Auto/On/Off with a sentence under them saying what the picked one does, Shadows tiles Off/Hard/Soft, aim on map | direction (bearing), height, colour, energy, softness, darkness, back to generated |
-| Sky | sky tiles with thumbnails (ten, two rows of five), preview strip and caption for the hovered or selected sky, Look picker (grouped, swatches, description), fog on/off + amount | background, ambient, fog colour, fog energy, fog height, fog falloff |
+| Sun | time of day (its hour at the label line's end, 17:45 24 h format; Dawn, Noon and Dusk as words at 06:00, 12:00, 18:00), Sunlight tiles Auto/On/Off with a sentence under them saying what the picked one does, Shadows tiles Off/Hard/Soft, aim on map | direction (bearing), height, color, energy, softness, darkness, back to generated |
+| Sky | sky tiles with thumbnails (ten, two rows of five), preview strip and caption for the hovered or selected sky, Look picker (grouped, swatches, description), fog on/off + amount | background, ambient, fog color, fog energy, fog height, fog falloff |
 | Color | brightness (exposure), contrast, saturation, glow | light energy, fine brightness, tonemap, white point, glow strength, bloom |
 | Weather | rain/snow/fog/wind tiles with Light..Heavy intensity | none |
-| Water | Look tiles Stylized/Realistic (+Custom), Color tiles Lagoon/Lake/River/Swamp/Ocean/Glacial (+Custom) with painted swatches, Motion tiles Still/Gentle/Lively/Rough (+Custom), Clarity | deep/shallows/foam colours, waves, ripple detail, speed, foam, glint softness, shine, sky reflection, caustics, caustic detail, shallows width, distortion, edge foam cutoff, token ripples, ripple reach |
-| Film | Style tiles Off/Subtle/Retro/Heavy (+Custom), pixelate, vignette, grain | colours, dither, colour fade |
+| Water | Look tiles Stylized/Realistic (+Custom), Color tiles Lagoon/Lake/River/Swamp/Ocean/Glacial (+Custom) with painted swatches, Motion tiles Still/Gentle/Lively/Rough (+Custom), Clarity | deep/shallows/foam colors, waves, ripple detail, speed, foam, glint softness, shine, sky reflection, caustics, caustic detail, shallows width, distortion, edge foam cutoff, token ripples, ripple reach |
+| Film | Style tiles Off/Subtle/Retro/Heavy (+Custom), pixelate, vignette, grain | colors, dither, color fade |
 | World | scale tiles, cell size (m and ft), Wind tiles Still/Breeze/Gusty (+Custom) | tree/grass speed and amount |
 
 Style tiles set several fields at once and show `Custom` when the values match no preset; every slider shows end hints; raw values appear only with the rail footer toggle (persisted in `[ui] show_values`).
 
-Every slider row is stacked (`PropertyRow.stacked`, set by `LevelEditPane._add_row()`): the label on a line of its own with the value (the chip, with the values toggle) at that line's end, and the slider the pane's full width under it, its hints and worded ticks under that, each word kept at least `PropertyRow.TICK_LABEL_GAP` (8 px) from the next (`PropertyRow.strip_words()`). A label beside its slider left the slider about 200 px at 720p, and the Sun pane's Time of day crowded its label, a short slider, Dawn and Dusk at the ends and three icons between them (2026-10-10 once-over). Time of day also shows its hour at all times (`show_readout`). A row with a check (the toggle variant: Fog, Glow) or a colour swatch puts it at the end of the label's line, where other rows show their value, so its slider starts and ends on the same edges as its neighbours' (it sat at the slider's left, which started 32 px in). A stacked row keeps `PropertyRow.STACKED_ROW_GAP` (8 px) under itself, one spacing step more between rows than between a row's own lines, which sit flush: at the old 24 px pitch a hint line sat as close to the next label as to its own slider (2026-10-10 round 2). Sunlight (was Daylight, which did not say what it switched) is whether the game's sun shines (`LevelEnvironmentManager._configure_sun_light()`): a whole sentence under the tiles says what the picked mode does (`SunPane.MODE_NOTES`: "Auto: the sun shines if the map has no lights", "On: the sun shines with the map's own lights", "Off: no sun, only the map's own lights", each one line of the drawer, so the rows under it hold still as the mode changes), as the Sky pane captions its tiles and Look, and each tile's tooltip says the same. Such a sentence is `LevelEditPane._add_note()`: a wrapping caption with the stacked row's gap under it, so it reads with its control and not the next one; at the end of the caption's line, the Sunlight note sat 6 px under Dawn, Noon and Dusk and read as one paragraph with them. The Look dropdown does not fit its longest preset (`fit_to_longest_item` off, the text ellipsized): fitted, it widened the Sky pane 14 px past the drawer's margin at 720p. `test_drawer_pane_width` holds every Visuals and authoring pane, Advanced open, to the drawer's content column at the 1280x720 window's Auto canvas. Hovering a sky tile previews it in the strip without touching the model; HDRI skies rotate with the sun (see lighting-and-environment.md).
+Every slider row is stacked (`PropertyRow.stacked`, set by `LevelEditPane._add_row()`): the label on a line of its own with the value (the chip, with the values toggle) at that line's end, and the slider the pane's full width under it, its hints and worded ticks under that, each word kept at least `PropertyRow.TICK_LABEL_GAP` (8 px) from the next (`PropertyRow.strip_words()`). A label beside its slider left the slider about 200 px at 720p, and the Sun pane's Time of day crowded its label, a short slider, Dawn and Dusk at the ends and three icons between them (2026-10-10 once-over). Time of day also shows its hour at all times (`show_readout`). A row with a check (the toggle variant: Fog, Glow) or a color swatch puts it at the end of the label's line, where other rows show their value, so its slider starts and ends on the same edges as its neighbors' (it sat at the slider's left, which started 32 px in). A stacked row keeps `PropertyRow.STACKED_ROW_GAP` (8 px) under itself, one spacing step more between rows than between a row's own lines, which sit flush: at the old 24 px pitch a hint line sat as close to the next label as to its own slider (2026-10-10 round 2). Sunlight (was Daylight, which did not say what it switched) is whether the game's sun shines (`LevelEnvironmentManager._configure_sun_light()`): a whole sentence under the tiles says what the picked mode does (`SunPane.MODE_NOTES`: "Auto: the sun shines if the map has no lights", "On: the sun shines with the map's own lights", "Off: no sun, only the map's own lights", each one line of the drawer, so the rows under it hold still as the mode changes), as the Sky pane captions its tiles and Look, and each tile's tooltip says the same. Such a sentence is `LevelEditPane._add_note()`: a wrapping caption with the stacked row's gap under it, so it reads with its control and not the next one; at the end of the caption's line, the Sunlight note sat 6 px under Dawn, Noon and Dusk and read as one paragraph with them. The Look dropdown does not fit its longest preset (`fit_to_longest_item` off, the text ellipsized): fitted, it widened the Sky pane 14 px past the drawer's margin at 720p. `test_drawer_pane_width` holds every Visuals and authoring pane, Advanced open, to the drawer's content column at the 1280x720 window's Auto canvas. Hovering a sky tile previews it in the strip without touching the model; HDRI skies rotate with the sun (see lighting-and-environment.md).
 
 The Sky and Color panes share an `EnvironmentEditModel` (preset + overrides + map defaults); its `changed` signal is the single `environment_changed` broadcast. Every pane emits `changed` on a user edit, which marks the drawer dirty and badges that rail item; `mark_clean()` clears both. Override rows tint their label accent and reset on right-click via `PropertyRow.reset_requested`. Public signals and controller-facing methods (`initialize`, `apply_environment_state`, `set_sun_direction_from_gizmo`, `set_aim_sun_pressed`, `mark_clean`, `is_dirty`, `request_close`) are unchanged. A `Foldout`'s clip re-measures a wrapping body mid-animation, so its first expand is never clipped short.
 
@@ -2402,7 +2402,7 @@ The grid uses a **cell tint** approach rather than traditional grid lines for re
 
 Grid appearance and behavior are configured via `LevelData` properties in the **Grid** export group. `GameMap.configure_grid()` applies these settings to the overlay and drag system when a level loads or the GM changes settings. Floor level for the height filter is computed automatically (defaults to Y=0); a map with a ground field follows its ground instead (`GameMap.set_grid_ground()`: authored terrain through `set_ground_terrain()`, refreshed at load and, in authoring, when a sculpt stroke, undo or redo settles; a Blender map's sampled collision through `MapSourceLoader.fit_grid_ground_async()` at load, or the dressing ground in authoring).
 
-A token dragged across a tier edge with grid snap lands on the tier its snapped cell is on, not the one under the pointer (the drag re-resolves the height at the cell centre on authored terrain; ARCHITECTURE.md "Grid-Snapped Movement"). Dragged into water it stands on the bed in wadeable water and floats at the surface in deep water (the float rule, `systems/water.md` Runtime); the drop indicator lies on the water surface.
+A token dragged across a tier edge with grid snap lands on the tier its snapped cell is on, not the one under the pointer (the drag re-resolves the height at the cell center on authored terrain; ARCHITECTURE.md "Grid-Snapped Movement"). Dragged into water it stands on the bed in wadeable water and floats at the surface in deep water (the float rule, `systems/water.md` Runtime); the drop indicator lies on the water surface.
 
 ---
 
@@ -2425,7 +2425,7 @@ Uses `MapOverlayUtils` for overlay and label creation. Renders on `Constants.LAY
 ### Lifecycle
 
 - Created by `GameMap.setup_drag_ruler()` during level setup.
-- Connects to `DragController` signals: `dragging_started`, `dragging_stopped`, `dragging_cancelled`.
+- Connects to `DragController` signals: `dragging_started`, `dragging_stopped`, `dragging_canceled`.
 - Deactivated automatically on level clear via `GameMap.reset_grid_state()`.
 
 ---
@@ -2547,7 +2547,7 @@ added under the window root) is where a player makes or edits their avatar token
 - **Preview** (left, `AvatarBuilderPreview`): the figure in its own `SubViewport` through the game
   camera's basis, on a slow turntable; dragging on it spins the figure and the turn resumes two
   seconds after the drag. A dark floor disc grounds it.
-- **Rail** (`IconRail`, vertical, labelled) and **panes** (`PaneStack`), one at a time, each with
+- **Rail** (`IconRail`, vertical, labeled) and **panes** (`PaneStack`), one at a time, each with
   an `H3` title and a `sparkles` reroll button for its own section:
   - *Pose* (`AvatarStanceTiles`): one tile per kit stance whose icon is the player's own figure in
     that stance, rendered as a white silhouette in a 56x76 `SubViewport` (`UPDATE_ONCE`, redrawn
@@ -2555,12 +2555,12 @@ added under the window root) is where a player makes or edits their avatar token
   - *Face*: `TileRow`s of the sheet's eye, brow, mouth and mark cells (`AvatarFaceIcons`: each cell
     cropped to its mark and laid over a skin square, so a brow or a blush reads on the dark panel;
     the marks row's first cell is the bare square, "none").
-  - *Colours*: an `AvatarSwatchRow` per palette slot (base fill, shadow edge, accent edge when
-    picked), labelled Skin, Hair, Eyes, Outfit, Trim, Accent; a slot's row shows only when a chosen
+  - *Colors*: an `AvatarSwatchRow` per palette slot (base fill, shadow edge, accent edge when
+    picked), labeled Skin, Hair, Eyes, Outfit, Trim, Accent; a slot's row shows only when a chosen
     part paints it (`slots_used`), skin and eyes always, so Leather and Metal appear with the first
     gear part.
   - *Shape*: a `PropertyRow` slider per proportion control (Height, Build, Head) with word hints
-    at the ends; values are quantised to 0.05 and reach the figure once a frame.
+    at the ends; values are quantized to 0.05 and reach the figure once a frame.
   - *Parts*: shown only when a slot has more than one part; a `TileRow` of thumbnails per such slot
     (`assets/avatar_kit/thumbnails/<id>.png`).
 - **Surprise me** draws a whole recipe (`AvatarSurprise.recipe`) and, unless the player typed a

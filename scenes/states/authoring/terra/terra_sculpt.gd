@@ -10,7 +10,7 @@ extends RefCounted
 ## one completed tier); Terrace one terrace primitive (kind 16, TerraceTool). The first frame with
 ## dabs adds the primitive, every later frame appends that frame's: a raise frame's capsule as
 ## point dabs at most radius / 4 apart (StrokeKind.capsule_dabs), a level frame's as one capsule
-## dab (LevelKind), a terrace's along the path travelled (TerraceTool.frame_dabs). Soften (the
+## dab (LevelKind), a terrace's along the path traveled (TerraceTool.frame_dabs). Soften (the
 ## erase, TerraSoften) edits what is there instead: one replace, or a remove, per sculpt primitive
 ## the ring touches, and over a landform, water or path it must not edit a smooth stroke along the
 ## ring (only the ground under the ring changes).

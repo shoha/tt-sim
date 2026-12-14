@@ -6,7 +6,7 @@ extends Node
 ## tool wiring that decides whether RMB may pan, and the Home / turn / top-down keys live here;
 ## everything that depends on how the picture is made (the projection, pan, zoom, the pan bounds,
 ## the near plane, edge pan, WASD) is a ViewMode behind a small interface. OrbitView is the shipped
-## one (orthographic, today's behaviour unchanged); a second mode is swapped in with
+## one (orthographic, today's behavior unchanged); a second mode is swapped in with
 ## set_view_mode() and needs no edit to the orbit file (card streetseam, 2026-11-02).
 ##
 ## Created as a child Node of GameMap in _ready() (mirrors the AssetManager
@@ -31,7 +31,7 @@ extends Node
 ## set_measure_tool(), called at the end of setup_measure_tool().
 ##
 ## The view turns in 90 degree snaps (CameraRig, CameraYaw): the CameraHolder's yaw eases over
-## about 0.35 s about the ground point under the screen centre, and the holder carries it, so
+## about 0.35 s about the ground point under the screen center, and the holder carries it, so
 ## its local pan axes (WASD, edge pan) keep W away from the viewer. Keys: CameraRig.key_turn;
 ## the on-screen CameraCompass always. Local to each player (nothing synced); the sun stays put
 ## in the world. The yaw is applied in _process, before CanopyFade publishes the camera's axis.
@@ -68,7 +68,7 @@ const TOKEN_COLLISION_LAYER: int = 2  # Physics layer for tokens (layer 1 = terr
 const REFERENCE_ASPECT := 16.0 / 9.0  # Reference window aspect ratio for frustum consistency
 
 ## World height of the highest ground the near plane must stay above: 0 for Blender maps
-## (unchanged behaviour), the terrain's top for an authored map (set_ground_top).
+## (unchanged behavior), the terrain's top for an authored map (set_ground_top).
 var ground_top_y: float = 0.0
 ## The on-screen compass and tilt handle, or null before setup().
 var compass: CameraCompass = null
@@ -243,7 +243,7 @@ func _turn_toward(world_position: Vector3) -> void:
 	)
 
 
-## Ease the view to the yaw `yaw_deg` about the ground point under the screen centre.
+## Ease the view to the yaw `yaw_deg` about the ground point under the screen center.
 func set_yaw_target(yaw_deg: float) -> void:
 	_view.set_yaw_target(yaw_deg)
 
@@ -394,9 +394,9 @@ func set_ground_top(y: float) -> void:
 		_active.ground_top_changed()
 
 
-## How far (metres along the view axis) to pull the near plane back so that a ray origin at
+## How far (meters along the view axis) to pull the near plane back so that a ray origin at
 ## height `bottom_origin_y` on it rises to `floor_y`, for a back axis rising `back_y` per
-## metre. 0 when it is already there. Pure (OrbitView.near_plane_hold).
+## meter. 0 when it is already there. Pure (OrbitView.near_plane_hold).
 static func near_plane_hold(bottom_origin_y: float, floor_y: float, back_y: float) -> float:
 	return OrbitView.near_plane_hold(bottom_origin_y, floor_y, back_y)
 
@@ -420,7 +420,7 @@ func finish_zoom() -> void:
 	_active.finish_zoom()
 
 
-## Puts the ground point `at` (map X and Z in metres) at the middle of the screen with the
+## Puts the ground point `at` (map X and Z in meters) at the middle of the screen with the
 ## orthographic zoom `zoom`, at once, the zoom ease ended on its target: the camera a
 ## biome thumbnail is taken from (ThumbnailShot), the same every run.
 func frame_ground(at: Vector2, zoom: float) -> void:
@@ -640,10 +640,10 @@ func _toggle_top_down() -> void:
 	_view.toggle_top_down()
 
 
-## How far the pan range has narrowed toward the map centre (OrbitView, pure), 0 (full range) to
-## 1 (the view centre is the map centre), at camera size `size` for a map that fits at `fit_size`.
-static func recentre_weight(size: float, fit_size: float) -> float:
-	return OrbitView.recentre_weight(size, fit_size)
+## How far the pan range has narrowed toward the map center (OrbitView, pure), 0 (full range) to
+## 1 (the view center is the map center), at camera size `size` for a map that fits at `fit_size`.
+static func recenter_weight(size: float, fit_size: float) -> float:
+	return OrbitView.recenter_weight(size, fit_size)
 
 
 ## Reset soft-bounds and shake state. Call before loading a new map so stale

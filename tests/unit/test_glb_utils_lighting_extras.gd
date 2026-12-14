@@ -116,7 +116,7 @@ func test_extract_lighting_config_maps_known_keys() -> void:
 	root.free()
 
 
-func test_extract_lighting_config_maps_the_backdrop_colour() -> void:
+func test_extract_lighting_config_maps_the_backdrop_color() -> void:
 	var root := Node3D.new()
 	root.set_meta("tt_gltf_scene_extras", {"tt_background_color": [0.5, 0.6, 0.7]})
 

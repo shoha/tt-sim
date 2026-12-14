@@ -277,7 +277,7 @@ static func _tables_moved(was: Array[Dictionary], now: Array[Dictionary], f: Wat
 	return out
 
 
-## The cells of the stretch `s0`..`s1` of arc along `pts` (arcs `arc`), grown by `reach` metres.
+## The cells of the stretch `s0`..`s1` of arc along `pts` (arcs `arc`), grown by `reach` meters.
 static func _arc_cells(
 	pts: PackedVector2Array, arc: PackedFloat32Array, s0: float, s1: float, reach: float, f: WaterField
 ) -> Rect2i:
@@ -293,7 +293,7 @@ static func _arc_cells(
 	return _cells_of(lo, hi, reach, f)
 
 
-## The document samples of world box `lo`..`hi` grown by `reach` metres on field `f`'s grid.
+## The document samples of world box `lo`..`hi` grown by `reach` meters on field `f`'s grid.
 static func _cells_of(lo: Vector2, hi: Vector2, reach: float, f: WaterField) -> Rect2i:
 	var a := ((lo - Vector2(reach, reach) - f.origin) / f.step).floor()
 	var b := ((hi + Vector2(reach, reach) - f.origin) / f.step).ceil()

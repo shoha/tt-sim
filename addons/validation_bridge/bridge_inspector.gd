@@ -36,7 +36,7 @@ static func _collect_recursive(node: Node, visible_only: bool, out: Array) -> vo
 		_collect_recursive(child, visible_only, out)
 
 
-## Describes one Control, including its centre as a viewport-space point. `_cmd_input`'s
+## Describes one Control, including its center as a viewport-space point. `_cmd_input`'s
 ## `click_control` branch converts this to window space before injecting a click; `_cmd_controls`
 ## also adds a `window_point` to each entry via `add_window_points` so a raw `click` can use it
 ## directly.

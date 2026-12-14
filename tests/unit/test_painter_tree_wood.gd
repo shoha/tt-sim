@@ -187,11 +187,11 @@ func test_only_a_forked_strand_keeps_a_blunt_end() -> void:
 
 
 ## (cause 2) The twig breaks, which are for a hair on screen, cut a stick a few pixels wide into
-## floating pieces with square ends and ate its base off its parent; the twig colour (the leaf's)
+## floating pieces with square ends and ate its base off its parent; the twig color (the leaf's)
 ## made a stick brighter than the stem it grows from. Both fade with the twig's width in pixels, and
 ## the breaks never touch a twig's first and last eighth. (w_px used the projection's [1][1], which
 ## is negative on the viewport's flipped Y: the first version of this faded nothing.)
-func test_twig_breaks_and_twig_colour_fade_with_width_on_screen() -> void:
+func test_twig_breaks_and_twig_color_fade_with_width_on_screen() -> void:
 	var src := FileAccess.get_file_as_string(
 		"res://painter/shaders/painter_tree_blockin_body.gdshaderinc"
 	)
@@ -201,7 +201,7 @@ func test_twig_breaks_and_twig_colour_fade_with_width_on_screen() -> void:
 	)
 	assert_true(src.contains("(1.0 - smoothstep(1.5, 4.0, w_px))"), "breaks fade by 4 px")
 	assert_true(src.contains("smoothstep(0.08, 0.16, v_fn.y)"), "no break at a twig's base")
-	assert_true(src.contains("(1.0 - smoothstep(3.0, 7.0, w_px))"), "twig colour fades by 7 px")
+	assert_true(src.contains("(1.0 - smoothstep(3.0, 7.0, w_px))"), "twig color fades by 7 px")
 
 
 ## (cause 3) A stick on a thin stem began as thick as the stem (the least width, 0.019, on a stem

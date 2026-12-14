@@ -7,10 +7,10 @@ extends Node3D
 ## (loaded by path, like the PainterScene), places it over the map at each fit (place()) and
 ## draws the hour's amounts at each take (draw()); outside Painted it hides the node.
 ##
-## Motes. Billboards (one MultiMesh, painter_mote.gdshader, MOTE_DENSITY per square metre) a little
+## Motes. Billboards (one MultiMesh, painter_mote.gdshader, MOTE_DENSITY per square meter) a little
 ## above the ground over the map, soft discs of mixed size; every one is lit by the
 ## sun alone (the light() pass takes the shadowed attenuation), so it shows only where it catches
-## the sun, fades in the shade and takes the hour's sun colour. Each drifts down the wind (the
+## the sun, fades in the shade and takes the hour's sun color. Each drifts down the wind (the
 ## global wind_dir: its sway scale and the player's motion scale set how far) over a life of
 ## several seconds, fading in and out, and a slow large noise gathers the shown ones into patches,
 ## so the air never holds an even field. The sheet's mote-amount is the share of them that show.
@@ -30,18 +30,18 @@ extends Node3D
 const MOTE_SHADER := "res://painter/shaders/painter_mote.gdshader"
 const MIST_SHADER := "res://painter/shaders/painter_mist_probe.gdshader"
 const NODE_NAME := "PainterLife"
-## Motes per square metre of the map, and the fewest and most laid. Life round 3: a fixed 360
+## Motes per square meter of the map, and the fewest and most laid. Life round 3: a fixed 360
 ## over an 88 m map left one or two in the home view (about 400 m2 of ground); the probe's 0.12
 ## per m2, all shown, read as "a bit intense" (owner, 2026-12-01). 0.13 thinned by the sheet's
 ## share and the patches shows about half the probe's.
 const MOTE_DENSITY := 0.13
 const MOTE_MIN := 200
 const MOTE_MAX := 6000
-## A mote's height band above the ground, metres.
+## A mote's height band above the ground, meters.
 const MOTE_LOW := 0.2
 const MOTE_HIGH := 2.2
 ## The spike's mist: the most ribbons, the ray grid over the map (cells per side), how many of its
-## lowest hits the ribbons spread over, their height over a ray's first hit (metres) and the
+## lowest hits the ribbons spread over, their height over a ray's first hit (meters) and the
 ## ray's reach above and below the low sample.
 const MIST_MAX := 18
 const MIST_GRID := 28
@@ -52,29 +52,29 @@ const MIST_SEED := 7
 const PROBE_MOTES := 900
 const PROBE_MOTE_DRAWS := 7
 const MIST_CULL_MARGIN := 200.0
-## The probe's own ribbon height over the first hit, metres.
+## The probe's own ribbon height over the first hit, meters.
 const PROBE_HEIGHT := 0.35
 const MIST_RAY_UP := 4.0
 const MIST_RAY_DOWN := 0.5
-## How far the mist's colour is mixed from the hour's haze toward white (the spike's 0.55), the
+## How far the mist's color is mixed from the hour's haze toward white (the spike's 0.55), the
 ## opacity per unit of the sheet's amount (the spike's 0.5 at the morning's 0.64), and the most of
 ## the amount the sheet can ask for.
 const MIST_LIFT := 0.55
 const MIST_OPACITY := 0.5 / 0.64
 const MIST_MAX_AMOUNT := 0.8
 ## Life round 11 (the critic: a faint lilac cast at 7:00): the lifted haze taken MIST_WARM of the
-## way on to a cream white, so the mist stays luminous and warm and never leans lilac or grey.
+## way on to a cream white, so the mist stays luminous and warm and never leans lilac or gray.
 const MIST_CREAM := Color(1.0, 0.97, 0.86)
 const MIST_WARM := 0.6
 ## The ribbons' edge on the banks (life round 11's B, the owner's pick on board item 124: "feathers
-## onto the bank"): EDGE_RISE metres higher, faded out over EDGE_FEATHER metres of depth as the
-## ground behind them comes up to meet them, so the mist spills a metre or three onto the banks and
+## onto the bank"): EDGE_RISE meters higher, faded out over EDGE_FEATHER meters of depth as the
+## ground behind them comes up to meet them, so the mist spills a meter or three onto the banks and
 ## thins where they rise. Flat and unfeathered, the bank cut each ribbon in a hard line.
 const EDGE_RISE := 0.5
 const EDGE_FEATHER := 1.4
 ## The mist's render priority: after the water (priority 0). The water is drawn per 32-cell tile,
 ## each its own transparent instance sorted against the one ribbon MultiMesh, so at priority 0 every
-## tile nearer the camera than the ribbons' centre drew over them and cut the mist in a straight
+## tile nearer the camera than the ribbons' center drew over them and cut the mist in a straight
 ## line at the tile's seam (look-atmosphere-2, the owner's "sharp edges" in board item 123).
 const MIST_PRIORITY := 1
 ## The clock wraps here (seconds), so the shaders' float time keeps its precision.
@@ -84,7 +84,7 @@ const CLOCK_WRAP := 3600.0
 const SETTLE_FRAMES := 2
 const RETRY_FRAMES := 30
 const RETRIES := 20
-## How far a mote's drift and bob may carry it past the map's bounds (the cull margin), metres.
+## How far a mote's drift and bob may carry it past the map's bounds (the cull margin), meters.
 const DRIFT_MARGIN := 8.0
 
 ## Life on (the default) or off: a debug switch for side-by-side looks (render jobs).
@@ -101,7 +101,7 @@ var mist_amount := 0.0
 var bounds := AABB()
 var ground := Vector2.ZERO
 ## How many low ground samples the last placing spread the mist over, how many ribbons it laid and
-## where (each ribbon's world centre; a headless MultiMesh keeps no transforms to read back).
+## where (each ribbon's world center; a headless MultiMesh keeps no transforms to read back).
 var water_cells := 0
 var ribbons := 0
 var mist_origins := PackedVector3Array()
@@ -184,7 +184,7 @@ static func life_amounts(
 	return Vector2(clampf(motes, 0.0, 1.0), clampf(mist, 0.0, MIST_MAX_AMOUNT))
 
 
-## The mist's colour: the sheet's haze (the hour's far air) mixed MIST_LIFT of the way to white,
+## The mist's color: the sheet's haze (the hour's far air) mixed MIST_LIFT of the way to white,
 ## then MIST_WARM of the way on to MIST_CREAM, so the mist is a luminous warm white with a hint of
 ## the hour. Pure.
 static func mist_color(sheet: Dictionary, mood: String, elevation: float) -> Color:
@@ -237,7 +237,7 @@ func _place_now() -> bool:
 	return hits * 2 >= count
 
 
-## How many motes a map of world [param map_bounds] holds: MOTE_DENSITY per square metre of its
+## How many motes a map of world [param map_bounds] holds: MOTE_DENSITY per square meter of its
 ## ground, within MOTE_MIN and MOTE_MAX. Pure.
 static func mote_count(map_bounds: AABB) -> int:
 	var area := maxf(map_bounds.size.x, 0.0) * maxf(map_bounds.size.z, 0.0)
@@ -276,17 +276,17 @@ static func _water_top(waters: Array[AABB], x: float, z: float, y: float) -> flo
 	return out
 
 
-## The mist's ray grid over world [param map_bounds]: MIST_GRID by MIST_GRID cell centres (x, z),
-## row by row along x, over SPAN of the map's half-extent about its centre. Pure.
+## The mist's ray grid over world [param map_bounds]: MIST_GRID by MIST_GRID cell centers (x, z),
+## row by row along x, over SPAN of the map's half-extent about its center. Pure.
 static func mist_grid(map_bounds: AABB) -> PackedVector2Array:
 	# The probe's 44 m half-square on its 91.44 m (300 ft) map, kept as a share of any map's
 	# half-extent so the probe's look stays (life round 8: its map's bounds are +-45.72, not +-44).
-	# Centre and half are snapped to a millimetre, so on the probe's map the grid is its grid,
+	# Center and half are snapped to a millimeter, so on the probe's map the grid is its grid,
 	# value for value, and each t stays in double precision as the probe took it.
 	const SPAN := 44.0 / 45.72
-	var centre := map_bounds.get_center()
-	var cx := snappedf(centre.x, 0.001)
-	var cz := snappedf(centre.z, 0.001)
+	var center := map_bounds.get_center()
+	var cx := snappedf(center.x, 0.001)
+	var cz := snappedf(center.z, 0.001)
 	var hx := snappedf(map_bounds.size.x * 0.5 * SPAN, 0.001)
 	var hz := snappedf(map_bounds.size.z * 0.5 * SPAN, 0.001)
 	var out := PackedVector2Array()
@@ -302,7 +302,7 @@ static func mist_grid(map_bounds: AABB) -> PackedVector2Array:
 # The probe's mist ribbons, its code as it is (tools/render_jobs/probes/atmo.gd Rig
 # _sample_ground() and _build_life(), life round 7) on the map's own grid (mist_grid(), round 8):
 # rays from 400 m down to -400 m on layer 1, their MIST_LOWS lowest hits, MIST_MAX ribbons spread
-# evenly over them (neighbours a grid cell apart, so they overlap), each PROBE_HEIGHT over the
+# evenly over them (neighbors a grid cell apart, so they overlap), each PROBE_HEIGHT over the
 # first thing a short downward ray meets there (bodies and areas of every layer). The random draws
 # are the probe's: seed MIST_SEED, its PROBE_MOTES motes' PROBE_MOTE_DRAWS draws each skipped (a
 # randf_range is one randf), then per ribbon its turn, length and width, and after the ray its

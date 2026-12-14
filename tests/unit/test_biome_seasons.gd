@@ -84,8 +84,8 @@ func test_no_overrides_compile_to_the_same_palette_as_before() -> void:
 
 func test_a_season_compiles_to_its_own_biome_with_its_overrides() -> void:
 	var def := _def()
-	var colours := [[0.1, 0.2, 0.1], [0.2, 0.3, 0.1], [0.3, 0.3, 0.1]]
-	def["ground_look"] = {"zones": {"colors_linear": colours}}
+	var colors := [[0.1, 0.2, 0.1], [0.2, 0.3, 0.1], [0.3, 0.3, 0.1]]
+	def["ground_look"] = {"zones": {"colors_linear": colors}}
 	def["seasons"][1]["overrides"] = {
 		"ground": {"surface": "sand_red", "paths": null},
 		"ground_look": {"zones": {"strength": 0.5}, "light": {"shade": 0.5}},
@@ -106,7 +106,7 @@ func test_a_season_compiles_to_its_own_biome_with_its_overrides() -> void:
 	assert_false(autumn.has("path_surfaces") and not (autumn["path_surfaces"] as Array).is_empty())
 	assert_eq(summer["ground_look"]["zones"].keys(), ["colors_linear"])
 	assert_eq(autumn["ground_look"]["zones"]["strength"], 0.5)
-	assert_eq(autumn["ground_look"]["zones"]["colors_linear"].size(), 3, "the base colours stay")
+	assert_eq(autumn["ground_look"]["zones"]["colors_linear"].size(), 3, "the base colors stay")
 	assert_eq(autumn["ground_look"]["light"], {"shade": 0.5})
 	assert_eq(_rule(summer, "oak")["density_per_m2"], 0.01)
 	assert_almost_eq(float(_rule(autumn, "oak")["density_per_m2"]), 0.01 * 0.5 * 0.5, 1e-9)
@@ -244,11 +244,11 @@ func test_malformed_overrides_are_errors_in_the_rules_words() -> void:
 func test_unknown_keys_and_names_are_warnings() -> void:
 	var def := _def()
 	def["seasons"][1]["overrides"] = {
-		"colour": 1, "ground": {"sky": "x"}, "rules": {"ghost": {"role": "grass", "weight": 2}}
+		"color": 1, "ground": {"sky": "x"}, "rules": {"ghost": {"role": "grass", "weight": 2}}
 	}
 	def["rules"][0]["seasons"] = {"only": ["summer", "monsoon"], "monsoon": {"weight": 1}}
 	var warnings := _warnings_of(def)
-	assert_true(_has(warnings, "override 'colour' is unknown"))
+	assert_true(_has(warnings, "override 'color' is unknown"))
 	assert_true(_has(warnings, "ground override 'sky' is unknown"))
 	assert_true(_has(warnings, "names 'ghost', which is not a rule"))
 	assert_true(_has(warnings, "field 'role' cannot change by season"))

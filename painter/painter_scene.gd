@@ -8,12 +8,12 @@ extends RefCounted
 ## per-frame poll. It loads by path on first use (LevelEnvironmentManager.PAINTER_SCENE), so the
 ## start-up compiles none of the painter.
 ##
-## The sky's eye backdrop (far hills and clouds, card painter-eye-backdrop) takes its colours from
+## The sky's eye backdrop (far hills and clouds, card painter-eye-backdrop) takes its colors from
 ## PainterBackdrop at every take; EyeSky switches it on at the eye and sets the map's skyline.
 ##
-## Ownership. Painted takes the sun's colour and energy, the sky (painter_sky.gdshader), the
-## ambient light, the tonemap (linear, exposure 1, so sheet colours reach the screen as written),
-## glow, SSAO and colour adjustments (off), the fog's colour (the mood's haze; whether there is
+## Ownership. Painted takes the sun's color and energy, the sky (painter_sky.gdshader), the
+## ambient light, the tonemap (linear, exposure 1, so sheet colors reach the screen as written),
+## glow, SSAO and color adjustments (off), the fog's color (the mood's haze; whether there is
 ## fog stays the preset's and the weather's), and a softer shadow filter (shadow_blur 1.0: at the
 ## level sun's 2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m, the
 ## spike's eave probe, 2026-11-12). The sun's shadows on or off, softness and darkness, the time
@@ -75,11 +75,11 @@ const KEY_DIP := 0.4
 const KEY_SHADOW := 0.4
 ## The valley air's top, as a share of the ground's spread above its lowest point.
 const VALLEY_TOP := 0.4
-## The ground's spread (metres) under which a raised landform gives no relief (air_relief()).
+## The ground's spread (meters) under which a raised landform gives no relief (air_relief()).
 const VALLEY_MIN_SPREAD := 0.5
 ## The most of the air any ground takes (the probe's 0.55 veiled the pond's blue).
 const VALLEY_MAX_AMOUNT := 0.45
-## The valley air's least OKLCH chroma: a coloured air, never a grey one.
+## The valley air's least OKLCH chroma: a colored air, never a gray one.
 const VALLEY_MIN_CHROMA := 0.03
 ## The air pass's far darks (PainterAir): their air's OKLCH lightness and least chroma (the sky's
 ## hue), the linear luminance knee and where up the screen's ground they start. Their amount is
@@ -114,14 +114,14 @@ const SUN_PROPS: Array[StringName] = [
 ## How long the valley air takes to follow an edit's new ground range (set_ground(), eased).
 const GROUND_EASE_S := 0.8
 ## The valley air's relief (air_relief(); card valley-air-calm): the typical dry ground's depth
-## above the lowest dry ground (metres) at which the air starts and at which it is full, and the
-## share a raised landform alone gives, full at a spread of RELIEF_PEAK_FULL metres (0.3: a 6.5 m
+## above the lowest dry ground (meters) at which the air starts and at which it is full, and the
+## share a raised landform alone gives, full at a spread of RELIEF_PEAK_FULL meters (0.3: a 6.5 m
 ## hill on a flat meadow warms it visibly but gently, round 4).
 const RELIEF_DEPTH_FROM := 0.15
 const RELIEF_DEPTH_FULL := 0.75
 const RELIEF_PEAK_SHARE := 0.3
 const RELIEF_PEAK_FULL := 12.0
-## The valley air's least profile depth (metres) and its share of the strength without relief.
+## The valley air's least profile depth (meters) and its share of the strength without relief.
 const AIR_MIN_DEPTH := 1.75
 const AIR_BASE_SHARE := 0.5
 
@@ -132,7 +132,7 @@ static var ground_ease_on := true
 
 ## What the last take() drew: {"sheet", "mood", "elevation", "tones"} ({} while released).
 var applied: Dictionary = {}
-## The map's ground height range (lowest, highest; world metres) the valley air settles in.
+## The map's ground height range (lowest, highest; world meters) the valley air settles in.
 var ground := Vector2.ZERO
 ## The valley air's relief (0 to 1, air_relief()) its strength takes, eased with the ground.
 var relief := 1.0
@@ -254,7 +254,7 @@ func _apply_env(
 	_apply_valley(env, sheet, mood, elevation, tones["haze"])
 
 
-## Remembers the map's ground range [param span] (lowest, highest; world metres) for the valley
+## Remembers the map's ground range [param span] (lowest, highest; world meters) for the valley
 ## air (MapViewFit.refit through LevelEnvironmentManager.set_valley_ground) and redraws the valley
 ## air while Painted holds the Environment with its own sky on (not over the eye view's): at once,
 ## or with [param eased] (an edit that moved the range) over GROUND_EASE_S. The air's height
@@ -285,8 +285,8 @@ func _draw_air(to: Vector3) -> void:
 
 
 ## The share of the valley air's strength (0 to 1) a map takes whose typical (median) dry ground
-## sits [param depth] metres above its lowest dry ground (carved beds and their shoulders left out)
-## and whose ground spreads [param spread] metres above that floor: a valley (the typical ground
+## sits [param depth] meters above its lowest dry ground (carved beds and their shoulders left out)
+## and whose ground spreads [param spread] meters above that floor: a valley (the typical ground
 ## well above the floor) takes the full air; a flat meadow, a painted river in it or not, beside a
 ## raised landform only
 ## up to RELIEF_PEAK_SHARE, more the higher it rises (owner, 2026-12-03: one raised hill re-toned
@@ -323,7 +323,7 @@ func _draw_ground(span: Vector2) -> void:
 	_apply_valley(_env, sheet, mood, elevation, PainterSheet.tone(sheet, mood, "haze", elevation))
 
 
-# The fog's colour (the mood's haze over the level's own fog) and the air pass's terms.
+# The fog's color (the mood's haze over the level's own fog) and the air pass's terms.
 func _apply_valley(
 	env: Environment, sheet: Dictionary, mood: String, elevation: float, haze: Color
 ) -> void:
@@ -364,7 +364,7 @@ func _apply_air(sheet: Dictionary, mood: String, elevation: float, fog: Vector2)
 	air.ground_mid = (ground.x + ground.y) * 0.5
 
 
-## OKLab (L, a, b) of the OKLCH colour [param lch] (hue in degrees). Pure.
+## OKLab (L, a, b) of the OKLCH color [param lch] (hue in degrees). Pure.
 static func lab_of_lch(lch: Vector3) -> Vector3:
 	var rad := deg_to_rad(lch.z)
 	return Vector3(lch.x, lch.y * cos(rad), lch.y * sin(rad))
@@ -377,7 +377,7 @@ static func far_air_amount(sheet: Dictionary, mood: String, elevation: float) ->
 
 
 ## The valley air's tone for [param mood] of [param sheet] at a sun [param elevation] degrees up:
-## the sheet's valley-air role, held at VALLEY_MIN_CHROMA or more so it is never a grey. Pure.
+## the sheet's valley-air role, held at VALLEY_MIN_CHROMA or more so it is never a gray. Pure.
 static func valley_air_color(sheet: Dictionary, mood: String, elevation: float) -> Color:
 	var lch := PainterSheet.tone_lch(sheet, mood, "valley-air", elevation)
 	lch.y = maxf(lch.y, VALLEY_MIN_CHROMA)

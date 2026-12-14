@@ -299,7 +299,7 @@ func _open_async(
 			root.free()
 		return
 	if root == null:
-		if loader.library_cancelled:
+		if loader.library_canceled:
 			# The player chose Cancel in the library dialog: back out quietly, not an error.
 			_game_map.map_loading = false
 			loading_completed.emit()

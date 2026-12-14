@@ -125,7 +125,7 @@ func test_a_river_off_a_sculpted_tier_keeps_its_fall_wherever_it_is_pressed() ->
 	assert_eq(failed.size(), 0, "held falls kept at every press; lost at %s" % ", ".join(failed))
 
 
-## A flat 64-cell map with the level prim `tier` (map metres) on its plane.
+## A flat 64-cell map with the level prim `tier` (map meters) on its plane.
 func _tier_rig(tier: PackedFloat32Array) -> TerraRig:
 	var rig := TerraRig.new()
 	rig.doc = MapDocument.create_flat(CELLS, "grass", "v", 3)

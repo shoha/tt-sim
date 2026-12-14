@@ -275,7 +275,7 @@ static func surfaces_problem(names: PackedStringArray) -> String:
 	return ""
 
 
-## The digest of this document on a derive grid of `size` samples over `extent` metres (see
+## The digest of this document on a derive grid of `size` samples over `extent` meters (see
 ## the header), as 64 hex digits.
 func digest(size: Vector2i, extent: Vector2) -> String:
 	return _hash(MapTerrainIO.encode(self), size, extent, TerraCore.NATIVE_VERSION)
@@ -313,7 +313,7 @@ static func _hash(
 
 
 ## The 24 bytes a digest and the derived record hold for a derive grid of `size` samples over
-## `extent` metres: u32 samples per axis, then extent / (n - 1) per axis as float64. Pure.
+## `extent` meters: u32 samples per axis, then extent / (n - 1) per axis as float64. Pure.
 static func grid_bytes(size: Vector2i, extent: Vector2) -> PackedByteArray:
 	var grid := PackedByteArray()
 	grid.resize(24)

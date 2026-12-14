@@ -8,9 +8,9 @@ extends RefCounted
 ##
 ## The flames are fire_flames.gdshader: one camera-facing quad per fire drawing from the fire
 ## book (FireBook, assets/fire/fire_book.res: sequences of drawings baked by a small fire
-## simulation), its pick, motion and colour all in the shader (the header there holds the
+## simulation), its pick, motion and color all in the shader (the header there holds the
 ## model), so nothing runs per flame per frame. A chunk's instance data is one packed buffer
-## (instance_buffer): a scale-only basis (the flame's width and height in metres) at its foot,
+## (instance_buffer): a scale-only basis (the flame's width and height in meters) at its foot,
 ## and (seed, intensity, kind + the bed's heat at the foot, the fire's integer seed) as custom
 ## data; the shader hashes the integer seed for every pick, so the plan, not the GPU or the
 ## transform, decides what each fire draws. The first `count` entries of the plan are drawn
@@ -36,7 +36,7 @@ extends RefCounted
 ## One map is shown at a time, so the material's per-map uniform (the wind) is set on the
 ## shared material by the map's FireField.
 ##
-## The fire's lights (FireLights) take their look from here: their warm colour, energy, slow
+## The fire's lights (FireLights) take their look from here: their warm color, energy, slow
 ## flicker and the gate that shows them only while the sun is low (light_gate). The smoke
 ## (FireFieldSmoke, fire_smoke_book.gdshader) shares the flames' quad, ROW_CUTS rows and all,
 ## and leans down wind_for.
@@ -65,7 +65,7 @@ const DEFAULT_FORWARD := Vector3(-0.67, -0.33, -0.67)
 ## height in flame heights and its width over its height; the jitter maxima of a fire's size,
 ## of its height, width and lean (shares of its height), of the wind's lean (its gust and its
 ## own draw: 1.15 x 1.1) and the most a row moves (LEAN_REACH); how far a quad stands toward
-## the camera (metres, and a share of its half width); a spark's rise, drift and wobble.
+## the camera (meters, and a share of its half width); a spark's rise, drift and wobble.
 const QUAD_ROOM := 2.1
 const QUAD_ASPECT := 0.75
 const QUAD_SIZE_MAX := 1.13
@@ -76,12 +76,12 @@ const QUAD_TOWARD := Vector2(0.12, 0.25)
 const SPARK_RISE_M := 1.8
 const SPARK_DRIFT_M := 0.45
 const SPARK_WOBBLE_M := 0.08
-## The lights' colour: the flames' gold body as a light (sRGB), a little softer, so it warms
+## The lights' color: the flames' gold body as a light (sRGB), a little softer, so it warms
 ## the ground and the trees round the fire without dyeing them orange (painted tongues' light, as
 ## the owner saw it in card look-fire's films).
 const LIGHT_COLOR := Color(1.0, 0.6, 0.26)
 ## A light's energy over the largest clusters, and the share it keeps over the smallest (by
-## the cluster's size against LIGHT_FULL_SIZE square metres of flame, FireClusters). (The F3
+## the cluster's size against LIGHT_FULL_SIZE square meters of flame, FireClusters). (The F3
 ## probe found energy 3 invisible against the dusk ambient; 2 read as nothing and 6 as very
 ## little at the home zoom in this card's first rounds, since most of it falls on dark char.
 ## With FireLights' broad flat falloff, 6 washed the burn warm in the dark probe. Under the
@@ -266,7 +266,7 @@ static func light_gate(sun: Vector4) -> float:
 	return 1.0 - smoothstep(LIGHT_GATE.x, LIGHT_GATE.y, sun.w)
 
 
-## A light's energy over a cluster of `size` square metres of flame, before the gate and
+## A light's energy over a cluster of `size` square meters of flame, before the gate and
 ## flicker. Pure.
 static func light_energy(size: float) -> float:
 	return LIGHT_ENERGY * lerpf(LIGHT_SMALL, 1.0, clampf(size / LIGHT_FULL_SIZE, 0.0, 1.0))
@@ -385,7 +385,7 @@ static func bounds(
 	return box
 
 
-## The box round its foot that a flame of `height` and `width` metres (or a spark, `spark`)
+## The box round its foot that a flame of `height` and `width` meters (or a spark, `spark`)
 ## can reach in camera frame `frame` (view_frame): its half width at the widest pick and the
 ## largest size, plus the wind's and its own lean on the top rows, sideways; the tile's room at
 ## the tallest pick, up the screen; its step toward the camera. A spark rises, drifts and

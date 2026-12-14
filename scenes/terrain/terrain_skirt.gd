@@ -32,7 +32,7 @@ static var held_follows := 0
 static var last_held_vertices := 0
 
 
-## How far past the map edge the ring surface reaches on a skirt `width_m` wide, in metres (the
+## How far past the map edge the ring surface reaches on a skirt `width_m` wide, in meters (the
 ## distance of ring TerrainMeshBuilder.SKIRT_SHADOW_RINGS along the edges): the shaders' shadow
 ## reception has faded to nothing there. Pure.
 static func ring_edge_m(width_m: float) -> float:

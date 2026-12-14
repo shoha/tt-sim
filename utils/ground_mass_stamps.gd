@@ -10,16 +10,16 @@ extends RefCounted
 ## offset to the mass anchor: ScatterMass), grouped by anchor; each is an ellipse of two standard
 ## deviations of its tufts. The shade is a radial soft ellipse of the mass's own shape,
 ## shade_size times its size, pushed shade_push of its extent away from the sun (so the anchor,
-## where the mass's tufts read their colour, stays out of it), multiplying the baked texel by
-## down to 1 - shade at its centre (the bake holds square roots: sqrt(1 - shade) per channel).
+## where the mass's tufts read their color, stays out of it), multiplying the baked texel by
+## down to 1 - shade at its center (the bake holds square roots: sqrt(1 - shade) per channel).
 ## The lift is an additive soft ellipse lift_size times the mass, pushed lift_push toward the
-## sun, adding `lift` to the square-rooted texel at its centre.
+## sun, adding `lift` to the square-rooted texel at its center.
 
 const SHADE_NODE := "MassShade"
 const LIFT_NODE := "MassLift"
 ## A group of fewer tufts is not a mass.
 const MIN_TUFTS := 6
-## Anchors are grouped on a grid this fine (1 / metres).
+## Anchors are grouped on a grid this fine (1 / meters).
 const ANCHOR_GRID := 20.0
 const GRADIENT_PX := 64
 
@@ -131,7 +131,7 @@ static func draw(
 	return drawn
 
 
-## The world XZ rectangle (metres) whose stamps differ between `before` and `after` (collect()
+## The world XZ rectangle (meters) whose stamps differ between `before` and `after` (collect()
 ## results) under any of `masses` (the slots' mass groups) and any sun: the union of the bounds of
 ## every mass whose moments changed, appeared or went (a mass under MIN_TUFTS draws nothing). An
 ## empty Rect2 when no drawn mass changed. A restamp redraws every mass, but an unchanged one lands
@@ -153,7 +153,7 @@ static func changed_rect(before: Dictionary, after: Dictionary, masses: Array) -
 				continue
 			var shape := _shape(s)
 			var axes: Vector2 = shape[2]
-			# The stamp's texture rect is axes x size about a centre pushed by up to push x the
+			# The stamp's texture rect is axes x size about a center pushed by up to push x the
 			# mass's support (at most its longer axis); its corners bound it.
 			var r := maxf(axes.x, axes.y) * reach
 			var box := Rect2(shape[0] - Vector2(r, r), Vector2(r, r) * 2.0)
@@ -162,8 +162,8 @@ static func changed_rect(before: Dictionary, after: Dictionary, masses: Array) -
 	return out
 
 
-## A mass's ellipse from its moments (collect()): [centre (world XZ), angle (radians), axes (two
-## standard deviations along each principal direction, metres)].
+## A mass's ellipse from its moments (collect()): [center (world XZ), angle (radians), axes (two
+## standard deviations along each principal direction, meters)].
 static func _shape(s: PackedFloat64Array) -> Array:
 	var c := Vector2(s[1], s[2]) / s[0]
 	var cxx := s[3] / s[0] - c.x * c.x
@@ -207,7 +207,7 @@ static func _stamp_node(
 	return node
 
 
-## The shade's falloff: the texel multiplied by sqrt(1 - strength) at the centre, 1 at the rim.
+## The shade's falloff: the texel multiplied by sqrt(1 - strength) at the center, 1 at the rim.
 static func _shade_gradient(strength: float) -> Gradient:
 	var k := sqrt(1.0 - strength)
 	var gradient := Gradient.new()
@@ -220,7 +220,7 @@ static func _shade_gradient(strength: float) -> Gradient:
 	return gradient
 
 
-## The lift's falloff: full at the centre, none at the rim (its amount is the draw's alpha).
+## The lift's falloff: full at the center, none at the rim (its amount is the draw's alpha).
 static func _lift_gradient() -> Gradient:
 	var gradient := Gradient.new()
 	gradient.set_color(0, Color(1, 1, 1, 1))

@@ -29,7 +29,7 @@ const NUMBER_ROWS: Array[Dictionary] = [
 		"unit": "/m2",
 		"log": true,
 		"tip":
-		"Plants per square metre at full paint and full response (the response curves only lower it).",
+		"Plants per square meter at full paint and full response (the response curves only lower it).",
 	},
 	{
 		"field": "spacing_m",

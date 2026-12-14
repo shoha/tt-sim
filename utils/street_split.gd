@@ -55,7 +55,7 @@ const RUIN_TAG := "ruin"
 const FARM_TAG := "farm"
 ## A regional row whose tags hold one of the street's region tags is a candidate for it. Where the
 ## region is a place of its own (EXCLUSIVE_REGIONS: a desert, the alps), its rows replace the
-## generic ones, so a desert street is adobe, not stone houses; where it is a flavour on the
+## generic ones, so a desert street is adobe, not stone houses; where it is a flavor on the
 ## generic set (an English village, a Dutch canal street), they join it and score W_REGION for the
 ## tag.
 const W_REGION := 4
@@ -89,7 +89,7 @@ const TRIM_DETAILS: Array[String] = ["sills", "lintels", "floor_bands", "door_fr
 
 
 ## The records for the lots of row `wall` in `doc` (map frame; `scale` is the map's scale, so a
-## recipe's metre limits fit the map): {"structures": Array[Structure] with id 0 (WallEditor
+## recipe's meter limits fit the map): {"structures": Array[Structure] with id 0 (WallEditor
 ## gives them free ids), "lots": how many lots the street has, "skipped": lots that made no valid
 ## record (a footprint the writer would refuse)}. Empty when `wall` is no row or no library
 ## structure is served.
@@ -191,7 +191,7 @@ static func _in_region(tags: Array, region: Array[String]) -> bool:
 ## The row of `rows` that looks most like `lot` (one of ProcgenRow.plan's: "walls", "roof",
 ## "style", "trim", "chimneys", "seed"): the best score (see score()), the tie broken by the lot's
 ## seed. Under MIN_MATCH nothing resembles the lot, and the pick is the seed's from the whole table.
-## `rows` must not be empty. `region` (region_of) favours the rows of the street's region. Pure.
+## `rows` must not be empty. `region` (region_of) favors the rows of the street's region. Pure.
 static func match_row(
 	lot: Dictionary, rows: Array[Dictionary], region: Array[String] = []
 ) -> Dictionary:
@@ -265,8 +265,8 @@ static func footprint_of(lot: Dictionary, row: Dictionary) -> PackedVector2Array
 	var size := StructurePlacement.clamp_size(
 		Vector2(front.length(), (corners[3] - corners[0]).length()), row
 	)
-	var centre := (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25
-	return StructurePlacement.rect_plan(centre, size, atan2(-front.y, -front.x))
+	var center := (corners[0] + corners[1] + corners[2] + corners[3]) * 0.25
+	return StructurePlacement.rect_plan(center, size, atan2(-front.y, -front.x))
 
 
 ## The parameters of the record for `lot` on `recipe`: the lot's height, roof pitch, window

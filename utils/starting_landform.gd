@@ -64,7 +64,7 @@ const STREAM_CROSSING := 0x5E2F9
 ## the wood (LandformPlacement.wood) and, on a wide map, where the hill or lake stands.
 const STREAM_SETTING := 0x6F4A3
 
-## The extent the recipes' metres are written for (150 ft); size_scale() is 0.8 / 1.0 / 1.2
+## The extent the recipes' meters are written for (150 ft); size_scale() is 0.8 / 1.0 / 1.2
 ## at 100 / 150 / 200 ft.
 const REFERENCE_EXTENT_M := 45.72
 ## The fixed camera's horizontal look direction in map XZ (game_map.tscn's Camera3D stands
@@ -79,13 +79,13 @@ const NEAR := Vector2(0.70710678, 0.70710678)
 const CLIP_STEP_M := 0.25
 ## The wavelength of a river's wobble along its course.
 const WOBBLE_WAVE_M := 14.0
-## A crossing is drawn this far either side of the water's centreline (CrossingPlacement
+## A crossing is drawn this far either side of the water's centerline (CrossingPlacement
 ## searches SEARCH_M further for the banks).
 const CROSSING_DRAW_M := 3.5
 
 
 ## Runs the recipe for `kind` on `doc` (a flat document of the map's size) with `seed_value`.
-## Returns {"stage": Vector2 (map XZ metres, where the glade goes), "report": String (what
+## Returns {"stage": Vector2 (map XZ meters, where the glade goes), "report": String (what
 ## was drawn, with any refusal in plain words)}, and optionally "glade" (a line glade for
 ## NewMap.paint_starting_cover; the Valley's floor) and "clearings" (open ground for the
 ## cover: LandformGrowth's meadows and tarn shores on a big or long map). FLAT and an unknown
@@ -124,7 +124,7 @@ static func stream(seed_value: int, feature: int) -> RandomNumberGenerator:
 	return rng
 
 
-## The map's half extent (metres; maps are square, the smaller axis otherwise).
+## The map's half extent (meters; maps are square, the smaller axis otherwise).
 static func half_extent(doc: MapDocument) -> float:
 	return minf(doc.extent_m().x, doc.extent_m().y) * 0.5
 
@@ -161,7 +161,7 @@ static func nearest_on(points: PackedVector2Array, p: Vector2) -> Vector3:
 	return best
 
 
-## The point `s` metres of arc along polyline `points` (clamped to its ends) and the unit
+## The point `s` meters of arc along polyline `points` (clamped to its ends) and the unit
 ## direction of the segment there: {"point": Vector2, "dir": Vector2}.
 static func along(points: PackedVector2Array, s: float) -> Dictionary:
 	var walked := 0.0
@@ -185,7 +185,7 @@ static func trough_shape(distance: float, floor_half: float, rim: float) -> floa
 	return 0.5 * (1.0 + cos(PI * (distance - floor_half) / maxf(rim - floor_half, 1e-6)))
 
 
-## A rounded hill's profile: 1 at the centre, a cosine fall to 0 at t = 1 (distance over
+## A rounded hill's profile: 1 at the center, a cosine fall to 0 at t = 1 (distance over
 ## radius) and beyond, with no crease at the foot.
 static func bump(t: float) -> float:
 	if t >= 1.0:
@@ -193,7 +193,7 @@ static func bump(t: float) -> float:
 	return 0.5 * (1.0 + cos(PI * maxf(t, 0.0)))
 
 
-## A low-frequency smooth noise seeded from `rng` (one wave per `wave` metres) for warping
+## A low-frequency smooth noise seeded from `rng` (one wave per `wave` meters) for warping
 ## an outline: a shore, a crown, a terrace edge.
 static func warp_noise(rng: RandomNumberGenerator, wave: float) -> FastNoiseLite:
 	var noise := FastNoiseLite.new()
@@ -203,13 +203,13 @@ static func warp_noise(rng: RandomNumberGenerator, wave: float) -> FastNoiseLite
 	return noise
 
 
-## The signed distance of `p` inside a disc of `radius` about `centre` (positive inside)
+## The signed distance of `p` inside a disc of `radius` about `center` (positive inside)
 ## whose outline is pushed in and out by up to `warp` of the radius by `noise` read around
 ## the circle (periodic, so the shore has no seam). Null noise: a plain disc.
 static func disc_distance(
-	p: Vector2, centre: Vector2, radius: float, noise: FastNoiseLite, warp: float
+	p: Vector2, center: Vector2, radius: float, noise: FastNoiseLite, warp: float
 ) -> float:
-	var offset := p - centre
+	var offset := p - center
 	var r := radius
 	if noise != null and warp > 0.0:
 		var angle := offset.angle()
@@ -220,12 +220,12 @@ static func disc_distance(
 	return r - offset.length()
 
 
-## The signed distance of `p` inside a rounded rectangle (positive inside) whose centre is
-## `centre`, half size `half_size` (along `axis` and its normal) and corner radius `corner`.
+## The signed distance of `p` inside a rounded rectangle (positive inside) whose center is
+## `center`, half size `half_size` (along `axis` and its normal) and corner radius `corner`.
 static func box_distance(
-	p: Vector2, centre: Vector2, half_size: Vector2, corner: float, axis: Vector2
+	p: Vector2, center: Vector2, half_size: Vector2, corner: float, axis: Vector2
 ) -> float:
-	var offset := p - centre
+	var offset := p - center
 	var local := Vector2(offset.dot(axis), offset.dot(Vector2(-axis.y, axis.x))).abs()
 	var q := local - (half_size - Vector2(corner, corner))
 	var outside := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
@@ -233,7 +233,7 @@ static func box_distance(
 	return -(outside + inner - corner)
 
 
-## The `inset` HeightBrush.tier_goal wants for a sample `distance` metres inside a
+## The `inset` HeightBrush.tier_goal wants for a sample `distance` meters inside a
 ## plateau's outline (negative outside): the Sculpt tool measures it from TIER_SOFTEN_M
 ## outside its ring, so the face stands on the outline and its toe eases out past it.
 static func tier_inset(distance: float) -> float:
@@ -259,7 +259,7 @@ static func write_heights(doc: MapDocument, height_of: Callable) -> void:
 
 
 ## Puts back the ground of `shape` (heights per sample, the landform before its water was
-## carved) wherever the carve lowered it more than `keep` metres from polyline `line` (the
+## carved) wherever the carve lowered it more than `keep` meters from polyline `line` (the
 ## water's course): a river's bank reach (WaterCarve.BANK_REACH_M) cuts a slope through any
 ## high ground beside it, which is right for a stroke across a hillside and wrong for a
 ## stream along the foot of a ravine's wall. Only ever raises, never above `shape`, and
@@ -283,7 +283,7 @@ static func restore_outside(
 	doc.heights = heights
 
 
-## True when `p` lies on the map at least `margin` metres inside its edge.
+## True when `p` lies on the map at least `margin` meters inside its edge.
 static func inside(doc: MapDocument, p: Vector2, margin: float) -> bool:
 	var half := doc.extent_m() * 0.5 - Vector2(margin, margin)
 	return absf(p.x) <= half.x and absf(p.y) <= half.y
@@ -296,7 +296,7 @@ static func clamped(doc: MapDocument, p: Vector2, margin: float) -> Vector2:
 
 
 ## The run of polyline `points` that lies on the map at least `margin` inside its edge,
-## resampled every `spacing` metres with both ends kept (the first and last points sit
+## resampled every `spacing` meters with both ends kept (the first and last points sit
 ## within CLIP_STEP_M of the margin line). Empty when the line misses the map.
 static func map_line(
 	doc: MapDocument, points: PackedVector2Array, margin: float, spacing: float
@@ -321,7 +321,7 @@ static func map_line(
 
 
 ## `points` pushed across their course by a smooth seeded wobble of up to `amplitude`
-## metres (one noise wave per WOBBLE_WAVE_M of arc), kept `margin` inside the map.
+## meters (one noise wave per WOBBLE_WAVE_M of arc), kept `margin` inside the map.
 static func wobbled(
 	doc: MapDocument, points: PackedVector2Array, amplitude: float, rng: RandomNumberGenerator
 ) -> PackedVector2Array:
@@ -370,7 +370,7 @@ static func carve_river(
 	return bodies
 
 
-## A crossing of `kind` drawn across the water at `at` (a point on the water's centreline
+## A crossing of `kind` drawn across the water at `at` (a point on the water's centerline
 ## running along `direction`), placed by CrossingPlacement and appended to `doc.crossings`
 ## with the id CrossingEditor.add would give it. {"crossing": Crossing or null, "refusal":
 ## StringName} as place() returns it; a refused line leaves the document as it was.
@@ -521,7 +521,7 @@ static func straightest_wet(
 
 
 ## Paints `surface` into `doc`'s surface weights along polyline `points`: full weight within
-## `width` / 2 of the line, falling to nothing over `soft` metres (the probe's path paint).
+## `width` / 2 of the line, falling to nothing over `soft` meters (the probe's path paint).
 ## Returns the samples painted; 0 when the document has no slot for the surface.
 static func paint_line(
 	doc: MapDocument, surface: String, points: PackedVector2Array, width: float, soft: float

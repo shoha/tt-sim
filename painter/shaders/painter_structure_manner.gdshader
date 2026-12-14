@@ -6,10 +6,10 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  * =======================================================================================
  *
  * painter_structure.gdshader (A3b) with the strokes laid along each piece's own frame instead of
- * along the world. PainterMannerMesh writes per vertex the piece's (u, v) metres (UV2) and
+ * along the world. PainterMannerMesh writes per vertex the piece's (u, v) meters (UV2) and
  * [u_len, v_len, code, accent] (CUSTOM0; code 1 wall, 2 roof slope, 3 gable end, 4 beam or trim
  * box, 5 door leaf, 6 ridge, 7 thatch tooth, 8 flat roof, 0 no record: the A3b patterns; a
- * wall's course in metres in the code's fraction, a hip face's taper in the accent's whole
+ * wall's course in meters in the code's fraction, a hip face's taper in the accent's whole
  * part). The prototype's stroke families (spike_built3), drawn from the piece frame:
  *   ruled lines just inside each face edge, at least about two pixels wide: the eave dark, the
  *   verges and the ridge pale (the prototype's ruled verge), a wall's corners dark;
@@ -50,12 +50,12 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
 uniform int pattern = 0;
 uniform int pick = 0;
 // How a board or log wall is drawn (PainterMannerHost.wood_manner; card look-wood-walls): 0 one dark
-// line per board, 1 boards drawn like the stones (p_boards), 4 painted wood, colour first: the
+// line per board, 1 boards drawn like the stones (p_boards), 4 painted wood, color first: the
 // boards of 1 at half their contrast under broad washes, honey in the sun, a warm umber-taupe shade
 // under broad soft lilac glazes, an olive moss band at the foot. (2 and 3 retired.)
 uniform int wood_manner = 0;
-// Painted wood's palette (wood_manner 4): linear colours over their luminance (0.3, 0.55, 0.15), so
-// a tone keeps its value and takes the colour (round 3, the look critic's targets in sRGB): honey
+// Painted wood's palette (wood_manner 4): linear colors over their luminance (0.3, 0.55, 0.15), so
+// a tone keeps its value and takes the color (round 3, the look critic's targets in sRGB): honey
 // (190,155,105), straw and amber 8 degrees either side, an umber-taupe shade (135,115,98), a lilac
 // glaze (140,126,146), olive moss (120,140,70). WOOD_LIFT lifts the sun, the middle and the shade
 // tones (round 2 read dark beside the stone house). The middle tone has the sun's lift: a sunlit
@@ -64,7 +64,7 @@ const vec3 WOOD_HONEY = vec3(1.447, 0.921, 0.396);
 const vec3 WOOD_STRAW = vec3(1.328, 0.99, 0.377);
 const vec3 WOOD_AMBER = vec3(1.63, 0.829, 0.361);
 // (Round 4's shade, a lilac at half this chroma with a third of the boards honey-taupe, read as
-// grey-lilac painted siding; round 5 makes the shade umber and the lilac a glaze.)
+// gray-lilac painted siding; round 5 makes the shade umber and the lilac a glaze.)
 // (Round 6, the critic's measures: the stone's sun-to-shade step was 84 against the wood's 38, and
 // the shade read greige. The shade is a warmer, darker umber (125,100,82); the lilac a darkening
 // glaze, a multiply; the sun lifted to (212,175,118).)
@@ -89,16 +89,16 @@ uniform vec3 snow_ramp[3];
 uniform bool snow_body = true;
 // The snow body's calm paint (card snow-calm-cells, the owner's pick of spike 8's three: cells;
 // owner: "too ripply-swirly", "less oil-slick like"). The body's plan is cut into jittered cells
-// (`calm_cell` metres across the wind, longer along it), keyed to the asset's own plan point (v_ap)
+// (`calm_cell` meters across the wind, longer along it), keyed to the asset's own plan point (v_ap)
 // so they ride with it and run on over a ridge or round a cone. Each cell shifts the shared washes
-// by its own constant (up to `calm_shift` metres along the eave, 0.45 of it up the slope), turns
+// by its own constant (up to `calm_shift` meters along the eave, 0.45 of it up the slope), turns
 // them by up to `calm_turn` radians and takes its own tone (`calm_cell_tone`), so a roof breaks into
 // a few soft patches of brushwork that do not line up. Within `calm_edge` (of a cell) of an edge the
 // two nearest cells' PAINT is cross-faded (blending their frames sheared the washes into thin
 // straight creases, spike 8 round 2). `calm_wash` the washes' strength (1: as snow_paint lays them).
 // Tuned from the owner's verdict settings (edge 0.3, turn 0.6, tone 0.35) toward calmer (card
 // snow-calm-cells round 1, zoom 16 on the street and low sun): each cell's own tone with a narrow
-// edge read as a flat angular plane, and neighbours' washes crossing steeply as crumpled paper;
+// edge read as a flat angular plane, and neighbors' washes crossing steeply as crumpled paper;
 // so a wider edge (0.5), a smaller tone step (0.22) and a smaller turn (0.4).
 uniform float calm_cell = 2.2;
 uniform float calm_shift = 1.8;
@@ -126,7 +126,7 @@ varying float v_h;
 varying flat int v_tone;
 // Two numbers (0..1) of the building, set per mesh instance by PainterMannerHost.building_seed, so
 // a building's walls, roof, door and chimney agree and two houses of one kind do not (card
-// painter-look-houses3: three stone houses with one grey wall, one door and one roof). A part
+// painter-look-houses3: three stone houses with one gray wall, one door and one roof). A part
 // that is not set takes the middle.
 instance uniform vec2 bld = vec2(0.5);
 // How far the wind scoured a blanket's crest (snow_gap; 1 on the hand-drawn houses). A wall
@@ -139,7 +139,7 @@ varying flat vec2 v_bld;
 // for both: the shader sits at the 32-varying limit, and a separate one failed to compile.
 varying vec4 v_fuv;
 varying vec4 v_rec;
-// A narrow level face's width in metres (CUSTOM1, PainterMannerMesh.FORMAT: the source's UV2.y,
+// A narrow level face's width in meters (CUSTOM1, PainterMannerMesh.FORMAT: the source's UV2.y,
 // StructureGeometry.with_ledges; 0 wide or not level).
 varying float v_ledge;
 // A roof piece with no record (a round or Taper roof): the turn of its ramp to its recipe's paint
@@ -175,7 +175,7 @@ const float WALL_WOBBLE = 0.03;
 const vec2 CALM_WIND = vec2(0.8, 0.6);
 
 // The calm paint. Cell `c`'s frame for slope frame point `f`: the washes turned by up to
-// `calm_turn` radians and shifted (metres along the eave and up the slope); z the cell's tone
+// `calm_turn` radians and shifted (meters along the eave and up the slope); z the cell's tone
 // (-1 darker to 1 lighter).
 vec3 calm_cell_frame(vec2 c, vec2 f) {
 	vec2 h = vec2(p_hash(vec3(c, 93.0)), p_hash(vec3(c, 94.0))) * 2.0 - 1.0;
@@ -248,7 +248,7 @@ void vertex() {
 	if (pick == 3 && v_tone <= 1) {
 		// A door or shutter's paint, by building: timber, the clay's red, the slate's blue or the
 		// turf's green (the palette's own roles), so a street of one house kind has doors of several
-		// colours. A wall's shutters and its door share the building's pick.
+		// colors. A wall's shutters and its door share the building's pick.
 		v_tone = v_bld.x < 0.3 ? 0 : (v_bld.x < 0.58 ? 1 : (v_bld.x < 0.8 ? 3 : 2));
 	} else if (pick == 2 && v_tone != 0) {
 		// A wooden roof (a stone house's): slate, shingle or, now and then, a turfed one.
@@ -271,20 +271,20 @@ void vertex() {
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
 	if (pattern >= 5 && pick <= 2 && CUSTOM0.z < 0.5) {
 		// A roof piece with no record (round and Taper roofs: a roundhouse, a wizard tower's spire,
-		// a pagoda; card painter-roofs-ivy, they all read one blue-grey): its colour follows the
+		// a pagoda; card painter-roofs-ivy, they all read one blue-gray): its color follows the
 		// recipe's roof paint, as Classic's does. A picked roof takes the role nearest the paint,
-		// and every roof's ramp is turned from that role's tone to the paint (paint_turn); a grey
-		// paint keeps its role's hue and takes only its lightness and greyness (a cream felt yurt,
-		// a charcoal pagoda); a roof of a fixed kind turns its hue from a lower chroma (paint_grey),
+		// and every roof's ramp is turned from that role's tone to the paint (paint_turn); a gray
+		// paint keeps its role's hue and takes only its lightness and grayness (a cream felt yurt,
+		// a charcoal pagoda); a roof of a fixed kind turns its hue from a lower chroma (paint_gray),
 		// and a slate roof takes the nearest of its own three ramps (paint_slate_tone).
 		vec3 lab = paint_lab(COLOR.rgb);
-		bool grey = paint_grey(lab, pick);
-		if (pick > 0 && !grey) {
+		bool gray = paint_gray(lab, pick);
+		if (pick > 0 && !gray) {
 			v_tone = paint_roof_tone(lab);
-		} else if (pick == 0 && pattern == 6 && !grey) {
+		} else if (pick == 0 && pattern == 6 && !gray) {
 			v_tone = paint_slate_tone(lab);
 		}
-		v_turn = paint_turn(lab, paint_ref[v_tone], grey);
+		v_turn = paint_turn(lab, paint_ref[v_tone], gray);
 	}
 }
 
@@ -298,12 +298,12 @@ float p_line(float x, float w) {
 	return (1.0 - smoothstep(w * 0.5, w, d)) * detail;
 }
 
-// A band `w` metres wide centred `at` metres along x.
+// A band `w` meters wide centered `at` meters along x.
 float p_band(float x, float at, float w) {
 	return 1.0 - smoothstep(w * 0.35, w * 0.5, abs(x - at));
 }
 
-// Short strokes along x in rows `row` metres high: cells about `cell` metres long (each row its
+// Short strokes along x in rows `row` meters high: cells about `cell` meters long (each row its
 // own length, 0.6 to 1.5 times), `share` of them drawn, each its own width (0.6 to 1.3 times
 // `width`) and place in the row, tapered and dry. Returns (dark, light) for the cell's own value.
 vec2 p_strokes(vec2 f, float row, float cell, float share, float width, float dark_share, float seed) {
@@ -325,7 +325,7 @@ vec2 p_strokes(vec2 f, float row, float cell, float share, float width, float da
 	return vec2(on * is_dark, on * (1.0 - is_dark));
 }
 
-// Dry-brushed stones on a wall frame `f` (metres) in courses `cr` high (`fw` a metre's pixel
+// Dry-brushed stones on a wall frame `f` (meters) in courses `cr` high (`fw` a meter's pixel
 // footprint): per course its own stone length (1.4 to 2.4 courses) and offset; per stone a crisp
 // shape (each side its own inset, the edge broken by the drag of a dry brush along the course)
 // and a tone of its own: about a third darker, a quarter lighter, the rest the wall's. A dark
@@ -380,7 +380,7 @@ vec4 p_quoin(vec2 f, float cr, float ul, float fw, float seed) {
 }
 
 // Boards drawn like the stones (wood_manner 1 and 4; card look-wood-walls: the board cottage read
-// thin beside the stone house). On a board frame `g` (x along the boards, y across them, metres)
+// thin beside the stone house). On a board frame `g` (x along the boards, y across them, meters)
 // boards about `cr` wide, each its own width (a joint wanders up to a sixth of a board either way),
 // tone and value: about a third darker, a quarter lighter, at `tone` of that (painted wood's boards
 // are half as contrasted: board after board read as a barcode). A lapped joint: a lit catch along
@@ -429,8 +429,8 @@ vec4 p_boards(vec2 g, float cr, float fw, float seed, float tone, float logs, fl
 // Painted logs over procgen's round logs (round 13; the owner: "bring the shape of the logs through
 // the walls"): the facets light each log, so the paint follows the geometry's courses instead of its
 // own. `u` is the place in the course (UV y, 0 at the lower joint, 1 at the upper) and `cr` the
-// geometry's course (the record's log_course), so a log's centre g.y + (0.5 - u) cr stands still
-// along it and names the log. Each log its own value shift, smooth in that centre (a hash would
+// geometry's course (the record's log_course), so a log's center g.y + (0.5 - u) cr stands still
+// along it and names the log. Each log its own value shift, smooth in that center (a hash would
 // flicker where the facets' place is not quite linear in height), and a few broad grain strokes.
 // Returns as p_boards.
 vec4 p_logs(vec2 g, float cr, float u, float seed, float tone) {
@@ -451,8 +451,8 @@ void fragment() {
 		discard;
 	}
 	int code = int(floor(v_rec.z + 0.01));
-	// A wall's course in metres rides in the code's fraction (0: the pattern's own), a hip face's
-	// taper (metres along the eave a metre up the slope) in sixteenths in the accent's whole part.
+	// A wall's course in meters rides in the code's fraction (0: the pattern's own), a hip face's
+	// taper (meters along the eave a meter up the slope) in sixteenths in the accent's whole part.
 	float course_m = fract(v_rec.z + 0.01) - 0.01;
 	float taper = floor(v_rec.w) / 16.0;
 	float acc = fract(v_rec.w);
@@ -474,7 +474,7 @@ void fragment() {
 		wob = bn;
 		if (on_course || on_slope) {
 			// On a roof slope, patches laid along the courses (streaks down the fall line read as
-			// grey smears in a tree shadow's penumbra, card painter-buildings-fix2).
+			// gray smears in a tree shadow's penumbra, card painter-buildings-fix2).
 			wob = p_n2(f * (on_course ? vec2(1.2, 6.0) : vec2(1.0, 2.2)) + acc * 5.0, 35.0);
 			bn += on_slope ? (wob - 0.5) * 0.25 : 0.0;
 		}
@@ -499,7 +499,7 @@ void fragment() {
 	float mauve = 0.0;
 	float pale = 0.0;
 	// A stone's own shift (the p_stones value, -0.5 to 0.5, where the stones are drawn): it also
-	// turns the stone's colour, warm or cool (card painter-look-houses3: a flat khaki-grey wall).
+	// turns the stone's color, warm or cool (card painter-look-houses3: a flat khaki-gray wall).
 	float stone_z = 0.0;
 	// A board's (or band's) own shift where wood_manner draws them, and how far its sun side is
 	// weathered to silver.
@@ -541,7 +541,7 @@ void fragment() {
 	float face_up = dot(face_n, n) < 0.0 ? -face_n.y : face_n.y;
 	float u = dot(wp.xz, across);
 	float h = clamp(v_h, 0.0, 1.0);
-	// A metre's pixel footprint on the piece: fine marks fade from 4 cm a pixel, broad ones from
+	// A meter's pixel footprint on the piece: fine marks fade from 4 cm a pixel, broad ones from
 	// 8 cm, the ruled lines from 16 cm; past 30 cm no stroke is drawn at all (far views).
 	float fw = length(fwidth(f));
 	float detail = 1.0 - smoothstep(0.04, 0.09, fw);
@@ -557,8 +557,8 @@ void fragment() {
 			light += 0.35 * smoothstep(0.82, 1.0, h);
 			if (slate) {
 				// A slate roof is one painted mass (card painter-look-houses3: a grid of tiles each
-				// recoloured, with a dash on every one, read as a quilt). A broad sweep across the
-				// plane carries the colour, light to dark and blue to mauve like the clay roofs'
+				// recolored, with a dash on every one, read as a quilt). A broad sweep across the
+				// plane carries the color, light to dark and blue to mauve like the clay roofs'
 				// orange to crimson; the slates are only suggested: every row a touch of its own
 				// value (a stretch of rows, not confetti), each slate barely, a row's foot in
 				// soft shade along some of its length, a few slab joints, no mark repeated.
@@ -601,7 +601,7 @@ void fragment() {
 			dark += contact * (1.0 - smoothstep(reach * 0.25, reach, hm));
 			if (pattern == 1) {
 				// Moss climbs the stone from its foot in ragged tongues, with a few lichen dabs
-				// higher up, so a stone wall has a coloured base and a hand of its own.
+				// higher up, so a stone wall has a colored base and a hand of its own.
 				float mn = p_n2(vec2(f.x * 1.7, acc * 6.0), 61.0);
 				float climb = 0.22 + 0.55 * mn;
 				float tongue = 0.55 + 0.45 * smoothstep(0.35, 0.62, p_n2(f * vec2(5.0, 9.0) + acc * 3.0, 62.0));
@@ -611,7 +611,7 @@ void fragment() {
 				moss = max((1.0 - smoothstep(climb * 0.4, climb, hm)) * tongue, lichen * step(0.3, hm));
 			} else if ((pattern == 2 || pattern == 3) && wood_manner == 4) {
 				// Painted wood: an olive band of moss along the foot, about 30 cm with a ragged top, and a
-				// few dabs on the lower boards like the stone's lichen (a colour over the board's, not the
+				// few dabs on the lower boards like the stone's lichen (a color over the board's, not the
 				// leaf ramp a wood material lacks; round 2's tide climbed too thin to show).
 				float top = 0.3 + (p_n2(vec2(f.x * 2.2, acc * 6.0), 61.0) - 0.5) * 0.26;
 				float foot_band = 1.0 - smoothstep(top - 0.06, top + 0.02, hm);
@@ -693,7 +693,7 @@ void fragment() {
 				}
 				wood_ridge = vec3(bd.x, bd.y, seam * seam_w) * block;
 				// The stone house's block-scale patches (round 6, the critic's Lsd16): a patch of two to
-				// four boards a metre or so long, lighter and warmer or darker and cooler, its sides on the
+				// four boards a meter or so long, lighter and warmer or darker and cooler, its sides on the
 				// joints (sampled at the board's middle). About one board in ten dark umber over part of
 				// its length, and soft drip streaks down from the eave.
 				float bc = g.y + (0.5 - bd.w) * cr;
@@ -824,7 +824,7 @@ void fragment() {
 			if (code == 4 && pick >= 6) {
 				// A chimney (card painter-look-houses2: pale untextured boxes). Its stack (pick 6; the
 				// record's u runs up it, so f.x is the height above its foot) is brick or stone by
-				// where it stands (its cap and pots stand within a metre of it), laid in staggered
+				// where it stands (its cap and pots stand within a meter of it), laid in staggered
 				// bricks by world height, a pale collar a hand below its crown, soot under the cap and
 				// a dark foot where it meets the roof; its pots are terracotta, its cap pale stone.
 				bool stack = pick == 6;
@@ -858,7 +858,7 @@ void fragment() {
 				float fine = (p_n2(vec2(f.x * 7.0, side * 5.0 + acc * 3.0), 10.0) - 0.5) * detail;
 				// and a slower, wider one (card painter-buildings-fix4: still near straight at eye
 				// level): the rim's inner edge, the one the eye follows, swings across a quarter of
-				// the beam every half metre or so.
+				// the beam every half meter or so.
 				float slow = (p_n2(vec2(f.x * 2.2, side * 7.0 + acc * 5.0), 12.0) - 0.5) * detail;
 				rim += fine * 0.16 + slow * 0.32;
 				float lip = (code == 4 ? detail : 0.0)
@@ -920,7 +920,7 @@ void fragment() {
 	float law_laid = 0.0;
 	if (snow > 0.0) {
 		// The shared layer's frame on a face with no record (taken here, outside the branches on
-		// the piece's code: it reads screen derivatives) and how broad a metre is on it.
+		// the piece's code: it reads screen derivatives) and how broad a meter is on it.
 		vec4 fr = snow_frame(wp, n, h);
 		float fbroad = 1.0 - smoothstep(0.08, 0.16, length(fwidth(fr.xy)));
 		// (A roof piece steeper than the law sheds at has no blanket, PainterMannerSnow.ROOF_UP_MIN:
@@ -933,18 +933,18 @@ void fragment() {
 			// (the code's fraction) darkens it to blue under the eave's lip. Under them the mass
 			// (card painter-buildings-fix3: the middle read flat white): broad soft strokes down
 			// the fall line, a hollow blue-white and a swell warm-white, their edges dragged dry,
-			// low, so the blanket reads modelled at home zoom without a pattern.
+			// low, so the blanket reads modeled at home zoom without a pattern.
 			float under = code == 10 ? clamp(course_m / 0.9, 0.0, 1.0) : 0.0;
 			cover = 1.0;
 			hide = 1.0;
-			// Roof colour through the snow (cards painter-look-houses3 and -roofs-winter: every roof
+			// Roof color through the snow (cards painter-look-houses3 and -roofs-winter: every roof
 			// one white slab): the blanket carries its roof's tone (v_tone, from the snow mesh's
-			// vertex colour), so where the wind scoured the crest it is drawn in that roof's own
+			// vertex color), so where the wind scoured the crest it is drawn in that roof's own
 			// ramp. Only there (card painter-roof-snow 2026-11-18, owner: "much patchier"): the
 			// shared layer's few short soft gaps along the ridge (snow_gap); the verge stretches,
 			// eave strokes, flecks and the veil of thin snow are gone. The roof piece under the
 			// blanket stays plain snow.
-			// The layer's frame: the slope's own metres, offset per piece by its accent.
+			// The layer's frame: the slope's own meters, offset per piece by its accent.
 			vec2 sf = f + acc * 13.0;
 			if (code == 10 && under < 0.05 && up > 0.3) {
 				cover = 1.0 - snow_gap(sf, vl - f.y) * step(0.0, vl - f.y) * scour;
@@ -1005,7 +1005,7 @@ void fragment() {
 			// (painter_snow.gdshaderinc, as the street lots' A3b roofs), its frame from the face and
 			// h, its body in its rolled shading normal. Where it lies is the snow law (card
 			// snow-one-law): a roof sheds it above 60 degrees (card snow-steep-roofs: a spire's
-			// painted cap read as a smudge), so a spire reads clean in its own colour and a bell
+			// painted cap read as a smudge), so a spire reads clean in its own color and a bell
 			// roof's flatter flare keeps a few broad soft shapes; any other face takes the law's
 			// broad shapes and its rim, and none on a level face narrower than a ledge (snow_ledge: a
 			// shutter's batten tops, card snow-one-law round 4).
@@ -1038,7 +1038,7 @@ void fragment() {
 	vec3 mid = mix(ramps[base + 1], ramps[base + 4], variant);
 	vec3 lit = mix(ramps[base + 2], ramps[base + 5], variant);
 	if (v_turn.z > 0.0) {
-		// A round or Taper roof in its recipe's own colour (v_turn, from its paint).
+		// A round or Taper roof in its recipe's own color (v_turn, from its paint).
 		shd = paint_turned(shd, v_turn);
 		mid = paint_turned(mid, v_turn);
 		lit = paint_turned(lit, v_turn);
@@ -1056,7 +1056,7 @@ void fragment() {
 		// The ridge cap in the clay's ramp (slot 0 of a picked roof, 12 of a plain slate roof's),
 		// the weathered slates in the shingle's (slot 12 of a picked roof).
 		// (One variant along the whole ridge, and only 0.7 of the clay laid over the slate, so the
-		// roll is a warm soft accent of the roof's own colour, not a hard red stripe.)
+		// roll is a warm soft accent of the roof's own color, not a hard red stripe.)
 		float cv = max(cap * 0.75, mauve) * (1.0 - cover);
 		int cb = pick > 0 ? 0 : 12;
 		shd = mix(shd, mix(ramps[cb], ramps[cb + 3], 0.5), cv);
@@ -1082,7 +1082,7 @@ void fragment() {
 		// The snow takes its roof's tone: a warm cast over clay, thatch and shingle, a cool one over
 		// slate and turf.
 		snow_tint = v_tone == 0 ? vec3(1.015, 0.985, 0.955) : (v_tone == 1 ? vec3(0.97, 0.99, 1.035) : (v_tone == 2 ? vec3(1.01, 0.985, 0.95) : (v_tone == 3 ? vec3(0.98, 1.01, 0.97) : vec3(1.02, 1.0, 0.93))));
-		// Where the roof shows, the winter ramps are lifted a little so a bare stroke is a colour
+		// Where the roof shows, the winter ramps are lifted a little so a bare stroke is a color
 		// and not a dark slab: the straw (a pale cream) to gold, the slate to a clearer blue, the
 		// shingle's brown warmer.
 		vec3 bare_tint = v_tone == 4 ? vec3(1.14, 1.04, 0.7) : (v_tone == 1 ? vec3(1.2, 1.42, 1.85) : (v_tone == 2 ? vec3(1.12, 1.08, 1.0) : vec3(1.0)));
@@ -1094,7 +1094,7 @@ void fragment() {
 	mid = mix(mid, snow_ramp[1] * snow_tint, lay);
 	lit = mix(lit, snow_ramp[2] * snow_tint, lay);
 	// A stone wall in the shade keeps its stones apart (card painter-look-houses3: winter's shaded
-	// stone was one flat khaki-grey): deeper joints, and the paler stones lift further.
+	// stone was one flat khaki-gray): deeper joints, and the paler stones lift further.
 	float stony = pattern == 1 && on_course ? 1.0 : 0.0;
 	vec3 deep = shd * (0.82 - 0.1 * stony);
 	f_shd = mix(mix(shd, deep, dark), mid, light * (0.5 + 0.3 * stony));
@@ -1105,7 +1105,7 @@ void fragment() {
 	f_lit = mix(f_lit, f_lit * vec3(1.06, 1.0, 0.86), pattern == 1 && on_course ? 0.7 : 0.0);
 	float bk = v_bld.x * 2.0 - 1.0;
 	if (pattern == 1 && on_course) {
-		// Stone has colour (card painter-look-houses3: grey khaki blocks): each stone leans warm
+		// Stone has color (card painter-look-houses3: gray khaki blocks): each stone leans warm
 		// sandstone or cool blue-violet, broad washes lean whole stretches, and each building its
 		// own way; the sun side warm, the shade cool.
 		float sk = p_n2(f * vec2(0.3, 0.45) + acc * 7.0, 83.0);
@@ -1116,18 +1116,18 @@ void fragment() {
 		if (snow > 0.0) {
 			// Winter's stone was the dullest surface (card painter-look-roofs-winter): the low sun
 			// lays warm sandstone on its lit faces, and the shade under the snow's blue sky goes
-			// blue-violet, so the wall reads as lit stone and not a grey-blue board.
+			// blue-violet, so the wall reads as lit stone and not a gray-blue board.
 			f_lit *= vec3(1.14, 1.04, 0.84);
 			f_mid *= vec3(1.1, 1.01, 0.88);
 			f_shd *= vec3(0.9, 0.93, 1.3);
 		}
 	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner == 4) {
-		// Painted wood (D; card look-wood-walls rounds 3 and 4): colour first. Each tone keeps only its
-		// value (its luminance) and takes its colour from a small palette (WOOD_*): in the sun (the lit
+		// Painted wood (D; card look-wood-walls rounds 3 and 4): color first. Each tone keeps only its
+		// value (its luminance) and takes its color from a small palette (WOOD_*): in the sun (the lit
 		// and the middle tones) every board in the honey family, straw to amber within about 8
 		// degrees, the stretch of wall choosing more than the board; in the shade a soft lilac, over
 		// a third of the boards (warm stretches first, then the board) a muted honey-taupe. Every
-		// colour of a tone has one luminance, so the boards differ in hue and not in value (round 2's
+		// color of a tone has one luminance, so the boards differ in hue and not in value (round 2's
 		// sun read as a barcode of honey and silver). One value wash 1 to 2 m across the boards over
 		// both, like the stone's mottling, so the rhythm is the wall's and not board after board; an
 		// olive moss foot.
@@ -1137,7 +1137,7 @@ void fragment() {
 		float hz = clamp((sk - 0.5) * 2.4 + wood_z * 0.6 + bk * 0.3, -1.0, 1.0);
 		vec3 sun_c = hz > 0.0 ? mix(WOOD_HONEY, WOOD_AMBER, hz) : mix(WOOD_HONEY, WOOD_STRAW, -hz);
 		// Board walls (pattern 3) lean straw gold and their brightest strokes lose a quarter of their
-		// colour (round 4's sunlit gables, kept); logs keep the plain honey family.
+		// color (round 4's sunlit gables, kept); logs keep the plain honey family.
 		// (Round 3's 35% straw and up to 37% white read as pale painted planks; round 2's none as varnish.)
 		// (Round 6: with the sun lifted, round 4's white at 0.04 to 0.14 read pale cream, not honey.)
 		vec3 log_c = mix(mix(sun_c, WOOD_STRAW, 0.2), vec3(1.0), 0.04 * clamp(light, 0.0, 1.0));
@@ -1211,24 +1211,24 @@ void fragment() {
 			f_shd *= end_k;
 		}
 	} else if ((pattern == 2 || pattern == 3) && on_course && wood_manner > 0) {
-		// Wood has colour too (card look-wood-walls): each board leans honey or grey and each
+		// Wood has color too (card look-wood-walls): each board leans honey or gray and each
 		// building its own way; the sun side weathers to silver up the wall (wood_silver), the
 		// shade leans cool.
 		float z = clamp(wood_z * 2.0 + bk * 0.4, -1.2, 1.2);
 		f_lit *= vec3(1.0 + 0.06 * z, 1.0 + 0.01 * z, 1.0 - 0.1 * z);
 		f_mid *= vec3(1.0 + 0.05 * z, 1.0, 1.0 - 0.08 * z);
 		f_shd *= vec3(0.96, 0.98, 1.08);
-		vec3 grey = vec3(0.3, 0.55, 0.15);
-		f_lit = mix(f_lit, vec3(dot(f_lit, grey)) * vec3(1.03, 1.04, 1.09) * 1.12, wood_silver * (1.0 - cover));
-		f_mid = mix(f_mid, vec3(dot(f_mid, grey)) * vec3(0.99, 1.0, 1.06) * 1.05, wood_silver * 0.6 * (1.0 - cover));
+		vec3 gray = vec3(0.3, 0.55, 0.15);
+		f_lit = mix(f_lit, vec3(dot(f_lit, gray)) * vec3(1.03, 1.04, 1.09) * 1.12, wood_silver * (1.0 - cover));
+		f_mid = mix(f_mid, vec3(dot(f_mid, gray)) * vec3(0.99, 1.0, 1.06) * 1.05, wood_silver * 0.6 * (1.0 - cover));
 	} else if (slate) {
-		// Slate is luminous, not grey: its sun side warm, its body and shade a bluer violet.
+		// Slate is luminous, not gray: its sun side warm, its body and shade a bluer violet.
 		float sc2 = 1.0 - cover;
 		f_lit *= mix(vec3(1.0), vec3(1.08, 1.04, 0.96), sc2);
 		f_mid *= mix(vec3(1.0), vec3(0.97, 0.98, 1.1), sc2);
 		f_shd *= mix(vec3(1.0), vec3(0.95, 0.95, 1.14), sc2);
 	} else if (pattern == 8) {
-		// Straw: golden to silvery grey by building, the snow's cover left alone.
+		// Straw: golden to silvery gray by building, the snow's cover left alone.
 		float tc = 1.0 - cover;
 		float tk = v_bld.y * 2.0 - 1.0;
 		vec3 straw = vec3(1.0 + 0.08 * tk, 1.0 + 0.01 * tk, 1.0 - 0.2 * tk);
@@ -1237,9 +1237,9 @@ void fragment() {
 		f_shd *= mix(vec3(1.0), straw, tc);
 	}
 	if (pattern == 0 && on_course) {
-		// Plaster (card painter-look-houses2: a flat lilac-grey): its sun side leans warm and its
+		// Plaster (card painter-look-houses2: a flat lilac-gray): its sun side leans warm and its
 		// shade cool, and a few broad washes push each further, a stretch warm as if the light lay
-		// on it, the next cool and blue, a colour change across the wall, not a value one.
+		// on it, the next cool and blue, a color change across the wall, not a value one.
 		float tw = p_n2(f * vec2(0.26, 0.38) + acc * 11.0, 81.0);
 		float wm = smoothstep(0.46, 0.72, tw);
 		float cl = 1.0 - smoothstep(0.26, 0.52, tw);
@@ -1250,7 +1250,7 @@ void fragment() {
 		vec3 plaster = vec3(1.04 + 0.04 * bk, 1.0, 0.95 - 0.1 * bk);
 		f_lit *= plaster;
 		f_mid *= plaster * vec3(1.03, 1.0, 0.96);
-		// (A wall in shade was a cool grey-pink next to the sunlit cream: its shade leans peach.)
+		// (A wall in shade was a cool gray-pink next to the sunlit cream: its shade leans peach.)
 		f_shd *= plaster * vec3(1.08, 1.0, 0.9);
 		// The ground's warm bounce lights the foot of the wall (a peach glow in the shade), the sky
 		// the upper wall's cool.

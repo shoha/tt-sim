@@ -20,7 +20,7 @@ func before_each() -> void:
 	_sources_path = ImportSources.path
 	_remove_tree(_root)
 	DirAccess.make_dir_recursive_absolute(_root + "levels/")
-	DirAccess.make_dir_recursive_absolute(_root + "blender/harbour/")
+	DirAccess.make_dir_recursive_absolute(_root + "blender/harbor/")
 	LevelManager.levels_dir = _root + "levels/"
 	ImportSources.path = _root + "import_sources.cfg"
 
@@ -43,7 +43,7 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(path.trim_suffix("/"))
 
 
-func _source(size: Vector2, file_name: String = "harbour/map.glb") -> String:
+func _source(size: Vector2, file_name: String = "harbor/map.glb") -> String:
 	var path := _root + "blender/" + file_name
 	assert_eq(Fixtures.write_map(path, size), OK)
 	return path
@@ -96,8 +96,8 @@ func _json(folder: String) -> Dictionary:
 
 
 func test_a_map_is_named_after_its_file_or_its_folder() -> void:
-	assert_eq(MapImport.default_name("D:/maps/harbour/map.glb"), "Harbour")
-	assert_eq(MapImport.default_name("D:/maps/harbour/Map.glb"), "Harbour")
+	assert_eq(MapImport.default_name("D:/maps/harbor/map.glb"), "Harbor")
+	assert_eq(MapImport.default_name("D:/maps/harbor/Map.glb"), "Harbor")
 	assert_eq(MapImport.default_name("D:/maps/oak_lab_v2.glb"), "Oak Lab V2")
 	assert_eq(MapImport.default_name("D:/maps/sunken-keep/map.glb"), "Sunken Keep")
 
@@ -107,7 +107,7 @@ func test_import_writes_the_map_the_level_and_the_source() -> void:
 	var result: Dictionary = await MapImport.import_glb(source)
 	assert_true(result.ok)
 	assert_eq(result.error, "")
-	assert_eq(result.folder, "harbour")
+	assert_eq(result.folder, "harbor")
 	assert_false(result.thumbnail, "no offscreen render under the headless renderer")
 	assert_almost_eq(result.report.footprint_m.x, 30.0, 0.001)
 	var folder: String = result.folder
@@ -116,13 +116,13 @@ func test_import_writes_the_map_the_level_and_the_source() -> void:
 		FileAccess.get_file_as_bytes(source)
 	)
 	var data := _json(folder)
-	assert_eq(data.level_name, "Harbour")
+	assert_eq(data.level_name, "Harbor")
 	assert_eq(data.map_path, Paths.LEVEL_MAP_NAME)
 	assert_false(data.has("map_scale"), "legacy, never written for an import")
 	assert_false(data.has("map_offset"))
 	var listed := LevelManager.get_saved_levels()
 	assert_eq(listed.size(), 1)
-	assert_eq(listed[0].name, "Harbour")
+	assert_eq(listed[0].name, "Harbor")
 	assert_eq(ImportSources.source_of(folder), source)
 	assert_false(MapImport.is_updated_in_blender(folder), "the copy is as new as its source")
 	assert_true(FileAccess.file_exists(ImportSources.path))
@@ -139,7 +139,7 @@ func test_an_import_takes_the_name_given_and_never_overwrites_a_level() -> void:
 
 
 func test_a_refused_file_writes_nothing() -> void:
-	var result := MapImport.write_import(_root + "blender/harbour/map.gltf")
+	var result := MapImport.write_import(_root + "blender/harbor/map.gltf")
 	assert_false(result.ok)
 	assert_eq(result.error, GlbCheck.REFUSE_GLTF)
 	assert_eq(DirAccess.get_directories_at(LevelManager.levels_dir).size(), 0)
@@ -165,7 +165,7 @@ func test_updated_in_blender_once_the_source_is_newer_than_the_copy() -> void:
 func test_keep_dressing_drops_the_rows_off_a_smaller_map() -> void:
 	var folder := _import(Vector2(40.0, 40.0))
 	var before := _dress(folder, Vector2(40.0, 40.0))
-	var smaller := _source(Vector2(20.0, 20.0), "harbour_v2.glb")
+	var smaller := _source(Vector2(20.0, 20.0), "harbor_v2.glb")
 	var result: Dictionary = await MapImport.replace_map(folder, smaller, MapImport.KEEP_DRESSING)
 	assert_true(result.ok, result.error)
 	assert_eq(result.props_dropped, 1)
@@ -176,8 +176,8 @@ func test_keep_dressing_drops_the_rows_off_a_smaller_map() -> void:
 	assert_eq(MapDocument.row_count(doc.props), 1)
 	assert_eq(MapDocument.row_count(doc.scatter), 1)
 	assert_eq(doc.biome_density[doc.sample_index(0, 0)], 0, "no cover over the void")
-	var centre := doc.sample_index(doc.samples_x() >> 1, doc.samples_z() >> 1)
-	assert_eq(doc.biome_density[centre], 200)
+	var center := doc.sample_index(doc.samples_x() >> 1, doc.samples_z() >> 1)
+	assert_eq(doc.biome_density[center], 200)
 	assert_eq(_json(folder).map_document, Paths.LEVEL_MAP_DOCUMENT_NAME)
 	assert_eq(
 		FileAccess.get_file_as_bytes(LevelManager.map_path(folder)),
@@ -189,7 +189,7 @@ func test_keep_dressing_drops_the_rows_off_a_smaller_map() -> void:
 func test_keep_dressing_grows_the_document_over_a_larger_map() -> void:
 	var folder := _import(Vector2(20.0, 20.0))
 	var before := _dress(folder, Vector2(20.0, 20.0))
-	var larger := _source(Vector2(40.0, 30.0), "harbour_v3.glb")
+	var larger := _source(Vector2(40.0, 30.0), "harbor_v3.glb")
 	var result := MapImport.write_replace(folder, larger, MapImport.KEEP_DRESSING)
 	assert_true(result.ok, result.error)
 	assert_eq(result.props_dropped, 0)
@@ -197,8 +197,8 @@ func test_keep_dressing_grows_the_document_over_a_larger_map() -> void:
 	assert_eq(doc.size_cells, NewMap.dressing_cells(result.report.bounds))
 	assert_true(doc.size_cells.x > before.size_cells.x)
 	assert_eq(doc.heights.size(), doc.sample_count())
-	var centre := doc.sample_index(doc.samples_x() >> 1, doc.samples_z() >> 1)
-	assert_eq(doc.biome_density[centre], 200, "the painting carries over by position")
+	var center := doc.sample_index(doc.samples_x() >> 1, doc.samples_z() >> 1)
+	assert_eq(doc.biome_density[center], 200, "the painting carries over by position")
 	assert_eq(doc.biome_density[doc.sample_index(0, 0)], 0, "new ground starts unpainted")
 	assert_eq(MapDocument.row_count(doc.props), 2)
 
@@ -206,7 +206,7 @@ func test_keep_dressing_grows_the_document_over_a_larger_map() -> void:
 func test_start_fresh_keeps_the_old_document_as_a_backup() -> void:
 	var folder := _import(Vector2(30.0, 30.0))
 	_dress(folder, Vector2(30.0, 30.0))
-	var source := _source(Vector2(30.0, 30.0), "harbour_v2.glb")
+	var source := _source(Vector2(30.0, 30.0), "harbor_v2.glb")
 	var result := MapImport.write_replace(folder, source, MapImport.START_FRESH)
 	assert_true(result.ok, result.error)
 	var document := LevelManager.map_document_path(folder)
@@ -244,7 +244,7 @@ func test_keep_dressing_refuses_ground_built_in_tt_sim() -> void:
 func test_an_imported_and_replaced_map_loads_through_glb_utils() -> void:
 	var folder := _import(Vector2(40.0, 40.0))
 	_dress(folder, Vector2(40.0, 40.0))
-	var source := _source(Vector2(24.0, 16.0), "harbour_v2.glb")
+	var source := _source(Vector2(24.0, 16.0), "harbor_v2.glb")
 	var result := MapImport.write_replace(folder, source, MapImport.KEEP_DRESSING)
 	assert_true(result.ok, result.error)
 	var map := GlbUtils.load_map(LevelManager.map_path(folder))
@@ -279,7 +279,7 @@ func test_update_meta_edits_name_description_and_author_in_place() -> void:
 	assert_true(LevelManager.update_meta(folder, {"author": "Bo"}))
 	assert_eq(_json(folder).level_name, "Dusty Hollow", "fields not named stay")
 	assert_false(LevelManager.update_meta(folder, {"name": "   "}), "a card never goes blank")
-	assert_false(LevelManager.update_meta(folder, {"colour": "red"}))
+	assert_false(LevelManager.update_meta(folder, {"color": "red"}))
 	assert_false(LevelManager.update_meta(folder, {"name": 7}))
 	assert_eq(_json(folder).author, "Bo")
 

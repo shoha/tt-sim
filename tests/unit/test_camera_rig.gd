@@ -195,7 +195,7 @@ func test_no_frame_of_a_snap_turns_more_than_the_ease_allows() -> void:
 # --- the controller on the real scene ---
 
 
-func test_a_snap_keeps_the_ground_point_under_the_screen_centre() -> void:
+func test_a_snap_keeps_the_ground_point_under_the_screen_center() -> void:
 	var cc := _game_map.get_camera_controller()
 	var pivot := _pivot(cc)
 	for expected in [135.0, 225.0, 315.0, 45.0]:

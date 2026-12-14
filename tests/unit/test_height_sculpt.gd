@@ -106,11 +106,11 @@ func test_raise_dab_builds_a_soft_hill_and_reports_its_rectangle() -> void:
 	var doc := _flat()
 	var stroke := HeightStroke.begin(doc, HeightBrush.RAISE)
 	assert_true(stroke.dab(Vector2.ZERO, Vector2.ZERO, 3.0, 1.0))
-	var centre := _height_at(doc, Vector2.ZERO)
-	assert_almost_eq(centre, HeightBrush.raise_speed(3.0), 0.01, "full weight at the centre")
+	var center := _height_at(doc, Vector2.ZERO)
+	assert_almost_eq(center, HeightBrush.raise_speed(3.0), 0.01, "full weight at the center")
 	assert_almost_eq(_height_at(doc, Vector2(3.2, 0.0)), 0.0, EPSILON, "nothing past the rim")
 	var half := _height_at(doc, Vector2(1.5, 0.0))
-	assert_between(half, 0.4 * centre, 0.7 * centre, "falloff halfway")
+	assert_between(half, 0.4 * center, 0.7 * center, "falloff halfway")
 	var pending_rect := stroke.take_pending()
 	assert_true(pending_rect.has_area())
 	assert_false(stroke.take_pending().has_area(), "taken once")
@@ -160,14 +160,14 @@ func test_flatten_and_smooth_pull_toward_their_goals() -> void:
 	var flatten := HeightStroke.begin(doc, HeightBrush.FLATTEN, 0.5)
 	for _frame in 60:
 		flatten.dab(Vector2.ZERO, Vector2.ZERO, 4.0, 0.05)
-	assert_almost_eq(_height_at(doc, Vector2.ZERO), 0.5, 0.01, "centre flattened to the target")
+	assert_almost_eq(_height_at(doc, Vector2.ZERO), 0.5, 0.01, "center flattened to the target")
 	var spike := _flat()
 	var i := spike.sample_index(spike.samples_x() / 2, spike.samples_z() / 2)
 	spike.heights[i] = 4.0
 	var smooth := HeightStroke.begin(spike, HeightBrush.SMOOTH)
 	smooth.dab(Vector2.ZERO, Vector2.ZERO, 3.0, 0.5)
 	assert_lt(spike.heights[i], 2.0, "a spike is pulled toward the local mean")
-	assert_gt(spike.heights[i + 1], 0.0, "and its neighbours toward it")
+	assert_gt(spike.heights[i + 1], 0.0, "and its neighbors toward it")
 
 
 func test_heights_stay_within_the_document_limits() -> void:
@@ -181,7 +181,7 @@ func test_heights_stay_within_the_document_limits() -> void:
 
 
 func test_triangle_height_follows_the_mesh_diagonal() -> void:
-	# A saddle: bilinear reads 0.5 at the quad centre, the triangles read the diagonal's
+	# A saddle: bilinear reads 0.5 at the quad center, the triangles read the diagonal's
 	# mean, (h10 + h01) / 2.
 	var grid := PackedFloat32Array([0.0, 1.0, 0.0, 0.0])
 	assert_almost_eq(ScatterGenerator.triangle_height(grid, 2, 2, Vector2(0.5, 0.5)), 0.5, EPSILON)

@@ -335,7 +335,7 @@
   {
    "op": "capture",
    "name": "forest_harbour_hillfort_home",
-   "desc": "forest_harbour_hillfort home zoom: harbour town (left), hill fort village (right)"
+   "desc": "forest_harbor_hillfort home zoom: harbor town (left), hill fort village (right)"
   },
   {
    "op": "look_at",
@@ -353,8 +353,8 @@
   },
   {
    "op": "capture",
-   "name": "forest_harbour_hillfort_harbour",
-   "desc": "forest_harbour_hillfort harbour close"
+   "name": "forest_harbor_hillfort_harbor",
+   "desc": "forest_harbor_hillfort harbor close"
   },
   {
    "op": "look_at",
@@ -372,8 +372,8 @@
   },
   {
    "op": "capture",
-   "name": "forest_harbour_hillfort_hillfort",
-   "desc": "forest_harbour_hillfort hillfort close"
+   "name": "forest_harbor_hillfort_hillfort",
+   "desc": "forest_harbor_hillfort hillfort close"
   },
   {
    "op": "wait",

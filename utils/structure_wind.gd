@@ -49,12 +49,12 @@ static func turn_between(from: Vector3, to: Vector3) -> float:
 
 
 ## How far (radians, signed about +y, within +-MILL_CONE_RAD) the cap turns from its camera-friendly
-## bearing `centre` to face into a wind that blows toward `wind_toward`. 0 in no wind.
-static func mill_cap_offset(wind_toward: Vector3, centre: Vector3) -> float:
-	return clampf(turn_between(centre, -wind_toward), -MILL_CONE_RAD, MILL_CONE_RAD)
+## bearing `center` to face into a wind that blows toward `wind_toward`. 0 in no wind.
+static func mill_cap_offset(wind_toward: Vector3, center: Vector3) -> float:
+	return clampf(turn_between(center, -wind_toward), -MILL_CONE_RAD, MILL_CONE_RAD)
 
 
-## The sails' speed (radians per second) for a wind of `speed` metres per second: monotone, capped.
+## The sails' speed (radians per second) for a wind of `speed` meters per second: monotone, capped.
 static func mill_speed(speed: float) -> float:
 	return clampf(MILL_SPEED_BASE + MILL_SPEED_PER_MS * maxf(speed, 0.0), 0.0, MILL_SPEED_MAX)
 

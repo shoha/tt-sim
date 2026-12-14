@@ -15,7 +15,7 @@ extends RefCounted
 ##   where the rows stop short of the rim. A garden's beds (VillageFields) are soil masses under
 ##   their flowers. The disc's rim is brushed by the ground's noise. In winter the rows lie under
 ##   snow (`field-snow`) and the furrows show through as dark lines.
-## - The crop's tone is the crop plant's OWN colour (its texture's mean, read once): the sheet's
+## - The crop's tone is the crop plant's OWN color (its texture's mean, read once): the sheet's
 ##   `grass` moved by how far the plant stands from the meadow grass (`crop-own`), a step richer
 ##   and lighter (`crop-chroma`, `crop-lift`), so ripe wheat is gold, a young crop a fresh green and
 ##   barley, whose rows Classic coats in gold, between; every mood and sun still moves it.
@@ -27,10 +27,10 @@ extends RefCounted
 ##   reads as a hedge against the meadow.
 ##
 ## Data: a field map (R8, one texel per height sample, nearest: the index of the field whose disc
-## covers the sample, NONE outside) and per field two vec4 (centre, radius, row angle; the first
+## covers the sample, NONE outside) and per field two vec4 (center, radius, row angle; the first
 ## row's offset, the row count, the pitch, the style) and an int (style * 4 + crop). At most
 ## MAX_FIELDS fields are painted (the rest keep the plain ground). Pure statics but the measured
-## colour cache (`_own`, cleared by PainterStateReset).
+## color cache (`_own`, cleared by PainterStateReset).
 
 ## The most fields the ground shader takes (its uniform arrays' size).
 const MAX_FIELDS := 32
@@ -41,7 +41,7 @@ const COVER := 1.15
 ## Field styles: crop rows over soil, a garden's soil beds.
 const STYLE_CROPS := 0
 const STYLE_GARDEN := 1
-## The crop plants' own colour when it cannot be read (OKLCH), per VillageCrops.TONES plant.
+## The crop plants' own color when it cannot be read (OKLCH), per VillageCrops.TONES plant.
 const OWN_FALLBACK := {
 	"grass": Vector3(0.62, 0.12, 132.0),
 	"gold": Vector3(0.74, 0.11, 88.0),
@@ -49,7 +49,7 @@ const OWN_FALLBACK := {
 }
 ## How much of the gold coat barley's rows take (VillageCrops.TONES "over").
 const OVER_SHARE := 0.5
-## Lightness and chroma shares of a crop's own colour against the meadow grass (hue moves whole).
+## Lightness and chroma shares of a crop's own color against the meadow grass (hue moves whole).
 const OWN_L := 0.7
 const OWN_C_POW := 0.8
 const OWN_C := Vector2(0.5, 2.5)
@@ -64,7 +64,7 @@ const SAMPLES := 24
 ## field map, crops as meadow grass, hedges in the bush tone). Read at paint time, so release and
 ## paint again (PainterStateReset puts it back).
 static var enabled := true
-## asset id -> its measured colour (OKLCH; x -1 when it has none).
+## asset id -> its measured color (OKLCH; x -1 when it has none).
 static var _own: Dictionary = {}
 
 
@@ -104,7 +104,7 @@ static func fields_of(doc: MapDocument) -> Array[Dictionary]:
 
 
 ## The field map of `fields` (fields_of) over `doc`'s height samples: R8, each sample the index of
-## the field whose disc (radius times COVER) holds it nearest its centre (relative to its radius),
+## the field whose disc (radius times COVER) holds it nearest its center (relative to its radius),
 ## NONE outside every field; null when there is no field. Pure.
 static func field_image(doc: MapDocument, fields: Array[Dictionary]) -> Image:
 	if fields.is_empty():
@@ -202,9 +202,9 @@ static func soil_lch(sheet: Dictionary, mood: String, elevation: float) -> Vecto
 	)
 
 
-## A crop's middle tone (OKLCH) for a plant of measured colour `own` (OKLCH; x < 0 for none): the
+## A crop's middle tone (OKLCH) for a plant of measured color `own` (OKLCH; x < 0 for none): the
 ## sheet's `grass` moved by `crop-own` of the way `own` stands from the meadow grass's measured
-## colour (hue whole, lightness OWN_L, chroma by its ratio to OWN_C_POW), then `crop-lift` lighter
+## color (hue whole, lightness OWN_L, chroma by its ratio to OWN_C_POW), then `crop-lift` lighter
 ## and `crop-chroma` richer. Pure but for the measured meadow grass (cached).
 static func crop_lch(sheet: Dictionary, mood: String, elevation: float, own: Vector3) -> Vector3:
 	var base := PainterSheet.tone_lch(sheet, mood, "grass", elevation)
@@ -234,8 +234,8 @@ static func crop_lch(sheet: Dictionary, mood: String, elevation: float, own: Vec
 	)
 
 
-## The measured colour (OKLCH) of VillageCrops.TONES entry `k`'s crop: its plant's own colour,
-## barley's moved OVER_SHARE toward its gold coat's surface colour.
+## The measured color (OKLCH) of VillageCrops.TONES entry `k`'s crop: its plant's own color,
+## barley's moved OVER_SHARE toward its gold coat's surface color.
 static func crop_own(k: int) -> Vector3:
 	var tone: Dictionary = VillageCrops.TONES[k]
 	var plant := str(tone["plant"])
@@ -250,7 +250,7 @@ static func crop_own(k: int) -> Vector3:
 	return own
 
 
-## The measured colour (OKLCH) of library asset `asset_id`'s first leaf surface (its texture's mean
+## The measured color (OKLCH) of library asset `asset_id`'s first leaf surface (its texture's mean
 ## over its opaque texels), cached; x -1 when the asset or its texture cannot be read.
 static func own_of_asset(asset_id: String) -> Vector3:
 	if _own.has(asset_id):
@@ -266,9 +266,9 @@ static func own_of_asset(asset_id: String) -> Vector3:
 	return own
 
 
-## The mean colour (OKLCH) of `material`'s albedo texture over its opaque texels, times its albedo
-## colour; x -1 when it has no readable texture. A bloom surface (PainterFlowerHue.BLOOM_WORDS) is
-## not a crop's colour and is skipped.
+## The mean color (OKLCH) of `material`'s albedo texture over its opaque texels, times its albedo
+## color; x -1 when it has no readable texture. A bloom surface (PainterFlowerHue.BLOOM_WORDS) is
+## not a crop's color and is skipped.
 static func own_of_material(material: Material) -> Vector3:
 	if material == null:
 		return Vector3(-1.0, 0.0, 0.0)
@@ -309,7 +309,7 @@ static func own_of_material(material: Material) -> Vector3:
 
 ## `entry` (PainterPlantRoles.of) for a plant source's species record `record` (a scatter's or the
 ## field plants' resolved_species entry): a field's crop (`crop` in the record) carries `crop` and
-## its measured colour `own`, read from `mesh`'s surfaces; any other entry is returned as it is.
+## its measured color `own`, read from `mesh`'s surfaces; any other entry is returned as it is.
 static func plant_entry(entry: Dictionary, record: Dictionary) -> Dictionary:
 	if entry.is_empty() or not enabled or not bool(record.get("crop", false)):
 		return entry
@@ -326,6 +326,6 @@ static func plant_entry(entry: Dictionary, record: Dictionary) -> Dictionary:
 	return out
 
 
-## Clears the measured colours (PainterStateReset: a fresh process's state).
+## Clears the measured colors (PainterStateReset: a fresh process's state).
 static func reset() -> void:
 	_own.clear()

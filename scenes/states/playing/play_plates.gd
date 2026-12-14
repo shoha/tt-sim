@@ -6,8 +6,8 @@ extends ScrollContainer
 ## "you" in soft words), then an Unowned plate for the tokens no player controls. Your own plate
 ## is open with your tokens nested, each row a face (TokenPictures, the map pins' own pictures) and
 ## the token's name; every other plate is closed to its count chip and a chevron, and opens on a
-## click. It replaces the token roster drawer and carries its behaviour: a token row finds the
-## token (the host centres the camera and pulses it, and the TokenFocusMarker rings it), hovering a
+## click. It replaces the token roster drawer and carries its behavior: a token row finds the
+## token (the host centers the camera and pulses it, and the TokenFocusMarker rings it), hovering a
 ## row lights the token, a right click opens the token's own menu, a player never sees what the GM
 ## hid (TokenRosterModel, G14) and the GM sees it marked, duplicate names are numbered.
 ##
@@ -20,7 +20,7 @@ extends ScrollContainer
 ## plates the gap between them tightens, and the column scrolls (ScrollBarFade) once it is taller
 ## than the room the host gives it (fit_height).
 
-## A token row was pressed: the host centres the camera on `token` and pulses it.
+## A token row was pressed: the host centers the camera on `token` and pulses it.
 signal token_chosen(token: BoardToken)
 ## A token row's right click: the host opens the token's menu at `at` (screen pixels).
 signal menu_requested(token: BoardToken, at: Vector2)
@@ -251,14 +251,14 @@ func _draw_face(row: Button, token: BoardToken) -> void:
 	if not is_instance_valid(token):
 		return
 	var style := row.get_theme_stylebox(&"normal")
-	var centre := Vector2(style.get_margin(SIDE_LEFT) + FACE * 0.5, row.size.y * 0.5)
+	var center := Vector2(style.get_margin(SIDE_LEFT) + FACE * 0.5, row.size.y * 0.5)
 	var radius := FACE * 0.5
-	row.draw_circle(centre, radius, ThemeColors.of(self, ThemeColors.EDGE), true, -1.0, true)
+	row.draw_circle(center, radius, ThemeColors.of(self, ThemeColors.EDGE), true, -1.0, true)
 	var atlas: Texture2D = pictures.atlas() if pictures != null else null
 	var uv := pictures.uv_rect_of(token) if pictures != null else Rect2()
 	if atlas == null or not uv.has_area():
 		row.draw_circle(
-			centre, radius - 1.5, ThemeColors.of(self, ThemeColors.SURFACE_INSET), true, -1.0, true
+			center, radius - 1.5, ThemeColors.of(self, ThemeColors.SURFACE_INSET), true, -1.0, true
 		)
 		return
 	var points := PackedVector2Array()
@@ -266,7 +266,7 @@ func _draw_face(row: Button, token: BoardToken) -> void:
 	for i in FACE_POINTS:
 		var turn := TAU * float(i) / float(FACE_POINTS)
 		var unit := Vector2(cos(turn), sin(turn))
-		points.append(centre + unit * (radius - 1.5))
+		points.append(center + unit * (radius - 1.5))
 		uvs.append(uv.position + (unit * 0.5 + Vector2(0.5, 0.5)) * uv.size)
 	row.draw_polygon(points, PackedColorArray([Color.WHITE]), uvs, atlas)
 

@@ -10,7 +10,7 @@ extends RefCounted
 ## soft profile the mask brushes use, so a raised hill has no crease at its rim.
 ##
 ## Tiers. TIER (up) and TIER_CUT (down) do not use a weight: they build a shape. Each sample
-## remembers how far inside the brush the stroke has reached it (its inset, metres from the
+## remembers how far inside the brush the stroke has reached it (its inset, meters from the
 ## ring's edge, the largest over all dabs), and its goal is tier_goal() of its height when
 ## the stroke began, the stroke's target (a whole tier, k * tier_height_m) and that inset:
 ## the cliff profile the user chose, a steep face at the ring's edge (TIER_FACE_DEG, steeper
@@ -33,13 +33,13 @@ extends RefCounted
 ## adaptive quad diagonal was measured too and only fixes the exact 45 degree faces. The
 ## profile is exact (closed form, second antiderivatives) and ends exactly on the target, so
 ## tops stay exact. HeightStroke measures the inset from TIER_SOFTEN_M outside the ring, so
-## the face stands where the sharp one did (centred half a face inside the ring), its toe
+## the face stands where the sharp one did (centered half a face inside the ring), its toe
 ## eases out up to TIER_SOFTEN_M past the ring, and the flat top starts TIER_SOFTEN_M further
 ## in than the sharp profile's.
 ##
 ## Exposure. Like the mask brushes, a dab carries `seconds` of exposure (the frame's time
 ## times flow times BrushTool's dwell gain). Raise and lower are linear in it
-## (raise_speed() metres per second at full weight), so a held brush keeps building. Smooth,
+## (raise_speed() meters per second at full weight), so a held brush keeps building. Smooth,
 ## flatten and tier approach their goal by MaskBrush.amount() = 1 - exp(-rate * weight *
 ## seconds) of the remaining way: frame-rate independent, and they never overshoot (a tier
 ## at full weight, so it rises in a fraction of a second and snaps onto its goal within
@@ -55,7 +55,7 @@ const FLATTEN := 3
 const TIER := 4
 const TIER_CUT := 5
 
-## Metres per second of exposure at full weight for raise and lower, per metre of brush
+## Meters per second of exposure at full weight for raise and lower, per meter of brush
 ## radius (at least RAISE_MIN_M_PER_S): a hill keeps its proportions whatever the brush
 ## size, so a few seconds of dwell make a rounded hill about half as high as it is wide
 ## rather than a spire (P3-5 look pass: a flat 1.5 m/s turned a 5 m brush held for 3 s into
@@ -76,7 +76,7 @@ const SMOOTH_KERNEL_FRACTION := 0.35
 ## steps) read 63 at the 0.25 m spacing, past TerrainRules.CLIFF_END_DEG (full rock)
 ## (test_tier_face_is_rock_at_the_default_spacing).
 const TIER_FACE_DEG := 74.0
-## The sharp face is never narrower than this (metres), for small rises.
+## The sharp face is never narrower than this (meters), for small rises.
 const TIER_MIN_FACE_M := 0.3
 ## The rounded lip: how far below the top the face ends, and over what width the shoulder
 ## rounds up to the top (an ease-out, flat at the top). At most TIER_LIP_SHARE of the rise.
@@ -85,7 +85,7 @@ const TIER_MIN_FACE_M := 0.3
 const TIER_LIP_M := 0.25
 const TIER_LIP_WIDTH_M := 0.5
 const TIER_LIP_SHARE := 0.3
-## Half-width (metres) of the tent the sharp profile is averaged over (see the header): two
+## Half-width (meters) of the tent the sharp profile is averaged over (see the header): two
 ## sample steps at the default spacing. Wider lowers the teeth further (0.6: 0.057 m) at the
 ## cost of the face's steepness (63 degrees) and 0.2 m of top.
 const TIER_SOFTEN_M := 0.5
@@ -108,14 +108,14 @@ static func is_tier(op: int) -> bool:
 	return op == TIER or op == TIER_CUT
 
 
-## Horizontal width (metres) of a tier face that rises `rise` metres: TIER_FACE_DEG, never
+## Horizontal width (meters) of a tier face that rises `rise` meters: TIER_FACE_DEG, never
 ## narrower than TIER_MIN_FACE_M.
 static func tier_face_width(rise: float) -> float:
 	return maxf(TIER_MIN_FACE_M, absf(rise) / tan(deg_to_rad(TIER_FACE_DEG)))
 
 
 ## How far from the profile's start (TIER_SOFTEN_M outside the ring, see HeightStroke) a
-## tier of `rise` metres reaches its flat top: the sharp profile's face and lip plus the
+## tier of `rise` meters reaches its flat top: the sharp profile's face and lip plus the
 ## soft profile's tent on both sides.
 static func tier_span(rise: float) -> float:
 	var lip := minf(TIER_LIP_M, absf(rise) * TIER_LIP_SHARE)
@@ -123,7 +123,7 @@ static func tier_span(rise: float) -> float:
 
 
 ## The height a tier stroke gives a sample that stood at `start` when the stroke began, for
-## a stroke toward `target`, the stroke having reached `inset` metres inside the profile's
+## a stroke toward `target`, the stroke having reached `inset` meters inside the profile's
 ## start (<= 0: not reached; HeightStroke starts it TIER_SOFTEN_M outside the ring). Raising
 ## (target above start): the face rises from the start to
 ## TIER_LIP_M below the target, the lip rounds up to the target, then the top is flat.
@@ -148,7 +148,7 @@ static func tier_goal(start: float, target: float, inset: float) -> float:
 ## The sharp raising profile (0 up to the foot at x = 0, a linear face of width `face` up
 ## to rise - lip, the lip's ease-out over `lip_width` (a tier's TIER_LIP_WIDTH_M; a
 ## waterfall's harder lip, WaterCarve.fall_profile, passes its own), then `rise`) averaged
-## over the tent of half-width TIER_SOFTEN_M centred on `x`: the second difference of its
+## over the tent of half-width TIER_SOFTEN_M centered on `x`: the second difference of its
 ## second antiderivative (_tier_g2) over the tent's half-width. 0 left of -TIER_SOFTEN_M,
 ## exactly `rise` right of the sharp top plus TIER_SOFTEN_M, monotonic and C1 between.
 static func soft_tier_offset(
@@ -221,16 +221,16 @@ static func tier_target_level(
 	return ceili(press / tier_m)
 
 
-## Whether any sample of `doc` within `radius` metres of document XZ `centre` lies clearly
+## Whether any sample of `doc` within `radius` meters of document XZ `center` lies clearly
 ## below (x = 1) or above (y = 1) `level_height`: more than half a tier (`tier_m`) away, so
 ## a tier's own lip and slight unevenness do not count.
-static func tier_neighbours(
-	doc: MapDocument, centre: Vector2, radius: float, level_height: float, tier_m: float
+static func tier_neighbors(
+	doc: MapDocument, center: Vector2, radius: float, level_height: float, tier_m: float
 ) -> Vector2i:
 	var found := Vector2i.ZERO
 	if doc.heights.size() != doc.sample_count():
 		return found
-	var rect := MaskBrush.capsule_rect(doc, centre, centre, radius)
+	var rect := MaskBrush.capsule_rect(doc, center, center, radius)
 	var low := level_height - tier_m * 0.5
 	var high := level_height + tier_m * 0.5
 	var origin := -doc.extent_m() * 0.5
@@ -238,9 +238,9 @@ static func tier_neighbours(
 	var width := doc.samples_x()
 	var radius_sq := radius * radius
 	for z in range(rect.position.y, rect.end.y):
-		var dz := origin.y + z * step.y - centre.y
+		var dz := origin.y + z * step.y - center.y
 		for x in range(rect.position.x, rect.end.x):
-			var dx := origin.x + x * step.x - centre.x
+			var dx := origin.x + x * step.x - center.x
 			if dx * dx + dz * dz >= radius_sq:
 				continue
 			var h := doc.heights[z * width + x]
@@ -258,7 +258,7 @@ static func clamp_height(height: float) -> float:
 	return clampf(height, -MapDocument.MAX_ABS_HEIGHT_M, MapDocument.MAX_ABS_HEIGHT_M)
 
 
-## Metres per second a raise or lower of brush radius `radius` (metres) moves the ground at
+## Meters per second a raise or lower of brush radius `radius` (meters) moves the ground at
 ## full weight: RAISE_PER_RADIUS x radius, at least RAISE_MIN_M_PER_S.
 static func raise_speed(radius: float) -> float:
 	return maxf(RAISE_MIN_M_PER_S, RAISE_PER_RADIUS * radius)

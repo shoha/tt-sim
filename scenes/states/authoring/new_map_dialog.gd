@@ -55,7 +55,7 @@ const LANDFORM_TILE_SIZE := Vector2(80, 56)
 const LANDFORM_PREFIX := "landform_"
 const SIZE_HINTS := {
 	100: "20 x 20 squares: a skirmish",
-	150: "30 x 30 squares: room to manoeuvre",
+	150: "30 x 30 squares: room to maneuver",
 	200: "40 x 40 squares: a whole battlefield",
 }
 

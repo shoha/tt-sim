@@ -83,7 +83,7 @@ func setup(designer: BiomeDesignerSession) -> void:
 	_look_button.toggle_mode = true
 	_look_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_look_button.tooltip_text = (
-		"The ground look editor: the colour zones, the painted light, the grass masses and the "
+		"The ground look editor: the color zones, the painted light, the grass masses and the "
 		+ "rims, shown on the map as you edit."
 	)
 	_look_button.toggled.connect(func(_on: bool) -> void: look_requested.emit())

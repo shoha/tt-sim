@@ -25,7 +25,7 @@ const Contrast := preload("res://tools/render_jobs/probes/ui_contrast.gd")
 const LAYER_NAME := "UiGallery"
 const LAYER := 120
 ## The desk's wood under the mock's light (mid_mix_desk.gd; tests/unit/test_inset_field.gd): its
-## lightest value, and the lit grain. Measurement backdrops, not UI colours.
+## lightest value, and the lit grain. Measurement backdrops, not UI colors.
 const WOOD_LIGHT := Color("#D0A46E")
 const WOOD_LIT := Color("#C8915E")
 const ALL_STATES: Array[String] = [
@@ -378,7 +378,7 @@ static func _desk_extras_row(rows: VBoxContainer, tag: String) -> void:
 
 static func _choice_row(rows: VBoxContainer, tag: String) -> void:
 	var row := _row(rows, "Tabs, segments")
-	# Labelled in order (round 4): tabs rest, picked, press; segments picked, hover, focus, press.
+	# Labeled in order (round 4): tabs rest, picked, press; segments picked, hover, focus, press.
 	_caption(row, "rest picked press")
 	var tabs := TabPebbles.new()
 	row.add_child(tabs)
@@ -846,7 +846,7 @@ static func _register_ring(control: Control, name: String, focus: bool, judged :
 	)
 
 
-## An icon button's glyph (its icon box, centred) against the button's own top middle.
+## An icon button's glyph (its icon box, centered) against the button's own top middle.
 static func _register_icon(button: IconButton, name: String) -> void:
 	Contrast.add(
 		button,

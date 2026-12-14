@@ -12,7 +12,7 @@ extends RefCounted
 ##   season_density {season, size_class, scale}   a season's class density scale.
 ##   target {season}                   where the ground strip and the look editor write.
 ##   look {season, group, key, value}  one ground look field (number or JSON array text).
-##   look_color {season, index, hex}   a zone colour from sRGB hex text.
+##   look_color {season, index, hex}   a zone color from sRGB hex text.
 ##   look_add                          gives the biome a default ground look.
 ##   look_open {on}                    shows the look editor in the inspector's place.
 ##   compare {kind, season, library, biome}   the A/B view against saved / season / biome.
@@ -177,7 +177,7 @@ static func _state(controller: AuthoringController, session: BiomeDesignerSessio
 	)
 	var look := PaletteLibrary.ground_look(session.runtime_biome_id())
 	if not look.is_empty():
-		lines.append("palette look colours %s" % JSON.stringify(look["zones"]["colors_linear"]))
+		lines.append("palette look colors %s" % JSON.stringify(look["zones"]["colors_linear"]))
 	var slots := {}
 	for value in doc.biome_slots:
 		slots[value] = int(slots.get(value, 0)) + 1

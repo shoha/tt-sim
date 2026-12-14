@@ -20,7 +20,7 @@ extends CanvasLayer
 ##
 ## One scrim (docs/UI_TASTE.md G1): a panel opened over a live panel whose ColorRect is a
 ## Scrim (a confirmation over the pause menu, the picker over it) lays no scrim of its own,
-## since a second one darkened the sheet below to grey-mauve. It stands on the scrim already
+## since a second one darkened the sheet below to gray-mauve. It stands on the scrim already
 ## there and takes the place of the sheet below, which fades out (cover) and comes back, with
 ## its focus, as the panel over it closes.
 

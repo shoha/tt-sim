@@ -22,12 +22,12 @@ The model, per sequence (a closed loop of DRAWINGS drawings, 12 a second):
     a notch opens), ride the flow up 2-3 body heights, turn, shrink and cool to red;
   - sparks are particles moved by the velocity, drawn as short chunky ovals (2-3 texels) along it,
     so they survive the default zoom.
-The colour is baked as one heat value (seconds-like): the age, the tag, a carried patch noise and,
-for old material, the depth inside its piece (an orange centre, a red edge). So orange and red
+The color is baked as one heat value (seconds-like): the age, the tag, a carried patch noise and,
+for old material, the depth inside its piece (an orange center, a red edge). So orange and red
 come as patches, tips and pieces, never as an even rim. The loop closes by blending the last BLEND
 drawings' fields into the first ones before anything is thresholded, so the seam is a short morph.
 
-Each layer stores what the draw thresholds, not colours: R the flame field (0.5 at the edge),
+Each layer stores what the draw thresholds, not colors: R the flame field (0.5 at the edge),
 G the heat (0..HEAT_MAX), B the sparks, A a soft halo (about a quarter of the flame's width round
 it). After the sequences the book holds one tear layer: a tiling pattern of straight creases and
 upward spikes in R and G that the draw fetches at a few times the book's resolution and adds to the
@@ -122,8 +122,8 @@ P = dict(
     old_from=0.22,
 )
 
-# The heat (the colour's input, seconds-like): the age, plus a cooler tag's offset and stretch, a
-# carried patch noise once the material has left the base, and an old piece's centre made hotter
+# The heat (the color's input, seconds-like): the age, plus a cooler tag's offset and stretch, a
+# carried patch noise once the material has left the base, and an old piece's center made hotter
 # by its depth inside the piece.
 HEAT = dict(tag_add=0.1, tag_mul=1.5, patch=0.14, patch_from=0.08, piece_core=0.14)
 
@@ -192,7 +192,7 @@ class Emitter:
         self.cx = NX * 0.5 + rng.uniform(-0.05, 0.05) * width
         self.rx = width * 0.5
         self.ry = self.rx * rng.uniform(0.5, 0.75)
-        # The base's centre near the tile's bottom: a little of it lies below the tile, so its
+        # The base's center near the tile's bottom: a little of it lies below the tile, so its
         # foot is one broad round bottom the draw's soft foot fades out.
         self.cy = self.ry * rng.uniform(0.6, 0.85)
         self.skew = rng.uniform(-0.35, 0.35)
@@ -289,7 +289,7 @@ class Sim:
         self.f = np.maximum(self.f, strength)
         self.temp = np.maximum(self.temp, profile * (0.55 + 0.45 * strength))
         self.g *= 1.0 - profile
-        # The tag broken by the carried noise, so no inlet shape shows in the colour.
+        # The tag broken by the carried noise, so no inlet shape shows in the color.
         self.h = self.h * (1.0 - profile) + tag * (0.92 + 0.2 * src)
         self.noise = self.noise * (1.0 - profile) + src * profile
         self.holes = self.holes * (1.0 - profile) + holes * profile
@@ -606,7 +606,7 @@ def encode(snap):
     sa = blur(heat * weight, 12, 2)
     sw = blur(weight, 12, 2)
     heat = np.where(weight > 0, heat, np.where(sw > 1e-3, sa / np.maximum(sw, 1e-4), HEAT_MAX))
-    # An old piece or tip is hotter in its middle: an orange centre, a red edge.
+    # An old piece or tip is hotter in its middle: an orange center, a red edge.
     depth = np.clip((blur((field > EDGE).astype(np.float32), 2, 2) - 0.35) / 0.5, 0.0, 1.0)
     old = np.clip((heat - 0.12) / 0.12, 0.0, 1.0)
     heat = heat - HEAT["piece_core"] * depth * old
@@ -695,7 +695,7 @@ FOOT_RAG = 0.14
 TEAR_SCALE = 2.5
 TEAR_AMP = (0.1, 0.22)
 TEAR_HEAT = 0.03
-# The draw's linear colours, put through the sRGB curve for the preview.
+# The draw's linear colors, put through the sRGB curve for the preview.
 COLS = (
     np.array(
         [
@@ -715,7 +715,7 @@ HALO = np.array([1.0, 0.3, 0.045], np.float32) ** (1.0 / 2.2)
 
 
 def upscale(a, k):
-    """Bilinear upscale of an (h, w, c) array by k (texel centres kept, edges clamped)."""
+    """Bilinear upscale of an (h, w, c) array by k (texel centers kept, edges clamped)."""
     h, w = a.shape[:2]
     ys = np.clip((np.arange(h * k) + 0.5) / k - 0.5, 0.0, h - 1.001)
     xs = np.clip((np.arange(w * k) + 0.5) / k - 0.5, 0.0, w - 1.001)
@@ -754,11 +754,11 @@ def preview(layer, tear=None, k=1):
     band = np.zeros(heat.shape, np.int32)
     for s in STOPS:
         band += heat > s
-    colour = COLS[band]
+    color = COLS[band]
     halo_a = np.clip((a[..., 3] - 0.08) / 0.92, 0.0, 1.0) ** 1.5
     halo = halo_a[..., None] * HALO * 0.5 * (1 - shape[..., None])
     spark = a[..., 2, None]
-    out = BG * (1 - shape[..., None]) + colour * shape[..., None] + halo
+    out = BG * (1 - shape[..., None]) + color * shape[..., None] + halo
     out = out * (1 - spark) + SPARK * spark
     return np.clip(out * 255.0, 0, 255).astype(np.uint8)
 

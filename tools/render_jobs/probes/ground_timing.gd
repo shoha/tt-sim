@@ -12,7 +12,7 @@ extends RefCounted
 ## - `cleanup`: deletes every `_timing_` level folder, and nothing else.
 ## - `sweep` (`name`, `configs`, `shared`, `settle` default 1.5, `s` default 4): inserts into the
 ##   driver, after this step, per config: `state` with `shared` merged under the config, a
-##   `settle` wait, perf.gd `info` and a perf.gd `start` / `stop` window of `s` seconds, labelled
+##   `settle` wait, perf.gd `info` and a perf.gd `start` / `stop` window of `s` seconds, labeled
 ##   "<name> <config label>". A config with `"head": true` is skipped on the base build.
 ## - `state` (`scatter`, `look`, `tuft`, `code`, `base`, `std`, `skirt`): sets a configuration,
 ##   each field optional (absent keeps it). `std` / `skirt` (`on` / `off`) are perf.gd's

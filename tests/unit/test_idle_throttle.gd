@@ -35,7 +35,7 @@ func test_the_policy_caps_only_a_window_in_the_background() -> void:
 	assert_eq(
 		IdleThrottle.cap_for(true, true, true, false),
 		IdleThrottle.MINIMIZED_FPS,
-		"minimised without a focus change (a script minimise) still gets the minimised cap"
+		"minimized without a focus change (a script minimize) still gets the minimized cap"
 	)
 	assert_eq(IdleThrottle.UNFOCUSED_FPS, 15)
 	assert_eq(IdleThrottle.MINIMIZED_FPS, 5)
@@ -115,7 +115,7 @@ func test_a_lower_player_cap_stands_in_the_background() -> void:
 	assert_eq(Engine.max_fps, 10)
 
 
-func test_minimised_takes_the_lower_cap_and_switching_off_releases() -> void:
+func test_minimized_takes_the_lower_cap_and_switching_off_releases() -> void:
 	IdleThrottle.focused = false
 	IdleThrottle.minimized = true
 	IdleThrottle.reapply()

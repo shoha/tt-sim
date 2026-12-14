@@ -596,7 +596,7 @@
 				"charred": false,
 				"water": "bank"
 			},
-			"keep_colour": true,
+			"keep_color": true,
 			"key": "fern",
 			"near": [],
 			"pattern": {
@@ -772,7 +772,7 @@
 				"charred": false,
 				"water": ""
 			},
-			"keep_colour": true,
+			"keep_color": true,
 			"key": "bromeliad",
 			"near": [],
 			"pattern": {
@@ -1102,7 +1102,7 @@
 				"charred": false,
 				"water": ""
 			},
-			"keep_colour": true,
+			"keep_color": true,
 			"key": "sprig",
 			"near": [],
 			"pattern": {

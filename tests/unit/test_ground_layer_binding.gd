@@ -123,7 +123,7 @@ func test_tint_tables_tint_biome_grounds_and_built_paint_without_a_slot_limit() 
 	var per_layer: PackedVector4Array = tables.layer
 	assert_eq(per_layer.size(), GroundLayers.MAX_LAYERS)
 	assert_eq(per_layer[20], Vector4(0.5, 0.25, 0.1, GroundBroadTint.TRAMPLE_WEIGHT))
-	assert_eq(per_layer[3], Vector4(0.2, 0.4, 0.1, 0.0), "a ground: its colour, no paint weight")
+	assert_eq(per_layer[3], Vector4(0.2, 0.4, 0.1, 0.0), "a ground: its color, no paint weight")
 
 
 func test_padded_tiles_fill_the_shader_array() -> void:

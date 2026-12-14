@@ -134,7 +134,7 @@ static void path_arms(const PathL &p, const std::vector<int> &ext, double x, dou
 
 /// The height over ground h where two or more stretches of `p` are in reach: each stretch's share is
 /// its inverse distance from its tread's edge (faded out over the last PATH_BANK_FADE of its reach),
-/// normalised and eased by a smoothstep; each stretch's own result is its tread eased onto the ground
+/// normalized and eased by a smoothstep; each stretch's own result is its tread eased onto the ground
 /// by its shoulder, and the shares blend those. Between two treads the bank runs from one tread's
 /// edge to the other's, flat at both, and where the gap is wider than two shoulders the ground
 /// shows between them.

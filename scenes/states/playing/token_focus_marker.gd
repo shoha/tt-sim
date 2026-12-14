@@ -62,13 +62,13 @@ func is_marking(token: BoardToken) -> bool:
 	return token != null and (token == _selected or token == _hovered)
 
 
-## The ring's radius in metres for a footprint of `radius`: a little wider than the token so the
+## The ring's radius in meters for a footprint of `radius`: a little wider than the token so the
 ## chalk lies on the ground around it. Pure.
 static func ring_radius(radius: float) -> float:
 	return maxf(radius, 0.3) * 1.2 + 0.12
 
 
-## The pin head's centre for a token whose top projects to `top` on a canvas of `canvas`: above
+## The pin head's center for a token whose top projects to `top` on a canvas of `canvas`: above
 ## the token, held inside the canvas (EDGE_MARGIN) so a token off screen still shows its pin at
 ## the nearest edge. Pure.
 static func head_position(top: Vector2, canvas: Vector2) -> Vector2:
@@ -145,12 +145,12 @@ func _draw_token(token: BoardToken) -> void:
 	_draw_pin(token, head, top if held else Vector2.INF, ink, chalk)
 
 
-## The ring around `centre` on the ground, projected; empty when part of it is behind the camera.
-func _ring_points(camera: Camera3D, centre: Vector3, radius: float) -> PackedVector2Array:
+## The ring around `center` on the ground, projected; empty when part of it is behind the camera.
+func _ring_points(camera: Camera3D, center: Vector3, radius: float) -> PackedVector2Array:
 	var points := PackedVector2Array()
 	for i in RING_POINTS + 1:
 		var angle := TAU * float(i) / float(RING_POINTS)
-		var world := centre + Vector3(cos(angle), 0.0, sin(angle)) * radius
+		var world := center + Vector3(cos(angle), 0.0, sin(angle)) * radius
 		if camera.is_position_behind(world):
 			return PackedVector2Array()
 		points.append(camera.unproject_position(world))
@@ -190,7 +190,7 @@ func _draw_pin(token: BoardToken, head: Vector2, tip: Vector2, ink: Color, chalk
 	draw_colored_polygon(points, Color.WHITE, uvs, pictures.atlas())
 
 
-## The token's footprint relative to its body: the ground (`base`) and top heights in metres and
+## The token's footprint relative to its body: the ground (`base`) and top heights in meters and
 ## the horizontal radius, from its meshes, read when the token is marked (set_selected and
 ## set_hovered forget the last reading).
 func _extent_of(token: BoardToken) -> Dictionary:

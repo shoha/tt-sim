@@ -16,12 +16,12 @@ extends RefCounted
 ## bedded ABUTMENT_BURY_M under the lowest ground beneath it (so it reaches the bed where the
 ## bank drops), its cap DECK_THICK_M under the deck. Between the abutment faces the barrel: a
 ## segmental intrados (the underside, a parabola from the springing SPRING_DROP_M below each
-## cap to the crown BARREL_THICK_M under the deck at the arch's centre, faceted BARREL_SEGMENTS
+## cap to the crown BARREL_THICK_M under the deck at the arch's center, faceted BARREL_SEGMENTS
 ## along and BARREL_ACROSS across), spandrel walls rising from it to the deck on both sides, and
 ## the stone lip at deck level outside the parapets. Over PIER_MIN_SPAN_M the barrel is two
 ## arches on a pier PIER_W_M thick at mid-span, from the bed to the springing (the deck stays
 ## one deck_y curve; the pier wears cutwater noses and a cap course). On top: a paved deck
-## slab between the parapets (its own mesh, the biome's paving surface mapped in world metres
+## slab between the parapets (its own mesh, the biome's paving surface mapped in world meters
 ## along and across, AuthoredCrossings), and a parapet along each edge PARAPET_INSET_M in from
 ## the deck edge, PARAPET_W_M thick and PARAPET_H_M high with a course of coping stones on top
 ## overhanging COPING_OVERHANG_M. The parapet copings, the lip and the abutment caps face up,
@@ -29,7 +29,7 @@ extends RefCounted
 ## the stones' tops, each coping stone and cap half decided as one by a moss key in its UVs;
 ## the walls and the intrados never take it.
 ##
-## Vertex colours shade the stone: the intrados darkest and cool, the ring of voussoirs along
+## Vertex colors shade the stone: the intrados darkest and cool, the ring of voussoirs along
 ## it on each spandrel light, the wall above graded up to the deck, every facet jittered
 ## SHADE_JITTER; masonry near the water and an abutment's or the pier's foot below the water
 ## level (plus WET_ABOVE_M) is darkened like a stepping stone's root. Winding is clockwise
@@ -77,8 +77,8 @@ const PAVING_JITTER := 0.03
 ## COPING_GAP_M gap between them showing the wall's top as a dark joint, each stone shaded
 ## with COPING_SHADE_JITTER (more than a wall facet) so the course reads hand-laid. Each
 ## stone carries one moss key (AuthoredCrossings.is_moss reads a keyed facet's position from
-## its UV, which the triplanar stone ignores), thrown MOSS_KEY_THROW_M from its centre, so a
-## stone is moss or rock as a whole and apart from its neighbours: patches along the course.
+## its UV, which the triplanar stone ignores), thrown MOSS_KEY_THROW_M from its center, so a
+## stone is moss or rock as a whole and apart from its neighbors: patches along the course.
 const COPING_STONE_M := 0.55
 const COPING_JOINT_JITTER_M := 0.06
 const COPING_GAP_M := 0.035
@@ -89,17 +89,17 @@ const MOSS_KEY_THROW_M := 7.0
 ## RING_SHADE jittered RING_JITTER per stone so the ring reads as blocks. The wall above it
 ## shades from WALL_LOW_SHADE at the ring up to WALL_SHADE at the deck, and any masonry within
 ## DAMP_M over the water (past WET_ABOVE_M) darkens toward WET_SHADE (P4d-4: the walls read as
-## one flat grey).
+## one flat gray).
 const RING_M := 0.28
 const RING_SHADE := 1.0
 const RING_JITTER := 0.09
 const WALL_LOW_SHADE := 0.74
 const DAMP_M := 0.3
-## Casts on the masonry (vertex colours only darken, so each lowers the other channels a
+## Casts on the masonry (vertex colors only darken, so each lowers the other channels a
 ## little): sunlit stone a touch warm, the barrel's underside and wet feet cool.
 const WARM := Color(1.0, 0.975, 0.93)
 const COOL := Color(0.9, 0.95, 1.0)
-## The pier (P4d-4: a plain block read as one grey slab): cutwater noses PIER_NOSE_M long past
+## The pier (P4d-4: a plain block read as one gray slab): cutwater noses PIER_NOSE_M long past
 ## the deck's width on both sides, and a cap course PIER_CAP_H_M high overhanging the shaft
 ## PIER_CAP_OVERHANG_M all round, under the two arches' springing.
 const PIER_NOSE_M := 0.55
@@ -112,7 +112,7 @@ static func has_pier(crossing: Crossing) -> bool:
 	return crossing.span_m() > PIER_MIN_SPAN_M
 
 
-## Where the arch's parts stand along `crossing` (u in metres from the start anchor, heights in
+## Where the arch's parts stand along `crossing` (u in meters from the start anchor, heights in
 ## map Y): {"span", "face_a" / "face_b" (the abutments' inner faces), "cap_a" / "cap_b" (the
 ## abutment caps' tops), "pier" (bool), "pier_u0" / "pier_u1" / "pier_cap" (with a pier),
 ## "arches": [{"u0", "u1", "spring0", "spring1", "crown"} per barrel]}. The pier's cap is the
@@ -160,7 +160,7 @@ static func intrados_at(lay: Dictionary, u: float) -> float:
 
 
 ## Fills `stone` (the masonry: abutments, barrel, spandrels, lip, pier, parapets) and `paving`
-## (the deck slab, UVs in world metres along and across the deck) for `crossing` over `doc`.
+## (the deck slab, UVs in world meters along and across the deck) for `crossing` over `doc`.
 static func build(
 	doc: MapDocument,
 	crossing: Crossing,
@@ -272,7 +272,7 @@ static func build(
 					Vector3.DOWN,
 					_shade(INTRADOS_SHADE, rng, COOL)
 				)
-		# The paving between the parapets, mapped in metres.
+		# The paving between the parapets, mapped in meters.
 		var tone := PAVING_SHADE + rng.randf_range(-PAVING_JITTER, PAVING_JITTER)
 		_facet(
 			paving,
@@ -327,8 +327,8 @@ static func build(
 static func _arch(
 	levels: Vector3, span: float, u0: float, u1: float, spring0: float, spring1: float
 ) -> Dictionary:
-	var centre := (u0 + u1) * 0.5
-	var crown := CrossingGeometry.deck_y(levels, centre / span) - BARREL_THICK_M
+	var center := (u0 + u1) * 0.5
+	var crown := CrossingGeometry.deck_y(levels, center / span) - BARREL_THICK_M
 	crown = maxf(crown, maxf(spring0, spring1) + 0.05)
 	return {"u0": u0, "u1": u1, "spring0": spring0, "spring1": spring1, "crown": crown}
 
@@ -541,7 +541,7 @@ static func _coping_joints(span: float, rng: RandomNumberGenerator) -> PackedFlo
 
 
 ## A moss key for a facet at (`u`, `v`) of `crossing`: its map XZ thrown MOSS_KEY_THROW_M
-## either way, so AuthoredCrossings.is_moss decides it apart from its neighbours.
+## either way, so AuthoredCrossings.is_moss decides it apart from its neighbors.
 static func _thrown_key(
 	crossing: Crossing, u: float, v: float, rng: RandomNumberGenerator
 ) -> Vector2:
@@ -734,7 +734,7 @@ static func _block(
 
 ## One flat facet from four corners in the crossing's frame (u, v, y), facing the side of
 ## `outward`; `uv` per corner, or none (triplanar stone), in which case `key` fills the UVs
-## (a moss key, AuthoredCrossings.is_moss; zero: none); `corners` colours each corner over
+## (a moss key, AuthoredCrossings.is_moss; zero: none); `corners` colors each corner over
 ## `color`.
 static func _facet(
 	mesh: CrossingGeometry._Mesh,

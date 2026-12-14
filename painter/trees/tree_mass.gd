@@ -1,12 +1,12 @@
 class_name PainterTreeMass
 extends RefCounted
 ## One semantic mass: the only thing a generator emits. The painter turns it into a block-in
-## mesh and brush strokes; it carries no colour, only a role.
+## mesh and brush strokes; it carries no color, only a role.
 ##
 ## Shapes (local space, before `xform`):
-##   ELLIPSOID  centred on the origin, radii = size
+##   ELLIPSOID  centered on the origin, radii = size
 ##   CAPSULE    a tapered trunk along +Y from 0 to size.y, base radius size.x, params.taper
-##   BOX        base-centred: x and z span +-size/2, y spans 0..size.y
+##   BOX        base-centered: x and z span +-size/2, y spans 0..size.y
 ##              params.no_caps skips top and bottom, params.top_only keeps only the top
 ##   PRISM      a roof on a size.x by size.z base, ridge along X at height size.y;
 ##              params.hip (0..1) shortens the ridge from both ends (0 = gable, >0 = hipped)

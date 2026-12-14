@@ -8,7 +8,7 @@
 //               which sphere of the instance
 //   kind10 = 1  a block of four-sided tube segments, one per strand segment: UV (angle 0..1,
 //               which end), UV2.x which segment of the instance. A ring's tangent is that of its
-//               point in the whole strand, so neighbouring segments meet without a crack.
+//               point in the whole strand, so neighboring segments meet without a crack.
 // Instance: the tree's transform, INSTANCE_CUSTOM (tree row, first unit of this instance).
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
@@ -47,7 +47,7 @@ uniform float fix11 = 0.0;
 //   1  a willow's strand mass (ellipsoid flag 512) tapers to a hem
 //   4  BARK: the role's mark is drawn as the limb's own pattern, in (length along, angle round)
 //      of the limb, so it turns with the trunk and never leaves its outline: dashes across
-//      (mark-turn: birch, with a dark fissured foot), plates (mark-brush block: pine, grey-brown
+//      (mark-turn: birch, with a dark fissured foot), plates (mark-brush block: pine, gray-brown
 //      and fissured below, orange and nearly smooth above a line set by the crown's base),
 //      furrows along the grain (the rest). Far views get fewer, larger marks.
 uniform float fix12 = 0.0;
@@ -55,7 +55,7 @@ uniform float fix12 = 0.0;
 //   1  a strand mass is a spindle: a point at the twig it hangs from, widest a fifth of the way
 //      down, a point at the hem, and bent by the vector in its texel 7 (out, then down)
 //   2  MOSS is a soft low patch on the shaded side of the foot of the stem (round 12: bands of
-//      leaf colour wherever a noise fell, at any height and on every limb)
+//      leaf color wherever a noise fell, at any height and on every limb)
 uniform float fix13 = 0.0;
 // painter-look-wood3: how far past its last node a strand that limbs leave from there runs on, in
 // its own widths (and how far into its parent a thick limb starts).
@@ -500,7 +500,7 @@ void vertex() {
 	v_inst = float(inst);
 	v_row = row_of(role, inst);
 	v_moss = t2.w;
-	// Colour noise and occlusion are looked up at the rest position: wind never makes them swim.
+	// Color noise and occlusion are looked up at the rest position: wind never makes them swim.
 	v_wp = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
 	v_height = v_wp.y - MODEL_MATRIX[3].y;
 	mat3 m3 = mat3(MODEL_MATRIX);
@@ -565,15 +565,15 @@ float e_lift_at(vec3 p, float near, float n_y, float spread) {
 	return 0.1 + 0.2 * step(0.44, m) + 0.2 * step(0.53, m) + 0.3 * step(0.63, m) * down;
 }
 
-// A bush's dab edge (painter-cost-stripes; see fragment()): the wobble's frequency per metre, its
+// A bush's dab edge (painter-cost-stripes; see fragment()): the wobble's frequency per meter, its
 // reach on the light's turn and on the snow cap's edge.
-// (painter-look-bushes 2: the wobble is a few big soft lobes, 1.8 per metre, so the lit plane and the
+// (painter-look-bushes 2: the wobble is a few big soft lobes, 1.8 per meter, so the lit plane and the
 // shade side meet in broad scallops, not mottle.)
 const float BUSH_DAB_F = 1.8;
 const float BUSH_DAB_JIT = 0.8;
 const float BUSH_SNOW_JIT = 0.9;
-// A bush's outline breaks into ragged lobes (its own reach and frequency per metre), and its foot
-// is ragged under BUSH_FOOT_H metres, so the pad is neither a perfect sphere nor a hard dark base.
+// A bush's outline breaks into ragged lobes (its own reach and frequency per meter), and its foot
+// is ragged under BUSH_FOOT_H meters, so the pad is neither a perfect sphere nor a hard dark base.
 const float BUSH_RIM_BREAK = 0.65;
 const float BUSH_RIM_F = 3.6;
 const float BUSH_FOOT_H = 0.22;
@@ -657,7 +657,7 @@ void fragment() {
 #endif
 	vec3 to_sun = -normalize(sun_dir);
 	// Round 19: a limb stroke. Its place across the limb (w_a, 1 = the grown edge), its length along
-	// (w_s, metres), its edge (wandering, in limb coordinates), the snow that stands over its up side,
+	// (w_s, meters), its edge (wandering, in limb coordinates), the snow that stands over its up side,
 	// its dry-brush breaks, and the round normal the place across stands for.
 	bool wood = v_form > 1.5;
 	float form19 = wood ? 0.0 : v_form;
@@ -769,7 +769,7 @@ void fragment() {
 	}
 	// tt-sim (painter-cost-stripes): a bush's clump is a small smooth pad, so its tone steps ran
 	// across it as straight parallel bands (striped beach balls). On a bush the wobble that breaks the
-	// steps is a dab's size (BUSH_DAB_F per metre), and as strong as a stroke's own tone jitter, so
+	// steps is a dab's size (BUSH_DAB_F per meter), and as strong as a stroke's own tone jitter, so
 	// light and shade meet in a scalloped, broken edge as the oak's strokes do; the same noise, no
 	// other fetch.
 	bool bush = foliage && v_bseed > 1.5;
@@ -858,7 +858,7 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, palette_at(min(t, 0.1) + v_value, row, variant) * mul, cast * 0.94);
 	}
 	if (wood && texelFetch(role_params, ivec2(int(row_of(0.0, int(v_inst + 0.5)) + 0.5), 6), 0).z > 0.5) {
-		// A bare tree's leaf colour is its twig colour: no moss patch in it.
+		// A bare tree's leaf color is its twig color: no moss patch in it.
 		moss13 = 0.0;
 	}
 	if (moss13 > 0.0) {
@@ -918,15 +918,15 @@ void fragment() {
 			m *= smoothstep(0.018, 0.04, r);
 		}
 		if (f_rp3.w > 0.0) {
-			// A pine: grey-brown below, orange above.
+			// A pine: gray-brown below, orange above.
 			float l = dot(ALBEDO, vec3(0.3, 0.59, 0.11));
-			vec3 grey = mix(vec3(l), ALBEDO, 0.3) * vec3(0.84, 0.82, 0.84);
-			ALBEDO = mix(grey, ALBEDO * vec3(1.07, 0.98, 0.93), up12);
+			vec3 gray = mix(vec3(l), ALBEDO, 0.3) * vec3(0.84, 0.82, 0.84);
+			ALBEDO = mix(gray, ALBEDO * vec3(1.07, 0.98, 0.93), up12);
 		}
 		ALBEDO *= mix(1.0, dark, m);
 	}
 	if (wood) {
-		// The twig manner: lighter and greyer (or the species' twig colour), one tone nearly.
+		// The twig manner: lighter and grayer (or the species' twig color), one tone nearly.
 		vec4 lf6 = texelFetch(role_params, ivec2(int(row_of(0.0, int(v_inst + 0.5)) + 0.5), 6), 0);
 		if (w_twig > 0.0 && (lf6.z > 0.5 || lf6.w > 0.0)) {
 			ALBEDO = mix(ALBEDO, palette_at(0.5 + (t - 0.5) * 0.6 + v_value, row_of(0.0, int(v_inst + 0.5)), 0.5), w_twig * twig_tone19 * (1.0 - smoothstep(3.0, 7.0, w_px)));
@@ -981,7 +981,7 @@ void fragment() {
 	ROUGHNESS = 1.0;
 #ifndef TREE_FAST
 	if (!g_sun) {
-		// The crown masses dissolve in bold world-space pieces (a slow noise, about half a metre),
+		// The crown masses dissolve in bold world-space pieces (a slow noise, about half a meter),
 		// a fine screen dither only softening each piece's rim: the plain dither read as a halftone
 		// grain over a token at a close zoom (painter-a2a3), a quarter share still dotted every
 		// rim (painter-a2a4). The wood stays through the canopy fades to ground the tree.
@@ -997,7 +997,7 @@ void fragment() {
 #endif
 }
 
-// The colour is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
+// The color is the palette's (ALBEDO, ambient off): the sun only steps the block-in into the cool
 // shade where a cast shadow falls on it (tree_cast; a building's, another crown's).
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {

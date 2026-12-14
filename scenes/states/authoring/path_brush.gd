@@ -25,16 +25,16 @@ const LABEL := "Path"
 const LAY_HUE := {"tint": ThemeColors.OCHRE_DEEP, "glow": ThemeColors.OCHRE_LIGHT}
 const MIN_WIDTH := 0.6
 const MAX_WIDTH := 6.0
-## Shift+wheel's step (metres a notch).
+## Shift+wheel's step (meters a notch).
 const WIDTH_STEP := 0.2
 ## The switch-off lay: capsules of half the width plus SOFT_EDGE_M, LAY_SECONDS of exposure each
-## per LAY_SPACING metres (the landform wash's 1.5 s covers fully).
+## per LAY_SPACING meters (the landform wash's 1.5 s covers fully).
 const SOFT_EDGE_M := 0.5
 const LAY_SECONDS := 1.5
 const LAY_SPACING := 0.5
 const MAX_LAY_DABS := 4096
 
-## The path's width (world metres).
+## The path's width (world meters).
 var width: float = 1.6
 ## The line being drawn (the line tool's gesture).
 var gesture := LineGesture.new()
@@ -63,7 +63,7 @@ static func stepped_width(from: float, steps: int) -> float:
 
 ## Lays `line` (world XZ) on `editor` and returns true when anything changed: a path primitive
 ## with the core on (or with `erase` the paths it touches removed), else a Paint stroke along it
-## (see the header). `width` is world metres.
+## (see the header). `width` is world meters.
 static func lay(
 	editor: AuthoringEditor,
 	line: PackedVector2Array,

@@ -13,7 +13,7 @@ extends LineEdit
 ## a well with nothing in it to press (round 4).
 
 const HEIGHT := 40.0
-## The magnifier: its lens's centre from the field's left and its radius.
+## The magnifier: its lens's center from the field's left and its radius.
 const LENS_X := 24.0
 const LENS_R := 6.0
 
@@ -24,7 +24,7 @@ const LENS_R := 6.0
 		queue_redraw()
 
 ## What was typed cannot be used (a room code that names no room): the rim turns the danger role.
-## The host says why in words beside it; the colour is never the only cue (C7).
+## The host says why in words beside it; the color is never the only cue (C7).
 @export var error: bool = false:
 	set(value):
 		error = value

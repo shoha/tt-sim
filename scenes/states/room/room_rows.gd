@@ -192,7 +192,7 @@ static func player_row(
 
 
 ## The selected map's download state for one player (`state`, RoomModel.download_state()),
-## an icon and a word (C7: never colour alone): the lake check and "Has it"; the lake download
+## an icon and a word (C7: never color alone): the lake check and "Has it"; the lake download
 ## arrow and "Getting it · 40%" while it comes; the soft arrow and "Waiting to get it" while it
 ## waits its turn, or "Gets it at the table" when this player is not fetching it; the circle
 ## off and "No longer has it" (the GM) or "Cannot get it" for a map gone from the GM's

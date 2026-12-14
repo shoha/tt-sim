@@ -44,7 +44,7 @@
 		"tile": "res://assets/skies/morning_tile.png"
 	},
 	"overcast": {
-		"description": "Flat grey overcast, shadowless and even",
+		"description": "Flat gray overcast, shadowless and even",
 		"energy": 0.739,
 		"panorama": "res://assets/skies/overcast.exr",
 		"preview": "res://assets/skies/overcast_preview.png",

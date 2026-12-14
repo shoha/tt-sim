@@ -14,11 +14,11 @@ const STREET_ROW_RECIPE := "res://procgen/recipes/street_row.json"
 ## What a row's seed has counted its kind as since before the building kind was removed (S8):
 ## kept so existing streets keep their buildings.
 const ROW_SEED_KIND := 3
-## The ground under a wall is sampled this far apart (metres) along its line for its cache key.
+## The ground under a wall is sampled this far apart (meters) along its line for its cache key.
 const KEY_STEP_M := 0.5
-## The width plants clear across a wall's side (its thickness and a margin), metres.
+## The width plants clear across a wall's side (its thickness and a margin), meters.
 const CLEAR_WIDTH_M := 0.7
-## How far past its setback a row's buildings reach (the deepest lot, with its roof), metres.
+## How far past its setback a row's buildings reach (the deepest lot, with its roof), meters.
 const ROW_REACH_M := 9.0
 ## Marks a wall with no top (no recipe, or nothing built).
 const NONE := -INF
@@ -37,10 +37,10 @@ const YARD_TAG := "/yard"
 ## How far past each facade line the street's corridor reaches, so a tree's trunk stands behind
 ## the houses and its crown does not hang over the street (a crown is 2 to 4 m wide).
 const STREET_CLEAR_EXTRA_M := 2.0
-## A stone wall's thickness at the foot (the stone_wall node's default; metres): its pad's width
+## A stone wall's thickness at the foot (the stone_wall node's default; meters): its pad's width
 ## on the terraforming core (TerraWallSync).
 const STONE_THICKNESS_M := 0.45
-## A fence's footprint across its line (the fence node's post width; metres).
+## A fence's footprint across its line (the fence node's post width; meters).
 const FENCE_THICKNESS_M := 0.1
 
 ## The manner record kinds snow_tops_of keeps.
@@ -48,8 +48,8 @@ const SNOW_TOP_KINDS: Array[String] = [
 	"roof_slope", "roof_part", "roof_flat", "roof_cone", "coping_line", "pad", "wall_face", "building"
 ]
 
-## True: a wall carries its courses in the masonry texture (MasonryTextures), the coping modelled,
-## a fraction of the triangles; false: modelled blocks. A static for comparing the two.
+## True: a wall carries its courses in the masonry texture (MasonryTextures), the coping modeled,
+## a fraction of the triangles; false: modeled blocks. A static for comparing the two.
 static var textured := true
 
 
@@ -72,7 +72,7 @@ static func recipe_path(kind: Wall.Kind) -> String:
 	return STONE_RECIPE
 
 
-## The thickness of `wall` at its foot (metres): STONE_THICKNESS_M or FENCE_THICKNESS_M; 0 for a
+## The thickness of `wall` at its foot (meters): STONE_THICKNESS_M or FENCE_THICKNESS_M; 0 for a
 ## row (a street has no footprint of its own).
 static func thickness_m(wall: Wall) -> float:
 	match wall.kind:
@@ -222,7 +222,7 @@ static func snow_tops_of(manner: Array, dropped: Dictionary) -> Array:
 
 ## A street's surfaces in `parts`, painted like a Structure (card S6): the roofs split off the
 ## planks into "roof" (found from each vertex's provenance path), and each lot given its own roof
-## tile colour and wall lean (StructurePaint), so a street and a structure wear one look. A lot
+## tile color and wall lean (StructurePaint), so a street and a structure wear one look. A lot
 ## that carries a `palette` (ProcgenRow.lot_palette, drawn from its species) is painted from it:
 ## its wall and roof tones are the base tones and its accents the trim (StructureLook.lot_hints);
 ## a lot without one keeps the global draw.
@@ -368,7 +368,7 @@ static func clear_bounds(wall: Wall) -> Rect2:
 	return wall.bounds().grow(1.0)
 
 
-## The corridor of street `wall` (a row) as one plank-like Crossing per segment of its centre
+## The corridor of street `wall` (a row) as one plank-like Crossing per segment of its center
 ## line, as wide as the two facade lines are apart (twice the setback, kept in `height_m`)
 ## plus STREET_CLEAR_EXTRA_M each side. The yards are cleared by the lots' own strips.
 static func street_corridor(wall: Wall) -> Array[Crossing]:

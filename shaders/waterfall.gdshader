@@ -13,26 +13,26 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
  * texture: the pool's refraction never sees a transparent curtain (probe b), and this pass
  * reads nothing but the depth prepass the water already pays for (probe c).
  *
- * The three kinds are told apart by COLOR.g (0 curtain, 0.5 ring, 1 mist; vertex colours are
+ * The three kinds are told apart by COLOR.g (0 curtain, 0.5 ring, 1 mist; vertex colors are
  * 8-bit, so the tests are against 0.25 and 0.75). The vertex layout is WaterFallMesh's header:
- *   curtain  UV (metres across, metres fallen), UV2 (fall height, pool level), COLOR.r the
+ *   curtain  UV (meters across, meters fallen), UV2 (fall height, pool level), COLOR.r the
  *            side edge fade, COLOR.a the fall's crest width over WIDTH_DECODE_M
  *            (WaterFallMesh.WIDTH_ENCODE_M); NORMAL the surface normal facing downstream.
- *   ring     UV (metres across, metres downstream) from its centre, UV2 (radius, pool level),
- *            COLOR.r 1 at the centre to 0 at the rim.
- *   mist     all four vertices at the puff's centre, UV the corner (0..1), UV2 the corner's
- *            offset in metres (camera right, up), COLOR.b the puff's seed.
+ *   ring     UV (meters across, meters downstream) from its center, UV2 (radius, pool level),
+ *            COLOR.r 1 at the center to 0 at the rim.
+ *   mist     all four vertices at the puff's center, UV the corner (0..1), UV2 the corner's
+ *            offset in meters (camera right, up), COLOR.b the puff's seed.
  *
  * The look (P4c-6b) is painterly: a handful of broad shapes, not fine noise. White water is
  * luminous white with a pale sky-blue shadow side (FOAM_SHADOW_TINT on the emission, so it
- * never goes grey in the cliff's shadow); the glass between is the water palette as a tint.
+ * never goes gray in the cliff's shadow); the glass between is the water palette as a tint.
  *
  * Curtain: white water at the lip roll and toward the pool, translucent glass between, in
  * a few broad tongues. The tongues are gradient noise sampled in (across, fall time) space,
  * t_fall = sqrt(2 v / g), scrolled slowly by the clock, so a band at v = g (t - t0)^2 / 2
  * falls with the water: accelerating and lengthening down the curtain. The roll over the
  * brink breaks into bold scallops (LIP_SCALLOP_*): along the water's run from the lip
- * (lip_run(), metres, from the mesh's level strip and the nominal launch speed) the white
+ * (lip_run(), meters, from the mesh's level strip and the nominal launch speed) the white
  * starts where a slow noise across the lip says, glass before it, so the brink is never a
  * straight line; its lower edge wavers the same way. The far LIP_FLOOR_M of the level
  * strip is white whatever the scallops do (P4c-6c): an away-facing fall shows only that
@@ -51,7 +51,7 @@ render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specula
  * WIDE_WIDTH_M or wider keeps the glass between bold tongues; between them, a mix.
  *
  * Ring: bold white arcs spreading outward from the curtain's foot (RING_FOOT radii upstream
- * of the centre, WaterFallMesh.RING_FORWARD), RING_ARCS per radius at RING_ARC_SPEED, broken
+ * of the center, WaterFallMesh.RING_FORWARD), RING_ARCS per radius at RING_ARC_SPEED, broken
  * by churn noise advected the same way, densest at the foot and thinning to nothing before
  * the rim, so it reads as churn on the pool and never as a plate. Its vertices ride the
  * water shader's bob exactly (the same formula and uniforms) over the 1 cm the mesh lifts
@@ -93,29 +93,29 @@ uniform float foam_strength : hint_range(0.0, 2.0) = 1.0;
 uniform float glass_alpha : hint_range(0.0, 1.0) = 0.5;
 // How much the streaks whiten the glass.
 uniform float streak_strength : hint_range(0.0, 1.0) = 0.8;
-// Peak alpha of a mist puff (its core; the rim is softer). 0.35 read as translucent grey
+// Peak alpha of a mist puff (its core; the rim is softer). 0.35 read as translucent gray
 // smudges at zoom 8 (P4c-6); the P4c-6b clouds are meant to be bright.
 uniform float mist_alpha : hint_range(0.0, 1.0) = 0.6;
 // Self-lit share of the aerated water, so froth stays white in a cliff's or a tree's
-// shadow instead of going grey (white water scatters the sky from every side).
+// shadow instead of going gray (white water scatters the sky from every side).
 uniform float foam_glow : hint_range(0.0, 1.0) = 0.18;
 uniform sampler2D depth_tex : hint_depth_texture, repeat_disable, filter_nearest;
 
 global uniform bool water_quality_skip_fine_detail;
 
 const float GRAVITY = 9.81;
-// White water's self-lit colour is the foam tinted toward a pale sky blue, so its shadow
-// side reads blue, never grey; the glow is foam_glow x this gain.
+// White water's self-lit color is the foam tinted toward a pale sky blue, so its shadow
+// side reads blue, never gray; the glow is foam_glow x this gain.
 const vec3 FOAM_SHADOW_TINT = vec3(0.74, 0.88, 1.0);
 const float FOAM_GLOW_GAIN = 1.6;
 // The white roll over the brink: full at the lip, gone this far down (WaterFallMesh.LIP_ROLL_M
 // is where the geometry stops running level; the foam bleeds a little past it). 0.6 read as
 // a solid white cap a fifth of a tier fall high in every biome of the P4c-6 judgment set.
 const float LIP_ROLL_M = 0.4;
-// The scallops of the roll: the run along the water (metres from the lip) the white can
+// The scallops of the roll: the run along the water (meters from the lip) the white can
 // start at (0 to LIP_SCALLOP_REACH_M, by a slow noise across the lip at LIP_SCALLOP_ACROSS per
-// metre, LIP_SCALLOP_SPEED per second), the width of a scallop's edge, how far the roll's
-// lower edge wavers (metres of fall), and the alpha of the glass over the brink before the
+// meter, LIP_SCALLOP_SPEED per second), the width of a scallop's edge, how far the roll's
+// lower edge wavers (meters of fall), and the alpha of the glass over the brink before the
 // white starts (the river surface going over the edge).
 const float LIP_SCALLOP_REACH_M = 0.3;
 const float LIP_SCALLOP_ACROSS = 1.3;
@@ -146,7 +146,7 @@ const float BOTTOM_WHITE_SHARE = 0.3;
 const float BOTTOM_FADE_M = 0.12;
 const float BOTTOM_TEAR_M = 0.3;
 // A falling sheet is white water more than glass: the aeration everywhere, plus the air
-// entrained on the way down, growing over this many metres of fall. (0.25 and 0.3 left no
+// entrained on the way down, growing over this many meters of fall. (0.25 and 0.3 left no
 // glass at all at tabletop zoom, P4c-6.)
 const float BASE_AIR = 0.06;
 const float ENTRAIN_M = 2.5;
@@ -161,7 +161,7 @@ const float NARROW_ALPHA = 0.85;
 const float NARROW_ROPES = 0.25;
 // The glass between the tongues: the water and shore tints lifted this far toward the foam.
 const float GLASS_LIFT = 0.22;
-// Tongue noise frequencies: across the curtain (per metre) and along the fall (per second
+// Tongue noise frequencies: across the curtain (per meter) and along the fall (per second
 // of fall time), coarse and fine octaves, and the fine octave's weight. 1.6 across gives a
 // waist fall four or five tongues; 2.5 with a 6.0 fine octave at half weight read as fast
 // fine streaks (P4c-6).
@@ -175,7 +175,7 @@ const float STREAK_RATE = 0.4;
 // How much the tongues tilt the normal.
 const float STREAK_NORMAL = 0.08;
 // The side edges: how far the bite reaches into the edge fade (COLOR.r units, 1 is
-// WaterFallMesh.EDGE_FADE_M), by a broad noise (EDGE_RAG_ACROSS per metre, EDGE_RAG_ALONG per
+// WaterFallMesh.EDGE_FADE_M), by a broad noise (EDGE_RAG_ACROSS per meter, EDGE_RAG_ALONG per
 // second of fall time); the extra taper over the lowest BOTTOM_TAPER_SHARE of the drop; the
 // width of the torn edge. EDGE_BITE + BOTTOM_TAPER stays under 1 - EDGE_SOFT, so the
 // interior is never touched.
@@ -190,9 +190,9 @@ const float EDGE_SOFT = 0.12;
 // sides dead straight at zoom 8.
 const float NARROW_EDGE_BITE = 0.3;
 const float NARROW_BOTTOM_TAPER = 0.08;
-// The ring's churn: the foot's position in radii upstream of the centre
+// The ring's churn: the foot's position in radii upstream of the center
 // (WaterFallMesh.RING_FORWARD), how far from it the foam has thinned to nothing (radii),
-// the downstream stretch of the churn, the noise scale (per metre), the arcs per radius
+// the downstream stretch of the churn, the noise scale (per meter), the arcs per radius
 // spreading from the foot and their speed (radii per second, per unit of wave_speed).
 // 2.2 noise with an unbounded drift streaked into a radial starburst (P4c-6).
 const float RING_FOOT = 0.3;
@@ -202,12 +202,12 @@ const float RING_NOISE = 1.6;
 const float RING_ARCS = 2.5;
 const float RING_ARC_SPEED = 0.35;
 // The churn's advection: cycles per second (per unit of flow_strength) and the travel per
-// cycle in noise units (RING_TRAVEL / RING_NOISE metres).
+// cycle in noise units (RING_TRAVEL / RING_NOISE meters).
 const float RING_CHURN_RATE = 0.3;
 const float RING_TRAVEL = 1.0;
-// Mist: the rise per cycle (metres), the cycle (seconds), the growth over it, the soft fade
-// against the scene (metres); the three lobes of a puff in the quad's -1..1 space (their
-// spread from the centre, growing MIST_LOBE_SPREAD_GROW over the cycle; their radii; the
+// Mist: the rise per cycle (meters), the cycle (seconds), the growth over it, the soft fade
+// against the scene (meters); the three lobes of a puff in the quad's -1..1 space (their
+// spread from the center, growing MIST_LOBE_SPREAD_GROW over the cycle; their radii; the
 // share of each radius its rim softens over) and the domain warp that wobbles their rims.
 // Spread + growth + the largest radius + the warp stays under 1, so no lobe leaves the quad.
 const float MIST_RISE_M = 0.5;
@@ -279,7 +279,7 @@ float fall_scene_depth(vec2 screen_uv, mat4 inv_projection) {
 }
 
 
-// The water's run from the lip, in metres, for `v` metres fallen (fall time `t_fall`):
+// The water's run from the lip, in meters, for `v` meters fallen (fall time `t_fall`):
 // linear across the mesh's level strip (its first row), then along the parabola at the
 // nominal launch speed. Approximate (the real speed is the river's), good enough to place
 // the roll's scallops along the brink.
@@ -290,7 +290,7 @@ float lip_run(float v, float t_fall) {
 }
 
 
-// White water's self-lit colour (see FOAM_SHADOW_TINT).
+// White water's self-lit color (see FOAM_SHADOW_TINT).
 vec3 foam_glow_color() {
 	return foam_color.rgb * FOAM_SHADOW_TINT * foam_glow * FOAM_GLOW_GAIN;
 }

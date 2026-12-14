@@ -48,7 +48,7 @@ extends Node
 ## A press or release a mode refuses says why through `refused`, which the controller toasts.
 
 signal toggled(active: bool)
-## The brush radius changed (world metres), by gesture or set_radius().
+## The brush radius changed (world meters), by gesture or set_radius().
 signal radius_changed(radius: float)
 ## A press or release made nothing; `reason` says why, for a toast.
 signal refused(reason: String)
@@ -102,7 +102,7 @@ const BLOCK_STOP_SHORT_M := 0.25
 const DOWNCAST_HEIGHT := 200.0
 const TERRAIN_LAYER := 1
 ## Canopy fade radius as a multiple of the mode's reach (BrushMode.fade_focus; view-plane
-## metres). The fade falls off toward this radius, so it has to reach past the ring for the
+## meters). The fade falls off toward this radius, so it has to reach past the ring for the
 ## canopy over the ring's edge to open up.
 const FADE_RADIUS_FACTOR := 1.35
 
@@ -114,7 +114,7 @@ static var session_flow: float = 1.0
 ## ring that starts nothing until then).
 var tool: ToolDescriptor = null
 var mode: BrushMode = BrushMode.new()
-## The level's units for the modes' readouts (ScaleUtils): metres per grid cell, display
+## The level's units for the modes' readouts (ScaleUtils): meters per grid cell, display
 ## units per cell, and their label. AuthoringController sets them from the level.
 var unit_cell_m: float = LevelData.DEFAULT_GRID_CELL_SIZE
 var unit_per_cell: float = LevelData.DEFAULT_DISPLAY_UNIT_PER_CELL
@@ -615,7 +615,7 @@ func _resolve_hit() -> void:
 		# the brush is shaping is only in the document, so the ray marches its heights.
 		# A live Water stroke carves its channel under the pen: on the drawn ground the ray to
 		# the channel's floor at the tip grazes the uncut bank ahead of it, and the pen jumped
-		# onto that bank for a frame every metre or so. Its pointer meets the ground the
+		# onto that bank for a frame every meter or so. Its pointer meets the ground the
 		# stroke started from instead, so its own carve never moves the pen; the height
 		# follows the drawn ground, as for a still pointer.
 		var own := _live_water()
@@ -693,7 +693,7 @@ func structure_under_pointer() -> int:
 
 
 ## Whether a building's collision (a roof, a wall) stands between `from` and `to`: the Village tool
-## asks it with the camera and a furnishing's centre, so a piece hidden behind a building cannot be
+## asks it with the camera and a furnishing's center, so a piece hidden behind a building cannot be
 ## hovered or picked, and one in front of it can be. The segment stops a little short of `to`.
 func structure_blocks(from: Vector3, to: Vector3) -> bool:
 	if _world_viewport == null or editor == null:
@@ -705,8 +705,8 @@ func structure_blocks(from: Vector3, to: Vector3) -> bool:
 	return _building_between(space, from, end)
 
 
-## How far the view ray through world point `at` runs across the ground per metre it descends
-## (world XZ per metre of height; zero for a view from straight above or with no camera): a point
+## How far the view ray through world point `at` runs across the ground per meter it descends
+## (world XZ per meter of height; zero for a view from straight above or with no camera): a point
 ## the pointer met on raised ground lies this far, times the height, short of where the same ray
 ## meets the ground once that rise is gone (WaterBrush.through_rises: a river's cut).
 func ray_slant(at: Vector3) -> Vector2:

@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Village-scale structure performance (topic perf3, docs/systems/structure_performance.md "third
-## round"): the neighbour grid that replaced the all-pairs search in every key, the decor plan a
+## round"): the neighbor grid that replaced the all-pairs search in every key, the decor plan a
 ## build worker makes (placement, triangle cap and grouping, StructureDecor.plan) against the old
 ## main-thread path, and the install queue that spreads node making over frames.
 
@@ -57,26 +57,26 @@ func _triangles(groups: Dictionary, cost: Dictionary) -> int:
 	return total
 
 
-# --- neighbour grid ----------------------------------------------------------------------
+# --- neighbor grid ----------------------------------------------------------------------
 
 
-func test_the_grid_finds_the_same_neighbours_in_the_same_order() -> void:
+func test_the_grid_finds_the_same_neighbors_in_the_same_order() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for k in 60:
 		var at := Vector2(rng.randf_range(-45.0, 45.0), rng.randf_range(-45.0, 45.0))
 		_doc.structures.append(_structure("core:cottage", k + 1, at))
-	# One degenerate footprint is never a neighbour, either way.
+	# One degenerate footprint is never a neighbor, either way.
 	var bad := _structure("core:cottage", 99, Vector2.ZERO)
 	bad.footprint = PackedVector2Array([Vector2.ZERO, Vector2.ONE])
 	_doc.structures.append(bad)
 	var boxes := {}
 	for structure in _doc.structures:
 		boxes[structure.id] = StructureDressing.bounds_of(structure.footprint)
-	var grid := StructureDressing.neighbour_grid(_doc, boxes)
+	var grid := StructureDressing.neighbor_grid(_doc, boxes)
 	for structure in _doc.structures:
-		var plain := StructureDressing.neighbours(_doc, structure, boxes)
-		var fast := StructureDressing.neighbours(_doc, structure, boxes, grid)
+		var plain := StructureDressing.neighbors(_doc, structure, boxes)
+		var fast := StructureDressing.neighbors(_doc, structure, boxes, grid)
 		assert_eq(fast, plain, "structure %d" % structure.id)
 
 
@@ -86,7 +86,7 @@ func test_keys_with_the_grid_equal_the_keys_of_one_structure_at_a_time() -> void
 		_doc.structures.append(_structure("core:cottage", k + 1, at, []))
 	var keys := StructureGeometry.keys_of(_doc)
 	var memo := {}
-	assert_eq(StructureGeometry.keys_memoised(_doc, memo), keys, "memoised")
+	assert_eq(StructureGeometry.keys_memoized(_doc, memo), keys, "memoized")
 	for structure in _doc.structures:
 		assert_eq(keys[structure.id], StructureGeometry.key_of(_doc, structure), "one at a time")
 
@@ -190,7 +190,7 @@ func test_a_staged_load_makes_its_nodes_by_the_budget_newest_first() -> void:
 	assert_not_null(nodes.get_structure_node(5), "the newest first")
 	nodes.prioritize(1)
 	assert_eq(nodes.install_pending(0.0), 1)
-	assert_not_null(nodes.get_structure_node(1), "a prioritised one jumps the line")
+	assert_not_null(nodes.get_structure_node(1), "a prioritized one jumps the line")
 	assert_eq(nodes.pending_count(), 3)
 	assert_eq(nodes.flush(), 3, "flush makes the rest")
 	assert_eq(nodes.get_child_count(), 5)

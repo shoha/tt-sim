@@ -2,33 +2,33 @@ class_name GroundBroadTint
 extends RefCounted
 
 ## The broad edge's one-map tint (ground layers card G4; the shader's BROAD EDGE): the second
-## scale of the ground's two-scale edge, a soft recolouring a few metres wide that lets a
-## biome's ground fade into its neighbour's side of the border and seats a trampled path in
-## the ground around it. Pure rules plus a cached colour lookup; GroundLayerBinding binds it.
+## scale of the ground's two-scale edge, a soft recoloring a few meters wide that lets a
+## biome's ground fade into its neighbor's side of the border and seats a trampled path in
+## the ground around it. Pure rules plus a cached color lookup; GroundLayerBinding binds it.
 ##
 ## The tinted components are the biome grounds (a biome drawn as the base is not one) and the
-## painted surfaces of role built (the trodden fringe, P3-6). Each has a mean colour (the last
+## painted surfaces of role built (the trodden fringe, P3-6). Each has a mean color (the last
 ## mip of its albedo, linear) and a weight: a biome ground 1, a built surface TRAMPLE_WEIGHT.
 ## Per sample the tint plane holds their sum premultiplied: rgb = sum(weight x coverage x
-## colour), a = sum(weight x coverage), the coverage being the biome's density or the painted
+## color), a = sum(weight x coverage), the coverage being the biome's density or the painted
 ## entry's weight. broad_image() box-filters the plane by BROAD_FACTOR (3.5 m per texel at the
 ## default 0.25 m step) into one RGBA half-float map the shader reads with a cubic B-spline,
 ## one fetch whatever the number of components (the slot table's form needed two maps and
-## stopped at eight slots). Stored premultiplied, the filter averages colours by their
-## coverage, and rgb / a is the strength-weighted mean colour of the texel.
+## stopped at eight slots). Stored premultiplied, the filter averages colors by their
+## coverage, and rgb / a is the strength-weighted mean color of the texel.
 ##
 ## The shader then takes away the pixel's own components (tint_at() is its CPU twin): each of
 ## the pixel's biome corners and painted built entries removes its weight x
-## smoothstep(OWN_START, OWN_END, its fine weight) from a and that times its colour from rgb.
-## What is left is what this pixel is not; the pixel recolours toward its mean colour by
+## smoothstep(OWN_START, OWN_END, its fine weight) from a and that times its color from rgb.
+## What is left is what this pixel is not; the pixel recolors toward its mean color by
 ## STRENGTH x smoothstep(0, FULL, what is left). So a biome tints the base beside it (its own
 ## pixels cancel themselves), a path tints the forest it crosses (the forest cancels itself,
 ## the path is left), and where two fully painted biomes meet both sides cancel: a border
 ## between biomes is the fine frayed edge alone, with no cream cast of one ground on another.
 ## Painted weight wins, as everywhere in the ground: the tint is the automatic ground's, so it
 ## fades out by smoothstep(OWN_START, OWN_END, the pixel's painted total) and a painted stroke
-## keeps its colour (snow painted beside the taiga stays white; under the slot table the
-## taiga's halo, recoloured by the snow's luminance, cast it cream). On a single biome against
+## keeps its color (snow painted beside the taiga stays white; under the slot table the
+## taiga's halo, recolored by the snow's luminance, cast it cream). On a single biome against
 ## unpainted base this is the slot table's halo, unchanged.
 
 ## Samples per broad texel on each axis: 3.5 m at the default 0.25 m step. Chosen from game
@@ -52,7 +52,7 @@ const CHANNELS := 4
 static var _colors: Dictionary = {}
 
 
-## Mean colour of palette surface `surface` at `root` (GroundPalette.surface_mean_albedo, the
+## Mean color of palette surface `surface` at `root` (GroundPalette.surface_mean_albedo, the
 ## last mip the shader's textureLod reads), converted to linear, black when it has none.
 ## Cached per palette and surface: decompressing a map costs about 10 ms.
 static func mean_color(surface: String, root: String) -> Color:
@@ -65,7 +65,7 @@ static func mean_color(surface: String, root: String) -> Color:
 
 ## The tint of a component drawn as `surface` with weight `weight`: Color(linear mean rgb,
 ## weight), or Color(0, 0, 0, 0) for no surface or no weight. `color_of` maps a surface to its
-## mean colour (mean_color()).
+## mean color (mean_color()).
 static func component(surface: String, weight: float, color_of: Callable) -> Color:
 	if surface == "" or weight <= 0.0:
 		return Color(0, 0, 0, 0)
@@ -173,7 +173,7 @@ static func broad_size(samples: Vector2i) -> Vector2i:
 ## The shader's broad edge at one pixel (apply_broad_edge's CPU twin, at the default strength):
 ## `broad` the filtered texel (premultiplied rgb, weight a), `own` the pixel's own components
 ## (component() Colors) and `fines` their fine weights, `painted` the pixel's painted total.
-## Returns Color(target rgb, tint): the mean colour the pixel recolours toward and by how much
+## Returns Color(target rgb, tint): the mean color the pixel recolors toward and by how much
 ## (0: none).
 static func tint_at(
 	broad: Color, own: PackedColorArray, fines: PackedFloat32Array, painted: float = 0.0

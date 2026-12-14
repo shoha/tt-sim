@@ -40,7 +40,7 @@ const ERROR_NOT_DRESSING := (
 
 
 ## The level name an import of `path` gets: the file's stem, or its folder's name when the
-## stem is "map" (D:/maps/harbour/map.glb is "Harbour"), as words ("_" and "-" are spaces),
+## stem is "map" (D:/maps/harbor/map.glb is "Harbor"), as words ("_" and "-" are spaces),
 ## each with a capital first letter and the rest as the author typed it.
 static func default_name(path: String) -> String:
 	var stem := path.get_file().get_basename()

@@ -4,9 +4,9 @@ extends RefCounted
 ## the open authoring map along a line, read from the document on the terrain's triangles
 ## (AuthoringEditor.ground_height_at), so a look pass can check a stroke numerically (a tier
 ## top exactly on k * tier_height_m, a face's width, a ramp's slope, a pit's floor).
-## Fields: `from`, `to` ([x, z] world metres), `n` (points, default 21). Returns
-## "profile (x, z) -> (x, z): h0 h1 ..." with heights in metres, plus the steepest slope
-## between neighbouring points in degrees.
+## Fields: `from`, `to` ([x, z] world meters), `n` (points, default 21). Returns
+## "profile (x, z) -> (x, z): h0 h1 ..." with heights in meters, plus the steepest slope
+## between neighboring points in degrees.
 
 
 static func run(root: Node, step: Dictionary) -> String:

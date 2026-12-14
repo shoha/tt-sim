@@ -46,7 +46,7 @@ func test_the_scrim_is_the_plum_tint_over_a_blur() -> void:
 	assert_same(material, Scrim.shared_material(), "every scrim shares one material")
 	assert_eq(material.get_shader_parameter(&"tint"), ThemeColors.SCRIM)
 	assert_true(scrim.is_in_group(Scrim.GROUP))
-	assert_eq(scrim.color, Color.WHITE, "no colour of its own: the shader draws it")
+	assert_eq(scrim.color, Color.WHITE, "no color of its own: the shader draws it")
 
 
 func test_host_steps_down_from_its_fill_while_a_sheet_is_up() -> void:

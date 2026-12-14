@@ -29,7 +29,7 @@ extends Node
 ## (AuthoredTerrain.set_looked): the looked twins only while a look is bound, so a map without one
 ## draws shaders with no look code in them.
 
-## Emitted after a restamp that changed only some masses, with the world XZ rectangle (metres)
+## Emitted after a restamp that changed only some masses, with the world XZ rectangle (meters)
 ## of the bake it changed (see _restamp); a whole change bumps `bakes` instead.
 signal masses_restamped(world_rect: Rect2)
 
@@ -463,12 +463,12 @@ func _unbind() -> void:
 
 
 ## The asset ids of `biome_id`'s palette species of kind GRASS_KIND, except a rule with
-## `keep_colour` (a rosette that draws in its own colours; the zone tuft colour never applies).
+## `keep_color` (a rosette that draws in its own colors; the zone tuft color never applies).
 func _grass_assets(biome_id: String) -> PackedStringArray:
 	var ids := PackedStringArray()
 	var biome := PaletteLibrary.biome(biome_id, terrain.palette_root)
 	for rule: Dictionary in biome.get("species", []):
-		if rule.get("keep_colour", false) == true:
+		if rule.get("keep_color", false) == true:
 			continue
 		if String(rule.get("kind", "")) == GRASS_KIND:
 			for asset_id: String in rule.get("assets", []):

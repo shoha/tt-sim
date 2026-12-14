@@ -3,27 +3,27 @@ extends DrawerContainer
 
 ## The token roster: every token on the table in one list, in a glass drawer at the left edge.
 ## It exists so a player can find their token (under foliage, among thirty) without hunting
-## the board: a row's press selects the token, centres the camera on it and pulses its glow;
+## the board: a row's press selects the token, centers the camera on it and pulses its glow;
 ## hovering a row lights the token on the board. T opens and closes it (the rail's tooltip
-## and the hint bar say so), and the tab is labelled "Tokens".
+## and the hint bar say so), and the tab is labeled "Tokens".
 ##
 ## The list comes from TokenRosterModel (a player sees only tokens the GM has not hidden and
 ## their own first). A row is the token's portrait (the picture its map pin wears, TokenPictures),
 ## its name (identical names are numbered, "Bramble 2"), its health in words and a 4 px bar with
 ## its track. The picked token is marked on the board by the TokenFocusMarker (a chalk ring and
 ## its pin, held on show whatever the Token pins setting says), and has a card at the foot with a
-## Find button (centre and pulse again) and an Actions button that opens the token's own menu
+## Find button (center and pulse again) and an Actions button that opens the token's own menu
 ## beside the drawer, so the roster is also the selection UI the board lacks. The name and health
 ## are in the row above, not repeated in the card; the list scrolls to the picked row.
 ## The drawer reads the table again while it is open (REFRESH_S), not while it is closed.
 
-## A row was pressed: the host centres the camera on `token` and pulses it.
+## A row was pressed: the host centers the camera on `token` and pulses it.
 signal token_chosen(token: BoardToken)
 ## The card's Actions button: the host opens the token's menu at `at` (screen pixels).
 signal menu_requested(token: BoardToken, at: Vector2)
 
 ## A list, not a pane: narrower than the 396 drawer token (UI_TASTE S5), so at a 914 px canvas
-## (1280x720 at Auto) the drawer and its rail stay left of the board centre.
+## (1280x720 at Auto) the drawer and its rail stay left of the board center.
 const WIDTH := 304.0
 const RAIL_ID := &"tokens"
 ## The table is read again this often while the drawer is open.
@@ -421,7 +421,7 @@ func _update_card() -> void:
 		return
 	if is_open and not focus_marker.is_marking(token):
 		focus_marker.set_selected(token)
-	_find_button.tooltip_text = tr("Centre the camera on the picked token")
+	_find_button.tooltip_text = tr("Center the camera on the picked token")
 	_actions_button.tooltip_text = tr("Open the picked token's menu")
 
 
@@ -443,7 +443,7 @@ func _dress_portrait(portrait: TextureRect, token: BoardToken) -> void:
 
 
 ## A line under the list that says more rows are below the fold: a down arrow and "More below",
-## shown only while the list can scroll further (a fade would need the panel's colour).
+## shown only while the list can scroll further (a fade would need the panel's color).
 func _make_cue() -> Control:
 	var cue := HBoxContainer.new()
 	cue.name = "MoreCue"

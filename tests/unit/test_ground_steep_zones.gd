@@ -5,7 +5,7 @@ extends GutTest
 ## ground's uniforms. The pixels are checked by the steepzones render jobs.
 
 
-## A merged look: GroundLook's defaults with three colours.
+## A merged look: GroundLook's defaults with three colors.
 func _look() -> Dictionary:
 	var look: Dictionary = GroundLook.BASE.duplicate(true)
 	look.zones.colors_linear = [[0.27, 0.39, 0.05], [0.3, 0.4, 0.1], [0.2, 0.3, 0.1]]
@@ -41,7 +41,7 @@ func test_weight_is_the_same_for_every_facing() -> void:
 		var turn := k * TAU / 16.0
 		var n := Vector3(sin(a) * cos(turn), cos(a), sin(a) * sin(turn))
 		assert_almost_eq(GroundSteepZones.weight(n), expected, 1e-6, "facing %d" % k)
-	# Any length: the normal is normalised first.
+	# Any length: the normal is normalized first.
 	assert_almost_eq(GroundSteepZones.weight(Vector3(sin(a), cos(a), 0.0) * 3.0), expected, 1e-6)
 
 

@@ -30,8 +30,8 @@ bool burn_gone(float s, float r, bool leaf) {
 	return leaf && s > BURN_LEAF_GONE + 0.16 * r;
 }
 
-// The mark `s` past catching, in the painted fire's colours (linear), and how much of it glows
-// (`heat`, 0..1, the emission's share of the colour).
+// The mark `s` past catching, in the painted fire's colors (linear), and how much of it glows
+// (`heat`, 0..1, the emission's share of the color).
 vec3 burn_paint(vec3 col, float s, float r, bool wood, out float heat) {
 	heat = 0.0;
 	if (s <= 0.0) {

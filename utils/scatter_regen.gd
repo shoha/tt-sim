@@ -31,7 +31,7 @@ extends RefCounted
 ## large to ground and only look at earlier ones, so a lead job's rows are exactly what the
 ## full job gives those species, at a few ms each where a painted cell's ground cover costs
 ## hundreds (a grassland cell under a forest dab: 780 ms in all, 25 ms of it lead). A lead job
-## is never current and never cancelled: provisional() shows it while the cell is still live
+## is never current and never canceled: provisional() shows it while the cell is still live
 ## and shows nothing newer, and the cell stays dirty and pending, so its full job still lands
 ## under latest-wins. Throttle: take_job() hands a live cell a lead job only when none is in
 ## flight, something newer than its rows on screen is owed, and it has shown nothing for
@@ -49,12 +49,12 @@ extends RefCounted
 ## raised a little at every landing as the stroke raises the density. The GDScript path keeps
 ## the restricted lead jobs (a painted cell's ground cover costs about 750 ms there).
 ##
-## Brush centres (motion, 2026-10-20). Each job carries, per cell, the point its new rows ripple
-## out from as they arrive (ScatterArrival): the centre of the request nearest the cell's middle
+## Brush centers (motion, 2026-10-20). Each job carries, per cell, the point its new rows ripple
+## out from as they arrive (ScatterArrival): the center of the request nearest the cell's middle
 ## since the cell last landed current. A dab ripples from the dab; a stroke from the nearest point
 ## of its path, so a long stroke's trail spreads out sideways from where the brush passed instead
 ## of every cell waiting out the longest ripple from wherever the brush is now. A request that is
-## not live (an undo, a cancelled stroke's revert, a sculpt) notes its rectangle's centre only
+## not live (an undo, a canceled stroke's revert, a sculpt) notes its rectangle's center only
 ## where no stroke has noted one.
 ##
 ## Blockers (live-crater-scatter, 2026-11-22). The footprints of the map's rock props, inside which
@@ -124,8 +124,8 @@ var _lead_out: Dictionary = {}
 var _requested_msec: Dictionary = {}
 ## cell -> Time.get_ticks_msec() a lead job for it finished on its worker (landed()).
 var _landed_msec: Dictionary = {}
-## cell -> brush centre (Vector2, world XZ) its jobs carry (see "Brush centres").
-var _centres: Dictionary = {}
+## cell -> brush center (Vector2, world XZ) its jobs carry (see "Brush centers").
+var _centers: Dictionary = {}
 
 
 ## A scheduler for one map: its seed, rectangle and sample step.
@@ -249,7 +249,7 @@ func cancel_all() -> void:
 		_generation[cell] += 1
 
 
-## The deepest species reach of a registered biome, in metres (0 for an unknown one).
+## The deepest species reach of a registered biome, in meters (0 for an unknown one).
 func max_reach(biome_id: String) -> float:
 	var reach: PackedFloat32Array = _biomes.get(biome_id, {}).get("reach", PackedFloat32Array())
 	var deepest := 0.0
@@ -294,19 +294,19 @@ func request_region(
 	if live:
 		focus = rect
 		var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
-		var centre := rect.get_center() / size - Vector2(0.5, 0.5)
+		var center := rect.get_center() / size - Vector2(0.5, 0.5)
 		cells.sort_custom(
 			func(a: Vector2i, b: Vector2i) -> bool:
 				return (
-					Vector2(a).distance_squared_to(centre) < Vector2(b).distance_squared_to(centre)
+					Vector2(a).distance_squared_to(center) < Vector2(b).distance_squared_to(center)
 				)
 		)
 	for cell in cells:
 		_generation[cell] = _generation.get(cell, 0) + 1
 		_pending.erase(cell)
 		_pending[cell] = true
-		_note_centre(cell, rect.get_center(), live)
-		# Live while the latest request was: an undo or a cancelled stroke's revert shows
+		_note_center(cell, rect.get_center(), live)
+		# Live while the latest request was: an undo or a canceled stroke's revert shows
 		# nothing provisional.
 		if live:
 			_live[cell] = true
@@ -373,7 +373,7 @@ func accept(job: Dictionary, now_msec: int = -1) -> Array[Vector2i]:
 			current.append(cell)
 			_dirty.erase(cell)
 			_live.erase(cell)
-			_centres.erase(cell)
+			_centers.erase(cell)
 			_shown_generation[cell] = generation
 			_shown_msec[cell] = now
 	return current
@@ -428,11 +428,11 @@ func is_stale(job: Dictionary) -> bool:
 ## a held brush shows.
 func cancel_stale(entries: Array[Dictionary]) -> void:
 	for entry in entries:
-		if entry.get("cancelled", false) or entry.job.get("lead", false):
+		if entry.get("canceled", false) or entry.job.get("lead", false):
 			continue
 		if is_stale(entry.job):
 			(entry.cancel as Semaphore).post()
-			entry["cancelled"] = true
+			entry["canceled"] = true
 
 
 ## True when live `cell` may have a lead job now: the brush still on it (LIVE_HOLD_MSEC), none
@@ -494,17 +494,17 @@ func _job(cells: Array[Vector2i], lead: bool) -> Dictionary:
 	var job := {
 		"cells": cells, "generations": generations, "regenerated": regenerated, "work": work
 	}
-	var centres := {}
+	var centers := {}
 	var blockers := PackedFloat32Array()
 	var seen: Array[PackedFloat32Array] = []
 	for cell in cells:
-		if _centres.has(cell):
-			centres[cell] = _centres[cell]
+		if _centers.has(cell):
+			centers[cell] = _centers[cell]
 		var read: PackedFloat32Array = _blockers.get(cell, PackedFloat32Array())
 		if not read.is_empty() and not read in seen:
 			seen.append(read)
 			blockers.append_array(read)
-	job["centres"] = centres
+	job["centers"] = centers
 	job["blockers"] = blockers
 	if lead:
 		job["lead"] = true
@@ -513,18 +513,18 @@ func _job(cells: Array[Vector2i], lead: bool) -> Dictionary:
 	return job
 
 
-## Notes `centre` (a request's) as `cell`'s brush centre when it is nearer the cell's middle than
-## the one noted, or when none is (always for a live request; see "Brush centres").
-func _note_centre(cell: Vector2i, centre: Vector2, live: bool) -> void:
-	if not _centres.has(cell):
-		_centres[cell] = centre
+## Notes `center` (a request's) as `cell`'s brush center when it is nearer the cell's middle than
+## the one noted, or when none is (always for a live request; see "Brush centers").
+func _note_center(cell: Vector2i, center: Vector2, live: bool) -> void:
+	if not _centers.has(cell):
+		_centers[cell] = center
 		return
 	if not live:
 		return
 	var middle := (Vector2(cell) + Vector2(0.5, 0.5)) * ScatterChunker.CHUNK_SIZE_WORLD_UNITS
-	var noted: Vector2 = _centres[cell]
-	if middle.distance_squared_to(centre) < middle.distance_squared_to(noted):
-		_centres[cell] = centre
+	var noted: Vector2 = _centers[cell]
+	if middle.distance_squared_to(center) < middle.distance_squared_to(noted):
+		_centers[cell] = center
 
 
 static func _now(now_msec: int) -> int:
@@ -571,7 +571,7 @@ static func run(frozen: MapDocument, work: Dictionary, cancel: Semaphore = null)
 	var rows_by_cell := {}
 	var anchors := {}
 	for biome_id in work:
-		if ScatterGenerator.cancelled(cancel):
+		if ScatterGenerator.canceled(cancel):
 			break
 		var entry := own_rules(work[biome_id])
 		# The native generator when it is built and covers the job (ScatterNative), with

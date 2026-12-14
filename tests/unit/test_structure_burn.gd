@@ -76,7 +76,7 @@ func _painted(structures: AuthoredStructures) -> PainterBuildings:
 ## A burn of the middle house (id 2) of `structures` (painted), caught at second 0.
 func _burn_middle(structures: AuthoredStructures) -> StructureBurn:
 	var found: Array[Dictionary] = [
-		{"id": 2, "centre": Vector2(0, 0), "radius": 3.9, "distance": 0.0, "start": 0.0}
+		{"id": 2, "center": Vector2(0, 0), "radius": 3.9, "distance": 0.0, "start": 0.0}
 	]
 	var puffs := _puffs()
 	var burn := StructureBurn.new()
@@ -176,7 +176,7 @@ func test_a_roof_slab_sags_then_falls_in_with_gathering_speed_and_settles() -> v
 func test_a_building_is_cut_into_rigid_pieces_that_cover_every_face_from_both_sides() -> void:
 	# A box 8 x 4 x 5 m (walls) as two triangles a face, the top face a "roof".
 	var frame := {
-		"centre": Vector3.ZERO,
+		"center": Vector3.ZERO,
 		"axis": Vector3.RIGHT,
 		"half": Vector2(4.0, 2.5),
 		"height": 4.0,
@@ -536,7 +536,7 @@ func test_a_piece_casts_as_its_part_so_a_shadow_caster_stays_unseen() -> void:
 func test_a_part_over_the_eave_rides_a_slab_unless_it_is_on_an_end() -> void:
 	# A ridge trim on a wall piece stood up as tall as it was deep when the wall toppled.
 	var frame := {
-		"centre": Vector3.ZERO,
+		"center": Vector3.ZERO,
 		"axis": Vector3.RIGHT,
 		"half": Vector2(4.0, 2.5),
 		"height": 8.0,
@@ -599,7 +599,7 @@ func test_classic_plays_nothing_and_the_building_stands_until_the_change() -> vo
 	assert_null(StructureBurn.host_of(structures), "no painter, no host")
 	var node := structures.get_structure_node(2)
 	var found: Array[Dictionary] = [
-		{"id": 2, "centre": Vector2(0, 0), "radius": 3.9, "distance": 0.0, "start": 0.0}
+		{"id": 2, "center": Vector2(0, 0), "radius": 3.9, "distance": 0.0, "start": 0.0}
 	]
 	var puffs := _puffs()
 	var burn := StructureBurn.new()
@@ -614,7 +614,7 @@ func test_classic_plays_nothing_and_the_building_stands_until_the_change() -> vo
 func test_a_burn_with_no_structures_node_or_a_missing_one_holds_nothing() -> void:
 	var burn := StructureBurn.new()
 	var puffs := _puffs()
-	var found: Array[Dictionary] = [{"id": 4, "centre": Vector2.ZERO, "radius": 2.0, "start": 0.0}]
+	var found: Array[Dictionary] = [{"id": 4, "center": Vector2.ZERO, "radius": 2.0, "start": 0.0}]
 	assert_eq(burn.setup(null, found, puffs[0], puffs[1], _rng(), Vector3.ZERO), 0)
 	var structures := _built()
 	assert_eq(burn.setup(structures, found, puffs[0], puffs[1], _rng(), Vector3.ZERO), 0)

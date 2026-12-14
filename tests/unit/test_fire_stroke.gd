@@ -5,11 +5,11 @@ extends GutTest
 ## stood, the ash), one undo puts every layer back and redo brings it again; a lay over a
 ## meadow leaves the meadow's biome alone; putting fire out is one plain entry that keeps the
 ## ash and the snags; ash refused (every paint slot holds paint) still lays the fire; a
-## cancelled stroke leaves nothing. Uses the built-in palette (v7: burnt forest and ash).
+## canceled stroke leaves nothing. Uses the built-in palette (v7: burnt forest and ash).
 
 const FOREST := "temperate_forest_summer_s1"
 const MEADOW := "grassland_meadow_summer_s1"
-## The forest is painted over x < 0, the meadow over x > 0 (world metres).
+## The forest is painted over x < 0, the meadow over x > 0 (world meters).
 const FOREST_AT := Vector3(-5, 0, 0)
 const MEADOW_AT := Vector3(5, 0, 0)
 
@@ -154,7 +154,7 @@ func test_ash_refused_still_lays_the_fire() -> void:
 	_no_layer_warnings()
 
 
-func test_a_cancelled_stroke_leaves_nothing() -> void:
+func test_a_canceled_stroke_leaves_nothing() -> void:
 	var editor := _editor()
 	var doc := editor.document
 	var count := editor.history.undo_count()

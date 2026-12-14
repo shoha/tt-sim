@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## condition(): drop points closer than MIN_POINT_GAP_M; Douglas-Peucker thin (eps
 ## DP_PER_HALF_WIDTH x the narrowest half-width); trim self-loops (keep the first pass); resample
-## every FIT_STEP_M; one penalised-least-squares smoothing solve ((W + sum lambda_i d_i d_i^T) x =
+## every FIT_STEP_M; one penalized-least-squares smoothing solve ((W + sum lambda_i d_i d_i^T) x =
 ## W y, d the second difference, a pentadiagonal Cholesky, ends pinned), with lambda raised x4 at
 ## bends tighter than MIN_BEND_PER_WIDTH channel widths (up to four re-solves) and every point
 ## finally held within MAX_DISP_PER_HALF_WIDTH x its half-width of where it was drawn; widths
@@ -401,7 +401,7 @@ static func trim_loops(points: PackedVector2Array, widths: PackedFloat32Array) -
 	return {"points": pts, "widths": hws, "loops": loops}
 
 
-## The smoothed `y` (penalised least squares, see the header) with per-row weights `lam`; the
+## The smoothed `y` (penalized least squares, see the header) with per-row weights `lam`; the
 ## first and last point are pinned.
 static func solve(y: PackedVector2Array, lam: PackedFloat64Array) -> PackedVector2Array:
 	var n := y.size()

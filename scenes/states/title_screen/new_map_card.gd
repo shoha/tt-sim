@@ -35,7 +35,7 @@ extends PanelContainer
 ## shorter than 16:9; no card in the line is stretched to meet it.
 ##
 ## In an empty library the card is the library: alone, larger (set_empty(), wider on a larger
-## canvas: empty_width_for), centred on the window with what is under it (LevelGrid), its face 2:1,
+## canvas: empty_width_for), centered on the window with what is under it (LevelGrid), its face 2:1,
 ## its glyph bigger and a caption line (EMPTY_CAPTION, one line) over its buttons, with the
 ## Bundled maps offered under it (LevelGrid).
 
@@ -646,7 +646,7 @@ func fit_row(height: float) -> void:
 
 
 ## The face at a map picture's 16:9 (EMPTY_FACE_ASPECT alone), or what a fitted line leaves it
-## (fit_row()), the glyph centred on it.
+## (fit_row()), the glyph centered on it.
 func _fit_picture() -> void:
 	var height := floorf(picture.size.x / (EMPTY_FACE_ASPECT if _empty else PICTURE_ASPECT))
 	if _row_height > 0.0 and not _empty:

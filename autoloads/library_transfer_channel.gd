@@ -18,7 +18,7 @@ extends Node
 ##      collection and source hash (a collection kept from this host extends without a question
 ##      while the delta is small; a Skip lasts the session); on Download it requests the pack
 ##      `_library_parts`, asset id = the request number, from AssetStreamer: the same chunked,
-##      windowed, resumable, cancellable stream as a map file. The host builds the bundle at that
+##      windowed, resumable, cancelable stream as a map file. The host builds the bundle at that
 ##      moment (host_bundle) from the request it quoted. A copy kept from this host is asked for
 ##      what it lacks only (a delta); when the quote shows the host's copy changed, the whole
 ##      request is sent again.
@@ -55,12 +55,12 @@ var _host_requests: Dictionary = {}
 var _usage_cache: Dictionary = {}
 ## Host: library id -> a signature of what was announced, so a hint goes out only on a change.
 var _announced: Dictionary = {}
-## Client: request id -> the host's reply, bundle bytes, failure text, progress 0..1, cancelled.
+## Client: request id -> the host's reply, bundle bytes, failure text, progress 0..1, canceled.
 var _quotes: Dictionary = {}
 var _bundles: Dictionary = {}
 var _failures: Dictionary = {}
 var _progress: Dictionary = {}
-var _cancelled: Dictionary = {}
+var _canceled: Dictionary = {}
 ## Client: "<library id>|<source hash>" -> true for what the player skipped this session.
 var _skipped: Dictionary = {}
 var _next_id: int = 1
@@ -100,7 +100,7 @@ func end_session() -> void:
 	_bundles.clear()
 	_failures.clear()
 	_progress.clear()
-	_cancelled.clear()
+	_canceled.clear()
 
 
 func is_busy() -> bool:
@@ -295,7 +295,7 @@ func fetch_for_document(doc: MapDocument) -> Dictionary:
 			(out["installed"] as Array).append_array(result["libraries"])
 		else:
 			(out["skipped"] as Array).append(String(request["library"]))
-		if result["phase"] == LibraryTransferConsent.Phase.CANCELLED:
+		if result["phase"] == LibraryTransferConsent.Phase.CANCELED:
 			break
 	if _busy == 0:
 		idle.emit()
@@ -375,15 +375,15 @@ func _host_copy_changed(reply: Dictionary, kept: Dictionary) -> bool:
 func _receive(id: int, request: Dictionary, model: LibraryTransferConsent, screen: Object) -> Array:
 	var installed: Array = []
 	screen.begin_progress(model, func() -> void: _cancel(id))
-	if not _cancelled.has(id):
+	if not _canceled.has(id):
 		_request_bundle(id)
 	var total := int(model.quote.get("bytes", 0))
-	while not _bundles.has(id) and not _failures.has(id) and not _cancelled.has(id):
+	while not _bundles.has(id) and not _failures.has(id) and not _canceled.has(id):
 		var fraction: float = _progress.get(id, 0.0)
 		model.progress(int(fraction * total), total)
 		screen.set_progress(model, fraction)
 		await get_tree().process_frame
-	if _cancelled.has(id):
+	if _canceled.has(id):
 		model.cancel()
 	elif _failures.has(id):
 		model.fail("The download failed: %s" % _failures[id])
@@ -410,7 +410,7 @@ func _receive(id: int, request: Dictionary, model: LibraryTransferConsent, scree
 	_bundles.erase(id)
 	_progress.erase(id)
 	_failures.erase(id)
-	_cancelled.erase(id)
+	_canceled.erase(id)
 	screen.end_progress()
 	return installed
 
@@ -442,7 +442,7 @@ func _finish(
 
 
 func _cancel(id: int) -> void:
-	_cancelled[id] = true
+	_canceled[id] = true
 	_streamer().cancel_download(_key(id))
 
 

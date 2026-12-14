@@ -32,7 +32,7 @@ func test_finest_level_follows_the_screen_density() -> void:
 	assert_eq(Plan.finest_level(0.0, 3), 3)
 
 
-func test_target_block_centres_on_the_focus_and_holds_still() -> void:
+func test_target_block_centers_on_the_focus_and_holds_still() -> void:
 	var block := Plan.target_block(1, Vector2(10.0, -5.0), Rect2i())
 	assert_eq(block.size, Vector2i(8, 8))
 	var ts := Plan.tile_m(1)
@@ -134,7 +134,7 @@ func test_a_part_blits_only_its_tiles() -> void:
 	assert_eq(one, [{"src": Rect2i(0, 0, Plan.TILE_PX, Plan.TILE_PX), "dst": Vector2i(512, 1792)}])
 
 
-func test_valid_rect_in_metres_is_cut_to_the_map() -> void:
+func test_valid_rect_in_meters_is_cut_to_the_map() -> void:
 	var empty := Plan.valid_rect_m(1, Rect2i(), Rect2())
 	assert_gt(empty.x, empty.z, "empty: min above max")
 	var ts := Plan.tile_m(2)

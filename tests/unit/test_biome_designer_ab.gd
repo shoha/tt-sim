@@ -82,7 +82,7 @@ func _rows(scatter: AuthoredScatter, asset_id: String) -> int:
 	return rows.size() / MapDocument.ROW_STRIDE
 
 
-## The x coordinate of every row of `asset_id` (document metres).
+## The x coordinate of every row of `asset_id` (document meters).
 func _xs(scatter: AuthoredScatter, asset_id: String) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var rows: PackedFloat32Array = scatter.rows_by_asset().get(asset_id, PackedFloat32Array())

@@ -128,7 +128,7 @@ func update(doc: MapDocument, rect: Rect2i) -> void:
 	var p := _plan_of(doc)
 	if zone == null or p != _plan or PainterSurfaces.ZONE_BLUR != 1 or mini(p["sx"], p["sz"]) < 2:
 		# The region form relies on the three-tap blur (PainterFieldBlur.box at radius 1 on a field
-		# at least two samples wide), whose every output reads only its neighbours; a wider radius
+		# at least two samples wide), whose every output reads only its neighbors; a wider radius
 		# or a narrower field takes the running sum.
 		build(doc, p)
 		return

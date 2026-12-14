@@ -28,7 +28,7 @@ const SHADOW := Color(0.05, 0.04, 0.05, 0.55)
 ## The readout's name per Crossing.Kind (P4d-3: one per kind, so a hover never indexes past
 ## the end).
 const KIND_LABELS: Array[String] = ["Plank bridge", "Stepping stones", "Stone arch", "Ford"]
-## The pointer's ground point moves this far (metres) before the preview is planned again.
+## The pointer's ground point moves this far (meters) before the preview is planned again.
 const REPLAN_M := 0.08
 ## Width change per Shift+wheel notch or bracket key (multiplicative, like the brush size).
 const WIDTH_STEP := 1.12
@@ -41,7 +41,7 @@ const LINE_PX := 2.5
 const LINE_REFUSED_PX := 3.5
 const LINE_DASH_PX := 10.0
 const LINE_KEY_PX := 1.5
-## Hover reach of the Ctrl erase around a crossing's footprint (world metres).
+## Hover reach of the Ctrl erase around a crossing's footprint (world meters).
 const PICK_MARGIN_M := 0.35
 ## A readout pill's text on its glass chip (draw_pill), and a refused line's.
 const READOUT_COLOR := Color(1.0, 0.95, 0.6)
@@ -56,12 +56,12 @@ const LONG := "Too wide to cross (at most %s). Try a narrower spot."
 const FULL := "The map holds as many crossings as it can. Remove one to make room."
 const INVALID := "A crossing cannot stand there."
 const NOTHING := "There is no crossing here to remove."
-## The canopy fade's reach around the cursor (metres, before the brush's fade factor).
+## The canopy fade's reach around the cursor (meters, before the brush's fade factor).
 const FADE_M := 2.5
 
 ## The tile picked (Crossing.Kind).
 var kind: int = Crossing.Kind.PLANK
-## The width per kind (metres): a deck's width, a stone's typical size, or a ford's bar width
+## The width per kind (meters): a deck's width, a stone's typical size, or a ford's bar width
 ## along the channel.
 var widths: Array[float] = [
 	Crossing.DEFAULT_WIDTH_M[Crossing.Kind.PLANK],
@@ -165,7 +165,7 @@ static func short_number(value: float) -> String:
 	return "%.1f" % half
 
 
-## The picked kind's width (metres).
+## The picked kind's width (meters).
 func width() -> float:
 	return widths[kind]
 
@@ -302,9 +302,9 @@ func step(brush: BrushTool, steps: int) -> void:
 
 ## The line being drawn stays in view under a canopy: the focus is its middle.
 func fade_focus(brush: BrushTool) -> Vector4:
-	var centre := (from + brush.hit) * 0.5 if drawing else brush.hit
-	var reach := maxf(FADE_M, centre.distance_to(brush.hit) + 1.0)
-	return Vector4(centre.x, centre.y, centre.z, reach)
+	var center := (from + brush.hit) * 0.5 if drawing else brush.hit
+	var reach := maxf(FADE_M, center.distance_to(brush.hit) + 1.0)
+	return Vector4(center.x, center.y, center.z, reach)
 
 
 func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
@@ -444,9 +444,9 @@ static func _draw_stone(
 		var o := Vector2(cos(angle) * radius * sqrt(aspect), sin(angle) * radius / sqrt(aspect))
 		o = o.rotated(yaw)
 		points.append(screen.call(Vector3(at.x + o.x, top + 0.02, at.y + o.y)))
-	var centre: Vector2 = screen.call(Vector3(at.x, top + 0.02, at.y))
+	var center: Vector2 = screen.call(Vector3(at.x, top + 0.02, at.y))
 	var fan := points.duplicate()
-	fan.append(centre)
+	fan.append(center)
 	var colors := PackedColorArray()
 	colors.resize(fan.size())
 	colors.fill(Color(tint, 0.25 * strength))

@@ -132,8 +132,8 @@
   },
   {
    "op": "capture",
-   "name": "03_modelled_close",
-   "desc": "Close: modelled blocks, same street"
+   "name": "03_modeled_close",
+   "desc": "Close: modeled blocks, same street"
   },
   {
    "op": "look_at",
@@ -152,8 +152,8 @@
   },
   {
    "op": "capture",
-   "name": "04_modelled",
-   "desc": "The same street, modelled blocks"
+   "name": "04_modeled",
+   "desc": "The same street, modeled blocks"
   },
   {
    "op": "title"

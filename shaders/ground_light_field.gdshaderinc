@@ -1,12 +1,12 @@
-// The ground look's colour zones and painted light (ground ship card 3b, from round 20 of the
+// The ground look's color zones and painted light (ground ship card 3b, from round 20 of the
 // treecube ground looks pass; contract: docs/ASSET_PIPELINE.md section 9 "Ground look and grass
 // masses"; system doc: docs/systems/authored_terrain.md "Ground look").
 //
-// A biome's ground is three or four turf colours (zone_color_0 the base, 1 to 3 laid over it in
+// A biome's ground is three or four turf colors (zone_color_0 the base, 1 to 3 laid over it in
 // order, linear) in low-frequency, domain-warped world-space shapes, under a painted light: soft
 // lit and shaded pools, broad soft streaks or the savanna's ripples. Both are evaluated only in
 // a bake (shaders/ground_light_field_bake.gdshader, run by GroundLookBake once per map and look):
-// each texel holds, square-root encoded over ZONE_RANGE, the zone colour times the light over the
+// each texel holds, square-root encoded over ZONE_RANGE, the zone color times the light over the
 // biome's light reference (rgb, the biome ground's multiplier) and the light's luminance (a, the
 // multiplier of every other surface). The ground (authored_ground) and the grass
 // (wind_foliage_main) read it with one fetch; nothing here costs frame time but that fetch.
@@ -25,7 +25,7 @@ vec4 zone_decode(vec4 t) {
 	return t * t * ZONE_RANGE;
 }
 
-// A colour under the light, capped: above `knee` (linear, the brightest channel) the value eases
+// A color under the light, capped: above `knee` (linear, the brightest channel) the value eases
 // toward `cap` with the hue held, and the saturation (measured on a square root, near sRGB) is held
 // under `sat_cap`, so a lit pool brightens without turning into a pure-yellow hotspot.
 vec3 light_field_capped_by(vec3 c, float knee, float cap, float sat_cap) {
@@ -175,7 +175,7 @@ vec2 light_field_flow(vec2 xz) {
 	return vec2(cos(a), sin(a));
 }
 
-// The light's multiplier at map-frame XZ `xz` (metres, the seed offset added).
+// The light's multiplier at map-frame XZ `xz` (meters, the seed offset added).
 vec3 light_field_procedural(vec2 xz) {
 	vec2 p = xz / light_field_scale_m;
 	if (light_field_stretch != 1.0) {
@@ -269,7 +269,7 @@ float zone_edge_at(vec2 xz, float edge, float k) {
 }
 
 // `a` toward `b` by `t`, in OKLab when zone_oklab is set (linear RGB otherwise). At zone_oklab 2
-// the chroma is interpolated too, so a gold-to-green blend keeps its colours' vividness.
+// the chroma is interpolated too, so a gold-to-green blend keeps its colors' vividness.
 vec3 zone_mix(vec3 a, vec3 b, float t) {
 	if (zone_oklab < 0.5 || t <= 0.0 || t >= 1.0) {
 		return mix(a, b, t);
@@ -307,7 +307,7 @@ float zone_stroke_pick(vec2 xz, float m, float angle, float k) {
 	return mix(m, smoothstep(s - soft, s + soft, m), zone_stroke);
 }
 
-// The biome ground's turf colour at `xz` (linear): the zones laid over the base in order, each
+// The biome ground's turf color at `xz` (linear): the zones laid over the base in order, each
 // weight resolved per stroke and mixed in OKLab when set. GroundZones.zone_weights is the CPU copy.
 vec3 zone_color(vec2 xz) {
 	vec3 c = zone_color_0;
@@ -325,7 +325,7 @@ vec3 zone_color(vec2 xz) {
 	return zone_mix(c, zone_color_3, zone_stroke_pick(xz, m3, ang.z, 3.0));
 }
 
-// The light's multiplier `light` on the turf colour `c` (both linear), a yellow turf's shade
+// The light's multiplier `light` on the turf color `c` (both linear), a yellow turf's shade
 // leaning toward zone_shade_warm (amber rather than olive).
 vec3 zone_lit(vec3 c, vec3 light) {
 	vec3 m = c * light;
@@ -385,9 +385,9 @@ vec4 zone_fetch(vec2 xz) {
 	return zone_decode(textureLod(light_field_tex, (xz - light_field_rect.xy) / light_field_rect.zw, 0.0));
 }
 
-// A grass fragment's albedo `a` recoloured by its tuft's zone texel `zone` (see the section's
+// A grass fragment's albedo `a` recolored by its tuft's zone texel `zone` (see the section's
 // header). `mass` is (1 for a massed tuft, its side of the mass from -1 far to 1 lit, its height
-// in metres above the tuft's origin), (0, 0, 0) for fine cover. `a` itself at strength 0.
+// in meters above the tuft's origin), (0, 0, 0) for fine cover. `a` itself at strength 0.
 vec3 zone_tuft_albedo(vec3 a, vec4 zone, vec3 mass) {
 	vec3 tref = max(zone_tuft_ref, vec3(1e-3));
 	float ratio = max(dot(a, ZONE_LUMA), 1e-4) / dot(tref, ZONE_LUMA);

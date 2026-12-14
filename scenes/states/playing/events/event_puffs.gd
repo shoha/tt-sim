@@ -51,7 +51,7 @@ const SHADER := preload("res://shaders/event_puff.gdshader")
 ## Drawn after the water (as SubmergedMarker's ring is).
 const RENDER_PRIORITY := 2
 ## How much of its width a flame has lost by the end of its life, and how far an ember weaves
-## (metres) and how fast (radians a second).
+## (meters) and how fast (radians a second).
 const FLAME_NARROW := 0.4
 const EMBER_WEAVE := 0.35
 const EMBER_WEAVE_RATE := 3.2
@@ -136,13 +136,13 @@ func _init(pool_size: int = CAPACITY, priority: int = RENDER_PRIORITY) -> void:
 	_born.fill(-1.0)
 	for slot in capacity:
 		multimesh.set_instance_transform(slot, _hidden())
-	# The puffs move a few metres from where they start; the cull box follows them.
+	# The puffs move a few meters from where they start; the cull box follows them.
 	extra_cull_margin = 4.0
 
 
-## A blob at `at` (this node's frame) drifting at `velocity` (metres a second, slowing as it
-## ages), `size` metres across when grown, living `life` seconds, in `color` (alpha its peak).
-## With `gravity` (metres a second squared) it is thrown: it flies on its arc, stretched along
+## A blob at `at` (this node's frame) drifting at `velocity` (meters a second, slowing as it
+## ages), `size` meters across when grown, living `life` seconds, in `color` (alpha its peak).
+## With `gravity` (meters a second squared) it is thrown: it flies on its arc, stretched along
 ## it, and fades as it falls back below where it started (a drop going back into the water;
 ## dust leaves it 0 and hangs). `aspect` is its length over its width on screen (ROUND, SQUAT,
 ## TALL), its length along `axis` (world; zero: upright, or along its flight when thrown).
@@ -171,8 +171,8 @@ func emit_brush(
 	_shape(slot, _aspect[slot])
 
 
-## A plume standing on `at`: a column of water `size` metres wide shooting up to `height`
-## metres along `axis` (upright, or leaning out for a tongue) and falling back over `life`
+## A plume standing on `at`: a column of water `size` meters wide shooting up to `height`
+## meters along `axis` (upright, or leaning out for a tongue) and falling back over `life`
 ## seconds, in `color`.
 func emit_plume(
 	at: Vector3, size: float, height: float, life: float, color: Color, axis: Vector3 = Vector3.UP
@@ -180,15 +180,15 @@ func emit_plume(
 	_take(Kind.PLUME, at, Vector3.ZERO, axis, size, height / maxf(size, 0.01), life, color, 0.0)
 
 
-## A ring of foam lying on the surface at `at`, spreading to `size` metres across over `life`
+## A ring of foam lying on the surface at `at`, spreading to `size` meters across over `life`
 ## seconds, in `color`.
 func emit_ring(at: Vector3, size: float, life: float, color: Color) -> void:
 	_take(Kind.RING, at, Vector3.ZERO, Vector3.UP, size, RING_HOLE.x, life, color, 0.0)
 
 
-## A flame standing on `at`, `size` metres wide and `height` tall at its fullest, rising at
-## `velocity` and narrowing as it dies over `life` seconds; `color` is its rim's colour (its
-## body burns amber and its core pale gold whatever it is), alpha its peak. Linear colour, as
+## A flame standing on `at`, `size` meters wide and `height` tall at its fullest, rising at
+## `velocity` and narrowing as it dies over `life` seconds; `color` is its rim's color (its
+## body burns amber and its core pale gold whatever it is), alpha its peak. Linear color, as
 ## every puff's is: a rim meant to show as deep red is far darker than it shows.
 func emit_flame(
 	at: Vector3, velocity: Vector3, size: float, height: float, life: float, color: Color
@@ -206,7 +206,7 @@ func emit_crown_flame(
 
 
 ## A spark at `at` drifting at `velocity` (it weaves from side to side as it goes), `size`
-## metres across, living `life` seconds, its halo `color`.
+## meters across, living `life` seconds, its halo `color`.
 func emit_ember(at: Vector3, velocity: Vector3, size: float, life: float, color: Color) -> void:
 	_take(Kind.EMBER, at, velocity, Vector3.ZERO, size, ROUND, life, color, 0.0)
 
@@ -324,7 +324,7 @@ func _take(
 	_shape(slot, _aspect[slot])
 
 
-## The drift (this node's frame, metres a second) the global wind gives a dust blob born at `at`
+## The drift (this node's frame, meters a second) the global wind gives a dust blob born at `at`
 ## (WindDrift.dust_drift, scaled by the player's motion scale: none at 0).
 func _dust_drift(at: Vector3) -> Vector3:
 	if not is_inside_tree():
@@ -424,7 +424,7 @@ func _place_ring(slot: int, k: float) -> void:
 	_shape(slot, lerpf(RING_HOLE.x, RING_HOLE.y, k))
 
 
-## A basis `size` metres across whose Y axis lies along `axis` (upright when it is zero): the
+## A basis `size` meters across whose Y axis lies along `axis` (upright when it is zero): the
 ## shader stretches a puff along that axis's direction on screen. Pure.
 static func basis_along(axis: Vector3, size: float) -> Basis:
 	var y := axis.normalized() if axis.length_squared() > 1e-8 else Vector3.UP

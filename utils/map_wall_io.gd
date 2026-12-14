@@ -57,7 +57,7 @@ static func problem(doc: MapDocument) -> String:
 	return ""
 
 
-## What is wrong with `wall` in a map of `extent` metres, or "". Shared by the writer, the
+## What is wrong with `wall` in a map of `extent` meters, or "". Shared by the writer, the
 ## reader and WallEditor (which refuses to add a wall the writer would refuse).
 static func wall_problem(wall: Wall, extent: Vector2) -> String:
 	if wall.id < 1 or wall.id > Wall.MAX_ID:

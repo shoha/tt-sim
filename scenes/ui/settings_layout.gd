@@ -6,7 +6,7 @@ extends RefCounted
 ## Graphics is Display and takes the Grid rows, Updates joins About, and the Interface tab is made
 ## from three Graphics rows. Each row then stands on its own SettingCard: the row's label is the
 ## card's title, the spec's sentence its second line, and what is left of the row (the control,
-## and a slider's value, which moves to the slider's left) its control, centred on the card's
+## and a slider's value, which moves to the slider's left) its control, centered on the card's
 ## middle. Short OptionButtons show as segmented pills, Text size as a stepped slider
 ## (SettingsMirrors). The rows keep their nodes and unique names, so no code that reads a
 ## control changes.

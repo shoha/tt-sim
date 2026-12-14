@@ -11,7 +11,7 @@ extends RefCounted
 ##   clock, since one peak reading holds only the last mixed block.
 ## - "aim": pans the view's middle onto a point of the fire (in FireSound's frame, taken to the
 ##   world): `step.target` "centroid" (the largest cluster's place plus `step.offset` [x, z]
-##   metres), "gap" (the burning mask sample farthest from every cluster's place) or "edge" (from
+##   meters), "gap" (the burning mask sample farthest from every cluster's place) or "edge" (from
 ##   the largest cluster's place along +x to the first sample under FireField.FLAME_MIN, then
 ##   `step.beyond_m` further). Follow it with a wait: the players re-pick on the next frame and
 ##   fade over about a second.

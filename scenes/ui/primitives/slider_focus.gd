@@ -55,7 +55,7 @@ func _draw() -> void:
 
 
 ## The rect the ring is laid round: GROW_Y taller than the slider each way, and as long as makes
-## its round ends concentric with the lit knob at either end of the track (the knob's centre
+## its round ends concentric with the lit knob at either end of the track (the knob's center
 ## stands half its width in from the slider's end), so at 0 and at 1 the knob sits in the ring's
 ## end and never crosses it (round 4).
 func ring_rect() -> Rect2:

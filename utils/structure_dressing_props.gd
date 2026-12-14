@@ -28,7 +28,7 @@ const TERRACOTTA := Color(0.78, 0.42, 0.27)
 const STONE_PALE := Color(0.76, 0.71, 0.63)
 
 
-## Pale stones out of the door along the cottage path's sway (`sway` knots, `sway_amp` metres).
+## Pale stones out of the door along the cottage path's sway (`sway` knots, `sway_amp` meters).
 static func stepping_stones(
 	props: StructureDressingShapes.Soup,
 	doc: MapDocument,
@@ -47,10 +47,10 @@ static func stepping_stones(
 		var k0 := mini(int(knot), 1)
 		var bend := lerpf(sway[k0], sway[k0 + 1], smoothstep(0.0, 1.0, knot - float(k0)))
 		var s := 0.55 + (length - 0.4) * u
-		var centre := at + out * s + side * (bend * sway_amp * u + rng.between(-0.1, 0.1))
+		var center := at + out * s + side * (bend * sway_amp * u + rng.between(-0.1, 0.1))
 		var tone := rng.between(0.9, 1.08)
 		var color := Color(STONE_PALE.r * tone, STONE_PALE.g * tone, STONE_PALE.b * tone)
-		StructureDressingShapes.disc(props, doc, centre, rng.between(0.2, 0.28), 0.05, color, rng)
+		StructureDressingShapes.disc(props, doc, center, rng.between(0.2, 0.28), 0.05, color, rng)
 
 
 ## Two or three green blobs.
@@ -76,7 +76,7 @@ static func shrub(
 		)
 
 
-## Two small green blobs dotted with blooms of two colours.
+## Two small green blobs dotted with blooms of two colors.
 static func flower_shrub(
 	props: StructureDressingShapes.Soup,
 	doc: MapDocument,
@@ -90,25 +90,25 @@ static func flower_shrub(
 	for i in count:
 		var offset := Vector2(rng.between(-0.25, 0.25), rng.between(-0.25, 0.25))
 		var radius := rng.between(0.26, 0.4)
-		var centre := at + offset
+		var center := at + offset
 		StructureDressingShapes.blob(
-			props, doc, centre, radius, radius * 0.8, StructureDressingShapes.vary(green, rng), rng
+			props, doc, center, radius, radius * 0.8, StructureDressingShapes.vary(green, rng), rng
 		)
-		var base := StructureDressingShapes.ground_height(doc, centre)
+		var base := StructureDressingShapes.ground_height(doc, center)
 		var height := radius * 0.8
 		for d in 4:
 			var angle := rng.between(0.0, TAU)
 			var up := rng.between(0.35, 0.9)
 			var flat := sqrt(maxf(0.0, 1.0 - up * up))
 			var dot := Vector3(
-				centre.x + cos(angle) * flat * radius * 1.02,
+				center.x + cos(angle) * flat * radius * 1.02,
 				base + height * 0.55 + up * height * 1.02,
-				centre.y + sin(angle) * flat * radius * 1.02
+				center.y + sin(angle) * flat * radius * 1.02
 			)
 			StructureDressingShapes.soup_dot(props, dot, 0.07, bloom if d % 2 == 0 else second)
 
 
-## One or two low grey boulders.
+## One or two low gray boulders.
 static func rock(
 	props: StructureDressingShapes.Soup,
 	doc: MapDocument,
@@ -202,11 +202,11 @@ static func woodpile(
 	var face := at + n * 0.2 + n * 0.005
 	for row in 2:
 		for col in 3:
-			var centre := face + t * (float(col) - 1.0) * 0.28
+			var center := face + t * (float(col) - 1.0) * 0.28
 			var y := base + 0.15 + float(row) * 0.3
 			StructureDressingShapes.end_disc(
 				props,
-				Vector3(centre.x, y, centre.y),
+				Vector3(center.x, y, center.y),
 				Vector3(n.x, 0.0, n.y),
 				t,
 				0.115,

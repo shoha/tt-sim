@@ -3,7 +3,7 @@
 // layer (TerraDerive.tile_bytes kind 7, WaterGrid's Texture2DArray) holds it, so the hold needs no
 // CPU hide and the release rebuilds no plant. Off (every plant kept) unless WaterGrid sets the
 // globals (from a live stroke's press until its grid drops after the release):
-//   live_water      xy the world x, z of derive sample 0; zw derive samples per world metre.
+//   live_water      xy the world x, z of derive sample 0; zw derive samples per world meter.
 //   live_water_b    x the tiles across, y 1 while on, zw the derive samples across and down.
 //   live_water_tex  one layer per derive tile: 66 x 66 RGF (level, depth), a one-sample apron.
 // Two rules read it:
@@ -61,7 +61,7 @@ vec2 live_wet_at(vec3 p) {
 // from ScatterGround.held_shore_clear, so the held stroke hides nothing the finished scatter brings
 // back; a node that never set it clears (the rule before).
 instance uniform float live_shore_clear = 1.0;
-// The mass shoulder (card water-ring round 2), world metres, 0 none: a grass mass's tuft stands back
+// The mass shoulder (card water-ring round 2), world meters, 0 none: a grass mass's tuft stands back
 // this far from where its ground thins (ScatterMass.shoulder_keep, clump shoulder_m), so the finished
 // scatter drops a band of tufts beyond the sand ring. Without it those tufts stood through the hold
 // and the settle's shrinks folded them about 1.2 s after the release. AuthoredScatter.set_live_rules
@@ -201,7 +201,7 @@ vec2 live_water_at(vec2 p) {
 	return texelFetch(live_water_tex, ivec3(s - t * LIVE_WATER_TILE + 1, t.y * int(live_water_b.x) + t.x), 0).rg;
 }
 
-// How far from world `p` along `dir` the held water stays wet, walked out to `reach` metres.
+// How far from world `p` along `dir` the held water stays wet, walked out to `reach` meters.
 float live_wet_run(vec2 p, vec2 dir, float reach) {
 	float step_m = reach / float(LIVE_ROCK_STEPS);
 	for (int i = 1; i <= LIVE_ROCK_STEPS; i++) {
@@ -247,16 +247,16 @@ float live_rock_sink(vec3 origin, vec2 rock, float scale) {
 
 // The share of its size a body's dab (PainterDabs: the patch of the terrain's triangles round a scattered
 // body's foot, drawn at the heights it was built on) keeps while a stroke is held: live_solid_keep at
-// the foot's centre `centre` by the bed alone (a dab's node is one per cell, not per species, and the
+// the foot's center `center` by the bed alone (a dab's node is one per cell, not per species, and the
 // finished scatter keeps every stone on the sand ring). The held ground is carved under the patch while
 // the patch stays at the old heights, so without this a dropped stone's patch stood out of the river as
 // a tan shelf until the regeneration took the stone away (card water-solid-hide).
-float live_dab_keep(vec3 centre) {
+float live_dab_keep(vec3 center) {
 	float s = live_give_strength();
 	if (s <= 0.0) {
 		return 1.0;
 	}
-	float bed = 1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, live_wet_at(centre).x);
-	return max(mix(1.0, bed, s), live_water_give(centre));
+	float bed = 1.0 - smoothstep(LIVE_WET_CLEAR.x, LIVE_WET_CLEAR.y, live_wet_at(center).x);
+	return max(mix(1.0, bed, s), live_water_give(center));
 }
 #endif

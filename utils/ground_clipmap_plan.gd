@@ -6,8 +6,8 @@ extends RefCounted
 ## next strip to bake. GroundClipmap (scenes/terrain/) drives it; the shader reads the result
 ## (CLIPMAP in shaders/authored_ground.gdshaderinc).
 ##
-## MODEL: level l is a toroidal window of WINDOW_PX square texels at D0 / 2^l texels per metre, so
-## it spans extent_m(l) metres, cut into TILES x TILES tiles of TILE_PX texels on the world grid
+## MODEL: level l is a toroidal window of WINDOW_PX square texels at D0 / 2^l texels per meter, so
+## it spans extent_m(l) meters, cut into TILES x TILES tiles of TILE_PX texels on the world grid
 ## (tile (i, j) covers [i, i + 1) x [j, j + 1) times tile_m(l)). A tile's texels live at slot
 ## (i mod TILES, j mod TILES); moving the window only rebakes the tiles that enter it. The
 ## coarsest level that spans the whole map is static (its block never moves); finer levels follow
@@ -27,25 +27,25 @@ const TILES := 8
 const PART_TILES := 4
 ## Texels one part renders: both passes of TILE_PX x PART_TILES tiles.
 const PART_TEXELS := 2 * TILE_PX * TILE_PX * PART_TILES
-## Texels per metre of level 0 (a 10.24 m window).
+## Texels per meter of level 0 (a 10.24 m window).
 const D0 := 200.0
 ## The shader's lod bias and the density margin for choosing the finest level a view needs.
 const LOD_BIAS := 0.0
-## Tiles of hysteresis before a following level re-centres.
-const RECENTRE_TILES := 0.75
+## Tiles of hysteresis before a following level re-centers.
+const RECENTER_TILES := 0.75
 
 
-## Texels per metre of level `l`.
+## Texels per meter of level `l`.
 static func density(l: int) -> float:
 	return D0 / pow(2.0, l)
 
 
-## Metres spanned by one window of level `l`.
+## Meters spanned by one window of level `l`.
 static func extent_m(l: int) -> float:
 	return WINDOW_PX / density(l)
 
 
-## Metres per tile of level `l`.
+## Meters per tile of level `l`.
 static func tile_m(l: int) -> float:
 	return TILE_PX / density(l)
 
@@ -65,7 +65,7 @@ static func is_static(l: int, map_extent_m: float) -> bool:
 
 
 ## The finest level a view needs: the shader floors log2(footprint x D0) + LOD_BIAS, and the
-## footprint of the densest ground on screen is 1 / `px_per_m` metres. Clamped to [0, top].
+## footprint of the densest ground on screen is 1 / `px_per_m` meters. Clamped to [0, top].
 static func finest_level(px_per_m: float, top: int) -> int:
 	if px_per_m <= 0.0:
 		return top
@@ -73,25 +73,25 @@ static func finest_level(px_per_m: float, top: int) -> int:
 	return clampi(int(floor(maxf(lod, 0.0))), 0, top)
 
 
-## The block of tiles a level should hold for a view focused at `focus` (map-frame metres).
+## The block of tiles a level should hold for a view focused at `focus` (map-frame meters).
 ## `current` is the block it holds now (empty to choose fresh); the block only moves when the
-## focus is more than RECENTRE_TILES from its centre, so it does not flap on a tile boundary.
+## focus is more than RECENTER_TILES from its center, so it does not flap on a tile boundary.
 static func target_block(l: int, focus: Vector2, current: Rect2i) -> Rect2i:
 	var ts := tile_m(l)
-	var centre := Vector2i(int(floor(focus.x / ts + 0.5)), int(floor(focus.y / ts + 0.5)))
+	var center := Vector2i(int(floor(focus.x / ts + 0.5)), int(floor(focus.y / ts + 0.5)))
 	if current.size == Vector2i(TILES, TILES):
 		var held := Vector2(current.position + Vector2i(TILES / 2, TILES / 2))
 		var off := (focus / ts - held).abs()
-		if off.x <= RECENTRE_TILES and off.y <= RECENTRE_TILES:
+		if off.x <= RECENTER_TILES and off.y <= RECENTER_TILES:
 			return current
-	return Rect2i(centre - Vector2i(TILES / 2, TILES / 2), Vector2i(TILES, TILES))
+	return Rect2i(center - Vector2i(TILES / 2, TILES / 2), Vector2i(TILES, TILES))
 
 
-## The fixed block of a static level: centred on the map's centre.
-static func static_block(l: int, map_centre: Vector2) -> Rect2i:
+## The fixed block of a static level: centered on the map's center.
+static func static_block(l: int, map_center: Vector2) -> Rect2i:
 	var ts := tile_m(l)
-	var centre := Vector2i(int(floor(map_centre.x / ts + 0.5)), int(floor(map_centre.y / ts + 0.5)))
-	return Rect2i(centre - Vector2i(TILES / 2, TILES / 2), Vector2i(TILES, TILES))
+	var center := Vector2i(int(floor(map_center.x / ts + 0.5)), int(floor(map_center.y / ts + 0.5)))
+	return Rect2i(center - Vector2i(TILES / 2, TILES / 2), Vector2i(TILES, TILES))
 
 
 ## `valid` cut to `target` (what stays correct when the block moves); empty if nothing does.
@@ -104,23 +104,23 @@ static func clip_valid(valid: Rect2i, target: Rect2i) -> Rect2i:
 
 ## The next strip to bake toward `target`, or {} when `valid` is the whole block. A job is
 ## {kind, tile (the column or row index), span (the block's tile range along the strip),
-## after (valid once it is baked)}. Columns first, then rows; the side nearer the block's centre.
+## after (valid once it is baked)}. Columns first, then rows; the side nearer the block's center.
 static func next_job(valid: Rect2i, target: Rect2i) -> Dictionary:
 	var v := clip_valid(valid, target)
-	var centre := target.position + Vector2i(TILES / 2, TILES / 2)
+	var center := target.position + Vector2i(TILES / 2, TILES / 2)
 	if v.size.x <= 0:
 		return {
 			"kind": Kind.COLUMN,
-			"tile": centre.x,
+			"tile": center.x,
 			"span": target.position.y,
-			"after": Rect2i(centre.x, target.position.y, 1, TILES),
+			"after": Rect2i(center.x, target.position.y, 1, TILES),
 		}
 	if v.size.x < TILES:
 		var left := v.position.x - 1
 		var right := v.end.x
 		var take_left := left >= target.position.x
 		if take_left and right < target.end.x:
-			take_left = absi(left - centre.x) <= absi(right - centre.x)
+			take_left = absi(left - center.x) <= absi(right - center.x)
 		var tile := left if take_left else right
 		var after := Rect2i(
 			v.position.x - (1 if take_left else 0), v.position.y, v.size.x + 1, v.size.y
@@ -131,7 +131,7 @@ static func next_job(valid: Rect2i, target: Rect2i) -> Dictionary:
 		var down := v.end.y
 		var take_up := up >= target.position.y
 		if take_up and down < target.end.y:
-			take_up = absi(up - centre.y) <= absi(down - centre.y)
+			take_up = absi(up - center.y) <= absi(down - center.y)
 		var tile_row := up if take_up else down
 		var after_row := Rect2i(
 			v.position.x, v.position.y - (1 if take_up else 0), v.size.x, v.size.y + 1
@@ -140,7 +140,7 @@ static func next_job(valid: Rect2i, target: Rect2i) -> Dictionary:
 	return {}
 
 
-## The strips that rebake what `world` (a rectangle in map-frame metres, an edit) changed in
+## The strips that rebake what `world` (a rectangle in map-frame meters, an edit) changed in
 ## level `l`: the columns (or the rows, whichever are fewer) of tiles over the part of `valid`
 ## it touches, each covering only the touched tiles along it (`from`, `count`), so a patch draws
 ## the edit's tiles and no others (card clipmap4; a patch strip was as long as the block before).
@@ -221,7 +221,7 @@ static func blits(kind: int, tile: int, first: int, count: int = TILES) -> Array
 	return out
 
 
-## The world rectangle (position, size in metres) of `count` tiles of a strip of level `l` from
+## The world rectangle (position, size in meters) of `count` tiles of a strip of level `l` from
 ## tile `first` along it: a part's camera frames PART_TILES of them (the viewport's length).
 static func strip_rect(l: int, kind: int, tile: int, first: int, count: int = PART_TILES) -> Rect2:
 	var ts := tile_m(l)
@@ -230,7 +230,7 @@ static func strip_rect(l: int, kind: int, tile: int, first: int, count: int = PA
 	return Rect2(Vector2(first, tile) * ts, Vector2(count, 1) * ts)
 
 
-## `valid` (tiles) as the shader's rectangle: (min x, min z, max x, max z) in metres, cut to
+## `valid` (tiles) as the shader's rectangle: (min x, min z, max x, max z) in meters, cut to
 ## `bounds` (the map's rectangle, for a static level) when it is not empty.
 static func valid_rect_m(l: int, valid: Rect2i, bounds: Rect2) -> Vector4:
 	if valid.size.x <= 0 or valid.size.y <= 0:

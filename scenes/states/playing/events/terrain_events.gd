@@ -9,7 +9,7 @@ extends Node
 ## (refusal_for), stamps it with the table's key and the host's lead, broadcasts it
 ## (NetworkGameSync.broadcast_terrain_event, behind any op still queued) and plays it after
 ## the lead. Once it has played, the map change is made on the live editor as one ordinary
-## history entry, labelled as the preset's tile is ("Drop bridge", "Topple trees", "Start a
+## history entry, labeled as the preset's tile is ("Drop bridge", "Topple trees", "Start a
 ## fire", label_for; the entry carries "preset": its kind, for PlayEvents' toast with Undo,
 ## which is the GM's alone): the crossing removed, or a Clear over the area reaching
 ## CLEAR_REACH times the radius (the Clear's falloff is soft at its rim, so the trees that fell
@@ -133,11 +133,11 @@ func refusal_for(event: TerrainEvent) -> String:
 				var trees := (
 					FireSweep.burnable_along(editor.scatter, event.path, radius, root, 1)
 					if event.is_path()
-					else FireSweep.burnable(editor.scatter, event.centre, radius, root, 1)
+					else FireSweep.burnable(editor.scatter, event.center, radius, root, 1)
 				)
 				if trees.is_empty():
 					return NO_FOREST_PATH if event.is_path() else NO_FOREST
-			elif ForestFall.trees_near(editor.scatter, event.centre, event.radius_m, 1).is_empty():
+			elif ForestFall.trees_near(editor.scatter, event.center, event.radius_m, 1).is_empty():
 				return NO_TREES
 	return ""
 
@@ -276,7 +276,7 @@ func _apply(event: TerrainEvent) -> void:
 		TerrainEvent.Kind.BRIDGE_COLLAPSE:
 			editor.crossings.remove(event.crossing_id)
 		TerrainEvent.Kind.FOREST_FALL:
-			var at := editor.to_world(Vector3(event.centre.x, 0.0, event.centre.y))
+			var at := editor.to_world(Vector3(event.center.x, 0.0, event.center.y))
 			if editor.begin_stroke(MaskBrush.CLEAR):
 				var radius := event.radius_m * CLEAR_REACH * editor.map_scale()
 				editor.stroke_dab(at, at, radius, CLEAR_SECONDS)
@@ -296,7 +296,7 @@ func _apply(event: TerrainEvent) -> void:
 ## FireSweep.hold_s). One undo takes all back.
 ##
 ## Along a path the same two strokes are capsules along its segments (a capsule's exposure on
-## its axis is a dab's at its centre, so the centre line ends as a circle's centre does): the
+## its axis is a dab's at its center, so the center line ends as a circle's center does): the
 ## burnt biome (or the Clear) only over its forest spans (FirePath.forest_spans of every tree
 ## within its half-width, design 7 Q3: snags only where trees stood), the ash along the whole
 ## path.
@@ -305,7 +305,7 @@ func _burn(event: TerrainEvent) -> void:
 	var root := editor.palette_root
 	var plan := FireSweep.plan_for(PaletteLibrary.biomes(root), PaletteLibrary.surfaces(root))
 	var whole: Array[PackedVector2Array] = [
-		event.path if event.is_path() else PackedVector2Array([event.centre])
+		event.path if event.is_path() else PackedVector2Array([event.center])
 	]
 	var forest := _forest_lines(event) if event.is_path() else whole
 	var biome := String(plan.biome)
@@ -352,8 +352,8 @@ func _forest_lines(event: TerrainEvent) -> Array[PackedVector2Array]:
 
 ## Exposes the stroke in progress along each of `lines` (map XZ) at map radius `radius` for
 ## `seconds`: a single point is one dab there; a line one capsule a segment, CAPSULE_REACH
-## wider, each its share of the seconds (FirePath.capsule_seconds), so the line's centre takes
-## what the dab's centre does and its rim falls off alike.
+## wider, each its share of the seconds (FirePath.capsule_seconds), so the line's center takes
+## what the dab's center does and its rim falls off alike.
 func _dabs(lines: Array[PackedVector2Array], radius: float, seconds: float) -> void:
 	var editor := edits.editor
 	var scale := editor.map_scale()

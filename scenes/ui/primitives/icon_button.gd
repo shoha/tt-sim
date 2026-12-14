@@ -2,9 +2,9 @@ class_name IconButton
 extends Button
 
 ## Flat, icon-only button. Icons are looked up by Tabler name under ICON_DIR
-## and tinted by the theme's icon colour states (IconButton / IconButtonActive
-## variations), so a white SVG takes hover, pressed and active colours with no
-## per-instance colour code. Hover and press motion runs on
+## and tinted by the theme's icon color states (IconButton / IconButtonActive
+## variations), so a white SVG takes hover, pressed and active colors with no
+## per-instance color code. Hover and press motion runs on
 ## offset_transform_scale so containers never relayout mid-animation.
 
 const ICON_DIR := "res://assets/icons/ui/"
@@ -47,7 +47,7 @@ static var _warned_icons: Dictionary = {}
 		heavy_glyph = value
 		_refresh_icon()
 
-## A labelled rail item's glyph (a heavy glyph over its word, the Settings tabs): it draws no
+## A labeled rail item's glyph (a heavy glyph over its word, the Settings tabs): it draws no
 ## focus ring of its own (RailTabGlyph); its IconRail draws one outside the whole item.
 @export var tab_item: bool = false:
 	set(value):

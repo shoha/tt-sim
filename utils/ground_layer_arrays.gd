@@ -28,7 +28,7 @@ const UNIFORMS := {
 	"orm": "layer_orm_array",
 	"height": "layer_height_array",
 }
-## Stand-in colours for a missing map: the fallback earth, a flat normal, rough, mid height.
+## Stand-in colors for a missing map: the fallback earth, a flat normal, rough, mid height.
 const DEFAULTS := {
 	"albedo": Color(0.36, 0.33, 0.26),
 	"normal": Color(0.5, 0.5, 1.0),

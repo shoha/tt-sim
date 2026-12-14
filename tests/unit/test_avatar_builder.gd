@@ -2,7 +2,7 @@ extends GutTest
 
 ## The avatar builder (AvatarBuilder, AvatarSurprise): a surprise recipe is always valid
 ## and drawn from the curated sets, a committed edit is one undo entry that syncs and
-## undoes, a cancelled edit puts the token back exactly, confirm and cancel sound as every
+## undoes, a canceled edit puts the token back exactly, confirm and cancel sound as every
 ## dialog's do, only an avatar's owner or the GM
 ## may open "Edit Avatar", proportion drags reach the figure once a frame, a recipe the
 ## builder made round-trips through a level file, every stance is framed whole, the Face
@@ -11,7 +11,7 @@ extends GutTest
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -80,16 +80,16 @@ func _rng(seed_value: int) -> RandomNumberGenerator:
 
 func test_surprise_recipes_are_valid_and_within_the_curated_sets() -> void:
 	var kit := AvatarTokenFactory.kit()
-	var sets: Dictionary = kit.manifest.colour_sets
+	var sets: Dictionary = kit.manifest.color_sets
 	var counts := kit.face_counts()
 	var rng := _rng(7)
 	for i in 200:
 		var recipe := AvatarSurprise.recipe(kit, rng)
 		var resolved := kit.resolve(recipe)
 		assert_eq(resolved.fallbacks.size(), 0, "draw %d: %s" % [i, resolved.fallbacks])
-		for slot in recipe.colours:
+		for slot in recipe.colors:
 			var size: int = (sets[AvatarPalette.SET_FOR_SLOT[slot]] as Array).size()
-			assert_between(int(recipe.colours[slot]), 0, size - 1, "colour %s" % slot)
+			assert_between(int(recipe.colors[slot]), 0, size - 1, "color %s" % slot)
 		for kind in recipe.face:
 			assert_between(int(recipe.face[kind]), 0, int(counts[kind]) - 1, "face %s" % kind)
 		for control in recipe.proportions:
@@ -100,14 +100,14 @@ func test_surprise_recipes_are_valid_and_within_the_curated_sets() -> void:
 				assert_between(value, AvatarSurprise.SHAPE_MIN, AvatarSurprise.SHAPE_MAX)
 			assert_almost_eq(value, AvatarSurprise.quantize(value), 1e-6, "on the step")
 		assert_true(kit.stance_names().has(recipe.stance))
-		assert_ne(recipe.colours.primary, recipe.colours.secondary, "trim differs from cloth")
-		assert_ne(recipe.colours.accent, recipe.colours.primary, "accent differs from cloth")
-		assert_ne(recipe.colours.accent, recipe.colours.secondary, "accent differs from trim")
+		assert_ne(recipe.colors.primary, recipe.colors.secondary, "trim differs from cloth")
+		assert_ne(recipe.colors.accent, recipe.colors.primary, "accent differs from cloth")
+		assert_ne(recipe.colors.accent, recipe.colors.secondary, "accent differs from trim")
 
 
 func test_surprise_outfits_are_harmonious_and_seeded_draws_repeat() -> void:
 	var kit := AvatarTokenFactory.kit()
-	var cloth: Array = kit.manifest.colour_sets.cloth
+	var cloth: Array = kit.manifest.color_sets.cloth
 	var rng := _rng(3)
 	for i in 100:
 		var outfit := AvatarSurprise.harmonious_outfit(cloth, rng)
@@ -126,7 +126,7 @@ func test_surprise_outfits_are_harmonious_and_seeded_draws_repeat() -> void:
 	assert_eq(AvatarSurprise.recipe(kit, _rng(11)), AvatarSurprise.recipe(kit, _rng(11)))
 	var rerolled := AvatarSurprise.reroll(kit, RECIPE, &"stance", _rng(5))
 	assert_ne(rerolled.stance, RECIPE.stance, "a stance reroll picks another stance")
-	assert_eq(rerolled.colours, RECIPE.colours, "and keeps the rest")
+	assert_eq(rerolled.colors, RECIPE.colors, "and keeps the rest")
 	assert_eq(AvatarSurprise.quantize(0.62), 0.6)
 	assert_eq(AvatarSurprise.quantize(1.4), 1.0)
 
@@ -139,21 +139,21 @@ func test_cancel_puts_the_token_back_exactly() -> void:
 	var figure := AvatarTokenFactory.view_of(token).figure
 	var builder := AvatarBuilder.open_for_token(_scene, token)
 	builder.pick_stance("stance_sneaky")
-	builder.pick_colour("hair", 3)
+	builder.pick_color("hair", 3)
 	builder.pick_face("eyes", 4)
 	assert_eq(token.avatar_recipe.stance, "stance_sneaky", "picks preview on the token")
-	assert_eq((figure.get_meta("avatar_recipe") as Dictionary).colours.hair, 3)
+	assert_eq((figure.get_meta("avatar_recipe") as Dictionary).colors.hair, 3)
 	watch_signals(builder)
 	AudioManager.sound_requested.connect(_on_sound_requested)
 	builder.cancel()
 	AudioManager.sound_requested.disconnect(_on_sound_requested)
 	assert_true(_heard.has(&"cancel"), "sounds as every dialog's cancel")
-	assert_signal_emitted(builder, "cancelled")
+	assert_signal_emitted(builder, "canceled")
 	assert_signal_not_emitted(builder, "edit_confirmed")
 	assert_eq(token.avatar_recipe, AvatarRecipe.normalized(RECIPE))
 	var built: Dictionary = AvatarTokenFactory.view_of(token).figure.get_meta("avatar_recipe")
 	assert_eq(built.stance, "stance_ready")
-	assert_eq(built.colours.hair, 0)
+	assert_eq(built.colors.hair, 0)
 	assert_eq(built.face.eyes, 1)
 
 
@@ -161,7 +161,7 @@ func test_confirm_emits_the_edit_once_and_it_records_one_undo_entry_that_syncs()
 	var token := _token()
 	var builder := AvatarBuilder.open_for_token(_scene, token)
 	builder.pick_stance("stance_heroic")
-	builder.pick_colour("primary", 5)
+	builder.pick_color("primary", 5)
 	builder.name_input.text = "Rook"
 	watch_signals(builder)
 	AudioManager.sound_requested.connect(_on_sound_requested)
@@ -251,7 +251,7 @@ func test_only_the_owner_or_the_gm_can_edit_an_avatar() -> void:
 # --- proportion throttle -----------------------------------------------------------------------
 
 
-func test_proportion_drags_reach_the_figure_once_a_frame_and_quantised() -> void:
+func test_proportion_drags_reach_the_figure_once_a_frame_and_quantized() -> void:
 	var builder := AvatarBuilder.open_for_new(_scene, RECIPE, "Plum")
 	var preview: AvatarBuilderPreview = builder._preview
 	var before := preview.applies
@@ -262,7 +262,7 @@ func test_proportion_drags_reach_the_figure_once_a_frame_and_quantised() -> void
 	await get_tree().process_frame
 	await get_tree().process_frame
 	assert_eq(preview.applies, before + 1, "three drag steps, one rebuild")
-	assert_eq(builder.recipe.proportions.height, 0.6, "quantised to the step")
+	assert_eq(builder.recipe.proportions.height, 0.6, "quantized to the step")
 	assert_eq(builder.recipe.proportions.build, 0.2)
 	assert_eq(preview.recipe.proportions, builder.recipe.proportions)
 	builder.set_proportion("height", 0.61)
@@ -317,7 +317,7 @@ func test_every_stance_is_measured_and_framed_whole_while_it_turns() -> void:
 		var head: AABB = b.head
 		var crown: AABB = b.crown
 		assert_true(head.has_volume() and crown.has_volume(), "%s has a head box" % stance)
-		# The crown is the merge of the head and hair boxes; a tenth of a millimetre of
+		# The crown is the merge of the head and hair boxes; a tenth of a millimeter of
 		# growth covers the merge's float rounding where the head's own box sets the
 		# crown's extent (the readability card's wider head, 2026-10-07).
 		assert_true(crown.grow(0.0001).encloses(head), "the crown holds the head")
@@ -341,7 +341,7 @@ func test_the_face_pane_zooms_the_preview_to_the_head() -> void:
 	assert_lt(float(face.pitch), float(whole.pitch), "and seen more level")
 	builder._rail.select(&"face")
 	assert_true(preview.face_view)
-	builder._rail.select(&"colours")
+	builder._rail.select(&"colors")
 	assert_false(preview.face_view)
 	builder.cancel()
 
@@ -376,14 +376,14 @@ func test_face_tiles_grow_to_the_largest_size_that_fits_the_pane() -> void:
 
 func test_face_tiles_are_painted_on_the_picked_skin() -> void:
 	var kit := AvatarTokenFactory.kit()
-	var skins: Array = kit.manifest.colour_sets.skin
+	var skins: Array = kit.manifest.color_sets.skin
 	var dark := Color.html(String(skins[skins.size() - 1][0]))
-	var icons := AvatarFaceIcons.create(kit, AvatarFaceIcons.skin_colour(kit, RECIPE), RECIPE.face)
+	var icons := AvatarFaceIcons.create(kit, AvatarFaceIcons.skin_color(kit, RECIPE), RECIPE.face)
 	assert_eq(icons.textures.size(), AvatarRecipe.FACE_KINDS.size())
 	# The dummy renderer of a headless run hands back blank texture images, so the painted
 	# tile is read before it reaches the texture.
 	var corner := icons._paint("eyes", 0, false).get_pixel(0, 0)
-	var light := Color.html(String(skins[int(RECIPE.colours.skin)][0]))
+	var light := Color.html(String(skins[int(RECIPE.colors.skin)][0]))
 	assert_true(_near(corner, light), "the picked skin behind every mark")
 	icons.update(dark, RECIPE.face)
 	corner = icons._paint("brows", 0, true).get_pixel(0, 0)

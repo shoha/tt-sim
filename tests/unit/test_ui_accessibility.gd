@@ -3,16 +3,16 @@ extends GutTest
 ## Accessibility of the Painted Table themes beyond test_painted_theme.gd's role pairs
 ## (docs/UI_TASTE.md C6, C7 and the 2026-11-15 section): the text and fill of every button
 ## state, the focus ring against what it rings, state distinctness (rest, hover, pressed,
-## disabled), and the semantic colours (success, warning, danger, info) under the three common
-## colour-vision deficiencies, where each must also carry its own icon (C7).
+## disabled), and the semantic colors (success, warning, danger, info) under the three common
+## color-vision deficiencies, where each must also carry its own icon (C7).
 
 const TEXT := 4.5
 const GLYPH := 3.0
-## CIE76 distance two semantic colours must keep after a colour-vision simulation, where the
-## icons and words carry the rest. 15 is a clearly different colour at text size.
+## CIE76 distance two semantic colors must keep after a color-vision simulation, where the
+## icons and words carry the rest. 15 is a clearly different color at text size.
 const MIN_DELTA_E := 15.0
 ## Tritanopia (about 1 in 10000) folds green and blue together by nature: success and info keep
-## 7 apart and their icons (a check, an i) say the rest, never colour alone (C7).
+## 7 apart and their icons (a check, an i) say the rest, never color alone (C7).
 const MIN_DELTA_E_TRITAN := 7.0
 const BUTTON_VARIATIONS: Array[String] = ["Button", "Primary", "Danger", "Ghost"]
 const STATES: Array[String] = ["normal", "hover", "pressed", "disabled"]
@@ -72,7 +72,7 @@ func test_button_states_are_distinct_and_hover_only_deepens() -> void:
 				assert_ne(pressed, hover, "%s: pressed differs from hover" % tag)
 			var text_normal: Color = theme.get_color("font_color", variation)
 			var text_disabled: Color = theme.get_color("font_disabled_color", variation)
-			assert_ne(text_disabled, text_normal, "%s: disabled text is its own colour" % tag)
+			assert_ne(text_disabled, text_normal, "%s: disabled text is its own color" % tag)
 			if variation != "Ghost":
 				assert_ne(disabled, hover, "%s: disabled is not a hover" % tag)
 
@@ -120,7 +120,7 @@ func test_focus_ring_holds_three_to_one_on_every_surface_it_rings() -> void:
 		assert_gt(against_accent, 1.0, "the ring is not the primary's hue")
 
 
-func test_semantic_colours_stay_distinct_under_colour_vision_deficiencies() -> void:
+func test_semantic_colors_stay_distinct_under_color_vision_deficiencies() -> void:
 	for roles: Dictionary in [ThemeColors.PAPER_ROLES, ThemeColors.GLASS_ROLES]:
 		var leaf := "paper" if roles == ThemeColors.PAPER_ROLES else "glass"
 		for deficiency: Array in [
@@ -192,7 +192,7 @@ func _simulate(color: Color, matrix: Array) -> Color:
 	return Color(r, g, b).linear_to_srgb()
 
 
-## CIE76 colour difference of two sRGB colours (D65).
+## CIE76 color difference of two sRGB colors (D65).
 func _delta_e(a: Color, b: Color) -> float:
 	var la := _lab(a)
 	var lb := _lab(b)

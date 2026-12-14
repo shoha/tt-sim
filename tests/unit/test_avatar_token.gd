@@ -8,7 +8,7 @@ extends GutTest
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -67,7 +67,7 @@ func test_placement_round_trips_the_recipe_through_json() -> void:
 	assert_true(restored.is_avatar())
 	# JSON reads every number back as a float; the recipe is normalized to the contract's types.
 	assert_eq(restored.avatar_recipe, RECIPE)
-	assert_eq(typeof(restored.avatar_recipe.colours.skin), TYPE_INT)
+	assert_eq(typeof(restored.avatar_recipe.colors.skin), TYPE_INT)
 	assert_eq(restored.pack_id, "")
 
 
@@ -238,7 +238,7 @@ func test_a_rebuilt_figure_keeps_the_hidden_fade() -> void:
 	var token := _token()
 	token.set_visible_to_players(false)
 	var changed := RECIPE.duplicate(true)
-	changed.colours.hair = 3
+	changed.colors.hair = 3
 	AvatarTokenFactory.set_recipe(token, changed)
 	var figure := AvatarTokenFactory.view_of(token).figure
 	for mi in AvatarKit.figure_parts(figure):
@@ -253,12 +253,12 @@ func test_set_recipe_rebuilds_only_what_changed() -> void:
 	var token := _token()
 	var view := AvatarTokenFactory.view_of(token)
 	var figure := view.figure
-	var colours := RECIPE.duplicate(true)
-	colours.colours.primary = 5
-	AvatarTokenFactory.set_recipe(token, colours)
-	assert_same(view.figure, figure, "a colour change keeps the figure")
-	assert_eq((figure.get_meta("avatar_recipe") as Dictionary).colours.primary, 5)
-	var stance := colours.duplicate(true)
+	var colors := RECIPE.duplicate(true)
+	colors.colors.primary = 5
+	AvatarTokenFactory.set_recipe(token, colors)
+	assert_same(view.figure, figure, "a color change keeps the figure")
+	assert_eq((figure.get_meta("avatar_recipe") as Dictionary).colors.primary, 5)
+	var stance := colors.duplicate(true)
 	stance.stance = "stance_sneaky"
 	var shape_before: Shape3D = token.get_dragging_object().collision_shape.shape
 	AvatarTokenFactory.set_recipe(token, stance)

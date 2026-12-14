@@ -3,7 +3,7 @@ extends GutTest
 ## The Hilltop recipe (P5-2): the same seed draws the same map, seeds turn the heading, the
 ## summit stands at its height and a crown is a flat tier top with a rock face, forty seeds
 ## draw the stream and the stones near their chances and never break the map, a stream off
-## the crown falls, the stones stand on the water, the stage is dry and near the centre.
+## the crown falls, the stones stand on the water, the stage is dry and near the center.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
@@ -22,7 +22,7 @@ func _hilltop(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictionar
 	return shaped
 
 
-## The steepest rise between neighbouring samples of `doc` (metres per metre).
+## The steepest rise between neighboring samples of `doc` (meters per meter).
 static func steepest(doc: MapDocument) -> float:
 	var step := doc.sample_step().x
 	var best := 0.0
@@ -94,7 +94,7 @@ func test_summit_height_and_a_flat_crown_on_a_tier() -> void:
 		for z in doc.samples_z():
 			for x in doc.samples_x():
 				var p := doc.sample_to_world(Vector2(x, z))
-				if p.distance_to(frame.centre) > flat:
+				if p.distance_to(frame.center) > flat:
 					continue
 				on += 1
 				if absf(doc.heights[doc.sample_index(x, z)] - target) > 0.01:
@@ -147,7 +147,7 @@ func test_forty_seeds_draw_streams_near_their_chances_and_never_break_the_map() 
 	)
 	assert_gt(stones, 0, "some seed drew stones")
 	# The flank is steeper than the falls rule's drop slope over its middle run only, and a
-	# spring's first two metres are its pool, so not every stream falls; some must.
+	# spring's first two meters are its pool, so not every stream falls; some must.
 	assert_gt(falls, 0, "some stream down the flank falls")
 	gut.p(
 		"hilltop: %d streams, %d stones, %d falls over %d seeds" % [streams, stones, falls, SEEDS]
@@ -188,7 +188,7 @@ func test_no_crown_has_a_flank_ledge_toward_the_camera() -> void:
 		var frame := LandformHilltop.hilltop_frame(
 			half, StartingLandform.stream(seed_value, StartingLandform.STREAM_FRAME)
 		)
-		var centre: Vector2 = frame.centre
+		var center: Vector2 = frame.center
 		var ledge := LandformHilltop.ledge_of(
 			LandformHilltop.HILL_HEIGHT_M * StartingLandform.size_scale(doc),
 			doc.tier_height_m,
@@ -201,7 +201,7 @@ func test_no_crown_has_a_flank_ledge_toward_the_camera() -> void:
 		var steepest_face := 0.0
 		for z in doc.samples_z() - 1:
 			for x in doc.samples_x() - 1:
-				var offset := doc.sample_to_world(Vector2(x, z)) - centre
+				var offset := doc.sample_to_world(Vector2(x, z)) - center
 				if absf(near.angle_to(offset)) > deg_to_rad(20.0):
 					continue
 				var r := offset.length()
@@ -252,7 +252,7 @@ func test_a_stream_never_crosses_the_flank_ledge() -> void:
 		var radius := half * LandformHilltop.HILL_RADIUS_SHARE
 		var height := LandformHilltop.HILL_HEIGHT_M * StartingLandform.size_scale(doc)
 		# Where the recipe stood the hill (round 3: a wide map places it by its setting).
-		var centre: Vector2 = LandformHilltop.setting_of(doc, seed_value).centre
+		var center: Vector2 = LandformHilltop.setting_of(doc, seed_value).center
 		var ledge := LandformHilltop.ledge_of(height, doc.tier_height_m, radius)
 		var line_r: float = ledge.line_r
 		var target: float = ledge.target
@@ -268,7 +268,7 @@ func test_a_stream_never_crosses_the_flank_ledge() -> void:
 		var crossings := 0
 		for body in doc.water_bodies:
 			for p in body.points:
-				var offset: Vector2 = p - centre
+				var offset: Vector2 = p - center
 				var r := offset.length()
 				if r > line_r + HeightBrush.TIER_SOFTEN_M or r < 1e-3:
 					continue
@@ -307,7 +307,7 @@ func test_crown_pool_spills_over_the_face_in_a_fall() -> void:
 		var crown_radius := LandformHilltop.crown_radius_of(radius, doc.tier_height_m)
 		var head: Vector2 = doc.water_bodies[0].points[0]
 		assert_lt(
-			head.distance_to(frame.centre),
+			head.distance_to(frame.center),
 			crown_radius * (1.0 + LandformHilltop.CROWN_WARP),
 			"%s the pool's head is on the crown" % label
 		)

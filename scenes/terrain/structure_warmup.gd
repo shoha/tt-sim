@@ -172,7 +172,7 @@ static func unit_count() -> int:
 
 
 ## GraphicsWarmup samples (the first-launch warm-up screen draws them): one triangle in each
-## structure shader on the layout a building's surfaces have, plus the modelled stone and the two
+## structure shader on the layout a building's surfaces have, plus the modeled stone and the two
 ## yard materials, so the pipelines a first building needs compile under the "Preparing graphics"
 ## screen and not when the Structure tool opens (docs/PERFORMANCE.md "Structure shaders in the
 ## first-launch warm-up"). Safe on a worker thread: it only makes resources.
@@ -190,7 +190,7 @@ static func warmup_samples() -> Array[Dictionary]:
 
 
 ## One triangle with the layout of a structure surface (StructureGeometry.surface_arrays: vertex,
-## normal, UV, colour, tangent, index).
+## normal, UV, color, tangent, index).
 static func quad_arrays() -> Array:
 	return StructureGeometry.surface_arrays(
 		"stone",
@@ -202,7 +202,7 @@ static func quad_arrays() -> Array:
 	)
 
 
-## One triangle with the layout of a yard mesh (StructureDressingShapes: vertex, normal, colour,
+## One triangle with the layout of a yard mesh (StructureDressingShapes: vertex, normal, color,
 ## index; no UV and no tangent).
 static func yard_arrays() -> Array:
 	var arrays: Array = []
@@ -224,8 +224,8 @@ static func _sample(sample_name: String, arrays: Array, material: Material) -> D
 	}
 
 
-## The modelled stone of a trim (StructureMaterials._stone, AuthoredCrossings.surface_material):
-## a vertex-colour ORM material with albedo, normal and ORM textures, triplanar. The textures are
+## The modeled stone of a trim (StructureMaterials._stone, AuthoredCrossings.surface_material):
+## a vertex-color ORM material with albedo, normal and ORM textures, triplanar. The textures are
 ## placeholders; a pipeline does not depend on what a sampler holds.
 static func _stone_material() -> ORMMaterial3D:
 	var image := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
@@ -341,7 +341,7 @@ func _draw(combo: int) -> void:
 	_warmer.warm_mesh(_quad_mesh(material), "structure_%s_%s" % [pair[0], pair[1]])
 
 
-## A one-triangle mesh with the attributes a structure surface carries (normal, colour, UV,
+## A one-triangle mesh with the attributes a structure surface carries (normal, color, UV,
 ## tangent) in `material`, built from its arrays (duplicating an ArrayMesh reads its buffers back
 ## from the GPU).
 func _quad_mesh(material: Material) -> ArrayMesh:

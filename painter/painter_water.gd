@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The painted look's water: while a level is drawn Painted, the shared water material and the
 ## shared waterfall material draw with the painter's shaders (painter/shaders/painter_water.gdshader
-## and painter_waterfall.gdshader; docs/systems/painter.md "Water"), coloured from the sheet.
+## and painter_waterfall.gdshader; docs/systems/painter.md "Water"), colored from the sheet.
 ##
 ## PainterSurfaces makes one (loaded by path on the first painted map, as PainterBuildings) and
 ## drives it from LevelEnvironmentManager.painted_look_changed: paint() swaps or re-tones, release()
@@ -17,7 +17,7 @@ extends RefCounted
 ## parameters (and a mesh its instance uniforms) across a shader swap (probe, 2026-11-15), so the
 ## flow map, the disturbance points, the skirt's uniforms and the level's Motion keys keep working
 ## under the painted shader (it declares Classic's names for them) and come back untouched. The
-## sheet's colours go under p_ names the Classic shader does not read, so apply_water_settings()
+## sheet's colors go under p_ names the Classic shader does not read, so apply_water_settings()
 ## (which pushes water_color, shore_color and foam_color by name) cannot fight the sheet; release()
 ## clears them, so the materials are as they were.
 ##
@@ -28,7 +28,7 @@ extends RefCounted
 ## ribbon past the map edge keep the shader's depth-buffer path. `field_enabled` false draws the old
 ## meshes instead (the A/B of a render job; Classic never sees the field).
 ##
-## Tones. Every colour is the sheet's: the water-* roles, the horizon for the sky tint, the water
+## Tones. Every color is the sheet's: the water-* roles, the horizon for the sky tint, the water
 ## numbers, and the ground's own ramp ratio for what a cast shadow does to the wash. A new elevation
 ## re-tones the same materials.
 
@@ -36,7 +36,7 @@ const SHADER := "res://painter/shaders/painter_water.gdshader"
 const FALL_SHADER := "res://painter/shaders/painter_waterfall.gdshader"
 ## Metadata on both materials while they are painted.
 const META := &"painter_water"
-## The sheet's colour roles and the (LINEAR vec3) uniform each sets.
+## The sheet's color roles and the (LINEAR vec3) uniform each sets.
 const ROLE_UNIFORMS: Dictionary = {
 	"water-shallow": &"p_shallow",
 	"water-mid": &"p_mid",
@@ -58,7 +58,7 @@ const NUMBER_UNIFORMS: Dictionary = {
 	"water-foam-width": &"p_foam_w",
 	"ice-over": &"p_ice_amt",
 }
-## The uniform of what a cast shadow does to the wash (a colour factor).
+## The uniform of what a cast shadow does to the wash (a color factor).
 const SHADE_UNIFORM := &"p_shade_mul"
 ## The ground role whose ramp gives the shadow factor.
 const SHADE_ROLE := "ground"
@@ -170,7 +170,7 @@ static func tone_uniforms() -> Array[StringName]:
 	return out
 
 
-## What a cast shadow does to the wash: the shade colour of the ground's ramp over its lit colour
+## What a cast shadow does to the wash: the shade color of the ground's ramp over its lit color
 ## per channel (LINEAR), so the water darkens and cools as the ground beside it does. Pure.
 static func shade_factor(sheet: Dictionary, mood: String, elevation: float) -> Vector3:
 	var ramp := PainterTones.ramp(sheet, mood, SHADE_ROLE, elevation, "ground-")

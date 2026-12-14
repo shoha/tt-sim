@@ -124,7 +124,7 @@ class PinRig:
 			return
 		var arrow: Dictionary = list[list.size() - 1]
 		var circle := TokenEdgeArrows.hit_circle(arrow["pos"], arrow["dir"], arrows.unit)
-		var point: Vector2 = circle["centre"]
+		var point: Vector2 = circle["center"]
 		markers.set("_pointer", point)
 		markers.set("_pointer_in", true)
 		await _frames(4)

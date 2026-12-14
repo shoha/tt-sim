@@ -17,7 +17,7 @@ extends Control
 ## ambient_override instance uniform holds the default ambient, so the preview does not
 ## take the open level's figure_ambient (a dungeon level would darken it).
 ##
-## set_recipe mirrors AvatarTokenFactory.set_recipe for a bare figure: colours and face
+## set_recipe mirrors AvatarTokenFactory.set_recipe for a bare figure: colors and face
 ## cells swap materials, a stance re-poses, new parts or proportions build a new figure.
 ## `applies` counts the changes that touched the figure (tests and probes).
 
@@ -43,7 +43,7 @@ const FLOOR_GLOW := Color(1.0, 0.94, 0.84, 0.26)
 const FLOOR_SHADOW_RADIUS_M := 0.36
 const FLOOR_SHADOW := Color(0.08, 0.04, 0.08, 0.42)
 ## The backdrop: a warm glow behind the figure fading to the panel's inset tone.
-const BACKDROP_CENTRE := Color("#7d6479")
+const BACKDROP_CENTER := Color("#7d6479")
 const BACKDROP_EDGE := Color("#2a1d29")
 
 var recipe: Dictionary = {}
@@ -164,9 +164,9 @@ static func _environment() -> Environment:
 
 static func _backdrop_texture() -> GradientTexture2D:
 	var gradient := Gradient.new()
-	gradient.set_color(0, BACKDROP_CENTRE)
+	gradient.set_color(0, BACKDROP_CENTER)
 	gradient.set_color(1, BACKDROP_EDGE)
-	gradient.add_point(0.45, BACKDROP_CENTRE.lerp(BACKDROP_EDGE, 0.45))
+	gradient.add_point(0.45, BACKDROP_CENTER.lerp(BACKDROP_EDGE, 0.45))
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.fill = GradientTexture2D.FILL_RADIAL
@@ -177,13 +177,13 @@ static func _backdrop_texture() -> GradientTexture2D:
 	return texture
 
 
-## A flat disc on the floor whose colour fades from `colour` at its centre to nothing at
+## A flat disc on the floor whose color fades from `color` at its center to nothing at
 ## `radius`.
-static func _floor_disc(node_name: String, radius: float, colour: Color, y: float) -> Node3D:
+static func _floor_disc(node_name: String, radius: float, color: Color, y: float) -> Node3D:
 	var gradient := Gradient.new()
-	gradient.set_color(0, colour)
-	gradient.set_color(1, Color(colour, 0.0))
-	gradient.add_point(0.55, Color(colour, colour.a * 0.55))
+	gradient.set_color(0, color)
+	gradient.set_color(1, Color(color, 0.0))
+	gradient.add_point(0.55, Color(color, color.a * 0.55))
 	var texture := GradientTexture2D.new()
 	texture.gradient = gradient
 	texture.fill = GradientTexture2D.FILL_RADIAL
@@ -224,7 +224,7 @@ func set_recipe(new_recipe: Dictionary) -> void:
 		_rebuild()
 		return
 	var changed := false
-	if fresh.colours != built.colours or fresh.face != built.face:
+	if fresh.colors != built.colors or fresh.face != built.face:
 		kit.apply_look(figure, recipe)
 		changed = true
 	if fresh.stance != built.stance:

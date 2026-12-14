@@ -1,15 +1,15 @@
 shader_type spatial;
 // A fire's smoke (SmokePuffs): a billow is a smoke crown, built the way a tree's crown is
 // (wind_foliage.gdshader's leaf cards): a mesh of small cards, each turned here to face the
-// camera about its own centre, each drawing one painted puff with a crisp cut-out outline. The
+// camera about its own center, each drawing one painted puff with a crisp cut-out outline. The
 // cards fill a low dome, large in the middle and small at the rim, so the billow's outline is
 // broken like a crown's, not a smooth ball.
 //
 // Its light is the crowns' read: every card carries the crown's volume normal (from the dome's
 // heart out through the card), tipped a little by the puff's own roundness and the fire's
 // noise, and the sun lights it through a two-tone step (a lit side and a shade side the sky
-// fills, held down and warmed by a fill of the smoke's own colour), so the billow has a
-// luminous lit flank and a warm grey shade side in patches, card by card.
+// fills, held down and warmed by a fill of the smoke's own color), so the billow has a
+// luminous lit flank and a warm gray shade side in patches, card by card.
 //
 // Opaque with an antialiased edge (alpha scissor with alpha to coverage, as the foliage cards
 // are), it thins by erosion, never by fading: the fire's one rule (fire_noise.gdshaderinc) eats
@@ -18,9 +18,9 @@ shader_type spatial;
 // ERODE_DONE of its life.
 //
 // Its palette runs on from the flames' (event_puff.gdshader): a warm dark charcoal-brown with
-// an ember glow at its foot while young and close to the fire, paling to a pale neutral grey as
+// an ember glow at its foot while young and close to the fire, paling to a pale neutral gray as
 // it rises and ages. INSTANCE_CUSTOM: x the seed, z its age (0..1). Card attributes: VERTEX the
-// card's centre, UV its corner, UV2 its half-size and rank, COLOR.r its draw. Colours are
+// card's center, UV its corner, UV2 its half-size and rank, COLOR.r its draw. Colors are
 // linear and shown through the filmic tonemap (FireSweep's header).
 render_mode skip_vertex_transform, cull_disabled, depth_draw_opaque, specular_disabled, alpha_to_coverage;
 
@@ -28,18 +28,18 @@ render_mode skip_vertex_transform, cull_disabled, depth_draw_opaque, specular_di
 
 // Young smoke close to the fire, and its old body.
 const vec3 SMOKE_DARK = vec3(0.05, 0.036, 0.026);
-// A pale neutral grey, high enough to read luminous beside the crowns' lit sides (at 0.47 it
-// read as grey cut paper). The sun's colour reaches it at SUN_TINT only: an afternoon sun at
-// full colour turned a cool grey's lit side a pink-mauve (measured 175, 161, 159 in the raw
+// A pale neutral gray, high enough to read luminous beside the crowns' lit sides (at 0.47 it
+// read as gray cut paper). The sun's color reaches it at SUN_TINT only: an afternoon sun at
+// full color turned a cool gray's lit side a pink-mauve (measured 175, 161, 159 in the raw
 // frame), so the smoke takes the sun's brightness and a small share of its warmth.
 const vec3 SMOKE_PALE = vec3(0.6, 0.6, 0.58);
 const float SUN_TINT = 0.2;
 // The shade side: the sky's blue fill held down (SHADE_AO, ambient only) and a warm neutral
-// fill of the smoke's own colour in its place (SHADE_FILL, emission), so the shade reads a warm
-// grey rather than slate blue.
+// fill of the smoke's own color in its place (SHADE_FILL, emission), so the shade reads a warm
+// gray rather than slate blue.
 const float SHADE_AO = 0.5;
 const vec3 SHADE_FILL = vec3(0.2, 0.185, 0.16);
-// The fire's underlight on young smoke: its colour, strength and the share of the billow's life
+// The fire's underlight on young smoke: its color, strength and the share of the billow's life
 // it lasts.
 const vec3 SMOKE_GLOW = vec3(0.9, 0.22, 0.03);
 const float GLOW_STRENGTH = 0.5;
@@ -79,9 +79,9 @@ void vertex() {
 	card_draw = COLOR.r;
 	corner = UV * 2.0 - 1.0;
 	float scale = length(MODEL_MATRIX[0].xyz);
-	vec3 centre = (MODELVIEW_MATRIX * vec4(VERTEX * (1.0 + OPEN * puff_age), 1.0)).xyz;
+	vec3 center = (MODELVIEW_MATRIX * vec4(VERTEX * (1.0 + OPEN * puff_age), 1.0)).xyz;
 	float half_size = UV2.x * (1.0 + SWELL * puff_age) * scale;
-	VERTEX = centre + vec3(corner * half_size, 0.0);
+	VERTEX = center + vec3(corner * half_size, 0.0);
 	NORMAL = normalize((MODELVIEW_MATRIX * vec4(crown_at - HEART, 0.0)).xyz);
 }
 
@@ -111,7 +111,7 @@ void fragment() {
 	float pale = smoothstep(0.05, 0.6, puff_age + 0.12 * high);
 	// Three tones a card, bold soft-edged shapes as a leaf card's paint is: a dark patch, the
 	// body and a light patch, stepped by one broad noise (a two-tone patch from 0.82 to 1.06
-	// read as smooth grey discs, fire-look-5).
+	// read as smooth gray discs, fire-look-5).
 	float shapes = fire_cloud(corner * 1.3 + card_draw * 31.0 + puff_seed * 3.0);
 	float body = smoothstep(PAINT_STEPS.x - 0.05, PAINT_STEPS.x + 0.05, shapes);
 	float bright = smoothstep(PAINT_STEPS.y - 0.05, PAINT_STEPS.y + 0.05, shapes);

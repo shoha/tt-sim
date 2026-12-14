@@ -844,7 +844,7 @@ class Rig:
 
 	## {action: "shots", name, dir, configs: [{name, ..variant keys}], crop: [x, y]}: one sheet,
 	## a row per config: the world viewport scaled to 640x360, then a 640x360 crop at 1:1 from
-	## `crop` (default the centre). Saved as <dir>/<name>_shots.png.
+	## `crop` (default the center). Saved as <dir>/<name>_shots.png.
 	func _shots() -> void:
 		var configs: Array = step.get("configs", [{"name": "ref"}])
 		var variants := configs.duplicate()

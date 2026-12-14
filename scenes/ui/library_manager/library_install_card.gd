@@ -3,7 +3,7 @@ extends AnimatedCanvasLayerPanel
 
 ## The sheet an import goes through before anything is installed (design 5.5): it opens reading
 ## the archive (a bar and Cancel), then shows what the file holds as a card (its name, author,
-## licence, version, size, what it holds, what it needs, every warning, the file it came from),
+## license, version, size, what it holds, what it needs, every warning, the file it came from),
 ## says in one line that a collection only holds art and settings, never programs, and asks.
 ## A collection whose id is already installed offers, by how the file compares with the
 ## installed one (owner decision 2026-10-25): a NEWER file "Replace v0.3.1 with v0.4.0", the SAME
@@ -21,7 +21,7 @@ extends AnimatedCanvasLayerPanel
 ## files: this sheet only shows and asks.
 
 signal install_confirmed(card: Dictionary, replace: bool)
-signal cancelled
+signal canceled
 signal closed
 
 const SHEET_WIDTH := 600.0
@@ -70,14 +70,14 @@ func _init() -> void:
 	scrim.name = "ColorRect"
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(scrim)
-	var centre := CenterContainer.new()
-	centre.name = "CenterContainer"
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
+	var center := CenterContainer.new()
+	center.name = "CenterContainer"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
 	var sheet := PanelContainer.new()
 	sheet.name = "PanelContainer"
 	sheet.custom_minimum_size.x = SHEET_WIDTH
-	centre.add_child(sheet)
+	center.add_child(sheet)
 	_body = VBoxContainer.new()
 	_body.name = "Body"
 	_body.theme_type_variation = &"BoxContainerSpaced"
@@ -299,7 +299,7 @@ func _add_facts(source_name: String) -> void:
 		_fact("From", source_name)
 	_fact("Id", String(card["id"]))
 	if String(card["license"]) != "":
-		_fact("Licence", LibraryNames.license_text(String(card["license"])))
+		_fact("License", LibraryNames.license_text(String(card["license"])))
 	var assets := int(card["asset_count"])
 	var biomes := int(card["biome_count"])
 	_fact(
@@ -494,7 +494,7 @@ func _on_cancel_pressed() -> void:
 		return
 	_closing = true
 	AudioManager.play(&"cancel")
-	cancelled.emit()
+	canceled.emit()
 	animate_out()
 
 

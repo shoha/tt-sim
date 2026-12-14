@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Capture probe (2026-11-02): the runs of near-equal colour down one pixel column of a PNG, to
+## Capture probe (2026-11-02): the runs of near-equal color down one pixel column of a PNG, to
 ## measure a UI element's edges in the image's own pixels. Standalone, not a `call` probe:
 ##
 ##   godot --headless --path D:/dev/tabletop/tt-sim

@@ -24,7 +24,7 @@
 
   {"op": "call", "script": "res://tools/render_jobs/probes/library_manager.gd", "action": "card", "file": "betaworld.ttlib"},
   {"op": "wait", "s": 2.0},
-  {"op": "capture", "name": "e_install_card", "desc": "1600x900: the install card for Beta Marsh (a zip made from its folder, unwrapped): author, licence, version, what it holds, core ^1.0 met, the line that a collection holds only art and settings, Cancel and Install"},
+  {"op": "capture", "name": "e_install_card", "desc": "1600x900: the install card for Beta Marsh (a zip made from its folder, unwrapped): author, license, version, what it holds, core ^1.0 met, the line that a collection holds only art and settings, Cancel and Install"},
   {"op": "call", "script": "res://tools/render_jobs/probes/library_manager.gd", "action": "confirm"},
   {"op": "wait", "s": 2.0},
   {"op": "call", "script": "res://tools/render_jobs/probes/library_manager.gd", "action": "report"},

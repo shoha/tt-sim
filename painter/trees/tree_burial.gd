@@ -2,7 +2,7 @@ class_name PainterTreeBurial
 extends RefCounted
 ## Which stroke roots of a packed tree the stroke shader kills in leaf, as a pack-time list
 ## (painter-perf-buried). The shader (painter_tree_stroke_body.gdshaderinc, "Round 8's burial test")
-## drops a root whose point lies inside one of its clump's four listed neighbours (texel 9 of the
+## drops a root whose point lies inside one of its clump's four listed neighbors (texel 9 of the
 ## record) at squared unit radius BURY_R2; the test is made on the root's own position in the tree's
 ## frame, before the wind, so it does not depend on the camera, the wind or the time. Those roots
 ## draw nothing, but a vertex-bound stroke pass still launches their vertices: the pack lists the
@@ -42,8 +42,8 @@ static func _v(data: PackedFloat32Array, texel: int) -> Vector3:
 
 ## The roots of ellipsoid record `ei` (record texels at ei * ell_t) that the shader's burial test
 ## kills: one byte a root, 1 = dead. `data` is the tree's texels (the records are all written).
-## A negative `margin` is exactly the shader's test (its listed neighbours); 0 or more adds the
-## other leaf clumps with their axes shortened by `margin` metres each (a stand-in for the wind's
+## A negative `margin` is exactly the shader's test (its listed neighbors); 0 or more adds the
+## other leaf clumps with their axes shortened by `margin` meters each (a stand-in for the wind's
 ## sway and the stroke's reach: not a subset of the shader's test, a look decision).
 static func dead_roots(
 	data: PackedFloat32Array, ei: int, n_ell: int, ell_t: int, margin: float = -1.0
@@ -59,7 +59,7 @@ static func dead_roots(
 	var x3: Vector3 = _v(data, rec + 3)
 	var seed_v: int = int(data[(rec + 8) * 4] + 0.5)
 	var spin: float = r10(seed_v, 0, 7) * 6.2832
-	# The shader's tests: a record's neighbours, each as (centre, three axes, inverse squared lengths).
+	# The shader's tests: a record's neighbors, each as (center, three axes, inverse squared lengths).
 	var near: Array[int] = []
 	for nb: int in 4:
 		var e: float = data[(rec + 9) * 4 + nb]
@@ -91,7 +91,7 @@ static func dead_roots(
 	return out
 
 
-## Whether `p` lies inside record `rec`'s ellipsoid with every axis shortened by `margin` metres,
+## Whether `p` lies inside record `rec`'s ellipsoid with every axis shortened by `margin` meters,
 ## at squared unit radius `r2` (margin 0 is the shader's formula).
 static func _inside(
 	data: PackedFloat32Array, rec: int, p: Vector3, margin: float, r2: float

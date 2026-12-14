@@ -82,7 +82,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/rocks.gd", "near": [-15, -5, 7]},
   {"op": "eval", "expr": "_game_map.get_brush_tool().deactivate()"},
 
-  {"op": "index", "title": "Rocks survive terrain changes", "intro": "Produced by tools/render_jobs/jobs/rocks_survive.json at 1920x1080. New 150 ft alpine meadow and rocky badlands maps (seed 1234): a Tier stroke through the densest boulder field near the centre (captured before, still pressed, after, and close up), on alpine a Flatten stroke back over the new face, then a gentle Raise hill under another group of rocks. Rocks the stroke-end regeneration would remove become props (RockKeep), tilted with the ground up to 55 degrees and bedded on their tilted base so no part floats (GroundSnap.bed_under). The log's rocks.gd lines give floating props, tilt and twins. Nothing is saved."},
+  {"op": "index", "title": "Rocks survive terrain changes", "intro": "Produced by tools/render_jobs/jobs/rocks_survive.json at 1920x1080. New 150 ft alpine meadow and rocky badlands maps (seed 1234): a Tier stroke through the densest boulder field near the center (captured before, still pressed, after, and close up), on alpine a Flatten stroke back over the new face, then a gentle Raise hill under another group of rocks. Rocks the stroke-end regeneration would remove become props (RockKeep), tilted with the ground up to 55 degrees and bedded on their tilted base so no part floats (GroundSnap.bed_under). The log's rocks.gd lines give floating props, tilt and twins. Nothing is saved."},
   {"op": "title"},
   {"op": "wait", "s": 1.0}
  ]

@@ -15,7 +15,7 @@ uniform vec4 bake_rect = vec4(-64.0, -64.0, 128.0, 128.0);
 
 // Columns (height layers) and rows of a slot's band; GroundSteepZones.LAYERS and ROWS.
 const vec2 STEEP_BAND = vec2(3.0, 2.0);
-// Height layers 1 and 2's XZ shifts (metres): far apart and off the noise lattices, so each
+// Height layers 1 and 2's XZ shifts (meters): far apart and off the noise lattices, so each
 // layer's fields are independent of the others'.
 const vec2 STEEP_SHIFT_1 = vec2(111.39, 71.13);
 const vec2 STEEP_SHIFT_2 = vec2(-83.71, 129.37);

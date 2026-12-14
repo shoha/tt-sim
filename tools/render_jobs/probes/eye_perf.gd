@@ -25,7 +25,7 @@ extends RefCounted
 ##       and looks toward the sun, so the tree's shadow falls toward the eye. For every cap a full
 ##       frame <dir>/<name>_cap<N>.png (the raw 3D viewport, native size) and the shadow picture
 ##       S = lit - shadowed: the 99th percentile of its gradient in the lower half of the frame
-##       (the ground within a few metres: a softer shadow edge lowers it) is logged.
+##       (the ground within a few meters: a softer shadow edge lowers it) is logged.
 ##   {action: "await"}   holds the job while a rig runs.
 
 const GROUP := "eye_perf_rig"
@@ -155,7 +155,7 @@ class PerfRig:
 			material.set_shader_parameter("foliage_eye_light", value)
 
 	## The flower materials' eye_flower exemption (card eyeflowers): true is shipped, false is how
-	## the near grass behaved before it (flowers thinned and recoloured with the grass).
+	## the near grass behaved before it (flowers thinned and recolored with the grass).
 	func _set_flowers_exempt(exempt: bool) -> void:
 		if _wind_materials.is_empty():
 			_collect_wind_materials(gm)

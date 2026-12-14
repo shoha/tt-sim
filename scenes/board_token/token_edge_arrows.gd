@@ -2,8 +2,8 @@ class_name TokenEdgeArrows
 extends Control
 
 ## The eye view's off-screen token indicator (card eyepin, 2026-11-04): a token that is out of
-## frame gets a coloured chevron on the screen edge that points toward it, with the distance in
-## metres. A token ahead and off to one side lies on the line from the screen centre through where
+## frame gets a colored chevron on the screen edge that points toward it, with the distance in
+## meters. A token ahead and off to one side lies on the line from the screen center through where
 ## it would be; one behind the eye points to the side it is on (turn that way, Q or E), at the
 ## height its direction has in the view. Nothing is drawn for a token that is in frame (the model,
 ## its ghost or the far pin shows it) or nearer than the far pin's fade-out distance
@@ -11,8 +11,8 @@ extends Control
 ##
 ## Stacking: tokens in nearly the same direction land on nearly the same spot of the edge, so the
 ## arrows fan out along it. The edge is one loop (the inset screen rectangle, measured from the
-## bottom centre, clockwise); arrows closer than SPACING_PX along it form a run that is spread
-## SPACING_PX apart, centred on where the run's members wanted to be, nearest in front. A run
+## bottom center, clockwise); arrows closer than SPACING_PX along it form a run that is spread
+## SPACING_PX apart, centered on where the run's members wanted to be, nearest in front. A run
 ## of more than FAN_MAX shows its FAN_MAX nearest, and the nearest carries a "+N" badge for the
 ## rest. Each chevron keeps pointing at its own token.
 ##
@@ -21,7 +21,7 @@ extends Control
 ## are in screen pixels: the world viewport's pixels follow the window through the canvas_items
 ## stretch (a half-size window is half the pixels), so every size is multiplied by `ui_unit`
 ## and an arrow is as big in a 1280x720 window as in a 1920x1080 one. Owned by TokenMarkers
-## (`eye_arrows`), which hands over the tokens' colours and the pointer; the local view only,
+## (`eye_arrows`), which hands over the tokens' colors and the pointer; the local view only,
 ## nothing is synced.
 
 ## How far the chevron's tip stands inside the screen edge, screen pixels.
@@ -41,16 +41,16 @@ const HOVER_SCALE := 1.15
 ## An arrow takes hover and clicks once its fade has brought it to this alpha.
 const HIT_MIN_ALPHA := 0.5
 
-## Set by the owner: Camera3D, and Callable(token) -> Color for a token's colour.
+## Set by the owner: Camera3D, and Callable(token) -> Color for a token's color.
 var camera: Camera3D = null
-var colour_of: Callable = Callable()
+var color_of: Callable = Callable()
 ## The pointer in viewport pixels, or null when it is not free to hover (outside the window, over
 ## interface or holding a token). Set by the owner each frame.
 var pointer: Variant = null
 ## Viewport pixels per screen pixel (see `ui_unit`), read each frame.
 var unit: float = 1.0
 ## This frame's arrows in draw order, far first:
-## {"pos": Vector2, "dir": Vector2, "colour": Color, "metres": float, "id": int, "extra": int}.
+## {"pos": Vector2, "dir": Vector2, "color": Color, "meters": float, "id": int, "extra": int}.
 var _arrows: Array[Dictionary] = []
 ## Index into `_arrows` of the arrow under the pointer, -1 for none.
 var _hovered: int = -1
@@ -79,7 +79,7 @@ static func ui_unit(window_px: Vector2, design_px: Vector2) -> float:
 static func place(
 	local: Vector3, screen: Vector2, size: Vector2, margin: float = MARGIN_PX
 ) -> Dictionary:
-	var centre := size * 0.5
+	var center := size * 0.5
 	var behind := local.z >= 0.0
 	var dir: Vector2
 	if behind:
@@ -89,13 +89,13 @@ static func place(
 	else:
 		if Rect2(Vector2.ONE * margin, size - Vector2.ONE * margin * 2.0).has_point(screen):
 			return {}
-		dir = (screen - centre).normalized()
+		dir = (screen - center).normalized()
 		if dir == Vector2.ZERO:
 			return {}
-	var half := centre - Vector2.ONE * margin
+	var half := center - Vector2.ONE * margin
 	var scale_x := half.x / absf(dir.x) if absf(dir.x) > 0.0001 else INF
 	var scale_y := half.y / absf(dir.y) if absf(dir.y) > 0.0001 else INF
-	return {"pos": centre + dir * minf(scale_x, scale_y), "dir": dir}
+	return {"pos": center + dir * minf(scale_x, scale_y), "dir": dir}
 
 
 ## The length of the edge loop (the inset rectangle's perimeter).
@@ -104,7 +104,7 @@ static func loop_length(size: Vector2, margin: float = MARGIN_PX) -> float:
 
 
 ## How far along the edge loop the point `pos` (on the inset rectangle) is: 0 at the bottom
-## centre, then clockwise on screen (up the left side, along the top, down the right side).
+## center, then clockwise on screen (up the left side, along the top, down the right side).
 static func edge_param(pos: Vector2, size: Vector2, margin: float = MARGIN_PX) -> float:
 	var left := margin
 	var right := size.x - margin
@@ -151,7 +151,7 @@ static func edge_point(s: float, size: Vector2, margin: float = MARGIN_PX) -> Ve
 	return Vector2(right - d, bottom)
 
 
-## `arrows` ({"pos", "dir", "metres", ...} as `place` made them, with any extra keys) spread so
+## `arrows` ({"pos", "dir", "meters", ...} as `place` made them, with any extra keys) spread so
 ## no two stand closer than `spacing` along the edge, in draw order (far first, so the nearest
 ## token's arrow lies on top). A run of more than `fan_max` keeps its `fan_max` nearest and the
 ## nearest gets "extra", how many were left out (0 for the rest).
@@ -169,7 +169,7 @@ static func stack(
 		item["extra"] = 0
 		items.append(item)
 	items.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["s"] < b["s"])
-	# Runs of arrows that overlap, merged until they do not (a run's centre is the mean of where
+	# Runs of arrows that overlap, merged until they do not (a run's center is the mean of where
 	# its members wanted to be).
 	var runs: Array[Dictionary] = []
 	for item in items:
@@ -185,18 +185,18 @@ static func stack(
 	var out: Array[Dictionary] = []
 	for run in runs:
 		var members: Array = run["items"]
-		var centre := float(run["sum"]) / members.size()
+		var center := float(run["sum"]) / members.size()
 		var left_out := maxi(members.size() - fan_max, 0)
 		if left_out > 0:
 			members = _nearest(members, fan_max)
 			var front: Dictionary = members[0]
 			for member: Dictionary in members:
-				if float(member["metres"]) < float(front["metres"]):
+				if float(member["meters"]) < float(front["meters"]):
 					front = member
 			front["extra"] = left_out
 		for k in members.size():
 			var member: Dictionary = members[k]
-			var s := centre + (float(k) - float(members.size() - 1) * 0.5) * spacing
+			var s := center + (float(k) - float(members.size() - 1) * 0.5) * spacing
 			member["pos"] = edge_point(s, size, margin)
 			out.append(member)
 	out.sort_custom(_farther)
@@ -215,14 +215,14 @@ static func _runs_overlap(prev: Dictionary, next: Dictionary, spacing: float, fa
 
 
 static func _farther(a: Dictionary, b: Dictionary) -> bool:
-	return a["metres"] > b["metres"]
+	return a["meters"] > b["meters"]
 
 
 static func _nearer(a: Dictionary, b: Dictionary) -> bool:
-	return a["metres"] < b["metres"]
+	return a["meters"] < b["meters"]
 
 
-## The `count` entries of `members` (in edge order) with the smallest "metres", in edge order.
+## The `count` entries of `members` (in edge order) with the smallest "meters", in edge order.
 static func _nearest(members: Array, count: int) -> Array:
 	var by_distance := members.duplicate()
 	by_distance.sort_custom(_nearer)
@@ -246,17 +246,17 @@ static func chevron(pos: Vector2, dir: Vector2, grow: float = 1.0) -> PackedVect
 ## The click target of an arrow at `pos` pointing along `dir`: the chevron's middle and a radius
 ## that covers its body.
 static func hit_circle(pos: Vector2, dir: Vector2, grow: float = 1.0) -> Dictionary:
-	return {"centre": pos - dir * LENGTH_PX * 0.5 * grow, "radius": HALF_WIDTH_PX * 0.9 * grow}
+	return {"center": pos - dir * LENGTH_PX * 0.5 * grow, "radius": HALF_WIDTH_PX * 0.9 * grow}
 
 
 ## The index in `arrows` of the arrow whose hit circle (at `grow` times the size) holds `point`,
-## the nearest centre when several do, or -1.
+## the nearest center when several do, or -1.
 static func pick(arrows: Array[Dictionary], point: Vector2, grow: float = 1.0) -> int:
 	var best := -1
 	var best_d2 := INF
 	for i in arrows.size():
 		var circle := hit_circle(arrows[i]["pos"], arrows[i]["dir"], grow)
-		var d2 := (circle["centre"] as Vector2).distance_squared_to(point)
+		var d2 := (circle["center"] as Vector2).distance_squared_to(point)
 		var r: float = circle["radius"]
 		if d2 <= r * r and d2 < best_d2:
 			best_d2 = d2
@@ -264,9 +264,9 @@ static func pick(arrows: Array[Dictionary], point: Vector2, grow: float = 1.0) -
 	return best
 
 
-## The distance label, whole metres.
-static func label_of(metres: float) -> String:
-	return "%d m" % int(round(metres))
+## The distance label, whole meters.
+static func label_of(meters: float) -> String:
+	return "%d m" % int(round(meters))
 
 
 # --- per frame ---
@@ -328,8 +328,8 @@ func _raw_arrows(size: Vector2) -> Array[Dictionary]:
 		var placed := place(local, screen, size, MARGIN_PX * unit)
 		if placed.is_empty():
 			continue
-		placed["colour"] = colour_of.call(token) if colour_of.is_valid() else Color.WHITE
-		placed["metres"] = local.length()
+		placed["color"] = color_of.call(token) if color_of.is_valid() else Color.WHITE
+		placed["meters"] = local.length()
 		placed["alpha"] = alpha
 		placed["id"] = token.get_instance_id()
 		out.append(placed)
@@ -353,20 +353,20 @@ func _draw_arrow(arrow: Dictionary, grow: float, hover: bool = false) -> void:
 	var dir: Vector2 = arrow["dir"]
 	var alpha: float = arrow["alpha"]
 	var corners := chevron(pos, dir, grow)
-	var colour: Color = arrow["colour"]
+	var color: Color = arrow["color"]
 	if hover:
-		colour = colour.lightened(0.2)
+		color = color.lightened(0.2)
 	var closed := corners + PackedVector2Array([corners[0]])
-	draw_colored_polygon(corners, Color(colour, 0.96 * alpha))
+	draw_colored_polygon(corners, Color(color, 0.96 * alpha))
 	draw_polyline(closed, Color(0.08, 0.07, 0.1, 0.9 * alpha), OUTLINE_PX * grow, true)
 	# The label stands inboard of the chevron's base, clear of it whichever edge it is on.
-	var text := label_of(arrow["metres"])
+	var text := label_of(arrow["meters"])
 	var label_size := roundi(LABEL_SIZE * grow)
 	var extent := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size)
 	var inboard := LENGTH_PX * grow + 10.0 * grow
 	inboard += absf(dir.x) * extent.x * 0.5 + absf(dir.y) * extent.y * 0.5
-	var centre := pos - dir * inboard
-	var at := centre - Vector2(extent.x * 0.5, -extent.y * 0.28)
+	var center := pos - dir * inboard
+	var at := center - Vector2(extent.x * 0.5, -extent.y * 0.28)
 	var ink := Color(0.08, 0.07, 0.1, 0.92 * alpha)
 	var outline := roundi(7.0 * grow)
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, outline, ink)

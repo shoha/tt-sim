@@ -26,7 +26,7 @@ const EDGE_TOLERANCE_M := 0.01
 
 
 ## Keeps `doc` (edited in place, or replaced by a grown copy) over a new map whose geometry
-## spans `footprint` (metres, the map root's frame). Returns {"document": the document to
+## spans `footprint` (meters, the map root's frame). Returns {"document": the document to
 ## save, "props_dropped": int, "scatter_dropped": int, "grown": bool}.
 static func keep(doc: MapDocument, footprint: AABB) -> Dictionary:
 	var needed := NewMap.dressing_cells(footprint, doc.cell_size_m)
@@ -95,7 +95,7 @@ static func clear_cover_outside(doc: MapDocument, area: Rect2) -> void:
 ## A copy of `doc` `cells` in size, every per-sample layer (heights, erase, biome, surface
 ## and pond masks) carried across by position: each new sample takes the nearest old one's
 ## value, or nothing (0) off the old grid. Rows, water bodies and crossings are in map
-## metres and carry over as they are; the flow map spans the old extent and is cleared.
+## meters and carry over as they are; the flow map spans the old extent and is cleared.
 static func regrid(doc: MapDocument, cells: Vector2i) -> MapDocument:
 	var out := MapDocument.new()
 	out.palette_version = doc.palette_version

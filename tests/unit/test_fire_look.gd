@@ -154,13 +154,13 @@ func _corners(
 		var drift := Vector3(wind.x, 0.0, wind.y).normalized() * _const("SPARK_DRIFT_M")[0]
 		var rise: float = _const("SPARK_RISE_M")[0]
 		for life: float in [0.0, 1.0]:
-			var centre := foot + drift * life + Vector3.UP * life * rise
+			var center := foot + drift * life + Vector3.UP * life * rise
 			var grow := 1.0 - 0.5 * life
 			for wobble: float in [-0.08, 0.08]:
 				for x: float in [-0.5, 0.5]:
 					for y: float in [-0.5, 0.5]:
 						var quad := (right * x + up * y) * w * grow
-						out.append(centre + right * wobble + quad + toward)
+						out.append(center + right * wobble + quad + toward)
 		return out
 	var room: float = _const("ROOM")[0]
 	var tile_w: float = _const("TILE_ASPECT")[0] * room * h

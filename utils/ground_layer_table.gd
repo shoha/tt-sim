@@ -47,7 +47,7 @@ extends RefCounted
 ## is free for painted, ground and rule surfaces (its channel is empty, so nothing moves in
 ## the weight maps), and accents re-claim what is left, their old slot first so their
 ## textures stay bound. When slots run out the accents that do not fit are not drawn (no
-## nearest-colour fallback: a patch of the wrong surface is not an accent), dropped in
+## nearest-color fallback: a patch of the wrong surface is not an accent), dropped in
 ## order of entry index (the palette lists them by priority), then least coverage, then
 ## component (base first); at most ACCENTS_PER_COMPONENT per component are drawn. The caller
 ## warns once per dropped surface.
@@ -481,7 +481,7 @@ static func _route(layers: Array, surface: String, base: String, fallbacks: Dict
 
 
 ## The surface among `candidates` (and the base when `with_base`) whose mean albedo is
-## closest to `surface`'s; "" (the base) when a colour is unknown or the base wins. Ties go
+## closest to `surface`'s; "" (the base) when a color is unknown or the base wins. Ties go
 ## to the base, then to the earlier candidate.
 static func _nearest(
 	surface: String, candidates: Array, base: String, with_base: bool, color_of: Callable
@@ -637,7 +637,7 @@ static func weight_planes(
 ## The broad scale of the ground shader's two-scale edge: one RGBA8 weight image (one
 ## texel per sample) box-filtered down by BROAD_FACTOR, so one texel spans 3.5 m at the
 ## default 0.25 m sample step. The shader reads it with a B-spline filter for its GROUND
-## slots, which spreads a painted biome's colour a few metres past its frayed edge in a
+## slots, which spreads a painted biome's color a few meters past its frayed edge in a
 ## soft gradient, the way a Blender map's hand-painted layers fade. Downsampled from the
 ## whole map in native code (Image.resize with trilinear filtering averages the mip chain),
 ## so a stroke can refresh it every frame. Never empty: at least 1 x 1.

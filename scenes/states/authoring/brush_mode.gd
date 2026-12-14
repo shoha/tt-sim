@@ -176,14 +176,14 @@ func hit_surface(
 	return ground
 
 
-## The canopy fade's focus while `fades`: world centre in xyz, reach (metres, before
+## The canopy fade's focus while `fades`: world center in xyz, reach (meters, before
 ## BrushTool.fade_radius_factor) in w. Default: the ring.
 func fade_focus(brush: BrushTool) -> Vector4:
 	return Vector4(brush.hit.x, brush.hit.y, brush.hit.z, stroke_radius(brush))
 
 
-## The canopy cut while the tool is out (CanopyFade.set_cut): world centre in xyz, radius in
-## metres in w, every tree part inside it gone, trunks too (the Village tool's picked piece).
+## The canopy cut while the tool is out (CanopyFade.set_cut): world center in xyz, radius in
+## meters in w, every tree part inside it gone, trunks too (the Village tool's picked piece).
 ## Default: none (w 0).
 func fade_cut(_brush: BrushTool) -> Vector4:
 	return Vector4.ZERO

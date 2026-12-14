@@ -88,9 +88,9 @@ func test_garbage_never_throws() -> void:
 
 func test_unknown_keys_warn_at_every_level() -> void:
 	var parts := _parts()
-	parts["library"]["colour"] = 1
+	parts["library"]["color"] = 1
 	parts["catalog"]["extra"] = 1
-	parts["catalog"]["assets"][0]["flavour"] = "x"
+	parts["catalog"]["assets"][0]["flavor"] = "x"
 	parts["biome"]["new_key"] = 1
 	parts["biome"]["ground"]["cliffs"] = "typo"
 	parts["biome"]["rules"][0]["densty_per_m2"] = 0.1
@@ -99,7 +99,7 @@ func test_unknown_keys_warn_at_every_level() -> void:
 	var read := _read(parts)
 	assert_true(read["ok"], "unknown keys are warnings, not errors: %s" % str(read["errors"]))
 	for needle in [
-		"colour", "extra", "flavour", "new_key", "cliffs", "densty_per_m2", "cunt", "wet"
+		"color", "extra", "flavor", "new_key", "cliffs", "densty_per_m2", "cunt", "wet"
 	]:
 		assert_true(_has(read["warnings"], "'%s'" % needle), "warns about %s" % needle)
 

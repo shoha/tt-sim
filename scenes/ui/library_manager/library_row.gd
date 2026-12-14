@@ -10,7 +10,7 @@ extends HBoxContainer
 ## chip and the switch of failing rows only and pushed their chips out of line): the origin chip
 ## lives in an ORIGIN_SLOT wide slot, the switch or the pill in a STATE_SLOT wide slot, both on
 ## every row. A failing row is dimmed (its text and chip), never its pill. Every state has a
-## non-colour cue: the switch position, "Off" in the caption, the pill's icon and words, and the
+## non-color cue: the switch position, "Off" in the caption, the pill's icon and words, and the
 ## marker at the left of the selected row.
 
 signal chosen(key: String)
@@ -129,7 +129,7 @@ func set_selected(on: bool) -> void:
 
 
 ## The "Needs attention" pill: an alert icon and the words in the danger tone, on a raised chip
-## with a danger edge, so it reads without the colour (icon and text) and with it.
+## with a danger edge, so it reads without the color (icon and text) and with it.
 static func attention_pill() -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.name = "Attention"

@@ -2,14 +2,14 @@
    format and the rules are in docs/systems/painter.md).
 
    Started from the painter spike's glade_ttsim.sheet (branch painterspike): its summer, dusk,
-   grimdark, winter and autumn colours, each tuned there for ONE sun the sheet chose. Here the
+   grimdark, winter and autumn colors, each tuned there for ONE sun the sheet chose. Here the
    level's sun chooses (time of day or the manual sun), so a mood holds keyframes by sun
    elevation in degrees and the resolver blends between them in OKLCH:
      high   a midday sun (a dusk or winter mood's own sun is lower: its `high` is where it was tuned)
      low    the sun near the horizon (golden hour)
      night  the sun below the horizon (moonlight; the level's sun still sets the direction)
 
-   Roles: sun, sky (the zenith), horizon, ambient, haze (fog and far colour) light the scene;
+   Roles: sun, sky (the zenith), horizon, ambient, haze (fog and far color) light the scene;
    ground, leaf, bark, stone, path and the five roofs are the tones the painted surfaces and later
    cards paint with. Numbers: sun-energy and ambient-energy (the linear tonemap shows them as
    written).
@@ -33,9 +33,9 @@
   flower-gold: oklch(0.84 0.150 90);  flower-rose: oklch(0.70 0.140 15);
   flower-violet: oklch(0.62 0.120 300);  flower-white: oklch(0.94 0.030 105);
   /* A poppy's scarlet and a bluebell's cornflower (painter-flowers: each flower's blooms take the
-     accent its own colour sorts into). */
+     accent its own color sorts into). */
   flower-red: oklch(0.62 0.190 33);  flower-blue: oklch(0.66 0.130 262);
-  /* The conifers' needles (the painted trees: each species keeps its own needle colour, moved as
+  /* The conifers' needles (the painted trees: each species keeps its own needle color, moved as
      this one moves from the summer midday's). */
   needle: oklch(0.40 0.075 176);
   /* Air (look-atmosphere, PainterAir): the luminous valley air that settles in the map's hollows,
@@ -48,7 +48,7 @@
   mote-amount: 0;  mist-amount: 0;  dusk-mist-amount: 0;
 
   /* The tone ramp (PainterTones.ramp): a role's shade is its lightness times shade-depth with
-     shade-keep of its chroma, pulled toward shade-hue by shade-pull; its lit colour is lit-lift
+     shade-keep of its chroma, pulled toward shade-hue by shade-pull; its lit color is lit-lift
      lighter with its hue pulled toward lit-hue by lit-pull; its two variants sit hue-spread
      degrees and value-spread of lightness either side. The ground takes its own depth, keep,
      pull, lift and spread, the grass its own keep, lit pull and lift. */
@@ -68,11 +68,11 @@
   keep-grass: 0.6;  keep-flower: 0.8;  keep-litter: 1;  keep-freq-grass: 0.12;  keep-freq-flower: 0.15;
   flower-mix: 0.09;
   /* The flowers' painted marks (painter_flower_marks.gdshaderinc, card painter-flower-marks): each
-     head one view-facing six-petal rosette flower-head metres wide (never under flower-floor
+     head one view-facing six-petal rosette flower-head meters wide (never under flower-floor
      pixels), in a clump a share flower-thin of the heads left out and flower-bud drawn as small
-     dark buds, flower-own of them in the plant's own colour (the rest in the plant's one other).
-     Beyond flower-far-lo metres a pixel (about zoom 7.5) a mound's heads grow and draw together
-     into one cushion, whole by flower-far-hi (about zoom 14), so a meadow keeps its colour (at
+     dark buds, flower-own of them in the plant's own color (the rest in the plant's one other).
+     Beyond flower-far-lo meters a pixel (about zoom 7.5) a mound's heads grow and draw together
+     into one cushion, whole by flower-far-hi (about zoom 14), so a meadow keeps its color (at
      0.012 to 0.02 the marks read as speckle at zoom 16 and 30: the look round's pick). */
   flower-head: 0.11;  flower-floor: 5;  flower-thin: 0.2;  flower-bud: 0.12;  flower-own: 0.85;
   flower-far-lo: 0.007;  flower-far-hi: 0.013;
@@ -99,7 +99,7 @@
   occ-pool: 0.85;  occ-core: 0.8;  occ-dark: 0.9;  occ-soil: 0.5;  occ-cool: 0.05;  occ-shade: 0.2;  base-dark: 0.28;
 
   /* The painted trees (PainterTreeTones): a crown's shade leans teal and keeps most of its own
-     green (the prototype's S18; the spike's pull toward violet cancelled a green to grey), a
+     green (the prototype's S18; the spike's pull toward violet canceled a green to gray), a
      stem's shade is its own brown, nearly unpulled and bark-shade-lift less deep than a role's
      (painter-a2a4: a 0.2 pull still read red-maroon and the full depth dark chocolate beside
      Classic's mid brown stems); a crown's lit step leans a little toward the light's hue (a full
@@ -107,7 +107,7 @@
      cool tint. */
   crown-shade-hue: 210;  crown-shade-pull: 0.8;  crown-shade-keep: 0.7;  crown-lit-pull: 0.2;
   bark-shade-pull: 0.04;  bark-shade-keep: 0.9;  bark-shade-lift: 0.1;  tree-cast: 0.7;
-  /* A crown's lit step a little lighter and richer where a mood's light colours it (a low sun
+  /* A crown's lit step a little lighter and richer where a mood's light colors it (a low sun
      gilds the lit side, toward the light's hue by crown-lit-pull), its shade a little less deep
      in a dark mood, and frost on its up side in winter (crown-deposit, the share it may take). */
   crown-lit-lift: 0;  crown-lit-chroma: 1;  crown-shade-lift: 0;  crown-deposit: 0;
@@ -116,7 +116,7 @@
      leaf by leaf-turn. A conifer's boughs carry needle-snow times their snow. A dry leaf is thin
      and lit through: its shade keeps dry-shade-lift more of its lightness, dry-shade-keep of its
      own chroma and takes dry-shade-pull toward the crowns' shade hue (the crown's keep and pull
-     greyed it to mauve). */
+     grayed it to mauve). */
   leaf-keep: 1;  leaf-turn: 0;  dry-shade-lift: 0;  needle-snow: 1;  dry-leaf: oklch(0.60 0.100 58);
   dry-shade-keep: 1;  dry-shade-pull: 0.3;
   /* A bush is the leaf a step deeper and quieter, on a crown's ramp, so it sits under the oaks
@@ -125,19 +125,19 @@
 
   /* The buildings (PainterBuildings; the spike's route A cottages, spike_built3): a cream lime
      wash, a pale warm stone, honey logs and boards, dark honey beams; the roofs are the five roof
-     roles. Each mood sets its day colours in its :world and its night ones in its night key.
+     roles. Each mood sets its day colors in its :world and its night ones in its night key.
      The ramp numbers are relative to the mood's: a wall's shade turns 11 degrees bluer than the
      mood's (the spike's 274 under summer's 285: a blue lavender, not a mauve) and is a little
-     less deep, so a shaded lime wash stays a light colour; timber's shade turns away from the
+     less deep, so a shaded lime wash stays a light color; timber's shade turns away from the
      violet and is barely pulled (a brown pulled toward it went through red to maroon in the
      spike's eave bands; painter-a2a4's stems: its own brown a step darker reads best); every
      building role takes 60 % of the mood's lit lift and lit pull (the full lift took plaster
      to white; the pull is a chroma vector for buildings, so a blue slate opposite the yellow
-     lit hue greys a little instead of turning teal or pink).
+     lit hue grays a little instead of turning teal or pink).
      Stone and roofs take less pull than a lime wash (painter-a3b round 1: the same pull on a
-     darker grey stone read as a periwinkle slab, on slate as lavender). A lime wash keeps most
+     darker gray stone read as a periwinkle slab, on slate as lavender). A lime wash keeps most
      of its own warm hue in shade (painter-manner-b: a 1.2 pull read lavender over a whole
-     facade; 0.3 leaves a warm grey cream, the prototype's shaded walls). Roofs carry no snow
+     facade; 0.3 leaves a warm gray cream, the prototype's shaded walls). Roofs carry no snow
      but in winter (roof-snow, how deep it lies, in the drift role's white under the ground's
      ramp numbers; above 0 the hand-drawn buildings also get snow lips, caps and pads). */
   plaster: oklch(0.89 0.045 88);  wall-stone: oklch(0.80 0.042 80);
@@ -161,20 +161,20 @@
      step darker, so the standing trunks read as char against the ash ground. */
   charcoal-hue: 45;  charcoal-chroma: 0.45;  charcoal-lift: -0.2;
   /* A crossing's stone (stepping stones, the arch, the ford's slabs; PainterBuildings.crossing_tone):
-     the wall stone a quarter deeper, a little quieter and turned a few degrees toward grey brown,
+     the wall stone a quarter deeper, a little quieter and turned a few degrees toward gray brown,
      so it parts from sand banks and water (painter-edges; the pale cream bleached against sand). */
   crossing-turn: -14;  crossing-chroma: 0.8;  crossing-value: 0.76;
   /* The ground's path surfaces and cliffs (PainterGroundPaths; painter-ground-surfaces): each path
-     surface's tone is the path role moved toward its own measured colour by path-own, so cobble,
+     surface's tone is the path role moved toward its own measured color by path-own, so cobble,
      flagstone, caliche and planks part (their patterns are the shader's). The cliff stone is the
-     stone turned warmer and richer, its shade a lighter step that keeps its hue (a grey stone under
+     stone turned warmer and richer, its shade a lighter step that keeps its hue (a gray stone under
      the full ground pull read as dark violet smears on every terrace), a lit lip at a cliff's top
      edge and a darker foot, and soft strata bands on the faces. */
   path-own: 1;
   cliff-turn: -8;  cliff-chroma: 1.5;  cliff-lift: 0;  cliff-pull: 0.25;  cliff-shade-lift: 0.12;
   cliff-edge: 0.22;  cliff-strata: 1;
   /* The polish (painter-ground-polish): the lip a little gold, the foot two thirds and a lit face a
-     third of the way to its shade colour, so a pale sandstone step reads against the orange badlands
+     third of the way to its shade color, so a pale sandstone step reads against the orange badlands
      as lit top, middle face, dark foot (lip and foot alone left a cream band); no bare-rock pull, snow
      cap or path dust but in winter. */
   cliff-own: 0;  cliff-snow: 0;  cliff-foot: 0.65;  cliff-face: 0.35;  cliff-warm: 0.5;
@@ -193,7 +193,7 @@
   moss-share: 0.10;  moss-turn: -6;  moss-chroma: 1.0;  moss-lift: -0.05;
   swathe-mix: 0.5;
   /* The village fields (PainterFields; painter-fields): the tilled soil is the path turned to a
-     warm earth, richer and deeper; a crop is the grass moved to its plant's own colour (ripe wheat
+     warm earth, richer and deeper; a crop is the grass moved to its plant's own color (ripe wheat
      gold, a young crop fresh green), a step lighter and richer than the meadow, so a field reads
      as a field; winter lays snow over the rows and leaves the furrows dark. */
   soil-hue: 66;  soil-chroma: 1.25;  soil-lift: -0.19;
@@ -201,7 +201,7 @@
 
   /* The water (PainterWater, painter_water.gdshader; card painter-water): one luminous wash in
      three depth bands, shallows lightest and most turquoise, the deep the most saturated blue,
-     never grey; the strokes laid on it a lighter sky-tinted value and a darker deep one; white
+     never gray; the strokes laid on it a lighter sky-tinted value and a darker deep one; white
      for the lap line, the riffles and the wrap of foam; a gold glint; the winter ice. Each mood
      moves the bands (dusk toward lilac, winter to slate-teal), its night key to indigo. The
      numbers: the share of lattice cells that hold a stroke, a stroke's length (m), the boil's
@@ -249,17 +249,17 @@
        muddy; its own hue between the meadow's and a gold). */
     floor: oklch(0.67 0.130 130);
     /* The day's valley air a warm gold and thin: the probe's haze tone here (pale blue) read
-       grey-teal over the hollow at 15:00 and took the pond's blue, and round 3's near white
-       (0.95 0.050 95 at 0.16) a milky veil that greyed the greens. A high sun has the least haze;
-       a richer, less light gold adds colour instead of white. Round 5: darker and richer again
-       (0.88 0.090 85 still lifted the afternoon's shade into a grey-green veil: a light air over
+       gray-teal over the hollow at 15:00 and took the pond's blue, and round 3's near white
+       (0.95 0.050 95 at 0.16) a milky veil that grayed the greens. A high sun has the least haze;
+       a richer, less light gold adds color instead of white. Round 5: darker and richer again
+       (0.88 0.090 85 still lifted the afternoon's shade into a gray-green veil: a light air over
        dark shade reads as milk, a saturated amber reads as warm light). */
     valley-air: oklch(0.80 0.125 80);  valley-air-amount: 0.10;  far-air-amount: 0.7;
     /* Life: a few motes at midday, the mist gone. */
     mote-amount: 0.25;  mist-amount: 0;  dusk-mist-amount: 0;
   }
   /* Golden hour. The sun goes gold, not red, and the shade stays a light blue-violet so walls
-     facing away from it keep their own colour (the spike's cold front walls) and clay roofs do
+     facing away from it keep their own color (the spike's cold front walls) and clay roofs do
      not swing to magenta under a pink fill. */
   @key low 6 {
     sun: oklch(0.90 0.095 70);  sun-energy: 1.0;
@@ -461,7 +461,7 @@
     /* The last sun lights a crown's top apricot to gold: toward the sun's hue and lighter than
        the green under it, a gold that still leans green (painter-trees-polish2: at 0.85 pull and
        1.25 chroma the crowns read as autumn; polish3: at 0.72 and 0.95 a khaki-beige lit side on
-       dark green, two flat colours; look-dusk-night round 2: a leaf at hue 138 kept the day's
+       dark green, two flat colors; look-dusk-night round 2: a leaf at hue 138 kept the day's
        green and the trees stood on the gold board as if pasted on). */
     crown-lit-pull: 0.65;  crown-lit-lift: 0.15;  crown-lit-chroma: 1.05;
   }
@@ -545,18 +545,18 @@
        crowns' lit tops likewise toward olive-gold, their shade toward blue slate. Was ground
        shade pull 0.45 and lit pull 0.45 (the default), crown shade pull 0.35 and lit pull 0.3.) */
     ground-shade-pull: 0.6;  ground-lit-pull: 0.7;
-    /* Crowns are readable grey-green masses (S18 grimdark), not black: a lighter leaf than the
+    /* Crowns are readable gray-green masses (S18 grimdark), not black: a lighter leaf than the
        plants had, a slate-teal shade, a light cast step over an already dark palette. */
     needle: oklch(0.37 0.045 186);
     crown-shade-hue: 225;  crown-shade-pull: 0.5;  crown-shade-keep: 0.7;  tree-cast: 0.35;
     /* A wider value range so a crown's shape reads in the gloom (painter-trees-polish: flat
-       grey-teal masses, spruce near black): a bone-lit top, a shade a step less deep (polish3:
+       gray-teal masses, spruce near black): a bone-lit top, a shade a step less deep (polish3:
        at 0.08 a crown's shade side merged with the ground's shadow into one near-black mass). */
     crown-lit-lift: 0.15;  crown-lit-chroma: 1.3;  crown-lit-pull: 0.55;  crown-shade-lift: 0.22;
-    /* Bone walls and grey stone where the light falls (the spike's grimdark plaster). */
+    /* Bone walls and gray stone where the light falls (the spike's grimdark plaster). */
     plaster: oklch(0.64 0.030 85);  wall-stone: oklch(0.48 0.016 215);
     wall-log: oklch(0.40 0.040 60);  wall-boards: oklch(0.44 0.030 75);  timber: oklch(0.30 0.025 45);
-    /* Water in the gloom: desaturated but never grey (chroma stays above 0.04), a bone foam. */
+    /* Water in the gloom: desaturated but never gray (chroma stays above 0.04), a bone foam. */
     water-shallow: oklch(0.64 0.055 195);  water-mid: oklch(0.50 0.058 215);
     water-deep: oklch(0.36 0.060 238);  water-lit: oklch(0.66 0.048 210);
     water-shade: oklch(0.30 0.055 248);  water-foam: oklch(0.88 0.020 195);
@@ -628,19 +628,19 @@
 
 @mood winter {
   /* The spike's winter (a 19 to 29 degree sun): snow meadow, a pale cool haze, crowns a frosted
-     green (painter-a2a3: phase 1 keeps the leaves, and the spike's grey-violet bare-crown tone
+     green (painter-a2a3: phase 1 keeps the leaves, and the spike's gray-violet bare-crown tone
      read as lavender trees). Grass and flowers stand as dry stalks over the snow. */
   :world {
     /* The forest floor is snow too, a step under the open snow (thinner under the crowns), a clean
        cool white (card painter-winter-ground: at 0.82 0.030 255 most of a forest map read as a
-       grey-lavender, the ground shader paints the sheet's tone as it is). */
+       gray-lavender, the ground shader paints the sheet's tone as it is). */
     floor: oklch(0.90 0.024 240);  shore: oklch(0.72 0.025 250);
     /* Snow bases: the seam is the snow's own blue shade, no soil, no green lean. */
     occ-soil: 0;  occ-cool: 0;  occ-dark: 0.84;  occ-shade: 0.85;
     /* Grass and flowers as dry straw over the snow (painter-trees-fix2: a pale straw under the full
-       lit lift read beige slabs, its shade pulled to the snow's violet grey-lilac ghosts). A
+       lit lift read beige slabs, its shade pulled to the snow's violet gray-lilac ghosts). A
        warmer straw, a small lit lift, and a shade that keeps its own hue over the pull (a keep
-       above 1: a muted russet, not grey); fewer tufts stand above the snow, and the snow caps
+       above 1: a muted russet, not gray); fewer tufts stand above the snow, and the snow caps
        those (crown-deposit, which the plants take too). Its variants spread wide (painter-plants-
        fix3): a russet and a pale straw, so a tuft's dabs are never one tan. */
     grass: oklch(0.67 0.062 72);  grass-lit-lift: 0.08;  grass-shade-keep: 1.8;
@@ -680,7 +680,7 @@
     roof-snow: 1;
     /* The ground under snow (painter-ground-polish): a cliff face is bare warm rock (its own hue,
        not the blue stone: a badlands tier read as a blue band on orange ground) under a snow cap on
-       its lip; a stone path is lifted toward the snow and dusted at its edges (it read heavy grey);
+       its lip; a stone path is lifted toward the snow and dusted at its edges (it read heavy gray);
        no gold or moss swathes on the snow. */
     cliff-own: 0.85;  cliff-snow: 0.85;  cliff-warm: 0;  path-dust: 0.6;
     gold-share: 0;  moss-share: 0;
@@ -703,7 +703,7 @@
        toward the sun's hue 95) carried the blue ground through green to a mint (the short way round
        the hue wheel), so the daylight snow takes no pull and a small lift, and a lighter, less
        electric shade. Card painter-winter-ground: the periwinkle white (0.88 0.040 250, its lit
-       variants spread 13 degrees to a lavender 263) read grey-lavender, so the snow is a luminous
+       variants spread 13 degrees to a lavender 263) read gray-lavender, so the snow is a luminous
        cool white (lit 0.96) whose variants stay sky blue (spread 7) and whose shade is a clean blue.
        The low key keeps the :world values (the rose lit step of a low sun is unchanged). Also the
        ramp of the snow on plants and roofs (drift). */
@@ -732,7 +732,7 @@
   }
   /* Snow under the moon: the brightest night of the moods, the moonlit snow a luminous pale blue,
      the brightest thing on the board, its shade an ultramarine (look-dusk-night round 2: a slate
-     snow at 0.66 with a grey shade read as a dim overcast day; the full pull read as electric
+     snow at 0.66 with a gray shade read as a dim overcast day; the full pull read as electric
      blue shade in painter-a1c's numbers, chroma 0.15). The moon lights a token's top; the
      straw's lit lift small and the bushes' dry leaf a dark russet, so they stay night shapes. */
   @key night -8 {
@@ -770,7 +770,7 @@
     flower-violet: oklch(0.58 0.110 300);  flower-white: oklch(0.92 0.035 90);
     flower-red: oklch(0.58 0.170 38);  flower-blue: oklch(0.62 0.110 265);
     litter-marks: 0.5;
-    /* Amber crowns shade to rust (a pull toward teal would grey them), needles to blue-teal. */
+    /* Amber crowns shade to rust (a pull toward teal would gray them), needles to blue-teal. */
     crown-shade-hue: 300;  crown-shade-pull: 0.5;  crown-shade-keep: 0.85;
     plaster: oklch(0.87 0.048 82);  wall-stone: oklch(0.74 0.035 72);
     wall-log: oklch(0.57 0.075 52);  wall-boards: oklch(0.62 0.055 68);  timber: oklch(0.44 0.075 48);
@@ -800,7 +800,7 @@
     roof-turf: oklch(0.58 0.105 98);  roof-thatch: oklch(0.71 0.075 75);
     floor: oklch(0.57 0.100 62);  lit-hue: 65;  lit-pull: 0.55;
     /* A violet shade on the gold ground: little of the ground's own gold kept under a full pull
-       (look-dusk-night round 2: the gold and the violet met at grey, an olive-grey shadow). */
+       (look-dusk-night round 2: the gold and the violet met at gray, an olive-gray shadow). */
     shade-hue: 295;  ground-shade-pull: 1.1;  ground-shade-keep: 0.1;  grass-shade-keep: 0.1;
   }
   /* The amber low key held to 19:30, then the blue hour from the horizon (round 4): the night's

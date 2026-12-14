@@ -36,7 +36,7 @@
 
    {"op": "home", "phase": "look", "for": "{biome}_1_home"},
    {"op": "wait", "s": 1.5, "phase": "look", "for": "{biome}_1_home"},
-   {"op": "capture", "name": "{biome}_1_home", "desc": "{name}: home zoom, authoring. A waist river over the two-tier step facing the camera (left of centre), an ankle tributary off the step's west shelf into its plunge pool, a deep river off the step's far edge falling away (behind the step), an ankle stream down the hill's flank (right)"},
+   {"op": "capture", "name": "{biome}_1_home", "desc": "{name}: home zoom, authoring. A waist river over the two-tier step facing the camera (left of center), an ankle tributary off the step's west shelf into its plunge pool, a deep river off the step's far edge falling away (behind the step), an ankle stream down the hill's flank (right)"},
    {"op": "zoom", "size": 8.0},
    {"op": "wait", "s": 1.5},
    {"op": "call", "script": "res://tools/render_jobs/probes/falls.gd", "action": "look", "at": "found:fall1_foot", "phase": "look", "for": "{biome}_2_tier_z8,{biome}_3_tier_z8_grid"},

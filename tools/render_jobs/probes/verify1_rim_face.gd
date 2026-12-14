@@ -5,7 +5,7 @@ extends RefCounted
 ##   {action: "face", nth: 0, dist: 12, pitch: 0, fov: 60}
 ##       Enters the eye view, finds the `nth` densest cluster of rim instances (clusters at least 15 m
 ##       apart), stands `dist` m inside the edge in front of it and looks at it. Logs the rim's
-##       instance count per asset, the cluster's centre and the eye's forward vector (to check the yaw).
+##       instance count per asset, the cluster's center and the eye's forward vector (to check the yaw).
 
 
 static func run(base: Node, step: Dictionary) -> String:

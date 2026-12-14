@@ -47,7 +47,7 @@ func test_every_instance_is_drawn_up_to_the_full_size() -> void:
 
 
 func test_two_thirds_are_drawn_from_zoom_20_out() -> void:
-	# 2/3 quantised to 1/32 is 21/32.
+	# 2/3 quantized to 1/32 is 21/32.
 	assert_eq(FoliageDensityController.keep_fraction(20.0), 21.0 / 32.0)
 	assert_eq(FoliageDensityController.keep_fraction(30.0), 21.0 / 32.0)
 	assert_eq(FoliageDensityController.keep_fraction(400.0), 21.0 / 32.0)

@@ -25,26 +25,26 @@ extends RefCounted
 ## and `crossing_corridors` (every crossing of the document, a hand-placed one too) so a crate or a
 ## cart never stands in a stream or on a bridge's landing.
 
-## How far a lot's building rectangle is grown before it is tested (metres): its eaves and a strip
+## How far a lot's building rectangle is grown before it is tested (meters): its eaves and a strip
 ## of bank, so a house never rises straight out of the water and the stream reads as one ribbon.
 const LOT_MARGIN_M := 1.0
-## A lot's footprint is tested on a grid at most this far apart (metres): a 3 m stream under a
+## A lot's footprint is tested on a grid at most this far apart (meters): a 3 m stream under a
 ## house always meets a sample.
 const LOT_STEP_M := 1.0
-## A corridor is the bridge's width plus this on each side (metres).
+## A corridor is the bridge's width plus this on each side (meters).
 const CORRIDOR_SIDE_M := 0.5
-## A corridor reaches this far past each end of the wet stretch or the crossing (metres): its
+## A corridor reaches this far past each end of the wet stretch or the crossing (meters): its
 ## landings.
 const CORRIDOR_END_M := 2.0
-## A prop keeps further off a crossing than a house front does (metres, each side and past each
+## A prop keeps further off a crossing than a house front does (meters, each side and past each
 ## anchor): a crate stack beside a landing still crowded the deck's end at CORRIDOR_SIDE_M and
 ## CORRIDOR_END_M (bridges_look2 f_town_open).
 const PROP_SIDE_M := 1.0
 const PROP_END_M := 3.0
-## A prop is tested for water at its centre and a ring of points this far past its drawn radius
-## (metres): a strip of bank between a log pile and the stream.
+## A prop is tested for water at its center and a ring of points this far past its drawn radius
+## (meters): a strip of bank between a log pile and the stream.
 const PROP_BANK_M := 0.5
-## The points prop_ring() gives: the centre and eight round it.
+## The points prop_ring() gives: the center and eight round it.
 const PROP_RING_POINTS := 9
 
 

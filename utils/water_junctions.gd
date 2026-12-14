@@ -22,7 +22,7 @@ extends RefCounted
 const MERGE_SHARE := 1.0
 
 
-## The junctions of `doc`: [{"pos" (map XZ), "radius" (metres: inside it the beds are one bed),
+## The junctions of `doc`: [{"pos" (map XZ), "radius" (meters: inside it the beds are one bed),
 ## "level" (the shared water level), "bodies" (PackedInt32Array: the first reach id of each
 ## stroke that meets there and the id of a pond under it; one id for a stroke meeting itself),
 ## "own" (true when a stroke meets only itself: a bend's inside, a self-crossing, a closed ring)}],
@@ -64,7 +64,7 @@ static func _run(
 	var marks: PackedByteArray = stations.junction
 	@warning_ignore("integer_division")
 	var mid := (first + last) / 2
-	var pos: Vector2 = stations.centre[mid]
+	var pos: Vector2 = stations.center[mid]
 	var half := (float(stations.arc[last]) - float(stations.arc[first])) * 0.5
 	var own := true
 	for i in range(first, last + 1):

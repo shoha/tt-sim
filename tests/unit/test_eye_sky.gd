@@ -62,7 +62,7 @@ func test_a_flat_level_gets_the_painted_sky_and_the_edge_fog() -> void:
 	assert_eq(env.fog_depth_end, 85.0)
 	assert_eq(env.fog_sky_affect, 0.0)
 	var foot: Color = StreetSkyLook.look_for("temperate_forest")["foot_color"]
-	assert_eq(env.fog_light_color, foot, "fog colour is the foot colour")
+	assert_eq(env.fog_light_color, foot, "fog color is the foot color")
 	assert_eq(material.get_shader_parameter("foot_color"), foot)
 
 
@@ -113,7 +113,7 @@ func test_a_gradient_sky_is_left_alone() -> void:
 func test_a_reapplied_environment_is_taken_as_the_new_original_and_painted_again() -> void:
 	var env := _flat_env()
 	_sky.sync(env, SUN)
-	# The level manager re-applies a preset: flat colour again, new fog.
+	# The level manager re-applies a preset: flat color again, new fog.
 	env.background_mode = Environment.BG_COLOR
 	env.sky = null
 	env.fog_enabled = true
@@ -173,8 +173,8 @@ func test_the_map_biome_picks_the_look() -> void:
 	assert_eq(env.fog_light_color, foot)
 
 
-func test_a_biome_change_while_installed_repaints_the_fog_colour() -> void:
-	# The still-ours check reads the biome's foot colour every frame (cached per biome): a new
+func test_a_biome_change_while_installed_repaints_the_fog_color() -> void:
+	# The still-ours check reads the biome's foot color every frame (cached per biome): a new
 	# biome must be seen by the next sync, not the one after.
 	var env := _flat_env()
 	_sky.sync(env, SUN)
@@ -185,7 +185,7 @@ func test_a_biome_change_while_installed_repaints_the_fog_colour() -> void:
 	_sky.sync(env, SUN)
 	_sky.set_map("boreal_taiga", 0)
 	_sky.sync(env, SUN)
-	assert_eq(env.fog_light_color, boreal, "the fog colour followed the biome at once")
+	assert_eq(env.fog_light_color, boreal, "the fog color followed the biome at once")
 	assert_eq((env.sky.sky_material as ShaderMaterial).get_shader_parameter("foot_color"), boreal)
 	_sky.set_map("no_such_biome_anywhere", 0)
 	_sky.sync(env, SUN)
@@ -201,7 +201,7 @@ func test_disabled_does_nothing() -> void:
 	assert_eq(env.background_mode, Environment.BG_COLOR)
 
 
-func test_the_skirt_fades_to_the_foot_colour_under_the_painted_sky() -> void:
+func test_the_skirt_fades_to_the_foot_color_under_the_painted_sky() -> void:
 	var env := _flat_env()
 	_sky.sync(env, SUN)
 	var wanted := SkirtBackdrop.uniforms(env, Vector3(0.0, 0.0, -1.0))
@@ -283,7 +283,7 @@ func test_classic_taking_over_switches_the_painted_backdrop_off() -> void:
 	var env := _painted_env()
 	var material := env.sky.sky_material as ShaderMaterial
 	_sky.sync(env, SUN)
-	# PainterScene released: the level's flat colour is back.
+	# PainterScene released: the level's flat color is back.
 	env.background_mode = Environment.BG_COLOR
 	env.sky = null
 	_sky.sync(env, SUN)

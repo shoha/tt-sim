@@ -136,7 +136,7 @@ static func frames_view(script: GDScript, step: Dictionary) -> bool:
 ## and says so in the returned line ("" when nothing gave up).
 ## Why: a view placed while the zoom still eases moves with the ease's zoom toward the cursor
 ## afterwards, so a capture after it showed the requested view only when the view before it had
-## the same zoom (2026-11-20, painter-rocks-forms: f1_o after `wide` came out metres off).
+## the same zoom (2026-11-20, painter-rocks-forms: f1_o after `wide` came out meters off).
 ## `state` is the step's own (driver._state: `t` seconds in the step, `phase` from 0).
 static func framed(map: GameMap, state: Dictionary, place: Callable) -> String:
 	var cc := map.get_camera_controller()

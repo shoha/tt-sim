@@ -339,7 +339,7 @@ func _build() -> void:
 	for k in sample_sources.size():
 		jobs.append(_collect.bind(k, made))
 	_run_all(jobs)
-	if _cancelled():
+	if _canceled():
 		return
 	var samples: Array = []
 	var labels := PackedStringArray()
@@ -408,7 +408,7 @@ func _collect(k: int, made: Array) -> void:
 
 ## A build thread: takes the next unbuilt sample until none is left.
 func _build_samples() -> void:
-	while not _cancelled():
+	while not _canceled():
 		_mutex.lock()
 		var index := _next_sample
 		_next_sample += 1
@@ -430,11 +430,11 @@ func _build_samples() -> void:
 		_mutex.unlock()
 
 
-func _cancelled() -> bool:
+func _canceled() -> bool:
 	_mutex.lock()
-	var cancelled := _cancel
+	var canceled := _cancel
 	_mutex.unlock()
-	return cancelled
+	return canceled
 
 
 func _start_draw() -> void:

@@ -11,7 +11,7 @@ shader_type sky;
 // Lighting equivalence. In the cubemap pass (AT_CUBEMAP_PASS, the pass that fills the radiance map
 // the ambient light and reflections read) this shader returns exactly what the sky it replaces
 // returns: texture(source_panorama, SKY_COORDS) * exposure for an HDRI sky (the stock
-// PanoramaSkyMaterial's formula, filter_linear), or the flat level colour. Only the visible pass
+// PanoramaSkyMaterial's formula, filter_linear), or the flat level color. Only the visible pass
 // paints the sky, clouds and ridges. TIME, POSITION and LIGHTn are never read, so the radiance map
 // stays a one-time render. Verified by tools/eyesky_radiance_probe.gd (diffuse, rough and mirror
 // spheres: 0.0000 mean byte difference against the old sky).
@@ -21,20 +21,20 @@ shader_type sky;
 // horizon (sky_custom_fov 2) and never swaps this sky in at all; a perspective eye camera needs
 // sky_custom_fov 0.
 //
-// The nearest ridge's foot melts into foot_color, which is also the depth fog colour and the colour
+// The nearest ridge's foot melts into foot_color, which is also the depth fog color and the color
 // the ground skirt fades to (SkirtBackdrop reads foot_on and foot_color), so grass, skirt, fogged
 // ground and ridge foot are one tone and there is no seam. Layers are drawn far to near, each with
 // its own lattice size and seeds so they do not run parallel.
 
 uniform sampler2D source_panorama : filter_linear, source_color, repeat_enable;
 uniform float exposure : hint_range(0.0, 128.0, 0.01) = 1.0;
-// A default level has a flat background colour, not a panorama: with use_panorama off the sky is
-// flat_color in the cubemap pass too, so reflections still see the level's colour.
+// A default level has a flat background color, not a panorama: with use_panorama off the sky is
+// flat_color in the cubemap pass too, so reflections still see the level's color.
 uniform bool use_panorama = false;
 uniform vec3 flat_color : source_color = vec3(0.3, 0.3, 0.3);
 
 group_uniforms sky;
-// 0 draws only the panorama or flat colour, 1 the whole painted sky and ridges.
+// 0 draws only the panorama or flat color, 1 the whole painted sky and ridges.
 uniform float band_on : hint_range(0.0, 1.0) = 1.0;
 uniform float band_energy : hint_range(0.0, 4.0, 0.01) = 1.0;
 uniform vec3 zenith_color : source_color = vec3(0.3, 0.52, 0.9);
@@ -53,7 +53,7 @@ uniform float sun_glow : hint_range(0.0, 2.0) = 0.6;
 group_uniforms ridges;
 uniform vec3 far_color : source_color = vec3(0.4, 0.56, 0.8);
 uniform vec3 near_color : source_color = vec3(0.08, 0.42, 0.4);
-// Colour the nearest ridge's foot, the depth fog and the skirt melt into.
+// Color the nearest ridge's foot, the depth fog and the skirt melt into.
 uniform vec3 foot_color : source_color = vec3(0.35, 0.58, 0.45);
 // 1 in the eye view: SkirtBackdrop fades the ground skirt to foot_color (this shader never reads it).
 uniform float foot_on : hint_range(0.0, 1.0) = 1.0;
@@ -64,7 +64,7 @@ uniform float base_deg = -2.5;
 uniform float height_deg = 18.0;
 uniform int layers : hint_range(1, 4) = 3;
 uniform float soften_deg : hint_range(0.05, 4.0) = 0.5;
-// How far each ridge's lower part fades into the haze (far layers) or foot colour (nearest).
+// How far each ridge's lower part fades into the haze (far layers) or foot color (nearest).
 uniform float mist : hint_range(0.0, 1.0) = 0.5;
 uniform float haze_far : hint_range(0.0, 1.0) = 0.6;
 // Lattice cells per turn of the farthest ridge, and the seed: the two numbers that make a biome's
@@ -78,7 +78,7 @@ uniform float angular : hint_range(0.0, 1.0) = 0.0;
 uniform float teeth_deg : hint_range(0.0, 3.0) = 0.0;
 uniform float teeth_freq = 50.0;
 uniform float tree_shape : hint_range(0.0, 1.0) = 0.0;
-// The sunlit canopy strip under each ridge top: how strongly it lifts toward the warm colour, and
+// The sunlit canopy strip under each ridge top: how strongly it lifts toward the warm color, and
 // its thickness as a fraction of the ridge's height.
 uniform float lit_amount : hint_range(0.0, 1.0) = 0.5;
 uniform float lit_thick : hint_range(0.05, 0.6) = 0.3;
@@ -214,10 +214,10 @@ float cloud_s(
 		for (int j = 0; j < lobes; j++) {
 			float fj = float(j);
 			float u = (fj - half_n) / max(half_n, 1.0);
-			float centre = 1.0 - abs(u) * 0.45;
+			float center = 1.0 - abs(u) * 0.45;
 			float ox = (fj - half_n + 0.35 * (h1(cw, off + 50.0 + fj) - 0.5)) * spacing;
-			float r = h * centre * (0.6 + 0.55 * h1(cw, off + 60.0 + fj));
-			float stack = h * (heap * 0.8 * centre * centre + 0.3 * lean * u);
+			float r = h * center * (0.6 + 0.55 * h1(cw, off + 60.0 + fj));
+			float stack = h * (heap * 0.8 * center * center + 0.3 * lean * u);
 			float s = length(vec2((dx - ox) / ratio, el - base - r * 0.5 - max(stack, 0.0))) / r - 1.0;
 			s_cell = min(s_cell, s);
 		}
@@ -371,7 +371,7 @@ void sky() {
 			// The farther layers' lower parts mist into the horizon haze. The nearest takes no mist
 			// of its own: the depth fog already hazes the ground in front of it into foot_color, so
 			// a second haze on the ridge (its own mist over most of a low tree-line) blurred the
-			// crowns into a grey band. It only rises out of foot_color at its very foot.
+			// crowns into a gray band. It only rises out of foot_color at its very foot.
 			if (!nearest) {
 				float foot = 1.0 - clamp((el - base_deg) / max(top - base_deg, 0.1), 0.0, 1.0);
 				c = mix(c, horizon_color, foot * foot * mist);

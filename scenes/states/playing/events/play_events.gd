@@ -31,7 +31,7 @@ extends Node
 ## Presets (EventPresets: Drop bridge, Topple trees, Start a fire) arm on the same brush as the
 ## brushes do.
 ## Their modes fire a TerrainEvent, which the table's TerrainEvents plays on every board and
-## ends in an ordinary live edit; that entry, labelled as the preset's tile ("Drop bridge"),
+## ends in an ordinary live edit; that entry, labeled as the preset's tile ("Drop bridge"),
 ## always offers Undo in a toast in the event's own icon ("The bridge fell for everyone at the
 ## table"), and its undo restores the map at once. The players get a chip without Undo
 ## (TerrainEvents.show_notice): the Undo is the GM's alone.
@@ -86,7 +86,7 @@ const PRESET_DONE := {
 const NO_BRIDGE := EventPresets.NO_BRIDGE_TOOLTIP
 ## In play a click (a stroke that never left its spot) gets at least this much exposure
 ## (BrushTool.min_stroke_seconds), so a GM's quick click shows on the board: a Sculpt raise of
-## about 0.2 m at the default 4 m size where authoring's CLICK_SECONDS left a few millimetres
+## about 0.2 m at the default 4 m size where authoring's CLICK_SECONDS left a few millimeters
 ## (measured with real input in the 2a review), a firm patch of thinning, a copse of a biome.
 const PLAY_CLICK_SECONDS := 0.6
 

@@ -1,6 +1,6 @@
 # tools/roster: building a built-in token pack from a CC0 source
 
-The Folk pack (`builtin_packs/folk/`, provenance in `docs/licences/builtin_packs/folk.md`) is
+The Folk pack (`builtin_packs/folk/`, provenance in `docs/licenses/builtin_packs/folk.md`) is
 reproducible from its two Quaternius downloads:
 
 ```
@@ -17,7 +17,7 @@ The build writes each `models/<id>.glb` and its `importer="keep"` sidecar; the i
 window) writes `icons/<id>.png` and its sidecar. The manifest is hand-written. Run
 `godot --headless --import` after, and the gate (`tests/unit/test_folk_pack.gd` checks the pack).
 
-The Beasts and Farm Animals pack (`builtin_packs/beasts/`, `docs/licences/builtin_packs/beasts.md`) is
+The Beasts and Farm Animals pack (`builtin_packs/beasts/`, `docs/licenses/builtin_packs/beasts.md`) is
 converted from Quaternius's FBX (Farm Animals) and glTF (Ultimate Animated Animals) with Godot's own
 readers and exporter, no Blender:
 
@@ -33,7 +33,7 @@ godot --path <tt-sim> --resolution 520x520 --script res://tools/roster/render_ic
 automatic scale) and the clip renames for the token animation tree; `skinned_bounds.gd` measures a
 rigged model through its bones (a bind matrix can scale the mesh).
 
-- `folk_recipes.gd`: the roster (body, outfit, colourway, hood, hair, tints).
+- `folk_recipes.gd`: the roster (body, outfit, colorway, hood, hair, tints).
 - `folk_bake.gd`: A-pose skinning, head cut, merge and triangle reduction.
 - `folk_glb.gd`: the minimal GLB writer (no tangents) and the keep sidecar writer.
 - The downloads are untrusted data: extract them somewhere outside the project and pass the paths.

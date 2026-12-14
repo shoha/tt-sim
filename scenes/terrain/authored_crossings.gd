@@ -22,8 +22,8 @@ extends Node3D
 ## (WOOD_TINTS), stones and an arch's masonry the biome's cliff rock (its cliff_surface,
 ## triplanar) with the palette's moss on their upward facets in damp climates (moss_split: a
 ## stone's top, an arch's copings, lip and abutment caps), an arch's deck slab the biome's
-## first paved path surface (paving_surface(), UV-mapped in world metres along the deck at the
-## surface's tile), all shaded further by the geometry's vertex colours; a ford's bar the
+## first paved path surface (paving_surface(), UV-mapped in world meters along the deck at the
+## surface's tile), all shaded further by the geometry's vertex colors; a ford's bar the
 ## biome's gravel (gravel_surface(), triplanar, tinted wet: GRAVEL_TINT), its marker stones
 ## the stone and moss. An arch mesh carries three surfaces: stone, moss, paving; a ford's
 ## gravel, stone, moss. One material per (kind, style) is shared by every crossing that uses
@@ -53,7 +53,7 @@ const DEFAULT_WOOD_TINT := Color(1.0, 0.97, 0.92)
 ## Stone albedo tint (a touch warm).
 const STONE_TINT := Color(1.0, 0.99, 0.96)
 ## Per rock surface, a tint that brings a stepping stone near the palette boulders beside it:
-## the cold biomes' basalt cliff is near black, their boulders light grey, and dark slabs read
+## the cold biomes' basalt cliff is near black, their boulders light gray, and dark slabs read
 ## as holes in the water (P4b-3 judgment set, alpine and boreal).
 const STONE_SURFACE_TINTS := {"cliff_basalt": Color(1.6, 1.58, 1.5)}
 ## Stones sample their rock this many times its tile size: the cliff textures are strata, and
@@ -66,13 +66,13 @@ const STONE_NORMAL_SCALE := 0.8
 ## there: facets that face up take the palette's `moss` surface, decided per facet in patches
 ## (moss_split), the way treecube's rocks give each face rock or moss. How much moss by the
 ## style biome's climate; dry country's stones stay bare. (P4b-2 tinted the rock's vertex
-## colours instead; 8-bit colours can only darken, so the tops read dull olive beside the
+## colors instead; 8-bit colors can only darken, so the tops read dull olive beside the
 ## boulders' bright moss, P4b-3.)
 const MOSS_SURFACE := "moss"
 const MOSS_AMOUNTS := {"temperate": 0.6, "cold": 0.45}
 const MOSS_TINT := Color(1.0, 1.0, 1.0)
 const MOSS_NORMAL_SCALE := 0.7
-## Moss patches: the field's scale (radians per metre) and how far it moves the facing test.
+## Moss patches: the field's scale (radians per meter) and how far it moves the facing test.
 const MOSS_FIELD_FREQ := Vector4(5.3, 3.1, 4.7, 2.3)
 const MOSS_FIELD_REACH := 1.1
 ## Steeper facets (the shoulder at the waterline, the wet root) never take moss.
@@ -219,7 +219,7 @@ func refresh(doc: MapDocument) -> void:
 	started = Time.get_ticks_usec()
 	var planned_keys: Dictionary = plan.keys
 	var changed := false
-	# The deck field changes only with a deck: re-rasterised when a deck left or was rebuilt,
+	# The deck field changes only with a deck: re-rasterized when a deck left or was rebuilt,
 	# a new deck added onto it, untouched when only fords and stones changed (it was about 3
 	# ms of a placement's swap on a map with five crossings).
 	var decks_redrawn := false
@@ -401,23 +401,23 @@ static func moss_amount(style: String, root: String = PaletteLibrary.DEFAULT_ROO
 	return float(MOSS_AMOUNTS.get(String(biome.get("climate", "")), 0.0))
 
 
-## True when a stone facet facing `up` (its normal's Y) with its centre at `centre` (map frame)
+## True when a stone facet facing `up` (its normal's Y) with its center at `center` (map frame)
 ## is moss for `amount` (0..1): the more a facet faces up and the higher a fixed field of its
 ## position there, the likelier; so patches, the same on every peer. Pure. (A facet that
 ## carries a moss key in its UVs, CrossingArch's coping stones and caps, is read at the key
-## instead of its centre, moss_split: the field varies slowly along a level line, so the
+## instead of its center, moss_split: the field varies slowly along a level line, so the
 ## copings' facets were decided alike and the moss came as a stripe, P4d-4.)
-static func is_moss(up: float, centre: Vector3, amount: float) -> bool:
+static func is_moss(up: float, center: Vector3, amount: float) -> bool:
 	if amount <= 0.0 or up < MOSS_MIN_UP:
 		return false
 	var f := MOSS_FIELD_FREQ
-	var field := sin(centre.x * f.x + centre.z * f.y) * cos(centre.z * f.z - centre.x * f.w)
+	var field := sin(center.x * f.x + center.z * f.y) * cos(center.z * f.z - center.x * f.w)
 	return up + field * 0.5 * MOSS_FIELD_REACH > 1.45 - amount
 
 
 ## Stone mesh `arrays` (CrossingGeometry's, indexed flat-shaded triangles) split by facet into
 ## [rock, moss] mesh arrays sharing the vertex arrays ([] for a part with no facet), each
-## facet by is_moss() at its centre, or at the moss key its UVs carry (a non-zero UV; the
+## facet by is_moss() at its center, or at the moss key its UVs carry (a non-zero UV; the
 ## stone materials are triplanar and never read them). Pure; the input is not changed.
 static func moss_split(arrays: Array, amount: float) -> Array:
 	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -428,7 +428,7 @@ static func moss_split(arrays: Array, amount: float) -> Array:
 		uvs = arrays[Mesh.ARRAY_TEX_UV]
 	var rock := PackedInt32Array()
 	var moss := PackedInt32Array()
-	# is_moss() inline (the same arithmetic), and no facet centre for a facet too steep for moss:
+	# is_moss() inline (the same arithmetic), and no facet center for a facet too steep for moss:
 	# this walk was most of an arch's node swap (P4d follow-up).
 	var uv_count := uvs.size()
 	var f := MOSS_FIELD_FREQ
@@ -440,10 +440,10 @@ static func moss_split(arrays: Array, amount: float) -> Array:
 		var up := normals[a].y
 		var mossy := false
 		if amount > 0.0 and up >= MOSS_MIN_UP:
-			var centre := (vertices[a] + vertices[b] + vertices[c]) / 3.0
+			var center := (vertices[a] + vertices[b] + vertices[c]) / 3.0
 			if a < uv_count and uvs[a] != Vector2.ZERO:
-				centre = Vector3(uvs[a].x, centre.y, uvs[a].y)
-			var field := sin(centre.x * f.x + centre.z * f.y) * cos(centre.z * f.z - centre.x * f.w)
+				center = Vector3(uvs[a].x, center.y, uvs[a].y)
+			var field := sin(center.x * f.x + center.z * f.y) * cos(center.z * f.z - center.x * f.w)
 			mossy = up + field * 0.5 * MOSS_FIELD_REACH > threshold
 		if mossy:
 			moss.append(a)
@@ -538,7 +538,7 @@ func _moss_material() -> Material:
 
 
 ## A stone arch's deck slab: the paving surface of its style (paving_surface()) mapped in
-## world metres (the geometry's UVs) at the surface's tile; the stone material when the
+## world meters (the geometry's UVs) at the surface's tile; the stone material when the
 ## palette offers none.
 func _paving_material(style: String) -> Material:
 	var surface := paving_surface(style, _palette_root)
@@ -668,7 +668,7 @@ static func surfaces_for_styles(
 
 
 ## An ORM material of palette surface `surface_name` (albedo, normal, ORM maps) with vertex
-## colour multiplying the albedo and `tint` over it; a missing surface draws the tint alone.
+## color multiplying the albedo and `tint` over it; a missing surface draws the tint alone.
 func _surface_material(surface_name: String, tint: Color, normal_scale: float) -> ORMMaterial3D:
 	return surface_material(_palette_root, surface_name, tint, normal_scale)
 

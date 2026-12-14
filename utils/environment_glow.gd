@@ -16,7 +16,7 @@ extends RefCounted
 ##   that share (twice the value, 1.41 times the wash), so a high slider blooms the highlights
 ##   more than it lifts the whole frame;
 ## - the wash at the preset's own value keeps the amount it had, glow_bloom x glow_intensity,
-##   times the preset's optional glow_bloom_scale: the wide, additive wash lifts and greys a frame
+##   times the preset's optional glow_bloom_scale: the wide, additive wash lifts and grays a frame
 ##   more than the old screen-blended one did, so the presets with a strong wash (hell, ethereal)
 ##   carry a scale calibrated against the old glow on a map without fire (card fire-prod-c5c);
 ## - a preset's optional glow_hdr_threshold replaces HDR_THRESHOLD: outdoor_sunset's lower one

@@ -47,7 +47,7 @@ func _init() -> void:
 	var n := 0
 	var over8 := 0
 	var over32 := 0
-	# Optional 7th argument: a PNG path for the diff mask (white over 32, grey over 8).
+	# Optional 7th argument: a PNG path for the diff mask (white over 32, gray over 8).
 	var mask := Image.create(a.get_width(), a.get_height(), false, Image.FORMAT_RGB8)
 	for y in range(y0, y1 + 1):
 		for x in range(x0, x1 + 1):

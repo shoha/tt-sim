@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## A minimal GLB writer for the Folk build (tools/roster/build_folk.gd): one node, one mesh,
-## one primitive per merged group, embedded lossy-WebP base colour textures (EXT_texture_webp).
+## one primitive per merged group, embedded lossy-WebP base color textures (EXT_texture_webp).
 ##
 ## Godot's own exporter writes a tangent accessor for every vertex even when the mesh has no
 ## normal map (a third of the file), so a figure is encoded here instead: positions, normals
@@ -47,7 +47,7 @@ static func encode(
 			images.append({"bufferView": _push(bin, views, webp, 0), "mimeType": "image/webp"})
 			textures.append({"extensions": {"EXT_texture_webp": {"source": images.size() - 1}}})
 			texture_of[texture] = textures.size() - 1
-		# glTF's baseColorFactor is linear; the material's albedo colour is sRGB.
+		# glTF's baseColorFactor is linear; the material's albedo color is sRGB.
 		var tint: Color = group.material.albedo_color.srgb_to_linear()
 		materials.append(
 			{

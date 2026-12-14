@@ -41,7 +41,7 @@ varying vec3 v_hk;
 // places stands under Painted (painter-flowers: a placed bell cluster and a carpet were thinned
 // away at the eye). Ground cover still casts nothing.
 instance uniform float painter_placed = 0.0;
-// A bloom card's accent and value (flower_card: the plant's own colour or its one other, a bud or a
+// A bloom card's accent and value (flower_card: the plant's own color or its one other, a bud or a
 // cushion's dome a step darker; any other surface's the surface's accent at 1).
 varying flat vec2 v_card;
 
@@ -115,11 +115,11 @@ void fragment() {
 	// (never fetched).
 	bool bloom = kind == 3 && petal_dab && petal_role >= 0;
 	vec2 blot = vec2(1.0, 0.0);
-	float centre = 0.0;
+	float center = 0.0;
 	if (bloom) {
 		vec3 mark = flower_mark(UV, v_fl);
 		blot = mark.xy;
-		centre = mark.z;
+		center = mark.z;
 		if (blot.x < 0.5) {
 			discard;
 		}
@@ -182,7 +182,7 @@ void fragment() {
 	f_mul = mul;
 	f_wob = wob;
 	f_accent = petal;
-	f_centre = centre;
+	f_center = center;
 	f_frost = snow;
 	if (kind == 1 || kind == 3) {
 		// Ground cover takes the cast shade of the ground at its foot: light and shadow are read

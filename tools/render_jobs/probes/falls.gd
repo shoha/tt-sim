@@ -2,14 +2,14 @@ extends RefCounted
 
 ## Render-job probe (`call` op) for waterfalls (phase 4c, P4c-2): the falls the open document
 ## derives (WaterFalls.falls) and the ground the carve shaped under each, read numerically
-## beside the captures. Positions are map XZ metres. step.action:
+## beside the captures. Positions are map XZ meters. step.action:
 ##   falls                 every fall: its reaches, lip, direction, drop, half-width, the face
 ##                         foot and plunge pool the carve shaped (WaterCarve.fall_shape), the
 ##                         steepest slope found, and the carved ground along the lower course
-##                         from the lip every quarter metre; names "found:fall<k>_lip",
+##                         from the lip every quarter meter; names "found:fall<k>_lip",
 ##                         "found:fall<k>_foot" (the face's foot) and "found:fall<k>_plunge"
 ##                         (the middle of the plunge pool) for `look` and any point field.
-##   look {at}             pans so the screen centre looks at `at` ([x, z] or found:).
+##   look {at}             pans so the screen center looks at `at` ([x, z] or found:).
 ## P4c-4 (the falls shader):
 ##   falls_visible {visible} shows or hides every AuthoredWater-falls mesh alone (the water
 ##                         stays), for an in-run GPU A/B of the falls.
@@ -25,7 +25,7 @@ extends RefCounted
 ##   tokens {points, assets} water.gd's `tokens` with this probe's found: names resolved
 ##                         ("found:fall1_plunge" puts a token in the first fall's plunge pool).
 ##   ramp {at, rise, face_slope, back_slope, half_length}
-##                         raises a block of ground (never lowers): flat `rise` metres high
+##                         raises a block of ground (never lowers): flat `rise` meters high
 ##                         around `at`, dropping east at `face_slope` (0.8: 39 degrees, under
 ##                         the cliff rule's 44) and rising from the west at `back_slope`, its
 ##                         sides across z easing out over 3 m past `half_length`. The natural

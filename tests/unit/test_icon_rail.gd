@@ -66,19 +66,19 @@ func test_disc_rail_picks_with_an_ink_disc_and_an_ink_word() -> void:
 	var word := (rail._items[&"k"] as Control).get_node("Word") as Label
 	assert_eq(word.theme_type_variation, &"RailLabelPicked", "the picked word stays ink")
 	# Round 1: a word set after a long first text kept that text's width and stood right of the
-	# disc, out of the rail. It is centred under its disc, inside the cell, whatever came first.
+	# disc, out of the rail. It is centered under its disc, inside the cell, whatever came first.
 	rail.set_item_word(&"k", "A long tooltip line that is wider than the whole rail")
 	await wait_process_frames(1)
 	rail.set_item_word(&"k", "Paint")
 	await wait_process_frames(1)
 	var button := rail._buttons[&"k"] as Control
-	assert_almost_eq(word.get_rect().get_center().x, button.get_rect().get_center().x, 0.5, "centred")
+	assert_almost_eq(word.get_rect().get_center().x, button.get_rect().get_center().x, 0.5, "centered")
 	assert_lte(word.get_rect().end.x, rail.disc_cell_width(48.0), "inside its cell")
 
 
 ## Round 2's capture: the drawer fills its rail before the rail enters the tree, each word set after
 ## a long tooltip, and every word stood right of its disc ("Fire" under the card). In the tree after
-## layout each word's centre is within 1 px of its disc's and the word lies inside the rail.
+## layout each word's center is within 1 px of its disc's and the word lies inside the rail.
 func test_disc_words_filled_out_of_the_tree_stand_under_their_discs() -> void:
 	var rail := IconRail.new()
 	rail.vertical = true
@@ -102,7 +102,7 @@ func test_disc_words_filled_out_of_the_tree_stand_under_their_discs() -> void:
 		var word := cell.get_node(^"Word") as Label
 		var disc := rail.get_global_transform() * rail._chip_of(cell).get_center()
 		var rect := word.get_global_rect()
-		assert_almost_eq(rect.get_center().x, disc.x, 1.0, "%s: centred under its disc" % id)
+		assert_almost_eq(rect.get_center().x, disc.x, 1.0, "%s: centered under its disc" % id)
 		assert_true(bounds.encloses(rect), "%s: %s inside the rail %s" % [id, rect, bounds])
 
 
@@ -179,7 +179,7 @@ func _horizontal_rail() -> IconRail:
 	return rail
 
 
-func _item_centre_x(rail: IconRail, id: StringName) -> float:
+func _item_center_x(rail: IconRail, id: StringName) -> float:
 	var item: Control = rail._items[id]
 	return item.position.x + item.size.x / 2.0
 
@@ -192,7 +192,7 @@ func test_indicator_lands_on_the_selected_item_after_the_first_sort() -> void:
 	rail.select(&"grid")
 	await wait_process_frames(2)
 	assert_gt(rail._items[&"grid"].position.x, 0.0, "items are laid out")
-	assert_almost_eq(rail._indicator_pos, _item_centre_x(rail, &"grid"), 0.5)
+	assert_almost_eq(rail._indicator_pos, _item_center_x(rail, &"grid"), 0.5)
 
 
 func test_indicator_follows_its_item_when_the_rail_resorts() -> void:
@@ -203,7 +203,7 @@ func test_indicator_follows_its_item_when_the_rail_resorts() -> void:
 	rail.set_item_visible(&"audio", false)
 	await wait_process_frames(2)
 	assert_lt(rail._indicator_pos, before, "the item moved left, and the indicator with it")
-	assert_almost_eq(rail._indicator_pos, _item_centre_x(rail, &"grid"), 0.5)
+	assert_almost_eq(rail._indicator_pos, _item_center_x(rail, &"grid"), 0.5)
 
 
 func test_selection_change_slides_to_the_new_item() -> void:
@@ -213,7 +213,7 @@ func test_selection_change_slides_to_the_new_item() -> void:
 	rail.select(&"graphics")
 	assert_true(rail._indicator_tween != null and rail._indicator_tween.is_running())
 	await wait_seconds(Constants.ANIM_PANE_SWAP + 0.1)
-	assert_almost_eq(rail._indicator_pos, _item_centre_x(rail, &"graphics"), 0.5)
+	assert_almost_eq(rail._indicator_pos, _item_center_x(rail, &"graphics"), 0.5)
 
 
 func test_labels_mode_wraps_items_in_a_column() -> void:

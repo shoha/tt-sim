@@ -113,7 +113,7 @@ class TestPlaybackFields(unittest.TestCase):
         # fields keep where the sound came from anyway.
         for name, loop in sfx_spec.RECORDINGS.items():
             self.assertTrue(loop.url.startswith("https://"), name)
-            self.assertTrue(loop.author and loop.title and loop.licence, name)
+            self.assertTrue(loop.author and loop.title and loop.license, name)
             self.assertTrue(loop.source.endswith(".wav"), name)
             self.assertLess(loop.start_s, loop.end_s, name)
             self.assertLess(loop.crossfade_ms / 1000.0, (loop.end_s - loop.start_s) / 2.0, name)
@@ -124,7 +124,7 @@ class TestPlaybackFields(unittest.TestCase):
             for take in shot.takes:
                 original = sfx_spec.ORIGINALS[take.original]
                 self.assertTrue(original.url.startswith("https://freesound.org/"), name)
-                self.assertEqual(original.licence, "CC0 1.0", name)
+                self.assertEqual(original.license, "CC0 1.0", name)
                 self.assertTrue(original.author and original.title, name)
                 self.assertTrue(original.source.endswith(".wav"), name)
                 self.assertLess(take.start_s, take.end_s, name)

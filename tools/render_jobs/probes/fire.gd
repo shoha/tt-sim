@@ -9,7 +9,7 @@ extends RefCounted
 ##                     FireFieldSmoke; `what` "lights", "smoke" or "both"), so a capture can
 ##                     show the field as round 4 drew it
 ##   lights {energy, range, rise, decay, toward}  re-tunes the lights in place (harness only;
-##                     `toward` moves each that many metres toward the camera, level)
+##                     `toward` moves each that many meters toward the camera, level)
 ##   shot {key}        "<day|dusk|sunset|night|dark>_<view>": the sky (SKIES: the sun at 14:00,
 ##                     DUSK_HOUR or NIGHT_HOUR through the level's sun as the Sun pane's time of
 ##                     day does, and the level's environment or the game's outdoor_sunset or
@@ -40,14 +40,14 @@ extends RefCounted
 ##   grab {tag, freeze}  keeps the raw 3D frame under `tag` for diff; `freeze` true holds the
 ##                     fire's lights at their gated energy with no flicker (false lets them go)
 ##   diff {a, b, out, gain, near, rings, points}  compares grabs `a` (lights off) and `b` (on):
-##                     saves (b - a) x gain as <out>.png and writes <out>.txt with both colours
-##                     at level ground `rings` metres from the light nearest `near` (eight ways
+##                     saves (b - a) x gain as <out>.png and writes <out>.txt with both colors
+##                     at level ground `rings` meters from the light nearest `near` (eight ways
 ##                     each, with the light's attenuation, cosine and reach there) and at the
-##                     labelled screen points `points` ([name, x, y] in shares of the frame)
+##                     labeled screen points `points` ([name, x, y] in shares of the frame)
 ##   profile {points, every, across, radius}  the fire mask along `points` ([x, z] world)
-##                     smoothed as a line's release smooths it, every `every` metres: lowest,
+##                     smoothed as a line's release smooths it, every `every` meters: lowest,
 ##                     highest, and each stretch under FireField.FLAME_MIN; and across the line
-##                     at every `across` metres, the offset each side where it falls under
+##                     at every `across` meters, the offset each side where it falls under
 ##                     FLAME_MIN, against FireBrush.line_reach for a Blaze line of `radius`
 ##   save {folder}     saves the open map as a PREFIX test level (replacing one there)
 ##   cleanup           deletes every PREFIX test level
@@ -78,7 +78,7 @@ const SKIES := {
 	"night": [NIGHT_HOUR, "outdoor_night"],
 	"dark": [NIGHT_HOUR, ""],
 }
-## The smoke view (zs) centres this share of the largest column's height above where its
+## The smoke view (zs) centers this share of the largest column's height above where its
 ## billows are born.
 const SMOKE_VIEW_RISE := 0.35
 const VIEWS := {
@@ -207,7 +207,7 @@ static func _profile(editor: AuthoringEditor, step: Dictionary) -> String:
 	var flow := float(step.get("flow", 1.0))
 	var predicted := radius * FireBrush.line_reach(FireBrush.BLAZE, flow, false)
 	var summary := (
-		"mean reach %.2f m, line_reach %.2f m; centre over %.1f m: low %d high %d"
+		"mean reach %.2f m, line_reach %.2f m; center over %.1f m: low %d high %d"
 		% [mean_reach / maxf(float(count), 1.0), predicted, walked, low, high]
 	)
 	var under := ", ".join(dips) if not dips.is_empty() else "none"
@@ -349,7 +349,7 @@ static func _on_screen(camera: Camera3D, g: Vector3, scale: Vector2, size: Vecto
 	return Vector2i(int(s.x), int(s.y))
 
 
-## The mean colour (0-255) of the 5 x 5 box at `at`, as text.
+## The mean color (0-255) of the 5 x 5 box at `at`, as text.
 static func _box_text(image: Image, at: Vector2i) -> String:
 	var sum := Color(0, 0, 0)
 	var n := 0
@@ -392,7 +392,7 @@ static func _burst(base: Node, step: Dictionary) -> String:
 
 
 ## Re-tunes the fire's lights in place for a look comparison (the harness only): each light in
-## use stands `rise` metres over its cluster's centroid (where FireLights stood it, without one)
+## use stands `rise` meters over its cluster's centroid (where FireLights stood it, without one)
 ## with `energy` (before the gate and the flicker), `range` and the falloff `decay`
 ## (OmniLight3D.omni_attenuation).
 static func _tune_lights(field: FireField, step: Dictionary) -> String:
@@ -555,7 +555,7 @@ static func _sun(ctrl: AuthoringController, hour: float) -> String:
 
 
 ## The harness's dark night (the "dark" sun key; never the game's own): every WorldEnvironment's
-## ambient made a flat DARK_AMBIENT colour (a sky ambient ignores the ambient energy), its sky
+## ambient made a flat DARK_AMBIENT color (a sky ambient ignores the ambient energy), its sky
 ## reflections off and its sky energy cut to DARK, so the fire's lights can be judged against a
 ## genuinely dark scene; `on` false puts them back.
 static func _dark(base: Node, on: bool) -> String:

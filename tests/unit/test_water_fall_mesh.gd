@@ -84,7 +84,7 @@ func test_curtain_clears_the_rock_and_never_rises_over_the_upper_level() -> void
 		assert_eq(int(built.count), falls.size())
 
 
-func test_bottom_row_ends_three_centimetres_under_the_pool() -> void:
+func test_bottom_row_ends_three_centimeters_under_the_pool() -> void:
 	var doc := _ramp_doc()
 	var falls := WaterFalls.falls(doc)
 	assert_eq(falls.size(), 2, "two hillside falls")
@@ -196,7 +196,7 @@ func test_curtain_alpha_encodes_the_crest_width() -> void:
 		var width := widths.x + widths.y
 		assert_gt(width, 0.1, "a wetted crest")
 		assert_true(width < WaterFallMesh.WIDTH_ENCODE_M, "an ankle fall is under the cap")
-		# Vertex colours are 8-bit once uploaded; the arrays themselves are exact.
+		# Vertex colors are 8-bit once uploaded; the arrays themselves are exact.
 		assert_almost_eq(
 			colors[i].a * WaterFallMesh.WIDTH_ENCODE_M,
 			width,
@@ -353,9 +353,9 @@ func test_rows_and_columns() -> void:
 
 
 ## Card painter-fall-lip: the wetted width at the lip line is the channel's (to the carve's own
-## easing at the waterline), and within 0.15 m of the width a metre upstream, so the pool above
+## easing at the waterline), and within 0.15 m of the width a meter upstream, so the pool above
 ## runs into the curtain with no notch (it was 74 to 80 percent of the channel, 0.3 m under the
-## pool a metre up, before the fall's crest was deepened, WaterCarve.fall_crest_depth).
+## pool a meter up, before the fall's crest was deepened, WaterCarve.fall_crest_depth).
 func test_the_wetted_width_at_the_lip_is_the_channels() -> void:
 	for half in [0.55, 1.0, 1.5, 2.0]:
 		var doc := _doc()
@@ -366,7 +366,7 @@ func test_the_wetted_width_at_the_lip_is_the_channels() -> void:
 		var hw: float = fall.half_width
 		var at_lip := WaterFallMesh.crest_widths(doc, lip, dir, hw, fall.top)
 		var up := WaterFallMesh.crest_widths(doc, lip - dir * 1.0, dir, hw, fall.top)
-		var label := "half-width %.2f: lip %s, a metre up %s" % [hw, at_lip, up]
+		var label := "half-width %.2f: lip %s, a meter up %s" % [hw, at_lip, up]
 		assert_gt(at_lip.x, 0.85 * hw, "the left width is the channel's (%s)" % label)
 		assert_gt(at_lip.y, 0.85 * hw, "the right width is the channel's (%s)" % label)
 		assert_lt(up.x - at_lip.x, 0.15, "no pinch on the left (%s)" % label)
@@ -387,25 +387,25 @@ func test_foam_ring_sits_on_the_pool() -> void:
 	var uv2s: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
 	var ring := _of_kind(arrays, WaterFallMesh.KIND_RING)
-	assert_eq(ring.size(), WaterFallMesh.RING_SEGMENTS + 1, "a centre and the rim")
-	var centre := Vector2.ZERO
+	assert_eq(ring.size(), WaterFallMesh.RING_SEGMENTS + 1, "a center and the rim")
+	var center := Vector2.ZERO
 	var farthest := 0.0
 	for i in ring:
 		assert_almost_eq(vertices[i].y, bottom + WaterFallMesh.RING_LIFT_M, 1e-5, "on the pool")
 		if colors[i].r > 0.99:
-			centre = Vector2(vertices[i].x, vertices[i].z)
+			center = Vector2(vertices[i].x, vertices[i].z)
 	for i in ring:
-		farthest = maxf(farthest, Vector2(vertices[i].x, vertices[i].z).distance_to(centre))
+		farthest = maxf(farthest, Vector2(vertices[i].x, vertices[i].z).distance_to(center))
 		assert_almost_eq(uv2s[i].y, bottom, 1e-5)
 	var widths := WaterFallMesh.crest_widths(doc, lip, dir, fall.half_width, fall.top)
 	var radius := WaterFallMesh.RING_WIDTH_FACTOR * (widths.x + widths.y) * 0.5
 	assert_almost_eq(farthest, radius, 1e-3, "RING_WIDTH_FACTOR x the fall's width across")
 	assert_lt(radius, fall.half_width * 1.2, "inside the widened plunge pool")
 	assert_almost_eq(uv2s[ring[0]].x, radius, 1e-5, "UV2.x carries the radius")
-	var along := (centre - lip).dot(dir)
+	var along := (center - lip).dot(dir)
 	assert_gt(along, 0.5, "downstream of the lip")
 	assert_lt(along, WaterCarve.fall_foot(fall.top - bottom, 0.9) + radius, "at the plunge")
-	assert_almost_eq((centre - lip).dot(dir.orthogonal()), 0.0, 1e-3, "on the course")
+	assert_almost_eq((center - lip).dot(dir.orthogonal()), 0.0, 1e-3, "on the course")
 
 
 @warning_ignore("integer_division")
@@ -430,7 +430,7 @@ func test_mist_is_three_to_five_packed_billboards_inside_the_grown_bounds() -> v
 			bounds = bounds.expand(v)
 		for q in puffs:
 			var first := mist[q * 4]
-			var centre := vertices[first]
+			var center := vertices[first]
 			var half := absf(uv2s[first].x)
 			# Each puff is 0.75..1 of mist_half_size() (its own variation), so the floor is 0.75
 			# of the minimum.
@@ -441,7 +441,7 @@ func test_mist_is_three_to_five_packed_billboards_inside_the_grown_bounds() -> v
 			var seed_value := colors[first].b
 			for k in 4:
 				var i := mist[q * 4 + k]
-				assert_eq(vertices[i], centre, "packed at the centre")
+				assert_eq(vertices[i], center, "packed at the center")
 				assert_almost_eq(absf(uv2s[i].x), half, 1e-5, "a square offset")
 				assert_almost_eq(absf(uv2s[i].y), half, 1e-5)
 				assert_true(uvs[i].x == 0.0 or uvs[i].x == 1.0, "corner UVs")
@@ -450,29 +450,29 @@ func test_mist_is_three_to_five_packed_billboards_inside_the_grown_bounds() -> v
 			var nearest: Dictionary = {}
 			var nearest_d := INF
 			for fall in falls:
-				var d := Vector2(centre.x, centre.z).distance_to(fall.lip)
+				var d := Vector2(center.x, center.z).distance_to(fall.lip)
 				if d < nearest_d:
 					nearest_d = d
 					nearest = fall
 			var lip: Vector2 = nearest.lip
 			var dir: Vector2 = nearest.dir
-			var offset := Vector2(centre.x, centre.z) - lip
+			var offset := Vector2(center.x, center.z) - lip
 			assert_gt(offset.dot(dir), 0.0, "set back from the pool toward the lip, past it")
 			assert_lt(
 				absf(offset.dot(dir.orthogonal())), float(nearest.half_width), "in the channel"
 			)
-			assert_gt(centre.y, float(nearest.bottom), "over the pool")
-			assert_true(centre.y <= float(nearest.top) + half, "no higher than the lip")
-			if centre.y + half <= float(nearest.top):
+			assert_gt(center.y, float(nearest.bottom), "over the pool")
+			assert_true(center.y <= float(nearest.top) + half, "no higher than the lip")
+			if center.y + half <= float(nearest.top):
 				# A low puff: never over the mist height cap (P4c-6c, the clouds hug the pool).
 				assert_true(
 					(
-						centre.y - half * 0.5
+						center.y - half * 0.5
 						<= float(nearest.bottom) + WaterFallMesh.MIST_RISE_MAX_M + 1e-3
 					),
 					(
 						"a low puff under the height cap (%.2f over the pool)"
-						% (centre.y - nearest.bottom)
+						% (center.y - nearest.bottom)
 					)
 				)
 		var margin := WaterFallMesh.mist_bounds_margin(largest)
@@ -503,30 +503,30 @@ func test_mist_stands_at_the_pool_with_one_high_puff_at_the_lip() -> void:
 	var low := 0
 	for q in mist.size() / 4:
 		var first := mist[q * 4]
-		var centre := vertices[first]
+		var center := vertices[first]
 		var half := absf(uv2s[first].x)
-		var along := (Vector2(centre.x, centre.z) - lip).dot(dir)
+		var along := (Vector2(center.x, center.z) - lip).dot(dir)
 		# The high puff is the one set back near the lip (a wider crest makes bigger puffs, big
 		# enough for a low one's top to pass the brink on a 1.5 m drop, so the height alone
 		# cannot tell them apart).
 		if along < foot * 0.3:
 			high += 1
-			assert_gt(centre.y + half, top, "the high puff's top clears the brink")
+			assert_gt(center.y + half, top, "the high puff's top clears the brink")
 			assert_almost_eq(
-				(Vector2(centre.x, centre.z) - lip).dot(dir.orthogonal()), 0.0, 1e-3, "centred"
+				(Vector2(center.x, center.z) - lip).dot(dir.orthogonal()), 0.0, 1e-3, "centered"
 			)
 		else:
 			low += 1
 			assert_true(
-				centre.y - half * 0.5 <= bottom + drop * WaterFallMesh.MIST_LOW_SHARE + 1e-3,
+				center.y - half * 0.5 <= bottom + drop * WaterFallMesh.MIST_LOW_SHARE + 1e-3,
 				(
 					"a low puff rises from the lowest third of the face (%.2f over the pool)"
-					% (centre.y - bottom)
+					% (center.y - bottom)
 				)
 			)
 			assert_true(
-				centre.y - half * 0.5 <= bottom + WaterFallMesh.MIST_RISE_MAX_M + 1e-3,
-				"and never over the mist height cap (%.2f over the pool)" % (centre.y - bottom)
+				center.y - half * 0.5 <= bottom + WaterFallMesh.MIST_RISE_MAX_M + 1e-3,
+				"and never over the mist height cap (%.2f over the pool)" % (center.y - bottom)
 			)
 			assert_gt(along, foot * 0.25, "past the face's middle")
 	assert_eq(high, 1, "exactly one high puff")
@@ -534,7 +534,7 @@ func test_mist_stands_at_the_pool_with_one_high_puff_at_the_lip() -> void:
 
 
 func test_mist_puffs_are_never_wider_than_the_fall() -> void:
-	# P4c-6: on a narrow ankle stream the drop term made puffs wider than the stream, grey
+	# P4c-6: on a narrow ankle stream the drop term made puffs wider than the stream, gray
 	# discs on the grass beside the notch; the half-size is capped by the wetted width.
 	assert_almost_eq(
 		WaterFallMesh.mist_half_size(3.5, 1.1), 0.55, 1e-6, "a 3.5 m ankle fall: half the width"
@@ -559,11 +559,11 @@ func test_mist_puffs_are_never_wider_than_the_fall() -> void:
 	var mist := _of_kind(arrays, WaterFallMesh.KIND_MIST)
 	for q in mist.size() / 4:
 		var first := mist[q * 4]
-		var centre := vertices[first]
+		var center := vertices[first]
 		var half := absf(uv2s[first].x)
 		var nearest_hw := INF
 		for fall in falls:
-			var d := Vector2(centre.x, centre.z).distance_to(fall.lip)
+			var d := Vector2(center.x, center.z).distance_to(fall.lip)
 			if d < nearest_hw + 100.0 and d < 6.0:
 				nearest_hw = minf(nearest_hw, float(fall.half_width))
 		assert_true(half <= nearest_hw + 1e-3, "a puff no wider than its stream (%.2f)" % half)

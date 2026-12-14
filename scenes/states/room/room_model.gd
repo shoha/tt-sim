@@ -268,7 +268,7 @@ static func room_title(is_gm: bool, gm: String) -> String:
 	return "%s's room" % gm if gm != "" else "The room"
 
 
-## What the centre says with no map selected, over its painted placeholder: {"title",
+## What the center says with no map selected, over its painted placeholder: {"title",
 ## "caption"}. An empty shelf says what goes there and why (I5); the GM's one action is Add a
 ## map. A player is told what they can do here (look over the shelf) and who sets a map out.
 static func empty_stage(is_gm: bool, shelf_size: int) -> Dictionary:

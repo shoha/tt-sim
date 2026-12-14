@@ -7,9 +7,9 @@ extends RefCounted
 ##
 ## The model. Every path-role surface a map paints with (PainterGroundRoles.surface_role "path")
 ## takes a SLOT, up to MAX_SLOTS, with its own tone and its own pattern. The tone is the sheet's
-## `path` role moved toward the surface's measured colour (the library's albedo_mean_linear, as
-## OKLCH): lightness, chroma and hue each by the surface's difference from PATH_REF (the colour that
-## paints exactly as the sheet's path), scaled by the sheet's `path-own`. A pale caliche, a grey
+## `path` role moved toward the surface's measured color (the library's albedo_mean_linear, as
+## OKLCH): lightness, chroma and hue each by the surface's difference from PATH_REF (the color that
+## paints exactly as the sheet's path), scaled by the sheet's `path-own`. A pale caliche, a gray
 ## cobble and a honey sandstone flag part, and every mood and sun still moves them as it moves the
 ## path. The pattern is the surface's kind (PainterGroundRoles.path_kind: dirt, cobble, plates,
 ## tiles, gravel, planks), drawn by the ground shader (path_pattern). The slot map (R8, one texel
@@ -20,14 +20,14 @@ extends RefCounted
 ## chroma times `cliff-chroma`, its lightness moved by `cliff-lift`, then moved toward the map's own
 ## cliff surface (its main biome's) the same way from CLIFF_REF; its shade takes `cliff-pull` of
 ## the ground's pull and `cliff-shade-lift` more lightness (PainterSurfaces._tone_ground), so a face
-## turned from the sun reads as stone in a warm shade, not the violet a grey role swings to. A mood
+## turned from the sun reads as stone in a warm shade, not the violet a gray role swings to. A mood
 ## whose stone is far from any rock's hue (winter's blue) takes `cliff-own` of the way to the bare
-## rock's own chroma and hue in OKLab (the surface's colour as the summer cliff paints it, at the
+## rock's own chroma and hue in OKLab (the surface's color as the summer cliff paints it, at the
 ## mood's lightness), so a badlands tier under snow light is warm sandstone, not a blue band.
 ##
 ## Polish (card painter-ground-polish): the shader's cliff lip takes `cliff-warm` of a gold tint
 ## and, under snow, `cliff-snow` of the meadow's snow as a cap; its foot takes `cliff-foot` of the
-## way to its shade colour. Under snow (`path-dust`) a path is a trodden track (card
+## way to its shade color. Under snow (`path-dust`) a path is a trodden track (card
 ## painter-winter-ground): the shader paints its band as packed snow, a step darker and bluer than
 ## the snow beside it, with the surface's own earth or stone (earth()) showing in a few glimpses
 ## along its middle; its seams are shallower and its edge beside the snow is dusted white.
@@ -36,12 +36,12 @@ extends RefCounted
 const MAX_SLOTS := 8
 ## The slot map's value where no path lies.
 const NONE := 255
-## The measured colour (OKLCH) that paints as the sheet's own path tone: about the core library's
+## The measured color (OKLCH) that paints as the sheet's own path tone: about the core library's
 ## packed dirt road.
 const PATH_REF := Vector3(0.64, 0.06, 80.0)
-## The measured colour that paints as the sheet's cliff stone: the core library's grey cliff.
+## The measured color that paints as the sheet's cliff stone: the core library's gray cliff.
 const CLIFF_REF := Vector3(0.52, 0.02, 74.0)
-## How far a surface's own colour moves the tone, at `path-own` 1: lightness (its difference times
+## How far a surface's own color moves the tone, at `path-own` 1: lightness (its difference times
 ## this), chroma (its ratio to the reference's, clamped to OWN_C, to this power) and hue (its
 ## difference times this, only as far as the surface has a hue: chroma 0.01 none, 0.04 all).
 const OWN_L := 0.6
@@ -50,7 +50,7 @@ const OWN_C := Vector2(0.55, 2.0)
 const OWN_H := 0.5
 ## Under snow (earth()): the share of the way to the surface's own chroma and hue a path's tone goes
 ## at `path-dust` 1, how much darker it is there and the share of its chroma it keeps (a damp earth,
-## warmer than the warm grey packed snow around it; card painter-winter-path: 0.28 and 1.15 made a
+## warmer than the warm gray packed snow around it; card painter-winter-path: 0.28 and 1.15 made a
 ## packed dirt glimpse a mustard ochre (174,142,86) even in shade).
 const EARTH_OWN := 1.5
 const EARTH_DARK := 0.33
@@ -225,7 +225,7 @@ static func set_tones(material: ShaderMaterial, tones: Dictionary) -> void:
 ## A path's middle tone `lch` (OKLCH) under snow, as the bare earth or stone that shows through the
 ## trodden track's few glimpses (the shader paints the rest of the band as packed snow): moved
 ## `dust` * EARTH_OWN of the way to the surface's own chroma and hue `own` in OKLab (ab_mix; a
-## winter path tone is the snow's blue, so a dirt road's glimpse would read blue-grey) and `dust` *
+## winter path tone is the snow's blue, so a dirt road's glimpse would read blue-gray) and `dust` *
 ## EARTH_DARK darker, so it reads against the snow at tabletop zoom. Pure; `dust` 0 returns it as
 ## it is.
 static func earth(lch: Vector3, own: Vector3, dust: float) -> Vector3:
@@ -262,7 +262,7 @@ static func cliff_tone(
 	var bare: float = num.call("cliff-own")
 	if bare <= 0.0:
 		return tone
-	# The bare rock's own colour as the summer cliff paints it (the reference stone turned and
+	# The bare rock's own color as the summer cliff paints it (the reference stone turned and
 	# enriched, moved to the surface), at this mood's lightness.
 	var rock := moved(
 		Vector3(tone.x, CLIFF_REF.y * chroma, fposmod(CLIFF_REF.z + turn, 360.0)), own, CLIFF_REF, 1.0
@@ -271,7 +271,7 @@ static func cliff_tone(
 
 
 ## `a` (OKLCH) moved `t` of the way to `b`'s chroma and hue in OKLab's a-b plane (a's lightness
-## kept): a blue and a warm grey meet at a quiet warm grey, never through a third hue. Pure.
+## kept): a blue and a warm gray meet at a quiet warm gray, never through a third hue. Pure.
 static func ab_mix(a: Vector3, b: Vector3, t: float) -> Vector3:
 	var pa := Vector2.from_angle(deg_to_rad(a.z)) * a.y
 	var pb := Vector2.from_angle(deg_to_rad(b.z)) * b.y
@@ -296,7 +296,7 @@ static func cliff_surface(doc: MapDocument) -> String:
 	return str(PaletteLibrary.biome(doc.biome_ids[best]).get("cliff_surface", ""))
 
 
-## A palette surface entry's measured colour as OKLCH, or x -1 when it has none.
+## A palette surface entry's measured color as OKLCH, or x -1 when it has none.
 static func own_lch(entry: Dictionary) -> Vector3:
 	var mean: Variant = entry.get("albedo_mean_linear")
 	if not mean is Array or (mean as Array).size() != 3:
@@ -305,7 +305,7 @@ static func own_lch(entry: Dictionary) -> Vector3:
 	return PainterSheet.lch_of_color(c)
 
 
-## `base` (OKLCH) moved by `share` of the way a surface of measured colour `own` differs from
+## `base` (OKLCH) moved by `share` of the way a surface of measured color `own` differs from
 ## `ref` (the header's OWN_ numbers). Pure.
 static func moved(base: Vector3, own: Vector3, ref: Vector3, share: float) -> Vector3:
 	var hue_k := clampf((own.y - 0.01) / 0.03, 0.0, 1.0)

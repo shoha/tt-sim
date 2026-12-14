@@ -9,7 +9,7 @@ extends GutTest
 var _host: Control
 
 
-## WCAG contrast of two opaque colours.
+## WCAG contrast of two opaque colors.
 static func _contrast(a: Color, b: Color) -> float:
 	var la := _lum(a)
 	var lb := _lum(b)
@@ -92,7 +92,7 @@ func test_settings_puts_its_sections_on_the_content_column() -> void:
 	await wait_process_frames(2)
 	var rail := menu.section_rail
 	assert_true(menu.header.rule.visible, "the faint rule under the title closes the header")
-	assert_eq(rail.alignment, BoxContainer.ALIGNMENT_BEGIN, "not centred in the sheet")
+	assert_eq(rail.alignment, BoxContainer.ALIGNMENT_BEGIN, "not centered in the sheet")
 	# The first chip (LABEL_CHIP_PAD past its word) starts on the cards' left edge (UI mix card 3).
 	var margin := rail.get_parent() as MarginContainer
 	var cards := margin.get_theme_constant(&"margin_left", SettingsLayout.CARDS_MARGIN)
@@ -110,7 +110,7 @@ func test_the_focused_slider_ring_holds_the_knob_at_either_end() -> void:
 	var knob := float(slider.get_theme_icon(&"grabber_highlight").get_width())
 	var rect := SliderFocus.rect_for(slider, slider.size)
 	assert_almost_eq(rect.size.y, slider.size.y + 2.0 * SliderFocus.GROW_Y, 0.01, "taller")
-	# The ring's round end is concentric with the knob at value 0 (its centre half a knob in).
+	# The ring's round end is concentric with the knob at value 0 (its center half a knob in).
 	assert_almost_eq(rect.position.x + rect.size.y * 0.5, knob * 0.5, 0.01, "at 0")
 	assert_almost_eq(rect.end.x - rect.size.y * 0.5, slider.size.x - knob * 0.5, 0.01, "at 1")
 
@@ -145,7 +145,7 @@ func test_an_open_plate_points_its_chevron_down() -> void:
 func test_the_info_disc_is_a_lake() -> void:
 	var disc := ThemeColors.paper_theme().get_stylebox(&"panel", &"GlyphDiscState") as StyleBoxFlat
 	var lab := _lab(disc.bg_color)
-	assert_lt(lab.z, -15.0, "b* below -15: blue, not grey")
+	assert_lt(lab.z, -15.0, "b* below -15: blue, not gray")
 	var success := ThemeColors.paper_theme().get_stylebox(&"panel", &"GlyphDiscSuccess")
 	var other := _lab((success as StyleBoxFlat).bg_color)
 	assert_almost_eq(lab.x, other.x, 4.0, "at its siblings' lightness")
@@ -157,7 +157,7 @@ func test_raised_controls_stand_off_the_parchment() -> void:
 	assert_gte(raised.x - ground.x, 6.0, "a pebble on the parchment is a clear step off it")
 
 
-## CIELAB (D65) of an sRGB colour: L*, a*, b*.
+## CIELAB (D65) of an sRGB color: L*, a*, b*.
 func _lab(color: Color) -> Vector3:
 	var lin := color.srgb_to_linear()
 	var x := (0.4124 * lin.r + 0.3576 * lin.g + 0.1805 * lin.b) / 0.95047

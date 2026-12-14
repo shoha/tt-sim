@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## A figure from AvatarKit.build_figure is a Skeleton3D with a skinned MeshInstance3D per part,
 ## and each part mesh holds one surface per body region, all drawn with the part's one material:
-## about 18 surfaces per figure, each a draw in the colour pass, the depth pre-pass and every
+## about 18 surfaces per figure, each a draw in the color pass, the depth pre-pass and every
 ## shadow cascade. That made avatars the dearest tokens to submit (0.025-0.04 ms of render CPU
 ## each). A figure on the board never moves its bones once it is posed, so bake() skins it once
 ## on the CPU: each part's surfaces joined into one surface, posed through the part's Skin and the
@@ -13,7 +13,7 @@ extends RefCounted
 ## part's blend shapes at their weights. The result is one ArrayMesh with one surface per part,
 ## named by the part, holding the vertices the GPU would have skinned, so the part's own material
 ## draws it unchanged. AvatarTokenView sets those materials as surface overrides, which keeps a
-## baked mesh shareable between figures that differ only in colour or face: cached() keys it by
+## baked mesh shareable between figures that differ only in color or face: cached() keys it by
 ## the parts' meshes, skins, blend weights and the pose.
 ##
 ## Only what the figure shader reads is kept: position, normal, UV (palette), UV2 (detail and
@@ -99,7 +99,7 @@ static func part_arrays(mi: MeshInstance3D, sk: Skeleton3D, globals: Dictionary)
 	var normals := PackedVector3Array()
 	var uv := PackedVector2Array()
 	var uv2 := PackedVector2Array()
-	var colours := PackedColorArray()
+	var colors := PackedColorArray()
 	var index := PackedInt32Array()
 	for s in mesh.get_surface_count():
 		if mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES:
@@ -117,7 +117,7 @@ static func part_arrays(mi: MeshInstance3D, sk: Skeleton3D, globals: Dictionary)
 		normals.append_array(skinned[1])
 		uv.append_array(_or_zero(a[Mesh.ARRAY_TEX_UV], n))
 		uv2.append_array(_or_zero(a[Mesh.ARRAY_TEX_UV2], n))
-		colours.append_array(_or_white(a[Mesh.ARRAY_COLOR], n))
+		colors.append_array(_or_white(a[Mesh.ARRAY_COLOR], n))
 		var idx: Variant = a[Mesh.ARRAY_INDEX]
 		if idx == null or (idx as PackedInt32Array).is_empty():
 			for i in n:
@@ -135,7 +135,7 @@ static func part_arrays(mi: MeshInstance3D, sk: Skeleton3D, globals: Dictionary)
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV] = uv
 	arrays[Mesh.ARRAY_TEX_UV2] = uv2
-	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_INDEX] = index
 	return arrays
 
@@ -160,7 +160,7 @@ static func skin_matrices(skin: Skin, sk: Skeleton3D, globals: Dictionary) -> Ar
 
 
 ## [positions, normals] of one surface carried through `mats` by its bone indices and weights
-## (4 or 8 per vertex), normals normalised; a surface without bones is returned as it is.
+## (4 or 8 per vertex), normals normalized; a surface without bones is returned as it is.
 static func skin_surface(
 	verts: PackedVector3Array,
 	normals_in: Variant,

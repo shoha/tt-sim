@@ -24,11 +24,11 @@ extends RefCounted
 ## its own glades, and greens the edge band so the map fades out on grass.
 
 ## The search: candidate spots drawn per feature; how far the ground under a tarn or a knoll
-## may range (metres, over three quarters of its radius); the preferred distance from the
+## may range (meters, over three quarters of its radius); the preferred distance from the
 ## stage (a share of the long half extent); the band inside the map edge (a share of the half
 ## extent past the feature's radius) where a spot loses score, and by how much; how near the
 ## recipe's features a spot counts as tied to them (a share of the half extent); the weight of
-## a long map's far ends; the relief (metres at 150 ft) a lean is measured in; the points on
+## a long map's far ends; the relief (meters at 150 ft) a lean is measured in; the points on
 ## each ring a pond is looked for on.
 const CANDIDATES := 48
 const FLAT_RANGE_M := 0.6
@@ -257,12 +257,12 @@ static func wood_report(drawn: Dictionary) -> String:
 ## The distance from `p` to the edge of `feature` (a disc {"at", "radius"} or a band
 ## {"line", "radius"} about a polyline); negative inside it.
 static func gap_to(p: Vector2, feature: Dictionary) -> float:
-	var centre := (
+	var center := (
 		p.distance_to(feature.at)
 		if feature.has("at")
 		else StartingLandform.nearest_on(feature.line, p).x
 	)
-	return centre - float(feature.radius)
+	return center - float(feature.radius)
 
 
 ## True when a disc of `radius` about `p` stays clear of every `avoid` feature.
@@ -289,7 +289,7 @@ static func _raise(doc: MapDocument, i: int, slot: int, value: int, count: int) 
 
 
 ## True when no water of `doc` lies within `reach` of `p`: a river's course with its
-## half-width and bank measured exactly, a pond's mask read at the centre and on rings at a
+## half-width and bank measured exactly, a pond's mask read at the center and on rings at a
 ## third, two thirds and all of `reach`.
 static func _dry_around(doc: MapDocument, p: Vector2, reach: float) -> bool:
 	var ponds := false
@@ -317,7 +317,7 @@ static func _pond_at(doc: MapDocument, p: Vector2) -> bool:
 	return doc.pond_mask[doc.sample_index(int(s.x), int(s.y))] != 0
 
 
-## How far the ground of `doc` ranges (metres) over the centre `p` and a ring of `reach`.
+## How far the ground of `doc` ranges (meters) over the center `p` and a ring of `reach`.
 static func _ground_range(doc: MapDocument, p: Vector2, reach: float) -> float:
 	var low := WaterGeometry.ground_at(doc, p)
 	var high := low

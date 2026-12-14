@@ -245,13 +245,13 @@ func pick_at(pointer: Vector2) -> String:
 		return ""
 	var ground := Vector2(hit.position.x, hit.position.z)
 	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
-	var centre := Vector2i(floori(ground.x / size), floori(ground.y / size))
+	var center := Vector2i(floori(ground.x / size), floori(ground.y / size))
 	var cells := {}
 	var heights := {}
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			var rows := made.cell_rows(centre + Vector2i(dx, dz))
-			cells[centre + Vector2i(dx, dz)] = rows
+			var rows := made.cell_rows(center + Vector2i(dx, dz))
+			cells[center + Vector2i(dx, dz)] = rows
 			for asset_id: String in rows:
 				var dims: Variant = PaletteLibrary.asset(asset_id).get("dimensions_m", Vector3.ONE)
 				heights[asset_id] = float(dims[1])

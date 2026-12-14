@@ -103,7 +103,7 @@ func test_the_mesh_build_is_deterministic_cut_and_keeps_the_shadow_topology() ->
 	assert_eq(a.draw[Mesh.ARRAY_CUSTOM0], b.draw[Mesh.ARRAY_CUSTOM0])
 	var tris: Array = a.triangles
 	assert_eq(int(tris[0]), 2)
-	assert_gt(int(tris[1]), 8, "a 4 m slope is cut every metre along the eave, plus its teeth")
+	assert_gt(int(tris[1]), 8, "a 4 m slope is cut every meter along the eave, plus its teeth")
 	assert_eq(int(tris[2]), 2, "the shadow keeps the recipe's triangles")
 	assert_eq(a.shadow[Mesh.ARRAY_INDEX], _quad()[Mesh.ARRAY_INDEX])
 	var custom: PackedFloat32Array = a.draw[Mesh.ARRAY_CUSTOM0]
@@ -329,12 +329,12 @@ func test_the_manner_shader_loads_with_the_sheet_uniforms() -> void:
 func test_the_snow_blanket_is_opaque_soft_snow() -> void:
 	# card painter-look-roofs-winter2: drawn away one term at a time the milky, see-through look was
 	# the veil of the roof's ramp laid over the whole blanket (a smooth fog) and the gloss was the
-	# blanket's wide light step (0.15); the step stays narrow and the soft-modelling branch gone.
+	# blanket's wide light step (0.15); the step stays narrow and the soft-modeling branch gone.
 	# Card painter-roof-snow (owner: "much patchier", "softer"): no veil at all, no dry grain, no bare
 	# strokes but the shared layer's few soft gaps along the ridge.
 	var code := (load(PainterMannerHost.SHADER) as Shader).code
 	assert_false(code.contains("soft = code == 10 ? 0.15"), "the blanket's step is narrow")
-	assert_false(code.contains("f_tune.x > 0.1"), "no wide soft-modelling branch")
+	assert_false(code.contains("f_tune.x > 0.1"), "no wide soft-modeling branch")
 	assert_false(code.contains("thin = vein *"), "no veil of thin snow")
 	assert_false(code.contains("float grain ="), "no dry-brush grain")
 	assert_false(code.contains("float verge_b"), "no bare stretches at the verges")
@@ -353,7 +353,7 @@ func test_the_collider_follows_the_field_and_is_cut_only_above_the_walls() -> vo
 	for k in 3:
 		assert_eq(moved_wall[k], wall[k] + PainterMannerMesh.wander_at(wall[k], opts))
 	var moved_roof := PainterMannerMesh.collider(roof, opts)
-	assert_gt(moved_roof.size(), 3 * 6, "a 6 m roof triangle is cut every metre in plan")
+	assert_gt(moved_roof.size(), 3 * 6, "a 6 m roof triangle is cut every meter in plan")
 	assert_eq(PainterMannerMesh.collider(roof, opts), moved_roof, "pure")
 
 
@@ -456,7 +456,7 @@ func test_a_building_seed_is_pure_in_range_and_differs_by_structure() -> void:
 
 func test_chimney_snow_follows_the_grown_cap_and_the_snow_material_picks_its_roof() -> void:
 	# card painter-look-roofs-winter: the cushion's plan grows with the chimney's; the snow draws
-	# with the pick mode that takes a roof's ramp from the vertex colour.
+	# with the pick mode that takes a roof's ramp from the vertex color.
 	assert_almost_eq(
 		PainterMannerMesh.chimney_growth(Vector3.ZERO), PainterMannerMesh.CHIMNEY_SCALE, 0.0001
 	)
@@ -521,9 +521,9 @@ func test_a_roof_steeper_than_sixty_degrees_sheds_its_snow_body() -> void:
 	assert_string_contains(shader, "code != 7 && up >= SNOW_SHED_LO)", "its pieces ask the law")
 
 
-func test_a_blanket_carries_its_roofs_kind_and_paint_in_its_vertex_colour() -> void:
+func test_a_blanket_carries_its_roofs_kind_and_paint_in_its_vertex_color() -> void:
 	# card painter-look-roofs-winter: the snow's shader takes the roof's ramp from the blanket's
-	# colour (rgb the roof's paint, alpha its kind in eighths); a strip keeps white.
+	# color (rgb the roof's paint, alpha its kind in eighths); a strip keeps white.
 	StructureRecipes.ensure_served()
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 9)
 	var plan := PackedVector2Array(
@@ -555,7 +555,7 @@ func test_a_blanket_carries_its_roofs_kind_and_paint_in_its_vertex_colour() -> v
 
 func test_snow_blanket_is_thickest_in_the_middle_and_thin_at_the_verges() -> void:
 	# card painter-buildings-fix2: a slope with an eave, a ridge and two verges lies under one
-	# blanket (no separate lips or caps), thick in the middle, a few centimetres at a verge.
+	# blanket (no separate lips or caps), thick in the middle, a few centimeters at a verge.
 	var roof := _roof()
 	var edges: Array = roof["edges"]
 	roof["edges"] = (

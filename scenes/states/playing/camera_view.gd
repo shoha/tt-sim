@@ -5,7 +5,7 @@ extends RefCounted
 ## and the Alt + drag orbit. CameraController owns one and forwards its public turn and tilt calls;
 ## CameraRig has the pure maths and CameraYaw / CameraPitch the state.
 ##
-## Every change of the view keeps the ground point under the screen centre (the pivot) where it is
+## Every change of the view keeps the ground point under the screen center (the pivot) where it is
 ## on the screen. A yaw turn rotates the holder about the vertical axis through the pivot; a pitch
 ## change swings the camera child's basis and offset about its right axis and moves the holder by
 ## whatever the pivot slipped. Both find the pivot live every frame, so panning or a zoom easing at
@@ -45,7 +45,7 @@ func is_waiting_to_glide() -> bool:
 	return _glide_home_after
 
 
-## The ground point under the screen centre, found now (world space, Y = 0).
+## The ground point under the screen center, found now (world space, Y = 0).
 func pivot() -> Vector3:
 	var holder := _game_map.cameraholder_node
 	var offset := _c.view_mode().view_center_offset()

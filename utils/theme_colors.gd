@@ -1,22 +1,22 @@
 class_name ThemeColors
 extends RefCounted
 
-## The one colour role table (docs/UI_TASTE.md C1), the mix's material (the UI mix build,
-## approved 2026-11-30; docs/THEME_GUIDE.md "Colour roles"). Two layers:
+## The one color role table (docs/UI_TASTE.md C1), the mix's material (the UI mix build,
+## approved 2026-11-30; docs/THEME_GUIDE.md "Color roles"). Two layers:
 ##
 ## - Tokens are the raw palette below (SHEET, PARCHMENT, INK, SUNFLOWER ...; the Painted
 ##   Table's PAPER, GLASS, CHALK, LAKE and PERSIMMON stay for the 3D tints and hand-drawn
 ##   pieces that still read them). Only the theme scripts and 3D tints read tokens directly.
 ## - Roles are what UI code asks for: TEXT, TEXT_SOFT, ACCENT, STATE ... Each theme leaf
-##   maps every role to its own token and writes the map into the theme as colour items of
+##   maps every role to its own token and writes the map into the theme as color items of
 ##   theme type TYPE. The paper leaf (PAPER_ROLES) is the mix's sheet, for anything that
 ##   stops play; the glass leaf (GLASS_ROLES) is the mix's pebble, opaque parchment with ink
 ##   words, for anything shown while play continues. Code reads a role through the control
-##   it colours, `ThemeColors.of(control, ThemeColors.TEXT_SOFT)`, and so gets the sheet's
+##   it colors, `ThemeColors.of(control, ThemeColors.TEXT_SOFT)`, and so gets the sheet's
 ##   soft ink under paper and the pebble's under glass. Prefer a theme variation (Caption,
 ##   BodyState, Primary ...) over reading a role; read a role only to draw or tint by hand.
 ##
-## Sunflower is the one bright colour: the primary fill, ink words on it. What is picked is
+## Sunflower is the one bright color: the primary fill, ink words on it. What is picked is
 ## ink, by one rule: a pick among small controls (chips, segments, tiles, rail tools, tabs) is
 ## an ink fill with cream words or glyph; a pick of a card or row (a map card, a shelf row, a
 ## browser tile, a Play together face) is an ink ring on it, never a dark fill. Keyboard focus
@@ -25,14 +25,14 @@ extends RefCounted
 ## are cream on both leaves, with parchment pebbles on them.
 ##
 ## A control outside the tree resolves against the project theme (paper), so code that
-## colours by hand reads its role when drawing or on NOTIFICATION_THEME_CHANGED, never in
+## colors by hand reads its role when drawing or on NOTIFICATION_THEME_CHANGED, never in
 ## _init.
 ##
 ## themes/painted_theme_base.gd reads this file when the ProgrammaticTheme addon regenerates
 ## the themes, so moving or renaming it breaks theme regeneration quietly: the committed
 ## .tres files simply stop updating.
 
-## The theme type both leaves carry the role colours on.
+## The theme type both leaves carry the role colors on.
 const TYPE := &"ThemeColors"
 
 const PAPER_THEME_PATH := "res://themes/generated/paper_theme.tres"
@@ -80,7 +80,7 @@ const INK_SOFT := Color("#475143")
 ## Captions on the pebble: a step darker than the sheet's (6.2:1 on parchment).
 const PEBBLE_SOFT := Color("#3F483B")
 ## What cannot act, its words and glyphs, on every leaf and kind (UI mix card 2 round 4: the soft
-## inks lean green, G above R, and read cool grey on the cream): a warm soft ink at INK_SOFT's
+## inks lean green, G above R, and read cool gray on the cream): a warm soft ink at INK_SOFT's
 ## lightness, R above G, 8.0:1 on the sheet and 5.4 on the parchment.
 const INK_OFF := Color("#574C42")
 ## INK_OFF on the parchment (the glass leaf): a step deeper, 7.5:1 (INK is 8.5), since the hollow
@@ -88,11 +88,11 @@ const INK_OFF := Color("#574C42")
 ## 4.4 from 7.0 (the small face's antialiasing). The hollow form, not the ink, says "off" there.
 const INK_OFF_DEEP := Color("#413830")
 ## The info toast's glyph disc (round 4, the critic: a lake tint leaned from the cream at the
-## discs' lightness read grey, b* +1.6): a clear lake at CIELAB L* 83, b* -20, so it sits at its
+## discs' lightness read gray, b* +1.6): a clear lake at CIELAB L* 83, b* -20, so it sits at its
 ## siblings' lightness and reads blue.
 const LAKE_DISC := Color("#B2D2F4")
 ## The glass leaf's raised fill (round 4, the critic: pebbles and tiles on the parchment were the
-## ground's own colour, seen by rim and shadow alone): the parchment a clear step lighter, CIELAB
+## ground's own color, seen by rim and shadow alone): the parchment a clear step lighter, CIELAB
 ## L* 89.9 against 83.6 (delta 6.3), so a pebble stands off a parchment ground and still sits a
 ## step into the board's light.
 const PARCHMENT_RAISED := Color("#EAE2CB")
@@ -125,7 +125,7 @@ const VERMILION := Color("#C4452B")
 ## Warning marks (the alert triangle, the amber budget mark; their words stay ink): ochre deep
 ## enough to hold 3:1 on every pebble surface (3.1 on the hovered parchment; ochre was 1.4).
 const OCHRE_INK := Color("#94651C")
-## The seat colours: a player's disc and initial; none near sunflower or ink. Deep enough that
+## The seat colors: a player's disc and initial; none near sunflower or ink. Deep enough that
 ## the cream initial holds 6.5:1 (UI mix card 2 round 3: at 4.8 the 9 px letter read about 3.3:1
 ## at 720 once anti-aliased).
 const SEATS: Array[Color] = [
@@ -147,13 +147,13 @@ const LAKE := Color("#2A6880")
 const LAKE_HOVER := Color("#266177")
 const LAKE_PRESS := Color("#22566B")
 ## Lake washed nearly to paper at lake's own hue: selected text in a field. Lake at 0.3 over
-## the cream well mixed to a muddy grey-green (user verdict 2026-10-11); this stays clear and
+## the cream well mixed to a muddy gray-green (user verdict 2026-10-11); this stays clear and
 ## cool, with ink on it above 12:1.
 const LAKE_TINT := Color("#C4E2EE")
 ## Fills only the confirming button of a danger dialog.
 const MADDER := Color("#A12F3A")
 ## Madder's hover and press, each a step deeper at the same hue (the 2026-11-15 pass: the
-## danger button had one colour for rest, hover and press, so it gave no feedback to the pointer).
+## danger button had one color for rest, hover and press, so it gave no feedback to the pointer).
 const MADDER_HOVER := Color("#962B35")
 const MADDER_PRESS := Color("#84252E")
 ## Success text and icons; never a fill.
@@ -204,7 +204,7 @@ const LAKE_LIGHT := Color("#7CC6DD")
 const LAKE_LIGHT_HOVER := Color("#6DBAD2")
 const LAKE_LIGHT_PRESS := Color("#5CA9C2")
 ## Lake as shallow water lit by the sun: a pond stroke's preview laid on the ground at 0.75
-## (WaterBrush.POND_COLOR). Lake or lake light, thinner, over the tan bed mixed to grey or mint
+## (WaterBrush.POND_COLOR). Lake or lake light, thinner, over the tan bed mixed to gray or mint
 ## (card arrival-preview round 7); this reads as water over grass and sand alike.
 const LAKE_SHALLOW := Color("#66BFEB")
 const MOSS_LIGHT := Color("#A6D58A")
@@ -212,7 +212,7 @@ const MADDER_LIGHT := Color("#FF928C")
 const OCHRE_LIGHT := Color("#F5C766")
 
 # -- Shared --
-## The morning sky: the BACKDROP role's flat colour (the transition overlay's fade) and the
+## The morning sky: the BACKDROP role's flat color (the transition overlay's fade) and the
 ## biome pictures' sky. The screens outside play stand on PaintedBackdrop.
 const SKY_TOP := Color("#A8D2E8")
 const SKY_LOW := Color("#F4DDB4")
@@ -220,14 +220,14 @@ const SKY_LOW := Color("#F4DDB4")
 const SCRIM := Color("#2B2140", 0.30)
 ## A sheet's and a card's shadow on paper: the scrim's plum (the warm brown of the first
 ## recommendation read as a beige lip over the sky; the pebble's shade green, G above R, read
-## grey on the cream, UI mix card 2 round 3). The pebble keeps its board shade (PEBBLE_SHADOW).
+## gray on the cream, UI mix card 2 round 3). The pebble keeps its board shade (PEBBLE_SHADOW).
 const SHADOW_REST := Color("#2B2140", 0.20)
 const SHADOW_LIFTED := Color("#2B2140", 0.28)
 ## Under glass: a plum near-black rather than pure black (C4).
 const SHADOW_GLASS := Color("#0E0B14", 0.25)
 ## A map picture developing in (PictureDevelop): the blank print paper it rises from (the
 ## develop shader's `paper`), and the cream a placeholder turns to before it lifts off, the
-## paper a shade warmer so the lift never reads paler or greyer than either.
+## paper a shade warmer so the lift never reads paler or grayer than either.
 const PRINT_PAPER := Color(0.97, 0.93, 0.84)
 const PRINT_WASH := Color(0.98, 0.925, 0.81)
 
@@ -267,7 +267,7 @@ const SELECTED := &"selected"
 const SELECTED_HOVER := &"selected_hover"
 const ON_SELECTED := &"on_selected"
 ## The highlight behind selected text in a LineEdit or TextEdit, under the field's own TEXT
-## (text keeps its colour). Opaque, so the well under it cannot muddy it: ink's hue washed
+## (text keeps its color). Opaque, so the well under it cannot muddy it: ink's hue washed
 ## pale, the same on both leaves since both carry ink words.
 const SELECTION := &"selection"
 const SUCCESS := &"success"
@@ -375,7 +375,7 @@ const GLASS_ROLES := {
 }
 
 
-## The colour `role` (one of the role names above) resolves to for `control`: the glass
+## The color `role` (one of the role names above) resolves to for `control`: the glass
 ## token under a glass root, the paper token elsewhere.
 static func of(control: Control, role: StringName) -> Color:
 	assert(PAPER_ROLES.has(role), "ThemeColors: unknown role %s" % role)

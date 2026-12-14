@@ -23,7 +23,7 @@ static func tree(
 	var rc: float = c["rc"]
 	var weep: float = c["weep"]
 	var plates: bool = conifer and float(sp["plates"]) > 0.5
-	var vig: float = clampf(float(cx.get("vigour", sp["vigour"])), 0.2, 1.3)
+	var vig: float = clampf(float(cx.get("vigor", sp["vigor"])), 0.2, 1.3)
 	var vig_r: float = lerpf(0.7, 1.1, clampf(vig, 0.0, 1.0))
 	# Die-back: the top tenth of an old tree stands bare (never on a species that flat-tops:
 	# its crown IS its top).
@@ -40,7 +40,7 @@ static func tree(
 		)
 	)
 	var y_cb: float = c["y_cb"]
-	var centre: Vector3 = (
+	var center: Vector3 = (
 		_stem(c, (y_cb + live_top) * 0.5)
 		+ (
 			Vector3((c["side_dir"] as Vector2).x, 0.0, (c["side_dir"] as Vector2).y)
@@ -133,7 +133,7 @@ static func tree(
 	var whorl_at: Dictionary = {}
 	# Round 8: every crown but the spruce's is laid along the skeleton (see _crown8).
 	if plates or not conifer:
-		pads = _crown8(out, sk, c, sp, centre, live_top, vig_r, plates)
+		pads = _crown8(out, sk, c, sp, center, live_top, vig_r, plates)
 	for i: int in n if conifer and not plates else 0:
 		if sk.state[i] != 0 or sk.order[i] >= 3:
 			continue
@@ -180,7 +180,7 @@ static func tree(
 						* Vector3(1.0, vig_r, vig_r)
 					),
 					100 + wkey % 800,
-					centre,
+					center,
 					stem_at + Vector3.UP * bl * 0.35,
 					dj,
 					phase
@@ -202,7 +202,7 @@ static func tree(
 					Basis.IDENTITY,
 					Vector3(pr, pr * 0.2 + 0.14, pr),
 					100 + i % 800,
-					centre,
+					center,
 					pc + Vector3.UP * pr * 0.4,
 					0.15,
 					phase,
@@ -227,7 +227,7 @@ static func tree(
 					Vector3(tip.x, tip.y + ry * 0.9, tip.z) - dir * 0.05,
 					Vector3(hang_w, ry, hang_w),
 					form,
-					centre,
+					center,
 					phase,
 					true
 				)
@@ -238,7 +238,7 @@ static func tree(
 						p[p.size() / 2] + Vector3.UP * rb * 0.25,
 						Vector3(rb * 0.9, rb * 0.6, rb * 0.9),
 						form,
-						centre,
+						center,
 						phase,
 						false
 					)
@@ -250,7 +250,7 @@ static func tree(
 					tip + Vector3.UP * rb * flat * 0.3 - dir * rb * 0.25,
 					Vector3(rb * wide, rb * flat, rb * wide),
 					form,
-					centre,
+					center,
 					phase,
 					false
 				)
@@ -264,7 +264,7 @@ static func tree(
 					p[p.size() / 2] + Vector3.UP * mr * flat * 0.3,
 					Vector3(mr, mr * flat, mr),
 					form,
-					centre,
+					center,
 					phase,
 					false
 				)
@@ -281,7 +281,7 @@ static func tree(
 						Basis.IDENTITY,
 						Vector3(rj, rj * 0.3 + 0.14, rj),
 						100 + wkey % 800,
-						centre,
+						center,
 						at + Vector3.UP * rj * 0.5,
 						0.5,
 						_h(rng_seed, wkey, 21)
@@ -323,7 +323,7 @@ static func tree(
 						Basis.IDENTITY,
 						Vector3(rr, gap * (0.16 if k < 3 else 0.2), rr),
 						100 + top_key % 800,
-						centre,
+						center,
 						at1 + Vector3.UP * gap * 0.3,
 						1.3,
 						_h(rng_seed, top_key, 21)
@@ -339,7 +339,7 @@ static func tree(
 					Basis.IDENTITY,
 					Vector3(tr2, tr2 * 2.6, tr2),
 					99,
-					centre,
+					center,
 					tc + Vector3.UP * tr2 * 3.0,
 					1.2,
 					0.5
@@ -360,7 +360,7 @@ static func tree(
 						Basis.IDENTITY,
 						Vector3(r, r * 0.5, r),
 						100 + i % 800,
-						centre,
+						center,
 						p[p.size() - 1] + Vector3.UP * r,
 						0.3,
 						0.3,
@@ -370,7 +370,7 @@ static func tree(
 			else:
 				out.append(
 					PainterTreeBase._pad(
-						p[p.size() - 1], Vector3(r, r * 0.8, r), sk.grp[i], centre, 0.3, false
+						p[p.size() - 1], Vector3(r, r * 0.8, r), sk.grp[i], center, 0.3, false
 					)
 				)
 			done += 1

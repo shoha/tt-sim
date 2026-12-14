@@ -63,7 +63,7 @@ const SHAPE_SQUARE := "square"
 const MAX_TRIANGLES := 4500
 ## The under-layer (batch_c, 2026-10-30): behind every ivy plant of a free rectangle that has room,
 ## a plant UNDER_SCALE as big, shifted by up to UNDER_SHIFT of the plant's extent along the wall and
-## sunk UNDER_DEPTH_MIN to UNDER_DEPTH_MAX metres into it, its normals turned UNDER_SHADE of the way
+## sunk UNDER_DEPTH_MIN to UNDER_DEPTH_MAX meters into it, its normals turned UNDER_SHADE of the way
 ## to straight down so the painted light reads it darker. Gaps in the main layer then show leaves
 ## and not brick. It stays inside the same free rectangle, so a window is as clear as before.
 const UNDER_SCALE := 0.8
@@ -76,7 +76,7 @@ const ID_PREFIX := "decor:"
 ## by `COLOR.r * mesh_height` (mesh_height is one uniform per asset); a baked surface mixes assets,
 ## so each plant's red weights carry its own mesh_height over this one (baked_colors) and the
 ## uniform is this constant. It must stay at or above every decor asset's mesh_height (the tallest
-## ivy is 2.8 m): a colour channel holds 0 to 1.
+## ivy is 2.8 m): a color channel holds 0 to 1.
 const BAKE_MESH_HEIGHT := 4.0
 
 
@@ -241,8 +241,8 @@ static func variant_of(ids: Array[String], seed_value: int, salt: int) -> String
 ## The plants for `anchors` (ProcgenOrnaments.anchors dictionaries) from `rows`: [{id (decor_id),
 ## kind, transform (Transform3D, uniform scale only, in the anchors' frame), anchor (index),
 ## size (Vector2: the patch the plant stands for), exclusions (rectangles [x0, y0, x1, y1] in the
-## PLANT's own frame: x from its centre, y up from its foot, the anchor's openings moved into it;
-## the baked asset cannot honour them, they say where glass is for a test and a later runtime
+## PLANT's own frame: x from its center, y up from its foot, the anchor's openings moved into it;
+## the baked asset cannot honor them, they say where glass is for a test and a later runtime
 ## climber), extent (Vector2: what the plant covers on the wall, its class size times its scale)}].
 ## Ivy: a patch bigger than the largest class is tiled; one with an opening in it is cut into the
 ## free rectangles around the openings grown by OPENING_MARGIN (free_rects), each tiled with the
@@ -397,7 +397,7 @@ static func _ivy_placements(
 						"size": size,
 						"scale": float(fit.scale),
 						"bounded": bounded,
-						"centre_x": float(run[0]) + float(fit.x0) + col * float(fit.pitch_x),
+						"center_x": float(run[0]) + float(fit.x0) + col * float(fit.pitch_x),
 						"foot_y": float(run[1]) + row * float(fit.pitch_y),
 						"pitch_x": float(fit.pitch_x),
 						"row": row,
@@ -415,11 +415,11 @@ static func _ivy_placements(
 				)
 				picked[Vector2i(col, row)] = id
 				var scale: float = dressed.scale
-				var centre_x: float = dressed.origin.x
+				var center_x: float = dressed.origin.x
 				var foot_y: float = dressed.origin.y
 				var origin: Vector3 = (
 					anchor.origin
-					+ (anchor.along as Vector3) * centre_x
+					+ (anchor.along as Vector3) * center_x
 					+ (anchor.up as Vector3) * foot_y
 				)
 				(
@@ -433,13 +433,13 @@ static func _ivy_placements(
 							"size": Vector2(tile_w, tile_h),
 							"extent": size * scale,
 							"angle": float(dressed.angle),
-							"exclusions": _shifted(open, centre_x, foot_y),
+							"exclusions": _shifted(open, center_x, foot_y),
 						}
 					)
 				)
 				if layered:
 					var under := _under_placement(
-						anchor, index, run, size, scale, centre_x, foot_y, ids, id, seed_value, salt
+						anchor, index, run, size, scale, center_x, foot_y, ids, id, seed_value, salt
 					)
 					if not under.is_empty():
 						out.append(under)
@@ -447,8 +447,8 @@ static func _ivy_placements(
 	return out
 
 
-## The under-layer plant behind the ivy plant of `size` (class size), `scale`, centred at
-## `centre_x` with its foot at `foot_y` in the free rectangle `run`: smaller, shifted along the wall
+## The under-layer plant behind the ivy plant of `size` (class size), `scale`, centered at
+## `center_x` with its foot at `foot_y` in the free rectangle `run`: smaller, shifted along the wall
 ## and sunk into it, a different variant than `id`; {} when it would not fit inside `run` (UNDER_*).
 static func _under_placement(
 	anchor: Dictionary,
@@ -456,7 +456,7 @@ static func _under_placement(
 	run: Array,
 	size: Vector2,
 	scale: float,
-	centre_x: float,
+	center_x: float,
 	foot_y: float,
 	ids: Array[String],
 	id: String,
@@ -466,7 +466,7 @@ static func _under_placement(
 	var under_scale := scale * UNDER_SCALE
 	var extent := size * under_scale
 	var angle := unit(seed_value, salt, 14) * deg_to_rad(MAX_TURN_DEGREES)
-	# The foot positions that keep the turned plant's box (centre: foot moved by the turn) inside.
+	# The foot positions that keep the turned plant's box (center: foot moved by the turn) inside.
 	var box := turned_box(size, under_scale, angle)
 	var lean_x := sin(angle) * extent.y * 0.5
 	var lean_y := cos(angle) * extent.y * 0.5
@@ -477,7 +477,7 @@ static func _under_placement(
 	if x1 < x0 or y1 < y0:
 		return {}
 	var shift := UNDER_SHIFT * size * scale
-	var ux := clampf(centre_x + unit(seed_value, salt, 11) * shift.x, x0, x1)
+	var ux := clampf(center_x + unit(seed_value, salt, 11) * shift.x, x0, x1)
 	var uy := clampf(foot_y + unit(seed_value, salt, 12) * shift.y, y0, y1)
 	var depth := lerpf(UNDER_DEPTH_MIN, UNDER_DEPTH_MAX, unit(seed_value, salt, 13) * 0.5 + 0.5)
 	var origin: Vector3 = (
@@ -499,7 +499,7 @@ static func _under_placement(
 	}
 
 
-## A variant of `ids` for draw `salt` that differs from every id of `avoid` (the neighbours to the
+## A variant of `ids` for draw `salt` that differs from every id of `avoid` (the neighbors to the
 ## left and below) when another variant exists.
 static func _unlike(ids: Array[String], seed_value: int, salt: int, avoid: Array) -> String:
 	var first := variant_of(ids, seed_value, salt)
@@ -532,9 +532,9 @@ static func turned_box(size: Vector2, scale: float, angle: float) -> Vector2:
 
 
 ## One ivy plant of a tier dressed so a wall does not read as a grid (plant_decor4, 2026-10-30):
-## `cell` {seed, salt, run [x0, y0, x1, y1], size (class), scale (fit), bounded, centre_x, foot_y
-## (the grid slot), pitch_x, pitch_y, row, col, cols, rows}. Returns {origin (Vector2: foot centre,
-## anchor frame, after the plant is turned about its own centre), scale, angle}. The scale varies
+## `cell` {seed, salt, run [x0, y0, x1, y1], size (class), scale (fit), bounded, center_x, foot_y
+## (the grid slot), pitch_x, pitch_y, row, col, cols, rows}. Returns {origin (Vector2: foot center,
+## anchor frame, after the plant is turned about its own center), scale, angle}. The scale varies
 ## 0.85 to 1.15
 ## (uniform), the plant turns up to MAX_TURN about the wall normal, moves by up to JITTER of its
 ## size and odd tiers are shifted by half a pitch. Beside an opening (`bounded`) the turned box
@@ -571,7 +571,7 @@ static func dress(cell: Dictionary) -> Dictionary:
 	var cols: int = cell.cols
 	var pitch_x: float = cell.pitch_x
 	# Odd tiers are staggered: half a pitch for three columns or more, a quarter for two (the row is
-	# compressed toward its far side so it stays inside the run and keeps its neighbours apart), a
+	# compressed toward its far side so it stays inside the run and keeps its neighbors apart), a
 	# quarter of a plant to the side for one column.
 	var shift := 0.0
 	var spacing := pitch_x
@@ -582,14 +582,14 @@ static func dress(cell: Dictionary) -> Dictionary:
 			spacing = pitch_x - stagger / (cols - 1)
 		else:
 			shift = w * 0.25 * (1.0 if (int(cell.row) >> 1) % 2 == 0 else -1.0)
-	# Jitter, held so neighbours never overlap by more than half a plant (a lone one moves freely).
+	# Jitter, held so neighbors never overlap by more than half a plant (a lone one moves freely).
 	var amp_x := JITTER * w if cols <= 1 else clampf((spacing - 0.5 * w) * 0.5, 0.0, JITTER * w)
 	var rows: int = cell.rows
 	var pitch_y: float = cell.pitch_y
 	var amp_y := JITTER * h if rows <= 1 else clampf((pitch_y - 0.5 * h) * 0.5, 0.0, JITTER * h)
 	shift += amp_x * unit(seed_value, salt, 2)
 	var lift := amp_y * unit(seed_value, salt, 3)
-	var cx: float = float(cell.centre_x) + shift
+	var cx: float = float(cell.center_x) + shift
 	var cy: float = float(cell.foot_y) + h * 0.5 + lift
 	var x_lo := float(run[0]) + box.x * 0.5
 	var x_hi := float(run[2]) - box.x * 0.5
@@ -600,7 +600,7 @@ static func dress(cell: Dictionary) -> Dictionary:
 	else:
 		cx = clampf(cx, float(run[0]), float(run[2]))
 		cy = maxf(cy, y_lo)
-	# The foot centre of the plant turned about (cx, cy).
+	# The foot center of the plant turned about (cx, cy).
 	var foot := Vector2(cx + sin(angle) * h * 0.5, cy - cos(angle) * h * 0.5)
 	return {"origin": foot, "scale": scale, "angle": angle}
 
@@ -624,7 +624,7 @@ static func _fit(
 		var chosen := ivy_class(pool, run_w / cols, run_h / rows)
 		var size: Vector2 = chosen.size
 		# The larger ratio: a narrow column of a tall patch keeps its height (it may overlap its
-		# neighbours), a squat one keeps its width.
+		# neighbors), a squat one keeps its width.
 		var scale := clampf(maxf(run_w / cols / size.x, run_h / rows / size.y), MIN_SCALE, 1.0)
 		return {
 			"chosen": chosen,
@@ -650,7 +650,7 @@ static func _fit(
 
 
 ## The layout of the classes `pool` in a `run_w` by `run_h` rectangle that covers the most of it
-## with every plant's extent inside, no plant shrunk below FIT_MIN_SCALE and neighbours overlapping
+## with every plant's extent inside, no plant shrunk below FIT_MIN_SCALE and neighbors overlapping
 ## by at most MAX_OVERLAP: {chosen, scale, cols, rows, x0, pitch_x, pitch_y}, or {} when nothing
 ## fits. A layout with more plants has to cover FIT_GAIN more than one with fewer.
 static func _best_layout(pool: Array[Dictionary], run_w: float, run_h: float) -> Dictionary:
@@ -704,10 +704,10 @@ static func _best_layout(pool: Array[Dictionary], run_w: float, run_h: float) ->
 	return best
 
 
-## The rectangles [x0, y0, x1, y1] (anchor frame: x from the centre, y up from the foot) of a
+## The rectangles [x0, y0, x1, y1] (anchor frame: x from the center, y up from the foot) of a
 ## `width` by `height` patch that no opening of `open` ([x0, y0, x1, y1] each) touches once grown
 ## by `margin` on every side. Sliced by the grown openings' x edges, then the free runs of a slice
-## are joined with the neighbouring slice's run when they match, so a wall beside a window is one
+## are joined with the neighboring slice's run when they match, so a wall beside a window is one
 ## tall rectangle and the bands above and below it are two short ones.
 static func free_rects(width: float, height: float, open: Array, margin: float) -> Array:
 	var grown: Array = []
@@ -800,7 +800,7 @@ static func _frame(
 	return Transform3D(basis.scaled(Vector3.ONE * scale), origin)
 
 
-## The rectangles `open` moved so their origin is a tile's centre-foot (x - dx, y - dy).
+## The rectangles `open` moved so their origin is a tile's center-foot (x - dx, y - dy).
 static func _shifted(open: Array, dx: float, dy: float) -> Array:
 	var out: Array = []
 	for rect: Variant in open:
@@ -870,7 +870,7 @@ static func _area_of(plant: Dictionary) -> float:
 # --- Baking ------------------------------------------------------------------------------------
 
 
-## `colors` (a surface's vertex colours: R the sway weight, G the flutter grade, B the flutter
+## `colors` (a surface's vertex colors: R the sway weight, G the flutter grade, B the flutter
 ## phase) with R scaled by `mesh_height` over BAKE_MESH_HEIGHT, so a surface drawn with the shared
 ## material sways as it did with its own mesh_height. Pure.
 static func baked_colors(colors: PackedColorArray, mesh_height: float) -> PackedColorArray:

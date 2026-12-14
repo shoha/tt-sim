@@ -20,17 +20,17 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled, world_vert
  * shaded about once (the first marks drew the strokes in the fragment stage with a discard, which
  * lost both, and cost the covered pixels with their overdraw).
  *
- * The tuft is modelled in 3D and its strokes projected: the root at the tuft's origin, each stroke
+ * The tuft is modeled in 3D and its strokes projected: the root at the tuft's origin, each stroke
  * a blade leaning out along a WORLD azimuth to a tip at its own reach and height, so the same tuft
  * is a fan of blades rising from its foot at the orbit's oblique view and a clump of blades lying
  * out from its root seen from above, and keeps its shape as the view turns. The mark's plane is
- * measured in the tuft's reach (L, metres): x across the screen, y up it, the origin at the root.
+ * measured in the tuft's reach (L, meters): x across the screen, y up it, the origin at the root.
  * The strokes of a mark are coplanar, so their order is made by a depth bias toward the eye (a tuft
  * nearer the camera above the others, a stroke laid later above the earlier, a body under its strokes).
  *
  * Size (card painter-grass-scale; the owner's "they read more like bushes than grass"): a tuft is
  * as big as a real meadow tuft, never as big as its card mesh grown by the scatter. The reach L of
- * a tuft's blades is its own height (mark_reach) and at most mark_reach_max metres; the instance's
+ * a tuft's blades is its own height (mark_reach) and at most mark_reach_max meters; the instance's
  * FOOTPRINT (the card's half width times the instance's width scale, which a clump core grows to
  * 2.4 times so the cores overlap into one mound) is filled with MORE such tufts, not bigger ones:
  * about (footprint / L)^2 tufts (mark_fill), at most MAX_TUFTS, their roots spread over it on a
@@ -39,10 +39,10 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled, world_vert
  * strokes reads as a rosette, not grass.
  *
  * Tone: no outline and no ring. Each stroke runs from a darker root to a lit tip, strokes that lean
- * toward the sun a step lighter, every value broken by a world field the neighbouring tufts share
+ * toward the sun a step lighter, every value broken by a world field the neighboring tufts share
  * (so a meadow's overlapping tufts merge into one grassy mass rather than stacking as stamps), and
- * the selector's ramp (painter_selector: the sheet's grass role) colours it through this shader's
- * own light(): the ramp's lit colour darkened from root to tip as the cards darken theirs, a cast
+ * the selector's ramp (painter_selector: the sheet's grass role) colors it through this shader's
+ * own light(): the ramp's lit color darkened from root to tip as the cards darken theirs, a cast
  * shadow's shade with its tips a step lighter. Winter snow is a soft tint on the upper strokes,
  * never a disc. Seen from the side a darker lumpy body grounds the standing strokes. The tones and
  * fields are read at the vertices (the ribbons are small against the fields' wavelengths).
@@ -70,10 +70,10 @@ stencil_mode write, compare_always, 1;
 instance uniform float painter_placed = 0.0;
 // The look's numbers below are tuned by the look cards' render-job probes (PainterGrassMarks leaves
 // them at their defaults). A tuft's reach (its blades' length) against its own height, and the
-// longest reach in metres.
+// longest reach in meters.
 uniform float mark_reach = 1.0;
 uniform float mark_reach_max = 0.4;
-// The tallest a tuft stands in metres (a clump core grows its instances to twice the card's height:
+// The tallest a tuft stands in meters (a clump core grows its instances to twice the card's height:
 // standing blades that tall read as reeds beside a token).
 uniform float mark_height_max = 0.4;
 // The footprint's radius against the card's half width (times the instance's width scale), and how
@@ -94,21 +94,21 @@ uniform vec2 mark_comb = vec2(0.6, 0.9);
 uniform float mark_keep = 1.6;
 // The oblique view's (the weight `side`, 0 from above and 1 from the side): how many more tufts the
 // sheet's keep leaves (x, a factor), how many more tufts fill a footprint (y), the value of the
-// colour (z; the cards' leafy clumps are darker than strokes at the ramp's lit end) and how much
+// color (z; the cards' leafy clumps are darker than strokes at the ramp's lit end) and how much
 // broader a stroke is (w). From above mark_keep and the plain values rule.
 uniform vec4 mark_side = vec4(1.45, 1.5, 0.78, 1.35);
 // The ramp's position at a root and at a tip in the sun (x, y) and in a cast shadow (z, w).
 uniform vec4 mark_tone = vec4(0.85, 1.0, 0.1, 0.3);
-// The value a root and a tip take (a multiplier on the ramp's colour, as the shipped cards darken
-// their lit colour toward the foot), in the sun (x, y) and in a cast shadow (z, w).
+// The value a root and a tip take (a multiplier on the ramp's color, as the shipped cards darken
+// their lit color toward the foot), in the sun (x, y) and in a cast shadow (z, w).
 uniform vec4 mark_value = vec4(0.74, 1.18, 0.86, 1.0);
-// How far the marks' colour is warmed toward the ground's yellow-green (the grass role's hue is
+// How far the marks' color is warmed toward the ground's yellow-green (the grass role's hue is
 // cooler than the floor's; the cards' thin spikes show little of it from above, a field of marks
 // much more).
 uniform float mark_warm = 0.16;
-// How far snow tints the upper strokes toward the drift's colour at full frost.
+// How far snow tints the upper strokes toward the drift's color at full frost.
 uniform float mark_frost = 0.85;
-// The tokens' feet (PainterOcclusion's tok: x, z, radius, feet height): a tuft within about a metre
+// The tokens' feet (PainterOcclusion's tok: x, z, radius, feet height): a tuft within about a meter
 // of one shrinks, so a small token stands clear of the grass.
 uniform vec4 tok[32];
 uniform int tok_n = 0;
@@ -117,7 +117,7 @@ uniform int tok_n = 0;
 // step with PainterGrassMarks.TUFTS and STROKES).
 const int MAX_TUFTS = 8;
 const int STROKES = 5;
-// The depth bias toward the eye (metres): across the tufts of a patch, and per stroke laid within one.
+// The depth bias toward the eye (meters): across the tufts of a patch, and per stroke laid within one.
 const float TUFT_BIAS = 0.08;
 const float STROKE_BIAS = 0.004;
 
@@ -344,7 +344,7 @@ void vertex() {
 	if (live) {
 	VERTEX = w;
 	v_gp = vec3(plane.x, o.y + 0.1, plane.z);
-	// The world field every neighbouring tuft shares steps the tone and the variant, so where tufts
+	// The world field every neighboring tuft shares steps the tone and the variant, so where tufts
 	// overlap they merge into one mass.
 	float field = p_noise(vec3(plane.x * 0.9, 1.0, plane.z * 0.9));
 	float variant = floor(p_hash(cell) * 3.0) * 0.5;
@@ -375,7 +375,7 @@ void fragment() {
 // Ground cover's light (painter_selector's kind 1: lit unless a cast shadow or a sun at the horizon),
 // the tone taken along the form as the cards take it: the ramp's lit end everywhere, darkened by a
 // value from a dark root to a lit tip (mark_value), a cast shadow its shade with the tips a step
-// lighter. Snow tints the upper strokes toward the drift's colour, its full strength from a light
+// lighter. Snow tints the upper strokes toward the drift's color, its full strength from a light
 // deposit on (the sheet's crown-deposit, which reaches about 0.55 in winter).
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {

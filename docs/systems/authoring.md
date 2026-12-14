@@ -236,7 +236,7 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
   reference zoom 22 a chevron keeps that zoom's size and weight, `LineRibbon.CHEVRON_PX` across
   in a 720 px view, scaled to the view's height, F5g), the fill
   on the cursor's premultiplied glow layer (`BrushCursor.glow_item`, `LineRibbon.lit_fill`),
-  every colour in the scene's light (0.75 of itself under a sun 6 degrees or more below the
+  every color in the scene's light (0.75 of itself under a sun 6 degrees or more below the
   horizon, full from the horizon up). The river and the fire line are one look in two hues
   (card F5h; user, 2026-10-18): each passes only its hue (`LineRibbon.TINT_KEYS`: the river's
   `WaterBrush.RIBBON_HUE` lake with a light lake glow, the fire's `FireBrush.LAY_HUE` persimmon
@@ -245,14 +245,14 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
   high at both edges, lit (gain 1.7), held out to 0.62 radii and falling to clear within 0.08
   radii, so the hue stays solid and the ground shows unmixed down the middle; `even` is the
   river's old even translucent band, faint upstream. Every line is the brush ring's stroke
-  (`BrushCursor.ring_strokes`: the colour 2.5 px over INK at 0.85 and 5.5 px on a glow of
+  (`BrushCursor.ring_strokes`: the color 2.5 px over INK at 0.85 and 5.5 px on a glow of
   it), the edge and the chevrons, lay and erase alike. Both erases pass the one
   `LineRibbon.ERASE_STYLE`: the erase salmon (`BrushCursor.CLEAR_TINT`, #FFB6A8 since F5h, 3:1
   on its ink over flames, ash, night water and bright grass) on the edge, glow and chevrons,
-  every weight the lay's, full colour at night as the erase ring, and no wash, so what goes
+  every weight the lay's, full color at night as the erase ring, and no wash, so what goes
   shows through untouched (a wash at half
-  coverage hid the water and greyed the flames to mud, F5f; even at 0.08 to 0.14 a salmon wash
-  pulled the river's blue toward grey and a light lake cooled the flames, F5g). The pane's Shape tiles
+  coverage hid the water and grayed the flames to mud, F5f; even at 0.08 to 0.14 a salmon wash
+  pulled the river's blue toward gray and a light lake cooled the flames, F5g). The pane's Shape tiles
   (`ShapeField`), their icons and the hint
   bar's keys ("Draw a river" / "Draw a line of fire", Tab naming the other shape, Width) read
   alike. Comparison job: `firefeat_line_tool`.
@@ -270,15 +270,15 @@ stays in `AGENTS.md` "Adding Features" ("New authoring tool").
   shows too (`FireBrush.line_reach`: where the soft falloff's mask passes the flames band,
   about 0.73 of the brush radius at Blaze and full strength, 0.81 at strength 2), and on
   release lays it with `FireBrush.lay_line`: resampled every 0.25 brush radii and dabbed as
-  capsules at 0.22 s per segment (times the flow), so the exposure per metre, and the mask,
-  do not depend on the drawing speed (centre about 97 % of the intensity); a release under
+  capsules at 0.22 s per segment (times the flow), so the exposure per meter, and the mask,
+  do not depend on the drawing speed (center about 97 % of the intensity); a release under
   2 m lays nothing, Esc or RMB drops the line), `FireToolPane` (the Shape field, Embers 96,
   Flames 176, Blaze 255, and the panel's `build_advanced` rows), and `FireEditor` behind
   `AuthoringEditor.begin_fire_stroke(target, erase)`. A lay is a `MaskStroke` in
   `MaskBrush.FIRE` writing only `fire_mask`; its dabs are recorded, and at release they are
   replayed inside one history group, so one entry "Lay fire" holds three parts: the fire,
   the burnt forest biome (`FireSweep.plan_for`) painted only over forest (`MaskStroke.only_slots`
-  from `FireEditor.forest_slots`: biomes with at least 0.04 trees per square metre, never the
+  from `FireEditor.forest_slots`: biomes with at least 0.04 trees per square meter, never the
   burnt biome itself), and ash at 1.1x the radius (fallback `dirt_peat`). A part with nothing
   to change is left out; ash refused (every paint slot holds paint) still lays the fire. Ctrl
   puts fire out: one plain entry "Put out fire", the ash and snags stay. The ash burns away
@@ -407,19 +407,19 @@ Probe and numbers:
 - **Terrain events** (`TerrainEvent`, `utils/terrain_event.gd`; `TerrainEvents`,
   `scenes/states/playing/events/terrain_events.gd`, a child of `LiveEdits` made in
   `LiveEdits.create`, `LiveEdits.events`): an event is a few parameters (kind, table key,
-  centre, radius or crossing id, duration, the host's lead, a seed; 32 bytes, and a fire along
+  center, radius or crossing id, duration, the host's lead, a seed; 32 bytes, and a fire along
   a path its points after them, 32 + 8n up to 544; NETWORKING.md), never document state. A
-  path fire (`FireSweep`'s path flavour, `FirePath`) burns the trees within its half-width,
+  path fire (`FireSweep`'s path flavor, `FirePath`) burns the trees within its half-width,
   each catching as the front reaches its arc (length / 12 m/s held to 1.0-3.5 s; the event
   lasts that plus 2 s), at most 96 animated spread along it; the ground fire runs along the
   arc (`GroundBurn.setup_path`); its change paints the burnt biome only over the forest spans
   and the ash along the whole path, as capsules whose seconds are shared out
-  (`FirePath.capsule_seconds`) so the centre line and the rim match a circle's. The GM's side checks it (`refusal_for`: at most `MAX_ACTIVE` 4 at once, the bridge
+  (`FirePath.capsule_seconds`) so the center line and the rim match a circle's. The GM's side checks it (`refusal_for`: at most `MAX_ACTIVE` 4 at once, the bridge
   still there and not already falling, a tree in the circle), stamps the table key and the
   lead (0.1 s hosting, 0 solo), broadcasts it (NETWORKING.md "Live map edits") and plays it
   after the lead; a client plays it on receipt. One clock, `advance(delta)` (`_process`, tests
   and the render probe call it). Once the motion has played, the GM's side makes the change on
-  the live editor as one history entry labelled as its tile, "Drop bridge" or "Topple trees"
+  the live editor as one history entry labeled as its tile, "Drop bridge" or "Topple trees"
   (`TerrainEvents.label_for`, `EventPresets.for_kind`; so Ctrl+Z says "Topple trees undone"),
   with `entry.preset` its kind (`_on_recorded` is connected before PlayEvents hears the
   history, so the label is set first): the crossing removed (`crossings.remove`), or one CLEAR
@@ -454,14 +454,14 @@ Probe and numbers:
   `cell_rows`, `get_cell_node`, `get_growing_nodes`, `row_keys`,
   `ScatterRows.instance_order`, the node's `visible_instance_count`), hides up to 48 instances
   by a zero-scale transform in their chunk and animates stand-in MultiMeshes of the same
-  meshes: a ripple from the centre (0.6 s, 0.15 s jitter), a lean then an accelerating fall
+  meshes: a ripple from the center (0.6 s, 0.15 s jitter), a lean then an accelerating fall
   (0.8-1.0 s) to a rest angle propped on the crown (`rest_angle`, 62-88 deg from the mesh's
   bounds), a 5 deg rebound, then they settle into the ground (2.8 s). A falling tree goes
-  still: the stand-in's instance colours multiply the mesh's authored wind weights (vertex
+  still: the stand-in's instance colors multiply the mesh's authored wind weights (vertex
   COLOR R sway, G flutter) and `calm_weight` takes both to 0 over the first 40 % of its fall,
   so it stops swaying and the canopy fade, which always keeps a trunk (flutter under
   `CANOPY_LIMB_FLUTTER`), keeps its whole crown. Before, a crown lying toward the camera near
-  the view centre sat in the fade's depth band (about 70 % of its cards gone at zoom 16) and
+  the view center sat in the fade's depth band (about 70 % of its cards gone at zoom 16) and
   read as a bare log; the render job's `fall_3_nofade` A/B shows the fallen crowns now match
   with the fade off. `ScatterShrink.hold` keeps the Clear's rebuild from standing the held
   instances up to shrink them. Puffs (`EventPuffs`, one pooled MultiMesh of 96 puffs, no
@@ -485,9 +485,9 @@ Probe and numbers:
   0.25 s jitter), and the fire reads through the trees themselves: each stand-in draws a copy
   of its tree's mesh whose surfaces use `wind_foliage_burn.gdshader` (the wind material
   duplicated, its shader swapped), and over its 1.2-1.5 s burn the instance's custom data
-  (`burn_progress`) takes its crown through the burn in bold patches about a metre across
+  (`burn_progress`) takes its crown through the burn in bold patches about a meter across
   (height plus slow noise): hot yellow only along the leading edge (at 0.7 of HOT), then
-  three bold patches a second noise lays about a metre across (fire-look-5): glowing ember
+  three bold patches a second noise lays about a meter across (fire-look-5): glowing ember
   red-orange, burnt autumn orange and deep red lit by the sun as the leaves were (a low ember
   under it), and char that comes early, each times the leaf's own painted tone so the crown's
   light and dark cards, and its lit and shade sides, still read while it burns (one flat
@@ -542,15 +542,15 @@ Probe and numbers:
   cards in the middle, small at the rim, so the outline breaks), each card turned to face the
   camera in the shader (`skip_vertex_transform`), drawing a lobed painted puff cut out with
   alpha scissor and alpha to coverage, carrying the crown's volume normal rounded over the
-  puff, lit by the sun through a two-tone step (the sun's colour at 0.4, its brightness in
-  full: a warm afternoon sun on a grey smoke showed mauve-pink in the raw frame; 0.2 since
-  fire-look-5). Charcoal-brown (0.05, 0.036, 0.026) paling to a pale neutral grey (0.6, 0.6,
-  0.58; at 0.47 the lit side read as muted grey paper), the sky's blue fill on its shade side
-  held to half (AO 0.5) and a warm fill of its own colour added (emission ALBEDO * (0.2, 0.185,
-  0.16)), so the shade reads warm grey, not slate (fire_5_smoke raw: lit about 203, 200, 197,
+  puff, lit by the sun through a two-tone step (the sun's color at 0.4, its brightness in
+  full: a warm afternoon sun on a gray smoke showed mauve-pink in the raw frame; 0.2 since
+  fire-look-5). Charcoal-brown (0.05, 0.036, 0.026) paling to a pale neutral gray (0.6, 0.6,
+  0.58; at 0.47 the lit side read as muted gray paper), the sky's blue fill on its shade side
+  held to half (AO 0.5) and a warm fill of its own color added (emission ALBEDO * (0.2, 0.185,
+  0.16)), so the shade reads warm gray, not slate (fire_5_smoke raw: lit about 203, 200, 197,
   shade about 149, 144, 141 at half size). Each card is painted in three tones (0.64, 0.92 and
-  1.12 of its colour, soft-edged shapes stepped by one broad noise, fire-look-6; two tones
-  read as smooth grey discs), and the fire's warm underlight touches only the lowest cards'
+  1.12 of its color, soft-edged shapes stepped by one broad noise, fire-look-6; two tones
+  read as smooth gray discs), and the fire's warm underlight touches only the lowest cards'
   undersides of a young billow, gone by 0.18 of its life (whole tan cards read as orange
   leaves beside a burning crown). Born about a crown
   across (tree billows at the crown's width, the column's at 0.45 of the trees' mean height;
@@ -569,7 +569,7 @@ Probe and numbers:
   shrink away about their feet over the last 0.6 s (`snag_transform`) as the change lands.
   Two pools sized so one fire's every flame and billow fits at once (`SmokePuffs.new(50)`;
   `EventPuffs.new(412, priority 4)`: seven tongues and a spark a tree and the ground's 28).
-  Puff and shader colours are linear and the scene's filmic tonemap (white 1.0) shows a low
+  Puff and shader colors are linear and the scene's filmic tonemap (white 1.0) shows a low
   value lighter still than raising it to 1/2.2 does, so each is picked through that curve
   (measured in a capture: linear 0.147, 0.124, 0.172 shows 0.54, 0.5, 0.57; 0.85, 0.58, 0.265
   shows 0.96, 0.88, 0.68): the first look's amber (0.7 green) and lilac smoke (0.6-0.8)
@@ -580,7 +580,7 @@ Probe and numbers:
   tongue read as an egg, so it was the trees plus painted flames until fire-look-3 banded
   them. Fire's kinds hold their alpha to 65 % of their life (`fire_fade`). Headless,
   `surface_get_arrays` may return nothing and MultiMesh transforms read identity, so the
-  effects compute from the document's rows and tolerate empty meshes; tests check behaviour,
+  effects compute from the document's rows and tolerate empty meshes; tests check behavior,
   not pixels (the render job `terrain_events` checks the look).
 - **The board is the GM's while they work** (UI_TASTE G11): the drawer stays open while a
   brush and its settings are picked, and the first press on the board sends it aside
@@ -671,7 +671,7 @@ Probe and numbers:
   clear, a sculpt, a bridge removal and its undo reaching a client and a late joiner; dropped
   repeats, gaps and foreign tables): `test_live_edits_table.gd`. Terrain events: the wire form
   and its bounds and the RPC's checks `test_terrain_event.gd`; a collapse and a fall on a GM
-  and a client copy, the labelled entry, the undo and a late joiner `test_terrain_events.gd`;
+  and a client copy, the labeled entry, the undo and a late joiner `test_terrain_events.gd`;
   the presets in the pane and the click minimum `test_play_events.gd`. Over ENet with three
   processes: `tests/net/enet_live_edits` ([../NETWORKING.md](../NETWORKING.md) "ENet
   scenarios").

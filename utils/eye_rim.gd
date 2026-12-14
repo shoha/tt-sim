@@ -9,7 +9,7 @@ extends RefCounted
 ## 12 m inside its edge (NewMap.edge_feather), so the orbit view's map fades out on grass instead
 ## of stopping in a straight line. At the eye that same band, the skirt and the painted sky's foot
 ## are all a viewer facing the edge sees: an empty plane up to the painted ridges (the hamlet's
-## edge views had one bush in the frame). A hedge or a copse a few metres out gives the eye a
+## edge views had one bush in the frame). A hedge or a copse a few meters out gives the eye a
 ## middle ground, but planted on the map it would change the orbit view, where the feathered edge
 ## is the look; past the edge and hidden in the orbit view it changes nothing there.
 ##
@@ -42,7 +42,7 @@ const HEDGE_SHARE := 0.35
 const HEDGE_OUT_M := Vector2(2.0, 5.0)
 const HEDGE_STEP_M := 1.8
 const HEDGE_SPAN := 0.85
-## A copse: its centre's distance past the edge, how many trees, how far they spread from it,
+## A copse: its center's distance past the edge, how many trees, how far they spread from it,
 ## and the shrubs at their feet.
 const COPSE_OUT_M := Vector2(4.0, 10.0)
 const COPSE_TREES := Vector2i(2, 5)
@@ -201,7 +201,7 @@ static func _side(side: int, half: Vector2) -> Dictionary:
 	return {"origin": normal * reach, "normal": normal, "tangent": tangent, "length": length}
 
 
-## A hedge in the slot centred `along` its side and `step` long: a loose row of `ids`.
+## A hedge in the slot centered `along` its side and `step` long: a loose row of `ids`.
 static func _hedge(plant: Dictionary, along: float, step: float, ids: PackedStringArray) -> void:
 	var rng: RandomNumberGenerator = plant.rng
 	var span := step * HEDGE_SPAN
@@ -213,7 +213,7 @@ static func _hedge(plant: Dictionary, along: float, step: float, ids: PackedStri
 		t += HEDGE_STEP_M * rng.randf_range(0.8, 1.25)
 
 
-## A copse centred `along` its side: a few of `trees` with one to three of `shrubs` at its foot.
+## A copse centered `along` its side: a few of `trees` with one to three of `shrubs` at its foot.
 static func _copse(
 	plant: Dictionary, along: float, trees: PackedStringArray, shrubs: PackedStringArray
 ) -> void:
@@ -231,7 +231,7 @@ static func _copse(
 		_put(plant, along + offset.x, maxf(out + offset.y - 1.5, 1.0), shrub)
 
 
-## One row of `asset_id` at `along` the side and `out` metres past the edge, on the skirt.
+## One row of `asset_id` at `along` the side and `out` meters past the edge, on the skirt.
 static func _put(plant: Dictionary, along: float, out: float, asset_id: String) -> void:
 	var rng: RandomNumberGenerator = plant.rng
 	var frame: Dictionary = plant.frame

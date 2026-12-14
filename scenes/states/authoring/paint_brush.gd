@@ -5,7 +5,7 @@ extends BrushMode
 ## holding still builds it up to full cover; Ctrl at the press erases every painted surface
 ## back to the automatic ground (AuthoringEditor.begin_surface_stroke). A press the editor
 ## refuses (every paint slot holds paint) emits the brush's `refused` with
-## AuthoringEditor.surface_refusal's reason. The ring is the surface's colour, red to erase.
+## AuthoringEditor.surface_refusal's reason. The ring is the surface's color, red to erase.
 
 const ERASE_TEXT := "Erase paint"
 

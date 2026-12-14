@@ -8,7 +8,7 @@ extends RefCounted
 ## fine detail:
 ##
 ## - crops: a disc of light earth standing rows of real crop plants (VillageCrops: wheat, barley, a
-##   young crop or a flowering one, neighbouring fields in different tones), and a scarecrow
+##   young crop or a flowering one, neighboring fields in different tones), and a scarecrow
 ##   standing in it; a haystack by the rim on some fields; a hedgerow of meadow bushes round the
 ##   rim with a gate, so the field reads as a parcel at home zoom.
 ## - orchard: a disc of warm meadow grass with fruit trees in a loose grid turned by the seed, mown
@@ -21,7 +21,7 @@ extends RefCounted
 ## AuthoredFieldPlants (`plants_of`). The same record gives the same list on every peer; a re-dress
 ## (the next seed) turns the rows and moves the trees. Because the strokes follow from the record,
 ## a resize or a removal finds exactly a field's own paint in the record's `ground` list
-## (`stroke_indices`). A kit decides which kinds its villages keep (KIT_KINDS: a harbour town keeps
+## (`stroke_indices`). A kit decides which kinds its villages keep (KIT_KINDS: a harbor town keeps
 ## none), and its first kind is the default. No scene tree, no editor.
 
 const GROUP_PLAZAS := &"plazas"
@@ -32,7 +32,7 @@ const KIT_KINDS := {
 	"market_town": ["garden", "orchard"],
 	"hill_fort_village": ["garden", "crops"],
 	"harbour_town": [],
-	# A modern town keeps flower beds and allotment orchards, never ploughland.
+	# A modern town keeps flower beds and allotment orchards, never plowland.
 	"modern_town": ["garden", "orchard"],
 }
 const KIND_LABELS := {"crops": "Crops", "orchard": "Orchard", "garden": "Garden"}
@@ -137,7 +137,7 @@ static func kind_for(kit: String, wanted: String) -> String:
 	return offered[0] if not offered.is_empty() else ""
 
 
-## `radius` held to the tool's range for `kind`, in tenths of a metre.
+## `radius` held to the tool's range for `kind`, in tenths of a meter.
 static func clamp_radius(radius: float, kind: String) -> float:
 	return clampf(
 		snappedf(radius, 0.1),
@@ -146,9 +146,9 @@ static func clamp_radius(radius: float, kind: String) -> float:
 	)
 
 
-## The radius a drag from `centre` to `to` makes for `kind`: a click is the kind's default.
-static func radius_for_drag(centre: Vector2, to: Vector2, kind: String) -> float:
-	var reach := centre.distance_to(to)
+## The radius a drag from `center` to `to` makes for `kind`: a click is the kind's default.
+static func radius_for_drag(center: Vector2, to: Vector2, kind: String) -> float:
+	var reach := center.distance_to(to)
 	var click := float(DEFAULT_RADIUS_M.get(kind, 6.0))
 	return clamp_radius(click if reach < VillagePlazas.DRAG_MIN_M else reach, kind)
 
@@ -365,7 +365,7 @@ static func _orchard(field: Dictionary, seed_value: int) -> Array[Dictionary]:
 					"scale": lerpf(TREE_SCALE.x, TREE_SCALE.y, float((h >> 14) % 101) / 100.0),
 				}
 			)
-			# Blossom fallen round the trunk: one colour per tree.
+			# Blossom fallen round the trunk: one color per tree.
 			var blossom := BLOSSOM[(h >> 6) % BLOSSOM.size()]
 			for k in BLOSSOM_COUNT:
 				var around := float(h % 628) / 100.0 + TAU * float(k) / BLOSSOM_COUNT
@@ -392,11 +392,11 @@ static func _garden(field: Dictionary, seed_value: int) -> Array[Dictionary]:
 		var half := sqrt(maxf(radius * radius - offset * offset, 0.0)) * 0.6 - BED_RADIUS_M
 		if half <= 0.3:
 			continue
-		# One flower per bed, so each bed reads as one colour.
+		# One flower per bed, so each bed reads as one color.
 		var flower := GARDEN_FLOWERS[(_hash(seed_value, at, "bed%d" % bed)) % GARDEN_FLOWERS.size()]
 		bed += 1
 		var count := maxi(floori(2.0 * half / FLOWER_STEP_M), 1)
-		# Two staggered lines down each bed, so the bed is one mass of colour, not a dotted line.
+		# Two staggered lines down each bed, so the bed is one mass of color, not a dotted line.
 		for line in 2:
 			var side := across * (FLOWER_LINE_M * (float(line) - 0.5))
 			var stagger := 0.5 * float(line) / maxf(count, 1)
@@ -427,7 +427,7 @@ static func _garden(field: Dictionary, seed_value: int) -> Array[Dictionary]:
 	return out
 
 
-## Offsets -reach..reach `pitch` apart, centred on 0 when the count is odd.
+## Offsets -reach..reach `pitch` apart, centered on 0 when the count is odd.
 static func _offsets(reach: float, pitch: float) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
 	var count := floori(2.0 * reach / pitch) + 1
@@ -468,6 +468,6 @@ static func _prop(
 	}
 
 
-## A non-negative integer hash of the seed, a place held to a centimetre and a salt.
+## A non-negative integer hash of the seed, a place held to a centimeter and a salt.
 static func _hash(seed_value: int, at: Vector2, salt: String) -> int:
 	return absi(hash([seed_value, roundi(at.x * 100.0), roundi(at.y * 100.0), salt]))

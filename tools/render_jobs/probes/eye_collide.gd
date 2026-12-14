@@ -103,7 +103,7 @@ static func _occupancy(gm: GameMap, cc: CameraController, step: Dictionary) -> S
 				blocked += 1
 		lines.append(row)
 	lines.push_front(
-		"occupancy centre %s half %.1f cell %.2f eye y %.2f; first row z %.2f, first col x %.2f"
+		"occupancy center %s half %.1f cell %.2f eye y %.2f; first row z %.2f, first col x %.2f"
 		% [str(at), half, cell, y, float(at[1]) - n * cell, float(at[0]) - n * cell]
 	)
 	_write(String(step.out), lines)

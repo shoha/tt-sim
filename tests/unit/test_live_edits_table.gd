@@ -220,7 +220,7 @@ func test_the_gm_edits_reach_a_client_and_a_late_joiner_in_order() -> void:
 		assert_eq(_flames(client), _flames(gm), "%s: the client draws the GM's fire" % step[0])
 	assert_eq(gm.doc.crossings.size(), 1, "the undo put the bridge back")
 	var undo_op := LiveEditCodec.decode(gm.edits.op_log[3], gm.doc)
-	assert_eq(undo_op.op.kind, "crossings", "the undo travelled as the bridge list before")
+	assert_eq(undo_op.op.kind, "crossings", "the undo traveled as the bridge list before")
 	assert_gt(_flames(gm), 0, "part of the fire still burns")
 	assert_eq(client.doc.fire_mask, gm.doc.fire_mask)
 

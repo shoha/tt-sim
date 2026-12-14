@@ -52,7 +52,7 @@ const EDGE_INSET_M := 0.005
 
 ## The exits of `doc` (see the header): [{"id": body id, "end": End, "course":
 ## PackedVector2Array from the river's end point outward, "drawn": bool, "level": the body's
-## level_m, "half_width": its half-width at that end, "depth": its depth in metres}].
+## level_m, "half_width": its half-width at that end, "depth": its depth in meters}].
 static func exits(doc: MapDocument) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var half := doc.extent_m() * 0.5
@@ -204,7 +204,7 @@ static func outward(dir: Vector2, normal: Vector2) -> Vector2:
 ## rectangle of half extent `half`: {"inside": the line from where it enters the map to where
 ## it leaves (the crossing points kept EDGE_INSET_M inside; outside points between them
 ## clamped onto the rectangle), "widths": its half-widths, "up": the points before it entered,
-## "down": the points after it left, each ordered outward from the edge, cut at `reach` metres
+## "down": the points after it left, each ordered outward from the edge, cut at `reach` meters
 ## past the map and resampled to at most WaterBody.MAX_BEYOND_POINTS}. All empty when no
 ## point is inside.
 static func split_line(
@@ -255,7 +255,7 @@ static func split_line(
 
 
 ## The drawn course past the edge from `start` (the river's end, on the edge) through
-## `points` (outward), cut where it gets `reach` metres past the map and resampled (without
+## `points` (outward), cut where it gets `reach` meters past the map and resampled (without
 ## `start`) to at most WaterBody.MAX_BEYOND_POINTS points BEYOND_SPACING_M or more apart.
 static func beyond_of(
 	start: Vector2, points: PackedVector2Array, half: Vector2, reach: float
@@ -319,7 +319,7 @@ static func attach(bodies: Array[WaterBody], split: Dictionary) -> void:
 
 
 ## The CPU twin of the skirt shader's fade (shaders/skirt_fade.gdshaderinc skirt_alpha): 1
-## on the map, 0 from `fade` metres out, the distance stretched by `wobble` with the seeded
+## on the map, 0 from `fade` meters out, the distance stretched by `wobble` with the seeded
 ## value noise (TerrainRules.value_noise is the shader's).
 static func skirt_alpha(
 	xz: Vector2, half: Vector2, fade: float, wobble: float, seed_value: int

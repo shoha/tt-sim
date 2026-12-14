@@ -97,7 +97,7 @@ func test_a_map_load_stands_on_the_backdrop_in_the_last_mood() -> void:
 	PaintedBackdrop.last_key = ""
 
 
-func test_a_cancellable_wait_offers_cancel_later_without_moving_the_sheet() -> void:
+func test_a_cancelable_wait_offers_cancel_later_without_moving_the_sheet() -> void:
 	_overlay.show_indeterminate("Opening a room...", true)
 	var cancel := _overlay.cancel_button
 	assert_true(cancel.visible, "laid out from the start, so the sheet does not jump")
@@ -111,9 +111,9 @@ func test_a_cancellable_wait_offers_cancel_later_without_moving_the_sheet() -> v
 	assert_signal_emitted(_overlay, "cancel_requested")
 
 
-## Given its step, a cancellable wait names it in Cancel's band until Cancel is offered, and
+## Given its step, a cancelable wait names it in Cancel's band until Cancel is offered, and
 ## the sheet keeps its height when Cancel takes the band (W4).
-func test_a_cancellable_wait_names_its_step_in_the_cancel_band() -> void:
+func test_a_cancelable_wait_names_its_step_in_the_cancel_band() -> void:
 	_overlay.show_indeterminate("Opening a room...", true, "Asking Steam for a lobby")
 	var cancel := _overlay.cancel_button
 	assert_true(_overlay.status_label.visible)

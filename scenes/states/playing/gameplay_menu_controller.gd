@@ -346,7 +346,7 @@ func _gm_name() -> String:
 	return RoomModel.gm_name(RoomModel.players(NetworkManager.session.summary(), ""))
 
 
-## A plate's token row was pressed: the camera centres on the token and its glow pulses so the
+## A plate's token row was pressed: the camera centers on the token and its glow pulses so the
 ## eye finds it among the others (a second press pulses it again).
 func _on_roster_token_chosen(token: BoardToken) -> void:
 	if not is_instance_valid(token) or not _level_play_controller:
@@ -626,8 +626,8 @@ func _get_camera_ground_position() -> Vector3:
 	if not game_map or not game_map.camera_node or not game_map.world_viewport:
 		return Vector3.ZERO
 
-	# At the eye the centre ray meets the ground at the horizon or never: land ahead of the eye.
-	var eye: Variant = ViewGround.eye_centre(game_map)
+	# At the eye the center ray meets the ground at the horizon or never: land ahead of the eye.
+	var eye: Variant = ViewGround.eye_center(game_map)
 	if eye != null:
 		return _snapped_if_enabled(game_map, eye)
 

@@ -5,7 +5,7 @@ extends RefCounted
 ## fields"). A clumped species whose clump sets `mass` 1 (ScatterPlan.MASS_FIELDS) keeps the
 ## union of its clumps (never the additive sum), its clumps may be ellipses turned per parent,
 ## its tufts grow toward each clump's core into one mound, and each placed row remembers its
-## clump parent, the mass anchor, where the grass shader reads the zone colour so every tuft of
+## clump parent, the mass anchor, where the grass shader reads the zone color so every tuft of
 ## one mass takes one hue. Fewer, larger swathes are dropped whole by the zones the ground draws
 ## (GroundZones, through the entry's zone record: zone_keep, zone_family, zone_core, zone_share,
 ## zone_fill) and kept off the biome's bare openings (`bare`) and back from where the ground
@@ -38,7 +38,7 @@ const SHOULDER_HI := 0.9
 const FILL_RINGS := [0.0, 0.45, 0.85]
 const FILL_SPOKES := 8
 const FILL_CORE_RING := 0.5
-## Slack (metres) over a rule's reach a loaded anchor offset may have (float32 rounding).
+## Slack (meters) over a rule's reach a loaded anchor offset may have (float32 rounding).
 const ANCHOR_SLACK_M := 0.01
 
 
@@ -154,7 +154,7 @@ static func table_of(
 	return table
 
 
-## Asset id -> the reach (metres) of its mass rule, the farthest a row can stand from its parent,
+## Asset id -> the reach (meters) of its mass rule, the farthest a row can stand from its parent,
 ## over the palette biomes `biome_ids`: the parent's largest radius plus the transition, times
 ## the ellipse's long half-axis.
 static func reach_by_asset(
@@ -185,9 +185,9 @@ static func _farthest(offsets: PackedFloat32Array) -> float:
 
 ## Appends a row's scale (x, y, z) to `rows`: `scale` on every axis, except that a mass tuft
 ## (the plan entry's mass_core and mass_core_y: clump core_scale and core_height) grows toward
-## its clump centre by 1 + (core - 1) * (1 - edge^2), its width by mass_core and its height by
+## its clump center by 1 + (core - 1) * (1 - edge^2), its width by mass_core and its height by
 ## mass_core_y, so the core tufts overlap into one mound and the rim ones stay the size of fine
-## cover. `edge` is 0 at the clump centre, 1 at its rim. The height is held at most
+## cover. `edge` is 0 at the clump center, 1 at its rim. The height is held at most
 ## mass_core_y_max (clump core_height_m over the rule's tallest asset), never below the tuft's own
 ## scale, so a mass grows wide and stays low.
 static func append_scale(
@@ -211,7 +211,7 @@ static func append_scale(
 	rows.append(width)
 
 
-## The growth profile over clump edge distance: 1 at the centre, 0 at the rim.
+## The growth profile over clump edge distance: 1 at the center, 0 at the rim.
 static func _dome(edge: float) -> float:
 	var e := clampf(edge, 0.0, 1.0)
 	return 1.0 - e * e
@@ -220,9 +220,9 @@ static func _dome(edge: float) -> float:
 ## Clump membership at (x, z) over `parents` ([x, z, radius, angle] records, or with `stride` 6
 ## ScatterClumps' records, the angle's cosine and sine after it, found once per parent): x = 0..1
 ## (1 inside a parent's radius, smoothly to 0 across the transition), y = the distance to that
-## parent over its reach (0 at the centre, 1 at the outer edge). Additive clumps
+## parent over its reach (0 at the center, 1 at the outer edge). Additive clumps
 ## (ScatterPlan.additive_clumps, never for a mass species) sum every clump over
-## ScatterPlan.CLUMP_SATURATION and take the nearest centre's y. With `stretch` > 1 each clump
+## ScatterPlan.CLUMP_SATURATION and take the nearest center's y. With `stretch` > 1 each clump
 ## is an ellipse of the same area along its parent's angle. The chosen parent goes to ctx.anchor.
 ## A mass's x is then refined by its zone and shoulder keeps (refine_keep), unless `refine` is
 ## false: the generator applies them itself only to a candidate they can still decide.
@@ -299,7 +299,7 @@ static func refined(
 
 ## A mass child's clump edge distance with its core held (clump core_hold, 0..0.95): 0 out to
 ## that share of the reach, then rising to 1 at the rim, so the tufts of a lone swathe grow
-## (append_scale) and shrink (edge_shrink) as at its centre out to near its rim and it reads as
+## (append_scale) and shrink (edge_shrink) as at its center out to near its rim and it reads as
 ## solid as several overlapping ones; unchanged at 0.
 static func held_edge(entry: Dictionary, edge: float) -> float:
 	var hold: float = entry.get("mass_core_hold", 0.0)
@@ -360,7 +360,7 @@ static func zone_rule(clump: Dictionary) -> Dictionary:
 
 ## Whether a mass parent (the candidate at cands[c]) survives its zone: kept with the share
 ## zone_keep of the zone that draws strongest at it, only where that zone's family holds at least
-## zone_core of the drawn colour, and only when its swathe fills (filled). So whole swathes are
+## zone_core of the drawn color, and only when its swathe fills (filled). So whole swathes are
 ## dropped zone by zone (calm ground without thinning any swathe). True without zone fields or a
 ## zone record.
 static func zone_kept(entry: Dictionary, cands: PackedFloat64Array, c: int) -> bool:
@@ -400,9 +400,9 @@ static func zone_share_keep(ctx: Dictionary, entry: Dictionary, x: float, z: flo
 
 ## Whether at least clump zone_fill of a mass parent's swathe at (x, z) stands on ground its zone
 ## family `family` holds at zone_share or more and outside the bare openings (bare_keep a half or
-## more): its centre and FILL_SPOKES points on each of FILL_RINGS over its ellipse (radius_m,
+## more): its center and FILL_SPOKES points on each of FILL_RINGS over its ellipse (radius_m,
 ## stretch, turned as parent_angle turns it, without the jitter). A parent whose swathe a zone
-## edge or a clearing would clip to a few fans is so dropped whole, and one with its centre or an
+## edge or a clearing would clip to a few fans is so dropped whole, and one with its center or an
 ## inner-ring point (rings under FILL_CORE_RING) in a bare opening is dropped outright, so no
 ## swathe's body is cut along a clearing's rim. True without zone_fill.
 static func filled(entry: Dictionary, family: int, x: float, z: float) -> bool:

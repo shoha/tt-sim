@@ -80,8 +80,8 @@ func test_a_press_inside_a_river_finds_it() -> void:
 	assert_eq(TerraRiverMerge.river_at(terra, Vector2(4.0, 3.0), 0.5), -1, "beside it")
 
 
-func test_a_stroke_a_metre_off_still_merges() -> void:
-	# A hand tracing a river meets the bed under the water: its line runs a metre or so off.
+func test_a_stroke_a_meter_off_still_merges() -> void:
+	# A hand tracing a river meets the bed under the water: its line runs a meter or so off.
 	var old := _river(Array(_line(Vector2(0, -20), Vector2(0, 20), 21)))
 	var out := TerraRiverMerge.merge_into(old, _line(Vector2(2.2, -8), Vector2(2.2, 8), 9), 1.5)
 	assert_false(out.is_empty(), "the two bands overlap: one river")

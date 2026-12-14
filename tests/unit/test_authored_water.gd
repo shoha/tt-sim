@@ -133,7 +133,7 @@ func test_margin_never_leaves_the_body_where_the_ground_is_below_its_level() -> 
 		assert_lte(v.x, 12.5, "no water over the low ground outside the river's area")
 
 
-func test_uvs_are_map_normalised() -> void:
+func test_uvs_are_map_normalized() -> void:
 	var doc := _doc()
 	var built := WaterMeshBuilder.build(doc)
 	var vertices: PackedVector3Array = built.arrays[Mesh.ARRAY_VERTEX]

@@ -48,16 +48,16 @@ func test_it_is_deterministic() -> void:
 
 func test_the_dome_slope_grows_from_flat_summit_to_sixty_degrees() -> void:
 	var regions := ProvingGround.layout(_doc)
-	var centre: Vector2 = regions["dome"]["centre"]
+	var center: Vector2 = regions["dome"]["center"]
 	var radius: float = regions["dome"]["radius"]
-	assert_true(_slope_deg(centre) < 3.0, "flat at the summit")
+	assert_true(_slope_deg(center) < 3.0, "flat at the summit")
 	for share in [0.25, 0.5, 0.75]:
 		var expected := ProvingGround.dome_slope_deg(radius * share, radius)
-		var measured := _slope_deg(centre + Vector2(radius * share, 0.0))
+		var measured := _slope_deg(center + Vector2(radius * share, 0.0))
 		assert_almost_eq(measured, expected, 3.0, "slope at %d%% of the radius" % [share * 100])
-	assert_true(_slope_deg(centre + Vector2(radius * 0.96, 0.0)) > 50.0, "steep at the foot")
-	assert_true(_height_at(centre) > 4.0 and _height_at(centre) < 8.0, "about 6 m high")
-	assert_almost_eq(_height_at(centre + Vector2(radius * 1.05, 0.0)), 0.0, 0.2)
+	assert_true(_slope_deg(center + Vector2(radius * 0.96, 0.0)) > 50.0, "steep at the foot")
+	assert_true(_height_at(center) > 4.0 and _height_at(center) < 8.0, "about 6 m high")
+	assert_almost_eq(_height_at(center + Vector2(radius * 1.05, 0.0)), 0.0, 0.2)
 
 
 func test_the_ridge_stands_in_the_north_east() -> void:

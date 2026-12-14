@@ -10,7 +10,7 @@ extends Control
 ## it. Left of the GM's time pebble, the Visuals' other sections as small pebbles (board item 112,
 ## "C": icons at rest, the open or focused one wears its word; the time pebble is Sun); the time
 ## words give way before that row meets the map's name. The camera compass stands under the time
-## pebble (CameraCompass.SHELF_GROUP). Bottom centre,
+## pebble (CameraCompass.SHELF_GROUP). Bottom center,
 ## Tokens (the GM adds a token), Measure, Settings and, for the GM, Events (fire and collapse);
 ## bottom right, Leave (the pause sheet). The HUD only lays out and reports presses; the gameplay
 ## menu wires them. Every pebble keeps one width in every state, so nothing beside it moves.
@@ -261,15 +261,15 @@ func _word_section(_id: StringName) -> void:
 		_place_focus_word()
 
 
-## The focus chip centred under its pebble, kept on the canvas.
+## The focus chip centered under its pebble, kept on the canvas.
 func _place_focus_word() -> void:
 	if _focused_section == null or not focus_word.visible:
 		return
 	var chip := focus_word.get_combined_minimum_size()
 	focus_word.size = chip
 	var pebble := _focused_section
-	var centre := _sections.position.x + pebble.position.x + pebble.size.x * 0.5
-	var x := clampf(roundf(centre - chip.x * 0.5), EDGE, maxf(EDGE, size.x - EDGE - chip.x))
+	var center := _sections.position.x + pebble.position.x + pebble.size.x * 0.5
+	var x := clampf(roundf(center - chip.x * 0.5), EDGE, maxf(EDGE, size.x - EDGE - chip.x))
 	focus_word.position = Vector2(x, _sections.position.y + pebble.size.y + GAP)
 
 
@@ -304,7 +304,7 @@ func _action(node_name: String, word: StringName, icon: String, pressed_signal: 
 	return pebble
 
 
-## Places the corners: the time pebble top right, the actions bottom centre, Leave bottom right;
+## Places the corners: the time pebble top right, the actions bottom center, Leave bottom right;
 ## the plates get the height between the name pebble and the bottom row.
 func _layout() -> void:
 	var canvas := size
@@ -333,12 +333,12 @@ func _layout() -> void:
 	_actions.size = row
 	_actions.position = Vector2(roundf((canvas.x - row.x) * 0.5), canvas.y - EDGE - row.y)
 	if events_card.visible:
-		# Centred over its pebble, kept on the canvas, its foot a gap above the row.
+		# Centered over its pebble, kept on the canvas, its foot a gap above the row.
 		var card := events_card.get_combined_minimum_size()
 		card.y = minf(card.y, canvas.y - EDGE * 2.0 - row.y - GAP)
 		events_card.size = card
-		var centre := _actions.position.x + events_pebble.position.x + events_pebble.size.x * 0.5
-		var x := clampf(roundf(centre - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
+		var center := _actions.position.x + events_pebble.position.x + events_pebble.size.x * 0.5
+		var x := clampf(roundf(center - card.x * 0.5), EDGE, canvas.x - EDGE - card.x)
 		events_card.position = Vector2(x, _actions.position.y - GAP - card.y)
 	var top := EDGE + Pebble.HEIGHT + GAP
 	plates.fit_height(maxf(canvas.y - top - (EDGE + Pebble.HEIGHT + GAP * 2.0), Plate.HEAD_H))

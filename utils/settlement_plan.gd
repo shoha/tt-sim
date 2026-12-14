@@ -89,7 +89,7 @@ static func pin_of(item: Dictionary) -> Dictionary:
 	}
 
 
-## One "slot prop x z yaw scale seed" line per placement (centimetres, milliradians, hundredths):
+## One "slot prop x z yaw scale seed" line per placement (centimeters, milliradians, hundredths):
 ## the text the golden digests hash.
 static func lines_of(items: Array[Dictionary]) -> PackedStringArray:
 	var lines := PackedStringArray()

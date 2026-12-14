@@ -22,7 +22,7 @@ pin tools work there, and authoring is an orbit-only tool (SL2). The decisions a
 | `utils/eye_canopy.gd` | `EyeCanopy` | Pure foliage maths of the eye: near fade, ghost range, eye light, near grass; mirrored in `shaders/wind_foliage_include.gdshaderinc` and `wind_foliage_main.gdshaderinc` |
 | `scenes/states/playing/canopy_fade.gd` | `CanopyFade` | Publishes `canopy_eye` and `eye_grass` (perspective camera) beside the orbit view's fade globals |
 | `utils/eye_rim.gd` | `EyeRim` | Hedgerows and copses past the map edge: the pure plan and the `EyeRim` node |
-| `scenes/terrain/skirt_backdrop.gd` | `SkirtBackdrop` | Fades the skirt and the water to the sky's foot colour; `EYE_HOLD_M` holds the fade at the eye |
+| `scenes/terrain/skirt_backdrop.gd` | `SkirtBackdrop` | Fades the skirt and the water to the sky's foot color; `EYE_HOLD_M` holds the fade at the eye |
 | `scenes/states/playing/eye_glide.gd`, `utils/eye_glide_rig.gd` | `EyeGlide`, `EyeGlideRig` | The glide between the orbit view and the eye: state, frozen-frame veil, and the dolly-zoom maths |
 | `scenes/states/playing/camera_view.gd`, `camera_controller.gd` | `CameraView`, `CameraController` | `enter_street`, `leave_street`, `toggle_street` (V, F9, tilt past home); `leave_eye`; `set_view_mode` |
 | `utils/camera_rig.gd` | `CameraRig` | `is_street_key`, `STREET_PULL_DEG`, `play_hints(street)` (the two hint rows) |
@@ -33,7 +33,7 @@ pin tools work there, and authoring is an orbit-only tool (SL2). The decisions a
 
 ## Model
 
-**Entry and exit.** Entering stands the foot at the ground point under the screen centre and keeps the yaw. The
+**Entry and exit.** Entering stands the foot at the ground point under the screen center and keeps the yaw. The
 orbit camera, holder, yaw pivot and pitch are remembered; leaving puts them back, with any turn made at the eye
 applied about the orbit pivot, so the orbit view returns as it was. At the eye the camera is perspective, near
 0.05, far 600 (`FAR_PLANE`), the holder stands on the foot and the camera sits `EyeRig.eye_height` above it, so
@@ -63,8 +63,8 @@ the authored ground's own body excluded; tokens, grass, scatter and tree crowns 
 interiors. A camera shake from a token drop is added on top of the pose.
 
 **The painted sky and the fog (`EyeSky`, `StreetSkyLook`).** While the eye is the camera the level's Environment
-gets `street_sky.gdshader` and a depth fog whose colour is the biome's foot colour; leaving restores every field.
-Only a flat colour or an HDRI (`PanoramaSkyMaterial`) is stood in for (`EyeSky.can_paint`); a gradient sky is left
+gets `street_sky.gdshader` and a depth fog whose color is the biome's foot color; leaving restores every field.
+Only a flat color or an HDRI (`PanoramaSkyMaterial`) is stood in for (`EyeSky.can_paint`); a gradient sky is left
 alone. The shader returns exactly what it replaces in the cubemap pass, so ambient light and reflections are
 unchanged by construction (the verdict rounds are SK1, SK2 variant B, ES1, ES2). `EyeSky.sync` runs every frame the
 eye is on: it notices a re-applied environment (the Sky pane, presets, weather) and puts the painted sky back. Godot
@@ -72,7 +72,7 @@ eye is on: it notices a re-applied environment (the Sky pane, presets, weather) 
 
 - The look table (`StreetSkyLook.LOOKS`): `default` plus the nine core biomes (`temperate_forest`,
   `birch_woodland`, `boreal_taiga`, `burnt_forest`, `grassland_meadow`, `rocky_badlands`, `savanna`,
-  `wetland_riparian`, `alpine_meadow`). Each look is five colours (zenith, horizon haze, far, near, foot) and
+  `wetland_riparian`, `alpine_meadow`). Each look is five colors (zenith, horizon haze, far, near, foot) and
   numbers (ridge `height_deg`, lattice `noise_seed` and `noise_period`, tree-crown height `teeth_deg`, crowns per
   turn `teeth_freq` and shape `tree_shape`), plus optional extras defaulted in `COMMON` (cloud cover, haze, mist, sun glow, a second cloud
   layer, snow). A biome id carrying a season and variant (`temperate_forest_summer_s1`) finds its look by the longest
@@ -85,21 +85,21 @@ eye is on: it notices a re-applied environment (the Sky pane, presets, weather) 
   large map is hazed toward its far edge, where the ground melts into the ridge foot. `EyeView` sets `sky.reach`
   every frame; the depth is rewritten only when it moved by 0.05 m, so walking does not touch the environment.
   `fog_offset` moves both out by the camera's distance from what it looks at, nonzero only during the glide.
-- The foot colour is also the fog colour and the colour the skirt and the water fade to (`SkirtBackdrop` reads the
+- The foot color is also the fog color and the color the skirt and the water fade to (`SkirtBackdrop` reads the
   shader's `foot_on` and `foot_color`), so grass, skirt, fog and ridge foot are one tone. At the eye the skirt's fade
   holds for `SkirtBackdrop.EYE_HOLD_M` (14 m, the shader's `skirt_hold_m`) past the edge and still ends at
   `skirt_fade_m` (24 m): the ground runs on past the edge and fades near the ridge foot instead of laying a veil
   whose straight boundary follows the edge line. The orbit view's fade is unchanged (hold 0).
 - `tools/eyesky_radiance_probe.gd` proved the lighting equivalence: HDRI base, diffuse, rough metal and mirror
-  spheres 0.0000 mean byte difference against the old sky. A flat-colour level has one difference (its reflection
-  source is the flat colour, diffuse within 1 LSB). A level's own ReflectionProbe is not re-rendered.
+  spheres 0.0000 mean byte difference against the old sky. A flat-color level has one difference (its reflection
+  source is the flat color, diffuse within 1 LSB). A level's own ReflectionProbe is not re-rendered.
 
 **The rim (`EyeRim`).** A new map's cover feathers out over the last 3 to 12 m inside its edge, so the orbit view
 fades out on grass; at the eye that band, the skirt and the sky's foot are an empty plane up to the ridges. The rim
 gives it a middle ground (CQ3, ED1) without touching the orbit view: past the edge, on the skirt, hidden in the
 orbit view. The plan is pure (`EyeRim.plan`): each side is cut into 10 m slots (`SLOT_M`); the map seed picks per
 slot a gap (30 percent), a hedge (35 percent, a loose row of shrubs 2 to 5 m out, 1.8 m apart) or a copse (the
-rest: 2 to 5 trees 4 to 10 m out within 3.5 m of a centre, with 1 to 3 shrubs at their feet). Species come from the
+rest: 2 to 5 trees 4 to 10 m out within 3.5 m of a center, with 1 to 3 shrubs at their feet). Species come from the
 dominant biome by kind, size and role (`EyeRim.species`: large trees; medium bushes; medium tree-form understory,
 the roles in `TREE_FORM_ROLES`). Only bushes make hedges: a row of saplings read as a planted avenue in the taiga and
 the savanna, and a row of snags as fence posts in the burnt forest (card rimbiomes), so a biome without bushes plants
@@ -117,16 +117,16 @@ pass (the fragment's camera within `PASS_TOLERANCE_M` 0.25 of the eye), so shado
 the map scale. The terms:
 
 - Near fade: a leaf card or limb inside 1.2 m is gone, thinned out to 4.0 m, card by card; trunks stay. It does not
-  need a Settings switch (`NEAR_FULL_M`, `NEAR_NONE_M`). (The eye's focus window, the view-centre canopy window
-  centred on the ground the centre ray met, went with the window on 2026-11-16.)
+  need a Settings switch (`NEAR_FULL_M`, `NEAR_NONE_M`). (The eye's focus window, the view-center canopy window
+  centered on the ground the center ray met, went with the window on 2026-11-16.)
 - Ghost range: a token ghost fades from 30 m, gone by 50 m.
 - Eye light (FO1): at street level the crown's underside and far side were near black. In the eye's pass a tree's painted
   card lifts its shade end to 0.3 of its lit tone (`SHADE_FLOOR`), keeps its ambient, and glows warm where the sun
   shines through it toward the eye (`GLOW_START` 0.1 to `GLOW_FULL` 0.85 of the view-ray dot with the sun); bark and
   plain cards gain 0.35 of their albedo. Grass and the orbit view are untouched.
-- Near grass (EG1): a tuft within 9 m (full inside 1.5 m) thins tuft by tuft, takes 18 percent of its own grey, deepens
+- Near grass (EG1): a tuft within 9 m (full inside 1.5 m) thins tuft by tuft, takes 18 percent of its own gray, deepens
   from a cool dark foot to a tip at 0.88, tapers at the tip and steps its value per tuft; warm blades (dry gold,
-  straw) keep their colour and gain a warm foot and a glowing tip. The `eye_grass` global is the map scale at the eye
+  straw) keep their color and gain a warm foot and a glowing tip. The `eye_grass` global is the map scale at the eye
   and 0 otherwise. The constants are in `lighting-and-environment.md` "The eye view's near grass".
 - `test_eye_canopy.gd` holds the GDScript mirror and the shader constants together.
 
@@ -136,7 +136,7 @@ draws the home picture, dropping onto the eye in 1.3 s with `d(q) = (d0 + 3) e^(
 `fov = min(lens, 2 atan(V / 2d))`, while the pitch and height blend onto the eye's over q 0.45 to 1. Companions per
 frame: near 0.05, far `max(600, d + 300)`, `EyeSky.fog_offset = d`. The owner asked for no fog dip in the middle
 (EN2). Each end is a dissolve of a frozen frame (`EyeGlide.freeze_veil`, a window read-back as an `EyeGlideVeil`
-TextureRect under the world viewport layer, 0.25 s): the orbit's grey skirt haze and the eye's foot-coloured fog
+TextureRect under the world viewport layer, 0.25 s): the orbit's gray skirt haze and the eye's foot-colored fog
 differ in one frame, and the switch waits one frame so the veil has been drawn (first glide frame change 15.7 against
 0.2 with the veil). A frame that stalls advances the glide by at most 0.05 s. Any key, pan press, wheel notch,
 compass button or Alt + drag lands the glide at its target pose before it acts. `EyeGlide.allowed()` is false (the
@@ -155,8 +155,8 @@ playing) stays empty. `GameplayMenuController._exit_tree` resets it. The bar's o
 HB2).
 
 **Picking and play tools.** The drag target under a perspective camera is the first ground the cursor ray meets on
-the height field (`ViewGround`); a ray flatter than 6 degrees below the horizon names no ground. "The view centre on
-the ground" (new token landing, the sun ring, the grid's fade centre) is the point 5 m ahead of the eye
+the height field (`ViewGround`); a ray flatter than 6 degrees below the horizon names no ground. "The view center on
+the ground" (new token landing, the sun ring, the grid's fade center) is the point 5 m ahead of the eye
 (`ViewGround.AHEAD_M`). The weather box is 20 m around the eye; overlay lines use `CameraRig.screen_segment` /
 `screen_runs` so nothing behind the eye is drawn. The sun's shadow max distance is fitted to the map from the eye
 (`EyeShadow`).

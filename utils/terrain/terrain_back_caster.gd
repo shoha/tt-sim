@@ -17,7 +17,7 @@ extends RefCounted
 ## but flips every other caster too (a token's shadow thinned): rejected.
 
 const NAME := "BackCaster"
-## The twin's shader: front faces culled, depth only (it is never drawn in a colour pass), the
+## The twin's shader: front faces culled, depth only (it is never drawn in a color pass), the
 ## caster moved a little toward the light so what stands right in front of a face turned from the
 ## sun is inside its shadow (the shader's header). Warmed by PainterWarmup.
 const SHADER := "res://painter/shaders/painter_terrain_caster.gdshader"

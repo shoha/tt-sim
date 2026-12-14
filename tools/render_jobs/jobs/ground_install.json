@@ -110,7 +110,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/terrain_events.gd", "action": "look", "at": "forest", "zoom": 22.0},
   {"op": "wait", "s": 2.0},
   {"op": "call", "script": "res://tools/render_jobs/probes/ground_parity.gd", "action": "freeze"},
-  {"op": "capture", "name": "fire_before", "desc": "play, grassland seed 1234: the densest oaks near the centre before the fire, zoom 22"},
+  {"op": "capture", "name": "fire_before", "desc": "play, grassland seed 1234: the densest oaks near the center before the fire, zoom 22"},
   {"op": "call", "script": "res://tools/render_jobs/probes/ground_parity.gd", "action": "thaw"},
   {"op": "call", "script": "res://tools/render_jobs/probes/terrain_events.gd", "action": "fire", "kind": "fire", "radius": 7.0, "seed": 7},
   {"op": "call", "script": "res://tools/render_jobs/probes/terrain_events.gd", "action": "advance", "s": 4.4},

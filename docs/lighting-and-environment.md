@@ -196,7 +196,7 @@ boosted Godot's (by bisection on sum(level_k x s^(k+1))), so the presets' number
 pane's Glow strength slider keep their effect (its top, 2, was 27 times the glow; it maps to
 1.48, 6.2 times).
 
-**Per-preset wash.** The wide, additive wash lifts and greys a frame more than the old
+**Per-preset wash.** The wide, additive wash lifts and grays a frame more than the old
 screen-blended one per unit of bloom (at the same lift of mean luma it costs about 30 % more
 saturation). `hell` and `ethereal` keep their `glow_bloom` (0.15 and 0.2) and carry
 `glow_bloom_scale` 0.38 and 0.31, calibrated on firefeat_glow's map against the old glow: mean
@@ -239,7 +239,7 @@ about 0.2 ms GPU a frame whatever the frame holds, 0.01-0.05 ms more than the ol
 ## Sky Presets
 
 Sky presets are HDRI panoramas (`PanoramaSkyMaterial`, 1024x512 EXR, VRAM compressed)
-except Night, which stays a procedural gradient. Every entry also carries gradient colours:
+except Night, which stays a procedural gradient. Every entry also carries gradient colors:
 they are the fallback when a panorama cannot load and what headless tests see.
 
 ### Available Sky Presets
@@ -248,7 +248,7 @@ they are the fallback when a panorama cannot load and what headless tests see.
 |--------|------|-------------|
 | `clear_day` | HDRI | Clear midday sky, cool fill, hard shadows |
 | `cloudy` | HDRI | Bright day with scattered clouds, soft fill |
-| `overcast` | HDRI | Flat grey overcast, shadowless and even |
+| `overcast` | HDRI | Flat gray overcast, shadowless and even |
 | `morning` | HDRI | Cool clear dawn, low pale sun |
 | `sunset` | HDRI | Orange sunset with lit clouds, warm fill |
 | `dusk` | HDRI | Blue dusk after sunset, faint warm horizon |
@@ -261,7 +261,7 @@ they are the fallback when a panorama cannot load and what headless tests see.
 When a sky preset is selected:
 
 1. `create_sky_from_preset()` builds a `PanoramaSkyMaterial` from the entry's `panorama` with its
-   `energy` multiplier, or a `ProceduralSkyMaterial` from the gradient colours (also the fallback
+   `energy` multiplier, or a `ProceduralSkyMaterial` from the gradient colors (also the fallback
    when the file is missing, with one warning)
 2. `background_mode` is `BG_SKY`
 3. Sky-sourced ambient and reflections read the panorama
@@ -291,8 +291,8 @@ The special `map_default` preset reuses the `Sky` resource that was extracted fr
 Only while the eye view (V or F9) is the camera, `EyeSky` (`scenes/states/playing/eye_sky.gd`) swaps
 the level's Environment to `shaders/street_sky.gdshader` (a painted gradient, flat cumulus banks
 of a continuous family under a layer of cloudlets, and up to four layered ridges that hide where
-the map ends) and turns on a depth fog scaled to the map (card eyesky2, owner ES2) whose colour
-is the biome's foot colour; leaving restores every field. The ortho and top-down views never see
+the map ends) and turns on a depth fog scaled to the map (card eyesky2, owner ES2) whose color
+is the biome's foot color; leaving restores every field. The ortho and top-down views never see
 any of it. The fog is `StreetSkyLook.fog_range(reach)`: it begins at 0.75 and ends at 1.5 of the
 eye's reach (`map_reach`, the ground distance to the walking area's farthest corner, the same at
 every yaw), and 25 and 85 m are only the floors, with the end at least 60 m past the begin. So
@@ -302,17 +302,17 @@ doc is [systems/eye_view.md](systems/eye_view.md).
 
 - Lighting: the shader returns exactly what it replaces in the cubemap pass
   (`AT_CUBEMAP_PASS`, which fills the radiance map): the HDRI's `texture(source_panorama,
-  SKY_COORDS) * exposure` or the level's flat colour. The visible pass alone paints the sky.
+  SKY_COORDS) * exposure` or the level's flat color. The visible pass alone paints the sky.
   `tools/eyesky_radiance_probe.gd`: HDRI base, diffuse, rough metal and mirror spheres 0.0000 mean
-  byte difference against the old sky (a loud red band proves the probe sees the sky). A flat-colour
+  byte difference against the old sky (a loud red band proves the probe sees the sky). A flat-color
   level has one difference: its global reflection source, black under `BG_COLOR` in a bare scene, is
-  the flat colour under the shader sky (diffuse within 1 LSB). A level's own ReflectionProbe is not
+  the flat color under the shader sky (diffuse within 1 LSB). A level's own ReflectionProbe is not
   re-rendered. Gradient skies (`ProceduralSkyMaterial`) are not swapped.
 - `StreetSkyLook` (`utils/street_sky_look.gd`) holds the per-biome table (zenith, horizon haze,
-  far, near and foot colours, ridge height, noise seed and period, tree-crown height, count and
+  far, near and foot colors, ridge height, noise seed and period, tree-crown height, count and
   shape, and a few extras); a biome id such as `temperate_forest_summer_s1` finds its look by
   prefix, `default` covers the rest, and the map seed shifts the lattice seed. `MapViewFit` names
-  the map's dominant biome. The foot colour is also the fog colour and the colour the ground skirt
+  the map's dominant biome. The foot color is also the fog color and the color the ground skirt
   and water backdrop fade to (`SkirtBackdrop` reads the shader's `foot_on`), so grass, skirt,
   fog and ridge foot are one tone. At the eye the skirt's fade holds for `SkirtBackdrop.EYE_HOLD_M`
   (14 m, the shader's `skirt_hold_m`) past the edge and still ends at `skirt_fade_m` (24 m), so the
@@ -335,7 +335,7 @@ doc is [systems/eye_view.md](systems/eye_view.md).
   45 and 90). The lower bank's thin body tip, tucked just under the higher bank's flat base, was lit:
   the light test (a step up and toward the sun leaving every bank) found open sky under the higher
   bank's flat base. That test now ignores the flat bases (`cloud_s(..., flat_base = false)`), so
-  the space just under a bank is its shadow and the tip stays the cool underside colour. The other
+  the space just under a bank is its shadow and the tip stays the cool underside color. The other
   checked views (savanna, temperate forest and alpine meadow, yaws 225 and 315, pitch 0 and -15)
   are pixel-identical.
 - `EyeView` also owns `sky_custom_fov` 0 at the eye; it reads the Environment from
@@ -345,7 +345,7 @@ doc is [systems/eye_view.md](systems/eye_view.md).
 
 ### The eye view's near grass (2026-11-03, card eyegrass)
 
-From street level a grass tuft a few metres away fills the lower third of the frame as one flat,
+From street level a grass tuft a few meters away fills the lower third of the frame as one flat,
 full-sun slab: neon lime on the meadow, mustard cut-outs with round tips on the savanna. The orbit
 view sees the same tufts from above, small and blended into the turf, and is the reference look.
 So only at the eye, `wind_foliage_main.gdshaderinc` treats every grass tuft (`blade_height > 0`)
@@ -356,15 +356,15 @@ from 9 m, times the map scale):
   nearness keys under 0.7 are gone, 0.7 to 0.85 shrinking; the threshold follows nearness to the
   power 0.7, so it bites earlier mid-range), which shrink into their foot across a band rather than
   pop, so walking reveals the turf between them. Flowers are exempt (below);
-- colour, green blades: 18 percent toward their own grey, a cool dark foot (0.5 to 0.62 of its
+- color, green blades: 18 percent toward their own gray, a cool dark foot (0.5 to 0.62 of its
   value) deepening to a tip at 0.88 of it. Warm blades (red over green in linear albedo: dry gold,
-  straw; a smoothstep on (r - g) / r) keep their colour instead, gaining 5 percent saturation, a
-  warm foot (0.74, 0.6, 0.5) and a glowing tip (1.04, 1.0, 0.86): the savanna's grey-leaning round
+  straw; a smoothstep on (r - g) / r) keep their color instead, gaining 5 percent saturation, a
+  warm foot (0.74, 0.6, 0.5) and a glowing tip (1.04, 1.0, 0.86): the savanna's gray-leaning round
   one read dusty tan (eyegrass round one, owner verdict "warm"). Both get a per-tuft value step of
-  up to 12 percent so neighbouring tufts read as separate soft shapes, not one slab. A darker
-  foreground frames the view the way a painted one does; 45 percent toward grey with the tip at
+  up to 12 percent so neighboring tufts read as separate soft shapes, not one slab. A darker
+  foreground frames the view the way a painted one does; 45 percent toward gray with the tip at
   full value (the first round) turned lime and mustard milky, frost-pale (in linear space the
-  grey of a bright hue is light);
+  gray of a bright hue is light);
 - shape: the tip loses up to half its alpha, so a round painted tip tapers.
 
 The `eye_grass` global (project.godot) is the map scale while the eye view is on and 0 otherwise
@@ -375,16 +375,16 @@ are untouched. `EyeCanopy` mirrors the constants and maths (`GRASS_*`, `grass_ne
 probe switch (`eye_perf.gd` variant key `grass`).
 
 Flowers stay (card eyeflowers, 2026-11-03). A library asset of category `flower` has the wind
-category `grass` (same sway and blade gradient), so the term first thinned and greyed it with the
+category `grass` (same sway and blade gradient), so the term first thinned and grayed it with the
 meadow, which removed the meadow's small bold accents (red tulips in the wetland, white lilies in
 the hamlet). The library catalog's `category` reaches the material as a flag: `BiomeCompiler` writes
 `flower: true` into the palette asset entry (only when true, kept by `PaletteValidator`),
 `PaletteLibrary.resolve` returns it, `AuthoredScatter` and `ScatterGlbUtils.build_scatter` pass it to
 `WindFoliage.apply_material(..., flower)`, which sets the material's `eye_flower` uniform. The
-shader's eye term requires `!eye_flower`, so a flower keeps every instance and its own colour
+shader's eye term requires `!eye_flower`, so a flower keeps every instance and its own color
 (`EyeCanopy.grass_applies`, `tuft_keep`). Not covered: baked structure decor (flower boxes) and
 `AssetStore.instance` meshes, which carry no flag. `eye_perf.gd` variant key `flowers: false` puts
-the old behaviour back for an A/B, and its `flowers` action counts the near flowers.
+the old behavior back for an A/B, and its `flowers` action counts the near flowers.
 
 ### Curating a sky
 
@@ -393,7 +393,7 @@ the old behaviour back for an A/B, and its `flowers` action counts the near flow
    then `godot --headless --import --path .`.
 3. Paste the printed entry into `SKY_PRESETS`.
 4. Add the tile to `SkyPane.SKY_TILES`.
-5. Add the licence row in `THIRD_PARTY_LICENSES.md`.
+5. Add the license row in `THIRD_PARTY_LICENSES.md`.
 6. Run `test_skies_manifest` and `test_environment_presets_skies`.
 
 The curation tool measures a panorama's azimuth as the brightest column over the top 45 percent of
@@ -456,10 +456,10 @@ the GLB's own extras (or none).
 
 The same extras set the backdrop (`tt_background_color`, read by
 `GlbUtils.extract_lighting_config()` into `background_color` with `background_mode` =
-colour): a soft blue-grey haze `(0.56, 0.61, 0.67)` instead of the default 0.3 grey. The
-orthographic camera sees any backdrop as one flat colour, and AuthoredTerrain's ground skirt
+color): a soft blue-gray haze `(0.56, 0.61, 0.67)` instead of the default 0.3 gray. The
+orthographic camera sees any backdrop as one flat color, and AuthoredTerrain's ground skirt
 fades the map into it by alpha, so a zoomed-out map reads as a diorama in mist rather than a
-cut rectangle on grey (chosen by eye in T7 against paper, slate and moss candidates). A
+cut rectangle on gray (chosen by eye in T7 against paper, slate and moss candidates). A
 preset or override that sets its own background still wins, and the skirt fades into
 whatever that is.
 
@@ -469,18 +469,18 @@ precise conversion -- tune further with the in-game edit panel if it looks off.
 ### SDFGI banding under the orthographic camera (2026-09-21)
 
 Horizontal bands of lighter and darker ground across the screen, most obvious on large
-flat areas and changing scale as you zoom, are **SDFGI cascade boundaries**. Not colour
+flat areas and changing scale as you zoom, are **SDFGI cascade boundaries**. Not color
 banding, not shadows, not post-processing. Confirmed on the Deciduous map by toggling
 `env.sdfgi_enabled` at runtime in both directions with the sun, shadows, fog, SSAO and the
 lo-fi shader all off.
 
-Why it reads as depth-aligned bands: SDFGI uses four nested cascades centred on the camera
+Why it reads as depth-aligned bands: SDFGI uses four nested cascades centered on the camera
 (`sdfgi_cascade0_distance` 12.8 doubling to `sdfgi_max_distance` 204.8, `min_cell_size`
 0.2), so GI resolution steps at every boundary. Under the 45-degree isometric camera,
 surfaces at constant camera depth project to horizontal screen lines, and the view spans
 more world units than cascade 0 covers, so several boundaries are on screen at once. Zoom
 changes `camera.size`, and `_update_camera_offset()` scales the camera distance with it, so
-the cascades re-centre and the band spacing shifts. SDFGI targets perspective cameras in
+the cascades re-center and the band spacing shifts. SDFGI targets perspective cameras in
 large dynamic scenes; it is a poor fit for this camera.
 
 `Constants.RENDERING_TOGGLES_DEFAULTS["sdfgi_enabled"]` is **false**, but
@@ -495,7 +495,7 @@ Two findings from the same investigation:
   which glTF leaves at 1.0 as a multiplier. A pure metal has no diffuse lobe, so with no
   sun, no sky and no GI there was nothing to reflect. The foliage looked lit because
   `wind_foliage.gdshader` samples the real ORM (metallic about 0). Fixed by copying the
-  ORM; the lit plants were the correct behaviour. Also measured:
+  ORM; the lit plants were the correct behavior. Also measured:
   `ambient_light_sky_contribution` sits at 1.0 even with `ambient_light_source = COLOR`
   and no sky, and ambient still reaches surfaces normally.
 - **Baked terrain AO is healthy and is ruled out** as a cause of dark ground: a fresh
@@ -503,7 +503,7 @@ Two findings from the same investigation:
   occluders, and the shipped `Terrain_ORM` in `map.glb` has AO mean 254.85/255 with
   metallic exactly 0. Measurement trap that produced the wrong conclusion first: in glTF
   `occlusionTexture.index` is a **texture** index, not an image index. Resolve it through
-  `textures[i].source` before decoding, or you analyse an unrelated image (here a
+  `textures[i].source` before decoding, or you analyze an unrelated image (here a
   pine-leaf alpha atlas whose dark texels looked convincingly like a broken AO bake).
 
 ### Baked Foliage AO and Texture Packing (2026-09-16)
@@ -555,7 +555,7 @@ diffing against the new texture gives a mean absolute error of 0.0017 (fallen le
 0.0031 (ferns) and 0.0004 (grass) per channel; a control that degrades the *new* texture
 back to the old crop's pixel budget and diffs the same way scores 0.0009, 0.0033 and
 0.0003. The new textures are, to within that noise, upscales of what the old ones already
-carried. So the packing is worth keeping for correct mip behaviour and for not shipping
+carried. So the packing is worth keeping for correct mip behavior and for not shipping
 a texture that is 99% dilation padding, but it is not a resolution win on this library,
 and the source atlas -- not the bake -- is where the remaining detail budget is. (The
 source atlas's own resolution was not inspected, so which of the two limits binds here is
@@ -602,7 +602,7 @@ layout that leaves [0, 1].
 The leaf albedo brightened on all three trees, including `FP_Tree_B_002` whose UV layout
 and alpha histogram did not change at all. A follow-up probe over the exported Sandy
 Clearing GLB textures (mean over opaque texels, sRGB PNG values as stored) pins this down
-to a colourspace bug, not the packing:
+to a colorspace bug, not the packing:
 
 | species / surface | yesterday (float-EXR catalog) | today (8-bit catalog) |
 | --- | --- | --- |
@@ -617,7 +617,7 @@ in an sRGB-interpreted file, so every material the catalog actually baked (the c
 Geoscatter leaf/grass shaders) rendered one gamma too dark since the catalog was first
 built, while pass-through simple materials like bark -- never touched by the baker -- were
 right all along. The 8-bit path is the correct one: terrain-paint's own probe
-(`engine/baking.py`, `_to_byte_image` docstring) shows a 0.6 base colour baking to 0.784
+(`engine/baking.py`, `_to_byte_image` docstring) shows a 0.6 base color baking to 0.784
 display-encoded, which Godot decodes back to about 0.58 linear -- consistent, not a second
 bug. The likely mechanism (not proven) is the old float image being packed as OpenEXR, a
 linear container, and re-read as linear-tagged data, so the exporter wrote it out without
@@ -798,7 +798,7 @@ independent layers.
   defaults to High for a player with no saved choice; project.godot's
   `directional_shadow/soft_shadow_filter_quality` is 4 to match, since a fresh
   install never reaches the settings code. Every tier from Hard and Very Low to
-  Ultra stays in the menu and a saved choice is always honoured
+  Ultra stays in the menu and a saved choice is always honored
   (`SettingsMenu.saved_shadow_quality`). Godot rotates its soft-shadow taps per
   pixel and, with no TAA, nothing averages them, so Very Low and Low read as a
   fine diagonal hatch across every penumbra and on shaded grass cards (the
@@ -959,11 +959,11 @@ pane class names and signal wiring.
 | Darkness | `PropertyRow` | 0 to 1 |
 | Time of Day | `PropertyRow`, formatted "14:30" | 0 to 24, with sunrise/noon/sunset ticks; that it regenerates rather than nudges is conveyed by its tooltip plus the "Back to generated" button |
 
-`SunGizmoTool` draws a compass ring on the ground at the view centre when
+`SunGizmoTool` draws a compass ring on the ground at the view center when
 "Aim Sun" is active. The mapping is done in **world space on the Y=0 ground
 plane**, not in screen pixels: the pointer ray is intersected with the ground
-and the offset from the ring centre is measured there. Direction around the
-ring sets Azimuth and distance from the centre sets Elevation (centre = 90,
+and the offset from the ring center is measured there. Direction around the
+ring sets Azimuth and distance from the center sets Elevation (center = 90,
 overhead; rim = 0, horizon, with the rim at `RING_RADIUS_WORLD` = 4.5 world
 units). The handle sits along the light's ground travel direction
 `(-sin A, 0, -cos A)`, so the handle points the way the shadows fall. The ring
@@ -1404,7 +1404,7 @@ every number comes from the `Wind` autoload through the pure functions of `utils
 (`WindParticles`), and rain and snow follow it whether or not the Wind tile is on.
 
 - **Sampling.** At most every 0.1 s (`WindParticles.UPDATE_INTERVAL`) `WeatherRenderer._process` samples
-  `Wind.wind_at` at the view centre (so the gust field leans the rain harder as a front passes and
+  `Wind.wind_at` at the view center (so the gust field leans the rain harder as a front passes and
   relaxes it in a lull), multiplies by `Wind.motion_scale()`, smooths it (0.4 s exponential) and writes
   the three process materials only if the smoothed wind moved more than 0.15 m/s (or the gust
   factor 0.04). Nothing runs per particle; a steady wind makes no writes. One sample drives the
@@ -1418,7 +1418,7 @@ every number comes from the `Wind` autoload through the pure functions of `utils
   turns into a drift of about that speed; gravity eases by up to 30 percent at 14 m/s;
   `turbulence_noise_strength = 1 + 2.5 * gust_amp * local_gust * clamp(speed / 14, 0, 1)`, and the
   noise field slides along the wind (`0.03 * speed`) for a gentle swirl.
-- **Streaks.** Direction is the wind's, speed `2 + 0.6 * speed`, colour alpha 0.28..0.52 with the
+- **Streaks.** Direction is the wind's, speed `2 + 0.6 * speed`, color alpha 0.28..0.52 with the
   local gust. The Wind tile sets how many show (amount ratio 0.2 at the lowest setting to 1); at
   calm (intensity 0) none do.
 - **Reduce-motion and the player's wind motion.** The sample is scaled by the motion scale, so lean,

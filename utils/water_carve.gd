@@ -73,7 +73,7 @@ extends RefCounted
 ## Ponds. A basin in the painted area (pond_goals()): the cross-section on the signed
 ## distance to the edge of the area (DistanceField), with a gently shelving beach at the
 ## waterline (pond_section(), P4-4) and the bed a little deeper toward the middle
-## (POND_CENTRE_EXTRA), so it reads as a bowl with a soft shore. Its banks outside the painted
+## (POND_CENTER_EXTRA), so it reads as a bowl with a soft shore. Its banks outside the painted
 ## area yield to an existing river's bed, banks and crown (_yield_to_rivers()), so a pond dug
 ## beside a stream never takes the ground that holds the stream's water.
 
@@ -81,7 +81,7 @@ extends RefCounted
 ## (rise over run). Ankle water wades in over a 1:4 shore; deep water shelves at 1:1.5.
 const SHORE_SLOPE: Array[float] = [0.25, 0.4, 0.65]
 const BANK_SLOPE: Array[float] = [0.33, 0.45, 0.6]
-## Rounding of the crease at the toe of the shore (metres of height over which the two sides
+## Rounding of the crease at the toe of the shore (meters of height over which the two sides
 ## blend) and the cut over which the top of the bank eases in (blend_with_ground).
 const TOE_SOFT_M := 0.25
 const TOP_SOFT_M := 0.3
@@ -101,7 +101,7 @@ const RIFFLE_SLOPE := 0.3
 ## A fall's crest sits this far under the upper level at the most (fall_crest_depth(): the
 ## channel's own depth when that is less). A crest only CREST_M deep let the top-of-bank
 ## easing (blend_with_ground) leave the sill at the ground's height, so the wetted width at the
-## lip was 50 to 80 percent of the channel's and the pool above ended a few decimetres short of
+## lip was 50 to 80 percent of the channel's and the pool above ended a few decimeters short of
 ## it in a notch (card painter-fall-lip).
 const FALL_CREST_DEPTH_M := 0.12
 ## A fall's lip (fall_profile()): how far below the crest the face begins and over what
@@ -123,8 +123,8 @@ const FALL_BANK_REACH_M := 4.0
 ## level, and the water funnelled over its last
 ## 0.7 m to 56 percent of the channel at the lip.
 const FALL_CREST_TOE_SOFT_M := 0.04
-## How high a small step's crest rises over the bed per metre of drop (step_shape()), the
-## pool tail's mean slope up to the crest, and the taper at a river's ends per metre of depth;
+## How high a small step's crest rises over the bed per meter of drop (step_shape()), the
+## pool tail's mean slope up to the crest, and the taper at a river's ends per meter of depth;
 ## lengths clamped.
 const CREST_RISE_PER_DROP := 3.0
 const POOL_TAIL_SLOPE := 0.25
@@ -139,15 +139,15 @@ const HEAD_PER_WIDTH := 2.2
 const HEAD_DEPTH_M := 0.14
 ## A pond's beach (pond_section()): the ground's slope at the waterline, how far it runs
 ## above and below it before the bank and shore slopes take over, and the rounding of the
-## underwater brink (metres of height, smooth_min()).
+## underwater brink (meters of height, smooth_min()).
 const BEACH_SLOPE := 0.12
 const BEACH_UP_M := 1.0
 const BEACH_DOWN_M := 0.6
 const BEACH_BRINK_M := 0.12
 ## A pond's bed deepens by this share of its depth toward the middle, over 4 m past the
 ## shore's toe.
-const POND_CENTRE_EXTRA := 0.25
-const POND_CENTRE_RUN_M := 4.0
+const POND_CENTER_EXTRA := 0.25
+const POND_CENTER_RUN_M := 4.0
 ## The half-width of the box mean (two passes) that rounds a pond's shoreline, and how far
 ## above the level the ground outside the painted area stays at the least.
 const POND_EDGE_SMOOTH_M := 0.5
@@ -163,12 +163,12 @@ const SUBMERGED_MARGIN_M := 0.05
 const BLOCKING_SHARE := 0.5
 ## A cut through a rise (card painter-water-cut; cut_stations(), docs/systems/water_field.md
 ## "A river cuts through a rise"): the rise the
-## centreline's ground stands over the lowest ground upstream of it, where the banks begin to
+## centerline's ground stands over the lowest ground upstream of it, where the banks begin to
 ## steepen (CUT_FROM_M: under it the carve is the ordinary one, bit for bit) and where they are
 ## the cut's own (CUT_FULL_M); the cut bank's slope (rise over run, 48 degrees: past the cliff
 ## rule's start, so a deep cut's sides are part rock); how far along the course a rise's share
 ## spreads (an oblique wall is broken through, not shaved); how far a bank wanders in and out
-## (metres across, two octaves of the map's value noise, CUT_NOISE_SCALE_M the broad one's cell;
+## (meters across, two octaves of the map's value noise, CUT_NOISE_SCALE_M the broad one's cell;
 ## in full from a cut share of CUT_WANDER_SHARE and from CUT_WANDER_IN_M past the waterline, which
 ## itself stays the channel's) and the furthest a cut's bank may reach (a rise of about 13 m; past
 ## it the bank ends in the fade's steeper wall).
@@ -201,12 +201,12 @@ static func smooth_max(a: float, b: float, k: float) -> float:
 	return -smooth_min(-a, -b, k)
 
 
-## The end taper length for `depth` metres of water.
+## The end taper length for `depth` meters of water.
 static func pool_tail(depth: float) -> float:
 	return clampf(depth * POOL_TAIL_PER_DEPTH, POOL_TAIL_MIN_M, POOL_TAIL_MAX_M)
 
 
-## The share of its half-width `half_width` a channel keeps `s` metres from a tapered end
+## The share of its half-width `half_width` a channel keeps `s` meters from a tapered end
 ## (P4-4, a rounded head): a quarter ellipse, sqrt(t (2 - t)) for t = s / length, so the
 ## waterline closes round the end instead of stopping in a straight line across the channel
 ## where the bed taper (pool_tail()) brings the bed up to the level. The head is as long as
@@ -225,7 +225,7 @@ static func head_shape(s: float, length: float) -> float:
 
 ## The cross-section of a pond basin at edge offset `e` (a soft beach, P4-4): like section()
 ## with no narrowing, except that within BEACH_UP_M above the waterline and BEACH_DOWN_M
-## below it the ground runs at BEACH_SLOPE, so the water meets its shore over a metre or so
+## below it the ground runs at BEACH_SLOPE, so the water meets its shore over a meter or so
 ## of gently shelving ground (the shader's shallows and foam draw a soft line there) instead
 ## of at a crisp bank the freeboard left standing over the water. Past the underwater beach
 ## the class's shore slope takes over through a rounded brink (BEACH_BRINK_M): a kink there,
@@ -267,13 +267,13 @@ static func riffle_length(upper: float, lower: float, depth: float) -> float:
 	return step_shape(upper, lower, depth).z
 
 
-## How far under the upper level a fall's crest sits over a channel `depth` metres deep: that
+## How far under the upper level a fall's crest sits over a channel `depth` meters deep: that
 ## depth, at least CREST_M's 5 cm and at most FALL_CREST_DEPTH_M. Pure.
 static func fall_crest_depth(depth: float) -> float:
 	return clampf(depth, -CREST_M, maxf(FALL_CREST_DEPTH_M, -CREST_M))
 
 
-## The horizontal run of a fall's face profile (fall_profile()) losing `drop` metres: the
+## The horizontal run of a fall's face profile (fall_profile()) losing `drop` meters: the
 ## soft profile's tent on both sides, the lip's width and the face at the tier angle.
 static func fall_run(drop: float) -> float:
 	var lip := minf(FALL_LIP_M, drop * HeightBrush.TIER_LIP_SHARE)
@@ -282,7 +282,7 @@ static func fall_run(drop: float) -> float:
 	)
 
 
-## How far a fall's face has dropped `x` metres past its lip, of `drop` in all (see the
+## How far a fall's face has dropped `x` meters past its lip, of `drop` in all (see the
 ## header): HeightBrush.soft_tier_offset upside down, with the harder lip FALL_LIP_M over
 ## FALL_LIP_WIDTH_M, the tier face angle (HeightBrush.TIER_FACE_DEG) and the same
 ## TIER_SOFTEN_M tent. Exactly 0 at and before the lip (x <= 0: the crest), exactly `drop`
@@ -297,7 +297,7 @@ static func fall_profile(x: float, drop: float) -> float:
 	return drop - HeightBrush.soft_tier_offset(top - x, drop, lip, face, FALL_LIP_WIDTH_M)
 
 
-## How far past its lip the carved face of a fall of `drop` metres into water `depth` deep
+## How far past its lip the carved face of a fall of `drop` meters into water `depth` deep
 ## runs before the plunge bed (fall_shape()): fall_run() of the rise from the crest
 ## (fall_crest_depth() under the upper level) to the plunge bed (WaterFalls.plunge_depth()
 ## under the lower bed).
@@ -308,7 +308,7 @@ static func fall_foot(drop: float, depth: float) -> float:
 
 
 ## How much of a fall's side-wall rule (FALL_BANK_SLOPE, FALL_BANK_REACH_M; see the header)
-## applies `x` metres past the lip of a fall of `drop` metres into water `depth` deep: 1 down
+## applies `x` meters past the lip of a fall of `drop` meters into water `depth` deep: 1 down
 ## the face to its foot (fall_foot()), then fading to 0 over WaterFalls.plunge_length() with
 ## the plunge pool's basin, so the rock bowl at the foot opens into the pool's ordinary banks.
 ## The fade in over the pool tail above the lip is bed_line()'s.
@@ -317,7 +317,7 @@ static func fall_gorge(x: float, drop: float, depth: float) -> float:
 	return 1.0 - smoothstep(foot, foot + WaterFalls.plunge_length(drop), x)
 
 
-## Vector2(bank level, bed height) `x` metres past the lip of a fall from level `upper` into
+## Vector2(bank level, bed height) `x` meters past the lip of a fall from level `upper` into
 ## level `lower` at `depth` (see the header). The bed follows fall_profile() from the crest
 ## (upper less fall_crest_depth()) down to the plunge bed (the lower bed less
 ## WaterFalls.plunge_depth()) at the profile's foot (fall_foot()), then rises back to the
@@ -512,13 +512,13 @@ static func river_goals(
 ## The cut of a stroke through the rises on its line (card painter-water-cut; `profile` the
 ## stroke's, `start` the ground before its carve), or {} when it crosses none: the carve is then
 ## the ordinary one. A station every CUT_STATION_M of arc length holds the rise there: how far the
-## centreline's ground stands over the lowest ground upstream of it (water cannot climb, so the
+## centerline's ground stands over the lowest ground upstream of it (water cannot climb, so the
 ## channel is cut that deep) and over the bank level; ground that only descends, a fall's face
 ## and a steady slope's reaches have none. {"share" (0..1 per station, CUT_FROM_M to CUT_FULL_M
 ## of rise, spread CUT_SPREAD_M along the course with a linear fall-off), "reach" (per station,
 ## how far past the waterline the cut's banks reach: the rise over the cut's slope, plus the
 ## wander and the fade, BANK_REACH_M at the least and CUT_REACH_MAX_M at the most), "furthest"
-## (the largest reach), "deepest" (the largest rise, metres)}.
+## (the largest reach), "deepest" (the largest rise, meters)}.
 static func cut_stations(
 	doc: MapDocument, profile: RiverProfile, start: PackedFloat32Array
 ) -> Dictionary:
@@ -643,8 +643,8 @@ static func pond_goals(doc: MapDocument, body: WaterBody, start: PackedFloat32Ar
 			var e := edge[k]
 			if e >= BANK_REACH_M:
 				continue
-			var centre := smoothstep(toe, toe + POND_CENTRE_RUN_M, -e)
-			var bed := level - depth * (1.0 + POND_CENTRE_EXTRA * centre)
+			var center := smoothstep(toe, toe + POND_CENTER_RUN_M, -e)
+			var bed := level - depth * (1.0 + POND_CENTER_EXTRA * center)
 			var ground := start[(rect.position.y + j) * columns + rect.position.x + i]
 			var basin := pond_section(e, level, bed, body.depth)
 			var goal := blend_with_ground(basin, ground, e)

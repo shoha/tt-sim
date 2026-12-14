@@ -42,7 +42,7 @@ signal value_changed(new_value: float)
 		allow_lesser = v
 		_sync_properties()
 
-## Forwarded to both the slider and the spin box. Lets callers grey out the
+## Forwarded to both the slider and the spin box. Lets callers gray out the
 ## whole control (e.g. shadow softness/darkness when shadows are disabled)
 ## without reaching into its children.
 @export var editable: bool = true:

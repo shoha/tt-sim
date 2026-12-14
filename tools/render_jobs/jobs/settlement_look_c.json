@@ -39,6 +39,6 @@
   {"op": "settle"},
   {"op": "capture", "name": "05_hill_close", "desc": "Hillside street, props on the slope, very close"},
   {"op": "call", "script": "res://tools/render_jobs/probes/settlements.gd", "action": "report"},
-  {"op": "index", "title": "Settlement look C", "intro": "Clearance, scale, colour and slopes"}
+  {"op": "index", "title": "Settlement look C", "intro": "Clearance, scale, color and slopes"}
  ]
 }

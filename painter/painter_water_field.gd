@@ -71,7 +71,7 @@ const MARGIN_M := 0.5
 ## buried rings read the ground up to a few samples out).
 const GROUND_REACH := 8
 ## The lowest depth the textures hold: a buried or dry sample must not drag a bicubic fetch of the
-## waterline down by metres.
+## waterline down by meters.
 const DEPTH_FLOOR := -0.3
 ## The most frames a ground edit near water waits for its flush while edits keep coming (a stroke
 ## beside water redoes the field every FLUSH_WAIT frames, not every frame).
@@ -832,7 +832,7 @@ static func _run_source_job(job: Dictionary, out: Dictionary) -> void:
 	out["tiles"] = tiles
 	out["built"] = WaterFieldNative.mesh_tiles(WaterFieldNative.instance(), src.field, tiles)
 	var t2 := Time.get_ticks_usec()
-	# A band: the rows the change reaches, a row more for the ghosts' patched neighbours.
+	# A band: the rows the change reaches, a row more for the ghosts' patched neighbors.
 	var band := reach.grow(1) if job.get("band", false) else Rect2i()
 	out["images"] = PainterWaterPack.pack(src.field, DEPTH_FLOOR, band)
 	PainterWaterArrival.restore(src.field, saved)

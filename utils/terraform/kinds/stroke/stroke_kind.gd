@@ -1,6 +1,6 @@
 extends RefCounted
 ## The sculpt stroke (built-in kind 3): dabs [cx, cz, radius, strength, mode], mode 0 raise, 1
-## lower, 2 smooth. Raise and lower add (1 - d^2 / r^2)^2 * strength (metres) to the composed
+## lower, 2 smooth. Raise and lower add (1 - d^2 / r^2)^2 * strength (meters) to the composed
 ## height; smooth adds it (seconds of exposure) to the weight the smooth stage reads. A held stroke
 ## appends dabs, capsule_dabs() per frame. Kernel: native/src/kinds/terra_kind_stroke.cpp.
 
@@ -25,7 +25,7 @@ const SMOOTH := 2
 
 ## The dabs of one held frame, HeightStroke.dab's capsule from `from` to `to` (world XZ) of
 ## `radius` with `seconds` of exposure, as point dabs at most radius / 4 apart
-## (Layout.capsule_points): raise and lower carry HeightBrush.raise_speed(radius) x seconds metres,
+## (Layout.capsule_points): raise and lower carry HeightBrush.raise_speed(radius) x seconds meters,
 ## smooth the seconds (the smooth stage approaches the local mean by 1 - exp(-4 x exposure), as
 ## HeightBrush SMOOTH), each times its share.
 static func capsule_dabs(

@@ -77,9 +77,9 @@ var _active_toasts: Array[Control] = []
 @onready var toast_vbox: VBoxContainer = %VBoxContainer
 
 
-## The toasts stand on the centre line of the board the open drawers leave free, the line the
-## input hint bar centres on (InputHints.on_drawers_moved), so the two never disagree: with a
-## drawer open both sit beside it, with none both sit on the viewport's centre.
+## The toasts stand on the center line of the board the open drawers leave free, the line the
+## input hint bar centers on (InputHints.on_drawers_moved), so the two never disagree: with a
+## drawer open both sit beside it, with none both sit on the viewport's center.
 func _process(_delta: float) -> void:
 	if _active_toasts.is_empty():
 		return
@@ -87,7 +87,7 @@ func _process(_delta: float) -> void:
 	var span := DrawerContainer.free_span(viewport)
 	var rect := viewport.get_visible_rect()
 	# The full-rect container is narrowed to the span by its offsets (a real layout, so the
-	# Put back button's clicks land where it is drawn); the column centres in what is left.
+	# Put back button's clicks land where it is drawn); the column centers in what is left.
 	var margin := toast_vbox.get_parent() as Control
 	margin.offset_left = span.x - rect.position.x
 	margin.offset_right = span.y - rect.end.x
@@ -275,7 +275,7 @@ func _create_toast(message: String, type: ToastType, icon: String = "") -> Contr
 	var panel = PanelContainer.new()
 	panel.theme_type_variation = &"Toast"
 	panel.custom_minimum_size = Vector2(WIDTH, 0)
-	# The column is as wide as its widest toast (the box shrinks to it, centred) and each
+	# The column is as wide as its widest toast (the box shrinks to it, centered) and each
 	# toast fills it, so a stack's edges align instead of stepping in and out.
 	panel.size_flags_horizontal = Control.SIZE_FILL
 

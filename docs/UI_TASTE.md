@@ -1,9 +1,9 @@
 # UI taste
 
-The standard tt-sim's interface is judged against: rules with ids (C colour, T type, S
+The standard tt-sim's interface is judged against: rules with ids (C color, T type, S
 spacing, M motion, I interaction, W writing, G game) that makers, the critic and the audits
 cite the same way, then the user's verdicts, which outrank every rule. The reference is the
-suite's: painterly and luminous (Studio Ghibli backgrounds), never grey or muddy, with Tiny
+suite's: painterly and luminous (Studio Ghibli backgrounds), never gray or muddy, with Tiny
 Glade's calm. Token names (paper, glass, ink, chalk, persimmon, lake, madder, moss) are the
 Painted Table tokens of the 2026-10-09 theme recommendation, defined in `ThemeColors` and built
 into the paper and glass themes by `themes/painted_theme_base.gd`. Sizes are 1080p virtual px.
@@ -14,15 +14,15 @@ Some rules and review methods here are adapted from Impeccable by Paul Bakaus
 **Tools.** Makers cite rule ids per surface they change. `tools/render_jobs/jobs/ui_tour.json`
 captures every top screen at 1280x720 and 1920x1080; the `tt-sim-ui-critic` agent judges
 those captures against this file before the coordinator and the user. The GUT test
-`tests/unit/test_ui_theme_bypass.gd` counts colour literals, theme overrides and literal font
+`tests/unit/test_ui_theme_bypass.gd` counts color literals, theme overrides and literal font
 sizes per file against `tests/ui_bypass_baseline.json`, and a count may only fall.
 
-## Colour
+## Color
 
 - **C1** One role table. `ThemeColors` holds the roles; the paper and glass themes remap them.
   A `Color(` literal in a UI scene or script is a finding unless it reads a role (3D materials
   and gizmos are exempt).
-- **C2** Solid text colours. Secondary text uses its own solid role (`ink_soft`,
+- **C2** Solid text colors. Secondary text uses its own solid role (`ink_soft`,
   `chalk_soft`), never a dimmed `TEXT` or a `modulate` alpha. Glass is the one translucent
   material; its text pairs are checked over white and over the darkest map.
 - **C3** Tinted neutrals are mandatory (stricter than Impeccable, which makes them optional):
@@ -43,7 +43,7 @@ sizes per file against `tests/ui_bypass_baseline.json`, and a count may only fal
   live (the hollow Apply's faint rim is 1.87:1 by design, its words 8:1). On the desk's wood the
   words sit on a paper plate (Pebble.on_desk), since the grain under a hollow pebble drops them
   below 4.5:1.
-- **C7** Colour is never the only cue: HP, download state, the GM badge and danger each also
+- **C7** Color is never the only cue: HP, download state, the GM badge and danger each also
   carry an icon or a word.
 - **C8** Ramps are built in OKLCH (`Color.from_ok_hsl`, name to confirm in a probe): hover and
   press steps lower lightness at the same hue and trim saturation near white and black, which
@@ -102,7 +102,7 @@ sizes per file against `tests/ui_bypass_baseline.json`, and a count may only fal
 - **M4** Stagger only what reads as a list, skip spacers, cap the whole entrance near 0.35 s;
   nothing staggers on a surface opened often (pause).
 - **M5** Reduce motion is fewer and gentler, not none: it removes lift, drift, seam travel and
-  stagger and keeps fades and press colour.
+  stagger and keeps fades and press color.
 - **M6** Loops stop when covered or hidden; no idle `_process` in UI; a killed entrance tween
   snaps to its visible end.
 - **M7** Spectacle belongs to the board (a bridge falling, fire spreading); the UI around it
@@ -141,10 +141,10 @@ sizes per file against `tests/ui_bypass_baseline.json`, and a count may only fal
 
 ## Anti-patterns
 
-**Apply as written.** Pure black and pure grey. Grey text on colour. Bounce and elastic
+**Apply as written.** Pure black and pure gray. Gray text on color. Bounce and elastic
 easing. Gradient text. Nested cards; cards for items that are not equivalent. Text glyphs or
 emoji as icons ("+ Add Token", toast "! X i"). Hard offset shadows. A modal where nothing needs
-interrupting. Accents scattered with no role; the primary colour spent on decoration. Colour as
+interrupting. Accents scattered with no role; the primary color spent on decoration. Color as
 the only cue. Animated layout properties. Generic labels and vague calls to action. Everything
 at equal weight. Status-chip soup. One-off spacing. Content hidden in its default state.
 Stacked translucent layers. Staggering everything. Celebrating ordinary clicks; faked
@@ -187,15 +187,15 @@ use it).
 | G11 | UI covering the thing it acts on | the token menu covers its token |
 | G12 | UI brighter or busier than the board in play | the board must stay the brightest thing |
 | G13 | A modal or full-screen notice for a table event peers did not choose | bridge collapse, fire, a forest falling: a glass chip, and the world shows it |
-| G14 | Host-only truth shown as if shared | GM-only download progress or pending edits, unlabelled |
+| G14 | Host-only truth shown as if shared | GM-only download progress or pending edits, unlabeled |
 
 ## 2026-11-15 foundation pass (card ui-painted-theme)
 
-Written after the owner asked for the UI to match the painterly look, with colour and motion
+Written after the owner asked for the UI to match the painterly look, with color and motion
 chosen on good UX principles. The audit found the Painted Table already is that language (warm
 paper, ink, persimmon and lake over a sky gradient, plum glass in play; the 2026-11-09 painter
 frames agree with it: teal conifers, lime birch, lilac rock, cream stone), so the pass fixes
-what was measurably wrong and centralises the rest. It changes no owner verdict.
+what was measurably wrong and centralizes the rest. It changes no owner verdict.
 
 - **Decision: one theme, not one per look.** The Look setting (Classic, Painted, Map's choice)
   paints the board only; the paper and glass leaves are the painterly UI for both, and nothing
@@ -203,17 +203,17 @@ what was measurably wrong and centralises the rest. It changes no owner verdict.
   under the same chrome costs nothing, and a second theme doubles every contrast and focus check
   for no player-visible gain. A map in Classic still gets glass over it, which is dark plum.
 - **Decision: no brush-edge or paper-grain texture on panels.** The 2026-10-10 verdict
-  (solid colours and subtle gradients until painterly UI is revisited) stands. Panels keep their
+  (solid colors and subtle gradients until painterly UI is revisited) stands. Panels keep their
   flat fill, pencil edge and ink shadow. The place to spend painterly effort is the backdrop and
   the board, not chrome.
-- **C9 Colour-vision safety.** Success, warning, danger and info are told apart in simulated
+- **C9 Color-vision safety.** Success, warning, danger and info are told apart in simulated
   protanopia and deuteranopia by CIE76 dE of 15 or more, in tritanopia by 7 or more, on both
   leaves (`tests/unit/test_ui_accessibility.gd`, Machado 2009 matrices), and each kind also
   carries its own icon (C7). Moss and madder collapsed to one olive-brown for a deuteranope (dE
   2.3), so SUCCESS is now `SEA_GREEN #1B7653` on paper and `MINT #86E3B4` on glass; `MOSS` and
   `MOSS_LIGHT` stay for the 3D tints that read them.
 - **C6 addendum.** Every button type answers the pointer: rest, hover and press are three
-  different fills. The danger button had one colour for all three; it now steps `MADDER`,
+  different fills. The danger button had one color for all three; it now steps `MADDER`,
   `MADDER_HOVER #962B35`, `MADDER_PRESS #84252E`. A disabled Ghost steps from the soft text
   role down to the track role (its rest text is the soft role, so it read as live).
 - **M-tokens.** `UiMotion` (`utils/ui_motion.gd`) is the one place motion is decided and
@@ -236,7 +236,7 @@ what was measurably wrong and centralises the rest. It changes no owner verdict.
   applied at once, `UiPreferences.load_reduce_motion` / `save_reduce_motion`) joins the OS
   reduce-animation flag in `UiMotion.reduced()`. Under it, sheets, popups, the asset browser,
   the download panel and pane swaps fade over at most `FADE_ONLY_S` 0.12 with no scale, lift or
-  slide; a drawer fades in and cuts out; hover and press keep their colour but not their scale;
+  slide; a drawer fades in and cuts out; hover and press keep their color but not their scale;
   stagger collapses to one simultaneous fade; the level card thumbnail does not zoom. Input is
   never blocked in either mode.
 - **Not done here (for the menu cards).** The glass HUD (authoring, gameplay) is still dark
@@ -281,22 +281,22 @@ mechanics). Reduce motion now lives under Settings > Accessibility, not Graphics
 
 Written after the owner asked for the gameplay screens' menus to be refined; the goal behind it
 is that players can find and select their tokens. It adds rules for the play HUD and changes no
-verdict (the solid colours and subtle gradients of 2026-10-10 stand; no paper grain).
+verdict (the solid colors and subtle gradients of 2026-10-10 stand; no paper grain).
 
 - **I7 The HUD helps find a token.** Every token on the table is reachable from a list, not
-  only by hunting the board: the roster drawer (T) lists them by name, a press selects, centres
+  only by hunting the board: the roster drawer (T) lists them by name, a press selects, centers
   the camera and pulses the token, a hovered row lights its token. A player's own tokens come first;
   a token the GM hid is never listed to players (G14). Health is in words and a bar with its track
-  showing, never colour alone (C7). A row shows the token's face (the picture of its map pin) and
+  showing, never color alone (C7). A row shows the token's face (the picture of its map pin) and
   identical names are numbered ("Goblin 2"), because a name alone cannot tell three goblins apart.
 - **I9 A token that was asked for is marked where nothing can cover it.** The thin glow on the
   token itself is hidden by a tree or a bright meadow (about 1.2:1 against grass), so what the
   roster picks or points at is also drawn in screen space in front of the world: an ink-outlined
   chalk ring on the ground (3:1 against any board by its two bands) and a portrait pin, whatever
-  the Token pins setting says (the player just asked where it is). Pulse and recentre stay.
+  the Token pins setting says (the player just asked where it is). Pulse and recenter stay.
 - **M8 A toast is read, not chased.** It arrives with a short slide (10 px) and fade, leaves faster,
   stays while the pointer rests on it, and the same words again count on the toast already up ("x3")
-  instead of stacking. Kinds differ by icon and colour (C7). At most five stand. A toast with no
+  instead of stacking. Kinds differ by icon and color (C7). At most five stand. A toast with no
   time on it, and every error, has a visible 40 px close control (a click on it works too), and a
   kept error leaves after 12 s. The toast column stands 16 px clear of the hint bar.
 - **I8 Help that has taught steps back.** The hint bar fades after 20 s unchanged and returns
@@ -310,7 +310,7 @@ verdict (the solid colours and subtle gradients of 2026-10-10 stand; no paper gr
 - **Decision: the roster is a drawer, not a floating panel.** A drawer is the HUD's one pattern for
   a list beside the board (the room, the Visuals rail), joins the free-span logic that keeps the
   hint bar and toasts clear, and costs nothing while closed. It is 304 px, narrower than the 396
-  token, because it is a list; at 1280x720 Auto it ends left of the board centre.
+  token, because it is a list; at 1280x720 Auto it ends left of the board center.
 
 ## 2026-11-15 map building (card ui-authoring)
 
@@ -343,7 +343,7 @@ reverse the first with one constant.
 ### 2026-11-16 map building round 2 (card ui-authoring, the critic's ranked fixes)
 
 - **The active tool is a chip, not a stripe (C7, G1).** The selected rail item, and any held-active
-  one, has a wash of the state colour (lake, alpha 0.36, rim 0.85) behind its icon
+  one, has a wash of the state color (lake, alpha 0.36, rim 0.85) behind its icon
   (`IconRail.chip`, on for the map tools only), so the active tool reads at a glance at 720p.
 - **Targets and runs.** Rail items are 46 px squares (43 real px in a 1280x720 window), the
   Undo, Redo, Save and Leave actions stand in a second column beside the tools so all of it
@@ -355,7 +355,7 @@ reverse the first with one constant.
   village yet", a plain sentence and one button, "Draw a street", that goes to the Wall tool. The
   plaza gesture line waits until there is a village.
 - **Choices are told apart and read in ink (C6).** The Place pane's biome rows are ink, not the
-  soft grey, and use the Biome tile's short names. Oak, birch, pine, bush, boulder and cactus have
+  soft gray, and use the Biome tile's short names. Oak, birch, pine, bush, boulder and cactus have
   different icons, chosen by words in the species key (four new icons: christmas-tree, plant,
   stone, cactus).
 - **Unsaved is a word (C7).** Save shows the word "Unsaved" under its icon as well as the dot, in
@@ -366,7 +366,7 @@ reverse the first with one constant.
   The card's height eases over `UiMotion.STATE_S` (0.16 s) on a pane swap and cuts under Reduce
   motion.
 - **More below, said plainly.** A tall pane (Place, Biome) that can scroll further shows a band
-  over its foot, the surface colour rising to nearly solid, with a small down chevron
+  over its foot, the surface color rising to nearly solid, with a small down chevron
   (`MoreBelowFade`, through `PaneStack.more_below_fade`); it eases in, and goes when the scroll
   reaches the end. It is a band and a chevron, not the Settings card's words, because a drawer
   has no free line to keep (SettingsChrome's line is that card's).
@@ -389,7 +389,7 @@ chrome" (round 3).
   of whichever of rail or card is outermost, with a wider gap before Leave and the word "Unsaved"
   beside Save's dot. They are not tools, so they do not share the tools' column.
 - **A key per tool, shown where it is read.** B Biome, P Place, T Sculpt (terrain), K Paint
-  (colour), H Water (H2O), U Build, F Fire, chosen by mnemonic against the keys already taken
+  (color), H Water (H2O), U Build, F Fire, chosen by mnemonic against the keys already taken
   (camera W A S D Q E, C and Home, O, V, M; the roster's T is play-only), plus the digits 1 to 7
   in rail order as a second binding (authoring only; in play they stay the F3 debug toggles).
   Each rail item carries its letter in the top-left corner and its digit in the top-right one
@@ -404,7 +404,7 @@ chrome" (round 3).
   rest behind a closed More; the pill has a divider and the word Leave before the exit.
 - **The basics sit above the fold (S4).** Each pane opens with its picker and a Size row; the
   gesture lead sits behind More and strength behind Advanced. The card needs no scroll for the
-  basics at 1280x720 (a long catalogue such as Paint's surfaces or the buildings scrolls past its
+  basics at 1280x720 (a long catalog such as Paint's surfaces or the buildings scrolls past its
   first row, as before).
 
 ## 2026-11-16 owner answers (card ui-authoring5, on the review board)
@@ -425,9 +425,9 @@ The user's decisions about the interface, newest last. They outrank every rule a
 that conflicts with one stops and asks. Add each new verdict here with its date.
 
 - **2026-10-04** Painterly, after Studio Ghibli backgrounds: bright and lively, a few bold
-  soft-edged shapes, luminous colour, never grey, muddy or fussy. Tiny Glade is the reference
+  soft-edged shapes, luminous color, never gray, muddy or fussy. Tiny Glade is the reference
   for simplicity: direct gestures instead of forms, and no way to make something ugly.
-- **2026-10-09** Theme direction: **Painted Table**, with Dusk's colour rule ("warm means do,
+- **2026-10-09** Theme direction: **Painted Table**, with Dusk's color rule ("warm means do,
   cool means is") and quiet default button, and Toybox's Join in place. Scrim 30% plus blur.
 - **2026-10-09** **Room first**: a session is a room of people that can exist with no map. The
   GM sets maps out from a shelf; leaving a map returns everyone to the room. A map is the
@@ -447,14 +447,14 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   biome and terrain changes through the existing brush tools. (The UI rules for them are G13,
   M7 and I4.)
 - **2026-10-10** The Play together card's blurred seam is disliked ("blurry down the middle").
-  Keep one pill with the two colours, but the seam between Host and Join is a crisp
+  Keep one pill with the two colors, but the seam between Host and Join is a crisp
   hand-painted edge with a thin paper line: no soft bleed, no blur. The washes may keep a
   gentle tone inside each half. Soft blur on a control edge reads as out of focus, not painted.
-  Follow-up the same day: each colour runs solid right up to the seam line; any lighter
-  watercolour tone sits in the open middle of each half, away from the seam, so nothing soft
+  Follow-up the same day: each color runs solid right up to the seam line; any lighter
+  watercolor tone sits in the open middle of each half, away from the seam, so nothing soft
   frames the middle.
 - **2026-10-10** The painterly aspects of the UI are landing sloppy. Until revisited, the UI
-  uses solid colours and subtle gradients: the Play together card (solid halves, a subtle
+  uses solid colors and subtle gradients: the Play together card (solid halves, a subtle
   gradient, a crisp line), the title and room backdrop (a soft sky gradient in the map's mood;
   no painted clouds, hills or trees), and map placeholders (a simple two-tone gradient with the
   initial). The board itself (the 3D world) is not affected.
@@ -466,7 +466,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   selecting a Bundled map showed their details in different places and in different forms;
   a map's details have one place and one shape, whatever its source. The main menu's mix of
   painterly, paper and gradient reads half-baked: make it beautiful, functional and clear,
-  one coherent material language within the solid-colour-and-subtle-gradient direction.
+  one coherent material language within the solid-color-and-subtle-gradient direction.
 - **2026-10-11** Fewer UI and UX primitives, reused: a tool should be easy to pick up for
   anyone who knows another. When two tools do the same kind of thing, they use the same
   primitive the same way, not a lookalike: drawing a line of fire uses the river's ribbon
@@ -475,12 +475,12 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   for line and area, and wording. Before adding a control, find the one that already does this
   job and use it; a new primitive needs a reason the existing one cannot serve.
 - **2026-10-11** The small offset applied to the Host and Join icons on hover (the 2 px lift)
-  reads weird and inconsistent: no other control's icon moves on hover. Hover changes colour
+  reads weird and inconsistent: no other control's icon moves on hover. Hover changes color
   and shadow, never an icon's position.
 - **2026-10-18** "i think c as well. let's be sure that all of the shapes and iconography are
   consistent with the river tool. ideally they share some amount of functionality and
   modularity". Decision (card F5e): the Fire Line ships card F5d's variant C (persimmon rails
-  at both edges, the coverage falling to nearly clear along the centre line, chalk chevrons
+  at both edges, the coverage falling to nearly clear along the center line, chalk chevrons
   down the middle), and the river and the fire line are one line tool in two tints: one
   gesture (`LineGesture`) and one ribbon (`LineRibbon`) that each tool passes a style. Every
   shape, icon and key is the same (round caps, the edge and its ink outline and glow, chalk
@@ -489,8 +489,8 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   band, the fire's rails) and the words. Both erase ribbons share one structure, the salmon
   edge and chevrons, over an interior that parts from what it erases. Card F5f (a consistency
   critic, 2026-10-18): an erase never hides what it erases. Its interior is a low wash (0.08 to
-  0.14; at half coverage the river went a flat dusty rose and the lake over flames went grey
-  mud, and even at 0.12 to 0.2 the salmon greyed the blue water), so the salmon edge, glow and chevrons say "erase", each on a strong ink outline the
+  0.14; at half coverage the river went a flat dusty rose and the lake over flames went gray
+  mud, and even at 0.12 to 0.2 the salmon grayed the blue water), so the salmon edge, glow and chevrons say "erase", each on a strong ink outline the
   erase ring shares; the rails keep their weight but fall to clear in a thin seam.
 - **2026-10-18** "ensure that the widths and presence of colors (like the outer edge of the
   fire line tool) are consistent between water and fire. basically, fire should just be an
@@ -501,17 +501,17 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   profile is one, and so is the erase (one style for the river's erase and the fire's put-out).
   The fill is one for both: the rails (option R) by default, the river's even fill (option E)
   kept as data to compare; in the dark ramp hues the even fill read as a faint murky veil
-  (grey-teal for the river, brown-olive for the fire), so R reads better for both. Every line
+  (gray-teal for the river, brown-olive for the fire), so R reads better for both. Every line
   is one stroke, the ring's included: the tint 2.5 px over ink at 0.85 and 5.5 px on a glow
   of the tint, at rest and in erase alike (the lay ring was a 2 px hairline on a faint shadow,
   under 3:1 over bright grass). The one erase salmon moved toward chalk-pink (#FFB6A8), so on
   its ink it holds 3:1 over flames, ash, night water and bright grass, and an erase keeps its
-  full colour at night (dimmed, a paler #FFCEC4 was needed, and it read near-white beside
+  full color at night (dimmed, a paler #FFCEC4 was needed, and it read near-white beside
   Thin's cream and Paint's tan rings).
 - **2026-10-19** "go with C". Decision (cards F6 to F6c): Start a fire's Path is the third
   line tool in the same look, its hue deep amber (`ThemeColors.AMBER_DEEP` on the ring's light
   ochre glow), chosen over a deep ochre (merged with the golden meadow and the lightest of the
-  three line tools) and a deeper ochre (olive by day, bronze at night). The colour says which
+  three line tools) and a deeper ochre (olive by day, bronze at night). The color says which
   tool; the rails say where trees catch, narrowing over about one half-width where only the
   ground burns; chalk_soft only for a path refused whole, as the refused Circle. No tool's ring
   at rest carries a mark of its shape: the chip's words tell the shapes apart.
@@ -549,7 +549,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   direction."). So The Table is explored next, starting with research into similarly themed UIs and skeuomorphic
   design. Its surfaces are richly textured in the Painted maps' own painterly hand (the mock's flat brown rim is the
   counter-example); the figurines on the shelf are the toyetic note to keep and extend; a metaphor never costs a
-  function its clarity (an object that is hard to recognise or find has failed, however charming). Painted Light and
+  function its clarity (an object that is hard to recognize or find has failed, however charming). Painted Light and
   Pebbles stay on branch `ui-look-variants`, unmerged.
 - **2026-11-30** The Table, after five mock rounds (board item 54, choice "Rethink: the metaphor costs too much
   clarity", note verbatim: "i think it's a little too cutesy/twee. the aesthetic also doesn't work for the tools. i
@@ -564,7 +564,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   - Before play, the room happens at the desk (the tokens on the chosen sheet), not on the map.
   - In play, the controls hug the edges as single small controls (M3's layout: no belt or corner panels around
     them, about 3% of the frame), dressed in M2's material: cream pebbles with rounded dark words, sunflower the
-    one bright colour. Note verbatim: "i think that arranging the player names vertically will likely be more
+    one bright color. Note verbatim: "i think that arranging the player names vertically will likely be more
     scalable. we'll also likely want to nest tokens that are owned by that player. the text about \"drag a
     token...\" and \"right click:\" are not necessary and are just clutter." So the players stack vertically, each
     player's own tokens nest under their name, and play shows no instruction hints.
@@ -586,7 +586,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   - Building: "Build it with my note", note verbatim: "the hotkey bubbles are not positioned well and lay tangent to
     the edge of the bar. i also think that the color pills for what to paint aren't super indicative of what you're
     going to get. how can it be improved?" So key chips sit inside the rail with clear space, never on its edge, and
-    a paint choice shows what it paints (the surface as it will look), not a flat colour dab.
+    a paint choice shows what it paints (the surface as it will look), not a flat color dab.
   - Settings: "Good: build it".
 - **2026-11-30** The questions the mix's notes raised (board items 85-89, engine mocks, one choice each):
   - Token light at the desk: "None of these", note verbatim: "none of these look right. a1 is probably closest, but
@@ -610,8 +610,8 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   approved look:
   - a near-white key;
   - a figure exposure on the coat's value (dark coats lifted most, whites not at all);
-  - dark coloured coats sheened and rimmed in their own hue;
-  - a soft outer edge in each token's own darker colour, faded on thin parts.
+  - dark colored coats sheened and rimmed in their own hue;
+  - a soft outer edge in each token's own darker color, faded on thin parts.
 
   The two fixes it carries:
   - a near-neutral black (the bull) gets little lift, so it stays a warm black near A1, never a cool slate;
@@ -640,7 +640,7 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
 - **2026-12-01** Title faces, round 2 (board item 106, 25 characterful sans in five sub-rows): "c: geometric with
   personality", no letters named and no note. Quirky grotesques, humanist and calligraphic sans, soft and casual sans
   and the wide poster faces are out. Round 3 shows the seven faces of c (Outfit, Lexend, Manrope, Gabarito, Sora, Plus
-  Jakarta Sans, Rubik) plus a few close neighbours and one bold geometric display face on whole screens at true size,
+  Jakarta Sans, Rubik) plus a few close neighbors and one bold geometric display face on whole screens at true size,
   each as a one-family system (its own text weights as the body), which also settles 101 and 102.
 - **2026-12-01** Title faces, round 3 (board items 107 and 108, twelve geometric faces on whole screens): "One face",
   note "BC", so Urbanist, as a one-family system (Urbanist titles and Urbanist body); and "Lighter" titles (wordmark,
@@ -668,9 +668,9 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   that lands in place over a placeholder develops in, like a photograph; a picture that was there when the screen
   opened shows at once.
 - **2026-12-01** The map picture develops in (board item 117, merged 3b000d60: the placeholder turns to warm blank
-  paper, the darks come up as a sepia print, then colour, 1.2 s; reduce motion cross-fades through warm paper; a wipe
-  across like a print in the tray was set aside as a loading shimmer): "Good". A placeholder never fades through grey:
-  its colours turn toward the paper in OKLCH round the warm side. The develop is a named exception to M1's 800 ms cap
+  paper, the darks come up as a sepia print, then color, 1.2 s; reduce motion cross-fades through warm paper; a wipe
+  across like a print in the tray was set aside as a loading shimmer): "Good". A placeholder never fades through gray:
+  its colors turn toward the paper in OKLCH round the warm side. The develop is a named exception to M1's 800 ms cap
   (world, not chrome: nothing waits on it, and input stays live).
 - **2026-12-01** The open section pebble (asked in session, revising item 112's "the open one shows its word"): "Keep
   fill + heading". The open pebble wears the ink fill and the card's heading names the section; the word shows only on
@@ -685,8 +685,8 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
   might be better as an icon without rain since it can be a little confusing next to the water drop. or maybe the
   water drop should be more like a simple river or pond? let's try both". Item 121, note: "the reuse of the drop icon
   is confusing. i think we need a better way to illustrate the actual choice being made". A glyph that names one thing
-  (water's drop) is never reused for another (a water colourway), and neighbouring icons must not share a motif (rain
-  beside a drop). A choice tile shows the choice itself (the water's colour as water), not a symbol for its category.
+  (water's drop) is never reused for another (a water colorway), and neighboring icons must not share a motif (rain
+  beside a drop). A choice tile shows the choice itself (the water's color as water), not a symbol for its category.
 - **2026-12-02** No faces (board item 122, "Not yet", note: "the drop bridge icon looks a bit too much like a face.").
   Check every icon for pareidolia at the size it is drawn: two dots over a curve reads as a face.
 - **2026-12-02** The compass (board item 127, "Not yet", note: "let's try without any N at all"). Try the compass with
@@ -696,10 +696,10 @@ that conflicts with one stops and asks. Add each new verdict here with its date.
 - **2026-12-02** The compass has no N (owner, board item 146; the answer to item 127's "without any N at all"). The
   needle's two ends are the same size and its north half is red (`ThemeColors.VERMILION`), "as is standard for these
   shapes of needles". Board item 149 on the built needle: "we don't need the stroke", so the 1 px ink outline round
-  both halves is gone; the halves stand on the dial by their own colours. Built by card ui-compass-needle.
+  both halves is gone; the halves stand on the dial by their own colors. Built by card ui-compass-needle.
 - **2026-12-02** The Drop bridge glyph is the split arch (owner, board item 147, choice A of the three drawn):
   two arch-bridge blocks, the right one tipped. The other two glyphs are deleted and `EventPresets` holds one icon.
 - **2026-12-02** The Visuals section row's icons (owner, board item 143): a plain cloud for Weather (no rain, so it
   does not compete with Water) and the drop for Water.
 - **2026-12-02** Card pictures (owner, board items 144 and 145): card thumbnails have rounded corners and padding, and
-  the Water colour tiles are small shore pictures (water as water, not a drop symbol).
+  the Water color tiles are small shore pictures (water as water, not a drop symbol).

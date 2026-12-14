@@ -10,7 +10,7 @@ extends GutTest
 
 const TerraceTool := preload("res://utils/terraform/kinds/terrace/terrace_tool.gd")
 const StrokeKind := preload("res://utils/terraform/kinds/stroke/stroke_kind.gd")
-## How far past a Soften ring the ground may move (metres): the smooth stage's own reach.
+## How far past a Soften ring the ground may move (meters): the smooth stage's own reach.
 const SOFTEN_HALO_M := 1.5
 
 var _rigs: Array[TerraRig] = []
@@ -129,7 +129,7 @@ func test_the_ground_record_carries_the_followers_and_a_cancel_takes_the_stroke_
 	e.cancel_stroke()
 	assert_false(e.is_stroking())
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
-	assert_eq(rig.history.undo_count(), count, "a cancelled stroke records nothing")
+	assert_eq(rig.history.undo_count(), count, "a canceled stroke records nothing")
 	assert_eq(rig.digests(), before, "and is taken back exactly")
 
 
@@ -238,7 +238,7 @@ func test_soften_scales_drops_and_removes() -> void:
 		TerraCore.STROKE, stroke, PackedFloat32Array(), Vector2.ZERO, Vector2.ZERO, 3.0, 0.1
 	)
 	assert_eq((out.data as PackedFloat32Array).size(), 10, "both dabs kept")
-	assert_almost_eq(out.data[3], 0.2 * exp(-TerraSoften.RATE * 0.1), 1e-6, "the centre scales")
+	assert_almost_eq(out.data[3], 0.2 * exp(-TerraSoften.RATE * 0.1), 1e-6, "the center scales")
 	assert_almost_eq(out.data[8], 0.2, 1e-6, "a dab outside the ring keeps its strength")
 	var long := TerraSoften.frame(
 		TerraCore.STROKE, stroke, out.factors, Vector2.ZERO, Vector2.ZERO, 3.0, 2.0
@@ -287,8 +287,8 @@ func test_soften_changes_only_the_ground_under_its_ring() -> void:
 	var rig := await _rig()
 	assert_true(await TerraRig.settle(get_tree(), [rig]), "the load settles")
 	var e := rig.editor
-	var centre := rig.corpus.at(47.0, 18.0)
-	var ends := [Vector2(centre.x - 1.5, centre.y), Vector2(centre.x + 1.5, centre.y)]
+	var center := rig.corpus.at(47.0, 18.0)
+	var ends := [Vector2(center.x - 1.5, center.y), Vector2(center.x + 1.5, center.y)]
 	var path := []
 	for w: Vector2 in ends:
 		path.append(e.to_map_xz(Vector3(w.x, 0.0, w.y)))

@@ -4,7 +4,7 @@ extends GutTest
 ## session with no map (so nothing compiles or regenerates): the asset picker and its filters,
 ## the slot list and what dropping on it does, the rule inspector and the sections in it, the
 ## header, the ground strip and the "Save as new collection" dialog. These are the panel
-## behaviours; the live map (compile, regeneration) is test_scatter_refresh and the render job
+## behaviors; the live map (compile, regeneration) is test_scatter_refresh and the render job
 ## designer_smoke.
 
 const Fixture := preload("res://tests/unit/designer_fixture.gd")

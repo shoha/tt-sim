@@ -94,7 +94,7 @@ static func river_at(terra: TerraDoc, p: Vector2, new_hw: float) -> int:
 ## The reach within which a stroke of half-width `new_hw` runs along the river `data`: the two
 ## half-widths added, so the stroke's band overlaps the river's (overlapping bands are what drew
 ## the double river). A hand tracing a river wobbles and the pointer meets the bed under the
-## water, so the stroke's centre line is often a metre off the river's. Pure.
+## water, so the stroke's center line is often a meter off the river's. Pure.
 static func reach_of(data: PackedFloat32Array, new_hw: float) -> float:
 	return data[0] * 0.5 + new_hw
 

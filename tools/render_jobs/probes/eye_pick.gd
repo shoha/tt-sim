@@ -328,12 +328,12 @@ class PickRig:
 		sun.set_direction(120.0, 35.0)
 		sun.activate()
 		await _window("tools_sun")
-		var centre: Vector3 = sun.call("_viewport_centre_ground_point")
-		var c_px := _cam().unproject_position(centre)
+		var center: Vector3 = sun.call("_viewport_center_ground_point")
+		var c_px := _cam().unproject_position(center)
 		var probe := c_px + Vector2(60.0, 30.0)
-		var hit: Vector3 = sun.call("_ground_point_at", probe, centre.y)
-		_log("sun: ring centre %s (screen %s), %.2f m ahead of the eye; pointer %s -> ground %s" % [
-			_v(centre), str(c_px), Vector2(centre.x - eye_pos.x, centre.z - eye_pos.z).length(),
+		var hit: Vector3 = sun.call("_ground_point_at", probe, center.y)
+		_log("sun: ring center %s (screen %s), %.2f m ahead of the eye; pointer %s -> ground %s" % [
+			_v(center), str(c_px), Vector2(center.x - eye_pos.x, center.z - eye_pos.z).length(),
 			str(probe), _v(hit)
 		])
 		sun.deactivate()

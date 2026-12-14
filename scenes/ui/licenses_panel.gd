@@ -1,17 +1,17 @@
-class_name LicencesPanel
+class_name LicensesPanel
 extends AnimatedCanvasLayerPanel
 
-## The Licences page, opened from Settings, About: a list of what the game is made with at the
+## The Licenses page, opened from Settings, About: a list of what the game is made with at the
 ## left and the selected item's notice in a scrolling pane at the right.
 ##
-## The entries come from LicenceCatalog (`data/third_party.json` for the game and what it ships,
+## The entries come from LicenseCatalog (`data/third_party.json` for the game and what it ships,
 ## the engine's own notices for Godot). The list is a column of ListRow buttons under small
 ## group headings. Focus moves the selection, as in a list box, so Up and Down (keyboard, d-pad)
 ## read through the items with no extra press; Right moves into the notice, which scrolls with
 ## Up, Down and the page keys while it has focus, and Left comes back to the item. Escape or the
 ## header's close button closes the sheet.
 ##
-## Built in code, like the collections manager: the scrim, the centring and the sheet the base
+## Built in code, like the collections manager: the scrim, the centering and the sheet the base
 ## class expects.
 
 signal closed
@@ -39,21 +39,21 @@ var _closing := false
 
 
 func _init() -> void:
-	name = "LicencesPanel"
+	name = "LicensesPanel"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = Constants.LAYER_DIALOG
 	var scrim := Scrim.new()
 	scrim.name = "ColorRect"
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(scrim)
-	var centre := CenterContainer.new()
-	centre.name = "CenterContainer"
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
+	var center := CenterContainer.new()
+	center.name = "CenterContainer"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
 	var sheet := PanelContainer.new()
 	sheet.name = "PanelContainer"
 	sheet.custom_minimum_size.x = SHEET_WIDTH
-	centre.add_child(sheet)
+	center.add_child(sheet)
 	_body = VBoxContainer.new()
 	_body.name = "Body"
 	_body.theme_type_variation = &"BoxContainerSpaced"
@@ -61,8 +61,8 @@ func _init() -> void:
 
 
 ## Opens the page under `parent` (the tree's root from Settings).
-static func open(parent: Node) -> LicencesPanel:
-	var panel := LicencesPanel.new()
+static func open(parent: Node) -> LicensesPanel:
+	var panel := LicensesPanel.new()
 	parent.add_child(panel)
 	return panel
 
@@ -71,12 +71,12 @@ func _on_panel_ready() -> void:
 	header = MenuHeader.new()
 	header.name = "Header"
 	header.setup(
-		"Licences", "What this game is made with, and the terms it is shared under.", true
+		"Licenses", "What this game is made with, and the terms it is shared under.", true
 	)
 	header.close_requested.connect(close)
 	_body.add_child(header)
 	_build_split()
-	_entries = LicenceCatalog.entries()
+	_entries = LicenseCatalog.entries()
 	_fill_list()
 	if not _rows.is_empty():
 		_select(0)
@@ -186,7 +186,7 @@ func _make_row(index: int, entry: Dictionary) -> Button:
 
 
 ## Shows entry `index`: the row marked, the heading, the one-line description, the credit line
-## the licence asks for (when there is one) and the notice, scrolled to its top.
+## the license asks for (when there is one) and the notice, scrolled to its top.
 func _select(index: int) -> void:
 	if index < 0 or index >= _entries.size():
 		return
@@ -200,8 +200,8 @@ func _select(index: int) -> void:
 	var entry := _entries[index]
 	title_label.text = str(entry.get("name", ""))
 	var what := str(entry.get("what", ""))
-	var licence := str(entry.get("licence", ""))
-	meta_label.text = what if licence == "" else "%s  Licence: %s." % [what, licence]
+	var license := str(entry.get("license", ""))
+	meta_label.text = what if license == "" else "%s  License: %s." % [what, license]
 	var credit := str(entry.get("credit", ""))
 	credit_label.text = credit
 	credit_label.visible = credit != ""

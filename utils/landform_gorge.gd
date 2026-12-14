@@ -7,7 +7,7 @@ extends RefCounted
 ## six headings off the camera's diagonal (HEADINGS: the ravine crosses the view, so its
 ## far wall and its floor face the camera, which looks along StartingLandform.VIEW pitched
 ## 21.6 degrees down and sees only the near rim of a ravine running along the view; a wide
-## map's own axis within WIDE_SPREAD_DEG) through a point off the centre, bent once by BEND_DEG
+## map's own axis within WIDE_SPREAD_DEG) through a point off the center, bent once by BEND_DEG
 ## and, half the time, bent back further on (SECOND_BEND_CHANCE), and the ground follows the
 ## polyline's distance field cut downward with HeightBrush.tier_goal from the rim at the base
 ## height (the Sculpt tool's own tier
@@ -46,8 +46,8 @@ const SECOND_BEND_GROWTH := 0.6
 const STREAM_CHANCE := 0.7
 const ARCH_CHANCE := 0.4
 ## The ravine's rim-to-rim width range, its floor's fall along the map at 150 ft, how far
-## the axis may sit off the centre (a share of the half extent), the bend's turn, where the
-## first bend lies along the axis from the centre's foot and how far on the second (shares
+## the axis may sit off the center (a share of the half extent), the bend's turn, where the
+## first bend lies along the axis from the center's foot and how far on the second (shares
 ## of the half extent).
 const FLOOR_M := Vector2(6.0, 9.0)
 ## A two-tier ravine's floor is this much wider: the camera's 21.6 degree pitch hides
@@ -80,7 +80,7 @@ const ARCH_EDGE_M := 6.0
 const WASH_SOFT_M := 1.0
 ## The stage stands this far back from the rim (the cut's soft toe ends 0.5 m outside the
 ## outline, so this is flat ground; farther and a wide two-tier gorge on a 100 ft map has no
-## rim within reach), within STAGE_REACH_SHARE of the half extent of the centre.
+## rim within reach), within STAGE_REACH_SHARE of the half extent of the center.
 const STAGE_RIM_M := 1.5
 const STAGE_REACH_SHARE := 0.5
 const EDGE_MARGIN_M := 0.5
@@ -113,16 +113,16 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 		seed_value
 	)
 	var axis: PackedVector2Array = frame.axis
-	var centreline := StartingLandform.map_line(doc, axis, EDGE_MARGIN_M, STREAM_SPACING_M)
-	if centreline.size() < 2:
+	var centerline := StartingLandform.map_line(doc, axis, EDGE_MARGIN_M, STREAM_SPACING_M)
+	if centerline.size() < 2:
 		return {"stage": Vector2.ZERO, "report": "gorge: the axis misses the map; flat"}
-	var s0 := StartingLandform.nearest_on(axis, centreline[0]).y
-	var s1 := StartingLandform.nearest_on(axis, centreline[-1]).y
+	var s0 := StartingLandform.nearest_on(axis, centerline[0]).y
+	var s1 := StartingLandform.nearest_on(axis, centerline[-1]).y
 	var depth := tier * (2 if wants_two else 1)
 	var fall := FALL_M * scale
 	# The flat floor is floor_half wide either side of the axis; the cut's face, lip and soft
 	# toe (HeightBrush.tier_span, less the toe the inset already allows for) stand outside it.
-	# The floor is capped so a rim stage fits within STAGE_REACH_SHARE of the centre even when
+	# The floor is capped so a rim stage fits within STAGE_REACH_SHARE of the center even when
 	# the axis passes through it (binds on a 100 ft map two tiers deep).
 	var face := HeightBrush.tier_span(depth + fall) - HeightBrush.TIER_SOFTEN_M
 	floor_half = minf(floor_half, half * STAGE_REACH_SHARE - STAGE_RIM_M - face)
@@ -141,7 +141,7 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 		[
 			(
 				(
-					"gorge heading %d deg, %.1f m off centre, %d bend(s), %.2f m deep, "
+					"gorge heading %d deg, %.1f m off center, %d bend(s), %.2f m deep, "
 					+ "floor %.1f m, %.1f m rim to rim"
 				)
 				% [
@@ -157,11 +157,11 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 	)
 	var course := StartingLandform.wobbled(
 		doc,
-		_far_side(centreline, floor_half),
+		_far_side(centerline, floor_half),
 		floor_half * STREAM_WOBBLE_SHARE,
 		StartingLandform.stream(seed_value, StartingLandform.STREAM_RIVER)
 	)
-	var middle := _middle(centreline, frame)
+	var middle := _middle(centerline, frame)
 	var stage_at := middle
 	if wants_stream:
 		var stream := StartingLandform.carve_river(
@@ -195,7 +195,7 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 				doc, surface, course, floor_half * 2.0, WASH_SOFT_M
 			)
 			report.append("dry wash of %s: %d samples" % [surface, painted])
-	var stage := gorge_stage(centreline, stage_at, rim_half, half)
+	var stage := gorge_stage(centerline, stage_at, rim_half, half)
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
 	# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
 	var form: Array = [
@@ -216,14 +216,14 @@ static func gorge(doc: MapDocument, seed_value: int, biome_id: String, root: Str
 	return {
 		"stage": stage,
 		"report": "; ".join(report),
-		"keepout": [{"line": centreline, "radius": rim_half}],
+		"keepout": [{"line": centerline, "radius": rim_half}],
 		"form": form,
 	}
 
 
 ## The Gorge's frame from the seed, for a map of half extent `half`: the axis polyline (the
 ## upstream end, one or two bends, the downstream end, each run long enough to leave the
-## map), the arc position of the centre's foot along it, and the numbers the report quotes.
+## map), the arc position of the center's foot along it, and the numbers the report quotes.
 ## `two_bends` adds the second bend, turning back the other way. The heading is one of
 ## HEADINGS (one draw, so the later draws stand whatever the list holds). On `doc` (when
 ## given) a long map turns a heading across it to wind along it (LandformGrowth.turned; a
@@ -274,11 +274,11 @@ static func gorge_frame(
 
 
 ## The stage: STAGE_RIM_M back from the rim (`rim_half` from the axis) on the camera's side
-## (StartingLandform.NEAR; the side toward the map centre when the course runs along the
+## (StartingLandform.NEAR; the side toward the map center when the course runs along the
 ## view) of `course` at `at`; when that lies outside STAGE_REACH_SHARE of `half` from the
-## centre, the other side, then the nearest point along the course (either side) that fits,
-## else the nearest to the centre of all of them (the axis passes within OFFSET_SHARE of the
-## centre, so one always fits on a 100 ft map or larger).
+## center, the other side, then the nearest point along the course (either side) that fits,
+## else the nearest to the center of all of them (the axis passes within OFFSET_SHARE of the
+## center, so one always fits on a 100 ft map or larger).
 static func gorge_stage(
 	course: PackedVector2Array, at: Vector2, rim_half: float, half: float
 ) -> Vector2:
@@ -306,7 +306,7 @@ static func gorge_stage(
 	return best
 
 
-## The point of `course` nearest the axis's centre foot (the middle of the ravine).
+## The point of `course` nearest the axis's center foot (the middle of the ravine).
 static func _middle(course: PackedVector2Array, frame: Dictionary) -> Vector2:
 	var at := StartingLandform.along(frame.axis, float(frame.foot_arc))
 	var near := StartingLandform.nearest_on(course, at.point)

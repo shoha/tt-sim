@@ -1,5 +1,5 @@
 {
- "out_dir": "render_jobs/wall_colour",
+ "out_dir": "render_jobs/wall_color",
  "timeout_s": 600,
  "hang_s": 90,
  "steps": [

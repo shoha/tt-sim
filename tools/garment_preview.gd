@@ -241,8 +241,8 @@ class View:
 			var kit: Dictionary = JSON.parse_string(
 				FileAccess.get_file_as_string(DriverSliceFigure.KIT_JSON)
 			)
-			for name in kit["colour_sets"]:
-				_set_sizes[String(name)] = (kit["colour_sets"][name] as Array).size()
+			for name in kit["color_sets"]:
+				_set_sizes[String(name)] = (kit["color_sets"][name] as Array).size()
 		var picks := {}
 		for slot in COLOR_STEP:
 			var n := int(_set_sizes[AvatarPalette.SET_FOR_SLOT[slot]])

@@ -2,7 +2,7 @@ class_name PainterTreeSkeleton
 extends RefCounted
 ## The painted trees' skeleton: the species architecture and the branch system a tree's crown
 ## hangs on (docs/systems/painter.md "Trees"). PainterTreeGrowth extends it with the crown.
-## Pure static functions, safe on a worker thread: masses out, no colour, no mesh, no node.
+## Pure static functions, safe on a worker thread: masses out, no color, no mesh, no node.
 ##
 ## Ported from the painterspike branch's spike/painter/family14.gd (the research painter's round
 ## 14 form, the generator the spike drew in tt-sim), split in two at the crown; the code is the
@@ -30,7 +30,7 @@ extends RefCounted
 ##            the shaders draw; strands near the top lean out, so the top is a mop and not a cap
 ##   part     (willow) how many partings the curtain has: sectors where the strands are short
 ##            tassels, so the trunk and the ground show under the limbs
-##   browse   (lime) metres: no limb, branch or twig hangs below this height (they level out
+##   browse   (lime) meters: no limb, branch or twig hangs below this height (they level out
 ##            above it), so the trunk stands clear between the basal shoots and the crown
 ##   stout    (oak) a young tree is short and thick for its age and gives up its leader early
 ##   collar   every limb leaving the stem tapers along its length and swells where it joins
@@ -42,9 +42,9 @@ extends RefCounted
 ## Round 12 FORM: family11.gd with four keys (all 0 = round 11's tree exactly):
 ##   strands  (willow) no clump at a branch end. The foliage is the CURTAIN: narrow hanging masses
 ##            (params "strands", thin toward the stem, tapered to a hem by the shaders) started
-##            every third of a metre along the outer length of each arching limb and twig, longer
+##            every third of a meter along the outer length of each arching limb and twig, longer
 ##            toward the outside of the crown, short near the stem so the limbs show.
-##   plate    (Scots pine) an old tree's boughs are levelled per limb into broad flat-topped plates
+##   plate    (Scots pine) an old tree's boughs are leveled per limb into broad flat-topped plates
 ##   boughvar (Scots pine) boughs of unequal size, some without a satellite dome
 ##   clothe   (poplar) foliage from the limb's base, so the stem is clothed from low down
 ## Round 11 FORM: family8.gd with
@@ -71,7 +71,7 @@ extends RefCounted
 ## Round 7's notes follow.
 ## Round 7 FORM: a tree is a SKELETON grown by botanical rules, and the crown hangs on it.
 ## One generator for every species (broadleaf and conifer); a species is an ARCHITECTURE, a few
-## sheet values. Pure functions: masses out, no colour, no mesh.
+## sheet values. Pure functions: masses out, no color, no mesh.
 ##
 ## The vocabulary is procgen's BranchGen (levels, attachment span, angle, length ratio, tip
 ## shrink, radius ratio, droop, spiral or whorled arrangement), which could not be loaded from
@@ -96,12 +96,12 @@ extends RefCounted
 ##   forks       how many co-dominant limbs a decurrent stem divides into
 ## Kept from rounds 5 and 6: height, spread, girth, limbs (limbs in a full crown), tiers (whorls
 ## in a full crown), crook (zig-zag at each node), bole (self-pruning: how high the clean stem
-## goes), widest and top (which limbs are longest: the vigour profile up the crown), clump,
-## clump-flat, dense, plates, skirt, vigour.
+## goes), widest and top (which limbs are longest: the vigor profile up the crown), clump,
+## clump-flat, dense, plates, skirt, vigor.
 ##
 ## Place axes: age (the stem has grown past more nodes, low limbs are shed, orders are added,
 ## the leader gives out, the top dies back), openness (clean tall stem, steep short limbs, held
-## leader .. low wide heavy limbs), lean, side, vigour, room.
+## leader .. low wide heavy limbs), lean, side, vigor, room.
 ## Rules that hold by construction: every branch starts at a point of its parent's polyline;
 ## a side branch that would head back through the stem is mirrored outward; nothing goes below
 ## 0.3 m; a limb is never thicker than 0.8 of its parent where it leaves.
@@ -121,12 +121,12 @@ const NARROW_STEM: float = 0.8
 ## on top of the pack's own collar, so a limb began up to 1.47 times as wide as its parent.
 const FLARE: float = 1.6
 const FLARE_MAX: float = 0.92
-## Limbs thinner than this are not flared (a few millimetres on a twig, and a node per twig).
+## Limbs thinner than this are not flared (a few millimeters on a twig, and a node per twig).
 const FLARE_MIN_R: float = 0.05
 ## painter-look-wood2: the straight fork's share of the stem's width where the stem divides, and
 ## the share of its base a fork has left at its tip (see `_forks`).
 const FORK_LEAD: float = 0.72
-## The thinnest a stick on a thin parent is made (metres of radius).
+## The thinnest a stick on a thin parent is made (meters of radius).
 const LEAST_STICK: float = 0.011
 const FORK_TIP: float = 0.2
 ## painter-look-wood3: the widest fork's share of the stem's width where they meet (`_shoulder`).
@@ -216,10 +216,10 @@ static func species_of(props: Dictionary) -> Dictionary:
 
 ## A pine bough's dome: an evergreen clump that is no frond, with the point its twigs come from.
 static func _bough(
-	c: Vector3, r: Vector3, form: int, centre: Vector3, from: Vector3, phase: float
+	c: Vector3, r: Vector3, form: int, center: Vector3, from: Vector3, phase: float
 ) -> PainterTreeMass:
 	var m: PainterTreeMass = PainterTreeBase._tier(
-		c, Basis.IDENTITY, r, form, centre, from, -0.7, phase, 0.0
+		c, Basis.IDENTITY, r, form, center, from, -0.7, phase, 0.0
 	)
 	m.params["bough"] = true
 	return m
@@ -242,7 +242,7 @@ static func _stem(c: Dictionary, y: float) -> Vector3:
 
 
 ## How long a limb leaving the stem (or a co-dominant limb) at `p` toward `dir` grows: the
-## species' vigour profile up the crown, the room it has, the side the crown favours.
+## species' vigor profile up the crown, the room it has, the side the crown favors.
 static func _limb_len(c: Dictionary, p: Vector3, dir: Vector3, theta: float, id: int) -> float:
 	var v: float = clampf(
 		(p.y - float(c["y_cb"])) / maxf(float(c["h"]) - float(c["y_cb"]), 0.01), 0.0, 1.0

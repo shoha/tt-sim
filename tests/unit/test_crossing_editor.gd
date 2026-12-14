@@ -142,7 +142,7 @@ func test_add_refuses_what_the_writer_would() -> void:
 func test_a_river_deepened_under_a_ford_removes_it_and_undo_restores_it() -> void:
 	# P4d-2: a ford across the waist river, then a deep tributary carved into the river right
 	# there. The tributary takes the river's level where it joins and its channel is cut two
-	# metres under it, so the water under the ford's wet run is deep now: the ford, snapped
+	# meters under it, so the water under the ford's wet run is deep now: the ford, snapped
 	# again from its own anchors, is refused deep and goes in the carve's entry (the follow
 	# rule); undo brings the ground, the water and the ford back together.
 	var editor := _editor()

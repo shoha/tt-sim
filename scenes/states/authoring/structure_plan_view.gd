@@ -11,7 +11,7 @@ const PILL_GAP_PX := 4.0
 
 
 ## A footprint (map XZ) on `canvas`: its outline on the ground, faintly filled, a ring `height`
-## (document metres) above it joined by a pole at each corner, and the door marked on its front
+## (document meters) above it joined by a pole at each corner, and the door marked on its front
 ## edge (edge 0: a bar the door width and a tick out from it). Every point sits on the
 ## document's ground.
 static func draw_plan(
@@ -75,12 +75,12 @@ static func draw_plan(
 	var left: Vector2 = screen.call(middle - along * door * 0.5, 0.05)
 	var right: Vector2 = screen.call(middle + along * door * 0.5, 0.05)
 	var step: Vector2 = screen.call(middle + out * door * 0.6, 0.05)
-	var centre: Vector2 = screen.call(middle, 0.05)
+	var center: Vector2 = screen.call(middle, 0.05)
 	var white := StructureBrush.faded(Color.WHITE, strength)
 	canvas.draw_line(left, right, StructureBrush.faded(WallBrush.SHADOW, 0.8 * strength), 7.0, true)
 	canvas.draw_line(left, right, white, 4.0, true)
-	canvas.draw_line(centre, step, StructureBrush.faded(WallBrush.SHADOW, 0.8 * strength), 5.0, true)
-	canvas.draw_line(centre, step, white, 2.5, true)
+	canvas.draw_line(center, step, StructureBrush.faded(WallBrush.SHADOW, 0.8 * strength), 5.0, true)
+	canvas.draw_line(center, step, white, 2.5, true)
 
 
 ## A stack of readout chips beside the cursor at screen point `at`, one per line ({"text",

@@ -34,9 +34,9 @@ func _check_json(
 
 
 func test_gltf_tscn_and_other_files_are_refused_with_one_sentence() -> void:
-	assert_eq(GlbCheck.check("D:/maps/harbour/map.gltf").error, GlbCheck.REFUSE_GLTF)
-	assert_eq(GlbCheck.check("D:/maps/harbour/map.tscn").error, GlbCheck.REFUSE_SCENE)
-	assert_eq(GlbCheck.check("D:/maps/harbour/map.obj").error, GlbCheck.REFUSE_OTHER)
+	assert_eq(GlbCheck.check("D:/maps/harbor/map.gltf").error, GlbCheck.REFUSE_GLTF)
+	assert_eq(GlbCheck.check("D:/maps/harbor/map.tscn").error, GlbCheck.REFUSE_SCENE)
+	assert_eq(GlbCheck.check("D:/maps/harbor/map.obj").error, GlbCheck.REFUSE_OTHER)
 	assert_eq(GlbCheck.check(_dir + "missing.glb").error, GlbCheck.REFUSE_MISSING)
 	for refusal: String in [GlbCheck.REFUSE_GLTF, GlbCheck.REFUSE_SCENE, GlbCheck.REFUSE_OTHER]:
 		assert_eq(refusal.count(". "), 0, "one sentence: %s" % refusal)
@@ -75,7 +75,7 @@ func test_a_real_export_reports_its_footprint_floor_and_extras() -> void:
 	assert_true(report.extras.ambient_light)
 	assert_false(report.extras.background_color)
 	assert_eq(report.bytes, FileAccess.get_file_as_bytes(path).size())
-	assert_eq(_codes(report), [], "a map at Y = 0 in metres warns of nothing")
+	assert_eq(_codes(report), [], "a map at Y = 0 in meters warns of nothing")
 
 
 func test_matrices_and_nesting_carry_the_bounds() -> void:

@@ -4,13 +4,13 @@ extends GutTest
 ## near-plane hold over the canopies (CameraController.near_plane_hold). The shader side is judged
 ## in renders: tools/render_jobs/jobs/pol_trees.json.
 
-## The scene camera's back axis rises 0.368 per metre (21.6 degrees of pitch).
+## The scene camera's back axis rises 0.368 per meter (21.6 degrees of pitch).
 const BACK_Y := 0.36812454
 
 
 func test_a_long_trail_thins_by_sliding_points_onto_their_chords() -> void:
 	# canopy-rest: past TRAIL_SOFT_CAP the trail marks every other point to leave and slides it
-	# onto its neighbours' chord over TRAIL_SLIDE_S; nothing leaves in one frame.
+	# onto its neighbors' chord over TRAIL_SLIDE_S; nothing leaves in one frame.
 	CanopyFade.reset_windows()
 	CanopyFade.water_tool = true
 	CanopyFade.set_brush(Vector3.ZERO, 1.0)
@@ -36,7 +36,7 @@ func test_the_shader_params_never_pad_the_trail_itself() -> void:
 	assert_eq(CanopyFade.trail_points().size(), 0, "the trail itself stays empty")
 
 
-func test_the_view_centre_window_is_gone() -> void:
+func test_the_view_center_window_is_gone() -> void:
 	# Removed 2026-11-16 (review board d_canopy): no setting, no globals, no per-frame ray.
 	var source := FileAccess.get_file_as_string("res://scenes/states/playing/canopy_fade.gd")
 	for gone: String in ["static var enabled", "func strength(", "func shape(", "view_centre_ground"]:
@@ -47,7 +47,7 @@ func test_the_view_centre_window_is_gone() -> void:
 	assert_true(settings.contains("canopy_fade_view"), "the camera pass mark stays")
 
 
-func test_the_brush_window_opens_from_its_centre_and_closes_back_in() -> void:
+func test_the_brush_window_opens_from_its_center_and_closes_back_in() -> void:
 	CanopyFade.clear_brush()
 	CanopyFade.step_brush(1.0)
 	CanopyFade.set_brush(Vector3(2.0, 1.0, -3.0), 6.0)
@@ -63,7 +63,7 @@ func test_the_brush_window_opens_from_its_centre_and_closes_back_in() -> void:
 	assert_eq(CanopyFade.step_brush(CanopyFade.BRUSH_CLOSE_S), Vector4.ZERO, "shut")
 
 
-## Card canopy-water-ship: the linger (A) is the game's behaviour.
+## Card canopy-water-ship: the linger (A) is the game's behavior.
 func test_the_linger_is_on_by_default() -> void:
 	assert_true(CanopyFade.linger, "the linger is on (owner approved, board 169)")
 	assert_almost_eq(CanopyFade.linger_hold_s, 3.0, 0.0001, "3 s open after the release")
@@ -107,7 +107,7 @@ func test_the_water_trail_eases_and_debounces() -> void:
 
 ## Card canopy-water C round 4: each stroke keeps the ring radius it was drawn with, so a new
 ## stroke with a larger ring (published as the trail's radius) leaves the earlier window's width
-## in metres as it was.
+## in meters as it was.
 func test_a_new_stroke_resizes_no_earlier_window() -> void:
 	var saved := [CanopyFade.linger, CanopyFade.water_tool]
 	CanopyFade.linger = true
@@ -211,7 +211,7 @@ func test_near_plane_hold_is_zero_when_the_origins_already_clear_the_floor() -> 
 
 
 func test_near_plane_hold_lifts_the_bottom_origins_onto_the_canopy_floor() -> void:
-	# The home zoom's bottom corners stand 1.56 m up (8 m at the centre less 6.92 x 0.93);
+	# The home zoom's bottom corners stand 1.56 m up (8 m at the center less 6.92 x 0.93);
 	# pulled back by the hold along the view axis they rise to the clearance.
 	var floor_y := CameraController.CANOPY_CLEARANCE
 	for bottom: float in [1.56, 0.68, 0.5, -3.0]:

@@ -22,7 +22,7 @@ func test_the_rim_holds_three_to_one_on_every_ground() -> void:
 	for theme: Theme in [ThemeColors.paper_theme(), ThemeColors.glass_theme()]:
 		var rim := (theme.get_stylebox("normal", &"InsetField") as StyleBoxFlat).border_color
 		for ground: Color in [ThemeColors.SHEET, ThemeColors.PARCHMENT, LIGHT_WOOD, WOOD_LIT]:
-			var ratio := SeatColours.contrast(rim, ground)
+			var ratio := SeatColors.contrast(rim, ground)
 			assert_gte(ratio, 3.0, "rim %s on %s: %.2f" % [rim.to_html(), ground.to_html(), ratio])
 
 

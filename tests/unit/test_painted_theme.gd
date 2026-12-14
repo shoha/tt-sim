@@ -44,12 +44,12 @@ func test_paper_is_the_sheet_and_glass_the_opaque_pebble() -> void:
 	assert_eq(ThemeColors.GLASS_ROLES[ThemeColors.TEXT], ThemeColors.INK, "ink words on it")
 
 
-func test_no_token_is_a_pure_grey() -> void:
+func test_no_token_is_a_pure_gray() -> void:
 	for roles: Dictionary in [ThemeColors.PAPER_ROLES, ThemeColors.GLASS_ROLES]:
 		for role: StringName in roles:
 			var color: Color = roles[role]
-			var grey := is_equal_approx(color.r, color.g) and is_equal_approx(color.g, color.b)
-			assert_false(grey, "%s is tinted" % role)
+			var gray := is_equal_approx(color.r, color.g) and is_equal_approx(color.g, color.b)
+			assert_false(gray, "%s is tinted" % role)
 
 
 func test_sheet_text_pairs_hold_contrast() -> void:
@@ -375,12 +375,12 @@ func test_every_figure_in_an_urbanist_face_is_inter() -> void:
 			assert_eq(faces, "UIIUUUUI", "F11 of 4 at %d: letters Urbanist, figures Inter" % size)
 
 
-## Pebble words stay centred: every role's capitals sit on its line box's middle (within a
-## px of rounding) at the size it is drawn at, and Pebble and SeatDisc centre by the cap height
+## Pebble words stay centered: every role's capitals sit on its line box's middle (within a
+## px of rounding) at the size it is drawn at, and Pebble and SeatDisc center by the cap height
 ## the kit uses, which matches Urbanist's drawn H.
-func test_capitals_centred_in_every_line_box() -> void:
+func test_capitals_centered_in_every_line_box() -> void:
 	var kit := load("res://themes/painted_theme_kit.gd")
-	assert_eq(Pebble.CAP, kit.CAP_URBANIST, "Pebble centres by Urbanist's cap height")
+	assert_eq(Pebble.CAP, kit.CAP_URBANIST, "Pebble centers by Urbanist's cap height")
 	assert_eq(SeatDisc.CAP, kit.CAP_URBANIST, "SeatDisc too")
 	var ts := TextServerManager.get_primary_interface()
 	var rid: RID = (load(URBANIST) as FontFile).get_rids()[0]
@@ -489,7 +489,7 @@ func _over(color: Color, ground: Color) -> Color:
 	)
 
 
-## WCAG 2.x contrast ratio of two opaque colours.
+## WCAG 2.x contrast ratio of two opaque colors.
 func _contrast(a: Color, b: Color) -> float:
 	var la := _luminance(a)
 	var lb := _luminance(b)

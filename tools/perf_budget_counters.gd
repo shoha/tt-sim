@@ -58,7 +58,7 @@ const NET_TOKENS := 200
 const AVATAR_RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -304,10 +304,10 @@ static func token_rows(parent: Node) -> Array[Dictionary]:
 		),
 		_row(
 			"idle_minimized_fps",
-			"Frame cap while the window is minimised (idle throttle)",
+			"Frame cap while the window is minimized (idle throttle)",
 			IdleThrottle.cap_for(true, false, true, false),
 			"fps",
-			"5; a minimised game drew nothing yet used 0.18-0.23 cores",
+			"5; a minimized game drew nothing yet used 0.18-0.23 cores",
 			"S4, sysidle"
 		),
 	]
@@ -323,11 +323,11 @@ static func authoring_rows() -> Array[Dictionary]:
 	var doc := MapDocument.create_flat(MAP_CELLS, "grass", "perf_budget", 7)
 	var collision := TerrainCollision.new()
 	collision.build(doc)
-	var centre := Vector2i(doc.samples_x(), doc.samples_z()) / 2
-	# A 20 m x 8 m stroke (80 x 32 samples at the 0.25 m step) and a 4 m dab, at the centre.
-	collision.mark(Rect2i(centre - Vector2i(40, 16), Vector2i(80, 32)))
+	var center := Vector2i(doc.samples_x(), doc.samples_z()) / 2
+	# A 20 m x 8 m stroke (80 x 32 samples at the 0.25 m step) and a 4 m dab, at the center.
+	collision.mark(Rect2i(center - Vector2i(40, 16), Vector2i(80, 32)))
 	var stroke_tiles := collision.flush(doc)
-	collision.mark(Rect2i(centre - Vector2i(8, 8), Vector2i(16, 16)))
+	collision.mark(Rect2i(center - Vector2i(8, 8), Vector2i(16, 16)))
 	var dab_tiles := collision.flush(doc)
 	var total := collision.tile_count()
 	collision.free()

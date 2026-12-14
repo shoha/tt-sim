@@ -83,7 +83,7 @@ func test_tier_goal_raises_a_face_a_rounded_lip_then_a_flat_top() -> void:
 	assert_eq(HeightBrush.tier_goal(0.0, tier_m, 10.0), tier_m)
 	assert_lt(HeightBrush.tier_goal(0.0, tier_m, span - 0.05), tier_m, "the lip rounds up to it")
 	assert_lt(HeightBrush.tier_goal(0.0, tier_m, 0.05), 0.01, "the foot eases out of the ground")
-	# Monotonic and smooth (no kink: neighbouring 1 cm slopes differ little), rising steeply
+	# Monotonic and smooth (no kink: neighboring 1 cm slopes differ little), rising steeply
 	# in the middle, and a convex shoulder at the top: the slope falls toward the top.
 	var last := 0.0
 	var last_slope := 0.0
@@ -150,7 +150,7 @@ func test_tier_face_is_steeper_than_the_full_rock_slope() -> void:
 func test_diagonal_tier_faces_do_not_saw() -> void:
 	# The sample grid draws each quad as two triangles on a fixed diagonal. A straight tier
 	# face at any angle must come out as a straight face on that mesh: along every line
-	# parallel to it, the drawn height may vary by only a few centimetres (the sharp profile
+	# parallel to it, the drawn height may vary by only a few centimeters (the sharp profile
 	# left teeth up to 0.25 m deep; see HeightBrush's header).
 	for degrees in [0.0, 10.0, 22.5, 30.0, 45.0, 60.0, -15.0, -30.0, -45.0, -60.0]:
 		var doc := _doc()
@@ -208,20 +208,20 @@ func test_tier_target_down_steps_down_and_cuts_higher_ground_to_the_press_level(
 	assert_eq(HeightBrush.tier_target_level(-t, t, true, true, false), -2)
 
 
-func test_tier_neighbours_see_clearly_lower_or_higher_ground_only() -> void:
+func test_tier_neighbors_see_clearly_lower_or_higher_ground_only() -> void:
 	var doc := _doc()
 	var t := doc.tier_height_m
 	for z in doc.samples_z():
 		for x in doc.samples_x():
 			if doc.sample_to_world(Vector2(x, z)).x > 0.0:
 				doc.heights[doc.sample_index(x, z)] = t
-	assert_eq(HeightBrush.tier_neighbours(doc, Vector2(-1, 0), 2.0, 0.0, t), Vector2i(0, 1))
-	assert_eq(HeightBrush.tier_neighbours(doc, Vector2(-4, 0), 2.0, 0.0, t), Vector2i.ZERO)
-	assert_eq(HeightBrush.tier_neighbours(doc, Vector2(4, 0), 2.0, t, t), Vector2i.ZERO)
-	assert_eq(HeightBrush.tier_neighbours(doc, Vector2(1, 0), 2.0, t, t), Vector2i(1, 0))
+	assert_eq(HeightBrush.tier_neighbors(doc, Vector2(-1, 0), 2.0, 0.0, t), Vector2i(0, 1))
+	assert_eq(HeightBrush.tier_neighbors(doc, Vector2(-4, 0), 2.0, 0.0, t), Vector2i.ZERO)
+	assert_eq(HeightBrush.tier_neighbors(doc, Vector2(4, 0), 2.0, t, t), Vector2i.ZERO)
+	assert_eq(HeightBrush.tier_neighbors(doc, Vector2(1, 0), 2.0, t, t), Vector2i(1, 0))
 	# A lip a little below the top does not count as lower ground.
 	doc.heights[_index(doc, Vector2(3, 0))] = t - HeightBrush.TIER_LIP_M
-	assert_eq(HeightBrush.tier_neighbours(doc, Vector2(4, 0), 2.0, t, t), Vector2i.ZERO)
+	assert_eq(HeightBrush.tier_neighbors(doc, Vector2(4, 0), 2.0, t, t), Vector2i.ZERO)
 
 
 # --- Tier strokes --------------------------------------------------------------------
@@ -268,16 +268,16 @@ func test_tier_stroke_matches_tier_goal() -> void:
 	for op in [HeightBrush.TIER, HeightBrush.TIER_CUT]:
 		var doc := _doc()
 		var t := doc.tier_height_m * (1.0 if op == HeightBrush.TIER else -1.0)
-		var centre := Vector2(0.3, -0.2)
+		var center := Vector2(0.3, -0.2)
 		var radius := 3.3
 		var stroke := HeightStroke.begin(doc, op, t)
 		for _frame in 200:
-			stroke.dab(centre, centre, radius, 0.05)
+			stroke.dab(center, center, radius, 0.05)
 		var at_rest := doc.heights.duplicate()
 		var worst := 0.0
 		for z in doc.samples_z():
 			for x in doc.samples_x():
-				var d := doc.sample_to_world(Vector2(x, z)).distance_to(centre)
+				var d := doc.sample_to_world(Vector2(x, z)).distance_to(center)
 				var expected := HeightBrush.tier_goal(
 					0.0, t, radius + HeightBrush.TIER_SOFTEN_M - d
 				)
@@ -306,8 +306,8 @@ func test_tier_face_is_rock_at_the_default_spacing() -> void:
 			lowest_ny = minf(lowest_ny, normal.y)
 			r += 0.05
 		assert_gt(TerrainRules.cliff_from(lowest_ny, 0.0, 0.0), 0.999, "face at %s deg" % degrees)
-	var centre := doc.world_to_sample(Vector2(0.5, 0.5)).round()
-	var top := TerrainMeshBuilder.sample_normal(doc, int(centre.x), int(centre.y))
+	var center := doc.world_to_sample(Vector2(0.5, 0.5)).round()
+	var top := TerrainMeshBuilder.sample_normal(doc, int(center.x), int(center.y))
 	assert_almost_eq(top.y, 1.0, EPSILON, "a flat top")
 
 
@@ -430,9 +430,9 @@ func test_the_ring_fill_needs_no_triangulation() -> void:
 	assert_true(Geometry2D.triangulate_polygon(ring).is_empty(), "the old fill failed here")
 	var indices := BrushCursor.fan_indices(ring.size())
 	assert_eq(indices.size(), 3 * (ring.size() - 1))
-	var centre_uses := 0
+	var center_uses := 0
 	for index in indices:
 		assert_between(index, 0, ring.size())
 		if index == ring.size():
-			centre_uses += 1
-	assert_eq(centre_uses, ring.size() - 1, "every triangle meets the centre")
+			center_uses += 1
+	assert_eq(center_uses, ring.size() - 1, "every triangle meets the center")

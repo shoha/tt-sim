@@ -15,7 +15,7 @@ extends BrushMode
 const TURN_START_PX := 10.0
 const PLACE_MARKER_M := 0.6
 ## The marker turns red where the prop's base footprint straddles a drop of more than this
-## (AuthoringEditor.footing_drop, metres).
+## (AuthoringEditor.footing_drop, meters).
 const PLACE_DROP_WARN_M := 0.25
 
 ## The species rule a click places (AuthoringEditor.species_rule), or {}.
@@ -101,8 +101,8 @@ func remove_target(brush: BrushTool) -> void:
 func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	var editor := brush.editor
 	if not _hover.is_empty() and _placing.is_empty():
-		var centre := editor.prop_position(_hover)
-		cursor.draw_flat_ring(centre, float(_hover.get("radius", 1.0)), BrushCursor.PLACE_TINT)
+		var center := editor.prop_position(_hover)
+		cursor.draw_flat_ring(center, float(_hover.get("radius", 1.0)), BrushCursor.PLACE_TINT)
 		return
 	if not _placing.is_empty():
 		var at := editor.prop_position(_placing)
@@ -122,8 +122,8 @@ func _turn_placing(brush: BrushTool) -> void:
 	if not _turning and brush.pointer.distance_to(brush.press_position) < TURN_START_PX:
 		return
 	_turning = true
-	var centre := editor.prop_position(_placing)
-	var toward := brush.hit - centre
+	var center := editor.prop_position(_placing)
+	var toward := brush.hit - center
 	if Vector2(toward.x, toward.z).length() < 0.05:
 		return
 	_placing = editor.turn_prop(_placing, atan2(-toward.x, -toward.z))

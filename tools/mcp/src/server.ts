@@ -476,11 +476,11 @@ server.tool(
 
 server.tool(
   "game_controls",
-  "List Control nodes in the running game with their viewport-space rect and centre point, up " +
+  "List Control nodes in the running game with their viewport-space rect and center point, up " +
     "to 200, plus a window_point (window pixels) for each entry that a raw game_click can take " +
     "directly, with no coordinate math -- prefer game_click_control when just clicking a Control " +
     "by name/path/text is enough; window_point is for cases that need the raw pixel position, e.g. " +
-    "a click offset from centre. The response carries a 'truncated' flag: when it is true the walk " +
+    "a click offset from center. The response carries a 'truncated' flag: when it is true the walk " +
     "hit the cap, so a control you expect but don't see may be past the cap rather than absent " +
     "from the scene. Walks from the window root, so dialogs and overlays parented outside the " +
     "current scene are included (game_state's scene_tree does not see those). Use this to find " +
@@ -506,12 +506,12 @@ server.tool(
 server.tool(
   "game_click_control",
   "Click a Control by node name, node path, or exact button text. Prefer this over game_click: " +
-    "the bridge converts the Control's canvas-space centre into window space before injecting, so " +
+    "the bridge converts the Control's canvas-space center into window space before injecting, so " +
     "the caller does no coordinate math and the click cannot miss because of the viewport/window " +
     "size mismatch (verified live at a 1278x1360 window over a 1920x2043 viewport, and at a " +
     "matched 1920x1080 window where the conversion is the identity). Raw game_click, game_drag " +
     "and game_scroll get no such conversion. Fails loudly when the query matches nothing or is " +
-    "ambiguous, though note that success means the click was injected at the Control's centre, " +
+    "ambiguous, though note that success means the click was injected at the Control's center, " +
     "not that the Control reacted. Cannot click items " +
     "inside an open OptionButton popup menu (a Godot PopupMenu is a Window, not a Control) -- " +
     "use game_key with arrow keys and Enter for those.",
@@ -566,7 +566,7 @@ const StepSchema = z.discriminatedUnion("action", [
   z
     .object({ action: z.literal("controls"), visibleOnly: z.boolean().default(true) })
     .describe(
-      "List Control nodes with their viewport rect, centre, and window_point (window pixels, " +
+      "List Control nodes with their viewport rect, center, and window_point (window pixels, " +
         "usable directly by the 'click' step)."
     ),
   z.object({ action: z.literal("click_control"), query: z.string(), button: z.enum(["left", "right", "middle"]).default("left") }),

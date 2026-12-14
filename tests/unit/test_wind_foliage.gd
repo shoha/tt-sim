@@ -150,7 +150,7 @@ func test_apply_material_extracts_the_shared_orm_texture_from_a_standard_materia
 
 
 func _make_colored_surface_mesh(material: Material) -> ArrayMesh:
-	# A single triangle with a per-vertex colour array, the shape a treecube asset's
+	# A single triangle with a per-vertex color array, the shape a treecube asset's
 	# COLOR_0 takes after glTF import.
 	var mesh := ArrayMesh.new()
 	var arrays := []
@@ -182,7 +182,7 @@ func test_apply_material_enables_vertex_wind_only_when_the_surface_has_colors() 
 
 
 func test_apply_material_sets_mesh_height_for_every_category() -> void:
-	# The authored R weight is 0..1; mesh_height rescales it to the metres the legacy
+	# The authored R weight is 0..1; mesh_height rescales it to the meters the legacy
 	# height weight used, so the amplitude presets keep their meaning.
 	var colored := _make_colored_surface_mesh(_make_orm_material(Color.GREEN))
 	WindFoliage.apply_material(colored, "tree")
@@ -403,7 +403,7 @@ func test_presets_carry_flutter_and_gust_values_per_category() -> void:
 			assert_true(preset.has(key), "%s preset lacks %s" % [category, key])
 		var gust: float = preset["gust_strength"]
 		assert_true(gust >= 0.0 and gust <= 1.0)
-		# A flutter above a few centimetres reads as a shimmer at the home zoom.
+		# A flutter above a few centimeters reads as a shimmer at the home zoom.
 		var flutter: float = preset["flutter_amplitude"]
 		assert_true(flutter > 0.0 and flutter <= 0.03)
 

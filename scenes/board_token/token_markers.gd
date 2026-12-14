@@ -22,7 +22,7 @@ extends Node3D
 ## with the window as the UI does) and is a target. The pin whose head the pointer is over
 ## draws in front of every other (it is moved to the end of the instance order, still one draw
 ## call), a tenth larger with a brighter rim; where several heads overlap the pointer, the one
-## whose centre is nearest wins. A left press on a pin hands that token's DraggableToken the
+## whose center is nearest wins. A left press on a pin hands that token's DraggableToken the
 ## same press a click on its body would (Draggable3D.press_at), so it picks the token up with
 ## the same permission rules, and the press is consumed only when that press took; a hit test
 ## is the head circle, never the quad. Both work only while the pin is solid enough to be a
@@ -32,8 +32,8 @@ extends Node3D
 ## one draw call whatever the token count (the pictures are cells of one atlas texture); in
 ## TOP_DOWN nothing at all while the pitch is low (the node does no work below the threshold, and
 ## the atlas is not even made). Pins are drawn from the top of the screen down, so a pin lower on
-## the screen lies over one above it. The pin's body colour is the token's own: the most vivid
-## colour of its palette texture, material or vertex colours (what the token ghost is dressed
+## the screen lies over one above it. The pin's body color is the token's own: the most vivid
+## color of its palette texture, material or vertex colors (what the token ghost is dressed
 ## in), made readable; it is the disc a token shows until its picture is ready.
 ##
 ## A token the players cannot see (BoardToken.is_visible_to_players false) gets no pin for a
@@ -62,7 +62,7 @@ const HEAD_PX := 44.0
 const QUAD_W := 1.3
 const QUAD_H := 1.65
 const TIP_Y := 0.14
-## How far the head's centre stands above the tip, in head diameters (the shader's TAIL_H + TIP_R).
+## How far the head's center stands above the tip, in head diameters (the shader's TAIL_H + TIP_R).
 const HEAD_ABOVE_TIP := 0.83
 ## The hovered pin is this much larger (about its tip, which stays on the token).
 const HOVER_SCALE := 1.1
@@ -70,16 +70,16 @@ const HOVER_SCALE := 1.1
 ## visible pin never catches a click meant for the token or ground under it.
 const HIT_MIN_STRENGTH := 0.5
 const RENDER_PRIORITY := 20
-## Where a pin's token id sits in the per-frame pin arrays [depth, tip, colour, cell, id].
+## Where a pin's token id sits in the per-frame pin arrays [depth, tip, color, cell, id].
 const PIN_ID := 4
-## How often the tokens' sizes and colours are read again, seconds.
+## How often the tokens' sizes and colors are read again, seconds.
 const REFRESH_PERIOD_S := 0.5
 ## The alpha a token hidden from the players has in the GM's view (as the token's own 0.4).
 const GM_HIDDEN_ALPHA := 0.4
-## The disc of a token whose colours cannot be read at all: a soft periwinkle, never white.
-const NO_COLOUR := TokenColours.NO_COLOUR
-## Most vertex colours sampled from a mesh surface.
-const VERTEX_SAMPLES := TokenColours.VERTEX_SAMPLES
+## The disc of a token whose colors cannot be read at all: a soft periwinkle, never white.
+const NO_COLOR := TokenColors.NO_COLOR
+## Most vertex colors sampled from a mesh surface.
+const VERTEX_SAMPLES := TokenColors.VERTEX_SAMPLES
 ## The eye view's far pins: a token nearer than EYE_PIN_NEAR_M shows its own
 ## model and has no pin, one farther than EYE_PIN_FULL_M has the whole pin, smooth between.
 const EYE_PIN_NEAR_M := 9.0
@@ -123,12 +123,12 @@ var _pointer: Vector2 = Vector2.ZERO
 var _pointer_in: bool = false
 ## Instance id of the BoardToken whose pin the pointer is over (0 for none).
 var _hovered: int = 0
-## This frame's pin targets, parallel: head centre (viewport px), head radius (px), token id.
-var _hit_centres: PackedVector2Array = PackedVector2Array()
+## This frame's pin targets, parallel: head center (viewport px), head radius (px), token id.
+var _hit_centers: PackedVector2Array = PackedVector2Array()
 var _hit_radii: PackedFloat32Array = PackedFloat32Array()
 var _hit_ids: Array[int] = []
 ## BoardToken instance id -> {"offset": Vector3, "radius": float, "half_height": float,
-## "colour": Color, "key": String ("" while the model is not loaded)}.
+## "color": Color, "key": String ("" while the model is not loaded)}.
 var _look: Dictionary = {}
 
 
@@ -183,15 +183,15 @@ static func pin_alpha(
 	return strength * GM_HIDDEN_ALPHA if gm_access else 0.0
 
 
-## The pin head's diameter in metres: `head_px` pixels at `camera_size` metres across
+## The pin head's diameter in meters: `head_px` pixels at `camera_size` meters across
 ## `viewport_px` pixels.
-static func head_metres(camera_size: float, viewport_px: float, head_px: float = HEAD_PX) -> float:
+static func head_meters(camera_size: float, viewport_px: float, head_px: float = HEAD_PX) -> float:
 	return head_px * camera_size / maxf(viewport_px, 1.0)
 
 
-## Where a pin's head centre is on screen: straight above its tip by HEAD_ABOVE_TIP head
+## Where a pin's head center is on screen: straight above its tip by HEAD_ABOVE_TIP head
 ## diameters (screen up is negative y). `tip_px` and the result are viewport pixels.
-static func pin_head_centre(tip_px: Vector2, head_px: float = HEAD_PX) -> Vector2:
+static func pin_head_center(tip_px: Vector2, head_px: float = HEAD_PX) -> Vector2:
 	return tip_px + Vector2(0.0, -HEAD_ABOVE_TIP * head_px)
 
 
@@ -240,15 +240,15 @@ static func arrows_wanted(perspective: bool, eye_arrows_on: bool) -> bool:
 	return perspective and eye_arrows_on
 
 
-## The pin under `point`: the index of the head circle (centre `centres[i]`, radius `radii[i]`)
-## that contains it, and where several do, the one whose centre is nearest. -1 for none.
+## The pin under `point`: the index of the head circle (center `centers[i]`, radius `radii[i]`)
+## that contains it, and where several do, the one whose center is nearest. -1 for none.
 static func pick_pin(
-	centres: PackedVector2Array, radii: PackedFloat32Array, point: Vector2
+	centers: PackedVector2Array, radii: PackedFloat32Array, point: Vector2
 ) -> int:
 	var best := -1
 	var best_d2 := INF
-	for i in centres.size():
-		var d2 := centres[i].distance_squared_to(point)
+	for i in centers.size():
+		var d2 := centers[i].distance_squared_to(point)
 		if d2 <= radii[i] * radii[i] and d2 < best_d2:
 			best_d2 = d2
 			best = i
@@ -267,10 +267,10 @@ static func bring_to_front(pins: Array[Array], id: int, id_at: int) -> Array[Arr
 	return pins
 
 
-## How far a token's top edge lies from its centre along the unit screen-up vector `up`, in
-## metres: a standing cylinder of `radius` and `half_height` (its footprint and body), so seen
+## How far a token's top edge lies from its center along the unit screen-up vector `up`, in
+## meters: a standing cylinder of `radius` and `half_height` (its footprint and body), so seen
 ## from straight above it is the footprint's edge and seen from the side it is the head.
-static func top_edge_metres(radius: float, half_height: float, up: Vector3) -> float:
+static func top_edge_meters(radius: float, half_height: float, up: Vector3) -> float:
 	return radius * Vector2(up.x, up.z).length() + half_height * absf(up.y)
 
 
@@ -307,26 +307,26 @@ static func shape_extent(shape: Shape3D) -> AABB:
 	return TokenShape.extent_of(shape)
 
 
-## The pin's transform: its tip at `tip`, `head` metres across, turned to `camera_basis`.
+## The pin's transform: its tip at `tip`, `head` meters across, turned to `camera_basis`.
 static func pin_transform(tip: Vector3, head: float, camera_basis: Basis) -> Transform3D:
 	var up := camera_basis.y.normalized()
 	var scaled := camera_basis * Basis.from_scale(Vector3(QUAD_W * head, QUAD_H * head, 1.0))
 	return Transform3D(scaled, tip + up * (QUAD_H * 0.5 - TIP_Y) * head)
 
 
-## The most vivid of `colours` (saturation times value, ignoring near-white and near-black),
-## made readable on the board: at least half saturated (unless it is grey) and bright.
-## NO_COLOUR when there are none.
-static func vivid(colours: PackedColorArray) -> Color:
-	return TokenColours.vivid(colours)
+## The most vivid of `colors` (saturation times value, ignoring near-white and near-black),
+## made readable on the board: at least half saturated (unless it is gray) and bright.
+## NO_COLOR when there are none.
+static func vivid(colors: PackedColorArray) -> Color:
+	return TokenColors.vivid(colors)
 
 
-## Up to `count` colours spread over a vertex colour array, each times `tint` (the material's
-## albedo colour).
-static func sample_colours(
-	vertex_colours: PackedColorArray, tint: Color, count: int = VERTEX_SAMPLES
+## Up to `count` colors spread over a vertex color array, each times `tint` (the material's
+## albedo color).
+static func sample_colors(
+	vertex_colors: PackedColorArray, tint: Color, count: int = VERTEX_SAMPLES
 ) -> PackedColorArray:
-	return TokenColours.sample_colours(vertex_colours, tint, count)
+	return TokenColors.sample_colors(vertex_colors, tint, count)
 
 
 # --- input ---
@@ -369,7 +369,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The token whose pin head is under `point` (viewport pixels) as of the last frame drawn, or
 ## null: nothing while the pins are not targets (too faint, or off).
 func token_at(point: Vector2) -> BoardToken:
-	var i := pick_pin(_hit_centres, _hit_radii, point)
+	var i := pick_pin(_hit_centers, _hit_radii, point)
 	if i < 0:
 		return null
 	var token := instance_from_id(_hit_ids[i]) as BoardToken
@@ -447,11 +447,11 @@ func _draw(strength: float, refresh: bool) -> void:
 			cell = _portraits.cell_of(key)
 			if cell < 0 and not _portraits.knows(key):
 				_portraits.request(key, _source_for(token))
-		var centre := token.rigid_body.global_position + (look.offset as Vector3)
-		var tip := centre + up * top_edge_metres(look.radius, look.half_height, up)
-		var colour: Color = look.colour
-		colour.a = alpha * _alpha_scale
-		pins.append([tip.dot(up), tip, colour, cell, id, fade, alpha])
+		var center := token.rigid_body.global_position + (look.offset as Vector3)
+		var tip := center + up * top_edge_meters(look.radius, look.half_height, up)
+		var color: Color = look.color
+		color.a = alpha * _alpha_scale
+		pins.append([tip.dot(up), tip, color, cell, id, fade, alpha])
 	# Higher on the screen first, so a lower pin lies over the one above it.
 	pins.sort_custom(func(a: Array, b: Array) -> bool: return a[0] > b[0])
 	_update_hits(pins, strength)
@@ -462,10 +462,10 @@ func _draw(strength: float, refresh: bool) -> void:
 		var hover: bool = _hovered != 0 and pin[PIN_ID] == _hovered
 		var scale := _head_at(pin[1]) * (HOVER_SCALE if hover else 1.0)
 		multi.set_instance_transform(i, pin_transform(pin[1], scale, camera_basis))
-		var colour: Color = pin[2]
+		var color: Color = pin[2]
 		if hover:
-			colour.a = pin[PIN_FULL_ALPHA]  # the hovered pin is never quiet
-		multi.set_instance_color(i, colour)
+			color.a = pin[PIN_FULL_ALPHA]  # the hovered pin is never quiet
+		multi.set_instance_color(i, color)
 		var cell: int = pin[3]
 		var uv := TokenPortraits.picture_uv(maxi(cell, 0))
 		multi.set_instance_custom_data(
@@ -493,24 +493,24 @@ func _update_hits(pins: Array[Array], strength: float) -> void:
 		var tip_px: Variant = CameraRig.screen_of(_camera, pin[1])
 		if tip_px == null:
 			continue  # behind the eye: not a target
-		_hit_centres.append(pin_head_centre(tip_px, _head_px * scale))
+		_hit_centers.append(pin_head_center(tip_px, _head_px * scale))
 		_hit_radii.append(_head_px * 0.5 * scale)
 		_hit_ids.append(id)
 	if not _pointer_in or _is_blocked():
 		return
-	var i := pick_pin(_hit_centres, _hit_radii, _pointer)
+	var i := pick_pin(_hit_centers, _hit_radii, _pointer)
 	_hovered = _hit_ids[i] if i >= 0 else 0
 
 
-## The pin head's diameter in metres at `tip`: this frame's head size in pixels (HEAD_PX, or the
+## The pin head's diameter in meters at `tip`: this frame's head size in pixels (HEAD_PX, or the
 ## quiet size) across whatever the zoom. Orthographic: from the camera size, the same everywhere;
 ## perspective (the eye view): from the field of view at the tip's distance in front of the
-## camera, so a near pin is small in metres and a far one large.
+## camera, so a near pin is small in meters and a far one large.
 func _head_at(tip: Vector3) -> float:
 	if _camera.projection != Camera3D.PROJECTION_PERSPECTIVE:
-		return head_metres(_camera.size, WorldView.canvas_size(_viewport).y, _head_px)
+		return head_meters(_camera.size, WorldView.canvas_size(_viewport).y, _head_px)
 	var depth := maxf((-_camera.global_basis.z).dot(tip - _camera.global_position), 0.0)
-	return _head_px * CameraRig.metres_per_pixel(_camera, WorldView.canvas_size(_viewport), depth)
+	return _head_px * CameraRig.meters_per_pixel(_camera, WorldView.canvas_size(_viewport), depth)
 
 
 ## The edge arrows node (TokenEdgeArrows): made on first need in the eye view, null before.
@@ -525,7 +525,7 @@ func _sync_arrows() -> void:
 		_arrows = TokenEdgeArrows.new()
 		_arrows.name = "TokenEdgeArrows"
 		_arrows.camera = _camera
-		_arrows.colour_of = colour_of
+		_arrows.color_of = color_of
 		add_child(_arrows)
 	if _arrows != null:
 		_arrows.visible = wanted
@@ -539,17 +539,17 @@ func pointer_free() -> bool:
 	return _pointer_in and not _is_blocked()
 
 
-## A token's marker colour (what its pin and the edge arrow are painted in), read on demand.
-func colour_of(token: BoardToken) -> Color:
+## A token's marker color (what its pin and the edge arrow are painted in), read on demand.
+func color_of(token: BoardToken) -> Color:
 	var id := token.get_instance_id()
 	if not _look.has(id):
 		_look[id] = _read_look(token)
-	return (_look[id] as Dictionary).colour
+	return (_look[id] as Dictionary).color
 
 
 func _clear_hits() -> void:
 	_hovered = 0
-	_hit_centres.clear()
+	_hit_centers.clear()
 	_hit_radii.clear()
 	_hit_ids.clear()
 
@@ -578,14 +578,14 @@ func _source_for(token: BoardToken) -> Dictionary:
 	return {"kind": TokenPortraits.Kind.MODEL, "token": token.get_instance_id()}
 
 
-## A token's pin centre (relative to its body), footprint radius, half height, colour and
+## A token's pin center (relative to its body), footprint radius, half height, color and
 ## picture key, from its meshes. The key is empty while it has none (a placeholder is not a
 ## model worth a portrait).
 func _read_look(token: BoardToken) -> Dictionary:
 	var meshes := TokenGhost.meshes_of(token.rigid_body)
 	var box := AABB()
 	var first := true
-	var colours := PackedColorArray()
+	var colors := PackedColorArray()
 	var first_mesh: Mesh = null
 	for mi in meshes:
 		if not mi.is_inside_tree():
@@ -594,13 +594,13 @@ func _read_look(token: BoardToken) -> Dictionary:
 		box = world_box if first else box.merge(world_box)
 		first = false
 		first_mesh = first_mesh if first_mesh != null else mi.mesh
-		colours.append_array(_colours_of(TokenGhost.source_of(mi), mi.mesh))
+		colors.append_array(_colors_of(TokenGhost.source_of(mi), mi.mesh))
 	if first:
 		return {
 			"offset": Vector3.UP * 0.5,
 			"radius": 0.4,
 			"half_height": 0.5,
-			"colour": vivid(colours),
+			"color": vivid(colors),
 			"key": "",
 		}
 	var key := TokenPortraits.identity_key(
@@ -621,13 +621,13 @@ func _read_look(token: BoardToken) -> Dictionary:
 		"offset": box.get_center() - token.rigid_body.global_position,
 		"radius": maxf(box.size.x, box.size.z) * 0.5,
 		"half_height": box.size.y * 0.5,
-		"colour": vivid(colours),
+		"color": vivid(colors),
 		"key": key,
 	}
 
 
-## The colours a mesh source (a palette texture or a material) shows, a few dozen at most. A
-## material that takes its colour from the vertices (the free "chunky" game art does, its
-## albedo is plain white) is read from the mesh's vertex colours, which was the white pin.
-func _colours_of(source: Variant, mesh: Mesh) -> PackedColorArray:
-	return TokenColours.colours_of(source, mesh)
+## The colors a mesh source (a palette texture or a material) shows, a few dozen at most. A
+## material that takes its color from the vertices (the free "chunky" game art does, its
+## albedo is plain white) is read from the mesh's vertex colors, which was the white pin.
+func _colors_of(source: Variant, mesh: Mesh) -> PackedColorArray:
+	return TokenColors.colors_of(source, mesh)

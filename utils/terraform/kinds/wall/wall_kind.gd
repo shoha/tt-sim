@@ -27,4 +27,4 @@ static func bounds(data: PackedFloat32Array) -> Rect2:
 
 
 static func describe() -> String:
-	return "A wall on a levelled footing, open where water runs through."
+	return "A wall on a leveled footing, open where water runs through."

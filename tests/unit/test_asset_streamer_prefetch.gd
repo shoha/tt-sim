@@ -128,7 +128,7 @@ func test_setting_a_map_out_makes_its_prefetch_a_table_transfer() -> void:
 	assert_eq(_streamer._active_peer, PEER + 1, "set out: the table's map goes first")
 
 
-func test_a_cancelled_transfer_serves_the_next_peer() -> void:
+func test_a_canceled_transfer_serves_the_next_peer() -> void:
 	_streamer._begin_host_transfer(PEER, SHELF_MAP, _data(40), 0)
 	_streamer._begin_host_transfer(PEER + 1, SHELF_MAP, _data(40), 0)
 	_streamer.drop_transfer(PEER, "/".join(SHELF_MAP))

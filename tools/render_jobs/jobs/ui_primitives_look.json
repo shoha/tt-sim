@@ -68,7 +68,7 @@
   {"op": "wait", "s": 3.0, "phase": "look", "for": "play_hud"},
   {"op": "wait_ready", "settle": 2.0, "phase": "look", "for": "play_hud"},
   {"op": "call", "script": "res://tools/render_jobs/probes/ui_primitives.gd", "action": "report", "phase": "look", "for": "play_hud"},
-  {"op": "capture", "name": "play_hud", "desc": "The play HUD on a bare 100 ft map: the input hint bar at the bottom centre"},
+  {"op": "capture", "name": "play_hud", "desc": "The play HUD on a bare 100 ft map: the input hint bar at the bottom center"},
 
   {"op": "index", "title": "UI primitives (U1, UI mix card 2)", "intro": "Produced by tools/render_jobs/jobs/ui_primitives_look.json. The gallery (probes/ui_gallery.gd): every primitive of the UI mix in every state on the sheet, the parchment and two desk wood tones, and the cards page (SettingCards, Plates, KeyChips placed inside odd boxes), at 1920x1080 and 1280x720; contrast.txt (probes/ui_contrast.gd) and align.txt (probes/ui_align.gd) hold the measures. Then U1's Settings captures over the title and the play HUD on a bare 100 ft map saved as _u1_ui_hud, which the job deletes at the end. `--only \"gallery_*\"` runs the gallery alone."},
   {"op": "title"},

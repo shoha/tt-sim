@@ -8,18 +8,18 @@
 // everything of the ground's fire that does not change with time, so none of this runs per pixel
 // on the ground.
 
-// How far (metres) the mask's read wanders (a broad lobe and a finer ripple), and the most it
+// How far (meters) the mask's read wanders (a broad lobe and a finer ripple), and the most it
 // moves either way (the baked warp's range).
 const vec2 FIRE_WANDER_M = vec2(1.8, 0.45);
 const float FIRE_WANDER_REACH = 2.25;
-// The ash's noise scale (metres).
+// The ash's noise scale (meters).
 const float FIRE_ASH_M = 2.2;
 
 // A lattice point's value (0..1) from its integer coordinates. The ground's noise hashes here
 // rather than with fire_hash (card F4b-2): fire_hash's float arithmetic amplifies rounding, so
 // at map-sized coordinates the cells sharing a lattice point, which reach it through different
 // expressions, hashed it to different values, and every threshold on the noise broke along the
-// lattice's edges into the straight-edged grey shards and orange wedges seen on the burn.
+// lattice's edges into the straight-edged gray shards and orange wedges seen on the burn.
 // Integer arithmetic is exact, so the noise is continuous everywhere. The flaw does not need
 // large coordinates: one rounding step in fire_hash's first product scrambles its result, and
 // the smoke showed it at inputs of 10 to 30 (card F4b-5).
@@ -62,7 +62,7 @@ float fire_warped(vec2 p) {
 	return fire_turned(p + (w - 0.5) * 1.2);
 }
 
-// The broad fields at `at`, first half: the mask read's warp (xy, metres over
+// The broad fields at `at`, first half: the mask read's warp (xy, meters over
 // FIRE_WANDER_REACH, 0.5 none), the char's edge noise and the dried band's width noise.
 vec4 glow_fields_a(vec2 at) {
 	vec2 lobe_w = vec2(glow_noise(at / 7.0 + vec2(4.1, 7.7)), glow_noise(at / 7.0 + vec2(8.9, 2.6)));
@@ -82,7 +82,7 @@ vec4 glow_fields_b(vec2 at) {
 	return vec4(drift, blotch, ash, glow_noise(at * 0.4 + 9.1));
 }
 
-// The scales (metres) of the fine fields: the dried band's tufts, the glow's lobes, the coal
+// The scales (meters) of the fine fields: the dried band's tufts, the glow's lobes, the coal
 // lumps (crust plates) and the cracks. (GLOW_ names: F4b-3's fire_glow, which A/B probes
 // compile against this file, defines the FIRE_ ones.)
 const float GLOW_TUFT_M = 0.6;

@@ -4,7 +4,7 @@ shader_type spatial;
 // (FireSmokeBook, assets/fire/fire_smoke_book.res, baked once offline by
 // tools/fire_sim/fire_smoke_book_bake.gdshader) instead of working the plume's lobes out per
 // pixel. The book holds a closed loop of held frames of the upright plume per seed: its signed
-// distance, a fake normal and a tone multiplier, not colours. The tones are card look-smoke's
+// distance, a fake normal and a tone multiplier, not colors. The tones are card look-smoke's
 // "careful" (owner, 2026-12-01): luminous white with lilac shade by day, and by night each lobe a
 // lavender top over an underside the fire lights.
 //
@@ -85,8 +85,8 @@ const float EDGE_THIN = 0.25;
 const vec2 SD_RANGE = vec2(-0.5, 1.0);
 const vec2 TONE_RANGE = vec2(0.75, 1.15);
 // The book's rows (as the bake lays them: ROWS rows up `rise`, the first ROW_FROM up; its left
-// lobes centred half a row after its right ones) and the two periods (rows) of the size swell,
-// out of step so no two neighbouring rows repeat.
+// lobes centered half a row after its right ones) and the two periods (rows) of the size swell,
+// out of step so no two neighboring rows repeat.
 const float ROW_FROM = 1.0;
 const vec2 VARY_ROWS = vec2(2.3, 3.7);
 // How much the rows of lobes swell and shrink against each other, from where (units up), and how
@@ -95,7 +95,7 @@ const float VARY = 0.13;
 const vec2 VARY_FROM = vec2(0.1, 0.7);
 const float FOOT_PINCH = 1.45;
 const vec2 FOOT_PINCH_TO = vec2(-0.25, 0.6);
-// The lower third's lobes: each side lobe drawn LOBE_SWELL wider at its centre and the waist
+// The lower third's lobes: each side lobe drawn LOBE_SWELL wider at its center and the waist
 // after it as much narrower, from about one lobe above the flame (LOBE_FROM) and gone by
 // LOBE_TO (units up), where the swell above takes over. Kept gentle: the outline moves while the
 // baked shading does not, so 0.22 cut the edge into small sharp folds (crumpled paper).
@@ -194,7 +194,7 @@ void fragment() {
 	float body = VARY * smoothstep(VARY_FROM.x, VARY_FROM.y, p.y);
 	float magnify = 1.0 / max(1.0 - body * slope, 0.35);
 	float pinch = mix(FOOT_PINCH, 1.0, smoothstep(FOOT_PINCH_TO.x, FOOT_PINCH_TO.y, p.y));
-	// The lower third's lobes: the bake centres its right lobes on whole rows of its scroll and its
+	// The lower third's lobes: the bake centers its right lobes on whole rows of its scroll and its
 	// left ones half a row on, so each side swells at its own lobes and narrows at the waists.
 	float lobe_at = row - v_scroll - (p.x < 0.0 ? 0.5 : 0.0);
 	float lower = smoothstep(LOBE_FROM.x, LOBE_FROM.y, p.y) * (1.0 - smoothstep(LOBE_TO.x, LOBE_TO.y, p.y));

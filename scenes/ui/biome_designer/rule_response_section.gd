@@ -16,7 +16,7 @@ const AXIS_TIPS := {
 	"slope": "Density by the slope of the ground under the plant, 0 to 90 degrees.",
 	"height":
 	(
-		"Density by the ground's height in metres (the proving ground runs from the water bed "
+		"Density by the ground's height in meters (the proving ground runs from the water bed "
 		+ "up to the ridge)."
 	),
 	"wet":
@@ -26,7 +26,7 @@ const AXIS_TIPS := {
 	),
 	"water_dist":
 	(
-		"Density by the distance to the nearest water in metres: 0 on the water, 64 or more far "
+		"Density by the distance to the nearest water in meters: 0 on the water, 64 or more far "
 		+ "from it (or on a map with no water)."
 	),
 }

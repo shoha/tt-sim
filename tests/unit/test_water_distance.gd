@@ -3,19 +3,19 @@ extends GutTest
 ## The water_dist response axis (content library step S12c): the distance grid
 ## (ScatterTerrain.water_distance_grid, derived from the stored wet dressing), its bilinear sampler
 ## and the curve acting on a lake. The grid is a pure function of the document, so a cell
-## generated alone, with neighbours or in the whole map reads the same distances; the native port
+## generated alone, with neighbors or in the whole map reads the same distances; the native port
 ## is compared in test_scatter_native.gd and the landform parity files.
 
-const LAKE_CENTRE := Vector2(-6.0, 1.0)
+const LAKE_CENTER := Vector2(-6.0, 1.0)
 const LAKE_RADIUS := 3.0
 ## One sample step and a little: the grid measures to wet sample points, not to the true shore.
 const GRID_TOLERANCE_M := 0.6
 
 
 ## A flat document of `cells` squares, all of one biome ("herbs"), with a round lake in its wet
-## dressing: the wet-line byte (channel A) at 255 inside `radius` of `centre`, which is all the
+## dressing: the wet-line byte (channel A) at 255 inside `radius` of `center`, which is all the
 ## distance grid reads.
-func _lake_document(cells: Vector2i, centre: Vector2, radius: float) -> MapDocument:
+func _lake_document(cells: Vector2i, center: Vector2, radius: float) -> MapDocument:
 	var doc := MapDocument.create_flat(cells, "", "", 7)
 	doc.biome_ids = PackedStringArray(["herbs"])
 	var slots := PackedByteArray()
@@ -29,7 +29,7 @@ func _lake_document(cells: Vector2i, centre: Vector2, radius: float) -> MapDocum
 			slots.append(1)
 			density.append(255)
 			heights.append(0.0)
-			if doc.sample_to_world(Vector2(x, z)).distance_to(centre) <= radius:
+			if doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				field[(z * columns + x) * WaterDressing.CHANNELS + 3] = 255
 	doc.biome_slots = slots
 	doc.biome_density = density
@@ -38,7 +38,7 @@ func _lake_document(cells: Vector2i, centre: Vector2, radius: float) -> MapDocum
 	return doc
 
 
-## Metres from `p` to the nearest wet sample of `doc`, by brute force, capped like the grid.
+## Meters from `p` to the nearest wet sample of `doc`, by brute force, capped like the grid.
 func _brute(wet: PackedVector2Array, p: Vector2) -> float:
 	var best := ScatterTerrain.WATER_DIST_MAX_M
 	for w in wet:
@@ -100,9 +100,9 @@ func _points(rows: Dictionary) -> PackedVector2Array:
 	return points
 
 
-## Metres from the lake's edge (the analytic distance the grid approximates), 0 on the water.
+## Meters from the lake's edge (the analytic distance the grid approximates), 0 on the water.
 func _from_lake(p: Vector2) -> float:
-	return maxf(p.distance_to(LAKE_CENTRE) - LAKE_RADIUS, 0.0)
+	return maxf(p.distance_to(LAKE_CENTER) - LAKE_RADIUS, 0.0)
 
 
 func _band_counts(points: PackedVector2Array, edges: Array) -> Array[int]:
@@ -136,7 +136,7 @@ func test_the_grid_is_the_distance_to_the_nearest_water_sample_and_zero_on_water
 	assert_lt(worst, 1e-4, "exact Euclidean distance to the nearest wet sample")
 
 
-func test_the_grid_caps_at_64_metres_and_a_dry_map_reads_the_cap() -> void:
+func test_the_grid_caps_at_64_meters_and_a_dry_map_reads_the_cap() -> void:
 	var doc := _lake_document(Vector2i(64, 64), Vector2(-46.0, -46.0), 1.0)
 	var grid := ScatterTerrain.water_distance_grid(doc)
 	var wet := _wet_points(doc)
@@ -201,7 +201,7 @@ func test_the_grid_follows_the_dressing_and_is_cached_by_its_content() -> void:
 
 
 func test_an_identity_curve_gives_the_rows_of_no_curve() -> void:
-	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTRE, LAKE_RADIUS)
+	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTER, LAKE_RADIUS)
 	var cells := ScatterGenerator.cells_in_bounds(Rect2(-12.0, -12.0, 24.0, 24.0))
 	var base := _rows(doc, _rule({}), cells, Rect2())
 	var identity := _rule({"response": {"water_dist": [[0, 1], [64, 1]]}})
@@ -210,7 +210,7 @@ func test_an_identity_curve_gives_the_rows_of_no_curve() -> void:
 
 
 func test_curves_thin_thicken_and_ring_by_distance_to_the_lake() -> void:
-	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTRE, LAKE_RADIUS)
+	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTER, LAKE_RADIUS)
 	var cells := ScatterGenerator.cells_in_bounds(Rect2(-12.0, -12.0, 24.0, 24.0))
 	var edges := [0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
 	var base := _band_counts(_points(_rows(doc, _rule({}), cells, Rect2())), edges)
@@ -251,24 +251,24 @@ func test_curves_thin_thicken_and_ring_by_distance_to_the_lake() -> void:
 		assert_lt(d, 8.0 + GRID_TOLERANCE_M, "nothing beyond it")
 
 
-func test_a_cell_is_identical_alone_with_neighbours_and_in_the_whole_map() -> void:
-	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTRE, LAKE_RADIUS)
+func test_a_cell_is_identical_alone_with_neighbors_and_in_the_whole_map() -> void:
+	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTER, LAKE_RADIUS)
 	var rule := _rule({"response": {"water_dist": [[0, 1], [6, 0.4], [30, 0.1]]}})
 	var cell := Vector2i(-1, 0)  # the lake's own cell: x -10..0
 	var alone: Array[Vector2i] = [cell]
-	var neighbours: Array[Vector2i] = []
+	var neighbors: Array[Vector2i] = []
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			neighbours.append(cell + Vector2i(dx, dz))
+			neighbors.append(cell + Vector2i(dx, dz))
 	var everything := ScatterGenerator.cells_in_bounds(Rect2(-12.0, -12.0, 24.0, 24.0))
 	var box := Rect2(Vector2(cell) * 10.0, Vector2(10.0, 10.0))
 	var runs := [
 		_in_cell(_rows(doc, rule, alone, box.grow(3.0)), cell),
-		_in_cell(_rows(doc, rule, neighbours, box.grow(13.0)), cell),
+		_in_cell(_rows(doc, rule, neighbors, box.grow(13.0)), cell),
 		_in_cell(_rows(doc, rule, everything, Rect2()), cell),
 	]
 	assert_gt(_points(runs[0]).size(), 100, "the cell holds plants")
-	assert_eq(runs[1], runs[0], "with its neighbours and a wider window")
+	assert_eq(runs[1], runs[0], "with its neighbors and a wider window")
 	assert_eq(runs[2], runs[0], "inside the whole map")
 
 
@@ -288,7 +288,7 @@ func _in_cell(rows: Dictionary, cell: Vector2i) -> Dictionary:
 
 
 func test_the_distance_does_not_depend_on_any_window() -> void:
-	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTRE, LAKE_RADIUS)
+	var doc := _lake_document(Vector2i(16, 16), LAKE_CENTER, LAKE_RADIUS)
 	var whole := ScatterGenerator.document_fields(doc, "herbs")
 	var cropped := ScatterGenerator.document_fields(doc, "herbs", Rect2(6.0, 6.0, 4.0, 4.0))
 	for p: Vector2 in [Vector2(8.0, 8.0), Vector2(-5.0, 1.0), Vector2(-11.0, -11.0)]:

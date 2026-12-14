@@ -1,9 +1,9 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for a built-in token pack's roster look (jobs/rosterfolk_look.json).
-## Positions are map XZ metres. `action`:
-## - `row` (`pack` default "folk", `at` [x, z] of the first token, `spacing` metres along +x
-##   default 1.8, `per_row` default 8, `row_gap` metres along +z default 2.4, `yaw` degrees,
+## Positions are map XZ meters. `action`:
+## - `row` (`pack` default "folk", `at` [x, z] of the first token, `spacing` meters along +x
+##   default 1.8, `per_row` default 8, `row_gap` meters along +z default 2.4, `yaw` degrees,
 ##   `ids` an optional list, else every asset of the pack): spawns the pack's tokens as real
 ##   board tokens through the level's spawner, settled on the ground, in rows.
 ## - `report`: each pack token's name, position and logical height.

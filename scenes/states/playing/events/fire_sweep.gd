@@ -4,7 +4,7 @@ extends ForestFall
 ## A fire sweeping through a forest (TerrainEvent.Kind.FIRE), played on one board. The trees
 ## are found, hidden in their chunks and drawn by stand-ins as ForestFall's are (the burnt
 ## biome's own snags are passed over: a burnt forest does not burn again), and the fire runs
-## out from the centre as a front: the nearest tree catches first, the farthest SPREAD_S
+## out from the center as a front: the nearest tree catches first, the farthest SPREAD_S
 ## later.
 ##
 ## The fire reads through the trees themselves. A stand-in draws a copy of its tree's mesh
@@ -36,7 +36,7 @@ extends ForestFall
 ## after the end, while a path's scatter took about 5 s to land: the meadow showed green and the
 ## trees were gone with no snag in between; a circle's trees, about 1 s).
 ##
-## Colours are linear, as every puff's and shader constant's is: each is picked as the colour
+## Colors are linear, as every puff's and shader constant's is: each is picked as the color
 ## it should show through the scene's filmic tonemap, which shows low values lighter still
 ## than raising them to 1/2.2 does (mid values show pale; the first look's amber and lilac read
 ## as cream and pink mist).
@@ -47,7 +47,7 @@ extends ForestFall
 ## that change rebuilds it, as a fallen one is.
 ##
 ## Along a path (Start a fire's Path shape, TerrainEvent.path; design 3d) the same fire runs
-## along the line instead of out from a centre: the trees within its half-width burn
+## along the line instead of out from a center: the trees within its half-width burn
 ## (FirePath.trees_along, at most FirePath.MAX_TREES spread evenly along it), each catching
 ## as the front reaches its arc length (front_reaches over the path's length, the front taking
 ## TerrainEvent.path_spread), plus the circle's jitter; the ground fire's front runs along the
@@ -58,7 +58,7 @@ extends ForestFall
 ## Bounded: at most MAX_TREES trees, one stand-in mesh copy per species made in setup, two
 ## pools of fixed size made once (every flame and billow of one fire fits at once, so none is
 ## overwritten), one ground burn, every random draw and every ground tongue's place made in
-## setup, so a frame only sets transforms, colours and custom data; no allocation while it
+## setup, so a frame only sets transforms, colors and custom data; no allocation while it
 ## plays. The burn shader's noise runs only on the stand-ins.
 
 ## The palette biome a fire leaves (its "biome" key) and the ground it lays, or the stand-in
@@ -118,15 +118,15 @@ const DRAWS_PER_TREE := 6
 ## The share of trees that throw up a spark as they catch.
 const EMBER_CHANCE := 0.35
 ## The ground fire's tongues: how many stand on the ring as it passes (their places drawn over
-## the burning area in setup), their width (metres), height over width and life (seconds).
+## the burning area in setup), their width (meters), height over width and life (seconds).
 const FRONT_TONGUES := 28
 const FRONT_WIDE := Vector2(0.45, 0.8)
 const FRONT_TALL := 1.3
 const FRONT_LIFE := Vector2(0.8, 1.15)
 ## When a tree's smoke rises (a share of its burn), the share of trees that smoke (none under
-## SMOKE_MIN_TALL metres), a billow's size against the crown's width (it is born a little
+## SMOKE_MIN_TALL meters), a billow's size against the crown's width (it is born a little
 ## smaller and spreads to about twice the crown, SmokePuffs.billow_size) and how fast it climbs
-## (metres a second).
+## (meters a second).
 const SMOKE_AT := 0.65
 const SMOKE_CHANCE := 0.5
 const SMOKE_MIN_TALL := 2.5
@@ -134,7 +134,7 @@ const SMOKE_SIZE := 1.0
 const SMOKE_RISE := 0.6
 ## How often the drift samples the global wind (seconds).
 const WIND_SAMPLE_S := 0.25
-## The column over the centre: its billows' start times (seconds) and size against the trees'
+## The column over the center: its billows' start times (seconds) and size against the trees'
 ## mean height (about a crown's width; at four times the crowns it hung as balloons).
 const COLUMN_AT: Array[float] = [0.8, 1.9]
 const COLUMN_SIZE := 0.45
@@ -153,7 +153,7 @@ const PATH_FLAME_POOL := (
 const PATH_SMOKE_POOL := FirePath.MAX_TREES + 2 + STRUCTURE_SMOKE
 ## Draw order: the flames over the water and the ring.
 const FLAME_PRIORITY := EventPuffs.RENDER_PRIORITY + 2
-## Colours (linear, see the header): a flame's rim (shows a deep red-orange; its bands burn
+## Colors (linear, see the header): a flame's rim (shows a deep red-orange; its bands burn
 ## amber, gold and a pale core inside it, the puff shader's), the second tongue's redder; a
 ## spark. The smoke's palette is its shader's.
 const FLAME := Color(0.75, 0.047, 0.006, 1.0)
@@ -166,7 +166,7 @@ var _smoke: SmokePuffs = null
 ## The buildings the fire burns (StructureBurn), made in setup.
 var _structures := StructureBurn.new()
 var _ground: GroundBurn = null
-## The way the smoke drifts (map frame, horizontal, metres a second), the stand's middle on
+## The way the smoke drifts (map frame, horizontal, meters a second), the stand's middle on
 ## the ground and its trees' mean height, drawn in setup. The drift follows the global wind
 ## (WindDrift.event_drift, sampled every WIND_SAMPLE_S at the middle, so a billow born in a gust
 ## rides off faster); `_still_drift` is the heading drawn in setup, kept for motion scale 0.
@@ -176,7 +176,7 @@ var _wind_wait := 0.0
 var _middle := Vector3.ZERO
 var _tall := 1.0
 var _columns := 0
-## The nearest tree's distance from the centre (it catches first).
+## The nearest tree's distance from the center (it catches first).
 var _nearest := 0.0
 ## The camera's right, flat, in the map frame: a second tongue stands beside the first across
 ## the view, not behind it.
@@ -224,17 +224,17 @@ static func plan_for(biomes: Array, surfaces: Dictionary) -> Dictionary:
 	return {"biome": biome, "surface": surface}
 
 
-## The trees a fire within `radius` of map point `centre` burns on `scatter`, the burnt
+## The trees a fire within `radius` of map point `center` burns on `scatter`, the burnt
 ## biome's own (palette `root`) passed over (trees_near).
 static func burnable(
 	scatter: AuthoredScatter,
-	centre: Vector2,
+	center: Vector2,
 	radius: float,
 	root: String = PaletteLibrary.DEFAULT_ROOT,
 	limit: int = MAX_TREES
 ) -> Array[Dictionary]:
 	var burnt := burnt_biome(root)
-	return trees_near(scatter, centre, radius, limit, burnt + "/" if burnt != "" else "")
+	return trees_near(scatter, center, radius, limit, burnt + "/" if burnt != "" else "")
 
 
 ## The trees a fire along `line` (map XZ), `half_width` either side, burns on `scatter`, the
@@ -276,7 +276,7 @@ static func snag_transform(base: Transform3D, elapsed: float, fire_s: float) -> 
 	return Transform3D(base.basis * Basis.from_scale(Vector3.ONE * keep), base.origin)
 
 
-## When the ring on the ground reaches `distance` metres from the centre, the nearest tree
+## When the ring on the ground reaches `distance` meters from the center, the nearest tree
 ## `nearest` out and the rim `radius`, the front taking `spread` seconds between them
 ## (GroundBurn.front_radius run backwards; along a path, the arc from 0 to its length). Pure.
 static func front_reaches(
@@ -320,7 +320,7 @@ func setup(editor: AuthoringEditor, event: TerrainEvent) -> bool:
 	add_child(_ground)
 	if _path.is_empty():
 		_ground.setup(
-			Vector3(event.centre.x, _middle.y, event.centre.y),
+			Vector3(event.center.x, _middle.y, event.center.y),
 			_nearest,
 			event.radius_m,
 			SPREAD_S,
@@ -345,7 +345,7 @@ func _light_structures(editor: AuthoringEditor, event: TerrainEvent) -> void:
 	if found.is_empty() or not is_instance_valid(editor.map_root):
 		return
 	for entry in found:
-		var middle: Vector2 = entry.centre
+		var middle: Vector2 = entry.center
 		var at := Vector3(middle.x, _ground_y(editor.document, middle), middle.y)
 		entry["start"] = (
 			StructureBurn.CATCH_SHARE * _front_time(at, event)
@@ -382,7 +382,7 @@ func step(elapsed: float, delta: float) -> void:
 		var multimesh := (tree.stand_in as MultiMeshInstance3D).multimesh
 		multimesh.set_instance_custom_data(tree.slot, Color(burn_progress(t, burn), 0.0, 0.0, 0.0))
 		multimesh.set_instance_transform(tree.slot, snag_transform(tree.base, elapsed, end))
-		# A burning tree goes still (ForestFall.calm_weight's colour), as a falling one does.
+		# A burning tree goes still (ForestFall.calm_weight's color), as a falling one does.
 		var calm := calm_weight(t, burn)
 		multimesh.set_instance_color(tree.slot, Color(calm, calm, 1.0, 1.0))
 		_kindle(tree, t)
@@ -404,7 +404,7 @@ func step(elapsed: float, delta: float) -> void:
 				(tree.actor.pivot as Node3D).visible = false
 
 
-## When the snags are gone and the char's going is centred, `elapsed` seconds in
+## When the snags are gone and the char's going is centered, `elapsed` seconds in
 ## (snag_transform's and GroundBurn.char_at's end): never before the event's end, SNAG_GO_S
 ## after the change landed, and while it has not, always SNAG_GO_S ahead (held whole).
 func end_at(elapsed: float) -> float:
@@ -457,7 +457,7 @@ func _find(editor: AuthoringEditor, event: TerrainEvent) -> Array[Dictionary]:
 		_spread = TerrainEvent.path_spread(_length)
 		_nearest = 0.0
 		return burnable_along(_scatter, _path, event.radius_m, editor.palette_root)
-	var found := burnable(_scatter, event.centre, event.radius_m, editor.palette_root)
+	var found := burnable(_scatter, event.center, event.radius_m, editor.palette_root)
 	_nearest = float(found[0].distance) if not found.is_empty() else 0.0
 	return found
 
@@ -493,7 +493,7 @@ func _stand_in_mesh(mesh: Mesh) -> Mesh:
 	return copy
 
 
-## The burn of `tree` (a trees_near entry) of mesh bounds `box`, `height` metres tall, in
+## The burn of `tree` (a trees_near entry) of mesh bounds `box`, `height` meters tall, in
 ## `event`: when the front reaches it, how long it burns, its crown's width, and the draws its
 ## flames, spark and smoke take (made here, so a frame draws nothing).
 func _tree_entry(tree: Dictionary, event: TerrainEvent, box: AABB, height: float) -> Dictionary:
@@ -540,7 +540,7 @@ func _place_front(document: MapDocument, event: TerrainEvent) -> void:
 		var angle := _rng.randf_range(0.0, TAU)
 		var near_sq := _nearest * _nearest
 		var distance := sqrt(lerpf(near_sq, reach * reach, _rng.randf()))
-		var xz := event.centre + Vector2(cos(angle), sin(angle)) * distance
+		var xz := event.center + Vector2(cos(angle), sin(angle)) * distance
 		var y := _ground_y(document, xz)
 		places.append(Vector4(xz.x, y, xz.y, _front_time(Vector3(xz.x, y, xz.y), event)))
 	_set_front(places)
@@ -579,7 +579,7 @@ func _ground_y(document: MapDocument, xz: Vector2) -> float:
 ## path GroundBurn.path_reach at its arc) through front_reaches, a lobe of the front running
 ## ahead or a bay lagging, as the ground shows it.
 func _front_time(at: Vector3, event: TerrainEvent) -> float:
-	var p := Vector2(at.x - event.centre.x, at.z - event.centre.y)
+	var p := Vector2(at.x - event.center.x, at.z - event.center.y)
 	if _path.is_empty():
 		var reach := GroundBurn.reach(p, event.radius_m, event.seed_value)
 		return front_reaches(reach, _nearest, event.radius_m)

@@ -2,7 +2,7 @@ extends GutTest
 
 ## The play HUD's plates (PlayPlatesModel, PlayPlates, UI mix card 5): tokens grouped by owner
 ## through the CONTROL grants, Unowned last, your own plate first and open, the cap with "and N
-## more", a player never sees a hidden token, seat colours stable across a rejoin, and the column
+## more", a player never sees a hidden token, seat colors stable across a rejoin, and the column
 ## fitting six players and a GM with 20 tokens on the 1280x720 logical canvas.
 
 
@@ -37,7 +37,7 @@ func test_tokens_group_by_owner_with_unowned_last() -> void:
 	assert_eq(plates[2].rows.size(), 0, "a player with nothing still has a plate")
 	assert_eq(plates[3].name, PlayWords.say(&"unowned"))
 	assert_eq(plates[3].rows[0]["name"], "Goblin")
-	assert_eq(plates[3].seat, -1, "Unowned wears no seat colour")
+	assert_eq(plates[3].seat, -1, "Unowned wears no seat color")
 	assert_eq(plates[0].role, PlayWords.say(&"host_you"))
 	assert_eq(plates[1].role, "")
 
@@ -75,7 +75,7 @@ func test_a_player_never_sees_a_hidden_token() -> void:
 	assert_true(unowned.rows.any(func(r: Dictionary) -> bool: return r["hidden"]), "marked")
 
 
-func test_seat_colours_stay_across_a_rejoin() -> void:
+func test_seat_colors_stay_across_a_rejoin() -> void:
 	# The session keeps a player who left (peer 0) in its list, so the order is unchanged.
 	var order := ["s0", "s1", "s2"]
 	var before := PlayPlatesModel.plates([] as Array[Dictionary], _players(3), {}, order)
@@ -86,8 +86,8 @@ func test_seat_colours_stay_across_a_rejoin() -> void:
 	assert_eq(before[1].seat, 1)
 	assert_eq(while_away[1].id, "s2")
 	assert_eq(while_away[1].seat, 2, "Mira keeps her seat while Oskar is away")
-	assert_eq(after[1].seat, before[1].seat, "Oskar's seat, and colour, come back with him")
-	assert_eq(SeatColours.of(after[1].seat), SeatColours.of(before[1].seat))
+	assert_eq(after[1].seat, before[1].seat, "Oskar's seat, and color, come back with him")
+	assert_eq(SeatColors.of(after[1].seat), SeatColors.of(before[1].seat))
 
 
 func test_solo_is_one_plate_with_every_token() -> void:

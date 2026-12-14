@@ -5,14 +5,14 @@ extends RefCounted
 ## bounds() mirrors its native kernel's (native/src/kinds/), reaches included, so the two agree
 ## (test_terra_kinds).
 
-## A float beyond this is corrupt: positions are metres on a map of at most about 100 m.
+## A float beyond this is corrupt: positions are meters on a map of at most about 100 m.
 const MAX_ABS_VALUE := 100000.0
 ## The reaches past a line's half width that the native stage table declares
 ## (native/src/terra_stage_table.h): a river's carve and bank, a path's bench, a wall's pad.
 const CARVE_REACH_M := 5.5
 const PATH_REACH_M := 1.7
 const PAD_REACH_M := 2.0
-## A pond's reach past its outline (terra_stages.h POND_REACH, plus half a metre).
+## A pond's reach past its outline (terra_stages.h POND_REACH, plus half a meter).
 const POND_REACH_M := 6.5
 
 
@@ -79,7 +79,7 @@ static func dab_bounds(data: PackedFloat32Array, stride: int) -> Rect2:
 
 
 ## The point dabs standing in for one frame's brush capsule from `from` to `to` of `radius` (what
-## HeightStroke.dab sweeps): [[centre: Vector2, share: float], ...], ceil(length / `spacing`) points
+## HeightStroke.dab sweeps): [[center: Vector2, share: float], ...], ceil(length / `spacing`) points
 ## (at least one), at the sub-segments' middles, sharing the frame's exposure so that together they
 ## lay down the capsule's volume: a (1 - t^2)^2 disc holds pi r^2 / 3, the capsule that plus
 ## length x 16 r / 15, so each point takes (1 + 16 length / (5 pi r)) / n (a press, from == to, is
@@ -96,7 +96,7 @@ static func capsule_points(from: Vector2, to: Vector2, radius: float, spacing: f
 	return out
 
 
-## The box of the (x, z) points after `skip` header floats, grown by `grow` metres.
+## The box of the (x, z) points after `skip` header floats, grown by `grow` meters.
 static func line_bounds(data: PackedFloat32Array, skip: int, grow: float) -> Rect2:
 	var lo := Vector2(1e30, 1e30)
 	var hi := Vector2(-1e30, -1e30)

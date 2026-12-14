@@ -25,11 +25,11 @@ render_mode blend_mul, unshaded, cull_disabled, depth_draw_never, fog_disabled, 
 
 #include "res://shaders/wind_foliage_include.gdshaderinc"
 
-// The shade's colour as a multiplier (a cool dark, so the shade under the leaves leans blue as the
+// The shade's color as a multiplier (a cool dark, so the shade under the leaves leans blue as the
 // painted shade does) and how much of it the densest shape takes.
 uniform vec3 contact_tint = vec3(0.42, 0.45, 0.56);
 uniform float contact_strength = 0.45;
-// How far down its card a blot's middle is let (metres: the shade falls under its leaves), and the
+// How far down its card a blot's middle is let (meters: the shade falls under its leaves), and the
 // radius (of a card's UV) inside which a blot is at full strength before it fades.
 uniform float contact_drop = 0.04;
 uniform float contact_blur = 0.12;
@@ -51,7 +51,7 @@ void vertex() {
 }
 
 void fragment() {
-	// The card's UV step for a metre down the wall: the world and UV steps of a screen pixel, the
+	// The card's UV step for a meter down the wall: the world and UV steps of a screen pixel, the
 	// world step down solved in the pixel's two directions (least squares), carried to UV.
 	vec3 px = dFdx(v_wp);
 	vec3 py = dFdy(v_wp);

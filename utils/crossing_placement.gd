@@ -184,7 +184,7 @@ static func anchor(
 
 ## The levels (start, middle, end) of a crossing of `kind` whose anchors stand on ground
 ## `ground_a` and `ground_b` over water at `water` (the highest level it crosses; for a ford
-## the lowest), `span` metres long (see the header). The middle stays within
+## the lowest), `span` meters long (see the header). The middle stays within
 ## Crossing.MAX_RISE_M of the ends' mean. Pure.
 static func levels_for(
 	kind: Crossing.Kind, ground_a: float, ground_b: float, water: float, span: float
@@ -212,7 +212,7 @@ static func levels_for(
 ## True when the strip from `a` to `b` (map XZ) `width` wide (a deck, or the stones' path)
 ## comes within FALL_CLEAR_M of a waterfall of `doc` (WaterFalls.falls): of its footprint
 ## (WaterFalls.footprint_of, the face from the lip to its foot across the channel) or of its
-## foam ring (WaterFallMesh.ring_radius of the channel's full width, centred ring_centre()
+## foam ring (WaterFallMesh.ring_radius of the channel's full width, centered ring_center()
 ## past the face's foot, WaterFalls.face_foot). A fall whose lip stands further from the
 ## strip than any of that reaches is not measured, so a line over calm water costs the
 ## falls() scan alone. Pure.
@@ -231,8 +231,8 @@ static func fall_near(doc: MapDocument, a: Vector2, b: Vector2, width: float) ->
 		if _strip_distance(a, b, half, lip) > reach:
 			continue
 		var foot := WaterFalls.face_foot(doc, fall)
-		var centre := WaterFallMesh.ring_centre(lip, fall.dir, foot, radius)
-		if _strip_distance(a, b, half, centre) <= radius + FALL_CLEAR_M:
+		var center := WaterFallMesh.ring_center(lip, fall.dir, foot, radius)
+		if _strip_distance(a, b, half, center) <= radius + FALL_CLEAR_M:
 			return true
 		for i in WaterFalls.footprint_of(doc, fall):
 			var p := doc.sample_to_world(Vector2(i % columns, floori(float(i) / columns)))

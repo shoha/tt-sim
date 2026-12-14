@@ -81,7 +81,7 @@ func test_a_failed_join_reports_why_once() -> void:
 
 
 ## Going back on the card drops the join: nothing more is reported for it.
-func test_cancelling_a_join_stops_reporting_it() -> void:
+func test_canceling_a_join_stops_reporting_it() -> void:
 	var flow := _flow()
 	flow.begin_join()
 	flow.cancel_join()

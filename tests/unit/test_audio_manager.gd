@@ -1,7 +1,7 @@
 extends GutTest
 
 ## One sound per gesture: SoundRequestQueue coalesces a frame's requests per bus to the
-## highest priority, honours per-sound cooldowns and warns once on an unknown name; the
+## highest priority, honors per-sound cooldowns and warns once on an unknown name; the
 ## AudioManager autoload loads the shipped manifest, runs while paused and plays through
 ## the queue.
 

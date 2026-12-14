@@ -3,7 +3,7 @@ extends RefCounted
 
 ## One stroke of the Biome, Thin / Clear or Fire brush on a MapDocument: applies MaskBrush's
 ## rules to the document's masks in place, sample by sample, and records what it changed so
-## the stroke can be undone, redone or cancelled.
+## the stroke can be undone, redone or canceled.
 ##
 ## Masks written. Paint and thin write biome_slots / biome_density; on a document that
 ## dresses a map.glb (has_base_map) every mode but FIRE also writes erase_mask, so painting a
@@ -17,7 +17,7 @@ extends RefCounted
 ## paints the burnt forest only where forest stood (FireEditor).
 ##
 ## Working values. Densities and thin amounts are tracked as floats for the samples the
-## stroke touched (initialised from the bytes on first touch), and written back as bytes
+## stroke touched (initialized from the bytes on first touch), and written back as bytes
 ## after every dab. Accumulating in bytes would stall wherever one frame's step rounds to
 ## nothing, which is exactly the soft rim a dwelling brush is meant to fill in.
 ##
@@ -135,7 +135,7 @@ func _ensure_mask(mask: StringName) -> void:
 
 
 ## Applies `seconds` of exposure (already weighted by any dwell gain) along the capsule of
-## `radius` around `from`-`to` (document-local XZ metres). Each sample is weighted by the
+## `radius` around `from`-`to` (document-local XZ meters). Each sample is weighted by the
 ## falloff of its distance to the segment. Returns true when any byte changed.
 func dab(from: Vector2, to: Vector2, radius: float, seconds: float) -> bool:
 	if radius <= 0.0 or seconds <= 0.0 or not writes_anything():
@@ -344,7 +344,7 @@ func finish() -> Dictionary:
 	}
 
 
-## Reverts everything the stroke wrote (a cancelled stroke). Returns the sample rectangle to
+## Reverts everything the stroke wrote (a canceled stroke). Returns the sample rectangle to
 ## refresh.
 func revert() -> Rect2i:
 	for block in _before:

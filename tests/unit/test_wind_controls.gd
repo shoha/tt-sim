@@ -84,7 +84,7 @@ func test_preset_speeds_are_the_designs_stops() -> void:
 func test_preset_tooltips_are_plain_words() -> void:
 	for preset_name in WindPresets.PRESET_ORDER:
 		var tip := WindPresets.preset_tooltip(preset_name)
-		assert_true(tip.contains("metres a second"), tip)
+		assert_true(tip.contains("meters a second"), tip)
 	assert_eq(WindPresets.preset_tooltip("gale"), "")
 
 

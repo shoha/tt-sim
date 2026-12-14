@@ -40,7 +40,7 @@ cont > 0 && /^[[:blank:]]/ { print substr($0, 1, 400); cont--; next }
     # repeats at most), and the exit code. Warnings, passing tests and known noise (the
     # gut_loader.gd:35 startup error, the leak reports at exit) are dropped. A test run that
     # never reaches its summary (a crash, nothing selected) prints its inline failures and
-    # its last 40 lines instead. Colour codes are stripped. Same no-backslash rule as above:
+    # its last 40 lines instead. Color codes are stripped. Same no-backslash rule as above:
     # a literal [ is written [[] and a literal ] is written []].
     gut=0
     case "$cmd" in *gut_cmdln.gd*) gut=1 ;; esac

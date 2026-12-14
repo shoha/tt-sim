@@ -12,19 +12,19 @@ extends GutTest
 const CELLS := Vector2i(40, 40)
 ## The banks beside a chute stay under this (the probe measured 34 to 43 degrees).
 const BANK_MAX_DEG := 45.0
-## The bank is measured this far past the water's edge (metres).
+## The bank is measured this far past the water's edge (meters).
 const BANK_FROM_M := 0.3
 const BANK_TO_M := 4.0
-## The last metres of a joined river's line are left out: its banks there are the receiver's.
+## The last meters of a joined river's line are left out: its banks there are the receiver's.
 const JOIN_SKIP_M := 2.0
 ## Card chute-bank: bank spill this deep or less is the waterline's own wobble (the field's
-## course and the carve's disagree by a few centimetres on a bend), not a sheet.
+## course and the carve's disagree by a few centimeters on a bend), not a sheet.
 const SPILL_EDGE_M := 0.02
 ## How far above a chute's ramp its bank holds a shoulder (terra_stages.h CHUTE_SHOULDER_M).
 const SHOULDER_ABOVE_M := 1.25
 ## Card water-chute-dry: a wet sample on a chute's ramp stands within this of the chute's line
 ## interpolated at its nearest point on the river (the derive's projection and the test's differ
-## by a fraction of a grid step along a ramp of up to about 0.5 m per metre).
+## by a fraction of a grid step along a ramp of up to about 0.5 m per meter).
 const LINE_TOL_M := 0.05
 ## The chutes card's synthetic rivers on a 0.15 slope: straight (four chutes) and bent.
 const SLOPE_LINE := [Vector2(26.0, 0.0), Vector2(-26.0, 0.0)]
@@ -258,7 +258,7 @@ func test_the_profile_draws_the_chute_with_broken_white() -> void:
 
 
 ## The chute's white stays on the water (card chute-foam): the calm sheet a bank sheds beside the
-## corpus chute (spill past the channel, its wash hidden under a few centimetres) holds no white,
+## corpus chute (spill past the channel, its wash hidden under a few centimeters) holds no white,
 ## while the channel keeps its white.
 func test_the_chute_white_stays_inside_the_water() -> void:
 	if _derive == null:
@@ -286,7 +286,7 @@ func test_the_chute_white_stays_inside_the_water() -> void:
 
 
 ## A chute's banks hold its water (card chute-bank): the bank beside the ramp stands at or over
-## the chute's line from a quarter metre past the water out to the field's bank reach (the smooth
+## the chute's line from a quarter meter past the water out to the field's bank reach (the smooth
 ## minimum, gated on the lower reach's level, cut it up to 0.11 m under the line), on the corpus
 ## chute and the 0.15 slope's four.
 func test_a_chute_s_bank_shoulder_stands_over_its_water() -> void:
@@ -398,7 +398,7 @@ func _arc_of(profile: RiverProfile, p: Vector2) -> float:
 
 
 ## The lowest H2 less the chute line beside every point on a chute of record `r` (the derive `d` of
-## `doc`), from a quarter metre past the water out to the field's bank reach on either side.
+## `doc`), from a quarter meter past the water out to the field's bank reach on either side.
 func _lowest_shoulder(d: Object, doc: MapDocument, r: Dictionary) -> float:
 	var h2: PackedFloat32Array = (d.call("array_bytes", "H2") as PackedByteArray).to_float32_array()
 	var w := 2 * (doc.samples_x() - 1) + 1
@@ -624,7 +624,7 @@ func _steepest_bank_along(d: Object, doc: MapDocument, r: Dictionary) -> float:
 	return worst
 
 
-## The gradient's magnitude of grid `f` (w x h over `ext`, centred) at world `p`: central
+## The gradient's magnitude of grid `f` (w x h over `ext`, centered) at world `p`: central
 ## differences one grid step either side.
 func _gradient(
 	f: PackedFloat32Array, w: int, h: int, ext: Vector2, step: Vector2, p: Vector2

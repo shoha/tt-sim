@@ -34,7 +34,7 @@ const HINT := (
 
 ## Checks `doc` against the served libraries. `choose` is `func(report) -> bool` (a coroutine
 ## is fine; ask_dialog is the dialog), invalid to take "open without" at once. Returns
-## {proceed (false when the player cancelled), changed (rows or ids of `doc` were changed, so
+## {proceed (false when the player canceled), changed (rows or ids of `doc` were changed, so
 ## its cells must be split again), report (MapLibraries.check's), dropped
 ## (MapLibraries.without_libraries's, {} when nothing was dropped), fetched (the library ids
 ## `fetch` installed). `fetch` is `func(doc) -> Dictionary` (a coroutine; LibraryTransferChannel.
@@ -129,7 +129,7 @@ static func _biome_name(biome_id: String, root: String) -> String:
 ## The mismatch dialog (LibraryMismatchDialog) as a coroutine: true for "Open without those
 ## collections", RETRY after a collection was imported from the dialog (run() checks the map
 ## again), false for Cancel, Escape and closing the dialog, and for "Manage collections", which
-## also opens the manager (LibraryManager, over the scrim) over the title the cancelled open
+## also opens the manager (LibraryManager, over the scrim) over the title the canceled open
 ## returns to, so the missing collection can be added and the map opened again.
 static func ask_dialog(report: Dictionary) -> Variant:
 	return await LibraryMismatchDialog.ask(report)

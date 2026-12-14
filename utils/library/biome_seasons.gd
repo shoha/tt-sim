@@ -9,13 +9,13 @@ extends RefCounted
 ##
 ## - the season's `overrides` (in `seasons[i]`): `ground` (a field by field replacement of the
 ##   ground block, null erases a field), `ground_look` (deep merge over the base look, so a winter
-##   can change two colours and keep the rest), `density_scale` (per size class, merged over the
+##   can change two colors and keep the rest), `density_scale` (per size class, merged over the
 ##   biome's own) and `rules` ({rule key: override});
 ## - the rule's own `seasons`: `{"only": ["summer", "autumn"]}` (the rule is absent from every
 ##   other season) and `{"winter": override}`.
 ##
 ## A rule override may set any of LibraryContracts.SEASON_RULE_FIELDS: numbers and `response`,
-## `habit`, `align`, `keep_colour` replace the rule's (null erases), `query` is merged key by key
+## `habit`, `align`, `keep_color` replace the rule's (null erases), `query` is merged key by key
 ## over the rule's query (its `match` list replaces the whole list), `enabled` false removes the
 ## rule from the season. `density_factor` is RELATIVE: it multiplies the density the rule compiles
 ## to (a rule with an explicit `density_per_m2` has that scaled; one without has its own factor

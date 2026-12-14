@@ -1,52 +1,52 @@
 class_name StructurePaint
 extends RefCounted
 
-## Bakes a building's painterly colour into its mesh arrays (card S6): the tile colour of its roof
+## Bakes a building's painterly color into its mesh arrays (card S6): the tile color of its roof
 ## and the lean of its walls, from a palette drawn deterministically from the record's seed and id,
 ## and in the alpha the height the shaders grade by (structure_roof.gdshader: 0 at the eave to 1 at
-## the ridge; structure_wall.gdshader: height above the building's foot in sixteenths of a metre).
+## the ridge; structure_wall.gdshader: height above the building's foot in sixteenths of a meter).
 ## A building is a GROUP of vertices: a structure is one group, a street row has one per lot
-## (found from the provenance paths). Pure and safe on any thread; the colours are part of the
+## (found from the provenance paths). Pure and safe on any thread; the colors are part of the
 ## digest that tests/fixtures/structure_digests.txt pins.
 
 ## The tone procgen's gable and hip slabs are made in (ProcgenBuilding ROOF_SHADE): a roof vertex
-## colour divided by it keeps each slab's own slight variation and the darker ridge and soffit.
+## color divided by it keeps each slab's own slight variation and the darker ridge and soffit.
 const ROOF_REFERENCE_TONE := 0.86
 ## The tone procgen's wall faces are made in (BOARD_SHADE, the stone builder's shade): a wall vertex
-## colour divided by it keeps each board's and block's own slight variation under a style's tone.
+## color divided by it keeps each board's and block's own slight variation under a style's tone.
 const WALL_REFERENCE_TONE := 0.9
-## The kinds whose colour multiplies a baked texture (planks, courses): a style's wall tone is a
+## The kinds whose color multiplies a baked texture (planks, courses): a style's wall tone is a
 ## lean over the texture, so it is lifted by this gain; a style kind (plaster, ...) takes it as is.
 const TEXTURED_KINDS: Array[String] = ["wood", "boards", "masonry"]
 const TEXTURED_WALL_GAIN := 1.7
 ## How much of a face's own tone variation a style kind (plaster, adobe, brick, log) keeps: boards
 ## under a plaster wash must not show as stripes, the shader draws their own marks.
 const STYLE_TONE_KEEP := 0.3
-## Height above a foot the wall alpha spans, metres.
+## Height above a foot the wall alpha spans, meters.
 const WALL_ALPHA_SPAN_M := 16.0
 ## The green a ruin multiplies into the stone at its foot (procgen's ProcgenRuin.MOSS_TINT) and how
-## the share is read back from a colour: the stone's own green over red sits at about 1.03 to 1.06,
+## the share is read back from a color: the stone's own green over red sits at about 1.03 to 1.06,
 ## full moss at about 1.45.
 const MOSS_TINT := Color(0.66, 0.96, 0.4)
 const MOSS_G_OVER_R_FROM := 1.08
 const MOSS_G_OVER_R_SPAN := 0.37
-## How far full moss pulls a style wall's baked colour to green (`_mossed`).
+## How far full moss pulls a style wall's baked color to green (`_mossed`).
 const MOSS_BAKE := 0.8
-## A style wall's moss is full up to this many metres above the building's lowest vertex and fades
-## out by the second (which is about a metre above the ground: the skirt sits 0.2 m below it).
+## A style wall's moss is full up to this many meters above the building's lowest vertex and fades
+## out by the second (which is about a meter above the ground: the skirt sits 0.2 m below it).
 const MOSS_FULL_M := 0.4
 const MOSS_CLIMB_M := 1.4
 
 
-## How mossy a procgen wall colour is, 0..1: a ruin's moss is that multiplied green, and a style's
-## wall tone replaces the colour, so the share is read off the green over red and put back.
+## How mossy a procgen wall color is, 0..1: a ruin's moss is that multiplied green, and a style's
+## wall tone replaces the color, so the share is read off the green over red and put back.
 static func moss_of(c: Color) -> float:
 	if c.r < 0.02:
 		return 0.0
 	return clampf((c.g / c.r - MOSS_G_OVER_R_FROM) / MOSS_G_OVER_R_SPAN, 0.0, 1.0)
 
 
-## A 32-bit mix of two integers (murmur-style finaliser), the same on every platform.
+## A 32-bit mix of two integers (murmur-style finalizer), the same on every platform.
 static func mix(a: int, b: int) -> int:
 	var x := (
 		((a & 0xFFFFFFFF) * 0x9E3779B1 + (b & 0xFFFFFFFF) * 0x85EBCA6B + 0x27D4EB2F) & 0xFFFFFFFF
@@ -62,8 +62,8 @@ static func unit(h: int) -> float:
 
 
 ## The palette of the building with seed `seed_value` and id `id`: {"name": roof palette name,
-## "roof": Color (linear, the tile colour), "lean": Color (the wall multiplier)}. With `hints`
-## (StructureLook.palette_hints: a building style's lists of sRGB tones) the roof colour is drawn
+## "roof": Color (linear, the tile color), "lean": Color (the wall multiplier)}. With `hints`
+## (StructureLook.palette_hints: a building style's lists of sRGB tones) the roof color is drawn
 ## from the style's roof tones instead (name "style") and the palette gains "wall": Color (linear,
 ## the style's wall tone), which replaces the lean on wall meshes; everything else, and the draw
 ## of a building without hints, is as before.
@@ -126,7 +126,7 @@ static func palette_of(seed_value: int, id: int, hints: Dictionary = {}) -> Dict
 
 ## Paints `meshes` ({"kind", "role", "arrays", "tags"} as StructureGeometry makes them) in place.
 ## `group_of_tag` maps a tag id to the index of its palette in `palettes` (a tag it does not list,
-## and the tag -1, take group 0). Roof meshes get their group's tile colour and the eave-to-ridge
+## and the tag -1, take group 0). Roof meshes get their group's tile color and the eave-to-ridge
 ## alpha, wall, trim and chimney meshes the group's lean and the foot-height alpha; openings and
 ## glass stay as procgen made them.
 static func paint(meshes: Array, group_of_tag: PackedInt32Array, palettes: Array) -> void:
@@ -140,7 +140,7 @@ static func paint(meshes: Array, group_of_tag: PackedInt32Array, palettes: Array
 		_paint_groups(meshes, group_of_tag, palettes)
 
 
-## paint() for one palette. Same arithmetic as _paint_groups, term for term; the colour of each
+## paint() for one palette. Same arithmetic as _paint_groups, term for term; the color of each
 ## vertex is made by the loop of its mesh's mode, with the palette's tones, the mesh's role and kind
 ## tests and the height limits all read once outside it.
 static func _paint_single(meshes: Array, palette: Dictionary) -> void:
@@ -215,12 +215,12 @@ static func _paint_accent(
 	var count := colors.size()
 	for v in vertices.size():
 		var shade := colors[v].r if v < count else 1.0
-		var metres_up := vertices[v].y - base
+		var meters_up := vertices[v].y - base
 		out[v] = Color(
 			minf(accent.r * shade, 1.0),
 			minf(accent.g * shade, 1.0),
 			minf(accent.b * shade, 1.0),
-			clampf(metres_up / WALL_ALPHA_SPAN_M, 0.0, 1.0)
+			clampf(meters_up / WALL_ALPHA_SPAN_M, 0.0, 1.0)
 		)
 
 
@@ -264,8 +264,8 @@ static func _paint_wall(
 		var tint: Color = palette.wall
 		for v in vertices.size():
 			var c: Color = colors[v] if v < count else Color.WHITE
-			var metres := vertices[v].y - base
-			var alpha := clampf(metres / WALL_ALPHA_SPAN_M, 0.0, 1.0)
+			var meters := vertices[v].y - base
+			var alpha := clampf(meters / WALL_ALPHA_SPAN_M, 0.0, 1.0)
 			var tone := c.r / WALL_REFERENCE_TONE
 			if textured:
 				tone *= TEXTURED_WALL_GAIN
@@ -273,7 +273,7 @@ static func _paint_wall(
 				tone = 1.0 + (tone - 1.0) * STYLE_TONE_KEEP
 			var moss := moss_of(c)
 			if not textured:
-				moss = maxf(moss, moss_peak * (1.0 - smoothstep(MOSS_FULL_M, MOSS_CLIMB_M, metres)))
+				moss = maxf(moss, moss_peak * (1.0 - smoothstep(MOSS_FULL_M, MOSS_CLIMB_M, meters)))
 			var toned := Color(
 				tint.r * tone * lerpf(1.0, MOSS_TINT.r, moss),
 				tint.g * tone * lerpf(1.0, MOSS_TINT.g, moss),
@@ -345,21 +345,21 @@ static func _paint_groups(
 				or mesh.role == StructureLook.CANOPY
 				or mesh.role == StructureLook.PROP
 			):
-				# An ornament keeps the colour procgen painted (a stripe, a leaf green); only the
+				# An ornament keeps the color procgen painted (a stripe, a leaf green); only the
 				# height above the foot goes into alpha, as a wall's, for the foot's darkening.
 				var up := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
 				out[v] = Color(c.r, c.g, c.b, clampf(up / WALL_ALPHA_SPAN_M, 0.0, 1.0))
 			elif accent:
-				# The accent tone (palette_accent) under the piece's grey brightness shade, drawn
+				# The accent tone (palette_accent) under the piece's gray brightness shade, drawn
 				# by the plaster material whatever the piece's role; height alpha as a wall's.
 				var shade := c.r
-				var metres_up := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
+				var meters_up := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
 				var a: Color = palette.accent
 				out[v] = Color(
 					minf(a.r * shade, 1.0),
 					minf(a.g * shade, 1.0),
 					minf(a.b * shade, 1.0),
-					clampf(metres_up / WALL_ALPHA_SPAN_M, 0.0, 1.0)
+					clampf(meters_up / WALL_ALPHA_SPAN_M, 0.0, 1.0)
 				)
 			elif roof:
 				var span := maxf(roof_high[g] - roof_low[g], 0.1)
@@ -375,8 +375,8 @@ static func _paint_groups(
 				var lean: Color = palette.lean
 				if mesh.role == StructureLook.TRIM:
 					lean = Color.WHITE
-				var metres := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
-				var alpha := clampf(metres / WALL_ALPHA_SPAN_M, 0.0, 1.0)
+				var meters := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
+				var alpha := clampf(meters / WALL_ALPHA_SPAN_M, 0.0, 1.0)
 				if mesh.role == StructureLook.FRAME:
 					# Beams, vigas and ladders keep the tone procgen gave them (dark timber), not
 					# the wall's, so half-timber reads as framing over the plaster.
@@ -392,12 +392,12 @@ static func _paint_groups(
 						tone = 1.0 + (tone - 1.0) * STYLE_TONE_KEEP
 					var moss := moss_of(c)
 					if not TEXTURED_KINDS.has(String(mesh.kind)):
-						# procgen's moss sits on the lowest strip of a style wall (a quarter metre
+						# procgen's moss sits on the lowest strip of a style wall (a quarter meter
 						# of its brick or plaster courses), which is too thin a band to read once it
-						# is interpolated: the building's strongest moss climbs the first metre.
+						# is interpolated: the building's strongest moss climbs the first meter.
 						moss = maxf(
 							moss,
-							moss_peak[g] * (1.0 - smoothstep(MOSS_FULL_M, MOSS_CLIMB_M, metres))
+							moss_peak[g] * (1.0 - smoothstep(MOSS_FULL_M, MOSS_CLIMB_M, meters))
 						)
 					var toned := Color(
 						tint.r * tone * lerpf(1.0, MOSS_TINT.r, moss),
@@ -419,7 +419,7 @@ static func _paint_groups(
 
 
 ## `c` pulled toward a moss green by `moss`, keeping its light and dark. The wall shaders read moss
-## back from the colour as green over red and blue (s_moss_of), which a red brick or an orange
+## back from the color as green over red and blue (s_moss_of), which a red brick or an orange
 ## adobe with a multiplied green never shows (its red stays the largest), so the style kinds get
 ## the green baked in here and the shader's pull then finds it.
 static func _mossed(c: Color, moss: float) -> Color:

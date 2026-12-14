@@ -30,10 +30,10 @@ extends Resource
 ## Who made the models.
 @export var author: String = ""
 
-## SPDX-like licence id, e.g. "CC0-1.0" or "CC-BY-4.0".
+## SPDX-like license id, e.g. "CC0-1.0" or "CC-BY-4.0".
 @export var license: String = ""
 
-## Link to the licence text.
+## Link to the license text.
 @export var license_url: String = ""
 
 ## Where the models were obtained (the page, not a file).
@@ -43,7 +43,7 @@ extends Resource
 ## credit_line()'s derived text.
 @export var credit: String = ""
 
-## Date the models were obtained (YYYY-MM-DD), because a source's licence can change later.
+## Date the models were obtained (YYYY-MM-DD), because a source's license can change later.
 @export var obtained: String = ""
 
 ## True for a pack that ships inside the game (res://builtin_packs/). Set by discovery, never

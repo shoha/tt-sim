@@ -49,7 +49,7 @@ const SHEET_AFTER_S := 1.0
 const SHEET_STRIDE := 3
 const SHEET_ROWS := 16
 const THUMB := Vector2i(320, 180)
-## Per case: the crop of the 1280 x 720 film the sheets show (default the centre).
+## Per case: the crop of the 1280 x 720 film the sheets show (default the center).
 const CROPS := {
 	"c": Rect2i(320, 20, 960, 540),
 	"perp": Rect2i(320, 20, 960, 540),

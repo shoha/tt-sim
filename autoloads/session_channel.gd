@@ -63,7 +63,7 @@ signal session_changed
 ## until it does. The client words it in its own language.
 signal table_moving(kind: int, map_name: String, seconds: float)
 ## Emitted on a client when the host called that move off.
-signal table_move_cancelled
+signal table_move_canceled
 
 ## Session id prefix for a peer on a transport without Steam ids (ENet scenarios, tests).
 const TEST_ID_PREFIX := "enet-"
@@ -229,7 +229,7 @@ func announce_move(kind: int, map_name: String, seconds: float) -> void:
 ## Host: the move announced is off; every client drops its notice.
 func cancel_move() -> void:
 	if _can_send():
-		_rpc_table_move_cancelled.rpc()
+		_rpc_table_move_canceled.rpc()
 
 
 ## Host: put a map on the shelf without setting it out (the GM adds it from the room), with
@@ -621,9 +621,9 @@ func _rpc_table_moving(kind: Variant, map_name: Variant, seconds: Variant) -> vo
 
 ## RPC: host -> clients, the move is off.
 @rpc("authority", "reliable")
-func _rpc_table_move_cancelled() -> void:
+func _rpc_table_move_canceled() -> void:
 	if not NetworkManager.is_host():
-		table_move_cancelled.emit()
+		table_move_canceled.emit()
 
 
 ## RPC: host -> clients, the session's summary after a change.

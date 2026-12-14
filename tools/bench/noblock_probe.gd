@@ -201,7 +201,7 @@ static func _crossing(e: AuthoringEditor) -> Array:
 	]
 
 
-## A 4 m cottage lot centred on fraction `f` of the extent, or null (refused).
+## A 4 m cottage lot centered on fraction `f` of the extent, or null (refused).
 static func lot_at(e: AuthoringEditor, f: Vector2) -> Structure:
 	var ext := e.document.extent_m()
 	var c := Vector2(f.x * ext.x, f.y * ext.y)

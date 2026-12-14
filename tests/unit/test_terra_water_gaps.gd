@@ -9,7 +9,7 @@ extends GutTest
 ## and keeps the river; each equals a fresh build. The bank pond is held by its carved rim (GAP-P2:
 ## the native pond solve reads the rim as the rivers beside it carve it).
 
-## Layout lines (metres on the corpus's 61 m drawing; the east and north edges at 61 and 0).
+## Layout lines (meters on the corpus's 61 m drawing; the east and north edges at 61 and 0).
 const MEANDER := [
 	Vector2(44, 46),
 	Vector2(52, 47),
@@ -160,7 +160,7 @@ func test_a_pond_across_the_edge_and_one_beside_the_banks_hold_their_level() -> 
 	assert_eq(kept, 1, "the main river still runs beside the bank pond")
 
 
-## The pond stroke of dabs along layout points `pts`, radius `r` world metres, through the tool.
+## The pond stroke of dabs along layout points `pts`, radius `r` world meters, through the tool.
 func _pond_stroke(rig: TerraRig, pts: Array, r: float) -> bool:
 	var first := rig.corpus.at(pts[0].x, pts[0].y)
 	if not rig.editor.terra.paint_pond_begin(1, Vector3(first.x, 0.0, first.y)):

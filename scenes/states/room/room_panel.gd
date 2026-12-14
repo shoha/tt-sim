@@ -9,8 +9,8 @@ extends Control
 ## Players are listed on the left (portrait, name, and a caption line: the GM chip, You, and
 ## the selected map's download state as an icon and a word; your own row ends in the Avatar
 ## button) with the shelf below them. In the room a selected shelf map shows large in the
-## centre with its one action directly under it, Set out this map. With an empty shelf the
-## centre shows a painted placeholder over what goes there, and its action is Add a map; with
+## center with its one action directly under it, Set out this map. With an empty shelf the
+## center shows a painted placeholder over what goes there, and its action is Add a map; with
 ## maps but none selected it says to choose one, and offers nothing. In the drawer the
 ## selected shelf row is the selection's only picture, and the action, Move the table to the
 ## map by name, follows the shelf directly (pinned to the foot only when the column scrolls).
@@ -216,7 +216,7 @@ func show_session(summary: Dictionary, local_id: String, is_gm: bool) -> void:
 	_shelf = RoomModel.shelf(summary)
 	if not _shelf.any(func(entry: Dictionary) -> bool: return entry.key == _selected):
 		_selected = _table if in_drawer else ""
-	# With an empty shelf, Add a map is the centre's action rather than a second button here.
+	# With an empty shelf, Add a map is the center's action rather than a second button here.
 	add_button.visible = is_gm and not _shelf.is_empty()
 	leave_button.text = "End session" if is_gm else "Leave session"
 	_show_header()
@@ -253,7 +253,7 @@ func set_code(code: String) -> void:
 	code_label.text = code if code != "" else "------"
 
 
-## Select the shelf map `key` ("" for none) and show it in the centre. The GM's selection
+## Select the shelf map `key` ("" for none) and show it in the center. The GM's selection
 ## goes to the session, so every client fetches that map next (SessionPrefetch).
 func select(key: String) -> void:
 	_selected = key if _shelf.any(func(entry: Dictionary) -> bool: return entry.key == key) else ""
@@ -449,7 +449,7 @@ func _refit_column() -> void:
 	_fit_drawer.call_deferred()
 
 
-## The room's centre: the selected map large with its name and readiness, or with none the
+## The room's center: the selected map large with its name and readiness, or with none the
 ## painted placeholder under what goes there. With `develop`, the map's picture has just been
 ## baked and develops in over its placeholder.
 func _show_stage(entry: Dictionary, develop := false) -> void:

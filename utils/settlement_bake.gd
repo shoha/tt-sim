@@ -7,7 +7,7 @@ extends RefCounted
 ## StructureGeometry.build_one, which also carry the cloth wind weights in the second UV set.
 ## A source is {"surfaces": [{"key": "<role>:<kind>", "role", "kind", "arrays": Mesh arrays}]}.
 
-## Props are drawn this much larger than the plan's metres (tabletop exaggeration, as decor plants
+## Props are drawn this much larger than the plan's meters (tabletop exaggeration, as decor plants
 ## are): at the home camera a barrel at true size is a speck. The plan (and its digests) keep true
 ## size; only the drawn mesh grows, about the prop's origin.
 const PROP_VISUAL_SCALE := 1.35
@@ -21,7 +21,7 @@ const MAX_VISUAL_SCALE := 2.4
 ## A prop leans toward the ground's normal by at most this many degrees.
 const TILT_MAX_DEG := 12.0
 ## The material kinds a prop's surfaces keep apart: StructureMaterials.prop gives every other kind
-## (wood, accent, thatch, boards ...) the same shader and parameters (the colour is in the
+## (wood, accent, thatch, boards ...) the same shader and parameters (the color is in the
 ## vertices), so they share one surface and one draw.
 const DISTINCT_KINDS: Array[String] = [
 	"leaf", "leaf_b", "metal", "cloth", "stone", "glass", StructureGlow.KIND
@@ -119,7 +119,7 @@ static func bake(placed: Array[Dictionary], sources: Dictionary) -> Array[Dictio
 
 
 ## The `pad` snow-top records of `placed` (as bake's) against `sources` (each may carry "pads",
-## records in the prop's own frame), each moved by its placement's transform: `centre` and
+## records in the prop's own frame), each moved by its placement's transform: `center` and
 ## `origin` placed, `u`, `v` and `n` turned (unit), `u_len`, `v_len`, `radius` and a `hole`
 ## scaled. Pure.
 static func pads_of(placed: Array[Dictionary], sources: Dictionary) -> Array:
@@ -206,7 +206,7 @@ static func _append(
 			all_uv2.resize(base)
 			into["has_uv2"] = true
 		if sized:
-			# A halo's half-size (x, metres) grows with the prop the way the mesh does.
+			# A halo's half-size (x, meters) grows with the prop the way the mesh does.
 			var grown := PackedVector2Array(uv2)
 			var scale := transform.basis.get_scale().x
 			for i in grown.size():

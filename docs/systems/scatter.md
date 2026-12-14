@@ -27,7 +27,7 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
 - Chunk output must stay region-independent: every random choice comes from a hash of (map
   seed, biome, field, bucket, index), never from iteration order or a shared RNG, and spacing
   is resolved by Matern III on that global field. `test_scatter_generator.gd` compares a chunk
-  alone, with neighbours and in the whole map byte for byte.
+  alone, with neighbors and in the whole map byte for byte.
 - Thinning (paint, pattern, slope, clumps, relations) happens after spacing, so painted
   density thins even a saturated packing.
 - Paint enters through a per-size-class response (`ScatterPlan.DENSITY_RESPONSE`): trees lead,
@@ -48,18 +48,18 @@ the rules the code keeps (moved from `AGENTS.md` Key Conventions on 2026-10-09).
   `normal_at`, `height_at`, the stored shore weight `wet_at`), so region independence holds
   (`test_scatter_curves.gd`). The curves multiply with the painted density, the rock and scree
   terms of `ScatterGround` and the landform; they do not replace them.
-- The `water_dist` axis (S12c, 2026-10-25): metres from the candidate to the nearest water,
+- The `water_dist` axis (S12c, 2026-10-25): meters from the candidate to the nearest water,
   bilinear on the derived distance grid `ScatterTerrain.water_distance_grid(doc)`. Definition:
   a sample is water when WaterDressing's wet-line byte (channel A) is 255, which `compute`
   writes exactly for a sample under the water, on a riffle or on a fall's face (one sample
   away it is under 0.96), so the axis reads the same data as the wet and shore dressing; the
-  grid holds, per sample, the exact Euclidean distance in metres to the nearest water sample
+  grid holds, per sample, the exact Euclidean distance in meters to the nearest water sample
   (`DistanceField`, over the water's bounding rect grown by 64 m), 0 on the water itself
   (never negative: placement on the water is already removed by the bed weight in
   `ScatterGround.wet_factor`, and an emergent rule asks for 0 there), capped at
   `ScatterTerrain.WATER_DIST_MAX_M` = 64 (the axis range's end; a point past it, or on a map with
   no water, reads exactly 64, so a curve's last value applies). The grid is a pure function of
-  the stored dressing, never of a scatter window, so a cell generated alone, with neighbours or in
+  the stored dressing, never of a scatter window, so a cell generated alone, with neighbors or in
   the whole map reads the same distance: the halo is the whole document, and the 64 m cap is only
   the transform's padding (outside the padded rect every sample is at the cap by construction).
   It is built lazily, on the first `water_dist_at` call of a job (a job whose rules have no such
@@ -167,7 +167,7 @@ ever lands, so a live cell also gets lead jobs: its dirty work restricted to the
 outside the ground class. Species resolve large to ground and only look at earlier ones, so a
 lead job's rows are exactly what the full job gives them, at a few ms per species where a
 painted cell's ground cover costs hundreds. Lead results show provisionally (never current,
-never cancelled; one out per cell, at most one per 100 ms, only while requests keep coming),
+never canceled; one out per cell, at most one per 100 ms, only while requests keep coming),
 and the cell's full job still lands under latest-wins, so the final rows are unchanged. Trees,
 shrubs and rocks appear about 0.2-0.4 s after the press; the ground cover follows with the full
 job after the brush lifts or moves on. Other callers (undo, live edits, sculpt, crossings, fire)
@@ -210,7 +210,7 @@ motion, the user's pick "STAGED + LIFE" from the brushland feel probe, 2026-10-2
   way. A direct `set_cells()` (a prop placed or removed, an undo of props) is not staged, so a
   rock the Place tool puts down shows under the cursor at once.
 - **Life.** Plants grow with a back-out ease over 0.42 s that peaks about 10 percent over full
-  size, each instance after a ripple delay of 0.06 s per metre from the brush centre, at most
+  size, each instance after a ripple delay of 0.06 s per meter from the brush center, at most
   0.35 s. Each wind instance works its own size out in the vertex shader
   (`shaders/wind_foliage_grow.gdshaderinc`: `grow_wave`, `grow_clock`, `grow_scale()`, included
   by `wind_foliage_main.gdshaderinc` and the three debug variants), so the CPU still writes one
@@ -223,12 +223,12 @@ motion, the user's pick "STAGED + LIFE" from the brushland feel probe, 2026-10-2
   hop. Card release-rock-wet (2026-12-03) set every one of these to at least half a second; its
   films showed the release's remaining one-frame steps are not arrivals (a kept boulder re-seated,
   a sand patch re-drawn, the water's edge band; `terraform.md` "Release events").
-- **Brush centres.** Each `ScatterRegen` job carries, per cell, the point its rows ripple from:
-  the centre of the request nearest the cell's middle since the cell last landed current. A dab
+- **Brush centers.** Each `ScatterRegen` job carries, per cell, the point its rows ripple from:
+  the center of the request nearest the cell's middle since the cell last landed current. A dab
   ripples from the dab, a stroke from the nearest point of its path (so a trail spreads out
   sideways from where the brush passed, instead of every cell behind the brush waiting out the
   longest ripple); a request that is not live fills only an empty entry. `ScatterApply` passes
-  them to `rebuild_cells(rows, animate, centres)`.
+  them to `rebuild_cells(rows, animate, centers)`.
 - **No restart.** A row's stage and ripple delays are fixed when it first appears: new rows get
   their own grow node and tween, and later landings that keep them leave that node running, so a
   held brush's provisional landings (about every 100 ms per cell) never start a row over. A row

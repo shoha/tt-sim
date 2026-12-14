@@ -365,10 +365,10 @@ static func _profile(base: Node, editor: AuthoringEditor) -> String:
 	var out := PackedStringArray(["profile at %d standing" % doc.structures.size()])
 	var memo := {}
 	var t := Time.get_ticks_usec()
-	StructureGeometry.keys_memoised(doc, memo, true)
+	StructureGeometry.keys_memoized(doc, memo, true)
 	out.append("keys cold %.1f" % ((Time.get_ticks_usec() - t) / 1000.0))
 	t = Time.get_ticks_usec()
-	StructureGeometry.keys_memoised(doc, memo, true)
+	StructureGeometry.keys_memoized(doc, memo, true)
 	out.append("keys warm %.1f" % ((Time.get_ticks_usec() - t) / 1000.0))
 	t = Time.get_ticks_usec()
 	StructureGeometry.ground_fingerprint(doc)
@@ -383,12 +383,12 @@ static func _profile(base: Node, editor: AuthoringEditor) -> String:
 	var near_total := 0
 	var near_lists := []
 	for structure in doc.structures:
-		var near := StructureDressing.neighbours(doc, structure, boxes)
+		var near := StructureDressing.neighbors(doc, structure, boxes)
 		near_total += near.size()
 		near_lists.append(near)
 	out.append(
 		(
-			"neighbours all %.1f (avg %.1f each)"
+			"neighbors all %.1f (avg %.1f each)"
 			% [
 				(Time.get_ticks_usec() - t) / 1000.0,
 				near_total / float(maxi(1, doc.structures.size()))

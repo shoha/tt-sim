@@ -175,7 +175,7 @@ func _jpg() -> PackedByteArray:
 	return LibraryThumbnailer.encode(_scene(960, 540))
 
 
-func test_frame_is_the_centred_square_at_512() -> void:
+func test_frame_is_the_centered_square_at_512() -> void:
 	var image := _scene(1920, 1080)
 	image.set_pixel(960, 540, Color.RED)
 	var framed := LibraryThumbnailer.frame(image)
@@ -200,7 +200,7 @@ func test_a_bad_picture_is_named_and_refused() -> void:
 	var flat := Image.create(512, 512, false, Image.FORMAT_RGB8)
 	flat.fill(Color(0.5, 0.5, 0.5))
 	assert_string_contains(
-		LibraryThumbnailer.jpg_problem(flat.save_jpg_to_buffer(0.8)), "flat colour"
+		LibraryThumbnailer.jpg_problem(flat.save_jpg_to_buffer(0.8)), "flat color"
 	)
 	var heavy := _noise(512).save_jpg_to_buffer(1.0)
 	assert_string_contains(LibraryThumbnailer.jpg_problem(heavy), "cap")

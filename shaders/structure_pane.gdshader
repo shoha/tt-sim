@@ -1,4 +1,4 @@
-// Panes and door leaves of built structures: the vertex colour as a flat painted tone, unshaded (a
+// Panes and door leaves of built structures: the vertex color as a flat painted tone, unshaded (a
 // pane in the shade of its own reveal went black when lit) and seen from both sides. A cool, pale
 // pane (procgen's glass tints and its sky-pale head, values near 1 that came out as white
 // stickers) is settled into the scene: scaled down and pulled toward one sky teal, with a breath of
@@ -17,7 +17,7 @@ uniform float settle : hint_range(0.0, 1.0) = 1.0;
 
 // Eye-level interior (card eyewindows, probe variants B and C; WIP). A window pane flagged by
 // procgen's glazing (vertex alpha 0.3 + 0.5 * a per-window draw; every other piece is opaque) draws
-// a small room behind the glass: the view ray is continued `interior_depth` metres past the pane to
+// a small room behind the glass: the view ray is continued `interior_depth` meters past the pane to
 // a back wall (interior mapping, the pane's UV gradient turns the lateral shift into UV), which gets
 // a vignette of the reveal, a dark floor at the sill, a lamp pool (strong when the window is lit,
 // faint otherwise), a furniture blot, and, nearer the glass than the room, curtains whose folds are
@@ -108,7 +108,7 @@ void fragment() {
 	cool *= smoothstep(-0.08, -0.01, col.g - col.r);
 	vec3 deep = mix(col * pane_tone, sky_teal, sky_share);
 	deep = mix(deep, warm_reflect, warm_share);
-	// A door leaf's paint is sRGB like every other vertex colour, but ALBEDO is linear: unconverted,
+	// A door leaf's paint is sRGB like every other vertex color, but ALBEDO is linear: unconverted,
 	// brown and red leaves came out salmon and pink. Dark tones are converted; the bright glow of a
 	// lit window (red above 0.8) stays as it was judged.
 	vec3 linear_paint = pow(col, vec3(2.2));

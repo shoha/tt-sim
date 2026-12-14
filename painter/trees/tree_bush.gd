@@ -19,7 +19,7 @@ extends RefCounted
 ##   shoulder  a small flat ellipsoid on the high side, its top below the box's, bridging the lobes
 ## No pad stands on another: the bush is wider than tall (its height is about 0.8 of its box).
 ## A berry or a flowering bush is another species row (species.json: bush_berry, bush_flower)
-## whose leaf strokes carry the trim colour's marks in bunches (tree_roles.json), as the rowan's
+## whose leaf strokes carry the trim color's marks in bunches (tree_roles.json), as the rowan's
 ## berries.
 ##
 ## Every value is the row's: the box (the shipped mesh's AABB times the row's scale) and the seed,
@@ -33,7 +33,7 @@ extends RefCounted
 
 ## The share of the mesh box the pads fill (a card bush's straps splay past its leafy mass).
 const BOX_FILL := 0.85
-## The pads' root spacing (metres; a tree pad's is 0.4): wide, so a pad's roots stay at the floor
+## The pads' root spacing (meters; a tree pad's is 0.4): wide, so a pad's roots stay at the floor
 ## below and its level-1 strokes a root spread over it.
 const SPACING := 0.5
 ## A bush's sway against a crown pad's (PainterTreeBase.W_PAD): low, stiff and near the ground.
@@ -50,7 +50,7 @@ const HEIGHT_SHARE := 0.82
 static var clump_roots := ROOTS_PAD
 
 
-## The bush's box for the row: {"c": its centre's height above the row, "r": its radii (across,
+## The bush's box for the row: {"c": its center's height above the row, "r": its radii (across,
 ## up, across)}, from the asset mesh's `aabb` at the row's `scale`. Round about the up axis, so a
 ## turned row keeps it.
 static func box_of(aabb: AABB, scale: float) -> Dictionary:
@@ -108,7 +108,7 @@ static func _pad(
 	r: Vector3,
 	yaw: float,
 	tilt: Vector2,
-	centre: Vector3,
+	center: Vector3,
 	phase: float,
 	roots: int = -1
 ) -> PainterTreeMass:
@@ -121,7 +121,7 @@ static func _pad(
 		{
 			"form": FORM,
 			"bush": true,
-			"centre": centre,
+			"center": center,
 			"spacing": SPACING,
 			"wind": PainterTreeBase.W_PAD * WIND_SHARE,
 			"phase": phase,

@@ -43,7 +43,7 @@ uniform float emission_drop : hint_range(0.0, 1.0) = 0.8;
 uniform float light_strength : hint_range(0.0, 3.0) = 1.0;
 // Wrap of the soft light: 0 is Lambert, 1 lights the far side at half.
 uniform float light_wrap : hint_range(0.0, 1.0) = 0.25;
-// The engine's ambient (the environment's sky or colour, with SSAO) on the handed share, as
+// The engine's ambient (the environment's sky or color, with SSAO) on the handed share, as
 // the terrain takes it (written as AO, which scales indirect light only).
 uniform float scene_ambient : hint_range(0.0, 1.0) = 1.0;
 // A flat ambient stand-in on the handed share (the first pass's, before scene_ambient); 0
@@ -51,7 +51,7 @@ uniform float scene_ambient : hint_range(0.0, 1.0) = 1.0;
 uniform float ambient_fill : hint_range(0.0, 2.0) = 0.0;
 // How far the scene's ambient *level* darkens the whole figure (0 none, 1 fully), and how
 // far its *hue* tints it. The two are separate because a figure in sun takes only a hint of
-// the sky's colour (the first pass mixed the hue at 0.6 and the forest's blue sky turned
+// the sky's color (the first pass mixed the hue at 0.6 and the forest's blue sky turned
 // warm skin pale and pinkish), while the level should follow a dark scene closely.
 uniform float ambient_mix : hint_range(0.0, 1.0) = 0.8;
 uniform float ambient_hue_mix : hint_range(0.0, 1.0) = 0.35;
@@ -61,15 +61,15 @@ uniform float ambient_reference = 0.22;
 uniform float ambient_floor : hint_range(0.0, 1.0) = 0.2;
 // In shade: the sun's share of the light term removed, and the paint read from the palette's
 // own shadow end: each slot is sampled `shade_drop` further down its gradient (toward its
-// hue-shifted shadow colour, never grey), and the detail and face pixels over it darken by
-// the same per-channel ratio. (The first pass tinted everything by one cool colour, which
+// hue-shifted shadow color, never gray), and the detail and face pixels over it darken by
+// the same per-channel ratio. (The first pass tinted everything by one cool color, which
 // turned skin lavender under the canopy.)
 uniform float shadow_strength : hint_range(0.0, 1.0) = 1.0;
 uniform float shade_drop : hint_range(0.0, 1.0) = 0.35;
 
 // Compensation for the scene's tonemapper (Filmic on every preset but one; with its white at
 // 1.0 it lifts an sRGB midtone of 0.5 to 0.62 and compresses the brightest channel most, so
-// paint reads lifted and desaturated): the world's painted colours were authored through it
+// paint reads lifted and desaturated): the world's painted colors were authored through it
 // and the palette's were not, so the paint is darkened by this gamma and its saturation
 // raised a little before the tonemapper sees it. 1.0 and 1.0 pass the palette through as is.
 uniform float paint_contrast : hint_range(0.5, 2.5) = 1.15;
@@ -89,7 +89,7 @@ vec3 srgb_to_linear(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
 }
 
-// Palette colour (linear) of a slot column at palette v (0 shadow .. 1 highlight).
+// Palette color (linear) of a slot column at palette v (0 shadow .. 1 highlight).
 vec3 palette_at(float slot, float v) {
 	return texture(palette, vec2((slot + 0.5) / 8.0, 1.0 - clamp(v, 0.0, 1.0))).rgb;
 }
@@ -137,7 +137,7 @@ void fragment() {
 	if (hidden_fade > 0.0 && bayer4(FRAGCOORD.xy) < hidden_fade) {
 		discard;
 	}
-	// Palette: snap u to the column centre so no filtering crosses columns. UV.y runs 0 at
+	// Palette: snap u to the column center so no filtering crosses columns. UV.y runs 0 at
 	// the highlight (top) row to 1 at the shadow row, so shade reads further down.
 	vec2 puv = vec2((floor(UV.x * 8.0) + 0.5) / 8.0, UV.y);
 	vec3 col = texture(palette, puv).rgb;
@@ -172,7 +172,7 @@ void fragment() {
 	vec3 tint = ambient_tint();
 	// The painted share shows as is (tinted); the handed share takes the scene's ambient and
 	// the light() term like the terrain, so a lit side reads brighter than the paint and a
-	// side in shade or turned away takes the sky's or the room's colour.
+	// side in shade or turned away takes the sky's or the room's color.
 	ALBEDO = col * l * emission_drop;
 	EMISSION = (col * (1.0 - emission_drop * l) + ALBEDO * ambient_fill) * tint;
 	AO = scene_ambient;

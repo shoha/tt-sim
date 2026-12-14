@@ -88,7 +88,7 @@
   {
    "op": "capture",
    "name": "alpine_meadow_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -172,7 +172,7 @@
   {
    "op": "capture",
    "name": "birch_woodland_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -256,7 +256,7 @@
   {
    "op": "capture",
    "name": "boreal_taiga_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -340,7 +340,7 @@
   {
    "op": "capture",
    "name": "burnt_forest_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -424,7 +424,7 @@
   {
    "op": "capture",
    "name": "grassland_meadow_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -508,7 +508,7 @@
   {
    "op": "capture",
    "name": "rocky_badlands_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -592,7 +592,7 @@
   {
    "op": "capture",
    "name": "savanna_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -676,7 +676,7 @@
   {
    "op": "capture",
    "name": "temperate_forest_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -760,7 +760,7 @@
   {
    "op": "capture",
    "name": "wetland_riparian_close",
-   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map centre"
+   "desc": "core, terraces seed 1234, the shipped library (res://libraries/core), size 14 at the map center"
   },
   {
    "op": "title"
@@ -772,7 +772,7 @@
   {
    "op": "index",
    "title": "core: the nine biomes of the shipped library",
-   "intro": "All nine biomes of the shipped core library (res://libraries/core), each a new 150 ft terraces map (seed 1234, never saved): a home view and a size 14 view at the map centre, fades off, wind frozen. The evidence for step S10 (treecube removed, plantgen's core ships with the game)."
+   "intro": "All nine biomes of the shipped core library (res://libraries/core), each a new 150 ft terraces map (seed 1234, never saved): a home view and a size 14 view at the map center, fades off, wind frozen. The evidence for step S10 (treecube removed, plantgen's core ships with the game)."
   }
  ]
 }

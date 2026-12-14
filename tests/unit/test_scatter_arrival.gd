@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The arrival motion (utils/scatter_arrival.gd; card motion, 2026-10-20): species wait by size
-## class, plants overshoot and ripple out from the brush centre a job carries, rocks drop and
+## class, plants overshoot and ripple out from the brush center a job carries, rocks drop and
 ## rebound, a row kept across landings never starts over, and every real wind shader variant
 ## reads the new uniforms while the burn variant stays as it was. The re-seat (card release-rock-wet
 ## round 2): a staying tree, bush or kept rock whose row a landing changed eases there.
@@ -91,14 +91,14 @@ func _regen() -> ScatterRegen:
 	return regen
 
 
-## Every job `regen` has left at `now`: cell -> the brush centre its job carried.
-func _centres(regen: ScatterRegen, now: int) -> Dictionary:
+## Every job `regen` has left at `now`: cell -> the brush center its job carried.
+func _centers(regen: ScatterRegen, now: int) -> Dictionary:
 	var found := {}
 	for _i in 100:
 		var job := regen.take_job(1, now)
 		if job.is_empty():
 			break
-		found.merge(job.centres, true)
+		found.merge(job.centers, true)
 	return found
 
 
@@ -187,7 +187,7 @@ func test_a_settle_shrink_starts_at_the_held_size_and_eases_out() -> void:
 
 ## Card water-ring-recede: a settle's dropped band recedes from the water outward. Over a fixture
 ## edge (the bed weight 1 below z 0, easing to 0 over 0.4 m), tufts further from the water wait
-## longer, nearest first, the reach found within a quarter metre and the waits spread over the
+## longer, nearest first, the reach found within a quarter meter and the waits spread over the
 ## stagger; shrink_out hands the shader the stagger's wave and a span that covers it; the shader
 ## mirrors the march and its constants, and the grass marks sink into their own roots.
 func test_a_settle_recedes_from_the_water_outward() -> void:
@@ -256,11 +256,11 @@ func test_the_ripple_grows_with_distance_and_is_capped() -> void:
 	assert_eq(ScatterArrival.ripple_delay(100.0), ScatterArrival.RIPPLE_MAX_SECONDS)
 
 
-func test_a_dab_carries_its_centre() -> void:
+func test_a_dab_carries_its_center() -> void:
 	var regen := _regen()
 	regen.request_region(Rect2(2.0, 2.0, 1.0, 1.0), true, 0)
-	var centres := _centres(regen, 0)
-	assert_eq(centres.get(Vector2i(0, 0)), Vector2(2.5, 2.5))
+	var centers := _centers(regen, 0)
+	assert_eq(centers.get(Vector2i(0, 0)), Vector2(2.5, 2.5))
 
 
 func test_a_stroke_carries_the_nearest_point_of_its_path() -> void:
@@ -268,17 +268,17 @@ func test_a_stroke_carries_the_nearest_point_of_its_path() -> void:
 	for i in 13:  # along z = 5 from x = 1 to x = 37, one dab every 3 m
 		regen.request_region(Rect2(0.5 + 3.0 * i, 4.5, 1.0, 1.0), true, i * 10)
 	regen.request_region(Rect2(0.0, 0.0, 40.0, 10.0), false, 200)  # a revert: noted, not nearer
-	var centres := _centres(regen, 1000)
-	assert_eq(centres.get(Vector2i(0, 0)), Vector2(4.0, 5.0), "nearest (5, 5) of cell (0, 0)")
-	assert_eq(centres.get(Vector2i(2, 0)), Vector2(25.0, 5.0), "the dab through (25, 5)")
+	var centers := _centers(regen, 1000)
+	assert_eq(centers.get(Vector2i(0, 0)), Vector2(4.0, 5.0), "nearest (5, 5) of cell (0, 0)")
+	assert_eq(centers.get(Vector2i(2, 0)), Vector2(25.0, 5.0), "the dab through (25, 5)")
 
 
-func test_accepted_cells_forget_their_centre() -> void:
+func test_accepted_cells_forget_their_center() -> void:
 	var regen := _regen()
 	regen.request_region(Rect2(2.0, 2.0, 1.0, 1.0))
 	regen.accept(regen.take_job(1))
 	regen.request_region(Rect2(7.0, 7.0, 1.0, 1.0))
-	assert_eq(_centres(regen, 0).get(Vector2i(0, 0)), Vector2(7.5, 7.5), "the new edit's own")
+	assert_eq(_centers(regen, 0).get(Vector2i(0, 0)), Vector2(7.5, 7.5), "the new edit's own")
 
 
 func test_a_row_kept_across_landings_does_not_restart() -> void:
@@ -293,7 +293,7 @@ func test_a_row_kept_across_landings_does_not_restart() -> void:
 	var tween: Tween = entry.tween
 	tween.custom_step(0.2)
 	var wave: Vector4 = node.get_instance_shader_parameter(ScatterArrival.WAVE_UNIFORM)
-	assert_eq(Vector2(wave.x, wave.y), Vector2(2.0, 2.0), "ripples from the landing's centre")
+	assert_eq(Vector2(wave.x, wave.y), Vector2(2.0, 2.0), "ripples from the landing's center")
 	var later := first + _oaks([Vector2(5.0, 5.0)])
 	scatter.rebuild_cells({cell: {OAK: later}}, true, {cell: Vector2(9.0, 9.0)})
 
@@ -305,7 +305,7 @@ func test_a_row_kept_across_landings_does_not_restart() -> void:
 	var clock: Vector2 = node.get_instance_shader_parameter(ScatterArrival.CLOCK_UNIFORM)
 	assert_almost_eq(clock.x, 0.2, 1e-4, "the clock is not set back")
 	wave = node.get_instance_shader_parameter(ScatterArrival.WAVE_UNIFORM)
-	assert_eq(Vector2(wave.x, wave.y), Vector2(2.0, 2.0), "nor the centre moved")
+	assert_eq(Vector2(wave.x, wave.y), Vector2(2.0, 2.0), "nor the center moved")
 	var fresh: Vector4 = nodes[1].get_instance_shader_parameter(ScatterArrival.WAVE_UNIFORM)
 	assert_eq(Vector2(fresh.x, fresh.y), Vector2(9.0, 9.0), "the new row ripples from its own")
 

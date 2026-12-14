@@ -20,7 +20,7 @@ came from is the local branch `painterspike` (handoff `docs/plans/handoffs/paint
 | `PainterScene` | `painter/painter_scene.gd` | The scene host: takes the level's Environment and sun under Painted, restores them exactly when it lets go |
 | painted sky | `painter/shaders/painter_sky.gdshader` | A sky shader: horizon to zenith, a glow toward the level's sun, the far ground below the horizon; at the eye, cloud banks and a far hill band (see "The eye backdrop") |
 | `PainterBackdrop` | `painter/painter_backdrop.gd` | The pure eye-backdrop tones: the hill ranges, the tree-line and the clouds from the mood's own tones |
-| `PainterTones` | `painter/painter_tones.gd` | The pure tone ramp: a role's shade, middle and lit colours in two variants |
+| `PainterTones` | `painter/painter_tones.gd` | The pure tone ramp: a role's shade, middle and lit colors in two variants |
 | `PainterSurfaces` | `painter/painter_surfaces.gd` | The surface host: swaps the ground's and the scatter's materials for painted ones and back |
 | `PainterFields` | `painter/painter_fields.gd`, `painter/shaders/painter_field.gdshaderinc` | The village fields: the soil bed and crop rows in the ground, the crops' own tone, the hedges' species (see "Fields") |
 | `PainterGroundRoles` | `painter/ground_roles.gd` | The pure surface-id and biome-id to ground-role table (meadow, floor, path, rock, shore) |
@@ -34,7 +34,7 @@ came from is the local branch `painterspike` (handoff `docs/plans/handoffs/paint
 | `PainterTreePack` | `painter/trees/tree_pack.gd` | A tree's masses packed as data texels for the painted tree shaders (the spike's PPainter13) |
 | `PainterTrees` | `painter/trees/painter_trees.gd` | The painted trees' host: grows, installs and draws the mapped tree rows, hides and restores the GLB trees |
 | tree tones, meshes, brushes | `painter/trees/tree_tones.gd` (+ `tree_roles.json`), `tree_meshes.gd`, `tree_brushes.gd` | The palette and role_params textures, the shared instanced blocks, the 14 brush layers |
-| `PainterConiferVariants` | `painter/trees/conifer_variants.gd` | A conifer's needle variants (extra evergreen style rows) and the neighbour-aware pick of one per tree |
+| `PainterConiferVariants` | `painter/trees/conifer_variants.gd` | A conifer's needle variants (extra evergreen style rows) and the neighbor-aware pick of one per tree |
 | painted tree shaders | `painter/shaders/painter_tree_stroke.gdshader`, `painter_tree_blockin.gdshader` (and their `_bare` variants, one body each: `painter_tree_{stroke,blockin}_body.gdshaderinc`), `painter_tree.gdshaderinc` (+ `painter/trees/tree_uniforms.json`) | The spike's stroke and block-in passes on tt-sim's wind, sun and fades |
 | `PainterBuildings` | `painter/painter_buildings.gd` | The buildings' host: stand-ins on the structures' wall, roof, timber and stone parts, toned from the sheet, and back |
 | painted structure shader | `painter/shaders/painter_structure.gdshader` | The selector light on a structure part: three sheet tones, a pattern per material, dabs, fold ink |
@@ -127,21 +127,21 @@ Under Painted, `PainterScene.take` writes, from the mood's tones at the level su
   published foliage sun takes the key's direction but the true sun's weight
   (`FoliageLight.publish_weight`), so the fire's lights and the plants' ambient cut still follow
   the real time of day;
-- the sun's colour and energy (`sun`, `sun-energy`), and `shadow_blur` 1.0 (at the level sun's
+- the sun's color and energy (`sun`, `sun-energy`), and `shadow_blur` 1.0 (at the level sun's
   2.0 the soft filter detaches the shadow of a thin overhang by about 0.25 m: the spike's eave
   probe, 2026-11-12; `SUN_SHADOW_BIAS` and `SUN_SHADOW_NORMAL_BIAS` are not touched);
-- the sky: `BG_SKY` with the painted sky (`sky` the zenith, `horizon`, the sun's colour as its
+- the sky: `BG_SKY` with the painted sky (`sky` the zenith, `horizon`, the sun's color as its
   glow, the far ground below the horizon: `ground` pulled 45 % into `haze` in OKLab), which is
   also what the ground skirt fades into (`SkirtBackdrop`, the `painter_sky` meta);
-- the ambient light, from colour (`ambient`, `ambient-energy`);
-- the tonemap: linear, exposure 1, white 1, so a sheet colour reaches the screen as written;
-  glow, SSAO and colour adjustments off;
-- the fog's colour (`haze`). Whether there is fog, and how dense, stays the preset's and the
+- the ambient light, from color (`ambient`, `ambient-energy`);
+- the tonemap: linear, exposure 1, white 1, so a sheet color reaches the screen as written;
+  glow, SSAO and color adjustments off;
+- the fog's color (`haze`). Whether there is fog, and how dense, stays the preset's and the
   weather's (weather fog and the eye view are card A4).
 
 The sun's shadows on or off, softness, darkness, the time of day and the map's own lights stay the
 level's, and so does its direction wherever the sun stands at `key-min` or higher. The Classic sun
-colour and energy controls do nothing under Painted.
+color and energy controls do nothing under Painted.
 
 Events, not polling: the manager releases the painted state before each Classic write and takes
 it again after, in `apply_level_environment`, `apply_environment_settings` (the preset or its
@@ -154,7 +154,7 @@ figure ambient uniforms are re-published after each change.
 
 ## The sheet
 
-Text in the spike's dialect: `/* comments */`, `name: value;` declarations, colours as
+Text in the spike's dialect: `/* comments */`, `name: value;` declarations, colors as
 `oklch(L C H)` (L may be a percent) or `#rrggbb`, `var(--token)` references to tokens set in a
 `:world { }` block (top level, or inside a mood to override).
 
@@ -170,18 +170,18 @@ Text in the spike's dialect: `/* comments */`, `name: value;` declarations, colo
 - Moods: `PainterSheet.MOODS` (summer, dusk, grimdark, winter, autumn); a sheet must define each.
 - Keyframes: `high`, `low`, `night`, each with its sun elevation in degrees, ascending from night
   to high. Every keyframe sets every role.
-- Colour roles (`COLOR_ROLES`): `sun`, `sky`, `horizon`, `ambient`, `haze` light the scene;
+- Color roles (`COLOR_ROLES`): `sun`, `sky`, `horizon`, `ambient`, `haze` light the scene;
   `ground`, `leaf`, `bark`, `stone`, `path` and the roofs `roof-clay`, `roof-slate`,
   `roof-shingle`, `roof-turf`, `roof-thatch` are for the painters of later cards (roof tones are
   named entries, never a hue the code classifies). Numbers (`NUMBER_PROPS`): `sun-energy`,
   `ambient-energy`.
 - Resolution: the two keyframes either side of the elevation, smoothstep in elevation, blended in
-  OKLCH (lightness and chroma straight, hue the short way round; a near-grey end, chroma under
+  OKLCH (lightness and chroma straight, hue the short way round; a near-gray end, chroma under
   0.02, takes the other end's hue). Past the end keyframes the end holds.
   `test_painter_sheet.gd` walks every mood and role from -20 to 90 degrees in quarter-degree
   steps and fails on any step over 0.02 in OKLab (about one just-noticeable difference).
 - The lint (`PainterSheet.lint`) rejects unknown moods, unknown roles, missing moods, keyframes or
-  roles, keyframes out of order and values that are not colours or numbers. `load_sheet` refuses
+  roles, keyframes out of order and values that are not colors or numbers. `load_sheet` refuses
   a sheet that fails it.
 
 - Defaults (`DEFAULT_ROLES`, `DEFAULT_NUMBERS`): the surfaces' other tones (`floor`, `shore`,
@@ -231,7 +231,7 @@ edit's `ground_edited` rectangle grown by `ZONE_BLUR` is recomputed from the sam
 blitted into the kept images (`update`); a changed plan, a first paint and a terrain build (the
 skirt entering) rebuild whole (`build`, the same region functions over the whole grid). One
 `ImageTexture` per map, shared by the ground and the skirt, updated in place; a new one only for
-another size or format. `test_painter_zone_maps.gd` proves update == build bit for bit (centre,
+another size or format. `test_painter_zone_maps.gd` proves update == build bit for bit (center,
 edges, corners, overlapping edits, paint alone, a changed plan). The shore channel reads the wet
 dressing, and a dressing refresh (`AuthoredTerrain.refresh_water_dressing`, after every water edit
 and every height edit on a map with water) marks only the samples whose dressing bytes changed
@@ -297,8 +297,8 @@ numbers in `PERFORMANCE.md` "The painted look after a water or height edit", Rou
   table: a whole `PainterTreeRows.tables` pass (19 to 48 ms of GDScript at 300 trees, once per
   landing frame and per install frame before) runs on the WorkerThreadPool over a shallow copy of
   the trees, one pass at a time, latest wins; each tree installed since the pass started gets its
-  own role rows (variant 0) and occluder at once and no neighbour crowns, so it draws toned from
-  its first frame and gains its neighbours' shading when the pass lands (3 to 8 frames in the
+  own role rows (variant 0) and occluder at once and no neighbor crowns, so it draws toned from
+  its first frame and gains its neighbors' shading when the pass lands (3 to 8 frames in the
   bench). Settled, the tables equal a whole build; `complete()` builds whole on the main thread; a
   pass is never waited for unfinished (release lets it go, a static reaper collects it, the zone
   maps' rule). `is_growing()` stays true until the tables settle. The mass texture array is sized
@@ -309,41 +309,41 @@ numbers in `PERFORMANCE.md` "The painted look after a water or height edit", Rou
   still mark their nodes. Tests: `test_plant_landing.gd`.
 
 Path surfaces and cliffs (card painter-ground-surfaces, 2026-11-18; look-pending). Under the path
-role every path surface painted alike, one sand-coloured stroked band, and cliff faces were the stone
+role every path surface painted alike, one sand-colored stroked band, and cliff faces were the stone
 role's shade, which the ground's full violet pull swings to dark purple. `PainterGroundPaths`
 (`painter/painter_ground_paths.gd`):
 
 - **Slots.** Each path-role surface of the map (the base first, then the document's surfaces; at
   most 8) takes a slot with its own tone and pattern. The tone is the sheet's `path` moved toward the
-  surface's measured colour (the library's `albedo_mean_linear` as OKLCH): lightness by 0.6 of its
+  surface's measured color (the library's `albedo_mean_linear` as OKLCH): lightness by 0.6 of its
   difference from `PATH_REF` (about packed dirt), chroma by its ratio to 0.8 power (clamped 0.55 to
-  2: at 0.35 the stone paths read cool grey-lilac), hue by half its difference as far as the
-  surface has a hue; the sheet's `path-own` scales it (1). So in summer a cobble is a warm grey
+  2: at 0.35 the stone paths read cool gray-lilac), hue by half its difference as far as the
+  surface has a hue; the sheet's `path-own` scales it (1). So in summer a cobble is a warm gray
   L 0.73 C about 0.035, a dirt road a tan L 0.81 C 0.08, a sandstone flag a honey L 0.84 C 0.065,
   caliche a cream L 0.88; every mood still moves them as the path. The
   pattern is the surface's kind by its words (`PainterGroundRoles.path_kind`: dirt, cobble, plates,
   tiles, gravel, planks; dirt for an unknown). The slot map (R8, nearest, the slot whose box-blurred
   weight is largest, 255 none) exists only when two or more slots are painted; else `path_only`.
-- **Patterns** (`path_pattern` in the shader, the block-in only, each stone one flat colour like a
+- **Patterns** (`path_pattern` in the shader, the block-in only, each stone one flat color like a
   mark): cobbles are round dabs in courses (0.38 by 0.34 m cells; a squarer dab read as brick
   courses), flagstones plates of a jittered grid
-  (0.95 m, the seam where the second-nearest centre is nearly as near), tiles a 0.7 m grid, gravel
+  (0.95 m, the seam where the second-nearest center is nearly as near), tiles a 0.7 m grid, gravel
   pebble dots on a 0.2 m grid, planks 0.3 m boards along x. The courses wander with a slow warp; a
   seam is `SEAM_DARK` deeper; each stone's hash moves the path's edge, so the edge is whole stones.
   A stone under three pixels fades to the flat block-in. A path mark over a patterned path is
   dropped (one slot read for the winning mark only); the dirt kind keeps the stroked band.
 - **Cliffs.** The rock role's tone is `stone` turned `cliff-turn` (-8 degrees, warmer), chroma
   times `cliff-chroma` (1.5), lifted `cliff-lift`, then moved toward the map's main biome's cliff
-  surface from `CLIFF_REF` (the core grey cliff), so a badlands cliff is a pale sandstone and a
+  surface from `CLIFF_REF` (the core gray cliff), so a badlands cliff is a pale sandstone and a
   basalt one darker. Its shade takes `cliff-pull` (0.25) of the ground's pull and `cliff-shade-lift`
-  (0.12) more depth (`PainterTones.ramp`'s `pull` and `shade_lift`): a warm grey stone in shade
+  (0.12) more depth (`PainterTones.ramp`'s `pull` and `shade_lift`): a warm gray stone in shade
   (round 1, -16, 1.8 and 0.4, read rosy mauve). Under winter the stone is blue, and a badlands cliff
   followed it as a blue band on the orange ground: a mood's `cliff-own` (winter 0.85, else 0) moves
   the cliff's chroma and hue that share of the way, in OKLab's a-b plane, to the bare rock's own (the
-  surface's colour as the summer cliff paints it, at the mood's lightness), so a winter face is warm
+  surface's color as the summer cliff paints it, at the mood's lightness), so a winter face is warm
   rock under the snow. No marks are searched on a face (slope over 0.4: laid in XZ they stretched
   down it as smears). A convex rim (the mean curvature from the screen derivatives of the normal and
-  position over 0.5 to 0.9 per metre, broken by a brush noise) takes a lit lip of `cliff-edge`
+  position over 0.5 to 0.9 per meter, broken by a brush noise) takes a lit lip of `cliff-edge`
   (0.22) and a concave foot a darker one.
 - **Rock planes** (card look-cliffs, 2026-11-29; owner, board item 52: "A: painted planes in the
   rock"; look-pending). With the shading field (every authored map) a rock face is painted as a few
@@ -359,22 +359,22 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   shade's violet as a whole. Lit planes are ochre or cream in two steps (the sky-tipped ones
   creamier); one turned round from the sun's side (`PLANE_HALF_AT`) is a half tone, else one facing
   the sun more is a step lighter (`PLANE_BRIGHT`, which barely shows through the tonemapper; the
-  half tone carries the read). The half tone is a warm, deeper sienna of the plane's own colour
-  (`PLANE_HALF`), its value `HALF_VARY` (15 %) lighter or darker per plane so turned neighbours do
-  not merge into one flat cell (owner, board item 55, 2026-11-30: "Round 2's colours with round 3's
+  half tone carries the read). The half tone is a warm, deeper sienna of the plane's own color
+  (`PLANE_HALF`), its value `HALF_VARY` (15 %) lighter or darker per plane so turned neighbors do
+  not merge into one flat cell (owner, board item 55, 2026-11-30: "Round 2's colors with round 3's
   soft edges"; round 3's tilt toward a lilac was not taken). Planes meet in a value step only:
   round 1 drew dark seams where two planes straddled a step and mixed the half tone toward the
-  violet (the owner: "weird dark blotches", "dark facets with the outlines": a grey-mauve
+  violet (the owner: "weird dark blotches", "dark facets with the outlines": a gray-mauve
   (145,118,110) inside (121,98,99) lines). In shade a plane
   tipped up takes the sky; under a low sun a plane turned toward the sun's side a rose
   (`SHADE_ROSE`), so a face in its own shade at golden hour carries the light on its planes; the
   wall's concave foot (its four taps' convexity) a warm bounce on half the planes, 40 % less at a
   low sun (all of the foot at full strength was a salmon stripe). A deep tread, a cliff's top and
-  its rim take the planes' warm colour and violet shade on their own form, a step lighter or darker
+  its rim take the planes' warm color and violet shade on their own form, a step lighter or darker
   by a slow noise, so a long ledge varies along its length. Below a face, gentle ground with a face within
   2.8 m uphill (three field taps up the gradient, the reach swelling in slow lobes) is a scree apron
-  in the planes' warm colour, paler, with sparse brush-edged stones (a cool tint read as taupe mud
-  close up). The tree canopies' cast shadows on a face stay the plain shade colour (owner: "the
+  in the planes' warm color, paler, with sparse brush-edged stones (a cool tint read as taupe mud
+  close up). The tree canopies' cast shadows on a face stay the plain shade color (owner: "the
   shadows from the tree are fine"), but on steep rock (`f_rock`, the role's slope 0.25 to 0.4) their
   edge is soft (owner, 2026-11-30: "the weirdly dithered shadows are showing up on the cliff
   faces"): the sun's soft filter turns its sample disc per pixel, so across a penumbra
@@ -408,11 +408,11 @@ role's shade, which the ground's full violet pull swings to dark purple. `Painte
   2.951 against 3.054 ms, pair median +0.096; round 3's lilac build measured +0.096 the same way,
   and three more warp noises and a cell search on the ledges were +0.113).
 - **Polish** (card painter-ground-polish, 2026-11-19; look-pending). The lip and foot count only
-  where a steep face is near (the slope, or the slope half a metre on by its own screen gradient,
+  where a steep face is near (the slope, or the slope half a meter on by its own screen gradient,
   over 0.12 to 0.3): a shallow crease on a tier's top, where two strokes' round caps meet at a
   notch, bends the normal as fast as a rim but barely tilts it, and drew a thin light line there.
   The lip takes `cliff-warm` (0.5) of a gold tint; the foot (curvature 0.4 to 0.8) goes `cliff-foot`
-  (0.65) of the way to its shade colour; a lit face (slope 0.3 to 0.6) goes `cliff-face` (0.35) of
+  (0.65) of the way to its shade color; a lit face (slope 0.3 to 0.6) goes `cliff-face` (0.35) of
   the way to its shade, a middle value under the lit top (lip and foot alone left a pale sandstone
   face a cream band on the badlands' orange). Under snow (`cliff-snow`, winter 0.85) the lip is a
   cap in the meadow's snow (a wider band, curvature 0.35 to 0.65, in two steps, so its lower edge
@@ -447,7 +447,7 @@ Winter's shares are 0 (no swathes on the snow). Cost: two 2D noises on meadow pi
 timed.
 
 Winter ground (card painter-winter-ground, 2026-11-22; look-pending). The artifact sweep's finding
-10: brown leaves lay on the fresh snow, the authored path vanished, and the snow read grey-lavender.
+10: brown leaves lay on the fresh snow, the authored path vanished, and the snow read gray-lavender.
 Causes and fixes:
 
 - **Litter on the snow.** Three things drew on top of the snow, none gated by it: the litter scatter
@@ -459,7 +459,7 @@ Causes and fixes:
   `keep-litter` (1, winter 0) thins the litter scatter through the selector's group noise
   (`PainterPlantTone.tone`, `selector_keep`), winter's `litter-marks` is 0, and winter's `keep-grass`
   is 0.15 (a few groups of straw still stand above the snow). Hand-placed litter stays
-  (`painter_solid` honours `painter_placed`, as the plant shader does).
+  (`painter_solid` honors `painter_placed`, as the plant shader does).
 - **The path under snow.** Winter's `path` tone is the snow's blue (0.80 0.030 248) and `path-dust`
   lifted it further toward the snow, so the band matched the ground. Now the ground shader paints
   the band as a trodden track: the snow of the ground it crosses times `TRACK_LIT` / `TRACK_SHD`
@@ -472,11 +472,11 @@ Causes and fixes:
   spans 0.11 * `path-dust` in pv (two narrow steps; a quarter of `path-dust` covered most of the band).
   The track takes any ground but the char (across the shore and a biome's second ground the band had
   been the earth tone end to end).
-  The track's hue (card painter-winter-path, owner's direction, board item 40: "warmer, greyer packed
+  The track's hue (card painter-winter-path, owner's direction, board item 40: "warmer, grayer packed
   snow"). The first track was darker and bluer (0.52 0.62 0.86): it was the hue of the snow's own cast
-  shadows, so beside the trees it read as more shade. It is now a warm grey-beige: `TRACK_LIT` 0.70
+  shadows, so beside the trees it read as more shade. It is now a warm gray-beige: `TRACK_LIT` 0.70
   0.53 0.39 (lit snow (224,242,251) -> about (202,190,168) on screen; 0.84 0.64 0.50 gave a pale sand,
-  (219,206,188), that hardly read), `TRACK_SHD` 1.08 0.74 0.44 (in shade a warm grey, about
+  (219,206,188), that hardly read), `TRACK_SHD` 1.08 0.74 0.44 (in shade a warm gray, about
   (139,132,124) against the blue shadow's (122,142,177)), so it separates from shade by hue, not depth.
   The glimpse counts the band's depth only up to 0.8 (`min(pv, 0.8)`): a stroke's saturated stretch
   runs pv about 1, where the glimpse covered the whole band. `EARTH_AT` 0.69 (more, smaller glimpses
@@ -486,8 +486,8 @@ Causes and fixes:
   stripes; the summer row and the other winter rows identical. Still open: a packed dirt glimpse is an
   ochre (about (160,133,86)), the one tone that can read mustard; the 1 m band is narrow at zoom 9.
   Cost: within noise (in-run A/B at zoom 9, adjacent pairs -0.013 and +0.012 ms).
-- **Grey-lavender snow.** The ground shader paints the sheet's ramp as it is (linear tonemap,
-  `DIFFUSE_LIGHT` = the ramp colour; the lo-fi pass did not change the pixels), so the tones were the
+- **Gray-lavender snow.** The ground shader paints the sheet's ramp as it is (linear tonemap,
+  `DIFFUSE_LIGHT` = the ramp color; the lo-fi pass did not change the pixels), so the tones were the
   cause: winter's forest `floor` (0.82 0.030 255; most of a forest map's open ground) and the high key's
   `ground` (0.88 0.040 250) with `ground-hue-spread` 13 (lit variants to hue 263-268). A lit snow
   pixel measured L 0.86, C 0.03, hue 264. Now `floor` 0.90 0.024 240, `ground` 0.93 0.026 240 and the
@@ -510,8 +510,8 @@ crack at zoom 8. Where lines crowd on a fallen slab's edge they merge into broke
 Shade ramp. `PainterTones.steps` draws a role's shade from `shade-keep` of its own chroma plus a
 pull of `shade-pull` toward `shade-hue` (the ground reads `ground-shade-keep`, grass and flowers
 `grass-shade-keep`; 1, the default, is the spike's ramp). A full keep under a large pull swings a
-grey role (a path, snow, a log) to a saturated shade and cancels a role opposite the shade hue to
-grey; a low keep under a small pull gives every role one shade family. Card painter-a1c used it
+gray role (a path, snow, a log) to a saturated shade and cancels a role opposite the shade hue to
+gray; a low keep under a small pull gives every role one shade family. Card painter-a1c used it
 for dusk's lilac shade (keep 0.2 on the ground, 0 on grass) and the quieter night shades.
 
 Plant roles. `PainterPlantRoles.of(asset_id, wind_category, flower)` gives a kind (mass, grass,
@@ -522,7 +522,7 @@ Grass and flowers light like the ground they stand on: lit unless cast shadowed 
 the horizon (no middle step for a low sun), with light and shadow read at the tuft's foot
 (`LIGHT_VERTEX` dropped to the root; ground cover casts nothing, so no shadow leaves its caster).
 Each tuft is darker at its base and toward its rim (`TUFT_RIM`, by the distance from its axis
-over its mesh box's half width) and a step lighter or darker than its neighbours (`TUFT_STEP`),
+over its mesh box's half width) and a step lighter or darker than its neighbors (`TUFT_STEP`),
 so a bed of the core meadow's broad-bladed grass reads as rounded scallops, not one flat strip.
 A wide tuft (`TUFT_WIDE`: half as wide as tall or more; core's meadow grass is three vertical cards
 through its axis, UV.x across, UV.y 1 at the foot, every normal straight up) is not cut by its
@@ -556,7 +556,7 @@ ground, and places the tuft COMBED (the first marks painted it in the fragment s
 `mark_width`; 7 to 9 thin ones before card painter-grass-mark-perf) rooted along a band across the tuft's upwind side and fanned only a little
 (`mark_comb`; a wide fan read as a rosette or clover once the tufts were small), all leaning
 downwind along a world lean field (the wind's way turned by a slow noise, so a meadow is combed in
-drifts), each from a dark root to a lit tip, toned by a world field the neighbours share (so
+drifts), each from a dark root to a lit tip, toned by a world field the neighbors share (so
 overlapping tufts merge into one mass), with no outline and no ring. From the side (below about
 45 degrees) the strokes stand up, droop at their tips and stand over a darker lumpy body at the
 foot.
@@ -577,9 +577,9 @@ geometry below orders them by a depth bias). The tone was lifted and warmed with
 `mark_warm` 0.16: the grass role is cooler than the floor, which a field of marks shows far more than
 the cards' spikes). From above the marks keep 1.6 times keep-grass (`mark_keep`), falling back to
 1.2 under snow so winter keeps its sparse straw. It lights itself (`SELECTOR_OWN_LIGHT` guards painter_selector's `light()`): the ramp's lit
-colour darkened from root to tip (`mark_value`) as the cards darken theirs, a cast shadow read at
+color darkened from root to tip (`mark_value`) as the cards darken theirs, a cast shadow read at
 the ground under the fragment. Snow is a tint on the upper strokes, never a disc. Seen from above
-the marks keep more tufts than the cards (`mark_keep`, above); tufts within about a metre of a token shrink (the ground's `tok`, copied each frame it changes).
+the marks keep more tufts than the cards (`mark_keep`, above); tufts within about a meter of a token shrink (the ground's `tok`, copied each frame it changes).
 Three ways were probed (a radial fan of blades read as maple leaves from above, a soft mass with
 blade tips as moss; the combed strokes were the only one that read as grass from above and at
 the eye). The sheet number `grass-mark-pitch` (0 draws the mark at every pitch) is a crossfade:
@@ -596,7 +596,7 @@ home view at zoom 16 cards 2.68/2.69, first 2.69/2.70, now at core's 45 2.71/2.7
 instance are the cost: mark_fill 2.5 measured 3.15, mark_keep 1.2 against 1.6 saves only 0.03).
 MARK COST AND HEIGHT (card painter-grass-mark-perf, 2026-11-19, look-pending; the owner's "the
 performance difference seems big" and "still read too big" at zoom 16): the camera is orthographic
-(zoom 16 or 30 is the view's height in metres), so a mark's size against a flower or a token is
+(zoom 16 or 30 is the view's height in meters), so a mark's size against a flower or a token is
 the same at every zoom; zoom 16 only shows the tall standing strokes of a core, whose height
 followed the instance's height scale (up to 0.8 m times 1.3 for a standing stroke). `mark_height_max`
 (0.4 m, times the tuft's own step) now caps it. What the cost is, measured with one-uniform probes
@@ -635,10 +635,10 @@ submitting the collapsed vertices, so stations, tufts, body sides and slot count
 submission of about 1.1 M vertices, not the pixels. Median GPU ms over the cards (marks at pitch 0 vs
 cards, two cycles; the old discard marks at pitch 0 in brackets): home zoom 16 +0.14 to +0.15
 (+0.2 to +0.24), home zoom 30 +0.06 to +0.09 (+0.35), from above zoom 16 +0.01 to +0.02 (+0.27)
-(cards 2.43/2.62, 3.17/3.19, 2.35/2.36), so pitch 0 is the default. Oblique density and colour
+(cards 2.43/2.62, 3.17/3.19, 2.35/2.36), so pitch 0 is the default. Oblique density and color
 (`mark_side`, the view's `side` weight, 1 at the eye and 0 from above): the pitch-0 marks were
 sparse and pale at the home view and the eye, so at the side the sheet's keep is raised 1.45 times,
-the footprint is filled 1.5 times (`mark_fill` x), a stroke is 1.35 times broader, the colour
+the footprint is filled 1.5 times (`mark_fill` x), a stroke is 1.35 times broader, the color
 0.78 times as bright and the body a darker, wider mass; from above nothing changes. The size
 (`mark_height_max`, reach, fill) is as before.
 The old atlas
@@ -651,25 +651,25 @@ grass ramp, and the bloom surface is drawn whole as painted marks
 spike painter-flower-spike's option BC, owner's pick 2026-11-20): every head is ONE view-facing
 six-petal rosette `flower-head` (0.11 m, times 0.8 to 1.25 and a little of its card's own size) wide,
 never under `flower-floor` (5) pixels, its petals two flat planes (a darker and a lit half) round a
-centre disc (the mood's `flower-gold`, or an orange between gold and red on a gold bloom, so it
-follows every mood; `f_centre`), the card billboarded in every view (orbit and eye). The crossed twin
-cards of a single head are collapsed (`PainterFlowerHue.twins_of`: a card whose centre is within
-0.35 of its size of an earlier card's; flagged in the second block of rows of the centres texture,
+center disc (the mood's `flower-gold`, or an orange between gold and red on a gold bloom, so it
+follows every mood; `f_center`), the card billboarded in every view (orbit and eye). The crossed twin
+cards of a single head are collapsed (`PainterFlowerHue.twins_of`: a card whose center is within
+0.35 of its size of an earlier card's; flagged in the second block of rows of the centers texture,
 one flag row per vertex row, then the carpet texel in the last row). A clump behaves like one: a
 share `flower-thin` (0.2) of the cards left out so the leaves show between, `flower-bud` (0.12) small
-(half size) darker buds, the rest at 0.7 to 1.2 of the head, a card in the plant's own colour with
-`flower-own` (0.85) or else the plant's one other of the six, never random. The colour is still the one
+(half size) darker buds, the rest at 0.7 to 1.2 of the head, a card in the plant's own color with
+`flower-own` (0.85) or else the plant's one other of the six, never random. The color is still the one
 of six sheet accents (`flower-gold`, `-rose`, `-violet`, `-white`, `-red`, `-blue`) that the texture's
-own mean colour sorts into by OKLCH hue (poppy red, bluebell blue, buttercup gold, daisy white, bloom
+own mean color sorts into by OKLCH hue (poppy red, bluebell blue, buttercup gold, daisy white, bloom
 mound pink or gold, bellflower and lavender violet). A spike (lavender, bells: a long dab box) is a
 chain of five florets narrowing to the tip, 0.55 of a head wide and as tall as its box (to 4.5
 heads). The earlier look this replaces (card painter-flower-carpet): each mound card turned to the
 view and grown to 8 px and 1.7x into one banded dome of up to seven random hues, "pom-poms"; it
-read as candy balls and the eye saw them as such. Far zoom: small marks lose colour mass (the
+read as candy balls and the eye saw them as such. Far zoom: small marks lose color mass (the
 spike's measurement: speckle, smaller and paler than the balls at zoom 16 and 30). Compared in the
 look round on the meadow at t16, t30, h16, h30: a raised pixel floor alone (8 px) still speckled,
 since a third of the heads are left out; a blend to a cushion won. A bloom mound is a carpet
-(`PainterFlowerHue.carpet_of`: at least 12 cards whose top centre is under 0.2 m; core's bloom and
+(`PainterFlowerHue.carpet_of`: at least 12 cards whose top center is under 0.2 m; core's bloom and
 lavender mounds); under the orbit's orthographic camera its marks blend from `flower-far-lo` (0.007
 m a pixel, about zoom 7.5) to `flower-far-hi` (0.013, about zoom 14) into one cushion: each mark grows
 to 8 px and 1.7x, is drawn 0.3 of the way to the mound's middle and 0.8 up to its top card, brought
@@ -680,13 +680,13 @@ form came out negative (measured 2026-11-19). Single heads (poppy, daisy) are ne
 eye's perspective keeps marks at their own place. Cost (in-run GPU medians, indicative on the shared
 GPU, across runs against the old look): home zoom 16 2.47 and 2.58 ms against 2.45 and 2.50, above
 zoom 16 2.55 and 2.59 against 2.46 and 2.49, dense clump (zoom 6) 1.91 against 1.87: the same vertex
-count, three more centre fetches and one 3x3 inverse a vertex, within about 0.1 ms. A surface whose name
+count, three more center fetches and one 3x3 inverse a vertex, within about 0.1 ms. A surface whose name
 says neither (a user library's one-atlas flower) keeps the per-pixel petal test, in the accent of
 its non-green pixels' mean. `flower-mix` is now the slow field that steps a drift of blooms lighter
 or darker. Cost on the meadow (in-run against the old path, 47 flower stand-ins): +0.01 ms at zoom
 16, +0.06 at zoom 30, +0.02 at the eye; Painted stays under Classic there.
 Thinning is the sheet's: `keep-grass` (0.6) and `keep-flower` (0.8; 0.4 before painter-flowers, when
-a flowery meadow read empty) in groups of a slow world noise, both in the colour and the shadow pass
+a flowery meadow read empty) in groups of a slow world noise, both in the color and the shadow pass
 (winter 0.45 and 0.25: fewer tufts stand above the snow). The hand-placed props' layer
 (`MapSourceLoader.PROPS_NODE`) is never thinned: `PainterPlantTone.mark_placed` sets the instance
 uniform `painter_placed` on its nodes, so what an author places stands.
@@ -707,7 +707,7 @@ noise, painted the top in the ground's snow and left only the straw under a jagg
 angular shards at eye level); a bush's or a leaf mass's up-facing lobes, a rock's or log's up faces.
 Winter's grass is a warm straw (`grass` oklch 0.67 0.062 72) with a small lit lift and a shade
 that keeps its own hue over the violet pull (`grass-shade-keep` 1.8, above 1): a muted russet in
-shade, where the full pull read as grey-lilac ghosts at eye level. Its variants spread wide
+shade, where the full pull read as gray-lilac ghosts at eye level. Its variants spread wide
 (`grass-hue-spread` 22, `grass-value-spread` 0.06; the defaults 12 and 0.035 are the sheet's
 plain spreads), so a tuft's dabs range from russet to pale straw.
 
@@ -727,7 +727,7 @@ wall, or under a token's feet, and no trunk or stone was darker where it met the
   `EDGE_PAD_M` (8 m) of empty margin on every side (`field_layout`: the ground reads the field
   with a clamped edge, so a footprint cut by the last row was repeated outward as a thin dark
   streak running off the map below a tree near the edge; card painter-trunk-streak), RG8: r a POOL
-  (a crown's projected disc, centred halfway from the trunk to the crown's middle, radius 0.5 of the
+  (a crown's projected disc, centered halfway from the trunk to the crown's middle, radius 0.5 of the
   crown's half width plus 0.5 m, for the trees the painter does not grow too; a bush's own disc grown
   a third; a rock's, log's or stump's oriented box rounded by its narrower half, from the scatter's
   instance transforms; a structure's own plan, below), g a CORE (the seam at a trunk's foot, 0.3 m +
@@ -742,34 +742,34 @@ wall, or under a token's feet, and no trunk or stone was darker where it met the
   painted ground shader reads it with one fetch (a no-op branch when off) and thresholds it through
   its own brush noise, so a pool is a flat stroke-edged shape, not a blur. The pool was the ground's
   lit tone darkened (`occ-dark`) and leaned a little toward its shade (`occ-shade`) and cool
-  (`occ-cool`): shading toward the shade ramp alone read as a grey-violet smudge on the summer path
+  (`occ-cool`): shading toward the shade ramp alone read as a gray-violet smudge on the summer path
   (the first try); now it is the shade's own deeper step, in the shade only ("The pool lives in
   the shade" below). The core leans toward the litter tone (`occ-soil`, 0 in winter: the snow's own
   blue). Tokens are the only moving footprints: their feet discs go in a 32-entry uniform array
-  (centre, radius from `TokenGhost.body_bounds`, foot height, so a token on a roof stamps nothing on
+  (center, radius from `TokenGhost.body_bounds`, foot height, so a token on a roof stamps nothing on
   the ground below), refreshed by one pass over the token group when one moved, and are drawn as a
   wider pool plus a deeper disc under the feet. Rebuilt 0.3 s after the painted trees install or
   erase (`PainterTrees.changed`), the scatter applies cells, a structure comes or goes or the
   ground is edited: 17-24 ms for 215-317 footprints (forest, village, taiga maps of 200 ft).
 - **The pool lives in the shade** (card painter-tree-ground, 2026-11-19; owner: the pools "seem
   to contradict the direction of the light from the shadows"). The pool was mixed toward a tone
-  between the lit and the shade colour wherever its footprint lay, so it was a grey disc centred on
+  between the lit and the shade color wherever its footprint lay, so it was a gray disc centered on
   each trunk: darker than the sunlit meadow beside the trunk, and PALER than the cast shadow where
   the two crossed (at sunset each long shadow lightened exactly at its own tree). Now the pool is a
-  step below the shade colour (`SHADE_DEEP` 0.8 of it, `occ-dark`, cooled) and is applied only where
+  step below the shade color (`SHADE_DEEP` 0.8 of it, `occ-dark`, cooled) and is applied only where
   the ground is in shade (the cast shadow, or turned from the sun): what stands on the ground shuts
   out the sky, not the sun, so each shadow is darkest at its root and sunlit ground stays lit.
   `occ-pool` went from 0.42 to 0.85 since it now only deepens shade. The seam keeps 0.6 of its
   weight in the sun (`SEAM_LIT`), full in the shade (on an authored terrain trees have neither pool
-  nor seam since card painter-trunk-contact, bushes since card painter-bush-contact); a trunk's seam was halved (a metre-wide seam in
-  the sun was still a grey plate at zoom 16), a wall's widened to 0.45 m (weak at the walls at zoom
+  nor seam since card painter-trunk-contact, bushes since card painter-bush-contact); a trunk's seam was halved (a meter-wide seam in
+  the sun was still a gray plate at zoom 16), a wall's widened to 0.45 m (weak at the walls at zoom
   16 through the yard's wash), and both shaders read the field 0.3 m toward
   the sun (`foliage_sun`, `SEAM_LEAN_M`), so a seam sits more on the side its shadow falls; still
   one fetch. The yard wash reads the seam too (it hid the walls' foot line before). Tokens' wider
   pool follows the same rule; the disc right under their feet does not. Compared side by side
   with four other approaches (the pool moved down-sun and stretched along the shadow: a second,
   rounder shadow, detached from the trunk at a low sun; a litter-tone ring at the ground's own
-  value: dirt circles in summer, pink stains on snow; the seam alone: still a small grey plate;
+  value: dirt circles in summer, pink stains on snow; the seam alone: still a small gray plate;
   litter in the sun plus this in the shade): `compare/painter_final58_tree_ground/` (notes.md,
   probe sheets).
 - **Pool shapes** (card painter-pool-shapes, 2026-11-18; the coverage sweep's gap 2). A structure's
@@ -822,10 +822,10 @@ crowns with no skeleton: `PainterTreeBush` lays a dome and two or three lobes as
 crowns' own `_pad` masses, one form group lit about the bush's middle) in the asset mesh's AABB at
 the row's scale (85 % of it; a bush waits for its asset to resolve). Its pads take a lower root
 floor (`min_roots` 6 a dome, 4 a lobe; spacing 0.7), so the village's 64 bushes hold 1001 roots,
-about 63 level-1 strokes a bush. Its colour is the sheet's bush (`bush-value`, `bush-chroma` of the
+about 63 level-1 strokes a bush. Its color is the sheet's bush (`bush-value`, `bush-chroma` of the
 leaf, `PainterTreeTones` row "bush" after the species), on a crown's ramp, so it frosts, gilds and
 darkens with the trees. Bushes sit in their own 15 m cells whose nodes instance smaller blocks (4
-spheres of 16 x 9, 10 stroke slots; no limb ribbon), never in a tree's eight neighbouring forms, and
+spheres of 16 x 9, 10 stroke slots; no limb ribbon), never in a tree's eight neighboring forms, and
 the tree row's texel 3 w is 2 (a bush thins as a crown does, never as wood). Measured against the
 tip's card bushes (interleaved, 1920x1080, vsync off, GPU medians): village eye -0.45 ms, home
 -1.0, forest tokens -0.75 to -0.78, forest home -0.95 (before the 16 x 9 sphere; that change is
@@ -843,7 +843,7 @@ one pale lens). Village: 50 bushes, 199 pads, 2492 strokes (the tip's small layo
 switch is gone, `PainterTreeBush.clump_roots` stays as the pad-roots switch.)
 Berry and flowering bushes are their own species rows (`bush_berry`: `Bush_BerryBush`;
 `bush_flower`: `Bush_FloweringBush`, `Bush_BushWithWildflowers`, which were plant cards before;
-`PainterTreeSpecies.BUSHES`) whose leaf strokes carry round trim-colour marks in bunches (red
+`PainterTreeSpecies.BUSHES`) whose leaf strokes carry round trim-color marks in bunches (red
 berries, rose flowers), as the rowan's berries. Cost against b684d777 (painter-plants-fix4: the
 tip's plant, selector and solid shaders and the small layout swapped in at run time, interleaved
 A B A B, 1920x1080, vsync off, GPU medians): village home summer +0.17 to +0.20 ms, home winter
@@ -860,7 +860,7 @@ b684d777's plant shader: village home summer +0.02 to +0.05, home winter +0.00 t
 A bush's clump is shaded with a dab edge (painter-cost-stripes): its tone steps ran as straight
 parallel bands across each smooth pad (striped beach balls at every zoom). The block-in marks a
 bush's masses (`v_bseed` 2 from the row's texel 3 w) and gives them the same one noise at a dab's
-size (`BUSH_DAB_F` 4.6 per metre) as strong as a stroke's tone jitter (`BUSH_DAB_JIT` 0.7), so
+size (`BUSH_DAB_F` 4.6 per meter) as strong as a stroke's tone jitter (`BUSH_DAB_JIT` 0.7), so
 light and shade meet in a broken, scalloped edge; the snow cap's edge takes the same noise
 (`BUSH_SNOW_JIT` 0.9) and breaks into a cluster of white dabs, not one flat ellipse. Oaks and the
 other crowns are unchanged; forest tokens summer 20: old block-in 4.649 / new 4.614 ms (no cost).
@@ -868,7 +868,7 @@ Open: the patches read a little as camouflage blotches at token zoom (larger tha
 winter bushes carry little snow at sun 45.
 
 painter-look-bushes (look-pending, two rounds): a bush's block-in keeps its lit plane, but its
-tone wobble is a few broad lobes (`BUSH_DAB_F` 1.8 per metre, jitter 0.8), so light and shade meet
+tone wobble is a few broad lobes (`BUSH_DAB_F` 1.8 per meter, jitter 0.8), so light and shade meet
 in big soft scallops, not mottle (round 1's dark under-mass cap lost the sunlit mass and is
 gone); its outline breaks into ragged lobes (`BUSH_RIM_BREAK`, `BUSH_RIM_F`, camera pass, bush
 masses only) and its foot is ragged under `BUSH_FOOT_H` with a bounce floor on its tone. Fewer,
@@ -901,7 +901,7 @@ near bush at eye45 was cast-flagged over its whole visible face while its light 
 its strokes, with the block-in hidden, were 300 px dabs of one tone). A bush's shade is now a value
 structure: `bush_cast_tone(q, n_y)` (painter_tree.gdshaderinc) gives the deepest step on the
 underside, deep and mid teal in broad lobes on the sides and a mid sky-lit teal on the tops, with
-q the block-in's dab wobble (`wob`, 1.8 per metre) and, for a stroke, the same noise at its anchor
+q the block-in's dab wobble (`wob`, 1.8 per meter) and, for a stroke, the same noise at its anchor
 (`BUSH_CAST_F`) mixed with its own draw, so the dabs and the block-in agree. Strokes know a bush
 through the pad's pack flag 1024 (`"bush"` param of `PainterTreeBush._pad`; `PainterTreePack`
 header), no new texel. Crowns and rocks are untouched, and a sunlit bush is unchanged (the table
@@ -946,16 +946,16 @@ summer +0.07 to +0.12 against +0.06.
   pinned off (`e_far` 1). `tree_uniforms.json` holds the summer values the spike set on every
   other uniform. The field map (`field16`) has no tt-sim source yet: a neutral texel.
 - Tones (`PainterTreeTones`, `tree_roles.json`): one style row per species role (leaf, bark, trim,
-  a conifer's evergreen), plus the deposit and the ground; each keeps the spike's own colour and
+  a conifer's evergreen), plus the deposit and the ground; each keeps the spike's own color and
   moves as the sheet's role (`leaf`, `bark`, the default role `needle`, keyframed per mood) stands
-  from the spike world's colour of that role: lightness and chroma by ratio (a chroma gain by its
+  from the spike world's color of that role: lightness and chroma by ratio (a chroma gain by its
   square root), hue the short way, so species never share one green, a dark mood narrows their
   spread instead of pushing the darkest to black, and every mood and sun moves them. A species
   keeps its own shade depth and lit numbers (moved from the summer midday), but its shade's hue,
   pull and keep are the sheet's: `crown-shade-hue`, `crown-shade-pull`, `crown-shade-keep` and
   `crown-lit-pull` for a crown, the mood's `shade-hue` with `bark-shade-pull` and
-  `bark-shade-keep` for a stem (painter-a2a3: the spike's per-species pulls toward 305 cancelled a
-  green crown to grey and swung brown bark to maroon; summer crowns now shade to a deep teal green,
+  `bark-shade-keep` for a stem (painter-a2a3: the spike's per-species pulls toward 305 canceled a
+  green crown to gray and swung brown bark to maroon; summer crowns now shade to a deep teal green,
   stems to a dark brown). Keyframed crown numbers light a crown with its mood and sun
   (painter-trees-polish): `crown-lit-lift` and `crown-lit-chroma` make the lit step lighter and
   richer where `crown-lit-pull` turns it toward the light's hue (a low summer sun gilds it, the
@@ -971,7 +971,7 @@ summer +0.07 to +0.12 against +0.06.
   cool tint made it maroon. Print the ramps with a tone printer before a render (painter-a2a3's
   `tree_tones.gd` pattern).
 - Needle variants (card painter-look-taiga, 2026-11-15; critic: the taiga's spruces were one teal
-  family). A conifer species has one evergreen row, so every spruce of a level drew in one colour.
+  family). A conifer species has one evergreen row, so every spruce of a level drew in one color.
   `PainterTreeTones.row_table` now gives a conifer `PainterConiferVariants.count()` (5) evergreen
   rows (`evergreen`, `evergreen_1` .. `evergreen_4`: 8 more rows in all, of the 64), each the species' row
   moved by `SHIFTS` (hue, lightness, chroma, extra lit pull): the deep teal, a blue-green, a fresh
@@ -1003,7 +1003,7 @@ summer +0.07 to +0.12 against +0.06.
   a bare tree), so the crown's solid sun shadow goes and the kept clumps' shadow strokes dapple
   the ground; a kept clump draws `TREE_DRY_STROKES` (0.45) of its strokes, drawn in toward its
   middle by `TREE_DRY_SHRINK` (0.75: at 1 a clump without its block-in read as a hollow ring, at
-  0.55 as a round seed ball), with the burial test off (its neighbours have fallen). Its limbs are
+  0.55 as a round seed ball), with the burial test off (its neighbors have fallen). Its limbs are
   drawn in the bare wood's manner (`limb_r19` with the bare flag: twigs at least `twig_px19` wide,
   cut by `bare_limb17` 0.008 m, three times that far off) and twigs tinted toward the leaf row (the
   dry leaf), with `limb_snow17` 1 (snow ridges on level limbs, times `deposit`). Those three values
@@ -1019,7 +1019,7 @@ summer +0.07 to +0.12 against +0.06.
   leaf-keep is under 1, PainterTrees.retone puts the bare variants and values on the materials
   (swapping a shader only when the season changes: a swap compiles once), `leaf_fall` 1 and
   `crown_occ` 0 (a whole broadleaf crown form no longer shades its own kept clumps and limbs).
-  Colours: `leaf-turn` (winter 1) turns a kept leaf
+  Colors: `leaf-turn` (winter 1) turns a kept leaf
   toward the sheet's `dry-leaf` (lightness and chroma by the species' ratio to the spike's leaf,
   hue plus the role's `dry-turn`: oak -6 russet, rowan -22 red, lime 16, poplar 22, birch 24 and
   willow 28 golden). A dry leaf is thin and lit through, so its shade (`_dry_shape`, after the
@@ -1028,7 +1028,7 @@ summer +0.07 to +0.12 against +0.06.
   chroma by `dry-shade-keep` (1) and pulls `dry-shade-pull` (0.3) to the crowns' shade hue, each by
   leaf-turn: winter oak shade / mid / lit #653f2a / #955f3b / #b37e4a. (painter-winter-trees took
   the lift off shade-depth: the kept clumps' shade halves baked near-black, oak #070304, and every
-  larger "lift" made them darker; the crown's keep 0.6 and blue pull alone greyed the dry shade
+  larger "lift" made them darker; the crown's keep 0.6 and blue pull alone grayed the dry shade
   to mauve, #504749.) The bushes keep the sheet's leaf.
   `needle-snow` (winter 1.6) multiplies the evergreen rows' `settle`: heavier snow on the boughs.
   Autumn and summer are unchanged (leaf-keep 1, leaf-turn 0, needle-snow 1). The eye view's rim
@@ -1064,11 +1064,11 @@ summer +0.07 to +0.12 against +0.06.
   frames; evidence `docs/research/2026-11-09-prototypes/compare/painter_final21_wood/notes.md`).
   Square-cut, floating pink sticks beside a dark pole were three shader causes in the block-in's
   twig manner: the dry-brush breaks (`twig_break19`) cut a stick a few pixels wide into floating
-  pieces; the twig colour (the leaf's) painted every twig salmon at any size; and `thick_end` kept
+  pieces; the twig color (the leaf's) painted every twig salmon at any size; and `thick_end` kept
   every strand blunt whose tip was over 0.4 to 0.7 of its base, which the skeleton's least widths
   made true of every sapling leader, unbranched stick and dead stub. Breaks fade by 4 px of the
   twig's base width (`w_px`; use `abs(PROJECTION_MATRIX[1][1])`: it is negative in the viewport) and
-  never touch a twig's first and last eighth, the colour fades by 7 px, and only flag 16 keeps a
+  never touch a twig's first and last eighth, the color fades by 7 px, and only flag 16 keeps a
   blunt end. In the skeleton: a limb's least width is 0.75 of a thin parent's (`LEAST_STICK` 0.011),
   a stem's 0.012; `_forks` gives the stem's co-dominant forks the stem's width at its top (the
   straight one `FORK_LEAD` 0.72, the rest by the pipe law, tapering to `FORK_TIP`); the stem
@@ -1106,7 +1106,7 @@ summer +0.07 to +0.12 against +0.06.
 - Canopy: `CameraController.CANOPY_CLEARANCE` (20 m) stands over the tallest grown painted tree
   (poplar 16.74 m at age 0.95; the GLB trees reach 16 m) plus `BOUND_GROW`;
   `test_painter_trees_draw` grows every species and fails if one outgrows it. The block-in's
-  crown masses fade by a world noise of about half a metre with a light screen dither on each
+  crown masses fade by a world noise of about half a meter with a light screen dither on each
   piece's rim (a plain 1 px dither read as halftone grain over a token).
 - A covered token in Painted (painter-look-ghost, 2026-11-15; it replaced the token fade of
   painter-look-fade, which replaced the token windows of painter-a2a4, a2a5 and trees-fix2). Painted
@@ -1121,7 +1121,7 @@ summer +0.07 to +0.12 against +0.06.
   (2026-11-15, look-pending) replaced that, in both looks, with ONE line round the outer silhouette
   of the covered part (owner: "just the outermost edges would be lined": no fill, no part edges, no
   translucent model): a dark outer line with a thin light one inside it in the token's most vivid
-  non-green colour (`TokenGhost.Style.DOUBLE`; gold when selected or hovered), drawn by a mask pass
+  non-green color (`TokenGhost.Style.DOUBLE`; gold when selected or hovered), drawn by a mask pass
   plus a pushed-out line pass (`shaders/token_ghost_mark.gdshader`, `shaders/token_ghost.gdshader`;
   `docs/PERFORMANCE.md` "Token ghost outline"). Frames: `compare/painter_final24_ghost2/`
   (`notes.md`); the older ones `compare/painter_final20_ghost/`. Both tree shaders
@@ -1153,9 +1153,9 @@ summer +0.07 to +0.12 against +0.06.
   (`painter/trees/*.json`), as the sheets do.
 - A row's tree is pure in the row: the species from the asset id, the age from the row's scale
   (0.6 at scale 1, 1.2 per unit, 0.25..0.95; saplings 0.28, 0.5, 0.15..0.42), the openness from
-  the biome density at the point plus a slow world noise (the spike counted neighbouring rows,
+  the biome density at the point plus a slow world noise (the spike counted neighboring rows,
   which made a tree change when one beside it was painted), and the seed an integer hash of the
-  position in centimetres. So a brush never changes a tree it did not touch, and every peer grows
+  position in centimeters. So a brush never changes a tree it did not touch, and every peer grows
   the same one.
 - The generator is the spike's code (family5's helpers, family14's skeleton and crown, PPainter12
   and 13's pack), split into files under the line cap and renamed, not rewritten:
@@ -1179,7 +1179,7 @@ summer +0.07 to +0.12 against +0.06.
 - View cull (painter-perf-cull): the per-tree view cull of the strokes (`tree_view_box`, the
   uniform `view_cull`, default 1 in the shader; 2 draws only the trees it would cull, a
   diagnostic; 0 is off) is ON: a tree whose box is outside the view collapses in the vertex
-  stage. `tree_tex` texels 5 and 6 hold the masses' own box (centre, half extents); the token
+  stage. `tree_tex` texels 5 and 6 hold the masses' own box (center, half extents); the token
   pre-test adds `TREE_BOX_PAD` (2.5, pinned to `PainterTreePack.BOUND_PAD` by a test, as is the
   cells' `PainterTrees.BOUND_GROW`), the cull its own margin: `view_margin` (1 m) plus
   `TREE_VIEW_MARGIN_PX` (8 px of the stroke's own size, so a perspective far view gets a wider
@@ -1202,7 +1202,7 @@ summer +0.07 to +0.12 against +0.06.
   takes the three switches; the spike port test packs with `bough_r` 0, `bark` true and `bury` false, to
   match the spike's bytes). (2) No thin bough inside a spruce's crown (`BOUGH_R` 0.1). (3)
   The roots the shader's own burial test kills (`bury10`: a root inside one of its clump's four listed
-  neighbours, tested on the root's position in the tree frame before the wind, so no camera or wind
+  neighbors, tested on the root's position in the tree frame before the wind, so no camera or wind
   dependence; 6 to 11 % of roots, lime 19 %) are listed by `PainterTreeBurial.dead_roots`
   (`painter/trees/tree_burial.gd`) and their slots go LAST in the table. The tree dictionary carries
   `n_slots`, `n_live` (the live prefix) and `buried_roots`; the tree row's texel 7 z holds `n_live`
@@ -1213,7 +1213,7 @@ summer +0.07 to +0.12 against +0.06.
   `set_live_counts(false)` draws every slot (the A/B switch). Bushes are not split (`pack_bush`, their
   `n_live` equals `n_slots`; `BUSH_SLOT_PER_INST` 10 holds a large bush's 20 roots). `PainterTreePack.BURY_MARGIN`
   is -1 (exactly the shader's test, pixel-equal); 0 or more also lists the roots inside ANY other leaf clump
-  with its axes shortened by that many metres: -0.07 ms at 0.15 and -0.14 ms at 0.0 at taiga home, but those
+  with its axes shortened by that many meters: -0.07 ms at 0.15 and -0.14 ms at 0.0 at taiga home, but those
   roots draw today, so it is an owner look decision and off. Changing it needs a digest re-pin.
 - Frame cost since (table in `docs/PERFORMANCE.md` "Painted perf round" and its "Round 2"): the stroke
   vertex stage is wave-divergence bound, so only contiguous dead runs pay (the bark slots out of the table,
@@ -1239,12 +1239,12 @@ summer +0.07 to +0.12 against +0.06.
 
 ## The cost of a discard (painter-perf-blockin, 2026-11-16)
 
-The block-in's cost was never its geometry or its colour work: it was `discard`. A shader that holds
+The block-in's cost was never its geometry or its color work: it was `discard`. A shader that holds
 any `discard` makes the depth pre-pass and the shadow pass run every fragment of its meshes and takes
 early-z from the opaque pass. Measured at the taiga home view (GPU, interleaved, in-run Classic
 anchor), the mere presence of a discard cost about 0.3 ms and the discards' own noise work about 0.3
 ms more; fewer vertices (coarser spheres, shared vertices, fewer dead slots) saved 0 to 0.07 ms, and
-a flat-colour fragment stage without discards saved most of the rest.
+a flat-color fragment stage without discards saved most of the rest.
 
 So a cell's crown masses (node 0) draw with `painter_tree_blockin_fast.gdshader` (`_bare` in a bare
 season), the block-in body compiled with `TREE_FAST`: no discard anywhere. The two whole-fragment
@@ -1253,7 +1253,7 @@ vertex stage instead; the camera pass's thinning and rim-break dissolves, the bu
 edge shape and the canopy fade's `tree_fades` are compiled out of it. The masses cast no shadow; a
 twin node (`PainterTreeFast.SHADOW_NODE`, index 5 of the cell's nodes) shares node 0's MultiMesh,
 draws with the full block-in shader and is SHADOWS_ONLY, so the crown's shadow keeps its eroded edge
-and gaps (the sun pass's own discards). The view-centre canopy window (Settings > Canopy fade) that
+and gaps (the sun pass's own discards). The view-center canopy window (Settings > Canopy fade) that
 also forced the full shader was removed on 2026-11-16 (owner decision, review board `d_canopy`), so
 a play view always draws the discard-free masses. Only authoring raises a fade now: while a map
 brush's window or the Village tool's cut is live (`CanopyFade.live()`, published with w above 0)
@@ -1264,7 +1264,7 @@ cutaway lingers (`CanopyFade.linger`, on by default; owner approved 2026-12-03, 
 the release it stays open `linger_hold_s` (3 s), then closes over `linger_close_s` (1.5 s), so
 the water just drawn stays visible under the crowns. Water strokes only; other brushes keep the
 short close. A trail past `TRAIL_SOFT_CAP` (24) points thins by sliding every other point onto
-its neighbours' chord over `TRAIL_SLIDE_S`, so a long stroke's window never steps.
+its neighbors' chord over `TRAIL_SLIDE_S`, so a long stroke's window never steps.
 
 The lantern (card canopy-rest; owner board 179, 2026-12-08, chosen on a river, a pond and a
 confluence, its hover "Good"): while the Water tool is active the soft cutaway window follows the
@@ -1332,7 +1332,7 @@ compiles none.
   none. Caches off, first Painted level: worst covered frame 1429 to 1521 ms before, 237 to 251 ms
   after; the Classic to Painted toggle 1539 to 243 ms; warm caches 207 to 213 ms (the load until the
   overlay lifts is 0.2 s longer warm, 2.3 to 2.4 s, and about 5 s cold). A second level in one session
-  with the caches off still recompiles (a test-setup artefact: nothing is reused).
+  with the caches off still recompiles (a test-setup artifact: nothing is reused).
 - Test: `tests/unit/test_painter_warmup.gd` (every `painter/shaders/*.gdshader` is in
   `covered_shaders()`, the copied shader constants equal the owners', each layout makes the format
   measured on a live level). A new painter shader must be added to `PainterWarmup`; the test fails
@@ -1383,7 +1383,7 @@ D5: sheet-driven); the yards' dressing (props and ground skirt) has its own two 
 since card painter-buildings-fix2. Since card painter-manner-b the prototype's hand-drawn manner (procgen's piece
 records: wobble, lean, strokes along each piece) is drawn over that by default, and the A3b look
 below is the fallback for a structure without records. The aim is the spike's route A: broad
-coloured masses, a few accents, shadow-lit by the sheet's sun.
+colored masses, a few accents, shadow-lit by the sheet's sun.
 
 - **The host.** `PainterSurfaces` makes one `PainterBuildings`, loaded by path (`BUILDINGS`) the
   first time it paints, and hands it every painted state; `buildings()` returns it (null until
@@ -1402,7 +1402,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   chimneys), `wall-log`, `wall-boards` (boards, wood); brick takes `roof-clay` with the stone
   pattern. Roofs: `roof-thatch`, `roof-slate`, `roof-shingle`, `roof-turf`; a tile or wood roof
   carries the four `PICK_ROLES` ramps and the shader picks one per vertex from the recipe's
-  paint colour (the spike's `_roof_tone`: grey to slate, red-orange to clay, brown to shingle,
+  paint color (the spike's `_roof_tone`: gray to slate, red-orange to clay, brown to shingle,
   green to turf). Every frame, trim, opening and door of wood takes `timber`. The wall roles and
   `timber` are new in `core.sheet` (sheet `:world`, every mood's `:world` and night keyframes).
 - **Tones.** `PainterBuildings.ramp(sheet, mood, role, elevation, family)` is the same two-variant
@@ -1430,14 +1430,14 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   paint (pick 3, `ACCENT_ROLES`): wood and dull paint stay `timber`, a red or orange paint takes
   `roof-clay`, a green `roof-turf`, a blue `roof-slate`, so Classic's red doors and orange shutters
   keep an accent in every mood. Roofs lie under snow by the sheet's `roof-snow` (0 but in winter,
-  0.45) in the `drift` role's colour; both shaders share `painter_structure_common.gdshaderinc`
+  0.45) in the `drift` role's color; both shaders share `painter_structure_common.gdshaderinc`
   for the picks and the fallback's snow patches (the hand-drawn manner's blanket and strips:
   "Roof snow with a body" below).
 - **The hand-drawn manner (the default since card painter-manner-b).** `PainterBuildings.hand_drawn`
   (true) puts `PainterMannerHost` on every structure procgen gives manner records for; a structure
   without records keeps the look above, the fallback (false draws every structure that way, for
   an A/B). Per structure, on a worker: the records, the meshes (`PainterMannerMesh.build`: the recipe mesh cut on roofs, gables and the
-  ridge every metre, every vertex moved by one smooth field per building: a lean that grows with
+  ridge every meter, every vertex moved by one smooth field per building: a lean that grows with
   height, bowing and wobbling eaves and ridges; a thatch eave's teeth; each beam cut in two or
   four along its axis and widened by a wandering brush width; a door leaf and its panels lean)
   and the collider (`PainterMannerMesh.collider`: the collision faces under the same field, the
@@ -1447,7 +1447,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   in Classic (opening frames and shutters cast none), a Classic part (panes, metal) takes the
   wandered mesh in place; then the collision shape is swapped for the moved faces.
   `restore_all()` puts back every mesh, override, cast setting and shape. The shader draws the
-  prototype's stroke families from the piece frame (`UV2` metres, `CUSTOM0` [u_len, v_len, code,
+  prototype's stroke families from the piece frame (`UV2` meters, `CUSTOM0` [u_len, v_len, code,
   accent]): ruled lines inside each face edge at least about two pixels wide (eave dark, verges
   and ridge pale), a few broad washes on plaster, broad dry marks per stone course, strokes and
   course lines on thatch, dashes on tile and slate, a beam's brush rim, a door's planks, grain
@@ -1468,16 +1468,16 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   serialized a house (about a third of its mesh arrays), held only in the cache. A Classic level
   pays neither.
 - **The records' new data (card painter-manner-c; look-pending).** Hip faces (`shape` hip_*) carry
-  their taper (the hip's run along the eave a metre up the slope, sixteenths in CUSTOM0.w's whole
+  their taper (the hip's run along the eave a meter up the slope, sixteenths in CUSTOM0.w's whole
   part), so the ruled side lines follow the hips; a wall face's `course` (a boarded wall's
   `board_width`) rides in CUSTOM0.z's fraction and spaces the stone, log and board marks; flat
   roofs (code 8) get ruled lines all round and their material's marks; dormer and hood roofs
   (`roof_part`) draw as roof slopes, gallery and porch `block`s, `step`s and other fitted trim as
   boxes. A wall's trim (`side`, `proud` >= 0) stands at least 3 cm off its wall
-  (`MIN_PROUD_M`, `_stand_off`), since the uncut wall strays a few centimetres from the field its
+  (`MIN_PROUD_M`, `_stand_off`), since the uncut wall strays a few centimeters from the field its
   trim follows. A door leans away from its leaf's hinge (`door_dir`). A piece with no record
   (round and profile roofs, a Taper's pieces: windmills, wizard tower, crystal spire) keeps the A3b
-  patterns on the same wandered mesh, so it meets its neighbours without a seam. Look: stone gets
+  patterns on the same wandered mesh, so it meets its neighbors without a seam. Look: stone gets
   scattered inset dabs on two blocks in five plus broad marks and ticks per course; slate a few
   long thin dashes; thatch strokes of uneven length and width; plaster's light washes weaker;
   beams a darker, wider brush rim; ruled lines at least three pixels and fading from 16 cm a pixel.
@@ -1511,7 +1511,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   the edge), a ridge or hip cap per slope whose crest meets its partner's midway, a cushion on each
   chimney cap and a wedge on each window sill; thatch holds the most (1.0), turf 0.9, wood and
   shingle 0.75, tile and slate 0.7. The manner shader lays the whole roof under a blanket
-  (`snow_layer`: deeper toward the ridge, in broad heaps and within half a metre of the strips,
+  (`snow_layer`: deeper toward the ridge, in broad heaps and within half a meter of the strips,
   thinner on steep and sun-facing runs via the `foliage_sun` global, a scalloped and brushed line
   between deep and thin); where it is thin the roof's strongest strokes are bare and crisp (tile
   dashes red, slate dashes dark), elsewhere marks keep 8 %. Strips take the snow's ramp whole, lit
@@ -1541,7 +1541,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   (taller on steep or sun-facing slopes, none at the verges, where tile dashes read as flecks);
   the blanket carries its own broad washes (`p_wash`, lighter and bluer, along the eave) and its
   light turns softly (a wider light step on snow, the wobble taken from the washes). Strips: the
-  eave lip overhangs 0.19 m and hangs in scallops (up to 0.09 m, about one a metre, a segment
+  eave lip overhangs 0.19 m and hangs in scallops (up to 0.09 m, about one a meter, a segment
   each 0.3 m of eave, 0.5 m of verge), the underside darker blue; ridge caps 0.28 m high, 0.5 m
   down each slope; each chimney gets a drift collar where its stack meets the roof, heaped on the
   uphill side (16 triangles). (2) Stone walls: `p_stones`, dry-brushed stones per course (each
@@ -1555,7 +1555,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   beam bows across itself up to 5.5 cm between its ends and its brushed edge wanders up to 3 cm
   (same cut, no new triangles); window frames and door cases widen by 0.6 of a beam's brush;
   plaster carries stronger dry-brush washes over a slow value drift. (5) Grimdark's flatness is in
-  the crowns and the ground, not the buildings (their roles keep their colours). Triangles: main
+  the crowns and the ground, not the buildings (their roles keep their colors). Triangles: main
   pass unchanged (three houses 11,842, shadow 5,098), winter strips 750-950 a house (thatched
   748, porch 752, dormered 828, hip 944), +876 visible at home for three houses over the roof-snow
   card's. Cost (one interleaved sitting, sun 20, 1920x1080, vsync off, the tip's shader against
@@ -1580,7 +1580,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   slightly darker. Under the blanket no roof mark shows anywhere (`snow_thin` is gone), so tile
   and slate dashes no longer fleck the snow. `PainterMannerSnow.blanket` false is the tip's
   strips (an A/B switch). (2) The yard's dressing is painted: its props (`painter_yard.gdshader`)
-  take one of four ramps by their Classic colour (leaf, stone, timber, rose flowers), a lobe noise
+  take one of four ramps by their Classic color (leaf, stone, timber, rose flowers), a lobe noise
   turning the light inside each faceted shape, snow caps in winter; its ground skirt and path
   (`painter_yard_ground.gdshader`) are one flat wash of the path tone with a brushed scalloped
   edge (Classic's long alpha fade read as an airbrushed warm halo), mostly gone under winter's
@@ -1640,7 +1640,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   `docs/plans/handoffs/painter-a1.md` "Buildings fix 3".
 - **Buildings fix 4 (card painter-buildings-fix4, 2026-11-13; look-pending).** (1) The mason's
   hand: a building whose walls are at least half masonry, stone or rubble gets
-  `PainterMannerMesh.hand_frame` (its centre, long axis, half size and top) in its wander field,
+  `PainterMannerMesh.hand_frame` (its center, long axis, half size and top) in its wander field,
   and `hand_at` adds to `wander_at`, so the draw, the shadow caster, the collider and the snow all
   move alike: a lean that grows with height (0.12 m per 3 m, a slow plan noise), a bulge mid-wall
   (0.06 m), and a sag toward the long axis' ends of 0.09 m at the eave and 0.15 m at the ridge
@@ -1659,7 +1659,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   heavier (a slow swell keyed to the world, so two slopes agree at a ridge); the blanket's columns
   each 0.5 m along the eave instead of 1.2 (`PainterMannerBlanket.step_s`, a static A/B switch;
   the test house's strips 1004 triangles), with the lip's scallops one each 1.6 m. In the shader the light's steps are softer on the
-  blanket (0.15 against 0.06), the lit band carries a continuous N.L modelling, the sky lifts the
+  blanket (0.15 against 0.06), the lit band carries a continuous N.L modeling, the sky lifts the
   shaded blanket 0.4 toward its mid tone (the eye-level blue slab), and the fall-line hollow is
   tamed (0.17 at 0.54-0.7; the dormered house's big hollow is now a soft patch). The chimney collar
   skip of fix 3 is confirmed at full size. (3) Eye level, shader only: the ruled lines gain a
@@ -1704,7 +1704,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   `painter/buildings/manner_*.gd` and `painter/shaders/painter_structure_manner.gdshader`. All
   three share one mesh pass (PainterMannerMesh): the recipe mesh moved by one smooth field per
   building (a lean that grows with height, bowing and wobbling eaves and ridges), roofs, gables
-  and the ridge cut every metre so the field bends them, a thatch eave's teeth, per-vertex piece
+  and the ridge cut every meter so the field bends them, a thatch eave's teeth, per-vertex piece
   coordinates for the shader; the shadow pass keeps the recipe topology (wandered, SHADOWS_ONLY).
   A adds the strokes as geometry, B draws them in the fragment shader from the piece frame, C
   bakes the face strokes once into a texture per building. Measured on the 12-house village in
@@ -1738,8 +1738,8 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   of a picked roof, slot 12 of a plain slate material, which gains the clay as a third role).
   (2) Plaster: its sun side leans warm and its shade cool, and a few broad washes (a 4 m by 2.6 m
   noise on the wall's own frame) push a stretch warm peach and the next cool blue, with a warm
-  bounce at the wall's foot, a colour change across the wall rather than a value one (multipliers
-  on the lit, mid and shade colours, as the stone's straw lit side is). (3) Chimneys are two new
+  bounce at the wall's foot, a color change across the wall rather than a value one (multipliers
+  on the lit, mid and shade colors, as the stone's straw lit side is). (3) Chimneys are two new
   pick modes, `PICK_STACK` 6 (`chimney_masonry`, `chimney_brick`) and `PICK_CAP` 7
   (`chimney_stone`: the cap and pots), whose material carries the stone, the leaf and the clay as
   its ramps. A stack is brick (clay, 42 % of places, by a hash of where it stands, so a cap and
@@ -1761,19 +1761,19 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   cool lean; `bld.y` for a wooden roof's tone (slate 40 %, shingle 42 %, turf 18 %), the stone's
   and straw's value shift (0.5 of the variant) and a tile roof's (0.2). A part with none set takes
   0.5. (1) **Slate is one painted mass, not tiles.** A broad sweep (a 5 by 3 m value noise, plus a
-  smaller one) carries the colour: a lit end, a deep blue end, the clay's rose laid over its upper
+  smaller one) carries the color: a lit end, a deep blue end, the clay's rose laid over its upper
   part (`mauve` 0.32), few soft row suggestions (a row's foot in shade where a row noise is high),
   a slab joint on one slate in five, lichen in streaks along the rows (0.24) and a warm patch of
-  the shingle's brown as one wash; the per-slate recolour and the dash on every slate are gone (the
+  the shingle's brown as one wash; the per-slate recolor and the dash on every slate are gone (the
   shingle's dash pass skips slate). The ridge cap is 0.4 m down each slope, soft edged, one
   variant of the clay along the whole ridge, laid over the slate at 0.75 (a warm roll, not a red
   stripe); the slate's verge and ridge lines are no longer bolder than other roofs'. A slate
-  roof's sun side is warm, its body and shade a bluer violet. (2) **Stone has colour.** Each
+  roof's sun side is warm, its body and shade a bluer violet. (2) **Stone has color.** Each
   stone leans warm sandstone to cool blue-violet by its own p_stones shift (`stone_z`), a broad
   wash (a 3 by 2.2 m noise) leans a stretch and `bld.x` the building; in the shade the joints are
   deeper and the pale stones lift further (`stony`), and the shade is a bluer violet. (3) **Winter
-  roofs show their colour.** Where the snow is thin the blanket is cut away (`discard`, a ragged
-  edge from two noises) and the roof piece beneath takes its own colour back (its `cover` from
+  roofs show their color.** Where the snow is thin the blanket is cut away (`discard`, a ragged
+  edge from two noises) and the roof piece beneath takes its own color back (its `cover` from
   the same mask, which reads only world position and the roof frame without the accent, so the two
   agree): tongues of 0.2 to 1.1 m down from the ridge, in 15 % of the run, and ragged stretches
   along a gable's edge. Round bare patches and eave teeth were tried and dropped (holes with a
@@ -1784,18 +1784,18 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   unchanged; the shadow mesh and the snow strips keep the recipe size). A brick stack keeps its red
   in the sun (the clay's lit step is a pale cream) and takes a warm or cool lean by building.
   (5) Brown roofs' own dark dabs are halved (damp stains; the tree-shadow tint is untouched);
-  plaster's washes are taller (0.85 m rows) and its shade leans peach, not grey-pink. Not done:
+  plaster's washes are taller (0.85 m rows) and its shade leans peach, not gray-pink. Not done:
   the slate roof's curled right edge (mesh: the verge's wander), chimney height and the snow
   plate over a grown cap (procgen's chimney size, `snow` strips), the stone wall's pale
   cast-light streak and the semi-transparent stone corner base (mesh).
-- **Winter roofs show their colour (card painter-look-roofs-winter, 2026-11-15; look-pending).**
+- **Winter roofs show their color (card painter-look-roofs-winter, 2026-11-15; look-pending).**
   Shader, the snow mesh and the host's snow material; no sheet or procgen change. (1) **The
   blanket carries its roof.** The snow child draws with its own material (`roof_snow`, pick mode
   `PainterBuildings.PICK_SNOW` 8, `PainterMannerHost.SNOW_KEY`), whose ramps are the four picked
   roofs' and the thatch's (30 slots: every manner material now holds `MANNER_RAMP_SLOTS`, the A3b
   and yard shaders 24). `PainterMannerSnow._roof_tones` reads each roof record's mesh kind
   (`roof_tile`, `_wood`, `_thatch`, `_slate`, `_shingle`, `_turf`) and its first vertex's paint and
-  lays them in the blanket's vertex colour (rgb the paint, alpha the kind in eighths,
+  lays them in the blanket's vertex color (rgb the paint, alpha the kind in eighths,
   `ROOF_MESH_KINDS`; strips and caps stay white = no kind); the shader's vertex step turns that
   into `v_tone` with the roof piece's own rules (tile by hue, a wooden roof's slate, shingle or
   turf by `bld.y`). (2) **No cut-away, no rim.** The blanket no longer discards: where the snow is
@@ -1804,7 +1804,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   tongues down from the ridge (0.25 to 1.5 m, their tips wandering, about 40 % of the run), ragged
   stretches of each gable edge, and broken dry strokes above the eave (never the lip's edge, at
   most 62 % bare). Under them `thin`, a veil (0.08 to 0.58): long soft streaks down the fall line,
-  more toward the eave and the verges, through which the roof's colour shows in the whole snow. The
+  more toward the eave and the verges, through which the roof's color shows in the whole snow. The
   snow takes a faint cast of its roof (warm over clay, thatch and shingle, cool over slate and
   turf), and where a roof shows its ramp is lifted (`bare_tint`: the straw pale cream to gold, the
   slate clearer blue, the shingle warmer). (3) **Stone** in winter takes warm sandstone on its lit
@@ -1812,9 +1812,9 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   (`PainterMannerMesh.chimney_growth`, shared by the mesh and `PainterMannerSnow._pads`).
   Cost (pinned A/B against the pre-card shader on the same meshes, `painter_final22_roofs/cost`):
   winter home 12 -0.04 ms, home 3 0.00, eye 0.00; summer within noise. Not done: slate is still a
-  grey-blue slab with a dark band at the ridge (the sheet's winter slate is dull); the tongues'
+  gray-blue slab with a dark band at the ridge (the sheet's winter slate is dull); the tongues'
   lower edge is a smooth wavy fade, so a roof reads as painted bands more than bare tiles; every
-  tongue's colour is flat apart from a few dabs; a bare tongue keeps the blanket's rounded shading
+  tongue's color is flat apart from a few dabs; a bare tongue keeps the blanket's rounded shading
   (it stands as a raised plateau), not the roof's plane; thatch gold leans mustard.
 - **Winter snow reads as thick painted snow (card painter-look-roofs-winter2, 2026-11-15;
   look-pending).** Shader only (the blanket, code 10); no mesh, sheet or procgen change. Cause of
@@ -1822,7 +1822,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   `painter_final23_roofs/diag`): there is no alpha, blend or specular in the shader; the milky,
   see-through snow was `thin`, the roof ramp's veil laid over the whole blanket (0.08 base, up
   to 0.58 at the eave and verges), and the gloss was the blanket's wide light step (`soft` 0.15,
-  plus a soft-modelling mix in `light()`) on its rounded mesh. Now: (1) the veil is a few ragged
+  plus a soft-modeling mix in `light()`) on its rounded mesh. Now: (1) the veil is a few ragged
   streaks (a steep step on a stretched noise, `vein`), strongest at the eave and verges, none
   elsewhere; (2) a bare tongue's edge is a narrow threshold (0.42 to 0.52) on a three-scale dab
   noise (broad dabs stretched along the eave, a drag, a fine rag), with snow flecks inside and
@@ -1836,7 +1836,7 @@ coloured masses, a few accents, shadow-lit by the sheet's sun.
   +0.02 bound). Not done: thatch gold still leans mustard; the dab blue shade across a large
   thatch or tile slope can read as cloud shadow at close zoom (the grain is a faint horizontal
   tick); slate tongues are dark navy dabs; a bare tongue still keeps the blanket's rounded
-  shading; half-timber roofs show little colour; winter walls are bluer but still grey-violet.
+  shading; half-timber roofs show little color; winter walls are bluer but still gray-violet.
 
 ## Fire and events (painter-fire, 2026-11-15)
 
@@ -1862,7 +1862,7 @@ by event (findings: `docs/research/2026-11-09-prototypes/compare/painter_final25
   material only; `FireLook.mirror_glow(target, source)` registers the painted ground material as a
   mirror (`PainterSurfaces` does so on paint, `unmirror_glow` on release), so the painted ground reads
   the same `fire_present`, `fire_sim_map`, `fire_sim_rect`. `painter_ground.gdshader` includes
-  `shaders/fire_glow.gdshaderinc` and `burn_ground()` lays the dried band and scorch on the role colours,
+  `shaders/fire_glow.gdshaderinc` and `burn_ground()` lays the dried band and scorch on the role colors,
   the char in flat steps of its tone with a noise-broken edge, and a stepped, breathing glow into
   EMISSION: no soft gradients. Classic is unchanged (`glow_mirrors` is empty there).
 - **Scorched ground as a role, beside the biome ash.** `PainterGroundRoles` has a ninth role `char`
@@ -1881,8 +1881,8 @@ by event (findings: `docs/research/2026-11-09-prototypes/compare/painter_final25
   edits (Classic files untouched; `test_painter_fire` checks every edit still matches its text). A
   static flag, set by `LevelEnvironmentManager._publish_painted`, picks the shader when an effect is
   created (`EventPuffs._init`, `SmokePuffs._init`, `GroundBurn`). Painted: time held in 10 Hz steps,
-  a warmer yellow flame heart, embers as small firm dabs, the smoke a lilac-warm grey that takes more
-  of the sun's colour (the mood reaches it through the light, as it does a crown; no sheet role is
+  a warmer yellow flame heart, embers as small firm dabs, the smoke a lilac-warm gray that takes more
+  of the sun's color (the mood reaches it through the light, as it does a crown; no sheet role is
   read), a broader paint patch, the burn's char a warm brown. `fire_flames` already draws a 12 Hz
   flipbook and is left alone. The variants are warmed with the painter's shaders (`PainterWarmup`).
 - **Buildings.** `painter_building_burn.gdshaderinc` adds `instance uniform float burn` to
@@ -1980,7 +1980,7 @@ the wet surface's height over the other's ground per step on the `STEEP` ramp), 
 shader (`p_face_geo` 1) takes the energy as at least the share (after the shore fade), keeps
 `FACE_KEEP_GEO` 0.85 of it (old 0.62) and lays an aerated body under the columns (`FACE_BODY_*`: the
 wash toward `mix(p_lit, p_foam, 0.55)` by 0.6, opacity at least 0.88). A forming fall's sheet, which
-stood up to a metre off its face as clear glass with white outlines for about 0.2 s, reads as milky
+stood up to a meter off its face as clear glass with white outlines for about 0.2 s, reads as milky
 white falling water from its first frame; settled curtains are whiter between their columns. Records
 still drive the foot (its white floor, veil and pool). `TT_CURTAIN_OLD=1` restores the old share and
 look for an A/B.
@@ -2010,15 +2010,15 @@ water mesh, every later rebuild and the river ribbon past the edge, and `process
 would undo an override. A `ShaderMaterial` keeps its parameters and a mesh its instance uniforms
 across a shader swap (probe, 2026-11-15), so the flow map, disturbance points, skirt uniforms and
 the level's Motion keys keep working: `painter_water.gdshader` declares Classic's names for them.
-The sheet's colours go under `p_` names Classic does not read (so `apply_water_settings()` cannot
+The sheet's colors go under `p_` names Classic does not read (so `apply_water_settings()` cannot
 fight them); `release()` puts both shaders back, removes the META and sets every `p_` uniform to
 null, so the materials are as they were. Classic's `water.gdshader` and `waterfall.gdshader` are not
 touched (a copy of the helpers, no shared include).
 
 The look (`painter_water.gdshader`, no screen texture):
 - **A wash in three depth bands.** The depth buffer's water column picks shallow, mid and deep
-  (`water-shallow`, `water-mid`, `water-deep`) with soft-edged, posterised steps (`BAND_1` 0.2,
-  `BAND_2` 0.85, `POSTERISE` 0.6). It is drawn alpha-blended (`water-opacity`) over the opaque
+  (`water-shallow`, `water-mid`, `water-deep`) with soft-edged, posterized steps (`BAND_1` 0.2,
+  `BAND_2` 0.85, `POSTERIZE` 0.6). It is drawn alpha-blended (`water-opacity`) over the opaque
   painted ground, so the ground's brushwork shows through the shallows.
 - **A stroke lattice.** World-space, jittered cells (2.4 m) with one stroke per cell at a
   `water-strokes` share, `water-stroke-len` long, along the flow (the flow map) or the wind; each
@@ -2053,7 +2053,7 @@ The look (`painter_water.gdshader`, no screen texture):
 - **Tokens.** Disturbance points (rings, wakes) are drawn as broken arc strokes, and a token or rock
   standing in the water gets a foam wrap. Tokens near each other share ONE set of arcs (card
   painter-water-rings, look-pending): the arcs are contours of the smooth minimum of the tokens'
-  distances (`RING_MERGE_M` 0.12 m, a log-sum-exp), so two or three tokens under a metre apart get
+  distances (`RING_MERGE_M` 0.12 m, a log-sum-exp), so two or three tokens under a meter apart get
   a few arcs round the group, a soft peanut, where each drew three rings of its own that crossed
   the others' in a tangle. A token alone draws as before. Chosen over a max of rings that fade
   where another is stronger (the crossings stay, only dimmer), arcs thinned by the count nearby
@@ -2078,7 +2078,7 @@ The look (`painter_water.gdshader`, no screen texture):
   (`painter_ground_body.gdshaderinc`, `ground_at`, `WET_EDGE` 0.3, `WET_TINT_LAND`), from the water
   weights texture the ground already binds; under the water itself (`WET_TINT_BED`) it is half as
   dark, so the bed under the water's glaze stays warm sand (card water-painted-body, 2026-11-29: the
-  old cool tint read as a grey ring on tan earth).
+  old cool tint read as a gray ring on tan earth).
 
 The fall's mist puffs rise, grow, sway and fade continuously over their 4 s cycle (card
 painter-water-rings, look-pending; `ABL_MISTSTEP` in `painter_waterfall.gdshader` keeps the old
@@ -2090,10 +2090,10 @@ main (about 12000 at each half second, under 70 between) and 65 to 1973 at every
 **The plunge pool's wash** (card painter-water-wash, look-pending). Below every fall on the field
 a dark V sat in the pool, pointing downstream (st_o, f1_o, the reach above pond_z8). It was the
 wash, not the strokes: the carve digs a slot below a fall that shallows to the next lip (the field's
-depth along st_o's pool: 1.25 m at the foot's centre, a V across the 2.6 m channel, 0.9 m 2.5 m
+depth along st_o's pool: 1.25 m at the foot's center, a V across the 2.6 m channel, 0.9 m 2.5 m
 down, 0.2 m at the next lip), the pool floor holds the body at a column of 1.0, and the raw
 column (depth times the view ray's 1.41 at 45 degrees) passed the floor and the deep band's 0.85
-times the wash noise only inside the slot's 0.75 m contour: a posterised wedge in the slot's shape.
+times the wash noise only inside the slot's 0.75 m contour: a posterized wedge in the slot's shape.
 Now, within a fall's foot range below the foot (`foot_near`, the foot coordinate past
 `PLUNGE_IN_M`), the wash reads the floor plus a heart keyed to the distance from the banks
 (`PLUNGE_HEART_LO_M` 0.4 to `_HI_M` 1.3 m) and gated by depth (0.15 to 0.6 m), adding
@@ -2101,7 +2101,7 @@ Now, within a fall's foot range below the foot (`foot_near`, the foot coordinate
 coordinate's range, so no seam where it ends). The pool reads one mid-blue body with a faint,
 soft deeper middle. Rivers outside a foot range and ponds keep their wash (pond_z8's pond looks
 the same by eye; not pixel-diffed); `ABL_POOLSLOT` puts the raw column back. Chosen over a blurred depth (it lowers a
-narrow river's centre too, and a 0.75 m blur only rounds the wedge's tip) and the bank-keyed heart
+narrow river's center too, and a 0.75 m blur only rounds the wedge's tip) and the bank-keyed heart
 in every pool (it moves a river's deep stripe). Cost, in-run A/B against main (two runs each):
 st_o +0.011 and -0.004 ms, wide +0.003 and +0.009 ms.
 
@@ -2115,10 +2115,10 @@ Full-size verdicts (card painter-loose-ends, 2026-11-16, frames in
 `compare/painter_final29_loose_ends/`): summer, dusk, night and winter read as the sheet's moods
 at zoom 8 and 20, the Low water quality (second layer and glints off) is a plausible plainer
 version, the SubmergedMarker ring draws over the water and the fall, the submerged lower body of a
-token at eye level is a translucent teal form (not grey), and the river past the map edge carries on
+token at eye level is a translucent teal form (not gray), and the river past the map edge carries on
 into the skirt. Changes from that pass: the glint is gold (`water-glint` oklch 0.97 0.095 92: the
 earlier near-white tick read as a stroke), winter's open water is a luminous slate teal (chroma
-about 0.09 to 0.105, not the first grey-teal), and still water takes more strokes than a river
+about 0.09 to 0.105, not the first gray-teal), and still water takes more strokes than a river
 (`share = p_strokes * (1 + 0.9 * (1 - flow_k))`: a pond had three or four dabs in 40 m2, now a
 dozen). Open: the in-map ground and the ground skirt differ in tone and brushwork at the map edge (a
 hard seam), the river ribbon repeats one stroke row mirrored at the edge, and the shore lap
@@ -2167,7 +2167,7 @@ path by PainterSurfaces on the first painted map) reads what is there, and `Pain
 (`ground-meadow`, `ground-path`, `ground-rock`, `roof`, `bark`, `stone`, `leaf`, `keep`) and
 `tt_ground`. `PainterGlbRoles` is their one reader (`extras_of`, `extra_role`, `ground_mark`,
 `ground_zone`, `prop_role`'s `extras` argument); precedence is the explicit extra, then the name and
-material rules, then the shape and colour rules, and a map without them is read exactly as before.
+material rules, then the shape and color rules, and a map without them is read exactly as before.
 No producer writes them yet; `tests/unit/glb_roles_fixture.gd` writes a small map that carries them
 (test_painter_glb_roles.gd). The bullets below are the rules without extras, with the extras'
 overrides noted:
@@ -2177,8 +2177,8 @@ overrides noted:
   (meadow, path, rock, shore) is classified on the GPU from the baked albedo (`glb_zone`,
   `glb_classify`: a planar UV fit from `uv_affine`), so the artist's layout stays and the sheet
   supplies tones, brush marks and shade. No texture or UVs that are not one planar map: one role
-  by the colour. Extras: `tt_ground` true (or a `ground-*` role) makes any mesh ground, several
-  surfaces included (then one role by the first surface's colour, no zone read); `tt_ground` false or
+  by the color. Extras: `tt_ground` true (or a `ground-*` role) makes any mesh ground, several
+  surfaces included (then one role by the first surface's color, no zone read); `tt_ground` false or
   `keep` makes it never ground; `ground-meadow` is the shader's base zone, `ground-path` and
   `ground-rock` read a one-texel swatch albedo (`ZONE_SWATCH`, `_force_zone`) through the same zone
   read, so no shader changed.
@@ -2189,7 +2189,7 @@ overrides noted:
   plant or solid stand-ins through `PainterSurfaces.swap_surface`.
 - **Props.** A MeshInstance3D (or a duplicate MultiMesh) gets a painted solid stand-in per surface
   in the sheet role its material or node name says (`prop_role`: roof, bark, stone, leaf; else
-  by colour when untextured). A `tt_paint_role` on the material, node or mesh (that order) names the
+  by color when untextured). A `tt_paint_role` on the material, node or mesh (that order) names the
   role outright (`roof` is `roof-clay`) or `keep`; scatter chunks and trees ignore the extras.
 - **Left as authored** (listed per node by `left_as_authored()`): lights, glass, ironwork, water
   (PainterWater owns it), textured surfaces whose names say nothing, terrain of several surfaces
@@ -2223,7 +2223,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
   cells than any other biome (`PainterSurfaces._dominant_channel`), the second zone texture is 1
   everywhere its biome is not displaced by another biome, density ignored, and the base surface's
   shore (a savanna's or badlands' base is sand) is dropped from the zone map: a savanna reads
-  golden straw, the badlands baked terracotta, a burnt forest dark brown-grey char. A map with a
+  golden straw, the badlands baked terracotta, a burnt forest dark brown-gray char. A map with a
   small patch of a dry biome keeps the density pull; a map with no dry biome has no second texture
   and draws exactly as before.
 - **Wall layers.** `AuthoredWalls` (drawn walls, wall rows, street lots), `AuthoredBoundaries` and
@@ -2249,7 +2249,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
     `crossing_stone`, role `crossing-stone`: `PainterBuildings.crossing_tone()` derives it from
     `wall-stone` by the sheet numbers `crossing-turn` (hue turned, degrees), `crossing-chroma` (a
     factor) and `crossing-value` (a lightness factor; relative, so night's cool stone stays cool),
-    now -14, 0.8, 0.76: a warm grey that parts from sand banks and water in summer, dusk, winter and
+    now -14, 0.8, 0.76: a warm gray that parts from sand banks and water in summer, dusk, winter and
     night. The timber `Wood` keeps its trim_wood.
   - A river that leaves the map draws its channel patch (the skirt's `Channel` child, which carries
     the skirt ring's Classic material) as a dark, unbrushed olive rectangle against the painted ground:
@@ -2263,7 +2263,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
     texture too (`_bind_wet`; it clamps at the map's edge, so the bank band runs on along the patch
     instead of ending in a hard line). The row of mirrored white dabs across a river at the map edge
     is gone: the shore effects keyed to a shallow column (depth-slope wrap, lap dashes, the ice rim,
-    the wash's shoreline alpha) fade within a metre of the map's edge (`edge_band` in
+    the wash's shoreline alpha) fade within a meter of the map's edge (`edge_band` in
     painter_water.gdshader; `p_exit` is set by `SkirtExits.ribbon_material`, so a map with no river
     exit is untouched). `d_h = column_raw / min(slope, 1.0)` for the pond's glitter was tried and
     changed nothing visible, so it was dropped; the shards on a steep pond bank remain (the bed's
@@ -2275,7 +2275,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
     ice in winter (`still` in the ice term) and as a different stroke field in summer, and Classic as a
     sliver. `WaterFlowBaker._encode` now repeats the flow of the texel inside it on the border
     (`EDGE_INSET_TEXELS`), so the flow holds to the edge (maps saved before keep the old bytes until the
-    water is next baked). The `edge_band` ramp is now 0.3 to 2.2 m (it was 0.4 to 1.1: over a metre the
+    water is next baked). The `edge_band` ramp is now 0.3 to 2.2 m (it was 0.4 to 1.1: over a meter the
     bank foam and the pale shallows thickened abruptly as the fade began, which read as a step). On a
     steep bank the lap's edge softens (`steep`, slope 0.5 to 1.3) and the outer dashes are cut off from
     slope 0.9 (`dash_gate` 0.35 to 0.9) and drawn as soft dabs, so the pond's shards thin out; a steep
@@ -2310,7 +2310,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
   shaded face showed between the curtain and a pool whose head was a crisp dark-blue line; now the
   curtain runs 3 cm under the pool (`BOTTOM_SINK_M`, a 4 cm tear) into a foam line across its whole
   width with a solid core (`RING_FOOT_HALF`, `RING_CORE`), and its glass is the river's blue
-  (`GLASS_MID_SHARE` 0.7, `GLASS_ALPHA` 0.78; it was a grey film at 0.25 to 0.5 alpha over the
+  (`GLASS_MID_SHARE` 0.7, `GLASS_ALPHA` 0.78; it was a gray film at 0.25 to 0.5 alpha over the
   shaded face), the brink's glass 8 cm long in the shallow wash. (3) The short ankle fall's bottle
   neck: the cross-section's soft toe (`TOE_SOFT_M` 0.25) lifted the middle of a 1.1 m channel to
   4 cm under the level as the bed rose over the pool tail; the fall profile (then `WaterCarve.bed_line()`,
@@ -2346,7 +2346,7 @@ painter_final25_coverage/matrix.md`; the current, code-read class-by-class audit
   `painter/shaders/painter_fall_white.gdshaderinc` draws one white from it: over the brink a
   gradient (the river whitens over its last 0.7 m to full white at the lip, the curtain's streaks
   return by 0.8 m down), at the foot a two-valued churned white whose reach grows with the drop,
-  and past it a halo of the same foam fading to the pool's wash over about a metre. The curtain's
+  and past it a halo of the same foam fading to the pool's wash over about a meter. The curtain's
   own lip roll and the painted foam ring (its shader branch and constants) are gone; the ring's
   vertices stay in the mesh for Classic and collapse in the painter shader. Round 2 had a white band
   starting 0.55 m up the river and a separate pale turquoise halo shape: the band raised the lip's
@@ -2373,7 +2373,7 @@ in `docs/research/2026-11-09-prototypes/compare/painter_final37_village/` (`note
   the surface from the mesh alone. One stand-in per kind (`free`, `stone`, `thatch`), shared by every
   cell. Which of the eight sheet ramps a vertex takes is chosen by its procgen paint
   (`prop_tone`: honey and brown the timber, gold the thatch, red, orange and pink the clay, green the
-  turf, blue, teal and violet the slate, cream the plaster, grey the wall stone; `tone_of` is its GDScript twin
+  turf, blue, teal and violet the slate, cream the plaster, gray the wall stone; `tone_of` is its GDScript twin
   for the tests), so a market is still red, blue and gold cloth over honey wood; the ramps are the
   buildings' (`PainterBuildings.ramp`), so winter, dusk and the elevation tone props as they tone
   houses, and in winter up faces take the roof snow's ramp in a scalloped cap. How light the paint is
@@ -2393,7 +2393,7 @@ in `docs/research/2026-11-09-prototypes/compare/painter_final37_village/` (`note
   reports the ones it resolved). `PainterSurfaces` binds it as a plant source
   (`_is_plant_source`; `_scatters` is now an untyped Array) and `PainterTrees` draws its mapped tree
   and bush rows as stroke crowns, exactly as for a scatter, hiding the GLB chunk nodes; the rest wear
-  the plants' stand-ins. Seasonal behaviour is the sheet's, like every painted plant.
+  the plants' stand-ins. Seasonal behavior is the sheet's, like every painted plant.
 - **Left Classic on purpose:** `prop:glass` (lantern glass) and water parts (lights; the lantern's
   halo is painted since card painter-village-polish, below). Cloth no
   longer sways (the Classic cloth wind is on the Classic material). Planter flowers lose their petal
@@ -2419,7 +2419,7 @@ flat splotches.
   (bf4d0219) painted the wall layers (`PainterBuildings.WALL_LAYERS`) with the A3b fallback shader
   (`painter_structure.gdshader`), whose snow was `snow_cover`'s patchy tint. Those roofs now take
   `roof_snow_body` (`painter_structure_common.gdshaderinc`, A3b only): in winter's `roof-snow`
-  the snow covers most of a slope in broad brush-edged masses from two noises (a metre and a third of
+  the snow covers most of a slope in broad brush-edged masses from two noises (a meter and a third of
   one), has a continuous lip along the eave whose first stretch is the layer's shaded face, bare
   stretches opening above the eave, a heaped ridge, an inner edge band that falls into the snow's
   shade and an outer band that casts a shadow on the roof; the snow's shading normal is tilted along
@@ -2448,7 +2448,7 @@ flat splotches.
   lamps and cloth: `notes.md`.
 - **Not done:** baked ivy is a solid flat green with no lit or shaded form at eye level; cloth does
   not sway and a flag's tone follows the slate ramp (a dark navy); the street lots' roofs show
-  camouflage-like variant patches in grimdark (the A3b patches); fences read tan-grey beside the
+  camouflage-like variant patches in grimdark (the A3b patches); fences read tan-gray beside the
   honey barrels at noon (the timber ramp's shade turns away from honey).
 - Tests: `test_painter_village.gd` (the swap and exact restore, Classic lights kept, a cell baked
   later, the layer made later, the tone rule, mood and sun, decor stand-ins and restore, field
@@ -2464,7 +2464,7 @@ bush green, so only a flowering field read. `PainterFields` (`painter/painter_fi
 
 - **The ground.** A field map (R8, one texel per height sample, nearest: the index of the crop or
   garden field whose disc covers it; null and a `field_present` false with no field) and per field
-  two vec4 and an int (`f_geo`, `f_row`, `f_kind`: centre, radius, the rows' angle; the first row's
+  two vec4 and an int (`f_geo`, `f_row`, `f_kind`: center, radius, the rows' angle; the first row's
   offset, the count and the pitch; style and crop), at most 32 fields. `painter_field.gdshaderinc`
   paints, in `ground_at` over any role but rock and char: a soil disc (VillageFields.DISC_FACTOR, rim
   moved by the ground's noise) and over it the crop's rows as long strokes (1.7 m, each its own value
@@ -2478,7 +2478,7 @@ bush green, so only a flowering field read. `PainterFields` (`painter/painter_fi
   `set_tones`), so `painter_surfaces.gd` did not grow.
 - **Tones.** The soil is the mood's `path` turned to `soil-hue` (66), chroma times `soil-chroma`
   (1.25), lightness `soil-lift` (-0.19). A crop is the sheet's `grass` moved by `crop-own` of the way
-  its plant's own colour (`own_of_asset`: the texture mean of the asset's first non-bloom surface,
+  its plant's own color (`own_of_asset`: the texture mean of the asset's first non-bloom surface,
   cached) stands from the meadow grass's (hue whole, lightness 0.7, chroma by its ratio to 0.8),
   then `crop-lift` and `crop-chroma`; barley's own is half way to its gold coat surface
   (`grass_savanna`). The hue move fades as the mood's grass leaves the meadow green (`GREEN_HUE` 135,
@@ -2522,13 +2522,13 @@ with more body", "why don't these share an implementation for snow coverage?", t
   `snow_paint` (the blanket's broad washes, swells and hollows and the dabs that move the light's
   turn, now shared), `snow_roll` (for a layer with no mesh: the shading normal rolls over the eave
   in a lip, a 0.2 m front in the blue shade under a lit roll, a lit heap at the ridge, a slow
-  drift), `snow_frame` (a face's metres along the eave, up the slope and to the eave and the ridge,
+  drift), `snow_frame` (a face's meters along the eave, up the slope and to the eave and the ridge,
   from h's screen-space rate against height, so a lip is the same width on any roof),
   `snow_marks`, `snow_warm`, `snow_sky_shade`. `snow_cover` (the cow-spot patches),
   `roof_snow_body` and the props' scalloped cap are gone; `p_n2` and `p_wash` moved to
   `painter_noise.gdshaderinc`.
 - **Calmer blanket.** The blanket's verge stretches, eave strokes, flecks, `thin` veil and dry
-  grain are gone; only the shared ridge gaps show the roof's colour.
+  grain are gone; only the shared ridge gaps show the roof's color.
 - **Light on snow.** The A3b and prop shaders turn the light over a soft step (0.06) pushed by the
   layer's dabs, as the blanket does, and on A3b snow a point is in cast shadow only under 0.3 of the
   light (the hand-drawn roofs' threshold): a grazing sun's partial self-shadow drew a diagonal hatch
@@ -2621,7 +2621,7 @@ least 0.09 m across declares it as a `pad` (procgen 468fa17; the list is in
   (33 pads, 4620 triangles, 140 a pad), walls 3.5 ms and streets 33.4 ms (their evaluation 1.47 s
   on workers), structures 40.6 ms. A band lays 240 triangles. Frames and notes:
   `docs/research/2026-11-09-prototypes/compare/painter_final137_snow_prop_tops/` (the showcase rows
-  build each padded prop alone in vertex colours, since the village holds few prop kinds).
+  build each padded prop alone in vertex colors, since the village holds few prop kinds).
 - **No mesh read of tops remains.** tt-sim main never shipped the spike's `tops_of_mesh`; every
   body comes from records, and the only per-face rule left is the shader law for faces no record
   covers (the contract's fallback).
@@ -2673,7 +2673,7 @@ looks; each family keeps its own paint.
   smoothstep(0.2, 0.44, up) for every face but a roof's; a roof asks `snow_shed(on, up)` = on *
   smoothstep(`SNOW_SHED_LO` 0.5, `SNOW_SHED_HI` 0.62, up): none steeper than 60 degrees, all from
   about 52 (card snow-steep-roofs, below). A partial hold breaks in a few bold soft shapes of one
-  world noise (0.55 per metre, about 2 m shapes, a 0.1 soft band, about 0.15 m), never a stipple; its
+  world noise (0.55 per meter, about 2 m shapes, a 0.1 soft band, about 0.15 m), never a stipple; its
   rim is the band just inside that edge or, on a face that is not a roof, where a rounded form turns
   from the sky (`snow_turn`, the props' old 0.5 to 0.85). No textures, no derivatives (callers branch
   around it). It declares the `foliage_sun` global, guarded by `PAINTER_SNOW_LAW`.
@@ -2684,7 +2684,7 @@ looks; each family keeps its own paint.
   drifts by facet, `snow_cap_edge`, held down to up 0.08). The cap is gone (`snow_cap_edge`,
   `SNOW_STAND`, `SNOW_NO_TOP`, `snow_edge_m`): a roof asks the same law with its own steepness
   response, so a spire, a chapel's or a keep's steep spire and a gatehouse's steep hip read clean in
-  their own colour, and a bell roof's flatter flare would keep broad soft shapes. Roofs with records
+  their own color, and a bell roof's flatter flare would keep broad soft shapes. Roofs with records
   agree: `PainterMannerSnow.ROOF_UP_MIN` 0.5 drops a slope steeper than 60 degrees from the snow
   source (no blanket, lip, cap or collar; `holds_snow`), and the manner shader's blanket branch takes
   a roof piece only from `SNOW_SHED_LO`. One threshold, 60 degrees, for the law, the slopes' bodies
@@ -2713,7 +2713,7 @@ looks; each family keeps its own paint.
   (rim = the law's); `painter_yard` (asked with its lobe-and-seam up); `painter_selector` (`snow_on(n,
   wp)` for leaf masses, bushes, ivy and rocks, `painter_solid` from the form's normal, the rock's
   offset gone): `f_frost` is now a soft cover, negative on the rim, and light() lays the snow over
-  the plant's or rock's colour by it (a tuft cap's lower rim is -1, was 0.75). The selector's law is on
+  the plant's or rock's color by it (a tuft cap's lower rim is -1, was 0.75). The selector's law is on
   wherever the sheet's `crown-deposit` (`frost`) is above 0; tufts keep `frost` as their amount.
 - **Not the law's.** Snow bodies and cells on records, the crowns' deposit and conifers'
   `needle-snow`, grass tufts' bury line and caps, ground snow, Classic. Spike 1's vertex lift on solids
@@ -2721,7 +2721,7 @@ looks; each family keeps its own paint.
 - **Seen** (`docs/research/2026-11-09-prototypes/compare/painter_final138_snow_one_law/verdict/`,
   main | build at 1920x1080): roofs, the spire's cap and the round hut unchanged; the boundary walls
   and fence lines gain white tops at zoom 16, sills, lintels, door steps and chimney tops at zoom 6;
-  boulders keep grey sides with slightly larger soft caps. Round 4 (`verdict_r4/`, the ledge in both
+  boulders keep gray sides with slightly larger soft caps. Round 4 (`verdict_r4/`, the ledge in both
   structure shaders): no white bars on any shutter (the cottages' red ones as the street's), no line
   down the casings, frame heads, lintels and sills white; a boundary wall's coping and a fence's wide
   top board turn white at zoom 16 (their line gets faint against snowy ground), a thin rail keeps its
@@ -2741,16 +2741,16 @@ splotchy?". Frames and notes: `docs/research/2026-11-09-prototypes/compare/paint
 - **A roof with no manner record follows its paint.** Round and Taper roofs (round hut, roundhouse,
   yurt, dome hall, tulou, trullo, windmill caps, the towers' spires, pagoda) carry no record (CUSTOM0.z
   0), and `roof_tone` sent every paint that was not red or brown to slate, so they read one blotchy
-  blue-grey. In `painter_structure_manner.gdshader` such a roof piece (pattern 5 or more, pick 0 to 2)
-  reads its recipe paint (the vertex colour) once per vertex: a picked roof takes the role nearest the
+  blue-gray. In `painter_structure_manner.gdshader` such a roof piece (pattern 5 or more, pick 0 to 2)
+  reads its recipe paint (the vertex color) once per vertex: a picked roof takes the role nearest the
   paint's hue (`paint_roof_tone`: red and orange clay, ochre and brown shingle, green turf, blue and
   violet slate), and the role's ramp is turned in OKLab from the role's reference tone to the paint
   (`paint_turn`, `paint_turned` in `painter_structure_common.gdshaderinc`): the hue by their
   difference, the chroma by their ratio (0.5 to 2.6), the lightness by theirs (0.82 to 1.22). The
   reference is the role's middle in summer (`PainterBuildings.paint_refs`, uniform `paint_ref`, set on
   manner roof materials only), so the turn is relative and each mood's own moves of the role carry
-  over (grimdark's round roofs are a muted brown-red, not summer's terracotta). A grey paint (chroma
-  under `PAINT_GREY` 0.04) keeps its role and hue and takes only the ratios (a cream felt yurt). The
+  over (grimdark's round roofs are a muted brown-red, not summer's terracotta). A gray paint (chroma
+  under `PAINT_GRAY` 0.04) keeps its role and hue and takes only the ratios (a cream felt yurt). The
   turn is per vertex (a flat varying) plus three OKLab round trips in the fragment; no texture reads.
   These roofs also take half the variant patches and the lit dabs at half (`loose_roof`).
 - **Ruin roofs** are their roof kind (Fire, above); nothing new is needed, the hold is gone.
@@ -2767,7 +2767,7 @@ splotchy?". Frames and notes: `docs/research/2026-11-09-prototypes/compare/paint
   edge, takes its own variant and value, and its rim tucks darker; under 6 pixels per dab the dabs
   fade to the plain face, so the game camera sees a calm mass. It takes the crowns' ramp (the bushes'
   green) and the plants' frost on up faces, so winter ivy is green with snow on top, not white.
-- **Not done:** the tulou reads a lighter grey than Classic's dark grey-brown; the crystal spire is a
+- **Not done:** the tulou reads a lighter gray than Classic's dark gray-brown; the crystal spire is a
   more saturated azure than Classic's pale aqua; steep spires still hold no snow.
 - Tests: `test_painter_buildings.gd` (the reference tones on a manner roof, the turn's functions in the
   shader, a dark roof's variants swing no more than summer's, a wall keeps its spread),
@@ -2790,7 +2790,7 @@ and notes: `docs/research/2026-11-09-prototypes/compare/painter_final51_roof_cla
 - **The fix.** `Roof` is `roof_tile` (Classic draws it with the structures' tile shader), and the
   A3b shader's picked roofs (pick 1 and 2) follow their paint the way the manner's round roofs do:
   the role nearest the paint (`paint_roof_tone`: red and orange clay, ochre and brown shingle, green
-  turf, blue and grey slate) and its ramp turned from the role's summer middle (`paint_ref[4]`, set
+  turf, blue and gray slate) and its ramp turned from the role's summer middle (`paint_ref[4]`, set
   by `_tone` on every roof material now, not only the manner's) to the paint (`paint_turn`,
   `paint_turned`). Relative, so grimdark's street is a muted brown-red, not summer's terracotta.
 - **Calmer slopes.** An A3b roof takes half the variant patches, half the lit dabs and a quarter of
@@ -2801,7 +2801,7 @@ and notes: `docs/research/2026-11-09-prototypes/compare/painter_final51_roof_cla
 - **Not done:** the A3b tile's per-piece variant still reads as a patchwork of lighter and rosier
   tiles at zoom 16 where Classic is a smooth red; a hip face's course dashes run down the slope and
   read busier than a gable's; the street's fixed-kind roofs (`Roof_shingle`, `Roof_slate`, ...)
-  keep their role's colour, not their paint's. (All three done by card painter-roof-polish, below.)
+  keep their role's color, not their paint's. (All three done by card painter-roof-polish, below.)
 - Tests: `test_painter_buildings.gd` (a street lot's roof is a picked tile roof, its A3b material
   carries the four reference tones, a wall's none, the shader turns and reads no texture),
   `test_painter_coverage.gd` (`Roof` is `roof_tile`).
@@ -2827,18 +2827,18 @@ The gaps the roofs-ivy, roof-clay and roof-snow cards left. Frames and notes:
   broken dashes (busy ticks on a hip face) are gone.
 - **Fixed-kind roofs follow their paint.** A street's `Roof_shingle` (alpine hamlet) and `Roof_slate`
   (modern row), and any structure's slate or shingle roof in the A3b look, turn their ramp from their
-  kind's summer middle to the paint (`paint_turns`), as the picked roofs do. Their paint is grey only under
-  `PAINT_GREY_KIND` 0.015 of chroma (`paint_grey`; a picked roof's stays 0.04): the kind fixes the role,
-  so the paint's hue is the only colour cue (alpine's blue-grey shingle, C 0.026, drew brown). A slate
+  kind's summer middle to the paint (`paint_turns`), as the picked roofs do. Their paint is gray only under
+  `PAINT_GRAY_KIND` 0.015 of chroma (`paint_gray`; a picked roof's stays 0.04): the kind fixes the role,
+  so the paint's hue is the only color cue (alpine's blue-gray shingle, C 0.026, drew brown). A slate
   takes the nearest of its material's own three ramps (slate, the moss's leaf, the ridge cap's clay:
-  `paint_slate_tone`), since the slate's lit step is near grey (the sun's yellow pull cancels its blue)
+  `paint_slate_tone`), since the slate's lit step is near gray (the sun's yellow pull cancels its blue)
   and turned 146 degrees to a modern row's peach paint it drew pink (`r1`). The manner shader's roofs with
   no record take the same threshold and slate choice.
 - **Pale and dark paints land.** `PAINT_VALUE` is 0.7 to 1.5 (was 0.82 to 1.22): the crystal spire's pale
   aqua is 1.45 times its role's lightness and drew a darker, more saturated azure. A tone the ratio lifts
   past `PAINT_KNEE` 0.8 rolls off toward white (`paint_turned`) instead of clipping.
-- **Not done.** The tulou: its paint is a light blue-grey (L0.58 C0.020 h249, the probe), the turn
-  already lands its middle there, and its near-flat ring sits in the lit step; Classic's dark grey-brown
+- **Not done.** The tulou: its paint is a light blue-gray (L0.58 C0.020 h249, the probe), the turn
+  already lands its middle there, and its near-flat ring sits in the lit step; Classic's dark gray-brown
   is Classic's own course shadows and warm ridge grade, not the paint. The crystal spire is still bluer
   than Classic's aqua (its shade step's blue pull turns with it). The ledges read crisp and thin up close.
 - **Cost.** No texture reads. Winter roofs: two more 2D noises a fragment on a steep face; the tile
@@ -2855,12 +2855,12 @@ Owner verdicts on the roof-polish frames, taken one by one (evidence:
 
 - **Tile banding calmer** (l55_tiles, "Banding too strong"): A3b's course shade is 0.08 (was stronger)
   over the lower half of each course, and the band's tone variant 0.05; the courses stay as a hint.
-- **Grey by saturation** (l55_flat: the trullo at the right edge went partly brown). `paint_grey(lab,
-  pick)` in `painter_structure_common.gdshaderinc`: a fixed kind (pick 0) is grey when its chroma is
-  under `PAINT_GREY_KIND` (0.028) times its lightness, not under a fixed chroma. The per-face paint
-  jitter is value-only, so a fixed chroma split one roof: its dark faces passed as grey and its light
-  ones turned to the brown ramp; by saturation all of them stay grey (probe: the trullo's paints
-  (0.267,0.251,0.216) and (0.188,0.173,0.149) are grey; every fixed-kind street roof paint measured
+- **Gray by saturation** (l55_flat: the trullo at the right edge went partly brown). `paint_gray(lab,
+  pick)` in `painter_structure_common.gdshaderinc`: a fixed kind (pick 0) is gray when its chroma is
+  under `PAINT_GRAY_KIND` (0.028) times its lightness, not under a fixed chroma. The per-face paint
+  jitter is value-only, so a fixed chroma split one roof: its dark faces passed as gray and its light
+  ones turned to the brown ramp; by saturation all of them stay gray (probe: the trullo's paints
+  (0.267,0.251,0.216) and (0.188,0.173,0.149) are gray; every fixed-kind street roof paint measured
   0.034 or more and still turns, unchanged).
 - **One bodied cap on steep roofs** (l48_round_w, "streaky and weird"): `painter_snow.gdshaderinc` drops
   the ledges (`SNOW_LEDGE_M`, `snow_steep`); `snow_cover_roof(snow, up, h, f)` lays one cap down from
@@ -2872,7 +2872,7 @@ Owner verdicts on the roof-polish frames, taken one by one (evidence:
   (`painter/buildings/street_snow.gd`) reads a wall layer's roof part back into manner roof records
   (up faces, joined into slopes by shared edges in one plane, the outline's sides named eave, ridge,
   hip or verge) and builds `PainterMannerSnow.build`'s blanket on a worker, a "StreetSnow" child of the
-  roof part drawn by the manner's snow material, no shadow. Neighbouring lots' verges side by side
+  roof part drawn by the manner's snow material, no shadow. Neighboring lots' verges side by side
   become hips (`_join_verges`). Built while the mood lays roof snow, freed when it stops.
   `PainterStreetSnow.bodied = false` is the A/B switch. Measured in the street test level: 4 blankets,
   20300 triangles; 3.5 to 56 ms a row on a worker.
@@ -2882,13 +2882,13 @@ Owner verdicts on the roof-polish frames, taken one by one (evidence:
   its straight middle stood out of the sagging roof as a pale lens on the townhouse.
 - **Not done.** A brown slit runs down the street snow under each chimney (the roof shows through the
   blanket there; `_join_verges` did not close it, so the slope's pieces around a chimney need a probe).
-  A thin pale hairline may remain on the townhouse's eave. Street lots of neighbouring streets overlap
+  A thin pale hairline may remain on the townhouse's eave. Street lots of neighboring streets overlap
   when two streets are placed closer than their lots reach (l51: the test jobs put streets 14 m apart and
   each side's lots reach 5.5 to 7 m); nothing stops it yet.
 - **Cost.** The steep cap is cheaper than the ledges (one noise for the sway against two ledge noises);
   the street blankets add their triangles above. Not timed on the lane.
 - Tests: `test_painter_street_snow.gd` (a gable's slopes and sides, a hip roof's hips and apex, a narrow
-  board and a flat roof, neighbouring lots' seam, a winter wall layer's blankets, grey by saturation);
+  board and a flat roof, neighboring lots' seam, a winter wall layer's blankets, gray by saturation);
   `test_painter_buildings.gd` (one bodied cap in both roof shaders).
 
 ## Roof round 4 (card painter-roof-round4, 2026-11-19; look-pending)
@@ -2937,8 +2937,8 @@ before/, probe/, after/).
 - **Steep caps of uneven drifts.** Owner on round 3's cap: "Rework". `snow_edge(up, f, n, seed)` (both
   structure shaders; one implementation) lowers or raises a steep face's edge per facet: a slow noise of
   the facet's facing (continuous round a cone, one value per face of a Taper roof), plus up to 0.3 of the
-  run on the side facing the sun (`foliage_sun`), plus two broken edge noises by facing and metres
-  along. Lit and shade facets now differ, and the roof's colour shows below a painted edge with its
+  run on the side facing the sun (`foliage_sun`), plus two broken edge noises by facing and meters
+  along. Lit and shade facets now differ, and the roof's color shows below a painted edge with its
   lip. Chosen from three in one probe (`probe/sheet_caps2.png`): a high cap with long tongues down the
   shade side read too close to the old one, a small cap with a drift band read as a stripe.
 - **The townhouse's eave trim.** The hand's sag moves a roof's eave 1 to 2 cm more than the cornice
@@ -2968,14 +2968,14 @@ backdrop, drawn only at the eye:
   outline with no seams; three soft-stepped values: underside, body, lit top). `eye_on` 0 skips all of
   it, so the table view draws the old maths; the cubemap pass never draws it, so reflections are the
   gradient's. No TIME, no per-frame uniform writes.
-- **Colours** (`PainterBackdrop.uniforms`, set by `PainterScene` at every take): aerial perspective in
+- **Colors** (`PainterBackdrop.uniforms`, set by `PainterScene` at every take): aerial perspective in
   the mood's air, mixed in OKLab from existing tones only (no new sheet roles or numbers): near range
   the ground 15 % into the haze at 0.9 of its lightness, middle 45 % into the haze and 20 % on toward
   the sky, far the haze 50 % toward the sky and 0.14 deeper, tree-line the leaf 12 % into the haze at
   0.78 lightness, sunlit tops the near range 40 % toward the sun; a cloud's lit top the horizon pulled
   toward the sun by 0.6 times the sun's energy, its underside the sky lifted 0.02, at 0.6 of its chroma
   plus 0.01, its hue turned 60 % toward the mood's `shade-hue`. Cloud cover follows the sky's chroma
-  (0.85 at chroma 0.02 or less, 0.5 at 0.08 or more): grimdark's and winter's grey skies cloud over.
+  (0.85 at chroma 0.02 or less, 0.5 at 0.08 or more): grimdark's and winter's gray skies cloud over.
 - **Shapes** (`EyeSky`, under Painted): the map's skyline from `StreetSkyLook` (the biome's ridge
   height, lattice period, angularity and crowns; its seed plus the map's), so maps differ
   (`EyeSky.painter_params`). `EyeSky` installs nothing under Painted: it sets `eye_on` and the skyline on
@@ -2987,7 +2987,7 @@ backdrop, drawn only at the eye:
   (`PAINTER_OWNS`); before this the Classic restore overwrote the painted sky.
 - **Frames**: `docs/research/2026-11-09-prototypes/compare/painter_final42_eye_backdrop/`
   (`sheet_eye_moods.png`: summer, winter, dusk, grimdark, autumn, Painted left and Classic right, a
-  late-sun turned view and the orbit view). Open: the summer far range at yaw 0 reads as a pale grey-blue
+  late-sun turned view and the orbit view). Open: the summer far range at yaw 0 reads as a pale gray-blue
   strip rather than a defined range; no GLB-map seed (a map without a document shares the default
   skyline); cost not timed (the backdrop runs only on sky pixels at the eye; two cloud-field
   evaluations of 18 circles each where clouds can be, three ranges below about 15 degrees).
@@ -3064,20 +3064,20 @@ and torture sheets, the score tables) and the card's handoff
   texel per height sample: the gradient of the band-limited heights (binomial [1 4 6 4 1] twice),
   its convexity, and the nearest steep face (the steepest one-sample step of the raw heights, the
   two axes as one gradient so a face reads the same along the grid and across it, softened), so a
-  sheer step under a metre keeps its rock face. A 4-fetch cubic read looked the same on the
+  sheer step under a meter keeps its rock face. A 4-fetch cubic read looked the same on the
   torture set, so the read is bilinear. A GLB map's ground keeps the mesh's normal. The skirt reads
   the same field (below, "The map edge").
 - **One rule for every edge the form makes.** `painter_ground.gdshader` reads the field at the
-  pixel's map point moved by a brush-scale noise (`EDGE_FREQ` 1.9 per metre, `EDGE_REACH` 0.5 m;
+  pixel's map point moved by a brush-scale noise (`EDGE_FREQ` 1.9 per meter, `EDGE_REACH` 0.5 m;
   asked at the 3D surface point so it does not streak down a face, its reach shrunk by the
   ground's tilt and a sheer step near) and takes the normal, the slope, the convexity and the
   steep face from that ONE read. The rock of a slope, the lip, the foot and the terminator are
   hard steps of it. A band-limited field has smooth contours, so a round form keeps a round rock
-  ring; the moved read gives every contour a brush's wobble of one size in metres. What it
+  ring; the moved read gives every contour a brush's wobble of one size in meters. What it
   replaced, and why: a role per whole mark broke a 7 m cone's ring into mark-sized chunks; a noise
-  added to the value moves a gentle form's edge by metres and a bank's by nothing; a step that is
+  added to the value moves a gentle form's edge by meters and a bank's by nothing; a step that is
   firm in value (+-0.03) is a blurred band on screen wherever the value turns slowly (the
-  purple-grey band under a bank's shade mass was the terminator on sand, whose shade colour is
+  purple-gray band under a bank's shade mass was the terminator on sand, whose shade color is
   the sheet's cool purple). Marks stop at the rock line (0.3), so the rock of a slope is the
   block-in's, and the lip and the foot are not drawn on a face itself (in the map a sheer face is
   under a texel deep: the convexity read on it flips with the texel grid).
@@ -3101,7 +3101,7 @@ and torture sheets, the score tables) and the card's handoff
   now only ground the sun does not reach is. The old facing fade of the cast shadow
   (`CLIFF_CAST_FACING`) is gone.
 - **The form's aspect: a lit and a shaded side** (card look-relief, 2026-11-30; ON, `relief_on` 1,
-  look-pending). Between the lit colour and the terminator, `light()` reads the LANDFORM's normal
+  look-pending). Between the lit color and the terminator, `light()` reads the LANDFORM's normal
   along the sun's bearing. The landform is `GroundFormMap` (`utils/terrain/ground_form_map.gd`): the
   SLOPE of the document's heights at two landform scales, one RGBAH texel per about 4 m (`TEXEL_M`)
   over the same square of the map as the shading field, so the shader reads both with one UV and
@@ -3120,14 +3120,14 @@ and torture sheets, the score tables) and the card's handoff
   a bank or riser still read; varying `f_form`: the gradient and how far a steep face takes its own
   normal); on a face steeper than about `RELIEF_STEEP` the pixel's own normal takes over where the
   landform falls the same way (a riser, a gorge wall), graded over `RELIEF_OWN_W` of slope, never in a
-  hollow the landform does not see. Where the fine slope is steeper than the coarse (a bank of a metre
+  hollow the landform does not see. Where the fine slope is steeper than the coarse (a bank of a meter
   or two) the fine weighs up to `RELIEF_FINE_BANK` 0.75. Graded from `RELIEF_T0` 0.01 to `RELIEF_T1`
   0.06 (the sine of the landform's slope along the bearing). A side facing the sun takes a HUE step (`RELIEF_WARM` 1.22,
   1.06, 0.72; orange-gold `RELIEF_WARM_LOW` at a low sun) at a pinned value lift (`RELIEF_LIFT` +10%,
   +16% at a low sun), so lit grass glows rather than washes out; a side facing away goes to a half-tone:
-  `RELIEF_HUE` 0.55 of the way to the shade's own colour cooled toward blue-violet (`RELIEF_COOL`), its
+  `RELIEF_HUE` 0.55 of the way to the shade's own color cooled toward blue-violet (`RELIEF_COOL`), its
   chroma raised by `RELIEF_SAT` 1.3, at a value `RELIEF_HALF` 0.5 (0.6 at a low sun) of the way from the
-  lit one. Round 1 mixed the two colours (a tan rock went dusty grey-mauve), and the shade's whole hue
+  lit one. Round 1 mixed the two colors (a tan rock went dusty gray-mauve), and the shade's whole hue
   lifted turned a grass slope cyan (round 2's half-size look). The strength grows as the sun drops
   (`RELIEF_LOW_Y`: from about 50 degrees to 15). On ground that is not rock (`1 - f_rock`: grass, a
   grassy bank, a shore) both steps grow (round 3): by `RELIEF_GAIN` 0.4 near and `RELIEF_GAIN_FAR` 1.0
@@ -3167,9 +3167,9 @@ and torture sheets, the score tables) and the card's handoff
   and drops the other; main's wash or none is the owner's call. (3) In the sun the relief takes the
   place of the cliff's lit lip (`f_lip`): the lip's lift and gold under the relief's steps were the lime
   rim along a grass crest and the acid strip above the hilltop riser at dusk. (4) Bare ground (rock, or
-  red over green in its lit colour, `RELIEF_BARE` 0.02 to 0.12) takes rock's family: the sienna noon
+  red over green in its lit color, `RELIEF_BARE` 0.02 to 0.12) takes rock's family: the sienna noon
   half-tone and no teal at noon (a riser's dirt lobe was dusty rose-taupe), and on a crest (`f_lip`)
-  the amber dusk lift (the path's edge was an orange rim; held on every warm lit colour, it turned the
+  the amber dusk lift (the path's edge was an orange rim; held on every warm lit color, it turned the
   golden plateau mustard). Left: the hilltop top's
   shade plane in `h_riser_noon` is real gentle fall (the fine landform and the pixel's own slope both
   follow it), and its soft edge is the `RELIEF_T0`..`RELIEF_T1` window; narrowing that changes every
@@ -3186,15 +3186,15 @@ and torture sheets, the score tables) and the card's handoff
 - **The shore in steps** (same card, its bold probe, picked over the shore's one tone). On the shore
   role the wet line (`water_weights.a`) past `SHORE_WASH_AT` paints a washed pale band by the water
   (the wet band then darkens the strip nearest it), and the rest of the shore falls in broad lobes
-  (`SHORE_LOBE_FREQ` 0.4 per metre, soft-edged) of bleached and of golden sand: two or three values,
+  (`SHORE_LOBE_FREQ` 0.4 per meter, soft-edged) of bleached and of golden sand: two or three values,
   each edge a brush's. Only where the water's own shore lies (the dressing's shore channel,
   `water_weights.g`, which ends where the bank rises) and fading out on slopes past `SHORE_STEEP`
   0.2, so a painted sand far from water, a high bank or a cliff keeps its one tone. The golden lobe
-  lifts red over blue and never darkens (a darker warm lobe read as grey-brown dirt on the flats).
+  lifts red over blue and never darkens (a darker warm lobe read as gray-brown dirt on the flats).
   `shore_steps` (default 1.5) is the strength: round 3 found 1 too timid at zoom 9 and 2 too strong.
   GPU (in-run ABBA, steps 0 against 1.5): about +0.03 ms on a forest map with water at home zoom.
 - **The foot and the lip.** The foot is drawn only on the rock role (a face's own lower rim) and
-  not into the shade colour: on sand it was a lone lilac lens under a shade mass, on grass a dark
+  not into the shade color: on sand it was a lone lilac lens under a shade mass, on grass a dark
   squiggle. The lip stays, lit and in shade (a crest's edge).
 - **Two shade values on a cliff.** Rock whose raw steepness (the field's a) is under `UP_STEEP`
   0.3 (a ledge's top inside a cliff's reach) takes `SHADE_SKY`, a step lighter and cooler than the
@@ -3203,7 +3203,7 @@ and torture sheets, the score tables) and the card's handoff
   owner's two views this second value changes almost nothing (their ledges are not level in the
   field); the ledge on the falls view reads again because of the terminator.
 - **The block-in's tone steps have brush edges.** The five-step variant of two very slow noises
-  (its contours near straight for metres: the ruled diagonals across a bank, gone with
+  (its contours near straight for meters: the ruled diagonals across a bank, gone with
   `patches = 0`) is read at the pixel's point moved by the same brush wobble as the form's edges.
 - **Rocks and logs (kind 2)** are shaded by form alone: `painter_solid` asks the shadow map from a
   shell around the asset (`LIGHT_VERTEX` moved out from its middle, never downward, by half its
@@ -3213,14 +3213,14 @@ and torture sheets, the score tables) and the card's handoff
   face's mixed 0.6 to the normal of the spheroid of the asset's box, only near that spheroid's
   surface (a stone inside a scatter keeps its faces); in a cast shadow a rock keeps the bushes'
   half step, so its planes still read. The earlier fade of the cast shadow by facing is gone.
-- **A rock's planes and its shade colour** (card painter-ground-rocks-finish). The form's turn
+- **A rock's planes and its shade color** (card painter-ground-rocks-finish). The form's turn
   decides only what is in SHADE (one firm curve); what is LIT or MIDDLE on the sunward side is
   decided a plane at a time (`solid_plane()`, `SELECTOR_SOLID`, set by `painter_solid` only): the
   directions round the rock are cut into about twenty cells (a jittered Voronoi lattice on the
   sphere of the form's normals, `SOLID_PLANES`, each rock its own) and a cell is lit as its one
   direction. A rock under 0.6 m of half size keeps its mesh's faces as its planes (a stone is two
   or three of them), from 1.2 m the lattice's alone (a boulder's triangles drew stair steps). The
-  shade keeps `solid_pull` of the ramp's pull, the rest the rock's own colour at the shade's value:
+  shade keeps `solid_pull` of the ramp's pull, the rest the rock's own color at the shade's value:
   `PainterPlantTone` sets it half way between 1 and the sheet's `cliff-pull` (wood: 1), since the
   full pull made a boulder's shade side the most saturated mass of a frame. Limits seen: the
   planes show where a boulder's lit side meets its middle step (a low or a side sun); a boulder
@@ -3228,7 +3228,7 @@ and torture sheets, the score tables) and the card's handoff
 - **Contact pool, seam and wet band have pixel-wide edges** (same card). The pool and the seam
   were a 0.1 step of the occlusion field and the wet band a 0.14 step of the wet line: where the
   field falls slowly (round a group of stones, along a stream seen close) that was a soft-edged
-  dark block or a soft edge a tenth of a metre wide, the only soft tonal edges of the ground. Now
+  dark block or a soft edge a tenth of a meter wide, the only soft tonal edges of the ground. Now
   each step is as wide as a pixel or two, at most what it was. The pool and the seam are also not
   drawn on a sheer face (`role_slope` 0.55 or more), since the field is a plan view.
 - **A rock's planes carry three lit values and two shade values** (card painter-rocks-forms,
@@ -3238,16 +3238,16 @@ and torture sheets, the score tables) and the card's handoff
   four cells and four hashes a pixel where the lattice in space took eight cells and twenty-four;
   `SOLID_PLANES` 2.2 cells a unit, about twenty planes a rock), turned by the rock's own angle
   (`v_turn`, from the vertex stage), and skipped by a branch on a rock under 0.6 m of half size.
-  A plane takes its cell's hash as its colour variant (the per-pixel variant noise of solids is
-  gone), so a plane is one flat colour. On the sunward side a plane is LIGHT where it faces the
+  A plane takes its cell's hash as its color variant (the per-pixel variant noise of solids is
+  gone), so a plane is one flat color. On the sunward side a plane is LIGHT where it faces the
   sun within 45 degrees (`SOLID_LIGHT` 0.7 of N.L), HALF-LIGHT from the sheet's `tone-hi`
   (`SOLID_HALF_T` 0.7 on the ramp), MIDDLE below: a boulder lit all over has a top and sides at
   every sun height. In shade, the form's own or a shadow cast on it, a plane that faces up
   (`SOLID_UP` 0.6) takes the sky's step (`SOLID_SKY`, lighter and cooler), the others the shade
-  colour: two values, so a shaded boulder has a top. The bushes' half step toward the sun inside
+  color: two values, so a shaded boulder has a top. The bushes' half step toward the sun inside
   a cast shadow no longer applies to solids. The form's turn is still the shade's one firm edge.
   Seen and left: a soft darker smudge on a boulder's lit front where its own shadow's penumbra
-  reaches the shell the shadow map is asked from (the cast colour is now the full shade, so a
+  reaches the shell the shadow map is asked from (the cast color is now the full shade, so a
   partial cast shows more than it did), and the foot's soft darkening (`base_dark`) on a large
   flat plane. Logs (kind 2 too) were not captured.
 - **A solid's contact marks are per body, at the height of its foot** (same card).
@@ -3275,7 +3275,7 @@ and torture sheets, the score tables) and the card's handoff
   0.5 of the smaller's area) is part of it, and a mark's vertical reach is half the body's height
   plus its seam's reach (the body's width is no longer added): a stone 0.4 m across shows its
   mark within about 0.2 m of its foot's height. On the falls' cliff the mark is a small dark
-  patch at the stones, about the group's width, with a short tongue (under half a metre on
+  patch at the stones, about the group's width, with a short tongue (under half a meter on
   screen) below the lowest stone; the wall below is clean. Stones that nearly touch still share
   one patch: three separate marks need more than the field's 0.25 m.
   Cost: the pool and the seam of a body are written in one pass (`_boxes`), over the turned
@@ -3442,12 +3442,12 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
     by the boulder); the dab arm moved the same oval further and cost 13 ms of dab building for 44
     trees. Without it the cast shadow grounds the tree; the forest's shade under the canopy loses
     a few deeper pockets (a little depth, judged worth the cleaner shade). Main's seam disc read as
-    a grey plate round the foot in the lit grass at 14 h and 18 h; the new trunk mark is small (a
+    a gray plate round the foot in the lit grass at 14 h and 18 h; the new trunk mark is small (a
     third of a trunk), so the foot is grounded by the trunk's own cast shadow, as a boulder's is.
     Winter's heaped snow at the foot is unchanged. Field bake (44 trees, 5 test views, whole):
     9.2 to 9.5 ms on main, 4.5 to 4.9 ms now (114 marks against 202); dabs 1.0 ms to 1.5 ms (133
     sites against 89). Verdict captures (round 2, `trunks_main_build.png`, main | build): at zoom
-    16 the forest edge and the orchard read the same; close, main's seam is a translucent grey disc
+    16 the forest edge and the orchard read the same; close, main's seam is a translucent gray disc
     round the foot (in the lit grass, on a slope's flank, and plainly a stain on winter snow) where
     the build's foot is grounded by its own cast shadow, as a boulder's is. The trunk's mark itself
     hardly shows: its away third lies inside that shadow. So the mark was left at the rule, not
@@ -3579,7 +3579,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
       three harmonics. `PainterSites.outline()` takes the section at the height where this stone
       meets this ground, turned and scaled as the stone is; under an upright stone on sloped
       ground the first harmonic takes the tilt (uphill the ground cuts the stone higher: the
-      radius there is the higher section's). An outline is 12 floats (the foot's centre, its
+      radius there is the higher section's). An outline is 12 floats (the foot's center, its
       mean radius, the stone's radius, the harmonics), three texels of `dab_lobes`; it is made
       again when the ground under the stone is edited.
     - *The shape* (`dab_value()`; `PainterSites.value()` is its copy): the foot `DAB_SLIVER` 5 %
@@ -3594,7 +3594,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
       `test_a_dab_shows_a_third_of_a_stone_away_from_the_sun_and_a_sliver_elsewhere` checks the
       rule at four sizes, eight sun directions and two sun heights.
     - *The patch is cut to what the mark can reach* (`PainterSites.append_dab`): the terrain's
-      surface inside the square `reach(outline)` round the foot's centre (the furthest outline
+      surface inside the square `reach(outline)` round the foot's center (the furthest outline
       whatever the sun, the edge's wobble and `MARGIN_M` 0.03 m), not whole cells. Each cell's
       piece of the square is split along the cell's own diagonal and each part lies on its
       triangle's plane, so the patch is coplanar with the ground everywhere (tested on ground
@@ -3654,7 +3654,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
     terrain's own triangles: the grid samples within the dab's reach of the stone (2 radii plus
     0.06 m), triangulated as `TerrainMeshBuilder` does, 4 mm up. (The
     first build, a fan per lobe with its vertices on the ground, dipped under every lip it
-    crossed: a 0.3 to 0.8 m triangle on a 0.25 m heightfield sinks centimetres below a convex
+    crossed: a 0.3 to 0.8 m triangle on a 0.25 m heightfield sinks centimeters below a convex
     crease, and the marks were torn into shards: handoff, "Dead end".)
   - *The shape, before the finish round,* was not in the triangles either: `dab_value()` worked
     it out per pixel from three lobes (a lobe: its middle, its radius, the turn of its
@@ -3890,7 +3890,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   (collect 1.5 to 2.5, bake 1.2 to 2.9, upload 0.9 to 2.2: both textures go up when stones and
   boxes move together, about 1 ms more than main's one; main's rebuild at a stroke's end 3.9, and
   the build's rebuild at the stroke's end was not read out on its own); whole bake 22 ms at 583 marks (main's 313 footprints 24 ms).
-- **A form ends within a few metres of the border.** The skirt's mesh is the border's profile
+- **A form ends within a few meters of the border.** The skirt's mesh is the border's profile
   pushed straight out for 24 m, so since the skirt took the field's shade a wall, a shade mass or
   a lip ran on as a ruled bar (10 m of rock wall on the +x slope; a rectangular shade block
   between the +z slope's walls at 17.5 h). The mesh is shared with Classic and with what stands on
@@ -3902,7 +3902,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   so a wall narrows toward its steepest line and closes. Not built: relaxing the skirt's heights
   toward the base level, or low-passing the border's profile with distance (both change the
   shared mesh and need it keyed by the look).
-  What the sheet shows (`item3_skirt_out_third__...png`, views centred past the border, 6.5 h and
+  What the sheet shows (`item3_skirt_out_third__...png`, views centered past the border, 6.5 h and
   17.5 h, main | build): the +x wall ends about 3 m out instead of running 10 m; the +z walls
   taper to points; the +z mound's shade is a short round lobe instead of a 6 m column, and the
   detached shade island at 17.5 h is gone. Still visible: the +x wall's end is a blunt, nearly
@@ -3936,7 +3936,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   wall's own shadow on the skirt, which outlives the form once the form stops being drawn. The
   detached fleck off the +x wall came from the end distance varying by the pixel's own noise, so
   the drawn set was not monotone along an outward line. Built: the end's variation is read at the
-  BORDER point (`SKIRT_END_FREQ` 0.9 per metre along the border), so every outward line has one
+  BORDER point (`SKIRT_END_FREQ` 0.9 per meter along the border), so every outward line has one
   end and no fleck can stand detached; and where the border carries a form (raised, or steep
   within `SKIRT_NEAR_M` 0.8 m along the border: two more field reads on skirt pixels) the cast
   step is taken down as the form stops being drawn (`cast_end`, through the `f_cut` varying). A
@@ -3978,7 +3978,7 @@ Evidence: `docs/research/2026-11-09-prototypes/compare/painter_final117_terrain_
   `r3_candidates_a__...png`, `r3_candidates_b__...png`, `r3_followup__...png`). All remove the hatch on
   ground edges, the boulder and the ridge; none is free of an artifact main lacks:
   - A, blur 0.75: soft hatched beads on both cliffs at 6.5 h, a hatched column on the rock cliff, a
-    main-like hatched patch left of the fall, a faint grey tuft line on the cottage wall.
+    main-like hatched patch left of the fall, a faint gray tuft line on the cottage wall.
   - B, the engine's slope-scaled normal offset (`shadow_normal_bias`, k 1 to 4) at blur 0.5: firm
     dark beads on the cliffs, dark patches on the ridge crest, crisp blade lines on the wall; k 4
     thins the beads but removes real shade (a rock's cast shadow disappears).
@@ -3997,11 +3997,11 @@ bank carved it (only where the carve lowered the ground) and the ground before t
 `grid_carve()` (shaders/ground_grid.gdshaderinc). `gorge_wall()` in painter_ground_body takes rock
 pixels there by how deep the river cut (0.5 to 1 m: nothing to whole): the planes stay, turned from
 the riser's ochre half way toward a warm rose-violet stone (so the warm highlights stay; card
-river-blemish warmed it from 65 % toward a grey-lavender, which read flat next to the risers), a
+river-blemish warmed it from 65 % toward a gray-lavender, which read flat next to the risers), a
 lifted luminous violet shade, a teal wet band about 0.5 m over the water (the stone's value in a
 teal hue: a multiply on the warm stone read olive mud) and moss tongues hanging from the rim
-(the grass colour where the face is within a noise-driven length below the ground's old height).
-The bed under the water (more than 0.1 m under the level: a forming fall's face) keeps its colour.
+(the grass color where the face is within a noise-driven length below the ground's old height).
+The bed under the water (more than 0.1 m under the level: a forming fall's face) keeps its color.
 Only on the grid path (the terraforming core's ground); chunks and GLB maps are unchanged.
 
 ### A snapped fall's carve arrives with its water (card river-snapground, 2026-12-09; look-pending)
@@ -4032,7 +4032,7 @@ the reveal above (the shade field held to the ground before the stroke, `shade_p
 ## Earth banks (card look-banks, 2026-11-30; look-pending)
 
 The cut and the fill a graded path makes paint as warm earth, not as the rock role's slab: a path
-cut steep enough to be rock (the role's slope past 0.3) takes the earth role (7) and its own colour
+cut steep enough to be rock (the role's slope past 0.3) takes the earth role (7) and its own color
 after the rock block (`painter_ground_body.gdshaderinc`, the `bank_on` test and the block after the
 planes).
 
@@ -4098,7 +4098,7 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
 
 - Valley air: an amount k on an exponential height profile from the lowest ground (MapViewFit's
   range) up VALLEY_TOP (0.4) of the ground's spread, at least 1.75 m (`PainterScene.valley_fog`), k at the floor being
-  the sheet's `valley-air-amount`. In OKLab it is a glaze, not a fog: the air's colour
+  the sheet's `valley-air-amount`. In OKLab it is a glaze, not a fog: the air's color
   (`valley-air`) is added onto the ground's own at k * warmth (1.2) * rel (rel = L / L_air), so the
   ground keeps its chroma, and L is lifted by min(k * glow (1.6), 1) * (L_air - L) * rel^2, so lit
   faces glow and the shade keeps its value. An authored height fog (the Sky card's Fog row) switches
@@ -4133,8 +4133,8 @@ over the hollow, a lighter stripe at dusk, a lilac pond), which is gone with the
   (strength 1.75, share 0.05 over a 1.5 m spread) the cap took the lemon pixels (OKLab C over 0.17,
   hue 80 to 120) from 6320 to 3 and the patch's C p90 from 0.171 to 0.158, against the meadow's
   0.148 to 0.152, and left the meadow's boxes and the home view's boxes exactly as they were (0.14
-  and under began to grey the meadow). Lowering the gold's height amount instead (a soft ceiling)
-  greyed the meadow as much as the patch, since the meadow sits near the floor of a flat map too.
+  and under began to gray the meadow). Lowering the gold's height amount instead (a soft ceiling)
+  grayed the meadow as much as the patch, since the meadow sits near the floor of a flat map too.
 - The relief (card valley-air-calm, 2026-12-03; look-pending): modes 1 to 4 divide the height share
   out (kn = k / share), so the lowest ground took the full strength once the spread passed 0.5 m, and
   one 6.5 m hill raised on a flat map re-toned the whole meadow (owner: "way too much"). The strength
@@ -4182,7 +4182,7 @@ take, places it over the map at each fit (`place()`) and draws the hour at each 
   0.28 m across since look-atmosphere-2, the owner's "smaller"), lit by the sun alone, drifting down
   the wind in patches; the sheet's `mote-amount` (0 to 1) is the share shown.
 - Mist: 18 flat ribbons over the 40 lowest hits of a 28 x 28 ground ray grid, 0.35 m over the first
-  surface (the probe's own placement and random draws), `painter_mist_probe.gdshader`. Colour: the
+  surface (the probe's own placement and random draws), `painter_mist_probe.gdshader`. Color: the
   hour's haze lifted 0.55 to white, then 0.6 on to cream (1, 0.97, 0.86). Opacity: `mist-amount`
   before noon, `dusk-mist-amount` after (0 to 0.8), times 0.5 / 0.64.
 - Edges (look-atmosphere-2, board items 123 and 124): the ribbons rise `EDGE_RISE` 0.5 m and feather
@@ -4190,7 +4190,7 @@ take, places it over the map at each fit (`place()`) and draws the hour at each 
   onto the bank"; the flat ribbon's bank cut and the switch are gone), and draw at render priority
   `MIST_PRIORITY` 1, after the water: the water is one transparent instance per 32-cell tile, sorted
   against the one ribbon MultiMesh, so at priority 0 each tile nearer the camera than the ribbons'
-  centre drew over them and cut the mist in a straight line at its seam (the owner's "sharp edges").
+  center drew over them and cut the mist in a straight line at its seam (the owner's "sharp edges").
   Probe dir `main` puts main's 56379bf7 values back for an in-run A/B. Life round 10's other mist designs (a FogVolume per water, mist painted into the water and ground
   shaders, round 9's wisps) were removed at merge prep.
 - Switches for render jobs: `PainterLife.enabled` (probe dir `glife`) and `clock_override` (film).

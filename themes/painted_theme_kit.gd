@@ -2,7 +2,7 @@
 extends ProgrammaticTheme
 
 ## The pieces the Painted Table themes are built from: size tokens, fonts, StyleBoxFlat
-## helpers and the small icons drawn from role colours. painted_theme_controls.gd and
+## helpers and the small icons drawn from role colors. painted_theme_controls.gd and
 ## painted_theme_base.gd define the controls with these; the two leaves (paper_theme.gd,
 ## glass_theme.gd) only pick a role map from ThemeColors and a save path. Sizes are 1080p
 ## virtual px (docs/UI_TASTE.md T1, S1, S6).
@@ -83,10 +83,10 @@ const CONTROL_PAD_V := 10
 ## Each size's line box in px, kept from the UI mix's first face so every layout kept its heights
 ## when the type moved to Urbanist (whose natural lines are about 1 px shorter at the body
 ## sizes). Every face's spacing_top and spacing_bottom are set to fill this box with its
-## capitals centred in it (face()).
+## capitals centered in it (face()).
 const LINE_BOX := {14: 18, 16: 21, 22: 27, 32: 41}
 ## Cap heights in em, from each font's OS/2 table: Urbanist 700 of 1000 (its drawn H measures
-## 0.71 at 200 px), Inter 1490 of 2048. Pebble.CAP and SeatDisc.CAP centre their words by the
+## 0.71 at 200 px), Inter 1490 of 2048. Pebble.CAP and SeatDisc.CAP center their words by the
 ## same height (test_painted_theme checks they agree).
 const CAP_URBANIST := 0.70
 const CAP_INTER := 0.727
@@ -130,7 +130,7 @@ func use_roles(role_map: Dictionary, glass: bool) -> void:
 	on_glass = glass
 
 
-## The colour `role` maps to in this theme.
+## The color `role` maps to in this theme.
 func c(role: StringName) -> Color:
 	return roles[role]
 
@@ -154,7 +154,7 @@ func build_fonts() -> void:
 	font_code.spacing_glyph = 1
 
 
-## `file` at weight `wght`, its line filling LINE_BOX[size] with its capitals centred in it
+## `file` at weight `wght`, its line filling LINE_BOX[size] with its capitals centered in it
 ## (the cap height from the font's own table, CAP_URBANIST or CAP_INTER). Inter takes tnum.
 func face(file: FontFile, wght: float, size: int) -> FontVariation:
 	var font := FontVariation.new()
@@ -312,7 +312,7 @@ func hollow(rest: Dictionary) -> Dictionary:
 	return off
 
 
-## An icon `width` x `height` px drawn from SVG `body` markup at 1x. Colours come in through
+## An icon `width` x `height` px drawn from SVG `body` markup at 1x. Colors come in through
 ## paint(), so each theme draws its own switch, check and knob from its roles.
 func svg_icon(width: int, height: int, body: String) -> ImageTexture:
 	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d">%s</svg>'

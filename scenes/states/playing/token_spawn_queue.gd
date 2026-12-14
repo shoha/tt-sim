@@ -21,7 +21,7 @@ extends RefCounted
 ## held at near-zero scale (BoardToken.hold_for_pop_in) and runs the beats once the load is done,
 ## so they play on the revealed table and not behind the loading sheet; each pop is a job on this
 ## queue, so a beat of hundreds of tokens still costs at most the frame budget a frame. Linear
-## mode (pop_in_doubling off, the 2026-11-08 behaviour): pop_in_delay staggers tokens
+## mode (pop_in_doubling off, the 2026-11-08 behavior): pop_in_delay staggers tokens
 ## POP_IN_STEP_S apart but fits the cascade in POP_IN_SPAN_S, timed from the first token built.
 
 ## Emitted when the last queued job has run.

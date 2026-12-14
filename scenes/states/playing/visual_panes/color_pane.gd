@@ -1,7 +1,7 @@
 class_name ColorPane
 extends LevelEditPane
 
-## Tone and colour grading: exposure, brightness, contrast, saturation, glow,
+## Tone and color grading: exposure, brightness, contrast, saturation, glow,
 ## and (advanced) tonemap mode, white point, glow strength, bloom. Every
 ## control is an environment override on the shared EnvironmentEditModel; the
 ## Sky pane writes those overrides into the state on Save. This pane
@@ -21,7 +21,7 @@ const TONEMAP_MODES := {
 const ROWS := [
 	["Brightness", "tonemap_exposure", 0.1, 4.0, 0.01, true, false, "Darker", "Brighter"],
 	["Contrast", "adjustment_contrast", 0.1, 3.0, 0.01, false, true, "Flat", "Punchy"],
-	["Saturation", "adjustment_saturation", 0.0, 3.0, 0.01, false, true, "Grey", "Vivid"],
+	["Saturation", "adjustment_saturation", 0.0, 3.0, 0.01, false, true, "Gray", "Vivid"],
 ]
 const ADVANCED_ROWS := [
 	["Fine brightness", "adjustment_brightness", 0.1, 3.0, 0.01, false, true, "Darker", "Brighter"],

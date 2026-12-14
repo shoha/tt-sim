@@ -9,7 +9,7 @@ render_mode cull_disabled, diffuse_lambert, specular_disabled;
  * lighting"): grass cards, sprig clumps and litter (the wind category "grass", flowers
  * excepted) draw on this instead of wind_foliage_no_aa.gdshader. Lambert with no specular lobe,
  * no ORM or normal map fetch, no backlight and none of the canopy fades' inputs; the sun, its
- * cast shadow, the ambient, the base darkening, the ground look's tuft colour and the eye
+ * cast shadow, the ambient, the base darkening, the ground look's tuft color and the eye
  * view's near grass are kept. A card's normals all point up, so the dropped terms gave it
  * nothing to show: 0.27 ms less GPU at home and 0.52 ms at zoom 20 on a filled 320 ft map.
  *

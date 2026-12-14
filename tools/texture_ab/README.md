@@ -26,7 +26,7 @@ Tools (headless runs need no lane; the render and sheet steps do):
   the `.ttimg` files in the user cache from the candidate's pixels (same hash folder, so the game
   takes them as cache hits), and the render job captures home and zoom 4 of the same seeded map.
   One render run per arm, `--out render_jobs/textures_<arm> --full`.
-- `sheet.gd`: windowed; assembles labelled 1:1 crops of the arms' captures into one JPG, plus the
+- `sheet.gd`: windowed; assembles labeled 1:1 crops of the arms' captures into one JPG, plus the
   amplified difference from the reference arm and the whole-frame difference numbers.
 - `texture_sheet.gd`: windowed; the worst case, the baked texture itself at 1:1 texels, PNG against
   the lossy candidates with the amplified difference.

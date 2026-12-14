@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Pictures of library surface maps (card coldopen): a Paint swatch and a biome picture's ground
-## colour come from the map's decoded file (SurfaceStore.picture_image), never from a bake, so a
+## color come from the map's decoded file (SurfaceStore.picture_image), never from a bake, so a
 ## picture neither queues nor waits for the 200 ms compression a cold albedo costs. They match the
 ## pictures the baked map made within the compression's error; the swatches warmed on workers are
 ## the ones palette_thumbnail makes on the main thread; the new-map dialog starts baking its
@@ -13,8 +13,8 @@ const SWATCH_PX := 52
 ## picture, in 8-bit levels: BC7's error after the 1024 -> 52 px Lanczos. Measured over all 39
 ## core albedos (card coldopen, 2026-11-09): 26 at most 1, 12 at most 2, one 3.
 const MAX_SWATCH_LEVELS := 4
-## The most one channel of an albedo's mean colour may move (0..1): measured at most 0.00196 (half
-## a level), and the biome pictures' lifted ground colours at most 0.00202.
+## The most one channel of an albedo's mean color may move (0..1): measured at most 0.00196 (half
+## a level), and the biome pictures' lifted ground colors at most 0.00202.
 const MAX_MEAN_DIFF := 0.003
 
 var _saved_cache_root := ""

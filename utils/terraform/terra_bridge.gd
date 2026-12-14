@@ -58,7 +58,7 @@ extends RefCounted
 ## levels, _hide_wet; round 5: waiting for the water, a tree standing in the channel cast a hard
 ## teal shadow on the carve for half a second), and step() shows the ones
 ## the regeneration kept once the conversion, the water editor's landing and the scatter's
-## regeneration are all done (_show_hidden). `hide_wet` false is the old behaviour.
+## regeneration are all done (_show_hidden). `hide_wet` false is the old behavior.
 ##
 ## The bed under new water (round 5; the critic on round 4: the first water sat on uncut lawn, since
 ## the ground draws its bed and shore from the document's wet dressing, which the water editor
@@ -547,7 +547,7 @@ static func doc_rect(derive_rect: Rect2i) -> Rect2i:
 
 
 ## Gives a new map's document a terrain section (switch on; NewMapBuild, on its worker): one
-## plane at the document's centre height, derived in full, and the whole height array and the
+## plane at the document's center height, derived in full, and the whole height array and the
 ## water (none: the plane holds no water primitive) swapped for the derive's before any terrain
 ## is built, with the derived record made so the load's check matches. Until card
 ## terraform-p2-landforms the landform's own heights and water are not carried over (its other
@@ -556,8 +556,8 @@ static func seed_new_map(doc: MapDocument) -> bool:
 	if doc == null or doc.heights.is_empty() or not TerraCore.native_available():
 		return false
 	var terra := TerraDoc.new()
-	var centre := (doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2
-	terra.add(TerraCore.PLANE, PackedFloat32Array([doc.heights[centre], 0.0, 0.0]))
+	var center := (doc.samples_z() / 2) * doc.samples_x() + doc.samples_x() / 2
+	terra.add(TerraCore.PLANE, PackedFloat32Array([doc.heights[center], 0.0, 0.0]))
 	var derive := TerraCache.derive_for(terra, doc)
 	if derive == null:
 		return false

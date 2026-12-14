@@ -335,10 +335,10 @@ func test_the_active_tool_has_a_chip_not_only_a_stripe() -> void:
 	assert_gt(chip.size.x, 40.0, "the chip spans the item")
 	assert_almost_eq(chip.size.y, AuthoringChrome.RAIL_ITEM_SIZE, 0.01)
 	var item: Control = panel._rail._buttons[AuthoringPanel.TOOL_SCULPT]
-	var centre: Vector2 = (
+	var center: Vector2 = (
 		panel._rail.get_global_transform().affine_inverse() * item.get_global_rect().get_center()
 	)
-	assert_true(chip.has_point(centre), "it sits behind the icon")
+	assert_true(chip.has_point(center), "it sits behind the icon")
 
 
 func test_the_longest_help_has_a_two_line_lead_and_the_rest_behind_more() -> void:
@@ -375,7 +375,7 @@ func test_place_tiles_name_species_by_picture_and_the_biome_rows_read_in_ink() -
 	)
 	assert_gt(foldouts.size(), 0)
 	for foldout: Foldout in foldouts:
-		assert_eq(foldout.title_variation, &"FoldoutTitle", "ink, not the soft grey")
+		assert_eq(foldout.title_variation, &"FoldoutTitle", "ink, not the soft gray")
 		assert_lte(foldout.title.split(" ").size(), 2, "the same short name as the Biome tile")
 
 

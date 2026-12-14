@@ -1,21 +1,21 @@
 // The soft and small parts a player adds to a building (StructureOrnaments): ivy and flower-box
 // foliage, awning and banner cloth, a vane's metal, the small wooden parts of a sign. Each keeps the
-// colour procgen painted into its vertices (a stripe, a jewel tone, a leaf green) and takes the
+// color procgen painted into its vertices (a stripe, a jewel tone, a leaf green) and takes the
 // suite's painterly light (structure_painterly.gdshaderinc): a warm lit side, a soft cool shade, a
 // faint rim. Seen from both sides, since a leaf, a pennant and an awning are single sheets. COLOR.a
-// is the height above the building's foot in sixteenths of a metre (StructurePaint), which cools
-// and darkens the first half metre the way a wall's foot is, so ivy sits in the ground.
+// is the height above the building's foot in sixteenths of a meter (StructurePaint), which cools
+// and darkens the first half meter the way a wall's foot is, so ivy sits in the ground.
 shader_type spatial;
 render_mode specular_disabled, diffuse_burley, cull_disabled;
 
-// A slow sideways sway of the whole piece, metres (a treehouse crown); 0 keeps a part still.
+// A slow sideways sway of the whole piece, meters (a treehouse crown); 0 keeps a part still.
 #define S_SWAY
 uniform float sway : hint_range(0.0, 0.3) = 0.0;
 
 // Cloth in the wind (topic wind_c): banner, pennant and awning cloth lean downwind and flutter in the
 // gusts. The Wind autoload publishes the three global vec4s (autoloads/wind.gd); the gust field below
 // mirrors wind_foliage_include.gdshaderinc's wind_gust_field term for term. The per-vertex reach comes
-// from StructureCloth in the second UV set: x the metres from the cloth's attachment, grown with the
+// from StructureCloth in the second UV set: x the meters from the cloth's attachment, grown with the
 // distance (0 at the pole side or the wall, the free edge or hem biggest), y how far the piece leans
 // downwind (a pennant 1, a hanging banner 0.6, an awning 0 and a flap instead). Every displacement is a
 // function of the world position and the weight alone (never the normal), so the two faces of a sheet
@@ -41,7 +41,7 @@ float s_gust_field(vec2 world_xz) {
 // to the free edge, across the wind and up and down, and the sheet's normal is tilted by the wave's
 // slope so the folds catch the light (a flat normal made a pennant read as a stiff paper triangle,
 // owner 2026-10-31). `normal` is the vertex normal in the mesh's frame, tilted in place. The calm
-// ripple is slow and shallow (about 2.6 s a wave, a tenth of a metre of swing per metre of reach);
+// ripple is slow and shallow (about 2.6 s a wave, a tenth of a meter of swing per meter of reach);
 // windy is quicker, tighter and deeper, a storm snaps.
 vec3 s_cloth_wind(vec3 vertex, vec2 weight, mat4 model, inout vec3 normal) {
 	float motion = wind_gust.w * cloth_wind;
@@ -65,7 +65,7 @@ vec3 s_cloth_wind(vec3 vertex, vec2 weight, mat4 model, inout vec3 normal) {
 	vec3 ripple = vec3(0.0);
 	if (rippling > 0.0) {
 		float u = clamp((strength - 0.4) / 1.2, 0.0, 1.0);
-		// The wave's phase runs with the real distance from the attachment (s, metres), not with the
+		// The wave's phase runs with the real distance from the attachment (s, meters), not with the
 		// reach, which grows as s^1.5: the reach's own phase ran 1.5 times too fast at the free end,
 		// under-sampled by the cloth's 0.2 m strips, and the tip folded into a kink (topic
 		// pennantkink). The wavelength (about 1.4 m windy, 1.65 m calm) spans seven or more strips.
@@ -91,31 +91,31 @@ vec3 s_cloth_wind(vec3 vertex, vec2 weight, mat4 model, inout vec3 normal) {
 
 #include "res://shaders/structure_painterly.gdshaderinc"
 
-// A multiplier on the painted colour: metal is lifted a little warm so it reads as gold and iron,
-// not as a dark lump; cloth and foliage keep their colour.
+// A multiplier on the painted color: metal is lifted a little warm so it reads as gold and iron,
+// not as a dark lump; cloth and foliage keep their color.
 uniform vec3 tone = vec3(1.0);
-// Procgen paints these parts in lit colours (a leaf green near 0.5, a cream stripe near 0.9) and the
+// Procgen paints these parts in lit colors (a leaf green near 0.5, a cream stripe near 0.9) and the
 // painterly light adds its own gain on top, which blew a first render out to pale cream: the paint is
 // brought down to the albedo the crowns' foliage has before the light is applied.
 uniform float exposure : hint_range(0.2, 1.0) = 0.66;
 // A broad hue/value shift in soft blotches, so a clump of leaves is never one flat green.
 uniform float blotch : hint_range(0.0, 1.0) = 0.0;
 uniform float roughness_amount : hint_range(0.0, 1.0) = 0.92;
-// How far the painted colour is pushed from its grey (1 keeps it). A prop's palette is saturated
-// (honey wood, ruby cloth) and the painterly light grey-washes it, so props ask for more.
+// How far the painted color is pushed from its gray (1 keeps it). A prop's palette is saturated
+// (honey wood, ruby cloth) and the painterly light gray-washes it, so props ask for more.
 uniform float saturation : hint_range(0.5, 2.0) = 1.0;
 // A door's paint (StructureMaterials.door, card streetdoors): procgen's sRGB tones converted to
 // linear first, so a blue or green door and its dark case keep the depth they were painted with
-// instead of lifting to a pale grey (every other part keeps the tuned look, off).
+// instead of lifting to a pale gray (every other part keeps the tuned look, off).
 uniform bool paint_srgb = false;
 
 void fragment() {
 	vec3 paint = paint_srgb ? pow(COLOR.rgb, vec3(2.2)) : COLOR.rgb;
 	vec3 col = paint * tone * exposure;
 	col = mix(vec3(dot(col, vec3(0.299, 0.587, 0.114))), col, saturation);
-	float metres = COLOR.a * 16.0;
+	float meters = COLOR.a * 16.0;
 	col *= s_break(s_noise(s_pos * 1.7 + 3.0), blotch, 0.3);
-	float foot = 1.0 - smoothstep(0.0, 0.5, metres);
+	float foot = 1.0 - smoothstep(0.0, 0.5, meters);
 	col *= mix(vec3(1.0), vec3(0.78, 0.86, 0.80), foot * 0.6);
 	vec3 painted = s_ramp(col, NORMAL, INV_VIEW_MATRIX);
 	ALBEDO = painted;

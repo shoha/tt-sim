@@ -118,7 +118,7 @@ func test_an_ivy_anchor_gives_one_plant_in_the_anchors_frame() -> void:
 	assert_eq(plant.id, "decor:core:Ivy_M_v0")
 	var t: Transform3D = plant.transform
 	# Dressed (plant_decor4): within a jitter of its slot, turned only about the wall normal.
-	assert_lt(absf(t.origin.x - 2.0), 0.6, "near the slot's centre")
+	assert_lt(absf(t.origin.x - 2.0), 0.6, "near the slot's center")
 	assert_true(t.basis.z.normalized().is_equal_approx(Vector3(0, 0, 1)), "z out of the wall")
 	assert_almost_eq(t.origin.z, 3.0, 0.0001, "the foot stays on the wall plane")
 	var turn := t.basis.x.normalized().angle_to(Vector3(1, 0, 0))
@@ -146,7 +146,7 @@ func test_a_patch_bigger_than_the_largest_class_is_tiled() -> void:
 		xs.append((plant.transform as Transform3D).origin.x)
 		assert_true(plant.size.x <= 2.2 + 0.001)
 	xs.sort()
-	# along is +x: the tiles are centred at -2.5 + (i + 0.5) * 5/3 along it, then dressed.
+	# along is +x: the tiles are centered at -2.5 + (i + 0.5) * 5/3 along it, then dressed.
 	assert_almost_eq(xs[0], 2.0 + (-2.5 + 0.5 * 5.0 / 3.0), 0.5)
 	assert_almost_eq(xs[2], 2.0 + (-2.5 + 2.5 * 5.0 / 3.0), 0.5)
 	var tall := StructureDecor.placements([_anchor("ivy", 1.0, 5.0)], _rows())
@@ -191,7 +191,7 @@ func test_free_rects_are_the_patch_minus_the_grown_openings() -> void:
 
 func test_the_margin_lets_a_leaf_cross_a_frame_slightly() -> void:
 	# The baked leaves overhang their patch by about 0.1 m: the owner asked for leaves that cross
-	# a frame slightly (2026-10-30), so the margin is a few centimetres.
+	# a frame slightly (2026-10-30), so the margin is a few centimeters.
 	assert_between(StructureDecor.OPENING_MARGIN, 0.02, 0.05, "about 0.03 m")
 	assert_almost_eq(StructureDecor.FIT_MIN_SCALE, 0.6, 0.0001, "no plant is shrunk to a scrap")
 
@@ -239,11 +239,11 @@ func test_a_pier_takes_strips_and_a_band_gap_takes_bands() -> void:
 	var bands := 0
 	for plant in out:
 		var id := str(plant.id)
-		var centre_x: float = (plant.transform as Transform3D).origin.x - 2.0
+		var center_x: float = (plant.transform as Transform3D).origin.x - 2.0
 		var foot_y: float = (plant.transform as Transform3D).origin.y - 0.5
 		if id.contains("Strip"):
 			strips += 1
-			assert_true(absf(centre_x) < 0.5, "a strip stands in the pier: %s" % centre_x)
+			assert_true(absf(center_x) < 0.5, "a strip stands in the pier: %s" % center_x)
 		elif id.contains("Band"):
 			bands += 1
 			assert_true(foot_y < 0.5 or foot_y >= 2.0 - 0.001, "a band under or over the windows")
@@ -294,8 +294,8 @@ func test_a_pier_is_filled_not_left_to_one_small_plant() -> void:
 	)
 	var covered := 0.0
 	for plant in out:
-		var centre_x: float = (plant.transform as Transform3D).origin.x - 2.0
-		if absf(centre_x) < 0.6:
+		var center_x: float = (plant.transform as Transform3D).origin.x - 2.0
+		if absf(center_x) < 0.6:
 			covered += plant.extent.x * plant.extent.y
 	assert_gte(covered, area * 0.6, "the pier is at least 60 percent covered")
 
@@ -311,11 +311,11 @@ func test_plants_in_a_rectangle_overlap_by_at_most_the_limit() -> void:
 		if (plant.transform as Transform3D).origin.y - 0.5 < 4.5:
 			column.append(plant)
 	assert_gt(column.size(), 0)
-	# The centres of the turned plants (a plant turns about its centre, so its foot moves).
-	var centres: Array[Dictionary] = []
+	# The centers of the turned plants (a plant turns about its center, so its foot moves).
+	var centers: Array[Dictionary] = []
 	for plant in column:
 		var box := _plant_box(plant)
-		centres.append(
+		centers.append(
 			{
 				"x": (box[0] + box[2]) * 0.5,
 				"y": (box[1] + box[3]) * 0.5,
@@ -323,14 +323,14 @@ func test_plants_in_a_rectangle_overlap_by_at_most_the_limit() -> void:
 				"h": plant.extent.y
 			}
 		)
-	centres.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
+	centers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.y < b.y)
 	var stacked := 0
-	for i in range(1, centres.size()):
-		if absf(centres[i].x - centres[i - 1].x) > 0.5 * float(centres[i - 1].w):
+	for i in range(1, centers.size()):
+		if absf(centers[i].x - centers[i - 1].x) > 0.5 * float(centers[i - 1].w):
 			continue  # side by side, not stacked
 		stacked += 1
-		var pitch: float = centres[i].y - centres[i - 1].y
-		assert_gte(pitch, 0.5 * float(centres[i - 1].h), "stack pitch %s" % pitch)
+		var pitch: float = centers[i].y - centers[i - 1].y
+		assert_gte(pitch, 0.5 * float(centers[i - 1].h), "stack pitch %s" % pitch)
 	assert_gt(stacked, 0, "the probe has stacked plants")
 
 
@@ -354,27 +354,27 @@ func test_exclusions_are_passed_on_in_the_plants_frame() -> void:
 	var out := StructureDecor.placements([_anchor("ivy", 5.0, 2.5, [window])], _rows())
 	assert_gt(out.size(), 0)
 	for plant in out:
-		var centre_x: float = (plant.transform as Transform3D).origin.x - 2.0
+		var center_x: float = (plant.transform as Transform3D).origin.x - 2.0
 		var foot_y: float = (plant.transform as Transform3D).origin.y - 0.5
 		var rect: Array = plant.exclusions[0]
-		assert_almost_eq(float(rect[0]), -0.5 - centre_x, 0.001)
+		assert_almost_eq(float(rect[0]), -0.5 - center_x, 0.001)
 		assert_almost_eq(float(rect[3]), 1.8 - foot_y, 0.001)
 
 
-## The box [x0, y0, x1, y1] (anchor frame of _anchor: x from the centre, y up from the foot) a
-## plant covers once turned about its own centre.
+## The box [x0, y0, x1, y1] (anchor frame of _anchor: x from the center, y up from the foot) a
+## plant covers once turned about its own center.
 func _plant_box(plant: Dictionary) -> Array[float]:
 	var t: Transform3D = plant.transform
 	var extent: Vector2 = plant.extent
 	var angle: float = plant.angle
 	var box := StructureDecor.turned_box(extent, 1.0, angle)
-	var centre_x := t.origin.x - 2.0 - sin(angle) * extent.y * 0.5
-	var centre_y := t.origin.y - 0.5 + cos(angle) * extent.y * 0.5
+	var center_x := t.origin.x - 2.0 - sin(angle) * extent.y * 0.5
+	var center_y := t.origin.y - 0.5 + cos(angle) * extent.y * 0.5
 	return [
-		centre_x - box.x * 0.5,
-		centre_y - box.y * 0.5,
-		centre_x + box.x * 0.5,
-		centre_y + box.y * 0.5
+		center_x - box.x * 0.5,
+		center_y - box.y * 0.5,
+		center_x + box.x * 0.5,
+		center_y + box.y * 0.5
 	]
 
 
@@ -592,7 +592,7 @@ func test_every_dressed_plant_stays_within_the_turn_and_scale_limits() -> void:
 			assert_gte(_plant_box(plant)[1], -0.0001, "no leaf below the ground")
 
 
-func test_neighbouring_plants_use_different_variants_when_there_are_some() -> void:
+func test_neighboring_plants_use_different_variants_when_there_are_some() -> void:
 	var catalog := _catalog()
 	catalog["Ivy_L_v1"] = _entry("ivy_l", "wall", [2.2, 2.6])
 	catalog["Ivy_L_v2"] = _entry("ivy_l", "wall", [2.2, 2.6])
@@ -605,7 +605,7 @@ func test_neighbouring_plants_use_different_variants_when_there_are_some() -> vo
 		# Row-major: four columns by two tiers.
 		for i in out.size():
 			if i % 4 > 0:
-				assert_ne(out[i].id, out[i - 1].id, "left neighbour differs")
+				assert_ne(out[i].id, out[i - 1].id, "left neighbor differs")
 			if i >= 4:
 				assert_ne(out[i].id, out[i - 4].id, "the plant below differs")
 
@@ -741,8 +741,8 @@ func test_the_key_depends_on_the_decor_switch() -> void:
 	var doc := _doc
 	doc.structures.append(s)
 	assert_ne(
-		StructureGeometry.keys_memoised(doc, memo, false)[1],
-		StructureGeometry.keys_memoised(doc, memo, true)[1]
+		StructureGeometry.keys_memoized(doc, memo, false)[1],
+		StructureGeometry.keys_memoized(doc, memo, true)[1]
 	)
 
 

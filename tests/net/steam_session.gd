@@ -1,6 +1,6 @@
 extends "res://tests/net/enet_late_joiner.gd"
 
-## Real-Steam scenario for a hosted session: the room, prefetch, a party avatar travelling
+## Real-Steam scenario for a hosted session: the room, prefetch, a party avatar traveling
 ## between tables, a leave and rejoin under the same Steam id, and the end of the session at a
 ## table. The ENet scenarios (enet_session_room.gd, enet_prefetch.gd, enet_session_file.gd)
 ## cover the same flow with ENet standing in for Steam and the role standing in for the Steam
@@ -130,7 +130,7 @@ func _finish(ok: bool, reason: String) -> void:
 
 
 ## As steam_map_download.gd: agent runs have no steam_appid.txt in the working directory, so
-## the scenario initialises Steam with the test app id, applies the game's send rates
+## the scenario initializes Steam with the test app id, applies the game's send rates
 ## (NetworkManager does both on its first multiplayer use) and tells NetworkManager it is ready.
 func _init_steam() -> bool:
 	var init: Dictionary = Steam.steamInitEx(APP_ID, false)
@@ -203,7 +203,7 @@ func _table_up(table: Dictionary) -> bool:
 
 
 ## True once the token `network_id` is on this peer's board and shown (SessionParty sets a
-## travelling avatar down a physics frame after the load).
+## traveling avatar down a physics frame after the load).
 func _landed(network_id: String) -> bool:
 	var token := _lpc().find_token_by_network_id(network_id) if network_id != "" else null
 	return token != null and token.visible
@@ -540,7 +540,7 @@ func _host_collect() -> void:
 		),
 		"shelf_served": _result.get("servable_in_room") == [MAP_A.folder, MAP_B.folder],
 		"granted_at_a": a.get("grants") == grant and a.get("hero_peers") == [_first_peer],
-		"travelled_to_b":
+		"traveled_to_b":
 		(
 			b.get("table") == MAP_B.folder
 			and bool(b.get("hero_in_gamestate"))

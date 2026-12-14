@@ -24,7 +24,7 @@ extends RefCounted
 ##
 ## Inputs. Everything a rule reads is available to both sides with the same interpolation:
 ##   - the shading normal: the vertex normals (central differences on the whole grid,
-##     TerrainMeshBuilder) interpolated over the triangle, then normalised; the shader gets
+##     TerrainMeshBuilder) interpolated over the triangle, then normalized; the shader gets
 ##     it as a varying, the CPU as ScatterGenerator.triangle_normal;
 ##   - two per-vertex fields computed here on the sample grid (sample_fields) and carried by
 ##     the chunk meshes in UV2, interpolated the same way (field_at): curvature, TP's
@@ -67,7 +67,7 @@ const LIP_STRENGTH := 0.6
 const LIP_SHEER_TAIL := 2.0
 ## terrain-paint's shaping ramp (black and white points) before the EASE: a steeper ramp
 ## narrows the band where rock and ground mix, which on a smooth hill otherwise spans
-## metres of double-exposed texture.
+## meters of double-exposed texture.
 const RAMP_LOW := 0.2
 const RAMP_HIGH := 0.8
 ## Concave curvature (m, magnitude) over which scree comes in.
@@ -85,7 +85,7 @@ const SCREE_BREAKUP_SCALE_M := 2.6
 const SCREE_FAN := 1.6
 const SCREE_BREAKUP_LOW := 0.15
 const SCREE_BREAKUP_HIGH := 0.45
-## Feature size of the rule noise, metres. The noise is three-dimensional (rockstretch,
+## Feature size of the rule noise, meters. The noise is three-dimensional (rockstretch,
 ## 2026-11-08), so a face of any slope and facing cuts it into patches as round as on flat
 ## ground: value noise layers one feature apart in height, each layer's lattice shifted by
 ## RULE_NOISE_LAYER_OFFSET (in noise units) times its index, blended by smoothstep. A domain
@@ -99,7 +99,7 @@ const RULE_NOISE_LAYER_OFFSET := Vector2(37.13, 23.71)
 ## (projection_weights is the shader's twin).
 const PROJECTION_SHARPNESS := 8.0
 const PROJECTION_MIN_WEIGHT := 0.04
-## Radius of the curvature and steepness box means, metres.
+## Radius of the curvature and steepness box means, meters.
 const CURVATURE_RADIUS_M := 1.5
 ## Painted surfaces: the weight map is read through a small noise domain warp (a painted
 ## path keeps its line, unlike a biome's 1.2 m warp) and partial paint gets edge noise.
@@ -384,7 +384,7 @@ static func compose_paint(yielding: float, held: float, rule: Vector2) -> Vector
 
 
 ## compose_paint() with the wet dressing (P4-3; `water` = Vector2(bed, shore) weights and
-## `water_depth` the water's depth in metres, WaterDressing): [keep, cliff, scree,
+## `water_depth` the water's depth in meters, WaterDressing): [keep, cliff, scree,
 ## paint_scale, bed, shore]. After the cliff, the water bed takes its weight's share of the
 ## unpainted ground and, as the water deepens (ford: PAINT_WATER_YIELD, PAINT_FORD_*), of the
 ## yielding paint, so a path runs into the shallows and the bed shows under it further out;

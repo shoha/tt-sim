@@ -2,7 +2,7 @@ class_name LibraryDetail
 extends VBoxContainer
 
 ## The manager's detail column: the library selected in the list, in plain words. A heading with
-## its version, author and licence, whether it is the game's or the player's and whether it is
+## its version, author and license, whether it is the game's or the player's and whether it is
 ## on, its description, what it holds and needs (each dependency with its state), its biomes
 ## as the pictures the New map dialog uses, every reason it failed and every warning the reader
 ## and the compiler had, and the actions that belong to it: Verify (every file against the
@@ -12,7 +12,7 @@ extends VBoxContainer
 ## The signals carry the list KEY of the shown entry (LibraryManager.key_of): the library id, or
 ## "id@folder" for the second folder that holds an id already listed.
 signal verify_requested(key: String)
-signal verify_cancelled
+signal verify_canceled
 signal folder_requested(folder: String)
 signal remove_requested(key: String)
 ## "New biome from this...": the biome designer's copy flow for a biome of this library.
@@ -198,14 +198,14 @@ func set_verify_progress(done: int, total: int) -> void:
 
 
 ## Ends the display with `summary` (LibraryVerify.summarize) and a line per failing file.
-func finish_verify(summary: Dictionary, cancelled: bool = false) -> void:
+func finish_verify(summary: Dictionary, canceled: bool = false) -> void:
 	if verify_box == null:
 		return
 	verify_bar.visible = false
 	verify_cancel_button.visible = false
 	verify_button.disabled = false
 	_clear_results()
-	if cancelled:
+	if canceled:
 		verify_label.text = "Stopped after %d files." % int(summary["checked"])
 	else:
 		verify_label.text = LibraryVerify.summary_text(summary)
@@ -295,7 +295,7 @@ func _add_facts(info: Dictionary) -> void:
 		_folder_fact(ProjectSettings.globalize_path(String(info["folder"])))
 
 
-## The Folder row: the path (ellipsised, the whole path in the tooltip) and a Copy path button,
+## The Folder row: the path (ellipsized, the whole path in the tooltip) and a Copy path button,
 ## since a path that does not fit at 1280 px could be neither read nor copied (review UX-10).
 func _folder_fact(path: String) -> void:
 	_fact_label("Folder")
@@ -505,7 +505,7 @@ func _add_actions(info: Dictionary) -> void:
 	bar_row.add_child(verify_bar)
 	verify_cancel_button = _action("Stop", "x", bar_row)
 	verify_cancel_button.name = "VerifyCancel"
-	verify_cancel_button.pressed.connect(func() -> void: verify_cancelled.emit())
+	verify_cancel_button.pressed.connect(func() -> void: verify_canceled.emit())
 
 
 func _remove_action(row: Control, list_key: String) -> Button:

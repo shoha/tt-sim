@@ -9,10 +9,10 @@ extends RefCounted
 ## model and flow bake).
 ##
 ## Frame (the contract with water.gdshader's water_flow() for the merged authored water
-## mesh, which sits at the map origin with an identity transform and map-normalised UVs
-## u = (x + W/2) / W, v = (z + H/2) / H over the W x H metre map):
+## mesh, which sits at the map origin with an identity transform and map-normalized UVs
+## u = (x + W/2) / W, v = (z + H/2) / H over the W x H meter map):
 ##   texel (i, j) is image column i, row j (row 0 is the first row of the Image, which
-##   Godot samples at v near 0); its centre is u = (i + 0.5) / nx, v = (j + 0.5) / nz,
+##   Godot samples at v near 0); its center is u = (i + 0.5) / nx, v = (j + 0.5) / nz,
 ##   so map x = u * W - W/2, z = v * H - H/2.
 ##   R, G = (flow x, -flow z) * 0.5 + 0.5 as bytes (round(value * 255)): the shader reads
 ##   f = rg * 2 - 1 as Blender-style local (x, y) and turns it into local (f.x, 0, -f.y),
@@ -25,7 +25,7 @@ extends RefCounted
 ## (WaterGeometry.river_course()); per texel the nearest segment's distance d and unit
 ## tangent t per river; weights w = 1 / (d + 1e-3)^2 within the river's reach (half-width
 ## at the nearest point plus WaterGeometry.RIVER_BANK_M, terrain-paint's tp_flow_radius);
-## F = sum(w t speed) / sum(w), deliberately not renormalised (disagreeing rivers weaken
+## F = sum(w t speed) / sum(w), deliberately not renormalized (disagreeing rivers weaken
 ## toward still water at a confluence); F box-averaged over SMOOTHING_M; |F| clamped to 1;
 ## then F *= bank fade, the wet mask box-blurred 3x3 bank_fade_passes() times. A texel is
 ## wet when its bilinear ground is below the water level of its nearest sample
@@ -65,7 +65,7 @@ const STILL := 128
 const EDGE_INSET_TEXELS := 1
 
 
-## Texels per axis for a map of `extent` metres: extent / TEXEL_M rounded up, clamped to
+## Texels per axis for a map of `extent` meters: extent / TEXEL_M rounded up, clamped to
 ## MIN_TEXELS..MAX_BAKE_TEXELS.
 static func resolution_for(extent: Vector2) -> Vector2i:
 	return Vector2i(
@@ -303,7 +303,7 @@ static func _box_mean(
 
 ## Clamp |F| to 1, apply the bank fade, pack (x, -z). A border texel takes the flow of the texel
 ## just inside it (EDGE_INSET_TEXELS), so a river that leaves the map keeps its flow out to the
-## edge: with the border forced still, the last quarter metre of the in-map water read as still
+## edge: with the border forced still, the last quarter meter of the in-map water read as still
 ## water (ice in winter, a pale hairline across the river at the mouth, card painter-water-edge3).
 static func _encode(
 	flow_x: PackedFloat32Array,

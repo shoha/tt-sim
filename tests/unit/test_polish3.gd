@@ -36,7 +36,7 @@ func _held() -> Structure:
 	return held
 
 
-func test_the_title_fits_the_whole_catalogue() -> void:
+func test_the_title_fits_the_whole_catalog() -> void:
 	var header := _pane().get_node("StructureHeader") as MenuHeader
 	assert_eq(header.title_label.text, "Buildings")
 	assert_string_contains(header.caption_label.text, "windmills")

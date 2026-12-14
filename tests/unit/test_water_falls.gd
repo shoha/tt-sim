@@ -19,7 +19,7 @@ func _ground(doc: MapDocument, p: Vector2) -> float:
 
 
 ## The first z from `from_z` upward where the ground at x = `x` has left the tier top (more
-## than a centimetre below `top`).
+## than a centimeter below `top`).
 func _brink_z(doc: MapDocument, x: float, from_z: float, top: float) -> float:
 	var z := from_z
 	while z < 20.0:
@@ -52,7 +52,7 @@ func _steps(bodies: Array[WaterBody]) -> PackedFloat32Array:
 	return out
 
 
-## The half-width of `body` `s` metres along its own points (linear between them, held at
+## The half-width of `body` `s` meters along its own points (linear between them, held at
 ## the ends).
 func _width_along(body: WaterBody, s: float) -> float:
 	var walked := 0.0

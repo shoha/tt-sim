@@ -33,8 +33,8 @@ static func height(x: float, z: float) -> float:
 	return h
 
 
-## The baked terrain colour at (x, z): meadow green with soft noise, a tan path winding across, a
-## grey rock patch and the bank in grey brown.
+## The baked terrain color at (x, z): meadow green with soft noise, a tan path winding across, a
+## gray rock patch and the bank in gray brown.
 static func ground_color(x: float, z: float) -> Color:
 	var n := 0.5 + 0.5 * sin(x * 1.7 + sin(z * 1.3)) * cos(z * 1.1)
 	var color := Color(0.27 + 0.06 * n, 0.5 + 0.08 * n, 0.18 + 0.04 * n)
@@ -192,7 +192,7 @@ static func _material(
 	material.resource_name = material_name
 	material.albedo_color = color
 	if textured:
-		# A flat baked colour, as a wind material needs a texture to carry its albedo.
+		# A flat baked color, as a wind material needs a texture to carry its albedo.
 		var image := Image.create(8, 8, false, Image.FORMAT_RGB8)
 		image.fill(color)
 		material.albedo_texture = ImageTexture.create_from_image(image)
@@ -302,7 +302,7 @@ static func _rock() -> ArrayMesh:
 	ball.radius = 0.6
 	ball.height = 0.8
 	return _merged(
-		[ball], [Vector3(0.0, 0.2, 0.0)], [_material("Rock_Grey", Color(0.5, 0.5, 0.52))]
+		[ball], [Vector3(0.0, 0.2, 0.0)], [_material("Rock_Gray", Color(0.5, 0.5, 0.52))]
 	)
 
 

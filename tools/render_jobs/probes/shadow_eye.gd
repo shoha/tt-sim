@@ -5,7 +5,7 @@ extends RefCounted
 ## pitch, and does a larger caster cull margin on the scatter chunks or a longer shadow distance fix
 ## it? It extends camera_shadow.gd's method (two stills per pose, sun shadows on and off, the
 ## shadow-only picture S = max(0, luma_off - luma_on), the largest 30 px block change between
-## neighbouring poses) from the ortho home camera to an eye camera.
+## neighboring poses) from the ortho home camera to an eye camera.
 ##
 ## Steps (all `op: call`, script this file):
 ##   {action: "sweep", name, dir, at: [x, z], eye: 1.6, fov: 60, yaws: [45, 135, 225, 315, "sun"],
@@ -316,11 +316,11 @@ class ShadowRig:
 		_sheet(on_tiles, 6, TILE_W, TILE_H, Image.FORMAT_RGB8).save_png(
 			_dir.path_join("sheet_on_%s_%s.png" % [cfg, ytag])
 		)
-		_summarise(cfg, ytag, rows, float(fine.back()))
+		_summarize(cfg, ytag, rows, float(fine.back()))
 
 	## One summary line: the share at some pitches, the worst 1 degree step in the fine range and
 	## the worst step in the coarse range (its size in degrees named).
-	func _summarise(cfg: String, ytag: String, rows: Array, fine_max: float) -> void:
+	func _summarize(cfg: String, ytag: String, rows: Array, fine_max: float) -> void:
 		var worst_f := 0.0
 		var at_f := 0.0
 		var worst_c := 0.0

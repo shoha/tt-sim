@@ -96,7 +96,7 @@ func test_a_saved_map_reloads_as_the_session_showed_it() -> void:
 	if field != null:
 		assert_eq(field.flame_count(), editor.fire_field.flame_count(), "the same flames")
 	# The burnt forest and the ash push the forest's ground accents out of the eight ground
-	# layers; AuthoredTerrain warns and draws them as their neighbours (test_ground_layers.gd).
+	# layers; AuthoredTerrain warns and draws them as their neighbors (test_ground_layers.gd).
 	for e in get_errors():
 		if "did not fit the layers" in str(e.code) + str(e.rationale):
 			e.handled = true

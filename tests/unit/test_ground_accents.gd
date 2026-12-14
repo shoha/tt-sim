@@ -67,7 +67,7 @@ func _layers(the_plan: Dictionary) -> Array:
 	return out
 
 
-## Mean of the CPU mask over a regular grid of `side` x `side` points spaced `step` metres.
+## Mean of the CPU mask over a regular grid of `side` x `side` points spaced `step` meters.
 func _mean_mask(threshold: float, scale_m: float, seed_value: int, side: int, step: float) -> float:
 	var offset := GroundAccents.surface_offset("moss", seed_value)
 	var total := 0.0

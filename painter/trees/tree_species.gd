@@ -13,9 +13,9 @@ extends RefCounted
 ##             against the mean of the map's rows of that asset, which moved with every brush)
 ##   openness  a pure function of the point: the map's biome density there (dense forest grows
 ##             closed, tall-boled trees, a lone tree spreads) and a slow world noise for variety;
-##             the spike counted neighbouring tree rows within 6 m, which made a tree change when
+##             the spike counted neighboring tree rows within 6 m, which made a tree change when
 ##             one beside it was painted
-##   seed      an integer hash of the row's position in centimetres (map rows are lossless on a
+##   seed      an integer hash of the row's position in centimeters (map rows are lossless on a
 ##             2^-10 grid, so every platform rounds them the same)
 ## painter-bushes: the table also maps core's card-built bushes (Bush_BerryBush, Bush_Bush_) to
 ## BUSH, a crown with no skeleton that PainterTreeBush lays from the asset's mesh box; BUSH is not
@@ -35,7 +35,7 @@ const AGE := {"mid": 0.6, "slope": 1.2, "lo": 0.25, "hi": 0.95}
 ## A sapling's (the spike's: young rowan).
 const SAPLING_AGE := {"mid": 0.28, "slope": 0.5, "lo": 0.15, "hi": 0.42}
 const SAPLING_GROUP := "Tree_Sapling"
-## Openness: closed at a full biome density, open where none; the noise's period in metres and
+## Openness: closed at a full biome density, open where none; the noise's period in meters and
 ## its share.
 const OPEN_DENSE := 0.2
 const OPEN_BARE := 0.85
@@ -81,7 +81,7 @@ static func is_conifer(species: String) -> bool:
 	return bool(((data()["species"] as Dictionary)[species] as Dictionary)["conifer"])
 
 
-## The pack's neighbour mode (1: a grid over the whole tree), the spike's.
+## The pack's neighbor mode (1: a grid over the whole tree), the spike's.
 static func wide() -> int:
 	return int(data().get("wide", 1))
 
@@ -101,7 +101,7 @@ static func age_of(asset_id: String, scale: float) -> float:
 	return clampf(float(k["mid"]) + (scale - 1.0) * float(k["slope"]), k["lo"], k["hi"])
 
 
-## A tree's key: its row position in whole centimetres.
+## A tree's key: its row position in whole centimeters.
 static func key_of(position: Vector3) -> Vector3i:
 	return Vector3i(
 		roundi(position.x * 100.0), roundi(position.y * 100.0), roundi(position.z * 100.0)

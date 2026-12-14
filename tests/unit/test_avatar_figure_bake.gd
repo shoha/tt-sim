@@ -3,12 +3,12 @@ extends GutTest
 ## An avatar token draws its figure baked into one static mesh (AvatarFigureBake, perf audit
 ## F-tokens-2): one surface per part with the part's own material, the figure's pose and
 ## proportions baked in, shared between equal figures, rebaked on a stance or parts change,
-## re-dressed on a colour change, and carrying the hidden fade and the shade.
+## re-dressed on a color change, and carrying the hidden fade and the shade.
 
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -67,15 +67,15 @@ func test_the_bake_stands_on_the_ground_at_figure_height() -> void:
 	assert_lt(maxf(absf(box.position.x), box.end.x), 0.6, "arms down beside the body")
 
 
-func test_equal_figures_share_the_bake_and_a_colour_change_keeps_it() -> void:
+func test_equal_figures_share_the_bake_and_a_color_change_keeps_it() -> void:
 	var a := _token()
 	var b := _token()
 	assert_same(_mesh_of(a).mesh, _mesh_of(b).mesh, "same parts, proportions and stance")
 	var mesh := _mesh_of(a).mesh
-	var recolour := RECIPE.duplicate(true)
-	recolour.colours.primary = 5
-	AvatarTokenFactory.set_recipe(a, recolour)
-	assert_same(_mesh_of(a).mesh, mesh, "a colour change keeps the geometry")
+	var recolor := RECIPE.duplicate(true)
+	recolor.colors.primary = 5
+	AvatarTokenFactory.set_recipe(a, recolor)
+	assert_same(_mesh_of(a).mesh, mesh, "a color change keeps the geometry")
 	var view := AvatarTokenFactory.view_of(a)
 	var part := AvatarKit.figure_parts(view.figure)[0]
 	var i := 0
@@ -85,7 +85,7 @@ func test_equal_figures_share_the_bake_and_a_colour_change_keeps_it() -> void:
 	assert_ne(
 		_mesh_of(a).get_surface_override_material(i),
 		_mesh_of(b).get_surface_override_material(i),
-		"the new colours are drawn"
+		"the new colors are drawn"
 	)
 
 

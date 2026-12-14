@@ -3,7 +3,7 @@ extends RefCounted
 ## Render-job probe (`call` op) for avatar tokens (AvatarTokenFactory, the avatar token
 ## card): spawns preset avatars (AvatarPresets) as real board tokens through
 ## LevelPlayController.spawn_avatar in play, for jobs/avatar_token_look.json. Positions are
-## map XZ metres. `action`:
+## map XZ meters. `action`:
 ## - `pair` (`points` [[x, z], ...], `open_points` [[x, z], ...], `presets` [canopy, open]):
 ##   spawns one avatar at the first of `points` whose shade ray meets a canopy and a second,
 ##   selected, at the first of `open_points` in sun (turned 30 degrees, to show the figure
@@ -12,13 +12,13 @@ extends RefCounted
 ##   shade and blocker.
 ## - `look` (`name` a token name, or `names` [a, b] for their midpoint, with `at` [x, z] framed
 ##   when one is missing; else `index`, -1 the last token, or `between` true, the first two;
-##   `height` default 0.8): pans the screen centre onto that point.
+##   `height` default 0.8): pans the screen center onto that point.
 ## - `hide` (`name`, else `index`; `hidden` default true): set_visible_to_players; logs the
 ##   figure's hidden_fade.
 ## - `spawn_at` (`at`, `preset`): one avatar dropped onto whatever is under `at` (the
 ##   browser's settle), for the submerged cue; `report` then says what it shows.
 ## - `report`: every avatar token's base, capsule, shade, submerged cue and float state, and
-##   the occlusion fade's published entries (centre, radius) for them.
+##   the occlusion fade's published entries (center, radius) for them.
 ## - `timing` (`count` default 15, `at`): times `count` avatar spawns (AvatarTokenFactory
 ##   .create plus adding to the board) and, for each, the shade ray walking the map
 ##   (AvatarShade without a cache, the old path) and through the map's AvatarShadeCache;
@@ -28,7 +28,7 @@ extends RefCounted
 
 const PREFIX := "_avatartoken_"
 const SUN_NAME := "LevelSunLight"
-## `pair`'s fallback search for a sunny spot around the canopy token: ring radii (metres) and
+## `pair`'s fallback search for a sunny spot around the canopy token: ring radii (meters) and
 ## directions (degrees either side of the screen's left and right).
 const SUN_RING_MIN_M := 1.5
 const SUN_RING_MAX_M := 8.0
@@ -182,10 +182,10 @@ static func _pair(gm: GameMap, lpc: LevelPlayController, step: Dictionary) -> St
 
 
 ## The nearest dry ground point in sun on rings (SUN_RING_STEP_M apart, out to
-## SUN_RING_MAX_M) around `centre`, or Vector3.INF. Only directions within 60 degrees of the
+## SUN_RING_MAX_M) around `center`, or Vector3.INF. Only directions within 60 degrees of the
 ## screen's left or right are tried, nearest to them first, so the two figures stand
 ## side by side in the capture rather than one behind the other.
-static func _sunny_near(gm: GameMap, centre: Vector3) -> Vector3:
+static func _sunny_near(gm: GameMap, center: Vector3) -> Vector3:
 	var space := gm.world_viewport.find_world_3d().direct_space_state
 	var right := gm.camera_node.global_basis.x
 	var right_angle := Vector2(right.x, right.z).angle()
@@ -198,7 +198,7 @@ static func _sunny_near(gm: GameMap, centre: Vector3) -> Vector3:
 		for offset in offsets:
 			for side in [0.0, PI]:
 				var angle: float = right_angle + side + offset
-				var xz := Vector2(centre.x, centre.z) + Vector2.from_angle(angle) * radius
+				var xz := Vector2(center.x, center.z) + Vector2.from_angle(angle) * radius
 				var at := _ground(gm, xz)
 				if not WaterSurface.water_below(space, at, at.y + 3.0).is_empty():
 					continue
@@ -216,7 +216,7 @@ static func _named(gm: GameMap, name: String) -> BoardToken:
 	return null
 
 
-## Pans so the screen centre looks at a token `height` above its feet, as the driver's
+## Pans so the screen center looks at a token `height` above its feet, as the driver's
 ## look_at does for a ground point. The token is the one named `name` (or the midpoint of the
 ## two in `names`), else `index`; when a named token is missing, `at` (a map XZ ground point,
 ## say the pond it was dropped into) is framed instead, so the capture still shows the place.
@@ -407,7 +407,7 @@ static func _timing(gm: GameMap, lpc: LevelPlayController, step: Dictionary) -> 
 
 ## Medians over `count` runs, off the board (works from the title screen): a full build
 ## (AvatarKit.build_figure), the capsule, AvatarTokenFactory.create, and set_recipe on a
-## placed token for each kind of change the builder makes (a colour, a face cell, the stance,
+## placed token for each kind of change the builder makes (a color, a face cell, the stance,
 ## a proportion), each alternating between two values so every call changes something.
 static func _profile(count: int) -> String:
 	var kit := AvatarTokenFactory.kit()
@@ -430,26 +430,26 @@ static func _profile(count: int) -> String:
 		figure.free()
 		token.free()
 	var changes := {
-		"colour": func(r: Dictionary, k: int) -> void: r.colours.hair = k % 2 + 3,
+		"color": func(r: Dictionary, k: int) -> void: r.colors.hair = k % 2 + 3,
 		"face": func(r: Dictionary, k: int) -> void: r.face.mouths = k % 2 + 1,
 		"stance":
 		func(r: Dictionary, k: int) -> void:
 ## Render-job probe (`call` op) for avatar tokens (AvatarTokenFactory, the avatar token
 ## card): spawns preset avatars (AvatarPresets) as real board tokens through
 ## LevelPlayController.spawn_avatar in play, for jobs/avatar_token_look.json. Positions are
-## map XZ metres. `action`:
+## map XZ meters. `action`:
 ## - `pair` (`points` [[x, z], ...], `open_points` [[x, z], ...], `presets` [canopy, open]):
 ##   spawns one avatar at the first of `points` whose shade ray meets a canopy and a second,
 ##   selected, at the first of `open_points` in sun (turned 30 degrees, to show the figure
 ##   turns with the token); logs both tokens' capsule (radius, height), shade and blocker.
 ## - `look` (`index`, -1 the last token; `height` default 0.8; `between` true: the midpoint
-##   of the first two): pans the screen centre onto that point.
+##   of the first two): pans the screen center onto that point.
 ## - `hide` (`index`, `hidden` default true): set_visible_to_players; logs the figure's
 ##   hidden_fade.
 ## - `spawn_at` (`at`, `preset`): one avatar dropped onto whatever is under `at` (the
 ##   browser's settle), for the submerged cue; `report` then says what it shows.
 ## - `report`: every avatar token's base, capsule, shade, submerged cue and float state, and
-##   the occlusion fade's published entries (centre, radius) for them.
+##   the occlusion fade's published entries (center, radius) for them.
 ## - `timing` (`count` default 15, `at`): times `count` avatar spawns (AvatarTokenFactory
 ##   .create plus adding to the board) and, for each, the shade ray walking the map
 ##   (AvatarShade without a cache, the old path) and through the map's AvatarShadeCache;
@@ -457,37 +457,37 @@ static func _profile(count: int) -> String:
 ## - `save` (`folder`, `replace`): writes the open authoring map as an `_avatartoken_` level.
 ## - `cleanup`: deletes every `_avatartoken_*` level folder.
 
-## Pans so the screen centre looks at a token (or the first two's midpoint) `height` above
+## Pans so the screen center looks at a token (or the first two's midpoint) `height` above
 ## its feet, as the driver's look_at does for a ground point.
 
 			# The token build's parts, apart: the figure alone, its capsule, and the BoardToken.
 
 ## Medians over `count` runs, off the board (works from the title screen): a full build
 ## (AvatarKit.build_figure), the capsule, AvatarTokenFactory.create, and set_recipe on a
-## placed token for each kind of change the builder makes (a colour, a face cell, the stance,
+## placed token for each kind of change the builder makes (a color, a face cell, the stance,
 ## a proportion), each alternating between two values so every call changes something.
 
 			r.stance = "stance_heroic" if k % 2 == 0 else "stance_relaxed",
 		"proportion":
 		func(r: Dictionary, k: int) -> void: r.proportions.height = 0.3 + 0.4 * (k % 2),
-		"colour_new":
+		"color_new":
 		func(r: Dictionary, k: int) -> void:
 ## Render-job probe (`call` op) for avatar tokens (AvatarTokenFactory, the avatar token
 ## card): spawns preset avatars (AvatarPresets) as real board tokens through
 ## LevelPlayController.spawn_avatar in play, for jobs/avatar_token_look.json. Positions are
-## map XZ metres. `action`:
+## map XZ meters. `action`:
 ## - `pair` (`points` [[x, z], ...], `open_points` [[x, z], ...], `presets` [canopy, open]):
 ##   spawns one avatar at the first of `points` whose shade ray meets a canopy and a second,
 ##   selected, at the first of `open_points` in sun (turned 30 degrees, to show the figure
 ##   turns with the token); logs both tokens' capsule (radius, height), shade and blocker.
 ## - `look` (`index`, -1 the last token; `height` default 0.8; `between` true: the midpoint
-##   of the first two): pans the screen centre onto that point.
+##   of the first two): pans the screen center onto that point.
 ## - `hide` (`index`, `hidden` default true): set_visible_to_players; logs the figure's
 ##   hidden_fade.
 ## - `spawn_at` (`at`, `preset`): one avatar dropped onto whatever is under `at` (the
 ##   browser's settle), for the submerged cue; `report` then says what it shows.
 ## - `report`: every avatar token's base, capsule, shade, submerged cue and float state, and
-##   the occlusion fade's published entries (centre, radius) for them.
+##   the occlusion fade's published entries (center, radius) for them.
 ## - `timing` (`count` default 15, `at`): times `count` avatar spawns (AvatarTokenFactory
 ##   .create plus adding to the board) and, for each, the shade ray walking the map
 ##   (AvatarShade without a cache, the old path) and through the map's AvatarShadeCache;
@@ -495,40 +495,40 @@ static func _profile(count: int) -> String:
 ## - `save` (`folder`, `replace`): writes the open authoring map as an `_avatartoken_` level.
 ## - `cleanup`: deletes every `_avatartoken_*` level folder.
 
-## Pans so the screen centre looks at a token (or the first two's midpoint) `height` above
+## Pans so the screen center looks at a token (or the first two's midpoint) `height` above
 ## its feet, as the driver's look_at does for a ground point.
 
 			# The token build's parts, apart: the figure alone, its capsule, and the BoardToken.
 
 ## Medians over `count` runs, off the board (works from the title screen): a full build
 ## (AvatarKit.build_figure), the capsule, AvatarTokenFactory.create, and set_recipe on a
-## placed token for each kind of change the builder makes (a colour, a face cell, the stance,
+## placed token for each kind of change the builder makes (a color, a face cell, the stance,
 ## a proportion), each alternating between two values so every call changes something.
 
-			# Values not seen before (cache misses): a slider dragged through new colours and
+			# Values not seen before (cache misses): a slider dragged through new colors and
 			# new heights.
 
-			r.colours.primary = k % 12
-			r.colours.secondary = (k * 5 + 1) % 12
-			r.colours.hair = k % 9,
+			r.colors.primary = k % 12
+			r.colors.secondary = (k * 5 + 1) % 12
+			r.colors.hair = k % 9,
 		"face_new":
 		func(r: Dictionary, k: int) -> void:
 ## Render-job probe (`call` op) for avatar tokens (AvatarTokenFactory, the avatar token
 ## card): spawns preset avatars (AvatarPresets) as real board tokens through
 ## LevelPlayController.spawn_avatar in play, for jobs/avatar_token_look.json. Positions are
-## map XZ metres. `action`:
+## map XZ meters. `action`:
 ## - `pair` (`points` [[x, z], ...], `open_points` [[x, z], ...], `presets` [canopy, open]):
 ##   spawns one avatar at the first of `points` whose shade ray meets a canopy and a second,
 ##   selected, at the first of `open_points` in sun (turned 30 degrees, to show the figure
 ##   turns with the token); logs both tokens' capsule (radius, height), shade and blocker.
 ## - `look` (`index`, -1 the last token; `height` default 0.8; `between` true: the midpoint
-##   of the first two): pans the screen centre onto that point.
+##   of the first two): pans the screen center onto that point.
 ## - `hide` (`index`, `hidden` default true): set_visible_to_players; logs the figure's
 ##   hidden_fade.
 ## - `spawn_at` (`at`, `preset`): one avatar dropped onto whatever is under `at` (the
 ##   browser's settle), for the submerged cue; `report` then says what it shows.
 ## - `report`: every avatar token's base, capsule, shade, submerged cue and float state, and
-##   the occlusion fade's published entries (centre, radius) for them.
+##   the occlusion fade's published entries (center, radius) for them.
 ## - `timing` (`count` default 15, `at`): times `count` avatar spawns (AvatarTokenFactory
 ##   .create plus adding to the board) and, for each, the shade ray walking the map
 ##   (AvatarShade without a cache, the old path) and through the map's AvatarShadeCache;
@@ -536,17 +536,17 @@ static func _profile(count: int) -> String:
 ## - `save` (`folder`, `replace`): writes the open authoring map as an `_avatartoken_` level.
 ## - `cleanup`: deletes every `_avatartoken_*` level folder.
 
-## Pans so the screen centre looks at a token (or the first two's midpoint) `height` above
+## Pans so the screen center looks at a token (or the first two's midpoint) `height` above
 ## its feet, as the driver's look_at does for a ground point.
 
 			# The token build's parts, apart: the figure alone, its capsule, and the BoardToken.
 
 ## Medians over `count` runs, off the board (works from the title screen): a full build
 ## (AvatarKit.build_figure), the capsule, AvatarTokenFactory.create, and set_recipe on a
-## placed token for each kind of change the builder makes (a colour, a face cell, the stance,
+## placed token for each kind of change the builder makes (a color, a face cell, the stance,
 ## a proportion), each alternating between two values so every call changes something.
 
-			# Values not seen before (cache misses): a slider dragged through new colours and
+			# Values not seen before (cache misses): a slider dragged through new colors and
 			# new heights.
 
 			r.face.mouths = k % 5

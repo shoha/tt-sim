@@ -27,7 +27,7 @@ extends PanelContainer
 ## out the same on both sides (_fit_well); no tooltip covers the words. A click or Accept opens
 ## it for typing: the well spans the column round the field, and under the well, on plain
 ## paper, the keys (EDIT_HINT), shown only while it is open, as the field's hint is (never a
-## grey placeholder at rest). Showing another map closes any open field. Enter saves the one
+## gray placeholder at rest). Showing another map closes any open field. Enter saves the one
 ## field through
 ## LevelManager.update_meta (an empty name is refused and reverts, so a card never goes blank);
 ## Escape reverts it and gives the focus back to its words; leaving a field without Enter

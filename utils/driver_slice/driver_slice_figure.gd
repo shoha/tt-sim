@@ -546,7 +546,7 @@ func _make_skin(slice: DriverSliceData) -> Skin:
 func _material() -> ShaderMaterial:
 	if _color_sets.is_empty():
 		var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT_JSON))
-		_color_sets = kit["colour_sets"]
+		_color_sets = kit["color_sets"]
 	var picks := DEFAULT_COLORS.duplicate()
 	picks.merge(recipe.get("colors", {}), true)
 	var mat := ShaderMaterial.new()

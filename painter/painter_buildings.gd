@@ -21,10 +21,10 @@ extends RefCounted
 ## water, glow halos and decor plants. The yard's dressing (its planting and its ground skirt)
 ## takes the yard's own two shaders (YARD). Each stand-in carries META.
 ##
-## Tones. Every colour is the sheet's: a role's ramp (PainterTones.steps over the mood's ramp
+## Tones. Every color is the sheet's: a role's ramp (PainterTones.steps over the mood's ramp
 ## numbers moved by the buildings' own, relative ones: wall-shade-turn, wall-pull, stone-pull,
 ## wall-shade-lift, roof-pull, roof-shade-lift, timber-shade-turn, timber-pull, building-lit).
-## Stone takes less of the pull than a lime wash: the same chroma on a darker grey read as a
+## Stone takes less of the pull than a lime wash: the same chroma on a darker gray read as a
 ## periwinkle slab (painter-a3b round 1).
 ## A tile or wooden roof holds the four roof tones it may choose from by its paint, and their
 ## summer middles (paint_refs) the shader turns the chosen one from to the paint itself (card
@@ -94,7 +94,7 @@ const ACCENT_ROLES: Array[String] = ["timber", "roof-clay", "roof-turf", "roof-s
 ## The sheet role of a door or shutter whose tone comes from its paint.
 const ACCENT := "accent"
 ## The yard's dressing (card painter-buildings-fix2): its props (YARD_SHADER) take one of four
-## ramps by their Classic colour, in the shader's order, each under its own building family's
+## ramps by their Classic color, in the shader's order, each under its own building family's
 ## ramp numbers; its ground skirt and path (YARD_GROUND_SHADER) the path's.
 const YARD := "yard"
 const YARD_ROLES: Array[String] = ["leaf", "stone", "timber", "flower-rose"]
@@ -111,8 +111,8 @@ const PICK_YARD_GROUND := 5
 const PICK_STACK := 6
 const PICK_CAP := 7
 ## The pick mode of the roofs' snow (card painter-look-roofs-winter): the ramps are PICK_ROLES' and
-## the thatch's (a fifth), the tone comes from the kind and paint the snow mesh's vertex colour
-## carries (PainterMannerSnow, the shader's vertex step), so the snow can show its roof's colour.
+## the thatch's (a fifth), the tone comes from the kind and paint the snow mesh's vertex color
+## carries (PainterMannerSnow, the shader's vertex step), so the snow can show its roof's color.
 const PICK_SNOW := 8
 ## The ramp slots a manner material holds (PICK_ROLES' four, the thatch's, one spare).
 const MANNER_RAMP_SLOTS := 30
@@ -122,11 +122,11 @@ const ROOF_SPREAD_L := 0.5
 const ROOF_SPREAD_MIN := 0.4
 ## The mood a recipe's roof paint is read in (paint_refs): a round or Taper roof with no manner
 ## record turns its role's ramp by the difference between its paint and this mood's tone of the
-## role, so its colour follows Classic's and every other mood moves it as it moves the role.
+## role, so its color follows Classic's and every other mood moves it as it moves the role.
 const PAINT_REF_MOOD := "summer"
 ## The role a chimney's brick and pots, and a slate roof's ridge cap, take (the third ramp).
 const BRICK_ROLE := "roof-clay"
-## The role the roofs' snow takes its colour from (winter's is the snow's white, under the
+## The role the roofs' snow takes its color from (winter's is the snow's white, under the
 ## ground's ramp numbers: snow_ramp) and the switch that lays it (0 in every mood but winter;
 ## above 0 the snow is on and every asset's snow body is built, snow_on: no amount).
 const SNOW_ROLE := "drift"
@@ -612,20 +612,20 @@ static func snow_switch(sheet: Dictionary, mood: String, elevation: float) -> fl
 	return 1.0 if PainterSheet.number(sheet, mood, SNOW_NUMBER, elevation) > 0.0 else 0.0
 
 
-## The roofs' snow as three LINEAR colours [shade, mid, lit]: the drift role's white under the
+## The roofs' snow as three LINEAR colors [shade, mid, lit]: the drift role's white under the
 ## ground's own ramp numbers (the ground snow's strong blue shade), its two variants averaged.
 ## Pure.
 static func snow_ramp(sheet: Dictionary, mood: String, elevation: float) -> PackedVector3Array:
-	var colours := PainterTones.ramp(sheet, mood, SNOW_ROLE, elevation, "ground-")
+	var colors := PainterTones.ramp(sheet, mood, SNOW_ROLE, elevation, "ground-")
 	var out := PackedVector3Array()
 	for step in 3:
 		out.append(
-			PainterTones.linear(colours[step]).lerp(PainterTones.linear(colours[step + 3]), 0.5)
+			PainterTones.linear(colors[step]).lerp(PainterTones.linear(colors[step + 3]), 0.5)
 		)
 	return out
 
 
-## The six LINEAR colours [shade0, mid0, lit0, shade1, mid1, lit1] of building role `role`
+## The six LINEAR colors [shade0, mid0, lit0, shade1, mid1, lit1] of building role `role`
 ## (`family` "wall", "stone", "roof" or "timber") in `mood` at `elevation`; `middle` (lightness 0 or
 ## more) is the middle tone (OKLCH) to use in place of the role's own. Pure.
 static func ramp(
@@ -716,7 +716,7 @@ static func house_wood_middle(sheet: Dictionary, mood: String, elevation: float)
 
 ## The middle tone (OKLCH) of a crossing's stone: the wall stone's, its hue turned by
 ## `crossing-turn` degrees, its chroma times `crossing-chroma` and its lightness times
-## `crossing-value`, so the arch, the ford slabs and the stepping stones read as a darker warm grey
+## `crossing-value`, so the arch, the ford slabs and the stepping stones read as a darker warm gray
 ## that parts from sand banks and water in every mood (pale cream bleached against the sand).
 ## Relative, so night's cool stone stays cool. Pure.
 static func crossing_tone(sheet: Dictionary, mood: String, elevation: float) -> Vector3:

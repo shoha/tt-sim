@@ -6,7 +6,7 @@ extends RefCounted
 ## sides as two masses). The shading field (GroundShadeField) carries the form at the brush's scale;
 ## this carries it where a hollow a bush wide or a pebble of a bump does not show.
 ##
-## One RGBA half-float texel per about TEXEL_M metres over the same square of the map as the shading
+## One RGBA half-float texel per about TEXEL_M meters over the same square of the map as the shading
 ## field (its texels' outer edges), so the shader reads both with one UV and this with ONE fetch:
 ##   rg  the slope (dh/dx, dh/dz) of the heights low-passed to TEXEL_M texels, read one texel either
 ##       side (about 12 m across): a bank, a riser, a tier's step;
@@ -30,9 +30,9 @@ extends RefCounted
 ## Pure data: form_image() is a pure function of the heights, so a worker can build it from a copy
 ## (job(), run()) while the main thread keeps the texture; nothing here touches the scene tree.
 
-## The fine texel's size in metres.
+## The fine texel's size in meters.
 const TEXEL_M := 4.0
-## The coarse landform's texel in metres (whole hills).
+## The coarse landform's texel in meters (whole hills).
 const COARSE_M := 12.0
 
 var _image: Image = null
@@ -88,8 +88,8 @@ static func run(form_job: Dictionary) -> void:
 	)
 
 
-## The slopes of `heights` (w x d samples over `ext` metres) at the two landform scales as an
-## RGBAH image of about TEXEL_M metres per texel (at least 2 x 2).
+## The slopes of `heights` (w x d samples over `ext` meters) at the two landform scales as an
+## RGBAH image of about TEXEL_M meters per texel (at least 2 x 2).
 static func form_image(heights: PackedFloat32Array, w: int, d: int, ext: Vector2) -> Image:
 	var fw := maxi(2, roundi(ext.x / TEXEL_M))
 	var fd := maxi(2, roundi(ext.y / TEXEL_M))
@@ -119,7 +119,7 @@ static func form_image(heights: PackedFloat32Array, w: int, d: int, ext: Vector2
 	return img
 
 
-## The fine heights `hf` (fw x fd texels over `ext` metres) low-passed to about COARSE_M, on the
+## The fine heights `hf` (fw x fd texels over `ext` meters) low-passed to about COARSE_M, on the
 ## fine grid: their least-squares plane taken off, Lanczos down, cubic back up, the plane put back.
 static func _coarse_heights(
 	hf: PackedFloat32Array, fw: int, fd: int, ext: Vector2

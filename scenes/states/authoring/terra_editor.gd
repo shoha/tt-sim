@@ -352,7 +352,7 @@ func begin_wall() -> bool:
 	return true
 
 
-## The wall sync of a WallEditor edit labelled `label` (card terraform-p2-walls): while active(),
+## The wall sync of a WallEditor edit labeled `label` (card terraform-p2-walls): while active(),
 ## TerraWallSync.sync's splice as one gesture whose ground record refreshes the walls once the
 ## pads land (on do, undo and redo; `area` is the edit's map rect). WallEditor calls it after
 ## recording the list change, inside the same history group. Returns the gesture, or {} when the
@@ -415,7 +415,7 @@ func is_open() -> bool:
 	return not _open.is_empty()
 
 
-## Closes the open gesture without recording it (a cancelled stroke) and returns the edits that
+## Closes the open gesture without recording it (a canceled stroke) and returns the edits that
 ## take it back (its inverse, newest first; [] when none), for apply_edits() as an undo.
 func abandon_gesture() -> Array:
 	var inverse: Array = _open.get("inverse", [])

@@ -43,7 +43,7 @@ grow around windows and doors without covering them.
 
 Draw a street and it fills with a row of varied buildings. There are 12 kinds of street, from
 mixed rows and terraces to alpine hamlets, canal rows, Tudor lanes, pueblo villages, minka
-villages and a mid-century modern high street, and each lot is painted from its street's colour
+villages and a mid-century modern high street, and each lot is painted from its street's color
 palette. Use Dress this street to scatter small props along it: barrels, crates, benches, wells,
 lamp posts, market stalls, carts, washing lines, haystacks, scarecrows, and on a modern street
 phone boxes, post boxes, bus shelters, bollards, bike racks and parked cars (27 props in all).
@@ -113,7 +113,7 @@ Wind is part of the level environment: the Weather pane sets strength and direct
 Wind motion setting scales how much movement each player sees. Windmill sails and caps, vanes,
 banners, awnings and prop cloth all read it.
 
-### Library and licence
+### Library and license
 
 The built-in Core library ships with the game and is licensed under Creative Commons
 Attribution 4.0 (CC BY 4.0). If you use or redistribute its content (models, textures,
@@ -121,9 +121,9 @@ thumbnails, biomes), give credit with this line:
 
 > Core library by Hannah Shore, CC BY 4.0
 
-The licence text is at https://creativecommons.org/licenses/by/4.0/ . The game shows the
-licence on the library's detail page in the collections manager. The game itself is not
-covered by this licence: all rights reserved (owner, 2026-10-31; the `LICENSE` file at the
+The license text is at https://creativecommons.org/licenses/by/4.0/ . The game shows the
+license on the library's detail page in the collections manager. The game itself is not
+covered by this license: all rights reserved (owner, 2026-10-31; the `LICENSE` file at the
 repository root is still to be added, see the checklist).
 
 ---

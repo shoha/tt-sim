@@ -5,7 +5,7 @@ extends Node
 ## scroll bars over content lists are the handle alone, visible while the pointer is over the
 ## list, fading in and out, never a bare persistent track). Add one as a child of the
 ## ScrollContainer, or call [method attach]; the drawers' panes (PaneStack), the Settings tabs
-## and the room's lists use it. It is the library grid's bar behaviour (LevelGrid._show_bar)
+## and the room's lists use it. It is the library grid's bar behavior (LevelGrid._show_bar)
 ## made reusable; the grid's own copy is to be swapped for it.
 ##
 ## The bar rests clear (modulate alpha 0). It fades in while the pointer is over the list

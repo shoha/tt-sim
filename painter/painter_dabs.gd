@@ -48,7 +48,7 @@ extends RefCounted
 enum { SITE, CELL, VERTICES, UVS, CUSTOM, INDICES, READ, FIRST, PLACED, SLOT, OWN }
 
 const NODE_NAME := "PainterDabs"
-## Metres a cell of dabs is across (one mesh, one draw).
+## Meters a cell of dabs is across (one mesh, one draw).
 const CELL_M := 16.0
 ## The mesh format's flags: one custom channel of four floats (PainterSites.append_dab's CUSTOM3).
 const FORMAT := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT
@@ -95,8 +95,8 @@ var _lobes := PackedFloat32Array()
 var _lobe_texture: ImageTexture = null
 var _slots := 0
 var _free: Array[int] = []
-## Metres past its body's cell a patch can lie: the furthest reach of any body built since the
-## last clear() (a pebble's is a quarter of a metre, a long log's several) and a sample's step.
+## Meters past its body's cell a patch can lie: the furthest reach of any body built since the
+## last clear() (a pebble's is a quarter of a meter, a long log's several) and a sample's step.
 var _reach_max := 0.0
 
 
@@ -403,8 +403,8 @@ static func _reads_moved(read: Rect2i, moved: Dictionary) -> bool:
 	return false
 
 
-## The grid's samples (`columns` by `rows`, `step` metres apart, centred: `half` is half the
-## extent) whose cells `box` (metres of the terrain's frame) touches, both corners of each.
+## The grid's samples (`columns` by `rows`, `step` meters apart, centered: `half` is half the
+## extent) whose cells `box` (meters of the terrain's frame) touches, both corners of each.
 static func _samples_of(
 	box: Rect2, step: Vector2, half: Vector2, columns: int, rows: int
 ) -> Rect2i:

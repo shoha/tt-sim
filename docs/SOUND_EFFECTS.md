@@ -227,7 +227,7 @@ crackle. It enters the same pipeline as every other sound: a `RecordedLoop` in
   an install.
 - **Gate.** `--verify` checks the committed file: the spec's rate, the guard sample, the seam (the
   step from the loop's last sample to its first at most `LOOP_SEAM_MAX_RATIO` (4) times the RMS
-  step between neighbours, `sfx_measure.loop_seam_ratio`; the roar measures 0.10), and the peak,
+  step between neighbors, `sfx_measure.loop_seam_ratio`; the roar measures 0.10), and the peak,
   warmth (`max_high_band_db` -20; it measures -21.1) and length as for any sound.
   `tools/tests/test_sfx_recording.py` checks the processing on a short made-up original (trim,
   rate, hum taken, seam, lead-in cut, reproducible); `test_install.py` the kept file.
@@ -241,7 +241,7 @@ crackle. It enters the same pipeline as every other sound: a `RecordedLoop` in
   fire clusters near the view on two `AudioStreamPlayer3D` on the SFX bus, each cluster heard by
   how near its flames (not its centroid) come to the screen's middle and standing at their point
   nearest it, so zooming into a fire never silences it and a fire filling the screen sounds
-  centred; the level follows the fire there and fades over about a second
+  centered; the level follows the fire there and fades over about a second
   ([systems/fire.md](systems/fire.md) "The sound"). The level by ear is the spec's `volume_db`
   alone (`--manifest` after a change): -9 dB (card F7c; F7b had -6) puts one player at -31.6 dBFS
   RMS, about 23 dB under `token_drop`'s loudest 50 ms.
@@ -264,7 +264,7 @@ a family and plays its three moments; the sounds are `RecordedShot`s in `tools/s
 | `undo`, `redo` | Ctrl+Z, Ctrl+Y (authoring) | the balsa knock shortened, 2 semitones down / up | LloydEvans09 |
 
 - **When.** The press plays `<family>_start`; the drag a `<family>_tick` per 0.75 of the brush
-  radius travelled (at least 2 m; `StrokeSound.ticks_for`, at most one a frame, the tick's 120 ms
+  radius traveled (at least 2 m; `StrokeSound.ticks_for`, at most one a frame, the tick's 120 ms
   cooldown above it); holding still is silent; the release `<family>_settle`, but a tap (under
   0.3 s and never a spacing from its start) is heard once, as its start; a cancel is silent. Fire
   has no family (its roar answers it). Ticks are Faint, starts, settles, undo and redo Tap.
@@ -317,7 +317,7 @@ rustle, a knock, a splash) is a CC0 recording cut into takes, as the authoring s
 | `token_snap`      | Token snapping to grid position                | `drag_controller.gd` snap logic        |
 | `token_rotate`    | Token rotation snap                            | `board_token_controller.gd` rotation   |
 | `token_scale`     | Token scale change                             | `board_token_controller.gd` scaling    |
-| `token_cancel`    | Drag cancelled / token returns to origin       | `draggable_token.gd` cancel handler    |
+| `token_cancel`    | Drag canceled / token returns to origin       | `draggable_token.gd` cancel handler    |
 | `level_start`     | Level begins loading / transition starts       | `level_play_controller.gd`             |
 | `level_complete`  | Level finishes loading / ready to play         | `level_play_controller.gd` / `root.gd` |
 
@@ -480,7 +480,7 @@ godot --path . tests/test_soundboard.tscn                     # audition in-engi
 than a specific number, don't regenerate the whole palette and hope. Instead, build ONE sound several
 ways, varying a single property at a time (e.g. five `click` variants at different low-pass
 cutoffs, via `--only click --variants 5`), concatenate them into a short sheet, and ask which one
-is closest. That converts a vague judgement call into one short listen and a single answer, and
+is closest. That converts a vague judgment call into one short listen and a single answer, and
 it is far cheaper — in both render time and listening time — than regenerating the whole palette
 on a guess.
 

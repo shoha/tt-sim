@@ -9,7 +9,7 @@ extends Control
 ## [member start_revealed] to [code]true[/code]) to slide the tab into view.
 ##
 ## Subclass this and override [method _on_ready], [method _on_opened], and
-## [method _on_closed] to customise behaviour. Add content to
+## [method _on_closed] to customize behavior. Add content to
 ## [member content_container].
 ##
 ## The root Control should be anchored full-rect (preset 15) inside its parent.
@@ -30,7 +30,7 @@ enum DrawerEdge { LEFT, RIGHT }
 # -- Board span ----------------------------------------------------------------
 # Every drawer is in GROUP. When one starts to open or close, or leaves the tree, it calls
 # `on_drawers_moved` on every node in WATCHERS, which reads free_span() to keep clear of the
-# open panels (InputHints centres its bar in the free span).
+# open panels (InputHints centers its bar in the free span).
 const GROUP := &"drawer_containers"
 const WATCHERS := &"drawer_watchers"
 
@@ -88,7 +88,7 @@ const _TAB_BADGE_MARGIN := 4.0
 ## Rail mode: each item's side (IconRail.item_size) and the step between two groups of items.
 @export var rail_item_size: float = IconRail.ITEM_SIZE
 @export var rail_group_gap: float = IconRail.GROUP_GAP
-## Rail mode: a state-colour chip behind the active item (IconRail.chip).
+## Rail mode: a state-color chip behind the active item (IconRail.chip).
 @export var rail_chip: bool = false
 ## Rail mode: the items as discs with their words under them and their keys as chips inside the
 ## rail (IconRail.discs; the map tools' rail in the mix). The rail is a disc cell wide.
@@ -129,7 +129,7 @@ var is_revealed: bool = false
 ## The container where subclasses should add their content.
 var content_container: VBoxContainer
 
-# -- Tab customisation -------------------------------------------------------
+# -- Tab customization -------------------------------------------------------
 
 ## Text shown on the tab handle. Set in [method _on_ready] or at any time.
 var tab_text: String = "":
@@ -207,7 +207,7 @@ func _ready() -> void:
 	_on_parent_resized.call_deferred()
 
 
-## Override in subclasses for custom initialisation.
+## Override in subclasses for custom initialization.
 func _on_ready() -> void:
 	pass
 
@@ -409,7 +409,7 @@ func set_footer_item_enabled(id: StringName, on: bool) -> void:
 
 
 ## Rail mode: badge a footer item (e.g. Save while there are unsaved changes), and with `word` say
-## it in a word under the icon while it is on, so the cue is not colour or a dot alone.
+## it in a word under the icon while it is on, so the cue is not color or a dot alone.
 func set_footer_badge(id: StringName, on: bool, word: String = "") -> void:
 	if _footer_rail:
 		_footer_rail.set_badge(id, on)
@@ -518,7 +518,7 @@ func _build_tab_button() -> void:
 	_tab_icon_rect.offset_right = -_TAB_ICON_PAD_H
 	_tab_icon_rect.offset_top = _TAB_ICON_PAD_V
 	_tab_icon_rect.offset_bottom = -_TAB_ICON_PAD_V
-	# Tint the icon with the theme's accent colour (ember under the glass theme).
+	# Tint the icon with the theme's accent color (ember under the glass theme).
 	_tab_icon_rect.self_modulate = ThemeColors.of(self, ThemeColors.ACCENT)
 	_tab_icon_rect.visible = tab_icon != null
 	_tab_icon_rect.texture = tab_icon

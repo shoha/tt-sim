@@ -1,21 +1,21 @@
 class_name PainterTones
 extends RefCounted
 
-## The painted surfaces' tone ramps, drawn from a sheet's role colours (docs/systems/painter.md
+## The painted surfaces' tone ramps, drawn from a sheet's role colors (docs/systems/painter.md
 ## "Surfaces"). Pure functions over a compiled sheet (PainterSheet.load_sheet), no scene tree.
 ##
 ## The model (the painter spike's PStyle4.tones, which the prototype's sheet tuned). A role's
-## colour is the MIDDLE of three steps. Its SHADE is its lightness times `shade-depth`, its OKLab
+## color is the MIDDLE of three steps. Its SHADE is its lightness times `shade-depth`, its OKLab
 ## chroma vector scaled by `shade-keep` (1: all of it) and pulled toward the hue `shade-hue` by
 ## `shade-pull` (0.085 of chroma per unit), so every shade in a mood leans the same way (summer's
 ## blue-violet). A low keep with a small pull gives every role one shade family whatever its own
-## hue (dusk's lilac); a full keep with a large pull swings a grey role to a saturated shade and a
-## role opposite the shade hue to grey (painter-a1c read both as magenta paths and electric blue
+## hue (dusk's lilac); a full keep with a large pull swings a gray role to a saturated shade and a
+## role opposite the shade hue to gray (painter-a1c read both as magenta paths and electric blue
 ## snow). Its LIT step is
 ## `lit-lift` lighter, a little less chroma, its hue pulled toward `lit-hue` by `lit-pull`. Each
 ## role has two VARIANTS, `value-spread` darker and lighter and `hue-spread` degrees either side,
 ## which a surface mixes between by a slow world noise so a field of one role is never one flat
-## colour. A surface may read its own numbers under a prefix: the ground its `ground-` depth,
+## color. A surface may read its own numbers under a prefix: the ground its `ground-` depth,
 ## keep, pulls, lift and spreads, grass and flowers their `grass-` keep, lit pull, lift and spreads
 ## (a high sun keeps a lawn green rather than lifting it to cream; winter straw spreads from russet
 ## to pale straw). A prefixed name the sheet's defaults
@@ -99,7 +99,7 @@ static func linear(c: Color) -> Vector3:
 	return Vector3(lin.r, lin.g, lin.b)
 
 
-## `ramp` (six sRGB colours) as six linear vec3s.
+## `ramp` (six sRGB colors) as six linear vec3s.
 static func linear_ramp(colors: Array[Color]) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for c in colors:

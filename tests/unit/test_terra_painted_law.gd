@@ -349,4 +349,4 @@ func _rays_meet_the_collision(rig: TerraRig) -> void:
 		far += 1 if d > 0.01 else 0
 	gut.p("raycast vs collision: worst %.5f m over %d rays" % [worst, RAYS])
 	assert_eq(missed, 0, "every ray meets both")
-	assert_eq(far, 0, "within a centimetre of the collision (worst %.5f m)" % worst)
+	assert_eq(far, 0, "within a centimeter of the collision (worst %.5f m)" % worst)

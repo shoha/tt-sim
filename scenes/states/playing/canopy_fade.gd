@@ -2,8 +2,8 @@ class_name CanopyFade
 extends RefCounted
 
 ## The canopy fades that remain: the brush window and the cut (authoring tools) and the eye
-## view's near fade. The view-centre window (the crowns standing in front of the ground at the
-## view centre dissolving over a soft round window in the middle of the screen; Settings > Canopy
+## view's near fade. The view-center window (the crowns standing in front of the ground at the
+## view center dissolving over a soft round window in the middle of the screen; Settings > Canopy
 ## fade, default off) was removed on 2026-11-16 (owner decision, review board d_canopy): the token
 ## ghost and the map pins carry the find-a-covered-token job, and the window was a discard that kept
 ## the painted crown masses off their discard-free shader whenever it was on. The camera's global
@@ -11,7 +11,7 @@ extends RefCounted
 ## by publish() and reach every tree material at once.
 ##
 ## The eye view (a perspective camera, EyeView): publish() takes the eye (EyeCanopy has the
-## maths): a near fade thins every crown within a few metres of the eye, and the same global
+## maths): a near fade thins every crown within a few meters of the eye, and the same global
 ## carries the eye to the token ghost's range fade.
 ##
 ## The camera's near plane stands clear of every canopy (CameraController
@@ -21,10 +21,10 @@ extends RefCounted
 ## The brush window: a map brush whose mode `fades` (BrushTool, BrushMode.fade_focus) opens
 ## the canopy over its ring by the same law, card by card with the trunks kept, in a soft
 ## round window of the ring's reach (set_brush; the shader's canopy_brush). It grows from
-## the ring's centre over BRUSH_OPEN_S and, once let go (clear_brush), closes back in from
+## the ring's center over BRUSH_OPEN_S and, once let go (clear_brush), closes back in from
 ## its edge over BRUSH_CLOSE_S, so the crowns grow back rather than pop. It used to be a
 ## token entry of a per-token occlusion fade (removed 2026-11-15), whose per-pixel screen door
-## dithered whole trees, trunks included, so a cleared ring's neighbours read as half erased.
+## dithered whole trees, trunks included, so a cleared ring's neighbors read as half erased.
 ##
 ## The cut (set_cut; the shader's canopy_cut): one authoring piece (the Village tool's picked
 ## piece) clears every tree part, trunks and stems included, round it: a soft disc on the ground
@@ -60,7 +60,7 @@ const CUT_INNER := 0.6
 const CUT_BARK := 1.5
 const CUT_BEHIND_M := 0.5
 ## canopy-rest: the trail starts thinning past this many points (of the shaders' 32), and a
-## thinned point slides onto its neighbours' chord over TRAIL_SLIDE_S before it goes.
+## thinned point slides onto its neighbors' chord over TRAIL_SLIDE_S before it goes.
 const TRAIL_SOFT_CAP := 24
 const TRAIL_SLIDE_S := 0.5
 
@@ -70,7 +70,7 @@ static var eye_fade_enabled := true
 ## False holds the eye view's near grass off (EyeCanopy GRASS_*: thinned, softened tufts near the
 ## eye); on by default. A switch for render probes (before and after stills, the cost A/B).
 static var eye_grass_enabled := true
-## False lets the brush window jump to a far new centre in one frame, as before card tree-settle (a
+## False lets the brush window jump to a far new center in one frame, as before card tree-settle (a
 ## switch for the films' before half).
 static var hop_ease := true
 ## True: a brush opens its window only while a press is held, never on hover (card tree-settle
@@ -81,8 +81,8 @@ static var _last_view := Vector4(INF, INF, INF, INF)
 static var _last_brush := Vector4(INF, INF, INF, INF)
 static var _last_eye := Vector4(INF, INF, INF, INF)
 static var _last_eye_grass := INF
-## The brush window asked for: (ground centre, radius in metres), w 0 when let go; the last
-## centre and radius stay while it closes.
+## The brush window asked for: (ground center, radius in meters), w 0 when let go; the last
+## center and radius stay while it closes.
 static var _brush_asked := Vector4.ZERO
 static var _brush_window := Vector4.ZERO
 ## How far the window is open, 0 to 1.
@@ -94,7 +94,7 @@ static var _last_cut := Vector4(INF, INF, INF, INF)
 static var _cut_asked := Vector4.ZERO
 static var _cut_window := Vector4.ZERO
 static var _cut_open := 0.0
-## The steady window of the cutaway and parting modes (step_steady): where it shows (centre, full
+## The steady window of the cutaway and parting modes (step_steady): where it shows (center, full
 ## radius) and how far it has eased in, 0 to 1.
 static var _shown := Vector4.ZERO
 static var _shown_open := 0.0
@@ -102,8 +102,8 @@ static var _shown_open := 0.0
 ## Card canopy-water. A river or pond drawn through a forest vanished under the canopy once the pen
 ## lifted, because the cutaway closed about 0.45 s after the release (water audit 1203). A, linger
 ## (ON by default; the owner approved it on 2026-12-03, board 169: "Good"): while a Water stroke
-## is held the cutaway opens along its TRAIL (the centres the pressed brush passed, `trail_step_m`
-## apart, its current centre last; the shaders' trail_across measures to the trail's segments,
+## is held the cutaway opens along its TRAIL (the centers the pressed brush passed, `trail_step_m`
+## apart, its current center last; the shaders' trail_across measures to the trail's segments,
 ## same soft oval), stays open
 ## `linger_hold_s` after the release, then closes over `linger_close_s`. Every opening eases at the
 ## close's rate: the window's envelope (`_trail_open`) and each point's own open share (the trail's
@@ -125,7 +125,7 @@ static var linger_close_s := 1.5
 static var linger_debounce_s := 0.3
 static var water_tool := false
 static var water_version := 0
-## The trail: (centre, open share 0 to 1 of the point's own radius) per point, a piece's first
+## The trail: (center, open share 0 to 1 of the point's own radius) per point, a piece's first
 ## point stored as -1 - share.
 static var _trail := PackedVector4Array()
 ## Per trail point: (its own ring radius, the share it opens to, its slide: below -0.5 while it
@@ -149,17 +149,17 @@ static var _lamp := Vector4.ZERO
 static var _trail_k := 1.0
 
 
-## Opens the brush window over the ground point `centre` with radius `radius` (metres in the
+## Opens the brush window over the ground point `center` with radius `radius` (meters in the
 ## view plane), or moves it there while it is open. `press` false is a hover (the lantern): it opens
 ## the window but never draws the trail, and ends a held stroke as a release does.
-static func set_brush(centre: Vector3, radius: float, press: bool = true) -> void:
+static func set_brush(center: Vector3, radius: float, press: bool = true) -> void:
 	var now := radius > 0.0 and press
 	if now and linger and water_tool:
-		_trail_add(centre, radius)
+		_trail_add(center, radius)
 	elif _press and _trail.size() > 0:
 		_release_trail()
 	_press = now
-	_brush_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
+	_brush_asked = Vector4(center.x, center.y, center.z, maxf(radius, 0.0))
 	if _brush_asked.w <= 0.0:
 		return
 	if hop_ease and _brush_open > 0.0 and hops(_brush_window, _brush_asked):
@@ -213,7 +213,7 @@ static func reset_windows() -> void:
 	water_version += 1
 
 
-## Whether a window open at `from` would jump to reach `to` (centre, radius): its centre moves
+## Whether a window open at `from` would jump to reach `to` (center, radius): its center moves
 ## further than the larger radius (a new stroke elsewhere, a scripted cursor), not a brush gliding
 ## on. Pure.
 static func hops(from: Vector4, to: Vector4) -> bool:
@@ -234,7 +234,7 @@ static func view_back() -> Vector3:
 	return Vector3(_last_view.x, _last_view.y, _last_view.z)
 
 
-## The brush window after `seconds` more of opening or closing: (centre, radius scaled by how
+## The brush window after `seconds` more of opening or closing: (center, radius scaled by how
 ## far it is open), zero once shut. Advances the window's state.
 static func step_brush(seconds: float) -> Vector4:
 	if _brush_hop.w > 0.0:
@@ -249,7 +249,7 @@ static func step_brush(seconds: float) -> Vector4:
 
 
 ## The steady window (PainterTreeSettle.window_mode cutaway and parting) after `seconds` more:
-## (centre, full radius) while it shows, zero once shut. Its strength (steady_strength) eases in
+## (center, full radius) while it shows, zero once shut. Its strength (steady_strength) eases in
 ## over `in_s` and out over `out_s`, never more than STEADY_MAX_STEP a frame; it follows a gliding
 ## brush, and at a far new place (a hop) it eases out where it stands before it opens there, so it
 ## never jumps. Advances its state.
@@ -278,10 +278,10 @@ static func cutaway_front(strength: float) -> float:
 	return sqrt(clampf(strength, 0.0, 1.0))
 
 
-## Cuts every tree part (trunks and stems too) round the ground point `centre` out to `radius`
-## metres, or moves the cut there while it is held; a radius of 0 lets it close.
-static func set_cut(centre: Vector3, radius: float) -> void:
-	_cut_asked = Vector4(centre.x, centre.y, centre.z, maxf(radius, 0.0))
+## Cuts every tree part (trunks and stems too) round the ground point `center` out to `radius`
+## meters, or moves the cut there while it is held; a radius of 0 lets it close.
+static func set_cut(center: Vector3, radius: float) -> void:
+	_cut_asked = Vector4(center.x, center.y, center.z, maxf(radius, 0.0))
 	if _cut_asked.w > 0.0:
 		_cut_window = _cut_asked
 
@@ -320,7 +320,7 @@ static func opened(open: float, opening: bool, seconds: float) -> float:
 	return clampf(open + (rate if opening else -rate) * maxf(seconds, 0.0), 0.0, 1.0)
 
 
-## The window `window` (centre, radius) with its radius eased by how far it is `open`; zero once
+## The window `window` (center, radius) with its radius eased by how far it is `open`; zero once
 ## shut. Pure.
 static func scaled(window: Vector4, open: float) -> Vector4:
 	if open <= 0.0:
@@ -442,19 +442,19 @@ static func is_start(point: Vector4) -> bool:
 	return point.w < -0.5
 
 
-## Adds the pressed Water brush's centre to the trail: a new point once the brush is
+## Adds the pressed Water brush's center to the trail: a new point once the brush is
 ## `trail_step_m` past the one before the head, else the head follows the brush, so the trail
 ## always ends at the ring. A point keeps the head's open share while the pen glides on, takes
 ## the share of the point before when the head comes back near it, and starts at 0 (then opens
 ## at the close's rate) when the pen hopped further than the ring. A press after a release goes
 ## on as a new piece, unless it comes back within linger_debounce_s where the pen let go.
 ## Halves the points past 32, keeping the pieces' ends.
-static func _trail_add(centre: Vector3, radius: float) -> void:
+static func _trail_add(center: Vector3, radius: float) -> void:
 	if _trail.is_empty():
 		_trail_meta.clear()
 		_piece = false
 		_trail_r = radius
-		_trail.append(trail_point(centre, 1.0, false))
+		_trail.append(trail_point(center, 1.0, false))
 		_trail_meta.append(Vector3(radius, 1.0, 0.0))
 		water_version += 1
 		return
@@ -463,23 +463,23 @@ static func _trail_add(centre: Vector3, radius: float) -> void:
 	_piece = false
 	var n := _trail.size()
 	var head := _trail[n - 1]
-	var hop := Vector3(head.x, head.y, head.z).distance_to(centre) > radius
+	var hop := Vector3(head.x, head.y, head.z).distance_to(center) > radius
 	var before := _trail[n - 2] if n >= 2 and not is_start(head) else Vector4.INF
 	var near_before := is_finite(before.x)
 	if near_before:
-		near_before = Vector3(before.x, before.y, before.z).distance_to(centre) < trail_step_m
+		near_before = Vector3(before.x, before.y, before.z).distance_to(center) < trail_step_m
 	var own := Vector3(radius, 1.0, 0.0)
 	if fresh and (hop or _let_go_s >= linger_debounce_s):
-		_trail.append(trail_point(centre, 0.0, true))
+		_trail.append(trail_point(center, 0.0, true))
 		_trail_meta.append(own)
 	elif near_before:
 		var keep := open_of(before) if hop else open_of(head)
-		_trail[n - 1] = trail_point(centre, keep, is_start(head))
+		_trail[n - 1] = trail_point(center, keep, is_start(head))
 		_trail_meta[n - 1] = own
 	else:
 		if hop:
-			_trail_fill(Vector3(head.x, head.y, head.z), centre, radius)
-		_trail.append(trail_point(centre, 0.0 if hop else open_of(head), false))
+			_trail_fill(Vector3(head.x, head.y, head.z), center, radius)
+		_trail.append(trail_point(center, 0.0 if hop else open_of(head), false))
 		_trail_meta.append(own)
 	_mark_leaving()
 	_halve_trail()
@@ -518,7 +518,7 @@ static func _halve_trail() -> void:
 
 ## Card canopy-rest (round 8): the trail thins BEFORE it fills. Past TRAIL_SOFT_CAP points (and with
 ## none already leaving) every other interior point is marked to leave (meta z -1 - progress).
-## _slide then moves each onto the chord between its neighbours over TRAIL_SLIDE_S and drops it
+## _slide then moves each onto the chord between its neighbors over TRAIL_SLIDE_S and drops it
 ## there, where it no longer changes the window. The old halving dropped them in one frame, and
 ## every chord cut the outside of a curved stroke's window (critic r7's crown steps).
 static func _mark_leaving() -> void:
@@ -535,7 +535,7 @@ static func _mark_leaving() -> void:
 
 
 ## Moves each leaving point (_mark_leaving) `seconds` further onto the chord between its
-## neighbours, its share toward theirs interpolated there, and drops the points that arrived. True
+## neighbors, its share toward theirs interpolated there, and drops the points that arrived. True
 ## when anything moved.
 static func _slide(seconds: float) -> bool:
 	var moved := false
@@ -614,7 +614,7 @@ static func _publish_eye(camera: Camera3D) -> void:
 	_push_eye_grass(scale if eye_grass_enabled else 0.0)
 
 
-## The map's scale (world metres per map metre) as the eye sees it: the "LevelMap" under the
+## The map's scale (world meters per map meter) as the eye sees it: the "LevelMap" under the
 ## camera's viewport's MapContainer, 1 with no map or a camera outside the game map.
 static func map_scale(camera: Camera3D) -> float:
 	var holder := camera.get_parent()

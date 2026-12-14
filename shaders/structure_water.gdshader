@@ -1,4 +1,4 @@
-// A fountain's pool and jet (StructureLook.WATER): a luminous cool aqua pulled from the vertex colour,
+// A fountain's pool and jet (StructureLook.WATER): a luminous cool aqua pulled from the vertex color,
 // unshaded so it never goes dark in the shade of a veranda, with a gentle shimmer: two slow sets of
 // soft bands that drift over the surface and lift the tone a little, and a faint rim toward the
 // viewer's grazing angle. Cheap: no textures, no screen reads. Seen from both sides (the jet is a
@@ -6,7 +6,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 
-// Linear-light aqua the painted colour is pulled toward, and how far.
+// Linear-light aqua the painted color is pulled toward, and how far.
 uniform vec3 water_tone = vec3(0.22, 0.62, 0.70);
 uniform float tone_share : hint_range(0.0, 1.0) = 0.65;
 uniform float shimmer : hint_range(0.0, 0.6) = 0.22;

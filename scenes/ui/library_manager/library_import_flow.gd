@@ -115,7 +115,7 @@ func begin(path: String) -> void:
 	_name = path.get_file()
 	_plan = LibraryImporter.inspect(path)
 	panel = LibraryInstallCard.new()
-	panel.cancelled.connect(_on_cancelled)
+	panel.canceled.connect(_on_canceled)
 	panel.install_confirmed.connect(_on_install_confirmed)
 	panel.closed.connect(_on_closed)
 	(host if host != null else get_tree().root).add_child(panel)
@@ -197,9 +197,9 @@ func _on_install_confirmed(card: Dictionary, replace: bool) -> void:
 		panel.dismiss()
 
 
-func _on_cancelled() -> void:
+func _on_canceled() -> void:
 	if _progress != null:
-		_progress.cancelled = true
+		_progress.canceled = true
 	_finish_task()
 	_discard()
 

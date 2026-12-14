@@ -19,7 +19,7 @@ const REACH_DEAD_BAND_M := 0.5
 ## A line point this close to a fall record lies on its face (dry by design; the record is the
 ## step segment's midpoint, the profile's points 0.25 m apart).
 const FALL_FACE_M := 0.75
-## Layout lines (metres on the corpus's 61 m drawing).
+## Layout lines (meters on the corpus's 61 m drawing).
 const EAST_FLANK := [Vector2(46, 11), Vector2(40, 10.5), Vector2(34, 11), Vector2(29, 12)]
 const OVER_RISE := [Vector2(9, 41), Vector2(15, 40), Vector2(21, 40), Vector2(27, 40.5)]
 const PAST_EDGE := [Vector2(53, 24), Vector2(58, 25), Vector2(66, 26)]
@@ -100,8 +100,8 @@ func _assert_kept(stroke: Callable, frames: int, most: int, what: String) -> voi
 	var a := PackedByteArray()
 	a.resize(doc.sample_count())
 	var b := a.duplicate()
-	TerraWaterBridge.rasterise_dabs(raw, doc, 1, a)
-	TerraWaterBridge.rasterise_dabs(kept, doc, 1, b)
+	TerraWaterBridge.rasterize_dabs(raw, doc, 1, a)
+	TerraWaterBridge.rasterize_dabs(kept, doc, 1, b)
 	var differ := 0
 	for i in a.size():
 		differ += 1 if a[i] != b[i] else 0
@@ -118,12 +118,12 @@ func _line(rig: TerraRig, pts: Array) -> PackedVector2Array:
 	return out
 
 
-## A river release through the tool's call (half-width `hw` world metres).
+## A river release through the tool's call (half-width `hw` world meters).
 func _river(rig: TerraRig, pts: Array, hw := 1.4) -> int:
 	return rig.editor.terra.carve_river(_line(rig, pts), PackedFloat32Array([hw]), 1)
 
 
-## A pond or erase stroke of dabs along layout points `pts` (radius `r` world metres).
+## A pond or erase stroke of dabs along layout points `pts` (radius `r` world meters).
 func _stroke(rig: TerraRig, pts: Array, r: float, erase := false) -> bool:
 	var first := rig.corpus.at(pts[0].x, pts[0].y)
 	var began: bool = (
@@ -464,7 +464,7 @@ func test_a_pond_is_painted_extended_and_shrunk() -> void:
 	assert_true(await TerraRig.settle(get_tree(), [rig]))
 	var extended := _pond_level(rig, old)
 	# The derive solves the level from the new outline's rim alone (no memory of the old level):
-	# it may move either way by the rim's change, here within millimetres (terraform.md "Tools").
+	# it may move either way by the rim's change, here within millimeters (terraform.md "Tools").
 	var moved := extended - level
 	assert_lt(moved, 0.005, "the level re-solves to the new rim (%.4f to %.4f)" % [level, extended])
 	var west := OLD_POND - Vector2(3, 0)

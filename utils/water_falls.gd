@@ -28,7 +28,7 @@ const FALL_TARGET_MIN_M := 1.0
 ## The shortest pool between two falls: at least this, or this many half-widths.
 const FALL_SPACING_MIN_M := 4.0
 const FALL_SPACING_PER_HALF_WIDTH := 3.0
-## The plunge pool below a fall: its length along the course per metre of drop (clamped) and
+## The plunge pool below a fall: its length along the course per meter of drop (clamped) and
 ## its extra depth (for the carve). How much wider its point is: WaterFallPlan.PLUNGE_WIDEN.
 const PLUNGE_PER_DROP := 1.5
 const PLUNGE_MIN_M := 1.5
@@ -56,12 +56,12 @@ static func fall_spacing(half_width: float) -> float:
 	return maxf(FALL_SPACING_MIN_M, FALL_SPACING_PER_HALF_WIDTH * half_width)
 
 
-## How far below the lip the plunge pool of a `drop` metre fall reaches along the course.
+## How far below the lip the plunge pool of a `drop` meter fall reaches along the course.
 static func plunge_length(drop: float) -> float:
 	return clampf(PLUNGE_PER_DROP * drop, PLUNGE_MIN_M, PLUNGE_MAX_M)
 
 
-## How much deeper than the bed the plunge pool of a `drop` metre fall is cut (the carve).
+## How much deeper than the bed the plunge pool of a `drop` meter fall is cut (the carve).
 static func plunge_depth(drop: float) -> float:
 	return clampf(PLUNGE_DEPTH_PER_DROP * drop, PLUNGE_DEPTH_MIN_M, PLUNGE_DEPTH_MAX_M)
 
@@ -88,7 +88,7 @@ static func is_chute(upper: WaterBody, lower: WaterBody) -> bool:
 	return upper.chutes and drop >= FALL_MIN_DROP_M and drop < CHUTE_MAX_M
 
 
-## A chute's run of arc for a step of `drop` with `room` metres of the lower reach below its
+## A chute's run of arc for a step of `drop` with `room` meters of the lower reach below its
 ## shared point: drop / CHUTE_SLOPE, never past `room`. The derive's carve (terra_stages.h
 ## chute_run, the same function), RiverProfile's riffle easing and WaterMeshBuilder's sheet all
 ## ramp over this one length, smoothstepped from the shared point.
@@ -109,8 +109,8 @@ static func is_fall(doc: MapDocument, upper: WaterBody, lower: WaterBody) -> boo
 	return steepest_within(doc, course, length) >= FALL_FACE_SLOPE
 
 
-## The steepest fall per metre of `doc`'s ground between consecutive sample-step points along
-## `course` over its first `length` metres (0 when it never falls).
+## The steepest fall per meter of `doc`'s ground between consecutive sample-step points along
+## `course` over its first `length` meters (0 when it never falls).
 static func steepest_within(doc: MapDocument, course: PackedVector2Array, length: float) -> float:
 	var step := minf(doc.sample_step().x, doc.sample_step().y)
 	var ground_of := func(p: Vector2) -> float: return WaterGeometry.ground_at(doc, p)
@@ -215,7 +215,7 @@ static func footprint_of(doc: MapDocument, fall: Dictionary) -> PackedInt32Array
 
 
 ## How far down the lower course from the lip the face of `fall` (a falls() entry of `doc`)
-## reaches on the ground as it is: where the centreline ground first reaches the lower level,
+## reaches on the ground as it is: where the centerline ground first reaches the lower level,
 ## or face_search() when it never does. The footprint's and the foam ring's foot (the
 ## carved foot, WaterCarve.fall_foot, lies a little further: the pool is deepest there).
 static func face_foot(doc: MapDocument, fall: Dictionary) -> float:
@@ -247,7 +247,7 @@ static func on_face(doc: MapDocument, fall: Dictionary, p: Vector2) -> bool:
 
 
 ## The point of the plunge pool of `fall` (a falls() entry of `doc`) a stroke ending on its
-## face joins: the lower course `past` metres beyond the carved face's foot
+## face joins: the lower course `past` meters beyond the carved face's foot
 ## (WaterCarve.fall_foot), where the pool is deepest; the course's last point when it is
 ## shorter.
 static func pool_point(doc: MapDocument, fall: Dictionary, past: float) -> Vector2:
@@ -277,7 +277,7 @@ static func _entry(bodies: Array[WaterBody], a: int, b: int) -> Dictionary:
 	}
 
 
-## `course` cut to its first `length` metres of arc, the last point interpolated.
+## `course` cut to its first `length` meters of arc, the last point interpolated.
 static func _truncated(course: PackedVector2Array, length: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var walked := 0.0

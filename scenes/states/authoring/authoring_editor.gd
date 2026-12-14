@@ -678,7 +678,7 @@ func tier_target(point: Vector3, radius: float, down: bool) -> Dictionary:
 	var local := to_map(point)
 	var press := to_map(Vector3(point.x, ground_height_at(point), point.z)).y
 	var on_level := HeightBrush.tier_level(press, tier_m)
-	var near := HeightBrush.tier_neighbours(
+	var near := HeightBrush.tier_neighbors(
 		document,
 		Vector2(local.x, local.z),
 		radius / map_scale(),
@@ -742,7 +742,7 @@ func to_world(local: Vector3) -> Vector3:
 	return map_root.global_transform * local
 
 
-## The map root's horizontal scale (world metres per document metre).
+## The map root's horizontal scale (world meters per document meter).
 func map_scale() -> float:
 	if not is_instance_valid(map_root):
 		return 1.0
@@ -838,7 +838,7 @@ func remove_prop(handle: Dictionary) -> void:
 	commit_prop_edit()
 
 
-## The prop under world point `point`, as a handle plus "radius" (world metres, for the
+## The prop under world point `point`, as a handle plus "radius" (world meters, for the
 ## hover ring), or {}.
 func prop_at(point: Vector3) -> Dictionary:
 	if not is_instance_valid(props):
@@ -849,7 +849,7 @@ func prop_at(point: Vector3) -> Dictionary:
 		floori(local.x / ScatterChunker.CHUNK_SIZE_WORLD_UNITS),
 		floori(local.y / ScatterChunker.CHUNK_SIZE_WORLD_UNITS)
 	)
-	# A prop's footprint never reaches past the neighbouring cells.
+	# A prop's footprint never reaches past the neighboring cells.
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
 			var rows: Dictionary = props.cell_rows(cell + Vector2i(dx, dz))
@@ -868,12 +868,12 @@ func prop_at(point: Vector3) -> Dictionary:
 	}
 
 
-## Pick radius of a palette asset at scale 1 (document metres; PropRows.pick_radius).
+## Pick radius of a palette asset at scale 1 (document meters; PropRows.pick_radius).
 func pick_radius(asset_id: String) -> float:
 	return PropRows.pick_radius(asset_id, palette_root)
 
 
-## GroundSnap.footing_drop of species `rule`'s base at world `point` (map metres).
+## GroundSnap.footing_drop of species `rule`'s base at world `point` (map meters).
 func footing_drop(rule: Dictionary, point: Vector3) -> float:
 	return GroundSnap.footing_drop(document, to_map_xz(point), GroundSnap.footing_radius(rule))
 
@@ -909,7 +909,7 @@ func commit_prop_edit() -> void:
 	edited.emit()
 
 
-## Drops the prop gesture in progress, putting its cell back as it was (a cancelled
+## Drops the prop gesture in progress, putting its cell back as it was (a canceled
 ## placement: the new prop shrinks away and nothing is recorded).
 func cancel_prop_edit() -> void:
 	if _prop_edit.is_empty():

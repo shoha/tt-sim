@@ -6,12 +6,12 @@ extends ColorRect
 ## placeholder picture shows in a small rect (MapPlaceholder). Its light is one of six curated
 ## moods (morning, midday, golden hour, dusk, overcast, night), chosen by the selected map's
 ## environment preset through one table (mood_of) that the placeholders read too. With no map
-## selected it is morning. The mood sets only the backdrop: controls and semantic colours never
+## selected it is morning. The mood sets only the backdrop: controls and semantic colors never
 ## change with it (UI_TASTE verdict 2026-10-09).
 ##
 ## It paints no scenery. The painted sun, clouds, hills and poplars, and the layout that moved
 ## them clear of a screen's paper, were retired by the UI_TASTE verdict of 2026-10-10 (solid
-## colours and subtle gradients until the UI's painterly side is revisited). fit_around(),
+## colors and subtle gradients until the UI's painterly side is revisited). fit_around(),
 ## refit() and hold_drift() stay so the screens that call them need not change; with nothing to
 ## place and nothing moving they do nothing.
 ##

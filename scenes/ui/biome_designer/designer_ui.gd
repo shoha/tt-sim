@@ -7,7 +7,7 @@ extends Control
 ## screen passes the pointer to the game camera and the brush's picking). Composed of one script per
 ## panel; this one lays them out, wires them to the session and forwards the header's buttons.
 ## Theme: the glass leaf, since the map plays on under it (UI_TASTE C8). Sizes are the panels'
-## own minimums; nothing here sets a colour, a font or a margin.
+## own minimums; nothing here sets a color, a font or a margin.
 
 signal save_requested
 signal save_as_requested(collection_id: String, collection_name: String)
@@ -119,7 +119,7 @@ func _open_dialog() -> void:
 	if is_instance_valid(_dialog):
 		return
 	_dialog = DesignerCollectionDialog.new()
-	_dialog.cancelled.connect(_close_dialog)
+	_dialog.canceled.connect(_close_dialog)
 	_dialog.confirmed.connect(
 		func(id: String, display_name: String) -> void:
 			_close_dialog()

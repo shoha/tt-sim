@@ -19,7 +19,7 @@ extends SceneTree
 ##                field holds (an occluder's silhouette).
 ##   holes        places the field holds water (0.3 m from any shore) and the frame shows none.
 ##   slivers      detached scraps of drawn water under 0.15 m2.
-##   pale, flat   a body of drawn water with almost no colour, or with no marks at all.
+##   pale, flat   a body of drawn water with almost no color, or with no marks at all.
 ## `--selftest <stem>` plants each defect in that (good) view and checks its detector fires.
 
 const MASK_DIFF := 12
@@ -74,7 +74,7 @@ func _score_all(dir: String) -> void:
 			var aux := Image.load_from_file(dir.path_join(stem + "_aux.png"))
 			if wet == null or dry == null or aux == null:
 				continue
-			var r := analyse(wet, dry, aux, float(meta.px_per_m), String(meta.map))
+			var r := analyze(wet, dry, aux, float(meta.px_per_m), String(meta.map))
 			var cells := PackedStringArray()
 			for k: String in keys:
 				cells.append(str(snappedf(float(r[k]), 0.001)))
@@ -99,7 +99,7 @@ func _store(path: String, text: String) -> void:
 ## The scores of one view: `wet` and `dry` the captures, `aux` the projected field, `px_per_m` the
 ## view's scale, `map` the corpus map ("wood" holds occluders, so what hides water is no hole).
 ## Returns the score keys of `scores.tsv`, "flags" and "boxes" (Rect2i per flagged place).
-func analyse(wet: Image, dry: Image, aux: Image, px_per_m: float, map: String) -> Dictionary:
+func analyze(wet: Image, dry: Image, aux: Image, px_per_m: float, map: String) -> Dictionary:
 	wet.convert(Image.FORMAT_RGB8)
 	dry.convert(Image.FORMAT_RGB8)
 	aux.convert(Image.FORMAT_RGBA8)
@@ -148,7 +148,7 @@ func analyse(wet: Image, dry: Image, aux: Image, px_per_m: float, map: String) -
 	return out
 
 
-## Connected components (8 neighbours) of `flags`: {"labels" (per pixel, 0 none), "comps": [{"n",
+## Connected components (8 neighbors) of `flags`: {"labels" (per pixel, 0 none), "comps": [{"n",
 ## "cx", "cy", "major", "minor" (px), "angle" (of the major axis), "rect", "first"}]}.
 func _components(flags: PackedByteArray) -> Dictionary:
 	var labels := PackedInt32Array()
@@ -389,7 +389,7 @@ func _seams(
 			if mask[ia] == 0 or mask[ib] == 0 or ad[ia * 4 + 2] != ad[a + 2] or ad[ib * 4 + 2] != ad[a + 2]:
 				continue
 			if absf(blur.call(ax, ay) - blur.call(bx, by)) > 0.085:
-				# The stride's 2 x 2 block, so neighbours on the stride grid connect.
+				# The stride's 2 x 2 block, so neighbors on the stride grid connect.
 				marks[i] = 1
 				if x + 1 < _w:
 					marks[i + 1] = 1
@@ -446,7 +446,7 @@ func _occluders(
 		out.flags.append("holes")
 
 
-## Slivers, and each body's colour and marks.
+## Slivers, and each body's color and marks.
 func _bodies(out: Dictionary, mask: PackedByteArray, white: PackedByteArray, wd: PackedByteArray, px_per_m: float) -> void:
 	var found := _components(mask)
 	var labels: PackedInt32Array = found.labels
@@ -587,7 +587,7 @@ func _selftest(dir: String, stem: String) -> bool:
 		img.convert(Image.FORMAT_RGB8)
 		return img
 	aux.convert(Image.FORMAT_RGBA8)
-	var base := analyse(load_wet.call(), dry, aux, ppm, "flat")
+	var base := analyze(load_wet.call(), dry, aux, ppm, "flat")
 	print("SELFTEST| clean %s flags %s" % [stem, base.flags])
 	# A river pixel well inside the channel, nearest the frame's middle, and its flow.
 	var best := Vector2i(-1, -1)
@@ -613,7 +613,7 @@ func _selftest(dir: String, stem: String) -> bool:
 		for t in range(-int(0.06 * ppm), int(0.06 * ppm) + 1):
 			var p := Vector2i(Vector2(best) + side * s + along * t)
 			img.set_pixel(p.x, p.y, Color(0.96, 0.98, 0.98))
-	var r := analyse(img, dry, aux, ppm, "flat")
+	var r := analyze(img, dry, aux, ppm, "flat")
 	ok = _expect(r, "xflow_white", "white bar across the flow") and ok
 	ok = _expect(r, "tone_seam", "white bar across the flow (as a seam)") and ok
 	# 2. A hole: the dry frame shows through a 0.4 m disc.
@@ -625,7 +625,7 @@ func _selftest(dir: String, stem: String) -> bool:
 		for x in range(-rad, rad + 1):
 			if x * x + y * y <= rad * rad:
 				img.set_pixel(best.x + x, best.y + y, dry_rgb.get_pixel(best.x + x, best.y + y))
-	ok = _expect(analyse(img, dry, aux, ppm, "flat"), "holes", "hole") and ok
+	ok = _expect(analyze(img, dry, aux, ppm, "flat"), "holes", "hole") and ok
 	# 3. A tone step: everything downstream of the pixel 0.13 darker. 4. Pale. 5. Flat.
 	var step_img: Image = load_wet.call()
 	var pale_img: Image = load_wet.call()
@@ -638,12 +638,12 @@ func _selftest(dir: String, stem: String) -> bool:
 				continue
 			if (Vector2(x, y) - Vector2(best)).dot(along) > 0.0:
 				step_img.set_pixel(x, y, Color(c.r - 0.13, c.g - 0.13, c.b - 0.13))
-			var grey := (c.r + c.g + c.b) / 3.0
-			pale_img.set_pixel(x, y, Color(lerpf(c.r, grey, 0.9), lerpf(c.g, grey, 0.9), lerpf(c.b, grey, 0.9)))
+			var gray := (c.r + c.g + c.b) / 3.0
+			pale_img.set_pixel(x, y, Color(lerpf(c.r, gray, 0.9), lerpf(c.g, gray, 0.9), lerpf(c.b, gray, 0.9)))
 			flat_img.set_pixel(x, y, Color(0.2, 0.5, 0.7))
-	ok = _expect(analyse(step_img, dry, aux, ppm, "flat"), "tone_seam", "tone step across the flow") and ok
-	ok = _expect(analyse(pale_img, dry, aux, ppm, "flat"), "pale", "pale body") and ok
-	ok = _expect(analyse(flat_img, dry, aux, ppm, "flat"), "flat", "flat body") and ok
+	ok = _expect(analyze(step_img, dry, aux, ppm, "flat"), "tone_seam", "tone step across the flow") and ok
+	ok = _expect(analyze(pale_img, dry, aux, ppm, "flat"), "pale", "pale body") and ok
+	ok = _expect(analyze(flat_img, dry, aux, ppm, "flat"), "flat", "flat body") and ok
 	for f: String in ["xflow_white", "tone_seam", "holes", "pale", "flat"]:
 		if (base.flags as PackedStringArray).has(f):
 			print("SELFTEST| NOTE the clean view already raises %s" % f)

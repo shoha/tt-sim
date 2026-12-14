@@ -1,4 +1,4 @@
-"""Acceptance tests: every declared sound renders soft, warm and correctly levelled."""
+"""Acceptance tests: every declared sound renders soft, warm and correctly leveled."""
 
 import os
 import sys
@@ -21,7 +21,7 @@ class TestRenderedPaletteMeetsDesignTargets(unittest.TestCase):
             for name, spec in sfx_spec.SPECS.items()
         }
 
-    def test_every_sound_honours_its_declared_attack(self):
+    def test_every_sound_honors_its_declared_attack(self):
         for name, samples in self.rendered.items():
             spec = sfx_spec.SPECS[name]
             measured = m.attack_time_ms(samples)

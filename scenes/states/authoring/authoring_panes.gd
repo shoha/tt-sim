@@ -70,7 +70,7 @@ static func _lead_first(pane: Control) -> void:
 
 
 ## The palette's biome entries sorted by the name the tiles show (the picker reads alphabetically,
-## not by the id the catalogue lists them in).
+## not by the id the catalog lists them in).
 static func by_display_name(entries: Array) -> Array:
 	var sorted := entries.duplicate()
 	sorted.sort_custom(

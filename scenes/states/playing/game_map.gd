@@ -199,8 +199,8 @@ func set_zoom_limits(min_size: float, max_size: float) -> void:
 	_camera_controller.set_zoom_limits(min_size, max_size)
 
 
-## The camera size (16:9 reference height) at which a map of `extent_m` (X by Z metres,
-## centred on the origin) with content from `floor_m` (its lowest ground) up to `height_m`
+## The camera size (16:9 reference height) at which a map of `extent_m` (X by Z meters,
+## centered on the origin) with content from `floor_m` (its lowest ground) up to `height_m`
 ## just fits the view.
 func fit_zoom_for_extent(extent_m: Vector2, height_m: float, floor_m: float = 0.0) -> float:
 	return CameraController.fit_size_for_extent(
@@ -622,7 +622,7 @@ func setup_drag_ruler() -> void:
 	# Auto-show/hide grid during drags
 	drag_and_drop_node.dragging_started.connect(_grid_visibility._on_drag_started_grid)
 	drag_and_drop_node.dragging_stopped.connect(_grid_visibility._on_drag_stopped_grid)
-	drag_and_drop_node.dragging_cancelled.connect(_grid_visibility._on_drag_stopped_grid)
+	drag_and_drop_node.dragging_canceled.connect(_grid_visibility._on_drag_stopped_grid)
 
 
 ## Return the DragRuler instance (may be null before setup).
@@ -714,7 +714,7 @@ func reset_grid_state() -> void:
 ## without one): the grid overlay draws on its ground instead of the fixed Y = 0 band
 ## (set_grid_ground), and a dragged token's height is re-resolved on it at the snapped cell
 ## (DragController.ground_resolver) so a drag across a tier edge lands on the right tier. With
-## null both keep their Blender-map behaviour (the grid's ground may be set later from the
+## null both keep their Blender-map behavior (the grid's ground may be set later from the
 ## map's collision, set_grid_ground).
 ##
 ## Water (`has_water`: the map has water surfaces, WaterSurface): the drag cursor also hits

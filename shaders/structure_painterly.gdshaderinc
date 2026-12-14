@@ -1,10 +1,10 @@
 // The painterly look of built structures (card S6; docs/systems/structures.md "Look"): the terms
-// the roof and wall shaders share. A structure's colour comes from its mesh's vertex colours
-// (StructurePaint bakes a per building tile colour into the roof and a gentle lean into the walls)
+// the roof and wall shaders share. A structure's color comes from its mesh's vertex colors
+// (StructurePaint bakes a per building tile color into the roof and a gentle lean into the walls)
 // and COLOR.a carries the height the shaders grade by, so one material per role serves every
 // structure and street lot. Everything here is a broad, soft shape: world-space value noise at
 // building scale, never fine grain, and a light() with a wrapped terminator whose shadow leans to a
-// cool lavender instead of going grey.
+// cool lavender instead of going gray.
 //
 // Cost: no extra texture reads, one 3D value noise per fragment (8 hashes), no branches on
 // uniforms, specular off. light() runs for directional lights only; other lights add plain lambert.
@@ -12,7 +12,7 @@
 // The plants' light model (wind_foliage_include.gdshaderinc, FOLIAGE_PAINTED_LIGHT), at a building's
 // albedo: the sun published for the crowns, a sun-ward albedo ramp (lit tint toward the sun, a deeper
 // saturated shade tint away from it), a wide soft N.L band with a tinted shade floor instead of a
-// lifted fill, and less ambient under a full sun so the shade keeps its colour.
+// lifted fill, and less ambient under a full sun so the shade keeps its color.
 global uniform vec4 foliage_sun;
 uniform vec3 ramp_lit_tint = vec3(1.06, 1.03, 0.98);
 uniform vec3 ramp_shade_tint = vec3(0.86, 0.84, 0.96);
@@ -28,7 +28,7 @@ uniform float rim_amount : hint_range(0.0, 0.5) = 0.12;
 
 // Silhouette and crease ink, the plants' term (foliage_view_ink, wind_foliage_include.gdshaderinc
 // apply_painted_albedo) at a building's scale: the albedo is multiplied toward a deep tinted edge
-// (a plum that keeps the colour, never black) where a face turns away from the camera, and along
+// (a plum that keeps the color, never black) where a face turns away from the camera, and along
 // creases (a wall corner, an eave lip), found from how fast the shading normal changes across the
 // screen (fwidth, no mesh data and no texture read).
 uniform vec3 ink_tint = vec3(0.42, 0.31, 0.46);
@@ -64,7 +64,7 @@ float s_noise(vec3 p) {
 		f.z);
 }
 
-// A soft colour multiplier: 0 leans cool (lavender), 1 leans warm (gold), `amount` how far.
+// A soft color multiplier: 0 leans cool (lavender), 1 leans warm (gold), `amount` how far.
 vec3 s_lean(float warmth, float amount) {
 	vec3 warm = vec3(1.07, 1.0, 0.86);
 	vec3 cool = vec3(0.90, 0.95, 1.08);
@@ -103,7 +103,7 @@ vec3 s_rim(vec3 painted, vec3 normal, vec3 view) {
 // The ink: `normal` is the view-space geometry normal, `view` VIEW, `extra` 0..1 more ink where the
 // shader knows an edge (an eave). Multiplies the albedo toward `ink_tint`.
 // `softness` 0..1 lightens the ink (a lavender instead of a deep plum, less on grazing faces) for
-// big lit walls, where a dark ink would muddy the colour.
+// big lit walls, where a dark ink would muddy the color.
 vec3 s_ink(vec3 painted, vec3 normal, vec3 view, float extra, float softness) {
 	float graze = 1.0 - clamp(abs(dot(normal, view)), 0.0, 1.0);
 	float silhouette = smoothstep(0.55, 0.95, graze) * ink_silhouette * (1.0 - 0.8 * softness);
@@ -122,8 +122,8 @@ vec3 s_break(float n, float amount, float value) {
 	return mix(vec3(1.0), hue * (1.0 - 0.5 * value + value * t), amount * break_amount);
 }
 
-// How mossy a wall vertex is, 0..1, from its colour alone: a ruin's moss is a multiplied green
-// (procgen ProcgenRuin.MOSS_TINT) that StructurePaint keeps in the vertex colour, so green over the
+// How mossy a wall vertex is, 0..1, from its color alone: a ruin's moss is a multiplied green
+// (procgen ProcgenRuin.MOSS_TINT) that StructurePaint keeps in the vertex color, so green over the
 // larger of red and blue says it (a cream or sage lean sits near 0 or just under the threshold).
 float s_moss_of(vec3 vertex_color) {
 	return smoothstep(0.015, 0.2, vertex_color.g - max(vertex_color.r, vertex_color.b));

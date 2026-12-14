@@ -1,7 +1,7 @@
 class_name PropertyRow
 extends VBoxContainer
 
-## One editable property: label | [check] [colour] | slider | value chip. The
+## One editable property: label | [check] [color] | slider | value chip. The
 ## chip is an inline LineEdit (commit on Enter or focus loss) instead of a
 ## SpinBox, which recovers about 40 px per row. [member overridden] tints the
 ## label accent and enables right-click reset. [member ticks] draws small
@@ -12,8 +12,8 @@ extends VBoxContainer
 ## slider the row's full width under it: a drawer is too narrow for a label beside its
 ## slider (2026-10-10 once-over: the Sun pane's time of day had about 200 px of slider and
 ## its markers clumped). The Visuals drawer's slider rows are stacked. A stacked row's check
-## ([member show_check], the toggle variant: Fog, Glow) and colour swatch end the label's line
-## too, so its slider starts on the same edge as its neighbours', and the row keeps
+## ([member show_check], the toggle variant: Fog, Glow) and color swatch end the label's line
+## too, so its slider starts on the same edge as its neighbors', and the row keeps
 ## STACKED_ROW_GAP under itself so rows read apart. The check there is CheckInline, no taller
 ## than the label, so a toggle row has a plain row's pitch; while it is off the slider takes no
 ## input and is drawn off (SliderOff), so a switched-off effect never shows a live value.
@@ -37,11 +37,11 @@ const TICK_LABEL_GAP := 8.0
 ## than between a row's own lines, which sit flush (2026-10-10 round 2: at a 24 px pitch a
 ## hint line sat as close to the next label as to its own slider).
 const STACKED_ROW_GAP := 8.0
-## A colour swatch's width, and the rim of the button left round its colour.
+## A color swatch's width, and the rim of the button left round its color.
 const SWATCH_WIDTH := 28.0
 const SWATCH_RIM := 3.0
 ## The fill's corner radius: the button's (the themes' RADIUS_CONTROL, 10) less the rim, so the
-## colour's corners nest inside the button's.
+## color's corners nest inside the button's.
 const SWATCH_FILL_RADIUS := 7
 
 @export var label: String = "":
@@ -95,7 +95,7 @@ const SWATCH_FILL_RADIUS := 7
 ## not only with the values toggle (the chip takes its place while values show).
 @export var show_readout: bool = false
 ## Each entry: {"value": float, "icon": String} or {"value": float, "label": String}; a word
-## is centred on its value and kept inside the slider's span.
+## is centered on its value and kept inside the slider's span.
 @export var ticks: Array[Dictionary] = []:
 	set(value):
 		ticks = value
@@ -151,7 +151,7 @@ var _readout: Label
 var _label: Label
 var _check: CheckBox
 var _picker: ColorPickerButton
-## The colour swatch's fill (_draw_swatch_fill), its colour set at each draw.
+## The color swatch's fill (_draw_swatch_fill), its color set at each draw.
 var _swatch_box: StyleBoxFlat
 var _slider: HSlider
 var _chip: LineEdit
@@ -186,14 +186,14 @@ func set_color_no_signal(new_color: Color) -> void:
 		_picker.color = new_color
 
 
-## Where a colour swatch of `swatch_size` shows its colour: the swatch inset by SWATCH_RIM, so the
-## button's rim and a thread of its paper frame the colour. Pure.
+## Where a color swatch of `swatch_size` shows its color: the swatch inset by SWATCH_RIM, so the
+## button's rim and a thread of its paper frame the color. Pure.
 static func swatch_fill_rect(swatch_size: Vector2) -> Rect2:
 	var rim := Vector2(SWATCH_RIM, SWATCH_RIM)
 	return Rect2(rim, (swatch_size - rim * 2.0).max(Vector2.ZERO))
 
 
-## Paints the set colour into the swatch inside its rim, rounded to sit inside the button's corners.
+## Paints the set color into the swatch inside its rim, rounded to sit inside the button's corners.
 func _draw_swatch_fill() -> void:
 	_swatch_box.bg_color = _picker.color
 	_picker.draw_style_box(_swatch_box, swatch_fill_rect(_picker.size))
@@ -310,9 +310,9 @@ func _build_row() -> void:
 		_picker.name = "Color"
 		_picker.custom_minimum_size = Vector2(SWATCH_WIDTH, 0)
 		_picker.color_changed.connect(_on_color_changed)
-		# The set colour fills the swatch inside its rim, drawn over the button: the picker's own
-		# colour rect sits inside Button's 14 px side pads, which leave it no width at 28 px, so the
-		# swatch showed an empty pill (ui-play-polish-3 r2 P1-a). The picker redraws on every colour.
+		# The set color fills the swatch inside its rim, drawn over the button: the picker's own
+		# color rect sits inside Button's 14 px side pads, which leave it no width at 28 px, so the
+		# swatch showed an empty pill (ui-play-polish-3 r2 P1-a). The picker redraws on every color.
 		_swatch_box = StyleBoxFlat.new()
 		_swatch_box.set_corner_radius_all(SWATCH_FILL_RADIUS)
 		_picker.draw.connect(_draw_swatch_fill)
@@ -344,14 +344,14 @@ func _build_row() -> void:
 
 	if not show_slider:
 		_slider.visible = false
-		# The label takes the line, so a colour row's swatch ends it on the edge a stacked row's
+		# The label takes the line, so a color row's swatch ends it on the edge a stacked row's
 		# swatch ends on (Ambient's) and its words are never cut short (critic r4: "Shallows col...").
 		if not show_check:
 			_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_refresh_chip_visibility()
 
 
-## Add the check and the colour swatch, those the row has, to `line`.
+## Add the check and the color swatch, those the row has, to `line`.
 func _add_switches(line: HBoxContainer) -> void:
 	for control: Control in [_check, _picker]:
 		if control != null:
@@ -508,7 +508,7 @@ func _on_color_changed(new_color: Color) -> void:
 func _refresh_override() -> void:
 	if not _label:
 		return
-	# A value changed from its default is a state, so it reads in the state colour.
+	# A value changed from its default is a state, so it reads in the state color.
 	_label.theme_type_variation = &"BodyState" if overridden else &"Body"
 	_label.tooltip_text = OVERRIDE_TOOLTIP if overridden else ""
 
@@ -548,7 +548,7 @@ func readout_text() -> String:
 
 ## The words under the slider in left-to-right order, each {"text", "x"} with x where it
 ## starts in the row's coordinates: the low hint at the slider's start, each worded tick
-## centred on its value but kept inside the slider's span, the high hint ending at the
+## centered on its value but kept inside the slider's span, the high hint ending at the
 ## slider's end. Read by the strip's draw and by tests that keep the words apart.
 func strip_words() -> Array[Dictionary]:
 	var words: Array[Dictionary] = []
@@ -563,8 +563,8 @@ func strip_words() -> Array[Dictionary]:
 		if text.is_empty():
 			continue
 		var text_width := _word_width(text)
-		var centre := left + width * _tick_fraction(float(tick.get("value", 0.0)))
-		var x := clampf(centre - text_width / 2.0, left, maxf(left, left + width - text_width))
+		var center := left + width * _tick_fraction(float(tick.get("value", 0.0)))
+		var x := clampf(center - text_width / 2.0, left, maxf(left, left + width - text_width))
 		words.append({"text": text, "x": x})
 	if not hint_high.is_empty():
 		words.append({"text": hint_high, "x": left + width - _word_width(hint_high)})

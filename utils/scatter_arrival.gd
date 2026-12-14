@@ -8,12 +8,12 @@ extends RefCounted
 ##
 ## Staged. A species waits by its palette size class before it starts: large at once, then
 ## medium, small and ground cover STAGE_STEP apart, so the painted thing arrives first and the
-## floor answers it. Only a brush landing is staged (one that carries its brush centre,
-## ScatterRegen "Brush centres"); a direct rebuild (a prop placed or removed, an undo of props)
+## floor answers it. Only a brush landing is staged (one that carries its brush center,
+## ScatterRegen "Brush centers"); a direct rebuild (a prop placed or removed, an undo of props)
 ## starts at once, so a rock the Place tool puts down shows under the cursor straight away.
 ##
 ## Life. A plant grows with a back-out ease that peaks about 10 percent over full size, each
-## instance after a ripple delay of RIPPLE_SECONDS_PER_M per metre from the brush centre (at most
+## instance after a ripple delay of RIPPLE_SECONDS_PER_M per meter from the brush center (at most
 ## RIPPLE_MAX_SECONDS). Each wind instance works its size out in the shader
 ## (wind_foliage_grow.gdshaderinc) from two per-node instance uniforms, so the ripple costs the
 ## CPU one uniform write per node per frame, as the plain grow-in did. Rocks, whose materials have
@@ -32,7 +32,7 @@ extends RefCounted
 
 ## Seconds between one size class's start and the next's (large, medium, small, ground).
 const STAGE_STEP := 0.12
-## The ripple: seconds of delay per metre from the brush centre (about 17 m/s), and the longest.
+## The ripple: seconds of delay per meter from the brush center (about 17 m/s), and the longest.
 const RIPPLE_SECONDS_PER_M := 0.06
 const RIPPLE_MAX_SECONDS := 0.35
 ## Seconds one plant instance takes to grow in (the back ease needs a little longer than a cubic
@@ -49,7 +49,7 @@ const SETTLE_SHRINK_SECONDS := 0.55
 const SETTLE_MARK := 100.0
 ## A settle's recede (card water-ring-recede): each dropped instance waits by its reach to the water
 ## (water_reach, the held bed's edge), SETTLE_STAGGER_SECONDS over SETTLE_REACH_STEP *
-## SETTLE_REACH_STEPS metres, nearest first, instead of rippling from the brush centre (whose lip
+## SETTLE_REACH_STEPS meters, nearest first, instead of rippling from the brush center (whose lip
 ## tufts all sat near RIPPLE_MAX_SECONDS and went together). Mirrored by GROW_REACH_* in
 ## wind_foliage_grow.gdshaderinc.
 const SETTLE_STAGGER_SECONDS := 0.4
@@ -219,7 +219,7 @@ static func reseat_write(multimesh: MultiMesh, pairs: Array, t: float) -> void:
 		multimesh.set_instance_transform(pair[0], ScatterRows.row_transform(row, 0))
 
 
-## The ripple delay of an instance `distance` metres from the brush centre.
+## The ripple delay of an instance `distance` meters from the brush center.
 static func ripple_delay(distance: float) -> float:
 	return minf(maxf(distance, 0.0) * RIPPLE_SECONDS_PER_M, RIPPLE_MAX_SECONDS)
 
@@ -255,20 +255,20 @@ static func rock_size(t: float) -> float:
 	return smoothstep(0.0, ROCK_GROW_SHARE, t)
 
 
-## How far a rock `height` metres tall drops in.
+## How far a rock `height` meters tall drops in.
 static func drop_of(height: float) -> float:
 	return clampf(height * ROCK_DROP_FRACTION, ROCK_DROP_MIN_M, ROCK_DROP_MAX_M)
 
 
 ## The world point instances of `parent` (a node whose children they are, rows local to it)
-## ripple from: `centre` as a landing carries it (Vector2, `parent`'s XZ), a world Vector3 as is,
+## ripple from: `center` as a landing carries it (Vector2, `parent`'s XZ), a world Vector3 as is,
 ## or, for null, the centroid of `transforms`.
-static func origin_of(parent: Node3D, transforms: Array[Transform3D], centre: Variant) -> Vector3:
-	if centre is Vector3:
-		return centre
+static func origin_of(parent: Node3D, transforms: Array[Transform3D], center: Variant) -> Vector3:
+	if center is Vector3:
+		return center
 	var local := Vector3.ZERO
-	if centre is Vector2:
-		local = Vector3(centre.x, 0.0, centre.y)
+	if center is Vector2:
+		local = Vector3(center.x, 0.0, center.y)
 	else:
 		for xform in transforms:
 			local += xform.origin
@@ -279,13 +279,13 @@ static func origin_of(parent: Node3D, transforms: Array[Transform3D], centre: Va
 
 ## Builds the grow-in of `entry` (AuthoredScatter's growing entry: "node" and an empty "tween")
 ## for `species` (its record: "mesh", "height", "stage"), whose new instances are `transforms`
-## (instance order, local to the node's parent). `centre`: the landing's brush centre (Vector2)
+## (instance order, local to the node's parent). `center`: the landing's brush center (Vector2)
 ## or null for a direct rebuild, which is not staged. `seconds`: the classic grow-in's length.
 static func grow_in(
 	entry: Dictionary,
 	species: Dictionary,
 	transforms: Array[Transform3D],
-	centre: Variant,
+	center: Variant,
 	seconds: float
 ) -> void:
 	var node: MultiMeshInstance3D = entry.node
@@ -301,9 +301,9 @@ static func grow_in(
 			Tween.EASE_OUT
 		)
 		return
-	var delay := stage_delay(int(species.get("stage", 1))) if centre != null else 0.0
+	var delay := stage_delay(int(species.get("stage", 1))) if center != null else 0.0
 	var parent := node.get_parent() as Node3D
-	var at := origin_of(parent, transforms, centre)
+	var at := origin_of(parent, transforms, center)
 	entry["arrival"] = {"delay": delay, "at": at}
 	if by_shader:
 		var span := LIFE_GROW_SECONDS + _ripple_span(parent, transforms, at)
@@ -368,18 +368,18 @@ static func as_shown(
 
 ## Appends the shrink-out of `node` (ScatterShrink's temporary node, `transforms` its instances)
 ## to `tween`, after `delay` seconds: wind instances swell a little and collapse, rippling out from
-## `centre` (origin_of's forms); the others hop and sink `depth` metres.
+## `center` (origin_of's forms); the others hop and sink `depth` meters.
 static func shrink_out(
 	tween: Tween,
 	node: MultiMeshInstance3D,
 	by_shader: bool,
 	transforms: Array[Transform3D],
-	centre: Variant,
+	center: Variant,
 	delay: float,
 	depth: float
 ) -> void:
 	var parent := node.get_parent() as Node3D
-	var at := origin_of(parent, transforms, centre)
+	var at := origin_of(parent, transforms, center)
 	if by_shader:
 		var life := settle_shrink_seconds()
 		var span := life + (SETTLE_STAGGER_SECONDS if settling else _ripple_span(parent, transforms, at))
@@ -408,19 +408,19 @@ static func settle_shrink_seconds() -> float:
 	return SETTLE_SHRINK_SECONDS if settling else LIFE_SHRINK_SECONDS
 
 
-## A settle's grow_wave: z the seconds of wait per metre of reach, w the longest wait (xy unused).
+## A settle's grow_wave: z the seconds of wait per meter of reach, w the longest wait (xy unused).
 static func settle_wave() -> Vector4:
 	var reach := SETTLE_REACH_STEP * SETTLE_REACH_STEPS
 	return Vector4(0.0, 0.0, SETTLE_STAGGER_SECONDS / reach, SETTLE_STAGGER_SECONDS)
 
 
-## Seconds a dropped instance `reach` metres from the water waits in a settle (nearest first).
+## Seconds a dropped instance `reach` meters from the water waits in a settle (nearest first).
 static func settle_delay(reach: float) -> float:
 	var wave := settle_wave()
 	return minf(maxf(reach, 0.0) * wave.z, wave.w)
 
 
-## The GDScript twin of wind_foliage_grow.gdshaderinc's grow_water_reach: the metres from `p`
+## The GDScript twin of wind_foliage_grow.gdshaderinc's grow_water_reach: the meters from `p`
 ## (world xz) to where `bed_at` (Callable(Vector2) -> float, the wet dressing's bed weight) reaches
 ## SETTLE_REACH_BED along the four axes, in SETTLE_REACH_STEP rings, the crossing found between two
 ## rings; SETTLE_REACH_STEP * SETTLE_REACH_STEPS when none does.
@@ -453,7 +453,7 @@ static func _clock(clock: float, node: MultiMeshInstance3D, seconds: float) -> v
 		node.set_instance_shader_parameter(CLOCK_UNIFORM, Vector2(clock, seconds))
 
 
-## The classic grow-in at `value` (0..1): the grow uniform, or a rise of `lift` metres.
+## The classic grow-in at `value` (0..1): the grow uniform, or a rise of `lift` meters.
 static func _rise(value: float, node: MultiMeshInstance3D, by_shader: bool, lift: float) -> void:
 	if not is_instance_valid(node):
 		return

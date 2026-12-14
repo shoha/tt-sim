@@ -23,7 +23,7 @@ enum TransitionType { FADE, IRIS, CURTAIN }
 
 # Configuration
 var fade_duration := 0.3
-## The colour a transition covers the screen with, read from the BACKDROP role in _ready.
+## The color a transition covers the screen with, read from the BACKDROP role in _ready.
 var fade_color: Color
 
 var _tween: Tween

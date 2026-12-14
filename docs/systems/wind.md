@@ -116,7 +116,7 @@ Rules:
 - **Pure.** The result depends only on `state`, `pos` (x and z) and `t`. No node, no tree, no
   randomness except `state.seed` through fixed phase offsets.
 - **Same shape as the shader's gust** (`wind_foliage_include.gdshaderinc:209-218`): two sines with
-  12 m and 19 m wavelengths travelling along the direction, a small cross-wind term so fronts are
+  12 m and 19 m wavelengths traveling along the direction, a small cross-wind term so fronts are
   not straight lines, then `smoothstep(-0.2, 0.9, wave)`. Reusing it keeps the first phase's look
   identical at calm. A third term, the ripple (7 m wavelength, 9 m/s front speed), is added
   scaled by `gust_ripple`, so a storm has fast streaks running through slower swells.
@@ -130,7 +130,7 @@ Rules:
   continuous, a pure function of time.
 - **No allocation.** Returns a `Vector3` (a value type), the state is reused, no arrays or
   dictionaries are built per call. The autoload calls `wind_at` for at most a handful of points a
-  frame (the view centre for particles, one per visible mill); it is not called per plant. Plants
+  frame (the view center for particles, one per visible mill); it is not called per plant. Plants
   evaluate the same field on the GPU.
 
 ### 2.3 Wind clock
@@ -211,7 +211,7 @@ snow and wind streaks all read the wind whether or not the Wind tile is on:
 
 - **Rain.** Today: `gravity += WIND_DIRECTION * wind_intensity * 6.0` (`weather_renderer.gd:339`).
   New: each rain frame the renderer (already ticking in `_process` while emitting) samples
-  `wind_at` at the view centre and sets the process material's `direction` so the streak slants
+  `wind_at` at the view center and sets the process material's `direction` so the streak slants
   by `tan(slant) = clamp(wind_speed * 0.045, 0, 0.7)` (about 4 degrees calm, 20 at windy, 32 at
   storm; start), plus a gust factor (speed rises by up to `gust_amp * 0.4` inside a gust, so
   streaks lean harder as a front passes). `particle_flag_align_y` already aligns the streak to
@@ -223,10 +223,10 @@ snow and wind streaks all read the wind whether or not the Wind tile is on:
   rise, not by spatial density (see the next point).
 - **Wind streaks.** Direction and speed come from `wind_at`; visible above strength 0.15, amount
   scaling with strength (start 40 to 200). Today's fixed 6-10 m/s becomes `2 + speed` m/s.
-  The duplicated literal at `:215` goes away. The streak lives at 2 m above the view centre
+  The duplicated literal at `:215` goes away. The streak lives at 2 m above the view center
   (`:265`); in a gust it brightens (alpha curve scaled by `gust_at`).
 - **Spatial coherence is the plant shader's job.** CPU-set particle parameters sample one point
-  (the view centre) so a rain front does not visibly cross the screen. A custom particles shader
+  (the view center) so a rain front does not visibly cross the screen. A custom particles shader
   reading the same globals would make streaks and flakes bend in the same waves as the grass.
   This is an optional follow-up to phase (b), because `ParticleProcessMaterial` collision hide-on-contact
   (`:130`, `:186`) would need re-implementing and that is not obviously cheap.
@@ -236,7 +236,7 @@ snow and wind streaks all read the wind whether or not the Wind tile is on:
   the transition tweens. Puddle, ripple and lightning effects do not exist; if added they keep
   their own parameters and may read `Wind` for lean only.
 
-## 3. Synchronisation in play-together
+## 3. Synchronization in play-together
 
 Wind must match on every screen with no per-frame traffic. The wind is a pure function of the
 clock, the seed and the settings, so the only things that cross the network are the settings.
@@ -256,7 +256,7 @@ So the weather settings already travel to everyone, including late joiners. What
 1. **A clock peers agree on.** Recommended: `Time.get_unix_time_from_system()` on every machine.
    No traffic and nothing for a late joiner to learn. Error equals the skew between two OS clocks,
    normally under a second with the OS's time sync on; with the front moving 3 m/s that is a shift
-   of a few metres, not noticeable. Fallback if testing shows large skew: the host adds a one-time
+   of a few meters, not noticeable. Fallback if testing shows large skew: the host adds a one-time
    `wind_clock_offset` to the join snapshot (`host_unix - client_unix` at join, with half the
    round trip subtracted), and `Wind.clock()` adds it. That is one number once, not a stream.
 2. **A seed.** `wind_seed: int` in `WeatherSettings` (new key beside the four intensities), default 0
@@ -317,7 +317,7 @@ multiplies on top.
 
 ### b. Weather particles
 
-Described in 2.6. Order inside the renderer's `_process`: the view centre is already computed
+Described in 2.6. Order inside the renderer's `_process`: the view center is already computed
 (`weather_renderer.gd:259-262`); add `var w := Wind.wind_at(center, Wind.clock())` and push to the
 three materials through one helper `_apply_wind_to_emitters(w)` throttled to 10 Hz. The Wind tile
 turns the streak emitter on above strength 0.15; rain and snow slant regardless of the tile.
@@ -335,9 +335,9 @@ turns the streak emitter on above strength 0.15; rain and snow slant regardless 
   sails three-quarter on. Open question 2.
 - **Cloth shader.** `cloth` surface parts (banners, awnings, the windmill's sail cloth) get a vertex
   sway: weight is the distance from the part's attachment, offset along the wind in object space
-  (`inverse(mat3(MODEL_MATRIX)) * wind`), a travelling sine along the cloth with phase from
+  (`inverse(mat3(MODEL_MATRIX)) * wind`), a traveling sine along the cloth with phase from
   `wind_phase.w`, amplitude `0.06 m * speed / 4` capped at 0.25 m, gust lifts the free edge. The
-  weight source must be checked when the phase starts: either a vertex colour channel the build
+  weight source must be checked when the phase starts: either a vertex color channel the build
   already writes (probe `StructureOrnaments` meshes) or a new custom channel. Banners stream
   fully, awnings flap lightly (weight 0.25 of a banner). A flag-like penant gets the same.
   `metal` is not swayed; a swaying `metal` part would be the vane. (As built, a pennant or hanging
@@ -429,7 +429,7 @@ Deviations from the design, and what was learned:
 3. **Tree `wind_response` is 0.5, not 1.0.** In the render round a storm (sway scale 3.2, gust 1.0)
    on trees sheared crown leaf cards off their limbs (a lone card stretched across the frame).
    At 0.5 the trees lean 1.6x at windy and 2.1x at storm and the shear is gone; grass keeps 1.25
-   (a blade tip moves only centimetres) and climbers 0.6. The cap of 0.35 m at a tree tip in 2.5
+   (a blade tip moves only centimeters) and climbers 0.6. The cap of 0.35 m at a tree tip in 2.5
    was not met by the code even at calm (an authored tip at 6 m moves up to 0.8 m with a gust), so
    it was not enforced; judge by the render. The gust gain is capped at 1.2 times `gust_strength`.
 4. **The calm look is the old look only with the old direction.** The design kept the plant gust
@@ -452,7 +452,7 @@ How the look reads (renders in `render_jobs/wind_a_look`, forest map, calm, wind
 clocks 6 s apart, default -z and +x): trees lean together, by different amounts across the view, and
 the lean moves between the two clocks (a front passed); the storm reads stronger by lean and
 shear, not by faster fronts, as designed. Grass is too small on this map's view for individual
-blades to read as a wave at tabletop zoom: the travelling gust reads on the tree crowns, and a
+blades to read as a wave at tabletop zoom: the traveling gust reads on the tree crowns, and a
 meadow-only map should be judged next. With the default -z direction the lean runs along the
 view axis, so crowns appear to rise and sink more than to swing sideways; a direction with a lateral
 component (the owner's call, open question 1 again) would show gusts more clearly. Two stills
@@ -478,7 +478,7 @@ What exists:
   no weather script keeps a literal wind vector.
 - **`WeatherRenderer`** loses `WIND_DIRECTION`, `RAIN_WIND_STRENGTH`, `SNOW_WIND_STRENGTH` and the
   duplicated literal in the streak emitter. `_process` calls `wind_due(delta)` and, at most every
-  0.1 s, samples `Wind.wind_at` and the local gust at the view centre, scaled by the motion scale,
+  0.1 s, samples `Wind.wind_at` and the local gust at the view center, scaled by the motion scale,
   and `step_wind` smooths it (0.4 s) and writes the materials only when it moved (0.15 m/s or gust
   0.04). Constants as designed: rain `tan = clamp(speed * 0.045, 0, 0.7)`; snow drift half the wind,
   capped at 4 m/s; streak speed `2 + 0.6 * speed`.
@@ -496,7 +496,7 @@ Deviations and what was learned:
    (alpha 0.28..0.52).
 3. **Reduce-motion hides the streaks and straightens the rain** (card item 6), where 2.6 had left a
    static slant. Rain and snow keep falling at full speed.
-4. **One sample for the whole screen.** The wind is read at the view centre, so a gust leans all the
+4. **One sample for the whole screen.** The wind is read at the view center, so a gust leans all the
    rain at once; the spatial wave in the plants does not reach the rain. The optional particle shader
    would fix it and was not attempted.
 5. **Snow drift goes through gravity**, the one parameter that survives collision hide-on-contact:
@@ -528,7 +528,7 @@ Windmills, cloth (banners, pennants, awnings) and the weathervane follow the glo
 What exists:
 
 - **`utils/structure_wind.gd` (`StructureWind`)**: the pure parts and their constants, tested by
-  `tests/unit/test_structure_wind.gd`: `mill_cap_offset(wind_toward, centre)` (the turn from the
+  `tests/unit/test_structure_wind.gd`: `mill_cap_offset(wind_toward, center)` (the turn from the
   camera-friendly bearing onto the wind's source, clamped to `MILL_CONE_RAD`), `mill_speed(speed)`
   (`0.12 + 0.045 * speed`, capped at 1.1 rad/s), `ease_toward` / `ease_angle` (exponential, time
   constant `EASE_SECONDS` 2 s, the short way round across +-180), `vane_step` (a damped spring,
@@ -555,9 +555,9 @@ Deviations and what was learned:
    (from bearing 135 degrees) pinning the cap at the 50 degree edge, 84 degrees off face-on to the
    default camera: the sails were a hairline. At 30 degrees the default pins the cap 64 degrees off
    face-on, a sail still about half its width (the later rounds read well). `WIND_FROM` is the
-   centre as decided; the owner may want the cone or the centre moved (open question).
-2. **The cloth weight is in the second UV set, not vertex colour red.** The colour array is in
-   `digest_of`, so the weight rides in `ARRAY_TEX_UV2` (x metres of reach, y lean), which the digest
+   center as decided; the owner may want the cone or the center moved (open question).
+2. **The cloth weight is in the second UV set, not vertex color red.** The color array is in
+   `digest_of`, so the weight rides in `ARRAY_TEX_UV2` (x meters of reach, y lean), which the digest
    does not hash: `tests/fixtures/structure_digests.txt` did not move.
 3. **The crossbars stay put.** The card listed the cross pieces in the vane's pivot; a weathervane's
    cross is the compass and does not turn, so only the shaft, arrow and tail do (the base, pole,
@@ -607,7 +607,7 @@ frame direction note of 4d stands (ivy now leans with the global wind, not the s
 
 - **Wind strength chips** Calm, Breezy, Windy, Storm (a `TileRow`, the pane's own tile style, keyboard
   focus enabled on the tiles, tooltips from `WindPresets.preset_tooltip`: "Windy: wind of about 8
-  metres a second. ..."). Picking one writes `wind_intensity` 0, 0.33, 0.66 or 1.0 (the design's stops of
+  meters a second. ..."). Picking one writes `wind_intensity` 0, 0.33, 0.66 or 1.0 (the design's stops of
   1.5, 4, 8 and 14 m/s with the matching sway scale come from `WindPresets.STOPS`), moves the Wind tile
   and its slider to match, and the chip shows picked whenever the strength is within 0.02 of a stop
   (`WindPresets.name_for`); a dragged custom strength picks none. The Wind tile and its Light to Heavy
@@ -647,8 +647,8 @@ Deviations and what was learned:
 2. **Pennant size and direction decide legibility more than amplitude.** With the default diagonal
    (toward the right and away) a pennant is foreshortened to a sliver in the storm; with the wind
    across the screen (`dir_deg` 0) the cottage's and townhouse's pennants stream clearly. The cloth is
-   small by design (about half a metre), so at home zoom it reads as a lifted, streaming triangle, not
-   a rippling banner. (Looks round two, 2026-10-31: the cloth is now 1.2 to 1.8 m and modelled to rest
+   small by design (about half a meter), so at home zoom it reads as a lifted, streaming triangle, not
+   a rippling banner. (Looks round two, 2026-10-31: the cloth is now 1.2 to 1.8 m and modeled to rest
    toward the default wind turned a little toward the screen's right; see structures.md "Banners, round
    two". The reading above is the history.)
 3. **The keep's banners were still not seen.** In the framings reached the keep (castle_keep with the
@@ -723,9 +723,9 @@ motion 0; sheets `sheet_home`, `sheet_fire`, `sheet_water`, `sheet_dust`):
   downwind, about 35 to 40 degrees, its lobes drawn out along the lean into a soft ribbon (full-size
   `storm_z20`). Storm at wind clock 3 against clock 0: about the same lean, the top fanning a little
   further, so the gust's breathing is gentle. Motion 0: back to the map's own lean, close to calm
-  here because the map's wind also points right. The lavender-grey day palette reads a little washed
+  here because the map's wind also points right. The lavender-gray day palette reads a little washed
   on a bright meadow; that is the existing smoke tone, not this phase's.
-- **Dust: subtle but right.** At 0.5 s the storm's dust sits about a metre further downwind than calm,
+- **Dust: subtle but right.** At 0.5 s the storm's dust sits about a meter further downwind than calm,
   motion 0 matches calm; soft cream shapes, no new noise.
 - **Water: faint, as asked.** Storm ripples are slightly more contrasty with more glints than calm,
   windy between, motion 0 like calm; never noisy, but barely readable at home zoom.
@@ -755,7 +755,7 @@ sharing a pattern. Judge by a 20 s capture at windy, not a still frame.
 | Direction | default | default | default, veer 0.35 rad | yes (GM) |
 
 Tuning goes through a debug override on the autoload (`Wind.debug_state`) that the render-job
-runner and the F3 overlay can set, so a look can be dialled without rebuilding.
+runner and the F3 overlay can set, so a look can be dialed without rebuilding.
 
 ### Accessibility
 
@@ -809,7 +809,7 @@ Open questions for the owner (only the ones that need a decision):
    document and a visible nudge for peers on each slider tick.
 4. **Do rain and snow always slant** even when the Wind tile is off? Recommendation: yes
    (wind belongs to the whole level; "no wind" is the Calm preset). The alternative keeps today's
-   behaviour, where precipitation falls straight unless the tile is on.
+   behavior, where precipitation falls straight unless the tile is on.
 
 ## 7. Recommendation and first phase
 

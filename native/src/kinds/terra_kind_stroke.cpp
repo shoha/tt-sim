@@ -1,6 +1,6 @@
 // The sculpt stroke (built-in kind 3; utils/terraform/kinds/stroke/): dabs [cx, cz, radius,
 // strength, mode] (mode 0 raise, 1 lower, 2 smooth). The falloff is HeightBrush's, (1 - d^2 / r^2)^2.
-// Raise and lower add falloff * strength (metres) to the composed height; smooth adds falloff *
+// Raise and lower add falloff * strength (meters) to the composed height; smooth adds falloff *
 // strength (seconds of exposure) times the variance of HeightStroke's smoothing box for the dab's
 // radius (smooth_box_var, m^2) to the weight the smooth stage reads, which diffuses the heights by
 // SMOOTH_RATE * weight as HeightBrush SMOOTH's repeated dabs do (smooth_rect). The gain

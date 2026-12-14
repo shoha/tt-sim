@@ -58,7 +58,7 @@ func test_an_avatar_token_takes_the_swim_draft() -> void:
 	assert_almost_eq(
 		drag.water_draft(), WaterSurface.SWIM_DEPTH_SHARE * drag.cue_box().size.y, 0.0001
 	)
-	assert_gt(drag.water_draft(), 1.0, "a 1.6 m figure sinks over a metre")
+	assert_gt(drag.water_draft(), 1.0, "a 1.6 m figure sinks over a meter")
 	get_tree().current_scene = old_scene
 	scene.free()
 

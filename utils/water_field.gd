@@ -14,7 +14,7 @@ extends RefCounted
 ## highest wins, so there is no ownership rule beyond max, and a level change between two bodies
 ## is a slope of the one surface. A river's water that its carve does not hold (a bank sample
 ## beyond the channel, or a sample over a lower pond) is `spill`: it stands at most a slope above
-## its neighbours (_spill_pass), steeply on a bank and gently into a pond. A bank sample standing
+## its neighbors (_spill_pass), steeply on a bank and gently into a pond. A bank sample standing
 ## over its ground by more than BANK_HOLD_M is not water the bank holds and stays dry. A run of
 ## undermined stations no longer than WaterFieldStroke.BRIDGE_M keeps the level (a dip the water
 ## bridges); a longer one is a thin film (FILM_M) over the dug bed, and an event.
@@ -26,7 +26,7 @@ extends RefCounted
 ## contour of depth interpolated along grid edges and clamped at SHORE_FAR).
 ##
 ## Edits. update() rebuilds a dirty rect, and a full build is update() of the whole grid, so the
-## two cannot differ in what they compute. Every stage is a function of a bounded neighbourhood,
+## two cannot differ in what they compute. Every stage is a function of a bounded neighborhood,
 ## which is what makes an incremental result bit-identical to a full one (test_water_field):
 ## strokes and ponds per sample; spill as the unique greatest fixpoint under its caps (so
 ## independent of the order it is relaxed in, and recomputed over the connected spill samples that
@@ -41,7 +41,7 @@ extends RefCounted
 
 ## Below the ground, where the mesh's outer ring ends (always buried).
 const TUCK_M := 0.1
-## A river into a lower pond: the surface falls this many metres per metre into the pond's mask.
+## A river into a lower pond: the surface falls this many meters per meter into the pond's mask.
 const INFLOW_SLOPE := 0.3
 ## How much of the foot and riffle white is lost at the channel's edge (a mid-channel tongue).
 const LATERAL_FADE := 0.55
@@ -88,12 +88,12 @@ const LEVEL_GAP_M := 0.3
 const EDGE_MIN := 0.02
 const EXACT_M := 0.75
 
-## Shade spike: how much a metre of drop counts in the flow coordinate (below 1 a fall's patterns
+## Shade spike: how much a meter of drop counts in the flow coordinate (below 1 a fall's patterns
 ## stretch and run faster than the reach's), and the marker of a sample no stroke wrote.
 const FLOW_DROP_K := 0.5
 const NO_FLOW_U := -1.0e6
 
-const _NEIGHBOURS: Array[Vector2i] = [
+const _NEIGHBORS: Array[Vector2i] = [
 	Vector2i(-1, -1),
 	Vector2i(0, -1),
 	Vector2i(1, -1),
@@ -117,7 +117,7 @@ var ground := PackedFloat32Array()
 ## water stand buried (under the ground) so a mesh has somewhere to end.
 var w := PackedFloat32Array()
 ## The surface as the mesh draws it: w, except on the first buried ring, which stands at the
-## neighbouring surface extended (see EDGE_MIN); DRY where w is.
+## neighboring surface extended (see EDGE_MIN); DRY where w is.
 var ew := PackedFloat32Array()
 ## w - ground where there is water (negative on the buried rings), -INF where dry.
 var depth := PackedFloat32Array()
@@ -125,10 +125,10 @@ var depth := PackedFloat32Array()
 var energy := PackedFloat32Array()
 ## The surface slope as a 0..1 curtain share.
 var steep := PackedFloat32Array()
-## The signed distance to the waterline in metres, positive in the water, at most SHORE_FAR.
+## The signed distance to the waterline in meters, positive in the water, at most SHORE_FAR.
 var shore := PackedFloat32Array()
 ## The signed lateral coordinate of a river sample: the distance across the owning stroke's course
-## in metres, the same side positive along the whole stroke (cross(tangent, sample - centre)), 0 on
+## in meters, the same side positive along the whole stroke (cross(tangent, sample - center)), 0 on
 ## any sample no stroke wrote. It rides CUSTOM1.x of the mesh (the slot the old river share held,
 ## which the shader never read; the native mesh builder still names its array "river"). With the
 ## arc `flow_u` it is the stroke's own frame, so the white's columns run along the stream: a
@@ -280,7 +280,7 @@ func index_of(p: Vector2) -> int:
 	return int(c.y) * size.x + int(c.x)
 
 
-## A false-colour image of the field for a debug view (a probe saves it as a PNG): ground in
+## A false-color image of the field for a debug view (a probe saves it as a PNG): ground in
 ## browns, water in blues by depth, tinted violet by steepness, whitened by energy and along the
 ## shore.
 func debug_image() -> Image:
@@ -453,7 +453,7 @@ func _write_strokes(
 		var stations := profile.stations(doc, WaterFieldStroke.STATION_STEP)
 		var found := WaterFieldStroke.runs(stations.undermined)
 		var lost := WaterFieldStroke.without_bridged(stations.undermined, found)
-		runs.append_array(WaterFieldStroke.run_events(typed[0].id, found, stations.centre))
+		runs.append_array(WaterFieldStroke.run_events(typed[0].id, found, stations.center))
 		runs.append_array(WaterFieldStroke.climb_events(typed))
 		if profile.taper.x == 1:
 			ends.append({"body": typed[0].id, "pos": profile.points[0], "level": profile.at(0.0).x})
@@ -465,9 +465,9 @@ func _write_strokes(
 		_put_stroke(doc, typed[0].id, profile, table, lost, field, pond_level)
 
 
-## False when the stroke `chain` (its reaches) cannot reach `rect_m` (a window in metres): the
+## False when the stroke `chain` (its reaches) cannot reach `rect_m` (a window in meters): the
 ## bounds of its control points, which hold its smoothed course, grown by its widest half-width,
-## the bank and a metre, miss it. Conservative, so skipping such a stroke changes nothing (the
+## the bank and a meter, miss it. Conservative, so skipping such a stroke changes nothing (the
 ## profile and the raster it would have built come out empty over the rect).
 func _chain_may_meet(chain: Array[WaterBody], rect_m: Rect2) -> bool:
 	var box := Rect2()
@@ -603,7 +603,7 @@ func _put_stroke(
 ## The signed lateral coordinate of the sample at `p`, `d` from the course and `s` along it: `d`
 ## with the sign of cross(segment, p - segment start) on the segment `s` falls on, so the same
 ## side is positive along the whole stroke and the coordinate is continuous through a bend (it
-## only changes sign across the centre line).
+## only changes sign across the center line).
 func _lateral_of(profile: RiverProfile, s: float, d: float, p: Vector2) -> float:
 	var points := profile.points
 	var k := clampi(profile.arc.bsearch(s) - 1, 0, points.size() - 2)
@@ -612,8 +612,8 @@ func _lateral_of(profile: RiverProfile, s: float, d: float, p: Vector2) -> float
 
 
 ## The spill rule. Resets the surface to the raw levels over `rect` and the spill samples
-## connected (8-neighbour, by old or new flag) to samples in or touching it, then relaxes those:
-## a spill sample stands at most `slope` per metre above any neighbour's surface (a sample
+## connected (8-neighbor, by old or new flag) to samples in or touching it, then relaxes those:
+## a spill sample stands at most `slope` per meter above any neighbor's surface (a sample
 ## outside every area counts as its ground less TUCK_M), so a river ends in a lower pond on a
 ## ramp, a low bank lets the water run off it, and nothing stands flat in the air at an area's
 ## edge. The result is the greatest surface under those caps, which does not depend on the order
@@ -648,7 +648,7 @@ func _spill_pass(rect: Rect2i, was: PackedByteArray) -> Rect2i:
 		var z := i / width
 		lo = Vector2i(mini(lo.x, x), mini(lo.y, z))
 		hi = Vector2i(maxi(hi.x, x), maxi(hi.y, z))
-		for o in _NEIGHBOURS:
+		for o in _NEIGHBORS:
 			var xx := x + o.x
 			var zz := z + o.y
 			if xx < 0 or zz < 0 or xx >= width or zz >= size.y:
@@ -676,7 +676,7 @@ func _spill_pass(rect: Rect2i, was: PackedByteArray) -> Rect2i:
 		var z := i / width
 		var slope := BANK_SPILL_SLOPE if spill[i] == SPILL_BANK else INFLOW_SLOPE
 		var cap: float = _base[i]
-		for o in _NEIGHBOURS:
+		for o in _NEIGHBORS:
 			var xx := x + o.x
 			var zz := z + o.y
 			if xx < 0 or zz < 0 or xx >= width or zz >= size.y:
@@ -690,7 +690,7 @@ func _spill_pass(rect: Rect2i, was: PackedByteArray) -> Rect2i:
 		var old := _base[i]
 		_base[i] = cap
 		if _base[i] < old:
-			for o in _NEIGHBOURS:
+			for o in _NEIGHBORS:
 				var xx := x + o.x
 				var zz := z + o.y
 				if xx < 0 or zz < 0 or xx >= width or zz >= size.y:
@@ -703,7 +703,7 @@ func _spill_pass(rect: Rect2i, was: PackedByteArray) -> Rect2i:
 
 
 ## Over `inner`: the buried rings, depth, the curtain share and the energy. Two rings outside
-## every area stand at the nearest neighbour's surface but under the ground, so a mesh ends
+## every area stand at the nearest neighbor's surface but under the ground, so a mesh ends
 ## buried.
 func _derive(inner: Rect2i) -> void:
 	var native := WaterFieldNative.instance()
@@ -761,7 +761,7 @@ func _cut(src: PackedFloat32Array, r: Rect2i) -> PackedFloat32Array:
 
 
 ## One buried ring: `src` (over `src_rect`) restricted to `dst_rect`, each dry sample there next
-## to a wet one standing at the highest neighbour's surface, but under its ground by TUCK_M.
+## to a wet one standing at the highest neighbor's surface, but under its ground by TUCK_M.
 func _ring(src: PackedFloat32Array, src_rect: Rect2i, dst_rect: Rect2i) -> PackedFloat32Array:
 	var sw := src_rect.size.x
 	var dw := dst_rect.size.x
@@ -779,7 +779,7 @@ func _ring(src: PackedFloat32Array, src_rect: Rect2i, dst_rect: Rect2i) -> Packe
 			var v := src[z * sw + x]
 			if v == dry:
 				continue
-			for o in _NEIGHBOURS:
+			for o in _NEIGHBORS:
 				var px := x + src_rect.position.x + o.x
 				var pz := z + src_rect.position.y + o.y
 				if not dst_rect.has_point(Vector2i(px, pz)):
@@ -813,7 +813,7 @@ func _spill_near(x: int, z: int, reach: int, kind: int) -> bool:
 	return false
 
 
-## Half the central difference of w along one axis among wet neighbours (one-sided at an edge).
+## Half the central difference of w along one axis among wet neighbors (one-sided at an edge).
 func _slope_axis(i: int, c: int, stride: int, count: int) -> float:
 	var a := i - stride if c > 0 and depth[i - stride] > 0.0 else i
 	var b := i + stride if c < count - 1 and depth[i + stride] > 0.0 else i
@@ -918,7 +918,7 @@ func _edge_surface(i: int, x: int, z: int, v: float) -> float:
 	if not exact_shore or v == dry or _base[i] != dry:
 		return v
 	var top := -INF
-	for o in _NEIGHBOURS:
+	for o in _NEIGHBORS:
 		var xx := x + o.x
 		var zz := z + o.y
 		if xx < 0 or zz < 0 or xx >= size.x or zz >= size.y:
@@ -966,15 +966,15 @@ static func _event_before(a: Dictionary, b: Dictionary) -> bool:
 
 ## The &"end_near_water" event of an open stroke `end` ({"body", "pos", "level"}), or {}.
 func _end_event(end: Dictionary) -> Dictionary:
-	var centre := Vector2i(((end.pos - origin) / step).round())
+	var center := Vector2i(((end.pos - origin) / step).round())
 	var reach := int(ceil(END_NEAR_M / minf(step.x, step.y)))
 	var nearest := INF
 	var other := 0
 	var other_level := 0.0
 	for dz in range(-reach, reach + 1):
 		for dx in range(-reach, reach + 1):
-			var x := centre.x + dx
-			var z := centre.y + dz
+			var x := center.x + dx
+			var z := center.y + dz
 			if x < 0 or z < 0 or x >= size.x or z >= size.y:
 				continue
 			var i := z * size.x + x

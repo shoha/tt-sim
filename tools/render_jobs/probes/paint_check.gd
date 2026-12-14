@@ -1,10 +1,10 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the Paint tool (phase 3, P3-6): at each map point of
-## `points` ([[x, z], ...] world metres), the painted weights of the open authoring map's
+## `points` ([[x, z], ...] world meters), the painted weights of the open authoring map's
 ## document (surface -> 0..255 at the nearest sample), what the ground lets grow there
 ## (ScatterGround's sampler: open, rock and scree shares) and how many scatter rows stand
-## within `r` metres (default 0.75) and of which assets, and the nearest row's distance, so
+## within `r` meters (default 0.75) and of which assets, and the nearest row's distance, so
 ## a look pass can tell a plant
 ## left on a path by the rules from one the regeneration never reached.
 

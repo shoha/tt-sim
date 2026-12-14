@@ -2,7 +2,7 @@ extends RefCounted
 
 ## The implementation of tools/determinism_report.gd, loaded by it in `_initialize` once the
 ## autoloads exist (a `--script` main script that names game classes compiles them without the
-## autoloads and runs them with their static initialisers skipped: StructureGeometry.textured read
+## autoloads and runs them with their static initializers skipped: StructureGeometry.textured read
 ## false and the textured starters came out as other digests; docs/systems/structures.md
 ## "Determinism", topic digest_split).
 ##
@@ -21,7 +21,7 @@ extends RefCounted
 ##         parts: v=<md5 of the vertex bytes, 8 hex> vq=<same, rounded to 1 mm> vf=<same, noise
 ##         floor flushed to 0> tiny=<count of vertex floats that are not 0 but under 1e-9> ...
 ##
-## A DIFF also prints the digest's parts one by one, each also quantised to a millimetre (q) and,
+## A DIFF also prints the digest's parts one by one, each also quantized to a millimeter (q) and,
 ## for the vertices, with the noise floor flushed (f), so a log shows whether a case moved by libm
 ## noise (raw part differs, q or f part agrees with the Windows run's line) or by real geometry
 ## (all differ). Measured 2026-10-28 on Linux: the only moved floats are values that are 0 in
@@ -214,7 +214,7 @@ func _diff_line(kind: String, name: String, got: String, want: String) -> void:
 
 
 ## The parts of a digest, each as 8 hex of its md5: raw, and with every float rounded to a
-## millimetre ("q"). A raw part that differs while its "q" agrees moved by a last bit only.
+## millimeter ("q"). A raw part that differs while its "q" agrees moved by a last bit only.
 func _parts_line(
 	v: PackedVector3Array,
 	n: PackedVector3Array,
@@ -232,17 +232,17 @@ func _parts_line(
 		)
 		% [
 			_h(v.to_byte_array()),
-			_h(_quantise(_floats3(v))),
+			_h(_quantize(_floats3(v))),
 			_h(_flush(_floats3(v)).to_byte_array()),
 			_tiny(_floats3(v)),
 			_h(n.to_byte_array()),
-			_h(_quantise(_floats3(n))),
+			_h(_quantize(_floats3(n))),
 			_h(uv.to_byte_array()),
-			_h(_quantise(_floats2(uv))),
+			_h(_quantize(_floats2(uv))),
 			_h(col.to_byte_array()),
 			_h(idx.to_byte_array()),
 			_h(collision.to_byte_array()),
-			_h(_quantise(_floats3(collision))),
+			_h(_quantize(_floats3(collision))),
 			top,
 			_h(boxes.to_utf8_buffer()),
 			v.size()
@@ -286,7 +286,7 @@ func _tiny(a: PackedFloat32Array) -> int:
 	return count
 
 
-func _quantise(a: PackedFloat32Array) -> PackedByteArray:
+func _quantize(a: PackedFloat32Array) -> PackedByteArray:
 	var out := PackedInt32Array()
 	out.resize(a.size())
 	for k in a.size():

@@ -306,7 +306,7 @@ A packed_of(const std::vector<T> &v) {
 }
 
 // water_mesh's loops over the cells of `r` only (clipped to the grid), with the tile's own vertex
-// numbering: a cell's ring value reads its neighbours across the tile's edge, so the tiles together
+// numbering: a cell's ring value reads its neighbors across the tile's edge, so the tiles together
 // draw exactly the cells and vertex values of the whole mesh (spike terraform-s6-water's tile_mesh).
 Dictionary tile_mesh(const MeshField &f, const Rect2i &r) {
 	const int cx = f.nx - 1 > 0 ? f.nx - 1 : 0;

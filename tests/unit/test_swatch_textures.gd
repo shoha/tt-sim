@@ -19,25 +19,25 @@ func test_painted_sky_tile_is_sky_only_top_to_horizon() -> void:
 	var top := image.get_pixel(0, 0)
 	var bottom := image.get_pixel(0, SwatchTextures.SKY_TILE_HEIGHT - 1)
 	assert_ne(top, bottom)
-	# Cropped above the horizon: the last row is the tile's horizon colour, not the ground's.
+	# Cropped above the horizon: the last row is the tile's horizon color, not the ground's.
 	assert_almost_eq(bottom.b, (sky["tile_horizon_color"] as Color).b, 0.01)
 
 
-## The Sky card critic (ui-play-polish r11): Sunset's tile read as the stormiest grey sky and
-## Night's as a missing picture. Sunset's mean colour is warm and coloured, Night's is lit.
+## The Sky card critic (ui-play-polish r11): Sunset's tile read as the stormiest gray sky and
+## Night's as a missing picture. Sunset's mean color is warm and colored, Night's is lit.
 func test_sunset_tile_is_warm_and_night_tile_is_lit() -> void:
 	var sunset_path: String = EnvironmentPresets.SKY_PRESETS["sunset"]["tile"]
 	var sunset := _mean_oklch(Image.load_from_file(ProjectSettings.globalize_path(sunset_path)))
 	gut.p("sunset tile mean OKLCH %s" % sunset)
 	assert_between(sunset.z, 20.0, 80.0, "Sunset's mean hue is warm")
-	assert_gte(sunset.y, 0.05, "Sunset's mean chroma shows its colour")
+	assert_gte(sunset.y, 0.05, "Sunset's mean chroma shows its color")
 	var night := _mean_oklch(SwatchTextures.sky_gradient("night_sky").get_image())
 	gut.p("night tile mean OKLCH %s" % night)
 	assert_gte(night.x, 0.28, "Night is a deep blue, not a near-black slab")
 	assert_between(night.z, 250.0, 300.0, "Night keeps its blue hue")
 
 
-## Mean colour of `image` (sRGB) in OKLab, as OKLCH: (L, chroma, hue in degrees).
+## Mean color of `image` (sRGB) in OKLab, as OKLCH: (L, chroma, hue in degrees).
 func _mean_oklch(image: Image) -> Vector3:
 	return _lch(_mean_oklab(image))
 
@@ -48,7 +48,7 @@ func _lch(lab: Vector3) -> Vector3:
 	return Vector3(lab.x, Vector2(lab.y, lab.z).length(), hue)
 
 
-## Mean colour of `image` (sRGB) in OKLab: (L, a, b).
+## Mean color of `image` (sRGB) in OKLab: (L, a, b).
 func _mean_oklab(image: Image) -> Vector3:
 	image.convert(Image.FORMAT_RGBA8)
 	var sum := Vector3.ZERO
@@ -106,7 +106,7 @@ func test_water_swatch_shades_lit_shallows_to_deeper_and_caches() -> void:
 	assert_eq(swatch.get_height(), SwatchTextures.WATER_SWATCH_SIZE)
 	var image := swatch.get_image()
 	var ends := SwatchTextures.water_tile_colors("lagoon")
-	# RGBA8 pixels are 8-bit, so compare with the hex-quantisation tolerance.
+	# RGBA8 pixels are 8-bit, so compare with the hex-quantization tolerance.
 	assert_true(WaterSettings.colors_match(image.get_pixel(2, 0), ends[0]), "lit shallows on top")
 	assert_true(
 		WaterSettings.colors_match(
@@ -133,6 +133,6 @@ func test_water_tiles_are_lit_and_distinct() -> void:
 			assert_gte(delta, 0.04, "%s and %s tiles differ (deltaE %.3f)" % [names[i], names[j], delta])
 
 
-func test_water_swatch_unknown_palette_is_grey() -> void:
+func test_water_swatch_unknown_palette_is_gray() -> void:
 	var image := SwatchTextures.water_swatch("no_such_palette").get_image()
 	assert_true(WaterSettings.colors_match(image.get_pixel(0, 0), SwatchTextures.FALLBACK))

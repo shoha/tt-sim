@@ -6,7 +6,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabl
  * ======================
  *
  * Drawn on the water surface above a token the water hides (SubmergedMarker, shown by
- * DraggableToken when WaterSurface.is_submerged()). A horizontal quad centred over the
+ * DraggableToken when WaterSurface.is_submerged()). A horizontal quad centered over the
  * token: a soft shadow disc (something is down there), a bright ring at the token's
  * footprint with a thin dark keyline so it reads on pale shallows and dark depths alike,
  * and a slow ripple spreading from the ring, the water's own language for "a creature
@@ -25,7 +25,7 @@ uniform vec4 keyline_color : source_color = vec4(0.03, 0.14, 0.2, 1.0);
 uniform vec4 swim_color : source_color = vec4(0.8, 0.94, 0.96, 1.0);
 // 0..1, faded by SubmergedMarker.
 uniform float opacity : hint_range(0.0, 1.0) = 1.0;
-// The ring's radius in world metres (the quad's half size is RING_R of it), for the widths.
+// The ring's radius in world meters (the quad's half size is RING_R of it), for the widths.
 uniform float radius_m = 0.5;
 // 1 for a swimmer's quiet form, 0 for the bright ring.
 uniform float swim : hint_range(0.0, 1.0) = 0.0;
@@ -34,7 +34,7 @@ uniform float swim : hint_range(0.0, 1.0) = 0.0;
 const float RING_R = 0.7;
 // The world viewport's pixel height over 1080 (WorldView), for widths authored in 1080p pixels.
 global uniform float world_px_scale;
-// Ring and keyline half widths in metres, and their floors in pixels.
+// Ring and keyline half widths in meters, and their floors in pixels.
 const float RING_HALF_M = 0.028;
 const float RING_HALF_PX = 1.1;
 const float KEYLINE_PX = 1.4;
@@ -63,7 +63,7 @@ void fragment() {
 	vec2 c = UV * 2.0 - 1.0;
 	float r = length(c);
 	float px = max(fwidth(r), 1e-5);
-	// Metres per unit of r: the quad's half size.
+	// Meters per unit of r: the quad's half size.
 	float half_size = radius_m / RING_R;
 	// The floors are 1080p pixels: they grow with the world viewport (world_px_scale).
 	float ring_half = max(RING_HALF_M / half_size, RING_HALF_PX * world_px_scale * px);

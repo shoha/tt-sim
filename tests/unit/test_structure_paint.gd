@@ -1,7 +1,7 @@
 extends GutTest
 
 ## The painterly look of structures and street lots (card S6): the palette drawn from a record's
-## seed and id, the colours and heights baked into the mesh arrays (StructurePaint), the roles found
+## seed and id, the colors and heights baked into the mesh arrays (StructurePaint), the roles found
 ## in a street's provenance paths, and the shared materials. Summary: docs/systems/structures.md
 ## "Look".
 
@@ -32,20 +32,20 @@ func test_the_palette_is_a_pure_function_of_seed_and_id() -> void:
 	assert_eq(StructurePaint.mix(-3, 1), StructurePaint.mix(-3, 1), "a negative seed too")
 
 
-func test_a_town_draws_every_tile_colour_but_not_one_for_all() -> void:
+func test_a_town_draws_every_tile_color_but_not_one_for_all() -> void:
 	var names := {}
 	for id in range(1, 120):
 		names[StructurePaint.palette_of(id * 7919, id).name] = true
-	assert_eq(names.size(), StructureLook.ROOF_PALETTE.size(), "every colour turns up in 120")
+	assert_eq(names.size(), StructureLook.ROOF_PALETTE.size(), "every color turns up in 120")
 	var first: String = StructurePaint.palette_of(11, 1).name
 	var same := 0
 	for id in range(2, 20):
 		if StructurePaint.palette_of(id * 31, id).name == first:
 			same += 1
-	assert_lt(same, 12, "a town is not one roof colour")
+	assert_lt(same, 12, "a town is not one roof color")
 
 
-func test_palette_colours_are_luminous_not_grey() -> void:
+func test_palette_colors_are_luminous_not_gray() -> void:
 	for id in range(1, 60):
 		var palette := StructurePaint.palette_of(id * 17, id)
 		var roof: Color = palette.roof
@@ -72,7 +72,7 @@ func test_tag_paths_give_roles_and_lots() -> void:
 	assert_eq(StructureLook.lot_of_tag_path("building_walls_3"), "")
 
 
-func test_a_built_roof_carries_its_tile_colour_and_a_height_grade() -> void:
+func test_a_built_roof_carries_its_tile_color_and_a_height_grade() -> void:
 	var structure := Structure.make(1, "core:cottage", _plan(), 5)
 	var parts := StructureGeometry.build_one(_doc, structure)
 	assert_eq(parts.problem, "")
@@ -96,7 +96,7 @@ func test_a_built_roof_carries_its_tile_colour_and_a_height_grade() -> void:
 			< 0.45 * (tile.r + tile.g + tile.b)
 		):
 			dominant += 1
-	assert_gt(dominant, colors.size() / 2, "the vertices wear the building's tile colour")
+	assert_gt(dominant, colors.size() / 2, "the vertices wear the building's tile color")
 
 
 func test_walls_carry_height_above_the_foot() -> void:
@@ -126,12 +126,12 @@ func _mossy_vertices(ref: String) -> int:
 
 
 func test_a_ruins_moss_survives_the_styles_wall_tone() -> void:
-	assert_eq(StructurePaint.moss_of(Color(0.9, 0.9, 0.9)), 0.0, "grey stone")
+	assert_eq(StructurePaint.moss_of(Color(0.9, 0.9, 0.9)), 0.0, "gray stone")
 	assert_eq(StructurePaint.moss_of(Color(0.9, 0.93, 0.9)), 0.0, "the stone's own slight green")
 	assert_eq(
 		StructurePaint.moss_of(Color(0.9 * 0.66, 0.9 * 0.96, 0.9 * 0.4)), 1.0, "procgen's full moss"
 	)
-	assert_gt(_mossy_vertices("core:ruin_cottage"), 20, "the ruin's foot is green in the colours")
+	assert_gt(_mossy_vertices("core:ruin_cottage"), 20, "the ruin's foot is green in the colors")
 	assert_eq(_mossy_vertices("core:slate_house"), 0, "an intact house under the same tone is not")
 	assert_gt(
 		_mossy_vertices("core:ruin_townhouse"),
@@ -255,7 +255,7 @@ func test_porches_galleries_and_dormers_build_with_timber_roofs_and_a_frame_mesh
 	assert_false(_mesh(dormered, StructureLook.ROOF).is_empty(), "dormered_house: a roof")
 
 
-func test_panes_keep_their_procgen_colours() -> void:
+func test_panes_keep_their_procgen_colors() -> void:
 	var parts := StructureGeometry.build_one(_doc, Structure.make(1, "core:cottage", _plan(), 5))
 	var flagged := 0
 	for mesh: Dictionary in parts.meshes:
@@ -283,7 +283,7 @@ func test_two_seeds_paint_differently_and_one_seed_the_same() -> void:
 		)
 		assert_eq(parts.palette, StructurePaint.palette_of(s, 1).name)
 		names[parts.palette] = true
-	assert_gt(names.size(), 1, "the seed draws the colour")
+	assert_gt(names.size(), 1, "the seed draws the color")
 
 
 func test_a_street_splits_its_roofs_and_paints_each_lot() -> void:
@@ -297,7 +297,7 @@ func test_a_street_splits_its_roofs_and_paints_each_lot() -> void:
 	var hues := {}
 	for c in colors:
 		hues[snappedf(c.r - c.b, 0.2)] = true
-	assert_gt(hues.size(), 1, "lots wear their own tile colours")
+	assert_gt(hues.size(), 1, "lots wear their own tile colors")
 	assert_false((parts.wood as Array).is_empty() and (parts.masonry as Array).is_empty())
 
 
@@ -405,7 +405,7 @@ func test_a_recipe_without_hints_has_none_and_a_style_recipe_lists_its_tones() -
 	assert_eq(tone.to_html(false).to_upper(), "B65A40")
 
 
-func test_a_castle_style_carries_its_grey_stone_tone_to_the_masonry_material() -> void:
+func test_a_castle_style_carries_its_gray_stone_tone_to_the_masonry_material() -> void:
 	assert_false(
 		StructureLook.palette_hints(StructureRecipes.document("core:brick_terrace")).has("stone_tone")
 	)
@@ -414,15 +414,15 @@ func test_a_castle_style_carries_its_grey_stone_tone_to_the_masonry_material() -
 		assert_eq(hints.get("stone_tone", ""), "grey", id)
 	var root := PaletteLibrary.DEFAULT_ROOT
 	var warm := StructureMaterials.make("masonry", StructureLook.WALL, "", root) as ShaderMaterial
-	var grey := (
+	var gray := (
 		StructureMaterials.make(
-			"masonry", StructureLook.WALL, "", root, StructureMaterials.GREY_TONE
+			"masonry", StructureLook.WALL, "", root, StructureMaterials.GRAY_TONE
 		)
 		as ShaderMaterial
 	)
 	assert_eq(warm.get_shader_parameter("cream_amount"), StructureMaterials.MASONRY_CREAM)
-	assert_eq(grey.get_shader_parameter("cream"), StructureMaterials.GREY_STONE_CREAM)
-	assert_ne(grey.get_shader_parameter("cream_amount"), StructureMaterials.MASONRY_CREAM)
+	assert_eq(gray.get_shader_parameter("cream"), StructureMaterials.GRAY_STONE_CREAM)
+	assert_ne(gray.get_shader_parameter("cream_amount"), StructureMaterials.MASONRY_CREAM)
 
 
 func test_hints_replace_the_roof_draw_and_add_a_wall_tone_without_moving_the_unhinted() -> void:
@@ -447,7 +447,7 @@ func test_a_style_wall_tone_is_baked_into_wall_vertices_only() -> void:
 	assert_false(wall.is_empty(), "the brick strips are a wall mesh")
 	var colors: PackedColorArray = wall.arrays[Mesh.ARRAY_COLOR]
 	var tint := Color.html("#B65A40").srgb_to_linear()
-	assert_gt(colors[0].r, colors[0].g * 2.0, "red over green: the wall tone, not a grey lean")
+	assert_gt(colors[0].r, colors[0].g * 2.0, "red over green: the wall tone, not a gray lean")
 	assert_lt(colors[0].r, tint.r * 1.4)
 	var roof := _mesh(parts, StructureLook.ROOF, "slate")
 	assert_false(roof.is_empty(), "the slate roof is a roof mesh")

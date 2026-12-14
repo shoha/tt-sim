@@ -34,7 +34,7 @@ const LATERAL_STEP_M := 0.03
 const GAP_SAMPLES := 3
 const BAND_L := 0.06
 
-## The named views (`setup {name}`): [pitch, zoom, "case" (a fall near the point, centred) or
+## The named views (`setup {name}`): [pitch, zoom, "case" (a fall near the point, centered) or
 ## "at" (look at the point), the point, optional yaw].
 const CASES := {
 	"f1_o": [45, 5.0, "case", Vector2(-8, -8)],
@@ -222,7 +222,7 @@ static func _defs(base: Node, defs: String, file: String = "") -> String:
 	return "shader defs %s" % defs
 
 
-## Foot spike: the field's samples along the open case's centreline (every `every`-th station):
+## Foot spike: the field's samples along the open case's centerline (every `every`-th station):
 ## arc, depth, energy, steep, shore, w, for a metrics-style look at what the shader is fed.
 static func _dump(base: Node, step: Dictionary) -> String:
 	var pw := painter_water(base)
@@ -375,7 +375,7 @@ static func _pick(base: Node, doc: MapDocument, step: Dictionary) -> String:
 	_case = best.duplicate()
 	_case["hw"] = float(best.fall.half_width)
 	_case["label"] = String(step.get("label", "case"))
-	_case["path"] = _centreline(doc, best)
+	_case["path"] = _centerline(doc, best)
 	var lip: Vector2 = best.lip
 	var dir: Vector2 = best.dir
 	var middle := lip + dir * (float(best.x_pool) * 0.5)
@@ -403,9 +403,9 @@ static func _pick(base: Node, doc: MapDocument, step: Dictionary) -> String:
 	)
 
 
-## The fall's centreline from 2 m above the lip to 2 m past the foot, every STEP_M, each with its
+## The fall's centerline from 2 m above the lip to 2 m past the foot, every STEP_M, each with its
 ## arc length (0 at the lip).
-static func _centreline(doc: MapDocument, frame: Dictionary) -> Array[Dictionary]:
+static func _centerline(doc: MapDocument, frame: Dictionary) -> Array[Dictionary]:
 	var lip: Vector2 = frame.lip
 	var dir: Vector2 = frame.dir
 	var top: float = frame.top
@@ -513,7 +513,7 @@ static func _measure(base: Node, step: Dictionary) -> String:
 		labs.append(_oklab(_mean(wet_img, px)))
 		var w := 0.0
 		var gaps := 0
-		var centre_dry := 0 if _masked(wet_img, dry_img, px) else 1
+		var center_dry := 0 if _masked(wet_img, dry_img, px) else 1
 		for side in [-1.0, 1.0]:
 			var t := LATERAL_STEP_M
 			var run_dry := 0
@@ -535,7 +535,7 @@ static func _measure(base: Node, step: Dictionary) -> String:
 			var q1 := cam.unproject_position(p + across) * scale
 			px_per_m = q1.distance_to(px)
 		widths.append(w)
-		holes.append(centre_dry + gaps)
+		holes.append(center_dry + gaps)
 	var pool_arc: float = _case.pool_arc
 	var lip_m := _window(stations, labs, widths, holes, 0.0, hw)
 	var foot_m := _window(stations, labs, widths, holes, pool_arc, hw)
@@ -638,7 +638,7 @@ static func _window(
 	labs: Array[Vector3],
 	widths: PackedFloat32Array,
 	holes: PackedInt32Array,
-	centre: float,
+	center: float,
 	hw: float
 ) -> Dictionary:
 	var d_l := 0.0
@@ -651,7 +651,7 @@ static func _window(
 	var prev := -1
 	for i in stations.size():
 		var arc: float = stations[i].arc
-		if absf(arc - centre) > WINDOW_M or bool(stations[i].get("off", false)):
+		if absf(arc - center) > WINDOW_M or bool(stations[i].get("off", false)):
 			continue
 		hole_count += holes[i]
 		if prev >= 0:

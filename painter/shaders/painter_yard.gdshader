@@ -6,9 +6,9 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
  * ==============================================================
  *
  * A building's yard props (StructureDressing "props": shrubs, flower beds, tufts, boulders,
- * stepping stones, planters, a woodpile; one vertex-coloured soup of low-poly pieces) in the
- * painted look, instead of Classic's saturated vertex colours. Each vertex takes one of four sheet
- * ramps by its Classic colour (yard_tone: a green the leaf, a grey the stone, a dull brown the
+ * stepping stones, planters, a woodpile; one vertex-colored soup of low-poly pieces) in the
+ * painted look, instead of Classic's saturated vertex colors. Each vertex takes one of four sheet
+ * ramps by its Classic color (yard_tone: a green the leaf, a gray the stone, a dull brown the
  * timber, any other paint the rose flowers), so winter and grimdark tone it as they tone the trees.
  *
  * The crown hand on a blob (a shrub, a planter's dome, a boulder: a 20-face icosahedron whose
@@ -43,7 +43,7 @@ uniform float cast_amount = 0.94;
 uniform float lobe = 0.5;
 uniform float lobe_freq = 3.2;
 // The scalloped outline: a blob's surface facing the eye less than `rim` (0..1) is cut away, up to
-// `scallop` more on a lobe's seam; seams about `scallop_freq` per metre. `seam_dark` how much
+// `scallop` more on a lobe's seam; seams about `scallop_freq` per meter. `seam_dark` how much
 // darker the light reads along a seam.
 uniform float rim = 0.3;
 uniform float scallop = 0.32;

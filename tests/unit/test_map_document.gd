@@ -71,7 +71,7 @@ func test_samples_for_never_below_two() -> void:
 	assert_eq(MapDocument.samples_for(10.0, 1.0), 11)
 
 
-func test_world_to_sample_corners_and_centre() -> void:
+func test_world_to_sample_corners_and_center() -> void:
 	var doc := MapDocument.create_flat(Vector2i(20, 30), "", "", 0)
 	var half := doc.extent_m() * 0.5
 	var eps := Vector2(1e-3, 1e-3)

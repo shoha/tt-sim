@@ -14,7 +14,7 @@ render_mode cull_disabled, specular_disabled, ambient_light_disabled;
  * The contact pool at a building's walls (card painter-pool-shapes) darkens the wash as it does the
  * ground under it: the same field (PainterOcclusion's occ_map) through the same brushed threshold,
  * so the shade at the walls' foot is not hidden by the wash laid over it. As on the ground (card
- * painter-tree-ground) the pool r is a step below the shade colour and only in the shade, and the
+ * painter-tree-ground) the pool r is a step below the shade color and only in the shade, and the
  * seam g at the walls' foot, read the same way down-sun, is a darker line in the sun too (the yard
  * hid it: the cottages' weak wall contact at zoom 16). Off (one uniform branch) until the field is
  * bound.

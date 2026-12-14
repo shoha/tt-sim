@@ -117,7 +117,7 @@ func is_computing() -> bool:
 
 
 ## Carves a river along `points` (world XZ as Vector2(x, z), upstream first: the water flows
-## toward the last point) with a half-width per point (`half_widths`, world metres; one
+## toward the last point) with a half-width per point (`half_widths`, world meters; one
 ## value for all points works too), of depth class `depth_class` and flow `speed`: the line
 ## is split into flat reaches (WaterEdit.plan_river; an end in existing water joins it), their
 ## channel is carved (WaterCarve), the water, its dressing and flow are refreshed and the
@@ -627,7 +627,7 @@ static func _compute_rest(
 				snapshot, piece[0], piece[1], spec.depth, float(spec.speed), true, report
 			)
 			queue.append_array(report.get("rest", []))
-		# A part whose own plan would cut the sculpted ground (a crest levelled to its pool, each
+		# A part whose own plan would cut the sculpted ground (a crest leveled to its pool, each
 		# cut under the limit that blocked the whole line) is not made: the walls stay whole.
 		if bodies.is_empty() or float(report.get("max_cut", 0.0)) > WaterEdit.REST_CUT_M:
 			dropped += WaterEdit.polyline_length(piece[0])

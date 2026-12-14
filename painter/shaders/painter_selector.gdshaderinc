@@ -1,9 +1,9 @@
 // The painted look's SELECTOR light for the scatter tt-sim draws from GLBs (bushes, ferns,
 // grass, flowers, rocks, deadwood; docs/systems/painter.md "Surfaces"). The material is lit with
 // the ambient off and ALBEDO white; light() takes N.L and the sun's ATTENUATION only to pick
-// the sheet role's shade, middle or lit colour, so everything reads tt-sim's one directional
-// shadow map and the sheet's colours reach the screen as written. The GLB's texture gives the
-// cutout (and, on a flower, which pixels are petals); none of its colour is drawn.
+// the sheet role's shade, middle or lit color, so everything reads tt-sim's one directional
+// shadow map and the sheet's colors reach the screen as written. The GLB's texture gives the
+// cutout (and, on a flower, which pixels are petals); none of its color is drawn.
 //
 // kind: 0 leaf mass (lit as one rounded form about the plant's middle), 1 grass (one flat tone,
 // darker at the base, lit or shaded like the ground: no middle step), 2 solid (rock, wood, litter: its own normals, a noise-broken turn),
@@ -14,7 +14,7 @@
 // PainterSurfaces sets every uniform from the sheet (PainterTones.ramp and the sheet's numbers).
 // Includers call selector_fragment() at the end of fragment() with the world position and
 // normal, the instance origin and scale and the height fraction, and assign its outputs to the
-// varyings f_n, f_variant, f_mul, f_wob, f_accent and f_centre (a function other than fragment() may not
+// varyings f_n, f_variant, f_mul, f_wob, f_accent and f_center (a function other than fragment() may not
 // write a varying).
 
 #include "res://painter/shaders/painter_noise.gdshaderinc"
@@ -30,14 +30,14 @@ uniform vec3 c_lit1 = vec3(0.6);
 // Flower blooms: gold, rose, violet, white, red, blue (LINEAR; PainterFlowerHue.ROLES).
 uniform vec3 accent[6];
 // The surface's bloom (PainterFlowerHue.for_surface): its accent (-1: a stem or leaves), whether
-// the whole surface is bloom cards drawn as dabs (else its petal pixels are found by colour), the
-// dab's box in UV (centre, half extents: the texture's opaque box), and each vertex's card centre
-// and dab size, their crossed-twin flags and the carpet texel (PainterFlowerHue.centres, one texel
+// the whole surface is bloom cards drawn as dabs (else its petal pixels are found by color), the
+// dab's box in UV (center, half extents: the texture's opaque box), and each vertex's card center
+// and dab size, their crossed-twin flags and the carpet texel (PainterFlowerHue.centers, one texel
 // per VERTEX_ID) for the marks.
 uniform int petal_role = -1;
 uniform bool petal_dab = false;
 uniform vec4 dab_box = vec4(0.5, 0.5, 0.5, 0.5);
-uniform sampler2D bloom_centres : filter_nearest, repeat_disable;
+uniform sampler2D bloom_centers : filter_nearest, repeat_disable;
 // The N.L where the shade, middle and lit steps meet (sheet tone-lo, tone-hi).
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
@@ -59,14 +59,14 @@ uniform float base_dark = 0.0;
 uniform vec3 selector_extent = vec3(0.5);
 // Snow on the plants (the sheet's crown-deposit, 0 but in winter): above 0 the snow law is on for
 // leaf masses, bushes, ivy, rocks and logs (snow_on), and its amount is the share of a tuft's top
-// under snow (tuft_dab's bury line and caps); and the snow's lit and shaded colours (the drift role
+// under snow (tuft_dab's bury line and caps); and the snow's lit and shaded colors (the drift role
 // on the ground's ramp, LINEAR), so a plant's snow is the snow it stands in.
 uniform float frost = 0.0;
 uniform vec3 c_frost_lit = vec3(0.9);
 uniform vec3 c_frost_shd = vec3(0.5);
 // A solid's rounded form (kind 2, card painter-ground-rocks): the height of its middle as a share
 // of its own, how far a face's normal goes to the rounded one, and the shell it asks the shadow
-// map from, as a share of its half size and at most so many metres.
+// map from, as a share of its half size and at most so many meters.
 const float SOLID_MID = 0.4;
 const float SOLID_ROUND = 0.6;
 const float SOLID_SHELL = 0.5;
@@ -89,8 +89,8 @@ const float SOLID_HALF_T = 0.7;
 const float SOLID_UP = 0.6;
 const vec3 SOLID_SKY = vec3(1.16, 1.24, 1.40);
 // The share of the mood's shade pull a solid's shade keeps (1: the ramp's shade as it is). The
-// rest is the rock's own colour at the shade's value, as the cliff stone's shade is. With the
-// full pull a grey boulder's shade side was the most saturated mass of a frame, a violet louder
+// rest is the rock's own color at the shade's value, as the cliff stone's shade is. With the
+// full pull a gray boulder's shade side was the most saturated mass of a frame, a violet louder
 // than anything lit (card painter-ground-rocks). PainterPlantTone sets it from the sheet.
 uniform float solid_pull = 1.0;
 
@@ -99,8 +99,8 @@ varying float f_variant;
 varying float f_mul;
 varying float f_wob;
 varying float f_accent;
-// The share of a bloom mark's middle disc (the flower's centre), 0 elsewhere.
-varying float f_centre;
+// The share of a bloom mark's middle disc (the flower's center), 0 elsewhere.
+varying float f_center;
 varying float f_frost;
 
 // The scale an instance at `origin` keeps: 0 when thinned away, else 1; 0 too in the shadow pass
@@ -141,7 +141,7 @@ vec3 selector_pal(float tone, float variant) {
 	vec3 m = mix(c_mid0, c_mid1, v);
 	vec3 l = mix(c_lit0, c_lit1, v);
 #ifdef SELECTOR_SOLID
-	// A solid's shade: solid_pull of the ramp's, the rest its own colour at that value.
+	// A solid's shade: solid_pull of the ramp's, the rest its own color at that value.
 	vec3 own = m * (dot(s, vec3(0.3, 0.59, 0.11)) / max(dot(m, vec3(0.3, 0.59, 0.11)), 0.001));
 	s = mix(own, s, solid_pull);
 #endif
@@ -153,10 +153,10 @@ vec3 selector_pal(float tone, float variant) {
 // that each turn as a dome of their own, so the tone steps run in scallops like a crown's lobed
 // strokes and never along the mesh's flat faces, and an outline that breaks between the lobes. A
 // lobe is a cell of a world Voronoi field BUSH_LOBE of the bush's height across (not under
-// BUSH_LOBE_MIN metres), its centre jittered inside the cell.
+// BUSH_LOBE_MIN meters), its center jittered inside the cell.
 const float BUSH_LOBE = 0.34;
 const float BUSH_LOBE_MIN = 0.14;
-// How far a lobe's dome turns the form's normal at its edge (per lobe unit off its centre).
+// How far a lobe's dome turns the form's normal at its edge (per lobe unit off its center).
 const float BUSH_TILT = 1.1;
 // How far round from the outline the lobes break it: |N.eye| under this between two lobes is not
 // drawn, so the outline is a run of round bumps rather than the GLB's polygon.
@@ -167,7 +167,7 @@ const float BUSH_CAST_T = 0.3;
 // by the painted trees' host, as crown-only trees, PainterTreeBush; the envelope and its lobes that
 // painter-trees-fix2 tried for them read as faceted artichokes and are gone.)
 // A tuft's rim (grass and flowers): the share by which its outer blades darken toward its edge, and
-// how far one tuft's value steps from its neighbours', so a field of tufts reads as rounded
+// how far one tuft's value steps from its neighbors', so a field of tufts reads as rounded
 // scallops, not one flat strip.
 const float TUFT_RIM = 0.3;
 const float TUFT_STEP = 0.15;
@@ -258,12 +258,12 @@ vec4 tuft_dab(vec2 uv, vec2 card) {
 
 // (A flower's bloom is painted by painter_flower_marks.gdshaderinc, included by painter_plant.)
 
-// The bush's form centre for an instance at `origin` of `scale`.
+// The bush's form center for an instance at `origin` of `scale`.
 vec3 bush_mid(vec3 origin, float scale) {
 	return origin + vec3(0.0, 0.5 * selector_height * scale, 0.0);
 }
 
-// The nearest lobe of the bush point `wp`: xyz the point's offset from the lobe's centre across the
+// The nearest lobe of the bush point `wp`: xyz the point's offset from the lobe's center across the
 // form (in lobe units, its part along the form normal `n0` removed), w the lobe's hash. The nearest
 // of the eight cells round the point (the cell's corner it is nearest), a cheap Voronoi.
 vec4 bush_lobe(vec3 wp, vec3 origin, float scale, vec3 n0) {
@@ -297,18 +297,18 @@ bool bush_cut(vec3 wp, vec3 origin, float scale, vec3 eye) {
 }
 
 // A wall's leaves (kind 5: a structure's baked ivy and window plants, card painter-roofs-ivy; as a
-// solid they read as flat mid-green cut-outs at eye level): leaf dabs about IVY_DAB metres across
+// solid they read as flat mid-green cut-outs at eye level): leaf dabs about IVY_DAB meters across
 // laid on the card's own plane, each turned as a small dome by IVY_TILT, so its sunward rim takes
 // the lit step and its far rim the middle or the shade, and darker toward its rim by IVY_TUCK where
-// it tucks under its neighbours; each dab its own variant and value. Under IVY_FADE pixels a dab the
+// it tucks under its neighbors; each dab its own variant and value. Under IVY_FADE pixels a dab the
 // dabs fade into the plain card (a far view keeps one soft mass).
 const float IVY_DAB = 0.2;
 const float IVY_TILT = 1.4;
 const float IVY_TUCK = 0.38;
 const float IVY_FADE = 6.0;
 
-// The nearest leaf dab of a point at `q` (card-plane metres over IVY_DAB): xy its offset from the
-// dab's centre, z and w two hashes of the dab. The nearest of the four cells round the point (the
+// The nearest leaf dab of a point at `q` (card-plane meters over IVY_DAB): xy its offset from the
+// dab's center, z and w two hashes of the dab. The nearest of the four cells round the point (the
 // cell's corner it is nearest), a cheap 2D Voronoi: eight hashes.
 vec4 ivy_dab(vec2 q) {
 	vec2 i = floor(q);
@@ -363,7 +363,7 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 		mul = mix(0.86, 1.0, smoothstep(0.0, 0.35, h));
 		snow = frost > 0.0 ? snow_on(n, wp) : 0.0;
 	} else if (kind == 4) {
-		// A bush: its lobes' domes over the rounded form, each lobe a little its own colour.
+		// A bush: its lobes' domes over the rounded form, each lobe a little its own color.
 		vec3 n0 = normalize(wp - bush_mid(origin, scale));
 		vec4 lobe = bush_lobe(wp, origin, scale, n0);
 		n = normalize(n0 + BUSH_TILT * lobe.xyz);
@@ -373,7 +373,7 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 	} else if (kind == 1 || kind == 3) {
 		n = vec3(0.0, 1.0, 0.0);
 		// Darker at the base and toward the tuft's rim, and each tuft a step lighter or darker than
-		// its neighbours, so a bed of tufts reads as rounded scallops, not one flat strip.
+		// its neighbors, so a bed of tufts reads as rounded scallops, not one flat strip.
 		float across = max(max(selector_extent.x, selector_extent.z) * scale, 0.02);
 		float rim = smoothstep(0.2, 0.8, length((wp - origin).xz) / across);
 		float own = mix(1.0 - TUFT_STEP, 1.0 + TUFT_STEP, p_hash(floor(origin * 10.0) + 23.0));
@@ -381,7 +381,7 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 		if (kind == 3 && petal_role >= 0 && (petal_dab || tex.g - max(tex.r, tex.b) < 0.02)) {
 			// A bloom: the flower's own accent (PainterFlowerHue), a drift of them a little lighter
 			// or darker by a slow field and each plant a step its own, so a meadow of one species is
-			// never one flat colour (the plant shader darkens a dab's foot).
+			// never one flat color (the plant shader darkens a dab's foot).
 			petal = float(petal_role);
 			float drift = p_noise(vec3(origin.x * group_freq, 6.0, origin.z * group_freq) + 90.0);
 			mul = mix(0.9, 1.06, drift) * mix(0.96, 1.04, p_hash(floor(origin * 10.0) + 23.0));
@@ -447,7 +447,7 @@ void selector_fragment(vec3 wp, vec3 wn, vec3 origin, float scale, float h, vec4
 // (card painter-rocks-forms-merge-ready, named by switch). Only the form's normal still keeps a
 // point's face inside the spheroid (a stone in a scatter, a low step of a big rock), and a small
 // rock keeps its mesh's faces as its planes (a stone is two or three of them). `variant` takes a
-// step of the plane's own, so a plane is one flat colour.
+// step of the plane's own, so a plane is one flat color.
 varying vec3 f_plane;
 
 vec2 solid_sign(vec2 v) {
@@ -546,7 +546,7 @@ void light() {
 		// crown-cast): one flat shade read as a smooth dark lump (painter-trees-polish3).
 #ifdef SELECTOR_SOLID
 		// A rock's shade is the same two values in its own shade and in a shadow cast on it: the
-		// shade colour, and the sky's step on the planes that face up, so the planes that read in
+		// shade color, and the sky's step on the planes that face up, so the planes that read in
 		// the light read in the shade too and the mass has a top (card painter-rocks-forms; the
 		// bushes' half step toward the sun, which it took before, lit a shadowed rock from a sun it
 		// could not see).
@@ -564,19 +564,19 @@ void light() {
 				/ max(dot(selector_pal(0.9, f_variant), vec3(0.3, 0.59, 0.11)), 0.001);
 			col = a;
 			shd = mix(a * lr, shd, 0.4);
-			if (f_centre > 0.0) {
+			if (f_center > 0.0) {
 				// A flower's middle: the mood's gold, or an orange between its gold and red on a gold
 				// bloom, so it follows the sheet's tones through every mood.
 				vec3 cc = f_accent < 0.5 ? mix(accent[0], accent[4], 0.65) : accent[0];
-				col = mix(col, cc, f_centre);
-				shd = mix(shd, cc * lr, f_centre);
+				col = mix(col, cc, f_center);
+				shd = mix(shd, cc * lr, f_center);
 			}
 		}
 		float mul = f_mul;
 		float frost_cover = abs(f_frost);
 		if (frost_cover > 0.0) {
 			// Snow takes the snow's own two steps (lit by the same law as the plant's tone), laid over
-			// the plant's or the rock's colour by the snow law's soft cover; its rim (a tuft cap's lower
+			// the plant's or the rock's color by the snow law's soft cover; its rim (a tuft cap's lower
 			// rim, a rounded cap's shoulder: f_frost negative) stays part way to the shade, so the cap
 			// reads as a form.
 			vec3 s_col = mix(c_frost_shd, c_frost_lit, smoothstep(0.3, 0.7, t) * (f_frost > 0.0 ? 1.0 : 0.55));

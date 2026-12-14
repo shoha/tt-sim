@@ -23,8 +23,8 @@ var triangles := 0
 
 
 ## The cell rects of the tiles of `f`'s grid whose mesh sample rect `rect` reaches, clipped to the
-## cell grid: a sample is a corner of the cells round it, a vertex's normal reads its neighbours and
-## a cell's ring its neighbour cells, so the rect grows by two cells first.
+## cell grid: a sample is a corner of the cells round it, a vertex's normal reads its neighbors and
+## a cell's ring its neighbor cells, so the rect grows by two cells first.
 static func tiles_of(f: WaterField, rect: Rect2i) -> Array[Rect2i]:
 	var cells := Rect2i(0, 0, maxi(f.size.x - 1, 0), maxi(f.size.y - 1, 0))
 	var hit := rect.grow(2).intersection(cells)

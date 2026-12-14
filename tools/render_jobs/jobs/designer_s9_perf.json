@@ -31,7 +31,7 @@
 
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look_color", "index": 0, "hex": "#d0402a"},
   {"op": "wait_ready", "settle": 0.5},
-  {"op": "call", "script": "res://tools/render_jobs/probes/designer.gd", "action": "stats", "label": "LOOK colour edit (bake only)"},
+  {"op": "call", "script": "res://tools/render_jobs/probes/designer.gd", "action": "stats", "label": "LOOK color edit (bake only)"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look", "group": "light", "key": "shade", "value": "0.8"},
   {"op": "wait_ready", "settle": 0.5},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer.gd", "action": "stats", "label": "LOOK light edit (bake only)"},

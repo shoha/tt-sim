@@ -24,7 +24,7 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
 | `utils/water_geometry.gd` | `WaterGeometry` | `reach_ranges(ground, max_drop, forced, free)`: lips as forced boundaries, face points free of the reach rule |
 | `utils/water_carve.gd` | `WaterCarve` | `river_goals(doc, bodies, start, flags)` (the fall flags, derived by `WaterFalls.fall_flags` when empty, go into the `RiverProfile` it reads the course through), `step_shape(..., full)`, `fall_crest_depth`, `fall_shape`, `fall_profile`, `fall_foot`, `fall_gorge`, `section`, `blend_with_ground`; `CREST_M`, `FALL_LIP_M`, `FALL_LIP_WIDTH_M`, `FALL_BANK_SLOPE`, `FALL_BANK_REACH_M` |
 | `utils/river_profile.gd` | `RiverProfile` | The along-river profile `river_goals` carves from: `for_doc`, `build`, `at(s)` (bank, bed, gorge and sill shares at arc length s), `fall_at`, `field`, `stations` |
-| `utils/water_fall_mesh.gd` | `WaterFallMesh` | Pure: every fall's curtain, foam ring and mist in one mesh: `build`, `from_frames`, `crest_widths`, `trajectory`, `width_code`, `ring_radius`, `ring_centre`, `MESH_NAME`; the vertex contract is its header |
+| `utils/water_fall_mesh.gd` | `WaterFallMesh` | Pure: every fall's curtain, foam ring and mist in one mesh: `build`, `from_frames`, `crest_widths`, `trajectory`, `width_code`, `ring_radius`, `ring_center`, `MESH_NAME`; the vertex contract is its header |
 | `utils/water_fall_frames.gd` | `WaterFallFrames` | Pure: one frame per fall (lip, direction, crest widths, `x_pool`, drop, and the traced columns the curtain is built from): `frames`, `frame`, `channels`, `window_distance`, `vertex_frame`, `vertex_channels`, `water_arc`, `curtain_arc`, `FORMAT`; the CUSTOM0/CUSTOM1 vertex contract is its header |
 | `utils/water_mesh_builder.gd` | `WaterMeshBuilder` | `cascades()` skips a fall, `fall_cells()` tucks the lip cells, `build()`'s `"falls"` and `"falls_aabb"` keys |
 | `scenes/terrain/authored_water.gd` | `AuthoredWater` | The `AuthoredWater-falls` instance, `fall_material()`, `warm_fall_material()`, `get_falls_instance()`, `FALLS_RENDER_PRIORITY`, `warmup_falls_document()`, `warmup_samples()` |
@@ -39,7 +39,7 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
 - **The terraforming core's rule (card straight-falls, 2026-12-06, `terra 31 steep steps fall`):**
   the derive's water (`WaterBody.chutes`) makes a fall record of every step of 2.5 m
   (`CHUTE_MAX_M`) or more and of every step of 0.75 m up to it whose ground is steep: it falls 0.8
-  per metre or more over some 0.5 m of arc within 1.5 m of the step (`STEEP_STEP_SLOPE`,
+  per meter or more over some 0.5 m of arc within 1.5 m of the step (`STEEP_STEP_SLOPE`,
   `STEEP_STEP_WINDOW_M`, `FALL_RUN` in `native/src/terra_stages.h`; a Sculpt Tier face). Any other
   step of 0.75 m up to 2.5 m is a chute (a ramp of fast water drawn as a riffle), so a river off a
   lone ledge falls straight down and one down an even slope runs its chutes. The bridge marks the
@@ -55,7 +55,7 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   steps falling at `WaterFallPlan.FALL_SLOPE` 0.5 or more (26.6 degrees, just above the
   steepest a riffle can be carved, `RIFFLE_SLOPE` 0.3 x 1.5 at its smoothstep peak), grown
   upstream over the rounded shoulder and downstream over the toe (while the step still falls
-  at 0.05 per metre and keeps easing, at most `WaterFallPlan.SHOULDER_M` 1 m, so a tier's lip
+  at 0.05 per meter and keeps easing, at most `WaterFallPlan.SHOULDER_M` 1 m, so a tier's lip
   sits at the top edge and not 0.7 m down the shoulder), that loses `WaterFalls.FALL_MIN_DROP_M`
   0.75 m or more in all (about half a 5 ft tier, clear of `REACH_DROP_M`). Each run becomes n
   falls of about one tier each (`WaterFalls.fall_target()`, never under 1 m): n =
@@ -86,7 +86,7 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   `WaterFallPlan.shape_line()` inserts a point of the channel's own width at the carved face's
   foot (`WaterCarve.fall_foot`) and a point `WaterFallPlan.PLUNGE_WIDEN` 1.35 wider (never past
   `WaterBody.MAX_HALF_WIDTH_M`, which the document writer enforces) half the
-  plunge length past it (`WaterFalls.plunge_length()`: 1.5 m per metre of drop, clamped 1.5 to
+  plunge length past it (`WaterFalls.plunge_length()`: 1.5 m per meter of drop, clamped 1.5 to
   4 m), neither when the widened point would run into the next lip or the end; so the face
   keeps the stroke's width and only the pool below it widens (areas follow half-widths, so a
   widened carve outside the area would leave a dry hole under the level). On a diagonal tier
@@ -115,7 +115,7 @@ The water it belongs to is [water.md](water.md); the bridge refusal is in
   lists every fall ({upper_index, lower_index, lip, dir, half_width, top, bottom, face_run,
   plunge}; `face_run` is drop / `FALL_FACE_SLOPE`, not the carved foot: use
   `WaterCarve.fall_foot`) and `footprint(doc)` the face samples within the half-width of the
-  lower course from the lip to `face_foot()` (where the centreline ground first reaches the
+  lower course from the lip to `face_foot()` (where the centerline ground first reaches the
   lower level); the mesh, dressing, flow bake and crossings all derive from these. Nothing is
   persisted: falls derive from `water_bodies` (the inserted lip, foot and plunge points are
   ordinary points and half-widths) and the heights, so there is no `KNOWN_ENTRIES` change and
@@ -155,11 +155,11 @@ geometry with its own shader and one shared material.
   (`WaterCarve.fall_shape` along the lower course) and the document's ground under it, so it
   hugs a curved face and never cuts rock, and never rises above the upper level; it meets the
   lower level about 1.1-1.7 m from the lip, before the carved foot. The foam ring is a flat
-  disc of 64 rim vertices and a centre, `RING_WIDTH_FACTOR` 1.1 x the crest width across (at
+  disc of 64 rim vertices and a center, `RING_WIDTH_FACTOR` 1.1 x the crest width across (at
   1.4 the disc stood over a waist river's banks), `RING_LIFT_M` 1 cm over the pool (the shader
-  adds only the bob), centred where the middle column meets the pool plus `RING_FORWARD` 0.3
+  adds only the bob), centered where the middle column meets the pool plus `RING_FORWARD` 0.3
   radii downstream. The mist is 3 to 5 packed billboard quads (all four vertices at the
-  centre, the corner offset in UV2), half-size 0.35 to 1.2 m by width and drop, placed by a
+  center, the corner offset in UV2), half-size 0.35 to 1.2 m by width and drop, placed by a
   golden-ratio sequence (no RNG, so every peer and every rebuild gets the same mesh) over the
   lowest third of the face and the pool, plus one high puff on falls of 1.2 m or more whose
   top clears the brink (the cue an away-facing fall keeps); the mesh's `custom_aabb` grows by
@@ -176,8 +176,8 @@ geometry with its own shader and one shared material.
   vertex of the water surface the frame whose window holds it (1.2 m upstream of the lip to
   2.5 m past `x_pool`, 1.5 x the wider half-width plus 0.6 m across; the nearer fall where two
   overlap), zeros elsewhere and on the ring and the mist. Classic's shaders ignore the channels.
-  The frame's pseudo-arc (metres along the water from the lip: `along` upstream, `along + drop`
-  on the pool, `max(along, 0) + metres fallen` on the curtain) is 0 at the lip and
+  The frame's pseudo-arc (meters along the water from the lip: `along` upstream, `along + drop`
+  on the pool, `max(along, 0) + meters fallen` on the curtain) is 0 at the lip and
   `x_pool + drop` at the foot on both sides of each join, which is what the painted white keys on.
 - **Node:** `AuthoredWater-falls` (`WaterFallMesh.MESH_NAME`), a sibling `MeshInstance3D`
   whose name deliberately does not end in `-water`, so `WaterGlbUtils.process_water_meshes()`
@@ -191,11 +191,11 @@ geometry with its own shader and one shared material.
   0.25 plus air entrained on the way down, and streaks of gradient noise sampled in (across,
   fall time) space, t_fall = sqrt(2 v / g), scrolled by the clock, so a feature falls with the
   water, accelerating and lengthening; translucent glass between the streaks (the shore and
-  water tints lifted 30 % toward the foam, alpha `glass_alpha` 0.6 up to the foam colour's),
+  water tints lifted 30 % toward the foam, alpha `glass_alpha` 0.6 up to the foam color's),
   ragged side edges eating into COLOR.r, alpha fading to nothing over the 0.1 m above the pool
   level (UV2.y against the world height), the streaks' analytic derivative tilting the normal,
   roughness 0.45 on the glass to 0.85 on the foam, and `foam_glow` emission 0.18 (the tier
-  face shadows itself and the froth read grey without it). P4c-6b/6c (commits 6f7f810,
+  face shadows itself and the froth read gray without it). P4c-6b/6c (commits 6f7f810,
   3d7c80e): the lip is scalloped (`lip_run`, `LIP_SCALLOP_*`), the sides and bottom torn
   (`EDGE_BITE` 0.5, `BOTTOM_TAPER` 0.2, `BOTTOM_TEAR_M` 0.3), the foam glows through
   `foam_glow_color()` with `FOAM_SHADOW_TINT`, the ring's arcs follow a bounded two-phase flow
@@ -206,7 +206,7 @@ geometry with its own shader and one shared material.
   bite, so a thin hillside stream reads as a white ribbon, not glass. No `FRONT_FACING` flip:
   Godot already flips a `cull_disabled` back face's normal before `fragment()` (probe d), so
   an away-facing fall is lit from the viewer's side like a facing one; a flip inverts it.
-  Ring: polar churn advected outward from the foot (0.3 radii upstream of the centre), density
+  Ring: polar churn advected outward from the foot (0.3 radii upstream of the center), density
   1 there to 0 by 0.9 radii, a slow pulse, riding the water shader's exact bob. Mist: a vertex
   billboard from UV2 (the probe c form), each puff rising 0.9 m and growing 1.3 x over a 4 s
   cycle at its own phase (COLOR.b), soft noise puffs at `mist_alpha` 0.35, faded where the
@@ -292,7 +292,7 @@ sculpt stroke by a fall re-evaluates `is_fall` on the new ground, and sculpting 
   0.25 against a tier's 0.25 over 0.5, the tier face angle `TIER_FACE_DEG` 74 and the same
   `TIER_SOFTEN_M` tent, so the face reads as rock at the default spacing and does not saw on a
   diagonal: 74 degrees in the middle of a long face, 66 after the tent on a short one); it runs
-  from the crest down to the plunge bed, `WaterFalls.plunge_depth()` (0.3 per metre of drop,
+  from the crest down to the plunge bed, `WaterFalls.plunge_depth()` (0.3 per meter of drop,
   clamped 0.2 to 0.9 m) under the lower bed. The plunge pool is deepest at the face's foot,
   `fall_foot(drop, depth)` = `fall_run`(drop + `CREST_M` + depth + plunge depth) along the
   lower course from the lip (about 2.0 m for a tier-high waist fall, 2.5 m for a 3.4 m ankle
@@ -333,7 +333,7 @@ sculpt stroke by a fall re-evaluates `is_fall` on the new ground, and sculpting 
   tier the face is already there, on a natural slope the face comes from lowering everything
   below the lip down to the lower pool, and gentle ground, where a proud ledge would need
   raising, stays a riffle by the rule. Known edges: `section()`'s `MAX_SHORE_SLOPE` caps how
-  much of the plunge depth a narrow channel's centreline reaches (ankle, half-width 0.55:
+  much of the plunge depth a narrow channel's centerline reaches (ankle, half-width 0.55:
   about 0.5 m of the planned 0.9; left as is); the crease where a face emerges from a natural
   slope is grid-sampled and zigzags 0.10-0.14 m at 10-60 degrees off the axes (not seen on
   screen at the rendered angles). A second river drawn across a fall's face carves its own
@@ -375,7 +375,7 @@ sculpt stroke by a fall re-evaluates `is_fall` on the new ground, and sculpting 
 
 Under the Painted look `AuthoredWater.fall_material()` (the one shared fall material) draws with
 `painter/shaders/painter_waterfall.gdshader`: the same vertex contract as `waterfall.gdshader`
-(the sheet, the skirt, the plunge band), chunky white streaks and sheet-coloured shallow and mid
+(the sheet, the skirt, the plunge band), chunky white streaks and sheet-colored shallow and mid
 tones instead of Classic's blurred cards. `PainterWater` swaps the shader and restores Classic's;
 the mesh and its instance uniforms are untouched. The fall's silhouette (the rounded cap on the
 channel above, the tube-shaped plunge pool) is the mesh's, the same under both shaders. The painted
@@ -390,7 +390,7 @@ the fall frame (above) on the river and the pool (`painter_water.gdshader`) and 
 (`painter_waterfall.gdshader`), keyed to the frame's pseudo-arc, so it runs over both joins
 without a seam: the river whitens over its last 0.7 m to full white at the lip and gives the
 curtain back its streaks by 0.8 m down, and past the foot white the same foam fades to the pool's
-wash over about a metre (no edge of its own). The
+wash over about a meter (no edge of its own). The
 painted look draws no foam ring and no lip roll of the curtain's own (the ring's vertices
 collapse in the painter shader's `vertex()`; Classic still draws the ring, which is why the mesh
 keeps it). Details: [painter.md](painter.md) "Water".

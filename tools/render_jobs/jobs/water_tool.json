@@ -101,6 +101,6 @@
       {"op": "wait", "s": 1.0}
     ]},
     {"op": "call", "script": "res://tools/render_jobs/probes/water.gd", "action": "cleanup"},
-    {"op": "index", "title": "The Water tool (P4-4)", "intro": "Per biome, a new 150 ft map tilted 2 %, built with the real Water tool at human speed: a winding waist-deep river drawn west to east (captured while drawing), a cancelled stroke, an ankle stream joining it, a deep pool, a pond painted in two strokes; home view, close-ups (confluence, the river's head, the pool, the pond), the grid, an erase of one reach with Ctrl (the preview, the result, its undo), then the level saved as a _p44_ test level and played with tokens wading and floating. The test levels are deleted at the end."}
+    {"op": "index", "title": "The Water tool (P4-4)", "intro": "Per biome, a new 150 ft map tilted 2 %, built with the real Water tool at human speed: a winding waist-deep river drawn west to east (captured while drawing), a canceled stroke, an ankle stream joining it, a deep pool, a pond painted in two strokes; home view, close-ups (confluence, the river's head, the pool, the pond), the grid, an erase of one reach with Ctrl (the preview, the result, its undo), then the level saved as a _p44_ test level and played with tokens wading and floating. The test levels are deleted at the end."}
   ]
 }

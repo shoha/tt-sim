@@ -13,7 +13,7 @@ extends RefCounted
 ## Round 11: round 10's pack with three additions (the layouts are unchanged):
 ##   strand header flag 8    the stem: only it keeps the root flare
 ##   ellipsoid flag 256      a pine bough (params "bough"): needle flicks at its edge, flat below
-##   neighbours              found through a coarse grid over the whole tree
+##   neighbors              found through a coarse grid over the whole tree
 ## Round 10: a tree's paint is its MASS LIST in a data texture; the shaders derive the block-in
 ## and every stroke from it. Nothing per stroke or
 ## per vertex is made on the CPU.
@@ -25,12 +25,12 @@ extends RefCounted
 ##   [seg_base, slot_base)     the segment table, one texel per strand segment (block-in tubes)
 ##   [slot_base, +n_slots)     the slot table, one texel per run of 8 stroke roots
 ## Ellipsoid record:
-##   0 centre xyz, role (0 leaf, 8 evergreen, 5 trim)
+##   0 center xyz, role (0 leaf, 8 evergreen, 5 trim)
 ##   1 axis x times radius x, flags (1 frond, 4 has form, 16 blend with the whole crown,
-##     32 radial grain, 64 grain hangs, 128 tone leans on `centre`)
+##     32 radial grain, 64 grain hangs, 128 tone leans on `center`)
 ##   2 axis y times radius y, wind phase      3 axis z times radius z, wind weight
-##   4 form group centre, size of the mass    5 form group radii, root spacing (level 0)
-##   6 tone centre, number of roots           7 radial point, droop
+##   4 form group center, size of the mass    5 form group radii, root spacing (level 0)
+##   6 tone center, number of roots           7 radial point, droop
 ##   8 seed, shadow strokes (before thinning), shadow stroke size, 0
 ## Strand header: (straight length, wind phase, wind weight, wind weight at the tip),
 ##   (points, flags: 1 block-in only, 2 under a crown, 4 wind ramps along it, 8 the stem, 16 limbs
@@ -61,7 +61,7 @@ const BARK_STROKES: bool = false
 ## table, for a leaf draw to leave out (d "n_live" slots of d "n_slots").
 const BURY_ROOTS: bool = true
 ## Negative: only the roots the shader's own test kills (PainterTreeBurial; no look changes). A
-## margin in metres (measured 0.15 and 0.0, painter-perf-buried) also lists the roots inside ANY
+## margin in meters (measured 0.15 and 0.0, painter-perf-buried) also lists the roots inside ANY
 ## other leaf clump with its axes that much shorter: more slots left out, but those roots DO draw
 ## in the shader today (wind, stroke reach), so it is a look decision, not shipped.
 const BURY_MARGIN: float = -1.0
@@ -78,18 +78,18 @@ const ELL_RINGS: int = 3
 const ELL_FIT: float = 1.146
 const TUBE_SIDES: int = 4
 const TREE_W: int = 8
-## The first radius (metres) under which a frond tree's (a spruce's) strand that starts inside the
+## The first radius (meters) under which a frond tree's (a spruce's) strand that starts inside the
 ## crown is not packed, the stem apart (painter-perf-taiga: a bough lies inside its own fronds and
 ## its whorl's dense heart, so its ribbon and bark strokes never showed; -0.5 ms at the taiga
 ## view, pixels unchanged). A spruce's boughs are 1 to 9 cm at the ages the game grows. 0 keeps
 ## every strand (the spike's own trees, which the port test compares).
 const BOUGH_R: float = 0.1
-## Metres a stroke or clump reaches past a tree's box (tree_row's texels 5 and 6): its size, shift
+## Meters a stroke or clump reaches past a tree's box (tree_row's texels 5 and 6): its size, shift
 ## and lift and the wind's sway; the shaders' TREE_BOX_PAD, which a test
 ## pins to this, and the cells' engine box (PainterTrees.BOUND_GROW) use the same. The per-tree view
 ## cull (tree_view_box) has its own, smaller margin (view_margin) and is on (painter-perf-cull).
 const BOUND_PAD: float = 2.5
-## Stroke root spacing in metres per mass role (PainterTreeMass.Role), the research painter's.
+## Stroke root spacing in meters per mass role (PainterTreeMass.Role), the research painter's.
 const SPACING: Array[float] = [0.34, 0.17, 0.24, 0.30, 0.30, 0.16, 0.70]
 
 
@@ -130,7 +130,7 @@ static func pack(
 	return d
 
 
-## A bush's pack (PainterTreeBush masses): the narrow neighbour window, no burial split (a bush
+## A bush's pack (PainterTreeBush masses): the narrow neighbor window, no burial split (a bush
 ## draws its few slots in one instance of BUSH_SLOT_PER_INST, which a split into live and buried
 ## slots could overfill; n_live is n_slots).
 static func pack_bush(masses: Array[PainterTreeMass], rng_seed: int) -> Dictionary:
@@ -150,7 +150,7 @@ static func _pack12(
 	bury: bool
 ) -> Dictionary:
 	var n: int = masses.size()
-	# wide 0: round 10's neighbours (a window of 16 in list order); 1: a grid over the whole tree;
+	# wide 0: round 10's neighbors (a window of 16 in list order); 1: a grid over the whole tree;
 	# 2: every pair (the reference for the experiment, slow).
 	var cell_of: Dictionary = {}
 	var cell_m: float = 1.0
@@ -295,8 +295,8 @@ static func _pack12(
 		forms.append({"c": crown_c, "r": crown_r, "kind": 1 if ever_n * 2 > leaf_n else 0})
 	var n_ell: int = ells.size()
 	if wide == 1 and n_ell > 17:
-		# The grid: an ellipsoid is listed in the cell of its centre; a cell is as wide as the
-		# largest clump's reach, so every overlap lies within the 27 cells round a centre.
+		# The grid: an ellipsoid is listed in the cell of its center; a cell is as wide as the
+		# largest clump's reach, so every overlap lies within the 27 cells round a center.
 		var r_max: float = 0.3
 		for mi: int in ells:
 			var ms: Vector3 = masses[mi].size
@@ -348,9 +348,9 @@ static func _pack12(
 			flags += 32.0
 		if pr.has("grain"):
 			flags += 64.0
-		var centre: Vector3 = Vector3.ZERO
-		if pr.has("centre"):
-			centre = pr["centre"]
+		var center: Vector3 = Vector3.ZERO
+		if pr.has("center"):
+			center = pr["center"]
 			flags += 128.0
 		if pr.has("bough"):
 			flags += 256.0
@@ -405,9 +405,9 @@ static func _pack12(
 		data[w + 21] = gr.y
 		data[w + 22] = gr.z
 		data[w + 23] = sp0
-		data[w + 24] = centre.x
-		data[w + 25] = centre.y
-		data[w + 26] = centre.z
+		data[w + 24] = center.x
+		data[w + 25] = center.y
+		data[w + 26] = center.z
 		data[w + 27] = float(roots)
 		data[w + 28] = radial.x
 		data[w + 29] = radial.y
@@ -417,9 +417,9 @@ static func _pack12(
 		data[w + 33] = sh_n
 		data[w + 34] = sh_size
 		data[w + 35] = 0.0
-		# Texel 9: up to four neighbours that overlap this clump most (record addresses, -1 none),
+		# Texel 9: up to four neighbors that overlap this clump most (record addresses, -1 none),
 		# looked for among the sixteen nearest in list order (clumps are laid along the limbs,
-		# so list neighbours are the likely overlaps). The shader drops a root that lies inside
+		# so list neighbors are the likely overlaps). The shader drops a root that lies inside
 		# one of them: round 8's burial test, against four masses instead of all.
 		var rmax: float = r2
 		var best := PackedFloat32Array([-1.0, -1.0, -1.0, -1.0])
@@ -458,7 +458,7 @@ static func _pack12(
 		data[w + 39] = best[3]
 		w += ELL_T * 4
 		roots_total += roots
-	# The ellipsoids' slots, now that every record is written (the burial test reads the neighbours'):
+	# The ellipsoids' slots, now that every record is written (the burial test reads the neighbors'):
 	# the roots the shader kills in leaf go in slots at the END of the table (`dead_slots`).
 	var dead_slots := PackedFloat32Array()
 	var buried_roots: int = 0
@@ -656,7 +656,7 @@ static func tree_row(
 	)
 	out.resize(TREE_W * 4)
 	# Texels 5 and 6 (painter-perf-forest): the tree's box in its own frame for the shaders' per-tree
-	# view cull and token pre-test (tree_view_box): its centre (w 1: a box) and its half extents,
+	# view cull and token pre-test (tree_view_box): its center (w 1: a box) and its half extents,
 	# the masses' own (the shaders add their margins).
 	var box: AABB = d["aabb"]
 	if box.size != Vector3.ZERO:
@@ -677,7 +677,7 @@ static func tree_row(
 	return out
 
 
-## Instances of one tree for a MultiMesh with custom data and no colours (16 floats each):
+## Instances of one tree for a MultiMesh with custom data and no colors (16 floats each):
 ## the tree's transform, then (tree row, first unit, 0, 0).
 static func add_instances(
 	buf: PackedFloat32Array,

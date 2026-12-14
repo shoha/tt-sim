@@ -26,7 +26,7 @@ extends Node3D
 ##
 ## Cells. One MultiMeshInstance3D per (asset id, cell), named
 ## `<asset stem>_MultiMesh_c<x>_<z>` (always suffixed, unlike the GLB path's single-cell
-## species), so a rebuild never renames a neighbour. Instances are ordered by a hash of the
+## species), so a rebuild never renames a neighbor. Instances are ordered by a hash of the
 ## instance itself seeded by that name (ScatterRows.instance_order), not by their index, so the
 ## prefix the zoom-keyed ground thinning draws (FoliageDensityController) keeps the same
 ## instances when others are added or removed. A row's identity
@@ -37,7 +37,7 @@ extends Node3D
 ## there stay in the cell's node untouched, and rows that are new go to a temporary
 ## `..._grow<n>` node that grows in and is then merged back. The motion is ScatterArrival's:
 ## staged by size class on a brush landing, plants overshooting a little and rippling out from
-## the brush centre the landing carries (through per-node instance uniforms every wind shader
+## the brush center the landing carries (through per-node instance uniforms every wind shader
 ## variant reads), rocks dropping in through their own instance transforms. Instances an
 ## animated rebuild removes shrink away (ScatterShrink); an unanimated rebuild (a prop being
 ## rotated or scaled in place) replaces them at once.
@@ -123,8 +123,8 @@ var hidden: Variant = null
 ## asset id -> {"mesh", "wind_category", "stem", "materials", "by_shader", "height", "stage"},
 ## or {} for an id that did not resolve (its rows are kept, nothing is built).
 var _species: Dictionary = {}
-## cell -> brush centre (Vector2, map XZ) of the landing rebuild_cells() is applying, else empty.
-var _centres: Dictionary = {}
+## cell -> brush center (Vector2, map XZ) of the landing rebuild_cells() is applying, else empty.
+var _centers: Dictionary = {}
 ## cell -> {asset id -> PackedFloat32Array}: the rows every node of the cell is built from.
 var _cells: Dictionary = {}
 ## cell -> {asset id -> PackedInt64Array}: row_keys of those rows, kept with them.
@@ -261,21 +261,21 @@ func set_cells(rows_by_cell: Dictionary, animate: bool = true) -> void:
 
 ## set_cells() without the visible-count pass or the signal, for ScatterApply, which lands one
 ## result at a time against its frame budget; finish_cells() ends it.
-## `centres`: the job's brush centre per cell (ScatterRegen "Brush centres"), which stages the
+## `centers`: the job's brush center per cell (ScatterRegen "Brush centers"), which stages the
 ## arrival and ripples it from there (ScatterArrival).
 func rebuild_cells(
-	rows_by_cell: Dictionary, animate: bool = true, centres: Dictionary = {}
+	rows_by_cell: Dictionary, animate: bool = true, centers: Dictionary = {}
 ) -> void:
 	var grow := animate and grow_seconds > 0.0 and is_inside_tree()
-	_centres = centres
+	_centers = centers
 	for cell in rows_by_cell:
 		_rebuild_cell(cell, rows_by_cell[cell], grow)
-	_centres = {}
+	_centers = {}
 
 
-## The brush centre of `cell` in the landing being applied (Vector2, map XZ), or null.
-func landing_centre(cell: Vector2i) -> Variant:
-	return _centres.get(cell)
+## The brush center of `cell` in the landing being applied (Vector2, map XZ), or null.
+func landing_center(cell: Vector2i) -> Variant:
+	return _centers.get(cell)
 
 
 ## Ends rebuild_cells() of `cells`: sets the visible counts of the nodes it built, records the
@@ -834,7 +834,7 @@ func _start_growth(
 		entry_keys[keys[i]] = true
 	_touched.append(node)
 	var entry := {"node": node, "keys": entry_keys, "tween": create_tween()}
-	ScatterArrival.grow_in(entry, species, transforms, _centres.get(cell), grow_seconds)
+	ScatterArrival.grow_in(entry, species, transforms, _centers.get(cell), grow_seconds)
 	(entry.tween as Tween).tween_callback(_finish_growth.bind(cell, asset_id, entry))
 	if not _growing.has(cell):
 		_growing[cell] = {}

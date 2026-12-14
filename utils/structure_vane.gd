@@ -17,7 +17,7 @@ const TURNING_SLOTS: Array[String] = [
 const POLE_SLOT := "ornament/vane/pole"
 const ARROW_SLOT := "ornament/vane/arrow"
 const TAIL_SLOT := "ornament/vane/tail"
-## The pole's vertices must lie within this of their centre (horizontally), else the structure holds
+## The pole's vertices must lie within this of their center (horizontally), else the structure holds
 ## more than one vane and none turns.
 const MAX_POLE_SPREAD_M := 0.1
 
@@ -35,7 +35,7 @@ static func _ids_of(tag_table: PackedStringArray, slots: Array[String]) -> Dicti
 ## Cuts the vane's turning parts out of `meshes`. {} when the structure has no vane with an arrow
 ## (or more than one). Otherwise:
 ##   {"rest": meshes without the turning triangles, "turning": the turning meshes,
-##    "pivot": Vector3 (the pole's centre in x and z, y at the pole's middle),
+##    "pivot": Vector3 (the pole's center in x and z, y at the pole's middle),
 ##    "tip": Vector3 (horizontal, unit: where the arrow points, as built)}
 static func split(meshes: Array, tag_table: PackedStringArray) -> Dictionary:
 	var arrow_ids := _ids_of(tag_table, [ARROW_SLOT])
@@ -64,12 +64,12 @@ static func split(meshes: Array, tag_table: PackedStringArray) -> Dictionary:
 				tail_count += 1
 	if pole.is_empty() or arrow_count == 0 or tail_count == 0:
 		return {}
-	var centre := Vector3.ZERO
+	var center := Vector3.ZERO
 	for p in pole:
-		centre += p
-	centre /= float(pole.size())
+		center += p
+	center /= float(pole.size())
 	for p in pole:
-		if Vector2(p.x - centre.x, p.z - centre.z).length() > MAX_POLE_SPREAD_M:
+		if Vector2(p.x - center.x, p.z - center.z).length() > MAX_POLE_SPREAD_M:
 			return {}
 	var along := arrow_sum / float(arrow_count) - tail_sum / float(tail_count)
 	along.y = 0.0
@@ -99,6 +99,6 @@ static func split(meshes: Array, tag_table: PackedStringArray) -> Dictionary:
 	return {
 		"rest": rest,
 		"turning": turning,
-		"pivot": centre,
+		"pivot": center,
 		"tip": along.normalized(),
 	}

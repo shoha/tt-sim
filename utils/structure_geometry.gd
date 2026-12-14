@@ -10,12 +10,12 @@ extends RefCounted
 ## on a worker, in a test and on another peer (docs/systems/structures.md "Geometry").
 ##
 ## Parts of one structure (build_one):
-##   {"id", "recipe", "style", "palette" (the roof tile colour's name, StructurePaint),
+##   {"id", "recipe", "style", "palette" (the roof tile color's name, StructurePaint),
 ##    "stone_tone" (the style's masonry hint, "grey", "warm" or ""; StructureMaterials),
 ##    "meshes": [{"kind": surface kind, "role": StructureLook role, "arrays": mesh arrays,
 ##                "tags": per vertex tag ids into "tag_table"}, ...],
 ##    "mill": {} or, for a windmill, StructureMill.split's moving parts without "rest" ("wheel" and
-##    "cap" meshes, "hub", "axis", "centre", "curb_top"); they are NOT in "meshes" but are in
+##    "cap" meshes, "hub", "axis", "center", "curb_top"); they are NOT in "meshes" but are in
 ##    digest_of and triangle_count (all_meshes),
 ##    "glow": [] or one mesh of kind StructureGlow.KIND holding a halo quad per lantern (not in
 ##    "meshes", digest_of or triangle_count; the host draws it beside the meshes),
@@ -45,7 +45,7 @@ const HARD_TRIANGLES := 25000
 ## a level face is wide (its vertices carry 0).
 const LEDGE_LEVEL := 0.9
 const LEDGE_CAP_M := 0.25
-## The ground under a footprint is sampled this far apart (metres) along its outline and across its
+## The ground under a footprint is sampled this far apart (meters) along its outline and across its
 ## inside for the cache key; a footprint wider than KEY_MAX_SAMPLES of them coarsens the grid.
 const KEY_STEP_M := 0.5
 const KEY_MAX_SAMPLES := 2048
@@ -53,26 +53,26 @@ const KEY_MAX_SAMPLES := 2048
 const FORMAT_VERSION := 6
 ## Marks a structure with no top (no recipe, or nothing built).
 const NONE := -INF
-## digest_of rounds vertices and collision to this many metres (0.1 mm), as procgen's digests do.
+## digest_of rounds vertices and collision to this many meters (0.1 mm), as procgen's digests do.
 const DIGEST_SNAP_M := 0.0001
 ## digest_of also rounds normals and UVs to this step (a thousandth of a unit: 0.06 degrees, a
 ## thousandth of a tile). Raw, one float bit moved the whole digest on macOS arm64 (2026-10-31,
-## docs/systems/structures.md "Determinism"), while every part rounded to a millimetre agreed.
+## docs/systems/structures.md "Determinism"), while every part rounded to a millimeter agreed.
 const DIGEST_SNAP_UNIT := 0.001
 ## Scatter clearance: strips this wide (at most CLEAR_MAX_STRIPS per structure) cover the footprint;
 ## each strip is shortened at both ends because a Crossing clears past its anchors.
 const CLEAR_STRIP_M := 0.75
 const CLEAR_MAX_STRIPS := 12
 const CLEAR_TRIM_M := 0.55
-## How far past its footprint a structure reaches for scatter and edits, metres.
+## How far past its footprint a structure reaches for scatter and edits, meters.
 const REACH_M := 1.6
 ## The placeholder plot (a recipe this game lacks): how high it stands above the ground and how
-## deep it sinks, metres, and its surface kind (modelled stone in the trim tone).
+## deep it sinks, meters, and its surface kind (modeled stone in the trim tone).
 const PLOT_HEIGHT_M := 0.15
 const PLOT_SINK_M := 0.1
 const PLOT_KIND := "stone"
 
-## True: masonry courses in the texture (a tenth of the triangles); false: modelled blocks. Applies
+## True: masonry courses in the texture (a tenth of the triangles); false: modeled blocks. Applies
 ## to a recipe that declares a `textured` parameter the record does not set itself.
 static var textured := true
 ## True while the painted look's hand-drawn manner is on (PainterBuildings.paint sets it,
@@ -194,8 +194,8 @@ static func build_one(
 	for surface in geometry.merged_by_kind():
 		meshes.append_array(split_surface(surface, roles))
 	meshes.sort_custom(_by_role)
-	# The building's own roof tile colour and wall lean, from its seed and id (the same on every peer).
-	# A building style's palette hints, written on the recipe's Output, replace the draw's roof colour
+	# The building's own roof tile color and wall lean, from its seed and id (the same on every peer).
+	# A building style's palette hints, written on the recipe's Output, replace the draw's roof color
 	# and give the walls their own tone.
 	var hints := StructureLook.palette_hints(recipe)
 	var palette := StructurePaint.palette_of(structure.seed_value, structure.id, hints)
@@ -212,7 +212,7 @@ static func build_one(
 	parts.walkable = StructureWalkable.faces(meshes, parts.tag_table)
 	# A windmill's sails and cap leave `meshes` for `mill` (they turn in the game); collision, the
 	# walkable faces and the top above were made from the whole building and stay as they were.
-	var mill := StructureMill.split(meshes, parts.tag_table, _centre_of(structure.footprint))
+	var mill := StructureMill.split(meshes, parts.tag_table, _center_of(structure.footprint))
 	if not mill.is_empty():
 		parts.meshes = mill.rest
 		mill.erase("rest")
@@ -300,7 +300,7 @@ static func key_of(
 				near
 				if near != null
 				else (
-					StructureDressing.neighbours(doc, structure, boxes)
+					StructureDressing.neighbors(doc, structure, boxes)
 					if StructureDressing.enabled
 					else ([] as Array[PackedVector2Array])
 				)
@@ -316,7 +316,7 @@ static func keys_of(doc: MapDocument, decor: bool = false) -> Dictionary:
 	var out := {}
 	for structure in doc.structures:
 		var near: Variant = (
-			StructureDressing.neighbours(doc, structure, boxes, grid)
+			StructureDressing.neighbors(doc, structure, boxes, grid)
 			if not grid.is_empty()
 			else null
 		)
@@ -327,14 +327,14 @@ static func keys_of(doc: MapDocument, decor: bool = false) -> Dictionary:
 ## keys_of() with a memo (id -> {"sig", "key", "gsig", "samples"}, the caller's to keep between
 ## calls). Sampling the ground under a plan is the cost of a key, and it grew with every structure
 ## standing (struct_perf2: 100 sequential adds spent 2.0 s of 2.3 on it). Two levels of reuse:
-## a structure whose whole signature is unchanged keeps its key; one whose neighbours changed
+## a structure whose whole signature is unchanged keeps its key; one whose neighbors changed
 ## (every add alters the keys of the 10 or so around it) keeps its ground samples, which depend
 ## only on its footprint and the ground. The signature holds everything key_of() reads but the
-## samples: the structure's own fields, the recipe digest, its neighbours' footprints and
+## samples: the structure's own fields, the recipe digest, its neighbors' footprints and
 ## ground_fingerprint(), a hash of every ground input, so any edit of the ground, water or ponds
 ## changes it and no version counter has to be bumped by every writer of those public fields.
 ## The keys equal keys_of().
-static func keys_memoised(doc: MapDocument, memo: Dictionary, decor: bool = false) -> Dictionary:
+static func keys_memoized(doc: MapDocument, memo: Dictionary, decor: bool = false) -> Dictionary:
 	var boxes := _boxes_of(doc)
 	var grid := _grid_of(doc, boxes)
 	var ground := ground_fingerprint(doc)
@@ -342,7 +342,7 @@ static func keys_memoised(doc: MapDocument, memo: Dictionary, decor: bool = fals
 	var live := {}
 	for structure in doc.structures:
 		var near: Array[PackedVector2Array] = (
-			StructureDressing.neighbours(doc, structure, boxes, grid)
+			StructureDressing.neighbors(doc, structure, boxes, grid)
 			if StructureDressing.enabled
 			else ([] as Array[PackedVector2Array])
 		)
@@ -391,12 +391,12 @@ static func _ground_samples_of(doc: MapDocument, structure: Structure) -> Array:
 	]
 
 
-## The neighbour grid of `doc` (StructureDressing.neighbour_grid), {} when the yard is off.
+## The neighbor grid of `doc` (StructureDressing.neighbor_grid), {} when the yard is off.
 static func _grid_of(doc: MapDocument, boxes: Dictionary) -> Dictionary:
-	return StructureDressing.neighbour_grid(doc, boxes) if StructureDressing.enabled else {}
+	return StructureDressing.neighbor_grid(doc, boxes) if StructureDressing.enabled else {}
 
 
-## Per structure id, the bounds of its footprint (what neighbour tests compare), none when the
+## Per structure id, the bounds of its footprint (what neighbor tests compare), none when the
 ## yard is off.
 static func _boxes_of(doc: MapDocument) -> Dictionary:
 	var boxes := {}
@@ -542,7 +542,7 @@ static func footprint_strips(plan: PackedVector2Array) -> Array[Crossing]:
 
 
 ## An MD5 over everything a host reads from `parts`: each mesh's kind, role, vertices, normals,
-## UVs, colours and indices, the collision faces and the top, with vertices and collision rounded
+## UVs, colors and indices, the collision faces and the top, with vertices and collision rounded
 ## to DIGEST_SNAP_M and normals and UVs to DIGEST_SNAP_UNIT. The pins in
 ## tests/fixtures/structure_digests.txt are made with it.
 static func digest_of(parts: Dictionary) -> String:
@@ -562,7 +562,7 @@ static func digest_of(parts: Dictionary) -> String:
 	if not mill.is_empty():
 		# The pivots and axis of a windmill's moving parts (nothing is added for any other building).
 		var pivots := PackedVector3Array(
-			[mill.hub as Vector3, mill.axis as Vector3, mill.centre as Vector3]
+			[mill.hub as Vector3, mill.axis as Vector3, mill.center as Vector3]
 		)
 		ctx.update(_snapped(pivots).to_byte_array())
 	var collision := parts.get("collision", PackedVector3Array()) as PackedVector3Array
@@ -621,8 +621,8 @@ static func all_meshes(parts: Dictionary) -> Array:
 	)
 
 
-## The middle of the plan `footprint` (the mean of its corners), the windmill cap's fallback centre.
-static func _centre_of(footprint: PackedVector2Array) -> Vector2:
+## The middle of the plan `footprint` (the mean of its corners), the windmill cap's fallback center.
+static func _center_of(footprint: PackedVector2Array) -> Vector2:
 	var sum := Vector2.ZERO
 	for corner in footprint:
 		sum += corner
@@ -798,7 +798,7 @@ static func _mesh_of(surface: PlantSurface, role: String, picked: PackedInt32Arr
 		for v in range(short, count):
 			padded[v] = -1
 		source_tags = padded
-	# The vertices the role uses, copied as runs of neighbours (they keep their order, and a role's
+	# The vertices the role uses, copied as runs of neighbors (they keep their order, and a role's
 	# vertices come in long runs), with the new index of every one for the triangles.
 	var remap := PackedInt32Array()
 	remap.resize(count)
@@ -835,7 +835,7 @@ static func _mesh_of(surface: PlantSurface, role: String, picked: PackedInt32Arr
 	}
 
 
-## The mesh arrays of one structure surface: vertex, normal, UV, colour, index and a tangent for
+## The mesh arrays of one structure surface: vertex, normal, UV, color, index and a tangent for
 ## every vertex (textured kinds get quad tangents, the rest +X), and UV2 with each narrow level
 ## face's width (with_ledges). StructureWarmup builds its sample
 ## through this, so the warm-up's vertex layout cannot drift from a real building's.
@@ -870,7 +870,7 @@ static func surface_arrays(
 
 ## A structure's narrow ledges, for the painted snow law (card snow-one-law round 3). The law lays
 ## snow on every level face, right for a sill, a lintel, a coping or a step and wrong for a
-## shutter's batten tops, a casing's jamb end or a thin timber's top: a strip a few centimetres wide
+## shutter's batten tops, a casing's jamb end or a thin timber's top: a strip a few centimeters wide
 ## reads as a white ladder bar or a hard white line at tabletop zoom, never as snow. So every
 ## structure surface carries UV2 and its y is per vertex the width of the widest level face (flat
 ## normal up at or over LEDGE_LEVEL) the vertex belongs to when under LEDGE_CAP_M, else 0 (wide,

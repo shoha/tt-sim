@@ -6,7 +6,7 @@ extends VBoxContainer
 ## 2" the board's chips and the ghost's hint use) picks the one the pane is about; below it what a
 ## press lays (Fields, below) and that village's character, five tiles on one line, each a small
 ## painted vignette of its plaza over its name
-## (VillageSwatch: the kit's paving on its own ground colour with a well, a stall, barrels or a
+## (VillageSwatch: the kit's paving on its own ground color with a well, a stall, barrels or a
 ## lamp); then the village's plazas: how many more it can hold, and for the picked plaza (or the
 ## one a drag is sizing, read live) its size on a slider the keys reach, with Remove beside it.
 ## With no village it says what to do first. One line says the gesture; the ghost on the board
@@ -17,8 +17,8 @@ extends VBoxContainer
 ## lays: Plaza (the village's own plaza vignette, VillageSwatch.kit_texture) or a field of one
 ## kind, Crops, Orchard or Garden (VillageSwatch.field_texture). It is the most used row, so it
 ## stands above the character, in the pane's largest tiles, and the character row is compact. A
-## kind the village's character does not keep is greyed (the theme's solid disabled role), its
-## tooltip says why, and a line of its own under the tiles says it in words (the harbour town keeps
+## kind the village's character does not keep is grayed (the theme's solid disabled role), its
+## tooltip says why, and a line of its own under the tiles says it in words (the harbor town keeps
 ## no fields at all). The hint line under the header says the gesture for what is picked. The size
 ## row and Remove serve a picked field as they serve a plaza (VillageFields.with_fields).
 ##
@@ -36,7 +36,7 @@ signal lay_picked(field: bool, kind: String)
 signal kit_picked(kit: String)
 ## A Boundary choice was picked: AUTO_CHOICE, NONE_CHOICE or a VillageBoundary.KINDS entry.
 signal boundary_picked(choice: String)
-## The size slider was let go (or keyed) at this radius in map metres.
+## The size slider was let go (or keyed) at this radius in map meters.
 signal radius_committed(radius: float)
 ## Remove: the picked plaza or field, or (a piece picked, VillageFurnishBox) the picked piece.
 signal remove_requested
@@ -168,7 +168,7 @@ func _init(palette_root: String = PaletteLibrary.DEFAULT_ROOT) -> void:
 
 
 ## Shows `state` (VillagePlazas.state_of, or with_preview while a drag sizes a plaza) with the
-## level's unit (`unit_k` display units per map metre, named `unit_label`). No signal fires.
+## level's unit (`unit_k` display units per map meter, named `unit_label`). No signal fires.
 func show_state(state: Dictionary, unit_k: float = 1.0, unit_label: String = "m") -> void:
 	if is_inside_tree():
 		ensure_tiles()
@@ -258,7 +258,7 @@ static func field_room_text(fields: int) -> String:
 
 
 ## The Lay row: the Plaza tile pictures the village's own plaza, the kinds its character lacks
-## are greyed and named on the caption line, and the tile lit is what a press lays (the kit's
+## are grayed and named on the caption line, and the tile lit is what a press lays (the kit's
 ## default kind until the author picks one). The hint says that gesture.
 func _show_lay(state: Dictionary, picked: bool, laying: bool) -> void:
 	var kit := String(state["kit"])

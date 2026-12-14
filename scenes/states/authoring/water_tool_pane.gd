@@ -14,7 +14,7 @@ extends VBoxContainer
 ## A tile was picked: the shape (WaterBrush.Shape, with_shapes only) or the depth (WaterBody.Depth).
 signal shape_selected(shape: int)
 signal depth_selected(depth: int)
-## An Advanced row moved: the full width (metres) or the flow speed (WaterBody speed).
+## An Advanced row moved: the full width (meters) or the flow speed (WaterBody speed).
 signal width_changed(width: float)
 signal speed_changed(speed: float)
 
@@ -184,7 +184,7 @@ func select_depth(depth: int) -> void:
 			_depth_hint.text = String(tile.hint)
 
 
-## Shows the exact width (metres, the full channel) and flow, without signals.
+## Shows the exact width (meters, the full channel) and flow, without signals.
 func set_values(width: float, speed: float) -> void:
 	_width_row.set_value_no_signal(width)
 	_speed_row.set_value_no_signal(speed)

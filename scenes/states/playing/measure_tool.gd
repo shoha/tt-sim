@@ -817,9 +817,9 @@ static func hints_for(mode: Mode, state: State) -> Array[Dictionary]:
 		hints.append(_hint(&"undo_cancel", "Undo last point"))
 		hints.append(_hint(&"cycle_mode", "Measure a sphere"))
 	else:
-		var centring := state == State.PLACING_VOLUME_CENTER
-		hints.append(_hint(&"place_point", "Place centre" if centring else "Lock radius"))
-		hints.append(_hint(&"undo_cancel", "Clear shape" if centring else "Move centre"))
+		var centering := state == State.PLACING_VOLUME_CENTER
+		hints.append(_hint(&"place_point", "Place center" if centering else "Lock radius"))
+		hints.append(_hint(&"undo_cancel", "Clear shape" if centering else "Move center"))
 		var next := "Measure a cylinder" if mode == Mode.SPHERE else "Measure a line"
 		hints.append(_hint(&"cycle_mode", next))
 	hints.append(_hint(&"done", "Stop measuring"))

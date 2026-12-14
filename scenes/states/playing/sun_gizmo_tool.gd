@@ -13,8 +13,8 @@ extends Node
 ##
 ## The compass mapping is done in WORLD space on the Y=0 ground plane, not in
 ## screen pixels: the pointer ray is intersected with the ground and the offset
-## from the ring centre is measured there. Direction around the ring sets
-## azimuth, distance from the centre sets elevation, centre meaning overhead and
+## from the ring center is measured there. Direction around the ring sets
+## azimuth, distance from the center sets elevation, center meaning overhead and
 ## rim meaning horizon. The handle is placed along the direction the light
 ## travels across the ground, so the handle always points the way the shadows
 ## fall.
@@ -68,7 +68,7 @@ var _needs_redraw: bool = false
 var _last_view_key: Array = []
 
 
-## Map a ground offset from the ring centre, in world units on the Y=0 plane,
+## Map a ground offset from the ring center, in world units on the Y=0 plane,
 ## to Vector2(azimuth_degrees, elevation_degrees). Pure and camera-independent.
 ##
 ## DefaultSun.apply() writes azimuth as rotation_degrees.y and elevation as
@@ -85,7 +85,7 @@ static func direction_from_ground_offset(offset: Vector3, ring_radius: float) ->
 
 
 ## Inverse of direction_from_ground_offset: where the handle sits, as a world
-## offset from the ring centre on the Y=0 plane, for a given direction.
+## offset from the ring center on the Y=0 plane, for a given direction.
 static func ground_offset_from_direction(
 	azimuth_degrees: float, elevation_degrees: float, ring_radius: float
 ) -> Vector3:
@@ -191,19 +191,19 @@ func handle_input(event: InputEvent) -> bool:
 ## must be read in that same space. InputEvent.position is in window space and
 ## only happens to agree today because SubViewportContainer has stretch = true.
 ##
-## Both the ring centre and the pointer are resolved onto the Y=0 ground plane,
+## Both the ring center and the pointer are resolved onto the Y=0 ground plane,
 ## so the drag is measured in world units and the resulting azimuth is a world
 ## direction rather than a screen angle.
 func _apply_drag() -> void:
 	if not _camera or not _world_viewport:
 		return
-	var centre := _viewport_centre_ground_point()
-	if centre == Vector3.INF:
+	var center := _viewport_center_ground_point()
+	if center == Vector3.INF:
 		return
-	var pointer := _ground_point_at(_world_viewport.get_mouse_position(), centre.y)
+	var pointer := _ground_point_at(_world_viewport.get_mouse_position(), center.y)
 	if pointer == Vector3.INF:
 		return
-	var direction := direction_from_ground_offset(pointer - centre, RING_RADIUS_WORLD)
+	var direction := direction_from_ground_offset(pointer - center, RING_RADIUS_WORLD)
 	_azimuth_degrees = direction.x
 	_elevation_degrees = direction.y
 	_mark_dirty()
@@ -213,7 +213,7 @@ func _apply_drag() -> void:
 ## World point where the ray through [param screen_pos] (in SubViewport space)
 ## meets the horizontal plane at [param plane_y] (the Y=0 ground plane by default), or
 ## Vector3.INF if it never does. A perspective camera (the eye view) also refuses a ray flatter
-## than EyeRig.MIN_GROUND_RAY_DEG below the horizon: one pixel there is metres of ground.
+## than EyeRig.MIN_GROUND_RAY_DEG below the horizon: one pixel there is meters of ground.
 func _ground_point_at(screen_pos: Vector2, plane_y: float = 0.0) -> Vector3:
 	var from := _camera.project_ray_origin(screen_pos)
 	var dir := _camera.project_ray_normal(screen_pos)
@@ -227,22 +227,22 @@ func _ground_point_at(screen_pos: Vector2, plane_y: float = 0.0) -> Vector3:
 	return from + dir * t
 
 
-## Ring centre: the point on the Y=0 ground plane at the centre of the viewport,
+## Ring center: the point on the Y=0 ground plane at the center of the viewport,
 ## so the compass sits in the world rather than floating in screen space. At the eye
-## (a perspective camera) the centre ray meets the ground at the horizon or never, so the ring
-## is centred ViewGround.AHEAD_M ahead of the eye, on the ground there.
-func _viewport_centre_ground_point() -> Vector3:
+## (a perspective camera) the center ray meets the ground at the horizon or never, so the ring
+## is centered ViewGround.AHEAD_M ahead of the eye, on the ground there.
+func _viewport_center_ground_point() -> Vector3:
 	if not _camera or not _world_viewport:
 		return Vector3.INF
-	var centre_px := WorldView.canvas_size(_world_viewport) * 0.5
+	var center_px := WorldView.canvas_size(_world_viewport) * 0.5
 	if _camera.projection == Camera3D.PROJECTION_PERSPECTIVE:
 		return ViewGround.eye_point(
-			_camera.project_ray_origin(centre_px),
-			_camera.project_ray_normal(centre_px),
+			_camera.project_ray_origin(center_px),
+			_camera.project_ray_normal(center_px),
 			0.0,
 			ViewGround.height_function(_game_map)
 		)
-	return _ground_point_at(centre_px)
+	return _ground_point_at(center_px)
 
 
 func _mark_dirty() -> void:
@@ -275,20 +275,20 @@ func _create_overlay(overlay_parent: Node) -> void:
 func _on_draw_control_draw() -> void:
 	if not _active or not _draw_control or not _camera:
 		return
-	var centre := _viewport_centre_ground_point()
-	if centre == Vector3.INF:
+	var center := _viewport_center_ground_point()
+	if center == Vector3.INF:
 		return
 
-	_draw_ground_ring(centre, RING_RADIUS_WORLD, 2.0)
-	_draw_ground_ring(centre, RING_RADIUS_WORLD * 0.5, 1.0)
+	_draw_ground_ring(center, RING_RADIUS_WORLD, 2.0)
+	_draw_ground_ring(center, RING_RADIUS_WORLD * 0.5, 1.0)
 
 	var offset := ground_offset_from_direction(
 		_azimuth_degrees, _elevation_degrees, RING_RADIUS_WORLD
 	)
-	var ray := CameraRig.screen_segment(_camera, centre, centre + offset)
+	var ray := CameraRig.screen_segment(_camera, center, center + offset)
 	if ray.size() == 2:
 		_draw_control.draw_line(ray[0], ray[1], RAY_COLOR, 2.0, true)
-	var handle_screen: Variant = CameraRig.screen_of(_camera, centre + offset)
+	var handle_screen: Variant = CameraRig.screen_of(_camera, center + offset)
 	if handle_screen != null:
 		_draw_control.draw_circle(handle_screen, HANDLE_RADIUS_PX, HANDLE_COLOR)
 
@@ -297,11 +297,11 @@ func _on_draw_control_draw() -> void:
 ## around it. Under the fixed isometric camera this reads as a ground ellipse,
 ## which is both truer to where the compass actually is and a clearer cue that
 ## the handle's direction is a world direction, not a screen one.
-func _draw_ground_ring(centre: Vector3, radius: float, width: float) -> void:
+func _draw_ground_ring(center: Vector3, radius: float, width: float) -> void:
 	var points := PackedVector3Array()
 	for i in range(RING_SEGMENTS + 1):
 		var angle := TAU * float(i) / float(RING_SEGMENTS)
-		points.append(centre + Vector3(cos(angle), 0.0, sin(angle)) * radius)
+		points.append(center + Vector3(cos(angle), 0.0, sin(angle)) * radius)
 	# Runs: at the eye a ring around a point just ahead can pass behind the camera.
 	for run in CameraRig.screen_runs(_camera, points):
 		_draw_control.draw_polyline(run, RING_COLOR, width, true)

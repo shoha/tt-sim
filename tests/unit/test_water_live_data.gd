@@ -14,7 +14,7 @@ const POND_ID := 20
 const FAR_M := 12.0
 
 
-## A 200 ft map's derive over a plane sloping `slope_z` metres per metre in z, derived whole.
+## A 200 ft map's derive over a plane sloping `slope_z` meters per meter in z, derived whole.
 func _derive(slope_z: float) -> RefCounted:
 	if not TerraCore.native_available():
 		return null
@@ -27,7 +27,7 @@ func _derive(slope_z: float) -> RefCounted:
 	return n
 
 
-## A meander drawn `length` metres from z = -28 (toward +z: downhill on a negative slope), points
+## A meander drawn `length` meters from z = -28 (toward +z: downhill on a negative slope), points
 ## 0.6 m apart as a pointer records them, flow sign `flow`; `from_end` draws it from z = +28 back.
 func _river(length: float, flow: float, from_end := false) -> PackedFloat32Array:
 	var out := PackedFloat32Array([2.0, 0.5, flow])

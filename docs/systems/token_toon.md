@@ -12,8 +12,8 @@ approaches; the per-material ramp won because it is the only one that unifies mi
   `TokenToon.apply` / `refresh`. An avatar (own figure look), a placeholder and a mesh with a
   `material_override` are left alone, and so is a surface that is not a plain lit BaseMaterial3D
   (unshaded, billboard, hashed alpha, additive: `TokenToon.paintable`).
-- Each paintable surface gets a surface override: a `ShaderMaterial` of the source's albedo (colour,
-  texture, vertex colour, UV transform), emission, alpha mode (opaque, scissor, blend) and culling
+- Each paintable surface gets a surface override: a `ShaderMaterial` of the source's albedo (color,
+  texture, vertex color, UV transform), emission, alpha mode (opaque, scissor, blend) and culling
   (double-sided). The mesh keeps `ORIGINAL_META` ({overrides, sources}); Original (`strip`) puts the
   very same objects back. The painted material is made once per source and kept as a meta on the
   source, so it dies with it and tokens sharing a material share the swap.
@@ -23,10 +23,10 @@ approaches; the per-material ramp won because it is the only one that unifies mi
 - Look: three soft bands on the wrapped light term (shade 0.38, mid 0.70, lit 0.92 of the light),
   a luminance knee on the albedo (pale models do not clip), saturation 1.10, a light warm rim, and
   a per-fragment shade tint read from the albedo (violet for warm, deeper indigo for cool, scaled
-  by saturation, so a grey-blue stays blue and a neutral barely tints). The tint is added through
+  by saturation, so a gray-blue stays blue and a neutral barely tints). The tint is added through
   `SPECULAR_LIGHT` (after the albedo multiply) because a multiplier cannot put blue into an orange.
   The shader header has the rest. Texture detail is kept (the albedo is sampled once, not blurred:
-  an atlas or palette texture would bleed neighbouring colours in a blurred mip).
+  an atlas or palette texture would bleed neighboring colors in a blurred mip).
 
 ## Other systems
 
@@ -38,7 +38,7 @@ approaches; the per-material ramp won because it is the only one that unifies mi
 - Token ghost (`TokenGhost._source_of`): reads the original material through `TokenToon.source_of`.
 - First-launch warm-up: `TokenToon.warmup_samples` is a `GraphicsWarmup.sample_sources()` source
   ("tokens"): the six variants on two vertex layouts (normal and UV, with and without a vertex
-  colour). `token_toon.gdshader` is in `COVERED_SHADERS`. Unverified: a pack mesh with a tangent or
+  color). `token_toon.gdshader` is in `COVERED_SHADERS`. Unverified: a pack mesh with a tangent or
   a second UV set has another layout than the samples (a first such token may compile on landing).
 - Selection glow and hover use their own meshes and read no token material.
 
@@ -47,12 +47,12 @@ approaches; the per-material ramp won because it is the only one that unifies mi
 Local-only pack models (trainers, pokemon) read from the developer's user_assets; captures stay in
 the render_jobs folder, never in the repo. At full size, painted against original:
 
-- Trainers: the artist's grey-green hood becomes luminous orange with red legs, the chef a crisp
-  white (original: dull grey), the detective a warm orange-brown jacket (original: dull brown).
+- Trainers: the artist's gray-green hood becomes luminous orange with red legs, the chef a crisp
+  white (original: dull gray), the detective a warm orange-brown jacket (original: dull brown).
 - Gyarados a saturated blue with cream spikes and a yellow belly and soft shade bands, Tauros orange
   with a deep brown mane, Chansey a clay-smooth pink: the probe's good results held.
 - The pale chunky knight reads cream-white with soft lilac-tinged shade and no clipped faces (the
-  probe's 1.18 lit gain blew such tops out). The grey-blue chunky knight goes lavender-blue, lighter
+  probe's 1.18 lit gain blew such tops out). The gray-blue chunky knight goes lavender-blue, lighter
   than the original and not heavy violet.
 - Known fault: the tan chunky bear reads peach-pink in sun (original: tan), a hue drift from the
   brighter lit band and the warm shade tint; the cutout leaf bush goes from deep green to a lighter
@@ -66,6 +66,6 @@ the render_jobs folder, never in the repo. At full size, painted against origina
 Perf (`packtoon_perf.json`, 30 tokens, 1920x1080, vsync off, in-run alternating windows; shared
 GPU, the first window ran while the card clocked up from P8): GPU median ms original_a 3.10,
 painted_a 3.32, original_b 3.37, painted_b 3.39, original_c 3.40. After the clock settled the
-painted window is within 0.02 ms of its original neighbours (drift is about 0.03 ms per window); the
+painted window is within 0.02 ms of its original neighbors (drift is about 0.03 ms per window); the
 first pair's 0.2 ms is the clock ramp. Visible draws are 815 in both (a replacement, no extra
 pass). Indicative only; not entered in `docs/PERFORMANCE.md`.

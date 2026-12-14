@@ -1,7 +1,7 @@
 class_name InputHints
 extends CanvasLayer
 
-## Contextual input hints in a bar at the bottom centre of the screen: one
+## Contextual input hints in a bar at the bottom center of the screen: one
 ## chip per hint, a `KeyChip` key cap beside a caption (the help overlay's
 ## shortcut rows use the same chip).
 ##
@@ -23,11 +23,11 @@ extends CanvasLayer
 ## underneath, untouched, and come back in their own order when the tool clears its layer.
 ##
 ## The bar never lies under an open drawer, under a bottom-corner button or past the canvas
-## edge. It centres in the span of the board the open drawers leave free
+## edge. It centers in the span of the board the open drawers leave free
 ## (DrawerContainer.free_span), sliding there by its backdrop's offset_transform_position.x as
 ## a drawer slides. Shown controls in OBSTACLES (the play HUD's Add token and Save map) end
 ## that span where they stand, and the bar moves aside only as far as they need. Its row (a
-## centred flow) is held to the span less DRAWER_CLEARANCE each side, so a row longer than the
+## centered flow) is held to the span less DRAWER_CLEARANCE each side, so a row longer than the
 ## span wraps onto a second line, growing up from the bottom edge: the play row beside the
 ## Visuals drawer and Add token, or beside the room drawer at 150%. Drawers tell it when they
 ## open or close (DrawerContainer.WATCHERS), an obstacle when it shows or hides; a window
@@ -153,7 +153,7 @@ func _fade_backdrop(alpha: float, seconds: float) -> void:
 	_idle_tween.tween_property(_backdrop, "modulate:a", alpha, seconds)
 
 
-## Centre the bar in the board span the open drawers leave free, as near that centre as the
+## Center the bar in the board span the open drawers leave free, as near that center as the
 ## obstacles allow, and hold its row to the clear span. The move is animated while the bar
 ## shows, so it slides beside the drawer.
 func on_drawers_moved() -> void:
@@ -161,11 +161,11 @@ func on_drawers_moved() -> void:
 	if viewport == null:
 		return
 	var span := DrawerContainer.free_span(viewport)
-	var centre := (span.x + span.y) / 2.0
-	var clear := _clear_span(viewport, span, centre)
+	var center := (span.x + span.y) / 2.0
+	var clear := _clear_span(viewport, span, center)
 	var half := _fit_row(clear.y - clear.x - 2.0 * DRAWER_CLEARANCE) / 2.0
 	var lowest := clear.x + DRAWER_CLEARANCE + half
-	var place := clampf(centre, lowest, maxf(clear.y - DRAWER_CLEARANCE - half, lowest))
+	var place := clampf(center, lowest, maxf(clear.y - DRAWER_CLEARANCE - half, lowest))
 	var shift := place - viewport.get_visible_rect().get_center().x
 	if is_equal_approx(shift, _shift):
 		return
@@ -179,9 +179,9 @@ func on_drawers_moved() -> void:
 	_shift_tween.tween_property(_backdrop, "offset_transform_position:x", shift, SHIFT_DURATION)
 
 
-## `span` narrowed by the shown OBSTACLES in it: one right of `centre` ends it there, one left
+## `span` narrowed by the shown OBSTACLES in it: one right of `center` ends it there, one left
 ## of it starts it. Each obstacle refits the bar when it shows or hides.
-func _clear_span(viewport: Viewport, span: Vector2, centre: float) -> Vector2:
+func _clear_span(viewport: Viewport, span: Vector2, center: float) -> Vector2:
 	var clear := span
 	for node in get_tree().get_nodes_in_group(OBSTACLES):
 		var control := node as Control
@@ -194,7 +194,7 @@ func _clear_span(viewport: Viewport, span: Vector2, centre: float) -> Vector2:
 		var rect := control.get_global_rect()
 		if rect.end.x <= span.x or rect.position.x >= span.y:
 			continue
-		if rect.get_center().x >= centre:
+		if rect.get_center().x >= center:
 			clear.y = minf(clear.y, rect.position.x)
 		else:
 			clear.x = maxf(clear.x, rect.end.x)

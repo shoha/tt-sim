@@ -27,7 +27,7 @@ const BOOTS := 5
 const ACCENT := 6
 const MARK := 7
 
-## Name, parent, joint in the rest pose (model space, metres; the figure faces +Z, its left
+## Name, parent, joint in the rest pose (model space, meters; the figure faces +Z, its left
 ## is +X). Bone rests carry no rotation, so a pose rotation turns about model axes.
 const BONES := [
 	["Hips", "", Vector3(0, 0.56, 0)],
@@ -189,9 +189,9 @@ class Mb:
 		_cap(rings[0], skins[0], a, a + u * 0.01)
 		_cap(rings[bands], skins[bands], b, b - u * 0.01)
 
-	func _cap(ring: PackedVector3Array, s: Vector3, centre: Vector3, inside: Vector3) -> void:
+	func _cap(ring: PackedVector3Array, s: Vector3, center: Vector3, inside: Vector3) -> void:
 		for j in ring.size():
-			tri(centre, ring[j], ring[(j + 1) % ring.size()], s, s, s, inside)
+			tri(center, ring[j], ring[(j + 1) % ring.size()], s, s, s, inside)
 
 	## A faceted ellipsoid, or the part of it from the top pole down to `cut` (0..1 of the
 	## pole-to-pole angle), which may vary around it: `cut_back` at the back (-Z), `cut` at
@@ -223,13 +223,13 @@ class Mb:
 					quad(p, [s, s, s, s], c)
 		if cut < 1.0 or cut_back < 1.0:
 			var bottom: PackedVector3Array = grid[stacks]
-			var centre := Vector3.ZERO
+			var center := Vector3.ZERO
 			for p in bottom:
-				centre += p
-			centre /= bottom.size()
-			_cap(bottom, s, centre, c)
+				center += p
+			center /= bottom.size()
+			_cap(bottom, s, center, c)
 
-	## A box centred at c with half extents h along the basis axes.
+	## A box centered at c with half extents h along the basis axes.
 	func box(c: Vector3, h: Vector3, basis: Basis, s: Vector3) -> void:
 		var x := basis.x * h.x
 		var y := basis.y * h.y
@@ -403,7 +403,7 @@ static func _head(m: Mb) -> void:
 	var hc := Vector3(0, 1.31, -0.015)
 	var hr := Vector3(0.225, 0.24, 0.215)
 	m.ellipsoid(hc, hr, 12, 5, _sk("Head"), 0.42, 0.78)
-	# Spikes: direction from the hair centre, length, droop.
+	# Spikes: direction from the hair center, length, droop.
 	var spikes := [
 		[Vector3(0.0, 0.7, -0.7), 0.17],
 		[Vector3(0.6, 0.4, -0.6), 0.15],
@@ -572,7 +572,7 @@ static func skinned(
 
 
 ## The posed figure resolved on the CPU into a static ArrayMesh (linear blend skinning of
-## positions, normals and the smoothed-normal tangents), keeping colours and UVs.
+## positions, normals and the smoothed-normal tangents), keeping colors and UVs.
 static func cpu_bake(mesh: ArrayMesh, skin: Skin, sk: Skeleton3D) -> ArrayMesh:
 	var src := mesh.surface_get_arrays(0)
 	var mats: Array[Transform3D] = []

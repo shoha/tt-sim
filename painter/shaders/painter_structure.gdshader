@@ -5,12 +5,12 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  * Painted structure (a building's wall, roof, timber or stone under the Painted look)
  * ================================================================================
  *
- * The recipe mesh drawn in the sheet's colours (docs/systems/painter.md "Buildings"; owner D5,
+ * The recipe mesh drawn in the sheet's colors (docs/systems/painter.md "Buildings"; owner D5,
  * 2026-11-12: a sheet-driven shader on the existing meshes, the hand-drawn manner waits for
  * procgen's edge and piece data). The selector light of the plants (painter_selector): ALBEDO
- * white, the ambient off, and light() picks the role's shade, middle or lit colour from N.L and
+ * white, the ambient off, and light() picks the role's shade, middle or lit color from N.L and
  * the sun's ATTENUATION, so a building reads tt-sim's one directional shadow map and the sheet's
- * colours reach the screen as written. It casts as any mesh does.
+ * colors reach the screen as written. It casts as any mesh does.
  *
  * What is painted is SUGGESTED in a few broad shapes, never drawn literally: soft patches of the
  * role's two variants at about the size of a tree clump, a deeper eave and a paler ridge on a
@@ -19,18 +19,18 @@ render_mode cull_back, specular_disabled, ambient_light_disabled;
  * boards), and a dark line where the surface folds (a corner, an eave lip). Marks fade out
  * before they are under about two pixels.
  *
- * The colour of a wall, timber or stone is its sheet role's (one ramp, `ramps[0..5]`). A tile or
- * wooden roof follows the building's own roof paint (StructurePaint's vertex colour), as Classic
+ * The color of a wall, timber or stone is its sheet role's (one ramp, `ramps[0..5]`). A tile or
+ * wooden roof follows the building's own roof paint (StructurePaint's vertex color), as Classic
  * does, so one material serves every building and street lot: the paint chooses the nearest of
- * the four roof roles (red and orange clay, ochre and brown shingle, green turf, blue and grey
+ * the four roof roles (red and orange clay, ochre and brown shingle, green turf, blue and gray
  * slate) and that role's ramp is turned from its summer tone (`paint_ref`) to the paint, as the
  * hand-drawn manner's round roofs are (card painter-roof-clay: a street's red tile roofs read
  * mud-brown, its green ones slate, when a lot's wooden roof never took the clay and a green paint
  * took the slate). The turn is relative, so each mood's own moves of the role carry over. A slate
  * or shingle roof keeps its kind's ramp and turns it to its paint the same way (card
- * painter-roof-polish: an alpine lot's blue-grey shingle drew brown, a modern row's peach and teal
- * slates blue-grey).
- * COLOR.a is the height up a roof (0 eave, 1 ridge) or above a wall's foot in sixteenths of a metre.
+ * painter-roof-polish: an alpine lot's blue-gray shingle drew brown, a modern row's peach and teal
+ * slates blue-gray).
+ * COLOR.a is the height up a roof (0 eave, 1 ridge) or above a wall's foot in sixteenths of a meter.
  *
  * Cost: two 3D value noises for the patches, one for the dabs, one for the edge wobble, a few
  * pattern hashes a fragment; on a picked roof three OKLab round trips (the turn, per vertex);
@@ -69,7 +69,7 @@ instance uniform float scour = 1.0;
 // The N.L where the shade, middle and lit steps meet (sheet tone-lo, tone-hi).
 uniform float tone_lo = -0.08;
 uniform float tone_hi = 0.48;
-// How far a cast shadow steps a face into its shade colour.
+// How far a cast shadow steps a face into its shade color.
 uniform float cast_amount = 0.94;
 // The patches: 1/m of the noise that picks the variant, and how much of it shows.
 uniform float patch_freq = 0.42;
@@ -91,7 +91,7 @@ varying float v_h;
 varying flat int v_tone;
 // A picked roof's turn of its ramp to its paint (painter_structure_common's paint_turn); z 0: none.
 varying flat vec4 v_turn;
-// A narrow level face's width in metres (UV2.y, StructureGeometry.with_ledges; 0 wide or not
+// A narrow level face's width in meters (UV2.y, StructureGeometry.with_ledges; 0 wide or not
 // level).
 varying float v_ledge;
 
@@ -121,18 +121,18 @@ void vertex() {
 	v_turn = vec4(1.0, 0.0, 0.0, 1.0);
 	if (paint_turns(pattern, pick)) {
 		// A tile or wooden roof (a street lot's, a wall row's): the role nearest its paint, its ramp
-		// turned to the paint; a grey paint keeps the slate's hue and takes only its lightness and
-		// greyness. A shingle roof (an alpine lot's `Roof_shingle`) keeps its kind's ramp, turned to
+		// turned to the paint; a gray paint keeps the slate's hue and takes only its lightness and
+		// grayness. A shingle roof (an alpine lot's `Roof_shingle`) keeps its kind's ramp, turned to
 		// its paint the same way; a slate roof (a modern row's `Roof_slate`) the nearest of its own
 		// three (paint_slate_tone).
 		vec3 lab = paint_lab(COLOR.rgb);
-		bool grey = paint_grey(lab, pick);
-		if (pick > 0 && !grey) {
+		bool gray = paint_gray(lab, pick);
+		if (pick > 0 && !gray) {
 			v_tone = paint_roof_tone(lab);
-		} else if (pattern == 6 && !grey) {
+		} else if (pattern == 6 && !gray) {
 			v_tone = paint_slate_tone(lab);
 		}
-		v_turn = paint_turn(lab, paint_ref[v_tone], grey);
+		v_turn = paint_turn(lab, paint_ref[v_tone], gray);
 	}
 }
 
@@ -162,11 +162,11 @@ void fragment() {
 	float calm = pattern >= 5 ? 0.5 : WALL_PATCHES;
 	float pn = mix(p_noise(wp * patch_freq + 7.0), p_noise(wp * patch_freq * 3.3 + 21.0), 0.3);
 	float variant = mix(0.5, smoothstep(0.36, 0.64, pn), patch_mix * calm);
-	// `dark` pulls toward the variant's shade, `light` toward its lit colour.
+	// `dark` pulls toward the variant's shade, `light` toward its lit color.
 	float dark = 0.0;
 	float light = 0.0;
-	// Dabs: a few soft spots a step darker or lighter, about a metre across, so a slope or a wall
-	// is never one smooth field (the prototype's roofs: blotches over the base colour).
+	// Dabs: a few soft spots a step darker or lighter, about a meter across, so a slope or a wall
+	// is never one smooth field (the prototype's roofs: blotches over the base color).
 	float bn = p_noise(wp * dab_freq + 33.0);
 	float dab = (pattern >= 5 ? calm : dab_wall * WALL_DABS) * dabs;
 	// A slate's dark dabs read as blotches up close: a lighter share of them. Every roof's dark dabs
@@ -313,7 +313,7 @@ void fragment() {
 	vec3 mid = mix(ramps[base + 1], ramps[base + 4], variant);
 	vec3 lit = mix(ramps[base + 2], ramps[base + 5], variant);
 	if (v_turn.z > 0.0) {
-		// A picked roof in its recipe's own colour (v_turn, from its paint).
+		// A picked roof in its recipe's own color (v_turn, from its paint).
 		shd = paint_turned(shd, v_turn);
 		mid = paint_turned(mid, v_turn);
 		lit = paint_turned(lit, v_turn);

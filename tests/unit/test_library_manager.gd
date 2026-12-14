@@ -740,7 +740,7 @@ func test_the_missing_library_dialog_offers_the_manager() -> void:
 	assert_eq(alternate.text, "Manage %s" % LibraryNames.lower(2))
 	alternate.pressed.emit()
 	await wait_process_frames(2)
-	assert_eq(answers, [false], "the open is cancelled, as the title it returns to expects")
+	assert_eq(answers, [false], "the open is canceled, as the title it returns to expects")
 	assert_not_null(get_tree().root.find_child("LibraryManager", true, false), "the manager opened")
 
 
@@ -924,7 +924,7 @@ func test_clear_asks_naming_collections_size_and_saved_maps_then_removes_only_th
 	assert_signal_emitted(manager, "libraries_changed")
 
 
-func test_the_cache_words_count_and_pluralise() -> void:
+func test_the_cache_words_count_and_pluralize() -> void:
 	assert_eq(
 		LibraryCacheSection.clear_message(1, 3 * 1024 * 1024, 0),
 		(

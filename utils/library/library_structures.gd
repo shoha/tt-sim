@@ -33,15 +33,15 @@ const MAX_NAME := 48
 const MAX_INTERFACE := 64
 ## The tile scene (thumbnail_job): a new map this many feet wide painted with this biome (an
 ## open meadow, so nothing grows into the picture), the camera
-## `TILE_ZOOM_BASE_M + longest side * TILE_ZOOM_PER_M` metres out (orthographic size), looking
-## `TILE_LOOK_Z` metres along the map's z from the centre.
+## `TILE_ZOOM_BASE_M + longest side * TILE_ZOOM_PER_M` meters out (orthographic size), looking
+## `TILE_LOOK_Z` meters along the map's z from the center.
 const TILE_MAP_FT := 100
 const TILE_BIOME := "grassland_meadow_summer_s1"
 const TILE_SEED := 1234
 const TILE_STRUCTURE_SEED := 5
 const TILE_ZOOM_BASE_M := 4.5
 const TILE_ZOOM_PER_M := 0.9
-## Each metre of wall height above TILE_DEFAULT_HEIGHT_M (a one storey cottage) adds this much.
+## Each meter of wall height above TILE_DEFAULT_HEIGHT_M (a one story cottage) adds this much.
 const TILE_DEFAULT_HEIGHT_M := 2.4
 const TILE_ZOOM_PER_HEIGHT_M := 1.9
 ## A windmill's tip and sails stand well above its wall height: its tile is framed this much wider.
@@ -70,7 +70,7 @@ const TILE_JOB_TIMEOUT_S := 900
 ## served as the reference `<library>:<id>_v<k>` (variant_ref) and is no entry of the index, so the
 ## palette, the street split and every count of structures never meet one.
 const PROP_VARIANTS := 4
-## A prop tile is framed on its footprint alone (no wall height): this base plus this per metre.
+## A prop tile is framed on its footprint alone (no wall height): this base plus this per meter.
 const TILE_PROP_ZOOM_BASE_M := 1.3
 const TILE_PROP_ZOOM_PER_M := 0.85
 ## Props whose tile needs more room than their footprint says (a lamp post and a scarecrow stand
@@ -92,7 +92,7 @@ const TILE_PROP_ZOOM_FACTORS: Dictionary = {
 	"post_box": 1.6,
 	"litter_bin": 1.4,
 }
-## Where a tall prop's tile looks: metres along z from the map's centre (negative moves the prop
+## Where a tall prop's tile looks: meters along z from the map's center (negative moves the prop
 ## down in the picture, so its top is not cut off).
 const TILE_PROP_LOOK_Z: Dictionary = {
 	"lamp_post": -2.0,
@@ -286,8 +286,8 @@ static func _read_entry(
 	return made
 
 
-## The default of the recipe's `height` interface parameter (the wall height in metres), 2.4 when
-## it declares none, plus the height of every `stack` node (a storey on top, a number in its
+## The default of the recipe's `height` interface parameter (the wall height in meters), 2.4 when
+## it declares none, plus the height of every `stack` node (a story on top, a number in its
 ## params): what a tile's framing needs to fit a tall building.
 static func default_height(recipe: Dictionary) -> float:
 	var base := TILE_DEFAULT_HEIGHT_M
@@ -687,7 +687,7 @@ static func _family_zoom(entry: Dictionary) -> float:
 
 
 ## The camera size of a tile for a building whose longest side is `longest` and whose walls are
-## `height` metres high.
+## `height` meters high.
 static func _tile_zoom(longest: float, height: float) -> float:
 	var extra := maxf(0.0, height - TILE_DEFAULT_HEIGHT_M) * TILE_ZOOM_PER_HEIGHT_M
 	return TILE_ZOOM_BASE_M + longest * TILE_ZOOM_PER_M + extra

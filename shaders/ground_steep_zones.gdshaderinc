@@ -17,9 +17,9 @@
 //
 // look_steep_atlas: (slots in the atlas, a layer's texels across, down, unused).
 // look_steep_params, STEEP_PARAMS vec4s per slot (GroundSteepZones.params):
-//   0..3  zone colours 0..3 (rgb, linear); w: zone_oklab, zone_rag, the rag's layer length, 0
+//   0..3  zone colors 0..3 (rgb, linear); w: zone_oklab, zone_rag, the rag's layer length, 0
 //   4     zone cover (xyz), light key       5  zone edge (xyz), the light's edge
-//   6     layer lengths (zone 1, 2, 3, light; metres)
+//   6     layer lengths (zone 1, 2, 3, light; meters)
 //   7     lit multiplier (rgb), the light's softness    8  shade multiplier (rgb), light shade
 //   9     zone_shade_warm (rgb)             10 the light reference (rgb, linear, as the bake's)
 
@@ -39,7 +39,7 @@ float steep_weight(float ny) {
 }
 
 // Slot `s`'s row `row` fields at layer uv `uv`, each channel blended over the height layers at its
-// own height `h` (metres over its layer length; GroundSteepZones.blend): three fetches.
+// own height `h` (meters over its layer length; GroundSteepZones.blend): three fetches.
 vec4 steep_layers(int s, float row, vec2 uv, vec4 h) {
 	// Half a layer of phase: at a whole h a field's height rate is 0 (the smoothstep's ends), and
 	// unshifted every field would have it at height 0, where most walls meet the plain (the

@@ -71,7 +71,7 @@ func test_a_wrong_size_is_skipped_with_a_warning() -> void:
 	assert_true(Fixtures.has_warning(result, "fire.png is"), str(result["warnings"]))
 
 
-func test_any_format_is_taken_as_greyscale() -> void:
+func test_any_format_is_taken_as_grayscale() -> void:
 	var image := Image.create_empty(Fixtures.GRID, Fixtures.GRID, false, Image.FORMAT_RGBA8)
 	image.set_pixel(5, 6, Color8(200, 200, 200, 255))
 	var entries := Fixtures.minimal_entries({MapDocumentIO.FIRE_ENTRY: image.save_png_to_buffer()})

@@ -31,7 +31,7 @@ const CAPSULE_REACH := 1.06
 const SPAN_WIDEN := 1.0
 
 
-## The arc length at each point of `line` (metres from the first; the last is its length).
+## The arc length at each point of `line` (meters from the first; the last is its length).
 ## Pure.
 static func arcs(line: PackedVector2Array) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
@@ -60,7 +60,7 @@ static func project(line: PackedVector2Array, along: PackedFloat32Array, p: Vect
 	return best
 
 
-## The point of `line` (its arcs `along`) `s` metres along it and its direction there: x, y
+## The point of `line` (its arcs `along`) `s` meters along it and its direction there: x, y
 ## the point, z, w the unit tangent. Pure.
 static func frame_at(line: PackedVector2Array, along: PackedFloat32Array, s: float) -> Vector4:
 	var n := line.size()
@@ -94,10 +94,10 @@ static func span_line(
 	return out
 
 
-## The seconds of exposure one capsule `length` metres long and `radius` wide takes in a line
-## of such capsules, so that the line's centre gathers what one dab of `seconds` gives its
-## centre. Every capsule a sample is within reach of adds its whole falloff (MaskStroke.dab:
-## (1 - d^2 / r^2)^2 of its distance to the segment), so a sample on the centre line of a line
+## The seconds of exposure one capsule `length` meters long and `radius` wide takes in a line
+## of such capsules, so that the line's center gathers what one dab of `seconds` gives its
+## center. Every capsule a sample is within reach of adds its whole falloff (MaskStroke.dab:
+## (1 - d^2 / r^2)^2 of its distance to the segment), so a sample on the center line of a line
 ## of capsules gathers about 1 + 16 r / (15 length) dabs' worth: its own segment's, and the
 ## falloff's integral along the line over the segments' spacing. Across the line that sum falls
 ## as u^2.5 against a dab's u^2 (u = 1 - d^2 / r^2), so CAPSULE_REACH widens the capsule for
@@ -154,7 +154,7 @@ static func thin(found: Array[Dictionary], limit: int) -> Array[Dictionary]:
 	return kept
 
 
-## The arc ranges of a path `total` metres long within reach of the trees at arcs `tree_arcs`
+## The arc ranges of a path `total` meters long within reach of the trees at arcs `tree_arcs`
 ## (one half-width either way, widened by SPAN_WIDEN half-widths more), merged where they
 ## meet, in order along the path, each cut to the path: x from, y to. Pure.
 static func forest_spans(
@@ -173,7 +173,7 @@ static func forest_spans(
 	return spans
 
 
-## A path `total` metres long cut by its forest `spans` into stretches in order: [from, to,
+## A path `total` meters long cut by its forest `spans` into stretches in order: [from, to,
 ## true over a forest span, false over open ground], together covering the whole path. Pure.
 static func runs(spans: PackedVector2Array, total: float) -> Array:
 	var out: Array = []

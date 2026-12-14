@@ -10,7 +10,7 @@ const FIXTURES := "res://tests/fixtures/avatar_kit"
 const RECIPE := {
 	"format": 1,
 	"parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun"},
-	"colours": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
+	"colors": {"skin": 1, "hair": 0, "eyes": 0, "primary": 0, "secondary": 1, "accent": 2},
 	"face": {"eyes": 1, "brows": 1, "mouths": 0, "marks": 0},
 	"proportions": {"height": 0.5, "build": 0.45, "head": 0.55},
 	"stance": "stance_ready",
@@ -93,14 +93,14 @@ func test_palette_matches_figurine_byte_for_byte() -> void:
 			ProjectSettings.globalize_path("%s/palette_%d.png" % [FIXTURES, n])
 		)
 		expected.convert(Image.FORMAT_RGB8)
-		var built := AvatarPalette.build_image(_kit.manifest.colour_sets, _fixture(n).colours)
+		var built := AvatarPalette.build_image(_kit.manifest.color_sets, _fixture(n).colors)
 		assert_eq(built.get_width(), 8)
 		assert_eq(built.get_height(), 64)
 		assert_eq(built.get_data(), expected.get_data(), "palette %d matches build_palette" % n)
 
 
 func test_palette_column_runs_shadow_at_the_bottom_to_highlight_at_the_top() -> void:
-	var sets: Dictionary = _kit.manifest.colour_sets
+	var sets: Dictionary = _kit.manifest.color_sets
 	var img := AvatarPalette.build_image(sets, {})
 	var skin: Array = sets.skin[0]
 	var top := img.get_pixel(0, 0)
@@ -353,15 +353,15 @@ func test_resolution_falls_back_and_notes_it() -> void:
 	var recipe := {
 		"format": 1,
 		"parts": {"hair": "hair_from_the_future", "cloak": "cloak_x"},
-		"colours": {"skin": 99, "hair": 2},
+		"colors": {"skin": 99, "hair": 2},
 		"face": {"eyes": 40, "brows": 2},
 		"proportions": {"height": 4.0},
 		"stance": "stance_dab",
 	}
 	var r := _kit.resolve(recipe)
 	assert_eq(r.parts, {"body": "body_a", "hair": "hair_bun", "head": "head_round"})
-	assert_eq(r.colours.skin, 0)
-	assert_eq(r.colours.hair, 2)
+	assert_eq(r.colors.skin, 0)
+	assert_eq(r.colors.hair, 2)
 	assert_eq(r.face.eyes, 0)
 	assert_eq(r.face.brows, 2)
 	assert_eq(r.proportions.height, 1.0)
@@ -374,7 +374,7 @@ func test_resolution_falls_back_and_notes_it() -> void:
 	assert_string_contains(notes, "part None for body not in kit; using 'body_a'")
 	# The cloak slot is optional (card B1): a cloak the kit lacks means none.
 	assert_string_contains(notes, "part 'cloak_x' for cloak not in kit; left empty")
-	assert_string_contains(notes, "colour skin=99 outside its set of 6; using 0")
+	assert_string_contains(notes, "color skin=99 outside its set of 6; using 0")
 	assert_string_contains(notes, "face eyes=40 outside the sheet's 7; using 0")
 	assert_string_contains(notes, "stance 'stance_dab' not in kit; using 'stance_ready'")
 
@@ -392,7 +392,7 @@ func test_missing_part_and_cell_still_build_a_figure() -> void:
 
 
 func test_hides_turn_off_the_covered_body_regions() -> void:
-	# A hidden region keeps only its buffer runs at a boundary where a neighbour still shows
+	# A hidden region keeps only its buffer runs at a boundary where a neighbor still shows
 	# (test_avatar_body_template.gd has the run-level checks); a region whose entry keeps
 	# nothing is dropped whole.
 	var entry: Dictionary = _kit.parts_by_id.hair_bun

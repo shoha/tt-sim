@@ -18,12 +18,12 @@ const KIND_FLOWER := 3
 ## A bush, shrub, hedge or fern: a leaf mass painted in the crowns' hand (painter-trees-polish2):
 ## lobed domes over a rounded form with a broken outline, toned by the trees' crown ramp
 ## (CROWN_TONES). painter-trees-fix: the ferns joined; as a plain leaf mass each frond card kept a
-## quarter of its own normal and read as splayed streaky shards with hard edges, grey-lilac in
+## quarter of its own normal and read as splayed streaky shards with hard edges, gray-lilac in
 ## winter.
 const KIND_CROWN := 4
 ## A structure's baked wall plant (ivy, a window box's leaves; PainterVillage's decor): leaf dabs
 ## laid on the card's own plane, each turned as a small dome so its sunward rim takes the lit step
-## and it tucks darker under its neighbours, in the crowns' ramp (card painter-roofs-ivy: as a
+## and it tucks darker under its neighbors, in the crowns' ramp (card painter-roofs-ivy: as a
 ## solid the ivy read as flat mid-green cut-outs at eye level).
 const KIND_WALL_LEAF := 5
 ## The script whose bush_ramp() tones a KIND_CROWN plant (loaded by path, as PainterSurfaces loads

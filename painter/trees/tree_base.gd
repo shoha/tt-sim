@@ -1,7 +1,7 @@
 class_name PainterTreeBase
 extends RefCounted
 ## Round 5 FORM generators: two tree families that answer the same PLACE axes. Pure functions:
-## masses out, no colour, no mesh.
+## masses out, no color, no mesh.
 ##
 ##   broadleaf(species, context, seed)   limbs carry leaf pads; the crown is an ENVELOPE (a
 ##       profile of revolution set by the species) and every limb grows from the stem to its
@@ -16,9 +16,9 @@ extends RefCounted
 ##             .. 1 open-grown (short bole, low heavy spreading limbs, crown wider than tall)
 ##   lean      Vector2: the stem leans that way and the whole crown goes with it
 ##   side      Vector2: the crown reaches further that way and less the other
-##   vigour    pad size and how many side branches a limb carries
+##   vigor    pad size and how many side branches a limb carries
 ##   room      8 floats (optional): free radius per compass sector; in a closed stand a limb
-##             reaches into a gap and stops where it meets the neighbour
+##             reaches into a gap and stops where it meets the neighbor
 ## A tree GROWS along age: all random draws are taken up front and every limb has a fixed
 ## place and birth age, so a small change of any axis is a small change of the tree.
 ## Wind: a limb and everything it carries share one phase, and a strand's weight rises from
@@ -52,7 +52,7 @@ static func species_of(props: Dictionary) -> Dictionary:
 		"clump_flat": num(props, "clump-flat", 0.8),
 		"droop": num(props, "droop", 0.2),
 		"weep": num(props, "weep", 0.0),
-		"vigour": num(props, "vigour", 0.85),
+		"vigor": num(props, "vigor", num(props, "vigour", 0.85)),  # "vigour": before 2026-12-14
 		"crook": num(props, "crook", 0.4),
 		"bole": num(props, "bole", 1.0),
 		"widest": num(props, "widest", 0.35),
@@ -91,10 +91,10 @@ static func _strand(
 
 
 static func _pad(
-	c: Vector3, r: Vector3, form: int, centre: Vector3, phase: float, hang: bool
+	c: Vector3, r: Vector3, form: int, center: Vector3, phase: float, hang: bool
 ) -> PainterTreeMass:
 	var params: Dictionary = {
-		"form": form, "centre": centre, "spacing": 0.4, "wind": W_PAD, "phase": phase
+		"form": form, "center": center, "spacing": 0.4, "wind": W_PAD, "phase": phase
 	}
 	if hang:
 		params["grain"] = Vector3.DOWN
@@ -118,7 +118,7 @@ static func _env(v: float, widest: float, top_p: float, base_r: float) -> float:
 
 
 ## In a closed stand a limb takes the room there is: it reaches into a gap and stops where
-## the neighbour's crown begins. Open-grown trees ignore their neighbours.
+## the neighbor's crown begins. Open-grown trees ignore their neighbors.
 static func _fit_room(reach: float, az: float, room: PackedFloat32Array, open: float) -> float:
 	if room.size() != 8:
 		return reach
@@ -144,7 +144,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 	var open: float = clampf(float(cx.get("openness", 0.5)), 0.0, 1.0)
 	var lean: Vector2 = cx.get("lean", Vector2.ZERO)
 	var side: Vector2 = cx.get("side", Vector2.ZERO)
-	var vig: float = clampf(float(cx.get("vigour", sp["vigour"])), 0.2, 1.3)
+	var vig: float = clampf(float(cx.get("vigor", sp["vigor"])), 0.2, 1.3)
 	var room: PackedFloat32Array = cx.get("room", PackedFloat32Array())
 	var sp_h: float = sp["height"]
 	var sp_leader: float = sp["leader"]
@@ -214,7 +214,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 	var vig_r: float = lerpf(0.7, 1.1, clampf(vig, 0.0, 1.0))
 	var side_len: float = minf(side.length(), 1.0)
 	var side_dir: Vector2 = side.normalized() if side_len > 0.001 else Vector2.ZERO
-	var centre: Vector3 = (
+	var center: Vector3 = (
 		_stem_at((y_min + crown_top) * 0.5, h, lean, wob, amp)
 		+ Vector3(side_dir.x, 0.0, side_dir.y) * side_len * rc * 0.3
 	)
@@ -313,7 +313,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 				_stem_at(crown_top - ry * 0.85, h, lean, wob, amp),
 				Vector3(rt, ry, rt),
 				0,
-				centre,
+				center,
 				top_ph,
 				false
 			)
@@ -325,7 +325,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 				_stem_at(lerpf(y_min, crown_top, 0.5), h, lean, wob, amp),
 				Vector3(core_r, core_r * maxf(flat, 1.0) * 1.25, core_r),
 				0,
-				centre,
+				center,
 				fposmod(top_ph + 0.4, 1.0),
 				false
 			)
@@ -477,7 +477,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 		if hang:
 			tip_r = Vector3(rb * 0.9, rb * 0.62, rb * 0.9)
 			tip_c = p3 + Vector3.UP * rb * 0.15
-		out.append(_pad(tip_c, tip_r, i + 1, centre, r_ph[i], false))
+		out.append(_pad(tip_c, tip_r, i + 1, center, r_ph[i], false))
 		if hang and length > 0.6:
 			# A hanging curtain below the limb's end.
 			var hc: Vector3 = p3 + d3 * rb * 0.35 - Vector3.UP * rb * (0.7 + 0.5 * droop)
@@ -486,7 +486,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 					hc,
 					Vector3(rb * 0.34, rb * (0.8 + 0.7 * droop), rb * 0.34),
 					i + 1,
-					centre,
+					center,
 					r_ph[i],
 					true
 				)
@@ -498,7 +498,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 					pa.lerp(pb, 0.6) + Vector3.UP * mr * flat * 0.3,
 					Vector3(mr, mr * flat, mr),
 					i + 1,
-					centre,
+					center,
 					r_ph[i],
 					false
 				)
@@ -546,7 +546,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 						q + Vector3.UP * sr * flat * 0.4,
 						Vector3(sr * wide, sr * flat * (0.62 if hang else 1.0), sr * wide),
 						i + 1,
-						centre,
+						center,
 						r_ph[i],
 						false
 					)
@@ -557,7 +557,7 @@ static func broadleaf(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pa
 							q - Vector3.UP * sr * (0.65 + 0.5 * droop),
 							Vector3(sr * 0.32, sr * (0.75 + 0.7 * droop), sr * 0.32),
 							i + 1,
-							centre,
+							center,
 							r_ph[i],
 							true
 						)
@@ -573,7 +573,7 @@ static func _tier(
 	basis: Basis,
 	r: Vector3,
 	form: int,
-	centre: Vector3,
+	center: Vector3,
 	apex: Vector3,
 	droop: float,
 	phase: float,
@@ -586,7 +586,7 @@ static func _tier(
 		PainterTreeMass.Role.LEAF,
 		{
 			"form": form,
-			"centre": centre,
+			"center": center,
 			"spacing": 0.4,
 			"wind": 0.45,
 			"phase": phase,
@@ -606,7 +606,7 @@ static func conifer(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pain
 	var age: float = clampf(float(cx.get("age", 0.5)), 0.0, 1.0)
 	var open: float = clampf(float(cx.get("openness", 0.5)), 0.0, 1.0)
 	var lean: Vector2 = cx.get("lean", Vector2.ZERO)
-	var vig: float = clampf(float(cx.get("vigour", sp["vigour"])), 0.2, 1.3)
+	var vig: float = clampf(float(cx.get("vigor", sp["vigor"])), 0.2, 1.3)
 	var room: PackedFloat32Array = cx.get("room", PackedFloat32Array())
 	var plates: float = sp["plates"]
 	var pine: bool = plates > 0.5
@@ -648,7 +648,7 @@ static func conifer(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pain
 	var live_top: float = h * (1.0 - 0.17 * old)
 	var amp: float = 0.15 * g + 0.02 * h * crook
 	var vig_r: float = lerpf(0.75, 1.08, clampf(vig, 0.0, 1.0))
-	var centre: Vector3 = _stem_at((cb * h + live_top) * 0.5, h, lean, wob, amp)
+	var center: Vector3 = _stem_at((cb * h + live_top) * 0.5, h, lean, wob, amp)
 
 	var out: Array[PainterTreeMass] = []
 	# The leader. An old spruce keeps a dead spike above its live crown; an old pine ends in
@@ -768,7 +768,7 @@ static func conifer(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pain
 						Basis.IDENTITY,
 						Vector3(pr, pr * 0.2 + 0.14, pr),
 						100 + j * 4 + k,
-						centre,
+						center,
 						pc + Vector3.UP * pr * 0.4,
 						0.15,
 						r_ph[j],
@@ -783,7 +783,7 @@ static func conifer(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pain
 					Basis.IDENTITY,
 					Vector3(rj, rj * 0.27 + 0.16, rj),
 					100 + j,
-					centre,
+					center,
 					apex,
 					dj,
 					r_ph[j]
@@ -803,7 +803,7 @@ static func conifer(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pain
 							Basis(bx, by, bz),
 							Vector3(rj * 0.34, rj * 0.1 + 0.1, rj * 0.2),
 							100 + j,
-							centre,
+							center,
 							apex,
 							dj,
 							r_ph[j]
@@ -819,7 +819,7 @@ static func conifer(sp: Dictionary, cx: Dictionary, rng_seed: int) -> Array[Pain
 				Basis.IDENTITY,
 				Vector3(tr2, tr2 * 2.6, tr2),
 				100 + nt,
-				centre,
+				center,
 				tc + Vector3.UP * tr2 * 3.0,
 				1.2,
 				top_ph_of(r_ph)

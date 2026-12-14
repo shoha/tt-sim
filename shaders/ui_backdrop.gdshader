@@ -3,11 +3,11 @@ shader_type canvas_item;
 // The sky every screen outside play stands on (scenes/ui/primitives/painted_backdrop.gd), and,
 // in a small rect, the picture of a map with no thumbnail yet (map_placeholder.gd): one soft
 // gradient in the map's mood, so a card and the screen behind it share one light. No scenery
-// (UI_TASTE verdict 2026-10-10: solid colours and subtle gradients).
+// (UI_TASTE verdict 2026-10-10: solid colors and subtle gradients).
 //
-// Three stops, top to horizon, blended on one quadratic curve in OKLCH (BackdropPaint.colour_at
+// Three stops, top to horizon, blended on one quadratic curve in OKLCH (BackdropPaint.color_at
 // is the same curve on the CPU), so the middle stop shapes the gradient without a seam at it
-// and the chroma never dips toward grey between a blue top and a warm horizon; then a faint
+// and the chroma never dips toward gray between a blue top and a warm horizon; then a faint
 // dither so a long, gentle gradient across a large screen does not band. The stops come from
 // BackdropPaint.uniforms, which mixes two moods in OKLCH while the light changes.
 
@@ -19,7 +19,7 @@ uniform vec3 low_lch = vec3(0.93, 0.06, 1.3);
 // diagonal (horizon at the foot's left corner, top at the head's right) for a placeholder.
 uniform float tilt = 0.0;
 
-// An OKLCH colour as sRGB, clipped to the screen's gamut (BackdropPaint._linear_of).
+// An OKLCH color as sRGB, clipped to the screen's gamut (BackdropPaint._linear_of).
 vec3 srgb_of(vec3 lch) {
 	vec2 ab = lch.y * vec2(cos(lch.z), sin(lch.z));
 	vec3 lms = vec3(
@@ -42,7 +42,7 @@ void fragment() {
 	float t = clamp(mix(up, 0.5 * (UV.x + up), tilt), 0.0, 1.0);
 	vec3 lch = mix(mix(low_lch, mid_lch, t), mix(mid_lch, top_lch, t), t);
 	vec3 col = srgb_of(lch);
-	// Half a step of 8-bit colour either way, per pixel, so the gradient does not band.
+	// Half a step of 8-bit color either way, per pixel, so the gradient does not band.
 	float n = fract(sin(dot(FRAGCOORD.xy, vec2(12.9898, 78.233))) * 43758.5453);
 	col += (n - 0.5) / 255.0;
 	COLOR = vec4(col, COLOR.a);

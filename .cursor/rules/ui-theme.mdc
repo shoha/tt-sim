@@ -13,7 +13,7 @@ Read `docs/THEME_GUIDE.md` and `docs/UI_SYSTEMS.md` for full details.
 - **Paper or glass**: paper (`themes/generated/paper_theme.tres`) is the project default for
   anything that stops play; every UI root shown while play continues sets
   `ThemeColors.glass_theme()`. `tests/unit/test_glass_roots.gd` lists both kinds.
-- **Colours**: roles from `ThemeColors` (`TEXT`, `TEXT_SOFT`, `ACCENT`, `STATE`, `DANGER` ...),
+- **Colors**: roles from `ThemeColors` (`TEXT`, `TEXT_SOFT`, `ACCENT`, `STATE`, `DANGER` ...),
   read with `ThemeColors.of(control, role)` only when drawing by hand; never a `Color(` literal.
 - **Buttons**: the default is the quiet secondary; `Primary` (one per screen), `Danger` (danger
   confirm only), `Ghost`, `IconButton`, `Tile`, `Card`.
@@ -33,7 +33,7 @@ Read `docs/THEME_GUIDE.md`'s "UI Primitives" and "Motion" sections. Compose thes
 - `IconRail` — one-of-N section choice (drawer rail, Settings sections)
 - `TileRow` — enums with six or fewer options; multi-select toggles
 - `Foldout` — advanced/secondary rows
-- `PropertyRow` — label + optional check/colour + slider + inline value
+- `PropertyRow` — label + optional check/color + slider + inline value
 - `PaneStack` — one-visible-pane content area with crossfade
 
 Motion tokens (`Constants`): `ANIM_HOVER_IN`/`ANIM_HOVER_OUT`, `ANIM_PRESS`,

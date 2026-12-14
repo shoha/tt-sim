@@ -34,7 +34,7 @@ const INITIAL_MAX := 96
 const INITIAL_SPAN: Array[float] = [0.35, 0.65]
 ## The initial's roles, softest first.
 const INITIAL_INKS: Array[Color] = [ThemeColors.INK_SOFT, ThemeColors.INK, ThemeColors.PAPER]
-## Turning to paper (toward_paper): a wash whose colour sits less than this far past the paper's
+## Turning to paper (toward_paper): a wash whose color sits less than this far past the paper's
 ## hue (toward green) goes back down through yellow; any other goes up through lilac and pink.
 const WARM_BAND := TAU * 100.0 / 360.0
 ## The chroma the turn gains half way, so it reads as a pastel passing rather than a fade.
@@ -89,7 +89,7 @@ func mood() -> int:
 	return _mood
 
 
-## Paints the placeholder `k` of the way (0 to 1) to the flat colour `paper`, for a picture
+## Paints the placeholder `k` of the way (0 to 1) to the flat color `paper`, for a picture
 ## developing in under it (PictureDevelop): its gradient turns to the paper (toward_paper) and its
 ## initial is gone by halfway. 0 is the placeholder as painted.
 func turn_to_paper(paper: Color, k: float) -> void:
@@ -102,10 +102,10 @@ func turn_to_paper(paper: Color, k: float) -> void:
 	_initial.modulate.a = 1.0 - clampf(k * 2.0, 0.0, 1.0)
 
 
-## The shader stops `stops` (BackdropPaint.uniforms) `k` of the way to the flat colour `paper`,
+## The shader stops `stops` (BackdropPaint.uniforms) `k` of the way to the flat color `paper`,
 ## in OKLCH. Every stop ends on one hue value, reached round the warm side of the circle: a cool
 ## wash turns up through lilac and pink to the paper's cream (never down through green, and never
-## by a cross-fade, which cancels a blue over cream to grey), one just past the cream toward
+## by a cross-fade, which cancels a blue over cream to gray), one just past the cream toward
 ## green (WARM_BAND) comes back through yellow. Lightness and chroma run straight to the paper's,
 ## the chroma lifted a little (TURN_LIFT) on the way, so it never drops below the lower of the
 ## stop's and the paper's. Pure.
@@ -145,7 +145,7 @@ static func look_for(mood_index: int) -> Dictionary:
 	return look
 
 
-## The colour an initial is drawn in over `look`'s gradient: the softest of INITIAL_INKS that
+## The color an initial is drawn in over `look`'s gradient: the softest of INITIAL_INKS that
 ## keeps 4.5:1 across the stretch the initial stands over, else the one that keeps the most.
 static func ink_on(look: Dictionary) -> Color:
 	var best := ThemeColors.INK
@@ -164,7 +164,7 @@ static func _best_ratio(look: Dictionary) -> float:
 	return BackdropPaint.worst_contrast(look, ink_on(look), INITIAL_SPAN[0], INITIAL_SPAN[1])
 
 
-## WCAG 2.x contrast ratio of two opaque colours.
+## WCAG 2.x contrast ratio of two opaque colors.
 static func contrast(a: Color, b: Color) -> float:
 	return BackdropPaint.contrast(a, b)
 

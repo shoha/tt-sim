@@ -25,12 +25,12 @@ const NAMES: Array[String] = [
 ]
 
 
-## Digs the pond of `centre` and `radius` (or the rectangle `box` when it has an area) into `doc`
+## Digs the pond of `center` and `radius` (or the rectangle `box` when it has an area) into `doc`
 ## through WaterEditor.compute(), conditioned or not. Returns {"doc" (the document after the
 ## edit), "out", "mask" (the painted mask), "id", "rim_level"}.
 static func dig(
 	doc: MapDocument,
-	centre: Vector2,
+	center: Vector2,
 	radius: float,
 	depth: WaterBody.Depth,
 	on: bool,
@@ -43,7 +43,7 @@ static func dig(
 	for z in doc.samples_z():
 		for x in doc.samples_x():
 			var p := doc.sample_to_world(Vector2(x, z))
-			var inside := box.has_point(p) if box.has_area() else p.distance_to(centre) < radius
+			var inside := box.has_point(p) if box.has_area() else p.distance_to(center) < radius
 			if inside:
 				mask[doc.sample_index(x, z)] = id
 	doc.pond_mask = mask
@@ -169,10 +169,10 @@ static func fuzz_map(seed_value: int, on: bool, reversed: bool = false) -> Dicti
 		var k := rng.randi_range(0, ends.size() - 1)
 		var radius := rng.randf_range(2.0, 3.5)
 		var away := heads[k].normalized().rotated(rng.randfn(0.0, 0.5))
-		var centre: Vector2 = ends[k] + away * (radius + rng.randf_range(0.3, 2.5))
-		if absf(centre.x) > 24.0 or absf(centre.y) > 24.0:
+		var center: Vector2 = ends[k] + away * (radius + rng.randf_range(0.3, 2.5))
+		if absf(center.x) > 24.0 or absf(center.y) > 24.0:
 			continue
-		var result := dig(doc, centre, radius, s.d, on)
+		var result := dig(doc, center, radius, s.d, on)
 		doc = result.doc
 		digs.append(result)
 	return {"doc": doc, "ponds": digs}

@@ -75,13 +75,13 @@ func test_a_lay_ring_reads_on_bright_grass() -> void:
 
 
 ## The one erase salmon: every erase reads it (the rings, the line tool's erase, the bridge's
-## erase), never dimmed at night (the ring is not, and the erase ribbon keeps its full colour),
+## erase), never dimmed at night (the ring is not, and the erase ribbon keeps its full color),
 ## and with the ink outline it holds 3:1 over every ground: on its ink, and either it or its
 ## ink against the ground. It stays a salmon, apart from the cream and tan lay rings.
 func test_the_erase_salmon_holds_over_every_ground() -> void:
 	assert_eq(LineRibbon.ERASE_STYLE.tint, BrushCursor.CLEAR_TINT)
 	assert_eq(LineRibbon.ERASE_STYLE.chevron, BrushCursor.CLEAR_TINT)
-	assert_eq(LineRibbon.ERASE_STYLE.night_light, 1.0, "full colour at night")
+	assert_eq(LineRibbon.ERASE_STYLE.night_light, 1.0, "full color at night")
 	assert_eq(BridgeBrush.ERASE_TINT, BrushCursor.CLEAR_TINT, "the bridge's erase")
 	var salmon := BrushCursor.CLEAR_TINT
 	assert_gt(salmon.r, salmon.g, "still a salmon: warm")

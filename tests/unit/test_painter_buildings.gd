@@ -251,7 +251,7 @@ func test_a_slate_roofs_lit_variants_stay_one_family() -> void:
 			var a := PainterSheet.lch_of_color(_srgb(ramp[2]))
 			var b := PainterSheet.lch_of_color(_srgb(ramp[5]))
 			var mid := PainterSheet.lch_of_color(_srgb(ramp[1]))
-			# Apart in OKLab's colour plane: a turned hue sent them 0.075 apart (teal and pink).
+			# Apart in OKLab's color plane: a turned hue sent them 0.075 apart (teal and pink).
 			var apart := (
 				Vector2(a.y * cos(deg_to_rad(a.z)), a.y * sin(deg_to_rad(a.z)))
 				. distance_to(Vector2(b.y * cos(deg_to_rad(b.z)), b.y * sin(deg_to_rad(b.z))))
@@ -347,7 +347,7 @@ func test_a_dark_roofs_variants_swing_its_light_no_more_than_summers() -> void:
 
 
 func test_a_roof_with_no_record_turns_its_ramp_to_its_paint() -> void:
-	# Card painter-roofs-ivy: round and Taper roofs (no manner record) read one blue-grey; a manner
+	# Card painter-roofs-ivy: round and Taper roofs (no manner record) read one blue-gray; a manner
 	# roof material carries each ramp's reference tone, and the shader turns the ramp to the paint.
 	var sheet := PainterSheet.load_sheet("core")
 	var buildings := PainterBuildings.new()
@@ -409,9 +409,9 @@ func test_a_street_lot_roof_follows_its_paint() -> void:
 
 func test_a_slate_or_shingle_street_roof_follows_its_paint() -> void:
 	# Card painter-roof-polish: a street's fixed-kind roofs (an alpine lot's `Roof_shingle`, a
-	# modern row's `Roof_slate`) kept their role's colour, so a blue-grey shingle drew brown and
-	# peach and teal slates blue-grey. They keep their kind's ramp and turn it from the kind's own
-	# summer middle to the paint, from a lower chroma than a picked roof's grey.
+	# modern row's `Roof_slate`) kept their role's color, so a blue-gray shingle drew brown and
+	# peach and teal slates blue-gray. They keep their kind's ramp and turn it from the kind's own
+	# summer middle to the paint, from a lower chroma than a picked roof's gray.
 	var sheet := PainterSheet.load_sheet("core")
 	var buildings := PainterBuildings.new()
 	buildings.applied = {"sheet": "core", "mood": "grimdark", "elevation": 27.0}
@@ -430,13 +430,13 @@ func test_a_slate_or_shingle_street_roof_follows_its_paint() -> void:
 		"res://painter/shaders/painter_structure_common.gdshaderinc"
 	)
 	assert_string_contains(common, "(pick == 0 && (pattern == 6 || pattern == 7))")
-	assert_string_contains(common, "const float PAINT_GREY_KIND")
+	assert_string_contains(common, "const float PAINT_GRAY_KIND")
 	# A slate takes the nearest of its own three ramps (slate, leaf, clay), so a peach paint turns
-	# the clay a few degrees and not the slate half round (its near-grey lit step drew pink).
+	# the clay a few degrees and not the slate half round (its near-gray lit step drew pink).
 	assert_string_contains(common, "int paint_slate_tone(")
 	for path: String in [PainterBuildings.SHADER, PainterMannerHost.SHADER]:
 		var code := FileAccess.get_file_as_string(path)
-		assert_string_contains(code, "paint_grey(lab, pick)", path)
+		assert_string_contains(code, "paint_gray(lab, pick)", path)
 		assert_string_contains(code, "v_tone = paint_slate_tone(lab)", path)
 	assert_string_contains(FileAccess.get_file_as_string(PainterBuildings.SHADER), "paint_turns(")
 	var slate := PainterBuildings.new()

@@ -2,7 +2,7 @@ extends GutTest
 
 ## BaseScatterEraser (utils/base_scatter_eraser.gd): the live erase-mask filter for a
 ## dressed Blender map's own scatter must leave exactly what the loader's filter builds.
-## Rows are in the GLB-root frame, which is the document's (centred on the origin).
+## Rows are in the GLB-root frame, which is the document's (centered on the origin).
 
 
 ## A scene shaped like a loaded terrain-paint GLB: templates plus tt_scatter_instances rows.
@@ -43,14 +43,14 @@ func _instances(scene: Node3D) -> int:
 	return total
 
 
-func _erase_disc(doc: MapDocument, centre: Vector2, radius: float) -> void:
+func _erase_disc(doc: MapDocument, center: Vector2, radius: float) -> void:
 	if doc.erase_mask.size() != doc.sample_count():
 		var mask := PackedByteArray()
 		mask.resize(doc.sample_count())
 		doc.erase_mask = mask
 	for z in doc.samples_z():
 		for x in doc.samples_x():
-			if doc.sample_to_world(Vector2(x, z)).distance_to(centre) <= radius:
+			if doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				doc.erase_mask[doc.sample_index(x, z)] = 255
 
 

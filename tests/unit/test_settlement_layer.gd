@@ -225,7 +225,7 @@ func test_moving_one_lot_rebakes_only_its_cells() -> void:
 	var keys := {}
 	for name_key in layer.cell_names():
 		keys[name_key] = layer.key_of_cell(name_key)
-	# Move the first lot of the first frontage by half a metre: its own furnishings move.
+	# Move the first lot of the first frontage by half a meter: its own furnishings move.
 	var held := _doc.settlement(id).copy()
 	var frontage: Dictionary = held.frozen[0]
 	var lot: Dictionary = frontage["lots"][0]

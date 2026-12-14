@@ -105,7 +105,7 @@ func _place_note() -> void:
 func _refresh_override() -> void:
 	if not _caption:
 		return
-	# A value changed from its default is a state, so it reads in the state colour.
+	# A value changed from its default is a state, so it reads in the state color.
 	_caption.theme_type_variation = &"CaptionState" if overridden else caption_variation
 	_caption.tooltip_text = OVERRIDE_TOOLTIP if overridden else ""
 

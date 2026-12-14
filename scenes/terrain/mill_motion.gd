@@ -2,9 +2,9 @@ class_name MillMotion
 extends Node3D
 
 ## A windmill's cap pivot (topic range_look, 2026-10-30; wind_c, 2026-10-30): this node stands at
-## the tower's centre and carries the cap meshes; its child `wheel` stands at the hub and carries
+## the tower's center and carries the cap meshes; its child `wheel` stands at the hub and carries
 ## the sails. The cap turns to face into the global wind (the Wind autoload), clamped to a cone of
-## 50 degrees about WIND_FROM, and the wheel turns about the axis from the centre to the hub at a
+## 50 degrees about WIND_FROM, and the wheel turns about the axis from the center to the hub at a
 ## speed that rises with the wind. Only two transforms change per frame, no mesh is rebuilt.
 ## StructureMill cuts the parts out; AuthoredStructures.mill_node builds this from a build's `mill`
 ## parts.
@@ -17,7 +17,7 @@ extends Node3D
 ## scales the cap's offset from WIND_FROM and the sails' speed: at 0 the cap rests facing WIND_FROM
 ## and the sails stand still. Off screen the node stops processing (a VisibleOnScreenNotifier3D).
 
-## The direction the wind comes from (horizontal) that the cap rests facing, and the centre of the
+## The direction the wind comes from (horizontal) that the cap rests facing, and the center of the
 ## cone: the sails face it, seen three-quarter on from the default camera, which looks along
 ## (-1, 0, -1).
 const WIND_FROM := Vector3(0.2, 0.0, 1.0)
@@ -26,7 +26,7 @@ const SPIN_SPREAD := 0.25
 
 ## The wheel pivot (at the hub); its transform carries the spin.
 var wheel: Node3D = null
-## The axis from the tower's centre to the hub as built, horizontal and unit (world frame).
+## The axis from the tower's center to the hub as built, horizontal and unit (world frame).
 var built_axis := Vector3.FORWARD
 ## This building's factor on the sails' speed, around 1.
 var spin_speed := 1.0

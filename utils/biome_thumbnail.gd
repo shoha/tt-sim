@@ -3,9 +3,9 @@ extends RefCounted
 
 ## A starting biome's picture for its tile (the new-map dialog's Start from, the authoring
 ## drawer's Biome pane and its Place foldouts). The palette's thumbnail is the biome's assets
-## rendered on a grey studio floor against a grey wall (treecube's build_palette.py), and at
-## tile size that read as a grey square (193, 194, 193) with a few specks, not a place. This
-## keys the studio grey out and stands the assets in a small painted landscape instead: the
+## rendered on a gray studio floor against a gray wall (treecube's build_palette.py), and at
+## tile size that read as a gray square (193, 194, 193) with a few specks, not a place. This
+## keys the studio gray out and stands the assets in a small painted landscape instead: the
 ## morning sky of the title backdrop (ThemeColors.SKY_TOP to SKY_LOW), a far ridge in haze
 ## whose skyline the biome's id draws (as MapPlaceholder draws a map's from its folder), and
 ## the biome's own ground (its ground surface's albedo, lifted luminous: sap-green grass,
@@ -26,14 +26,14 @@ const CROP_SIDE := 0.58
 ## The working resolution as a multiple of the tile's: keying above the final size keeps the
 ## leaves' edges clean once it is downsampled.
 const SUPERSAMPLE := 2
-## Chroma (the largest channel less the smallest) under KEY_LOW is studio grey, over KEY_HIGH
+## Chroma (the largest channel less the smallest) under KEY_LOW is studio gray, over KEY_HIGH
 ## an asset; between, a soft edge.
 const KEY_LOW := 0.05
 const KEY_HIGH := 0.13
 ## Dark pixels are assets whatever their chroma (a trunk's shadow side): fully from the first
 ## luma, not at all from the second.
 const DARK_LUMA := Vector2(0.28, 0.42)
-## Studio grey darker than the wall (luma 0.71) is a contact shadow: it shades the painted
+## Studio gray darker than the wall (luma 0.71) is a contact shadow: it shades the painted
 ## ground in proportion, never below SHADE_MIN.
 const SHADE_FROM := 0.68
 const SHADE_MIN := 0.55
@@ -41,7 +41,7 @@ const SHADE_MIN := 0.55
 const HORIZON := 0.46
 const RIDGE := 0.1
 ## The ground's least OKHSL saturation and its lightness band: a forest floor's dull tan and
-## a dark grass both lift into a luminous ground (the painterly verdict: never grey or muddy).
+## a dark grass both lift into a luminous ground (the painterly verdict: never gray or muddy).
 const GROUND_SATURATION := 0.5
 const GROUND_LIGHTNESS := Vector2(0.6, 0.7)
 ## How far the far ridge and the ground at the horizon fade into the low sky's haze, and how
@@ -54,11 +54,11 @@ const FORE_DEEPEN := 0.1
 const STRIP_BAND := Vector2(0.1, 0.88)
 ## A strip's corner radius, as a share of its height.
 const STRIP_CORNER := 0.12
-## The studio wall's grey: keyed out entirely and too light to shade the ground.
-const STUDIO_GREY := Color(0.71, 0.71, 0.71)
+## The studio wall's gray: keyed out entirely and too light to shade the ground.
+const STUDIO_GRAY := Color(0.71, 0.71, 0.71)
 
 static var _cache := {}
-## "<root>|<palette-relative path>" -> the mean colour _mean() measured.
+## "<root>|<palette-relative path>" -> the mean color _mean() measured.
 static var _means := {}
 
 
@@ -105,7 +105,7 @@ static func _square(biome: Dictionary, size: int, root: String) -> Image:
 	if studio == null:
 		return null
 	var id := String(biome.get("id", ""))
-	var image := paint(studio, ground_colour(biome, root), MapPlaceholder.seed_of(id))
+	var image := paint(studio, ground_color(biome, root), MapPlaceholder.seed_of(id))
 	image.resize(size, size, Image.INTERPOLATE_LANCZOS)
 	return image
 
@@ -134,7 +134,7 @@ static func strip(
 				if square != null:
 					var top := int(round(STRIP_BAND.x * side))
 					studio = square.get_region(Rect2i(0, top, side, mini(high.y, side - top)))
-				var ground := ground_colour(biome, root)
+				var ground := ground_color(biome, root)
 				return _strip_image(studio, size, ground, MapPlaceholder.seed_of(id)),
 			size,
 			deferred
@@ -194,7 +194,7 @@ static func _painted(key: String, paint: Callable, size: Vector2i, deferred: boo
 
 ## The biome's ground as the picture paints it: the mean of its ground surface's albedo,
 ## lifted to GROUND_SATURATION and into the GROUND_LIGHTNESS band at the same hue.
-static func ground_colour(biome: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> Color:
+static func ground_color(biome: Dictionary, root: String = PaletteLibrary.DEFAULT_ROOT) -> Color:
 	return _luminous(_mean(root, _ground_albedo(biome, root)))
 
 
@@ -219,9 +219,9 @@ static func _luminous(mean: Color) -> Color:
 
 
 ## Paints the landscape behind `studio` (a crop of the studio render) and keys the studio's
-## grey out over it: sky, the far ridge whose skyline `skyline_seed` draws, then the ground from
+## gray out over it: sky, the far ridge whose skyline `skyline_seed` draws, then the ground from
 ## `ground` at the horizon's haze to a deeper foreground. The picture is `size` px (the
-## studio's own size when zero) with the studio centred across it; with no studio, or beyond
+## studio's own size when zero) with the studio centered across it; with no studio, or beyond
 ## its sides, the landscape stands empty.
 static func paint(
 	studio: Image, ground: Color, skyline_seed: float, size := Vector2i.ZERO
@@ -251,7 +251,7 @@ static func paint(
 			var back := sky.lerp(below, smoothstep(crest - edge, crest + edge, v))
 			var sx := x - studio_left
 			var inside := sx >= 0 and sx < studio_size.x and y < studio_size.y
-			var pixel := studio.get_pixel(sx, y) if inside else STUDIO_GREY
+			var pixel := studio.get_pixel(sx, y) if inside else STUDIO_GRAY
 			var high := maxf(pixel.r, maxf(pixel.g, pixel.b))
 			var chroma := high - minf(pixel.r, minf(pixel.g, pixel.b))
 			var luma := pixel.get_luminance()
@@ -312,7 +312,7 @@ static func _studio(root: String, relative: String, side: int) -> Image:
 	return image
 
 
-## The mean colour of the image at `relative` under palette `root` (alpha 0 when there is none),
+## The mean color of the image at `relative` under palette `root` (alpha 0 when there is none),
 ## cached. A library surface's albedo is its decoded file (SurfaceStore.picture_image), never a
 ## bake: the new-map dialog's strips baked their nine ground albedos in its first frame, about
 ## 2 s on a cold cache (card coldopen).

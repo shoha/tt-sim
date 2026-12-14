@@ -9,7 +9,7 @@ extends StyleBox
 ## board. Focus and selection both use ink, so they differ by shape: a selection is an ink
 ## fill or a ring ON the control, focus is this ring standing off it.
 ##
-## A StyleBoxFlat has one border colour, so this draws two of them. The themes build it from
+## A StyleBoxFlat has one border color, so this draws two of them. The themes build it from
 ## a dictionary (painted_theme_kit.gd ring(), type "stylebox_script"); ShadowGutter reads its
 ## expand margins like a StyleBoxFlat's.
 

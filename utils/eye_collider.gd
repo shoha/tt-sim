@@ -14,19 +14,19 @@ extends RefCounted
 ##
 ## A move is cut into segments no longer than the sphere's radius (EyeRig.cast_step_count), so a
 ## run of 10 m/s or a long glide cannot jump a thin wall. A blocked segment ends at the safe
-## fraction of the cast (a gap of a few millimetres, never inside the wall), the rest of the move
+## fraction of the cast (a gap of a few millimeters, never inside the wall), the rest of the move
 ## is projected onto the wall (EyeRig.slide_motion) and swept again, up to MAX_SLIDES times, which
 ## is enough to settle into a corner without jitter: the position after a slide is again a safe
 ## cast position, so the next frame starts clear of the wall and meets it the same way.
 
 ## How many times one move may be redirected along a surface (a corner takes two).
 const MAX_SLIDES := 3
-## The collision sphere's radius, metres at map scale 1. Wider than a shoulder on purpose: the
+## The collision sphere's radius, meters at map scale 1. Wider than a shoulder on purpose: the
 ## recipes' doors are open holes in the collision (measured on the dressed hamlet: 1.0 m wide,
 ## 2026-11-02), and the owner wants no interiors (SL6), so the sphere's diameter (1.1 m) must not
 ## fit through a standard door. A wider opening (a gate, a double door) is still passable.
 const RADIUS_M := 0.55
-## A move shorter than this (metres) is done.
+## A move shorter than this (meters) is done.
 const EPSILON := 0.0005
 ## How far past the first contact the probe for the surface normal looks, as a fraction of the
 ## segment, and the margin it inflates the sphere by.
@@ -34,7 +34,7 @@ const NORMAL_PROBE_MARGIN := 0.03
 ## The cosine above which the contact's radial direction and the engine's normal are the same
 ## surface (about 1 degree).
 const RADIAL_AGREES := 0.9998
-## A slid move is pushed this far (metres) away from the surface it slid on, so the residue of
+## A slid move is pushed this far (meters) away from the surface it slid on, so the residue of
 ## an estimated normal never presses it back into the surface and holds it still.
 const SKIN_M := 0.0005
 
@@ -46,14 +46,14 @@ var _exclude: Array[RID] = []
 var _shape := SphereShape3D.new()
 
 
-## Sweep through `space`, skipping the bodies `exclude`, with a sphere of `radius` metres.
+## Sweep through `space`, skipping the bodies `exclude`, with a sphere of `radius` meters.
 func _init(space: PhysicsDirectSpaceState3D, exclude: Array[RID], radius: float = RADIUS_M) -> void:
 	_space = space
 	_exclude = exclude
 	_shape.radius = radius
 
 
-## The foot (world XZ) after moving from `from` by `motion`, the sphere's centre at world height
+## The foot (world XZ) after moving from `from` by `motion`, the sphere's center at world height
 ## `height`: stopped at walls and slid along them. `from` itself is not tested (a foot placed
 ## inside a body by a teleport can walk out of it).
 func move(from: Vector2, motion: Vector2, height: float) -> Vector2:
@@ -125,7 +125,7 @@ func _normal_at(position: Vector2, step: Vector2, unsafe: float, height: float) 
 		# Whichever way the engine orients it, it faces back toward where the sphere came from.
 		if flat.dot(step) > 0.0:
 			flat = -flat
-	# From the contact point to the sphere's centre: the same as the face normal against a flat
+	# From the contact point to the sphere's center: the same as the face normal against a flat
 	# wall, and the radial one around a wall's end or a door jamb, where the engine reports the
 	# face normal of the triangle beside the edge (which would swallow a slide along the wall
 	# past its end). The engine's own normal is kept when they agree: it is exact on a flat wall.

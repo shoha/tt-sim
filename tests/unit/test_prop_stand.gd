@@ -114,7 +114,7 @@ func test_shapes_are_placed_with_the_yaw_and_scaled_into_their_size() -> void:
 	assert_almost_eq(size.z, 2.0, 0.001)
 	assert_almost_eq(size.y, (1.0 + PropStand.FOOT_M) * 2.0, 0.001)
 	var at: Vector3 = (shapes[0]["transform"] as Transform3D).origin
-	# Local centre (0.5, _, 0) turned a quarter to (0, _, -0.5) and doubled: 1 m along -z.
+	# Local center (0.5, _, 0) turned a quarter to (0, _, -0.5) and doubled: 1 m along -z.
 	assert_almost_eq(at.x, 10.0, 0.001)
 	assert_almost_eq(at.z, 19.0, 0.001)
 	# The top face sits at origin y + top * scale.

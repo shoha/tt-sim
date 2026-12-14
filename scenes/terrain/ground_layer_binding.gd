@@ -26,11 +26,11 @@ extends RefCounted
 ## one warning.
 ##
 ## The broad edge (the two-scale edge's wide tint, BROAD EDGE in the shader; card G4) is one
-## tint map, GroundBroadTint's: per biome slot and per painted surface a tint (mean colour and
+## tint map, GroundBroadTint's: per biome slot and per painted surface a tint (mean color and
 ## weight; no slot limit), the premultiplied tint per sample in a CPU mirror (tint_mirror),
-## box-filtered into broad_texture, and per layer its colour and painted tint weight
+## box-filtered into broad_texture, and per layer its color and painted tint weight
 ## (layer_tint) for the shader to take away the pixel's own components. An edit recomputes the
-## mirror over its rectangle and refilters it whole (native); a table change that recolours a
+## mirror over its rectangle and refilters it whole (native); a table change that recolors a
 ## component already drawn (a layer list compacted, a biome's ground replaced) recomputes it
 ## whole.
 
@@ -88,7 +88,7 @@ var _tint_stale: bool = true
 ## Surfaces waiting to be bound ahead of their first use (prepare()), the first one being
 ## uploaded: `_prep_kinds` of its maps are in the arrays at layer `_prep_at`.
 var _prep_queue := PackedStringArray()
-## Built surfaces whose mean colour prepare() warms after the uploads.
+## Built surfaces whose mean color prepare() warms after the uploads.
 var _tint_queue := PackedStringArray()
 var _prep_kinds: int = 0
 var _prep_at: int = -1
@@ -131,7 +131,7 @@ func needs_retable(water: bool) -> bool:
 
 ## Brings the bindings up to the document after an edit of the samples in `rect` (clipped to
 ## the grid): the tables first when needs_retable(), then the index maps (whole) and the
-## broad tint of `rect` (whole when the tables recoloured a component already drawn). True when
+## broad tint of `rect` (whole when the tables recolored a component already drawn). True when
 ## the tint was rebuilt whole, so the ground may have changed outside `rect` too (a retable only
 ## appends layers and routes each sample as before, so nothing else draws differently).
 func update_region(rect: Rect2i, water: bool) -> bool:
@@ -299,7 +299,7 @@ func layers() -> PackedStringArray:
 ## so the ground draws exactly as before, and the next build() compacts it away if unused.
 ## Surfaces already bound, unavailable, or past the arrays' capacity step are left to the edit.
 ##
-## A built surface's mean colour (GroundBroadTint.mean_color: a read back of its albedo, about
+## A built surface's mean color (GroundBroadTint.mean_color: a read back of its albedo, about
 ## 10 ms at 1024) is warmed the same way, one a step once the uploads are done (card
 ## painter-path-first): the first dab's retable reads it for the broad tint's table in its frame.
 func prepare(surfaces: PackedStringArray) -> void:
@@ -315,7 +315,7 @@ func prepare(surfaces: PackedStringArray) -> void:
 			_tint_queue.append(surface)
 
 
-## True while prepare() has surfaces left to upload or colours left to warm.
+## True while prepare() has surfaces left to upload or colors left to warm.
 func is_preparing() -> bool:
 	return not _prep_queue.is_empty() or not _tint_queue.is_empty()
 
@@ -365,7 +365,7 @@ func prepare_step() -> bool:
 ## The palette surfaces build() binds as layers for `doc` from palette `root` with `water` and
 ## the `reserved` surfaces, in layer order, reading no texture: what a load bakes ahead
 ## (AuthoredTerrain.layer_surfaces, SurfaceStore.prebake). Past MAX_LAYERS the fallbacks are
-## picked without mean colours (those read the albedo), so a plan there may differ from build's.
+## picked without mean colors (those read the albedo), so a plan there may differ from build's.
 static func planned_layers(
 	doc: MapDocument, root: String, water: bool, reserved: PackedStringArray
 ) -> PackedStringArray:
@@ -504,8 +504,8 @@ static func padded_tiles(
 ## the base) and `painted` (per document surface, "" for one not drawable): {"biome" (by biome
 ## slot, slot 0 untinted), "paint" (by document surface; only role built tints, at
 ## GroundBroadTint.TRAMPLE_WEIGHT)} as GroundBroadTint.component() Colors, and "layer"
-## (MAX_LAYERS Vector4s: per layer drawing a tinted surface its colour, and as w its painted
-## tint weight). `layer_of` maps a surface to its layer, `color_of` to its mean colour. Pure.
+## (MAX_LAYERS Vector4s: per layer drawing a tinted surface its color, and as w its painted
+## tint weight). `layer_of` maps a surface to its layer, `color_of` to its mean color. Pure.
 static func tint_tables(
 	grounds: PackedStringArray,
 	painted: PackedStringArray,
@@ -657,7 +657,7 @@ static func _zeros(count: int) -> PackedByteArray:
 
 
 ## Recomputes the broad tints and binds them; marks the mirror stale when a component already
-## drawn changed colour or weight (see the header).
+## drawn changed color or weight (see the header).
 func _plan_tints(role_of: Callable) -> void:
 	var drawn := layers()
 	var root := palette_root

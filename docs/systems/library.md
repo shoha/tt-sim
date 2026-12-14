@@ -30,7 +30,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
 | `utils/library/library_ids.gd` | `LibraryIds` | The id grammar and the one mapping to runtime ids, `runtime_biome`, `runtime_asset`, `biome_field`, `runtime_surface`, `parse_runtime_biome`, `library_of`, `resolve_alias`, the portable-names checks (`path_problems`, `segment_problems`, `case_duplicates`) |
 | `utils/library/library_reader.gd` | `LibraryReader` | `read(sources)` over the TEXT of `library.json`, `assets/catalog.json`, `biomes/*.json` and the file list: schema, caps, unknown-key warnings, portable names, existence and exact case; returns `{ok, errors, warnings, library, catalog, catalog_order, biomes}`, never throws |
 | `utils/library/biome_compiler.gd` | `BiomeCompiler` | `compile(read, options)`: one palette biome per season and the asset table, with `role`, `habit`, `weight` and `library` riding on each rule; the palette's `surfaces` are the base table plus the library's own (S3); runs `validate_palette` and returns its warnings |
-| `utils/library/surface_bake.gd`, `surface_reader.gd` | `SurfaceBake`, `SurfaceReader` | (S3, pure) `surface.json` and map-header checks (`check_info`, `map_header` = `png_header` or `webp_header`, `check_png`: sizes 4 to 2048, bit depth 8 or 16, a normal map with colour channels), the decode of a map's bytes by extension (`decode`: WebP or PNG), the bake of a decoded map to the imported formats (`bake`, `format_of`, `data_size`), the palette entry of a library surface (`palette_entry`), and the reader of the `surfaces/` folder (WebP preferred over PNG per kind, `MAP_EXTENSIONS`) |
+| `utils/library/surface_bake.gd`, `surface_reader.gd` | `SurfaceBake`, `SurfaceReader` | (S3, pure) `surface.json` and map-header checks (`check_info`, `map_header` = `png_header` or `webp_header`, `check_png`: sizes 4 to 2048, bit depth 8 or 16, a normal map with color channels), the decode of a map's bytes by extension (`decode`: WebP or PNG), the bake of a decoded map to the imported formats (`bake`, `format_of`, `data_size`), the palette entry of a library surface (`palette_entry`), and the reader of the `surfaces/` folder (WebP preferred over PNG per kind, `MAP_EXTENSIONS`) |
 | `utils/library/surface_cache.gd` | `SurfaceCache` | (S3) The raw `TTIMG` cache under `user://library_cache/<library id>/<hash>/<surface>_<map>.ttimg`: header (magic, version, engine string, format, size, mips, length, SHA-256) plus `Image.get_data()`; never a resource |
 | `utils/library/surface_store.gd` | `SurfaceStore` | (S3) The one place the ground, crossings, swatches and biome thumbnails get a surface's maps: `texture(root, relative)`, `image(root, relative)`, `picture_image` / `decode_picture` (a picture's pixels: the decoded file, never a bake), `available`, `texture_of` / `image_of(root, name or lib:// ref, kind)`, `runtime_name` / `ref_of` (the `lib://<library id>/<name>` convention), `register_library`, `label_of`, `load_set(folder)` and `load_installed(root, name)` (the two forms, for the equality test) |
 | `utils/library/library_bindings.gd` | `LibraryBindings` | (S3) The named things code needs (`fire.ash_surface`, `fire.ash_fallback`, `fire.burnt_biome`, `crossings.planks/moss/gravel/stone_default/paving`, `paint.default`, `water.bed/shore`, `default_biome`) with the legacy values as defaults; `value(key)` answers from the served libraries, else the default |
@@ -52,7 +52,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
 | `utils/library/library_layer.gd`, `utils/palette_library.gd` | `LibraryLayer.lay`, `PaletteLibrary.install_overlay` | (S10) The merge that lays a compiled library over the palette cache (a biome replaces the base's biome of the same runtime id with its assets; the library's surfaces are added); it reads no file and no GLB. It is what `PaletteOverlay.read_palette` became when treecube's overlay route was deleted. `PaletteLibrary.DEFAULT_ROOT` (`res://libraries`) is a VIRTUAL root: the first read of its palette serves the libraries into it (`get_palette`), `base_for_serving` is the empty base `LibraryRegistry.apply` lays onto |
 | `utils/scatter_ground.gd` | `ScatterGround.habit_of` | (S2, S10) The rule's own `habit`, else NO habit (neutral `NO_HABIT`). The legacy key and kind lists (`LegacyHabit`, `EMERGENT_KEYS` ...) were deleted at S10: every shipped rule carries its habit through its role |
 | `utils/palette_validator.gd` (+ `palette_surfaces.gd`, `palette_fields.gd`, `palette_asset_files.gd`) | `PaletteValidator` | (S2) `palette_library.gd` was at gdlint's 1000-line cap and is split; the rule whitelist in `PaletteValidator._validate_species` / `_library_fields` keeps `role`, `habit`, `weight` |
-| `utils/foliage_library.gd` | `FoliageLibrary` | (S10: the treecube and plantgen-package switch, `[foliage]` settings and the F3 checkbox are gone) `apply(root)` clears the palette and wind caches and serves the libraries (`LibraryRegistry.apply`); `apply_saved()` does it at start-up; `refresh_libraries()` serves again and rebuilds the open map; `analyse` / `adapt_async` / `describe` regenerate a map's scatter from its biome painting when its rows name assets no library serves |
+| `utils/foliage_library.gd` | `FoliageLibrary` | (S10: the treecube and plantgen-package switch, `[foliage]` settings and the F3 checkbox are gone) `apply(root)` clears the palette and wind caches and serves the libraries (`LibraryRegistry.apply`); `apply_saved()` does it at start-up; `refresh_libraries()` serves again and rebuilds the open map; `analyze` / `adapt_async` / `describe` regenerate a map's scatter from its biome painting when its rows name assets no library serves |
 | `utils/library/library_names.gd` | `LibraryNames` | (S6) The ONE place the player-facing word for a library lives: `TITLE_SINGULAR` / `TITLE_PLURAL` (today "Collection" / "Collections"), the helpers every label is built from (`title`, `lower`, `counted`, `article`, the install card's promise line, the manager's caption). A rename is a one-line change; `test_library_manager.gd` fails when a string literal in the manager, importer, title or New map dialog holds the word |
 | `utils/library/library_importer.gd` | `LibraryImporter` | (S6, no scene tree) `inspect(path)` judges a `.ttlib`/`.zip` or a folder BEFORE anything is written (the caps, extensions, portable names, links, encrypted entries, case twins, ratio), `stage(plan, progress)` extracts or copies into the quarantine `<libraries>/.incoming/<random>/` (a worker-thread-safe call with a `Progress` for the bar and Cancel), `is_candidate(path)` sniffs a drop, `sweep_incoming`, `discard`, `limits` (a test can lower them) |
 | `utils/library/library_install.gd` | `LibraryInstall` | (S6) `examine(folder)` reads a staged folder with `LibraryReader` and compiles it in a dry run through the libraries installed, giving the install card (identity, size, counts, dependencies with their state, warnings, the relation to an installed copy, reserved ids); `install(card, replace)` moves it into `<libraries>/<id>/`; `remove(id)`; `levels_using(id, levels_dir)` (a lazy scan of the saved maps' manifests with `MapDocumentIO.peek_libraries`) |
@@ -90,10 +90,10 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   allowance belongs to the maximum only). `response` is an object of axis -> curve, a curve being
   2 to 8 `[x, y]` points, x strictly ascending inside the axis range, y 0 to 1, piecewise linear
   and flat beyond the ends. Axes (`LibraryContracts.RESPONSE_AXES`): `slope` degrees 0 to 90 (the
-  angle of the ground normal at the candidate), `height` world metres -500 to 5000 (the ground's
+  angle of the ground normal at the candidate), `height` world meters -500 to 5000 (the ground's
   y, the same `height_at` the footing test reads: absolute height, not height above water),
   `wet` 0 to 1 (the stored wet-dressing shore weight, nonzero only within 2.4 m of water and 0 on
-  a map with none), `water_dist` metres 0 to 64 (S12c: the distance from the candidate to the
+  a map with none), `water_dist` meters 0 to 64 (S12c: the distance from the candidate to the
   nearest water sample, 0 on the water, 64 at and beyond the cap and on a map with no water, from
   a derived grid, scatter.md "Terrain response"; was 0 to 200 and unevaluated before S12c, no
   library used it). The axes and
@@ -203,7 +203,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   missing map warns and is drawn as a flat stand-in), every map header read by the registry (first
   33 bytes; a PNG's signature and IHDR, a WebP's RIFF/WEBP signature, a RIFF size within the file
   and its VP8L, VP8 or VP8X frame header, not animated; 4 to 2048 px a side, 8 or 16 bit, a normal
-  map needs colour channels; a size other than 1024 warns, since the ground arrays hold one size per
+  map needs color channels; a size other than 1024 warns, since the ground arrays hold one size per
   kind and draw a mismatched kind uncompressed), a stray file warns. A biome-def's `surfaces` is `legacy` (names
   are the installed palette's, the default) or `library` (a name that is one of the library's own
   surfaces, or a `lib://<library id>/<name>` reference, resolves to its runtime name; any other
@@ -226,11 +226,11 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   surfaces, a memory cache and the raw disk cache (`user://library_cache`, about 170 MB once all
   36 core surfaces have been baked: the maps are BC7, BC5, BC1 and L8 at 1024 px). Formats (measured on 4.7.2
   against ash, cliff and grass_savanna, `test_surface_store.gd`): albedo BPTC (BC7, format 22,
-  from sRGB), normal RGTC (BC5, 21, renormalised mips), ORM S3TC (BC1, 17, from RGB: the S0
+  from sRGB), normal RGTC (BC5, 21, renormalized mips), ORM S3TC (BC1, 17, from RGB: the S0
   probe's GENERIC source picks RG for an ORM with no blue), height L8 (0); every map with the
   full mip chain. Normal, ORM and height are byte-identical to the import; albedo is the same
   format and size with a few block bytes different (148 of 1.4 million on ash) and decodes to the
-  same 8-bit colours. Bake cost (1024 px, S0): about 0.21 s a surface, BC7 95 percent of it;
+  same 8-bit colors. Bake cost (1024 px, S0): about 0.21 s a surface, BC7 95 percent of it;
   nothing is baked when a library is served, only the maps a ground, a swatch or a thumbnail asks
   for, then about 18 ms a surface from the cache.
 - **The prebake lane** (`SurfacePrebake`, cards sysbake and authbake). `SurfaceStore.prebake(names,
@@ -248,11 +248,11 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   and on every pick, card coldopen). A play load queues its layers as soon as its document is
   read, a new map before its recipe runs (`NewMap.planned_surfaces`), which moves the dialog's
   queued maps up.
-- **Pictures never bake** (card coldopen). A Paint swatch, a biome picture's ground colour and
+- **Pictures never bake** (card coldopen). A Paint swatch, a biome picture's ground color and
   the dialog's strips read a library map's decoded file (`SurfaceStore.picture_image`,
   `decode_picture`: 9.3 ms an albedo against a 208.5 ms BC7 bake), not the baked map; they match
   the baked map's pictures within the compression's error (all 39 core albedos: swatches at most
-  3 levels, mean colours at most half a level; `test_surface_pictures.gd`). An authoring open
+  3 levels, mean colors at most half a level; `test_surface_pictures.gd`). An authoring open
   decodes its swatches on workers from its first frame (`SwatchTextures.warm_start`, collected by
   `warm_finish_async`). `BiomeThumbnail.of(..., deferred)` and the dialog's `strip` /
   `bare_strip(..., deferred)` show a placeholder that repaints itself in place a frame or more
@@ -358,7 +358,7 @@ treecube is gone ("The core library"). Step S9 (2026-10-25): per-season override
   "Cancel". The first drops those libraries' scatter and prop rows, points their biomes at the
   default biome (`LibraryBindings.default_biome`, else the first core biome), shows a toast and
   leaves the authoring session unsaved so leaving asks; Cancel returns to the title with nothing
-  changed (`MapSourceLoader.library_cancelled`). A loader with no `library_choice` (a test, a
+  changed (`MapSourceLoader.library_canceled`). A loader with no `library_choice` (a test, a
   tool) takes "open without" and still shows the toast: never a silent substitution.
   `LibraryRegistry.assets_used_by(map)` answers {library id: sorted asset ids} for the multiplayer
   step that will send only those; `record_of(id)` is the {id, version, hash} a map stores.
@@ -423,7 +423,7 @@ route (Verification, "Step S5 proof"), now frozen as `tests/fixtures/library_cor
   resolves through the real catalog. The New map default biome, the Paint default, the fire's ash
   and the crossings' surfaces read `library.json` (`default_biome` and `bindings`) through
   `LibraryBindings`; the legacy values stay as its defaults for a game with no library.
-- **Maps saved under treecube asset ids (documented behaviour).** There are no users and no
+- **Maps saved under treecube asset ids (documented behavior).** There are no users and no
   compatibility work. A saved map keeps the biome painting and the seed its scatter came from;
   core keeps the runtime biome ids the treecube palette had (`savanna_summer_s1`), so on load
   `FoliageLibrary.adapt_async` finds scatter rows naming assets no library serves, regenerates the
@@ -478,7 +478,7 @@ Facts of the S5 build (still true of the shipped folder):
   camera, grabs the world view) and `tools/render_library_thumbnails.gd` (a render job built in code
   over `tools/render_jobs/run.gd`). The standard scene is a new 100 ft map painted with the biome
   (`NewMap`, map seed and placement seed 1234, the biome's first season), the game camera (fixed
-  orthographic, 21.6 degrees) at zoom 20 on the map's centre, wind and fades off, then the centred
+  orthographic, 21.6 degrees) at zoom 20 on the map's center, wind and fades off, then the centered
   square scaled to 512 px, JPEG quality 0.8 (30 to 55 KB, cap 128 KB; the treecube ones were 10 to
   15 KB). `LibraryWriter.write_thumbnail` writes the file, gives the biome-def its `thumbnail`
   field when it lacks one and moves `stats.file_sha256` and `stats.surface_bytes` of a built
@@ -717,7 +717,7 @@ only the assets a given map uses. The messages and the network rules are in
   each kept asset's catalog `thumb` (PNG, JPG or WebP, any size) into a lossy WebP at the fixed
   path `assets/thumbs/<asset id>.webp` and names that path as the entry's `thumb`. The picture is
   cropped to its visible pixels plus 4 px first (renders leave a wide transparent border), its
-  transparent pixels take their neighbours' colour (no dark fringe), then it is fitted to 160 px
+  transparent pixels take their neighbors' color (no dark fringe), then it is fitted to 160 px
   on its longest side (the designer's picture area at Interface size 1.5 is 138 x 96 px) and
   encoded at quality 0.8 (alpha lossless). Budgets, spent in catalog order: 32 KiB a picture and
   2 MiB or 1024 pictures a library part; a picture over them, a source that does not decode or an
@@ -784,7 +784,7 @@ only the assets a given map uses. The messages and the network rules are in
   channel as `size_cap_bytes`) is refused with "The host's collections for this map are 310.0 MB,
   over the 256.0 MB limit, so they are not downloaded." and no question.
   `LibraryTransferConsent` holds every phase and word
-  (QUOTING, ASKING, RECEIVING, INSTALLING, DONE, SKIPPED, REFUSED, CANCELLED, FAILED). Every word
+  (QUOTING, ASKING, RECEIVING, INSTALLING, DONE, SKIPPED, REFUSED, CANCELED, FAILED). Every word
   that names the content goes through `LibraryNames` (the display word, `count_of` for plurals:
   "1 item", "4 items"), and `test_library_manager.gd` scans the transfer and cache files for a
   literal of the word and for "plants".
@@ -801,7 +801,7 @@ only the assets a given map uses. The messages and the network rules are in
 
 Owner decisions (2026-10-25): a collection received from a host is treated like ANY OTHER (it
 just works, can be switched off and removed, persists across sessions, and is only marked "From
-host" so it can be found for clearing); asking before every download is not the best behaviour,
+host" so it can be found for clearing); asking before every download is not the best behavior,
 so the game keeps a content-addressed local cache and asks once. `LibraryFromHost` is that cache.
 
 - **Storage format.** `user://libraries/<id>/` is the whole collection folder (the partial
@@ -859,7 +859,7 @@ so the game keeps a content-addressed local cache and asks once. `LibraryFromHos
   The detail card says "From host: <label>" and, for a partial copy, a "Partial copy" chip with
   "Holds only what the host's maps used." (the switch is live, Show in folder and Remove are
   there, "New biome from this" is not).
-- **Behaviour changes of 2026-10-25.** Removed: `LibraryReceivedStore` (and `promote`, `sweep_
+- **Behavior changes of 2026-10-25.** Removed: `LibraryReceivedStore` (and `promote`, `sweep_
   session`, `sweep_leftovers`), the `.received` source and its precedence rule, the Keep toast
   (`offer_keep`, `LibraryTransferChannel.keep`). A newer host version no longer overlays the
   player's own copy for the session: it is blocked as `older` and the player is told.
@@ -890,7 +890,7 @@ the biome designer ([biome_designer.md](biome_designer.md), step S8a; S9 follows
   and an on switch in two fixed columns (a library that fails shows the "Needs attention" pill in
   place of the switch; core and a developer override cannot be switched off; a library that needs
   a switched-off one fails and says so). The card at the right (`LibraryDetail`): heading,
-  version, author and licence, the origin and state chips (On, Off, Needs attention), the
+  version, author and license, the origin and state chips (On, Off, Needs attention), the
   description, the reasons first when it fails, Holds / Size / Needs (each dependency with its
   state: met, missing, outside its range, off, failing) / Link / Folder (with Copy path), the
   biomes as the pictures the New map dialog uses (a served library only), every warning the reader
@@ -946,7 +946,7 @@ the biome designer ([biome_designer.md](biome_designer.md), step S8a; S9 follows
      and settings, never programs." Install moves the folder to `<libraries>/<id>/`; a same-id
      library is replaced only on the explicit Replace (the primary reads "Replace v0.3.1" and the
      text puts both versions side by side), the old folder set aside until the new one is in and
-     put back if the move fails. A cancelled or closed card, and a leftover after a crash
+     put back if the move fails. A canceled or closed card, and a leftover after a crash
      (swept when the manager opens), leave the quarantine empty. `official` is never written by
      an import: it comes from where a library lives.
   5. Drops: `TitleScreen._on_files_dropped` sends a drop to the flow only when
@@ -988,9 +988,9 @@ The owner reviewed the manager (49 stories, UX-1 to UX-12, plantgen
   (it drew under it and left a ghost).
 - **Words** (UX-6): no dialog says "plants"; every phrase goes through `LibraryNames`
   (`mismatch_title`, `open_without`, `host_uses_title`, `remove_tail`, `count_of`, `license_text`,
-  `drop_hint`, `attention_summary`; `CATALOG_URL`, empty until the owner names a catalogue, hides
-  the "Find collections" button). "Built in" is the one term; core's licence is CC BY 4.0
-  (attribution, decided) and `license_text` shows it as written; a placeholder licence that begins
+  `drop_hint`, `attention_summary`; `CATALOG_URL`, empty until the owner names a catalog, hides
+  the "Find collections" button). "Built in" is the one term; core's license is CC BY 4.0
+  (attribution, decided) and `license_text` shows it as written; a placeholder license that begins
   "TBD" reads "Included with the game".
 - **The mismatch dialog** (UX-7): `LibraryMismatchDialog`: the link when the map's record (an
   optional `url` of a `libraries` entry, written from the library's own `url`) or the installed copy
@@ -1076,7 +1076,7 @@ The owner reviewed the manager (49 stories, UX-1 to UX-12, plantgen
   `user://_libmgr_inbox` (a zip of a folder, a newer alienworld, a hostile archive). The list, the
   card of core and of alienworld (description, Holds, Size, Needs met, Link, Folder, its biome as
   the New map picture), Verify's result, the install card of Beta Marsh (a zip of its folder,
-  author, licence, 3 assets, core ^1.0 met, the promise line), Beta Marsh installed and selected,
+  author, license, 3 assets, core ^1.0 met, the promise line), Beta Marsh installed and selected,
   alienworld switched off ("Off" in the row and the chip), the Replace card (v0.4.0 against
   0.3.1, "Replace v0.3.1"), the refusal of an archive holding a script and a `../` path (Close
   alone, nothing extracted), Remove's confirmation, the New map dialog with its footer link, the
@@ -1118,7 +1118,7 @@ The owner reviewed the manager (49 stories, UX-1 to UX-12, plantgen
   scratch palette root, GLB loading, a failing library changes nothing, the architecture
   rules), `test_library_row_parity.gd`, `test_surface_store.gd` (S3: the surface.json and PNG
   header checks and hostile files; the bake's formats against the editor import of the installed
-  `ash` surface, byte for byte for normal, ORM and height and by decoded colour for albedo; the
+  `ash` surface, byte for byte for normal, ORM and height and by decoded color for albedo; the
   cache hit on a second load, a cache of another engine ignored and replaced, damaged caches
   refused; hostile reader and compiler inputs; the registry serving a fixture library's surfaces
   to `GroundPalette`, `GroundLayerArrays` and the label; the bindings' defaults against the
@@ -1249,7 +1249,7 @@ The fix is at the root, not only a guard:
 
 - **`LibraryPaths`** (`utils/library/library_paths.gd`) is the only thing that turns a configured
   string into a folder the library code may touch. `resolve(path)` returns `{ok, path, error}`:
-  an ABSOLUTE, normalised path strictly inside the user data folder (`user://`), else an error.
+  an ABSOLUTE, normalized path strictly inside the user data folder (`user://`), else an error.
   Empty, whitespace, relative, `res://`, any `..` segment, a bare drive or root, the user data
   folder itself, its parents, the project folder or a parent of it: all refused. The named roots
   `libraries()` (`LibraryRegistry.user_root`), `incoming()` (`<libraries>/.incoming` or the test
@@ -1434,7 +1434,7 @@ bytes) to skip it; `settings.cfg` `[foliage]` keys are dead and left in the user
   `assert_push_error`); a typed `Array[int]` cannot be assigned a ternary of two array literals.
   `tools/compile_library_cli.gd` prints "Identifier not found: UIManager" noise under `--script`
   (no autoloads) but works: PaletteLibrary alone already does it, it is not new.
-- 2026-10-25: step S12c: the `water_dist` axis (metres to the nearest water, 0 to 64, derived
+- 2026-10-25: step S12c: the `water_dist` axis (meters to the nearest water, 0 to 64, derived
   distance grid cached by the stored dressing's content) in GDScript and natively (`version()`
   `ttscatter 5 curves water`), rows byte-identical; `unsupported_axes` is now empty in
   `contract.json`, the designer's curve editor lists the axis; legacy rules and the golden
@@ -1454,7 +1454,7 @@ bytes) to skip it; `settings.cfg` `[foliage]` keys are dead and left in the user
   and `lib://` convention; `LibraryBindings` replaces the fire, crossing, paint, water and
   default-biome constants with fallbacks equal to them. Findings: ORM must bake from sRGB or RGB
   channels (GENERIC picks RG for an ORM with no blue, format 21 instead of the import's 17);
-  albedo differs from the import in a few block bytes but not in decoded colour.
+  albedo differs from the import in a few block bytes but not in decoded color.
 - 2026-10-24: step S2: `palette_library.gd` (1000 lines, the lint cap) split into
   `PaletteFields`, `PaletteSurfaces`, `PaletteValidator`, `PaletteAssetFiles` (320 lines left,
   every public name kept); the rule whitelist keeps `role`, `habit`, `weight`;

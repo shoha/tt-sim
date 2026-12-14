@@ -18,7 +18,7 @@ func _init() -> void:
 	summary = "Lay paths, yards and rock."
 	icon = "brush"
 	brush_mode = PaintBrush
-	shortcut = KEY_K  # K for colour (C is the camera's reset)
+	shortcut = KEY_K  # K for color (C is the camera's reset)
 	contexts = AUTHORING | PLAY
 	# A hub (card terraform-p2-paint-path): Paint by hand, and the Path tool's drawn line.
 	tabs = [

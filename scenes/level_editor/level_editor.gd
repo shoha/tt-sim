@@ -26,7 +26,7 @@ var selected_placement_index: int = -1
 # Animation tweens for subdialogs
 var _popup_tween: Tween
 
-# Delegated undo/redo + autosave handler (initialised in _ready)
+# Delegated undo/redo + autosave handler (initialized in _ready)
 var _history: LevelEditorHistory
 
 ## Every asset of every installed pack, as {pack_id, asset_id, display_name}, sorted by name.

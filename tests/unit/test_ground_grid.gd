@@ -125,7 +125,7 @@ func test_the_grid_holds_the_derive_through_a_held_raise() -> void:
 
 
 ## The finished zone map's shore (channel a) at continuous sample `s`, read as the shader reads it
-## (bilinear, texel centres at integer samples).
+## (bilinear, texel centers at integer samples).
 func _finished_shore(zone: Image, s: Vector2) -> float:
 	var x0 := int(floor(s.x))
 	var z0 := int(floor(s.y))
@@ -216,13 +216,13 @@ func _grid_ranges() -> PackedVector2Array:
 	return ranges
 
 
-func test_wet_reach_marks_the_eight_neighbours_of_water() -> void:
+func test_wet_reach_marks_the_eight_neighbors_of_water() -> void:
 	var wet := PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0, 0])
 	wet[0] = 1
 	assert_eq(
 		GroundGrid.wet_reach(wet, 3),
 		PackedByteArray([1, 1, 0, 1, 1, 0, 0, 0, 0]),
-		"a corner tile's neighbours"
+		"a corner tile's neighbors"
 	)
 	assert_eq(GroundGrid.wet_reach(PackedByteArray([0, 0, 0, 0]), 2), PackedByteArray([0, 0, 0, 0]))
 

@@ -220,7 +220,7 @@ func test_the_core_palette_flags_every_crown_and_no_ground_litter() -> void:
 
 func test_the_core_palette_carries_the_tone_shade_floors() -> void:
 	# plantgen writes each leaf material's tt_foliage_shade (PlantMaterials.foliage_shade_floor,
-	# translated in linear light from the shade colour); the game profile tones one stem
+	# translated in linear light from the shade color); the game profile tones one stem
 	# differently per biome, so the floors differ between biomes. Recorded 2026-10-25 from the
 	# shipped core (three decimals).
 	var expected := {

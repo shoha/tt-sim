@@ -15,7 +15,7 @@ extends RefCounted
 ## The view is the one a player gets when the map opens for play, so a baked card reads like a
 ## saved one (play's and authoring's pictures are that camera's view): GameMap's scene camera
 ## (PLAY_CAMERA, PLAY_ZOOM), which OrbitView.activate takes as the orbit's home, its holder at
-## the world origin (the map's centre), pulled back along its view axis above the highest ground
+## the world origin (the map's center), pulled back along its view axis above the highest ground
 ## the way OrbitView keeps its near plane clear. A level has no saved camera, so there is no
 ## other opening view. The camera stands there before the map dresses, so everything that reads
 ## the camera while it builds (PainterTrees' distance tiers and growth order, PainterSurfaces'
@@ -66,9 +66,9 @@ class Table:
 
 
 ## The level's picture, or null when this process cannot render, the level has no map file
-## here, the build fails, or `cancelled` (func() -> bool) turns true while it waits; anything
+## here, the build fails, or `canceled` (func() -> bool) turns true while it waits; anything
 ## built is freed either way.
-static func render_async(level: LevelData, tree: SceneTree, cancelled: Callable) -> Image:
+static func render_async(level: LevelData, tree: SceneTree, canceled: Callable) -> Image:
 	if level == null or tree == null or not LevelThumbnail.can_render():
 		return null
 	var glb_path := ""
@@ -89,9 +89,9 @@ static func render_async(level: LevelData, tree: SceneTree, cancelled: Callable)
 	var loader := MapSourceLoader.new(tree)
 	loader.light_intensity_scale = level.light_intensity_scale
 	loader.foliage_overrides = level.foliage.to_dict()
-	loader.is_superseded = cancelled
+	loader.is_superseded = canceled
 	var root := await loader.load_async(glb_path, document_path)
-	if root == null or cancelled.call():
+	if root == null or canceled.call():
 		if root != null:
 			root.free()
 		_enter(&"", clock)
@@ -118,7 +118,7 @@ static func render_async(level: LevelData, tree: SceneTree, cancelled: Callable)
 	WaterGlbUtils.apply_water_settings(level.water.to_dict())
 	var image: Image = null
 	_enter(&"settle", clock)
-	if await _settled(tree, root, environment, cancelled):
+	if await _settled(tree, root, environment, canceled):
 		_enter(&"shoot", clock)
 		image = await _shoot(viewport, environment, ground.x)
 	_enter(&"", clock)
@@ -196,13 +196,13 @@ static func _ground_range(root: Node3D) -> Vector2:
 
 
 ## Waits for the furnished streets' cells, then for the dressed look (LevelThumbnail.dressed_async).
-## False when cancelled.
+## False when canceled.
 static func _settled(
-	tree: SceneTree, root: Node3D, environment: LevelEnvironmentManager, cancelled: Callable
+	tree: SceneTree, root: Node3D, environment: LevelEnvironmentManager, canceled: Callable
 ) -> bool:
-	if not await StructureLoadWait.wait_settlements_async(tree, root, cancelled):
+	if not await StructureLoadWait.wait_settlements_async(tree, root, canceled):
 		return false
-	var gone := func() -> bool: return cancelled.call() or not is_instance_valid(root)
+	var gone := func() -> bool: return canceled.call() or not is_instance_valid(root)
 	return await LevelThumbnail.dressed_async(tree, environment, gone)
 
 

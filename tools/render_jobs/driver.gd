@@ -459,8 +459,8 @@ func _framed(place: Callable) -> bool:
 	return result != "hold"
 
 
-## `look_at`: pans so the screen centre looks at world XZ `at`, or at a piece (RenderPieceAim
-## spec; "dx"/"dz" look that many metres off it, for a piece set near the screen's edge).
+## `look_at`: pans so the screen center looks at world XZ `at`, or at a piece (RenderPieceAim
+## spec; "dx"/"dz" look that many meters off it, for a piece set near the screen's edge).
 func _look_at(step: Dictionary) -> void:
 	var cc := gm().get_camera_controller()
 	var off: Vector2 = cc.call("_get_view_center_ground_offset")
@@ -619,7 +619,7 @@ func _stroke(step: Dictionary) -> bool:
 			_state.ctrl = bool(step.get("ctrl", false))
 		elif mode == "path":
 			# The Paint hub's Path tab (card terraform-p2-paint-path): the line is drawn along the
-			# points and lands on release, `width` metres wide (default 1.6), of `surface` (picked as
+			# points and lands on release, `width` meters wide (default 1.6), of `surface` (picked as
 			# its Paint tile is; absent: the Paint tab's pick). Ctrl at the press erases paths.
 			if step.has("surface"):
 				c.call("_on_paint_selected", String(step.surface))

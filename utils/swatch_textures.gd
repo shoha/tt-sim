@@ -3,10 +3,10 @@ extends RefCounted
 
 ## Small textures that show what a choice does: a sky preset's tile and preview
 ## (the shipped PNGs for HDRI skies, painted gradients otherwise), a lighting
-## preset's background colour over its ambient colour, and a water palette's
+## preset's background color over its ambient color, and a water palette's
 ## lit shallows shading a little deeper for the respective preset pickers.
 ## Loaded or painted once per name and cached for the process; unknown names
-## paint a neutral grey.
+## paint a neutral gray.
 
 ## A sky tile's picture: a 2:1 strip of sky down to the horizon, no ground, at twice the size it
 ## shows at Interface 100% so it stays crisp at 200% (tools/curate_skies.gd bakes the HDRI ones).
@@ -20,7 +20,7 @@ const WATER_SWATCH_SIZE := 24
 const FALLBACK := Color(0.3, 0.3, 0.3)
 ## Each water palette's tile, top to bottom: the water as it reads on the table in daylight over
 ## the shallows, then a little deeper. Tile only, the in-play palette is unchanged: drawn from the
-## palette's deep and shallows colours, five of the six tiles read near-black (Lake ran 1,6,8 to
+## palette's deep and shallows colors, five of the six tiles read near-black (Lake ran 1,6,8 to
 ## 8,24,21 under the Tile's ink tint, ui-play-polish r10), and River's olive shallows did not read
 ## as a river. Each matches its word: Lagoon bright turquoise, Lake blue, River clear blue-green,
 ## Swamp murky olive, Ocean deep saturated blue, Glacial pale icy teal.
@@ -36,7 +36,7 @@ const WATER_TILE_COLORS := {
 ## 4 px on screen (PaintedThemeKit.PICTURE_INSET), and the 128 px pictures draw about 52 px wide in
 ## the Sky and Water tiles. No square corner inside a rounded tile (UI_TASTE 2026-12-02).
 const TILE_PICTURE_RADIUS := 10.0
-## The Water card's colourway pictures' sandy bank (board item 121, the shore treatment): a warm
+## The Water card's colorway pictures' sandy bank (board item 121, the shore treatment): a warm
 ## ochre a step deeper than the card's paper, so the rounded corner it fills keeps its edge (the
 ## paler 224,204,158 melted into the paper, ui-play-polish-3 r2 P3-a). The pond-on-paper
 ## treatment is gone: its ovals read as eyes (UI_TASTE 2026-12-02, no faces).
@@ -47,8 +47,8 @@ static var _cache: Dictionary = {}
 
 
 ## A sky tile's picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT): the shipped tile PNG for an HDRI sky,
-## else the painted gradient from the top colour down to the horizon colour, sky only (a preset's
-## tile_top_color and tile_horizon_color, when it has them, override its in-play colours here).
+## else the painted gradient from the top color down to the horizon color, sky only (a preset's
+## tile_top_color and tile_horizon_color, when it has them, override its in-play colors here).
 static func sky_gradient(preset_name: String) -> Texture2D:
 	return _sky_texture(
 		"sky:", preset_name, "tile", SKY_TILE_WIDTH, SKY_TILE_HEIGHT, SKY_TILE_HEIGHT
@@ -77,7 +77,7 @@ static func sky_preview_picture(preset_name: String) -> Texture2D:
 	return _cache[key]
 
 
-## A Look preset's 16 px swatch (its background over its ambient colour) for the Look dropdown,
+## A Look preset's 16 px swatch (its background over its ambient color) for the Look dropdown,
 ## corners rounded to `radius` (SWATCH_RADIUS: soft, nested in the field's corners; 0: square).
 static func preset_swatch(preset_name: String, radius: float = SWATCH_RADIUS) -> ImageTexture:
 	var key := "preset:%s:%s" % [preset_name, radius]
@@ -127,8 +127,8 @@ static func sky_tile(preset_name: String) -> Texture2D:
 	return _cache[key]
 
 
-## A water colourway's tile picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT, corners rounded), cached per
-## name: the water itself in that colourway, never a glyph for water (board item 121). The lit
+## A water colorway's tile picture (SKY_TILE_WIDTH x SKY_TILE_HEIGHT, corners rounded), cached per
+## name: the water itself in that colorway, never a glyph for water (board item 121). The lit
 ## shallows at a sandy bank in the lower left with a line of foam along it, deepening away from
 ## it, and one soft glint of sky.
 static func water_tile(palette_name: String) -> ImageTexture:
@@ -196,10 +196,10 @@ static func _water_at(reach: float, shallows: Color, deep: Color, span: float) -
 	return water.lerp(FOAM, foam)
 
 
-## A water tile's two colours, opaque: the top (the water lit in daylight over the shallows) and the
+## A water tile's two colors, opaque: the top (the water lit in daylight over the shallows) and the
 ## foot (a little deeper). A palette without painted WATER_TILE_COLORS shades from its shallows
-## colour a third of the way to its deep colour (the palette alphas are shader blend weights, not
-## something to show in a tile); an unknown name is the neutral grey.
+## color a third of the way to its deep color (the palette alphas are shader blend weights, not
+## something to show in a tile); an unknown name is the neutral gray.
 static func water_tile_colors(palette_name: String) -> Array[Color]:
 	var ends: Array[Color] = []
 	if WATER_TILE_COLORS.has(palette_name):
@@ -216,10 +216,10 @@ static func water_tile_colors(palette_name: String) -> Array[Color]:
 
 ## A `size` x `size` tile of a palette image (a biome thumbnail, or a ground surface's
 ## albedo for "bare ground" and the Paint swatches), `relative_path` being relative to the
-## palette root, centre-cropped square and scaled down once. A library surface's map is its
+## palette root, center-cropped square and scaled down once. A library surface's map is its
 ## decoded file (SurfaceStore.picture_image), never a bake: a swatch neither waits for nor
 ## queues the 200 ms compression a cold albedo costs (card coldopen). A missing image paints the
-## neutral grey.
+## neutral gray.
 static func palette_thumbnail(
 	relative_path: String, size: int, root: String = PaletteLibrary.DEFAULT_ROOT
 ) -> Texture2D:
@@ -238,13 +238,13 @@ static func _palette_key(relative_path: String, size: int, root: String) -> Stri
 	return "palette:%s:%s:%d" % [root, relative_path, size]
 
 
-## `image` (uncompressed) centre-cropped square and scaled to `size` px (Lanczos), or the neutral
-## grey when it is null or empty. Pure: workers call it.
+## `image` (uncompressed) center-cropped square and scaled to `size` px (Lanczos), or the neutral
+## gray when it is null or empty. Pure: workers call it.
 static func square_tile(image: Image, size: int) -> Image:
 	if image == null or image.is_empty():
-		var grey := Image.create(size, size, false, Image.FORMAT_RGBA8)
-		grey.fill(FALLBACK)
-		return grey
+		var gray := Image.create(size, size, false, Image.FORMAT_RGBA8)
+		gray.fill(FALLBACK)
+		return gray
 	var side := mini(image.get_width(), image.get_height())
 	var offset := Vector2i(image.get_width() - side, image.get_height() - side) / 2
 	var tile := image.get_region(Rect2i(offset, Vector2i(side, side)))

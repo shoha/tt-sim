@@ -3,8 +3,8 @@ extends VBoxContainer
 
 ## The ground look editor of the biome designer (step S9), shown in place of the rule inspector
 ## when the ground strip's Look... is pressed. One row per field of DesignerLookFields, in the
-## contract's groups: sliders for numbers, three sliders for a triple, a colour picker for a
-## colour, and the zone colours as a short list. An edit goes to the model (DesignerLookEdits) and
+## contract's groups: sliders for numbers, three sliders for a triple, a color picker for a
+## color, and the zone colors as a short list. An edit goes to the model (DesignerLookEdits) and
 ## from there to the map: the session lays the draft over the palette and bakes the ground look
 ## again in place (GroundLookBake, one GPU pass), so the proving ground follows the slider. A field
 ## that differs from the library's is marked; right-click its label to put it back. The words under
@@ -19,7 +19,7 @@ const MAX_NOTE := (
 	+ "rest with the plain ground. This proving ground uses %d."
 )
 const NO_LOOK := (
-	"This biome has no ground look: its ground is drawn plain, with the surface's own colour."
+	"This biome has no ground look: its ground is drawn plain, with the surface's own color."
 )
 const NEEDS_BASE := "Add a look for every season first; a season then changes parts of it."
 const SWATCH_SIZE := Vector2(64.0, 30.0)
@@ -99,7 +99,7 @@ func _ready() -> void:
 	_sync()
 
 
-## A colour row's swatch, big enough to read the colour (the theme's button style leaves a
+## A color row's swatch, big enough to read the color (the theme's button style leaves a
 ## small one no room).
 func _show_swatch(row: PropertyRow, color: Color) -> void:
 	row.set_color_no_signal(color)
@@ -130,15 +130,15 @@ func _build_group(group: Dictionary) -> Foldout:
 				made.append(_color_row(section, group_id, field, "Row_%s_%s" % [group_id, key], -1))
 			"colors":
 				_colors_box = VBoxContainer.new()
-				_colors_box.name = "ZoneColours"
+				_colors_box.name = "ZoneColors"
 				section.add_child(_colors_box)
 				var buttons := HBoxContainer.new()
-				buttons.name = "ColourButtons"
-				_color_add = DesignerRows.chip("AddColour", "+ colour", "Add a fourth zone colour.")
+				buttons.name = "ColorButtons"
+				_color_add = DesignerRows.chip("AddColor", "+ color", "Add a fourth zone color.")
 				_color_add.pressed.connect(_on_add_color)
 				buttons.add_child(_color_add)
 				_color_remove = DesignerRows.chip(
-					"RemoveColour", "- colour", "Remove the last zone colour (three stay)."
+					"RemoveColor", "- color", "Remove the last zone color (three stay)."
 				)
 				_color_remove.pressed.connect(
 					func() -> void:
@@ -256,7 +256,7 @@ func _mark(row: PropertyRow, changed: bool, field: Dictionary, problem: String) 
 	row.tooltip_text = tip
 
 
-## The zone colour rows, one per colour the look has.
+## The zone color rows, one per color the look has.
 func _sync_colors(season: String) -> void:
 	var colors: Array = DesignerLookEdits.value(session.model, season, "zones", "colors_linear")
 	var field := DesignerLookFields.spec("zones", "colors_linear")
@@ -267,7 +267,7 @@ func _sync_colors(season: String) -> void:
 		extra.queue_free()
 	while _colors_box.get_child_count() < colors.size():
 		var index := _colors_box.get_child_count()
-		_color_row(_colors_box, "zones", field, "Colour_%d" % index, index)
+		_color_row(_colors_box, "zones", field, "Color_%d" % index, index)
 	for i in colors.size():
 		var row := _colors_box.get_child(i) as PropertyRow
 		_show_swatch(row, DesignerLookEdits.display_color(colors[i]))

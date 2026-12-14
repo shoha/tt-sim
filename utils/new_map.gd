@@ -6,7 +6,7 @@ extends RefCounted
 ## files); the palette is read, never written.
 ##
 ## Starting cover. A starting biome does two things. It sets the base ground surface (the
-## biome's ground_surface, so a forest starts on forest floor, not grey), and it paints the
+## biome's ground_surface, so a forest starts on forest floor, not gray), and it paints the
 ## biome's masks with a gentle, uneven cover so the map opens already looking like a place:
 ## denser groves toward the edges, an open glade in the middle where a battle happens, and
 ## noise-shaped copses and clearings between, never a uniform carpet. The painted density is
@@ -34,16 +34,16 @@ const BARE_BIOME := ""
 ## Name of a map created in authoring until the author names it.
 const DEFAULT_NAME := "Untitled map"
 
-## Starting cover: painted density at the centre and at the edge (0..1), how far noise may
-## move it either way, the noise feature size in metres (about the size of a copse at the
+## Starting cover: painted density at the center and at the edge (0..1), how far noise may
+## move it either way, the noise feature size in meters (about the size of a copse at the
 ## game camera), and the density below which a sample is left unpainted (a real clearing).
-const COVER_CENTRE_DENSITY := 0.14
+const COVER_CENTER_DENSITY := 0.14
 const COVER_EDGE_DENSITY := 0.6
 const COVER_NOISE_AMPLITUDE := 0.32
 const COVER_FEATURE_M := 12.0
 const COVER_MIN_DENSITY := 0.05
 ## Where the edge groves begin and reach full density, as a fraction of the way from the
-## centre to the edge (a rounded-square distance, so corners are not favoured).
+## center to the edge (a rounded-square distance, so corners are not favored).
 const COVER_GLADE_RADIUS := 0.35
 const COVER_EDGE_RADIUS := 0.95
 ## A line glade's near bank (glade_density) counts whole once its direction from the line has
@@ -110,7 +110,7 @@ static func is_big(width_ft: int, depth_ft: int = 0) -> bool:
 ## the starting cover is painted into its masks; with BARE_BIOME (or a biome the palette
 ## lacks) it is BARE_SURFACE and unpainted. With a `landform` other than
 ## StartingLandform.FLAT the recipe shapes the document first (heights, carved water, a
-## crossing, from the seed) and the glade is centred on its stage. The thin cover and the edge
+## crossing, from the seed) and the glade is centered on its stage. The thin cover and the edge
 ## band are then greened (LandformPlacement.paint_sparse). With `prims` (the terraforming
 ## switch on: LandformPrims' script, any landform, Flat included) the recipe's shape becomes a
 ## terrain section and the heights and water are its derive's (LandformPrims.apply), before the
@@ -219,12 +219,12 @@ static func opening_status(spec: Dictionary) -> String:
 
 
 ## Paints `biome_id` over the whole document with the starting cover (see the header),
-## replacing any biome masks it had. The glade is centred on `centre` (map XZ metres; a
+## replacing any biome masks it had. The glade is centered on `center` (map XZ meters; a
 ## landform's stage): the groves still grow toward the map's edges, so a stage near one
 ## side simply shifts the glade there. A landform may shape the glade instead (`glade`, the
 ## recipe's {"line": PackedVector2Array, "half_width", "rise", and optionally "near",
 ## "near_open", "near_edge"}; P5-7, the Valley's floor): the glade is then the ground within
-## `half_width` of the line, the groves come back over the next `rise` metres, and the bank
+## `half_width` of the line, the groves come back over the next `rise` meters, and the bank
 ## facing the camera stays thinner (glade_density). `clearings` ([{"at", "radius"}], a big
 ## or long map's meadows and tarn shores, LandformGrowth) open more ground
 ## (clearing_density). On a map with room (LandformGrowth.room) the copses and clearings of
@@ -234,7 +234,7 @@ static func opening_status(spec: Dictionary) -> String:
 static func paint_starting_cover(
 	doc: MapDocument,
 	biome_id: String,
-	centre: Vector2 = Vector2.ZERO,
+	center: Vector2 = Vector2.ZERO,
 	glade: Dictionary = {},
 	clearings: Array = [],
 	wood: Dictionary = {}
@@ -259,7 +259,7 @@ static func paint_starting_cover(
 			var value := (
 				glade_density(world, glade, noise_value)
 				if line.size() >= 2
-				else starting_density(world - centre, half, noise_value)
+				else starting_density(world - center, half, noise_value)
 			)
 			if not clearings.is_empty():
 				value = clearing_density(world, clearings, value, noise_value)
@@ -282,13 +282,13 @@ static func paint_starting_cover(
 static func starting_density(world: Vector2, half: Vector2, noise_value: float) -> float:
 	var u := absf(world.x) / maxf(half.x, 0.001)
 	var v := absf(world.y) / maxf(half.y, 0.001)
-	# Rounded-square distance from the centre: 0 at the centre, 1 at an edge midpoint.
+	# Rounded-square distance from the center: 0 at the center, 1 at an edge midpoint.
 	var reach := pow(pow(u, 4.0) + pow(v, 4.0), 0.25)
 	return _cover_value(smoothstep(COVER_GLADE_RADIUS, COVER_EDGE_RADIUS, reach), noise_value)
 
 
-## The starting cover density (0..1) of a line glade (P5-7) at `distance` metres from its
-## line: the glade's density within `half_width`, rising over the next `rise` metres to
+## The starting cover density (0..1) of a line glade (P5-7) at `distance` meters from its
+## line: the glade's density within `half_width`, rising over the next `rise` meters to
 ## `edge_max` of the way to the groves' density (1: the groves'), plus the cover noise
 ## (-1..1). Pure.
 static func line_density(
@@ -301,7 +301,7 @@ static func line_density(
 ## The starting cover density (0..1) at map point `world` under a line glade `glade` (the
 ## recipe's {"line", "half_width", "rise"}, optionally "near", "near_open", "near_cap" and
 ## "near_edge"), given the cover noise there. On the bank facing `near` (the direction toward
-## the camera, StartingLandform.NEAR) the glade reaches `near_open` metres further, that band
+## the camera, StartingLandform.NEAR) the glade reaches `near_open` meters further, that band
 ## held at most at `near_cap` whatever the noise, and the groves beyond come back only to
 ## `near_edge` of their density, each in proportion to how squarely the bank
 ## faces `near` (fully from GLADE_NEAR_FULL_DOT on, so a bank 45 degrees off the camera
@@ -344,7 +344,7 @@ static func clearing_density(
 		var radius := maxf(float(clearing.radius), 1e-3)
 		var reach := world.distance_to(clearing.at) / radius + noise_value * CLEARING_WARP
 		var open := lerpf(
-			COVER_CENTRE_DENSITY * CLEARING_OPEN_SHARE, 1.0, smoothstep(CLEARING_INNER, 1.0, reach)
+			COVER_CENTER_DENSITY * CLEARING_OPEN_SHARE, 1.0, smoothstep(CLEARING_INNER, 1.0, reach)
 		)
 		value = minf(value, open)
 	return value if value >= COVER_MIN_DENSITY else 0.0
@@ -358,7 +358,7 @@ static func edge_feather(world: Vector2, half: Vector2, width: float, wobble: fl
 	return smoothstep(0.0, width * (1.0 + EDGE_FEATHER_WOBBLE * wobble), inside)
 
 
-## The depth (metres) of the cover's edge feather on a map of half extent `half`.
+## The depth (meters) of the cover's edge feather on a map of half extent `half`.
 static func edge_feather_m(half: Vector2) -> float:
 	return clampf(
 		minf(half.x, half.y) * EDGE_FEATHER_SHARE, EDGE_FEATHER_MIN_M, EDGE_FEATHER_MAX_M
@@ -381,7 +381,7 @@ static func cover_noise(doc: MapDocument) -> FastNoiseLite:
 
 ## The cover density `value` at map point `world` (half extent `half`) under a landform's
 ## `wood` ({"density", optionally "side" and "lean"}; see WOOD_LEAN_SPAN): only the groves'
-## density over the glade's (COVER_CENTRE_DENSITY) is thinned, so an open wood still carries
+## density over the glade's (COVER_CENTER_DENSITY) is thinned, so an open wood still carries
 ## the glade's ground cover. Pure.
 static func wood_density(value: float, world: Vector2, half: Vector2, wood: Dictionary) -> float:
 	var keep := float(wood.get("density", 1.0))
@@ -390,14 +390,14 @@ static func wood_density(value: float, world: Vector2, half: Vector2, wood: Dict
 		var toward := world.dot(side) / maxf(minf(half.x, half.y), 1e-3)
 		var gather := smoothstep(-WOOD_LEAN_SPAN, WOOD_LEAN_SPAN, toward)
 		keep *= lerpf(1.0 - float(wood.get("lean", 0.0)), 1.0, gather)
-	var floor_value := minf(value, COVER_CENTRE_DENSITY)
+	var floor_value := minf(value, COVER_CENTER_DENSITY)
 	var out := lerpf(floor_value, value, clampf(keep, 0.0, 1.0))
 	return out if out >= COVER_MIN_DENSITY else 0.0
 
 
 ## The cover density for `edge` (0 the glade, 1 the groves) and the noise there.
 static func _cover_value(edge: float, noise_value: float) -> float:
-	var value := lerpf(COVER_CENTRE_DENSITY, COVER_EDGE_DENSITY, edge)
+	var value := lerpf(COVER_CENTER_DENSITY, COVER_EDGE_DENSITY, edge)
 	value += noise_value * COVER_NOISE_AMPLITUDE
 	value = clampf(value, 0.0, 1.0)
 	return value if value >= COVER_MIN_DENSITY else 0.0
@@ -414,7 +414,7 @@ static func _cover_noise(seed_value: int, feature_m: float = COVER_FEATURE_M) ->
 
 
 ## The empty dressing document for a Blender-made map whose geometry spans `local_bounds`
-## (in the map root's own frame, which is the document's frame). The document is centred
+## (in the map root's own frame, which is the document's frame). The document is centered
 ## on the origin like every map document, so it is made large enough to reach the farthest
 ## geometry on each axis, in whole even cells, within MapDocument's size limits. No base
 ## surface (the GLB brings its ground) and has_base_map set.
@@ -430,7 +430,7 @@ static func create_dressing(
 	return doc
 
 
-## The size in cells of the dressing document over geometry spanning `local_bounds`: centred
+## The size in cells of the dressing document over geometry spanning `local_bounds`: centered
 ## on the origin, reaching the farthest geometry on each axis, in whole even cells, within
 ## MapDocument's size limits. Pure.
 static func dressing_cells(

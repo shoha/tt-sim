@@ -11,7 +11,7 @@ extends GutTest
 
 ## Surfaces with every role the zone maps read (path, rock, shore, char, floor), so the corpus's
 ## paint and path slots move every channel.
-const SURFACES := ["path_dirt", "rock_grey", "sand", "ash_burnt", "forest_floor", "gravel_path"]
+const SURFACES := ["path_dirt", "rock_gray", "sand", "ash_burnt", "forest_floor", "gravel_path"]
 ## The digests the Painted stages add (TerraDerive.digests()).
 const PAINTED := ["SHB", "SHS", "SHG", "SHT", "SHD", "RF", "WD", "ZN", "ZC", "SKP", "SKN"]
 const TILE := 64
@@ -251,13 +251,13 @@ func test_the_wet_rows_on_the_corpus() -> void:
 	assert_gt(deep[0], 50, "the corpus has a bed under water")
 	assert_eq(deep[1], deep[0], "a bed under water, everywhere")
 	# A narrow strip at every low waterline (the shore strip row), the grass to the water where the
-	# bank rises within reach of it, and the broad apron coming and going a metre or two out (the
+	# bank rises within reach of it, and the broad apron coming and going a meter or two out (the
 	# bank's wander; round 3 of the card: no even ring, no sameness).
 	assert_gt(bank[0], 50, "the corpus has low banks")
 	assert_eq(bank[1], bank[0], "a sand strip at every low waterline")
 	assert_gt(raised[0], 10, "the corpus has banks that rise near the water")
 	assert_lt(raised[1], raised[0] * 0.6, "the grass reaches the water where the bank is high")
-	assert_gt(wide[0], 50, "the corpus has low ground a metre or two from the water")
+	assert_gt(wide[0], 50, "the corpus has low ground a meter or two from the water")
 	assert_gt(wide[1], wide[0] * 0.15, "the apron reaches out in places")
 	assert_lt(wide[1], wide[0] * 0.85, "and not all round")
 	assert_gt(high[0], 50, "the corpus has banks high above its water")

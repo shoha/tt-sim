@@ -59,7 +59,7 @@ script = ExtResource("2_animated_btn")
 layout_mode = 2
 theme_type_variation = &"Secondary"
 text = "Surprise me"
-tooltip_text = "A new avatar drawn from the kit's colour sets and stances"
+tooltip_text = "A new avatar drawn from the kit's color sets and stances"
 
 [node name="Body" type="HBoxContainer" parent="CenterContainer/PanelContainer/Content"]
 layout_mode = 2

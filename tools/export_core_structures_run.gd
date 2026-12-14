@@ -3,7 +3,7 @@ extends RefCounted
 ## The implementation of tools/export_core_structures.gd, which loads this script only once the
 ## autoloads exist (a `--script` main script compiles before they do, and every script that names
 ## one, `Wind` for instance, then fails to compile, StructureGeometry among them, with its static
-## initialisers never run: `textured` read false and nine houses pinned at ten times the triangles;
+## initializers never run: `textured` read false and nine houses pinned at ten times the triangles;
 ## docs/systems/structures.md "Determinism"). `run` takes the SceneTree to quit.
 ##
 ## Headless: writes the `structures/` kind of the core library (card S3): the starter recipes as
@@ -20,14 +20,14 @@ extends RefCounted
 ## pins.txt lines: `<id> <pipeline digest> <triangles> <procgen digest>`. The pipeline digest is
 ## StructureGeometry.digest_of (the surfaces split by material role, what a host reads), the
 ## procgen digest ProcgenBuildingCases.digest (procgen's raw surfaces). The footprint is a 6 by 4 m
-## rectangle centred on the origin of a flat 20 by 20 cell map, the seed 5, `textured` on, the
+## rectangle centered on the origin of a flat 20 by 20 cell map, the seed 5, `textured` on, the
 ## same inputs as tests/fixtures/structure_digests.txt.
 
 const PIN_SEED := 5
 ## The props' pins (one line per prop and draw seed), beside pins.txt, which keeps its lines for the
 ## placeable structures only.
 const PROP_PINS_FILE := "structures/prop_pins.txt"
-## The starters' default `wonk` (0..1) and the thatched cottages' `fringe` (metres).
+## The starters' default `wonk` (0..1) and the thatched cottages' `fringe` (meters).
 const HANDMADE_WONK := 0.7
 const THATCH_FRINGE_M := 0.35
 
@@ -626,7 +626,7 @@ const STARTERS: Array[Dictionary] = [
 		{
 			# A wide, tall dormer (width 1.5, wall 1.2 m): the 1.08 m default read as a slit.
 			"dormers": {"form": [["gable", 1]], "side": "front", "width": 1.5, "wall_height": 1.2},
-			# Warm creams: the shaded face of a pale grey plaster reads mauve (as the framed houses').
+			# Warm creams: the shaded face of a pale gray plaster reads mauve (as the framed houses').
 			"palette": {"wall": ["#EEDDB4", "#E9D4A6", "#F0E2BC"]},
 		},
 	},
@@ -849,7 +849,7 @@ const STARTERS: Array[Dictionary] = [
 		# `slit: true` makes a dark recess in a pale stone surround, ProcgenGlazing and
 		# ProcgenOpeningTrim): one rhythm for every face (owner verdict BK3, 2026-11-03): a slit in
 		# each bay, low ones (`slit_low`) on the ground floor and taller ones (`slit`) above, evenly
-		# spaced and centred on the bays; the door has a low slit each side, and the front's dressed
+		# spaced and centered on the bays; the door has a low slit each side, and the front's dressed
 		# arched windows keep their bays (the bays between them are slits instead of blank wall).
 		"style_patch":
 		{
@@ -932,7 +932,7 @@ const STARTERS: Array[Dictionary] = [
 		"family": "roundhouse",
 		"variant": "Rammed-earth ring, tiled roof",
 		# The style's browns (#6B5646 ...) made the roof ring one more brown on the brown wall; a
-		# dark grey-blue tile (the Hakka roofs) separates it (world_pins, 2026-10-30).
+		# dark gray-blue tile (the Hakka roofs) separates it (world_pins, 2026-10-30).
 		"style_patch": {"palette": {"roof": ["#7E858C", "#6E767E", "#8D9298"]}},
 	},
 	{
@@ -941,7 +941,7 @@ const STARTERS: Array[Dictionary] = [
 		"seed": 0,
 		"name": "Trullo",
 		"family": "roundhouse",
-		"variant": "White drum, grey stone cone",
+		"variant": "White drum, gray stone cone",
 	},
 	{
 		"id": "blackhouse",
@@ -1024,12 +1024,12 @@ const STARTERS: Array[Dictionary] = [
 		"name": "Dwarven gatehall",
 		"family": "fantasy",
 		"variant": "Dark stone, fat towers, bronze bands",
-		# The style's blue-greys (#585D68 to #767A80) render near black under the game's light; one
+		# The style's blue-grays (#585D68 to #767A80) render near black under the game's light; one
 		# step lighter keeps the bronze bands and the gate reading (look round 1, world_look).
 		"style_patch":
 		{
 			"stone_tone": "grey",
-			# The flat roof, deck and merlons are kind `stone` (modelled stone, drawn near black); as
+			# The flat roof, deck and merlons are kind `stone` (modeled stone, drawn near black); as
 			# slate they take the roof palette and the style roof light (world_pins, 2026-10-30).
 			"roof_kind": "slate",
 			"palette":
@@ -1474,7 +1474,7 @@ static func _serve_props(files: Dictionary, warnings: Array[String]) -> void:
 ## The ProcgenRecipes document of starter recipe `spec` (see STARTERS), with glazing, the ridge
 ## choice and the handmade look on (ProcgenRecipes.building's last three arguments; the named
 ## builders do not pass them). The handmade look is the starter set's default (2026-10-28 look
-## integration): `wonk` (default 0.7) for every starter, `fringe` (the ragged thatch edge, metres)
+## integration): `wonk` (default 0.7) for every starter, `fringe` (the ragged thatch edge, meters)
 ## only where the recipe names it, on the timber gable cottages.
 func _document_of(spec: Dictionary) -> PlantGraphDocument:
 	var trim: Array = []
@@ -1500,7 +1500,7 @@ func _document_of(spec: Dictionary) -> PlantGraphDocument:
 	return doc
 
 
-## What a round starter is made for: {"sides", "radius", "radius_min", "radius_max"} (metres), the
+## What a round starter is made for: {"sides", "radius", "radius_min", "radius_max"} (meters), the
 ## kind's ProcgenRecipesRound.info with the starter's own keys over it; {} for any other starter.
 static func _round_spec(starter: Dictionary) -> Dictionary:
 	if not starter.has("round"):

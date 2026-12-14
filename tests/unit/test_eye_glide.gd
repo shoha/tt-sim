@@ -60,7 +60,7 @@ func _run(seconds: float) -> void:
 # --- EyeGlideRig: pure maths ---
 
 
-func test_the_start_distance_is_the_hamlets_974_metres_at_two_degrees() -> void:
+func test_the_start_distance_is_the_hamlets_974_meters_at_two_degrees() -> void:
 	assert_almost_eq(EyeGlideRig.start_distance(34.0), 973.9, 0.3, "the probe's 974 m")
 	var d := EyeGlideRig.start_distance(34.0, 35.35)
 	assert_almost_eq(d, 53.4, 0.3, "the hamlet's home camera framed at its own distance")

@@ -89,7 +89,7 @@ static func summary_text(count: int, bytes: int, cap_bytes: int) -> String:
 	)
 
 
-## `text` with its first letter capitalised (the rest as it is).
+## `text` with its first letter capitalized (the rest as it is).
 static func _sentence(text: String) -> String:
 	return text.substr(0, 1).to_upper() + text.substr(1)
 

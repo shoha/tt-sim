@@ -9,7 +9,7 @@ extends PanelContainer
 ## px) from every edge of the parent where that fits, down to FLOOR (4 px) where it does not, never
 ## tangent to one (the owner's note on the rail, where the key letters sat on the pebbles'
 ## corners). A parent too small for the floor is a layout fault: the chip stays in its corner at
-## the floor and place_inside() reports it with push_error (UI mix card 2 round 3: centring it
+## the floor and place_inside() reports it with push_error (UI mix card 2 round 3: centering it
 ## instead put it across the parent's edges). It follows the parent's resizes.
 
 ## The room a placed chip keeps from each edge of its parent, and the least it may keep.

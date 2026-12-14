@@ -14,7 +14,7 @@ extends Button
 ## the whole text moves to the tooltip, so a long name never pushes the layout.
 ##
 ## Rules: setters are silent (no signal fires but the Button's own on a click); the words' and
-## the icon's colours follow the kind and `disabled` at draw time from roles, never literals.
+## the icon's colors follow the kind and `disabled` at draw time from roles, never literals.
 
 enum Kind { QUIET, PRIMARY, PICKED, GHOST, DESK }
 
@@ -108,7 +108,7 @@ const CAP := 0.70
 
 ## Words the pebble keeps room for, set in the strong face (a pebble whose words grow with its
 ## state: Save keeps "Save . Unsaved"'s width while saved, so the row beside it never moves at the
-## first edit). Shorter words stand centred in that room. "" for none.
+## first edit). Shorter words stand centered in that room. "" for none.
 @export var reserve: String = "":
 	set(value):
 		reserve = value
@@ -301,7 +301,7 @@ func _layout() -> void:
 		return
 	var mid := size.y * 0.5
 	var room := _words_room()
-	# Room past the words (a reserve, a min_width): the row stands centred in it, unless a chevron
+	# Room past the words (a reserve, a min_width): the row stands centered in it, unless a chevron
 	# ends it at the far side.
 	var slack := 0.0 if _chevron.visible else maxf(room - _words_width(), 0.0)
 	room -= slack

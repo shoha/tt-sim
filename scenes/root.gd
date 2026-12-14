@@ -654,7 +654,7 @@ func _on_level_loaded(_level_data: LevelData) -> void:
 
 ## Opens map building for `level` (null: a level made there). A level with a map opens at
 ## once (a GLB-only level as a dressing layer over its Blender map); otherwise the new-map
-## dialog asks for a size and starting biome first, and cancelling it changes nothing.
+## dialog asks for a size and starting biome first, and canceling it changes nothing.
 ## `return_to` (RETURN_TO_TITLE or RETURN_TO_EDITOR) is where leaving goes back to. `preset`
 ## is what the library's New map card chose (NewMapDialog.preset: size and seed).
 func request_authoring(level: LevelData, return_to: StringName, preset := {}) -> void:

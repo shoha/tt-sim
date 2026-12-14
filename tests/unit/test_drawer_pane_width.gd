@@ -4,7 +4,7 @@ extends GutTest
 ## every Visuals pane and every authoring tool pane, Advanced foldouts open, ends on the edge
 ## the drawer's margin sets, the same edge as the rows pinned above or below the panes (the
 ## authoring map name). Round 1 of the 2026-10-10 UI fixes found the Sky pane 11 px past the
-## edge its neighbours keep (its Look dropdown's longest preset widened everything), and the
+## edge its neighbors keep (its Look dropdown's longest preset widened everything), and the
 ## authoring panes 7 px short of the name field above them (a gutter kept for the scroll bar,
 ## which now lies over the content's margin instead).
 

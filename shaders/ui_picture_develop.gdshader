@@ -5,9 +5,9 @@ shader_type canvas_item;
 // paper, at 1 it is the picture as ui_card_thumb shows it.
 //
 // style 0, the photograph: the print's darks come up first out of the paper as soft warm sepia
-// shapes, then its mid-tones and lights in their own pale colour, soft at first and sharpening;
-// the darks' colour and the full saturation come last. Every step is the picture pushed toward the warm paper, never toward grey: lightness
-// falls from the paper's to the picture's own, and the paper's veil lifts as the colour comes.
+// shapes, then its mid-tones and lights in their own pale color, soft at first and sharpening;
+// the darks' color and the full saturation come last. Every step is the picture pushed toward the warm paper, never toward gray: lightness
+// falls from the paper's to the picture's own, and the paper's veil lifts as the color comes.
 // style 1, the tray: the paper ahead of a calm diagonal wipe of developer stays blank; the front
 // is a narrow wet sheen with a slightly darker, warmer band just behind it where the developer
 // soaks in, and the print develops behind it the same way, ending crisp. Neither reads TIME, so
@@ -41,19 +41,19 @@ vec3 print_at(vec3 img, float p) {
 	// luma range so its shadows lead its meadows. Every pixel is in by p 0.92.
 	float start = smoothstep(0.15, 0.7, l) * 0.5;
 	float density = smoothstep(start, start + 0.42, p);
-	float colour = smoothstep(0.42, 1.0, p);
+	float color = smoothstep(0.42, 1.0, p);
 	// The first image of the darks: their own values in warm sepia. The mid-tones and lights
 	// come up in their own hues from the start, their chroma rising with their value, since
-	// sepia under a green mid-tone passes through khaki-olive on its way to the colour.
+	// sepia under a green mid-tone passes through khaki-olive on its way to the color.
 	vec3 toned = min(vec3(l) * sepia_tint, vec3(1.0));
-	float own = mix(colour, 1.0, smoothstep(0.18, 0.34, l));
-	// Its colours arrive a little richer than they rest, so the turn from sepia to the picture's
+	float own = mix(color, 1.0, smoothstep(0.18, 0.34, l));
+	// Its colors arrive a little richer than they rest, so the turn from sepia to the picture's
 	// own hues stays clear rather than dulling on the way, then settle.
-	vec3 rich = clamp(vec3(l) + (img - vec3(l)) * (1.0 + 0.5 * (1.0 - colour)), 0.0, 1.0);
+	vec3 rich = clamp(vec3(l) + (img - vec3(l)) * (1.0 + 0.5 * (1.0 - color)), 0.0, 1.0);
 	vec3 print = mix(toned, rich, own);
 	// The sepia stage keeps a veil of paper over it, so it stays light; the veil lifts as the
-	// colour comes.
-	float veil = mix(0.55, 1.0, colour * colour);
+	// color comes.
+	float veil = mix(0.55, 1.0, color * color);
 	return mix(paper, print, density * veil);
 }
 

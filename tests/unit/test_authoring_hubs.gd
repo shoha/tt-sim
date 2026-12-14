@@ -466,7 +466,7 @@ func test_leave_is_set_apart_from_save_by_a_gap() -> void:
 	var step := leave.get_global_rect().position.x - save.get_global_rect().end.x
 	var redo := pill.button(AuthoringChrome.ACTION_REDO)
 	var plain := save.get_global_rect().position.x - redo.get_global_rect().end.x
-	assert_gte(step, AuthoringActions.LEAVE_GAP, "a wide step, not a neighbour, before Leave")
+	assert_gte(step, AuthoringActions.LEAVE_GAP, "a wide step, not a neighbor, before Leave")
 	assert_gt(step, plain + 1.0, "wider than the step between the other pebbles")
 	assert_not_null(pill.find_child("LeaveGap", true, false), "the step is its own spacer")
 	assert_eq((leave as Pebble).words, AuthoringChrome.LEAVE_WORD, "the word Leave")
@@ -603,7 +603,7 @@ func _assert_corner_clear(canvas: Vector2, choice: int) -> void:
 ## pressed Paint while Paint was open, which closes the card (the rail's toggle). At 1280x720 and
 ## 1920x1080, Interface Auto, 100, 125 and 150, the Paint, Place and Water cards show, tall enough
 ## for their choices, inside the window and clear of the rail, the action pebbles and the compass,
-## and the board's free span (where the hint chip centres) starts past them.
+## and the board's free span (where the hint chip centers) starts past them.
 func test_the_card_shows_at_every_interface_size() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
 		for choice: int in [InterfaceSize.AUTO, 100, 125, 150]:
@@ -640,7 +640,7 @@ func test_the_card_shows_at_every_interface_size() -> void:
 ## Round 2's captures at 1280x720: every word on the rail stood right of its disc (the drawer fills
 ## its rail before the rail enters the tree), and Redo seemed covered by Save. At 1280x720 and
 ## 1920x1080 and the Interface sizes Auto, 100 and 150, with Save saved and unsaved: each word is
-## centred under its disc within 1 px and inside the rail, and no action pebble overlaps another or
+## centered under its disc within 1 px and inside the rail, and no action pebble overlaps another or
 ## is narrower than its words and padding.
 func test_the_rail_words_and_action_pebbles_fit_at_every_size() -> void:
 	for window: Vector2 in [Vector2(1280, 720), Vector2(1920, 1080)]:
@@ -756,7 +756,7 @@ func test_the_basics_fit_above_the_fold_of_every_pane_at_720p() -> void:
 
 
 ## The global y of the foot of the pane's basics: its size row (when it has one) and the first
-## row of its picker, which may be a long catalogue that scrolls (Paint's surfaces, the buildings).
+## row of its picker, which may be a long catalog that scrolls (Paint's surfaces, the buildings).
 func _basics_bottom(pane: Control) -> float:
 	var bottom := 0.0
 	for row: Node in pane.find_children("*", "PropertyRow", true, false):

@@ -311,7 +311,7 @@ static func _park(base: Node, title: TitleScreen) -> String:
 
 static func _paths() -> void:
 	DirAccess.make_dir_recursive_absolute(PROBE_ROOT + "levels/")
-	DirAccess.make_dir_recursive_absolute(PROBE_ROOT + "blender/harbour/")
+	DirAccess.make_dir_recursive_absolute(PROBE_ROOT + "blender/harbor/")
 	if not LevelManager.levels_dir.begins_with(PROBE_ROOT):
 		Engine.set_meta(&"library_probe_paths", [LevelManager.levels_dir, ImportSources.path])
 	LevelManager.levels_dir = PROBE_ROOT + "levels/"
@@ -324,7 +324,7 @@ static func _fixture() -> GDScript:
 
 static func _import(title: TitleScreen) -> String:
 	_paths()
-	var path := PROBE_ROOT + "blender/harbour/map.glb"
+	var path := PROBE_ROOT + "blender/harbor/map.glb"
 	var err: Error = _fixture().call("write_map", path, Vector2(45.72, 30.48), 2.0)
 	var panel := title.imports.check_import(path)
 	if panel == null:
@@ -337,9 +337,9 @@ static func _import(title: TitleScreen) -> String:
 
 static func _replace(title: TitleScreen) -> String:
 	_paths()
-	var source := PROBE_ROOT + "blender/harbour/map.glb"
+	var source := PROBE_ROOT + "blender/harbor/map.glb"
 	_fixture().call("write_map", source, Vector2(40.0, 40.0))
-	var made := MapImport.write_import(source, "Harbour")
+	var made := MapImport.write_import(source, "Harbor")
 	if not made.ok:
 		return "no level: %s" % made.error
 	var folder := String(made.folder)
@@ -355,7 +355,7 @@ static func _replace(title: TitleScreen) -> String:
 	LevelManager.save_level_folder(level, folder)
 	LevelManager.current_level = null
 	LevelManager.current_level_path = ""
-	var smaller := PROBE_ROOT + "blender/harbour/harbour_v2.glb"
+	var smaller := PROBE_ROOT + "blender/harbor/harbor_v2.glb"
 	_fixture().call("write_map", smaller, Vector2(30.0, 30.0))
 	var panel := title.imports.drop(PackedStringArray([smaller]), folder)
 	if panel == null:

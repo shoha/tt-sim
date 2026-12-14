@@ -25,7 +25,7 @@ the rules the code keeps. The library it edits: [library.md](library.md).
 | `utils/library/designer/designer_catalog.gd`, `designer_slots.gd`, `designer_budget.gd`, `designer_picking.gd` | `DesignerCatalog`, `DesignerSlots`, `DesignerBudget`, `DesignerPicking` | (pure) The picker's groups and filters; the slot groups, role words and the role a new rule starts as; the budget estimate; which plant is under the pointer |
 | `utils/library/biome_seasons.gd` | `BiomeSeasons` | (S9, pure) A biome-def as ONE season sees it (`effective`): the season's `overrides` and the rules' own `seasons` laid over it, the biome's density scale applied; the validators' lines for them (`check`); `BiomeCompiler` calls it per season |
 | `utils/library/designer/designer_season_edits.gd` | `DesignerSeasonEdits` | (S9, pure) The season commands: add, remove, seed; a season's ground, ground look and density scale; a rule's change in a season and its presence; clear; the counts the panels show |
-| `utils/library/designer/designer_look_edits.gd`, `designer_look_fields.gd` | `DesignerLookEdits`, `DesignerLookFields` | (S9, pure) The ground look editor's model (a field of the biome's look or of a season's override, the library's value, reset, zone colours in linear light, the words about a field) and the table of the rows it offers |
+| `utils/library/designer/designer_look_edits.gd`, `designer_look_fields.gd` | `DesignerLookEdits`, `DesignerLookFields` | (S9, pure) The ground look editor's model (a field of the biome's look or of a season's override, the library's value, reset, zone colors in linear light, the words about a field) and the table of the rows it offers |
 | `utils/library/designer/designer_locks.gd` | `DesignerLocks` | (S9, pure) Lock commands and words: lock a rule or the biome, `state` (locked, stale query, stale catalog), `refresh`, `summary` |
 | `utils/library/designer/designer_split.gd`, `designer_reference.gd`, `designer_focus.gd` | `DesignerSplit`, `DesignerReference`, `DesignerFocus` | (S9) The A/B painting of one document (which samples belong to the draft, the cells a divider move crosses), what the draft can be compared with (the saved version compiled under its own runtime id, a sibling season, another biome), and "show only this rule" (hides scatter nodes) |
 | `utils/library/designer/library_writer.gd` | `LibraryWriter` | The files the designer writes: `biomes/<id>.json`, the lock file, a new user collection that depends on its source (`create_collection`, `rebase_biome`) |
@@ -78,7 +78,7 @@ the rules the code keeps. The library it edits: [library.md](library.md).
   catalog, the biome-def with every `ref` and `pin` prefixed `<source id>:`, the source's own surfaces
   named `lib://<source id>/<name>` and `surfaces: library`, and a dependency on the source
   (`^major.minor`). The copy's plants stay in the source's folder (S4's dependency mechanism).
-- **The asset query** (`LibraryQuery`, design doc 2.6.3; `ref` behaviour unchanged byte for byte, the nine
+- **The asset query** (`LibraryQuery`, design doc 2.6.3; `ref` behavior unchanged byte for byte, the nine
   biomes' rows still equal the package route's):
   1. Candidates are the entries of the library and of its declared dependencies (a dependency's entry
      takes the local id `<library>__<id>`, a retired id is left out), sorted by local id, so the catalog
@@ -116,7 +116,7 @@ the rules the code keeps. The library it edits: [library.md](library.md).
   with banks and the wet dressing (`StartingLandform.carve_river`; the bank and emergent habits, the wet
   curve); and a flat **meadow** between them split into three painted **density zones** (full, half, a
   fifth). Pure document work (a worker may build it); `NewMap.from_spec` builds it for a spec carrying
-  `proving_ground`. `layout(doc)` names every region in metres.
+  `proving_ground`. `layout(doc)` names every region in meters.
 - **Regeneration** (`ScatterRefresh.biome`): after `LibraryRegistry.serve_draft` lays the compile over the
   palette, `ScatterRegen.replace_biome` registers the new rules and returns the species an edit can
   change: the rules that changed or are new, and every species that READS one (`needs`: a relation's
@@ -144,7 +144,7 @@ the rules the code keeps. The library it edits: [library.md](library.md).
   deep-merged over the biome's, `density_scale` per class merged over the biome's, `rules`: {rule key:
   override}) and the rule's own `seasons` (`{"only": [season ids]}`, and `{"<season>": override}`). A rule
   override sets any of `LibraryContracts.SEASON_RULE_FIELDS` (the numbers, `response`, `habit`, `align`,
-  `keep_colour`; `query` merged key by key over the rule's query, its `match` replacing the list; `enabled`
+  `keep_color`; `query` merged key by key over the rule's query, its `match` replacing the list; `enabled`
   false removes the rule from the season); `density_factor` is RELATIVE there (it multiplies the density
   the rule compiles to, an explicit `density_per_m2` or the class default times the rule's own factor) and 0
   removes the rule. The biome's `density_scale` (the compiler ignored it before S9) multiplies every rule of
@@ -180,16 +180,16 @@ the rules the code keeps. The library it edits: [library.md](library.md).
   library. Switching the draft's season keeps the reference; choosing the reference as the draft's season
   turns the view off. Picking a plant on the reference's side selects nothing.
 - **Ground look (S9).** `DesignerLookFields` is the table of the editor's rows (the contract's groups: zones
-  with their colours, painted light, brush, strokes, grass tufts, grass masses, rims, accent patches; each
+  with their colors, painted light, brush, strokes, grass tufts, grass masses, rims, accent patches; each
   slider inside `GroundLook.RANGES`, pinned by a test) and `DesignerLookEdits` reads and writes a field of the
   biome's look or of one season's override, with the library's value (the saved def's) for the mark and the
-  per-field reset, zone colours kept in linear light as the contract says and shown in sRGB, and the
+  per-field reset, zone colors kept in linear light as the contract says and shown in sRGB, and the
   consumer's own words (`GroundLook.validate`'s warnings and a per-field range or shape check). An edit
   reaches the map in place: the session lays the draft over the palette and
   `AuthoredTerrain.refresh_ground_look()` bakes `GroundLookBake` again (one GPU pass per looked biome, the
-  grass binds the new tuft and mass colours), with no map rebuild. When the zone SHAPES the scatter reads
+  grass binds the new tuft and mass colors), with no map rebuild. When the zone SHAPES the scatter reads
   (`GroundZones.record`: patch scales, cover, warp, strokes, accent shape) moved too, the plants are
-  regenerated for that biome (the grass masses place against the zones), which colours and light do not
+  regenerated for that biome (the grass masses place against the zones), which colors and light do not
   need. The editor says the game draws the ground look of at most four biomes per map
   (`GroundLookUniforms.SLOTS`; a fifth draws the plain ground, S0 finding) and how many this proving ground
   uses (one, two in the A/B view).
@@ -222,7 +222,7 @@ puts the served libraries back (`FoliageLibrary.apply` of the current choice).
 ## Authoring
 
 The screen (all of it through the theme: glass leaf over the live map, `Sheet`, `Chip`, `Caption`,
-`PropertyRow`, `Foldout`; no colour, font or margin of its own):
+`PropertyRow`, `Foldout`; no color, font or margin of its own):
 
 - **Header**: the biome and its collection, an unsaved dot, the season dropdown (each season with its
   number of changes) with the scrub slider and the **Seasons** menu (add a season, remove the one on the map,
@@ -232,7 +232,7 @@ The screen (all of it through the theme: glass leaf over the live map, `Sheet`, 
   With A/B on, a vertical divider with a grip crosses the map ("Draft" over its left, the reference's name
   over its right); drag it, the plants and the ground follow.
 - **Left**: the asset picker (search, category chips, a Tags foldout, one tile per group with its LOD0
-  triangles coloured by the asset budget and a badge counting the rules that use it; Add, Pin and New rule
+  triangles colored by the asset budget and a badge counting the rules that use it; Add, Pin and New rule
   for the chosen tile, double-click adds, tiles drag) over the slot list (ten slots: canopy, understory,
   shrubs, tall grass, grass, ferns, flowers, rocks, deadwood, props; every slot is shown even when empty;
   a chip is a rule with its asset count, a mark for a validator complaint and a lock icon; right-click:
@@ -245,7 +245,7 @@ The screen (all of it through the theme: glass leaf over the live map, `Sheet`, 
   slot's role, with how many groups it would then show; `DesignerCatalog.relax`) and **Request asset**,
   which copies a line describing the missing plant to the clipboard (`DesignerCatalog.request_text`; the
   game has no network to send it with, so a `wanted.json` round trip is for plantgen's side).
-- **Centre**: the map. Clicking a plant selects its rule (`DesignerPicking`: each instance is a line from its
+- **Center**: the map. Clicking a plant selects its rule (`DesignerPicking`: each instance is a line from its
   foot to its top, the nearest within 22 px wins); Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y, Ctrl+S, Delete (the selected
   rule), Escape (leave).
 - **Right**: the rule inspector: name, role, class, lock, **Show only this** (a toggle that follows the
@@ -267,7 +267,7 @@ The screen (all of it through the theme: glass leaf over the live map, `Sheet`, 
   season" takes the override away), **Density...** (`DesignerDensityPopup`: a multiplier for each size
   class, for the biome or the season) and **Look...**, which puts the ground look editor
   (`DesignerLookEditor`) in the inspector's place until Done: a foldout per contract group, a slider per
-  number, three for a triple, a colour picker for a colour, the zone colours (three or four), a mark on a
+  number, three for a triple, a color picker for a color, the zone colors (three or four), a mark on a
   field that differs from the library's with a right-click reset, Reset all, the validators' lines about the
   look, the four-biomes note, and "Add a ground look" for a biome that has none. The strip scrolls
   (`GROUND_HEIGHT`) when the window is too small for its rows, so it never pushes the panels out.
@@ -291,7 +291,7 @@ the budget, an invalid draft, a season switch, all on real maps and a real scatt
 compiles to its own runtime biome with its ground, look, density scale, rule fields and presence, the
 reader's words), `test_biome_designer_seasons.gd` (the season commands with undo, summary, clear, queries
 and locks per season), `test_designer_look_edits.gd` (every editor row sits inside the contract's range, a
-field of the biome's look or a season's, reset to the library's, zone colours in linear light, the words
+field of the biome's look or a season's, reset to the library's, zone colors in linear light, the words
 about a field), `test_designer_split.gd` (the A/B painting band by band equals painting from scratch, the
 cells a move crosses, the saved version compiled under its own id), `test_designer_locks.gd` (states, stale
 lock, Lock all, the lock file Save writes), `test_biome_designer_ab.gd` (the view on a real map and scatter:
@@ -316,7 +316,7 @@ the compile stays on the main thread.
 
 S9 latencies (same conditions, `designer_s9_perf`; to the new rows on the map): a tree edit with three
 seasons 184 ms (the three seasons compile in 16.6 ms; the edit regenerates only the season on the map); a
-look colour or light edit 64 ms (compile 7, lay over 2, the CPU side of the bake 8.7 ms, then one GPU pass
+look color or light edit 64 ms (compile 7, lay over 2, the CPU side of the bake 8.7 ms, then one GPU pass
 that the next frame shows; no plants regenerated), a zone-shape edit 120 ms (the plants that read the
 zones are regenerated too); A/B on 554 ms the first time (the reference's species load) and 266 ms after,
 off 227 ms; one divider move 200 to 360 ms for 15 to 30 cells (the nearest first, so the part under the
@@ -329,8 +329,8 @@ See [../MAP_AUTHORING.md](../MAP_AUTHORING.md) "Open work". What is left after S
 slope-map and role overlays on the map; a true hover outline of a rule's plants (the scatter's shaders would
 need an outline pass; "Show only this" stands in); a `wanted.json` written into the draft library (Request
 asset copies a line to the clipboard); exporting a library from the designer (the manager does it); the A/B
-view against a user's own open map ("judge in my map"); per-season ground look COLOUR overrides carry the
-whole zone colour list (a season that changes one colour stores all of them); the A/B view's saved-version
+view against a user's own open map ("judge in my map"); per-season ground look COLOR overrides carry the
+whole zone color list (a season that changes one color stores all of them); the A/B view's saved-version
 reference registers a second asset id over the same GLB (a second mesh parse per species while it is on);
 the ground strip scrolls at 1280 wide, where its second row (the paths) is below the fold. (The `water_dist` response axis landed in S12c:
 `ResponseCurve.axes()` lists it, since `LibraryContracts.RESPONSE_UNSUPPORTED` is empty.)

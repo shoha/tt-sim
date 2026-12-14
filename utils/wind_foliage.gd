@@ -38,7 +38,7 @@ const _TREE_KEYWORDS := ["tree", "oak", "pine", "birch", "branch", "canopy"]
 # flutter_amplitude / flutter_speed / gust_strength are per-category too and, like
 # sway_frequency, not exposed for per-level tuning: the flutter is treecube's graded
 # per-card rustle (small on purpose -- 3 cm of it read as a shimmer at the home zoom),
-# and the gust field is what makes neighbouring plants bend together (see
+# and the gust field is what makes neighboring plants bend together (see
 # wind_gust_field in wind_foliage_include.gdshaderinc). The wind itself (direction, front
 # phases, strength) is global: autoloads/wind.gd publishes it, and wind_response says how far
 # a category follows the global sway scale (docs/systems/wind.md). Grass gets a stronger gust and a
@@ -395,7 +395,7 @@ static func _build_shader_material(
 ##
 ## `flower` (the palette entry's "flower" flag, a library asset of category "flower") sets the
 ## shader's `eye_flower` on a grass material: a flower shares grass's wind category and gradient
-## but is exempt from the eye view's near grass thinning and colour (EyeCanopy.grass_applies).
+## but is exempt from the eye view's near grass thinning and color (EyeCanopy.grass_applies).
 static func apply_material(
 	mesh: Mesh, category: String, overrides: Dictionary = {}, flower: bool = false
 ) -> void:
@@ -413,7 +413,7 @@ static func apply_material(
 		)
 		wind_material.set_shader_parameter("baked_ao_strength", BAKED_AO_STRENGTH)
 		# Authored wind weights (treecube's COLOR_0 convention) are only trusted when
-		# the surface really carries a colour array -- Godot substitutes white for a
+		# the surface really carries a color array -- Godot substitutes white for a
 		# missing one, which the shader would read as "full sway everywhere".
 		wind_material.set_shader_parameter("use_vertex_wind", surface_has_vertex_colors(mesh, i))
 		wind_material.set_shader_parameter("mesh_height", mesh_height)
@@ -498,7 +498,7 @@ static func wind_shaders() -> Array[Shader]:
 	]
 
 
-## True when surface `index` of `mesh` carries a per-vertex colour array (glTF COLOR_0
+## True when surface `index` of `mesh` carries a per-vertex color array (glTF COLOR_0
 ## on import). Used to decide whether the wind shader may read authored weights from
 ## COLOR; a surface without one gets the legacy height-weighted sway. Reads the surface
 ## arrays rather than surface_get_format(), which only ArrayMesh has -- a PrimitiveMesh

@@ -7,7 +7,7 @@ extends GutTest
 ## short of the curtain.
 
 
-func test_a_falls_crest_is_the_channels_depth_between_five_and_twelve_centimetres() -> void:
+func test_a_falls_crest_is_the_channels_depth_between_five_and_twelve_centimeters() -> void:
 	assert_almost_eq(
 		WaterCarve.fall_crest_depth(0.02), -WaterCarve.CREST_M, 1e-6, "never under 5 cm"
 	)

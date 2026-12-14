@@ -2,14 +2,14 @@ class_name StreetProfile
 extends RefCounted
 
 ## Pure: the cross-section of a street (a row Wall) from its species (`Wall.preset`) and setback
-## (`Wall.height_m`, how far its facades stand from the centre line). One place answers it, so the
+## (`Wall.height_m`, how far its facades stand from the center line). One place answers it, so the
 ## frontage strip the kit dresses (SettlementFrontage), the road a Dress paints
 ## (SettlementGround), the gates of a boundary (VillageBoundary) and the bridges and dry ground of
 ## a crossing (VillageBridges, VillageDryGround) always agree.
 ##
-## A profile is {"setback", "strip", "road_half", "pavement"} in metres (pavement a bool):
-## - `strip`: the paved frontage between facade and kerb (procgen's ProcgenFrontage.gap_m);
-## - `road_half`: the painted road's full-cover half width either side of the centre line;
+## A profile is {"setback", "strip", "road_half", "pavement"} in meters (pavement a bool):
+## - `strip`: the paved frontage between facade and curb (procgen's ProcgenFrontage.gap_m);
+## - `road_half`: the painted road's full-cover half width either side of the center line;
 ## - `pavement`: whether the Dress paves the strip (the kit's door_path surface laid over it).
 ##
 ## Two shapes. A lane street (every species but the wide ones) draws both from the setback as it
@@ -17,7 +17,7 @@ extends RefCounted
 ## (ROAD_HALF_MIN_M..ROAD_HALF_MAX_M), so the road paint runs under most of the strip; a cottage
 ## lane is a lane. A wide street (StreetSpeciesInfo `wide`: the modern row) is a two-lane road
 ## between pavements: the road takes WIDE_ROAD_SHARE of the setback each side (at most
-## WIDE_ROAD_HALF_MAX_M, an 8.6 m road of two lanes) and the strip is the rest, kerb to facade, so
+## WIDE_ROAD_HALF_MAX_M, an 8.6 m road of two lanes) and the strip is the rest, curb to facade, so
 ## road half and strip add up to the setback. At the modern row's 8.4 m setback that is the
 ## cross-section procgen's kit is tuned for (docs/modern_town.md section 15): pavement 4.1, road
 ## 8.6, pavement 4.1. An author who moves the setback keeps the shape: both parts scale with it.
@@ -60,11 +60,11 @@ static func of_wall(wall: Wall) -> Dictionary:
 	return of(wall.preset, wall.height_m)
 
 
-## The frontage strip (metres) of row `wall`.
+## The frontage strip (meters) of row `wall`.
 static func strip_m(wall: Wall) -> float:
 	return float(of_wall(wall)["strip"])
 
 
-## The road's full-cover half width (metres) of row `wall`.
+## The road's full-cover half width (meters) of row `wall`.
 static func road_half_m(wall: Wall) -> float:
 	return float(of_wall(wall)["road_half"])

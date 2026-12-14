@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the starting landforms (phase 5, P5-1). Positions are
-## map XZ metres. step.action:
+## map XZ meters. step.action:
 ##   new {biome, size, depth, seed, landform}  opens a new map through the controller as
 ##                               the driver's `new_map` op does, with the landform in the spec
 ##                               (AuthoringController passes it to NewMap.create); depth 0 is
@@ -11,12 +11,12 @@ extends RefCounted
 ##   report {landform}           the recipe's report for the open map (recomputed on a
 ##                               scratch document from the open one's seed and size, so a
 ##                               saved level answers too).
-##   look {at, landform}         pans the camera so the screen centre looks at `at`: a point
+##   look {at, landform}         pans the camera so the screen center looks at `at`: a point
 ##                               [x, z], or "stage" (the recipe's stage), "water" (the middle
 ##                               of the longest river, else the floor), "floor" (the lowest
-##                               ground within a third of the half extent of the centre),
+##                               ground within a third of the half extent of the center),
 ##                               "summit" (the highest ground within half the half extent),
-##                               "steepest" (the biggest height step between neighbours),
+##                               "steepest" (the biggest height step between neighbors),
 ##                               "fall" (the first fall's lip, else the water) or "crossing"
 ##                               (the first crossing's middle, else the water).
 ##   save {folder, replace}       saves the open authoring map as a test level, only into a
@@ -81,9 +81,9 @@ static func run(base: Node, step: Dictionary) -> String:
 			var cc := gm.get_camera_controller()
 			var off: Vector2 = cc.call("_get_view_center_ground_offset")
 			var holder := gm.cameraholder_node
-			# The offset centres a point on the y = 0 plane; ground below it projects nearer
+			# The offset centers a point on the y = 0 plane; ground below it projects nearer
 			# the camera by its depth over the pitch's tangent (a 4.5 m valley floor by 11 m),
-			# so the holder slides along the view by that much to centre the real ground.
+			# so the holder slides along the view by that much to center the real ground.
 			var target := at + _parallax(gm, at)
 			holder.global_position = Vector3(
 				target.x - off.x, holder.global_position.y, target.y - off.y
@@ -196,12 +196,12 @@ static func _water_middle(doc: MapDocument) -> Vector2:
 	return points[points.size() >> 1]
 
 
-## The lowest sample within a third of the half extent of the centre.
+## The lowest sample within a third of the half extent of the center.
 static func _floor(doc: MapDocument) -> Vector2:
 	return _extreme(doc, StartingLandform.half_extent(doc) / 3.0, true)
 
 
-## The sample with the biggest height step to its +x neighbour, at least 2 m inside the map
+## The sample with the biggest height step to its +x neighbor, at least 2 m inside the map
 ## edge (a bluff's face, a ravine's wall, a crown's face).
 static func _steepest(doc: MapDocument) -> Vector2:
 	var best := Vector2.ZERO
@@ -219,7 +219,7 @@ static func _steepest(doc: MapDocument) -> Vector2:
 	return best
 
 
-## The lowest (`low`) or highest sample within `reach` of the centre.
+## The lowest (`low`) or highest sample within `reach` of the center.
 static func _extreme(doc: MapDocument, reach: float, low: bool) -> Vector2:
 	var best := Vector2.ZERO
 	var extreme := INF if low else -INF

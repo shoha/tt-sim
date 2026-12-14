@@ -11,11 +11,11 @@ extends RefCounted
 ## tweens its `develop` from 0 to 1 over DEVELOP_S, and at the end hands the picture back its
 ## resting material (the shared card-thumb key), so a still card costs what it did. The
 ## placeholder never cross-fades over the print, since its cool wash over warm paper cancels to
-## grey part way: it first turns to the print's blank PAPER in OKLCH, round the warm side of the
+## gray part way: it first turns to the print's blank PAPER in OKLCH, round the warm side of the
 ## hue circle (MapPlaceholder.turn_to_paper; its initial is gone by halfway), then lifts off the
 ## print, which has been developing under it from the start. Two looks, both starting from blank
 ## warm paper: Style.PHOTO, a darkroom print (warm sepia darks first, then the mid-tones in their
-## own colour, the rest of the colour last), and Style.TRAY, a calm wipe of developer across the
+## own color, the rest of the color last), and Style.TRAY, a calm wipe of developer across the
 ## card with a narrow wet front. STYLE picks the shipped one. Under Reduce motion the placeholder
 ## turns to paper and lifts off the picture over REDUCED_S, a fade through warm paper. A develop
 ## that is cut short (the picture changes, the card is set up again, hidden, covered or leaves

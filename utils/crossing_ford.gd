@@ -14,7 +14,7 @@ extends RefCounted
 ## down, nothing at 0.35 m, and the palette gravel at full albedo a smooth pale slab against
 ## the dark bed. So the cues are the stones (each one breaking the surface takes the water
 ## shader's edge foam by itself), the bar's own surface showing through the water (its vertex
-## colour darkened as wet, WET_SHADE at the crest), and the landings leading into the water.
+## color darkened as wet, WET_SHADE at the crest), and the landings leading into the water.
 ## Painterly: a few bold parts, no pebble detail.
 ##
 ## Frame as CrossingGeometry's: u along the span from the start anchor, v across it (left of
@@ -29,7 +29,7 @@ extends RefCounted
 ##     clamp respects where the bed itself is that shallow). Across the bar the crest holds
 ##     over the downstream CREST_SHARE of the width and dips CROSS_DROP_M more toward the
 ##     upstream edge (P4d-4): the water shader's foam is a band of depth a few tenths of a
-##     metre deep (the P4d-0 probe: a bar 0.2 m down foamed uniformly, 0.35 m down not at
+##     meter deep (the P4d-0 probe: a bar 0.2 m down foamed uniformly, 0.35 m down not at
 ##     all), so the lip makes a bright line along the downstream edge fading upstream, a
 ##     riffle with an edge, where a flat bar made one even wash;
 ##   dry (the landings): the ground plus PAD_M so the gravel shows on the bank, fading to the
@@ -41,7 +41,7 @@ extends RefCounted
 ## landing narrows as a rounded tongue to END_WIDTH_SHARE of the bar's width, and each edge
 ## wanders EDGE_WOBBLE_M along a slow wave, so the pad reads trodden. Normals are smooth
 ## (summed from the faces), the winding is PlaneMesh's (clockwise seen from above; the
-## probe's first build was wound the other way and culled from above). Vertex colour runs
+## probe's first build was wound the other way and culled from above). Vertex color runs
 ## from DRY_SHADE on the landings to WET_SHADE at the crest by the depth of water over it,
 ## with a damp tide-line where a landing meets the water, END_SHADE at its far end and
 ## SIDE_SHADE at its edges.
@@ -50,7 +50,7 @@ extends RefCounted
 ## stream whose wet run has no room for them STONE_MIN_PITCH_M apart (never under two),
 ## STONE_M across, standing STONE_EDGE_M inside the downstream edge of the bar (downstream:
 ## the side the river's course flows to at mid-span, downstream_side(); the left side when
-## no flow tells), centred on the wet run along that edge and STONE_END_GAP_M inside its
+## no flow tells), centered on the wet run along that edge and STONE_END_GAP_M inside its
 ## ends, one stride (the document's cell) apart or closer on a narrow stream (never under
 ## STONE_MIN_PITCH_M, so a stone may stand on the bank's edge there), their tops
 ## STONE_ABOVE_M over the water (or STONE_ABOVE_GROUND_M over the ground where that is
@@ -67,7 +67,7 @@ const LANDING_M := 1.2
 const LANDING_FADE_M := 0.4
 const END_WIDTH_SHARE := 0.3
 ## Each edge of the bar wanders this far either way along a wave of this many radians per
-## metre (a random phase per edge).
+## meter (a random phase per edge).
 const EDGE_WOBBLE_M := 0.09
 const EDGE_WOBBLE_FREQ := 2.7
 ## The bar's sides fall from the crest to the bed over this much of each side.
@@ -212,9 +212,9 @@ static func stone_layout(
 	# A narrow stream takes only the stones its wet run has room for, two at the least.
 	count = mini(count, maxi(floori(room / STONE_MIN_PITCH_M) + 1, STONES_NARROW))
 	var pitch := clampf(room / maxf(count - 1, 1), STONE_MIN_PITCH_M, doc.cell_size_m)
-	var centre := (wet.x + wet.y) * 0.5
+	var center := (wet.x + wet.y) * 0.5
 	for k in count:
-		var u := centre + (k - (count - 1) * 0.5) * pitch + rng.randf_range(-0.05, 0.05)
+		var u := center + (k - (count - 1) * 0.5) * pitch + rng.randf_range(-0.05, 0.05)
 		var p := CrossingGeometry.point(crossing, u, v + rng.randf_range(-0.04, 0.04), 0.0)
 		var at := Vector2(p.x, p.z)
 		var bed := WaterGeometry.ground_at(doc, at)

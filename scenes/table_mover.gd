@@ -102,7 +102,7 @@ var _saving_elsewhere := false
 func setup(controller: Node = null) -> void:
 	LevelManager.level_saved.connect(_on_level_saved)
 	NetworkManager.session.table_moving.connect(_on_table_moving)
-	NetworkManager.session.table_move_cancelled.connect(_drop_notice)
+	NetworkManager.session.table_move_canceled.connect(_drop_notice)
 	NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
 	# After this mover's handler, which forgets every kept state when hosting starts; the
 	# keeper's then restores a resumed session's.
@@ -623,7 +623,7 @@ func _show_notice(
 	_notice = TableMoveNotice.create(kind, map_name, seconds, mover, can_cancel)
 	if own:
 		_notice.elapsed.connect(_on_notice_elapsed)
-		_notice.cancelled.connect(cancel)
+		_notice.canceled.connect(cancel)
 	add_child(_notice)
 
 

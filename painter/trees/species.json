@@ -104,7 +104,7 @@
 				"twigs": "5",
 				"upturn": "0.05",
 				"value-spread": "0.03",
-				"vigour": "0.7",
+				"vigor": "0.7",
 				"weep": "0.75",
 				"whorl": "0",
 				"widest": "0.5"
@@ -199,7 +199,7 @@
 				"twigs": "4",
 				"upturn": "0",
 				"value-spread": "0.03",
-				"vigour": "1",
+				"vigor": "1",
 				"weep": "0",
 				"whorl": "0",
 				"widest": "0.34"
@@ -294,7 +294,7 @@
 				"twigs": "4",
 				"upturn": "0.25",
 				"value-spread": "0.03",
-				"vigour": "0.85",
+				"vigor": "0.85",
 				"weep": "0",
 				"whorl": "0",
 				"widest": "0.36"
@@ -389,7 +389,7 @@
 				"twigs": "4",
 				"upturn": "1.5",
 				"value-spread": "0.03",
-				"vigour": "0.85",
+				"vigor": "0.85",
 				"weep": "0",
 				"whorl": "0",
 				"widest": "0.3"
@@ -484,7 +484,7 @@
 				"twigs": "2",
 				"upturn": "0.5",
 				"value-spread": "0.03",
-				"vigour": "0.85",
+				"vigor": "0.85",
 				"weep": "0",
 				"whorl": "0",
 				"widest": "0.55"
@@ -579,7 +579,7 @@
 				"twigs": "2",
 				"upturn": "0.4",
 				"value-spread": "0.03",
-				"vigour": "0.85",
+				"vigor": "0.85",
 				"weep": "0",
 				"whorl": "3",
 				"widest": "0.62"
@@ -674,7 +674,7 @@
 				"twigs": "2",
 				"upturn": "0.75",
 				"value-spread": "0.03",
-				"vigour": "0.85",
+				"vigor": "0.85",
 				"weep": "0.5",
 				"whorl": "5",
 				"widest": "0.06"
@@ -769,7 +769,7 @@
 				"twigs": "4",
 				"upturn": "0",
 				"value-spread": "0.03",
-				"vigour": "0.85",
+				"vigor": "0.85",
 				"weep": "1",
 				"whorl": "0",
 				"widest": "0.42"

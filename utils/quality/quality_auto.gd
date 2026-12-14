@@ -5,7 +5,7 @@ extends RefCounted
 ## any graphics row (docs/systems/graphics_quality.md).
 ##
 ## The model. A first run measures instead of guessing from the GPU's name (names go stale, and a
-## mislabelled driver string must not pin a fast card to Low): QualityBench draws a small fixed
+## mislabeled driver string must not pin a fast card to Low): QualityBench draws a small fixed
 ## table behind the title and reports its GPU time, predicted_ms() turns that into the frame
 ## time of a filled 200 ft map at the home view with the shipped defaults (the view that decides
 ## whether a 1060-class GPU holds 60 fps, docs/PERFORMANCE.md "Minimum-spec estimate"), and

@@ -228,7 +228,7 @@ func test_sky_tiles_are_ten_in_order_five_per_row_with_thumbnails() -> void:
 	assert_false(pane._sky_tiles._tiles[&"map_default"].visible)
 
 
-func test_fog_colour_lives_in_advanced_with_its_own_reset() -> void:
+func test_fog_color_lives_in_advanced_with_its_own_reset() -> void:
 	var pane := _pane()
 	pane._fog_color_row._picker.color = Color.RED
 	pane._fog_color_row._on_color_changed(Color.RED)

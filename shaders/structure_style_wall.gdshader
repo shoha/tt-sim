@@ -1,10 +1,10 @@
 // Walls of built structures in the materials the textured-masonry and plank shaders do not draw
 // (architecture styles card 1, docs/systems/structures.md "Styles"): plaster, adobe, brick and log,
-// all from the wall's vertex colour (StructurePaint bakes the style's wall tone into it; COLOR.a is
-// the height above the building's foot in sixteenths of a metre) and the position alone, so a wall
+// all from the wall's vertex color (StructurePaint bakes the style's wall tone into it; COLOR.a is
+// the height above the building's foot in sixteenths of a meter) and the position alone, so a wall
 // needs no textures and no UVs and a rotated building keeps its pattern. Everything is a broad soft
 // shape: a lime wash that thins toward the foot, rain streaks, trowel and slump marks, bricks and
-// logs SUGGESTED (a stylised, chunkier size than the real thing, faded out where a course is under
+// logs SUGGESTED (a stylized, chunkier size than the real thing, faded out where a course is under
 // about two pixels so a far wall stays calm).
 shader_type spatial;
 render_mode specular_disabled, diffuse_burley;
@@ -13,12 +13,12 @@ render_mode specular_disabled, diffuse_burley;
 
 // 0 plaster, 1 adobe, 2 brick, 3 log.
 uniform int pattern = 0;
-// How strongly the foot cools and darkens, and how far up it reaches (metres).
+// How strongly the foot cools and darkens, and how far up it reaches (meters).
 uniform float damp_amount : hint_range(0.0, 1.0) = 0.5;
 uniform float damp_height = 1.0;
 uniform float wash_amount : hint_range(0.0, 1.0) = 0.7;
 uniform float contact_amount : hint_range(0.0, 1.0) = 0.6;
-// Brick: course height, brick length (metres, stylised). Log: `course_m` is the log's diameter.
+// Brick: course height, brick length (meters, stylized). Log: `course_m` is the log's diameter.
 uniform float course_m = 0.16;
 uniform float brick_m = 0.40;
 uniform vec3 mortar_tone = vec3(0.92, 0.86, 0.74);
@@ -29,14 +29,14 @@ uniform float brick_weather : hint_range(0.0, 1.0) = 0.28;
 
 void fragment() {
 	vec3 n = normalize(s_normal);
-	// Patterns only on faces that stand up; a sloped slab (a flat adobe roof) gets the colour alone.
+	// Patterns only on faces that stand up; a sloped slab (a flat adobe roof) gets the color alone.
 	float vertical = 1.0 - smoothstep(0.55, 0.85, abs(n.y));
 	vec2 flat_n = n.xz;
 	float flat_len = length(flat_n);
 	vec2 along = flat_len > 0.02 ? vec2(-flat_n.y, flat_n.x) / flat_len : vec2(1.0, 0.0);
 	float u = dot(s_pos.xz, along);
 	float v = s_pos.y;
-	float metres = COLOR.a * 16.0;
+	float meters = COLOR.a * 16.0;
 
 	vec3 col = s_mossy(COLOR.rgb, s_moss_of(COLOR.rgb), moss_amount);
 	vec3 m = vec3(1.0);
@@ -55,7 +55,7 @@ void fragment() {
 			// Sun-baked layers, paler toward the top.
 			float layer = s_noise(vec3(u * 0.45, v * 2.6, 4.0));
 			m *= 1.0 + (layer - 0.5) * 0.14;
-			m *= mix(1.0, 1.07, smoothstep(2.0, 5.0, metres));
+			m *= mix(1.0, 1.07, smoothstep(2.0, 5.0, meters));
 			m *= 1.0 + (mottle - 0.5) * 0.28;
 			// A mud roof: slightly darker packed earth in broad patches, dry and dusty. Every
 			// up-facing face takes it, a thin parapet cap included, so it is a gentle tone and
@@ -68,7 +68,7 @@ void fragment() {
 		}
 		// Lime wash lost at the foot, showing the warmer coat under it in a few soft patches.
 		float lost = s_noise(s_pos * 1.7 + 23.0);
-		float patch_m = smoothstep(0.70, 0.78, lost) * (1.0 - smoothstep(0.0, 3.2, metres));
+		float patch_m = smoothstep(0.70, 0.78, lost) * (1.0 - smoothstep(0.0, 3.2, meters));
 		col = mix(col, col * vec3(0.80, 0.64, 0.52), patch_m * (adobe ? 0.35 : 0.7));
 	} else if (pattern == 2) {
 		// The styles' brick tones are saturated orange reds; weather them toward a rosy brown.
@@ -111,12 +111,12 @@ void fragment() {
 		m *= 1.0 + (mottle - 0.5) * 0.12;
 	}
 
-	float foot = (1.0 - smoothstep(0.0, damp_height, metres)) * damp_amount;
+	float foot = (1.0 - smoothstep(0.0, damp_height, meters)) * damp_amount;
 	col *= mix(vec3(1.0), vec3(0.76, 0.84, 1.0), foot);
-	// Ground contact: the grass's green bounce and a close dark, hugging the first metre.
-	float contact = 1.0 - smoothstep(0.0, 0.9, metres);
+	// Ground contact: the grass's green bounce and a close dark, hugging the first meter.
+	float contact = 1.0 - smoothstep(0.0, 0.9, meters);
 	col *= mix(vec3(1.0), vec3(0.68, 0.80, 0.66), contact * contact * contact_amount);
-	col *= mix(vec3(1.0), vec3(1.05, 1.03, 0.95), smoothstep(2.0, 6.0, metres));
+	col *= mix(vec3(1.0), vec3(1.05, 1.03, 0.95), smoothstep(2.0, 6.0, meters));
 	col *= s_lean(smoothstep(0.25, 0.75, wash), wash_amount);
 	col *= s_mass(wash, 0.5 * wash_amount);
 

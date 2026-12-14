@@ -137,7 +137,7 @@ static func tiles() -> Array[Dictionary]:
 	return out
 
 
-## The setback (metres) a new street of species `preset` starts at: its own `setback_m`, else the
+## The setback (meters) a new street of species `preset` starts at: its own `setback_m`, else the
 ## Street brush's default. An unknown preset gets the default.
 static func setback_m(preset: int) -> float:
 	var fallback: float = Wall.DEFAULT_HEIGHT_M[Wall.Kind.ROW]
@@ -166,7 +166,7 @@ static func _plain(species_name: String) -> String:
 	return spaced.substr(0, 1).to_upper() + spaced.substr(1)
 
 
-## The region tags procgen gives species `preset` (what StreetSplit favours when the biome names
+## The region tags procgen gives species `preset` (what StreetSplit favors when the biome names
 ## none); empty for an unknown preset.
 static func regions(preset: int) -> Array[String]:
 	var out: Array[String] = []

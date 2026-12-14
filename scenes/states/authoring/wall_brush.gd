@@ -11,7 +11,7 @@ extends BrushMode
 ##
 ## Gesture. A press on the ground starts a side; every frame the pointer moves at least
 ## REPLAN_M the wall it would make is planned again (WallEditor.plan, which changes nothing) and
-## drawn as a ghost: the whole wall's line on the ground, its top, and a post every few metres.
+## drawn as a ghost: the whole wall's line on the ground, its top, and a post every few meters.
 ## The release lays the plan as one history entry. A side that makes nothing is drawn red with
 ## the reason in plain words beside the cursor. Ctrl at the press erases the wall under the
 ## pointer (hovering with Ctrl held outlines it in red first). RMB or Escape drops a side being
@@ -27,20 +27,20 @@ const ERASE_TINT := BrushCursor.CLEAR_TINT
 const SHADOW := Color(0.05, 0.04, 0.05, 0.55)
 ## The readout's name per Wall.Kind.
 const KIND_LABELS: Array[String] = ["Stone wall", "Fence", "Street"]
-## A press that ends within this of where it began (world metres) is a click, which picks the
+## A press that ends within this of where it began (world meters) is a click, which picks the
 ## street under it rather than laying a side.
 const CLICK_M := 0.25
-## The door mark is this wide on the first side (metres), and the footprint fill alpha.
+## The door mark is this wide on the first side (meters), and the footprint fill alpha.
 const DOOR_MARK_M := 1.0
 const FOOTPRINT_ALPHA := 0.2
-## The pointer's ground point moves this far (metres) before the preview is planned again.
+## The pointer's ground point moves this far (meters) before the preview is planned again.
 const REPLAN_M := 0.08
 ## Height change per Shift+wheel notch or bracket key (multiplicative, like the brush size).
 const HEIGHT_STEP := 1.1
 ## The ghost's line is sampled this far apart along the ground, and a post stands every POST_M.
 const LINE_STEP_M := 0.5
 const POST_M := 1.5
-## Hover reach of the Ctrl erase around a wall's line (world metres).
+## Hover reach of the Ctrl erase around a wall's line (world meters).
 const PICK_MARGIN_M := 0.5
 const READOUT_COLOR := Color(1.0, 0.95, 0.6)
 const REFUSED_COLOR := Color(1.0, 0.72, 0.62)
@@ -59,12 +59,12 @@ const NOTHING := "There is no wall here to remove."
 const SPLIT_NOTHING := "No building of the library stands in for this street."
 const SPLIT_FULL := "The map cannot hold that many more buildings."
 const SPLIT_GONE := "That street is gone."
-## The canopy fade's reach around the cursor (metres, before the brush's fade factor).
+## The canopy fade's reach around the cursor (meters, before the brush's fade factor).
 const FADE_M := 2.5
 
 ## The tile picked (Wall.Kind).
 var kind: int = Wall.Kind.STONE
-## The height per kind (world metres) a new wall gets.
+## The height per kind (world meters) a new wall gets.
 var heights: Array[float] = [
 	Wall.DEFAULT_HEIGHT_M[Wall.Kind.STONE],
 	Wall.DEFAULT_HEIGHT_M[Wall.Kind.FENCE],
@@ -87,7 +87,7 @@ var to: Vector3 = Vector3.INF
 ## The wall the side makes now (map frame; null when refused), and why not.
 var preview: Wall = null
 var refusal: StringName = &""
-## How far the plan nudged the street drawn clear of another's houses (map metres), or 0: the
+## How far the plan nudged the street drawn clear of another's houses (map meters), or 0: the
 ## preview stands there and the readout says it moved (NUDGED).
 var nudged_m: float = 0.0
 ## The wall under the pointer while Ctrl is held (its id), or -1.
@@ -180,7 +180,7 @@ static func preset_setback(current_m: float, preset: int, touched: bool) -> floa
 	return current_m if touched else StreetSpeciesInfo.setback_m(preset)
 
 
-## The picked kind's height (world metres).
+## The picked kind's height (world meters).
 func height() -> float:
 	return heights[kind]
 
@@ -433,9 +433,9 @@ func reroll(brush: BrushTool) -> void:
 
 ## The side being drawn stays in view under a canopy: the focus is its middle.
 func fade_focus(brush: BrushTool) -> Vector4:
-	var centre := (from + brush.hit) * 0.5 if drawing else brush.hit
-	var reach := maxf(FADE_M, centre.distance_to(brush.hit) + 1.0)
-	return Vector4(centre.x, centre.y, centre.z, reach)
+	var center := (from + brush.hit) * 0.5 if drawing else brush.hit
+	var reach := maxf(FADE_M, center.distance_to(brush.hit) + 1.0)
+	return Vector4(center.x, center.y, center.z, reach)
 
 
 func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
@@ -625,9 +625,9 @@ static func _draw_footprint(
 	var ring := PackedVector2Array()
 	for p in corners:
 		ring.append(screen.call(p, 0.04))
-	var centre := (ring[0] + ring[1] + ring[2] + ring[3]) * 0.25
+	var center := (ring[0] + ring[1] + ring[2] + ring[3]) * 0.25
 	var fan := ring.duplicate()
-	fan.append(centre)
+	fan.append(center)
 	var colors := PackedColorArray()
 	colors.resize(fan.size())
 	colors.fill(Color(tint, FOOTPRINT_ALPHA * strength))

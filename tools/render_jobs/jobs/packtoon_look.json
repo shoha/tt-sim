@@ -95,7 +95,7 @@
   {"op": "wait", "s": 0.5},
   {"op": "capture", "name": "painted_shown", "desc": "Painted close with the Scyther shown again (the fade must be gone)"},
 
-  {"op": "index", "title": "Painted pack tokens", "intro": "Produced by tools/render_jobs/jobs/packtoon_look.json. A 250 ft meadow with a hamlet street, saved as _packtoon_village and played; 14 mixed tokens (avatar kit, local-only trainer and pokemon GLBs read from the developer's user_assets, three synthetic chunky vertex-colour models incl. a pale one, a synthetic double-sided cutout bush) with Token shading Original and Painted. Local-only pack captures stay in this folder."},
+  {"op": "index", "title": "Painted pack tokens", "intro": "Produced by tools/render_jobs/jobs/packtoon_look.json. A 250 ft meadow with a hamlet street, saved as _packtoon_village and played; 14 mixed tokens (avatar kit, local-only trainer and pokemon GLBs read from the developer's user_assets, three synthetic chunky vertex-color models incl. a pale one, a synthetic double-sided cutout bush) with Token shading Original and Painted. Local-only pack captures stay in this folder."},
   {"op": "title"},
   {"op": "wait", "s": 1.0}
  ]

@@ -6,7 +6,7 @@ extends Control
 ## name, its triangle count tinted by the asset budget, and a badge counting the rules that
 ## already use it. Click selects, double-click adds it to the selected rule, and a drag carries
 ## {"type": "library_asset", "ref"} to a rule chip or a slot (the slot list accepts it). Drawn by
-## hand from the theme's roles: nothing here sets a colour or a size of its own.
+## hand from the theme's roles: nothing here sets a color or a size of its own.
 
 signal activated(ref: String)
 signal selected_by_click(ref: String)
@@ -150,14 +150,14 @@ func _draw() -> void:
 		ThemeColors.of(self, role[level])
 	)
 	if used_by > 0:
-		var centre := Vector2(size.x - PAD - BADGE_RADIUS, PAD + BADGE_RADIUS)
-		draw_circle(centre, BADGE_RADIUS, ThemeColors.of(self, ThemeColors.STATE))
+		var center := Vector2(size.x - PAD - BADGE_RADIUS, PAD + BADGE_RADIUS)
+		draw_circle(center, BADGE_RADIUS, ThemeColors.of(self, ThemeColors.STATE))
 		var count := str(used_by)
 		var width := font.get_string_size(count, 0, -1, font_size).x
 		var on_state := ThemeColors.of(self, ThemeColors.ON_STATE)
 		draw_string(
 			font,
-			centre + Vector2(-width * 0.5, font_size * 0.36),
+			center + Vector2(-width * 0.5, font_size * 0.36),
 			count,
 			0,
 			-1,

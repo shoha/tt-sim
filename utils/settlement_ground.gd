@@ -4,22 +4,22 @@ extends RefCounted
 ## Pure: the ground a Dress lays under a street (villages phase 2, docs/systems/settlements.md
 ## "Ground"). From a Settlement, its street and the kit's `ground` block ({"road", "door_path",
 ## "plaza"}: palette surface ids, ProcgenSettlement.ground_of) it plans Paint strokes: capsules
-## {"role", "surface", "from", "to", "radius", "seconds"} in document metres that SettlementPaint
+## {"role", "surface", "from", "to", "radius", "seconds"} in document meters that SettlementPaint
 ## writes through SurfaceStroke, so roads and paths are ordinary painted surfaces (they undo with
 ## the dressing, clear plants under them when the surface's role is `built`, tint their
 ## surroundings and travel as the existing `surface` live edit). Nothing here reads a scene.
 ##
-## The road follows the street's centre line, resampled every ROAD_STEP_M, as wide as the street's
+## The road follows the street's center line, resampled every ROAD_STEP_M, as wide as the street's
 ## profile asks (StreetProfile: its species and setback). A wide street (the modern row) also gets
-## its pavements: one band per side from kerb to facade in the kit's door path surface, painted
-## over the road's soft edge so the kerb reads (role "pavement", no slot of its own), and no door
+## its pavements: one band per side from curb to facade in the kit's door path surface, painted
+## over the road's soft edge so the curb reads (role "pavement", no slot of its own), and no door
 ## paths. A stretch is
 ## left unpainted where the road or its edges would be wet, too steep along or across, or would
 ## touch a building (a Structure's footprint), counted in `refused`. Each door of each lot is
 ## joined to the street by two short strokes bending a little (the bend is a hash of the street,
 ## side and lot, never the settlement's seed, so a re-dress moves no path) that end inside the
 ## road's edge; a door whose join would be wet, steep or blocked, or whose road stretch was
-## refused, gets none. A plaza disc is filled by one stroke, unless its centre or most of its rim
+## refused, gets none. A plaza disc is filled by one stroke, unless its center or most of its rim
 ## is wet or its ground is too steep. Strokes come out in paint order (road, plaza, door paths: the
 ## newest paint wins a sample), and only for the roles the map can afford: a kit names at most three
 ## surfaces, each takes a painted-surface slot unless the map already paints it (`affordable`).
@@ -27,15 +27,15 @@ extends RefCounted
 ## Deterministic: integer hashes and the document only; the same record on the same map plans the
 ## same strokes.
 
-## The road is sampled this far apart along the centre line.
+## The road is sampled this far apart along the center line.
 const ROAD_STEP_M := 1.5
 ## The road's half width is the street's profile's (StreetProfile); a lane street's limits.
 const ROAD_HALF_MIN_M := StreetProfile.ROAD_HALF_MIN_M
 const ROAD_HALF_MAX_M := StreetProfile.ROAD_HALF_MAX_M
 ## A wide street's pavement (StreetProfile `pavement`) is laid as one band per side whose full
-## cover starts this share of the strip out from the kerb (the soft edge inside it reaches the
-## kerb, over the road's own edge) and runs to the facade.
-const PAVEMENT_KERB_SHARE := 0.15
+## cover starts this share of the strip out from the curb (the soft edge inside it reaches the
+## curb, over the road's own edge) and runs to the facade.
+const PAVEMENT_CURB_SHARE := 0.15
 ## Rise over run limits: along the road, across it, along a door path or across a plaza.
 const ROAD_MAX_SLOPE := 0.5
 const CROSS_MAX_SLOPE := 0.7
@@ -62,7 +62,7 @@ const PLAZA_RIM_POINTS := 8
 ## first, under the road; their surfaces are the kind's own, not the kit's, and take the slots left.
 const PAINT_ORDER: Array[String] = ["field", "road", "pavement", "plaza", "door_path"]
 const BUDGET_ORDER: Array[String] = ["road", "door_path", "plaza"]
-## A field is refused when its centre is wet, this share of its rim is, or its ground is steeper.
+## A field is refused when its center is wet, this share of its rim is, or its ground is steeper.
 const FIELD_MAX_SLOPE := 0.35
 
 
@@ -95,7 +95,7 @@ static func affordable(doc: MapDocument, wanted: Dictionary) -> Dictionary:
 
 ## The plan for `settlement` on `doc`: {"strokes": Array[Dictionary] in paint order, "roles":
 ## Array[String] of the roles that got strokes, "surfaces": Array[String] (distinct, in paint
-## order), "road_m": metres of road, "doors": door paths laid, "refused": {"water", "slope",
+## order), "road_m": meters of road, "doors": door paths laid, "refused": {"water", "slope",
 ## "building", "slots", "unknown"} counts}. `ground` is the kit's block; `known` the palette's
 ## surface table (PaletteLibrary.surfaces()): a surface it lacks is not painted. `roles` limits the
 ## plan to some roles (adding one plaza plans just "plaza").
@@ -170,7 +170,7 @@ static func plan(
 			"plaza":
 				made = _plaza_strokes(world, settlement, refused)
 			"door_path":
-				# A paved pavement already joins every door to the kerb; a path would only push
+				# A paved pavement already joins every door to the curb; a path would only push
 				# its paving into the road (it ends inside the road's edge).
 				if wall != null and wall.is_row() and not surface_of.has("pavement"):
 					made = _door_strokes(
@@ -191,7 +191,7 @@ static func plan(
 	return result
 
 
-## `points` (a polyline) resampled about every `step` metres of arc: every vertex stays (a corner
+## `points` (a polyline) resampled about every `step` meters of arc: every vertex stays (a corner
 ## is never cut) and each segment is divided evenly.
 static func resample(points: PackedVector2Array, step: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -208,7 +208,7 @@ static func resample(points: PackedVector2Array, step: float) -> PackedVector2Ar
 # --- road --------------------------------------------------------------------------------------
 
 
-## Per sample: the road may be laid there (centre and both edges dry, not across a steep slope,
+## Per sample: the road may be laid there (center and both edges dry, not across a steep slope,
 ## clear of buildings).
 static func _road_kept(
 	world: _World, samples: PackedVector2Array, half: float, refused: Dictionary
@@ -286,20 +286,20 @@ static func _road_strokes(
 # --- pavement ----------------------------------------------------------------------------------
 
 
-## A wide street's pavements: per side, a band along the centre line pushed out so that its full
-## cover runs from PAVEMENT_KERB_SHARE of the strip past the kerb to the facade, its soft inner edge
-## reaching back to the kerb. Laid where the band is dry and not too steep, as the road is.
+## A wide street's pavements: per side, a band along the center line pushed out so that its full
+## cover runs from PAVEMENT_CURB_SHARE of the strip past the curb to the facade, its soft inner edge
+## reaching back to the curb. Laid where the band is dry and not too steep, as the road is.
 static func _pavement_strokes(world: _World, wall: Wall, refused: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var profile := StreetProfile.of_wall(wall)
-	var kerb := float(profile["road_half"])
+	var curb := float(profile["road_half"])
 	var strip := float(profile["strip"])
-	# Full cover kerb + share * strip .. kerb + strip; the soft edge (EDGE_REACH) ends at the kerb.
-	var band := strip * (1.0 - PAVEMENT_KERB_SHARE) * 0.5
-	var centre := kerb + strip - band
-	band = minf(band, (centre - kerb) / EDGE_REACH)
+	# Full cover curb + share * strip .. curb + strip; the soft edge (EDGE_REACH) ends at the curb.
+	var band := strip * (1.0 - PAVEMENT_CURB_SHARE) * 0.5
+	var center := curb + strip - band
+	band = minf(band, (center - curb) / EDGE_REACH)
 	for side in [1, -1]:
-		var line := SettlementFrontage.facade_line(wall.points, centre, side)
+		var line := SettlementFrontage.facade_line(wall.points, center, side)
 		var samples := resample(line, ROAD_STEP_M)
 		var kept := _road_kept(world, samples, band, refused)
 		out.append_array(_road_strokes(world, samples, kept, band, refused))
@@ -356,7 +356,7 @@ static func _door_strokes(
 	return out
 
 
-## A deterministic sideways bend of a door path, -DOOR_BEND_M..DOOR_BEND_M, to a millimetre.
+## A deterministic sideways bend of a door path, -DOOR_BEND_M..DOOR_BEND_M, to a millimeter.
 static func _bend(wall_id: int, side_key: String, lot_id: String) -> float:
 	var h := absi(hash([wall_id, side_key, lot_id, "door_bend"])) % 2001
 	return snappedf((float(h) / 1000.0 - 1.0) * DOOR_BEND_M, 0.001)
@@ -400,8 +400,8 @@ static func world_of(doc: MapDocument) -> RefCounted:
 	return _World.new(doc)
 
 
-## Why a plaza of `radius` at map point `at` would not be paved: "water" (its centre is wet or a
-## quarter of its rim), "building" (its centre is in a footprint) or "slope" (the ground across it
+## Why a plaza of `radius` at map point `at` would not be paved: "water" (its center is wet or a
+## quarter of its rim), "building" (its center is in a footprint) or "slope" (the ground across it
 ## is too steep), else "". `world` is world_of's.
 static func plaza_problem(world: RefCounted, at: Vector2, radius: float) -> String:
 	return _plaza_cause(world as _World, at, radius)
@@ -429,7 +429,7 @@ static func _plaza_cause(world: _World, at: Vector2, radius: float) -> String:
 
 
 ## The strokes of `settlement`'s fields (VillageFields.strokes_of), a whole field left out when its
-## centre or a quarter of its rim is wet or its ground is too steep, and a stroke left out when the
+## center or a quarter of its rim is wet or its ground is too steep, and a stroke left out when the
 ## palette lacks its surface or the map has no slot left for it (after the kit's `granted` roles).
 static func _field_strokes(
 	world: _World,

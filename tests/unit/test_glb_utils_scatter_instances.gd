@@ -46,7 +46,7 @@ func test_builds_multimesh_with_correct_instance_count() -> void:
 	scene.free()
 
 
-func test_finds_a_template_whose_name_the_importer_sanitised() -> void:
+func test_finds_a_template_whose_name_the_importer_sanitized() -> void:
 	# Blender exports "Grass_Short.001"; Godot's glTF importer names the node
 	# "Grass_Short_001". The extras key keeps the Blender spelling.
 	var built := _make_scene_with_template("Grass_Short.001".validate_node_name())
@@ -65,7 +65,7 @@ func test_finds_a_template_whose_name_the_importer_sanitised() -> void:
 			and (child as MultiMeshInstance3D).multimesh.instance_count == 1
 		):
 			found = true
-	assert_true(found, "the sanitised template should still be resolved")
+	assert_true(found, "the sanitized template should still be resolved")
 
 	scene.free()
 

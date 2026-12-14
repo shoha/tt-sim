@@ -52,19 +52,19 @@ func _piece_of(editor: AuthoringEditor, id: int, kind: StringName) -> Dictionary
 	var held := _doc.settlement(id)
 	for row in VillageProps.rows_of(editor, id):
 		var slot := str(row["item"]["slot"])
-		if VillageFurnishings.is_centre_piece(held.kit, slot):
+		if VillageFurnishings.is_center_piece(held.kit, slot):
 			continue
 		if VillagePieceHome.kind_of(held.kit, slot) == kind:
 			return row["item"]
 	return {}
 
 
-## The point `across` metres towards the street from frontage `fr`'s line at arc length `s`.
+## The point `across` meters towards the street from frontage `fr`'s line at arc length `s`.
 func _on(fr: ProcgenFrontage, s: float, across: float) -> Vector2:
 	return fr.point_at(s) + fr.street_normal_at(s) * across
 
 
-## The point `beyond` metres on past the end of frontage `fr`'s line, half a metre into its street
+## The point `beyond` meters on past the end of frontage `fr`'s line, half a meter into its street
 ## (point_at clamps to the line, so this runs on along the last tangent).
 func _past_end(fr: ProcgenFrontage, beyond: float) -> Vector2:
 	var end := fr.length()

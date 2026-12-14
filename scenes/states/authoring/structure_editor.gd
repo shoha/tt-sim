@@ -8,7 +8,7 @@ extends RefCounted
 ## redo and a live structures edit call: it sets the document's list, brings the map's
 ## AuthoredStructures up to it (a changed structure builds on a worker and appears when ready) and
 ## asks the scatter to regrow where a footprint changed. follow() and restore() make the nodes
-## follow a sculpt or water edit of the ground under them. Frames: document (map XZ metres).
+## follow a sculpt or water edit of the ground under them. Frames: document (map XZ meters).
 ## Summary: docs/systems/structures.md.
 ##
 ## Every public edit is a press (GroundPresses, card noblock3): while ground work is in flight (a
@@ -22,7 +22,7 @@ extends RefCounted
 ## a refusal (as CrossingEditor.QUEUED).
 const QUEUED := 0
 
-## An edit reaches structures whose footprint comes within this of its area (metres).
+## An edit reaches structures whose footprint comes within this of its area (meters).
 const FOLLOW_REACH_M := 1.0
 
 ## Why the last add() made nothing (last_refusal).
@@ -96,7 +96,7 @@ func lot(ref: String, plan: PackedVector2Array, seed_value: int) -> Structure:
 	return structure if last_refusal == &"" else null
 
 
-## Why the writer would refuse `structure` in a map of `extent` metres: one of the REFUSED_ reasons
+## Why the writer would refuse `structure` in a map of `extent` meters: one of the REFUSED_ reasons
 ## (OFF_MAP, TOO_WIDE, SHAPE, else INVALID), or &"" when it takes it. Pure.
 static func refusal_of(structure: Structure, extent: Vector2) -> StringName:
 	var reason := MapStructureIO.structure_reason(structure, extent)
@@ -166,7 +166,7 @@ func add(structure: Structure) -> int:
 
 
 ## Lays every structure of `laid` (each with its own free id, as StreetSplit.free_ids gives) as
-## one history entry labelled `label`. False, with last_refusal set and nothing changed, when
+## one history entry labeled `label`. False, with last_refusal set and nothing changed, when
 ## the document would hold too many, an id is taken or repeated, or the writer would refuse one.
 func lay_all(laid: Array[Structure], label: String) -> bool:
 	if not _editor().presses.is_running():
@@ -206,7 +206,7 @@ func preview(changed: Structure) -> bool:
 	return true
 
 
-## Puts `changed` in place of the structure with its id as one history entry labelled `label`. With
+## Puts `changed` in place of the structure with its id as one history entry labeled `label`. With
 ## `before` (the list from before a preview) the entry undoes to that list. False, with
 ## last_refusal set, when the document has no such structure or the writer would refuse it.
 func edit(changed: Structure, label: String, before: Array[Structure] = []) -> bool:
@@ -313,7 +313,7 @@ func step_param(structure_id: int, param: String, direction: int) -> bool:
 
 
 ## Gives structure `structure_id` the ornaments `kinds` (StructureOrnaments; the ivy at `ivy`, or
-## its own amount when negative) as one history entry labelled `label`. They ride in the record's
+## its own amount when negative) as one history entry labeled `label`. They ride in the record's
 ## params, so they save, undo, copy and sync like any parameter. False when nothing would change
 ## or the structure is gone.
 func set_ornaments(structure_id: int, kinds: Array, label: String, ivy: float = -1.0) -> bool:
@@ -370,7 +370,7 @@ func remove(structure_id: int) -> bool:
 	return true
 
 
-## Burns structures `ids` down as one history entry labelled `label` (a fire's change): each is
+## Burns structures `ids` down as one history entry labeled `label` (a fire's change): each is
 ## replaced by its ruin (StructureRuin.ruin_of: a ruin recipe on the same footprint), or removed
 ## when no ruin fits; a ruin or an unknown id is left as it is. False when nothing changed.
 func burn_down(ids: Array, label: String = "Burn down") -> bool:

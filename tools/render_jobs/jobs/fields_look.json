@@ -44,7 +44,7 @@
   {"op": "settle"},
   {"op": "look_at", "at": [14, 22]},
   {"op": "settle"},
-  {"op": "capture", "name": "c2_close_garden", "desc": "close: the market town's garden at its near end, broad beds each one mass of colour"},
+  {"op": "capture", "name": "c2_close_garden", "desc": "close: the market town's garden at its near end, broad beds each one mass of color"},
   {"op": "zoom", "size": 22.0},
   {"op": "settle"},
   {"op": "look_at", "at": [-21, 3]},
@@ -71,7 +71,7 @@
   {"op": "look_at", "at": [20, 10]},
   {"op": "input", "events": [{"type": "move", "at": [24, 12]}]},
   {"op": "settle"},
-  {"op": "capture", "name": "h_720_pane_market", "desc": "1280x720: the market town picked, laying its default Garden; Crops greyed with the reason on its own line under the tiles"},
+  {"op": "capture", "name": "h_720_pane_market", "desc": "1280x720: the market town picked, laying its default Garden; Crops grayed with the reason on its own line under the tiles"},
   {"op": "index", "title": "fields look", "intro": "Villages phase 3 first slice, round 4 on an 80 m (320 ft) map: hedged crop fields, an orchard with alleys and blossom, a garden of broad beds, the ring strokes and the 720 pane. The round 4 A/B captures a0..a3 (plain, hedgerow, calm margin, both) stay beside these from the probe run."}
  ]
 }

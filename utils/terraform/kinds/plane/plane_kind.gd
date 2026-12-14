@@ -1,6 +1,6 @@
 extends RefCounted
 ## The plane (built-in kind 0): [base, slope_x, slope_z], a tilted plane under the whole map, added
-## to the composed height. Its base is its height at the map centre. Kernel:
+## to the composed height. Its base is its height at the map center. Kernel:
 ## native/src/kinds/terra_kind_plane.cpp.
 
 const Layout := preload("res://utils/terraform/kinds/kind_layout.gd")

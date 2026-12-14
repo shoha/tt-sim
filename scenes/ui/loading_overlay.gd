@@ -21,11 +21,11 @@ extends CanvasLayer
 ##
 ## The glide is the only loop and stops when the overlay hides (M6). A map load's bar has
 ## none: a faint glide over the rest of a determinate bar was tried (2026-10-09) and read as
-## a muddy grey-teal second segment beside the real fill, so a long step shows as a still bar
+## a muddy gray-teal second segment beside the real fill, so a long step shows as a still bar
 ## under its caption. The bar's inset track alone is 1.17:1 on the sheet, so the track also
 ## carries a 1 px edge in the TRACK role (3:1, C6), drawn over it with the glide.
 ##
-## A cancellable wait (show_indeterminate(title, true), Root's "Opening a room...") offers a
+## A cancelable wait (show_indeterminate(title, true), Root's "Opening a room...") offers a
 ## quiet Cancel after CANCEL_AFTER_S, when the wait has stopped feeling instant; its band is
 ## laid out from the start, so the sheet does not jump when it fades in. Given a step
 ## (show_indeterminate(title, true, step)), the step's caption fills that band until then
@@ -34,7 +34,7 @@ extends CanvasLayer
 ## cancel_requested; whoever opened the wait stops it and hides it.
 
 signal loading_complete
-## The player pressed Cancel on a cancellable wait.
+## The player pressed Cancel on a cancelable wait.
 signal cancel_requested
 
 ## What a map load is called when the map's name is not known.
@@ -52,7 +52,7 @@ const PROGRESS_S := 0.25
 ## The sky's fade off a finished table: the table's entrance, a little longer than an
 ## overlay's exit (M1).
 const REVEAL_S := 0.4
-## How long a cancellable wait runs before it offers Cancel.
+## How long a cancelable wait runs before it offers Cancel.
 const CANCEL_AFTER_S := 4.0
 
 var _tween: Tween
@@ -62,11 +62,11 @@ var _cancel_tween: Tween
 var _target_progress := 0.0
 var _indeterminate := false
 ## The wait on screen offers Cancel (now or after CANCEL_AFTER_S).
-var _cancellable := false
+var _cancelable := false
 var _gliding := false
 ## Where the gliding segment is along the bar: 0 at the start, 1 at the end.
 var _glide_at := 0.0
-## The track's edge, its colour read from the TRACK role once the overlay is in the tree.
+## The track's edge, its color read from the TRACK role once the overlay is in the tree.
 var _track_edge := StyleBoxFlat.new()
 
 @onready var loading_label: Label = %LoadingLabel
@@ -113,25 +113,25 @@ func show_loading(title: String = SETTING_OUT_ANY) -> void:
 
 
 ## Show a wait over the live screen behind it: the scrim and a gliding bar, for an
-## operation whose progress is not known. A `cancellable` wait offers Cancel after
+## operation whose progress is not known. A `cancelable` wait offers Cancel after
 ## CANCEL_AFTER_S (cancel_requested); its `step`, when given, is the caption in Cancel's band
 ## until then.
-func show_indeterminate(title: String, cancellable: bool = false, step: String = "") -> void:
+func show_indeterminate(title: String, cancelable: bool = false, step: String = "") -> void:
 	LoadPacing.uncover(self)
-	_open(title, true, cancellable)
+	_open(title, true, cancelable)
 	if step == "":
 		return
 	_set_status(step)
-	if cancellable:
+	if cancelable:
 		status_label.custom_minimum_size.y = cancel_button.get_combined_minimum_size().y
 		status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cancel_button.visible = false
 
 
-## Fade Cancel in now rather than after CANCEL_AFTER_S (a cancellable wait only). A step
+## Fade Cancel in now rather than after CANCEL_AFTER_S (a cancelable wait only). A step
 ## caption holding its band steps out for it.
 func offer_cancel() -> void:
-	if not _cancellable or cancel_button.focus_mode != Control.FOCUS_NONE:
+	if not _cancelable or cancel_button.focus_mode != Control.FOCUS_NONE:
 		return
 	_kill_cancel_tween()
 	if not cancel_button.visible:
@@ -195,13 +195,13 @@ func is_indeterminate() -> bool:
 	return _indeterminate
 
 
-func _open(title: String, over_screen: bool, cancellable: bool) -> void:
+func _open(title: String, over_screen: bool, cancelable: bool) -> void:
 	loading_label.text = title
 	_indeterminate = over_screen
 	_set_status("")
 	status_label.custom_minimum_size.y = 0.0
 	status_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	_hold_cancel(cancellable)
+	_hold_cancel(cancelable)
 	_sky.visible = not over_screen
 	_scrim.visible = over_screen
 	if not over_screen:
@@ -228,16 +228,16 @@ func _set_status(status: String) -> void:
 	status_label.visible = not status.is_empty()
 
 
-## Lay Cancel out, invisible and inert, for a cancellable wait (and offer it after
+## Lay Cancel out, invisible and inert, for a cancelable wait (and offer it after
 ## CANCEL_AFTER_S); take it out of the sheet for any other.
-func _hold_cancel(cancellable: bool) -> void:
+func _hold_cancel(cancelable: bool) -> void:
 	_kill_cancel_tween()
-	_cancellable = cancellable
-	cancel_button.visible = cancellable
+	_cancelable = cancelable
+	cancel_button.visible = cancelable
 	cancel_button.modulate.a = 0.0
 	cancel_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cancel_button.focus_mode = Control.FOCUS_NONE
-	if not cancellable:
+	if not cancelable:
 		return
 	_cancel_tween = create_tween()
 	_cancel_tween.tween_interval(CANCEL_AFTER_S)

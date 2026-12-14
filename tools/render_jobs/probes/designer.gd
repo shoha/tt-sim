@@ -203,10 +203,10 @@ static func _pick(
 	var best := ""
 	var best_distance := 1e9
 	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
-	var centre := Vector2i(floori(ground.x / size), floori(ground.y / size))
+	var center := Vector2i(floori(ground.x / size), floori(ground.y / size))
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			var rows := controller.scatter.cell_rows(centre + Vector2i(dx, dz))
+			var rows := controller.scatter.cell_rows(center + Vector2i(dx, dz))
 			for asset_id: String in rows:
 				var flat: PackedFloat32Array = rows[asset_id]
 				for r in flat.size() / MapDocument.ROW_STRIDE:

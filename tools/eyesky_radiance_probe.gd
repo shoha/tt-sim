@@ -5,7 +5,7 @@ extends SceneTree
 ##   godot --path D:/dev/tabletop/tt-sim --windowed --resolution 960x540 --script res://tools/eyesky_radiance_probe.gd
 ## Three spheres (diffuse white, rough metal, mirror) with ambient light and reflections coming
 ## only from the sky or background, no lights. For two bases (the shipped clear_day HDRI, and the
-## default level's flat background colour) it renders the old environment, then the same
+## default level's flat background color) it renders the old environment, then the same
 ## environment after EyeSky.sync (the real product path: painted sky and edge fog), then a LOUD
 ## painted sky (red ridges, energy 4) to prove the probe can see a difference. The spheres'
 ## pixels must be identical in all of them: the painted sky is drawn in the visible pass only.
@@ -131,7 +131,7 @@ func _report() -> void:
 		for i in 3:
 			var p := Vector2i(masks[i][0])
 			print(
-				"PROBE| %s sphere %d centre pixel old %s painted %s"
+				"PROBE| %s sphere %d center pixel old %s painted %s"
 				% [base, i, str(old.get_pixelv(p)), str((_shots[base + "_painted"] as Image).get_pixelv(p))]
 			)
 		for which in ["painted", "loud"]:

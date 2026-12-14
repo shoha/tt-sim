@@ -2,7 +2,7 @@ extends GutTest
 
 ## Thumbnails are 320x180 whatever the source: wide frames are scaled to height
 ## and cropped at the sides, tall frames are scaled to width and cropped at the
-## top and bottom, and the centre of the source ends up at the centre.
+## top and bottom, and the center of the source ends up at the center.
 
 
 func _gradient(width: int, height: int) -> Image:
@@ -13,13 +13,13 @@ func _gradient(width: int, height: int) -> Image:
 	return image
 
 
-func test_tall_source_is_cropped_to_16_by_9_around_the_centre() -> void:
+func test_tall_source_is_cropped_to_16_by_9_around_the_center() -> void:
 	var out := LevelThumbnail.fit(_gradient(1920, 2043))
 	assert_eq(out.get_size(), Vector2i(320, 180))
 	assert_eq(out.get_format(), Image.FORMAT_RGB8)
-	var centre := out.get_pixel(160, 90)
-	assert_almost_eq(centre.r, 0.5, 0.02, "horizontal centre kept")
-	assert_almost_eq(centre.g, 0.5, 0.02, "vertical centre kept")
+	var center := out.get_pixel(160, 90)
+	assert_almost_eq(center.r, 0.5, 0.02, "horizontal center kept")
+	assert_almost_eq(center.g, 0.5, 0.02, "vertical center kept")
 	assert_lt(out.get_pixel(160, 0).g, 0.35, "top rows come from inside the source")
 
 

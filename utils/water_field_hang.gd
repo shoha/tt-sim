@@ -21,9 +21,9 @@ static func share(f: WaterField, i: int, x: int, z: int) -> float:
 	return smoothstep(WaterField.STEEP.x, WaterField.STEEP.y, at(f, i, x, z))
 
 
-## The steepest hang at sample `i` (grid `x`, `z`) of `f`: over its four neighbours, where one of
+## The steepest hang at sample `i` (grid `x`, `z`) of `f`: over its four neighbors, where one of
 ## the pair is wet and the other is not, the wet surface's height over the other's ground per step.
-## 0 where no neighbour pairs that way or the water stands under that ground.
+## 0 where no neighbor pairs that way or the water stands under that ground.
 static func at(f: WaterField, i: int, x: int, z: int) -> float:
 	var best := 0.0
 	var wet := f.depth[i] > 0.0

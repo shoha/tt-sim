@@ -132,7 +132,7 @@ static func render_size(
 	return viewport_size * scale_3d(choice, window_size, base)
 
 
-## Fills a Settings [param option] with CHOICES (item ids are the stored values), labelled for
+## Fills a Settings [param option] with CHOICES (item ids are the stored values), labeled for
 ## [param window], and selects [param choice]. Runs again when the window resizes.
 static func fill_option(option: OptionButton, window: Window, choice: int) -> void:
 	option.clear()

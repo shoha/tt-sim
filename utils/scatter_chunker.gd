@@ -46,7 +46,7 @@ extends RefCounted
 ## RTX 3080, via the validator bridge). Chunked at 10 beats unchunked (chunk size 0, one
 ## bucket per species) at both poses tried: Home 9.62 -> 8.41 ms (+12.6% FPS), full
 ## zoom-out 13.42 -> 11.12 ms (+17.1% FPS) -- the larger win at the pose with more draw
-## calls. The feared draw-call cost did not materialise: full zoom-out goes 89 -> 1,145
+## calls. The feared draw-call cost did not materialize: full zoom-out goes 89 -> 1,145
 ## visible draw calls and is still faster, not slower. Shadow-pass primitives fall 33% at
 ## Home (6,591,594 -> 4,421,617) from chunking's frustum culling of chunk AABBs out of the
 ## shadow cascades -- a separate mechanism from `directional_shadow_max_distance`, which
@@ -109,7 +109,7 @@ static func cell_suffix(cell: Vector2i) -> String:
 ## occupied cells, with every input transform appearing in exactly one bucket.
 ##
 ## A non-positive chunk_size would divide by zero, so it falls back to a single bucket at the
-## origin cell -- which reproduces the pre-chunking one-MultiMesh-per-species behaviour and is
+## origin cell -- which reproduces the pre-chunking one-MultiMesh-per-species behavior and is
 ## safe rather than corrupt.
 static func bucket_by_cell(
 	transforms: Array[Transform3D], chunk_size: float = CHUNK_SIZE_WORLD_UNITS

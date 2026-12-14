@@ -1,7 +1,7 @@
 extends GutTest
 
 ## Tests for LevelData.water and water_style: to_dict()/from_dict()
-## serialisation of water_overrides, water_style tracking water.matching_look(),
+## serialization of water_overrides, water_style tracking water.matching_look(),
 ## and seed_water_from_legacy_style() rebuilding a legacy .tres's water from the
 ## style name it was saved with.
 

@@ -3,7 +3,7 @@ extends RefCounted
 ## Render-job probe (`call` op) for crossings (phase 4b, P4b-1), placed through the
 ## AuthoringEditor crossing API (CrossingEditor.place: a line drawn across water, snapped to the
 ## banks); the Bridge tool (P4b-2) is driven with the driver's `gesture` and `input` ops and
-## read back here with `list` and `timing`. Positions are world XZ metres. step.action:
+## read back here with `list` and `timing`. Positions are world XZ meters. step.action:
 ##   place {kind, from, to, width}  kind "plank", "stones" or "arch" (P4d-1); logs the id or
 ##                                  the refusal, the anchors, span, levels, style and the
 ##                                  refresh time, and
@@ -25,7 +25,7 @@ extends RefCounted
 ##   save {folder}                  writes the open document and level as user://levels/<folder>
 ##                                  (a _p4b1_ or _p4b3_ test level only).
 ##   cleanup                        deletes every user://levels/_p4b1_* and _p4b3_* folder.
-##   look {at}                      pans so the screen centre looks at `at` ([x, z] or found:).
+##   look {at}                      pans so the screen center looks at `at` ([x, z] or found:).
 ##   tokens {points, assets}        in play: water.gd's `tokens` with found: points resolved.
 ##   points {points}                in play: water.gd's `points` (bed, surface, landing, grid
 ##                                  field, drag resolver) with found: points resolved.

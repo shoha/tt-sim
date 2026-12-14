@@ -18,7 +18,7 @@ extends RefCounted
 ## is drawn as recorded whatever the rules now say (a pin has to carry its placement, or a
 ## re-dress would lose it).
 ##
-## `plazas` are up to MAX_PLAZAS discs {"at": Vector2 (map XZ, 1 cm), "radius": metres (0.1)} the
+## `plazas` are up to MAX_PLAZAS discs {"at": Vector2 (map XZ, 1 cm), "radius": meters (0.1)} the
 ## street opens into: the kit's plaza rules furnish them (the first frontage carries them to
 ## ProcgenSettlement) and the Dress paves them with the kit's plaza surface. Discs only for now
 ## (polygons wait for the Village tool). They are saved with the record and round trip byte for
@@ -29,7 +29,7 @@ extends RefCounted
 ## take back exactly that paint (SettlementUnpaint) and nothing the author painted by hand. Saved
 ## with the record, left out when empty.
 ##
-## `fields` are up to MAX_FIELDS discs {"at": Vector2 (map XZ, 1 cm), "radius": metres (1 cm),
+## `fields` are up to MAX_FIELDS discs {"at": Vector2 (map XZ, 1 cm), "radius": meters (1 cm),
 ## "kind": a FIELD_KINDS entry} laid round the village's edge with the Village tool (villages
 ## phase 3, topic fields): crop rows, an orchard or a garden. Their paint goes into `ground` like a
 ## plaza's; their furnishings (a scarecrow, fruit trees, shrubs) are derived by VillageFields, never
@@ -70,7 +70,7 @@ const MAX_PLAZAS := 4
 const PLAZA_MIN_RADIUS_M := 2.0
 const PLAZA_MAX_RADIUS_M := 16.0
 const PLAZA_STEP_M := 0.01
-## A plaza's centre stays within this of the map's middle (a map is at most 640 m a side).
+## A plaza's center stays within this of the map's middle (a map is at most 640 m a side).
 const PLAZA_MAX_REACH_M := 1000.0
 const MAX_FIELDS := 4
 const FIELD_MIN_RADIUS_M := 2.5

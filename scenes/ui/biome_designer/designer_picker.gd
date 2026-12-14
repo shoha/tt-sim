@@ -42,15 +42,15 @@ func _init() -> void:
 	scrim.name = "ColorRect"
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(scrim)
-	var centre := CenterContainer.new()
-	centre.name = "CenterContainer"
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(centre)
+	var center := CenterContainer.new()
+	center.name = "CenterContainer"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(center)
 	var sheet := PanelContainer.new()
 	sheet.name = "PanelContainer"
 	sheet.custom_minimum_size = Vector2(WIDTH, 0.0)
-	centre.add_child(sheet)
+	center.add_child(sheet)
 	_body = VBoxContainer.new()
 	_body.name = "Body"
 	_body.theme_type_variation = &"BoxContainerSpaced"
@@ -170,7 +170,7 @@ func _ask_name(row: Dictionary) -> void:
 		return
 	_pending = row
 	_collection_dialog = DesignerCollectionDialog.new(false)
-	_collection_dialog.cancelled.connect(
+	_collection_dialog.canceled.connect(
 		func() -> void:
 			_collection_dialog.queue_free()
 			_collection_dialog = null

@@ -27,7 +27,7 @@ extends RefCounted
 ## it, and that cannot be told from a chosen Classic. KEY_VERSION is the marker that tells them
 ## apart: a save writes KEY_VERSION = VERSION beside the choice, and stored() reads an unversioned
 ## Classic as the old default (Painted now), while a versioned Classic, and an unversioned Painted
-## or Map's choice (never a default), are honoured. Nothing is rewritten at start-up; the next save
+## or Map's choice (never a default), are honored. Nothing is rewritten at start-up; the next save
 ## adds the marker.
 
 const CLASSIC := "classic"

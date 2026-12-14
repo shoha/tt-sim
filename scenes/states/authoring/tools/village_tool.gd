@@ -35,7 +35,7 @@ func _init() -> void:
 		["Click a piece (Village)", "Pick it: Swap, Back and Remove show beside it and in the pane"],
 		["Q and E, R over a piece (Village)", "Turn it a notch (Shift a quarter); show another draw"],
 		["Delete (Village)", "Remove the piece or plaza under the cursor"],
-		["[ and ] (Village)", "A plaza one metre smaller or larger; Shift + scroll over one"],
+		["[ and ] (Village)", "A plaza one meter smaller or larger; Shift + scroll over one"],
 		["Escape (picked plaza)", "Let go of the plaza"],
 		["Crops, Orchard, Garden (Lay out)","Clicks then lay that field at the village's edge"],
 	]

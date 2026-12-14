@@ -1,5 +1,5 @@
 // The plane (built-in kind 0; utils/terraform/kinds/plane/): [base, slope_x, slope_z], a tilted
-// plane over the whole map, added to the composed height. Its base is its height at the map centre.
+// plane over the whole map, added to the composed height. Its base is its height at the map center.
 #include "terra_kinds.h"
 
 namespace terra {

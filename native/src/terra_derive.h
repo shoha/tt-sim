@@ -111,7 +111,7 @@ class TerraDerive : public RefCounted {
 	// derive() without starting the hash thread (the async derive hashes on its own thread).
 	Dictionary derive_now();
 	// The checked digests of the arrays as they are, three FNV chains on their own threads; false,
-	// `out` unset, when join_hash() cancelled it.
+	// `out` unset, when join_hash() canceled it.
 	bool hash_checked(Dictionary &out);
 	void start_hash();
 	// Cancels the hash thread and joins it (a writer is about to change what it reads).
@@ -164,10 +164,10 @@ public:
 	/// `hw` over this derive's ground (H0): {"line": PackedFloat32Array xz, "falls": [{bx, bz, fx,
 	/// fz, foot, top, k}]}. Empty falls when the switch is off or nothing snaps. For the unit tests.
 	Dictionary snap_preview(const PackedFloat32Array &pts, double hw) const;
-	/// The carve's level line `x` metres past a fall's lip (the stage's fall_level: the soft lip,
+	/// The carve's level line `x` meters past a fall's lip (the stage's fall_level: the soft lip,
 	/// WaterCarve.fall_shape's bank); for the tolerance test against the GDScript.
 	double fall_level(double x, double top, double bottom, double depth) const;
-	/// Allocates a w x h sample grid over a map of `extent` metres, centred on the origin (sample
+	/// Allocates a w x h sample grid over a map of `extent` meters, centered on the origin (sample
 	/// (0, 0) at -extent / 2), and forgets the document. TerraCore passes 2 (n - 1) + 1 per axis of
 	/// the map document's n samples and the document's extent_m().
 	void setup(int64_t w, int64_t h, const Vector2 &extent);
@@ -203,9 +203,9 @@ public:
 	/// on the pool. Empty when an async derive runs or `ids` is not such a run
 	/// (terra_consolidate.cpp).
 	Array consolidate(const PackedInt32Array &ids) const;
-	/// A tile's collision heights: the derived ground in metres over every `stride`-th sample of
+	/// A tile's collision heights: the derived ground in meters over every `stride`-th sample of
 	/// [64 tx, 64 tx + 65) per axis (shared edges, clipped at the map), row-major;
-	/// {"w", "d", "heights", "min", "max", "step": Vector2 metres between the heights per axis}.
+	/// {"w", "d", "heights", "min", "max", "step": Vector2 meters between the heights per axis}.
 	Dictionary tile_collision(int64_t tile, int64_t stride) const;
 
 	/// The grid: {"w", "h", "step": Vector2, "origin": Vector2 (sample 0's world x, z)}.
@@ -254,7 +254,7 @@ public:
 	int64_t memory_bytes() const;
 	/// The stage table in run order: per stage {"name", "shape" ("rect", "graph", "line_rect"),
 	/// "reads", "writes" (array names), "halo" (samples; -1 for a graph stage's exact read points),
-	/// "reach_m" (metres a solved line's change reaches past its half width)}.
+	/// "reach_m" (meters a solved line's change reaches past its half width)}.
 	Array stages() const;
 	/// Every array the stages name: {"name", "kind" ("input", "samples", "record"), "bytes" a sample}.
 	Array arrays() const;
@@ -299,7 +299,7 @@ public:
 	/// The held snap's filter (HeightEditor.external_derived; card terraform-p3-held-path): over
 	/// document rect `rect` (clipped to `columns` wide rows of `heights`; empty: all), the tight Rect2i of the
 	/// samples where `heights` and `snapped` (two PackedFloat32Arrays of one grid) differ by more than
-	/// `eps` metres (a negative `eps`: whose bits differ), and `snapped` takes `heights` over that rect
+	/// `eps` meters (a negative `eps`: whose bits differ), and `snapped` takes `heights` over that rect
 	/// IN PLACE (as write_doc). Empty when none did. Reads nothing of the derive, so any thread.
 	Rect2i doc_moved(const Rect2i &rect, int64_t columns, const Variant &heights, const Variant &snapped, double eps) const;
 	/// The water level WL at the document's samples (as doc_heights() for H2), the whole array.

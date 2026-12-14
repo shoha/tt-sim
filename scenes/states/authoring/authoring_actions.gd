@@ -9,7 +9,7 @@ extends HBoxContainer
 ## the flat parchment plate with the sheet's off ink (4.5:1 and more on it), not the hollow form,
 ## whose words and rim the map's dark trees ate (round 2's 720 capture: Redo read "Red"). Save is
 ## the screen's one sunflower "do" (Pebble.Kind.PRIMARY) while there is anything to save and then
-## reads "Save . Unsaved", so the cue is in words, not colour alone (UI_TASTE C7); a saved map's
+## reads "Save . Unsaved", so the cue is in words, not color alone (UI_TASTE C7); a saved map's
 ## Save is a quiet pebble. Leave stands a wider step apart, so a click that aims at Save does not
 ## leave the map. Ctrl+Z, Ctrl+Y, Ctrl+S and Esc are the controller's and the panel's, unchanged.
 ## The pebbles take keyboard focus and keep the same tooltips as ever.
@@ -45,7 +45,7 @@ func _init() -> void:
 		pebble.hint = String(item["tooltip"])
 		pebble.on_desk = true
 		if id == AuthoringChrome.ACTION_SAVE:
-			# Save is as wide as "Save . Unsaved" from the first frame, its word centred while saved,
+			# Save is as wide as "Save . Unsaved" from the first frame, its word centered while saved,
 			# so the first edit never moves Undo and Redo (round 3: 81 px left at 720).
 			pebble.reserve = (
 				AuthoringChrome.SAVE_WORD + AuthoringChrome.UNSAVED_JOIN + AuthoringChrome.UNSAVED_WORD

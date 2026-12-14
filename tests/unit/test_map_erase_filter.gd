@@ -3,18 +3,18 @@ extends GutTest
 ## The erase filter a map.ttmap applies to the Blender scatter of the map.glb it dresses:
 ## MapDocument.is_erased() / erase_filter(), and the filter threaded through
 ## ScatterGlbUtils.process_scatter_instances(). Rows are in the GLB-root frame, which is
-## the document's frame (centred on the origin).
+## the document's frame (centered on the origin).
 
 
 ## A 20 x 20 cell document (30.48 m, 123 x 123 samples) whose erase mask erases the
-## samples within `radius` metres of `centre`.
-func _doc_with_erased_disc(centre: Vector2, radius: float) -> MapDocument:
+## samples within `radius` meters of `center`.
+func _doc_with_erased_disc(center: Vector2, radius: float) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 1)
 	var mask := PackedByteArray()
 	mask.resize(doc.sample_count())
 	for z in doc.samples_z():
 		for x in doc.samples_x():
-			if doc.sample_to_world(Vector2(x, z)).distance_to(centre) <= radius:
+			if doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				mask[doc.sample_index(x, z)] = 255
 	doc.erase_mask = mask
 	return doc

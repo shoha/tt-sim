@@ -302,13 +302,13 @@ static func _legacy_paint(
 				out[v] = Color(c.r, c.g, c.b, clampf(up / StructurePaint.WALL_ALPHA_SPAN_M, 0.0, 1.0))
 			elif accent:
 				var shade := c.r
-				var metres_up := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
+				var meters_up := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
 				var a: Color = palette.accent
 				out[v] = Color(
 					minf(a.r * shade, 1.0),
 					minf(a.g * shade, 1.0),
 					minf(a.b * shade, 1.0),
-					clampf(metres_up / StructurePaint.WALL_ALPHA_SPAN_M, 0.0, 1.0)
+					clampf(meters_up / StructurePaint.WALL_ALPHA_SPAN_M, 0.0, 1.0)
 				)
 			elif roof:
 				var span := maxf(roof_high[g] - roof_low[g], 0.1)
@@ -324,8 +324,8 @@ static func _legacy_paint(
 				var lean: Color = palette.lean
 				if mesh.role == StructureLook.TRIM:
 					lean = Color.WHITE
-				var metres := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
-				var alpha := clampf(metres / StructurePaint.WALL_ALPHA_SPAN_M, 0.0, 1.0)
+				var meters := vertices[v].y - (foot[g] if foot[g] < INF else 0.0)
+				var alpha := clampf(meters / StructurePaint.WALL_ALPHA_SPAN_M, 0.0, 1.0)
 				if mesh.role == StructureLook.FRAME:
 					out[v] = Color(c.r, c.g, c.b, alpha)
 				elif mesh.role == StructureLook.WALL and palette.has("wall"):
@@ -344,7 +344,7 @@ static func _legacy_paint(
 								* (
 									1.0
 									- smoothstep(
-										StructurePaint.MOSS_FULL_M, StructurePaint.MOSS_CLIMB_M, metres
+										StructurePaint.MOSS_FULL_M, StructurePaint.MOSS_CLIMB_M, meters
 									)
 								)
 							)

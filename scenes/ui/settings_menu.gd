@@ -62,7 +62,7 @@ const PAGES_SCRIPT := "res://scenes/ui/settings_pages.gd"
 ## Low's, Ultra 32-51 %, Medium 60-72 %), for about 0.45 ms more GPU than Low at 1080p on an
 ## RTX 3080; Ultra costs another 0.5-0.65 ms for no visible gain (shadowtier, 2026-11-08;
 ## docs/PERFORMANCE.md "Shadow quality tiers"). Every tier stays selectable and a saved choice
-## is always honoured.
+## is always honored.
 const DEFAULT_SHADOW_QUALITY := RenderingServer.SHADOW_QUALITY_SOFT_HIGH
 
 ## [tab node name, Tabler icon], in the order the strip shows them (the mix's six; SettingsLayout
@@ -179,7 +179,7 @@ var _quality: RefCounted = null
 
 # About
 @onready var about_version_label: Label = %AboutVersionLabel
-@onready var licences_button: Button = %LicencesButton
+@onready var licenses_button: Button = %LicensesButton
 
 @onready var footer: HBoxContainer = %ButtonContainer
 
@@ -433,7 +433,7 @@ func _on_panel_ready() -> void:
 	check_updates_button.pressed.connect(Callable(_pages(), "check_for_updates").bind(self))
 
 	# About
-	licences_button.pressed.connect(_on_licences_pressed)
+	licenses_button.pressed.connect(_on_licenses_pressed)
 
 	# Each row goes on its own card (SettingsLayout, per SettingsSpec); the scene's eight tabs
 	# become the mix's six. A Steam build hides the update rows (Steam updates the game).
@@ -444,7 +444,7 @@ func _on_panel_ready() -> void:
 	# Tab transition animation.
 	tab_container.tab_changed.connect(_on_tab_changed)
 
-	# Sections are chosen from the labelled rail across the top; the native tab bar is hidden.
+	# Sections are chosen from the labeled rail across the top; the native tab bar is hidden.
 	# Under a short canvas the rail drops its labels. The strip is one keyboard stop: Tab reaches
 	# the picked section, the arrow keys move along it (UI_TASTE I2, T-S5).
 	tab_container.tabs_visible = false
@@ -701,7 +701,7 @@ func _on_section_selected(id: StringName) -> void:
 
 
 ## The player's saved Shadow quality from a loaded settings file, exactly as saved (Hard and
-## every soft tier down to Very Low are honoured), or DEFAULT_SHADOW_QUALITY when none is saved.
+## every soft tier down to Very Low are honored), or DEFAULT_SHADOW_QUALITY when none is saved.
 static func saved_shadow_quality(config: ConfigFile) -> int:
 	return config.get_value("graphics", "shadow_quality", DEFAULT_SHADOW_QUALITY)
 
@@ -818,10 +818,10 @@ func _update_version_info() -> void:
 	about_version_label.text = version_label.text
 
 
-## Opens the Licences page over Settings (the base class steps this sheet back and returns it,
+## Opens the Licenses page over Settings (the base class steps this sheet back and returns it,
 ## with its focus, when the page closes).
-func _on_licences_pressed() -> void:
-	LicencesPanel.open(get_tree().root)
+func _on_licenses_pressed() -> void:
+	LicensesPanel.open(get_tree().root)
 
 
 func _on_prereleases_toggled(pressed: bool) -> void:

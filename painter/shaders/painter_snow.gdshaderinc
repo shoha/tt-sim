@@ -18,12 +18,12 @@
  *                over a soft step that broad dabs push about, so light and shade break into brush
  *                dabs and not airbrushed gradients (snow_paint);
  *   a round edge where the layer has no mesh of its own, its shading normal rolls over the eave
- *                in a lip whose last few centimetres are the underside, the deepest shade, crests at
+ *                in a lip whose last few centimeters are the underside, the deepest shade, crests at
  *                the ridge and rises and falls in a slow drift (snow_roll); a blanket mesh
  *                carries that shape in its own normals;
  *   the crest    a few short soft gaps along the ridge where the wind scoured it, the roof's own
- *                colour showing as a thin line (snow_gap); no bare strokes anywhere else.
- * Callers pass the snow's frame on their surface (metres along the eave and up the slope, and to
+ *                color showing as a thin line (snow_gap); no bare strokes anywhere else.
+ * Callers pass the snow's frame on their surface (meters along the eave and up the slope, and to
  * the eave and the ridge where known, SNOW_FAR where not; snow_frame finds them on a roof face
  * without a record). Needs painter_noise.gdshaderinc first (p_n2, p_wash). No texture reads.
  */
@@ -43,8 +43,8 @@ float snow_upright(float up) {
 	return smoothstep(-0.3, -0.15, up) * (1.0 - smoothstep(0.08, 0.16, up));
 }
 
-// The drift along an upright face's foot (0 to 1) at `above` metres over it (snow_frame's z on an
-// upright face; SNOW_FAR where unknown) and `along` metres along it: 8 to 22 cm deep, its top a
+// The drift along an upright face's foot (0 to 1) at `above` meters over it (snow_frame's z on an
+// upright face; SNOW_FAR where unknown) and `along` meters along it: 8 to 22 cm deep, its top a
 // soft broken line.
 float snow_foot(float above, float along) {
 	float deep = 0.08 + 0.14 * p_n2(vec2(along * 0.9, 21.0), 181.0);
@@ -52,15 +52,15 @@ float snow_foot(float above, float along) {
 }
 
 // Where the wind scoured the crest (1 bare): a few short soft gaps along the ridge, in about a
-// quarter of its run, up to 0.45 m down from it. `to_ridge` metres down from the ridge.
+// quarter of its run, up to 0.45 m down from it. `to_ridge` meters down from the ridge.
 float snow_gap(vec2 f, float to_ridge) {
 	float run = p_n2(vec2(f.x * 0.4, 3.0), 114.0);
 	float reach = 0.18 + 0.27 * p_n2(vec2(f.x * 1.3, 7.0), 117.0);
 	return smoothstep(0.58, 0.7, run) * (1.0 - smoothstep(reach * 0.4, reach, to_ridge));
 }
 
-// The layer's paint at frame point `f` (metres along the eave and up the slope; a caller offsets
-// it per piece), `broad` 1 near to 0 where a metre is under a few pixels (the washes fade out):
+// The layer's paint at frame point `f` (meters along the eave and up the slope; a caller offsets
+// it per piece), `broad` 1 near to 0 where a meter is under a few pixels (the washes fade out):
 // x how far it falls toward its shade (the dark washes and the hollows, blue), y how far toward
 // its lit (the light washes), z the light's wobble on it (0 to 1: broad dabs, stretched along the
 // eave, through a steep step), w its swells (warm white in the light).
@@ -82,7 +82,7 @@ vec4 snow_paint(vec2 f, float broad) {
 
 // The body of a layer with no mesh of its own: x how far its shading normal rolls along the fall
 // line (toward the eave positive), y the shade of its rounded front and underside (0 to 1), z the
-// light on its rounded tops. From metres `to_eave` and `to_ridge` (SNOW_FAR when unknown) and
+// light on its rounded tops. From meters `to_eave` and `to_ridge` (SNOW_FAR when unknown) and
 // frame point `f`: the layer rounds over the eave in a lip (its last 0.4 m turn down, steepest at
 // the edge), whose front, the last 0.2 m, falls softly into the blue shade below a lit roll; it
 // crests at the ridge in a lit heap (its last 0.45 m turn up toward the other half) and rises and
@@ -101,8 +101,8 @@ vec3 snow_roll(float to_eave, float to_ridge, vec2 f) {
 }
 
 // The snow's frame on a roof face that has no record, from world point `wp`, the face normal `n`
-// and `h` (0 at the eave to 1 at the ridge, linear up the face): x metres along the eave, y metres
-// up the slope, z metres down the slope to the eave, w metres up it to the ridge. The metres come
+// and `h` (0 at the eave to 1 at the ridge, linear up the face): x meters along the eave, y meters
+// up the slope, z meters down the slope to the eave, w meters up it to the ridge. The meters come
 // from the rate h climbs with height on the face (its screen derivatives, exact on a plane), so a
 // lip is as wide on a small roof as on a large one; a face where h does not climb (a flat roof)
 // has neither edge (SNOW_FAR). Call it outside a branch on per-fragment data (derivatives).
@@ -117,7 +117,7 @@ vec4 snow_frame(vec3 wp, vec3 n, float h) {
 	bool climbs = k > 0.02 && rise > 0.1;
 	float to_eave = climbs ? h / k / rise : SNOW_FAR;
 	float to_ridge = climbs ? (1.0 - h) / k / rise : SNOW_FAR;
-	// On an upright face (a gable end, snow_foot) the metres up it are its height: the slope's
+	// On an upright face (a gable end, snow_foot) the meters up it are its height: the slope's
 	// measure is one value over the whole face, and its washes ran as upright stripes.
 	float upright = 1.0 - smoothstep(0.04, 0.08, n.y);
 	return vec4(dot(wp.xz, across), mix(-dot(wp.xz, down) / up, wp.y, upright), to_eave, to_ridge);

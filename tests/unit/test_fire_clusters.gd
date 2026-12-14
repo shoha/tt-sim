@@ -18,9 +18,9 @@ func after_each() -> void:
 	FoliageLight.last_sun = _sun
 
 
-## A flat 40-cell map (about 61 m) burning in discs of `radius` metres at `centres` with mask
+## A flat 40-cell map (about 61 m) burning in discs of `radius` meters at `centers` with mask
 ## byte `heat`.
-func _doc(centres: Array, radius: float, heat: int = 255) -> MapDocument:
+func _doc(centers: Array, radius: float, heat: int = 255) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(40, 40), "grass", "v", 5)
 	var mask := PackedByteArray()
 	mask.resize(doc.sample_count())
@@ -29,8 +29,8 @@ func _doc(centres: Array, radius: float, heat: int = 255) -> MapDocument:
 	for iz in doc.samples_z():
 		for ix in doc.samples_x():
 			var p := -half + Vector2(ix, iz) * step
-			for centre: Vector2 in centres:
-				if p.distance_to(centre) <= radius:
+			for center: Vector2 in centers:
+				if p.distance_to(center) <= radius:
 					mask[doc.sample_index(ix, iz)] = heat
 	doc.fire_mask = mask
 	return doc
@@ -97,7 +97,7 @@ func test_the_four_largest_take_the_lights_ties_in_row_order() -> void:
 	assert_almost_eq(lit[0]["at"].z, middle.y, 0.001)
 
 
-func test_a_hot_spot_tops_its_neighbours_and_a_lit_cluster_keeps_its_light() -> void:
+func test_a_hot_spot_tops_its_neighbors_and_a_lit_cluster_keeps_its_light() -> void:
 	var cells := {}
 	cells[Vector2i(0, 0)] = _cell(Vector2i(0, 0), 2.0)
 	cells[Vector2i(1, 0)] = _cell(Vector2i(1, 0), 6.0)
@@ -105,7 +105,7 @@ func test_a_hot_spot_tops_its_neighbours_and_a_lit_cluster_keeps_its_light() -> 
 	var found := FireClusters.find(cells, false)
 	assert_eq(found.size(), 1, "one hot spot for three touching cells")
 	assert_eq(found[0]["cell"], Vector2i(1, 0))
-	assert_almost_eq(float(found[0]["size"]), 11.0, 0.0001, "its size sums its neighbours")
+	assert_almost_eq(float(found[0]["size"]), 11.0, 0.0001, "its size sums its neighbors")
 	var none := FireLights.NONE
 	var previous: Array[Vector2i] = [Vector2i(5, 5), Vector2i(1, 1), none, Vector2i(9, 9)]
 	var wanted: Array[Vector2i] = [Vector2i(7, 7), Vector2i(1, 1), Vector2i(5, 5)]
@@ -172,8 +172,8 @@ func test_a_replan_of_one_block_leaves_far_clusters_alone() -> void:
 	# Put out part of the first fire and re-plan only the block that holds its middle.
 	var half := doc.extent_m() * 0.5
 	var step := doc.sample_step()
-	var centre := (Vector2(-18.0, -18.0) + half) / step
-	var block := Vector2i(centre) / MaskStroke.BLOCK
+	var center := (Vector2(-18.0, -18.0) + half) / step
+	var block := Vector2i(center) / MaskStroke.BLOCK
 	var rect := MaskStroke.block_rect(doc, block)
 	for iz in range(rect.position.y, rect.end.y):
 		for ix in range(rect.position.x, rect.end.x):
@@ -277,7 +277,7 @@ func test_each_smoke_column_is_one_quad_on_its_own_clock() -> void:
 	assert_eq(smoke.live_count(), 0)
 
 
-func test_neighbouring_clusters_fold_into_one_column_born_inside_the_tallest_flame() -> void:
+func test_neighboring_clusters_fold_into_one_column_born_inside_the_tallest_flame() -> void:
 	var clusters: Array[Dictionary] = []
 	for k in 4:
 		clusters.append(

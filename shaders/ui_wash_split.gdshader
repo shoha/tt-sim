@@ -3,9 +3,9 @@ shader_type canvas_item;
 // The Play together card's two faces (PlayTogetherCard) inside a pill: `warm` (left, Host, the
 // accent role: sunflower) and `cool` (right, Join, the raised role: parchment), meeting at a
 // clean straight seam at `split` (a share of the width) with a thin crisp line of `paper`
-// (cream) between them. Each face is its own solid colour with one subtle, smooth vertical
-// gradient worked in OKLab lightness at its own hue: the colour at the top, `grad_l` darker at
-// the bottom (user direction 2026-10-10: the UI goes to solid colours and subtle gradients for
+// (cream) between them. Each face is its own solid color with one subtle, smooth vertical
+// gradient worked in OKLab lightness at its own hue: the color at the top, `grad_l` darker at
+// the bottom (user direction 2026-10-10: the UI goes to solid colors and subtle gradients for
 // now; the painterly bloom, mottle, granulation, pooled rim and wandering seam landed sloppy and
 // are gone, to be revisited later).
 //
@@ -13,7 +13,7 @@ shader_type canvas_item;
 // edge's own gradient: the pill, the seam, the cream line along it, the blot of Join's opening
 // and the focus ring.
 //
-// Nothing lightens a face anywhere: the gradient only darkens from the colour, at most `grad_l`
+// Nothing lightens a face anywhere: the gradient only darkens from the color, at most `grad_l`
 // at the foot, so ink words keep more than 5:1 on either face at rest or hovered. `text_warm`
 // and `text_cool` (each face's words) are held for the card's contrast checks; the shader needs
 // no mask under them. `disc` pulls the warm face into a round blot at the left end that then
@@ -84,7 +84,7 @@ vec3 srgb_of(vec3 lab) {
 	return to_srgb(clamp(lin, 0.0, 1.0));
 }
 
-// A face's colour moved `dl` (zero or less) in lightness at its own hue, trimming a little
+// A face's color moved `dl` (zero or less) in lightness at its own hue, trimming a little
 // chroma as it darkens so the bottom deepens rather than going muddy (UI_TASTE C8).
 vec3 stepped(vec3 srgb, float dl) {
 	vec3 lab = oklab_of(srgb);
@@ -92,7 +92,7 @@ vec3 stepped(vec3 srgb, float dl) {
 	return srgb_of(vec3(lab.x + dl, lab.yz * trim));
 }
 
-// A crisp band `width` screen px wide centred on `d` = 0 (`d` in screen px), with one px of
+// A crisp band `width` screen px wide centered on `d` = 0 (`d` in screen px), with one px of
 // anti-aliasing at each side.
 float crisp_band(float d, float width) {
 	return clamp(width * 0.5 + 0.5 - abs(d), 0.0, 1.0);
@@ -113,7 +113,7 @@ void fragment() {
 	// The seam: a straight line at `split`.
 	float seam_sd = px.x - split * rect_size.x;
 
-	// The blot (Join in place): a circle centred in the left cap, shrinking to nothing as
+	// The blot (Join in place): a circle centered in the left cap, shrinking to nothing as
 	// `disc` ends, so no sunflower is left round the back disc.
 	float shrink = 1.0 - smoothstep(0.55, 1.0, disc);
 	float disc_sd = length(px - vec2(r, r)) - r * 0.64 * shrink;

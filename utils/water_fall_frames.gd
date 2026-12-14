@@ -9,23 +9,23 @@ extends RefCounted
 ## energy, docs/systems/water_field.md; the frames stay for the old path and the fall tooling)
 ## instead of a lip roll on the curtain, nothing on the river and a separate foam ring on the pool
 ## (the spike painter-fall-spike, approach 1; its handoff names the seams this removes: C3, the
-## colour band at the brink, and C4, the colour jump at the foot). Summary:
+## color band at the brink, and C4, the color jump at the foot). Summary:
 ## docs/systems/waterfalls.md (Runtime).
 ##
 ## A frame, per fall of WaterFalls.falls(doc) with valid bodies and a direction:
 ##   lip, dir    the middle of the lip line (map XZ) and the lower course's direction there.
 ##   widths      the wetted half-widths at the crest, Vector2(left, right)
 ##               (WaterFallMesh.crest_widths; left is -dir.orthogonal()).
-##   x_pool      metres downstream of the lip where the curtain's middle column (the one nearest
+##   x_pool      meters downstream of the lip where the curtain's middle column (the one nearest
 ##               the course) meets the pool level.
 ##   drop        top - bottom.
 ## and what the curtain is built from, so WaterFallMesh traces each column once: "fall" (the
 ## WaterFalls entry), top, bottom, depth (the lower body's), v0, rows (row_falls), offsets
 ## (column_offsets) and columns (one trajectory per offset).
 ##
-## The pseudo-arc. Metres along the water from the lip, upstream negative: on the river and the
+## The pseudo-arc. Meters along the water from the lip, upstream negative: on the river and the
 ## pool `along` (the point's distance along dir from the lip) where it is upstream of the lip and
-## along + drop past it; on the curtain max(along, 0) + metres fallen. It is 0 at the lip on both
+## along + drop past it; on the curtain max(along, 0) + meters fallen. It is 0 at the lip on both
 ## the river and the curtain, and x_pool + drop (a_pool) where the curtain's middle column meets
 ## the pool on both the curtain and the pool, so a white keyed to it is continuous over both joins.
 ##
@@ -183,7 +183,7 @@ static func water_arc(frame: Dictionary, p: Vector2) -> float:
 	return along if along < 0.0 else along + float(frame.drop)
 
 
-## The pseudo-arc of a point of the curtain at map point `p`, `fallen` metres under the lip, as the
+## The pseudo-arc of a point of the curtain at map point `p`, `fallen` meters under the lip, as the
 ## waterfall shader computes it from `frame`.
 static func curtain_arc(frame: Dictionary, p: Vector2, fallen: float) -> float:
 	var along := (p - (frame.lip as Vector2)).dot(frame.dir as Vector2)

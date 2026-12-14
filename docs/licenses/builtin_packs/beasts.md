@@ -2,16 +2,16 @@
 
 The 18 animal tokens in `builtin_packs/beasts/` are Quaternius's animated animals, converted to GLB
 by `tools/roster/build_beasts.gd` (Godot's own FBX and glTF readers and glTF exporter, no Blender).
-Nothing else went in: no repainted colours, no AI-made content. The conversion sets each animal's
+Nothing else went in: no repainted colors, no AI-made content. The conversion sets each animal's
 real-world height (see "Scale"), renames the clips the token animation tree plays and drops the
-rest; the meshes, flat material colours and skeletons are the sources'.
+rest; the meshes, flat material colors and skeletons are the sources'.
 
-Obtained 2026-11-01 (a licence can change after a download, so the date is part of the record).
+Obtained 2026-11-01 (a license can change after a download, so the date is part of the record).
 
-## Sources and licence
+## Sources and license
 
 Both pack pages show `License CC0`, linking https://creativecommons.org/publicdomain/zero/1.0/;
-neither names the newer QAL licence. Checked 2026-11-01. Neither download holds a licence file.
+neither names the newer QAL license. Checked 2026-11-01. Neither download holds a license file.
 
 | Pack | Page | Download used |
 |------|------|---------------|
@@ -88,9 +88,9 @@ hashed. Total 7.0 MB in Git LFS (18 GLBs 6.8 MB, 18 icons 0.17 MB).
 
 ## Scale
 
-tt-sim applies no token scale (`docs/ASSET_PIPELINE.md` sections 2 and 7: 1 unit is 1 metre, a grid
-cell is 1.524 m), and the sources are at an arbitrary modeller scale. Each GLB's root node therefore
-carries a uniform scale and offset that make the animal stand on y = 0, centred, at a real-world
+tt-sim applies no token scale (`docs/ASSET_PIPELINE.md` sections 2 and 7: 1 unit is 1 meter, a grid
+cell is 1.524 m), and the sources are at an arbitrary modeler scale. Each GLB's root node therefore
+carries a uniform scale and offset that make the animal stand on y = 0, centered, at a real-world
 height (head, antlers and raised neck included, from the skinned rest pose;
 `tools/roster/beast_recipes.gd`): horse and white horse 2.1 m, stag 1.9 m, llama 1.8 m, bull 1.6 m,
 cow, Holstein cow, zebra and alpaca 1.5 m, donkey and deer 1.4 m, sheep 1.0 m, pig 0.9 m, wolf 0.85 m,

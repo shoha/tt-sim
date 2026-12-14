@@ -74,21 +74,21 @@ func test_a_native_update_equals_a_gdscript_full_build_after_edits() -> void:
 	if _skip_without_library():
 		return
 	var step := _read().sample_step()
-	for centre: Vector2 in [Vector2(9.0, -9.0), Vector2(23.0, -14.0), Vector2(-21.0, 12.0)]:
+	for center: Vector2 in [Vector2(9.0, -9.0), Vector2(23.0, -14.0), Vector2(-21.0, 12.0)]:
 		var doc := _read()
 		var field := WaterField.build(doc)
 		var origin := -doc.extent_m() * 0.5
-		var low := Vector2i(((centre - Vector2(2.5, 2.5) - origin) / step).floor())
-		var high := Vector2i(((centre + Vector2(2.5, 2.5) - origin) / step).ceil())
+		var low := Vector2i(((center - Vector2(2.5, 2.5) - origin) / step).floor())
+		var high := Vector2i(((center + Vector2(2.5, 2.5) - origin) / step).ceil())
 		for z in range(low.y, high.y + 1):
 			for x in range(low.x, high.x + 1):
-				var d := (origin + Vector2(x, z) * step).distance_to(centre)
+				var d := (origin + Vector2(x, z) * step).distance_to(center)
 				if d < 2.5:
 					doc.heights[z * doc.samples_x() + x] += 0.5 * (1.0 - d / 2.5)
 		var rect := Rect2i(low, high - low + Vector2i.ONE).grow(int(WaterField.INFLUENCE_M / step.x))
 		field.update(doc, rect)
 		assert_eq(
-			_difference(field, _build_gdscript(doc)), "", "ground edit at %s: native update" % centre
+			_difference(field, _build_gdscript(doc)), "", "ground edit at %s: native update" % center
 		)
 	var doc := _read()
 	var field := WaterField.build(doc)

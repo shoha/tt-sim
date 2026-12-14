@@ -32,7 +32,7 @@ const UPDATED := "Updated in Blender"
 const UPDATED_ICON := "rotate-clockwise"
 ## The library entry's key for UPDATED (TitleScreen.library sets it).
 const UPDATED_KEY := "updated_in_blender"
-const METRES_PER_FOOT := 0.3048
+const METERS_PER_FOOT := 0.3048
 
 
 ## The source of the map `info` describes (SOURCE_*). Pure.
@@ -141,10 +141,10 @@ static func footprint_ft(info: Dictionary) -> Vector2:
 		return Vector2.ZERO
 	if folder == "" or String(info.get("map_document", "")) == "":
 		return Vector2.ZERO
-	return document_size_m(LevelManager.map_document_path(folder)) / METRES_PER_FOOT
+	return document_size_m(LevelManager.map_document_path(folder)) / METERS_PER_FOOT
 
 
-## The size in metres of the map.ttmap at `path`, from its manifest alone, or Vector2.ZERO.
+## The size in meters of the map.ttmap at `path`, from its manifest alone, or Vector2.ZERO.
 static func document_size_m(path: String) -> Vector2:
 	if not FileAccess.file_exists(path):
 		return Vector2.ZERO

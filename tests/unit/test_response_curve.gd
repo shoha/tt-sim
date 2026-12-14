@@ -59,7 +59,7 @@ func test_remove_point_keeps_two() -> void:
 	assert_eq(ResponseCurve.remove_point(points, 9).size(), 5)
 
 
-func test_move_point_snaps_clamps_and_never_passes_a_neighbour() -> void:
+func test_move_point_snaps_clamps_and_never_passes_a_neighbor() -> void:
 	var points: Array = [[0.0, 0.0], [30.0, 1.0], [60.0, 1.0], [90.0, 0.0]]
 	var moved := ResponseCurve.move_point("slope", points, 1, 33.4, 0.62)
 	assert_eq(moved[1], [33.0, 0.6])

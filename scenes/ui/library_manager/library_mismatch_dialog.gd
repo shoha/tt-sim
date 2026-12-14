@@ -97,7 +97,7 @@ func _add_links(dialog_node: ConfirmationDialogUI, report: Dictionary) -> void:
 			if link == "" or shown.has(link) or not MapLibraries.is_link(link):
 				continue
 			shown[link] = true
-			# A Ghost button, not a LinkButton: the engine's link colour is near-white and reads
+			# A Ghost button, not a LinkButton: the engine's link color is near-white and reads
 			# as nothing on paper. The address is the button's text and its `uri` meta.
 			var button := AnimatedButton.new()
 			button.name = "Link_%s" % String(item["id"]).validate_node_name()

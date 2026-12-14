@@ -18,9 +18,9 @@ extends Node3D
 ## whole within FULL_SHARE of the view's height, fading out by REACH_SHARE, just past the
 ## screen's sides, with FULL_MIN_M and REACH_MIN_M under both once zoomed in (card F7c: at zoom 2
 ## a fire 3 m from its cluster's centroid fell silent while it filled the view). Its player stands
-## at the flames' point nearest the screen's middle, so a fire around the view sounds centred and
+## at the flames' point nearest the screen's middle, so a fire around the view sounds centered and
 ## one to the right is heard right, alike at every zoom. Its loudness (gain_for) follows its size
-## (square metres of flame, as the lights' energy does) on a square-root curve, full at
+## (square meters of flame, as the lights' energy does) on a square-root curve, full at
 ## FULL_SIZE_M2.
 ##
 ## Each player fades toward its cluster's loudness at FADE_PER_S (about a second from silence to
@@ -37,19 +37,19 @@ extends Node3D
 const NODE_NAME := "FireSound"
 const SOUND := &"fire_roar"
 const MAX_PLAYERS := 2
-## A cluster of this many square metres of flame (FireClusters' size) plays at full.
+## A cluster of this many square meters of flame (FireClusters' size) plays at full.
 const FULL_SIZE_M2 := 12.0
 ## Shares of the view's height (the orthographic camera's size): a cluster whose flames come this
 ## near the camera's axis plays whole, and one whose flames stay this far is silent (the screen's
 ## sides are at about 0.9).
 const FULL_SHARE := 0.5
 const REACH_SHARE := 1.0
-## The same in metres, the floor under either share once zoomed in, so a fire just off a close
+## The same in meters, the floor under either share once zoomed in, so a fire just off a close
 ## view's sides still sounds (at the closest zoom, 2, the view is 2 m high and 3.6 m wide).
 const FULL_MIN_M := 2.0
 const REACH_MIN_M := 5.0
-## How far a spot's flames reach around it (metres): a cell's flames stand within about half its
-## diagonal of their centroid, so neighbouring cells' reaches overlap and a view over any flame
+## How far a spot's flames reach around it (meters): a cell's flames stand within about half its
+## diagonal of their centroid, so neighboring cells' reaches overlap and a view over any flame
 ## is over some cluster's flames.
 const SPOT_REACH_M := 0.75 * FireClusters.CELL_M
 ## Linear gain per second a player fades by.
@@ -94,7 +94,7 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-## Takes the burning clusters of a refresh (FireClusters.find: largest first, document metres,
+## Takes the burning clusters of a refresh (FireClusters.find: largest first, document meters,
 ## this node's frame) and where each one's flames stand (FireClusters.spots; a cluster missing
 ## from it counts as its centroid alone) and re-picks the players for the current view.
 func place(found: Array[Dictionary], spots: Dictionary = {}) -> void:
@@ -152,7 +152,7 @@ func clusters() -> Array[Dictionary]:
 ## A cluster's flames are its "spots" (place's; without them its centroid "at"), each reaching
 ## SPOT_REACH_M around it; the cluster is heard by how near its flames come to the camera's axis
 ## and stands at their point nearest the axis (near), so a fire around the view's middle sounds
-## centred at every zoom. Without a view it stands at its centroid. Pure.
+## centered at every zoom. Without a view it stands at its centroid. Pure.
 static func pick(
 	candidates: Array[Dictionary], eye: Vector3, axis: Vector3, view_m: float
 ) -> Array[Dictionary]:
@@ -201,7 +201,7 @@ static func near(spots: PackedVector3Array, eye: Vector3, axis: Vector3) -> Arra
 	return [best, maxf(nearest - SPOT_REACH_M, 0.0)]
 
 
-## A cluster's loudness (0..1) for its size in square metres of flame. Pure.
+## A cluster's loudness (0..1) for its size in square meters of flame. Pure.
 static func gain_for(size_m2: float) -> float:
 	return sqrt(clampf(size_m2 / FULL_SIZE_M2, 0.0, 1.0))
 

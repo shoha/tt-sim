@@ -146,7 +146,7 @@ static func settling(bridge: TerraBridge) -> bool:
 ## same frame (TerraBridge._hide_wet by the grid's own rule, WaterGrid.deep_at, over the stroke's
 ## `live_wet`); the scatter's regeneration has usually taken them out by then (it keeps plants out
 ## of the water written at the release); the few it kept are dropped once it is done
-## (TerraBridge._show_hidden). With `keep_plants` (a released stroke, not a cancelled one) the
+## (TerraBridge._show_hidden). With `keep_plants` (a released stroke, not a canceled one) the
 ## grid's drawing goes but the plants' give-way stays on its layers (WaterGrid.hand_plants) until
 ## the finished scatter has taken over (hand_over), so what the give-way hid on the bank and the
 ## sand ring does not come back between the drop and the end of the regeneration's shrinks.

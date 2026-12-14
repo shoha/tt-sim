@@ -17,7 +17,7 @@
   {"op": "zoom", "size": 4},
   {"op": "settle"},
   {"op": "wait", "s": 1.0},
-  {"op": "capture", "name": "close", "desc": "Authoring zoom 4 at the home centre, wind frozen"},
+  {"op": "capture", "name": "close", "desc": "Authoring zoom 4 at the home center, wind frozen"},
   {"op": "title"},
   {"op": "wait", "s": 1.0}
  ]

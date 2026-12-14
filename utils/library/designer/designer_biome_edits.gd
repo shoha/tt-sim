@@ -31,7 +31,7 @@ static func ground_value(model: BiomeDesignerModel, field: String) -> Variant:
 
 
 ## Replaces the ground look overrides (verbatim over GroundLook.BASE); null or {} erases them.
-## `merge_tag` folds a run of edits (a colour being dragged) into one undo step.
+## `merge_tag` folds a run of edits (a color being dragged) into one undo step.
 static func set_ground_look(
 	model: BiomeDesignerModel, look: Variant, merge_tag: String = ""
 ) -> bool:

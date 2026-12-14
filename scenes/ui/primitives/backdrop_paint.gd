@@ -1,25 +1,25 @@
 class_name BackdropPaint
 extends RefCounted
 
-## The colours shaders/ui_backdrop.gdshader paints, for the full-screen backdrop
+## The colors shaders/ui_backdrop.gdshader paints, for the full-screen backdrop
 ## (PaintedBackdrop) and for a map's placeholder picture (MapPlaceholder) alike, so a card and
 ## the screen behind it share one light.
 ##
 ## A look is a soft sky gradient in three stops, top to horizon: one of six curated moods
 ## (MOODS), or a mix of two while the light changes. Two looks mix in OKLCH (mix_looks): the
-## lightness and the chroma run straight across, so no mix greys, and every stop's hue turns
+## lightness and the chroma run straight across, so no mix grays, and every stop's hue turns
 ## round the circle the same way (hue_route), so the top and the horizon never pass through
 ## opposite hues. The painted scenery (a sun, clouds, hills, poplars) was retired by the
 ## UI_TASTE verdict of 2026-10-10: until the UI's painterly side is revisited, the screens
-## outside play stand on solid colour and subtle gradients.
+## outside play stand on solid color and subtle gradients.
 
 ## A mood: its sky's three stops (sRGB paint values as the shader's vec3, not theme roles: the
-## backdrop's palette is its own, and the interface's colours never change with it). The
+## backdrop's palette is its own, and the interface's colors never change with it). The
 ## middle stop is curated: its hue is the way the gradient turns from the top to the horizon
 ## (morning's lavender sends it through a blush rather than through mint). The shader blends
-## the three on one smooth curve in OKLCH (uniforms, colour_at), so the middle stop shapes the
+## the three on one smooth curve in OKLCH (uniforms, color_at), so the middle stop shapes the
 ## gradient without a seam at it. Every mood is light enough all the way down for ink words
-## (the title's wordmark, its labelled tools and its section headings stand on the sky) to keep
+## (the title's wordmark, its labeled tools and its section headings stand on the sky) to keep
 ## 4.5:1 (ink_reads_on; the darkest, dusk's top and night's, about 4.9 and 4.7:1). The mix's ink
 ## (2026-11-30) is a step lighter than the plum ink these moods were tuned for, so dusk's and
 ## night's tops rose a step to keep it.
@@ -56,11 +56,11 @@ const MOODS: Array[Dictionary] = [
 	},
 ]
 
-## The furthest a colour turns round the hue circle (radians) to keep to the route; a colour
+## The furthest a color turns round the hue circle (radians) to keep to the route; a color
 ## that would turn further takes its own short way, which is then a small turn.
 const MAX_TURN := TAU * 5.0 / 6.0
-## Below this chroma a colour has no hue worth keeping; it takes the other colour's.
-const GREY_CHROMA := 0.03
+## Below this chroma a color has no hue worth keeping; it takes the other color's.
+const GRAY_CHROMA := 0.03
 
 
 ## The look of `mood` (a PaintedBackdrop.Mood).
@@ -71,21 +71,21 @@ static func look_of(mood: int) -> Dictionary:
 ## The shader's uniforms for `look`: its stops as OKLCH (lightness, chroma, hue in radians),
 ## each hue unwrapped from the one above it the short way, so the gradient turns through the
 ## middle stop's hue. The shader blends in OKLCH because a blend in sRGB of a blue top and a
-## warm horizon cancels to grey part way (morning's did); in OKLCH the chroma runs between
-## the stops' own and never dips toward grey.
+## warm horizon cancels to gray part way (morning's did); in OKLCH the chroma runs between
+## the stops' own and never dips toward gray.
 static func uniforms(look: Dictionary) -> Dictionary:
 	var top := to_oklch(look.sky_top)
 	var mid := to_oklch(look.sky_mid)
 	var low := to_oklch(look.sky_low)
-	# Every stop keeps its own hue, however pale: no stop is grey (the luminous gradient test).
+	# Every stop keeps its own hue, however pale: no stop is gray (the luminous gradient test).
 	mid.z = top.z + _short_turn(top.z, mid.z)
 	low.z = mid.z + _short_turn(mid.z, low.z)
 	return {"top_lch": top, "mid_lch": mid, "low_lch": low}
 
 
-## The colour `t` of the way up `look`'s gradient (0 the horizon, 1 the top), as the shader
+## The color `t` of the way up `look`'s gradient (0 the horizon, 1 the top), as the shader
 ## paints it: one quadratic curve in OKLCH through the three stops, clipped to the screen.
-static func colour_at(look: Dictionary, t: float) -> Vector3:
+static func color_at(look: Dictionary, t: float) -> Vector3:
 	var stops := uniforms(look)
 	var low: Vector3 = stops.low_lch
 	var mid: Vector3 = stops.mid_lch
@@ -106,13 +106,13 @@ static func deepened(look: Dictionary, step: float) -> Dictionary:
 	return out
 
 
-## The least contrast `colour` keeps over `look`'s gradient from `low` to `high` (0 the horizon,
+## The least contrast `color` keeps over `look`'s gradient from `low` to `high` (0 the horizon,
 ## 1 the top), sampled every twentieth of the way.
-static func worst_contrast(look: Dictionary, colour: Color, low := 0.0, high := 1.0) -> float:
+static func worst_contrast(look: Dictionary, color: Color, low := 0.0, high := 1.0) -> float:
 	var worst := INF
-	var words := luminance(colour)
+	var words := luminance(color)
 	for i in 21:
-		var sky := colour_at(look, lerpf(low, high, i / 20.0))
+		var sky := color_at(look, lerpf(low, high, i / 20.0))
 		var lin := Vector3(_to_linear(sky.x), _to_linear(sky.y), _to_linear(sky.z))
 		var ground := 0.2126 * lin.x + 0.7152 * lin.y + 0.0722 * lin.z
 		worst = minf(worst, (maxf(words, ground) + 0.05) / (minf(words, ground) + 0.05))
@@ -124,14 +124,14 @@ static func ink_reads_on(look: Dictionary) -> bool:
 	return worst_contrast(look, ThemeColors.INK) >= 4.5
 
 
-## WCAG 2.x contrast ratio of two opaque colours.
+## WCAG 2.x contrast ratio of two opaque colors.
 static func contrast(a: Color, b: Color) -> float:
 	var la := luminance(a)
 	var lb := luminance(b)
 	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 
 
-## The relative luminance of an opaque sRGB colour.
+## The relative luminance of an opaque sRGB color.
 static func luminance(color: Color) -> float:
 	var linear := color.srgb_to_linear()
 	return 0.2126 * linear.r + 0.7152 * linear.g + 0.0722 * linear.b
@@ -143,7 +143,7 @@ static func _short_turn(from: float, to: float) -> float:
 	return up if up <= PI else up - TAU
 
 
-## The look part way, `k`, from `from` to `to`, its colours mixed in OKLCH, every stop's hue
+## The look part way, `k`, from `from` to `to`, its colors mixed in OKLCH, every stop's hue
 ## turning round the circle the same way (hue_route).
 static func mix_looks(from: Dictionary, to: Dictionary, k: float) -> Dictionary:
 	if k <= 0.0:
@@ -158,7 +158,7 @@ static func mix_looks(from: Dictionary, to: Dictionary, k: float) -> Dictionary:
 
 
 ## The way round the hue circle the stops take from `from` to `to`: 1.0 up, -1.0 down. Each
-## stop votes for its short way by how far it turns and how colourful it is, so the stops that
+## stop votes for its short way by how far it turns and how colorful it is, so the stops that
 ## change the most decide, and the rest follow them.
 static func hue_route(from: Dictionary, to: Dictionary) -> float:
 	var vote := 0.0
@@ -170,7 +170,7 @@ static func hue_route(from: Dictionary, to: Dictionary) -> float:
 	return 1.0 if vote >= 0.0 else -1.0
 
 
-## The sRGB colour `a` mixed `k` of the way to `b` in OKLCH, so the mix keeps its saturation;
+## The sRGB color `a` mixed `k` of the way to `b` in OKLCH, so the mix keeps its saturation;
 ## its hue turns the way `route` says (1.0 up, -1.0 down) unless that is past MAX_TURN, and
 ## the short way with no route (0.0).
 static func mix_oklch(a: Vector3, b: Vector3, k: float, route := 0.0) -> Vector3:
@@ -181,13 +181,13 @@ static func mix_oklch(a: Vector3, b: Vector3, k: float, route := 0.0) -> Vector3
 	return from_oklch(Vector3(lerpf(one.x, two.x, k), lerpf(one.y, two.y, k), hue))
 
 
-## `a` and `b` as OKLCH, a grey taking the other colour's hue (it has none worth keeping).
+## `a` and `b` as OKLCH, a gray taking the other color's hue (it has none worth keeping).
 static func _hues(a: Vector3, b: Vector3) -> Array[Vector3]:
 	var one := to_oklch(a)
 	var two := to_oklch(b)
-	if one.y < GREY_CHROMA:
+	if one.y < GRAY_CHROMA:
 		one.z = two.z
-	if two.y < GREY_CHROMA:
+	if two.y < GRAY_CHROMA:
 		two.z = one.z
 	return [one, two]
 
@@ -206,7 +206,7 @@ static func _mix_hue(from: float, to: float, k: float, route: float) -> float:
 	return start + (up if go_up else -down) * k
 
 
-## An sRGB colour (0 to 1 per channel) as OKLCH: lightness, chroma and hue in radians.
+## An sRGB color (0 to 1 per channel) as OKLCH: lightness, chroma and hue in radians.
 static func to_oklch(rgb: Vector3) -> Vector3:
 	var lin := Vector3(_to_linear(rgb.x), _to_linear(rgb.y), _to_linear(rgb.z))
 	var l := _cbrt(0.4122214708 * lin.x + 0.5363325363 * lin.y + 0.0514459929 * lin.z)
@@ -218,7 +218,7 @@ static func to_oklch(rgb: Vector3) -> Vector3:
 	return Vector3(lightness, sqrt(a * a + b * b), atan2(b, a))
 
 
-## OKLCH back to an sRGB colour. A colour past what a screen shows keeps its lightness and hue
+## OKLCH back to an sRGB color. A color past what a screen shows keeps its lightness and hue
 ## and gives up chroma until it fits, so no mix shifts toward another hue at the gamut's edge.
 static func from_oklch(lch: Vector3) -> Vector3:
 	var lin := _linear_of(lch)

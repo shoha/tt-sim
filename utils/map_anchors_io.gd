@@ -5,7 +5,7 @@ extends RefCounted
 ## contract: docs/ASSET_PIPELINE.md section 9, "Saved levels: mass anchors"):
 ##   mass_anchors.bin    {asset id: [dx0, dz0, dx1, dz1, ...]} in MapRowsCodec's column form
 ##                       ("TTAN"), one (dx, dz) per row of that asset in scatter.bin, in row
-##                       order, metres from the row to its anchor, on the STEP grid
+##                       order, meters from the row to its anchor, on the STEP grid
 ## Optional. Format 4 stores it binary (formats 1 to 3 had `mass_anchors.json`; the format bump
 ## refuses those documents whole, MapDocumentIO). parse() runs after the scatter rows are read and
 ## keeps an asset's offsets only when they are within MAX_OFFSET_M and exactly two per scatter row

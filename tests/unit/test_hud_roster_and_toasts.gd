@@ -70,7 +70,7 @@ func test_health_reads_down_hurt_or_healthy() -> void:
 	assert_eq(TokenRosterModel.health_of(5, 0), TokenRosterModel.Health.HEALTHY, "no maximum")
 
 
-## Health is in words as well as the bar's colour (C7), and a hidden token says so.
+## Health is in words as well as the bar's color (C7), and a hidden token says so.
 func test_status_text_carries_health_in_words() -> void:
 	var rows := TokenRosterModel.rows(
 		[_token("A", "a", 12, 40), _token("B", "b", 0, 40, false)], true, Callable()
@@ -311,8 +311,8 @@ func _contrast(a: Color, b: Color) -> float:
 
 
 ## The drawer is a list narrower than the 396 drawer token, so it stays left of the board
-## centre of a 1280x720 canvas at Auto (914 px wide): its panel and rail end before 457.
-func test_the_roster_stays_left_of_the_board_centre_at_720p() -> void:
+## center of a 1280x720 canvas at Auto (914 px wide): its panel and rail end before 457.
+func test_the_roster_stays_left_of_the_board_center_at_720p() -> void:
 	assert_lt(TokenRoster.WIDTH + TokenRoster.TAB_WIDTH, 914.0 / 2.0)
 
 

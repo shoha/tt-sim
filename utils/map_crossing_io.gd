@@ -53,7 +53,7 @@ static func problem(doc: MapDocument) -> String:
 	return ""
 
 
-## What is wrong with `crossing` in a map of `extent` metres, or "". Shared by the writer,
+## What is wrong with `crossing` in a map of `extent` meters, or "". Shared by the writer,
 ## the reader and CrossingEditor (which refuses to add a crossing the writer would refuse).
 static func crossing_problem(crossing: Crossing, extent: Vector2) -> String:
 	if crossing.id < 1 or crossing.id > Crossing.MAX_ID:

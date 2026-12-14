@@ -11,7 +11,7 @@ extends RefCounted
 ##   nodes, the row count and a digest of the rows). Resources are described through their
 ##   stored properties, a ShaderMaterial's parameters included, a texture by class, size,
 ##   format, mipmaps and an MD5 of its image data, a mesh by the MD5 (and for normals and
-##   colours the mean) of each surface array.
+##   colors the mean) of each surface array.
 ## - `diff` (`a`, `b`, `path`): writes every key whose text differs between two dumps (or that
 ##   only one holds) to `path`, and returns the count per key prefix.
 ## - `save` (`folder`, must start with PREFIX): writes the open map as that test level,
@@ -99,7 +99,7 @@ static func _dump(base: Node, path: String) -> String:
 
 
 ## Saves the ground look's slot 0 bake beside the dump: `<path>.bake_rgb.png` and its alpha as
-## grey in `<path>.bake_a.png`, so two dumps' bakes can be compared with parity_diff.gd.
+## gray in `<path>.bake_a.png`, so two dumps' bakes can be compared with parity_diff.gd.
 static func _save_bake(terrain: Node, path: String) -> void:
 	var vp := terrain.get_node_or_null("GroundLookBake/LookBake0") as SubViewport
 	if vp == null:
@@ -263,7 +263,7 @@ static func _texture(tex: Texture, seen: Dictionary) -> String:
 
 
 ## A mesh by class, path and AABB, then per surface the MD5 of each array (with the mean of
-## the normals and colours, so a change in shading shows its direction) and its material.
+## the normals and colors, so a change in shading shows its direction) and its material.
 static func _mesh(mesh: Mesh, key: String, out: Dictionary, seen: Dictionary, depth: int) -> void:
 	var id := "mesh%d" % mesh.get_instance_id()
 	if not seen.has(id):

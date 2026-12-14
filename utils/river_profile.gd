@@ -61,7 +61,7 @@ var widths := PackedFloat32Array()
 var arc := PackedFloat32Array()
 var bounds := PackedFloat32Array()
 var levels := PackedFloat32Array()
-## The stroke's depth class and its metres of water, and the course length.
+## The stroke's depth class and its meters of water, and the course length.
 var depth_class := 0
 var depth := 0.0
 var total := 0.0
@@ -279,7 +279,7 @@ func at(s: float) -> Vector4:
 
 ## at(s).x without the rest of the section (the bed, the gorge and sill shares, the tapered end):
 ## the bank level at arc length `s`, rounded to float as the Vector4 holds it.
-## WaterFieldStroke.table reads the level every few centimetres, and at() is five times the work.
+## WaterFieldStroke.table reads the level every few centimeters, and at() is five times the work.
 func level_at(s: float) -> float:
 	var n := levels.size()
 	if n == 0:
@@ -324,7 +324,7 @@ func fall_at(s: float) -> Dictionary:
 	return {}
 
 
-## The course rasterised on `doc`'s sample grid within `reach` of its edge: {"rect" (Rect2i of
+## The course rasterized on `doc`'s sample grid within `reach` of its edge: {"rect" (Rect2i of
 ## the samples reached), "distance" (to the nearest point of the course), "along" (its arc
 ## length), "half_width" (the course's there, before head()), row-major over the rect; distance
 ## INF where no segment is near}. An end that runs off the map carries the end segment on past
@@ -400,12 +400,12 @@ func field(doc: MapDocument, reach_m: float, clip: Rect2i = Rect2i()) -> Diction
 	return {"rect": rect, "distance": distance, "along": along, "half_width": half_width}
 
 
-## The profile sampled every `spacing` metres along the course (and at its end) over `doc`'s
+## The profile sampled every `spacing` meters along the course (and at its end) over `doc`'s
 ## ground: {"arc", "level" (the bank level), "bed", "half_width" (head() applied), "sill"
-## (PackedFloat32Array each), "centre" (PackedVector2Array), "undermined" (PackedByteArray)}. A
+## (PackedFloat32Array each), "center" (PackedVector2Array), "undermined" (PackedByteArray)}. A
 ## station is undermined where the ground no longer holds its water: a bank point (the
 ## half-width plus WaterMeshBuilder.BANK_MARGIN_M either side) lies more than
-## WaterMeshBuilder.BANK_HOLD_M under the level, or the centre's ground lies more than
+## WaterMeshBuilder.BANK_HOLD_M under the level, or the center's ground lies more than
 ## WaterMeshBuilder.HOLD_SLACK_M under the bed. Never on a fall's face (lip to foot), where the
 ## water is the curtain, nor within a pool tail of an end in other water (that water's basin
 ## may have deepened it), nor where the bank or the bed lies in other water standing at the
@@ -419,7 +419,7 @@ func stations(doc: MapDocument, spacing: float = 0.25) -> Dictionary:
 		"bed": PackedFloat32Array(),
 		"half_width": PackedFloat32Array(),
 		"sill": PackedFloat32Array(),
-		"centre": PackedVector2Array(),
+		"center": PackedVector2Array(),
 		"undermined": PackedByteArray(),
 		"junction": PackedByteArray(),
 	}
@@ -440,7 +440,7 @@ func stations(doc: MapDocument, spacing: float = 0.25) -> Dictionary:
 		var segment := int(where.x)
 		var tangent := (points[segment + 1] - points[segment]).normalized()
 		var side := Vector2(-tangent.y, tangent.x)
-		var centre := points[segment].lerp(points[segment + 1], where.y)
+		var center := points[segment].lerp(points[segment + 1], where.y)
 		var hw := head(s, lerpf(widths[segment], widths[segment + 1], where.y))
 		var line := at(s)
 		var lost := false
@@ -454,7 +454,7 @@ func stations(doc: MapDocument, spacing: float = 0.25) -> Dictionary:
 		elif fall_at(s).is_empty():
 			var hold := line.x - WaterMeshBuilder.BANK_HOLD_M
 			var reach := hw + WaterMeshBuilder.BANK_MARGIN_M
-			var spots := [centre + side * reach, centre - side * reach]
+			var spots := [center + side * reach, center - side * reach]
 			for spot: Vector2 in spots:
 				if WaterGeometry.ground_at(doc, spot) >= hold:
 					continue
@@ -466,10 +466,10 @@ func stations(doc: MapDocument, spacing: float = 0.25) -> Dictionary:
 				junction = maxi(junction, held)
 			if (
 				not lost
-				and WaterGeometry.ground_at(doc, centre) < line.y - WaterMeshBuilder.HOLD_SLACK_M
+				and WaterGeometry.ground_at(doc, center) < line.y - WaterMeshBuilder.HOLD_SLACK_M
 			):
 				# A bed dug deeper is another body's (a pond over the stream, a deeper channel).
-				var over := other_level_at(doc, centre, courses)
+				var over := other_level_at(doc, center, courses)
 				if over >= hold and over <= line.x + JUNCTION_OVER_M:
 					junction = maxi(junction, JUNCTION_OTHER)
 				else:
@@ -479,7 +479,7 @@ func stations(doc: MapDocument, spacing: float = 0.25) -> Dictionary:
 		out.bed.append(line.y)
 		out.half_width.append(hw)
 		out.sill.append(line.w)
-		out.centre.append(centre)
+		out.center.append(center)
 		out.undermined.append(1 if lost else 0)
 		out.junction.append(0 if lost else junction)
 	return out
@@ -503,7 +503,7 @@ func _held_by(doc: MapDocument, p: Vector2, hold: float, hw: float, courses: Dic
 ## half-width, so with `limit` that half-width it is never inside the channel beside it, however
 ## the width varies along the course (a plunge pool widens it by a third): a hit is another part
 ## of the course, the inside of a bend tighter than the channel is wide, a crossing, a closure.
-## With `skip` over zero, parts of the course within `skip` metres of arc of arc `s` are left out
+## With `skip` over zero, parts of the course within `skip` meters of arc of arc `s` are left out
 ## (for a point on the course itself: an end).
 func own_level_at(p: Vector2, s: float = 0.0, skip: float = 0.0, limit: float = INF) -> float:
 	var best := WaterGeometry.DRY
@@ -532,7 +532,7 @@ func other_level_at(doc: MapDocument, p: Vector2, courses: Dictionary) -> float:
 	return WaterGeometry.level_at(doc, p, -1, courses)
 
 
-## The depth left `s` metres from a tapered end over a pool tail `tail`: the depth tapered from
+## The depth left `s` meters from a tapered end over a pool tail `tail`: the depth tapered from
 ## zero, but never shallower than a WaterCarve.HEAD_DEPTH_M film shaped like the rounded head
 ## (WaterCarve.head_shape()), so the water reaches round the head instead of stopping where the
 ## taper runs out.

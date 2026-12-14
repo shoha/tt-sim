@@ -78,7 +78,7 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   strip comes within `FALL_CLEAR_M` 1 m of a fall of the document (`WaterFalls.falls`), that
   is of its footprint (`WaterFalls.footprint_of`: the face from the lip to its foot across the
   channel) or of its foam ring disc (`WaterFallMesh.ring_radius` of the channel's full width,
-  centred `ring_centre()` past the face's foot, `WaterFalls.face_foot`); pure `fall_near()`.
+  centered `ring_center()` past the face's foot, `WaterFalls.face_foot`); pure `fall_near()`.
   The zone is the face and the ring each grown by 1 m, not the footprint grown uniformly
   (which would have refused 2 m upstream of the lip); it is generous downstream, about 4 m
   below a waist river's lip (open work). A fall whose lip stands further from the strip than
@@ -125,13 +125,13 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   onto a sill beam bedded in each bank; posts along both edges (2.2 m apart at most) under
   one top rail; pile bents to the bed on a span over 5.5 m where the ground is well below.
   Each wood box maps into one clean board of the palette's `planks` albedo (`WOOD_SWATCHES`),
-  grain along its length, so a modelled plank never shows a painted seam. Stepping stones:
-  one stride apart (the document's cell, one 5 ft square per step), centred on the span, each
+  grain along its length, so a modeled plank never shows a painted seam. Stepping stones:
+  one stride apart (the document's cell, one 5 ft square per step), centered on the span, each
   a flat-topped nine-sided stone (top, chamfer, rounded shoulder near the waterline, a flared
   root under the bed) in flat-shaded facets, the root darkened as wet, sizes varied 0.84-1.14x
   (default size 1.15 m since P4b-2: at 1.05 m they read small at home zoom). Winding is clockwise
   from the front. Collision: a deck's walking surface as a smooth strip (the planks' jitter
-  stays visual), a stone's own triangles. `deck_field(doc, crossings)` rasterises the decks'
+  stays visual), a stone's own triangles. `deck_field(doc, crossings)` rasterizes the decks'
   walking surface on the sample grid (0.3 m past the edges) for every deck kind
   (`is_deck()`: plank and arch), `clearance(crossings, p)` is what plants keep beside a
   crossing (the plank clearances for an arch, the stones' for a ford).
@@ -141,7 +141,7 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   `ABUTMENT_FACE_M` 0.6 m toward the water, bedded `ABUTMENT_BURY_M` 0.4 m under the lowest
   ground beneath it, its cap `DECK_THICK_M` 0.12 m under the deck. Between the abutment faces
   the barrel: a parabolic intrados springing `SPRING_DROP_M` 0.3 m below each cap to the crown
-  `BARREL_THICK_M` 0.35 m under `deck_y` at the arch's centre, faceted `BARREL_SEGMENTS` 16
+  `BARREL_THICK_M` 0.35 m under `deck_y` at the arch's center, faceted `BARREL_SEGMENTS` 16
   along and `BARREL_ACROSS` 6 across, with a ring of voussoirs `RING_M` 0.28 m deep along it
   on each spandrel face, graded spandrel walls up to the deck (`WALL_LOW_SHADE` 0.74 at the
   ring to `WALL_SHADE` 0.88), and a stone lip at deck level outside the parapets. Over
@@ -153,12 +153,12 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   high, `PARAPET_INSET_M` 0.05 m in from the deck edge, each topped by a coping course of
   stones `COPING_STONE_M` 0.55 m long (a joint at the crown, `COPING_GAP_M` 0.035 m dark
   joints, `COPING_SHADE_JITTER` 0.07) and each stone keyed for moss as one (a moss key thrown
-  `MOSS_KEY_THROW_M` 7 m from its centre in the UVs, which `AuthoredCrossings.moss_split`
+  `MOSS_KEY_THROW_M` 7 m from its center in the UVs, which `AuthoredCrossings.moss_split`
   reads as the facet's field position; one continuous coping read as a green stripe in the
   first look). The copings, the lip and the abutment and pier caps face up and take the moss
   in damp climates as the stepping stones do; walls and intrados never. The deck is a paving
-  slab between the parapets, its own mesh, UV-mapped in world metres so no seam shows at the
-  abutments. Vertex colours: the intrados darkest (`INTRADOS_SHADE` 0.58) and cool, caps and
+  slab between the parapets, its own mesh, UV-mapped in world meters so no seam shows at the
+  abutments. Vertex colors: the intrados darkest (`INTRADOS_SHADE` 0.58) and cool, caps and
   copings `CAP_SHADE` 1.0, every facet jittered `SHADE_JITTER` 0.05, masonry within `DAMP_M`
   0.3 m over the water darkened toward `WET_SHADE` 0.55 and the feet under the water level
   plus `WET_ABOVE_M` 0.12 m wet like a stone's root, a warm cast `WARM` (1.0, 0.975, 0.93) on
@@ -174,13 +174,13 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   outer `SHOULDER_M` 0.6 m of each side and never above the level minus `SURFACE_CLEAR_M`
   0.05 m; across the bar the crest holds over the downstream `CREST_SHARE` 0.4 of the width
   and dips `CROSS_DROP_M` 0.12 m toward the upstream edge, so the water shader's depth foam
-  (a band a few tenths of a metre deep: the P4d-0 probe) draws a bright line along the
+  (a band a few tenths of a meter deep: the P4d-0 probe) draws a bright line along the
   downstream lip fading upstream, a riffle with an edge where a flat bar made one even wash.
   Dry samples are the landings: a `PAD_M` 0.03 m gravel skin over the ground fading out over
   the last `LANDING_FADE_M` 0.4 m, the rim sunk `RIM_SINK_M` 0.02 m so the terrain hides the
   seam (a coplanar strip draws as a pale rectangle), each landing narrowing past its anchor as
   a rounded tongue to `END_WIDTH_SHARE` 0.3 of the width with edges wandering `EDGE_WOBBLE_M`
-  0.09 m along a slow wave (`EDGE_WOBBLE_FREQ` 2.7), so the pad reads trodden. Vertex colour
+  0.09 m along a slow wave (`EDGE_WOBBLE_FREQ` 2.7), so the pad reads trodden. Vertex color
   runs from `DRY_SHADE` 1.0 on the landings to `WET_SHADE` 0.78 at the crest (0.58 until the
   clear-shallows water, 2026-10-05: the crest then sat near the deep water's own value and the
   gravel never read through the 0.15 m over it), with a damp
@@ -210,18 +210,18 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   tinted by the biome's climate (`WOOD_TINTS`: dry country sun-bleached, cold silvered), and
   of the biome's `cliff_surface` triplanar for stones and masonry (at 1.4x its tile, so a
   stone's top shows one stratum rather than stripes; the cold biomes' near-black
-  `cliff_basalt` lifted to the boulders' light grey by `STONE_SURFACE_TINTS`, P4b-3), a paving
+  `cliff_basalt` lifted to the boulders' light gray by `STONE_SURFACE_TINTS`, P4b-3), a paving
   material of the biome's first paved path surface among `PAVING_SURFACES` (`flagstone`,
   `flagstone_sandstone`, `cobblestone`, `stone_tiles`, in the biome's own order; the stone
   material when it has none) for an arch's deck, and the gravel material above for a ford,
-  vertex colours shading all of them. In a temperate or cold
+  vertex colors shading all of them. In a temperate or cold
   biome a stone's upward facets take the palette's `moss` surface (a second surface of the
   stone mesh, one shared triplanar material), decided per facet in patches by a fixed field
   of the facet's position (`is_moss`, `moss_split`, `MOSS_AMOUNTS` by climate; facets steeper
   than `MOSS_MIN_UP` never), the way treecube's rocks give each face rock or moss, so the
   stones match the palette's mossy boulders. The stone top is a fan to an inner ring plus a
   zigzag band (`STONE_INNER_INSET`), small enough facets for patches rather than pie slices.
-  (P4b-2 tinted the rock's vertex colours instead; 8-bit colours can only darken, so the tops
+  (P4b-2 tinted the rock's vertex colors instead; 8-bit colors can only darken, so the tops
   read dull olive beside the boulders' bright moss: P4b-3 judgment set.) `deck_heights`,
   `version` and `top_y` feed the grid and the drag. `MapSourceLoader.add_authored_crossings()` builds it for any
   document with crossings (in a frame of its own after an authored root's chunks, from the
@@ -248,15 +248,15 @@ Bridge tool's gestures, pane and refusal readout are in [../UI_SYSTEMS.md](../UI
   bodies reach (`PERFORMANCE.md` "Per-crossing rebuild cache (P4d-5b)"; `builds`,
   `last_rebuilt` and `keys()` on the node are for tests and the probe).
   The swap and the ford's build were profiled on 2026-10-05 (headless, the `_p4d_` forest
-  level): most of an arch or ford placement's swap was the deck field, re-rasterised over
+  level): most of an arch or ford placement's swap was the deck field, re-rasterized over
   every deck on the map whatever kind was placed (3.05 ms for five crossings; per sample a
   `local_of` and a `sample_to_world` through the document's methods), then `moss_split`
   (0.5 ms for the 5.4 m arch, 1.1 ms for the pier arch). Now the node keeps which crossings
-  are decks (`_decks`) and the field changes only with a deck: re-rasterised when a deck
+  are decks (`_decks`) and the field changes only with a deck: re-rasterized when a deck
   left or was rebuilt, a placed deck added onto it (`CrossingGeometry.deck_field_add`, the
   same values, since a sample keeps its highest deck), untouched for a ford or stones; the
-  rasteriser reads the grid once (3.05 -> 0.60 ms for the five, 0.35 ms to add the pier arch);
-  `moss_split` decides the facets inline with no centre for a facet too steep for moss
+  rasterizer reads the grid once (3.05 -> 0.60 ms for the five, 0.35 ms to add the pier arch);
+  `moss_split` decides the facets inline with no center for a facet too steep for moss
   (0.52 -> 0.16 ms, 1.06 -> 0.34). The ford's build was its 280 samples' `level_at` (10 us
   each against the river course) and `ground_at` (3 us, the grid through the document's
   methods): `CrossingFord._bar` now lays out its samples first and reads them in two batches,

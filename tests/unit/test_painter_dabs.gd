@@ -98,7 +98,7 @@ func test_a_new_set_of_the_same_stones_builds_nothing_and_an_edit_builds_its_own
 	dabs.mark(Rect2i())
 	assert_eq(dabs.sync(map, terrain, material, again), 0, "the same stones: nothing built")
 	assert_eq(dabs.uploaded, uploads, "nothing uploaded")
-	# A stone added beside the touching pair: that one alone (its neighbours keep their patches).
+	# A stone added beside the touching pair: that one alone (its neighbors keep their patches).
 	again = again.duplicate()
 	again.append(_site(doc, 1.2, 1.4, 0.12))
 	assert_eq(dabs.sync(map, terrain, material, again), 1, "the added stone alone")

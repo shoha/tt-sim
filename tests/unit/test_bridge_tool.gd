@@ -289,7 +289,7 @@ func test_brush_tool_places_on_release_and_reports_a_refusal() -> void:
 	bridge.track(editor, Vector3(3, 0, 3), false)
 	tool.cancel_gesture()
 	assert_false(bridge.drawing)
-	assert_eq(_doc.crossings.size(), 1, "a cancelled line places nothing")
+	assert_eq(_doc.crossings.size(), 1, "a canceled line places nothing")
 
 
 # --- following edits -------------------------------------------------------------------

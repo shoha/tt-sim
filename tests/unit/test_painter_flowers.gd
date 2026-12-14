@@ -1,12 +1,12 @@
 extends GutTest
 
 ## The painted flowers' blooms (PainterFlowerHue, card painter-flowers): each core flower's bloom
-## surface takes the accent of its own colour, its stems and leaves none, its cards' centres are
+## surface takes the accent of its own color, its stems and leaves none, its cards' centers are
 ## found for the growth, the sheet carries the six accents in every mood, and the hand-placed props'
 ## layer is marked so it is never thinned.
 
 const DIR := "res://libraries/core/assets/flower/"
-## Core flower GLBs and the accent their blooms take (the colours measured on 2026-11-18: poppy
+## Core flower GLBs and the accent their blooms take (the colors measured on 2026-11-18: poppy
 ## bf452f, bloom mound c3668f and c7a42c, daisy ceccbf, buttercup cead35, bluebell 405ab8 and
 ## 566cbf, bellflower 7d61b8, lavender 8555c5).
 const EXPECTED := {
@@ -22,7 +22,7 @@ const EXPECTED := {
 }
 
 
-func test_class_of_sorts_the_core_bloom_colours() -> void:
+func test_class_of_sorts_the_core_bloom_colors() -> void:
 	var cases := {
 		"bf452f": PainterFlowerHue.RED,
 		"c3668f": PainterFlowerHue.ROSE,
@@ -58,7 +58,7 @@ func test_core_blooms_take_their_own_accent() -> void:
 				var box: Vector4 = surface["dab_box"]
 				assert_between(box.z, 0.1, 0.5, stem + " dab half width")
 				assert_between(box.w, 0.3, 0.5, stem + " dab half height")
-				_assert_centres(surface["centres"] as ImageTexture, mesh, i, stem)
+				_assert_centers(surface["centers"] as ImageTexture, mesh, i, stem)
 			else:
 				assert_eq(surface["petal"], PainterFlowerHue.NONE, stem + " stems and leaves")
 				assert_false(surface["dab"], stem + " no dabs on " + material.resource_name)
@@ -75,7 +75,7 @@ func test_a_bloom_mound_is_a_carpet_and_a_single_head_is_not() -> void:
 		var mesh := (root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh
 		for i in mesh.get_surface_count():
 			if mesh.surface_get_material(i).resource_name.ends_with("_LeafB"):
-				var image := PainterFlowerHue.centres(mesh, i, Vector4(0.5, 0.5, 0.5, 0.5)).get_image()
+				var image := PainterFlowerHue.centers(mesh, i, Vector4(0.5, 0.5, 0.5, 0.5)).get_image()
 				var carpet := image.get_pixel(0, image.get_height() - 1)
 				carpets[stem] = carpet.a
 				var verts: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
@@ -92,7 +92,7 @@ func test_a_bloom_mound_is_a_carpet_and_a_single_head_is_not() -> void:
 
 
 ## A head's crossed cards are flagged twins of its first, a mound's overlapping cards never are, and
-## the centres texture holds the flags in the rows after the centres (card painter-flower-marks).
+## the centers texture holds the flags in the rows after the centers (card painter-flower-marks).
 func test_crossed_twins_are_flagged_and_a_carpet_has_none() -> void:
 	var sums := {
 		0: Vector4(0.0, 4.0, 0.0, 4.0),
@@ -102,7 +102,7 @@ func test_crossed_twins_are_flagged_and_a_carpet_has_none() -> void:
 	var sized := {0: 0.1, 4: 0.1, 8: 0.1}
 	var twins := PainterFlowerHue.twins_of(sums, sized)
 	assert_false(twins.has(0), "the first card of a head is kept")
-	assert_true(twins.has(4), "a card on the first's centre is its twin")
+	assert_true(twins.has(4), "a card on the first's center is its twin")
 	assert_false(twins.has(8), "a card of another head is kept")
 	var mound := {}
 	var mound_sized := {}
@@ -118,13 +118,13 @@ func test_crossed_twins_are_flagged_and_a_carpet_has_none() -> void:
 		for i in mesh.get_surface_count():
 			if not mesh.surface_get_material(i).resource_name.ends_with("_LeafB"):
 				continue
-			var image := PainterFlowerHue.centres(mesh, i, Vector4(0.5, 0.5, 0.5, 0.5)).get_image()
+			var image := PainterFlowerHue.centers(mesh, i, Vector4(0.5, 0.5, 0.5, 0.5)).get_image()
 			var verts: PackedVector3Array = mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
-			var rows := ceili(float(verts.size()) / PainterFlowerHue.CENTRE_WIDTH)
-			assert_eq(image.get_height(), 2 * rows + 1, stem + ": centres, flags, carpet")
+			var rows := ceili(float(verts.size()) / PainterFlowerHue.CENTER_WIDTH)
+			assert_eq(image.get_height(), 2 * rows + 1, stem + ": centers, flags, carpet")
 			var flagged := 0
 			for k in verts.size():
-				var w := PainterFlowerHue.CENTRE_WIDTH
+				var w := PainterFlowerHue.CENTER_WIDTH
 				assert_gt(image.get_pixel(k % w, k / w).a, 0.0, "the size is never negative")
 				if image.get_pixel(k % w, k / w + rows).r > 0.5:
 					flagged += 1
@@ -134,14 +134,14 @@ func test_crossed_twins_are_flagged_and_a_carpet_has_none() -> void:
 	assert_eq(counts["Flower_BloomMound_v0_grassland_meadow"], 0, "a bloom mound has none")
 
 
-## Every vertex of a card shares one centre, inside the card's box, with a dab size above zero.
-func _assert_centres(texture: ImageTexture, mesh: Mesh, surface: int, stem: String) -> void:
-	assert_not_null(texture, stem + " centres")
+## Every vertex of a card shares one center, inside the card's box, with a dab size above zero.
+func _assert_centers(texture: ImageTexture, mesh: Mesh, surface: int, stem: String) -> void:
+	assert_not_null(texture, stem + " centers")
 	if texture == null:
 		return
 	var image := texture.get_image()
 	var verts: PackedVector3Array = mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-	var w := PainterFlowerHue.CENTRE_WIDTH
+	var w := PainterFlowerHue.CENTER_WIDTH
 	var first := image.get_pixel(0, 0)
 	for k in 4:
 		var c := image.get_pixel(k % w, k / w)
@@ -160,7 +160,7 @@ func test_unknown_names_keep_the_per_pixel_petals() -> void:
 	material.albedo_texture = ImageTexture.create_from_image(image)
 	var entry := PainterPlantRoles.of("x/Wildflower_Atlas", "grass", true)
 	var surface := PainterPlantRoles.for_surface(entry, material)
-	assert_eq(surface["petal"], PainterFlowerHue.RED, "petal pixels' own colour")
+	assert_eq(surface["petal"], PainterFlowerHue.RED, "petal pixels' own color")
 	assert_false(surface["dab"], "found per pixel, not dabs")
 	var green := StandardMaterial3D.new()
 	green.resource_name = "Wildflower_Atlas"
@@ -185,7 +185,7 @@ func test_sheet_tones_six_accents_in_every_mood() -> void:
 
 
 ## The marks' numbers come from the sheet (core: head 0.11 m, floor 5 px, a fifth thinned, an eighth
-## buds, 85 percent own colour, the cushion between 0.007 and 0.013 m a pixel) in every mood.
+## buds, 85 percent own color, the cushion between 0.007 and 0.013 m a pixel) in every mood.
 func test_the_sheet_sets_the_marks_numbers() -> void:
 	var sheet := PainterSheet.load_sheet(RenderStyle.DEFAULT_SHEET)
 	var entry := PainterPlantRoles.of("x/Flower_Poppy", "grass", true)

@@ -7,11 +7,11 @@ extends RefCounted
 ## and deterministic, so every peer agrees, and run only when blocks re-plan, never per frame.
 ##
 ## A cluster is a hot spot of the burn, found on a coarse grid of CELL_M cells: each cell sums
-## the size of the flames standing in it, a flame's height squared (square metres, about its
+## the size of the flames standing in it, a flame's height squared (square meters, about its
 ## drawn area, so a blaze's big flames outweigh a wide field of small ones; sparks add
 ## nothing), from each block's plan (cells_of, kept per block by FireField, merge sums them in
-## block order). A cell's score is its sum and its eight neighbours'; a cluster is a burning
-## cell whose score tops every burning neighbour's (ties to the earlier cell in row order). Its
+## block order). A cell's score is its sum and its eight neighbors'; a cluster is a burning
+## cell whose score tops every burning neighbor's (ties to the earlier cell in row order). Its
 ## size is that score, its place the flames' size-weighted centroid over the nine cells, its
 ## top the tallest flame there. A small separate fire is one cluster; a burn wider than the
 ## 3 x 3 cells has one per hot spot, at least two cells apart, so a map-wide fire spreads its
@@ -24,7 +24,7 @@ extends RefCounted
 ## cell sums its blocks in row order whatever order they were planned in, and each score sums
 ## its nine cells in a fixed order).
 
-## The grid's cell (metres): clusters stand at least two cells apart, about a light's range.
+## The grid's cell (meters): clusters stand at least two cells apart, about a light's range.
 const CELL_M := 3.5
 ## Sums per cell: the flames' size (heights squared, summed), the size-weighted x, y and z, the
 ## tallest; then the same five for the blaze alone, from BLAZE; then where the tallest blaze flame
@@ -35,7 +35,7 @@ const TOP := 4
 const BLAZE := 5
 const PEAK := 10
 ## The lights stand over at most this many clusters, the smoke over at most this many clusters
-## holding at least SMOKE_MIN_SIZE of blaze (square metres: a blaze's big flame and its licks).
+## holding at least SMOKE_MIN_SIZE of blaze (square meters: a blaze's big flame and its licks).
 const MAX_LIGHTS := 4
 const MAX_SMOKE := 8
 const SMOKE_MIN_SIZE := 8.0
@@ -91,9 +91,9 @@ static func merge(per_block: Dictionary) -> Dictionary:
 
 
 ## The clusters of `cells` (merge's map), the blaze's alone when `blaze`, largest first (ties in
-## the row order of their cells): each {"cell": Vector2i, "size": square metres of flame,
-## "blaze": the square metres of blaze among the nine cells, "at": Vector3 the centroid in
-## document metres, "top": the tallest flame, "peak": Vector3 where the tallest blaze flame stands
+## the row order of their cells): each {"cell": Vector2i, "size": square meters of flame,
+## "blaze": the square meters of blaze among the nine cells, "at": Vector3 the centroid in
+## document meters, "top": the tallest flame, "peak": Vector3 where the tallest blaze flame stands
 ## and "peak_top" its height (with no blaze: the centroid and the tallest flame)}. Pure.
 static func find(cells: Dictionary, blaze: bool) -> Array[Dictionary]:
 	var o := BLAZE if blaze else 0
@@ -115,9 +115,9 @@ static func find(cells: Dictionary, blaze: bool) -> Array[Dictionary]:
 
 
 ## Where the flames of each cluster (find's, all flames) stand: cluster cell ->
-## PackedVector3Array of the size-weighted centroids (document metres) of the burning cells that
+## PackedVector3Array of the size-weighted centroids (document meters) of the burning cells that
 ## belong to it. A cell belongs to the cluster its steepest ascent of scores reaches, each step to
-## the neighbour that tops it most (the order find's clusters top their neighbours by), so every
+## the neighbor that tops it most (the order find's clusters top their neighbors by), so every
 ## burning cell belongs to exactly one cluster, also the cells of a long burn outside every
 ## cluster's own nine (FireSound hears a cluster over all of them). Pure.
 static func spots(cells: Dictionary) -> Dictionary:
@@ -149,7 +149,7 @@ static func lights(cells: Dictionary) -> Array[Dictionary]:
 ## The clusters the smoke rises over: the MAX_SMOKE largest burning ones (ranked as the
 ## lights are, by all their flames) holding at least SMOKE_MIN_SIZE of blaze, so the biggest
 ## fire is the biggest smoker (ranked by the blaze alone, a big fire whose blaze flames sit in a
-## neighbouring cell lost its column to a smaller one). Pure.
+## neighboring cell lost its column to a smaller one). Pure.
 static func smoke(cells: Dictionary) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for cluster in find(cells, false):
@@ -199,7 +199,7 @@ static func _add(sums: PackedFloat64Array, o: int, at: Vector3, height: float) -
 	sums[o + TOP] = maxf(sums[o + TOP], height)
 
 
-## The size of `cell` and its eight neighbours, summed in a fixed order.
+## The size of `cell` and its eight neighbors, summed in a fixed order.
 static func _score(cells: Dictionary, cell: Vector2i, o: int) -> float:
 	var total := 0.0
 	for dz in range(-1, 2):
@@ -210,7 +210,7 @@ static func _score(cells: Dictionary, cell: Vector2i, o: int) -> float:
 	return total
 
 
-## Whether `cell`'s score tops every burning neighbour's (ties to the earlier in row order).
+## Whether `cell`'s score tops every burning neighbor's (ties to the earlier in row order).
 static func _tops(scores: Dictionary, cell: Vector2i) -> bool:
 	var own: float = scores[cell]
 	for dz in range(-1, 2):
@@ -224,7 +224,7 @@ static func _tops(scores: Dictionary, cell: Vector2i) -> bool:
 	return true
 
 
-## The burning neighbour of `cell` that tops it most (find's order: the higher score, ties to
+## The burning neighbor of `cell` that tops it most (find's order: the higher score, ties to
 ## the earlier in row order), or `cell` itself when none does (a cluster).
 static func _uphill(scores: Dictionary, cell: Vector2i) -> Vector2i:
 	var best := cell

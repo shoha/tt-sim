@@ -180,7 +180,7 @@ func pave(settlement_id: int) -> bool:
 	return not last_ground.get("roles", []).is_empty()
 
 
-## Opens a plaza of `radius` metres at map XZ `at` for settlement `settlement_id`, paves it with
+## Opens a plaza of `radius` meters at map XZ `at` for settlement `settlement_id`, paves it with
 ## the kit's plaza surface and lets the kit's plaza rules furnish it (the record keeps at most
 ## Settlement.MAX_PLAZAS). One history group. False (last_refusal) when the settlement is unknown,
 ## the disc is not allowed or the settlement holds four.
@@ -222,7 +222,7 @@ func remove_plaza(settlement_id: int, index: int) -> bool:
 	return _replace(held, changed, "Remove plaza", [], null, false, PackedInt32Array([paving])) > 0
 
 
-## Sets the radius of plaza `index` of settlement `settlement_id` to `radius` metres (held to a
+## Sets the radius of plaza `index` of settlement `settlement_id` to `radius` meters (held to a
 ## hundredth) as one history entry: the old paving is taken back, the new disc laid, and the kit's
 ## plaza rules furnish the new size. False (last_refusal) when there is no such plaza, the radius
 ## is outside the plaza range or it changes nothing.
@@ -305,7 +305,7 @@ func move_plaza(settlement_id: int, index: int, at: Vector2) -> bool:
 	return done
 
 
-## Lays a field of `kind` (a Settlement.FIELD_KINDS entry) and `radius` metres at map XZ `at` for
+## Lays a field of `kind` (a Settlement.FIELD_KINDS entry) and `radius` meters at map XZ `at` for
 ## settlement `settlement_id`: its paint (VillageFields.strokes_of) goes into the record's ground,
 ## its furnishings follow from the record. One history group. False (last_refusal) when the
 ## settlement is unknown, holds Settlement.MAX_FIELDS, the field is not allowed, or it would cover
@@ -347,7 +347,7 @@ func remove_field(settlement_id: int, index: int) -> bool:
 	return _replace(held, changed, "Remove field", [], null, false, paint) > 0
 
 
-## Sets the radius of field `index` of settlement `settlement_id` to `radius` metres as one history
+## Sets the radius of field `index` of settlement `settlement_id` to `radius` meters as one history
 ## entry: its old paint is taken back and the new size laid. False (last_refusal) as resize_plaza.
 func resize_field(settlement_id: int, index: int, radius: float) -> bool:
 	var held := _editor().document.settlement(settlement_id)
@@ -603,7 +603,7 @@ func freeze_street(wall_id: int) -> bool:
 	if held == null or wall == null:
 		return false
 	var frozen: Array[Dictionary] = []
-	# No neighbour discs: the buildings the split just made stand where the street's lots were.
+	# No neighbor discs: the buildings the split just made stand where the street's lots were.
 	for frontage in SettlementFrontage.from_lots(wall, WallGeometry.row_lots(doc, wall)):
 		frozen.append(frontage.to_dict())
 	if frozen.is_empty():

@@ -37,8 +37,8 @@ func _editor() -> AuthoringEditor:
 	return editor
 
 
-func _lay(editor: AuthoringEditor, ref: String = COTTAGE, centre: Vector2 = Vector2.ZERO) -> int:
-	var plan := StructurePlacement.rect_plan(centre, Vector2(6, 4), 0.0)
+func _lay(editor: AuthoringEditor, ref: String = COTTAGE, center: Vector2 = Vector2.ZERO) -> int:
+	var plan := StructurePlacement.rect_plan(center, Vector2(6, 4), 0.0)
 	return editor.structures.add(editor.structures.lot(ref, plan, 100))
 
 
@@ -107,19 +107,19 @@ func test_the_ivy_amount_is_stored_only_while_ivy_is_on_and_off_the_default() ->
 	assert_between(float(entry["height"]), 0.25, 1.0)
 
 
-func test_painted_parts_draw_a_stable_colour_from_the_seed() -> void:
+func test_painted_parts_draw_a_stable_color_from_the_seed() -> void:
 	var a := StructureOrnaments.paint_of(11, "awning")
 	assert_eq(a, StructureOrnaments.paint_of(11, "awning"), "stable")
 	assert_true(StructureOrnaments.PAINT.has(a))
 	var seen := {}
 	for seed_value in 40:
 		seen[StructureOrnaments.paint_of(seed_value, "sign")] = true
-	assert_gt(seen.size(), 3, "buildings do not all wear one colour")
+	assert_gt(seen.size(), 3, "buildings do not all wear one color")
 	var entries := StructureOrnaments.entries(
 		StructureOrnaments.with_kinds({}, ["sign", "ivy", "vane"]), 5
 	)
 	for entry in entries:
-		assert_eq(entry.has("color"), entry["kind"] == "sign", "only painted parts take a colour")
+		assert_eq(entry.has("color"), entry["kind"] == "sign", "only painted parts take a color")
 
 
 func test_surprise_me_is_seeded_small_themed_and_skips_what_cannot_be_added() -> void:
@@ -206,7 +206,7 @@ func test_a_ruin_and_a_stepped_ruin_take_no_ornaments() -> void:
 	assert_eq(StructureOrnaments.problem_for(cottage, params), "")
 	var states := StructureOrnaments.chip_states(ruin, params)
 	for kind: String in states:
-		assert_false(bool(states[kind]["enabled"]), "%s is greyed" % kind)
+		assert_false(bool(states[kind]["enabled"]), "%s is grayed" % kind)
 		assert_ne(String(states[kind]["reason"]), "", "with a reason")
 
 
@@ -329,7 +329,7 @@ func test_a_saved_record_and_a_live_edit_carry_the_ornaments() -> void:
 # --- the Decorate row ----------------------------------------------------------------------
 
 
-func test_the_row_shows_the_chips_greys_the_blocked_ones_and_asks_on_a_click() -> void:
+func test_the_row_shows_the_chips_grays_the_blocked_ones_and_asks_on_a_click() -> void:
 	var editor := _editor()
 	var id := _lay(editor)
 	var section := StructureOrnamentsSection.new()
@@ -362,7 +362,7 @@ func test_the_row_shows_the_chips_greys_the_blocked_ones_and_asks_on_a_click() -
 	ruin.recipe = RUIN
 	section.show_for(ruin)
 	for kind: String in section.chips:
-		assert_true((section.chips[kind] as Button).disabled, "%s greyed on a ruin" % kind)
+		assert_true((section.chips[kind] as Button).disabled, "%s grayed on a ruin" % kind)
 	assert_string_contains((section.chips["ivy"] as Button).tooltip_text, "ruin")
 	assert_true(section.surprise_button.disabled)
 

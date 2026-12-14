@@ -1,20 +1,20 @@
-class_name LicenceCatalog
+class_name LicenseCatalog
 extends RefCounted
 
-## The notices the Licences page (Settings, About, Licences) lists, as plain data.
+## The notices the Licenses page (Settings, About, Licenses) lists, as plain data.
 ##
 ## The built-in token packs (res://builtin_packs/) add one entry each, generated from their
 ## manifests (`pack_entries`). Otherwise two sources, one shape. The shipped items come from
 ## `data/third_party.json`: one entry per third-party item that ships in an export, each with
-## the licence text inline or in a file that ships beside it (the export presets'
+## the license text inline or in a file that ships beside it (the export presets'
 ## `include_filter` carries those files).
 ## The Godot engine's own notices come from the engine at run time (`Engine.get_license_text`,
 ## `get_copyright_info`, `get_license_info`), so they are always those of the build in the
-## player's hands. `tests/unit/test_third_party_licences.gd` keeps the data file in step with
+## player's hands. `tests/unit/test_third_party_licenses.gd` keeps the data file in step with
 ## `THIRD_PARTY_LICENSES.md`.
 ##
 ## An entry is a Dictionary: `id`, `group` (the page's list heading), `name`, `what` (one line),
-## `licence` (the short name), `credit` (a line the licence asks to be shown, or ""), and `text`
+## `license` (the short name), `credit` (a line the license asks to be shown, or ""), and `text`
 ## (the whole notice, resolved).
 
 const DATA_PATH := "res://data/third_party.json"
@@ -22,7 +22,7 @@ const GROUP_ENGINE := "Godot engine"
 const GROUP_TOKENS := "Token packs"
 
 ## Shown in place of a notice whose file cannot be read; the drift test makes this a failure.
-const MISSING_TEXT := "The licence text for this item could not be read."
+const MISSING_TEXT := "The license text for this item could not be read."
 
 static var _list_number: RegEx = RegEx.create_from_string("^\\d+[).]\\s")
 
@@ -38,7 +38,7 @@ static func entries() -> Array[Dictionary]:
 
 ## One entry per built-in token pack under `root` (BuiltinPacks.ROOT), read from the pack's own
 ## manifest so the credit that ships is the credit shown and nothing is kept in step by hand. The
-## `credit` is the pack's credit line; the text gives author, licence, source and date obtained.
+## `credit` is the pack's credit line; the text gives author, license, source and date obtained.
 static func pack_entries(root: String = BuiltinPacks.ROOT) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for pack in BuiltinPacks.load_all(root):
@@ -63,8 +63,8 @@ static func pack_notice(pack: AssetPack) -> String:
 		lines.append(pack.credit_line())
 	var fields := [
 		["Author", pack.author],
-		["Licence", pack.license],
-		["Licence text", pack.license_url],
+		["License", pack.license],
+		["License text", pack.license_url],
 		["Source", pack.source_url],
 		["Obtained", pack.obtained],
 	]
@@ -98,7 +98,7 @@ static func read_data() -> Dictionary:
 	return parsed if parsed is Dictionary else {}
 
 
-## The engine's notices: its licence, the components it is built from, and their licence texts.
+## The engine's notices: its license, the components it is built from, and their license texts.
 static func engine_entries() -> Array[Dictionary]:
 	var version := str(Engine.get_version_info().get("string", ""))
 	var out: Array[Dictionary] = [
@@ -119,18 +119,18 @@ static func engine_entries() -> Array[Dictionary]:
 			components_text(Engine.get_copyright_info()),
 		),
 		_make(
-			"godot_licences",
+			"godot_licenses",
 			GROUP_ENGINE,
-			"Engine licence texts",
-			"The full text of every licence the engine's components use.",
+			"Engine license texts",
+			"The full text of every license the engine's components use.",
 			"Various",
-			licence_texts(Engine.get_license_info()),
+			license_texts(Engine.get_license_info()),
 		),
 	]
 	return out
 
 
-## One block per engine component: its name, then each part's copyright lines and licence.
+## One block per engine component: its name, then each part's copyright lines and license.
 ## `info` is `Engine.get_copyright_info()`; the file lists are left out (they run to hundreds).
 static func components_text(info: Array[Dictionary]) -> String:
 	var blocks := PackedStringArray()
@@ -139,14 +139,14 @@ static func components_text(info: Array[Dictionary]) -> String:
 		for part in _dictionaries(component.get("parts", [])):
 			for notice in part.get("copyright", []):
 				lines.append("    Copyright %s" % str(notice).strip_edges())
-			lines.append("    Licence: %s" % str(part.get("license", "")).strip_edges())
+			lines.append("    License: %s" % str(part.get("license", "")).strip_edges())
 		blocks.append("\n".join(lines))
 	return "\n\n".join(blocks)
 
 
-## Every licence text of `info` (`Engine.get_license_info()`: id to text), sorted by id, each
+## Every license text of `info` (`Engine.get_license_info()`: id to text), sorted by id, each
 ## under its id.
-static func licence_texts(info: Dictionary) -> String:
+static func license_texts(info: Dictionary) -> String:
 	var ids: Array = info.keys()
 	ids.sort()
 	var blocks := PackedStringArray()
@@ -206,7 +206,7 @@ static func _resolve(raw: Dictionary) -> Dictionary:
 	if path != "":
 		text = FileAccess.get_file_as_string(path).strip_edges()
 		if text == "":
-			push_warning("LicenceCatalog: cannot read %s" % path)
+			push_warning("LicenseCatalog: cannot read %s" % path)
 			text = MISSING_TEXT
 	if bool(raw.get("reflow", false)):
 		text = reflow(text)
@@ -215,7 +215,7 @@ static func _resolve(raw: Dictionary) -> Dictionary:
 		str(raw.get("group", "")),
 		str(raw.get("name", "")),
 		str(raw.get("what", "")),
-		str(raw.get("licence", "")),
+		str(raw.get("license", "")),
 		text,
 		str(raw.get("credit", "")),
 	)
@@ -226,7 +226,7 @@ static func _make(
 	group: String,
 	title: String,
 	what: String,
-	licence: String,
+	license: String,
 	text: String,
 	credit: String = "",
 ) -> Dictionary:
@@ -235,7 +235,7 @@ static func _make(
 		"group": group,
 		"name": title,
 		"what": what,
-		"licence": licence,
+		"license": license,
 		"credit": credit,
 		"text": text,
 	}

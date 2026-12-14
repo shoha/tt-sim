@@ -7,7 +7,7 @@ extends RefCounted
 ## look) and the real renderer draw both, from the same terrain, seed and camera. The line is the
 ## DIVIDER: the designer shows it as a vertical line on the screen (the game camera is fixed and
 ## orthographic, so a ground line perpendicular to the camera's right vector is vertical there),
-## and `t` is a ground position along that right vector in map metres. Samples with a smaller `t`
+## and `t` is a ground position along that right vector in map meters. Samples with a smaller `t`
 ## belong to the draft, the rest to the reference. Moving the divider repaints only the samples it
 ## crossed. Pure over a MapDocument: no nodes, no scene tree; the session turns the changed
 ## rectangle into a ground update and a scatter request (BiomeDesignerSession).
@@ -65,7 +65,7 @@ static func clear(doc: MapDocument) -> Rect2i:
 	return Rect2i(0, 0, doc.samples_x(), doc.samples_z()) if changed else Rect2i()
 
 
-## The scatter cells (world rectangles of `cell_m` metres, aligned to multiples of it) of the map
+## The scatter cells (world rectangles of `cell_m` meters, aligned to multiples of it) of the map
 ## whose ground position range along `right` overlaps lo <= t < hi: the cells a divider move from
 ## one `t` to another can change, so only those are regenerated.
 static func cells_crossed(

@@ -5,11 +5,11 @@ extends GutTest
 
 
 func _pin_mesh() -> ArrayMesh:
-	# A "chunky" model: boxes with a colour per vertex, one tan, one blue.
+	# A "chunky" model: boxes with a color per vertex, one tan, one blue.
 	var verts := PackedVector3Array(
 		[Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(2, 0, 0), Vector3(3, 0, 0)]
 	)
-	var colours := PackedColorArray(
+	var colors := PackedColorArray(
 		[
 			Color(0.62, 0.38, 0.22),
 			Color(0.62, 0.38, 0.22),
@@ -21,7 +21,7 @@ func _pin_mesh() -> ArrayMesh:
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
-	arrays[Mesh.ARRAY_COLOR] = colours
+	arrays[Mesh.ARRAY_COLOR] = colors
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_POINTS, arrays)
 	return mesh
@@ -41,11 +41,11 @@ func test_a_pin_is_never_drawn_for_a_token_the_players_cannot_see() -> void:
 
 
 func test_the_pin_head_keeps_its_pixel_size_at_every_zoom() -> void:
-	# 20 m across 1000 px: 44 px is 0.88 m; twice the view, twice the metres.
-	assert_almost_eq(TokenMarkers.head_metres(20.0, 1000.0), 0.88, 0.0001)
-	assert_almost_eq(TokenMarkers.head_metres(40.0, 1000.0), 1.76, 0.0001)
+	# 20 m across 1000 px: 44 px is 0.88 m; twice the view, twice the meters.
+	assert_almost_eq(TokenMarkers.head_meters(20.0, 1000.0), 0.88, 0.0001)
+	assert_almost_eq(TokenMarkers.head_meters(40.0, 1000.0), 1.76, 0.0001)
 	var px := TokenMarkers.HEAD_PX
-	assert_almost_eq(TokenMarkers.head_metres(20.0, 1000.0) / 20.0 * 1000.0, px, 0.0001)
+	assert_almost_eq(TokenMarkers.head_meters(20.0, 1000.0) / 20.0 * 1000.0, px, 0.0001)
 	assert_between(px, 40.0, 48.0, "the owner: much bigger than the 24 px that was unreadable")
 
 
@@ -122,35 +122,35 @@ func test_a_missing_or_unknown_saved_pin_mode_is_always() -> void:
 # --- hover and click ---
 
 
-func test_the_head_centre_stands_above_the_tip_on_screen() -> void:
+func test_the_head_center_stands_above_the_tip_on_screen() -> void:
 	var tip := Vector2(300.0, 200.0)
-	var centre := TokenMarkers.pin_head_centre(tip)
-	assert_almost_eq(centre.x, 300.0, 0.0001)
-	assert_almost_eq(tip.y - centre.y, TokenMarkers.HEAD_ABOVE_TIP * TokenMarkers.HEAD_PX, 0.0001)
-	# The centre is where the shader's circle is: tip height + tip radius + tail length.
+	var center := TokenMarkers.pin_head_center(tip)
+	assert_almost_eq(center.x, 300.0, 0.0001)
+	assert_almost_eq(tip.y - center.y, TokenMarkers.HEAD_ABOVE_TIP * TokenMarkers.HEAD_PX, 0.0001)
+	# The center is where the shader's circle is: tip height + tip radius + tail length.
 	assert_almost_eq(TokenMarkers.HEAD_ABOVE_TIP, 0.03 + 0.80, 0.0001)
 
 
 func test_the_pointer_picks_the_pin_head_it_is_inside() -> void:
-	var centres := PackedVector2Array([Vector2(100, 100), Vector2(400, 100)])
+	var centers := PackedVector2Array([Vector2(100, 100), Vector2(400, 100)])
 	var radii := PackedFloat32Array([22.0, 22.0])
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(110, 105)), 0)
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(400, 120)), 1)
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(250, 100)), -1, "between: none")
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(100, 123)), -1, "just outside the circle")
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(110, 105)), 0)
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(400, 120)), 1)
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(250, 100)), -1, "between: none")
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(100, 123)), -1, "just outside the circle")
 	# The quad's corner is not the pin: a click there is not a pin click.
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(100 + 21, 100 + 21)), -1)
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(100 + 21, 100 + 21)), -1)
 	assert_eq(TokenMarkers.pick_pin(PackedVector2Array(), PackedFloat32Array(), Vector2.ZERO), -1)
 
 
-func test_where_pins_overlap_the_nearest_head_centre_wins() -> void:
-	var centres := PackedVector2Array([Vector2(100, 100), Vector2(120, 100), Vector2(140, 100)])
+func test_where_pins_overlap_the_nearest_head_center_wins() -> void:
+	var centers := PackedVector2Array([Vector2(100, 100), Vector2(120, 100), Vector2(140, 100)])
 	var radii := PackedFloat32Array([22.0, 22.0, 22.0])
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(105, 100)), 0)
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(119, 100)), 1, "the middle one")
-	assert_eq(TokenMarkers.pick_pin(centres, radii, Vector2(131, 100)), 2)
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(105, 100)), 0)
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(119, 100)), 1, "the middle one")
+	assert_eq(TokenMarkers.pick_pin(centers, radii, Vector2(131, 100)), 2)
 	var big := PackedFloat32Array([22.0, 22.0, 24.2])
-	assert_eq(TokenMarkers.pick_pin(centres, big, Vector2(122, 100)), 1, "by distance, not size")
+	assert_eq(TokenMarkers.pick_pin(centers, big, Vector2(122, 100)), 1, "by distance, not size")
 
 
 func test_the_hovered_pin_is_moved_to_the_end_of_the_draw_order() -> void:
@@ -191,13 +191,13 @@ func test_a_press_on_a_pin_takes_the_same_path_as_one_on_the_body() -> void:
 
 func test_the_tip_stands_on_the_footprint_edge_from_above_and_the_head_from_the_side() -> void:
 	var from_above := Vector3(0.0, 0.0, -1.0)
-	assert_almost_eq(TokenMarkers.top_edge_metres(0.4, 0.9, from_above), 0.4, 0.0001, "pitch 90")
+	assert_almost_eq(TokenMarkers.top_edge_meters(0.4, 0.9, from_above), 0.4, 0.0001, "pitch 90")
 	var home_up := Vector3(0.0, cos(deg_to_rad(21.6)), -sin(deg_to_rad(21.6)))
-	var home := TokenMarkers.top_edge_metres(0.4, 0.9, home_up)
+	var home := TokenMarkers.top_edge_meters(0.4, 0.9, home_up)
 	assert_almost_eq(home, 0.4 * sin(deg_to_rad(21.6)) + 0.9 * cos(deg_to_rad(21.6)), 0.0001)
 	assert_gt(home, 0.8, "close to the figure's height at home")
 	assert_almost_eq(
-		TokenMarkers.top_edge_metres(2.0, 0.5, from_above), 2.0, 0.0001, "a large token: its edge"
+		TokenMarkers.top_edge_meters(2.0, 0.5, from_above), 2.0, 0.0001, "a large token: its edge"
 	)
 
 
@@ -238,52 +238,52 @@ func test_the_footprint_is_the_collision_box_not_the_mesh() -> void:
 	assert_almost_eq(TokenMarkers.shape_extent(cylinder).size.y, 2.0, 0.0001)
 
 
-# --- the colour ---
+# --- the color ---
 
 
-func test_the_pin_colour_is_the_most_vivid_and_readable() -> void:
+func test_the_pin_color_is_the_most_vivid_and_readable() -> void:
 	var palette := PackedColorArray(
 		[Color.WHITE, Color(0.1, 0.1, 0.1), Color(0.9, 0.2, 0.15), Color(0.5, 0.45, 0.4)]
 	)
-	var colour := TokenMarkers.vivid(palette)
-	assert_gt(colour.s, 0.5)
-	assert_almost_eq(colour.h, Color(0.9, 0.2, 0.15).h, 0.01, "the red, not the white")
+	var color := TokenMarkers.vivid(palette)
+	assert_gt(color.s, 0.5)
+	assert_almost_eq(color.h, Color(0.9, 0.2, 0.15).h, 0.01, "the red, not the white")
 	var dark := TokenMarkers.vivid(PackedColorArray([Color(0.2, 0.2, 0.2)]))
 	assert_gte(dark.v, 0.7, "never a dark pin")
 	var none := TokenMarkers.vivid(PackedColorArray())
-	assert_eq(none, TokenMarkers.NO_COLOUR, "no colour at all: the soft periwinkle")
+	assert_eq(none, TokenMarkers.NO_COLOR, "no color at all: the soft periwinkle")
 	assert_lt(none.s, 0.5)
-	assert_gt(none.s, 0.15, "not white and not grey")
-	var grey := TokenMarkers.vivid(PackedColorArray([Color(0.5, 0.5, 0.5)]))
-	assert_lt(grey.s, 0.15, "a grey token keeps a grey pin")
+	assert_gt(none.s, 0.15, "not white and not gray")
+	var gray := TokenMarkers.vivid(PackedColorArray([Color(0.5, 0.5, 0.5)]))
+	assert_lt(gray.s, 0.15, "a gray token keeps a gray pin")
 
 
-func test_a_vertex_coloured_model_gets_its_own_colour_not_white() -> void:
-	# The white pin of camera-2: this material's albedo is plain white (the colour is in the mesh),
-	# and the old lookup read the albedo only. White is skipped as no colour, so the pin fell back
+func test_a_vertex_colored_model_gets_its_own_color_not_white() -> void:
+	# The white pin of camera-2: this material's albedo is plain white (the color is in the mesh),
+	# and the old lookup read the albedo only. White is skipped as no color, so the pin fell back
 	# to near-white.
 	var material := StandardMaterial3D.new()
 	material.vertex_color_use_as_albedo = true
 	var mesh := _pin_mesh()
 	var markers := TokenMarkers.new()
-	var old_route := markers._colours_of(material, null)
+	var old_route := markers._colors_of(material, null)
 	assert_eq(old_route, PackedColorArray([Color.WHITE]), "without the mesh: only the white albedo")
-	assert_eq(TokenMarkers.vivid(old_route), TokenMarkers.NO_COLOUR, "which gave no colour")
-	var colours := markers._colours_of(material, mesh)
-	assert_gt(colours.size(), 1, "the mesh's vertex colours are read")
-	var colour := TokenMarkers.vivid(colours)
-	assert_gt(colour.s, 0.4, "a real colour")
-	var blue_gap := absf(colour.h - Color(0.35, 0.45, 0.75).h)
-	var tan_gap := absf(colour.h - Color(0.62, 0.38, 0.22).h)
+	assert_eq(TokenMarkers.vivid(old_route), TokenMarkers.NO_COLOR, "which gave no color")
+	var colors := markers._colors_of(material, mesh)
+	assert_gt(colors.size(), 1, "the mesh's vertex colors are read")
+	var color := TokenMarkers.vivid(colors)
+	assert_gt(color.s, 0.4, "a real color")
+	var blue_gap := absf(color.h - Color(0.35, 0.45, 0.75).h)
+	var tan_gap := absf(color.h - Color(0.62, 0.38, 0.22).h)
 	assert_true(blue_gap < 0.03 or tan_gap < 0.03, "the model's blue or its tan")
 	markers.free()
 
 
-func test_vertex_colours_are_spread_and_tinted() -> void:
+func test_vertex_colors_are_spread_and_tinted() -> void:
 	var many := PackedColorArray()
 	for i in 1000:
 		many.append(Color(float(i) / 1000.0, 0.0, 0.0))
-	var sampled := TokenMarkers.sample_colours(many, Color(1.0, 0.5, 1.0), 50)
+	var sampled := TokenMarkers.sample_colors(many, Color(1.0, 0.5, 1.0), 50)
 	assert_lte(sampled.size(), 100)
 	assert_gte(sampled.size(), 50)
 	assert_almost_eq(sampled[0].g, 0.0, 0.0001)
@@ -312,7 +312,7 @@ func test_a_standing_figure_is_cropped_to_head_and_chest_and_an_animal_kept_whol
 	assert_eq(person.size.y, 50)
 	assert_lt(person.position.y, 12, "from the top: the head is in")
 	assert_lt(person.end.y, 66, "and the legs are not")
-	assert_almost_eq(float(person.get_center().x), 64.0, 1.0, "centred on the figure")
+	assert_almost_eq(float(person.get_center().x), 64.0, 1.0, "centered on the figure")
 	var horse := TokenPortraits.portrait_rect(Rect2i(10, 30, 108, 70), size)
 	assert_eq(horse.size.x, 112, "a wide figure: whole, with air")
 	assert_true(Rect2i(Vector2i.ZERO, size).encloses(horse), "inside the picture")
@@ -333,8 +333,8 @@ func test_cells_tile_the_atlas_and_the_picture_sits_in_the_middle() -> void:
 
 
 func test_a_picture_is_kept_by_the_tokens_identity() -> void:
-	var recipe_a := {"parts": {"hair": "a", "torso": "b"}, "colours": {"skin": "#ffcc99"}}
-	var recipe_b := {"colours": {"skin": "#ffcc99"}, "parts": {"torso": "b", "hair": "a"}}
+	var recipe_a := {"parts": {"hair": "a", "torso": "b"}, "colors": {"skin": "#ffcc99"}}
+	var recipe_b := {"colors": {"skin": "#ffcc99"}, "parts": {"torso": "b", "hair": "a"}}
 	var a := TokenPortraits.identity_key("", "", "", recipe_a, 5)
 	assert_true(a.begins_with("avatar:"))
 	var b := TokenPortraits.identity_key("", "", "", recipe_b, 9)

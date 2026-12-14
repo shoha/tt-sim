@@ -23,7 +23,7 @@ gitignored `docs/plans/2026-10-28-structures/design.md`; the contract with procg
 |-------|---------|
 | `id` | 1..255, stable, unique in the document |
 | `recipe` | `<library id>:<structure id>`, the cross-library reference grammar (`LibraryIds`: library `[a-z][a-z0-9_-]{1,31}`, structure `[a-z][a-z0-9_]*` without `__`); at most 100 characters. Whether the recipe exists is the registry's question at build time |
-| `footprint` | the closed plan polygon in map XZ metres, 3 to 24 points, `PackedVector2Array` (float32); edge 0 (point 0 to point 1) is the front and carries the door |
+| `footprint` | the closed plan polygon in map XZ meters, 3 to 24 points, `PackedVector2Array` (float32); edge 0 (point 0 to point 1) is the front and carries the door |
 | `seed_value` | 0..1e9, stored, never derived from an engine hash |
 | `params` | only the values that differ from the recipe's interface defaults: at most 16 entries, name `[a-z][a-z0-9_]*` (32 characters), a bool or a finite number within 1e6, rounded to 0.01 |
 | `style` | palette biome id whose rock tints the walls, or "" (as `Wall.style`) |
@@ -140,7 +140,7 @@ the recipe declares it (`StructureGeometry.textured`, on, as for walls). Parts p
 `quoins` trim; `roof_furniture` chimney. A roof is its own material only where its surface is planks
 (`wood`): a gable's end triangles are masonry and a flat roof's coping is stone, and they stay wall.
 A fifth role, `opening`, is procgen's `glazing` node (surface kind `glass`, tags
-`<glazing id>/<opening path>/pane|leaf`, flat vertex colours): the recipes build hollow walls, and
+`<glazing id>/<opening path>/pane|leaf`, flat vertex colors): the recipes build hollow walls, and
 the core recipes are exported with glazing on (`tools/export_core_structures.gd`), so every window
 has a pane and every door a leaf; street rows are built with `glazing` 1 too (`AuthoredWalls` draws
 their `glass` kind unshaded). tt-sim draws no quads of its own. Roles split a surface by triangle (the role of
@@ -150,7 +150,7 @@ its first vertex) and keep vertex order, so quad tangents stay valid.
 `HARD_TRIANGLES` 25000 is refused with a reason (`parts.problem`; `AuthoredStructures` logs it once and
 keeps it in `notes`). Measured 2026-10-28 (headless, one thread): the starter set at 6 x 4 m is 316,
 1112, 1520, 880 and 2514 triangles (stone house, cottage, chimneyed cottage, townhouse, trimmed
-townhouse; textured stone, panes included); a 40 x 20 m trimmed townhouse in modelled stone is 48k
+townhouse; textured stone, panes included); a 40 x 20 m trimmed townhouse in modeled stone is 48k
 triangles (refused, 200 ms to find out). The per-map 150k budget is not enforced.
 
 **Key and clearance.** `key_of()` hashes the recipe digest, reference, footprint, params (as sorted
@@ -218,8 +218,8 @@ and a case in `tests/unit/test_structure_walkable.gd`.
   the build. Built parts are kept by key (48 of them), so an undo or redo makes its node at once.
   `refresh(doc, false)` builds on the calling thread.
 - **Materials.** `StructureMaterials.make(kind, role, style, root)`, one per triple, shared by every
-  structure and by street lots (see "Look"). Panes are unshaded flat vertex colours (a shaded pane
-  went black on the side away from the sun); modelled `stone` (coping, the plot) stays an
+  structure and by street lots (see "Look"). Panes are unshaded flat vertex colors (a shaded pane
+  went black on the side away from the sun); modeled `stone` (coping, the plot) stays an
   `ORMMaterial3D` with the role tint.
 - **Fingerprint.** `MapFingerprint`'s `structures` key now has its `node <name> <verts> <aabb>` lines
   (the part S1 left a seam for).
@@ -227,16 +227,16 @@ and a case in `tests/unit/test_structure_walkable.gd`.
 ## Look
 
 Card S6 (2026-10-28). The bar is the suite's painterly one: a few bold soft-edged shapes, luminous
-colour, suggestion over literal detail, nothing grey. Three parts, no new asset:
+color, suggestion over literal detail, nothing gray. Three parts, no new asset:
 
 - **Per building palette** (`StructurePaint`, `StructureLook.ROOF_PALETTE` / `WALL_LEANS`). A
-  structure's seed and id draw (a 32-bit integer mix, the same on every peer) one roof tile colour
+  structure's seed and id draw (a 32-bit integer mix, the same on every peer) one roof tile color
   from six (terracotta, clay, slate, thatch, moss, heather; weights 4, 2, 3, 2, 1.5, 0.7) with a small
   value and warmth jitter, and one wall lean from five (cream, rose, ochre, sage, cool pale).
-  `StructureGeometry.build_one` bakes them into the mesh arrays: roof vertex colour = tile colour times
-  the slab's own tone, wall, trim and chimney vertex colour times the lean; `parts.palette` names the
-  roof colour. The alpha carries a height the shaders grade by: roofs 0 at the eave to 1 at the
-  ridge of that building's roof, walls height above the building's foot in sixteenths of a metre.
+  `StructureGeometry.build_one` bakes them into the mesh arrays: roof vertex color = tile color times
+  the slab's own tone, wall, trim and chimney vertex color times the lean; `parts.palette` names the
+  roof color. The alpha carries a height the shaders grade by: roofs 0 at the eave to 1 at the
+  ridge of that building's roof, walls height above the building's foot in sixteenths of a meter.
   Panes and leaves stay as procgen made them. A street (`WallGeometry._row_surfaces`) does the same
   per LOT: roles and lots come from the provenance paths (`street_row_2/left/lot0/roof_gable_4`:
   `StructureLook.role_of_tag_path` / `lot_of_tag_path`, since the lots are sub-graphs), the roofs
@@ -250,7 +250,7 @@ colour, suggestion over literal detail, nothing grey. Three parts, no new asset:
   when a course is under about two pixels), a deeper cooler eave grading to a paler ridge, and broad
   warm and cool patches (one 3D value noise).
 - **Wall shader** (`shaders/structure_wall.gdshader`). The baked masonry set or the library's planks
-  times the rock or climate tint times the vertex colour, the hue then replaced 75 % by warm cream
+  times the rock or climate tint times the vertex color, the hue then replaced 75 % by warm cream
   (times the texture's luminance, so the stones' light and dark stay) for masonry and lifted for
   timber, a cooler damper foot, paler toward the eaves, broad warm and cool washes.
 - **Light** (`shaders/structure_painterly.gdshaderinc`, shared; probe A, 2026-10-28: the plants'
@@ -258,11 +258,11 @@ colour, suggestion over literal detail, nothing grey. Three parts, no new asset:
   published `foliage_sun` drives a sun-ward albedo ramp (a deeper lavender shade tint away from the
   sun), `light()` is a wide soft N.L band over a tinted shade floor (no lifted fill; a cast shadow
   pulls the lit tone 70 % of the way), and ambient is kept at 0.5 under a full sun (the crowns keep
-  0.25) so shade holds its colour. Broad value masses (`s_mass`, soft-edged, from the existing
+  0.25) so shade holds its color. Broad value masses (`s_mass`, soft-edged, from the existing
   noise), a grass-green bounce and dark in the first 0.9 m of wall (`contact_amount`), a faint warm
   rim. Directional lights only (others add lambert). Specular is off. No `lit` window glow yet.
 - **Balance and panes** (look integration, 2026-10-28). The crowns' lavender shade, tuned for leaves,
-  made shaded stone mauve-grey and slate deep violet, so a wall material overrides the shared
+  made shaded stone mauve-gray and slate deep violet, so a wall material overrides the shared
   uniforms (`StructureMaterials._balance_wall`: a sandy-olive shade tint and floor, stone lit gain
   1.24/1.18/1.08, timber 1.5/1.38/1.15 with a honey `cream_amount` 0.5 and warm bias) and the roof
   material a lighter, less violet shade and eave (`_roof`); slate is `(0.50, 0.62, 0.64)`. Panes and
@@ -284,7 +284,7 @@ colour, suggestion over literal detail, nothing grey. Three parts, no new asset:
   ground is not found (that would need a depth read or an inverted hull, and the meshes have split
   vertices), so a flat-faced building gets ink at its corners and folds, not round its outline.
   `s_break` is the clump octave: one more 3D value noise at about tree-clump scale (0.22 to 0.3 per
-  metre) shifting hue in soft blotches (damp sage to warm ochre), on walls instead of the old fine
+  meter) shifting hue in soft blotches (damp sage to warm ochre), on walls instead of the old fine
   mottle (walls at a near-constant value, `value` 0.12, so they never darken; roofs 0.58) and on
   roofs beside the existing patch. Walls use the soft ink (`softness` 1: a light lavender, little
   on grazing faces; roofs keep the deep plum). Palette: timber lifted (`TIMBER_LIFT`,
@@ -295,7 +295,7 @@ colour, suggestion over literal detail, nothing grey. Three parts, no new asset:
   (`tools/export_core_structures.gd`: `wonk` 0.7 default and exposed, `fringe` 0.35 m on the two
   timber gable cottages, window bars on): bowed ridges and eaves, leaning, tapering walls, a shaggy
   thatch eave. `top_y` is the highest point of the displaced roof, so a token landing on the ridge
-  centre can stand a hand below it.
+  center can stand a hand below it.
 
 Budget: no extra texture reads over the old materials, one noise per fragment, no uniform branches;
 the shaders use only built-ins and a custom `light()`, which the Compatibility and Mobile renderers
@@ -312,10 +312,10 @@ hip and flat roofs.
 
 - **Kinds to materials** (`StructureMaterials.make`, one shared material per kind and role): walls
   `plaster`, `adobe`, `brick`, `log` are one shader, `structure_style_wall.gdshader`, with a `pattern`
-  uniform and no textures (the colour is the vertex colour; the pattern comes from the position and
+  uniform and no textures (the color is the vertex color; the pattern comes from the position and
   the face normal, so a rotated building keeps it): plaster is a soft lime wash with trowel marks,
   rain streaks and a lost-plaster patch near the foot; adobe the same rounder and earthier with
-  baked layers and a darker packed-earth top on a flat roof; brick small courses and a stylised
+  baked layers and a darker packed-earth top on a flat roof; brick small courses and a stylized
   chunky size with per-brick value and warmth, a light mortar and a shadow under every course; log a
   horizontal round of 0.3 m with a dark seam, a lit belly and a grain. Pattern details fade where a
   course is under about two pixels. `boards` is the planks (`_timber`) under a kind the gable ends
@@ -328,7 +328,7 @@ hip and flat roofs.
   roof) is drawn as a wall (`material_role`).
 - **Palette hints** (`StructureLook.palette_hints`, `StructurePaint.palette_of(seed, id, hints)`): a
   style's wall, roof and accent tones are written on the recipe's Output node (`palette_wall`,
-  `palette_roof`, `palette_accent`, hex lists). With hints the roof colour is drawn from the style's
+  `palette_roof`, `palette_accent`, hex lists). With hints the roof color is drawn from the style's
   roof list (the palette name is `style`) and wall meshes get a wall tone from its wall list in
   place of the lean (kept under each face's slight variation: fully for the textured kinds with a
   gain of 1.7, 30 percent for plaster, adobe, brick and log so boards under a wash do not stripe).
@@ -357,7 +357,7 @@ Adding one is one table entry; the exporter writes the rest.
   `sides:<n>` tag is read when there is no key, and the reader fills the key in), and sizes that are DIAMETERS: `default_size_m` is
   `[2 r, 2 r]`, `min_side_m` and `max_side_m` the least and largest diameter (twice the kind's
   `radius_min` and `radius_max`), `max_area_m2` the square of the largest. A footprint is
-  `StructurePlacement.round_plan(centre, radius, yaw, sides)`: `ProcgenPlan.regular_polygon` with the
+  `StructurePlacement.round_plan(center, radius, yaw, sides)`: `ProcgenPlan.regular_polygon` with the
   front (edge 0, the door) facing +Z at turn 0, so every plan is a valid polygon by construction
   (the sizes keep every side at least 0.5 m).
 - **Pins.** A round starter is pinned at its own default polygon, not the 6 by 4 m rectangle
@@ -366,7 +366,7 @@ Adding one is one table entry; the exporter writes the rest.
   dome hall 1302.
 - **The tool.** The ghost is the polygon (`StructurePlacement.lot_plan` with `sides_of(row)`); a click
   lays it at the nearest legal spot, a press-and-drag draws it from its middle outward (the press is
-  the centre, the pointer the rim; the radius clamps to the row), the bracket keys scale it, Q and E
+  the center, the pointer the rim; the radius clamps to the row), the bracket keys scale it, Q and E
   turn it. `clamp_size` returns one square diameter for a round row. The selection's handles are the
   polygon's corners and side tabs, and a drag of either is a UNIFORM SCALE about the middle
   (`StructureEdit._round_scaled`): the radius is the pointer's distance (a corner), or the pointer's
@@ -386,7 +386,7 @@ none, its species' (`SPECIES_REGIONS`: terrace `english`, `dutch`; guild houses 
 cottages `english`; mixed none, so a default street is what it was). A `regional` row whose tags hold
 a region tag joins the candidates. A biome region in `EXCLUSIVE_REGIONS` (`desert`, `mediterranean`,
 `alpine`, `nordic`) REPLACES the generic set (a savanna street is adobe houses and stucco villas); a
-flavour region (`english`, `dutch`) joins it and a joining row scores `W_REGION` (4) more, so an
+flavor region (`english`, `dutch`) joins it and a joining row scores `W_REGION` (4) more, so an
 English village gets thatched cottages and slate houses among its stone houses. All of it is a function of
 the document and the street, so a split stays deterministic.
 
@@ -397,7 +397,7 @@ table also takes `style_patch`, a deep merge over the style file, `kit_index` (o
 `kit` patches, always drawn), `tags_add`, `tags_drop` and `expose_add`):
 
 - **Stacked and flat-roof kit.** `tudor_townhouse` (family `townhouse`, variant "Tudor, jettied": a
-  plaster ground floor, a jettied timber storey with dark beams and joist ends, a third storey by
+  plaster ground floor, a jettied timber story with dark beams and joist ends, a third story by
   chance; exposes `jetty`; tags `tudor`, `english`, `jetty`, `beams`), `pueblo` (family `house`:
   stepped, rounded terraces, vigas, a ladder), `adobe_parapet` and `adobe_rounded` (`house`: the
   adobe style's second and third `kit` patches, a parapet, and rounded corners with vigas).
@@ -410,16 +410,16 @@ table also takes `style_patch`, a deep merge over the style file, `kit_index` (o
 - **Sizes.** Every starter was built at its least and largest footprints (least side by the longest
   allowed, three seeds each, `StructureGeometry.build_one`): all build with no problem, 600 to
   4600 triangles, 12 to 60 ms. A jetty or a set-back stays inside the plan's rules (the plan is the
-  ground storey; an upper storey that overhangs is not part of the footprint check).
+  ground story; an upper story that overhangs is not part of the footprint check).
 - **Look.** A new role `frame` (`StructureLook.FRAME`; node types `beams`, `vigas`, `roof_props`)
   keeps procgen's own timber tone (`StructurePaint`): beams were painted the plaster's wall tone
   before, so half-timber vanished. Moss (`ProcgenRuin.MOSS_TINT`, a multiplied green) is read back
-  from the colour (`StructurePaint.moss_of`) and kept under a style's wall tone, and the wall shaders
+  from the color (`StructurePaint.moss_of`) and kept under a style's wall tone, and the wall shaders
   pull a mossy vertex toward a bright green (`s_moss_of` / `s_mossy` in
   `structure_painterly.gdshaderinc`; `structure_wall` applies it after its cream, `structure_style_wall`
-  on the vertex colour). Moss is procgen's tint on the foot of the walls (1 m) and the rubble.
+  on the vertex color). Moss is procgen's tint on the foot of the walls (1 m) and the rubble.
 - **The tool.** `ruin` and `jetty` are steppers (`STEPPED`; `PARAM_STEPS` 0.1 each, a ruin reads in
-  percent, a jetty in metres), offered when the row exposes them. The `ruin` family is its own tile
+  percent, a jetty in meters), offered when the row exposes them. The `ruin` family is its own tile
   group; the selection's Style tiles swap among the four rectangular ruins (`variants_of` offers only
   rows of the same plan kind, since a swap keeps the footprint: the round tower has no Style tiles).
 - **Streets.** `StreetSplit.RUIN_TAG`: a split never picks a row tagged `ruin`, whatever region
@@ -452,11 +452,11 @@ and NOT on the interface, so the Structure tool does not offer them.
   slate, shingle, thatch) shades them; a pagoda's `body_role` `plaster`, a gable end's `plaster` and a
   castle's `stone` roof slabs stay walls (`material_role`). The roundhouse, hut, watchtower, hex tower
   and dome hall pins moved for that. Slate leans toward teal (`StructureMaterials.SLATE_TONE_SHIFT`,
-  the roof shader's `tone_shift`; the styles' slate tones are navy blue greys). The style brick is
+  the roof shader's `tone_shift`; the styles' slate tones are navy blue grays). The style brick is
   weathered toward a rosy brown (`brick_weather`). Moss on a style wall (brick, plaster, adobe): the
-  shaders read moss from the colour as green over red and blue, which a red or orange wall with
+  shaders read moss from the color as green over red and blue, which a red or orange wall with
   procgen's multiplied green never shows, so `StructurePaint` bakes the green in and lets a building's
-  strongest moss climb its first metre (`MOSS_FULL_M`, `MOSS_CLIMB_M`), because procgen puts moss on the
+  strongest moss climb its first meter (`MOSS_FULL_M`, `MOSS_CLIMB_M`), because procgen puts moss on the
   lowest strip of a brick wall only. Boards get no moss (procgen's Ruin node puts none on timber).
 - **Tiles.** `LibraryStructures.default_height` counts a tower's `extra` and roof and a pagoda's tiers,
   so a tall building is framed whole. The tiles are in `thumbnails/structures/`.
@@ -517,7 +517,7 @@ is a `pile` and keeps its stone kind, drawn as stone. The `family` of the stabbu
 it is not offered as a variant of a house. The magenta flecks the procgen contact sheet shows on
 the thatch and turf roofs are ProcgenSketch's backface mark, not a fault: every triangle of the
 three built structures has a winding that agrees with its vertex normals (probed on the final
-meshes), no vertex colour is magenta, and the real shaders show none from any of four yaws.
+meshes), no vertex color is magenta, and the real shaders show none from any of four yaws.
 Render jobs `structures_stilts` (row and close-ups), `structures_stilts_yaws` (the same three at
 yaw 90, 180 and 270) and `stilts_thumbs` (tiles at yaw 180, which shows the stair).
 
@@ -558,16 +558,16 @@ the index reader refuses (an unreadable row made the recipe "unknown"; procgen-s
 Host support: the `trim` surface kind is the accent tone. `StructureLook.palette_hints` reads
 `palette_accent` beside the wall and roof lists; `StructurePaint.palette_of` draws one roof tone and
 one accent tone per building from its seed (`mix(h, 53)`; no list gives a timber brown) and paints
-every `trim`-kind piece in it, under the piece's grey brightness shade, whatever its role (a dome
+every `trim`-kind piece in it, under the piece's gray brightness shade, whatever its role (a dome
 with `roof_role: trim` is a roof by node but an accent by kind, so it skips the roof grade). The
 plaster wall shader draws it (`StructureMaterials.make`). The Roof Cap node (`roof_cap`) is trim
 by default; `role_of_slot` makes `cap/dome` and `cap/cone` roof, `cap/inner` wall and `cap/glass`
-an opening. Nothing desaturates a toon colour: the roof tile shader multiplies the vertex colour
+an opening. Nothing desaturates a toon color: the roof tile shader multiplies the vertex color
 by a soft pattern and a lit gain, and `tests/unit/test_toon_look.gd` holds the painted roofs above
 saturation 0.5 at value 0.7. The adobe wall's mud-roof tone for up-facing faces is now gentle
 (0.95, 0.91, 0.86 and half the patches), since every up face, a parapet's cap included, takes it.
 Render jobs `toon_look` (the family on a 160 m map; lots must stand within about 25 m of the map
-centre, wider ones are refused) and `toon_look_thumbs` (the regenerated tiles). `dormered_house`
+center, wider ones are refused) and `toon_look_thumbs` (the regenerated tiles). `dormered_house`
 takes dormer width 1.5 and wall height 1.2 in the exporter's style patch.
 
 ### The style range and windmills (2026-10-30, branch `range_look`)
@@ -590,10 +590,10 @@ and spandrels need nothing: the ring takes the style's `ring_role` and the spand
 **Windmills turn.** `StructureMill.split` (pure, called by `StructureGeometry.build_one` after the
 walkable faces) cuts the WHEEL (every triangle whose first vertex is tagged `sails/...`) and the CAP
 (ROOF-role triangles lying wholly above the top of `windmill/curb`) out of `parts.meshes` into
-`parts.mill` (`wheel`, `cap`, `hub`, `axis`, `centre`, `curb_top`). The hub is the centroid of the
-`sails/hub` vertices; the axis is the horizontal direction from the centre of the `windmill/curb`
+`parts.mill` (`wheel`, `cap`, `hub`, `axis`, `center`, `curb_top`). The hub is the centroid of the
+`sails/hub` vertices; the axis is the horizontal direction from the center of the `windmill/curb`
 ring to the hub (the contract's outward normal turned by `yaw`, as procgen put the hub there, so the
-host needs no yaw); the cap turns about the vertical through that centre. Collision, the walkable
+host needs no yaw); the cap turns about the vertical through that center. Collision, the walkable
 faces and `top` are made from the whole building and do not change. `digest_of` and
 `triangle_count` cover `meshes` plus the mill, so only the two windmills' pins differ in kind;
 no existing pin moved (`FORMAT_VERSION` 4 only renews cache keys).
@@ -605,7 +605,7 @@ windmills (tapered towers, Sails follow), the eight toon styles and `toon_clinic
 `regional`, family `toon`) is the 84th core structure. Tiles of all fifteen were regenerated; the
 windmills have more headroom.
 `AuthoredStructures.mill_node` builds a `MillMotion` (`scenes/terrain/mill_motion.gd`) named `Mill`
-at the centre, holding the cap meshes (`cap_<role>_<kind>`) and the child `Wheel` at the hub holding
+at the center, holding the cap meshes (`cap_<role>_<kind>`) and the child `Wheel` at the hub holding
 the sail meshes (`wheel_...`); the meshes keep their map-frame vertices and sit at minus the pivot.
 Two transforms change per frame and no mesh is rebuilt: the wheel about the axis at about 0.29 rad/s
 (22 s a turn, +-25 percent per building by id) and the cap's yaw, set to face `MillMotion.WIND_FROM`
@@ -617,7 +617,7 @@ there is no in-game one) keeps the wheel still. `provenance_at` finds a mesh und
 Tests: `tests/unit/test_structure_mill.gd`.
 
 **Street props (2026-11-03, branch `streetprops`, procgen branch `streetprops`).** Shutters are painted
-louvred leaves (`ProcgenTrimShutters`, vertex-colour blocks) drawn in the DOOR role (a tag segment
+louvred leaves (`ProcgenTrimShutters`, vertex-color blocks) drawn in the DOOR role (a tag segment
 `shutter*` under `facade_trim`), crates gain a lid rim, corner posts and braces, hay bundles ropes,
 the hand cart spoked wheels; a plank wall (`wood` in the WALL role) gets painted boards in
 `structure_wall.gdshader` (`board_m`, `board_tex_keep`). Thirteen structure pins (`pins.txt`,
@@ -640,14 +640,14 @@ rad/s (cap 1.1) and both ease with a 2 s time constant (`StructureWind`; docs/sy
 
 **Cloth in the wind.** `StructureCloth.attach` (pure, called by `build_one` after the tag table is
 set) writes a weight per vertex of the `cloth` meshes into the second UV set (`ARRAY_TEX_UV2`: x
-metres of reach from the attachment, y the lean downwind), and `structure_ornament.gdshader` moves
+meters of reach from the attachment, y the lean downwind), and `structure_ornament.gdshader` moves
 the vertex by it under the global wind. The weight comes from the piece's own shape: an
 `ornament/banner<k>/cloth` longer than tall is a flag held at the end with the taller edge (the
 pole; weight grows with the distance, lean 1), otherwise it hangs from its top edge (weight grows
 with the drop, lean 0.6); the stripes of one `ornament/awning<k>` form a group whose wall edge is
 found from where the surface falls (the correlation of height with position), weight growing out to
 the hem (lean 0, it flaps). The weight is `extent * t^1.5` so the free end bends most. UV2 is not in
-`digest_of` (colour is), so no pin moved. Other meshes get no UV2 (zero weight). Tests:
+`digest_of` (color is), so no pin moved. Other meshes get no UV2 (zero weight). Tests:
 `tests/unit/test_structure_cloth.gd`. Amplitudes (card `wind_de`, doubled from phase (c) after the
 owner found the cloth barely visible at home zoom): lean `strength * (0.24 + 0.68 * gust)`, flutter
 `strength * (0.08 + 0.24 * gust)` with `strength = clamp(0.25 + speed / 10, 0, 1.6)`, and an awning's
@@ -661,7 +661,7 @@ right, with the pole lifted over a roof it streams across (`docs/architecture_st
 two" in procgen). The host's weights are unchanged (a pennant is still a flag by `FLAG_RATIO`, a banner
 still hangs), and the shader's lean now lengthens a pennant at calm instead of folding it against its
 pole. Only the rest pose follows the default direction: a level whose wind direction is set elsewhere
-keeps the lean and flutter but the cloth is modelled for the default. Looks: render job `looks2_banners`
+keeps the lean and flutter but the cloth is modeled for the default. Looks: render job `looks2_banners`
 (cottage and keep, calm and windy), before and after in `render_jobs/looks2_banners_before` and
 `_after`: the keep's pennants were a speck at the tower tips and are now readable flags; the cottage's
 three pennants read as streaming flags at home zoom. Core's `bartizan_keep` was re-exported (its style's
@@ -679,7 +679,7 @@ triangles more per pennant). `structure_ornament.gdshader` adds a ripple for wei
 to the free edge, across the wind and up and down (the vertical share 0.9 so it reads from the
 isometric camera), whose amplitude grows with the reach in `weight.x`. The sheet's normal is tilted by
 the wave's slope (`s_cloth_wind` takes the normal `inout`; the include in `structure_painterly` passes
-it), so the folds catch the light as a lighter band on each crest instead of one flat colour. Calm is
+it), so the folds catch the light as a lighter band on each crest instead of one flat color. Calm is
 slow and shallow (swing 0.18 of the reach, 2.4 rad/s), windy quicker and deeper (up to 0.32, 7 rad/s);
 the gust field scales the swing by 0.8 to 1.2. The lean (the downwind stretch) is unchanged. Looks:
 `looks3_r2_banners` (calm pennants show a gentle S with a lighter band; windy was tighter and sharper,
@@ -698,7 +698,7 @@ surround 0.14 m wide (28 triangles), so a slit reads as a dark recess in a pale 
 tower styles do not set the flag, so no other digest moved. The core `bartizan_keep` entry in
 `tools/export_core_structures_run.gd` writes the keep facade style out with slit symbols
 (`style_patch.facade`: 0.36 m wide, 1.4 m tall on the ground floor and 2.0 m above; owner verdict BK3: one
-rhythm for every face, a slit in each bay, evenly spaced and centred; a low slit each side of the door; the
+rhythm for every face, a slit in each bay, evenly spaced and centered; a low slit each side of the door; the
 front's arched windows keep their bays and the bays between them are slits). The keep went from 1676 to
 2154 triangles at the 6 by 4 pin footprint (pin `5c3dc6da`; the 7 by 7 m tile footprint shows 12 slits
 on two faces against four). The tile was retaken at the same framing (render job from
@@ -713,7 +713,7 @@ there (k 7.5), under two samples a wave for the cloth's linear strips, and the t
 zigzag. Fix, in the shader only (procgen untouched): the phase follows the real distance
 `s = 1.14 * pow(weight.x, 2/3)` (`StructureCloth.phase_distance`; the pennant's length enters as its cube
 root, 1.06 to 1.22 for 1.2 to 1.8 m, so one scale is within 7%), and the wave number drops to 3.8 (calm)
-to 4.4 (storm) per metre, a wavelength of 1.4 to 1.65 m, seven or more strips; the normal's slope adds
+to 4.4 (storm) per meter, a wavelength of 1.4 to 1.65 m, seven or more strips; the normal's slope adds
 the 1.5 reach / s term the growing reach contributes. Pennants still flag at calm (the S-curve and the
 lighter band stay, amplitude unchanged except the storm swing 0.34 to 0.32). Before captures
 `pennantkink_before`, after `pennantkink_look` (both in the user folder `render_jobs/`).
@@ -722,8 +722,8 @@ lighter band stay, amplitude unchanged except the storm swing 0.34 to 0.32). Bef
 unshaded pane (`structure_lantern.gdshader`, energy 1.35) lifts the environment's glow only when it is
 very bright against a dark sky; in daylight it was a flat cream box. `StructureGlow` (pure, called by
 `build_one`) finds each box of a prop's `glass` mesh (vertices joined by index or coincident position)
-and writes one halo quad per lantern into `parts.glow`: four vertices at the pane's centre, the corner
-in UV, the half-size (3.0 times the pane's largest extent) in metres in UV2.x. `parts.glow` is NOT in
+and writes one halo quad per lantern into `parts.glow`: four vertices at the pane's center, the corner
+in UV, the half-size (3.0 times the pane's largest extent) in meters in UV2.x. `parts.glow` is NOT in
 `meshes`, `digest_of`, `triangle_count` or the budgets (no pin moved); `AuthoredStructures` draws it as
 a mesh instance beside the meshes (no shadow, `extra_cull_margin` 2.5 m because its bounds are empty)
 and `AuthoredSettlements` adds it to each prop variant's surfaces (`SettlementBake` keeps it a surface
@@ -760,7 +760,7 @@ metal) were already roled.
 
 Host-side choices made from the look round (software tiles, `render_jobs/world_look_thumbs`):
 `crystal_spire` takes `wall_kind: plaster` in its style patch (its pale lavender wall tones came out
-a brick brown through the masonry texture), and `stone_tone: grey` on `wizard_tower`; the dwarven
+a brick brown through the masonry texture), and `stone_tone: gray` on `wizard_tower`; the dwarven
 gatehall and the stave church take lighter palette lists in their patches (the style's own
 `#585D68` stone and `#2E2A28` roof render black). Tile framing: `TILE_ZOOM_FACTORS` in
 `library_structures.gd` (a cone, a hat or a lift over a low wall height says little about the
@@ -784,26 +784,26 @@ Host side, in the real shaders:
 
 - **Round Court** (`tulou`): `round_court` is a wall node; its `court/gallery`, `court/rail` and `court/door`
   are `FRAME` (timber keeping its own tone), `court/window` an `OPENING` (`StructureLook.role_of_slot`).
-  The tulou's roof palette is patched to a grey-blue tile (the style's browns made the ring one more brown
+  The tulou's roof palette is patched to a gray-blue tile (the style's browns made the ring one more brown
   on the brown drum). The open court reads from the tabletop angle as a ring around a hole; the
   galleries are not visible from outside.
 - **Fountain** (`riad`): `fountain/water` and `fountain/jet` (kind `glass`) take the new role `WATER`,
   drawn by `shaders/structure_water.gdshader` (`StructureMaterials.water`): unshaded luminous aqua pulled
-  from the painted colour, two slow shimmer bands and a rim. The basin and pillar stay paving.
+  from the painted color, two slow shimmer bands and a rim. The basin and pillar stay paving.
 - **Tree Core** (`treehouse`): `tree_core` is an `ORNAMENT` node and `bark` an ornament kind, so the trunk,
-  roots, rope and rungs keep procgen's painted colours under the soft ornament light. The crown
+  roots, rope and rungs keep procgen's painted colors under the soft ornament light. The crown
   (`tree/canopy`, kind `leaf`) is the role `CANOPY` (`StructureMaterials.canopy`): the leaf material at
   exposure 0.5 and blotch 0.95 with a 5 cm sway (`sway` uniform of the ornament shader, switched on by
   `#define S_SWAY` in the shader; the painterly include's `vertex()` applies it).
 - `dwarven_gatehall`: the style's roof kind `stone` (flat roof, deck, merlons) came out near black as
-  modelled stone; the style patch takes it as `slate`, which the roof palette and style roof light draw
-  (a blue-grey slate; the merlons stay the darkest part). `ice_lodge`: `wall_kind: plaster` (the style's
+  modeled stone; the style patch takes it as `slate`, which the roof palette and style roof light draw
+  (a blue-gray slate; the merlons stay the darkest part). `ice_lodge`: `wall_kind: plaster` (the style's
   boards rendered the near-white wall tones a brown timber). Tile framing: `TILE_ZOOM_FACTORS` tulou 1.0,
   treehouse 2.6.
 
 Look verdicts (tabletop angle, tiles and `render_jobs/world_pins_*`): ice_lodge good (pale walls, blue
 slate hip, orange shutters), dwarven_gatehall fair to good (no black roof now), tulou fair to good (a
-ring around an open court, grey tile roof), treehouse fair (a hut on posts with a trunk stump and a
+ring around an open court, gray tile roof), treehouse fair (a hut on posts with a trunk stump and a
 blotchy green crown; the crown's flat facets still read low-poly), riad fair (the fountain's glow is
 visible only from the open side, behind the veranda rails), blackhouse fair (sod roof green, distinct
 from the thatch), moorish_souk weak to fair (a plain flat box with a porch).
@@ -849,7 +849,7 @@ from the thatch), moorish_souk weak to fair (a plain flat box with a porch).
   `ProcgenProps.footprint(size)` (front +z), at its index `default_size_m`. No yard is made for it
   (`dressing` stays `{}`).
 - **Look.** `StructureLook.PROP` (last in ROLES, so no building digest moves): every part keeps the
-  colours procgen painted and is drawn by `structure_ornament.gdshader` with the prop balance
+  colors procgen painted and is drawn by `structure_ornament.gdshader` with the prop balance
   (`StructureMaterials.prop`: exposure 0.8, saturation 1.4, warmer light; stone a touch warmer and
   deeper). `cloth` is the ornament cloth (wind sway), `glass` the unshaded pane (the lantern reads
   warm), and a `water` part (well, trough) is the WATER role. `StructureCloth` weights the stall's
@@ -862,7 +862,7 @@ from the thatch), moorish_souk weak to fair (a plain flat box with a porch).
   differ from what the GUT environment builds (the tests are the truth; the committed lines are the
   tests' values; the exporter says "differs" for `pins.txt` already at main).
 - **Tiles.** `LibraryStructures.TILE_PROP_*` frame a prop by its footprint (`1.3 + 0.85 * longest`
-  metres), with a zoom factor and a look offset for the tall ones.
+  meters), with a zoom factor and a look offset for the tall ones.
 
 ## Dressing
 
@@ -882,7 +882,7 @@ nothing is stored. Two meshes per structure (`dressing_ground`, `dressing_props`
   covers the hard ring the scatter clearing leaves, and a path from the door that sways and fades (a
   pale paved apron for a townhouse). It lies 5 to 8 cm above the terrain's own triangles
   (`ScatterGenerator.triangle_height`, not the bilinear `ground_at`, which buried it).
-- **Props** (opaque vertex-colour blobs, blades and slabs, `StructureMaterials.dressing_props`): by
+- **Props** (opaque vertex-color blobs, blades and slabs, `StructureMaterials.dressing_props`): by
   family, from the recipe id (`cottage*`, `townhouse*`, else house): a cottage gets flower shrubs,
   stepping stones, tufts and, half the time, a woodpile; a house shrubs, boulders, tufts and a step; a
   townhouse a paved step and two planters. Nothing within 1.5 m of the door. At most 11 clusters; about
@@ -898,13 +898,13 @@ nothing is stored. Two meshes per structure (`dressing_ground`, `dressing_props`
   (`StructureGeometry.ground_snapshot`) now carries private copies of the water bodies, the pond
   mask and every structure's footprint. A yard never reaches into water or another structure: the
   skirt's reach is pulled in (x 0.6, up to four times, to at least 0.35 m) until its edge is dry and
-  0.35 m clear of the neighbouring footprints, the path stops at water or a neighbour (0.4 m), and
-  plants, rocks and planters are skipped when their centre is wet or within 1 m
-  (`NEIGHBOUR_CLEAR_M`) of another footprint (only footprints within 14 m are considered). The key
-  also holds those footprints and whether the ring around the walls is wet, so moving a neighbour or
+  0.35 m clear of the neighboring footprints, the path stops at water or a neighbor (0.4 m), and
+  plants, rocks and planters are skipped when their center is wet or within 1 m
+  (`NEIGHBOR_CLEAR_M`) of another footprint (only footprints within 14 m are considered). The key
+  also holds those footprints and whether the ring around the walls is wet, so moving a neighbor or
   a pond redraws the yard. The skirt has a deeper drip line at the wall and an alpha of 0.9 out to
   72 % of its reach so it reads against green ground in shade. Props near water are placed by
-  their centre only, so a large shrub can overhang a shore by a few tens of centimetres.
+  their center only, so a large shrub can overhang a shore by a few tens of centimeters.
 - **Not done:** wall-foot moss was not built (a shader band would touch the wall shader; the skirt
   and plants already hide the foot line).
 
@@ -948,7 +948,7 @@ pure (`utils/structure_placement.gd`).
   the 0.5 m grid and the ghost slides there (an exponential ease, 22 per second, straight there the
   first frame). Only when nothing within reach is legal does it turn warm and say why beside the
   cursor, and a release then lays nothing and toasts the same words. The search is a function of the
-  snapped centre alone, so the ghost and the click after it agree.
+  snapped center alone, so the ghost and the click after it agree.
 - **Click and drag.** A press and release moving less than 0.75 m lays the ghost's lot. A drag is the
   corner-to-corner gesture: the press is one corner, the pointer the opposite, the rectangle turned
   by the current turn; its size clamps to the entry's range and the ghost shows the clamp (a drag
@@ -975,14 +975,14 @@ pure (`utils/structure_placement.gd`).
     (with the tally, "14 of 72"). A chip matches a row by its family or one of its tags. Chips of one
     group (kind, material) widen the choice, chips of different groups narrow it; a chip's count is
     what it would show given the search and the other groups' chips, and a chip that would show nothing
-    is greyed. All pure (`passes_chips`, `chip_counts`, `toggled`).
+    is grayed. All pure (`passes_chips`, `chip_counts`, `toggled`).
   - *Tiles* are 80 px pictures (a "Small tiles" switch gives 48 px, remembered in the settings
     file's [ui] section); the column count follows the pane width (`StructurePalette.tile_metrics`,
     two at least, refit on `resized`). A hover card (`StructureCard`, a top-level plaque on the board beside
     the drawer, shown 0.12 s after the pointer rests) gives a 128 px picture, the name, the family
     and a few tags, and the starting size; tiles carry no tooltip.
   - *Key caps, not prose.* While the brush is down the hint bar (`InputHints`, the app's key-chip
-    bar, bottom centre) carries the tool's keys: `ToolDescriptor.key_hints(brush)`, lit by
+    bar, bottom center) carries the tool's keys: `ToolDescriptor.key_hints(brush)`, lit by
     `AuthoringController.refresh_tool_hints()` (on pick, on put-away, when the rows change).
     `StructureHints` holds the rows (Click, Drag, Q / E, R, Del; with a building selected Drag, Q / E, R,
     Ctrl+D, Del, Esc) and drops each key once its gesture was done once (`StructureBrush.gesture_done`
@@ -1001,7 +1001,7 @@ pure (`utils/structure_placement.gd`).
     was eased off water, a bank, the map edge or a building - `StructurePlacement.nearest_legal`'s new
     `why` - or held to the recipe's size range, stated in the level's units), else none. It is worked
     out once per input change (`StructureBrush.refresh_note` keys on the problem, the why, the asked
-    and given sizes and the units), not per frame; the ghost's lines wear the level's colour and the
+    and given sizes and the units), not per frame; the ghost's lines wear the level's color and the
     note stacks under the name and size chip (`StructurePlanView.draw_pills`). The ghost, the hovered
     building and the note are drawn by `StructureGhostView` (`structure_ghost_view.gd`, split from
     the brush on 2026-10-31), the selection by `StructureSelectionView`.
@@ -1051,7 +1051,7 @@ drawing is `StructureSelectionView`, the edits are `StructureEditor`, and the ba
   SELECTED`) name the two clicks: "Bare ground: put another down" and "A building: select it".
 - **Handles are picked on the screen** (20 px of the dot, corners ahead of tabs), not on the ground,
   because a house in front of a handle hides the ground behind it. The pure fallback picks in map
-  metres (tests, probes).
+  meters (tests, probes).
 - **Corner dot: resize.** A rectangle (any turn: the rules work in the plan's own frame, x along
   edge 0) keeps its square corners as structgen's plan editor does (`StructPlan.move_point` with
   `keep_axes`): the opposite corner stays, the sizes snap to 0.5 m and clamp **per axis** to the
@@ -1060,7 +1060,7 @@ drawing is `StructureSelectionView`, the edits are `StructureEditor`, and the ba
   square; ProcgenPlan's rules still hold). A plan the rules or the ground refuse (water, a steep
   bank, another building: the lot rules, the structure itself not counting) is **walked back along
   the drag** (ten bisections) to the last plan that stands: never an error.
-- **Side tab: push, or the door.** A drag pushes that side out or in (the neighbouring sides grow
+- **Side tab: push, or the door.** A drag pushes that side out or in (the neighboring sides grow
   or shrink, corners stay square; same clamps). A plain click (under 6 px) on a tab other than the
   front makes that side the front: `StructureEdit.front_to` rotates the point order so the chosen
   edge is edge 0 and the door side follows (the building is otherwise the same). The bar's `Door to
@@ -1093,7 +1093,7 @@ drawing is `StructureSelectionView`, the edits are `StructureEditor`, and the ba
   plain cottage no chimneys), then Door to the next side, Redraw, Copy, Remove and Done. A stepped
   value equal to the recipe's default is not stored. Each press is one history entry; the bar is
   shown again from the record after it, and when the brush sees the selected record change (an undo,
-  a peer). Not offered: wall height (floors cover it), window width, and a colour or biome style (the
+  a peer). Not offered: wall height (floors cover it), window width, and a color or biome style (the
   record's `style` is the biome under it; the look is card S6's). The GM's Events pane has the
   gestures and keys but no bar.
 - **Not offered yet:** a turn ring, wings (L, T, U), edge handles that insert points, the rise
@@ -1117,20 +1117,20 @@ building follows at once, like any edit.
   uses. `StructureRecipes.clamp_params` drops the names from the recipe's inputs.
 - **Build:** `StructureGeometry.build_one` calls `StructureOrnaments.apply(recipe, params, seed)`,
   which adds one Ornament node per kind to that build's own copy of the recipe document
-  (`ProcgenRecipesOrnaments.apply_to_document`: ground kinds read the ground storey's Facade, top
-  kinds the top storey's, a vane the roof furniture; a kind the style already draws is skipped).
-  Sign, awning and banners take a colour from a small jewel palette drawn from the structure's
+  (`ProcgenRecipesOrnaments.apply_to_document`: ground kinds read the ground story's Facade, top
+  kinds the top story's, a vane the roof furniture; a kind the style already draws is skipped).
+  Sign, awning and banners take a color from a small jewel palette drawn from the structure's
   seed (`paint_of`, a plain integer hash, the same on every peer).
-- **Greyed chips:** a ruin (a ruin recipe), a courtyard ring and a recipe with no layout take none
+- **Grayed chips:** a ruin (a ruin recipe), a courtyard ring and a recipe with no layout take none
   (`problem_for`; the tooltip says why); a kind the building's style already draws shows on and
   locked. A kind that finds no room (a rose window on a low cottage, a turret where towers stand)
   adds nothing and its chip stays on: the build does not report it back yet.
 - **Look:** the ornament node's parts take the new role `ornament` (`StructureLook.ORNAMENT`) only
   for the soft and small surface kinds (`leaf`, `leaf_b`, `cloth`, `metal`, `wood`, `glass`);
   its hard parts (a turret, buttresses) are in the wall's own kind and become `wall`, so they match
-  the building. Ornament meshes keep procgen's vertex colours and draw with
+  the building. Ornament meshes keep procgen's vertex colors and draw with
   `shaders/structure_ornament.gdshader` (painterly light, both sides; `StructureMaterials.ornament`
-  tints leaf green, cloth bright and metal warm gold). `StructurePaint` leaves their colour alone.
+  tints leaf green, cloth bright and metal warm gold). `StructurePaint` leaves their color alone.
 - **Tests and render:** `tests/unit/test_structure_ornaments.gd`; render jobs `ornaments_ui_look`
   (cottage, townhouse, keep, chapel before and after) and `ornaments_ui_bar` (the bar and the
   live preview through the real pane); the probe's `tile` action takes `ornaments` and `ivy`, the
@@ -1148,7 +1148,7 @@ records** (`ProcgenOrnaments.anchors`; fields in procgen `docs/architecture_styl
 `Flower_WindowPlanter_W08/W12/W16_v0..1`, 0.8, 1.2 and 1.6 m wide) gets a plant on each anchor.
 
 - **Switch.** `StructureGeometry.build_one(doc, structure, decor)` (also `build`, `key_of`, `keys_of`,
-  `keys_memoised`; default false) asks procgen for `soft: "anchors"` through
+  `keys_memoized`; default false) asks procgen for `soft: "anchors"` through
   `StructureOrnaments.soften(recipe)`, which sets it on every Ornament node of that build's own
   recipe copy (the player's and the style's own: `ivy_manor`'s ivy too). The blobs are then NOT in
   `meshes`. `AuthoredStructures` (and `AuthoredLoadPrep`) pass `decor` true only when
@@ -1167,14 +1167,14 @@ records** (`ProcgenOrnaments.anchors`; fields in procgen `docs/architecture_styl
   patch (one variant by the anchor's seed), uniform scale from the larger of width and height
   ratio, clamped 0.75 to 1; a patch wider or taller than the largest class is tiled. The
   transform is `Transform3D(Basis(along, up, normal) * s, origin)`
-  (ivy: origin at the foot centre of the patch; the asset's origin is its foot centre). A planter
+  (ivy: origin at the foot center of the patch; the asset's origin is its foot center). A planter
   takes the class nearest the box's width over `PLANTER_BOOST` (1.5), drawn `PLANTER_BOOST` times
   its asset size (uniform, about its foot, so it still sits on the sill) but never wider than the
   box plus `PLANTER_OVERHANG` (10 percent), scale 0.8 to 1.5 (plant_decor4, owner D02, 2026-10-30:
   planters read small; was the class nearest the width at 0.8 to 1.25), at the anchor's origin (the
-  centre of the trough's top). Every placement carries `extent` (class size times scale: what it
+  center of the trough's top). Every placement carries `extent` (class size times scale: what it
   covers on the wall) and, for ivy, `angle` (the turn below).
-- **Window clearance** (card plant_decor2, 2026-10-30). The baked assets cannot honour exclusions
+- **Window clearance** (card plant_decor2, 2026-10-30). The baked assets cannot honor exclusions
   (option (a): no runtime climber in tt-sim) and their leaves overhang the patch by about 0.1 m a
   side, so a patch with openings is cut around them instead: `StructureDecor.free_rects` grows each
   opening by `OPENING_MARGIN` (0.03 m since plant_decor4, owner D01: "let leaves cross window frames
@@ -1189,26 +1189,26 @@ records** (`ProcgenOrnaments.anchors`; fields in procgen `docs/architecture_styl
   squares), then the others when none fits. Within a shape `_best_layout` picks the class and a grid
   of up to `MAX_COLUMNS` by `MAX_STACK` plants for the most covered extent (weighted by scale; more
   plants must cover `FIT_GAIN` 1.08 more), each shrunk uniformly to `FIT_MIN_SCALE` (0.6, was 0.4)
-  at the least; neighbours are spaced evenly edge to edge and may overlap by `MAX_OVERLAP` (35
+  at the least; neighbors are spaced evenly edge to edge and may overlap by `MAX_OVERLAP` (35
   percent since plant_decor4), and a rectangle nothing fits in stays bare.
   **No grid** (plant_decor4, owner D01: the lusher picture "has visible rows"): `StructureDecor.dress`
   moves every ivy plant off its slot, by integer hashing of the anchor seed so every peer agrees:
   scale varies 0.85 to 1.15 (uniform; beside an opening kept within `FIT_MIN_SCALE` and what fits
   the rectangle), a turn of up to `MAX_TURN_DEGREES` (8) about the wall normal (about the plant's
-  centre, so the foot moves; shrunk to nothing when the turned box would not fit the rectangle),
-  a jitter of up to `JITTER` (15 percent of its size, held so neighbours never overlap by more
+  center, so the foot moves; shrunk to nothing when the turned box would not fit the rectangle),
+  a jitter of up to `JITTER` (15 percent of its size, held so neighbors never overlap by more
   than half a plant), odd tiers staggered (half a pitch for three columns or more, a quarter for two,
   the tier compressed toward its far side so it stays inside the run), and `_unlike` picks a
-  variant that differs from the left and lower neighbours. Beside an opening the turned box stays
+  variant that differs from the left and lower neighbors. Beside an opening the turned box stays
   inside the free rectangle, so the margin holds exactly. Tests: `test_a_tiled_wall_is_not_a_grid`
   (variance of tier x offsets above 0.0004, no two stacked plants share an x),
-  `test_dressing_is_deterministic_per_seed_and_changes_with_it`, `test_neighbouring_plants_use_
+  `test_dressing_is_deterministic_per_seed_and_changes_with_it`, `test_neighboring_plants_use_
   different_variants_when_there_are_some`. So no plant extent meets a grown opening
   (tests `test_no_plant_reaches_an_opening_grown_by_the_margin`,
   `test_shaped_plants_never_reach_an_opening_grown_by_the_margin`). Patches with no opening tile
   with the squares as before. Measured (render job `plant_decor3_look`, round 2): window glass
   stays clear on cottage, ivy_manor, keep and townhouse; ivy leaf luminance against the bushes
-  beside it 67 percent on ivy_manor and 69 on the keep (61 and 66 before the leaf colour lift).
+  beside it 67 percent on ivy_manor and 69 on the keep (61 and 66 before the leaf color lift).
 - **Rail tooltips** (owner D13, 2026-10-30). Every authoring rail icon has a tooltip in plain words:
   `ToolDescriptor.rail_tip()` is the name with its key, then the one-line summary
   (`rail_tip_for(available)` never gives an empty tip for a tool the map cannot take); the footer's
@@ -1282,12 +1282,12 @@ records** (`ProcgenOrnaments.anchors`; fields in procgen `docs/architecture_styl
   asset) in 6 to 8 multimeshes (before: 2,256 to 4,704 triangles, 8 to 10 surfaces, 4 to 5
   multimeshes), outside the structure's 12,000 triangle budget. `climber` wind: a low sway with a
   quick flutter, no base darkening.
-- **Why the ivy was dark** (measured, plant_decor2). The leaf colours and the preset were fine. The
+- **Why the ivy was dark** (measured, plant_decor2). The leaf colors and the preset were fine. The
   painted foliage light (`wind_foliage_painted`) lights a card by N.L of its smooth normal, and the
   climber's normals were mostly horizontal (`normal_up_bias` 0.4: out of the wall), so on a vertical
   wall most cards sat in the shade half of the ramp, a flat dark green beside the bushes' upward
   normals. Fixed at the cause in plantgen (`species_wall.gd`): `normal_up_bias` 2.5 on `Ivy wall`
-  (every facing catches the sun) and a leaf colour a little lighter and more yellow (0.44, 0.70,
+  (every facing catches the sun) and a leaf color a little lighter and more yellow (0.44, 0.70,
   0.24; shade 0.16, 0.40, 0.17). Rendered mean luminance of the ivy leaves against the bush leaves
   beside them: 54 percent before (cottage) and 39 percent (ivy_manor), 57 percent after on
   ivy_manor (normals alone took the cottage to 65 percent).
@@ -1345,7 +1345,7 @@ What a split still loses, honestly (render job `street_split`, a terrace and a v
 and after; before the widening the terrace came out gable-end to the street, hip roofs became
 gables and the party-wall chimneys were gone): the buildings stand on the same plots at the same
 heights and pitches, with the same walls (stone, textured stone, timber), the lot's roof kind and
-ridge direction and a roof tile colour per building, but
+ridge direction and a roof tile color per building, but
 - the **yards** (the village's fences, the cottages' low walls) are not structure records and go;
 - the **trim** (shutters, sills, door frames) follows what the picked recipe offers, not what the lot
   drew, and a lot whose species gives a flat-roofed cottage or a shuttered timber townhouse still
@@ -1381,8 +1381,8 @@ prints one line each: `MATCH <kind> <name> <digest> <triangles>`, or `DIFF ... g
 <digest>` followed by a `parts:` line; it uses the same digest functions as the tests and exits 1 on a
 DIFF. Run it as `godot --headless --path <project> --script res://tools/determinism_report.gd` (`--
 --parts` adds the parts line to every case, to diff two machines' output). A `parts:` line hashes each
-piece of the digest (8 hex): `v` vertices, `n` normals, `uv`, `c` colours, `i` indices, `coll`
-collision, `top`, `open` openings; `vq`, `nq`, `uvq`, `collq` are the same rounded to a millimetre,
+piece of the digest (8 hex): `v` vertices, `n` normals, `uv`, `c` colors, `i` indices, `coll`
+collision, `top`, `open` openings; `vq`, `nq`, `uvq`, `collq` are the same rounded to a millimeter,
 `vf` is the vertices with every float under 1e-9 flushed to 0, and `tiny` counts the vertex floats
 that are not 0 but under 1e-9. A raw part that differs while its `q` or `f` part agrees with the
 Windows line moved by libm noise; a differing triangle count or index hash is a real divergence (a
@@ -1401,9 +1401,9 @@ on Linux and Windows, 9 on macOS (the Rosetta leg alone is 2).
 **macOS arm64 and the rounded corners (2026-10-31, topic `cifix`).** The workflow was red from
 2026-10-29 (the first pins with rounded corners) on macOS arm64 only: `adobe_rounded` and `pueblo`,
 from 2026-10-30 also `blackhouse` and `sahel_mosque`, exactly the four recipes with a `round_corners`
-node (triangle counts equal; every millimetre-rounded part of the `parts:` line equal, only the raw
+node (triangle counts equal; every millimeter-rounded part of the `parts:` line equal, only the raw
 `v`, `n`, `uv` and `coll` hashes differ). The Rosetta leg never ran on those runs (its `if` had the
-implicit `success()`; now `!cancelled()`), so Intel Macs were not checked. The cause is a last-bit
+implicit `success()`; now `!canceled()`), so Intel Macs were not checked. The cause is a last-bit
 float difference in the arc facets' normals and UVs, which `digest_of` hashed raw (vertices and
 collision were already rounded to 0.1 mm); the exact libm call that moves the bit was not found
 (axis-aligned arcs rule out `atan2f`, the wonked starters' other maths is shared with the 174 that
@@ -1443,8 +1443,8 @@ about ten times the triangles, and the four `yard_gate` draws. Two causes, neith
 1. **A `--script` main script is compiled before the autoloads exist.** Everything it names that
    (through its dependencies) names an autoload (`Wind` in `mill_motion.gd` and `vane_motion.gd`, since
    the wind work) fails to compile, StructureGeometry among them, and a script that failed to compile
-   runs with its `static var` initialisers skipped: `StructureGeometry.textured` (`:= true`) read
-   false, so masonry was modelled instead of textured. GUT, the game and any script loaded after
+   runs with its `static var` initializers skipped: `StructureGeometry.textured` (`:= true`) read
+   false, so masonry was modeled instead of textured. GUT, the game and any script loaded after
    `_initialize` see the autoloads and are right. The exporter is now a launcher that loads
    `tools/export_core_structures_run.gd` in `_initialize`, and `_make` sets `textured` itself and puts
    it back. `tools/determinism_report.gd` (CI) has the same shape and the same launcher.
@@ -1469,9 +1469,9 @@ that loads the implementation in `_initialize`.
 clearance, asynchronous edits, load prep, fingerprint, the plan rules), both in the authoring subset.
 `tests/fixtures/structure_digests.txt` pins `<ref> <md5> <triangles>` for the starter set at a 6 x 4 m
 plan, seed 5, flat ground (`StructureGeometry.digest_of`: every mesh's kind, role, vertices, normals,
-UVs, colours and indices, the collision and the top). A recipe change in procgen, the role table, the
-pane colours, the split or the painted palette (`StructurePaint`) moves them on purpose (card S6 did, by
-baking the tile colours into the vertex colours; `libraries/core/structures/pins.txt` moved with them): the test prints the new lines; regenerate the file and say
+UVs, colors and indices, the collision and the top). A recipe change in procgen, the role table, the
+pane colors, the split or the painted palette (`StructurePaint`) moves them on purpose (card S6 did, by
+baking the tile colors into the vertex colors; `libraries/core/structures/pins.txt` moved with them): the test prints the new lines; regenerate the file and say
 why in the commit. The render job `tools/render_jobs/jobs/structure_basic.json` (probe
 `probes/structures.gd`) lays a street, a chimneyed cottage, a trimmed townhouse, a townhouse on an L plan
 and a stone house in a new unsaved map and captures the home and two close views; it logs how many
@@ -1484,7 +1484,7 @@ reload of what a gesture laid) and the render job `tools/render_jobs/jobs/struct
 (`render_jobs/JOBS.md`).
 
 Card S5: `tests/unit/test_structure_select.gd` (authoring subset: the handles and the pick, a
-corner and a side dragged with their clamps, a turned house, Shift, water and neighbours walking a
+corner and a side dragged with their clamps, a turned house, Shift, water and neighbors walking a
 drag back, the door edge, a move and a turn, the stepped parameters, the variants, each edit as one
 undoable history entry and a live edit, the brush's select, drag, abort and keys, the pane's bar and
 the input table) and the render job `tools/render_jobs/jobs/structure_select.json` (probe
@@ -1523,7 +1523,7 @@ nine captures; keeps no level, but clears the run's hint memory).
   A Decorate chip with no room stays the on fill at half alpha, which reads differently from off.
 - **Style tile names** wrap to two lines (the tile is 94 px tall); the full name is also the tooltip.
 - **Roofs:** `structure_roof.gdshader` tiled only faces with `up > 0.25`; a steep cone or spire
-  (wizard tower, crystal spire, pitch 62 to 78 degrees, `up` 0.2 to 0.47) rendered as a flat colour.
+  (wizard tower, crystal spire, pitch 62 to 78 degrees, `up` 0.2 to 0.47) rendered as a flat color.
   The threshold is now 0.06 to 0.2 and the course length divisor clamps at 0.12.
 - **library.json stats:** `LibraryHashes` and `tools/recompute_library_hashes.gd` recompute
   `stats.file_sha256` and the byte totals from the files after a tile is regenerated host-side
@@ -1536,5 +1536,5 @@ tips once per tower, wall kinds skip the wall a tower stands in front of. Re-exp
 `sahel_mosque` (2562 -> 2514 triangles); `stave_church` gained the tower-to-ornament edge with its pin
 unchanged; the four `yard_gate` prop pins moved because their recipes now carry the style's 0.5 m
 default depth (the pin e848237 already read it; the committed recipes still said 0.4). Looked at on
-`castle_keep`: pole, gold ball and coloured pennant read from the tower tips, about 0.5 to 0.9 m of
+`castle_keep`: pole, gold ball and colored pennant read from the tower tips, about 0.5 to 0.9 m of
 cloth, a small flag at home zoom and a speck in wide frames; storm streams it downwind.

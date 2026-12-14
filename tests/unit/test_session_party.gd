@@ -6,7 +6,7 @@ extends GutTest
 ##
 ## GameState and NetworkManager are the live autoloads, so the tests set host state directly
 ## and restore it (as test_session_channel.gd does). GUT runs on an offline peer, so nothing
-## is sent; the ENet scenario tests/net/enet_session_room.gd covers the party travelling
+## is sent; the ENet scenario tests/net/enet_session_room.gd covers the party traveling
 ## between real peers.
 
 const CONTROL := TokenPermissions.Permission.CONTROL
@@ -162,19 +162,19 @@ func test_only_the_host_takes_a_party() -> void:
 	assert_true(_party.is_empty())
 
 
-func test_members_land_on_a_block_around_the_centre() -> void:
-	var centre := Vector3(10, 2, -4)
-	assert_eq(SessionParty.landing_spots(centre, 0), [] as Array[Vector3])
-	assert_eq(SessionParty.landing_spots(centre, 1), [centre] as Array[Vector3])
-	var spots := SessionParty.landing_spots(centre, 4, 1.0)
+func test_members_land_on_a_block_around_the_center() -> void:
+	var center := Vector3(10, 2, -4)
+	assert_eq(SessionParty.landing_spots(center, 0), [] as Array[Vector3])
+	assert_eq(SessionParty.landing_spots(center, 1), [center] as Array[Vector3])
+	var spots := SessionParty.landing_spots(center, 4, 1.0)
 	assert_eq(spots.size(), 4)
 	var sum := Vector3.ZERO
 	for spot in spots:
 		sum += spot
-		assert_eq(spot.y, centre.y)
-	assert_almost_eq(sum / 4.0, centre, Vector3.ONE * 0.001, "centred")
+		assert_eq(spot.y, center.y)
+	assert_almost_eq(sum / 4.0, center, Vector3.ONE * 0.001, "centered")
 	assert_almost_eq(spots[0].distance_to(spots[1]), 1.0, 0.001, "one spacing apart")
-	assert_eq(SessionParty.landing_spots(centre, 5).size(), 5)
+	assert_eq(SessionParty.landing_spots(center, 5).size(), 5)
 
 
 func test_a_spawn_point_comes_before_the_camera() -> void:

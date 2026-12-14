@@ -82,7 +82,7 @@ static func shrinks_by_shader(mesh: Mesh) -> bool:
 ## ScatterMass table) in custom data while they shrink, so they keep their mass's hue. `from`
 ## is the share of their full size they start at under ScatterArrival.classic (an instance
 ## removed mid-grow-in), and the shrink takes that share of `seconds`; otherwise the shrink waits
-## `delay` seconds (its stage) and ripples out from `centre` (ScatterArrival.origin_of's forms).
+## `delay` seconds (its stage) and ripples out from `center` (ScatterArrival.origin_of's forms).
 static func start(
 	parent: Node3D,
 	mesh: Mesh,
@@ -95,7 +95,7 @@ static func start(
 	anchors: Dictionary = {},
 	from: float = 1.0,
 	delay: float = 0.0,
-	centre: Variant = null
+	center: Variant = null
 ) -> MultiMeshInstance3D:
 	transforms = unheld(parent, transforms)
 	if transforms.is_empty() or mesh == null or seconds <= 0.0 or not parent.is_inside_tree():
@@ -121,7 +121,7 @@ static func start(
 			. set_ease(Tween.EASE_IN)
 		)
 	else:
-		ScatterArrival.shrink_out(tween, node, by_shader, transforms, centre, delay, depth)
+		ScatterArrival.shrink_out(tween, node, by_shader, transforms, center, delay, depth)
 	tween.tween_callback(node.queue_free)
 	running += 1
 	node.tree_exiting.connect(_ended)
@@ -134,8 +134,8 @@ static func _ended() -> void:
 
 ## Shrinks out the rows at `indices` of a cell's flat `rows` (MapDocument.ROW_STRIDE) under
 ## `parent`, an AuthoredScatter, for its `species` record ("mesh", "stem", "wind_category",
-## "stage"), from `from` of their full size. A brush landing (AuthoredScatter.landing_centre) is
-## staged and ripples from its brush centre; a direct rebuild shrinks at once from the centroid.
+## "stage"), from `from` of their full size. A brush landing (AuthoredScatter.landing_center) is
+## staged and ripples from its brush center; a direct rebuild shrinks at once from the centroid.
 static func start_rows(
 	parent: Node3D,
 	species: Dictionary,
@@ -149,11 +149,11 @@ static func start_rows(
 	if indices.is_empty():
 		return
 	var transforms := ScatterRows.transforms_from_rows(rows, indices)
-	var centre: Variant = null
+	var center: Variant = null
 	if parent is AuthoredScatter:
-		centre = (parent as AuthoredScatter).landing_centre(cell)
-	var delay := ScatterArrival.stage_delay(int(species.get("stage", 1))) if centre != null else 0.0
-	_start_transforms(parent, species, cell, transforms, seconds, anchors, from, delay, centre)
+		center = (parent as AuthoredScatter).landing_center(cell)
+	var delay := ScatterArrival.stage_delay(int(species.get("stage", 1))) if center != null else 0.0
+	_start_transforms(parent, species, cell, transforms, seconds, anchors, from, delay, center)
 
 
 static func _start_transforms(
@@ -165,7 +165,7 @@ static func _start_transforms(
 	anchors: Dictionary,
 	from: float,
 	delay: float,
-	centre: Variant
+	center: Variant
 ) -> void:
 	var suffix := ScatterChunker.cell_suffix(cell)
 	var depth := sink_depth_for(species.mesh, transforms)
@@ -173,7 +173,7 @@ static func _start_transforms(
 	var mesh: Mesh = species.mesh
 	var stem: String = species.stem
 	var node := start(
-		parent, mesh, stem, suffix, transforms, wind, depth, seconds, anchors, from, delay, centre
+		parent, mesh, stem, suffix, transforms, wind, depth, seconds, anchors, from, delay, center
 	)
 	if node != null:
 		# The held give-way's rules as on the species' settled nodes, so a row a water settle takes
@@ -185,7 +185,7 @@ static func _start_transforms(
 ## earlier one started) shrink away from the size they had reached, instead of vanishing.
 ## `growing` is AuthoredScatter's list for the cell's asset ({"keys", "tween"} entries growing
 ## over `seconds`, with "arrival" when ScatterArrival built them: each instance then leaves from
-## its own size, rippling from the same centre), `old_list` the row keys of `old_rows`, `present`
+## its own size, rippling from the same center), `old_list` the row keys of `old_rows`, `present`
 ## the keys the cell keeps.
 static func start_growing(
 	parent: Node3D,

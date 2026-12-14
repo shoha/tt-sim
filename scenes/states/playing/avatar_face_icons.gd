@@ -2,7 +2,7 @@ class_name AvatarFaceIcons
 extends RefCounted
 
 ## Tile icons for the builder's Face pane, made from the kit's face sheet and painted on the
-## avatar's own skin (the base colour of the picked skin swatch), so a blush or a pale brow
+## avatar's own skin (the base color of the picked skin swatch), so a blush or a pale brow
 ## reads as it will on the figure. Eyes and mouths are cropped to the painted mark with a
 ## little air, so an eye fills its tile instead of floating small in a 128 px cell. Brows and
 ## marks are thin or faint on their own (a 10 px stroke in a wide cell, a few freckles), so
@@ -11,7 +11,7 @@ extends RefCounted
 ## kind lives in (CONTEXT), which reads as the expression it makes.
 ##
 ## create() reads, crops and scales the sheet once per builder (every layer at ICON_PX, its
-## transparent pixels given their neighbours' colour first so scaling leaves no dark rim);
+## transparent pixels given their neighbors' color first so scaling leaves no dark rim);
 ## update() then only blends layers and refills the textures in place (ImageTexture.update,
 ## so the tiles keep them): a skin change repaints every tile, a face pick only the
 ## in-context ones.
@@ -75,12 +75,12 @@ static func create(kit: AvatarKit, skin: Color, face: Dictionary) -> AvatarFaceI
 	return icons
 
 
-## The base colour of the skin swatch `recipe` picks (the swatch triple's first entry).
-static func skin_colour(kit: AvatarKit, recipe: Dictionary) -> Color:
+## The base color of the skin swatch `recipe` picks (the swatch triple's first entry).
+static func skin_color(kit: AvatarKit, recipe: Dictionary) -> Color:
 	if kit == null:
 		return FALLBACK_SKIN
-	var skins: Array = (kit.manifest.get("colour_sets", {}) as Dictionary).get("skin", [])
-	var index := int((recipe.get("colours", {}) as Dictionary).get("skin", 0))
+	var skins: Array = (kit.manifest.get("color_sets", {}) as Dictionary).get("skin", [])
+	var index := int((recipe.get("colors", {}) as Dictionary).get("skin", 0))
 	if index >= 0 and index < skins.size():
 		return Color.html(String(skins[index][0]))
 	return FALLBACK_SKIN
@@ -104,7 +104,7 @@ func update(skin: Color, face: Dictionary) -> void:
 			(tex[i] as ImageTexture).update(_paint(kind, i, in_context))
 
 
-## One tile: the skin, then (in-context kinds) the other picks under a skin-coloured veil
+## One tile: the skin, then (in-context kinds) the other picks under a skin-colored veil
 ## that leaves CONTEXT_ALPHA of them showing, then the cell itself.
 func _paint(kind: String, index: int, in_context: bool) -> Image:
 	var image := Image.create(ICON_PX, ICON_PX, false, Image.FORMAT_RGBA8)
@@ -124,8 +124,8 @@ func _paint(kind: String, index: int, in_context: bool) -> Image:
 	return image
 
 
-## kind -> Array of the sheet's cells (RGBA8, transparent pixels coloured like their
-## neighbours); empty when the kit has no sheet.
+## kind -> Array of the sheet's cells (RGBA8, transparent pixels colored like their
+## neighbors); empty when the kit has no sheet.
 static func _cells(kit: AvatarKit) -> Dictionary:
 	var out := {}
 	if kit == null or kit.face_sheet == null:
@@ -183,8 +183,8 @@ static func _square_round(used: Rect2i, side: int, air: float) -> Rect2i:
 		return Rect2i(0, 0, side, side)
 	var longest := maxi(used.size.x, used.size.y)
 	var crop := clampi(int(longest * (1.0 + 2.0 * air)), int(side * MIN_CROP), side)
-	var centre := used.position + used.size / 2
-	var origin := (centre - Vector2i(crop, crop) / 2).clamp(
+	var center := used.position + used.size / 2
+	var origin := (center - Vector2i(crop, crop) / 2).clamp(
 		Vector2i.ZERO, Vector2i(side - crop, side - crop)
 	)
 	return Rect2i(origin, Vector2i(crop, crop))

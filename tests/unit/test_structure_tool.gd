@@ -55,7 +55,7 @@ func _brush(ref: String = COTTAGE) -> StructureBrush:
 	return brush
 
 
-## A river down the line x = `x`, `half` metres either side, over flat ground (so it is wet).
+## A river down the line x = `x`, `half` meters either side, over flat ground (so it is wet).
 func _river(x: float, half: float) -> void:
 	var line := PackedVector2Array([Vector2(x, -14), Vector2(x, 14)])
 	var widths := PackedFloat32Array([half, half])
@@ -64,7 +64,7 @@ func _river(x: float, half: float) -> void:
 		_doc.heights[k] = 0.0
 
 
-## The ground rising `rise` metres per metre of x.
+## The ground rising `rise` meters per meter of x.
 func _slope(rise: float) -> void:
 	var heights := _doc.heights.duplicate()
 	for z in _doc.samples_z():
@@ -104,11 +104,11 @@ func test_a_dragged_rectangle_follows_the_corners_until_the_clamp() -> void:
 	var row := _row(COTTAGE)
 	var made := StructurePlacement.corner_plan(Vector2(0, 0), Vector2(8, 5), 0.0, row)
 	assert_eq(made.size, Vector2(8, 5))
-	assert_eq(made.centre, Vector2(4, 2.5))
+	assert_eq(made.center, Vector2(4, 2.5))
 	assert_eq(ProcgenPlan.problems(made.plan), [] as Array[String])
 	var backwards := StructurePlacement.corner_plan(Vector2(0, 0), Vector2(-8, -5), 0.0, row)
 	assert_eq(backwards.size, Vector2(8, 5), "the opposite corner may be dragged any way")
-	assert_eq(backwards.centre, Vector2(-4, -2.5))
+	assert_eq(backwards.center, Vector2(-4, -2.5))
 	var past := StructurePlacement.corner_plan(Vector2(0, 0), Vector2(40, 5), 0.0, row)
 	assert_eq(past.size.x, float(row.max_side_m), "held past the largest size it grows no more")
 
@@ -138,11 +138,11 @@ func test_the_nearest_legal_spot_eases_a_lot_off_the_water() -> void:
 	assert_eq(spot.problem, "", "a dry spot was found")
 	assert_true(spot.moved)
 	assert_eq(StructurePlacement.ground_problem(_doc, spot.plan), "")
-	assert_gt(absf(spot.centre.x), 3.0 + 1.0, "clear of the river")
-	assert_lt(spot.centre.distance_to(Vector2.ZERO), StructurePlacement.REACH_M + 0.01)
+	assert_gt(absf(spot.center.x), 3.0 + 1.0, "clear of the river")
+	assert_lt(spot.center.distance_to(Vector2.ZERO), StructurePlacement.REACH_M + 0.01)
 	var here := StructurePlacement.nearest_legal(_doc, Vector2(9, 0), Vector2(6, 4), 0.0)
 	assert_false(here.moved, "a legal spot stays where it is wanted")
-	assert_eq(here.centre, Vector2(9, 0))
+	assert_eq(here.center, Vector2(9, 0))
 
 
 func test_a_lot_with_no_legal_spot_in_reach_keeps_the_reason() -> void:
@@ -220,7 +220,7 @@ func test_a_click_drops_the_default_lot_and_takes_the_next_seed() -> void:
 	assert_eq(laid.seed_value, first, "drawn with the seed that was showing")
 	assert_eq(brush.seed_value, StructureEditor.next_seed(first), "the next lot is another")
 	assert_eq(laid.bounds().size, Vector2(6, 4), "at the recipe's default size")
-	assert_eq(laid.bounds().get_center(), Vector2(2.0, 1.0), "centred on the 0.5 m grid")
+	assert_eq(laid.bounds().get_center(), Vector2(2.0, 1.0), "centered on the 0.5 m grid")
 	assert_eq(laid.style, CrossingPlacement.style_at(_doc, Vector2(2, 1)))
 	_history.undo()
 	assert_true(_doc.structures.is_empty(), "one undo takes it back")
@@ -365,18 +365,18 @@ func test_the_ghost_eases_to_dry_ground_and_slides_rather_than_jumping() -> void
 	var editor := _editor()
 	var brush := _brush()
 	brush.track(editor, Vector3(9, 0, 0), 0.0)
-	assert_eq(brush.ghost_centre, Vector2(9, 0), "the first frame puts the ghost at its spot")
+	assert_eq(brush.ghost_center, Vector2(9, 0), "the first frame puts the ghost at its spot")
 	assert_false(brush.eased)
 	brush.track(editor, Vector3(0, 0, 0), 0.016)
 	assert_true(brush.eased, "the pointer is over the river, so the lot settles elsewhere")
 	assert_eq(brush.problem, "")
-	assert_ne(brush.target_centre, Vector2(0, 0))
-	var start := brush.ghost_centre
-	assert_gt(start.distance_to(brush.target_centre), 0.1, "not there yet after one frame")
+	assert_ne(brush.target_center, Vector2(0, 0))
+	var start := brush.ghost_center
+	assert_gt(start.distance_to(brush.target_center), 0.1, "not there yet after one frame")
 	assert_lt(start.distance_to(Vector2(9, 0)), 3.0, "it has begun to slide")
 	for k in 60:
 		brush.track(editor, Vector3(0, 0, 0), 0.016)
-	assert_eq(brush.ghost_centre, brush.target_centre, "and arrives")
+	assert_eq(brush.ghost_center, brush.target_center, "and arrives")
 	assert_eq(StructurePlacement.ground_problem(_doc, brush.ghost_plan()), "")
 
 
@@ -416,7 +416,7 @@ func test_the_readout_names_the_building_and_its_sides_in_the_levels_units() -> 
 	assert_eq(StructureBrush.refusal_text(""), "")
 	var scaled := StructureBrush.scaled_row(_row(COTTAGE), 2.0)
 	assert_eq(scaled.max_side_m, float(_row(COTTAGE).max_side_m) / 2.0)
-	assert_eq(scaled.default_size_m, [3.0, 2.0], "world sizes become document metres")
+	assert_eq(scaled.default_size_m, [3.0, 2.0], "world sizes become document meters")
 
 
 # --- the tool ------------------------------------------------------------------------------

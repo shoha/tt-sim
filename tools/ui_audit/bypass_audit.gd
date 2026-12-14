@@ -3,7 +3,7 @@ extends RefCounted
 ## Theme-bypass counts for the UI ratchet (docs/UI_TASTE.md; the GUT test
 ## tests/unit/test_ui_theme_bypass.gd and the baseline writer bypass_baseline.gd beside this
 ## file). For every .gd and .tscn file under SCAN_ROOTS, three counts:
-## - `colour`: `Color(` literals, a colour picked in place of a ThemeColors role (C1, C4).
+## - `color`: `Color(` literals, a color picked in place of a ThemeColors role (C1, C4).
 ##   `Color.from_*`, `Color.WHITE` and role reads do not count.
 ## - `override`: `add_theme_*_override(` calls in scripts and `theme_override_*/` properties
 ##   in scenes, a value set on one control instead of in the theme (G7, S1).
@@ -11,7 +11,7 @@ extends RefCounted
 ##   add_theme_font_size_override, a `font_size =` assignment (LabelSettings), and a scene's
 ##   `theme_override_font_sizes/*` or `font_size` property. A size read from a constant does
 ##   not count here (it still counts as an override).
-## Full-line script comments are skipped. SKIPPED_DIRS hold 3D-only code, whose colours are
+## Full-line script comments are skipped. SKIPPED_DIRS hold 3D-only code, whose colors are
 ## materials and gizmos rather than UI (C1's exemption). The baseline is
 ## {"files": {path: {rule: count}}}; a count may fall, never rise.
 ##
@@ -27,16 +27,16 @@ const SKIPPED_DIRS := {
 	"res://scenes/board_token": "token materials, the selection glow and 3D markers",
 }
 const BASELINE_PATH := "res://tests/ui_bypass_baseline.json"
-const RULES: Array[String] = ["colour", "override", "font_size"]
+const RULES: Array[String] = ["color", "override", "font_size"]
 const ABOUT := (
-	"Theme-bypass ratchet baseline: per file, today's count of each rule (colour literals,"
+	"Theme-bypass ratchet baseline: per file, today's count of each rule (color literals,"
 	+ " theme overrides, literal font sizes). A count may only fall."
 	+ " tests/unit/test_ui_theme_bypass.gd checks it; tools/ui_audit/bypass_baseline.gd"
 	+ " lowers it after a migration."
 )
-const _COLOUR := "(?<![\\w.])Color\\("
+const _COLOR := "(?<![\\w.])Color\\("
 const _SCRIPT_PATTERNS := {
-	"colour": [_COLOUR],
+	"color": [_COLOR],
 	"override": ["\\badd_theme_\\w+_override\\("],
 	"font_size":
 	[
@@ -45,7 +45,7 @@ const _SCRIPT_PATTERNS := {
 	],
 }
 const _SCENE_PATTERNS := {
-	"colour": [_COLOUR],
+	"color": [_COLOR],
 	"override": ["^theme_override_\\w+/"],
 	"font_size": ["^theme_override_font_sizes/\\w+\\s*=\\s*\\d+", "^font_size\\s*=\\s*\\d+"],
 }

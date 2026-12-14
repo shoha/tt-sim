@@ -120,7 +120,7 @@ func step(budget_usec: int) -> bool:
 			var world := _transform * Vector3(local.x, 0.0, local.y)
 			if _mask & WaterSurface.LAYER:
 				# Off the water planes' vertices, which a ray can slip through
-				# (WaterSurface.water_below()); a millimetre is far inside the field's error.
+				# (WaterSurface.water_below()); a millimeter is far inside the field's error.
 				world += WaterSurface.VERTEX_NUDGE
 			var hit := WaterSurface.cast_down(space, world, _top, _mask, _exclude)
 			var index := _next + x
@@ -149,7 +149,7 @@ func miss_count() -> int:
 
 
 ## `values` with every sample whose `hit` byte is 0 given the value of the nearest sample
-## that hit (breadth-first over the 4-neighbour grid, so "nearest" is in grid steps), or 0
+## that hit (breadth-first over the 4-neighbor grid, so "nearest" is in grid steps), or 0
 ## everywhere when nothing hit. Pure.
 @warning_ignore("integer_division")
 static func fill_misses(

@@ -10,7 +10,7 @@ extends BrushMode
 ## press.
 ##
 ## Cursor. The ring follows the document's own heights every frame (the ground under a still
-## ring moves while sculpting) and is tinted sand to raise, blue-grey to lower, pale green to
+## ring moves while sculpting) and is tinted sand to raise, blue-gray to lower, pale green to
 ## smooth and ember to flatten. Tier and Flatten show a small readout under it: the tier the
 ## stroke builds and its elevation in the level's units ("Tier 1  +5 ft"), or the height
 ## Flatten holds. Hovering, the tier a press would build is looked up once per brush sample.
@@ -55,7 +55,7 @@ static func sculpt_op(tile_op: int, ctrl: bool, shift: bool) -> int:
 	return HeightBrush.SMOOTH
 
 
-## A height (metres above the map's base ground) in the level's display units, signed:
+## A height (meters above the map's base ground) in the level's display units, signed:
 ## "+5 ft", "0 ft", "-10 ft". Pure.
 static func format_elevation(
 	height_m: float, cell_m: float, per_cell: float, label: String

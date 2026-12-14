@@ -11,7 +11,7 @@ extends RefCounted
 
 
 ## The cursor and previews of `brush` on `canvas` (see StructureBrush's header), for the pointer's
-## ground point `hit` with Ctrl `erasing`; `units` is [metres per cell, display units per cell,
+## ground point `hit` with Ctrl `erasing`; `units` is [meters per cell, display units per cell,
 ## label] (the readout's).
 static func draw(
 	brush: StructureBrush,
@@ -73,10 +73,10 @@ static func draw(
 	if drawing:
 		for corner in [brush.from, brush.to]:
 			BridgeBrush.draw_marker(canvas, camera, corner, tint)
-	var centre := brush.ghost_centre
+	var center := brush.ghost_center
 	var size := brush.ghost_size
-	var ground := WaterGeometry.ground_at(editor.document, centre)
-	var anchor := editor.to_world(Vector3(centre.x, ground, centre.y))
+	var ground := WaterGeometry.ground_at(editor.document, center)
+	var anchor := editor.to_world(Vector3(center.x, ground, center.y))
 	var at := camera.unproject_position(anchor)
 	var text := StructureBrush.readout(
 		brush.title(), size.x * scale, size.y * scale, cell_m, per_cell, label
@@ -84,7 +84,7 @@ static func draw(
 	# The name and size always; a note (amber) or the reason a lot cannot stand (red) beneath.
 	var lines: Array[Dictionary] = [{"text": text, "color": WallBrush.READOUT_COLOR}]
 	if StructureNote.shown(level, String(note["text"]), brush.note_rest.rested()):
-		lines.append({"text": note["text"], "color": StructureNote.colour(level)})
+		lines.append({"text": note["text"], "color": StructureNote.color(level)})
 	StructurePlanView.draw_pills(canvas, at, lines)
 
 

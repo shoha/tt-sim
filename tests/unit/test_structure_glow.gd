@@ -53,7 +53,7 @@ func test_a_lamp_post_gets_one_halo_quad_per_lantern_outside_the_meshes() -> voi
 		var uv2: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 		for q in lanterns:
 			for k in 4:
-				assert_eq(vertices[q * 4 + k], vertices[q * 4], "the corners share the pane's centre")
+				assert_eq(vertices[q * 4 + k], vertices[q * 4], "the corners share the pane's center")
 				assert_gt(uv2[q * 4 + k].x, 0.1, "a halo is more than a hand wide")
 				assert_lt(uv2[q * 4 + k].x, 2.0, "and less than a house")
 		for m: Dictionary in parts.meshes:
@@ -81,7 +81,7 @@ func test_the_halo_is_two_and_a_half_panes_or_more_across() -> void:
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 7, 0, 7, 3])
 	var found := StructureGlow.boxes_of(arrays)
 	assert_eq(found.size(), 1, "one box")
-	assert_almost_eq((found[0].centre as Vector3).y, 0.17, 0.001)
+	assert_almost_eq((found[0].center as Vector3).y, 0.17, 0.001)
 	var made := StructureGlow.of(
 		[{"kind": StructureLook.GLASS_KIND, "role": StructureLook.PROP, "arrays": arrays, "tags": []}]
 	)

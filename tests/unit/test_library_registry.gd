@@ -4,7 +4,7 @@ extends GutTest
 ## scanned in load order, an official library beats a user one with the same id, dependencies
 ## resolve against their version ranges (a library that cannot be served is an entry with
 ## reasons, never a crash), cross-library refs and the `<lib>__` runtime ids compile and serve,
-## enabling and disabling persists in settings.cfg, aliases and retired ids are honoured, and a
+## enabling and disabling persists in settings.cfg, aliases and retired ids are honored, and a
 ## map's (library, asset ids) can be enumerated. The world is written at test time under a
 ## scratch folder (tests/unit/library_world.gd): `core` (official, 1.2.0) and `alienworld`
 ## (user, 0.3.1, depends on core ^1.0).

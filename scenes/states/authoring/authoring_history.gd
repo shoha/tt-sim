@@ -87,7 +87,7 @@ func is_grouping() -> bool:
 	return _group != null
 
 
-## Closes the group and records its entries as one entry labelled `label`, {"label", "undo",
+## Closes the group and records its entries as one entry labeled `label`, {"label", "undo",
 ## "redo", "parts", "bytes"}, which it returns; a group with nothing in it records nothing
 ## and returns {}.
 func end_group(label: String) -> Dictionary:

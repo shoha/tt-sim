@@ -16,9 +16,9 @@ extends RefCounted
 ## for far shadows (four cascades share the distance), and was chosen from full-size eye frames
 ## (docs/lighting-and-environment.md, "Street level").
 
-## The cap, in metres at map scale 1, and the value a probe may change in a run.
+## The cap, in meters at map scale 1, and the value a probe may change in a run.
 const MAX_DISTANCE: float = 200.0
-## Quantum of the fitted distance, metres.
+## Quantum of the fitted distance, meters.
 const STEP: float = 10.0
 
 static var max_distance: float = MAX_DISTANCE

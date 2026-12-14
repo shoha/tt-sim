@@ -19,7 +19,7 @@ func before_each() -> void:
 	_was_style = TokenGhost.style
 	TokenGhost.enabled = true
 	TokenGhost.painted = false
-	# The plain single line, whose colour is `line_colour` itself (a double stroke's is dark).
+	# The plain single line, whose color is `line_color` itself (a double stroke's is dark).
 	TokenGhost.style = TokenGhost.Style.OUTLINE
 
 
@@ -52,11 +52,11 @@ func _avatar_part(palette: Texture2D) -> MeshInstance3D:
 	return part
 
 
-func _pack_part(colour: Color) -> MeshInstance3D:
+func _pack_part(color: Color) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = BoxMesh.new()
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = colour
+	mat.albedo_color = color
 	part.material_override = mat
 	return part
 
@@ -90,7 +90,7 @@ func _shader_default(uniform_name: String) -> float:
 func test_the_shader_declares_the_uniforms_the_ghost_sets() -> void:
 	# Read from the source: the headless renderer reports no uniform defaults.
 	for uniform_name in [
-		"line_colour", "line_inner", "line_px", "inner_px", "wobble_px", "line_alpha"
+		"line_color", "line_inner", "line_px", "inner_px", "wobble_px", "line_alpha"
 	]:
 		assert_true(
 			TokenGhost.SHADER.code.contains(" %s" % uniform_name), "uniform %s" % uniform_name
@@ -170,7 +170,7 @@ func test_the_bounds_are_the_cylinder_round_every_part_in_the_bodys_frame() -> v
 	var bounds := TokenGhost.body_bounds(token.rigid_body, TokenGhost.meshes_of(token.rigid_body))
 	assert_almost_eq(bounds.center as Vector3, Vector3(0, 1.0, 0), Vector3.ONE * 0.001)
 	assert_almost_eq(bounds.half_height as float, 1.0, 0.001, "y from 0 to 2")
-	# Farthest corner: (+-1.5, ., +-0.5) from the centre.
+	# Farthest corner: (+-1.5, ., +-0.5) from the center.
 	assert_almost_eq(bounds.radius as float, sqrt(1.5 * 1.5 + 0.5 * 0.5), 0.001)
 
 
@@ -185,14 +185,14 @@ func test_every_mesh_carries_the_bounds_in_its_own_space() -> void:
 		var extent: Vector2 = ghost.get_shader_parameter("bound_extent")
 		assert_gt(extent.x, 0.0)
 		assert_gt(extent.y, 0.0)
-		# Back through the mesh's transform the centre and the body's up axis land where the
+		# Back through the mesh's transform the center and the body's up axis land where the
 		# body's own frame says (a unit of body up is a unit long in the world here).
-		var world_centre: Vector3 = part.global_transform * ghost.get_shader_parameter("bound_center")
+		var world_center: Vector3 = part.global_transform * ghost.get_shader_parameter("bound_center")
 		var bounds := TokenGhost.body_bounds(
 			token.rigid_body, TokenGhost.meshes_of(token.rigid_body)
 		)
-		var body_centre: Vector3 = token.rigid_body.global_transform * (bounds.center as Vector3)
-		assert_almost_eq(world_centre, body_centre, Vector3.ONE * 0.001)
+		var body_center: Vector3 = token.rigid_body.global_transform * (bounds.center as Vector3)
+		assert_almost_eq(world_center, body_center, Vector3.ONE * 0.001)
 		var up: Vector3 = part.global_transform.basis * ghost.get_shader_parameter("bound_up")
 		assert_almost_eq(up.length(), 1.0, 0.001, "the body's scale, whatever the mesh's own")
 
@@ -204,9 +204,9 @@ func test_the_bounds_follow_the_body_not_its_scale() -> void:
 	TokenGhost.dress(token)
 	var ghost := TokenGhost.overlay_of(part)
 	var up: Vector3 = part.global_transform.basis * ghost.get_shader_parameter("bound_up")
-	assert_almost_eq(up.length(), 1.5, 0.001, "world metres per body metre")
+	assert_almost_eq(up.length(), 1.5, 0.001, "world meters per body meter")
 	var extent: Vector2 = ghost.get_shader_parameter("bound_extent")
-	assert_almost_eq(extent.y, 0.5, 0.001, "the extent stays in body metres")
+	assert_almost_eq(extent.y, 0.5, 0.001, "the extent stays in body meters")
 
 
 func test_a_token_made_off_the_tree_gets_its_bounds_once_it_enters_it() -> void:
@@ -232,7 +232,7 @@ func test_the_margin_with_bounds_is_smaller_than_the_one_without() -> void:
 	assert_lt(_shader_default("bound_gap"), _shader_default("min_gap"))
 
 
-func test_new_colours_rebuild_the_overlay() -> void:
+func test_new_colors_rebuild_the_overlay() -> void:
 	var part := _avatar_part(_palette())
 	var token := _token([part])
 	TokenGhost.dress(token)
@@ -318,13 +318,13 @@ func test_the_line_is_gold_while_highlighted() -> void:
 	var token := _token([part])
 	TokenGhost.dress(token)
 	var ghost := TokenGhost.overlay_of(part)
-	assert_ne(ghost.get_shader_parameter("line_colour"), TokenGhost.SELECTED_RIM)
+	assert_ne(ghost.get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM)
 	var plain_width: float = ghost.get_shader_parameter("line_px")
 	token.add_highlight()
-	assert_eq(ghost.get_shader_parameter("line_colour"), TokenGhost.SELECTED_RIM)
+	assert_eq(ghost.get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM)
 	assert_gt(ghost.get_shader_parameter("line_px") as float, plain_width, "a selected line is wider")
 	token.remove_highlight()
-	assert_ne(ghost.get_shader_parameter("line_colour"), TokenGhost.SELECTED_RIM)
+	assert_ne(ghost.get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM)
 	assert_eq(ghost.get_shader_parameter("line_px"), plain_width)
 
 
@@ -334,56 +334,56 @@ func test_a_token_dressed_while_highlighted_starts_gold() -> void:
 	token.is_highlighted = true
 	TokenGhost.dress(token)
 	assert_eq(
-		TokenGhost.overlay_of(part).get_shader_parameter("line_colour"), TokenGhost.SELECTED_RIM
+		TokenGhost.overlay_of(part).get_shader_parameter("line_color"), TokenGhost.SELECTED_RIM
 	)
 
 
-# --- the line's colour (the token's own most vivid colour) ----------------------------------
+# --- the line's color (the token's own most vivid color) ----------------------------------
 
 
-func test_the_line_takes_the_hue_of_the_tokens_most_vivid_colour() -> void:
+func test_the_line_takes_the_hue_of_the_tokens_most_vivid_color() -> void:
 	var part := _pack_part(Color(0.1, 0.2, 0.8))
 	var token := _token([part])
 	TokenGhost.dress(token)
-	var line: Color = TokenGhost.overlay_of(part).get_shader_parameter("line_colour")
+	var line: Color = TokenGhost.overlay_of(part).get_shader_parameter("line_color")
 	assert_almost_eq(line.h, Color(0.1, 0.2, 0.8).h, 0.02, "the token's blue")
 	assert_gte(line.v, 0.92, "bright enough to read")
 	assert_gte(line.s, 0.6, "and saturated")
 
 
-func test_every_part_of_a_token_shares_one_line_colour() -> void:
+func test_every_part_of_a_token_shares_one_line_color() -> void:
 	var red := _pack_part(Color(0.9, 0.1, 0.1))
-	var grey := _pack_part(Color(0.5, 0.5, 0.5))
-	var token := _token([red, grey])
+	var gray := _pack_part(Color(0.5, 0.5, 0.5))
+	var token := _token([red, gray])
 	TokenGhost.dress(token)
 	assert_eq(
-		TokenGhost.overlay_of(red).get_shader_parameter("line_colour"),
-		TokenGhost.overlay_of(grey).get_shader_parameter("line_colour"),
+		TokenGhost.overlay_of(red).get_shader_parameter("line_color"),
+		TokenGhost.overlay_of(gray).get_shader_parameter("line_color"),
 		"the vivid red stands for the whole token"
 	)
 
 
 func test_a_double_stroke_is_a_dark_outer_line_over_a_light_inner_one() -> void:
-	var colours := TokenGhost.stroke_colours(Color(0.2, 0.7, 0.3), false, true)
-	assert_lt((colours.line as Color).v, 0.4, "the outer line is dark")
-	assert_gt((colours.inner as Color).v, 0.9, "the inner line is light")
-	assert_gt((colours.inner as Color).s, 0.0)
-	var gold := TokenGhost.stroke_colours(Color(0.2, 0.7, 0.3), true, true)
+	var colors := TokenGhost.stroke_colors(Color(0.2, 0.7, 0.3), false, true)
+	assert_lt((colors.line as Color).v, 0.4, "the outer line is dark")
+	assert_gt((colors.inner as Color).v, 0.9, "the inner line is light")
+	assert_gt((colors.inner as Color).s, 0.0)
+	var gold := TokenGhost.stroke_colors(Color(0.2, 0.7, 0.3), true, true)
 	assert_almost_eq((gold.inner as Color).h, TokenGhost.SELECTED_RIM.h, 0.02, "gold stays gold")
 
 
-func test_the_line_avoids_the_leaf_green_when_the_token_has_another_vivid_colour() -> void:
+func test_the_line_avoids_the_leaf_green_when_the_token_has_another_vivid_color() -> void:
 	var green := Color(0.1, 0.95, 0.1)
-	var colours := PackedColorArray([green, Color(0.9, 0.25, 0.5)])
-	var plain := TokenColours.vivid(colours)
-	var line := TokenColours.vivid(colours, true)
+	var colors := PackedColorArray([green, Color(0.9, 0.25, 0.5)])
+	var plain := TokenColors.vivid(colors)
+	var line := TokenColors.vivid(colors, true)
 	assert_almost_eq(plain.h, green.h, 0.02, "the pin keeps the green")
 	assert_almost_eq(line.h, Color(0.9, 0.25, 0.5).h, 0.02, "the line takes the pink")
-	var only_green := TokenColours.vivid(PackedColorArray([green]), true)
+	var only_green := TokenColors.vivid(PackedColorArray([green]), true)
 	assert_almost_eq(only_green.h, green.h, 0.02, "a green token stays green")
 
 
-func test_a_grey_token_keeps_a_grey_line() -> void:
+func test_a_gray_token_keeps_a_gray_line() -> void:
 	var line := TokenGhost.readable(Color(0.5, 0.5, 0.5))
 	assert_lt(line.s, 0.15)
 	assert_gte(line.v, 0.92)
@@ -440,7 +440,7 @@ func test_the_budget_keeps_the_highlighted_then_the_nearest() -> void:
 	var kept := TokenGhost.allowed(candidates, 2)
 	assert_eq(kept.keys().size(), 2)
 	assert_true(kept.has(3), "the highlighted token always stays")
-	assert_true(kept.has(1), "then the nearest the screen centre")
+	assert_true(kept.has(1), "then the nearest the screen center")
 	assert_eq(TokenGhost.allowed(candidates, 10).keys().size(), 4, "within budget: all stay")
 
 

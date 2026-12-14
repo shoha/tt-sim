@@ -201,7 +201,7 @@ before the user reopens the editor. See AGENTS.md's "Running tests from the CLI"
 
 ## Checking the running game: render jobs first, then the bridge
 
-After edits that affect runtime behaviour or visuals, check them in the running game.
+After edits that affect runtime behavior or visuals, check them in the running game.
 
 - **Render jobs** (`tools/render_jobs/README.md`) are the default for anything visual or
   repeatable: one fixed `godot` command runs a JSON job in a real window, captures PNGs and

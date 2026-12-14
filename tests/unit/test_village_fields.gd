@@ -81,10 +81,10 @@ func test_a_kit_decides_the_kinds_and_its_default() -> void:
 	assert_eq(VillageFields.kind_for("market_town", ""), "garden")
 	assert_eq(VillageFields.kind_for("market_town", "crops"), "garden", "not offered: the default")
 	assert_eq(VillageFields.kind_for("farming_hamlet", "orchard"), "orchard")
-	assert_eq(VillageFields.kind_for("harbour_town", "garden"), "", "a harbour keeps no fields")
+	assert_eq(VillageFields.kind_for("harbour_town", "garden"), "", "a harbor keeps no fields")
 	assert_eq(VillageFields.kind_for("modern_town", ""), "garden", "a modern town's beds first")
 	assert_eq(VillageFields.kind_for("modern_town", "orchard"), "orchard")
-	assert_eq(VillageFields.kind_for("modern_town", "crops"), "garden", "a town ploughs no field")
+	assert_eq(VillageFields.kind_for("modern_town", "crops"), "garden", "a town plows no field")
 	assert_eq(VillageFields.radius_for_drag(Vector2.ZERO, Vector2(0.5, 0), "crops"), 8.0)
 	assert_eq(VillageFields.radius_for_drag(Vector2.ZERO, Vector2(30, 0), "garden"), 8.0)
 	assert_eq(VillageFields.radius_for_drag(Vector2.ZERO, Vector2(6.04, 0), "orchard"), 6.0)
@@ -105,7 +105,7 @@ func test_crops_are_a_light_earth_disc_with_broad_rows_inside_it() -> void:
 	assert_ne(VillageFields.angle_of(field, 5), VillageFields.angle_of(field, 6), "seeds turn rows")
 
 
-func test_neighbouring_crop_fields_take_different_tones() -> void:
+func test_neighboring_crop_fields_take_different_tones() -> void:
 	var step := VillageCrops.CELL_M
 	for seed_value in [0, 5, 11]:
 		var tone := VillageCrops.tone_of(Vector2(1, 1), seed_value)
@@ -462,7 +462,7 @@ func test_the_pane_offers_plaza_or_field_and_the_kinds_the_village_keeps() -> vo
 	assert_true(crops.disabled, "a market town keeps no crops")
 	assert_eq(pane.lay_note.text, "Market town keeps no crops", "said in the pane, not a tip")
 	assert_true(pane.lay_note.visible)
-	# The greyed tile's tip says the same words.
+	# The grayed tile's tip says the same words.
 	assert_string_contains(crops.tooltip_text, pane.lay_note.text)
 	assert_eq(pane.lay_field.caption, "Lay out")
 	assert_lt(
@@ -482,10 +482,10 @@ func test_the_pane_offers_plaza_or_field_and_the_kinds_the_village_keeps() -> vo
 	pane.show_state(state)
 	assert_eq(pane.lay_field.tiles.selected, &"village_lay_plaza")
 	assert_eq(pane.hint.text, VillageToolPane.HINT)
-	assert_eq(pane.lay_note.text, "Harbour town keeps no fields")
+	assert_eq(pane.lay_note.text, "Harbor town keeps no fields")
 	for kind in Settlement.FIELD_KINDS:
 		var tile := pane.lay_field.tiles.get_node(NodePath("village_kind_" + kind)) as Button
-		assert_true(tile.disabled, "%s greyed in a harbour town" % kind)
+		assert_true(tile.disabled, "%s grayed in a harbor town" % kind)
 
 
 ## The pane on glass at its rail width, holding `villages` villages with village 1 of `kit` picked
@@ -564,7 +564,7 @@ func test_the_character_tiles_share_one_line_with_their_names_whole() -> void:
 		assert_lte(lines.y, 2.0 * font.get_height(font_size), "%s on two lines" % tile.text)
 
 
-func test_a_greyed_kind_reads_in_the_solid_disabled_role() -> void:
+func test_a_grayed_kind_reads_in_the_solid_disabled_role() -> void:
 	var pane := _laid_out_pane(1, "market_town")
 	await wait_physics_frames(2)
 	var crops := pane.lay_field.tiles.get_node(^"village_kind_crops") as Button
@@ -579,8 +579,8 @@ func test_a_greyed_kind_reads_in_the_solid_disabled_role() -> void:
 	for layer: Color in [ThemeColors.of(crops, ThemeColors.PANE), tile.bg_color]:
 		under = Color(under.lerp(Color(layer, 1.0), layer.a), 1.0)
 	var ratio := BackdropPaint.contrast(words, under)
-	gut.p("greyed label %.2f:1" % ratio)
-	assert_gt(ratio, 4.5, "the greyed label keeps 4.5:1 (C6)")
+	gut.p("grayed label %.2f:1" % ratio)
+	assert_gt(ratio, 4.5, "the grayed label keeps 4.5:1 (C6)")
 
 
 func test_a_crop_field_grows_a_hedgerow_with_a_gate() -> void:

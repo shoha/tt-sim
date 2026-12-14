@@ -22,13 +22,13 @@
 
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "section", "in": "look", "name": "Group_zones"},
   {"op": "wait", "s": 0.8},
-  {"op": "capture", "name": "b2_look_zones_open", "desc": "the Colour zones group open: the zone colours as pickers, strength, cover, patch size, edge softness (three sliders each)"},
+  {"op": "capture", "name": "b2_look_zones_open", "desc": "the Color zones group open: the zone colors as pickers, strength, cover, patch size, edge softness (three sliders each)"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look_color", "index": 0, "hex": "#d0402a"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look", "group": "zones", "key": "cover", "value": "[0.8, 0.5, 0.2]"},
   {"op": "wait", "s": 1.5},
-  {"op": "call", "script": "res://tools/render_jobs/probes/designer.gd", "action": "stats", "label": "look edit (zone colour and cover)"},
+  {"op": "call", "script": "res://tools/render_jobs/probes/designer.gd", "action": "stats", "label": "look edit (zone color and cover)"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "state"},
-  {"op": "capture", "name": "c_look_edited", "desc": "zone colour 1 red and the zones' cover raised: the ground changed live, no map rebuild"},
+  {"op": "capture", "name": "c_look_edited", "desc": "zone color 1 red and the zones' cover raised: the ground changed live, no map rebuild"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look", "group": "light", "key": "shade", "value": "0.9"},
   {"op": "wait", "s": 1.0},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer.gd", "action": "stats", "label": "look edit (light shade)"},
@@ -44,7 +44,7 @@
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look_color", "season": "winter", "index": 0, "hex": "#e8eef2"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "look_color", "season": "winter", "index": 1, "hex": "#c2ccd4"},
   {"op": "wait", "s": 1.0},
-  {"op": "capture", "name": "f_winter_target", "desc": "Applies to: Winter only: the editor says it edits Winter, its colours changed there and the summer biome is untouched"},
+  {"op": "capture", "name": "f_winter_target", "desc": "Applies to: Winter only: the editor says it edits Winter, its colors changed there and the summer biome is untouched"},
   {"op": "call", "script": "res://tools/render_jobs/probes/designer_s9.gd", "action": "target", "season": ""},
   {"op": "title"}, {"op": "wait", "s": 1.0}
  ]

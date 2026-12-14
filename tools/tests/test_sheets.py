@@ -31,7 +31,7 @@ class TestBuildSheet(unittest.TestCase):
 
     def test_printed_order_matches_the_audio(self):
         # The human judges this palette by listening to a sheet while reading
-        # its printed order. If the two ever drift apart, the judgement is made
+        # its printed order. If the two ever drift apart, the judgment is made
         # on the wrong evidence and nothing else in this suite would notice.
         for bus in ("ui", "sfx"):
             samples, names = cli.build_sheet(bus, seed=0)

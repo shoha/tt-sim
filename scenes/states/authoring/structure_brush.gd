@@ -49,7 +49,7 @@ const YAW_STEP := deg_to_rad(15.0)
 ## than CLICK_PX pixels is a click on it.
 const PICK_PX := 20.0
 const CLICK_PX := 6.0
-## The pick radius (document metres) when no camera can say how big a pixel is.
+## The pick radius (document meters) when no camera can say how big a pixel is.
 const PICK_FALLBACK_M := 0.6
 ## A dragged building is built again about this often (seconds).
 const PREVIEW_S := 0.1
@@ -61,9 +61,9 @@ const HANDLE_RADIUS := 6.5
 const DOOR_HINT := "Click: door here. Drag: push this side."
 const NO_TURN_TEXT := "There is no room to turn it here."
 const NO_COPY_TEXT := "There is no room beside it for a copy."
-## A press and release moving the pointer less than this (world metres) is a click.
+## A press and release moving the pointer less than this (world meters) is a click.
 const DRAG_MIN_M := 0.75
-## The pointer's ground point moves this far (metres) before a drag's lot is planned again.
+## The pointer's ground point moves this far (meters) before a drag's lot is planned again.
 const REPLAN_M := 0.08
 ## A bracket key makes the size a click lays this much bigger or smaller (multiplicative, like the
 ## brush size), within SIZE_SCALE_RANGE of the recipe's default.
@@ -71,10 +71,10 @@ const SIZE_STEP := 1.1
 const SIZE_SCALE_RANGE := Vector2(0.6, 2.5)
 ## The ghost slides to its target at this rate (per second, exponential).
 const EASE_RATE := 22.0
-## The door mark is this wide on the front edge (world metres); the footprint fill alpha.
+## The door mark is this wide on the front edge (world meters); the footprint fill alpha.
 const DOOR_MARK_M := 1.0
 const FOOTPRINT_ALPHA := 0.3
-## The ghost's edges are sampled this far apart along the ground (metres).
+## The ghost's edges are sampled this far apart along the ground (meters).
 const LINE_STEP_M := 0.5
 const FADE_M := 2.5
 ## Plain-words reasons a lot cannot be laid: what is wrong, then what to do (refusal_text() maps
@@ -113,18 +113,18 @@ var to: Vector3 = Vector3.INF
 ## The structure the drag would lay (map frame; null when no spot), and why not.
 var preview: Structure = null
 var refusal: String = ""
-## The ghost lot's centre now (map XZ; INF before the pointer first reaches the ground), where
+## The ghost lot's center now (map XZ; INF before the pointer first reaches the ground), where
 ## it is easing to, whether that is not where the pointer is, and what stops it (a ground
 ## problem, "" when it can be laid).
-var ghost_centre: Vector2 = Vector2.INF
-var target_centre: Vector2 = Vector2.INF
+var ghost_center: Vector2 = Vector2.INF
+var target_center: Vector2 = Vector2.INF
 var eased: bool = false
 var problem: String = ""
 ## The note beside the readout, {"text", "level"} (StructureNote.live, redone when inputs change).
 var note: Dictionary = {}
 ## When the pointer last moved: the amber note shows once it has rested (StructureNote.Rest).
 var note_rest := StructureNote.Rest.new()
-## The size of the lot the ghost shows (map metres) and its plan.
+## The size of the lot the ghost shows (map meters) and its plan.
 var ghost_size: Vector2 = Vector2.ZERO
 ## The structure under the pointer (its id), or -1.
 var hover_id: int = -1
@@ -212,8 +212,8 @@ static func readout(
 	return "%s  %d x %d %s" % [title, a, b, label]
 
 
-## `row` (a LibraryStructureStore row) with its sizes in document metres, for a map whose root is
-## scaled `scale` (world metres per document metre): the tool's sizes are world metres, so a
+## `row` (a LibraryStructureStore row) with its sizes in document meters, for a map whose root is
+## scaled `scale` (world meters per document meter): the tool's sizes are world meters, so a
 ## house keeps its size on a scaled map. Pure.
 static func scaled_row(row: Dictionary, scale: float) -> Dictionary:
 	var out := row.duplicate()
@@ -227,9 +227,9 @@ static func scaled_row(row: Dictionary, scale: float) -> Dictionary:
 	return out
 
 
-## `colour` with its alpha set to `alpha`.
-static func faded(colour: Color, alpha: float) -> Color:
-	var out := colour
+## `color` with its alpha set to `alpha`.
+static func faded(color: Color, alpha: float) -> Color:
+	var out := color
 	out.a = alpha
 	return out
 
@@ -243,7 +243,7 @@ static func faded(colour: Color, alpha: float) -> Color:
 ## say so when laid).
 func pick(new_ref: String) -> void:
 	ref = new_ref
-	ghost_centre = Vector2.INF
+	ghost_center = Vector2.INF
 
 
 ## The picked structure's palette row, {} when none is picked or no library serves it. With no
@@ -261,7 +261,7 @@ func title() -> String:
 	return String(row().get("name", "Building"))
 
 
-## The size (map metres) a click lays: the recipe's default times `size_scale`, clamped.
+## The size (map meters) a click lays: the recipe's default times `size_scale`, clamped.
 func default_size(editor: AuthoringEditor) -> Vector2:
 	var found := row()
 	if found.is_empty():
@@ -271,7 +271,7 @@ func default_size(editor: AuthoringEditor) -> Vector2:
 
 
 ## The size a click asks for before the recipe's range holds it: the recipe's default times
-## `size_scale` (map metres). The ghost's note says when the range held it.
+## `size_scale` (map meters). The ghost's note says when the range held it.
 func _asked_size(editor: AuthoringEditor) -> Vector2:
 	var found := row()
 	if found.is_empty():
@@ -282,10 +282,10 @@ func _asked_size(editor: AuthoringEditor) -> Vector2:
 
 ## The ghost lot's footprint now (map XZ), or empty with no ghost.
 func ghost_plan() -> PackedVector2Array:
-	if ghost_centre == Vector2.INF or ghost_size == Vector2.ZERO:
+	if ghost_center == Vector2.INF or ghost_size == Vector2.ZERO:
 		return PackedVector2Array()
 	return StructurePlacement.lot_plan(
-		ghost_centre, ghost_size, yaw, StructurePlacement.sides_of(row())
+		ghost_center, ghost_size, yaw, StructurePlacement.sides_of(row())
 	)
 
 
@@ -341,8 +341,8 @@ func track(editor: AuthoringEditor, hit: Vector3, delta: float) -> void:
 		var at := editor.to_map_xz(hit) if hit != Vector3.INF else Vector2.INF
 		hover_handle = _pick(editor, held.footprint, at)
 		if hover_id >= 0 or not hover_handle.is_empty():
-			ghost_centre = Vector2.INF
-			target_centre = Vector2.INF
+			ghost_center = Vector2.INF
+			target_center = Vector2.INF
 			return
 	if hit == Vector3.INF or row().is_empty():
 		return
@@ -351,12 +351,12 @@ func track(editor: AuthoringEditor, hit: Vector3, delta: float) -> void:
 	var want := editor.to_map_xz(hit)
 	note_rest.see(want)
 	var sides := StructurePlacement.sides_of(row())
-	var key := [StructurePlacement.snapped_centre(want), ghost_size, yaw, _signature(editor), sides]
+	var key := [StructurePlacement.snapped_center(want), ghost_size, yaw, _signature(editor), sides]
 	if _wanted.get("key") != key:
 		var spot := StructurePlacement.nearest_legal(editor.document, want, ghost_size, yaw, sides)
 		_wanted = {"key": key, "spot": spot}
 	var found: Dictionary = _wanted["spot"]
-	target_centre = found["centre"]
+	target_center = found["center"]
 	eased = bool(found["moved"])
 	problem = String(found["problem"])
 	_why = String(found["why"])
@@ -365,15 +365,15 @@ func track(editor: AuthoringEditor, hit: Vector3, delta: float) -> void:
 
 ## Moves the ghost toward its target (`delta` seconds), straight there the first time.
 func _ease(delta: float) -> void:
-	if target_centre == Vector2.INF:
+	if target_center == Vector2.INF:
 		return
-	if ghost_centre == Vector2.INF:
-		ghost_centre = target_centre
+	if ghost_center == Vector2.INF:
+		ghost_center = target_center
 		return
 	var gain := 1.0 - exp(-EASE_RATE * delta)
-	ghost_centre = ghost_centre.lerp(target_centre, gain)
-	if ghost_centre.distance_to(target_centre) < 0.01:
-		ghost_centre = target_centre
+	ghost_center = ghost_center.lerp(target_center, gain)
+	if ghost_center.distance_to(target_center) < 0.01:
+		ghost_center = target_center
 
 
 ## A value that changes when the structures standing do (the ghost's spot is asked again).
@@ -397,12 +397,12 @@ func _plan(editor: AuthoringEditor) -> void:
 	var b := editor.to_map_xz(to)
 	var sized := scaled_row(found, scale)
 	var size := default_size(editor)
-	var centre := a
+	var center := a
 	var sides := StructurePlacement.sides_of(found)
 	_asked = _asked_size(editor)
 	if a.distance_to(b) * scale >= DRAG_MIN_M:
 		if sides > 0:
-			# A round lot is drawn from its middle: the press is the centre, the pointer the rim.
+			# A round lot is drawn from its middle: the press is the center, the pointer the rim.
 			var diameter := a.distance_to(b) * 2.0
 			_asked = Vector2(diameter, diameter)
 			size = StructurePlacement.clamp_size(_asked, sized)
@@ -412,10 +412,10 @@ func _plan(editor: AuthoringEditor) -> void:
 			_asked = Vector2(absf((b - a).dot(along)), absf((b - a).dot(across)))
 			var corners := StructurePlacement.corner_plan(a, b, yaw, sized)
 			size = corners["size"]
-			centre = corners["centre"]
+			center = corners["center"]
 	ghost_size = size
-	var spot := StructurePlacement.nearest_legal(editor.document, centre, size, yaw, sides)
-	target_centre = spot["centre"]
+	var spot := StructurePlacement.nearest_legal(editor.document, center, size, yaw, sides)
+	target_center = spot["center"]
 	eased = bool(spot["moved"])
 	problem = String(spot["problem"])
 	_why = String(spot["why"])
@@ -486,8 +486,8 @@ func select(structure_id: int) -> void:
 	hover_handle = {}
 	edit = {}
 	_shown_plan = PackedVector2Array()
-	ghost_centre = Vector2.INF
-	target_centre = Vector2.INF
+	ghost_center = Vector2.INF
+	target_center = Vector2.INF
 	_wanted = {}
 	selection_changed.emit(structure_id)
 
@@ -505,9 +505,9 @@ func selected(editor: AuthoringEditor) -> Structure:
 	return editor.document.structure(selected_id) if selected_id >= 0 else null
 
 
-## How many document metres `pixels` screen pixels span at world point `at` (the handles are
-## picked by what the author sees, not by metres). PICK_FALLBACK_M without a camera.
-static func metres_for_pixels(camera: Camera3D, at: Vector3, pixels: float, scale: float) -> float:
+## How many document meters `pixels` screen pixels span at world point `at` (the handles are
+## picked by what the author sees, not by meters). PICK_FALLBACK_M without a camera.
+static func meters_for_pixels(camera: Camera3D, at: Vector3, pixels: float, scale: float) -> float:
 	if camera == null or at == Vector3.INF:
 		return PICK_FALLBACK_M
 	var right := camera.global_transform.basis.x
@@ -764,7 +764,7 @@ func frame(brush: BrushTool) -> void:
 	if _warm_paused and brush.editor != null:
 		_warm_paused = false
 		StructureWarmup.resume_map(brush.editor.map_root)
-	_pick_radius_m = metres_for_pixels(
+	_pick_radius_m = meters_for_pixels(
 		brush.cursor.camera,
 		brush.hit,
 		PICK_PX,
@@ -812,8 +812,8 @@ func leave(brush: BrushTool) -> void:
 	deselect()
 	reset()
 	hover_id = -1
-	ghost_centre = Vector2.INF
-	target_centre = Vector2.INF
+	ghost_center = Vector2.INF
+	target_center = Vector2.INF
 	_wanted = {}
 	_came_from = {}
 	_last_ticks = 0
@@ -881,12 +881,12 @@ func remove_target(brush: BrushTool) -> void:
 
 ## The lot stays in view under a canopy: the focus is its middle.
 func fade_focus(brush: BrushTool) -> Vector4:
-	var centre := brush.hit
-	if ghost_centre != Vector2.INF and brush.editor != null:
-		var ground := WaterGeometry.ground_at(brush.editor.document, ghost_centre)
-		centre = brush.editor.to_world(Vector3(ghost_centre.x, ground, ghost_centre.y))
+	var center := brush.hit
+	if ghost_center != Vector2.INF and brush.editor != null:
+		var ground := WaterGeometry.ground_at(brush.editor.document, ghost_center)
+		center = brush.editor.to_world(Vector3(ghost_center.x, ground, ghost_center.y))
 	var reach := maxf(FADE_M, maxf(ghost_size.x, ghost_size.y) * 0.5 + 1.0)
-	return Vector4(centre.x, centre.y, centre.z, reach)
+	return Vector4(center.x, center.y, center.z, reach)
 
 
 func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
@@ -922,7 +922,7 @@ func refresh_note(scale: float, units: Array, ok: bool) -> void:
 	note = StructureNote.live(stop if not ok else "", _why, eased, clamp)
 
 
-## The recipe's default wall height in metres (cached per structure).
+## The recipe's default wall height in meters (cached per structure).
 func height_of(structure_ref: String) -> float:
 	if not _heights.has(structure_ref):
 		var height := LibraryStructures.TILE_DEFAULT_HEIGHT_M

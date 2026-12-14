@@ -29,7 +29,7 @@ signal done_requested
 signal ornaments_requested(kinds: Array, label: String)
 signal ivy_requested(amount: float)
 
-## The panel's subtitle (the title is the tool's label, "Buildings"): the whole catalogue, not only
+## The panel's subtitle (the title is the tool's label, "Buildings"): the whole catalog, not only
 ## houses.
 const SUMMARY := "Cottages, castles, windmills and more: click to place, drag to size."
 const VARIANT_THUMB_PX := 56
@@ -342,7 +342,7 @@ func show_selection(structure: Structure) -> void:
 
 ## How a stepped value reads: whole numbers plain, floors and the ridge 0 as "Auto", pitch in
 ## degrees, the ridge 1 as "Eave" (the eave to the front) and 2 as "Gable" (a gable to it), a ruin
-## in percent and a jetty in metres.
+## in percent and a jetty in meters.
 static func _value_text(item: Dictionary, value: float) -> String:
 	if bool(item["auto_zero"]) and value < 0.5:
 		return "Auto"
@@ -502,7 +502,7 @@ func _on_chip_toggled(on: bool, chip_id: String) -> void:
 	set_chip(chip_id, on)
 
 
-## Shows each chip's count (what it would show with the search and the other groups' chips), greys
+## Shows each chip's count (what it would show with the search and the other groups' chips), grays
 ## one that would show nothing, and shows Clear with the tally while a filter is on.
 func _update_filters(rows: Array, shown: int) -> void:
 	var counts := StructurePalette.chip_counts(rows, search_edit.text, _active_chips)

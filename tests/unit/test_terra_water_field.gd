@@ -4,7 +4,7 @@ extends GutTest
 ## the derive's WL, H2, water records and fall records equals WaterField built on the bridged
 ## document (the bodies the bridge converted from the same records) where the look reads it: the
 ## same wet samples but for a thin band at the waterline, the same surface within a few
-## centimetres on the reaches, and water where the bridged field lays a film (its profile finds the
+## centimeters on the reaches, and water where the bridged field lays a film (its profile finds the
 ## derive's deeper carve undermined; found by this card: a quarter of the corpus river's samples
 ## show a 3 cm film on the switch today). A fall's curtain keeps today's soft lip: the derived
 ## river's surface down the face is WaterCarve.fall_shape's bank, monotone, never a step. A rect
@@ -185,7 +185,7 @@ func test_a_falls_curtain_keeps_the_soft_lip() -> void:
 
 ## The carve's level line over a fall record (card terraform-p3-falls, look study P6: the native
 ## fall_level, WaterCarve.fall_profile and HeightBrush.soft_tier_offset ported) is the GDScript's
-## soft lip, fall_shape's bank, to a millimetre for drops of 0.75 to 4 m and the channel depths,
+## soft lip, fall_shape's bank, to a millimeter for drops of 0.75 to 4 m and the channel depths,
 ## from before the lip to past the foot: the bed and the curtain the field draws from it agree.
 func test_the_carve_s_fall_line_is_the_soft_lip() -> void:
 	if not TerraCore.native_available():
@@ -204,4 +204,4 @@ func test_the_carve_s_fall_line_is_the_soft_lip() -> void:
 				var got: float = n.call("fall_level", x, 10.0, 10.0 - drop, depth)
 				worst = maxf(worst, absf(got - want))
 	gut.p("largest native - GDScript difference %.6f m" % worst)
-	assert_lt(worst, 0.001, "the soft lip to a millimetre")
+	assert_lt(worst, 0.001, "the soft lip to a millimeter")

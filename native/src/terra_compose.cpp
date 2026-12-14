@@ -3,7 +3,7 @@
 // document order, so any rect gives the same bits. Compose sums the landform primitives and sculpt
 // strokes into one height (every kernel is additive, writes a weight the smooth pass reads, or, as
 // the terrace, reads the height composed so far); paint lays the coats. Positions are in the map
-// document's centred frame (terra_core.h Grid). Stage 1b, smooth, is here too.
+// document's centered frame (terra_core.h Grid). Stage 1b, smooth, is here too.
 #include <cstring>
 
 #include "terra_kinds.h"
@@ -46,7 +46,7 @@ void stamp_rect(const std::vector<const Prim *> &prims, const std::vector<const 
 // summed-area table of each pass's heights in fixed point (int64, exact), so any rect gives the same
 // bits: a rect's pass p is computed over the rect grown by the passes after it.
 namespace {
-// Fixed point of the summed-area table: 2^20 units a metre.
+// Fixed point of the summed-area table: 2^20 units a meter.
 constexpr double SAT_UNIT = 1048576.0;
 // HeightBrush.SMOOTH_KERNEL_FRACTION: the smoothing box's half width as a share of the brush radius.
 constexpr double SMOOTH_KERNEL_FRACTION = 0.35;

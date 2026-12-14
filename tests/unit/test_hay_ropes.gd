@@ -3,7 +3,7 @@ extends GutTest
 ## The haystack's rope (procgen props_goods.gd `haystack`, tag prop/haystack/tie: bands round a
 ## mound's tiers, straps over each bale) keeps its own dark brown through every stage of the village
 ## dress path: StructureGeometry.build_one (merge by kind, split by role, StructurePaint), then
-## AuthoredSettlements' variant and SettlementBake.bake (one surface per look kind, vertex colours
+## AuthoredSettlements' variant and SettlementBake.bake (one surface per look kind, vertex colors
 ## carried). Card hayrope (2026-11-04) chased "the ropes do not show" and found them intact: the
 ## mint band at the foot of the drums in the old street frames was a barrel trio's hoop.
 ## This pins the invariant the chase relied on: a PROP-role surface is never repainted from the
@@ -91,9 +91,9 @@ func test_the_rope_is_dark_and_the_hay_light_after_the_build_and_the_bake() -> v
 	assert_gt(checked, 1, "more than one haystack variant is served")
 
 
-## build_one's steps with the rope's surface renamed before the merge: the paint keeps the colour
+## build_one's steps with the rope's surface renamed before the merge: the paint keeps the color
 ## whatever the kind (ACCENT_KIND "trim" is repainted on a building, never on a prop).
-func test_a_prop_rope_keeps_its_colour_whatever_its_kind() -> void:
+func test_a_prop_rope_keeps_its_color_whatever_its_kind() -> void:
 	var ref := "core:haystack"
 	var flat := MapDocument.create_flat(Vector2i(20, 20), "grass", "v", 9)
 	var structure := Structure.make(
@@ -124,5 +124,5 @@ func test_a_prop_rope_keeps_its_colour_whatever_its_kind() -> void:
 		StructurePaint.paint(meshes, PackedInt32Array(), [palette])
 		var after := _tagged(meshes, tags, ROPE_TAG)
 		assert_gt(int(after["count"]), 0, "%s: the rope is there" % kind)
-		assert_almost_eq(float(after["luma"]), float(before["luma"]), 0.001, "%s: colour kept" % kind)
+		assert_almost_eq(float(after["luma"]), float(before["luma"]), 0.001, "%s: color kept" % kind)
 		assert_lt(float(after["luma"]), ROPE_LUMA_MAX, "%s: still dark" % kind)

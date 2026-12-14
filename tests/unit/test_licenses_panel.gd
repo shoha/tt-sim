@@ -1,23 +1,23 @@
 extends GutTest
 
-## The Licences page: a list of every catalog entry, the selected notice in a scrolling pane,
+## The Licenses page: a list of every catalog entry, the selected notice in a scrolling pane,
 ## focus that moves the selection, and the way in from Settings, About.
 
 const SETTINGS_SCENE := preload("res://scenes/ui/settings_menu.tscn")
 
-var _panel: LicencesPanel
+var _panel: LicensesPanel
 
 
 func before_each() -> void:
-	_panel = LicencesPanel.new()
+	_panel = LicensesPanel.new()
 	add_child_autofree(_panel)
 	await wait_process_frames(2)
 
 
 func test_one_row_per_catalog_entry_and_the_first_is_shown() -> void:
-	assert_eq(_panel.entry_count(), LicenceCatalog.entries().size())
+	assert_eq(_panel.entry_count(), LicenseCatalog.entries().size())
 	assert_eq(_panel.selected_index(), 0)
-	assert_eq(_panel.title_label.text, LicenceCatalog.entries()[0]["name"])
+	assert_eq(_panel.title_label.text, LicenseCatalog.entries()[0]["name"])
 	assert_ne(_panel.text_pane.text, "")
 	assert_true(_panel.row_at(0).button_pressed)
 
@@ -26,7 +26,7 @@ func test_focusing_a_row_shows_its_notice() -> void:
 	var last := _panel.entry_count() - 1
 	_panel.row_at(last).grab_focus()
 	assert_eq(_panel.selected_index(), last)
-	assert_eq(_panel.title_label.text, LicenceCatalog.entries()[last]["name"])
+	assert_eq(_panel.title_label.text, LicenseCatalog.entries()[last]["name"])
 	assert_true(_panel.row_at(last).button_pressed)
 	assert_false(_panel.row_at(0).button_pressed)
 
@@ -39,7 +39,7 @@ func test_pressing_the_marked_row_keeps_it_marked() -> void:
 func test_the_core_credit_line_shows_for_the_core_library() -> void:
 	var index := -1
 	for i in _panel.entry_count():
-		if LicenceCatalog.entries()[i]["id"] == "core_library":
+		if LicenseCatalog.entries()[i]["id"] == "core_library":
 			index = i
 	assert_gt(index, -1, "the core library is listed")
 	_panel.row_at(index).grab_focus()
@@ -85,9 +85,9 @@ func test_settings_about_opens_the_page() -> void:
 	await wait_process_frames(2)
 	assert_true(settings.section_rail.has_item(&"About"))
 	assert_ne(settings.about_version_label.text, "")
-	settings.licences_button.pressed.emit()
+	settings.licenses_button.pressed.emit()
 	await wait_process_frames(2)
-	var open := get_tree().root.get_children().filter(func(n: Node) -> bool: return n is LicencesPanel)
+	var open := get_tree().root.get_children().filter(func(n: Node) -> bool: return n is LicensesPanel)
 	assert_eq(open.size(), 1)
 	for panel in open:
 		panel.free()

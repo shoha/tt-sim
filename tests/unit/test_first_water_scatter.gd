@@ -12,7 +12,7 @@ const FOREST := "temperate_forest_summer_s1"
 const MAP_CELLS := 24
 const SEED := 77
 ## How far past the brush an edit may move plants: the regenerated area's reach (rules read
-## normals, curvature and the dressing a few metres off) and a 2 m tile.
+## normals, curvature and the dressing a few meters off) and a 2 m tile.
 const MARGIN_M := 8.0
 ## An instance moved further than this, or of another asset, is a change.
 const MATCH_M := 0.5
@@ -102,12 +102,12 @@ func _instances() -> Array:
 
 
 ## The instances of `a` with no instance of the same asset within MATCH_M in `b`, outside
-## `radius` of `centre`.
-func _unmatched(a: Array, b: Array, centre: Vector2, radius: float) -> Array:
+## `radius` of `center`.
+func _unmatched(a: Array, b: Array, center: Vector2, radius: float) -> Array:
 	var out := []
 	for item: Array in a:
 		var at: Vector2 = item[1]
-		if at.distance_to(centre) <= radius:
+		if at.distance_to(center) <= radius:
 			continue
 		var found := false
 		for other: Array in b:
@@ -119,16 +119,16 @@ func _unmatched(a: Array, b: Array, centre: Vector2, radius: float) -> Array:
 	return out
 
 
-## The changes outside the footprint of an edit at `centre` (brush `radius`) between `before`
+## The changes outside the footprint of an edit at `center` (brush `radius`) between `before`
 ## and now: [gone or moved, appeared], printed with `what`.
-func _changes(what: String, before: Array, centre: Vector2, radius: float) -> int:
+func _changes(what: String, before: Array, center: Vector2, radius: float) -> int:
 	var after := _instances()
 	var reach := radius + MARGIN_M
-	var gone := _unmatched(before, after, centre, reach)
-	var came := _unmatched(after, before, centre, reach)
+	var gone := _unmatched(before, after, center, reach)
+	var came := _unmatched(after, before, center, reach)
 	var far := 0.0
 	for item: Array in gone + came:
-		far = maxf(far, (item[1] as Vector2).distance_to(centre))
+		far = maxf(far, (item[1] as Vector2).distance_to(center))
 	var line := (
 		"%s: %d before, %d after; past %.1f m: %d gone or moved, %d came (farthest %.1f m)"
 		% [what, before.size(), after.size(), reach, gone.size(), came.size(), far]

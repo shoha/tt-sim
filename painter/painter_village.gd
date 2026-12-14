@@ -4,7 +4,7 @@ extends RefCounted
 ## The painted look's village furnishings: while a level is drawn Painted, the props the dressed
 ## streets stand (AuthoredSettlements: crates, barrels, carts, stalls, wells, signposts, lamp
 ## posts, haystacks, laundry, benches ...) and the decor plants baked onto the structures (ivy,
-## window planters: the `decor_baked` mesh of a `Structure_<id>`) wear painted materials coloured
+## window planters: the `decor_baked` mesh of a `Structure_<id>`) wear painted materials colored
 ## from the sheet (docs/systems/painter.md "Village furnishings"). The village's field plants
 ## (orchards, gardens, hedges) are not here: they are drawn by the same hosts as the scatter's
 ## plants (AuthoredFieldPlants answers PainterSurfaces and PainterTrees like a scatter).
@@ -156,7 +156,7 @@ func painted_count(decor: bool) -> int:
 
 
 ## The tone slot (0..7, the shader's prop_tone) a prop paint takes: the same rule as the shader,
-## for tests and for a tool that wants to know. `paint` is the recipe's colour (sRGB-like numbers).
+## for tests and for a tool that wants to know. `paint` is the recipe's color (sRGB-like numbers).
 static func tone_of(paint: Color) -> int:
 	var hi := maxf(paint.r, maxf(paint.g, paint.b))
 	var lo := minf(paint.r, minf(paint.g, paint.b))
@@ -264,7 +264,7 @@ func _dress_cell(node: Node) -> void:
 
 
 ## The painted lantern halo (painter_glow.gdshader), shared by every halo; it takes no sheet tone
-## (the lantern's amber is a light, not a mood's colour).
+## (the lantern's amber is a light, not a mood's color).
 func _glow_material() -> ShaderMaterial:
 	if _glow == null:
 		_glow = ShaderMaterial.new()

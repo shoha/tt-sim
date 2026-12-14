@@ -37,18 +37,18 @@ const EYE_SMOOTHING_TOOLTIP := (
 )
 ## The Look row (graphics/look, RenderStyle, beside Shadow quality): which look the board is drawn
 ## in on this computer. Painted is the default (since card painter-default-flip): the painter's
-## sheet owns the sun's colour, the sky, the ambient light and the tonemap. Classic is the game's
+## sheet owns the sun's color, the sky, the ambient light and the tonemap. Classic is the game's
 ## earlier look and stays selectable; Map's choice follows the map. Applies at once. The quality
 ## presets leave it alone (docs/systems/painter.md).
 const LOOK_TOOLTIP := (
-	"How the board is lit and coloured on your screen. Painted (the default) lights it in the "
+	"How the board is lit and colored on your screen. Painted (the default) lights it in the "
 	+ "painted style of the map's mood; the time of day and the sun still work. Classic is the "
 	+ "game's earlier look. Map's choice uses whichever the map was made with. Only your own "
 	+ "screen changes."
 )
 const IDLE_THROTTLE_TOOLTIP := (
 	"Slows the game down while its window is in the background (15 frames a second when another "
-	+ "window has the focus, 5 when minimised) to save power and heat. Turn it off to keep the "
+	+ "window has the focus, 5 when minimized) to save power and heat. Turn it off to keep the "
 	+ "table at full speed on a second monitor. Never slows a map that is loading, or a host "
 	+ "with players connected."
 )

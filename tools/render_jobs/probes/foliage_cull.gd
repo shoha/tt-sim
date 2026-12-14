@@ -139,7 +139,7 @@ class CullRig:
 		planes.assign(_camera().get_frustum())
 		return planes
 
-	## The horizontal run of a shadow per metre of drop, from the first shadowed sun.
+	## The horizontal run of a shadow per meter of drop, from the first shadowed sun.
 	func _sweep() -> Vector3:
 		for node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
 			var sun := node as DirectionalLight3D

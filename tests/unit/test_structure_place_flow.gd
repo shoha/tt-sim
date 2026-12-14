@@ -53,16 +53,16 @@ func test_while_selected_the_ghost_follows_over_bare_ground_and_steps_aside_over
 	brush.pick(COTTAGE)
 	brush.select(id)
 	brush.track(editor, Vector3(10, 0, 8), 0.1)
-	assert_ne(brush.ghost_centre, Vector2.INF, "selected, a lot still follows over bare ground")
+	assert_ne(brush.ghost_center, Vector2.INF, "selected, a lot still follows over bare ground")
 	assert_eq(brush.selected_id, id, "and the selection stays")
 	brush.track(editor, Vector3(0.4, 0, 0.3), 0.1)
 	assert_eq(brush.hover_id, id)
-	assert_eq(brush.ghost_centre, Vector2.INF, "over a building a click selects: no ghost")
+	assert_eq(brush.ghost_center, Vector2.INF, "over a building a click selects: no ghost")
 	var corner: Vector2 = _doc.structure(id).footprint[0]
 	brush.track(editor, Vector3(corner.x, 0, corner.y), 0.1)
-	assert_eq(brush.ghost_centre, Vector2.INF, "nor over a handle")
+	assert_eq(brush.ghost_center, Vector2.INF, "nor over a handle")
 	brush.track(editor, Vector3(10, 0, 8), 0.1)
-	assert_ne(brush.ghost_centre, Vector2.INF, "back on bare ground it returns")
+	assert_ne(brush.ghost_center, Vector2.INF, "back on bare ground it returns")
 
 
 func test_five_clicks_on_bare_ground_lay_five_buildings_each_one_selected_in_turn() -> void:

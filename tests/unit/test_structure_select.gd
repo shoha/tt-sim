@@ -42,15 +42,15 @@ func _row(ref: String = COTTAGE) -> Dictionary:
 	return StructureBrush.scaled_row(LibraryStructureStore.structure(ref), 1.0)
 
 
-## A structure of `ref` laid at `centre`, 6 x 4 m turned `yaw`; its id.
+## A structure of `ref` laid at `center`, 6 x 4 m turned `yaw`; its id.
 func _lay(
 	editor: AuthoringEditor,
-	centre: Vector2 = Vector2.ZERO,
+	center: Vector2 = Vector2.ZERO,
 	ref: String = COTTAGE,
 	yaw: float = 0.0,
 	size: Vector2 = Vector2(6, 4)
 ) -> int:
-	var plan := StructurePlacement.rect_plan(centre, size, yaw)
+	var plan := StructurePlacement.rect_plan(center, size, yaw)
 	return editor.structures.add(editor.structures.lot(ref, plan, 100))
 
 
@@ -199,7 +199,7 @@ func test_a_drag_toward_water_is_walked_back_to_the_last_dry_plan() -> void:
 	assert_lt(StructureEdit.extent_of(after).x, 12.0)
 
 
-func test_a_drag_stops_short_of_a_neighbour_but_not_of_itself() -> void:
+func test_a_drag_stops_short_of_a_neighbor_but_not_of_itself() -> void:
 	var editor := _editor()
 	var mine := _lay(editor, Vector2.ZERO)
 	_lay(editor, Vector2(10, 0))
@@ -365,7 +365,7 @@ func test_refit_brings_a_rectangle_inside_another_recipes_sides() -> void:
 	var small := _rect(Vector2(2.5, 2.5))
 	var fitted := StructureEdit.refit(small, _row(TOWNHOUSE))
 	assert_eq(StructureEdit.extent_of(fitted), Vector2(3, 3), "the townhouse's least side")
-	assert_eq(StructureEdit.centre_of(fitted), StructureEdit.centre_of(small), "about its middle")
+	assert_eq(StructureEdit.center_of(fitted), StructureEdit.center_of(small), "about its middle")
 	assert_eq(StructureEdit.refit(_rect(), _row(COTTAGE)), _rect(), "a fitting plan is untouched")
 
 
@@ -688,18 +688,18 @@ func test_the_brush_asks_again_for_the_bar_when_an_undo_changes_the_selected_rec
 	assert_signal_emitted(brush, "selection_changed", "the undo changed what the bar shows")
 
 
-func test_pixels_become_metres_from_the_camera_so_handles_are_picked_by_what_is_seen() -> void:
+func test_pixels_become_meters_from_the_camera_so_handles_are_picked_by_what_is_seen() -> void:
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 10.0
 	add_child_autofree(camera)
-	var sized := StructureBrush.metres_for_pixels(camera, Vector3.ZERO, 20.0, 1.0)
+	var sized := StructureBrush.meters_for_pixels(camera, Vector3.ZERO, 20.0, 1.0)
 	assert_gt(sized, 0.0)
 	assert_lt(sized, 10.0)
-	var scaled := StructureBrush.metres_for_pixels(camera, Vector3.ZERO, 20.0, 2.0)
-	assert_almost_eq(scaled, sized * 0.5, 0.001, "a scaled map picks in document metres")
+	var scaled := StructureBrush.meters_for_pixels(camera, Vector3.ZERO, 20.0, 2.0)
+	assert_almost_eq(scaled, sized * 0.5, 0.001, "a scaled map picks in document meters")
 	assert_eq(
-		StructureBrush.metres_for_pixels(null, Vector3.ZERO, 20.0, 1.0),
+		StructureBrush.meters_for_pixels(null, Vector3.ZERO, 20.0, 1.0),
 		StructureBrush.PICK_FALLBACK_M
 	)
 

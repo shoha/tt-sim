@@ -30,7 +30,7 @@ extends RefCounted
 
 const ENTRY := "structures.json"
 const VERSION := 1
-## The widest the footprint's bounding box may be on either axis, metres. A hostile-input cap;
+## The widest the footprint's bounding box may be on either axis, meters. A hostile-input cap;
 ## each recipe's own size range is the library's (design.md "Files").
 const MAX_SPAN_M := 64.0
 
@@ -83,7 +83,7 @@ static func problem(doc: MapDocument) -> String:
 	return ""
 
 
-## What is wrong with `structure` in a map of `extent` metres, or "". Shared by the writer, the
+## What is wrong with `structure` in a map of `extent` meters, or "". Shared by the writer, the
 ## reader and the editor (which refuses to add a structure the writer would refuse).
 static func structure_problem(structure: Structure, extent: Vector2) -> String:
 	if structure.id < 1 or structure.id > Structure.MAX_ID:
@@ -120,7 +120,7 @@ static func recipe_problem(recipe: String) -> String:
 	return ""
 
 
-## What is wrong with `plan` as a footprint on a map of `extent` metres, or "". The record's own
+## What is wrong with `plan` as a footprint on a map of `extent` meters, or "". The record's own
 ## caps first (point count, finite, on the map, MAX_SPAN_M), then the plan rules.
 static func footprint_problem(
 	plan: PackedVector2Array, extent: Vector2, kind: String = ""
@@ -137,7 +137,7 @@ static func footprint_reason(
 	return _footprint_check(plan, extent, kind)[0] as StringName
 
 
-## Which rule `structure` breaks in a map of `extent` metres: a REASON_ code, REASON_OTHER for a
+## Which rule `structure` breaks in a map of `extent` meters: a REASON_ code, REASON_OTHER for a
 ## rule that is not about where the footprint lies (id, recipe reference, seed, params, style), or
 ## &"" when structure_problem() is "". The editor's refusal reason.
 static func structure_reason(structure: Structure, extent: Vector2) -> StringName:

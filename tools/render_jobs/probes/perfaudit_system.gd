@@ -179,7 +179,7 @@ static func run(base: Node, step: Dictionary) -> String:
 
 
 ## The authoring drawer's biome tiles and Place foldout icons read back from the GPU: how many are
-## painted and how many are still a deferred placeholder (one flat colour), and the panel work
+## painted and how many are still a deferred placeholder (one flat color), and the panel work
 ## still waiting for the lane (card authbake: BiomeThumbnail.of's `deferred` repaints in place).
 static func _pictures(base: Node) -> String:
 	var ctrl: AuthoringController = base.get("_authoring_controller")
@@ -209,7 +209,7 @@ static func _pictures(base: Node) -> String:
 
 
 ## Gives saved level `folder` (one of this probe's) `count` pack tokens (the shipped Beasts pack,
-## cycling eight animals) on a grid around the centre, replacing any it had.
+## cycling eight animals) on a grid around the center, replacing any it had.
 static func _tokens(folder: String, count: int) -> String:
 	if not _owned(folder):
 		return "not a probe folder: %s" % folder

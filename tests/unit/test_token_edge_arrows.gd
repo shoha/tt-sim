@@ -46,7 +46,7 @@ func test_the_chevron_tip_is_the_position_and_it_points_along_the_direction() ->
 	assert_almost_eq(corners[1].y, -corners[2].y + 200.0, 0.001, "symmetric about the axis")
 
 
-func test_the_label_is_whole_metres() -> void:
+func test_the_label_is_whole_meters() -> void:
 	assert_eq(TokenEdgeArrows.label_of(34.4), "34 m")
 	assert_eq(TokenEdgeArrows.label_of(34.6), "35 m")
 
@@ -104,8 +104,8 @@ func test_a_perspective_camera_makes_the_arrows_and_an_orthographic_one_does_not
 # --- stacking ---
 
 
-func _arrow(pos: Vector2, metres: float) -> Dictionary:
-	return {"pos": pos, "dir": Vector2.RIGHT, "metres": metres, "id": int(metres)}
+func _arrow(pos: Vector2, meters: float) -> Dictionary:
+	return {"pos": pos, "dir": Vector2.RIGHT, "meters": meters, "id": int(meters)}
 
 
 func _gap(a: Dictionary, b: Dictionary) -> float:
@@ -132,7 +132,7 @@ func test_the_edge_loop_parameter_and_point_are_inverses() -> void:
 		assert_almost_eq(back.y, pos.y, 0.01, "y of %s" % str(pos))
 
 
-func test_the_edge_loop_runs_clockwise_from_the_bottom_centre() -> void:
+func test_the_edge_loop_runs_clockwise_from_the_bottom_center() -> void:
 	var m := TokenEdgeArrows.MARGIN_PX
 	var left := TokenEdgeArrows.edge_param(Vector2(m, 300.0), SIZE)
 	var top := TokenEdgeArrows.edge_param(Vector2(500.0, m), SIZE)
@@ -180,7 +180,7 @@ func test_arrows_in_the_same_direction_fan_out_along_the_edge() -> void:
 	ys.sort()
 	assert_almost_eq(ys[1] - ys[0], TokenEdgeArrows.SPACING_PX, 0.5)
 	assert_almost_eq(ys[2] - ys[1], TokenEdgeArrows.SPACING_PX, 0.5)
-	assert_almost_eq(ys[1], 300.0, 5.0, "centred on where they wanted to be")
+	assert_almost_eq(ys[1], 300.0, 5.0, "centered on where they wanted to be")
 
 
 func test_the_fan_keeps_each_arrow_pointing_at_its_own_token() -> void:
@@ -190,7 +190,7 @@ func test_the_fan_keeps_each_arrow_pointing_at_its_own_token() -> void:
 	var b := _arrow(Vector2(x, 302.0), 40.0)
 	b["dir"] = Vector2(1.0, -0.1).normalized()
 	for result in TokenEdgeArrows.stack([a, b], SIZE):
-		var want: Vector2 = a.dir if result.metres == 25.0 else b.dir
+		var want: Vector2 = a.dir if result.meters == 25.0 else b.dir
 		assert_eq(result.dir, want)
 
 
@@ -204,8 +204,8 @@ func test_the_nearest_arrow_is_drawn_last_so_it_lies_in_front() -> void:
 		],
 		SIZE
 	)
-	assert_eq(out[0].metres, 60.0)
-	assert_eq(out[2].metres, 25.0)
+	assert_eq(out[0].meters, 60.0)
+	assert_eq(out[2].meters, 25.0)
 
 
 func test_a_run_of_more_than_three_keeps_the_nearest_three_and_counts_the_rest() -> void:
@@ -218,7 +218,7 @@ func test_a_run_of_more_than_three_keeps_the_nearest_three_and_counts_the_rest()
 	var extras := 0
 	for a in out:
 		extras += int(a.extra)
-		assert_lte(float(a.metres), 40.0, "the nearest three")
+		assert_lte(float(a.meters), 40.0, "the nearest three")
 	assert_eq(extras, 3, "three left out")
 	assert_eq(out[out.size() - 1].extra, 3, "carried by the nearest, drawn last")
 
@@ -249,13 +249,13 @@ func test_two_directions_make_two_separate_fans() -> void:
 			assert_gte(_gap(out[i], out[j]), TokenEdgeArrows.SPACING_PX - 1.0, "no two overlap")
 
 
-func test_a_press_picks_the_arrow_under_it_and_the_nearer_centre_wins() -> void:
+func test_a_press_picks_the_arrow_under_it_and_the_nearer_center_wins() -> void:
 	var x := SIZE.x - TokenEdgeArrows.MARGIN_PX
 	var arrows: Array[Dictionary] = [
 		_arrow(Vector2(x, 100.0), 30.0), _arrow(Vector2(x, 400.0), 30.0)
 	]
 	var circle := TokenEdgeArrows.hit_circle(arrows[1].pos, arrows[1].dir)
-	assert_eq(TokenEdgeArrows.pick(arrows, circle.centre), 1)
+	assert_eq(TokenEdgeArrows.pick(arrows, circle.center), 1)
 	assert_eq(TokenEdgeArrows.pick(arrows, Vector2(500.0, 250.0)), -1, "empty screen")
 
 

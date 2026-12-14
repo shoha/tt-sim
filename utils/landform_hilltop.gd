@@ -2,8 +2,8 @@ class_name LandformHilltop
 extends RefCounted
 
 ## The Hilltop starting landform (P5-2; see StartingLandform and LandformRecipes for the
-## frame every recipe shares). A rounded hill off centre: a cosine bump of HILL_RADIUS_SHARE
-## of the half extent, its centre up to HILL_OFFSET_SHARE of the half extent from the map's
+## frame every recipe shares). A rounded hill off center: a cosine bump of HILL_RADIUS_SHARE
+## of the half extent, its center up to HILL_OFFSET_SHARE of the half extent from the map's
 ## along one of eight headings. The seed draws: a crown (CROWN_CHANCE), a flat terrace on the
 ## summit raised with HeightBrush.tier_goal over a warped disc of CROWN_RADIUS_SHARE of the
 ## hill's radius (at least a flat top CROWN_TOP_MIN_M across on a small map), so the top is a
@@ -12,7 +12,7 @@ extends RefCounted
 ## is HILL_HEIGHT_M itself). A second smaller hill (SECOND_HILL_CHANCE) of half the height on
 ## the far side. A spring stream (STREAM_CHANCE): with a crown, a pool on the crown (the
 ## line starts POOL_INSIDE_M inside the crown's outline, so its first reach is the pool:
-## WaterFallPlan lets a spring's first lip stand two metres from the start) spilling over
+## WaterFallPlan lets a spring's first lip stand two meters from the start) spilling over
 ## the crown's face in a fall (the phase 4c tier fall) and running on down the flank; without
 ## one, an ankle stream rising STREAM_SUMMIT_SHARE of the radius from the summit. It runs
 ## STREAM_AZIMUTH_DEG off the camera's direction (StartingLandform.NEAR; further out on a
@@ -30,7 +30,7 @@ extends RefCounted
 ## stage is on the hill's shoulder toward the camera (NEAR): STAGE_SHOULDER_SHARE of the
 ## radius out, past the crown's toe when there is a crown (STAGE_CROWN_TOE_M), at the foot of
 ## the ledge's face when there is a ledge (STAGE_LEDGE_TOE_M), within half the half extent
-## of the centre. On a long map (LandformGrowth) the hill sits toward one end of its length
+## of the center. On a long map (LandformGrowth) the hill sits toward one end of its length
 ## and, when it is long enough, a second hill toward the other; on a wide one it stands well
 ## toward a side of its own drawing. Every size draws its wood (round 3): how dense the groves are
 ## and whether they gather on one side (see HILL_WIDE_OFFSET_SHARE).
@@ -41,16 +41,16 @@ const HILL_OFFSET_SHARE := 0.3
 ## 0.38: at 0.3 the crown read as a rock knob from the home camera (P5-2 look), its flat top
 ## 4 m across; this gives a 5 m stage with the face still a tier high.
 const CROWN_RADIUS_SHARE := 0.38
-## The crown's flat top is at least this wide (metres across; the face, lip and soft toe
+## The crown's flat top is at least this wide (meters across; the face, lip and soft toe
 ## take HeightBrush.tier_span outside it), so a small map's crown is still a stage.
 const CROWN_TOP_MIN_M := 4.0
 ## The crown's outline warps by this share of its radius; the second hill's radius (a share
-## of the half extent) and how far from the centre it sits on the far side.
+## of the half extent) and how far from the center it sits on the far side.
 const CROWN_WARP := 0.12
 const SECOND_HILL_RADIUS_SHARE := 0.3
 const SECOND_HILL_OFFSET_SHARE := 0.55
 const SECOND_HILL_HEIGHT_SHARE := 0.5
-## A long map's hill sits this share of the way from the centre toward one end of its spare
+## A long map's hill sits this share of the way from the center toward one end of its spare
 ## length (toward_end), the second hill as far toward the other.
 const HILL_LONG_SHARE := 0.55
 ## On a big or long map the hill's upper slopes are open ground, a share of its radius drawn
@@ -77,7 +77,7 @@ const STONES_CHANCE := 0.4
 ## The stream: ankle half-width, control points, wobble, how far off the camera's direction
 ## it runs (to the hill's side: past 90 the fall would face away from the camera, under 60
 ## it would cross the shoulder stage), how far inside the crown's outline the pool starts
-## (at least the two metres WaterFallPlan keeps before a spring's first lip, plus the lip's
+## (at least the two meters WaterFallPlan keeps before a spring's first lip, plus the lip's
 ## own width); without a crown it rises this share of the radius from the summit.
 const STREAM_HALF_WIDTH_M := 0.55
 const STREAM_SPACING_M := 3.0
@@ -91,7 +91,7 @@ const STONES_PAST_FOOT_M := 1.0
 const STONES_EDGE_M := 4.0
 ## The stage: this share of the radius out on the shoulder, and with a crown at least this
 ## far past the crown's face and soft toe (flat ground, off the rock); within
-## STAGE_REACH_SHARE of the half extent of the centre.
+## STAGE_REACH_SHARE of the half extent of the center.
 const STAGE_SHOULDER_SHARE := 0.55
 const STAGE_CROWN_TOE_M := 1.0
 const STAGE_REACH_SHARE := 0.5
@@ -126,7 +126,7 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 	var open_share: float = setting.open_share
 	var wide: bool = setting.wide
 	var placed: Vector2 = setting.placed
-	var centre: Vector2 = setting.centre
+	var center: Vector2 = setting.center
 	var radius := half * HILL_RADIUS_SHARE
 	var draws := StartingLandform.stream(seed_value, StartingLandform.STREAM_FEATURES)
 	var wants_crown := draws.randf() < CROWN_CHANCE
@@ -159,10 +159,10 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 	)
 	# On a map long enough the second hill answers the first from the other end.
 	var apart := 2.0 * end_shift.length() >= half * (HILL_RADIUS_SHARE + SECOND_HILL_RADIUS_SHARE)
-	# On a wide map the second hill stands as far off centre the other way.
+	# On a wide map the second hill stands as far off center the other way.
 	var away := 2.0 * wide_share if wide else SECOND_HILL_OFFSET_SHARE
-	var second_centre: Vector2 = (
-		frame.centre - end_shift if apart else centre - dir * half * away
+	var second_center: Vector2 = (
+		frame.center - end_shift if apart else center - dir * half * away
 	)
 	var second_radius := half * SECOND_HILL_RADIUS_SHARE
 	var second_height := height * SECOND_HILL_HEIGHT_SHARE if wants_second else 0.0
@@ -170,17 +170,17 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 	StartingLandform.write_heights(
 		doc,
 		func(p: Vector2, h: float) -> float:
-			var natural := height * StartingLandform.bump(p.distance_to(centre) / radius)
+			var natural := height * StartingLandform.bump(p.distance_to(center) / radius)
 			if second_height > 0.0:
 				natural += (
 					second_height
-					* StartingLandform.bump(p.distance_to(second_centre) / second_radius)
+					* StartingLandform.bump(p.distance_to(second_center) / second_radius)
 				)
 			if wants_ledge:
-				# Inside the band: above the ledge's line and within the arc (metres along the
+				# Inside the band: above the ledge's line and within the arc (meters along the
 				# line from the arc's nearer end). Only raising: uphill the hill stands above
 				# the bench and keeps its own slope.
-				var offset := p - centre
+				var offset := p - center
 				var inside := minf(
 					ledge_r - offset.length(),
 					(ledge_arc * 0.5 - absf(StartingLandform.NEAR.angle_to(offset))) * ledge_r
@@ -192,7 +192,7 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 			if not wants_crown:
 				return h + natural
 			var distance := StartingLandform.disc_distance(
-				p, centre, crown_radius, crown_noise, CROWN_WARP
+				p, center, crown_radius, crown_noise, CROWN_WARP
 			)
 			return h + HeightBrush.tier_goal(natural, target, StartingLandform.tier_inset(distance))
 	)
@@ -204,11 +204,11 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 		)
 	if wants_ledge:
 		shoulder_out = maxf(shoulder_out, ledge_r + STAGE_LEDGE_TOE_M)
-	var stage := shoulder_stage(centre, shoulder_out, half)
+	var stage := shoulder_stage(center, shoulder_out, half)
 	var report := PackedStringArray(
 		[
 			(
-				"hilltop heading %d deg, %.1f m off centre, radius %.1f m"
+				"hilltop heading %d deg, %.1f m off center, radius %.1f m"
 				% [setting.heading_deg, placed.length(), radius]
 			),
 			(
@@ -227,17 +227,17 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 		)
 	if wants_second:
 		report.append(
-			"second hill %.2f m at (%.1f, %.1f)" % [second_height, second_centre.x, second_centre.y]
+			"second hill %.2f m at (%.1f, %.1f)" % [second_height, second_center.x, second_center.y]
 		)
 	if wants_stream:
 		# With a crown the line starts on the crown, POOL_INSIDE_M inside its warped outline
-		# along the azimuth (never past the centre), so the first reach is a pool on the top.
+		# along the azimuth (never past the center), so the first reach is a pool on the top.
 		var start_r := (
 			maxf(
 				(
 					StartingLandform.disc_distance(
-						centre + azimuth * crown_radius,
-						centre,
+						center + azimuth * crown_radius,
+						center,
 						crown_radius,
 						crown_noise,
 						CROWN_WARP
@@ -250,7 +250,7 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 			if wants_crown
 			else radius * STREAM_SUMMIT_SHARE
 		)
-		var start := centre + azimuth * start_r
+		var start := center + azimuth * start_r
 		var line := StartingLandform.map_line(
 			doc,
 			PackedVector2Array([start, start + azimuth * 4.0 * half]),
@@ -280,25 +280,25 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 				)
 			)
 			if wants_stones:
-				report.append(_stones(doc, stream, centre, radius, biome_id))
+				report.append(_stones(doc, stream, center, radius, biome_id))
 		if not doc.water_bodies.is_empty():
 			doc.water_dressing = WaterDressing.refresh(doc)
 	else:
 		report.append("dry")
 	report.append("stage (%.1f, %.1f)" % [stage.x, stage.y])
 	report.append(LandformPlacement.wood_report(wood))
-	var keepout: Array = [{"at": centre, "radius": radius}]
-	var open: Array = [{"at": centre, "radius": radius * open_share}]
+	var keepout: Array = [{"at": center, "radius": radius}]
+	var open: Array = [{"at": center, "radius": radius * open_share}]
 	if wants_second:
-		keepout.append({"at": second_centre, "radius": second_radius})
-		open.append({"at": second_centre, "radius": second_radius * open_share})
+		keepout.append({"at": second_center, "radius": second_radius})
+		open.append({"at": second_center, "radius": second_radius * open_share})
 	# The shape for the primitives path (LandformPrims, switch on): read, never drawn again.
-	var form: Array = [{"type": "hill", "at": centre, "radius": radius, "height": height}]
+	var form: Array = [{"type": "hill", "at": center, "radius": radius, "height": height}]
 	if wants_second:
 		form.append(
 			{
 				"type": "hill",
-				"at": second_centre,
+				"at": second_center,
 				"radius": second_radius,
 				"height": second_height,
 				"feature": "second hill",
@@ -308,7 +308,7 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 		form.append(
 			{
 				"type": "crown",
-				"at": centre,
+				"at": center,
 				"radius": crown_radius,
 				"target": target,
 				"noise": crown_noise,
@@ -319,7 +319,7 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 		form.append(
 			{
 				"type": "ledge",
-				"at": centre,
+				"at": center,
 				"line_r": ledge_r,
 				"arc": ledge_arc,
 				"target": ledge_target,
@@ -338,12 +338,12 @@ static func hilltop(doc: MapDocument, seed_value: int, biome_id: String) -> Dict
 
 ## Where the hill of `seed_value` stands on `doc` and the setting it draws (see
 ## HILL_WIDE_OFFSET_SHARE): {"frame" (hilltop_frame), "dir" and "heading_deg" (the way the
-## hill stands from the centre), "end_shift" (toward_end), "wood", "wide_share", "open_share",
-## "wide" (placed by the setting: a wide map that is not long), "placed" (the centre before a
-## long map's shift) and "centre"}. A wide map's hill takes the seed's own heading
+## hill stands from the center), "end_shift" (toward_end), "wood", "wide_share", "open_share",
+## "wide" (placed by the setting: a wide map that is not long), "placed" (the center before a
+## long map's shift) and "center"}. A wide map's hill takes the seed's own heading
 ## (LandformGrowth.own_heading), any azimuth, not the frame's eight (2026-10-10: at 250 ft
 ## seeds 1 and 4 drew the frame's same 315 and near-equal setting draws, so their hills stood
-## within half a metre; a draw from the setting stream put seeds 1, 5 and 6 within 17 degrees).
+## within half a meter; a draw from the setting stream put seeds 1, 5 and 6 within 17 degrees).
 static func setting_of(doc: MapDocument, seed_value: int) -> Dictionary:
 	var half := StartingLandform.half_extent(doc)
 	var frame := hilltop_frame(
@@ -356,7 +356,7 @@ static func setting_of(doc: MapDocument, seed_value: int) -> Dictionary:
 	var open_share := setting.randf_range(HILL_OPEN_RANGE.x, HILL_OPEN_RANGE.y)
 	var wide := LandformGrowth.owns_heading(doc)
 	var dir: Vector2 = LandformGrowth.own_heading(seed_value) if wide else frame.dir
-	var placed: Vector2 = dir * half * wide_share if wide else frame.centre
+	var placed: Vector2 = dir * half * wide_share if wide else frame.center
 	return {
 		"frame": frame,
 		"dir": dir,
@@ -367,7 +367,7 @@ static func setting_of(doc: MapDocument, seed_value: int) -> Dictionary:
 		"open_share": open_share,
 		"wide": wide,
 		"placed": placed,
-		"centre": placed + end_shift,
+		"center": placed + end_shift,
 	}
 
 
@@ -384,14 +384,14 @@ static func toward_end(doc: MapDocument, half: float, seed_value: int) -> Vector
 	)
 
 
-## The Hilltop's frame from the seed, for a map of half extent `half`: the hill's centre
+## The Hilltop's frame from the seed, for a map of half extent `half`: the hill's center
 ## (offset along one of eight headings), the heading and the numbers the report quotes.
 static func hilltop_frame(half: float, rng: RandomNumberGenerator) -> Dictionary:
 	var heading_index := rng.randi_range(0, 7)
 	var dir := Vector2(cos(heading_index * PI / 4.0), sin(heading_index * PI / 4.0))
 	var offset := rng.randf_range(0.0, 1.0) * half * HILL_OFFSET_SHARE
 	return {
-		"centre": dir * offset,
+		"center": dir * offset,
 		"dir": dir,
 		"heading_deg": heading_index * 45,
 		"offset": offset,
@@ -427,7 +427,7 @@ static func crown_of(summit: float, tier: float, share: float) -> Dictionary:
 ## The flank ledge of a crownless hill of `height` and `radius`: its line is where the hill's
 ## profile crosses the tier nearest LEDGE_HEIGHT_SHARE of the height (at least one), so the
 ## face is a full tier there; the bench stands on the next tier (`level`, `target`), and
-## `line_r` is the line's distance from the centre. `fits` is false when the bench would
+## `line_r` is the line's distance from the center. `fits` is false when the bench would
 ## reach the summit (a tier too tall for the hill), and the hill then has no ledge.
 static func ledge_of(height: float, tier: float, radius: float) -> Dictionary:
 	var below := maxi(1, roundi(height * LEDGE_HEIGHT_SHARE / tier))
@@ -451,27 +451,27 @@ static func stream_azimuth_window(ledge_arc: float, ledge_r: float) -> Vector2:
 	return Vector2(start, maxf(STREAM_AZIMUTH_DEG.y, start + LEDGE_STREAM_SPAN_DEG))
 
 
-## The shoulder stage: `out` metres from `centre` toward the camera (StartingLandform.NEAR),
-## turned step by step toward the map centre until it lies within STAGE_REACH_SHARE of
-## `half` of the centre (the azimuth toward the centre always does: `out` never exceeds the
+## The shoulder stage: `out` meters from `center` toward the camera (StartingLandform.NEAR),
+## turned step by step toward the map center until it lies within STAGE_REACH_SHARE of
+## `half` of the center (the azimuth toward the center always does: `out` never exceeds the
 ## hill's radius).
-static func shoulder_stage(centre: Vector2, out: float, half: float) -> Vector2:
+static func shoulder_stage(center: Vector2, out: float, half: float) -> Vector2:
 	var reach := half * STAGE_REACH_SHARE
-	var toward := (-centre).normalized() if centre.length() > 1e-3 else StartingLandform.NEAR
+	var toward := (-center).normalized() if center.length() > 1e-3 else StartingLandform.NEAR
 	var start := StartingLandform.NEAR
 	var turn := start.angle_to(toward)
 	for n in 10:
-		var candidate := centre + start.rotated(turn * n / 9.0) * out
+		var candidate := center + start.rotated(turn * n / 9.0) * out
 		if candidate.length() <= reach:
 			return candidate
-	return centre + toward * out
+	return center + toward * out
 
 
 ## Stepping stones over `stream` below the hill's foot: at the course point past
-## `radius` + STONES_PAST_FOOT_M from `centre` nearest the foot, STONES_EDGE_M inside the
+## `radius` + STONES_PAST_FOOT_M from `center` nearest the foot, STONES_EDGE_M inside the
 ## map; else the lowest point on the flank that fits. The report line.
 static func _stones(
-	doc: MapDocument, stream: Array[WaterBody], centre: Vector2, radius: float, biome_id: String
+	doc: MapDocument, stream: Array[WaterBody], center: Vector2, radius: float, biome_id: String
 ) -> String:
 	var course: PackedVector2Array = WaterCarve.joined_course(stream).points
 	var best := -1
@@ -485,7 +485,7 @@ static func _stones(
 		# Over water only (P5-7, as StartingLandform.straightest_wet for the other recipes).
 		if not WaterGeometry.is_wet_at(doc, course[i], -1, courses):
 			continue
-		var r := course[i].distance_to(centre)
+		var r := course[i].distance_to(center)
 		if r >= radius + STONES_PAST_FOOT_M and r < best_r:
 			best_r = r
 			best = i

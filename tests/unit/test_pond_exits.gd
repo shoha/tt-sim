@@ -7,15 +7,15 @@ extends GutTest
 const POND_ID := 1
 
 
-## A flat 20 x 20 cell map (30.48 m) with a waist pond painted as a disc at `centre` of
+## A flat 20 x 20 cell map (30.48 m) with a waist pond painted as a disc at `center` of
 ## `radius` (map XZ), its level from its rim and its basin carved as the Water tool does.
-func _pond_doc(centre: Vector2, radius: float, seed_value: int = 7) -> MapDocument:
+func _pond_doc(center: Vector2, radius: float, seed_value: int = 7) -> MapDocument:
 	var doc := MapDocument.create_flat(Vector2i(20, 20), "grass", "test", seed_value)
 	var mask := PackedByteArray()
 	mask.resize(doc.sample_count())
 	for z in doc.samples_z():
 		for x in doc.samples_x():
-			if doc.sample_to_world(Vector2(x, z)).distance_to(centre) <= radius:
+			if doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				mask[doc.sample_index(x, z)] = POND_ID
 	doc.pond_mask = mask
 	var body := WaterBody.pond(
@@ -155,7 +155,7 @@ func test_the_water_past_the_edge_is_at_the_pond_level_over_its_basin() -> void:
 	var parts := _built(doc)
 	for v: Vector3 in _pond_ribbons(parts)[0].vertices:
 		assert_almost_eq(v.y, level, 1e-4, "a flat map's skirt keeps the level")
-	# The basin is carved under it past the edge: deepest a few metres out near the axis.
+	# The basin is carved under it past the edge: deepest a few meters out near the axis.
 	var mouth: Dictionary = parts.mouths[0]
 	var deepest := INF
 	var patch: PackedVector3Array = parts.channel[Mesh.ARRAY_VERTEX]

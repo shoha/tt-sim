@@ -148,7 +148,7 @@ func test_unsafe_roots_never_resolve() -> void:
 	var resolved := LibraryPaths.resolve(LIBS + "//sub/./x/")
 	assert_true(resolved["ok"])
 	assert_true(String(resolved["path"]).is_absolute_path(), "absolute")
-	assert_false("//" in String(resolved["path"]).trim_prefix("//"), "normalised")
+	assert_false("//" in String(resolved["path"]).trim_prefix("//"), "normalized")
 
 
 func test_child_names_are_one_plain_segment() -> void:

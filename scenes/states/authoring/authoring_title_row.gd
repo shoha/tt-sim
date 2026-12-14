@@ -2,9 +2,9 @@ class_name AuthoringTitleRow
 extends HBoxContainer
 
 ## The head of the map tools' card: the icon and the name of the rail tool the card is about (Water,
-## Build, Place, Biome...), above the hub's tabs. Every pane's own title is hidden in favour of it
+## Build, Place, Biome...), above the hub's tabs. Every pane's own title is hidden in favor of it
 ## (AuthoringPanes.hide_titles), so a tab ("Crossing", "Walls") never has to say which tool it
-## belongs to, and a card is always labelled with the tool whose rail item is lit (card
+## belongs to, and a card is always labeled with the tool whose rail item is lit (card
 ## ui-authoring3, the critic's round-3 finding). In the mix (UI mix card 4) the head is the tool's
 ## name alone in the Title type (22): the rail's disc beside the card already shows its glyph, so
 ## the icon is kept hidden.

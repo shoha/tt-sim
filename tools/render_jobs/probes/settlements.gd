@@ -126,7 +126,7 @@ static func _street(base: Node, editor: AuthoringEditor, step: Dictionary) -> St
 	return "street %d setback %.2f" % [id, setback]
 
 
-## The street's setback: step.setback in metres, or "tool" for the one the Street tool gives the
+## The street's setback: step.setback in meters, or "tool" for the one the Street tool gives the
 ## species when its tile is picked (WallBrush.pick_preset), else the old 3.0 m default.
 static func _setback(base: Node, step: Dictionary, preset: int) -> float:
 	var want: Variant = step.get("setback", 3.0)
@@ -335,7 +335,7 @@ static func _aim(base: Node, editor: AuthoringEditor, step: Dictionary) -> Strin
 
 
 ## Scatter rows (per asset file) standing inside each street's corridor (within the setback of its
-## centre line), and the ground sampler's open share on the centre line.
+## center line), and the ground sampler's open share on the center line.
 static func _corridor(ctrl: AuthoringController) -> String:
 	var doc := ctrl.document
 	var rows: Dictionary = ctrl.scatter.rows_by_asset() if ctrl.scatter else {}

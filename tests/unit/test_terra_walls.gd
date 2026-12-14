@@ -7,12 +7,12 @@ extends GutTest
 ## digests before, a wall across the river opens there in the derive's walls(), and a peer
 ## following the group through bytes ends with the same documents, digests and MapFingerprint.
 
-## How level the ground across a wall's footprint must be (metres).
+## How level the ground across a wall's footprint must be (meters).
 const PAD_TOLERANCE_M := 0.02
 ## How far off the line the footprint is sampled (inside the stone pad's exact band, half its
 ## 0.45 m thickness plus 0.15 m, less a sample of bilinear reach).
 const ACROSS_M := 0.15
-## The hill wall: tangential on the north slope of the corpus's west hill (layout metres).
+## The hill wall: tangential on the north slope of the corpus's west hill (layout meters).
 const HILL_WALL := [Vector2(10, 9), Vector2(18, 9)]
 ## The river wall: the corpus's own wall line, across the main river.
 const RIVER_WALL := [Vector2(22, 36), Vector2(40, 38)]

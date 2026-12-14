@@ -4,7 +4,7 @@ extends RefCounted
 ## The fields of the ground look the designer's editor offers (step S9), grouped as the contract
 ## groups them (GroundLook.BASE is the full table; docs/ASSET_PIPELINE.md section 9 says what each
 ## does). The editor builds its rows from this table: a field has a `kind` (`number`, `triple`,
-## three numbers, `color`, a linear RGB colour, or `colors`, the zone colours), the slider's `low`,
+## three numbers, `color`, a linear RGB color, or `colors`, the zone colors), the slider's `low`,
 ## `high` and `step` (always inside GroundLook.RANGES), a `unit` and a `tip`. Fields the editor
 ## leaves out (the zone angles and nesting layers, the rim's surface list) stay as the library has
 ## them. Pure data.
@@ -12,15 +12,15 @@ extends RefCounted
 const GROUPS: Array[Dictionary] = [
 	{
 		"id": "zones",
-		"label": "Colour zones",
-		"tip": "Patches of different ground colour, in four colours.",
+		"label": "Color zones",
+		"tip": "Patches of different ground color, in four colors.",
 		"fields":
 		[
 			{
 				"key": "colors_linear",
-				"label": "Zone colours",
+				"label": "Zone colors",
 				"kind": "colors",
-				"tip": "Three or four colours the ground is split into.",
+				"tip": "Three or four colors the ground is split into.",
 			},
 			{
 				"key": "strength",
@@ -29,7 +29,7 @@ const GROUPS: Array[Dictionary] = [
 				"low": 0.0,
 				"high": 1.0,
 				"step": 0.01,
-				"tip": "How strongly the zones colour the ground.",
+				"tip": "How strongly the zones color the ground.",
 			},
 			{
 				"key": "cover",
@@ -150,7 +150,7 @@ const GROUPS: Array[Dictionary] = [
 				"low": 0.0,
 				"high": 1.5,
 				"step": 0.01,
-				"tip": "How far the lit patches lift above the colour.",
+				"tip": "How far the lit patches lift above the color.",
 			},
 			{
 				"key": "shade",
@@ -169,7 +169,7 @@ const GROUPS: Array[Dictionary] = [
 				"low": 0.5,
 				"high": 1.5,
 				"step": 0.01,
-				"tip": "The colour the lit patches lean to (1 is none).",
+				"tip": "The color the lit patches lean to (1 is none).",
 			},
 			{
 				"key": "shade_tint",
@@ -179,7 +179,7 @@ const GROUPS: Array[Dictionary] = [
 				"low": 0.5,
 				"high": 1.5,
 				"step": 0.01,
-				"tip": "The colour the shaded patches lean to (1 is none).",
+				"tip": "The color the shaded patches lean to (1 is none).",
 			},
 			{
 				"key": "streak",
@@ -276,7 +276,7 @@ const GROUPS: Array[Dictionary] = [
 	{
 		"id": "tuft",
 		"label": "Grass tufts",
-		"tip": "How the grass tufts take the colour of the ground under them.",
+		"tip": "How the grass tufts take the color of the ground under them.",
 		"fields":
 		[
 			{
@@ -286,7 +286,7 @@ const GROUPS: Array[Dictionary] = [
 				"low": 0.0,
 				"high": 1.0,
 				"step": 0.01,
-				"tip": "How much the tufts take the ground's zone colour.",
+				"tip": "How much the tufts take the ground's zone color.",
 			},
 			{
 				"key": "contrast",
@@ -378,9 +378,9 @@ const GROUPS: Array[Dictionary] = [
 			},
 			{
 				"key": "color_linear",
-				"label": "Rim colour",
+				"label": "Rim color",
 				"kind": "color",
-				"tip": "The colour of the rims.",
+				"tip": "The color of the rims.",
 			},
 			{
 				"key": "accent_rim_m",

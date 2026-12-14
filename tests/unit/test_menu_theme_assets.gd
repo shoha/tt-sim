@@ -22,14 +22,14 @@ func test_backdrop_has_a_role_on_both_themes() -> void:
 	assert_true(ThemeColors.glass_theme().has_color(ThemeColors.BACKDROP, ThemeColors.TYPE))
 
 
-## The one face (Urbanist, OFL, beside its licence) is every leaf's default font and every role's
+## The one face (Urbanist, OFL, beside its license) is every leaf's default font and every role's
 ## but the numeric ones, which take Inter for its tabular figures. The roles are built on
 ## Urbanist-Text.ttf, the same font with its digits taken out (card ui-type-digits).
 func test_both_themes_speak_urbanist() -> void:
 	var urbanist := load("res://assets/fonts/urbanist/Urbanist-Text.ttf") as FontFile
 	var inter := load("res://assets/fonts/Inter-VariableFont_opsz,wght.ttf") as FontFile
 	assert_not_null(urbanist, "the font imports")
-	assert_true(FileAccess.file_exists("res://assets/fonts/urbanist/OFL.txt"), "its licence")
+	assert_true(FileAccess.file_exists("res://assets/fonts/urbanist/OFL.txt"), "its license")
 	var numeric := [&"Code", &"Count", &"PebbleCountLabel", &"SettingValue", &"ValueChip"]
 	numeric.append_array([&"WashField", &"Numeric", &"CaptionNumeric"])
 	for theme: Theme in [ThemeColors.paper_theme(), ThemeColors.glass_theme()]:

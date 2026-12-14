@@ -27,8 +27,8 @@ const FRAME_BUDGET_USEC: int = 8000
 ## the default, lifts shadows toward blue and freshens the palette greens; a brighter
 ## neutral fill was tried and made the ground flatter and more khaki. Judged at the game
 ## camera beside the river level (2026-09-26). The backdrop past the map (where the ground
-## skirt fades out) is a soft blue-grey haze in the same family as that fill: chosen over the
-## default 0.3 grey, a warm paper, a dark slate and a moss green from zoomed-out renders
+## skirt fades out) is a soft blue-gray haze in the same family as that fill: chosen over the
+## default 0.3 gray, a warm paper, a dark slate and a moss green from zoomed-out renders
 ## (T7); it reads as mist around a diorama instead of a void.
 const AUTHORED_MAP_LIGHTING := {
 	"tt_ambient_light_color": [0.5, 0.58, 0.72],
@@ -93,7 +93,7 @@ var library_fetch: Callable = Callable()
 ## MapLibraryGate.run's result for the document load_async() read ({} before one).
 var library_gate: Dictionary = {}
 ## True when load_async() returned null because the player chose Cancel in the library dialog.
-var library_cancelled: bool = false
+var library_canceled: bool = false
 ## The water geometry the authored root's worker built (AuthoredLoadPrep.WATER), for
 ## add_authored_water(); {} otherwise.
 var _prepared_water: Dictionary = {}
@@ -155,7 +155,7 @@ func load_async(glb_path: String, document_path: String) -> Node3D:
 			if is_superseded.call():
 				return null
 			if not library_gate["proceed"]:
-				library_cancelled = true
+				library_canceled = true
 				document = null
 				return null
 			if library_gate["changed"]:

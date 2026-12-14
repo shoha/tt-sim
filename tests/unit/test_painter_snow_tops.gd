@@ -174,7 +174,7 @@ func test_the_cone_sits_on_its_roof_and_shows_its_edge() -> void:
 	for p in verts:
 		reach = maxf(reach, Vector2(p.x, p.z).length())
 		low = minf(low, p.y)
-	# The ring (2.6) already carries the overhang: the lip adds a few centimetres, no cushion.
+	# The ring (2.6) already carries the overhang: the lip adds a few centimeters, no cushion.
 	assert_lt(reach, 2.6 + PainterSnowForms.LIP_M * 1.5 + 0.02, "the rim stays at the eave")
 	assert_gt(low, 2.4 - 0.2 * PainterSnowForms.RIM_SHARE - 0.01, "the roof's edge shows under it")
 
@@ -374,14 +374,14 @@ func test_the_cones_rim_follows_the_eave_polygon() -> void:
 			hi = maxf(hi, d)
 		assert_eq(_corners(ring, 10.0), int(cone["sides"]), "row %d has the ring's corners" % row)
 		assert_lt(hi, 0.08, "row %d stays at the eave" % row)
-		# The lip's roll (its outer edge) runs parallel to the eave's sides, a few centimetres off
+		# The lip's roll (its outer edge) runs parallel to the eave's sides, a few centimeters off
 		# them; a round row strayed by the corners' reach past the sides (0.2 m here). (The tuck and
 		# the front sit under the roof's edge by the depth, which swells along the ring.)
 		if row >= 2:
 			assert_lt(hi - lo, 0.05, "row %d follows the eave polygon" % row)
 		if row == 3:
 			assert_lt(maxf(absf(lo), absf(hi)), 0.005, "the eave ring lies on the polygon")
-	# Shaded round the axis: neighbouring columns' normals turn smoothly at the corners too (the
+	# Shaded round the axis: neighboring columns' normals turn smoothly at the corners too (the
 	# polygon's own faces would turn 45 degrees there).
 	var steepest := 0.0
 	for row in range(4, 8):

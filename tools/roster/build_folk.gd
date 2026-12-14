@@ -16,7 +16,7 @@ extends SceneTree
 ##     --ubc "<...>/Universal Base Characters[Standard]" \
 ##     --mof "<...>/Modular Character Outfits - Fantasy[Standard]" \
 ##     --out <tt-sim>/builtin_packs/folk/models [--only villager_man]
-## The sources are downloads from quaternius.com / itch.io; docs/licences/builtin_packs/folk.md
+## The sources are downloads from quaternius.com / itch.io; docs/licenses/builtin_packs/folk.md
 ## lists them with their hashes. The output is deterministic for the same sources.
 
 const FolkBake := preload("res://tools/roster/folk_bake.gd")
@@ -91,7 +91,7 @@ func _build(recipe: Dictionary) -> bool:
 	var hair_style: String = recipe.get("hair", "")
 	if recipe.get("hood", false):
 		hair_style = ""
-	var hair_tint: Color = FolkRecipes.HAIR_TINTS[recipe["hair_colour"]]
+	var hair_tint: Color = FolkRecipes.HAIR_TINTS[recipe["hair_color"]]
 	var skin_tint: Color = FolkRecipes.SKIN_TINTS[recipe["skin"]]
 	var body_texture := _surface_image(base.find_children("*_" + sex, "MeshInstance3D", true, false)[0])
 
@@ -115,7 +115,7 @@ func _build(recipe: Dictionary) -> bool:
 		_add(groups, mi, matrices, func(_s: int) -> Array: return [kind, px, tint, image], cut)
 
 	var outfit_scene := _scene(_mof + "Exports/glTF (Godot-Unreal)/Outfits/%s_%s.gltf" % [sex, outfit])
-	var outfit_image := _outfit_image(outfit, int(recipe["colourway"]), outfit_scene)
+	var outfit_image := _outfit_image(outfit, int(recipe["colorway"]), outfit_scene)
 	for mi: MeshInstance3D in outfit_scene.find_children("*", "MeshInstance3D", true, false):
 		if "Head_Hood" in mi.name and not recipe.get("hood", false):
 			continue
@@ -219,10 +219,10 @@ func _export(recipe: Dictionary, groups: Dictionary, parts: PackedStringArray) -
 	return ok
 
 
-func _outfit_image(outfit: String, colourway: int, outfit_scene: Node) -> Image:
-	if colourway == 1:
+func _outfit_image(outfit: String, colorway: int, outfit_scene: Node) -> Image:
+	if colorway == 1:
 		return _surface_image(outfit_scene.find_children("*_Body", "MeshInstance3D", true, false)[0])
-	return Image.load_from_file(_mof + "Textures/%s/T_%s_%d_BaseColor.png" % [outfit, outfit, colourway])
+	return Image.load_from_file(_mof + "Textures/%s/T_%s_%d_BaseColor.png" % [outfit, outfit, colorway])
 
 
 ## The albedo image of a mesh's first surface material.

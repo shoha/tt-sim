@@ -41,4 +41,4 @@ func test_the_pick_is_ink_with_cream_words_and_the_rims_hold_three_to_one() -> v
 		assert_eq(theme.get_color("font_pressed_color", &"SegmentPill"), ThemeColors.SHEET)
 		var rest := theme.get_stylebox("normal", &"SegmentPill") as StyleBoxFlat
 		for ground: Color in [ThemeColors.CARD_INSET, ThemeColors.PARCHMENT, ThemeColors.SHEET]:
-			assert_gte(SeatColours.contrast(rest.border_color, ground), 3.0)
+			assert_gte(SeatColors.contrast(rest.border_color, ground), 3.0)

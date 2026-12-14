@@ -14,7 +14,7 @@ const BIOMES := ["temperate_forest_summer_s1", "savanna_summer_s1", "rocky_badla
 const SURFACES := ["dirt_road_packed", "cliff_rock", "sand_beach", "ash"]
 
 
-## A painted document of `size` metres: biomes, densities, painted surfaces and wet dressing at
+## A painted document of `size` meters: biomes, densities, painted surfaces and wet dressing at
 ## random, from `seed`.
 func _doc(size: Vector2i, seed: int) -> MapDocument:
 	var doc := MapDocument.create_flat(size, "grass_meadow", "test", 7)
@@ -102,8 +102,8 @@ func _edit_and_check(size: Vector2i, rects: Array, everything: bool, label: Stri
 	assert_eq(_kept_bytes(maps), _whole_bytes(doc), "%s: equals the whole rebuild" % label)
 
 
-func test_a_centre_edit_equals_the_whole_rebuild() -> void:
-	_edit_and_check(Vector2i(10, 10), [Rect2i(15, 12, 6, 5)], true, "centre")
+func test_a_center_edit_equals_the_whole_rebuild() -> void:
+	_edit_and_check(Vector2i(10, 10), [Rect2i(15, 12, 6, 5)], true, "center")
 
 
 func test_edge_edits_equal_the_whole_rebuild() -> void:

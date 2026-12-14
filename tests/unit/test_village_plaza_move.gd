@@ -66,13 +66,13 @@ func _weight_at(doc: MapDocument, p: Vector2, surface: String) -> int:
 	return doc.surface_weight(doc.sample_index(int(s.x), int(s.y)), doc.surface_ids.find(surface))
 
 
-func _carve_pond(centre: Vector2, radius: float) -> void:
+func _carve_pond(center: Vector2, radius: float) -> void:
 	var heights := _doc.heights.duplicate()
 	var mask := PackedByteArray()
 	mask.resize(_doc.sample_count())
 	for z in _doc.samples_z():
 		for x in _doc.samples_x():
-			if _doc.sample_to_world(Vector2(x, z)).distance_to(centre) <= radius:
+			if _doc.sample_to_world(Vector2(x, z)).distance_to(center) <= radius:
 				heights[_doc.sample_index(x, z)] = POND_BED
 				mask[_doc.sample_index(x, z)] = 2
 	_doc.heights = heights
@@ -120,10 +120,10 @@ func test_a_press_is_a_move_only_past_the_click_threshold() -> void:
 
 
 func test_the_plaza_keeps_its_place_under_the_pointer_without_jumping() -> void:
-	var centre := Vector2(10, 4)
+	var center := Vector2(10, 4)
 	var grabbed := Vector2(11.3, 3.1)
-	var offset := VillagePlazas.grab_offset(centre, grabbed)
-	assert_eq(VillagePlazas.moved_to(grabbed, offset), centre, "no jump at the grab")
+	var offset := VillagePlazas.grab_offset(center, grabbed)
+	assert_eq(VillagePlazas.moved_to(grabbed, offset), center, "no jump at the grab")
 	var then := VillagePlazas.moved_to(grabbed + Vector2(5.0, -2.0), offset)
 	assert_eq(then, Vector2(15, 2), "it moves by what the pointer moved")
 	assert_eq(VillagePlazas.moved_to(Vector2(0.04, 0.26), Vector2.ZERO), Vector2(0.0, 0.3), "a tenth")
@@ -137,7 +137,7 @@ func test_a_moved_plaza_belongs_to_the_nearest_village_measured_without_itself()
 	assert_true(editor.settlements.add_plaza(a, Vector2(0, -22), 4.0))
 	assert_eq(VillagePlazas.destination_village(_doc, a, 0, Vector2(0, -18)), a, "its own")
 	assert_eq(VillagePlazas.destination_village(_doc, a, 0, Vector2(0, 22)), b, "the nearer village")
-	assert_eq(VillagePlazas.destination_village(_doc, a, 0, Vector2(0, 1)), a, "a few metres nearer")
+	assert_eq(VillagePlazas.destination_village(_doc, a, 0, Vector2(0, 1)), a, "a few meters nearer")
 	assert_eq(VillagePlazas.destination_village(_doc, a, 0, Vector2(0, 150)), -1, "out of reach")
 	# Its old place does not count: the plaza at the street's far end does not hold it there.
 	assert_eq(VillagePlazas.destination_village(_doc, a, 0, Vector2(0, 10)), b)
@@ -358,7 +358,7 @@ func test_a_rim_press_still_sizes_and_never_moves() -> void:
 	_frame(mode, tool, Vector3(-1, 0, 10))
 	assert_eq(mode.gesture, VillageBrush.GESTURE_RESIZE)
 	mode.end(tool)
-	assert_eq(_doc.settlement(id).plazas[0]["at"], Vector2(-7, 10), "the centre stayed")
+	assert_eq(_doc.settlement(id).plazas[0]["at"], Vector2(-7, 10), "the center stayed")
 	assert_eq(_doc.settlement(id).plazas[0]["radius"], 6.0)
 
 
@@ -409,7 +409,7 @@ func test_escape_drops_a_held_move() -> void:
 	assert_eq(mode.gesture, &"")
 	assert_eq(_doc.settlement(id).plazas[0]["at"], Vector2(-7, 10))
 	assert_eq(_history.undo_count(), entries)
-	assert_eq(mode.move_destination(), mode.centre())
+	assert_eq(mode.move_destination(), mode.center())
 
 
 func test_the_hover_pill_says_a_press_inside_drags_it_and_the_rim_still_sizes() -> void:

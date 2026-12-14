@@ -4,7 +4,7 @@ extends RefCounted
 ## Whether an avatar figure stands in shade: one ray from about chest height toward the sun,
 ## taken on the CPU when the figure is placed or moved and handed to the figure shader as its
 ## `shade` instance value (AvatarKit.set_shade). The shader ignores the sun's shadow map,
-## whose soft-filter stipple lands on the painted colour blocks (the avatar probe).
+## whose soft-filter stipple lands on the painted color blocks (the avatar probe).
 ##
 ## The ray is tested against two things. The ground's collision (layer 1), so a figure behind
 ## a hill from the sun is in shade. And canopies: tree crowns are scatter MultiMesh instances

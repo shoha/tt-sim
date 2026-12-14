@@ -47,7 +47,7 @@ struct PaintedPlan {
 	std::vector<float> target;
 	std::vector<uint8_t> is_char; // per surface slot, 1 for an ash surface
 	bool char_any = false;
-	// The skirt: its fall (metres) and each ring's distance past the edge (GDScript's pow).
+	// The skirt: its fall (meters) and each ring's distance past the edge (GDScript's pow).
 	double fall = 1.0;
 	double ring_d[SKIRT_RINGS + 1] = {};
 };
@@ -66,7 +66,7 @@ struct PaintedIn {
 // terrain section). Per document sample, RGBA8 in WaterDressing's layout so every reader keeps its
 // bytes' meaning: R the bed and G the shore, each the union of the ground table's rows whose class
 // carries that "wet" key, over the rules' fields at the sample (so a row added to the table is the
-// look's whole extension); B the depth in centimetres; A the wet line, 1 in the water and falling to
+// look's whole extension); B the depth in centimeters; A the wet line, 1 in the water and falling to
 // 0 over WET_LINE_M of its distance field (DW), and with the rise over the water's level.
 constexpr int WET_BED = 1;
 constexpr int WET_SHORE = 2;

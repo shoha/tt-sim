@@ -8,7 +8,7 @@ design history are in `docs/PERFORMANCE.md` "Ground clipmap".
 
 ## Model
 
-- **Levels.** Five fixed-density levels, L0 to L4 at 200, 100, 50, 25 and 12.5 texels per metre. Each is a
+- **Levels.** Five fixed-density levels, L0 to L4 at 200, 100, 50, 25 and 12.5 texels per meter. Each is a
   toroidal window of 2048 x 2048 texels (8 x 8 tiles of 256) in two RGBA8 textures: lit albedo with AO
   in alpha, then normal.xz and roughness. 32 MB a level; 160 MB with all five. The four strip viewports
   (3D, with depth and the renderer's buffers; `GroundClipmapStrips`) are half a window long and exist
@@ -18,7 +18,7 @@ design history are in `docs/PERFORMANCE.md` "Ground clipmap".
   48 MB for the map's life: 144, 176 and 208 MB). Making them again costs 2.7 to 4.3 ms of CPU and no
   frame-time step was seen. The coarsest level that spans the map (with a tile to spare) is static;
   finer ones follow the view's focus.
-- **Held levels.** From the finest the zoom needs (the screen's texels per metre) up to the top; a level
+- **Held levels.** From the finest the zoom needs (the screen's texels per meter) up to the top; a level
   stops being held 4 s after the view stops needing it. Zoom needs no rebake. The Ground detail setting
   (`GroundClipmapSetting`: 5, 4, 3 or Off) caps how many are held, dropping the sharpest first.
 - **Strips.** A window is written a column or row of tiles at a time, drawn in parts of `PART_TILES`

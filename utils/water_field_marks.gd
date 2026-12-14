@@ -12,7 +12,7 @@ extends RefCounted
 ##   The shader draws it as mid-depth water.
 ## - `bank` (0..1): the thin water a bank sheds, rising from 0 at the channel's edge to 1 over
 ##   BANK_SHARE_M beyond it (a function of the distance across the stroke, not of the grid). The
-##   shader fades the wash of such water where it is under a few centimetres.
+##   shader fades the wash of such water where it is under a few centimeters.
 ##
 ## Neither is read by the white at the water's edge. That white (the lap) is a function of
 ## `WaterField.shore` alone, the distance to the waterline of all the water together, so it needs

@@ -35,7 +35,7 @@ func _slope_derive(slope: float, kind: int) -> RefCounted:
 	return TerraCache.derive_for(terra, doc)
 
 
-## One river's reaches: {"lengths" (arc metres, downstream), "steps" (metres between them)}.
+## One river's reaches: {"lengths" (arc meters, downstream), "steps" (meters between them)}.
 static func _reaches(r: Dictionary) -> Dictionary:
 	var lv: PackedFloat32Array = r["level"]
 	var pts: PackedFloat32Array = r["pts"]
@@ -59,7 +59,7 @@ func test_uniform_slopes_step_rarely() -> void:
 		return
 	_uniform_slopes(TerraCore.RIVER)
 	# Card river-ship: the drawn river is the continuous profile, which has no reaches (its level
-	# follows the smoothed ground in small steps a few metres apart). Its grammar on the same slopes:
+	# follows the smoothed ground in small steps a few meters apart). Its grammar on the same slopes:
 	# no fall record up to 0.15, a level that never climbs, and no step of a fall's height. (On 0.30
 	# the drop over the fall window, 0.45 m, reaches the fall weight's floor FALL_W0_M: 56 light
 	# records along the line, measured at river-ship.)

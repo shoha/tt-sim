@@ -307,7 +307,7 @@ func test_water_dist_is_planned_and_evaluated_and_reads_the_cap_without_a_field(
 	assert_eq(_run([rule], bounds, _hills, _hill_height), base)
 
 
-func test_a_cell_with_curves_is_identical_alone_with_neighbours_and_in_the_whole_map() -> void:
+func test_a_cell_with_curves_is_identical_alone_with_neighbors_and_in_the_whole_map() -> void:
 	var curved: Array[Dictionary] = []
 	for rule in PaletteLibrary.species(ALPINE):
 		var copy := rule.duplicate(true)
@@ -321,15 +321,15 @@ func test_a_cell_with_curves_is_identical_alone_with_neighbours_and_in_the_whole
 	var bounds := _square(15.0)
 	var cell := Vector2i(0, 0)
 	var alone: Array[Vector2i] = [cell]
-	var neighbours: Array[Vector2i] = []
+	var neighbors: Array[Vector2i] = []
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			neighbours.append(cell + Vector2i(dx, dz))
+			neighbors.append(cell + Vector2i(dx, dz))
 	var runs := []
-	for cells: Array[Vector2i] in [alone, neighbours, ScatterGenerator.cells_in_bounds(bounds)]:
+	for cells: Array[Vector2i] in [alone, neighbors, ScatterGenerator.cells_in_bounds(bounds)]:
 		runs.append(_in_cell(_run(curved, bounds, _hills, _hill_height, _hill_wet, cells), cell))
 	assert_gt(runs[0].size(), 3, "the cell holds several species")
-	assert_eq(runs[1], runs[0], "with its neighbours")
+	assert_eq(runs[1], runs[0], "with its neighbors")
 	assert_eq(runs[2], runs[0], "inside the whole map")
 
 
@@ -393,7 +393,7 @@ func test_on_a_document_the_curve_multiplies_the_ground_rules_and_the_wet_field_
 	var doc := _ramp_document()
 	var base_rule := _species("herb", {"density_per_m2": 6.0})
 	var rule := _species("herb", {"density_per_m2": 6.0})
-	# The ground rises 0.5 m per metre: 26.57 degrees, so the curve answers 1 - 6.57 / 20.
+	# The ground rises 0.5 m per meter: 26.57 degrees, so the curve answers 1 - 6.57 / 20.
 	rule["response"] = {"slope": [[0, 1], [20, 1], [40, 0]]}
 	var base := _document_rows(doc, base_rule)
 	var curved := _document_rows(doc, rule)

@@ -79,7 +79,7 @@ func test_a_door_is_drawn_lit_with_its_own_paint() -> void:
 
 
 func test_a_doors_paint_is_kept() -> void:
-	# StructurePaint leaves a door's colours as procgen painted them (a wall would be repainted).
+	# StructurePaint leaves a door's colors as procgen painted them (a wall would be repainted).
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.UP, Vector3.RIGHT])

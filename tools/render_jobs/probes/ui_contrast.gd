@@ -187,7 +187,7 @@ static func _measures(lums: Array[float], bg: float) -> Dictionary:
 
 
 ## The farthest-from-`bg` mean of every 2x2 block of `r` (linear luminance): a stroke a full two
-## pixels wide somewhere keeps its colour, a 1.5 px hairline or an aliased one is averaged toward
+## pixels wide somewhere keeps its color, a 1.5 px hairline or an aliased one is averaged toward
 ## the background. The icon's weight measure.
 static func _box_peak(img: Image, r: Rect2i, bg: float) -> float:
 	var ri := r.intersection(Rect2i(Vector2i.ZERO, img.get_size()))

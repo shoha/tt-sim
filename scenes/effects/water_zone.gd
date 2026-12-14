@@ -63,13 +63,13 @@ static func create_for_mesh(mesh_node: MeshInstance3D) -> WaterZone:
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(aabb.size.x, slab_height, aabb.size.z)
 
-	var centre := aabb.position + aabb.size / 2.0
+	var center := aabb.position + aabb.size / 2.0
 	var surface_y := aabb.position.y + aabb.size.y
 	var collision_shape := CollisionShape3D.new()
 	collision_shape.name = "CollisionShape3D"
 	collision_shape.shape = shape
 	collision_shape.position = Vector3(
-		centre.x, surface_y + SURFACE_MARGIN - slab_height / 2.0, centre.z
+		center.x, surface_y + SURFACE_MARGIN - slab_height / 2.0, center.z
 	)
 	zone.add_child(collision_shape)
 
@@ -110,9 +110,9 @@ static func create_for_footprint(
 		var collision_shape := CollisionShape3D.new()
 		collision_shape.name = "Tile%d" % zone.get_child_count()
 		collision_shape.shape = shape
-		var centre := tile.get_center()
+		var center := tile.get_center()
 		collision_shape.position = Vector3(
-			centre.x, rise + SURFACE_MARGIN - slab_height / 2.0, centre.y
+			center.x, rise + SURFACE_MARGIN - slab_height / 2.0, center.y
 		)
 		zone.add_child(collision_shape)
 	return zone

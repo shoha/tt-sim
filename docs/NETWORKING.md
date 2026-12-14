@@ -710,7 +710,7 @@ level folder as asset id, and a variant id naming the file.
   stalled at 21 of 394 chunks with the host reporting "Finished sending". Resume keeps
   the chunks already received when the file is unchanged.
 - **Send rate.** `SteamNetConfig.apply_defaults()` (`utils/steam_net_config.gd`) runs right
-  after Steam initialises and sets the global SendRateMin to 1 MB/s and SendRateMax to
+  after Steam initializes and sets the global SendRateMin to 1 MB/s and SendRateMax to
   4 MB/s, per connection. SendRateMin is the setting that counts: raising only the max
   changed nothing, and Steam sends at the min whatever the real uplink carries. Because
   the rate is per connection and Steam has no one-to-many send, the one-peer-at-a-time
@@ -752,7 +752,7 @@ file; `docs/systems/library.md` "Multiplayer"):
 |---------|-----------|---------|
 | `_rpc_library_quote(request_id, request)` | client -> host | library id, the version and hash the map names, the used asset, biome and surface ids (only the MISSING ones when the client keeps an earlier download of this collection, plus `held_surfaces`, the surfaces it already holds), the libraries the client has (`have`) |
 | `_rpc_library_quote_reply(request_id, reply)` | host -> client | the quote (per library: name, version, author, `hash` (the library's source hash), asset count, files, bytes) or a refusal `{ok: false, code, error}` |
-| pack `_library_parts`, asset id = request number | client -> host through `AssetStreamer` | the same chunked, windowed, resumable and cancellable stream as a map file; the host builds the bundle (`LibraryTransfer.build_bundle`) from the request it quoted |
+| pack `_library_parts`, asset id = request number | client -> host through `AssetStreamer` | the same chunked, windowed, resumable and cancelable stream as a map file; the host builds the bundle (`LibraryTransfer.build_bundle`) from the request it quoted |
 | `_rpc_library_hint(hint)` | host -> clients | a request skeleton for a library the table's map started using (a live edit) |
 
 - **Version gate.** Every peer runs the host's exact game version (the same-version gate), so
@@ -1235,7 +1235,7 @@ on every peer on 2026-10-10 with the card's path; the launcher flagged only anot
   Ctrl stroke putting part of it out and a sculpt lower are strokes of GameMap's play brush
   armed by `PlayEvents.pick` and driven over the board, a forest fall, a bridge collapse and
   Start a fire are terrain events (`TerrainEvents.start`: the event travels, both boards play
-  it, then its labelled op; the fire's centre moves onto the nearest tree within 6 m of its
+  it, then its labeled op; the fire's center moves onto the nearest tree within 6 m of its
   spot, since the level's forest has none within its radius there), and the undo of the
   lower (a height op's before side) is `PlayEvents.undo`, Ctrl+Z's path. client's
   `MapFingerprint` (its fire key included), flame count and fire digest
@@ -1253,7 +1253,7 @@ on every peer on 2026-10-10 with the card's path; the launcher flagged only anot
   counts below are the old placement's). Passed on 2026-10-16 in about 31.6 s on the host (Scout 0.035 m before the
   raise, 0.294 m after on every peer; Hero 0.628 m; 71 flames after the lay, 34 after the
   put-out, on every peer; client events_played 3; no shipped file changed). Before that day's
-  fix to the fire's centre the run failed at Start a fire ("Only a forest burns"), on the base
+  fix to the fire's center the run failed at Start a fire ("Only a forest burns"), on the base
   commit too. With `--windowed=client` the client films its board once the Fire lay has
   landed (`client_fire.png`, half size, in the logs folder): on 2026-10-16 it showed the flames
   on a bare ash patch with two charred snags where the host painted.
@@ -1444,7 +1444,7 @@ func set_out() -> int                     # once the next map has loaded
 func restore_grants(session_id: String, peer_id: int) -> int   # from admit_peer()
 func revoke_all(network_id: String) -> void                    # the GM's Revoke control
 static func members_of(states: Dictionary, grants: Dictionary) -> Array[Dictionary]
-static func landing_spots(centre: Vector3, count: int, spacing := SPACING_M) -> Array[Vector3]
+static func landing_spots(center: Vector3, count: int, spacing := SPACING_M) -> Array[Vector3]
 static func landing_point(level: LevelData, game_map: GameMap) -> Vector3   # spawn point, else camera
 ```
 
@@ -1624,7 +1624,7 @@ joiner included, ends with the same map. The ops and their checks are
   Clients take the host's positions and never re-ground on their own.
 - **Terrain events** (a bridge collapsing, a forest falling, a fire; `TerrainEvents`, a child
   of the service). An event is not document state: the host sends its few parameters
-  (`TerrainEvent` VERSION 2, a 32-byte header: version, kind, crossing id, table key, centre,
+  (`TerrainEvent` VERSION 2, a 32-byte header: version, kind, crossing id, table key, center,
   radius, duration, lead, seed; a fire along a path, Start a fire's Path shape, puts its point
   count n in the crossing id's u16 and n x/z f32 pairs after the header, 32 + 8n bytes, at most
   544 for 64 points; a circle is n = 0, 32 bytes) with

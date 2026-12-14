@@ -51,7 +51,7 @@ func _on_panel_ready() -> void:
 	grid.name = "Grid"
 	grid.columns = COLUMNS
 	grid.with_menu = true
-	grid.make_caption = "A pose, a face, colours"
+	grid.make_caption = "A pose, a face, colors"
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	grid.avatar_pressed.connect(edit)
 	grid.make_pressed.connect(make)

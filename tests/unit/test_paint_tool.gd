@@ -109,7 +109,7 @@ func test_a_surface_past_the_limit_is_refused_until_one_is_erased_completely() -
 func test_a_fully_erased_middle_slot_is_reused() -> void:
 	_fill_slots()
 	# Erase around the third surface's patch (x = -4), long enough to clear it; its
-	# neighbours reach further out and keep some paint.
+	# neighbors reach further out and keep some paint.
 	var erase := SurfaceStroke.begin(_doc, "", true)
 	erase.dab(Vector2(-4, -6), Vector2(-4, -4), 3.0, 8.0)
 	erase.finish()
@@ -273,7 +273,7 @@ func test_paint_and_erase_strokes_undo_and_redo_exactly() -> void:
 	assert_false(terrain.ground_layers().is_empty(), "the ground drew the paint")
 
 
-func test_a_cancelled_paint_stroke_leaves_no_trace() -> void:
+func test_a_canceled_paint_stroke_leaves_no_trace() -> void:
 	var editor := _editor()
 	var before := _snapshot()
 	assert_true(editor.begin_surface_stroke("flagstone", false))
@@ -567,6 +567,6 @@ func test_built_paint_clears_plants_under_it_but_not_beside_it() -> void:
 	var base := DENSITY / 255.0
 	assert_eq(fields.density_at.call(Vector2(-7.0, 0.0)), 0.0, "on the track")
 	assert_eq(fields.rock_density_at.call(Vector2(-7.0, 0.0)), 0.0, "rocks too")
-	# A tree whose trunk stands a metre past the painted edge (beyond the 0.3 m edge warp
+	# A tree whose trunk stands a meter past the painted edge (beyond the 0.3 m edge warp
 	# and the partial-paint noise) is untouched.
 	assert_almost_eq(fields.density_at.call(Vector2(-7.0, 2.2)), base, 1e-6, "beside it")

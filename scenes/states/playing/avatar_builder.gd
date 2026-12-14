@@ -5,7 +5,7 @@ extends AnimatedCanvasLayerPanel
 ## section 10 "Recipe") by clicking, with the figure updating at once. A turntable preview
 ## of the figure stands on the left (AvatarBuilderPreview); a rail picks one calm pane at a
 ## time: Pose (the player's own figure as a silhouette in each stance, AvatarStanceTiles),
-## Face (the sheet's actual eye, brow, mouth and mark cells), Colours (swatches from the
+## Face (the sheet's actual eye, brow, mouth and mark cells), Colors (swatches from the
 ## kit's curated sets, one row per palette slot the chosen parts use), Shape (a slider per
 ## proportion control: height, build, head and the five body attributes, SHAPE_ROWS) and,
 ## once a slot has more than one part, Parts (thumbnails). "Surprise me" draws
@@ -20,7 +20,7 @@ extends AnimatedCanvasLayerPanel
 ## Every confirm in a game also offers to keep the avatar in the library (AvatarSaveChoice,
 ## on by default; for an avatar placed from the library, update it or save a new one); the
 ## library's id rides on the token as the local `avatar_library_id` meta.
-## Proportion drags are quantised to AvatarSurprise.STEP and
+## Proportion drags are quantized to AvatarSurprise.STEP and
 ## applied at most once a frame (a never-seen shape costs about 1.6 ms); the stance
 ## silhouettes follow a shape change after a short pause.
 ##
@@ -37,14 +37,14 @@ signal edit_confirmed(
 	original_name: String,
 	token_name: String
 )
-signal cancelled
+signal canceled
 ## The avatar was written to the library (after a confirm that saved it).
 signal library_saved(entry: Dictionary)
 
 const SCENE_PATH := "res://scenes/states/playing/avatar_builder.tscn"
 ## What the builder does, in one wording: its header's subtitle, the Add token browser's
 ## caption under Make an avatar and the roster's Make an avatar card.
-const SUBTITLE := "Pick a pose, a face, colours and a shape; the figure follows every pick."
+const SUBTITLE := "Pick a pose, a face, colors and a shape; the figure follows every pick."
 ## The confirm when the avatar goes straight onto the board (W5: the table, not the board).
 const PLACE_LABEL := "Place on the table"
 ## The token meta naming the library avatar a placed avatar came from (local only).
@@ -53,11 +53,11 @@ const LIBRARY_META := &"avatar_library_id"
 const PANES := [
 	[&"pose", "walk", "Pose"],
 	[&"face", "mood-smile", "Face"],
-	[&"colours", "palette", "Colours"],
+	[&"colors", "palette", "Colors"],
 	[&"shape", "adjustments", "Shape"],
 	[&"parts", "shirt", "Parts"],
 ]
-const COLOUR_LABELS := {
+const COLOR_LABELS := {
 	"skin": "Skin",
 	"hair": "Hair",
 	"eyes": "Eyes",
@@ -256,7 +256,7 @@ func _on_panel_ready() -> void:
 			token_name = String(AvatarPresets.PRESETS[index].name)
 	recipe = AvatarRecipe.normalized(recipe)
 	# A recipe from another client may lack a section; the picks write into them.
-	for key in ["parts", "colours", "face", "proportions"]:
+	for key in ["parts", "colors", "face", "proportions"]:
 		if not recipe.get(key) is Dictionary:
 			recipe[key] = {}
 	_original = recipe.duplicate(true)
@@ -442,9 +442,9 @@ func pick_face(kind: String, index: int) -> void:
 	_apply(next)
 
 
-func pick_colour(slot: String, index: int) -> void:
+func pick_color(slot: String, index: int) -> void:
 	var next := recipe.duplicate(true)
-	next["colours"][slot] = index
+	next["colors"][slot] = index
 	_apply(next)
 
 
@@ -461,7 +461,7 @@ func pick_part(slot: String, part_id: String) -> void:
 	_apply(next)
 
 
-## Queues a proportion value; the figure takes it on the next frame (quantised).
+## Queues a proportion value; the figure takes it on the next frame (quantized).
 func set_proportion(control: String, value: float) -> void:
 	_pending[control] = value
 
@@ -531,7 +531,7 @@ func cancel() -> void:
 	_closing = true
 	if token != null and is_instance_valid(token) and recipe != _original:
 		AvatarTokenFactory.set_recipe(token, _original)
-	cancelled.emit()
+	canceled.emit()
 	AudioManager.play(&"cancel")
 	animate_out()
 
@@ -568,9 +568,9 @@ func _sync_controls() -> void:
 	_paint_face_icons()
 	for kind in _face_rows:
 		(_face_rows[kind] as TileRow).select(StringName(str(int(face.get(kind, 0)))))
-	var colours: Dictionary = recipe.get("colours", {})
+	var colors: Dictionary = recipe.get("colors", {})
 	for slot in _swatch_rows:
-		(_swatch_rows[slot] as AvatarSwatchRow).select(int(colours.get(slot, 0)))
+		(_swatch_rows[slot] as AvatarSwatchRow).select(int(colors.get(slot, 0)))
 	var values: Dictionary = recipe.get("proportions", {})
 	for control in _shape_rows:
 		(_shape_rows[control] as PropertyRow).set_value_no_signal(float(values.get(control, 0.5)))
@@ -579,7 +579,7 @@ func _sync_controls() -> void:
 		# An empty or null optional slot selects its "None" tile (id "").
 		var worn: Variant = parts.get(slot)
 		(_part_rows[slot] as TileRow).select(StringName(String(worn) if worn is String else ""))
-	_refresh_colour_fields()
+	_refresh_color_fields()
 
 
 ## Palette slots the chosen parts paint, plus skin and eyes (the face), which always show.
@@ -595,7 +595,7 @@ func _used_slots() -> Dictionary:
 	return used
 
 
-func _refresh_colour_fields() -> void:
+func _refresh_color_fields() -> void:
 	var used := _used_slots()
 	for slot in _swatch_fields:
 		(_swatch_fields[slot] as Control).visible = used.has(slot)
@@ -614,11 +614,11 @@ func _on_rail_selected(id: StringName) -> void:
 
 
 ## Repaints the face tiles for the recipe's skin and face while the Face pane shows (a
-## repaint of every tile costs a few milliseconds, so a skin pick on the Colours pane leaves
+## repaint of every tile costs a few milliseconds, so a skin pick on the Colors pane leaves
 ## it for the moment the Face pane opens).
 func _paint_face_icons() -> void:
 	if _face_icons != null and _rail != null and _rail.selected == &"face":
-		_face_icons.update(AvatarFaceIcons.skin_colour(_kit, recipe), recipe.get("face", {}))
+		_face_icons.update(AvatarFaceIcons.skin_color(_kit, recipe), recipe.get("face", {}))
 
 
 # --- panes -------------------------------------------------------------------------------------
@@ -643,7 +643,7 @@ func _build_panes() -> void:
 		_rail.add_item(id, entry[1], entry[2])
 	_stack.add_pane(&"pose", _pose_pane())
 	_stack.add_pane(&"face", _face_pane())
-	_stack.add_pane(&"colours", _colours_pane())
+	_stack.add_pane(&"colors", _colors_pane())
 	_stack.add_pane(&"shape", _shape_pane())
 	if has_parts:
 		_stack.add_pane(&"parts", _parts_pane())
@@ -701,7 +701,7 @@ func _face_pane() -> Control:
 	var sheet: Dictionary = _kit.manifest.get("face_sheet", {})
 	var names: Dictionary = sheet.get("names", {})
 	_face_icons = AvatarFaceIcons.create(
-		_kit, AvatarFaceIcons.skin_colour(_kit, recipe), recipe.get("face", {})
+		_kit, AvatarFaceIcons.skin_color(_kit, recipe), recipe.get("face", {})
 	)
 	var icons := _face_icons.textures
 	var counts := _kit.face_counts()
@@ -729,9 +729,9 @@ func _face_pane() -> Control:
 	return pane
 
 
-func _colours_pane() -> Control:
-	var pane := _pane("Colours", &"colours", "Another set of colours")
-	var sets: Dictionary = _kit.manifest.get("colour_sets", {})
+func _colors_pane() -> Control:
+	var pane := _pane("Colors", &"colors", "Another set of colors")
+	var sets: Dictionary = _kit.manifest.get("color_sets", {})
 	for slot in AvatarPalette.SLOTS:
 		var triples: Array = sets.get(AvatarPalette.SET_FOR_SLOT[slot], [])
 		if triples.is_empty():
@@ -739,11 +739,11 @@ func _colours_pane() -> Control:
 		var field := VBoxContainer.new()
 		field.name = slot.capitalize() + "Field"
 		field.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		field.add_child(_caption(COLOUR_LABELS.get(slot, slot.capitalize())))
+		field.add_child(_caption(COLOR_LABELS.get(slot, slot.capitalize())))
 		var swatches := AvatarSwatchRow.new()
 		swatches.name = "Swatches"
 		swatches.build(triples)
-		swatches.picked.connect(func(index: int) -> void: pick_colour(slot, index))
+		swatches.picked.connect(func(index: int) -> void: pick_color(slot, index))
 		field.add_child(swatches)
 		pane.add_child(field)
 		_swatch_rows[slot] = swatches

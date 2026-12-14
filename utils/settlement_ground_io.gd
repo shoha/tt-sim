@@ -3,7 +3,7 @@ extends RefCounted
 
 ## The ground strokes a Dress laid, as the settlement record keeps them (`Settlement.ground`,
 ## villages3): one dictionary per capsule {"surface": palette surface id, "from": Vector2,
-## "to": Vector2, "radius": metres, "seconds": exposure}, in paint order. The record keeps them so
+## "to": Vector2, "radius": meters, "seconds": exposure}, in paint order. The record keeps them so
 ## Clear and a re-dress can take back exactly that paint (SettlementUnpaint) and leave ground the
 ## author painted. Positions, radii and exposures are held to a hundredth (snapped_stroke), the
 ## host paints with the snapped values and a peer reads the same ones, so the list round trips

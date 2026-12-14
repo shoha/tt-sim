@@ -191,7 +191,7 @@ func test_a_river_ending_in_a_river_joins_it_at_its_level() -> void:
 	)
 	assert_eq(WaterGeometry.level_at(doc, junction, last.id), main.level_m, "in the main river")
 	assert_almost_eq(last.level_m, main.level_m, 1e-4, "the reach that meets it is at its level")
-	# No dry lip: the tributary is wet all the way down its last metres into the river.
+	# No dry lip: the tributary is wet all the way down its last meters into the river.
 	var levels := WaterGeometry.levels(doc)
 	for k in 8:
 		var p := Vector2(0, junction.y + 0.25 * k)
@@ -618,7 +618,7 @@ func _tier_fall_edited(history: AuthoringHistory = null) -> Array:
 	return [doc, editor, falls[0] if not falls.is_empty() else {}]
 
 
-## The cascade (draped sheet) samples of `doc` within `reach` metres of `at`.
+## The cascade (draped sheet) samples of `doc` within `reach` meters of `at`.
 func _sheets_near(doc: MapDocument, at: Vector2, reach: float) -> int:
 	var count := 0
 	var columns := doc.samples_x()

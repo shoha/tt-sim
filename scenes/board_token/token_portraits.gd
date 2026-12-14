@@ -5,7 +5,7 @@ extends Node
 ## a single atlas texture so every pin is drawn with one material and one draw call.
 ##
 ## The atlas is GRID x GRID cells of CELL_PX pixels (1024 px square, 256 pictures); a picture is
-## PICTURE_PX square, premultiplied, centred in its cell with a transparent gutter. A picture
+## PICTURE_PX square, premultiplied, centered in its cell with a transparent gutter. A picture
 ## comes from the first of these that exists, by the token's identity (identity_key), and is
 ## made once and kept:
 ## - an avatar: AvatarThumbnails' picture of its recipe (the figure on the builder's stage),
@@ -19,7 +19,7 @@ extends Node
 ## Jobs run one a frame from a queue (the cheap icon decodes a few a frame inside a time budget,
 ## the draws one at a time), so a map full of tokens never hitches. A token whose picture is not
 ## ready, failed (no renderer in a headless run, a missing file) or did not fit in the atlas has
-## cell_of() -1, and its pin shows the plain disc in the token's colour.
+## cell_of() -1, and its pin shows the plain disc in the token's color.
 ##
 ## The node is local: nothing here is saved or synced.
 
@@ -119,18 +119,18 @@ static func portrait_rect(content: Rect2i, size: Vector2i) -> Rect2i:
 	var width := content.size.x
 	var height := content.size.y
 	var side := 0
-	var centre_y := 0
+	var center_y := 0
 	if float(height) > TALL_RATIO * float(width):
 		side = roundi(float(height) * HEAD_FRACTION)
-		centre_y = content.position.y + side / 2 - roundi(side * 0.06)
+		center_y = content.position.y + side / 2 - roundi(side * 0.06)
 	else:
 		side = roundi(float(maxi(width, height)) * WHOLE_AIR)
-		centre_y = content.position.y + height / 2
+		center_y = content.position.y + height / 2
 	side = clampi(side, 1, mini(size.x, size.y))
-	var centre_x := content.position.x + width / 2
+	var center_x := content.position.x + width / 2
 	return Rect2i(
-		clampi(centre_x - side / 2, 0, size.x - side),
-		clampi(centre_y - side / 2, 0, size.y - side),
+		clampi(center_x - side / 2, 0, size.x - side),
+		clampi(center_y - side / 2, 0, size.y - side),
 		side,
 		side
 	)
@@ -296,7 +296,7 @@ func _draw_model(key: String, token: BoardToken) -> void:
 	_busy = false
 
 
-## Centres `camera` on `box` (in the holder's space) and sizes its view to hold it.
+## Centers `camera` on `box` (in the holder's space) and sizes its view to hold it.
 static func _fit(camera: Camera3D, holder: Transform3D, box: AABB) -> void:
 	camera.basis = Basis.from_euler(Vector3(-PITCH_RAD, AZIMUTH_RAD, 0.0))
 	var low := Vector2(INF, INF)

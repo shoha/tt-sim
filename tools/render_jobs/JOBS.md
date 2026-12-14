@@ -1,4 +1,4 @@
-# Render jobs catalogue
+# Render jobs catalog
 
 Every job in `jobs/`: what it builds and captures, roughly how long a full build run takes,
 and which test levels it keeps. How to run one, the flags and the build / look loop are in
@@ -90,7 +90,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   strokes through the real tool on a new 150 ft temperate forest map (a raised hill, a tier
   from the ground, a second tier from its top, the first tier extended from its edge, a
   sunken tier with Ctrl, a Shift-smoothed ramp, a flatten), with hover captures of the Tier
-  readout, a capture mid-stroke, height profiles, a cancelled stroke and undo / redo checked
+  readout, a capture mid-stroke, height profiles, a canceled stroke and undo / redo checked
   by profile; then the same strokes on a rocky badlands map with the grid on (G). Frame
   times per stroke (`record`). 19 captures and `INDEX.md`.
 - `jobs/paint_look.json`: the Paint tool look pass (P3-6, about 3 minutes): a new 150 ft
@@ -107,7 +107,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   new 200 ft grassland meadow at seed 1234, a dirt road (`dirt_road_packed`, radius 1.3)
   painted across it, canopy fade off, the brush cursor and the tool rail (`hide_ui`) hidden;
   captures at home zoom and at zoom 10 on
-  the road (the zoom pinned to the screen centre, so runs frame alike). Run it with `--out`
+  the road (the zoom pinned to the screen center, so runs frame alike). Run it with `--out`
   before and after a ground-role change and compare. Saves no level.
 - `jobs/phase3_judgment_set.json`: the phase 3 judgment set (P3-7, about 7 minutes): for
   temperate forest, alpine meadow, rocky badlands and grassland meadow, a new 150 ft map
@@ -120,7 +120,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   last were dropped on 2026-10-12).
 - `jobs/rocks_survive.json`: rocks survive terrain changes (P3-7, about 80 s): on new 150 ft
   alpine meadow and rocky badlands maps, a Tier stroke through the densest boulder field near
-  the centre (before, still pressed, after, close up), on alpine a Flatten back over the new
+  the center (before, still pressed, after, close up), on alpine a Flatten back over the new
   face, and a gentle Raise hill under another group of rocks, with `rocks.gd` checks (kept
   rocks, floating, tilt, twins) after each. 16 captures and `INDEX.md`.
   `jobs/rocks_survey.json` (about 12 s) runs `rocks.gd survey` on both maps to pick the spots.
@@ -153,7 +153,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
 - `jobs/water_tool.json`: the Water tool look pass (P4-4, about 4.5 minutes): for grassland
   meadow, rocky badlands and temperate forest, a new 150 ft map tilted 2 %, then human-speed
   Water strokes through the real tool: a winding waist-deep river (captured still pressed:
-  the ribbon), a cancelled stroke, an ankle stream joining it, a deep pool, a pond in two
+  the ribbon), a canceled stroke, an ankle stream joining it, a deep pool, a pond in two
   strokes; home view, zoom 9 on the confluence, the river's head, the pool and the pond, the
   grid, an erase with Ctrl (held, done, undone), then the level saved as `_p44_<biome>` and
   played with tokens wading and floating; frame times around each release (`record`). The
@@ -487,7 +487,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   scatter around the oak differs between builds, so when none of the listed sunny points is
   in sun `pair` searches rings around the shaded token (toward the screen's sides) for one,
   and the camera steps find their tokens by name (`look` `name` / `names`, with the pond's
-  centre as `at` should a token be missing) rather than by spawn order.
+  center as `at` should a token be missing) rather than by spawn order.
   Captures at home, close (4.5 m) on the pair, the pair with the sunny one hidden from
   players, and zoom 5 on each pond; `report` logs capsules, shade, the submerged cue;
   `timing` (`for: "timing"`) logs spawn and shade-ray medians
@@ -498,7 +498,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
 - `jobs/avatar_builder_look.json`: the avatar builder (the builder polish card, about 35 s
   to build, 30 s to look): a new 100 ft bare-ground map saved as `_avatartoken_builder` and
   played; `probes/avatar_builder.gd` resizes the window to 1438x1221, opens the builder on
-  a preset and captures the Pose, Face (the zoomed portrait), Colours, Parts and Shape (the
+  a preset and captures the Pose, Face (the zoomed portrait), Colors, Parts and Shape (the
   proportion sliders, the five body attributes among them) panes, `report`
   logs the panel, preview and pane sizes, the preview's measured bounds and view and the
   stance tiles, `timing` (`for: "builder_timing"`) logs preview and face-tile repaint
@@ -515,7 +515,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   the title as first opened (the rail underline), on Graphics with its Advanced `Foldout`
   closed and open (the chevron), then a bare 100 ft map saved as `_u1_ui_hud` and played
   (the input hint bar). `probes/ui_primitives.gd report` logs the underline against the
-  selected item's centre, the chevron's rect against its title and the hint bar's rect
+  selected item's center, the chevron's rect against its title and the hint bar's rect
   against the window. The job deletes `_u1_ui_hud` at the end (`cleanup`). First, the UI mix's
   primitives gallery (card 2, about 24 s alone with `--only "gallery_*"`; `--full` for 1:1
   pixels): `probes/ui_gallery.gd` covers the window with every primitive in every state (rest,
@@ -534,10 +534,10 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   card 3). Since card 3 the Settings captures show the mix's sheet (`Display` for the old
   `Graphics`; the six sections, one card per setting, the footer of More below, Reset this
   section and Done).
-- `jobs/licences_look.json`: the Licences page (about 25 s), at 1600x900: Settings on About, the
+- `jobs/licenses_look.json`: the Licenses page (about 25 s), at 1600x900: Settings on About, the
   page as opened, the Core library (credit line), Tabler Icons with the notice pane focused,
   the engine's own notice and the engine components list scrolled
-  (`probes/licences.gd`: `about`, `open`, `select`, `scroll`, `focus_text`, `report`, `close`).
+  (`probes/licenses.gd`: `about`, `open`, `select`, `scroll`, `focus_text`, `report`, `close`).
   No level is made.
 - `jobs/play_together.json`: the title's Play together card and Resume (50 captures, about 60
   s), over a staged library and staged saved sessions (`probes/ui_play_together.gd`; nothing
@@ -652,16 +652,16 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   `_gm_events_spectacle` (`events_pane.gd save`) and plays it; `--saved` loads it in play.
   Its probe (`probes/terrain_events.gd`: look, fire, advance, free, abort, arm, hover,
   report, and `burn {view}`, card F4b-5's debug views of the fire's scorch noise: 1 the specks,
-  smoulder and band breaks as RGB, 2 the metres behind the front as bands, the hottest patches
+  smoulder and band breaks as RGB, 2 the meters behind the front as bands, the hottest patches
   and the ash, 0 back) fires each event on the GM's side with the TerrainEvents clock held, so the
   filmstrips step it to
   exact times: the bridge at zoom 11 with the camera turned 56 deg (`look` `yaw`) to look west
   up the river, so no crown stands in front of it (`collapse_0_before`, then 0.3, 0.7, 1.1,
   1.6 and 2.1 s: `collapse_1_shudder` to `collapse_5_settle`; at 1.6 s also `collapse_4_gm`,
-  the play angle with the bridge at the screen centre under the canopy fade, as a GM sees it)
+  the play angle with the bridge at the screen center under the canopy fade, as a GM sees it)
   and, the clock freed, the river open with the toast and its Undo (`collapse_6_after`).
-  `look` sets the zoom at once and centres the point exactly (an eased zoom drifted toward the
-  cursor and left the bridge 2 m off centre). Then the densest stand within 18 m of the
+  `look` sets the zoom at once and centers the point exactly (an eased zoom drifted toward the
+  cursor and left the bridge 2 m off center). Then the densest stand within 18 m of the
   bridge at zoom 16 (`fall_0_before`, then 0.45, 0.95, 1.45, 1.95 and 2.45 s: `fall_1_tip` to
   `fall_5_clear`, and `fall_6_after`); at 1.45 s also `fall_3_nofade`, the canopy fade off (`close_zoom.gd
   fade`), an A/B in which the fallen crowns must match `fall_3_down`. The fire (card
@@ -694,7 +694,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   scratch-installed, never committed), with no look probe: grassland seed 1234 at home, zoom
   26, the grass alone and with round 20's road (`dirt_road_packed_r5`, radius 1.2), grassland
   seed 2, savanna at home and zoom 26, birch woodland at home; canopy fade off
-  (`close_zoom.gd fade`), cursor hidden and mouse centred as round 20. Its probe
+  (`close_zoom.gd fade`), cursor hidden and mouse centered as round 20. Its probe
   (`probes/ground_parity.gd`) sets no look: `nocursor`, `only` / `all` (scatter visibility),
   `freeze` / `thaw` (the shader clock held at TIME under 1e-6 through a tiny time rollover,
   so swaying blades and the lo-fi grain take the same pose in every run), `save` / `cleanup`
@@ -708,7 +708,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   failed run). About 120 s with `--full`. `ground_parity.gd uniforms` (`ref`: a round 20 job,
   `index`: its `field` step) logs the bake's and the grass's uniforms that differ from round
   20's, the ground's slot vectors and tables, and can save the bake texture.
-  `probes/parity_diff.gd` (standalone, a manifest of pairs) prints mean colour, the darkest
+  `probes/parity_diff.gd` (standalone, a manifest of pairs) prints mean color, the darkest
   and brightest tenth, the pixels over 2/255 and whether they sit on scatter or ground, and
   writes the diff images.
 - `jobs/ground_install.json` and `jobs/ground_install_levels.json`: the ground ship's install
@@ -774,7 +774,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   pixels, so exactness is read off the scatter-hidden `_sub` captures (the `_bare` job). Timing:
   two 3 m dabs on the grassland level (badlands, then grassland back) with the stamp materials
   kept, then the level reopened and the same two with them dropped before each stroke
-  (`stamps_fresh`, the old behaviour), each in a `record` window with the bake's MD5 after it;
+  (`stamps_fresh`, the old behavior), each in a `record` window with the bake's MD5 after it;
   then grassland, taiga, grassland, taiga played, a `sweep` at home and zoom 26 of the new and the
   base include, with and without scatter, and the `ground_std` reference.
 - `jobs/firefeat_build.json`, `jobs/firefeat_look.json` and `jobs/firefeat_cleanup.json`:
@@ -784,7 +784,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   map and a shorter fourth, then a curved `blaze` line of radius 2 across the view; south of
   them an author-laid fire, a scrubbed blob and a curving line), saved as `_firefeat_look`
   (267 fires shown, the book ready). Look (rewritten by card fire-prod-c3; card F4b-1's look,
-  `_new` beside `_old` sheets with the smoke's colour probes and the lights' falloff diffs, is in
+  `_new` beside `_old` sheets with the smoke's color probes and the lights' falloff diffs, is in
   its history up to f4ac41b9): that level with the clock held for each capture (`fire_ab.gd
   hold`), under the probe's sun keys (`day` the level's own sky at 14:00, `night` outdoor_night
   at 23:00, `sunset` outdoor_sunset at 19:00): `day_z8` and `night_z8` (zoom 8 over the blaze),
@@ -821,7 +821,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   writes `sheet_renderers` into `firefeat_look_mobile`: Forward+ (firefeat_look's) | r6, then
   Mobile | Compatibility, complete after both runs. On 2026-10-18 Mobile matched Forward+ (the
   aura a little softer); Compatibility drew no flames, only the smoke and the lights' pools, on a
-  pale grey ground (the authored ground shader fails there on `textureGather`).
+  pale gray ground (the authored ground shader fails there on `textureGather`).
 - `jobs/firefeat_glow.json`: the game's glow on a map with no fire (card fire-prod-c5b;
   `probes/glow.gd`; about 90 s). Build: a 150 m temperate forest (seed 1234) with a river and a
   pond, saved as `_firefeat_glow`; look: `<sky>_<home|z8>` under the fire
@@ -848,7 +848,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   meadow into the forest: `line_drag` mid-drag (the ember ribbon, zoom 22), `laid_day_z22`
   (after `fire.gd profile`, which logs the mask along and across the laid line against
   `FireBrush.line_reach`), a Ctrl line held over part of it at zoom 8 with two put-out
-  interiors on the same drag (`erase_drag_a`, the ash plum-grey; `erase_drag_b`, the lake: an
+  interiors on the same drag (`erase_drag_a`, the ash plum-gray; `erase_drag_b`, the lake: an
   `eval` set `FireBrush.put_out_tint`, then a redraw; since card F5h the put-out has no
   interior and that property is gone, so the two frames match), and a second line held at night
   (`line_drag_night`) and under the sunset preset (`line_drag_dusk`), each dropped with Esc;
@@ -879,7 +879,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   each dropped with Esc; then a river carved along a second curve and the Blaze line laid, and
   at zoom 8 by day and night Ctrl held at rest and a Ctrl line held over the flames
   (`fire_put_out_rest_*`, `fire_put_out_*`) and across the river (`river_erase_rest_*`,
-  `river_erase_*`), each cancelled with Esc. Every frame carries a fire.gd label. Sheets:
+  `river_erase_*`), each canceled with Esc. Every frame carries a fire.gd label. Sheets:
   `sheet_one_look_R` and `sheet_one_look_E` (river | fire per row under each fill),
   `sheet_panes` (Water | Fire), and before | after
   sheets against `render_jobs/firefeat_line_tool_before_f5h` (a run of the job with `--out`
@@ -956,7 +956,7 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   reloads it to check the round trip; `report` logs the book's `problem()`, the file's size and
   the round trip. A scratch job's `reference` (another bake shader's path, such as the spike's
   own) is baked the same way and compared layer by layer: on 2026-10-17 all 3,932,160 bytes
-  equalled the spike's. It overwrites the shipped asset, so run it only to re-bake.
+  equaled the spike's. It overwrites the shipped asset, so run it only to re-bake.
 - `jobs/fire_perf_play.json`: the persistent fire's pinned performance pass (card F4b-2;
   docs/PERFORMANCE.md "Fire (F4): pinned performance pass"; `probes/fire_perf.gd`). Drop the
   pinned `override.cfg` in first (the job removes it at startup) and run on a quiet machine.
@@ -1027,13 +1027,13 @@ and which test levels it keeps. How to run one, the flags and the build / look l
   warm-up (`warm`) first (the host's case). `perf.gd author` logs each load. Since card
   fire-prod-c3 each line also gives the fire book's state with its load (threaded, request to
   landing) and upload (main thread) milliseconds: 66.9 and 4.2 ms on 2026-10-17. About 30 s.
-- `jobs/fire_shards.json`: debug views of the grey shards and straight-edged wedges on burnt
+- `jobs/fire_shards.json`: debug views of the gray shards and straight-edged wedges on burnt
   ground (card F4b-2; `probes/fire_shards.gd`) on `_firefeat_look` (build it with
   `firefeat_build` first) at the day zs view: everything, the ground alone (its chunks and
   skirt), with the fire's ground term off, with shadows off, with the screen-space effects off,
   and everything but the ground, tiled in `sheet_debug.png`; `chunks` logs the chunk meshes'
   formats and their largest UV-to-XZ gap. Then the ground alone with its shader's code swapped in
-  memory for debug views of its outputs (`debug`: 1 lit grey, 2 unlit, 3 the shading normal, 4
+  memory for debug views of its outputs (`debug`: 1 lit gray, 2 unlit, 3 the shading normal, 4
   the geometric normal, 5 the fire's char weight, 6 the sim fire bake's albedo tile as RGB (the
   char's weight, the dried band's mix and the scorch; card fire-prod-c4; F4b-5 read the static
   bake's first tile and F4b-2 the mask and the two rasters), 7 the
@@ -1060,26 +1060,26 @@ Timeouts are the jobs' own `timeout_s`, not measured run times.
 - `jobs/verify1_rim_perf.json` (timeout 1200 s, needs `_verify1_boreal_taiga` and `_verify1_temperate_forest`): `probes/verify1_rim_perf.gd` `perf` (poses, rounds, frames, settle) is the `eye_perf.gd` rig with the EyeRim visible versus hidden at three poses (edge, corner, inner), vsync off, medians, order rotated and reversed per round, drift from the orbit home pose; writes `<name>_report.txt`. Measured 2026-11-03 (indicative, drift up to 10 %): the rim costs 0.1 to 0.45 ms GPU when in frame at the edge or a corner (about 100 extra draw calls) and under 0.2 ms facing inward.
 - `jobs/verify1_village.json` (timeout 900 s, topic verify1, saves `_verify1_village`: a 250 ft meadow with two dressed streets): the Villages tool's Swap / Back / Remove pills on a picked street lamp (pinned or not, dragged off the street and along it) and a barrel; `probes/verify1_village.gd` (`list` prints pieces by settlement, home kind and rule; any other call logs the pills' visibility and rects under a `tag`). `jobs/verify1_villagesheet.json` (timeout 120 s): a contact sheet of the lamp captures. `jobs/verify1_hamlet.json` (timeout 300 s, needs `_verify1_village`): the eye on the hamlet at pitch 12 and -15, four captures and a sheet. `jobs/verify1_cleanup.json` (timeout 120 s): deletes `_verify1_` levels.
 
-- `jobs/eyepin_build.json` (timeout 1200 s, topic eyepin, saves `_eyepin_street`: the 250 ft hamlet, seed 1234, farming_hamlet street): builds the street map the eyepin jobs share and lists the bulky props (`probes/eyepin.gd` `scan @props`). `jobs/eyepin_markers.json` (timeout 600 s, needs `_eyepin_street`): `probes/eyepin.gd` `shoot` stands three avatars 13 to 29 m away and takes ahead / away / east frames, `*_before` (pins and arrows off) and `*_after` (shipped), plus `east_win720` in a 1280x720 window; `jobs/eyepin2_crowd.json` (timeout 600 s, needs `_eyepin_street`): five tokens in two directions for the arrow stacking, a hover frame and a click frame (the yaw before and after is logged); `jobs/eyepin2_savanna.json` (timeout 900 s, saves `_eyepin_savanna`): the same three rows on a savanna valley; `jobs/eyepin2_perf.json` (timeout 600 s, needs `_eyepin_street`): `eye_perf.gd` with `tokens` and the variant key `markers`, the numbers in PERFORMANCE.md "Eye token pins and arrows". `tools/eyepin_sheets.gd` (needs a window) builds the labelled contact sheets; `jobs/eyepin_cleanup.json` (timeout 60 s): deletes `_eyepin_` levels.
+- `jobs/eyepin_build.json` (timeout 1200 s, topic eyepin, saves `_eyepin_street`: the 250 ft hamlet, seed 1234, farming_hamlet street): builds the street map the eyepin jobs share and lists the bulky props (`probes/eyepin.gd` `scan @props`). `jobs/eyepin_markers.json` (timeout 600 s, needs `_eyepin_street`): `probes/eyepin.gd` `shoot` stands three avatars 13 to 29 m away and takes ahead / away / east frames, `*_before` (pins and arrows off) and `*_after` (shipped), plus `east_win720` in a 1280x720 window; `jobs/eyepin2_crowd.json` (timeout 600 s, needs `_eyepin_street`): five tokens in two directions for the arrow stacking, a hover frame and a click frame (the yaw before and after is logged); `jobs/eyepin2_savanna.json` (timeout 900 s, saves `_eyepin_savanna`): the same three rows on a savanna valley; `jobs/eyepin2_perf.json` (timeout 600 s, needs `_eyepin_street`): `eye_perf.gd` with `tokens` and the variant key `markers`, the numbers in PERFORMANCE.md "Eye token pins and arrows". `tools/eyepin_sheets.gd` (needs a window) builds the labeled contact sheets; `jobs/eyepin_cleanup.json` (timeout 60 s): deletes `_eyepin_` levels.
 
-- Performance audit, system stream (topic perfaudit, 2026-11; no captures, everything is `RJ|` log lines, so run with `--log-file <user folder>/x.log` and grep it, since the output hook filters and the shared `.godot/last_godot_output.txt` is overwritten by other runs). Probe `probes/perfaudit_system.gd` (actions `boot`, `census`, `frames`, `load`, `save`, `serve`, `cpu`, `window`, `soak`, `profiler`, `orphans`, `drop_caches`, `key`, `await`, `cleanup`; its header documents each and why `Performance.TIME_PROCESS` is not a per-frame number). Every job saves only `_perfaudit_sys_` levels and its last step removes them. `jobs/perfaudit_system.json` (timeout 1500 s): new flat maps at 100, 200 and 320 ft authored, saved and played twice each, census (RSS, VRAM by kind, objects, orphans, caches) after each, idle CPU windowed, minimised and at the title. `jobs/perfaudit_system_window.json` (timeout 900 s, a real window): the first authoring open of a 200 ft valley, the first 30 s of play (hitch frames with pipeline compiles), census with the texture table, minimised CPU. `jobs/perfaudit_system_hot.json` (timeout 600 s): the GDScript profiler over a play load and 6 s of idle play; needs `-d` on the command line (the profiler table is accumulated self time, total and calls). `jobs/perfaudit_system_retain.json` (timeout 400 s, keeps nothing): what the title keeps after an authoring visit, and what `drop_caches` frees. `jobs/perfaudit_system_soak.json` (timeout 1800 s, headless works): 6 minutes of map, title and token cycles with a census each minute, then orphans. Start-up: run any job with `--script res://tools/render_jobs/probes/perfaudit_boot.gd` in place of `run.gd` for the boot timeline (`RJ| boot`, read back by the `boot` action), and `probes/perfaudit_compile.gd` headless for the per-script parse and compile cost. Numbers: `docs/plans/2026-11-09-perfaudit/findings/system.md` (gitignored plan space).
+- Performance audit, system stream (topic perfaudit, 2026-11; no captures, everything is `RJ|` log lines, so run with `--log-file <user folder>/x.log` and grep it, since the output hook filters and the shared `.godot/last_godot_output.txt` is overwritten by other runs). Probe `probes/perfaudit_system.gd` (actions `boot`, `census`, `frames`, `load`, `save`, `serve`, `cpu`, `window`, `soak`, `profiler`, `orphans`, `drop_caches`, `key`, `await`, `cleanup`; its header documents each and why `Performance.TIME_PROCESS` is not a per-frame number). Every job saves only `_perfaudit_sys_` levels and its last step removes them. `jobs/perfaudit_system.json` (timeout 1500 s): new flat maps at 100, 200 and 320 ft authored, saved and played twice each, census (RSS, VRAM by kind, objects, orphans, caches) after each, idle CPU windowed, minimized and at the title. `jobs/perfaudit_system_window.json` (timeout 900 s, a real window): the first authoring open of a 200 ft valley, the first 30 s of play (hitch frames with pipeline compiles), census with the texture table, minimized CPU. `jobs/perfaudit_system_hot.json` (timeout 600 s): the GDScript profiler over a play load and 6 s of idle play; needs `-d` on the command line (the profiler table is accumulated self time, total and calls). `jobs/perfaudit_system_retain.json` (timeout 400 s, keeps nothing): what the title keeps after an authoring visit, and what `drop_caches` frees. `jobs/perfaudit_system_soak.json` (timeout 1800 s, headless works): 6 minutes of map, title and token cycles with a census each minute, then orphans. Start-up: run any job with `--script res://tools/render_jobs/probes/perfaudit_boot.gd` in place of `run.gd` for the boot timeline (`RJ| boot`, read back by the `boot` action), and `probes/perfaudit_compile.gd` headless for the per-script parse and compile cost. Numbers: `docs/plans/2026-11-09-perfaudit/findings/system.md` (gitignored plan space).
 
 ### Biome designer (S8a)
 
 - `designer_smoke.json`: opens the designer on the core temperate biome (served with `library_dev`), the proving ground behind the panels, then the picker, a rule selected and the budget meter; full-size captures at 1600x900.
 - `library_thumbs.json` (about 20 s, keeps no level): the designer's asset picker with core's real asset thumbnails at 1600x900 and 1280x800, then the manager's detail of core (the nine biome pictures). Run with `--full`.
 - `designer_flow.json`: the core loop: add a rule from the picker, edit density, a response curve and the slope minimum, remove and undo a rule, Save as a new collection, Leave; reads the edit-to-new-rows latency from the probe `designer.gd` (`edit_timed`).
-- `designer_perf.json`: windowed, vsync off, debounce 0: compile, serve and request times and the edit-to-scatter latency of tree density, ground cover, curve and rule removal, partial against whole-biome regeneration (`whole`). Summarise with the `designer.gd` `report` action.
+- `designer_perf.json`: windowed, vsync off, debounce 0: compile, serve and request times and the edit-to-scatter latency of tree density, ground cover, curve and rule removal, partial against whole-biome regeneration (`whole`). Summarize with the `designer.gd` `report` action.
 
 ### Biome designer (S9; probe `probes/designer_s9.gd`)
 
 Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 25 to 50 s, runs windowed at 1600x900 with a 1280x800 capture, and is judged with `--full`.
 
 - `designer_s9_ab.json`: temperate forest against core savanna: A/B off, on (the forest left of the divider, the savanna right: its own ground, look and plants), at 1280x800, the divider a quarter in, off again. `state` logs the painted samples per biome slot, `share` the instances per biome.
-- `designer_s9_seasons.json`: adds autumn and winter to the temperate forest with changes (large trees at 0.4, grass at 0.15, no birches in winter, a different ground surface and zone colours), then scrubs summer, autumn, winter and back; the inspector's Seasons section open on the oak and the grass; winter with every plant hidden (the focus on a rule that is not there) to show the ground alone; stats of each switch.
-- `designer_s9_look.json`: alpine meadow with its plants hidden: the look editor open, a zone colour and the zones' cover edited (the ground changes live), the painted shade raised, the editor at 1280x800, "Applies to: Winter only" editing a season's colours.
+- `designer_s9_seasons.json`: adds autumn and winter to the temperate forest with changes (large trees at 0.4, grass at 0.15, no birches in winter, a different ground surface and zone colors), then scrubs summer, autumn, winter and back; the inspector's Seasons section open on the oak and the grass; winter with every plant hidden (the focus on a rule that is not there) to show the ground alone; stats of each switch.
+- `designer_s9_look.json`: alpine meadow with its plants hidden: the look editor open, a zone color and the zones' cover edited (the ground changes live), the painted shade raised, the editor at 1280x800, "Applies to: Winter only" editing a season's colors.
 - `designer_s9_misc.json`: Lock all and a stale lock (a changed query: the chip's warning mark, "Lock again"), "Show only this" on the oak, the picker's empty state with its suggestions and Request asset at 1600x900 and 1280x800.
-- `designer_s9_perf.json`: windowed, vsync off, debounce 0: A/B on and off, five divider moves, a look colour, light and zone-shape edit, a season switch with the same ground and with another, a tree edit with three seasons. Numbers in `docs/systems/biome_designer.md` "Verification".
+- `designer_s9_perf.json`: windowed, vsync off, debounce 0: A/B on and off, five divider moves, a look color, light and zone-shape edit, a season switch with the same ground and with another, a tree edit with three seasons. Numbers in `docs/systems/biome_designer.md` "Verification".
 
 ### Minimum-spec capture (card minspec2; probe `probes/minspec.gd`)
 
@@ -1131,7 +1131,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   (about 25 s each, taiga, open meadow and temperate forest): a large multi-part pack token
   (`token_ghost.gd` probe `spawn_big`: body, head, bloom and four legs, scale 1.5, 0.7 and 2) beside
   three avatars. Captures `big_none` (no ghost), `big_ghost_only` (the fix) and `big_before_fix`
-  (`bound_extent` zeroed through `ghost_params`: the old behaviour in the same run); taiga also has
+  (`bound_extent` zeroed through `ghost_params`: the old behavior in the same run); taiga also has
   `avatars_*` and `home_*` pairs. The ghost must not draw on the token itself in the open and must
   draw on the legs a bush or trunk covers. Docs: `docs/PERFORMANCE.md` "Token ghost: self-occlusion".
 - `jobs/structure_basic.json` (about 25 s, keeps no level): the structures topic's build card (S2)
@@ -1141,7 +1141,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   per role, a check that no scatter row stands inside a footprint, and three captures (home view,
   the cottage and townhouse close, the L townhouse close). `docs/systems/structures.md`.
 - `jobs/structures_s6.json` (about 25 s, keeps no level): `structure_basic`'s scene plus a fourth
-  capture of the street, for the painterly look (card S6): roofs in a per building tile colour,
+  capture of the street, for the painterly look (card S6): roofs in a per building tile color,
   warm cream stone, honey timber, streets and structures alike. Pass `--out render_jobs/<name>` to
   keep rounds apart.
 - `jobs/structures_styles.json` (about 31 s, keeps no level): the ten architecture-style starters
@@ -1233,7 +1233,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   chips and the two-village pane (`a_home_two_villages`), the ghost before any pick over the market and the hamlet, the pane
   following it (`b_ghost_market`, `c_ghost_hamlet`), a drag that opens a market plaza (`d_market_plaza_5m`), the rim hover
   (`e_rim_hover`), the rim dragged out with the paving disc and the pane's size read live (`f_resize_drag`) and let go
-  (`g_resized`), both villages switched to Harbour town and Hill fort village and their ghosts (`h_ghost_harbour`,
+  (`g_resized`), both villages switched to Harbor town and Hill fort village and their ghosts (`h_ghost_harbour`,
   `i_ghost_hillfort`), the four ghosts on one sheet (`sheet_ghosts`), market plazas of 5, 6 and 7 m side by side
   (`j_market_5_6_7`, the evidence for the market's 6 m floor), then the window at 1280x720 with a picked plaza
   (`k_720_pane`). Run with `--full` for the verdict captures.
@@ -1251,7 +1251,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   a barrel at zoom 9 before and after Delete (`k0_barrel_before`, `k1_barrel_removed` with its toast), the Put back
   hover and result (`k2_put_back_preview`, `k3_put_back_result`), the barrel removed again and put back through the PANE
   (`k3b_removed_again`, `k4_pane_put_back_clears_toast`: the toast goes with it), the piece pane at 1280x720
-  (`l_720_piece_pane`) and a removal toast over the hint bar at 720p (`m_720_toast_centre`, the centre-line check).
+  (`l_720_piece_pane`) and a removal toast over the hint bar at 720p (`m_720_toast_center`, the center-line check).
   Run with `--full` for the verdict captures. After an edit `settle` waits about 8 s (scatter regrowth), longer than a
   6 s toast: use `wait` to capture a toast.
 - `jobs/fields_look.json` (about 30 s, keeps no level; topic fields, writes `fields_look`, probe
@@ -1264,7 +1264,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   pointer by a house where a click's crop field is refused (`d_ghost_crops`: the refused disc in salmon, pill "Over a
   building: lay it on open ground") and a crop ghost on open ground (`d2_ghost_open`, the brush ring's ink stroke),
   then the pane at 1280x720 on a picked crop field (`f_720_pane`, an `eval` logs the pane's rect: content scale 1.4,
-  canvas 771 px tall, pane top 122) and on the market town laying its garden (`h_720_pane_market`, Crops greyed with
+  canvas 771 px tall, pane top 122) and on the market town laying its garden (`h_720_pane_market`, Crops grayed with
   the reason on its own line). The probe also has `clear` (every field removed through the editor), which the round 4
   A/B used between modes; its captures `a0_home_plain`, `a1_home_hedge`, `a2_home_fringe` and `a3_home_both` stay in the
   folder (villages.md 11). Framing: `look_at` reads the camera's view offset at once, so after a `zoom` put a `settle`
@@ -1272,7 +1272,7 @@ Output folders carry the topic name (`render_jobs/designer-s9_*`); each job is 2
   at home zoom; the orchard reads as tended rows with blossom (modest); the garden is a small distinct plot.
 - `jobs/fields_crops.json` (about 27 s, keeps no level; topic fields round 5, writes `fields_crops`, probe
   `probes/fields.gd` `look`): the fields_look map and villages with a third crop field (3, 37) r 7, so three
-  neighbouring fields show three tones. It lays the crops in each `VillageCrops` look in turn (`look` takes every
+  neighboring fields show three tones. It lays the crops in each `VillageCrops` look in turn (`look` takes every
   crop field back under the old look, switches, lays it again) and captures each at home zoom (`<look>_home`, size
   60 on (-8, 14)) and half zoom (`<look>_mid`, size 30 on (-18, 24)), tiled into `sheet_crops.png` (A rows | B
   patchwork | C plants; home above, half below). Round 5 verdict (villages.md 11): the plants look wins.

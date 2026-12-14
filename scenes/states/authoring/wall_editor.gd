@@ -39,17 +39,17 @@ const REFUSED_NOTHING := &"nothing"
 const REFUSED_CROWDED := &"crowded"
 const REFUSED_CROWDED_EDGE := &"crowded_edge"
 const REFUSED_CROWDED_WATER := &"crowded_water"
-## A drag begins or ends on a wall's free end within this of it (world metres).
+## A drag begins or ends on a wall's free end within this of it (world meters).
 const SNAP_M := 0.6
-## A row shorter than this has no room for a building (world metres).
+## A row shorter than this has no room for a building (world meters).
 const ROW_MIN_LENGTH_M := 6.0
 ## An edit reaches walls whose footprint (WallGeometry.clear_bounds) comes within this of its
-## area (map metres).
+## area (map meters).
 const FOLLOW_REACH_M := 1.0
 
 ## Why the last plan() or add() made nothing, or &"".
 var last_refusal: StringName = &""
-## How far the last plan() nudged a new street clear of another's houses (map metres), or 0.
+## How far the last plan() nudged a new street clear of another's houses (map meters), or 0.
 var last_nudge_m: float = 0.0
 ## How many lots of the last split_street() made no valid record.
 var last_split_skipped: int = 0
@@ -92,7 +92,7 @@ func get_wall(wall_id: int) -> Wall:
 
 
 ## The wall a drag from world point `from` to `to` would make or extend, of kind `kind` and
-## (for a new wall) `height` world metres (<= 0: the kind's default); the whole wall as it
+## (for a new wall) `height` world meters (<= 0: the kind's default); the whole wall as it
 ## would stand, with `closed` set when the drag closes it. Null with last_refusal set when the
 ## drag makes none. Changes nothing: the tool's live preview, and what add() lays.
 ##
@@ -294,7 +294,7 @@ func remove(wall_id: int) -> bool:
 	return true
 
 
-## The id of the wall nearest world point `point` within `margin` world metres of its line, or -1:
+## The id of the wall nearest world point `point` within `margin` world meters of its line, or -1:
 ## what a Ctrl press over a wall erases.
 func wall_at(point: Vector3, margin: float = 0.5) -> int:
 	var e := _editor()
@@ -313,7 +313,7 @@ func wall_at(point: Vector3, margin: float = 0.5) -> int:
 
 
 ## The distance from map point `p` to row `wall`: 0 over one of its buildings, else the distance
-## to its street's line (map metres).
+## to its street's line (map meters).
 static func row_distance(doc: MapDocument, wall: Wall, p: Vector2) -> float:
 	for lot in WallGeometry.row_lots(doc, wall):
 		var corners := PackedVector2Array()
@@ -324,7 +324,7 @@ static func row_distance(doc: MapDocument, wall: Wall, p: Vector2) -> float:
 	return distance_to_line(wall, p)
 
 
-## The distance from map point `p` to the line of `wall` (map metres). Pure.
+## The distance from map point `p` to the line of `wall` (map meters). Pure.
 static func distance_to_line(wall: Wall, p: Vector2) -> float:
 	var count := wall.points.size()
 	var sides := count if wall.closed else count - 1
@@ -427,7 +427,7 @@ func apply_list(walls: Array[Wall], area: Rect2) -> void:
 		e.scatter.request_region(area)
 
 
-## The free end of an open wall of `kind` within `snap` (map metres) of `p`, nearest first, or
+## The free end of an open wall of `kind` within `snap` (map meters) of `p`, nearest first, or
 ## null. A wall with both ends near `p` answers with itself.
 static func _free_end_near(doc: MapDocument, p: Vector2, kind: Wall.Kind, snap: float) -> Wall:
 	var best: Wall = null

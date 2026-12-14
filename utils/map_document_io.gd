@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Reads and writes `map.ttmap`, the ZIP document holding everything authored in tt-sim
 ## for one level (MapDocument is the in-memory form and documents the geometry). The
-## format is tt-sim-internal, not a producer contract; it is summarised in
+## format is tt-sim-internal, not a producer contract; it is summarized in
 ## docs/ARCHITECTURE.md "Map document (map.ttmap)".
 ##
 ## Format 4 entries:
@@ -16,7 +16,7 @@ extends RefCounted
 ##   scatter.bin            per asset id the rows [lx, ly, lz, qx, qy, qz, qw, sx, sy, sz] on
 ##                          the ROW_STEP grid, column-wise binary (MapRowsCodec)
 ##   props.bin              same form, hand-placed assets
-##   erase.png              8-bit greyscale on the sample grid, > 127 = erased
+##   erase.png              8-bit grayscale on the sample grid, > 127 = erased
 ##   authoring/biomes.png   R = biome slot (0 none, else index + 1), G = density
 ##   authoring/biomes.json  {"biomes": [palette biome id, ...]}; required with biomes.png
 ##   surfaces.json          {"surfaces": [palette surface name, ...]}, at most 64
@@ -30,7 +30,7 @@ extends RefCounted
 ##   walls.json             stone walls and fences                      (MapWallIO)
 ##   structures.json        buildings: recipe, footprint, seed, params  (MapStructureIO)
 ##   settlements.json       dressed streets: kit, seed, overrides       (MapSettlementIO)
-##   fire.png               8-bit greyscale fire intensity on the sample grid, 0 = no fire;
+##   fire.png               8-bit grayscale fire intensity on the sample grid, 0 = no fire;
 ##                          never written all zero, and an all-zero one reads as none
 ##   mass_anchors.bin       grass-mass anchors, (dx, dz) per scatter row   (MapAnchorsIO)
 ##   terrain/prims.bin      the terrain primitive list, format 6 only      (MapTerrainIO)
@@ -46,7 +46,7 @@ extends RefCounted
 ##
 ## Format 4 (topic mapformat, 2026-11-09) stores the rows in binary instead of JSON
 ## (`scatter.json`, `props.json` and `mass_anchors.json` of formats 1 to 3), 3.4 times smaller
-## at 320 ft; MapRowsCodec holds the layout and the quantisation. It is a hard bump: this build
+## at 320 ft; MapRowsCodec holds the layout and the quantization. It is a hard bump: this build
 ## reads 4 and 5 only, and refuses a document of an older format with a warning that names the
 ## format and the remedy (read() returns a null document), while a build older than this one
 ## refuses 4 and 5 the same way. No migration: the suite has no users to carry old maps (rule
@@ -181,7 +181,7 @@ const MAX_ROW_COMPONENT := 100000.0
 const MAX_SEED := 9007199254740992
 ## At most this many warnings are kept; the rest are counted in one closing line.
 const MAX_WARNINGS := 50
-## Row components per metre-or-unit the rows are snapped to: 1024 steps, so a snapped value is
+## Row components per meter-or-unit the rows are snapped to: 1024 steps, so a snapped value is
 ## an exact float32 multiple of ROW_STEP and MapRowsCodec's integer codes are exact. 0.98 mm in
 ## position, about 0.1 degree in a rotation, 0.1 % in a scale: not visible at tabletop zoom
 ## (2026-11-09, topic mapformat; the 1 um grid of formats 1 to 3 cost 3.4 times the bytes). The
@@ -407,7 +407,7 @@ static func snap_rows(rows: PackedFloat32Array) -> void:
 
 
 ## A PNG of one grid-sized byte buffer. FORMAT_RG8 is stored as an RGB PNG with B = 0
-## (PNG has no two-channel colour type other than grey + alpha; probed on 4.7.1), and
+## (PNG has no two-channel color type other than gray + alpha; probed on 4.7.1), and
 ## the reader converts back to RG8.
 static func _png(data: PackedByteArray, doc: MapDocument, format: Image.Format) -> PackedByteArray:
 	var image := Image.create_from_data(doc.samples_x(), doc.samples_z(), false, format, data)

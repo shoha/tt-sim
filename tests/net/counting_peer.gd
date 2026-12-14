@@ -116,8 +116,8 @@ func _poll() -> void:
 			continue
 		var ready := now
 		if rtt_ms > 0.0 or kbps > 0.0:
-			var serialise := (data.size() + PACKET_OVERHEAD) * 8.0 / kbps if kbps > 0.0 else 0.0
-			_link_free_ms = maxf(_link_free_ms, now) + serialise
+			var serialize := (data.size() + PACKET_OVERHEAD) * 8.0 / kbps if kbps > 0.0 else 0.0
+			_link_free_ms = maxf(_link_free_ms, now) + serialize
 			ready = _link_free_ms + rtt_ms * 0.5
 		_queue.append(
 			{

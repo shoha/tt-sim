@@ -1,10 +1,10 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the painted pack-token look (TokenToon, jobs/packtoon_look.json,
-## jobs/packtoon_perf.json, docs/systems/token_toon.md). Positions are map XZ metres. `action`:
+## jobs/packtoon_perf.json, docs/systems/token_toon.md). Positions are map XZ meters. `action`:
 ## - `spawn_row` (`from` [x, z], `to` [x, z], `items`, `count` default items.size(), `yaw`
-##   degrees default 0, `zig` metres default 0): tokens evenly along the line, cycling `items`.
-##   An item is `avatar:<preset>`, `chunky:<0|1|2>` (a synthetic flat-shaded vertex-coloured model,
+##   degrees default 0, `zig` meters default 0): tokens evenly along the line, cycling `items`.
+##   An item is `avatar:<preset>`, `chunky:<0|1|2>` (a synthetic flat-shaded vertex-colored model,
 ##   like the free chunky game art; 2 is a pale, near-white one), `cutout:0` (a double-sided
 ##   alpha-cutout leaf bush), or `<pack>:<file>:<height m>` (a GLB read from the developer's own
 ##   user_assets folder, read-only, scaled to that height; local-only packs, never copied).
@@ -153,8 +153,8 @@ static func _height_of(root: Node3D) -> float:
 	return hi - lo if hi > lo else 1.0
 
 
-## A synthetic chunky character: boxes with a colour per vertex and flat normals, in one
-## surface with a StandardMaterial3D that reads vertex colour, as the free chunky game art
+## A synthetic chunky character: boxes with a color per vertex and flat normals, in one
+## surface with a StandardMaterial3D that reads vertex color, as the free chunky game art
 ## imports (0: a bear-like animal, 1: a helmeted knight).
 static func _chunky(kind: int) -> Node3D:
 	var parts: Array = []
@@ -232,13 +232,13 @@ static func _cutout() -> Node3D:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
 	for k in 26:
-		var centre := Vector2(rng.randf_range(10.0, 54.0), rng.randf_range(10.0, 54.0))
+		var center := Vector2(rng.randf_range(10.0, 54.0), rng.randf_range(10.0, 54.0))
 		var radius := rng.randf_range(5.0, 9.0)
-		var colour := Color(0.28, 0.62, 0.22).lerp(Color(0.62, 0.78, 0.24), rng.randf())
+		var color := Color(0.28, 0.62, 0.22).lerp(Color(0.62, 0.78, 0.24), rng.randf())
 		for y in size:
 			for x in size:
-				if Vector2(x, y).distance_to(centre) <= radius:
-					image.set_pixel(x, y, colour)
+				if Vector2(x, y).distance_to(center) <= radius:
+					image.set_pixel(x, y, color)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = ImageTexture.create_from_image(image)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR

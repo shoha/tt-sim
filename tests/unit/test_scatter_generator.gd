@@ -6,7 +6,7 @@ extends GutTest
 ## adapter. The full-palette density table and the timings are in
 ## test_scatter_generator_calibration.gd.
 
-## The authoring maximum, 200 ft = 40 cells of 1.524 m, centred on the origin.
+## The authoring maximum, 200 ft = 40 cells of 1.524 m, centered on the origin.
 const HALF_200FT := 30.48
 const BOREAL := "boreal_taiga_summer_s1"
 const ALPINE := "alpine_meadow_summer_s1"
@@ -128,27 +128,27 @@ func _all_assets(species: Array[Dictionary]) -> Array:
 	return ids
 
 
-func test_a_cell_is_identical_alone_with_neighbours_and_in_the_whole_map() -> void:
+func test_a_cell_is_identical_alone_with_neighbors_and_in_the_whole_map() -> void:
 	# The alpine meadow has everything that crosses a chunk border: spaced trees,
 	# boulders, clumps, patterns, and stones and gentians that seek boulders.
 	var species := PaletteLibrary.species(ALPINE)
 	var bounds := _square(15.0)
 	var cell := Vector2i(0, 0)
 	var alone: Array[Vector2i] = [cell]
-	var neighbours: Array[Vector2i] = []
+	var neighbors: Array[Vector2i] = []
 	for dz in range(-1, 2):
 		for dx in range(-1, 2):
-			neighbours.append(cell + Vector2i(dx, dz))
+			neighbors.append(cell + Vector2i(dx, dz))
 	var all_cells := ScatterGenerator.cells_in_bounds(bounds)
 	var runs := []
-	for cells in [alone, neighbours, all_cells]:
+	for cells in [alone, neighbors, all_cells]:
 		runs.append(
 			_rows_in_cell(
 				ScatterGenerator.generate(ALPINE, species, _one, _flat, _up, 5, cells, bounds), cell
 			)
 		)
 	assert_gt(runs[0].size(), 3, "the cell holds several species")
-	assert_eq(runs[1], runs[0], "with its neighbours")
+	assert_eq(runs[1], runs[0], "with its neighbors")
 	assert_eq(runs[2], runs[0], "inside the whole map")
 
 

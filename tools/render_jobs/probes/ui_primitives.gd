@@ -11,7 +11,7 @@ extends RefCounted
 ##   the open Settings menu's current section.
 ## - `close_settings`: close the open Settings menu (its own animate_out).
 ## - `report`: the open Settings menu's rail underline against its selected item's
-##   centre and the visible Foldout's chevron rect against its title; the input
+##   center and the visible Foldout's chevron rect against its title; the input
 ##   hint bar's rect against the window and its chip keys.
 ## - `window` (`size` [w, h] or "WxH", `content_scale` optional): resize the game window
 ##   (run.gd forces 1920x1080 at start) and set the Interface size for the run, unsaved:
@@ -172,11 +172,11 @@ static func _report(base: Node) -> String:
 		var rail := menu.section_rail
 		var item: Control = rail._items.get(rail.selected)
 		if item:
-			var centre := item.position.x + item.size.x / 2.0
+			var center := item.position.x + item.size.x / 2.0
 			parts.append(
 				(
-					"rail %s underline x %.1f, item centre x %.1f"
-					% [rail.selected, rail._indicator_pos, centre]
+					"rail %s underline x %.1f, item center x %.1f"
+					% [rail.selected, rail._indicator_pos, center]
 				)
 			)
 		var foldout := _visible_foldout(menu)
@@ -308,8 +308,8 @@ static func _hover_rail(base: Node, step: Dictionary) -> String:
 	var button: Control = drawer._rail._buttons.get(pane) if drawer else null
 	if button == null:
 		return "no rail item %s" % pane
-	var centre := button.get_global_rect().get_center()
-	_pointer_to(base.get_viewport().get_final_transform() * centre)
+	var center := button.get_global_rect().get_center()
+	_pointer_to(base.get_viewport().get_final_transform() * center)
 	return "hovering %s: %s" % [pane, button.tooltip_text]
 
 
@@ -329,8 +329,8 @@ static func _look_dropdown(base: Node) -> String:
 			longest = index
 	dropdown.select(longest)
 	dropdown.item_selected.emit(longest)
-	var centre := dropdown.get_global_rect().get_center()
-	_pointer_to(base.get_viewport().get_final_transform() * centre)
+	var center := dropdown.get_global_rect().get_center()
+	_pointer_to(base.get_viewport().get_final_transform() * center)
 	return "Look on %s, tooltip: %s" % [dropdown.get_item_text(longest), dropdown.tooltip_text]
 
 

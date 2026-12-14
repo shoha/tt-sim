@@ -12,9 +12,9 @@ extends RefCounted
 ## the card's UV (u across, v down as core's tuft cards have it), and the shader reads one layer
 ## per card: one fetch and a comparison, the shape of the tip's texture cut.
 ##
-## A texel holds, linear (no colour hint):
+## A texel holds, linear (no color hint):
 ## - r: the cut as a distance field, 0.5 on the outline (a dab's brushed rim, or the body under
-##   the dabs' centres), so the outline is sharp at any size;
+##   the dabs' centers), so the outline is sharp at any size;
 ## - g: the hash of the dab that draws it (its value and variant);
 ## - b, a: the point's height and offset across in that dab, in dab radii, as
 ##   (x + RANGE) / (2 RANGE) (the snow cap's crescent reads them; the body's texels carry the
@@ -135,7 +135,7 @@ static func layer_image(half_w: float, layer: int) -> Image:
 				if inside > 0.0 and dab.y > best:
 					best = dab.y
 					own = Vector3(dab.w, ay, ax)
-			# The body under the dabs' centres, so no gap opens between their feet: it takes no cap.
+			# The body under the dabs' centers, so no gap opens between their feet: it takes no cap.
 			var body := minf(0.42 - 0.5 * (px / w) * (px / w) - py, py + 0.05)
 			if best < 0.0 and body <= field:
 				own = near

@@ -13,7 +13,7 @@ extends RefCounted
 ##   NEAR_NONE_M is thinned, card by card (the same per-card key as the brush window), so a
 ##   crown a step away never becomes a solid green wall; a trunk is kept, and a crown further
 ##   away stays whole. (The eye view's focus window, a Settings switch, was removed 2026-11-16
-##   with the view-centre canopy window.)
+##   with the view-center canopy window.)
 ## - the GHOST RANGE: a token ghost further than GHOST_START_M fades out, gone by GHOST_END_M.
 ## - the EYE LIGHT: at street level the camera sees a crown's underside and its far side against
 ##   the sun, which the orbit view looking down never shows, and the painted ramp's shade end
@@ -24,15 +24,15 @@ extends RefCounted
 ## - the NEAR GRASS: a grass tuft seen from street level fills the lower third of the frame as one
 ##   flat, full-sun slab (neon lime on the meadow, mustard cut-outs on the savanna). Within
 ##   GRASS_NONE_M of the eye the tufts thin out tuft by tuft (the dropped ones shrink into their
-##   foot), take GRASS_DESAT of their own grey, deepen from a cool dark foot (GRASS_FOOT) to a
+##   foot), take GRASS_DESAT of their own gray, deepen from a cool dark foot (GRASS_FOOT) to a
 ##   tip a little under their own value (a darker foreground frames the view, the way a painted
 ##   one does; a paler one read as frost, eyegrass round 1), taper at the tip and step their value
 ##   per tuft, all of it in full inside GRASS_FULL_M. Flowers (library category "flower", the
-##   shader's `eye_flower` material flag) are exempt: they stay whole and keep their colour.
+##   shader's `eye_flower` material flag) are exempt: they stay whole and keep their color.
 ##   wind_foliage_main.gdshaderinc carries it, keyed on the `eye_grass` global (the map scale in
 ##   the eye view, CanopyFade.eye_grass_enabled); the orbit view's grass is untouched.
 ##
-## Distances are in metres at map scale 1; the eye view scales them by the map's scale (the same
+## Distances are in meters at map scale 1; the eye view scales them by the map's scale (the same
 ## factor as its 1.6 m eye height), passed as `scale`.
 
 ## The near fade: full inside NEAR_FULL_M of the eye, none from NEAR_NONE_M out.
@@ -42,7 +42,7 @@ const NEAR_NONE_M := 4.0
 const GHOST_START_M := 30.0
 const GHOST_END_M := 50.0
 ## A shader only fades a fragment from the camera's own pass: the fragment's inverse view matrix
-## puts the camera within this distance (metres) of the published eye.
+## puts the camera within this distance (meters) of the published eye.
 const PASS_TOLERANCE_M := 0.25
 ## The eye light: the share of a painted card's lit tone its shade end keeps at the eye.
 const SHADE_FLOOR := 0.3
@@ -69,8 +69,8 @@ const GRASS_THIN_CURVE := 0.7
 const GRASS_WARM_SAT := 0.05
 const GRASS_WARM_FOOT := Vector3(0.74, 0.6, 0.5)
 const GRASS_WARM_TIP := Vector3(1.04, 1.0, 0.86)
-## The share of a near tuft's colour that goes to its own grey (Rec. 709 luma, linear). Kept
-## small: in linear space the grey of a lime or a mustard is light, and 0.45 turned them milky.
+## The share of a near tuft's color that goes to its own gray (Rec. 709 luma, linear). Kept
+## small: in linear space the gray of a lime or a mustard is light, and 0.45 turned them milky.
 const GRASS_DESAT := 0.18
 ## The near tuft's shade at its foot (cool and dark) and its tip.
 const GRASS_FOOT := Vector3(0.5, 0.58, 0.62)
@@ -102,7 +102,7 @@ static func grass_keep(key: float, near: float) -> float:
 	return smoothstep(thin - GRASS_THIN_BAND, thin, key)
 
 
-## The near grass colour of linear albedo `albedo` at height fraction `h` (0 foot, 1 tip) of a
+## The near grass color of linear albedo `albedo` at height fraction `h` (0 foot, 1 tip) of a
 ## tuft with key `key` at nearness `near`; `albedo` itself at nearness 0.
 static func grass_albedo(albedo: Vector3, h: float, key: float, near: float) -> Vector3:
 	var luma := albedo.dot(Vector3(0.2126, 0.7152, 0.0722))
@@ -118,7 +118,7 @@ static func grass_albedo(albedo: Vector3, h: float, key: float, near: float) -> 
 
 ## True when the near grass term touches a material: a grass material (blade_height above 0) that
 ## is not a flower. A flower shares the grass wind category (and its blade_height gradient) but is
-## one of the meadow's small bold accents, so it keeps its colour and every instance (eyeflowers).
+## one of the meadow's small bold accents, so it keeps its color and every instance (eyeflowers).
 ## The shader's `blade_height > 0.0 && !eye_flower`.
 static func grass_applies(blade_height: float, flower: bool) -> bool:
 	return blade_height > 0.0 and not flower

@@ -156,7 +156,7 @@ func test_carve_never_raises_uneven_ground() -> void:
 
 
 func test_reach_steps_are_a_crest_and_a_riffle() -> void:
-	# Ground falling 0.12 m per metre along the river: several flat reaches.
+	# Ground falling 0.12 m per meter along the river: several flat reaches.
 	Fixtures.shape(_doc, func(p: Vector2) -> float: return -0.12 * p.x)
 	var start := _doc.heights.duplicate()
 	var bodies := _straight(_doc, WaterBody.Depth.WAIST)
@@ -183,7 +183,7 @@ func test_reach_steps_are_a_crest_and_a_riffle() -> void:
 		var clamped := reach_levels.has(snappedf(sheet, 1e-4))
 		assert_true(sheet > _doc.heights[i] or clamped, "a sheet over its ground")
 		assert_lt(sheet, bodies[0].level_m + 1e-4, "and under the top level")
-	# Down the centreline the bed never drops faster than a riffle, no vertical lip.
+	# Down the centerline the bed never drops faster than a riffle, no vertical lip.
 	var worst := 0.0
 	for k in 80:
 		var x := -10.0 + k * 0.25
@@ -241,7 +241,7 @@ func test_a_riffle_sheet_meets_its_banks_on_a_smooth_line() -> void:
 	var across := dir.orthogonal()
 	# The edge's distance from the course every 5 cm down the riffle (past the crest, where
 	# the edge curves out from the upper pool's), each side: a smooth line moves by a few
-	# millimetres between neighbours, a staircase jumps by a good part of a sample (9.5 cm
+	# millimeters between neighbors, a staircase jumps by a good part of a sample (9.5 cm
 	# with the sheet cut off at the waterline).
 	var worst := 0.0
 	var worst_at := Vector2.ZERO
@@ -335,7 +335,7 @@ func test_fall_profile_is_the_tier_face_with_a_harder_lip() -> void:
 		WaterCarve.FALL_LIP_M,
 		"the brink holds up to where the sharp lip begins"
 	)
-	# Monotonic and smooth (no kink between neighbouring 1 cm slopes), the face at the tier
+	# Monotonic and smooth (no kink between neighboring 1 cm slopes), the face at the tier
 	# angle after the tent (test_tier_goal_raises_a_face_a_rounded_lip_then_a_flat_top).
 	var last := 0.0
 	var last_slope := 0.0
@@ -650,7 +650,7 @@ func test_explicit_zero_flags_carve_the_v0_1_29_riffle_over_a_tier() -> void:
 		if before[i] < upper and before[i] > lower:
 			face_cut_new = maxf(face_cut_new, before[i] - _doc.heights[i])
 	# The fall profile lies along the tier's own face, so the notch cuts the face itself by
-	# decimetres (the plunge bed below the lower level is where it cuts a metre).
+	# decimeters (the plunge bed below the lower level is where it cuts a meter).
 	assert_gt(face_cut_new, 0.2, "the derived flags cut the notch (%.2f m)" % face_cut_new)
 
 
@@ -659,12 +659,12 @@ func test_diagonal_fall_faces_do_not_saw() -> void:
 	# it at any angle must come out straight across its channel (the tier's rule,
 	# test_diagonal_tier_faces_do_not_saw). A waist river straight down a 35 degree ramp at each
 	# angle: along every line across the channel's flat bed (TOE_SOFT_M in from the waterline's
-	# shelf, whose rounding curls the bed up a few centimetres) over the carved face (from
+	# shelf, whose rounding curls the bed up a few centimeters) over the carved face (from
 	# where the cut is a full TOP_SOFT_M deep to where the bank level reaches the lower pool;
 	# below it the channel's shore shelves to the plunge bed) the drawn height varies by a few
-	# centimetres at most. Above that line the face emerges from the hillside in a crease,
+	# centimeters at most. Above that line the face emerges from the hillside in a crease,
 	# min(ground, goal), which blend_with_ground rounds over 0.3 m of cut, about a tenth of a
-	# metre of run against a 35 degree slope: narrower than a grid cell, so its line is
+	# meter of run against a 35 degree slope: narrower than a grid cell, so its line is
 	# grid-sampled and zigzags by up to 0.14 m off the grid axes (measured; a judgment-set
 	# item, not the face's teeth, which this test guards).
 	for degrees in [0.0, 10.0, 22.5, 30.0, 45.0, 60.0, -15.0, -30.0, -45.0, -60.0]:
@@ -694,9 +694,9 @@ func test_diagonal_fall_faces_do_not_saw() -> void:
 			var offset := 0.0
 			var full_cut := INF
 			while offset < face:
-				var centre := doc.world_to_sample(lip + along * offset)
-				var was := ScatterGenerator.triangle_height(start, columns, rows, centre)
-				var now := ScatterGenerator.triangle_height(doc.heights, columns, rows, centre)
+				var center := doc.world_to_sample(lip + along * offset)
+				var was := ScatterGenerator.triangle_height(start, columns, rows, center)
+				var now := ScatterGenerator.triangle_height(doc.heights, columns, rows, center)
 				if was - now >= WaterCarve.TOP_SOFT_M + 0.05:
 					full_cut = minf(full_cut, offset)
 				if offset >= full_cut:
@@ -717,7 +717,7 @@ func test_diagonal_fall_faces_do_not_saw() -> void:
 				offset += 0.05
 		assert_gt(measured, 1.5, "face measured at %s deg: %.2f m in all" % [degrees, measured])
 		# 0.08 before the card painter-fall-lip; the 7 cm deeper crest moves the measured worst
-		# to 0.080 to 0.088 m (a few centimetres of tooth on a face 1.5 to 3 m long: no saw).
+		# to 0.080 to 0.088 m (a few centimeters of tooth on a face 1.5 to 3 m long: no saw).
 		assert_lt(worst, 0.1, "fall at %s deg: teeth %.3f m" % [degrees, worst])
 
 
@@ -737,10 +737,10 @@ func test_pond_basin_is_a_bowl_with_a_soft_shore() -> void:
 	var start := _doc.heights.duplicate()
 	Fixtures.carve(_doc, WaterCarve.pond_goals(_doc, body, start))
 	var d := body.depth_m()
-	var centre := _height(_doc, Vector2.ZERO)
-	assert_lt(centre, level - d, "deeper than the depth class in the middle")
-	assert_gt(centre, level - d * (1.0 + WaterCarve.POND_CENTRE_EXTRA) - 0.05)
-	assert_lt(centre, _height(_doc, Vector2(4.5, 0)), "a bowl: shallower toward the shore")
+	var center := _height(_doc, Vector2.ZERO)
+	assert_lt(center, level - d, "deeper than the depth class in the middle")
+	assert_gt(center, level - d * (1.0 + WaterCarve.POND_CENTER_EXTRA) - 0.05)
+	assert_lt(center, _height(_doc, Vector2(4.5, 0)), "a bowl: shallower toward the shore")
 	assert_almost_eq(_height(_doc, Vector2(7.0, 0)), level, 0.1, "the waterline at the rim")
 	assert_almost_eq(_height(_doc, Vector2(9.5, 0)), 0.0, 1e-6, "the ground beyond untouched")
 

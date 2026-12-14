@@ -26,7 +26,7 @@ extends RefCounted
 
 ## The share of a building's height that stands as its stump.
 const STUMP := 0.24
-## About how long a slab or a stretch of wall is along the building, metres; at most MAX_SEGMENTS.
+## About how long a slab or a stretch of wall is along the building, meters; at most MAX_SEGMENTS.
 const SEGMENT_M := 3.2
 const MAX_SEGMENTS := 3
 ## The most a cut across the building leans off square, radians.
@@ -49,9 +49,9 @@ const TOPPLE := Vector2(1.0, 1.95)
 const OUTWARD := 0.7
 const REST_M := Vector2(0.1, 0.35)
 ## How far in from each end a part above the eave still falls with its end wall (a gable, a chimney
-## on the end), metres; further in it rides a roof slab (piece_of).
+## on the end), meters; further in it rides a roof slab (piece_of).
 const END_BAND_M := 1.0
-## The settle's bounce (a share of the building's height, held between the two metres) and rock.
+## The settle's bounce (a share of the building's height, held between the two meters) and rock.
 const BOUNCE := 0.035
 const BOUNCE_M := Vector2(0.06, 0.22)
 const ROCK := Vector2(0.04, 0.09)
@@ -63,7 +63,7 @@ const PIECE_NAME := "Collapse_%d"
 const PARKED := Transform3D(Basis.IDENTITY, Vector3(0.0, -1000.0, 0.0))
 
 
-## A triangle soup for one (piece, part): positions, normals, tangents (four floats each), colours
+## A triangle soup for one (piece, part): positions, normals, tangents (four floats each), colors
 ## and UVs, each present when the source has it.
 class Soup:
 	extends RefCounted
@@ -141,28 +141,28 @@ static func frame_of(footprint: PackedVector2Array) -> Dictionary:
 	return {"axis": axis, "half": (hi - lo) * 0.5, "middle": axis * mid.x + across * mid.y}
 
 
-## How many segments a building `half_long` metres half long is cut into. Pure.
+## How many segments a building `half_long` meters half long is cut into. Pure.
 static func segments(half_long: float) -> int:
 	return clampi(roundi(half_long * 2.0 / SEGMENT_M), 1, MAX_SEGMENTS)
 
 
-## The cutting planes of a building in `frame` ({"centre": its foot's middle, Vector3; "axis": a
+## The cutting planes of a building in `frame` ({"center": its foot's middle, Vector3; "axis": a
 ## horizontal unit Vector3; "half": Vector2; "height"; "seed"}), in its node's frame: the stump's
 ## level, the ridge's, then the cuts across in order along the axis. Pure.
 static func planes_of(frame: Dictionary) -> Array[Plane]:
-	var centre: Vector3 = frame.centre
+	var center: Vector3 = frame.center
 	var axis: Vector3 = frame.axis
 	var half: Vector2 = frame.half
 	var across := Vector3.UP.cross(axis)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(frame.seed)
 	var out: Array[Plane] = []
-	out.append(Plane(Vector3.UP, centre.y + STUMP * float(frame.height)))
+	out.append(Plane(Vector3.UP, center.y + STUMP * float(frame.height)))
 	var ridge := across.rotated(Vector3.UP, rng.randf_range(-0.5, 0.5) * CUT_TILT * 0.5)
-	out.append(Plane(ridge, ridge.dot(centre)))
+	out.append(Plane(ridge, ridge.dot(center)))
 	var count := segments(half.x)
 	for i in range(1, count):
-		var at := centre + axis * (-half.x + 2.0 * half.x * float(i) / float(count))
+		var at := center + axis * (-half.x + 2.0 * half.x * float(i) / float(count))
 		var normal := axis.rotated(Vector3.UP, rng.randf_range(-1.0, 1.0) * CUT_TILT)
 		out.append(Plane(normal, normal.dot(at)))
 	return out
@@ -182,7 +182,7 @@ static func piece_of(c: Vector3, roof: bool, planes: Array[Plane], frame: Dictio
 	var side := 1 if planes[1].is_point_over(c) else 0
 	var axis: Vector3 = frame.axis
 	var half: Vector2 = frame.half
-	var rel := c - (frame.centre as Vector3)
+	var rel := c - (frame.center as Vector3)
 	var u := rel.dot(axis)
 	# Over the eave and clear of the end walls (a ridge trim, a dormer, a chimney in the middle): it
 	# rides the roof slab under it. On a wall piece it stood up as tall as it was deep when the wall
@@ -384,7 +384,7 @@ static func _motion(piece: Dictionary, frame: Dictionary, count: int) -> void:
 	var key := int(piece.key)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(frame.seed) * 131 + key
-	var centre: Vector3 = frame.centre
+	var center: Vector3 = frame.center
 	var axis: Vector3 = frame.axis
 	var across := Vector3.UP.cross(axis)
 	var half: Vector2 = frame.half
@@ -395,7 +395,7 @@ static func _motion(piece: Dictionary, frame: Dictionary, count: int) -> void:
 	var points := 0
 	for surface: Dictionary in piece.surfaces:
 		for p: Vector3 in (surface.arrays as Array)[Mesh.ARRAY_VERTEX]:
-			var rel := p - centre
+			var rel := p - center
 			var local := Vector3(rel.dot(axis), p.y, rel.dot(across))
 			lo = lo.min(local)
 			hi = hi.max(local)
@@ -407,9 +407,9 @@ static func _motion(piece: Dictionary, frame: Dictionary, count: int) -> void:
 	piece.bounce = clampf(BOUNCE * height, BOUNCE_M.x, BOUNCE_M.y)
 	piece.rock = rng.randf_range(ROCK.x, ROCK.y)
 	piece.twist = rng.randf_range(-0.22, 0.22)
-	var heap := centre.y + rng.randf_range(HEAP.x, HEAP.y) * height
+	var heap := center.y + rng.randf_range(HEAP.x, HEAP.y) * height
 	if piece.stump:
-		_still(piece, centre)
+		_still(piece, center)
 		return
 	if piece.roof:
 		# The eave is the slab's outer, lowest edge; the ridge drops about it, into the footprint.
@@ -419,7 +419,7 @@ static func _motion(piece: Dictionary, frame: Dictionary, count: int) -> void:
 		if pitch < 0.0:
 			pitch = atan2(hi.y - lo.y, maxf(absf(hi.z - lo.z), 0.1))
 		var middle := 1.0 - clampf(absf(mean.x) / maxf(half.x, 0.1), 0.0, 1.0)
-		var hinge := centre + axis * mean.x + across * outer
+		var hinge := center + axis * mean.x + across * outer
 		piece.pivot = Vector3(hinge.x, lo.y, hinge.z)
 		piece.tip = -across * side
 		piece.sag = lerpf(SAG_ROOF.x, SAG_ROOF.y, middle) + rng.randf_range(0.0, 0.06)
@@ -435,13 +435,13 @@ static func _motion(piece: Dictionary, frame: Dictionary, count: int) -> void:
 		out = across
 	var outward := rng.randf() < OUTWARD
 	var tip := out if outward else -out
-	var foot := centre + axis * mean.x + across * mean.z
+	var foot := center + axis * mean.x + across * mean.z
 	piece.pivot = Vector3(foot.x, lo.y, foot.z)
 	piece.tip = tip
 	piece.sag = rng.randf_range(BOW.x, BOW.y)
 	var tall := maxf(hi.y - lo.y, 0.1)
 	piece.drop = maxf(minf(tall * rng.randf_range(0.3, 0.6), lo.y - heap), 0.0)
-	var rest := centre.y + (
+	var rest := center.y + (
 		rng.randf_range(REST_M.x, REST_M.y)
 		if outward
 		else STUMP * height * rng.randf_range(0.8, 1.0)
@@ -479,8 +479,8 @@ static func slab_pitch(piece: Dictionary) -> float:
 	return acos(clampf(face.y, -1.0, 1.0))
 
 
-static func _still(piece: Dictionary, centre: Vector3) -> void:
-	piece.pivot = centre
+static func _still(piece: Dictionary, center: Vector3) -> void:
+	piece.pivot = center
 	piece.tip = Vector3.RIGHT
 	piece.sag = 0.0
 	piece.angle = 0.0

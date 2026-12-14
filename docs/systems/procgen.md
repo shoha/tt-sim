@@ -81,7 +81,7 @@ river level, `WaterGeometry.level_at` with the courses near the crossing) and `G
 river's direction, `CrossingFord.flow_at`, turned into the crossing's own frame); the cell size goes in
 as the `stride` parameter. A masonry facet's moss key (one non-zero UV in the module's local frame) is
 mapped to the map frame in the adapter, so `AuthoredCrossings.moss_split` reads the same field as before;
-the arch paving keeps its UVs (metres along and across); the ford's gravel keeps its tangent along the span.
+the arch paving keeps its UVs (meters along and across); the ford's gravel keeps its tangent along the span.
 
 `tests/unit/test_procgen_bridge_parity.gd` now also pins, against `CrossingGeometry.build_one`:
 - stones: the same number of stones, collision size, tops within the jitter, bounds within 0.45 m;

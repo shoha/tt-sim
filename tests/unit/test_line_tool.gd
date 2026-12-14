@@ -7,7 +7,7 @@ extends GutTest
 ## (BrushCursor.ring_strokes); a chevron keeps its glyph at any zoom and never grows past its
 ## look at the reference zoom, lay and erase alike; the rails fall to clear in a thin seam; both
 ## erases are one style with no wash, their lines the lay's at the lay's weights with only the
-## colour salmon (cards F5g, F5h); every ribbon takes the scene's light; and both brushes record
+## color salmon (cards F5g, F5h); every ribbon takes the scene's light; and both brushes record
 ## at one spacing, drop their line on Esc and stay armed, make nothing of a line under the
 ## minimum length, and read their chips alike (card F5f: "<shape>  <setting>  <length>",
 ## "<erase>  <length>").
@@ -96,7 +96,7 @@ func test_the_river_and_the_fire_line_build_one_shape() -> void:
 	var arc := LineRibbon.CAP_SEGMENTS - 1
 	var ring := BrushCursor.ring_strokes(ThemeColors.EMBER)
 	var width := LineRibbon.fill_row(LineRibbon.FILLS.rails.fill_profile).size()
-	assert_eq(width, 7, "the rails' row: edge to edge through the centre line")
+	assert_eq(width, 7, "the rails' row: edge to edge through the center line")
 	for shape: Dictionary in [river, fire]:
 		assert_eq(shape.lines.size(), 3 + 2 * 3, "glow, outline and edge; three chevrons")
 		var outline: PackedVector2Array = shape.lines[0][0]
@@ -110,9 +110,9 @@ func test_the_river_and_the_fire_line_build_one_shape() -> void:
 		assert_eq(shape.lines[-1][1], Color(ThemeColors.CHALK, 0.95), "chalk chevrons")
 		assert_eq(shape.lines[-1][2], BrushCursor.LINE_WIDTH, "at the ring's weight")
 		assert_eq(shape.points.size(), width * line.size() + 2 * 3 * arc, "three rings each end")
-		assert_eq(shape.points[3], Vector2(0, 0), "the centre line runs down the middle")
+		assert_eq(shape.points[3], Vector2(0, 0), "the center line runs down the middle")
 		var rail: Color = shape.colors[0]
-		assert_lt(float(shape.colors[3].a), 0.1 * rail.a, "nearly clear at the centre")
+		assert_lt(float(shape.colors[3].a), 0.1 * rail.a, "nearly clear at the center")
 	for k in 3:
 		assert_eq(river.lines[4 + 2 * k][0], fire.lines[4 + 2 * k][0], "the same chevron %d" % k)
 	assert_eq(river.lines[2][1], ThemeColors.LAKE, "the river's edge in lake")
@@ -149,7 +149,7 @@ func test_the_ends_are_round() -> void:
 ## The erase is one style for both tools (the river's erase and the fire's put-out preview
 ## alike): the lay's lines at the lay's weights (the put-out's edge as heavy as the fire line's,
 ## its ink the ring's), the edge and glow salmon, the chevrons the lay's exactly (glyph, places,
-## weights and ink) with only their colour salmon, and no wash: what an erase covers shows
+## weights and ink) with only their color salmon, and no wash: what an erase covers shows
 ## through untouched (any wash shifted the water's blue or the flames', F5f, F5g).
 func test_the_erase_ribbons_share_one_structure() -> void:
 	var ground := _ground()
@@ -168,10 +168,10 @@ func test_the_erase_ribbons_share_one_structure() -> void:
 		for k in lay.lines.size():
 			assert_eq(erase.lines[k][0], lay.lines[k][0], "the lay's line %d" % k)
 			assert_eq(erase.lines[k][2], lay.lines[k][2], "at the lay's weight %d" % k)
-			var colour: Color = lay.lines[k][1]
-			var is_ink := colour.is_equal_approx(Color(ThemeColors.INK, colour.a))
-			var expected := colour if is_ink else Color(salmon, colour.a)
-			assert_eq(erase.lines[k][1], expected, "only the colour salmon %d" % k)
+			var color: Color = lay.lines[k][1]
+			var is_ink := color.is_equal_approx(Color(ThemeColors.INK, color.a))
+			var expected := color if is_ink else Color(salmon, color.a)
+			assert_eq(erase.lines[k][1], expected, "only the color salmon %d" % k)
 
 
 ## A chevron is one glyph at any zoom and never grows past its look at the reference zoom, lay
@@ -246,7 +246,7 @@ func test_the_chips_read_alike() -> void:
 	assert_eq(LineGesture.chip(FireBrush.ERASE_TEXT, 52.2, 1.0, 1.0, "m"), "Put out fire  52 m")
 
 
-## The coverage a fill_profile gives at offset `t` from the centre line (1 the edge). Pure.
+## The coverage a fill_profile gives at offset `t` from the center line (1 the edge). Pure.
 func _coverage(profile: Array, t: float) -> float:
 	for k in profile.size() - 1:
 		var outer: Array = profile[k]
@@ -278,8 +278,8 @@ func test_the_hint_bar_reads_alike() -> void:
 	assert_gt(ignite.find("Circle: "), 0, "then the second")
 
 
-## Every lay ribbon takes the scene's light: full by day and at dusk, NIGHT_LIGHT of its colour
-## under a sun well below the horizon, the alpha kept. An erase keeps its full colour, as the
+## Every lay ribbon takes the scene's light: full by day and at dusk, NIGHT_LIGHT of its color
+## under a sun well below the horizon, the alpha kept. An erase keeps its full color, as the
 ## erase ring does (dimmed, its salmon fell to about 2:1 over the river at night, F5h).
 func test_every_ribbon_takes_the_scene_light() -> void:
 	var least := LineRibbon.NIGHT_LIGHT
@@ -389,7 +389,7 @@ func test_start_a_fire_path_is_the_third_line_tool() -> void:
 		assert_eq(_differing(trees, refused_style), refused_keys, "refused: chalk, no fill")
 		assert_eq(float(refused_style.alpha_up) + float(refused_style.alpha_down), 0.0, "lines alone")
 	assert_eq(IgniteMode.new().fill, LineRibbon.FILL, "the rails by default")
-	assert_eq(IgniteMode.PATH_HUE.glow, ToppleMode.TINT, "on its ring's colour")
+	assert_eq(IgniteMode.PATH_HUE.glow, ToppleMode.TINT, "on its ring's color")
 	assert_eq(IgniteMode.REFUSED_HUE.tint, CollapseMode.REFUSED_TINT, "the refused ring's chalk")
 	var rails: Dictionary = LineRibbon.FILLS.rails
 	var tint: Color = IgniteMode.PATH_HUES.A.tint
@@ -467,7 +467,7 @@ func test_start_a_fire_path_is_the_third_line_tool() -> void:
 ## Where a Path's stretch turns from trees to ground only, its rails narrow along the arc over
 ## about one half-width (LineRibbon's quiet_spans, card F6c), never in a square notch: from one
 ## sample to the next the rails' inner edge moves at most 0.09 half-widths and no faster than
-## 0.4 m across per metre along, the forest stretch keeps its whole rails, and the band stays
+## 0.4 m across per meter along, the forest stretch keeps its whole rails, and the band stays
 ## one outline with the lay's chevrons. The Path draws its line as that one ribbon.
 func test_a_quiet_stretch_narrows_along_the_arc() -> void:
 	var radius := 2.0
@@ -497,7 +497,7 @@ func test_a_quiet_stretch_narrows_along_the_arc() -> void:
 			most_step = maxf(most_step, step)
 			most_slope = maxf(most_slope, step * radius / (x - stopped[i - 1].x))
 	assert_lte(most_step, 0.09, "no step in the rails' width over 0.09 half-widths per sample")
-	assert_lte(most_slope, 0.4, "nor steeper than 0.4 m across per metre along")
+	assert_lte(most_slope, 0.4, "nor steeper than 0.4 m across per meter along")
 	var plain := LineRibbon.ribbon(_ground(), line, radius, lay)
 	var eased := LineRibbon.ribbon(_ground(), line, radius, look)
 	assert_eq(eased.lines.size(), plain.lines.size(), "one outline, the lay's chevrons")
@@ -526,7 +526,7 @@ func test_the_path_hues_differ_only_in_their_tint() -> void:
 		var path := IgniteMode.new()
 		path.hue = hue_name
 		var style := path.lay_style()
-		assert_eq(style.glow, ToppleMode.TINT, "%s on the ring's colour" % hue_name)
+		assert_eq(style.glow, ToppleMode.TINT, "%s on the ring's color" % hue_name)
 		var expected: Array = [] if hue_name == IgniteMode.HUE else ["tint"]
 		assert_eq(_differing(IgniteMode.new().lay_style(), style), expected, hue_name)
 		var strong := LineRibbon.lit_fill(Color(style.tint, rails.alpha_down), rails.fill_gain)
@@ -544,7 +544,7 @@ func _editor() -> AuthoringEditor:
 	return AuthoringEditor.create(doc, root, AuthoringHistory.new())
 
 
-## A press at x = -6 and `frames` frames a metre apart along +x.
+## A press at x = -6 and `frames` frames a meter apart along +x.
 func _draw(brush: BrushTool, frames: int) -> void:
 	brush.pressed = true
 	brush.hit = Vector3(-6, 0, 0)

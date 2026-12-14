@@ -38,7 +38,7 @@ func _slope(c: TerraCorpus, slope: float) -> RefCounted:
 	return TerraCache.derive_for(t, c.map_doc)
 
 
-## The slope along the path's centre between z and z + dz.
+## The slope along the path's center between z and z + dz.
 func _rise(derive: RefCounted, z: float, dz: float) -> float:
 	return (
 		(float(derive.call("height_at", 3.0, z + dz)) - float(derive.call("height_at", 3.0, z)))
@@ -176,7 +176,7 @@ func test_the_path_brush_lays_and_erases_paths() -> void:
 
 ## A switchback (card terraform-p2-path-seam): one path 2 m wide runs across a plane rising 0.3
 ## along z, turns through a tight hairpin and comes back 3.5 m further up, so its two stretches
-## stand about a metre apart in height with a 1.5 m gap between their treads. Points are document
+## stand about a meter apart in height with a 1.5 m gap between their treads. Points are document
 ## XZ.
 func _hairpin() -> TerraDoc:
 	var t := TerraDoc.new()
@@ -196,7 +196,7 @@ func _hairpin_line() -> PackedVector2Array:
 
 
 ## Each stretch of the switchback keeps a flat tread across, and the ground between them is one
-## soft bank: no step between neighbouring samples steeper than twice the mean slope from tread
+## soft bank: no step between neighboring samples steeper than twice the mean slope from tread
 ## edge to tread edge (the nearest-stretch rule left a 0.34 m jump at the midline).
 func test_a_switchback_is_one_soft_bank_between_flat_treads() -> void:
 	if not TerraCore.native_available():

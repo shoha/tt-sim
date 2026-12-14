@@ -1,8 +1,8 @@
 // Bakes one biome's ground look (shaders/ground_light_field.gdshaderinc) into a texture once per
 // map, so the ground and the grass read the zones and the painted light with one fetch instead of
 // evaluating them per fragment. Runs on a ColorRect filling a SubViewport (GroundLookBake); each
-// texel is the zone colour times the light over light_field_ref (rgb) and the light's luminance
-// (a) at its map-frame XZ over bake_rect (origin, size in metres) shifted by zone_seed_m,
+// texel is the zone color times the light over light_field_ref (rgb) and the light's luminance
+// (a) at its map-frame XZ over bake_rect (origin, size in meters) shifted by zone_seed_m,
 // square-root encoded over ZONE_RANGE. The alpha is written as is (blend_disabled; the
 // SubViewport keeps a transparent background). The mass shade and lift stamps draw over it.
 shader_type canvas_item;

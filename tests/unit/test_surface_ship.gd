@@ -69,7 +69,7 @@ func test_without_a_compressor_the_bake_is_the_uncompressed_fallback() -> void:
 			SurfaceBake.data_size(baked.get_format(), SIDE, SIDE),
 			kind + " size with its mip chain"
 		)
-	# Lossless at the top level: albedo keeps the source's colours, the normal its red and green.
+	# Lossless at the top level: albedo keeps the source's colors, the normal its red and green.
 	var albedo := _source("albedo")
 	var top := SurfaceBake.bake(albedo, "albedo")
 	top.clear_mipmaps()

@@ -108,9 +108,9 @@ func test_check_and_color_slots() -> void:
 	assert_signal_emitted_with_parameters(row, "toggled", [false])
 
 
-## The swatch shows its colour (ui-play-polish-3 r2 P1-a: Button's side pads left the picker's
-## own colour rect 0 px wide, an empty pill): the fill covers the swatch inside its rim.
-func test_a_colour_swatch_shows_its_colour_inside_its_rim() -> void:
+## The swatch shows its color (ui-play-polish-3 r2 P1-a: Button's side pads left the picker's
+## own color rect 0 px wide, an empty pill): the fill covers the swatch inside its rim.
+func test_a_color_swatch_shows_its_color_inside_its_rim() -> void:
 	var row := PropertyRow.new()
 	row.label = "Background"
 	row.show_color = true
@@ -121,7 +121,7 @@ func test_a_colour_swatch_shows_its_colour_inside_its_rim() -> void:
 	var swatch := row._picker
 	assert_gte(swatch.size.x, PropertyRow.SWATCH_WIDTH)
 	var fill := PropertyRow.swatch_fill_rect(swatch.size)
-	assert_gt(fill.size.x, 0.0, "the colour area is wider than zero")
+	assert_gt(fill.size.x, 0.0, "the color area is wider than zero")
 	assert_gt(fill.size.y, 0.0)
 	assert_true(Rect2(Vector2.ZERO, swatch.size).encloses(fill), "inside the swatch's rim")
 	assert_true(swatch.is_connected(&"draw", row._draw_swatch_fill), "painted at every redraw")
@@ -140,7 +140,7 @@ func _stacked(label: String, opts: Dictionary = {}) -> PropertyRow:
 
 
 ## The toggle variant (Fog, Glow): stacked, the check ends the label's line where other rows
-## show their value, and the slider starts and ends where a plain stacked row's does. A colour
+## show their value, and the slider starts and ends where a plain stacked row's does. A color
 ## swatch goes there too.
 func test_a_stacked_check_ends_the_label_line_and_leaves_the_slider_full_width() -> void:
 	var box := VBoxContainer.new()
@@ -219,7 +219,7 @@ func test_an_off_rows_words_take_the_off_ink_at_text_contrast() -> void:
 	assert_eq(off_ink, ThemeColors.INK_OFF)
 	assert_eq(fog._ticks.modulate.a, 1.0, "never faded on top")
 	for ground: Color in [ThemeColors.PARCHMENT_RAISED, ThemeColors.PARCHMENT]:
-		var ratio := SeatColours.contrast(fog.strip_color(), ground)
+		var ratio := SeatColors.contrast(fog.strip_color(), ground)
 		assert_gte(ratio, 4.5, "off words on %s read %.2f:1" % [ground.to_html(false), ratio])
 	fog.set_checked_no_signal(true)
 	assert_false(fog.is_off())

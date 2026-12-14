@@ -19,7 +19,7 @@ const SHADER := preload("res://shaders/fire_smoke.gdshader")
 ## its end (the shader opens its cards a little more as it ages).
 const START := 0.8
 const SPREAD := 0.7
-## Puff cards in one crown, the crown's half-extents in its own unit (a billow `size` metres
+## Puff cards in one crown, the crown's half-extents in its own unit (a billow `size` meters
 ## across fills about one unit), and a card's half-size at the middle and at the rim.
 const CARDS := 44
 const CROWN := Vector3(0.38, 0.28, 0.38)
@@ -66,11 +66,11 @@ func _init(pool_size: int = 32) -> void:
 	_born.fill(-1.0)
 	for slot in capacity:
 		multimesh.set_instance_transform(slot, _hidden())
-	# Billows rise a few metres from where they start; the cull box follows them.
+	# Billows rise a few meters from where they start; the cull box follows them.
 	extra_cull_margin = 6.0
 
 
-## The shared smoke crown: CARDS quads, each vertex at its card's centre (the shader spreads the
+## The shared smoke crown: CARDS quads, each vertex at its card's center (the shader spreads the
 ## corners out to face the camera), UV the corner, UV2 the card's half-size and its rank (the
 ## order erosion takes the cards in), COLOR.r a draw for its painted puff. The cards fill a low
 ## dome, large in the middle and small at the rim, so its outline breaks as a crown's does.
@@ -113,12 +113,12 @@ static func crown_mesh() -> ArrayMesh:
 	_crown = ArrayMesh.new()
 	_crown.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_crown.surface_set_material(0, _material)
-	# The corners reach past the centres: the box takes them in.
+	# The corners reach past the centers: the box takes them in.
 	_crown.custom_aabb = AABB(-CROWN * 2.0, CROWN * 4.0)
 	return _crown
 
 
-## A card's centre in the crown's dome: inside the half-ellipsoid CROWN, its foot flattened.
+## A card's center in the crown's dome: inside the half-ellipsoid CROWN, its foot flattened.
 static func _crown_point(rng: RandomNumberGenerator) -> Vector3:
 	for i in 32:
 		var p := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1))
@@ -130,8 +130,8 @@ static func _crown_point(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3.ZERO
 
 
-## A billow at `at` (this node's frame) drifting at `velocity` (metres a second, slowing as it
-## ages), `size` metres across when grown, living `life` seconds. The palette is the shader's;
+## A billow at `at` (this node's frame) drifting at `velocity` (meters a second, slowing as it
+## ages), `size` meters across when grown, living `life` seconds. The palette is the shader's;
 ## `color` scales the cards' draws (COLOR.r), so pass white.
 func emit(at: Vector3, velocity: Vector3, size: float, life: float, color: Color) -> void:
 	var slot := _next

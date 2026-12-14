@@ -7,7 +7,7 @@ extends RefCounted
 ##   {action: "read", on}    only the ground's shader (the windows keep baking): the A/B toggle.
 ##   {action: "await"}       holds the job until every held level is fully baked (or `max_s`).
 ##   {action: "view", view}  home, close (zoom 4), steep (zoom 8 on the steepest step), z20, far.
-##   {action: "density"}     logs the screen's px per metre across the view.
+##   {action: "density"}     logs the screen's px per meter across the view.
 ##   {action: "stats", tag}  logs the levels held, their baked tiles, strips baked, memory.
 ##   {action: "pan", tag, dx, dz, seconds, frames?}  moves the camera pivot at (dx, dz) m/s for
 ##                           `seconds` and logs the world viewport's GPU ms per frame (mean, p95,
@@ -16,7 +16,7 @@ extends RefCounted
 ##   {action: "playsim"}     the open authoring map becomes a played one (authoring_mode off, the
 ##                           terrain rebuilt): the default-on clipmap attaches on its own.
 ##   {action: "prepare", surface?}  binds a surface's ground layer ahead (before an edit).
-##   {action: "edit", tag, size_m?, surface?, x?, z?, dir?}  one dab at the screen centre and the
+##   {action: "edit", tag, size_m?, surface?, x?, z?, dir?}  one dab at the screen center and the
 ##                           clipmap's reaction (see EditRig); `dir` saves the A-D crops.
 ##   {action: "cost", tag}   holds the strips and windows drawing and logs their GPU ms: the
 ##                           cost of one column strip, one row strip and all windows' blits.
@@ -134,7 +134,7 @@ static func _view(gm: GameMap, step: Dictionary, base: Node) -> String:
 	return "view %s" % view
 
 
-## Raises a square plateau (`size_m` across, `h` metres, at `x`, `z`) with one-sample walls: a test
+## Raises a square plateau (`size_m` across, `h` meters, at `x`, `z`) with one-sample walls: a test
 ## cliff for the steep fallback, built the way a sculpt stroke does (queue, process, settle).
 static func _cliff(terrain: AuthoredTerrain, step: Dictionary) -> String:
 	var doc := terrain.document
@@ -160,9 +160,9 @@ static func _cliff(terrain: AuthoredTerrain, step: Dictionary) -> String:
 static func _density(gm: GameMap) -> String:
 	var cam := gm.camera_node
 	var vp := gm.world_viewport
-	var centre := Vector2(vp.size) * 0.5
-	var from := cam.project_ray_origin(centre)
-	var dir := cam.project_ray_normal(centre)
+	var center := Vector2(vp.size) * 0.5
+	var from := cam.project_ray_origin(center)
+	var dir := cam.project_ray_normal(center)
 	var p := from + dir * (-from.y / dir.y)
 	var fwd := Vector3(dir.x, 0.0, dir.z).normalized()
 	var right := fwd.cross(Vector3.UP).normalized()
@@ -211,7 +211,7 @@ static func note(text: String) -> String:
 	return text
 
 
-## Paints a surface into a square of the ground under the screen centre (the way a brush dab
+## Paints a surface into a square of the ground under the screen center (the way a brush dab
 ## does: the document, then update_ground_region) and follows the clipmap's reaction frame by
 ## frame: the corrected pixels with the hole open (A), with the hole forced shut so the stale
 ## windows show (B), the per-pixel truth (C), and the rebaked windows (D). Logs the mean and max
@@ -238,9 +238,9 @@ class EditRig:
 		var doc := terrain.document
 		var vp := gm.world_viewport
 		var cam := gm.camera_node
-		var centre := Vector2(vp.size) * 0.5
-		var from := cam.project_ray_origin(centre)
-		var dir := cam.project_ray_normal(centre)
+		var center := Vector2(vp.size) * 0.5
+		var from := cam.project_ray_origin(center)
+		var dir := cam.project_ray_normal(center)
 		var p := from + dir * (-from.y / dir.y)
 		var at := Vector2(float(step.get("x", p.x)), float(step.get("z", p.z)))
 		var size_m := float(step.get("size_m", 4.0))
@@ -341,7 +341,7 @@ class EditRig:
 
 
 ## Holds the clipmap's strips and windows drawing and logs the GPU ms of a strip (both passes) per
-## held level and kind: each is placed over the level's centre column or row (the full block), 20
+## held level and kind: each is placed over the level's center column or row (the full block), 20
 ## frames to settle and the mean of the next 30. The share of the strip's rectangle over the map
 ## explains the spread (the empty part has nothing to shade).
 class CostRig:

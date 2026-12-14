@@ -1,7 +1,7 @@
 extends GutTest
 
 ## SettingCard (scenes/ui/primitives/setting_card.gd): 72 px tall at least, 24 px in from each
-## side, the name over the sentence, and the control centred on the card's middle (the owner's
+## side, the name over the sentence, and the control centered on the card's middle (the owner's
 ## note of 2026-11-30).
 
 

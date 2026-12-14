@@ -17,18 +17,18 @@ const SEARCH_CELLS := 1
 ## The asset id of the instance nearest the pointer: `project` maps a world Vector3 to screen
 ## pixels (Camera3D.unproject_position), `pointer` is the pointer in the same space, `ground` the
 ## ground point under it (map XZ as a Vector2), `cells` the scatter's {cell: {asset id: rows}},
-## `heights` {asset id: height in metres}. {} when nothing is near enough, else {asset,
+## `heights` {asset id: height in meters}. {} when nothing is near enough, else {asset,
 ## distance (px), row (index in the cell's rows), cell}.
 static func pick(
 	project: Callable, pointer: Vector2, ground: Vector2, cells: Dictionary, heights: Dictionary
 ) -> Dictionary:
 	var size := ScatterChunker.CHUNK_SIZE_WORLD_UNITS
-	var centre := Vector2i(floori(ground.x / size), floori(ground.y / size))
+	var center := Vector2i(floori(ground.x / size), floori(ground.y / size))
 	var best := {}
 	var best_distance := PICK_PX
 	for dx in range(-SEARCH_CELLS, SEARCH_CELLS + 1):
 		for dz in range(-SEARCH_CELLS, SEARCH_CELLS + 1):
-			var cell := centre + Vector2i(dx, dz)
+			var cell := center + Vector2i(dx, dz)
 			var held: Dictionary = cells.get(cell, {})
 			for asset_id: String in held:
 				var rows: PackedFloat32Array = held[asset_id]

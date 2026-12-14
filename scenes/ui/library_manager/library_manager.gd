@@ -25,7 +25,7 @@ extends AnimatedCanvasLayerPanel
 ## and LibraryDetail.detail_extensions (callables run at the end of show_library). See
 ## docs/systems/library.md "Collections manager".
 ##
-## Built in code (no scene), like the install card: the scrim, the centring and the sheet the
+## Built in code (no scene), like the install card: the scrim, the centering and the sheet the
 ## base class expects.
 
 signal closed
@@ -93,14 +93,14 @@ func _init() -> void:
 	scrim.name = "ColorRect"
 	scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(scrim)
-	var centre := CenterContainer.new()
-	centre.name = "CenterContainer"
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
+	var center := CenterContainer.new()
+	center.name = "CenterContainer"
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
 	var sheet := PanelContainer.new()
 	sheet.name = "PanelContainer"
 	sheet.custom_minimum_size.x = SHEET_WIDTH
-	centre.add_child(sheet)
+	center.add_child(sheet)
 	_body = VBoxContainer.new()
 	_body.name = "Body"
 	_body.theme_type_variation = &"BoxContainerSpaced"
@@ -199,7 +199,7 @@ func _build_split() -> void:
 	detail = LibraryDetail.new()
 	_detail_scroll.add_child(detail)
 	detail.verify_requested.connect(_on_verify_requested)
-	detail.verify_cancelled.connect(func() -> void: _verify_cancel = true)
+	detail.verify_canceled.connect(func() -> void: _verify_cancel = true)
 	detail.folder_requested.connect(_on_folder_requested)
 	detail.remove_requested.connect(_on_remove_requested)
 	detail.path_copied.connect(func(_path: String) -> void: _say("Folder path copied."))
@@ -239,7 +239,7 @@ func _build_verify_all(parent: Control) -> void:
 
 
 ## The persistent hint under the list: the two ways in, and a link to find collections when the
-## owner has named a catalogue (LibraryNames.CATALOG_URL, empty hides the link).
+## owner has named a catalog (LibraryNames.CATALOG_URL, empty hides the link).
 func _build_hint(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	row.name = "HintRow"
@@ -620,7 +620,7 @@ func _on_verify_all_requested() -> void:
 
 
 ## A line in the footer: the last thing that happened, in words. `kind` "error" shows it in red
-## with an alert icon, "ok" with a check, "" plain (an icon and words, never colour alone).
+## with an alert icon, "ok" with a check, "" plain (an icon and words, never color alone).
 func _say(text: String, kind: String = "") -> void:
 	if status_label == null:
 		return

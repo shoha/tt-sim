@@ -7,7 +7,7 @@ extends GutHookScript
 ## matter which scripts ran before it in the process: shard count, order and a leaking test do not
 ## matter, and a script written tomorrow is covered without being touched. When the state was not
 ## fresh at a script's start, the previous script leaked it: a line says which items, so the leak
-## can be fixed at its source (the reset is a safety net, not a licence to leak).
+## can be fixed at its source (the reset is a safety net, not a license to leak).
 
 
 func run() -> void:

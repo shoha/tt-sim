@@ -4,7 +4,7 @@ extends GutTest
 ## threshold, the ground ray, the follow, the drop, both cancels, the wheel and the guards.
 ##
 ## The camera sits at the origin looking down -Z. A floor box 10 m ahead is what the ground ray
-## hits through the screen centre, at (0, 0, -7.5); a screen point far outside the viewport misses
+## hits through the screen center, at (0, 0, -7.5); a screen point far outside the viewport misses
 ## it. The dragged object sits at (1000, 1000, 1000), out of the camera's way.
 
 const FLOOR_HIT := Vector3(0, 0, -7.5)
@@ -105,7 +105,7 @@ func test_motion_below_the_threshold_does_not() -> void:
 	assert_false(_controller.is_dragging())
 
 
-func test_the_threshold_export_is_honoured() -> void:
+func test_the_threshold_export_is_honored() -> void:
 	_controller.drag_threshold_px = 30.0
 	_controller.press(_draggable(), Vector2(100, 100))
 	_controller._input(_motion(Vector2(120, 100)))
@@ -185,12 +185,12 @@ func test_begin_drop_and_cancel_signal_on_the_controller_and_the_object() -> voi
 	_controller._input(_button(MOUSE_BUTTON_LEFT, false, Vector2(200, 100)))
 	assert_signal_emitted_with_parameters(_controller, "dragging_stopped", [object])
 	assert_signal_emitted(object, "dragging_stopped")
-	assert_signal_not_emitted(_controller, "dragging_cancelled")
+	assert_signal_not_emitted(_controller, "dragging_canceled")
 
 	_drag(object, Vector2(100, 100), Vector2(200, 100))
 	_controller._input(_button(MOUSE_BUTTON_RIGHT, true, Vector2(200, 100)))
-	assert_signal_emitted_with_parameters(_controller, "dragging_cancelled", [object])
-	assert_signal_emitted(object, "dragging_cancelled")
+	assert_signal_emitted_with_parameters(_controller, "dragging_canceled", [object])
+	assert_signal_emitted(object, "dragging_canceled")
 	assert_false(_controller.is_dragging())
 
 
@@ -202,7 +202,7 @@ func test_escape_cancels_an_active_drag() -> void:
 	esc.keycode = KEY_ESCAPE
 	esc.pressed = true
 	_controller._input(esc)
-	assert_signal_emitted(_controller, "dragging_cancelled")
+	assert_signal_emitted(_controller, "dragging_canceled")
 	assert_false(_controller.is_dragging())
 
 
@@ -219,7 +219,7 @@ func test_cancel_with_nothing_held_is_a_no_op() -> void:
 	watch_signals(_controller)
 	_controller.cancel_drag()
 	_controller.stop_drag()
-	assert_signal_not_emitted(_controller, "dragging_cancelled")
+	assert_signal_not_emitted(_controller, "dragging_canceled")
 	assert_signal_not_emitted(_controller, "dragging_stopped")
 
 
@@ -239,7 +239,7 @@ func test_the_ray_uses_the_passed_position_not_the_cursor() -> void:
 	await get_tree().physics_frame
 	_drag(_draggable(), Vector2(100, 100), Vector2(200, 100))
 	_controller.update_target_position(_center())
-	assert_true(_controller.has_target(), "a ray through the screen centre hits the floor")
+	assert_true(_controller.has_target(), "a ray through the screen center hits the floor")
 	assert_almost_eq(_controller.get_target_ground_position().z, FLOOR_HIT.z, 0.001)
 	var far := _controller.get_viewport().get_visible_rect().size + Vector2(5000, 5000)
 	_controller.update_target_position(far)
@@ -268,7 +268,7 @@ func test_the_target_is_lifted_by_the_object_height_offset() -> void:
 	assert_almost_eq(_controller.get_target_ground_position().y, 0.0, 0.001)
 
 
-func test_grid_snap_puts_the_target_on_a_cell_centre() -> void:
+func test_grid_snap_puts_the_target_on_a_cell_center() -> void:
 	_floor()
 	await get_tree().physics_frame
 	_controller.grid_snap_enabled = true

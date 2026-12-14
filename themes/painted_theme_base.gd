@@ -4,7 +4,7 @@ extends "res://themes/painted_theme_controls.gd"
 ## The Painted Table theme (docs/UI_TASTE.md; the 2026-10-09 theme recommendation): menus
 ## are paper cards on a sunlit table, and in play the table is the picture, so overlays step
 ## back as dark glass. One rule decides which: if it stops play it is paper, if play continues
-## under it it is glass. This script defines every control once from colour roles; the two
+## under it it is glass. This script defines every control once from color roles; the two
 ## leaves pick the role map (ThemeColors.PAPER_ROLES or GLASS_ROLES) and a save path:
 ##
 ## - paper_theme.gd -> generated/paper_theme.tres, the project default (theme/custom).
@@ -45,7 +45,7 @@ func define_theme() -> void:
 	_define_wash_card()
 
 
-## The role table as colour items of type ThemeColors.TYPE, for ThemeColors.of(), and the
+## The role table as color items of type ThemeColors.TYPE, for ThemeColors.of(), and the
 ## spacing scale as constants of type "Space" (S1).
 func _define_roles() -> void:
 	for role: StringName in roles:
@@ -67,7 +67,7 @@ func _define_roles() -> void:
 
 ## Labels: the default is body 16 (T4). Urbanist throughout, lighter as the words grow (wordmark
 ## 700, title 650, heading 600, body 500); captions are their own solid soft role in Urbanist 600,
-## never a dimmed text colour (C2). Figures that tick in place take Inter's tabular ones.
+## never a dimmed text color (C2). Figures that tick in place take Inter's tabular ones.
 func _define_labels() -> void:
 	var text := c(ThemeColors.TEXT)
 	var soft := c(ThemeColors.TEXT_SOFT)
@@ -99,7 +99,7 @@ func _define_labels() -> void:
 	# Soft words on a tool card (Paint's groups, More, slider ends): 700 reads 4.5:1 at 720 (r5).
 	define_variant_style("CaptionStrong", "Label", inherit(caption, {font = font_label}))
 	# A foldout title that heads a group of choices (the Place pane's biomes): the caption's size
-	# in ink, since the soft role on paper is grey for a row the eye must find (C6).
+	# in ink, since the soft role on paper is gray for a row the eye must find (C6).
 	define_variant_style("FoldoutTitle", "Label", inherit(caption, {font_color = text}))
 	# A caption on the sky (the title's): ink, since the soft role fails on some moods' skies.
 	define_variant_style("SkyCaption", "Label", inherit(caption, {font_color = text}))
@@ -110,7 +110,7 @@ func _define_labels() -> void:
 	)
 	define_variant_style("CaptionState", "Label", inherit(caption, in_state))
 	# A failure said in words (the install card's error, the collections footer): the danger role,
-	# always beside an alert icon, never colour alone.
+	# always beside an alert icon, never color alone.
 	var in_danger := {font_color = c(ThemeColors.DANGER)}
 	define_variant_style(
 		"BodyDanger", "Label", inherit({font = font_body, font_size = SIZE_BODY}, in_danger)
@@ -163,7 +163,7 @@ func _define_buttons() -> void:
 	define_style("Button", inherit(secondary, {icon_max_width = 20, h_separation = SPACE_2}))
 	define_variant_style("Secondary", "Button", {})
 	# The quiet button framed at 3:1 against what it sits on (the track role) in every state,
-	# where the default's edge is a faint rim: a button on a chip of its own colour (the table
+	# where the default's edge is a faint rim: a button on a chip of its own color (the table
 	# move's Stay here).
 	var frame := edge(1, c(ThemeColors.TRACK))
 	var framed := _button(
@@ -208,7 +208,7 @@ func _define_buttons() -> void:
 		toggle_chip["font_%scolor" % state] = c(ThemeColors.ON_STATE)
 	define_variant_style("ToggleChip", "Button", toggle_chip)
 	# Madder deepens a step on hover and another on press (the danger button once had one
-	# colour for all three and gave the pointer no answer).
+	# color for all three and gave the pointer no answer).
 	define_variant_style(
 		"Danger",
 		"Button",
@@ -266,14 +266,14 @@ func _define_buttons() -> void:
 	inline_style.icon_max_width = 16
 	inline_style.h_separation = SPACE_1
 	define_variant_style("InlineAction", "Button", inline_style)
-	# A labelled tool standing on the sky (the title's Avatars, Collections, Design, Settings and
+	# A labeled tool standing on the sky (the title's Avatars, Collections, Design, Settings and
 	# Quit game): a pebble like every other control (the round 3 critic: bare text links were the
 	# last controls outside the material), ink words and icon on parchment, the same pads.
 	define_variant_style("SkyButton", "Button", secondary)
 
 
 ## Flat icon buttons, tiles, cards and foldout headers (scenes/ui/primitives/). White SVG
-## icons take the icon_*_color tints, so no per-instance colour code is needed.
+## icons take the icon_*_color tints, so no per-instance color code is needed.
 func _define_flat_buttons() -> void:
 	var flat := box(Color(c(ThemeColors.SURFACE), 0.0), RADIUS_CONTROL, 6, 6)
 	var icon_button := _button(
@@ -328,7 +328,7 @@ func _define_flat_buttons() -> void:
 	# pads it fills IconRail's 36 px item exactly.
 	define_variant_style("RailGlyph", "IconButton", {icon_max_width = 24})
 	define_variant_style("RailGlyphActive", "IconButtonActive", {icon_max_width = 24})
-	# A labelled rail item's glyph (the Settings tabs): no focus ring of its own, which drew inside
+	# A labeled rail item's glyph (the Settings tabs): no focus ring of its own, which drew inside
 	# the item's ink chip as a cream square round the icon (UI mix card 2 round 3); the rail draws
 	# the ring outside the whole tab instead (IconRail).
 	var no_ring := {focus = {type = "stylebox_empty"}}
@@ -347,7 +347,7 @@ func _define_flat_buttons() -> void:
 			ThemeColors.TEXT
 		)
 	)
-	# Tiles: a centred label, so 4 px sides leave a long name (Grassland Meadow) its room in
+	# Tiles: a centered label, so 4 px sides leave a long name (Grassland Meadow) its room in
 	# a two-column drawer. Picked is the selected fill edge to edge, with no ring of its own:
 	# the ring is focus (I1), so a picked tile that also has focus shows both, the fill and the
 	# focus ring 4 px outside it.
@@ -382,7 +382,7 @@ func _define_flat_buttons() -> void:
 	# the map): no rim at all, never more outlined than a live tile (the hollow form's 2 px rim
 	# read as the one live, ringed tile on a card). On the pebble leaf its fill is the parchment a
 	# step below the card's raised parchment, a surface of its own (the half wash was the card's
-	# own colour there, so the tile read as a caption, critic r3 P3); on paper the half wash. Its
+	# own color there, so the tile read as a caption, critic r3 P3); on paper the half wash. Its
 	# words and glyph take the sheet's off ink on either leaf (the pebble leaf's deeper off ink
 	# read as full ink on a tile).
 	var quiet := edge(0, Color(c(ThemeColors.EDGE), 0.0))
@@ -394,7 +394,7 @@ func _define_flat_buttons() -> void:
 	tile_style.font_disabled_color = off_ink
 	tile_style.icon_disabled_color = off_ink
 	define_variant_style("Tile", "Button", tile_style)
-	# A tile whose picture is the choice (the Sky card's skies, the Water card's colourways): no glyph
+	# A tile whose picture is the choice (the Sky card's skies, the Water card's colorways): no glyph
 	# cap, it fills the tile, set PICTURE_INSET in from the rim (a glyph's 4 px left the picture's
 	# corners crowding the tile's) so the picture's rounded corners, the tile's radius less this
 	# inset (SwatchTextures.TILE_PICTURE_RADIUS), nest inside the tile's (UI_TASTE 2026-12-02).
@@ -571,7 +571,7 @@ func _define_panels() -> void:
 	# it points at (Save) keeps the warm fill. Its item's tooltip names the state in words.
 	define_variant_style("Badge", "Panel", {panel = box(c(ThemeColors.STATE), RADIUS_PILL)})
 	# A state in words on a lake pill (the library's "Updated in Blender"), its icon and words in
-	# the on-selected colour: lake says what is, and the words carry it too (C5, C7).
+	# the on-selected color: lake says what is, and the words carry it too (C5, C7).
 	define_variant_style(
 		"StateChip", "PanelContainer", {panel = box(c(ThemeColors.STATE), RADIUS_PILL, SPACE_2, 2)}
 	)
@@ -916,8 +916,8 @@ func _define_status() -> void:
 ## sunflower face, and Join the parchment face, both with ink words (7.2:1 and 8.5:1 at the
 ## faces' tops). A control inside the card rings in the ink focus ring as every control does: in
 ## Join mode that inner ring is the only one (the card's own ring wraps it at rest). The faces
-## are bare (the wash is the fill). The card's shadow is a filled pill in the shadow colour:
-## with no centre, StyleBoxFlat leaves a gap as tall as the offset under the pill.
+## are bare (the wash is the fill). The card's shadow is a filled pill in the shadow color:
+## with no center, StyleBoxFlat leaves a gap as tall as the offset under the pill.
 func _define_wash_card() -> void:
 	var on := c(ThemeColors.TEXT)
 	define_variant_style(

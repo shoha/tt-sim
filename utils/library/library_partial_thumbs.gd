@@ -76,7 +76,7 @@ static func wire_path(asset_id: String) -> String:
 
 
 ## `picture` as the wire's WebP: cropped to its visible pixels plus TRIM_MARGIN, its transparent
-## pixels given their neighbours' colour (so the shrink leaves no dark fringe), fitted to SIDE and
+## pixels given their neighbors' color (so the shrink leaves no dark fringe), fitted to SIDE and
 ## encoded lossy at QUALITY. Pure; an empty picture gives empty bytes.
 static func encode_image(picture: Image) -> PackedByteArray:
 	if picture == null or picture.is_empty():

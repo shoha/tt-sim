@@ -5,10 +5,10 @@ extends RefCounted
 ## - `window` (`size` [w, h]): resizes the game window (the builder fits itself to it).
 ## - `open` (`preset`, default 1): opens the builder for a new avatar on that AvatarPresets
 ##   recipe, as the Add Token browser's Avatar tab does.
-## - `pane` (`id`): selects a rail pane (pose, face, colours, shape, parts).
+## - `pane` (`id`): selects a rail pane (pose, face, colors, shape, parts).
 ## - `report`: the panel, preview and pane sizes, the preview's measured bounds and view, the
 ##   stance tiles' sizes.
-## - `timing` (`count`, default 30): medians of the preview's set_recipe for a colour, a face
+## - `timing` (`count`, default 30): medians of the preview's set_recipe for a color, a face
 ##   and a stance change (the stance one includes the framing measure), and of the face
 ##   icons' repaint for a skin and a face change.
 ## - `close`: cancels the builder.
@@ -110,13 +110,13 @@ static func _timing(base: Node, count: int) -> String:
 	var kit := AvatarTokenFactory.kit()
 	var start := builder.recipe.duplicate(true)
 	var stances := kit.stance_names()
-	var times := {"colour": [], "face": [], "stance": [], "icons_skin": [], "icons_face": []}
+	var times := {"color": [], "face": [], "stance": [], "icons_skin": [], "icons_face": []}
 	for i in count:
 		var next := start.duplicate(true)
-		next.colours["primary"] = i % 6
+		next.colors["primary"] = i % 6
 		var t0 := Time.get_ticks_usec()
 		preview.set_recipe(next)
-		times.colour.append((Time.get_ticks_usec() - t0) / 1000.0)
+		times.color.append((Time.get_ticks_usec() - t0) / 1000.0)
 		next.face["eyes"] = i % 5
 		t0 = Time.get_ticks_usec()
 		preview.set_recipe(next)
@@ -125,7 +125,7 @@ static func _timing(base: Node, count: int) -> String:
 		t0 = Time.get_ticks_usec()
 		preview.set_recipe(next)
 		times.stance.append((Time.get_ticks_usec() - t0) / 1000.0)
-		var skin := AvatarFaceIcons.skin_colour(kit, {"colours": {"skin": i % 4}})
+		var skin := AvatarFaceIcons.skin_color(kit, {"colors": {"skin": i % 4}})
 		t0 = Time.get_ticks_usec()
 		builder._face_icons.update(skin, next.face)
 		times.icons_skin.append((Time.get_ticks_usec() - t0) / 1000.0)
@@ -136,13 +136,13 @@ static func _timing(base: Node, count: int) -> String:
 		times.icons_face.append((Time.get_ticks_usec() - t0) / 1000.0)
 	preview.set_recipe(builder.recipe)
 	builder._face_icons.update(
-		AvatarFaceIcons.skin_colour(kit, builder.recipe), builder.recipe.face
+		AvatarFaceIcons.skin_color(kit, builder.recipe), builder.recipe.face
 	)
 	return (
-		"medians over %d (ms): colour %.3f, face %.3f, stance %.3f, icons skin %.3f, icons face %.3f"
+		"medians over %d (ms): color %.3f, face %.3f, stance %.3f, icons skin %.3f, icons face %.3f"
 		% [
 			count,
-			_median(times.colour),
+			_median(times.color),
 			_median(times.face),
 			_median(times.stance),
 			_median(times.icons_skin),

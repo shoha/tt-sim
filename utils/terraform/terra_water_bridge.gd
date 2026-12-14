@@ -17,7 +17,7 @@ extends RefCounted
 ## the derive carves as a ramp (card terraform-p2-chutes), drawn as a riffle (WaterFalls.is_chute),
 ## but a reach whose step down has a fall record is not: that step is a fall (WaterFalls.is_drop).
 ## Within a reach the line keeps every LINE_STRIDE-th point (about 1 m; today's control lines are
-## 2 m apart), since WaterGeometry smooths and rasterises the control line itself. Every point
+## 2 m apart), since WaterGeometry smooths and rasterizes the control line itself. Every point
 ## has the record's half width; the depth class the nearest to the primitive's depth (ties
 ## deeper, so the carved bed is never deeper than the class holds: WaterMeshBuilder.hold_depth).
 ## Points past the map edge become the course into the skirt: the first reach's `beyond_up` and
@@ -25,7 +25,7 @@ extends RefCounted
 ## the edge).
 ##
 ## Ponds. A pond's record holds its level; its area is its primitive's outline, rounded as the
-## derive rounds it (Chaikin, 3 passes, closed), rasterised to pond_mask at the document samples.
+## derive rounds it (Chaikin, 3 passes, closed), rasterized to pond_mask at the document samples.
 ##
 ## Ids are a pure function of the document: rivers in document order, each one's reaches
 ## downstream, then ponds, numbered from 1, so a reload or a late joiner derives the host's ids.
@@ -67,9 +67,9 @@ static func bodies(records: Dictionary, falls: PackedFloat32Array, doc: MapDocum
 		var data: PackedFloat32Array = prim["data"]
 		var body := WaterBody.pond(next, depth_class(data[0]), float(p["level"]))
 		if next <= WaterBody.MAX_ID and int(prim["kind"]) == TerraCore.POND_DABS:
-			rasterise_dabs(data, doc, next, mask)
+			rasterize_dabs(data, doc, next, mask)
 		elif next <= WaterBody.MAX_ID:
-			rasterise(rounded_outline(data.slice(1)), doc, next, mask)
+			rasterize(rounded_outline(data.slice(1)), doc, next, mask)
 		next += 1
 		out.append(body)
 	if rivers > MapDocument.MAX_RIVERS:
@@ -112,7 +112,7 @@ static func river_reaches(
 		line, PackedFloat32Array([hw]), half, AuthoredTerrain.skirt_width_m()
 	)
 	var inside: PackedVector2Array = split.inside
-	# One level per inside point: the crossing points split_line adds take their neighbour's.
+	# One level per inside point: the crossing points split_line adds take their neighbor's.
 	var levels := PackedFloat32Array()
 	if first > 0:
 		levels.append(lv[first])
@@ -191,7 +191,7 @@ static func rounded_outline(flat: PackedFloat32Array) -> PackedVector2Array:
 
 ## Writes `id` into `mask` (one byte per document sample of `doc`) at every sample inside
 ## `outline` (map XZ).
-static func rasterise(
+static func rasterize(
 	outline: PackedVector2Array, doc: MapDocument, id: int, mask: PackedByteArray
 ) -> void:
 	if outline.size() < 3:
@@ -215,7 +215,7 @@ static func rasterise(
 ## tested against the capsule; the ones between are inside by a sample's margin. The same samples
 ## as a test of every sample in the capsule's box, at about a tenth of the cost (it ran on the
 ## water conversion's worker for 0.3 s and more on a 190-dab stroke, so the water landed late).
-static func rasterise_dabs(
+static func rasterize_dabs(
 	data: PackedFloat32Array, doc: MapDocument, id: int, mask: PackedByteArray
 ) -> void:
 	var cols := doc.samples_x()

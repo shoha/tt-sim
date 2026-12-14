@@ -15,7 +15,7 @@
 // Mesh: UV the quad corner, UV2.x the quad's index in the block.
 // tree_tex, one row per tree: 0 (layer, base texel, ellipsoids, segments) 1 (segment table,
 //   slot table, slots, instance line in row_map) 2 (hue + 0.5, value + 0.5, thin, moss)
-//   3 (crown centre, has crown) 4 (crown radii, several leaf forms) 5 (bounding sphere: centre,
+//   3 (crown center, has crown) 4 (crown radii, several leaf forms) 5 (bounding sphere: center,
 //   radius; tree_in_view) 7 (shadow table, shadow entries).
 
 #include "res://painter/shaders/painter_tree.gdshaderinc"
@@ -51,7 +51,7 @@ uniform float kill10 = 0.0;
 // A stroke whose root normal faces further from the camera than this (cosine) is not built: it
 // sits behind its own clump. -2 = off (every stroke is built, as round 8 did).
 uniform float back10 = -2.0;
-// The burial test's threshold (squared unit radius inside a neighbouring clump); 0 = off.
+// The burial test's threshold (squared unit radius inside a neighboring clump); 0 = off.
 uniform float bury10 = 0.72;
 // Round 11, a mask of its changes (0 = round 10's strokes exactly):
 //   4  a bark stroke lies INSIDE its limb's outline: no wider than the limb, moved in from the
@@ -68,11 +68,11 @@ uniform float fix11 = 0.0;
 //   4  bark: the block-in carries the species' pattern (blockin12.txt), so plain bark strokes
 //      are thinned where a role has a mark, a block mark (the pine's plates) is not stroked at
 //      all, limbs down to one pixel wide keep their strokes, and a pine's strokes turn from
-//      grey-brown to orange at the height the block-in does
+//      gray-brown to orange at the height the block-in does
 uniform float fix12 = 0.0;
 // Round 13, a mask of its changes (0 = round 12's strokes exactly):
 //   1  a strand mass is a bent spindle (blockin13.txt) and its strokes run ALONG the strand where
-//      they lie, each a little off its neighbour (round 12: every stroke exactly vertical)
+//      they lie, each a little off its neighbor (round 12: every stroke exactly vertical)
 //   2  moss: a low patch on the shaded side of the foot (as the block-in)
 //   4  a trim mark on foliage (the rowan's berries) is drawn only inside a few BUNCHES (a slow
 //      noise picks them, on the sides and underside of the crown), many small dabs together,
@@ -95,7 +95,7 @@ vec4 mt(int addr, int layer) {
 	return texelFetch(mass_tex, ivec3(addr & 255, addr >> 8, layer), 0);
 }
 
-// True when `pt` lies inside one of the four neighbours listed in the clump's texel 9.
+// True when `pt` lies inside one of the four neighbors listed in the clump's texel 9.
 bool buried11(vec3 pt, int rec, int base, int layer) {
 	vec4 e9 = mt(rec + 9, layer);
 	for (int nb = 0; nb < 4; nb++) {
@@ -394,8 +394,8 @@ void vertex() {
 						// showed through as black dabs, so they are not built.)
 						alive = dot(mat3(MODEL_MATRIX) * n_root, vcam10) >= back10;
 						// Round 8's burial test, against the clump's four most overlapping
-						// neighbours: a root inside one of them paints nothing.
-						// (Not on a bare tree: its neighbours have mostly fallen, and burying in them cut
+						// neighbors: a root inside one of them paints nothing.
+						// (Not on a bare tree: its neighbors have mostly fallen, and burying in them cut
 							// the kept clumps into hollow rings.)
 							bool bury_on = bury10 > 0.0 && drop <= 0.0;
 							if (bury_on) {
@@ -645,7 +645,7 @@ void vertex() {
 		vec4 rp6 = texelFetch(role_params, ivec2(ri, 6), 0); // grain, fill
 		bool foliage = role < 0.5 || role > 7.5;
 		under *= 1.0 - bare;
-		// Round 18: is this tree bare (its leaf role has `twig`); metres a pixel.
+		// Round 18: is this tree bare (its leaf role has `twig`); meters a pixel.
 		bool bare18 = texelFetch(role_params, ivec2(int(row_of(0.0, inst) + 0.5), 6), 0).z > 0.5;
 		float px18 = PROJECTION_MATRIX[3][3] == 0.0 ? e_px : 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y);
 		bool big18 = foliage && !is_shadow && fract(rnd * 47.3 + 0.9) < turn_big18;
@@ -800,7 +800,7 @@ void vertex() {
 		// Round 18: a bare tree's limbs are painted wider, tapered, and only down to the main branches
 		// (the block-in's rule, blockin18.txt), so its bark marks are too.
 		// (A bark mark's width was bounded by the painted radius at first: at 38 m an oak's furrow mark
-		// was a dark slab half a metre wide. It is bounded by the grown radius, as before.)
+		// was a dark slab half a meter wide. It is bounded by the grown radius, as before.)
 		float rcap18 = limb_r;
 		if (bare18 && limb_wide18 > 0.0 && limb_r > 0.0 && plain) {
 			keep *= step(limb_cut18(px18), limb_base18);
@@ -923,7 +923,7 @@ void vertex() {
 			wp -= sun_dir * ((wp.y - ground_y) / sun_dir.y);
 			wp.y = ground_y + 0.16 + 0.03 * rnd;
 			// Round 15, litter: a share of a broadleaf's shadow strokes are fallen leaves instead,
-			// straight under the crown and a little beyond it, in the leaf's own colour.
+			// straight under the crown and a little beyond it, in the leaf's own color.
 			// (Round 18, litter-shapes: the ground paints the litter as flat shapes; no single leaves.)
 			leaf15 = litter15 > 0.0 && litter_shape18 < 0.5 && (fl & 16) != 0 && fract(rnd * 7.13 + 0.61) < litter15;
 			if (leaf15) {
@@ -1048,7 +1048,7 @@ void vertex() {
 			if (is_mark && (fix3 & 4) != 0 && (mk & 2) != 0 && foliage) {
 				wp.y -= size * 0.6;
 			}
-			// How far the quad's centre sits along its length from the stroke's point.
+			// How far the quad's center sits along its length from the stroke's point.
 			float shift = 0.0;
 			if (twig16 && !strand16) {
 				// A twig grows FROM its anchor (a spray's base is at the brush's near end).
@@ -1063,15 +1063,15 @@ void vertex() {
 				// twig-back: the twig mass lies behind its limbs.
 				wp -= to_cam * twig_back19 * (cap19 ? 0.5 : 1.0);
 			}
-			vec3 centre = wp + bx * shift * len;
-			wp = centre + bx * (UV.x - 0.5) * len + by * (UV.y - 0.5) * wid;
+			vec3 center = wp + bx * shift * len;
+			wp = center + bx * (UV.x - 0.5) * len + by * (UV.y - 0.5) * wid;
 			// Round 16 C: the parting canopy's lean, one shift per card (zero unless window_mode 3).
-			wp += tree_part(centre, MODEL_MATRIX[3].xyz);
+			wp += tree_part(center, MODEL_MATRIX[3].xyz);
 			VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 			v_brush = brush;
 			bool flip = fract(rnd * 5.3) > 0.5;
 			v_uv = brush > 2.5 ? vec2(UV.x, flip ? 1.0 - UV.y : UV.y) : mix(UV, 1.0 - UV, flip ? 1.0 : 0.0);
-			// Tone and colour, once per stroke.
+			// Tone and color, once per stroke.
 			float patch_n = p_noise(anchor * rp2.y + role * 17.0);
 			float per = mix(mix(tone_rnd, rnd, 0.2), 0.5, calm * 0.45);
 			float variant = mix(per, patch_n, rp2.x * (is_shadow ? 1.0 - calm * 0.3 : 1.0)) + hue_o;
@@ -1089,7 +1089,7 @@ void vertex() {
 				// stroke on top, so lit, mid and shade marks interleave where the crown turns.
 				jit += (p_noise(anchor * 0.8 + 17.0) - 0.5) * turn17 + (fract(rnd * 5.9) - 0.5) * 0.5 * turn17;
 				if (big18) {
-					// Round 18 (turn-big): a large mark of the neighbouring tone.
+					// Round 18 (turn-big): a large mark of the neighboring tone.
 					jit += (fract(rnd * 83.1 + 0.3) < 0.5 ? -1.0 : 1.0) * (tone_hi - tone_lo) * max(2.0 * turn_half18, 0.4);
 				}
 			}
@@ -1137,7 +1137,7 @@ void vertex() {
 					}
 				}
 				if (twig16) {
-					// A twig is drawn in the mass's colour times mark-value (darker: it is wood).
+					// A twig is drawn in the mass's color times mark-value (darker: it is wood).
 					value = rp4.y;
 				}
 				if (dep_on) {
@@ -1170,7 +1170,7 @@ void vertex() {
 			}
 			v_col = palette_at(t + value_o, row_c, variant) * value;
 			if (tw19 && !cap19 && level < 0.5) {
-				// The far twig mass is hazy: its colour goes part of the way to the snow's (or the haze's).
+				// The far twig mass is hazy: its color goes part of the way to the snow's (or the haze's).
 				v_col = mix(v_col, deposit > 0.0 ? palette_at(0.5, dep_row, 0.5) : haze_col17, twig_haze19 * (strand16 ? 0.3 : 1.0));
 			}
 			if (is_shadow && !leaf15) {
@@ -1180,8 +1180,8 @@ void vertex() {
 			}
 			if (bark12 && rp3.w > 0.0 && row_c == srow) {
 				float l12 = dot(v_col, vec3(0.3, 0.59, 0.11));
-				vec3 grey12 = mix(vec3(l12), v_col, 0.3) * vec3(0.84, 0.82, 0.84);
-				v_col = mix(grey12, v_col * vec3(1.07, 0.98, 0.93), up12);
+				vec3 gray12 = mix(vec3(l12), v_col, 0.3) * vec3(0.84, 0.82, 0.84);
+				v_col = mix(gray12, v_col * vec3(1.07, 0.98, 0.93), up12);
 			}
 #ifdef TREE_BURN
 			{
@@ -1302,7 +1302,7 @@ void fragment() {
 #endif
 }
 
-// The colour is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
+// The color is the palette's (ALBEDO, ambient off): the sun only steps a stroke into the cool
 // shade where its cast shadow falls (tree_cast). Strokes cast no shadow (their nodes do not).
 void light() {
 	if (LIGHT_IS_DIRECTIONAL) {

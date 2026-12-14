@@ -125,7 +125,7 @@ func add_tile(
 	return tile
 
 
-## Draws `tile`'s icon in its own colours in every enabled state: a picture, not a glyph the theme
+## Draws `tile`'s icon in its own colors in every enabled state: a picture, not a glyph the theme
 ## tints with its ink (a word tile carrying a painted sky read near-black, ui-play-polish r3 P1).
 static func untint(tile: Button) -> void:
 	for state in [

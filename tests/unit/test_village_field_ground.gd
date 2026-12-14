@@ -100,7 +100,7 @@ func test_no_wild_plant_grows_over_a_field_and_the_meadow_grows_beside_it() -> v
 			var open: Vector3 = sampler.call(AT + offset, role)
 			assert_almost_eq(open.x, 0.0, 0.01, "role %d cleared at %s" % [role, AT + offset])
 	var beside: Vector3 = sampler.call(AT + Vector2(RADIUS + 4.0, 0), ScatterGround.ROLE_COVER)
-	assert_almost_eq(beside.x, 1.0, 0.01, "the meadow still grows four metres past the rim")
+	assert_almost_eq(beside.x, 1.0, 0.01, "the meadow still grows four meters past the rim")
 	# The scatter's workers read a snapshot: it must carry the fields (round 3 found it did not).
 	var strips := VillageFieldGround.clearance_crossings(_doc).size()
 	assert_gt(strips, 0)

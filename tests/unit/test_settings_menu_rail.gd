@@ -1,6 +1,6 @@
 extends GutTest
 
-## The Settings menu drives its TabContainer from a labelled IconRail across the top (the six
+## The Settings menu drives its TabContainer from a labeled IconRail across the top (the six
 ## sections, the pick the ink pill, board item 103); the native tab bar
 ## is hidden, the strip is one keyboard stop, and the Display tab keeps its advanced rows reachable
 ## through unique names after the Foldout reparents them.

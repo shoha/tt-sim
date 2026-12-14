@@ -106,7 +106,7 @@ func test_a_round_lot_faces_its_door_to_the_camera_and_turns_with_yaw() -> void:
 	var plan := StructurePlacement.round_plan(Vector2(2, 1), 3.0, 0.0, 8)
 	assert_gt(ProcgenPlan.outward(plan, 0).y, 0.999, "edge 0 faces +Z at turn 0")
 	assert_almost_eq(float(StructureEdit.round_of(plan)["radius"]), 3.0, 0.01)
-	assert_almost_eq((StructureEdit.round_of(plan)["centre"] as Vector2).x, 2.0, 0.01)
+	assert_almost_eq((StructureEdit.round_of(plan)["center"] as Vector2).x, 2.0, 0.01)
 	var turned := StructurePlacement.round_plan(Vector2(2, 1), 3.0, PI * 0.5, 8)
 	assert_almost_eq(
 		absf(ProcgenPlan.outward(turned, 0).x), 1.0, 0.01, "a quarter turn faces sideways"
@@ -164,13 +164,13 @@ func test_a_corner_drag_scales_the_polygon_about_its_middle_and_keeps_it_regular
 	var row := StructureBrush.scaled_row(_row("core:roundhouse"), 1.0)
 	var plan := StructurePlacement.round_plan(Vector2(1, 1), 3.0, 0.4, 8)
 	var corner := {"kind": StructureEdit.CORNER, "index": 2, "at": plan[2]}
-	var centre: Vector2 = StructureEdit.round_of(plan)["centre"]
-	var found := StructureEdit.drag(plan, corner, centre + Vector2(4.0, 0.0), row)
+	var center: Vector2 = StructureEdit.round_of(plan)["center"]
+	var found := StructureEdit.drag(plan, corner, center + Vector2(4.0, 0.0), row)
 	var out: PackedVector2Array = found["plan"]
 	assert_eq(out.size(), 8, "the sides do not change")
 	assert_almost_eq(_radius(out), 4.0, 0.05)
 	assert_almost_eq(
-		(StructureEdit.round_of(out)["centre"] as Vector2).distance_to(centre), 0.0, 0.05
+		(StructureEdit.round_of(out)["center"] as Vector2).distance_to(center), 0.0, 0.05
 	)
 	assert_almost_eq(float(StructureEdit.round_of(out)["yaw"]), 0.4, 0.01, "the turn is kept")
 	assert_eq(ProcgenPlan.problems(out), [] as Array[String])
@@ -181,7 +181,7 @@ func test_a_corner_drag_scales_the_polygon_about_its_middle_and_keeps_it_regular
 		longest = maxf(longest, ProcgenPlan.edge_length(out, k))
 	assert_almost_eq(longest - shortest, 0.0, 0.03, "all sides equal")
 	# Shift does not break the shape either.
-	var single := StructureEdit.drag(plan, corner, centre + Vector2(4.0, 0.0), row, null, -1, true)
+	var single := StructureEdit.drag(plan, corner, center + Vector2(4.0, 0.0), row, null, -1, true)
 	assert_eq(single["plan"], out)
 
 

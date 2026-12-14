@@ -3,18 +3,18 @@ extends RefCounted
 
 ## Where a structure may stand and what plan a click or a drag gives it (the Structure tool,
 ## StructureBrush; docs/systems/structures.md "The tool"). Pure functions of the document, so
-## the ghost, the tests and the editor agree. Frames: document (map XZ metres).
+## the ghost, the tests and the editor agree. Frames: document (map XZ meters).
 ##
-## Plans. A lot is a rectangle: `rect_plan` from a centre, a size and a turn, `corner_plan` from
+## Plans. A lot is a rectangle: `rect_plan` from a center, a size and a turn, `corner_plan` from
 ## two opposite corners dragged out. Its edge 0 is the front and carries the door; at turn 0 the
-## front faces +Z (toward the home camera) and a turn rotates the whole plan about its centre
+## front faces +Z (toward the home camera) and a turn rotates the whole plan about its center
 ## (the plan stays wound the way ProcgenPlan wants). Sizes clamp to the recipe's range instead of
 ## being refused (`clamp_size`): a lot can be made no smaller than its recipe's least side, no
 ## larger than its largest side or area, and keeps its shape as far as those allow.
 ##
 ## Ground. A lot is legal where no sampled point is under water and no sampled slope passes
 ## MAX_SLOPE (the 24 degree bank procgen's mesh check was run on). `nearest_legal` searches
-## rings round the wanted centre for the closest legal spot, so a drop eases to ground that
+## rings round the wanted center for the closest legal spot, so a drop eases to ground that
 ## takes a house rather than failing.
 
 ## Round plans. A structure whose `plans` names ROUND_PLAN is a regular polygon of `sides_of(row)`
@@ -27,18 +27,18 @@ const ROUND_PLAN := ProcgenStructureIndex.ROUND
 ## (the other rows' least sides are at most 6.8 m; the courtyards' is 9 m).
 const PIN_DEFAULT_MIN_SIDE_M := 8.0
 
-## Plan centres snap to this (metres), as the ghost shows.
+## Plan centers snap to this (meters), as the ghost shows.
 const SNAP_M := 0.5
 ## The steepest ground a structure stands on: rise over run, tan of the 24 degree bank procgen's
 ## mesh check was tested on.
 const MAX_SLOPE := 0.445
-## How far (metres) nearest_legal looks for a legal spot, and the step between its rings.
+## How far (meters) nearest_legal looks for a legal spot, and the step between its rings.
 const REACH_M := 7.0
 const RING_STEP_M := 1.0
 ## Ground is sampled about this far apart across a plan, at most MAX_SAMPLES points.
 const SAMPLE_STEP_M := 1.0
 const MAX_SAMPLES := 80
-## The slope at a point is read across this much (metres) either side.
+## The slope at a point is read across this much (meters) either side.
 const SLOPE_SPAN_M := 0.5
 
 ## Why a lot is not legal (ground_problem).
@@ -46,7 +46,7 @@ const WATER := "water"
 const STEEP := "steep"
 const OFF_MAP := "off_map"
 const OCCUPIED := "occupied"
-## Structures keep this much (metres) between them.
+## Structures keep this much (meters) between them.
 const GAP_M := 0.4
 
 
@@ -61,26 +61,26 @@ static func sides_of(row: Dictionary) -> int:
 	return ProcgenStructureIndex.sides_of(row)
 
 
-## The regular polygon of `sides` corners on a circle of `radius` about `centre`, turned `yaw`
+## The regular polygon of `sides` corners on a circle of `radius` about `center`, turned `yaw`
 ## radians (the front, edge 0, faces +Z at yaw 0), each point snapped to Structure.FOOTPRINT_STEP_M.
 ## Pure.
 static func round_plan(
-	centre: Vector2, radius: float, yaw: float, sides: int
+	center: Vector2, radius: float, yaw: float, sides: int
 ) -> PackedVector2Array:
 	var out := PackedVector2Array()
-	for p in ProcgenPlan.regular_polygon(sides, radius, PI * 0.5 + yaw, centre):
+	for p in ProcgenPlan.regular_polygon(sides, radius, PI * 0.5 + yaw, center):
 		out.append(ProcgenPlan.snap(p, Structure.FOOTPRINT_STEP_M))
 	return out
 
 
-## The plan of a lot of `size` about `centre` turned `yaw`: the rectangle, or with `sides` above 0
+## The plan of a lot of `size` about `center` turned `yaw`: the rectangle, or with `sides` above 0
 ## the regular polygon of diameter size.x.
 static func lot_plan(
-	centre: Vector2, size: Vector2, yaw: float, sides: int = 0
+	center: Vector2, size: Vector2, yaw: float, sides: int = 0
 ) -> PackedVector2Array:
 	if sides > 0:
-		return round_plan(centre, size.x * 0.5, yaw, sides)
-	return rect_plan(centre, size, yaw)
+		return round_plan(center, size.x * 0.5, yaw, sides)
+	return rect_plan(center, size, yaw)
 
 
 ## The default footprint of library row `row` about the origin: the rectangle of its
@@ -100,23 +100,23 @@ static func pin_plan(row: Dictionary) -> PackedVector2Array:
 	return PackedVector2Array([Vector2(-3, -2), Vector2(3, -2), Vector2(3, 2), Vector2(-3, 2)])
 
 
-## The rectangle `size` (x along the front edge, y deep) about `centre`, turned `yaw` radians,
+## The rectangle `size` (x along the front edge, y deep) about `center`, turned `yaw` radians,
 ## wound as ProcgenPlan wants, with the front (edge 0) facing +Z at yaw 0, each point snapped to
 ## Structure.FOOTPRINT_STEP_M. Pure.
-static func rect_plan(centre: Vector2, size: Vector2, yaw: float) -> PackedVector2Array:
+static func rect_plan(center: Vector2, size: Vector2, yaw: float) -> PackedVector2Array:
 	var h := size * 0.5
 	var local := PackedVector2Array(
 		[Vector2(h.x, h.y), Vector2(-h.x, h.y), Vector2(-h.x, -h.y), Vector2(h.x, -h.y)]
 	)
 	var out := PackedVector2Array()
 	for p in local:
-		out.append(ProcgenPlan.snap(centre + p.rotated(yaw), Structure.FOOTPRINT_STEP_M))
+		out.append(ProcgenPlan.snap(center + p.rotated(yaw), Structure.FOOTPRINT_STEP_M))
 	return out
 
 
 ## The rectangle with opposite corners `a` and `b` whose sides run `yaw` radians from +X, as a
 ## plan (see rect_plan), and its size `clamped` to the recipe row's range. The drag's corners
-## are kept as the nearest the clamp allows to the pointer's: the plan's centre is the middle of
+## are kept as the nearest the clamp allows to the pointer's: the plan's center is the middle of
 ## the corners, so a drag held past the largest size grows no further. Pure.
 static func corner_plan(a: Vector2, b: Vector2, yaw: float, row: Dictionary) -> Dictionary:
 	var u := Vector2(cos(yaw), sin(yaw))
@@ -127,10 +127,10 @@ static func corner_plan(a: Vector2, b: Vector2, yaw: float, row: Dictionary) -> 
 	# clamp lets it.
 	var sx := signf(d.dot(u)) if d.dot(u) != 0.0 else 1.0
 	var sz := signf(d.dot(v)) if d.dot(v) != 0.0 else 1.0
-	var centre := a + u * size.x * 0.5 * sx + v * size.y * 0.5 * sz
+	var center := a + u * size.x * 0.5 * sx + v * size.y * 0.5 * sz
 	# rect_plan puts the front on +Z at yaw 0; a drag's frame is (u, v) with v = u rotated a
 	# quarter turn, which is rect_plan's turn by yaw as well, so the sizes map x -> u, y -> v.
-	return {"plan": rect_plan(centre, size, yaw), "size": size, "centre": centre}
+	return {"plan": rect_plan(center, size, yaw), "size": size, "center": center}
 
 
 ## `size` clamped to the recipe row's `min_side_m`, `max_side_m` and `max_area_m2`: each side
@@ -167,7 +167,7 @@ static func default_size(row: Dictionary) -> Vector2:
 
 
 ## `p` snapped to the placement grid.
-static func snapped_centre(p: Vector2) -> Vector2:
+static func snapped_center(p: Vector2) -> Vector2:
 	return Vector2(snappedf(p.x, SNAP_M), snappedf(p.y, SNAP_M))
 
 
@@ -241,7 +241,7 @@ static func lot_problem(
 	return ground if ground != "" else occupied(doc, plan, except_id)
 
 
-## The legal spot nearest `want` (a plan centre) for a lot of `size` turned `yaw`: {"centre",
+## The legal spot nearest `want` (a plan center) for a lot of `size` turned `yaw`: {"center",
 ## "plan", "moved" (it is not `want`), "problem" ("" when a legal spot was found, else the
 ## reason `want` itself fails), "why" (the reason `want` itself fails, "" when it stands: what a
 ## lot that moved was moved off)}. Searches rings of RING_STEP_M out to REACH_M, a dozen spots on
@@ -249,36 +249,36 @@ static func lot_problem(
 static func nearest_legal(
 	doc: MapDocument, want: Vector2, size: Vector2, yaw: float, sides: int = 0
 ) -> Dictionary:
-	# Everything is asked of the snapped centre, so a hover and the click after it give one answer.
-	var centre := snapped_centre(want)
-	want = centre
-	var plan := lot_plan(centre, size, yaw, sides)
+	# Everything is asked of the snapped center, so a hover and the click after it give one answer.
+	var center := snapped_center(want)
+	want = center
+	var plan := lot_plan(center, size, yaw, sides)
 	var area := Rect2(want, Vector2.ZERO).grow(REACH_M + maxf(size.x, size.y))
 	var courses := WaterGeometry.river_courses(doc, area) if not doc.water_bodies.is_empty() else {}
 	var problem := lot_problem(doc, plan, courses)
 	if problem == "":
-		return {"centre": centre, "plan": plan, "moved": false, "problem": "", "why": ""}
+		return {"center": center, "plan": plan, "moved": false, "problem": "", "why": ""}
 	var ring := RING_STEP_M
 	while ring <= REACH_M:
 		var best := Vector2.INF
 		var best_distance := INF
 		var spots := maxi(8, ceili(TAU * ring / RING_STEP_M))
 		for k in spots:
-			var at := snapped_centre(want + Vector2.from_angle(TAU * k / spots) * ring)
+			var at := snapped_center(want + Vector2.from_angle(TAU * k / spots) * ring)
 			var candidate := lot_plan(at, size, yaw, sides)
 			if at.distance_to(want) < best_distance and lot_problem(doc, candidate, courses) == "":
 				best = at
 				best_distance = at.distance_to(want)
 		if best != Vector2.INF:
 			return {
-				"centre": best,
+				"center": best,
 				"plan": lot_plan(best, size, yaw, sides),
 				"moved": true,
 				"problem": "",
 				"why": problem
 			}
 		ring += RING_STEP_M
-	return {"centre": centre, "plan": plan, "moved": false, "problem": problem, "why": problem}
+	return {"center": center, "plan": plan, "moved": false, "problem": problem, "why": problem}
 
 
 ## The id of the structure whose footprint holds map point `p` (the topmost, the last laid), or

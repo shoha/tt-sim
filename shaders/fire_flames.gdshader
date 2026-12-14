@@ -6,7 +6,7 @@ shader_type spatial;
 // tear off as pieces that rise, shrink and cool. Round 6 of the reference fit (spike-flipbook
 // de7f3d16) shaped the book.
 //
-// A layer holds what the draw thresholds, not colours: R the flame field (0.5 at the edge), G
+// A layer holds what the draw thresholds, not colors: R the flame field (0.5 at the edge), G
 // the material's heat (baked from its age, the heat it carries from the inlet, a carried patch
 // noise and, for old material, its depth inside its piece), B the sparks (short ovals along the
 // flow), A a soft halo. The book's last layer, a tiling tear tile, is not read (the look has no
@@ -19,7 +19,7 @@ shader_type spatial;
 // reaches, and parted into two or three tongues that taper to points: cosine partings across the
 // tile, drifting with the lick, cut deep high up (TONGUE_CUT_H; a squat mass whose top sits below
 // that keeps a rounder top). Per pixel the edge is thresholded crisp at any size (by the field's own screen
-// gradient) and the colour banded on the heat in flat tones nested inside the outline (near the
+// gradient) and the color banded on the heat in flat tones nested inside the outline (near the
 // edge the material reads older, except at the foot, which keeps its heat): a cream heart, a gold
 // body, an orange edge and small crimson tips (TONGUE_UP). Blended premultiplied: the halo is a
 // tight painted rim (the baked halo's top only, with some cover, so it reads as paint laid round
@@ -36,7 +36,7 @@ shader_type spatial;
 // share (the plan's width over its height), and a sequence in the class, a start drawing, a
 // mirror, a size and its own height, width, lean and partings by hashing its seed: the plan's
 // per-fire seed (the map seed and the lattice point) in INSTANCE_CUSTOM.w, an integer hashed with
-// integer arithmetic, so every GPU and every transform draws the same fire and neighbours are
+// integer arithmetic, so every GPU and every transform draws the same fire and neighbors are
 // never one stamp. The quad keeps the tile's texels square (its width follows its height), is
 // tightened to the sequence's baked bounds, split into rows (FireLook.ROW_CUTS) and leaned by
 // moving them.
@@ -72,7 +72,7 @@ const float HOLD_RATE = 12.0;
 // flames, 1.05, the masses).
 const float ROOM = 2.1;
 const vec2 CLASS_SHARE = vec2(0.8, 1.0);
-// How far a flame stands toward the camera (metres, and a share of its half width), so it draws
+// How far a flame stands toward the camera (meters, and a share of its half width), so it draws
 // over the ground it stands in.
 const float TOWARD_CAMERA_M = 0.12;
 const float TOWARD_CAMERA = 0.25;
@@ -127,7 +127,7 @@ const vec2 TONGUE_CUT_H = vec2(0.25, 1.2);
 const float TONGUE_UP = 0.28;
 const vec2 TONGUE_UP_H = vec2(0.5, 1.3);
 const vec2 TONGUE_FOOT_H = vec2(0.08, 0.45);
-// The heat's weight, the colour stops (cream to gold, gold to amber, amber to orange, orange to
+// The heat's weight, the color stops (cream to gold, gold to amber, amber to orange, orange to
 // crimson), the bands' least blend and how much softer they blend far, and the edge push (heat
 // units added at the outline, over that much field).
 const float LOOK_HEAT = 0.6;
@@ -135,7 +135,7 @@ const vec4 LOOK_STOPS = vec4(0.02, 0.09, 0.19, 0.3);
 const float LOOK_BLEED = 0.012;
 const float LOOK_FAR_SOFT = 0.012;
 const vec2 LOOK_RIM = vec2(0.22, 0.5);
-// Linear colours: the tones, saturated so the bodies do not read pastel after the tonemap.
+// Linear colors: the tones, saturated so the bodies do not read pastel after the tonemap.
 const vec3 TONE_CREAM = vec3(1.0, 0.88, 0.55);
 const vec3 TONE_GOLD = vec3(1.0, 0.6, 0.07);
 const vec3 TONE_AMBER = vec3(1.0, 0.34, 0.02);
@@ -152,16 +152,16 @@ const float BODY_NIGHT_GLOW = 0.075;
 const float EMBER_GLOW = 0.07;
 const float SPARK_GLOW = 1.2;
 // The painted rim: the baked halo's cut (so the quad's edge never shows), the part of what is
-// left it keeps (its top), its cover, its share by day and at night, and its colour.
+// left it keeps (its top), its cover, its share by day and at night, and its color.
 const float HALO_CUT = 0.08;
 const vec3 HALO_RIM = vec3(0.45, 0.8, 0.65);
 const float HALO_DAY = 0.5;
 const float HALO_NIGHT = 0.85;
-const vec3 HALO_COLOUR = vec3(1.0, 0.42, 0.05);
+const vec3 HALO_COLOR = vec3(1.0, 0.42, 0.05);
 const vec3 SPARK_WHITE = vec3(1.0, 0.95, 0.72);
 const vec3 SPARK_GOLD = vec3(1.0, 0.6, 0.16);
 const float KIND_SPARK = 1.0;
-// A spark's rise and drift (metres) over its life, and its lives a second.
+// A spark's rise and drift (meters) over its life, and its lives a second.
 const float SPARK_RISE_M = 1.8;
 const float SPARK_RATE = 0.45;
 const float SPARK_DRIFT_M = 0.45;
@@ -218,7 +218,7 @@ void vertex() {
 	up = length(up) > 1e-4 ? normalize(up) : vec2(0.0, 1.0);
 	vec2 right = vec2(up.y, -up.x);
 	vec2 local = VERTEX.xy + 0.5;
-	vec3 centre = (VIEW_MATRIX * vec4(origin, 1.0)).xyz;
+	vec3 center = (VIEW_MATRIX * vec4(origin, 1.0)).xyz;
 	vec3 bands = vec3(0.0);
 	float hot = 0.0;
 	float clock = 0.0;
@@ -232,8 +232,8 @@ void vertex() {
 		vec2 drift = flame_wind() / max(length(wind), 1e-4) * SPARK_DRIFT_M;
 		vec3 rise = vec3(drift.x, 0.0, drift.y) * life;
 		rise.y = life * SPARK_RISE_M;
-		centre = (VIEW_MATRIX * vec4(origin + rise, 1.0)).xyz;
-		centre.xy += right * sin(life * 9.0 + seed * 20.0) * 0.08;
+		center = (VIEW_MATRIX * vec4(origin + rise, 1.0)).xyz;
+		center.xy += right * sin(life * 9.0 + seed * 20.0) * 0.08;
 		grow *= 1.0 - 0.5 * life;
 		offset = (right * VERTEX.x + up * VERTEX.y) * w;
 		f_uv = UV;
@@ -285,14 +285,14 @@ void vertex() {
 	}
 	f_state = vec4(kind, clock, hot, parting);
 	f_bands = bands;
-	vec3 at = centre + vec3(offset * grow, TOWARD_CAMERA_M + TOWARD_CAMERA * 0.5 * w);
+	vec3 at = center + vec3(offset * grow, TOWARD_CAMERA_M + TOWARD_CAMERA * 0.5 * w);
 	// No book bound yet: every corner on one point, so nothing is drawn.
 	VERTEX = drawings > 0 ? at : vec3(0.0);
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 
 void fragment() {
-	vec3 colour;
+	vec3 color;
 	float shape;
 	vec3 glow = vec3(0.0);
 	float cover = 0.0;
@@ -300,8 +300,8 @@ void fragment() {
 		float r = length(f_uv * 2.0 - 1.0);
 		float life = f_state.y;
 		shape = (1.0 - smoothstep(0.25, 1.0, r)) * (1.0 - smoothstep(0.55, 0.95, life));
-		colour = mix(SPARK_WHITE, SPARK_GOLD, smoothstep(0.0, 0.6, r));
-		colour = mix(colour, EMBER_TINT, smoothstep(0.3, 0.9, life));
+		color = mix(SPARK_WHITE, SPARK_GOLD, smoothstep(0.0, 0.6, r));
+		color = mix(color, EMBER_TINT, smoothstep(0.3, 0.9, life));
 	} else {
 		// The drawing's texels a pixel; past FAR_AT.x the book is read up to FAR_BLUR mips coarser.
 		float rho = max(length(dFdx(f_uv)), length(dFdy(f_uv))) * BOOK_TEXELS;
@@ -345,35 +345,35 @@ void fragment() {
 		// default zoom); the outline stays crisp. The bands crisp at the pixel's own scale.
 		float bleed = max(LOOK_BLEED + LOOK_FAR_SOFT * far, fwidth(e));
 		vec4 s = LOOK_STOPS;
-		colour = mix(TONE_CREAM, TONE_GOLD, smoothstep(s.x - bleed, s.x + bleed, e));
-		colour = mix(colour, TONE_AMBER, smoothstep(s.y - bleed, s.y + bleed, e));
-		colour = mix(colour, TONE_ORANGE, smoothstep(s.z - bleed, s.z + bleed, e));
+		color = mix(TONE_CREAM, TONE_GOLD, smoothstep(s.x - bleed, s.x + bleed, e));
+		color = mix(color, TONE_AMBER, smoothstep(s.y - bleed, s.y + bleed, e));
+		color = mix(color, TONE_ORANGE, smoothstep(s.z - bleed, s.z + bleed, e));
 		float hot_red = smoothstep(s.w - bleed, s.w + bleed, e);
-		colour = mix(colour, TONE_CRIMSON, hot_red);
+		color = mix(color, TONE_CRIMSON, hot_red);
 		// Only the cream heart blooms; the orange and red glow a little. By day a lone fire's heart
 		// blooms less, a hot, merged fire keeps it. At night the body gets an orange over-bright for
 		// the aura.
 		float core_glow = mix(DAY_CORE, 1.0, max(night, f_state.z));
 		float core_zone = 1.0 - smoothstep(0.0, s.x, e);
-		colour += HOT_GLOW * CORE_GLOW * core_glow * core_zone;
+		color += HOT_GLOW * CORE_GLOW * core_glow * core_zone;
 		float body_zone = 1.0 - smoothstep(s.y, s.z, e);
-		colour += HOT_GLOW * BODY_NIGHT_GLOW * night * body_zone;
+		color += HOT_GLOW * BODY_NIGHT_GLOW * night * body_zone;
 		float ember = smoothstep(s.z - bleed, s.z + bleed, e) * (1.0 - 0.5 * hot_red);
-		colour += EMBER_TINT * EMBER_GLOW * ember;
+		color += EMBER_TINT * EMBER_GLOW * ember;
 		// Sparks over the body or in the air: white-gold, cooler as they fade, bright enough to
 		// bloom.
-		vec3 spark_colour = mix(SPARK_GOLD, SPARK_WHITE, smoothstep(0.4, 0.9, spark));
-		spark_colour *= 1.0 + SPARK_GLOW * smoothstep(0.3, 0.8, spark);
-		colour = mix(colour, spark_colour, spark * (1.0 - shape));
+		vec3 spark_color = mix(SPARK_GOLD, SPARK_WHITE, smoothstep(0.4, 0.9, spark));
+		spark_color *= 1.0 + SPARK_GLOW * smoothstep(0.3, 0.8, spark);
+		color = mix(color, spark_color, spark * (1.0 - shape));
 		shape = max(shape, smoothstep(0.05, 0.5, spark));
-		glow = HALO_COLOUR * halo;
+		glow = HALO_COLOR * halo;
 	}
 	float depth_tex = textureLod(depth_texture, SCREEN_UV, 0.0).r;
 	vec4 behind = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth_tex, 1.0);
 	behind.xyz /= behind.w;
 	float melt = smoothstep(-OCCLUDE_TOLERANCE, PROXIMITY_FADE, VERTEX.z - behind.z);
 	float alpha = clamp(shape, 0.0, 1.0) * melt;
-	ALBEDO = colour * alpha + glow * (1.0 - alpha) * melt;
+	ALBEDO = color * alpha + glow * (1.0 - alpha) * melt;
 	// The painted rim covers part of what lies behind it.
 	ALPHA = alpha + (1.0 - alpha) * cover * melt;
 }

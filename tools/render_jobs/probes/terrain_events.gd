@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Actions (step "action"):
 ##   look     {"at": "bridge" | "forest" | [x, z] (map frame), "zoom": camera size, "yaw":
-##            degrees, "lift": metres}: the view centred exactly there (the bridge's deck, the
+##            degrees, "lift": meters}: the view centered exactly there (the bridge's deck, the
 ##            ground elsewhere, `lift` above it to frame crowns; "forest": the densest stand
 ##            found near the bridge, see find), the
 ##            zoom set at once (an eased zoom drifts toward the cursor), the camera turned
@@ -16,7 +16,7 @@ extends RefCounted
 ##            on the table's TerrainEvents (the bridge, or the forest spot `look` found), its
 ##            clock held so `advance` steps it; "path" with "points" (world XZ, as a gesture
 ##            draws them) and "radius" (its half-width) a fire along them, as IgniteMode's Path
-##            makes one (card F6); kind "fire" takes "at" ([x, z], map frame) for its centre;
+##            makes one (card F6); kind "fire" takes "at" ([x, z], map frame) for its center;
 ##            from the first fire on, F6B| lines print when a change is made and when the
 ##            scatter applies cells (card F6b)
 ##   status   {"pixels": [[x, y], ...] in a 1920x1080 frame}: one timeline line (_status)
@@ -32,7 +32,7 @@ extends RefCounted
 ##   report   the bridges, the forest spot and what is playing
 ##   burn     {"view": n}: the fire's ground scorch (GroundBurn's shader, shared by every burn)
 ##            swapped for a debug view of its noise, drawn opaque over the box (BURN_VIEWS: 1
-##            the specks, the smoulder and the hot band's breaks as RGB; 2 the metres behind
+##            the specks, the smoulder and the hot band's breaks as RGB; 2 the meters behind
 ##            the ragged front as repeating bands, the hottest patches and the ash); 0 puts the
 ##            shader's own code back (card F4b-5). With "source" (fire_ab.gd's
 ##            "<archive>.zip:<inner>" form: main's ground_burn.gdshader) the view, or with 0
@@ -47,7 +47,7 @@ const PATH_LEVEL := "_firefeat_path"
 ## `advance` steps the clock in slices this long (a frame at 30 fps).
 const SLICE_S := 1.0 / 30.0
 ## The scorch's last line, after which a debug view overwrites its outputs.
-const BURN_ANCHOR := "\tALBEDO = colour + hot * ENERGY * glow;"
+const BURN_ANCHOR := "\tALBEDO = color + hot * ENERGY * glow;"
 const BURN_VIEWS := {
 	1: "ALBEDO = vec3(speck, smoulder, whole); ALPHA = keep;",
 	2: "ALBEDO = vec3(fract(b), hottest, ash); ALPHA = keep;",
@@ -80,8 +80,8 @@ static func run(base: Node, step: Dictionary) -> String:
 				map.camera_node.size = cc.call("_corrected_size", float(step.zoom))
 				cc.call("_update_camera_offset")
 			map.cameraholder_node.rotation.y = deg_to_rad(float(step.get("yaw", 0.0)))
-			var miss := _centre_on(map, world)
-			return "looking at map %s (world %s), %.1f px off centre" % [str(at), str(world), miss]
+			var miss := _center_on(map, world)
+			return "looking at map %s (world %s), %.1f px off center" % [str(at), str(world), miss]
 		"fire":
 			var event: TerrainEvent = null
 			if String(step.get("kind", "collapse")) == "path":
@@ -314,9 +314,9 @@ static func _world(edits: LiveEdits, key: Variant, at: Vector2) -> Vector3:
 
 
 ## Pans the camera holder over the ground (its height kept) until world point `world` falls at
-## the screen centre; an orthographic camera's pan moves the picture without changing it.
-## Returns how far off centre it still is, in pixels.
-static func _centre_on(map: GameMap, world: Vector3) -> float:
+## the screen center; an orthographic camera's pan moves the picture without changing it.
+## Returns how far off center it still is, in pixels.
+static func _center_on(map: GameMap, world: Vector3) -> float:
 	var camera := map.camera_node
 	var size := Vector2(map.world_viewport.size)
 	var high := camera.keep_aspect == Camera3D.KEEP_HEIGHT

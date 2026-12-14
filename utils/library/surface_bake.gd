@@ -13,11 +13,11 @@ extends RefCounted
 ## PNG. A 16-bit PNG decodes to 8 bits, so 16 bits never reach the bake. The bake gives
 ## each map the format and mip chain the editor import gives the installed palette's surfaces
 ## (measured 2026-10-24 on Godot 4.7.2 against ash, cliff and grass_savanna): albedo BPTC
-## (BC7, format 22) from sRGB, normal RGTC (BC5, format 21) renormalised on the mips, ORM S3TC
+## (BC7, format 22) from sRGB, normal RGTC (BC5, format 21) renormalized on the mips, ORM S3TC
 ## (BC1, format 17) from RGB, height L8; every map with a full mip chain. Normal, ORM and height
 ## are byte-identical to the import; albedo is the same format with a handful of block bytes
 ## different (the import's BC7 encoder and ours disagree on a few ties), decoding to the same
-## 8-bit colours. S0 had ORM at GENERIC source, which picks RGTC for an ORM whose blue is empty
+## 8-bit colors. S0 had ORM at GENERIC source, which picks RGTC for an ORM whose blue is empty
 ## (format 21): the source must be sRGB (or channels RGB) to match the import.
 ##
 ## Only an editor binary can compress (card exportbake, 2026-11-09): Godot registers its BC, BPTC,
@@ -61,12 +61,12 @@ const MAX_TEXT := 128
 const MIN_TILE_M := 0.001
 const MAX_TILE_M := 10000.0
 
-## PNG colour types that carry at least a red and a green channel (a normal map needs both).
-const _COLOUR_TYPES: Array[int] = [2, 3, 6]
+## PNG color types that carry at least a red and a green channel (a normal map needs both).
+const _COLOR_TYPES: Array[int] = [2, 3, 6]
 
 ## Whether bake() compresses: 0 asks the binary (can_compress), 1 forces compression, -1 forbids it
 ## (tests). Zero is the default on purpose: it is also what this static var holds in the editor,
-## where a non-tool script's static initialisers do not run (the export plugin calls bake there).
+## where a non-tool script's static initializers do not run (the export plugin calls bake there).
 static var compressor: int = 0
 
 
@@ -109,7 +109,7 @@ static func map_header(bytes: PackedByteArray, extension: String, length: int = 
 
 ## {ok, width, height, bit_depth, color_type, interlace} of a WebP's first WEBP_HEADER_BYTES
 ## bytes, in png_header's terms so check_png reads both: bit_depth 8 and color_type 6 (RGBA) when
-## the file carries alpha, else 2 (RGB). A WebP always decodes to colour channels. Lossless
+## the file carries alpha, else 2 (RGB). A WebP always decodes to color channels. Lossless
 ## (VP8L), lossy (VP8) and extended (VP8X) files are read; an animated one is refused. `length`
 ## as in map_header. {ok: false, error} otherwise. Never raises.
 static func webp_header(bytes: PackedByteArray, length: int = -1) -> Dictionary:
@@ -199,9 +199,9 @@ static func check_png(
 	var depth := int(header["bit_depth"])
 	if depth != 8 and depth != 16:
 		errors.append("%s %s: bit depth %d (8 or 16 expected)" % [label, kind, depth])
-	if kind == "normal" and not int(header["color_type"]) in _COLOUR_TYPES:
+	if kind == "normal" and not int(header["color_type"]) in _COLOR_TYPES:
 		errors.append(
-			"%s normal: a normal map needs colour channels (PNG colour type 2 or 6)" % label
+			"%s normal: a normal map needs color channels (PNG color type 2 or 6)" % label
 		)
 	if width != EXPECTED_SIZE or height != EXPECTED_SIZE:
 		warnings.append(
@@ -334,21 +334,21 @@ static func bake(image: Image, kind: String) -> Image:
 	var compressing := can_compress()
 	match kind:
 		"albedo":
-			_to_colour(out)
+			_to_color(out)
 			if not compressing:
 				out.convert(Image.FORMAT_RGBA8)
 			out.generate_mipmaps()
 			if compressing:
 				out.compress(Image.COMPRESS_BPTC, Image.COMPRESS_SOURCE_SRGB)
 		"normal":
-			_to_colour(out)
+			_to_color(out)
 			out.generate_mipmaps(true)
 			if compressing:
 				out.compress(Image.COMPRESS_S3TC, Image.COMPRESS_SOURCE_NORMAL)
 			else:
 				out.convert(Image.FORMAT_RG8)
 		"orm":
-			_to_colour(out)
+			_to_color(out)
 			if not compressing:
 				out.convert(Image.FORMAT_RGBA8)
 			out.generate_mipmaps()
@@ -364,7 +364,7 @@ static func bake(image: Image, kind: String) -> Image:
 
 
 ## RGB8, or RGBA8 when the PNG carries alpha: what the import compresses from.
-static func _to_colour(image: Image) -> void:
+static func _to_color(image: Image) -> void:
 	var format := image.get_format()
 	if format != Image.FORMAT_RGB8 and format != Image.FORMAT_RGBA8:
 		image.convert(
@@ -447,7 +447,7 @@ static func data_size(format: int, width: int, height: int) -> int:
 	return total
 
 
-## The mean colour (linear) of a baked or imported albedo image: its last mip, decoded. Black
+## The mean color (linear) of a baked or imported albedo image: its last mip, decoded. Black
 ## when the image cannot be read.
 static func mean_albedo_linear(albedo: Image) -> Color:
 	if albedo == null or albedo.is_empty():

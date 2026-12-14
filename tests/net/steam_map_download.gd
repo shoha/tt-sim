@@ -109,7 +109,7 @@ func _log(msg: String) -> void:
 
 
 ## Steam looks for steam_appid.txt in the working directory, which agent runs do not
-## have, so the scenario initialises Steam itself with the test app id and tells
+## have, so the scenario initializes Steam itself with the test app id and tells
 ## NetworkManager it is ready (NetworkManager then runs the callbacks every frame).
 func _init_steam() -> bool:
 	var init: Dictionary = Steam.steamInitEx(APP_ID, false)

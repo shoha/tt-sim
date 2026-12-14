@@ -199,7 +199,7 @@ func test_plants_are_cleared_along_a_wall() -> void:
 func test_textured_masonry_is_a_part_of_stone_buildings_and_streets() -> void:
 	assert_true(MasonryTextures.available(), "the baked set is in the project")
 	var before := WallGeometry.textured
-	assert_true(before, "on: it reads as well as modelled blocks at a tenth of the triangles")
+	assert_true(before, "on: it reads as well as modeled blocks at a tenth of the triangles")
 	WallGeometry.textured = true
 	var street := Wall.make(
 		1, Wall.Kind.ROW, PackedVector2Array([Vector2(-10, 0), Vector2(10, 0)]), false, 3.0
@@ -673,7 +673,7 @@ func test_every_street_species_builds_closes_saves_and_survives_the_live_edit() 
 
 
 ## Topic ivy_pins: every lot of a species' street carries its own `palette`, and the street paints
-## the lot from it, so the lots of one street differ in tone and a species keeps its own colours.
+## the lot from it, so the lots of one street differ in tone and a species keeps its own colors.
 func test_a_streets_lots_are_painted_from_their_own_palette() -> void:
 	for preset in [5, 6, 7, 8, 9, 10]:
 		var species: String = ProcgenStreetSpecies.NAMES[preset]

@@ -275,7 +275,7 @@ func show_undo_toast(message: String, undo: Callable, icon: String = "") -> void
 		)
 
 
-## Show an info toast with one action button labelled `action_label` (for example "Keep" on the
+## Show an info toast with one action button labeled `action_label` (for example "Keep" on the
 ## plants received from a host); pressing it calls `action` and dismisses the toast.
 ## A `tag` lets dismiss_toasts take it down when its subject changes some other way.
 func show_action_toast(

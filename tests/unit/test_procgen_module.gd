@@ -7,7 +7,7 @@ extends GutTest
 
 func test_the_module_passes_its_self_check_in_this_project() -> void:
 	var pinned := ProcgenSelfCheck.pinned_digest()
-	assert_ne(pinned, "", "procgen/tests/expected_digest.txt is present (submodule initialised)")
+	assert_ne(pinned, "", "procgen/tests/expected_digest.txt is present (submodule initialized)")
 	assert_eq(ProcgenSelfCheck.run(pinned), PackedStringArray(), "no self-check failures")
 
 

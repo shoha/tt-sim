@@ -184,7 +184,7 @@ static func tally(shown: int, total: int, filtering: bool) -> String:
 
 
 ## The words of a structure's hover card: {"title" (its name), "detail" (its family and a few of
-## its tags), "size" (the size it starts at, in metres)}. The family and the "regional" tag are not
+## its tags), "size" (the size it starts at, in meters)}. The family and the "regional" tag are not
 ## repeated among the tags. Pure.
 static func card(row: Dictionary) -> Dictionary:
 	var family := String(row.get("family", ""))

@@ -120,10 +120,10 @@ loads exactly as before.
 | ----- | ------- |
 | `author` | who made the models |
 | `license` | SPDX-like id, e.g. `CC0-1.0`, `CC-BY-4.0` |
-| `license_url` | link to the licence text |
+| `license_url` | link to the license text |
 | `source_url` | the page the models were obtained from |
 | `credit` | the one line shown to players, e.g. `Animals by Quaternius (CC0)`; when empty, `AssetPack.credit_line()` derives `<display_name> by <author> (<license>)` from the other fields |
-| `obtained` | `YYYY-MM-DD`, because a source's licence can change after the download |
+| `obtained` | `YYYY-MM-DD`, because a source's license can change after the download |
 
 The credit shows as the pack tab's tooltip in the asset browser (for a built-in pack under a
 "Built in" line). A downloaded pack keeps them, since its whole manifest is saved.
@@ -153,11 +153,11 @@ the same `AssetPack` and loader path, so variants, icons and animations work unc
 - **Multiplayer.** Peers on the same game version already hold the same files, so a built-in token
   resolves locally on every client and needs no download. A peer that lacks the pack (an older build)
   falls back to the host's P2P stream, which reads the file with `FileAccess` and so works for res://.
-- **Credits.** Each pack with assets becomes a "Token packs" entry on the Licences page, generated
-  from its manifest (`LicenceCatalog.pack_entries`): there is no second list to keep in step.
+- **Credits.** Each pack with assets becomes a "Token packs" entry on the Licenses page, generated
+  from its manifest (`LicenseCatalog.pack_entries`): there is no second list to keep in step.
   `tests/unit/test_builtin_packs.gd` fails a shipped pack that has no `license`, no credit line, an id
   that is not its folder name, or a model or icon without a keep sidecar.
-- **Size and animation of a pack token.** A token's size is its GLB's own size in metres (no
+- **Size and animation of a pack token.** A token's size is its GLB's own size in meters (no
   automatic scale, no manifest field), so a pack bakes a real-world scale into each model's root
   node (the Beasts pack: `tools/roster/beast_recipes.gd`). The token animation tree plays clips by
   fixed names (`battlewait01` idle, `damage01`, `down01_start`, `down01`); a model that names its

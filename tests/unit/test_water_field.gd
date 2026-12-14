@@ -162,13 +162,13 @@ func test_a_fall_is_one_steep_surface() -> void:
 		seen_wet = true
 		top = maxf(top, level)
 		bottom = minf(bottom, level)
-	assert_gt(top - bottom, 1.0, "f1 drops over a metre")
+	assert_gt(top - bottom, 1.0, "f1 drops over a meter")
 	assert_eq(gaps, 0, "the water along f1 is one unbroken surface")
 
 
 func test_the_lateral_coordinate_is_signed_across_the_stroke() -> void:
 	# Card painter-water-curl: along f1 (a straight course) the stroke's lateral coordinate is the
-	# distance across it, positive on one side along the whole course, zero on the centre line, and
+	# distance across it, positive on one side along the whole course, zero on the center line, and
 	# 0 on a sample no stroke wrote.
 	var from: Vector2 = TRANSECTS.f1[0]
 	var to: Vector2 = TRANSECTS.f1[1]
@@ -178,9 +178,9 @@ func test_the_lateral_coordinate_is_signed_across_the_stroke() -> void:
 	var first_side := 0.0
 	var t := 1.0
 	while t <= from.distance_to(to) - 1.0:
-		var centre := from + dir * t
-		var i_in := _full.index_of(centre + side * 0.5)
-		var i_out := _full.index_of(centre - side * 0.5)
+		var center := from + dir * t
+		var i_in := _full.index_of(center + side * 0.5)
+		var i_out := _full.index_of(center - side * 0.5)
 		var held := (
 			_full.flow_u[i_in] > WaterField.NO_FLOW_U * 0.5
 			and _full.flow_u[i_out] > WaterField.NO_FLOW_U * 0.5
@@ -364,22 +364,22 @@ func test_update_after_removing_a_pond() -> void:
 func test_update_after_a_ground_edit() -> void:
 	# Raise a disc of ground over the f2 plunge pool and beside the st film: no body changes, the
 	# caller's rect is the disc grown by the field's reach.
-	for centre: Vector2 in [Vector2(9.0, -9.0), Vector2(23.0, -14.0), Vector2(-21.0, 12.0)]:
+	for center: Vector2 in [Vector2(9.0, -9.0), Vector2(23.0, -14.0), Vector2(-21.0, 12.0)]:
 		var doc := _read()
 		var field := WaterField.build(doc)
 		var step := doc.sample_step()
 		var origin := -doc.extent_m() * 0.5
-		var low := Vector2i(((centre - Vector2(2.5, 2.5) - origin) / step).floor())
-		var high := Vector2i(((centre + Vector2(2.5, 2.5) - origin) / step).ceil())
+		var low := Vector2i(((center - Vector2(2.5, 2.5) - origin) / step).floor())
+		var high := Vector2i(((center + Vector2(2.5, 2.5) - origin) / step).ceil())
 		for z in range(low.y, high.y + 1):
 			for x in range(low.x, high.x + 1):
-				var d := (origin + Vector2(x, z) * step).distance_to(centre)
+				var d := (origin + Vector2(x, z) * step).distance_to(center)
 				if d < 2.5:
 					doc.heights[z * doc.samples_x() + x] += 0.5 * (1.0 - d / 2.5)
 		var rect := Rect2i(low, high - low + Vector2i.ONE).grow(int(WaterField.INFLUENCE_M / step.x))
 		field.update(doc, rect)
 		assert_eq(
-			_difference(field, WaterField.build(doc)), "", "ground edit at %s equals a full build" % centre
+			_difference(field, WaterField.build(doc)), "", "ground edit at %s equals a full build" % center
 		)
 
 

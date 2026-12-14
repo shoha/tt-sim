@@ -72,7 +72,7 @@ static func rule_for_asset(asset_id: String, root: String) -> Dictionary:
 	return {}
 
 
-## Footprint radius (map metres at scale 1) of palette asset `asset_id`: FOOTPRINT_FRACTION
+## Footprint radius (map meters at scale 1) of palette asset `asset_id`: FOOTPRINT_FRACTION
 ## of its widest horizontal dimension.
 static func footprint_radius(asset_id: String, root: String) -> float:
 	var size: Variant = PaletteLibrary.asset(asset_id, root).get("dimensions_m")

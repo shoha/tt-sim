@@ -3,8 +3,8 @@ extends VBoxContainer
 
 ## The title's Play together card: the one question "Play together?" (an italic eyebrow, the
 ## card's own question and never a category over a heading) answered on a pill where two solid
-## colour faces, each with a subtle vertical gradient, meet at a clean straight seam with a thin
-## crisp cream line along it (user direction 2026-10-10: solid colours and subtle gradients for
+## color faces, each with a subtle vertical gradient, meet at a clean straight seam with a thin
+## crisp cream line along it (user direction 2026-10-10: solid colors and subtle gradients for
 ## now, painterly later; shaders/ui_wash_split.gdshader on a ColorRect). The faces read roles
 ## (the mix, 2026-11-30): Host is the title's one primary, the accent (sunflower) face on the
 ## left, "Open a room": a room needs no map (room first, user verdict 2026-10-09), so it acts on
@@ -16,7 +16,7 @@ extends VBoxContainer
 ##
 ## Picking a face (hover, or Left and Right on the focused pill: keys, D-pad or stick) swings
 ## the seam SWING of the width away from it over MOTION_WASH (sine out), deepens that face to
-## its hover colour and lifts the card's shadow (the icons stay put: a 2 px icon lift read as
+## its hover color and lifts the card's shadow (the icons stay put: a 2 px icon lift read as
 ## a twitch, user verdict 2026-10-11); with keyboard focus a thin ink ring also marks the
 ## picked face inside the card's own ring. On an end face Left or Right is not consumed, so
 ## focus moves on and nothing traps it. Accept (Enter, Space, pad A) presses the picked face:
@@ -29,7 +29,7 @@ extends VBoxContainer
 ## with an ink arrow; the disc, or Esc or pad B anywhere in the card, goes back. Join (or Enter
 ## in the field) asks to join with the code (join_submitted). The join's progress and its
 ## failure show in place, on a line under the pill (show_connecting(), show_joining(),
-## show_error()); going back while a join is under way drops it (join_cancelled). In Join mode
+## show_error()); going back while a join is under way drops it (join_canceled). In Join mode
 ## the control with focus wears the ink focus ring, and the card's own ring is gone: one ring.
 ##
 ## Under the pill is one slot (PlayTogetherSlot, set_under()): the title's Resume and the
@@ -47,7 +47,7 @@ signal host_pressed
 ## Join with `code`, as typed (trimmed).
 signal join_submitted(code: String)
 ## Join mode closed while a join was under way: drop it.
-signal join_cancelled
+signal join_canceled
 ## Join in place opened (true) or closed (false).
 signal join_mode_changed(open: bool)
 
@@ -136,7 +136,7 @@ var _titles := {}
 var _captions := {}
 var _field_row: HBoxContainer
 var _wash_tween: Tween
-var _colour_tween: Tween
+var _color_tween: Tween
 var _press_tween: Tween
 var _field_tween: Tween
 
@@ -169,7 +169,7 @@ func _notification(what: int) -> void:
 # =============================================================================
 
 
-## Puts the card back at rest at once: seam centred, no face picked, Join closed and empty.
+## Puts the card back at rest at once: seam centered, no face picked, Join closed and empty.
 func reset() -> void:
 	_close_join_mode()
 	code_edit.text = ""
@@ -219,17 +219,17 @@ func press(face: Face) -> void:
 	if face == Face.HOST:
 		hot = Face.HOST
 		var flood_s := _motion(MOTION_WASH * 1.4)
-		_set_colours(_role(ThemeColors.ACCENT_PRESS), _role(ThemeColors.SURFACE_RAISED), 0.0)
+		_set_colors(_role(ThemeColors.ACCENT_PRESS), _role(ThemeColors.SURFACE_RAISED), 0.0)
 		var flood := _tween_wash(1.0, 0.0, flood_s)
 		if flood == null:
 			_host_flooded()
 			return
-		# The colour holds its press depth through the press, then eases back to the hover
+		# The color holds its press depth through the press, then eases back to the hover
 		# step as it floods; Join's words fade as the flood passes over them.
-		_colour_tween = create_tween()
+		_color_tween = create_tween()
 		var hover := _role(ThemeColors.ACCENT_HOVER)
 		(
-			_colour_tween
+			_color_tween
 			. tween_property(_material, "shader_parameter/warm", hover, flood_s - PRESS_IN)
 			. set_delay(PRESS_IN)
 		)
@@ -241,7 +241,7 @@ func press(face: Face) -> void:
 
 
 ## The flood has filled the card: ask for the room, and let the wash and Join's words settle
-## back under the "Opening a room..." wait, so a failed or cancelled hosting finds the card at
+## back under the "Opening a room..." wait, so a failed or canceled hosting finds the card at
 ## rest.
 func _host_flooded() -> void:
 	host_pressed.emit()
@@ -272,7 +272,7 @@ func open_join() -> void:
 	if not was_open:
 		join_mode_changed.emit(true)
 	_refresh_texts()
-	_set_colours(_role(ThemeColors.ACCENT), _role(ThemeColors.SURFACE_RAISED), duration)
+	_set_colors(_role(ThemeColors.ACCENT), _role(ThemeColors.SURFACE_RAISED), duration)
 	_tween_wash(0.25, 1.0, duration)
 	_field_row.visible = true
 	disc_button.visible = true
@@ -291,7 +291,7 @@ func open_join() -> void:
 
 
 ## Back from Join in place to the two faces, Join still picked and the pill focused. A join
-## under way is dropped (join_cancelled).
+## under way is dropped (join_canceled).
 func close_join() -> void:
 	if not joining:
 		return
@@ -302,7 +302,7 @@ func close_join() -> void:
 	_apply_wash(_motion(MOTION_WASH))
 	pill.grab_focus()
 	if was_busy:
-		join_cancelled.emit()
+		join_canceled.emit()
 
 
 ## The join is connecting: the field and Join lock, and the line under the pill says so.
@@ -390,17 +390,17 @@ func ring_shown() -> bool:
 	return _ring.visible
 
 
-## The wash colour under `control` when it is a face's words or icon (the colour its words are
+## The wash color under `control` when it is a face's words or icon (the color its words are
 ## read against); transparent for anything else, whose ground is its own or the sheet's. The
-## shader keeps each wash at or below this colour under its words.
+## shader keeps each wash at or below this color under its words.
 func wash_under(control: Control) -> Color:
-	var colours := wash()
+	var colors := wash()
 	for node: Control in [_titles[Face.HOST], _captions[Face.HOST], _icons[Face.HOST]]:
 		if node == control:
-			return colours.warm
+			return colors.warm
 	for node: Control in [_titles[Face.JOIN], _captions[Face.JOIN], _icons[Face.JOIN]]:
 		if node == control:
-			return colours.cool
+			return colors.cool
 	return Color.TRANSPARENT
 
 
@@ -703,7 +703,7 @@ func _refresh_inks() -> void:
 	_material.set_shader_parameter("ink", _role(ThemeColors.FOCUS))
 
 
-## The colour `role` resolves to on this card (the sheet's: the title is a paper root).
+## The color `role` resolves to on this card (the sheet's: the title is a paper root).
 func _role(role: StringName) -> Color:
 	return ThemeColors.of(self, role)
 
@@ -734,7 +734,7 @@ func _close_join_mode(duration := 0.0) -> void:
 	slot.set_open(false, duration)
 
 
-## Seam and colours for the current pick, eased over `duration` (0: at once).
+## Seam and colors for the current pick, eased over `duration` (0: at once).
 func _apply_wash(duration: float) -> void:
 	var split := 0.5
 	if hot == Face.HOST:
@@ -747,7 +747,7 @@ func _apply_wash(duration: float) -> void:
 	var cool := _role(
 		ThemeColors.SURFACE_HOVER if hot == Face.JOIN else ThemeColors.SURFACE_RAISED
 	)
-	_set_colours(warm, cool, duration)
+	_set_colors(warm, cool, duration)
 	if duration <= 0.0:
 		# An easing still running would land after this instant set.
 		_kill(_wash_tween)
@@ -772,17 +772,17 @@ func _tween_wash(split: float, disc: float, duration: float) -> Tween:
 	return _wash_tween
 
 
-## Sets or eases the two wash colours. A newer call kills an easing still running, which
+## Sets or eases the two wash colors. A newer call kills an easing still running, which
 ## otherwise lands after an instant set.
-func _set_colours(warm: Color, cool: Color, duration: float) -> void:
-	_kill(_colour_tween)
+func _set_colors(warm: Color, cool: Color, duration: float) -> void:
+	_kill(_color_tween)
 	if duration <= 0.0:
 		_material.set_shader_parameter("warm", warm)
 		_material.set_shader_parameter("cool", cool)
 		return
-	_colour_tween = create_tween().set_parallel(true)
-	_colour_tween.tween_property(_material, "shader_parameter/warm", warm, duration)
-	_colour_tween.tween_property(_material, "shader_parameter/cool", cool, duration)
+	_color_tween = create_tween().set_parallel(true)
+	_color_tween.tween_property(_material, "shader_parameter/warm", warm, duration)
+	_color_tween.tween_property(_material, "shader_parameter/cool", cool, duration)
 
 
 ## The press: the pill squashes and the pigment deepens, then both come back.
@@ -799,11 +799,11 @@ func _squash() -> void:
 	_press_tween.parallel().tween_property(_material, "shader_parameter/press", 0.0, PRESS_OUT)
 
 
-## The easings under way (the seam, the colours, the press, the field's fade), for a probe that
+## The easings under way (the seam, the colors, the press, the field's fade), for a probe that
 ## holds a transition part way for a filmstrip.
 func easings() -> Array[Tween]:
 	var running: Array[Tween] = []
-	for tween: Tween in [_wash_tween, _colour_tween, _press_tween, _field_tween, slot.easing()]:
+	for tween: Tween in [_wash_tween, _color_tween, _press_tween, _field_tween, slot.easing()]:
 		if tween != null and tween.is_valid():
 			running.append(tween)
 	return running

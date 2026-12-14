@@ -41,7 +41,7 @@ Conventions on 2026-10-09).
 - Collision (`TerrainCollision`, card authcollide): square `HeightMapShape3D` tiles of 32 quads
   (8 m), one layer-1 `StaticBody3D` each, under a `TerrainCollision` node scaled by the sample
   step. Tiles share border samples and the last tile on an axis ends on the map edge (overlapping
-  its neighbour), so rays on a border hit the same triangles. Square because Jolt builds a
+  its neighbor), so rays on a border hit the same triangles. Square because Jolt builds a
   heightfield only for a square shape. A height edit marks the tiles holding its changed samples
   (`HeightEditor.queue_heights` -> `mark_collision`); `HeightEditor.work()` refills only those once
   the stroke has ended (0.3-0.95 ms at any map size, against 0.7 / 2.9 / 6.9 ms for the whole grid
@@ -84,26 +84,26 @@ Conventions on 2026-10-09).
   row takes the most covered such biome's rules and accents (the slot table's rule, kept for
   parity). `update_ground_region` replaces the index maps whole (native copies) and appends
   layers for a new biome or surface. Cost: `PERFORMANCE.md` "Ground shader: index layers".
-- Broad edge (one tint map since ground layers G4, `GroundBroadTint`): the soft few-metre
-  recolouring that fades a biome's ground into the base beside it and seats a trampled path.
+- Broad edge (one tint map since ground layers G4, `GroundBroadTint`): the soft few-meter
+  recoloring that fades a biome's ground into the base beside it and seats a trampled path.
   The tinted components are the biome grounds (weight 1; not a biome drawn as the base) and
   the painted built surfaces (`TRAMPLE_WEIGHT` 0.55), with no slot limit. Per sample a CPU
   mirror (RGBAF) holds them premultiplied (rgb = the sum of weight x coverage x the surface's
-  linear mean colour, the last mip of its albedo; a = the sum of weight x coverage); it is
+  linear mean color, the last mip of its albedo; a = the sum of weight x coverage); it is
   box-filtered by `BROAD_FACTOR` 14 (3.5 m per texel) into `broad_tint_map` (RGBA half floats)
   and read with one cubic B-spline. The shader takes away the pixel's own components (each
   biome corner and painted built entry: weight x smoothstep(0.2, 0.8, its fine weight), its
-  colour from `layer_tint[64]`) and recolours toward the mean colour of what is left by
+  color from `layer_tint[64]`) and recolors toward the mean color of what is left by
   `biome_broad_strength` 0.8 x smoothstep(0, `biome_broad_full` 0.4, what is left), by
   luminance as before. So a biome tints the base beside it but not itself, a path tints the
   forest it crosses, and where two non-base biomes both fully cover their broad tints cancel
-  (their border is the fine frayed edge; the slot table cast each biome's colour a few metres
+  (their border is the fine frayed edge; the slot table cast each biome's color a few meters
   onto the other, which one premultiplied map cannot represent). Painted weight wins here
   too: the tint fades out by the same smoothstep of the pixel's painted total, so a painted
-  stroke keeps its colour (painted snow beside the taiga stays white; under G3 the taiga's
-  halo, recoloured by the snow's luminance, cast it cream). `update_ground_region` recomputes
+  stroke keeps its color (painted snow beside the taiga stays white; under G3 the taiga's
+  halo, recolored by the snow's luminance, cast it cream). `update_ground_region` recomputes
   the mirror over the edited rectangle and refilters it whole (native); a table change that
-  recolours a component already drawn recomputes it whole. `GroundBroadTint.tint_at` is the
+  recolors a component already drawn recomputes it whole. `GroundBroadTint.tint_at` is the
   shader's CPU twin; `test_ground_broad_tint.gd` checks both and the shader's constants.
 - The terrain dresses itself, always on: rock on steep faces, scree at concave feet, a grassy
   lip (`TerrainRules`, mirrored as shader constants and kept in sync by
@@ -126,15 +126,15 @@ Conventions on 2026-10-09).
 
 Round 20 of the treecube ground looks pass, ported in ground ship card 3b (contract:
 [ASSET_PIPELINE.md](../ASSET_PIPELINE.md) section 9 "Ground look and grass masses"). A biome
-whose palette entry carries a `ground_look` draws colour zones under a painted light, rims at
+whose palette entry carries a `ground_look` draws color zones under a painted light, rims at
 its accent patches and paths, shaped accent patches, and tufts and grass masses that take the
-zone colour; a palette without one draws exactly today's ground and grass (checked: the bare
+zone color; a palette without one draws exactly today's ground and grass (checked: the bare
 ground of grassland and savanna at seed 1234 renders bit-identical to main's).
 
 - **Bake.** `GroundLookBake` gives each looked biome on the map a slot (at most
   `GroundLookUniforms.SLOTS`, 4; a fifth draws today's ground with a warning) and bakes each
-  slot once into a SubViewport over the map plus 24 m at 10 texels per metre (max 2048 px,
-  square-root RGBA8): the zone colour times the light over the biome's light reference
+  slot once into a SubViewport over the map plus 24 m at 10 texels per meter (max 2048 px,
+  square-root RGBA8): the zone color times the light over the biome's light reference
   (`ref_surface`'s `albedo_mean_linear`, measured from the texture when absent) and the light's
   luminance. Zones and light are shifted by `GroundZones.seed_offset(map_seed)`. The grass
   masses' shade and lift are stamped over it from the anchored instances (`GroundMassStamps`),
@@ -150,7 +150,7 @@ ground of grassland and savanna at seed 1234 renders bit-identical to main's).
   on an unlooked base, or a fire's burnt forest (no look) on a looked one, keeps each side as it
   should be. Per-sample values (brush, light reference, which layer is zoned) come from the
   layer's slot (`look_layer_slots`: `zones.layers`, else the row's ground); pixel-wide values
-  (the cap, the rims' strength and colour, the path band) from the pixel's dominant looked
+  (the cap, the rims' strength and color, the path band) from the pixel's dominant looked
   component; the accent shape and accent rim width from each accent's own row. Known limits:
   a surface that is one looked biome's ground and another biome's accent is zoned everywhere;
   a ground surface shared by two looked biomes takes the first's brush; a skirt whose edge is
@@ -169,13 +169,13 @@ ground of grassland and savanna at seed 1234 renders bit-identical to main's).
 - **Accent noise.** The CPU's bare-opening noise (`ScatterMass.bare_keep`) keeps round 20's
   form, without `accent_shape.edge_scale` (the GPU's patch ramp uses it): parity means doing
   what round 20 did.
-- **Colours on the GPU as round 20 had them** (card 3c). Godot converts a `Color` set on a
+- **Colors on the GPU as round 20 had them** (card 3c). Godot converts a `Color` set on a
   spatial shader's plain `vec3` from sRGB to linear (a canvas shader takes it raw; measured on
   an unshaded quad). Round 20's probes set the light reference (ground and grass), the grass's
   `zone_tuft_ref` and the accent tint as `Color`s, so the approved look was tuned on the
   converted values (grassland's brush mean of 3.2 is about its ground's luminance over the
   converted reference). `GroundLookUniforms.as_r20_spatial` applies that conversion to those four;
-  the bake's uniforms and the rim colour (set as a plain vector in round 20) stay raw. The
+  the bake's uniforms and the rim color (set as a plain vector in round 20) stay raw. The
   contract's values are unchanged. Without it the ground drew about 45 levels brighter and paler
   than round 20's frames; with it the bare ground of grassland at seed 1234 matches round 20's
   raw viewport bit for bit (`tools/render_jobs/jobs/ground_parity.json`).

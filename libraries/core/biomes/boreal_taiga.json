@@ -431,7 +431,7 @@
 				"charred": false,
 				"water": "bank"
 			},
-			"keep_colour": true,
+			"keep_color": true,
 			"key": "fern_small",
 			"near": [],
 			"pattern": {

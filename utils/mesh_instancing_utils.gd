@@ -1,7 +1,7 @@
 class_name MeshInstancingUtils
 extends RefCounted
 
-## Load-time draw-call optimisation for maps: collapses groups of identical,
+## Load-time draw-call optimization for maps: collapses groups of identical,
 ## separately-placed MeshInstance3D nodes into MultiMeshInstance3D nodes. Extracted
 ## from GlbUtils to keep both files under this repo's gdlint max-file-lines gate,
 ## the same way WaterGlbUtils was. See utils/glb_utils.gd for GLB loading in general.
@@ -9,7 +9,7 @@ extends RefCounted
 # Defaults for process_duplicate_mesh_instancing() -- see its docstring for why each
 # guard exists. Both are deliberately conservative: the cost of skipping a group that
 # would have been fine is one extra draw call, the cost of converting one that wasn't
-# is a silently broken behaviour somewhere else in the scene.
+# is a silently broken behavior somewhere else in the scene.
 const DUPLICATE_INSTANCING_MIN_COUNT := 25
 const DUPLICATE_INSTANCING_MAX_EXTENT := 2.0
 
@@ -26,7 +26,7 @@ const DUPLICATE_INSTANCING_MAX_EXTENT := 2.0
 ## came from one source object" signal.
 ##
 ## That is the whole reason this lives here rather than in terrain-paint: it needs
-## nothing from the authoring tool, so it also optimises maps uploaded by users who
+## nothing from the authoring tool, so it also optimizes maps uploaded by users who
 ## have never run that addon. ScatterGlbUtils.process_scatter_instances() cannot work this
 ## way and still needs its export-side extras -- Geoscatter instances are Geometry
 ## Nodes output, not real objects, so there is nothing in the file for a load-time
@@ -37,7 +37,7 @@ const DUPLICATE_INSTANCING_MAX_EXTENT := 2.0
 ## hidden or freed collision indicator meshes, and on the latter having already
 ## claimed water planes with a material_override.
 ##
-## Deliberately NOT converted, each for a behaviour that would otherwise break
+## Deliberately NOT converted, each for a behavior that would otherwise break
 ## silently:
 ## - Groups smaller than `min_instances`. A MultiMesh is culled as one AABB, so the
 ##   per-instance frustum culling given up is only worth trading for a real draw-call

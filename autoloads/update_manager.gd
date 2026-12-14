@@ -398,7 +398,7 @@ func download_update() -> void:
 
 	# Cancel any existing pending update so the new download replaces it cleanly
 	if has_pending_update():
-		print("UpdateManager: Cancelling pending update to download newer version")
+		print("UpdateManager: Canceling pending update to download newer version")
 		cancel_pending_update()
 
 	is_downloading = true

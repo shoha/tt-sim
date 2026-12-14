@@ -92,8 +92,8 @@
   },
   {
    "op": "capture",
-   "name": "alpine_modelled",
-   "desc": "alpine: the same wall, modelled blocks"
+   "name": "alpine_modeled",
+   "desc": "alpine: the same wall, modeled blocks"
   },
   {
    "op": "title"
@@ -187,8 +187,8 @@
   },
   {
    "op": "capture",
-   "name": "badlands_modelled",
-   "desc": "badlands: the same wall, modelled blocks"
+   "name": "badlands_modeled",
+   "desc": "badlands: the same wall, modeled blocks"
   },
   {
    "op": "title"
@@ -282,8 +282,8 @@
   },
   {
    "op": "capture",
-   "name": "forest_modelled",
-   "desc": "forest: the same wall, modelled blocks"
+   "name": "forest_modeled",
+   "desc": "forest: the same wall, modeled blocks"
   },
   {
    "op": "title"

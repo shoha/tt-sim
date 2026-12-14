@@ -20,7 +20,7 @@ extends RefCounted
 ##   pad   a cushion on each chimney's cap, a small drift collar where its stack meets the
 ##         blanket (heaped on the uphill side) and a wedge on each window sill.
 ## The roof itself, under the blanket, is drawn by the manner shader as a plain snow cover.
-## Every vertex carries the manner's per-vertex data (UV2: metres along the strip and the profile
+## Every vertex carries the manner's per-vertex data (UV2: meters along the strip and the profile
 ## step; CUSTOM0: [length, profile steps, CODE, accent]) and is moved by the building's wander
 ## field, so the strips follow the leaning eaves. The strips cast no shadow (PainterMannerHost puts
 ## them on their own node). Pure and worker-safe.
@@ -35,12 +35,12 @@ const DEFAULT_HOLD := 0.85
 ## cap or collar, and the manner shader draws it bare (the snow law's SNOW_SHED_LO, the number
 ## procgen's ProcgenSnowTops.CONE_UP_MIN gives a round roof).
 const ROOF_UP_MIN := 0.5
-## Segment lengths along an eave, a verge and a ridge (metres; an eave's carries its scallops).
+## Segment lengths along an eave, a verge and a ridge (meters; an eave's carries its scallops).
 const SEG_EAVE_M := 0.3
 const SEG_VERGE_M := 0.5
 const SEG_RIDGE_M := 0.8
 ## The lip at full hold: thickness above the slope, reach up the slope from the edge, overhang
-## past the edge and the deepest droop of a scallop (metres); a verge's is VERGE_SCALE of an
+## past the edge and the deepest droop of a scallop (meters); a verge's is VERGE_SCALE of an
 ## eave's.
 const LIP_T_M := 0.24
 const LIP_IN_M := 0.42
@@ -54,7 +54,7 @@ const CAP_IN_M := 0.5
 ## reach out over the roof, in half-widths of the stack.
 const COLLAR_T_M := 0.14
 const COLLAR_REACH := 1.4
-## Two cap edges of different roofs this close (metres, line to line) are one ridge's halves.
+## Two cap edges of different roofs this close (meters, line to line) are one ridge's halves.
 const PAIR_M := 0.7
 ## A chimney cushion's and a sill wedge's thickness.
 const PAD_T_M := 0.12
@@ -62,7 +62,7 @@ const SILL_T_M := 0.06
 ## Edge kinds that get a lip and a cap.
 const LIP_KINDS: Array[String] = ["eave", "verge"]
 const CAP_KINDS: Array[String] = ["ridge", "hip"]
-## The roof meshes (`<role>_<kind>`) and the kind number their snow's vertex colour carries, in
+## The roof meshes (`<role>_<kind>`) and the kind number their snow's vertex color carries, in
 ## eighths of the alpha (the shader's vertex step reads it back).
 const ROOF_MESH_KINDS: Dictionary = {
 	"roof_tile": 1,
@@ -91,7 +91,7 @@ static var blanket := true
 
 ## What the strips of one structure need, taken from its manner feed (PainterMannerSource) and the
 ## field `opts` (PainterMannerMesh.wander_at's, with "walls"): {"roofs": [roof records], "pads":
-## [{"kind" "chimney"|"sill", "centre", "a", "b" (half axes), "top", "out" (a sill's wall normal)}],
+## [{"kind" "chimney"|"sill", "center", "a", "b" (half axes), "top", "out" (a sill's wall normal)}],
 ## "opts"}. Small: kept per structure so a later turn to winter needs no evaluation. Pure.
 static func source(
 	records: Dictionary, meshes: Dictionary, table: PackedStringArray, opts: Dictionary
@@ -176,7 +176,7 @@ static func _cone_tone(rec: Dictionary, meshes: Dictionary, table: PackedStringA
 	return Color(1.0, 1.0, 1.0, float(kind) / KIND_SCALE)
 
 
-## The tone each roof record's snow carries in its vertex colour: {record id: Color}, the colour's
+## The tone each roof record's snow carries in its vertex color: {record id: Color}, the color's
 ## rgb the roof's paint (its first vertex's) and its alpha the roof's kind in eighths
 ## (ROOF_MESH_KINDS), which the shader reads to take the roof's ramp and tint the snow by it. A roof
 ## on no known roof mesh is absent (white). Pure.
@@ -340,7 +340,7 @@ class Strips:
 	var cus := PackedFloat32Array()
 	var col := PackedColorArray()
 	var idx := PackedInt32Array()
-	## The vertex colour of the vertices put next: white, or a blanket's roof tone (see
+	## The vertex color of the vertices put next: white, or a blanket's roof tone (see
 	## PainterMannerSnow._roof_tones).
 	var tone := Color.WHITE
 
@@ -379,15 +379,15 @@ class Strips:
 			tri(r, r + j, r + j + 1, out)
 
 
-## A smooth swell along an edge, about 0.65 to 1.35 (`s` metres along it, `seed` per edge): the
+## A smooth swell along an edge, about 0.65 to 1.35 (`s` meters along it, `seed` per edge): the
 ## heaped, scalloped outline of a lip. Pure.
 static func swell(s: float, seed: int) -> float:
 	var ph := float(seed % 997) * 0.37
 	return 1.0 + 0.22 * sin(s * 1.7 + ph) + 0.13 * sin(s * 4.1 + ph * 2.3)
 
 
-## The hang of a lip's scallops along its edge, 0 to 1 (`s` metres along it, `seed` per edge):
-## about one scallop every 1.6 m (a blanket's lip is sampled every half metre; card
+## The hang of a lip's scallops along its edge, 0 to 1 (`s` meters along it, `seed` per edge):
+## about one scallop every 1.6 m (a blanket's lip is sampled every half meter; card
 ## painter-buildings-fix4), each its own width. Pure.
 static func scallop(s: float, seed: int) -> float:
 	var ph := float(seed % 991) * 0.53
@@ -446,7 +446,7 @@ static func _lip(
 
 
 ## The cap edge of another roof that runs beside `cap` (nearly parallel, its line within
-## PAIR_M): the other half of a ridge, or the neighbour face of a hip; {} for none. Pure.
+## PAIR_M): the other half of a ridge, or the neighbor face of a hip; {} for none. Pure.
 static func _partner(cap: Dictionary, caps: Array) -> Dictionary:
 	var a: Vector3 = cap["a"]
 	var b: Vector3 = cap["b"]
@@ -511,7 +511,7 @@ static func _cap(g: Strips, cap: Dictionary, partner: Dictionary, seed: int) -> 
 ## A chimney's cushion (rim, shoulder ring, crown: 12 triangles) or a sill's wedge (back, top,
 ## front lip: 4 triangles).
 static func _pad(g: Strips, pad: Dictionary) -> void:
-	var c: Vector3 = pad["centre"]
+	var c: Vector3 = pad["center"]
 	var ha: Vector3 = pad["a"]
 	var hb: Vector3 = pad["b"]
 	var size := Vector2(ha.length() * 2.0, 2.0)
@@ -555,7 +555,7 @@ static func _pad(g: Strips, pad: Dictionary) -> void:
 static func _collar(
 	g: Strips, pad: Dictionary, roofs: Array, lays: Dictionary, phase: Vector3
 ) -> void:
-	var c: Vector3 = pad["centre"]
+	var c: Vector3 = pad["center"]
 	var roof: Dictionary = {}
 	var best := -INF
 	for r: Dictionary in roofs:
@@ -712,7 +712,7 @@ static func _pads(
 	for s: Dictionary in sills:
 		var near := false
 		for k: Dictionary in kept:
-			if (k["centre"] as Vector3).distance_to(s["centre"]) < 0.3:
+			if (k["center"] as Vector3).distance_to(s["center"]) < 0.3:
 				near = true
 				break
 		if not near:
@@ -728,7 +728,7 @@ static func _top_mesh(mesh_name: String) -> bool:
 	return false
 
 
-## A piece's top: {"centre" (on the top, at its highest vertex's height), "a", "b" (half axes along
+## A piece's top: {"center" (on the top, at its highest vertex's height), "a", "b" (half axes along
 ## the record's two most level axes, the longer first), "top"}; {} for a piece with no level top.
 static func _top(rec: Dictionary, pts: Array) -> Dictionary:
 	var axes: Array[Vector3] = []
@@ -748,12 +748,12 @@ static func _top(rec: Dictionary, pts: Array) -> Dictionary:
 		top = maxf(top, p.y)
 	var half := (hi - lo) * 0.5
 	var mid := (hi + lo) * 0.5
-	var centre := axes[0] * mid.x + axes[1] * mid.y
-	centre.y = top
+	var center := axes[0] * mid.x + axes[1] * mid.y
+	center.y = top
 	var a := axes[0] * half.x
 	var b := axes[1] * half.y
 	if half.y > half.x:
 		var swap := a
 		a = b
 		b = swap
-	return {"centre": centre, "a": a, "b": b, "top": top}
+	return {"center": center, "a": a, "b": b, "top": top}

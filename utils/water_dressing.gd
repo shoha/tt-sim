@@ -18,7 +18,7 @@ extends RefCounted
 ##      mud or sand, not an outline) and low over it (the height above the nearest water's
 ##      level fades out between RISE_START_M and RISE_END_M, so a high cut bank keeps its
 ##      ground and a low bar is mud to its top);
-##   B  the water's depth in centimetres (0..255), for the plants;
+##   B  the water's depth in centimeters (0..255), for the plants;
 ##   A  the wet line: 1 under the water and on a riffle, falling to 0 over WET_LINE_M above
 ##      the waterline (and with the height over it); the shader darkens and glosses it.
 ## depth is level - ground, level being the sample's own water level where a body's area
@@ -52,7 +52,7 @@ const RISE_END_M := 0.8
 const WET_LINE_M := 0.8
 const WET_RISE_START_M := 0.12
 const WET_RISE_END_M := 0.45
-## Depth byte per metre.
+## Depth byte per meter.
 const DEPTH_SCALE := 100.0
 const CHANNELS := 4
 const BED_NOISE_OFFSET := Vector2(41.7, -13.3)
@@ -222,7 +222,7 @@ static func _fill(
 			out[b + 3] = clampi(roundi(wet * 255.0), 0, 255)
 
 
-## The shore weight `d` metres from the nearest water at map point `p` (see the header),
+## The shore weight `d` meters from the nearest water at map point `p` (see the header),
 ## before the height fade.
 static func shore_weight(d: float, p: Vector2, seed_value: int) -> float:
 	if d >= SHORE_FAR_M:
@@ -349,7 +349,7 @@ static func field_of(doc: MapDocument) -> PackedByteArray:
 
 
 ## The field bilinearly at continuous sample coordinates `s` (the ground shader's filter):
-## Vector3(bed, shore, depth metres). Zero with no field.
+## Vector3(bed, shore, depth meters). Zero with no field.
 static func sample(field: PackedByteArray, columns: int, rows: int, s: Vector2) -> Vector3:
 	if field.size() != columns * rows * CHANNELS:
 		return Vector3.ZERO

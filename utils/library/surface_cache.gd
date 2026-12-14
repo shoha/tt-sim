@@ -6,7 +6,7 @@ extends RefCounted
 ## It is never a Godot resource: nothing here is loaded with ResourceLoader (a .res can carry a
 ## script), the file is read with FileAccess and rebuilt with Image.create_from_data, and a file
 ## that does not match the header, the size its format and dimensions imply, or its own SHA-256
-## is rejected and the map is baked again. The cache is a local artefact, not a source of truth:
+## is rejected and the map is baked again. The cache is a local artifact, not a source of truth:
 ## the header carries the engine version string and a different engine (whose compressor may
 ## differ) ignores the file and bakes anew, which then replaces it.
 ##
@@ -161,7 +161,7 @@ static func read(path: String) -> Image:
 
 
 ## Writes `image` to `path` (creating the folders); false on any failure. Written to a
-## neighbouring temporary file and renamed, so a half-written cache is never read.
+## neighboring temporary file and renamed, so a half-written cache is never read.
 static func write(path: String, image: Image) -> bool:
 	var base := LibraryPaths.cache()
 	var target := LibraryPaths.resolve(path)

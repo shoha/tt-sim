@@ -1,11 +1,11 @@
 extends RefCounted
 
-## Render-job probe for the Licences page (Settings, About, Licences; job `licences_look.json`).
+## Render-job probe for the Licenses page (Settings, About, Licenses; job `licenses_look.json`).
 ##
-## Call it with `{"op": "call", "script": "res://tools/render_jobs/probes/licences.gd",
+## Call it with `{"op": "call", "script": "res://tools/render_jobs/probes/licenses.gd",
 ## "action": ...}`:
 ## - `about`: open Settings (when it is not open) on the About section.
-## - `open`: press About's "View licences" button, as a click does.
+## - `open`: press About's "View licenses" button, as a click does.
 ## - `select` (`id`): put the keyboard focus on the list row of the entry with that id (focus moves
 ##   the selection, as Up and Down do).
 ## - `scroll` (`to`, a fraction 0..1): scroll the notice pane to that share of its length.
@@ -44,9 +44,9 @@ static func _menu(base: Node) -> SettingsMenu:
 	return null
 
 
-static func _page(base: Node) -> LicencesPanel:
+static func _page(base: Node) -> LicensesPanel:
 	for child in base.get_tree().root.get_children():
-		if child is LicencesPanel and not child.is_queued_for_deletion():
+		if child is LicensesPanel and not child.is_queued_for_deletion():
 			return child
 	return null
 
@@ -63,15 +63,15 @@ static func _open(base: Node) -> String:
 	var menu := _menu(base)
 	if menu == null:
 		return "settings not open"
-	menu.licences_button.pressed.emit()
-	return "licences opening"
+	menu.licenses_button.pressed.emit()
+	return "licenses opening"
 
 
 static func _select(base: Node, id: String) -> String:
 	var page := _page(base)
 	if page == null:
 		return "no page"
-	var entries := LicenceCatalog.entries()
+	var entries := LicenseCatalog.entries()
 	for index in entries.size():
 		if entries[index]["id"] == id:
 			page.row_at(index).grab_focus()

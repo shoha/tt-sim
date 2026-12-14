@@ -157,7 +157,7 @@ func _slow_finalize(map: Node3D, frames: int) -> void:
 	_finalized.append(map)
 
 
-func test_the_coordinator_is_busy_until_the_map_is_finalised() -> void:
+func test_the_coordinator_is_busy_until_the_map_is_finalized() -> void:
 	_coordinator.setup(_load, func(map: Node3D) -> void: await _slow_finalize(map, 3))
 	assert_false(_coordinator.is_busy())
 	_coordinator.request_map_download(FOLDER, ["map"])
@@ -165,7 +165,7 @@ func test_the_coordinator_is_busy_until_the_map_is_finalised() -> void:
 	_streamer.receive("map", "user://cache/map.glb")
 	assert_true(_coordinator.is_busy(), "loading")
 	await wait_process_frames(2)
-	assert_true(_coordinator.is_busy(), "finalising: the structures are still being made")
+	assert_true(_coordinator.is_busy(), "finalizing: the structures are still being made")
 	assert_eq(_finalized, [])
 	await wait_process_frames(6)
 	assert_eq(_finalized.size(), 1)

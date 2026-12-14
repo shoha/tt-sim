@@ -137,7 +137,7 @@ func test_more_structures_than_the_cap_keep_the_first_ones() -> void:
 	assert_true(_has_warning(result, "over the cap"))
 
 
-func test_a_bad_entry_is_left_out_and_its_neighbours_stay() -> void:
+func test_a_bad_entry_is_left_out_and_its_neighbors_stay() -> void:
 	var recipes := _cottage_recipes("good")
 	recipes["Bad.structure.json"] = SW.recipe_text("cottage")
 	var entries: Array = [
@@ -164,9 +164,9 @@ func test_a_bad_entry_is_left_out_and_its_neighbours_stay() -> void:
 
 
 func test_unknown_keys_warn_and_are_not_kept() -> void:
-	var result := _read([SW.entry("hut", {"colour": "red"})], _cottage_recipes())
-	assert_true(_has_warning(result, "unknown key 'colour'"))
-	assert_false((result["structures"][0]["entry"] as Dictionary).has("colour"))
+	var result := _read([SW.entry("hut", {"color": "red"})], _cottage_recipes())
+	assert_true(_has_warning(result, "unknown key 'color'"))
+	assert_false((result["structures"][0]["entry"] as Dictionary).has("color"))
 
 
 func test_a_thumb_path_must_be_a_thumbnails_jpg() -> void:

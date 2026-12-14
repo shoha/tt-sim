@@ -10,7 +10,7 @@ extends RefCounted
 ##            cone), closed in one point over the apex, at the gable blanket's depth, each ring
 ##            the eave's polygon scaled toward the axis (its sides and corners, card
 ##            snow-calm-cells: a round body left a wedge of the roof's top at every corner), its
-##            soft lip a few centimetres past the eave and never lower than a share of the roof's
+##            soft lip a few centimeters past the eave and never lower than a share of the roof's
 ##            thickness under it, so the snow sits on the roof and its edge shows (round 1's lip,
 ##            the blanket's, swallowed the thatch). Shaded round the axis, no facets: facets drew a
 ##            tone step per facet under any paint (spike 8), so the normals come from the same grid
@@ -26,18 +26,18 @@ extends RefCounted
 ## frame). Pure and worker-safe.
 
 const CODE := PainterMannerBlanket.CODE
-## A round roof's grid: its cell (metres round and up the slant) and the stations in from the
+## A round roof's grid: its cell (meters round and up the slant) and the stations in from the
 ## eave and down from the apex.
 const CONE_CELL_M := 0.35
 const EDGE: Array[float] = [0.0, 0.15]
 const TOP: Array[float] = [0.0, 0.3]
 ## The cone's depth is the gable blanket's (PainterMannerBlanket.depth in the middle, tapering to
 ## its EAVE_T_M over EAVE_R_M at the eave), so a round hut wears the same snow as a cottage. How
-## much thinner it lies at the apex (over how many metres down), and how much deeper on the lee.
+## much thinner it lies at the apex (over how many meters down), and how much deeper on the lee.
 const CONE_THIN := 0.1
 const APEX_REACH_M := 1.3
 const LEE := 0.35
-## The wind in the plan, the drift's squeeze along it and the noise cells (metres) of the ripple,
+## The wind in the plan, the drift's squeeze along it and the noise cells (meters) of the ripple,
 ## the long swell and the eave's lobes.
 const WIND := Vector2(0.8, 0.6)
 const ALONG := 0.35
@@ -45,7 +45,7 @@ const RIPPLE_CELL_M := 0.7
 const SWELL_CELL_M := 2.5
 const LOBE_CELL_M := 0.9
 ## The ripple's height and the swell's share of the depth; the cone's soft lip past its eave ring
-## (the ring already carries the roof's overhang) and its deepest droop (metres at full hold); the
+## (the ring already carries the roof's overhang) and its deepest droop (meters at full hold); the
 ## foot's tuck under the roof's plane, and the lowest the rim reaches under the top face's edge as
 ## a share of the roof's `thickness`, so the thatch's edge shows as a thin rim under the snow.
 const RIPPLE_M := 0.04
@@ -55,14 +55,14 @@ const CONE_DROOP_M := 0.04
 const TUCK := 0.25
 const RIM_SHARE := 0.35
 const THICKNESS_M := 0.12
-## A coping strip's depth as a share of its width and its bounds (metres), its overhang past each
+## A coping strip's depth as a share of its width and its bounds (meters), its overhang past each
 ## side, and its station along the run.
 const COPING_T := 0.5
 const COPING_T_MIN_M := 0.05
 const COPING_T_MAX_M := 0.14
 const COPING_OVER_M := 0.025
 const COPING_STEP_M := 0.4
-## A pad's dome: its depth as a share of its narrower width and its bounds (metres; a low, soft
+## A pad's dome: its depth as a share of its narrower width and its bounds (meters; a low, soft
 ## cap, a third of the first cut's, which stood on a barrel like a bun), its ring count round a
 ## disc, and the superellipse power that keeps a rect's corners.
 const PAD_T := 0.13
@@ -171,7 +171,7 @@ static func above_windows(windows: Array, at: Vector3) -> Vector3:
 
 
 ## The height of round roof `rec`'s top face at plan distance `d` from its axis, and its slope
-## (metres down per metre out): the record's profile, pinned to its eave ring (`base`) and apex.
+## (meters down per meter out): the record's profile, pinned to its eave ring (`base`) and apex.
 ## Pure.
 static func cone_profile(rec: Dictionary, d: float) -> Vector2:
 	var base: Vector3 = rec["base"]
@@ -200,7 +200,7 @@ static func cone_profile(rec: Dictionary, d: float) -> Vector2:
 ## The columns of round roof `rec`'s snow, as plan offsets from its axis (`base`) in the order a
 ## circle's angle runs (x then z): "points" every corner of its eave ring (the record's `ring`) and
 ## the points between them along each side, a side cut in cells of about CONE_CELL_M; "u" each
-## point's metres along the ring from the first corner, "perimeter" the ring's length. A record
+## point's meters along the ring from the first corner, "perimeter" the ring's length. A record
 ## with no ring takes a circle round its apothem. Pure.
 static func cone_columns(rec: Dictionary) -> Dictionary:
 	var base: Vector3 = rec["base"]
@@ -259,7 +259,7 @@ static func lay_cone(
 	var whole := PainterMannerBlanket.depth({"n": Vector3(0.0, up_n, 0.0)}, hold)
 	var eave_lo := minf(PainterMannerBlanket.EAVE_T_M * hold / maxf(whole, 0.01), 1.0)
 	var rim_low := RIM_SHARE * float(rec.get("thickness", THICKNESS_M))
-	var centre := Vector3(base.x, 0.0, base.z)
+	var center := Vector3(base.x, 0.0, base.z)
 	var columns := cone_columns(rec)
 	var cols: PackedVector2Array = columns["points"]
 	var nc := cols.size()
@@ -297,8 +297,8 @@ static func lay_cone(
 			# Each ring the eave's polygon scaled toward the axis (as the roof's own rings are), at
 			# the profile's heights, so the snow covers the roof to its corners and its lip follows
 			# the eave's sides (a round body showed a wedge of the roof's top at every corner).
-			var base_p := centre + Vector3(col.x, prof.x, col.y) * Vector3(1.0 - t, 1.0, 1.0 - t)
-			var round_p := centre + Vector3(0.0, prof.x, 0.0) + out * d
+			var base_p := center + Vector3(col.x, prof.x, col.y) * Vector3(1.0 - t, 1.0, 1.0 - t)
+			var round_p := center + Vector3(0.0, prof.x, 0.0) + out * d
 			var plan := Vector2(base_p.x, base_p.z)
 			var top_m := (1.0 - t) * slant
 			var eave := PainterMannerBlanket.taper(
@@ -357,7 +357,7 @@ static func lay_cone(
 				- round_pos[maxi(ri - 1, 0) * stride + ci]
 			)
 			var c := tu.cross(tv)
-			var out := Vector3(pos[k].x - centre.x, 0.0, pos[k].z - centre.z).normalized()
+			var out := Vector3(pos[k].x - center.x, 0.0, pos[k].z - center.z).normalized()
 			var cone_n := (out * rise + Vector3.UP * radius) / slant
 			if c.length_squared() < 1e-10:
 				nor[k] = cone_n
@@ -365,7 +365,7 @@ static func lay_cone(
 				nor[k] = (c if c.dot(cone_n) > 0.0 else -c).normalized()
 	# The frame's length up the slope is given long: the shader's crest gaps would gather into one
 	# bare blot at the apex, where every column meets.
-	# The paint's frame is the round one (metres round the axis at the mean radius, and up the slant
+	# The paint's frame is the round one (meters round the axis at the mean radius, and up the slant
 	# by the plan distance), smooth across the corners: a frame along the polygon's rings kinked
 	# there, and its washes drew a faint straight line up from every corner (round 1, hut_rim).
 	var size := Vector2(TAU * radius, slant + 10.0)

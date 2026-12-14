@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // The ground fire's sim bake (FireNoiseBake; cards F4b-4 and ground-cost): everything of
-// fire_glow.gdshaderinc that does not change with time, worked out at each texel's centre. One 2D
+// fire_glow.gdshaderinc that does not change with time, worked out at each texel's center. One 2D
 // SubViewport, two tiles side by side over the same frame; a refresh redraws only the rectangle
 // its re-planned blocks reach (the viewport is never cleared). Each texel first works out the
 // static fields from the fire mask, the flames' rasters and the broad noise fields
@@ -23,7 +23,7 @@ render_mode unshaded, blend_disabled;
 // unused here).
 #include "res://shaders/fire_glow.gdshaderinc"
 
-// One tile's frame: the map-frame XZ of its corner and its size in metres, and its texels.
+// One tile's frame: the map-frame XZ of its corner and its size in meters, and its texels.
 uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform ivec2 tile_px = ivec2(16, 16);
 // The fire mask on the document's sample grid (its first sample's map-frame XZ and spacing),
@@ -36,7 +36,7 @@ uniform float fire_heat_step = 0.5;
 
 // The ember band's start as a mask value (FireField.EMBER_MIN over 255).
 const float FIRE_EMBER_T = 0.157;
-// How far (metres) the char's heat reaches across a cool valley, how far a broad noise moves the
+// How far (meters) the char's heat reaches across a cool valley, how far a broad noise moves the
 // burn's edge (in mask units).
 const float FIRE_FILL_M = 1.4;
 const float FIRE_FEATHER = 0.5;

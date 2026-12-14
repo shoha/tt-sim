@@ -74,7 +74,7 @@ func _ready() -> void:
 	add_child(sun)
 
 	var aabb := _map_aabb(map)
-	var centre := aabb.get_center()
+	var center := aabb.get_center()
 	var radius: float = maxf(aabb.size.length() * 0.5, 1.0)
 	var cam := Camera3D.new()
 	cam.fov = 50.0
@@ -82,8 +82,8 @@ func _ready() -> void:
 	var elev := deg_to_rad(28.0)
 	var distance := radius / tan(deg_to_rad(25.0)) * 0.9
 	add_child(cam)
-	cam.position = centre + Vector3(cos(a) * cos(elev), sin(elev), sin(a) * cos(elev)) * distance
-	cam.look_at(centre, Vector3.UP)
+	cam.position = center + Vector3(cos(a) * cos(elev), sin(elev), sin(a) * cos(elev)) * distance
+	cam.look_at(center, Vector3.UP)
 	cam.current = true
 
 

@@ -25,12 +25,12 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
  * ==========================================================================================
  *
  * Water the way a painter lays it: ONE luminous wash per body with a few bold, soft-edged accent
- * strokes on it; nothing fine, nothing grey (card painter-water, docs/systems/painter.md "Water",
+ * strokes on it; nothing fine, nothing gray (card painter-water, docs/systems/painter.md "Water",
  * the research report docs/research/2026-11-15-painted-water/report.md, candidate C1).
  *
  *   The wash. The vertical water column over the bed (the depth buffer's world position against
- *   this surface's, so it does not change with the camera) picks one of three sheet colours,
- *   shallow, mid and deep, in bands that are about 60 percent posterised and whose edges wander by
+ *   this surface's, so it does not change with the camera) picks one of three sheet colors,
+ *   shallow, mid and deep, in bands that are about 60 percent posterized and whose edges wander by
  *   one slow noise. The wash is a real alpha (blend_mix lerps against the opaque painted ground
  *   under it): thin in the shallows, so a ford reads as a gravel bar under a wash, solid in the
  *   deep. No screen texture is read.
@@ -69,19 +69,19 @@ render_mode blend_mix, depth_draw_opaque, cull_back, specular_disabled, ambient_
  *   The glints. A third lattice of short bright ticks, kept only where a stroke's own small tilt
  *   would reflect the sun toward the camera (the sun is the foliage_sun global): a ragged column
  *   toward the sun, gold at dusk, silver under the moon. Placed, not computed from a normal.
- *   Winter ice. Slow water (a pond) freezes to one pale lid in the sheet's ice colour with two
- *   broad soft shapes on it, a patch of clearer blue ice and a whiter drift (slow noises, metres
+ *   Winter ice. Slow water (a pond) freezes to one pale lid in the sheet's ice color with two
+ *   broad soft shapes on it, a patch of clearer blue ice and a whiter drift (slow noises, meters
  *   across); a river freezes only at its rim; open water is punched round each wading token, so a
  *   token never stands on ice.
  *
  * Classic's uniforms that Motion keys and the network drive (wave_speed, flow_strength,
  * foam_strength, the disturbance points, the flow map, the skirt fade) keep their names; the
- * colours are the sheet's, under p_ names, so apply_water_settings() (which pushes water_color,
+ * colors are the sheet's, under p_ names, so apply_water_settings() (which pushes water_color,
  * shore_color, foam_color by name) cannot fight the sheet. PainterWater swaps this shader onto the
  * shared water material and restores Classic's on release.
  *
  * The water is lit only as a SELECTOR, like the painted ground: light() reads the sun's
- * attenuation and writes the wash (and its strokes) lit or in a cast shadow's colour; foam and
+ * attenuation and writes the wash (and its strokes) lit or in a cast shadow's color; foam and
  * glints are emission, so white water stays white in a shadow.
  *
  * Water Quality Low (water_quality_skip_fine_detail) drops the second stroke layer, the glints
@@ -121,7 +121,7 @@ uniform vec3 p_foam = vec3(0.95, 0.98, 0.98);
 uniform vec3 p_glint = vec3(1.0, 0.95, 0.7);
 uniform vec3 p_ice = vec3(0.8, 0.85, 0.95);
 uniform vec3 p_sky = vec3(0.7, 0.85, 0.95);
-// What a cast shadow does to the wash: its colour times this.
+// What a cast shadow does to the wash: its color times this.
 uniform vec3 p_shade_mul = vec3(0.6, 0.65, 0.85);
 // The share of the lattice cells that hold a stroke, the stroke length (m), the boil's period (s),
 // how much of the sun's side glints, the wash's deepest alpha, the shore ribbon's width (m), how
@@ -133,7 +133,7 @@ uniform float p_glints = 0.8;
 uniform float p_opacity = 0.92;
 uniform float p_foam_w = 0.22;
 uniform float p_ice_amt = 0.0;
-// The pixel footprints (metres) between which the strokes fade out: the wash carries a far view.
+// The pixel footprints (meters) between which the strokes fade out: the wash carries a far view.
 uniform vec2 p_px = vec2(0.045, 0.12);
 
 // ---- The painted body (card water-painted-body; owner, board item 51: "Round 3 is better: use it") --
@@ -145,7 +145,7 @@ uniform vec2 p_px = vec2(0.045, 0.12);
 uniform vec3 p_bed = vec3(0.58, 0.46, 0.22);
 const float BODY_PROBE_M = 1.6;
 // Wide water: the light shallow band's inner edge (m from the shore, base and noise share), its
-// colour's tint over mix(p_shallow, p_mid, 0.3) and its alpha, and the waterline's alpha step (m of
+// color's tint over mix(p_shallow, p_mid, 0.3) and its alpha, and the waterline's alpha step (m of
 // shore distance, plus a pixel and a half).
 const vec2 BODY_RIM_M = vec2(0.1, 0.3);
 const vec3 BODY_RIM_TINT = vec3(1.0);
@@ -356,7 +356,7 @@ float wn_live(vec2 q, uint salt, float u) {
 }
 
 
-// B-spline bicubic of `t` at texel-space point `tc` (texel i's centre at i + 0.5): four bilinear
+// B-spline bicubic of `t` at texel-space point `tc` (texel i's center at i + 0.5): four bilinear
 // fetches. Smooth (C2) through the field's kinks, so a contour of it has no grid stairs.
 vec4 fld_cubic(sampler2D t, vec2 tc) {
 	vec2 c = tc - 0.5;
@@ -376,21 +376,21 @@ vec4 fld_cubic(sampler2D t, vec2 tc) {
 		+ s1.y * (s0.x * texture(t, vec2(p0.x, p1.y)) + s1.x * texture(t, vec2(p1.x, p1.y)));
 }
 
-// The foot rule (cards painter-water-foot-spike, -foot2, -foot3): the metres of face above the foot
+// The foot rule (cards painter-water-foot-spike, -foot2, -foot3): the meters of face above the foot
 // the rules reach, the veil's reach below the foot (m: short, so a calm pool of blue shows at the foot
 // at every zoom), the longest tongue of white below it (m), the seconds a tongue's length takes to
-// drift, and the depth the pool floor follows (column per metre of depth).
+// drift, and the depth the pool floor follows (column per meter of depth).
 const float FOOT_FACE_M = 1.4;
 const float FOOT_VEIL_M = 1.5;
 const float FOOT_TONGUE_M = 0.35;
 const float FOOT_DRIFT_S = 9.0;
-// The tongues' noise frequency across the flow (per metre) and the most white the floor holds: under
+// The tongues' noise frequency across the flow (per meter) and the most white the floor holds: under
 // one, so the blobs' pattern mottles it and the pool's blue shows between the tongues.
 const float FOOT_TONGUE_FREQ = 1.6;
 const float FOOT_FILL_MAX = 0.7;
 const float POOL_DEPTH_K = 9.0;
 // A fall's own frame (its zone, below): the drop's share in the world fallback of the arc, and the
-// speed (arc metres per second) its white travels along the owning stroke's arc.
+// speed (arc meters per second) its white travels along the owning stroke's arc.
 const float FLOW_DROP_K = 0.5;
 const float FLOW_C = 1.1;
 // The flat's white is carried by the flow map's velocity times this (0.8 m per second at the flow
@@ -479,7 +479,7 @@ const float FACE_BODY_A = 0.88;
 // to FACE_SETTLE_HI; a settled face keeps FACE_BODY_SETTLED of the body and FACE_KEEP_SETTLED of
 // the energy (the old face 0.62), and its body turns from the milky tone to a luminous teal (the lit
 // tone toward the shallow one by FACE_TEAL_SHALLOW): bright water between the columns, neither milk
-// nor the cliff showing grey through glass.
+// nor the cliff showing gray through glass.
 const float FACE_SETTLE_LO = 0.35;
 const float FACE_SETTLE_HI = 0.9;
 const float FACE_BODY_SETTLED = 0.5;
@@ -507,7 +507,7 @@ const float COVER_PX_MAX = 0.04;
 // enough that a foot's blobs read as shapes, not ghost rings.
 const float FOAM_EDGE = 0.05;
 const float FACE_EDGE = 0.055;
-// The field's shore ribbon wobble (m), and the alpha a film of a few centimetres keeps (a film is
+// The field's shore ribbon wobble (m), and the alpha a film of a few centimeters keeps (a film is
 // water over the dug bed, not a ghost of it: the share of the deepest alpha).
 const float LAP_WOBBLE_M = 0.16;
 // How far (m) the steep bank's smoothed waterline samples the shore distance on each side.
@@ -521,14 +521,14 @@ const float ROOM_FAR_M = 0.9;
 const float ROOM_MIN = 0.2;
 const float RIM_FLOOR_M = 0.035;
 // The pool floor's rim: the floor comes on over POOL_RIM_M of shore distance, a distance stretched
-// by a slow noise (POOL_RIM_FREQ cells per metre) between POOL_RIM_LO and POOL_RIM_LO + POOL_RIM_VAR
+// by a slow noise (POOL_RIM_FREQ cells per meter) between POOL_RIM_LO and POOL_RIM_LO + POOL_RIM_VAR
 // times, so the pale shallows are lobes of uneven width; read within POOL_RIM_FAR_M of the shore.
 const float POOL_RIM_M = 0.3;
 const float POOL_RIM_FREQ = 1.5;
 const float POOL_RIM_LO = 0.8;
 const float POOL_RIM_VAR = 1.3;
 const float POOL_RIM_FAR_M = 0.4;
-// The outer dabs of a gentle shore: the noise's cells per metre along the shore (a dab is about half
+// The outer dabs of a gentle shore: the noise's cells per meter along the shore (a dab is about half
 // a cell to a cell and a half long), the half-width (m) of the widest dab, the noise level a dab
 // starts at (the higher, the fewer and shorter) and how far out it lies, in lap widths.
 const float DAB_FREQ = 1.6;
@@ -538,11 +538,11 @@ const float DAB_OUT = 1.75;
 const float FILM_ALPHA = 0.8;
 const float FILM_COLUMN_M = 0.5;
 
-// The wash: the column thresholds (m) between the bands, how hard the bands are posterised (the
+// The wash: the column thresholds (m) between the bands, how hard the bands are posterized (the
 // rest is a soft ramp), the share of the deepest alpha the shallow and mid bands keep.
 const float BAND_1 = 0.2;
 const float BAND_2 = 0.85;
-const float POSTERISE = 0.6;
+const float POSTERIZE = 0.6;
 const float ALPHA_SHALLOW = 0.5;
 const float ALPHA_MID = 0.8;
 // The stroke lattice: its turn (radians), the cell (m) of the strokes and of the glints.
@@ -597,7 +597,7 @@ const float EDGE_FOAM_REACH = 0.3;
 // trunk over a river): the water beside its silhouette sees a quad that straddles the object, the
 // clamped near side reads 0 and the wrap drew a white outline round it. A rock or a token that pokes
 // through the surface is at most a few pixels nearer than the surface beside its waterline; an
-// occluder nearer than this (metres of view depth, or three pixels' footprint when larger) loses the
+// occluder nearer than this (meters of view depth, or three pixels' footprint when larger) loses the
 // wrap, fully at three times it.
 const float EDGE_FRONT_MIN_M = 0.12;
 // The arcs round a token: how many, how many steps an expansion takes, the cycle (s).
@@ -657,12 +657,12 @@ vec3 water_scene_view(vec2 uv, mat4 inv_projection) {
 
 
 // One layer of brush strokes at world point `p`: x the coverage (0..1), y the id of the stroke
-// that covers it (for the caller's own hashes). A stroke is one lattice cell's: a jittered centre,
+// that covers it (for the caller's own hashes). A stroke is one lattice cell's: a jittered center,
 // an angle of `dir` turned by up to `jitter` radians, laid tail to head, held and receded tail
 // first over `boil` seconds, then the cell draws another (the seed changes at envelope 0). `flow`
 // carries a living stroke downstream. `tilt_gate` (the reflected view direction) is non-zero for
 // the glints: a cell's stroke is kept only where its own small tilt reflects the sun to the eye.
-// 2 x 2 cells are looked at, chosen by the pixel's quadrant; the centre range, the length and the
+// 2 x 2 cells are looked at, chosen by the pixel's quadrant; the center range, the length and the
 // drift keep every stroke inside its cell's reach (half the cell).
 vec2 stroke_layer(
 	vec2 p, vec2 dir, float jitter, vec2 flow, float seed, float cell, float density,
@@ -854,7 +854,7 @@ void fragment() {
 	wind_flat = dot(wind_flat, wind_flat) > 0.0001 ? normalize(wind_flat) : vec2(1.0, 0.0);
 	float flow_k = smoothstep(FLOW_DEAD_ZONE, 0.1, flow_speed);
 	// The lie of a brush stroke: the wind on still water, the flow map's direction on a river, a
-	// blend between. It is only ever used relative to a mark's own centre (a stroke's cell, a
+	// blend between. It is only ever used relative to a mark's own center (a stroke's cell, a
 	// token), never times a map position. Where the flow opposes the wind the blend cancels and
 	// has no direction: dir_k is how well it is defined, and a stroke shrinks to nothing with it
 	// instead of flipping across a contour.
@@ -934,7 +934,7 @@ if (fieldv) {
 	// Receding water (a drop, arr_rem under 0: card fall-recede) fades out by the same edge as its
 	// shown depth sinks under the bed; water that stays wet never reaches it.
 	float arr_a = arr_rem != 0.0 ? smoothstep(-ARR_EDGE_M, 0.0, fa.x) : 1.0;
-	float posterise = POSTERISE * (1.0 - smoothstep(0.0, ARR_SOFT_M, arr_rem));
+	float posterize = POSTERIZE * (1.0 - smoothstep(0.0, ARR_SOFT_M, arr_rem));
 	// ---- Foot rule (card painter-water-foot-spike) -----------------------------------------------
 	// fd: the signed arc distance to the fall's foot (negative on the face, positive in the plunge
 	// pool), foot_v 1 where the field holds one. ONE coordinate shared by the face and the pool, so
@@ -977,7 +977,7 @@ if (fieldv) {
 	if (fieldv) {
 		// The model's own plumb column at this point of the surface, whatever the camera sees; the
 		// wash reads it along the view ray (the path through the water): a plumb column of a
-		// pond's metre is a metre of water from above and several from the side.
+		// pond's meter is a meter of water from above and several from the side.
 		column_raw = max(fa.x, 0.0);
 		ground_like = 1.0;
 		curtain = smoothstep(0.05, 0.9, fa.w);
@@ -986,7 +986,7 @@ if (fieldv) {
 		vec3 view_world = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
 		path_k = 1.0 / clamp(abs(view_world.y), VIEW_SHARE_MIN, 1.0);
 		// A film (the marks' film share: water the dug bed no longer holds, a map error WaterField
-		// reports as an event) draws as mid-depth water, not as the few centimetres it is: the
+		// reports as an event) draws as mid-depth water, not as the few centimeters it is: the
 		// shallow band drew a pale teal glaze across a plunge pool.
 		float film = clamp(v_f2.y, 0.0, 1.0);
 #ifdef ABL_NOFILMW
@@ -1001,9 +1001,9 @@ if (fieldv) {
 if (fieldv && (shade_opt & 4) != 0) {
 	// A pool (water with body, far from every bank) reads deep like main's: the pale shallow band
 	// belongs to the rim, not to the middle of a 0.3 m pool.
-	// A narrow pool (a stream's lower pool, a metre across) has no middle 0.5 m from every bank: the
-	// floor engages from a rim of a few centimetres, so it reads deep like the wide ones.
-	// The floor comes on with the shore distance, and the wash posterises the column: on a distance
+	// A narrow pool (a stream's lower pool, a meter across) has no middle 0.5 m from every bank: the
+	// floor engages from a rim of a few centimeters, so it reads deep like the wide ones.
+	// The floor comes on with the shore distance, and the wash posterizes the column: on a distance
 	// taken as it is the pale rim ended on a contour of the shore distance, a ruled band of one
 	// width along every straight shore, a pale block with square corners where a swell of the lap
 	// ended it (card painter-water-edges). The distance is stretched by a slow noise fixed in the
@@ -1016,8 +1016,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 	}
 #endif
 	float pool_k = smoothstep(0.04, POOL_RIM_M, rim_z) * smoothstep(0.02, 0.08, fa.x) * (1.0 - curtain);
-	// The floor follows the water's own depth (a column per metre of depth past the first 6 cm, up to
-	// the pool's): a 0.17 m stream pool already reads deep, a lip's few centimetres stay shallow, so
+	// The floor follows the water's own depth (a column per meter of depth past the first 6 cm, up to
+	// the pool's): a 0.17 m stream pool already reads deep, a lip's few centimeters stay shallow, so
 	// the floor does not step the lip and thin water by a bank keeps its pale rim.
 #ifndef ABL_NOPOOLFLOOR
 	column = max(column, min(max(fa.x - 0.06, 0.0) * POOL_DEPTH_K, POOL_COLUMN_M) * pool_k);
@@ -1040,7 +1040,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 	// column there drew a row of white dabs (the depth-slope wrap), a vertical strip of ice rim and a
 	// dip in the wash's alpha across the river (painter-edges2). The shore effects keyed to a shallow
 	// column fade out towards the map's edge, on either side (p_exit: set with the river's ribbon,
-	// SkirtExits.ribbon_material). The ramp is long (0.3 to 2.2 m): over a metre it read as a step where
+	// SkirtExits.ribbon_material). The ramp is long (0.3 to 2.2 m): over a meter it read as a step where
 	// the bank foam and the pale shallows thicken as the fade begins (painter-water-edge3).
 	float edge_band = 1.0;
 	if (p_exit) {
@@ -1061,25 +1061,25 @@ if (fieldv && (shade_opt & 4) != 0) {
 #endif
 #endif
 	float s = column / wob;
-	float m1 = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s), 1.0 - posterise);
-	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - posterise);
+	float m1 = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s), 1.0 - posterize);
+	float m2 = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s), 1.0 - posterize);
 	vec3 wash = mix(mix(p_shallow, p_mid, m1), p_deep, m2);
 	float wash_a = mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1), 1.0, m2) * p_opacity;
 	// A flat sky tint rising with the angle off the vertical: the water is not a mirror.
 	vec3 up_v = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
 	float graze = pow(1.0 - clamp(dot(up_v, VIEW), 0.0, 1.0), 3.0);
 	wash = mix(wash, p_sky, graze * 0.55);
-	// The wash fades in over the first centimetres: a wet edge, not a plane ending on the shore.
+	// The wash fades in over the first centimeters: a wet edge, not a plane ending on the shore.
 	float shoreline = shore_fade_depth > 0.0 ? smoothstep(0.0, shore_fade_depth * 0.8, column) : 1.0;
 	if (fieldv) {
-		// The waterline is the depth's zero contour: fade over its first centimetres of horizontal
+		// The waterline is the depth's zero contour: fade over its first centimeters of horizontal
 		// distance too, so a steep bank does not end the wash on a hard line.
 		shoreline = min(smoothstep(0.0, 0.05, fa.x), smoothstep(0.0, 0.14, fa.z));
 #ifndef ABL_NOFILMA
 		wash_a = max(wash_a, p_opacity * FILM_ALPHA * (1.0 - smoothstep(0.045, 0.1, fa.x)));
 #endif
 		// The thin water a bank sheds (the marks' bank share, WaterField's spill beyond the channel)
-		// draws from a few centimetres' depth: it read as a pale shelf standing out from the bank.
+		// draws from a few centimeters' depth: it read as a pale shelf standing out from the bank.
 		float bank_spill = clamp(v_f2.z, 0.0, 1.0);
 #ifdef ABL_NOBANKW
 		bank_spill = 0.0;
@@ -1123,12 +1123,12 @@ if (fieldv && (shade_opt & 4) != 0) {
 		float in_body = max(smoothstep(r_in - rim_e, r_in + rim_e, d0), smoothstep(0.1, 0.14, fa.x));
 		float wide = wide_w * in_body;
 		float s_a = max(s, (BAND_1 + 0.12) * wide);
-		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - posterise);
-		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - posterise);
+		float m1a = mix(smoothstep(BAND_1 - 0.04, BAND_1 + 0.04, s_a), smoothstep(BAND_1 - 0.3, BAND_1 + 0.3, s_a), 1.0 - posterize);
+		float m2a = mix(smoothstep(BAND_2 - 0.06, BAND_2 + 0.06, s_a), smoothstep(BAND_2 - 0.5, BAND_2 + 0.5, s_a), 1.0 - posterize);
 		vec3 body_c = mix(mix(mix(p_shallow, p_mid, m1a), p_deep, m2a), p_sky, graze * 0.55);
 		float body_a = max(mix(mix(ALPHA_SHALLOW, ALPHA_MID, m1a), 1.0, m2a) * p_opacity, wash_a * (1.0 - wide));
 		// Narrow water: the bed under clear water, the warm sand at the waterline under a light glaze,
-		// then a turquoise over the first centimetres, then today's bands by the column (with its pool
+		// then a turquoise over the first centimeters, then today's bands by the column (with its pool
 		// floor) or at the latest 0.12 to 0.35 m from the shore (round 2, unchanged).
 		float sz = d0 * (0.7 + 0.6 * wn_xz(p * 0.8, 29.0));
 		float thin = smoothstep(0.0, 0.08, column);
@@ -1145,7 +1145,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 		wash_ab = mix(wash_ab, mix(BODY_RIM_ALPHA * p_opacity, body_a, in_body), wide_w);
 		shoreline = mix(shoreline, smoothstep(0.0, BODY_EDGE_M + 1.5 * px_a, fa.z), wide_w * (1.0 - keep));
 		// (The probe's far-bank reflection band, read from the drawn bank's height and the screen's
-		// colour, showed on no shore of the test maps and cost a screen copy: removed, board item 51.)
+		// color, showed on no shore of the test maps and cost a screen copy: removed, board item 51.)
 #ifdef DBG_BODY
 		dbg_body = vec3(wide_w, in_body, clamp(half_w / 3.0, 0.0, 1.0));
 #endif
@@ -1255,8 +1255,8 @@ if (fieldv && (shade_opt & 4) != 0) {
 	}
 	if (ring_e > 0.0) {
 		float sdist = -RING_MERGE_M * log(ring_e);
-		// The direction is the weighted mean, not normalised: where two tokens' pulls cancel (the
-		// saddle between them) it shrinks towards the noise's centre instead of jumping, so the gap
+		// The direction is the weighted mean, not normalized: where two tokens' pulls cancel (the
+		// saddle between them) it shrinks towards the noise's center instead of jumping, so the gap
 		// pattern stays continuous across the join.
 		vec2 gap_dir = ring_dir / ring_e;
 		for (int k = 0; k < (sdist < ring_r ? RING_COUNT : 0); k++) {
@@ -1351,7 +1351,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 		a = max(a, lbk * 0.95);
 	}
 	// The plunge's wash: aerated water, a milky glaze over the lower face and the pool below the foot,
-	// strongest at the foot and gone by FOOT_VEIL_M, the same coordinate the glass colour uses. It
+	// strongest at the foot and gone by FOOT_VEIL_M, the same coordinate the glass color uses. It
 	// tints and thickens the water but never covers it: the pool's blue stays under it.
 #ifndef ABL_NOVEIL
 	x = mix(x, mix(p_lit, p_foam, 0.4), foot_w * 0.24);
@@ -1359,7 +1359,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 #endif
 	// Card river-curtain: a face is aerated water by its geometry (the curtain share), a milky body
 	// under its white columns, so water hanging over a drop never reads as clear glass with the cliff
-	// showing through it, however deep it stands there (a forming fall's sheet stood a metre off its
+	// showing through it, however deep it stands there (a forming fall's sheet stood a meter off its
 	// face: a glassy box with white outlines for 0.2 s).
 	float face_settle = smoothstep(FACE_SETTLE_LO, FACE_SETTLE_HI, clamp(fa.y * p_white, 0.0, 1.0));
 	float face_body = curtain * p_face_geo * mix(1.0, FACE_BODY_SETTLED, face_settle);
@@ -1465,7 +1465,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 	float lap = (1.0 - smoothstep(thr - 0.03 - lap_soft, thr + 0.02 + lap_soft, d_h)) * smoothstep(0.0, 0.03, d_start + 0.02);
 	// The rim follows the room there is (card painter-water-edges). The lap's full width (its reach,
 	// a steep bank's soft edge and break, on a distance the smoothing lowers where the far bank is
-	// inside its taps) is over half a metre: a pool a metre across was white from bank to bank. So
+	// inside its taps) is over half a meter: a pool a meter across was white from bank to bank. So
 	// where the water is narrow the whole rim scales with its half-width: the reach, the soft edge
 	// and the break times room_k, and the distance goes back to the exact one. The room is the
 	// largest shore distance found from here: at the fragment, at the smoothing's four taps, and at
@@ -1486,7 +1486,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 			// The rim never thins below a firm line: full white over the first RIM_FLOOR_M from the
 			// waterline (less where the water itself is narrower than that leaves blue in), gone that
 			// far again beyond, and the steep bank's soft edge and break shrink with the square of the
-			// room. Scaled alone, at ROOM_MIN the reach was a centimetre or two inside a soft edge
+			// room. Scaled alone, at ROOM_MIN the reach was a centimeter or two inside a soft edge
 			// that began behind the waterline: the lap never reached full white, a pale halo and not
 			// a waterline. The floor comes in below a room share of 1, so the rule stays continuous.
 			float thr_r = thr * room_k;
@@ -1645,7 +1645,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 		// and a foot: bold soft blobs carried by the flow on the flat, long streaks running down a
 		// steep surface, thresholded by the energy (full white where it is 1).
 		// The energy's middle is pulled down (a power): a fall's foot foam keeps its bold patches
-		// near the fall and thins quickly, and a plunge pool is calm a metre or two away. A river's
+		// near the fall and thins quickly, and a plunge pool is calm a meter or two away. A river's
 		// ramp into a lower pond (CUSTOM1.w) is a slope, not a fall: it keeps a fifth of its white.
 		float e_raw = fa.y;
 		// The slope-white of a thin shelf at a bank's waterline (the exact waterline reaches the ledge
@@ -1852,7 +1852,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 		a = max(a, glint);
 	}
 
-	// Cast shadows step the wash (and its strokes) into its shade colour; foam and glints are lit.
+	// Cast shadows step the wash (and its strokes) into its shade color; foam and glints are lit.
 	if (fieldv && (shade_opt & 8) != 0) {
 		// S4, the hybrid: main's curtain (the fall mesh, legacy shader) draws the steep faces.
 		float hide = smoothstep(0.45, 0.65, fa.w);
@@ -1882,7 +1882,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 #endif
 #ifdef DBG_DATA
 	// The field's data under the wash, over the sample grid (card painter-water-fielddata): red the
-	// curtain share, green the depth the wash reads (a third of a metre is full), blue the
+	// curtain share, green the depth the wash reads (a third of a meter is full), blue the
 	// surface's height in 0.2 m saw teeth; a dark line on every row and column of samples.
 	if (fieldv) {
 		vec2 gs = (v_mp - fld_origin) * fld_inv_step;
@@ -1894,7 +1894,7 @@ if (fieldv && (shade_opt & 4) != 0) {
 	}
 #endif
 #ifdef DBG_LAP
-	// What the lap is fed: red the distance it thresholds (d_h, four bands a metre, dark where
+	// What the lap is fed: red the distance it thresholds (d_h, four bands a meter, dark where
 	// negative), green the bank's slope share, blue the lap itself; the sample grid's lines over it.
 	if (fieldv) {
 		vec2 gs2 = (v_mp - fld_origin) * fld_inv_step;

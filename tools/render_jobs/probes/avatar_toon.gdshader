@@ -1,12 +1,12 @@
 // Avatar token probe: the body pass of a stand-in figure (see probes/avatar.gd).
-// Two-band toon ramp whose shadow is a hue shift rather than a darkening toward grey,
-// a rim that shows on the side away from the light, no specular. Colour comes from a
+// Two-band toon ramp whose shadow is a hue shift rather than a darkening toward gray,
+// a rim that shows on the side away from the light, no specular. Color comes from a
 // palette atlas with two rows per palette, lit and shadow (Guilty Gear Xrd keeps a
 // separate shadow-tint texture): UV.x picks the block ((block + 0.5) / 8), the instance
 // uniform palette_row picks the palette, so every avatar shares one material. COLOR.g
 // biases the band (0.5 neutral; lower falls into shadow earlier, as Xrd's vertex shading
 // threshold does). The engine's ambient is disabled and replaced by the shadow band so
-// the dark side keeps its colour. ALBEDO is white and every colour term is applied in
+// the dark side keeps its color. ALBEDO is white and every color term is applied in
 // light().
 shader_type spatial;
 render_mode cull_back, ambient_light_disabled, specular_disabled;
@@ -20,7 +20,7 @@ uniform float band_threshold = 0.12;
 uniform float band_soft = 0.03;
 uniform float bias_strength = 0.6;
 // The shadow side: shadow_from_atlas 1 takes the atlas's shadow row; 0 computes it from the
-// lit colour times shadow_tint (a hue shift, not a grey) at shadow_level brightness, with
+// lit color times shadow_tint (a hue shift, not a gray) at shadow_level brightness, with
 // shadow_sat > 1 pushing saturation up.
 uniform float shadow_from_atlas = 1.0;
 uniform vec3 shadow_tint : source_color = vec3(0.70, 0.72, 1.20);
@@ -39,8 +39,8 @@ uniform float rim_threshold = 0.42;
 uniform float rim_side = 0.0;
 uniform vec3 rim_color : source_color = vec3(1.0, 0.92, 0.75);
 // Scene cast shadows (ATTENUATION) push the band by this much in N.L: 0 ignores them, about
-// 2 puts the whole figure in shadow colour. 0 looked best: any push brings the soft-shadow
-// filter's stipple onto the flat colour blocks.
+// 2 puts the whole figure in shadow color. 0 looked best: any push brings the soft-shadow
+// filter's stipple onto the flat color blocks.
 uniform float scene_shadow_push = 0.0;
 // Non-directional lights (omni, spot) add a plain wrapped term at this gain.
 uniform float local_light_scale = 0.25;
@@ -59,7 +59,7 @@ void fragment() {
 }
 
 
-vec3 shadow_colour(vec3 c) {
+vec3 shadow_color(vec3 c) {
 	vec3 s = c * shadow_tint * shadow_level;
 	float luma = dot(s, vec3(0.299, 0.587, 0.114));
 	vec3 tinted = max(mix(vec3(luma), s, shadow_sat), vec3(0.0));
@@ -74,11 +74,11 @@ void light() {
 		float in_shadow = 1.0 - step(0.5, ATTENUATION);
 		float shade = ndl + shade_bias - in_shadow * scene_shadow_push;
 		float band = smoothstep(band_threshold - band_soft, band_threshold + band_soft, shade);
-		vec3 colour = mix(shadow_colour(base_col), base_col, band);
+		vec3 color = mix(shadow_color(base_col), base_col, band);
 		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), rim_power);
 		float away = mix(1.0 - band, 1.0, rim_side);
 		float rim = step(rim_threshold, fres) * away * rim_strength;
-		DIFFUSE_LIGHT += (colour + rim_color * rim) * LIGHT_COLOR * light_scale;
+		DIFFUSE_LIGHT += (color + rim_color * rim) * LIGHT_COLOR * light_scale;
 	} else {
 		float wrap = clamp(dot(NORMAL, LIGHT) * 0.5 + 0.5, 0.0, 1.0);
 		DIFFUSE_LIGHT += base_col * wrap * ATTENUATION * LIGHT_COLOR * local_light_scale;

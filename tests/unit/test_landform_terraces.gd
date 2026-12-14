@@ -4,7 +4,7 @@ extends GutTest
 ## the ground stands on two or three flat tiers with rock-steep faces between, forty seeds
 ## draw the river and the bridge near their chances and never break the map, a river across
 ## the steps falls at them, the bridge stands on the water, the stage is dry and near the
-## centre.
+## center.
 
 const BIOME := "temperate_forest_summer_s1"
 const SEEDS := 40
@@ -23,7 +23,7 @@ func _terraces(size_ft: int, seed_value: int, biome: String = BIOME) -> Dictiona
 	return shaped
 
 
-## The steepest rise between neighbouring samples of `doc` (metres per metre).
+## The steepest rise between neighboring samples of `doc` (meters per meter).
 func _steepest(doc: MapDocument) -> float:
 	var step := doc.sample_step().x
 	var best := 0.0

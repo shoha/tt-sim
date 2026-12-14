@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Trims the grey window margin off sheet JPGs, limits them to 1600 px wide and writes them to
+## Trims the gray window margin off sheet JPGs, limits them to 1600 px wide and writes them to
 ## one or more folders (headless). Pairs are `source=name.jpg`, separated by `;`.
 ##
 ##   godot --headless --path <project> --script res://tools/texture_ab/jpg_fit.gd -- \
@@ -35,8 +35,8 @@ func _initialize() -> void:
 	quit(0)
 
 
-## The image without the flat grey margin at its right and bottom (the window was larger than the
-## sheet): the last column or row that differs from the corner colour.
+## The image without the flat gray margin at its right and bottom (the window was larger than the
+## sheet): the last column or row that differs from the corner color.
 func _trim(image: Image) -> Image:
 	var corner := image.get_pixel(image.get_width() - 1, image.get_height() - 1)
 	var right := image.get_width() - 1

@@ -1,6 +1,6 @@
 extends SceneTree
 
-## Standalone helper for reading captures: prints the mean colour of a 9x9 box every <step>
+## Standalone helper for reading captures: prints the mean color of a 9x9 box every <step>
 ## pixels down column <x> from <y0> to <y1>, for each PNG given.
 ##   godot --headless --path D:/dev/tabletop/tt-sim
 ##     --script res://tools/render_jobs/sample_pixels.gd

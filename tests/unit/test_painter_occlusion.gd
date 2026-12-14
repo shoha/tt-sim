@@ -277,7 +277,7 @@ func test_a_small_stone_takes_a_mark_of_its_own_size_at_its_foots_height() -> vo
 	assert_eq(marks[0][0], PainterOcclusion.BOX)
 	_lay(host, field, marks)
 	assert_gt(_at(host, field, 0.95, 0.1, CORE), 0.9, "a seam under the stone")
-	assert_eq(_at(host, field, 0.95, 1.2, CORE), 0.0, "none half a metre off the stone")
+	assert_eq(_at(host, field, 0.95, 1.2, CORE), 0.0, "none half a meter off the stone")
 	var weight := _at(host, field, 0.95, 0.1, PainterOcclusion.FOOT_CH + 1)
 	assert_gt(weight, 0.0, "the mark knows its height")
 	var foot := _at(host, field, 0.95, 0.1, PainterOcclusion.FOOT_CH) / weight
@@ -316,8 +316,8 @@ func test_small_stones_are_sites_and_leave_the_field_alone() -> void:
 	assert_between(float(site[4]), 0.15, 0.3, "and reaches about the stone's own size up and down")
 
 
-## A terrain's heights, `n` samples square and half a metre apart about the origin, rising `slope`
-## metres a metre along x, and `drop` metres lower past x = 0.5.
+## A terrain's heights, `n` samples square and half a meter apart about the origin, rising `slope`
+## meters a meter along x, and `drop` meters lower past x = 0.5.
 func _grid(n: int, slope: float, drop := 0.0) -> PackedFloat32Array:
 	var grid := PackedFloat32Array()
 	grid.resize(n * n)
@@ -394,7 +394,7 @@ func test_a_dab_is_a_patch_of_the_terrains_own_surface() -> void:
 	assert_gt(indices.size(), 0)
 
 
-## How far from outline `own`'s centre its mark ends along `dir`, for a sun whose plan direction
+## How far from outline `own`'s center its mark ends along `dir`, for a sun whose plan direction
 ## away from it is `away` and whose levelness is `level`.
 func _ends(own: PackedFloat32Array, dir: Vector2, away: Vector2, level: float) -> float:
 	var d := 0.0
@@ -457,7 +457,7 @@ func test_a_stones_foot_is_measured_where_it_meets_the_ground() -> void:
 		var at := s * PainterSites.SLICE_FLOATS
 		var want := 0.3 + 0.2 * (PainterSites.SLICE_FIRST + PainterSites.SLICE_STEP * s)
 		assert_between(sections[at + 2], 0.97 * want, want + 1.0e-4, "the section's radius there")
-		assert_almost_eq(sections[at], 0.0, 0.01, "centred")
+		assert_almost_eq(sections[at], 0.0, 0.01, "centered")
 		assert_almost_eq(sections[at + 3], 0.0, 0.01, "and round")
 	assert_true(PainterSites.feet(PackedVector3Array(), box).is_empty(), "no triangles: none")
 	# The stone 0.4 m across and tall, turned, a quarter of its height sunk in level ground.
@@ -486,7 +486,7 @@ func test_a_stones_foot_is_measured_where_it_meets_the_ground() -> void:
 	assert_almost_eq(laid[4], 0.0, 0.003, "a stone laid along the slope: its own section")
 
 
-## A log as the four side walls of a box `length` by `wide` metres and 1 m tall, turned `turn`
+## A log as the four side walls of a box `length` by `wide` meters and 1 m tall, turned `turn`
 ## about the vertical in its mesh, three corners a triangle.
 func _log(length: float, wide: float, turn: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
@@ -795,7 +795,7 @@ func test_a_mesh_of_three_stones_is_three_islands() -> void:
 
 func test_stones_set_side_by_side_stay_apart_though_their_boxes_overlap() -> void:
 	# The core library's stone cluster: five stones whose boxes overlap at the corners. Joined on
-	# any overlap they were one box, and its mark a metre-wide oval round the group.
+	# any overlap they were one box, and its mark a meter-wide oval round the group.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for at: Vector3 in [Vector3(0, 0, 0), Vector3(0.5, 0, 0.5), Vector3(0.5, 0, -0.1)]:
@@ -823,8 +823,8 @@ func _tetra(st: SurfaceTool, at: Vector3, r: float) -> void:
 
 
 func test_a_trunk_seam_is_a_small_dab_that_grows_with_the_tree() -> void:
-	# It shows in the sun too, so it stays well under a metre for a common tree (card
-	# painter-tree-ground: a metre-wide seam read as a grey plate beside the trunk).
+	# It shows in the sun too, so it stays well under a meter for a common tree (card
+	# painter-tree-ground: a meter-wide seam read as a gray plate beside the trunk).
 	assert_lt(PainterOcclusion.trunk_seam(10.0), 0.6)
 	assert_gt(PainterOcclusion.trunk_seam(20.0), PainterOcclusion.trunk_seam(4.0))
 	var sapling := PainterOcclusion.trunk_seam(2.0)
@@ -840,7 +840,7 @@ func test_a_rectangle_fits_its_own_turned_rectangle_with_soft_corners() -> void:
 		points.append(Vector2(10, 5) + u * s.x + v * s.y)
 	var fit := PainterFootprint.fit(points)
 	var half: Vector2 = fit["half"]
-	assert_almost_eq((fit["centre"] as Vector2).distance_to(Vector2(10, 5)), 0.0, 0.001)
+	assert_almost_eq((fit["center"] as Vector2).distance_to(Vector2(10, 5)), 0.0, 0.001)
 	assert_almost_eq(maxf(half.x, half.y), 3.0, 0.001)
 	assert_almost_eq(minf(half.x, half.y), 2.0, 0.001)
 	assert_almost_eq(sin(2.0 * (float(fit["yaw"]) - turn)), 0.0, 0.001, "its own turn")
@@ -891,7 +891,7 @@ func test_a_structure_footprint_is_its_walls_feet_not_its_roof_or_yard() -> void
 	root.add_child(yard)
 	var plan := PainterFootprint.of_structure(root)
 	var half: Vector2 = plan["half"]
-	assert_almost_eq((plan["centre"] as Vector2).distance_to(Vector2(10, 0)), 0.0, 0.001)
+	assert_almost_eq((plan["center"] as Vector2).distance_to(Vector2(10, 0)), 0.0, 0.001)
 	assert_almost_eq(maxf(half.x, half.y), 3.0, 0.001, "the walls, not the roof's overhang")
 	assert_almost_eq(minf(half.x, half.y), 2.0, 0.001)
 	assert_almost_eq(float(plan["height"]), 4.0, 0.001)
@@ -927,14 +927,14 @@ func test_a_pool_reaches_further_for_a_larger_taller_building_and_differs_by_str
 	assert_ne(a, b, "two huts of one plan are not the same")
 
 
-## The four sides of a box (half extents `half` round `centre`) at height `y` as two triangles each
+## The four sides of a box (half extents `half` round `center`) at height `y` as two triangles each
 ## (only the vertices matter to the footprint).
-func _ring(centre: Vector2, half: Vector2, y: float) -> PackedVector3Array:
+func _ring(center: Vector2, half: Vector2, y: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1)]:
-		out.append(Vector3(centre.x + s.x * half.x, y, centre.y + s.y * half.y))
+		out.append(Vector3(center.x + s.x * half.x, y, center.y + s.y * half.y))
 	for s: Vector2 in [Vector2(-1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-		out.append(Vector3(centre.x + s.x * half.x, y, centre.y + s.y * half.y))
+		out.append(Vector3(center.x + s.x * half.x, y, center.y + s.y * half.y))
 	return out
 
 

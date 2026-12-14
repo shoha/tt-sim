@@ -1,12 +1,12 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for the token ghost and the see-through settings (docs/
-## PERFORMANCE.md "Token ghost", jobs/token_ghost.json). Positions are map XZ metres. `action`:
+## PERFORMANCE.md "Token ghost", jobs/token_ghost.json). Positions are map XZ meters. `action`:
 ## - `spawn` (`at` [x, z], `preset` default 0, `yaw` degrees, `select` default false): one
 ##   avatar token dropped on the terrain at the point (selected = hover glow layer added).
 ## - `look` (`at` [x, z], `height` default 0.8, `shift` [dx, dy] default [0, 0]): pans so the
-##   point stands at the screen centre moved by `shift` (screen fractions, +x right, +y down),
-##   so a token can be put away from the centre the canopy window sits on.
+##   point stands at the screen center moved by `shift` (screen fractions, +x right, +y down),
+##   so a token can be put away from the center the canopy window sits on.
 ## - `spawn_screen` (`fracs` [[fx, fy], ...], `preset`, `select`): avatars under screen points.
 ## - `mode`: `reset` (the shipped state), `ghost` (bool), `ghost_params` ({uniform: value},
 ##   set on every overlay, for tuning), `canopy` (bool, the close-zoom window).
@@ -55,7 +55,7 @@ static func run(base: Node, step: Dictionary) -> String:
 									"none"
 									if ghost == null
 									else (
-										"extent %s centre %s up %s"
+										"extent %s center %s up %s"
 										% [
 											ghost.get_shader_parameter("bound_extent"),
 											ghost.get_shader_parameter("bound_center"),
@@ -282,7 +282,7 @@ static func _look(gm: GameMap, step: Dictionary) -> String:
 	var holder := gm.cameraholder_node
 	var shift := _vec2(step.get("shift", [0, 0]))
 	var cam := gm.camera_node
-	# Screen shift in metres on the ground plane: the camera's right axis and its up axis
+	# Screen shift in meters on the ground plane: the camera's right axis and its up axis
 	# flattened onto the ground (the view is orthographic, so the screen is linear).
 	var half_h := cam.size * 0.5
 	var half_w := half_h * float(gm.world_viewport.size.x) / float(gm.world_viewport.size.y)

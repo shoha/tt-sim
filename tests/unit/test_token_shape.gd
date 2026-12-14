@@ -10,7 +10,7 @@ extends GutTest
 const PACKS := ["beasts", "folk"]
 ## The shape's width and length may differ from the mesh bounds by this fraction.
 const TOLERANCE := 0.15
-## How far from the ground the shape's base may be, metres (the model's own base is at 0).
+## How far from the ground the shape's base may be, meters (the model's own base is at 0).
 const BASE_TOLERANCE := 0.05
 
 var _scene: Node = null
@@ -85,7 +85,7 @@ func _pack_token(pack: String, asset: String) -> BoardToken:
 	return token
 
 
-## A model: a mesh of `size` standing on y = 0 (centred in x and z), `depth` plain nodes deep, the
+## A model: a mesh of `size` standing on y = 0 (centered in x and z), `depth` plain nodes deep, the
 ## nodes carrying `scales` from the outside in.
 func _model(size: Vector3, scales: Array[float]) -> Node3D:
 	var root := Node3D.new()
@@ -129,10 +129,10 @@ func test_every_built_in_model_has_a_shape_that_fits_it() -> void:
 		assert_almost_eq(shape.size.y, mesh.size.y, mesh.size.y * TOLERANCE, "%s height" % entry)
 		assert_almost_eq(shape.position.y, 0.0, BASE_TOLERANCE, "%s stands on the ground" % entry)
 		assert_almost_eq(
-			shape.get_center().x, mesh.get_center().x, mesh.size.x * TOLERANCE, "%s centred in x" % entry
+			shape.get_center().x, mesh.get_center().x, mesh.size.x * TOLERANCE, "%s centered in x" % entry
 		)
 		assert_almost_eq(
-			shape.get_center().z, mesh.get_center().z, mesh.size.z * TOLERANCE, "%s centred in z" % entry
+			shape.get_center().z, mesh.get_center().z, mesh.size.z * TOLERANCE, "%s centered in z" % entry
 		)
 		token.free()
 

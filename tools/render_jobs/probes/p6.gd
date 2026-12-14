@@ -1,22 +1,22 @@
 extends RefCounted
 
 ## Render-job probe (`call` op) for rivers past the map edge (phase 6, P6-1). Works on the open
-## authored map (authoring, or play). Positions are map XZ metres. step.action:
+## authored map (authoring, or play). Positions are map XZ meters. step.action:
 ##   bodies                  every river body's ends: id, depth class, level, each end's point
 ##                           and its distance inside the map edge, the drawn course sizes.
 ##   info                    the river exits of the open map (the skirt's
 ##                           AuthoredTerrain.river_exits(): each mouth, direction, level and
 ##                           course, drawn or derived), the skirt's vertex counts and backdrop
 ##                           uniforms, and the environment's background and fog.
-##   look {exit, out}        pans the camera so the screen centre looks at the mouth of exit
-##                           `exit` (index in info's list), `out` metres on along its course
+##   look {exit, out}        pans the camera so the screen center looks at the mouth of exit
+##                           `exit` (index in info's list), `out` meters on along its course
 ##                           direction (default 0).
 ##   preset {name}           applies environment preset `name` (EnvironmentPresets) with no
 ##                           overrides, as choosing it in the Sky pane does.
 ##   show {part, visible}    shows or hides one part of the skirt (diagnostics): "ribbon",
 ##                           "channel" (the patch) or "main" (the skirt without the patch; drawn
 ##                           with an invisible override material while hidden).
-##   probe {grow, blend}     grows the level's reflection probe by `grow` metres either side
+##   probe {grow, blend}     grows the level's reflection probe by `grow` meters either side
 ##                           in X and Z and sets its blend distance (diagnostics).
 ##   shadow {part, on}       whether "channel" (the patch) or "main" (the skirt) casts shadows
 ##                           (diagnostics).
@@ -227,7 +227,7 @@ static func _info(base: Node) -> String:
 			parts
 			. append(
 				(
-					"env bg %d colour %s sky %s fog %s density %.4f"
+					"env bg %d color %s sky %s fog %s density %.4f"
 					% [
 						env.background_mode,
 						str(env.background_color),
@@ -250,7 +250,7 @@ static func _look(base: Node, index: int, out: float) -> String:
 	var gm := base.get("_game_map") as GameMap
 	var cc := gm.get_camera_controller()
 	var off: Vector2 = cc.call("_get_view_center_ground_offset")
-	# The offset is to the ground plane y = 0; the river is at its level, so the screen centre
+	# The offset is to the ground plane y = 0; the river is at its level, so the screen center
 	# ray meets it this much further along the view.
 	var forward := -gm.camera_node.global_basis.z
 	var level: float = m.level

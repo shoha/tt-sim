@@ -63,7 +63,7 @@ func _add_faces(faces: PackedVector3Array) -> void:
 	_add_body(shape)
 
 
-## The ramp over the whole 8 x 8 m square except a HOLE-wide square hole at the centre.
+## The ramp over the whole 8 x 8 m square except a HOLE-wide square hole at the center.
 func _add_ramp_with_hole() -> void:
 	var faces := PackedVector3Array()
 	faces.append_array(_ramp_quad(-HALF, HALF, -HALF, -HOLE))
@@ -156,8 +156,8 @@ func test_a_hole_takes_the_nearest_hit_so_the_grid_stays_continuous() -> void:
 	await get_tree().physics_frame
 	var grid := _grid()
 	var sampler := _sample(grid)
-	var centre: int = (grid.rows / 2) * grid.columns + grid.columns / 2
-	assert_eq(sampler.hits[centre], 0, "the hole's centre has no collision")
+	var center: int = (grid.rows / 2) * grid.columns + grid.columns / 2
+	assert_eq(sampler.hits[center], 0, "the hole's center has no collision")
 	assert_gt(sampler.miss_count(), 0)
 	for z in grid.rows:
 		for x in grid.columns:

@@ -7,8 +7,8 @@ extends RefCounted
 ## recipe's door and the ground, built beside the building's meshes and carried in its parts, so
 ## every peer derives the same dressing and nothing is stored (docs/systems/structures.md
 ## "Dressing"). Two meshes come out, in the building's map frame:
-##   "ground": an alpha-blended soft skirt and path draped on the terrain (vertex colour, alpha),
-##   "props": opaque low-poly blobs, blades and slabs (vertex colour).
+##   "ground": an alpha-blended soft skirt and path draped on the terrain (vertex color, alpha),
+##   "props": opaque low-poly blobs, blades and slabs (vertex color).
 ## Every random choice is an integer hash of the record's seed and id (StructurePaint.mix), never an
 ## engine RNG, so a re-roll draws a new yard and two buildings never share one. The kind of yard
 ## follows the recipe's family: a cottage gets stepping stones, flower beds and a woodpile, a house
@@ -17,36 +17,36 @@ extends RefCounted
 ## StructureDressingProps from the shape primitives of StructureDressingShapes.
 ## Pure and safe on any thread.
 
-## Soft ground patch: how far past the walls it reaches before it fades out, per family, metres.
+## Soft ground patch: how far past the walls it reaches before it fades out, per family, meters.
 const SKIRT_REACH_M := {
 	"cottage": Vector2(1.3, 2.0), "house": Vector2(1.2, 1.9), "townhouse": Vector2(0.7, 1.1)
 }
 ## The skirt starts this far inside the wall line (the wall hides its inner edge).
 const SKIRT_INSET_M := 0.15
-## The skirt and path float this far above the terrain, metres.
+## The skirt and path float this far above the terrain, meters.
 const GROUND_LIFT_M := 0.05
-## Samples of the outline are taken this far apart, metres.
+## Samples of the outline are taken this far apart, meters.
 const OUTLINE_STEP_M := 0.55
-## Nothing is planted within this distance of the door, metres.
+## Nothing is planted within this distance of the door, meters.
 const DOOR_CLEAR_M := 1.5
 ## At most this many planted clusters per building.
 const MAX_CLUSTERS := 11
-## Ground under the dressing is sampled this far past the walls for the structure key, metres.
+## Ground under the dressing is sampled this far past the walls for the structure key, meters.
 const KEY_REACH_M := 1.6
 const KEY_STEP_M := 1.0
 ## Paths and aprons end when the ground is steeper than this (rise over run).
 const PATH_MAX_SLOPE := 0.6
-## Plants and rocks keep this far from another structure's footprint, metres.
-const NEIGHBOUR_CLEAR_M := 1.0
+## Plants and rocks keep this far from another structure's footprint, meters.
+const NEIGHBOR_CLEAR_M := 1.0
 ## Other structures nearer than this to a building (their footprints' bounds) are considered. It
-## must reach REACH_MAX_M + NEIGHBOUR_CLEAR_M (7.5 m), the farthest a yard tests another footprint;
+## must reach REACH_MAX_M + NEIGHBOR_CLEAR_M (7.5 m), the farthest a yard tests another footprint;
 ## it was 14 m (perf3: an add rebuilt the 19 buildings round it, now the 8 round it; the pinned
 ## digests did not move).
-const NEIGHBOUR_RANGE_M := 8.0
-## The cell size of neighbour_grid.
+const NEIGHBOR_RANGE_M := 8.0
+## The cell size of neighbor_grid.
 const GRID_CELL_M := 8.0
 ## The farthest a yard's own parts reach from the walls (the widest skirt at the door and the
-## path), metres: the area the water is asked about.
+## path), meters: the area the water is asked about.
 const REACH_MAX_M := 6.5
 
 ## False builds no dressing (the A/B switch of the perf probe and of tests).
@@ -118,18 +118,18 @@ static func ground_samples(doc: MapDocument, plan: PackedVector2Array) -> Packed
 	return samples
 
 
-## The footprints of the other structures of `doc` whose bounds come within NEIGHBOUR_RANGE_M of
+## The footprints of the other structures of `doc` whose bounds come within NEIGHBOR_RANGE_M of
 ## `structure`'s own.
 ## `boxes` (structure id -> bounds_of its footprint) saves measuring every footprint again for every
 ## structure when a caller asks about all of them (StructureGeometry.keys_of); empty: measured here.
-## `grid` (neighbour_grid) limits the test to the structures in the cells the range reaches
+## `grid` (neighbor_grid) limits the test to the structures in the cells the range reaches
 ## (perf3: the all-pairs loop was 90 ms for 126 structures, and every add, edit and removal ran it
 ## again); the result is the same list in the same (document) order.
-static func neighbours(
+static func neighbors(
 	doc: MapDocument, structure: Structure, boxes: Dictionary = {}, grid: Dictionary = {}
 ) -> Array[PackedVector2Array]:
 	var out: Array[PackedVector2Array] = []
-	var mine := bounds_of(structure.footprint).grow(NEIGHBOUR_RANGE_M)
+	var mine := bounds_of(structure.footprint).grow(NEIGHBOR_RANGE_M)
 	if not grid.is_empty():
 		for index in _grid_candidates(grid, mine):
 			var other: Structure = doc.structures[index]
@@ -147,9 +147,9 @@ static func neighbours(
 
 ## A uniform grid over the footprint bounds of `doc`'s structures with three or more corners:
 ## {"cells": Vector2i -> PackedInt32Array of indices into doc.structures, "rects": Array[Rect2] by
-## index}. Built once per refresh, it makes "who is near" proportional to the neighbours, not to
+## index}. Built once per refresh, it makes "who is near" proportional to the neighbors, not to
 ## every structure on the map.
-static func neighbour_grid(doc: MapDocument, boxes: Dictionary = {}) -> Dictionary:
+static func neighbor_grid(doc: MapDocument, boxes: Dictionary = {}) -> Dictionary:
 	var cells := {}
 	var rects: Array[Rect2] = []
 	for index in doc.structures.size():
@@ -244,8 +244,8 @@ static func _door(plan: PackedVector2Array, layout: Variant, outward: float) -> 
 	if StructureProcgen.is_building_layout(layout):
 		var box: Dictionary = layout.door_opening()
 		if not box.is_empty() and box.has("centre"):
-			var centre: Vector3 = box.centre
-			at = Vector2(centre.x, centre.z)
+			var center: Vector3 = box.centre
+			at = Vector2(center.x, center.z)
 	var best := INF
 	var out_normal := (plan[1] - plan[0]).orthogonal().normalized() * outward
 	for k in plan.size():
@@ -309,7 +309,7 @@ static func _skirt(
 		)
 		var near_door := smoothstep(2.4, 0.0, (frame.p as Vector2).distance_to(door.at))
 		reach *= 1.0 + near_door * 0.55
-		# The yard never runs into water or a neighbour's walls: the reach is pulled in until its
+		# The yard never runs into water or a neighbor's walls: the reach is pulled in until its
 		# edge is clear (a drawn-in yard beside a pond or a terrace's next house).
 		for _try in 4:
 			if clear.is_open(frame.p + normal * reach, 0.35):
@@ -379,15 +379,15 @@ static func _path(
 	var left_prev := -1
 	var right_prev := -1
 	var stopped := false
-	var centre_prev := Vector2.ZERO
+	var center_prev := Vector2.ZERO
 	for i in steps + 1:
 		var u := float(i) / steps
 		var s := 0.15 + length * u
 		var knot := u * 2.0
 		var k0 := mini(int(knot), 1)
 		var bend := lerpf(sway[k0], sway[k0 + 1], smoothstep(0.0, 1.0, knot - float(k0)))
-		var centre := at + out * s + side * bend * sway_amp * u
-		if not clear.is_open(centre, 0.4):
+		var center := at + out * s + side * bend * sway_amp * u
+		if not clear.is_open(center, 0.4):
 			length = s - 0.15
 			stopped = true
 		if (
@@ -396,8 +396,8 @@ static func _path(
 				(
 					absf(
 						(
-							WaterGeometry.ground_at(doc, centre)
-							- WaterGeometry.ground_at(doc, centre_prev)
+							WaterGeometry.ground_at(doc, center)
+							- WaterGeometry.ground_at(doc, center_prev)
 						)
 					)
 					/ 0.45
@@ -408,7 +408,7 @@ static func _path(
 			stopped = true
 		if stopped:
 			break
-		centre_prev = centre
+		center_prev = center
 		var half := width * 0.5 * (1.0 if family == "townhouse" else lerpf(1.1, 0.7, u))
 		var fade := 1.0 - smoothstep(0.65, 1.0, u)
 		var shade := 1.0 + (rng.f() - 0.5) * 0.08
@@ -418,13 +418,13 @@ static func _path(
 		var c_edge := Color(rgb.r, rgb.g, rgb.b, edge_alpha)
 		var lift := GROUND_LIFT_M * 1.6
 		var mid_i := ground.vertex(
-			StructureDressingShapes.on_ground(doc, centre, lift), Vector3.UP, c_mid
+			StructureDressingShapes.on_ground(doc, center, lift), Vector3.UP, c_mid
 		)
 		var left_i := ground.vertex(
-			StructureDressingShapes.on_ground(doc, centre + side * half, lift), Vector3.UP, c_edge
+			StructureDressingShapes.on_ground(doc, center + side * half, lift), Vector3.UP, c_edge
 		)
 		var right_i := ground.vertex(
-			StructureDressingShapes.on_ground(doc, centre - side * half, lift), Vector3.UP, c_edge
+			StructureDressingShapes.on_ground(doc, center - side * half, lift), Vector3.UP, c_edge
 		)
 		if previous >= 0:
 			ground.tri(left_prev, left_i, previous)
@@ -485,7 +485,7 @@ static func _plant(
 	var made_woodpile := false
 	var door_normal: Vector2 = door.out
 	var gap: float = {"cottage": 0.95, "house": 1.25, "townhouse": 2.4}[family]
-	if family == "townhouse" and clear.is_open(door.at + door_normal * 0.4, NEIGHBOUR_CLEAR_M):
+	if family == "townhouse" and clear.is_open(door.at + door_normal * 0.4, NEIGHBOR_CLEAR_M):
 		StructureDressingProps.planters(props, doc, door, rng)
 	while s < length and clusters < MAX_CLUSTERS:
 		var frame := _frame_at(plan, s, outward)
@@ -498,8 +498,8 @@ static func _plant(
 			continue
 		if Geometry2D.is_point_in_polygon(at, plan):
 			continue
-		# Nothing is planted within a metre of another house, or in water.
-		if not clear.is_open(at, NEIGHBOUR_CLEAR_M):
+		# Nothing is planted within a meter of another house, or in water.
+		if not clear.is_open(at, NEIGHBOR_CLEAR_M):
 			continue
 		var on_front := normal.dot(door_normal) > 0.85
 		var roll := rng.f()
@@ -531,7 +531,7 @@ static func _plant(
 		clusters += 1
 
 
-## The footprints of the other structures near a building (NEIGHBOUR_RANGE_M) and the document's
+## The footprints of the other structures near a building (NEIGHBOR_RANGE_M) and the document's
 ## water, to ask whether a point of its yard is free: not under water and not near another house.
 class _Clear:
 	extends RefCounted
@@ -541,13 +541,13 @@ class _Clear:
 
 	func _init(doc: MapDocument, structure: Structure) -> void:
 		_doc = doc
-		_others = StructureDressing.neighbours(doc, structure)
+		_others = StructureDressing.neighbors(doc, structure)
 		_courses = WaterGeometry.river_courses(
 			doc,
 			StructureDressing.bounds_of(structure.footprint).grow(StructureDressing.REACH_MAX_M)
 		)
 
-	## True when `at` is dry and farther than `margin` from every neighbouring footprint.
+	## True when `at` is dry and farther than `margin` from every neighboring footprint.
 	func is_open(at: Vector2, margin: float) -> bool:
 		for plan in _others:
 			if Geometry2D.is_point_in_polygon(at, plan):

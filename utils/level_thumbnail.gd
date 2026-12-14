@@ -8,7 +8,7 @@ extends RefCounted
 ## image goes through fit() and LevelManager.save_thumbnail().
 ##
 ## fit() scales a frame so it covers 320x180 (LevelManager.THUMBNAIL_SIZE), then crops the
-## overflow evenly on both sides, so the centre of the capture is the centre of the card.
+## overflow evenly on both sides, so the center of the capture is the center of the card.
 ##
 ## The offscreen render needs a real renderer: under the headless dummy renderer (GUT, CI)
 ## can_render() is false and render_glb_async() returns null, so an import there simply has
@@ -118,16 +118,16 @@ static func render_scene_async(map: Node3D, tree: SceneTree) -> Image:
 ## Builds `level`'s map offscreen the way play builds it (its map.ttmap, its map.glb or both,
 ## through MapSourceLoader) and renders it under the level's own environment and sun from the
 ## table camera's angle (utils/document_thumbnail.gd, loaded by path to keep the loader's
-## script graph out of start-up). `cancelled` (func() -> bool) stops the build or the wait and
+## script graph out of start-up). `canceled` (func() -> bool) stops the build or the wait and
 ## frees it all. Null when this process cannot render, the level has no map here, the build
-## fails or it was cancelled.
+## fails or it was canceled.
 static func render_document_async(
-	level: LevelData, tree: SceneTree, cancelled: Callable = func() -> bool: return false
+	level: LevelData, tree: SceneTree, canceled: Callable = func() -> bool: return false
 ) -> Image:
 	if tree == null or not can_render():
 		return null
 	var renderer: Variant = load(DOCUMENT_RENDER)
-	return await renderer.render_async(level, tree, cancelled)
+	return await renderer.render_async(level, tree, canceled)
 
 
 ## True when the level at `level_path` (a folder or a flat .tres file) has its picture.
@@ -201,12 +201,12 @@ static func frame(bounds: AABB, basis: Basis, aspect: float) -> Dictionary:
 		low = low.min(screen)
 		high = high.max(screen)
 	var span := high - low
-	var centre := (low + high) * 0.5
+	var center := (low + high) * 0.5
 	var reach := bounds.size.length() + 10.0
-	var depth_centre := bounds.get_center().dot(basis.z.normalized())
+	var depth_center := bounds.get_center().dot(basis.z.normalized())
 	return {
 		"size": maxf(span.y, span.x / maxf(aspect, 0.01)) * FRAME_MARGIN,
-		"position": right * centre.x + up * centre.y + basis.z.normalized() * (depth_centre + reach),
+		"position": right * center.x + up * center.y + basis.z.normalized() * (depth_center + reach),
 		"far": reach * 2.0,
 	}
 

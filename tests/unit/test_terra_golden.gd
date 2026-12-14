@@ -25,7 +25,7 @@ const CASES := {
 ## The surfaces the corpus document names for the Painted stages' zone map (path, rock, shore,
 ## char, floor), so the corpus's paint slots move its channels.
 const PAINTED_SURFACES := [
-	"path_dirt", "rock_grey", "sand", "ash_burnt", "forest_floor", "gravel_path"
+	"path_dirt", "rock_gray", "sand", "ash_burnt", "forest_floor", "gravel_path"
 ]
 
 

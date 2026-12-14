@@ -433,16 +433,16 @@ func _cmd_input(cmd: Dictionary) -> Dictionary:
 	return {"ok": true}
 
 
-## Converts a Control's reported centre into the space injected mouse events are actually read in.
+## Converts a Control's reported center into the space injected mouse events are actually read in.
 ##
 ## These are two different spaces and the gap between them is silent. BridgeInspector reports rects
-## and centres from `Control.get_global_rect()`, which is canvas space -- the 1920x1080-based space
+## and centers from `Control.get_global_rect()`, which is canvas space -- the 1920x1080-based space
 ## `window/stretch/mode="canvas_items"` lays the UI out in. An event pushed through
 ## `Input.parse_input_event`, by contrast, goes through `get_final_transform().affine_inverse()`
 ## before GUI dispatch, exactly as a real mouse event from the OS does, so its position is read as
 ## WINDOW pixels. With `window/stretch/aspect="expand"` the two diverge whenever the window is not
 ## the base size: a 1278x1360 window produces a 1920x2043 viewport, a factor of 0.6656, so clicking
-## a reported centre of (960, 1057) arrived at (1442, 1588) in canvas space and missed the Control
+## a reported center of (960, 1057) arrived at (1442, 1588) in canvas space and missed the Control
 ## completely -- while still answering `{"ok": true}`, because click_control only ever verified that
 ## it FOUND the Control, never that the click landed. That is the same silent-wrong-answer shape as
 ## step_until's old truthiness bug, and it defeated the entire reason click_control exists.
@@ -453,7 +453,7 @@ func _cmd_input(cmd: Dictionary) -> Dictionary:
 ##
 ## Not covered: a CanvasLayer that sets its own transform. `get_final_transform()` carries the
 ## stretch and the root canvas transform, not a layer's. No layer in this project sets one, and the
-## centre BridgeInspector reports would already be wrong for such a layer independently of this.
+## center BridgeInspector reports would already be wrong for such a layer independently of this.
 func _canvas_to_injected_point(point: Vector2) -> Vector2:
 	return get_viewport().get_final_transform() * point
 

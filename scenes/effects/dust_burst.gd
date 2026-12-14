@@ -50,7 +50,7 @@ func _build_process_material() -> ParticleProcessMaterial:
 	curve.add_point(Vector2(1.0, 0.0))
 	alpha_curve.curve = curve
 	mat.alpha_curve = alpha_curve
-	# Warm grey-brown color
+	# Warm gray-brown color
 	mat.color = Color(0.55, 0.50, 0.42, 0.6)
 	return mat
 

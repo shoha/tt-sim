@@ -102,7 +102,7 @@ static func snap_reach(half_width: float) -> float:
 	return maxf(SNAP_PER_HALF_WIDTH * half_width, MIN_SNAP_M)
 
 
-## True when `at` lies in water of `doc` or within `reach` metres of its edge.
+## True when `at` lies in water of `doc` or within `reach` meters of its edge.
 static func water_within(doc: MapDocument, at: Vector2, reach: float) -> bool:
 	if WaterGeometry.is_wet_at(doc, at):
 		return true
@@ -240,24 +240,24 @@ static func refit_stroke(doc: MapDocument, chain: Array[WaterBody]) -> Dictionar
 	var open_start := profile.taper.x == 0 and profile.run_off.x == 0
 	var open_end := profile.taper.y == 0 and profile.run_off.y == 0
 	var tail := WaterCarve.pool_tail(profile.depth)
-	var centres: PackedVector2Array = stations.centre
-	for i in centres.size():
+	var centers: PackedVector2Array = stations.center
+	for i in centers.size():
 		var s: float = stations.arc[i]
 		var near_open := (open_start and s < tail) or (open_end and profile.total - s < tail)
 		if near_open or not profile.fall_at(s).is_empty():
 			continue
-		var before := centres[maxi(i - 1, 0)]
-		var after := centres[mini(i + 1, centres.size() - 1)]
+		var before := centers[maxi(i - 1, 0)]
+		var after := centers[mini(i + 1, centers.size() - 1)]
 		var side := (after - before).normalized().orthogonal()
 		var reach: float = stations.half_width[i] + WaterMeshBuilder.BANK_MARGIN_M
 		var level: float = stations.level[i]
 		var offset: float = level - float(stations.bed[i])
 		var hold := minf(
-			WaterGeometry.ground_at(doc, centres[i] + side * reach),
-			WaterGeometry.ground_at(doc, centres[i] - side * reach)
+			WaterGeometry.ground_at(doc, centers[i] + side * reach),
+			WaterGeometry.ground_at(doc, centers[i] - side * reach)
 		)
 		var cap := minf(
-			hold + HOLD_M, WaterGeometry.ground_at(doc, centres[i]) + offset + WaterMeshBuilder.HOLD_SLACK_M
+			hold + HOLD_M, WaterGeometry.ground_at(doc, centers[i]) + offset + WaterMeshBuilder.HOLD_SLACK_M
 		)
 		lost += 1 if cap < level - 1e-4 else 0
 		var k := 0
@@ -345,7 +345,7 @@ static func _would_loop(parent: PackedInt32Array, from: int, to: int) -> bool:
 	return false
 
 
-## The nearest other water within `search` metres of `at` (outside `own` ids): {"id", "distance"
+## The nearest other water within `search` meters of `at` (outside `own` ids): {"id", "distance"
 ## to its edge, "point" (the nearest water point)}, or {}.
 static func _nearest_water(
 	doc: MapDocument, at: Vector2, own: PackedInt32Array, search: float = SEARCH_M

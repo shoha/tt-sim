@@ -10,13 +10,13 @@ extends Resource
 ##
 ## Each layer is a TILE-sized RGBA8 Image, no mips (the draw reads it with a plain linear
 ## filter), and stores what the draw shader (shaders/fire_smoke_book.gdshader) tones, not
-## colours: R the plume's signed distance (inside positive), G and B the fake normal's x and y,
+## colors: R the plume's signed distance (inside positive), G and B the fake normal's x and y,
 ## A the tone's multiplier. Seed k's frame f is layer k * frames + f. The frame spans `domain` in
 ## the column's units (its half width, its foot and its top above the source), and the plume
 ## was baked at the column's `rise` and `width` (FireFieldSmoke.RISE and WIDTH), which the draw
 ## must match for the lobes' edges and the opacity profile to line up.
 ##
-## Images rather than a Texture2DArray, because Images serialise from any run; the runtime
+## Images rather than a Texture2DArray, because Images serialize from any run; the runtime
 ## builds the GPU array once with create_texture(). FireBook is the flames' book; its layout
 ## (sequences, classes, a tear layer, mips) does not fit this one, so the two stay apart.
 

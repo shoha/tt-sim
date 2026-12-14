@@ -21,7 +21,7 @@ extends BrushMode
 ## A click or drag asked for this event (PlayEvents starts it on the table's TerrainEvents).
 signal fired(event: TerrainEvent)
 
-## The presets' cursor colour: warm ochre, "do" (UI_TASTE C5), on both presets since both undo.
+## The presets' cursor color: warm ochre, "do" (UI_TASTE C5), on both presets since both undo.
 const TINT := ThemeColors.OCHRE_LIGHT
 ## The pill's words, and the preset tile's label (EventPresets).
 const TEXT := "Topple trees"
@@ -36,9 +36,9 @@ const BASE_MAX_PX := 36.0
 const BASE_SEGMENTS := 20
 const BASE_FILL_ALPHA := 0.4
 
-## A press is held: the event's centre (world) and how far the drag has reached from it.
+## A press is held: the event's center (world) and how far the drag has reached from it.
 var dragging: bool = false
-var centre: Vector3 = Vector3.INF
+var center: Vector3 = Vector3.INF
 var reach: float = 0.0
 
 ## The marked trees (base_marks: each base, world, and its spot's radius) and where they were
@@ -64,9 +64,9 @@ static func base_marks(
 	if editor == null or editor.scatter == null or at == Vector3.INF:
 		return out
 	var scale := maxf(editor.map_scale(), 0.001)
-	var map_centre := editor.to_map_xz(at)
+	var map_center := editor.to_map_xz(at)
 	var limit := ForestFall.MAX_TREES
-	for tree in ForestFall.trees_near(editor.scatter, map_centre, radius / scale, limit, skip):
+	for tree in ForestFall.trees_near(editor.scatter, map_center, radius / scale, limit, skip):
 		var node := tree.node as MultiMeshInstance3D
 		if not is_instance_valid(node) or node.multimesh == null or node.multimesh.mesh == null:
 			continue
@@ -90,14 +90,14 @@ func marks() -> PackedVector4Array:
 
 func press(brush: BrushTool) -> bool:
 	dragging = true
-	centre = brush.hit
+	center = brush.hit
 	reach = 0.0
 	return false
 
 
 func frame(brush: BrushTool) -> void:
 	if dragging and brush.hit != Vector3.INF:
-		var flat := Vector2(brush.hit.x - centre.x, brush.hit.z - centre.z)
+		var flat := Vector2(brush.hit.x - center.x, brush.hit.z - center.z)
 		var most := TerrainEvent.MAX_RADIUS_M * _scale(brush)
 		reach = minf(flat.length(), most)
 	_refresh_marks(brush)
@@ -107,11 +107,11 @@ func end(brush: BrushTool) -> void:
 	if not dragging:
 		return
 	dragging = false
-	if brush.editor == null or centre == Vector3.INF:
+	if brush.editor == null or center == Vector3.INF:
 		return
 	var editor := brush.editor
 	var radius := maxf(brush.get_radius(), reach) / _scale(brush)
-	fired.emit(TerrainEvent.forest_fall(editor.to_map_xz(centre), radius, randi()))
+	fired.emit(TerrainEvent.forest_fall(editor.to_map_xz(center), radius, randi()))
 	reach = 0.0
 
 
@@ -127,7 +127,7 @@ func leave(brush: BrushTool) -> void:
 
 
 func fade_focus(brush: BrushTool) -> Vector4:
-	var at := centre if dragging else brush.hit
+	var at := center if dragging else brush.hit
 	return Vector4(at.x, at.y, at.z, stroke_radius(brush))
 
 
@@ -144,8 +144,8 @@ func draw_cursor(brush: BrushTool, cursor: BrushCursor) -> void:
 	if not dragging:
 		cursor.draw_ring(brush, TINT, TEXT, false)
 		return
-	cursor.draw_flat_ring(centre, stroke_radius(brush), TINT)
-	var at := cursor.camera.unproject_position(centre)
+	cursor.draw_flat_ring(center, stroke_radius(brush), TINT)
+	var at := cursor.camera.unproject_position(center)
 	cursor.canvas.draw_circle(at, 2.5, BrushCursor.SHADOW_COLOR)
 	cursor.canvas.draw_circle(at, 1.5, TINT)
 
@@ -179,7 +179,7 @@ func _draw_marks(cursor: BrushCursor) -> void:
 ## Finds the marked trees again when the ring moved or resized past MARK_REFRESH_M, or the
 ## last search is older than MARK_REFRESH_MS.
 func _refresh_marks(brush: BrushTool) -> void:
-	var at := centre if dragging else brush.hit
+	var at := center if dragging else brush.hit
 	if brush.editor == null or at == Vector3.INF:
 		_marks = PackedVector4Array()
 		_marked_at = Vector3.INF

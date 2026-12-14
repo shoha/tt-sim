@@ -100,8 +100,8 @@ With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference)
     several. Files from before 2026-12-14 have `role` (top, bottom, robe, boot, metal), still read:
     renamed because the names said what a garment was (a "boot" color for belts and straps, a
     "robe" one for the accent) rather than which color it takes. `colour`, the British spelling
-    the property had for a few hours that day, is read too (the project is in American English;
-    this branch's code and docs were converted, the rest of the repo is not yet). Cloth is modeled
+    the property had for a few hours that day, is read too (the project is in American English).
+    Cloth is modeled
     as one sheet draped over what it is worn over; a hard piece is ticked Rigid, kept 1 to 3 cm
     clear of the skin and open where the body leaves it (a helmet stops above the jaw), and keeps
     its Solidify.

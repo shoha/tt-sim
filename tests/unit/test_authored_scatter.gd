@@ -296,7 +296,7 @@ func test_a_newer_request_discards_an_older_in_flight_job() -> void:
 
 func test_a_stale_job_is_told_to_stop_and_hands_back_no_rows() -> void:
 	# ground-opt-cpu2: a stroke re-requests its cells every frame, so a job whose cells are all
-	# stale is cancelled (AuthoredScatter._cancel_stale_jobs) instead of holding its slot.
+	# stale is canceled (AuthoredScatter._cancel_stale_jobs) instead of holding its slot.
 	var doc := _flat_doc(Vector2i(40, 40))
 	_paint(doc, Rect2(0.0, 0.0, 10.0, 10.0))
 	var regen := _regen(doc)
@@ -305,14 +305,14 @@ func test_a_stale_job_is_told_to_stop_and_hands_back_no_rows() -> void:
 	assert_false(regen.is_stale(job), "current while nothing touched its cells")
 	var snapshot := ScatterRegen.snapshot(doc)
 	var full := ScatterRegen.run(snapshot, job.work)
-	assert_false((full.rows_by_cell as Dictionary).is_empty(), "the job places rows uncancelled")
+	assert_false((full.rows_by_cell as Dictionary).is_empty(), "the job places rows uncanceled")
 	regen.request_region(Rect2(2.0, 2.0, 1.0, 1.0))
 	assert_true(regen.is_stale(job), "a newer request touched every one of its cells")
 	var cancel := Semaphore.new()
 	cancel.post()
 	var stopped := ScatterRegen.run(snapshot, job.work, cancel)
 	assert_true((stopped.rows_by_cell as Dictionary).is_empty(), "a posted cancel stops it")
-	assert_true(ScatterGenerator.cancelled(cancel), "the post stays for every later check")
+	assert_true(ScatterGenerator.canceled(cancel), "the post stays for every later check")
 	assert_eq(regen.accept(job), [] as Array[Vector2i], "and its rows would be dropped anyway")
 
 
@@ -351,8 +351,8 @@ func test_regenerating_a_dab_with_its_halo_matches_regenerating_the_whole_map() 
 	# the regenerated species reproduce a whole-map generation of the edited document.
 	# Filling a hole in painted forest changes relation-driven instances in the next cell
 	# over (checked below), so the halo is exercised, not just the painted cells.
-	# The dab fills nearly its whole cell so relation reaches cross into the neighbours (with
-	# the stable palette, 2026-10-11, a 5 m dab at 1..6 m or 4.5..9.5 m changed no neighbour).
+	# The dab fills nearly its whole cell so relation reaches cross into the neighbors (with
+	# the stable palette, 2026-10-11, a 5 m dab at 1..6 m or 4.5..9.5 m changed no neighbor).
 	var dab := Rect2(0.5, 0.5, 9.1, 9.1)
 	var after := _flat_doc(Vector2i(20, 20))
 	_paint(after, Rect2(-16.0, -16.0, 32.0, 32.0))

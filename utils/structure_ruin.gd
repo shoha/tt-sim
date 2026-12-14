@@ -66,7 +66,7 @@ static func ruin_id_for(id: String, tags: Array, is_round: bool) -> String:
 
 
 ## The ruin of `structure` (a new record: its id, seed, style and footprint kept, the recipe a
-## ruin's, `ruin` raised to AMOUNT), for a document of `extent` metres at `scale` metres per map
+## ruin's, `ruin` raised to AMOUNT), for a document of `extent` meters at `scale` meters per map
 ## unit; null when no ruin fits (see the header) or the building is a ruin already.
 static func ruin_of(structure: Structure, extent: Vector2, scale: float) -> Structure:
 	if is_ruin(structure):

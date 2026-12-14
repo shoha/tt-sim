@@ -116,7 +116,7 @@ static func preset_tooltip(preset_name: String) -> String:
 		return ""
 	var row := row_at(strength)
 	var words := (
-		"%s: wind of about %d metres a second. Plants lean %s, cloth and sails move to match, "
+		"%s: wind of about %d meters a second. Plants lean %s, cloth and sails move to match, "
 		+ "and rain and snow slant with it."
 	)
 	return (

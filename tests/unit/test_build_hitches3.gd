@@ -169,4 +169,4 @@ func test_trimmed_surface_slots_keep_the_broad_mirror_with_full_rebuild_bytes() 
 	# A changed tint in the kept slots still rebuilds whole.
 	doc.surface_ids[cobble] = "planks"
 	terrain.update_ground_region(Rect2i(0, 0, 2, 2))
-	assert_ne(terrain.get_broad_tint(), mirror, "a recoloured slot rebuilds the mirror")
+	assert_ne(terrain.get_broad_tint(), mirror, "a recolored slot rebuilds the mirror")

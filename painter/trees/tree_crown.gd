@@ -35,7 +35,7 @@ static func _crown8(
 	sk: Sk,
 	c: Dictionary,
 	sp: Dictionary,
-	centre: Vector3,
+	center: Vector3,
 	live_top: float,
 	vig_r: float,
 	plates: bool
@@ -236,7 +236,7 @@ static func _crown8(
 			else:
 				inner.append(s)
 	# A dense crown closes over its limbs: the HULL of the branch system. Per height band and
-	# compass sector, how far the foliage points reach from the stem; smoothed over neighbours, so
+	# compass sector, how far the foliage points reach from the stem; smoothed over neighbors, so
 	# the notch between two limbs fills; a clump stands on that surface in each cell (in most
 	# cells for a middling species, which leaves sky where the branches part).
 	var shell_k: float = smoothstep(0.35, 0.85, fill)
@@ -335,7 +335,7 @@ static func _crown8(
 					break
 			if ok:
 				acc.append(s)
-	# Round 12: the highest bough of each limb (an old pine's plates are levelled to it).
+	# Round 12: the highest bough of each limb (an old pine's plates are leveled to it).
 	var gtop: Dictionary = {}
 	if boughs and plate > 0.0:
 		for s: Array in acc:
@@ -367,7 +367,7 @@ static func _crown8(
 			var from: Vector3 = at - dh * r * 1.3 - Vector3.UP * r * 0.35
 			var form: int = 100 + g % 800
 			var bc: Vector3 = at + Vector3.UP * r * hk * 0.45
-			out.append(_bough(bc, Vector3(r, r * hk + 0.08, r), form, centre, from, phase))
+			out.append(_bough(bc, Vector3(r, r * hk + 0.08, r), form, center, from, phase))
 			for j: int in sats:
 				var sa: float = (
 					atan2(dh.z, dh.x)
@@ -384,7 +384,7 @@ static func _crown8(
 					+ Vector3.UP * r * hk * (0.3 * _h(seed_v, bid * 5 + j, 43) - 0.08)
 				)
 				out.append(
-					_bough(sc, Vector3(sr, sr * hk * 1.15 + 0.06, sr), form, centre, from, phase)
+					_bough(sc, Vector3(sr, sr * hk * 1.15 + 0.06, sr), form, center, from, phase)
 				)
 		elif plates:
 			var pc: Vector3 = at + Vector3.UP * (r * 0.12 + 0.08)
@@ -394,7 +394,7 @@ static func _crown8(
 					Basis.IDENTITY,
 					Vector3(r, r * 0.2 + 0.14, r),
 					100 + g % 800,
-					centre,
+					center,
 					pc + Vector3.UP * r * 0.4,
 					0.15,
 					phase,
@@ -407,7 +407,7 @@ static func _crown8(
 					at + Vector3.UP * r * flat * 0.3,
 					Vector3(r * wide, r * flat, r * wide),
 					int(lobe_of.get(g, 1)),
-					centre,
+					center,
 					phase,
 					false
 				)
@@ -440,7 +440,7 @@ static func _crown8(
 					at + d3 * (0.3 if tip14 else 0.0),
 					Vector3(wd, ln, wd * 0.85),
 					100 + g % 800,
-					centre,
+					center,
 					_h(seed_v, g, 20),
 					false
 				)
@@ -471,7 +471,7 @@ static func _crown8(
 						ps - Vector3.UP * r * 0.7,
 						Vector3(r, r * (1.0 + 0.5 * _h(seed_v, id, 52)), r * 0.85),
 						int(lobe_of.get(int(s[1]), 1)),
-						centre,
+						center,
 						_h(seed_v, int(s[1]), 20),
 						true
 					)
@@ -504,7 +504,7 @@ static func _crown8(
 				tp + dn * drop * 0.5,
 				Vector3(wd, drop * 0.5, wd * 0.8),
 				int(lobe_of.get(int(s[1]), 1)),
-				centre,
+				center,
 				_h(seed_v, int(s[1]), 20),
 				true
 			)
@@ -618,7 +618,7 @@ static func _crown8(
 					Vector3(ps.x, top - drop * 0.5, ps.z),
 					Vector3(wdt, drop * 0.5, wdt * 0.6),
 					int(lobe_of.get(int(s[1]), 1)),
-					centre,
+					center,
 					_h(seed_v, int(s[1]), 20),
 					true
 				)
@@ -682,7 +682,7 @@ static func _crown8(
 							Vector3(ps.x, ps.y + lift14, ps.z) + dn2 * drop2 * 0.5,
 							Vector3(wd13, drop2 * 0.5, wd13 * 0.8),
 							int(lobe_of.get(int(s[1]), 1)),
-							centre,
+							center,
 							_h(seed_v, int(s[1]), 20),
 							true
 						)
@@ -721,7 +721,7 @@ static func _crown8(
 								ps + Vector3.UP * (mr * 0.2 + 0.12),
 								Vector3(mr, mr * 0.5, mr),
 								int(lobe_of.get(int(s[1]), 1)),
-								centre,
+								center,
 								_h(seed_v, int(s[1]), 20),
 								true
 							)
@@ -752,7 +752,7 @@ static func _crown8(
 					hc,
 					Vector3(hang_w, ry, hang_w),
 					int(lobe_of.get(sk.grp[i], 1)),
-					centre,
+					center,
 					_h(seed_v, sk.grp[i], 20),
 					true
 				)

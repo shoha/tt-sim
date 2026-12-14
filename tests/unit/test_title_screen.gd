@@ -52,22 +52,22 @@ func test_the_library_grid_has_no_clip_mask() -> void:
 	assert_eq(title.grid.clip_children, CanvasItem.CLIP_CHILDREN_DISABLED)
 
 
-## The empty library stands in the middle of the window, not of its column: New map's centre on
+## The empty library stands in the middle of the window, not of its column: New map's center on
 ## the window's middle line.
-func test_the_empty_library_centres_on_the_window() -> void:
+func test_the_empty_library_centers_on_the_window() -> void:
 	_levels = []
 	var title := _title()
 	await wait_process_frames(4)
 	assert_true(title.new_map_card.is_empty_library())
 	var canvas := title.grid.get_viewport_rect().size
-	var centre := title.new_map_card.get_global_rect().get_center().x
-	assert_almost_eq(centre, canvas.x * 0.5, 2.0, "on the window's middle")
+	var center := title.new_map_card.get_global_rect().get_center().x
+	assert_almost_eq(center, canvas.x * 0.5, 2.0, "on the window's middle")
 	var width := NewMapCard.empty_width_for(canvas.x)
 	assert_almost_eq(title.new_map_card.size.x, width, 0.5, "its width for the canvas")
 
 
 ## Two columns from the top: at the left the wordmark with Avatars, Settings and Quit game beside
-## it in one row of quiet labelled tools on the sky, then the sticky heading and the grid; at the
+## it in one row of quiet labeled tools on the sky, then the sticky heading and the grid; at the
 ## right the Play together card on its paper, then the map panel, one width; Quit well away from
 ## Host; no plaque under the wordmark or the tools.
 func test_two_columns_hold_the_tools_the_grid_the_card_and_the_panel() -> void:
@@ -98,7 +98,7 @@ func test_two_columns_hold_the_tools_the_grid_the_card_and_the_panel() -> void:
 
 
 ## Room first: Host opens a room over an empty library, where New map is the only card,
-## larger, centred, and captioned to make a first map or drop one in; no panel, the grid takes
+## larger, centered, and captioned to make a first map or drop one in; no panel, the grid takes
 ## the whole width. New map has a map card's anatomy: a two-tone paper face with one ink glyph,
 ## its name line, and Generate and Import... in its caption band.
 func test_an_empty_library_is_the_new_map_card_alone() -> void:
@@ -138,7 +138,7 @@ func test_an_empty_library_is_the_new_map_card_alone() -> void:
 	assert_signal_emitted(title, "build_map_requested")
 
 
-## A first run with only the maps that come with the game: New map alone, larger and centred,
+## A first run with only the maps that come with the game: New map alone, larger and centered,
 ## the Bundled maps offered under it in a heading of their own, and none selected.
 func test_a_library_of_bundled_maps_offers_them_under_new_map() -> void:
 	var bundled := _info("ship", "Ship", 100)

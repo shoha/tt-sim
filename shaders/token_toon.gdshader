@@ -1,8 +1,8 @@
 /*
  * The painted look of a pack token (TokenToon, Settings > Graphics > "Token shading"). One
- * ShaderMaterial per source BaseMaterial3D of a pack token's mesh: the source's albedo (colour,
- * texture, vertex colour), emission, alpha mode and culling are kept, and the lighting is
- * replaced by three soft bands, so photographic PBR packs, chunky vertex-colour art and user
+ * ShaderMaterial per source BaseMaterial3D of a pack token's mesh: the source's albedo (color,
+ * texture, vertex color), emission, alpha mode and culling are kept, and the lighting is
+ * replaced by three soft bands, so photographic PBR packs, chunky vertex-color art and user
  * imports read as one painted family beside the avatar kit and the painted plants.
  *
  * - Bands. The wrapped light term (NdotL, with the cast shadow folded in) goes through two soft
@@ -11,12 +11,12 @@
  *   to peach and the cutout leaves to lime), and the albedo passes a luminance knee first (hue
  *   kept), so a pale model stays pale instead of clipping to white in sun.
  * - Shade tint, per source. The shade band is darker AND shifted: a violet for a warm albedo, a
- *   deeper blue-indigo for a cool one, scaled by how saturated the albedo is (a grey-blue stays
+ *   deeper blue-indigo for a cool one, scaled by how saturated the albedo is (a gray-blue stays
  *   blue and light, never a heavy violet; a saturated orange gets a clear violet). It is
  *   added through SPECULAR_LIGHT, which the engine adds after the albedo multiply: a plain
  *   multiplier cannot put blue into an orange whose blue channel is near zero. The tint is read
  *   from the fragment's own ALBEDO, so a uniform material gets its average albedo's tint and a
- *   textured one gets the tint of the colour under each fragment (no seams).
+ *   textured one gets the tint of the color under each fragment (no seams).
  * - Rim. A light, warm rim, weaker on pale surfaces.
  *
  * Variants are made by prepending defines (TokenToon builds them once, immutable): MODE_SCISSOR
@@ -49,7 +49,7 @@ instance uniform float fade = 1.0;
 #endif
 
 group_uniforms look;
-// Gains on the light's colour and energy for the three bands.
+// Gains on the light's color and energy for the three bands.
 uniform float shade_gain : hint_range(0.0, 1.0) = 0.38;
 uniform float mid_gain : hint_range(0.0, 1.2) = 0.70;
 uniform float lit_gain : hint_range(0.5, 1.5) = 0.92;
@@ -61,7 +61,7 @@ uniform float wrap : hint_range(0.0, 1.0) = 0.35;
 uniform float saturation : hint_range(0.5, 1.8) = 1.10;
 // Albedo luminance above the knee is compressed (hue kept), so pale models do not clip.
 uniform float knee : hint_range(0.3, 1.0) = 0.66;
-// The shade tint (linear colours, unit-ish, scaled by the albedo's luminance), its strength, and
+// The shade tint (linear colors, unit-ish, scaled by the albedo's luminance), its strength, and
 // the share of it a mid-band pixel gets.
 uniform vec3 warm_shade = vec3(0.50, 0.26, 0.92);
 uniform vec3 cool_shade = vec3(0.14, 0.24, 0.90);
@@ -128,7 +128,7 @@ void light() {
 	DIFFUSE_LIGHT += light_energy * (shade_gain * w_shade + mid_gain * w_mid + lit_gain * b2);
 
 	// The shade tint from the albedo under this fragment: violet for warm, indigo for cool, as
-	// strong as the albedo is saturated (a floor keeps a near-white one from going grey).
+	// strong as the albedo is saturated (a floor keeps a near-white one from going gray).
 	vec3 a = ALBEDO;
 	float mx = max(a.r, max(a.g, a.b));
 	float sat = (mx - min(a.r, min(a.g, a.b))) / max(mx, 1e-3);

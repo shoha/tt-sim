@@ -3,7 +3,7 @@ extends GutTest
 ## The index-based ground's pure tables (GroundLayers, card G1 of the ground-layers build):
 ## the per-map layer list (stable append across edits, compaction on load, the overflow
 ## past MAX_LAYERS), the per-biome routing table, painted index table, per-layer flags and
-## tiles. Pure data: no palette, no textures; surface names, roles and colours are made up.
+## tiles. Pure data: no palette, no textures; surface names, roles and colors are made up.
 
 const NONE := GroundLayers.NONE
 const ROLES := {
@@ -162,7 +162,7 @@ func test_a_biome_without_a_ground_draws_the_base() -> void:
 	assert_eq(route.ground, PackedInt32Array([0, 0]))
 
 
-## Fills the table: the base and 63 painted surfaces, s1..s63, coloured by index.
+## Fills the table: the base and 63 painted surfaces, s1..s63, colored by index.
 func _full_inputs() -> Dictionary:
 	var painted := PackedStringArray()
 	for i in range(1, GroundLayers.MAX_LAYERS):
@@ -203,7 +203,7 @@ func test_overflow_past_64_falls_back_to_the_nearest_albedo() -> void:
 	var table := _full_table(inputs)
 	assert_eq(table.layers.size(), GroundLayers.MAX_LAYERS)
 	# A ground goes to the nearest ground layer (s10); a cliff to the nearest cliff-role
-	# layer, not the nearest colour overall (s12); an unknown colour to the base; an accent
+	# layer, not the nearest color overall (s12); an unknown color to the base; an accent
 	# is dropped.
 	assert_eq(table.fallbacks["late_ground"], "s10")
 	assert_eq(GroundLayers.layer_of(table, "late_ground"), 10)

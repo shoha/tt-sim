@@ -11,7 +11,7 @@ const GOLDEN := "res://tests/fixtures/painter_tree_digests.json"
 const CORE_LIBRARY := "res://libraries/core/library.json"
 const SEEDS: Array[int] = [11, 90210]
 const AGES: Array[float] = [0.3, 0.6, 0.9]
-## Packed values are snapped to this before hashing (a tenth of a millimetre; the mass layout's
+## Packed values are snapped to this before hashing (a tenth of a millimeter; the mass layout's
 ## flags, counts and seeds are whole numbers), so a last-bit float difference does not move it.
 const SNAP := 1e-4
 
@@ -149,7 +149,7 @@ func test_the_slot_table_holds_no_bark_strokes_while_wood19_is_on() -> void:
 
 
 ## The shader's burial test on root `k` of ellipsoid record `ei`: the smallest squared unit radius
-## of the root's point in any of the record's listed neighbours (a second, plain implementation of
+## of the root's point in any of the record's listed neighbors (a second, plain implementation of
 ## stroke body's "Round 8's burial test").
 static func _burial_radius2(data: PackedFloat32Array, ei: int, k: int) -> float:
 	var t := func(texel: int) -> Vector3:

@@ -3,7 +3,7 @@ extends GutTest
 ## The built-in token pack route (BuiltinPacks, docs/ASSET_MANAGEMENT.md "Built-in packs"):
 ## discovery from a res-like scratch root beside the user packs, the marker, picker order, the
 ## guards that make a built-in pack not removable and not shadowable, the provenance fields
-## (back-compatible when absent), the tab tooltip and the Licences page entries generated from
+## (back-compatible when absent), the tab tooltip and the Licenses page entries generated from
 ## the manifests. The scratch root stands in for res://builtin_packs/
 ## (AssetManager.builtin_packs_dir); the user packs go to the run's own Paths.USER_ASSETS_DIR.
 
@@ -151,7 +151,7 @@ func test_a_packs_provenance_fields_read_and_default_to_empty() -> void:
 	assert_false(plain.is_builtin)
 
 
-func test_credit_line_prefers_credit_then_derives_from_author_and_licence() -> void:
+func test_credit_line_prefers_credit_then_derives_from_author_and_license() -> void:
 	var packs := BuiltinPacks.load_all(BUILTIN)
 	assert_eq(packs[0].credit_line(), "Animals by Quaternius (CC0)")
 	assert_eq(packs[1].credit_line(), "Zeta Folk by Someone (CC-BY-4.0)")
@@ -169,25 +169,25 @@ func test_tab_tooltip_says_built_in_and_the_credit() -> void:
 	assert_eq(AssetBrowser.pack_tooltip(plain), "", "no fields, no tooltip")
 
 
-func test_licence_entries_are_generated_from_the_manifests() -> void:
-	var entries := LicenceCatalog.pack_entries(BUILTIN)
+func test_license_entries_are_generated_from_the_manifests() -> void:
+	var entries := LicenseCatalog.pack_entries(BUILTIN)
 	assert_eq(entries.size(), 2, "the empty pack adds nothing")
 	var alpha := entries[0]
 	assert_eq(alpha["id"], "tokens_alpha_beasts")
-	assert_eq(alpha["group"], LicenceCatalog.GROUP_TOKENS)
+	assert_eq(alpha["group"], LicenseCatalog.GROUP_TOKENS)
 	assert_eq(alpha["name"], "Alpha Beasts")
-	assert_eq(alpha["licence"], "CC0-1.0")
+	assert_eq(alpha["license"], "CC0-1.0")
 	assert_eq(alpha["credit"], "Animals by Quaternius (CC0)")
 	assert_string_contains(alpha["text"], "Source: https://example.com/animals")
 	assert_string_contains(alpha["text"], "Obtained: 2026-11-01")
-	assert_string_contains(alpha["text"], "Licence text: https://creativecommons.org")
+	assert_string_contains(alpha["text"], "License text: https://creativecommons.org")
 	assert_eq(entries[1]["credit"], "Zeta Folk by Someone (CC-BY-4.0)")
 
 
 func test_the_page_lists_pack_entries_between_the_shipped_items_and_the_engine() -> void:
-	var all := LicenceCatalog.entries()
+	var all := LicenseCatalog.entries()
 	assert_eq(all[0]["group"], "This game")
-	assert_eq(all[all.size() - 1]["group"], LicenceCatalog.GROUP_ENGINE)
+	assert_eq(all[all.size() - 1]["group"], LicenseCatalog.GROUP_ENGINE)
 
 
 func test_every_shipped_builtin_pack_declares_its_provenance_and_keeps_its_files() -> void:
@@ -206,10 +206,10 @@ func test_every_shipped_builtin_pack_declares_its_provenance_and_keeps_its_files
 				assert_true(sidecar.contains('importer="keep"'), "%s has a keep sidecar" % path)
 
 
-func test_problems_flags_a_pack_without_a_licence_or_credit() -> void:
+func test_problems_flags_a_pack_without_a_license_or_credit() -> void:
 	var bare := AssetPack.from_manifest({"pack_id": "bare", "display_name": "Bare"})
 	var found := BuiltinPacks.problems(bare, "bare")
-	assert_eq(found.size(), 2, "no licence and no credit line")
+	assert_eq(found.size(), 2, "no license and no credit line")
 	var mismatch := AssetPack.from_manifest({"pack_id": "a", "license": "CC0-1.0", "credit": "x"})
 	assert_eq(BuiltinPacks.problems(mismatch, "b").size(), 1, "id is not the folder name")
 

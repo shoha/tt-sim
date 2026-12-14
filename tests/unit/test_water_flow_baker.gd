@@ -2,7 +2,7 @@ extends GutTest
 
 ## WaterFlowBaker: the terrain-paint flow field ported onto the map document, decoded end
 ## to end through a mirror of water.gdshader's water_flow() for the authored water mesh
-## (identity transform, map-normalised UVs), so the texel, row and sign conventions are
+## (identity transform, map-normalized UVs), so the texel, row and sign conventions are
 ## pinned against what the shader will read.
 
 const BED := -1.0
@@ -54,7 +54,7 @@ func _shader_flow(rg: PackedByteArray, size: Vector2i, extent: Vector2, xz: Vect
 	return world_dir.normalized() * speed
 
 
-## texture() with filter_linear and repeat_disable: texel centres at (i + 0.5) / size,
+## texture() with filter_linear and repeat_disable: texel centers at (i + 0.5) / size,
 ## row j of the image at v = (j + 0.5) / size.y. RG in 0..1.
 func _sample_linear(rg: PackedByteArray, size: Vector2i, uv: Vector2) -> Vector2:
 	var at := uv * Vector2(size) - Vector2(0.5, 0.5)
@@ -122,9 +122,9 @@ func test_river_along_z_encodes_minus_z_in_green() -> void:
 	_add_river(doc, 1, line, 1.5, 1.0)
 	var baked := _bake(doc)
 	var size: Vector2i = baked["size"]
-	var centre := _texel(baked["rg"], size, size.x >> 1, size.y >> 1)
-	assert_almost_eq(centre.x, 128, 1, "no X flow")
-	assert_lt(centre.y, 10, "flow +Z is local -y: G near 0 at full speed")
+	var center := _texel(baked["rg"], size, size.x >> 1, size.y >> 1)
+	assert_almost_eq(center.x, 128, 1, "no X flow")
+	assert_lt(center.y, 10, "flow +Z is local -y: G near 0 at full speed")
 	var flow := _shader_flow(baked["rg"], size, doc.extent_m(), Vector2(0.3, 2.0))
 	assert_almost_eq(flow.normalized().y, 1.0, 0.01, "the shader reads it back as +Z")
 	assert_almost_eq(flow.length(), 1.0, 0.02)
@@ -153,7 +153,7 @@ func test_confluence_weakens_toward_still_water() -> void:
 	_add_river(doc, 2, PackedVector2Array([Vector2(10, -0.4), Vector2(-10, -0.4)]), 1.5, 1.0)
 	var baked := _bake(doc)
 	var flow := _shader_flow(baked["rg"], baked["size"], doc.extent_m(), Vector2(0, 0))
-	assert_lt(flow.length(), 0.1, "opposing rivers cancel between them, not renormalised")
+	assert_lt(flow.length(), 0.1, "opposing rivers cancel between them, not renormalized")
 
 
 # --- where there is no flow -----------------------------------------------------------
@@ -261,13 +261,13 @@ func test_rows_are_image_rows() -> void:
 	assert_true(decoded.get_data() == baked["rg"], "the PNG round trip is lossless")
 
 
-func test_encoding_quantisation() -> void:
+func test_encoding_quantization() -> void:
 	var doc := _flat(20)
 	_add_river(doc, 1, PackedVector2Array([Vector2(-10, 0), Vector2(10, 0)]), 1.5, 0.5)
 	var baked := _bake(doc)
 	var size: Vector2i = baked["size"]
-	var centre := _texel(baked["rg"], size, size.x >> 1, size.y >> 1)
-	assert_eq(centre, Vector2i(roundi(0.75 * 255.0), 128), "R = 0.5 * 0.5 + 0.5, G still")
+	var center := _texel(baked["rg"], size, size.x >> 1, size.y >> 1)
+	assert_eq(center, Vector2i(roundi(0.75 * 255.0), 128), "R = 0.5 * 0.5 + 0.5, G still")
 
 
 func test_bake_is_deterministic() -> void:

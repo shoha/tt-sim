@@ -742,7 +742,7 @@ void TerraDerive::solve_water(Pass &ps) {
 		// (or a new width or depth) marks the whole river, old and new (set_prim seeded neither).
 		int common = r.l.n();
 		if (!same_shape) {
-			// Card river-snap2: a snapped line (snap_line) leaves the drawn one by metres (the run down the
+			// Card river-snap2: a snapped line (snap_line) leaves the drawn one by meters (the run down the
 			// cliff, the pool, the lower river's join), so its change is not local to the drawn change: the
 			// extend case kept a dry patch of the first stroke's pool that a fresh derive fills.
 			bool local = o->flipped == r.flipped && o->hw == r.hw && o->depth == r.depth && o->drawn.n() >= 2 &&
@@ -855,7 +855,7 @@ void TerraDerive::solve_water(Pass &ps) {
 	}
 }
 
-/// Adds to `into` the world bbox, grown by `reach` metres, of the points of `l` where the
+/// Adds to `into` the world bbox, grown by `reach` meters, of the points of `l` where the
 /// per-point values a and b differ (and one point either side); false when none differ.
 static bool line_change(const Grid &g, const Line &l, const std::vector<float> &a, const std::vector<float> &b,
 		double reach, Dirty &into) {

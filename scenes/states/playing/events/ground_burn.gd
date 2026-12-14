@@ -5,13 +5,13 @@ extends MeshInstance3D
 ## (shaders/ground_burn.gdshader) paints the ground seen through it from the depth buffer. The
 ## front is not a circle but a level line of the fire's noise: a point burns once the front's
 ## radius (front_radius: the nearest tree's distance at once, the rim SPREAD_S later) passes
-## its reach, its distance from the centre pulled in or pushed out by the lobe field (reach), so
+## its reach, its distance from the center pulled in or pushed out by the lobe field (reach), so
 ## lobes run ahead and bays lag as it grows. Ahead of it the grass dries in a mottled band, on it
 ## a hot band of varying width burns, broken into crawling segments, and behind it the ground is
 ## charred with glowing specks that cool as the front leaves them. Its glow dies once the front
 ## has reached the rim (glow_at), and the char stays until the ash has landed (FireSweep holds
 ## it past the event's end until its change is on the board, drifting meanwhile toward the
-## ash's warm grey, ashen_at), then goes (char_at), so the charred ground hands over to the ash
+## ash's warm gray, ashen_at), then goes (char_at), so the charred ground hands over to the ash
 ## rather than popping or showing the grass between.
 ##
 ## The lobe field is one small wrapping texture of the fire's noise (fire_noise.gdshaderinc's
@@ -21,7 +21,7 @@ extends MeshInstance3D
 ## plays.
 ##
 ## Along a path (setup_path, Start a fire's Path shape) the same front runs along the line
-## instead of out from a centre: a point's reach is its arc length to the nearest point of the
+## instead of out from a center: a point's reach is its arc length to the nearest point of the
 ## line (FirePath.project, run in the shader over the path's points), lobed by the same field
 ## (path_reach), and it burns only within the half-width of the line, the same dry band and
 ## ragged edge along both sides and round both ends. The box covers the path's bounds, and the
@@ -29,14 +29,14 @@ extends MeshInstance3D
 ## the ground and what stands low on it.
 
 ## The lobe field: its size in pixels, its period in noise units (one blob a unit across), and
-## how far it moves the front (metres, a share of the rim) at what scale (a blob's width,
-## metres, a share of the rim, at least LOBE_MIN_M).
+## how far it moves the front (meters, a share of the rim) at what scale (a blob's width,
+## meters, a share of the rim, at least LOBE_MIN_M).
 const LOBE_PX := 64
 const LOBE_PERIOD := 8
 const LOBE_SHARE := 0.55
 const LOBE_SCALE := 0.4
 const LOBE_MIN_M := 1.5
-## The box: its half height (metres about the stand's ground) and how far past the furthest
+## The box: its half height (meters about the stand's ground) and how far past the furthest
 ## lobe it reaches (the dry band and the ragged edge).
 const HALF_HEIGHT_M := 1.5
 const PAD_M := 2.6
@@ -47,9 +47,9 @@ const GLOW_HOLD_S := 0.35
 const GLOW_OUT_S := 0.8
 const CHAR_OUT_S := Vector2(-0.2, 0.6)
 ## Held past the event's end until the change lands (FireSweep.end_at), the char drifts toward
-## the landed ash's warm grey: this share of the way at most, over ASHEN_S from the end, so a
+## the landed ash's warm gray: this share of the way at most, over ASHEN_S from the end, so a
 ## long path's board is not a still dark strip for seconds and the char hands over to a near
-## colour (card F6c; at 0.5 a 50 m path's char went from 63,56,50 to 84,75,65 by the end of its
+## color (card F6c; at 0.5 a 50 m path's char went from 63,56,50 to 84,75,65 by the end of its
 ## hold against the landed ash's 143,119,101, too little to read as change).
 const ASHEN := 0.7
 const ASHEN_S := 3.0
@@ -65,23 +65,23 @@ var _spread := 1.0
 var _duration := 1.0
 
 
-## The burn set up over map point `centre` (ground height), the nearest tree `nearest` metres
+## The burn set up over map point `center` (ground height), the nearest tree `nearest` meters
 ## out and the rim `radius`, the front taking `spread` seconds between them, the event lasting
 ## `duration`, its lobes drawn by `event_seed`.
 func setup(
-	centre: Vector3, nearest: float, radius: float, spread: float, duration: float, event_seed: int
+	center: Vector3, nearest: float, radius: float, spread: float, duration: float, event_seed: int
 ) -> void:
 	_begin(nearest, radius, spread, duration)
-	position = centre
+	position = center
 	var across := 2.0 * (_radius * (1.05 + 0.5 * LOBE_SHARE) + PAD_M)
 	_shade(Vector3(across, 2.0 * HALF_HEIGHT_M, across), _radius, event_seed)
 	step(0.0)
 
 
 ## The burn set up along `line` (map XZ, at least two points; `heights` the ground under each),
-## `half_width` metres either side of it, the front running from its first point to its last
+## `half_width` meters either side of it, the front running from its first point to its last
 ## over `spread` seconds, the event lasting `duration`, its lobes drawn by `event_seed`. Its
-## frame is the line's first point's, as a circle's is its centre, so path_reach and the shader
+## frame is the line's first point's, as a circle's is its center, so path_reach and the shader
 ## read the lobe field alike.
 func setup_path(
 	line: PackedVector2Array,
@@ -180,13 +180,13 @@ static func char_at(t: float, duration: float) -> float:
 	return 1.0 - smoothstep(duration + CHAR_OUT_S.x, duration + CHAR_OUT_S.y, t)
 
 
-## How far toward the ash's colour the char has drifted `t` seconds into an event that ended
+## How far toward the ash's color the char has drifted `t` seconds into an event that ended
 ## at `duration`: none while it burns, easing up to ASHEN over ASHEN_S after its end. Pure.
 static func ashen_at(t: float, duration: float) -> float:
 	return ASHEN * smoothstep(duration, duration + ASHEN_S, t)
 
 
-## How far the lobe field moves the front for a rim of `radius` metres, and its blobs' width.
+## How far the lobe field moves the front for a rim of `radius` meters, and its blobs' width.
 static func lobe_m(radius: float) -> float:
 	return LOBE_SHARE * radius
 
@@ -202,7 +202,7 @@ static func lobe_offset(event_seed: int) -> Vector2:
 	return Vector2(a, b) * float(LOBE_PERIOD)
 
 
-## The reach of map point `p` (metres from the centre, the burn's frame) in a fire of rim
+## The reach of map point `p` (meters from the center, the burn's frame) in a fire of rim
 ## `radius` and seed `event_seed`: its distance pulled in where the lobe field is high and
 ## pushed out where it is low, so the front (front_radius) reaches it once it passes this.
 ## The shader's line, less its fine ragging. Pure but for the field, painted once.
@@ -211,7 +211,7 @@ static func reach(p: Vector2, radius: float, event_seed: int) -> float:
 	return p.length() - lobe_m(radius) * (lobe_at(at / float(LOBE_PERIOD)) - 0.5)
 
 
-## The reach along a path of map point `p` (metres from the path's first point), `arc` metres
+## The reach along a path of map point `p` (meters from the path's first point), `arc` meters
 ## along the line where it lies nearest, in a fire `half_width` wide of seed `event_seed`: its
 ## arc pulled in or pushed out by the lobe field, as reach() moves a circle's distance. Pure
 ## but for the field.

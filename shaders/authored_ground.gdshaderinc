@@ -34,13 +34,13 @@
  * which would streak.
  *   The skirt is opaque (phase 6, P6-1), so it is in the depth and screen textures like the
  * map's ground and the water of a river running on past the edge reads it (shallows, foam,
- * refraction of the channel bed; the P6-0 probe's verdict). The fade is done in colour
+ * refraction of the channel bed; the P6-0 probe's verdict). The fade is done in color
  * instead of alpha (the probe's "tint"): the lit ground times the fade a, plus the backdrop
  * as emission times 1 - a, which is what the alpha blend gave for diffuse light. The
- * backdrop is the one the camera really shows: the environment's flat colour, or under a
- * panorama sky that sky's colour in the camera's view direction (the sky is drawn at a 2
+ * backdrop is the one the camera really shows: the environment's flat color, or under a
+ * panorama sky that sky's color in the camera's view direction (the sky is drawn at a 2
  * degree FOV, LevelEnvironmentManager.SKY_ORTHO_FOV_DEG, so it is one tone), and under fog
- * mixed toward the fog colour by fog_sky_affect, as Godot fogs the background. The skirt
+ * mixed toward the fog color by fog_sky_affect, as Godot fogs the background. The skirt
  * writes its own FOG (Godot's fog_process: exponential or depth fog, plus height fog) with
  * its amount times a, so the ground near the map fogs exactly as the map does and the faded
  * tail does not take fog twice. SkirtBackdrop (scenes/terrain/) keeps these uniforms in step
@@ -70,7 +70,7 @@
  * directional light's ATTENUATION mixed toward 1 by v_ring_fade, 0 at the edge to 1 at
  * skirt_shadow_m), so the shadow thins to nothing exactly where the shadowless outer skirt takes
  * over and no seam shows. The fade runs on the distance to the map rectangle, not the wobbled
- * one of the colour fade, because the surfaces split on geometry.
+ * one of the color fade, because the surfaces split on geometry.
  *
  * ANTI-TILING (the live port of terrain-paint's Mosaic tiling breakup):
  * terrain-paint breaks a repeating texture by cutting UV space into a grid of cells, giving
@@ -89,7 +89,7 @@
  * The cell hash is an integer hash (pcg2d) of the cell id plus the map seed. terrain-paint
  * had to keep its Noise Texture hash off the integer lattice because Perlin noise is
  * degenerate at integer points; an integer hash has no such lattice, so cell ids are
- * hashed directly and neighbouring cells decorrelate fully.
+ * hashed directly and neighboring cells decorrelate fully.
  *
  * Texture derivatives come from the continuous world UV (rotated per cell) and go to
  * textureGrad: the three cells in play switch at triangle edges, and implicit derivatives
@@ -101,7 +101,7 @@
  * stretches a texture by 1 / |n . axis| down the slope, so top-down alone smears a 50 degree
  * valley wall 1.6 times along its dip (and a 70 degree tier face into vertical streaks).
  * Each projection (top-down and the planes facing X and Z) is weighted by |n . axis| raised
- * to PROJECTION_SHARPNESS, so the least stretched leads and its neighbours cross-fade only
+ * to PROJECTION_SHARPNESS, so the least stretched leads and its neighbors cross-fade only
  * near the 45 degree crossovers; a share under PROJECTION_MIN_WEIGHT is dropped, so most
  * steep pixels sample one or two projections, not three. Worst case is 1.73 on a face turned
  * 45 degrees between X and Z at 55 degrees; a face turned to X or Z never passes 1.41. On
@@ -112,7 +112,7 @@
  * side planes of cliff-role surfaces take none: cells rotate a texture, and a cliff's
  * layered beds must stay level; they run horizontally around the map at fixed heights,
  * image up = map up. Each plane has its own tangent frame (+u along the face, +v down,
- * OpenGL green = up), orthogonalised against the geometric normal, so normal maps light
+ * OpenGL green = up), orthogonalized against the geometric normal, so normal maps light
  * correctly on every face.
  *
  * VARIATION (added after game-camera renders beside a Blender-made map):
@@ -120,7 +120,7 @@
  * noise mask); one surface tiled perfectly evenly does not, and read as flat felt at the
  * game camera even with no visible repeat. Three things, all cheap:
  *   - cavity: the height map darkens its low parts (clump gaps), with the depth itself
- *     drifting over a few metres so clumpy and smooth stretches alternate;
+ *     drifting over a few meters so clumpy and smooth stretches alternate;
  *   - brightness: two octaves of world-space value noise at variation_scale_m;
  *   - dry and lush drifts: a signed noise pulls albedo toward a warm dry tint in some
  *     patches and a cooler lush one in others, with a neutral band between.
@@ -230,7 +230,7 @@
  * WET DRESSING (phase 4, P4-3; WaterDressing in utils/ computes the field, TerrainRules
  * .compose_water is the CPU twin of the composition): water_weights holds per document
  * sample the water bed weight (R: under the water) and the wet shore weight (G: a band just
- * above it, a couple of metres wide and fading with the height over the water). After the
+ * above it, a couple of meters wide and fading with the height over the water). After the
  * cliff, the bed takes its share of everything but painted rock, painted ground and built
  * slots included as the water deepens (PAINT_WATER_YIELD, PAINT_FORD_*: a path runs into the
  * shallows like a ford and the bed shows under it further out; B is the depth), and the
@@ -241,22 +241,22 @@
  * roughness drops there (WET_*), so any bank reads wet at the waterline.
  *
  * BROAD EDGE (the second scale of a two-scale edge, added after T7 renders beside the
- * river map): the frayed edge above is a few decimetres wide and on its own reads like a
- * decal laid on the lawn, where a hand-painted Blender layer fades over several metres.
+ * river map): the frayed edge above is a few decimeters wide and on its own reads like a
+ * decal laid on the lawn, where a hand-painted Blender layer fades over several meters.
  * broad_tint_map is one tint map (ground layers card G4, GroundBroadTint): the tinted
  * components (the biome grounds, and the painted built surfaces at a lower weight, the
  * trodden fringe of P3-6 that seats a path in the grass instead of leaving a clean-edged
- * decal), premultiplied (rgb = the sum of weight x coverage x mean colour, a = the sum of
+ * decal), premultiplied (rgb = the sum of weight x coverage x mean color, a = the sum of
  * weight x coverage), box-filtered to GroundBroadTint.BROAD_FACTOR samples per texel (3.5 m
  * at the default 0.25 m step) and read with one cubic B-spline whatever their number. The
  * pixel takes away its own components (each biome corner and painted built entry: its weight
- * x a smoothstep of its fine weight, times its colour from layer_tint), and recolours toward
- * the mean colour of what is left by biome_broad_strength x smoothstep(0, biome_broad_full,
+ * x a smoothstep of its fine weight, times its color from layer_tint), and recolors toward
+ * the mean color of what is left by biome_broad_strength x smoothstep(0, biome_broad_full,
  * what is left): a biome's ground fades a gradient about 7 m wide into the base beside it, a
  * path tints the forest it crosses, and two fully painted biomes cancel each other, so their
  * border is the fine frayed edge alone. Painted weight wins here as everywhere: a painted
- * stroke (the same smoothstep of the pixel's painted total) holds its own colour, so snow
- * painted beside the taiga stays white instead of taking a cream cast. It recolours by luminance (the mean x the pixel's
+ * stroke (the same smoothstep of the pixel's painted total) holds its own color, so snow
+ * painted beside the taiga stays white instead of taking a cream cast. It recolors by luminance (the mean x the pixel's
  * luminance relative to the base mean), so the base texture keeps its detail and no hue is
  * amplified.
  *
@@ -299,7 +299,7 @@ uniform sampler2DArray layer_albedo_array : source_color, filter_linear_mipmap_a
 uniform sampler2DArray layer_normal_array : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray layer_orm_array : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray layer_height_array : filter_linear_mipmap_anisotropic, repeat_enable;
-// Per layer: metres covered by one repeat of its textures (the palette's tile_m), and its
+// Per layer: meters covered by one repeat of its textures (the palette's tile_m), and its
 // flags (GroundLayers.FLAG_*: bit 0 role cliff, which a painted stroke holds on faces).
 uniform float layer_tile_m[64];
 uniform int layer_flags[64];
@@ -307,7 +307,7 @@ uniform float normal_strength : hint_range(0.0, 2.0) = 1.0;
 // How much the low parts of the height map darken (clump gaps, crevices).
 uniform float cavity_strength : hint_range(0.0, 1.0) = 0.35;
 
-// Anti-tiling. Cell size is in metres, shared by every surface.
+// Anti-tiling. Cell size is in meters, shared by every surface.
 uniform bool breakup_enabled = true;
 uniform float breakup_cell_m : hint_range(0.25, 16.0) = 2.0;
 // Fraction of a full turn a cell may rotate by (1 = any angle; organic surfaces).
@@ -319,7 +319,7 @@ uniform float breakup_contrast : hint_range(0.0, 1.0) = 0.7;
 uniform int breakup_seed = 0;
 
 // Low-frequency variation: brightness drift, plus dry and lush drifts in opposite
-// directions (multipliers, so they suit any surface's own colour).
+// directions (multipliers, so they suit any surface's own color).
 uniform float variation_scale_m : hint_range(1.0, 100.0) = 9.0;
 uniform float variation_value : hint_range(0.0, 0.5) = 0.14;
 uniform float variation_tint_amount : hint_range(0.0, 1.0) = 0.6;
@@ -336,7 +336,7 @@ uniform sampler2D paint_index_map : filter_nearest, repeat_disable;
 uniform sampler2D paint_weight_map : filter_nearest, repeat_disable;
 // Document surface index -> layer (-1: not drawn).
 uniform int paint_layer[64];
-// World XZ of document sample (0, 0) and the real sample step, in metres.
+// World XZ of document sample (0, 0) and the real sample step, in meters.
 uniform vec2 layer_grid_origin = vec2(0.0);
 uniform vec2 layer_grid_step = vec2(0.25);
 // The routing table by biome slot (row 0: the base): (ground, cliff, scree, water bed) and
@@ -359,14 +359,14 @@ uniform float biome_edge_noise : hint_range(0.0, 1.0) = 0.3;
 uniform float biome_height_contrast : hint_range(0.0, 2.0) = 1.2;
 uniform float biome_blend_width : hint_range(0.01, 0.5) = 0.2;
 // Broad scale of the two-scale edge (see BROAD EDGE): the tinted components premultiplied and
-// box-filtered to a few metres per texel (GroundBroadTint.broad_image, RGBA half floats), read
+// box-filtered to a few meters per texel (GroundBroadTint.broad_image, RGBA half floats), read
 // with a B-spline so they are smooth; broad_present 0: the map has none. layer_tint[j]: layer
-// j's mean colour (linear) when it is a tinted surface, and as w its tint weight as a painted
+// j's mean color (linear) when it is a tinted surface, and as w its tint weight as a painted
 // surface (GroundBroadTint.TRAMPLE_WEIGHT for role built, else 0; a biome ground's is 1).
 uniform int broad_present = 0;
 uniform sampler2D broad_tint_map : hint_default_black, filter_linear, repeat_disable;
 uniform vec4 layer_tint[64];
-// Most the ground recolours toward what is left of the tint (0.5 was too faint to read at the
+// Most the ground recolors toward what is left of the tint (0.5 was too faint to read at the
 // game camera; 0.8 reads as woodland floor fading into lawn; GroundBroadTint.STRENGTH).
 uniform float biome_broad_strength : hint_range(0.0, 1.0) = 0.8;
 // Weight left at which the tint reaches full strength (GroundBroadTint.FULL).
@@ -380,7 +380,7 @@ uniform vec4 accent_params[765];
 // per channel, tiling every ACCENT_NOISE_CELLS cells.
 uniform sampler2D accent_noise : hint_default_black, filter_linear, repeat_enable;
 // The map's edge band (see GROUND ACCENTS): the map's half extent and the band's depth in
-// metres (0: no band). The patches' threshold rises by up to ACCENT_EDGE_SHRINK across it, past
+// meters (0: no band). The patches' threshold rises by up to ACCENT_EDGE_SHRINK across it, past
 // the noise's whole range, so they shrink rather than turn translucent; the depth is pushed in
 // and out by ACCENT_EDGE_WOBBLE by a value noise ACCENT_EDGE_WAVE_M across.
 uniform vec2 accent_edge_half = vec2(0.0);
@@ -389,15 +389,15 @@ const float ACCENT_EDGE_SHRINK = 1.2;
 const float ACCENT_EDGE_WOBBLE = 0.5;
 const float ACCENT_EDGE_WAVE_M = 9.0;
 // GROUND LOOK (ground ship card 3b; docs/systems/authored_terrain.md "Ground look"). A biome
-// whose palette entry carries a ground_look draws its colour zones and painted light from a
+// whose palette entry carries a ground_look draws its color zones and painted light from a
 // texture GroundLookBake bakes once per map and look (ground_light_field.gdshaderinc): up to
 // LOOK_SLOTS looks per map, look_tex_N for slot N, all over look_rect (map-frame XZ origin, size
-// in metres). All of it is compiled in only with GROUND_LOOK defined (the looked variants, which
+// in meters). All of it is compiled in only with GROUND_LOOK defined (the looked variants, which
 // AuthoredTerrain.set_looked binds while a biome on the map carries a look; the plain variants
 // drew 0.22-0.44 ms faster with the path present but gated off, docs/PERFORMANCE.md "Ground look
 // and grass masses"). look_present 0 (nothing bound yet) skips every line of it and draws today's
 // ground. look_row_slots: per biome row (four rows per ivec4) its look slot, -1
-// none; look_layer_slots: per layer (four per ivec4) the slot whose zones colour it, -1 none
+// none; look_layer_slots: per layer (four per ivec4) the slot whose zones color it, -1 none
 // (GroundLookUniforms.ground_tables). Per slot:
 //   look_light       (zones strength, light strength, light knee, light cap)
 //   look_ref         (the light reference rgb, linear: ref_surface's mean albedo; sat_cap)
@@ -433,14 +433,14 @@ uniform vec4 look_rim_color[4];
 uniform vec4 look_accent_tint[4];
 uniform ivec4 look_rim_layers[4];
 // The painted rim: where a biome ground meets a rim-listed accent patch or painted path, that
-// surface's own share of the pixel moves toward the rim colour by the rim strength, in a band
+// surface's own share of the pixel moves toward the rim color by the rim strength, in a band
 // accent_rim_m past the patch's ramp or path_rim_m past the stroke's half level, its width
 // wobbled (a value noise RIM_WOBBLE_M across), broken into ragged lengths (RIM_WAVE_M,
 // RIM_RAGGED) with no rim over about rim_gap of the edge (RIM_GAP_M). The depth into a patch is
 // its noise's distance past the ramp's top over its gradient, by finite differences RIM_PROBE_M
 // apart, only within RIM_REACH noise units of the ramp; a path's comes from the screen
 // derivatives of its weight. From accent_core_m inside a rim-listed patch its share darkens by
-// core_dark and turns glossier (a wet centre).
+// core_dark and turns glossier (a wet center).
 const float RIM_WAVE_M = 0.9;
 const float RIM_RAGGED = 0.6;
 const float RIM_PROBE_M = 0.06;
@@ -478,7 +478,7 @@ varying float v_ring_fade;
 
 // CLIPMAP (card clipmap1; docs/systems/ground_clipmap.md). GROUND_CLIPMAP compiles in the read
 // of the baked composite: a pyramid of CLIP_LEVELS camera-following windows, level l at
-// clip_d0 / 2^l texels per metre, each two textures over the same toroidal window (A: lit albedo
+// clip_d0 / 2^l texels per meter, each two textures over the same toroidal window (A: lit albedo
 // as sRGB bytes + AO in alpha; B: map-frame normal x and z + roughness), written by the bake
 // shaders below (GROUND_BAKE_OUT). A pixel on ground gentler than clip_steep_cos finds its level
 // from the finer axis of its screen footprint and takes the baked composite where a level covers
@@ -502,14 +502,14 @@ uniform sampler2D clip_b1 : hint_default_black, CLIP_FILTER, repeat_enable;
 uniform sampler2D clip_b2 : hint_default_black, CLIP_FILTER, repeat_enable;
 uniform sampler2D clip_b3 : hint_default_black, CLIP_FILTER, repeat_enable;
 uniform sampler2D clip_b4 : hint_default_black, CLIP_FILTER, repeat_enable;
-// Per level: the baked rectangle in map-frame metres (min x, min z, max x, max z; empty when max
-// is under min), and (1 / window extent in metres, fade width in metres, guard in metres, 0).
+// Per level: the baked rectangle in map-frame meters (min x, min z, max x, max z; empty when max
+// is under min), and (1 / window extent in meters, fade width in meters, guard in meters, 0).
 uniform vec4 clip_valid[5];
 uniform vec4 clip_info[5];
-// The map-frame rectangle (min x, min z, max x, max z, metres) an edit changed and the windows
+// The map-frame rectangle (min x, min z, max x, max z, meters) an edit changed and the windows
 // have not rebaked yet: inside it every pixel keeps the layer blend, which reads the live ground.
 uniform vec4 clip_hole = vec4(1.0e9, 1.0e9, -1.0e9, -1.0e9);
-// Texels per metre of level 0, the lod bias (negative: sharper), the lod fraction above which a
+// Texels per meter of level 0, the lod bias (negative: sharper), the lod fraction above which a
 // level cross-fades into the next, and the cosine of the slope above which a pixel keeps the
 // layer blend. clip_top is the coarsest level; a footprint coarser than it still reads it.
 uniform float clip_d0 = 200.0;
@@ -520,13 +520,13 @@ uniform float clip_steep_cos = 0.6;
 // show its texels where the blend shows the surface's own).
 uniform float clip_near = 0.5;
 uniform int clip_top = 0;
-// A pixel at least this covered reads the bake (the rest of its weight renormalised).
+// A pixel at least this covered reads the bake (the rest of its weight renormalized).
 const float CLIP_FULL = 0.5;
 #endif
 #ifdef GROUND_BAKE_OUT
 // The bake shaders (authored_ground_bake*.gdshader): bake_pass 0 writes the lit albedo and AO,
 // 1 the normal and roughness, unshaded and premultiplied so the alpha channel carries data. The
-// viewport encodes colour to sRGB on output; pass 1 pre-decodes so its bytes are the values.
+// viewport encodes color to sRGB on output; pass 1 pre-decodes so its bytes are the values.
 uniform int bake_pass = 0;
 #endif
 
@@ -617,7 +617,7 @@ const float PAINT_CLIFF_YIELD = 1.0;
 const float PAINT_WATER_YIELD = 1.0;
 const float PAINT_FORD_START_M = 0.05;
 const float PAINT_FORD_END_M = 0.35;
-// water_weights.b is the depth in centimetres as a byte (WaterDressing.DEPTH_SCALE).
+// water_weights.b is the depth in centimeters as a byte (WaterDressing.DEPTH_SCALE).
 const float WATER_DEPTH_SCALE = 100.0;
 // The wet line (water_weights.a): albedo darkened by up to WET_DARKEN, roughness pulled
 // toward WET_ROUGHNESS by up to WET_GLOSS. Judged at the game camera (P4-3 look pass).
@@ -653,7 +653,7 @@ struct TopSample {
 };
 
 // Weighted sums of surfaces at one pixel; normal is the perturbed map-frame normal (not
-// normalised).
+// normalized).
 struct SurfaceSample {
 	vec3 albedo;
 	vec3 normal;
@@ -661,7 +661,7 @@ struct SurfaceSample {
 	float height;
 };
 
-// One side plane of a pixel: UV and its screen gradients in metres, and the plane's tangent
+// One side plane of a pixel: UV and its screen gradients in meters, and the plane's tangent
 // frame in the map frame (t: +u, b: image up, both orthogonal to the geometric normal).
 struct SidePlane {
 	vec2 uv;
@@ -689,7 +689,7 @@ vec3 cell_hash(ivec2 cell) {
 	return vec3(vec2(a), float(b.x)) * INV_UINT_MAX;
 }
 
-// The triangle-grid cells around a point (metres) and their hashed transforms.
+// The triangle-grid cells around a point (meters) and their hashed transforms.
 TileFrame tile_frame(vec2 world_xz) {
 	TileFrame f;
 	if (!breakup_enabled) {
@@ -716,7 +716,7 @@ TileFrame tile_frame(vec2 world_xz) {
 	ids[2] = base_id + ivec2(1 - int(s), int(s));
 	for (int i = 0; i < 3; i++) {
 		vec2 id = vec2(ids[i]);
-		// Unskew the vertex back to metres; each cell rotates around its own vertex so
+		// Unskew the vertex back to meters; each cell rotates around its own vertex so
 		// the rotation does not swing texture further the further a cell is from origin.
 		f.centers[i] = vec2(id.x + 0.5 * id.y, 0.8660254 * id.y) * breakup_cell_m;
 		vec3 h = cell_hash(ids[i]);
@@ -771,7 +771,7 @@ vec3 perturb(vec2 xy, vec3 t, vec3 b, vec3 n) {
 	return n * z + t * s.x + b * s.y;
 }
 
-// Gram-Schmidt: `v` made orthogonal to unit `n`, normalised.
+// Gram-Schmidt: `v` made orthogonal to unit `n`, normalized.
 vec3 orthogonal(vec3 v, vec3 n) {
 	return normalize(v - n * dot(n, v));
 }
@@ -941,7 +941,7 @@ vec3 apply_variation(vec3 albedo, vec2 world_xz) {
 	float drift = value_noise(p * 0.8 + vec2(41.7, -9.1)) * 0.7
 		+ value_noise(p * 2.1 + vec2(-3.3, 27.9)) * 0.3;
 	drift = drift * 2.0 - 1.0;
-	// The tints are hue shifts for coloured ground (grass, earth); on a near-grey surface
+	// The tints are hue shifts for colored ground (grass, earth); on a near-gray surface
 	// such as snow they would read as dirty yellow and blue stains, so they fade out with
 	// saturation. Grass, soil and sand are all well above the ramp.
 	float top = max(albedo.r, max(albedo.g, albedo.b));
@@ -1250,14 +1250,14 @@ float accent_field(vec2 world_xz, vec4 params, vec4 shape) {
 		+ accent_octave(p * ACCENT_FINE_SCALE + ACCENT_FINE_OFFSET).b * ACCENT_FINE;
 }
 
-// GROUND LOOK: the rim's width in metres at a point, wobbled along the edge by `wobble`.
+// GROUND LOOK: the rim's width in meters at a point, wobbled along the edge by `wobble`.
 float rim_width_at(vec2 world_xz, float width_m, float wobble) {
 	float wob = value_noise(world_xz / RIM_WOBBLE_M + vec2(23.9, -71.3)) * 2.0 - 1.0;
 	return width_m * max(1.0 + wobble * wob, 0.1);
 }
 
 // GROUND LOOK: a rim-listed accent's (weight, rim, wet core), the rim (`rim_m` wide, wobbled by
-// `wobble`) and the core (from `core_m` in) measured in metres from the ramp's top. Outside the
+// `wobble`) and the core (from `core_m` in) measured in meters from the ramp's top. Outside the
 // patch the finer octaves are skipped where the coarser ones already rule it out, as in
 // accent_mask. The test runs on its own arithmetic, the octaves raised by RIM_EXIT_MARGIN (a
 // bound, never a product the field shares), and the field itself is then taken whole as before:
@@ -1299,7 +1299,7 @@ vec3 accent_mask_rim_m(
 	return vec3(w, rim, core);
 }
 
-// GROUND LOOK: biome row `row`'s look slot, and the slot whose zones colour layer `layer` (-1:
+// GROUND LOOK: biome row `row`'s look slot, and the slot whose zones color layer `layer` (-1:
 // none).
 int look_row_slot(int row) {
 	return look_row_slots[row >> 2][row & 3];
@@ -1330,7 +1330,7 @@ vec4 look_fetch(int slot, vec2 world_xz) {
 #include "res://shaders/ground_steep_zones.gdshaderinc"
 
 // GROUND LOOK: one ground sample's albedo `a` under slot `s`'s look, from its texel `zone`. A
-// zoned layer's sample (`zoned`) takes the zone colour and keeps its brush: its luminance over
+// zoned layer's sample (`zoned`) takes the zone color and keeps its brush: its luminance over
 // the light reference, raised to the brush contrast (mean-preserving around the brush key when
 // the brush mean is set), and the brush hue of its own hue; any other surface takes the light's
 // luminance. Not capped here.
@@ -1374,7 +1374,7 @@ vec4 texture_bspline(sampler2D tex, vec2 uv) {
 }
 
 // One of the pixel's own components for the broad edge: layer `layer` with tint weight
-// `weight` shown at fine weight `fine`; (its colour x what it takes away, what it takes away).
+// `weight` shown at fine weight `fine`; (its color x what it takes away, what it takes away).
 vec4 broad_own(int layer, float weight, float fine) {
 	if (layer < 0 || weight <= 0.0 || fine <= WEIGHT_EPSILON) {
 		return vec4(0.0);
@@ -1386,7 +1386,7 @@ vec4 broad_own(int layer, float weight, float fine) {
 // The broad scale of the two-scale edge (see BROAD EDGE; GroundBroadTint.tint_at is the CPU
 // twin): the tint map less the pixel's own components, the ground corners (`slots`, `g`: a
 // biome ground, weight 1) and the painted entries (`pl`, `pw`: weight layer_tint[layer].w),
-// recolours the surface toward the mean colour of what is left.
+// recolors the surface toward the mean color of what is left.
 vec3 apply_broad_edge(vec3 albedo, vec2 world_xz, ivec4 slots, vec4 g, ivec4 pl, vec4 pw) {
 	vec2 st = weight_uv(world_xz, vec2(textureSize(biome_slots_map, 0)));
 	vec4 broad = texture_bspline(broad_tint_map, st);
@@ -1406,18 +1406,18 @@ vec3 apply_broad_edge(vec3 albedo, vec2 world_xz, ivec4 slots, vec4 g, ivec4 pl,
 		return albedo;
 	}
 	vec3 mean = clamp((broad.rgb - own.rgb) / left, vec3(0.0), vec3(1.0));
-	// Recolour rather than paint over: the mean colour, carrying the ground's own luminance
+	// Recolor rather than paint over: the mean color, carrying the ground's own luminance
 	// detail relative to the base surface's mean.
 	const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 	float base_luma = max(
 		dot(textureLod(layer_albedo_array, vec3(0.5, 0.5, float(BASE_LAYER)), 16.0).rgb, LUMA), 0.02
 	);
 	float detail = dot(albedo, LUMA) / base_luma;
-	// Painted weight wins: the tint recolours the automatic ground, not a painted stroke.
+	// Painted weight wins: the tint recolors the automatic ground, not a painted stroke.
 	float tint = biome_broad_strength * smoothstep(0.0, biome_broad_full, left)
 		* (1.0 - smoothstep(BROAD_OWN_START, BROAD_OWN_END, dot(pw, vec4(1.0))));
-	vec3 recoloured = clamp(mean * detail, vec3(0.0), vec3(1.0));
-	return mix(albedo, recoloured, tint);
+	vec3 recolored = clamp(mean * detail, vec3(0.0), vec3(1.0));
+	return mix(albedo, recolored, tint);
 }
 
 float blend_score(float weight, float height) {
@@ -1600,7 +1600,7 @@ void fragment() {
 		discard;
 	}
 	if (skirt_backdrop_mode == 2) {
-		// No colour to fade to: the fade as an interleaved-gradient dither (see SKIRT).
+		// No color to fade to: the fade as an interleaved-gradient dither (see SKIRT).
 		if (skirt_a < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) {
 			discard;
 		}
@@ -1781,7 +1781,7 @@ void fragment() {
 					slot >= 0 && (look_rim[slot].x > 0.0 || look_rim_more[slot].z > 0.0)
 					&& any(equal(look_rim_layers[slot], ivec4(to)))
 				) {
-					// A rim-listed accent: its rim and wet core, measured in metres.
+					// A rim-listed accent: its rim and wet core, measured in meters.
 					vec3 mrc = accent_mask_rim_m(
 						world_xz, params, shape, look_rim[slot].x, look_rim[slot].w,
 						look_rim_more[slot].z
@@ -1823,7 +1823,7 @@ void fragment() {
 	float rim_path = 0.0;
 	int rim_path_layer = -1;
 	if (look_present != 0) {
-		// Uniform control flow: the stroke's weight gradient in metres from its screen
+		// Uniform control flow: the stroke's weight gradient in meters from its screen
 		// derivatives, solving dFdx = dot(dx, g), dFdy = dot(dy, g).
 		float top_w = 0.0;
 		for (int k = 0; k < 4; k++) {
@@ -1977,13 +1977,13 @@ void fragment() {
 	}
 #endif
 
-	// Cavity depth itself drifts at a few metres, so clumpy and smooth stretches alternate
+	// Cavity depth itself drifts at a few meters, so clumpy and smooth stretches alternate
 	// instead of an even mottle.
 	float clumpiness = mix(0.3, 1.0, value_noise(world_xz / 3.5 + vec2(-71.3, 13.9)));
 	float cavity = mix(
 		1.0 - cavity_strength * clumpiness, 1.0, smoothstep(0.0, 0.8, ground.height)
 	);
-	// GROUND LOOK: the looked ground has its colour and light already (look_albedo) and is
+	// GROUND LOOK: the looked ground has its color and light already (look_albedo) and is
 	// capped; its zones replace the broad variation. A pixel only partly looked mixes it with
 	// today's by look_share.
 	vec3 lit_albedo;
@@ -2013,7 +2013,7 @@ void fragment() {
 	}
 #if !defined(GROUND_SKIRT) && !defined(GROUND_BAKE_OUT)
 	// FIRE (fire_glow.gdshaderinc): the burn turns the ground to matte char and glows on it (a
-	// sheen on a near-black ground read as grey and showed every facet of its normals). The
+	// sheen on a near-black ground read as gray and showed every facet of its normals). The
 	// clipmap's bake leaves it out: fire is per pixel.
 	vec3 fire_albedo = ALBEDO;
 	float charred = 0.0;
@@ -2026,7 +2026,7 @@ void fragment() {
 #endif
 	vec3 n_view = normalize(mat3(VIEW_MATRIX) * (mat3(MODEL_MATRIX) * n_map));
 #ifdef GROUND_SKIRT
-	// The fade in colour (see SKIRT): lit ground * a + backdrop * (1 - a), and the fog the map's
+	// The fade in color (see SKIRT): lit ground * a + backdrop * (1 - a), and the fog the map's
 	// ground gets, times a.
 	ALBEDO *= skirt_a;
 	specular = 0.5 * skirt_a;

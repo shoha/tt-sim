@@ -9,7 +9,7 @@ extends GutTest
 ## MultiMesh transforms read back as identity headless, so rows are checked, not nodes.
 
 const BIOME := "alpine_meadow_summer_s1"
-## The painted band the strokes run through (map XZ metres).
+## The painted band the strokes run through (map XZ meters).
 const PAINTED := Rect2(-11.0, -8.0, 22.0, 16.0)
 ## The small-pool test's bound: the keeping lands in well under a second on one slot; a wait
 ## for low-priority work never does.

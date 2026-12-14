@@ -4,7 +4,7 @@ extends Node3D
 ## The furnishings of the document's dressed streets (Settlement) as nodes: a derived layer, so
 ## nothing here is saved or sent; every peer derives the same list (SettlementPlan) from the record
 ## and the street's lots. The placements are stood on the ground (a placement on water or on a
-## steep bank is skipped), grouped into cells of CELL_M metres and each cell baked into ONE
+## steep bank is skipped), grouped into cells of CELL_M meters and each cell baked into ONE
 ## MeshInstance3D with one surface per material (SettlementBake), so a 150 m street is a few
 ## draws. Furnishings are walk-through except the bulky ones (PropStand: crate stacks, hay stacks,
 ## barrels, woodpiles, carts), which get a few upward boxes so a token dropped on top stands on it
@@ -24,7 +24,7 @@ const INSTALL_BUDGET_MS := 3.0
 ## Sample offset for the slope test, and the steepest rise over its 2x run that holds a prop.
 const SLOPE_STEP_M := 0.6
 const SLOPE_LIMIT := 0.8
-## Props stand this far into the ground (metres).
+## Props stand this far into the ground (meters).
 const SINK_M := 0.03
 const META := &"tt_settlement"
 ## Set on each cell material: its `<role>:<kind>` key (`prop:wood`, `prop:cloth`).
@@ -472,7 +472,7 @@ static func footprint_reach(prop: String, drawn_scale: float) -> float:
 	return clampf(ProcgenPropStyles.radius_of(prop) * drawn_scale * 0.8, 0.3, 1.6)
 
 
-## The lowest of the five ground heights read under a prop (centre, +x, -x, +z, -z).
+## The lowest of the five ground heights read under a prop (center, +x, -x, +z, -z).
 static func ground_under(five: PackedFloat32Array) -> float:
 	var low := five[0]
 	for h in five:
@@ -480,7 +480,7 @@ static func ground_under(five: PackedFloat32Array) -> float:
 	return low
 
 
-## The ground's normal from the five heights read `reach` metres from the centre.
+## The ground's normal from the five heights read `reach` meters from the center.
 static func ground_normal(five: PackedFloat32Array, reach: float) -> Vector3:
 	return Vector3(five[2] - five[1], reach * 2.0, five[4] - five[3]).normalized()
 

@@ -86,9 +86,9 @@ static func cancel(scatter: AuthoredScatter) -> void:
 		return
 	regen.cancel_all()
 	for entry in scatter._jobs:
-		if not entry.get("cancelled", false):
+		if not entry.get("canceled", false):
 			(entry.cancel as Semaphore).post()
-			entry["cancelled"] = true
+			entry["canceled"] = true
 	scatter._finished.clear()
 
 

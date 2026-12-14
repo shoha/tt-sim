@@ -16,7 +16,7 @@ extends RefCounted
 ##
 ## Saved maps hold scatter rows keyed by asset id. Rows are derived data (the document keeps the
 ## biome painting and the seed they came from), so adapt_async() regenerates them from the painting
-## under the served libraries whenever a row's asset is missing: the documented behaviour for a map
+## under the served libraries whenever a row's asset is missing: the documented behavior for a map
 ## saved under another asset set (the retired treecube palette: step S10 kept core's biome ids, so
 ## such a map's painting still resolves and its plants are drawn from core's assets). A painting
 ## that names a biome no library serves regenerates nothing and the map draws no plants there.
@@ -81,7 +81,7 @@ static func reset_caches() -> void:
 ## What `doc` holds that the served libraries cannot resolve: {"missing_ids" (scatter asset ids
 ## the palette lacks), "missing_rows" (their rows), "props_missing" (hand-placed asset ids the
 ## palette lacks)}. Pure reads.
-static func analyse(doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT) -> Dictionary:
+static func analyze(doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT) -> Dictionary:
 	var assets: Dictionary = PaletteLibrary.get_palette(root)["assets"]
 	var missing := PackedStringArray()
 	var missing_rows := 0
@@ -99,13 +99,13 @@ static func analyse(doc: MapDocument, root: String = PaletteLibrary.DEFAULT_ROOT
 ## Regenerates `doc.scatter` (and its mass anchors) from the biome painting under the served
 ## libraries when any scatter row names an asset the palette lacks; otherwise leaves the document
 ## alone. A coroutine: the palette reads happen here on the main thread, the generation on a
-## worker over a snapshot, and `tree` supplies the frames to wait on. Returns analyse()'s report
+## worker over a snapshot, and `tree` supplies the frames to wait on. Returns analyze()'s report
 ## plus "regenerated" (bool), "rows" (rows written) and "usec". A caller that split the rows
 ## into cells beforehand splits them again when "regenerated".
 static func adapt_async(
 	doc: MapDocument, tree: SceneTree, root: String = PaletteLibrary.DEFAULT_ROOT
 ) -> Dictionary:
-	var report := analyse(doc, root)
+	var report := analyze(doc, root)
 	report["regenerated"] = false
 	report["rows"] = 0
 	report["usec"] = 0

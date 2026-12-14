@@ -31,7 +31,7 @@ const MIN_RUN_SAMPLES := 2
 const WIDE_HALF_M := 8.0
 const LENGTH_SPREAD := Vector2(0.5, 1.5)
 ## The shoreline's direction at the edge is read this far inside the map, clamped to
-## FLARE_RANGE (widening per metre outward), and followed for about FLARE_RUN_M, the width it
+## FLARE_RANGE (widening per meter outward), and followed for about FLARE_RUN_M, the width it
 ## gains or loses saturating at FLARE_GROW or FLARE_SHRINK of the span's.
 const FLARE_IN_M := 2.0
 const FLARE_RANGE := Vector2(-0.6, 0.8)
@@ -257,7 +257,7 @@ static func _widths(lobe: Dictionary, side: int) -> PackedFloat32Array:
 			table.append(0.0)
 			continue
 		var t := maxf(s - (length - round_m), 0.0) / round_m
-		# The shore's own direction, followed for a few metres and saturating (a converging shore
+		# The shore's own direction, followed for a few meters and saturating (a converging shore
 		# carried on straight met its other side in a point before the end could round off).
 		var turn := flare * FLARE_RUN_M * tanh(s / FLARE_RUN_M)
 		var most := start * (FLARE_GROW if turn > 0.0 else FLARE_SHRINK)
@@ -271,7 +271,7 @@ static func _widths(lobe: Dictionary, side: int) -> PackedFloat32Array:
 	return table
 
 
-## The lobe's half-width `s` metres past the edge on side `side` (_widths()).
+## The lobe's half-width `s` meters past the edge on side `side` (_widths()).
 static func width_at(lobe: Dictionary, s: float, side: int) -> float:
 	var table: PackedFloat32Array = lobe[WIDTHS][side]
 	var f := maxf(s, 0.0) / WIDTH_STEP_M
@@ -281,7 +281,7 @@ static func width_at(lobe: Dictionary, s: float, side: int) -> float:
 	return lerpf(table[i], table[i + 1], f - i)
 
 
-## The basin of pond mouth `lobe` at map point `xz`, `d` metres past the map, where the skirt
+## The basin of pond mouth `lobe` at map point `xz`, `d` meters past the map, where the skirt
 ## is at `skirt_y` and its fade is `alpha`: Vector3(height, bed weight, shore weight), as
 ## RiverExitMesh.channel_at. Never above the skirt.
 static func basin_at(
@@ -409,7 +409,7 @@ static func ribbon_piece(doc: MapDocument, lobe: Dictionary, fade: Dictionary) -
 	return {"vertices": vertices, "uvs": uvs, "indices": indices, "outline": left_side}
 
 
-## How far the water reaches across the lobe `s` metres past the edge on side `side`: the
+## How far the water reaches across the lobe `s` meters past the edge on side `side`: the
 ## shore plus the ribbon's margin, rounding off past the lobe's end, inside the side's sector.
 static func _extent(lobe: Dictionary, s: float, side: int) -> float:
 	var margin := RiverExitMesh.RIBBON_MARGIN_M

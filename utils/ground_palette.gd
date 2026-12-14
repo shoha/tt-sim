@@ -5,7 +5,7 @@ extends RefCounted
 ## its layers need and where their textures are, the rule surfaces that dress the base (cliff
 ## and scree, and on a map with water its bed and shore), the ground material of a surface,
 ## and texture loading with fallbacks. Static; moved out of AuthoredTerrain (P4-3) so the
-## node keeps its nodes and state. The fallback colours and meta stay AuthoredTerrain's.
+## node keeps its nodes and state. The fallback colors and meta stay AuthoredTerrain's.
 
 
 ## Resource paths of every palette texture AuthoredTerrain.build() binds for `doc`: the base

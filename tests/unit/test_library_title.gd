@@ -26,7 +26,7 @@ func before_each() -> void:
 	_plays_path = LibraryPlays.path
 	_remove_tree(_root)
 	DirAccess.make_dir_recursive_absolute(_root + "levels/")
-	DirAccess.make_dir_recursive_absolute(_root + "blender/harbour/")
+	DirAccess.make_dir_recursive_absolute(_root + "blender/harbor/")
 	LevelManager.levels_dir = _root + "levels/"
 	ImportSources.path = _root + "import_sources.cfg"
 	LibraryPlays.path = _root + "library_plays.cfg"
@@ -51,7 +51,7 @@ func _remove_tree(path: String) -> void:
 	DirAccess.remove_absolute(path.trim_suffix("/"))
 
 
-func _source(size: Vector2, file_name: String = "harbour/map.glb", top_y: float = 0.0) -> String:
+func _source(size: Vector2, file_name: String = "harbor/map.glb", top_y: float = 0.0) -> String:
 	var path := _root + "blender/" + file_name
 	assert_eq(Fixtures.write_map(path, size, top_y), OK)
 	return path
@@ -174,7 +174,7 @@ func _panel(info: Dictionary, updated := false) -> MapPanel:
 
 
 func test_the_panels_actions_follow_the_source() -> void:
-	var blender := _panel(_info("harbour", "map.glb", ""))
+	var blender := _panel(_info("harbor", "map.glb", ""))
 	assert_true(blender.edit_button.visible)
 	assert_eq(blender.source_label.text, "From Blender")
 	assert_eq(blender.size_label.text, "150 × 150 ft")
@@ -187,7 +187,7 @@ func test_the_panels_actions_follow_the_source() -> void:
 	]
 	assert_eq(blender.menu_items(), items)
 	assert_false(blender.reload_button.visible, "its source is not newer")
-	var updated := _panel(_info("harbour", "map.glb", "map.ttmap"), true)
+	var updated := _panel(_info("harbor", "map.glb", "map.ttmap"), true)
 	assert_eq(updated.source_label.text, "Blender, edited here")
 	assert_true(updated.reload_button.visible, "Reload from Blender without the menu")
 	assert_eq(updated.reload_button.get_parent(), updated.edit_button.get_parent(), "beside Edit")
@@ -259,7 +259,7 @@ func test_the_panels_placeholder_shows_the_names_initial() -> void:
 ## without end (test_interface_size_fit's settle test). With the bar shown, the picture keeps the
 ## height it has without it, at 16:9 and where a short column shortens it.
 func test_the_panels_picture_does_not_follow_the_scroll_bar() -> void:
-	var panel := _panel(_info("harbour", "", "map.ttmap"))
+	var panel := _panel(_info("harbor", "", "map.ttmap"))
 	panel.size = Vector2(MapPanel.WIDTH, 600)
 	var bar := panel._scroll.get_v_scroll_bar()
 	for max_height in [0.0, 436.0]:
@@ -279,7 +279,7 @@ func test_the_panels_picture_does_not_follow_the_scroll_bar() -> void:
 
 func test_a_field_saves_on_enter_through_update_meta_and_escape_reverts() -> void:
 	var calls: Array = []
-	var panel := _panel(_info("harbour", "map.glb", ""))
+	var panel := _panel(_info("harbor", "map.glb", ""))
 	panel.update_meta = func(folder: String, changes: Dictionary) -> bool:
 		calls.append([folder, changes])
 		return changes.get("name", "x") != ""
@@ -287,13 +287,13 @@ func test_a_field_saves_on_enter_through_update_meta_and_escape_reverts() -> voi
 	panel.begin_edit("name")
 	assert_true(panel.name_edit.visible, "open for typing")
 	assert_false(panel.name_label.visible)
-	panel.name_edit.text = "  Harbour at Dusk "
+	panel.name_edit.text = "  Harbor at Dusk "
 	panel.name_edit.text_submitted.emit(panel.name_edit.text)
-	assert_eq(calls, [["harbour", {"name": "Harbour at Dusk"}]])
-	assert_eq(panel.info.name, "Harbour at Dusk")
+	assert_eq(calls, [["harbor", {"name": "Harbor at Dusk"}]])
+	assert_eq(panel.info.name, "Harbor at Dusk")
 	assert_signal_emitted(panel, "meta_saved")
 	assert_false(panel.name_edit.visible, "closed again")
-	assert_eq(panel.name_label.text, "Harbour at Dusk", "reads as the saved text")
+	assert_eq(panel.name_label.text, "Harbor at Dusk", "reads as the saved text")
 	panel.begin_edit("description")
 	assert_eq(panel.description_edit.placeholder_text, MapPanel.DESCRIPTION_HINT, "while open")
 	panel.description_edit.text = "A cove"
@@ -306,11 +306,11 @@ func test_a_field_saves_on_enter_through_update_meta_and_escape_reverts() -> voi
 	assert_eq(calls.size(), 1, "nothing saved")
 	panel.name_edit.text = "   "
 	panel.name_edit.text_submitted.emit(panel.name_edit.text)
-	assert_eq(panel.name_edit.text, "Harbour at Dusk", "an empty name is refused")
+	assert_eq(panel.name_edit.text, "Harbor at Dusk", "an empty name is refused")
 
 
 func test_the_panels_menu_author_and_quiet_empty_fields() -> void:
-	var info := _info("harbour", "map.glb", "")
+	var info := _info("harbor", "map.glb", "")
 	info.author = "Hannah"
 	info.description = "A cove under the cliffs"
 	var panel := _panel(info)
@@ -327,7 +327,7 @@ func test_the_panels_menu_author_and_quiet_empty_fields() -> void:
 	assert_true(panel.cue_shown("description"), "the field's well under the pointer")
 	panel.description_label.mouse_exited.emit()
 	assert_false(panel.cue_shown("description"))
-	# Empty fields stay quiet: no line and no grey placeholder, one Add details.
+	# Empty fields stay quiet: no line and no gray placeholder, one Add details.
 	var bare := _panel(_info("x", "map.glb", ""))
 	assert_false(bare.author_label.visible, "no author, no by")
 	assert_false(bare.description_label.visible, "no description, no line")
@@ -347,7 +347,7 @@ func test_the_panels_menu_author_and_quiet_empty_fields() -> void:
 ## The keys hint covers nothing: no tooltip on the words at rest, and the hint under the open
 ## field's well, on plain paper, only while it is open.
 func test_the_edit_hint_shows_under_the_well_only_while_open() -> void:
-	var info := _info("harbour", "map.glb", "")
+	var info := _info("harbor", "map.glb", "")
 	info.description = "A ford under old willows, where the road meets the river"
 	var panel := _panel(info)
 	for label: Label in [panel.name_label, panel.description_label]:
@@ -376,7 +376,7 @@ func test_the_edit_hint_shows_under_the_well_only_while_open() -> void:
 ## the description's well reaches out the same on both sides of its widest line.
 func test_edit_map_keeps_its_width_and_the_well_hugs_the_words() -> void:
 	var made := _panel(_info("made", "", "map.ttmap"))
-	var updated := _panel(_info("harbour", "map.glb", "map.ttmap"), true)
+	var updated := _panel(_info("harbor", "map.glb", "map.ttmap"), true)
 	await wait_process_frames(3)
 	assert_false(made.reload_button.visible)
 	assert_true(updated.reload_button.visible)
@@ -400,7 +400,7 @@ func test_edit_map_keeps_its_width_and_the_well_hugs_the_words() -> void:
 ## The date ends the chip's line when it fits, else stands on a line of its own a body step
 ## under it, never a lone item wrapped tight under the chip.
 func test_the_date_fits_the_chip_line_or_takes_its_own() -> void:
-	var panel := _panel(_info("harbour", "map.glb", "map.ttmap"))
+	var panel := _panel(_info("harbor", "map.glb", "map.ttmap"))
 	await wait_process_frames(2)
 	var line := 0.0
 	var gap := float(panel._facts.get_theme_constant(&"h_separation"))
@@ -433,8 +433,8 @@ func test_disabled_generate_words_read() -> void:
 
 
 ## The empty library: New map grows with the canvas, its face in two paper tones, and the grid
-## centres it on the line the owner gives (the title: the window's middle).
-func test_the_empty_library_is_centred_and_its_face_lit() -> void:
+## centers it on the line the owner gives (the title: the window's middle).
+func test_the_empty_library_is_centered_and_its_face_lit() -> void:
 	assert_eq(NewMapCard.empty_width_for(1280.0), NewMapCard.EMPTY_WIDTH, "1280x720 as before")
 	assert_gt(NewMapCard.empty_width_for(1920.0), NewMapCard.EMPTY_WIDTH, "wider on 1080p")
 	assert_eq(NewMapCard.empty_width_for(4000.0), NewMapCard.EMPTY_WIDTH_MAX)
@@ -525,7 +525,7 @@ func _imports() -> LibraryImports:
 
 
 func test_the_check_panel_shows_the_report_and_its_warnings() -> void:
-	var path := _source(Vector2(45.72, 30.48), "harbour/map.glb", 2.0)
+	var path := _source(Vector2(45.72, 30.48), "harbor/map.glb", 2.0)
 	var panel := _imports().check_import(path)
 	assert_not_null(panel)
 	var labels := PackedStringArray()
@@ -538,7 +538,7 @@ func test_the_check_panel_shows_the_report_and_its_warnings() -> void:
 	assert_string_contains(shown, "Lowest point 1.5 m above Y = 0")
 	assert_eq(panel.warnings_box.get_child_count(), 1, "the floor off Y = 0, one warning")
 	assert_eq(panel.confirm_button.text, ImportCheckPanel.ADD, "warnings never block")
-	assert_eq(panel.name_edit.text, "Harbour")
+	assert_eq(panel.name_edit.text, "Harbor")
 	assert_true(panel.confirm_button.disabled == false)
 
 
@@ -587,7 +587,7 @@ func test_the_checks_words_and_the_floor_thresholds() -> void:
 
 
 func test_a_gltf_is_refused_in_one_sentence() -> void:
-	var panel := _imports().check_import(_root + "blender/harbour/map.gltf")
+	var panel := _imports().check_import(_root + "blender/harbor/map.gltf")
 	assert_null(panel.confirm_button, "nothing to confirm")
 	assert_eq(panel.cancel_button.text, "Close")
 	assert_null(panel.facts)
@@ -599,7 +599,7 @@ func test_a_glb_dropped_on_a_card_replaces_that_map() -> void:
 	assert_true(first.ok)
 	var imports := _imports()
 	watch_signals(imports)
-	var newer := _source(Vector2(40.0, 40.0), "harbour/newer.glb")
+	var newer := _source(Vector2(40.0, 40.0), "harbor/newer.glb")
 	var panel := imports.drop(PackedStringArray([newer]), first.folder)
 	assert_eq(panel._folder, first.folder, "Replace for that map")
 	assert_eq(panel.confirm_button.text, ImportCheckPanel.REPLACE, "no dressing to keep")
@@ -620,7 +620,7 @@ func test_a_dressed_maps_replace_offers_keep_dressing_with_its_count() -> void:
 	var level := LevelManager.load_level_folder(first.folder, false)
 	level.map_document = Paths.LEVEL_MAP_DOCUMENT_NAME
 	assert_ne(LevelManager.save_level_folder(level, first.folder), "")
-	var smaller := _source(Vector2(20.0, 20.0), "harbour/smaller.glb")
+	var smaller := _source(Vector2(20.0, 20.0), "harbor/smaller.glb")
 	var panel := _imports().check_replace(first.folder, smaller)
 	assert_eq(panel.confirm_button.text, "Replace, keep edits")
 	assert_eq(panel.fresh_button.text, "Replace, start fresh")

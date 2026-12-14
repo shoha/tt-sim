@@ -31,17 +31,17 @@ uniform float sway_speed : hint_range(0.0, 5.0) = 1.0;
 uniform float sway_amplitude : hint_range(0.0, 1.0) = 0.05;
 uniform float sway_frequency : hint_range(0.05, 2.0) = 0.3;
 
-// Authored wind weights in the vertex colour (treecube's convention, see that repo's
+// Authored wind weights in the vertex color (treecube's convention, see that repo's
 // docs/tt-sim-wind-weights.md): R = whole-plant sway weight (0 root .. 1 top),
 // G = flutter weight (branch tips, leaf cards, blade tips), B = phase (0..1) so
-// neighbouring limbs and cards desync. Godot gives COLOR = white when a surface has
-// no colour array, which would mean full sway everywhere, so this switch is set
+// neighboring limbs and cards desync. Godot gives COLOR = white when a surface has
+// no color array, which would mean full sway everywhere, so this switch is set
 // explicitly by WindFoliage.apply_material from the surface format rather than
-// inferred from the colour itself. Off (the default), the sway weight falls back to
+// inferred from the color itself. Off (the default), the sway weight falls back to
 // the unnormalized local height every pre-treecube asset relies on.
 uniform bool use_vertex_wind = false;
-// Mesh AABB height in metres: the authored R weight is 0..1, the legacy height weight
-// is metres, so R is scaled by this to keep the per-category amplitude presets
+// Mesh AABB height in meters: the authored R weight is 0..1, the legacy height weight
+// is meters, so R is scaled by this to keep the per-category amplitude presets
 // meaning the same thing for both kinds of asset.
 uniform float mesh_height : hint_range(0.0, 100.0) = 1.0;
 // Secondary flutter driven by G and phased by B: faster and smaller than the sway.
@@ -55,7 +55,7 @@ uniform float flutter_speed : hint_range(0.0, 20.0) = 3.0;
 // Gust field: a slow envelope that travels across the map along the global wind direction
 // (two wavelengths, 12 m and 19 m, so it never repeats cleanly, plus a 7 m ripple in storms)
 // and modulates the sway. During a gust every plant leans over in the wind direction in
-// proportion to its sway weight and springs back as the front passes, so neighbouring trees
+// proportion to its sway weight and springs back as the front passes, so neighboring trees
 // bend together and the eye reads wind moving across the forest rather than each tree
 // rocking on its own. gust_strength 0 disables it (the sway is then the pure per-vertex
 // oscillation it was before). Per-category value from WindFoliage.PRESETS, not per-level.
@@ -136,7 +136,7 @@ varying vec3 rest_view;
 #include "res://shaders/screen_dither_include.gdshaderinc"
 
 // Canopy fades (CanopyFade, scenes/states/playing/canopy_fade.gd): the authoring brush window,
-// the Village tool's cut and the eye view's near fade. (The view-centre window that dissolved the
+// the Village tool's cut and the eye view's near fade. (The view-center window that dissolved the
 // crowns over the middle of the screen, Settings > Canopy fade, was removed 2026-11-16.) A tree
 // keeps its trunk through every fade but the cut: leaf cards drop out card by card and limbs
 // limb by limb.
@@ -146,11 +146,11 @@ uniform int canopy_part = 0;
 // xyz: the camera's back axis (world, unit); w: unused. Marks the camera's own pass.
 global uniform vec4 canopy_fade_view;
 // The brush window (CanopyFade.set_brush): xyz the ground point under a map brush's ring
-// (world), w the window's radius in metres (0: off). It grows from nothing as the brush asks
+// (world), w the window's radius in meters (0: off). It grows from nothing as the brush asks
 // for it and shrinks back when it lets go, so the canopy closes in from the window's edge.
 global uniform vec4 canopy_brush;
 // The cut (CanopyFade.set_cut, the Village tool's picked piece): xyz the piece's ground point
-// (world), w the cut's radius in metres (0: off). Every tree part goes, trunks and stems too:
+// (world), w the cut's radius in meters (0: off). Every tree part goes, trunks and stems too:
 // full inside CANOPY_CUT_INNER of the radius on the ground round the piece and across the
 // column between it and the camera, none past the radius, by the same dissolve key. Bark goes
 // first: full out to the radius and gone by CANOPY_CUT_BARK times it, so at the soft edge a
@@ -162,7 +162,7 @@ const float CANOPY_CUT_BARK = 1.5;
 // stems standing just behind the piece go with the ones before it.
 const float CANOPY_CUT_BEHIND = 0.5;
 // The eye view's near fade (CanopyFade, EyeCanopy): xyz the eye (world), w the map scale, 0 when
-// the view is not the eye's. A leaf card or limb inside CANOPY_EYE_FULL metres (times the scale)
+// the view is not the eye's. A leaf card or limb inside CANOPY_EYE_FULL meters (times the scale)
 // of the eye is gone and one inside CANOPY_EYE_NONE is thinned card by card, so a crown a step
 // away never fills the frame; a trunk is kept and a crown further away stays whole. Mirrors
 // EyeCanopy.near_fade. Only the camera's own pass fades: the fragment's inverse view matrix
@@ -187,7 +187,7 @@ const vec3 CANOPY_EYE_GLOW = vec3(0.9, 1.0, 0.35);
 const float CANOPY_EYE_BARK_LIFT = 0.35;
 uniform float foliage_eye_light : hint_range(0.0, 1.0) = 1.0;
 // The brush window's fade: full inside CANOPY_BRUSH_INNER of its radius, none past it; it
-// grows over CANOPY_BRUSH_BAND metres from CANOPY_BRUSH_START in front of the ring's ground,
+// grows over CANOPY_BRUSH_BAND meters from CANOPY_BRUSH_START in front of the ring's ground,
 // so the crowns standing over and before the ring go and the ones behind it stay.
 const float CANOPY_BRUSH_INNER = 0.55;
 const float CANOPY_BRUSH_START = 0.3;
@@ -195,9 +195,9 @@ const float CANOPY_BRUSH_BAND = 1.2;
 // Bark flutter weight above which a fragment belongs to a limb rather than the trunk.
 const float CANOPY_LIMB_FLUTTER = 0.04;
 
-// Shadow caster push, in metres: in the sun's shadow pass every foliage vertex moves this far
+// Shadow caster push, in meters: in the sun's shadow pass every foliage vertex moves this far
 // away from the light, a shadow bias for foliage alone. Without it a crown's leaf cards
-// shadow themselves and their neighbours a few centimetres off on the shadow map's texel
+// shadow themselves and their neighbors a few centimeters off on the shadow map's texel
 // grid (acne), which reads as a fine regular dot pattern over the lit cards; the A2 clump
 // crowns' large cards made it plain (2026-10-11). Raising the sun's own bias instead would
 // float every token's and rock's shadow. Probed on a temperate forest crown at home zoom:
@@ -246,7 +246,7 @@ uniform float foliage_paint_shadow : hint_range(0.0, 1.0) = 0.7;
 // floor instead); it eases back to 1 as foliage_sun.w falls, so a sunless crown is not black.
 uniform float foliage_ambient : hint_range(0.0, 2.0) = 0.25;
 // A non-directional light's diffuse (linear, its brightest channel) eases toward this cap, so a
-// crown a few metres from the fire's lights (FireLights) turns a golden olive on its fire side
+// crown a few meters from the fire's lights (FireLights) turns a golden olive on its fire side
 // instead of a flat neon yellow brighter than by day, and a far crown, lit weakly, is almost
 // untouched (card F4b-1 round 5).
 const float FOLIAGE_NEAR_CAP = 0.8;
@@ -255,7 +255,7 @@ varying float eye_light;
 #endif
 
 
-// Gust envelope in 0..1 at a world XZ position: two sines travelling along the wind
+// Gust envelope in 0..1 at a world XZ position: two sines traveling along the wind
 // direction, softly thresholded so gusts arrive as bursts with calm between them
 // rather than as a constant rocking. A little cross-wind term breaks the fronts up so
 // they are not straight lines across the map.
@@ -299,7 +299,7 @@ vec3 wind_sway_vertex_offset(vec3 vertex, vec4 color, mat4 model_matrix, float t
 	// unnormalized (not divided by the mesh's own bounding height): a taller mesh
 	// naturally accumulates more absolute sway at its tip than a short one, which is
 	// the correct visual whether the current species preset is "grass" or "tree".
-	// With authored weights the same metres-scaled quantity comes from R x mesh height,
+	// With authored weights the same meters-scaled quantity comes from R x mesh height,
 	// so a stiff lower trunk (authored R near 0) stays still where the height rule
 	// would already have it moving.
 	float height_weight = use_vertex_wind ? color.r * mesh_height : max(vertex.y, 0.0);
@@ -327,7 +327,7 @@ vec3 wind_sway_vertex_offset(vec3 vertex, vec4 color, mat4 model_matrix, float t
 }
 
 
-// The model-space offset that pushes a vertex shadow_caster_push metres away from the light
+// The model-space offset that pushes a vertex shadow_caster_push meters away from the light
 // in a shadow pass, zero in the camera's passes. The pass comes from the engine's own
 // IN_SHADOW_PASS, passed in as `in_shadow_pass`: it used to be inferred from the camera's
 // back axis (canopy_fade_view), which sank every crown 2 m on any frame the camera turned more
@@ -455,7 +455,7 @@ float eye_light_weight(mat4 inv_view_matrix) {
 // perspective one (PROJECTION_MATRIX[3][3] < 0.5, the eye view). normalize(-VERTEX), the
 // perspective ray, was used for both until treewind (2026-11-08): the orbit camera is
 // orthographic and its origin moves in with the zoom (OrbitView.update_camera_offset) to a few
-// metres from a tall crown or behind it, where that ray points far off the axis, so at zoom 5 the
+// meters from a tall crown or behind it, where that ray points far off the axis, so at zoom 5 the
 // cut took 4.1% of the frame (whole pine wedges) against 0.25% for the same frame with the camera
 // 60 m back.
 float card_facing(vec3 rest_vertex_view, mat4 projection_matrix) {

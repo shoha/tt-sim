@@ -21,9 +21,9 @@ const HOVER := "Drag to move this piece, click to pick it"
 const HOVER_FIELD := "Click to pick this piece, Delete removes it"
 const HOVER_PICKED := "Drag to move it, Q and E turn it, Delete removes it"
 const MOVE_HINT := "Release to put it here"
-## A piece's drawn centre stands this share of its radius above its foot; the pointer reaches it
+## A piece's drawn center stands this share of its radius above its foot; the pointer reaches it
 ## within its drawn size plus this many pixels.
-const DRAWN_CENTRE := 0.8
+const DRAWN_CENTER := 0.8
 ## The carried piece's ghost, and the same where the place is refused (GeometryInstance3D
 ## transparency: 0 opaque, 1 gone).
 const GHOST_FADE := 0.55
@@ -231,7 +231,7 @@ func preview_restore(editor: AuthoringEditor, id: int, on: bool) -> void:
 
 
 ## Tells the next hover or press what the camera sees: a piece is under the pointer by where it is
-## DRAWN (screen distance to its centre against its drawn size), and not when a building stands
+## DRAWN (screen distance to its center against its drawn size), and not when a building stands
 ## between the camera and it (`blocks` is BrushTool.structure_blocks). Without a camera (the unit
 ## tests) a piece is found by the ground point under the pointer instead.
 func set_view(camera: Camera3D, pointer: Vector2, blocks: Callable) -> void:
@@ -251,24 +251,24 @@ func _pick_drawn(all: Array[Dictionary]) -> Dictionary:
 		var item: Dictionary = entry["item"]
 		var at: Vector2 = item["position"]
 		var radius := VillageFurnishings.drawn_radius(item)
-		var centre := Vector3(at.x, float(entry["y"]) + radius * DRAWN_CENTRE, at.y)
-		if _camera.is_position_behind(centre):
+		var center := Vector3(at.x, float(entry["y"]) + radius * DRAWN_CENTER, at.y)
+		if _camera.is_position_behind(center):
 			continue
-		var screen := _camera.unproject_position(centre)
-		var size_px := absf(_camera.unproject_position(centre + right * radius).x - screen.x)
+		var screen := _camera.unproject_position(center)
+		var size_px := absf(_camera.unproject_position(center + right * radius).x - screen.x)
 		var reach_m := maxf(radius * VillageFurnishings.PICK_SHARE, VillageFurnishings.PICK_FLOOR_M)
 		var reach_px := size_px / maxf(radius, 0.01) * reach_m + PICK_PAD_PX
 		var score := screen.distance_to(_pointer) / reach_px
 		if score > 1.0 or score >= best_score:
 			continue
-		if _blocks.is_valid() and bool(_blocks.call(eye, centre)):
+		if _blocks.is_valid() and bool(_blocks.call(eye, center)):
 			continue
 		best = entry
 		best_score = score
 	return best
 
 
-## Finds the piece under map point `p` (`pad_m` metres of extra reach from the camera) among every
+## Finds the piece under map point `p` (`pad_m` meters of extra reach from the camera) among every
 ## village's standing pieces. Sets hover_village and hover_slot, or clears them.
 func hover(editor: AuthoringEditor, p: Vector2, pad_m: float = 0.0) -> void:
 	_pad_m = pad_m
@@ -279,7 +279,7 @@ func hover(editor: AuthoringEditor, p: Vector2, pad_m: float = 0.0) -> void:
 		return
 	for settlement in editor.document.settlements:
 		for row in rows_of(editor, settlement.id):
-			if VillageFurnishings.is_centre_piece(settlement.kit, str(row["item"]["slot"])):
+			if VillageFurnishings.is_center_piece(settlement.kit, str(row["item"]["slot"])):
 				continue
 			all.append({"item": row["item"], "village": settlement.id, "y": row["y"]})
 	var found := _pick_drawn(all) if _camera != null else VillageFurnishings.pick(all, p, pad_m)

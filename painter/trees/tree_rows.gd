@@ -123,7 +123,7 @@ static func tables(trees: Dictionary, lines: int, map_w: int, near_m: float) -> 
 	for key: Vector3i in trees:
 		var t: Dictionary = trees[key]
 		if t["bush"]:
-			# (A bush is no tree's neighbouring form: the eight a tree lists stay its trees.)
+			# (A bush is no tree's neighboring form: the eight a tree lists stay its trees.)
 			continue
 		if PainterTreeTones.has_variants(t["species"]):
 			conifers[key] = t["pos"]

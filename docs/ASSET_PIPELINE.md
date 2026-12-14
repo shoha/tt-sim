@@ -44,7 +44,7 @@ Versions this contract was last verified against: Blender 5.2 (terrain-paint req
 
 ## 2. Units and axes
 
-- 1 unit = 1 metre, everywhere. tt-sim applies no map scale at runtime (a level's
+- 1 unit = 1 meter, everywhere. tt-sim applies no map scale at runtime (a level's
   legacy `map_scale` and `map_offset` are still read for old levels; section 11).
 - glTF and Godot are Y-up. terrain-paint converts Blender Z-up transform data it writes
   by hand (the scatter extras) with translation `(x, y, z) -> (x, z, -y)`, the same rule
@@ -112,7 +112,7 @@ raised.
 |-----|-------|--------|--------|
 | `tt_ambient_light_color` | RGB from the World's `Background` node | terrain-paint Export glTF, "Ambient Light" option | `GlbUtils.extract_lighting_config()` into the map-defaults layer |
 | `tt_ambient_light_energy` | Background strength | same | same |
-| `tt_background_color` | RGB, the flat backdrop the orthographic camera sees past the map (optional) | no producer yet; tt-sim writes it for its own authored maps (`MapSourceLoader.AUTHORED_MAP_LIGHTING`) | same (`background_color`, with `background_mode` = colour) |
+| `tt_background_color` | RGB, the flat backdrop the orthographic camera sees past the map (optional) | no producer yet; tt-sim writes it for its own authored maps (`MapSourceLoader.AUTHORED_MAP_LIGHTING`) | same (`background_color`, with `background_mode` = color) |
 | `tt_scatter_instances` | Dictionary: exact Blender object name of the instance-source asset -> array of Y-up transforms | terrain-paint "Scatter Instances" (`engine/scatter_instancing.py`) | `ScatterGlbUtils.process_scatter_instances()` |
 
 Scatter instances contract in full:
@@ -135,7 +135,7 @@ Scatter instances contract in full:
 Consumer: `PainterGlbRoles` (`painter/glb_roles.gd`, the one reader; its host is
 `painter/painter_glb_map.gd`; `docs/systems/painter.md` "GLB maps"). Decided 2026-11-19 (owner,
 "Approve the extras"). Without them the painted look reads a map GLB by names, materials and
-shape, which is the behaviour of every GLB that exists today; with them an author states what
+shape, which is the behavior of every GLB that exists today; with them an author states what
 a mesh is, and the statement wins.
 
 | Extra | Value | Meaning under the Painted look |
@@ -144,9 +144,9 @@ a mesh is, and the statement wins.
 | | `roof` | The surface wears the painted roof (clay; `roof-slate`, `-thatch`, `-shingle` and `-turf` stay name-driven). |
 | | `bark` | Painted wood: the trunk and timber dress. |
 | | `stone` | Painted stone: the rock and wall dress. |
-| | `leaf` | Painted foliage: the leaf mass colour. |
-| | `keep` | Left exactly as authored, whatever its name or colour says (a window, a metal band, a mesh with its own look). |
-| `tt_ground` | `true` | The mesh is the ground: it gets the painted ground shader without the wide, shallow, faces-up test. A mesh of several surfaces is then one role by colour (no zone texture read). `false`: never ground, whatever its shape. |
+| | `leaf` | Painted foliage: the leaf mass color. |
+| | `keep` | Left exactly as authored, whatever its name or color says (a window, a metal band, a mesh with its own look). |
+| `tt_ground` | `true` | The mesh is the ground: it gets the painted ground shader without the wide, shallow, faces-up test. A mesh of several surfaces is then one role by color (no zone texture read). `false`: never ground, whatever its shape. |
 
 - **Where they sit.** glTF extras on a node, on its mesh or on one of its materials. All
   three arrive as `"extras"` metadata (Godot's importer; the loader keeps it, and a
@@ -155,7 +155,7 @@ a mesh is, and the statement wins.
   `ground-*` roles, and `keep` on a mesh that could be ground) reads the node and the mesh
   only: a material cannot make a whole mesh ground.
 - **Precedence in the reader:** an explicit extra, then the name and material rules, then
-  the shape rule (ground) or the colour rule (props). A surface the extras do not name is
+  the shape rule (ground) or the color rule (props). A surface the extras do not name is
   read exactly as before.
 - **Absent:** the current rules, unchanged: no extras means byte-identical Painted output.
 - **Unknown value** (`tt_paint_role: "wall"`, a non-string, `tt_ground` that is neither a
@@ -188,21 +188,21 @@ a mesh is, and the statement wins.
 - Producer: treecube writes COLOR_0 on every tree, grass, and flower. Rocks never carry
   it. In Blender the R and G channels also exist as vertex groups `wind_sway` and
   `wind_flutter` for painting; export copies them back.
-- Exporter: terrain-paint exports the active colour attribute as COLOR_0 with "export
+- Exporter: terrain-paint exports the active color attribute as COLOR_0 with "export
   all" off (`scatter_instancing.VERTEX_COLOR_EXPORT_KWARGS` inside
   `preserve_vertex_colors_on_export()`). Blender's default mode writes an all-white
   COLOR_0 and demotes the real layer to COLOR_1, which Godot drops.
 - **Blender 5.2 exporter bug:** on a multi-material mesh only the first material keeps
-  the colour layer; later materials are white-filled (registry key mismatch in
+  the color layer; later materials are white-filled (registry key mismatch in
   `io_scene_gltf2/blender/exp/primitive_extract.py`). Both treecube's `export.py` and
   terrain-paint's export context manager patch the registry for the duration of their
   own export. terrain-paint's `PreserveVertexColorsOnExportTest` pins the bug so the
   workaround can be removed when Blender fixes it.
 - Consumer: tt-sim's wind shader reads `COLOR` only when `use_vertex_wind` is set, and
   `WindFoliage` sets it per surface from `Mesh.ARRAY_FORMAT_COLOR`. It cannot be inferred
-  in-shader because Godot supplies white when a surface has no colour array, which would
+  in-shader because Godot supplies white when a surface has no color array, which would
   read as full sway everywhere. Without COLOR_0 the shader falls back to
-  `max(vertex.y, 0)`, an unnormalised height in metres, so `sway_amplitude` is scaled by
+  `max(vertex.y, 0)`, an unnormalized height in meters, so `sway_amplitude` is scaled by
   the mesh AABB height when the vertex path is on.
 - Godot quirk: on a mesh with COLOR_0 the runtime importer enables
   `vertex_color_use_as_albedo` on the second surface's material but not the first
@@ -286,7 +286,7 @@ a mesh is, and the statement wins.
   take the right half of the frond texture (two fronds side by side on U: the live frond on 0 to
   0.5, the old one on 0.5 to 1; one material, one texture, 512 x 512). A fern (round 3: a big
   fern's crown of fronds rising steeply and arching over; round 3b: a small fern's low, flat
-  rosette of 4 to 6 fronds evenly round its centre) from 15 or 20 degrees at the root to 70 at
+  rosette of 4 to 6 fronds evenly round its center) from 15 or 20 degrees at the root to 70 at
   the tip. Ferns stay in the "grass" wind category, so
   tt-sim's grass `base_darken` still applies to them; treecube paints a quarter of it out of the
   fern texture (round 2: half), so the fern keeps a darker heart under lit tips. Palms stay
@@ -300,23 +300,23 @@ a mesh is, and the statement wins.
   `extras` metadata through both the palette's editor import (sidecars as in section 9)
   and a runtime `GLTFDocument` load (headless probe, 2026-10-12). No GLB structure
   changes: same nodes, meshes, attributes and material count.
-- **Painted shade floor (decided 2026-10-12; treecube writes it from 83d9e06, tt-sim honours
+- **Painted shade floor (decided 2026-10-12; treecube writes it from 83d9e06, tt-sim honors
   it from the same palette install, `FoliageLight.shade_floor()`).** A leaf material that carries `tt_foliage_light` "painted"
   may also carry the glTF material extra `{"tt_foliage_shade": [r, g, b]}`: three linear
-  floats, 0 to 1, not sRGB and not a colour, which tt-sim sets as that material's
+  floats, 0 to 1, not sRGB and not a color, which tt-sim sets as that material's
   `foliage_paint_shade` uniform (`shaders/wind_foliage_include.gdshaderinc`, default
   `(0.065, 0.19, 0.1)`). That uniform is the painted light's shade floor: the shade end of
-  the sun ramp, a per-channel multiplier of the sun's colour on the side of the crown that
+  the sun ramp, a per-channel multiplier of the sun's color on the side of the crown that
   faces away from it (`DIFFUSE_LIGHT += LIGHT_COLOR / PI * mix(foliage_paint_shade,
   foliage_paint_lit, k)`), so the shade the player sees is the albedo times
   `foliage_shade_tint` times this floor, plus the quarter of the ambient the cards keep. It
   lets a warm species (the savanna shrub, the badlands sage shrub, later autumn leaves) keep a
-  warm or grey shade instead of the shared green one. Absent by default, and absent means
+  warm or gray shade instead of the shared green one. Absent by default, and absent means
   the uniform's default; it is ignored on a material without `tt_foliage_light` "painted"
   (the plain wind shader has no painted light), and treecube never writes it on one. No
   other uniform changes with it; the value treecube writes is the one its runtime probe
-  judged (`treecube/out/looks/colour_fix/shade_probe.gd`, values listed in treecube
-  `docs/looks/colour_plan.md` and `docs/looks/biome_identity.md`). Shipped values (palette
+  judged (`treecube/out/looks/color_fix/shade_probe.gd`, values listed in treecube
+  `docs/looks/color_plan.md` and `docs/looks/biome_identity.md`). Shipped values (palette
   treecube 26e031a): the savanna shrub (0.1, 0.17, 0.14), the badlands sage shrub (0.15, 0.13,
   0.19), every birch (0.12, 0.28, 0.1), the savanna acacia and young acacia (0.15, 0.16,
   0.06), the badlands acacia (0.15, 0.13, 0.19) and the wetland willow (0.12, 0.24, 0.22).
@@ -327,7 +327,7 @@ a mesh is, and the statement wins.
   the orbit view, where the floor above is judged, is unchanged. A producer needs nothing new.
   Palette treecube 66866b3 adds the savanna palm (round 3b: 0.12, 0.22, 0.08, a warm deep green
   under its warm-lit lime, set apart from the acacia's warmer floor; round 3 was 0.09, 0.17, 0.16
-  and fell to a grey-olive) and the wetland short palm (round 3c, as approved: 0.07, 0.16, 0.1, a
+  and fell to a gray-olive) and the wetland short palm (round 3c, as approved: 0.07, 0.16, 0.1, a
   warm deep olive-teal under its deep teal-green, which reads green first and stays darker and
   more saturated than the willow; round 3b's 0.03, 0.14, 0.17 under a blue teal read navy); its
   ferns carry none.
@@ -366,12 +366,12 @@ a mesh is, and the statement wins.
   rock, with `--min-island-area 0.02 --min-ratio 0.5` so twig islands are pruned rather
   than trunks collapsed. Leaf cards are never decimated.
 - **Game scale.** tt-sim's play camera is orthographic, 13.85 m of view height on a
-  1080 px viewport at the home zoom (about 78 px per metre), 22 degrees down, 45 degree
+  1080 px viewport at the home zoom (about 78 px per meter), 22 degrees down, 45 degree
   azimuth, zoom range 2 to 20 m. A 0.95 m leaf card is 74 px tall. Judge textures and
   silhouettes at that scale (`paintkit/src/paintkit/gamescale.py`, `scripts/generate.py
   --render-game`, `tools/texture_sheet.py`), not in close-ups.
 - Dense card foliage costs alpha-tested fill more than primitives; see
-  `docs/PERFORMANCE.md` before optimising either side.
+  `docs/PERFORMANCE.md` before optimizing either side.
 
 ## 8. Round-trip verification
 
@@ -390,7 +390,7 @@ Consumer-side checks:
 
 - `tests/test_glb_lights.tscn` and the GUT unit tests under `tests/unit/` for the loader
   pieces (`test_*glb*`, `test_wind_foliage*`, `test_scatter*`).
-- Visual behaviour (water, wind, tint) needs a real GPU session: the validation bridge
+- Visual behavior (water, wind, tint) needs a real GPU session: the validation bridge
   (`game_reload`, `game_state`, `game_interact`) or `tools/render_map.tscn`.
 - Instance totals must agree three ways: what `rebuild_map_assets.py` prints, the GLB
   extras, and the `MAP_LOADED` line `tools/render_map.gd` prints after loading.
@@ -452,7 +452,7 @@ them the manual round trip above remains the gate.
 > byte-identically and a second encode gives the same bytes). In game the maps are pixel-identical
 > to the old PNGs; core's surfaces went from 151.2 MB to 45.2 MB. Lossy WebP is read too (user
 > libraries) but core does not ship it. The uniformity rules below (1024 px, 8-bit RGB, the bake's
-> formats) are unchanged: a WebP is always 8-bit colour. `LibraryContracts.EXTENSIONS` lists
+> formats) are unchanged: a WebP is always 8-bit color. `LibraryContracts.EXTENSIONS` lists
 > `.webp`; plantgen's `LibrarySurfaces.check_folder` and vendored `contract.json` accept it.
 >
 > **How an exported game gets the BC formats (consumer only, 2026-11-09, card exportbake).** An
@@ -517,7 +517,7 @@ and cacti carry no COLOR_0.
   "surfaces": {
     "<surface>": {"albedo": "surfaces/<surface>/<surface>_albedo.png", "normal": ...,
                   "orm": ..., "height": ...,
-                  "tile_m": <world size of one texture repeat, metres>,
+                  "tile_m": <world size of one texture repeat, meters>,
                   "kind": "<treecube surface kind: grass, cliff, gravel, dirt_road, ...>",
                   "role": "ground" | "cliff" | "built",
                   "albedo_mean_linear": [r, g, b]}
@@ -534,7 +534,7 @@ and cacti carry no COLOR_0.
       "water_bed_surface": "<surface with role ground>",
       "shore_surface": "<surface with role ground>",
       "ground_accents": [{"surface": "<surface with role ground>", "coverage": <0..1>,
-                          "scale_m": <patch size, metres>}, ...],
+                          "scale_m": <patch size, meters>}, ...],
       "path_surfaces": ["<surface with role built>", ...],
       "ground_look": {"ref_surface": "<surface with role ground>", "zones": {...},
                       "strokes": {...}, "brush": {...}, "light": {...}, "tuft": {...},
@@ -542,7 +542,7 @@ and cacti carry no COLOR_0.
       "species": [
         {
           "key": "<species key>", "kind": "<tree|grass|flower|rock|deadwood|...>",
-          "keep_colour": <bool, optional, default false>,
+          "keep_color": <bool, optional, default false>,
           "size_class": "<large|medium|small|ground>",
           "density_per_m2": <target instances per m2 for this species>,
           "min_spacing_m": <float, 0 = none>,
@@ -576,34 +576,34 @@ host mounts on a structure. Their catalog entries carry a `placement` block `{sc
 mount: "wall" | "sill", origin: "foot_centre" | "base_centre", size_m: [w, h]}` (a known catalog
 key); `scatter: false` keeps them out of every biome query. tt-sim places them on procgen's
 ornament anchors (`docs/systems/structures.md` "Decor plants"): ivy `Bush_IvyWall_<S|M|L>_v<n>`
-with its origin at the foot centre of a wall patch, x along the wall, y up, z out of it, never
-scaled non-uniformly; `Flower_WindowPlanter_W<08|12|16>_v<n>` with its origin at the centre of the
+with its origin at the foot center of a wall patch, x along the wall, y up, z out of it, never
+scaled non-uniformly; `Flower_WindowPlanter_W<08|12|16>_v<n>` with its origin at the center of the
 trough's top. A library without them leaves procgen's flat blobs in place (the fallback).
 
 Field notes:
 
-- `dimensions_m` is Y-up, in metres: `[x, height, depth]`.
+- `dimensions_m` is Y-up, in meters: `[x, height, depth]`.
 - `min_spacing_m` is the clump's children spacing for a clumped species (the class limit
   distance never applies to clumped layers) and the class limit distance for a random
   species. A rule clumped only through a palette-only species block (Ground look and grass
   masses, below) keeps its Geoscatter-derived value, as round 20 did.
-- `keep_colour` (bool, optional, default false): the species draws in its own colours and the
-  ground look's zone tuft colour never applies to it (`GroundLookBake` skips the rule when it
+- `keep_color` (bool, optional, default false): the species draws in its own colors and the
+  ground look's zone tuft color never applies to it (`GroundLookBake` skips the rule when it
   binds the tuft uniforms). Placement and grass masses are unchanged. treecube writes it for
   rosette-habit grass species such as the bromeliad and the sword-leaf rosette, but only in a
   zoned biome (one with a `ground_look`), where it applies the species' palette-only block: the
   rocky badlands carry no ground look, so their sword rosette ships without the flag (treecube
-  0818ee7, `palette.py` `_with_palette_block`) and draws in its own colours all the same.
+  0818ee7, `palette.py` `_with_palette_block`) and draws in its own colors all the same.
 - `avoid_bare` (float 0..1, optional, default 0 = off; added 2026-10-22): the species keeps off
   its biome's `ground_accents` patches (below). None stands where the ground shader draws a
   patch, soft edge included, and it fades back in over this many accent-noise units outside
   the drawn edge, the unit of the clump field `bare` (Ground look and grass masses, below).
   Clump `bare` keeps all of a biome's grass off the patches; `avoid_bare` keeps one species of
   any kind off them, so a bromeliad stays off the wetland's mud while the reeds and sedge,
-  which belong there, grow in it. Keep it small: a noise margin has no fixed width in metres
-  (on the wetland's 5 m patches the noise rose 0.04 to 0.25 units per metre across a drawn
+  which belong there, grow in it. Keep it small: a noise margin has no fixed width in meters
+  (on the wetland's 5 m patches the noise rose 0.04 to 0.25 units per meter across a drawn
   edge, p10 to p90), and where the noise runs just under its threshold a wide margin thins
-  turf metres from any patch. Measured on new wetland maps (seeds 1 to 10 and 1234, tt-sim
+  turf meters from any patch. Measured on new wetland maps (seeds 1 to 10 and 1234, tt-sim
   2026-10-22): without the field 12.9% of bromeliads stood on drawn mud, with any value none;
   0.01 costs about 1% of the species' density on turf, nearly all of it within 0.2 m of the
   mud, 0.02 about 2% within about 0.5 m, and 0.08 about 9% with a quarter of that beyond
@@ -625,7 +625,7 @@ Field notes:
     why the rutted, verged `dirt_road` is not in the palette. Walls, roofs and interior
     floors are never palette surfaces.
 
-  tt-sim's Paint tool (P3-6) groups its tiles by role and reads it as behaviour: painted
+  tt-sim's Paint tool (P3-6) groups its tiles by role and reads it as behavior: painted
   `ground` and `built` surfaces cover walkable ground only and yield to the automatic rock
   on steep faces (a path stops at a ledge); painted `cliff` surfaces apply anywhere
   (restyling a face); `built` and painted `cliff` clear the plants under them.
@@ -649,7 +649,7 @@ Field notes:
   the surfaces the consumer's automatic wet dressing puts under a river or pond's water
   (the bed; painted ground and built surfaces yield to it, so a path stops at the water)
   and on the wet band of bank just above it (the shore: a line along the waterline with
-  drifts reaching a couple of metres out, fading into the biome ground). Both are `ground`
+  drifts reaching a couple of meters out, fading into the biome ground). Both are `ground`
   surfaces; the shore should differ from the biome's `ground_surface` to show (the same
   surface draws nothing extra, and the consumer still darkens the wet line). A palette
   without them works: the consumer has its own per-biome defaults, which a producer's
@@ -675,7 +675,7 @@ Field notes:
   `surface`, a surface with role `ground` other than the biome's `ground_surface`;
   `coverage`, the share of the biome ground the patches cover (0..1; the entries of one
   biome sum to at most 0.6, so the biome ground stays the ground); `scale_m`, the
-  typical patch size across, metres (a noise feature size, 2 to 20 m). Patches are
+  typical patch size across, meters (a noise feature size, 2 to 20 m). Patches are
   soft-edged and irregular; how the mask is made (noise type, edge width, a height
   blend at the edge) is the consumer's choice, as long as the covered share is about
   `coverage` over a large area and a patch is about `scale_m` across. Entries are in
@@ -692,7 +692,7 @@ Field notes:
 - `path_surfaces` (added 2026-09-27, phase 3; optional) is an ordered list of `built`
   surfaces the Paint tool shows first on this biome: the biome-specific path variants
   (a pale caliche track and sandstone flags on red sand, where the generic dirt track
-  vanishes and grey flagstone looks pasted on) and the generic ones that suit the
+  vanishes and gray flagstone looks pasted on) and the generic ones that suit the
   biome. It orders, it does not filter: every built surface stays paintable on every
   biome, in file order after the listed ones.
 
@@ -712,7 +712,7 @@ Field notes:
 - Fire (added 2026-10-10 for terrain events in play; no new field, same format 1). A GM's
   fire is a surface op (scorched ground), a mask op (a clear, or the burnt biome) and a
   parametric effect; the palette supplies the first two:
-  - **`ash`**, a surface with kind `ash` and role `ground`: scorched ground, warm grey-umber
+  - **`ash`**, a surface with kind `ash` and role `ground`: scorched ground, warm gray-umber
     ash with soft charcoal patches. Being `ground` it keeps the plants under it like any
     painted ground (it covers walkable ground only and yields to the automatic rock), so a
     fire pairs it with a clear or with the burnt biome; it never clears plants itself.
@@ -815,16 +815,16 @@ Rules both sides rely on:
 ### Ground look and grass masses (contract 2026-10-15)
 
 The ground ship (branches `ground-ship` in treecube and tt-sim) adds three optional pieces to
-format 1: a biome's `ground_look` (colour zones, painted light, grass-mass shading), mass
+format 1: a biome's `ground_look` (color zones, painted light, grass-mass shading), mass
 fields on a species `clump`, and a surface's `albedo_mean_linear`. Absent means today's
-behaviour exactly: a palette without them draws today's ground and grass, and a biome
+behavior exactly: a palette without them draws today's ground and grass, and a biome
 without a `ground_look` keeps today's ground. The values are round 20 of the ground looks
 pass, preserved in treecube `docs/looks/ground20/` (`ground_look_r20.json`, written by
 `dump20.py`; its README says how).
 
 **Where the values live.** tt-sim holds the base values (`GroundLook.BASE`, the Base column
 below). The palette's `ground_look` holds only the biome's own overrides of them, so every
-value lives once. Colours are linear, as the shaders take them. Event biomes
+value lives once. Colors are linear, as the shaders take them. Event biomes
 (`burnt_forest`) carry no `ground_look`, and the records of `rocky_badlands`,
 `boreal_taiga` and `burnt_forest` stay byte-identical to the palette before the ground ship.
 
@@ -832,12 +832,12 @@ value lives once. Colours are linear, as the shaders take them. Event biomes
 are grouped in sub-objects; a key is the probe's shader uniform name without its prefix.
 
 - `ref_surface`: the `ground` surface whose mean albedo (`albedo_mean_linear`) is the
-  biome's light reference: the zone colours and the light are multipliers over it.
-- `zones`: three or four turf colours (`colors_linear`: zone 0 the base, 1 to 3 laid over it
+  biome's light reference: the zone colors and the light are multipliers over it.
+- `zones`: three or four turf colors (`colors_linear`: zone 0 the base, 1 to 3 laid over it
   in order) in low-frequency, domain-warped world-space shapes, `scale_m` across, covering
   `cover` of the map, drawn `stretch` times longer along `angle`, with ragged edges whose
   width varies along the boundary. The triples are per zone 1 to 3. `layers` names the
-  ground surfaces the zones colour; empty colours the biome's ground surface.
+  ground surfaces the zones color; empty colors the biome's ground surface.
 - `strokes`: zone edges resolved as interleaved brush strokes (a hue jump) rather than a
   crossfade.
 - `brush`: what a zoned ground layer keeps of its own texture: its luminance over its mean,
@@ -855,7 +855,7 @@ are grouped in sub-objects; a key is the probe's shader uniform name without its
 - `accent_shape`: the shape of the biome's `ground_accents` patches.
 
 Zones are drawn per biome from `ground_look` and the map seed: the level's `map_seed` shifts
-the zones and the light by an offset of a few hundred metres, so two maps of one biome
+the zones and the light by an offset of a few hundred meters, so two maps of one biome
 differ, and a level stores no zone field. The scatter reads the same zones as the ground (a
 mass rule's `follow`, `zone_keep` and `zone_family`), so the masses follow the ground.
 
@@ -863,7 +863,7 @@ The key table is generated from `ground_look_r20.json`, never typed by hand. Key
 contract key (sub-object and name); r20 name is the uniform or setting the probe used; Base
 is the consumer's value when a biome's `ground_look` omits the key. A Base marked (shader) is
 not in round 20's base settings but the shader's own default, which leaves that feature off;
-"required" keys have no base. Triples are RGB colours or per-zone values (zones 1 to 3); an
+"required" keys have no base. Triples are RGB colors or per-zone values (zones 1 to 3); an
 angle is in radians.
 
 | Key | r20 name | Type | Range | Base |
@@ -978,8 +978,8 @@ rejects out-of-range values):
 | `angle_deg`, `angle_jitter_deg` | degrees; jitter 0..180 | 0, 0 | the long axis, and each parent's turn from it |
 | `edge_shrink` | 0..1 | 0.2 (`ScatterGenerator.CLUMP_SCALE_SHRINK`) | scale lost at the rim |
 | `radius_jitter` | 0..0.9 | 0.25 (`ScatterPlan.CLUMP_RADIUS_JITTER`) | each parent's radius spread |
-| `core_scale` | >= 1 | 1 | tuft width at the centre (a dome falling to the rim) |
-| `core_height` | > 0 | `core_scale` | tuft height at the centre |
+| `core_scale` | >= 1 | 1 | tuft width at the center (a dome falling to the rim) |
+| `core_height` | > 0 | `core_scale` | tuft height at the center |
 | `core_height_m` | >= 0 m | 0 (no cap) | cap on a grown tuft's height |
 | `core_hold` | 0..0.95 | 0 | the core's growth held over this share of the reach |
 | `follow` | 0 or 1 | 0 | the long axis runs along the nearest zone edge (needs a `ground_look`) |
@@ -1016,7 +1016,7 @@ imported texture when absent. It is read as a biome's light reference through
 **Saved levels: mass anchors.** A level gains one optional entry, `mass_anchors.bin` (like the
 erase and fire entries; binary `TTAN` columns since map format 4, `docs/systems/map_document.md`
 "Rows as binary"; the scatter and props rows are `scatter.bin` and `props.bin`, snapped to
-2^-10 m): per asset id, one (dx, dz) offset in metres per instance row of that asset, on a 0.1
+2^-10 m): per asset id, one (dx, dz) offset in meters per instance row of that asset, on a 0.1
 mm grid, in row
 order, from the row to its mass anchor; a row with no anchor in an anchored asset is
 written (0, 0), its own anchor. It is validated on load: the count must equal the asset's
@@ -1053,11 +1053,11 @@ Why uncompressed embedding rather than VRAM-compressed, mipmapped textures: a ga
 screenshot pair of temperate_forest's 25 species placed through `build_scatter`
 (orthographic, 13.85 m view height, 22 deg down, wind amplitude 0) showed Basis Universal
 embedding (VRAM-compressed, mipmapped) fading the small flowers at home zoom: daisies turn
-grey and bluebells lose their blue entirely, because their petals are a few texels wide
+gray and bluebells lose their blue entirely, because their petals are a few texels wide
 and alpha-to-coverage cutout loses them in the lower mips. Treecube's flower atlases also
-carry black RGB under transparent texels (grass atlases are colour-bled), but dilating
-that colour and regenerating mipmaps did not bring the flowers back, so coverage is the
-cause, not colour bleed. With embedding 3 the imported textures are the same unmipmapped
+carry black RGB under transparent texels (grass atlases are color-bled), but dilating
+that color and regenerating mipmaps did not bring the flowers back, so coverage is the
+cause, not color bleed. With embedding 3 the imported textures are the same unmipmapped
 RGBA8 `ImageTexture`s the runtime `GLTFDocument` load produces (and that every `user://`
 map already renders with); the pair differs only in scattered single pixels on swaying
 foliage and shadow edges (1.0% of pixels against a 0.1% run-to-run floor, consistent with
@@ -1087,7 +1087,7 @@ albedo VRAM compressed at high quality (BC7: the ground is the largest thing on 
 it gets the better format at twice BC1's size; not yet A/B judged against BC1 in a map),
 normal VRAM compressed as a normal map (BC5, two channels, Z rebuilt), ORM VRAM compressed
 at normal quality (BC1; low-frequency lighting data, half the size of BC7), height
-lossless (the 16-bit PNG loads as 8-bit greyscale, kept exact for any height-based blend
+lossless (the 16-bit PNG loads as 8-bit grayscale, kept exact for any height-based blend
 at the same 1 byte per texel BC7 would cost) with `detect_3d/compress_to=0` so an editor
 session cannot switch it to VRAM compression. Thumbnails keep the default (lossless, no
 mipmaps). The authored ground shader (`shaders/authored_ground.gdshaderinc`) samples the
@@ -1106,7 +1106,7 @@ surfaces (2026-10-11):
 | albedo | 1024x1024, 8-bit RGB | BC7 (`BPTC_RGBA`), full mips | 1.40 MB |
 | normal | 1024x1024, 8-bit RGB | BC5 (`RGTC_RG`), full mips | 1.40 MB |
 | orm | 1024x1024, 8-bit RGB | BC1 (`DXT1`), full mips | 0.70 MB |
-| height | 1024x1024, 16-bit greyscale | uncompressed L8, full mips | 1.40 MB |
+| height | 1024x1024, 16-bit grayscale | uncompressed L8, full mips | 1.40 MB |
 
 `Texture2DArray.create_from_images` takes the imported images as they are, so no conversion
 runs at load. Who checks what: the producer writes every map square at 1024 with the PNG
@@ -1163,17 +1163,17 @@ triangles and narrower bounds (a taiga pine about 5 m across instead of 6, the y
 1.7 m instead of 3.4). The other 37 tree GLBs changed only in their node's
 `extras.treecube.canopy` parameter record, which gained the new `conifer_*` keys; their
 binary chunks (geometry and textures) and materials are byte-identical. No code change.
-Refreshed 2026-10-12 with treecube 83d9e06 (the species-colour pass and its fix round;
+Refreshed 2026-10-12 with treecube 83d9e06 (the species-color pass and its fix round;
 `palette_version` `e9bb6cc-dirty`, 201 assets, ids unchanged, 26 surfaces byte-identical, every
 sidecar restored by the first checkout; `git status` checked twice, the same 103 GLBs,
-`palette.json` and the 9 thumbnails both times). The 103 GLBs differ by colour only (leaf and
+`palette.json` and the 9 thumbnails both times). The 103 GLBs differ by color only (leaf and
 grass albedo, materials) and the burnt forest's are byte-identical. Nine painted leaf
 materials carry the new `tt_foliage_shade` extra (section 6 "Painted shade floor"): the
 savanna shrub 0.2, 0.15, 0.06, the badlands sage shrub 0.15, 0.13, 0.19, and every birch
 (birch woodland's four and its sapling, the taiga's and the temperate forest's) 0.12, 0.28,
-0.1, which `FoliageLight.shade_floor()` honours from the same commit. Home captures at seed
-1234 match treecube's runtime-probe frames (`treecube/out/looks/colour_fix/after_*.png`) in
-mean colour and darkest and brightest tenth within about 2 of 255.
+0.1, which `FoliageLight.shade_floor()` honors from the same commit. Home captures at seed
+1234 match treecube's runtime-probe frames (`treecube/out/looks/color_fix/after_*.png`) in
+mean color and darkest and brightest tenth within about 2 of 255.
 Refreshed 2026-10-12 with treecube 26e031a (looks refinement 4, biome identity: treecube
 1a9c552's umbrella acacias, painted willow curtain, crooked oak limbs and blue-sage savanna
 shrub, with 1a9c552's wind-bent alpine dwarf pine reverted; `palette_version`
@@ -1202,7 +1202,7 @@ forest's `Grass_Short_summer_18` and now pin `Grass_Clump_summer_17`. The grassl
 clumps (`grass`) now stand about 1 m, past `ScatterGround.TALL_COVER_M`, so they are tall cover
 and thin beside paths like its seed grass; `test_scatter_ground_rules.gd` now expects that and
 takes the `sprig` as the meadow's short cover. Home captures at seed 1234
-(canopy fade off) match the maker's frames in mean colour and darkest and brightest tenth within
+(canopy fade off) match the maker's frames in mean color and darkest and brightest tenth within
 about 2 of 255 (PERFORMANCE.md "Grass variety"). No saved map was migrated.
 Refreshed 2026-10-12 with treecube e30c00a (looks refinement 6, flowers: painted flower heads on
 crossed cards and the stemless `flower_carpet` ground cover placed in drifts; `palette_version`
@@ -1219,7 +1219,7 @@ GLBs and sidecars removed, 11 of each added, 13 flower GLBs modified, 9 thumbnai
 texture was extracted. No test pinned a changed id. Birch woodland's ground weight total rose by
 1, so its grass and litter densities drop slightly. The carpets take the standard wind shader
 (`wind_category` `grass`), not the painted light. Home captures at seed 1234 (canopy fade off,
-grassland also at zoom 26) match the maker's frames in mean colour and darkest and brightest tenth
+grassland also at zoom 26) match the maker's frames in mean color and darkest and brightest tenth
 within 0.5 of 255 (PERFORMANCE.md "Flowers"). No saved map was migrated.
 Refreshed 2026-10-12 with treecube f06aa49 (looks refinement 7, rocks: stacked-slab boulders,
 planar-cut medium rocks and stones with no crack lines and faint moss, warm sandstone in the
@@ -1233,7 +1233,7 @@ first checkout; `git status` checked twice, the same 43 GLBs, `palette.json` and
 both times; the import touched those 52 files and extracted no texture. The rocks keep the
 standard shader (no wind) and carry no new extra (rocks.md's proposed `tt_rock_shade` is not in
 these GLBs). No test pinned a rock's bounds. Home captures at seed 1234 (canopy fade off) for
-alpine meadow, rocky badlands and savanna match the maker's frames in mean colour and darkest and
+alpine meadow, rocky badlands and savanna match the maker's frames in mean color and darkest and
 brightest tenth within 0.2 of 255; the badlands map at seed 1234 scatters seven dead trees (the
 savanna none), and one seen at home zoom reads as a lone leaning snag. No code change.
 Refreshed 2026-10-13 with treecube 1c05fb0 (looks refinement 8, ground surfaces: treecube
@@ -1256,7 +1256,7 @@ the index ground (card G3): each new accent is a surface of its own, so on the e
 maps still fit; `test_ground_layers.gd` and `test_fire_event.gd` now expect the drops, and the
 fire and live-edit fixtures moved from base `grass` to `grass_birch`, birch's ground), and with no biome on `grass` a saved map on base `grass` takes the wetland's base
 dressing. Home captures at seed 1234 (canopy fade off) for grassland meadow, birch woodland and
-alpine meadow match the maker's frames in mean colour and darkest and brightest tenth within 0.7
+alpine meadow match the maker's frames in mean color and darkest and brightest tenth within 0.7
 of 255. No saved map was migrated. The pass's accent-edge proposals for G3 are filed in
 `docs/plans/2026-10-11-ground-layers/design.md`.
 Refreshed 2026-10-13 with treecube 3adda15 (the reworked rocks, reviewed over three rounds;
@@ -1273,7 +1273,7 @@ keep the standard shader and carry no new extra. `assets/palette/assets` went fr
 22.90 MB, smaller although the faceted forms carry a real chamfer (the maker counts a faceted
 medium rock at about 310 triangles, was about 90). Home captures at seed 1234 (canopy fade off) for
 alpine meadow, rocky badlands and savanna match the maker's frames
-(`treecube/out/looks/rocks_rework3/new_*.png`) in mean colour and darkest and brightest tenth
+(`treecube/out/looks/rocks_rework3/new_*.png`) in mean color and darkest and brightest tenth
 within 0.001 of 1.0; the placed rocks sit where they did, rotated differently per run, and the
 foliage sways. No code change, no saved map migrated.
 Refreshed 2026-10-16 with treecube 6bc37ea (the burnt forest's lighter charred wood, the user's
@@ -1311,7 +1311,7 @@ vertex layout, but the stemless `Flower_Carpet_*` no longer has it, so
 `WindFoliage.pick_representatives()` now takes the first stemmed flower (a carpet only when there
 is none) for the graphics warm-up. Home captures at seed 1234 (canopy fade off) for grassland
 meadow, savanna, wetland and alpine meadow match the maker's frames
-(`treecube/out/looks/grass_flowers4/new_*.png`) in mean colour within 4.5 of 255 (two within 1.2),
+(`treecube/out/looks/grass_flowers4/new_*.png`) in mean color within 4.5 of 255 (two within 1.2),
 and show the darkest and brightest tenth up to 8 apart; the gap is the maker's, not the
 install's: its round 4 swapped only the `Grass_*` and `Flower_*` GLBs into a worktree with the old
 `palette.json` and old ground maps and the old rocks, so flower drifts, the ground and the rocks
@@ -1372,13 +1372,13 @@ savanna the massed grass now delivers about a third to a half of its palette den
 200 ft map on one thread takes 19.3 s for the savanna and 11.9 s for the grassland (the taiga
 1.0 s), past that test's 15 s regression guard, which was left failing for a decision. Captures
 (treecube `out/looks/ground_ship/install/`, `jobs/ground_install.json` and
-`ground_install_levels.json`): the round 20 look holds against round 20's frames (mean colour
+`ground_install_levels.json`): the round 20 look holds against round 20's frames (mean color
 within 6.5 levels, mostly where the renamed accents moved; birch within 0.2), a level saved by
 main's build reopens with its rows and takes the zones, and a Blender GLB level draws as on
 main.
 Refreshed 2026-10-21 with treecube 0818ee7 (the species merge: four looks the user approved on
 the review board and chose to ship together, "All four", 2026-10-21: the rocky badlands' sword
-rosette (round 12 T3), the flowering bush (C7 with colour L4) in birch woodland and grassland
+rosette (round 12 T3), the flowering bush (C7 with color L4) in birch woodland and grassland
 meadow, the alpine bellflower (round 7), and alpine meadow's magenta carpet turned gold;
 `palette_version` `0818ee7-dirty`, 9 packages, 213 assets, 36 surfaces). The pre-install parity
 (treecube `out/flow/rosette_ship/install_I1_parity.txt`) found the package, biome and surface ids
@@ -1395,17 +1395,17 @@ their committed copies, a minimal sidecar for each of the 12 new GLBs, then the 
 gave each its uid and the three settings and extracted no texture. `git status` checked twice:
 one GLB, `palette.json` and four thumbnails modified, 12 GLBs and their sidecars added; `git lfs
 status` lists the GLBs and JPGs as LFS and `palette.json` and the sidecars as Git. The rosette's
-`keep_colour` does not reach the palette (this section's `keep_colour` field), so
+`keep_color` does not reach the palette (this section's `keep_color` field), so
 `PaletteLibrary` reads it as false; it changes nothing in the badlands, which bind no tuft
-colour. At seed 1234 only
+color. At seed 1234 only
 those four biomes' rows moved (`tests/fixtures/scatter_golden_1234.json` re-pinned: the new
-species' rows, and neighbours' rows in the same biomes: birch's round bushes, a log and the
+species' rows, and neighbors' rows in the same biomes: birch's round bushes, a log and the
 sapling, grassland's round bushes and a medium rock, the badlands' six grass rows; the taiga,
 savanna, temperate forest, wetland and burnt forest digests unchanged). The rosette is sparse:
 none in the golden's 24 m square, 9 plants in an 80 m square at full painted density (about 5 %
-of its 0.0264 per square metre). `test_scatter_generator_calibration.gd` measures it delivering
+of its 0.0264 per square meter). `test_scatter_generator_calibration.gd` measures it delivering
 0.047 of that density, under its floor of 0.091 (0.55 of the plan's packing cap, 0.165: the
-clump of 0.075 parents per square metre, 0.9 m radius and children 1.2 m apart cannot hold the
+clump of 0.075 parents per square meter, 0.9 m radius and children 1.2 m apart cannot hold the
 density, and five avoid relations thin it further). The user kept that sparse look over a denser
 badlands ("Keep as approved", 2026-10-21), so the test pins the rosette's ratio at 0.047 with the
 grass masses' 15 percent, until treecube states the density the rosette delivers. Bench check
@@ -1419,9 +1419,9 @@ user on the review board, item `rosette-density`: "Install it"; `palette_version
 213 assets, 36 surfaces). Only `palette.json` was copied: every GLB and surface map is
 byte-identical, the nine re-rendered thumbnails differ only by render noise and stay at their
 committed copies, and the one rule change is the sword rosette's: no clump, `density_per_m2`
-0.0264 to 0.001344 and `min_spacing_m` 1.2 to 0.8. The plan had modelled the old rule correctly
+0.0264 to 0.001344 and `min_spacing_m` 1.2 to 0.8. The plan had modeled the old rule correctly
 (treecube `out/flow/rosette-density/handoff.md`: parents 1.008 of their target, clump membership
-0.116 against 0.118 modelled, the five avoids keeping 0.039 against 0.035): it asked for a density
+0.116 against 0.118 modeled, the five avoids keeping 0.039 against 0.035): it asked for a density
 no field at 1.2 m spacing could pack. Placed singly at random, the rosette now delivers 1.03 of its
 target over 12 seeds (8.9 per 80 m square against 9.4 before), so the calibration test's pin is
 gone and it sits in the random band. At seed 1234 only the badlands' six grass rows moved (the
@@ -1433,7 +1433,7 @@ packages, 216 assets, 36 surfaces). The pre-install parity (treecube
 unchanged and three asset records added, none removed or changed:
 `wetland_riparian_summer_s1/Bromeliad_summer_24..26`. The wetland's species list gains `bromeliad`
 between `log` and `reeds` (kind grass, small, random, density 0.034425, spacing 0.8 m, avoiding
-willow by 4.1 m, poplar 2.1, palm_short 2.4 and bush 1.5 with a 0.5 m transition, `keep_colour`,
+willow by 4.1 m, poplar 2.1, palm_short 2.4 and bush 1.5 with a 0.5 m transition, `keep_color`,
 and `avoid_bare` 0.01, the field above); four wetland densities differ in the last bit only. Every
 other GLB, every burnt forest file, `ash`, `dirt`, `dirt_peat` and every surface map are
 byte-identical. Install: `build_palette.py --no-build --install`, the tracked sidecars restored by
@@ -1563,7 +1563,7 @@ and the back locks that fall to the nape) and `bun` (the bun and its tie), and
   (`LeftIndexProximal`, `LeftIndexIntermediate`) and a two-bone block that carries the
   middle, ring and little fingers together under the middle finger's names
   (`LeftMiddleProximal`, `LeftMiddleIntermediate`); the profile's distal, ring and little
-  bones are not used. The `Right` mirrors of all of them. Metres, +Z up in Blender as
+  bones are not used. The `Right` mirrors of all of them. Meters, +Z up in Blender as
   everywhere in this doc; the rest pose is an A-pose (arms about 45 degrees down, palms
   toward the thighs, thumbs forward), the figure standing on the origin facing -Y in
   Blender (+Z in glTF; with no token rotation tt-sim's play camera sees its left side).
@@ -1616,7 +1616,7 @@ and the back locks that fall to the nape) and `bun` (the bun and its tie), and
   follow the rule above with flexion swinging the tail forward. The producer solves every
   chain bone's rotation per stance (figurine `drape.py`: each bone hangs under gravity in
   the world from its posed parent, a stance may sweep a group toward a direction or flare
-  it, and each bone turns the least that keeps it and the cloth between neighbouring
+  it, and each bone turns the least that keeps it and the cloth between neighboring
   chains, at the cloth's own offset outside the chains, clear of the body at the heavy
   proportion corners; since card B2b the acceptance poses are draped too) and bakes it
   into the clips, so the consumer plays chain bones like any other bone.
@@ -1756,7 +1756,7 @@ and the back locks that fall to the nape) and `bun` (the bun and its tie), and
 
   The attribute keys' weights are signed: the consumer sets the blend shape to the
   piecewise-linear value as given, negative included (Godot's `set_blend_shape_value`
-  takes any float). The default of every control is 0.5, the modelled body; any
+  takes any float). The default of every control is 0.5, the modeled body; any
   combination of the five attributes is valid and the producer checks every stance at
   each attribute's two ends and a set of combinations. Names are the attributes, never a
   gender (figurine `docs/design.md`). An old recipe without the attribute controls is the
@@ -1803,44 +1803,44 @@ and the back locks that fall to the nape) and `bun` (the bun and its tie), and
 - Two UV sets, because Godot reads two (`UV`, `UV2`): `TEXCOORD_0` is palette space and
   `TEXCOORD_1` is detail space (below).
 
-### Colour: the gradient palette (TEXCOORD_0)
+### Color: the gradient palette (TEXCOORD_0)
 
-Colour and most of the shading come from one small palette texture per figure, the
+Color and most of the shading come from one small palette texture per figure, the
 gradient-strip technique (reference: a low-poly character textured entirely from a 64 x 64
 sheet of vertical gradients, `figurine/docs/design.md` "Style"). The palette has one
-column per colour slot, in this fixed order: `skin`, `hair`, `eyes`, `primary`,
+column per color slot, in this fixed order: `skin`, `hair`, `eyes`, `primary`,
 `secondary`, `accent`, `leather`, `metal`. Each column is a vertical gradient from the
-slot's shadow colour at v = 0 through its base colour to its highlight at v = 1 (a hue
-shift along the way, never toward grey).
+slot's shadow color at v = 0 through its base color to its highlight at v = 1 (a hue
+shift along the way, never toward gray).
 
-- A part's `TEXCOORD_0` u selects the slot (column centre `(slot + 0.5) / 8`) and v places
+- A part's `TEXCOORD_0` u selects the slot (column center `(slot + 0.5) / 8`) and v places
   each vertex along that slot's gradient. The producer paints shading by v: lighter on
   forms that face up and out, darker in folds, under the chin and toward the inside of a
   limb; hair runs from a deep root to light tips along each lock. So the shading is
   authored per vertex and interpolated, which is what makes a low mesh read soft and
   painted rather than blocky.
-- The consumer builds the palette per figure from the recipe's colour picks (each pick a
-  colour-set triple), 8 x 64 texels, with no filtering across columns. Recolouring an
+- The consumer builds the palette per figure from the recipe's color picks (each pick a
+  color-set triple), 8 x 64 texels, with no filtering across columns. Recoloring an
   avatar is regenerating this texture; no part carries a mask. Each column interpolates
   in sRGB, shadow to base over the lower half and base to highlight over the upper half,
   each half eased by smoothstep (`kit.json` `palette.interpolation`
   `srgb_smoothstep_halves`); v = 0 is the bottom row (the PNG's last row). The reference
   implementation is `figurine/figurine/palette.py` `build_palette`.
-- Hard colour boundaries inside a part (a cuff, a stripe, a collar) are edges in the mesh,
+- Hard color boundaries inside a part (a cuff, a stripe, a collar) are edges in the mesh,
   with the faces on either side mapped to different columns.
 
 ### Detail: the painted overlay (TEXCOORD_1)
 
 Each part may embed one `detail` texture (sRGB RGBA), painted by figurine with paintkit's
-primitives and mapped by `TEXCOORD_1`. It is composited over the palette colour by its
+primitives and mapped by `TEXCOORD_1`. It is composited over the palette color by its
 alpha and carries what a gradient cannot: ink lines (fold lines, hems, finger
 separations, trim edges, lash lines), ornaments, patterns, buttons and buckles, and the
 hair's sheen as a band of notched, triangular highlights (Crashsune's signature). Detail
-is fixed colour and is not recoloured; a pattern that must follow the outfit colour is
+is fixed color and is not recolored; a pattern that must follow the outfit color is
 built from mesh faces in the palette instead. A part with no detail texture omits
 `TEXCOORD_1`. In the GLB the detail texture is the material's `baseColorTexture` with
 `texCoord: 1`, and figurine extras sit on the mesh node. Godot may switch on
-vertex-colour-as-albedo because `COLOR_0` is present; the consumer replaces the imported
+vertex-color-as-albedo because `COLOR_0` is present; the consumer replaces the imported
 material with its figure shader, so this does not matter.
 
 Resolution: 512 x 512 for the body and head (at 256 the body's ink smeared into
@@ -1865,11 +1865,11 @@ compose wherever face space falls inside 0 to 1.
 `row_order` (eyes, brows, mouths, marks; top row first), named in `names`; marks cell 0 is
 "none". A cell's RGB is the painted feature and its alpha the coverage. `face_mask.png`
 has the same layout: R is the `eyes` weight and G the `hair` weight (`mask_channels`), B
-unused. Where a mask channel is above 0 the sheet's RGB is a grey value study, and that
-value (the stored 8-bit number over 255, not linearised) is the palette v: the shader
-mixes palette(slot, v = sheet.r) in by the mask weight. So irises take the eye colour and
-brows the hair colour, with their shading painted in; pupils, sclera, ink, highlights and
-blush are fixed colour. Composition order: marks, mouth, eyes, brows. A recipe picks one
+unused. Where a mask channel is above 0 the sheet's RGB is a gray value study, and that
+value (the stored 8-bit number over 255, not linearized) is the palette v: the shader
+mixes palette(slot, v = sheet.r) in by the mask weight. So irises take the eye color and
+brows the hair color, with their shading painted in; pupils, sclera, ink, highlights and
+blush are fixed color. Composition order: marks, mouth, eyes, brows. A recipe picks one
 cell per kind, so expression lives in the sheet, and a blink later is a cell swap. The
 CPU reference is `figurine/figurine/faces.py` `compose_face`.
 
@@ -1886,7 +1886,7 @@ CPU reference is `figurine/figurine/faces.py` `compose_face`.
   ],
   "face_sheet": {"png": "faces/face_sheet.png", "cell_px": 128,
                  "rows": {"eyes": 8, "brows": 6, "mouths": 8, "marks": 4}},
-  "colour_sets": {
+  "color_sets": {
     "skin": [["#f2c9a0", "#d9907a", "#fff0dc"]],
     "hair": [], "eyes": [], "cloth": [], "leather": [], "metal": []
   },
@@ -1909,11 +1909,11 @@ and per part `regions` (for the body), `detail` (whether it has an overlay) and
 consumer reading an older kit without it applies the table in "Layout"), `hair_mode` on
 hat parts and `regions` and `hat_trim` on hair parts. In `face_sheet`: `mask`,
 `mask_channels`, `columns`, `row_order`, `names`. Proportions give `length` and `girth`
-ranges per bone, each centred on 1.0; factors from several controls multiply.
+ranges per bone, each centered on 1.0; factors from several controls multiply.
 
-A colour is a triple (base, shadow, highlight), authored in sets so that every pick is
-harmonious; there is no free colour picker. `hides` names body regions a part covers
-(the next section). Proportion controls are normalised 0 to 1 and map linearly onto
+A color is a triple (base, shadow, highlight), authored in sets so that every pick is
+harmonious; there is no free color picker. `hides` names body regions a part covers
+(the next section). Proportion controls are normalized 0 to 1 and map linearly onto
 each listed bone's range (a `Left` bone implies its `Right` mirror); a control with no
 bones (`frame`, `hips`, `chest`, `waist`) drives a shape key alone.
 
@@ -1931,11 +1931,11 @@ the neckline, the tee), `neck` (never hidden), `upper_arm_l`, `forearm_l`, `hand
 so nothing pokes through a garment.
 
 The one-ring buffer: a hidden region keeps a ring of faces at each boundary where a
-neighbouring region still shows, so a garment's opening never shows a hollow edge. The
+neighboring region still shows, so a garment's opening never shows a hollow edge. The
 body's entry carries `region_rings`: per region, `runs`, its faces grouped by ring band
 as `[start, count]` pairs in the primitive's triangle order (consecutive from 0), and
-`keep`, a list of `[run, [neighbour regions]]`: that run stays visible while the region
-is hidden if any of the named neighbours is visible (`head` is always visible). For
+`keep`, a list of `[run, [neighbor regions]]`: that run stays visible while the region
+is hidden if any of the named neighbors is visible (`head` is always visible). For
 example `upper_arm_l` keeps its first run (the armhole band) while `torso` shows and its
 last run while `forearm_l` shows; `torso` also keeps its two armhole runs while either
 upper arm shows. The consumer builds the hidden mesh by filtering each primitive's
@@ -1948,7 +1948,7 @@ first kit's garments, which cover their regions' boundaries.
 ```json
 {"format": 1, "kit_version": "...",
  "parts": {"body": "body_a", "head": "head_round", "hair": "hair_bun", "top": "top_tee"},
- "colours": {"skin": 3, "hair": 7, "eyes": 2, "primary": 11, "secondary": 4, "accent": 0},
+ "colors": {"skin": 3, "hair": 7, "eyes": 2, "primary": 11, "secondary": 4, "accent": 0},
  "face": {"eyes": 2, "brows": 1, "mouths": 0, "marks": 1},
  "proportions": {"height": 0.6, "build": 0.4, "head": 0.5,
                  "frame": 0.5, "shoulders": 0.7, "hips": 0.3, "chest": 0.5, "waist": 0.6},
@@ -1956,14 +1956,14 @@ first kit's garments, which cover their regions' boundaries.
 ```
 
 The five body attributes (`frame`, `shoulders`, `hips`, `chest`, `waist`; the
-body-template card) are proportion controls like the others: 0 to 1, 0.5 the modelled
+body-template card) are proportion controls like the others: 0 to 1, 0.5 the modeled
 body, each driving its shape key (and `shoulders` the clavicle length); a recipe that
 omits them (every recipe before the card) gets 0.5. The builder shows them as
 attribute-named sliders ("Frame: Slender to Broad", "Shoulders: Narrow to Broad",
 "Hips: Narrow to Wide", "Chest: Flat to Full", "Waist: Straight to Defined") and
 Surprise me draws each independently.
 
-Colours index into `colour_sets` (`primary`, `secondary` and `accent` index `cloth`). A
+Colors index into `color_sets` (`primary`, `secondary` and `accent` index `cloth`). A
 recipe naming a part or cell the local kit does not have falls back to that slot's first
 entry and logs it, so an older client still shows a figure; an optional slot (`hat`,
 `cloak`, `gear`) is the exception and falls back to none. A recipe may omit an optional
@@ -1980,7 +1980,7 @@ because they constrain the producer:
   is about 0.1 ms against 1.3-1.9 ms to bake. Mobile and Compatibility are unmeasured.
 - Godot skins VERTEX, NORMAL and TANGENT before `vertex()`.
 - Lighting follows the world (the world-lighting pass, 2026-10-07): four fifths of each
-  colour are lit like the terrain (the environment's ambient, sky or colour, plus a soft
+  color are lit like the terrain (the environment's ambient, sky or color, plus a soft
   wrapped sun and lamp term) and a fifth shows as painted, the face half and half. The
   painted share is tinted by the environment's ambient through a global shader value, and
   shade under trees comes from a per-figure value from one ray toward the sun (the sun's
@@ -2035,11 +2035,11 @@ are read as they are for any map.
 GLB's JSON chunk, so a 50 MB map is checked in milliseconds):
 
 - file and size in MB;
-- the footprint in metres and feet (X by Z) and the floor height, from each mesh's
+- the footprint in meters and feet (X by Z) and the floor height, from each mesh's
   POSITION accessor `min`/`max` carried through the node transforms. The instance-source
   nodes named in `tt_scatter_instances` are left out: tt-sim frees them on load, and
   Blender may have left them anywhere;
-- what the extras hold: ambient light, background colour, scatter species and instance
+- what the extras hold: ambient light, background color, scatter species and instance
   counts, and any keys tt-sim does not read;
 - mesh, collision (section 3 suffixes), `-water`, light and image counts.
 
@@ -2047,7 +2047,7 @@ GLB's JSON chunk, so a 50 MB map is checked in milliseconds):
 
 | Warning | When | Why |
 |---------|------|-----|
-| units | the longer side is under 3 m or over 1,000 m | section 2: 1 unit = 1 m; a centimetre export is 100x off |
+| units | the longer side is under 3 m or over 1,000 m | section 2: 1 unit = 1 m; a centimeter export is 100x off |
 | floor | the lowest point is more than 0.5 m above Y = 0, or the whole map is below it, or the lowest point is deeper than 10 m | section 2: floors sit at Y = 0, where the table grid is; a carved pond or river bed below 0 is normal and does not warn |
 | streaming budget | the file is over 32 MB | every joining player downloads it once, one peer at a time at about 1 MB/s compressed (`docs/NETWORKING.md`; a 20.5 MB map took about 13 s per peer) |
 | no ground | no mesh has bounds | nothing to stand tokens on |
@@ -2120,12 +2120,12 @@ NOT exported as GLBs: a structure is a recipe plus inputs that every peer rebuil
   default footprint into the index entry as `default_size_m`, because the reader refuses a node
   param holding a table.
 - **Inputs tt-sim supplies** (`ProcgenStructureInputs`): `guide` a closed polygon in map XZ
-  metres (3 to 24 points, simple, edge 0 is the front and carries the door, winding as
+  meters (3 to 24 points, simple, edge 0 is the front and carries the door, winding as
   `ProcgenGuide.plan_area` defines), `params` (only values that differ from the defaults),
   `env` the map's ground, `seed_value` an integer stored with the structure (never derived from
   a Variant `hash`).
 - **Outputs tt-sim reads** (`evaluate_structure(..., with_layout)`): surfaces of kind `stone`,
-  `masonry` (UVs in metres, textured form) and `wood`; per-vertex provenance `tags` into
+  `masonry` (UVs in meters, textured form) and `wood`; per-vertex provenance `tags` into
   `tag_table` (node id, then slot path); `collision` faces, `top`, `openings` and the final layout
   (volumes, openings with slot provenance). Triangle winding clockwise, meshes closed (the
   `ProcgenMeshCheck` rule). Material roles are derived from the node type of a tag's node:
@@ -2134,15 +2134,15 @@ NOT exported as GLBs: a structure is a recipe plus inputs that every peer rebuil
   `plaster`, `adobe`, `brick`, `log`, `boards`, roofs `tile`, `slate`, `shingle`, `thatch`, `turf`
   (and an `adobe` flat roof), besides the three above; a roof surface is its own material role only
   for a roofing kind (`wood`, `tile`, `slate`, `shingle`, `thatch`, `turf`), any other kind on a roof
-  node (a plaster gable end) is a wall. A style's colour hints are three string params of the Output
+  node (a plaster gable end) is a wall. A style's color hints are three string params of the Output
   node, `palette_wall`, `palette_roof`, `palette_accent` (comma separated hex), which tt-sim bakes
-  into vertex colours (`StructurePaint`); a host that knows neither falls back to the nearest old kind.
+  into vertex colors (`StructurePaint`); a host that knows neither falls back to the nearest old kind.
   The toon styles add the surface kind `trim` (the accent tone, from `palette_accent`: eave and floor
   bands, door frames, porch posts, sign rims, domes with `roof_role: trim`; whatever its node role it
-  is drawn as a wall in the accent colour, falling back to wood, then stone) and the Roof Cap node
+  is drawn as a wall in the accent color, falling back to wood, then stone) and the Roof Cap node
   (`roof_cap`, pieces tagged `cap/...`: `cap/dome` and `cap/cone` are roof, `cap/inner` wall,
   `cap/glass` an opening, the rest trim). A palette list is kept whole in the recipe and each lot
-  draws one tone of it by its seed; toon colours are never desaturated (docs/systems/structures.md
+  draws one tone of it by its seed; toon colors are never desaturated (docs/systems/structures.md
   "Toon styles").
 - **Library (built, card S3).** `structures/index.json` (format `ttsim-structures` 1),
   `structures/<id>.structure.json`, `thumbnails/structures/<id>.jpg`; core adds `structures/pins.txt`
@@ -2152,7 +2152,7 @@ NOT exported as GLBs: a structure is a recipe plus inputs that every peer rebuil
   entry: `id` (`[a-z][a-z0-9_]*`, at most 48, no `__`), `name`, `family`, `variant`, `tags`, `file` (the
   id's own path), `default_size_m`, `min_side_m`, `max_side_m`, `max_area_m2` (the default fits them),
   `plans` (`rect` `l` `t` `u` `round`), `sides` (a round entry's corner count, 3 to 24; it used to ride in a
-  `sides:<n>` tag, which a reader still honours when there is no key), `expose` (names of the recipe's
+  `sides:<n>` tag, which a reader still honors when there is no key), `expose` (names of the recipe's
   interface the UI may show), `textured` (the recipe declares `textured`), `thumb`. The key lists,
   the plans and the `sides` rules live once, in procgen's `ProcgenStructureIndex`, which tt-sim's
   `LibraryContracts` and plantgen's validator both read. Caps, all warnings that leave out the one structure: 128
@@ -2168,7 +2168,7 @@ NOT exported as GLBs: a structure is a recipe plus inputs that every peer rebuil
 - **Map (built).** `structures.json` in `map.ttmap`: `{"version": 1, "structures": [{id,
   recipe: "<library>:<id>", footprint, seed, params, style}]}`. `id` 1..255 and unique; at most
   128 structures and 1 MB; `recipe` a `LibraryIds` reference (library id, structure id
-  `[a-z][a-z0-9_]*` without `__`); `footprint` 3 to 24 `[x, z]` points in map metres, finite, on
+  `[a-z][a-z0-9_]*` without `__`); `footprint` 3 to 24 `[x, z]` points in map meters, finite, on
   the map, at most 64 m across, edge 0 the front, and accepted by `ProcgenPlan.problems()` (simple,
   wound positively, sides at least 0.5 m, corners at least 15 degrees, at least 2 m2); `seed` a whole number 0..1e9; `params` at most 16 entries, each a bool or a
   finite number within 1e6 rounded to 0.01; `style` a short string. Footprint points are float32
@@ -2205,7 +2205,7 @@ NOT exported as GLBs: a structure is a recipe plus inputs that every peer rebuil
   own material only where the surface is planks), trim (`facade_trim`, `cornice`, `quoins`), chimney
   (`roof_furniture`), opening (`glazing`: procgen's glazing node puts a recessed pane in every
   window and a leaf in every door, surface kind `glass`, tags `<glazing id>/<opening path>/pane` or
-  `/leaf`, flat vertex colours; the recipes' walls are hollow, so tt-sim draws no quads of its own).
+  `/leaf`, flat vertex colors; the recipes' walls are hollow, so tt-sim draws no quads of its own).
   Windows are dressed by default (card eyewindows, 2026-11-02): a painted frame (two jambs and a
   head, tags `<glazing id>/<opening path>/frame/jamb0`, `/jamb1`, `/head`), a sill (`/sill`) and a
   cross of bars (`/muntin`), surface kind `wood`, 30 triangles with hidden faces dropped, plus 2 to
@@ -2220,7 +2220,7 @@ NOT exported as GLBs: a structure is a recipe plus inputs that every peer rebuil
   older procgen) stays an opening, so no digest moves at the old pin.
   Window shutters (card streetprops, 2026-11-03, procgen `ProcgenTrimShutters`): a painted louvred
   leaf in the building's shutter paint (a base panel, two stiles and 4 to 8 slats, surface kind
-  `wood`, flat vertex colours, 56 to 88 triangles a shutter), tags `<trim id>/<opening path>/shutter0`
+  `wood`, flat vertex colors, 56 to 88 triangles a shutter), tags `<trim id>/<opening path>/shutter0`
   and `/shutter1`. A `facade_trim` path with a `shutter` segment is the door role (`role_of_slot`),
   so a shutter is drawn lit with its own paint like a door leaf, never as the textured planks.
   A plank wall (`building_timber`, kind `wood` in the wall role) draws broad painted boards with seams
@@ -2238,7 +2238,7 @@ declares where snow lies on it as manner records in `PlantGeometry.manner`, besi
 read by no digest, mesh or GLB. A host that lays snow builds ONE snow body per asset from them
 (tt-sim: the builder in `PainterMannerSnow` / `painter/snow/`); every face no record covers gets
 the painted snow law alone, with no body. All points are in the structure's own frame (the
-geometry's, as its vertices), metres, y up. Every record has `id` (a provenance path, stamped like
+geometry's, as its vertices), meters, y up. Every record has `id` (a provenance path, stamped like
 the tags: `roof_round_3/cone`), `kind`, `material` (the surface kind), `slot`, and after the
 evaluation `wander` and `accent`. Records of the kinds below own no triangles: their id is in no
 tag_table. Without the manner data none is made and the mesh is the same either way.
@@ -2256,14 +2256,14 @@ tag_table. Without the manner data none is made and the mesh is the same either 
   `wall_y`, `wall_apothem`, `rise` and `power` (the top face's height at scale s of the walls'
   ring is `wall_y + rise * (1 - s^power)`: 1 a straight cone, over 1 a dome, under 1 a bell),
   `cap` (the flat top's share, 0 for a point), `overhang`, `thickness`, `fringe` (thatch teeth
-  below the eave, metres), `shape`, `up` (the mean facet normal's y), and `edges` (the ring's
+  below the eave, meters), `shape`, `up` (the mean facet normal's y), and `edges` (the ring's
   sides, kind `eave`). A spire (`up` under 0.5), a ring roof, a round slab and a broken ruin roof
   declare none.
 - **Coping line** (`coping_line`; the Stone Wall node and a street's stone yard walls; a
   building's walls declare none, their coping is under the eave): one per wall run, split where a
   ruin leaves a gap over 0.12 m or a step over 0.15 m (ids `<path>/coping_line/run<k>`, then
   `_1`, `_2`). `points` (the middle of the coping's top face at each slab's two ends, in run order:
-  a modelled wall on a slope steps, a textured wall's slabs ramp), `u` (the run's direction),
+  a modeled wall on a slope steps, a textured wall's slabs ramp), `u` (the run's direction),
   `width` (across the coping, thickness times 1.1), `height` (the slab's own), `length`, `edges`
   (the legs, kind `ridge`).
 - **Pad** (`pad`; props through `ProcgenPropParts.pad`, every level top at least 0.09 m across
@@ -2272,7 +2272,7 @@ tag_table. Without the manner data none is made and the mesh is the same either 
   none), hay bales, the woodpile's chopping block, an open well's curb, a stone trough's rim, the
   stone and cross shrines' plinths, slabs and arms, gate post caps, the skep bench, a flat bollard
   head, the cube litter bin's lid, the phone box's roof steps, the barrel bus shelter's crown,
-  planter rims and the parked car's roof): a level top, `shape` `rect` or `disc`, `centre` (the top
+  planter rims and the parked car's roof): a level top, `shape` `rect` or `disc`, `center` (the top
   face's middle), `origin` (its minimum corner in u, v), `u`, `v` (level unit axes), `n` (up),
   `u_len`, `v_len`, for a disc `radius`, and optionally `hole` (u, v across, about the same middle;
   a disc's `hole.x` its inner diameter): an opening the snow leaves bare, so the top is a ring (the

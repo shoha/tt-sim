@@ -128,7 +128,7 @@ const TUFT_LIGHT := ["light_field_knee", "light_field_cap", "light_field_sat_cap
 const STAMP_NAMES := [
 	"mass_shade", "mass_shade_size", "mass_shade_push", "mass_lift", "mass_lift_size", "mass_lift_push"
 ]
-## Grey, the reference of a texture with no opaque texel (as the probe's).
+## Gray, the reference of a texture with no opaque texel (as the probe's).
 const NO_REF := Color(0.18, 0.18, 0.18)
 ## Texels sampled per row when a mean is measured (the texture's width over this, at least 1).
 const MEAN_SAMPLES := 128
@@ -137,8 +137,8 @@ static var _refs: Dictionary = {}
 static var _tuft_refs: Dictionary = {}
 
 
-## Every contract key of `look` under its round 20 name (zone_color_0 .. 3 for the colours; a
-## look of three colours repeats the third), values as in the look (floats, arrays, names). {}
+## Every contract key of `look` under its round 20 name (zone_color_0 .. 3 for the colors; a
+## look of three colors repeats the third), values as in the look (floats, arrays, names). {}
 ## for no look.
 static func uniforms(look: Dictionary) -> Dictionary:
 	if look.is_empty():
@@ -156,7 +156,7 @@ static func uniforms(look: Dictionary) -> Dictionary:
 
 
 ## The bake material's uniforms for `look` with light reference `ref` (linear), the seed offset
-## `seed_m` (GroundZones.seed_offset) and the bake rect (map-frame XZ origin, size in metres).
+## `seed_m` (GroundZones.seed_offset) and the bake rect (map-frame XZ origin, size in meters).
 static func bake_params(look: Dictionary, ref: Color, seed_m: Vector2, rect: Vector4) -> Dictionary:
 	var named := uniforms(look)
 	var out := {
@@ -200,7 +200,7 @@ static func tuft_params(
 ## merged look ({} or absent: none); `layer_of` maps a surface name to its layer (-1 none). Each
 ## looked biome takes the next free slot, up to SLOTS ("dropped" lists the rest). Returns
 ## {"biomes": slot -> biome id, "row_slots": ROW_SLOTS ints, "layer_slots": LAYER_SLOTS ints
-## (the slot whose zones colour the layer: zones.layers when set, else the row's ground, first
+## (the slot whose zones color the layer: zones.layers when set, else the row's ground, first
 ## slot wins), "rim_layers": SLOTS * 4 ints, "dropped"}. Pure.
 static func plan(rows: Array, looks: Dictionary, layer_of: Callable) -> Dictionary:
 	var biomes := PackedStringArray()
@@ -330,7 +330,7 @@ static func ref_linear(surface: String, root: String = PaletteLibrary.DEFAULT_RO
 	return ref
 
 
-## The mean linear colour of a grass texture's opaque texels (alpha over 0.5), the reference a
+## The mean linear color of a grass texture's opaque texels (alpha over 0.5), the reference a
 ## tuft's luminance is measured against (zone_tuft_ref). NO_REF when there is none. Cached.
 static func opaque_mean_linear(tex: Texture2D) -> Color:
 	if tex == null:
@@ -369,14 +369,14 @@ static func _mean_linear(tex: Texture2D, opaque: bool) -> Color:
 	return Color(sum.x, sum.y, sum.z)
 
 
-## Colour `c` as round 20's GPU got it on a spatial material. The probe set the ground's and the
+## Color `c` as round 20's GPU got it on a spatial material. The probe set the ground's and the
 ## grass's light reference, the grass's tuft reference and the accent tint as a Color, and Godot
 ## converts a Color set on a spatial shader's plain vec3 from sRGB to linear (a canvas shader,
 ## the bake, takes it as is; measured 2026-10-15, ground ship card 3c: a Color of 0.2711, 0.3928,
 ## 0.0485 drew 88, 129, 14 on an unshaded quad, the same Vector3 178, 202, 78). The approved look
 ## was tuned on those converted values (grassland's brush mean, 3.2, is about its ground's
 ## luminance over the converted reference, 3.3; over the raw one it is about 1), so those four
-## take the same conversion here; the bake's values and the rim colour (set as a plain vector)
+## take the same conversion here; the bake's values and the rim color (set as a plain vector)
 ## reach the GPU raw.
 static func as_r20_spatial(c: Color) -> Vector3:
 	var lin := c.srgb_to_linear()

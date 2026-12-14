@@ -1,7 +1,7 @@
 class_name SkyPane
 extends LevelEditPane
 
-## Sky preset, background, ambient and fog, with fog colour and fog shape
+## Sky preset, background, ambient and fog, with fog color and fog shape
 ## under Advanced. Environment fields live on the shared EnvironmentEditModel;
 ## this pane is the one that writes preset + overrides into the state on
 ## Save. Sky tiles show a thumbnail; a preview strip and caption under them
@@ -33,7 +33,7 @@ const PREVIEW_HEIGHT := 70
 ## 68 tall, not 72: at the 1280x720 window the three rows at 72 left the card 8 px short of room
 ## for its look foot, and the pane scrolled under Show values.
 const SKY_TILE_SIZE := Vector2(52, 68)
-const CAPTION_NONE := "No sky: background colour only"
+const CAPTION_NONE := "No sky: background color only"
 const CAPTION_MAP := "The map's own sky"
 const SKY_FIELD := "Sky picture"
 
@@ -171,7 +171,7 @@ func _build() -> void:
 	_ambient_row.reset_requested.connect(_on_reset_requested.bind(AMBIENT_KEYS))
 
 	_fog_color_row = _add_row(
-		"Fog colour", 0.0, 1.0, 1.0, 0.0, {"show_slider": false, "show_color": true, "parent": body}
+		"Fog color", 0.0, 1.0, 1.0, 0.0, {"show_slider": false, "show_color": true, "parent": body}
 	)
 	_fog_color_row.color_changed.connect(_on_override_color.bind("fog_light_color"))
 	_fog_color_row.reset_requested.connect(_on_reset_requested.bind(["fog_light_color"]))

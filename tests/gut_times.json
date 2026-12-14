@@ -74,7 +74,7 @@
 	"res://tests/unit/test_library_transfer.gd": 1.8,
 	"res://tests/unit/test_library_transfer_flow.gd": 5.2,
 	"res://tests/unit/test_library_transfer_install.gd": 5.0,
-	"res://tests/unit/test_licences_panel.gd": 1.5,
+	"res://tests/unit/test_licenses_panel.gd": 1.5,
 	"res://tests/unit/test_live_edit_codec.gd": 1.9,
 	"res://tests/unit/test_live_edits_table.gd": 8.0,
 	"res://tests/unit/test_live_map_edits.gd": 34.7,

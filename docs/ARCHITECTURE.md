@@ -298,7 +298,7 @@ and the shelf rows' Save into map and Discard changes. The table of transitions 
 [NETWORKING.md](NETWORKING.md#sessions-the-room-and-the-table).
 
 Root is the state machine and the wiring; three helpers, each a child Root sets up once in
-`_ready()`, carry the flows (split out of `root.gd` on 2026-10-10, behaviour unchanged):
+`_ready()`, carry the flows (split out of `root.gd` on 2026-10-10, behavior unchanged):
 
 | Helper | File | What it owns |
 |--------|------|--------------|
@@ -372,7 +372,7 @@ level), a level card's **Edit map** (`LevelCard.ACTION_EDIT_MAP` ->
 Editor's **Build map in game** (`LevelEditor.build_map_requested` ->
 `AppMenuController.build_map_requested`, refused while a chosen map file is not yet saved
 into the level folder). A level with a map opens at once; one without shows
-`NewMapDialog`, and cancelling it changes nothing. `_begin_authoring()` closes the Level
+`NewMapDialog`, and canceling it changes nothing. `_begin_authoring()` closes the Level
 Editor overlay and `change_state(State.AUTHORING)`.
 
 **Enter.** `_enter_authoring_state()` instantiates `GameMap` and an `AuthoringController`,
@@ -396,7 +396,7 @@ Valley (the default with a biome), Hilltop, Terraces, Lakeshore and Gorge
 (`StartingLandform`, `utils/starting_landform.gd`, which holds the kinds, the seeded frame
 and the shared steps; the recipes in `LandformRecipes`, `LandformHilltop`,
 `LandformTerraces`, `LandformLakeshore` and `LandformGorge`). Each writes heights, carved
-water, a crossing where the seed draws one and the stage the glade is centred on, through
+water, a crossing where the seed draws one and the stage the glade is centered on, through
 the same pure functions the Sculpt, Water and Bridge tools use, and the seed draws each
 feature from a small palette so no two maps carry the same set. `NewMap.from_spec` applies
 the recipe before the cover is painted and before the controller opens the map (under the
@@ -440,9 +440,9 @@ The loader runs with `separate_props = true` (scatter in `AuthoredScatter`, prop
 zoom-out limit becomes
 `max(20, GameMap.fit_zoom_for_extent(extent, 12 m) * 1.08)` (52.4 for a 200 ft map at
 16:9), pan bounds come from the document extent (`GameMap.set_map_bounds`; zoomed out past
-`CameraController.RECENTRE_START` (0.6) of the size at which those bounds fit, the pan range
-narrows onto the map centre, reaching it at the fit size, so a full zoom-out frames the whole
-map wherever zoom-toward-cursor was heading; `recentre_weight()`), and every frame
+`CameraController.RECENTER_START` (0.6) of the size at which those bounds fit, the pan range
+narrows onto the map center, reaching it at the fit size, so a full zoom-out frames the whole
+map wherever zoom-toward-cursor was heading; `recenter_weight()`), and every frame
 `LevelEnvironmentManager.fit_shadow_distance_to_view()` keeps the sun's shadows reaching the
 map's far corner (above the fixed 100 m only when zoomed out past 20).
 
@@ -486,7 +486,7 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   stroke with a 4 m brush: about 5 KB; the scenario session averaged 11 KB per stroke); undo
   and redo put one side back and refresh exactly its rectangle. A stroke that changes nothing
   leaves no entry and no trace (a biome it added and masks it allocated are dropped).
-  Cancelling (RMB) reverts the blocks. Props (`PropRows`, rows in `AuthoredProps`) record the
+  Canceling (RMB) reverts the blocks. Props (`PropRows`, rows in `AuthoredProps`) record the
   one 10 m cell a gesture changed, before and after: a placement plus its turn is one entry,
   consecutive Shift+wheel notches on one prop are one entry (committed 0.6 s after the last).
   Placed props are bedded with `DragPlaceController.raycast_terrain_down`, oriented like
@@ -497,7 +497,7 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   `stroke_dab()` (or `height_dab()`), `flush()` once per frame, `end_stroke()` /
   `cancel_stroke()`; `can_sculpt()` is false on a dressed GLB (its ground is the GLB's).
   `HeightBrush` holds the pure rules: raise / lower add `raise_speed(radius)` (0.1 m/s per
-  metre of radius, so a hill keeps its proportions at any brush size) x falloff x exposure;
+  meter of radius, so a hill keeps its proportions at any brush size) x falloff x exposure;
   smooth and flatten approach their goal by `MaskBrush.amount()` (smooth toward a box mean
   over a window 35 % of the radius, `box_mean`); tiers build a shape (`tier_goal`, below);
   results clamp to +-`MapDocument.MAX_ABS_HEIGHT_M`. `HeightStroke` mirrors
@@ -563,7 +563,7 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   Tier `AuthoringEditor.tier_target(point, radius, down)`, which reads the press height and
   picks a whole tier with `HeightBrush.tier_target_level` (from flat ground or between tiers
   the next tier up, Ctrl the one below; from a tier top that tier when
-  `HeightBrush.tier_neighbours` finds lower ground in the ring, so a stroke from a top's edge
+  `HeightBrush.tier_neighbors` finds lower ground in the ring, so a stroke from a top's edge
   extends it, else the tier above; Ctrl mirrored). The tier profile (the user's rock-cliff
   decision): every sample remembers its inset (how far inside the ring the stroke reached
   it, the largest over the stroke), and `HeightBrush.tier_goal(start, target, inset)` gives
@@ -578,7 +578,7 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   fixes exact 45 degree faces); soft, the teeth stay under 0.075 m at every angle
   (`test_diagonal_tier_faces_do_not_saw`) and the face is 66 degrees at its steepest.
   `HeightStroke` measures the inset from `TIER_SOFTEN_M` outside the ring, so the face
-  stands where the sharp one did and its toe eases out up to half a metre past the ring.
+  stands where the sharp one did and its toe eases out up to half a meter past the ring.
   The shading normals read about 63 degrees on the face at the 0.25 m spacing, past
   `TerrainRules`' full-rock slope, so
   the automatic dressing makes the face the biome's cliff rock, keeps the lip's shoulder
@@ -597,7 +597,7 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   then emits `paint_refused` and the controller toasts `surface_refusal()`'s reason).
   `SurfaceStroke` (`utils/surface_stroke.gd`) mirrors `MaskStroke` on the eight weight
   channels: `MaskBrush`'s falloff and exposure at `SURFACE_GAIN` (1.5x the biome rate, so a
-  pass at a natural speed covers about 0.75 under the centre); paint moves the slot's coverage
+  pass at a natural speed covers about 0.75 under the center); paint moves the slot's coverage
   toward 1 and the other slots keep their stroke-start weights while they fit in 255 minus
   it, then scale down together (the newest paint wins, as `set_surface_weight()` says;
   computed from the start bytes every dab, so a long dwell does not erode them by rounding);
@@ -645,7 +645,7 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   (`CameraController.set_ground_top`, set by `MapSourceLoader.install` for any map with an
   `AuthoredTerrain`, play time included, and every frame in authoring; the camera moves back
   along its own view axis, which leaves the picture unchanged; a Blender map keeps 0 and the
-  old behaviour). On top of that, at every zoom on every map, the near plane is pulled back
+  old behavior). On top of that, at every zoom on every map, the near plane is pulled back
   behind the camera (a negative `near`, `_hold_near_plane_over_canopies`, Polish 2026-10-05) so
   no canopy is sliced; the camera is not moved further for it, because shadows and fog measure
   from the camera, and ray origins now start behind it (CONVENTIONS.md "Camera System"). Authoring's zoom fit, pan bounds and shadow bounds span the lowest ground
@@ -655,10 +655,10 @@ alike), and turns gestures into calls on an `AuthoringEditor`
   loaded with relief needs nothing extra: its chunks are built before the probe and camera
   bounds are measured.
 - **Canopy fade:** while Thin / Clear, Sculpt, Paint or Water is the tool, `BrushTool` makes its
-  ring the canopy fade's brush window (`CanopyFade.set_brush(centre, 1.35 x radius)`, the
+  ring the canopy fade's brush window (`CanopyFade.set_brush(center, 1.35 x radius)`, the
   `canopy_brush` shader global, cleared for other tools and on deactivate), so the crowns
   between the camera and the ring drop out card by card and limb by limb with the trunks kept,
-  as in the view-centre canopy fade; the window grows from the ring's centre in 0.15 s and
+  as in the view-center canopy fade; the window grows from the ring's center in 0.15 s and
   closes back in from its edge in 0.4 s. In play only while a press is held
   (`fade_held_only`). A mode may also ask for the canopy cut (`BrushMode.fade_cut`,
   `CanopyFade.set_cut`, the `canopy_cut` global), the one fade that takes trunks too: only the
@@ -881,7 +881,7 @@ call so one map load's wind overrides never leak into the next. The output is th
 nodes either way, so FoliageDensityController and the foliage
 budget apply unchanged.
 
-Duplicate mesh instancing is a load-time draw-call optimisation: Blender linked
+Duplicate mesh instancing is a load-time draw-call optimization: Blender linked
 duplicates (Shift+D, or a Place Helper scatter stroke) arrive as N nodes sharing one
 Mesh resource, and each group of 25+ small ones becomes a single MultiMeshInstance3D.
 It needs nothing from the exporting tool, so it also applies to user-uploaded maps
@@ -1179,7 +1179,7 @@ rather than in `ASSET_PIPELINE.md`.
 - **Water (phase 4):** `splines.json` (`{"version": 1, "bodies": [...], "flow": {...}}`):
   each body has a stable `id` (1..255, unique), `kind` `river` or `pond`, `depth`
   (`ankle`, `waist`, `deep`) and `level_m`; a river adds `speed` (0..2) and its control
-  line as `points` (`[[x, z], ...]` in map metres, upstream first, 2..512) with one
+  line as `points` (`[[x, z], ...]` in map meters, upstream first, 2..512) with one
   `half_widths` entry per point (0.2..10 m), and optionally (phase 6, P6-1) the course the
   author drew on past the map edge as `beyond` (after the last point) and `beyond_up`
   (before the first), each `[[x, z], ...]` ordered outward, 1..16 points within 50 m of the
@@ -1202,7 +1202,7 @@ rather than in `ASSET_PIPELINE.md`.
   bake").
 - **Crossings (phases 4b and 4d):** `crossings.json` (`{"version": 1, "crossings": [...]}`): each
   crossing has a stable `id` (1..255, unique), `kind` `plank`, `stones`, `arch` or `ford`,
-  `start` and `end` (`[x, z]` bank anchors in map metres, 0.5..24 m apart), `levels`
+  `start` and `end` (`[x, z]` bank anchors in map meters, 0.5..24 m apart), `levels`
   (`[start, middle, end]` walking-surface heights; the middle within 4 m of the ends' mean),
   `width_m` (plank 0.8..3 m, stones 0.4..1.2 m, arch 1.2..3 m, ford 1.5..4 m) and `style` (a
   palette biome id or ""). A v0.1.30 build drops an arch or ford entry with a warning and
@@ -1223,7 +1223,7 @@ rather than in `ASSET_PIPELINE.md`.
   render on every peer. The rules, the format 1 migration and the validation are in
   [docs/systems/map_document.md](systems/map_document.md) "Painted surfaces"
   (`MapSurfacesIO`, `SurfaceEntries`).
-- **Geometry:** the map is `w * cell_size_m` by `h * cell_size_m`, centred on the origin,
+- **Geometry:** the map is `w * cell_size_m` by `h * cell_size_m`, centered on the origin,
   floor at Y = 0. Heights and masks share one row-major grid (Z rows, X columns) of
   `round(extent / sample_spacing_m) + 1` samples per axis whose outermost samples sit on
   the map edges (the real step is `extent / (samples - 1)`, within half a spacing of the
@@ -1347,7 +1347,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
 - **Chunks:** one `MeshInstance3D` per 10 m `ScatterChunker` cell (`TerrainChunk_c<x>_<z>`),
   vertices in world space. The sample grid is not aligned to the cells, so a chunk owns the
   samples from the first at or past its lower cell edge to the first at or past its upper
-  edge; neighbours share that column bit for bit. Normals are smoothed differences (two
+  edge; neighbors share that column bit for bit. Normals are smoothed differences (two
   samples each side, [1 2 1] across; `TerrainMeshBuilder.shade_normal`, card
   painter-ground-artifacts) on the whole grid, so shared vertices light identically and the
   Painted ground's slope contours do not zigzag on the 0.25 m triangles. The pure geometry is
@@ -1356,7 +1356,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   tiles of 32 quads, one `StaticBody3D` each (layer 1 / mask 1, `input_ray_pickable = false`,
   like GLB map bodies), under a node scaled by the real sample step on X and Z so every sample
   lands on its document position. Tiles share border samples and the last on an axis ends on
-  the edge, overlapping its neighbour; square because Jolt makes a heightfield only of a square
+  the edge, overlapping its neighbor; square because Jolt makes a heightfield only of a square
   shape. Jolt triangulates each quad on the same diagonal as the mesh.
 - **Sculpting (phase 3, P3-3a; the Sculpt tool and tier profile P3-5):** edit `doc.heights`
   in place (a `HeightStroke`, see "Authoring Flow" Brushes), then `queue_heights(sample_rect)` and `process_heights(budget_usec)`
@@ -1397,9 +1397,9 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   distance stretched +-45 % by noise (`shaders/skirt_fade.gdshaderinc`). It continues the
   ground's exact texture across the edge. Since phase 6 (P6-1) it is opaque, so it is in the
   depth and screen textures and water running on past the edge reads it; the fade is done in
-  colour (lit ground times the fade plus the backdrop as emission times one minus it), the
-  backdrop being what the camera shows (the environment's flat colour, a panorama sky's
-  colour in the view direction, a procedural sky's gradient there; a per-pixel dither for any
+  color (lit ground times the fade plus the backdrop as emission times one minus it), the
+  backdrop being what the camera shows (the environment's flat color, a panorama sky's
+  color in the view direction, a procedural sky's gradient there; a per-pixel dither for any
   other sky material), fogged as Godot fogs the background, and the skirt writes Godot's fog
   times the fade itself so the edge fogs like the map. `SkirtBackdrop` (a child) keeps those
   uniforms in step with the environment every frame. Rivers that leave the map run on in it
@@ -1418,7 +1418,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   its documentation are `authored_ground.gdshaderinc`, shared with the skirt), built by
   `GroundPalette.build_ground_material(surface, seed)` (`utils/ground_palette.gd`, with
   the other palette helpers: texture paths, base rule surfaces) from the palette surface (albedo, normal, ORM,
-  height at `tile_m`); a missing surface warns and falls back to a flat earth colour.
+  height at `tile_m`); a missing surface warns and falls back to a flat earth color.
   Every surface map (the ground's, the arrays', the crossings', the swatches' and thumbnails')
   comes through `SurfaceStore` (`utils/library/surface_store.gd`): a baked PNG set (BC7 / BC5 / BC1
   / L8, raw cache under `user://library_cache`) for a content library's own surfaces (core's too,
@@ -1496,7 +1496,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   `GroundAccents.base_accents`). **Precedence:** painted > automatic cliff and scree >
   accents > biome ground: in the shader an accent takes its share of the component's weight
   after the rules took theirs (`keep`), so paint and rock cover it. **Mask:** three octaves
-  of smooth value noise on a lattice of `scale_m` metres, read from a 32 x 32 lattice
+  of smooth value noise on a lattice of `scale_m` meters, read from a 32 x 32 lattice
   texture (`accent_noise`, one bilinear fetch per octave at the smoothstepped position,
   tiling every 32 cells), domain rotated and offset per surface and map seed (so one surface
   lines up across two biomes; each map has its own patches), thresholded for the coverage
@@ -1510,7 +1510,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   own after every painted, ground and rule surface; accents never hold a slot against those
   (a later plan frees accent slots first; their channel is empty, so no texel moves) and
   re-claim their old slot when it is still free, so their textures stay bound. When slots run
-  out an accent is not drawn (no nearest-colour fallback: a patch of the wrong surface is not
+  out an accent is not drawn (no nearest-color fallback: a patch of the wrong surface is not
   an accent), dropped by entry index, then least coverage, then component (base first), one
   warning per surface. In the map's edge band (`accent_edge_m`, the starting cover's feather
   depth `NewMap.edge_feather_m`, bound by `GroundAccents.bind_edge`) the patches shrink away,
@@ -1561,7 +1561,7 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   45 degrees between), most steep pixels sample one or two projections, and gentler than
   about 34 degrees (44 on a diagonal face) the weights are exactly top-down and the side code
   is branched over. Each plane has its own tangent frame (+u along the face, image up = map
-  up, orthogonalised against the normal). Ground surfaces take the mosaic on their side
+  up, orthogonalized against the normal). Ground surfaces take the mosaic on their side
   planes too (cells in the plane's uv; without it a grass slope tiled plainly with its
   painted strokes all down the dip); cliff-role surfaces take none (it would rotate a
   cliff's level beds). The projections are height-blended (taller detail wins) instead of
@@ -1606,26 +1606,26 @@ ground of a map without `map.glb`, built from the document heights. It goes unde
   100.7 MB for four slots); the look bake beside it is RGBA8 too (measured), 16.8 MB a slot at its
   2048 px cap. The grass's CPU twin (`GroundZones`, read by `ScatterMass` to keep mass swathes by
   zone) and the grass tufts (the top-down bake) stay top-down: on a face over 30 degrees a grass
-  mass may sit on a zone colour the ground no longer shows there.
-- **Two-scale edge (T7):** that frayed edge is decimetres wide and alone read like a decal
-  beside a Blender map's layers, which fade over metres. A second, broad scale:
+  mass may sit on a zone color the ground no longer shows there.
+- **Two-scale edge (T7):** that frayed edge is decimeters wide and alone read like a decal
+  beside a Blender map's layers, which fade over meters. A second, broad scale:
   `GroundLayerTable.broad_image()` box-filters each weight mirror by `BROAD_FACTOR` (14
   samples, 3.5 m per texel at 0.25 m; natively, via `Image.resize` trilinear), bound as
   `layer_broad_a` / `_b` and read with a cubic B-spline for GROUND slots and, since P3-6,
   painted built slots at a lower strength (`layer_trample_mask`, `paint_broad_strength`
   0.35: a faint trodden fringe that seats a path in the grass, judged by an in-run A/B in
   `jobs/paint_look.json`; other painted surfaces get no halo), so each painted biome's mean
-  colour (last
-  albedo mip) recolours the ground around it in a gradient about 7 m wide
+  color (last
+  albedo mip) recolors the ground around it in a gradient about 7 m wide
   (`biome_broad_strength` 0.8, full at broad weight `biome_broad_full` 0.4), fading out where
-  the fine edge already shows the layer. The recolour is luminance-based (layer mean x the
+  the fine edge already shows the layer. The recolor is luminance-based (layer mean x the
   pixel's luminance over the base mean): a per-channel ratio turned green grass pink at the
   edge of a brown layer. `update_ground_region()` refreshes the broad textures from the whole
   mirror (`ImageTexture.update`) after each blit; 25 us measured on a 200 ft map. A forest
   painted on grass now reads as woodland floor fading into lawn; the duff patches under the
   undergrowth keep their crisp fine edge inside that halo. GPU cost (2026-09-26, idle GPU,
   in-run with and without the call): 0.04-0.11 ms on four painted layers, 0.19 ms on a
-  synthetic every-metre checker of four layers; 4 bilinear fetches of a small texture per
+  synthetic every-meter checker of four layers; 4 bilinear fetches of a small texture per
   pixel with any layer bound, plus one lowest-mip fetch per layer present. (History: since
   ground layers G4 the broad scale is one premultiplied tint map with no slot limit,
   `GroundBroadTint`; its model is in `docs/systems/authored_terrain.md`, "Broad edge".)
@@ -1699,16 +1699,16 @@ triangles, see below) and `generate_for_document()` wires both together.
   argument; `density_at` and `rock_density_at` are its cover and rock roles). Trees keep
   back from tier faces and lips and shrubs a little: the face proximity (the steepness
   nearby box-averaged again over `FACE_NEAR_RADIUS_M` 2 m, `ScatterGround.face_proximity`,
-  about 0.14 at a straight face, 0.08 two metres out, 0 by 3.7 m) clears trees over
+  about 0.14 at a straight face, 0.08 two meters out, 0 by 3.7 m) clears trees over
   `smoothstep(0.02, 0.08)` and shrubs over `smoothstep(0.08, 0.13)`, so the rock step and the
-  edge of each top show from the game camera instead of an unbroken canopy (a trunk a metre
+  edge of each top show from the game camera instead of an unbroken canopy (a trunk a meter
   from a lip spread its crown over the whole face). Ground cover still grows to the rock.
   Paths read under tall cover: ground cover other than a flower whose tallest asset is at
   least `TALL_COVER_M` (0.75 m; `PaletteLibrary.species()` adds each rule's `height_m` from
   the manifest's `dimensions_m`), or a grass clump (kind `grass`, size class `ground`) at
   least `GRASS_TALL_COVER_M` (0.34 m), is tall cover, and it and shrubs thin beside built
   paint (the built weight box-averaged over `FRINGE_RADIUS_M` 1.5 m, cleared over
-  `smoothstep(0.02, 0.2)`: about a metre clear, thinning out by 1.5 m), so grass rooted on a
+  `smoothstep(0.02, 0.2)`: about a meter clear, thinning out by 1.5 m), so grass rooted on a
   path's shoulder no longer lies over a narrow path from the game camera; sprigs, low grass,
   flowers and trees stay. Grass has its own line since the grass rework (treecube 20d9451)
   halved its height and left the flowers' alone (user, 2026-10-14): the meadow's clumps, tall
@@ -1723,7 +1723,7 @@ triangles, see below) and `generate_for_document()` wires both together.
   (0.15; `ScatterGround.species_density`), and since every palette flower is clumped the
   excess lets it grow between its beds (`ScatterGenerator._evaluate`, the bank species' rule),
   so a road gets a loose, broken band of the biome's own flowers where its grass thinned. The
-  gather is strong because a new map's cover is light (0.14 at the centre) and ground cover
+  gather is strong because a new map's cover is light (0.14 at the center) and ground cover
   answers it late (d^1.6): times 1.3 added one poppy, times 9 with a fill of 0.3 made the
   meadow's verge a planted border (`path_shoulder_look`, 2026-10-14). A built-paint stroke
   regenerates 1.5 m further out for both.
@@ -1758,7 +1758,7 @@ models, clearance); the generator only evaluates candidates.
 - **Region independence:** every species (random species share one field per size class)
   draws from a global candidate field, four hashed candidates per bucket keyed by map
   seed, biome, field and bucket, and each candidate's fate is a pure, memoized function
-  of that field. A chunk comes out byte-identical alone, with neighbours or in the whole
+  of that field. A chunk comes out byte-identical alone, with neighbors or in the whole
   map, which is what lets a brush regenerate only touched chunks. Relation-driven species
   (stones near boulders) can change up to a relation's reach beyond a repainted chunk.
 - **Spacing:** Matern III (a candidate survives unless a surviving higher-priority one is
@@ -1781,7 +1781,7 @@ models, clearance); the generator only evaluates candidates.
   width) stands most of a woodland's trees and shrubs over an open floor instead of a
   ground-cover carpet with a tree in it, and Thin takes the understory before the trees.
   The response holds even for a saturated packing, and spacing always holds.
-  Intensities are raised by the modelled keep so delivered density lands on the palette
+  Intensities are raised by the modeled keep so delivered density lands on the palette
   target; `tests/unit/test_scatter_generator_calibration.gd` prints the per-species table.
 - **Additive clumps (T7):** a clumped child keeps `min(1, summed membership /
   CLUMP_SATURATION)` (3), so overlapping clumps add density as Geoscatter's per-parent
@@ -1986,14 +1986,14 @@ The fixed band (`grid_y_level` / `grid_y_tolerance`) prevents the grid from proj
 **Ground field.** `GridOverlay.set_ground()` takes a `GroundHeightField` (`utils/ground_height_field.gd`): a one-channel float height texture (one texel per sample), the map-frame XZ of sample (0, 0), the sample step, and the node whose global transform places the map frame in the world (the level's `map_scale` / `map_offset`, followed live). `GameMap.set_grid_ground()` is the one entry point; `set_ground_terrain()` routes authored terrain through it. Two sources:
 
 - **Authored terrain (phase 3, P3-3b):** `GroundHeightField.from_terrain()`, described below.
-- **Blender (GLB) maps (P3-3c):** before this, a GLB whose walkable ground is not near Y = 0 got no grid (G, measure and drag auto-show all blank): `deciduous_clusters`' clearing and `river`'s riverbed sit at about Y = -1.18. Now `MapSourceLoader.fit_grid_ground_async()` runs after `install()` on a play-time load (awaited by `LevelPlayLoader._finalize_map_loading` under the loading screen; the client download path calls it without awaiting, so there the band shows for those few frames): it waits one physics frame, then samples the map's layer-1 collision with `DressingGround.begin_grid()` (the dressing ground sampler, generalised to any regular grid; one downward ray per sample from 100 m above the mesh bounds) over the map's mesh bounds, `FRAME_BUDGET_USEC` per frame. Spacing `GroundHeightField.SPACING_M` 0.25 m, widened only past `MAX_SAMPLES` (65,536). Measured against the collision at 4,000 random points with the grid shader's triangle interpolation: worst error 0.025 m on Deciduous clusters and 0.029 m on River at 0.25 m (0.046 / 0.094 m at 0.5 m, 0.08 / 0.24 m at 1 m), so the 0.2 m tolerance is left almost whole. Load cost: Deciduous clusters (50 m, 40,401 samples) 106 ms of rays, 286 ms wall; River (20 m, 6,724 samples) 16 ms, 28 ms wall; a small indoor room map 8 ms, 17 ms wall. In authoring, a GLB base is always a dressing, whose ground `fit_dressing_ground_async()` samples anyway; that grid (`GroundHeightField.for_glb` over the document's samples) is reused at no extra cost.
+- **Blender (GLB) maps (P3-3c):** before this, a GLB whose walkable ground is not near Y = 0 got no grid (G, measure and drag auto-show all blank): `deciduous_clusters`' clearing and `river`'s riverbed sit at about Y = -1.18. Now `MapSourceLoader.fit_grid_ground_async()` runs after `install()` on a play-time load (awaited by `LevelPlayLoader._finalize_map_loading` under the loading screen; the client download path calls it without awaiting, so there the band shows for those few frames): it waits one physics frame, then samples the map's layer-1 collision with `DressingGround.begin_grid()` (the dressing ground sampler, generalized to any regular grid; one downward ray per sample from 100 m above the mesh bounds) over the map's mesh bounds, `FRAME_BUDGET_USEC` per frame. Spacing `GroundHeightField.SPACING_M` 0.25 m, widened only past `MAX_SAMPLES` (65,536). Measured against the collision at 4,000 random points with the grid shader's triangle interpolation: worst error 0.025 m on Deciduous clusters and 0.029 m on River at 0.25 m (0.046 / 0.094 m at 0.5 m, 0.08 / 0.24 m at 1 m), so the 0.2 m tolerance is left almost whole. Load cost: Deciduous clusters (50 m, 40,401 samples) 106 ms of rays, 286 ms wall; River (20 m, 6,724 samples) 16 ms, 28 ms wall; a small indoor room map 8 ms, 17 ms wall. In authoring, a GLB base is always a dressing, whose ground `fit_dressing_ground_async()` samples anyway; that grid (`GroundHeightField.for_glb` over the document's samples) is reused at no extra cost.
   - **Misses** (holes in the collision, samples past its edge) take the height of the nearest hit (`DressingGround.fill_misses`, breadth-first in grid steps), so the grid is continuous; past the sampled bounds the shader clamps to the edge samples.
   - **No collision at all, or ground already at Y = 0:** `GroundHeightField.keeps_fixed_band()` returns true when nothing was hit, or when at least `FLAT_SHARE` (80 %) of the hits lie within `FLAT_BAND_M` (0.5 m, the band's smallest tolerance) of world Y = 0. Such a map gets no field and keeps the fixed band exactly as before. An indoor room map is the case this protects: its one collision trimesh includes walls and furniture (87 % of hits within 0.5 m of Y = 0), which the band keeps the grid off and the field would put it on (desk tops). Deciduous clusters is at 63 %, River at 61 %.
   - **What counts as ground:** only layer-1 collision, the surface tokens land on (`DragPlaceController.raycast_terrain_down`). terrain-paint exports each terrain's evaluated mesh as `-colonly` collision, so the sampled surface is the rendered one. Water planes and Geoscatter scatter (trees, rocks, grass) are not collision (checked: the only layer-1 bodies on Deciduous clusters and River are `Terrain_collision` and `Plane_collision`), so the grid stays off plants and rocks. A hand-authored `-col` object (a building, a bridge) is ground where it is the topmost collision, like it is for a dropped token.
   - **Water (phase 4, P4-2):** the sampling rays also hit the water surface bodies (`WaterSurface.WALKABLE_MASK`; every `-water` plane gets one on its own layer), so where the water stands above the bed the field is its surface and the sample is flagged as water (`DressingGround.water`, the texture's second channel). River's grid, which lay on the riverbed seen through the water until P4-2, now lies on the water surface (2,481 of its 6,724 samples). The rays are nudged 1 mm off the planes' vertices, which a ray can slip through. See [systems/water.md](systems/water.md) (Runtime, "Water as ground").
   - Token drags on a GLB map keep the cursor-hit height except over water, where the float rule applies (`GameMap._resolve_drag_ground`; [systems/water.md](systems/water.md) Runtime, "Float rule").
 
-**Authored terrain (phase 3, P3-3b):** a map with an `AuthoredTerrain` (sculpted relief, tiers) replaces the fixed band. `MapSourceLoader.install` hands the terrain to `GameMap.set_ground_terrain()`, which calls `GameMap.set_grid_ground(GroundHeightField.from_terrain(terrain))` (null for a Blender map, which then gets its sampled field or keeps the band). The shader then reads `AuthoredTerrain.get_height_texture()`: the document heights as one R32F texel per sample (`TerrainMeshBuilder.height_image`; sample (0, 0) at map XZ `-extent / 2`, `sample_step()` apart, the same origin and step as the ground shader's layer weight maps). It maps each pixel into the map frame (`ground_world_to_map`, the terrain's inverse global transform, so a level's `map_scale` / `map_offset` are honoured), reads the four surrounding samples with `texelFetch` (no float filtering needed, so the Mobile renderer is fine) and interpolates on the terrain's own triangles (the split `ScatterGenerator.triangle_height` uses), so the ground height it compares against is the rendered surface exactly. A pixel is kept when `abs(world_y - ground_y) <= GridOverlay.GROUND_TOLERANCE_M` (0.2 m). Every tier top and slope gets the grid; the normal filter keeps cliff faces clean; tokens, grass blades and flowers above 0.2 m do not catch it (0.1 / 0.2 / 0.35 m compared at zoom 5 on a meadow plateau: 0.35 m starts tinting grass bases, 0.1 m gains nothing visible). Past the map edge the heights clamp to the edge samples. The texture is one object per terrain: built with the terrain (play-time load, authoring open) and updated in place by `AuthoredTerrain.settle_heights()`, which runs at every sculpt stroke end, cancel, undo and redo, so a mid-stroke frame still shows the grid at the last settled heights. `GridOverlay._process` re-pushes the terrain's transform and texture when either changes; a freed terrain (level clear) turns the ground test off. A map with authored water gets a composed texture instead (heights raised to the water level on wet samples, RGF with the water flag; [systems/water.md](systems/water.md) Runtime, "Grid, measure, ruler, cursor"), recomposed in place when either the terrain's heights settle or the water is rebuilt.
+**Authored terrain (phase 3, P3-3b):** a map with an `AuthoredTerrain` (sculpted relief, tiers) replaces the fixed band. `MapSourceLoader.install` hands the terrain to `GameMap.set_ground_terrain()`, which calls `GameMap.set_grid_ground(GroundHeightField.from_terrain(terrain))` (null for a Blender map, which then gets its sampled field or keeps the band). The shader then reads `AuthoredTerrain.get_height_texture()`: the document heights as one R32F texel per sample (`TerrainMeshBuilder.height_image`; sample (0, 0) at map XZ `-extent / 2`, `sample_step()` apart, the same origin and step as the ground shader's layer weight maps). It maps each pixel into the map frame (`ground_world_to_map`, the terrain's inverse global transform, so a level's `map_scale` / `map_offset` are honored), reads the four surrounding samples with `texelFetch` (no float filtering needed, so the Mobile renderer is fine) and interpolates on the terrain's own triangles (the split `ScatterGenerator.triangle_height` uses), so the ground height it compares against is the rendered surface exactly. A pixel is kept when `abs(world_y - ground_y) <= GridOverlay.GROUND_TOLERANCE_M` (0.2 m). Every tier top and slope gets the grid; the normal filter keeps cliff faces clean; tokens, grass blades and flowers above 0.2 m do not catch it (0.1 / 0.2 / 0.35 m compared at zoom 5 on a meadow plateau: 0.35 m starts tinting grass bases, 0.1 m gains nothing visible). Past the map edge the heights clamp to the edge samples. The texture is one object per terrain: built with the terrain (play-time load, authoring open) and updated in place by `AuthoredTerrain.settle_heights()`, which runs at every sculpt stroke end, cancel, undo and redo, so a mid-stroke frame still shows the grid at the last settled heights. `GridOverlay._process` re-pushes the terrain's transform and texture when either changes; a freed terrain (level clear) turns the ground test off. A map with authored water gets a composed texture instead (heights raised to the water level on wet samples, RGF with the water flag; [systems/water.md](systems/water.md) Runtime, "Grid, measure, ruler, cursor"), recomposed in place when either the terrain's heights settle or the water is rebuilt.
 
 **Configuration:**
 
@@ -2008,11 +2008,11 @@ On release, `DragController.stop_drag()` (the placement is `DragMath.landing`) w
 - **Shift modifier**: Hold Shift during drag to bypass grid snap (free move). Shift always means "free move" regardless of settings.
 - **Configuration**: `GameMap.configure_grid()` sets `DragController.grid_snap_enabled`, `grid_cell_size`, and `grid_origin` from `LevelData`.
 
-**On relief (P3-3b).** The snap keeps the height the cursor ray hit, which at a tier edge is the wrong tier: the pointer on the low ground at a cliff foot can snap to a cell centre on the plateau. On a map with authored terrain, `GameMap.set_ground_terrain()` sets `DragController.ground_resolver` (`GameMap._resolve_drag_ground`: `DragPlaceController.raycast_terrain_down` at the snapped XZ from 1 m above the terrain's highest ground, the same re-resolve a browser drop does). `DragMath.resolve_target_ground()` (pure, tested in `test_relief_gameplay.gd`) snaps, then takes the resolver's ground height; a miss keeps the hit height. `_target_ground_position` keeps that ground point (before the token's height offsets) for the drag ruler. With a resolver, `stop_drag()` also lifts a body still rising toward a higher tier to the target height (`max(body.y, target.y)`), so it never settles from inside the cliff. `TokenWater.landing_position()` (a DraggableToken's `water`) casts from the token's top rather than its bottom, so a token whose bottom ended just below the ground (a scroll-lowered drag, a quick drop) still lands on it; starting at the top, not above the whole map, keeps an overhang above the token (a bridge, a roof on a Blender map) out of the cast. Blender maps have no resolver unless they have water: their drag target and drop are as before (checked on `deciduous_clusters` in play). With water (phase 4) the resolver and the landing apply the float rule and the cursor ray also hits water surfaces ([systems/water.md](systems/water.md) Runtime). Network sync is unchanged: the dragging peer is authoritative, sends throttled transforms while dragging and the settled transform at the end; peers never re-resolve.
+**On relief (P3-3b).** The snap keeps the height the cursor ray hit, which at a tier edge is the wrong tier: the pointer on the low ground at a cliff foot can snap to a cell center on the plateau. On a map with authored terrain, `GameMap.set_ground_terrain()` sets `DragController.ground_resolver` (`GameMap._resolve_drag_ground`: `DragPlaceController.raycast_terrain_down` at the snapped XZ from 1 m above the terrain's highest ground, the same re-resolve a browser drop does). `DragMath.resolve_target_ground()` (pure, tested in `test_relief_gameplay.gd`) snaps, then takes the resolver's ground height; a miss keeps the hit height. `_target_ground_position` keeps that ground point (before the token's height offsets) for the drag ruler. With a resolver, `stop_drag()` also lifts a body still rising toward a higher tier to the target height (`max(body.y, target.y)`), so it never settles from inside the cliff. `TokenWater.landing_position()` (a DraggableToken's `water`) casts from the token's top rather than its bottom, so a token whose bottom ended just below the ground (a scroll-lowered drag, a quick drop) still lands on it; starting at the top, not above the whole map, keeps an overhang above the token (a bridge, a roof on a Blender map) out of the cast. Blender maps have no resolver unless they have water: their drag target and drop are as before (checked on `deciduous_clusters` in play). With water (phase 4) the resolver and the landing apply the float rule and the cursor ray also hits water surfaces ([systems/water.md](systems/water.md) Runtime). Network sync is unchanged: the dragging peer is authoritative, sends throttled transforms while dragging and the settled transform at the end; peers never re-resolve.
 
 ### Drag Ruler
 
-`DragRuler` (`scenes/states/playing/drag_ruler.gd`) shows a distance line from a token's start position to its current position during drags. It activates automatically via `DragController.dragging_started` and deactivates on `dragging_stopped`/`dragging_cancelled`.
+`DragRuler` (`scenes/states/playing/drag_ruler.gd`) shows a distance line from a token's start position to its current position during drags. It activates automatically via `DragController.dragging_started` and deactivates on `dragging_stopped`/`dragging_canceled`.
 
 - Renders on `CanvasLayer` at `Constants.LAYER_DRAG_RULER` (layer 7, below the measure overlay).
 - Uses `MapOverlayUtils` for overlay and label creation.
@@ -2135,9 +2135,9 @@ An avatar token is a `BoardToken` whose model is a figure `AvatarKit` assembles 
 - **Water: the swim rule.** `DraggableToken.water_draft()` passes an avatar's draft to the float rule (`WaterSurface.draft_for`): in floating water the figure sinks until the surface is at `SWIM_DEPTH_SHARE` (0.68) of its height, about the chest, and counts as submerged for the cue (`SWIM_SUBMERGED_SHARE`); wadeable water still stands it on the bed. The drag resolver during a drag is token-agnostic (float height); the drop settles to the swim depth.
 - **Covered by scenery.** The token ghost draws the figure's silhouette through foliage and walls (the per-token occlusion fade, which cleared an ellipse round an avatar, was removed 2026-11-15).
 
-Spawning: `LevelPlayController.spawn_avatar(recipe, name, position, settle)` (the Add Token browser's "Avatar" tab, `AvatarTab`, opens the builder; `AvatarPresets` holds the recipes a new avatar starts from). Changing a placed avatar: `LevelPlayController.set_avatar_recipe(token, recipe)` updates the figure (`AvatarTokenFactory.set_recipe`), updates the placement and syncs `GameState` and clients. `set_recipe` rebuilds only what changed: colours or face cells swap the parts' materials (`AvatarKit.apply_look`, about 0.1-0.2 ms), a stance re-poses the skeleton and re-sizes the capsule (`apply_stance`, about 0.16 ms), parts or proportions build a new figure (0.3 ms with the proportions seen before, about 1.6 ms for new ones). `AvatarKit.cache` (`AvatarFigureCache`) shares proportion maps, rests and reshaped skins per proportion values, palettes per colour picks and materials per part, colours and face between figures; capsule shapes are shared by size (`AvatarExtent.capsule_shape`). `duplicate_token` copies an avatar by its recipe.
+Spawning: `LevelPlayController.spawn_avatar(recipe, name, position, settle)` (the Add Token browser's "Avatar" tab, `AvatarTab`, opens the builder; `AvatarPresets` holds the recipes a new avatar starts from). Changing a placed avatar: `LevelPlayController.set_avatar_recipe(token, recipe)` updates the figure (`AvatarTokenFactory.set_recipe`), updates the placement and syncs `GameState` and clients. `set_recipe` rebuilds only what changed: colors or face cells swap the parts' materials (`AvatarKit.apply_look`, about 0.1-0.2 ms), a stance re-poses the skeleton and re-sizes the capsule (`apply_stance`, about 0.16 ms), parts or proportions build a new figure (0.3 ms with the proportions seen before, about 1.6 ms for new ones). `AvatarKit.cache` (`AvatarFigureCache`) shares proportion maps, rests and reshaped skins per proportion values, palettes per color picks and materials per part, colors and face between figures; capsule shapes are shared by size (`AvatarExtent.capsule_shape`). `duplicate_token` copies an avatar by its recipe.
 
-**The avatar builder** (`scenes/states/playing/avatar_builder.gd` / `.tscn`, an `AnimatedCanvasLayerPanel`; see UI_SYSTEMS.md "Avatar Builder") is where recipes are made and edited. It holds one working recipe and applies every pick at once to its turntable preview (`AvatarBuilderPreview`, a `SubViewport` with the game camera's basis) and, in edit mode, to the placed token through the local `AvatarTokenFactory.set_recipe`; proportion drags are quantised to `AvatarSurprise.STEP` (0.05) and applied once a frame so a drag never builds more than one new shape per frame. `AvatarSurprise` (`utils/avatar_surprise.gd`) draws whole recipes and per-section rerolls from the kit's curated sets (a hue rule for the outfit, a weighted skin and marks draw, proportions off the ends of their ranges). Committing: a new avatar goes through `GameplayMenuController._on_avatar_created` (`spawn_avatar` plus `record_token_spawn`); an edit through `TokenContextMenuController._on_avatar_edit_confirmed`, which records one compound undo entry (`AvatarBuilder.undo_changes`: the `avatar_recipe` and, when changed, the `token_name`) and calls `set_avatar_recipe` / `rename_token`. `GameplayActionHistory` replays an `avatar_recipe` undo through `set_recipe_callable` (`set_avatar_recipe`). A player without authority (a client with CONTROL on their own avatar) previews locally and sends the edit to the host (`NetworkPermissions.send_avatar_recipe`, `avatar_recipe_requested`); `NetworkTokenSync._on_client_avatar_recipe_received` checks CONTROL and applies it on the host, and the usual property sync carries it back to every client.
+**The avatar builder** (`scenes/states/playing/avatar_builder.gd` / `.tscn`, an `AnimatedCanvasLayerPanel`; see UI_SYSTEMS.md "Avatar Builder") is where recipes are made and edited. It holds one working recipe and applies every pick at once to its turntable preview (`AvatarBuilderPreview`, a `SubViewport` with the game camera's basis) and, in edit mode, to the placed token through the local `AvatarTokenFactory.set_recipe`; proportion drags are quantized to `AvatarSurprise.STEP` (0.05) and applied once a frame so a drag never builds more than one new shape per frame. `AvatarSurprise` (`utils/avatar_surprise.gd`) draws whole recipes and per-section rerolls from the kit's curated sets (a hue rule for the outfit, a weighted skin and marks draw, proportions off the ends of their ranges). Committing: a new avatar goes through `GameplayMenuController._on_avatar_created` (`spawn_avatar` plus `record_token_spawn`); an edit through `TokenContextMenuController._on_avatar_edit_confirmed`, which records one compound undo entry (`AvatarBuilder.undo_changes`: the `avatar_recipe` and, when changed, the `token_name`) and calls `set_avatar_recipe` / `rename_token`. `GameplayActionHistory` replays an `avatar_recipe` undo through `set_recipe_callable` (`set_avatar_recipe`). A player without authority (a client with CONTROL on their own avatar) previews locally and sends the edit to the host (`NetworkPermissions.send_avatar_recipe`, `avatar_recipe_requested`); `NetworkTokenSync._on_client_avatar_recipe_received` checks CONTROL and applies it on the host, and the usual property sync carries it back to every client.
 
 ### Drag-to-Place (Asset Browser)
 
@@ -2148,7 +2148,7 @@ Spawning: `LevelPlayController.spawn_avatar(recipe, name, position, settle)` (th
 - Dropping while the mouse is over GUI (`GameMap.is_mouse_over_gui()`) cancels the placement instead of spawning.
 - **Snap, then resolve the height.** Grid snap moves X/Z by up to half a cell while preserving Y (`ScaleUtils.snap_to_grid` keeps `y`), so the camera hit's height is only correct for the unsnapped point — on a slope it leaves the token below the surface, where `TokenWater.landing_position()`'s downward ray from the collision bottom cannot recover it. So `_complete_drag_place()` snaps X/Z first and then, when the camera ray actually hit terrain, re-resolves the height with `raycast_terrain_down(space_state, xz)` — a second static helper that casts straight down from `TERRAIN_DOWNCAST_HEIGHT` — spawning at the hit plus `PLACE_CLEARANCE` (0.25). A downcast miss (snapped off the edge of the terrain) keeps the snapped position.
 - On a successful drop, calls `LevelPlayController.spawn_asset(..., settle := true)`, which drops the token the remaining clearance onto the ground via `DraggableToken.drop_to_ground()`. `TokenSpawner.spawn_asset()` runs that settle **after** `add_token_to_level()`: the settle clears `input_ray_pickable` for the landing tween and `_on_settle_complete()` restores it, so tracking (which also calls `set_interactive()`) must not run in the middle of the tween.
-- The asset browser's double-click/select path (`GameplayMenuController._on_asset_selected()`) resolves its camera-centre position the same way — `raycast_terrain_down` plus `settle := true` — so both placement routes land on terrain.
+- The asset browser's double-click/select path (`GameplayMenuController._on_asset_selected()`) resolves its camera-center position the same way — `raycast_terrain_down` plus `settle := true` — so both placement routes land on terrain.
 
 ### GameplayMenuController
 

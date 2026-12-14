@@ -3,9 +3,9 @@ extends RefCounted
 
 ## The per-biome numbers of the eye view's painted sky (shaders/street_sky.gdshader, installed by
 ## EyeSky), and the pure maths around them. A biome's look is a small table of shader uniforms: five
-## colours (zenith, horizon haze, far ridge, near ridge, foot) and six numbers (ridge height,
+## colors (zenith, horizon haze, far ridge, near ridge, foot) and six numbers (ridge height,
 ## lattice seed and period, tree-crown height, crowns per turn and shape), plus a few optional
-## extras. The foot colour is also the depth fog colour and the colour the ground skirt fades to,
+## extras. The foot color is also the depth fog color and the color the ground skirt fades to,
 ## so each biome picks it near its own ground. "No sameness": every biome has its own seed, its
 ## own silhouette (rolling hills, tree-lines, cones, mesas) and its own light; a map adds its
 ## seed to the lattice seed so two maps of one biome do not share a skyline.
@@ -14,7 +14,7 @@ extends RefCounted
 ## look is found by the longest table key the id starts with. A map without a biome (or one this
 ## table does not know) gets DEFAULT.
 
-## Depth fog in the eye view, metres: the nearest it ever begins and ends (owner verdict,
+## Depth fog in the eye view, meters: the nearest it ever begins and ends (owner verdict,
 ## 2026-11-02: 25 to 85 m). The fog is scaled to the map (fog_range): it begins and ends further
 ## out as the map's far side does, so a small valley keeps its own detail clear and a large map is
 ## hazed only toward its far edge, where the ground melts into the ridge foot.
@@ -308,7 +308,7 @@ static func map_reach(eye: Vector2, bounds: AABB) -> float:
 	return Vector2(far_x, far_z).length()
 
 
-## The depth fog's begin (x) and end (y) in metres for an eye whose reach is `reach` (map_reach):
+## The depth fog's begin (x) and end (y) in meters for an eye whose reach is `reach` (map_reach):
 ## FOG_BEGIN_REACH and FOG_END_REACH of the reach, never nearer than FOG_BEGIN_M and FOG_END_M,
 ## and the end always at least the old 60 m ramp past the begin.
 static func fog_range(reach: float) -> Vector2:

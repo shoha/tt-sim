@@ -14,9 +14,9 @@ extends RefCounted
 ## belongs to the street). A pin keeps its slot, so a moved piece keeps its home.
 ##
 ## Geometry is the frontage record's (ProcgenFrontage): a point is measured along the facade line
-## (arc length `s`, extended straight past either end) and across it (metres towards the street,
+## (arc length `s`, extended straight past either end) and across it (meters towards the street,
 ## negative behind the facades). A lot is its range of the line, the side gap after it included
-## (the frontage gives that gap to the lot before it), from its building's back yard to the kerb.
+## (the frontage gives that gap to the lot before it), from its building's back yard to the curb.
 ## A street is every side of it: along each facade line, from the facades across the street to the
 ## facades opposite, plus a junction's corner round each junction.
 

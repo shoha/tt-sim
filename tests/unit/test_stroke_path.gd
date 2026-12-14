@@ -21,7 +21,7 @@ func test_decimation_keeps_points_a_spacing_apart() -> void:
 	assert_eq(line[0], Vector2.ZERO, "the first point is always kept")
 	for i in line.size() - 1:
 		assert_gte(line[i].distance_to(line[i + 1]), StrokePath.DECIMATE_M - 1e-4)
-	assert_eq(line.size(), 20, "every third quarter metre, the first 0.6 m on")
+	assert_eq(line.size(), 20, "every third quarter meter, the first 0.6 m on")
 
 
 func test_the_tip_ends_the_line_where_it_was_let_go() -> void:

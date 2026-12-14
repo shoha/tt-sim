@@ -23,7 +23,7 @@ extends RefCounted
 ##   ZIP's deflate sees them as the long runs and small alphabets they are.
 ## Columns (k = a component's integer code, r = the row, previous row for r = 0 all zero):
 ##   0 1 2   zigzag(k_x, k_y, k_z minus the previous row's): rows are emitted cell by cell, so
-##           neighbours are close
+##           neighbors are close
 ##   3 4 5   zigzag(k_qx, k_qy, k_qz)
 ##   6       zigzag(|k_qw| minus the prediction), the prediction being round(sqrt(U^2 - qx^2 - qy^2
 ##           - qz^2)) with U = 1 / ROW_STEP: the rotation is a unit quaternion, so its fourth
@@ -38,7 +38,7 @@ extends RefCounted
 ##
 ## Entries arrive from a host peer: decode_* check every count and length against what is left of
 ## the buffer before allocating, bound the work by the caller's row budget, and drop a row whose
-## value is out of range or whose rotation does not normalise (MapDocumentIO.row_ok's rule, in
+## value is out of range or whose rotation does not normalize (MapDocumentIO.row_ok's rule, in
 ## integers). A structurally broken entry (bad magic or version, truncated, an inconsistent size)
 ## comes back empty with a warning. Nothing here raises.
 

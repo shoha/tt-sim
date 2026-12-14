@@ -79,7 +79,7 @@ func test_each_path_surface_paints_its_own_tone_and_the_mood_moves_them() -> voi
 	var dirt: Vector3 = lch.call(summer["lit"][0])
 	var cobble: Vector3 = lch.call(summer["lit"][2])
 	var sand: Vector3 = lch.call(summer["lit"][4])
-	assert_lt(cobble.y, dirt.y * 0.5, "a grey cobble is far less chromatic than a dirt road")
+	assert_lt(cobble.y, dirt.y * 0.5, "a gray cobble is far less chromatic than a dirt road")
 	assert_lt(cobble.x, dirt.x, "and darker")
 	assert_gt(sand.x, cobble.x + 0.05, "a sandstone flag is a pale warm stone")
 	var winter := PainterGroundPaths.tones(sheet, "winter", 24.0, ids)
@@ -94,7 +94,7 @@ func test_the_cliff_stone_is_warmer_than_the_stone_and_follows_its_own_surface()
 	var sheet := PainterSheet.load_sheet("core")
 	var stone := PainterSheet.tone_lch(sheet, "summer", "stone", 60.0)
 	var cliff := PainterGroundPaths.cliff_tone(sheet, "summer", 60.0, "cliff")
-	assert_gt(cliff.y, stone.y, "richer than the grey stone")
+	assert_gt(cliff.y, stone.y, "richer than the gray stone")
 	assert_lt(cliff.z, stone.z, "turned warmer (toward orange)")
 	var sandstone := PainterGroundPaths.cliff_tone(sheet, "summer", 60.0, "cliff_sandstone")
 	assert_gt(sandstone.y, cliff.y, "a sandstone cliff is richer still")
@@ -115,9 +115,9 @@ func test_a_winter_cliff_is_bare_warm_rock_not_the_blue_stone() -> void:
 	var summer := PainterGroundPaths.cliff_tone(sheet, "summer", 60.0, "cliff_sandstone")
 	assert_eq(PainterSheet.number(sheet, "summer", "cliff-own", 60.0), 0.0, "summer keeps its tone")
 	assert_true(warm.call(summer.z))
-	var grey := PainterGroundPaths.ab_mix(Vector3(0.6, 0.04, 250.0), Vector3(0.7, 0.04, 70.0), 0.5)
-	assert_almost_eq(grey.x, 0.6, 0.0001, "ab_mix keeps the first tone's lightness")
-	assert_lt(grey.y, 0.01, "opposite hues meet at a grey, not through a third hue")
+	var gray := PainterGroundPaths.ab_mix(Vector3(0.6, 0.04, 250.0), Vector3(0.7, 0.04, 70.0), 0.5)
+	assert_almost_eq(gray.x, 0.6, 0.0001, "ab_mix keeps the first tone's lightness")
+	assert_lt(gray.y, 0.01, "opposite hues meet at a gray, not through a third hue")
 
 
 func test_under_snow_a_path_shows_its_own_earth_in_the_track() -> void:
@@ -210,9 +210,9 @@ func test_a_cliff_shade_keeps_its_hue_instead_of_swinging_violet() -> void:
 
 
 func test_the_rock_planes_meet_in_a_warm_value_step() -> void:
-	# Card look-cliffs (owner, board item 55: "Round 2's colours with round 3's soft edges"): the
+	# Card look-cliffs (owner, board item 55: "Round 2's colors with round 3's soft edges"): the
 	# rock's planes are the rock look, not a probe switch, and a plane turned from the sun's side is
-	# a warm sienna of its own colour, its value varied per plane. Mixed toward the violet and ringed
+	# a warm sienna of its own color, its value varied per plane. Mixed toward the violet and ringed
 	# by dark seams it read as "dark facets with the outlines"; one value for every turned plane
 	# merged a third of a gorge wall into one flat cell.
 	var src := FileAccess.get_file_as_string(GROUND_BODY)
@@ -222,8 +222,8 @@ func test_the_rock_planes_meet_in_a_warm_value_step() -> void:
 	var half: Vector3 = vec.get("PLANE_HALF", Vector3.ZERO)
 	assert_true(half.x > half.y and half.y > half.z, "the half tone is a warm sienna")
 	assert_between(half.x, 0.7, 0.95, "a value step under the lit plane, not a dark facet")
-	assert_false(src.contains("SHADE_LILAC"), "no lilac tilt (owner chose round 2's colours)")
-	assert_between(_float_constant(src, "HALF_VARY"), 0.08, 0.25, "turned neighbours differ")
+	assert_false(src.contains("SHADE_LILAC"), "no lilac tilt (owner chose round 2's colors)")
+	assert_between(_float_constant(src, "HALF_VARY"), 0.08, 0.25, "turned neighbors differ")
 	var cell: Vector3 = vec.get("FACET_CELL", Vector3.ZERO)
 	assert_between(minf(cell.x, cell.y), 2.0, 4.0, "a few planes on a face, none a third of it")
 	var warp := _float_constant(src, "FACET_WARP")

@@ -59,7 +59,7 @@ static func tone(
 	if PainterGroundRoles.DERIVED.has(tone_role):
 		derived = PainterGroundRoles.derived(sheet, mood, tone_role, elevation)
 		tone_role = str(PainterGroundRoles.DERIVED[tone_role][0])
-	# A village field's crop (PainterFields): the grass moved to the plant's own colour, so its rows
+	# A village field's crop (PainterFields): the grass moved to the plant's own color, so its rows
 	# read as their crop; never thinned, and cut by its texture's blades, not the meadow's dabs.
 	var crop := bool(entry.get("crop", false)) and int(entry["kind"]) == PainterPlantRoles.KIND_GRASS
 	if crop:
@@ -81,11 +81,11 @@ static func tone(
 		accents.append(PainterTones.linear(PainterSheet.tone(sheet, mood, role, elevation)))
 	material.set_shader_parameter(&"accent", accents)
 	# A flower's bloom (PainterFlowerHue.for_surface): its role, whether the surface is dabs, the
-	# dab's box and the cards' centres (none: the cards stay as they are).
+	# dab's box and the cards' centers (none: the cards stay as they are).
 	material.set_shader_parameter(&"petal_role", int(entry.get("petal", -1)))
 	material.set_shader_parameter(&"petal_dab", bool(entry.get("dab", false)))
 	material.set_shader_parameter(&"dab_box", entry.get("dab_box", Vector4(0.5, 0.5, 0.5, 0.5)))
-	material.set_shader_parameter(&"bloom_centres", entry.get("centres"))
+	material.set_shader_parameter(&"bloom_centers", entry.get("centers"))
 	_tone_marks(material, sheet, mood, elevation)
 	material.set_shader_parameter(&"key_lit", PainterScene.key_lit_in(sheet, mood, elevation))
 	material.set_shader_parameter(
@@ -120,7 +120,7 @@ static func tone(
 		keep = 1.0
 	material.set_shader_parameter(&"keep", keep)
 	material.set_shader_parameter(&"keep_freq", freq)
-	# Snow on the plants when the crowns take it (winter), in the snow's own colours (the drift
+	# Snow on the plants when the crowns take it (winter), in the snow's own colors (the drift
 	# role on the ground's ramp), so a tuft's cap is the snow round its foot.
 	var snow := PainterTones.ramp(sheet, mood, "drift", elevation, "ground-")
 	material.set_shader_parameter(

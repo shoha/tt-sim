@@ -8,7 +8,7 @@ extends Texture2D
 ## as a segment picked the wrong way; a picture tile always shows a picture.
 ##
 ## A Texture2D that draws itself, so a Button lays it out, caps it (icon_max_width) and fades it
-## (its icon colours) like any picture, at whatever size it is given.
+## (its icon colors) like any picture, at whatever size it is given.
 
 ## The initial's height as a share of the picture's.
 const INITIAL_SHARE := 0.55
@@ -41,13 +41,13 @@ static func make(name: String, picture_size: Vector2i, mood: int = 0) -> Placeho
 	return picture
 
 
-## A look's stop (an sRGB triple) as a colour: the look's own, not a palette literal.
+## A look's stop (an sRGB triple) as a color: the look's own, not a palette literal.
 static func _stop(rgb: Vector3) -> Color:
-	var colour := Color.BLACK
-	colour.r = rgb.x
-	colour.g = rgb.y
-	colour.b = rgb.z
-	return colour
+	var color := Color.BLACK
+	color.r = rgb.x
+	color.g = rgb.y
+	color.b = rgb.z
+	return color
 
 
 func _get_width() -> int:
@@ -72,8 +72,8 @@ func _draw_rect(
 	var top_right := Vector2(rect.end.x, rect.position.y)
 	var low_left := Vector2(rect.position.x, rect.end.y)
 	var points := PackedVector2Array([rect.position, top_right, rect.end, low_left])
-	var colours := PackedColorArray([top * modulate, top * modulate, low * modulate, low * modulate])
-	RenderingServer.canvas_item_add_polygon(to_canvas_item, points, colours)
+	var colors := PackedColorArray([top * modulate, top * modulate, low * modulate, low * modulate])
+	RenderingServer.canvas_item_add_polygon(to_canvas_item, points, colors)
 	if font == null or initial.is_empty():
 		return
 	var font_size := maxi(roundi(rect.size.y * INITIAL_SHARE), INITIAL_MIN)

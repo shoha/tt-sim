@@ -31,7 +31,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
 | `utils/landform_gorge.gd` | `LandformGorge` | The Gorge (`gorge`, `gorge_frame`, `gorge_stage`) |
 | `utils/landform_growth.gd` | `LandformGrowth` | Big, wide and long maps: `room`, `is_long`, `is_wide`, `long_dir`, `turned`, `owns_heading`, `own_heading`, `own_axis` and `heading_of` (a wide map's per-seed heading and line axis), `grow` (the extras: tarn, meadow, knoll), `knoll`, `tarn` |
 | `utils/landform_placement.gd` | `LandformPlacement` | Where the extras stand and the open ground's paint: `find_spot`, `meadow_surface`, `paint_open`, `paint_sparse` (every new map's thin cover and edge band greened), `wood` (a recipe's per-seed wood) |
-| `utils/new_map.gd` | `NewMap` | `create(..., landform, depth_ft)` runs the recipe before the cover; `from_spec(spec)`; `opening_status(spec)`; `paint_starting_cover(doc, biome, centre, glade, clearings, wood)` centres the glade on the stage, opens the clearings, thins the groves by the recipe's wood (`wood_density`) and feathers the cover at the map edge (`edge_feather`, `edge_keep`) |
+| `utils/new_map.gd` | `NewMap` | `create(..., landform, depth_ft)` runs the recipe before the cover; `from_spec(spec)`; `opening_status(spec)`; `paint_starting_cover(doc, biome, center, glade, clearings, wood)` centers the glade on the stage, opens the clearings, thins the groves by the recipe's wood (`wood_density`) and feathers the cover at the map edge (`edge_feather`, `edge_keep`) |
 | `scenes/terrain/terrain_skirt.gd` | `TerrainSkirt` | The skirt's material; `edge_surface` (the painted surface covering the map's edge, which the skirt continues instead of the base) |
 | `scenes/states/authoring/new_map_dialog.gd` | `NewMapDialog` | The Landform tile row and its caption; the spec's `landform` |
 | `scenes/states/authoring/authoring_controller.gd` | `AuthoringController` | Opens a new map from `NewMap.from_spec(spec)` under the loading line `NewMap.opening_status(spec)` |
@@ -45,7 +45,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
 
 - **Apply** (`StartingLandform.apply`, pure): runs the recipe for a kind on a flat document
   of the map's size and returns `{"stage": Vector2, "report": String}`: the stage is where the
-  glade goes (map XZ metres), the report says what the seed drew, naming any refusal in plain
+  glade goes (map XZ meters), the report says what the seed drew, naming any refusal in plain
   words. Flat and an unknown kind change nothing. A recipe writes only ordinary document data
   (heights, carved water bodies, crossings, painted surface weights) through the same pure
   functions the tools use; no history entry, so a new map starts clean. `WaterDressing.refresh`
@@ -56,7 +56,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   `CrossingFord` does for its stones, so the frame, the feature draws, a river's wobble, the
   tributary and the crossing each have their own stream and a change in one feature's draw
   does not shuffle the others (a new feature draw is appended last to its stream, as the
-  Valley's bluff was in P5-4). Metres are written for a 150 ft map (`REFERENCE_EXTENT_M`
+  Valley's bluff was in P5-4). Meters are written for a 150 ft map (`REFERENCE_EXTENT_M`
   45.72) and depths and falls scale by `size_scale()`: 0.8 / 1.0 / 1.2 at 100 / 150 / 200 ft,
   so a landform keeps its proportions without a small map becoming a pit; widths and
   positions are shares of the half extent. `heading(rng)` is one of eight 45 degree headings.
@@ -134,7 +134,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   shader's `accent_edge_m`, ragged by its own noise) and the skirt draws none, so no
   grassland savanna patch sits on a rim or floats in the haze as an orange blotch. History:
   the first edge (round 2) feathered over a tenth (2-6 m) and shrank the skirt's accents a
-  few metres past the edge; round 3 found the forest maps ringed by a brown halo and orange
+  few meters past the edge; round 3 found the forest maps ringed by a brown halo and orange
   blobs at grassland rims and corners.
 - **Facing the camera** (P5-4, commit 0bcda1d): the fixed camera (`game_map.tscn`'s Camera3D)
   stands at +x, +z and looks along (-1, -1) in map XZ at a 45 degree yaw, pitched 21.6
@@ -164,7 +164,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   (`WaterCarve.BANK_REACH_M`) slumped beyond the channel and its bank, only ever raising (a
   slope cut through high ground is right for a stroke across a hillside, wrong for a stream
   along a ravine wall); `place_crossing` draws a crossing `CROSSING_DRAW_M` 3.5 m either side
-  of the water's centreline through `CrossingPlacement.place` and gives it the id
+  of the water's centerline through `CrossingPlacement.place` and gives it the id
   `CrossingEditor.add` would; `span_crossing` stands a crossing on two chosen dry anchors (an
   arch rim to rim, whose waterline anchors would stand on the ravine floor) with
   `CrossingPlacement.levels_for` and the same refusals; `straightest` picks where a course
@@ -177,9 +177,9 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
 - **Valley** (`LandformRecipes.valley`; caption "A broad valley; often a river runs down it";
   the default): a broad trough across the whole map along one of eight headings (a wide
   map's own axis, `heading_of` above) through a
-  point up to `VALLEY_OFFSET_SHARE` 0.25 of the half extent off the centre, bent once by
+  point up to `VALLEY_OFFSET_SHARE` 0.25 of the half extent off the center, bent once by
   `VALLEY_BEND_DEG` 8-25 degrees within `VALLEY_BEND_REACH_SHARE` a third of the half extent
-  downstream of the centre's foot. `VALLEY_DEPTH_M` 3.5 m deep (2.5 m in P5-1 read only as a
+  downstream of the center's foot. `VALLEY_DEPTH_M` 3.5 m deep (2.5 m in P5-1 read only as a
   sunken channel from the home camera), its floor `VALLEY_FLOOR_SHARE` a third of the half
   extent either side of the axis (a third of the map wide), the cosine slope rising to the
   rim at `VALLEY_RIM_SHARE` 0.6 (0.72 in P5-1), the floor tilting `VALLEY_FALL_M` 1.0 m along
@@ -198,10 +198,10 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   crossing the view and on the outer bank (away from the stage) of one running within
   `BLUFF_ALONG_DEG` 30 degrees of the view. Stage: on the inner bank of the bend,
   `STAGE_BANK_SHARE` 0.7 of the floor's half-width off the axis, within
-  `STAGE_REACH_SHARE` 0.5 of the half extent of the centre.
+  `STAGE_REACH_SHARE` 0.5 of the half extent of the center.
 - **Hilltop** (`LandformHilltop.hilltop`; "A rounded hill, often with a rock-lipped crown"):
   a cosine bump of `HILL_RADIUS_SHARE` 0.45 of the half extent, `HILL_HEIGHT_M` 4.5 m, its
-  centre up to `HILL_OFFSET_SHARE` 0.3 off the centre along one of eight headings. Draws: a
+  center up to `HILL_OFFSET_SHARE` 0.3 off the center along one of eight headings. Draws: a
   crown (`CROWN_CHANCE` 0.85 since P5-4b, was 0.7): a flat tier on the summit raised with
   `tier_goal` over a warped disc of `CROWN_RADIUS_SHARE` 0.38 of the hill's radius
   (`CROWN_WARP` 0.12, at least `CROWN_TOP_MIN_M` 4 m of flat top), on the tier nearest the
@@ -225,7 +225,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   95-105, a little past side-on). Stage: on the shoulder
   toward the camera, `STAGE_SHOULDER_SHARE` 0.55 of the radius out, past the crown's toe
   (`STAGE_CROWN_TOE_M` 1 m) or at the ledge's foot (`STAGE_LEDGE_TOE_M` 1.5 m), within half
-  the half extent of the centre. The setting (round 3, `STREAM_SETTING`; every seed had read
+  the half extent of the center. The setting (round 3, `STREAM_SETTING`; every seed had read
   as a dense forest diamond round a green hill): on a wide map (`LandformGrowth.is_wide`, the
   shorter side 60 m or more: 200 ft and up, not long) the hill stands
   `HILL_WIDE_OFFSET_SHARE` 0.3-0.5 of the half extent toward a heading of its own: the seed
@@ -234,7 +234,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   heading is as even as a draw and seeds close in number stand far apart (any five in a row
   at least 52 degrees, six 32; `setting_of`). Until 2026-10-10 it was the frame's eight
   headings: at 250 ft seeds 1 and 4 drew the same 315 and near-equal setting draws, so their
-  hills stood within half a metre and the maps read alike; a uniform draw from the setting
+  hills stood within half a meter and the maps read alike; a uniform draw from the setting
   stream, tried first, put seeds 1, 5 and 6 within 17 degrees. The second hill stands as far
   the other way; the open crown on a map with room covers `HILL_OPEN_RANGE` 0.45-0.95 of
   the radius; and at every size the wood (`LandformPlacement.wood`, `NewMap.wood_density`)
@@ -261,8 +261,8 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   3.9 m jog read as none and a 6.1 m one at 250 ft as a kink). A 150 ft map keeps its
   straight river over two steps.
 - **Lakeshore** (`LandformLakeshore.lakeshore`; "A deep lake over one corner, its shore the
-  stage"): a deep pond over a disc of `LAKE_RADIUS_SHARE` 0.45 of the half extent centred
-  `LAKE_CENTRE_SHARE` 0.5 of it toward a corner (0.55 before P5-4), its shore warped
+  stage"): a deep pond over a disc of `LAKE_RADIUS_SHARE` 0.45 of the half extent centered
+  `LAKE_CENTER_SHARE` 0.5 of it toward a corner (0.55 before P5-4), its shore warped
   `LAKE_WARP` 0.15 of the radius, carved with `carve_pond`; the ground rises `LAKE_RISE_M`
   1.5 m away from the shore over `LAKE_RISE_RUN_SHARE` 0.9 of the half extent, so the lake
   sits in the map's low corner. The corner is drawn from `allowed_corners()`, the three that
@@ -270,11 +270,11 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   view cut by the foreground; P5-4b), weighted by `corner_weights` (P5-7): the far corner
   (-1, -1) `FAR_CORNER_WEIGHT` 0.6, each side corner `SIDE_CORNER_WEIGHT` 0.2. The home camera
   shows about 24.6 m of ground across at 1920x1080 against a 45.7 m map, so a side lake is
-  placed from `VIEW` rather than by a share: its centre at most `LAKE_SIDE_SCREEN_M` 6 m across
+  placed from `VIEW` rather than by a share: its center at most `LAKE_SIDE_SCREEN_M` 6 m across
   the view (`ACROSS`, toward the corner's side) and `LAKE_SIDE_DEPTH_SHARE` 0.4 of the half
   extent up it, a smaller lake of `LAKE_SIDE_RADIUS_SHARE` 0.3 (6.9 m at 150 ft) beside the
   stage, its islet scaled with it. (A 0.38 share pull, the first P5-7 try, still left the
-  centre 14.2 m across against the frame's 12.3 m half-width.) The P5-7 render: seeds 14 and
+  center 14.2 m across against the frame's 12.3 m half-width.) The P5-7 render: seeds 14 and
   29 show the whole lake in the home frame. The lake is the water, so a dry draw has it too. Draws:
   an islet (`ISLET_CHANCE` 0.3), a small hill `ISLET_RADIUS_M` 5 m shaped before the pond is
   stamped so the mask leaves it dry, its top `ISLET_TOP_OVER_M` 0.5 m over the water; a
@@ -282,14 +282,14 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   `STREAM_AZIMUTH_DEG` 35-70 degrees off the stage's line and ending `STREAM_IN_M` 1 m inside
   the shore, where `plan_river` joins it at the waterline; stepping stones over it
   (`STONES_CHANCE` 0.4) at least `STONES_SHORE_M` 5 m back from the shore. Stage: on the shore
-  nearest the map's centre, `STAGE_SHORE_M` 4 m back from the waterline. The setting (round
+  nearest the map's center, `STAGE_SHORE_M` 4 m back from the waterline. The setting (round
   3, `STREAM_SETTING`; every seed had read as a lake at the back with forest elsewhere): on a
   wide map (200 ft and up) or a long one (since 2026-10-10: a 320 x 160 ft map's 48.8 m
   shorter side is under the wide threshold, and its far-corner frame kept the lake at the back
   on 4 of 6 seeds) the corner draw above gives way to `wide_frame`: the lake takes any
   of `WIDE_PLACES` alike, the four corners and the four sides' middles (the home frame no
   longer bounds it: the whole map is what reads), with `LARGE_LAKE_CHANCE` 0.35 a lake of
-  `LARGE_LAKE_SHARE` 0.6 of the half extent, its centre its radius plus `LAKE_EDGE_SHARE` 0.05
+  `LARGE_LAKE_SHARE` 0.6 of the half extent, its center its radius plus `LAKE_EDGE_SHARE` 0.05
   of the half extent in from each edge it lies toward, on a long map's own extent. On a wide
   map that is not long the place gives way to the seed's own heading (`own_heading`, any
   azimuth): the lake stands toward it as far out as that inset allows, at a corner, a side or
@@ -308,7 +308,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   seed's own axis within `WIDE_SPREAD_DEG` 60 of across the view, at least 30 off that diagonal, run
   the way the drawn heading points: the draw had given seeds 4 and 5 the same 315 and seeds 1
   and 2 the one line) through a point up to
-  `OFFSET_SHARE` 0.15 off the centre, bent by `BEND_DEG` 15-35 degrees and, half the time,
+  `OFFSET_SHARE` 0.15 off the center, bent by `BEND_DEG` 15-35 degrees and, half the time,
   bent back further on (`SECOND_BEND_CHANCE` 0.5). Draws: an ankle stream along the floor
   (`STREAM_CHANCE` 0.7) pushed `STREAM_FAR_SHARE` 0.7 of the floor's half-width toward the far
   wall where the ravine crosses the view (0.45 before P5-4), the walls put back beyond it with
@@ -319,11 +319,11 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   rim.
 - **Flat**: unchanged (caption "Level ground, yours to shape").
 - **The stage and the glade.** `NewMap.create` paints the starting cover with the glade
-  (`COVER_GLADE_RADIUS` 0.35 of the half extent) centred on the recipe's stage rather than the
+  (`COVER_GLADE_RADIUS` 0.35 of the half extent) centered on the recipe's stage rather than the
   map's middle; the groves still grow toward the map's edges. A recipe may return a line glade
   instead (`"glade": {"line", "half_width", "rise"}`, P5-7): `paint_starting_cover` then paints
   the glade's density within `half_width` of the line and brings the groves back over the next
-  `rise` metres (`NewMap.line_density`). The Valley returns its axis, the floor's half-width and
+  `rise` meters (`NewMap.line_density`). The Valley returns its axis, the floor's half-width and
   the slope's width to the rim, so the floor and river stay open and the far slope keeps its
   groves. The bank facing the camera (`NewMap.glade_density`: `near`, counted whole from a dot
   of `GLADE_NEAR_FULL_DOT` 0.65 with it) stays thin, since a 10 m tree hides about 25 m of
@@ -394,7 +394,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   Flat changes nothing, the same seed gives a byte-identical map, seeds turn the axis, the
   trough's depth scales with size and the rim stays at the base, 40 seeds draw rivers near
   their chance and never break the map, the bluff is one tier on one bank only, the tributary
-  joins the river, a dry draw paints a wash of the scree surface, the glade centres on the
+  joins the river, a dry draw paints a wash of the scree surface, the glade centers on the
   stage), `test_landform_hilltop.gd` (determinism, heading, the summit and a flat crown on a
   tier, 40-seed chances, no crown is never a bare mound, a crownless hill's flank ledge
   toward the camera, the crown pool spills over the face in a fall, cost),
@@ -419,7 +419,7 @@ task). The tiers a recipe writes are the Sculpt tool's own (`HeightBrush.tier_go
   verdict `VERDICT.md` and the captures in `user://render_jobs/phase5_judgment_set/`, the
   half-size iterations in `phase5_<kind>/`, the dialog in `landform_dialog/`), and the pinned
   pass `p5_perf_open.json`, `p5_perf_strokes.json`, `p5_perf_play.json`.
-  `cleanup_levels.json` removes the `_p5_` and `_p5j_` levels. The verdict is summarised in
+  `cleanup_levels.json` removes the `_p5_` and `_p5j_` levels. The verdict is summarized in
   [../MAP_AUTHORING.md](../MAP_AUTHORING.md) "Verification status".
 - **Performance** ([../PERFORMANCE.md](../PERFORMANCE.md)): "Phase 5 (starting landforms):
   pinned performance pass (2026-10-04)", with "Opening a new map", "The first strokes on a
@@ -435,7 +435,7 @@ this doc does not repeat it.
 - P5-0 (2026-10-04, no commit): the open path timed through the pure functions (a scratch
   probe); the recipe's water stays before the open.
 - P5-1 (aaa3231): `StartingLandform`, the shared steps and the Valley; `NewMap.create`'s
-  `landform`, `paint_starting_cover`'s centre, `NewMap.from_spec`; `probes/landform.gd`,
+  `landform`, `paint_starting_cover`'s center, `NewMap.from_spec`; `probes/landform.gd`,
   `jobs/landform_look.json`.
 - P5-3 (b226cfb): the dialog's Landform row, the glyphs, the caption, the default,
   `NewMap.opening_status`, the F1 row, the driver's `landform` key, `jobs/landform_dialog.json`.
@@ -445,7 +445,7 @@ this doc does not repeat it.
 - P5-4 (4bf7ea9, 2c11229, 43fbcab, a46b3e4, 0bcda1d, 353a6ae): the judgment set and its
   fixes: gorge headings across the view, two tiers from 150 ft, the stream at the far wall;
   the hill's crown pool and fall with the stage on the camera's shoulder, no bare mound; the
-  lake centre at 0.5; the Valley's bluff; the camera fix (`VIEW` / `NEAR`); the `phase5_*`
+  lake center at 0.5; the Valley's bluff; the camera fix (`VIEW` / `NEAR`); the `phase5_*`
   jobs.
 - P5-5 (1ff484e): the pinned performance pass (`p5_perf_*` jobs, `PERFORMANCE.md`).
 - P5-4b (8092d17): a flank ledge on crownless hills (crown chance 0.85), the lake away from
@@ -455,9 +455,9 @@ this doc does not repeat it.
   weighted 0.6 and a side lake placed inside the home frame; `straightest_wet` for every
   crossing; the ledge arc 90-130 with `stream_azimuth_window`; the Valley's line glade with a
   thin camera-side bank. Unit tests: the far corner most common and
-  no centre in the camera's quadrant, no stones refused over the drawn lake seeds at 100 and
+  no center in the camera's quadrant, no stones refused over the drawn lake seeds at 100 and
   150 ft, no `no_water` over 40 valley seeds, the stream never crosses the bench over 40
-  crownless seeds, the valley floor's centreline open and its rim dense.
+  crownless seeds, the valley floor's centerline open and its rim dense.
 - Big landforms (381c39a, 3ac5d88; 2026-10-09): `LandformGrowth`, `LandformPlacement`, the
   edge feather, `biglf_look` / `biglf_base`. Round 3: the greening at every size, the edge
   band 3-12 m and greened, the skirt continuing the edge's surface, the accents out of the

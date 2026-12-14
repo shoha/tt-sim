@@ -17,7 +17,7 @@ extends RefCounted
 ## deeper shade, not a blur (the painter's ground is flat shapes with firm wandering edges).
 ## The pool shows ONLY where the ground is in shade (card painter-tree-ground): what stands on the
 ## ground shuts out the sky, not the sun, so the pool deepens each cast shadow at its root and the
-## sunlit ground beside a trunk stays lit (a pool there, centred on the trunk while the shadow ran
+## sunlit ground beside a trunk stays lit (a pool there, centered on the trunk while the shadow ran
 ## away from the sun, read as a second light). The seam stays in the sun too, lighter, and the
 ## shader reads the field a little toward the sun so the seam leans to the shadow's side.
 ## Every pool follows its thing's own shape (card painter-pool-shapes): a crown's disc, also for the
@@ -43,20 +43,20 @@ extends RefCounted
 ## Tokens are the only moving things: their feet discs go in a small uniform array refreshed
 ## when one moved (one pass over the token group a frame, no field rebuild).
 ## Base gradients (the second half of the look): a trunk, a rock or a log is a step darker over
-## its lowest metre, so it grows out of the ground (`base_dark`, in the tree block-in and the
+## its lowest meter, so it grows out of the ground (`base_dark`, in the tree block-in and the
 ## selector), which the shaders take as a uniform.
 ##
 ## MANAGED BY: PainterSurfaces (painter/painter_surfaces.gd). Classic never loads this file.
 
-## Metres a field texel covers (0.5 until card painter-rocks-forms: a stone's own mark is about
-## half a metre across, which a half-metre texel cannot place or keep apart from its neighbour's).
+## Meters a field texel covers (0.5 until card painter-rocks-forms: a stone's own mark is about
+## half a meter across, which a half-meter texel cannot place or keep apart from its neighbor's).
 const TEXEL_M := 0.25
 ## The field's channels: the pool, the seam, the foot's height times its weight, the weight.
 const CHANNELS := 4
 const POOL_CH := 0
 const CORE_CH := 1
 const FOOT_CH := 2
-## A scatter solid's seam and pool reach (metres past its body): at most these, and at most
+## A scatter solid's seam and pool reach (meters past its body): at most these, and at most
 ## SEAM_BODY and POOL_BODY of the body's narrower half, so a mark is never wider than its stone.
 const SEAM_M := 0.22
 const SEAM_BODY := 0.5
@@ -76,21 +76,21 @@ const FULL_SHARE := 0.3
 const DISC := 0.0
 const BOX := 1.0
 const MAX_TOKENS := 32
-## Metres of empty field kept round the map's extent. The shader samples the field with a clamped
+## Meters of empty field kept round the map's extent. The shader samples the field with a clamped
 ## edge, so a footprint cut by the field's last row (a tree near the map's edge) would be repeated
 ## outward as a thin dark streak running off the map (card painter-trunk-streak); the margin holds
 ## every footprint whole (a big crown's disc reaches about 4 m) and leaves the edge row empty.
 const EDGE_PAD_M := 8.0
-## A scatter solid taller than this (metres) and than TREE_SLENDER of its crown's half width is a
+## A scatter solid taller than this (meters) and than TREE_SLENDER of its crown's half width is a
 ## tree (a dead tree carries no leaf surface to tell it by): a crown's disc, not a box.
 const TREE_M := 2.0
 const TREE_SLENDER := 1.6
-## The seam at a building's walls (metres past them): 0.3 read as nothing at zoom 16 through the
+## The seam at a building's walls (meters past them): 0.3 read as nothing at zoom 16 through the
 ## yard's wash (card painter-tree-ground).
 const WALL_SEAM_M := 0.45
-## A trunk's seam: TRUNK_SEAM_M plus TRUNK_SEAM_K of the tree's height (metres, its nominal
+## A trunk's seam: TRUNK_SEAM_M plus TRUNK_SEAM_K of the tree's height (meters, its nominal
 ## radius). It shows in the sun too, so it is a small dab at the foot; at 0.55 m + 5 % it was a
-## metre-wide disc that read as a grey plate beside the trunk (card painter-tree-ground).
+## meter-wide disc that read as a gray plate beside the trunk (card painter-tree-ground).
 const TRUNK_SEAM_M := 0.3
 const TRUNK_SEAM_K := 0.025
 ## A tree whose trunk is not known (PainterTreePack's "foot", PainterBodies.trunk_of) takes
@@ -379,13 +379,13 @@ func lay_out(origin: Vector2, size: Vector2i) -> void:
 	_win = Rect2i(Vector2i.ZERO, size)
 
 
-## A disc's mark: channel `ch`, nominal radius `r` (metres) at world (x, z).
+## A disc's mark: channel `ch`, nominal radius `r` (meters) at world (x, z).
 static func disc(ch: int, x: float, z: float, r: float) -> Array:
 	return [DISC, float(ch), x, z, 0.0, 0.0, 0.0, r, 0.0, 0.0, 0.0, 0.0]
 
 
 ## A box's mark: half extents `half` in its own x and z, turned by `yaw` about +y at world (x, z),
-## its corners rounded by `corner` metres, grown by `reach` (x the pool's, y the seam's, a negative
+## its corners rounded by `corner` meters, grown by `reach` (x the pool's, y the seam's, a negative
 ## one for none), with its `foot` (the foot's height times its weight, the weight; zero for none).
 static func box(
 	x: float, z: float, yaw: float, half: Vector2, reach: Vector2, corner: float, foot := Vector2.ZERO
@@ -491,7 +491,7 @@ func _hand_over() -> void:
 		material.set_shader_parameter(&"occ_present", true)
 
 
-## The field's layout for a map `extent` metres across: position the world (x, z) of its first
+## The field's layout for a map `extent` meters across: position the world (x, z) of its first
 ## texel's corner, size its width and height in texels (the extent plus EDGE_PAD_M on every side).
 static func field_layout(extent: Vector2) -> Rect2:
 	var pad := Vector2(EDGE_PAD_M, EDGE_PAD_M)
@@ -499,7 +499,7 @@ static func field_layout(extent: Vector2) -> Rect2:
 	return Rect2(-extent * 0.5 - pad, cells)
 
 
-## The painted trees and bushes: a pool under the crown's projection (centre halfway from the
+## The painted trees and bushes: a pool under the crown's projection (center halfway from the
 ## trunk to the crown's middle), and the trunk's foot (a site on an authored terrain, `_tree`).
 ## A bush is `_bush`: nothing on an authored terrain.
 func _add_trees(marks: Array, sites: Array) -> void:
@@ -628,7 +628,7 @@ func _feet_of(mesh: Mesh, b: int, body: AABB) -> PackedFloat32Array:
 	return known[b]
 
 
-## One body of a scatter solid: its middle `c` (world), its turn and its half size (metres). On an
+## One body of a scatter solid: its middle `c` (world), its turn and its half size (meters). On an
 ## authored terrain a body is no mark in the field: it goes to `sites`, with its measured foot
 ## when `sections` holds its body's (PainterSites.feet; `stand` is then its plan scale and 1 for an
 ## upright one). On a GLB map only a small stone does; a larger body keeps its box in the field.
@@ -660,13 +660,13 @@ func _solid(
 		return
 	# The ground a bedded stone stands on lies between its underside and about its middle: the
 	# mark shows within half the body's height and its seam's reach of that. (With the body's
-	# width added it still ran half a metre down the wall under stones on a ledge.)
+	# width added it still ran half a meter down the wall under stones on a ledge.)
 	var up := 0.5 * half3.y + reach.x
 	var foot := Vector2((c.y - 0.5 * half3.y) / up, 1.0 / up)
 	marks.append(box(c.x, c.z, yaw, half, Vector2(reach.y, reach.x), corner, foot))
 
 
-## A scatter solid's reaches (metres past a body of half size `half`): x the seam's, y the pool's.
+## A scatter solid's reaches (meters past a body of half size `half`): x the seam's, y the pool's.
 ## Each is its old fixed reach, capped by the body's narrower half, so a boulder keeps its seam
 ## and a small stone's mark is about the stone's size.
 static func solid_reach(half: Vector2) -> Vector2:
@@ -677,13 +677,13 @@ static func solid_reach(half: Vector2) -> Vector2:
 
 
 ## A tree, as the painted trees' (_add_trees), its trunk's foot at `foot` of radius `trunk_r`
-## (metres; 0 when unknown), its crown's middle at `crown`. On an authored terrain the foot is a
+## (meters; 0 when unknown), its crown's middle at `crown`. On an authored terrain the foot is a
 ## site under the one contact rule (PainterSites.trunk: the trunk's disc grown by a sliver, a third
 ## of it away from the sun) and the tree writes NOTHING into the field: the crown's pool is gone
 ## (card painter-trunk-contact: the cast shadow grounds the tree, and the pool showed only as a
 ## deeper oval inside the shade, detached from the trunk under a low sun). On a GLB map, which has
 ## no heightfield to lay a dab on, it keeps the field's pool (a disc under the crown's projection,
-## centred halfway from the foot to the crown's middle) and the seam disc at the foot.
+## centered halfway from the foot to the crown's middle) and the seam disc at the foot.
 func _tree(
 	marks: Array,
 	sites: Array,
@@ -703,7 +703,7 @@ func _tree(
 	marks.append(disc(CORE_CH, foot.x, foot.z, trunk_seam(height)))
 
 
-## A painted bush whose plan's middle is at world (x, z), `half` metres across its wider half. On an
+## A painted bush whose plan's middle is at world (x, z), `half` meters across its wider half. On an
 ## authored terrain it writes NOTHING into the field and is no site (card painter-bush-contact: the
 ## pool, its own disc grown a third, read as a ring round the bush in its shade, and the bush has
 ## no stem to mark; its own cast shadow grounds it, as a boulder's and a tree's do). On a GLB map
@@ -715,7 +715,7 @@ func _bush(marks: Array, x: float, z: float, half: float) -> void:
 	marks.append(disc(CORE_CH, x, z, half * 0.95))
 
 
-## The nominal radius (metres) of the seam at the foot of a trunk `height` metres tall.
+## The nominal radius (meters) of the seam at the foot of a trunk `height` meters tall.
 static func trunk_seam(height: float) -> float:
 	return TRUNK_SEAM_M + TRUNK_SEAM_K * height
 
@@ -736,7 +736,7 @@ func _add_structures(marks: Array) -> void:
 		var plan := PainterFootprint.of_structure(root)
 		if plan.is_empty():
 			continue
-		var c: Vector2 = plan["centre"]
+		var c: Vector2 = plan["center"]
 		var half: Vector2 = plan["half"]
 		var yaw: float = plan["yaw"]
 		var corner: float = plan["corner"]
@@ -745,20 +745,20 @@ func _add_structures(marks: Array) -> void:
 		marks.append(box(c.x, c.y, yaw, half, Vector2(reach, WALL_SEAM_M), corner))
 
 
-## Half the width (metres) of the band a footprint of `reach` falls off over: 0.45 of the reach,
+## Half the width (meters) of the band a footprint of `reach` falls off over: 0.45 of the reach,
 ## and at least half a texel, so a small mark's edge is still held by the field.
 static func soft(reach: float) -> float:
 	return maxf(0.45 * reach, 0.5 * TEXEL_M)
 
 
-## The coverage `d` metres from a footprint whose nominal reach is `reach`: 1 inside, 0.5 at the
+## The coverage `d` meters from a footprint whose nominal reach is `reach`: 1 inside, 0.5 at the
 ## reach, 0 past the band (`soft`).
 static func cover(d: float, reach: float) -> float:
 	var band := soft(reach)
 	return 1.0 - smoothstep(reach - band, reach + band, d)
 
 
-## The further edge (metres past the body) of a box's two bands (`reach`: x the pool's, y the
+## The further edge (meters past the body) of a box's two bands (`reach`: x the pool's, y the
 ## seam's, a negative one has none).
 static func far_of(reach: Vector2) -> float:
 	var far := -INF
@@ -769,7 +769,7 @@ static func far_of(reach: Vector2) -> float:
 	return far
 
 
-## The field's texels within `ex` and `ez` metres of world (x, z); a rect without area for none.
+## The field's texels within `ex` and `ez` meters of world (x, z); a rect without area for none.
 func _texels(x: float, z: float, ex: float, ez: float) -> Rect2i:
 	var i0 := maxi(0, floori((x - ex - _origin.x) / TEXEL_M))
 	var i1 := mini(_size.x - 1, floori((x + ex - _origin.x) / TEXEL_M))
@@ -778,7 +778,7 @@ func _texels(x: float, z: float, ex: float, ez: float) -> Rect2i:
 	return Rect2i(i0, j0, maxi(i1 - i0 + 1, 0), maxi(j1 - j0 + 1, 0))
 
 
-## The texels of a box turned by `yaw` whose bands end `far` metres past it: its own extent along
+## The texels of a box turned by `yaw` whose bands end `far` meters past it: its own extent along
 ## the world's axes, grown by that.
 func _box_span(x: float, z: float, yaw: float, half: Vector2, far: float) -> Rect2i:
 	var cs := absf(cos(yaw))
@@ -786,7 +786,7 @@ func _box_span(x: float, z: float, yaw: float, half: Vector2, far: float) -> Rec
 	return _texels(x, z, cs * half.x + sn * half.y + far, sn * half.x + cs * half.y + far)
 
 
-## Writes a disc of nominal radius `r` (metres) at world (x, z) into channel `ch` of `data`
+## Writes a disc of nominal radius `r` (meters) at world (x, z) into channel `ch` of `data`
 ## (CHANNELS floats a texel), keeping the maximum, inside the window.
 func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float) -> void:
 	var band := soft(r)
@@ -814,7 +814,7 @@ func _disc(data: PackedFloat32Array, ch: int, x: float, z: float, r: float) -> v
 
 
 ## Writes a box (half extents `half` in its own x, z, turned by `yaw` about +y, its corners rounded
-## by `corner` metres, at most its narrower half) at world (x, z) into `data`, inside the window:
+## by `corner` meters, at most its narrower half) at world (x, z) into `data`, inside the window:
 ## the pool and the seam in one pass over the texels, each grown by its `reach` (x the pool's, y the
 ## seam's, a negative one writes nothing), keeping the maximum. `foot` (the foot's height times its
 ## weight, the weight; zero for none) goes with every texel the box raises.

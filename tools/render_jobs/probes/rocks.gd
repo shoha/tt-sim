@@ -2,7 +2,7 @@ extends RefCounted
 
 ## Render-job probe (`call` op) for "rocks survive terrain changes" (P3-7, RockKeep and
 ## RockKeeper), on the open authoring map:
-## - `action: "survey"`: the 10 m cells within `within` metres (default 25) of the map centre
+## - `action: "survey"`: the 10 m cells within `within` meters (default 25) of the map center
 ##   with the most rock rows (boulder-sized ones, with a footing, counted apart), `top` of
 ##   them (default 6), to aim strokes at a boulder field.
 ## - `action: "check"` (default): rock props (kept or placed): count, how far any stands above
@@ -10,7 +10,7 @@ extends RefCounted
 ##   vertical (mean, max);
 ##   generated rocks inside a rock prop's footprint (twins); the last stroke's keeping
 ##   (rocks kept, main-thread and worker microseconds). With `near` ([x, z, r]) also the rock
-##   scatter rows and rock props within r metres of (x, z).
+##   scatter rows and rock props within r meters of (x, z).
 
 
 static func run(root: Node, step: Dictionary) -> String:
@@ -46,11 +46,11 @@ static func _survey(
 	var lines := PackedStringArray()
 	for i in mini(top, cells.size()):
 		var cell: Vector2i = cells[i]
-		var centre := (Vector2(cell) + Vector2(0.5, 0.5)) * 10.0
+		var center := (Vector2(cell) + Vector2(0.5, 0.5)) * 10.0
 		lines.append(
 			(
-				"cell %s centre %s rocks %d boulders %d"
-				% [cell, centre, counts[cell].x, counts[cell].y]
+				"cell %s center %s rocks %d boulders %d"
+				% [cell, center, counts[cell].x, counts[cell].y]
 			)
 		)
 	return "\n".join(lines)
@@ -66,10 +66,10 @@ static func _check(ctrl: AuthoringController, rocks: Dictionary, near: Array) ->
 	var tilt_sum := 0.0
 	var tilt_max := 0.0
 	var near_props := 0
-	var centre := Vector2.ZERO
+	var center := Vector2.ZERO
 	var reach := -1.0
 	if near.size() >= 3:
-		centre = Vector2(float(near[0]), float(near[1]))
+		center = Vector2(float(near[0]), float(near[1]))
 		reach = float(near[2])
 	for asset_id in placed:
 		var rule := RockKeep.rule_for_asset(asset_id, PaletteLibrary.DEFAULT_ROOT)
@@ -91,7 +91,7 @@ static func _check(ctrl: AuthoringController, rocks: Dictionary, near: Array) ->
 			tilt_sum += tilt
 			tilt_max = maxf(tilt_max, tilt)
 			count += 1
-			if reach > 0.0 and p.distance_to(centre) <= reach:
+			if reach > 0.0 and p.distance_to(center) <= reach:
 				near_props += 1
 	var blockers := RockKeep.blockers(placed, PaletteLibrary.DEFAULT_ROOT)
 	var twins := 0
@@ -105,7 +105,7 @@ static func _check(ctrl: AuthoringController, rocks: Dictionary, near: Array) ->
 			var p := Vector2(flat[r], flat[r + 2])
 			if RockKeep.blocked(blockers, p):
 				twins += 1
-			if reach > 0.0 and p.distance_to(centre) <= reach:
+			if reach > 0.0 and p.distance_to(center) <= reach:
 				near_rows += 1
 	var keeper := ctrl.editor.rock_keeper
 	return (

@@ -217,10 +217,10 @@ func test_cancel_only_works_while_receiving() -> void:
 	assert_eq(model.phase, LibraryTransferConsent.Phase.ASKING, "not receiving yet")
 	model.answer(true)
 	model.cancel()
-	assert_eq(model.phase, LibraryTransferConsent.Phase.CANCELLED)
+	assert_eq(model.phase, LibraryTransferConsent.Phase.CANCELED)
 	assert_true(model.finished())
 	model.fail("too late")
-	assert_eq(model.phase, LibraryTransferConsent.Phase.CANCELLED, "an ended transfer stays ended")
+	assert_eq(model.phase, LibraryTransferConsent.Phase.CANCELED, "an ended transfer stays ended")
 
 
 func test_a_failure_while_receiving_or_waiting_carries_its_text() -> void:

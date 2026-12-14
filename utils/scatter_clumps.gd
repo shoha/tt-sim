@@ -8,7 +8,7 @@ extends RefCounted
 ## plan, fields and memos), so worker threads share nothing.
 ##
 ## Gathering. A child tests the kept parents whose reach overlaps its bucket. A grass mass's
-## swathes reach several metres over parent buckets a fraction of that across, so scanning the
+## swathes reach several meters over parent buckets a fraction of that across, so scanning the
 ## parent buckets around each child bucket meant hundreds of memo lookups per child bucket, more
 ## than the rest of a savanna grass candidate's work. Such children are gathered per tile of
 ## TILE_M instead: the tile lists its kept parents once, in the order the per-bucket scan visits
@@ -25,7 +25,7 @@ extends RefCounted
 const PARENT_STRIDE := 6
 ## Listed parent record: the kept parent record, then its parent bucket's column and row.
 const _LISTED_STRIDE := PARENT_STRIDE + 2
-## The side of a gathering tile, in metres (a whole number of child buckets, at least one).
+## The side of a gathering tile, in meters (a whole number of child buckets, at least one).
 const TILE_M := 4.0
 ## A child bucket whose reach spans fewer parent buckets than this scans them directly.
 const TILE_MIN_BUCKETS := 16
@@ -56,11 +56,11 @@ static func parents_near_bucket(
 	var near_z: float = rect.position.y
 	var far_z: float = rect.end.y
 	# Parents sit in their own, larger buckets; a child bucket gathers the few whose reach
-	# overlaps it, so each child tests two or three parents, not a neighbourhood.
+	# overlaps it, so each child tests two or three parents, not a neighborhood.
 	var buckets := (span[1] - span[0] + 1) * (span[3] - span[2] + 1)
 	if buckets < TILE_MIN_BUCKETS or not entry.near.is_empty():
 		# The scan reads kept_parents' memo itself (the call only on a miss), a column's key one
-		# _BUCKET_SPAN past its left neighbour's: the lookups are most of a scan's work, and every
+		# _BUCKET_SPAN past its left neighbor's: the lookups are most of a scan's work, and every
 		# clumped species of every biome scans (ground-opt-cpu).
 		var kept_memo: Dictionary = ctx.parent_buckets[s]
 		for parent_j in range(span[2], span[3] + 1):

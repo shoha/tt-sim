@@ -23,7 +23,7 @@ extends RefCounted
 ##     and nothing moves by the dead band or more. Pool adjacent violators was tried first and
 ##     rejected: pooling on a steady slope cascades, every step is under the band, and the whole
 ##     stroke collapses into one trench (measured, handoff);
-##  4. a block shorter than the minimum reach length drops onto (or takes) the neighbour it differs
+##  4. a block shorter than the minimum reach length drops onto (or takes) the neighbor it differs
 ##     from least, unless that boundary is a pinned cut (a fall's lip) or a fall-sized step, then
 ##     the dead band is swept again.
 ## Steps of FALL_DROP_M or more are never touched: lowering only ever shrinks the step below a
@@ -31,10 +31,10 @@ extends RefCounted
 ## identity.
 ##
 ## The tree solver (solve_tree) is the same rules over a river and pond tree: each node is at
-## most its upstream neighbours (the envelope, taken upstream to downstream), then the dead band
+## most its upstream neighbors (the envelope, taken upstream to downstream), then the dead band
 ## swept top down; a pond's level is pinned.
 
-## The level lattice (metres). Falls need 15 of it (WaterFalls.FALL_MIN_DROP_M is 0.75).
+## The level lattice (meters). Falls need 15 of it (WaterFalls.FALL_MIN_DROP_M is 0.75).
 const QUANTUM_M := 0.05
 ## Steps smaller than this drop onto the level below. Half the greedy reach split's span
 ## (WaterGeometry.REACH_DROP_M): the greedy steps of a steady slope (up to 0.5 m) must survive,
@@ -55,7 +55,7 @@ const _EPS := 1.0e-9
 ## segment in drawn order, upstream first (a cap of INF is none); `cuts` has a nonzero byte at i
 ## where the boundary between segments i and i + 1 is pinned (never dropped across by the dead
 ## band or minimum length); `opts` overrides "quantum", "dead_band", "fall_drop", "min_len".
-## Returns {"levels" (one per segment, metres), "blocks" (Array[Vector2i] of first and last
+## Returns {"levels" (one per segment, meters), "blocks" (Array[Vector2i] of first and last
 ## segment of each pool), "block_levels", "moved" (the largest |level - target|), "lowered" (the
 ## most any level is under its target), "stuck" (short blocks that could not merge)}.
 static func fit_levels(
@@ -205,7 +205,7 @@ static func condition_ranges(
 
 ## The climbs of a stroke's reach `levels` (flow order): every stretch whose levels stand over the
 ## lowest level upstream of it by more than `band`, as {"from" (the first reach over it), "to"
-## (the last), "low" (the reach it rose from), "rise" (metres, the highest of the stretch over
+## (the last), "low" (the reach it rose from), "rise" (meters, the highest of the stretch over
 ## that low)}. Empty for water that only descends: the rule every stored stroke must keep
 ## (docs/systems/water_field.md "Water does not climb").
 static func climbs(levels: PackedFloat64Array, band: float = DEAD_BAND_M) -> Array[Dictionary]:
@@ -298,7 +298,7 @@ static func monotone_parts(
 
 
 ## The conditioned levels of a tree of nodes (rivers' reaches and ponds). `parent[i]` is node i's
-## downstream node (-1 for an outlet); a node must be at most each upstream neighbour (water does
+## downstream node (-1 for an outlet); a node must be at most each upstream neighbor (water does
 ## not climb: an outlet is lowered to the lowest water draining into it, and a node over a pond
 ## it drains into is raised to the pond's level, reported), then a node within the dead band
 ## above its parent drops onto it, top down. `pinned` (nonzero) nodes never move (a pond) and keep
@@ -387,7 +387,7 @@ static func _sweep(
 			level[i] = level[i + 1]
 
 
-## Merges every block shorter than `min_len` into the neighbour it differs from least (the upper
+## Merges every block shorter than `min_len` into the neighbor it differs from least (the upper
 ## of the two drops onto the lower), never across a cut or a step of `fall` or more, then sweeps
 ## the dead band again. Returns how many short blocks could not merge.
 static func _merge_short(

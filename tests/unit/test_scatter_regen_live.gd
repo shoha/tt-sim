@@ -97,7 +97,7 @@ func _simulate(live: bool, frames: int, whole: bool = false) -> Dictionary:
 			regen.request_region(_dab(f), live, now)
 			regen.cancel_stale(in_flight)
 		for entry in in_flight.duplicate():
-			if entry.get("cancelled", false):
+			if entry.get("canceled", false):
 				# A posted cancel stops the job at once; its partial rows are never applied.
 				in_flight.erase(entry)
 				continue
@@ -240,7 +240,7 @@ func test_a_lead_job_shows_the_large_species_while_the_full_job_is_owed() -> voi
 	var entries: Array[Dictionary] = [_entry(lead)]
 	regen.request_region(dab, true, 10)
 	regen.cancel_stale(entries)
-	assert_false(entries[0].get("cancelled", false), "a lead job is never cancelled")
+	assert_false(entries[0].get("canceled", false), "a lead job is never canceled")
 	assert_eq(regen.accept(lead, 30), [] as Array[Vector2i], "nor current")
 	assert_eq(regen.provisional(lead, 30), [painted] as Array[Vector2i], "it shows for now")
 	regen.request_region(dab, true, 50)
@@ -266,7 +266,7 @@ func test_a_request_that_is_not_live_keeps_latest_wins() -> void:
 	var entries: Array[Dictionary] = [_entry(first)]
 	regen.request_region(dab)
 	regen.cancel_stale(entries)
-	assert_true(entries[0].get("cancelled", false), "a stale job is cancelled as before")
+	assert_true(entries[0].get("canceled", false), "a stale job is canceled as before")
 	assert_eq(regen.provisional(first, 500), [] as Array[Vector2i], "and never shown")
 	# An undo over a live cell ends its live state: nothing from the stroke shows after it.
 	regen.request_region(dab, true, 590)

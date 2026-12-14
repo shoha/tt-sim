@@ -19,9 +19,9 @@ signal painted_look_changed(state: Dictionary)
 ## this scale.
 ##
 ## Swept 100.0 / 50.0 / 30.0 on the dense forest map at 1920x1080 with vsync off and a
-## deterministic camera pose, normalising each run against a "foliage hidden" reference
+## deterministic camera pose, normalizing each run against a "foliage hidden" reference
 ## sample to cancel the GPU clock drift that makes cross-run absolute times unusable
-## (see docs/superpowers/specs for the measurement method). Normalised foliage cost came
+## (see docs/superpowers/specs for the measurement method). Normalized foliage cost came
 ## out at 2.47 / 2.44 / 2.46 -- identical within noise -- and shadow-pass primitives were
 ## byte-identical at 15,586,440 for all three values. Every shadow caster on that map is
 ## already inside 30 units, so a shorter cascade distance excludes nothing.
@@ -89,7 +89,7 @@ const PROBE_MARGIN_FACTOR: float = 0.1
 ## forest but it is a style change, not a polish, so it wants a human decision rather than
 ## a magic number here. Raising this constant is all it takes if that look is wanted.
 ##
-## If the probe ever reads too flat, the step up is VoxelGI, not SDFGI: SDFGI centres its
+## If the probe ever reads too flat, the step up is VoxelGI, not SDFGI: SDFGI centers its
 ## cascades on the camera, and _update_camera_offset() drives the camera away in
 ## proportion to camera.size, which is exactly what made it cascade-band across the ground
 ## (see docs and the sdfgi_enabled default in Constants). VoxelGI is world-anchored like
@@ -366,7 +366,7 @@ static func compute_probe_box(map_bounds: AABB, skirt_m: float = 0.0) -> AABB:
 ##
 ## Every environment preset asks for REFLECTION_SOURCE_SKY, so without a probe anything
 ## that cannot see open sky gets no environmental reflection at all. A probe is anchored
-## in world space, unlike SDFGI's camera-centred cascades, so it is unaffected by the
+## in world space, unlike SDFGI's camera-centered cascades, so it is unaffected by the
 ## orthographic camera moving away as camera.size grows.
 ##
 ## Does nothing when the map has no geometry to bound. Idempotent: re-applying (say on a
@@ -635,7 +635,7 @@ func get_sun_light() -> DirectionalLight3D:
 
 
 ## The sun's shadow max distance for a view whose farthest visible ground point is
-## `far_depth` metres from the camera (view depth): SUN_SHADOW_MAX_DISTANCE, or enough more
+## `far_depth` meters from the camera (view depth): SUN_SHADOW_MAX_DISTANCE, or enough more
 ## that the fade band starts beyond that point. Pure.
 ##
 ## Why the view: the orthographic camera sits back along its view axis in proportion to

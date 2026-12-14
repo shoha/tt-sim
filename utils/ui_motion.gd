@@ -18,7 +18,7 @@ extends RefCounted
 ## - Animate transform and opacity only (offset_transform_*, scale on a panel, modulate), never
 ##   position or size of a container child, so nothing relayouts.
 ## - Reduce motion (the OS flag or Settings > Graphics): no scale, lift, slide or stagger, only
-##   short fades of FADE_ONLY_S, and press and hover keep their colour change.
+##   short fades of FADE_ONLY_S, and press and hover keep their color change.
 
 ## Feedback: hover and press on a control (90 to 120 ms).
 const FEEDBACK_IN_S := 0.12
@@ -80,7 +80,7 @@ static func travel(from: Variant, rest: Variant) -> Variant:
 	return rest if reduced() else from
 
 
-## The gap between neighbours in a staggered list of [param count] items: STAGGER_S,
+## The gap between neighbors in a staggered list of [param count] items: STAGGER_S,
 ## trimmed so the whole entrance (the last item's delay plus [param duration]) stays under
 ## STAGGER_CAP_S. Zero under Reduce motion.
 static func stagger_step(count: int, duration: float = ENTRANCE_S) -> float:
@@ -91,7 +91,7 @@ static func stagger_step(count: int, duration: float = ENTRANCE_S) -> float:
 
 ## Tween [param control]'s offset_transform_scale to [param target]. Kills
 ## [param previous] first. Returns the new tween for the caller to store. Under Reduce motion
-## the scale is not animated (it stays at rest, colour changes carry the feedback) and the
+## the scale is not animated (it stays at rest, color changes carry the feedback) and the
 ## result is null.
 static func scale_to(
 	control: Control, previous: Tween, target: Vector2, duration: float, trans: Tween.TransitionType

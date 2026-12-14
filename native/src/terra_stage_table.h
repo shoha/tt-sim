@@ -109,7 +109,7 @@ enum StageId : int {
 /// The first Painted stage: from here on a stage runs only once the plan is set.
 constexpr int S_PAINTED_FIRST = S_SHADE_BLUR;
 
-/// A graph stage's halo: it reads exact points, not a neighbourhood of samples.
+/// A graph stage's halo: it reads exact points, not a neighborhood of samples.
 constexpr int HALO_READ_POINTS = -1;
 
 struct StageDef {
@@ -118,7 +118,7 @@ struct StageDef {
 	int shape;
 	uint64_t reads, writes; // bits of ArrayId
 	int halo; // samples the per-sample reads are grown by; HALO_READ_POINTS for a graph stage
-	// Metres past a body's half width (a wall's thickness) that a change of its solved line can
+	// Meters past a body's half width (a wall's thickness) that a change of its solved line can
 	// reach, for the stages whose solve seeds its own region (0: none).
 	double reach_m;
 	// The region is snapped to whole tiles: the body's bits depend on where its rect starts (the
@@ -135,21 +135,21 @@ constexpr uint64_t bit(int a) {
 }
 
 // Stage parameters in samples: each body's reach, which its row below makes its halo.
-constexpr int SMOOTH_R = 24; // one smooth pass's widest box (3 m at an eighth of a metre)
+constexpr int SMOOTH_R = 24; // one smooth pass's widest box (3 m at an eighth of a meter)
 constexpr int SMOOTH_PASSES = 4; // the smooth stage's passes; its reach is SMOOTH_R a pass
 constexpr int SLOPE_R = 1; // central differences
-constexpr int DIST_CAP_WATER = 48; // the distance caps (6 m and 3 m at an eighth of a metre)
+constexpr int DIST_CAP_WATER = 48; // the distance caps (6 m and 3 m at an eighth of a meter)
 constexpr int DIST_CAP_PATH = 24;
 constexpr int DIST_CAP_FOOT = 24;
 // The look field (round 3): HB the height under a (2 LOOK_NARROW + 1) squared box, the band-limited
 // form the ground is shaded by; CV the box of (2 LOOK_WIDE + 1) squared minus HB, positive in a
-// hollow and negative on a ridge (metres). Round 4: the wide box takes every second tap (15 a
+// hollow and negative on a ridge (meters). Round 4: the wide box takes every second tap (15 a
 // pass, the same 14-sample reach): the round 3 box cost about 0.26 ms of a held frame.
 constexpr int LOOK_NARROW = 3;
 constexpr int LOOK_WIDE = 14;
 constexpr int LOOK_WIDE_STRIDE = 2;
 
-// Water, path and wall reaches in metres: how far past its half width a river can cut or fill
+// Water, path and wall reaches in meters: how far past its half width a river can cut or fill
 // (also its influence), and how far a path's bench or a wall's pad can change the ground.
 constexpr double BANK_REACH = 5.0;
 constexpr double CARVE_REACH_M = BANK_REACH + 0.5;
@@ -157,7 +157,7 @@ constexpr double PATH_REACH_M = 1.7;
 constexpr double PAD_REACH_M = 2.0;
 // The Painted stages' reaches in DOCUMENT samples (two derive samples each; the rows declare them in
 // derive samples): GroundShadeField's blur taps 2, its differences 1; the rule fields' box radius at
-// the finest document grid (TerrainRules.radius_samples of an eighth of a metre; the plan's radius
+// the finest document grid (TerrainRules.radius_samples of an eighth of a meter; the plan's radius
 // may be smaller, never larger) plus their central difference; the zone map's blur.
 constexpr int SHADE_BLUR_R = 2;
 constexpr int SHADE_DIFF_R = 1;

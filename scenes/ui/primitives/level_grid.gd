@@ -17,7 +17,7 @@ extends ScrollContainer
 ## section size, a step more room above than below, S4): "Your maps" over New map and the
 ## player's maps, "Bundled with TTSim" over the Bundled maps (LibraryFacts.is_bundled), which
 ## come after every other. With no map of the player's own the lead stands alone, larger and
-## centred (on alone_centre when the owner gives one: the title's window middle), and the
+## centered (on alone_center when the owner gives one: the title's window middle), and the
 ## heading under it offers the Bundled maps instead (EMPTY_HEADING). A picker
 ## shows the Bundled heading alone, and only when other maps come before it. With
 ## `sticky_headings` (the title) "Your maps" is not in the flow: the owner shows top_section(),
@@ -76,16 +76,16 @@ var select_before_activate: bool = false
 var max_card_width: float = MAX_CARD_WIDTH
 ## The owner names the section at the top (top_section()), so "Your maps" stays out of the flow.
 var sticky_headings: bool = false
-## Where a lone lead and the Bundled maps under it centre, in the grid's own x (the title: the
+## Where a lone lead and the Bundled maps under it center, in the grid's own x (the title: the
 ## window's middle, so the empty library stands in the middle of the screen and not of its
-## column); a negative value centres them in the grid.
-var alone_centre: float = -1.0:
+## column); a negative value centers them in the grid.
+var alone_center: float = -1.0:
 	set(value):
-		alone_centre = value
+		alone_center = value
 		_fit_columns()
 
 var _flow: HFlowContainer
-## Pushes the flow right of the grid's middle while the lead stands alone (alone_centre).
+## Pushes the flow right of the grid's middle while the lead stands alone (alone_center).
 var _alone_pad: Control
 var _cards: Array[LevelCard] = []
 var _selected_path: String = ""
@@ -108,7 +108,7 @@ func _init() -> void:
 	# The bar is its handle alone (the theme's lane is clear), shown only while it is wanted.
 	ScrollBarFade.attach(self)
 	get_v_scroll_bar().value_changed.connect(_check_top_section.unbind(1))
-	# The flow beside a pad that is empty but for a lone lead (alone_centre).
+	# The flow beside a pad that is empty but for a lone lead (alone_center).
 	var room := HBoxContainer.new()
 	room.name = "Room"
 	room.theme_type_variation = &"BoxContainerFlush"
@@ -278,7 +278,7 @@ func _check_top_section() -> void:
 
 ## The heading before the first Bundled card, or hidden with none, or in a picker when every
 ## map is Bundled (nothing to set them apart from). Over an empty library it offers the Bundled
-## maps instead (EMPTY_HEADING), centred under the lone New map card.
+## maps instead (EMPTY_HEADING), centered under the lone New map card.
 func _place_bundled_heading(first_bundled: LevelCard) -> void:
 	if first_bundled == null or (lead == null and first_bundled == _cards[0]):
 		if _bundled_heading != null:
@@ -397,7 +397,7 @@ func _fit_columns() -> void:
 		card.custom_minimum_size.x = width
 	_per_line = count
 	# The library's lead takes a card's width beside the player's maps; with none of their own
-	# it keeps the size its owner gave it, centred, the Bundled maps centred under it.
+	# it keeps the size its owner gave it, centered, the Bundled maps centered under it.
 	var alone := lead != null and own_card_count() == 0
 	if lead != null and not alone:
 		lead.custom_minimum_size.x = width
@@ -406,14 +406,14 @@ func _fit_columns() -> void:
 		lead.call(&"fit_row", 0.0 if alone or _cards.is_empty() else _cards[0].height_for(width))
 	_flow.alignment = FlowContainer.ALIGNMENT_CENTER if alone else FlowContainer.ALIGNMENT_BEGIN
 	var pad := 0.0
-	if alone and alone_centre >= 0.0:
+	if alone and alone_center >= 0.0:
 		var left := get_theme_stylebox(&"panel").get_margin(SIDE_LEFT)
 		var narrowest := lead.get_combined_minimum_size().x if lead != null else 0.0
 		# The room the scroll gives the flow: its bar takes a lane only while it shows.
 		var bar := get_v_scroll_bar()
 		var room := size.x - get_theme_stylebox(&"panel").get_minimum_size().x
 		room -= bar.get_combined_minimum_size().x if bar.visible else 0.0
-		pad = alone_pad(alone_centre - left, room, narrowest)
+		pad = alone_pad(alone_center - left, room, narrowest)
 	_alone_pad.custom_minimum_size.x = pad
 	_alone_pad.visible = pad > 0.0
 	for wide: Control in [_own_heading, _bundled_heading]:
@@ -421,12 +421,12 @@ func _fit_columns() -> void:
 			wide.custom_minimum_size.x = size.x - reserved - pad
 
 
-## The pad before a flow `span` wide whose centred lines should centre on `centre` (both from
+## The pad before a flow `span` wide whose centered lines should center on `center` (both from
 ## the flow's left): twice the distance from the flow's middle, so the narrowed flow's middle
-## is `centre`; none when `centre` is left of the middle, and never so much that the flow is
+## is `center`; none when `center` is left of the middle, and never so much that the flow is
 ## narrower than `narrowest`. Pure.
-static func alone_pad(centre: float, span: float, narrowest: float) -> float:
-	var pad := 2.0 * (centre - span * 0.5)
+static func alone_pad(center: float, span: float, narrowest: float) -> float:
+	var pad := 2.0 * (center - span * 0.5)
 	return clampf(floorf(pad), 0.0, maxf(span - narrowest, 0.0))
 
 

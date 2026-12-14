@@ -9,7 +9,7 @@ extends RefCounted
 ## A recipe sets each control (`height`, `build`, `head` and the body attributes `frame`,
 ## `shoulders`, `hips`, `chest`, `waist`) between 0 and 1; the kit's `proportions` block
 ## lists, per control, bones with a [low, high] range for their `length` and/or `girth`, and
-## a `default` (a control the recipe omits takes it: 0.5, the modelled body). A control may
+## a `default` (a control the recipe omits takes it: 0.5, the modeled body). A control may
 ## list no bones and drive a blend shape alone (shape_weights; the weights are signed, so
 ## they are not clamped). The value maps linearly onto each range, a `Left` bone
 ## implies its `Right` mirror, and factors from several controls multiply. A helper bone

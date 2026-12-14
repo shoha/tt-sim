@@ -2,7 +2,7 @@ extends GutTest
 
 ## The shipped Folk token pack (builtin_packs/folk/, built by tools/roster/build_folk.gd from
 ## Quaternius's CC0 packs): its manifest and credit, that every figure's model and icon exist
-## and load, that a figure reads as a clothed person at human scale, that the Licences page
+## and load, that a figure reads as a clothed person at human scale, that the Licenses page
 ## carries the credit, and that the GLB writer the build uses is deterministic. The source
 ## downloads are not in the repo, so the build itself is not rebuilt here.
 
@@ -17,7 +17,7 @@ func _pack() -> AssetPack:
 	return BuiltinPacks.load_pack(PACK_PATH, "folk")
 
 
-func test_manifest_declares_the_credit_and_the_cc0_licence() -> void:
+func test_manifest_declares_the_credit_and_the_cc0_license() -> void:
 	var pack := _pack()
 	assert_not_null(pack, "the pack loads")
 	assert_eq(BuiltinPacks.problems(pack, "folk"), PackedStringArray())
@@ -75,18 +75,18 @@ func test_every_icon_is_128_px_with_a_transparent_corner() -> void:
 		assert_gt(image.get_pixel(64, 64).a, 0.0, "%s icon has the figure in the middle" % asset_id)
 
 
-func test_the_licences_page_credits_the_pack() -> void:
+func test_the_licenses_page_credits_the_pack() -> void:
 	var found := false
-	for entry in LicenceCatalog.pack_entries():
+	for entry in LicenseCatalog.pack_entries():
 		if entry["id"] == "tokens_folk":
 			found = true
 			assert_eq(entry["credit"], "People by Quaternius (CC0)")
-			assert_eq(entry["licence"], "CC0-1.0")
+			assert_eq(entry["license"], "CC0-1.0")
 	assert_true(found, "a Token packs entry for Folk")
 
 
-func test_the_provenance_record_exists_beside_the_licences() -> void:
-	var record := FileAccess.get_file_as_string("res://docs/licences/builtin_packs/folk.md")
+func test_the_provenance_record_exists_beside_the_licenses() -> void:
+	var record := FileAccess.get_file_as_string("res://docs/licenses/builtin_packs/folk.md")
 	assert_string_contains(record, "CC0 1.0 Universal")
 	assert_string_contains(record, "Obtained 2026-11-01")
 

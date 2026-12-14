@@ -2,15 +2,15 @@ extends RefCounted
 
 ## Render-job probe (`call` op) for trees at close zoom (Polish). `action`:
 ## - `camera` (default): logs the camera's size, local and world position, near and far, the
-##   world height of the screen centre's and bottom corners' ray origins (where the near
-##   plane cuts), and the camera's distance to the ground point at the screen centre.
-## - `back` (`d`, metres): moves the camera `d` further back along its view axis without
+##   world height of the screen center's and bottom corners' ray origins (where the near
+##   plane cuts), and the camera's distance to the ground point at the screen center.
+## - `back` (`d`, meters): moves the camera `d` further back along its view axis without
 ##   changing the frame (an orthographic camera shows the same picture), so a capture can
 ##   tell a near-plane slice from canopies that simply fill the view. A later zoom resets it.
 ##   A negative `d` moves it nearer.
 ## - `near` (`near`, default 0.001): sets the camera's near; 0.001 is the plane before the
 ##   canopy hold (CameraController._hold_near_plane_over_canopies), for an old/new A/B.
-## (The `play` action, which set the view-centre canopy window in-run, went with the window,
+## (The `play` action, which set the view-center canopy window in-run, went with the window,
 ## 2026-11-16.)
 ## - `hold`: re-runs the camera placement, restoring the hold after `near` or `back`.
 ## - `shadow` (`max`): logs the sun's shadow max distance, splits and mode; sets the distance.
@@ -76,15 +76,15 @@ static func _fade(gm: GameMap, on: bool) -> String:
 
 static func _describe(gm: GameMap, cam: Camera3D) -> String:
 	var vp := Vector2(gm.world_viewport.size)
-	var centre := cam.project_ray_origin(vp * 0.5)
+	var center := cam.project_ray_origin(vp * 0.5)
 	var bl := cam.project_ray_origin(Vector2(0.0, vp.y))
 	var forward := -cam.global_basis.z.normalized()
-	# Distance along the view axis from the centre ray origin to the y = 0 plane.
-	var to_ground := centre.y / maxf(-forward.y, 0.001)
+	# Distance along the view axis from the center ray origin to the y = 0 plane.
+	var to_ground := center.y / maxf(-forward.y, 0.001)
 	return (
 		(
-			"size %.2f local %s world %s near %.3f far %.1f | origin y: centre %.2f bottom %.2f"
-			+ " | centre ray to y=0 %.2f m"
+			"size %.2f local %s world %s near %.3f far %.1f | origin y: center %.2f bottom %.2f"
+			+ " | center ray to y=0 %.2f m"
 		)
 		% [
 			cam.size,
@@ -92,7 +92,7 @@ static func _describe(gm: GameMap, cam: Camera3D) -> String:
 			str(cam.global_position),
 			cam.near,
 			cam.far,
-			centre.y,
+			center.y,
 			bl.y,
 			to_ground
 		]

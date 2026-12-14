@@ -17,7 +17,7 @@ is a separate effect; "Runtime" ends with what it still uses.
 | File | Class | Role |
 |------|-------|------|
 | `scenes/terrain/fire_field.gd` | `FireField` | One per map with a document: the lattice and bands, the stroke path (`blocks_to_replan`, `raster_box`, `cleared_rect`, `resplat`), the heat and pool rasters, the budget, the chunks, `plan_seed`, `plan_digest`; holds and polls the books |
-| `scenes/terrain/fire_fires.gd` | `FireFires` | What stands on the lattice: centres, covers, stragglers, the blaze's flames (pure) |
+| `scenes/terrain/fire_fires.gd` | `FireFires` | What stands on the lattice: centers, covers, stragglers, the blaze's flames (pure) |
 | `scenes/terrain/fire_plan_job.gd` | `FirePlanJob` | A refresh's pure half (re-plan, cluster sums, rasters) on a worker |
 | `scenes/terrain/fire_noise_bake.gd` | `FireNoiseBake` | The ground's sim bake: one SubViewport, two RGBA8 tiles |
 | `scenes/terrain/fire_clusters.gd` | `FireClusters` | Flame sums on a 3.5 m grid and the hot spots the lights and smoke stand on (pure) |
@@ -25,7 +25,7 @@ is a separate effect; "Runtime" ends with what it still uses.
 | `scenes/terrain/fire_field_smoke.gd` | `FireFieldSmoke` | One MultiMesh of plumes; the smoke book's load and binding |
 | `scenes/terrain/fire_sound.gd` | `FireSound` | The roar loop on two `AudioStreamPlayer3D` at the strongest clusters near the view |
 | `assets/audio/sfx/fire_roar.wav` | | The roar loop (a CC0 recording processed by `tools/sfx_recording.py` from its `tools/sfx_spec.py` `RecordedLoop`) |
-| `scenes/effects/fire_look.gd` | `FireLook` | The shared quad and material, instance buffers and bounds, the fire book's lifecycle, the ground's glow binding, the lights' colour, energy, flicker and gate |
+| `scenes/effects/fire_look.gd` | `FireLook` | The shared quad and material, instance buffers and bounds, the fire book's lifecycle, the ground's glow binding, the lights' color, energy, flicker and gate |
 | `resources/fire_book.gd` | `FireBook` | The flames' book as a Resource: validation (`problem()`), `create_texture()`, `is_lfs_pointer()` |
 | `resources/fire_smoke_book.gd` | `FireSmokeBook` | The smoke's book as a Resource |
 | `assets/fire/fire_book.res`, `assets/fire/fire_smoke_book.res` | | The shipped books (Git LFS) |
@@ -54,25 +54,25 @@ is a separate effect; "Runtime" ends with what it still uses.
   saved.
 - **FireFires, fewer and bigger fires:** in the flames band a burning point whose score (its
   clump value plus `HEAT_SCORE` 0.15 of the mask's heat) tops every burning point within
-  `CENTRE_REACH` 3 lattice points (2.7 m) is a centre and stands one fire at its neighbourhood's
+  `CENTER_REACH` 3 lattice points (2.7 m) is a center and stands one fire at its neighborhood's
   centroid pulled halfway to its own spot: 1.9-2.9 m tall by clump place and cover, times
   0.9-1.08 by band and 0.92-1.08 by its own draw, 0.9-1.1 of its height wide. An uncovered point
-  (no centre within `COVER_REACH` 3) that tops its uncovered neighbours keeps a straggler
+  (no center within `COVER_REACH` 3) that tops its uncovered neighbors keeps a straggler
   (`SINGLE_SCALE` 0.8-1.15 of the base height, 0.45-0.7 wide), so no burn goes bare and no carpet
   comes back. A blaze point stands FireField's own flame at `SIM_BLAZE_SCALE` 0.6 of its height
   and `SIM_BLAZE_SHARE` 1.05 of that wide, so a blaze merges into one mass; an ember point throws
   a spark at about one point in `SPARK_EVERY` 6. The largest fire is 3.38 m tall and 3.72 m wide
   and stands up to `spill_m` 1.755 m off its block (the farthest measured 0.27 m).
 - **The lattice window and its margin:** a decision reads only `FireField.LatticeWindow`, which
-  reaches `FireFires.MARGIN` 7 lattice points past the block (a centre's 3, its cover's 3 and
-  one), so neighbouring blocks agree on every centre.
+  reaches `FireFires.MARGIN` 7 lattice points past the block (a center's 3, its cover's 3 and
+  one), so neighboring blocks agree on every center.
 - **The per-fire seed:** each entry's seed is `FireField.plan_seed(map seed, ix, iz)`, the map
   seed hashed with each lattice index in turn; the plan is shuffled by it (any prefix is an even
   thinning) and `FireLook.fire_seed` turns it into an integer under 2^24 (exact in a float) in
   `INSTANCE_CUSTOM.w`, which the shader hashes with PCG integer arithmetic for every pick. Not the
   lattice key: `FireField._key(ix, iz)` equals `_key(-ix, -iz)` whenever both are odd (two's
   complement), so a key-drawn seed collided for 17 of 109 fires in a test block and stamped
-  point-mirrored neighbours near the map's middle with one drawing. Not `MODEL_MATRIX`: a
+  point-mirrored neighbors near the map's middle with one drawing. Not `MODEL_MATRIX`: a
   position hash in floats differs across GPUs and transforms.
 - **CPU determinism:** integer hashes, polynomial noise, float32 storage, and literal
   cosines and sines for the clump's turns (`CLUMP_TURN_A`, `CLUMP_TURN_B`) and the steep limit, so
@@ -121,7 +121,7 @@ is a separate effect; "Runtime" ends with what it still uses.
   with stored mips: 8 sequences of 48 drawings in three classes (`class_first` (0, 3, 5, 8):
   narrow tongue, medium, wide mass) and a tiling tear tile at layer 384; `seq_bounds` (each
   sequence's baked bounds in the tile's UV), `drawings` 48, `tear_layer` 384, `source_sha256`.
-  Images, not a Texture2DArray, because Images serialise from a headless run. 12,252,468 bytes
+  Images, not a Texture2DArray, because Images serialize from a headless run. 12,252,468 bytes
   (`FLAG_COMPRESS`; the mips a third of it); a headless load 59 ms.
 - **The bake:** `tools/fire_sim/bake_fire_book.py`, round 6's small 2D fire simulation, run with
   Blender 5.2's bundled Python and its numpy (dev only, never shipped): `--out` required,
@@ -189,7 +189,7 @@ premultiplied, no depth test or write. `FireLook.bounds` holds each chunk's ever
 shader's jitter maxima in the camera's frame (about 1.05 h half wide plus 0.74 h of lean, 2.97 h up
 the screen; a spark's rise, drift and wobble); the `QUAD_*` consts mirror the shader and
 test_fire_look reads the shader's source to check them. The fire lights take the gold body's
-colour (`FireLook.LIGHT_COLOR` (1.0, 0.6, 0.26)).
+color (`FireLook.LIGHT_COLOR` (1.0, 0.6, 0.26)).
 
 Its ground is the Painted ground's (the default look's `painter_ground.gdshader`, whose
 `burn_ground()` in `painter_ground_body.gdshaderinc` draws the fire ground itself): the char scaled
@@ -207,14 +207,14 @@ close. Films of every look and of main against this one:
 
 The fire term of the authored ground shader (`fire_glow.gdshaderinc`, its header holds the
 model): dark char between the fires (the albedo replaced by a painted brown-black field with
-bold near-black shapes and `FIRE_ASH_SHARE` 0.25 of soft grey ash, matte, normals straight up),
+bold near-black shapes and `FIRE_ASH_SHARE` 0.25 of soft gray ash, matte, normals straight up),
 dried and browned grass in a band of wandering width outside it, and under each fire a soft
 round pool of light (`FIRE_POOL_LIGHT`) with a few faint lobes and cracks, its low tail cut so
 every pool ends in dark ground. No ember cores: round 5's, even faint, drew red stripes between
 the fires. The breathing is one slow sine (`FIRE_BREATHE` 1.9 rad/s, about 0.3 Hz) on the whole
 glow. Everything that does not change with time is the **sim bake** (`FireNoiseBake`): one 2D
 SubViewport (`fire_ground_bake.gdshader`) over the map and `MARGIN_M` 1 m round it, two RGBA8
-tiles side by side at `SIM_PER_M` 16 texels a metre (at most `MAX_PX` 2048 a side): the albedo
+tiles side by side at `SIM_PER_M` 16 texels a meter (at most `MAX_PX` 2048 a side): the albedo
 terms (the char's weight, the dried band's mix, the scorch, the char's tone) and the glow terms
 (the glow before its breathing, stored as `sqrt(glow / FIRE_SIM_GLOW_MAX)` with
 `FIRE_SIM_GLOW_MAX` 2, and the breathing's phase). Each texel works the static fields out from the
@@ -228,7 +228,7 @@ bakes beside it).
 
 `FireClusters` (pure) sums each re-planned block's flame heights on a `CELL_M` 3.5 m grid (kept
 per block, merged in block row order, so every peer and every refresh history agree) and finds
-the hot spots: a burning cell whose 3 x 3 sum tops every burning neighbour's, so a small fire is
+the hot spots: a burning cell whose 3 x 3 sum tops every burning neighbor's, so a small fire is
 one cluster and a map-wide burn has one per hot spot at least two cells apart (connected
 components made the look level's passes one cluster with one light at its middle). Re-planning
 one block changes only the clusters within two cells of it. A cluster's size is its flames'
@@ -312,12 +312,12 @@ takes the two loudest near the view. A cluster is an area: each of its cells' ce
 its size over `FULL_SIZE_M2` 12 m², times how near its flames come to the orthographic camera's
 axis (whole within `FULL_SHARE` 0.5 of the view's height, silent at `REACH_SHARE` 1.0, just past
 the screen's sides, never under `FULL_MIN_M` 2 m and `REACH_MIN_M` 5 m once zoomed in). Its player
-stands at its flames' point nearest the screen's middle, so a fire around the view sounds centred
+stands at its flames' point nearest the screen's middle, so a fire around the view sounds centered
 and one to the right is heard right, alike at every zoom. Card F7c's reason: with each cluster a
 point at its centroid, a view at the closest zoom (2) fell silent 3 m from the largest cluster's
 centroid and over flames 8.5 m from any (`firefeat_sound_zoom`: two clusters for a 22 m band),
 and at zoom 8 a view full of flames heard them panned left. The view's size is taken into the
-field's frame, so a scaled map measures in its own metres. The pick runs when the fire changes or
+field's frame, so a scaled map measures in its own meters. The pick runs when the fire changes or
 the view moves or zooms by `REPICK_SHARE` 0.15 of its height, never per frame (about 0.4 ms over
 300 clusters, measured in `test_fire_sound.gd`); per frame each player only fades
 toward its target at `FADE_PER_S` 1 (about a second from silence to full), and a player whose
@@ -330,7 +330,7 @@ phases. The level is the spec's `volume_db` (-9 dB since card F7c, "a tad" under
 player at -31.6 dBFS RMS, an ambience about 23 dB under the token sounds; the level by ear is the
 user's). In the real window (`firefeat_cue`, 2026-10-19, at -6 dB): the SFX bus at -200 dB before
 the fire; with one cluster in view at gain 0.68, peaks of -30 to -34 dB (the fire right of
-centre, right 2 dB over left); panned away, gains 0 and the bus back to -200 dB within 2.5 s.
+center, right 2 dB over left); panned away, gains 0 and the bus back to -200 dB within 2.5 s.
 `firefeat_sound_zoom` (card F7c) logs the players, their pan and the bus at the home view, zoom 8
 and zoom 2 over and beside a band of flames: at zoom 2 over any of its flames, and 1.5 m past
 their edge, gain 1 and pan 0.00 (before the fix silent, -200 dB); 12 m past the edge, silent.
@@ -365,7 +365,7 @@ document; nothing is synced. [../ARCHITECTURE.md](../ARCHITECTURE.md) "Drag Rule
   from it (test_fire_field_plan checks). Editing `fire_glow.gdshaderinc` re-runs a player's
   first-launch warm-up once, by design.
 - **Mobile and Compatibility:** Mac runs the Mobile renderer by default. The books are RGBA8
-  arrays without VRAM compression (data, not colour; the flames' with mips), which Metal takes;
+  arrays without VRAM compression (data, not color; the flames' with mips), which Metal takes;
   the four lights fit Mobile's eight. The halo round the flames is the game's own glow
   (`EnvironmentGlow`, docs/lighting-and-environment.md "Glow/Bloom"), round 6's screen glow made
   the glow of every map since card fire-prod-c5b, with its intensity doubled on Mobile.
@@ -373,7 +373,7 @@ document; nothing is synced. [../ARCHITECTURE.md](../ARCHITECTURE.md) "Drag Rule
   flames, pools and halos as Forward+ does, the aura a little softer. On **Compatibility** the
   flames do not draw at all (no shader error in the log) and so no halo either; the smoke draws
   (a darker red-orange) and the lights leave faint pools, while the authored ground itself fails
-  there (`authored_ground.gdshaderinc` `textureGather` is not in GLES3; the map shows pale grey)
+  there (`authored_ground.gdshaderinc` `textureGather` is not in GLES3; the map shows pale gray)
   and the scatter runs out of shader instance variables. Compatibility is not a supported fire
   renderer yet (docs/MAP_AUTHORING.md open work); card fire-prod-c7 takes the verdict captures.
 - **The event fire** (Start a fire: `IgniteMode`, `TerrainEvents._burn`, `FireSweep`) is
@@ -393,8 +393,8 @@ forest only over forest, the ash) and Ctrl puts fire out ("Put out fire", the as
 stay). Two shapes, Tab switching them (card F5): Area paints; Line draws a line as a river is
 drawn (`StrokePath`, the river's ribbon in an ember style, as wide as the band its fire will
 stand in: `FireBrush.line_reach`, card F5b) and lays it on release as even
-capsule dabs (`FireBrush.lay_line`: the same exposure per metre whatever the drawing speed,
-the centre about 97 % of the intensity), through the same stroke, so it is the same one
+capsule dabs (`FireBrush.lay_line`: the same exposure per meter whatever the drawing speed,
+the center about 97 % of the intensity), through the same stroke, so it is the same one
 history entry with its ash; a Ctrl line puts fire out along it. A narrow Flames line stands
 one big fire per clump it crosses (FireFires), so it reads as a charred path with a few
 fires; a Blaze line stands flames all along. `AuthoringEditor.apply_mask_diff` calls `refresh_fire` for any diff that writes
@@ -411,10 +411,10 @@ Unit tests in `tests/unit/` (all in the authoring subset):
   their layers' count, format, size and mips, `class_first`, bounds and tear layer; each smoke
   seed's loop closes, baked at FireFieldSmoke's rise and width over `DOMAIN`; the textures build
   and are freed with their last reference; FireFieldSmoke binds its book.
-- `test_fire_fires.gd`: a centre tops its 2.7 m neighbourhood and no two stand within it; every
+- `test_fire_fires.gd`: a center tops its 2.7 m neighborhood and no two stand within it; every
   burning flames-band point is covered, a straggler or beside a higher uncovered one; the blaze's
   flames at 0.6 and 1.05; sizes, spill and kernel reach within `HEAT_GROW` and `FEET_GROW`;
-  neighbouring blocks' windows agree.
+  neighboring blocks' windows agree.
 - `test_fire_field_plan.gd`: the plan, the bands, the budget, the rasters, the trig literals,
   refresh-equals-rebuild (ten hard dabs inside, on and across block lines beside fires up to 3 m
   tall: digest, plans, raster bytes, shown counts and every chunk's buffer equal a fresh
@@ -431,7 +431,7 @@ Unit tests in `tests/unit/` (all in the authoring subset):
   fire and no document; the label's cue after its other parts; the field's group.
 - `test_fire_sound.gd` (also in the ui subset): the manifest's loop on the SFX bus under the
   token sounds, the stream imported looping as QOA over the whole file (`loop_end` the last
-  frame, the guard sample equal to the first) with a seam no larger than its neighbours' steps,
+  frame, the guard sample equal to the first) with a seam no larger than its neighbors' steps,
   `play()` refusing a loop; `pick` near the view, loudest first, faded across the edge, and its
   cost; at zoom 2 a cluster heard whole over its flames off its centroid and placed at the view's
   middle, a place pulled toward the middle by no more than the reach at zoom 2, 8 and 14, a far

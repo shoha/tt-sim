@@ -32,7 +32,7 @@ const PUT_OUT_LABEL := "Put out fire"
 const ASH_REACH := 1.1
 const BURN_REACH := 1.0
 ## A biome whose tree species together reach this density is a forest (palette v7: the
-## woodlands and forests reach 0.05 to 0.08 trees per square metre, meadows and savanna stay
+## woodlands and forests reach 0.05 to 0.08 trees per square meter, meadows and savanna stay
 ## under 0.035).
 const FOREST_TREES_PER_M2 := 0.04
 
