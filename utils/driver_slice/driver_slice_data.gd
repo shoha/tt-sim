@@ -1,10 +1,11 @@
 class_name DriverSliceData
 extends RefCounted
 
-## The driver slice's exported data (docs/research/2026-12-12-character-design/slice/
-## export_slice.py): one invisible driver body, the operators, the bound garments and accents, and
-## the clips as kit-frame world deltas. Read once per session (load_default) and shared by every
-## figure DriverSliceFigure builds. Spike code on the driver-slice branch, not a shipped system.
+## The driver slice's exported data (tools/character_pipeline/export_slice.py,
+## docs/systems/characters.md): one invisible driver body, the operators, the bound garments and
+## accents, and the clips as kit-frame world deltas. Read once per session (load_default) and
+## shared by every figure DriverSliceFigure builds. Spike code on the driver-slice branch, not a
+## shipped system.
 ##
 ## Frame: metres, Y up, +Z the figure's front, +X its left, floor at y = 0. Arrays are stored as
 ## little-endian .bin files named in slice.json's `files`, with their shapes.

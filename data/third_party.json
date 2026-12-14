@@ -124,6 +124,7 @@
 		{"name": "surface_bake_export", "path": "addons/surface_bake_export", "reason": "this project's own export plugin (bakes the official libraries' surface maps into the pack), left out of the export"},
 		{"name": "theme_gen", "path": "addons/theme_gen", "reason": "editor tool, left out of the export"},
 		{"name": "theme_gen_save_sync", "path": "addons/theme_gen_save_sync", "reason": "editor tool, left out of the export"},
-		{"name": "validation_bridge", "path": "addons/validation_bridge", "reason": "this project's own test bridge, left out of the export"}
+		{"name": "validation_bridge", "path": "addons/validation_bridge", "reason": "this project's own test bridge, left out of the export"},
+		{"name": "Character pipeline inputs", "path": "tools", "reason": "development data of the garment pipeline (tools/character_pipeline/data), left out of the export with the rest of tools/"}
 	]
 }

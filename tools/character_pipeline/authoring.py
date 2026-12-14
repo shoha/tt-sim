@@ -1,0 +1,177 @@
+"""Garments modelled by hand on the base, in Blender: the template an artist models on, and the intake that
+reads what they made into the build.
+
+    blender -b --factory-startup --python authoring.py -- template [<out .blend>]
+
+writes the template (default authoring/base_template.blend): the neutral base as object 'base' (not
+selectable), each family as one of its shape keys (to check a garment's fit on every body, not to model
+on), the scripted garments (authored.py) in the excluded collection 'examples', and an empty collection
+'garments'. Blender's frame: metres, Z up, the figure facing -Y (Blender's front view), feet on the floor.
+
+A garment file is a copy of the template saved into GARMENTS (tools/character_pipeline/garments/*.blend in
+tt-sim) with garments in the
+'garments' collection. Per mesh object there:
+- the object's name is the garment's name (unique across the slice);
+- custom property 'layer' (int, required): its layer, outward from the skin (trews 1, wraps 2, a
+  smock or habit 3, anything worn over those 4);
+- custom property 'role' (optional, default 'top'): the palette slot (top, bottom, boot, robe, metal);
+- custom property 'outfits' (optional), comma separated: 'name' puts the garment in outfit name (made if
+  new); 'name:other' makes outfit name as a copy of outfit other (authored.OUTFITS or the store outfits)
+  and puts the garment in it.
+Modifiers are applied as they show in the viewport, transforms too, except Solidify: cloth is drawn as one
+sheet, and a 4 mm Solidify simplified to the converter's 4.5 cm edges crossed itself in 273 of 582 faces
+(2026-12-13), so the intake leaves it off. Which way a sheet's faces point does not matter either (the
+converter turns a garment that faces the skin: garment_convert.face_out; keep its pieces' normals
+consistent with each other, a lining facing in under an outer face). The model is on the
+neutral base at rest; nothing else is asked of it: the converter (garment_convert) does the rest, the same
+as for every garment. Drape over the garments it is worn over (collide with them), not the body alone:
+a capelet draped on the bare body left the converter 17 to 74 places per family it could not lift clear of
+the habit, one draped over the habit 0 to 4.
+
+While modelling, run `python tools/character_pipeline/live.py` from tt-sim: each save into the drop folder
+shows on every family in the game's renderer
+about 20 seconds later, with the converter's report and the QA tool's counts.
+"""
+from __future__ import annotations
+
+import glob
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, 'authoring', 'base_template.blend')
+GARMENTS = os.path.join(HERE, 'garments')
+
+import numpy as np  # noqa: E402
+
+
+def to_blender(V: np.ndarray) -> np.ndarray:
+    """Kit frame (Y up, +Z front) -> Blender's (Z up, -Y front)."""
+    return np.column_stack([V[:, 0], -V[:, 2], V[:, 1]])
+
+
+def to_kit(V: np.ndarray) -> np.ndarray:
+    return np.column_stack([V[:, 0], V[:, 2], -V[:, 1]])
+
+
+def _mesh_object(bpy, name, V, F, coll):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in to_blender(V)], [], [tuple(int(i) for i in f) for f in F])
+    me.update()
+    ob = bpy.data.objects.new(name, me)
+    coll.objects.link(ob)
+    return ob
+
+
+def make_template(base, fams: dict, examples: list, path: str = TEMPLATE) -> None:
+    import bpy
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.unit_settings.system = 'METRIC'
+    cb = bpy.data.collections.new('base')
+    sc.collection.children.link(cb)
+    ob = _mesh_object(bpy, 'base', base.V, base.F, cb)
+    ob.hide_select = True
+    ob.shape_key_add(name='Neutral')
+    for name, Vf in fams.items():
+        if name == 'Neutral':
+            continue
+        k = ob.shape_key_add(name=name)
+        k.data.foreach_set('co', to_blender(Vf).ravel())
+        k.value = 0.0  # a new key starts at 1 (Blender 5.3): off until the artist dials a family in
+    cx = bpy.data.collections.new('examples')
+    sc.collection.children.link(cx)
+    for name, role, layer, P, F in examples:
+        g = _mesh_object(bpy, name, P, F, cx)
+        g['layer'], g['role'] = layer, role
+    sc.view_layers[0].layer_collection.children['examples'].exclude = True
+    sc.collection.children.link(bpy.data.collections.new('garments'))
+    t = bpy.data.texts.new('README')
+    t.write(__doc__)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    bpy.ops.wm.save_as_mainfile(filepath=path)
+
+
+def garment_files(folder: str = GARMENTS) -> list:
+    return sorted(glob.glob(os.path.join(folder, '*.blend')))
+
+
+def load_garments(folder: str = GARMENTS) -> list:
+    """(name, role, layer, points, faces, outfits, file) for each garment in the folder's .blend files,
+    points in the kit frame, modifiers and transforms applied, triangulated."""
+    return [g for path in garment_files(folder) for g in load_file(path)]
+
+
+def load_file(path: str) -> list:
+    """load_garments for one file. What it appends is removed again, so a long-running Blender (live.py's
+    watcher) reads the same file anew each time it is saved, under the same names."""
+    import bpy
+    out = []
+    with bpy.data.libraries.load(path, link=False) as (src, dst):
+        dst.collections = [c for c in src.collections if c == 'garments']
+    try:
+        for coll in dst.collections:
+            bpy.context.scene.collection.children.link(coll)
+            bpy.context.view_layer.update()
+            dg = bpy.context.evaluated_depsgraph_get()
+            for ob in coll.all_objects:
+                if ob.type != 'MESH':
+                    continue
+                if 'layer' not in ob:
+                    raise ValueError(f"{os.path.basename(path)}: garment '{ob.name}' has no 'layer' property")
+                solid = [m for m in ob.modifiers if m.type == 'SOLIDIFY' and m.show_viewport]
+                for m in solid:
+                    m.show_viewport = False
+                if solid:
+                    print(f'  {ob.name}: Solidify left off (cloth is drawn as one sheet)')
+                    bpy.context.view_layer.update()
+                    dg = bpy.context.evaluated_depsgraph_get()
+                ev = ob.evaluated_get(dg)
+                me = ev.to_mesh()
+                me.calc_loop_triangles()
+                V = np.zeros(len(me.vertices) * 3)
+                me.vertices.foreach_get('co', V)
+                V = V.reshape(-1, 3)
+                M = np.array(ob.matrix_world)
+                V = V @ M[:3, :3].T + M[:3, 3]
+                F = np.zeros(len(me.loop_triangles) * 3, np.int64)
+                me.loop_triangles.foreach_get('vertices', F)
+                F = F.reshape(-1, 3)
+                ev.to_mesh_clear()
+                used = np.unique(F)
+                remap = np.full(len(V), -1, np.int64)
+                remap[used] = np.arange(len(used))
+                outfits = [s.strip() for s in str(ob.get('outfits', '')).split(',') if s.strip()]
+                out.append((ob.name, str(ob.get('role', 'top')), int(ob['layer']), to_kit(V[used]), remap[F],
+                            outfits, os.path.basename(path)))
+            bpy.context.scene.collection.children.unlink(coll)
+    finally:
+        for coll in dst.collections:
+            if coll is None:
+                continue
+            for ob in list(coll.all_objects):
+                bpy.data.objects.remove(ob)
+            bpy.data.collections.remove(coll)
+        bpy.data.orphans_purge(do_recursive=True)
+    return out
+
+
+def main(argv):
+    if not argv or argv[0] != 'template':
+        raise SystemExit('usage: authoring.py -- template [<out .blend>]')
+    import export_slice as ex
+    from export_slice import cd, outfits, garment_convert, test_body
+    import authored
+    drv = cd.Driver()
+    kit = outfits.Kit(drv, garments=False)
+    tb = test_body.test_base(drv, kit.F1, kit.OP)
+    base = garment_convert.BaseMesh(drv, kit, tb)
+    fams = {name: base.family(name) for name in cd.FAMILIES}
+    del ex
+    make_template(base, fams, authored.garments(base), argv[1] if len(argv) > 1 else TEMPLATE)
+    print('template written')
+
+
+if __name__ == '__main__':
+    sys.path.insert(0, HERE)
+    main(sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [])

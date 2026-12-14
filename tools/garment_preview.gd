@@ -1,8 +1,8 @@
 extends SceneTree
 
-## The garment live loop's preview (docs/research/2026-12-12-character-design/slice/live.py):
+## The garment live loop's preview (tools/character_pipeline/live.py, docs/systems/characters.md):
 ## every family wearing an outfit, drawn by the figure shader under the game's default light
-## (AvatarBuilderPreview's stage), rebuilt whenever the watcher (slice/live_watch.py) publishes a
+## (AvatarBuilderPreview's stage), rebuilt whenever the watcher (live_watch.py) publishes a
 ## new slice. The watcher's current.json names the newest slice and carries its status, the
 ## conversion's report and, once the QA tool has run, its counts, all shown here.
 ##

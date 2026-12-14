@@ -88,6 +88,9 @@ Documents here:
 - [token_toon.md](token_toon.md): the painted look of pack tokens (`TokenToon`, Settings >
   Graphics > Token shading): the per-material swap, the bands and per-source shade tint, the
   hidden fade, the ghost, the warm-up, the captures and the numbers.
+- [characters.md](characters.md): token figures rebuilt from a recipe on one driver body (the
+  `driver-slice` spike), the garment pipeline in `tools/character_pipeline/` (build, QA gate,
+  template) and the live loop that shows a Blender save on every body family.
 - [painter.md](painter.md): the painted look (`RenderStyle`, Settings > Graphics > Look, the
   level's `look` field): the sheet and its moods keyed by sun elevation (`PainterSheet`), the
   scene host that owns the light under Painted (`PainterScene`), the preset-to-mood table, how to

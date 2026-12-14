@@ -87,7 +87,7 @@ static func raw_entries() -> Array[Dictionary]:
 	return _dictionaries(read_data().get("entries", []))
 
 
-## The data file's `not_shipped` records: addons the export filter leaves out.
+## The data file's `not_shipped` records: addons and tool data the export filter leaves out.
 static func not_shipped() -> Array[Dictionary]:
 	return _dictionaries(read_data().get("not_shipped", []))
 

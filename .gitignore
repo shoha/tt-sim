@@ -41,6 +41,11 @@ tools/mcp/dist/
 __pycache__/
 *.pyc
 
+# Character pipeline: register.py's fits (recomputed from the committed inputs) and Blender's
+# backups of the template and garment files
+/tools/character_pipeline/.cache/
+/tools/character_pipeline/**/*.blend1
+
 # Native scatter library: native/SConstruct builds it and writes the extension file beside it,
 # so a checkout that never built it has no extension for Godot to load (docs/systems/scatter.md)
 /native/bin/
