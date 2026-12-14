@@ -670,7 +670,8 @@
    "under": {
     "gar4": "gar5_under_gar4",
     "gar6": "gar5_under_gar6",
-    "gar7": "gar5_under_gar7"
+    "gar7": "gar5_under_gar7",
+    "gar8": "gar5_under_gar8"
    },
    "over": {},
    "self_crossings": 0
@@ -692,7 +693,8 @@
    },
    "under": {
     "gar4": "gar6_under_gar4",
-    "gar7": "gar6_under_gar7"
+    "gar7": "gar6_under_gar7",
+    "gar8": "gar6_under_gar8"
    },
    "over": {
     "gar5": "gar6_over_gar5"
@@ -714,12 +716,37 @@
     "Stout": "gar7_bcorr_Stout",
     "Hulking": "gar7_bcorr_Hulking"
    },
-   "under": {},
+   "under": {
+    "gar8": "gar7_under_gar8"
+   },
    "over": {
     "gar5": "gar7_over_gar5",
     "gar6": "gar7_over_gar6"
    },
    "self_crossings": 26
+  },
+  {
+   "name": "capelet",
+   "source": "capelet.blend",
+   "slot": "leather",
+   "layer": 4,
+   "key": "gar8",
+   "base_only": true,
+   "correctives": {
+    "Storybook": "gar8_bcorr_Storybook",
+    "Toy": "gar8_bcorr_Toy",
+    "Heroic": "gar8_bcorr_Heroic",
+    "Willow": "gar8_bcorr_Willow",
+    "Stout": "gar8_bcorr_Stout",
+    "Hulking": "gar8_bcorr_Hulking"
+   },
+   "under": {},
+   "over": {
+    "gar5": "gar8_over_gar5",
+    "gar6": "gar8_over_gar6",
+    "gar7": "gar8_over_gar7"
+   },
+   "self_crossings": 0
   }
  ],
  "test_base": {
@@ -895,6 +922,12 @@
    "trews",
    "wraps",
    "habit"
+  ],
+  "capelet": [
+   "trews",
+   "wraps",
+   "habit",
+   "capelet"
   ]
  },
  "clips": {
@@ -3171,6 +3204,95 @@
     3
    ]
   },
+  "gar8_bF": {
+   "dtype": "int32",
+   "shape": [
+    231,
+    3
+   ]
+  },
+  "gar8_btri": {
+   "dtype": "int32",
+   "shape": [
+    136
+   ]
+  },
+  "gar8_bbary": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_boff": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_bbi": {
+   "dtype": "int32",
+   "shape": [
+    136,
+    4
+   ]
+  },
+  "gar8_bbw": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    4
+   ]
+  },
+  "gar8_bvis": {
+   "dtype": "uint16",
+   "shape": [
+    8022
+   ]
+  },
+  "gar8_bcorr_Storybook": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_bcorr_Toy": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_bcorr_Heroic": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_bcorr_Willow": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_bcorr_Stout": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
+  "gar8_bcorr_Hulking": {
+   "dtype": "float32",
+   "shape": [
+    136,
+    3
+   ]
+  },
   "gar0_under_gar1": {
    "dtype": "uint16",
    "shape": [
@@ -3265,6 +3387,42 @@
    "dtype": "float32",
    "shape": [
     1049
+   ]
+  },
+  "gar5_under_gar8": {
+   "dtype": "uint16",
+   "shape": [
+    845
+   ]
+  },
+  "gar8_over_gar5": {
+   "dtype": "float32",
+   "shape": [
+    136
+   ]
+  },
+  "gar6_under_gar8": {
+   "dtype": "uint16",
+   "shape": [
+    325
+   ]
+  },
+  "gar8_over_gar6": {
+   "dtype": "float32",
+   "shape": [
+    136
+   ]
+  },
+  "gar7_under_gar8": {
+   "dtype": "uint16",
+   "shape": [
+    2031
+   ]
+  },
+  "gar8_over_gar7": {
+   "dtype": "float32",
+   "shape": [
+    136
    ]
   },
   "src_dir": {
