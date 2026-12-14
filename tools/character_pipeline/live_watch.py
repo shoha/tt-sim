@@ -1,6 +1,8 @@
 """The live loop's watcher (in Blender's Python): converts each garment file of the drop folder
-(authoring.GARMENTS) as it is saved, and publishes the slice with that garment in it, for the preview
-(tools/garment_preview.gd in the project) to show on every family. Started by live.py.
+(authoring.GARMENTS), and the work in progress <live dir>/watch.json names, as it is saved, and publishes the
+slice with that garment in it, for the preview (tools/garment_preview.gd in the project) to show on every
+family. Started by live.py's Session. A garment in no outfit is shown alone, in an outfit '<name> (alone)'
+made in the live index only.
 
     blender -b --factory-startup --python live_watch.py -- <live dir> <start data dir> [<godot> <project>]
 
@@ -64,6 +66,7 @@ class Watcher:
         self.converted = {g['key']: ex.read_base(start, g, self.index['files']) for g in self.index['garments']}
         print(f'watch: ready in {time.time() - t:.1f} s, {len(self.converted)} garments from {start}')
         self.seen = {}
+        self.paths = {}  # source name -> file, from sources()
 
     # ---- publishing
 
@@ -103,19 +106,34 @@ class Watcher:
 
     # ---- converting
 
+    def sources(self) -> dict:
+        """The files to show, by name (a garment's 'source'): the drop folder's, plus the work in progress
+        <live dir>/watch.json lists ({"files": [paths]}, written by the Blender add-on for the file open
+        there). A file is known by its name, so the drop folder's wins over another of the same name."""
+        out = {os.path.basename(p): p for p in authoring.garment_files()}
+        try:
+            with open(os.path.join(self.live, 'watch.json')) as f:
+                extra = json.load(f).get('files', [])
+        except (OSError, ValueError):
+            extra = []
+        for p in extra:
+            if str(p).lower().endswith('.blend') and os.path.basename(p) not in out:
+                out[os.path.basename(p)] = p
+        return out
+
     def changed_files(self) -> list:
-        """Drop-folder files saved since last seen (settled), and files whose garments are gone."""
+        """Files saved since last seen (settled), and files whose garments are gone."""
         out = []
         now = time.time()
+        self.paths = self.sources()
         present = set()
-        for path in authoring.garment_files():
-            name = os.path.basename(path)
+        for name, path in self.paths.items():
             present.add(name)
             try:
                 st = os.stat(path)
             except OSError:
                 continue
-            sig = (st.st_mtime, st.st_size)
+            sig = (os.path.normcase(os.path.abspath(path)), st.st_mtime, st.st_size)
             if now - st.st_mtime < SETTLE_S:
                 continue
             if self.seen.get(name) != sig:
@@ -135,11 +153,11 @@ class Watcher:
         for g in self.index['garments']:
             if 'source_stamp' in g:
                 have.setdefault(g['source'], set()).add(g['source_stamp'])
-        for path in authoring.garment_files():
-            name = os.path.basename(path)
+        self.paths = self.sources()
+        for name, path in self.paths.items():
             st = os.stat(path)
-            self.seen[name] = (st.st_mtime, st.st_size)
-            if have.get(name) != {ex.stamp(name)}:
+            self.seen[name] = (os.path.normcase(os.path.abspath(path)), st.st_mtime, st.st_size)
+            if have.get(name) != {ex.stamp(name, path)}:
                 out.append(name)
         out += [name for name in have if name not in self.seen]
         return out
@@ -205,7 +223,7 @@ class Watcher:
             arrays[n] = a
             files[n] = {'dtype': np.dtype(dtype).name, 'shape': list(a.shape)}
 
-        path = os.path.join(authoring.GARMENTS, file)
+        path = self.paths.get(file) or os.path.join(authoring.GARMENTS, file)
         loaded = authoring.load_file(path) if os.path.exists(path) else []
         names = [g[0] for g in loaded]
         by_name = {g['name']: g for g in garments}
@@ -224,8 +242,12 @@ class Watcher:
             for d in ('under', 'over'):
                 g[d] = {k: v for k, v in g.get(d, {}).items() if k not in keys}
             g['lift_left'] = {k: v for k, v in g.get('lift_left', {}).items() if k not in names and k not in gone}
+        alone = set(index.get('preview_outfits', []))  # outfits made only so the preview shows a garment
         for fit in list(fits_all):
             fits_all[fit] = [n for n in fits_all[fit] if n not in gone and n not in names]
+            if fit in alone and not fits_all[fit]:
+                del fits_all[fit]
+                alone.discard(fit)
         index['garments'] = garments = [g for g in garments if g['name'] not in gone]
         used = {int(g['key'][3:]) for g in garments}
         for gname, role, layer, P, Fg, fits, _ in loaded:
@@ -236,10 +258,15 @@ class Watcher:
             cv = garment_convert.convert_garment(P, Fg, layer, self.base, self.fams, poses=self.poses)
             ex.write_base(put, key, cv)
             self.converted[key] = cv
-            rec = ex.record(gname, file, role, layer, key, cv, fits, ex.stamp(file))
+            rec = ex.record(gname, file, role, layer, key, cv, fits, ex.stamp(file, path))
             rec['under'], rec['over'] = {}, {}
             garments[:] = [g for g in garments if g['name'] != gname] + [rec]
             ex.join_outfits(fits_all, gname, fits)
+            if not any(gname in ns for ns in fits_all.values()):
+                # in no outfit yet: the preview shows it alone (this live index only; the build makes none)
+                fits_all[f'{gname} (alone)'] = [gname]
+                alone.add(f'{gname} (alone)')
+        index['preview_outfits'] = sorted(alone)
         # an outfit a garment made ('name:other') goes with the last garment that declares it
         made = {f.partition(':')[0] for g in old for f in g.get('outfits_declared', []) if ':' in f}
         declared = {f.partition(':')[0] for g in garments for f in g.get('outfits_declared', [])}

@@ -27,7 +27,9 @@ branch, not a shipped system. The design and its measured rules are
 | Path | Role |
 |---|---|
 | `build_slice.py` | The build: export, QA, install into `assets/driver_slice` on a pass |
-| `live.py`, `live_watch.py` | The live loop: launcher, and the watcher (a background Blender) |
+| `blender_addon/tt_garments/` | The Blender add-on: the Garments tab (new file, garment settings, live preview, add to build) |
+| `install_addon.py` | Links the add-on into your Blender's user add-ons and enables it |
+| `live.py`, `live_watch.py` | The live loop: `Session` (watcher plus preview, used by the add-on and the command line), and the watcher (a background Blender) |
 | `export_slice.py` | Writes the export; `setup`, `layer_pairs`, `write_base`, `read_base` are shared with the watcher |
 | `garment_convert.py` | The converter: intake (`prepare`), binding, family envelope, correctives, loose and skirt weights, visibility masks |
 | `authoring.py` | The template an artist models on (`-- template`) and the intake of the drop folder |
@@ -72,14 +74,27 @@ first use.
 
 ## Authoring
 
-Run from the tt-sim checkout, with Blender 5.3 and Godot on PATH (or `BLENDER` / `GODOT` set):
+With Blender 5.3, and Godot on PATH (or `GODOT` set, or the add-on's preference):
 
-- **Live loop:** `python tools/character_pipeline/live.py [--outfit <name>]`. Model on a copy of
-  `authoring/base_template.blend` saved into `garments/`, with the garment objects in the
-  `garments` collection and custom properties `layer` (required), `role`, `outfits`
-  (`authoring.py` has the contract, and the template carries it as its README text). Each save shows
-  on all seven families about 20 seconds later, with the converter's report; the QA counts follow
-  about 20 seconds after that. Deleting the file takes its garments out. Nothing is installed.
+- **Install the add-on once** (Blender closed, since an open Blender saves its own preferences over
+  the change when it quits): `blender -b --python tools/character_pipeline/install_addon.py`
+  (`-- remove` takes it out). It links the add-on folder into Blender's user add-ons (a junction on
+  Windows), so a pull updates it; the add-on finds the pipeline beside itself.
+- **In Blender, the Garments tab of the 3D Viewport's sidebar (N):**
+  - *New Garment File* copies the template where you choose and opens it, framed on the base. A file
+    in `garments/` is in the build; one anywhere else is work in progress, which the preview shows and
+    the build does not take. *Add to Build* saves the open file into `garments/`.
+  - *Garment* edits the active object's `layer`, `role` and `outfits`: the custom properties the
+    intake reads (`authoring.py` has the contract; the template carries it as its README text). *Make
+    Garment* moves the selected meshes into the `garments` collection.
+  - *Start Preview* starts a live session: the preview window, and a background Blender that converts
+    the open file and the drop folder's files on each save. The panel shows the status, the
+    converter's summary and the QA result. A save shows on all seven families 8 to 20 seconds later
+    (the measured edits of a 750-triangle smock: 7.5 to 9.6 s; a new 8192-triangle capelet: 18 to 21 s);
+    the QA counts follow about 20 seconds after. A garment in no outfit is shown alone. Closing the
+    preview window, Stop Preview, or quitting Blender ends the session.
+- **Without the add-on:** `python tools/character_pipeline/live.py [--outfit <name>] [--file <.blend>]`
+  runs the same session from a console.
 - **Build:** `python tools/character_pipeline/build_slice.py <out dir> [--force]`: about 3 minutes
   for the export, 1.5 for QA.
 - **Template:** `blender -b --factory-startup --python tools/character_pipeline/authoring.py -- template`.
@@ -101,4 +116,5 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
   on every family, QA tool (`2c082563` to `7a36b636`).
 - 2026-12-13: QA budget and gate, edge-by-edge refits, authored habit and hand-modelled capelet,
   skirts weighted to both legs, the live preview (`45fec1e4` to `0a3296a6`).
-- 2026-12-14: the pipeline moved from the research folder into `tools/character_pipeline/`.
+- 2026-12-14: the pipeline moved from the research folder into `tools/character_pipeline/`
+  (`a705b268`); the Blender add-on, and live previews of work in progress outside the drop folder.

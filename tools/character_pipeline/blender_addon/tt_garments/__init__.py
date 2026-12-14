@@ -1,0 +1,483 @@
+"""tt-sim garments: model a garment on the base and see it on every body family in the game's renderer.
+
+The 3D Viewport's sidebar gets a Garments tab:
+- File: start a garment file from the base template, see whether the open file is in the build (the drop
+  folder, tools/character_pipeline/garments) or work in progress, and add it to the build;
+- Garment: the active object's garment settings (layer, role, outfits: the custom properties the intake
+  reads, authoring.py), or make the selected meshes garments;
+- Live preview: start and stop the pipeline's live session (live.py's Session: a background Blender
+  converting each save, and the preview window), with its status, report and QA counts here.
+
+Installed by tools/character_pipeline/install_addon.py as a link to this folder, so it runs the checkout's
+pipeline and follows it on every pull. The pipeline is found beside the add-on, else in the preferences.
+"""
+import atexit
+import importlib.util
+import os
+import shutil
+import sys
+
+import bpy
+from bpy.app.handlers import persistent
+from bpy.props import EnumProperty, IntProperty, StringProperty
+
+bl_info = {
+    'name': 'tt-sim garments',
+    'author': 'tt-sim',
+    'version': (1, 0, 0),
+    'blender': (5, 3, 0),
+    'location': '3D Viewport > Sidebar > Garments',
+    'description': 'Model garments on the tt-sim base mesh and preview them live on every body family',
+    'category': 'Object',
+}
+
+COLLECTION = 'garments'  # the collection the intake reads (authoring.py)
+ROLES = [  # the palette slot a garment takes (export_slice.SLOT)
+    ('top', 'Top', 'Primary colour: tunics, smocks, capes'),
+    ('bottom', 'Bottom', 'Secondary colour: trousers, skirts'),
+    ('boot', 'Boot', 'Leather colour'),
+    ('robe', 'Robe', 'Accent colour'),
+    ('metal', 'Metal', 'Metal colour: armour pieces, buckles'),
+]
+LAYER_HELP = 'Outward from the skin: 1 trews, 2 wraps, 3 a smock or habit, 4 anything worn over those'
+POLL_S = 0.5
+SUMMARY_LINES = 8
+BESIDE = os.path.normpath(os.path.join(os.path.dirname(os.path.realpath(__file__)), '..', '..'))
+
+_session = None  # live.Session
+_note = ''  # why the last session ended, or why one did not start
+_shown = None  # the state last drawn (redraw only on a change)
+
+
+# ---- the pipeline
+
+def prefs():
+    return bpy.context.preferences.addons[__name__].preferences
+
+
+def pipeline_dir() -> str:
+    d = prefs().pipeline_dir or BESIDE
+    return os.path.normpath(bpy.path.abspath(d))
+
+
+def drop_folder() -> str:
+    return os.path.join(pipeline_dir(), 'garments')
+
+
+def template() -> str:
+    return os.path.join(pipeline_dir(), 'authoring', 'base_template.blend')
+
+
+def live_module():
+    """live.py of the pipeline, loaded under its own name (its folder joins sys.path for build_slice)."""
+    name = 'tt_garments_live'
+    path = os.path.join(pipeline_dir(), 'live.py')
+    mod = sys.modules.get(name)
+    if mod and os.path.normcase(mod.__file__) == os.path.normcase(path):
+        return mod
+    if not os.path.exists(path):
+        raise FileNotFoundError(f'no live.py in {pipeline_dir()}: set the pipeline folder in the preferences')
+    spec = importlib.util.spec_from_file_location(name, path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def same_file(a: str, b: str) -> bool:
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def in_build(path: str) -> bool:
+    return bool(path) and same_file(os.path.dirname(path), drop_folder())
+
+
+def open_file() -> str:
+    return bpy.data.filepath
+
+
+# ---- the live session
+
+def start_session():
+    global _session, _note
+    live = live_module()
+    godot = bpy.path.abspath(prefs().godot_path) if prefs().godot_path else None
+    files = [open_file()] if open_file() else []
+    _session = live.Session(project=os.path.normpath(os.path.join(pipeline_dir(), '..', '..')), files=files,
+                            blender=bpy.app.binary_path, godot=godot, logs=True)
+    _note = ''
+
+
+def stop_session(note=''):
+    global _session, _note
+    if _session:
+        s, _session = _session, None
+        s.stop()
+    _note = note
+
+
+def watch_open_file():
+    if _session:
+        _session.watch([open_file()] if open_file() else [])
+
+
+def redraw():
+    for window in bpy.context.window_manager.windows:
+        for area in window.screen.areas:
+            if area.type == 'VIEW_3D':
+                area.tag_redraw()
+
+
+def tick():
+    """Keeps the panel in step with the session: its state when it changes, its end when the preview
+    window is closed or the watcher stops."""
+    global _shown
+    if _session and not _session.running():
+        failed = _session.watcher.poll() not in (None, 0)
+        stop_session('the watcher stopped: see watch.log in the live folder' if failed else
+                     'the preview window was closed')
+    shown = (_session.state() if _session else None, _note)
+    if shown != _shown:
+        _shown = shown
+        redraw()
+    return POLL_S
+
+
+@persistent
+def on_file_change(*_args):
+    watch_open_file()
+    redraw()
+
+
+def on_exit():
+    stop_session()
+
+
+# ---- garment settings (the intake's custom properties, edited in place)
+
+def _get_layer(ob):
+    return int(ob.get('layer', 0))
+
+
+def _set_layer(ob, value):
+    ob['layer'] = int(value)
+
+
+def _get_role(ob):
+    keys = [r[0] for r in ROLES]
+    role = ob.get('role', 'top')
+    return keys.index(role) if role in keys else 0
+
+
+def _set_role(ob, value):
+    ob['role'] = ROLES[value][0]
+
+
+def _get_outfits(ob):
+    return str(ob.get('outfits', ''))
+
+
+def _set_outfits(ob, value):
+    if value.strip():
+        ob['outfits'] = value
+    elif 'outfits' in ob:
+        del ob['outfits']
+
+
+def garments_collection():
+    return bpy.data.collections.get(COLLECTION)
+
+
+def is_garment(ob) -> bool:
+    coll = garments_collection()
+    return bool(ob and ob.type == 'MESH' and coll and ob.name in coll.all_objects)
+
+
+# ---- operators
+
+class TTG_OT_new_file(bpy.types.Operator):
+    """Start a garment file: a copy of the base template (the base on every family, the example garments),
+    saved where you choose and opened"""
+    bl_idname = 'ttg.new_file'
+    bl_label = 'New Garment File'
+
+    filepath: StringProperty(subtype='FILE_PATH')
+    filter_glob: StringProperty(default='*.blend', options={'HIDDEN'})
+
+    def invoke(self, context, _event):
+        if bpy.data.is_dirty:
+            self.report({'ERROR'}, 'Save or revert this file first')
+            return {'CANCELLED'}
+        self.filepath = os.path.join(drop_folder(), 'garment.blend')
+        context.window_manager.fileselect_add(self)
+        return {'RUNNING_MODAL'}
+
+    def execute(self, _context):
+        path = bpy.path.ensure_ext(bpy.path.abspath(self.filepath), '.blend')
+        if os.path.exists(path):
+            self.report({'ERROR'}, f'{os.path.basename(path)} exists already: choose another name')
+            return {'CANCELLED'}
+        if not os.path.exists(template()):
+            self.report({'ERROR'}, f'No template at {template()}')
+            return {'CANCELLED'}
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        shutil.copyfile(template(), path)
+        bpy.ops.wm.open_mainfile(filepath=path)
+        return {'FINISHED'}
+
+
+class TTG_OT_add_to_build(bpy.types.Operator):
+    """Save this file into the build's drop folder (tools/character_pipeline/garments) and keep working on
+    that copy; the build converts every file there"""
+    bl_idname = 'ttg.add_to_build'
+    bl_label = 'Add to Build'
+
+    @classmethod
+    def poll(cls, _context):
+        return bool(open_file()) and not in_build(open_file())
+
+    def execute(self, _context):
+        target = os.path.join(drop_folder(), os.path.basename(open_file()))
+        if os.path.exists(target):
+            self.report({'ERROR'}, f'garments/{os.path.basename(target)} exists already: rename this file first')
+            return {'CANCELLED'}
+        bpy.ops.wm.save_as_mainfile(filepath=target)
+        self.report({'INFO'}, f'Saved as garments/{os.path.basename(target)}: the build takes it from there')
+        return {'FINISHED'}
+
+
+class TTG_OT_make_garment(bpy.types.Operator):
+    """Move the selected meshes into the 'garments' collection, as garments (layer 2 and role Top unless
+    already set)"""
+    bl_idname = 'ttg.make_garment'
+    bl_label = 'Make Garment'
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return any(ob.type == 'MESH' and not is_garment(ob) and ob.name != 'base'
+                   for ob in context.selected_objects)
+
+    def execute(self, context):
+        coll = garments_collection()
+        if coll is None:
+            coll = bpy.data.collections.new(COLLECTION)
+            context.scene.collection.children.link(coll)
+        n = 0
+        for ob in context.selected_objects:
+            if ob.type != 'MESH' or is_garment(ob) or ob.name == 'base':
+                continue
+            for c in list(ob.users_collection):
+                c.objects.unlink(ob)
+            coll.objects.link(ob)
+            if 'layer' not in ob:
+                ob['layer'] = 2
+            if 'role' not in ob:
+                ob['role'] = 'top'
+            n += 1
+        self.report({'INFO'}, f'{n} garment{"s" if n != 1 else ""} made')
+        return {'FINISHED'}
+
+
+class TTG_OT_preview(bpy.types.Operator):
+    """Start or stop the live preview: every save of a garment file shows on every body family about 20
+    seconds later"""
+    bl_idname = 'ttg.preview'
+    bl_label = 'Live Preview'
+
+    def execute(self, _context):
+        if _session:
+            stop_session()
+            return {'FINISHED'}
+        try:
+            start_session()
+        except (OSError, FileNotFoundError) as e:
+            stop_session(str(e))
+            self.report({'ERROR'}, str(e))
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
+class TTG_OT_open_log(bpy.types.Operator):
+    """Open the watcher's log in a Text Editor data-block"""
+    bl_idname = 'ttg.open_log'
+    bl_label = 'Open Log'
+
+    def execute(self, _context):
+        path = os.path.join(live_module().LIVE, 'watch.log')
+        if not os.path.exists(path):
+            self.report({'ERROR'}, 'No log yet')
+            return {'CANCELLED'}
+        text = bpy.data.texts.get('watch.log') or bpy.data.texts.new('watch.log')
+        with open(path, encoding='utf-8', errors='replace') as f:
+            text.from_string(f.read())
+        self.report({'INFO'}, 'The log is the text "watch.log" (open it in a Text Editor)')
+        return {'FINISHED'}
+
+
+# ---- the panel
+
+_chars = 36  # characters a sidebar row holds, set from the region's width on each draw
+
+
+def wrapped(layout, text, icon='NONE'):
+    """Text over as many rows as it needs (a panel label does not wrap)."""
+    width = _chars - (3 if icon != 'NONE' else 0)
+    words, line, first = text.split(), '', True
+    for w in words:
+        if line and len(line) + 1 + len(w) > width:
+            layout.label(text=line, icon=icon if first else 'BLANK1')
+            line, first = w, False
+        else:
+            line = f'{line} {w}' if line else w
+    if line:
+        layout.label(text=line, icon=icon if first else 'BLANK1')
+
+
+class TTG_PT_garments(bpy.types.Panel):
+    bl_space_type = 'VIEW_3D'
+    bl_region_type = 'UI'
+    bl_category = 'Garments'
+    bl_label = 'Garments'
+
+    def draw(self, context):
+        global _chars
+        # about 7 pixels a character at 1x, less the box margins
+        _chars = max(16, int(context.region.width / (7.2 * context.preferences.system.ui_scale)) - 4)
+        layout = self.layout
+        self.draw_file(layout.box())
+        self.draw_garment(layout.box(), context)
+        self.draw_preview(layout.box())
+
+    def draw_file(self, box):
+        box.label(text='File', icon='FILE_BLEND')
+        path = open_file()
+        if not path:
+            box.label(text='Not saved yet', icon='INFO')
+        elif in_build(path):
+            box.label(text=f'In the build: garments/{os.path.basename(path)}', icon='CHECKMARK')
+        else:
+            box.label(text=f'{os.path.basename(path)}: work in progress', icon='TIME')
+            other = os.path.join(drop_folder(), os.path.basename(path))
+            if os.path.exists(other):
+                wrapped(box, f'garments/ has another {os.path.basename(path)}: the preview shows that one. '
+                             'Rename this file to preview it.', 'ERROR')
+            box.operator(TTG_OT_add_to_build.bl_idname, icon='EXPORT')
+        if garments_collection() is None:
+            wrapped(box, "No 'garments' collection here: start from a new garment file", 'ERROR')
+        box.operator(TTG_OT_new_file.bl_idname, icon='FILE_NEW')
+
+    def draw_garment(self, box, context):
+        box.label(text='Garment', icon='MOD_CLOTH')
+        ob = context.active_object
+        if is_garment(ob):
+            col = box.column(align=True)
+            col.label(text=ob.name, icon='MESH_DATA')
+            if 'layer' not in ob:
+                col.label(text='No layer yet: set one', icon='ERROR')
+            col.prop(ob, 'ttg_layer')
+            col.prop(ob, 'ttg_role')
+            col.prop(ob, 'ttg_outfits')
+            if not _get_outfits(ob).strip():
+                wrapped(col, 'In no outfit: the preview shows it alone', 'INFO')
+        elif ob and ob.type == 'MESH' and ob.name != 'base':
+            box.label(text=f'{ob.name} is not a garment', icon='INFO')
+        else:
+            box.label(text='Select a garment mesh', icon='INFO')
+        box.operator(TTG_OT_make_garment.bl_idname, icon='ADD')
+        coll = garments_collection()
+        if coll and len(coll.all_objects):
+            col = box.column(align=True)
+            for g in sorted(coll.all_objects, key=lambda o: o.name):
+                if g.type == 'MESH':
+                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {g.get("role", "top")}',
+                              icon='DOT')
+
+    def draw_preview(self, box):
+        box.label(text='Live preview', icon='VIEW_CAMERA')
+        running = _session is not None
+        box.operator(TTG_OT_preview.bl_idname, text='Stop Preview' if running else 'Start Preview',
+                     icon='PAUSE' if running else 'PLAY', depress=running)
+        if not running:
+            if _note:
+                wrapped(box, f'Stopped: {_note}', 'INFO')
+            wrapped(box, 'Opens a window with every body family wearing your garment; each save shows '
+                         'there about 20 seconds later.')
+            return
+        st = _session.state()
+        status = st.get('status', '')
+        if bpy.data.is_dirty:
+            box.label(text='Save (Ctrl+S) to update the preview', icon='FILE_TICK')
+        if not st or status == 'starting':
+            box.label(text='Starting...', icon='SORTTIME')
+        elif status == 'converting':
+            box.label(text=f'Converting {", ".join(st.get("changed", []))}...', icon='SORTTIME')
+        elif status == 'error':
+            box.label(text='The conversion failed', icon='ERROR')
+            col = box.column(align=True)
+            for line in st.get('log', [])[-4:]:
+                wrapped(col, line.strip()[:3 * _chars])
+            box.operator(TTG_OT_open_log.bl_idname, icon='TEXT')
+        else:
+            v = st.get('version', 0)
+            box.label(text=f'Ready: version {v}, {st.get("seconds", 0):.1f} s' if v else 'Ready', icon='CHECKMARK')
+            col = box.column(align=True)
+            for line in st.get('summary', [])[:SUMMARY_LINES]:
+                wrapped(col, line.strip())
+            qa = st.get('qa')
+            if qa and qa.get('running'):
+                box.label(text='QA: running...', icon='SORTTIME')
+            elif qa and 'over' in qa:
+                over = len(qa['over'])
+                box.label(text=f'QA: over the budget in {over} places' if over else 'QA: within the budget',
+                          icon='ERROR' if over else 'CHECKMARK')
+
+
+class TTG_Preferences(bpy.types.AddonPreferences):
+    bl_idname = __name__
+
+    pipeline_dir: StringProperty(
+        name='Pipeline folder', subtype='DIR_PATH',
+        description='tools/character_pipeline of a tt-sim checkout (empty: the one this add-on is in)')
+    godot_path: StringProperty(
+        name='Godot', subtype='FILE_PATH',
+        description='The Godot executable (empty: godot on PATH, or the GODOT environment variable)')
+
+    def draw(self, _context):
+        self.layout.prop(self, 'pipeline_dir')
+        self.layout.label(text=f'In use: {pipeline_dir()}')
+        self.layout.prop(self, 'godot_path')
+
+
+CLASSES = (TTG_OT_new_file, TTG_OT_add_to_build, TTG_OT_make_garment, TTG_OT_preview, TTG_OT_open_log,
+           TTG_PT_garments, TTG_Preferences)
+
+
+def register():
+    for c in CLASSES:
+        bpy.utils.register_class(c)
+    bpy.types.Object.ttg_layer = IntProperty(name='Layer', description=LAYER_HELP, min=1, max=6,
+                                             get=_get_layer, set=_set_layer)
+    bpy.types.Object.ttg_role = EnumProperty(name='Role', description='The palette slot it takes',
+                                             items=ROLES, get=_get_role, set=_set_role)
+    bpy.types.Object.ttg_outfits = StringProperty(
+        name='Outfits', get=_get_outfits, set=_set_outfits,
+        description="Comma separated: 'name' puts it in that outfit (made if new); 'name:other' makes outfit "
+                    "name as a copy of outfit other and puts it there")
+    bpy.app.handlers.save_post.append(on_file_change)
+    bpy.app.handlers.load_post.append(on_file_change)
+    bpy.app.timers.register(tick, first_interval=POLL_S, persistent=True)
+    atexit.register(on_exit)
+
+
+def unregister():
+    stop_session()
+    atexit.unregister(on_exit)
+    if bpy.app.timers.is_registered(tick):
+        bpy.app.timers.unregister(tick)
+    for handlers in (bpy.app.handlers.save_post, bpy.app.handlers.load_post):
+        if on_file_change in handlers:
+            handlers.remove(on_file_change)
+    del bpy.types.Object.ttg_layer, bpy.types.Object.ttg_role, bpy.types.Object.ttg_outfits
+    for c in reversed(CLASSES):
+        bpy.utils.unregister_class(c)

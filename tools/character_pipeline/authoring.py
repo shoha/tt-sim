@@ -8,9 +8,10 @@ selectable), each family as one of its shape keys (to check a garment's fit on e
 on), the scripted garments (authored.py) in the excluded collection 'examples', and an empty collection
 'garments'. Blender's frame: metres, Z up, the figure facing -Y (Blender's front view), feet on the floor.
 
-A garment file is a copy of the template saved into GARMENTS (tools/character_pipeline/garments/*.blend in
-tt-sim) with garments in the
-'garments' collection. Per mesh object there:
+A garment file is a copy of the template with garments in the 'garments' collection. The build takes the
+files in GARMENTS (tools/character_pipeline/garments/*.blend in tt-sim); one saved elsewhere is work in
+progress, shown by the live preview but not built. Per mesh object in 'garments' (the add-on's Garment
+section edits these):
 - the object's name is the garment's name (unique across the slice);
 - custom property 'layer' (int, required): its layer, outward from the skin (trews 1, wraps 2, a
   smock or habit 3, anything worn over those 4);
@@ -28,13 +29,16 @@ as for every garment. Drape over the garments it is worn over (collide with them
 a capelet draped on the bare body left the converter 17 to 74 places per family it could not lift clear of
 the habit, one draped over the habit 0 to 4.
 
-While modelling, run `python tools/character_pipeline/live.py` from tt-sim: each save into the drop folder
-shows on every family in the game's renderer
-about 20 seconds later, with the converter's report and the QA tool's counts.
+While modelling, use the Blender add-on (tt-sim garments: the Garments tab of the 3D Viewport's sidebar,
+installed by tools/character_pipeline/install_addon.py): Start Preview, and each save of the open file or
+of the drop folder's files shows on every family in the game's renderer about 10 to 20 seconds later, with
+the converter's report and the QA tool's counts. Without the add-on, `python
+tools/character_pipeline/live.py [--file <.blend>]` does the same.
 """
 from __future__ import annotations
 
 import glob
+import math
 import os
 import sys
 
@@ -88,6 +92,18 @@ def make_template(base, fams: dict, examples: list, path: str = TEMPLATE) -> Non
     sc.collection.children.link(bpy.data.collections.new('garments'))
     t = bpy.data.texts.new('README')
     t.write(__doc__)
+    # every 3D view opens on the figure, from the front and a little to its right, instead of the default
+    # view's 1.8 m figure seen from 15 m away
+    from mathutils import Euler
+    for screen in bpy.data.screens:
+        for area in screen.areas:
+            for space in area.spaces:
+                if space.type == 'VIEW_3D':
+                    r3d = space.region_3d
+                    r3d.view_location = (0.0, 0.0, 0.95)
+                    r3d.view_distance = 3.2
+                    r3d.view_rotation = Euler((math.radians(80), 0.0, math.radians(20))).to_quaternion()
+                    r3d.view_perspective = 'PERSP'
     os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=path)
 

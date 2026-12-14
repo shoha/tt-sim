@@ -125,11 +125,11 @@ def read_base(folder, g, files) -> 'garment_convert.Converted':
                                      get(key + '_bvis').astype(np.uint32), {}, corr)
 
 
-def stamp(name) -> str:
-    """A drop-folder file's content hash (the index's source_stamp: live.py's watcher converts a file anew when
-    it no longer matches)."""
+def stamp(name, path=None) -> str:
+    """A garment file's content hash (the index's source_stamp: live.py's watcher converts a file anew when
+    it no longer matches). The file is the drop folder's of that name unless a path is given."""
     import hashlib
-    return hashlib.sha1(open(os.path.join(authoring.GARMENTS, name), 'rb').read()).hexdigest()
+    return hashlib.sha1(open(path or os.path.join(authoring.GARMENTS, name), 'rb').read()).hexdigest()
 
 
 def record(name, source, role, layer, key, cv, fits=None, src_stamp=None) -> dict:
