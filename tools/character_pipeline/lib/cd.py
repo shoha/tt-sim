@@ -1,7 +1,7 @@
 """Character-design spike library: the driver, families as proportion fields, bindings, posing.
 
 Pure numpy (runs in Blender 5.3's bundled python; mathutils only for the BVH in `bind`).
-Frame: metres, Y up, +Z the figure's front, +X the figure's left; the floor is y = 0.
+Frame: meters, Y up, +Z the figure's front, +X the figure's left; the floor is y = 0.
 
 The driver is Anny's coarse body (notoes_collapse10pc topology, game_engine rig: 1229 vertices, 2454
 triangles, 53 bones with Unreal-mannequin names), exported by the Anny spike
@@ -126,7 +126,7 @@ def group_of(name: str) -> str:
 
 
 # Family parameters. Lengths and girths are factors on the driver's own bones; `head`, `hand`, `foot`
-# are uniform scales; `height` is the final head-top height in metres.
+# are uniform scales; `height` is the final head-top height in meters.
 FAMILIES = {
     'Storybook': dict(height=1.60, head=1.62, neck=0.55, torso_len=0.95, arm_len=0.86, leg_len=0.80,
                       chest_w=1.10, chest_d=1.05, belly_w=1.05, belly_d=1.05, hips_w=1.08, hips_d=1.05,
@@ -190,7 +190,7 @@ def mix_params(weights: dict[str, float], extra: dict | None = None) -> dict:
 
 def fit_edges(drv: 'Driver', V, Vn, Hn, Tn, S, mu: float):
     """The shape refitted to its bone maps edge by edge (2026-12-13). Blending each vertex's bone affines
-    folds the surface where neighbouring bones scale very differently about their own pivots: Toy's head
+    folds the surface where neighboring bones scale very differently about their own pivots: Toy's head
     (x2.05 about the neck joint) pushed its chin and throat down through a neck x0.3, 39 driver faces flipped,
     and every garment bound there crumpled. A blend of the bones' linear parts (positive scales along each
     bone's axes) never turns a face over; only the pivots disagree. So each edge's target is the mean of its
@@ -261,7 +261,7 @@ class Shape:
             Vn += w * (Hn[j] + np.einsum('nab,nb->na', S[j], V - H[j]))
         if smooth:
             # smooth the field's displacement over the surface: keeps limb lengths and girths, removes
-            # the ripples where neighbouring bones scale very differently
+            # the ripples where neighboring bones scale very differently
             import geom
             Lp = geom.laplacian(drv.F, len(V), 0.5)
             D = Vn - V

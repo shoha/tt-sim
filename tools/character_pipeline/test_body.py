@@ -80,7 +80,7 @@ def ray_hit(c, D, f, t_max=0.4, step=0.004):
 # where a head's chin is (about 7 cm under the joint and 6 cm in front), not where the placeholder
 # ellipsoid put it (2.7 cm under): a chin is what a guard's fists meet.
 HEAD_STYLES = {
-    #        cranium centre, cranium radii,          jaw centre,              jaw radii,              nose z
+    #        cranium center, cranium radii,          jaw center,              jaw radii,              nose z
     'round': ((0.0, 0.080, 0.012), (0.094, 0.104, 0.102), (0.0, -0.012, 0.040), (0.064, 0.060, 0.058), 0.112),
     'long': ((0.0, 0.090, 0.008), (0.082, 0.118, 0.096), (0.0, -0.024, 0.034), (0.056, 0.068, 0.056), 0.104),
 }
@@ -171,12 +171,12 @@ def slerp(a, b, t):
     return out / np.linalg.norm(out, axis=1, keepdims=True)
 
 
-def loft(seam_P, seam_idx, centre, pole, f, n_base, rings=16, blend=4):
-    """Rings from a seam loop to a pole: per seam vertex a meridian from its direction (seen from `centre`)
+def loft(seam_P, seam_idx, center, pole, f, n_base, rings=16, blend=4):
+    """Rings from a seam loop to a pole: per seam vertex a meridian from its direction (seen from `center`)
     to `pole`, each point where the implicit f surfaces along its ray; the first `blend` rings ease from the
     seam's own radius. Returns (new vertices, faces in global indices, ring index per new vertex); new
     vertices are numbered from n_base, and the loop's orientation follows the seam's."""
-    D0 = seam_P - centre
+    D0 = seam_P - center
     r0 = np.linalg.norm(D0, axis=1)
     D0 = D0 / r0[:, None]
     m = len(seam_idx)
@@ -184,12 +184,12 @@ def loft(seam_P, seam_idx, centre, pole, f, n_base, rings=16, blend=4):
     for k in range(1, rings + 1):
         t = k / (rings + 1)
         D = slerp(D0, pole, t)
-        r = ray_hit(centre, D, f)
+        r = ray_hit(center, D, f)
         b = min(k / blend, 1.0)
         b = b * b * (3 - 2 * b)
         rr = r0 * (1 - b) + r * b if k <= blend else r
-        P.append(centre + D * rr[:, None]); ring_of += [k] * m
-    tip = centre + pole * ray_hit(centre, pole[None, :], f)[0]
+        P.append(center + D * rr[:, None]); ring_of += [k] * m
+    tip = center + pole * ray_hit(center, pole[None, :], f)[0]
     P = np.concatenate(P + [tip[None, :]])
     ring_of.append(rings + 1)
     idx = lambda k, i: seam_idx[i % m] if k == 0 else n_base + (k - 1) * m + (i % m)  # noqa: E731
@@ -204,11 +204,11 @@ def loft(seam_P, seam_idx, centre, pole, f, n_base, rings=16, blend=4):
     return P, np.array(F, np.int64), np.array(ring_of)
 
 
-def orient(F, V, centre):
-    """Flip all of F if most faces' normals point toward `centre` (outward wanted)."""
+def orient(F, V, center):
+    """Flip all of F if most faces' normals point toward `center` (outward wanted)."""
     a, b, c = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     n = np.cross(b - a, c - a)
-    out = ((a + b + c) / 3 - centre)
+    out = ((a + b + c) / 3 - center)
     return F[:, [0, 2, 1]] if np.mean(np.sum(n * out, 1) > 0) < 0.5 else F
 
 
@@ -269,10 +269,10 @@ def build(drv, F1, OP):
     neck_P = vis[neck_loop]
     neck_axis_pt = neck_P.mean(0)
     neck_r = float(np.mean(np.linalg.norm((neck_P - neck_axis_pt) * np.array([1, 0, 1]), axis=1)))
-    centre_h = hj + np.array([0.0, 0.030, 0.010])
+    center_h = hj + np.array([0.0, 0.030, 0.010])
     styles = {}
     for st in HEAD_STYLES:
-        P, F, ring = loft(neck_P, np.array(neck_loop), centre_h, np.array([0, 1.0, 0]),
+        P, F, ring = loft(neck_P, np.array(neck_loop), center_h, np.array([0, 1.0, 0]),
                           head_sdf(hj, st, neck_r), n_vis, rings=22, blend=5)
         styles[st] = (P, F, ring)
     hand = {}
@@ -283,10 +283,10 @@ def build(drv, F1, OP):
         f, palm, y = hand_sdf(drv, s, wr)
         hand[s] = (lp, f, palm, y)
     return dict(vis=vis, W1=W1, Fb=Fb, styles=styles, hand=hand, neck_loop=neck_loop, neck_r=neck_r,
-                centre_h=centre_h, region1=region1)
+                center_h=center_h, region1=region1)
 
 
-def features(drv, style, centre_h):
+def features(drv, style, center_h):
     """(name, role, V, F) of the head's separate parts on the designed head: eyes, brows, ears, hair."""
     hj = drv.H[drv.index['head']]
     f = head_sdf(hj, style, 0.05)
@@ -294,7 +294,7 @@ def features(drv, style, centre_h):
 
     def surface(d):
         d = np.asarray(d, float); d = d / np.linalg.norm(d)
-        return centre_h + d * ray_hit(centre_h, d[None, :], f)[0], d
+        return center_h + d * ray_hit(center_h, d[None, :], f)[0], d
     out = []
     for s in (-1, 1):
         p, d = surface([s * 0.34, 0.12, 1.0])
@@ -342,7 +342,7 @@ def test_base(drv, F1, OP):
         base += len(P)
     Fh = b['styles']['round'][1]
     tmp = np.concatenate([vis, b['styles']['round'][0]] + hand_P)
-    F_extra = np.concatenate([orient(Fh, tmp, b['centre_h'])] + hand_F)
+    F_extra = np.concatenate([orient(Fh, tmp, b['center_h'])] + hand_F)
     n_head = len(b['styles']['round'][0])
     tri_region = np.array(drv.tri_region)
     head_faces = np.where(np.isin(tri_region, ['head', 'neck']))[0]
@@ -371,7 +371,7 @@ def test_base(drv, F1, OP):
         styles[st] = dict(tri=tri, bary=bary, off=off, bi=bi, bw=bw / bw.sum(1, keepdims=True), P=P)
     feats = []
     for st in b['styles']:
-        for name, role, V, F in features(drv, st, b['centre_h']):
+        for name, role, V, F in features(drv, st, b['center_h']):
             feats.append((name, role, V, F, st, head_faces))
     for name, role, V, F in thumbs(drv):
         s = name[-1]
@@ -422,8 +422,8 @@ def main():
     V_all = np.concatenate([vis, extra['round']])
     F_extra = np.concatenate([Fh] + hand_F)
     F_extra = orient(F_extra, V_all, V_all[n_vis:].mean(0)) if False else F_extra
-    # orientation: match the body's (check per part against its own centre)
-    Fh_o = orient(Fh, V_all, b['centre_h'])
+    # orientation: match the body's (check per part against its own center)
+    Fh_o = orient(Fh, V_all, b['center_h'])
     hand_o = [orient(F, V_all, V_all[F.ravel()].mean(0)) for F in hand_F]
     F_extra = np.concatenate([Fh_o] + hand_o)
     print('test base:', n_vis, 'body +', len(extra['round']), 'extra vertices;', len(b['Fb']), '+', len(F_extra),
@@ -441,7 +441,7 @@ def main():
                 V = np.concatenate([vis, extra[st]])
                 render.add_mesh(st, V, np.concatenate([b['Fb'], F_extra]), 'skin', offs[k + 1])
             render.render(os.path.join(preview, f'test_base_{view}.png'), view, px_per_m=300,
-                          res=(1400, 900), centre_z=0.95)
+                          res=(1400, 900), center_z=0.95)
         for view in ('front', 'side', 'home'):
             render.reset()
             offs = render.lineup_offsets(2, 0.45, view)
@@ -449,13 +449,13 @@ def main():
                 V = np.concatenate([vis, extra[st]])
                 render.add_mesh(st, V, np.concatenate([b['Fb'], F_extra]), 'skin', offs[k])
             render.render(os.path.join(preview, f'test_head_{view}.png'), view, px_per_m=1500,
-                          res=(1400, 700), centre_z=1.55)
+                          res=(1400, 700), center_z=1.55)
         render.reset()
         V = np.concatenate([vis, extra['round']])
         render.add_mesh('round', V, np.concatenate([b['Fb'], F_extra]), 'skin')
         h = drv.H[drv.index['hand_l']]
         render.render(os.path.join(preview, 'test_hand_side.png'), 'side', px_per_m=2000, res=(900, 600),
-                      centre_z=float(h[1]) - 0.05)
+                      center_z=float(h[1]) - 0.05)
         print('previews in', preview)
 
 

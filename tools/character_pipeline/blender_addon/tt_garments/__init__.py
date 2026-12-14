@@ -3,7 +3,7 @@
 The 3D Viewport's sidebar gets a Garments tab:
 - File: start a garment file from the base template, see whether the open file is in the build (the drop
   folder, tools/character_pipeline/garments) or work in progress, and add it to the build;
-- Garment: the active object's garment settings (layer, colour, rigid and bone: the custom properties the
+- Garment: the active object's garment settings (layer, color, rigid and bone: the custom properties the
   intake reads, authoring.py), or make the selected meshes garments;
 - Outfits: the outfits there are (the installed slice's, the live preview's newest, those this file's
   garments make), each ticked if the active garment is worn in it, and New Outfit;
@@ -35,12 +35,12 @@ bl_info = {
 }
 
 COLLECTION = 'garments'  # the collection the intake reads (authoring.py)
-COLOURS = [  # which of the figure's palette colours a garment takes (authoring.COLOURS)
-    ('main', 'Main', "The figure's main cloth colour"),
-    ('second', 'Second', "The figure's second cloth colour"),
-    ('accent', 'Accent', "The figure's accent cloth colour"),
-    ('leather', 'Leather', "The figure's leather colour: boots, belts, straps, gloves"),
-    ('metal', 'Metal', "The figure's metal colour: helmets, armour, buckles"),
+COLORS = [  # which of the figure's palette colors a garment takes (authoring.COLORS)
+    ('main', 'Main', "The figure's main cloth color"),
+    ('second', 'Second', "The figure's second cloth color"),
+    ('accent', 'Accent', "The figure's accent cloth color"),
+    ('leather', 'Leather', "The figure's leather color: boots, belts, straps, gloves"),
+    ('metal', 'Metal', "The figure's metal color: helmets, armor, buckles"),
 ]
 OLD_ROLES = {'top': 'main', 'bottom': 'second', 'robe': 'accent', 'boot': 'leather', 'metal': 'metal'}
 LAYER_HELP = 'Outward from the skin: 1 trews, 2 wraps, 3 a smock or habit, 4 anything worn over those'
@@ -167,21 +167,23 @@ def _set_layer(ob, value):
     ob['layer'] = int(value)
 
 
-def colour_name(ob) -> str:
-    """'colour', else the older 'role' (files from before 2026-12-14), else main."""
-    return str(ob.get('colour', '')) or OLD_ROLES.get(str(ob.get('role', '')), 'main')
+def color_name(ob) -> str:
+    """'color', else the older 'colour' or 'role' (files from before 2026-12-14), else main."""
+    return (str(ob.get('color', '')) or str(ob.get('colour', ''))
+            or OLD_ROLES.get(str(ob.get('role', '')), 'main'))
 
 
-def _get_colour(ob):
-    keys = [c[0] for c in COLOURS]
-    name = colour_name(ob)
+def _get_color(ob):
+    keys = [c[0] for c in COLORS]
+    name = color_name(ob)
     return keys.index(name) if name in keys else 0
 
 
-def _set_colour(ob, value):
-    ob['colour'] = COLOURS[value][0]
-    if 'role' in ob:
-        del ob['role']
+def _set_color(ob, value):
+    ob['color'] = COLORS[value][0]
+    for old in ('colour', 'role'):
+        if old in ob:
+            del ob[old]
 
 
 def _get_outfits(ob):
@@ -336,7 +338,7 @@ class TTG_OT_add_to_build(bpy.types.Operator):
 
 
 class TTG_OT_make_garment(bpy.types.Operator):
-    """Move the selected meshes into the 'garments' collection, as garments (layer 2 and colour Main unless
+    """Move the selected meshes into the 'garments' collection, as garments (layer 2 and color Main unless
     already set)"""
     bl_idname = 'ttg.make_garment'
     bl_label = 'Make Garment'
@@ -361,8 +363,8 @@ class TTG_OT_make_garment(bpy.types.Operator):
             coll.objects.link(ob)
             if 'layer' not in ob:
                 ob['layer'] = 2
-            if 'colour' not in ob and 'role' not in ob:
-                ob['colour'] = 'main'
+            if not any(k in ob for k in ('color', 'colour', 'role')):
+                ob['color'] = 'main'
             n += 1
         self.report({'INFO'}, f'{n} garment{"s" if n != 1 else ""} made')
         return {'FINISHED'}
@@ -534,12 +536,12 @@ class TTG_PT_garments(bpy.types.Panel):
             if 'layer' not in ob:
                 col.label(text='No layer yet: set one', icon='ERROR')
             col.prop(ob, 'ttg_layer')
-            col.prop(ob, 'ttg_colour')
+            col.prop(ob, 'ttg_color')
             col.separator()
             col.prop(ob, 'ttg_rigid')
             if _get_rigid(ob):
                 col.prop(ob, 'ttg_bone')
-                wrapped(col, 'Kept as modelled, carried by one bone: keep it 1 to 3 cm clear of the skin, '
+                wrapped(col, 'Kept as modeled, carried by one bone: keep it 1 to 3 cm clear of the skin, '
                              'open where the body leaves it (a helmet stops above the jaw).', 'INFO')
         elif ob and ob.type == 'MESH' and ob.name != 'base':
             box.label(text=f'{ob.name} is not a garment', icon='INFO')
@@ -552,7 +554,7 @@ class TTG_PT_garments(bpy.types.Panel):
             for g in sorted(coll.all_objects, key=lambda o: o.name):
                 if g.type == 'MESH':
                     rigid = ', rigid' if g.get('rigid', False) else ''
-                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {colour_name(g)}{rigid}',
+                    col.label(text=f'{g.name}: layer {g.get("layer", "?")}, {color_name(g)}{rigid}',
                               icon='DOT')
 
     def draw_outfits(self, box, ob):
@@ -644,16 +646,16 @@ def register():
         bpy.utils.register_class(c)
     bpy.types.Object.ttg_layer = IntProperty(name='Layer', description=LAYER_HELP, min=1, max=6,
                                              get=_get_layer, set=_set_layer)
-    bpy.types.Object.ttg_colour = EnumProperty(
-        name='Colour', items=COLOURS, get=_get_colour, set=_set_colour,
-        description="Which of the figure's colours it takes: each character picks the actual colours")
+    bpy.types.Object.ttg_color = EnumProperty(
+        name='Color', items=COLORS, get=_get_color, set=_set_color,
+        description="Which of the figure's colors it takes: each character picks the actual colors")
     bpy.types.Object.ttg_outfits = StringProperty(
         name='Outfits', get=_get_outfits, set=_set_outfits,
         description="Comma separated: 'name' puts it in that outfit (made if new); 'name:other' makes outfit "
                     "name as a copy of outfit other and puts it there")
     bpy.types.Object.ttg_rigid = BoolProperty(
         name='Rigid', get=_get_rigid, set=_set_rigid,
-        description='A hard piece (helmet, pauldron, buckle): kept exactly as modelled and carried by one bone, '
+        description='A hard piece (helmet, pauldron, buckle): kept exactly as modeled and carried by one bone, '
                     'instead of fitted to the body like cloth')
     bpy.types.Object.ttg_bone = StringProperty(
         name='Bone', get=_get_bone, set=_set_bone,
@@ -673,7 +675,7 @@ def unregister():
     for handlers in (bpy.app.handlers.save_post, bpy.app.handlers.load_post):
         if on_file_change in handlers:
             handlers.remove(on_file_change)
-    del bpy.types.Object.ttg_layer, bpy.types.Object.ttg_colour, bpy.types.Object.ttg_outfits
+    del bpy.types.Object.ttg_layer, bpy.types.Object.ttg_color, bpy.types.Object.ttg_outfits
     del bpy.types.Object.ttg_rigid, bpy.types.Object.ttg_bone
     for c in reversed(CLASSES):
         bpy.utils.unregister_class(c)

@@ -114,10 +114,10 @@ float bayer4(vec2 p) {
 	return (float(m[i]) + 0.5) / 16.0;
 }
 
-// Cloth depth lead (driver slice, DriverSliceFigure): each vertex moves cloth_lead metres per
+// Cloth depth lead (driver slice, DriverSliceFigure): each vertex moves cloth_lead meters per
 // step of its place in the layer stack (COLOR.g x 8: 0 the skin, 1 the innermost garment, one
 // more per garment it is worn over) toward the camera along its view ray, so an outer layer wins
-// depth ties of a few millimetres against what a pose pushes through it (skinned with other
+// depth ties of a few millimeters against what a pose pushes through it (skinned with other
 // weights). Off (0) for every other figure, whose COLOR.g is not a rank.
 uniform float cloth_lead = 0.0;
 

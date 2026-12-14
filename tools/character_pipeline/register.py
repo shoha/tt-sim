@@ -13,7 +13,7 @@ is a non-rigid fit of the source body's surface onto the base, two-way:
 
 Each step's displacements are Laplacian-smoothed over the source body, stiff first and loosening (SCHEDULE).
 The source's separate toes slide together onto a toeless foot instead of collapsing, because the smoothing
-keeps neighbours moving together.
+keeps neighbors moving together.
 """
 from __future__ import annotations
 

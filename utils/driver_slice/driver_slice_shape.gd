@@ -138,7 +138,7 @@ func _fit_edges(
 				var bs := s[data.drv_wi[6 * vi + k]]
 				acc = Basis(acc.x + bs.x * w, acc.y + bs.y * w, acc.z + bs.z * w)
 		m[vi] = acc
-	var nbr: Array = data._cached("drv_neighbours", _neighbours)
+	var nbr: Array = data._cached("drv_neighbors", _neighbors)
 	var b := PackedVector3Array()
 	b.resize(n)
 	for i in n:
@@ -195,8 +195,8 @@ func _fit_edges(
 	return x
 
 
-## Each driver vertex's neighbours along the faces' edges.
-func _neighbours() -> Array:
+## Each driver vertex's neighbors along the faces' edges.
+func _neighbors() -> Array:
 	var sets := []
 	sets.resize(data.drv_v.size())
 	for i in sets.size():
@@ -214,7 +214,7 @@ func _neighbours() -> Array:
 	return out
 
 
-## (deg + mu) z_i - sum of z over i's neighbours: the screened system's matrix applied to z.
+## (deg + mu) z_i - sum of z over i's neighbors: the screened system's matrix applied to z.
 static func _screened(nbr: Array, z: PackedVector3Array, mu: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	out.resize(z.size())

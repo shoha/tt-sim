@@ -13,12 +13,12 @@ extends SceneTree
 ## Keys: 1-6 the pose (rest, idle, walk, punch, spell, hit), space pause, comma and period step a
 ## paused clip, Q/E or a left drag turn the figures, B their backs, R face the camera, O the next
 ## outfit, F/G focus the previous/next figure (Esc the lineup), wheel zoom, H the report, L the
-## watcher's whole log in place of its summary, C the colours (default, then each figure its own
-## pick from every garment slot's colour sets, shifted one more per press: COLOUR_STEP).
+## watcher's whole log in place of its summary, C the colors (default, then each figure its own
+## pick from every garment slot's color sets, shifted one more per press: COLOR_STEP).
 ## For a capture: shot=<png> saves the window SHOT_FRAMES frames after the lineup is built and
 ## quits (a live= preview waits for the watcher's first publish, `shot_version=` its Nth), with
 ## pose=<1-6>, focus=<figure>, turn=<degrees>, time=<seconds> into the clip and
-## colours=<presses of C>. size=<w>x<h> sets the window (default 1600x900).
+## colors=<presses of C>. size=<w>x<h> sets the window (default 1600x900).
 
 
 func _initialize() -> void:
@@ -44,8 +44,8 @@ func _initialize() -> void:
 				view.yaw = deg_to_rad(float(value))
 			"time":
 				view.start_time = float(value)
-			"colours":
-				view.colour_shift = int(value)
+			"colors":
+				view.color_shift = int(value)
 			"size":
 				view.window = Vector2i(int(value.get_slice("x", 0)), int(value.get_slice("x", 1)))
 	root.add_child(view)
@@ -87,7 +87,7 @@ class View:
 	const SHOT_FRAMES := 20
 	## The slots C varies and how far apart each starts, so the three cloth slots differ on one
 	## figure (12 cloth sets: primary, secondary and accent a third of the way round apart).
-	const COLOUR_STEP := {"primary": 0, "secondary": 4, "accent": 8, "leather": 0, "metal": 0}
+	const COLOR_STEP := {"primary": 0, "secondary": 4, "accent": 8, "leather": 0, "metal": 0}
 
 	var live := ""
 	var window := Vector2i(1600, 900)
@@ -107,7 +107,7 @@ class View:
 	var zoom := 1.0
 	var show_report := true
 	var full_log := false
-	var colour_shift := 0
+	var color_shift := 0
 	var _set_sizes: Dictionary = {}
 
 	var _viewport: SubViewport
@@ -224,8 +224,8 @@ class View:
 		figures.clear()
 		for i in FAMILIES.size():
 			var recipe := {"families": {FAMILIES[i]: 1.0}, "outfit": outfit, "base": "test"}
-			if colour_shift > 0:
-				recipe["colours"] = _colours(i)
+			if color_shift > 0:
+				recipe["colors"] = _colors(i)
 			var fig := DriverSliceFigure.build(slice, recipe)
 			_row.add_child(fig)
 			_light(fig)
@@ -234,9 +234,9 @@ class View:
 		_cols = 0
 		_apply_pose(at)
 
-	## Figure i's colour picks after colour_shift presses of C: each varied slot steps by the
+	## Figure i's color picks after color_shift presses of C: each varied slot steps by the
 	## press and by the figure, so the lineup shows every metal and leather at once.
-	func _colours(i: int) -> Dictionary:
+	func _colors(i: int) -> Dictionary:
 		if _set_sizes.is_empty():
 			var kit: Dictionary = JSON.parse_string(
 				FileAccess.get_file_as_string(DriverSliceFigure.KIT_JSON)
@@ -244,10 +244,10 @@ class View:
 			for name in kit["colour_sets"]:
 				_set_sizes[String(name)] = (kit["colour_sets"][name] as Array).size()
 		var picks := {}
-		for slot in COLOUR_STEP:
+		for slot in COLOR_STEP:
 			var n := int(_set_sizes[AvatarPalette.SET_FOR_SLOT[slot]])
-			var at := int(DriverSliceFigure.DEFAULT_COLOURS[slot]) + colour_shift + i
-			picks[slot] = (at + int(COLOUR_STEP[slot])) % n
+			var at := int(DriverSliceFigure.DEFAULT_COLORS[slot]) + color_shift + i
+			picks[slot] = (at + int(COLOR_STEP[slot])) % n
 		return picks
 
 	## The lineup in as many rows as fill the window best (a tall window takes two or three),
@@ -330,14 +330,14 @@ class View:
 		_report()
 
 	func _place_camera() -> void:
-		var centre := Vector3(0.0, FOCUS_HEIGHT_M, 0.0)
+		var center := Vector3(0.0, FOCUS_HEIGHT_M, 0.0)
 		var height := _view_height
 		if focus >= 0 and focus < figures.size():
-			centre = figures[focus].global_position + Vector3.UP * FOCUS_HEIGHT_M
+			center = figures[focus].global_position + Vector3.UP * FOCUS_HEIGHT_M
 			height = FOCUS_SIZE_M
 		_camera.size = height / zoom
 		_camera.basis = Basis.from_euler(Vector3(-deg_to_rad(PITCH_DEG), AZIMUTH_RAD, 0.0))
-		_camera.position = centre + _camera.basis.z * CAMERA_DISTANCE_M
+		_camera.position = center + _camera.basis.z * CAMERA_DISTANCE_M
 
 	func _gui_input(event: InputEvent) -> void:
 		var mb := event as InputEventMouseButton
@@ -389,7 +389,7 @@ class View:
 		elif k == KEY_L:
 			full_log = not full_log
 		elif k == KEY_C and slice != null:
-			colour_shift = (colour_shift + 1) % 12
+			color_shift = (color_shift + 1) % 12
 			_rebuild()
 		_report()
 
@@ -416,17 +416,17 @@ class View:
 	func _report() -> void:
 		var lines := PackedStringArray()
 		var status := String(state.get("status", "static" if live.is_empty() else "waiting"))
-		var colours := {"ready": "#9be37c", "converting": "#ffd36b", "error": OVER}
-		var colour := String(colours.get(status, "#dddddd"))
+		var colors := {"ready": "#9be37c", "converting": "#ffd36b", "error": OVER}
+		var color := String(colors.get(status, "#dddddd"))
 		var source := "v%d" % version
 		if live.is_empty():
 			source = data if not data.is_empty() else "installed assets"
-		var head := "[b]Garment preview[/b]   slice %s  [color=%s]%s[/color]" % [source, colour, status]
+		var head := "[b]Garment preview[/b]   slice %s  [color=%s]%s[/color]" % [source, color, status]
 		if not live.is_empty():
 			head += "  %.1f s" % float(state.get("seconds", 0.0))
 		head += "   outfit [b]%s[/b]   pose %s" % [outfit, POSES[pose][0]]
 		head += "%s   built in %d ms" % ["  (paused)" if paused else "", int(_built_ms)]
-		head += "   colours %s" % ("default" if colour_shift == 0 else "varied %d" % colour_shift)
+		head += "   colors %s" % ("default" if color_shift == 0 else "varied %d" % color_shift)
 		lines.append(head)
 		var changed: Array = state.get("changed", [])
 		if not changed.is_empty():
@@ -443,7 +443,7 @@ class View:
 		lines.append(
 			(
 				"[color=#9a9a9a]1-6 pose  space pause  ,/. step  Q/E drag turn  B back  R face"
-				+ "  O outfit  C colours  F/G focus  Esc lineup  wheel zoom  H report  L log[/color]"
+				+ "  O outfit  C colors  F/G focus  Esc lineup  wheel zoom  H report  L log[/color]"
 			)
 		)
 		_hud.text = "\n".join(lines)

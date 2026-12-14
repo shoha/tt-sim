@@ -110,7 +110,7 @@ def proxy_normals(V: np.ndarray, F: np.ndarray, passes: int = 12, lam: float = 0
 
 
 def ellipsoid(c, axes: np.ndarray, radii, seg=16, rings=10):
-    """A UV ellipsoid: centre c, axes (3x3 columns x, y, z), radii (rx, ry, rz)."""
+    """A UV ellipsoid: center c, axes (3x3 columns x, y, z), radii (rx, ry, rz)."""
     V, F = [], []
     for i in range(rings + 1):
         th = math.pi * i / rings

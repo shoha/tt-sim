@@ -1,10 +1,10 @@
 """Garments authored on the test base itself (offline, in Blender's Python): the path a custom base mesh
-takes, where every garment is modelled on the base rather than carried from another body.
+takes, where every garment is modeled on the base rather than carried from another body.
 
 A scripted stand-in for an artist: each garment is a region of the neutral base's surface, offset out
 along its normals and clipped on a smooth field (the region's bone weights at one half, height planes)
 so its edges are clean lines rather than the base's face boundaries. The result is handed to
-garment_convert.convert_garment exactly as a modelled garment would be: rest points and faces on the
+garment_convert.convert_garment exactly as a modeled garment would be: rest points and faces on the
 neutral base, a role and a layer, nothing else.
 """
 from __future__ import annotations

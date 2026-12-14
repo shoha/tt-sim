@@ -7,7 +7,7 @@ extends RefCounted
 ## shared by every figure DriverSliceFigure builds. Spike code on the driver-slice branch, not a
 ## shipped system.
 ##
-## Frame: metres, Y up, +Z the figure's front, +X its left, floor at y = 0. Arrays are stored as
+## Frame: meters, Y up, +Z the figure's front, +X its left, floor at y = 0. Arrays are stored as
 ## little-endian .bin files named in slice.json's `files`, with their shapes.
 
 const DEFAULT_ROOT := "res://assets/driver_slice"
@@ -137,23 +137,23 @@ func accents_for(opts: Dictionary) -> Array:
 
 
 ## An accent's rest vertices (neutral frame) under these options: mittens and thumbs scaled by
-## `mitten_scale` about their mitten's centre.
+## `mitten_scale` about their mitten's center.
 func accent_rest(a: Dictionary, opts: Dictionary) -> PackedVector3Array:
 	var pts := vec3(String(a["key"]) + "_V")
 	var scale := float(opts.get("mitten_scale", 1.0))
 	var name := String(a["name"])
 	if scale == 1.0 or not (name.begins_with("mitten_") or name.begins_with("thumb_")):
 		return pts
-	var centre := mitten_centre(name.right(1))
+	var center := mitten_center(name.right(1))
 	var out := PackedVector3Array()
 	out.resize(pts.size())
 	for i in pts.size():
-		out[i] = centre + (pts[i] - centre) * scale
+		out[i] = center + (pts[i] - center) * scale
 	return out
 
 
-## The rest centre of the mitten on side `side` ("l" or "r").
-func mitten_centre(side: String) -> Vector3:
+## The rest center of the mitten on side `side` ("l" or "r").
+func mitten_center(side: String) -> Vector3:
 	for a in index["accents"]:
 		if String(a["name"]) == "mitten_" + side:
 			var pts := vec3(String(a["key"]) + "_V")

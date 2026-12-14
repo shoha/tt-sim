@@ -27,7 +27,7 @@ import cd  # noqa: E402
 import convert  # noqa: E402
 import geom  # noqa: E402
 
-LAYER_CLEARANCE = 0.002  # metres per layer number (Herosmith: max(o.z, 0.002 * layer))
+LAYER_CLEARANCE = 0.002  # meters per layer number (Herosmith: max(o.z, 0.002 * layer))
 FAMILY_ROUNDS = 10
 BUMP_RINGS = 6  # how far a correction spreads over the garment (rings of its vertices)
 SMOOTH_PASSES = 8  # the runtime's smooth_passes
@@ -406,7 +406,7 @@ def _envelope(tri, bary, off, Fb, families, L, deficits, neutral=None):
 
 
 # The garment edge fit (2026-12-13): cd.fit_edges one level up. A garment vertex follows its own base
-# triangle's frame, so where neighbours bind to triangles the family moves differently (a long skirt between
+# triangle's frame, so where neighbors bind to triangles the family moves differently (a long skirt between
 # Toy's short legs, bound to either calf by turns) the cloth folds, and the farther it hangs off the skin the
 # more. Each garment edge's target is the mean of its two ends' triangle maps (neutral base -> family base,
 # the triangle's edges and unit normal) applied to the neutral edge; the positions best matching the targets
@@ -483,7 +483,7 @@ def fit_corrective(tri, bary, off, Fg, Fb, V0, Vf) -> np.ndarray:
 # and front overlap), which flat shading draws as jagged edges. The converter does not repair this: the
 # exporter reports each garment's crossing pairs (index self_crossings) for its author to fix at the source.
 # Four repairs were tried and dropped: moving both sheets of each crossing pair by which stood farther off
-# the skin diverged (robe 1697 -> 4395 pairs, 29 cm moves); sinking only the sheets a neighbourhood vote
+# the skin diverged (robe 1697 -> 4395 pairs, 29 cm moves); sinking only the sheets a neighborhood vote
 # called inner was stable but left as many (1697 -> 1813: half the pairs cross steeply, a third face opposite
 # ways); making each connected piece a garment of its own (the robe's body, hood, sleeves, belt, cord, knot)
 # drew the hood as a hood but no cleaner, and set woven boot straps poking through each other with no order
@@ -568,20 +568,20 @@ def _loosened(W, Pn, Fg, Vb, Fb, report, wi, ww) -> np.ndarray:
 # hangs around both legs. Loose weights (_loosened) follow whichever leg is nearest, so a long skirt split
 # into two trouser legs in a stride, a crease from behind where its two halves met (the habit on Toy,
 # punching). A skirt's cloth below the crotch instead follows both legs at its own height, in the share its
-# angle around the body gives: half each at the front and back centre, all of one leg at its side, so the
+# angle around the body gives: half each at the front and back center, all of one leg at its side, so the
 # share changes smoothly around the hem and the cloth between the legs spans them as one sheet. Each leg's
 # weights at a height are its skin's there (a band DRAPE_BAND each way), so the hem follows the shins and the
 # sides the knees. Above the crotch the drape fades into the loose weights by the hip joints. Cloth an arm
 # carries (sleeves hanging by the hips) keeps its own.
 #
-# The share changes across a strip at the front and back centre: |sin(angle)| under DRAPE_WIDTH (0.6, about
+# The share changes across a strip at the front and back center: |sin(angle)| under DRAPE_WIDTH (0.6, about
 # 37 degrees each side). Measured 2026-12-13 (QA, 7 families x 5 poses, viking + robe + habit; renders of the
 # walk from behind): the loose weights' step from one leg to the other within 15 degrees drew the crease and
 # the habit's hem tore into flaps; width 1.0 (the share changing all the way round) left the robe's cloth
 # behind a striding thigh (walk pokes 79 -> 204, show-through 44 -> 179); 0.15 kept a softer crease and the
 # flaps; 0.3 and 0.6 counted as the loose weights do or better (over budget 49 -> 43 places, all robe), and
 # 0.6 renders the habit and robe as one skirt. A skirt is cloth crossing the midline at least DRAPE_DEPTH of
-# the way from the crotch to the knee, so a trouser's crotch seam hanging a few centimetres low is not one
+# the way from the crotch to the knee, so a trouser's crotch seam hanging a few centimeters low is not one
 # (the viking pants were, at 3 cm: walk show-through 2 -> 141).
 DRAPE_BAND = 0.03
 DRAPE_DEPTH = 0.25
@@ -658,7 +658,7 @@ def _draped(W: np.ndarray, Pn: np.ndarray, Fg: np.ndarray, base: BaseMesh, repor
 
 def face_out(P: np.ndarray, Fg: np.ndarray, Vb: np.ndarray, Fb: np.ndarray) -> tuple:
     """Fg wound to face away from the skin: the garment's faces' normals, area weighted, against the normal
-    of the skin nearest each; if they face it the whole garment is turned. A sheet modelled facing the body
+    of the skin nearest each; if they face it the whole garment is turned. A sheet modeled facing the body
     (an artist's flipped normals: 2026-12-13, a draped capelet 95% inward) is drawn culled and read by
     push_out as inside the skin. One vote for the whole garment, not one per connected piece: the store
     boots and robe have lining pieces that face the skin on purpose, and turning them (2 and 1 pieces) took
@@ -680,7 +680,7 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
     Vb, Fb = base.V, base.F
     Fg, turned = face_out(P, Fg, Vb, Fb)
     if turned:
-        log('  turned: modelled facing the skin')
+        log('  turned: modeled facing the skin')
     med = float(np.median(edge_lengths(Vb, Fb)))
     P, _, _ = convert.push_out(P, Fg, Vb, Fb, cmin, rounds=3)
     n_src = len(Fg)
@@ -703,20 +703,20 @@ def prepare(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, log=print
 # standing off the skin, bound to a far triangle, swings out on other families. Tested 2026-12-14 on a
 # quadsphere helmet converted as cloth: 18 of its 98 vertices sat inside the head, one ended 0.37 m from the
 # triangle it was bound to, and it bent up to 0.10 m on the other families beyond their uniform scale.
-# A rigid piece is kept exactly as modelled and carried by one bone, the way the runtime carries the driver's
+# A rigid piece is kept exactly as modeled and carried by one bone, the way the runtime carries the driver's
 # own accents (DriverSliceShape.carry): it scales with that bone's map on each family and moves with it in
-# every pose, so it never bends. Nothing is pushed or masked: it is modelled clear of the skin, and the
+# every pose, so it never bends. Nothing is pushed or masked: it is modeled clear of the skin, and the
 # report counts the vertices that end up inside each family's body.
 
 class RigidPiece:
-    """A garment kept as modelled (P, F in the kit frame on the neutral base), carried by one bone."""
+    """A garment kept as modeled (P, F in the kit frame on the neutral base), carried by one bone."""
     rigid = True
 
     def __init__(self, P: np.ndarray, F: np.ndarray, bone: str, report: dict):
         self.P, self.F, self.bone, self.report = P, F, bone, report
 
     def rest(self, base=None) -> np.ndarray:
-        """The piece on the neutral base: as modelled."""
+        """The piece on the neutral base: as modeled."""
         return self.P
 
 
@@ -752,7 +752,7 @@ def rigid_piece(P: np.ndarray, F: np.ndarray, base: BaseMesh, families: dict, bo
             loc, nor = body.find_nearest(Vector(q))[:2]
             n += (Vector(q) - loc).dot(nor) < 0
         inside[name] = int(n)
-    log(f'  rigid: carried by {bone}, kept as modelled ({len(F)} triangles); '
+    log(f'  rigid: carried by {bone}, kept as modeled ({len(F)} triangles); '
         f'vertices inside the body {inside}')
     return RigidPiece(np.asarray(P, np.float64), np.asarray(F, np.int64), bone, {'bone': bone, 'inside': inside})
 
@@ -777,7 +777,7 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
     tri, bary, off, report = _envelope(
         bd.tri, bd.bary, bd.off, Fb, families, L,
         lambda Pf, Vf, faces: _deficits(Pf, Fg, Vf, Fb, cmin, hidden_face=hid_f, hidden_vert=hid_v, faces=faces),
-        neutral=None)  # rebinding tried 2026-12-12: neighbours then cut the skin (smock Hulking 2 -> 21)
+        neutral=None)  # rebinding tried 2026-12-12: neighbors then cut the skin (smock Hulking 2 -> 21)
     bd.tri, bd.bary = tri, bary
     corr = {}
     left = {}
@@ -815,7 +815,7 @@ def convert_garment(P: np.ndarray, Fg: np.ndarray, layer: int, base: BaseMesh, f
     return cv
 
 
-# Outer over inner garment: the gap the outer garment keeps above the inner one (Herosmith: two millimetres a
+# Outer over inner garment: the gap the outer garment keeps above the inner one (Herosmith: two millimeters a
 # layer), where the inner one shows (faces not enclosed by the outer one).
 LAYER_GAP = 0.003
 

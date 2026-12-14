@@ -36,7 +36,7 @@ def push_out(P, F, Vbody, Fbody, cmin: float, rounds: int = 8, smooth: int = 2):
         Dm = D
         for _ in range(smooth):
             Dm = L(Dm)
-        # keep each pushed vertex's own correction at full strength, let neighbours follow smoothly
+        # keep each pushed vertex's own correction at full strength, let neighbors follow smoothly
         mag = np.linalg.norm(D, axis=1, keepdims=True)
         Q = Q + np.where(mag > 0, D, Dm)
     after, _ = signed_clearance(Q, Vbody, Fbody)

@@ -1,4 +1,4 @@
-"""A stand-in for an artist modelling on the template (authoring.py), the way one would by hand: a capelet,
+"""A stand-in for an artist modeling on the template (authoring.py), the way one would by hand: a capelet,
 a ring of cloth pinned round the neck and dropped onto the shoulders with Blender's cloth simulation (the
 base, and with CAPELET_OVER the garment it is worn over, as colliders), then given thickness with a
 Solidify modifier, left live (the intake leaves it off). Its faces come out facing the body, as a sheet
@@ -17,7 +17,7 @@ import bmesh
 import bpy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-NECK = (0.0, 0.015, 1.585)  # Blender frame: the neck's centre a little above its base
+NECK = (0.0, 0.015, 1.585)  # Blender frame: the neck's center a little above its base
 INNER = (0.078, 0.072)  # the collar's half widths across and front to back
 OUTER = 0.34
 SEGMENTS, RINGS = 64, 16
@@ -85,7 +85,7 @@ if SOLID:
     so.offset = 1.0
 ob.modifiers.new('smooth', 'SUBSURF').levels = 1
 ob['layer'] = 4
-ob['colour'] = 'leather'
+ob['color'] = 'leather'
 ob['outfits'] = f'{NAME}:habit'  # a new outfit: the habit's garments and this
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, '..', NAME + '.blend'))
 print(NAME, 'written')

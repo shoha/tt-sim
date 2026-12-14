@@ -3,7 +3,7 @@ recipe, family-independent, as little-endian binaries plus one JSON index.
 
     blender -b --factory-startup --python export_slice.py -- <out dir>
 
-Contents (all in the kit frame: metres, Y up, +Z the figure's front, +X its left, floor y = 0):
+Contents (all in the kit frame: meters, Y up, +Z the figure's front, +X its left, floor y = 0):
 - the driver: rest vertices, faces, 6 skin weights per vertex, bone heads and tails, names and parents,
   each bone's proportion group, each vertex's dominant region, the triangles accents replace (head, hands);
 - the shape smoothing operator (Laplacian on the driver, lambda 0.5) and the visible-body operator (one
@@ -45,7 +45,7 @@ CLIPS = {  # token clip name -> (UAL1 clip, hold the last frame only)
 }
 SLOT = {'skin': 'skin', 'hair': 'hair', 'eye': 'eyes', 'top': 'primary', 'bottom': 'secondary',
         'boot': 'leather', 'robe': 'accent', 'metal': 'metal',
-        # a modelled garment's colour (authoring.COLOURS); the names above are the scripted garments'
+        # a modeled garment's color (authoring.COLORS); the names above are the scripted garments'
         'main': 'primary', 'second': 'secondary', 'accent': 'accent', 'leather': 'leather'}
 # Carried garments: smoothing passes over both bodies in the surface transfer (mh.Transfer). After
 # conversion the boot covers all 260 base foot vertices either way; 8 passes show less skin through
@@ -83,13 +83,13 @@ def tri_hide(drv, kit):
 
 # The neck plug, in the neutral frame relative to the head joint: an ellipsoid from inside the neck tube up
 # into the accent head (whose bottom is 2.7 cm under the joint). The driver's neck measures x +-0.055 and
-# z -0.068..0.038 (centre -0.015) and ends about 4 cm under the joint at the back; the hidden head region
+# z -0.068..0.038 (center -0.015) and ends about 4 cm under the joint at the back; the hidden head region
 # reaches 8.8 cm under it at the jaw. Upper vertices follow the head, lower the neck, blended between.
-# Centred low (7 cm under the joint) so it is full width where the neck tube ends (8.8 cm under it at
+# Centered low (7 cm under the joint) so it is full width where the neck tube ends (8.8 cm under it at
 # the jaw): a plug thinner than the tube left a ring the ground showed through.
-NECK_CENTRE = np.array([0.0, -0.070, -0.008])
+NECK_CENTER = np.array([0.0, -0.070, -0.008])
 NECK_RADII = (0.056, 0.090, 0.050)
-# Head weight 0 below, 1 above (metres under the joint), for the carried shape and the skin alike. The
+# Head weight 0 below, 1 above (meters under the joint), for the carried shape and the skin alike. The
 # blend sits inside the neck tube (which ends 8.8 cm under the joint): a short-necked family's neck map
 # pulls the blended band down and in, and a band at -0.07..-0.02 pinched the plug right under the head,
 # opening a gap there on Storybook (neck 0.55) and Hulking (0.4).
@@ -99,13 +99,13 @@ NECK_BLEND = (-0.12, -0.07)
 def neck_plug(drv):
     """(V, F, head weight per vertex) for the plug, carried by 'head' and 'neck_01'."""
     h = drv.H[drv.index['head']]
-    V, F = geom.ellipsoid(h + NECK_CENTRE, np.eye(3), NECK_RADII, 16, 12)
+    V, F = geom.ellipsoid(h + NECK_CENTER, np.eye(3), NECK_RADII, 16, 12)
     w = np.clip((V[:, 1] - h[1] - NECK_BLEND[0]) / (NECK_BLEND[1] - NECK_BLEND[0]), 0, 1)
     return V, F, w * w * (3 - 2 * w)
 
 
 def convert(P, F, layer, opts, base, fams, poses):
-    """One modelled garment: a rigid piece as modelled (garment_convert.rigid_piece), else cloth."""
+    """One modeled garment: a rigid piece as modeled (garment_convert.rigid_piece), else cloth."""
     if opts.get('rigid'):
         return garment_convert.rigid_piece(P, F, base, fams, opts.get('bone'))
     return garment_convert.convert_garment(P, F, layer, base, fams, poses=poses)
@@ -113,7 +113,7 @@ def convert(P, F, layer, opts, base, fams, poses):
 
 def write_base(put, key, cv):
     """A garment's arrays on the test base (put(name, array, dtype) writes one). A rigid piece: its vertices
-    as modelled (neutral frame) and faces, carried at runtime by its record's bone."""
+    as modeled (neutral frame) and faces, carried at runtime by its record's bone."""
     if getattr(cv, 'rigid', False):
         put(key + '_rV', cv.P, '<f4'); put(key + '_rF', cv.F, '<i4')
         return
@@ -188,7 +188,7 @@ def layer_pairs(put, garments, converted, out_fits, base, fams, poses, involving
                 if g is h or h['key'] in g['under'] or g['key'] in h['under'] or h['layer'] < g['layer']:
                     continue
                 if g.get('rigid') or h.get('rigid'):
-                    continue  # a rigid piece neither hides nor lifts cloth: it is modelled clear of it
+                    continue  # a rigid piece neither hides nor lifts cloth: it is modeled clear of it
                 if involving is not None and gi not in involving and hi not in involving:
                     continue
                 cv_g, cv_h = converted[g['key']], converted[h['key']]
@@ -361,10 +361,10 @@ def main(out):
         cv = garment_convert.convert_garment(P, Fg, layer, base, fams, poses=poses)
         put_base(key, cv)
         garments.append(record(name, 'authored on the test base', role, layer, key, cv))
-    # Garments modelled by hand on the base (authoring.py: the template, the drop folder), read as they are.
+    # Garments modeled by hand on the base (authoring.py: the template, the drop folder), read as they are.
     for name, role, layer, P, Fg, fits, path, opts in authoring.load_garments():
         key = f'gar{len(garments)}'
-        print(name, f'(modelled on the base: {path})')
+        print(name, f'(modeled on the base: {path})')
         cv = convert(P, Fg, layer, opts, base, fams, poses)
         put_base(key, cv)
         garments.append(record(name, path, role, layer, key, cv, fits, stamp(path)))
@@ -405,7 +405,7 @@ def main(out):
                              'key': key}
 
     index = {
-        'format': 'driver-slice 1', 'frame': 'metres, Y up, +Z front, +X the figure\'s left, floor y = 0',
+        'format': 'driver-slice 1', 'frame': 'meters, Y up, +Z front, +X the figure\'s left, floor y = 0',
         'bones': drv.bones, 'parents': drv.parents, 'groups': [cd.group_of(b) for b in drv.bones],
         'regions': regions, 'families': cd.FAMILIES, 'neutral': {k: v for k, v in cd.NEUTRAL.items() if k != 'height'},
         'neutral_height': float(np.ptp(drv.V[:, 1])),
@@ -414,7 +414,7 @@ def main(out):
         'chain_roots': list(rt.Retarget.CHAIN_ROOTS),
         'accents': accents, 'garments': garments, 'test_base': test_base, 'outfits': out_fits,
         'clips': clips, 'files': files,
-        'licences': {'driver': 'Anny (Apache-2.0), MakeHuman-derived', 'garments': 'MakeHuman community assets, CC0',
+        'licenses': {'driver': 'Anny (Apache-2.0), MakeHuman-derived', 'garments': 'MakeHuman community assets, CC0',
                      'clips': 'Quaternius Universal Animation Library, CC0'},
     }
     json.dump(index, open(os.path.join(out, 'slice.json'), 'w'), indent=1)

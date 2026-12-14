@@ -29,13 +29,13 @@ const SAMPLE_STRIDE := 4
 const GROUND_STRIDE := 4
 ## Every ARM_STRIDE-th forearm and hand vertex is tested against the trunk.
 const ARM_STRIDE := 2
-## How near (metres) a forearm or hand joint must come to a trunk ellipsoid before the arm's
+## How near (meters) a forearm or hand joint must come to a trunk ellipsoid before the arm's
 ## vertices are tested: more than a forearm's or a fist's half-thickness on any family.
 const ARM_REACH := 0.12
 const CLEARANCE := 0.01
 const SWING_STEPS := 8
 const SWING_MAX := 1.6
-## Gap (metres) kept between a fist's sphere and the trunk ellipsoids, and IK passes per frame
+## Gap (meters) kept between a fist's sphere and the trunk ellipsoids, and IK passes per frame
 ## (a goal pushed out of one ellipsoid may land in another).
 const FIST_CLEARANCE := 0.01
 const FIST_PASSES := 3
@@ -56,14 +56,14 @@ var d: Array[Basis] = []
 var hip_ratio := 1.0
 var opts: Dictionary = {}
 ## Per clip: frames, frames corrected by the arm swing, the largest swing (degrees) and the
-## ground offsets' range (metres).
+## ground offsets' range (meters).
 var report: Dictionary = {}
 
 var _ground_samples := PackedInt32Array()
 var _arm_samples := {}
 var _ellipsoids: Array = []
 var _in_arm := {}
-## Per side: the fist sphere ({"c": centre in the figure's rest frame, "r": radius}) and the arm
+## Per side: the fist sphere ({"c": center in the figure's rest frame, "r": radius}) and the arm
 ## bones (upper arm, forearm, hand) with, per bone, which of them it descends from.
 var _fist := {}
 ## What a fist keeps clear of: the trunk ellipsoids and the accent head's.
@@ -221,8 +221,8 @@ func _shipped_proxies() -> bool:
 	return String(opts.get("base", "driver")) == "test" and not _driver_proxies()
 
 
-## A shipped proxy ({"c": neutral-frame centre, "r": radii or radius, "bone"}) carried by its
-## bone's map onto this figure: the centre carried, each radius as the carried length of that
+## A shipped proxy ({"c": neutral-frame center, "r": radii or radius, "bone"}) carried by its
+## bone's map onto this figure: the center carried, each radius as the carried length of that
 ## axis. Returns {"c", "r", "bone"} with r a Vector3 (an ellipsoid) or a float (a sphere).
 func _carry_proxy(p: Dictionary) -> Dictionary:
 	var bone := int(data.bone_index[String(p["bone"])])
@@ -243,7 +243,7 @@ func _carry_proxy(p: Dictionary) -> Dictionary:
 	return {"c": q[0], "r": r, "bone": bone}
 
 
-## The fist as a sphere centred on its points' mean, radius their mean distance from it: the
+## The fist as a sphere centered on its points' mean, radius their mean distance from it: the
 ## mitten accent carried onto this figure (the thumb left out), or with driver proxies the
 ## driver's own hand region under the family's shape.
 func _fit_fist(side: String) -> Dictionary:
@@ -401,9 +401,9 @@ func arm_swing(q: PackedFloat32Array, t: int, pelvis_t: Vector3) -> Array:
 	return [extra, total]
 
 
-## How far (metres) the fist on `side` must move out to be FIST_CLEARANCE clear of the trunk, and
+## How far (meters) the fist on `side` must move out to be FIST_CLEARANCE clear of the trunk, and
 ## the direction: [need, outward normal], need <= 0 when clear. The distance to an ellipsoid is
-## taken along its radius through the fist's centre (exact on a sphere, close on these).
+## taken along its radius through the fist's center (exact on a sphere, close on these).
 func _fist_need(side: String, rw: Array[Basis], hp: PackedVector3Array) -> Array:
 	var chain: Dictionary = _chain[side]
 	var hd: int = chain["hd"]
@@ -473,7 +473,7 @@ func _sole(rw: Array[Basis], hp: PackedVector3Array, side: String) -> float:
 	return low
 
 
-## Keeps both fists clear of the trunk for one posed frame; returns the largest move (metres).
+## Keeps both fists clear of the trunk for one posed frame; returns the largest move (meters).
 ## Edits `rw` and `hp` in place.
 func clear_fists(rw: Array[Basis], hp: PackedVector3Array, pelvis_t: Vector3) -> float:
 	var moved := 0.0

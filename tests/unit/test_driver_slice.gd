@@ -290,7 +290,7 @@ func test_garments_authored_on_the_base_layer_over_each_other() -> void:
 	var alone := DriverSliceFigure._uncovered(_slice, faces, trews, [trews])
 	assert_eq(alone.size(), faces.size(), "trews alone are drawn whole")
 	assert_gt(drawn.size(), faces.size() / 2, "the legs below the smock stay drawn")
-	# the smock rises over the trews where they show, by no more than a few centimetres
+	# the smock rises over the trews where they show, by no more than a few centimeters
 	var off := _slice.vec3(String(smock["key"]) + "_boff")
 	var lifted := DriverSliceFigure._lifted(_slice, off, smock, outfit)
 	var most := 0.0
@@ -386,7 +386,7 @@ func test_robe_covers_the_body_under_it() -> void:
 	robe.free()
 
 
-## A rigid piece (garment_convert.py "rigid pieces", the "rigid" index entry) is drawn as modelled,
+## A rigid piece (garment_convert.py "rigid pieces", the "rigid" index entry) is drawn as modeled,
 ## carried by its bone's map on each family (no bending: every distance in it scales by one
 ## factor), skinned to that bone alone, and hides none of the skin. The piece is injected into a
 ## private copy of the slice: a small cap of six points round the neutral head.

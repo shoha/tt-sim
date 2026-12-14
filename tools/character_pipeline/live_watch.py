@@ -196,17 +196,17 @@ class Watcher:
                 continue
             cv = self.converted[g['key']]
             if getattr(cv, 'rigid', False):
-                out.append(f"{g['name']}: rigid, carried by {cv.bone}, {len(cv.F)} triangles kept as modelled")
+                out.append(f"{g['name']}: rigid, carried by {cv.bone}, {len(cv.F)} triangles kept as modeled")
                 out.append(f"  vertices inside the body: {places(cv.report.get('inside', {}))}")
                 continue
             # its own part of the log: from its header line to the next garment's
-            head = f"{g['name']} (modelled on the base"
+            head = f"{g['name']} (modeled on the base"
             start = next((i for i, line in enumerate(log) if line.startswith(head)), len(log))
             end = next((i for i in range(start + 1, len(log)) if log[i] and not log[i].startswith(' ')), len(log))
             notes = []
             if any(line.strip().startswith(f"{g['name']}: Solidify left off") for line in log):
                 notes.append('Solidify left off')
-            if any('turned: modelled facing the skin' in line for line in log[start:end]):
+            if any('turned: modeled facing the skin' in line for line in log[start:end]):
                 notes.append('faces turned outward')
             if cv.report.get('drape'):
                 notes.append(f"hangs as a skirt below the crotch ({cv.report['drape']} vertices)")
@@ -258,7 +258,7 @@ class Watcher:
             prev = by_name.get(gname)
             key = prev['key'] if prev else f'gar{next(k for k in range(len(used) + 1) if k not in used)}'
             used.add(int(key[3:]))
-            print(gname, f'(modelled on the base: {file})')
+            print(gname, f'(modeled on the base: {file})')
             cv = ex.convert(P, Fg, layer, opts, self.base, self.fams, self.poses)
             ex.write_base(put, key, cv)
             self.converted[key] = cv

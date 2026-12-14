@@ -1,9 +1,9 @@
 """Blender 5.3 lineup renders in an approximation of tt-sim's painted light.
 
-Orthographic camera at tt-sim's home view (45 degrees round, 21.6 down) or straight front; px per metre
+Orthographic camera at tt-sim's home view (45 degrees round, 21.6 down) or straight front; px per meter
 set exactly (78 at home zoom). A sun at the camera's screen-right, 48 degrees up (the default 14:00 sun),
 no ambient, and three hard tones per role (shade / middle / lit by N.L at -0.08 and 0.48, cast shadows
-included), colours as written (Standard view transform). An approximation for comparing shapes, not the
+included), colors as written (Standard view transform). An approximation for comparing shapes, not the
 game's shader.
 """
 from __future__ import annotations
@@ -122,7 +122,7 @@ def lineup_offsets(n: int, spacing, view: str) -> list[np.ndarray]:
     return [right * (x - mid) for x in xs]
 
 
-def render(out: str, view: str = 'home', px_per_m: float = 78.0, res=(900, 300), centre_z: float = 0.9,
+def render(out: str, view: str = 'home', px_per_m: float = 78.0, res=(900, 300), center_z: float = 0.9,
            ground: bool = True, sun_az_off: float = 90.0, sun_el: float = 48.0):
     sc = bpy.context.scene
     sc.render.engine = 'BLENDER_EEVEE'
@@ -139,7 +139,7 @@ def render(out: str, view: str = 'home', px_per_m: float = 78.0, res=(900, 300),
     cam_d = bpy.data.cameras.new('cam'); cam_d.type = 'ORTHO'
     cam_d.ortho_scale = max(res) / px_per_m
     cam = bpy.data.objects.new('cam', cam_d); sc.collection.objects.link(cam)
-    target = np.array([0.0, 0.0, centre_z])
+    target = np.array([0.0, 0.0, center_z])
     cam.location = tuple(target - fwd * 20)
     up = np.cross(right, fwd)
     M = np.stack([right, up, -fwd], 1)

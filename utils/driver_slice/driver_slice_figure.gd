@@ -5,7 +5,7 @@ extends Node3D
 ## docs/research/2026-12-12-character-design/DESIGN.md). Everything a peer needs is the recipe
 ## plus DriverSliceData:
 ##   {"families": {"Storybook": 0.5, "Hulking": 0.5}, "dials": {"head": 1.1},
-##    "outfit": "viking", "colours": {"skin": 1, "primary": 2, ...}}
+##    "outfit": "viking", "colors": {"skin": 1, "primary": 2, ...}}
 ## Steps (each timed into `timings`, milliseconds):
 ## 1. shape: the families' proportion field on the driver (DriverSliceShape);
 ## 2. body: the visible body, one Loop step of the driver as a fixed linear operator, with the
@@ -14,7 +14,7 @@ extends Node3D
 ##    the triangle's frame (on the test base: its own surface's triangle, weights blended from
 ##    its corners); accents carried by their bone's map;
 ## 4. mesh: one skinned surface (every part, one draw), drawn with the shipped avatar figure
-##    shader; colours are palette slots (AvatarPalette, the kit's colour sets) picked by UV.x;
+##    shader; colors are palette slots (AvatarPalette, the kit's color sets) picked by UV.x;
 ## 5. clips: retargeted and baked with the correction layer (DriverSliceClips).
 ## The skeleton's bones rest with an identity basis at the figure's own joint heads, so the
 ## skin's bind poses are plain translations and an animation key is a world delta.
@@ -31,9 +31,9 @@ const ENCLOSED_KEEP_RINGS_SKIN := 0
 const ENCLOSED_KEEP_RINGS_GARMENT := 1
 ## Rings of covered body kept at a garment's open edge (_cover).
 const COVER_KEEP_RINGS := 1
-## Metres per step of the layer stack a part is drawn toward the camera (avatar_figure.gdshaderinc
+## Meters per step of the layer stack a part is drawn toward the camera (avatar_figure.gdshaderinc
 ## cloth_lead; the step is _rank, 0 the skin): an outer layer wins depth ties with what a pose
-## pushes a few millimetres through it. In close-ups of punch poses (2026-12-12) it took the boot
+## pushes a few millimeters through it. In close-ups of punch poses (2026-12-12) it took the boot
 ## specks behind a striding robe's calves, trews specks at the smock's hem and a boot toe, with
 ## no cloth drawn over a forearm across the chest. A recipe's "cloth_lead" overrides it (probes).
 const CLOTH_LEAD := 0.006
@@ -41,7 +41,7 @@ const CLOTH_LEAD := 0.006
 const SPAWN_CLIPS := ["battlewait01"]
 ## Palette v (0 highlight .. 1 shadow) per part name prefix; everything else sits at the base.
 const SLOT_V := {"eye": 0.97, "brow": 0.75, "hair": 0.6}
-const DEFAULT_COLOURS := {
+const DEFAULT_COLORS := {
 	"skin": 1,
 	"hair": 1,
 	"eyes": 0,
@@ -52,7 +52,7 @@ const DEFAULT_COLOURS := {
 	"metal": 0,
 }
 
-static var _colour_sets: Dictionary = {}
+static var _color_sets: Dictionary = {}
 
 var recipe: Dictionary = {}
 var shape: DriverSliceShape = null
@@ -301,9 +301,9 @@ func _add_garment(
 
 
 ## A rigid piece (a helmet, a pauldron: garment_convert.py "rigid pieces"): its vertices as
-## modelled on the neutral base, carried by its bone's map (as accents are) and skinned to that
+## modeled on the neutral base, carried by its bone's map (as accents are) and skinned to that
 ## bone alone, so it scales with the bone on each family and never bends. It hides no skin and no
-## cloth (it is modelled clear of both).
+## cloth (it is modeled clear of both).
 func _add_rigid(slice: DriverSliceData, parts: MeshParts, g: Dictionary, outfit: Array) -> void:
 	var key := String(g["key"])
 	var bone := int(slice.bone_index[String(g["bone"])])
@@ -517,7 +517,7 @@ func _add_accent(slice: DriverSliceData, parts: MeshParts, a: Dictionary) -> voi
 	for prefix in SLOT_V:
 		if String(a["name"]).begins_with(prefix):
 			v = SLOT_V[prefix]
-	# `debug_slots` (accent name -> slot) recolours parts for a probe.
+	# `debug_slots` (accent name -> slot) recolors parts for a probe.
 	var slot := String(recipe.get("debug_slots", {}).get(String(a["name"]), a["slot"]))
 	parts.add(verts, faces, faces, bi, bw, slot, v)
 
@@ -544,14 +544,14 @@ func _make_skin(slice: DriverSliceData) -> Skin:
 
 
 func _material() -> ShaderMaterial:
-	if _colour_sets.is_empty():
+	if _color_sets.is_empty():
 		var kit: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(KIT_JSON))
-		_colour_sets = kit["colour_sets"]
-	var picks := DEFAULT_COLOURS.duplicate()
-	picks.merge(recipe.get("colours", {}), true)
+		_color_sets = kit["colour_sets"]
+	var picks := DEFAULT_COLORS.duplicate()
+	picks.merge(recipe.get("colors", {}), true)
 	var mat := ShaderMaterial.new()
 	mat.shader = FIGURE_SHADER
-	mat.set_shader_parameter("palette", AvatarPalette.build_texture(_colour_sets, picks))
+	mat.set_shader_parameter("palette", AvatarPalette.build_texture(_color_sets, picks))
 	mat.set_shader_parameter("has_detail", false)
 	mat.set_shader_parameter("cloth_lead", float(recipe.get("cloth_lead", CLOTH_LEAD)))
 	return mat
@@ -562,7 +562,7 @@ class MeshParts:
 	var positions := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
-	var colours := PackedColorArray()
+	var colors := PackedColorArray()
 	var bones := PackedInt32Array()
 	var weights := PackedFloat32Array()
 	var indices := PackedInt32Array()
@@ -605,7 +605,7 @@ class MeshParts:
 			positions.append(verts[i])
 			normals.append(nrm[i].normalized() if nrm[i].length() > 1e-12 else Vector3.UP)
 			uvs.append(uv)
-			colours.append(Color(1.0, rank / 8.0, 1.0))
+			colors.append(Color(1.0, rank / 8.0, 1.0))
 		bones.append_array(bi)
 		weights.append_array(bw)
 		# Godot's front faces wind clockwise seen from outside: the driver's are counter-clockwise.
@@ -618,7 +618,7 @@ class MeshParts:
 		arrays[Mesh.ARRAY_VERTEX] = positions
 		arrays[Mesh.ARRAY_NORMAL] = normals
 		arrays[Mesh.ARRAY_TEX_UV] = uvs
-		arrays[Mesh.ARRAY_COLOR] = colours
+		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_BONES] = bones
 		arrays[Mesh.ARRAY_WEIGHTS] = weights
 		arrays[Mesh.ARRAY_INDEX] = indices

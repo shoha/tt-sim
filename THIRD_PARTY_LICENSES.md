@@ -118,7 +118,7 @@ carries these third-party sources:
 The garment pipeline of the driver slice (docs/systems/characters.md) reads these inputs. They are
 development data under `tools/`, which every export preset leaves out; nothing here ships.
 
-| Input | Origin | Licence |
+| Input | Origin | License |
 |---|---|---|
 | `makehuman/base.obj` | MakeHuman's hm08 base mesh, as MPFB 2 ships it (https://github.com/makehumancommunity/mpfb2) | CC0 1.0, stated in the file's header |
 | `makehuman/clothes/` | MakeHuman's suits02 pack (https://files.makehumancommunity.org/asset_packs/suits02/suits02_cc0.zip): Viking pants, boots and tunic by Rehman Polanski, Monks Robe by Donitz; `.mhclo` and `.obj` files only | CC0 1.0, stated in each `.mhclo` |

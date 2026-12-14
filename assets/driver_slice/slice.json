@@ -1,6 +1,6 @@
 {
  "format": "driver-slice 1",
- "frame": "metres, Y up, +Z front, +X the figure's left, floor y = 0",
+ "frame": "meters, Y up, +Z front, +X the figure's left, floor y = 0",
  "bones": [
   "Root",
   "pelvis",
@@ -3655,7 +3655,7 @@
    ]
   }
  },
- "licences": {
+ "licenses": {
   "driver": "Anny (Apache-2.0), MakeHuman-derived",
   "garments": "MakeHuman community assets, CC0",
   "clips": "Quaternius Universal Animation Library, CC0"

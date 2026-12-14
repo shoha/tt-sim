@@ -1,6 +1,6 @@
-"""Designed accent parts, authored on the neutral driver and carried by one bone: a stylised head
+"""Designed accent parts, authored on the neutral driver and carried by one bone: a stylized head
 (round, tapered jaw, bold eyes, a small nose, ears), a hair cap, mitten hands. Built from ellipsoids so
-the spike needs no hand modelling; a real kit would hold modelled meshes with the same attachment.
+the spike needs no hand modeling; a real kit would hold modeled meshes with the same attachment.
 
 Each builder returns a list of (name, role, bone, V, F) in the driver's neutral rest frame.
 """
@@ -19,7 +19,7 @@ def head_parts(drv, style: str = 'round') -> list:
     rx, ry, rz = {'round': (0.092, 0.112, 0.100), 'long': (0.080, 0.128, 0.098),
                   'square': (0.098, 0.108, 0.100)}[style]
     V, F = geom.ellipsoid(c, I3, (rx, ry, rz), 24, 16)
-    # taper the jaw: below the centre, narrow x and z toward the chin
+    # taper the jaw: below the center, narrow x and z toward the chin
     t = np.clip((c[1] - V[:, 1]) / ry, 0, 1)
     taper = 1 - 0.28 * t ** 1.5 if style != 'square' else 1 - 0.12 * t ** 2
     V[:, 0] = c[0] + (V[:, 0] - c[0]) * taper

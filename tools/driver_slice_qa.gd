@@ -32,7 +32,7 @@ const BUDGET := {"poke": 8, "through": 20, "hole": 8}
 
 const REACH := 0.04
 const EPS := 0.002
-## The depth the draw settles in favour of the outer layer (one step of the figure's cloth lead,
+## The depth the draw settles in favor of the outer layer (one step of the figure's cloth lead,
 ## DriverSliceFigure.CLOTH_LEAD; the lead runs along the view ray, this along the normal, so it is
 ## a measure, not an exact match): pokes and show-through shallower than this are not counted.
 const TIE := maxf(EPS, DriverSliceFigure.CLOTH_LEAD)
@@ -304,8 +304,8 @@ func _measure(
 			if nn.length_squared() < 1e-14:
 				continue
 			nn = nn.normalized()
-			var centre := (a + b + c) / 3.0
-			if _seen(st, centre + nn * 0.002, nn, dirs):
+			var center := (a + b + c) / 3.0
+			if _seen(st, center + nn * 0.002, nn, dirs):
 				hole += 1
 				_count(bone_hits, slice.bones[bones[4 * f.x]])
 	for i in range(1, rids.size()):
@@ -455,7 +455,7 @@ func _grid(p: PackedVector3Array, faces: PackedInt32Array) -> Dictionary:
 ## [signed distance, face start] from `g` to the nearest counter-clockwise face within REACH:
 ## positive outside, signed by the face normal where the closest point is inside the face and by
 ## the smooth normals `vn` interpolated there on an edge or corner (a face normal misjudges points
-## off an edge; smooth normals misjudge a face turned against its neighbours, as at a mitten's
+## off an edge; smooth normals misjudge a face turned against its neighbors, as at a mitten's
 ## wrist); [INF, -1] when none is near.
 func _signed(
 	g: Vector3, p: PackedVector3Array, vn: PackedVector3Array, faces: PackedInt32Array,

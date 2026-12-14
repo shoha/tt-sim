@@ -2,7 +2,7 @@
 
 MHCLO (MakeHuman proxy format, as in MakeHuman's proxy.py): each garment vertex is
     p = w1*b[v1] + w2*b[v2] + w3*b[v3] + offset * (x_size, y_size, z_size)
-where b is the base mesh (MakeHuman obj coordinates: decimetres, Y up, +Z front) and each size is
+where b is the base mesh (MakeHuman obj coordinates: decimeters, Y up, +Z front) and each size is
 abs(b[i][axis] - b[j][axis]) / stored_scale from the `x_scale i j scale` lines. A single-index line
 pins the vertex to one base vertex. Re-evaluating on a reshaped base is exactly how MakeHuman refits
 clothes to a body: so registering the base onto the driver carries every MHCLO garment with it.
@@ -18,7 +18,7 @@ import numpy as np
 DL = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'makehuman'))
 BASE = os.path.join(DL, 'base.obj')
 CLOTHES = os.path.join(DL, 'clothes')
-DM = 0.1  # decimetres to metres
+DM = 0.1  # decimeters to meters
 
 JOINT_PAIRS = [  # MakeHuman joint group -> driver bone head
     ('joint-pelvis', 'pelvis'), ('joint-l-upper-leg', 'thigh_l'), ('joint-r-upper-leg', 'thigh_r'),
@@ -61,8 +61,8 @@ class Base:
                 self.joints[g] = V[np.unique(F[[x == g for x in G]])].mean(0)
         self.floor = V[self.body_verts, 1].min()
 
-    def metres(self, X: np.ndarray) -> np.ndarray:
-        """MakeHuman obj coordinates to the kit frame: metres, floor at 0 (axes already agree)."""
+    def meters(self, X: np.ndarray) -> np.ndarray:
+        """MakeHuman obj coordinates to the kit frame: meters, floor at 0 (axes already agree)."""
         Y = X * DM
         Y[..., 1] -= self.floor * DM
         return Y
@@ -138,8 +138,8 @@ class Transfer:
         import cd
         import geom
         b = Base()
-        X0 = b.metres(b.V)
-        J = np.array([b.metres(b.joints[j]) for j, _ in JOINT_PAIRS])
+        X0 = b.meters(b.V)
+        J = np.array([b.meters(b.joints[j]) for j, _ in JOINT_PAIRS])
         Y = np.array([drv.H[drv.index[n]] for _, n in JOINT_PAIRS])
         self.s, self.R, self.t = cd.similarity_fit(J, Y)
         self.X0 = X0
