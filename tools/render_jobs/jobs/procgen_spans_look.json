@@ -5,7 +5,6 @@
  "steps": [
   {"op": "wait", "s": 1.0},
   {"op": "call", "script": "res://tools/render_jobs/probes/crossing.gd", "action": "cleanup"},
-  {"op": "call", "script": "res://tools/render_jobs/probes/procgen_switch.gd", "enabled": true},
 
   {"op": "new_map", "biome": "temperate_forest_summer_s1", "size": 150, "seed": 1234},
   {"op": "wait_ready", "settle": 1.0},
@@ -59,7 +58,6 @@
   {"op": "capture", "name": "play_tokens", "desc": "In play: tokens on the procgen arch, plank, stones and ford"},
   {"op": "title"},
   {"op": "wait", "s": 1.0},
-  {"op": "call", "script": "res://tools/render_jobs/probes/crossing.gd", "action": "cleanup"},
-  {"op": "call", "script": "res://tools/render_jobs/probes/procgen_switch.gd", "enabled": false}
+  {"op": "call", "script": "res://tools/render_jobs/probes/crossing.gd", "action": "cleanup"}
  ]
 }

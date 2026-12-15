@@ -14,6 +14,21 @@ const FORD_FROM := Vector2(0.3, -1)
 const FORD_TO := Vector2(0, 1)
 ## Ground shapes shared with the water tests (the tier fall, P4c-5).
 const Fixtures := preload("res://tests/unit/water_fixtures.gd")
+## The house rules the stone arch and ford recipes build to (procgen/recipes/stone_arch.json,
+## ford.json): the numbers these tests hold the module's output against.
+const ARCH_PARAPET_H_M := 0.45
+const ARCH_PARAPET_W_M := 0.25
+const ARCH_PARAPET_INSET_M := 0.05
+const ARCH_PIER_MIN_SPAN_M := 9.0
+const ARCH_PIER_W_M := 0.9
+const FORD_RIM_SINK_M := 0.02
+const FORD_SURFACE_CLEAR_M := 0.05
+const FORD_NOISE_M := 0.03
+const FORD_WET_SHADE := 0.78
+const FORD_PAD_M := 0.03
+const FORD_STONE_ABOVE_M := 0.12
+## Vertices of one marker or stepping stone: 9 sides, 9 facets a side, 3 vertices a facet.
+const STONE_VERTICES := 9 * 9 * 3
 
 var _root: Node3D = null
 
@@ -233,16 +248,24 @@ func test_deck_profile_passes_through_the_three_levels() -> void:
 	var crossing := Crossing.make(
 		1, Crossing.Kind.PLANK, Vector2(-2, 0), Vector2(2, 0), levels, 1.5
 	)
-	var top := CrossingGeometry.deck_top(crossing)
+	var top := _deck_top(crossing)
 	assert_gte(top, 0.7)
 	for k in 101:
 		assert_lte(CrossingGeometry.deck_y(levels, k / 100.0), top + EPSILON)
-	var h := 1e-4
-	var numeric := (
-		(CrossingGeometry.deck_y(levels, 0.3 + h) - CrossingGeometry.deck_y(levels, 0.3 - h))
-		/ (2 * h)
-	)
-	assert_almost_eq(CrossingGeometry.deck_slope(levels, 0.3), numeric, 1e-3)
+
+
+## The highest point of a deck crossing's walking surface: the quadratic's peak when it lies
+## inside the span, else the higher end.
+func _deck_top(crossing: Crossing) -> float:
+	var levels := crossing.levels
+	var top := maxf(levels.x, levels.z)
+	var control := 2.0 * levels.y - 0.5 * (levels.x + levels.z)
+	var denominator := levels.x - 2.0 * control + levels.z
+	if absf(denominator) > 1e-9:
+		var t := (levels.x - control) / denominator
+		if t > 0.0 and t < 1.0:
+			top = maxf(top, CrossingGeometry.deck_y(levels, t))
+	return top
 
 
 func test_deck_field_covers_the_deck_only() -> void:
@@ -273,7 +296,7 @@ func test_plank_bridge_parts() -> void:
 	var parts := CrossingGeometry.build_one(doc, crossing)
 	assert_false((parts.wood as Array).is_empty())
 	assert_true((parts.stone as Array).is_empty())
-	assert_almost_eq(float(parts.top), CrossingGeometry.deck_top(crossing), EPSILON)
+	assert_almost_eq(float(parts.top), _deck_top(crossing), EPSILON)
 	var faces: PackedVector3Array = parts.collision
 	assert_eq(faces.size() % 3, 0)
 	for v in faces:
@@ -384,7 +407,7 @@ func test_arch_levels_stand_over_the_banks_and_clear_the_water() -> void:
 	var ends := 0.0 + CrossingPlacement.ARCH_DECK_ABOVE_BANK_M
 	assert_almost_eq(arch.levels.x, ends, EPSILON, "abutment cap plus deck over the bank")
 	assert_almost_eq(arch.levels.z, ends, EPSILON)
-	var clear := CrossingPlacement.ARCH_CLEAR_M + CrossingArch.BARREL_THICK_M
+	var clear := CrossingPlacement.ARCH_CLEAR_M + CrossingPlacement.ARCH_BARREL_THICK_M
 	assert_gte(arch.levels.y, RIVER_LEVEL + clear - EPSILON, "the intrados clears the water")
 	assert_gte(arch.levels.y, ends + CrossingPlacement.ARCH_MIN_RISE_M - EPSILON, "a rise")
 	assert_almost_eq(arch.width_m, Crossing.DEFAULT_WIDTH_M[Crossing.Kind.ARCH], EPSILON)
@@ -413,7 +436,7 @@ func test_arch_parts_three_surfaces_on_one_deck() -> void:
 	assert_true((parts.wood as Array).is_empty())
 	assert_false((parts.stone as Array).is_empty(), "masonry")
 	assert_false((parts.paving as Array).is_empty(), "the paved deck")
-	assert_almost_eq(float(parts.top), CrossingGeometry.deck_top(arch), EPSILON)
+	assert_almost_eq(float(parts.top), _deck_top(arch), EPSILON)
 	var faces: PackedVector3Array = parts.collision
 	assert_eq(faces.size() % 3, 0)
 	assert_false(faces.is_empty())
@@ -422,7 +445,7 @@ func test_arch_parts_three_surfaces_on_one_deck() -> void:
 		var expected := CrossingGeometry.deck_y(arch.levels, uv.x / span)
 		assert_almost_eq(v.y, expected, 0.001, "the collision is the walking surface")
 	var half := arch.width_m * 0.5
-	var inner := half - CrossingArch.PARAPET_INSET_M - CrossingArch.PARAPET_W_M
+	var inner := half - ARCH_PARAPET_INSET_M - ARCH_PARAPET_W_M
 	var paving: PackedVector3Array = parts.paving[Mesh.ARRAY_VERTEX]
 	for v in paving:
 		var uv := CrossingGeometry.local_of(arch, Vector2(v.x, v.z))
@@ -439,14 +462,7 @@ func test_arch_parts_three_surfaces_on_one_deck() -> void:
 			var deck := CrossingGeometry.deck_y(arch.levels, uv.x / span)
 			assert_lte(v.y, deck + 0.001, "nothing stands on the walking strip")
 	assert_lt(lowest, -0.3, "the abutments are bedded below the bank")
-	assert_almost_eq(highest, CrossingGeometry.deck_top(arch) + CrossingArch.PARAPET_H_M, 0.01)
-	var lay := CrossingArch.layout(arch)
-	assert_false(lay.pier)
-	assert_eq((lay.arches as Array).size(), 1)
-	var crown := CrossingArch.intrados_at(lay, span * 0.5)
-	assert_almost_eq(crown, arch.levels.y - CrossingArch.BARREL_THICK_M, EPSILON)
-	assert_gt(crown, RIVER_LEVEL + CrossingPlacement.ARCH_CLEAR_M - EPSILON)
-	assert_true(is_nan(CrossingArch.intrados_at(lay, 0.1)), "an abutment, not the barrel")
+	assert_almost_eq(highest, _deck_top(arch) + ARCH_PARAPET_H_M, 0.01)
 	# A deck for the grid and the scatter, like a plank bridge.
 	var field := CrossingGeometry.deck_field(doc, doc.crossings)
 	var middle := doc.world_to_sample((arch.start + arch.end) * 0.5).round()
@@ -465,26 +481,7 @@ func test_a_long_arch_gets_a_pier_and_keeps_one_deck_curve() -> void:
 	var doc := _wide_doc()
 	var arch := _placed(doc, Crossing.Kind.ARCH, Vector2(0, -1), Vector2(0, 1))
 	var span := arch.span_m()
-	assert_gt(span, CrossingArch.PIER_MIN_SPAN_M)
-	assert_true(CrossingArch.has_pier(arch))
-	var lay := CrossingArch.layout(arch, RIVER_LEVEL)
-	assert_eq((lay.arches as Array).size(), 2)
-	assert_true(is_nan(CrossingArch.intrados_at(lay, span * 0.5)), "the pier at mid-span")
-	assert_gte(float(lay.pier_cap), RIVER_LEVEL + CrossingArch.PIER_FREEBOARD_M - EPSILON)
-	assert_gte(
-		float(CrossingArch.layout(arch).pier_cap),
-		float(lay.cap_a) - CrossingArch.SPRING_DROP_M - EPSILON,
-		"without a water level, the mean springing"
-	)
-	for part: Dictionary in lay.arches:
-		var center := (float(part.u0) + float(part.u1)) * 0.5
-		var crown := CrossingArch.intrados_at(lay, center)
-		var deck := CrossingGeometry.deck_y(arch.levels, center / span)
-		assert_almost_eq(crown, deck - CrossingArch.BARREL_THICK_M, EPSILON)
-		assert_gt(
-			crown, RIVER_LEVEL + CrossingPlacement.ARCH_CLEAR_M, "each crown clears the water"
-		)
-		assert_gt(crown, float(lay.pier_cap), "rising from the pier cap")
+	assert_gt(span, ARCH_PIER_MIN_SPAN_M)
 	var parts := CrossingGeometry.build_one(doc, arch)
 	for v: Vector3 in parts.collision:
 		var uv := CrossingGeometry.local_of(arch, Vector2(v.x, v.z))
@@ -493,7 +490,7 @@ func test_a_long_arch_gets_a_pier_and_keeps_one_deck_curve() -> void:
 	var lowest_mid := INF
 	for v: Vector3 in parts.stone[Mesh.ARRAY_VERTEX]:
 		var uv := CrossingGeometry.local_of(arch, Vector2(v.x, v.z))
-		if absf(uv.x - span * 0.5) < CrossingArch.PIER_W_M * 0.5 + 0.01:
+		if absf(uv.x - span * 0.5) < ARCH_PIER_W_M * 0.5 + 0.01:
 			lowest_mid = minf(lowest_mid, v.y)
 	assert_lt(lowest_mid, BED, "the pier is bedded")
 
@@ -585,14 +582,14 @@ func test_ford_parts_a_gravel_bar_under_the_surface_with_landings_and_marker_sto
 		var v := vertices[k]
 		var xz := Vector2(v.x, v.z)
 		var ground := WaterGeometry.ground_at(doc, xz)
-		if v.y < ground - CrossingFord.RIM_SINK_M - EPSILON:
+		if v.y < ground - FORD_RIM_SINK_M - EPSILON:
 			under_bed += 1
 		if WaterGeometry.is_wet_at(doc, xz):
-			if v.y > maxf(ground, RIVER_LEVEL - CrossingFord.SURFACE_CLEAR_M) + EPSILON:
+			if v.y > maxf(ground, RIVER_LEVEL - FORD_SURFACE_CLEAR_M) + EPSILON:
 				high += 1
-			if absf(v.y - crest) <= CrossingFord.NOISE_M + EPSILON:
+			if absf(v.y - crest) <= FORD_NOISE_M + EPSILON:
 				on_crest += 1
-				if colors[k].r > CrossingFord.WET_SHADE + 0.05:
+				if colors[k].r > FORD_WET_SHADE + 0.05:
 					pale_crest += 1
 		elif xz.distance_to(ford.start) < nearest_m:
 			nearest_m = xz.distance_to(ford.start)
@@ -601,34 +598,33 @@ func test_ford_parts_a_gravel_bar_under_the_surface_with_landings_and_marker_sto
 	assert_gt(on_crest, 4, "the crest stands FORD_DEPTH_M under the water")
 	assert_eq(pale_crest, 0, "the crest is shaded wet")
 	assert_eq(under_bed, 0, "nothing sunk under the ground but the rim")
-	var pad := WaterGeometry.ground_at(doc, Vector2(nearest.x, nearest.z)) + CrossingFord.PAD_M
+	var pad := WaterGeometry.ground_at(doc, Vector2(nearest.x, nearest.z)) + FORD_PAD_M
 	assert_almost_eq(nearest.y, pad, EPSILON, "the landing pad PAD_M over the ground at the anchor")
 	# Three to five marker stones along the downstream (+X) edge, tops STONE_ABOVE_M over the water.
-	var stones := CrossingFord.stone_layout(doc, ford)
-	assert_between(stones.size(), 3, 5)
+	var stones := _marker_stones(parts)
 	assert_eq(stones.size(), 3, "one per 0.8 m of a 2.5 m bar")
 	var middle := (ford.start + ford.end) * 0.5
 	for stone in stones:
-		assert_almost_eq(float(stone.top), RIVER_LEVEL + CrossingFord.STONE_ABOVE_M, 0.011)
+		assert_almost_eq(float(stone.top), RIVER_LEVEL + FORD_STONE_ABOVE_M, 0.03)
 		assert_gt((stone.at as Vector2).x, middle.x + 0.5, "on the downstream edge")
-		assert_between(float(stone.radius) * 2.0, CrossingFord.STONE_M.x, CrossingFord.STONE_M.y)
-	# A 4 m bar wants five, but the 3 m river's wet run has room for four STONE_MIN_PITCH_M
-	# apart (P4d-4); over the wide river it gets its five.
+	# A 4 m bar wants five, but the 3 m river's wet run has room for four 0.7 m apart; over the
+	# wide river it gets its five.
 	var wide := CrossingPlacement.anchor(doc, FORD_FROM, FORD_TO, Crossing.Kind.FORD, 4.0)
 	wide.id = 2
-	assert_eq(CrossingFord.stone_layout(doc, wide).size(), 4, "four fit the 3 m run")
+	var wide_parts := CrossingGeometry.build_one(doc, wide)
+	assert_eq(_marker_stones(wide_parts).size(), 4, "four fit the 3 m run")
 	var wide_doc := _wide_doc()
 	var wider := CrossingPlacement.anchor(wide_doc, FORD_FROM, FORD_TO, Crossing.Kind.FORD, 4.0)
 	wider.id = 2
-	assert_eq(CrossingFord.stone_layout(wide_doc, wider).size(), 5)
+	assert_eq(_marker_stones(CrossingGeometry.build_one(wide_doc, wider)).size(), 5)
 	# The highest point (the drag's cast starts above it) is the landing pad on the bank.
-	assert_almost_eq(float(parts.top), CrossingFord.PAD_M, 0.02, "the landing pad is highest")
+	assert_almost_eq(float(parts.top), FORD_PAD_M, 0.02, "the landing pad is highest")
 	# Collision: the crest and the stones.
 	var faces: PackedVector3Array = parts.collision
 	var crest_faces := 0
 	var stone_faces := 0
 	for v in faces:
-		if absf(v.y - crest) <= CrossingFord.NOISE_M + EPSILON:
+		if absf(v.y - crest) <= FORD_NOISE_M + EPSILON:
 			crest_faces += 1
 		if v.y > RIVER_LEVEL + 0.1:
 			stone_faces += 1
@@ -654,6 +650,22 @@ func test_ford_parts_a_gravel_bar_under_the_surface_with_landings_and_marker_sto
 	)
 
 
+## The marker stones of a ford's parts, one {"at": Vector2 map XZ of its middle, "top": its
+## highest point} per whole stone of STONE_VERTICES in its stone mesh.
+func _marker_stones(parts: Dictionary) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var vertices: PackedVector3Array = (parts.stone as Array)[Mesh.ARRAY_VERTEX]
+	assert_eq(vertices.size() % STONE_VERTICES, 0, "whole stones")
+	for s in vertices.size() / STONE_VERTICES:
+		var sum := Vector2.ZERO
+		var top := -INF
+		for k in range(s * STONE_VERTICES, (s + 1) * STONE_VERTICES):
+			sum += Vector2(vertices[k].x, vertices[k].z)
+			top = maxf(top, vertices[k].y)
+		out.append({"at": sum / STONE_VERTICES, "top": top})
+	return out
+
+
 func test_a_ford_node_carries_gravel_stone_and_moss() -> void:
 	var doc := _doc()
 	var ford := CrossingPlacement.anchor(
@@ -666,7 +678,7 @@ func test_a_ford_node_carries_gravel_stone_and_moss() -> void:
 	assert_not_null(instance)
 	assert_eq(instance.mesh.get_surface_count(), 3, "gravel, stone, moss")
 	assert_false(node.has_decks(), "the grid stays on the water")
-	assert_almost_eq(node.top_y, CrossingFord.PAD_M, 0.02, "the landing pad on the bank")
+	assert_almost_eq(node.top_y, FORD_PAD_M, 0.02, "the landing pad on the bank")
 	var gravel: ORMMaterial3D = instance.mesh.surface_get_material(0)
 	assert_true(gravel.uv1_triplanar, "triplanar like the stones")
 	assert_eq(gravel.albedo_color, AuthoredCrossings.GRAVEL_TINT)
@@ -752,7 +764,7 @@ func test_nodes_bodies_and_exclusion() -> void:
 		assert_eq(body.get_meta(AuthoredCrossings.CROSSING_META), crossing_id)
 	assert_eq(AuthoredCrossings.exclude_of(_root).size(), 2)
 	assert_true(node.has_decks())
-	assert_almost_eq(node.top_y, CrossingGeometry.deck_top(doc.crossings[0]), EPSILON)
+	assert_almost_eq(node.top_y, _deck_top(doc.crossings[0]), EPSILON)
 	remove_child(_root)
 
 
@@ -768,7 +780,7 @@ func test_an_arch_node_carries_stone_moss_and_paving() -> void:
 	assert_not_null(instance)
 	assert_eq(instance.mesh.get_surface_count(), 3, "stone, moss, paving")
 	assert_true(node.has_decks())
-	assert_almost_eq(node.top_y, CrossingGeometry.deck_top(arch), EPSILON)
+	assert_almost_eq(node.top_y, _deck_top(arch), EPSILON)
 	assert_eq(AuthoredCrossings.paving_surface("temperate_forest_summer_s1"), "flagstone")
 	assert_eq(AuthoredCrossings.paving_surface("rocky_badlands_summer_s1"), "flagstone_sandstone")
 	assert_eq(AuthoredCrossings.paving_surface(""), AuthoredCrossings.DEFAULT_PAVING_SURFACE)

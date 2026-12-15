@@ -702,7 +702,7 @@ Field notes:
 - Crossings (tt-sim phase 4b, 2026-09-27; no new field): the consumer builds plank bridges
   and stepping stones procedurally from existing surfaces. It samples the `built` surface
   named `planks` for the wood (its albedo's board layout is read as clean runs between the
-  painted joints, `CrossingGeometry.WOOD_SWATCHES`, so a rebuilt `planks` texture with a
+  painted joints, the swatch table in procgen's `ProcgenBox`, so a rebuilt `planks` texture with a
   different board layout needs those rectangles re-measured) and each biome's
   `cliff_surface` for the stones, tinted by the biome's `climate`. A palette without
   `planks` draws untextured wood; one without the biome's cliff falls back to `cliff`.

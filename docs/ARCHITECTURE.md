@@ -1426,9 +1426,8 @@ dressing the ground shader draws and the scatter reads. See
 Phases 4b and 4d: four kinds of crossing over water, plank footbridges, stepping stones, stone
 arches and fords, as document data (`Crossing`, `resources/crossing.gd`;
 `MapDocument.crossings`, the `crossings.json` entry above), geometry built from it on every
-peer (`CrossingGeometry`, `utils/crossing_geometry.gd`, which hands the arch's masonry to
-`CrossingArch`, `utils/crossing_arch.gd`, and the ford's gravel bar to `CrossingFord`,
-`utils/crossing_ford.gd`), walkable collision and the grid on the deck (`AuthoredCrossings`,
+peer (`CrossingGeometry`, `utils/crossing_geometry.gd`, which builds every kind with its
+procgen recipe through `ProcgenCrossing`, `utils/procgen_crossing.gd`), walkable collision and the grid on the deck (`AuthoredCrossings`,
 `scenes/terrain/authored_crossings.gd`, which rebuilds only the crossings whose fields, ground
 or water changed, keyed by `CrossingCache`, `utils/crossing_cache.gd`), and an editor API
 (`CrossingEditor`, `scenes/states/authoring/crossing_editor.gd`) whose `CrossingPlacement`

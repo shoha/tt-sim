@@ -198,10 +198,6 @@ var water_flow_size: Vector2i = Vector2i.ZERO
 var water_flow_stamp: String = ""
 ## Plank bridges and stepping stones over the water (Crossing), at most MAX_CROSSINGS.
 var crossings: Array[Crossing] = []
-## True when this map's crossings are built by the shared procgen module (ProcgenCrossing.active),
-## a map fact saved in the manifest so every peer builds the same geometry. False for a map made
-## before the module built them.
-var procgen_crossings: bool = false
 ## Stone walls and fences along a line (Wall), at most MAX_WALLS.
 var walls: Array[Wall] = []
 ## Buildings built from a library recipe, a footprint and a seed (Structure), at most

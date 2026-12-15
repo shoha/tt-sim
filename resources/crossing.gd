@@ -15,7 +15,7 @@ extends RefCounted
 ## one to the end level on a quadratic arch (CrossingGeometry.deck_y); stepping stones put
 ## their tops at the middle level (just above the water) and rise to the bank levels only
 ## where the ground itself rises under them; a ford's middle level is its gravel bar's crest,
-## just under the water, and its ends the bank ground (CrossingFord).
+## just under the water, and its ends the bank ground (CrossingPlacement).
 ##
 ## `width_m` is a deck's width, a stepping stone's typical diameter, or a ford's bar width
 ## along the channel. `style` is the palette biome id whose materials the crossing takes (its
@@ -94,7 +94,7 @@ func is_arch() -> bool:
 	return kind == Kind.ARCH
 
 
-## True for a ford (a gravel bar under the surface of wadeable water, CrossingFord).
+## True for a ford (a gravel bar under the surface of wadeable water, procgen/recipes/ford.json).
 func is_ford() -> bool:
 	return kind == Kind.FORD
 
