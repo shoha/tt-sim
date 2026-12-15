@@ -217,8 +217,7 @@ func finish() -> void:
 
 
 func _after_silent_change() -> void:
-	if _menu.has_method(&"_refresh_quality"):
-		_menu.call(&"_refresh_quality")
+	_menu._refresh_quality()
 	touch()
 
 
@@ -266,8 +265,7 @@ func _compute_defaults() -> void:
 		_defaults[key] = SettingsSpec.LIVE_DEFAULTS[key]
 	write_all(saved)
 	_menu._update_value_labels()
-	if _menu.has_method(&"_refresh_quality"):
-		_menu.call(&"_refresh_quality")
+	_menu._refresh_quality()
 
 
 func _connect_changed(control: Control) -> void:
@@ -409,7 +407,6 @@ func _undo(key: String, previous: Variant) -> void:
 		return
 	show_value(control, previous)
 	_undoing = true
-	if _menu.has_method(&"_refresh_quality"):
-		_menu.call(&"_refresh_quality")
+	_menu._refresh_quality()
 	_pending[key] = true
 	_queue_flush()

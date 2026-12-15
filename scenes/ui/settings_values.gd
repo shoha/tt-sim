@@ -57,7 +57,7 @@ static func load_saved(menu: SettingsMenu, path: String) -> void:
 	var renderer_method_idx := SettingsMenu._RENDERING_METHOD_VALUES.find(renderer_method_value)
 	menu.renderer_method_option.select(renderer_method_idx if renderer_method_idx >= 0 else 0)
 	if menu._quality:
-		menu._quality.call("show_saved", config)
+		menu._quality.show_saved(config)
 
 	# Input device profile (reads from InputProfile autoload, not config)
 	menu.input_device_option.selected = InputProfile.get_selected_profile() as int
@@ -213,4 +213,4 @@ static func show_defaults(menu: SettingsMenu, instant: bool) -> void:
 	menu.renderer_method_option.select(0)
 	menu.p2p_enabled_check.set_pressed_no_signal(true)
 	if menu._quality:
-		menu._quality.call("refresh")
+		menu._quality.refresh()
