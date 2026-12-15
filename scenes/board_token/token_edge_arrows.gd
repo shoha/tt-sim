@@ -1,7 +1,7 @@
 class_name TokenEdgeArrows
 extends Control
 
-## The eye view's off-screen token indicator (card eyepin, 2026-11-04): a token that is out of
+## The eye view's off-screen token indicator: a token that is out of
 ## frame gets a colored chevron on the screen edge that points toward it, with the distance in
 ## meters. A token ahead and off to one side lies on the line from the screen center through where
 ## it would be; one behind the eye points to the side it is on (turn that way, Q or E), at the

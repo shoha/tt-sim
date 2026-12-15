@@ -2,7 +2,7 @@ class_name ResumeEntry
 extends VBoxContainer
 
 ## The title's quiet Resume, in the slot under the Play together card (a session remembers its
-## tables across nights, user verdict 2026-10-09). It shows only when saved sessions exist
+## tables across nights). It shows only when saved sessions exist
 ## (SessionFile.list(), the last played first): the newest is named in a quiet Ghost button by
 ## the day it was last played ("Resume Friday's session"), over a caption naming its maps
 ## ("Old Mill and 2 more maps") that starts where the button's words do; the older ones, named

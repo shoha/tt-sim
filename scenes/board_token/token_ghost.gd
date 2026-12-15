@@ -11,7 +11,7 @@ extends RefCounted
 ## The token's own parts never count as the cover (a large creature's body over its far legs):
 ## each overlay carries the body's bounding cylinder (body_bounds) and the shader ignores
 ## whatever lies within it on the way to the camera (docs/PERFORMANCE.md "self-occlusion fix").
-## Cover is told by what it is, not how high (ghost-feet, 2026-11-23): the ground and the ground
+## Cover is told by what it is, not how high: the ground and the ground
 ## cover never hide a token (its feet in a hillside or in meadow grass draw no line), walls,
 ## buildings, rocks, trunks, bushes, flowers and crowns do at any height. The ground and the
 ## ground-cover foliage write GROUND_STENCIL where they are the nearest surface and the line pass
@@ -33,11 +33,10 @@ extends RefCounted
 ## - A dragged token keeps its ghost, which helps place it under a crown.
 ## - A placeholder (loading) model gets none; the upgrade dresses the real model.
 ## - A pack token with several materials ghosts in its first material's color.
-## - Cost: two extra draw calls per mesh of an on-screen token since painter-look-ghost2 (the
-##   mask pass and the line pass; was one, about 18 for an avatar, now about 36). The
-##   frustum culls the rest. Above BUDGET_TOKENS on-screen tokens the extra ones go
-##   undressed (apply_budget): the selected and hovered first, then the nearest the screen
-##   center.
+## - Cost: two extra draw calls per mesh of an on-screen token (the mask pass and the line pass;
+##   about 36 for an avatar, which has about 18 meshes). The frustum culls the rest. Above
+##   BUDGET_TOKENS on-screen tokens the extra ones go undressed (apply_budget): the selected and
+##   hovered first, then the nearest the screen center.
 
 ## The outline variants (see STYLE_PARAMS).
 enum Style { OUTLINE, DOUBLE, DRAWN }
@@ -71,11 +70,11 @@ const PENDING_META := &"token_ghost_pending"
 const RENDER_PRIORITY := 8
 ## The rim of a selected or hovered token's ghost (the selection glow's gold).
 const SELECTED_RIM := Color.GOLD
-## The ghost is ONE line round the outer silhouette of the covered part (painter-look-ghost2,
-## 2026-11-15; the owner: "just the outermost edges would be lined", no fill, no part edges, no
-## translucent model): constant width in screen pixels (the shader's header says how the union
-## of the token's meshes is outlined), in the token's own most vivid color, gold while it is
-## selected or hovered. The variants, all in STYLE_PARAMS: OUTLINE the plain single line, DOUBLE
+## The ghost is ONE line round the outer silhouette of the covered part (only the outermost edges
+## are lined: no fill, no part edges, no translucent model): constant width in screen pixels
+## (the shader's header says how the union of the token's meshes is outlined), in the token's own
+## most vivid color, gold while it is selected or hovered. The variants, all in STYLE_PARAMS:
+## OUTLINE the plain single line, DOUBLE
 ## a dark outer line with a thin light one inside it (reads on pale snow and dark spruce alike),
 ## DRAWN the single line with a hand-drawn wander of its width. `style` is the one in force;
 ## docs/PERFORMANCE.md "Token ghost outline" has the captures and the reasons.

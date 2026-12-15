@@ -702,7 +702,8 @@ func _on_delete_confirm_close_requested() -> void:
 
 
 func _load_level_from_path(path: String) -> void:
-	# Load without emitting signal to prevent auto-play
+	# Loads with notify at its default (true), so LevelManager emits level_loaded; the async
+	# loader below passes false to stay quiet while editing.
 	var level = LevelManager.load_level(path)
 	if level:
 		current_level = level

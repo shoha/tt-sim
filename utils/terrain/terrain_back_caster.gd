@@ -1,7 +1,7 @@
 class_name TerrainBackCaster
 extends RefCounted
 
-## How a terrain chunk casts its shadow under the Painted look (card painter-ground-robust): with
+## How a terrain chunk casts its shadow under the Painted look: with
 ## its BACK faces only. The engine's way (front faces) puts the ground's own lit surface in the
 ## shadow map, and ground near edge-on to the sun then shadows itself in stripes and stipple (the
 ## map's texels stretch by 1 / N.L on it). Lowering the caster cures that but detaches every shadow
@@ -13,8 +13,8 @@ extends RefCounted
 ## shadows-only twin (an internal child sharing the chunk's mesh, drawn with a cull_front
 ## material) casts in its place. AuthoredTerrain calls apply() wherever it decides a chunk's
 ## casting; the Classic look never asks for the twin, so its shadows are unchanged.
-## Probed against the sun's shadow_reverse_cull_face, which gives the terrain the same shadows
-## but flips every other caster too (a token's shadow thinned): rejected.
+## The sun's shadow_reverse_cull_face is not used: it gives the terrain the same shadows
+## but flips every other caster too (a token's shadow thins).
 
 const NAME := "BackCaster"
 ## The twin's shader: front faces culled, depth only (it is never drawn in a color pass), the

@@ -41,11 +41,11 @@ const KEY_SSAO := "ssao_enabled"
 ## drops the cascade blend and the ambient occlusion: measured on an RTX 3080 that is 22 % off a
 ## filled 200 ft map's home view and 25 % off a standard one, with 0.2 to 0.4 of 255 mean change
 ## and under 1 % of pixels moved by more than 8 (the blend is pixel-identical at the home pitch
-## and at 25 degrees now). Soft Low would take another 4 to 6 % but hatches every penumbra, and
+## and at 25 degrees). Soft Low would take another 4 to 6 % but hatches every penumbra, and
 ## Hard edges move 5 to 10 % of pixels, so neither is in it (docs/PERFORMANCE.md "Quality
 ## presets"). High and Low keep Render scale's default, Auto (the screen's own pixels), and a
 ## render scale of Auto matches every preset (matching()), so a fresh install reads its preset,
-## never Custom (ui-mix-settings r4).
+## never Custom.
 const ROWS := {
 	HIGH:
 	{

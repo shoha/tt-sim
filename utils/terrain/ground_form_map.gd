@@ -1,7 +1,7 @@
 class_name GroundFormMap
 extends RefCounted
 
-## The painted ground's LANDFORM (card look-relief): the slope of a MapDocument's heights at two
+## The painted ground's LANDFORM: the slope of a MapDocument's heights at two
 ## landform scales, what painter_ground.gdshader reads the broad light and shade of a hill from (its
 ## sides as two masses). The shading field (GroundShadeField) carries the form at the brush's scale;
 ## this carries it where a hollow a bush wide or a pebble of a bump does not show.
@@ -18,14 +18,14 @@ extends RefCounted
 ## 1600 texels for a 160 m map).
 ##
 ## The coarse pass runs on the fine heights less their least-squares plane, which is added back
-## after (card look-relief-polish). The resizes clamp at the map's edge, and a 45 m map has only
-## four coarse texels: a plane tilted 0.02 read 0.022 in the middle but 0.002 to 0.005 at the edge
-## texels, so the ground within a coarse texel of the border took a phantom swell (the soft cool and
-## dark patches at the edges of an authored map, which is built on a tilt). The resizes are linear,
-## so a hill's or a pond's own coarse slope is what it was; only the plane now reads its grade
-## everywhere. (Carrying the heights past the edge by an odd reflection fixed the plane too, but it
-## doubled a pond's slope at a near edge, and the coarse grid's new phase moved a hill's slope by up
-## to half.)
+## after. The resizes clamp at the map's edge, and a 45 m map has only
+## four coarse texels: without it, a plane tilted 0.02 reads 0.022 in the middle but 0.002
+## to 0.005 at the edge texels, so the ground within a coarse texel of the border takes a phantom
+## swell (soft cool and dark patches at the edges of an authored map, which is built on a tilt).
+## The resizes are linear, so a hill's or a pond's own coarse slope is what it would be; only the
+## plane reads its grade everywhere. (Carrying the heights past the edge by an odd reflection
+## fixes the plane too, but it doubles a pond's slope at a near edge, and the coarse grid's new
+## phase moves a hill's slope by up to half.)
 ##
 ## Pure data: form_image() is a pure function of the heights, so a worker can build it from a copy
 ## (job(), run()) while the main thread keeps the texture; nothing here touches the scene tree.

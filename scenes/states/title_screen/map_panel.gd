@@ -2,13 +2,12 @@ class_name MapPanel
 extends PanelContainer
 
 ## The selected map's panel, under the Play together card in the library's right column
-## (TitleScreen): one place and one shape for every map, whatever its source (UI_TASTE verdict
-## 2026-10-10). It is a paper card as the map cards are, WIDTH wide (the plaque's), as tall as
-## what it shows, and not a modal: Tab, arrows and the pad reach it like any card. Top to
-## bottom: the map's picture (its thumbnail, or its placeholder); its name in the title face;
-## its description; "by" its author; the facts derived from disk (LibraryFacts: the source chip,
-## the size, the tokens, and LibraryFacts.when_text, the words its card says); then what can be
-## done with it.
+## (TitleScreen): one place and one shape for every map, whatever its source. It is a paper card
+## as the map cards are, WIDTH wide (the plaque's), as tall as what it shows, and not a modal:
+## Tab, arrows and the pad reach it like any card. Top to bottom: the map's picture (its
+## thumbnail, or its placeholder); its name in the title face; its description; "by" its author;
+## the facts derived from disk (LibraryFacts: the source chip, the size, the tokens, and
+## LibraryFacts.when_text, the words its card says); then what can be done with it.
 ##
 ## The panel never scrolls on a canvas the game gives (1280x720 is the smallest): with
 ## max_height set (the room its column leaves), the picture is 16:9 where the longest map of
@@ -686,7 +685,7 @@ func _fit_picture() -> void:
 ## the column's width with no bar beside it. Never the column's own width: the bar takes its lane
 ## from the column only while the words overflow, so a picture read from the column would
 ## shorten as the bar shows, end the overflow, hide the bar, grow back and overflow again. That
-## loop re-queued the layout without end and crashed Godot 4.7.0 on the title (CI, 2026-10-11).
+## loop re-queues the layout without end and crashed Godot 4.7.0 on the title (seen in CI).
 func picture_width() -> float:
 	return _scroll.size.x - _scroll.get_theme_stylebox(&"panel").get_minimum_size().x
 

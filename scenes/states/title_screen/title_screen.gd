@@ -12,7 +12,7 @@ extends CanvasLayer
 ## the clip, the in-flow Bundled heading's words hidden meanwhile); then the
 ## library's grid (LevelGrid), its clip just under that heading (no ScrollFade mask on it: the
 ## cards' picture wells clip with clip_children, and inside a masked scroll they draw blank,
-## measured twice on 2026-10-10) and its scroll area running
+## measured twice) and its scroll area running
 ## to the window's left and bottom edges, the room for the cards' shadows inside it (the theme's
 ## LibraryGrid), so a shadow never meets the clip. The grid: New map (NewMapCard: Generate and
 ## Import..., Advanced for size and seed in a popover) and the maps most recently played or
@@ -43,8 +43,8 @@ extends CanvasLayer
 ## map) or on a map's card (Replace for that map); LibraryImports shows the import check
 ## before anything is written and the new or replaced map is selected after.
 ##
-## Host opens a room with nothing on its shelf: a room needs no map (room first, user verdict
-## 2026-10-09). Join happens in place on the card: the code goes to Root's SessionFlow, whose
+## Host opens a room with nothing on its shelf: a room needs no map (room first).
+## Join happens in place on the card: the code goes to Root's SessionFlow, whose
 ## progress and errors come back to the card (show_join_status()). Resume reopens a saved
 ## session. The screen stands on the backdrop (PaintedBackdrop) in the selected map's mood,
 ## morning with none.

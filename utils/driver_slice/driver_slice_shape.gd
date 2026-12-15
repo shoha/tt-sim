@@ -2,14 +2,14 @@ class_name DriverSliceShape
 extends RefCounted
 
 ## The driver deformed into one figure's rest shape: the families' proportion field (a port of
-## the spike's cd.Shape). Each bone gets an affine map scaled along and across its own axis
-## (length, width, depth) or uniformly (head, hands, feet); joint heads chain through the parent's
-## map; vertices blend the maps by skin weight; the field's displacement is smoothed over the
-## driver surface (smooth_passes), refitted edge by edge where the blend folds it (fit_mu:
-## _fit_edges), and a uniform scale sets the height with the floor at y = 0.
+## the Python prototype's cd.Shape). Each bone gets an affine map scaled along and across its own
+## axis (length, width, depth) or uniformly (head, hands, feet); joint heads chain through the
+## parent's map; vertices blend the maps by skin weight; the field's displacement is smoothed
+## over the driver surface (smooth_passes), refitted edge by edge where the blend folds it
+## (fit_mu: _fit_edges), and a uniform scale sets the height with the floor at y = 0.
 
 ## The edge fit's conjugate gradient (_fit_edges): at most this many iterations, stopping when the
-## squared residual summed over the vertices falls under the tolerance (2026-12-13: 140-180
+## squared residual summed over the vertices falls under the tolerance (140-180
 ## iterations on the families, about 70 ms).
 const FIT_ITERATIONS := 400
 const FIT_TOLERANCE := 1e-14
@@ -335,7 +335,7 @@ static func _sym(across: float, along: float) -> Vector3:
 	return Vector3(across, along, across)
 
 
-## Columns: across (width), along the bone, across (depth); as the spike's cd.bone_frame.
+## Columns: across (width), along the bone, across (depth); as the Python prototype's cd.bone_frame.
 static func bone_frame(head: Vector3, tail: Vector3) -> Basis:
 	var u := tail - head
 	u = u.normalized() if u.length() > 1e-9 else Vector3.UP

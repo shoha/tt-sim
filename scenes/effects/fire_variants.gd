@@ -1,7 +1,7 @@
 class_name FireVariants
 extends RefCounted
 
-## The Painted look's variants of the event fire's shaders (card painter-fire; docs/systems/
+## The Painted look's variants of the event fire's shaders (docs/systems/
 ## painter.md "Fire and events"). Classic draws event_puff, fire_smoke and ground_burn as they
 ## are; under Painted each is the same shader with a few lines edited: time held in steps of
 ## STEP_HZ (a brush-drawn fire jumps between drawings, it does not glide), the flame's heart a
@@ -44,11 +44,11 @@ const EDITS: Dictionary = {
 			"shape = (1.0 - smoothstep(0.15, 1.0, r)) * (0.75 + 0.25 * sin(",
 			"shape = (1.0 - smoothstep(0.5, 1.0, r)) * (0.8 + 0.2 * sin("
 		],
-		# The brush blob is a layered painted puff (card painter-fire-polish): a cool lilac shade on
-		# its underside, its body, and a lit warm cap (a second lobe high on it, wobbled), three flat
-		# tones with soft steps instead of one tan wash. The underside is a lilac at the dust's own
-		# value, not the dust times a lilac (painter-ground-fire-round3: a tan has too little blue for
-		# a multiply to turn it lilac; it read a darker tan), and it takes the lower half of the puff.
+		# The brush blob is a layered painted puff: a cool lilac shade on its underside, its body,
+		# and a lit warm cap (a second lobe high on it, wobbled), three flat tones with soft steps
+		# instead of one tan wash. The underside is a lilac at the dust's own value, not the dust
+		# times a lilac (a tan has too little blue for a multiply to turn it lilac; it reads a
+		# darker tan), and it takes the lower half of the puff.
 		[
 			"const vec3 SHADE_WATER = vec3(0.6, 0.75, 0.97);",
 			(

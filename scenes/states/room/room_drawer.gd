@@ -1,17 +1,17 @@
 class_name RoomDrawer
 extends DrawerContainer
 
-## The room over the table, opened from the play HUD's map name pebble (UI mix card 5): a
+## The room over the table, opened from the play HUD's map name pebble: a
 ## parchment panel under the pebble at the left edge, the RoomPanel in its drawer form, the same
 ## players, shelf and code as the full-screen room, learned once. The GM selects a shelf map and
 ## moves the table there, or saves or discards a changed map's changes from its row (the table's
 ## own too, read again each time it opens; TableMover.attach_panel()); everyone sees who is here.
-## Over it the GM's Save map (the play screen's one save, moved here from the bottom corner); alone
+## Over it the GM's Save map (the play screen's one save); alone
 ## at a table it holds Save map and one line that says there is no room and how to make one. Tab
 ## opens and closes it, only at a table (tab_toggles()). Its own handle is hidden (the pebble is
 ## the handle); the one-item rail stays as its open state. A player arriving or leaving sounds as
 ## in the room (the panel's own). The card is as tall as what it holds (fit mode, refit when the
-## column changes), on the plates' paper, 16 px in from the edge (round 5: one paper, no blank).
+## column changes), on the plates' paper, 16 px in from the edge (one paper, no blank).
 
 signal move_table_requested(key: String)
 signal leave_requested
@@ -20,7 +20,7 @@ signal save_requested
 ## The panel finished opening or closing (the HUD's pebble follows it).
 signal drawer_moved
 
-## The card's width: Plate.WIDTH, the plates' own (round 7: one width down the left edge). Not
+## The card's width: Plate.WIDTH, the plates' own (one width down the left edge). Not
 ## named, so the plates stay off the start-up graph (Root names this drawer; test_boot_graph).
 const WIDTH := 220.0
 ## The rail's one item.
@@ -84,7 +84,7 @@ func _on_ready() -> void:
 	if connect_network:
 		NetworkManager.connection_state_changed.connect(_on_connection_state_changed)
 	# Closed, the card neither draws nor takes focus or clicks: it shows as it opens and hides
-	# once its close finishes (round 8: the closed card's contents showed at the canvas's edge).
+	# once its close finishes (else the closed card's contents show at the canvas's edge).
 	_panel.visible = is_open
 	_queue_fit()
 
@@ -131,7 +131,7 @@ func _fit_card() -> void:
 	var want := _margin.get_combined_minimum_size().y
 	if panel.visible:
 		# One pixel over: the boxes lay their rows out on whole pixels, so a column of fractional
-		# rows ends a pixel below its own minimum (the last shelf row was cut by 1 px, round 6);
+		# rows ends a pixel below its own minimum (the last shelf row is cut by 1 px);
 		# the scroll takes that pixel (it expands in the card, the rest spacer does not).
 		want += panel.content_height() - panel.get_combined_minimum_size().y + 1.0
 	fit_panel_height(want)

@@ -22,7 +22,7 @@ extends RefCounted
 ## HYSTERESIS toward the preset already in use. Every row stays editable after it.
 ##
 ## Shipped on: the project setting FLAG_SETTING is false in code but true in the shipped
-## project.godot ([tt_sim] graphics/auto_quality=true, since 2026-11-10), so a first run measures.
+## project.godot ([tt_sim] graphics/auto_quality=true), so a first run measures.
 ## With it off a first run is exactly the game before the pick (no measurement, no file written).
 ## Re-detect works either way, since a player asks for it.
 ##
@@ -52,7 +52,7 @@ const TARGET_MS := 16.7
 ## tokens (about 3 to 5 ms for 100 on a 1060), the full zoom-out and the game's own CPU.
 const DEFAULT_SHARE := 0.8
 ## LOW's frame over HIGH's at the decision view on an RTX 3080: 3.558 against 4.541 ms in the
-## verdict run, 3.685 against 4.757 in the first (docs/PERFORMANCE.md "Quality presets").
+## final run, 3.685 against 4.757 in the first (docs/PERFORMANCE.md "Quality presets").
 const LOW_RATIO := 0.78
 ## How far a Re-detect's thresholds lean toward the preset in use (a share of each threshold).
 const HYSTERESIS := 0.1
