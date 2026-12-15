@@ -117,7 +117,6 @@ var _map: Node3D = null
 var _terrain: AuthoredTerrain = null
 var _water: AuthoredWater = null
 var _material: Material = null
-var _enabled: bool = true
 var _signatures: Dictionary = {}
 var _rects: Dictionary = {}
 var _pond_mask: PackedByteArray = PackedByteArray()
@@ -252,18 +251,6 @@ func _notification(what: int) -> void:
 ## Whether the field is attached to a map.
 func is_attached() -> bool:
 	return field != null
-
-
-## Whether the field draws now (false: AuthoredWater's own surface does).
-func is_enabled() -> bool:
-	return _enabled
-
-
-## Draws the field (true) or AuthoredWater's own surface and curtains (false), for an A/B of the
-## two in one run.
-func set_enabled(on: bool) -> void:
-	_enabled = on
-	_apply_visibility()
 
 
 ## Redoes the field over `rect` (sample coordinates) now and rebuilds the mesh when it changed
@@ -437,7 +424,6 @@ func _install_mesh(built: Dictionary, t0: int) -> bool:
 			&"water_flow_present", not _terrain.document.water_flow.is_empty()
 		)
 	node.mesh = mesh
-	node.visible = _enabled
 	timings["mesh"] = (Time.get_ticks_usec() - t0) / 1000.0
 	return true
 
@@ -458,9 +444,7 @@ func _apply_visibility() -> void:
 	if _water != null and is_instance_valid(_water):
 		var old := _water.get_mesh_instance()
 		if old != null:
-			old.visible = not (_enabled and node != null)
-	if node != null:
-		node.visible = _enabled
+			old.visible = node == null
 
 
 func _on_water_refreshed() -> void:

@@ -104,10 +104,6 @@ const _NEIGHBORS: Array[Vector2i] = [
 	Vector2i(1, 1),
 ]
 
-## Switch (a probe's A/B): the exact waterline on, or the stage-two shore; a field is built after a
-## change.
-static var exact_shore := true
-
 var size := Vector2i.ZERO
 var step := Vector2.ONE
 ## XZ of sample (0, 0).
@@ -882,9 +878,7 @@ func _shore(outer: Rect2i) -> void:
 					sedge[lj] = li * 2 + k
 					has[lj] = 1
 	var near: PackedInt32Array = DistanceField.transform(has, ww, win.size.y, step)["nearest"]
-	var contour := {}
-	if exact_shore:
-		contour = WaterFieldContour.table(ed, win, has, origin, step)
+	var contour := WaterFieldContour.table(ed, win, has, origin, step)
 	for z in range(outer.position.y, outer.end.y):
 		for x in range(outer.position.x, outer.end.x):
 			var i := z * size.x + x
@@ -896,7 +890,7 @@ func _shore(outer: Rect2i) -> void:
 			var nn := near[li]
 			if nn >= 0 and nn != li:
 				dd = minf(dd, q.distance_to(seeds[nn]))
-			if exact_shore and dd < EXACT_M + 0.12:
+			if dd < EXACT_M + 0.12:
 				if has[li] != 0:
 					dd = minf(dd, WaterFieldContour.distance(q, contour, sedge[li], ww))
 				if nn >= 0 and nn != li:
@@ -904,10 +898,10 @@ func _shore(outer: Rect2i) -> void:
 			shore[i] = dd if ed[li] > 0.0 else -dd
 
 
-## The depth the waterline is taken from at sample `i`: with the exact shore, the surface as drawn
-## (ew) over the ground; else the stage-two depth.
+## The depth the waterline is taken from at sample `i`: the surface as drawn (ew) over the ground,
+## or `depth` where the sample is dry.
 func _edge_depth(i: int) -> float:
-	if not exact_shore or w[i] == WaterGeometry.DRY:
+	if w[i] == WaterGeometry.DRY:
 		return depth[i]
 	return ew[i] - ground[i]
 
@@ -915,7 +909,7 @@ func _edge_depth(i: int) -> float:
 ## The surface drawn at sample `i` (grid position (x, z), buried-ring result `v`): see `ew`.
 func _edge_surface(i: int, x: int, z: int, v: float) -> float:
 	var dry := WaterGeometry.DRY
-	if not exact_shore or v == dry or _base[i] != dry:
+	if v == dry or _base[i] != dry:
 		return v
 	var top := -INF
 	for o in _NEIGHBORS:

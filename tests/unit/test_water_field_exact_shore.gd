@@ -16,12 +16,6 @@ func before_all() -> void:
 
 
 func test_the_exact_shore_extends_the_first_ring() -> void:
-	var was := WaterField.exact_shore
-	WaterField.exact_shore = false
-	var off := WaterField.build(_doc)
-	WaterField.exact_shore = was
-	for i in off.w.size():
-		assert_eq(off.ew[i], off.w[i], "without F1 the drawn surface is w")
 	var raised := 0
 	for i in _field.w.size():
 		if _field.ew[i] != _field.w[i]:

@@ -64,10 +64,6 @@ const FOOT_SCALE_MIN := 0.45
 ## in steps of at most a sample's diagonal over FOOT_SCALE_MIN (0.8) plus a table entry (0.55).
 const FOOT_SEAM_JUMP := 2.0
 
-## Switch (a probe's A/B): false keeps the foot coordinate's seams in the field (the data of
-## before card painter-water-climb-2); a field is built after a change.
-static var foot_seams_cleared := true
-
 
 ## The stroke's level, white-water `energy` and brink-and-face `core` white every TABLE_STEP
 ## along its arc: {"level", "energy", "core"} (PackedFloat32Array each). The level is the
@@ -235,8 +231,6 @@ static func foot_seams(
 			var row := z * size.x
 			for i in range(row + region.position.x, row + region.end.x):
 				made[i] = raw[i]
-	if not foot_seams_cleared:
-		return made
 	var look: Array[Rect2i] = []
 	if whole:
 		for area in areas:

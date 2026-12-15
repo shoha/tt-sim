@@ -63,11 +63,6 @@ func test_the_native_build_equals_the_gdscript_build() -> void:
 	var doc := _read()
 	var native := WaterField.build(doc)
 	assert_eq(_difference(native, _build_gdscript(doc)), "", "native build equals the GDScript build")
-	WaterField.exact_shore = false
-	var stage_two_native := WaterField.build(doc)
-	var stage_two_gd := _build_gdscript(doc)
-	WaterField.exact_shore = true
-	assert_eq(_difference(stage_two_native, stage_two_gd), "", "the same with the exact shore off")
 
 
 func test_a_native_update_equals_a_gdscript_full_build_after_edits() -> void:
@@ -197,7 +192,3 @@ func test_the_native_seam_pass_equals_the_gdscript_and_the_rule() -> void:
 				var want := rule[i] if region.has_point(Vector2i(x, z)) else 3.0
 				differ += 1 if native[i] != want else 0
 		assert_eq(differ, 0, "the rule's samples over %s, the rest kept" % region)
-	WaterFieldStroke.foot_seams_cleared = false
-	var kept := WaterFieldNative.foot_seams(f, all)
-	WaterFieldStroke.foot_seams_cleared = true
-	assert_eq(kept, raw, "the switch off keeps the coordinate as written")
