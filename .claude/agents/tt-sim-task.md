@@ -49,8 +49,11 @@ A command off the allowlist costs a classifier check, or a user prompt outside a
   that comment to the rule.
 - A flag or A/B path your card settles is deleted with its losing side, its tests and its docs
   in the same commit; a switch that must stay is listed in its system doc's "Current path" block.
-- Soft target of about 400 lines per file; split along natural seams rather than pass
-  the 1000-line lint cap.
+- Soft target of about 400 code lines per file. The cap is 1000 code lines (not blank, not a
+  comment), held by `tests/unit/test_code_lines.gd`; comments never count, so never trim a
+  header to fit. Split a file near the cap by responsibility, into a piece that owns a part of
+  the model and is named for it, never into a satellite of static functions that take their
+  parent as an argument.
 
 ## Your worktree
 
