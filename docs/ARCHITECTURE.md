@@ -486,8 +486,7 @@ signal state_changed(old_state: State, new_state: State)
 
 Authoring mode is where a GM builds a map, or dresses a Blender-made one, inside the same
 `GameMap` players see (camera, lighting, sky, weather, grid), so every choice is judged at
-the game camera. Design: `docs/superpowers/specs/2026-09-26-in-game-map-authoring-design.md`
-(local), "Authoring mode (phase 2)".
+the game camera. The authoring hub is `docs/MAP_AUTHORING.md`.
 
 **Entry.** `Root.request_authoring(level, return_to)` is the one door, refused with a
 toast while hosting or joined (`Root.authoring_refusal()`, pure) and for built-in `res://`

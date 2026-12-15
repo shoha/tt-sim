@@ -1731,7 +1731,7 @@ compiles none.
   is made once per world, BEFORE the Painted apply: `LevelEnvironmentManager.apply_level_environment`
   sets `_world_stale`, the first Painted check after it (`_painter_warm`) calls `request(true)` and
   returns false until `is_ready`; `_apply_render_style` holds the Painted apply (`_warmup_held`, polled
-  each frame), `LevelLoader` keeps the loading overlay up while `painter_pending()`, and an interactive
+  each frame), `LevelPlayLoader` keeps the loading overlay up while `painter_pending()`, and an interactive
   switch (Settings Apply, `set_look`, the Level Editor's toggle) keeps the current look until it is
   ready. A `request(true)` while a run is on queues one more behind it (`_again`; `is_ready` is false
   meanwhile). A Classic session never loads it; a Settings Apply into a Classic level still marks the

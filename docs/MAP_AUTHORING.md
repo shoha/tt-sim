@@ -22,8 +22,7 @@ other committed home.
   map screen's Advanced, any width by depth in whole 5 ft squares, recommended up to 250 ft
   a side (`NewMap.RECOMMENDED_MAX_FT`, quietly flagged above it) and capped at 320 ft, the
   document format's limit (`NewMap.MAX_FT`; `MapDocument.create_flat` refuses past it).
-  Non-square maps work end to end; landform recipes compose on the shorter side
-  (`docs/plans/2026-10-09-v0.2-evaluation/probes/size_probe.md`, gitignored).
+  Non-square maps work end to end; landform recipes compose on the shorter side.
 - **Who and when:** host/GM only, offline only, in a separate authoring state. No editing
   during play, so no live edit sync. A session receives a finished, saved map.
   Extended 2026-10-09 (v0.2 evaluation): the GM's terrain events during play (a bridge
@@ -71,14 +70,12 @@ other committed home.
   camera model (`MapViewFit`): the same whole-map zoom-out and the same per-frame shadow
   reach. F3 opens play's performance overlay and debug render toggles in authoring too. A
   dressed GLB's plants are set down on its ground at every play load, as authoring does when
-  it opens (`ARCHITECTURE.md` "Dressing ground"). Survey and reasons:
-  `docs/plans/2026-10-09-v0.2-evaluation/design/parity.md` (gitignored).
+  it opens (`ARCHITECTURE.md` "Dressing ground").
 - **Ground layers without an 8-surface limit (user, 2026-10-11):** the authored ground moves to
   index-based layers over per-map Texture2DArrays (up to 64 surfaces a map, 4 candidates per
   pixel), the map format bumps to 2 (an older build refuses a newer map; a newer build
   migrates an old one), and the build hunts for optimizations to win back its measured
-  +0.28 ms GPU at home on a one-biome map. Probe and plan:
-  `docs/plans/2026-10-11-ground-layers/design.md` (gitignored), cards G1-G5. G3 (2026-10-13)
+  +0.28 ms GPU at home on a one-biome map. G3 (2026-10-13)
   switched the ground over: per-map layer arrays, the document's index maps uploaded as they
   are, every accent drawn, the Paint tool's limit raised to 64, at today's look and +0.23 /
   +0.28 ms on a one-biome map (`systems/authored_terrain.md` "Model", `PERFORMANCE.md` "Ground
@@ -144,7 +141,7 @@ other committed home.
 | Biome designer (a visual tool for everyone: edit a biome's rules on a proving-ground map in the real scatter and ground, response curves, queries, undo, Save and "Save as new collection"; the title's "Design a biome") | `utils/library/designer/`, `utils/proving_ground.gd`, `utils/scatter_refresh.gd`, `scenes/states/authoring/designer/`, `scenes/ui/biome_designer/` | `systems/biome_designer.md` |
 | Map library core (level name, description and author edits; the GLB import check and its warnings; Import; Replace map and Reload from Blender with Keep dressing or Start fresh; the local source index and "Updated in Blender"; the card thumbnail, captured or rendered offscreen) | `autoloads/level_manager.gd` (`update_meta`), `utils/glb_check.gd`, `utils/map_import.gd`, `utils/import_sources.gd`, `utils/dressing_reconcile.gd`, `utils/level_thumbnail.gd` | `ASSET_PIPELINE.md` section 11 |
 | The library title (the title is the library: New map with Generate, Import... and Advanced size and seed; the selected map's detail strip with in-place name, description and author, source, size, tokens, last played, Play, Host with this map, Edit map and its menu; the import check panel; a dropped .glb as a new map or Replace on a card; the play index behind most recently played first) | `scenes/states/title_screen/` (`title_screen.gd`, `new_map_card.gd`, `map_detail_strip.gd`, `import_check_panel.gd`, `library_imports.gd`), `utils/library_facts.gd`, `utils/library_plays.gd`, `scenes/ui/primitives/level_grid.gd` | `UI_SYSTEMS.md` "Title Hub" |
-| Core library build (producer side; treecube's `build_palette.py` retired 2026-10-25) | plantgen `tools/export_library_cli.gd`, sources `D:/dev/tabletop/core-library` | `systems/library.md` "The core library" |
+| Core library build (producer side; treecube's `build_palette.py` retired 2026-10-25) | plantgen `D:/dev/plantgen/tools/export_library_cli.gd`, sources `D:/dev/tabletop/core-library` | `systems/library.md` "The core library" |
 | Map document `map.ttmap` (format, caps, atomic write) | `resources/map_document.gd`, `utils/map_document_io.gd` | `systems/map_document.md`, `ARCHITECTURE.md` "Map document (map.ttmap)" |
 | Scatter generator (Matern III spacing, clumps, relations, density response) | `utils/scatter_generator.gd`, `utils/scatter_plan.gd` | `systems/scatter.md`, `ARCHITECTURE.md` "Scatter generator" |
 | Incremental scatter (per-cell rebuilds, worker regeneration, grow-in, shrink-out) | `utils/authored_scatter.gd`, `utils/scatter_regen.gd`, `utils/scatter_shrink.gd` | `systems/scatter.md`, `ARCHITECTURE.md` "Authored scatter", `PERFORMANCE.md` |
@@ -152,7 +149,7 @@ other committed home.
 | Terraforming core (the primitive document, the native derive, the derived record, and `TerraSession` attached to a loaded map with a terrain section only when the project setting `tt_sim/terrain/core` is on, default on since card terraform-flip, 2026-11-30). With it on (phase 2), Sculpt, Paint, Path, River, Pond and Wall edit primitives, the bridge writes the derived ground, water and surfaces into the document, and new maps' landforms are primitives; on purpose, erase removes a carve, bench or pad, a pond's level re-solves after Ctrl, steps of 0.75 to 2.5 m are chutes, walls stand on pads, Terrace, Soften and the graded Path are new. Parity, bench and the owner's sheets: `D:/dev/tabletop/docs/research/2026-11-22-terraform-audit/phase2_parity.md`; the owner flipped the default on (2026-11-30); the off path stays, tested by the gate's switch-off leg, until phase 7 | `utils/terraform/`, `native/src/terra_*`, `MapSourceLoader.add_terra_session` | `systems/terraform.md` |
 | Loading and networking (glb / ttmap / both, erase filter, map hashes) | `scenes/states/playing/level_loader.gd`, `MapSourceLoader`, `utils/map_file_hash.gd` | `systems/map_document.md`, `ARCHITECTURE.md` Map Loading Flow, `NETWORKING.md` |
 | Authoring state (controller, session, save, autosave, new map) | `scenes/states/authoring/`, `utils/new_map.gd` | `systems/authoring.md`, `ARCHITECTURE.md` "Authoring Flow", `UI_SYSTEMS.md` authoring drawer |
-| Map building chrome, round 3 (seven-tool rail: Biome B, Place P with the tabs Add and Thin / Clear, Sculpt T, Paint K, Water H with River, Pond, Crossing, Build U with Walls, Buildings, Villages, Fire F, the letters the only keys; the actions pill; the hub tabs) | `scenes/states/authoring/authoring_panel.gd`, `authoring_panes.gd`, `authoring_actions.gd`, `scenes/ui/primitives/segmented_tabs.gd`, `tools/build_tool.gd`, `tool_registry.gd` | `UI_SYSTEMS.md` "Map building chrome", `UI_TASTE.md` "2026-11-16 map building 3" |
+| Map building chrome, round 3 (seven-tool rail: Biome B, Place P with the tabs Add and Thin / Clear, Sculpt T, Paint K, Water H with River, Pond, Crossing, Build U with Walls, Buildings, Villages, Fire F, the letters the only keys; the actions pill; the hub tabs) | `scenes/states/authoring/authoring_panel.gd`, `authoring_panes.gd`, `authoring_actions.gd`, `scenes/ui/primitives/segmented_tabs.gd`, `scenes/states/authoring/tools/build_tool.gd`, `tool_registry.gd` | `UI_SYSTEMS.md` "Map building chrome", `UI_TASTE.md` "2026-11-16 map building 3" |
 | Map building chrome (the tool drawer's material, the grouped rail, the fit-height card, Undo / Redo / Save words and Ctrl+S, the first-strokes card; paper by default, glass one constant away) | `scenes/states/authoring/authoring_chrome.gd`, `authoring_welcome.gd`, `authoring_panel.gd`, `tool_registry.gd` (`GROUPS`), `scenes/ui/drawer_container.gd`, `themes/painted_theme_base.gd` (`_define_drawer`) | `UI_SYSTEMS.md` "Map building chrome", `UI_TASTE.md` "2026-11-15 map building" |
 | Brushes, gestures, undo | `scenes/states/authoring/brush_tool.gd` (the host), `brush_mode.gd` and each tool's mode beside it (`sculpt_brush.gd`, ...), `brush_cursor.gd`, `authoring_editor.gd`, `height_editor.gd`, `authoring_history.gd`, `utils/mask_brush.gd`, `utils/mask_stroke.gd`, `utils/base_scatter_eraser.gd` | `systems/authoring.md`, `UI_SYSTEMS.md` "Brushes and gestures", `ARCHITECTURE.md` "Authoring Flow" (Brushes) |
 | Live edits during play (op format, decode checks, ordered spread apply, the peer's queue) | `utils/live_edit_codec.gd`, `utils/live_edit_reader.gd`, the editors' public apply methods | `systems/authoring.md` "Live edits" |
@@ -164,7 +161,7 @@ other committed home.
 | Crossings (plank bridges, stepping stones, stone arches, fords: model, snapping to banks, geometry, collision, grid on the deck, editor API, following later edits, the per-crossing rebuild cache) | `resources/crossing.gd`, `utils/crossing_placement.gd`, `utils/crossing_geometry.gd`, `utils/crossing_arch.gd`, `utils/crossing_ford.gd`, `utils/crossing_cache.gd`, `utils/map_crossing_io.gd`, `scenes/terrain/authored_crossings.gd`, `scenes/states/authoring/crossing_editor.gd` | `systems/crossings.md`, `ARCHITECTURE.md` "Map document (map.ttmap)" |
 | Bridge tool (Planks, Stones, Arch and Ford tiles, live preview, refusal hint, Ctrl erase) | `scenes/states/authoring/bridge_brush.gd`, `bridge_tool_pane.gd`, `brush_tool.gd` | `UI_SYSTEMS.md` authoring drawer (Bridge) and "Brushes and gestures" |
 | Walls, fences and streets (Wall tool: Stone, Fence and Street tiles, the street's species, click a street to pick it and Split into buildings; `Wall.Kind` is STONE, FENCE, ROW since card S8 removed BUILDING, old maps' building walls are skipped with a warning) | `resources/wall.gd`, `utils/map_wall_io.gd`, `utils/wall_geometry.gd`, `scenes/states/authoring/wall_brush.gd`, `wall_editor.gd`, `wall_tool_pane.gd` | `systems/walls.md` |
-| Villages (Dress this street on the Wall tool's picked street; the Village tool, 2026-10-31: click or drag the ground to open a plaza, drag its edge to size it, Delete removes it, four character tiles with a swatch of their road and plaza ground; since 2026-11-02 its furnishings are touchable too: click a stall, barrel or bench to pick it, drag to move it, Q/E to turn, R to re-roll, Swap, Delete, "Put back" (`VillageProps`, `VillageFurnishings`; villages.md section 14); `Settlement`, `SettlementEditor`, `VillageBrush`) | `resources/settlement.gd`, `utils/village_plazas.gd`, `utils/village_swatch.gd`, `scenes/states/authoring/settlement_editor.gd`, `village_brush.gd`, `village_tool_pane.gd`, `tools/village_tool.gd` | `systems/villages.md` section 10, `systems/settlements.md` |
+| Villages (Dress this street on the Wall tool's picked street; the Village tool, 2026-10-31: click or drag the ground to open a plaza, drag its edge to size it, Delete removes it, four character tiles with a swatch of their road and plaza ground; since 2026-11-02 its furnishings are touchable too: click a stall, barrel or bench to pick it, drag to move it, Q/E to turn, R to re-roll, Swap, Delete, "Put back" (`VillageProps`, `VillageFurnishings`; villages.md section 14); `Settlement`, `SettlementEditor`, `VillageBrush`) | `resources/settlement.gd`, `utils/village_plazas.gd`, `utils/village_swatch.gd`, `scenes/states/authoring/settlement_editor.gd`, `village_brush.gd`, `village_tool_pane.gd`, `scenes/states/authoring/tools/village_tool.gd` | `systems/villages.md` section 10, `systems/settlements.md` |
 | Structures (the Building tool, editing a building, the painterly look, splitting a street into buildings, `StreetSplit`) | `resources/structure.gd`, `utils/map_structure_io.gd`, `utils/street_split.gd`, `scenes/states/authoring/structure_brush.gd`, `structure_editor.gd` | `systems/structures.md`, `ASSET_PIPELINE.md` section 12 |
 | Persistent fire (the plan: FireFires' fewer, bigger fires, the per-fire seed, the sorted splat, `plan_digest`; the stroke path and its worker; the shipped fire and smoke books and their lifecycle; the flames, the ground's sim bake, the smoke, the lights) | `scenes/terrain/fire_field.gd`, `fire_fires.gd`, `fire_plan_job.gd`, `fire_noise_bake.gd`, `fire_clusters.gd`, `fire_lights.gd`, `fire_field_smoke.gd`, `scenes/effects/fire_look.gd`, `resources/fire_book.gd`, `resources/fire_smoke_book.gd`, `assets/fire/`, `shaders/fire_flames.gdshader`, `fire_smoke_book.gdshader`, `fire_ground_bake.gdshader`, `fire_glow.gdshaderinc`, `fire_glow_noise.gdshaderinc`, `tools/fire_sim/` | `systems/fire.md`; the Fire tool in `systems/authoring.md` "Tools" |
 | Starting landforms (Valley, Hilltop, Terraces, Lakeshore, Gorge: the seeded frame, the shared steps, each recipe's shape and feature chances, the stage, the open path, the dialog's Landform row) | `utils/starting_landform.gd`, `utils/landform_recipes.gd`, `utils/landform_hilltop.gd`, `utils/landform_terraces.gd`, `utils/landform_lakeshore.gd`, `utils/landform_gorge.gd`, `utils/new_map.gd`, `scenes/states/authoring/new_map_dialog.gd` | `systems/landforms.md`, `UI_SYSTEMS.md` "New map dialog" |
@@ -849,9 +846,8 @@ Follow-ups:
   falls face downstream, and the ribbon's chevrons show the real direction; any crossing
   within 1 m of a fall is refused in plain words, a deck over the lip is not in scope; ponds
   spilling over an edge are later work (a pond outflow is a river drawn from the pond over
-  the edge, which confluences already support and which falls by the same rule). Plan:
-  `docs/plans/2026-10-04-phase4c-waterfalls.md` (local; its "done" sections record what was
-  built). P4c-0 (done): throwaway Godot probes settled the render ordering (at an equal
+  the edge, which confluences already support and which falls by the same rule). The system
+  doc is `systems/waterfalls.md`. P4c-0 (done): throwaway Godot probes settled the render ordering (at an equal
   priority the water erases the curtain, so the fall material sits strictly above the
   water's), the screen texture (it never holds a transparent curtain), billboards and the
   depth copy's cost, two-sided lighting (no normal flip) and Jolt landing on carved faces.
@@ -883,8 +879,7 @@ Follow-ups:
   crest to ankle depth (0.15 m under the surface) so a token wades it and is never hidden;
   the `building-bridge.svg` glyph for the arch and a new `ford.svg`; not in scope: a deck over
   a waterfall's lip, crossings on a Blender map's own water, a ford that moves the bed, rails
-  or lanterns, water animated through the arch. Plan:
-  `docs/plans/2026-10-04-phase4d-arch-and-ford.md` (local; a "done" paragraph per task).
+  or lanterns, water animated through the arch. The system doc is `systems/crossings.md`.
   P4d-0 (done): the ford bar probe (`FORD_DEPTH_M` 0.15; a bare submerged bar reads as one
   pale wash, so the ford needs its own cues). P4d-1 (done): the arch kind (`CrossingArch`:
   abutments, a parabolic barrel, spandrels, a pier over 9 m, parapets, a paved deck in the
@@ -911,8 +906,7 @@ Follow-ups:
   the seed (heading, offset, bend, the hill's side, the lake's corner) within bounds that keep
   it recognisable; the caption describes the landform, never the draw; no history entry; not
   in scope: a landform on a dressed Blender map, landform parameters, several rivers per
-  landform. Plan: `docs/plans/2026-10-04-phase5-starting-landforms.md` (local; a "done"
-  paragraph per task); system doc `docs/systems/landforms.md`. P5-0 (done): the open path
+  landform. System doc: `docs/systems/landforms.md`. P5-0 (done): the open path
   timed through the pure functions (the recipe's water stays before the open). P5-1 (done,
   aaa3231): `StartingLandform`, the seeded frame and shared steps, the Valley, `NewMap` taking a
   landform and centering the glade on the stage. P5-3 (done, b226cfb): the dialog's Landform row,
@@ -968,7 +962,7 @@ Broader than map authoring; recorded here so they are not lost.
   the tools are very responsive and immediate. we will also probably want to build support for
   structures and buildings in the future and they have a pretty cool implementation." A second
   reference beside Tiny Glade for how an edit should feel; structures and buildings are future
-  work. Research (gitignored): `docs/plans/2026-10-19-brushland/research.md`.
+  work.
 - **How plants arrive under the brush: "STAGED + LIFE"** (user, 2026-10-20, review board item
   brushland-motion, choice "life"; the coordinator had recommended STAGED alone). Of the three
   filmed variants (today's all-at-once grow-in, size-class staging, staging plus life) the user

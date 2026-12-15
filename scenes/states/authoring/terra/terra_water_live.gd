@@ -1,6 +1,6 @@
 class_name TerraWaterLive
 extends RefCounted
-## Live water (card water-tiles-build, W2a; docs/systems/terraform.md "Live water"): a held Water
+## Live water (docs/systems/terraform.md "Water from the derive"): a held Water
 ## stroke carves its bed and fills with water under the pen every frame, as Tiny Glade does, and
 ## the release changes nothing on screen. On in the game (`on`, AuthoringEditor.create with
 ## spread_presses); tests and the play side take the release path (TerraWaterTools).
