@@ -9,7 +9,6 @@ extends GutTest
 
 const IN_PLAY_SCENES := [
 	"res://scenes/states/playing/gameplay_menu.tscn",
-	"res://scenes/ui/disconnect_indicator.tscn",
 	"res://scenes/ui/download_queue.tscn",
 	"res://scenes/ui/input_hints.tscn",
 	"res://scenes/ui/toast_container.tscn",

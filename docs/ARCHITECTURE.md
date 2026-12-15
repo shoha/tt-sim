@@ -166,7 +166,6 @@ Root (Node3D)
 ├── AppMenu (CanvasLayer) - always-visible UI buttons
 │   └── AppMenu (Control) - Level Editor button, etc.
 ├── SessionFlow (Node) - Host, Join, the room, leaving; the network events that change state
-│   └── DisconnectIndicator (CanvasLayer)
 │
 ├── [Dynamic] TitleScreen (CanvasLayer) - shown in TITLE_SCREEN state; Join happens in place
 │                                           on its Play together card

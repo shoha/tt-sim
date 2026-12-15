@@ -29,7 +29,6 @@ extends Node
 signal join_status(state: StringName, message: String)
 
 const RootScript := preload("res://scenes/root.gd")
-const DISCONNECT_INDICATOR_SCENE := preload("res://scenes/ui/disconnect_indicator.tscn")
 const JOIN_CONNECTING := &"connecting"
 const JOIN_JOINED := &"joined"
 const JOIN_FAILED := &"failed"
@@ -43,7 +42,6 @@ const NO_STEAM := "Steam is not running. Start Steam, then try again."
 var _root: RootScript = null
 var _table_mover: TableMover = null
 var _loading_overlay: LoadingOverlay = null
-var _disconnect_indicator: DisconnectIndicator = null
 ## The room's view in ROOM (the RoomPanel full screen)
 var _room_screen: RoomScreen = null
 ## True from a join on the title (begin_join()) until the host places this client in the room
@@ -64,8 +62,6 @@ func setup(root: RootScript, table_mover: TableMover, loading_overlay: LoadingOv
 
 
 func _ready() -> void:
-	_disconnect_indicator = DISCONNECT_INDICATOR_SCENE.instantiate()
-	add_child(_disconnect_indicator)
 	# After TableMover's and SessionKeeper's handlers: a resumed session's kept states are
 	# restored before ROOM opens on HOSTING.
 	NetworkManager.connection_state_changed.connect(_on_network_state_changed)
@@ -278,7 +274,6 @@ func _on_network_state_changed(
 		_root.is_in_state(RootScript.State.PLAYING)
 		or _root.is_in_state(RootScript.State.ROOM)
 	):
-		_disconnect_indicator.hide_indicator()
 		# Show disconnect dialog if we were in any networked state.
 		# Exclude OFFLINE→OFFLINE (redundant) and HOSTING (the host only goes offline by
 		# leaving, and every leave path changes to the title first).
