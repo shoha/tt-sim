@@ -46,9 +46,6 @@ const ROOTS_PAD := 4
 ## The bush's height against its box's (the mound stands lower than the mesh's tallest straps).
 const HEIGHT_SHARE := 0.82
 
-## A pad's roots (ROOTS_PAD; a switch for a look or cost sitting, regrown).
-static var clump_roots := ROOTS_PAD
-
 
 ## The bush's box for the row: {"c": its center's height above the row, "r": its radii (across,
 ## up, across)}, from the asset mesh's `aabb` at the row's `scale`. Round about the up axis, so a
@@ -78,7 +75,7 @@ static func masses(box: Dictionary, rng_seed: int) -> Array[PainterTreeMass]:
 	var body := Vector3(rx * long_k, top * 0.34, rx * short_k)
 	var lean := Vector3(_h(rng_seed, 2) - 0.5, 0.0, _h(rng_seed, 3) - 0.5) * rx * 0.14
 	# (Roots come in twos, a slot: the body takes one slot more than a lobe, 9 slots in all.)
-	var roots_body := clump_roots + 2
+	var roots_body := ROOTS_PAD + 2
 	out.append(
 		_pad(lean + Vector3(0.0, body.y * 0.92, 0.0), body, yaw, Vector2.ZERO, mid, 0.0, roots_body)
 	)
@@ -125,7 +122,7 @@ static func _pad(
 			"spacing": SPACING,
 			"wind": PainterTreeBase.W_PAD * WIND_SHARE,
 			"phase": phase,
-			"min_roots": roots if roots > 0 else clump_roots
+			"min_roots": roots if roots > 0 else ROOTS_PAD
 		}
 	)
 

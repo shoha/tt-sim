@@ -84,10 +84,6 @@ const TOP_KINDS: Array[String] = [CONE_KIND, COPING_KIND, PAD_KIND]
 ## Mesh name prefixes that may hold chimney caps and sills.
 const TOP_MESHES: Array[String] = ["chimney_", "trim_", "opening_"]
 
-## False lays every roof's lips and caps as before card painter-buildings-fix2 (an A/B switch for
-## measurements; read when a structure's snow is built).
-static var blanket := true
-
 
 ## What the strips of one structure need, taken from its manner feed (PainterMannerSource) and the
 ## field `opts` (PainterMannerMesh.wander_at's, with "walls"): {"roofs": [roof records], "pads":
@@ -243,7 +239,7 @@ static func build(src: Dictionary) -> Dictionary:
 	var lays: Dictionary = {}
 	for roof: Dictionary in src.get("roofs", []):
 		var hold := float(HOLD.get(str(roof.get("material", "")), DEFAULT_HOLD))
-		var lay := PainterMannerBlanket.layout(roof) if blanket else {}
+		var lay := PainterMannerBlanket.layout(roof)
 		if not lay.is_empty():
 			lay["windows"] = windows
 			lays[roof["id"]] = lay

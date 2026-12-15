@@ -23,9 +23,6 @@ extends RefCounted
 ##   - FoliageLight.last_sun (the published sun every light gate reads): LAST_SUN_FRESH;
 ##   - FoliageDensityController.fraction (the ground-cover thinning a zoomed-out level camera sets,
 ##     found by the reverse 2-shard run: test_authored_scatter saw 14 of 20 drawn): 1.0;
-##   - the painter's A/B flags (PainterBuildings, PainterVillage, PainterMannerHost,
-##     PainterMannerSnow, PainterMannerBlanket, PainterTreeBush, PainterGrassMarks): their declared
-##     defaults;
 ##   - PainterSheet's parsed-sheet cache: emptied;
 ##   - SunShadowQuality's last tier (it skips a set to the same tier, which would race the warm-up):
 ##     forgotten, so it reads the project setting again.
@@ -52,12 +49,6 @@ static func classic() -> void:
 	RenderStyle.choice = RenderStyle.DEFAULT_CHOICE
 	FoliageLight.last_sun = LAST_SUN_FRESH
 	FoliageDensityController.fraction = 1.0
-	PainterMannerHost.snow_body = true
-	PainterMannerHost.hand = true
-	PainterSnowTops.enabled = true
-	PainterMannerSnow.blanket = true
-	PainterMannerBlanket.step_s = PainterMannerBlanket.FIELD_STEP_S_M
-	PainterTreeBush.clump_roots = PainterTreeBush.ROOTS_PAD
 	PainterSheet.clear_cache()
 	PainterFields.reset()
 	SunShadowQuality.reset()
@@ -80,17 +71,6 @@ static func dirty() -> PackedStringArray:
 		out,
 		"SunShadowQuality",
 		SunShadowQuality.current() != int(ProjectSettings.get_setting(SunShadowQuality.SETTING))
-	)
-	_note(
-		out,
-		"painter A/B flags",
-		(
-			not (PainterMannerHost.snow_body and PainterMannerHost.hand)
-			or not PainterMannerSnow.blanket
-			or not PainterSnowTops.enabled
-			or PainterMannerBlanket.step_s != PainterMannerBlanket.FIELD_STEP_S_M
-			or PainterTreeBush.clump_roots != PainterTreeBush.ROOTS_PAD
-		)
 	)
 	return out
 

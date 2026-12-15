@@ -341,8 +341,8 @@ the contact field.
 Static flags (process-wide) and instance flags in `painter/` that render jobs, measurements and
 tests set; nothing in a shipped build sets them. The look's own switches, which stay, are in
 "Current path" at the top. A host reads these when it dresses or makes a material, so change one,
-then `release()` and `paint()` again. `PainterStateReset` restores the ones marked R (and
-`RenderStyle.choice`) before every test script.
+then `release()` and `paint()` again. `PainterStateReset` restores the shared water materials, the
+fire and token flags, `RenderStyle.choice` and the other process-wide state before every test script.
 
 | Switch | Default | When off (or the other value) |
 |--------|---------|-------------------------------|
@@ -360,14 +360,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterWaterArrival.trace` | false | True prints what each held landing dried and moved |
 | `PainterFallLanding.pour_s` | 0.45 | Seconds from a fall's landing to the front reaching its foot |
 | `PainterFallLanding.lip_speed` | `LIP_SPEED` (0.75) | The pour front's speed at the lip |
-| `PainterTreeBush.clump_roots` (R) | `ROOTS_PAD` (4) | Roots per bush pad |
-| `PainterMannerHost.snow_body` (R) | true | Winter roofs have no snow body |
-| `PainterMannerHost.hand` (R) | true | Stone walls are built without the mason's hand |
-| `PainterMannerHost.wood_manner` | 0 | 0 one dark line per board; 1 boards drawn like stones; 4 painted wood |
-| `PainterMannerHost.bend` | 2 | 0 a fixed wander and full hand; 1 the wander follows the recipe's `wonk`; 2 a calmer share of 1 |
-| `PainterMannerSnow.blanket` (R) | true | Roofs get lips and caps instead of the blanket |
-| `PainterMannerBlanket.step_s` (R) | `FIELD_STEP_S_M` (0.5) | `FIELD_STEP_M` (1.2): the coarser step along the eave |
-| `PainterSnowTops.enabled` (R) | true | No snow bodies on wall layers and settlement cells |
 
 ## Verification
 
