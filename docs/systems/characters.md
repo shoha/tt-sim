@@ -74,7 +74,8 @@ regenerated only by rerunning those spikes.
   installs anyway. The QA measures each defect as an area in cm2 (since 2026-12-15; before, a
   count of vertices and faces, which followed the meshes' density). The store robe has been over
   budget since before the move (DESIGN.md rule 25: 43 figure poses by count, 42 by area on the
-  scripted base), so today's build needs `--force`.
+  scripted base; 8 since the layering fixes below, all on its own holes and on Hulking), so today's
+  build needs `--force`.
 - The pipeline is deterministic: the export from `tools/character_pipeline/` was byte-identical to
   the installed assets on 2026-12-14 (376 files), with the MakeHuman fit recomputed into an empty cache.
 
@@ -255,6 +256,37 @@ What the stand-ins do not cover: a base with modeled fingers (every one here has
 far from the driver's shape (the contract stops at 15 cm), and the store robe, over the budget on
 every base (DESIGN.md rule 25).
 
+**One garment over another (2026-12-15).** The store robe was over the budget in 42 figure poses on
+the scripted base, but only 5 without the boots under it: 95% of its pokes were robe points read
+as sunk under the boots. Up close (Heroic punching, the worst figure, from four sides at 3x zoom)
+no boot shows through. Two QA faults made them, both at the boots' top rim, where the nearest
+point of the boot is an edge:
+
+- the side of the boot a robe point is on was judged by smooth normals averaged over every face of
+  the boot, and at a thin rim its outer faces and its lining cancel; it uses the normals of the
+  faces checked against now (the outward ones, `_normals`);
+- whether a camera sees the sunk place was tested from the robe point moved along the boot face's
+  normal, which beside an edge lands back near the robe's own surface and is seen past it; it is
+  tested at the boot's surface now (just off the nearest point).
+
+The robe's pokes summed over the poses went from 6979 to 921 cm2 on the scripted base. One real
+fault was left in the converter: `garment_convert.lift_over`, the rise that keeps an outer garment
+over an inner one, measured both without their family correctives, so it cleared shapes neither
+is drawn in. Measured as drawn, the robe's pokes went from 921 to 362 cm2, and the show-through of
+every layered outfit fell (figure poses over budget, and cm2 summed over the poses):
+
+| Outfit | Scripted base, before | After | Edited base file, before | After |
+|---|---|---|---|---|
+| robe (over boots) | 12 over; poke 921, through 2361 | 8; 362, 1877 | 22; 1109, 2900 | 18; 516, 2737 |
+| habit | 0; through 362 | 0; 169 | 0; 529 | 0; 264 |
+| capelet | 0; through 400 | 0; 206 | 1; 769 | 1; 489 |
+
+What is left of the robe: holes (skin seen past it) on Hulking and Stout, which it has alone too,
+and on Hulking the boots' flared tops showing at the side of the calf (through to 269 cm2). Two
+other ways to lift were tried and dropped: rising along the skin normal by the whole move an
+oblique boot face asks (the hem flared, pokes 6979 to 9102 under the old QA), and rising to the
+farthest boot face a ray out from the skin meets (the hem flared, no fewer figures over).
+
 ## Verification
 
 - `tests/unit/test_driver_slice.gd`: a family blend lands on its height, the pelvis where the Python
@@ -267,7 +299,8 @@ every base (DESIGN.md rule 25).
   the scripted base draws it on Hulking, with the same bones.
 - `base_mesh.py -- check`: the base contract; the export runs it and stops on an error.
 - `tools/driver_slice_qa.gd`: the garment QA, run by the build on every export.
-- `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`).
+- `tools/garment_preview.gd` with `shot=<png>`: a smoke test of the live loop (`live.py --shot ...`);
+  with `focus=<figure> zoom=<x> aim=<height m> turn=<degrees> pose=<n>`, a close-up of one place.
 
 ## Open work
 
@@ -284,4 +317,6 @@ See `../MAP_AUTHORING.md` "Open work"; the slice's own next steps are in DESIGN.
 - 2026-12-15: the base mesh from a file (`base_mesh.py`, `base/base.blend`), bound to the visible
   body; clip corrections sample the drawn skin. Later the same day: live preview of base edits (the
   base in seconds, garments refitted in the background); the watcher no longer refuses start data
-  made on another base, and refits it instead.
+  made on another base, and refits it instead. Stand-in bases; weights and QA independent of
+  density. Garments over garments: two QA faults at a boot's rim, and the converter's lift measured
+  as drawn.

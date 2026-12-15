@@ -42,6 +42,10 @@ func _initialize() -> void:
 				view.focus = int(value)
 			"turn":
 				view.yaw = deg_to_rad(float(value))
+			"zoom":
+				view.zoom = float(value)
+			"aim":
+				view.aim = float(value)
 			"time":
 				view.start_time = float(value)
 			"colors":
@@ -105,6 +109,8 @@ class View:
 	var yaw := 0.0
 	var focus := -1
 	var zoom := 1.0
+	## The focused figure's height looked at (m); `aim=` on the command line, for a close-up.
+	var aim := FOCUS_HEIGHT_M
 	var show_report := true
 	var full_log := false
 	var color_shift := 0
@@ -335,7 +341,7 @@ class View:
 		var center := Vector3(0.0, FOCUS_HEIGHT_M, 0.0)
 		var height := _view_height
 		if focus >= 0 and focus < figures.size():
-			center = figures[focus].global_position + Vector3.UP * FOCUS_HEIGHT_M
+			center = figures[focus].global_position + Vector3.UP * aim
 			height = FOCUS_SIZE_M
 		_camera.size = height / zoom
 		_camera.basis = Basis.from_euler(Vector3(-deg_to_rad(PITCH_DEG), AZIMUTH_RAD, 0.0))

@@ -267,21 +267,27 @@ func _measure(
 				below_faces.append_array(q.outward)
 				for k in range(0, q.drawn.size(), 3):
 					below_drawn[Vector3i(q.drawn[k], q.drawn[k + 1], q.drawn[k + 2])] = true
-		# poke: this garment's drawn vertices under a lower drawn surface
+		# poke: this garment's drawn vertices under a lower drawn surface. Near an edge the side is
+		# judged by smooth normals over that surface's own faces: over every face of the part, a
+		# boot's outer faces and its lining cancel at the rim and point anywhere (2026-12-15: most
+		# of the robe's pokes over the store boots were robe points beside the rim, read as sunk).
 		if not below_faces.is_empty():
 			var grid := _grid(posed, below_faces)
+			var bn := _normals(posed, below_faces)
 			for vi in p.drawn_v:
-				var hit := _signed(posed[vi], posed, vn, below_faces, grid)
+				var hit := _signed(posed[vi], posed, bn, below_faces, grid)
 				if hit[0] >= -TIE:
 					continue
 				var k: int = hit[1]
 				if below_drawn.has(Vector3i(below_faces[k], below_faces[k + 1], below_faces[k + 2])):
-					# the surface over it, just above where it sank: seen from some camera?
+					# the lower surface just off its nearest point to the sunk vertex: seen from some
+					# camera? (Off the sunk vertex along the face normal it was, which beside an edge
+					# lands near the cloth's own surface, and seen past it.)
 					var fa := posed[below_faces[k]]
 					var fn := (
 						(posed[below_faces[k + 1]] - fa).cross(posed[below_faces[k + 2]] - fa).normalized()
 					)
-					if not _seen(st, posed[vi] + fn * (0.002 - float(hit[0])), fn, dirs):
+					if not _seen(st, hit[2] + fn * 0.002, fn, dirs):
 						continue
 					poke += va[vi]
 					_count(bone_hits, slice.bones[bones[4 * vi]], va[vi])
@@ -355,6 +361,20 @@ static func _outward_faces(slice: DriverSliceData, fig: DriverSliceFigure, parts
 			if fn.dot(sn) > 0.0:
 				out.append_array([p.faces[k], p.faces[k + 1], p.faces[k + 2]])
 		p["outward"] = out
+
+
+## Smooth normals over `faces` alone (counter-clockwise), for points near their edges.
+static func _normals(posed: PackedVector3Array, faces: PackedInt32Array) -> PackedVector3Array:
+	var n := PackedVector3Array()
+	n.resize(posed.size())
+	for k in range(0, faces.size(), 3):
+		var a := posed[faces[k]]
+		var fn := (posed[faces[k + 1]] - a).cross(posed[faces[k + 2]] - a)
+		for m in 3:
+			n[faces[k + m]] += fn
+	for i in n.size():
+		n[i] = n[i].normalized()
+	return n
 
 
 ## Is part a worn over part b? Every garment is over the skin. Between garments the exported
@@ -467,21 +487,22 @@ func _grid(p: PackedVector3Array, faces: PackedInt32Array) -> Dictionary:
 	return grid
 
 
-## [signed distance, face start] from `g` to the nearest counter-clockwise face within REACH:
-## positive outside, signed by the face normal where the closest point is inside the face and by
-## the smooth normals `vn` interpolated there on an edge or corner (a face normal misjudges points
-## off an edge; smooth normals misjudge a face turned against its neighbors, as at a mitten's
-## wrist); [INF, -1] when none is near.
+## [signed distance, face start, closest point] from `g` to the nearest counter-clockwise face
+## within REACH: positive outside, signed by the face normal where the closest point is inside the
+## face and by the smooth normals `vn` interpolated there on an edge or corner (a face normal
+## misjudges points off an edge; smooth normals misjudge a face turned against its neighbors, as at
+## a mitten's wrist); [INF, -1, g] when none is near.
 func _signed(
 	g: Vector3, p: PackedVector3Array, vn: PackedVector3Array, faces: PackedInt32Array,
 	grid: Dictionary
 ) -> Array:
 	var cell: Variant = grid.get(Vector3i((g / CELL).floor()))
 	if cell == null:
-		return [INF, -1]
+		return [INF, -1, g]
 	var best := REACH
 	var best_s := INF
 	var best_k := -1
+	var best_q := g
 	for k in cell:
 		var a := p[faces[k]]
 		var b := p[faces[k + 1]]
@@ -498,7 +519,8 @@ func _signed(
 				else vn[faces[k]] * w.x + vn[faces[k + 1]] * w.y + vn[faces[k + 2]] * w.z
 			)
 			best_s = dist if (g - q).dot(n) >= 0.0 else -dist
-	return [best_s, best_k]
+			best_q = q
+	return [best_s, best_k, best_q]
 
 
 ## Closest point on triangle abc to p (Ericson, Real-Time Collision Detection 5.1.5).
