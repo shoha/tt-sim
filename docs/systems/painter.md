@@ -350,7 +350,6 @@ then `release()` and `paint()` again. `PainterStateReset` restores the ones mark
 | `PainterScene.ground_ease_on` | true | The valley air's ground range is not eased after an edit |
 | `PainterLife.enabled` | true | No motes or mist |
 | `PainterLife.clock_override` | -1.0 | A value of 0 or more pins the life's clock (films) |
-| `PainterWarmup.lite_title` | true | The title's run is a full run with samples |
 | `PainterWarmup.worker_count` | 0 | 0 picks from the processor count; probes set a count |
 | `PainterGrassMarks.enabled` (R) | true | Wide grass tufts keep the shipped cards |
 | `PainterFields.enabled` (R) | true | Fields paint as meadow: no field map, crops as grass, hedges in the bush tone |
@@ -1718,7 +1717,7 @@ compiles none.
 
 - Who starts it: Root behind the title when the Look choice can paint (`_start_painter_warmup`,
   after the precompile and the first-launch warm-up; with Painted the default, every launch); Settings Apply (`RenderStyle.start_warmup`).
-  The title's run is LITE (`PainterWarmup.lite_title`, phase `LITE_DONE`, not ready): it loads the
+  The title's run is LITE (phase `LITE_DONE`, not ready): it loads the
   scripts and the default sheet and compiles every covered shader (`GraphicsWarmup.compile_shaders`),
   and makes no sample meshes. The one FULL run (one tiny mesh per shader and vertex layout, 6 threads)
   is made once per world, BEFORE the Painted apply: `LevelEnvironmentManager.apply_level_environment`
