@@ -16,5 +16,4 @@ func test_leave_the_painted_state_behind() -> void:
 	RenderStyle.choice = RenderStyle.CHOICE_CLASSIC
 	FoliageLight.last_sun = Vector4(0.5, 0.5, 0.5, 0.5)
 	FoliageDensityController.fraction = 0.5
-	PainterBuildings.hand_drawn = false
 	assert_true(FireVariants.painted, "the leak is in place")

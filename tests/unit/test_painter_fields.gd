@@ -20,10 +20,6 @@ func before_each() -> void:
 	_sheet = PainterSheet.load_sheet("core")
 
 
-func after_each() -> void:
-	PainterFields.enabled = true
-
-
 func test_crop_and_garden_fields_are_painted_an_orchard_is_not() -> void:
 	var fields := PainterFields.fields_of(_doc)
 	assert_eq(fields.size(), 2)
@@ -64,14 +60,11 @@ func test_the_field_map_names_each_field_and_none_outside() -> void:
 	assert_null(PainterFields.field_image(_doc, []))
 
 
-func test_bind_sets_the_map_and_off_clears_it() -> void:
+func test_bind_sets_the_map() -> void:
 	var material := ShaderMaterial.new()
 	PainterFields.bind([material], _doc)
 	assert_true(material.get_shader_parameter(&"field_present"))
 	assert_eq((material.get_shader_parameter(&"f_geo") as PackedVector4Array).size(), 32)
-	PainterFields.enabled = false
-	PainterFields.bind([material], _doc)
-	assert_false(material.get_shader_parameter(&"field_present"))
 
 
 func test_tones_cover_the_soil_and_every_crop() -> void:
@@ -107,8 +100,6 @@ func test_a_crop_record_carries_its_crop_and_others_do_not() -> void:
 	assert_true(crop.get("crop", false))
 	assert_true(crop.has("own"))
 	assert_false(PainterFields.plant_entry(entry, {"crop": false}).has("crop"))
-	PainterFields.enabled = false
-	assert_false(PainterFields.plant_entry(entry, {"crop": true}).has("crop"))
 
 
 func test_hedges_and_crops_are_told_apart_by_the_layer() -> void:

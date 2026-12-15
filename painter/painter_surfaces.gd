@@ -294,7 +294,7 @@ func _bind() -> void:
 
 ## True for a scatter or the village's field plants.
 static func _is_plant_source(node: Node) -> bool:
-	return node is AuthoredScatter or (node is AuthoredFieldPlants and PainterVillage.field_plants)
+	return node is AuthoredScatter or node is AuthoredFieldPlants
 
 
 func _bind_scatter(scatter: Node) -> void:

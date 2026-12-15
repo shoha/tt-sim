@@ -258,17 +258,6 @@ func test_a_moved_cell_keeps_its_body() -> void:
 	await wait_frames(2)
 	assert_eq(tops.builds, 1, "nothing built again when it moves")
 	assert_eq(cell.get_node_or_null(PainterSnowTops.NODE), body, "the same body rides with it")
-	PainterSnowTops.enabled = false
-	assert_eq(tops.shown(), 1, "the A/B switch reaches the body laid")
-	assert_false(body.visible, "and hides it")
-	var other := MeshInstance3D.new()
-	other.set_meta(AuthoredSettlements.SNOW_TOPS_META, [_pad("disc", Vector3(1, 0.8, 1))])
-	add_child_autofree(other)
-	tops.dress_cell(other, material)
-	assert_false(tops.busy(), "and lays no new one")
-	PainterSnowTops.enabled = true
-	tops.shown()
-	assert_true(body.visible, "on again")
 	tops.clear()
 
 
@@ -322,10 +311,6 @@ func test_the_eave_never_hangs_below_a_window_top() -> void:
 	assert_gte(
 		float(low.call(clear)), 2.95 + PainterSnowForms.WINDOW_CLEAR_M - 0.001, "with it, never"
 	)
-	PainterMannerSnow.blanket = false
-	var strips := _built([slope, face])
-	PainterMannerSnow.blanket = true
-	assert_gte(float(low.call(strips)), 2.95, "nor the strips' lip")
 
 
 ## Plan distance from `p` to polygon `poly`'s outline, positive outside it.

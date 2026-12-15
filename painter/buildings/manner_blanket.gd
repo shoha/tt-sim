@@ -70,10 +70,6 @@ const FIELD_STEP_S_M := 0.5
 ## Corners closer than this are one point (meters).
 const JOIN_M := 0.15
 
-## The step along the eave in use (FIELD_STEP_S_M; FIELD_STEP_M builds the grid as before card
-## painter-buildings-fix4, an A/B switch for measurements).
-static var step_s := FIELD_STEP_S_M
-
 
 ## The blanket's frame on roof record `roof`: {"p0", "p1" (the eave's ends), "q0", "q1" (the top's
 ## ends over them; one point for an apex), "left", "right" ("verge" or "hip": the sides p0-q0 and
@@ -291,7 +287,7 @@ static func lay_into(
 	# 5 the close of a ridge with no other half.
 	var cols: Array = []
 	var side_steps: Array[float] = EDGE_STEPS
-	var s_st := stations(w0, side_steps, side_steps, step_s)
+	var s_st := stations(w0, side_steps, side_steps, FIELD_STEP_S_M)
 	if lay["left"] == "verge":
 		cols.append([0.0, 2])
 		cols.append([0.0, 1])

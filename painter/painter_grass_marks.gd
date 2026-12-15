@@ -57,9 +57,6 @@ const TONED: Array[StringName] = [
 	&"selector_extent",
 	&"key_lit",
 ]
-## The A/B switch (render jobs, tests): false keeps the shipped cards under Painted too.
-static var enabled := true
-
 ## Card mesh id -> {"card": Mesh, "mark": ArrayMesh, "material": ShaderMaterial (the mark's),
 ## "stand_in": ShaderMaterial, "height": float, "extent": Vector3, "cards": bool (whether the mark
 ## mesh carries the card surfaces too)}.
@@ -77,9 +74,9 @@ var _watching := false
 
 ## Brings the marks up to date with `surfaces` (a PainterSurfaces): a mark for every wide grass
 ## species it painted, every cell of theirs pointed at its mark, the tones and the pitch copied.
-## Puts the cards back instead when nothing is painted or enabled is off. Cheap when nothing is new.
+## Puts the cards back instead when nothing is painted. Cheap when nothing is new.
 func sync(surfaces: Object) -> void:
-	if not enabled or not bool(surfaces.call("is_active")):
+	if not bool(surfaces.call("is_active")):
 		release()
 		return
 	var applied: Dictionary = surfaces.get("applied")

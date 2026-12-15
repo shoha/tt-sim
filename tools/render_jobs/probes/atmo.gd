@@ -62,10 +62,6 @@ static func run(base: Node, step: Dictionary) -> String:
 				if dirs.any(func(d: Variant) -> bool: return String(d).begins_with("air"))
 				else ""
 			)
-			PainterScene.valley_air_on = look >= 0 or proof != 0
-			# The game's own life (PainterLife) shows only with "glife"; "life" is the probe's
-			# motes and mist.
-			PainterLife.enabled = dirs.has("glife")
 			_manager(base).apply_render_style()
 			_life_main(_manager(base).get("_life"), dirs.has("main"))
 			var painter: Object = _manager(base).get("_painter")

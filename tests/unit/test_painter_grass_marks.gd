@@ -26,7 +26,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	PainterGrassMarks.enabled = true
 	PainterSheet.clear_cache()
 
 
@@ -174,20 +173,6 @@ func test_painting_draws_the_grass_as_marks_and_release_puts_the_same_cards_back
 
 	for mesh in _drawn(scatter):
 		assert_eq(mesh, card, "the very same card mesh back")
-
-
-func test_the_switch_off_keeps_the_cards_under_painted() -> void:
-	var scatter := _grass_scatter()
-	var card := _card(scatter)
-	PainterGrassMarks.enabled = false
-	var surfaces := PainterSurfaces.new()
-
-	surfaces.paint(_map, STATE)
-
-	for mesh in _drawn(scatter):
-		assert_eq(mesh, card, "cards")
-	assert_true(card.surface_get_material(0).has_meta(PainterSurfaces.META), "still painted")
-	surfaces.release()
 
 
 func test_a_cell_built_after_painting_draws_its_mark() -> void:

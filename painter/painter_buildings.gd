@@ -191,18 +191,10 @@ const KINDS: Dictionary = {
 	"dressing_ground": [YARD, 0, "yard", PICK_YARD_GROUND],
 }
 
-## True (the default) puts the hand-drawn manner on every painted structure procgen gives manner
-## records for (PainterMannerHost); false draws them all in the A3b look, the fallback a
-## structure without records keeps (an A/B switch for measurements). Read when a structure is
-## dressed: change it, then release() and paint() again.
-static var hand_drawn := true
-## False leaves the yard's dressing Classic, as before card painter-buildings-fix2 (an A/B switch
-## for measurements). Read when a structure is dressed: change it, then release() and paint().
-static var paint_yard := true
-
 ## What is drawn now: {"sheet", "mood", "elevation"}, {} while nothing is painted.
 var applied: Dictionary = {}
-## The hand-drawn manner's host, made on the first dress while hand_drawn is set.
+## The hand-drawn manner's host, made on the first dress. It draws every structure procgen gives
+## manner records for; a structure without records keeps the stand-in look.
 var manner: PainterMannerHost = null
 ## The snow bodies of the wall layers (streets, stone walls) and the settlement cells in a mood
 ## with roof snow (card snow-tops-builder).
@@ -235,7 +227,7 @@ func paint(map: Node3D, state: Dictionary) -> bool:
 		"elevation": float(state.get("elevation", 45.0))
 	}
 	# Structures built from now on bring their manner records with them (one evaluation).
-	StructureGeometry.manner_records = hand_drawn
+	StructureGeometry.manner_records = true
 	if _map == null:
 		_map = map
 		_map.child_entered_tree.connect(_on_map_child)
@@ -328,8 +320,6 @@ func material_of(key: String) -> ShaderMaterial:
 ## keeps Classic. Pure.
 static func kind_of(node_name: String) -> Array:
 	var key := part_key(node_name)
-	if not paint_yard and str(KINDS.get(key, [""])[0]) == YARD:
-		return []
 	if KINDS.has(key):
 		return KINDS[key]
 	if key.begins_with("roof_"):
@@ -380,7 +370,7 @@ func _unbind_cells() -> void:
 ## Lays a settlement cell's snow body (its props' pads) while the mood lays roof snow, drawn with
 ## the hand-drawn manner's snow material.
 func _snow_cell(cell: Node) -> void:
-	if applied.is_empty() or not hand_drawn or not snow_on():
+	if applied.is_empty() or not snow_on():
 		return
 	if manner == null:
 		manner = PainterMannerHost.new(self)
@@ -429,10 +419,9 @@ func _dress_wall(wall: Node) -> void:
 
 
 ## Lays a wall's snow bodies (a street's lots, a stone wall's copings: PainterSnowTops) while the
-## mood lays roof snow, drawn with the hand-drawn manner's snow material, so only while hand_drawn
-## is set (the A3b-only A/B keeps the shader's snow).
+## mood lays roof snow, drawn with the hand-drawn manner's snow material.
 func _snow_wall(wall: Node) -> void:
-	if not hand_drawn or not snow_on():
+	if not snow_on():
 		return
 	if manner == null:
 		manner = PainterMannerHost.new(self)
@@ -482,10 +471,9 @@ func _dress(structure: Node) -> void:
 			continue
 		_swapped[mesh_instance.get_instance_id()] = [mesh_instance, mesh_instance.material_override]
 		mesh_instance.material_override = _material(key)
-	if hand_drawn:
-		if manner == null:
-			manner = PainterMannerHost.new(self)
-		manner.dress(structure)
+	if manner == null:
+		manner = PainterMannerHost.new(self)
+	manner.dress(structure)
 
 
 ## Forgets the records of freed parts (a rebuilt structure's old node).
